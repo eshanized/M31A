@@ -82,7 +82,7 @@ export const ThinkingMessage: React.FC<ThinkingMessageProps> = ({
     return (
       <Box width={terminalWidth} flexDirection="row">
         <Text color={theme.text.secondary} italic wrap="truncate-end">
-          {' ◇ '}
+          {' ▸ '}
           {hasMeaningfulSubject ? `Thinking: ${normalizedSubject}` : 'Thinking'}
           {tokenLabel ? ` (${tokenLabel})` : '...'}
         </Text>

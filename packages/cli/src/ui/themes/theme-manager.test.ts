@@ -438,10 +438,10 @@ describe('ThemeManager', () => {
       expect(themeManager.isCustomTheme('custom-wallust')).toBe(true);
     });
 
-    it('falls back to ~/.config/gemini/theme.json and $XDG_CONFIG_HOME/gemini/theme.json', () => {
+    it('falls back to ~/.config/m31a/theme.json and $XDG_CONFIG_HOME/m31a/theme.json', () => {
       vi.stubEnv('XDG_CONFIG_HOME', '/home/user/.custom-xdg');
       const expectedXdgThemePath = path.resolve(
-        '/home/user/.custom-xdg/gemini/theme.json',
+        '/home/user/.custom-xdg/m31a/theme.json',
       );
       const catalog = {
         'pywal-dark': {
@@ -488,7 +488,7 @@ describe('ThemeManager', () => {
     });
 
     it('supports customThemes wrapper format and prioritizes ~/.m31a/theme.json over XDG and settings.json', () => {
-      const xdgThemePath = path.resolve('/home/user/.config/gemini/theme.json');
+      const xdgThemePath = path.resolve('/home/user/.config/m31a/theme.json');
       const homeThemePath = path.resolve('/home/user/.m31a/theme.json');
       vi.spyOn(fs, 'existsSync').mockImplementation((p) => {
         const resolved = path.resolve(p.toString());
@@ -611,7 +611,7 @@ describe('ThemeManager', () => {
       const canonicalHome = path.resolve('/private/var/folders/user');
       const symlinkXdg = path.resolve('/var/folders/user/.xdg');
       const homeThemePath = path.join(symlinkHome, '.m31a', 'theme.json');
-      const xdgThemePath = path.join(symlinkXdg, 'gemini', 'theme.json');
+      const xdgThemePath = path.join(symlinkXdg, 'm31a', 'theme.json');
       const fileThemePath = path.join(symlinkHome, 'my-file-theme.json');
 
       vi.mocked(os.homedir).mockReturnValue(symlinkHome);
@@ -636,7 +636,7 @@ describe('ThemeManager', () => {
       });
       vi.spyOn(fs, 'readFileSync').mockImplementation((p) => {
         const normalized = p.toString().replace(/\\/g, '/');
-        if (normalized.endsWith('/.xdg/gemini/theme.json')) {
+        if (normalized.endsWith('/.xdg/m31a/theme.json')) {
           return JSON.stringify({
             'xdg-symlink-theme': {
               type: 'custom',

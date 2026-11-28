@@ -881,8 +881,8 @@ describe('MainContent', () => {
       uiState: uiState as Partial<UIState>,
     });
     const offOutput = offRender.lastFrame();
-    expect(offOutput).toContain('◇ Thinking: Step 1 (100 tokens)');
-    expect(offOutput).toContain('◇ Thinking: Follow-up (25 tokens)');
+    expect(offOutput).toContain('▸ Thinking: Step 1 (100 tokens)');
+    expect(offOutput).toContain('▸ Thinking: Follow-up (25 tokens)');
     expect(offOutput).not.toContain('Verify');
     offRender.unmount();
 

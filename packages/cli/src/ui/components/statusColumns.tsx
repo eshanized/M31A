@@ -104,16 +104,6 @@ export const SandboxIndicator: React.FC<{
   return <Text color={theme.status.error}>no sandbox</Text>;
 };
 
-export const CorgiIndicator: React.FC = () => (
-  <Text>
-    <Text color={theme.status.error}>▼</Text>
-    <Text color={theme.text.primary}>(´</Text>
-    <Text color={theme.status.error}>ᴥ</Text>
-    <Text color={theme.text.primary}>`)</Text>
-    <Text color={theme.status.error}>▼</Text>
-  </Text>
-);
-
 function isFooterItemId(id: string): id is FooterItemId {
   return ALL_ITEMS.some((i) => i.id === id);
 }
@@ -138,7 +128,6 @@ export function useStatusColumnItems(widthForContext: number): {
   const debugMode = config.getDebugMode();
   const branchName = uiState.branchName;
   const debugMessage = uiState.debugMessage;
-  const corgiMode = uiState.corgiMode;
   const errorCount = uiState.errorCount;
   const showErrorDetails = uiState.showErrorDetails;
   const promptTokenCount = uiState.sessionStats?.lastPromptTokenCount ?? 0;
@@ -422,7 +411,6 @@ export function useStatusColumnItems(widthForContext: number): {
     }
   }
 
-  if (corgiMode) addCol('corgi', '', () => <CorgiIndicator />, 5);
   if (showErrorSummary) {
     addCol(
       'error-count',

@@ -27,6 +27,6 @@ exports[`ToolGroupMessage Compact Rendering > does not add an extra empty line i
 `;
 
 exports[`ToolGroupMessage Compact Rendering > renders consecutive compact tools without empty lines between them 1`] = `
-"◆ Explored: 2 reads (2 calls)
+"◈ Explored: 2 reads (2 calls)
 "
 `;

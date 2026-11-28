@@ -24,7 +24,6 @@ import { contextWindowCommand } from '../ui/commands/contextWindowCommand.js';
 import { commandsCommand } from '../ui/commands/commandsCommand.js';
 import { compressCommand } from '../ui/commands/compressCommand.js';
 import { copyCommand } from '../ui/commands/copyCommand.js';
-import { corgiCommand } from '../ui/commands/corgiCommand.js';
 import { docsCommand } from '../ui/commands/docsCommand.js';
 import { exportSessionCommand } from '../ui/commands/exportSessionCommand.js';
 import { directoryCommand } from '../ui/commands/directoryCommand.js';
@@ -131,7 +130,6 @@ export class BuiltinCommandLoader implements ICommandLoader {
       commandsCommand,
       compressCommand,
       copyCommand,
-      corgiCommand,
       docsCommand,
       exportSessionCommand,
       directoryCommand,

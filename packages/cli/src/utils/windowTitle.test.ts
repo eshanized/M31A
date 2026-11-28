@@ -27,7 +27,7 @@ describe('computeTerminalTitle', () => {
         showThoughts: false,
         useDynamicTitle: true,
       } as TerminalTitleOptions,
-      expected: '◇  Ready (my-project)',
+      expected: '◈  Ready (my-project)',
     },
     {
       description: 'legacy title when useDynamicTitle is false',
@@ -54,7 +54,7 @@ describe('computeTerminalTitle', () => {
         showThoughts: false,
         useDynamicTitle: true,
       } as TerminalTitleOptions,
-      expected: '✦  Working… (my-project)',
+      expected: '▸  Working… (my-project)',
     },
     {
       description:
@@ -68,7 +68,7 @@ describe('computeTerminalTitle', () => {
         showThoughts: true,
         useDynamicTitle: true,
       } as TerminalTitleOptions,
-      expected: '✦  Short thought (my-project)',
+      expected: '▸  Short thought (my-project)',
     },
     {
       description:
@@ -82,7 +82,7 @@ describe('computeTerminalTitle', () => {
         showThoughts: true,
         useDynamicTitle: true,
       } as TerminalTitleOptions,
-      expected: '✦  Working… (my-project)'.padEnd(80, ' '),
+      expected: '▸  Working… (my-project)'.padEnd(80, ' '),
       exact: true,
     },
     {
@@ -132,7 +132,7 @@ describe('computeTerminalTitle', () => {
     });
 
     expect(title).not.toContain('(my-project)');
-    expect(title).toContain('✦  AAAAAAAAAAAAAAAA');
+    expect(title).toContain('▸  AAAAAAAAAAAAAAAA');
     expect(title.length).toBe(80);
   });
 
@@ -183,7 +183,7 @@ describe('computeTerminalTitle', () => {
       useDynamicTitle: true,
     });
 
-    expect(title).toContain('◇  Ready (EnvOverride)');
+    expect(title).toContain('◈  Ready (EnvOverride)');
     expect(title).not.toContain('my-project');
     expect(title.length).toBe(80);
   });
@@ -192,13 +192,13 @@ describe('computeTerminalTitle', () => {
     {
       name: 'folder name',
       folderName: 'A'.repeat(100),
-      expected: '◇  Ready (AAAAA',
+      expected: '◈  Ready (AAAAA',
     },
     {
       name: 'CLI_TITLE',
       folderName: 'my-project',
       envTitle: 'B'.repeat(100),
-      expected: '◇  Ready (BBBBB',
+      expected: '◈  Ready (BBBBB',
     },
   ])(
     'should truncate very long $name to fit within 80 characters',

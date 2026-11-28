@@ -12,25 +12,25 @@ exports[`App > Snapshots > renders default layout correctly 1`] = `
                                ██ ▀▀ ██  █▌ ▝▘ ▐█ ▗  ▝█▖  ▐█  ██████ 
                                ▀█    █▀  ▀▘    ▝▀ ▝▀▀▀▘  ▝▀▀▘ ▀▘  ▝▀
 
-                         ◆ M31A v1.2.3  ·  What can I help you build today?
+                         ◈ M31A v1.2.3  ·  What can I help you build today?
 
        [● Act]  [  Auto-Edit ]  [  Plan ]                               Shift+Tab switch mode
 
-      ╭──────────────────────────────────────────────────────────────────────────────────────╮
-      │ Workspace                                   Session                                  │
-      │ Dir: /                                      Model: gemini-pro                        │
-      │ Context: No context files                   Auth: Not configured                     │
-      │                                                                                      │
-      │ ──────────────────────────────────────────────────────────────────────────────────── │
-      │                                                                                      │
-      │ Quick start                                                                          │
-      │ [Alt+1] Explore codebase — Summarize architecture and key entry points               │
-      │ [Alt+2] Inspect git changes — Review working tree status and recent commits          │
-      │ [Alt+3] Run project checks — Verify build, lint, typecheck, and test health          │
-      │ [Alt+4] Find & fix a bug — Trace an error or failing test to its root cause          │
-      │                                                                                      │
-      │ @file attach · /commands · !shell · Shift+Tab mode · Alt+1..4 start · ? help         │
-      ╰──────────────────────────────────────────────────────────────────────────────────────╯
+      ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+      ┃ ▸ Workspace                                 ▸ Session                                ┃
+      ┃ Dir: /                                      Model: gemini-pro                        ┃
+      ┃ Context: No context files                   Auth: Not configured                     ┃
+      ┃                                                                                      ┃
+      ┃ ──────────────────────────────────────────────────────────────────────────────────── ┃
+      ┃                                                                                      ┃
+      ┃ ▸ Quick start                                                                        ┃
+      ┃ [Alt+1] Explore codebase — Summarize architecture and key entry points               ┃
+      ┃ [Alt+2] Inspect git changes — Review working tree status and recent commits          ┃
+      ┃ [Alt+3] Run project checks — Verify build, lint, typecheck, and test health          ┃
+      ┃ [Alt+4] Find & fix a bug — Trace an error or failing test to its root cause          ┃
+      ┃                                                                                      ┃
+      ┃ @file attach · /commands · !shell · Shift+Tab mode · Alt+1..4 start · ? help         ┃
+      ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 
 
 
@@ -47,15 +47,15 @@ exports[`App > Snapshots > renders screen reader layout correctly 1`] = `
 "Notifications
 Footer
 
-╭───────────────────────────────────────────────────────────────────────────────────────╮
-│ ▄█▙▖▗▟█▄   ▟██▖▗██▙ ▗▀▀▀▜▖ ▗█▙  ▗▟█▀█▙                                                │
-│ ████████   █▌▝█▟▘▐█    ▄█▘  ▐█  █▌  ▐█                                                │
-│ ██ ▀▀ ██   █▌ ▝▘ ▐█ ▗  ▝█▖  ▐█  ██████                                                │
-│ ▀█    █▀   ▀▘    ▝▀ ▝▀▀▀▘  ▝▀▀▘ ▀▘  ▝▀                                                │
-│                                                                                       │
-│ ◆ M31A v1.2.3                                                                         │
-│                                                                                       │
-╰───────────────────────────────────────────────────────────────────────────────────────╯
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ ▄█▙▖▗▟█▄   ▟██▖▗██▙ ▗▀▀▀▜▖ ▗█▙  ▗▟█▀█▙                                                ┃
+┃ ████████   █▌▝█▟▘▐█    ▄█▘  ▐█  █▌  ▐█                                                ┃
+┃ ██ ▀▀ ██   █▌ ▝▘ ▐█ ▗  ▝█▖  ▐█  ██████                                                ┃
+┃ ▀█    █▀   ▀▘    ▝▀ ▝▀▀▀▘  ▝▀▀▘ ▀▘  ▝▀                                                ┃
+┃                                                                                       ┃
+┃ ◈ M31A v1.2.3                                                                         ┃
+┃                                                                                       ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 
 
 Tips for getting started:
@@ -79,25 +79,25 @@ exports[`App > Snapshots > renders with dialogs visible 1`] = `
                                ██ ▀▀ ██  █▌ ▝▘ ▐█ ▗  ▝█▖  ▐█  ██████ 
                                ▀█    █▀  ▀▘    ▝▀ ▝▀▀▀▘  ▝▀▀▘ ▀▘  ▝▀
 
-                         ◆ M31A v1.2.3  ·  What can I help you build today?
+                         ◈ M31A v1.2.3  ·  What can I help you build today?
 
        [● Act]  [  Auto-Edit ]  [  Plan ]                               Shift+Tab switch mode
 
-      ╭──────────────────────────────────────────────────────────────────────────────────────╮
-      │ Workspace                                   Session                                  │
-      │ Dir: /                                      Model: gemini-pro                        │
-      │ Context: No context files                   Auth: Not configured                     │
-      │                                                                                      │
-      │ ──────────────────────────────────────────────────────────────────────────────────── │
-      │                                                                                      │
-      │ Quick start                                                                          │
-      │ [Alt+1] Explore codebase — Summarize architecture and key entry points               │
-      │ [Alt+2] Inspect git changes — Review working tree status and recent commits          │
-      │ [Alt+3] Run project checks — Verify build, lint, typecheck, and test health          │
-      │ [Alt+4] Find & fix a bug — Trace an error or failing test to its root cause          │
-      │                                                                                      │
-      │ @file attach · /commands · !shell · Shift+Tab mode · Alt+1..4 start · ? help         │
-      ╰──────────────────────────────────────────────────────────────────────────────────────╯
+      ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+      ┃ ▸ Workspace                                 ▸ Session                                ┃
+      ┃ Dir: /                                      Model: gemini-pro                        ┃
+      ┃ Context: No context files                   Auth: Not configured                     ┃
+      ┃                                                                                      ┃
+      ┃ ──────────────────────────────────────────────────────────────────────────────────── ┃
+      ┃                                                                                      ┃
+      ┃ ▸ Quick start                                                                        ┃
+      ┃ [Alt+1] Explore codebase — Summarize architecture and key entry points               ┃
+      ┃ [Alt+2] Inspect git changes — Review working tree status and recent commits          ┃
+      ┃ [Alt+3] Run project checks — Verify build, lint, typecheck, and test health          ┃
+      ┃ [Alt+4] Find & fix a bug — Trace an error or failing test to its root cause          ┃
+      ┃                                                                                      ┃
+      ┃ @file attach · /commands · !shell · Shift+Tab mode · Alt+1..4 start · ? help         ┃
+      ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 
 
 
@@ -112,15 +112,15 @@ DialogManager
 
 exports[`App > should render ToolConfirmationQueue along with Composer when tool is confirming and experiment is on 1`] = `
 "
-╭─────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ ▄█▙▖▗▟█▄   ▟██▖▗██▙ ▗▀▀▀▜▖ ▗█▙  ▗▟█▀█▙                                                          │
-│ ████████   █▌▝█▟▘▐█    ▄█▘  ▐█  █▌  ▐█                                                          │
-│ ██ ▀▀ ██   █▌ ▝▘ ▐█ ▗  ▝█▖  ▐█  ██████                                                          │
-│ ▀█    █▀   ▀▘    ▝▀ ▝▀▀▀▘  ▝▀▀▘ ▀▘  ▝▀                                                          │
-│                                                                                                 │
-│ ◆ M31A v1.2.3                                                                                   │
-│                                                                                                 │
-╰─────────────────────────────────────────────────────────────────────────────────────────────────╯
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ ▄█▙▖▗▟█▄   ▟██▖▗██▙ ▗▀▀▀▜▖ ▗█▙  ▗▟█▀█▙                                                          ┃
+┃ ████████   █▌▝█▟▘▐█    ▄█▘  ▐█  █▌  ▐█                                                          ┃
+┃ ██ ▀▀ ██   █▌ ▝▘ ▐█ ▗  ▝█▖  ▐█  ██████                                                          ┃
+┃ ▀█    █▀   ▀▘    ▝▀ ▝▀▀▀▘  ▝▀▀▘ ▀▘  ▝▀                                                          ┃
+┃                                                                                                 ┃
+┃ ◈ M31A v1.2.3                                                                                   ┃
+┃                                                                                                 ┃
+┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛
 
 
 Tips for getting started:

@@ -8,12 +8,12 @@
     <text x="0" y="19" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="711" y="19" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="36" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="27" y="36" fill="#c47fd5" textLength="171" lengthAdjust="spacingAndGlyphs" font-weight="bold">Token Usage Heatmap</text>
+    <text x="27" y="36" fill="#9a68ff" textLength="171" lengthAdjust="spacingAndGlyphs" font-weight="bold">Token Usage Heatmap</text>
     <text x="711" y="36" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="53" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="711" y="53" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="70" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="27" y="70" fill="#b3b9b8" textLength="459" lengthAdjust="spacingAndGlyphs">    Apr       Jun     Jul     Aug       Sep     Oct</text>
+    <text x="27" y="70" fill="#a89ec9" textLength="459" lengthAdjust="spacingAndGlyphs">    Apr       Jun     Jul     Aug       Sep     Oct</text>
     <text x="711" y="70" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="87" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="63" y="87" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">■</text>
@@ -46,7 +46,7 @@
     <text x="549" y="87" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">■</text>
     <text x="711" y="87" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="104" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="27" y="104" fill="#b3b9b8" textLength="36" lengthAdjust="spacingAndGlyphs">Mon </text>
+    <text x="27" y="104" fill="#a89ec9" textLength="36" lengthAdjust="spacingAndGlyphs">Mon </text>
     <text x="63" y="104" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">■</text>
     <text x="81" y="104" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">■</text>
     <text x="99" y="104" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">■</text>
@@ -74,7 +74,7 @@
     <text x="495" y="104" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">■</text>
     <text x="513" y="104" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">■</text>
     <text x="531" y="104" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">■</text>
-    <text x="549" y="104" fill="#6c7477" textLength="9" lengthAdjust="spacingAndGlyphs">■</text>
+    <text x="549" y="104" fill="#6f688a" textLength="9" lengthAdjust="spacingAndGlyphs">■</text>
     <text x="711" y="104" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="121" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="63" y="121" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">■</text>
@@ -104,10 +104,10 @@
     <text x="495" y="121" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">■</text>
     <text x="513" y="121" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">■</text>
     <text x="531" y="121" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">■</text>
-    <text x="549" y="121" fill="#8ccf7e" textLength="9" lengthAdjust="spacingAndGlyphs">■</text>
+    <text x="549" y="121" fill="#6ee7b7" textLength="9" lengthAdjust="spacingAndGlyphs">■</text>
     <text x="711" y="121" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="138" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="27" y="138" fill="#b3b9b8" textLength="36" lengthAdjust="spacingAndGlyphs">Wed </text>
+    <text x="27" y="138" fill="#a89ec9" textLength="36" lengthAdjust="spacingAndGlyphs">Wed </text>
     <text x="63" y="138" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">■</text>
     <text x="81" y="138" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">■</text>
     <text x="99" y="138" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">■</text>
@@ -166,7 +166,7 @@
     <text x="531" y="155" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">■</text>
     <text x="711" y="155" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="172" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="27" y="172" fill="#b3b9b8" textLength="36" lengthAdjust="spacingAndGlyphs">Fri </text>
+    <text x="27" y="172" fill="#a89ec9" textLength="36" lengthAdjust="spacingAndGlyphs">Fri </text>
     <text x="63" y="172" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">■</text>
     <text x="81" y="172" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">■</text>
     <text x="99" y="172" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">■</text>
@@ -227,34 +227,34 @@
     <text x="0" y="206" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="711" y="206" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="223" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="27" y="223" fill="#b3b9b8" textLength="45" lengthAdjust="spacingAndGlyphs">Less </text>
+    <text x="27" y="223" fill="#a89ec9" textLength="45" lengthAdjust="spacingAndGlyphs">Less </text>
     <text x="72" y="223" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">■</text>
-    <text x="90" y="223" fill="#6c7477" textLength="9" lengthAdjust="spacingAndGlyphs">■</text>
-    <text x="108" y="223" fill="#e5c76b" textLength="9" lengthAdjust="spacingAndGlyphs">■</text>
-    <text x="126" y="223" fill="#c47fd5" textLength="9" lengthAdjust="spacingAndGlyphs">■</text>
-    <text x="144" y="223" fill="#8ccf7e" textLength="9" lengthAdjust="spacingAndGlyphs">■</text>
-    <text x="153" y="223" fill="#b3b9b8" textLength="45" lengthAdjust="spacingAndGlyphs"> More</text>
+    <text x="90" y="223" fill="#6f688a" textLength="9" lengthAdjust="spacingAndGlyphs">■</text>
+    <text x="108" y="223" fill="#fbbf24" textLength="9" lengthAdjust="spacingAndGlyphs">■</text>
+    <text x="126" y="223" fill="#9a68ff" textLength="9" lengthAdjust="spacingAndGlyphs">■</text>
+    <text x="144" y="223" fill="#6ee7b7" textLength="9" lengthAdjust="spacingAndGlyphs">■</text>
+    <text x="153" y="223" fill="#a89ec9" textLength="45" lengthAdjust="spacingAndGlyphs"> More</text>
     <text x="711" y="223" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="240" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="711" y="240" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="257" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="27" y="257" fill="#dadada" textLength="72" lengthAdjust="spacingAndGlyphs" font-weight="bold">Summary </text>
-    <text x="99" y="257" fill="#b3b9b8" textLength="234" lengthAdjust="spacingAndGlyphs">(last 28 weeks / 196 days)</text>
+    <text x="27" y="257" fill="#e7e3f5" textLength="72" lengthAdjust="spacingAndGlyphs" font-weight="bold">Summary </text>
+    <text x="99" y="257" fill="#a89ec9" textLength="234" lengthAdjust="spacingAndGlyphs">(last 28 weeks / 196 days)</text>
     <text x="711" y="257" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="274" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="27" y="274" fill="#67b0e8" textLength="126" lengthAdjust="spacingAndGlyphs">Total Tokens: </text>
-    <text x="153" y="274" fill="#dadada" textLength="54" lengthAdjust="spacingAndGlyphs">16,500</text>
-    <text x="207" y="274" fill="#b3b9b8" textLength="27" lengthAdjust="spacingAndGlyphs"> · </text>
-    <text x="234" y="274" fill="#dadada" textLength="90" lengthAdjust="spacingAndGlyphs">3 sessions</text>
-    <text x="324" y="274" fill="#b3b9b8" textLength="27" lengthAdjust="spacingAndGlyphs"> · </text>
-    <text x="351" y="274" fill="#dadada" textLength="63" lengthAdjust="spacingAndGlyphs">7 turns</text>
+    <text x="27" y="274" fill="#8ea6ff" textLength="126" lengthAdjust="spacingAndGlyphs">Total Tokens: </text>
+    <text x="153" y="274" fill="#e7e3f5" textLength="54" lengthAdjust="spacingAndGlyphs">16,500</text>
+    <text x="207" y="274" fill="#a89ec9" textLength="27" lengthAdjust="spacingAndGlyphs"> · </text>
+    <text x="234" y="274" fill="#e7e3f5" textLength="90" lengthAdjust="spacingAndGlyphs">3 sessions</text>
+    <text x="324" y="274" fill="#a89ec9" textLength="27" lengthAdjust="spacingAndGlyphs"> · </text>
+    <text x="351" y="274" fill="#e7e3f5" textLength="63" lengthAdjust="spacingAndGlyphs">7 turns</text>
     <text x="711" y="274" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="291" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="27" y="291" fill="#67b0e8" textLength="144" lengthAdjust="spacingAndGlyphs">Current streak: </text>
-    <text x="171" y="291" fill="#dadada" textLength="54" lengthAdjust="spacingAndGlyphs">2 days</text>
-    <text x="225" y="291" fill="#b3b9b8" textLength="27" lengthAdjust="spacingAndGlyphs"> · </text>
-    <text x="252" y="291" fill="#67b0e8" textLength="144" lengthAdjust="spacingAndGlyphs">Longest streak: </text>
-    <text x="396" y="291" fill="#dadada" textLength="54" lengthAdjust="spacingAndGlyphs">5 days</text>
+    <text x="27" y="291" fill="#8ea6ff" textLength="144" lengthAdjust="spacingAndGlyphs">Current streak: </text>
+    <text x="171" y="291" fill="#e7e3f5" textLength="54" lengthAdjust="spacingAndGlyphs">2 days</text>
+    <text x="225" y="291" fill="#a89ec9" textLength="27" lengthAdjust="spacingAndGlyphs"> · </text>
+    <text x="252" y="291" fill="#8ea6ff" textLength="144" lengthAdjust="spacingAndGlyphs">Longest streak: </text>
+    <text x="396" y="291" fill="#e7e3f5" textLength="54" lengthAdjust="spacingAndGlyphs">5 days</text>
     <text x="711" y="291" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="308" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="711" y="308" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
@@ -264,32 +264,32 @@
     <text x="0" y="342" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="711" y="342" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="359" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="27" y="359" fill="#dadada" textLength="216" lengthAdjust="spacingAndGlyphs" font-weight="bold">Breakdown for 2026-11-03</text>
+    <text x="27" y="359" fill="#e7e3f5" textLength="216" lengthAdjust="spacingAndGlyphs" font-weight="bold">Breakdown for 2026-11-03</text>
     <text x="711" y="359" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="376" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="27" y="376" fill="#67b0e8" textLength="126" lengthAdjust="spacingAndGlyphs">Total Tokens: </text>
-    <text x="153" y="376" fill="#dadada" textLength="54" lengthAdjust="spacingAndGlyphs">12,500</text>
+    <text x="27" y="376" fill="#8ea6ff" textLength="126" lengthAdjust="spacingAndGlyphs">Total Tokens: </text>
+    <text x="153" y="376" fill="#e7e3f5" textLength="54" lengthAdjust="spacingAndGlyphs">12,500</text>
     <text x="711" y="376" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="393" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="27" y="393" fill="#67b0e8" textLength="117" lengthAdjust="spacingAndGlyphs">Token Split: </text>
-    <text x="144" y="393" fill="#dadada" textLength="369" lengthAdjust="spacingAndGlyphs">8,000 input · 4,500 output · 2,000 cached</text>
+    <text x="27" y="393" fill="#8ea6ff" textLength="117" lengthAdjust="spacingAndGlyphs">Token Split: </text>
+    <text x="144" y="393" fill="#e7e3f5" textLength="369" lengthAdjust="spacingAndGlyphs">8,000 input · 4,500 output · 2,000 cached</text>
     <text x="711" y="393" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="410" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="27" y="410" fill="#67b0e8" textLength="90" lengthAdjust="spacingAndGlyphs">Activity: </text>
-    <text x="117" y="410" fill="#dadada" textLength="180" lengthAdjust="spacingAndGlyphs">2 sessions · 5 turns</text>
+    <text x="27" y="410" fill="#8ea6ff" textLength="90" lengthAdjust="spacingAndGlyphs">Activity: </text>
+    <text x="117" y="410" fill="#e7e3f5" textLength="180" lengthAdjust="spacingAndGlyphs">2 sessions · 5 turns</text>
     <text x="711" y="410" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="427" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="711" y="427" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="444" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="27" y="444" fill="#b3b9b8" textLength="54" lengthAdjust="spacingAndGlyphs" font-weight="bold">Models</text>
+    <text x="27" y="444" fill="#a89ec9" textLength="54" lengthAdjust="spacingAndGlyphs" font-weight="bold">Models</text>
     <text x="711" y="444" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="461" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="461" fill="#b3b9b8" textLength="162" lengthAdjust="spacingAndGlyphs">» gemini-2.5-pro: </text>
-    <text x="207" y="461" fill="#dadada" textLength="108" lengthAdjust="spacingAndGlyphs">9,000 tokens</text>
+    <text x="45" y="461" fill="#a89ec9" textLength="162" lengthAdjust="spacingAndGlyphs">» gemini-2.5-pro: </text>
+    <text x="207" y="461" fill="#e7e3f5" textLength="108" lengthAdjust="spacingAndGlyphs">9,000 tokens</text>
     <text x="711" y="461" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="478" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="478" fill="#b3b9b8" textLength="180" lengthAdjust="spacingAndGlyphs">» gemini-2.5-flash: </text>
-    <text x="225" y="478" fill="#dadada" textLength="108" lengthAdjust="spacingAndGlyphs">3,500 tokens</text>
+    <text x="45" y="478" fill="#a89ec9" textLength="180" lengthAdjust="spacingAndGlyphs">» gemini-2.5-flash: </text>
+    <text x="225" y="478" fill="#e7e3f5" textLength="108" lengthAdjust="spacingAndGlyphs">3,500 tokens</text>
     <text x="711" y="478" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="495" fill="#333333" textLength="720" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────────────────────────────╯</text>
   </g>

@@ -228,7 +228,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({
             ) : (
               <Text>
                 <Text bold color={theme.text.accent}>
-                  ◆ M31A v{version}
+                  ◈ M31A v{version}
                 </Text>
                 {!isNarrow && (
                   <Text color={theme.text.secondary}>
@@ -281,8 +281,8 @@ export const StartScreen: React.FC<StartScreenProps> = ({
         <Box
           width={cardWidth}
           flexDirection="column"
-          borderStyle="round"
-          borderColor={theme.border.default}
+          borderStyle="bold"
+          borderColor={theme.text.accent}
           paddingX={1}
         >
           <Box flexDirection={isNarrow ? 'column' : 'row'} width="100%">
@@ -292,7 +292,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({
               paddingRight={isNarrow ? 0 : 1}
             >
               <Text bold color={theme.text.accent}>
-                Workspace
+                ▸ Workspace
               </Text>
               <Box>
                 <Text color={theme.text.secondary}>Dir: </Text>
@@ -322,7 +322,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({
               marginTop={isNarrow ? 1 : 0}
             >
               <Text bold color={theme.text.accent}>
-                Session
+                ▸ Session
               </Text>
               <Box>
                 <Text color={theme.text.secondary}>Model: </Text>
@@ -379,7 +379,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({
             paddingTop={1}
           >
             <Text bold color={theme.text.accent}>
-              Quick start
+              ▸ Quick start
             </Text>
             {STARTER_ACTIONS.map((action) => (
               <Box key={action.key} flexDirection="row">

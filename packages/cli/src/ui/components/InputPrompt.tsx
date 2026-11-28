@@ -108,7 +108,7 @@ export const InputPrompt: React.FC<InputPromptProps> = ({
   config,
   slashCommands,
   commandContext,
-  placeholder = '  Type your message or @path/to/file',
+  placeholder = '  Type your message to M31A or @path/to/file',
   focus = true,
   setShellModeActive,
   approvalMode,
@@ -645,14 +645,16 @@ export const InputPrompt: React.FC<InputPromptProps> = ({
   const borderColor =
     isShellFocused && !isEmbeddedShellFocused
       ? (statusColor ?? theme.ui.focus)
-      : theme.border.default;
+      : focus
+        ? (statusColor ?? theme.text.accent)
+        : theme.border.default;
 
   return (
     <>
       {suggestionsPosition === 'above' && suggestionsNode}
       {useLineFallback || !useBackgroundColor ? (
         <Box
-          borderStyle="round"
+          borderStyle="bold"
           borderTop={true}
           borderBottom={false}
           borderLeft={false}
@@ -677,6 +679,7 @@ export const InputPrompt: React.FC<InputPromptProps> = ({
               <Text color={theme.text.accent}>🎤 </Text>
             ))}
           <Text
+            bold
             color={statusColor ?? theme.text.accent}
             aria-label={statusText || SCREEN_READER_USER_PREFIX}
           >
@@ -701,7 +704,7 @@ export const InputPrompt: React.FC<InputPromptProps> = ({
             ) : showYoloStyling ? (
               '*'
             ) : (
-              '>'
+              '❯'
             )}{' '}
           </Text>
           <Box flexGrow={1} flexDirection="column" ref={innerBoxRef}>
@@ -771,7 +774,7 @@ export const InputPrompt: React.FC<InputPromptProps> = ({
       </HalfLinePaddedBox>
       {useLineFallback || !useBackgroundColor ? (
         <Box
-          borderStyle="round"
+          borderStyle="bold"
           borderTop={false}
           borderBottom={true}
           borderLeft={false}

@@ -10,13 +10,13 @@ exports[`Initial Theme Selection > should default to a dark theme when terminal 
 │    3. Ayu Dark                               │ 2 def fibonacci(n):                             │ │
 │    4. Default Dark                           │ 3     a, b = 0, 1                               │ │
 │    5. Dracula Dark                           │ 4     for _ in range(n):                        │ │
-│ ●  6. Everblush Dark                         │ 5         a, b = b, a + b                       │ │
+│    6. Everblush Dark                         │ 5         a, b = b, a + b                       │ │
 │    7. GitHub Dark                            │ 6     return a                                  │ │
 │    8. GitHub Dark Colorblind Dark            │                                                 │ │
 │    9. Holiday Dark                           │ 1 - print("Hello, " + name)                     │ │
-│   10. Shades Of Purple Dark                  │ 1 + print(f"Hello, {name}!")                    │ │
-│   11. Solarized Dark                         │                                                 │ │
-│   12. Tokyo Night Dark                       └─────────────────────────────────────────────────┘ │
+│ ● 10. M31A Dark                              │ 1 + print(f"Hello, {name}!")                    │ │
+│   11. Shades Of Purple Dark                  │                                                 │ │
+│   12. Solarized Dark                         └─────────────────────────────────────────────────┘ │
 │ ▼                                                                                                │
 │                                                                                                  │
 │ (Use Enter to select, Tab to configure scope, Esc to close)                                      │
@@ -32,10 +32,10 @@ exports[`Initial Theme Selection > should default to a light theme when terminal
 │ ▲                                            ┌─────────────────────────────────────────────────┐ │
 │    1. ANSI Light                             │                                                 │ │
 │    2. Ayu Light                              │ 1 # function                                    │ │
-│ ●  3. Default Light (Matches terminal)       │ 2 def fibonacci(n):                             │ │
+│    3. Default Light                          │ 2 def fibonacci(n):                             │ │
 │    4. GitHub Light                           │ 3     a, b = 0, 1                               │ │
-│    5. GitHub Light Colorblind Light (Mat…    │ 4     for _ in range(n):                        │ │
-│    6. Google Code Light                      │ 5         a, b = b, a + b                       │ │
+│ ●  5. GitHub Light Colorblind Light (Mat…    │ 4     for _ in range(n):                        │ │
+│    6. M31A Light                             │ 5         a, b = b, a + b                       │ │
 │    7. Solarized Light                        │ 6     return a                                  │ │
 │    8. Xcode Light                            │                                                 │ │
 │    9. ANSI Dark (Incompatible)               │ 1 - print("Hello, " + name)                     │ │
@@ -64,9 +64,9 @@ exports[`Initial Theme Selection > should use the theme from settings even if te
 │    7. GitHub Dark                            │ 6     return a                                  │ │
 │    8. GitHub Dark Colorblind Dark            │                                                 │ │
 │    9. Holiday Dark                           │ 1 - print("Hello, " + name)                     │ │
-│   10. Shades Of Purple Dark                  │ 1 + print(f"Hello, {name}!")                    │ │
-│   11. Solarized Dark                         │                                                 │ │
-│   12. Tokyo Night Dark                       └─────────────────────────────────────────────────┘ │
+│   10. M31A Dark                              │ 1 + print(f"Hello, {name}!")                    │ │
+│   11. Shades Of Purple Dark                  │                                                 │ │
+│   12. Solarized Dark                         └─────────────────────────────────────────────────┘ │
 │ ▼                                                                                                │
 │                                                                                                  │
 │ (Use Enter to select, Tab to configure scope, Esc to close)                                      │
@@ -103,9 +103,9 @@ exports[`ThemeDialog Snapshots > should render correctly in theme selection mode
 │    7. GitHub Dark                            │ 6     return a                                  │ │
 │    8. GitHub Dark Colorblind Dark            │                                                 │ │
 │    9. Holiday Dark                           │ 1 - print("Hello, " + name)                     │ │
-│   10. Shades Of Purple Dark                  │ 1 + print(f"Hello, {name}!")                    │ │
-│   11. Solarized Dark                         │                                                 │ │
-│   12. Tokyo Night Dark                       └─────────────────────────────────────────────────┘ │
+│   10. M31A Dark                              │ 1 + print(f"Hello, {name}!")                    │ │
+│   11. Shades Of Purple Dark                  │                                                 │ │
+│   12. Solarized Dark                         └─────────────────────────────────────────────────┘ │
 │ ▼                                                                                                │
 │                                                                                                  │
 │ (Use Enter to select, Tab to configure scope, Esc to close)                                      │
@@ -128,9 +128,9 @@ exports[`ThemeDialog Snapshots > should render correctly in theme selection mode
 │    7. GitHub Dark                            │ 6     return a                                  │ │
 │    8. GitHub Dark Colorblind Dark            │                                                 │ │
 │    9. Holiday Dark                           │ 1 - print("Hello, " + name)                     │ │
-│   10. Shades Of Purple Dark                  │ 1 + print(f"Hello, {name}!")                    │ │
-│   11. Solarized Dark                         │                                                 │ │
-│   12. Tokyo Night Dark                       └─────────────────────────────────────────────────┘ │
+│   10. M31A Dark                              │ 1 + print(f"Hello, {name}!")                    │ │
+│   11. Shades Of Purple Dark                  │                                                 │ │
+│   12. Solarized Dark                         └─────────────────────────────────────────────────┘ │
 │ ▼                                                                                                │
 │                                              ╭─────────────────────────────────────────────────╮ │
 │                                              │ DEVELOPER TOOLS (Not visible to users)          │ │
@@ -146,53 +146,53 @@ exports[`ThemeDialog Snapshots > should render correctly in theme selection mode
 │                                              │   to your terminal app's palette.               │ │
 │                                              │                                                 │ │
 │                                              │  Value     Name                                 │ │
-│                                              │   #141b…  backgroun Main terminal background    │ │
+│                                              │   #0f0d…  backgroun Main terminal background    │ │
 │                                              │           d.primary color                       │ │
-│                                              │   #232…  backgroun  Subtle background for       │ │
+│                                              │   #1d1…  backgroun  Subtle background for       │ │
 │                                              │          d.message  message blocks              │ │
-│                                              │   #1e2…   backgroun Background for the input    │ │
+│                                              │   #171…   backgroun Background for the input    │ │
 │                                              │           d.input   prompt                      │ │
-│                                              │   #23…   background. Background highlight for   │ │
+│                                              │   #24…   background. Background highlight for   │ │
 │                                              │          focus       selected/focused items     │ │
-│                                              │   #1d3…  backgrou Background for added lines    │ │
+│                                              │   #162…  backgrou Background for added lines    │ │
 │                                              │          nd.diff. in diffs                      │ │
 │                                              │          added                                  │ │
-│                                              │   #382…  backgroun Background for removed       │ │
+│                                              │   #351…  backgroun Background for removed       │ │
 │                                              │          d.diff.re lines in diffs               │ │
 │                                              │          moved                                  │ │
-│                                              │  #dadad text.prim  Primary text color (uses     │ │
-│                                              │  a      ary        terminal default if blank)   │ │
-│                                              │  #b3b9b8  text.secon Secondary/dimmed text      │ │
+│                                              │  #e7e3f text.prim  Primary text color (uses     │ │
+│                                              │  5      ary        terminal default if blank)   │ │
+│                                              │  #a89ec9  text.secon Secondary/dimmed text      │ │
 │                                              │           dary       color                      │ │
-│                                              │  #67b0e8 text.link Hyperlink and highlighting   │ │
+│                                              │  #8ea6ff text.link Hyperlink and highlighting   │ │
 │                                              │                    color                        │ │
-│                                              │  #c47fd5  text.accen Accent color for           │ │
+│                                              │  #9a68ff  text.accen Accent color for           │ │
 │                                              │           t          emphasis                   │ │
-│                                              │  #dadada text.res  Color for model response     │ │
+│                                              │  #e7e3f5 text.res  Color for model response     │ │
 │                                              │          ponse     text (uses terminal default  │ │
 │                                              │                    if blank)                    │ │
-│                                              │  #2d3437   border.def Standard border color     │ │
+│                                              │  #3b305c   border.def Standard border color     │ │
 │                                              │            ault                                 │ │
-│                                              │  #6c7477ui.comme  Color for code comments and   │ │
+│                                              │  #6f688aui.comme  Color for code comments and   │ │
 │                                              │         nt        metadata                      │ │
-│                                              │  #b3b9b ui.symbol Color for technical symbols   │ │
-│                                              │  8                and UI icons                  │ │
-│                                              │  #67b0e ui.active Border color for active or    │ │
-│                                              │  8                running elements              │ │
-│                                              │  #2d343 ui.dark    Deeply dimmed color for      │ │
-│                                              │  7                 subtle UI elements           │ │
-│                                              │  #8ccf7 ui.focus   Color for focused elements   │ │
-│                                              │  e                 (e.g. selected menu items,   │ │
+│                                              │  #a89ec ui.symbol Color for technical symbols   │ │
+│                                              │  9                and UI icons                  │ │
+│                                              │  #8ea6f ui.active Border color for active or    │ │
+│                                              │  f                running elements              │ │
+│                                              │  #3b305 ui.dark    Deeply dimmed color for      │ │
+│                                              │  c                 subtle UI elements           │ │
+│                                              │  #6ee7b ui.focus   Color for focused elements   │ │
+│                                              │  7                 (e.g. selected menu items,   │ │
 │                                              │                    focused borders)             │ │
-│                                              │  #e57474status.err Color for error messages     │ │
+│                                              │  #f87171status.err Color for error messages     │ │
 │                                              │         or         and critical status          │ │
-│                                              │  #8ccf7estatus.suc Color for success messages   │ │
+│                                              │  #6ee7b7status.suc Color for success messages   │ │
 │                                              │         cess       and positive status          │ │
-│                                              │  #e5c76 status.wa Color for warnings and        │ │
-│                                              │  b      rning     cautionary status             │ │
-│                                              │  #8ccf7e   ui.gradien                           │ │
-│                                              │  #6cbfbf   t                                    │ │
-│                                              │  #67b0e8                                        │ │
+│                                              │  #fbbf2 status.wa Color for warnings and        │ │
+│                                              │  4      rning     cautionary status             │ │
+│                                              │  #9a68ff   ui.gradien                           │ │
+│                                              │  #bd85ff   t                                    │ │
+│                                              │  #6636ca                                        │ │
 │                                              ╰─────────────────────────────────────────────────╯ │
 │                                                                                                  │
 │ (Use Enter to select, Tab to configure scope, Esc to close)                                      │

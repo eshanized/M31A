@@ -370,7 +370,6 @@ export const AppContainer = (props: AppContainerProps) => {
     }
   }, [mouseMode, setOptions]);
 
-  const [corgiMode, setCorgiMode] = useState(false);
   const [debugMessage, setDebugMessage] = useState<string>('');
   const [quittingMessages, setQuittingMessages] = useState<
     HistoryItem[] | null
@@ -1256,7 +1255,6 @@ export const AppContainer = (props: AppContainerProps) => {
         }, 100);
       },
       setDebugMessage,
-      toggleCorgiMode: () => setCorgiMode((prev) => !prev),
       toggleVoiceMode: () => setVoiceModeEnabled((prev) => !prev),
       toggleDebugProfiler,
       dispatchExtensionStateUpdate,
@@ -1289,7 +1287,6 @@ export const AppContainer = (props: AppContainerProps) => {
       awaitCancelPromise,
       setDebugMessage,
       setShowPrivacyNotice,
-      setCorgiMode,
       dispatchExtensionStateUpdate,
       openPermissionsDialog,
       openCommandPalette,
@@ -2864,7 +2861,6 @@ export const AppContainer = (props: AppContainerProps) => {
       isEditorDialogOpen,
       showPrivacyNotice,
       mouseMode,
-      corgiMode,
       debugMessage,
       quittingMessages,
       isSettingsDialogOpen,
@@ -2975,7 +2971,6 @@ export const AppContainer = (props: AppContainerProps) => {
       isEditorDialogOpen,
       showPrivacyNotice,
       mouseMode,
-      corgiMode,
       debugMessage,
       quittingMessages,
       isSettingsDialogOpen,

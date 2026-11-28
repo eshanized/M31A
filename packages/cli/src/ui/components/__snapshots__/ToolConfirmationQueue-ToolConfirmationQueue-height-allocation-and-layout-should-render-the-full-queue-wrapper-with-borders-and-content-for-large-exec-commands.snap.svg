@@ -6,16 +6,16 @@
   <g transform="translate(10, 10)">
     <text x="0" y="2" fill="#333333" textLength="720" lengthAdjust="spacingAndGlyphs">╭──────────────────────────────────────────────────────────────────────────────╮</text>
     <text x="0" y="19" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="19" fill="#e5c76b" textLength="81" lengthAdjust="spacingAndGlyphs" font-weight="bold">? Shell  </text>
-    <text x="99" y="19" fill="#dadada" textLength="207" lengthAdjust="spacingAndGlyphs">Executes a bash command</text>
-    <text x="648" y="19" fill="#b3b9b8" textLength="54" lengthAdjust="spacingAndGlyphs">2 of 3</text>
+    <text x="18" y="19" fill="#fbbf24" textLength="81" lengthAdjust="spacingAndGlyphs" font-weight="bold">? Shell  </text>
+    <text x="99" y="19" fill="#e7e3f5" textLength="207" lengthAdjust="spacingAndGlyphs">Executes a bash command</text>
+    <text x="648" y="19" fill="#a89ec9" textLength="54" lengthAdjust="spacingAndGlyphs">2 of 3</text>
     <text x="711" y="19" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="36" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="36" fill="#333333" textLength="684" lengthAdjust="spacingAndGlyphs">╭──────────────────────────────────────────────────────────────────────────╮</text>
     <text x="711" y="36" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="53" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="53" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="36" y="53" fill="#b3b9b8" textLength="234" lengthAdjust="spacingAndGlyphs">... 22 hidden (Ctrl+O) ...</text>
+    <text x="36" y="53" fill="#a89ec9" textLength="234" lengthAdjust="spacingAndGlyphs">... 22 hidden (Ctrl+O) ...</text>
     <text x="693" y="53" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="711" y="53" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="70" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
@@ -191,7 +191,7 @@
     <text x="711" y="546" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="563" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="9" y="563" fill="#ffffff" textLength="180" lengthAdjust="spacingAndGlyphs"> Allow execution of </text>
-    <text x="189" y="563" fill="#e5c76b" textLength="63" lengthAdjust="spacingAndGlyphs" font-weight="bold">[Shell]</text>
+    <text x="189" y="563" fill="#fbbf24" textLength="63" lengthAdjust="spacingAndGlyphs" font-weight="bold">[Shell]</text>
     <text x="252" y="563" fill="#ffffff" textLength="459" lengthAdjust="spacingAndGlyphs">?                                                  </text>
     <text x="711" y="563" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="580" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
@@ -208,12 +208,12 @@
     <rect x="153" y="595" width="135" height="17" fill="#001a00" />
     <text x="711" y="597" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="614" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="36" y="614" fill="#dadada" textLength="18" lengthAdjust="spacingAndGlyphs">2.</text>
-    <text x="63" y="614" fill="#dadada" textLength="198" lengthAdjust="spacingAndGlyphs">Allow for this session</text>
+    <text x="36" y="614" fill="#e7e3f5" textLength="18" lengthAdjust="spacingAndGlyphs">2.</text>
+    <text x="63" y="614" fill="#e7e3f5" textLength="198" lengthAdjust="spacingAndGlyphs">Allow for this session</text>
     <text x="711" y="614" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="631" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="36" y="631" fill="#dadada" textLength="18" lengthAdjust="spacingAndGlyphs">3.</text>
-    <text x="63" y="631" fill="#dadada" textLength="225" lengthAdjust="spacingAndGlyphs">No, suggest changes (esc)</text>
+    <text x="36" y="631" fill="#e7e3f5" textLength="18" lengthAdjust="spacingAndGlyphs">3.</text>
+    <text x="63" y="631" fill="#e7e3f5" textLength="225" lengthAdjust="spacingAndGlyphs">No, suggest changes (esc)</text>
     <text x="711" y="631" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="648" fill="#333333" textLength="720" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────────────────────────────╯</text>
   </g>

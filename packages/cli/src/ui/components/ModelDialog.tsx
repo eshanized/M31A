@@ -481,17 +481,17 @@ export function ModelDialog({ onClose }: ModelDialogProps): React.JSX.Element {
 
   const heading =
     view === 'thinking'
-      ? '◆ Select Thinking Effort'
+      ? '◈ Select Thinking Effort'
       : view === 'context'
-        ? '◆ Select Context Window'
+        ? '◈ Select Context Window'
         : view === 'manual'
-          ? '◆ NVIDIA NIM Models Catalog'
-          : '◆ Select NVIDIA NIM Model';
+          ? '◈ NVIDIA NIM Models Catalog'
+          : '◈ Select NVIDIA NIM Model';
 
   return (
     <Box
-      borderStyle="round"
-      borderColor={theme.border.default}
+      borderStyle="bold"
+      borderColor={theme.text.accent}
       flexDirection="column"
       padding={1}
       width="100%"

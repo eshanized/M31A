@@ -4,15 +4,15 @@
   </style>
   <rect width="920" height="37" fill="#000000" />
   <g transform="translate(10, 10)">
-    <text x="18" y="2" fill="#8ccf7e" textLength="9" lengthAdjust="spacingAndGlyphs">✓</text>
-    <text x="45" y="2" fill="#dadada" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="bold">edit </text>
-    <text x="99" y="2" fill="#b3b9b8" textLength="63" lengthAdjust="spacingAndGlyphs">test.ts</text>
-    <text x="171" y="2" fill="#c47fd5" textLength="18" lengthAdjust="spacingAndGlyphs">→ </text>
-    <text x="189" y="2" fill="#c47fd5" textLength="72" lengthAdjust="spacingAndGlyphs" text-decoration="underline">Accepted</text>
-    <text x="270" y="2" fill="#b3b9b8" textLength="9" lengthAdjust="spacingAndGlyphs">(</text>
-    <text x="279" y="2" fill="#8ccf7e" textLength="18" lengthAdjust="spacingAndGlyphs">+1</text>
-    <text x="297" y="2" fill="#b3b9b8" textLength="18" lengthAdjust="spacingAndGlyphs">, </text>
-    <text x="315" y="2" fill="#e57474" textLength="18" lengthAdjust="spacingAndGlyphs">-1</text>
-    <text x="333" y="2" fill="#b3b9b8" textLength="9" lengthAdjust="spacingAndGlyphs">)</text>
+    <text x="18" y="2" fill="#6ee7b7" textLength="9" lengthAdjust="spacingAndGlyphs">✓</text>
+    <text x="45" y="2" fill="#e7e3f5" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="bold">edit </text>
+    <text x="99" y="2" fill="#a89ec9" textLength="63" lengthAdjust="spacingAndGlyphs">test.ts</text>
+    <text x="171" y="2" fill="#9a68ff" textLength="18" lengthAdjust="spacingAndGlyphs">→ </text>
+    <text x="189" y="2" fill="#9a68ff" textLength="72" lengthAdjust="spacingAndGlyphs" text-decoration="underline">Accepted</text>
+    <text x="270" y="2" fill="#a89ec9" textLength="9" lengthAdjust="spacingAndGlyphs">(</text>
+    <text x="279" y="2" fill="#6ee7b7" textLength="18" lengthAdjust="spacingAndGlyphs">+1</text>
+    <text x="297" y="2" fill="#a89ec9" textLength="18" lengthAdjust="spacingAndGlyphs">, </text>
+    <text x="315" y="2" fill="#f87171" textLength="18" lengthAdjust="spacingAndGlyphs">-1</text>
+    <text x="333" y="2" fill="#a89ec9" textLength="9" lengthAdjust="spacingAndGlyphs">)</text>
   </g>
 </svg>

@@ -1,7 +1,7 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`<HistoryItemDisplay /> > gemini items (alternateBuffer=false) > should render a full gemini item when using availableTerminalHeightM31a 1`] = `
-"◆ Example code block:
+"◈ Example code block:
     1 Line 1
     2 Line 2
     3 Line 3
@@ -111,7 +111,7 @@ exports[`<HistoryItemDisplay /> > gemini items (alternateBuffer=false) > should 
 `;
 
 exports[`<HistoryItemDisplay /> > gemini items (alternateBuffer=false) > should render a truncated gemini item 1`] = `
-"◆ Example code block:
+"◈ Example code block:
    ... 42 hidden (Ctrl+O) ...
    43 Line 43
    44 Line 44
@@ -139,7 +139,7 @@ exports[`<HistoryItemDisplay /> > gemini items (alternateBuffer=false) > should 
 `;
 
 exports[`<HistoryItemDisplay /> > gemini items (alternateBuffer=true) > should render a full gemini item when using availableTerminalHeightM31a 1`] = `
-"◆ Example code block:
+"◈ Example code block:
     1 Line 1
     2 Line 2
     3 Line 3
@@ -249,7 +249,7 @@ exports[`<HistoryItemDisplay /> > gemini items (alternateBuffer=true) > should r
 `;
 
 exports[`<HistoryItemDisplay /> > gemini items (alternateBuffer=true) > should render a truncated gemini item 1`] = `
-"◆ Example code block:
+"◈ Example code block:
     1 Line 1
     2 Line 2
     3 Line 3

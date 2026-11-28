@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import { M31aDark } from './builtin/dark/m31a-dark.js';
+import { M31aLight } from './builtin/light/m31a-light.js';
 import { AyuDark } from './builtin/dark/ayu-dark.js';
 import { AyuLight } from './builtin/light/ayu-light.js';
 import { AtomOneDark } from './builtin/dark/atom-one-dark.js';
@@ -13,7 +15,6 @@ import { GitHubDark } from './builtin/dark/github-dark.js';
 import { GitHubLight } from './builtin/light/github-light.js';
 import { GitHubDarkColorblind } from './builtin/dark/github-dark-colorblind.js';
 import { GitHubLightColorblind } from './builtin/light/github-light-colorblind.js';
-import { GoogleCode } from './builtin/light/googlecode-light.js';
 import { Holiday } from './builtin/dark/holiday-dark.js';
 import { DefaultLight } from './builtin/light/default-light.js';
 import { DefaultDark } from './builtin/dark/default-dark.js';
@@ -92,7 +93,7 @@ export interface ThemeDisplay {
   isCustom?: boolean;
 }
 
-export const DEFAULT_THEME: Theme = Everblush;
+export const DEFAULT_THEME: Theme = M31aDark;
 
 class ThemeManager {
   private readonly availableThemes: Theme[];
@@ -118,6 +119,8 @@ class ThemeManager {
     this.homedir = dependencies?.homedir ?? homedir;
 
     this.availableThemes = [
+      M31aDark,
+      M31aLight,
       Everblush,
       AyuDark,
       AyuLight,
@@ -129,7 +132,6 @@ class ThemeManager {
       GitHubLight,
       GitHubDarkColorblind,
       GitHubLightColorblind,
-      GoogleCode,
       Holiday,
       ShadesOfPurple,
       SolarizedDark,
@@ -163,6 +165,7 @@ class ThemeManager {
     return (
       themeName === undefined ||
       themeName === DEFAULT_THEME.name ||
+      themeName === M31aLight.name ||
       themeName === DefaultDark.name ||
       themeName === DefaultLight.name
     );
@@ -222,8 +225,8 @@ class ThemeManager {
 
   /**
    * Returns candidate standalone theme.json paths in ascending precedence order:
-   * 1. ~/.config/gemini/theme.json
-   * 2. $XDG_CONFIG_HOME/gemini/theme.json (if XDG_CONFIG_HOME is set)
+   * 1. ~/.config/m31a/theme.json
+   * 2. $XDG_CONFIG_HOME/m31a/theme.json (if XDG_CONFIG_HOME is set)
    * 3. ~/.m31a/theme.json (respecting M31A_HOME via homedir())
    */
   getUserThemePaths(): string[] {
@@ -233,12 +236,12 @@ class ThemeManager {
     }
 
     const candidates: string[] = [
-      path.join(homeDir, '.config', 'gemini', 'theme.json'),
+      path.join(homeDir, '.config', 'm31a', 'theme.json'),
     ];
 
     const xdgConfigHome = process.env['XDG_CONFIG_HOME'];
     if (xdgConfigHome) {
-      candidates.push(path.join(xdgConfigHome, 'gemini', 'theme.json'));
+      candidates.push(path.join(xdgConfigHome, 'm31a', 'theme.json'));
     }
 
     candidates.push(path.join(homeDir, M31A_DIR, 'theme.json'));
@@ -329,7 +332,7 @@ class ThemeManager {
 
   /**
    * Loads custom themes from standalone user theme.json files
-   * (~/.m31a/theme.json and XDG fallback ~/.config/gemini/theme.json).
+   * (~/.m31a/theme.json and XDG fallback ~/.config/m31a/theme.json).
    */
   loadUserThemes(): void {
     this.userThemes.clear();

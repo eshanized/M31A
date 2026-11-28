@@ -89,7 +89,7 @@ export const AppHeader = ({ version, showDetails = true }: AppHeaderProps) => {
       {/* Line 1: M31A vVersion [Updating] */}
       <Box>
         <Text bold color={theme.text.accent}>
-          ◆ M31A
+          ◈ M31A
         </Text>
         <Text color={theme.text.secondary}> v{version}</Text>
         {updateInfo?.isUpdating && (
@@ -122,8 +122,8 @@ export const AppHeader = ({ version, showDetails = true }: AppHeaderProps) => {
           marginTop={1}
           marginBottom={1}
           paddingX={1}
-          borderStyle="round"
-          borderColor={theme.border.default}
+          borderStyle="bold"
+          borderColor={theme.text.accent}
         >
           {renderLogo()}
           {useColumnLayout ? (

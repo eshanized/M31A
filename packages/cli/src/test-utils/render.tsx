@@ -49,7 +49,7 @@ import { AppContext, type AppState } from '../ui/contexts/AppContext.js';
 import { createMockSettings } from './settings.js';
 import { SessionStatsProvider } from '../ui/contexts/SessionContext.js';
 import { themeManager, DEFAULT_THEME } from '../ui/themes/theme-manager.js';
-import { DefaultLight } from '../ui/themes/builtin/light/default-light.js';
+import { M31aLight } from '../ui/themes/builtin/light/m31a-light.js';
 import { pickDefaultThemeName } from '../ui/themes/theme.js';
 import { generateSvgForTerminal } from './svg.js';
 
@@ -710,7 +710,7 @@ export const renderWithProviders = async (
     baseState.terminalBackgroundColor,
     themeManager.getAllThemes(),
     DEFAULT_THEME.name,
-    DefaultLight.name,
+    M31aLight.name,
   );
   themeManager.setActiveTheme(themeName);
 

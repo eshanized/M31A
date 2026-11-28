@@ -929,8 +929,7 @@ function NetworkView({
         const next = { ...prev };
         Object.keys(groupedLogs).forEach((key) => {
           if (next[key] === undefined) {
-            // Collapse play.googleapis.com by default
-            next[key] = !key.includes('play.googleapis.com');
+            next[key] = true;
           }
         });
         return next;

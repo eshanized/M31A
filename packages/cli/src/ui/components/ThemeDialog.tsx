@@ -114,7 +114,7 @@ export function ThemeDialog({
         terminalBackgroundColor,
         themeManager.getAllThemes(),
         DEFAULT_THEME.name,
-        'Default Light',
+        'M31A Light',
       );
     },
   );

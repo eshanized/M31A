@@ -1460,7 +1460,7 @@ describe('AppContainer State Management', () => {
 
       expect(titleWrites).toHaveLength(1);
       expect(titleWrites[0][0]).toBe(
-        `\x1b]0;${'✦  Working… (workspace)'.padEnd(80, ' ')}\x07`,
+        `\x1b]0;${'▸  Working… (workspace)'.padEnd(80, ' ')}\x07`,
       );
       unmount();
     });
@@ -1556,7 +1556,7 @@ describe('AppContainer State Management', () => {
 
       expect(titleWrites).toHaveLength(1);
       expect(titleWrites[0][0]).toBe(
-        `\x1b]0;${`✦  ${thoughtSubject} (workspace)`.padEnd(80, ' ')}\x07`,
+        `\x1b]0;${`▸  ${thoughtSubject} (workspace)`.padEnd(80, ' ')}\x07`,
       );
       unmount();
     });
@@ -1587,7 +1587,7 @@ describe('AppContainer State Management', () => {
 
       expect(titleWrites).toHaveLength(1);
       expect(titleWrites[0][0]).toBe(
-        `\x1b]0;${'◇  Ready (workspace)'.padEnd(80, ' ')}\x07`,
+        `\x1b]0;${'◈  Ready (workspace)'.padEnd(80, ' ')}\x07`,
       );
       unmount();
     });
@@ -1682,7 +1682,7 @@ describe('AppContainer State Management', () => {
           call[0].includes('\x1b]0;'),
         );
         expect(titleWrites[titleWrites.length - 1][0]).toContain(
-          '✦  Executing shell command',
+          '▸  Executing shell command',
         );
 
         // Fast-forward time by 40 seconds
@@ -1880,7 +1880,7 @@ describe('AppContainer State Management', () => {
         const lastTitle =
           titleWritesAfterOutput[titleWritesAfterOutput.length - 1][0];
         expect(lastTitle).not.toContain('✋  Action Required');
-        expect(lastTitle).toContain('✦  Executing shell command');
+        expect(lastTitle).toContain('▸  Executing shell command');
 
         // Fast-forward another 40 seconds (Total 60s since last output)
         await act(async () => {
@@ -1929,7 +1929,7 @@ describe('AppContainer State Management', () => {
 
       expect(titleWrites).toHaveLength(1);
       const calledWith = titleWrites[0][0];
-      const expectedTitle = `✦  ${shortTitle} (workspace)`.padEnd(80, ' ');
+      const expectedTitle = `▸  ${shortTitle} (workspace)`.padEnd(80, ' ');
       const expectedEscapeSequence = `\x1b]0;${expectedTitle}\x07`;
       expect(calledWith).toBe(expectedEscapeSequence);
       unmount();
@@ -1965,7 +1965,7 @@ describe('AppContainer State Management', () => {
       );
 
       expect(titleWrites).toHaveLength(1);
-      const expectedEscapeSequence = `\x1b]0;${`✦  ${title} (workspace)`.padEnd(80, ' ')}\x07`;
+      const expectedEscapeSequence = `\x1b]0;${`▸  ${title} (workspace)`.padEnd(80, ' ')}\x07`;
       expect(titleWrites[0][0]).toBe(expectedEscapeSequence);
       unmount();
     });
@@ -2002,7 +2002,7 @@ describe('AppContainer State Management', () => {
 
       expect(titleWrites).toHaveLength(1);
       expect(titleWrites[0][0]).toBe(
-        `\x1b]0;${'✦  Working… (Custom Gemini Title)'.padEnd(80, ' ')}\x07`,
+        `\x1b]0;${'▸  Working… (Custom Gemini Title)'.padEnd(80, ' ')}\x07`,
       );
       unmount();
     });

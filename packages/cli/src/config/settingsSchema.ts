@@ -586,7 +586,7 @@ const SETTINGS_SCHEMA = {
         requiresRestart: false,
         default: true,
         description:
-          'Update the terminal window title with current status icons (Ready: ◇, Action Required: ✋, Working: ✦)',
+          'Update the terminal window title with current status icons (Ready: ◈, Action Required: ✋, Working: ▸)',
         showInDialog: true,
       },
       showHomeDirectoryWarning: {

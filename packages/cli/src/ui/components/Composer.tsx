@@ -182,7 +182,7 @@ export const Composer = ({ isFocused = true }: { isFocused?: boolean }) => {
                 : "  Press 'i' for INSERT mode."
               : inputState.shellModeActive
                 ? '  Type your shell command'
-                : '  Type your message or @path/to/file'
+                : '  Type your message to M31A or @path/to/file'
           }
           setQueueErrorMessage={uiActions.setQueueErrorMessage}
           streamingState={uiState.streamingState}

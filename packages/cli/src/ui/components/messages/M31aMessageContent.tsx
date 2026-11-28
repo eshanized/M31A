@@ -28,7 +28,7 @@ export const M31aMessageContent: React.FC<M31aMessageContentProps> = ({
   terminalWidth,
 }) => {
   const { renderMarkdown } = useUIState();
-  const originalPrefix = '◆ ';
+  const originalPrefix = '◈ ';
   const prefixWidth = originalPrefix.length;
 
   return (

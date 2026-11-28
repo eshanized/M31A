@@ -5,7 +5,7 @@
  */
 
 export const WITTY_LOADING_PHRASES = [
-  "I'm Feeling Lucky",
+  'Charting Andromeda coordinates...',
   'Shipping awesomeness',
   'Painting the serifs back on',
   'Navigating the slime mold',
@@ -79,7 +79,7 @@ export const WITTY_LOADING_PHRASES = [
   'Distracting you with this witty phrase',
   'Almost there… probably',
   'Our hamsters are working as fast as they can',
-  'Giving Cloudy a pat on the head',
+  'aligning violet gradients',
   'Petting the cat',
   'Rickrolling my boss',
   'Slapping the bass',
@@ -100,7 +100,7 @@ export const WITTY_LOADING_PHRASES = [
   'Applying percussive maintenance',
   'Searching for the correct USB orientation',
   'Ensuring the magic smoke stays inside the wires',
-  'Rewriting in Rust for no particular reason',
+  'Tuning NIM inference pipelines',
   'Trying to exit Vim',
   'Spinning up the hamster wheel',
   "That's not a bug, it's an undocumented feature",

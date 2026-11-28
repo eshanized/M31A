@@ -63,7 +63,7 @@ export const UserMessage: React.FC<UserMessageProps> = ({ text, width }) => {
         marginY={useBackgroundColor ? 0 : 1}
         paddingLeft={1}
         paddingRight={useBackgroundColor ? 1 : 0}
-        borderStyle="single"
+        borderStyle="bold"
         borderLeft={true}
         borderRight={false}
         borderTop={false}

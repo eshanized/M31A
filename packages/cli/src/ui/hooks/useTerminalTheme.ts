@@ -11,7 +11,7 @@ import {
   shouldSwitchTheme,
 } from '../themes/color-utils.js';
 import { themeManager, DEFAULT_THEME } from '../themes/theme-manager.js';
-import { DefaultLight } from '../themes/builtin/light/default-light.js';
+import { M31aLight } from '../themes/builtin/light/m31a-light.js';
 import { useSettings } from '../contexts/SettingsContext.js';
 import type { Config } from '@m31a/core';
 import { useTerminalContext } from '../contexts/TerminalContext.js';
@@ -66,7 +66,7 @@ export function useTerminalTheme(
         currentThemeName,
         luminance,
         DEFAULT_THEME.name,
-        DefaultLight.name,
+        M31aLight.name,
       );
 
       if (previousColor === hexColor) {

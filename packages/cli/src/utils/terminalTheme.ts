@@ -9,6 +9,7 @@ import {
   terminalCapabilityManager,
 } from '../ui/utils/terminalCapabilityManager.js';
 import { themeManager, DEFAULT_THEME } from '../ui/themes/theme-manager.js';
+import { M31aLight } from '../ui/themes/builtin/light/m31a-light.js';
 import { pickDefaultThemeName } from '../ui/themes/theme.js';
 import { getThemeTypeFromBackgroundColor } from '../ui/themes/color-utils.js';
 import { setAmbiguousCharactersWide } from '../ui/utils/textUtils.js';
@@ -56,7 +57,7 @@ export async function setupTerminalAndTheme(
       terminalBackground,
       themeManager.getAllThemes(),
       DEFAULT_THEME.name,
-      'Default Light',
+      M31aLight.name,
     );
     themeManager.setActiveTheme(themeName);
   }

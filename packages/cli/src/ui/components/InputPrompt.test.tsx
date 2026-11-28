@@ -1899,9 +1899,9 @@ describe('InputPrompt', () => {
 
     await waitFor(() => {
       const frame = stdout.lastFrameRaw();
-      // In plan mode it uses '>' but with success color.
-      // We check that it contains '>' and not '*' or '!'.
-      expect(frame).toContain('>');
+      // In plan mode it uses '❯' but with success color.
+      // We check that it contains '❯' and not '*' or '!'.
+      expect(frame).toContain('❯');
       expect(frame).not.toContain('*');
       expect(frame).not.toContain('!');
     });
@@ -4081,7 +4081,7 @@ describe('InputPrompt', () => {
       const { stdout, unmount } = await renderWithProviders(
         <TestInputPrompt {...props} />,
       );
-      await waitFor(() => expect(stdout.lastFrame()).toContain('>'));
+      await waitFor(() => expect(stdout.lastFrame()).toContain('❯'));
       expect(stdout.lastFrame()).toMatchSnapshot();
       unmount();
     });
@@ -5115,7 +5115,7 @@ describe('InputPrompt', () => {
       );
 
       // Initially not recording
-      expect(lastFrame()).toContain('🎤 >');
+      expect(lastFrame()).toContain('🎤 ❯');
       expect(lastFrame()).toContain(
         'Type your message or space to talk (Esc to exit)',
       );
@@ -5170,7 +5170,7 @@ describe('InputPrompt', () => {
       );
 
       // Should show voice mode prefix even if buffer is not empty
-      expect(lastFrame()).toContain('🎤 >');
+      expect(lastFrame()).toContain('🎤 ❯');
       expect(lastFrame()).toContain('First turn.');
 
       // Press space to start recording again
@@ -5349,7 +5349,7 @@ describe('InputPrompt', () => {
           },
         );
 
-        expect(lastFrame()).toContain('🎤 >');
+        expect(lastFrame()).toContain('🎤 ❯');
         expect(lastFrame()).toContain(
           'Type your message or hold space to talk (Esc to exit)',
         );
@@ -5422,7 +5422,7 @@ describe('InputPrompt', () => {
           stdin.write(' ');
           vi.advanceTimersByTime(100);
         });
-        expect(lastFrame()).toContain('~~~ >');
+        expect(lastFrame()).toContain('~~~ ❯');
 
         // Stop heartbeat (release)
         await act(async () => {

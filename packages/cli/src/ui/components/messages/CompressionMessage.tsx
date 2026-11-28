@@ -63,7 +63,7 @@ export function CompressionMessage({
         {isPending ? (
           <CliSpinner type="dots" altText="Compressing" />
         ) : (
-          <Text color={theme.text.accent}>✦</Text>
+          <Text color={theme.text.accent}>◈</Text>
         )}
       </Box>
       <Box>

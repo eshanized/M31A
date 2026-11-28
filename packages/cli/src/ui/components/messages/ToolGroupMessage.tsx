@@ -474,7 +474,7 @@ export const ToolGroupMessage: React.FC<ToolGroupMessageProps> = ({
               width={contentWidth}
               minWidth={0}
             >
-              <Text color={theme.text.accent}>◆ </Text>
+              <Text color={theme.text.accent}>◈ </Text>
               <Text color={theme.text.primary} wrap="truncate-end">
                 {formatExplorationSummary(group.tools)}
               </Text>

@@ -71,7 +71,7 @@ export function computeTerminalTitle({
     const context = truncate(displayContext, maxContextLen);
     title = `${base}${getSuffix(context)}`;
   } else if (streamingState === StreamingState.Idle) {
-    const base = '◇  Ready';
+    const base = '◈  Ready';
     // Max context length is 80 - base.length - 3 (for ' (' and ')')
     const maxContextLen = MAX_LEN - base.length - 3;
     const context = truncate(displayContext, maxContextLen);
@@ -91,7 +91,7 @@ export function computeTerminalTitle({
       : true;
 
     let activeSuffix = '';
-    let maxStatusLen = MAX_LEN - 3; // Subtract icon prefix "✦  " (3 chars)
+    let maxStatusLen = MAX_LEN - 3; // Subtract icon prefix "▸  " (3 chars)
 
     if (!cleanSubject || canFitThoughtWithSuffix) {
       activeSuffix = suffix;
@@ -102,7 +102,7 @@ export function computeTerminalTitle({
       ? truncate(cleanSubject, maxStatusLen)
       : 'Working…';
 
-    title = `✦  ${displayStatus}${activeSuffix}`;
+    title = `▸  ${displayStatus}${activeSuffix}`;
   }
 
   // Remove control characters that could cause issues in terminal titles

@@ -65,8 +65,8 @@ vi.mock('../themes/theme-manager.js', async (importOriginal) => {
   };
 });
 
-vi.mock('../themes/builtin/light/default-light.js', () => ({
-  DefaultLight: { name: 'default-light' },
+vi.mock('../themes/builtin/light/m31a-light.js', () => ({
+  M31aLight: { name: 'default-light' },
 }));
 
 describe('useTerminalTheme', () => {

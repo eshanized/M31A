@@ -413,7 +413,7 @@ describe('<HistoryItemDisplay />', () => {
       );
 
       const frame = lastFrame();
-      expect(frame).toContain('◇ Thinking: Planning (142 tokens)');
+      expect(frame).toContain('▸ Thinking: Planning (142 tokens)');
       expect(frame).not.toContain('secret reasoning');
       unmount();
     });

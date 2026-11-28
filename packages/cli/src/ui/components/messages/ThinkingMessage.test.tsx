@@ -208,7 +208,7 @@ describe('ThinkingMessage', () => {
     );
     await withSubject.waitUntilReady();
     const subjectOutput = withSubject.lastFrame();
-    expect(subjectOutput).toContain('◇ Thinking: Planning (142 tokens)');
+    expect(subjectOutput).toContain('▸ Thinking: Planning (142 tokens)');
     expect(subjectOutput).not.toContain('Checking files');
     withSubject.unmount();
 
@@ -222,7 +222,7 @@ describe('ThinkingMessage', () => {
       />,
     );
     await withoutSubject.waitUntilReady();
-    expect(withoutSubject.lastFrame()).toContain('◇ Thinking (1 token)');
+    expect(withoutSubject.lastFrame()).toContain('▸ Thinking (1 token)');
     withoutSubject.unmount();
 
     const nonFirst = await renderWithProviders(

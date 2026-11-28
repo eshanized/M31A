@@ -60,10 +60,10 @@ export function useSessionResume({
 
       setIsResuming(true);
       try {
-        // Give the history to the Gemini client first.
+        // Give the history to the M31A client first.
         const client = config.getM31aClient();
         if (!client) {
-          throw new Error('Gemini client is not initialized');
+          throw new Error('M31A client is not initialized');
         }
         await client.resumeChat(clientHistory, resumedData);
 

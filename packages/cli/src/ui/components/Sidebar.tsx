@@ -79,8 +79,8 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
       height={compact ? undefined : '100%'}
       flexShrink={0}
       flexGrow={0}
-      borderStyle="round"
-      borderColor={theme.border.default}
+      borderStyle="bold"
+      borderColor={theme.text.accent}
       paddingX={1}
       justifyContent="space-between"
       overflow="hidden"
@@ -88,7 +88,7 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
       <Box flexDirection="column" width="100%">
         <Box flexDirection="row" justifyContent="space-between" width="100%">
           <Text bold color={theme.text.accent}>
-            ◆ M31A
+            ◈ M31A
           </Text>
           <Text
             color={
