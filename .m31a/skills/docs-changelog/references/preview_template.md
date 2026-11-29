@@ -3,7 +3,7 @@
 Released: {{release_date_month_dd_yyyy}}
 
 Our preview release includes the latest, new, and experimental features. This
-release may not be as stable as our [latest weekly release](latest.md).
+release may not be as stable as our [latest weekly release](latest_template.md).
 
 To install the preview release:
 

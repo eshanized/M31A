@@ -27,8 +27,9 @@ if (!existsSync(join(root, 'node_modules'))) {
 // build all workspaces/packages
 execSync('npm run generate', { stdio: 'inherit', cwd: root });
 
-// Build @m31a/genai first because @m31a/core and @m31a/cli depend on it,
-// then @m31a/core because the remaining workspaces depend on it.
+// Build in dependency order: @m31a/cli type-checks against the emitted
+// declarations of genai, core and devtools, so all three must exist before
+// the CLI is built (a clean Docker build has no pre-existing dist folders).
 console.log('Building @m31a/genai...');
 execSync('npm run build -w @m31a/genai', {
   stdio: 'inherit',
@@ -41,12 +42,23 @@ execSync('npm run build -w @m31a/core', {
   cwd: root,
 });
 
+console.log('Building @m31a/devtools...');
+execSync('npm run build -w @m31a/devtools', {
+  stdio: 'inherit',
+  cwd: root,
+});
+
 const workspaceInfo = JSON.parse(
   execSync('npm query .workspace --json', { cwd: root, encoding: 'utf-8' }),
 );
 const remainingWorkspaces = workspaceInfo
   .map((w) => w.name)
-  .filter((name) => name !== '@m31a/genai' && name !== '@m31a/core');
+  .filter(
+    (name) =>
+      name !== '@m31a/genai' &&
+      name !== '@m31a/core' &&
+      name !== '@m31a/devtools',
+  );
 
 // Build the remaining workspaces sequentially. Using npm-run-all here would
 // forward package.json `config` values as CLI flags, which npm 12 rejects.
