@@ -25,9 +25,9 @@ import { useVimMode } from '../contexts/VimModeContext.js';
 import { useInputState } from '../contexts/InputContext.js';
 import {
   ALL_ITEMS,
-  type FooterItemId,
+  type SidebarItemId,
   deriveItemsFromLegacySettings,
-} from '../../config/footerItems.js';
+} from '../../config/sidebarItems.js';
 import { isDevelopment } from '../../utils/installationInfo.js';
 import { formatCompactTokenCount } from '../utils/formatters.js';
 
@@ -98,12 +98,12 @@ export const SandboxIndicator: React.FC<{
   return <Text color={theme.status.error}>no sandbox</Text>;
 };
 
-function isFooterItemId(id: string): id is FooterItemId {
+function isSidebarItemId(id: string): id is SidebarItemId {
   return ALL_ITEMS.some((i) => i.id === id);
 }
 
 /**
- * Collects ordered workspace telemetry items shared between the Sidebar and narrow Footer fallback.
+ * Collects ordered workspace telemetry items shared by the Sidebar.
  */
 export function useStatusColumnItems(widthForContext: number): {
   columns: StatusColumnItem[];
@@ -136,9 +136,9 @@ export function useStatusColumnItems(widthForContext: number): {
   const displayVimMode = vimEnabled ? vimMode : undefined;
 
   const items =
-    settings.merged.ui.footer.items ??
+    settings.merged.ui.sidebar.items ??
     deriveItemsFromLegacySettings(settings.merged);
-  const showLabels = settings.merged.ui.footer.showLabels !== false;
+  const showLabels = settings.merged.ui.sidebar.showLabels !== false;
   const itemColor = showLabels ? theme.text.primary : theme.ui.comment;
 
   const columns: StatusColumnItem[] = [];
@@ -201,7 +201,7 @@ export function useStatusColumnItems(widthForContext: number): {
   }
 
   for (const id of items) {
-    if (!isFooterItemId(id)) continue;
+    if (!isSidebarItemId(id)) continue;
     const itemConfig = ALL_ITEMS.find((i) => i.id === id);
     const header = itemConfig?.header ?? id;
 

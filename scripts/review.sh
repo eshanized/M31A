@@ -46,7 +46,7 @@ cd "${REVIEW_DIR}" || exit 1
 
 # 2. Fetch latest main to ensure we have a clean starting point
 echo "review: Fetching latest from origin..."
-git fetch origin main
+git fetch origin master
 
 # 3. Handle worktree creation
 WORKTREE_PATH="pr_${pr}"
@@ -64,8 +64,8 @@ fi
 
 if [[ ! -d "${WORKTREE_PATH}" ]]; then
     echo "review: Adding new worktree at ${WORKTREE_PATH}..."
-    # Create a detached worktree from origin/main
-    git worktree add --detach "${WORKTREE_PATH}" origin/main
+    # Create a detached worktree from origin/master
+    git worktree add --detach "${WORKTREE_PATH}" origin/master
 fi
 
 echo "review: Changing directory to ${WORKTREE_PATH}"

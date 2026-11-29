@@ -42,6 +42,6 @@ Today, our mission is to meticulously review community pull requests (PRs) for t
 ### Post-PR Action:
 
 * After providing your review and decision for the current PR, I will wait for you to perform any manual testing you wish to do. Please let me know when you are finished.
-* Once you have confirmed that you are done, I will switch to the `main` branch, clean up the local branch, and perform a pull to ensure we are synchronized with the latest upstream changes for the next review.
+* Once you have confirmed that you are done, I will switch to the `master` branch, clean up the local branch, and perform a pull to ensure we are synchronized with the latest upstream changes for the next review.
 
 """

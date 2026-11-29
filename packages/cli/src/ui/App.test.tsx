@@ -43,17 +43,6 @@ vi.mock('./components/HistoryItemDisplay.js', () => ({
   HistoryItemDisplay: () => <Text>HistoryItemDisplay</Text>,
 }));
 
-vi.mock('./components/Footer.js', async () => {
-  const { Text, Box } = await import('ink');
-  return {
-    Footer: () => (
-      <Box>
-        <Text>Footer</Text>
-      </Box>
-    ),
-  };
-});
-
 describe('App', () => {
   beforeEach(() => {
     (useIsScreenReaderEnabled as Mock).mockReturnValue(false);
@@ -178,7 +167,6 @@ describe('App', () => {
     });
 
     expect(lastFrame()).toContain('Notifications');
-    expect(lastFrame()).toContain('Footer');
     expect(lastFrame()).toContain('Tips for getting started');
     expect(lastFrame()).toContain('Composer');
     unmount();

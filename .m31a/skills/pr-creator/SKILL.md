@@ -15,9 +15,9 @@ repository's standards.
 Follow these steps to create a Pull Request:
 
 1.  **Branch Management**: **CRITICAL:** Ensure you are NOT working on the
-    `main` branch.
+    `master` branch.
     - Run `git branch --show-current`.
-    - If the current branch is `main`, you MUST create and switch to a new
+    - If the current branch is `master`, you MUST create and switch to a new
       descriptive branch:
       ```bash
       git checkout -b <new-branch-name>
@@ -26,7 +26,7 @@ Follow these steps to create a Pull Request:
 2.  **Commit Changes**: Verify that all intended changes are committed.
     - Run `git status` to check for unstaged or uncommitted changes.
     - If there are uncommitted changes, stage and commit them with a descriptive
-      message before proceeding. NEVER commit directly to `main`.
+      message before proceeding. NEVER commit directly to `master`.
       ```bash
       git add .
       git commit -m "type(scope): description"
@@ -62,9 +62,9 @@ Follow these steps to create a Pull Request:
 
 7.  **Push Branch**: Push the current branch to the remote repository.
     **CRITICAL SAFETY RAIL:** Double-check your branch name before pushing.
-    NEVER push if the current branch is `main`.
+    NEVER push if the current branch is `master`.
     ```bash
-    # Verify current branch is NOT main
+    # Verify current branch is NOT master
     git branch --show-current
     # Push non-interactively
     git push -u origin HEAD
@@ -87,7 +87,7 @@ Follow these steps to create a Pull Request:
 
 ## Principles
 
-- **Safety First**: NEVER push to `main`. This is your highest priority.
+- **Safety First**: NEVER push to `master`. This is your highest priority.
 - **Compliance**: Never ignore the PR template. It exists for a reason.
 - **Completeness**: Fill out all relevant sections.
 - **Accuracy**: Don't check boxes for tasks you haven't done.

@@ -291,8 +291,8 @@ function getNewEvalFiles(repoRoot?: string): Set<string> {
 
   try {
     // PR-level additions against the merge base (works in CI where working
-    // tree is clean). Try origin/main, fall back to main, then HEAD~1.
-    const bases = ['origin/main', 'main', 'HEAD~1'];
+    // tree is clean). Try origin/master, fall back to master, then HEAD~1.
+    const bases = ['origin/master', 'master', 'HEAD~1'];
     for (const base of bases) {
       try {
         const mergeBase = execSync(`git merge-base HEAD ${base}`, {

@@ -6,7 +6,6 @@ exports[`Composer > Snapshots > matches snapshot in idle state 1`] = `
 ────────────────────────────────────────────────────────────────────────────────────────────────────
  ApprovalModeIndicator: default                                                        StatusDisplay
 InputPrompt:   Type your message to M31A or @path/to/file
-Footer
 "
 `;
 
@@ -30,7 +29,6 @@ exports[`Composer > Snapshots > matches snapshot in narrow view 1`] = `
  default                    ay
 InputPrompt:   Type your message to M31A
 or @path/to/file
-Footer
 "
 `;
 
@@ -40,6 +38,5 @@ exports[`Composer > Snapshots > matches snapshot while streaming 1`] = `
 ────────────────────────────────────────────────────────────────────────────────────────────────────
  ApprovalModeIndicator: default                                                        StatusDisplay
 InputPrompt:   Type your message to M31A or @path/to/file
-Footer
 "
 `;

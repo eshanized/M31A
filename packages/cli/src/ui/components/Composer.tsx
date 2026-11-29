@@ -1,7 +1,6 @@
-import { Box, useIsScreenReaderEnabled } from 'ink';
+import { Box } from 'ink';
 import { useState, useEffect } from 'react';
 import { useConfig } from '../contexts/ConfigContext.js';
-import { useSettings } from '../contexts/SettingsContext.js';
 import { useUIState } from '../contexts/UIStateContext.js';
 import { useInputState } from '../contexts/InputContext.js';
 import { useUIActions } from '../contexts/UIActionsContext.js';
@@ -13,7 +12,6 @@ import { ToastDisplay, shouldShowToast } from './ToastDisplay.js';
 import { DetailedMessagesDisplay } from './DetailedMessagesDisplay.js';
 import { ShortcutsHelp } from './ShortcutsHelp.js';
 import { InputPrompt } from './InputPrompt.js';
-import { Footer } from './Footer.js';
 import { StatusRow } from './StatusRow.js';
 import { ShowMoreLines } from './ShowMoreLines.js';
 import { QueuedMessageDisplay } from './QueuedMessageDisplay.js';
@@ -27,10 +25,8 @@ export const Composer = ({ isFocused = true }: { isFocused?: boolean }) => {
   const uiState = useUIState();
   const inputState = useInputState();
   const uiActions = useUIActions();
-  const settings = useSettings();
   const config = useConfig();
   const { vimEnabled, vimMode } = useVimMode();
-  const isScreenReaderEnabled = useIsScreenReaderEnabled();
   const { columns: terminalWidth, rows: terminalHeight } = useTerminalSize();
   const hasSidebar = (uiState.sidebarWidth ?? 0) > 0;
   const contentWidth = hasSidebar
@@ -90,12 +86,6 @@ export const Composer = ({ isFocused = true }: { isFocused?: boolean }) => {
 
   // Mini Mode VIP Flags (Pure Content Triggers)
   const showMinimalToast = showToast;
-
-  const showBottomFooter =
-    showUiDetails &&
-    !settings.merged.ui.hideFooter &&
-    !isScreenReaderEnabled &&
-    (uiState.sidebarWidth ?? 0) === 0;
 
   return (
     <Box
@@ -185,7 +175,6 @@ export const Composer = ({ isFocused = true }: { isFocused?: boolean }) => {
         />
       )}
 
-      {showBottomFooter && <Footer />}
     </Box>
   );
 };

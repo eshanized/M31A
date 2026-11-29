@@ -1,15 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import {
   deriveItemsFromLegacySettings,
-  resolveFooterState,
-} from './footerItems.js';
+  resolveSidebarState,
+} from './sidebarItems.js';
 import { createMockSettings } from '../test-utils/settings.js';
 
-describe('footerItems', () => {
+describe('sidebarItems', () => {
   describe('deriveItemsFromLegacySettings', () => {
     it('returns defaults when no legacy settings are customized', () => {
       const settings = createMockSettings({
-        ui: { footer: { hideContextPercentage: true } },
+        ui: { sidebar: { hideContextPercentage: true } },
       }).merged;
       const items = deriveItemsFromLegacySettings(settings);
       expect(items).toEqual([
@@ -23,7 +23,7 @@ describe('footerItems', () => {
 
     it('removes workspace when hideCWD is true', () => {
       const settings = createMockSettings({
-        ui: { footer: { hideCWD: true, hideContextPercentage: true } },
+        ui: { sidebar: { hideCWD: true, hideContextPercentage: true } },
       }).merged;
       const items = deriveItemsFromLegacySettings(settings);
       expect(items).not.toContain('workspace');
@@ -32,7 +32,7 @@ describe('footerItems', () => {
     it('removes sandbox when hideSandboxStatus is true', () => {
       const settings = createMockSettings({
         ui: {
-          footer: { hideSandboxStatus: true, hideContextPercentage: true },
+          sidebar: { hideSandboxStatus: true, hideContextPercentage: true },
         },
       }).merged;
       const items = deriveItemsFromLegacySettings(settings);
@@ -41,7 +41,7 @@ describe('footerItems', () => {
 
     it('removes model-name, context-used, and quota when hideModelInfo is true', () => {
       const settings = createMockSettings({
-        ui: { footer: { hideModelInfo: true, hideContextPercentage: true } },
+        ui: { sidebar: { hideModelInfo: true, hideContextPercentage: true } },
       }).merged;
       const items = deriveItemsFromLegacySettings(settings);
       expect(items).not.toContain('model-name');
@@ -51,7 +51,7 @@ describe('footerItems', () => {
 
     it('includes context-used when hideContextPercentage is false', () => {
       const settings = createMockSettings({
-        ui: { footer: { hideContextPercentage: false } },
+        ui: { sidebar: { hideContextPercentage: false } },
       }).merged;
       const items = deriveItemsFromLegacySettings(settings);
       expect(items).toContain('context-used');
@@ -63,7 +63,7 @@ describe('footerItems', () => {
 
     it('includes memory-usage when showMemoryUsage is true', () => {
       const settings = createMockSettings({
-        ui: { showMemoryUsage: true, footer: { hideContextPercentage: true } },
+        ui: { showMemoryUsage: true, sidebar: { hideContextPercentage: true } },
       }).merged;
       const items = deriveItemsFromLegacySettings(settings);
       expect(items).toContain('memory-usage');
@@ -73,7 +73,7 @@ describe('footerItems', () => {
       const settings = createMockSettings({
         ui: {
           showMemoryUsage: true,
-          footer: {
+          sidebar: {
             hideCWD: true,
             hideModelInfo: true,
             hideContextPercentage: false,
@@ -90,18 +90,18 @@ describe('footerItems', () => {
     });
   });
 
-  describe('resolveFooterState', () => {
+  describe('resolveSidebarState', () => {
     it('filters out auth item when showUserIdentity is false', () => {
       const settings = createMockSettings({
         ui: {
           showUserIdentity: false,
-          footer: {
+          sidebar: {
             items: ['workspace', 'auth', 'model-name'],
           },
         },
       }).merged;
 
-      const state = resolveFooterState(settings);
+      const state = resolveSidebarState(settings);
       expect(state.orderedIds).not.toContain('auth');
       expect(state.selectedIds.has('auth')).toBe(false);
       // It should also not be in the 'others' part of orderedIds
@@ -124,13 +124,13 @@ describe('footerItems', () => {
       const settings = createMockSettings({
         ui: {
           showUserIdentity: true,
-          footer: {
+          sidebar: {
             items: ['workspace', 'auth', 'model-name'],
           },
         },
       }).merged;
 
-      const state = resolveFooterState(settings);
+      const state = resolveSidebarState(settings);
       expect(state.orderedIds).toContain('auth');
       expect(state.selectedIds.has('auth')).toBe(true);
     });
@@ -138,13 +138,13 @@ describe('footerItems', () => {
     it('includes auth item by default when showUserIdentity is undefined (defaults to true)', () => {
       const settings = createMockSettings({
         ui: {
-          footer: {
+          sidebar: {
             items: ['workspace', 'auth', 'model-name'],
           },
         },
       }).merged;
 
-      const state = resolveFooterState(settings);
+      const state = resolveSidebarState(settings);
       expect(state.orderedIds).toContain('auth');
       expect(state.selectedIds.has('auth')).toBe(true);
     });
@@ -152,13 +152,13 @@ describe('footerItems', () => {
     it('includes context-used in selectedIds when hideContextPercentage is false and items is undefined', () => {
       const settings = createMockSettings({
         ui: {
-          footer: {
+          sidebar: {
             hideContextPercentage: false,
           },
         },
       }).merged;
 
-      const state = resolveFooterState(settings);
+      const state = resolveSidebarState(settings);
       expect(state.selectedIds.has('context-used')).toBe(true);
       expect(state.orderedIds).toContain('context-used');
     });
@@ -166,13 +166,13 @@ describe('footerItems', () => {
     it('does not include context-used in selectedIds when hideContextPercentage is true (default)', () => {
       const settings = createMockSettings({
         ui: {
-          footer: {
+          sidebar: {
             hideContextPercentage: true,
           },
         },
       }).merged;
 
-      const state = resolveFooterState(settings);
+      const state = resolveSidebarState(settings);
       expect(state.selectedIds.has('context-used')).toBe(false);
       // context-used should still be in orderedIds (as unselected)
       expect(state.orderedIds).toContain('context-used');
@@ -181,14 +181,14 @@ describe('footerItems', () => {
     it('persisted items array takes precedence over hideContextPercentage', () => {
       const settings = createMockSettings({
         ui: {
-          footer: {
+          sidebar: {
             items: ['workspace', 'model-name'],
             hideContextPercentage: false,
           },
         },
       }).merged;
 
-      const state = resolveFooterState(settings);
+      const state = resolveSidebarState(settings);
       // items array explicitly omits context-used, so it should not be selected
       expect(state.selectedIds.has('context-used')).toBe(false);
     });

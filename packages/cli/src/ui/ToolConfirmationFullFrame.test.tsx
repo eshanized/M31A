@@ -146,7 +146,7 @@ describe('Full Terminal Tool Confirmation Snapshot', () => {
               theme: 'default',
               showUserIdentity: false,
               showShortcutsHint: false,
-              footer: {
+              sidebar: {
                 hideContextPercentage: false,
                 hideTokens: false,
                 hideModel: false,

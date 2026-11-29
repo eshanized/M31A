@@ -733,7 +733,7 @@ export const AppContainer = (props: AppContainerProps) => {
     !sidebarHidden &&
     !config.getScreenReader() &&
     !isScreenReaderEnabled &&
-    !settings.merged.ui.hideFooter &&
+    !settings.merged.ui.hideSidebar &&
     cleanUiDetailsVisible;
   const sidebarWidth = calculateSidebarWidth(terminalWidth, shouldShowSidebar);
   const mainAreaWidth = calculateContentAreaWidth(

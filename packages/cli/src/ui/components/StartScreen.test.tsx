@@ -177,7 +177,7 @@ describe('<StartScreen />', () => {
         uiState: {
           terminalWidth: 48,
           mainAreaWidth: 48,
-          branchName: 'main',
+          branchName: 'master',
         } as Partial<UIState>,
       },
     );

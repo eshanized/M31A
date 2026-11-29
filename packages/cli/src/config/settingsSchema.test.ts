@@ -197,7 +197,7 @@ describe('SettingsSchema', () => {
         getSettingsSchema().ui.properties.showMemoryUsage.showInDialog,
       ).toBe(true);
       expect(
-        getSettingsSchema().ui.properties.footer.properties
+        getSettingsSchema().ui.properties.sidebar.properties
           .hideContextPercentage.showInDialog,
       ).toBe(true);
       expect(getSettingsSchema().general.properties.vimMode.showInDialog).toBe(

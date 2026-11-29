@@ -60,7 +60,7 @@ describe('useGitBranchName', () => {
     vi.useFakeTimers();
     vol.reset(); // Reset in-memory filesystem
     vol.fromJSON({
-      [GIT_HEAD_PATH]: 'ref: refs/heads/main',
+      [GIT_HEAD_PATH]: 'ref: refs/heads/master',
     });
 
     deferredSpawn = [];
@@ -99,7 +99,7 @@ describe('useGitBranchName', () => {
   /**
    * Helper to resolve pending spawns for a hook render.
    */
-  const resolveInitialSpawns = async (branch: string = 'main') => {
+  const resolveInitialSpawns = async (branch: string = 'master') => {
     await act(async () => {
       let resolvedAny = true;
       while (resolvedAny || deferredSpawn.length > 0) {
@@ -124,9 +124,9 @@ describe('useGitBranchName', () => {
 
     expect(result.current).toBeUndefined();
 
-    await resolveInitialSpawns('main');
+    await resolveInitialSpawns('master');
 
-    expect(result.current).toBe('main');
+    expect(result.current).toBe('master');
   });
 
   it('should return undefined if git command fails', async () => {
@@ -209,9 +209,9 @@ describe('useGitBranchName', () => {
 
     const { result } = await renderGitBranchNameHook(CWD);
 
-    await resolveInitialSpawns('main');
+    await resolveInitialSpawns('master');
 
-    expect(result.current).toBe('main');
+    expect(result.current).toBe('master');
 
     // Wait for watcher to be set up
     await waitFor(() => {
@@ -268,11 +268,11 @@ describe('useGitBranchName', () => {
     await act(async () => {
       const spawn = deferredSpawn.shift()!;
       expect(spawn.args).toContain('--abbrev-ref');
-      spawn.resolve({ stdout: 'main\n', stderr: '', code: 0 });
+      spawn.resolve({ stdout: 'master\n', stderr: '', code: 0 });
       await vi.advanceTimersByTimeAsync(1);
     });
 
-    expect(result.current).toBe('main');
+    expect(result.current).toBe('master');
 
     // Trigger a mock write that would normally be watched
     await act(async () => {
@@ -284,7 +284,7 @@ describe('useGitBranchName', () => {
     expect(
       deferredSpawn.filter((s) => s.args.includes('--abbrev-ref')).length,
     ).toBe(0);
-    expect(result.current).toBe('main');
+    expect(result.current).toBe('master');
   });
 
   it('should handle asynchronous watcher errors without crashing', async () => {
@@ -304,9 +304,9 @@ describe('useGitBranchName', () => {
 
     const { result } = await renderGitBranchNameHook(CWD);
 
-    await resolveInitialSpawns('main');
+    await resolveInitialSpawns('master');
 
-    expect(result.current).toBe('main');
+    expect(result.current).toBe('master');
 
     await waitFor(() => {
       expect(watchSpy).toHaveBeenCalledWith(GIT_DIR, expect.any(Function));
@@ -326,7 +326,7 @@ describe('useGitBranchName', () => {
     expect(mockWatcher.close).toHaveBeenCalled();
     expect(debugSpy).toHaveBeenCalledWith(expect.any(String), emfileError);
     // The last known branch name is kept; it just stops updating automatically.
-    expect(result.current).toBe('main');
+    expect(result.current).toBe('master');
   });
 
   it('should cleanup watcher on unmount', async () => {
@@ -338,7 +338,7 @@ describe('useGitBranchName', () => {
 
     const { unmount } = await renderGitBranchNameHook(CWD);
 
-    await resolveInitialSpawns('main');
+    await resolveInitialSpawns('master');
 
     // Wait for watcher to be set up BEFORE unmounting
     await waitFor(() => {

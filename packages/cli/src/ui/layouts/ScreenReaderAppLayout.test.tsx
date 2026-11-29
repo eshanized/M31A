@@ -51,9 +51,6 @@ const dialogManagerMock = vi.fn(
 vi.mock('../components/Notifications.js', () => ({
   Notifications: () => <Text>Notifications</Text>,
 }));
-vi.mock('../components/Footer.js', () => ({
-  Footer: () => <Text>Footer</Text>,
-}));
 vi.mock('../components/MainContent.js', () => ({
   MainContent: () => <Text>MainContent</Text>,
 }));
@@ -92,19 +89,17 @@ describe('<ScreenReaderAppLayout />', () => {
     mockUIState.mainAreaWidth = 100;
   });
 
-  it('renders Notifications, Footer, MainContent, focused Composer, and ExitWarning in order', async () => {
+  it('renders Notifications, MainContent, focused Composer, and ExitWarning in order', async () => {
     const { lastFrame, unmount } = await render(<ScreenReaderAppLayout />);
     const frame = lastFrame();
 
     const notificationsIdx = frame.indexOf('Notifications');
-    const footerIdx = frame.indexOf('Footer');
     const mainIdx = frame.indexOf('MainContent');
     const composerIdx = frame.indexOf('Composer(focused=true)');
     const exitIdx = frame.indexOf('ExitWarning');
 
     expect(notificationsIdx).toBeGreaterThanOrEqual(0);
-    expect(footerIdx).toBeGreaterThan(notificationsIdx);
-    expect(mainIdx).toBeGreaterThan(footerIdx);
+    expect(mainIdx).toBeGreaterThan(notificationsIdx);
     expect(composerIdx).toBeGreaterThan(mainIdx);
     expect(exitIdx).toBeGreaterThan(composerIdx);
     expect(frame).not.toContain('CopyModeWarning');

@@ -1018,9 +1018,9 @@ describe('useSlashCompletion', () => {
     it('should rank primary name prefix matches higher than alias prefix matches', async () => {
       const slashCommands = [
         createTestCommand({
-          name: 'footer',
+          name: 'sidebar',
           altNames: ['statusline'],
-          description: 'Configure footer',
+          description: 'Configure sidebar',
         }),
         createTestCommand({
           name: 'stats',
@@ -1042,9 +1042,9 @@ describe('useSlashCompletion', () => {
 
       await waitFor(() => {
         // 'stats' should be first because 'stat' is a prefix match on its name
-        // while 'footer' only matches 'stat' via its alias 'statusline'
+        // while 'sidebar' only matches 'stat' via its alias 'statusline'
         expect(result.current.suggestions[0].label).toBe('stats');
-        expect(result.current.suggestions[1].label).toBe('footer');
+        expect(result.current.suggestions[1].label).toBe('sidebar');
       });
       unmount();
     });

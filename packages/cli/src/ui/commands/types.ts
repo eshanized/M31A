@@ -47,7 +47,7 @@ export interface CommandContext {
     /** Sets the current input prompt text, when supported by the host UI. */
     setInputText?: (text: string) => void;
     /**
-     * Sets the transient debug message displayed in the application footer in debug mode.
+     * Sets the transient debug message displayed in the application sidebar in debug mode.
      */
     setDebugMessage: (message: string) => void;
     /** The currently pending history item, if any. */

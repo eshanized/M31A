@@ -117,13 +117,13 @@ describe('useShellCompletion utilities', () => {
     });
 
     it('should handle cursor in the middle of a word', () => {
-      const result = getTokenAtCursor('git checkout main', 7);
+      const result = getTokenAtCursor('git checkout master', 7);
       expect(result).toEqual({
         token: 'checkout',
         start: 4,
         end: 12,
         isFirstToken: false,
-        tokens: ['git', 'checkout', 'main'],
+        tokens: ['git', 'checkout', 'master'],
         cursorIndex: 1,
         commandToken: 'git',
       });

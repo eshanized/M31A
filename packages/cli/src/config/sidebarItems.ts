@@ -63,7 +63,7 @@ export const ALL_ITEMS = [
   },
 ] as const;
 
-export type FooterItemId = (typeof ALL_ITEMS)[number]['id'];
+export type SidebarItemId = (typeof ALL_ITEMS)[number]['id'];
 
 export const DEFAULT_ORDER = [
   'workspace',
@@ -97,15 +97,15 @@ export function deriveItemsFromLegacySettings(
     if (idx !== -1) arr.splice(idx, 1);
   };
 
-  if (settings.ui.footer.hideCWD) remove(items, 'workspace');
-  if (settings.ui.footer.hideSandboxStatus) remove(items, 'sandbox');
-  if (settings.ui.footer.hideModelInfo) {
+  if (settings.ui.sidebar.hideCWD) remove(items, 'workspace');
+  if (settings.ui.sidebar.hideSandboxStatus) remove(items, 'sandbox');
+  if (settings.ui.sidebar.hideModelInfo) {
     remove(items, 'model-name');
     remove(items, 'context-used');
     remove(items, 'quota');
   }
   if (
-    !settings.ui.footer.hideContextPercentage &&
+    !settings.ui.sidebar.hideContextPercentage &&
     !items.includes('context-used')
   ) {
     const modelIdx = items.indexOf('model-name');
@@ -120,10 +120,10 @@ export function deriveItemsFromLegacySettings(
 const VALID_IDS: Set<string> = new Set(ALL_ITEMS.map((i) => i.id));
 
 /**
- * Resolves the ordered list and selected set of footer items from settings.
- * Used by FooterConfigDialog to initialize and reset state.
+ * Resolves the ordered list and selected set of sidebar items from settings.
+ * Used by SidebarConfigDialog to initialize and reset state.
  */
-export function resolveFooterState(settings: MergedSettings): {
+export function resolveSidebarState(settings: MergedSettings): {
   orderedIds: string[];
   selectedIds: Set<string>;
 } {
@@ -133,7 +133,7 @@ export function resolveFooterState(settings: MergedSettings): {
     : new Set([...VALID_IDS].filter((id) => id !== 'auth'));
 
   const source = (
-    settings.ui?.footer?.items ?? deriveItemsFromLegacySettings(settings)
+    settings.ui?.sidebar?.items ?? deriveItemsFromLegacySettings(settings)
   ).filter((id: string) => filteredValidIds.has(id));
 
   const others = DEFAULT_ORDER.filter(

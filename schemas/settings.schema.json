@@ -399,47 +399,47 @@
           "default": false,
           "type": "boolean"
         },
-        "footer": {
-          "title": "Footer",
-          "description": "Settings for the footer.",
-          "markdownDescription": "Settings for the footer.\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `{}`",
+        "sidebar": {
+          "title": "Sidebar",
+          "description": "Settings for the sidebar.",
+          "markdownDescription": "Settings for the sidebar.\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `{}`",
           "default": {},
           "type": "object",
           "properties": {
             "items": {
-              "title": "Footer Items",
-              "description": "List of item IDs to display in the footer. Rendered in order",
-              "markdownDescription": "List of item IDs to display in the footer. Rendered in order\n\n- Category: `UI`\n- Requires restart: `no`",
+              "title": "Sidebar Items",
+              "description": "List of item IDs to display in the sidebar. Rendered in order",
+              "markdownDescription": "List of item IDs to display in the sidebar. Rendered in order\n\n- Category: `UI`\n- Requires restart: `no`",
               "type": "array",
               "items": {
                 "type": "string"
               }
             },
             "showLabels": {
-              "title": "Show Footer Labels",
-              "description": "Display a second line above the footer items with descriptive headers (e.g., /model).",
-              "markdownDescription": "Display a second line above the footer items with descriptive headers (e.g., /model).\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `true`",
+              "title": "Show Sidebar Labels",
+              "description": "Display a second line above the sidebar items with descriptive headers (e.g., /model).",
+              "markdownDescription": "Display a second line above the sidebar items with descriptive headers (e.g., /model).\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `true`",
               "default": true,
               "type": "boolean"
             },
             "hideCWD": {
               "title": "Hide CWD",
-              "description": "Hide the current working directory in the footer.",
-              "markdownDescription": "Hide the current working directory in the footer.\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `false`",
+              "description": "Hide the current working directory in the sidebar.",
+              "markdownDescription": "Hide the current working directory in the sidebar.\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `false`",
               "default": false,
               "type": "boolean"
             },
             "hideSandboxStatus": {
               "title": "Hide Sandbox Status",
-              "description": "Hide the sandbox status indicator in the footer.",
-              "markdownDescription": "Hide the sandbox status indicator in the footer.\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `false`",
+              "description": "Hide the sandbox status indicator in the sidebar.",
+              "markdownDescription": "Hide the sandbox status indicator in the sidebar.\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `false`",
               "default": false,
               "type": "boolean"
             },
             "hideModelInfo": {
               "title": "Hide Model Info",
-              "description": "Hide the model name and context usage in the footer.",
-              "markdownDescription": "Hide the model name and context usage in the footer.\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `false`",
+              "description": "Hide the model name and context usage in the sidebar.",
+              "markdownDescription": "Hide the model name and context usage in the sidebar.\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `false`",
               "default": false,
               "type": "boolean"
             },
@@ -453,10 +453,10 @@
           },
           "additionalProperties": false
         },
-        "hideFooter": {
-          "title": "Hide Footer",
-          "description": "Hide the footer from the UI",
-          "markdownDescription": "Hide the footer from the UI\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `false`",
+        "hideSidebar": {
+          "title": "Hide Sidebar",
+          "description": "Hide the sidebar from the UI",
+          "markdownDescription": "Hide the sidebar from the UI\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `false`",
           "default": false,
           "type": "boolean"
         },

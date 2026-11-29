@@ -133,7 +133,7 @@ describe('settings-validation', () => {
         ui: {
           theme: 'dark',
           hideWindowTitle: true,
-          footer: {
+          sidebar: {
             hideCWD: false,
             hideModelInfo: true,
           },

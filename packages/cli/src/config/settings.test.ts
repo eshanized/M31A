@@ -2731,6 +2731,75 @@ describe('Settings Loading and Merging', () => {
       expect(setValueSpy).not.toHaveBeenCalled();
     });
 
+    it('should migrate ui.footer to ui.sidebar preserving values', () => {
+      const userSettingsContent = {
+        ui: {
+          footer: {
+            items: ['workspace', 'model-name'],
+            showLabels: false,
+          },
+        },
+      };
+
+      (fs.readFileSync as Mock).mockImplementation(
+        (p: fs.PathOrFileDescriptor) => {
+          if (normalizePath(p) === normalizePath(USER_SETTINGS_PATH))
+            return JSON.stringify(userSettingsContent);
+          return '{}';
+        },
+      );
+
+      const setValueSpy = vi.spyOn(LoadedSettings.prototype, 'setValue');
+      const loadedSettings = loadSettings(MOCK_WORKSPACE_DIR);
+
+      migrateDeprecatedSettings(loadedSettings, true);
+
+      expect(setValueSpy).toHaveBeenCalledWith(
+        SettingScope.User,
+        'ui',
+        expect.objectContaining({
+          sidebar: { items: ['workspace', 'model-name'], showLabels: false },
+        }),
+        expect.objectContaining({
+          sidebar: { items: ['workspace', 'model-name'], showLabels: false },
+        }),
+      );
+      expect(setValueSpy).toHaveBeenCalledWith(
+        SettingScope.User,
+        'ui',
+        expect.not.objectContaining({ footer: expect.anything() }),
+        expect.not.objectContaining({ footer: expect.anything() }),
+      );
+    });
+
+    it('should migrate ui.hideFooter to ui.hideSidebar without inverting', () => {
+      const userSettingsContent = {
+        ui: {
+          hideFooter: true,
+        },
+      };
+
+      (fs.readFileSync as Mock).mockImplementation(
+        (p: fs.PathOrFileDescriptor) => {
+          if (normalizePath(p) === normalizePath(USER_SETTINGS_PATH))
+            return JSON.stringify(userSettingsContent);
+          return '{}';
+        },
+      );
+
+      const setValueSpy = vi.spyOn(LoadedSettings.prototype, 'setValue');
+      const loadedSettings = loadSettings(MOCK_WORKSPACE_DIR);
+
+      migrateDeprecatedSettings(loadedSettings, true);
+
+      expect(setValueSpy).toHaveBeenCalledWith(
+        SettingScope.User,
+        'ui',
+        expect.objectContaining({ hideSidebar: true }),
+        expect.objectContaining({ hideSidebar: true }),
+      );
+    });
+
     it('should migrate general.disableAutoUpdate to general.enableAutoUpdate with inverted value', () => {
       const userSettingsContent = {
         general: {

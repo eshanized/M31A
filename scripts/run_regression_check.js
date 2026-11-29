@@ -169,7 +169,7 @@ async function verifyBaseline(testName, results, files, model) {
     const hasStash = execSync('git stash list')
       .toString()
       .includes('eval-regression-check-stash');
-    execSync('git checkout main', { stdio: 'inherit' });
+    execSync('git checkout master', { stdio: 'inherit' });
 
     console.log(
       `\n--- Running Baseline Verification on 'main' (Best-of-3) ---`,

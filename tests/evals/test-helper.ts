@@ -331,7 +331,7 @@ export async function prepareWorkspace(
   }
 
   const execOptions = { cwd: testDir, stdio: 'ignore' as const };
-  execSync('git init --initial-branch=main', execOptions);
+  execSync('git init --initial-branch=master', execOptions);
   execSync('git config user.email "test@example.com"', execOptions);
   execSync('git config user.name "Test User"', execOptions);
 

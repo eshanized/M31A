@@ -658,34 +658,34 @@ const SETTINGS_SCHEMA = {
           'Hide the context summary (M31A.md, MCP servers) above the input.',
         showInDialog: true,
       },
-      footer: {
+      sidebar: {
         type: 'object',
-        label: 'Footer',
+        label: 'Sidebar',
         category: 'UI',
         requiresRestart: false,
         default: {},
-        description: 'Settings for the footer.',
+        description: 'Settings for the sidebar.',
         showInDialog: false,
         properties: {
           items: {
             type: 'array',
-            label: 'Footer Items',
+            label: 'Sidebar Items',
             category: 'UI',
             requiresRestart: false,
             default: undefined as string[] | undefined,
             description:
-              'List of item IDs to display in the footer. Rendered in order',
+              'List of item IDs to display in the sidebar. Rendered in order',
             showInDialog: false,
             items: { type: 'string' },
           },
           showLabels: {
             type: 'boolean',
-            label: 'Show Footer Labels',
+            label: 'Show Sidebar Labels',
             category: 'UI',
             requiresRestart: false,
             default: true,
             description:
-              'Display a second line above the footer items with descriptive headers (e.g., /model).',
+              'Display a second line above the sidebar items with descriptive headers (e.g., /model).',
             showInDialog: false,
           },
           hideCWD: {
@@ -694,7 +694,7 @@ const SETTINGS_SCHEMA = {
             category: 'UI',
             requiresRestart: false,
             default: false,
-            description: 'Hide the current working directory in the footer.',
+            description: 'Hide the current working directory in the sidebar.',
             showInDialog: true,
           },
           hideSandboxStatus: {
@@ -703,7 +703,7 @@ const SETTINGS_SCHEMA = {
             category: 'UI',
             requiresRestart: false,
             default: false,
-            description: 'Hide the sandbox status indicator in the footer.',
+            description: 'Hide the sandbox status indicator in the sidebar.',
             showInDialog: true,
           },
           hideModelInfo: {
@@ -712,7 +712,7 @@ const SETTINGS_SCHEMA = {
             category: 'UI',
             requiresRestart: false,
             default: false,
-            description: 'Hide the model name and context usage in the footer.',
+            description: 'Hide the model name and context usage in the sidebar.',
             showInDialog: true,
           },
           hideContextPercentage: {
@@ -726,13 +726,13 @@ const SETTINGS_SCHEMA = {
           },
         },
       },
-      hideFooter: {
+      hideSidebar: {
         type: 'boolean',
-        label: 'Hide Footer',
+        label: 'Hide Sidebar',
         category: 'UI',
         requiresRestart: false,
         default: false,
-        description: 'Hide the footer from the UI',
+        description: 'Hide the sidebar from the UI',
         showInDialog: true,
       },
       collapseDrawerDuringApproval: {

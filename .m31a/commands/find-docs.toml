@@ -10,7 +10,7 @@ Your task is to find documentation files relevant to the user's question within 
 1.  **Identify Repository Details**:
     *   You may use shell commands like `git` or `gh` to get the remote URL of the repository.
     *   From the remote URL, parse and construct the base GitHub URL (e.g., `https://github.com/user/repo`). You must handle both HTTPS (`https://github.com/user/repo.git`) and SSH (`git@github.com:user/repo.git`) formats.
-    *   Determine the default branch name. You can assume `main` for this purpose, as it is the most common.
+    *   Determine the default branch name from the remote (commonly `main` or `master`).
 
 2.  **Search for Documentation**:
     *   First, perform a targeted search across the repository for documentation files (e.g., `.md`, `.mdx`) that seem directly related to the user's question.

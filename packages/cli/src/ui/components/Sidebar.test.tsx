@@ -38,7 +38,7 @@ describe('<Sidebar />', () => {
         settings: createMockSettings({}),
         uiState: {
           currentModel: 'nvidia/nemotron-3-ultra-550b-a55b',
-          branchName: 'main',
+          branchName: 'master',
           history: [{ id: 1, type: 'user', text: 'hi' }],
           sessionStats: {
             sessionId: '12345678-abcd-ef00',
@@ -70,14 +70,14 @@ describe('<Sidebar />', () => {
     const frame = lastFrame();
     expect(frame).toContain('M31A');
     expect(frame).toContain('NIM');
-    expect(frame).toContain('main');
+    expect(frame).toContain('master');
     expect(frame).toContain('turns: 1');
     expect(frame).toContain('Alt+S hide');
     expect(frame).toContain('/model');
     unmount();
   });
 
-  it('renders compact sidebar without bottom shortcut footer', async () => {
+  it('renders compact sidebar without bottom shortcut row', async () => {
     const { lastFrame, unmount } = await renderWithProviders(
       <Sidebar width={30} compact />,
       {
@@ -85,7 +85,7 @@ describe('<Sidebar />', () => {
         settings: createMockSettings({}),
         uiState: {
           currentModel: 'nvidia/nemotron-3-ultra-550b-a55b',
-          branchName: 'main',
+          branchName: 'master',
           history: [],
         },
       },
@@ -97,13 +97,13 @@ describe('<Sidebar />', () => {
     unmount();
   });
 
-  it('falls back to showing NIM model, session ID, and context usage when omitted from footer items', async () => {
+  it('falls back to showing NIM model, session ID, and context usage when omitted from sidebar items', async () => {
     const { lastFrame, unmount } = await renderWithProviders(
       <Sidebar width={32} />,
       {
         config: mockConfig,
         settings: createMockSettings({
-          ui: { footer: { items: ['workspace'] } },
+          ui: { sidebar: { items: ['workspace'] } },
         }),
         uiState: {
           currentModel: 'nvidia/nemotron-3-ultra-550b-a55b',

@@ -141,7 +141,7 @@ function fetchHistoricalData() {
 function generateMarkdown(currentStatsByModel, history) {
   console.log('### Evals Nightly Summary\n');
   console.log(
-    'See [evals/README.md](https://github.com/eshanized/M31A/tree/main/tests/evals) for more details.\n',
+    'See [evals/README.md](https://github.com/eshanized/M31A/tree/master/tests/evals) for more details.\n',
   );
 
   // Reverse history to show oldest first

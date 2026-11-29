@@ -20,7 +20,6 @@ import {
   TransientMessageType,
 } from '../../utils/events.js';
 import type { LoadedSettings } from '../../config/settings.js';
-import type { SessionMetrics } from '../contexts/SessionContext.js';
 import type { TextBuffer } from './shared/text-buffer.js';
 
 // Mock VimModeContext hook
@@ -125,10 +124,6 @@ vi.mock('../hooks/useAlternateBuffer.js', () => ({
   useAlternateBuffer: () => composerTestControls.isAlternateBuffer,
 }));
 
-vi.mock('./Footer.js', () => ({
-  Footer: () => <Text>Footer</Text>,
-}));
-
 vi.mock('./ShowMoreLines.js', () => ({
   ShowMoreLines: () => <Text>ShowMoreLines</Text>,
 }));
@@ -194,7 +189,7 @@ const createMockUIState = (overrides: Partial<UIState> = {}): UIState =>
       lastPromptTokenCount: 0,
       promptCount: 0,
     },
-    branchName: 'main',
+    branchName: 'master',
     debugMessage: '',
     errorCount: 0,
     nightly: false,
@@ -308,69 +303,6 @@ describe('Composer', () => {
     vi.restoreAllMocks();
   });
 
-  describe('Footer Display Settings', () => {
-    it('renders Footer by default when hideFooter is false', async () => {
-      const uiState = createMockUIState();
-      const settings = createMockSettings({ ui: { hideFooter: false } });
-
-      const { lastFrame } = await renderComposer(uiState, settings);
-
-      expect(lastFrame()).toContain('Footer');
-    });
-
-    it('does NOT render Footer when hideFooter is true', async () => {
-      const uiState = createMockUIState();
-      const settings = createMockSettings({ ui: { hideFooter: true } });
-
-      const { lastFrame } = await renderComposer(uiState, settings);
-
-      // Check for content that only appears IN the Footer component itself
-      expect(lastFrame()).not.toContain('[NORMAL]'); // Vim mode indicator
-      expect(lastFrame()).not.toContain('(main'); // Branch name with parentheses
-    });
-
-    it('passes correct props to Footer including vim mode when enabled', async () => {
-      const uiState = createMockUIState({
-        branchName: 'feature-branch',
-        errorCount: 2,
-        sessionStats: {
-          sessionId: 'test-session',
-          sessionStartTime: new Date(),
-          metrics: {
-            models: {},
-            tools: {},
-            files: {},
-          } as SessionMetrics,
-          lastPromptTokenCount: 150,
-          promptCount: 5,
-        },
-      });
-      const config = createMockConfig({
-        getModel: vi.fn(() => 'gemini-1.5-flash'),
-        getTargetDir: vi.fn(() => '/project/path'),
-        getDebugMode: vi.fn(() => true),
-      });
-      const settings = createMockSettings({
-        ui: {
-          hideFooter: false,
-          showMemoryUsage: true,
-        },
-      });
-      // Mock vim mode for this test
-      const { useVimMode } = await import('../contexts/VimModeContext.js');
-      vi.mocked(useVimMode).mockReturnValueOnce({
-        vimEnabled: true,
-        vimMode: 'INSERT',
-        toggleVimEnabled: vi.fn(),
-        setVimMode: vi.fn(),
-      } as unknown as ReturnType<typeof useVimMode>);
-
-      const { lastFrame } = await renderComposer(uiState, settings, config);
-
-      expect(lastFrame()).toContain('Footer');
-      // Footer should be rendered with all the state passed through
-    });
-  });
 
   describe('Loading Indicator', () => {
     it('renders LoadingIndicator with thought when streaming', async () => {
@@ -662,7 +594,7 @@ describe('Composer', () => {
       expect(output).not.toContain('press tab twice for more');
       expect(output).not.toContain('? for shortcuts');
       expect(output).toContain('InputPrompt');
-      expect(output).not.toContain('Footer');
+      expect(output).not.toContain('Sidebar');
     });
 
     it('renders InputPrompt when input is active', async () => {
@@ -859,7 +791,7 @@ describe('Composer', () => {
       });
       const settings = createMockSettings({
         ui: {
-          footer: { hideContextPercentage: false },
+          sidebar: { hideContextPercentage: false },
         },
       });
 
@@ -1258,15 +1190,6 @@ describe('Composer', () => {
       });
       const { lastFrame } = await renderComposer(uiState);
       expect(lastFrame()).toMatchSnapshot();
-    });
-
-    it('hides bottom Footer when sidebarWidth > 0', async () => {
-      const uiState = createMockUIState({
-        mainAreaWidth: 88,
-        sidebarWidth: 30,
-      });
-      const { lastFrame } = await renderComposer(uiState);
-      expect(lastFrame()).not.toContain('Footer');
     });
   });
 });

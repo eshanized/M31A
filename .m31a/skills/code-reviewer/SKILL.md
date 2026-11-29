@@ -62,4 +62,4 @@ Analyze the code changes based on the following pillars:
 *   For approvals, acknowledge the specific value of the contribution.
 
 ### 5. Cleanup (Remote PRs only)
-*   After the review, ask the user if they want to switch back to the default branch (e.g., `main` or `master`).
+*   After the review, ask the user if they want to switch back to the default branch (`master`).

@@ -99,7 +99,7 @@ function main() {
 
     markdown += '#### 3. Manual Fix\n';
     markdown +=
-      'See the [Fixing Guide](https://github.com/eshanized/M31A/blob/main/tests/evals/README.md#fixing-evaluations) for detailed troubleshooting steps.\n';
+      'See the [Fixing Guide](https://github.com/eshanized/M31A/blob/master/tests/evals/README.md#fixing-evaluations) for detailed troubleshooting steps.\n';
     markdown += '</details>\n';
 
     process.stdout.write(markdown);

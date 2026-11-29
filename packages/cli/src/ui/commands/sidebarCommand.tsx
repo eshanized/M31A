@@ -4,16 +4,16 @@ import {
   type OpenCustomDialogActionReturn,
   CommandKind,
 } from './types.js';
-import { FooterConfigDialog } from '../components/FooterConfigDialog.js';
+import { SidebarConfigDialog } from '../components/SidebarConfigDialog.js';
 
-export const footerCommand: SlashCommand = {
-  name: 'footer',
-  altNames: ['sidebar', 'statusline'],
-  description: 'Configure which items appear in the sidebar and footer',
+export const sidebarCommand: SlashCommand = {
+  name: 'sidebar',
+  altNames: ['footer', 'statusline'],
+  description: 'Configure which items appear in the sidebar',
   kind: CommandKind.BUILT_IN,
   autoExecute: true,
   action: (context: CommandContext): OpenCustomDialogActionReturn => ({
     type: 'custom_dialog',
-    component: <FooterConfigDialog onClose={context.ui.removeComponent} />,
+    component: <SidebarConfigDialog onClose={context.ui.removeComponent} />,
   }),
 };

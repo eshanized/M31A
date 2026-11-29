@@ -43,7 +43,7 @@ async function main() {
     run('gh auth status -a'),
     run('gh pr diff'),
     run(
-      'git fetch && git log origin/main..origin/$(git branch --show-current)',
+      'git fetch && git log origin/master..origin/$(git branch --show-current)',
     ),
     run(`gh api graphql -F branch="${branch}" -f query='${gqlQuery}'`),
   ]);
@@ -58,7 +58,7 @@ async function main() {
   console.log(diff);
   console.log('```');
   console.log(
-    `\n# Commit history (origin/main..origin/${branch})\n\n${commits}`,
+    `\n# Commit history (origin/master..origin/${branch})\n\n${commits}`,
   );
 
   const data = JSON.parse(rawJson || '{}');

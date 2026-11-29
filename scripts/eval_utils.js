@@ -88,7 +88,7 @@ export function getStatsFromReports(reports) {
 export function fetchNightlyHistory(lookbackCount) {
   const history = [];
   try {
-    const cmd = `gh run list --workflow evals-nightly.yml --branch main --limit ${
+    const cmd = `gh run list --workflow evals-nightly.yml --branch master --limit ${
       lookbackCount + 2
     } --json databaseId,status`;
     const runsJson = execSync(cmd, { encoding: 'utf-8' });

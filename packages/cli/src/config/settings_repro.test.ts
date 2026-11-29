@@ -161,7 +161,7 @@ describe('Settings Repro', () => {
         showStatusInTitle: true,
         showCitations: true,
         useInkScrolling: true,
-        footer: {
+        sidebar: {
           hideContextPercentage: false,
           hideModelInfo: false,
         },

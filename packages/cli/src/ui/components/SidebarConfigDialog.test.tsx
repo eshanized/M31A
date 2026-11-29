@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderWithProviders } from '../../test-utils/render.js';
 import { waitFor } from '../../test-utils/async.js';
-import { FooterConfigDialog } from './FooterConfigDialog.js';
+import { SidebarConfigDialog } from './SidebarConfigDialog.js';
 import { createMockSettings } from '../../test-utils/settings.js';
-import { ALL_ITEMS } from '../../config/footerItems.js';
+import { ALL_ITEMS } from '../../config/sidebarItems.js';
 import { act } from 'react';
 
-describe('<FooterConfigDialog />', () => {
+describe('<SidebarConfigDialog />', () => {
   const mockOnClose = vi.fn();
 
   beforeEach(() => {
@@ -20,7 +20,7 @@ describe('<FooterConfigDialog />', () => {
   it('renders correctly with default settings', async () => {
     const settings = createMockSettings();
     const renderResult = await renderWithProviders(
-      <FooterConfigDialog onClose={mockOnClose} />,
+      <SidebarConfigDialog onClose={mockOnClose} />,
       { settings },
     );
 
@@ -31,7 +31,7 @@ describe('<FooterConfigDialog />', () => {
   it('toggles an item when enter is pressed', async () => {
     const settings = createMockSettings();
     const { lastFrame, stdin } = await renderWithProviders(
-      <FooterConfigDialog onClose={mockOnClose} />,
+      <SidebarConfigDialog onClose={mockOnClose} />,
       { settings },
     );
 
@@ -55,7 +55,7 @@ describe('<FooterConfigDialog />', () => {
   it('reorders items with arrow keys', async () => {
     const settings = createMockSettings();
     const { lastFrame, stdin } = await renderWithProviders(
-      <FooterConfigDialog onClose={mockOnClose} />,
+      <SidebarConfigDialog onClose={mockOnClose} />,
       { settings },
     );
 
@@ -85,7 +85,7 @@ describe('<FooterConfigDialog />', () => {
   it('closes on Esc', async () => {
     const settings = createMockSettings();
     const { stdin } = await renderWithProviders(
-      <FooterConfigDialog onClose={mockOnClose} />,
+      <SidebarConfigDialog onClose={mockOnClose} />,
       { settings },
     );
 
@@ -101,7 +101,7 @@ describe('<FooterConfigDialog />', () => {
   it('highlights the active item in the preview', async () => {
     const settings = createMockSettings();
     const renderResult = await renderWithProviders(
-      <FooterConfigDialog onClose={mockOnClose} />,
+      <SidebarConfigDialog onClose={mockOnClose} />,
       { settings, width: 120 },
     );
 
@@ -138,7 +138,7 @@ describe('<FooterConfigDialog />', () => {
   it('shows an empty preview when all items are deselected', async () => {
     const settings = createMockSettings();
     const { lastFrame, stdin } = await renderWithProviders(
-      <FooterConfigDialog onClose={mockOnClose} />,
+      <SidebarConfigDialog onClose={mockOnClose} />,
       { settings },
     );
 
@@ -166,7 +166,7 @@ describe('<FooterConfigDialog />', () => {
   it('moves item correctly after trying to move up at the top', async () => {
     const settings = createMockSettings();
     const { lastFrame, stdin } = await renderWithProviders(
-      <FooterConfigDialog onClose={mockOnClose} />,
+      <SidebarConfigDialog onClose={mockOnClose} />,
       { settings },
     );
 
@@ -201,10 +201,10 @@ describe('<FooterConfigDialog />', () => {
     });
   });
 
-  it('updates the preview when Show footer labels is toggled off', async () => {
+  it('updates the preview when Show sidebar labels is toggled off', async () => {
     const settings = createMockSettings();
     const renderResult = await renderWithProviders(
-      <FooterConfigDialog onClose={mockOnClose} />,
+      <SidebarConfigDialog onClose={mockOnClose} />,
       { settings },
     );
 
@@ -215,7 +215,7 @@ describe('<FooterConfigDialog />', () => {
     expect(lastFrame()).toContain('sandbox');
     expect(lastFrame()).toContain('/model');
 
-    // Move to "Show footer labels" (which is the second to last item)
+    // Move to "Show sidebar labels" (which is the second to last item)
     for (let i = 0; i < ALL_ITEMS.length; i++) {
       act(() => {
         stdin.write('\u001b[B'); // Down arrow
@@ -223,7 +223,7 @@ describe('<FooterConfigDialog />', () => {
     }
 
     await waitFor(() => {
-      expect(lastFrame()).toMatch(/> \[✓\] Show footer labels/);
+      expect(lastFrame()).toMatch(/> \[✓\] Show sidebar labels/);
     });
 
     // Toggle it off
@@ -232,7 +232,7 @@ describe('<FooterConfigDialog />', () => {
     });
 
     await waitFor(() => {
-      expect(lastFrame()).toMatch(/> \[ \] Show footer labels/);
+      expect(lastFrame()).toMatch(/> \[ \] Show sidebar labels/);
       // The headers should no longer be in the preview
       expect(lastFrame()).not.toContain('workspace (/directory)');
       expect(lastFrame()).not.toContain('/model');

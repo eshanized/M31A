@@ -6,23 +6,26 @@ import { useSettingsStore } from '../contexts/SettingsContext.js';
 import { useUIState } from '../contexts/UIStateContext.js';
 import { useKeypress, type Key } from '../hooks/useKeypress.js';
 import { Command } from '../key/keyMatchers.js';
-import { FooterRow, type FooterRowItem } from './Footer.js';
+import {
+  StatusBarRow,
+  type StatusBarRowItem,
+} from './shared/StatusBarRow.js';
 import {
   ALL_ITEMS,
-  resolveFooterState,
+  resolveSidebarState,
   deriveItemsFromLegacySettings,
-} from '../../config/footerItems.js';
+} from '../../config/sidebarItems.js';
 import { SettingScope } from '../../config/settings.js';
 import { BaseSelectionList } from './shared/BaseSelectionList.js';
 import type { SelectionListItem } from '../hooks/useSelectionList.js';
 import { DialogFooter } from './shared/DialogFooter.js';
 import { useKeyMatchers } from '../hooks/useKeyMatchers.js';
 
-interface FooterConfigDialogProps {
+interface SidebarConfigDialogProps {
   onClose?: () => void;
 }
 
-interface FooterConfigItem {
+interface SidebarConfigItem {
   key: string;
   id: string;
   label: string;
@@ -30,20 +33,20 @@ interface FooterConfigItem {
   type: 'config' | 'labels-toggle' | 'reset';
 }
 
-interface FooterConfigState {
+interface SidebarConfigState {
   orderedIds: string[];
   selectedIds: Set<string>;
 }
 
-type FooterConfigAction =
+type SidebarConfigAction =
   | { type: 'MOVE_ITEM'; id: string; direction: number }
   | { type: 'TOGGLE_ITEM'; id: string }
-  | { type: 'SET_STATE'; payload: Partial<FooterConfigState> };
+  | { type: 'SET_STATE'; payload: Partial<SidebarConfigState> };
 
-function footerConfigReducer(
-  state: FooterConfigState,
-  action: FooterConfigAction,
-): FooterConfigState {
+function sidebarConfigReducer(
+  state: SidebarConfigState,
+  action: SidebarConfigAction,
+): SidebarConfigState {
   switch (action.type) {
     case 'MOVE_ITEM': {
       const currentIndex = state.orderedIds.indexOf(action.id);
@@ -78,21 +81,21 @@ function footerConfigReducer(
   }
 }
 
-export const FooterConfigDialog: React.FC<FooterConfigDialogProps> = ({
+export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
   onClose,
 }) => {
   const keyMatchers = useKeyMatchers();
   const { settings, setSetting } = useSettingsStore();
   const { constrainHeight, terminalHeight, staticExtraHeight } = useUIState();
-  const [state, dispatch] = useReducer(footerConfigReducer, undefined, () =>
-    resolveFooterState(settings.merged),
+  const [state, dispatch] = useReducer(sidebarConfigReducer, undefined, () =>
+    resolveSidebarState(settings.merged),
   );
 
   const { orderedIds, selectedIds } = state;
   const [focusKey, setFocusKey] = useState<string | undefined>(orderedIds[0]);
 
-  const listItems = useMemo((): Array<SelectionListItem<FooterConfigItem>> => {
-    const items: Array<SelectionListItem<FooterConfigItem>> = orderedIds
+  const listItems = useMemo((): Array<SelectionListItem<SidebarConfigItem>> => {
+    const items: Array<SelectionListItem<SidebarConfigItem>> = orderedIds
       .map((id: string) => {
         const item = ALL_ITEMS.find((i) => i.id === id);
         if (!item) return null;
@@ -114,7 +117,7 @@ export const FooterConfigDialog: React.FC<FooterConfigDialogProps> = ({
       value: {
         key: 'show-labels',
         id: 'show-labels',
-        label: 'Show footer labels',
+        label: 'Show sidebar labels',
         type: 'labels-toggle',
       },
     });
@@ -134,32 +137,32 @@ export const FooterConfigDialog: React.FC<FooterConfigDialogProps> = ({
 
   const handleSaveAndClose = useCallback(() => {
     const finalItems = orderedIds.filter((id: string) => selectedIds.has(id));
-    const currentSetting = settings.merged.ui?.footer?.items;
+    const currentSetting = settings.merged.ui?.sidebar?.items;
     // When items haven't been explicitly set yet (legacy mode), compare against
     // the legacy-derived items to avoid persisting items and silently overriding
     // legacy boolean settings like hideContextPercentage.
     const effectiveCurrent =
       currentSetting ?? deriveItemsFromLegacySettings(settings.merged);
     if (JSON.stringify(finalItems) !== JSON.stringify(effectiveCurrent)) {
-      setSetting(SettingScope.User, 'ui.footer.items', finalItems);
+      setSetting(SettingScope.User, 'ui.sidebar.items', finalItems);
     }
     onClose?.();
   }, [orderedIds, selectedIds, setSetting, settings.merged, onClose]);
 
   const handleResetToDefaults = useCallback(() => {
-    setSetting(SettingScope.User, 'ui.footer.items', undefined);
-    const newState = resolveFooterState(settings.merged);
+    setSetting(SettingScope.User, 'ui.sidebar.items', undefined);
+    const newState = resolveSidebarState(settings.merged);
     dispatch({ type: 'SET_STATE', payload: newState });
     setFocusKey(newState.orderedIds[0]);
   }, [setSetting, settings.merged]);
 
   const handleToggleLabels = useCallback(() => {
-    const current = settings.merged.ui.footer.showLabels !== false;
-    setSetting(SettingScope.User, 'ui.footer.showLabels', !current);
-  }, [setSetting, settings.merged.ui.footer.showLabels]);
+    const current = settings.merged.ui.sidebar.showLabels !== false;
+    setSetting(SettingScope.User, 'ui.sidebar.showLabels', !current);
+  }, [setSetting, settings.merged.ui.sidebar.showLabels]);
 
   const handleSelect = useCallback(
-    (item: FooterConfigItem) => {
+    (item: SidebarConfigItem) => {
       if (item.type === 'config') {
         dispatch({ type: 'TOGGLE_ITEM', id: item.id });
       } else if (item.type === 'labels-toggle') {
@@ -171,7 +174,7 @@ export const FooterConfigDialog: React.FC<FooterConfigDialogProps> = ({
     [handleResetToDefaults, handleToggleLabels],
   );
 
-  const handleHighlight = useCallback((item: FooterConfigItem) => {
+  const handleHighlight = useCallback((item: SidebarConfigItem) => {
     setFocusKey(item.key);
   }, []);
 
@@ -201,7 +204,7 @@ export const FooterConfigDialog: React.FC<FooterConfigDialogProps> = ({
     { isActive: true, priority: true },
   );
 
-  const showLabels = settings.merged.ui.footer.showLabels !== false;
+  const showLabels = settings.merged.ui.sidebar.showLabels !== false;
 
   // Preview logic
   const previewContent = useMemo(() => {
@@ -228,7 +231,7 @@ export const FooterConfigDialog: React.FC<FooterConfigDialogProps> = ({
       workspace: (
         <Text color={getColor('workspace', itemColor)}>~/project/path</Text>
       ),
-      'git-branch': <Text color={getColor('git-branch', itemColor)}>main</Text>,
+      'git-branch': <Text color={getColor('git-branch', itemColor)}>master</Text>,
       sandbox: (
         <Text color={getColor('sandbox', theme.status.success)}>docker</Text>
       ),
@@ -265,7 +268,7 @@ export const FooterConfigDialog: React.FC<FooterConfigDialogProps> = ({
       ),
     };
 
-    const rowItems: FooterRowItem[] = itemsToPreview
+    const rowItems: StatusBarRowItem[] = itemsToPreview
       .filter((id: string) => mockData[id])
       .map((id: string) => ({
         key: id,
@@ -277,7 +280,7 @@ export const FooterConfigDialog: React.FC<FooterConfigDialogProps> = ({
 
     return (
       <Box overflow="hidden" flexWrap="nowrap" width="100%">
-        <FooterRow items={rowItems} showLabels={showLabels} />
+        <StatusBarRow items={rowItems} showLabels={showLabels} />
       </Box>
     );
   }, [orderedIds, selectedIds, focusKey, showLabels]);
@@ -318,13 +321,13 @@ export const FooterConfigDialog: React.FC<FooterConfigDialogProps> = ({
       paddingY={includePadding ? 1 : 0}
       width="100%"
     >
-      <Text bold>Configure Sidebar & Footer{'\n'}</Text>
+      <Text bold>Configure Sidebar{'\n'}</Text>
       <Text color={theme.text.secondary}>
         Select which items to display in the sidebar (and compact footer).
       </Text>
 
       <Box flexDirection="column" marginTop={1} flexGrow={1}>
-        <BaseSelectionList<FooterConfigItem>
+        <BaseSelectionList<SidebarConfigItem>
           items={listItems}
           onSelect={handleSelect}
           onHighlight={handleHighlight}

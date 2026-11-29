@@ -45,7 +45,6 @@ Composer
 
 exports[`App > Snapshots > renders screen reader layout correctly 1`] = `
 "Notifications
-Footer
 
 ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃ ▄█▙▖▗▟█▄   ▟██▖▗██▙ ▗▀▀▀▜▖ ▗█▙  ▗▟█▀█▙                                                ┃

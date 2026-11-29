@@ -964,10 +964,10 @@ describe('extension update consent', () => {
       fs.writeFileSync(gitConfig, '');
       const repoDir = path.join(tempHomeDir, 'remote', 'repo.git');
       fs.mkdirSync(repoDir, { recursive: true });
-      runGit(gitConfig, repoDir, 'init', '--bare', '--initial-branch=main');
+      runGit(gitConfig, repoDir, 'init', '--bare', '--initial-branch=master');
       const publish = (options: SourceOptions) => {
         writeSource(options);
-        runGit(gitConfig, sourceDir, 'init', '--initial-branch=main');
+        runGit(gitConfig, sourceDir, 'init', '--initial-branch=master');
         runGit(gitConfig, sourceDir, 'add', '-A');
         runGit(
           gitConfig,
@@ -976,7 +976,7 @@ describe('extension update consent', () => {
           '-m',
           `Version ${options.version}`,
         );
-        runGit(gitConfig, sourceDir, 'push', '--force', repoDir, 'HEAD:main');
+        runGit(gitConfig, sourceDir, 'push', '--force', repoDir, 'HEAD:master');
       };
 
       publish({ version: '1.0.0', hookCommand: HOOK_V1 });

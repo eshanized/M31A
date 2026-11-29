@@ -448,7 +448,7 @@ describe('AppContainer State Management', () => {
       getQueuedMessagesText: vi.fn().mockReturnValue(''),
     });
     mockedUseApprovalModeIndicator.mockReturnValue(false);
-    mockedUseGitBranchName.mockReturnValue('main');
+    mockedUseGitBranchName.mockReturnValue('master');
     mockedUseVimMode.mockReturnValue({
       isVimEnabled: false,
       toggleVimEnabled: vi.fn(),
@@ -523,7 +523,7 @@ describe('AppContainer State Management', () => {
     mockSettings = createMockSettings({
       hideBanner: false,
       hideTips: false,
-      hideFooter: false,
+      hideSidebar: false,
       showMemoryUsage: false,
       theme: 'default',
       ui: {
@@ -985,7 +985,7 @@ describe('AppContainer State Management', () => {
       const settingsAllHidden = createMockSettings({
         hideBanner: true,
         hideTips: true,
-        hideFooter: true,
+        hideSidebar: true,
         showMemoryUsage: false,
       });
 

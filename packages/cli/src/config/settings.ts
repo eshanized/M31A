@@ -1884,6 +1884,65 @@ export function migrateDeprecatedSettings(
     return modified;
   };
 
+  /**
+   * Renames a setting (including object subtrees) without changing its value.
+   * Where both old and new keys exist, the new key wins. Placeholders from the
+   * original (unexpanded) settings are preserved on the new key.
+   */
+  const migrateRenamed = (
+    settings: Record<string, unknown>,
+    originalSettings: Record<string, unknown>,
+    oldKey: string,
+    newKey: string,
+    prefix: string,
+    foundDeprecated?: string[],
+  ): boolean => {
+    const oldValue = settings[oldKey];
+    if (oldValue === undefined) return false;
+
+    if (foundDeprecated) {
+      foundDeprecated.push(prefix ? `${prefix}.${oldKey}` : oldKey);
+    }
+
+    let modified = false;
+    const existing = settings[newKey];
+    if (existing === undefined) {
+      settings[newKey] = oldValue;
+      originalSettings[newKey] =
+        originalSettings[oldKey] ?? oldValue;
+      modified = true;
+    } else if (
+      typeof existing === 'object' &&
+      existing !== null &&
+      typeof oldValue === 'object' &&
+      oldValue !== null &&
+      !Array.isArray(existing) &&
+      !Array.isArray(oldValue)
+    ) {
+      const newObject = asRecord(existing);
+      const oldObject = asRecord(oldValue);
+      if (newObject && oldObject) {
+        const newOriginal = asRecord(originalSettings[newKey]) ?? newObject;
+        const oldOriginal = asRecord(originalSettings[oldKey]) ?? oldObject;
+        for (const [key, value] of Object.entries(oldObject)) {
+          if (newObject[key] === undefined) {
+            newObject[key] = value;
+            newOriginal[key] = oldOriginal[key] ?? value;
+            modified = true;
+          }
+        }
+        originalSettings[newKey] = newOriginal;
+      }
+    }
+
+    if (removeDeprecated) {
+      delete settings[oldKey];
+      delete originalSettings[oldKey];
+      modified = true;
+    }
+    return modified;
+  };
+
   const processScope = (scope: LoadableSettingScope) => {
     const settingsFile = loadedSettings.forScope(scope);
     const settings = settingsFile.settings;
@@ -1975,6 +2034,31 @@ export function migrateDeprecatedSettings(
             }
           }
           foundDeprecated.push('ui.accessibility.enableLoadingPhrases');
+        }
+      }
+
+      // The status bar was renamed from footer to sidebar.
+      const footerMigrated =
+        migrateRenamed(
+          newUi,
+          newOriginalUi,
+          'footer',
+          'sidebar',
+          'ui',
+          foundDeprecated,
+        ) ||
+        migrateRenamed(
+          newUi,
+          newOriginalUi,
+          'hideFooter',
+          'hideSidebar',
+          'ui',
+          foundDeprecated,
+        );
+      if (footerMigrated) {
+        loadedSettings.setValue(scope, 'ui', newUi, newOriginalUi);
+        if (!settingsFile.readOnly) {
+          anyModified = true;
         }
       }
     }
