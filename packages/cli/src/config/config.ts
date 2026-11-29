@@ -8,6 +8,9 @@ import { extensionsCommand } from '../commands/extensions.js';
 import { skillsCommand } from '../commands/skills.js';
 import { hooksCommand } from '../commands/hooks.js';
 import { modelsCommand } from '../commands/models.js';
+import { hubCommand } from '../commands/hub.js';
+import { scheduleCommand } from '../commands/schedule.js';
+import { connectCommand } from '../commands/connect.js';
 import {
   setM31aMdFilename as setServerM31aMdFilename,
   resetM31aMdFilename,
@@ -73,11 +76,14 @@ import type { ExtensionEvents } from '@m31a/core/src/utils/extensionLoader.js';
 import { requestConsentNonInteractive } from './extensions/consent.js';
 import { promptForSetting } from './extensions/extensionSettings.js';
 import type { EventEmitter } from 'node:stream';
+import type { ProviderConfigInput } from '@m31a/core/src/providers/types.js';
 import { runExitCleanup } from '../utils/cleanup.js';
 
 export interface CliArgs {
   query: string | undefined;
   model: string | undefined;
+  /** Explicit provider id; overrides any saved provider selection. */
+  provider?: string;
   sandbox: boolean | string | undefined;
   debug: boolean | undefined;
   prompt: string | undefined;
@@ -188,6 +194,9 @@ export async function parseArguments(
         skillsCommand,
         hooksCommand,
         modelsCommand,
+        hubCommand,
+        scheduleCommand,
+        connectCommand,
       ];
 
       const subcommands = commandModules.flatMap((mod) => {
@@ -281,6 +290,9 @@ export async function parseArguments(
   yargsInstance.command(skillsCommand);
   yargsInstance.command(hooksCommand);
   yargsInstance.command(modelsCommand);
+  yargsInstance.command(hubCommand);
+  yargsInstance.command(scheduleCommand);
+  yargsInstance.command(connectCommand);
 
   yargsInstance
     .command('$0 [query..]', 'Launch M31A', (yargsInstance) =>
@@ -294,6 +306,12 @@ export async function parseArguments(
           type: 'string',
           nargs: 1,
           description: `Model`,
+        })
+        .option('provider', {
+          type: 'string',
+          nargs: 1,
+          description:
+            'Provider id to use (defaults to nvidia-nim; overrides saved provider settings).',
         })
         .option('prompt', {
           alias: 'p',
@@ -642,6 +660,67 @@ export function isDebugMode(argv: CliArgs): boolean {
       (v) => v === 'true' || v === '1',
     )
   );
+}
+
+/**
+ * Provider selection precedence: an explicit id (CLI flag or `M31A_PROVIDER`)
+ * wins over the saved settings selection, which in turn wins over the NIM
+ * default applied by the core provider registry when no id is returned.
+ */
+function isStringValue(value: unknown): value is string {
+  return typeof value === 'string';
+}
+
+export function resolveProviderSelection(
+  settings: MergedSettings,
+  argv: Pick<CliArgs, 'provider'>,
+  env: Record<string, string | undefined> = process.env,
+): { provider?: string; providers?: Record<string, ProviderConfigInput> } {
+  // Settings keys are read defensively: the provider schema is intentionally
+  // additive so older settings files remain valid.
+  const saved = settings as MergedSettings & {
+    provider?: string;
+    providers?: Record<string, ProviderConfigInput>;
+    model?: MergedSettings['model'] & { provider?: string };
+  };
+  const explicit = argv.provider || env['M31A_PROVIDER'];
+  const savedId = saved.model?.provider || saved.provider;
+  const provider = explicit || savedId;
+  const providers = { ...(saved.providers ?? {}) };
+
+  // A non-NIM provider selected explicitly can be described entirely by env.
+  if (
+    provider &&
+    provider.toLowerCase() !== 'nvidia-nim' &&
+    !providers[provider] &&
+    env['M31A_PROVIDER_BASE_URL']
+  ) {
+    let headers: Record<string, string> | undefined;
+    const rawHeaders = env['M31A_PROVIDER_HEADERS'];
+    if (rawHeaders) {
+      try {
+        const parsed: unknown = JSON.parse(rawHeaders);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          headers = Object.fromEntries(
+            Object.entries(parsed).filter((entry): entry is [string, string] =>
+              isStringValue(entry[1]),
+            ),
+          );
+        }
+      } catch {
+        // Malformed headers are ignored rather than aborting startup.
+      }
+    }
+    providers[provider] = {
+      id: provider,
+      baseUrl: env['M31A_PROVIDER_BASE_URL'],
+      apiKey: env['M31A_PROVIDER_API_KEY'] ?? '',
+      model: env['M31A_PROVIDER_MODEL'] ?? '',
+      ...(headers ? { headers } : {}),
+    };
+  }
+
+  return { provider, providers };
 }
 
 export interface LoadCliConfigOptions {
@@ -1113,6 +1192,7 @@ export async function loadCliConfig(
     fileDiscoveryService: fileService,
     bugCommand: settings.advanced?.bugCommand,
     model: resolvedModel,
+    ...resolveProviderSelection(settings, argv),
     thinkingEffort: settings.model?.thinkingEffort,
     contextWindow: settings.model?.contextWindow,
     maxSessionTurns: settings.model?.maxSessionTurns,

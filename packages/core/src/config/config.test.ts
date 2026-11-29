@@ -886,6 +886,7 @@ describe('Server Config (config.ts)', () => {
         undefined,
         undefined,
         undefined,
+        undefined,
       );
       // Verify that contentGeneratorConfig is updated
       expect(config.getContentGeneratorConfig()).toEqual(mockContentConfig);
@@ -3140,10 +3141,7 @@ describe('Config JIT Initialization', () => {
       config = new Config(params);
       await config.initialize();
 
-      const globalM31aMdPath = path.join(
-        Storage.getGlobalM31aDir(),
-        'M31A.md',
-      );
+      const globalM31aMdPath = path.join(Storage.getGlobalM31aDir(), 'M31A.md');
       expect(config.isPathAllowed(globalM31aMdPath)).toBe(true);
     });
 

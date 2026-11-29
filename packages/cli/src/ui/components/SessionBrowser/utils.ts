@@ -136,6 +136,10 @@ export async function searchSessionsWithFts(
     return [];
   }
   const index = await SessionSearchIndex.create(options?.dbPath);
+  if (!index) {
+    // node:sqlite requires Node 22+; FTS is optional on Node 20.
+    return [];
+  }
   try {
     await index.indexDirectory(chatsDir);
     return index.search(query, { limit: options?.limit ?? 20 });

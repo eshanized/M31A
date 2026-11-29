@@ -2,6 +2,7 @@ import { type InProcessChecker, AllowedPathChecker } from './built-in.js';
 import { InProcessCheckerType } from '../policy/types.js';
 
 import { ConsecaSafetyChecker } from './conseca/conseca.js';
+import { PlanModeCommandGuard } from './plan-mode-command-guard.js';
 
 /**
  * Registry for managing safety checker resolution.
@@ -19,6 +20,10 @@ export class CheckerRegistry {
       >([
         [InProcessCheckerType.ALLOWED_PATH, new AllowedPathChecker()],
         [InProcessCheckerType.CONSECA, ConsecaSafetyChecker.getInstance()],
+        [
+          InProcessCheckerType.PLAN_MODE_COMMAND_GUARD,
+          new PlanModeCommandGuard(),
+        ],
       ]);
     }
     return CheckerRegistry.BUILT_IN_IN_PROCESS_CHECKERS;

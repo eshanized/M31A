@@ -28,6 +28,7 @@ import {
   isTerminalPasteTrusted,
   tryTogglePasteExpansion,
 } from './inputPromptUtils.js';
+import { useQueuedPromptsContext } from '../../contexts/QueuedPromptsContext.js';
 
 export interface UseInputPromptKeybindingsOptions {
   focus: boolean;
@@ -181,6 +182,11 @@ export function useInputPromptKeybindings(
     handleVoiceInput,
   } = opts;
 
+  // Shared by the composer view and this keybinding layer. Outside the
+  // provider (e.g. isolated InputPrompt tests) this is null and all legacy
+  // behaviour is preserved.
+  const queuedPrompts = useQueuedPromptsContext();
+
   const handleInput = useCallback(
     (key: Key) => {
       if (!focus) {
@@ -188,6 +194,101 @@ export function useInputPromptKeybindings(
       }
 
       if (handleVoiceInput(key)) return true;
+
+      // Live steering / staged prompts. These handlers only intercept keys
+      // while the agent is running (or when a staged prompt is selected), so
+      // the existing Ctrl+S mouse toggle, Ctrl+Enter newline and up/down
+      // history bindings continue to work when idle.
+      if (queuedPrompts) {
+        const agentRunning =
+          streamingState === StreamingState.Responding ||
+          streamingState === StreamingState.WaitingForConfirmation;
+        const hasText = buffer.text.trim().length > 0;
+        const isSteerKey = keyMatchers[Command.STEER](key);
+        const isQueuePromptKey = keyMatchers[Command.QUEUE_PROMPT](key);
+        const selectedItem = queuedPrompts.items.find(
+          (item) => item.id === queuedPrompts.selectedId,
+        );
+
+        if (queuedPrompts.editingId) {
+          const editingId = queuedPrompts.editingId;
+          if (keyMatchers[Command.ESCAPE](key)) {
+            buffer.setText(queuedPrompts.cancelEdit() ?? '');
+            return true;
+          }
+          if (keyMatchers[Command.SUBMIT](key)) {
+            queuedPrompts.commitEdit(editingId, buffer.text);
+            buffer.setText('');
+            resetCompletionState();
+            return true;
+          }
+          if (isSteerKey && hasText) {
+            queuedPrompts.promote(editingId, buffer.text);
+            buffer.setText('');
+            resetCompletionState();
+            return true;
+          }
+          if (isQueuePromptKey && hasText) {
+            queuedPrompts.commitEdit(editingId, buffer.text);
+            buffer.setText('');
+            resetCompletionState();
+            return true;
+          }
+        } else {
+          const steerable =
+            agentRunning &&
+            hasText &&
+            !shellModeActive &&
+            !isSlashCommand(buffer.text.trim());
+          if (isSteerKey && steerable) {
+            queuedPrompts.steer(buffer.text);
+            buffer.setText('');
+            resetCompletionState();
+            return true;
+          }
+          if (isQueuePromptKey && steerable) {
+            queuedPrompts.enqueue(buffer.text, 'queue');
+            buffer.setText('');
+            resetCompletionState();
+            return true;
+          }
+
+          // With an empty input, arrows walk the staged queue before history;
+          // Tab edits, Delete removes and Enter promotes into the active turn.
+          if (
+            queuedPrompts.items.length > 0 &&
+            !hasText &&
+            !shellModeActive &&
+            !reverseSearchActive &&
+            !commandSearchActive &&
+            !completion.showSuggestions
+          ) {
+            if (keyMatchers[Command.MOVE_UP](key)) {
+              queuedPrompts.moveSelection(-1);
+              return true;
+            }
+            if (keyMatchers[Command.MOVE_DOWN](key)) {
+              queuedPrompts.moveSelection(1);
+              return true;
+            }
+            if (selectedItem) {
+              if (keyMatchers[Command.QUEUE_MESSAGE](key)) {
+                queuedPrompts.beginEdit(selectedItem.id);
+                buffer.setText(selectedItem.text);
+                return true;
+              }
+              if (key.name === 'delete') {
+                queuedPrompts.remove(selectedItem.id);
+                return true;
+              }
+              if (agentRunning && keyMatchers[Command.SUBMIT](key)) {
+                queuedPrompts.promote(selectedItem.id);
+                return true;
+              }
+            }
+          }
+        }
+      }
 
       if (
         key.sequence &&
@@ -929,6 +1030,7 @@ export function useInputPromptKeybindings(
       isHelpDismissKey,
       settings,
       handleVoiceInput,
+      queuedPrompts,
     ],
   );
 

@@ -116,4 +116,42 @@ EOF`);
     expect(fs.existsSync(updateSrc)).toBe(false);
     expect(fs.existsSync(deleteFile)).toBe(false);
   });
+
+  it('matches near-identical context fuzzily and reports the fuzz score', () => {
+    const original = 'const total = calculateTotal(items);\nconst next = 1;\n';
+    const derived = deriveUpdatedContent(
+      'fuzzy.ts',
+      [
+        {
+          oldLines: ['const total = calculateTotal(item);'],
+          newLines: ['const total = calculateTotal(orders);'],
+        },
+      ],
+      original,
+    );
+    expect(derived.content).toBe(
+      'const total = calculateTotal(orders);\nconst next = 1;\n',
+    );
+    expect(derived.fuzz).toContain(1000);
+  });
+
+  it('reports closest similarity when a hunk cannot be matched', () => {
+    expect(() =>
+      deriveUpdatedContent(
+        'fuzzy.ts',
+        [{ oldLines: ['completely different line'], newLines: ['x'] }],
+        'const total = calculateTotal(items);\n',
+      ),
+    ).toThrow(/closest similarity:/);
+  });
+
+  it('keeps exact matches fuzz-free', () => {
+    const derived = deriveUpdatedContent(
+      'exact.ts',
+      [{ oldLines: ['alpha'], newLines: ['beta'] }],
+      'alpha\ngamma\n',
+    );
+    expect(derived.content).toBe('beta\ngamma\n');
+    expect(derived.fuzz).toEqual([0]);
+  });
 });

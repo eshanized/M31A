@@ -1,0 +1,34 @@
+{
+  "mode": "implement",
+  "objective": "Transplant 11 Cline-derived capabilities into M31A without changing the TUI framework (Ink stays)",
+  "acceptance_criteria": [
+    "AC-1: apply_patch uses fuzzy hunk matching (exact -> whitespace-insensitive -> trimmed -> Levenshtein>=0.66), reports fuzz score, preserves per-file EOL",
+    "AC-2: tool schemas are strict for advertisement but lenient at execution (string paths, aliases, stringified numbers normalized)",
+    "AC-3: plan mode blocks mutating shell commands via a before-execution policy checker",
+    "AC-4: checkpoints use private git refs, include untracked files, and restore transactionally",
+    "AC-5: agent loop has an explicit completion tool contract and completion policy, replacing the extra next-speaker LLM call",
+    "AC-6: retries are layered with typed error classification and non-multiplying budgets",
+    "AC-7: oversized tool results are cached to bounded URIs and compaction state has hash-validated sidecars",
+    "AC-8: interactive TUI supports live steering and queued prompts (Ink components only)",
+    "AC-9: durable agent teams with task board, mailbox and persistence exist alongside invoke_agent",
+    "AC-10: provider abstraction supports multiple providers with NVIDIA NIM as the default",
+    "AC-11: background hub daemon, schedules and chat connectors are available"
+  ],
+  "non_goals": [
+    "No OpenTUI migration; existing Ink/React TUI is retained",
+    "No removal of M31A policy engine, OS sandboxes, M31A.md memory, NIM routing, ACP, or devtools"
+  ],
+  "risk": "high",
+  "budget": "deep",
+  "allowed_write_scope": [
+    "packages/core/src/**",
+    "packages/cli/src/**",
+    "packages/cli/package.json",
+    "packages/core/package.json",
+    "package.json",
+    "tests/**",
+    ".gravitas/sessions/cline-transplant/**"
+  ],
+  "verification": "impact",
+  "implementation_strategy": "reimplement Cline algorithms natively in M31A style; do not adopt Bun toolchain or Cline runtime dependencies; preserve NVIDIA NIM as default provider"
+}

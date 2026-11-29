@@ -19,6 +19,9 @@ vi.mock('@m31a/core', async (importOriginal) => {
   return {
     ...actual,
     fetchWithTimeout: vi.fn(),
+    // These tests stub the network call; the SSRF DNS check must be stubbed too
+    // so they do not depend on the host's DNS resolution.
+    isPrivateIp: vi.fn().mockResolvedValue(false),
   };
 });
 

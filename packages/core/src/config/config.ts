@@ -18,6 +18,7 @@ import {
   type ContentGenerator,
   type ContentGeneratorConfig,
 } from '../core/contentGenerator.js';
+import type { ProviderConfigInput } from '../providers/types.js';
 import { PromptRegistry } from '../prompts/prompt-registry.js';
 import { ResourceRegistry } from '../resources/resource-registry.js';
 import { ToolRegistry } from '../tools/tool-registry.js';
@@ -46,6 +47,8 @@ import {
 } from '../tools/memoryTool.js';
 import { WebSearchTool } from '../tools/web-search.js';
 import { AskUserTool } from '../tools/ask-user.js';
+import { SubmitAndExitTool } from '../tools/submit-and-exit.js';
+import { TeamTool } from '../agents/team/team-tool.js';
 import { UpdateTopicTool } from '../tools/topicTool.js';
 import { TopicState } from './topicState.js';
 import { AgentTool } from '../agents/agent-tool.js';
@@ -616,6 +619,10 @@ export interface ConfigParameters {
   includeDirectories?: string[];
   bugCommand?: BugCommandSettings;
   model: string;
+  /** Explicit provider id; falls back to saved config then the NIM default. */
+  provider?: string;
+  /** Saved OpenAI-compatible provider definitions keyed by id. */
+  providers?: Record<string, ProviderConfigInput>;
   disableLoopDetection?: boolean;
   maxSessionTurns?: number;
   requestTimeoutMs?: number;
@@ -656,6 +663,10 @@ export interface ConfigParameters {
   truncateToolOutputThreshold?: number;
   eventEmitter?: EventEmitter;
   useWriteTodos?: boolean;
+  /** Enable the explicit submit_and_exit completion contract. */
+  useCompletionTool?: boolean;
+  /** Enable the durable agent-team tool. */
+  useAgentTeams?: boolean;
   env?: Record<string, string>;
   workspacePoliciesDir?: string;
   policyEngineConfig?: PolicyEngineConfig;
@@ -802,6 +813,8 @@ export class Config implements McpContext, AgentLoopContext {
   private gitService: GitService | undefined = undefined;
   private readonly checkpointing: boolean;
   private readonly proxy: string | undefined;
+  private readonly provider: string | undefined;
+  private readonly providers: Record<string, ProviderConfigInput>;
   private readonly cwd: string;
   private readonly bugCommand: BugCommandSettings | undefined;
   private model: string;
@@ -886,6 +899,8 @@ export class Config implements McpContext, AgentLoopContext {
   private readonly fileExclusions: FileExclusions;
   private readonly eventEmitter?: EventEmitter;
   private readonly useWriteTodos: boolean;
+  private readonly useCompletionTool: boolean;
+  private readonly useAgentTeams: boolean;
   private readonly workspacePoliciesDir: string | undefined;
   readonly messageBus: MessageBus;
   private readonly policyEngine: PolicyEngine;
@@ -1091,6 +1106,8 @@ export class Config implements McpContext, AgentLoopContext {
     };
     this.checkpointing = params.checkpointing ?? false;
     this.proxy = params.proxy;
+    this.provider = params.provider;
+    this.providers = params.providers ?? {};
     this.cwd = params.cwd ?? process.cwd();
     this.env = params.env;
     this.fileDiscoveryService = params.fileDiscoveryService ?? null;
@@ -1267,6 +1284,8 @@ export class Config implements McpContext, AgentLoopContext {
       !isM31a3Model(this.model, this) && !this.trackerEnabled
         ? (params.useWriteTodos ?? true)
         : false;
+    this.useCompletionTool = params.useCompletionTool ?? false;
+    this.useAgentTeams = params.useAgentTeams ?? false;
     this.workspacePoliciesDir = params.workspacePoliciesDir;
     this.enableHooksUI = params.enableHooksUI ?? true;
     this.enableHooks = params.enableHooks ?? true;
@@ -1527,6 +1546,7 @@ export class Config implements McpContext, AgentLoopContext {
     apiKey?: string,
     baseUrl?: string,
     customHeaders?: Record<string, string>,
+    providerId?: string,
   ) {
     // Reset availability service when switching auth
     this.modelAvailabilityService.reset();
@@ -1544,6 +1564,7 @@ export class Config implements McpContext, AgentLoopContext {
       apiKey,
       baseUrl,
       customHeaders,
+      providerId,
     );
     this.contentGenerator = await createContentGenerator(
       newContentGeneratorConfig,
@@ -2741,6 +2762,21 @@ export class Config implements McpContext, AgentLoopContext {
     return this.proxy;
   }
 
+  /** Explicit provider id (if any). `undefined` means resolve from settings/default. */
+  getProvider(): string | undefined {
+    return this.provider;
+  }
+
+  getProviders(): Record<string, ProviderConfigInput> {
+    return this.providers;
+  }
+
+  /** Saved definition for the selected provider, if one was configured. */
+  getProviderConfig(): ProviderConfigInput | undefined {
+    if (!this.provider) return undefined;
+    return this.providers[this.provider];
+  }
+
   getWorkingDir(): string {
     return this.cwd;
   }
@@ -3459,6 +3495,14 @@ export class Config implements McpContext, AgentLoopContext {
     return this.useWriteTodos;
   }
 
+  getUseCompletionTool(): boolean {
+    return this.useCompletionTool;
+  }
+
+  getUseAgentTeams(): boolean {
+    return this.useAgentTeams;
+  }
+
   getOutputFormat(): OutputFormat {
     return this.outputSettings?.format
       ? this.outputSettings.format
@@ -3676,6 +3720,11 @@ export class Config implements McpContext, AgentLoopContext {
     maybeRegister(AskUserTool, () =>
       registry.registerTool(new AskUserTool(this.messageBus)),
     );
+    if (this.getUseCompletionTool()) {
+      maybeRegister(SubmitAndExitTool, () =>
+        registry.registerTool(new SubmitAndExitTool(this.messageBus)),
+      );
+    }
     if (this.getUseWriteTodos()) {
       maybeRegister(WriteTodosTool, () =>
         registry.registerTool(new WriteTodosTool(this.messageBus)),
@@ -3717,6 +3766,12 @@ export class Config implements McpContext, AgentLoopContext {
     maybeRegister(AgentTool, () =>
       registry.registerTool(new AgentTool(this, this.messageBus)),
     );
+
+    if (this.getUseAgentTeams()) {
+      maybeRegister(TeamTool, () =>
+        registry.registerTool(new TeamTool(this, this.messageBus)),
+      );
+    }
 
     await registry.discoverAllTools();
     registry.sortTools();

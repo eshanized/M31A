@@ -1,0 +1,130 @@
+/** Generic webhook connector skeleton: JSON POST out, normalized messages in. */
+import { randomUUID } from 'node:crypto';
+import type {
+  ChatConnector,
+  ChatMessage,
+  ConnectorStatus,
+  FetchLike,
+  MessageHandler,
+  OutboundMessage,
+} from './types.js';
+
+export interface WebhookConnectorOptions {
+  /** Outbound webhook URL. */
+  url: string;
+  name?: string;
+  description?: string;
+  headers?: Record<string, string>;
+  fetch?: FetchLike;
+  clock?: () => number;
+  idFactory?: () => string;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function stringField(value: unknown, fallback: string): string {
+  return typeof value === 'string' && value.trim() ? value.trim() : fallback;
+}
+
+export class WebhookConnector implements ChatConnector {
+  readonly name: string;
+  readonly description: string;
+  private readonly fetchImpl: FetchLike;
+  private readonly handlers = new Set<MessageHandler>();
+  private state: ConnectorStatus = 'stopped';
+
+  constructor(private readonly options: WebhookConnectorOptions) {
+    this.name = options.name ?? 'webhook';
+    this.description =
+      options.description ?? 'Generic JSON webhook chat connector';
+    this.fetchImpl = options.fetch ?? globalThis.fetch;
+  }
+
+  async start(): Promise<void> {
+    this.state = 'running';
+  }
+
+  async stop(): Promise<void> {
+    this.state = 'stopped';
+  }
+
+  status(): ConnectorStatus {
+    return this.state;
+  }
+
+  onMessage(handler: MessageHandler): () => void {
+    this.handlers.add(handler);
+    return () => {
+      this.handlers.delete(handler);
+    };
+  }
+
+  /** Normalize common webhook shapes into a ChatMessage. */
+  normalizeInbound(payload: unknown): ChatMessage | undefined {
+    if (typeof payload === 'string') {
+      return {
+        id: this.newId(),
+        channel: 'default',
+        sender: 'webhook',
+        text: payload,
+        timestamp: this.now(),
+        raw: payload,
+      };
+    }
+    if (!isRecord(payload)) {
+      return undefined;
+    }
+    const textValue =
+      payload['text'] ??
+      (isRecord(payload['message']) ? payload['message']['text'] : undefined);
+    if (typeof textValue !== 'string' || !textValue.trim()) {
+      return undefined;
+    }
+    const senderValue = payload['sender'] ?? payload['from'];
+    const senderName = isRecord(senderValue)
+      ? stringField(senderValue['name'], 'webhook')
+      : stringField(senderValue, 'webhook');
+    return {
+      id: this.newId(),
+      channel: stringField(payload['channel'], 'default'),
+      sender: senderName,
+      text: textValue.trim(),
+      timestamp: this.now(),
+      raw: payload,
+    };
+  }
+
+  /** Normalize, dispatch to subscribers, and return the resulting message. */
+  async receive(payload: unknown): Promise<ChatMessage | undefined> {
+    const message = this.normalizeInbound(payload);
+    if (!message) {
+      return undefined;
+    }
+    await Promise.all([...this.handlers].map((handler) => handler(message)));
+    return message;
+  }
+
+  async send(message: OutboundMessage): Promise<void> {
+    const response = await this.fetchImpl(this.options.url, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...(this.options.headers ?? {}),
+      },
+      body: JSON.stringify({ channel: message.channel, text: message.text }),
+    });
+    if (!response.ok) {
+      throw new Error(`webhook delivery failed with status ${response.status}`);
+    }
+  }
+
+  private newId(): string {
+    return this.options.idFactory ? this.options.idFactory() : randomUUID();
+  }
+
+  private now(): number {
+    return this.options.clock ? this.options.clock() : Date.now();
+  }
+}

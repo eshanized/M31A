@@ -38,6 +38,10 @@ import { DEFAULT_THINKING_MODE } from '../config/models.js';
 import { AuthType } from './contentGenerator.js';
 import { TerminalQuotaError } from '../utils/apiQuotaErrors.js';
 import { type RetryOptions } from '../utils/retry.js';
+import {
+  CONTEXT_WINDOW_COMPACTION_NUDGE_MESSAGE,
+  MAX_TOKENS_NUDGE_MESSAGE,
+} from '../utils/retryBudgets.js';
 import { uiTelemetryService } from '../telemetry/uiTelemetry.js';
 import { createMockMessageBus } from '../test-utils/mock-message-bus.js';
 import { createAvailabilityServiceMock } from '../availability/testUtils.js';
@@ -3682,7 +3686,9 @@ describe('M31aChat', () => {
 
     it('should completely filter out thought parts from getHistoryTurns when model supports modern features', () => {
       vi.mocked(mockConfig.isContextManagementEnabled).mockReturnValue(false);
-      vi.mocked(mockConfig.getModel).mockReturnValue('nvidia/nemotron-3-ultra-550b-a55b');
+      vi.mocked(mockConfig.getModel).mockReturnValue(
+        'nvidia/nemotron-3-ultra-550b-a55b',
+      );
 
       chat.setHistory([
         {
@@ -7339,6 +7345,225 @@ describe('M31aChat', () => {
         role: 'user',
         parts: [{ text: 'Tell me more about it' }],
       });
+    });
+  });
+
+  describe('layered retries with typed classification', () => {
+    const transient503 = () =>
+      new ApiError({ message: 'Service Unavailable', status: 503 });
+
+    // eslint-disable-next-line require-yield
+    async function* throwingStream(): AsyncGenerator<GenerateContentResponse> {
+      throw transient503();
+    }
+
+    it('retries a transient whole turn when no visible content was emitted', async () => {
+      vi.mocked(mockContentGenerator.generateContentStream)
+        .mockImplementationOnce(async () => throwingStream())
+        .mockImplementationOnce(async () =>
+          (async function* () {
+            yield {
+              candidates: [
+                {
+                  content: {
+                    role: 'model',
+                    parts: [{ text: 'whole turn recovered' }],
+                  },
+                  finishReason: 'STOP',
+                },
+              ],
+            } as unknown as GenerateContentResponse;
+          })(),
+        );
+
+      const stream = await chat.sendMessageStream(
+        { model: 'gemini-pro' },
+        'test message',
+        'prompt-whole-turn-retry',
+        new AbortController().signal,
+        LlmRole.MAIN,
+      );
+      const events: StreamEvent[] = [];
+      for await (const event of stream) {
+        events.push(event);
+      }
+
+      expect(mockContentGenerator.generateContentStream).toHaveBeenCalledTimes(
+        2,
+      );
+      expect(events).toContainEqual({ type: StreamEventType.RETRY });
+      expect(
+        events.some(
+          (event) =>
+            event.type === StreamEventType.CHUNK &&
+            event.value.candidates?.[0]?.content?.parts?.[0]?.text ===
+              'whole turn recovered',
+        ),
+      ).toBe(true);
+    });
+
+    it('preserves legacy mid-stream retry after visible content', async () => {
+      vi.mocked(mockContentGenerator.generateContentStream)
+        .mockImplementationOnce(async () =>
+          (async function* () {
+            yield {
+              candidates: [
+                {
+                  content: { role: 'model', parts: [{ text: 'partial' }] },
+                },
+              ],
+            } as unknown as GenerateContentResponse;
+            throw transient503();
+          })(),
+        )
+        .mockImplementationOnce(async () =>
+          (async function* () {
+            yield {
+              candidates: [
+                {
+                  content: { role: 'model', parts: [{ text: 'finished' }] },
+                  finishReason: 'STOP',
+                },
+              ],
+            } as unknown as GenerateContentResponse;
+          })(),
+        );
+
+      const stream = await chat.sendMessageStream(
+        { model: 'gemini-pro' },
+        'test message',
+        'prompt-visible-content-retry',
+        new AbortController().signal,
+        LlmRole.MAIN,
+      );
+      for await (const _ of stream) {
+        // consume
+      }
+
+      expect(mockContentGenerator.generateContentStream).toHaveBeenCalledTimes(
+        2,
+      );
+    });
+
+    it('applies a one-shot conciseness nudge after a MAX_TOKENS cut-off', async () => {
+      const captured: Array<Content[] | undefined> = [];
+      vi.mocked(mockContentGenerator.generateContentStream)
+        .mockImplementationOnce(async (params) => {
+          captured.push(params.contents as Content[]);
+          return (async function* () {
+            yield {
+              candidates: [
+                {
+                  content: { role: 'model', parts: [{ text: '' }] },
+                  finishReason: 'MAX_TOKENS',
+                },
+              ],
+            } as unknown as GenerateContentResponse;
+          })();
+        })
+        .mockImplementationOnce(async (params) => {
+          captured.push(params.contents as Content[]);
+          return (async function* () {
+            yield {
+              candidates: [
+                {
+                  content: {
+                    role: 'model',
+                    parts: [{ text: 'concise answer' }],
+                  },
+                  finishReason: 'STOP',
+                },
+              ],
+            } as unknown as GenerateContentResponse;
+          })();
+        });
+
+      const stream = await chat.sendMessageStream(
+        { model: 'gemini-pro' },
+        'test message',
+        'prompt-max-tokens-nudge',
+        new AbortController().signal,
+        LlmRole.MAIN,
+      );
+      for await (const _ of stream) {
+        // consume
+      }
+
+      expect(captured).toHaveLength(2);
+      expect(JSON.stringify(captured[0])).not.toContain(
+        MAX_TOKENS_NUDGE_MESSAGE,
+      );
+      expect(JSON.stringify(captured[1])).toContain(MAX_TOKENS_NUDGE_MESSAGE);
+      expect(mockContentGenerator.generateContentStream).toHaveBeenCalledTimes(
+        2,
+      );
+    });
+
+    it('nudges once for a context-window overflow and then stands down', async () => {
+      const captured: Array<Content[] | undefined> = [];
+      const overflow = () =>
+        new ApiError({
+          message: 'context length exceeded: reduce the prompt length',
+          status: 400,
+        });
+      // eslint-disable-next-line require-yield
+      async function* failingStream(): AsyncGenerator<GenerateContentResponse> {
+        throw overflow();
+      }
+
+      vi.mocked(mockContentGenerator.generateContentStream).mockImplementation(
+        async (params) => {
+          captured.push(params.contents as Content[]);
+          return failingStream();
+        },
+      );
+
+      const stream = await chat.sendMessageStream(
+        { model: 'gemini-pro' },
+        'test message',
+        'prompt-context-overflow-nudge',
+        new AbortController().signal,
+        LlmRole.MAIN,
+      );
+      await expect(
+        (async () => {
+          for await (const _ of stream) {
+            // consume
+          }
+        })(),
+      ).rejects.toThrow();
+
+      // Exactly one compaction nudge retry, not the full 4-attempt loop.
+      expect(captured).toHaveLength(2);
+      expect(JSON.stringify(captured[1])).toContain(
+        CONTEXT_WINDOW_COMPACTION_NUDGE_MESSAGE,
+      );
+    });
+
+    it('does not multiply request and stream retries for a persistent transient error', async () => {
+      vi.mocked(mockContentGenerator.generateContentStream).mockImplementation(
+        async () => throwingStream(),
+      );
+
+      const stream = await chat.sendMessageStream(
+        { model: 'gemini-pro' },
+        'test message',
+        'prompt-no-multiply',
+        new AbortController().signal,
+        LlmRole.MAIN,
+      );
+      await expect(
+        (async () => {
+          for await (const _ of stream) {
+            // consume
+          }
+        })(),
+      ).rejects.toThrow();
+
+      // 1 initial attempt + 3 stream-recovery retries, not 10 * 4.
+      expect(mockContentGenerator.generateContentStream).toHaveBeenCalledTimes(
+        4,
+      );
     });
   });
 });

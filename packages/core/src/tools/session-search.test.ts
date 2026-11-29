@@ -6,6 +6,9 @@ import type { Config } from '../config/config.js';
 import { Storage } from '../config/storage.js';
 import { createMockMessageBus } from '../test-utils/mock-message-bus.js';
 import { SessionSearchTool } from './session-search.js';
+import { isFtsAvailable } from '../services/sessionSearchIndex.js';
+
+const itFts = isFtsAvailable() ? it : it.skip;
 
 describe('SessionSearchTool', () => {
   let tempDir: string;
@@ -49,16 +52,19 @@ describe('SessionSearchTool', () => {
     await fs.rm(tempDir, { recursive: true, force: true });
   });
 
-  it('indexes chats directory and returns matching FTS5 session hits', async () => {
-    const tool = new SessionSearchTool(mockConfig, createMockMessageBus());
-    const result = await tool
-      .build({ query: 'DatabaseSync WAL', limit: 5 })
-      .execute({ abortSignal: new AbortController().signal });
+  itFts(
+    'indexes chats directory and returns matching FTS5 session hits',
+    async () => {
+      const tool = new SessionSearchTool(mockConfig, createMockMessageBus());
+      const result = await tool
+        .build({ query: 'DatabaseSync WAL', limit: 5 })
+        .execute({ abortSignal: new AbortController().signal });
 
-    expect(result.error).toBeUndefined();
-    expect(String(result.llmContent)).toContain('session-101');
-    expect(String(result.returnDisplay)).toContain('1 matching session');
-  });
+      expect(result.error).toBeUndefined();
+      expect(String(result.llmContent)).toContain('session-101');
+      expect(String(result.returnDisplay)).toContain('1 matching session');
+    },
+  );
 
   it('rejects empty queries and out-of-range limits', () => {
     const tool = new SessionSearchTool(mockConfig, createMockMessageBus());

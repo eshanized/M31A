@@ -69,6 +69,8 @@ export enum Command {
   // Text Input
   SUBMIT = 'input.submit',
   QUEUE_MESSAGE = 'input.queueMessage',
+  QUEUE_PROMPT = 'input.queuePrompt',
+  STEER = 'input.steer',
   NEWLINE = 'input.newline',
   OPEN_EXTERNAL_EDITOR = 'input.openExternalEditor',
   DEPRECATED_OPEN_EXTERNAL_EDITOR = 'input.deprecatedOpenExternalEditor',
@@ -357,6 +359,11 @@ export const defaultKeyBindingConfig: KeyBindingConfig = new Map([
   // Must also exclude shift to allow shift+enter for newline
   [Command.SUBMIT, [new KeyBinding('enter')]],
   [Command.QUEUE_MESSAGE, [new KeyBinding('tab')]],
+  // Ctrl+S / Ctrl+Enter are handled contextually by the input keybindings
+  // while the agent is running. Their previous bindings (mouse mode toggle and
+  // newline) are intentionally left in place and still apply when idle.
+  [Command.STEER, [new KeyBinding('ctrl+s')]],
+  [Command.QUEUE_PROMPT, [new KeyBinding('ctrl+enter')]],
   [
     Command.NEWLINE,
     [
@@ -512,6 +519,8 @@ export const commandCategories: readonly CommandCategory[] = [
     commands: [
       Command.SUBMIT,
       Command.QUEUE_MESSAGE,
+      Command.QUEUE_PROMPT,
+      Command.STEER,
       Command.NEWLINE,
       Command.OPEN_EXTERNAL_EDITOR,
       Command.DEPRECATED_OPEN_EXTERNAL_EDITOR,
@@ -632,6 +641,9 @@ export const commandDescriptions: Readonly<Record<Command, string>> = {
   [Command.SUBMIT]: 'Submit the current prompt.',
   [Command.QUEUE_MESSAGE]:
     'Queue the current prompt to be processed after the current task finishes.',
+  [Command.QUEUE_PROMPT]:
+    'Queue the current prompt with Ctrl+Enter while the agent is running.',
+  [Command.STEER]: 'Steer the current input into the running turn with Ctrl+S.',
   [Command.NEWLINE]: 'Insert a newline without submitting.',
   [Command.OPEN_EXTERNAL_EDITOR]:
     'Open the current prompt or the plan in an external editor.',

@@ -15,7 +15,12 @@ import {
   type M31AExtension,
   Storage,
 } from '@m31a/core';
-import { loadCliConfig, parseArguments, type CliArgs } from './config.js';
+import {
+  loadCliConfig,
+  parseArguments,
+  resolveProviderSelection,
+  type CliArgs,
+} from './config.js';
 import {
   type Settings,
   type MergedSettings,
@@ -3965,5 +3970,72 @@ describe('nested interactive session and invalid config subcommand guards', () =
     process.argv = ['node', 'script.js', 'set model'];
     const argv = await parseArguments(createTestMergedSettings());
     expect(argv.query).toBe('set model');
+  });
+});
+
+describe('resolveProviderSelection', () => {
+  it('leaves the provider unresolved when no settings or env are present (NIM default)', () => {
+    const selection = resolveProviderSelection(
+      createTestMergedSettings(),
+      {},
+      {},
+    );
+    expect(selection).toEqual({ provider: undefined, providers: {} });
+  });
+
+  it('uses a saved provider definition from settings', () => {
+    const settings = {
+      ...createTestMergedSettings(),
+      provider: 'saved-llm',
+      providers: {
+        'saved-llm': {
+          id: 'saved-llm',
+          baseUrl: 'https://saved.example.com/v1',
+          apiKey: 'saved-key',
+          model: 'saved-model',
+        },
+      },
+    } as unknown as MergedSettings;
+
+    const selection = resolveProviderSelection(settings, {}, {});
+    expect(selection.provider).toBe('saved-llm');
+    expect(selection.providers?.['saved-llm']?.model).toBe('saved-model');
+  });
+
+  it('prefers an explicit provider id over the saved selection', () => {
+    const settings = {
+      ...createTestMergedSettings(),
+      model: { provider: 'saved-llm' },
+    } as unknown as MergedSettings;
+
+    const selection = resolveProviderSelection(
+      settings,
+      { provider: 'explicit-llm' },
+      {},
+    );
+    expect(selection.provider).toBe('explicit-llm');
+  });
+
+  it('builds a provider definition from env vars for an explicit provider', () => {
+    const selection = resolveProviderSelection(
+      createTestMergedSettings(),
+      {},
+      {
+        M31A_PROVIDER: 'env-llm',
+        M31A_PROVIDER_BASE_URL: 'https://env.example.com/v1',
+        M31A_PROVIDER_API_KEY: 'env-key',
+        M31A_PROVIDER_MODEL: 'env-model',
+        M31A_PROVIDER_HEADERS: '{"X-Tenant":"acme"}',
+      },
+    );
+
+    expect(selection.provider).toBe('env-llm');
+    expect(selection.providers?.['env-llm']).toEqual({
+      id: 'env-llm',
+      baseUrl: 'https://env.example.com/v1',
+      apiKey: 'env-key',
+      model: 'env-model',
+      headers: { 'X-Tenant': 'acme' },
+    });
   });
 });

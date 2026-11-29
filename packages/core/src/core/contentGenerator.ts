@@ -27,6 +27,12 @@ import {
   NVIDIA_NIM_DEFAULT_MODEL,
   NVIDIA_NIM_MODEL_ENV,
 } from './nvidiaNimContentGenerator.js';
+import { createOpenAICompatibleContentGenerator } from '../providers/openaiCompatible.js';
+import { createProviderRegistry } from '../providers/registry.js';
+import {
+  NVIDIA_NIM_PROVIDER_ID,
+  type ProviderConfigInput,
+} from '../providers/types.js';
 
 /**
  * Interface abstracting the core functionalities for generating content and counting tokens.
@@ -55,8 +61,9 @@ export interface ContentGenerator {
 
 export enum AuthType {
   /**
-   * NVIDIA NIM (OpenAI-compatible). The M31A single provider.
-   * API key from NVIDIA_API_KEY. No Google auth.
+   * Bearer API-key authentication. NVIDIA NIM is the default provider
+   * (key from `NVIDIA_API_KEY`), and additional OpenAI-compatible providers
+   * registered in the provider registry use the same auth mechanism.
    */
   USE_NVIDIA_NIM = 'nvidia-nim',
 }
@@ -79,6 +86,10 @@ export type ContentGeneratorConfig = {
   proxy?: string;
   baseUrl?: string;
   customHeaders?: Record<string, string>;
+  /** Selected provider id. Defaults to `nvidia-nim`. */
+  provider?: string;
+  /** Resolved/saved provider definition used for non-NIM providers. */
+  providerConfig?: ProviderConfigInput;
 };
 
 function validateBaseUrl(baseUrl: string): void {
@@ -95,6 +106,7 @@ export async function createContentGeneratorConfig(
   apiKey?: string,
   baseUrl?: string,
   customHeaders?: Record<string, string>,
+  providerId?: string,
 ): Promise<ContentGeneratorConfig> {
   const contentGeneratorConfig: ContentGeneratorConfig = {
     authType,
@@ -110,7 +122,45 @@ export async function createContentGeneratorConfig(
     return process.env[key];
   };
 
-  // M31A: NVIDIA NIM single provider (API-key only via NVIDIA_API_KEY or keychain).
+  const env = { ...process.env, ...(config?.env ?? {}) };
+  const registry = createProviderRegistry({
+    providers: config?.getProviders?.(),
+    env,
+  });
+  const explicitProviderId = providerId ?? config?.getProvider?.();
+
+  // Support an ad-hoc provider supplied directly via explicit arguments.
+  if (
+    explicitProviderId &&
+    explicitProviderId !== NVIDIA_NIM_PROVIDER_ID &&
+    !registry.getProvider(explicitProviderId) &&
+    baseUrl
+  ) {
+    registry.registerProvider({
+      id: explicitProviderId,
+      baseUrl,
+      apiKey,
+      model: config?.getModel?.(),
+      ...(customHeaders ? { headers: customHeaders } : {}),
+    });
+  }
+
+  const resolution = registry.resolve({
+    explicitProviderId,
+    savedProvider: config?.getProviderConfig?.(),
+  });
+  contentGeneratorConfig.provider = resolution.provider.id;
+  contentGeneratorConfig.providerConfig = resolution.provider;
+
+  // Generic OpenAI-compatible providers carry their own connection details.
+  if (resolution.provider.id !== NVIDIA_NIM_PROVIDER_ID) {
+    contentGeneratorConfig.apiKey = apiKey || resolution.provider.apiKey;
+    contentGeneratorConfig.baseUrl = baseUrl || resolution.provider.baseUrl;
+    return contentGeneratorConfig;
+  }
+
+  // NIM (the default): API key from an explicit argument, the environment, or
+  // the local keychain.
   if (authType === AuthType.USE_NVIDIA_NIM) {
     contentGeneratorConfig.apiKey =
       apiKey || getEnv(NVIDIA_NIM_API_KEY_ENV) || (await loadApiKey()) || '';
@@ -178,7 +228,37 @@ export async function createContentGenerator(
       ...customHeadersMap,
     };
 
-    // M31A: NVIDIA NIM single provider (OpenAI-compatible).
+    const registry = createProviderRegistry({
+      providers: gcConfig.getProviders?.(),
+      env: { ...process.env, ...(gcConfig.env ?? {}) },
+    });
+    const resolution = registry.resolve({
+      explicitProviderId: config.provider ?? gcConfig.getProvider?.(),
+      savedProvider: config.providerConfig ?? gcConfig.getProviderConfig?.(),
+    });
+
+    // Additional OpenAI-compatible providers reuse the NIM protocol/streaming
+    // stack with their own connection details.
+    if (resolution.provider.id !== NVIDIA_NIM_PROVIDER_ID) {
+      validateBaseUrl(resolution.provider.baseUrl);
+      const providerHeaders: Record<string, string> = {
+        ...baseHeaders,
+        ...(resolution.provider.headers ?? {}),
+        ...(config.customHeaders ?? {}),
+      };
+      delete providerHeaders['x-goog-api-key'];
+      const generator = createOpenAICompatibleContentGenerator({
+        ...resolution.provider,
+        apiKey: config.apiKey || resolution.provider.apiKey,
+        baseUrl: config.baseUrl || resolution.provider.baseUrl,
+        model: resolution.provider.model,
+        headers: providerHeaders,
+        proxy: config.proxy,
+      });
+      return new LoggingContentGenerator(generator, gcConfig);
+    }
+
+    // M31A default: NVIDIA NIM (OpenAI-compatible).
     if (config.authType === AuthType.USE_NVIDIA_NIM) {
       const resolvedBaseUrl =
         config.baseUrl ||
@@ -205,7 +285,7 @@ export async function createContentGenerator(
     }
 
     throw new Error(
-      `Error creating contentGenerator: Unsupported authType: ${config.authType} (M31A uses NVIDIA NIM only)`,
+      `Error creating contentGenerator: Unsupported authType: ${config.authType} (no provider resolved)`,
     );
   })();
 

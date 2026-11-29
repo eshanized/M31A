@@ -333,6 +333,43 @@ const trimLine = (left: string, right: string) => left.trim() === right.trim();
 const normalizedLine = (left: string, right: string) =>
   normalizeSmartUnicode(left.trim()) === normalizeSmartUnicode(right.trim());
 
+/** Levenshtein edit distance between two strings. */
+export function levenshteinDistance(left: string, right: string): number {
+  if (left === right) return 0;
+  if (left.length === 0) return right.length;
+  if (right.length === 0) return left.length;
+  let previous = Array.from({ length: right.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= left.length; i++) {
+    const current = [i];
+    for (let j = 1; j <= right.length; j++) {
+      current[j] =
+        left[i - 1] === right[j - 1]
+          ? previous[j - 1]
+          : 1 + Math.min(previous[j - 1], previous[j], current[j - 1]);
+    }
+    previous = current;
+  }
+  return previous[right.length];
+}
+
+/** Normalized similarity in [0, 1], where 1 is an exact match. */
+export function calculateSimilarity(left: string, right: string): number {
+  const longer = left.length >= right.length ? left : right;
+  const shorter = left.length >= right.length ? right : left;
+  if (longer.length === 0) return 1;
+  return (longer.length - levenshteinDistance(shorter, longer)) / longer.length;
+}
+
+const FUZZY_SIMILARITY_THRESHOLD = 0.66;
+const MAX_FUZZY_COMPARISON_CHARS = 4000;
+
+export interface ContextMatch {
+  readonly offset: number;
+  /** 0 exact, 1 trailing-whitespace, 100 trimmed, 1000 fuzzy match. */
+  readonly fuzz: number;
+  readonly similarity: number;
+}
+
 function matchesAt(
   lines: readonly string[],
   pattern: readonly string[],
@@ -342,32 +379,74 @@ function matchesAt(
   return pattern.every((line, index) => compare(lines[offset + index], line));
 }
 
-function seekLines(
+/**
+ * Locates a hunk's expected lines. Mirrors Cline's tiered matching: exact,
+ * trailing-whitespace-insensitive, trimmed/smart-typography-normalized, then
+ * a bounded Levenshtein similarity match. Returns -1 with the closest
+ * similarity when no tier matches so callers can report why it failed.
+ */
+function seekMatch(
   lines: readonly string[],
   pattern: readonly string[],
   start: number,
   eof = false,
-): number {
-  if (pattern.length === 0) return -1;
-  const comparators = [exactLine, rstripLine, trimLine, normalizedLine];
+): ContextMatch {
+  if (pattern.length === 0) return { offset: -1, fuzz: 0, similarity: 1 };
+
+  const findCore = (from: number): ContextMatch => {
+    const comparators: Array<
+      [(left: string, right: string) => boolean, number]
+    > = [
+      [exactLine, 0],
+      [rstripLine, 1],
+      [trimLine, 100],
+      [normalizedLine, 100],
+    ];
+    for (const [compare, fuzz] of comparators) {
+      for (
+        let offset = from;
+        offset <= lines.length - pattern.length;
+        offset++
+      ) {
+        if (matchesAt(lines, pattern, offset, compare)) {
+          return { offset, fuzz, similarity: 1 };
+        }
+      }
+    }
+
+    const expected = normalizeSmartUnicode(pattern.join('\n').trim());
+    let best = 0;
+    if (expected.length > 0 && expected.length <= MAX_FUZZY_COMPARISON_CHARS) {
+      for (
+        let offset = from;
+        offset <= lines.length - pattern.length;
+        offset++
+      ) {
+        const candidate = normalizeSmartUnicode(
+          lines
+            .slice(offset, offset + pattern.length)
+            .join('\n')
+            .trim(),
+        );
+        const similarity = calculateSimilarity(candidate, expected);
+        if (similarity > best) best = similarity;
+        if (similarity >= FUZZY_SIMILARITY_THRESHOLD) {
+          return { offset, fuzz: 1000, similarity };
+        }
+      }
+    }
+    return { offset: -1, fuzz: 0, similarity: best };
+  };
+
   if (eof) {
-    const offset = lines.length - pattern.length;
-    if (offset < start) return -1;
-    for (const compare of comparators) {
-      if (matchesAt(lines, pattern, offset, compare)) return offset;
-    }
-    return -1;
+    const atEnd = findCore(Math.max(start, lines.length - pattern.length));
+    if (atEnd.offset !== -1) return atEnd;
+    const fromStart = findCore(start);
+    return fromStart.offset === -1
+      ? fromStart
+      : { ...fromStart, fuzz: fromStart.fuzz + 10000 };
   }
-  for (const compare of comparators) {
-    for (
-      let offset = start;
-      offset <= lines.length - pattern.length;
-      offset++
-    ) {
-      if (matchesAt(lines, pattern, offset, compare)) return offset;
-    }
-  }
-  return -1;
+  return findCore(start);
 }
 
 /**
@@ -377,7 +456,12 @@ export function deriveUpdatedContent(
   filePath: string,
   chunks: readonly UpdateFileChunk[],
   original: string,
-): { content: string; bom: boolean; lineEnding: '\r\n' | '\n' } {
+): {
+  content: string;
+  bom: boolean;
+  lineEnding: '\r\n' | '\n';
+  fuzz: readonly number[];
+} {
   const source = splitBom(original);
   const lineEnding = detectLineEnding(source.text);
   const normalized = source.text.replace(/\r\n/g, '\n');
@@ -385,17 +469,19 @@ export function deriveUpdatedContent(
   if (lines.at(-1) === '') lines.pop();
 
   const replacements: Array<[number, number, readonly string[]]> = [];
+  const fuzz: number[] = [];
   let lineIndex = 0;
 
   for (const chunk of chunks) {
     if (chunk.changeContext) {
-      const contextIdx = seekLines(lines, [chunk.changeContext], lineIndex);
-      if (contextIdx === -1) {
+      const match = seekMatch(lines, [chunk.changeContext], lineIndex);
+      if (match.offset === -1) {
         throw new Error(
-          `Failed to find context '${chunk.changeContext}' in ${filePath}`,
+          `Failed to find context '${chunk.changeContext}' in ${filePath} (closest similarity: ${match.similarity.toFixed(2)})`,
         );
       }
-      lineIndex = contextIdx + 1;
+      fuzz.push(match.fuzz);
+      lineIndex = match.offset + 1;
     }
     if (chunk.oldLines.length === 0) {
       replacements.push([lines.length, 0, chunk.newLines]);
@@ -404,19 +490,20 @@ export function deriveUpdatedContent(
 
     let oldLines = chunk.oldLines;
     let newLines = chunk.newLines;
-    let found = seekLines(lines, oldLines, lineIndex, chunk.endOfFile);
-    if (found === -1 && oldLines.at(-1) === '') {
+    let match = seekMatch(lines, oldLines, lineIndex, chunk.endOfFile);
+    if (match.offset === -1 && oldLines.at(-1) === '') {
       oldLines = oldLines.slice(0, -1);
       if (newLines.at(-1) === '') newLines = newLines.slice(0, -1);
-      found = seekLines(lines, oldLines, lineIndex, chunk.endOfFile);
+      match = seekMatch(lines, oldLines, lineIndex, chunk.endOfFile);
     }
-    if (found === -1) {
+    if (match.offset === -1) {
       throw new Error(
-        `Failed to find expected lines in ${filePath}:\n${chunk.oldLines.join('\n')}`,
+        `Failed to find expected lines in ${filePath} (closest similarity: ${match.similarity.toFixed(2)}):\n${chunk.oldLines.join('\n')}`,
       );
     }
-    replacements.push([found, oldLines.length, newLines]);
-    lineIndex = found + oldLines.length;
+    fuzz.push(match.fuzz);
+    replacements.push([match.offset, oldLines.length, newLines]);
+    lineIndex = match.offset + oldLines.length;
   }
 
   replacements.sort((a, b) => a[0] - b[0]);
@@ -431,6 +518,7 @@ export function deriveUpdatedContent(
     content: nextBom.text,
     bom: source.bom || nextBom.bom,
     lineEnding,
+    fuzz,
   };
 }
 
@@ -453,6 +541,8 @@ interface PreparedFileOp {
   readonly after: string;
   readonly hadBom: boolean;
   readonly lineEnding: '\r\n' | '\n';
+  /** Non-zero when a hunk was matched fuzzily rather than exactly. */
+  readonly fuzz?: readonly number[];
 }
 
 class ApplyPatchToolInvocation extends BaseToolInvocation<
@@ -589,6 +679,7 @@ class ApplyPatchToolInvocation extends BaseToolInvocation<
           after: derived.content,
           hadBom: derived.bom,
           lineEnding: derived.lineEnding,
+          fuzz: derived.fuzz,
         });
       }
     }
@@ -799,6 +890,21 @@ class ApplyPatchToolInvocation extends BaseToolInvocation<
         };
 
         let llmContent = `Success. Updated the following files:\n${changedFiles.join('\n')}`;
+        const fuzzScores = ops.flatMap((op) => op.fuzz ?? []);
+        if (fuzzScores.some((score) => score > 0)) {
+          const fuzzSummary = fuzzScores
+            .map((score) =>
+              score === 1
+                ? 'trailing-whitespace match'
+                : score === 100
+                  ? 'trimmed/normalized match'
+                  : score >= 1000
+                    ? 'fuzzy match (≥0.66 similarity)'
+                    : 'exact match',
+            )
+            .filter((label) => label !== 'exact match');
+          llmContent += `\n\nNote: some hunks matched with fuzz: ${fuzzSummary.join(', ')}.`;
+        }
         const jitContext = await discoverJitContext(
           this.config,
           primaryOp.targetPath,

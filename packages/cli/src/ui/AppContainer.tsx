@@ -40,6 +40,7 @@ import { checkPermissions } from './hooks/atCommandProcessor.js';
 import { ToolActionsProvider } from './contexts/ToolActionsContext.js';
 import { MouseProvider } from './contexts/MouseContext.js';
 import { ScrollProvider } from './contexts/ScrollProvider.js';
+import { QueuedPromptsProvider } from './contexts/QueuedPromptsContext.js';
 import {
   type StartupWarning,
   type Config,
@@ -1756,6 +1757,28 @@ export const AppContainer = (props: AppContainerProps) => {
     ],
   );
 
+  /**
+   * Delivers a promoted queued prompt into the live turn. When the agent is
+   * idle there is no turn to steer, so the prompt starts a normal one instead.
+   */
+  const handleSteer = useCallback(
+    (text: string) => {
+      const trimmed = text.trim();
+      if (!trimmed) {
+        return;
+      }
+      const isAgentRunning =
+        streamingState === StreamingState.Responding ||
+        isToolExecuting(pendingHistoryItems);
+      if (isAgentRunning) {
+        handleHintSubmit(trimmed);
+      } else {
+        void handleFinalSubmit(trimmed);
+      }
+    },
+    [streamingState, pendingHistoryItems, handleHintSubmit, handleFinalSubmit],
+  );
+
   const handleClearScreen = useCallback(() => {
     reset();
     // Explicitly hide the expansion hint and clear its x-second timer when clearing the screen.
@@ -3232,7 +3255,14 @@ export const AppContainer = (props: AppContainerProps) => {
                 >
                   <MouseProvider mouseEventsEnabled={mouseMode}>
                     <ScrollProvider>
-                      <App />
+                      <QueuedPromptsProvider
+                        onSteer={handleSteer}
+                        autoDrainWhenIdle={
+                          streamingState === StreamingState.Idle
+                        }
+                      >
+                        <App />
+                      </QueuedPromptsProvider>
                     </ScrollProvider>
                   </MouseProvider>
                 </ToolActionsProvider>

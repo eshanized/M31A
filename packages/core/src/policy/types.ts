@@ -87,6 +87,7 @@ export interface ExternalCheckerConfig {
 export enum InProcessCheckerType {
   ALLOWED_PATH = 'allowed-path',
   CONSECA = 'conseca',
+  PLAN_MODE_COMMAND_GUARD = 'plan-mode-command-guard',
 }
 
 /**

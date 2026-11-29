@@ -85,7 +85,9 @@ describe('getAuthTypeFromEnv', () => {
     vi.stubEnv('NVIDIA_NIM_BASE_URL', 'https://gateway.example.com');
     vi.stubEnv('NVIDIA_API_KEY', 'fake-key');
     vi.stubEnv('CLOUD_SHELL', 'true');
-    expect(getAuthTypeFromEnv()).toBeUndefined();
+    // Google env vars never produce a Google auth type; NIM is the only
+    // API-key auth type and is selected when NVIDIA_API_KEY is present.
+    expect(getAuthTypeFromEnv()).toBe(AuthType.USE_NVIDIA_NIM);
   });
 
   it('should return undefined when no matching env variables are set', () => {
@@ -352,5 +354,86 @@ describe('createContentGeneratorConfig', () => {
       'gemini-api-key' as unknown as AuthType,
     );
     expect(config.apiKey).toBeUndefined();
+  });
+});
+
+describe('provider selection', () => {
+  const providerMockCfg = {
+    getModel: vi.fn().mockReturnValue(NVIDIA_NIM_DEFAULT_MODEL),
+    getProxy: vi.fn().mockReturnValue(undefined),
+    getClientName: vi.fn().mockReturnValue(undefined),
+  } as unknown as Config;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubEnv('NVIDIA_API_KEY', '');
+    vi.stubEnv('NVIDIA_NIM_BASE_URL', '');
+    vi.stubEnv('NVIDIA_NIM_MODEL', '');
+    vi.stubEnv('M31A_CUSTOM_HEADERS', '');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('uses NVIDIA NIM when no provider is configured', async () => {
+    vi.stubEnv('CLI_VERSION', '1.2.3');
+    await createContentGenerator(
+      { apiKey: 'nvapi-key', authType: AuthType.USE_NVIDIA_NIM },
+      mockConfig,
+    );
+
+    expect(NvidiaNimContentGenerator).toHaveBeenCalledWith(
+      expect.objectContaining({
+        apiKey: 'nvapi-key',
+        baseUrl: NVIDIA_NIM_DEFAULT_BASE_URL,
+        model: NVIDIA_NIM_DEFAULT_MODEL,
+      }),
+    );
+  });
+
+  it('creates a generic OpenAI-compatible generator for a configured provider', async () => {
+    vi.stubEnv('CLI_VERSION', '1.2.3');
+    await createContentGenerator(
+      {
+        authType: AuthType.USE_NVIDIA_NIM,
+        apiKey: 'custom-key',
+        baseUrl: 'https://llm.example.com/v1',
+        provider: 'custom',
+        providerConfig: {
+          id: 'custom',
+          baseUrl: 'https://llm.example.com/v1',
+          apiKey: 'custom-key',
+          model: 'custom-model',
+          headers: { 'X-Tenant': 'acme' },
+        },
+      },
+      mockConfig,
+    );
+
+    expect(NvidiaNimContentGenerator).toHaveBeenCalledWith(
+      expect.objectContaining({
+        apiKey: 'custom-key',
+        baseUrl: 'https://llm.example.com/v1',
+        model: 'custom-model',
+        customHeaders: expect.objectContaining({ 'X-Tenant': 'acme' }),
+      }),
+    );
+  });
+
+  it('resolves the explicit provider id in createContentGeneratorConfig', async () => {
+    const config = await createContentGeneratorConfig(
+      providerMockCfg,
+      AuthType.USE_NVIDIA_NIM,
+      'custom-key',
+      'https://llm.example.com/v1',
+      undefined,
+      'custom',
+    );
+
+    expect(config.provider).toBe('custom');
+    expect(config.providerConfig?.id).toBe('custom');
+    expect(config.apiKey).toBe('custom-key');
+    expect(config.baseUrl).toBe('https://llm.example.com/v1');
   });
 });

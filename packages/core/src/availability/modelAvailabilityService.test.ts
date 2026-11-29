@@ -174,7 +174,9 @@ describe('ModelAvailabilityService', () => {
       });
 
       // Checking the prefixed version should also show it as unavailable
-      expect(service.snapshot('models/nvidia/nemotron-3-ultra-550b-a55b')).toEqual({
+      expect(
+        service.snapshot('models/nvidia/nemotron-3-ultra-550b-a55b'),
+      ).toEqual({
         available: false,
         reason: 'quota',
       });
@@ -189,8 +191,10 @@ describe('ModelAvailabilityService', () => {
         'nvidia/nemotron-3-ultra-550b-a55b',
       ]);
 
-      expect(result.selectedModel).toBe('nvidia/nemotron-3-ultra-550b-a55b');
+      // Both spellings normalize to the same model, so both are skipped.
+      expect(result.selectedModel).toBeNull();
       expect(result.skipped).toEqual([
+        { model: 'nvidia/nemotron-3-ultra-550b-a55b', reason: 'quota' },
         { model: 'nvidia/nemotron-3-ultra-550b-a55b', reason: 'quota' },
       ]);
     });

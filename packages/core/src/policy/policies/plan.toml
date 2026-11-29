@@ -71,6 +71,16 @@ priority = 50
 denyMessage = "You are not currently in Plan Mode. Use enter_plan_mode first to design a plan."
 
 
+# Hard command guard (Cline-style): even if a future rule permits shell
+# execution in Plan mode, mutating or arbitrary-code commands are denied.
+[[safety_checker]]
+toolName = ["run_shell_command", "execute"]
+modes = ["plan"]
+priority = 100
+[safety_checker.checker]
+type = "in-process"
+name = "plan-mode-command-guard"
+
 # Catch-All: Deny everything by default in Plan mode.
 
 [[rule]]

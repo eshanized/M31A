@@ -10,6 +10,17 @@ import {
 } from './utils.js';
 import type { SessionInfo } from '../../../utils/sessionUtils.js';
 
+const getBuiltinModule = (
+  process as NodeJS.Process & {
+    getBuiltinModule?: (name: string) => unknown;
+  }
+).getBuiltinModule;
+const itFts =
+  typeof getBuiltinModule === 'function' &&
+  getBuiltinModule('node:sqlite') !== undefined
+    ? it
+    : it.skip;
+
 describe('SessionBrowser utils', () => {
   const createTestSession = (overrides: Partial<SessionInfo>): SessionInfo => ({
     id: 'test-id',
@@ -145,32 +156,35 @@ describe('SessionBrowser utils', () => {
   });
 
   describe('searchSessionsWithFts', () => {
-    it('indexes session files and returns FTS5 hits for browser queries', async () => {
-      const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'm31a-sb-fts-'));
-      try {
-        const chatsDir = path.join(tmpDir, 'chats');
-        await fs.mkdir(chatsDir, { recursive: true });
-        await fs.writeFile(
-          path.join(chatsDir, 'session-sb-1.json'),
-          JSON.stringify({
-            sessionId: 'session-sb-1',
-            summary: 'Fix FTS5 browser search',
-            lastUpdated: '2026-11-28T05:00:00Z',
-            messages: [
-              { type: 'user', content: 'Implement SQLite FTS5 query' },
-            ],
-          }),
-          'utf-8',
-        );
+    itFts(
+      'indexes session files and returns FTS5 hits for browser queries',
+      async () => {
+        const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'm31a-sb-fts-'));
+        try {
+          const chatsDir = path.join(tmpDir, 'chats');
+          await fs.mkdir(chatsDir, { recursive: true });
+          await fs.writeFile(
+            path.join(chatsDir, 'session-sb-1.json'),
+            JSON.stringify({
+              sessionId: 'session-sb-1',
+              summary: 'Fix FTS5 browser search',
+              lastUpdated: '2026-11-28T05:00:00Z',
+              messages: [
+                { type: 'user', content: 'Implement SQLite FTS5 query' },
+              ],
+            }),
+            'utf-8',
+          );
 
-        const hits = await searchSessionsWithFts(chatsDir, 'SQLite FTS5', {
-          dbPath: ':memory:',
-        });
-        expect(hits).toHaveLength(1);
-        expect(hits[0]?.sessionId).toBe('session-sb-1');
-      } finally {
-        await fs.rm(tmpDir, { recursive: true, force: true });
-      }
-    });
+          const hits = await searchSessionsWithFts(chatsDir, 'SQLite FTS5', {
+            dbPath: ':memory:',
+          });
+          expect(hits).toHaveLength(1);
+          expect(hits[0]?.sessionId).toBe('session-sb-1');
+        } finally {
+          await fs.rm(tmpDir, { recursive: true, force: true });
+        }
+      },
+    );
   });
 });

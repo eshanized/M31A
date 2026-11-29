@@ -1,0 +1,81 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { TeamTool, TEAM_TOOL_NAME } from './team-tool.js';
+import { createMockMessageBus } from '../../test-utils/mock-message-bus.js';
+import { makeFakeConfig } from '../../test-utils/config.js';
+
+describe('TeamTool', () => {
+  let dir: string;
+  let tool: TeamTool;
+
+  beforeEach(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'team-tool-test-'));
+    const config = makeFakeConfig({});
+    config.storage.getProjectTempDir = () => dir;
+    tool = new TeamTool(config, createMockMessageBus());
+  });
+
+  afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  it('exposes the canonical agent_team tool name', () => {
+    expect(TeamTool.Name).toBe(TEAM_TOOL_NAME);
+    expect(tool.name).toBe('agent_team');
+  });
+
+  it('requires agentId for spawn and task operations', () => {
+    expect(() => tool.build({ action: 'spawn' })).toThrow(
+      /agentId is required/,
+    );
+    expect(() =>
+      tool.build({ action: 'task_claim', taskId: 'task_1' }),
+    ).toThrow(/agentId is required/);
+  });
+
+  it('supports spawn, task board and mailbox flows end to end', async () => {
+    const signal = new AbortController().signal;
+    const spawn = await tool
+      .build({
+        action: 'spawn',
+        agentId: 'researcher',
+        description: 'research',
+      })
+      .execute({ abortSignal: signal });
+    expect(spawn.error).toBeUndefined();
+
+    const add = await tool
+      .build({
+        action: 'task_add',
+        title: 'Investigate',
+        taskDescription: 'Map the codebase',
+        agentId: 'researcher',
+      })
+      .execute({ abortSignal: signal });
+    const parsed = JSON.parse(String(add.llmContent)) as { id: string };
+
+    const claim = await tool
+      .build({
+        action: 'task_claim',
+        taskId: parsed.id,
+        agentId: 'researcher',
+      })
+      .execute({ abortSignal: signal });
+    expect(claim.error).toBeUndefined();
+  });
+
+  it('persists and reloads team state', async () => {
+    const signal = new AbortController().signal;
+    await tool
+      .build({ action: 'spawn', agentId: 'writer' })
+      .execute({ abortSignal: signal });
+    const saved = await tool
+      .build({ action: 'save' })
+      .execute({ abortSignal: signal });
+    expect(saved.llmContent).toContain('"saved": true');
+    const loaded = await tool
+      .build({ action: 'load' })
+      .execute({ abortSignal: signal });
+    expect(loaded.llmContent).toContain('"loaded": true');
+  });
+});

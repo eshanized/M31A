@@ -75,6 +75,14 @@ const MessagePartTextSchema = z.object({
   text: z.string(),
 });
 
+/** `node:sqlite` is only available on Node 22+; M31A still supports Node 20. */
+export function isFtsAvailable(): boolean {
+  return (
+    typeof process.getBuiltinModule === 'function' &&
+    process.getBuiltinModule('node:sqlite') !== undefined
+  );
+}
+
 function loadDatabaseSync(): DatabaseSyncConstructor {
   const rawModule: unknown = process.getBuiltinModule('node:sqlite');
   return SqliteModuleSchema.parse(rawModule).DatabaseSync;
@@ -160,7 +168,10 @@ export class SessionSearchIndex {
       Storage.getGlobalM31aDir(),
       'sessions-fts.sqlite',
     ),
-  ): Promise<SessionSearchIndex> {
+  ): Promise<SessionSearchIndex | undefined> {
+    if (!isFtsAvailable()) {
+      return undefined;
+    }
     if (dbPath !== ':memory:') {
       await fs.mkdir(path.dirname(dbPath), { recursive: true });
     }

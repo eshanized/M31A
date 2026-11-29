@@ -835,7 +835,7 @@ describe('handleAtCommand', () => {
         `Path ${m31aIgnoredFile} is gemini-ignored and will be skipped.`,
       );
       expect(mockOnDebugMessage).toHaveBeenCalledWith(
-        `Ignored 1 files:\nM31a-ignored: ${m31aIgnoredFile}`,
+        `Ignored 1 files:\nM31A-ignored: ${m31aIgnoredFile}`,
       );
     });
   });
@@ -907,7 +907,7 @@ describe('handleAtCommand', () => {
       `Path ${m31aIgnoredFile} is gemini-ignored and will be skipped.`,
     );
     expect(mockOnDebugMessage).toHaveBeenCalledWith(
-      `Ignored 1 files:\nM31a-ignored: ${m31aIgnoredFile}`,
+      `Ignored 1 files:\nM31A-ignored: ${m31aIgnoredFile}`,
     );
   });
 

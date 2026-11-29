@@ -79,6 +79,10 @@ import { initializeContextManager } from '../context/initializer.js';
 
 const MAX_TURNS = 100;
 
+/** Reminder used by the explicit completion policy instead of an extra LLM call. */
+export const COMPLETION_POLICY_REMINDER =
+  'Your task is not complete yet. Call submit_and_exit with a self-contained final answer (set verified=true only if you checked the outcome).';
+
 type BeforeAgentHookReturn =
   | {
       type: M31aEventType.AgentExecutionStopped;
@@ -906,6 +910,18 @@ export class M31aClient {
     }
 
     if (!turn.pendingToolCalls.length && signal && !signal.aborted) {
+      if (this.config.getUseCompletionTool?.()) {
+        // Explicit completion contract: instead of spending another LLM call
+        // asking whether the model is done, nudge it to call submit_and_exit.
+        turn = yield* this.sendMessageStream(
+          [{ text: COMPLETION_POLICY_REMINDER }],
+          signal,
+          prompt_id,
+          boundedTurns - 1,
+          displayContent,
+        );
+        return turn;
+      }
       if (
         !this.config.getQuotaErrorOccurred() &&
         !this.config.getSkipNextSpeakerCheck()

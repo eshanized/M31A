@@ -23,6 +23,17 @@ import {
   isRetryableError,
   getRetryErrorType,
 } from '../utils/retry.js';
+import { classifyRetryError } from '../utils/retryErrorClassification.js';
+import {
+  boundedRequestAttempts,
+  createRetryBudget,
+  decideRecoveryNudge,
+  hasVisibleContentInResponse,
+  recoveryNudgeMessage,
+  selectRetryLayer,
+  type RecoveryNudgeKind,
+  type RetryBudget,
+} from '../utils/retryBudgets.js';
 import type { ValidationRequiredError } from '../utils/apiQuotaErrors.js';
 import { getErrorStatus } from '../utils/httpErrors.js';
 import { resolveModel } from '../config/models.js';
@@ -136,6 +147,25 @@ interface IndexedPart extends Part {
 
 function isIndexedPart(part: Part): part is IndexedPart {
   return 'callIndex' in part;
+}
+
+/**
+ * Marker carried through `ModelConfigKey.lastStreamError` for nudges that do
+ * not come from an `InvalidStreamError` (forced compaction for a context-window
+ * overflow, or a conciseness nudge after an output-token cut-off). Using the
+ * existing retry field avoids changing the shared config-key interface.
+ */
+interface RetryNudgeSignal {
+  __m31aRetryNudge: string;
+}
+
+function isRetryNudgeSignal(value: unknown): value is RetryNudgeSignal {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    '__m31aRetryNudge' in value &&
+    typeof value.__m31aRetryNudge === 'string'
+  );
 }
 
 /**
@@ -705,6 +735,12 @@ export class M31aChat {
 
     const requestHistory = this.getHistoryTurns(true);
 
+    // One shared, additive retry budget per turn. The request, stream-recovery
+    // and whole-turn layers all draw from it, so nested loops cannot multiply
+    // into an unbounded number of model calls.
+    const retryBudget = createRetryBudget();
+    const appliedNudges = new Set<RecoveryNudgeKind>();
+
     const streamWithRetries = async function* (
       this: M31aChat,
     ): AsyncGenerator<StreamEvent, void, void> {
@@ -717,6 +753,9 @@ export class M31aChat {
 
         for (let attempt = 0; attempt < maxAttempts; attempt++) {
           let isConnectionPhase = true;
+          // Tracks content already streamed to the UI in *this* attempt. A
+          // whole-turn retry is only allowed when this stays false.
+          let hasVisibleContent = false;
           try {
             if (attempt > 0) {
               yield { type: StreamEventType.RETRY };
@@ -737,9 +776,13 @@ export class M31aChat {
               role,
               apiHistoryOverride,
               isOriginalFunctionResponse,
+              retryBudget,
             );
             isConnectionPhase = false;
             for await (const chunk of stream) {
+              if (hasVisibleContentInResponse(chunk)) {
+                hasVisibleContent = true;
+              }
               yield { type: StreamEventType.CHUNK, value: chunk };
             }
 
@@ -780,65 +823,110 @@ export class M31aChat {
               throw error;
             }
 
-            // Check if the error is retryable (e.g., transient SSL errors
-            // like ERR_SSL_SSLV3_ALERT_BAD_RECORD_MAC or ApiError)
+            // Typed classification decides *which* layer owns the retry; the
+            // legacy predicate is kept as a compatibility guard so default
+            // behavior (e.g. retryFetchErrors=false) does not change.
+            const isContentError = error instanceof InvalidStreamError;
+            const errorClass = classifyRetryError(error);
             const isRetryable = isRetryableError(
               error,
               this.context.config.getRetryFetchErrors(),
             );
-
-            const isContentError = error instanceof InvalidStreamError;
-            const isRetryableContentError = isContentError;
             const errorType = isContentError
               ? error.type
               : getRetryErrorType(error);
 
-            if (isRetryableContentError || (isRetryable && !signal.aborted)) {
-              // The issue requests exactly 3 retries (4 attempts) for API errors during stream iteration.
-              // Regardless of the global maxAttempts (e.g. 10), we only want to retry these mid-stream API errors
-              // up to 3 times before finally throwing the error to the user.
-              const maxMidStreamAttempts = MID_STREAM_RETRY_OPTIONS.maxAttempts;
+            const selectedLayer = selectRetryLayer({
+              errorClass,
+              isInvalidStreamError: isContentError,
+              hasVisibleContent,
+            });
+            const layer =
+              selectedLayer !== undefined &&
+              (isContentError || (errorClass === 'transient' && isRetryable))
+                ? selectedLayer
+                : undefined;
+            const layerAvailable =
+              layer !== undefined && retryBudget.canRetry(layer);
 
-              if (
-                attempt < maxAttempts - 1 &&
-                attempt < maxMidStreamAttempts - 1
-              ) {
-                const delayMs = MID_STREAM_RETRY_OPTIONS.useExponentialBackoff
-                  ? MID_STREAM_RETRY_OPTIONS.initialDelayMs *
-                    Math.pow(2, attempt)
-                  : MID_STREAM_RETRY_OPTIONS.initialDelayMs * (attempt + 1);
+            // One-shot recovery nudges (forced compaction on context overflow,
+            // conciseness on an output-token cut-off). Once a nudge has had its
+            // chance it stands down, so it cannot multiply with other layers.
+            const nudgeKind = decideRecoveryNudge({
+              error,
+              errorClass,
+              isInvalidStreamError: isContentError,
+              invalidStreamType: isContentError ? error.type : undefined,
+              alreadyApplied: appliedNudges,
+            });
+            let nudgeSignal: RetryNudgeSignal | undefined;
+            if (
+              nudgeKind !== undefined &&
+              retryBudget.canRetry('recovery_nudge')
+            ) {
+              appliedNudges.add(nudgeKind);
+              retryBudget.recordRetry('recovery_nudge');
+              retryBudget.standDown('whole_turn');
+              nudgeSignal = {
+                __m31aRetryNudge: recoveryNudgeMessage(nudgeKind),
+              };
+            }
 
-                if (isContentError) {
-                  logContentRetry(
-                    this.context.config,
-                    new ContentRetryEvent(attempt, errorType, delayMs, model),
-                  );
-                } else {
-                  logNetworkRetryAttempt(
-                    this.context.config,
-                    new NetworkRetryAttemptEvent(
-                      attempt + 1,
-                      maxAttempts,
-                      errorType,
-                      delayMs,
-                      model,
-                    ),
-                  );
-                }
-                coreEvents.emitRetryAttempt({
-                  attempt: attempt + 1,
-                  maxAttempts: Math.min(maxAttempts, maxMidStreamAttempts),
-                  delayMs,
-                  error: errorType,
-                  model,
-                  status: getErrorStatus(error),
-                  sessionId: this.context.config.getSessionId?.(),
-                  role,
-                  promptId: prompt_id,
-                });
-                await new Promise((res) => setTimeout(res, delayMs));
-                continue;
+            if (nudgeSignal) {
+              lastStreamError = nudgeSignal;
+            } else if (isRetryNudgeSignal(lastStreamError) && !isContentError) {
+              // Do not let a stale nudge from an earlier attempt re-fire.
+              lastStreamError = undefined;
+            }
+
+            // The issue requests exactly 3 retries (4 attempts) for API errors
+            // during stream iteration. The shared budget further caps every
+            // layer so nested retries cannot multiply.
+            const maxMidStreamAttempts = MID_STREAM_RETRY_OPTIONS.maxAttempts;
+            const canRetry =
+              !signal.aborted &&
+              attempt < maxAttempts - 1 &&
+              attempt < maxMidStreamAttempts - 1 &&
+              (layerAvailable || nudgeSignal !== undefined);
+
+            if (canRetry) {
+              if (layer !== undefined && layerAvailable) {
+                retryBudget.recordRetry(layer);
               }
+              const delayMs = MID_STREAM_RETRY_OPTIONS.useExponentialBackoff
+                ? MID_STREAM_RETRY_OPTIONS.initialDelayMs * Math.pow(2, attempt)
+                : MID_STREAM_RETRY_OPTIONS.initialDelayMs * (attempt + 1);
+
+              if (isContentError) {
+                logContentRetry(
+                  this.context.config,
+                  new ContentRetryEvent(attempt, errorType, delayMs, model),
+                );
+              } else {
+                logNetworkRetryAttempt(
+                  this.context.config,
+                  new NetworkRetryAttemptEvent(
+                    attempt + 1,
+                    maxAttempts,
+                    errorType,
+                    delayMs,
+                    model,
+                  ),
+                );
+              }
+              coreEvents.emitRetryAttempt({
+                attempt: attempt + 1,
+                maxAttempts: Math.min(maxAttempts, maxMidStreamAttempts),
+                delayMs,
+                error: errorType,
+                model,
+                status: getErrorStatus(error),
+                sessionId: this.context.config.getSessionId?.(),
+                role,
+                promptId: prompt_id,
+              });
+              await new Promise((res) => setTimeout(res, delayMs));
+              continue;
             }
 
             // If we've aborted, we throw without logging a failure.
@@ -1027,6 +1115,7 @@ export class M31aChat {
     role: LlmRole,
     apiHistoryOverride?: Content[],
     isOriginalFunctionResponse: boolean = false,
+    retryBudget?: RetryBudget,
   ): Promise<AsyncGenerator<GenerateContentResponse>> {
     // Last mile scrubbing to remove internal tracking properties (e.g. callIndex)
     // before sending to the M31A API. This whitelists only standard M31A fields.
@@ -1147,6 +1236,13 @@ export class M31aChat {
         } else if (lastError.type === 'NO_RESPONSE_TEXT') {
           nudgeMessage = NO_RESPONSE_TEXT_NUDGE_MESSAGE;
         }
+      } else if (
+        modelConfigKey.isRetry &&
+        isRetryNudgeSignal(modelConfigKey.lastStreamError)
+      ) {
+        // Forced-compaction / output-token nudges are one-shot and stand down
+        // after use; they never add retries to another layer.
+        nudgeMessage = modelConfigKey.lastStreamError.__m31aRetryNudge;
       }
 
       let contentsToUse: Content[] = [...contentsForPreviewModel];
@@ -1281,16 +1377,35 @@ export class M31aChat {
       );
     };
 
+    const configuredRequestAttempts =
+      availabilityMaxAttempts ?? this.context.config.getMaxAttempts();
+    // The request layer draws from the same additive budget as the outer
+    // layers; it can never re-spend attempts already used by a stream retry.
+    const requestAttempts = retryBudget
+      ? boundedRequestAttempts(configuredRequestAttempts, retryBudget)
+      : configuredRequestAttempts;
+
     const streamResponse = await retryWithBackoff(apiCall, {
       onPersistent429: onPersistent429Callback,
       onValidationRequired: onValidationRequiredCallback,
       authType: this.context.config.getContentGeneratorConfig()?.authType,
       retryFetchErrors: this.context.config.getRetryFetchErrors(),
       signal: abortSignal,
-      maxAttempts:
-        availabilityMaxAttempts ?? this.context.config.getMaxAttempts(),
+      maxAttempts: requestAttempts,
+      ...(retryBudget
+        ? {
+            shouldRetryOnError: (
+              error: Error | unknown,
+              retryFetchErrors?: boolean,
+            ) =>
+              retryBudget.canRetry('request') &&
+              classifyRetryError(error) === 'transient' &&
+              isRetryableError(error, retryFetchErrors),
+          }
+        : {}),
       getAvailabilityContext,
       onRetry: (attempt, error, delayMs) => {
+        retryBudget?.recordRetry('request');
         const actualMaxAttempts =
           getAvailabilityContext()?.policy.maxAttempts ??
           currentAvailabilityMaxAttempts ??

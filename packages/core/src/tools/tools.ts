@@ -4,6 +4,7 @@ import type { GrepMatch } from './grep-utils.js';
 import type { DiffUpdateResult } from '../ide/ide-client.js';
 import type { ShellExecutionConfig } from '../services/shellExecutionService.js';
 import { SchemaValidator } from '../utils/schemaValidator.js';
+import { normalizeToolParams } from '../utils/toolParamNormalization.js';
 import type { AnsiOutput } from '../utils/terminalSerializer.js';
 import type { MessageBus } from '../confirmation-bus/message-bus.js';
 import { isRecord } from '../utils/markdownUtils.js';
@@ -686,12 +687,19 @@ export abstract class BaseDeclarativeTool<
   TResult extends ToolResult,
 > extends DeclarativeTool<TParams, TResult> {
   build(params: TParams): ToolInvocation<TParams, TResult> {
-    const validationError = this.validateToolParams(params);
+    // Advertised schemas remain strict, but model output is normalized on the
+    // execution path so common sloppy shapes (numeric strings, a bare string
+    // where an array is expected, camelCase path aliases) still work.
+    const normalized = normalizeToolParams(
+      params,
+      this.schema.parametersJsonSchema,
+    );
+    const validationError = this.validateToolParams(normalized);
     if (validationError) {
       throw new Error(validationError);
     }
     return this.createInvocation(
-      params,
+      normalized,
       this.messageBus,
       this.name,
       this.displayName,

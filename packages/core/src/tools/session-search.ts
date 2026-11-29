@@ -46,13 +46,20 @@ class SessionSearchInvocation extends BaseToolInvocation<
   async execute({
     abortSignal: _abortSignal,
   }: ExecuteOptions): Promise<ToolResult> {
-    let index: SessionSearchIndex | null = null;
+    let index: SessionSearchIndex | null | undefined = null;
     try {
       const dbPath = path.join(
         Storage.getGlobalM31aDir(),
         'sessions-fts.sqlite',
       );
       index = await SessionSearchIndex.create(dbPath);
+      if (!index) {
+        return {
+          llmContent:
+            'Full-text session search requires Node.js 22 or newer (node:sqlite is unavailable).',
+          returnDisplay: 'FTS session search requires Node.js 22+.',
+        };
+      }
       const chatsDir = path.join(
         this.config.storage.getProjectTempDir(),
         'chats',

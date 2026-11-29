@@ -55,6 +55,13 @@ export const useAuthCommand = (
   );
 
   const reloadApiKey = useCallback(async () => {
+    // Registered OpenAI-compatible providers may carry their own key.
+    const providerKey = config.getProviderConfig?.()?.apiKey;
+    if (providerKey) {
+      setApiKeyDefaultValue(providerKey);
+      return providerKey;
+    }
+
     const envKey = process.env['NVIDIA_API_KEY'];
     if (envKey !== undefined) {
       setApiKeyDefaultValue(envKey);
@@ -64,7 +71,7 @@ export const useAuthCommand = (
     const storedKey = (await loadApiKey()) ?? '';
     setApiKeyDefaultValue(storedKey);
     return storedKey;
-  }, []);
+  }, [config]);
 
   useEffect(() => {
     if (authState === AuthState.AwaitingApiKeyInput) {

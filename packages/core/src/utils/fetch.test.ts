@@ -58,6 +58,9 @@ describe('fetch utils', () => {
       return [{ address: '93.184.216.34', family: 4 }];
     });
     vi.unstubAllEnvs();
+    // Make proxy tests hermetic: this environment sets NO_PROXY globally.
+    vi.stubEnv('NO_PROXY', '');
+    vi.stubEnv('no_proxy', '');
     setGlobalProxy('');
     updateGlobalFetchTimeouts(60000);
     vi.clearAllMocks();

@@ -10,6 +10,36 @@ import { debugLogger } from './debugLogger.js';
 import { getErrorStatus, ModelNotFoundError } from './httpErrors.js';
 import type { RetryAvailabilityContext } from '../availability/modelPolicy.js';
 
+// Typed, provider-agnostic classification and layered retry budgets live in
+// their own pure modules. Re-exported here so existing retry consumers have a
+// single entry point.
+export {
+  classifyRetryError,
+  isTransientRetryError,
+  isTerminalRetryError,
+  type RetryErrorClass,
+} from './retryErrorClassification.js';
+export {
+  allocateRetryBudgets,
+  boundedRequestAttempts,
+  createRetryBudget,
+  decideRecoveryNudge,
+  hasVisibleContentInResponse,
+  recoveryNudgeMessage,
+  selectRetryLayer,
+  RetryBudget,
+  RETRY_LAYERS,
+  DEFAULT_RETRY_BUDGET_CONFIG,
+  MAX_TOKENS_NUDGE_MESSAGE,
+  CONTEXT_WINDOW_COMPACTION_NUDGE_MESSAGE,
+  type RetryBudgetConfig,
+  type RetryBudgetSnapshot,
+  type RetryLayer,
+  type RetryLayerSelection,
+  type RecoveryNudgeKind,
+  type RecoveryNudgeSelection,
+} from './retryBudgets.js';
+
 export type { RetryAvailabilityContext };
 export const DEFAULT_MAX_ATTEMPTS = 10;
 

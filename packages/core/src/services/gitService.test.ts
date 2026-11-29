@@ -31,6 +31,7 @@ const hoistedMockRaw = vi.hoisted(() => vi.fn());
 const hoistedMockAdd = vi.hoisted(() => vi.fn());
 const hoistedMockCommit = vi.hoisted(() => vi.fn());
 const hoistedMockStatus = vi.hoisted(() => vi.fn());
+const hoistedMockClean = vi.hoisted(() => vi.fn());
 vi.mock('simple-git', () => ({
   simpleGit: hoistedMockSimpleGit.mockImplementation(() => ({
     checkIsRepo: hoistedMockCheckIsRepo,
@@ -39,6 +40,7 @@ vi.mock('simple-git', () => ({
     add: hoistedMockAdd,
     commit: hoistedMockCommit,
     status: hoistedMockStatus,
+    clean: hoistedMockClean,
     env: hoistedMockEnv,
   })),
   CheckRepoActions: { IS_REPO_ROOT: 'is-repo-root' },
@@ -116,6 +118,7 @@ describe('GitService', () => {
       add: hoistedMockAdd,
       commit: hoistedMockCommit,
       status: hoistedMockStatus,
+      clean: hoistedMockClean,
     }));
     hoistedMockSimpleGit.mockImplementation(() => ({
       checkIsRepo: hoistedMockCheckIsRepo,
@@ -124,12 +127,14 @@ describe('GitService', () => {
       add: hoistedMockAdd,
       commit: hoistedMockCommit,
       status: hoistedMockStatus,
+      clean: hoistedMockClean,
       env: hoistedMockEnv,
     }));
     hoistedMockCheckIsRepo.mockResolvedValue(false);
     hoistedMockInit.mockResolvedValue(undefined);
     hoistedMockRaw.mockResolvedValue('');
     hoistedMockAdd.mockResolvedValue(undefined);
+    hoistedMockClean.mockResolvedValue(undefined);
     hoistedMockCommit.mockResolvedValue({
       commit: 'initial',
     });
@@ -781,6 +786,76 @@ describe('GitService', () => {
         'add:start',
         'add:end',
         'commit:B',
+      ]);
+    });
+
+    it('keeps snapshots reachable from a private ref', async () => {
+      hoistedMockStatus.mockResolvedValue({ isClean: () => false });
+      hoistedMockCommit.mockResolvedValue({ commit: 'snapshot-hash' });
+      const service = new GitService(projectRoot, storage);
+      await service.initialize();
+      expect(await service.createFileSnapshot('checkpoint')).toBe(
+        'snapshot-hash',
+      );
+      expect(hoistedMockRaw).toHaveBeenCalledWith(
+        'update-ref',
+        'refs/m31a/checkpoints/snapshot-hash',
+        'snapshot-hash',
+      );
+    });
+  });
+
+  describe('restoreProjectFromSnapshot', () => {
+    it('backs up current state and removes the transaction ref on success', async () => {
+      hoistedMockCommit.mockResolvedValue({ commit: 'backup-hash' });
+      const service = new GitService(projectRoot, storage);
+      await service.initialize();
+      await service.restoreProjectFromSnapshot('target-hash');
+
+      expect(hoistedMockAdd).toHaveBeenCalledWith('.');
+      expect(hoistedMockRaw).toHaveBeenCalledWith(
+        'update-ref',
+        'refs/m31a/restore-transactions/backup-hash',
+        'backup-hash',
+      );
+      expect(hoistedMockRaw).toHaveBeenCalledWith([
+        'restore',
+        '--source',
+        'target-hash',
+        '.',
+      ]);
+      expect(hoistedMockClean).toHaveBeenCalledWith('f', ['-d']);
+      expect(hoistedMockRaw).toHaveBeenCalledWith(
+        'update-ref',
+        '-d',
+        'refs/m31a/restore-transactions/backup-hash',
+      );
+    });
+
+    it('rolls back to the backup when restore fails', async () => {
+      hoistedMockCommit.mockResolvedValue({ commit: 'backup-hash' });
+      hoistedMockRaw.mockImplementation(async (...args: unknown[]) => {
+        const first = args[0];
+        if (
+          Array.isArray(first) &&
+          first[0] === 'restore' &&
+          first[2] === 'target-hash'
+        ) {
+          throw new Error('restore failed');
+        }
+        return '';
+      });
+      const service = new GitService(projectRoot, storage);
+      await service.initialize();
+
+      await expect(
+        service.restoreProjectFromSnapshot('target-hash'),
+      ).rejects.toThrow('restore failed');
+      expect(hoistedMockRaw).toHaveBeenCalledWith([
+        'restore',
+        '--source',
+        'backup-hash',
+        '.',
       ]);
     });
   });

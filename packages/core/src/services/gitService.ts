@@ -390,14 +390,24 @@ export class GitService {
         const repo = this.shadowGitRepository;
         await repo.add('.');
         const status = await repo.status();
+        let commitHash: string;
         if (status.isClean()) {
           // If no changes are staged, return the current HEAD commit hash
-          return await this.getCurrentCommitHash();
+          commitHash = await this.getCurrentCommitHash();
+        } else {
+          const commitResult = await repo.commit(message, {
+            '--no-verify': null,
+          });
+          commitHash = commitResult.commit;
         }
-        const commitResult = await repo.commit(message, {
-          '--no-verify': null,
-        });
-        return commitResult.commit;
+        // Keep the checkpoint reachable from a private ref so it survives
+        // HEAD movement and garbage collection, without touching user refs.
+        await repo.raw(
+          'update-ref',
+          `refs/m31a/checkpoints/${commitHash}`,
+          commitHash,
+        );
+        return commitHash;
       } catch (error) {
         throw new Error(
           `Failed to create checkpoint snapshot: ${error instanceof Error ? error.message : 'Unknown error'}. Checkpointing may not be working properly.`,
@@ -408,8 +418,27 @@ export class GitService {
 
   async restoreProjectFromSnapshot(commitHash: string): Promise<void> {
     const repo = this.shadowGitRepository;
-    await repo.raw(['restore', '--source', commitHash, '.']);
-    // Removes any untracked files that were introduced post snapshot.
-    await repo.clean('f', ['-d']);
+    // Snapshot the current state (including untracked files) into a private
+    // ref before touching the worktree, so a failed restore can be rolled back.
+    await repo.add('.');
+    const backup = await repo.commit('M31A pre-restore backup', {
+      '--no-verify': null,
+      '--allow-empty': null,
+    });
+    const backupHash = backup.commit;
+    const backupRef = `refs/m31a/restore-transactions/${backupHash}`;
+    await repo.raw('update-ref', backupRef, backupHash);
+
+    try {
+      await repo.raw(['restore', '--source', commitHash, '.']);
+      // Removes any untracked files that were introduced post snapshot.
+      await repo.clean('f', ['-d']);
+      await repo.raw('update-ref', '-d', backupRef);
+    } catch (error) {
+      // Transactional rollback to the exact pre-restore state.
+      await repo.raw(['restore', '--source', backupHash, '.']);
+      await repo.clean('f', ['-d']);
+      throw error;
+    }
   }
 }

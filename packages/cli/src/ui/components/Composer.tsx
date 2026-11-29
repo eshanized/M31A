@@ -15,6 +15,7 @@ import { InputPrompt } from './InputPrompt.js';
 import { StatusRow } from './StatusRow.js';
 import { ShowMoreLines } from './ShowMoreLines.js';
 import { QueuedMessageDisplay } from './QueuedMessageDisplay.js';
+import { QueuedPrompts } from './QueuedPrompts.js';
 import { OverflowProvider } from '../contexts/OverflowContext.js';
 import { ConfigInitDisplay } from './ConfigInitDisplay.js';
 import { TodoTray } from './messages/Todo.js';
@@ -102,6 +103,8 @@ export const Composer = ({ isFocused = true }: { isFocused?: boolean }) => {
         <QueuedMessageDisplay messageQueue={uiState.messageQueue} />
       )}
 
+      {showUiDetails && <QueuedPrompts />}
+
       {showUiDetails && !hasSidebar && <TodoTray />}
 
       {showShortcutsHelp && <ShortcutsHelp />}
@@ -174,7 +177,6 @@ export const Composer = ({ isFocused = true }: { isFocused?: boolean }) => {
           onSuggestionsVisibilityChange={setSuggestionsVisible}
         />
       )}
-
     </Box>
   );
 };
