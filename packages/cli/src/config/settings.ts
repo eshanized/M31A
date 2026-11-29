@@ -1908,8 +1908,7 @@ export function migrateDeprecatedSettings(
     const existing = settings[newKey];
     if (existing === undefined) {
       settings[newKey] = oldValue;
-      originalSettings[newKey] =
-        originalSettings[oldKey] ?? oldValue;
+      originalSettings[newKey] = originalSettings[oldKey] ?? oldValue;
       modified = true;
     } else if (
       typeof existing === 'object' &&

@@ -220,7 +220,7 @@ describe('patch-create-comment', () => {
         'There was an error creating the patch release',
       );
       expect(result.stdout).toContain(
-        'View workflow run](https://github.com/eshanized/M31A/actions/runs/12345)',
+        'View workflow run](https://github.com/m31a/M31A/actions/runs/12345)',
       );
     });
 

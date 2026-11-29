@@ -712,7 +712,8 @@ const SETTINGS_SCHEMA = {
             category: 'UI',
             requiresRestart: false,
             default: false,
-            description: 'Hide the model name and context usage in the sidebar.',
+            description:
+              'Hide the model name and context usage in the sidebar.',
             showInDialog: true,
           },
           hideContextPercentage: {

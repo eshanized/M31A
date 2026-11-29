@@ -172,8 +172,7 @@ export function setupUnhandledRejectionHandler() {
   const hasUnhandled = process
     .listeners('unhandledRejection')
     .some(
-      (l) =>
-        Object.getOwnPropertyDescriptor(l, 'm31aListener')?.value === true,
+      (l) => Object.getOwnPropertyDescriptor(l, 'm31aListener')?.value === true,
     );
   if (!hasUnhandled) {
     const m31aUnhandledRejectionListener = (
@@ -212,8 +211,7 @@ ${reason.stack}`
   const hasUncaught = process
     .listeners('uncaughtException')
     .some(
-      (l) =>
-        Object.getOwnPropertyDescriptor(l, 'm31aListener')?.value === true,
+      (l) => Object.getOwnPropertyDescriptor(l, 'm31aListener')?.value === true,
     );
   if (!hasUncaught) {
     const m31aUncaughtExceptionListener = (error: unknown) => {

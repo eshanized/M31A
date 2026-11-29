@@ -1622,11 +1622,7 @@ export class ChatRecordingService {
                 const m31aMsg = this.cachedConversation.messages.find(
                   (m) => m.id === tcMeta.messageId && m.type === 'gemini',
                 );
-                if (
-                  m31aMsg &&
-                  m31aMsg.type === 'gemini' &&
-                  m31aMsg.toolCalls
-                ) {
+                if (m31aMsg && m31aMsg.type === 'gemini' && m31aMsg.toolCalls) {
                   const tc = m31aMsg.toolCalls.find((t) => t.id === callId);
                   if (tc) {
                     tc.result = turnParts;

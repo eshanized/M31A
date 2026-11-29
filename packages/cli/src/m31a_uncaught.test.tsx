@@ -59,8 +59,7 @@ describe('setupUnhandledRejectionHandler - uncaughtException', () => {
     // Retrieve the registered m31aListener directly and invoke it
     const listeners = process.listeners('uncaughtException');
     const m31aListener = listeners.find(
-      (l) =>
-        Object.getOwnPropertyDescriptor(l, 'm31aListener')?.value === true,
+      (l) => Object.getOwnPropertyDescriptor(l, 'm31aListener')?.value === true,
     );
     expect(m31aListener).toBeDefined();
 
@@ -83,8 +82,7 @@ describe('setupUnhandledRejectionHandler - uncaughtException', () => {
 
     const listeners = process.listeners('uncaughtException');
     const m31aListener = listeners.find(
-      (l) =>
-        Object.getOwnPropertyDescriptor(l, 'm31aListener')?.value === true,
+      (l) => Object.getOwnPropertyDescriptor(l, 'm31aListener')?.value === true,
     );
     expect(m31aListener).toBeDefined();
 
@@ -107,8 +105,7 @@ describe('setupUnhandledRejectionHandler - uncaughtException', () => {
 
     const listeners = process.listeners('uncaughtException');
     const m31aListener = listeners.find(
-      (l) =>
-        Object.getOwnPropertyDescriptor(l, 'm31aListener')?.value === true,
+      (l) => Object.getOwnPropertyDescriptor(l, 'm31aListener')?.value === true,
     );
     expect(m31aListener).toBeDefined();
 

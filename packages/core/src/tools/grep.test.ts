@@ -594,7 +594,9 @@ describe('GrepTool', () => {
       // Should be a match
       expect(result.llmContent).toContain('L1: Copyright 2025 Example Corp');
       // Should NOT be a match (but might be in context as L2-)
-      expect(result.llmContent).not.toContain('L2: Copyright 2026 Example Corp');
+      expect(result.llmContent).not.toContain(
+        'L2: Copyright 2026 Example Corp',
+      );
     });
 
     it('should include context when matches are <= 3', async () => {

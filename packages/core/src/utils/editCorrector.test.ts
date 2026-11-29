@@ -32,14 +32,10 @@ describe('editCorrector', () => {
     });
     it('should not alter already correct sequences', () => {
       expect(unescapeStringForM31aBug('\n')).toBe('\n');
-      expect(unescapeStringForM31aBug('Correct string')).toBe(
-        'Correct string',
-      );
+      expect(unescapeStringForM31aBug('Correct string')).toBe('Correct string');
     });
     it('should handle mixed correct and incorrect sequences', () => {
-      expect(unescapeStringForM31aBug('\\nCorrect\t\\`')).toBe(
-        '\nCorrect\t`',
-      );
+      expect(unescapeStringForM31aBug('\\nCorrect\t\\`')).toBe('\nCorrect\t`');
     });
     it('should handle backslash followed by actual newline character', () => {
       expect(unescapeStringForM31aBug('\\\n')).toBe('\n');

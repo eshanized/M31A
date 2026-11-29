@@ -14,7 +14,8 @@ import fs from 'node:fs';
  * Main execution logic.
  */
 async function main() {
-  const modelList = process.env.MODEL_LIST || 'nvidia/nemotron-3-ultra-550b-a55b';
+  const modelList =
+    process.env.MODEL_LIST || 'nvidia/nemotron-3-ultra-550b-a55b';
   const models = modelList.split(',').map((m) => m.trim());
 
   let combinedReport = '';

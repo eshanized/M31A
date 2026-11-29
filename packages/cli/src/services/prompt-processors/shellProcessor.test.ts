@@ -145,7 +145,10 @@ describe('ShellProcessor', () => {
       decision: PolicyDecision.ALLOW,
     });
     mockShellExecute.mockReturnValue({
-      result: Promise.resolve({ ...SUCCESS_RESULT, output: 'On branch master' }),
+      result: Promise.resolve({
+        ...SUCCESS_RESULT,
+        output: 'On branch master',
+      }),
     });
 
     const result = await processor.process(prompt, context);
@@ -165,7 +168,9 @@ describe('ShellProcessor', () => {
       false,
       expect.any(Object),
     );
-    expect(result).toEqual([{ text: 'The current status is: On branch master' }]);
+    expect(result).toEqual([
+      { text: 'The current status is: On branch master' },
+    ]);
   });
 
   it('should process multiple valid shell injections if all are allowed', async () => {

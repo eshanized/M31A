@@ -32,19 +32,25 @@ vi.mock('../../packages/core/src/agents/local-executor', () => ({
   },
 }));
 
-vi.mock('../../packages/core/src/services/executionLifecycleService.js', () => ({
-  ExecutionLifecycleService: {
-    createExecution: vi.fn().mockReturnValue({ pid: 1001, result: {} }),
-    completeExecution: vi.fn(),
-  },
-}));
+vi.mock(
+  '../../packages/core/src/services/executionLifecycleService.js',
+  () => ({
+    ExecutionLifecycleService: {
+      createExecution: vi.fn().mockReturnValue({ pid: 1001, result: {} }),
+      completeExecution: vi.fn(),
+    },
+  }),
+);
 
-vi.mock('../../packages/core/src/services/executionLifecycleService.ts', () => ({
-  ExecutionLifecycleService: {
-    createExecution: vi.fn().mockReturnValue({ pid: 1001, result: {} }),
-    completeExecution: vi.fn(),
-  },
-}));
+vi.mock(
+  '../../packages/core/src/services/executionLifecycleService.ts',
+  () => ({
+    ExecutionLifecycleService: {
+      createExecution: vi.fn().mockReturnValue({ pid: 1001, result: {} }),
+      completeExecution: vi.fn(),
+    },
+  }),
+);
 
 vi.mock('../../packages/core/src/services/executionLifecycleService', () => ({
   ExecutionLifecycleService: {

@@ -6,10 +6,7 @@ import { useSettingsStore } from '../contexts/SettingsContext.js';
 import { useUIState } from '../contexts/UIStateContext.js';
 import { useKeypress, type Key } from '../hooks/useKeypress.js';
 import { Command } from '../key/keyMatchers.js';
-import {
-  StatusBarRow,
-  type StatusBarRowItem,
-} from './shared/StatusBarRow.js';
+import { StatusBarRow, type StatusBarRowItem } from './shared/StatusBarRow.js';
 import {
   ALL_ITEMS,
   resolveSidebarState,
@@ -231,7 +228,9 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
       workspace: (
         <Text color={getColor('workspace', itemColor)}>~/project/path</Text>
       ),
-      'git-branch': <Text color={getColor('git-branch', itemColor)}>master</Text>,
+      'git-branch': (
+        <Text color={getColor('git-branch', itemColor)}>master</Text>
+      ),
       sandbox: (
         <Text color={getColor('sandbox', theme.status.success)}>docker</Text>
       ),

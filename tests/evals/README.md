@@ -79,8 +79,9 @@ real-world usage while remaining small and maintainable.
 
 ## Creating an Evaluation
 
-Evaluations are located in the `tests/evals` directory. Each evaluation is a Vitest
-test file that uses the `evalTest` function from `tests/evals/test-helper.ts`.
+Evaluations are located in the `tests/evals` directory. Each evaluation is a
+Vitest test file that uses the `evalTest` function from
+`tests/evals/test-helper.ts`.
 
 ### `evalTest`
 
@@ -174,9 +175,9 @@ respectively, to indicate how many of the individual executions passed.
 Maintainers can schedule a manual run against their branch by clicking the link
 above.
 
-Tests should score at least 66% with key models including NVIDIA NIM nemotron, M31A
-3.0 pro, and NVIDIA NIM nemotron-flash prior to check in and they must pass 100% of the
-time before they are promoted.
+Tests should score at least 66% with key models including NVIDIA NIM nemotron,
+M31A 3.0 pro, and NVIDIA NIM nemotron-flash prior to check in and they must pass
+100% of the time before they are promoted.
 
 ## Test promotion process
 

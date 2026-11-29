@@ -1633,8 +1633,7 @@ describe('ChatRecordingService', () => {
       )) as ConversationRecord;
 
       const m31aMsg = conversation.messages[0];
-      if (m31aMsg.type !== 'gemini')
-        throw new Error('Expected gemini message');
+      if (m31aMsg.type !== 'gemini') throw new Error('Expected gemini message');
       expect(m31aMsg.toolCalls).toBeDefined();
       expect(m31aMsg.toolCalls![0].id).toBe(callId);
       // The implementation stringifies the response object
@@ -2538,9 +2537,7 @@ describe('ChatRecordingService', () => {
 
       const sessionFile = chatRecordingService.getConversationFilePath()!;
       const loaded = await loadConversationRecord(sessionFile);
-      const m31aMessages = loaded!.messages.filter(
-        (m) => m.type === 'gemini',
-      );
+      const m31aMessages = loaded!.messages.filter((m) => m.type === 'gemini');
       expect(m31aMessages).toHaveLength(1);
       expect(
         m31aMessages[0].type === 'gemini' && m31aMessages[0].toolCalls,

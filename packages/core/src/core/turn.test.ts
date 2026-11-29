@@ -626,9 +626,7 @@ describe('Turn', () => {
         { type: M31aEventType.Content, value: 'Some text.' },
       ]);
       // No Citation event (but we do get a Finished event with undefined reason)
-      expect(events.some((e) => e.type === M31aEventType.Citation)).toBe(
-        false,
-      );
+      expect(events.some((e) => e.type === M31aEventType.Citation)).toBe(false);
     });
 
     it('should ignore citations without a URI', async () => {
@@ -901,9 +899,7 @@ describe('Turn', () => {
 
       expect(events.length).toBe(5);
 
-      const thoughtEvent = events.find(
-        (e) => e.type === M31aEventType.Thought,
-      );
+      const thoughtEvent = events.find((e) => e.type === M31aEventType.Thought);
       expect(thoughtEvent).toBeDefined();
       expect(thoughtEvent).toMatchObject({
         type: M31aEventType.Thought,
@@ -911,9 +907,7 @@ describe('Turn', () => {
         traceId: 'trace-789',
       });
 
-      const contentEvent = events.find(
-        (e) => e.type === M31aEventType.Content,
-      );
+      const contentEvent = events.find((e) => e.type === M31aEventType.Content);
       expect(contentEvent).toBeDefined();
       expect(contentEvent).toMatchObject({
         type: M31aEventType.Content,

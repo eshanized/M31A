@@ -9,5 +9,8 @@
   },
   "include": ["**/*.ts", "../../scripts/utils/tool-log-formatter.ts"],
   "exclude": ["logs"],
-  "references": [{ "path": "../../packages/core" }, { "path": "../../packages/cli" }]
+  "references": [
+    { "path": "../../packages/core" },
+    { "path": "../../packages/cli" }
+  ]
 }

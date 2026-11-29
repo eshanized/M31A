@@ -586,9 +586,7 @@ describe('GH-28537 / b/561554750 Memory Leak Regression Tests', () => {
         'gemini-3-pro',
       );
 
-      const history: Content[] = [
-        { role: 'user', parts: m31a3ResponseParts },
-      ];
+      const history: Content[] = [{ role: 'user', parts: m31a3ResponseParts }];
       const calculatedBytes = calculateHistoryByteSize(history);
 
       expect(calculatedBytes).toBeGreaterThanOrEqual(

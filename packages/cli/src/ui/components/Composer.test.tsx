@@ -303,7 +303,6 @@ describe('Composer', () => {
     vi.restoreAllMocks();
   });
 
-
   describe('Loading Indicator', () => {
     it('renders LoadingIndicator with thought when streaming', async () => {
       const uiState = createMockUIState({

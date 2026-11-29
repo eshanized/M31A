@@ -54,7 +54,7 @@ describe('eval-inventory', () => {
       for (const evalCase of result.cases) {
         expect(evalCase.name).toBeTruthy();
         expect(evalCase.relativePath).toBeTruthy();
-        expect(evalCase.relativePath).toMatch(/^evals\//);
+        expect(evalCase.relativePath).toMatch(/^(tests\/)?evals\//);
       }
     });
 

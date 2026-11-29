@@ -127,10 +127,7 @@ export async function createWorktree(
   return worktreePath;
 }
 
-export function isM31aWorktree(
-  dirPath: string,
-  projectRoot: string,
-): boolean {
+export function isM31aWorktree(dirPath: string, projectRoot: string): boolean {
   try {
     const realDirPath = realpathSync(dirPath);
     const realProjectRoot = realpathSync(projectRoot);

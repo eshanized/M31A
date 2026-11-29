@@ -2254,9 +2254,7 @@ describe('runNonInteractive', () => {
   it.each([
     {
       name: 'loop detected',
-      events: [
-        { type: M31aEventType.LoopDetected },
-      ] as ServerM31aStreamEvent[],
+      events: [{ type: M31aEventType.LoopDetected }] as ServerM31aStreamEvent[],
       input: 'Loop test',
       promptId: 'prompt-id-loop',
     },
@@ -2311,9 +2309,7 @@ describe('runNonInteractive', () => {
   it.each([
     {
       name: 'loop detected',
-      events: [
-        { type: M31aEventType.LoopDetected },
-      ] as ServerM31aStreamEvent[],
+      events: [{ type: M31aEventType.LoopDetected }] as ServerM31aStreamEvent[],
       expectedWarning: 'Loop detected, stopping execution',
     },
     {
@@ -2410,9 +2406,7 @@ describe('runNonInteractive', () => {
     };
     // @ts-expect-error - Mocking internal structure
     mockM31aClient.getChat = vi.fn().mockReturnValue(mockChat);
-    mockM31aClient.getCurrentSequenceModel = vi
-      .fn()
-      .mockReturnValue('model-1');
+    mockM31aClient.getCurrentSequenceModel = vi.fn().mockReturnValue('model-1');
 
     // Mock debugLogger.error
     const { debugLogger } = await import('@m31a/core');

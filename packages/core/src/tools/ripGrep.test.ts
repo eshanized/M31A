@@ -1351,14 +1351,13 @@ describe('RipGrepTool', () => {
       await fs.writeFile(m31aIgnorePath, 'ignored.log');
 
       const configWithM31aIgnore = createMockConfig(tempRootDir);
-      vi.spyOn(
-        configWithM31aIgnore,
-        'getFileFilteringOptions',
-      ).mockReturnValue({
-        respectGitIgnore: true,
-        respectM31aIgnore: true,
-        customIgnoreFilePaths: [],
-      });
+      vi.spyOn(configWithM31aIgnore, 'getFileFilteringOptions').mockReturnValue(
+        {
+          respectGitIgnore: true,
+          respectM31aIgnore: true,
+          customIgnoreFilePaths: [],
+        },
+      );
       const m31aIgnoreTool = new RipGrepTool(
         configWithM31aIgnore,
         createMockMessageBus(),

@@ -328,8 +328,7 @@ export const useM31aStream = (
     [addItem],
   );
 
-  const [lastM31aActivityTime, setLastM31aActivityTime] =
-    useState<number>(0);
+  const [lastM31aActivityTime, setLastM31aActivityTime] = useState<number>(0);
   const [pushedToolCallIds, pushedToolCallIdsRef, setPushedToolCallIds] =
     useStateAndRef<Set<string>>(new Set());
   const [_isFirstToolInGroup, isFirstToolInGroupRef, setIsFirstToolInGroup] =

@@ -130,9 +130,7 @@ export abstract class ExtensionLoader {
    * Refreshes the gemini tools list if it is initialized and the extension has
    * any excludeTools settings.
    */
-  private async maybeRefreshM31aTools(
-    extension: M31AExtension,
-  ): Promise<void> {
+  private async maybeRefreshM31aTools(extension: M31AExtension): Promise<void> {
     if (extension.excludeTools && extension.excludeTools.length > 0) {
       const m31aClient = this.config?.m31aClient;
       if (m31aClient?.isInitialized()) {

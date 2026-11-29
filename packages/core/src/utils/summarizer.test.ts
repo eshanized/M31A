@@ -173,8 +173,7 @@ Text to summarize:
 
 Return the summary string which should first contain an overall summarization of text followed by the full stack trace of errors and warnings in the tool output.
 `;
-      const calledWith = (mockM31aClient.generateContent as Mock).mock
-        .calls[0];
+      const calledWith = (mockM31aClient.generateContent as Mock).mock.calls[0];
       const contents = calledWith[1];
       expect(contents[0].parts[0].text).toBe(expectedPrompt);
     });
@@ -195,8 +194,7 @@ Return the summary string which should first contain an overall summarization of
         abortSignal,
       );
 
-      const calledWith = (mockM31aClient.generateContent as Mock).mock
-        .calls[0];
+      const calledWith = (mockM31aClient.generateContent as Mock).mock.calls[0];
       const contents = calledWith[1];
       const promptText = contents[0].parts[0].text;
       expect(promptText).toContain(`"${longText}"`);
@@ -245,8 +243,7 @@ Return the summary string which should first contain an overall summarization of
       );
 
       expect(mockM31aClient.generateContent).toHaveBeenCalledTimes(1);
-      const calledWith = (mockM31aClient.generateContent as Mock).mock
-        .calls[0];
+      const calledWith = (mockM31aClient.generateContent as Mock).mock.calls[0];
       const contents = calledWith[1];
       expect(contents[0].parts[0].text).toContain(`"${longText}"`);
       expect(result).toBe(summary);
