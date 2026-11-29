@@ -1,12 +1,6 @@
 #!/usr/bin/env tsx
 
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * @fileoverview CLI entry point for the eval inventory command.
  *
  * Scans all eval source files, runs the static analyzer on each,
@@ -48,7 +42,7 @@ async function main() {
   const result = await collectInventory(repoRoot);
 
   if (result.totalFiles === 0) {
-    console.error('No eval files found under evals/.');
+    console.error('No eval files found under tests/evals/.');
     process.exit(1);
   }
 

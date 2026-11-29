@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * End-to-end test of the sandbox IDE bridge without a container:
  *
  *   IdeClient (real, stdio transport)

@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * Converts a camelCase string to a Space Case string.
  * e.g., "camelCaseString" -> "Camel Case String"
  */

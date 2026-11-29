@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { type AgentLoopContext } from '../config/agent-loop-context.js';
 import { reportError } from '../utils/errorReporting.js';
 import { randomUUID } from 'node:crypto';
@@ -1135,7 +1129,7 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
     } catch (e: unknown) {
       await reportError(
         e,
-        `Error initializing Gemini chat for agent ${this.definition.name}.`,
+        `Error initializing M31A chat for agent ${this.definition.name}.`,
         startHistory,
         'startChat',
       );
@@ -1385,7 +1379,7 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
       }
     }
 
-    // Ensure at least one response per function call to satisfy the Gemini API protocol.
+    // Ensure at least one response per function call to satisfy the M31A API protocol.
     const toolResponseParts: Part[] = [];
     for (const [index, functionCall] of functionCalls.entries()) {
       const callId = functionCall.id ?? `${promptId}-${index}`;

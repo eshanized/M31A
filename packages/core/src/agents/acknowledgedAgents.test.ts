@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { AcknowledgedAgentsService } from './acknowledgedAgents.js';
 import { Storage } from '../config/storage.js';
@@ -13,21 +7,21 @@ import * as os from 'node:os';
 
 describe('AcknowledgedAgentsService', () => {
   let tempDir: string;
-  let originalGeminiCliHome: string | undefined;
+  let originalM31aCliHome: string | undefined;
 
   beforeEach(async () => {
     // Create a unique temp directory for each test
     tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'm31a-test-'));
 
     // Override M31A_HOME to point to the temp directory
-    originalGeminiCliHome = process.env['M31A_HOME'];
+    originalM31aCliHome = process.env['M31A_HOME'];
     process.env['M31A_HOME'] = tempDir;
   });
 
   afterEach(async () => {
     // Restore environment variable
-    if (originalGeminiCliHome) {
-      process.env['M31A_HOME'] = originalGeminiCliHome;
+    if (originalM31aCliHome) {
+      process.env['M31A_HOME'] = originalM31aCliHome;
     } else {
       delete process.env['M31A_HOME'];
     }

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { GenerateContentConfig } from '@m31a/genai';
 import type { ModelPolicy } from '../availability/modelPolicy.js';
 import {
@@ -76,7 +70,7 @@ export interface ModelDefinition {
     // Whether the model supports thinking.
     thinking?: boolean;
     // Whether the model supports mutlimodal function responses. This is
-    // supported in Gemini 3.
+    // supported in M31A 3.
     multimodalToolUse?: boolean;
   };
 }

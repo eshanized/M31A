@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type {
   Config,
   M31AExtension,
@@ -207,7 +201,7 @@ export class McpClientManager {
    *
    *    - Removes all its MCP servers from the global configuration object.
    *    - Disconnects all MCP clients from their servers.
-   *    - Updates the Gemini chat configuration to load the new tools.
+   *    - Updates the M31A chat configuration to load the new tools.
    */
   async stopExtension(extension: M31AExtension) {
     debugLogger.log(`Unloading extension: ${extension.name}`);
@@ -237,7 +231,7 @@ export class McpClientManager {
    *
    *    - Adds all its MCP servers to the global configuration object.
    *    - Connects MCP clients to each server and discovers their tools.
-   *    - Updates the Gemini chat configuration to load the new tools.
+   *    - Updates the M31A chat configuration to load the new tools.
    */
   async startExtension(extension: M31AExtension) {
     debugLogger.log(`Loading extension: ${extension.name}`);

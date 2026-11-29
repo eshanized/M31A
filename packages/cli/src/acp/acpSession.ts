@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import {
   type ApprovalMode,
   type ConversationRecord,
@@ -26,7 +20,7 @@ import {
   getErrorMessage,
   type FilterFilesOptions,
   isTextPart,
-  GeminiEventType,
+  M31aEventType,
   type ToolCallRequestInfo,
   type M31aChat,
   type ToolResult,
@@ -462,7 +456,7 @@ export class Session {
           }
 
           switch (event.type) {
-            case GeminiEventType.Content: {
+            case M31aEventType.Content: {
               const content: acp.ContentBlock = {
                 type: 'text',
                 text: event.value,
@@ -481,7 +475,7 @@ export class Session {
               break;
             }
 
-            case GeminiEventType.Thought: {
+            case M31aEventType.Thought: {
               const thoughtText = `**${event.value.subject}**\n${event.value.description}`;
               await this.sendUpdate({
                 sessionUpdate: 'agent_thought_chunk',
@@ -490,7 +484,7 @@ export class Session {
               break;
             }
 
-            case GeminiEventType.Retry: {
+            case M31aEventType.Retry: {
               toolCallRequests.length = 0;
               debugLogger.warn(
                 'Model stream interrupted mid-response; retrying prompt...',
@@ -507,11 +501,11 @@ export class Session {
               break;
             }
 
-            case GeminiEventType.ToolCallRequest:
+            case M31aEventType.ToolCallRequest:
               toolCallRequests.push(event.value);
               break;
 
-            case GeminiEventType.Finished: {
+            case M31aEventType.Finished: {
               const usage = event.value.usageMetadata;
               if (usage) {
                 turnInputTokens = usage.promptTokenCount ?? turnInputTokens;
@@ -533,23 +527,23 @@ export class Session {
               break;
             }
 
-            case GeminiEventType.ModelInfo:
+            case M31aEventType.ModelInfo:
               turnModelId = event.value;
               break;
 
-            case GeminiEventType.MaxSessionTurns:
+            case M31aEventType.MaxSessionTurns:
               stopReason = 'max_turn_requests';
               break;
 
-            case GeminiEventType.LoopDetected:
+            case M31aEventType.LoopDetected:
               stopReason = 'max_turn_requests';
               break;
 
-            case GeminiEventType.ContextWindowWillOverflow:
+            case M31aEventType.ContextWindowWillOverflow:
               stopReason = 'max_tokens';
               break;
 
-            case GeminiEventType.Error: {
+            case M31aEventType.Error: {
               const parseResult = StructuredErrorSchema.safeParse(
                 event.value.error,
               );

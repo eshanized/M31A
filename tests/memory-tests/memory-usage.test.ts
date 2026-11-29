@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, beforeAll, afterAll, afterEach } from 'vitest';
 import { TestRig, MemoryTestHarness } from '@m31a/test-utils';
 import { join, dirname } from 'node:path';
@@ -28,8 +22,8 @@ const TOLERANCE_PERCENT = 10;
 
 // Fake API key for tests using fake responses
 const TEST_ENV = {
-  GEMINI_API_KEY: 'fake-memory-test-key',
-  GEMINI_MEMORY_MONITOR_INTERVAL: '100',
+  NVIDIA_API_KEY: 'fake-memory-test-key',
+  M31A_MEMORY_MONITOR_INTERVAL: '100',
 };
 
 describe('Memory Usage Tests', () => {

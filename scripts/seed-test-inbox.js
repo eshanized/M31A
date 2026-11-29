@@ -1,12 +1,6 @@
 #!/usr/bin/env node
 
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * Seeds the auto-memory inbox with REALISTIC patches for manual end-to-end
  * testing of `/memory inbox`. Mirrors what one extraction-agent run would
  * produce in practice: a single canonical `extraction.patch` per kind,
@@ -56,7 +50,7 @@ const memoryDir = storage.getProjectMemoryTempDir();
 const inboxPrivate = path.join(memoryDir, '.inbox', 'private');
 const inboxGlobal = path.join(memoryDir, '.inbox', 'global');
 const homeDir = os.homedir();
-const globalGeminiMd = path.join(homeDir, '.m31a', 'M31A.md');
+const globalM31aMd = path.join(homeDir, '.m31a', 'M31A.md');
 
 console.log(`\n🔧 Seeding inbox for cwd: ${cwd}`);
 console.log(`   memoryDir = ${memoryDir}\n`);
@@ -113,26 +107,26 @@ await seed(
 
 // --- 3. Canonical GLOBAL extraction.patch ---
 //     Creates ~/.m31a/M31A.md. Backs up any existing one first.
-let existingGlobalGemini = null;
+let existingGlobalM31a = null;
 try {
-  existingGlobalGemini = await fs.readFile(globalGeminiMd, 'utf-8');
+  existingGlobalM31a = await fs.readFile(globalM31aMd, 'utf-8');
 } catch {
   // Doesn't exist yet — fine.
 }
-if (existingGlobalGemini !== null) {
-  const backupPath = `${globalGeminiMd}.seed-test-backup-${Date.now()}`;
-  await fs.copyFile(globalGeminiMd, backupPath);
+if (existingGlobalM31a !== null) {
+  const backupPath = `${globalM31aMd}.seed-test-backup-${Date.now()}`;
+  await fs.copyFile(globalM31aMd, backupPath);
   console.log(
-    `   ℹ️  Backed up existing ${globalGeminiMd} → ${backupPath}\n` +
+    `   ℹ️  Backed up existing ${globalM31aMd} → ${backupPath}\n` +
       `       (restore manually after testing if you wish.)\n`,
   );
-  await fs.rm(globalGeminiMd, { force: true });
+  await fs.rm(globalM31aMd, { force: true });
 }
 await seed(
   path.join(inboxGlobal, 'extraction.patch'),
   [
     `--- /dev/null`,
-    `+++ ${globalGeminiMd}`,
+    `+++ ${globalM31aMd}`,
     `@@ -0,0 +1,3 @@`,
     `+# Global Personal Preferences`,
     `+`,
@@ -213,7 +207,7 @@ console.log(`
 
      cat ${path.relative(cwd, memoryMd)}                    # should show new fact + pointer line
      cat ${path.relative(cwd, verifyWorkflowMd)}            # should exist
-     cat ${globalGeminiMd}                                  # should show "Prefer concise..."
+     cat ${globalM31aMd}                                  # should show "Prefer concise..."
      ls ${path.relative(cwd, inboxPrivate)}                 # should be empty
      ls ${path.relative(cwd, inboxGlobal)}                  # should be empty
 
@@ -222,5 +216,5 @@ console.log(`
      rm -rf ${path.relative(cwd, path.join(memoryDir, '.inbox'))}
      rm -f  ${path.relative(cwd, memoryMd)}
      rm -f  ${path.relative(cwd, verifyWorkflowMd)}
-     rm -f  ${globalGeminiMd}
+     rm -f  ${globalM31aMd}
 `);

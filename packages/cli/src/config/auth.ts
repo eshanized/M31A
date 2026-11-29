@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { AuthType, loadApiKey } from '@m31a/core';
 import { loadEnvironment, loadSettings } from './settings.js';
 

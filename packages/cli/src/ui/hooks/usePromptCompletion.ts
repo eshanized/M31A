@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';
 import { debugLogger, getResponseText, LlmRole, type Config } from '@m31a/core';
 import type { Content } from '@m31a/genai';

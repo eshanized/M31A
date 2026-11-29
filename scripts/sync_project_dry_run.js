@@ -1,15 +1,9 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { execSync } from 'node:child_process';
 
 const PROJECT_ID = 36;
-const ORG = 'google-gemini';
+const ORG = 'eshanized';
 const REPO = 'm31a/M31A';
-const MAINTAINERS_REPO = 'google-gemini/maintainers-m31a';
+const MAINTAINERS_REPO = 'eshanized/M31A-maintainers';
 
 // Parent issues to recursively traverse
 const PARENT_ISSUES = [15374, 15456, 15324];
@@ -151,7 +145,7 @@ async function run() {
   const currentItems = getProjectItems();
 
   console.log(`
-Total Open Gemini Issues: ${issues.length}`);
+Total Open M31A Issues: ${issues.length}`);
   console.log(`Total Current Project Items: ${currentItems.length}`);
 
   const currentUrlMap = new Set(currentItems.map((i) => i.content.url));

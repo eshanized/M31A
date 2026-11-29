@@ -1,13 +1,7 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type {
   Config,
   ToolRegistry,
-  ServerGeminiStreamEvent,
+  ServerM31aStreamEvent,
   SessionMetrics,
   AnyDeclarativeTool,
   AnyToolInvocation,
@@ -15,7 +9,7 @@ import type {
 } from '@m31a/core';
 import {
   ToolErrorType,
-  GeminiEventType,
+  M31aEventType,
   OutputFormat,
   uiTelemetryService,
   FatalInputError,
@@ -81,7 +75,7 @@ vi.mock('@m31a/core', async (importOriginal) => {
       recordSemanticValidationError: vi.fn(),
     },
     LegacyAgentSession: original.LegacyAgentSession,
-    geminiPartsToContentParts: original.geminiPartsToContentParts,
+    m31aPartsToContentParts: original.m31aPartsToContentParts,
     coreEvents: mockCoreEvents,
     createWorkingStdio: vi.fn(() => ({
       stdout: process.stdout,
@@ -109,7 +103,7 @@ describe('runNonInteractive', () => {
   let consoleErrorSpy: MockInstance;
   let processStdoutSpy: MockInstance;
   let processStderrSpy: MockInstance;
-  let mockGeminiClient: {
+  let mockM31aClient: {
     sendMessageStream: Mock;
     resumeChat: Mock;
     getChatRecordingService: Mock;
@@ -161,7 +155,7 @@ describe('runNonInteractive', () => {
       getFunctionDeclarations: vi.fn().mockReturnValue([]),
     } as unknown as ToolRegistry;
 
-    mockGeminiClient = {
+    mockM31aClient = {
       sendMessageStream: vi.fn(),
       resumeChat: vi.fn().mockResolvedValue(undefined),
       getChatRecordingService: vi.fn(() => ({
@@ -181,7 +175,7 @@ describe('runNonInteractive', () => {
         unsubscribe: vi.fn(),
         publish: vi.fn(),
       }),
-      getM31aClient: vi.fn().mockReturnValue(mockGeminiClient),
+      getM31aClient: vi.fn().mockReturnValue(mockM31aClient),
       getToolRegistry: vi.fn().mockReturnValue(mockToolRegistry),
       getMaxSessionTurns: vi.fn().mockReturnValue(10),
       getSessionId: vi.fn().mockReturnValue('test-session-id'),
@@ -236,8 +230,8 @@ describe('runNonInteractive', () => {
   });
 
   async function* createStreamFromEvents(
-    events: ServerGeminiStreamEvent[],
-  ): AsyncGenerator<ServerGeminiStreamEvent> {
+    events: ServerM31aStreamEvent[],
+  ): AsyncGenerator<ServerM31aStreamEvent> {
     for (const event of events) {
       yield event;
     }
@@ -247,15 +241,15 @@ describe('runNonInteractive', () => {
     processStdoutSpy.mock.calls.map((c) => c[0]).join('');
 
   it('should process input and write text output', async () => {
-    const events: ServerGeminiStreamEvent[] = [
-      { type: GeminiEventType.Content, value: 'Hello' },
-      { type: GeminiEventType.Content, value: ' World' },
+    const events: ServerM31aStreamEvent[] = [
+      { type: M31aEventType.Content, value: 'Hello' },
+      { type: M31aEventType.Content, value: ' World' },
       {
-        type: GeminiEventType.Finished,
+        type: M31aEventType.Finished,
         value: { reason: undefined, usageMetadata: { totalTokenCount: 10 } },
       },
     ];
-    mockGeminiClient.sendMessageStream.mockReturnValue(
+    mockM31aClient.sendMessageStream.mockReturnValue(
       createStreamFromEvents(events),
     );
 
@@ -266,7 +260,7 @@ describe('runNonInteractive', () => {
       prompt_id: 'prompt-id-1',
     });
 
-    expect(mockGeminiClient.sendMessageStream).toHaveBeenCalledWith(
+    expect(mockM31aClient.sendMessageStream).toHaveBeenCalledWith(
       [{ text: 'Test input' }],
       expect.any(AbortSignal),
       'prompt-id-1',
@@ -281,14 +275,14 @@ describe('runNonInteractive', () => {
   it('should stream the specific stream started by send', async () => {
     const { LegacyAgentSession } = await import('@m31a/core');
     const streamSpy = vi.spyOn(LegacyAgentSession.prototype, 'stream');
-    const events: ServerGeminiStreamEvent[] = [
-      { type: GeminiEventType.Content, value: 'Hello again' },
+    const events: ServerM31aStreamEvent[] = [
+      { type: M31aEventType.Content, value: 'Hello again' },
       {
-        type: GeminiEventType.Finished,
+        type: M31aEventType.Finished,
         value: { reason: undefined, usageMetadata: { totalTokenCount: 10 } },
       },
     ];
-    mockGeminiClient.sendMessageStream.mockReturnValue(
+    mockM31aClient.sendMessageStream.mockReturnValue(
       createStreamFromEvents(events),
     );
 
@@ -328,13 +322,13 @@ describe('runNonInteractive', () => {
 
   it('should register activity logger when M31A_ACTIVITY_LOG_TARGET is set', async () => {
     vi.stubEnv('M31A_ACTIVITY_LOG_TARGET', '/tmp/test.jsonl');
-    const events: ServerGeminiStreamEvent[] = [
+    const events: ServerM31aStreamEvent[] = [
       {
-        type: GeminiEventType.Finished,
+        type: M31aEventType.Finished,
         value: { reason: undefined, usageMetadata: { totalTokenCount: 0 } },
       },
     ];
-    mockGeminiClient.sendMessageStream.mockReturnValue(
+    mockM31aClient.sendMessageStream.mockReturnValue(
       createStreamFromEvents(events),
     );
 
@@ -351,13 +345,13 @@ describe('runNonInteractive', () => {
 
   it('should not register activity logger when M31A_ACTIVITY_LOG_TARGET is not set', async () => {
     vi.stubEnv('M31A_ACTIVITY_LOG_TARGET', '');
-    const events: ServerGeminiStreamEvent[] = [
+    const events: ServerM31aStreamEvent[] = [
       {
-        type: GeminiEventType.Finished,
+        type: M31aEventType.Finished,
         value: { reason: undefined, usageMetadata: { totalTokenCount: 0 } },
       },
     ];
-    mockGeminiClient.sendMessageStream.mockReturnValue(
+    mockM31aClient.sendMessageStream.mockReturnValue(
       createStreamFromEvents(events),
     );
 
@@ -373,8 +367,8 @@ describe('runNonInteractive', () => {
   });
 
   it('should handle a single tool call and respond', async () => {
-    const toolCallEvent: ServerGeminiStreamEvent = {
-      type: GeminiEventType.ToolCallRequest,
+    const toolCallEvent: ServerM31aStreamEvent = {
+      type: M31aEventType.ToolCallRequest,
       value: {
         callId: 'tool-1',
         name: 'testTool',
@@ -406,16 +400,16 @@ describe('runNonInteractive', () => {
       },
     ]);
 
-    const firstCallEvents: ServerGeminiStreamEvent[] = [toolCallEvent];
-    const secondCallEvents: ServerGeminiStreamEvent[] = [
-      { type: GeminiEventType.Content, value: 'Final answer' },
+    const firstCallEvents: ServerM31aStreamEvent[] = [toolCallEvent];
+    const secondCallEvents: ServerM31aStreamEvent[] = [
+      { type: M31aEventType.Content, value: 'Final answer' },
       {
-        type: GeminiEventType.Finished,
+        type: M31aEventType.Finished,
         value: { reason: undefined, usageMetadata: { totalTokenCount: 10 } },
       },
     ];
 
-    mockGeminiClient.sendMessageStream
+    mockM31aClient.sendMessageStream
       .mockReturnValueOnce(createStreamFromEvents(firstCallEvents))
       .mockReturnValueOnce(createStreamFromEvents(secondCallEvents));
 
@@ -426,12 +420,12 @@ describe('runNonInteractive', () => {
       prompt_id: 'prompt-id-2',
     });
 
-    expect(mockGeminiClient.sendMessageStream).toHaveBeenCalledTimes(2);
+    expect(mockM31aClient.sendMessageStream).toHaveBeenCalledTimes(2);
     expect(mockSchedulerSchedule).toHaveBeenCalledWith(
       [expect.objectContaining({ name: 'testTool' })],
       expect.any(AbortSignal),
     );
-    expect(mockGeminiClient.sendMessageStream).toHaveBeenNthCalledWith(
+    expect(mockM31aClient.sendMessageStream).toHaveBeenNthCalledWith(
       2,
       [{ text: 'Tool response' }],
       expect.any(AbortSignal),
@@ -447,8 +441,8 @@ describe('runNonInteractive', () => {
     // is printed between each block of text output from the model.
 
     // 1. Define the tool requests that the model will ask the CLI to run.
-    const toolCallEvent: ServerGeminiStreamEvent = {
-      type: GeminiEventType.ToolCallRequest,
+    const toolCallEvent: ServerM31aStreamEvent = {
+      type: M31aEventType.ToolCallRequest,
       value: {
         callId: 'mock-tool',
         name: 'mockTool',
@@ -474,25 +468,25 @@ describe('runNonInteractive', () => {
 
     // 3. Define the sequence of events streamed from the mock model.
     // Turn 1: Model outputs text, then requests a tool call.
-    const modelTurn1: ServerGeminiStreamEvent[] = [
-      { type: GeminiEventType.Content, value: 'Use mock tool' },
+    const modelTurn1: ServerM31aStreamEvent[] = [
+      { type: M31aEventType.Content, value: 'Use mock tool' },
       toolCallEvent,
     ];
     // Turn 2: Model outputs more text, then requests another tool call.
-    const modelTurn2: ServerGeminiStreamEvent[] = [
-      { type: GeminiEventType.Content, value: 'Use mock tool again' },
+    const modelTurn2: ServerM31aStreamEvent[] = [
+      { type: M31aEventType.Content, value: 'Use mock tool again' },
       toolCallEvent,
     ];
     // Turn 3: Model outputs a final answer.
-    const modelTurn3: ServerGeminiStreamEvent[] = [
-      { type: GeminiEventType.Content, value: 'Finished.' },
+    const modelTurn3: ServerM31aStreamEvent[] = [
+      { type: M31aEventType.Content, value: 'Finished.' },
       {
-        type: GeminiEventType.Finished,
+        type: M31aEventType.Finished,
         value: { reason: undefined, usageMetadata: { totalTokenCount: 10 } },
       },
     ];
 
-    mockGeminiClient.sendMessageStream
+    mockM31aClient.sendMessageStream
       .mockReturnValueOnce(createStreamFromEvents(modelTurn1))
       .mockReturnValueOnce(createStreamFromEvents(modelTurn2))
       .mockReturnValueOnce(createStreamFromEvents(modelTurn3));
@@ -515,8 +509,8 @@ describe('runNonInteractive', () => {
   });
 
   it('should handle error during tool execution and should send error back to the model', async () => {
-    const toolCallEvent: ServerGeminiStreamEvent = {
-      type: GeminiEventType.ToolCallRequest,
+    const toolCallEvent: ServerM31aStreamEvent = {
+      type: M31aEventType.ToolCallRequest,
       value: {
         callId: 'tool-1',
         name: 'errorTool',
@@ -555,17 +549,17 @@ describe('runNonInteractive', () => {
         },
       },
     ]);
-    const finalResponse: ServerGeminiStreamEvent[] = [
+    const finalResponse: ServerM31aStreamEvent[] = [
       {
-        type: GeminiEventType.Content,
+        type: M31aEventType.Content,
         value: 'Sorry, let me try again.',
       },
       {
-        type: GeminiEventType.Finished,
+        type: M31aEventType.Finished,
         value: { reason: undefined, usageMetadata: { totalTokenCount: 10 } },
       },
     ];
-    mockGeminiClient.sendMessageStream
+    mockM31aClient.sendMessageStream
       .mockReturnValueOnce(createStreamFromEvents([toolCallEvent]))
       .mockReturnValueOnce(createStreamFromEvents(finalResponse));
 
@@ -580,8 +574,8 @@ describe('runNonInteractive', () => {
     expect(consoleErrorSpy).toHaveBeenCalledWith(
       'Error executing tool errorTool: Execution failed',
     );
-    expect(mockGeminiClient.sendMessageStream).toHaveBeenCalledTimes(2);
-    expect(mockGeminiClient.sendMessageStream).toHaveBeenNthCalledWith(
+    expect(mockM31aClient.sendMessageStream).toHaveBeenCalledTimes(2);
+    expect(mockM31aClient.sendMessageStream).toHaveBeenNthCalledWith(
       2,
       [
         {
@@ -603,7 +597,7 @@ describe('runNonInteractive', () => {
 
   it('should exit with error if sendMessageStream throws initially', async () => {
     const apiError = new Error('API connection failed');
-    mockGeminiClient.sendMessageStream.mockImplementation(() => {
+    mockM31aClient.sendMessageStream.mockImplementation(() => {
       throw apiError;
     });
 
@@ -617,10 +611,10 @@ describe('runNonInteractive', () => {
     ).rejects.toThrow('API connection failed');
   });
 
-  it('normalizes plain StructuredError from GeminiEventType.Error into an Error instance in TEXT mode', async () => {
-    const events: ServerGeminiStreamEvent[] = [
+  it('normalizes plain StructuredError from M31aEventType.Error into an Error instance in TEXT mode', async () => {
+    const events: ServerM31aStreamEvent[] = [
       {
-        type: GeminiEventType.Error,
+        type: M31aEventType.Error,
         value: {
           error: {
             message: 'Model not found',
@@ -629,7 +623,7 @@ describe('runNonInteractive', () => {
         },
       },
     ];
-    mockGeminiClient.sendMessageStream.mockReturnValue(
+    mockM31aClient.sendMessageStream.mockReturnValue(
       createStreamFromEvents(events),
     );
 
@@ -662,10 +656,10 @@ describe('runNonInteractive', () => {
     });
   });
 
-  it('preserves string-based status on code without violating numeric status contract in GeminiEventType.Error', async () => {
-    const events: ServerGeminiStreamEvent[] = [
+  it('preserves string-based status on code without violating numeric status contract in M31aEventType.Error', async () => {
+    const events: ServerM31aStreamEvent[] = [
       {
-        type: GeminiEventType.Error,
+        type: M31aEventType.Error,
         value: {
           error: {
             message: 'Permission denied on resource',
@@ -674,7 +668,7 @@ describe('runNonInteractive', () => {
         },
       },
     ];
-    mockGeminiClient.sendMessageStream.mockReturnValue(
+    mockM31aClient.sendMessageStream.mockReturnValue(
       createStreamFromEvents(events),
     );
 
@@ -705,8 +699,8 @@ describe('runNonInteractive', () => {
   });
 
   it('should not exit if a tool is not found, and should send error back to model', async () => {
-    const toolCallEvent: ServerGeminiStreamEvent = {
-      type: GeminiEventType.ToolCallRequest,
+    const toolCallEvent: ServerM31aStreamEvent = {
+      type: M31aEventType.ToolCallRequest,
       value: {
         callId: 'tool-1',
         name: 'nonexistentTool',
@@ -735,18 +729,18 @@ describe('runNonInteractive', () => {
         },
       },
     ]);
-    const finalResponse: ServerGeminiStreamEvent[] = [
+    const finalResponse: ServerM31aStreamEvent[] = [
       {
-        type: GeminiEventType.Content,
+        type: M31aEventType.Content,
         value: "Sorry, I can't find that tool.",
       },
       {
-        type: GeminiEventType.Finished,
+        type: M31aEventType.Finished,
         value: { reason: undefined, usageMetadata: { totalTokenCount: 10 } },
       },
     ];
 
-    mockGeminiClient.sendMessageStream
+    mockM31aClient.sendMessageStream
       .mockReturnValueOnce(createStreamFromEvents([toolCallEvent]))
       .mockReturnValueOnce(createStreamFromEvents(finalResponse));
 
@@ -761,7 +755,7 @@ describe('runNonInteractive', () => {
     expect(consoleErrorSpy).toHaveBeenCalledWith(
       'Error executing tool nonexistentTool: Tool "nonexistentTool" not found in registry.',
     );
-    expect(mockGeminiClient.sendMessageStream).toHaveBeenCalledTimes(2);
+    expect(mockM31aClient.sendMessageStream).toHaveBeenCalledTimes(2);
     expect(getWrittenOutput()).toBe("Sorry, I can't find that tool.\n");
   });
 
@@ -798,15 +792,15 @@ describe('runNonInteractive', () => {
       processedQuery: processedParts,
     });
 
-    // Mock a simple stream response from the Gemini client
-    const events: ServerGeminiStreamEvent[] = [
-      { type: GeminiEventType.Content, value: 'Summary complete.' },
+    // Mock a simple stream response from the M31A client
+    const events: ServerM31aStreamEvent[] = [
+      { type: M31aEventType.Content, value: 'Summary complete.' },
       {
-        type: GeminiEventType.Finished,
+        type: M31aEventType.Finished,
         value: { reason: undefined, usageMetadata: { totalTokenCount: 10 } },
       },
     ];
-    mockGeminiClient.sendMessageStream.mockReturnValue(
+    mockM31aClient.sendMessageStream.mockReturnValue(
       createStreamFromEvents(events),
     );
 
@@ -819,7 +813,7 @@ describe('runNonInteractive', () => {
     });
 
     // 5. Assert that sendMessageStream was called with the PROCESSED parts, not the raw input
-    expect(mockGeminiClient.sendMessageStream).toHaveBeenCalledWith(
+    expect(mockM31aClient.sendMessageStream).toHaveBeenCalledWith(
       processedParts,
       expect.any(AbortSignal),
       'prompt-id-7',
@@ -832,14 +826,14 @@ describe('runNonInteractive', () => {
   });
 
   it('should process input and write JSON output with stats', async () => {
-    const events: ServerGeminiStreamEvent[] = [
-      { type: GeminiEventType.Content, value: 'Hello World' },
+    const events: ServerM31aStreamEvent[] = [
+      { type: M31aEventType.Content, value: 'Hello World' },
       {
-        type: GeminiEventType.Finished,
+        type: M31aEventType.Finished,
         value: { reason: undefined, usageMetadata: { totalTokenCount: 10 } },
       },
     ];
-    mockGeminiClient.sendMessageStream.mockReturnValue(
+    mockM31aClient.sendMessageStream.mockReturnValue(
       createStreamFromEvents(events),
     );
     vi.mocked(mockConfig.getOutputFormat).mockReturnValue(OutputFormat.JSON);
@@ -854,7 +848,7 @@ describe('runNonInteractive', () => {
       prompt_id: 'prompt-id-1',
     });
 
-    expect(mockGeminiClient.sendMessageStream).toHaveBeenCalledWith(
+    expect(mockM31aClient.sendMessageStream).toHaveBeenCalledWith(
       [{ text: 'Test input' }],
       expect.any(AbortSignal),
       'prompt-id-1',
@@ -877,8 +871,8 @@ describe('runNonInteractive', () => {
   it('should write JSON output with stats for tool-only commands (no text response)', async () => {
     // Test the scenario where a command completes successfully with only tool calls
     // but no text response - this would have caught the original bug
-    const toolCallEvent: ServerGeminiStreamEvent = {
-      type: GeminiEventType.ToolCallRequest,
+    const toolCallEvent: ServerM31aStreamEvent = {
+      type: M31aEventType.ToolCallRequest,
       value: {
         callId: 'tool-1',
         name: 'testTool',
@@ -911,31 +905,31 @@ describe('runNonInteractive', () => {
     ]);
 
     // First call returns only tool call, no content
-    const firstCallEvents: ServerGeminiStreamEvent[] = [
+    const firstCallEvents: ServerM31aStreamEvent[] = [
       toolCallEvent,
       {
-        type: GeminiEventType.Finished,
+        type: M31aEventType.Finished,
         value: { reason: undefined, usageMetadata: { totalTokenCount: 5 } },
       },
     ];
 
     // Second call returns no content (tool-only completion)
-    const secondCallEvents: ServerGeminiStreamEvent[] = [
+    const secondCallEvents: ServerM31aStreamEvent[] = [
       {
-        type: GeminiEventType.Finished,
+        type: M31aEventType.Finished,
         value: { reason: undefined, usageMetadata: { totalTokenCount: 3 } },
       },
     ];
 
     // Third call handles the auto-nudge recovery (when no response is received after tools)
-    const thirdCallEvents: ServerGeminiStreamEvent[] = [
+    const thirdCallEvents: ServerM31aStreamEvent[] = [
       {
-        type: GeminiEventType.Finished,
+        type: M31aEventType.Finished,
         value: { reason: undefined, usageMetadata: { totalTokenCount: 1 } },
       },
     ];
 
-    mockGeminiClient.sendMessageStream
+    mockM31aClient.sendMessageStream
       .mockReturnValueOnce(createStreamFromEvents(firstCallEvents))
       .mockReturnValueOnce(createStreamFromEvents(secondCallEvents))
       .mockReturnValueOnce(createStreamFromEvents(thirdCallEvents));
@@ -952,7 +946,7 @@ describe('runNonInteractive', () => {
       prompt_id: 'prompt-id-tool-only',
     });
 
-    expect(mockGeminiClient.sendMessageStream).toHaveBeenCalledTimes(3);
+    expect(mockM31aClient.sendMessageStream).toHaveBeenCalledTimes(3);
     expect(mockSchedulerSchedule).toHaveBeenCalledWith(
       [expect.objectContaining({ name: 'testTool' })],
       expect.any(AbortSignal),
@@ -973,8 +967,8 @@ describe('runNonInteractive', () => {
   });
 
   it('should keep only the final post-tool assistant text in JSON output', async () => {
-    const toolCallEvent: ServerGeminiStreamEvent = {
-      type: GeminiEventType.ToolCallRequest,
+    const toolCallEvent: ServerM31aStreamEvent = {
+      type: M31aEventType.ToolCallRequest,
       value: {
         callId: 'tool-1',
         name: 'testTool',
@@ -999,22 +993,22 @@ describe('runNonInteractive', () => {
       },
     ]);
 
-    mockGeminiClient.sendMessageStream
+    mockM31aClient.sendMessageStream
       .mockReturnValueOnce(
         createStreamFromEvents([
-          { type: GeminiEventType.Content, value: 'Let me check that...' },
+          { type: M31aEventType.Content, value: 'Let me check that...' },
           toolCallEvent,
           {
-            type: GeminiEventType.Finished,
+            type: M31aEventType.Finished,
             value: { reason: undefined, usageMetadata: { totalTokenCount: 5 } },
           },
         ]),
       )
       .mockReturnValueOnce(
         createStreamFromEvents([
-          { type: GeminiEventType.Content, value: 'Final answer' },
+          { type: M31aEventType.Content, value: 'Final answer' },
           {
-            type: GeminiEventType.Finished,
+            type: M31aEventType.Finished,
             value: { reason: undefined, usageMetadata: { totalTokenCount: 3 } },
           },
         ]),
@@ -1047,13 +1041,13 @@ describe('runNonInteractive', () => {
 
   it('should write JSON output with stats for empty response commands', async () => {
     // Test the scenario where a command completes but produces no content at all
-    const events: ServerGeminiStreamEvent[] = [
+    const events: ServerM31aStreamEvent[] = [
       {
-        type: GeminiEventType.Finished,
+        type: M31aEventType.Finished,
         value: { reason: undefined, usageMetadata: { totalTokenCount: 1 } },
       },
     ];
-    mockGeminiClient.sendMessageStream.mockReturnValue(
+    mockM31aClient.sendMessageStream.mockReturnValue(
       createStreamFromEvents(events),
     );
     vi.mocked(mockConfig.getOutputFormat).mockReturnValue(OutputFormat.JSON);
@@ -1068,7 +1062,7 @@ describe('runNonInteractive', () => {
       prompt_id: 'prompt-id-empty',
     });
 
-    expect(mockGeminiClient.sendMessageStream).toHaveBeenCalledWith(
+    expect(mockM31aClient.sendMessageStream).toHaveBeenCalledWith(
       [{ text: 'Empty response test' }],
       expect.any(AbortSignal),
       'prompt-id-empty',
@@ -1094,7 +1088,7 @@ describe('runNonInteractive', () => {
     vi.mocked(mockConfig.getOutputFormat).mockReturnValue(OutputFormat.JSON);
     const testError = new Error('Invalid input provided');
 
-    mockGeminiClient.sendMessageStream.mockImplementation(() => {
+    mockM31aClient.sendMessageStream.mockImplementation(() => {
       throw testError;
     });
 
@@ -1132,12 +1126,12 @@ describe('runNonInteractive', () => {
     );
   });
 
-  it('preserves StructuredError JSON formatting when GeminiEventType.Error is normalized', async () => {
+  it('preserves StructuredError JSON formatting when M31aEventType.Error is normalized', async () => {
     vi.mocked(mockConfig.getOutputFormat).mockReturnValue(OutputFormat.JSON);
-    mockGeminiClient.sendMessageStream.mockReturnValue(
+    mockM31aClient.sendMessageStream.mockReturnValue(
       createStreamFromEvents([
         {
-          type: GeminiEventType.Error,
+          type: M31aEventType.Error,
           value: {
             error: {
               message: 'Model not found',
@@ -1183,7 +1177,7 @@ describe('runNonInteractive', () => {
     vi.mocked(mockConfig.getOutputFormat).mockReturnValue(OutputFormat.JSON);
     const fatalError = new FatalInputError('Invalid command syntax provided');
 
-    mockGeminiClient.sendMessageStream.mockImplementation(() => {
+    mockM31aClient.sendMessageStream.mockImplementation(() => {
       throw fatalError;
     });
 
@@ -1232,14 +1226,14 @@ describe('runNonInteractive', () => {
     };
     mockGetCommands.mockReturnValue([mockCommand]);
 
-    const events: ServerGeminiStreamEvent[] = [
-      { type: GeminiEventType.Content, value: 'Response from command' },
+    const events: ServerM31aStreamEvent[] = [
+      { type: M31aEventType.Content, value: 'Response from command' },
       {
-        type: GeminiEventType.Finished,
+        type: M31aEventType.Finished,
         value: { reason: undefined, usageMetadata: { totalTokenCount: 5 } },
       },
     ];
-    mockGeminiClient.sendMessageStream.mockReturnValue(
+    mockM31aClient.sendMessageStream.mockReturnValue(
       createStreamFromEvents(events),
     );
 
@@ -1251,7 +1245,7 @@ describe('runNonInteractive', () => {
     });
 
     // Ensure the prompt sent to the model is from the command, not the raw input
-    expect(mockGeminiClient.sendMessageStream).toHaveBeenCalledWith(
+    expect(mockM31aClient.sendMessageStream).toHaveBeenCalledWith(
       [{ text: 'Prompt from command' }],
       expect.any(AbortSignal),
       'prompt-id-slash',
@@ -1272,14 +1266,14 @@ describe('runNonInteractive', () => {
     );
     handleSlashCommandSpy.mockResolvedValue([{ text: 'Slash command output' }]);
 
-    const events: ServerGeminiStreamEvent[] = [
-      { type: GeminiEventType.Content, value: 'Response to slash command' },
+    const events: ServerM31aStreamEvent[] = [
+      { type: M31aEventType.Content, value: 'Response to slash command' },
       {
-        type: GeminiEventType.Finished,
+        type: M31aEventType.Finished,
         value: { reason: undefined, usageMetadata: { totalTokenCount: 10 } },
       },
     ];
-    mockGeminiClient.sendMessageStream.mockReturnValue(
+    mockM31aClient.sendMessageStream.mockReturnValue(
       createStreamFromEvents(events),
     );
 
@@ -1296,7 +1290,7 @@ describe('runNonInteractive', () => {
       mockConfig,
       mockSettings,
     );
-    expect(mockGeminiClient.sendMessageStream).toHaveBeenCalledWith(
+    expect(mockM31aClient.sendMessageStream).toHaveBeenCalledWith(
       [{ text: 'Slash command output' }],
       expect.any(AbortSignal),
       'prompt-id-slash',
@@ -1335,11 +1329,11 @@ describe('runNonInteractive', () => {
 
     // Cancellation will throw FatalCancellationError directly
 
-    const events: ServerGeminiStreamEvent[] = [
-      { type: GeminiEventType.Content, value: 'Thinking...' },
+    const events: ServerM31aStreamEvent[] = [
+      { type: M31aEventType.Content, value: 'Thinking...' },
     ];
     // Create a stream that responds to abortion
-    mockGeminiClient.sendMessageStream.mockImplementation(
+    mockM31aClient.sendMessageStream.mockImplementation(
       (_messages, signal: AbortSignal) =>
         (async function* () {
           yield events[0];
@@ -1417,10 +1411,10 @@ describe('runNonInteractive', () => {
       const processOnSpy = vi.spyOn(process, 'on');
       const processOffSpy = vi.spyOn(process, 'off');
 
-      mockGeminiClient.sendMessageStream.mockImplementation(
+      mockM31aClient.sendMessageStream.mockImplementation(
         (_messages, signal: AbortSignal) =>
           (async function* () {
-            yield { type: GeminiEventType.Content, value: 'Thinking...' };
+            yield { type: M31aEventType.Content, value: 'Thinking...' };
             await new Promise((_resolve, reject) => {
               signal.addEventListener('abort', () => {
                 reject(new Error('Aborted'));
@@ -1478,10 +1472,10 @@ describe('runNonInteractive', () => {
     try {
       const processOnSpy = vi.spyOn(process, 'on');
 
-      mockGeminiClient.sendMessageStream.mockImplementation(
+      mockM31aClient.sendMessageStream.mockImplementation(
         (_messages, signal: AbortSignal) =>
           (async function* () {
-            yield { type: GeminiEventType.Content, value: 'Thinking...' };
+            yield { type: M31aEventType.Content, value: 'Thinking...' };
             await new Promise((_resolve, reject) => {
               signal.addEventListener('abort', () => {
                 reject(new Error('Aborted'));
@@ -1613,14 +1607,14 @@ describe('runNonInteractive', () => {
     // No commands are mocked, so any slash command is "unknown"
     mockGetCommands.mockReturnValue([]);
 
-    const events: ServerGeminiStreamEvent[] = [
-      { type: GeminiEventType.Content, value: 'Response to unknown' },
+    const events: ServerM31aStreamEvent[] = [
+      { type: M31aEventType.Content, value: 'Response to unknown' },
       {
-        type: GeminiEventType.Finished,
+        type: M31aEventType.Finished,
         value: { reason: undefined, usageMetadata: { totalTokenCount: 5 } },
       },
     ];
-    mockGeminiClient.sendMessageStream.mockReturnValue(
+    mockM31aClient.sendMessageStream.mockReturnValue(
       createStreamFromEvents(events),
     );
 
@@ -1632,7 +1626,7 @@ describe('runNonInteractive', () => {
     });
 
     // Ensure the raw input is sent to the model
-    expect(mockGeminiClient.sendMessageStream).toHaveBeenCalledWith(
+    expect(mockM31aClient.sendMessageStream).toHaveBeenCalledWith(
       [{ text: '/unknowncommand' }],
       expect.any(AbortSignal),
       'prompt-id-unknown',
@@ -1677,14 +1671,14 @@ describe('runNonInteractive', () => {
     };
     mockGetCommands.mockReturnValue([mockCommand]);
 
-    const events: ServerGeminiStreamEvent[] = [
-      { type: GeminiEventType.Content, value: 'Acknowledged' },
+    const events: ServerM31aStreamEvent[] = [
+      { type: M31aEventType.Content, value: 'Acknowledged' },
       {
-        type: GeminiEventType.Finished,
+        type: M31aEventType.Finished,
         value: { reason: undefined, usageMetadata: { totalTokenCount: 1 } },
       },
     ];
-    mockGeminiClient.sendMessageStream.mockReturnValue(
+    mockM31aClient.sendMessageStream.mockReturnValue(
       createStreamFromEvents(events),
     );
 
@@ -1710,14 +1704,14 @@ describe('runNonInteractive', () => {
       './services/BuiltinCommandLoader.js'
     );
     mockGetCommands.mockReturnValue([]); // No commands found, so it will fall through
-    const events: ServerGeminiStreamEvent[] = [
-      { type: GeminiEventType.Content, value: 'Acknowledged' },
+    const events: ServerM31aStreamEvent[] = [
+      { type: M31aEventType.Content, value: 'Acknowledged' },
       {
-        type: GeminiEventType.Finished,
+        type: M31aEventType.Finished,
         value: { reason: undefined, usageMetadata: { totalTokenCount: 1 } },
       },
     ];
-    mockGeminiClient.sendMessageStream.mockReturnValue(
+    mockM31aClient.sendMessageStream.mockReturnValue(
       createStreamFromEvents(events),
     );
 
@@ -1758,8 +1752,8 @@ describe('runNonInteractive', () => {
       getFunctionDeclarations: vi.fn().mockReturnValue([{ name: 'ShellTool' }]),
     } as unknown as ToolRegistry);
 
-    const toolCallEvent: ServerGeminiStreamEvent = {
-      type: GeminiEventType.ToolCallRequest,
+    const toolCallEvent: ServerM31aStreamEvent = {
+      type: M31aEventType.ToolCallRequest,
       value: {
         callId: 'tool-shell-1',
         name: 'ShellTool',
@@ -1791,16 +1785,16 @@ describe('runNonInteractive', () => {
       },
     ]);
 
-    const firstCallEvents: ServerGeminiStreamEvent[] = [toolCallEvent];
-    const secondCallEvents: ServerGeminiStreamEvent[] = [
-      { type: GeminiEventType.Content, value: 'file.txt' },
+    const firstCallEvents: ServerM31aStreamEvent[] = [toolCallEvent];
+    const secondCallEvents: ServerM31aStreamEvent[] = [
+      { type: M31aEventType.Content, value: 'file.txt' },
       {
-        type: GeminiEventType.Finished,
+        type: M31aEventType.Finished,
         value: { reason: undefined, usageMetadata: { totalTokenCount: 10 } },
       },
     ];
 
-    mockGeminiClient.sendMessageStream
+    mockM31aClient.sendMessageStream
       .mockReturnValueOnce(createStreamFromEvents(firstCallEvents))
       .mockReturnValueOnce(createStreamFromEvents(secondCallEvents));
 
@@ -1820,13 +1814,13 @@ describe('runNonInteractive', () => {
 
   describe('CoreEvents Integration', () => {
     it('subscribes to UserFeedback and drains backlog on start', async () => {
-      const events: ServerGeminiStreamEvent[] = [
+      const events: ServerM31aStreamEvent[] = [
         {
-          type: GeminiEventType.Finished,
+          type: M31aEventType.Finished,
           value: { reason: undefined, usageMetadata: { totalTokenCount: 0 } },
         },
       ];
-      mockGeminiClient.sendMessageStream.mockReturnValue(
+      mockM31aClient.sendMessageStream.mockReturnValue(
         createStreamFromEvents(events),
       );
 
@@ -1845,13 +1839,13 @@ describe('runNonInteractive', () => {
     });
 
     it('unsubscribes from UserFeedback on finish', async () => {
-      const events: ServerGeminiStreamEvent[] = [
+      const events: ServerM31aStreamEvent[] = [
         {
-          type: GeminiEventType.Finished,
+          type: M31aEventType.Finished,
           value: { reason: undefined, usageMetadata: { totalTokenCount: 0 } },
         },
       ];
-      mockGeminiClient.sendMessageStream.mockReturnValue(
+      mockM31aClient.sendMessageStream.mockReturnValue(
         createStreamFromEvents(events),
       );
 
@@ -1869,13 +1863,13 @@ describe('runNonInteractive', () => {
     });
 
     it('logs to process.stderr when UserFeedback event is received', async () => {
-      const events: ServerGeminiStreamEvent[] = [
+      const events: ServerM31aStreamEvent[] = [
         {
-          type: GeminiEventType.Finished,
+          type: M31aEventType.Finished,
           value: { reason: undefined, usageMetadata: { totalTokenCount: 0 } },
         },
       ];
-      mockGeminiClient.sendMessageStream.mockReturnValue(
+      mockM31aClient.sendMessageStream.mockReturnValue(
         createStreamFromEvents(events),
       );
 
@@ -1906,13 +1900,13 @@ describe('runNonInteractive', () => {
 
     it('logs optional error object to process.stderr in debug mode', async () => {
       vi.mocked(mockConfig.getDebugMode).mockReturnValue(true);
-      const events: ServerGeminiStreamEvent[] = [
+      const events: ServerM31aStreamEvent[] = [
         {
-          type: GeminiEventType.Finished,
+          type: M31aEventType.Finished,
           value: { reason: undefined, usageMetadata: { totalTokenCount: 0 } },
         },
       ];
-      mockGeminiClient.sendMessageStream.mockReturnValue(
+      mockM31aClient.sendMessageStream.mockReturnValue(
         createStreamFromEvents(events),
       );
 
@@ -1957,8 +1951,8 @@ describe('runNonInteractive', () => {
       MOCK_SESSION_METRICS,
     );
 
-    const toolCallEvent: ServerGeminiStreamEvent = {
-      type: GeminiEventType.ToolCallRequest,
+    const toolCallEvent: ServerM31aStreamEvent = {
+      type: M31aEventType.ToolCallRequest,
       value: {
         callId: 'tool-1',
         name: 'testTool',
@@ -1985,19 +1979,19 @@ describe('runNonInteractive', () => {
       },
     ]);
 
-    const firstCallEvents: ServerGeminiStreamEvent[] = [
-      { type: GeminiEventType.Content, value: 'Thinking...' },
+    const firstCallEvents: ServerM31aStreamEvent[] = [
+      { type: M31aEventType.Content, value: 'Thinking...' },
       toolCallEvent,
     ];
-    const secondCallEvents: ServerGeminiStreamEvent[] = [
-      { type: GeminiEventType.Content, value: 'Final answer' },
+    const secondCallEvents: ServerM31aStreamEvent[] = [
+      { type: M31aEventType.Content, value: 'Final answer' },
       {
-        type: GeminiEventType.Finished,
+        type: M31aEventType.Finished,
         value: { reason: undefined, usageMetadata: { totalTokenCount: 10 } },
       },
     ];
 
-    mockGeminiClient.sendMessageStream
+    mockM31aClient.sendMessageStream
       .mockReturnValueOnce(createStreamFromEvents(firstCallEvents))
       .mockReturnValueOnce(createStreamFromEvents(secondCallEvents));
 
@@ -2016,11 +2010,11 @@ describe('runNonInteractive', () => {
   });
 
   it('should handle EPIPE error gracefully', async () => {
-    const events: ServerGeminiStreamEvent[] = [
-      { type: GeminiEventType.Content, value: 'Hello' },
-      { type: GeminiEventType.Content, value: ' World' },
+    const events: ServerM31aStreamEvent[] = [
+      { type: M31aEventType.Content, value: 'Hello' },
+      { type: M31aEventType.Content, value: ' World' },
     ];
-    mockGeminiClient.sendMessageStream.mockReturnValue(
+    mockM31aClient.sendMessageStream.mockReturnValue(
       createStreamFromEvents(events),
     );
 
@@ -2052,14 +2046,14 @@ describe('runNonInteractive', () => {
   });
 
   it('should resume chat when resumedSessionData is provided', async () => {
-    const events: ServerGeminiStreamEvent[] = [
-      { type: GeminiEventType.Content, value: 'Resumed' },
+    const events: ServerM31aStreamEvent[] = [
+      { type: M31aEventType.Content, value: 'Resumed' },
       {
-        type: GeminiEventType.Finished,
+        type: M31aEventType.Finished,
         value: { reason: undefined, usageMetadata: { totalTokenCount: 5 } },
       },
     ];
-    mockGeminiClient.sendMessageStream.mockReturnValue(
+    mockM31aClient.sendMessageStream.mockReturnValue(
       createStreamFromEvents(events),
     );
 
@@ -2085,7 +2079,7 @@ describe('runNonInteractive', () => {
       resumedSessionData,
     });
 
-    expect(mockGeminiClient.resumeChat).toHaveBeenCalledWith(
+    expect(mockM31aClient.resumeChat).toHaveBeenCalledWith(
       expect.any(Array),
       resumedSessionData,
     );
@@ -2096,16 +2090,16 @@ describe('runNonInteractive', () => {
     {
       name: 'loop detected',
       events: [
-        { type: GeminiEventType.LoopDetected },
-      ] as ServerGeminiStreamEvent[],
+        { type: M31aEventType.LoopDetected },
+      ] as ServerM31aStreamEvent[],
       input: 'Loop test',
       promptId: 'prompt-id-loop',
     },
     {
       name: 'max session turns',
       events: [
-        { type: GeminiEventType.MaxSessionTurns },
-      ] as ServerGeminiStreamEvent[],
+        { type: M31aEventType.MaxSessionTurns },
+      ] as ServerM31aStreamEvent[],
       input: 'Max turns test',
       promptId: 'prompt-id-max-turns',
     },
@@ -2119,14 +2113,14 @@ describe('runNonInteractive', () => {
         MOCK_SESSION_METRICS,
       );
 
-      const streamEvents: ServerGeminiStreamEvent[] = [
+      const streamEvents: ServerM31aStreamEvent[] = [
         ...events,
         {
-          type: GeminiEventType.Finished,
+          type: M31aEventType.Finished,
           value: { reason: undefined, usageMetadata: { totalTokenCount: 0 } },
         },
       ];
-      mockGeminiClient.sendMessageStream.mockReturnValue(
+      mockM31aClient.sendMessageStream.mockReturnValue(
         createStreamFromEvents(streamEvents),
       );
 
@@ -2153,8 +2147,8 @@ describe('runNonInteractive', () => {
     {
       name: 'loop detected',
       events: [
-        { type: GeminiEventType.LoopDetected },
-      ] as ServerGeminiStreamEvent[],
+        { type: M31aEventType.LoopDetected },
+      ] as ServerM31aStreamEvent[],
       expectedWarning: 'Loop detected, stopping execution',
     },
   ])(
@@ -2165,14 +2159,14 @@ describe('runNonInteractive', () => {
         MOCK_SESSION_METRICS,
       );
 
-      const streamEvents: ServerGeminiStreamEvent[] = [
+      const streamEvents: ServerM31aStreamEvent[] = [
         ...events,
         {
-          type: GeminiEventType.Finished,
+          type: M31aEventType.Finished,
           value: { reason: undefined, usageMetadata: { totalTokenCount: 0 } },
         },
       ];
-      mockGeminiClient.sendMessageStream.mockReturnValue(
+      mockM31aClient.sendMessageStream.mockReturnValue(
         createStreamFromEvents(streamEvents),
       );
 
@@ -2194,8 +2188,8 @@ describe('runNonInteractive', () => {
   );
 
   it('should log error when tool recording fails', async () => {
-    const toolCallEvent: ServerGeminiStreamEvent = {
-      type: GeminiEventType.ToolCallRequest,
+    const toolCallEvent: ServerM31aStreamEvent = {
+      type: M31aEventType.ToolCallRequest,
       value: {
         callId: 'tool-1',
         name: 'testTool',
@@ -2220,21 +2214,21 @@ describe('runNonInteractive', () => {
       },
     ]);
 
-    const events: ServerGeminiStreamEvent[] = [
+    const events: ServerM31aStreamEvent[] = [
       toolCallEvent,
-      { type: GeminiEventType.Content, value: 'Done' },
+      { type: M31aEventType.Content, value: 'Done' },
       {
-        type: GeminiEventType.Finished,
+        type: M31aEventType.Finished,
         value: { reason: undefined, usageMetadata: { totalTokenCount: 5 } },
       },
     ];
-    mockGeminiClient.sendMessageStream
+    mockM31aClient.sendMessageStream
       .mockReturnValueOnce(createStreamFromEvents(events))
       .mockReturnValueOnce(
         createStreamFromEvents([
-          { type: GeminiEventType.Content, value: 'Done' },
+          { type: M31aEventType.Content, value: 'Done' },
           {
-            type: GeminiEventType.Finished,
+            type: M31aEventType.Finished,
             value: { reason: undefined, usageMetadata: { totalTokenCount: 5 } },
           },
         ]),
@@ -2246,8 +2240,8 @@ describe('runNonInteractive', () => {
         throw new Error('Recording failed');
       }),
     };
-    mockGeminiClient.getChat = vi.fn().mockReturnValue(mockChat);
-    mockGeminiClient.getCurrentSequenceModel = vi
+    mockM31aClient.getChat = vi.fn().mockReturnValue(mockChat);
+    mockM31aClient.getCurrentSequenceModel = vi
       .fn()
       .mockReturnValue('model-1');
 
@@ -2273,8 +2267,8 @@ describe('runNonInteractive', () => {
   });
 
   it('should stop agent execution immediately when a tool call returns STOP_EXECUTION error', async () => {
-    const toolCallEvent: ServerGeminiStreamEvent = {
-      type: GeminiEventType.ToolCallRequest,
+    const toolCallEvent: ServerM31aStreamEvent = {
+      type: M31aEventType.ToolCallRequest,
       value: {
         callId: 'stop-call',
         name: 'stopTool',
@@ -2301,15 +2295,15 @@ describe('runNonInteractive', () => {
       },
     ]);
 
-    const firstCallEvents: ServerGeminiStreamEvent[] = [
-      { type: GeminiEventType.Content, value: 'Executing tool...' },
+    const firstCallEvents: ServerM31aStreamEvent[] = [
+      { type: M31aEventType.Content, value: 'Executing tool...' },
       toolCallEvent,
     ];
 
     // Setup the mock to return events for the first call.
     // We expect the loop to terminate after the tool execution.
     // If it doesn't, it might call sendMessageStream again, which we'll assert against.
-    mockGeminiClient.sendMessageStream
+    mockM31aClient.sendMessageStream
       .mockReturnValueOnce(createStreamFromEvents(firstCallEvents))
       .mockReturnValueOnce(createStreamFromEvents([]));
 
@@ -2323,7 +2317,7 @@ describe('runNonInteractive', () => {
     expect(mockSchedulerSchedule).toHaveBeenCalled();
 
     // The key assertion: sendMessageStream should have been called ONLY ONCE (initial user input).
-    expect(mockGeminiClient.sendMessageStream).toHaveBeenCalledTimes(1);
+    expect(mockM31aClient.sendMessageStream).toHaveBeenCalledTimes(1);
 
     expect(processStderrSpy).toHaveBeenCalledWith(
       'Agent execution stopped: Stop reason from hook\n',
@@ -2336,8 +2330,8 @@ describe('runNonInteractive', () => {
       MOCK_SESSION_METRICS,
     );
 
-    const toolCallEvent: ServerGeminiStreamEvent = {
-      type: GeminiEventType.ToolCallRequest,
+    const toolCallEvent: ServerM31aStreamEvent = {
+      type: M31aEventType.ToolCallRequest,
       value: {
         callId: 'stop-call',
         name: 'stopTool',
@@ -2363,12 +2357,12 @@ describe('runNonInteractive', () => {
       },
     ]);
 
-    const firstCallEvents: ServerGeminiStreamEvent[] = [
-      { type: GeminiEventType.Content, value: 'Partial content' },
+    const firstCallEvents: ServerM31aStreamEvent[] = [
+      { type: M31aEventType.Content, value: 'Partial content' },
       toolCallEvent,
     ];
 
-    mockGeminiClient.sendMessageStream.mockReturnValue(
+    mockM31aClient.sendMessageStream.mockReturnValue(
       createStreamFromEvents(firstCallEvents),
     );
 
@@ -2400,8 +2394,8 @@ describe('runNonInteractive', () => {
       MOCK_SESSION_METRICS,
     );
 
-    const toolCallEvent: ServerGeminiStreamEvent = {
-      type: GeminiEventType.ToolCallRequest,
+    const toolCallEvent: ServerM31aStreamEvent = {
+      type: M31aEventType.ToolCallRequest,
       value: {
         callId: 'stop-call',
         name: 'stopTool',
@@ -2427,9 +2421,9 @@ describe('runNonInteractive', () => {
       },
     ]);
 
-    const firstCallEvents: ServerGeminiStreamEvent[] = [toolCallEvent];
+    const firstCallEvents: ServerM31aStreamEvent[] = [toolCallEvent];
 
-    mockGeminiClient.sendMessageStream.mockReturnValue(
+    mockM31aClient.sendMessageStream.mockReturnValue(
       createStreamFromEvents(firstCallEvents),
     );
 
@@ -2447,13 +2441,13 @@ describe('runNonInteractive', () => {
 
   describe('Agent Execution Events', () => {
     it('should handle AgentExecutionStopped event', async () => {
-      const events: ServerGeminiStreamEvent[] = [
+      const events: ServerM31aStreamEvent[] = [
         {
-          type: GeminiEventType.AgentExecutionStopped,
+          type: M31aEventType.AgentExecutionStopped,
           value: { reason: 'Stopped by hook' },
         },
       ];
-      mockGeminiClient.sendMessageStream.mockReturnValue(
+      mockM31aClient.sendMessageStream.mockReturnValue(
         createStreamFromEvents(events),
       );
 
@@ -2467,7 +2461,7 @@ describe('runNonInteractive', () => {
       expect(processStderrSpy).toHaveBeenCalledWith(
         'Agent execution stopped: Stopped by hook\n',
       );
-      expect(mockGeminiClient.sendMessageStream).toHaveBeenCalledTimes(1);
+      expect(mockM31aClient.sendMessageStream).toHaveBeenCalledTimes(1);
     });
 
     it('should write JSON output when AgentExecutionStopped event occurs', async () => {
@@ -2476,15 +2470,15 @@ describe('runNonInteractive', () => {
         MOCK_SESSION_METRICS,
       );
 
-      const events: ServerGeminiStreamEvent[] = [
-        { type: GeminiEventType.Content, value: 'Partial content' },
+      const events: ServerM31aStreamEvent[] = [
+        { type: M31aEventType.Content, value: 'Partial content' },
         {
-          type: GeminiEventType.AgentExecutionStopped,
+          type: M31aEventType.AgentExecutionStopped,
           value: { reason: 'Stopped by hook' },
         },
       ];
 
-      mockGeminiClient.sendMessageStream.mockReturnValue(
+      mockM31aClient.sendMessageStream.mockReturnValue(
         createStreamFromEvents(events),
       );
 
@@ -2516,15 +2510,15 @@ describe('runNonInteractive', () => {
         MOCK_SESSION_METRICS,
       );
 
-      const events: ServerGeminiStreamEvent[] = [
-        { type: GeminiEventType.Content, value: 'Partial content' },
+      const events: ServerM31aStreamEvent[] = [
+        { type: M31aEventType.Content, value: 'Partial content' },
         {
-          type: GeminiEventType.AgentExecutionStopped,
+          type: M31aEventType.AgentExecutionStopped,
           value: { reason: 'Stopped by hook' },
         },
       ];
 
-      mockGeminiClient.sendMessageStream.mockReturnValue(
+      mockM31aClient.sendMessageStream.mockReturnValue(
         createStreamFromEvents(events),
       );
 
@@ -2541,19 +2535,19 @@ describe('runNonInteractive', () => {
     });
 
     it('should handle AgentExecutionBlocked event', async () => {
-      const allEvents: ServerGeminiStreamEvent[] = [
+      const allEvents: ServerM31aStreamEvent[] = [
         {
-          type: GeminiEventType.AgentExecutionBlocked,
+          type: M31aEventType.AgentExecutionBlocked,
           value: { reason: 'Blocked by hook' },
         },
-        { type: GeminiEventType.Content, value: 'Final answer' },
+        { type: M31aEventType.Content, value: 'Final answer' },
         {
-          type: GeminiEventType.Finished,
+          type: M31aEventType.Finished,
           value: { reason: undefined, usageMetadata: { totalTokenCount: 10 } },
         },
       ];
 
-      mockGeminiClient.sendMessageStream.mockReturnValue(
+      mockM31aClient.sendMessageStream.mockReturnValue(
         createStreamFromEvents(allEvents),
       );
 
@@ -2569,23 +2563,23 @@ describe('runNonInteractive', () => {
       );
       // Stream continues after blocked event — content should be output
       expect(getWrittenOutput()).toBe('Final answer\n');
-      expect(mockGeminiClient.sendMessageStream).toHaveBeenCalledTimes(1);
+      expect(mockM31aClient.sendMessageStream).toHaveBeenCalledTimes(1);
     });
 
     it('should emit ERROR event in STREAM_JSON mode when AgentExecutionBlocked occurs', async () => {
-      const allEvents: ServerGeminiStreamEvent[] = [
+      const allEvents: ServerM31aStreamEvent[] = [
         {
-          type: GeminiEventType.AgentExecutionBlocked,
+          type: M31aEventType.AgentExecutionBlocked,
           value: { reason: 'Blocked by hook' },
         },
-        { type: GeminiEventType.Content, value: 'Final answer' },
+        { type: M31aEventType.Content, value: 'Final answer' },
         {
-          type: GeminiEventType.Finished,
+          type: M31aEventType.Finished,
           value: { reason: undefined, usageMetadata: { totalTokenCount: 10 } },
         },
       ];
 
-      mockGeminiClient.sendMessageStream.mockReturnValue(
+      mockM31aClient.sendMessageStream.mockReturnValue(
         createStreamFromEvents(allEvents),
       );
 
@@ -2620,19 +2614,19 @@ describe('runNonInteractive', () => {
     });
 
     it('should include warning in JSON mode when AgentExecutionBlocked occurs', async () => {
-      const allEvents: ServerGeminiStreamEvent[] = [
+      const allEvents: ServerM31aStreamEvent[] = [
         {
-          type: GeminiEventType.AgentExecutionBlocked,
+          type: M31aEventType.AgentExecutionBlocked,
           value: { reason: 'Blocked by hook' },
         },
-        { type: GeminiEventType.Content, value: 'Final answer' },
+        { type: M31aEventType.Content, value: 'Final answer' },
         {
-          type: GeminiEventType.Finished,
+          type: M31aEventType.Finished,
           value: { reason: undefined, usageMetadata: { totalTokenCount: 10 } },
         },
       ];
 
-      mockGeminiClient.sendMessageStream.mockReturnValue(
+      mockM31aClient.sendMessageStream.mockReturnValue(
         createStreamFromEvents(allEvents),
       );
 
@@ -2653,23 +2647,23 @@ describe('runNonInteractive', () => {
     });
 
     it('should handle multiple AgentExecutionBlocked events and collect all warnings', async () => {
-      const allEvents: ServerGeminiStreamEvent[] = [
+      const allEvents: ServerM31aStreamEvent[] = [
         {
-          type: GeminiEventType.AgentExecutionBlocked,
+          type: M31aEventType.AgentExecutionBlocked,
           value: { reason: 'Block 1', systemMessage: 'Reason 1' },
         },
         {
-          type: GeminiEventType.AgentExecutionBlocked,
+          type: M31aEventType.AgentExecutionBlocked,
           value: { reason: 'Block 2', systemMessage: 'Reason 2' },
         },
-        { type: GeminiEventType.Content, value: 'Final answer' },
+        { type: M31aEventType.Content, value: 'Final answer' },
         {
-          type: GeminiEventType.Finished,
+          type: M31aEventType.Finished,
           value: { reason: undefined, usageMetadata: { totalTokenCount: 10 } },
         },
       ];
 
-      mockGeminiClient.sendMessageStream.mockImplementation(() =>
+      mockM31aClient.sendMessageStream.mockImplementation(() =>
         createStreamFromEvents(allEvents),
       );
       vi.spyOn(uiTelemetryService, 'getMetrics').mockReturnValue(
@@ -2692,15 +2686,15 @@ describe('runNonInteractive', () => {
     });
 
     it('should not include warnings field in JSON output if no blocks occur', async () => {
-      const allEvents: ServerGeminiStreamEvent[] = [
-        { type: GeminiEventType.Content, value: 'Clean answer' },
+      const allEvents: ServerM31aStreamEvent[] = [
+        { type: M31aEventType.Content, value: 'Clean answer' },
         {
-          type: GeminiEventType.Finished,
+          type: M31aEventType.Finished,
           value: { reason: undefined, usageMetadata: { totalTokenCount: 10 } },
         },
       ];
 
-      mockGeminiClient.sendMessageStream.mockImplementation(() =>
+      mockM31aClient.sendMessageStream.mockImplementation(() =>
         createStreamFromEvents(allEvents),
       );
       vi.spyOn(uiTelemetryService, 'getMetrics').mockReturnValue(
@@ -2721,16 +2715,16 @@ describe('runNonInteractive', () => {
     });
 
     it('should handle InvalidStream event gracefully in TEXT mode', async () => {
-      const events: ServerGeminiStreamEvent[] = [
+      const events: ServerM31aStreamEvent[] = [
         {
-          type: GeminiEventType.InvalidStream,
+          type: M31aEventType.InvalidStream,
           value: {
             type: 'NO_RESPONSE_TEXT',
             message: 'Empty response',
           },
         },
       ];
-      mockGeminiClient.sendMessageStream.mockReturnValue(
+      mockM31aClient.sendMessageStream.mockReturnValue(
         createStreamFromEvents(events),
       );
 
@@ -2744,7 +2738,7 @@ describe('runNonInteractive', () => {
       expect(processStderrSpy).toHaveBeenCalledWith(
         `[ERROR] ${TRUE_EMPTY_RESPONSE_MESSAGE}\n`,
       );
-      expect(mockGeminiClient.sendMessageStream).toHaveBeenCalledTimes(1);
+      expect(mockM31aClient.sendMessageStream).toHaveBeenCalledTimes(1);
     });
 
     it('should handle InvalidStream event gracefully in STREAM_JSON mode', async () => {
@@ -2754,16 +2748,16 @@ describe('runNonInteractive', () => {
       vi.spyOn(mockConfig, 'getOutputFormat').mockReturnValue(
         OutputFormat.STREAM_JSON,
       );
-      const events: ServerGeminiStreamEvent[] = [
+      const events: ServerM31aStreamEvent[] = [
         {
-          type: GeminiEventType.InvalidStream,
+          type: M31aEventType.InvalidStream,
           value: {
             type: 'NO_RESPONSE_TEXT',
             message: 'Empty response',
           },
         },
       ];
-      mockGeminiClient.sendMessageStream.mockReturnValue(
+      mockM31aClient.sendMessageStream.mockReturnValue(
         createStreamFromEvents(events),
       );
 
@@ -2778,7 +2772,7 @@ describe('runNonInteractive', () => {
       expect(output).toContain('"type":"error"');
       expect(output).toContain('"severity":"error"');
       expect(output).toContain(TRUE_EMPTY_RESPONSE_MESSAGE);
-      expect(mockGeminiClient.sendMessageStream).toHaveBeenCalledTimes(1);
+      expect(mockM31aClient.sendMessageStream).toHaveBeenCalledTimes(1);
     });
 
     it('should handle InvalidStream event gracefully in JSON mode', async () => {
@@ -2788,16 +2782,16 @@ describe('runNonInteractive', () => {
       vi.spyOn(mockConfig, 'getOutputFormat').mockReturnValue(
         OutputFormat.JSON,
       );
-      const events: ServerGeminiStreamEvent[] = [
+      const events: ServerM31aStreamEvent[] = [
         {
-          type: GeminiEventType.InvalidStream,
+          type: M31aEventType.InvalidStream,
           value: {
             type: 'NO_RESPONSE_TEXT',
             message: 'Empty response',
           },
         },
       ];
-      mockGeminiClient.sendMessageStream.mockReturnValue(
+      mockM31aClient.sendMessageStream.mockReturnValue(
         createStreamFromEvents(events),
       );
 
@@ -2812,20 +2806,20 @@ describe('runNonInteractive', () => {
       expect(output).toContain('"error": {');
       expect(output).toContain('"type": "INVALID_STREAM"');
       expect(output).toContain(TRUE_EMPTY_RESPONSE_MESSAGE);
-      expect(mockGeminiClient.sendMessageStream).toHaveBeenCalledTimes(1);
+      expect(mockM31aClient.sendMessageStream).toHaveBeenCalledTimes(1);
     });
 
     it('should handle non-NO_RESPONSE_TEXT InvalidStream event gracefully and use message from eventValue', async () => {
-      const events: ServerGeminiStreamEvent[] = [
+      const events: ServerM31aStreamEvent[] = [
         {
-          type: GeminiEventType.InvalidStream,
+          type: M31aEventType.InvalidStream,
           value: {
             type: 'MALFORMED_FUNCTION_CALL',
             message: 'Malformed call',
           },
         },
       ];
-      mockGeminiClient.sendMessageStream.mockReturnValue(
+      mockM31aClient.sendMessageStream.mockReturnValue(
         createStreamFromEvents(events),
       );
 
@@ -2837,7 +2831,7 @@ describe('runNonInteractive', () => {
       });
 
       expect(processStderrSpy).toHaveBeenCalledWith('[ERROR] Malformed call\n');
-      expect(mockGeminiClient.sendMessageStream).toHaveBeenCalledTimes(1);
+      expect(mockM31aClient.sendMessageStream).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -2849,16 +2843,16 @@ describe('runNonInteractive', () => {
     const PLAIN_TEXT_LINK = 'Link';
 
     it('should sanitize ANSI output by default', async () => {
-      const events: ServerGeminiStreamEvent[] = [
-        { type: GeminiEventType.Content, value: ANSI_SEQUENCE },
-        { type: GeminiEventType.Content, value: ' ' },
-        { type: GeminiEventType.Content, value: OSC_HYPERLINK },
+      const events: ServerM31aStreamEvent[] = [
+        { type: M31aEventType.Content, value: ANSI_SEQUENCE },
+        { type: M31aEventType.Content, value: ' ' },
+        { type: M31aEventType.Content, value: OSC_HYPERLINK },
         {
-          type: GeminiEventType.Finished,
+          type: M31aEventType.Finished,
           value: { reason: undefined, usageMetadata: { totalTokenCount: 10 } },
         },
       ];
-      mockGeminiClient.sendMessageStream.mockReturnValue(
+      mockM31aClient.sendMessageStream.mockReturnValue(
         createStreamFromEvents(events),
       );
 
@@ -2875,16 +2869,16 @@ describe('runNonInteractive', () => {
     });
 
     it('should allow ANSI output when rawOutput is true', async () => {
-      const events: ServerGeminiStreamEvent[] = [
-        { type: GeminiEventType.Content, value: ANSI_SEQUENCE },
-        { type: GeminiEventType.Content, value: ' ' },
-        { type: GeminiEventType.Content, value: OSC_HYPERLINK },
+      const events: ServerM31aStreamEvent[] = [
+        { type: M31aEventType.Content, value: ANSI_SEQUENCE },
+        { type: M31aEventType.Content, value: ' ' },
+        { type: M31aEventType.Content, value: OSC_HYPERLINK },
         {
-          type: GeminiEventType.Finished,
+          type: M31aEventType.Finished,
           value: { reason: undefined, usageMetadata: { totalTokenCount: 10 } },
         },
       ];
-      mockGeminiClient.sendMessageStream.mockReturnValue(
+      mockM31aClient.sendMessageStream.mockReturnValue(
         createStreamFromEvents(events),
       );
 
@@ -2902,14 +2896,14 @@ describe('runNonInteractive', () => {
     });
 
     it('should allow ANSI output when only acceptRawOutputRisk is true', async () => {
-      const events: ServerGeminiStreamEvent[] = [
-        { type: GeminiEventType.Content, value: ANSI_SEQUENCE },
+      const events: ServerM31aStreamEvent[] = [
+        { type: M31aEventType.Content, value: ANSI_SEQUENCE },
         {
-          type: GeminiEventType.Finished,
+          type: M31aEventType.Finished,
           value: { reason: undefined, usageMetadata: { totalTokenCount: 5 } },
         },
       ];
-      mockGeminiClient.sendMessageStream.mockReturnValue(
+      mockM31aClient.sendMessageStream.mockReturnValue(
         createStreamFromEvents(events),
       );
 
@@ -2927,13 +2921,13 @@ describe('runNonInteractive', () => {
     });
 
     it('should warn when rawOutput is true and acceptRisk is false', async () => {
-      const events: ServerGeminiStreamEvent[] = [
+      const events: ServerM31aStreamEvent[] = [
         {
-          type: GeminiEventType.Finished,
+          type: M31aEventType.Finished,
           value: { reason: undefined, usageMetadata: { totalTokenCount: 0 } },
         },
       ];
-      mockGeminiClient.sendMessageStream.mockReturnValue(
+      mockM31aClient.sendMessageStream.mockReturnValue(
         createStreamFromEvents(events),
       );
 
@@ -2953,13 +2947,13 @@ describe('runNonInteractive', () => {
     });
 
     it('should not warn when rawOutput is true and acceptRisk is true', async () => {
-      const events: ServerGeminiStreamEvent[] = [
+      const events: ServerM31aStreamEvent[] = [
         {
-          type: GeminiEventType.Finished,
+          type: M31aEventType.Finished,
           value: { reason: undefined, usageMetadata: { totalTokenCount: 0 } },
         },
       ];
-      mockGeminiClient.sendMessageStream.mockReturnValue(
+      mockM31aClient.sendMessageStream.mockReturnValue(
         createStreamFromEvents(events),
       );
 
@@ -2986,15 +2980,15 @@ describe('runNonInteractive', () => {
         MOCK_SESSION_METRICS,
       );
 
-      const streamEvents: ServerGeminiStreamEvent[] = [
-        { type: GeminiEventType.LoopDetected } as ServerGeminiStreamEvent,
-        { type: GeminiEventType.Content, value: 'Continuing after loop' },
+      const streamEvents: ServerM31aStreamEvent[] = [
+        { type: M31aEventType.LoopDetected } as ServerM31aStreamEvent,
+        { type: M31aEventType.Content, value: 'Continuing after loop' },
         {
-          type: GeminiEventType.Finished,
+          type: M31aEventType.Finished,
           value: { reason: undefined, usageMetadata: { totalTokenCount: 5 } },
         },
       ];
-      mockGeminiClient.sendMessageStream.mockReturnValue(
+      mockM31aClient.sendMessageStream.mockReturnValue(
         createStreamFromEvents(streamEvents),
       );
 
@@ -3013,8 +3007,8 @@ describe('runNonInteractive', () => {
     });
 
     it('should report cancelled tool calls as success in stream-json mode (legacy parity)', async () => {
-      const toolCallEvent: ServerGeminiStreamEvent = {
-        type: GeminiEventType.ToolCallRequest,
+      const toolCallEvent: ServerM31aStreamEvent = {
+        type: M31aEventType.ToolCallRequest,
         value: {
           callId: 'tool-1',
           name: 'testTool',
@@ -3039,15 +3033,15 @@ describe('runNonInteractive', () => {
         },
       ]);
 
-      const events: ServerGeminiStreamEvent[] = [
+      const events: ServerM31aStreamEvent[] = [
         toolCallEvent,
         {
-          type: GeminiEventType.Content,
+          type: M31aEventType.Content,
           value: 'Model continues...',
         },
       ];
 
-      mockGeminiClient.sendMessageStream.mockReturnValue(
+      mockM31aClient.sendMessageStream.mockReturnValue(
         createStreamFromEvents(events),
       );
 

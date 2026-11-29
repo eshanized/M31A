@@ -1,23 +1,17 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * @fileoverview Pure, stateless-per-call translation functions that convert
- * ServerGeminiStreamEvent objects into AgentEvent objects.
+ * ServerM31aStreamEvent objects into AgentEvent objects.
  *
  * No side effects, no generators. Each call to `translateEvent` takes an event
  * and mutable TranslationState, returning zero or more AgentEvents.
  */
 
 import type { FinishReason } from '@m31a/genai';
-import { GeminiEventType } from '../core/turn.js';
+import { M31aEventType } from '../core/turn.js';
 import type {
-  ServerGeminiStreamEvent,
+  ServerM31aStreamEvent,
   StructuredError,
-  GeminiFinishedEventValue,
+  M31aFinishedEventValue,
 } from '../core/turn.js';
 import type {
   AgentEvent,
@@ -28,7 +22,7 @@ import type {
   ToolDisplay,
 } from './types.js';
 import {
-  geminiPartsToContentParts,
+  m31aPartsToContentParts,
   buildToolResponseData,
 } from './content-utils.js';
 import { toolResultDisplayToDisplayContent } from './tool-display-utils.js';
@@ -91,23 +85,23 @@ function ensureStreamStart(state: TranslationState, out: AgentEvent[]): void {
 // ---------------------------------------------------------------------------
 
 /**
- * Translates a single ServerGeminiStreamEvent into zero or more AgentEvents.
+ * Translates a single ServerM31aStreamEvent into zero or more AgentEvents.
  * Mutates `state` (counter, flags) as a side effect.
  */
 export function translateEvent(
-  event: ServerGeminiStreamEvent,
+  event: ServerM31aStreamEvent,
   state: TranslationState,
 ): AgentEvent[] {
   const out: AgentEvent[] = [];
 
   switch (event.type) {
-    case GeminiEventType.ModelInfo:
+    case M31aEventType.ModelInfo:
       state.model = event.value;
       ensureStreamStart(state, out);
       out.push(makeEvent('session_update', state, { model: event.value }));
       break;
 
-    case GeminiEventType.Content:
+    case M31aEventType.Content:
       ensureStreamStart(state, out);
       out.push(
         makeEvent('message', state, {
@@ -117,7 +111,7 @@ export function translateEvent(
       );
       break;
 
-    case GeminiEventType.Thought:
+    case M31aEventType.Thought:
       ensureStreamStart(state, out);
       out.push(
         makeEvent('message', state, {
@@ -130,7 +124,7 @@ export function translateEvent(
       );
       break;
 
-    case GeminiEventType.Citation:
+    case M31aEventType.Citation:
       ensureStreamStart(state, out);
       out.push(
         makeEvent('message', state, {
@@ -141,15 +135,15 @@ export function translateEvent(
       );
       break;
 
-    case GeminiEventType.Finished:
+    case M31aEventType.Finished:
       handleFinished(event.value, state, out);
       break;
 
-    case GeminiEventType.Error:
+    case M31aEventType.Error:
       handleError(event.value.error, state, out);
       break;
 
-    case GeminiEventType.UserCancelled:
+    case M31aEventType.UserCancelled:
       ensureStreamStart(state, out);
       out.push(
         makeEvent('agent_end', state, {
@@ -158,7 +152,7 @@ export function translateEvent(
       );
       break;
 
-    case GeminiEventType.MaxSessionTurns:
+    case M31aEventType.MaxSessionTurns:
       ensureStreamStart(state, out);
       out.push(
         makeEvent('agent_end', state, {
@@ -170,7 +164,7 @@ export function translateEvent(
       );
       break;
 
-    case GeminiEventType.LoopDetected:
+    case M31aEventType.LoopDetected:
       ensureStreamStart(state, out);
       out.push(
         makeEvent('error', state, {
@@ -182,7 +176,7 @@ export function translateEvent(
       );
       break;
 
-    case GeminiEventType.ContextWindowWillOverflow:
+    case M31aEventType.ContextWindowWillOverflow:
       ensureStreamStart(state, out);
       out.push(
         makeEvent('error', state, {
@@ -193,7 +187,7 @@ export function translateEvent(
       );
       break;
 
-    case GeminiEventType.AgentExecutionStopped:
+    case M31aEventType.AgentExecutionStopped:
       ensureStreamStart(state, out);
       out.push(
         makeEvent('agent_end', state, {
@@ -205,7 +199,7 @@ export function translateEvent(
       );
       break;
 
-    case GeminiEventType.AgentExecutionBlocked:
+    case M31aEventType.AgentExecutionBlocked:
       ensureStreamStart(state, out);
       out.push(
         makeEvent('error', state, {
@@ -217,7 +211,7 @@ export function translateEvent(
       );
       break;
 
-    case GeminiEventType.InvalidStream:
+    case M31aEventType.InvalidStream:
       ensureStreamStart(state, out);
       out.push(
         makeEvent('error', state, {
@@ -235,7 +229,7 @@ export function translateEvent(
       );
       break;
 
-    case GeminiEventType.ToolCallRequest:
+    case M31aEventType.ToolCallRequest:
       ensureStreamStart(state, out);
       state.pendingToolNames.set(event.value.callId, event.value.name);
       out.push(
@@ -248,7 +242,7 @@ export function translateEvent(
       );
       break;
 
-    case GeminiEventType.ToolCallResponse: {
+    case M31aEventType.ToolCallResponse: {
       ensureStreamStart(state, out);
       const data = buildToolResponseData(event.value);
       const display: ToolDisplay | undefined =
@@ -266,7 +260,7 @@ export function translateEvent(
           name: state.pendingToolNames.get(event.value.callId) ?? 'unknown',
           content: event.value.error
             ? [{ type: 'text', text: event.value.error.message }]
-            : geminiPartsToContentParts(event.value.responseParts),
+            : m31aPartsToContentParts(event.value.responseParts),
           isError: event.value.error !== undefined,
           ...(display ? { display } : {}),
           ...(data ? { data } : {}),
@@ -276,13 +270,13 @@ export function translateEvent(
       break;
     }
 
-    case GeminiEventType.ToolCallConfirmation:
+    case M31aEventType.ToolCallConfirmation:
       // Elicitations are handled separately by the session layer
       break;
 
     // Internal concerns — no AgentEvent emitted
-    case GeminiEventType.ChatCompressed:
-    case GeminiEventType.Retry:
+    case M31aEventType.ChatCompressed:
+    case M31aEventType.Retry:
       break;
 
     default:
@@ -299,7 +293,7 @@ export function translateEvent(
 // ---------------------------------------------------------------------------
 
 function handleFinished(
-  value: GeminiFinishedEventValue,
+  value: M31aFinishedEventValue,
   state: TranslationState,
   out: AgentEvent[],
 ): void {
@@ -330,7 +324,7 @@ function handleError(
 // ---------------------------------------------------------------------------
 
 /**
- * Maps a Gemini FinishReason to an AgentEnd reason.
+ * Maps a M31A FinishReason to an AgentEnd reason.
  */
 export function mapFinishReason(
   reason: FinishReason | undefined,
@@ -453,7 +447,7 @@ function isStructuredError(error: unknown): error is StructuredError {
 }
 
 /**
- * Maps Gemini usageMetadata to Usage.
+ * Maps M31A usageMetadata to Usage.
  */
 export function mapUsage(
   metadata: {

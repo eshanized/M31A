@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * @fileoverview Model configuration for browser agent.
  *
  * Provides the default visual agent model and utilities for resolving

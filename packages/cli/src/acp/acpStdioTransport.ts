@@ -1,16 +1,10 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { type Config, createWorkingStdio } from '@m31a/core';
 import { runExitCleanup } from '../utils/cleanup.js';
 import * as acp from '@agentclientprotocol/sdk';
 import { Readable, Writable } from 'node:stream';
 import type { LoadedSettings } from '../config/settings.js';
 import type { CliArgs } from '../config/config.js';
-import { GeminiAgent } from './acpRpcDispatcher.js';
+import { M31aAgent } from './acpRpcDispatcher.js';
 
 export async function runAcpClient(
   config: Config,
@@ -24,7 +18,7 @@ export async function runAcpClient(
 
   const stream = acp.ndJsonStream(stdout, stdin);
   const connection = new acp.AgentSideConnection(
-    (connection) => new GeminiAgent(config, settings, argv, connection),
+    (connection) => new M31aAgent(config, settings, argv, connection),
     stream,
   );
 

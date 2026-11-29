@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * Resolves environment variables in a string.
  * Replaces $VAR_NAME, ${VAR_NAME}, and ${VAR_NAME:-DEFAULT_VALUE} with their corresponding
  * environment variable values. If the environment variable is not defined or is empty,

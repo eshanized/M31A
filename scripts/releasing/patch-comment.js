@@ -1,12 +1,6 @@
 #!/usr/bin/env node
 
 /**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * Script for commenting back to original PR with patch release results.
  * Used by the patch release workflow (step 3).
  */
@@ -76,7 +70,7 @@ async function main() {
   }
 
   const repo = {
-    owner: process.env.GITHUB_REPOSITORY_OWNER || 'google-gemini',
+    owner: process.env.GITHUB_REPOSITORY_OWNER || 'eshanized',
     repo: process.env.GITHUB_REPOSITORY_NAME || 'm31a',
   };
 

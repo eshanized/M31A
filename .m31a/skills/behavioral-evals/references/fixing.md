@@ -10,12 +10,12 @@ evaluation.
 1.  **Fetch Nightly Results**: Use the `gh` CLI to inspect the latest run from
     `evals-nightly.yml` if applicable.
     - _Example view URL_:
-      `https://github.com/m31a/M31A/actions/workflows/evals-nightly.yml`
+      `https://github.com/eshanized/M31A/actions/workflows/evals-nightly.yml`
 2.  **Isolate**: DO NOT push changes or start remote runs. Confine investigation
     to the local workspace.
 3.  **Read Logs**:
-    - Eval logs live in `evals/logs/<test_name>.log`.
-    - Enable verbose debugging via `export GEMINI_DEBUG_LOG_FILE="debug.log"`.
+    - Eval logs live in `tests/evals/logs/<test_name>.log`.
+    - Enable verbose debugging via `export M31A_DEBUG_LOG_FILE="debug.log"`.
 4.  **Diagnose**: Audit tool logs and telemetry. Note if due to setup/assert.
     - **Tip**: Proactively add custom logging/diagnostics to check hypotheses.
 
@@ -83,9 +83,9 @@ evaluation.
     triggering heavy test runs.
 3.  **Stability Limit**: Run the test **3 times** locally on key models (can use
     scripts to run in parallel for speed):
-    - **Gemini 3.0**
-    - **Gemini 3 Flash**
-    - **Gemini 2.5 Pro**
+    - **NVIDIA NIM nemotron**
+    - **NVIDIA NIM nemotron-flash**
+    - **NVIDIA NIM nemotron-pro**
 4.  **Flakiness Rule**: If it passes 2/3 times, it may be inherent noise
     difficult to improve without a structural split.
 

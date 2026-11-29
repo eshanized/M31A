@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * In-container half of the sandbox IDE bridge (see ./ideBridge.ts).
  *
  * The host-side launcher writes {@link IDE_BRIDGE_HELPER_SOURCE} into the

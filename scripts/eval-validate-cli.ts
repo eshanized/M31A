@@ -1,19 +1,13 @@
 #!/usr/bin/env tsx
 
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * @fileoverview CLI entry point for the eval validate command.
  *
  * Usage:
  *   npm run eval:validate
  *   npm run eval:validate -- --json
  *   npm run eval:validate -- --root /path/to/repo
- *   npm run eval:validate -- evals/some-file.eval.ts [--json]
+ *   npm run eval:validate -- tests/evals/some-file.eval.ts [--json]
  */
 
 import path from 'node:path';
@@ -58,7 +52,7 @@ async function main() {
   const inventory = await collectInventory(resolvedRoot);
 
   if (inventory.totalFiles === 0) {
-    console.error('No eval files found under evals/.');
+    console.error('No eval files found under tests/evals/.');
     process.exit(1);
   }
 

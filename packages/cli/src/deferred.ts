@@ -1,8 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
 import type { ArgumentsCamelCase, CommandModule } from 'yargs';
 import { coreEvents, ExitCodes, getAdminErrorMessage } from '@m31a/core';
 import { runExitCleanup } from './utils/cleanup.js';

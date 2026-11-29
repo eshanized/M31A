@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import * as path from 'node:path';
 import {
   SafetyCheckDecision,
@@ -72,7 +66,7 @@ export class AllowedPathChecker implements InProcessChecker {
       // Check for blocked segments case-insensitively
       let hasBlockedSegment = false;
       let isVscodePath = false;
-      let isGeminiPath = false;
+      let isM31aPath = false;
 
       for (const resolvedDir of resolvedAllowedDirs) {
         if (!this.isPathAllowed(resolvedPath, resolvedDir)) continue;
@@ -89,7 +83,7 @@ export class AllowedPathChecker implements InProcessChecker {
             isVscodePath = true;
           }
           if (clean === '.m31a' || M31A_SFN_REGEX.test(clean)) {
-            isGeminiPath = true;
+            isM31aPath = true;
           }
         }
       }
@@ -101,7 +95,7 @@ export class AllowedPathChecker implements InProcessChecker {
         };
       }
 
-      if (isGeminiPath) {
+      if (isM31aPath) {
         return {
           decision: SafetyCheckDecision.ASK_USER,
           reason: `Modifying .m31a configuration files requires explicit user confirmation.`,

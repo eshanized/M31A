@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { TestRig } from './test-helper.js';
 import { join, dirname } from 'node:path';
@@ -25,15 +19,15 @@ describe('mcp-resources-integration', () => {
     await rig.setup('mcp-list-resources-test', {
       settings: {
         model: {
-          name: 'gemini-3-flash-preview',
+          name: 'nvidia/nemotron-3-ultra-550b-a55b',
         },
       },
       fakeResponsesPath: join(__dirname, 'mcp-list-resources.responses'),
     });
 
     // Workaround for ProjectRegistry save issue
-    const userGeminiDir = join(rig.homeDir!, '.m31a');
-    fs.writeFileSync(join(userGeminiDir, 'projects.json'), '{"projects":{}}');
+    const userM31aDir = join(rig.homeDir!, '.m31a');
+    fs.writeFileSync(join(userM31aDir, 'projects.json'), '{"projects":{}}');
 
     // Add a dummy server to get setup done
     rig.addTestMcpServer('resource-server', {
@@ -94,15 +88,15 @@ await server.connect(transport);
     await rig.setup('mcp-read-resource-test', {
       settings: {
         model: {
-          name: 'gemini-3-flash-preview',
+          name: 'nvidia/nemotron-3-ultra-550b-a55b',
         },
       },
       fakeResponsesPath: join(__dirname, 'mcp-read-resource.responses'),
     });
 
     // Workaround for ProjectRegistry save issue
-    const userGeminiDir = join(rig.homeDir!, '.m31a');
-    fs.writeFileSync(join(userGeminiDir, 'projects.json'), '{"projects":{}}');
+    const userM31aDir = join(rig.homeDir!, '.m31a');
+    fs.writeFileSync(join(userM31aDir, 'projects.json'), '{"projects":{}}');
 
     // Add a dummy server to get setup done
     rig.addTestMcpServer('resource-server', {

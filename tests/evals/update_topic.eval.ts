@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, expect } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -229,7 +223,7 @@ export default app;
   /**
    * Regression test for a bug where update_topic was called multiple times in a
    * row. We have seen cases of this occurring in earlier versions of the update_topic
-   * system instruction, prior to https://github.com/m31a/M31A/pull/24640.
+   * system instruction, prior to https://github.com/eshanized/M31A/pull/24640.
    * This test demonstrated that there are cases where it can still occur and validates
    * the prompt change that improves the behavior.
    */

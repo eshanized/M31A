@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { HttpHeaders } from '@a2a-js/sdk/client';
 import type { A2AAuthProvider, A2AAuthProviderType } from './types.js';
 

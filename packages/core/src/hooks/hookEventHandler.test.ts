@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type {
   GenerateContentParameters,
   GenerateContentResponse,
@@ -57,7 +51,7 @@ describe('HookEventHandler', () => {
   beforeEach(() => {
     vi.resetAllMocks();
 
-    const mockGeminiClient = {
+    const mockM31aClient = {
       getChatRecordingService: vi.fn().mockReturnValue({
         getConversationFilePath: vi
           .fn()
@@ -69,8 +63,8 @@ describe('HookEventHandler', () => {
       get config() {
         return this;
       },
-      m31aClient: mockGeminiClient,
-      getM31aClient: vi.fn().mockReturnValue(mockGeminiClient),
+      m31aClient: mockM31aClient,
+      getM31aClient: vi.fn().mockReturnValue(mockM31aClient),
       getSessionId: vi.fn().mockReturnValue('test-session'),
       getWorkingDir: vi.fn().mockReturnValue('/test/project'),
     } as unknown as Config;

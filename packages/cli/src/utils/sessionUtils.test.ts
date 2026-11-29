@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
   SessionSelector,
@@ -817,15 +811,15 @@ describe('SessionSelector', () => {
   });
 
   it('should list session with gemini message even without user message', async () => {
-    const sessionIdGeminiOnly = randomUUID();
+    const sessionIdM31aOnly = randomUUID();
 
     // Create test session files
     const chatsDir = path.join(tmpDir, 'chats');
     await fs.mkdir(chatsDir, { recursive: true });
 
     // Session with only gemini message - should be listed
-    const sessionGeminiOnly = {
-      sessionId: sessionIdGeminiOnly,
+    const sessionM31aOnly = {
+      sessionId: sessionIdM31aOnly,
       projectHash: 'test-hash',
       startTime: '2024-01-01T10:00:00.000Z',
       lastUpdated: '2024-01-01T10:30:00.000Z',
@@ -842,9 +836,9 @@ describe('SessionSelector', () => {
     await fs.writeFile(
       path.join(
         chatsDir,
-        `${SESSION_FILE_PREFIX}2024-01-01T10-00-${sessionIdGeminiOnly.slice(0, 8)}.json`,
+        `${SESSION_FILE_PREFIX}2024-01-01T10-00-${sessionIdM31aOnly.slice(0, 8)}.json`,
       ),
-      JSON.stringify(sessionGeminiOnly, null, 2),
+      JSON.stringify(sessionM31aOnly, null, 2),
     );
 
     const sessionSelector = new SessionSelector(storage);
@@ -852,7 +846,7 @@ describe('SessionSelector', () => {
 
     // Should list the session with gemini message
     expect(sessions.length).toBe(1);
-    expect(sessions[0].id).toBe(sessionIdGeminiOnly);
+    expect(sessions[0].id).toBe(sessionIdM31aOnly);
   });
 
   it('should not list sessions marked as subagent', async () => {

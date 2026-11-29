@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * @fileoverview Browser agent invocation that handles async tool setup.
  *
  * Unlike regular LocalSubagentInvocation, this invocation:

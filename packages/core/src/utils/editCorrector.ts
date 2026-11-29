@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { Content } from '@m31a/genai';
 import type { BaseLlmClient } from '../core/baseLlmClient.js';
 import { promptIdContext } from './promptIdContext.js';
@@ -46,7 +40,7 @@ export async function ensureCorrectFileContent(
     return content;
   }
 
-  const unescapedContent = unescapeStringForGeminiBug(content);
+  const unescapedContent = unescapeStringForM31aBug(content);
   if (unescapedContent === content) {
     fileContentCorrectionCache.set(content, content);
     return content;
@@ -137,7 +131,7 @@ Return ONLY the corrected string in the specified JSON format with the key 'corr
 /**
  * Unescapes a string that might have been overly escaped by an LLM.
  */
-export function unescapeStringForGeminiBug(inputString: string): string {
+export function unescapeStringForM31aBug(inputString: string): string {
   // Regex explanation:
   // \\ : Matches exactly one literal backslash character.
   // (n|t|r|'|"|`|\\|\n) : This is a capturing group. It matches one of the following:

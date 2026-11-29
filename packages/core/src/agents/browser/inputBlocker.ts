@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * @fileoverview Input blocker utility for browser agent.
  *
  * Injects a transparent overlay that captures all user input events

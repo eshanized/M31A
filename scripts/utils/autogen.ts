@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import prettier from 'prettier';
 
 export async function formatWithPrettier(content: string, filePath: string) {

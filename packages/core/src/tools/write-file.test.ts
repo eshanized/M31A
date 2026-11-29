@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import {
   describe,
   it,
@@ -56,7 +50,7 @@ vi.mock('../ide/ide-client.js', () => ({
     getInstance: vi.fn(),
   },
 }));
-let mockGeminiClientInstance: Mocked<M31aClient>;
+let mockM31aClientInstance: Mocked<M31aClient>;
 let mockBaseLlmClientInstance: Mocked<BaseLlmClient>;
 let mockConfig: Config;
 const mockEnsureCorrectFileContent = vi.fn<typeof ensureCorrectFileContent>();
@@ -98,7 +92,7 @@ const mockConfigInternal = {
   getUserAgent: () => 'test-agent',
   getUserMemory: () => '',
   setUserMemory: vi.fn(),
-  getGeminiMdFileCount: () => 0,
+  getM31aMdFileCount: () => 0,
   setM31aMdFileCount: vi.fn(),
   getToolRegistry: () =>
     ({
@@ -181,10 +175,10 @@ describe('WriteFileTool', () => {
     } as unknown as Config;
 
     // Setup M31aClient mock
-    mockGeminiClientInstance = new (vi.mocked(M31aClient))(
+    mockM31aClientInstance = new (vi.mocked(M31aClient))(
       mockConfig,
     ) as Mocked<M31aClient>;
-    vi.mocked(M31aClient).mockImplementation(() => mockGeminiClientInstance);
+    vi.mocked(M31aClient).mockImplementation(() => mockM31aClientInstance);
 
     // Setup BaseLlmClient mock
     mockBaseLlmClientInstance = {
@@ -196,7 +190,7 @@ describe('WriteFileTool', () => {
     );
 
     // Now that mock instances are initialized, set the mock implementations for config getters
-    mockConfigInternal.getM31aClient.mockReturnValue(mockGeminiClientInstance);
+    mockConfigInternal.getM31aClient.mockReturnValue(mockM31aClientInstance);
     mockConfigInternal.getBaseLlmClient.mockReturnValue(
       mockBaseLlmClientInstance,
     );
@@ -373,7 +367,7 @@ describe('WriteFileTool', () => {
       const proposedContent = 'Proposed new content.';
       const abortSignal = new AbortController().signal;
 
-      const mockGemini3Config = {
+      const mockM31a3Config = {
         // eslint-disable-next-line @typescript-eslint/no-misused-spread
         ...mockConfig,
         getActiveModel: () => 'gemini-3.0-pro',
@@ -382,7 +376,7 @@ describe('WriteFileTool', () => {
       mockEnsureCorrectFileContent.mockResolvedValue('Corrected new content.');
 
       await getCorrectedFileContent(
-        mockGemini3Config,
+        mockM31a3Config,
         filePath,
         proposedContent,
         abortSignal,
@@ -402,7 +396,7 @@ describe('WriteFileTool', () => {
       const proposedContent = 'const str = "line1\\nline2";';
       const abortSignal = new AbortController().signal;
 
-      const mockGemini3FlashConfig = {
+      const mockM31a3FlashConfig = {
         // eslint-disable-next-line @typescript-eslint/no-misused-spread
         ...mockConfig,
         getActiveModel: () => 'gemini-3-flash',
@@ -416,7 +410,7 @@ describe('WriteFileTool', () => {
       mockEnsureCorrectFileContent.mockResolvedValue(proposedContent);
 
       await getCorrectedFileContent(
-        mockGemini3FlashConfig,
+        mockM31a3FlashConfig,
         filePath,
         proposedContent,
         abortSignal,

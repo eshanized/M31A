@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { SettingScope, LoadedSettings } from '../config/settings.js';
 import {
   type FeatureActionResult,

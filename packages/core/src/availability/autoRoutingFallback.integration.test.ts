@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { BaseLlmClient } from '../core/baseLlmClient.js';
 import { FakeContentGenerator } from '../core/fakeContentGenerator.js';
@@ -74,7 +68,7 @@ describe('Auto Routing Fallback Integration', () => {
   beforeEach(() => {
     activeTestMode = 'default';
     vi.useFakeTimers();
-    vi.spyOn(modelsModule, 'isGemini3Model').mockImplementation(
+    vi.spyOn(modelsModule, 'isM31a3Model').mockImplementation(
       (model) =>
         model === TEST_PRO_MODEL ||
         model === TEST_MANUAL_PRO_MODEL ||

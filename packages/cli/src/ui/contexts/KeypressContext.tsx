@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { debugLogger, type Config } from '@m31a/core';
 import { useStdin } from 'ink';
 import { MultiMap } from 'mnemonist';

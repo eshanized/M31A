@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, expect } from 'vitest';
 import { ApprovalMode, isRecord } from '@m31a/core';
 import { appEvalTest, type AppEvalCase } from './app-test-helper.js';
@@ -109,7 +103,7 @@ describe('ask_user', () => {
   // Regression test for issue #20177: Ensure the agent does not use \`ask_user\` to
   // confirm shell commands. Fixed via prompt refinements and tool definition
   // updates to clarify that shell command confirmation is handled by the UI.
-  // See fix: https://github.com/m31a/M31A/pull/20504
+  // See fix: https://github.com/eshanized/M31A/pull/20504
   askUserEvalTest('USUALLY_PASSES', {
     suiteName: 'default',
     suiteType: 'behavioral',

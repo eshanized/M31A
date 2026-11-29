@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { useState, useEffect, useRef } from 'react';
 import type { TextBuffer } from '../components/shared/text-buffer.js';
 import type { GenericListItem } from '../components/shared/SearchableList.js';

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import {
   loadJitSubdirectoryMemory,
   concatenateInstructions,
@@ -11,9 +5,9 @@ import {
   getUserProjectMemoryPaths,
   getExtensionMemoryPaths,
   getEnvironmentMemoryPaths,
-  readGeminiMdFiles,
+  readM31aMdFiles,
   categorizeAndConcatenate,
-  type GeminiFileContent,
+  type M31aFileContent,
   deduplicatePathsByFileIdentity,
 } from '../utils/memoryDiscovery.js';
 import type { Config } from '../config/config.js';
@@ -83,7 +77,7 @@ export class MemoryContextManager {
     const { paths: allPaths, identityMap: pathIdentityMap } =
       await deduplicatePathsByFileIdentity(allPathsStringDeduped);
 
-    const allContents = await readGeminiMdFiles(
+    const allContents = await readM31aMdFiles(
       allPaths,
       this.config.getImportFormat(),
       this.config.getMemoryBoundaryMarkers(),
@@ -112,7 +106,7 @@ export class MemoryContextManager {
       project: string[];
       userProjectMemory: string[];
     },
-    contentsMap: Map<string, GeminiFileContent>,
+    contentsMap: Map<string, M31aFileContent>,
   ) {
     const hierarchicalMemory = categorizeAndConcatenate(paths, contentsMap);
 

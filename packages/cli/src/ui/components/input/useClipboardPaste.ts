@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import * as path from 'node:path';
 import { useCallback } from 'react';
 import clipboardy from 'clipboardy';

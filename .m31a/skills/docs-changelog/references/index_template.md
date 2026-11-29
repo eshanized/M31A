@@ -5,6 +5,6 @@
 <!-- Example entry, multiple entries per highlights
   - **Highlighted Feature:** We've added a new highlighted feature to help
   you generate prompt suggestions
-  ([#nnnnn](https://github.com/m31a/M31A/pull/nnnnn) by
+  ([#nnnnn](https://github.com/eshanized/M31A/pull/nnnnn) by
   @author).
 -->

@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * @fileoverview Executes a high-signal regression check for behavioral evaluations.
  *
  * This script runs a targeted set of stable tests in an optimistic first pass.
@@ -26,17 +20,17 @@ import { escapeRegex } from './eval_utils.js';
 function runTests(files, pattern, model) {
   const outputDir = path.resolve(
     process.cwd(),
-    `evals/logs/pr-run-${Date.now()}`,
+    `tests/evals/logs/pr-run-${Date.now()}`,
   );
   fs.mkdirSync(outputDir, { recursive: true });
 
-  const filesToRun = files || 'evals/';
+  const filesToRun = files || 'tests/evals/';
   console.log(
     `🚀 Running tests in ${filesToRun} with pattern: ${pattern?.slice(0, 100)}...`,
   );
 
   try {
-    const cmd = `npx vitest run --config evals/vitest.config.ts ${filesToRun} -t "${pattern}" --reporter=json --reporter=default --outputFile="${path.join(outputDir, 'report.json')}"`;
+    const cmd = `npx vitest run --config tests/evals/vitest.config.ts ${filesToRun} -t "${pattern}" --reporter=json --reporter=default --outputFile="${path.join(outputDir, 'report.json')}"`;
     execSync(cmd, {
       stdio: 'inherit',
       env: { ...process.env, RUN_EVALS: '1', M31A_MODEL: model },
@@ -100,16 +94,16 @@ function parseArgs() {
     process.exit(1);
   }
 
-  let manualFiles = 'evals/';
+  let manualFiles = 'tests/evals/';
   try {
     const grepResult = execSync(
-      `grep -l ${quote([manualPattern])} evals/*.eval.ts`,
+      `grep -l ${quote([manualPattern])} tests/evals/*.eval.ts`,
       { encoding: 'utf-8' },
     );
     manualFiles = grepResult.split('\n').filter(Boolean).join(' ');
   } catch {
     // Grep returns exit code 1 if no files match the pattern.
-    // In this case, we fall back to scanning all files in the evals/ directory.
+    // In this case, we fall back to scanning all files in the tests/evals/ directory.
   }
 
   return {
@@ -273,10 +267,10 @@ async function processResults(firstPass, pattern, model, files) {
 function saveResults(results) {
   const finalReport = { timestamp: new Date().toISOString(), results };
   fs.writeFileSync(
-    'evals/logs/pr_final_report.json',
+    'tests/evals/logs/pr_final_report.json',
     JSON.stringify(finalReport, null, 2),
   );
-  console.log('\nFinal report saved to evals/logs/pr_final_report.json');
+  console.log('\nFinal report saved to tests/evals/logs/pr_final_report.json');
 }
 
 async function main() {

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, beforeAll, afterAll } from 'vitest';
 import { TestRig, PerfTestHarness, type PerfSnapshot } from '@m31a/test-utils';
 import { join, dirname } from 'node:path';
@@ -54,7 +48,7 @@ describe('CPU Performance Tests', () => {
           await rig.run({
             args: ['hello'],
             timeout: 120000,
-            env: { GEMINI_API_KEY: 'fake-perf-test-key' },
+            env: { NVIDIA_API_KEY: 'fake-perf-test-key' },
           });
         });
       } finally {
@@ -83,7 +77,7 @@ describe('CPU Performance Tests', () => {
         await rig.run({
           args: ['hello'],
           timeout: 120000,
-          env: { GEMINI_API_KEY: 'fake-perf-test-key' },
+          env: { NVIDIA_API_KEY: 'fake-perf-test-key' },
         });
 
         // Now measure CPU during idle period in the test process
@@ -118,7 +112,7 @@ describe('CPU Performance Tests', () => {
             await rig.run({
               args: ['嗨'],
               timeout: 120000,
-              env: { GEMINI_API_KEY: 'fake-perf-test-key' },
+              env: { NVIDIA_API_KEY: 'fake-perf-test-key' },
             });
           });
         } finally {
@@ -173,7 +167,7 @@ describe('CPU Performance Tests', () => {
           await rig.run({
             args: ['hello'],
             timeout: 120000,
-            env: { GEMINI_API_KEY: 'fake-perf-test-key' },
+            env: { NVIDIA_API_KEY: 'fake-perf-test-key' },
           });
         });
       } finally {
@@ -205,10 +199,10 @@ describe('CPU Performance Tests', () => {
                 args: ['Generate 1M lines of output'],
                 timeout: 120000,
                 env: {
-                  GEMINI_API_KEY: 'fake-perf-test-key',
-                  GEMINI_TELEMETRY_ENABLED: 'true',
-                  GEMINI_MEMORY_MONITOR_INTERVAL: '500',
-                  GEMINI_EVENT_LOOP_MONITOR_ENABLED: 'true',
+                  NVIDIA_API_KEY: 'fake-perf-test-key',
+                  M31A_TELEMETRY_ENABLED: 'true',
+                  M31A_MEMORY_MONITOR_INTERVAL: '500',
+                  M31A_EVENT_LOOP_MONITOR_ENABLED: 'true',
                   DEBUG: 'true',
                 },
               });
@@ -324,13 +318,13 @@ describe('CPU Performance Tests', () => {
         fakeResponsesPath: join(__dirname, 'perf.long-chat.responses'),
       });
 
-      const geminiDir = join(rig.homeDir!, '.m31a');
-      const projectTempDir = join(geminiDir, 'tmp', identifier);
+      const m31aDir = join(rig.homeDir!, '.m31a');
+      const projectTempDir = join(m31aDir, 'tmp', identifier);
       const targetChatsDir = join(projectTempDir, 'chats');
 
       mkdirSync(targetChatsDir, { recursive: true });
       writeFileSync(
-        join(geminiDir, 'projects.json'),
+        join(m31aDir, 'projects.json'),
         JSON.stringify({
           projects: { [rig.testDir!]: identifier },
         }),
@@ -356,10 +350,10 @@ describe('CPU Performance Tests', () => {
               const run = await rig.runInteractive({
                 args: ['--resume', 'latest'],
                 env: {
-                  GEMINI_API_KEY: 'fake-perf-test-key',
-                  GEMINI_TELEMETRY_ENABLED: 'true',
-                  GEMINI_MEMORY_MONITOR_INTERVAL: '500',
-                  GEMINI_EVENT_LOOP_MONITOR_ENABLED: 'true',
+                  NVIDIA_API_KEY: 'fake-perf-test-key',
+                  M31A_TELEMETRY_ENABLED: 'true',
+                  M31A_MEMORY_MONITOR_INTERVAL: '500',
+                  M31A_EVENT_LOOP_MONITOR_ENABLED: 'true',
                   DEBUG: 'true',
                 },
               });
@@ -384,10 +378,10 @@ describe('CPU Performance Tests', () => {
           const run = await rig.runInteractive({
             args: ['--resume', 'latest'],
             env: {
-              GEMINI_API_KEY: 'fake-perf-test-key',
-              GEMINI_TELEMETRY_ENABLED: 'true',
-              GEMINI_MEMORY_MONITOR_INTERVAL: '500',
-              GEMINI_EVENT_LOOP_MONITOR_ENABLED: 'true',
+              NVIDIA_API_KEY: 'fake-perf-test-key',
+              M31A_TELEMETRY_ENABLED: 'true',
+              M31A_MEMORY_MONITOR_INTERVAL: '500',
+              M31A_EVENT_LOOP_MONITOR_ENABLED: 'true',
               DEBUG: 'true',
             },
           });
@@ -421,10 +415,10 @@ describe('CPU Performance Tests', () => {
           const run = await rig.runInteractive({
             args: ['--resume', 'latest'],
             env: {
-              GEMINI_API_KEY: 'fake-perf-test-key',
-              GEMINI_TELEMETRY_ENABLED: 'true',
-              GEMINI_MEMORY_MONITOR_INTERVAL: '500',
-              GEMINI_EVENT_LOOP_MONITOR_ENABLED: 'true',
+              NVIDIA_API_KEY: 'fake-perf-test-key',
+              M31A_TELEMETRY_ENABLED: 'true',
+              M31A_MEMORY_MONITOR_INTERVAL: '500',
+              M31A_EVENT_LOOP_MONITOR_ENABLED: 'true',
               DEBUG: 'true',
             },
           });
@@ -468,10 +462,10 @@ describe('CPU Performance Tests', () => {
           const run = await rig.runInteractive({
             args: ['--resume', 'latest'],
             env: {
-              GEMINI_API_KEY: 'fake-perf-test-key',
-              GEMINI_TELEMETRY_ENABLED: 'true',
-              GEMINI_MEMORY_MONITOR_INTERVAL: '500',
-              GEMINI_EVENT_LOOP_MONITOR_ENABLED: 'true',
+              NVIDIA_API_KEY: 'fake-perf-test-key',
+              M31A_TELEMETRY_ENABLED: 'true',
+              M31A_MEMORY_MONITOR_INTERVAL: '500',
+              M31A_EVENT_LOOP_MONITOR_ENABLED: 'true',
               DEBUG: 'true',
             },
           });
@@ -569,10 +563,10 @@ describe('CPU Performance Tests', () => {
           const run = await rig.runInteractive({
             args: ['--resume', 'latest'],
             env: {
-              GEMINI_API_KEY: 'fake-perf-test-key',
-              GEMINI_TELEMETRY_ENABLED: 'true',
-              GEMINI_MEMORY_MONITOR_INTERVAL: '500',
-              GEMINI_EVENT_LOOP_MONITOR_ENABLED: 'true',
+              NVIDIA_API_KEY: 'fake-perf-test-key',
+              M31A_TELEMETRY_ENABLED: 'true',
+              M31A_MEMORY_MONITOR_INTERVAL: '500',
+              M31A_EVENT_LOOP_MONITOR_ENABLED: 'true',
               DEBUG: 'true',
             },
           });

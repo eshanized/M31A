@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { isDevelopment } from '../../utils/installationInfo.js';
 import { CommandKind, type SlashCommand } from './types.js';
 

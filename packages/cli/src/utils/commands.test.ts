@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect } from 'vitest';
 import { parseSlashCommand } from './commands.js';
 import { CommandKind, type SlashCommand } from '../ui/commands/types.js';

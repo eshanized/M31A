@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { vi } from 'vitest';
 import { act } from 'react';
 import stripAnsi from 'strip-ansi';
@@ -180,12 +174,12 @@ export class AppRig {
     activeRigs.set(this.sessionId, this);
 
     // Pre-create the persistent state file to bypass the terminal setup prompt
-    const geminiDir = path.join(this.testDir, '.m31a');
-    if (!fs.existsSync(geminiDir)) {
-      fs.mkdirSync(geminiDir, { recursive: true });
+    const m31aDir = path.join(this.testDir, '.m31a');
+    if (!fs.existsSync(m31aDir)) {
+      fs.mkdirSync(m31aDir, { recursive: true });
     }
     fs.writeFileSync(
-      path.join(geminiDir, 'state.json'),
+      path.join(m31aDir, 'state.json'),
       JSON.stringify({ terminalSetupPromptShown: true }),
     );
   }
@@ -398,7 +392,7 @@ export class AppRig {
         tc.status === CoreToolCallStatus.Cancelled
       ) {
         return !(tc as TrackedCompletedToolCall | TrackedCancelledToolCall)
-          .responseSubmittedToGemini;
+          .responseSubmittedToM31a;
       }
       return false;
     });

@@ -1,11 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import fs from 'node:fs';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
@@ -147,7 +141,7 @@ function fetchHistoricalData() {
 function generateMarkdown(currentStatsByModel, history) {
   console.log('### Evals Nightly Summary\n');
   console.log(
-    'See [evals/README.md](https://github.com/m31a/M31A/tree/main/evals) for more details.\n',
+    'See [evals/README.md](https://github.com/eshanized/M31A/tree/main/tests/evals) for more details.\n',
   );
 
   // Reverse history to show oldest first
@@ -208,7 +202,7 @@ function generateMarkdown(currentStatsByModel, history) {
     }
 
     for (const name of Array.from(allTestNames).sort()) {
-      const searchUrl = `https://github.com/search?q=repo%3Agoogle-gemini%2Fm31a%20%22${encodeURIComponent(name)}%22&type=code`;
+      const searchUrl = `https://github.com/search?q=repo%3Aeshanized%2Fm31a%20%22${encodeURIComponent(name)}%22&type=code`;
       let row = `| [${name}](${searchUrl}) |`;
 
       // History

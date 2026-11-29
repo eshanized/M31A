@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import os from 'node:os';
 import path from 'node:path';
@@ -309,16 +303,16 @@ describe('sandboxUtils', () => {
 
     it('should resolve symlinks to detect sensitive targets', () => {
       const homeDir = path.resolve('/home/testuser');
-      const symlinkGemini = path.resolve('/var/symlink_to_gemini');
+      const symlinkM31a = path.resolve('/var/symlink_to_m31a');
       const symlinkHome = path.resolve('/var/symlink_to_home');
 
       vi.mocked(os.homedir).mockReturnValue(homeDir);
       vi.mocked(resolveToRealPath).mockImplementation((p: string) => {
         const resolvedP = path.resolve(p);
         if (
-          resolvedP === symlinkGemini ||
+          resolvedP === symlinkM31a ||
           (os.platform() === 'win32' &&
-            resolvedP.toLowerCase() === symlinkGemini.toLowerCase())
+            resolvedP.toLowerCase() === symlinkM31a.toLowerCase())
         ) {
           return path.join(homeDir, '.m31a');
         }
@@ -332,7 +326,7 @@ describe('sandboxUtils', () => {
         return resolvedP;
       });
 
-      expect(isSensitiveHostPath(symlinkGemini)).toBe(true);
+      expect(isSensitiveHostPath(symlinkM31a)).toBe(true);
       expect(isSensitiveHostPath(symlinkHome)).toBe(true);
     });
 
@@ -520,7 +514,7 @@ describe('sandboxUtils', () => {
           discoveryCommand: '/bin/sh',
         },
         apiKey: 'secret-api-key',
-        geminiApiKey: 'secret-gemini-key',
+        m31aApiKey: 'secret-gemini-key',
         googleApiKey: 'secret-google-key',
         customConfig: {
           nestedKey: 'safe-value',
@@ -531,7 +525,7 @@ describe('sandboxUtils', () => {
 
       expect(sanitized['hooks']).toBeUndefined();
       expect(sanitized['apiKey']).toBeUndefined();
-      expect(sanitized['geminiApiKey']).toBeUndefined();
+      expect(sanitized['m31aApiKey']).toBeUndefined();
       expect(sanitized['googleApiKey']).toBeUndefined();
 
       const tools = sanitized['tools'] as Record<string, unknown>;

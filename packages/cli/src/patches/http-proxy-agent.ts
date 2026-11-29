@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 /* eslint-disable @typescript-eslint/no-unsafe-type-assertion */
 /* eslint-disable import/no-relative-packages */
 /* eslint-disable @typescript-eslint/no-unsafe-return */

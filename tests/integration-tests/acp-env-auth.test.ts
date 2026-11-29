@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { TestRig } from './test-helper.js';
 import { spawn, ChildProcess } from 'node:child_process';
@@ -153,7 +147,7 @@ describe.skip('ACP Environment and Auth', () => {
         }),
       ).rejects.toMatchObject({
         message: expect.stringContaining(
-          'Gemini API key is missing or not configured.',
+          'M31A API key is missing or not configured.',
         ),
       });
 

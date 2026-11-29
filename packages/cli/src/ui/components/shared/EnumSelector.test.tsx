@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { renderWithProviders } from '../../../test-utils/render.js';
 import { EnumSelector } from './EnumSelector.js';
 import type { SettingEnumOption } from '../../../config/settingsSchema.js';

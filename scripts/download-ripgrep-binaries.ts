@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * @fileoverview This script downloads pre-built ripgrep binaries for all supported
  * architectures and platforms. These binaries are checked into the repository
  * under packages/core/vendor/ripgrep.

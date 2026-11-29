@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import path from 'node:path';
 import picomatch from 'picomatch';
 import { loadIgnoreRules, type Ignore } from './ignore.js';

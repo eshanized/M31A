@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * @fileoverview Supersedes stale `take_snapshot` outputs in the browser
  * subagent's conversation history. Each snapshot contains the full
  * accessibility tree and is only meaningful as the "current" page state;

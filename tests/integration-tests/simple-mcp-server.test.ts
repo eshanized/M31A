@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * This test verifies MCP (Model Context Protocol) server integration.
  * It uses a minimal MCP server implementation that doesn't require
  * external dependencies, making it compatible with Docker sandbox mode.
@@ -23,12 +17,6 @@ import { writeFileSync } from 'node:fs';
 // Create a minimal MCP server that doesn't require external dependencies
 // This implements the MCP protocol directly using Node.js built-ins
 const serverScript = `#!/usr/bin/env node
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 const readline = require('readline');
 const fs = require('fs');
 

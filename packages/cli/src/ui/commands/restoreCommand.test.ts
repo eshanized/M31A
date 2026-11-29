@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
@@ -19,15 +13,15 @@ describe('restoreCommand', () => {
   let mockGitService: GitService;
   let mockSetHistory: ReturnType<typeof vi.fn>;
   let testRootDir: string;
-  let geminiTempDir: string;
+  let m31aTempDir: string;
   let checkpointsDir: string;
 
   beforeEach(async () => {
     testRootDir = await fs.mkdtemp(
       path.join(os.tmpdir(), 'restore-command-test-'),
     );
-    geminiTempDir = path.join(testRootDir, M31A_DIR);
-    checkpointsDir = path.join(geminiTempDir, 'checkpoints');
+    m31aTempDir = path.join(testRootDir, M31A_DIR);
+    checkpointsDir = path.join(m31aTempDir, 'checkpoints');
     // The command itself creates this, but for tests it's easier to have it ready.
     // Some tests might remove it to test error paths.
     await fs.mkdir(checkpointsDir, { recursive: true });
@@ -41,7 +35,7 @@ describe('restoreCommand', () => {
       getCheckpointingEnabled: vi.fn().mockReturnValue(true),
       storage: {
         getProjectTempCheckpointsDir: vi.fn().mockReturnValue(checkpointsDir),
-        getProjectTempDir: vi.fn().mockReturnValue(geminiTempDir),
+        getProjectTempDir: vi.fn().mockReturnValue(m31aTempDir),
       },
       m31aClient: {
         setHistory: mockSetHistory,

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { IdeInfo } from '@m31a/core';
 import { Box, Text } from 'ink';
 import {

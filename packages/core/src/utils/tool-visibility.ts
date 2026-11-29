@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { ApprovalMode } from '../policy/types.js';
 import { CoreToolCallStatus, type ToolCall } from '../scheduler/types.js';
 import {

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 import { TestRig, InteractiveRun, skipFlaky } from './test-helper.js';
 import * as fs from 'node:fs';
@@ -21,7 +15,7 @@ import * as pty from '@lydell/node-pty';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const BUNDLE_PATH = join(__dirname, '..', 'bundle/m31a.js');
+const BUNDLE_PATH = join(__dirname, '..', '..', 'bundle/m31a.js');
 
 const extension = `{
   "name": "test-symlink-extension",

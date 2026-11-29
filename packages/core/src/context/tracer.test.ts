@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { ContextTracer } from './tracer.js';
 import * as fs from 'node:fs/promises';

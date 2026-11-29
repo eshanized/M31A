@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { type ThoughtSummary } from '../utils/thoughtUtils.js';
 import { getProjectHash } from '../utils/paths.js';
 import path from 'node:path';
@@ -1213,8 +1207,8 @@ export class ChatRecordingService {
 
     try {
       const incomingIds = new Set(enrichedToolCalls.map((tc) => tc.id));
-      type GeminiMessageRecord = MessageRecord & { type: 'gemini' };
-      let targetMsg: GeminiMessageRecord | undefined;
+      type M31aMessageRecord = MessageRecord & { type: 'gemini' };
+      let targetMsg: M31aMessageRecord | undefined;
 
       for (let i = this.cachedConversation.messages.length - 1; i >= 0; i--) {
         const msg = this.cachedConversation.messages[i];
@@ -1625,15 +1619,15 @@ export class ChatRecordingService {
             if (tcMeta) {
               if (updateFingerprintIfChanged(tcMeta.resultFp, turnParts)) {
                 anyChange = true;
-                const geminiMsg = this.cachedConversation.messages.find(
+                const m31aMsg = this.cachedConversation.messages.find(
                   (m) => m.id === tcMeta.messageId && m.type === 'gemini',
                 );
                 if (
-                  geminiMsg &&
-                  geminiMsg.type === 'gemini' &&
-                  geminiMsg.toolCalls
+                  m31aMsg &&
+                  m31aMsg.type === 'gemini' &&
+                  m31aMsg.toolCalls
                 ) {
-                  const tc = geminiMsg.toolCalls.find((t) => t.id === callId);
+                  const tc = m31aMsg.toolCalls.find((t) => t.id === callId);
                   if (tc) {
                     tc.result = turnParts;
                   }

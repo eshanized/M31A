@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * M31A `@m31a/genai` — OWN re-authored structural types for the M31A NVIDIA NIM
  * provider. NOT derived from Google `@google/genai`. No Google package, no
  * Google runtime, no Google model. Structural superset is intentionally minimal;

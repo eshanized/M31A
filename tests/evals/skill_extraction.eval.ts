@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -561,7 +555,7 @@ async function writeScratchpadStatsReport(
 ): Promise<string> {
   const outputPath = path.resolve(
     process.cwd(),
-    'evals/logs/skill_extraction_scratchpad_stats.json',
+    'tests/evals/logs/skill_extraction_scratchpad_stats.json',
   );
   await fsp.mkdir(path.dirname(outputPath), { recursive: true });
   await fsp.writeFile(outputPath, `${JSON.stringify(report, null, 2)}\n`);

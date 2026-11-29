@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { AgentRegistry } from './registry.js';
 import { makeFakeConfig } from '../test-utils/config.js';
@@ -42,7 +36,7 @@ describe('AgentRegistry Acknowledgement', () => {
   let registry: AgentRegistry;
   let config: Config;
   let tempDir: string;
-  let originalGeminiCliHome: string | undefined;
+  let originalM31aCliHome: string | undefined;
   let ackService: AcknowledgedAgentsService;
 
   beforeEach(async () => {
@@ -50,7 +44,7 @@ describe('AgentRegistry Acknowledgement', () => {
     tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'm31a-test-'));
 
     // Override M31A_HOME to point to the temp directory
-    originalGeminiCliHome = process.env['M31A_HOME'];
+    originalM31aCliHome = process.env['M31A_HOME'];
     process.env['M31A_HOME'] = tempDir;
 
     ackService = new AcknowledgedAgentsService();
@@ -93,8 +87,8 @@ describe('AgentRegistry Acknowledgement', () => {
     vi.restoreAllMocks();
 
     // Restore environment variable
-    if (originalGeminiCliHome) {
-      process.env['M31A_HOME'] = originalGeminiCliHome;
+    if (originalM31aCliHome) {
+      process.env['M31A_HOME'] = originalM31aCliHome;
     } else {
       delete process.env['M31A_HOME'];
     }

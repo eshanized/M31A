@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { rewindCommand } from './rewindCommand.js';
 import { createMockCommandContext } from '../../test-utils/mockCommandContext.js';
@@ -33,7 +27,7 @@ const mockResetAvailability = vi.fn();
 const mockSetActiveModel = vi.fn();
 const mockGetModel = vi
   .fn()
-  .mockReturnValue('gemini-3.1-pro-preview-customtools');
+  .mockReturnValue('nvidia/nemotron-3-ultra-550b-a55b-customtools');
 const mockSetInput = vi.fn();
 const mockRevertFileChanges = vi.fn();
 const mockGetProjectRoot = vi.fn().mockReturnValue('/mock/root');
@@ -157,7 +151,7 @@ describe('rewindCommand', () => {
       expect(mockClearCurrentSequenceModel).toHaveBeenCalled();
       expect(mockResetAvailability).toHaveBeenCalled();
       expect(mockSetActiveModel).toHaveBeenCalledWith(
-        'gemini-3.1-pro-preview-customtools',
+        'nvidia/nemotron-3-ultra-550b-a55b-customtools',
       );
       expect(mockResetContext).toHaveBeenCalled();
       expect(mockLoadHistory).toHaveBeenCalledWith(

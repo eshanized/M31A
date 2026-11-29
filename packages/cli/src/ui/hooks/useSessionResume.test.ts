@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { act } from 'react';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -25,12 +19,12 @@ import type { HistoryItemWithoutId } from '../types.js';
 
 describe('useSessionResume', () => {
   // Mock dependencies
-  const mockGeminiClient = {
+  const mockM31aClient = {
     resumeChat: vi.fn(),
   };
 
   const mockConfig = {
-    getM31aClient: vi.fn().mockReturnValue(mockGeminiClient),
+    getM31aClient: vi.fn().mockReturnValue(mockM31aClient),
   };
 
   const createMockHistoryManager = (): UseHistoryManagerReturn => ({
@@ -119,13 +113,13 @@ describe('useSessionResume', () => {
         true,
       );
       expect(mockRefreshStatic).toHaveBeenCalledTimes(1);
-      expect(mockGeminiClient.resumeChat).toHaveBeenCalledWith(
+      expect(mockM31aClient.resumeChat).toHaveBeenCalledWith(
         clientHistory,
         resumedData,
       );
     });
 
-    it('should not load history if Gemini client is not initialized', async () => {
+    it('should not load history if M31A client is not initialized', async () => {
       const { result } = await renderHook(() =>
         useSessionResume({
           ...getDefaultProps(),
@@ -160,7 +154,7 @@ describe('useSessionResume', () => {
 
       expect(mockHistoryManager.clearItems).not.toHaveBeenCalled();
       expect(mockHistoryManager.addItem).not.toHaveBeenCalled();
-      expect(mockGeminiClient.resumeChat).not.toHaveBeenCalled();
+      expect(mockM31aClient.resumeChat).not.toHaveBeenCalled();
     });
 
     it('should emit error and not mutate UI history or directories if getM31aClient returns undefined', async () => {
@@ -236,7 +230,7 @@ describe('useSessionResume', () => {
       expect(mockHistoryManager.clearItems).toHaveBeenCalled();
       expect(mockHistoryManager.addItem).not.toHaveBeenCalled();
       expect(mockRefreshStatic).toHaveBeenCalledTimes(1);
-      expect(mockGeminiClient.resumeChat).toHaveBeenCalledWith([], resumedData);
+      expect(mockM31aClient.resumeChat).toHaveBeenCalledWith([], resumedData);
     });
 
     it('should restore directories from resumed session data', async () => {
@@ -329,7 +323,7 @@ describe('useSessionResume', () => {
         getWorkspaceContext: vi.fn().mockReturnValue(mockWorkspaceContext),
       };
 
-      mockGeminiClient.resumeChat.mockRejectedValueOnce(
+      mockM31aClient.resumeChat.mockRejectedValueOnce(
         new Error('Failed to resume chat'),
       );
 
@@ -356,7 +350,7 @@ describe('useSessionResume', () => {
         await result.current.loadHistoryForResume([], [], resumedData);
       });
 
-      expect(mockGeminiClient.resumeChat).toHaveBeenCalled();
+      expect(mockM31aClient.resumeChat).toHaveBeenCalled();
       expect(mockHistoryManager.clearItems).not.toHaveBeenCalled();
       expect(mockHistoryManager.addItem).not.toHaveBeenCalled();
       expect(mockAddDirectories).not.toHaveBeenCalled();
@@ -376,7 +370,7 @@ describe('useSessionResume', () => {
         getWorkspaceContext: vi.fn().mockReturnValue(mockWorkspaceContext),
       };
 
-      mockGeminiClient.resumeChat.mockImplementationOnce(async () => {
+      mockM31aClient.resumeChat.mockImplementationOnce(async () => {
         callOrder.push('resumeChat');
       });
 
@@ -482,7 +476,7 @@ describe('useSessionResume', () => {
       const initialCallback = result.current.loadHistoryForResume;
 
       const newMockConfig = {
-        getM31aClient: vi.fn().mockReturnValue(mockGeminiClient),
+        getM31aClient: vi.fn().mockReturnValue(mockM31aClient),
       };
 
       rerender({ config: newMockConfig as unknown as Config });
@@ -497,10 +491,10 @@ describe('useSessionResume', () => {
 
       expect(mockHistoryManager.clearItems).not.toHaveBeenCalled();
       expect(mockHistoryManager.addItem).not.toHaveBeenCalled();
-      expect(mockGeminiClient.resumeChat).not.toHaveBeenCalled();
+      expect(mockM31aClient.resumeChat).not.toHaveBeenCalled();
     });
 
-    it('should not resume when Gemini client is not initialized', async () => {
+    it('should not resume when M31A client is not initialized', async () => {
       const conversation: ConversationRecord = {
         sessionId: 'auto-resume-123',
         projectHash: 'project-123',
@@ -529,7 +523,7 @@ describe('useSessionResume', () => {
 
       expect(mockHistoryManager.clearItems).not.toHaveBeenCalled();
       expect(mockHistoryManager.addItem).not.toHaveBeenCalled();
-      expect(mockGeminiClient.resumeChat).not.toHaveBeenCalled();
+      expect(mockM31aClient.resumeChat).not.toHaveBeenCalled();
     });
 
     it('should automatically resume session when resumedSessionData is provided', async () => {
@@ -584,7 +578,7 @@ describe('useSessionResume', () => {
         true,
       );
       expect(mockRefreshStatic).toHaveBeenCalledTimes(1);
-      expect(mockGeminiClient.resumeChat).toHaveBeenCalled();
+      expect(mockM31aClient.resumeChat).toHaveBeenCalled();
     });
 
     it('should only resume once even if props change', async () => {
@@ -677,12 +671,12 @@ describe('useSessionResume', () => {
       });
 
       await waitFor(() => {
-        expect(mockGeminiClient.resumeChat).toHaveBeenCalled();
+        expect(mockM31aClient.resumeChat).toHaveBeenCalled();
       });
 
       // Check that the client history was called with filtered messages
       // (slash commands should be filtered out)
-      const clientHistory = mockGeminiClient.resumeChat.mock.calls[0][0];
+      const clientHistory = mockM31aClient.resumeChat.mock.calls[0][0];
 
       // Should only have the non-slash-command message
       expect(clientHistory).toHaveLength(1);

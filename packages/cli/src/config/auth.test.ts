@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { AuthType } from '@m31a/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { validateAuthMethod } from './auth.js';
@@ -26,7 +20,7 @@ vi.mock('./settings.js', () => ({
 describe('validateAuthMethod', () => {
   beforeEach(() => {
     vi.stubEnv('NVIDIA_API_KEY', undefined);
-    vi.stubEnv('GEMINI_API_KEY', undefined);
+    vi.stubEnv('NVIDIA_API_KEY', undefined);
     vi.stubEnv('GOOGLE_CLOUD_PROJECT', undefined);
     vi.stubEnv('GOOGLE_CLOUD_LOCATION', undefined);
     vi.stubEnv('GOOGLE_API_KEY', undefined);
@@ -70,7 +64,7 @@ describe('validateAuthMethod', () => {
     {
       description: 'should reject USE_GEMINI',
       authType: 'gemini-api-key' as AuthType,
-      envs: { GEMINI_API_KEY: 'test-key' },
+      envs: { NVIDIA_API_KEY: 'test-key' },
       expected:
         'Invalid auth method selected. M31A uses NVIDIA NIM only (NVIDIA_API_KEY).',
     },

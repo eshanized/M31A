@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * Terminal setup utility for configuring Shift+Enter and Ctrl+Enter support.
  *
  * This module provides automatic detection and configuration of various terminal

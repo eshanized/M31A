@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * Integration tests for the browser agent.
  *
  * These tests verify the complete end-to-end flow from CLI prompt through

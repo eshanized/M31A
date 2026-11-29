@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { type AgentLoopContext, AuthType, getVersion } from '@m31a/core';
 import * as acp from '@agentclientprotocol/sdk';
 import { z } from 'zod';
@@ -13,7 +7,7 @@ import { getAcpErrorMessage } from './acpErrors.js';
 import { AcpSessionManager, type AuthDetails } from './acpSessionManager.js';
 import { hasMeta } from './acpUtils.js';
 
-export class GeminiAgent {
+export class M31aAgent {
   private apiKey: string | undefined;
   private baseUrl: string | undefined;
   private customHeaders: Record<string, string> | undefined;

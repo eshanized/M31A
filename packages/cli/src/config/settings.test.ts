@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 /// <reference types="vitest/globals" />
 
 // Mock 'os' first.
@@ -2315,7 +2309,7 @@ describe('Settings Loading and Merging', () => {
     }) {
       delete process.env['NVIDIA_API_KEY']; // reset
       delete process.env['TESTTEST']; // reset
-      const geminiEnvPath = path.resolve(
+      const m31aEnvPath = path.resolve(
         path.join(MOCK_WORKSPACE_DIR, M31A_DIR, '.env'),
       );
       const workspaceEnvPath = path.resolve(
@@ -2330,7 +2324,7 @@ describe('Settings Loading and Merging', () => {
         const normalizedP = path.resolve(p.toString());
         return [
           path.resolve(USER_SETTINGS_PATH),
-          geminiEnvPath,
+          m31aEnvPath,
           workspaceEnvPath,
         ].includes(normalizedP);
       });
@@ -2352,7 +2346,7 @@ describe('Settings Loading and Merging', () => {
           const normalizedP = path.resolve(p.toString());
           if (normalizedP === path.resolve(USER_SETTINGS_PATH))
             return JSON.stringify(userSettingsContent);
-          if (normalizedP === geminiEnvPath || normalizedP === workspaceEnvPath)
+          if (normalizedP === m31aEnvPath || normalizedP === workspaceEnvPath)
             return 'TESTTEST=1234\nNVIDIA_API_KEY=test-key';
           return '{}';
         },

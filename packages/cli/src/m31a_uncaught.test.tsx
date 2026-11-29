@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { setupUnhandledRejectionHandler } from './m31a.js';
 import { debugLogger } from '@m31a/core';
@@ -62,16 +56,16 @@ describe('setupUnhandledRejectionHandler - uncaughtException', () => {
     // Call setupUnhandledRejectionHandler to register the listeners under test
     setupUnhandledRejectionHandler();
 
-    // Retrieve the registered geminiListener directly and invoke it
+    // Retrieve the registered m31aListener directly and invoke it
     const listeners = process.listeners('uncaughtException');
-    const geminiListener = listeners.find(
+    const m31aListener = listeners.find(
       (l) =>
-        Object.getOwnPropertyDescriptor(l, 'geminiListener')?.value === true,
+        Object.getOwnPropertyDescriptor(l, 'm31aListener')?.value === true,
     );
-    expect(geminiListener).toBeDefined();
+    expect(m31aListener).toBeDefined();
 
     // Directly invoke the synchronous listener
-    (geminiListener as (error: unknown) => void)(abortError);
+    (m31aListener as (error: unknown) => void)(abortError);
 
     // Expect that the error was suppressed, so debugLogger.error was NOT called
     // and instead debugLogger.log was called with the suppression log message.
@@ -88,14 +82,14 @@ describe('setupUnhandledRejectionHandler - uncaughtException', () => {
     setupUnhandledRejectionHandler();
 
     const listeners = process.listeners('uncaughtException');
-    const geminiListener = listeners.find(
+    const m31aListener = listeners.find(
       (l) =>
-        Object.getOwnPropertyDescriptor(l, 'geminiListener')?.value === true,
+        Object.getOwnPropertyDescriptor(l, 'm31aListener')?.value === true,
     );
-    expect(geminiListener).toBeDefined();
+    expect(m31aListener).toBeDefined();
 
     const plainObjectError = { foo: 'bar', details: 123 };
-    (geminiListener as (error: unknown) => void)(plainObjectError);
+    (m31aListener as (error: unknown) => void)(plainObjectError);
 
     // Flush the microtask queue to allow the async cleanup to run
     await new Promise((resolve) => process.nextTick(resolve));
@@ -112,17 +106,17 @@ describe('setupUnhandledRejectionHandler - uncaughtException', () => {
     setupUnhandledRejectionHandler();
 
     const listeners = process.listeners('uncaughtException');
-    const geminiListener = listeners.find(
+    const m31aListener = listeners.find(
       (l) =>
-        Object.getOwnPropertyDescriptor(l, 'geminiListener')?.value === true,
+        Object.getOwnPropertyDescriptor(l, 'm31aListener')?.value === true,
     );
-    expect(geminiListener).toBeDefined();
+    expect(m31aListener).toBeDefined();
 
     // Create a circular reference object
     const circularObj: Record<string, unknown> = {};
     circularObj['self'] = circularObj;
 
-    (geminiListener as (error: unknown) => void)(circularObj);
+    (m31aListener as (error: unknown) => void)(circularObj);
 
     // Flush the microtask queue to allow the async cleanup to run
     await new Promise((resolve) => process.nextTick(resolve));

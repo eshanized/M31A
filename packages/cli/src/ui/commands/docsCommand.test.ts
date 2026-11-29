@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import open from 'open';
 import { docsCommand } from './docsCommand.js';

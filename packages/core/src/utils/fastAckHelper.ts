@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { LlmRole } from '../telemetry/llmRole.js';
 import type { BaseLlmClient } from '../core/baseLlmClient.js';
 import type { ModelConfigKey } from '../services/modelConfigService.js';

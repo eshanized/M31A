@@ -1,7 +1,7 @@
 #!/bin/bash
 # scripts/batch_triage.sh
 # Usage: ./scripts/batch_triage.sh [repository]
-# Example: ./scripts/batch_triage.sh google-gemini/maintainers-m31a
+# Example: ./scripts/batch_triage.sh eshanized/M31A-maintainers
 
 set -e
 set -o pipefail

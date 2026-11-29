@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { M31aDark } from './builtin/dark/m31a-dark.js';
 import { M31aLight } from './builtin/light/m31a-light.js';
 import { AyuDark } from './builtin/dark/ayu-dark.js';

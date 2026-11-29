@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { Resource } from '@modelcontextprotocol/sdk/types.js';
 
 const resourceKey = (serverName: string, uri: string): string =>

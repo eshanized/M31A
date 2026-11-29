@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,7 +18,7 @@ vi.mock('@m31a/test-utils', () => {
 });
 
 describe('evalTest reliability logic', () => {
-  const LOG_DIR = path.resolve(process.cwd(), 'evals/logs');
+  const LOG_DIR = path.resolve(process.cwd(), 'tests/evals/logs');
   const RELIABILITY_LOG = path.join(LOG_DIR, 'api-reliability.jsonl');
 
   beforeEach(() => {

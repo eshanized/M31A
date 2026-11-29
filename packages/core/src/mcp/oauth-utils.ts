@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import type { MCPOAuthConfig } from './oauth-provider.js';

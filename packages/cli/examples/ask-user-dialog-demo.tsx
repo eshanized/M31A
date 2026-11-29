@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { useState } from 'react';
 import { render, Box, Text } from 'ink';
 import { AskUserDialog } from '../src/ui/components/AskUserDialog.js';

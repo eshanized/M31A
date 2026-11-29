@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { render } from '../../test-utils/render.js';
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { ModelStatsDisplay } from './ModelStatsDisplay.js';
@@ -413,7 +407,7 @@ describe('<ModelStatsDisplay />', () => {
             },
             roles: {},
           },
-          'gemini-3-flash-preview': {
+          'nvidia/nemotron-3-ultra-550b-a55b': {
             api: { totalRequests: 20, totalErrors: 0, totalLatencyMs: 1000 },
             tokens: {
               input: 2000,
@@ -451,7 +445,7 @@ describe('<ModelStatsDisplay />', () => {
 
     const output = lastFrame();
     expect(output).toContain('gemini-3-pro-');
-    expect(output).toContain('gemini-3-flash-');
+    expect(output).toContain('nvidia/nemotron-3-ultr');
     expect(output).toMatchSnapshot();
     unmount();
   });

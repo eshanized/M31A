@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import {
   describe,
   it,
@@ -242,7 +236,7 @@ const mockedRunWithScopedAutoMemoryExtractionWriteAccess = vi.mocked(
   runWithScopedAutoMemoryExtractionWriteAccess,
 );
 
-const MockedGeminiChat = vi.mocked(M31aChat);
+const MockedM31aChat = vi.mocked(M31aChat);
 const mockedGetDirectoryContextString = vi.mocked(getDirectoryContextString);
 const mockedPromptIdContext = vi.mocked(promptIdContext);
 const mockedLogAgentStart = vi.mocked(logAgentStart);
@@ -455,7 +449,7 @@ describe('LocalAgentExecutor', () => {
       info: { compressionStatus: CompressionStatus.NOOP },
     });
 
-    MockedGeminiChat.mockImplementation(
+    MockedM31aChat.mockImplementation(
       () =>
         ({
           initialize: vi.fn(),
@@ -511,7 +505,7 @@ describe('LocalAgentExecutor', () => {
   describe('create (Initialization and Validation)', () => {
     it('should explicitly map execution context properties to prevent unintended propagation', async () => {
       const definition = createTestDefinition([LS_TOOL_NAME]);
-      const mockGeminiClient = {} as unknown as M31aClient;
+      const mockM31aClient = {} as unknown as M31aClient;
       const mockSandboxManager = {} as unknown as SandboxManager;
       const extendedContext = {
         config: mockConfig,
@@ -520,7 +514,7 @@ describe('LocalAgentExecutor', () => {
         promptRegistry: mockConfig.promptRegistry,
         resourceRegistry: mockConfig.resourceRegistry,
         messageBus: mockConfig.messageBus,
-        m31aClient: mockGeminiClient,
+        m31aClient: mockM31aClient,
         sandboxManager: mockSandboxManager,
         unintendedProperty: 'should not be here',
       } as unknown as AgentLoopContext;
@@ -541,7 +535,7 @@ describe('LocalAgentExecutor', () => {
 
       await executor.run({ goal: 'test' }, signal);
 
-      const chatConstructorArgs = MockedGeminiChat.mock.calls[0];
+      const chatConstructorArgs = MockedM31aChat.mock.calls[0];
       const executionContext = chatConstructorArgs[0];
 
       expect(executionContext).toBeDefined();
@@ -580,7 +574,7 @@ describe('LocalAgentExecutor', () => {
     it('should propagate parentSessionId from context when creating executionContext', async () => {
       const parentSessionId = 'top-level-session-id';
       const currentPromptId = 'subagent-a-id';
-      const mockGeminiClient = {} as unknown as M31aClient;
+      const mockM31aClient = {} as unknown as M31aClient;
       const mockSandboxManager = {} as unknown as SandboxManager;
       const mockMessageBus = {
         derive: () => ({}),
@@ -598,7 +592,7 @@ describe('LocalAgentExecutor', () => {
         toolRegistry: mockToolRegistry,
         promptRegistry: {} as unknown as PromptRegistry,
         resourceRegistry: {} as unknown as ResourceRegistry,
-        m31aClient: mockGeminiClient,
+        m31aClient: mockM31aClient,
         sandboxManager: mockSandboxManager,
         messageBus: mockMessageBus,
       } as unknown as AgentLoopContext;
@@ -617,7 +611,7 @@ describe('LocalAgentExecutor', () => {
       await executor.run({ goal: 'test' }, signal);
 
       const chatConstructorArgs =
-        MockedGeminiChat.mock.calls[MockedGeminiChat.mock.calls.length - 1];
+        MockedM31aChat.mock.calls[MockedM31aChat.mock.calls.length - 1];
       const executionContext = chatConstructorArgs[0];
 
       expect(executionContext.parentSessionId).toBe(parentSessionId);
@@ -626,7 +620,7 @@ describe('LocalAgentExecutor', () => {
 
     it('should fall back to promptId if parentSessionId is missing (top-level subagent)', async () => {
       const rootSessionId = 'root-session-id';
-      const mockGeminiClient = {} as unknown as M31aClient;
+      const mockM31aClient = {} as unknown as M31aClient;
       const mockSandboxManager = {} as unknown as SandboxManager;
       const mockMessageBus = {
         derive: () => ({}),
@@ -644,7 +638,7 @@ describe('LocalAgentExecutor', () => {
         toolRegistry: mockToolRegistry,
         promptRegistry: {} as unknown as PromptRegistry,
         resourceRegistry: {} as unknown as ResourceRegistry,
-        m31aClient: mockGeminiClient,
+        m31aClient: mockM31aClient,
         sandboxManager: mockSandboxManager,
         messageBus: mockMessageBus,
       } as unknown as AgentLoopContext;
@@ -663,7 +657,7 @@ describe('LocalAgentExecutor', () => {
       await executor.run({ goal: 'test' }, signal);
 
       const chatConstructorArgs =
-        MockedGeminiChat.mock.calls[MockedGeminiChat.mock.calls.length - 1];
+        MockedM31aChat.mock.calls[MockedM31aChat.mock.calls.length - 1];
       const executionContext = chatConstructorArgs[0];
 
       expect(executionContext.parentSessionId).toBe(rootSessionId);
@@ -756,7 +750,7 @@ describe('LocalAgentExecutor', () => {
       );
       await executor.run(inputs, signal);
 
-      const chatConstructorArgs = MockedGeminiChat.mock.calls[0];
+      const chatConstructorArgs = MockedM31aChat.mock.calls[0];
       const startHistory = chatConstructorArgs[3]; // history is the 4th arg
 
       expect(startHistory).toBeDefined();
@@ -1163,7 +1157,7 @@ describe('LocalAgentExecutor', () => {
       expect(mockSendMessageStream).toHaveBeenCalledTimes(2);
       expect(mockScheduleAgentTools).toHaveBeenCalledTimes(2);
 
-      const systemInstruction = MockedGeminiChat.mock.calls[0][1];
+      const systemInstruction = MockedM31aChat.mock.calls[0][1];
       expect(systemInstruction).toContain(
         `MUST call the \`${COMPLETE_TASK_TOOL_NAME}\` tool`,
       );
@@ -1176,7 +1170,7 @@ describe('LocalAgentExecutor', () => {
       const { modelConfigKey } = getMockMessageParams(0);
       expect(modelConfigKey.model).toBe(getModelConfigAlias(definition));
 
-      const chatConstructorArgs = MockedGeminiChat.mock.calls[0];
+      const chatConstructorArgs = MockedM31aChat.mock.calls[0];
       // tools are the 3rd argument (index 2), passed as [{ functionDeclarations: [...] }]
       const passedToolsArg = chatConstructorArgs[2] as Tool[];
       const sentTools = passedToolsArg[0].functionDeclarations;
@@ -1333,7 +1327,7 @@ describe('LocalAgentExecutor', () => {
       const { modelConfigKey } = getMockMessageParams(0);
       expect(modelConfigKey.model).toBe(getModelConfigAlias(definition));
 
-      const chatConstructorArgs = MockedGeminiChat.mock.calls[0];
+      const chatConstructorArgs = MockedM31aChat.mock.calls[0];
       const passedToolsArg = chatConstructorArgs[2] as Tool[];
       const sentTools = passedToolsArg[0].functionDeclarations;
       expect(sentTools).toBeDefined();
@@ -1383,7 +1377,7 @@ describe('LocalAgentExecutor', () => {
 
       await executor.run({ goal: 'Do plan' }, signal);
 
-      const systemInstruction = MockedGeminiChat.mock.calls[0][1];
+      const systemInstruction = MockedM31aChat.mock.calls[0][1];
       expect(systemInstruction).toContain('Execution Constraints');
       expect(systemInstruction).toContain(
         'You are currently operating in Plan Mode. Your write tools are globally restricted to only modifying plan (.md) files in the plans directory: /mock/plans/',
@@ -1944,7 +1938,7 @@ describe('LocalAgentExecutor', () => {
     it('should throw and log if M31aChat creation fails', async () => {
       const definition = createTestDefinition();
       const initError = new Error('Chat creation failed');
-      MockedGeminiChat.mockImplementationOnce(() => {
+      MockedM31aChat.mockImplementationOnce(() => {
         throw initError;
       });
 
@@ -3854,7 +3848,7 @@ describe('LocalAgentExecutor', () => {
      * Helper to extract the functionDeclarations sent to M31aChat.
      */
     const getSentFunctionDeclarations = () => {
-      const chatCtorArgs = MockedGeminiChat.mock.calls[0];
+      const chatCtorArgs = MockedM31aChat.mock.calls[0];
       const toolsArg = chatCtorArgs[2] as Tool[];
       return toolsArg[0].functionDeclarations ?? [];
     };
@@ -4219,7 +4213,7 @@ describe('LocalAgentExecutor', () => {
 
         await executor.run({ goal: 'test' }, signal);
 
-        const chatConstructorArgs = MockedGeminiChat.mock.calls[0];
+        const chatConstructorArgs = MockedM31aChat.mock.calls[0];
         const systemInstruction = chatConstructorArgs[1] as string;
 
         expect(systemInstruction).toContain(mockMemory);

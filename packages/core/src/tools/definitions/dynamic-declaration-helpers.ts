@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * Reusable logic for generating tool declarations that depend on runtime state
  * (OS, platforms, or dynamic schema values like available skills).
  */

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { SettingScope } from '../config/settings.js';
 import type { SkillActionResult } from './skillSettings.js';
 import { Storage, loadSkillsFromDir, type SkillDefinition } from '@m31a/core';

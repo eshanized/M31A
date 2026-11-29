@@ -15,10 +15,10 @@ packages/*/dist
 packages/*/tsconfig.tsbuildinfo
 
 # Test suites and fixtures - not needed in runtime image
-evals
-integration-tests
-memory-tests
-perf-tests
+tests/evals
+tests/integration-tests
+tests/memory-tests
+tests/perf-tests
 
 # Development and IDE files
 .github

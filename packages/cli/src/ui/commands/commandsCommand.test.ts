@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Storage, type Config } from '@m31a/core';
 import { commandsCommand } from './commandsCommand.js';

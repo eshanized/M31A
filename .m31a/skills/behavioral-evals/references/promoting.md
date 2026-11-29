@@ -9,7 +9,7 @@ to stable suites.
 
 1.  **Audit Nightly Logs**: Use the `gh` CLI to fetch results from
     `evals-nightly.yml` (Direct URL:
-    `https://github.com/m31a/M31A/actions/workflows/evals-nightly.yml`).
+    `https://github.com/eshanized/M31A/actions/workflows/evals-nightly.yml`).
     - **Tip**: The aggregate summary from the most recent run integrates the
       last 7 runs of history automatically.
     - **Safety**: DO NOT push changes or start remote runs. All verification is
@@ -24,12 +24,12 @@ to stable suites.
 
 ## 2. 🚥 Promotion Steps
 
-1.  **Locate File**: Locate the eval file in the `evals/` directory.
+1.  **Locate File**: Locate the eval file in the `tests/evals/` directory.
 2.  **Update Policy**: Modify the policy argument to `ALWAYS_PASSES`.
     ```typescript
     evalTest('ALWAYS_PASSES', { ... })
     ```
-3.  **Targeting**: Follow guidelines in `evals/README.md` regarding stable suite
+3.  **Targeting**: Follow guidelines in `tests/evals/README.md` regarding stable suite
     organization.
 4.  **Constraint**: Your final change must be **minimal and targeted** strictly
     to promoting the test status. Do not refactor the test or setup fixtures.

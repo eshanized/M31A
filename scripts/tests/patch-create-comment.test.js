@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { execSync } from 'node:child_process';
 import { join } from 'node:path';
@@ -173,7 +167,7 @@ describe('patch-create-comment', () => {
         '--original-pr 8655 --exit-code 0 --commit ghi9012 --channel stable --repository m31a/M31A --test',
         {
           LOG_CONTENT:
-            'Hotfix branch hotfix/v0.4.1/stable/cherry-pick-ghi9012 already has an open PR.\nFound existing PR #8700: https://github.com/m31a/M31A/pull/8700',
+            'Hotfix branch hotfix/v0.4.1/stable/cherry-pick-ghi9012 already has an open PR.\nFound existing PR #8700: https://github.com/eshanized/M31A/pull/8700',
         },
       );
 
@@ -182,7 +176,7 @@ describe('patch-create-comment', () => {
         'ℹ️ **[Step 2/4] Patch PR already exists!**',
       );
       expect(result.stdout).toContain(
-        'A patch PR for this change already exists: [#8700](https://github.com/m31a/M31A/pull/8700)',
+        'A patch PR for this change already exists: [#8700](https://github.com/eshanized/M31A/pull/8700)',
       );
       expect(result.stdout).toContain(
         'Review and approve the existing patch PR',
@@ -226,7 +220,7 @@ describe('patch-create-comment', () => {
         'There was an error creating the patch release',
       );
       expect(result.stdout).toContain(
-        'View workflow run](https://github.com/m31a/M31A/actions/runs/12345)',
+        'View workflow run](https://github.com/eshanized/M31A/actions/runs/12345)',
       );
     });
 

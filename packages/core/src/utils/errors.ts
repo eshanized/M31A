@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { parseStructuredApiError, type ErrorInfo } from './apiErrors.js';
 
 interface GaxiosError {

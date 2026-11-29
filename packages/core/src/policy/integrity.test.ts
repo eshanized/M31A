@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { PolicyIntegrityManager, IntegrityStatus } from './integrity.js';
 import * as fs from 'node:fs/promises';

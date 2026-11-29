@@ -47,7 +47,7 @@ When testing the M31A with `agent-tui`, there are several strict requirements to
 
 ```bash
 # Example: Standard isolated run (sandboxed config + bypass trust modals)
-env M31A_TRUST_WORKSPACE=true M31A_HOME=test-gemini-home agent-tui run -d "$(pwd)" node packages/cli/dist/index.js
+env M31A_TRUST_WORKSPACE=true M31A_HOME=test-m31a-home agent-tui run -d "$(pwd)" node packages/cli/dist/index.js
 ```
 
 # Terminal Automation Mastery

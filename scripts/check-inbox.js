@@ -1,12 +1,6 @@
 #!/usr/bin/env node
 
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * Diagnostic: instantiate the real Config and call the same listing functions
  * the inbox UI uses. Should print out all skills + skill patches + memory
  * patches the user would see in `/memory inbox`.

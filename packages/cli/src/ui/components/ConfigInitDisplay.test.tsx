@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { act } from 'react';
 import type { EventEmitter } from 'node:events';
 import { renderWithProviders } from '../../test-utils/render.js';

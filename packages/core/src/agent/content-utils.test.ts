@@ -1,23 +1,17 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, expect, it, vi } from 'vitest';
 import {
-  geminiPartsToContentParts,
-  contentPartsToGeminiParts,
+  m31aPartsToContentParts,
+  contentPartsToM31aParts,
   buildToolResponseData,
 } from './content-utils.js';
 import type { Part } from '@m31a/genai';
 import type { ContentPart } from './types.js';
 import { debugLogger } from '../utils/debugLogger.js';
 
-describe('geminiPartsToContentParts', () => {
+describe('m31aPartsToContentParts', () => {
   it('converts text parts', () => {
     const parts: Part[] = [{ text: 'hello' }];
-    expect(geminiPartsToContentParts(parts)).toEqual([
+    expect(m31aPartsToContentParts(parts)).toEqual([
       { type: 'text', text: 'hello' },
     ]);
   });
@@ -26,7 +20,7 @@ describe('geminiPartsToContentParts', () => {
     const parts: Part[] = [
       { text: 'thinking...', thought: true, thoughtSignature: 'sig123' },
     ];
-    expect(geminiPartsToContentParts(parts)).toEqual([
+    expect(m31aPartsToContentParts(parts)).toEqual([
       {
         type: 'thought',
         thought: 'thinking...',
@@ -37,7 +31,7 @@ describe('geminiPartsToContentParts', () => {
 
   it('converts thought parts without signature', () => {
     const parts: Part[] = [{ text: 'thinking...', thought: true }];
-    expect(geminiPartsToContentParts(parts)).toEqual([
+    expect(m31aPartsToContentParts(parts)).toEqual([
       { type: 'thought', thought: 'thinking...' },
     ]);
   });
@@ -46,7 +40,7 @@ describe('geminiPartsToContentParts', () => {
     const parts: Part[] = [
       { inlineData: { data: 'base64data', mimeType: 'image/png' } },
     ];
-    expect(geminiPartsToContentParts(parts)).toEqual([
+    expect(m31aPartsToContentParts(parts)).toEqual([
       { type: 'media', data: 'base64data', mimeType: 'image/png' },
     ]);
   });
@@ -60,7 +54,7 @@ describe('geminiPartsToContentParts', () => {
         },
       },
     ];
-    expect(geminiPartsToContentParts(parts)).toEqual([
+    expect(m31aPartsToContentParts(parts)).toEqual([
       {
         type: 'media',
         uri: 'gs://bucket/file.pdf',
@@ -73,7 +67,7 @@ describe('geminiPartsToContentParts', () => {
     const parts: Part[] = [
       { functionCall: { name: 'myFunc', args: { key: 'value' } } },
     ];
-    const result = geminiPartsToContentParts(parts);
+    const result = m31aPartsToContentParts(parts);
     expect(result).toEqual([]);
   });
 
@@ -86,20 +80,20 @@ describe('geminiPartsToContentParts', () => {
         },
       },
     ];
-    const result = geminiPartsToContentParts(parts);
+    const result = m31aPartsToContentParts(parts);
     expect(result).toEqual([]);
   });
 
   it('serializes unknown part types to text with _meta', () => {
     const parts: Part[] = [{ unknownField: 'data' } as Part];
-    const result = geminiPartsToContentParts(parts);
+    const result = m31aPartsToContentParts(parts);
     expect(result).toHaveLength(1);
     expect(result[0]?.type).toBe('text');
     expect(result[0]?._meta).toEqual({ partType: 'unknown' });
   });
 
   it('handles empty array', () => {
-    expect(geminiPartsToContentParts([])).toEqual([]);
+    expect(m31aPartsToContentParts([])).toEqual([]);
   });
 
   it('handles mixed parts', () => {
@@ -108,7 +102,7 @@ describe('geminiPartsToContentParts', () => {
       { inlineData: { data: 'img', mimeType: 'image/jpeg' } },
       { text: 'thought', thought: true },
     ];
-    const result = geminiPartsToContentParts(parts);
+    const result = m31aPartsToContentParts(parts);
     expect(result).toHaveLength(3);
     expect(result[0]?.type).toBe('text');
     expect(result[1]?.type).toBe('media');
@@ -116,17 +110,17 @@ describe('geminiPartsToContentParts', () => {
   });
 });
 
-describe('contentPartsToGeminiParts', () => {
+describe('contentPartsToM31aParts', () => {
   it('converts text ContentParts', () => {
     const content: ContentPart[] = [{ type: 'text', text: 'hello' }];
-    expect(contentPartsToGeminiParts(content)).toEqual([{ text: 'hello' }]);
+    expect(contentPartsToM31aParts(content)).toEqual([{ text: 'hello' }]);
   });
 
   it('converts thought ContentParts', () => {
     const content: ContentPart[] = [
       { type: 'thought', thought: 'thinking...', thoughtSignature: 'sig' },
     ];
-    expect(contentPartsToGeminiParts(content)).toEqual([
+    expect(contentPartsToM31aParts(content)).toEqual([
       { text: 'thinking...', thought: true, thoughtSignature: 'sig' },
     ]);
   });
@@ -135,7 +129,7 @@ describe('contentPartsToGeminiParts', () => {
     const content: ContentPart[] = [
       { type: 'thought', thought: 'thinking...' },
     ];
-    expect(contentPartsToGeminiParts(content)).toEqual([
+    expect(contentPartsToM31aParts(content)).toEqual([
       { text: 'thinking...', thought: true },
     ]);
   });
@@ -144,7 +138,7 @@ describe('contentPartsToGeminiParts', () => {
     const content: ContentPart[] = [
       { type: 'media', data: 'base64', mimeType: 'image/png' },
     ];
-    expect(contentPartsToGeminiParts(content)).toEqual([
+    expect(contentPartsToM31aParts(content)).toEqual([
       { inlineData: { data: 'base64', mimeType: 'image/png' } },
     ]);
   });
@@ -153,7 +147,7 @@ describe('contentPartsToGeminiParts', () => {
     const content: ContentPart[] = [
       { type: 'media', uri: 'gs://bucket/file', mimeType: 'application/pdf' },
     ];
-    expect(contentPartsToGeminiParts(content)).toEqual([
+    expect(contentPartsToM31aParts(content)).toEqual([
       {
         fileData: { fileUri: 'gs://bucket/file', mimeType: 'application/pdf' },
       },
@@ -162,21 +156,21 @@ describe('contentPartsToGeminiParts', () => {
 
   it('converts reference ContentParts to text', () => {
     const content: ContentPart[] = [{ type: 'reference', text: '@file.ts' }];
-    expect(contentPartsToGeminiParts(content)).toEqual([{ text: '@file.ts' }]);
+    expect(contentPartsToM31aParts(content)).toEqual([{ text: '@file.ts' }]);
   });
 
   it('handles empty array', () => {
-    expect(contentPartsToGeminiParts([])).toEqual([]);
+    expect(contentPartsToM31aParts([])).toEqual([]);
   });
 
   it('skips media parts with no data or uri', () => {
     const content: ContentPart[] = [{ type: 'media', mimeType: 'image/png' }];
-    expect(contentPartsToGeminiParts(content)).toEqual([]);
+    expect(contentPartsToM31aParts(content)).toEqual([]);
   });
 
   it('defaults mimeType for media with data but no mimeType', () => {
     const content: ContentPart[] = [{ type: 'media', data: 'base64data' }];
-    const result = contentPartsToGeminiParts(content);
+    const result = contentPartsToM31aParts(content);
     expect(result).toEqual([
       {
         inlineData: {
@@ -194,7 +188,7 @@ describe('contentPartsToGeminiParts', () => {
     ] as unknown as ContentPart[];
 
     const warnSpy = vi.spyOn(debugLogger, 'warn');
-    const result = contentPartsToGeminiParts(content);
+    const result = contentPartsToM31aParts(content);
 
     expect(warnSpy).toHaveBeenCalled();
     expect(result).toHaveLength(1);

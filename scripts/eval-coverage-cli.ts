@@ -1,11 +1,5 @@
 #!/usr/bin/env tsx
 
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { collectInventory } from './utils/eval-inventory.js';
 import { buildToolRegistry } from './utils/tool-registry.js';
 import {
@@ -35,7 +29,7 @@ async function main() {
   const inventory = await collectInventory(repoRoot);
 
   if (inventory.totalFiles === 0) {
-    console.error('No eval files found under evals/.');
+    console.error('No eval files found under tests/evals/.');
     process.exit(1);
   }
 

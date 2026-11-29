@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import * as fs from 'node:fs/promises';
 import { createWriteStream, existsSync, statSync } from 'node:fs';
 import { execSync, spawn } from 'node:child_process';
@@ -11,7 +5,7 @@ import * as path from 'node:path';
 import { debugLogger, spawnAsync, escapePath, Storage } from '@m31a/core';
 
 /**
- * Supported image file extensions based on Gemini API.
+ * Supported image file extensions based on M31A API.
  * See: https://ai.google.dev/gemini-api/docs/image-understanding
  */
 export const IMAGE_EXTENSIONS = [

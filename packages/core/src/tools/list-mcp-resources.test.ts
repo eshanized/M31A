@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, beforeEach, vi, type Mock } from 'vitest';
 import { ListMcpResourcesTool } from './list-mcp-resources.js';
 import { ToolErrorType } from './tool-error.js';

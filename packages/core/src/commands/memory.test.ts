@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -40,8 +34,8 @@ describe('memory commands', () => {
     mockMemoryContextRefresh = vi.fn().mockResolvedValue(undefined);
     mockConfig = {
       getUserMemory: vi.fn(),
-      getGeminiMdFileCount: vi.fn(),
-      getGeminiMdFilePaths: vi.fn(),
+      getM31aMdFileCount: vi.fn(),
+      getM31aMdFilePaths: vi.fn(),
       getMemoryContextManager: vi.fn().mockReturnValue({
         refresh: mockMemoryContextRefresh,
       }),
@@ -60,7 +54,7 @@ describe('memory commands', () => {
       vi.mocked(mockConfig.getUserMemory).mockReturnValue(
         'some memory content',
       );
-      vi.mocked(mockConfig.getGeminiMdFileCount).mockReturnValue(1);
+      vi.mocked(mockConfig.getM31aMdFileCount).mockReturnValue(1);
 
       const result = showMemory(mockConfig);
 
@@ -76,7 +70,7 @@ describe('memory commands', () => {
 
     it('should show a message if memory is empty', () => {
       vi.mocked(mockConfig.getUserMemory).mockReturnValue('');
-      vi.mocked(mockConfig.getGeminiMdFileCount).mockReturnValue(0);
+      vi.mocked(mockConfig.getM31aMdFileCount).mockReturnValue(0);
 
       const result = showMemory(mockConfig);
 
@@ -93,7 +87,7 @@ describe('memory commands', () => {
       vi.mocked(mockConfig.getUserMemory).mockReturnValue({
         project: 'refreshed content',
       });
-      vi.mocked(mockConfig.getGeminiMdFileCount).mockReturnValue(2);
+      vi.mocked(mockConfig.getM31aMdFileCount).mockReturnValue(2);
 
       const result = await refreshMemory(mockConfig);
 
@@ -112,7 +106,7 @@ describe('memory commands', () => {
 
     it('should show a message if no memory content is found after refresh', async () => {
       vi.mocked(mockConfig.getUserMemory).mockReturnValue({ project: '' });
-      vi.mocked(mockConfig.getGeminiMdFileCount).mockReturnValue(0);
+      vi.mocked(mockConfig.getM31aMdFileCount).mockReturnValue(0);
 
       const result = await refreshMemory(mockConfig);
       expect(result.type).toBe('message');
@@ -128,7 +122,7 @@ describe('memory commands', () => {
   describe('listMemoryFiles', () => {
     it('should list the memory files in use', () => {
       const filePaths = ['/path/to/M31A.md', '/other/path/M31A.md'];
-      vi.mocked(mockConfig.getGeminiMdFilePaths).mockReturnValue(filePaths);
+      vi.mocked(mockConfig.getM31aMdFilePaths).mockReturnValue(filePaths);
 
       const result = listMemoryFiles(mockConfig);
 
@@ -141,7 +135,7 @@ describe('memory commands', () => {
     });
 
     it('should show a message if no memory files are in use', () => {
-      vi.mocked(mockConfig.getGeminiMdFilePaths).mockReturnValue([]);
+      vi.mocked(mockConfig.getM31aMdFilePaths).mockReturnValue([]);
 
       const result = listMemoryFiles(mockConfig);
 
@@ -153,7 +147,7 @@ describe('memory commands', () => {
     });
 
     it('should show a message if file paths are undefined', () => {
-      vi.mocked(mockConfig.getGeminiMdFilePaths).mockReturnValue(
+      vi.mocked(mockConfig.getM31aMdFilePaths).mockReturnValue(
         undefined as unknown as string[],
       );
 

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { platform } from 'node:os';
@@ -622,9 +616,9 @@ function findEnvFile(
   while (true) {
     // prefer gemini-specific .env under M31A_DIR
     if (isTrusted) {
-      const geminiEnvPath = path.join(currentDir, M31A_DIR, '.env');
-      if (fs.existsSync(geminiEnvPath)) {
-        return geminiEnvPath;
+      const m31aEnvPath = path.join(currentDir, M31A_DIR, '.env');
+      if (fs.existsSync(m31aEnvPath)) {
+        return m31aEnvPath;
       }
     }
     const envPath = path.join(currentDir, '.env');
@@ -637,9 +631,9 @@ function findEnvFile(
     if (parentDir === currentDir || !parentDir) {
       // check .env under home as fallback, again preferring gemini-specific .env
       if (isTrusted) {
-        const homeGeminiEnvPath = path.join(homedir(), M31A_DIR, '.env');
-        if (fs.existsSync(homeGeminiEnvPath)) {
-          return homeGeminiEnvPath;
+        const homeM31aEnvPath = path.join(homedir(), M31A_DIR, '.env');
+        if (fs.existsSync(homeM31aEnvPath)) {
+          return homeM31aEnvPath;
         }
       }
       const homeEnvPath = path.join(homedir(), '.env');

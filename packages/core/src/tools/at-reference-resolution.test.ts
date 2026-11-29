@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { ReadFileTool } from './read-file.js';
 import { WriteFileTool, getCorrectedFileContent } from './write-file.js';

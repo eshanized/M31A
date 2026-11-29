@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import {
   describe,
   it,
@@ -25,14 +19,14 @@ vi.mock('../config/config.js');
 
 describe('WebSearchTool', () => {
   const abortSignal = new AbortController().signal;
-  let mockGeminiClient: M31aClient;
+  let mockM31aClient: M31aClient;
   let tool: WebSearchTool;
 
   beforeEach(() => {
     const mockConfigInstance = {
-      getM31aClient: () => mockGeminiClient,
+      getM31aClient: () => mockM31aClient,
       get m31aClient() {
-        return mockGeminiClient;
+        return mockM31aClient;
       },
       getProxy: () => undefined,
       generationConfigService: {
@@ -48,7 +42,7 @@ describe('WebSearchTool', () => {
     (
       mockConfigInstance as unknown as { config: Config; promptId: string }
     ).promptId = 'test-prompt-id';
-    mockGeminiClient = new M31aClient(mockConfigInstance);
+    mockM31aClient = new M31aClient(mockConfigInstance);
     tool = new WebSearchTool(mockConfigInstance, createMockMessageBus());
   });
 
@@ -92,7 +86,7 @@ describe('WebSearchTool', () => {
   describe('execute', () => {
     it('should return search results for a successful query', async () => {
       const params: WebSearchToolParams = { query: 'successful query' };
-      (mockGeminiClient.generateContent as Mock).mockResolvedValue({
+      (mockM31aClient.generateContent as Mock).mockResolvedValue({
         candidates: [
           {
             content: {
@@ -117,7 +111,7 @@ describe('WebSearchTool', () => {
 
     it('should handle no search results found', async () => {
       const params: WebSearchToolParams = { query: 'no results query' };
-      (mockGeminiClient.generateContent as Mock).mockResolvedValue({
+      (mockM31aClient.generateContent as Mock).mockResolvedValue({
         candidates: [
           {
             content: {
@@ -140,7 +134,7 @@ describe('WebSearchTool', () => {
     it('should return a WEB_SEARCH_FAILED error on failure', async () => {
       const params: WebSearchToolParams = { query: 'error query' };
       const testError = new Error('API Failure');
-      (mockGeminiClient.generateContent as Mock).mockRejectedValue(testError);
+      (mockM31aClient.generateContent as Mock).mockRejectedValue(testError);
 
       const invocation = tool.build(params);
       const result = await invocation.execute({ abortSignal });
@@ -153,7 +147,7 @@ describe('WebSearchTool', () => {
 
     it('should correctly format results with sources and citations wrapped in untrusted_context', async () => {
       const params: WebSearchToolParams = { query: 'grounding query' };
-      (mockGeminiClient.generateContent as Mock).mockResolvedValue({
+      (mockM31aClient.generateContent as Mock).mockResolvedValue({
         candidates: [
           {
             content: {
@@ -202,7 +196,7 @@ Sources:
 
     it('should insert markers at correct byte positions for multibyte text', async () => {
       const params: WebSearchToolParams = { query: 'multibyte query' };
-      (mockGeminiClient.generateContent as Mock).mockResolvedValue({
+      (mockM31aClient.generateContent as Mock).mockResolvedValue({
         candidates: [
           {
             content: {

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect } from 'vitest';
 import { editorCommand } from './editorCommand.js';
 // 1. Import the mock context utility

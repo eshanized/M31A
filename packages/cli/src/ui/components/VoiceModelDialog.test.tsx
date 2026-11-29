@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, vi } from 'vitest';
 import { renderWithProviders } from '../../test-utils/render.js';
 import { createMockSettings } from '../../test-utils/settings.js';
@@ -38,7 +32,7 @@ describe('VoiceModelDialog', () => {
     const frame = lastFrame();
     expect(frame).toContain('Select Whisper Model');
     expect(frame).toContain('Tiny (EN)');
-    expect(frame).not.toContain('Gemini Live');
+    expect(frame).not.toContain('M31A Live');
   });
 
   it('should update settings and close dialog when an installed whisper model is selected', async () => {

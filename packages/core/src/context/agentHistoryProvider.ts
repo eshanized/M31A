@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { Content, Part } from '@m31a/genai';
 import { getResponseText } from '../utils/partUtils.js';
 import { estimateTokenCountSync } from '../utils/tokenCalculation.js';
@@ -316,7 +310,7 @@ export class AgentHistoryProvider {
       return [{ role: 'user', parts: [{ text: summaryText }] }];
     }
 
-    // To ensure strict user/model alternating roles required by the Gemini API,
+    // To ensure strict user/model alternating roles required by the M31A API,
     // we merge the summary into the first retained message if it's from the 'user'.
     const firstRetainedMessage = messagesToKeep[0];
     if (firstRetainedMessage.role === 'user') {

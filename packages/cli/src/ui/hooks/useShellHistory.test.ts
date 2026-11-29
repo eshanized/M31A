@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { act } from 'react';
 import { renderHook } from '../../test-utils/render.js';

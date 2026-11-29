@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect } from 'vitest';
 import { ProgressBar } from './ProgressBar.js';
 import { renderWithProviders } from '../../test-utils/render.js';

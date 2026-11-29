@@ -171,7 +171,8 @@ exports[`<ModelStatsDisplay /> > should handle models with long names (gemini-3-
 │  Model Stats For Nerds                                                       │
 │                                                                              │
 │                                                                              │
-│  Metric                      gemini-3-pro-preview   gemini-3-flash-preview   │
+│  Metric                      gemini-3-pro-preview   nvidia/nemotron-3-ultr   │
+│                                                     a-550b-a55b              │
 │  ──────────────────────────────────────────────────────────────────────────  │
 │  API                                                                         │
 │  Requests                    10                     20                       │

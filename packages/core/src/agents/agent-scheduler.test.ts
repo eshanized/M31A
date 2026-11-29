@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, vi, beforeEach, type Mocked } from 'vitest';
 import { scheduleAgentTools } from './agent-scheduler.js';
 import { Scheduler } from '../scheduler/scheduler.js';

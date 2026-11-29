@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import {
   IDE_MAX_OPEN_FILES,
   IDE_MAX_SELECTED_TEXT_LENGTH,
@@ -15,7 +9,7 @@ type IdeContextSubscriber = (ideContext?: IdeContext) => void;
 /**
  * Patterns of IDE/CLI configuration and instruction metadata files that should
  * be excluded from IDE open-file context synchronization to prevent leaking
- * IDE plugin rules (such as VS Code Gemini Code Assist settings or M31A.md)
+ * IDE plugin rules (such as VS Code M31A Code Assist settings or M31A.md)
  * into M31A prompts.
  */
 const EXCLUDED_IDE_CONTEXT_PATH_PATTERNS: readonly RegExp[] = [

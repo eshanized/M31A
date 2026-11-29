@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type {
   HistoryItemWithoutId,
   IndividualToolCallDisplay,
@@ -47,7 +41,7 @@ export const OUTPUT_UPDATE_INTERVAL_MS = 1000;
 const RESTORE_VISIBILITY_DELAY_MS = 300;
 const MAX_OUTPUT_LENGTH = 10000;
 
-function addShellCommandToGeminiHistory(
+function addShellCommandToM31aHistory(
   m31aClient: M31aClient,
   rawQuery: string,
   resultText: string,
@@ -666,7 +660,7 @@ export const useExecutionLifecycle = (
             );
           }
 
-          addShellCommandToGeminiHistory(m31aClient, rawQuery, mainContent);
+          addShellCommandToM31aHistory(m31aClient, rawQuery, mainContent);
         } catch (err) {
           setPendingHistoryItem(null);
           const errorMessage = err instanceof Error ? err.message : String(err);

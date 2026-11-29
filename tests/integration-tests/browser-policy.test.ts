@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { TestRig, poll } from './test-helper.js';
 import { dirname, join } from 'node:path';
@@ -14,7 +8,7 @@ import { env } from 'node:process';
 import stripAnsi from 'strip-ansi';
 
 // Browser agent Chrome DevTools MCP connection is flaky in Docker sandbox.
-// See: https://github.com/m31a/M31A/issues/24382
+// See: https://github.com/eshanized/M31A/issues/24382
 const isDockerSandbox = env['M31A_SANDBOX'] === 'docker';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -86,11 +80,11 @@ describe.skipIf(!chromeAvailable)('browser-policy', () => {
       });
 
       // Manually trust the folder to avoid the dialog and enable option 3
-      const geminiDir = join(rig.homeDir!, '.m31a');
-      mkdirSync(geminiDir, { recursive: true });
+      const m31aDir = join(rig.homeDir!, '.m31a');
+      mkdirSync(m31aDir, { recursive: true });
 
       // Write to trustedFolders.json
-      const trustedFoldersPath = join(geminiDir, 'trustedFolders.json');
+      const trustedFoldersPath = join(m31aDir, 'trustedFolders.json');
       const trustedFolders = {
         [rig.testDir!]: 'TRUST_FOLDER',
       };

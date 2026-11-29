@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
   TestRig,
@@ -11,7 +5,7 @@ import {
   assertModelHasOutput,
   checkModelOutputContent,
 } from './test-helper.js';
-import { getShellConfiguration } from '../packages/core/src/utils/shell-utils.js';
+import { getShellConfiguration } from '../../packages/core/src/utils/shell-utils.js';
 
 const { shell } = getShellConfiguration();
 

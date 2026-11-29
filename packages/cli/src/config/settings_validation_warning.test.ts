@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 /// <reference types="vitest/globals" />
 
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';

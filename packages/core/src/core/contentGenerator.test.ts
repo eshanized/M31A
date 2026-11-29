@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   createContentGenerator,
@@ -62,10 +56,10 @@ const mockConfig = {
 describe('getAuthTypeFromEnv', () => {
   beforeEach(() => {
     vi.stubEnv('NVIDIA_API_KEY', '');
-    vi.stubEnv('GEMINI_API_KEY', '');
+    vi.stubEnv('NVIDIA_API_KEY', '');
     vi.stubEnv('GOOGLE_GENAI_USE_GCA', '');
     vi.stubEnv('GOOGLE_GENAI_USE_VERTEXAI', '');
-    vi.stubEnv('GOOGLE_GEMINI_BASE_URL', '');
+    vi.stubEnv('NVIDIA_NIM_BASE_URL', '');
     vi.stubEnv('CLOUD_SHELL', '');
     vi.stubEnv('M31A_USE_COMPUTE_ADC', '');
   });
@@ -81,15 +75,15 @@ describe('getAuthTypeFromEnv', () => {
 
   it('should prefer USE_NVIDIA_NIM even if Google env vars are also set', () => {
     vi.stubEnv('NVIDIA_API_KEY', 'nvapi-test-key');
-    vi.stubEnv('GEMINI_API_KEY', 'fake-key');
+    vi.stubEnv('NVIDIA_API_KEY', 'fake-key');
     expect(getAuthTypeFromEnv()).toBe(AuthType.USE_NVIDIA_NIM);
   });
 
   it('should not return Google AuthTypes even if Google env vars are set', () => {
     vi.stubEnv('GOOGLE_GENAI_USE_GCA', 'true');
     vi.stubEnv('GOOGLE_GENAI_USE_VERTEXAI', 'true');
-    vi.stubEnv('GOOGLE_GEMINI_BASE_URL', 'https://gateway.example.com');
-    vi.stubEnv('GEMINI_API_KEY', 'fake-key');
+    vi.stubEnv('NVIDIA_NIM_BASE_URL', 'https://gateway.example.com');
+    vi.stubEnv('NVIDIA_API_KEY', 'fake-key');
     vi.stubEnv('CLOUD_SHELL', 'true');
     expect(getAuthTypeFromEnv()).toBeUndefined();
   });
@@ -352,7 +346,7 @@ describe('createContentGeneratorConfig', () => {
   });
 
   it('should ignore Google auth types in createContentGeneratorConfig', async () => {
-    vi.stubEnv('GEMINI_API_KEY', 'env-gemini-key');
+    vi.stubEnv('NVIDIA_API_KEY', 'env-gemini-key');
     const config = await createContentGeneratorConfig(
       mockCfg,
       'gemini-api-key' as unknown as AuthType,

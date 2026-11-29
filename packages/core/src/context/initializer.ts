@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { Config } from '../config/config.js';
 import type { M31aChat } from '../core/m31aChat.js';
 import { ContextProcessorRegistry } from './config/registry.js';

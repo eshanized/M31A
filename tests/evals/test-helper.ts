@@ -1,16 +1,10 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execSync } from 'node:child_process';
 import { TestRig } from '@m31a/test-utils';
-import { formatToolLogChain } from '../scripts/utils/tool-log-formatter.js';
+import { formatToolLogChain } from '../../scripts/utils/tool-log-formatter.js';
 import {
   createUnauthorizedToolError,
   parseAgentMarkdown,
@@ -126,7 +120,7 @@ export async function internalEvalTest(evalCase: EvalCase) {
 
         // Temporarily set M31A_HOME so Storage writes to the same
         // directory the CLI subprocess will use (rig.homeDir).
-        const originalGeminiHome = process.env['M31A_HOME'];
+        const originalM31aHome = process.env['M31A_HOME'];
         process.env['M31A_HOME'] = rig.homeDir!;
         try {
           const storage = new Storage(fs.realpathSync(rig.testDir!));
@@ -156,10 +150,10 @@ export async function internalEvalTest(evalCase: EvalCase) {
           console.warn('Failed to write session history:', e);
         } finally {
           // Restore original M31A_HOME.
-          if (originalGeminiHome === undefined) {
+          if (originalM31aHome === undefined) {
             delete process.env['M31A_HOME'];
           } else {
-            process.env['M31A_HOME'] = originalGeminiHome;
+            process.env['M31A_HOME'] = originalM31aHome;
           }
         }
       }
@@ -267,7 +261,7 @@ function logReliabilityEvent(
   };
 
   try {
-    const relDir = path.resolve(process.cwd(), 'evals/logs');
+    const relDir = path.resolve(process.cwd(), 'tests/evals/logs');
     fs.mkdirSync(relDir, { recursive: true });
     fs.appendFileSync(
       path.join(relDir, 'api-reliability.jsonl'),
@@ -389,7 +383,7 @@ export function runEval(
 }
 
 export async function prepareLogDir(name: string) {
-  const logDir = path.resolve(process.cwd(), 'evals/logs');
+  const logDir = path.resolve(process.cwd(), 'tests/evals/logs');
   await fs.promises.mkdir(logDir, { recursive: true });
   const sanitizedName = name.replace(/[^a-z0-9]/gi, '_').toLowerCase();
   return { logDir, sanitizedName };

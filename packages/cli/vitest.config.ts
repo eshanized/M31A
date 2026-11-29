@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 /// <reference types="vitest" />
 import { defineConfig } from 'vitest/config';
 import { fileURLToPath } from 'node:url';

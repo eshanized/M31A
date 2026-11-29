@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 export const NARROW_WIDTH_BREAKPOINT = 80;
 export const COMPACT_WIDTH_BREAKPOINT = 60;
 export const FULL_LABEL_WIDTH_BREAKPOINT = 100;

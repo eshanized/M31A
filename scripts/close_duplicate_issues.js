@@ -1,8 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
 import { Octokit } from '@octokit/rest';
 import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
@@ -34,7 +29,7 @@ const argv = yargs(hideBin(process.argv))
   })
   .option('owner', {
     type: 'string',
-    default: 'google-gemini',
+    default: 'eshanized',
     description: 'Repository owner',
   })
   .option('repo', {

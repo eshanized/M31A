@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import * as path from 'node:path';
 import type React from 'react';
 import { Fragment, useState, useMemo, useCallback, useEffect } from 'react';

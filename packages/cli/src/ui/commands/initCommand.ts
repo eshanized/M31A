@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type {
@@ -31,13 +25,13 @@ export const initCommand: SlashCommand = {
       };
     }
     const targetDir = context.services.agentContext.config.getTargetDir();
-    const geminiMdPath = path.join(targetDir, 'M31A.md');
+    const m31aMdPath = path.join(targetDir, 'M31A.md');
 
-    const result = performInit(fs.existsSync(geminiMdPath));
+    const result = performInit(fs.existsSync(m31aMdPath));
 
     if (result.type === 'submit_prompt') {
       // Create an empty M31A.md file
-      fs.writeFileSync(geminiMdPath, '', 'utf8');
+      fs.writeFileSync(m31aMdPath, '', 'utf8');
 
       context.ui.addItem(
         {

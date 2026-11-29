@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import {
   describe,
@@ -41,7 +35,7 @@ import {
   CoreToolCallStatus,
   ApprovalMode,
   AuthType,
-  GeminiEventType as ServerGeminiEventType,
+  M31aEventType as ServerM31aEventType,
   ToolErrorType,
   ToolConfirmationOutcome,
   MessageBusType,
@@ -83,7 +77,7 @@ const mockMessageBus = {
   unsubscribe: vi.fn(),
 };
 
-const MockedGeminiClientClass = vi.hoisted(() =>
+const MockedM31aClientClass = vi.hoisted(() =>
   vi.fn().mockImplementation(function (this: any, _config: any) {
     // _config
     this.startChat = mockStartChat;
@@ -179,7 +173,7 @@ vi.mock('@m31a/core', async (importOriginal) => {
     ...actualCoreModule,
     isBackgroundExecutionData: mockIsBackgroundExecutionData,
     GitService: vi.fn(),
-    M31aClient: MockedGeminiClientClass,
+    M31aClient: MockedM31aClientClass,
     UserPromptEvent: MockedUserPromptEvent,
     ValidationRequiredError: MockValidationRequiredError,
     parseAndFormatApiError: mockParseAndFormatApiError,
@@ -311,8 +305,8 @@ describe('useM31aStream', () => {
   const mockOnCancelSubmit = vi.fn();
   const mockSetShellInputFocused = vi.fn();
 
-  const mockGetGeminiClient = vi.fn().mockImplementation(() => {
-    const clientInstance = new MockedGeminiClientClass(mockConfig);
+  const mockGetM31aClient = vi.fn().mockImplementation(() => {
+    const clientInstance = new MockedM31aClientClass(mockConfig);
     return clientInstance;
   });
 
@@ -349,7 +343,7 @@ describe('useM31aStream', () => {
     ),
     getProjectRoot: vi.fn(() => '/test/dir'),
     getCheckpointingEnabled: vi.fn(() => false),
-    getM31aClient: mockGetGeminiClient,
+    getM31aClient: mockGetM31aClient,
     getMcpClientManager: () => mockMcpClientManager as any,
     getApprovalMode: vi.fn(() => ApprovalMode.DEFAULT),
     getUsageStatisticsEnabled: () => true,
@@ -486,7 +480,7 @@ describe('useM31aStream', () => {
                   responseParts: [],
                   resultDisplay: 'Request cancelled.',
                 },
-                responseSubmittedToGemini: true,
+                responseSubmittedToM31a: true,
               } as any as TrackedCancelledToolCall;
             }
             return tc;
@@ -547,7 +541,7 @@ describe('useM31aStream', () => {
       prompt_id: 'prompt-id-1',
     },
     status: status as CoreToolCallStatus.AwaitingApproval,
-    responseSubmittedToGemini: false,
+    responseSubmittedToM31a: false,
     confirmationDetails:
       confirmationType === 'edit'
         ? {
@@ -602,7 +596,7 @@ describe('useM31aStream', () => {
 
     return renderHookWithProviders(() =>
       useM31aStream(
-        new MockedGeminiClientClass(mockConfig),
+        new MockedM31aClientClass(mockConfig),
         [],
         mockAddItem,
         mockConfig,
@@ -634,7 +628,7 @@ describe('useM31aStream', () => {
           prompt_id: 'prompt-id-1',
         },
         status: CoreToolCallStatus.Success,
-        responseSubmittedToGemini: false,
+        responseSubmittedToM31a: false,
         response: {
           callId: 'call1',
           responseParts: [{ text: 'tool 1 response' }],
@@ -662,7 +656,7 @@ describe('useM31aStream', () => {
           prompt_id: 'prompt-id-1',
         },
         status: CoreToolCallStatus.Executing,
-        responseSubmittedToGemini: false,
+        responseSubmittedToM31a: false,
         tool: {
           name: 'tool2',
           displayName: 'tool2',
@@ -697,7 +691,7 @@ describe('useM31aStream', () => {
         prompt_id: 'prompt-id-remote',
       },
       status: CoreToolCallStatus.Executing,
-      responseSubmittedToGemini: false,
+      responseSubmittedToM31a: false,
       tool: {
         name: 'remote_agent_call',
         displayName: 'Remote Agent',
@@ -729,7 +723,7 @@ describe('useM31aStream', () => {
           prompt_id: 'prompt-id-2',
         },
         status: CoreToolCallStatus.Success,
-        responseSubmittedToGemini: false,
+        responseSubmittedToM31a: false,
         response: {
           callId: 'call1',
           responseParts: toolCall1ResponseParts,
@@ -751,7 +745,7 @@ describe('useM31aStream', () => {
           prompt_id: 'prompt-id-2',
         },
         status: CoreToolCallStatus.Error,
-        responseSubmittedToGemini: false,
+        responseSubmittedToM31a: false,
         response: {
           callId: 'call2',
           responseParts: toolCall2ResponseParts,
@@ -780,7 +774,7 @@ describe('useM31aStream', () => {
     mockSendMessageStream.mockReturnValue(
       (async function* () {
         yield {
-          type: ServerGeminiEventType.Content,
+          type: ServerM31aEventType.Content,
           value: 'Visible response text',
         };
       })(),
@@ -788,7 +782,7 @@ describe('useM31aStream', () => {
 
     await renderHookWithProviders(() =>
       useM31aStream(
-        new MockedGeminiClientClass(mockConfig),
+        new MockedM31aClientClass(mockConfig),
         [],
         mockAddItem,
         mockConfig,
@@ -847,7 +841,7 @@ describe('useM31aStream', () => {
           prompt_id: 'prompt-id-ack',
         },
         status: 'success',
-        responseSubmittedToGemini: false,
+        responseSubmittedToM31a: false,
         response: {
           callId: 'call1',
           responseParts: toolCallResponseParts,
@@ -865,7 +859,7 @@ describe('useM31aStream', () => {
     mockSendMessageStream.mockReturnValue(
       (async function* () {
         yield {
-          type: ServerGeminiEventType.Content,
+          type: ServerM31aEventType.Content,
           value: 'Applied the requested adjustment.',
         };
       })(),
@@ -888,7 +882,7 @@ describe('useM31aStream', () => {
 
     await renderHookWithProviders(() =>
       useM31aStream(
-        new MockedGeminiClientClass(mockConfig),
+        new MockedM31aClientClass(mockConfig),
         [],
         mockAddItem,
         mockConfig,
@@ -964,7 +958,7 @@ describe('useM31aStream', () => {
           prompt_id: 'prompt-id-ack',
         },
         status: 'success',
-        responseSubmittedToGemini: false,
+        responseSubmittedToM31a: false,
         response: {
           callId: 'call1',
           responseParts: toolCallResponseParts,
@@ -987,7 +981,7 @@ describe('useM31aStream', () => {
       } else {
         return (async function* () {
           yield {
-            type: ServerGeminiEventType.Content,
+            type: ServerM31aEventType.Content,
             value:
               'I have analyzed the empty response. Here is the final answer.',
           };
@@ -1012,7 +1006,7 @@ describe('useM31aStream', () => {
 
     await renderHookWithProviders(() =>
       useM31aStream(
-        new MockedGeminiClientClass(mockConfig),
+        new MockedM31aClientClass(mockConfig),
         [],
         mockAddItem,
         mockConfig,
@@ -1091,7 +1085,7 @@ describe('useM31aStream', () => {
           responseParts: [{ text: CoreToolCallStatus.Cancelled }],
           errorType: undefined, // FIX: Added missing property
         },
-        responseSubmittedToGemini: false,
+        responseSubmittedToM31a: false,
         tool: {
           displayName: 'mock tool',
         },
@@ -1100,7 +1094,7 @@ describe('useM31aStream', () => {
         },
       } as any,
     ];
-    const client = new MockedGeminiClientClass(mockConfig);
+    const client = new MockedM31aClientClass(mockConfig);
     client.setHistory([{ role: 'user', parts: [{ text: 'User prompt' }] }]);
 
     // Capture the onComplete callback
@@ -1193,7 +1187,7 @@ describe('useM31aStream', () => {
           responseParts: [{ text: CoreToolCallStatus.Cancelled }],
           errorType: undefined,
         },
-        responseSubmittedToGemini: false,
+        responseSubmittedToM31a: false,
         tool: {
           displayName: 'mock tool',
         },
@@ -1202,7 +1196,7 @@ describe('useM31aStream', () => {
         },
       } as any,
     ];
-    const client = new MockedGeminiClientClass(mockConfig);
+    const client = new MockedM31aClientClass(mockConfig);
     const priorTurn = [
       { role: 'user', parts: [{ text: 'Earlier prompt' }] },
       { role: 'model', parts: [{ text: 'Earlier answer' }] },
@@ -1216,7 +1210,7 @@ describe('useM31aStream', () => {
       );
       client.setHistory([...client.getHistory(), { role: 'user', parts }]);
       return (async function* () {
-        yield { type: ServerGeminiEventType.Content, value: 'Working on it' };
+        yield { type: ServerM31aEventType.Content, value: 'Working on it' };
       })();
     });
 
@@ -1355,7 +1349,7 @@ describe('useM31aStream', () => {
           prompt_id: 'prompt-id-quota',
         },
         status: CoreToolCallStatus.Success,
-        responseSubmittedToGemini: false,
+        responseSubmittedToM31a: false,
         response: {
           callId: 'call1',
           responseParts,
@@ -1368,7 +1362,7 @@ describe('useM31aStream', () => {
       } as TrackedCompletedToolCall,
     ];
 
-    const client = new MockedGeminiClientClass(mockConfig);
+    const client = new MockedM31aClientClass(mockConfig);
     const mockConsumeUserHint = vi.fn(() => 'switch to the nprd database');
 
     let capturedOnComplete:
@@ -1460,7 +1454,7 @@ describe('useM31aStream', () => {
         invocation: { getDescription: () => 'Updating topic' },
       } as any,
     ];
-    const client = new MockedGeminiClientClass(mockConfig);
+    const client = new MockedM31aClientClass(mockConfig);
 
     // Capture the onComplete callback
     let capturedOnComplete:
@@ -1535,7 +1529,7 @@ describe('useM31aStream', () => {
           error: new Error('Stop reason from hook'),
           resultDisplay: undefined,
         },
-        responseSubmittedToGemini: false,
+        responseSubmittedToM31a: false,
         tool: {
           displayName: 'stop tool',
         },
@@ -1544,7 +1538,7 @@ describe('useM31aStream', () => {
         } as unknown as AnyToolInvocation,
       } as unknown as TrackedCompletedToolCall,
     ];
-    const client = new MockedGeminiClientClass(mockConfig);
+    const client = new MockedM31aClientClass(mockConfig);
 
     const { result } = await renderTestHook([], client);
 
@@ -1607,7 +1601,7 @@ describe('useM31aStream', () => {
           error: new Error('Stop reason from hook'),
           resultDisplay: undefined,
         },
-        responseSubmittedToGemini: false,
+        responseSubmittedToM31a: false,
         tool: {
           displayName: 'stop tool',
         },
@@ -1624,7 +1618,7 @@ describe('useM31aStream', () => {
         ui: { errorVerbosity: 'low' },
       },
     } as LoadedSettings;
-    const client = new MockedGeminiClientClass(mockConfig);
+    const client = new MockedM31aClientClass(mockConfig);
 
     const { result } = await renderTestHook([], client, lowVerbositySettings);
 
@@ -1689,7 +1683,7 @@ describe('useM31aStream', () => {
         error: undefined,
         errorType: undefined, // FIX: Added missing property
       },
-      responseSubmittedToGemini: false,
+      responseSubmittedToM31a: false,
     };
     const cancelledToolCall2: TrackedCancelledToolCall = {
       request: {
@@ -1718,10 +1712,10 @@ describe('useM31aStream', () => {
         error: undefined,
         errorType: undefined, // FIX: Added missing property
       },
-      responseSubmittedToGemini: false,
+      responseSubmittedToM31a: false,
     };
     const allCancelledTools = [cancelledToolCall1, cancelledToolCall2];
-    const client = new MockedGeminiClientClass(mockConfig);
+    const client = new MockedM31aClientClass(mockConfig);
     client.setHistory([{ role: 'user', parts: [{ text: 'User prompt' }] }]);
 
     let capturedOnComplete:
@@ -1816,7 +1810,7 @@ describe('useM31aStream', () => {
           prompt_id: 'prompt-id-4',
         },
         status: CoreToolCallStatus.Executing,
-        responseSubmittedToGemini: false,
+        responseSubmittedToM31a: false,
         tool: {
           name: 'tool1',
           displayName: 'tool1',
@@ -1865,7 +1859,7 @@ describe('useM31aStream', () => {
 
     const { result, rerender } = await renderHookWithProviders(() =>
       useM31aStream(
-        new MockedGeminiClientClass(mockConfig),
+        new MockedM31aClientClass(mockConfig),
         [],
         mockAddItem,
         mockConfig,
@@ -2187,7 +2181,7 @@ describe('useM31aStream', () => {
         {
           request: { callId: 'call1', name: 'tool1', args: {} },
           status: CoreToolCallStatus.Executing,
-          responseSubmittedToGemini: false,
+          responseSubmittedToM31a: false,
           tool: {
             name: 'tool1',
             description: 'desc1',
@@ -2220,7 +2214,7 @@ describe('useM31aStream', () => {
         {
           request: { callId: 'call1', name: 'tool1', args: {} },
           status: CoreToolCallStatus.Executing,
-          responseSubmittedToGemini: false,
+          responseSubmittedToM31a: false,
           tool: {
             name: 'tool1',
             description: 'desc1',
@@ -2269,7 +2263,7 @@ describe('useM31aStream', () => {
         {
           request: { callId: 'call1', name: 'tool1', args: {} },
           status: CoreToolCallStatus.Executing,
-          responseSubmittedToGemini: false,
+          responseSubmittedToM31a: false,
           tool: {
             name: 'tool1',
             description: 'desc1',
@@ -2341,7 +2335,7 @@ describe('useM31aStream', () => {
             prompt_id: 'prompt-id-1',
           },
           status: CoreToolCallStatus.AwaitingApproval,
-          responseSubmittedToGemini: false,
+          responseSubmittedToM31a: false,
           tool: {
             name: 'some_tool',
             description: 'a tool',
@@ -2404,7 +2398,7 @@ describe('useM31aStream', () => {
           return (async function* () {
             if (currentTurn === 1) {
               yield {
-                type: ServerGeminiEventType.ToolCallRequest,
+                type: ServerM31aEventType.ToolCallRequest,
                 value: {
                   callId: 'search-1',
                   name: 'grep_search',
@@ -2414,7 +2408,7 @@ describe('useM31aStream', () => {
                 },
               };
               yield {
-                type: ServerGeminiEventType.ToolCallRequest,
+                type: ServerM31aEventType.ToolCallRequest,
                 value: {
                   callId: 'search-2',
                   name: 'grep_search',
@@ -2438,13 +2432,13 @@ describe('useM31aStream', () => {
                 });
               });
               // Real Turn.run yields UserCancelled and terminates when signal is aborted
-              yield { type: ServerGeminiEventType.UserCancelled };
+              yield { type: ServerM31aEventType.UserCancelled };
               return;
             }
 
             // Turn 3+: if auto-nudge erroneously fires after cancellation, model schedules Shell git status / git worktree list
             yield {
-              type: ServerGeminiEventType.ToolCallRequest,
+              type: ServerM31aEventType.ToolCallRequest,
               value: {
                 callId: 'shell-1',
                 name: 'run_shell_command',
@@ -2454,7 +2448,7 @@ describe('useM31aStream', () => {
               },
             };
             yield {
-              type: ServerGeminiEventType.ToolCallRequest,
+              type: ServerM31aEventType.ToolCallRequest,
               value: {
                 callId: 'shell-2',
                 name: 'run_shell_command',
@@ -2495,7 +2489,7 @@ describe('useM31aStream', () => {
             prompt_id: 'prompt-1',
           },
           status: CoreToolCallStatus.Success,
-          responseSubmittedToGemini: false,
+          responseSubmittedToM31a: false,
           response: {
             callId: 'search-1',
             responseParts: [{ text: 'No matches found' }],
@@ -2520,7 +2514,7 @@ describe('useM31aStream', () => {
             prompt_id: 'prompt-1',
           },
           status: CoreToolCallStatus.Success,
-          responseSubmittedToGemini: false,
+          responseSubmittedToM31a: false,
           response: {
             callId: 'search-2',
             responseParts: [{ text: 'Found 100 matches (limited)' }],
@@ -2575,7 +2569,7 @@ describe('useM31aStream', () => {
         (_query: PartListUnion, signal: AbortSignal) =>
           (async function* () {
             yield {
-              type: ServerGeminiEventType.ToolCallRequest,
+              type: ServerM31aEventType.ToolCallRequest,
               value: {
                 callId: 'queued-shell-1',
                 name: 'run_shell_command',
@@ -2593,7 +2587,7 @@ describe('useM31aStream', () => {
                 once: true,
               });
             });
-            yield { type: ServerGeminiEventType.UserCancelled };
+            yield { type: ServerM31aEventType.UserCancelled };
           })(),
       );
 
@@ -2650,7 +2644,7 @@ describe('useM31aStream', () => {
 
       // Start a query to make isResponding true
       const mockStream = (async function* () {
-        yield { type: ServerGeminiEventType.Content, value: 'Part 1' };
+        yield { type: ServerM31aEventType.Content, value: 'Part 1' };
         await new Promise(() => {}); // Keep stream open
       })();
       mockSendMessageStream.mockReturnValue(mockStream);
@@ -2698,7 +2692,7 @@ describe('useM31aStream', () => {
       };
 
       const mockStream = (async function* () {
-        yield { type: ServerGeminiEventType.Content, value: 'Part 1' };
+        yield { type: ServerM31aEventType.Content, value: 'Part 1' };
         await new Promise(() => {}); // Keep stream open
       })();
       mockSendMessageStream.mockReturnValue(mockStream);
@@ -2737,7 +2731,7 @@ describe('useM31aStream', () => {
 
       let resolvePromptA!: () => void;
       const streamA = (async function* () {
-        yield { type: ServerGeminiEventType.Content, value: 'Prompt A start' };
+        yield { type: ServerM31aEventType.Content, value: 'Prompt A start' };
         await new Promise<void>((resolve) => {
           resolvePromptA = resolve;
         });
@@ -2801,7 +2795,7 @@ describe('useM31aStream', () => {
       });
 
       const streamB = (async function* () {
-        yield { type: ServerGeminiEventType.Content, value: 'Prompt B start' };
+        yield { type: ServerM31aEventType.Content, value: 'Prompt B start' };
         await new Promise(() => {});
       })();
       mockSendMessageStream.mockReturnValueOnce(streamB);
@@ -2838,14 +2832,14 @@ describe('useM31aStream', () => {
           yieldThought = resolve;
         });
         yield {
-          type: ServerGeminiEventType.Thought,
+          type: ServerM31aEventType.Thought,
           value: { subject: 'Planning', description: 'Thinking...' },
         };
         await new Promise<void>((resolve) => {
           yieldToolCall = resolve;
         });
         yield {
-          type: ServerGeminiEventType.ToolCallRequest,
+          type: ServerM31aEventType.ToolCallRequest,
           value: {
             callId: 'call-1',
             name: 'read_file',
@@ -2932,7 +2926,7 @@ describe('useM31aStream', () => {
       });
     });
 
-    it('should stop processing and not call Gemini when a command is handled without a tool call', async () => {
+    it('should stop processing and not call M31A when a command is handled without a tool call', async () => {
       const uiOnlyCommandResult: SlashCommandProcessorResult = {
         type: 'handled',
       };
@@ -2951,7 +2945,7 @@ describe('useM31aStream', () => {
       });
     });
 
-    it('should call Gemini with prompt content when slash command returns a `submit_prompt` action', async () => {
+    it('should call M31A with prompt content when slash command returns a `submit_prompt` action', async () => {
       const customCommandResult: SlashCommandProcessorResult = {
         type: 'submit_prompt',
         content: 'This is the actual prompt from the command file.',
@@ -3057,7 +3051,7 @@ describe('useM31aStream', () => {
     it('should not call handleSlashCommand is shell mode is active', async () => {
       const { result } = await renderHookWithProviders(() =>
         useM31aStream(
-          new MockedGeminiClientClass(mockConfig),
+          new MockedM31aClientClass(mockConfig),
           [],
           mockAddItem,
           mockConfig,
@@ -3087,7 +3081,7 @@ describe('useM31aStream', () => {
     });
 
     it('should record client-initiated tool calls in M31aChat history', async () => {
-      const { result, client: mockGeminiClient } = await renderTestHook();
+      const { result, client: mockM31aClient } = await renderTestHook();
 
       mockHandleSlashCommand.mockResolvedValue({
         type: 'schedule_tool',
@@ -3133,7 +3127,7 @@ describe('useM31aStream', () => {
       });
 
       // Verify that the tool call and response were added to M31aChat history
-      expect(mockGeminiClient.addHistory).toHaveBeenCalledWith({
+      expect(mockM31aClient.addHistory).toHaveBeenCalledWith({
         role: 'model',
         parts: [
           {
@@ -3144,14 +3138,14 @@ describe('useM31aStream', () => {
           },
         ],
       });
-      expect(mockGeminiClient.addHistory).toHaveBeenCalledWith({
+      expect(mockM31aClient.addHistory).toHaveBeenCalledWith({
         role: 'user',
         parts: completedTool.response.responseParts,
       });
     });
 
     it('should NOT record other client-initiated tool calls in history', async () => {
-      const { result, client: mockGeminiClient } = await renderTestHook();
+      const { result, client: mockM31aClient } = await renderTestHook();
 
       mockHandleSlashCommand.mockResolvedValue({
         type: 'schedule_tool',
@@ -3197,7 +3191,7 @@ describe('useM31aStream', () => {
       });
 
       // Verify that addHistory was NOT called
-      expect(mockGeminiClient.addHistory).not.toHaveBeenCalled();
+      expect(mockM31aClient.addHistory).not.toHaveBeenCalled();
     });
   });
 
@@ -3226,7 +3220,7 @@ describe('useM31aStream', () => {
 
       const { result } = await renderHookWithProviders(() =>
         useM31aStream(
-          new MockedGeminiClientClass(testConfig),
+          new MockedM31aClientClass(testConfig),
           [],
           mockAddItem,
           testConfig,
@@ -3268,7 +3262,7 @@ describe('useM31aStream', () => {
       mockSendMessageStream.mockReturnValue(
         (async function* () {
           yield {
-            type: ServerGeminiEventType.InvalidStream,
+            type: ServerM31aEventType.InvalidStream,
             value: {
               type: 'NO_RESPONSE_TEXT',
               message: 'empty response text',
@@ -3299,7 +3293,7 @@ describe('useM31aStream', () => {
       mockSendMessageStream.mockReturnValue(
         (async function* () {
           yield {
-            type: ServerGeminiEventType.InvalidStream,
+            type: ServerM31aEventType.InvalidStream,
             value: {
               type: 'MALFORMED_FUNCTION_CALL',
               message: 'Custom malformed function call message',
@@ -3523,7 +3517,7 @@ describe('useM31aStream', () => {
             prompt_id: 'prompt-id-1',
           },
           status: CoreToolCallStatus.AwaitingApproval,
-          responseSubmittedToGemini: false,
+          responseSubmittedToM31a: false,
           // No confirmationDetails
           tool: {
             name: 'replace',
@@ -3565,7 +3559,7 @@ describe('useM31aStream', () => {
             prompt_id: 'prompt-id-1',
           },
           status: CoreToolCallStatus.Executing,
-          responseSubmittedToGemini: false,
+          responseSubmittedToM31a: false,
           tool: {
             name: 'write_file',
             displayName: 'write_file',
@@ -3632,11 +3626,11 @@ describe('useM31aStream', () => {
       mockSendMessageStream.mockReturnValue(
         (async function* () {
           yield {
-            type: ServerGeminiEventType.Content,
+            type: ServerM31aEventType.Content,
             value: 'This is a truncated response...',
           };
           yield {
-            type: ServerGeminiEventType.Finished,
+            type: ServerM31aEventType.Finished,
             value: { reason: 'MAX_TOKENS', usageMetadata: undefined },
           };
         })(),
@@ -3644,7 +3638,7 @@ describe('useM31aStream', () => {
 
       const { result } = await renderHookWithProviders(() =>
         useM31aStream(
-          new MockedGeminiClientClass(mockConfig),
+          new MockedM31aClientClass(mockConfig),
           [],
           mockAddItem,
           mockConfig,
@@ -3707,7 +3701,7 @@ describe('useM31aStream', () => {
           mockSendMessageStream.mockReturnValue(
             (async function* () {
               yield {
-                type: ServerGeminiEventType.ContextWindowWillOverflow,
+                type: ServerM31aEventType.ContextWindowWillOverflow,
                 value: {
                   estimatedRequestTokenCount: requestTokens,
                   remainingTokenCount: remainingTokens,
@@ -3738,7 +3732,7 @@ describe('useM31aStream', () => {
       mockSendMessageStream.mockReturnValue(
         (async function* () {
           yield {
-            type: ServerGeminiEventType.ContextWindowWillOverflow,
+            type: ServerM31aEventType.ContextWindowWillOverflow,
             value: {
               estimatedRequestTokenCount: 100,
               remainingTokenCount: 50,
@@ -3749,7 +3743,7 @@ describe('useM31aStream', () => {
 
       const { result } = await renderHookWithProviders(() =>
         useM31aStream(
-          new MockedGeminiClientClass(mockConfig),
+          new MockedM31aClientClass(mockConfig),
           [],
           mockAddItem,
           mockConfig,
@@ -3786,7 +3780,7 @@ describe('useM31aStream', () => {
       mockSendMessageStream.mockReturnValue(
         (async function* () {
           yield {
-            type: ServerGeminiEventType.ChatCompressed,
+            type: ServerM31aEventType.ChatCompressed,
             value: {
               originalTokenCount: 1000,
               newTokenCount: 500,
@@ -3873,11 +3867,11 @@ describe('useM31aStream', () => {
         mockSendMessageStream.mockReturnValue(
           (async function* () {
             yield {
-              type: ServerGeminiEventType.Content,
+              type: ServerM31aEventType.Content,
               value: `Response for ${reason}`,
             };
             yield {
-              type: ServerGeminiEventType.Finished,
+              type: ServerM31aEventType.Finished,
               value: { reason, usageMetadata: undefined },
             };
           })(),
@@ -3957,7 +3951,7 @@ describe('useM31aStream', () => {
 
     const { result } = await renderHookWithProviders(() =>
       useM31aStream(
-        new MockedGeminiClientClass(mockConfig),
+        new MockedM31aClientClass(mockConfig),
         [],
         mockAddItem,
         mockConfig,
@@ -3979,11 +3973,11 @@ describe('useM31aStream', () => {
 
     const mockStream = (async function* () {
       yield {
-        type: ServerGeminiEventType.Content,
+        type: ServerM31aEventType.Content,
         value: 'Rationale rationale.',
       };
       yield {
-        type: ServerGeminiEventType.ToolCallRequest,
+        type: ServerM31aEventType.ToolCallRequest,
         value: { callId: '1', name: 'test_tool', args: {} },
       };
     })();
@@ -4104,15 +4098,15 @@ describe('useM31aStream', () => {
       },
     );
 
-    // Mock the Gemini stream to return a model response after the tool
+    // Mock the M31A stream to return a model response after the tool
     mockSendMessageStream.mockReturnValue(
       (async function* () {
         yield {
-          type: ServerGeminiEventType.Content,
+          type: ServerM31aEventType.Content,
           value: modelResponseContent,
         };
         yield {
-          type: ServerGeminiEventType.Finished,
+          type: ServerM31aEventType.Finished,
           value: { reason: 'STOP' },
         };
       })(),
@@ -4178,14 +4172,14 @@ describe('useM31aStream', () => {
       mockSendMessageStream.mockReturnValue(
         (async function* () {
           yield {
-            type: ServerGeminiEventType.Thought,
+            type: ServerM31aEventType.Thought,
             value: {
               subject: 'Full thought',
               description: 'Detailed thinking',
             },
           };
           yield {
-            type: ServerGeminiEventType.Content,
+            type: ServerM31aEventType.Content,
             value: 'Response',
           };
         })(),
@@ -4193,7 +4187,7 @@ describe('useM31aStream', () => {
 
       const { result } = await renderHookWithProviders(() =>
         useM31aStream(
-          new MockedGeminiClientClass(mockConfig),
+          new MockedM31aClientClass(mockConfig),
           [],
           mockAddItem,
           mockConfig,
@@ -4229,18 +4223,18 @@ describe('useM31aStream', () => {
       mockSendMessageStream.mockReturnValue(
         (async function* () {
           yield {
-            type: ServerGeminiEventType.Thought,
+            type: ServerM31aEventType.Thought,
             value: {
               subject: 'Assessing intent',
               description: 'Inspecting context',
             },
           };
           yield {
-            type: ServerGeminiEventType.Content,
+            type: ServerM31aEventType.Content,
             value: 'Model response content',
           };
           yield {
-            type: ServerGeminiEventType.Finished,
+            type: ServerM31aEventType.Finished,
             value: {
               reason: 'STOP',
               usageMetadata: { thoughtsTokenCount: 88 },
@@ -4283,23 +4277,23 @@ describe('useM31aStream', () => {
         .mockReturnValueOnce(
           (async function* () {
             yield {
-              type: ServerGeminiEventType.Thought,
+              type: ServerM31aEventType.Thought,
               value: { subject: '', description: 'Let' },
             };
             yield {
-              type: ServerGeminiEventType.Thought,
+              type: ServerM31aEventType.Thought,
               value: { subject: '', description: 'me' },
             };
             yield {
-              type: ServerGeminiEventType.Thought,
+              type: ServerM31aEventType.Thought,
               value: { subject: '', description: 'check.' },
             };
             yield {
-              type: ServerGeminiEventType.Content,
+              type: ServerM31aEventType.Content,
               value: 'First response',
             };
             yield {
-              type: ServerGeminiEventType.Finished,
+              type: ServerM31aEventType.Finished,
               value: {
                 reason: 'STOP',
                 usageMetadata: { thoughtsTokenCount: 120 },
@@ -4310,15 +4304,15 @@ describe('useM31aStream', () => {
         .mockReturnValueOnce(
           (async function* () {
             yield {
-              type: ServerGeminiEventType.Thought,
+              type: ServerM31aEventType.Thought,
               value: { subject: 'Second turn', description: 'Refining' },
             };
             yield {
-              type: ServerGeminiEventType.Content,
+              type: ServerM31aEventType.Content,
               value: 'Second response',
             };
             yield {
-              type: ServerGeminiEventType.Finished,
+              type: ServerM31aEventType.Finished,
               value: {
                 reason: 'STOP',
                 usageMetadata: { thoughtsTokenCount: 45 },
@@ -4357,18 +4351,18 @@ describe('useM31aStream', () => {
       mockSendMessageStream.mockReturnValue(
         (async function* () {
           yield {
-            type: ServerGeminiEventType.Thought,
+            type: ServerM31aEventType.Thought,
             value: {
               subject: 'Previous thought',
               description: 'Old description',
             },
           };
           yield {
-            type: ServerGeminiEventType.Content,
+            type: ServerM31aEventType.Content,
             value: 'Some response content',
           };
           yield {
-            type: ServerGeminiEventType.Finished,
+            type: ServerM31aEventType.Finished,
             value: { reason: 'STOP', usageMetadata: undefined },
           };
         })(),
@@ -4376,7 +4370,7 @@ describe('useM31aStream', () => {
 
       const { result } = await renderHookWithProviders(() =>
         useM31aStream(
-          new MockedGeminiClientClass(mockConfig),
+          new MockedM31aClientClass(mockConfig),
           [],
           mockAddItem,
           mockConfig,
@@ -4416,11 +4410,11 @@ describe('useM31aStream', () => {
       mockSendMessageStream.mockReturnValue(
         (async function* () {
           yield {
-            type: ServerGeminiEventType.Content,
+            type: ServerM31aEventType.Content,
             value: 'New response content',
           };
           yield {
-            type: ServerGeminiEventType.Finished,
+            type: ServerM31aEventType.Finished,
             value: { reason: 'STOP', usageMetadata: undefined },
           };
         })(),
@@ -4520,16 +4514,16 @@ describe('useM31aStream', () => {
       mockSendMessageStream.mockReturnValue(
         (async function* () {
           yield {
-            type: ServerGeminiEventType.Thought,
+            type: ServerM31aEventType.Thought,
             value: { subject: 'Some thought', description: 'Description' },
           };
-          yield { type: ServerGeminiEventType.UserCancelled };
+          yield { type: ServerM31aEventType.UserCancelled };
         })(),
       );
 
       const { result } = await renderHookWithProviders(() =>
         useM31aStream(
-          new MockedGeminiClientClass(mockConfig),
+          new MockedM31aClientClass(mockConfig),
           [],
           mockAddItem,
           mockConfig,
@@ -4574,11 +4568,11 @@ describe('useM31aStream', () => {
       mockSendMessageStream.mockReturnValue(
         (async function* () {
           yield {
-            type: ServerGeminiEventType.Thought,
+            type: ServerM31aEventType.Thought,
             value: { subject: 'Some thought', description: 'Description' },
           };
           yield {
-            type: ServerGeminiEventType.Error,
+            type: ServerM31aEventType.Error,
             value: { error: { message: 'Test error' } },
           };
         })(),
@@ -4586,7 +4580,7 @@ describe('useM31aStream', () => {
 
       const { result } = await renderHookWithProviders(() =>
         useM31aStream(
-          new MockedGeminiClientClass(mockConfig),
+          new MockedM31aClientClass(mockConfig),
           [],
           mockAddItem,
           mockConfig,
@@ -4631,7 +4625,7 @@ describe('useM31aStream', () => {
       );
     });
 
-    it('should update lastOutputTime on Gemini thought and content events', async () => {
+    it('should update lastOutputTime on M31A thought and content events', async () => {
       vi.useFakeTimers();
       const startTime = 1000000;
       vi.setSystemTime(startTime);
@@ -4640,13 +4634,13 @@ describe('useM31aStream', () => {
       mockSendMessageStream.mockReturnValue(
         (async function* () {
           yield {
-            type: ServerGeminiEventType.Thought,
+            type: ServerM31aEventType.Thought,
             value: { subject: 'Thinking...', description: '' },
           };
           // Advance time for the next event
           vi.advanceTimersByTime(1000);
           yield {
-            type: ServerGeminiEventType.Content,
+            type: ServerM31aEventType.Content,
             value: 'Hello',
           };
         })(),
@@ -4654,7 +4648,7 @@ describe('useM31aStream', () => {
 
       const { result } = await renderHookWithProviders(() =>
         useM31aStream(
-          new MockedGeminiClientClass(mockConfig),
+          new MockedM31aClientClass(mockConfig),
           [],
           mockAddItem,
           mockConfig,
@@ -4699,7 +4693,7 @@ describe('useM31aStream', () => {
         disableForSession: vi.fn(),
       };
       mockConfig.getM31aClient = vi.fn().mockReturnValue({
-        ...new MockedGeminiClientClass(mockConfig),
+        ...new MockedM31aClientClass(mockConfig),
         getLoopDetectionService: () => mockLoopDetectionService,
       });
     });
@@ -4708,11 +4702,11 @@ describe('useM31aStream', () => {
       mockSendMessageStream.mockReturnValue(
         (async function* () {
           yield {
-            type: ServerGeminiEventType.Content,
+            type: ServerM31aEventType.Content,
             value: 'Some content',
           };
           yield {
-            type: ServerGeminiEventType.LoopDetected,
+            type: ServerM31aEventType.LoopDetected,
           };
         })(),
       );
@@ -4736,7 +4730,7 @@ describe('useM31aStream', () => {
         disableForSession: vi.fn(),
       };
       const mockClient = {
-        ...new MockedGeminiClientClass(mockConfig),
+        ...new MockedM31aClientClass(mockConfig),
         getLoopDetectionService: () => mockLoopDetectionService,
       };
       mockConfig.getM31aClient = vi.fn().mockReturnValue(mockClient);
@@ -4745,7 +4739,7 @@ describe('useM31aStream', () => {
       mockSendMessageStream.mockReturnValueOnce(
         (async function* () {
           yield {
-            type: ServerGeminiEventType.LoopDetected,
+            type: ServerM31aEventType.LoopDetected,
           };
         })(),
       );
@@ -4754,11 +4748,11 @@ describe('useM31aStream', () => {
       mockSendMessageStream.mockReturnValueOnce(
         (async function* () {
           yield {
-            type: ServerGeminiEventType.Content,
+            type: ServerM31aEventType.Content,
             value: 'Retry successful',
           };
           yield {
-            type: ServerGeminiEventType.Finished,
+            type: ServerM31aEventType.Finished,
             value: { reason: 'STOP' },
           };
         })(),
@@ -4815,7 +4809,7 @@ describe('useM31aStream', () => {
         disableForSession: vi.fn(),
       };
       const mockClient = {
-        ...new MockedGeminiClientClass(mockConfig),
+        ...new MockedM31aClientClass(mockConfig),
         getLoopDetectionService: () => mockLoopDetectionService,
       };
       mockConfig.getM31aClient = vi.fn().mockReturnValue(mockClient);
@@ -4823,7 +4817,7 @@ describe('useM31aStream', () => {
       mockSendMessageStream.mockReturnValue(
         (async function* () {
           yield {
-            type: ServerGeminiEventType.LoopDetected,
+            type: ServerM31aEventType.LoopDetected,
           };
         })(),
       );
@@ -4869,7 +4863,7 @@ describe('useM31aStream', () => {
       mockSendMessageStream.mockReturnValueOnce(
         (async function* () {
           yield {
-            type: ServerGeminiEventType.LoopDetected,
+            type: ServerM31aEventType.LoopDetected,
           };
         })(),
       );
@@ -4902,7 +4896,7 @@ describe('useM31aStream', () => {
       mockSendMessageStream.mockReturnValueOnce(
         (async function* () {
           yield {
-            type: ServerGeminiEventType.LoopDetected,
+            type: ServerM31aEventType.LoopDetected,
           };
         })(),
       );
@@ -4911,11 +4905,11 @@ describe('useM31aStream', () => {
       mockSendMessageStream.mockReturnValueOnce(
         (async function* () {
           yield {
-            type: ServerGeminiEventType.Content,
+            type: ServerM31aEventType.Content,
             value: 'Retry successful',
           };
           yield {
-            type: ServerGeminiEventType.Finished,
+            type: ServerM31aEventType.Finished,
             value: { reason: 'STOP' },
           };
         })(),
@@ -4963,11 +4957,11 @@ describe('useM31aStream', () => {
       mockSendMessageStream.mockReturnValue(
         (async function* () {
           yield {
-            type: ServerGeminiEventType.Content,
+            type: ServerM31aEventType.Content,
             value: 'Some response content',
           };
           yield {
-            type: ServerGeminiEventType.LoopDetected,
+            type: ServerM31aEventType.LoopDetected,
           };
         })(),
       );
@@ -5001,7 +4995,7 @@ describe('useM31aStream', () => {
         mockSendMessageStream.mockReturnValue(
           (async function* () {
             yield {
-              type: ServerGeminiEventType.Content,
+              type: ServerM31aEventType.Content,
               value: 'First response',
             };
             // Keep the stream open
@@ -5037,7 +5031,7 @@ describe('useM31aStream', () => {
           disableForSession: vi.fn(),
         };
         const mockClient = {
-          ...new MockedGeminiClientClass(mockConfig),
+          ...new MockedM31aClientClass(mockConfig),
           getLoopDetectionService: () => mockLoopDetectionService,
         };
         mockConfig.getM31aClient = vi.fn().mockReturnValue(mockClient);
@@ -5046,7 +5040,7 @@ describe('useM31aStream', () => {
         mockSendMessageStream.mockReturnValueOnce(
           (async function* () {
             yield {
-              type: ServerGeminiEventType.LoopDetected,
+              type: ServerM31aEventType.LoopDetected,
             };
           })(),
         );
@@ -5055,11 +5049,11 @@ describe('useM31aStream', () => {
         mockSendMessageStream.mockReturnValueOnce(
           (async function* () {
             yield {
-              type: ServerGeminiEventType.Content,
+              type: ServerM31aEventType.Content,
               value: 'Retry success',
             };
             yield {
-              type: ServerGeminiEventType.Finished,
+              type: ServerM31aEventType.Finished,
               value: { reason: 'STOP' },
             };
           })(),
@@ -5110,7 +5104,7 @@ describe('useM31aStream', () => {
       mockSendMessageStream.mockReturnValue(
         (async function* () {
           yield {
-            type: ServerGeminiEventType.AgentExecutionStopped,
+            type: ServerM31aEventType.AgentExecutionStopped,
             value: {
               reason: 'hook-reason',
               systemMessage: 'Custom stop message',
@@ -5141,7 +5135,7 @@ describe('useM31aStream', () => {
       mockSendMessageStream.mockReturnValue(
         (async function* () {
           yield {
-            type: ServerGeminiEventType.AgentExecutionStopped,
+            type: ServerM31aEventType.AgentExecutionStopped,
             value: { reason: 'Stopped by hook' },
           };
         })(),
@@ -5169,7 +5163,7 @@ describe('useM31aStream', () => {
       mockSendMessageStream.mockReturnValue(
         (async function* () {
           yield {
-            type: ServerGeminiEventType.AgentExecutionBlocked,
+            type: ServerM31aEventType.AgentExecutionBlocked,
             value: {
               reason: 'hook-reason',
               systemMessage: 'Custom block message',
@@ -5199,7 +5193,7 @@ describe('useM31aStream', () => {
       mockSendMessageStream.mockReturnValue(
         (async function* () {
           yield {
-            type: ServerGeminiEventType.AgentExecutionBlocked,
+            type: ServerM31aEventType.AgentExecutionBlocked,
             value: { reason: 'Blocked by hook' },
           };
         })(),
@@ -5242,7 +5236,7 @@ describe('useM31aStream', () => {
           groupId,
         },
         status,
-        responseSubmittedToGemini: false,
+        responseSubmittedToM31a: false,
         response: {
           callId,
           responseParts: [],
@@ -5406,7 +5400,7 @@ describe('useM31aStream', () => {
 
       mockSendMessageStream.mockReturnValue(
         (async function* () {
-          yield { type: ServerGeminiEventType.Content, value: 'test content' };
+          yield { type: ServerM31aEventType.Content, value: 'test content' };
         })(),
       );
 
@@ -5454,7 +5448,7 @@ describe('useM31aStream', () => {
 
       mockSendMessageStream.mockReturnValue(
         (async function* () {
-          yield { type: ServerGeminiEventType.Content, value: '   content' };
+          yield { type: ServerM31aEventType.Content, value: '   content' };
         })(),
       );
 
@@ -5488,7 +5482,7 @@ describe('useM31aStream', () => {
 
     mockSendMessageStream.mockReturnValue(
       (async function* () {
-        yield { type: ServerGeminiEventType.Content, value: 'Response' };
+        yield { type: ServerM31aEventType.Content, value: 'Response' };
       })(),
     );
 
@@ -5576,7 +5570,7 @@ describe('useM31aStream', () => {
         mockSendMessageStream.mockReturnValue(
           (async function* () {
             yield {
-              type: ServerGeminiEventType.ToolCallRequest,
+              type: ServerM31aEventType.ToolCallRequest,
               value: {
                 callId: 'call-hang',
                 name: 'hanging_tool',

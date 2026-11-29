@@ -76,6 +76,7 @@ source ~/.nvm/nvm.sh && nvm use default && npm test -w @m31a/cli -- src/acp/acpS
 
 - **Imports**: Use specific imports and do not import across package boundaries
   using relative paths.
-- **License Headers**: All new files must include the Apache-2.0 license header.
+- **License Headers**: New files do not need a per-file header; the project is
+  MIT licensed (see `LICENSE`).
 - **Type Safety**: Avoid using `any` assertions. Use Zod schemas to validate
   untrusted input from the protocol.

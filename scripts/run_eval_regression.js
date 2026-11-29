@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * @fileoverview Orchestrates the PR evaluation process across multiple models.
  *
  * This script loops through a provided list of models, identifies trustworthy
@@ -20,7 +14,7 @@ import fs from 'node:fs';
  * Main execution logic.
  */
 async function main() {
-  const modelList = process.env.MODEL_LIST || 'gemini-3-flash-preview';
+  const modelList = process.env.MODEL_LIST || 'nvidia/nemotron-3-ultra-550b-a55b';
   const models = modelList.split(',').map((m) => m.trim());
 
   let combinedReport = '';

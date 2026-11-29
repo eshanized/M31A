@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import {
   describe,
   it,
@@ -47,7 +41,7 @@ vi.mock('../ide/ide-client.js', () => ({
   },
 }));
 
-let mockGeminiClientInstance: Mocked<M31aClient>;
+let mockM31aClientInstance: Mocked<M31aClient>;
 let mockBaseLlmClientInstance: Mocked<BaseLlmClient>;
 const mockEnsureCorrectFileContent = vi.fn<typeof ensureCorrectFileContent>();
 
@@ -74,7 +68,7 @@ const mockConfigInternal = {
   getUserAgent: () => 'test-agent',
   getUserMemory: () => '',
   setUserMemory: vi.fn(),
-  getGeminiMdFileCount: () => 0,
+  getM31aMdFileCount: () => 0,
   setM31aMdFileCount: vi.fn(),
   getDisableLLMCorrection: vi.fn(() => false),
   getActiveModel: () => 'test-model',
@@ -112,10 +106,10 @@ describe('Line Ending Preservation', () => {
       fs.mkdirSync(rootDir, { recursive: true });
     }
 
-    mockGeminiClientInstance = new (vi.mocked(M31aClient))(
+    mockM31aClientInstance = new (vi.mocked(M31aClient))(
       mockConfig,
     ) as Mocked<M31aClient>;
-    vi.mocked(M31aClient).mockImplementation(() => mockGeminiClientInstance);
+    vi.mocked(M31aClient).mockImplementation(() => mockM31aClientInstance);
 
     mockBaseLlmClientInstance = {
       generateJson: vi.fn(),
@@ -125,7 +119,7 @@ describe('Line Ending Preservation', () => {
       mockEnsureCorrectFileContent,
     );
 
-    mockConfigInternal.getM31aClient.mockReturnValue(mockGeminiClientInstance);
+    mockConfigInternal.getM31aClient.mockReturnValue(mockM31aClientInstance);
     mockConfigInternal.getBaseLlmClient.mockReturnValue(
       mockBaseLlmClientInstance,
     );

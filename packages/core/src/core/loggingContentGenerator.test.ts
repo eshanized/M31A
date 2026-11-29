@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 const logApiRequest = vi.hoisted(() => vi.fn());
 const logApiResponse = vi.hoisted(() => vi.fn());
 const logApiError = vi.hoisted(() => vi.fn());

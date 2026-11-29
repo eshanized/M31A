@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { useEffect } from 'react';
 import process from 'node:process';
 import { type HistoryItemWithoutId, MessageType } from '../types.js';

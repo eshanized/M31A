@@ -1,8 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { cleanup, renderWithProviders } from '../test-utils/render.js';
 import { createMockSettings } from '../test-utils/settings.js';

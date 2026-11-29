@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 // DISCLAIMER: This is a copied version of https://github.com/googleapis/js-genai/blob/main/src/chats.ts with the intention of working around a key bug
 // where function responses are not treated as "valid" responses: https://b.corp.google.com/issues/420354090
 
@@ -351,7 +345,7 @@ export function applyRetryNudge(
   );
 
   if (clonedLastTurn?.role === 'user' && hasFunctionResponse) {
-    // Satisfy strict role alternation invariants of the Gemini API by inserting
+    // Satisfy strict role alternation invariants of the M31A API by inserting
     // a neutral, synthetic model turn between the tool response and the nudge prompt.
     cloned.push({
       role: 'model',
@@ -1035,7 +1029,7 @@ export class M31aChat {
     isOriginalFunctionResponse: boolean = false,
   ): Promise<AsyncGenerator<GenerateContentResponse>> {
     // Last mile scrubbing to remove internal tracking properties (e.g. callIndex)
-    // before sending to the Gemini API. This whitelists only standard Gemini fields.
+    // before sending to the M31A API. This whitelists only standard M31A fields.
     let scrubbedHistory = this.context.config.isContextManagementEnabled()
       ? scrubHistory([...requestHistory])
       : [...requestHistory];
@@ -1247,7 +1241,7 @@ export class M31aChat {
       const finalContents = ensureTerminalUserTurn(strippedContents);
       if (finalContents !== strippedContents) {
         debugLogger.warn(
-          'Final contents do not end with a valid user turn. Normalizing contents to satisfy Gemini API invariant.',
+          'Final contents do not end with a valid user turn. Normalizing contents to satisfy M31A API invariant.',
         );
       }
 
@@ -1476,7 +1470,7 @@ export class M31aChat {
   // If we do not do this, the API rejects the request with a 400 Bad Request error.
   //
   // Rationale for using undocumented/internal SDK properties:
-  // The thoughtSignature property is an internal/undocumented field in the Gemini SDK/API.
+  // The thoughtSignature property is an internal/undocumented field in the M31A SDK/API.
   // It is required to bypass thought signature validation for historical turns to prevent
   // HTTP 400 Bad Request errors. Since there is no public API to manage these signatures
   // on historical turns, we must use this internal property directly.
@@ -1916,7 +1910,7 @@ export class M31aChat {
 
   /**
    * Records completed tool calls with full metadata.
-   * This is called by external components when tool calls complete, before sending responses to Gemini.
+   * This is called by external components when tool calls complete, before sending responses to M31A.
    */
   recordCompletedToolCalls(
     model: string,
@@ -2039,7 +2033,7 @@ export function buildInterruptedToolResponseParts(
 
 /**
  * Ensures the request contents end with a user turn that carries content, as
- * required by the Gemini API. Pure: returns the same array when no change is
+ * required by the M31A API. Pure: returns the same array when no change is
  * needed, otherwise a new array; the input is never mutated.
  *
  * - A trailing user turn without non-thought content gets a continuation prompt.
@@ -2095,7 +2089,7 @@ export function stripToolCallIdPrefixes(contents: Content[]): Content[] {
         }
 
         // If there's an empty text key alongside other active properties, remove the empty text key
-        // so it doesn't trigger "contains empty parts" validation errors on the Gemini API.
+        // so it doesn't trigger "contains empty parts" validation errors on the M31A API.
         const hasOtherKeys = Object.keys(newPart).some(
           (key) =>
             key !== 'text' &&

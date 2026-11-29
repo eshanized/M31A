@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import {
   GitIgnoreParser,
   type GitIgnoreFilter,
@@ -38,7 +32,7 @@ export interface FilterReport {
 
 export class FileDiscoveryService {
   private gitIgnoreFilter: GitIgnoreFilter | null = null;
-  private geminiIgnoreFilter: IgnoreFileFilter | null = null;
+  private m31aIgnoreFilter: IgnoreFileFilter | null = null;
   private customIgnoreFilter: IgnoreFileFilter | null = null;
   private combinedIgnoreFilter: GitIgnoreFilter | IgnoreFileFilter | null =
     null;
@@ -85,7 +79,7 @@ export class FileDiscoveryService {
     } else {
       this.gitIgnoreFilter = null;
     }
-    this.geminiIgnoreFilter = new IgnoreFileParser(
+    this.m31aIgnoreFilter = new IgnoreFileParser(
       this.projectRoot,
       M31A_IGNORE_FILE_NAME,
     );
@@ -98,17 +92,17 @@ export class FileDiscoveryService {
       this.customIgnoreFilter = null;
     }
 
-    const geminiPatterns = this.geminiIgnoreFilter.getPatterns();
+    const m31aPatterns = this.m31aIgnoreFilter.getPatterns();
     const customPatterns = this.customIgnoreFilter
       ? this.customIgnoreFilter.getPatterns()
       : [];
-    const extraPatterns = [...geminiPatterns, ...customPatterns];
+    const extraPatterns = [...m31aPatterns, ...customPatterns];
 
     if (this.gitIgnoreFilter) {
       // Create combined parser: .gitignore + .m31aignore + custom ignore
       this.combinedIgnoreFilter = new GitIgnoreParser(
         this.projectRoot,
-        // customPatterns should go the last to ensure overwriting of geminiPatterns
+        // customPatterns should go the last to ensure overwriting of m31aPatterns
         extraPatterns,
       );
     } else {
@@ -276,7 +270,7 @@ export class FileDiscoveryService {
 
     if (
       respectM31aIgnore &&
-      this.geminiIgnoreFilter?.isIgnored(filePath, isDirectory)
+      this.m31aIgnoreFilter?.isIgnored(filePath, isDirectory)
     ) {
       return true;
     }
@@ -352,10 +346,10 @@ export class FileDiscoveryService {
   getIgnoreFilePaths(): string[] {
     const paths: string[] = [];
     if (
-      this.geminiIgnoreFilter &&
+      this.m31aIgnoreFilter &&
       this.defaultFilterFileOptions.respectM31aIgnore
     ) {
-      paths.push(...this.geminiIgnoreFilter.getIgnoreFilePaths());
+      paths.push(...this.m31aIgnoreFilter.getIgnoreFilePaths());
     }
     if (this.customIgnoreFilter) {
       paths.push(...this.customIgnoreFilter.getIgnoreFilePaths());

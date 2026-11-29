@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -583,9 +577,9 @@ describe('GH-28537 / b/561554750 Memory Leak Regression Tests', () => {
       }
     });
 
-    it('accounts for nested functionResponse.parts inlineData (Gemini 3 multimodal responses) in calculateHistoryByteSize', () => {
+    it('accounts for nested functionResponse.parts inlineData (M31A 3 multimodal responses) in calculateHistoryByteSize', () => {
       const base64Image = 'B'.repeat(512 * 1024); // 512 KB base64 payload
-      const gemini3ResponseParts = convertToFunctionResponse(
+      const m31a3ResponseParts = convertToFunctionResponse(
         'read_file',
         'call-img-1',
         [{ inlineData: { mimeType: 'image/png', data: base64Image } }],
@@ -593,7 +587,7 @@ describe('GH-28537 / b/561554750 Memory Leak Regression Tests', () => {
       );
 
       const history: Content[] = [
-        { role: 'user', parts: gemini3ResponseParts },
+        { role: 'user', parts: m31a3ResponseParts },
       ];
       const calculatedBytes = calculateHistoryByteSize(history);
 
@@ -903,7 +897,7 @@ describe('GH-28537 / b/561554750 Memory Leak Regression Tests', () => {
 
         const stream = await loggingGenerator.generateContentStream(
           {
-            model: 'gemini-3-flash-preview',
+            model: 'nvidia/nemotron-3-ultra-550b-a55b',
             contents: history,
           },
           `prompt-gh-29591########${turn}`,
@@ -955,7 +949,7 @@ describe('GH-28537 / b/561554750 Memory Leak Regression Tests', () => {
             'read_file',
             'call-pdf-1',
             [{ inlineData: { mimeType: 'application/pdf', data: base64Pdf } }],
-            'gemini-3-flash-preview',
+            'nvidia/nemotron-3-ultra-550b-a55b',
           ),
         },
         { role: 'model', parts: [{ text: 'Read deck1.pdf.' }] },
@@ -977,7 +971,7 @@ describe('GH-28537 / b/561554750 Memory Leak Regression Tests', () => {
             'read_file',
             'call-pdf-2',
             [{ inlineData: { mimeType: 'application/pdf', data: base64Pdf } }],
-            'gemini-3-flash-preview',
+            'nvidia/nemotron-3-ultra-550b-a55b',
           ),
         },
         { role: 'model', parts: [{ text: 'Read deck2.pdf.' }] },
@@ -997,7 +991,7 @@ describe('GH-28537 / b/561554750 Memory Leak Regression Tests', () => {
         mockChat,
         'gh-29591-compress-test',
         false,
-        'gemini-3-flash-preview',
+        'nvidia/nemotron-3-ultra-550b-a55b',
         mockConfig,
         true,
       );

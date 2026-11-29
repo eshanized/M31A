@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * @fileoverview Custom error types for A2A remote agent operations.
  * Provides structured, user-friendly error messages for common failure modes
  * during agent card fetching, authentication, and communication.

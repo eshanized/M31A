@@ -338,8 +338,8 @@
         },
         "dynamicWindowTitle": {
           "title": "Dynamic Window Title",
-          "description": "Update the terminal window title with current status icons (Ready: ◇, Action Required: ✋, Working: ✦)",
-          "markdownDescription": "Update the terminal window title with current status icons (Ready: ◇, Action Required: ✋, Working: ✦)\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `true`",
+          "description": "Update the terminal window title with current status icons (Ready: ◈, Action Required: ✋, Working: ▸)",
+          "markdownDescription": "Update the terminal window title with current status icons (Ready: ◈, Action Required: ✋, Working: ▸)\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `true`",
           "default": true,
           "type": "boolean"
         },
@@ -3239,11 +3239,11 @@
                   },
                   "useLatestFlash": {
                     "type": "boolean",
-                    "description": "Whether the latest GA Flash model (Gemini 3.8 Flash) is launched and active."
+                    "description": "Whether the latest GA Flash model (M31A 3.8 Flash) is launched and active."
                   },
                   "useLatestFlashLite": {
                     "type": "boolean",
-                    "description": "Whether the latest GA Flash Lite model (Gemini 3.5 Flash Lite) is launched and active."
+                    "description": "Whether the latest GA Flash Lite model (M31A 3.5 Flash Lite) is launched and active."
                   },
                   "useGemini3_5Flash": {
                     "type": "boolean",

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import eslint from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import reactPlugin from 'eslint-plugin-react';
@@ -12,7 +6,6 @@ import prettierConfig from 'eslint-config-prettier';
 import importPlugin from 'eslint-plugin-import';
 import vitest from '@vitest/eslint-plugin';
 import globals from 'globals';
-import headers from 'eslint-plugin-headers';
 import path from 'node:path';
 import url from 'node:url';
 
@@ -23,8 +16,6 @@ const __dirname = path.dirname(__filename);
 
 // Determine the monorepo root (assuming eslint.config.js is at the root)
 const projectRoot = __dirname;
-const currentYear = new Date().getFullYear();
-
 const commonRestrictedSyntaxRules = [
   {
     selector: 'CallExpression[callee.name="require"]',
@@ -56,13 +47,12 @@ export default tseslint.config(
       'eslint.config.js',
       '**/coverage/**',
       'packages/**/dist/**',
-      'tools/**/dist/**',
-      'bundle/**',
+        'bundle/**',
       'package/bundle/**',
       '.integration-tests/**',
       '**/.vscode-test/**',
       'dist/**',
-      'evals/**',
+      'tests/evals/**',
       'packages/test-utils/**',
       '.m31a/**',
       '**/*.d.ts',
@@ -289,27 +279,9 @@ export default tseslint.config(
   {
     files: ['./**/*.{tsx,ts,js,cjs}'],
     plugins: {
-      headers,
       import: importPlugin,
     },
     rules: {
-      'headers/header-format': [
-        'error',
-        {
-          source: 'string',
-          content: [
-            '@license',
-            'Copyright (year) Google LLC',
-            'SPDX-License-Identifier: Apache-2.0',
-          ].join('\n'),
-          patterns: {
-            year: {
-              pattern: `202[5-${currentYear.toString().slice(-1)}]`,
-              defaultValue: currentYear.toString(),
-            },
-          },
-        },
-      ],
       'import/enforce-node-protocol-usage': ['error', 'always'],
     },
   },
@@ -376,7 +348,7 @@ export default tseslint.config(
   prettierConfig,
   // extra settings for scripts that we run directly with node
   {
-    files: ['./integration-tests/**/*.js'],
+    files: ['./tests/integration-tests/**/*.js'],
     languageOptions: {
       globals: {
         ...globals.node,

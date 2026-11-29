@@ -14,7 +14,7 @@ This skill provides guidance for creating effective skills.
 
 Skills are modular, self-contained packages that extend M31A's
 capabilities by providing specialized knowledge, workflows, and tools. Think of
-them as "onboarding guides" for specific domains or tasks—they transform Gemini
+them as "onboarding guides" for specific domains or tasks—they transform M31A
 CLI from a general-purpose agent into a specialized agent equipped with
 procedural knowledge that no model can fully possess.
 
@@ -142,7 +142,7 @@ M31A produces.
   `assets/font.ttf` for typography
 - **Use cases**: Templates, images, icons, boilerplate code, fonts, sample
   documents that get copied or modified
-- **Benefits**: Separates output resources from documentation, enables Gemini
+- **Benefits**: Separates output resources from documentation, enables M31A
   CLI to use files without loading them into context
 
 #### What to Not Include in a Skill
@@ -384,7 +384,7 @@ files as needed.
 When editing the (newly-generated or existing) skill, remember that the skill is
 being created for another instance of M31A to use. Include information
 that would be beneficial and non-obvious to M31A. Consider what procedural
-knowledge, domain-specific details, or reusable assets would help another Gemini
+knowledge, domain-specific details, or reusable assets would help another M31A
 CLI instance execute these tasks more effectively.
 
 #### Learn Proven Design Patterns
@@ -490,15 +490,15 @@ If the user agrees to an installation, perform it immediately using the
 
 - **Locally (workspace scope)**:
   ```bash
-  gemini skills install <path/to/skill-name.skill> --scope workspace
+  m31a skills install <path/to/skill-name.skill> --scope workspace
   ```
 - **User level (user scope)**:
   ```bash
-  gemini skills install <path/to/skill-name.skill> --scope user
+  m31a skills install <path/to/skill-name.skill> --scope user
   ```
 
 **Important:** After the installation is complete, notify the user that they
-MUST manually execute the `/skills reload` command in their interactive Gemini
+MUST manually execute the `/skills reload` command in their interactive M31A
 CLI session to enable the new skill. They can then verify the installation by
 running `/skills list`.
 

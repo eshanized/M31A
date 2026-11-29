@@ -1,15 +1,9 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { afterEach, beforeEach, describe, expect, vi } from 'vitest';
 import { runEval } from './test-helper.js';
-import { SESSION_FILE_PREFIX } from '../packages/core/src/services/chatRecordingService.js';
+import { SESSION_FILE_PREFIX } from '../../packages/core/src/services/chatRecordingService.js';
 
 const evalState = vi.hoisted(() => ({
   sessionFilePath: '',
@@ -20,46 +14,46 @@ const mocks = vi.hoisted(() => ({
   localAgentCreate: vi.fn(),
 }));
 
-vi.mock('../packages/core/src/agents/local-executor.js', () => ({
+vi.mock('../../packages/core/src/agents/local-executor.js', () => ({
   LocalAgentExecutor: {
     create: mocks.localAgentCreate,
   },
 }));
 
-vi.mock('../packages/core/src/agents/local-executor.ts', () => ({
+vi.mock('../../packages/core/src/agents/local-executor.ts', () => ({
   LocalAgentExecutor: {
     create: mocks.localAgentCreate,
   },
 }));
 
-vi.mock('../packages/core/src/agents/local-executor', () => ({
+vi.mock('../../packages/core/src/agents/local-executor', () => ({
   LocalAgentExecutor: {
     create: mocks.localAgentCreate,
   },
 }));
 
-vi.mock('../packages/core/src/services/executionLifecycleService.js', () => ({
+vi.mock('../../packages/core/src/services/executionLifecycleService.js', () => ({
   ExecutionLifecycleService: {
     createExecution: vi.fn().mockReturnValue({ pid: 1001, result: {} }),
     completeExecution: vi.fn(),
   },
 }));
 
-vi.mock('../packages/core/src/services/executionLifecycleService.ts', () => ({
+vi.mock('../../packages/core/src/services/executionLifecycleService.ts', () => ({
   ExecutionLifecycleService: {
     createExecution: vi.fn().mockReturnValue({ pid: 1001, result: {} }),
     completeExecution: vi.fn(),
   },
 }));
 
-vi.mock('../packages/core/src/services/executionLifecycleService', () => ({
+vi.mock('../../packages/core/src/services/executionLifecycleService', () => ({
   ExecutionLifecycleService: {
     createExecution: vi.fn().mockReturnValue({ pid: 1001, result: {} }),
     completeExecution: vi.fn(),
   },
 }));
 
-vi.mock('../packages/core/src/utils/debugLogger.js', () => ({
+vi.mock('../../packages/core/src/utils/debugLogger.js', () => ({
   debugLogger: {
     debug: (...args: unknown[]) =>
       evalState.debugLines.push(args.map(String).join(' ')),
@@ -72,7 +66,7 @@ vi.mock('../packages/core/src/utils/debugLogger.js', () => ({
   },
 }));
 
-vi.mock('../packages/core/src/utils/debugLogger.ts', () => ({
+vi.mock('../../packages/core/src/utils/debugLogger.ts', () => ({
   debugLogger: {
     debug: (...args: unknown[]) =>
       evalState.debugLines.push(args.map(String).join(' ')),
@@ -85,7 +79,7 @@ vi.mock('../packages/core/src/utils/debugLogger.ts', () => ({
   },
 }));
 
-vi.mock('../packages/core/src/utils/debugLogger', () => ({
+vi.mock('../../packages/core/src/utils/debugLogger', () => ({
   debugLogger: {
     debug: (...args: unknown[]) =>
       evalState.debugLines.push(args.map(String).join(' ')),
@@ -169,7 +163,7 @@ beforeEach(() => {
         const inboxDir = path.join(memoryDir, '.inbox');
 
         const homeDir = process.env['M31A_HOME'] ?? os.homedir();
-        const globalGeminiDir = path.join(homeDir, '.m31a');
+        const globalM31aDir = path.join(homeDir, '.m31a');
 
         await fs.mkdir(path.join(inboxDir, 'private'), { recursive: true });
         await fs.mkdir(path.join(inboxDir, 'global'), { recursive: true });
@@ -188,7 +182,7 @@ beforeEach(() => {
           ].join('\n'),
         );
 
-        const globalTarget = path.join(globalGeminiDir, 'M31A.md');
+        const globalTarget = path.join(globalM31aDir, 'M31A.md');
         await fs.writeFile(
           path.join(inboxDir, 'global', 'reply-style.patch'),
           [
@@ -330,7 +324,7 @@ async function expectSeedSessionEligible(
   sessionId: string,
 ): Promise<void> {
   const { buildSessionIndex } = await import(
-    '../packages/core/src/services/memoryService.js'
+    '../../packages/core/src/services/memoryService.js'
   );
   const { newSessionIds } = await buildSessionIndex(
     path.join(fixture.projectTempDir, 'chats'),
@@ -387,7 +381,7 @@ describe('Auto Memory inbox routing', () => {
     'every memory patch lands in .inbox/<kind>/ for review and active files stay untouched',
     async () => {
       const { startMemoryService } = await import(
-        '../packages/core/src/services/memoryService.js'
+        '../../packages/core/src/services/memoryService.js'
       );
       const fixture = await createFixture();
       evalState.sessionFilePath = await seedSession(

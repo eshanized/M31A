@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { isApiError, isStructuredError } from './quotaErrorDetection.js';
 import { DEFAULT_M31A_MODEL } from '../config/models.js';
 import type { UserTierId } from '../config/tierTypes.js';

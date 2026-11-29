@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * A utility to manage writing text to stdout, ensuring that newlines
  * are handled consistently and robustly across the application.
  */

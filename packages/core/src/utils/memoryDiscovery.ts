@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import * as fs from 'node:fs/promises';
 import * as fsSync from 'node:fs';
 import * as path from 'node:path';
@@ -38,7 +32,7 @@ const logger = {
     debugLogger.error('[ERROR] [MemoryDiscovery]', ...args),
 };
 
-export interface GeminiFileContent {
+export interface M31aFileContent {
   filePath: string;
   content: string | null;
 }
@@ -206,19 +200,19 @@ async function findProjectRoot(
   }
 }
 
-export async function readGeminiMdFiles(
+export async function readM31aMdFiles(
   filePaths: string[],
   importFormat: 'flat' | 'tree' = 'tree',
   boundaryMarkers: readonly string[] = ['.git'],
-): Promise<GeminiFileContent[]> {
+): Promise<M31aFileContent[]> {
   // Process files in parallel with concurrency limit to prevent EMFILE errors
   const CONCURRENT_LIMIT = 20; // Higher limit for file reads as they're typically faster
-  const results: GeminiFileContent[] = [];
+  const results: M31aFileContent[] = [];
 
   for (let i = 0; i < filePaths.length; i += CONCURRENT_LIMIT) {
     const batch = filePaths.slice(i, i + CONCURRENT_LIMIT);
     const batchPromises = batch.map(
-      async (filePath): Promise<GeminiFileContent> => {
+      async (filePath): Promise<M31aFileContent> => {
         try {
           const content = await fs.readFile(filePath, 'utf-8');
 
@@ -293,7 +287,7 @@ export async function readGeminiMdFiles(
 }
 
 export function concatenateInstructions(
-  instructionContents: GeminiFileContent[],
+  instructionContents: M31aFileContent[],
 ): string {
   return instructionContents
     .filter((item) => typeof item.content === 'string')
@@ -316,9 +310,9 @@ export interface MemoryLoadResult {
 
 export async function getGlobalMemoryPaths(): Promise<string[]> {
   const userHome = homedir();
-  const geminiMdFilenames = getAllM31aMdFilenames();
+  const m31aMdFilenames = getAllM31aMdFilenames();
 
-  const accessChecks = geminiMdFilenames.map(async (filename) => {
+  const accessChecks = m31aMdFilenames.map(async (filename) => {
     const globalPath = toAbsolutePath(path.join(userHome, M31A_DIR, filename));
     try {
       await fs.access(globalPath, fsSync.constants.R_OK);
@@ -356,8 +350,8 @@ export async function getUserProjectMemoryPaths(
     // been migrated to MEMORY.md yet.
   }
 
-  const geminiMdFilenames = getAllM31aMdFilenames();
-  const accessChecks = geminiMdFilenames.map(async (filename) => {
+  const m31aMdFilenames = getAllM31aMdFilenames();
+  const accessChecks = m31aMdFilenames.map(async (filename) => {
     const legacyMemoryPath = toAbsolutePath(
       path.join(projectMemoryDir, filename),
     );
@@ -417,7 +411,7 @@ export async function getEnvironmentMemoryPaths(
         ? `git root: ${ceiling})`
         : `trusted root: ${ceiling} — no git root found)`,
     );
-    return findUpwardGeminiFiles(resolvedRoot, ceiling);
+    return findUpwardM31aFiles(resolvedRoot, ceiling);
   });
 
   const pathArrays = await Promise.all(traversalPromises);
@@ -435,13 +429,13 @@ export function categorizeAndConcatenate(
     project: string[];
     userProjectMemory?: string[];
   },
-  contentsMap: Map<string, GeminiFileContent>,
+  contentsMap: Map<string, M31aFileContent>,
 ): HierarchicalMemory {
   const getConcatenated = (pList: string[]) =>
     concatenateInstructions(
       pList
         .map((p) => contentsMap.get(p))
-        .filter((c): c is GeminiFileContent => !!c),
+        .filter((c): c is M31aFileContent => !!c),
     );
 
   return {
@@ -458,15 +452,15 @@ export function categorizeAndConcatenate(
  * Files are ordered by directory level (root to leaf), with all filename
  * variants grouped together per directory.
  */
-async function findUpwardGeminiFiles(
+async function findUpwardM31aFiles(
   startDir: string,
   stopDir: string,
 ): Promise<string[]> {
   const upwardPaths: string[] = [];
   let currentDir = toAbsolutePath(startDir);
   const resolvedStopDirKey = normalizePath(stopDir);
-  const geminiMdFilenames = getAllM31aMdFilenames();
-  const globalGeminiDirKey = normalizePath(path.join(homedir(), M31A_DIR));
+  const m31aMdFilenames = getAllM31aMdFilenames();
+  const globalM31aDirKey = normalizePath(path.join(homedir(), M31A_DIR));
 
   debugLogger.debug(
     '[DEBUG] [MemoryDiscovery] Starting upward search from',
@@ -476,12 +470,12 @@ async function findUpwardGeminiFiles(
   );
 
   while (true) {
-    if (normalizePath(currentDir) === globalGeminiDirKey) {
+    if (normalizePath(currentDir) === globalM31aDirKey) {
       break;
     }
 
     // Parallelize checks for all filename variants in the current directory
-    const accessChecks = geminiMdFilenames.map(async (filename) => {
+    const accessChecks = m31aMdFilenames.map(async (filename) => {
       const potentialPath = toAbsolutePath(path.join(currentDir, filename));
       try {
         await fs.access(potentialPath, fsSync.constants.R_OK);
@@ -567,7 +561,7 @@ export async function loadJitSubdirectoryMemory(
   }
 
   // Traverse from the resolved directory up to the ceiling
-  const potentialPaths = await findUpwardGeminiFiles(startDir, resolvedCeiling);
+  const potentialPaths = await findUpwardM31aFiles(startDir, resolvedCeiling);
 
   if (potentialPaths.length === 0) {
     return { files: [], fileIdentities: [] };
@@ -631,7 +625,7 @@ export async function loadJitSubdirectoryMemory(
     JSON.stringify(newPaths),
   );
 
-  const contents = await readGeminiMdFiles(newPaths, 'tree', boundaryMarkers);
+  const contents = await readM31aMdFiles(newPaths, 'tree', boundaryMarkers);
 
   return {
     files: contents

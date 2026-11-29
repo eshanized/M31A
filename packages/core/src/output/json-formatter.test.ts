@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { expect, describe, it } from 'vitest';
 import type { SessionMetrics } from '../telemetry/uiTelemetry.js';
 import { JsonFormatter } from './json-formatter.js';

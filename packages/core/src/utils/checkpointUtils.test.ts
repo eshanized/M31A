@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import { z } from 'zod';
 import {
@@ -129,7 +123,7 @@ describe('checkpoint utils', () => {
       getCurrentCommitHash: vi.fn(),
     } as unknown as GitService;
 
-    const mockGeminiClient = {
+    const mockM31aClient = {
       getHistory: vi.fn(),
     } as unknown as M31aClient;
 
@@ -149,7 +143,7 @@ describe('checkpoint utils', () => {
       ] as ToolCallRequestInfo[];
 
       (mockGitService.createFileSnapshot as Mock).mockResolvedValue('hash123');
-      (mockGeminiClient.getHistory as Mock).mockReturnValue([
+      (mockM31aClient.getHistory as Mock).mockReturnValue([
         { role: 'user', parts: [] },
       ]);
 
@@ -157,7 +151,7 @@ describe('checkpoint utils', () => {
         await processRestorableToolCalls(
           toolCalls,
           mockGitService,
-          mockGeminiClient,
+          mockM31aClient,
           'history-data',
         );
 
@@ -197,7 +191,7 @@ describe('checkpoint utils', () => {
       const { checkpointsToWrite, errors } = await processRestorableToolCalls(
         toolCalls,
         mockGitService,
-        mockGeminiClient,
+        mockM31aClient,
       );
 
       expect(errors).toHaveLength(1);
@@ -224,7 +218,7 @@ describe('checkpoint utils', () => {
       const { checkpointsToWrite, errors } = await processRestorableToolCalls(
         toolCalls,
         mockGitService,
-        mockGeminiClient,
+        mockM31aClient,
       );
 
       expect(errors).toHaveLength(1);
@@ -254,7 +248,7 @@ describe('checkpoint utils', () => {
       const { checkpointsToWrite, errors } = await processRestorableToolCalls(
         toolCalls,
         mockGitService,
-        mockGeminiClient,
+        mockM31aClient,
       );
 
       expect(errors).toHaveLength(2);

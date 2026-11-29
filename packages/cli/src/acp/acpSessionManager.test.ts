@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import {
   describe,
   it,
@@ -273,7 +267,7 @@ describe('AcpSessionManager', () => {
     });
   });
 
-  it('should fail session creation if Gemini API key is missing', async () => {
+  it('should fail session creation if M31A API key is missing', async () => {
     (loadSettings as unknown as Mock).mockImplementation(() => ({
       merged: {
         security: { auth: { selectedType: AuthType.USE_NVIDIA_NIM } },

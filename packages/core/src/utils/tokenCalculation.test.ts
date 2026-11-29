@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, vi } from 'vitest';
 import {
   calculateRequestTokenCount,
@@ -208,14 +202,14 @@ describe('tokenCalculation', () => {
       expect(tokens).toBeLessThan(1600);
     });
 
-    it('should handle Gemini 3 multimodal nested parts in functionResponse', () => {
+    it('should handle M31A 3 multimodal nested parts in functionResponse', () => {
       const parts: Part[] = [
         {
           functionResponse: {
             name: 'multimodal_tool',
             id: '456',
             response: { status: 'success' },
-            // Gemini 3 nested parts
+            // M31A 3 nested parts
             parts: [
               { inlineData: { mimeType: 'image/png', data: 'base64...' } },
               { text: 'Look at this image' },

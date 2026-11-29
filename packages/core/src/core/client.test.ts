@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import {
   describe,
   it,
@@ -26,10 +20,10 @@ import type { Config } from '../config/config.js';
 import type { AgentLoopContext } from '../config/agent-loop-context.js';
 import {
   CompressionStatus,
-  GeminiEventType,
+  M31aEventType,
   Turn,
   type ChatCompressionInfo,
-  type ServerGeminiStreamEvent,
+  type ServerM31aStreamEvent,
 } from './turn.js';
 import { getCoreSystemPrompt } from './prompts.js';
 import { DEFAULT_M31A_MODEL_AUTO } from '../config/models.js';
@@ -166,7 +160,7 @@ async function fromAsync<T>(promise: AsyncGenerator<T>): Promise<readonly T[]> {
   return results;
 }
 
-describe('Gemini Client (client.ts)', () => {
+describe('M31A Client (client.ts)', () => {
   let mockContentGenerator: ContentGenerator;
   let mockConfig: Config;
   let client: M31aClient;
@@ -343,7 +337,7 @@ describe('Gemini Client (client.ts)', () => {
 
   describe('setHistory', () => {
     it('should update telemetry token count and clear currentSequenceModel when history is set', () => {
-      client['currentSequenceModel'] = 'gemini-3-flash-preview';
+      client['currentSequenceModel'] = 'nvidia/nemotron-3-ultra-550b-a55b';
       const history: Content[] = [
         { role: 'user', parts: [{ text: 'some message' }] },
       ];
@@ -910,7 +904,7 @@ describe('Gemini Client (client.ts)', () => {
 
       // Assert
       expect(events).toContainEqual({
-        type: GeminiEventType.ChatCompressed,
+        type: M31aEventType.ChatCompressed,
         value: compressionInfo,
       });
     });
@@ -938,7 +932,7 @@ describe('Gemini Client (client.ts)', () => {
       // Assert
       expect(events).not.toContainEqual(
         expect.objectContaining({
-          type: GeminiEventType.ModelInfo,
+          type: M31aEventType.ModelInfo,
         }),
       );
     });
@@ -946,7 +940,7 @@ describe('Gemini Client (client.ts)', () => {
     it('yields UserCancelled and clears sequence/turn state when processTurn throws AbortError', async () => {
       const abortError = new Error('Aborted');
       abortError.name = 'AbortError';
-      client['currentSequenceModel'] = 'gemini-3-flash-preview';
+      client['currentSequenceModel'] = 'nvidia/nemotron-3-ultra-550b-a55b';
       vi.spyOn(client['loopDetector'], 'turnStarted').mockRejectedValueOnce(
         abortError,
       );
@@ -958,7 +952,7 @@ describe('Gemini Client (client.ts)', () => {
       );
       const events = await fromAsync(stream);
 
-      expect(events).toEqual([{ type: GeminiEventType.UserCancelled }]);
+      expect(events).toEqual([{ type: M31aEventType.UserCancelled }]);
       expect(client.getCurrentSequenceModel()).toBeNull();
       expect(mockConfig.resetTurn).toHaveBeenCalledTimes(2);
     });
@@ -999,7 +993,7 @@ describe('Gemini Client (client.ts)', () => {
 
         // Assert
         expect(events).not.toContainEqual({
-          type: GeminiEventType.ChatCompressed,
+          type: M31aEventType.ChatCompressed,
           value: expect.anything(),
         });
       },
@@ -1381,7 +1375,7 @@ ${JSON.stringify(
         'prompt-id-1',
       );
 
-      const events: ServerGeminiStreamEvent[] = [];
+      const events: ServerM31aStreamEvent[] = [];
       let finalResult: Turn | undefined;
 
       while (true) {
@@ -1394,7 +1388,7 @@ ${JSON.stringify(
       }
 
       // Assert
-      expect(events).toContainEqual({ type: GeminiEventType.LoopDetected });
+      expect(events).toContainEqual({ type: M31aEventType.LoopDetected });
       expect(finalResult).toBeInstanceOf(Turn);
     });
 
@@ -1551,7 +1545,7 @@ ${JSON.stringify(
         events.push(event);
       }
 
-      expect(events).toEqual([{ type: GeminiEventType.MaxSessionTurns }]);
+      expect(events).toEqual([{ type: M31aEventType.MaxSessionTurns }]);
       expect(mockTurnRunFn).toHaveBeenCalledTimes(MAX_SESSION_TURNS);
     });
 
@@ -1670,7 +1664,7 @@ ${JSON.stringify(
 
       // Assert
       expect(events).toContainEqual({
-        type: GeminiEventType.ContextWindowWillOverflow,
+        type: M31aEventType.ContextWindowWillOverflow,
         value: {
           estimatedRequestTokenCount,
           remainingTokenCount,
@@ -1730,7 +1724,7 @@ ${JSON.stringify(
       // Assert
       // Should overflow based on the sticky model's limit
       expect(events).toContainEqual({
-        type: GeminiEventType.ContextWindowWillOverflow,
+        type: M31aEventType.ContextWindowWillOverflow,
         value: {
           estimatedRequestTokenCount,
           remainingTokenCount,
@@ -1812,14 +1806,14 @@ ${JSON.stringify(
       // 1. Should NOT contain overflow warning
       expect(events).not.toContainEqual(
         expect.objectContaining({
-          type: GeminiEventType.ContextWindowWillOverflow,
+          type: M31aEventType.ContextWindowWillOverflow,
         }),
       );
 
       // 2. Should contain compression event
       expect(events).toContainEqual(
         expect.objectContaining({
-          type: GeminiEventType.ChatCompressed,
+          type: M31aEventType.ChatCompressed,
         }),
       );
 
@@ -1892,7 +1886,7 @@ ${JSON.stringify(
       // 2. Should yield overflow warning because 10000 > 1000 limit.
       expect(events).toContainEqual(
         expect.objectContaining({
-          type: GeminiEventType.ContextWindowWillOverflow,
+          type: M31aEventType.ContextWindowWillOverflow,
           value: expect.objectContaining({
             estimatedRequestTokenCount: expect.any(Number),
             remainingTokenCount: expect.any(Number),
@@ -1954,7 +1948,7 @@ ${JSON.stringify(
       // Should NOT contain overflow warning
       expect(events).not.toContainEqual(
         expect.objectContaining({
-          type: GeminiEventType.ContextWindowWillOverflow,
+          type: M31aEventType.ContextWindowWillOverflow,
         }),
       );
 
@@ -2195,7 +2189,7 @@ ${JSON.stringify(
     it('should propagate InvalidStream events without injecting "Please continue." or recursing', async () => {
       // Arrange: a single turn that yields an InvalidStream event.
       const mockStream = (async function* () {
-        yield { type: GeminiEventType.InvalidStream };
+        yield { type: M31aEventType.InvalidStream };
       })();
 
       mockTurnRunFn.mockReturnValueOnce(mockStream);
@@ -2220,8 +2214,8 @@ ${JSON.stringify(
       // turn ends. No "System: Please continue." is injected and turn.run is
       // not called a second time.
       expect(events).toEqual([
-        { type: GeminiEventType.ModelInfo, value: 'default-routed-model' },
-        { type: GeminiEventType.InvalidStream },
+        { type: M31aEventType.ModelInfo, value: 'default-routed-model' },
+        { type: M31aEventType.InvalidStream },
       ]);
       expect(mockTurnRunFn).toHaveBeenCalledTimes(1);
     });
@@ -2953,7 +2947,7 @@ ${JSON.stringify(
 
       const mockStream = (async function* () {
         yield {
-          type: GeminiEventType.Error,
+          type: M31aEventType.Error,
           value: { error: { message: 'test error' } },
         };
       })();
@@ -2989,9 +2983,9 @@ ${JSON.stringify(
       const mockCheckNextSpeaker = vi.mocked(checkNextSpeaker);
 
       const mockStream = (async function* () {
-        yield { type: GeminiEventType.Content, value: 'some content' };
+        yield { type: M31aEventType.Content, value: 'some content' };
         yield {
-          type: GeminiEventType.Error,
+          type: M31aEventType.Error,
           value: { error: { message: 'test error' } },
         };
       })();
@@ -3045,8 +3039,8 @@ ${JSON.stringify(
 
         mockTurnRunFn.mockImplementation(() =>
           (async function* () {
-            yield { type: GeminiEventType.Content, value: 'First event' };
-            yield { type: GeminiEventType.Content, value: 'Second event' };
+            yield { type: M31aEventType.Content, value: 'First event' };
+            yield { type: M31aEventType.Content, value: 'Second event' };
           })(),
         );
 
@@ -3095,8 +3089,8 @@ ${JSON.stringify(
 
         mockTurnRunFn.mockImplementation(() =>
           (async function* () {
-            yield { type: GeminiEventType.Content, value: 'Event' };
-            yield { type: GeminiEventType.Content, value: 'Event' };
+            yield { type: M31aEventType.Content, value: 'Event' };
+            yield { type: M31aEventType.Content, value: 'Event' };
           })(),
         );
 
@@ -3113,7 +3107,7 @@ ${JSON.stringify(
         }
 
         // Assert
-        expect(events).toContainEqual({ type: GeminiEventType.LoopDetected });
+        expect(events).toContainEqual({ type: M31aEventType.LoopDetected });
         expect(sendMessageStreamSpy).toHaveBeenCalledTimes(2); // One original, one recovery
       });
 
@@ -3131,7 +3125,7 @@ ${JSON.stringify(
 
         mockTurnRunFn.mockImplementation(() =>
           (async function* () {
-            yield { type: GeminiEventType.Content, value: 'Event' };
+            yield { type: M31aEventType.Content, value: 'Event' };
           })(),
         );
 
@@ -3151,7 +3145,7 @@ ${JSON.stringify(
         // Assert
         // Should NOT trigger recovery because boundedTurns would reach 0
         expect(events).toContainEqual({
-          type: GeminiEventType.MaxSessionTurns,
+          type: M31aEventType.MaxSessionTurns,
         });
         expect(sendMessageStreamSpy).toHaveBeenCalledTimes(1);
       });
@@ -3169,8 +3163,8 @@ ${JSON.stringify(
 
         mockTurnRunFn.mockImplementation(() =>
           (async function* () {
-            yield { type: GeminiEventType.Content, value: 'Event' };
-            yield { type: GeminiEventType.Content, value: 'Event 2' };
+            yield { type: M31aEventType.Content, value: 'Event' };
+            yield { type: M31aEventType.Content, value: 'Event 2' };
           })(),
         );
 
@@ -3189,7 +3183,7 @@ ${JSON.stringify(
         // Assert
         // Strike 1 should trigger recovery call but NOT emit LoopDetected event
         expect(events).not.toContainEqual({
-          type: GeminiEventType.LoopDetected,
+          type: M31aEventType.LoopDetected,
         });
         expect(sendMessageStreamSpy).toHaveBeenCalledTimes(2);
       });
@@ -3218,8 +3212,8 @@ ${JSON.stringify(
 
         mockTurnRunFn.mockImplementation(() =>
           (async function* () {
-            yield { type: GeminiEventType.Content, value: 'Event' };
-            yield { type: GeminiEventType.Content, value: 'Event 2' };
+            yield { type: M31aEventType.Content, value: 'Event' };
+            yield { type: M31aEventType.Content, value: 'Event 2' };
           })(),
         );
 
@@ -3236,7 +3230,7 @@ ${JSON.stringify(
         }
 
         // Assert
-        expect(events).toContainEqual({ type: GeminiEventType.LoopDetected });
+        expect(events).toContainEqual({ type: M31aEventType.LoopDetected });
         expect(sendMessageStreamSpy).toHaveBeenCalledTimes(2);
       });
 
@@ -3250,7 +3244,7 @@ ${JSON.stringify(
         });
         mockTurnRunFn.mockImplementation(() =>
           (async function* () {
-            yield { type: GeminiEventType.Content, value: 'Event' };
+            yield { type: M31aEventType.Content, value: 'Event' };
           })(),
         );
 
@@ -3440,7 +3434,7 @@ ${JSON.stringify(
           this: MockTurnContext,
         ) {
           this.getResponseText.mockReturnValue('Hook Response');
-          yield { type: GeminiEventType.Content, value: 'Hook Response' };
+          yield { type: M31aEventType.Content, value: 'Hook Response' };
         });
 
         const stream = client.sendMessageStream(request, signal, promptId);
@@ -3477,7 +3471,7 @@ ${JSON.stringify(
           callCount++;
           const response = `Response ${callCount}`;
           this.getResponseText.mockReturnValue(response);
-          yield { type: GeminiEventType.Content, value: response };
+          yield { type: M31aEventType.Content, value: response };
         });
 
         const stream = client.sendMessageStream(request, signal, promptId);
@@ -3515,7 +3509,7 @@ ${JSON.stringify(
           this: MockTurnContext,
         ) {
           this.getResponseText.mockReturnValue('Ok');
-          yield { type: GeminiEventType.Content, value: 'Ok' };
+          yield { type: M31aEventType.Content, value: 'Ok' };
         });
 
         const stream = client.sendMessageStream(request, signal, promptId);
@@ -3534,7 +3528,7 @@ ${JSON.stringify(
           this: MockTurnContext,
         ) {
           this.getResponseText.mockReturnValue('Ok');
-          yield { type: GeminiEventType.Content, value: 'Ok' };
+          yield { type: M31aEventType.Content, value: 'Ok' };
         });
 
         client['hookStateMap'].set('old-id', {
@@ -3580,7 +3574,7 @@ ${JSON.stringify(
         const events = await fromAsync(stream);
 
         expect(events).toContainEqual({
-          type: GeminiEventType.AgentExecutionStopped,
+          type: M31aEventType.AgentExecutionStopped,
           value: { reason: 'Stopped by hook' },
         });
         expect(mockChat.addHistory).toHaveBeenCalledWith({
@@ -3615,7 +3609,7 @@ ${JSON.stringify(
         const events = await fromAsync(stream);
 
         expect(events).toContainEqual({
-          type: GeminiEventType.AgentExecutionBlocked,
+          type: M31aEventType.AgentExecutionBlocked,
           value: {
             reason: 'Blocked by hook',
           },
@@ -3633,7 +3627,7 @@ ${JSON.stringify(
         });
 
         mockTurnRunFn.mockImplementation(async function* () {
-          yield { type: GeminiEventType.Content, value: 'Hello' };
+          yield { type: M31aEventType.Content, value: 'Hello' };
         });
 
         const stream = client.sendMessageStream(
@@ -3645,7 +3639,7 @@ ${JSON.stringify(
 
         expect(events).toContainEqual(
           expect.objectContaining({
-            type: GeminiEventType.AgentExecutionStopped,
+            type: M31aEventType.AgentExecutionStopped,
             value: expect.objectContaining({ reason: 'Stopped after agent' }),
           }),
         );
@@ -3670,7 +3664,7 @@ ${JSON.stringify(
           });
 
         mockTurnRunFn.mockImplementation(async function* () {
-          yield { type: GeminiEventType.Content, value: 'Response' };
+          yield { type: M31aEventType.Content, value: 'Response' };
         });
 
         const stream = client.sendMessageStream(
@@ -3682,7 +3676,7 @@ ${JSON.stringify(
 
         expect(events).toContainEqual(
           expect.objectContaining({
-            type: GeminiEventType.AgentExecutionBlocked,
+            type: M31aEventType.AgentExecutionBlocked,
             value: expect.objectContaining({ reason: 'Please explain' }),
           }),
         );
@@ -3733,7 +3727,7 @@ ${JSON.stringify(
           });
 
         mockTurnRunFn.mockImplementation(async function* () {
-          yield { type: GeminiEventType.Content, value: 'Response' };
+          yield { type: M31aEventType.Content, value: 'Response' };
         });
 
         const stream = client.sendMessageStream(
@@ -3744,7 +3738,7 @@ ${JSON.stringify(
         const events = await fromAsync(stream);
 
         expect(events).toContainEqual({
-          type: GeminiEventType.AgentExecutionBlocked,
+          type: M31aEventType.AgentExecutionBlocked,
           value: {
             reason: 'Blocked and clearing context',
             systemMessage: undefined,

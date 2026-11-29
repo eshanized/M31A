@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -185,8 +179,8 @@ export function isSensitiveHostPath(hostPath: string): boolean {
 
     const normalized = safeResolveToRealPath(expandedPath);
 
-    const geminiDirCandidate = path.join(home, M31A_DIR);
-    const geminiDirOnHost = safeResolveToRealPath(geminiDirCandidate);
+    const m31aDirCandidate = path.join(home, M31A_DIR);
+    const m31aDirOnHost = safeResolveToRealPath(m31aDirCandidate);
 
     const isWindows = os.platform() === 'win32';
     const arePathsEqual = (p1: string, p2: string) =>
@@ -211,9 +205,9 @@ export function isSensitiveHostPath(hostPath: string): boolean {
 
     // Block mounting ~/.m31a, anything inside ~/.m31a, or any of its parent directories
     if (
-      arePathsEqual(normalized, geminiDirOnHost) ||
-      isSubpathOf(normalized, geminiDirOnHost) ||
-      isSubpathOf(geminiDirOnHost, normalized)
+      arePathsEqual(normalized, m31aDirOnHost) ||
+      isSubpathOf(normalized, m31aDirOnHost) ||
+      isSubpathOf(m31aDirOnHost, normalized)
     ) {
       return true;
     }
@@ -256,7 +250,7 @@ export function sanitizeSettingsForSandbox(
 
   // Remove sensitive keys and credentials
   delete sanitized['apiKey'];
-  delete sanitized['geminiApiKey'];
+  delete sanitized['m31aApiKey'];
   delete sanitized['googleApiKey'];
 
   return sanitized;

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { PartListUnion } from '@m31a/genai';
 import type { Status } from '../scheduler/types.js';
 import type { ToolResultDisplay } from '../tools/tools.js';

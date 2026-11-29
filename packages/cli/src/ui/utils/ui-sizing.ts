@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { Config } from '@m31a/core';
 import { isAlternateBufferEnabled } from '../hooks/useAlternateBuffer.js';
 import { SIDEBAR_MIN_TERMINAL_WIDTH } from './isNarrowWidth.js';

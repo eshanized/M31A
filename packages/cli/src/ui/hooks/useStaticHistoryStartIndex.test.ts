@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect } from 'vitest';
 import { CoreToolCallStatus, type AnsiToken } from '@m31a/core';
 import { renderHook } from '../../test-utils/render.js';

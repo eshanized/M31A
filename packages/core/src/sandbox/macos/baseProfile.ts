@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * The base macOS Seatbelt (SBPL) profile for tool execution.
  *
  * This uses a strict allowlist (deny default) but imports Apple's base system profile

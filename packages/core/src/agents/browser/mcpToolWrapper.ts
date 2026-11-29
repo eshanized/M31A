@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * @fileoverview Creates DeclarativeTool classes for MCP tools.
  *
  * These tools are ONLY registered in the browser agent's isolated ToolRegistry,
@@ -307,7 +301,7 @@ export async function createMcpDeclarativeTools(
 }
 
 /**
- * Converts MCP tool definition to Gemini FunctionDeclaration.
+ * Converts MCP tool definition to M31A FunctionDeclaration.
  */
 function convertMcpToolToFunctionDeclaration(
   mcpTool: McpTool,

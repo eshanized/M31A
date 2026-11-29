@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 /** The fraction of the dialog width allocated to the selection (left) pane. */
 export const SELECTION_PANE_WIDTH_PERCENTAGE = 0.45;
 

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import * as path from 'node:path';
 import * as fs from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
@@ -133,7 +127,7 @@ export async function createWorktree(
   return worktreePath;
 }
 
-export function isGeminiWorktree(
+export function isM31aWorktree(
   dirPath: string,
   projectRoot: string,
 ): boolean {

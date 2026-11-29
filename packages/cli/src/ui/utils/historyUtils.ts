@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { type ToolVisibilityContext } from '@m31a/core';
 import { CoreToolCallStatus } from '../types.js';
 import type {

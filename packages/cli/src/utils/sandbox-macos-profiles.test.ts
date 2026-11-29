@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -42,7 +36,7 @@ const PERMISSIVE_PROFILES = [
 ];
 
 // FSEvents backs fs.watch directory watches on macOS. Without it, watchers fail
-// asynchronously with EMFILE (https://github.com/m31a/M31A/issues/28598).
+// asynchronously with EMFILE (https://github.com/eshanized/M31A/issues/28598).
 const ALLOWS_FSEVENTS =
   /\(allow mach-lookup(?:\s*\(global-name "[^"]+"\))*\s*\(global-name "com\.apple\.FSEvents"\)/;
 
@@ -128,7 +122,7 @@ describe('macOS Seatbelt container runtime isolation', () => {
   });
 });
 
-describe('macOS Seatbelt Gemini configuration isolation', () => {
+describe('macOS Seatbelt M31A configuration isolation', () => {
   describe.each(ALL_PROFILES)('%s', (profile) => {
     const rules = readRules(profile);
 
@@ -140,7 +134,7 @@ describe('macOS Seatbelt Gemini configuration isolation', () => {
       );
     });
 
-    it('denies writing to Gemini configuration directory and sensitive files', () => {
+    it('denies writing to M31A configuration directory and sensitive files', () => {
       expect(rules).toContain('(deny file-write*');
       expect(rules).toContain(
         '(subpath (string-append (param "HOME_DIR") "/.m31a"))',
@@ -249,7 +243,7 @@ describe('BUILTIN_SEATBELT_PROFILE_CONTENTS consistency', () => {
         );
       });
 
-      it('contains Gemini config isolation and credential denial rules in embedded content', () => {
+      it('contains M31A config isolation and credential denial rules in embedded content', () => {
         const embeddedContent = BUILTIN_SEATBELT_PROFILE_CONTENTS[key];
         expect(embeddedContent).toBeDefined();
         expect(embeddedContent).toContain('(deny file-write*');

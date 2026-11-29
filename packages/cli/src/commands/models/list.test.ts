@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import {
   vi,
   describe,
@@ -473,7 +467,7 @@ describe('models list command', () => {
       vi.stubEnv('NVIDIA_API_KEY', '');
       vi.stubEnv('GOOGLE_GENAI_USE_VERTEXAI', '');
       vi.stubEnv('GOOGLE_GENAI_USE_GCA', '');
-      vi.stubEnv('GOOGLE_GEMINI_BASE_URL', '');
+      vi.stubEnv('NVIDIA_NIM_BASE_URL', '');
       vi.stubEnv('CLOUD_SHELL', '');
       vi.stubEnv('M31A_USE_COMPUTE_ADC', '');
 
@@ -506,7 +500,7 @@ describe('models list command', () => {
 
     it('should propagate error when enforcedType matches selectedType but validateAuthMethod fails', async () => {
       mockValidateAuthMethod.mockResolvedValueOnce(
-        'When using Gemini API, you must specify the NVIDIA_API_KEY environment variable.',
+        'When using M31A API, you must specify the NVIDIA_API_KEY environment variable.',
       );
       const mockRefreshAuth = vi.fn().mockResolvedValue(undefined);
       mockLoadCliConfig.mockResolvedValueOnce({
@@ -529,7 +523,7 @@ describe('models list command', () => {
           } as unknown as LoadedSettings,
         }),
       ).rejects.toThrow(
-        'When using Gemini API, you must specify the NVIDIA_API_KEY environment variable.',
+        'When using M31A API, you must specify the NVIDIA_API_KEY environment variable.',
       );
 
       expect(mockRefreshAuth).not.toHaveBeenCalled();

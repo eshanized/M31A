@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { coreEvents, convertSessionToClientHistory } from '@m31a/core';
 import type { HistoryTurn, Config, ResumedSessionData } from '@m31a/core';

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { vi, describe, it, expect, beforeEach, type Mock } from 'vitest';
 import { ContextManager } from './contextManager.js';
 import type { ContextProfile } from './config/profiles.js';

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { enableMouseEvents, disableMouseEvents } from '@m31a/core';
 import {
   SGR_MOUSE_REGEX,

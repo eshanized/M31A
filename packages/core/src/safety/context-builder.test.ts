@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ContextBuilder } from './context-builder.js';
 import type { Config } from '../config/config.js';
@@ -21,19 +15,19 @@ describe('ContextBuilder', () => {
     vi.spyOn(process, 'cwd').mockReturnValue(mockCwd);
     mockHistory = [];
 
-    const mockGeminiClient = {
+    const mockM31aClient = {
       getHistory: vi.fn().mockImplementation(() => mockHistory),
     };
     mockConfig = {
       get config() {
         return this as unknown as Config;
       },
-      m31aClient: mockGeminiClient as unknown as M31aClient,
+      m31aClient: mockM31aClient as unknown as M31aClient,
       getWorkspaceContext: vi.fn().mockReturnValue({
         getDirectories: vi.fn().mockReturnValue(mockWorkspaces),
       }),
       getQuestion: vi.fn().mockReturnValue('mock question'),
-      getM31aClient: vi.fn().mockReturnValue(mockGeminiClient),
+      getM31aClient: vi.fn().mockReturnValue(mockM31aClient),
     } as Partial<Config>;
     contextBuilder = new ContextBuilder(mockConfig as unknown as Config);
   });

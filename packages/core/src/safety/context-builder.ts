@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { SafetyCheckInput, ConversationTurn } from './protocol.js';
 import { debugLogger } from '../utils/debugLogger.js';
 import type { Content, FunctionCall } from '@m31a/genai';

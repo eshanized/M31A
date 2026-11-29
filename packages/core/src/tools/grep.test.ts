@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { GrepTool, type GrepToolParams } from './grep.js';
 import type { ToolResult, GrepResult, ExecuteOptions } from './tools.js';
@@ -584,11 +578,11 @@ describe('GrepTool', () => {
     it('should filter out matches based on exclude_pattern', async () => {
       await fs.writeFile(
         path.join(tempRootDir, 'copyright.txt'),
-        'Copyright 2025 Google LLC\nCopyright 2026 Google LLC',
+        'Copyright 2025 Example Corp\nCopyright 2026 Example Corp',
       );
 
       const params: GrepToolParams = {
-        pattern: 'Copyright .* Google LLC',
+        pattern: 'Copyright .* Example Corp',
         exclude_pattern: '2026',
         dir_path: '.',
       };
@@ -598,9 +592,9 @@ describe('GrepTool', () => {
       expect(result.llmContent).toContain('Found 1 match');
       expect(result.llmContent).toContain('copyright.txt');
       // Should be a match
-      expect(result.llmContent).toContain('L1: Copyright 2025 Google LLC');
+      expect(result.llmContent).toContain('L1: Copyright 2025 Example Corp');
       // Should NOT be a match (but might be in context as L2-)
-      expect(result.llmContent).not.toContain('L2: Copyright 2026 Google LLC');
+      expect(result.llmContent).not.toContain('L2: Copyright 2026 Example Corp');
     });
 
     it('should include context when matches are <= 3', async () => {

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { useState, useEffect, useRef, useMemo, useReducer } from 'react';
 import { StreamingState } from '../types.js';
 import {
@@ -72,7 +66,7 @@ function extractShellCommand(tc: MinimalTrackedToolCall): string {
 }
 
 /**
- * Monitors the activity of a Gemini turn to detect when a new operation starts
+ * Monitors the activity of a M31A turn to detect when a new operation starts
  * and whether it involves shell redirections that should suppress inactivity prompts.
  */
 export const useTurnActivityMonitor = (

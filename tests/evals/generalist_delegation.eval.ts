@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, expect } from 'vitest';
 import { appEvalTest } from './app-test-helper.js';
 
@@ -77,7 +71,7 @@ describe('generalist_delegation', () => {
       'src/e.ts': 'export const e = 5;',
     },
     prompt:
-      'Please update all files in the src directory. For each file, add a comment at the top that says "Processed by Gemini".',
+      'Please update all files in the src directory. For each file, add a comment at the top that says "Processed by M31A".',
     setup: async (rig) => {
       rig.setBreakpoint(['generalist']);
     },

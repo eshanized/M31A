@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import {
   renderWithProviders,
   persistentStateMock,
@@ -211,7 +205,7 @@ describe('AlternateBufferQuittingDisplay', () => {
   it('renders with user and gemini messages', async () => {
     persistentStateMock.setData({ tipsShown: 0 });
     const history: HistoryItem[] = [
-      { id: 1, type: 'user', text: 'Hello Gemini' },
+      { id: 1, type: 'user', text: 'Hello M31A' },
       { id: 2, type: 'gemini', text: 'Hello User!' },
     ];
     const { lastFrame, unmount } = await renderWithProviders(

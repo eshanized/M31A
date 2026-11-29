@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { Part } from '@m31a/genai';
 import { type ConcreteNode, NodeType } from './types.js';
 import { createHash } from 'node:crypto';

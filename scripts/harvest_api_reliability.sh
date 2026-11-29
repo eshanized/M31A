@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# Gemini API Reliability Harvester
+# M31A API Reliability Harvester
 # -------------------------------
 # This script gathers data about 500 API errors encountered during evaluation runs
 # (eval.yml) from GitHub Actions. It is used to analyze developer friction caused 
@@ -104,7 +104,7 @@ fi
 
 echo -e "\n✅ Harvest Complete! Data merged into: ${MERGED_FILE}"
 echo "------------------------------------------------"
-echo "📊 Gemini API Reliability Summary (Since ${SINCE})"
+echo "📊 M31A API Reliability Summary (Since ${SINCE})"
 echo "------------------------------------------------"
 
 # shellcheck disable=SC2312

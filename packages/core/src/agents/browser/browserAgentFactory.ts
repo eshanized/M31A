@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * @fileoverview Factory for creating browser agent definitions with configured tools.
  *
  * This factory is called when the browser agent is invoked via delegate_to_agent.

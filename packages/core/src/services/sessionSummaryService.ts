@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { MessageRecord } from './chatRecordingService.js';
 import type { BaseLlmClient } from '../core/baseLlmClient.js';
 import { partListUnionToString } from '../core/m31aRequest.js';
@@ -43,7 +37,7 @@ export interface GenerateSummaryOptions {
 
 /**
  * Service for generating AI summaries of chat sessions.
- * Uses Gemini Flash Lite to create concise, user-intent-focused summaries.
+ * Uses M31A Flash Lite to create concise, user-intent-focused summaries.
  */
 export class SessionSummaryService {
   constructor(private readonly baseLlmClient: BaseLlmClient) {}

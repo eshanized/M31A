@@ -1,11 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { spawn } from 'node:child_process';
 import { realpath } from 'node:fs/promises';
 import os from 'node:os';

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import {
   describe,
   it,
@@ -24,8 +18,8 @@ import {
   type MessageBus,
   type GitService,
   InvalidStreamError,
-  GeminiEventType,
-  type ServerGeminiStreamEvent,
+  M31aEventType,
+  type ServerM31aStreamEvent,
   PolicyDecision,
   MessageBusType,
   type ToolConfirmationRequest,
@@ -61,14 +55,14 @@ vi.mock(
 );
 
 async function* createMockStream(
-  items: readonly ServerGeminiStreamEvent[],
-): AsyncGenerator<ServerGeminiStreamEvent> {
+  items: readonly ServerM31aStreamEvent[],
+): AsyncGenerator<ServerM31aStreamEvent> {
   for (const item of items) {
     yield item;
   }
 
   yield {
-    type: GeminiEventType.Finished,
+    type: M31aEventType.Finished,
     value: {
       reason: FinishReason.STOP,
       usageMetadata: {
@@ -92,7 +86,7 @@ describe('Session', () => {
       request: Part[],
       signal: AbortSignal,
       promptId: string,
-    ) => AsyncGenerator<ServerGeminiStreamEvent>
+    ) => AsyncGenerator<ServerM31aStreamEvent>
   >;
 
   beforeEach(() => {
@@ -209,7 +203,7 @@ describe('Session', () => {
   it('should await MCP initialization before processing a prompt', async () => {
     const stream = createMockStream([
       {
-        type: GeminiEventType.Content,
+        type: M31aEventType.Content,
         value: 'Hi',
       },
     ]);
@@ -226,7 +220,7 @@ describe('Session', () => {
   it('should handle prompt with text response', async () => {
     const stream = createMockStream([
       {
-        type: GeminiEventType.Content,
+        type: M31aEventType.Content,
         value: 'Hello',
       },
     ]);
@@ -248,14 +242,14 @@ describe('Session', () => {
     expect(result).toMatchObject({ stopReason: 'end_turn' });
   });
 
-  it('should handle mid-stream GeminiEventType.Retry without concatenating abandoned attempts', async () => {
+  it('should handle mid-stream M31aEventType.Retry without concatenating abandoned attempts', async () => {
     const stream = createMockStream([
       {
-        type: GeminiEventType.Content,
+        type: M31aEventType.Content,
         value: 'Abandoned attempt partial text (',
       },
       {
-        type: GeminiEventType.ToolCallRequest,
+        type: M31aEventType.ToolCallRequest,
         value: {
           callId: 'call-1',
           name: 'abandoned_tool',
@@ -265,10 +259,10 @@ describe('Session', () => {
         },
       },
       {
-        type: GeminiEventType.Retry,
+        type: M31aEventType.Retry,
       },
       {
-        type: GeminiEventType.Content,
+        type: M31aEventType.Content,
         value: 'Successful attempt full text.',
       },
     ]);
@@ -306,14 +300,14 @@ describe('Session', () => {
     // Turn 1: Partial text -> Retry -> ToolCallRequest (no content chunks after retry in this turn)
     const stream1 = createMockStream([
       {
-        type: GeminiEventType.Content,
+        type: M31aEventType.Content,
         value: 'Abandoned partial text',
       },
       {
-        type: GeminiEventType.Retry,
+        type: M31aEventType.Retry,
       },
       {
-        type: GeminiEventType.ToolCallRequest,
+        type: M31aEventType.ToolCallRequest,
         value: {
           callId: 'call-1',
           name: 'test_tool',
@@ -326,7 +320,7 @@ describe('Session', () => {
     // Turn 2 (Tool response turn): Content chunk emitted after tool execution
     const stream2 = createMockStream([
       {
-        type: GeminiEventType.Content,
+        type: M31aEventType.Content,
         value: 'Result after tool execution',
       },
     ]);
@@ -355,13 +349,13 @@ describe('Session', () => {
   });
 
   it('should include standard ACP token usage in PromptResponse.usage and emit usage_update', async () => {
-    async function* mockStreamWithUsage(): AsyncGenerator<ServerGeminiStreamEvent> {
+    async function* mockStreamWithUsage(): AsyncGenerator<ServerM31aStreamEvent> {
       yield {
-        type: GeminiEventType.Content,
+        type: M31aEventType.Content,
         value: 'Hello',
       };
       yield {
-        type: GeminiEventType.Finished,
+        type: M31aEventType.Finished,
         value: {
           reason: FinishReason.STOP,
           usageMetadata: {
@@ -417,7 +411,7 @@ describe('Session', () => {
   it('should pass current session information directly onto m31aClient.sendMessageStream', async () => {
     const stream = createMockStream([
       {
-        type: GeminiEventType.Content,
+        type: M31aEventType.Content,
         value: 'Hello',
       },
     ]);
@@ -439,7 +433,7 @@ describe('Session', () => {
     const error = new InvalidStreamError('Empty response', 'NO_RESPONSE_TEXT');
     mockSendMessageStream.mockImplementation(() => {
       async function* errorGen(): AsyncGenerator<
-        ServerGeminiStreamEvent,
+        ServerM31aStreamEvent,
         void,
         unknown
       > {
@@ -465,7 +459,7 @@ describe('Session', () => {
     );
     mockSendMessageStream.mockImplementation(() => {
       async function* errorGen(): AsyncGenerator<
-        ServerGeminiStreamEvent,
+        ServerM31aStreamEvent,
         void,
         unknown
       > {
@@ -499,7 +493,7 @@ describe('Session', () => {
       );
       mockSendMessageStream.mockImplementation(() => {
         async function* errorGen(): AsyncGenerator<
-          ServerGeminiStreamEvent,
+          ServerM31aStreamEvent,
           void,
           unknown
         > {
@@ -556,7 +550,7 @@ describe('Session', () => {
   it('should handle tool calls', async () => {
     const stream1 = createMockStream([
       {
-        type: GeminiEventType.ToolCallRequest,
+        type: M31aEventType.ToolCallRequest,
         value: {
           callId: 'call-1',
           name: 'test_tool',
@@ -568,7 +562,7 @@ describe('Session', () => {
     ]);
     const stream2 = createMockStream([
       {
-        type: GeminiEventType.Content,
+        type: M31aEventType.Content,
         value: 'Result',
       },
     ]);
@@ -622,7 +616,7 @@ describe('Session', () => {
 
     const stream1 = createMockStream([
       {
-        type: GeminiEventType.ToolCallRequest,
+        type: M31aEventType.ToolCallRequest,
         value: {
           callId: 'call-1',
           name: 'test_tool',
@@ -634,7 +628,7 @@ describe('Session', () => {
     ]);
     const stream2 = createMockStream([
       {
-        type: GeminiEventType.Content,
+        type: M31aEventType.Content,
         value: '',
       },
     ]);
@@ -673,7 +667,7 @@ describe('Session', () => {
 
     const stream1 = createMockStream([
       {
-        type: GeminiEventType.ToolCallRequest,
+        type: M31aEventType.ToolCallRequest,
         value: {
           callId: 'call-1',
           name: 'test_tool',
@@ -685,7 +679,7 @@ describe('Session', () => {
     ]);
     const stream2 = createMockStream([
       {
-        type: GeminiEventType.Content,
+        type: M31aEventType.Content,
         value: '',
       },
     ]);
@@ -732,7 +726,7 @@ describe('Session', () => {
 
     const stream1 = createMockStream([
       {
-        type: GeminiEventType.ToolCallRequest,
+        type: M31aEventType.ToolCallRequest,
         value: {
           callId: 'call-1',
           name: 'test_tool',
@@ -744,7 +738,7 @@ describe('Session', () => {
     ]);
     const stream2 = createMockStream([
       {
-        type: GeminiEventType.Content,
+        type: M31aEventType.Content,
         value: '',
       },
     ]);
@@ -797,7 +791,7 @@ describe('Session', () => {
 
     const stream = createMockStream([
       {
-        type: GeminiEventType.Content,
+        type: M31aEventType.Content,
         value: '',
       },
     ]);
@@ -847,7 +841,7 @@ describe('Session', () => {
 
     const stream = createMockStream([
       {
-        type: GeminiEventType.Content,
+        type: M31aEventType.Content,
         value: 'Listed files',
       },
     ]);
@@ -900,7 +894,7 @@ describe('Session', () => {
 
     const stream = createMockStream([
       {
-        type: GeminiEventType.Content,
+        type: M31aEventType.Content,
         value: 'Compared files',
       },
     ]);
@@ -948,7 +942,7 @@ describe('Session', () => {
 
     mockSendMessageStream.mockImplementation(() => {
       async function* errorGen(): AsyncGenerator<
-        ServerGeminiStreamEvent,
+        ServerM31aStreamEvent,
         void,
         unknown
       > {
@@ -975,7 +969,7 @@ describe('Session', () => {
 
     const stream1 = createMockStream([
       {
-        type: GeminiEventType.ToolCallRequest,
+        type: M31aEventType.ToolCallRequest,
         value: {
           callId: 'call-1',
           name: 'unknown_tool',
@@ -987,7 +981,7 @@ describe('Session', () => {
     ]);
     const stream2 = createMockStream([
       {
-        type: GeminiEventType.Content,
+        type: M31aEventType.Content,
         value: '',
       },
     ]);
@@ -1004,10 +998,10 @@ describe('Session', () => {
     expect(mockSendMessageStream).toHaveBeenCalledTimes(2);
   });
 
-  it('should handle GeminiEventType.LoopDetected', async () => {
+  it('should handle M31aEventType.LoopDetected', async () => {
     const stream = createMockStream([
       {
-        type: GeminiEventType.LoopDetected,
+        type: M31aEventType.LoopDetected,
       },
     ]);
     mockSendMessageStream.mockReturnValue(stream);
@@ -1020,10 +1014,10 @@ describe('Session', () => {
     expect(result.stopReason).toBe('max_turn_requests');
   });
 
-  it('should handle GeminiEventType.ContextWindowWillOverflow', async () => {
+  it('should handle M31aEventType.ContextWindowWillOverflow', async () => {
     const stream = createMockStream([
       {
-        type: GeminiEventType.ContextWindowWillOverflow,
+        type: M31aEventType.ContextWindowWillOverflow,
         value: { estimatedRequestTokenCount: 1000, remainingTokenCount: 200 },
       },
     ]);
@@ -1037,10 +1031,10 @@ describe('Session', () => {
     expect(result.stopReason).toBe('max_tokens');
   });
 
-  it('should handle GeminiEventType.MaxSessionTurns', async () => {
+  it('should handle M31aEventType.MaxSessionTurns', async () => {
     const stream = createMockStream([
       {
-        type: GeminiEventType.MaxSessionTurns,
+        type: M31aEventType.MaxSessionTurns,
       },
     ]);
     mockSendMessageStream.mockReturnValue(stream);
@@ -1134,7 +1128,7 @@ describe('Session', () => {
 
     const stream1 = createMockStream([
       {
-        type: GeminiEventType.ToolCallRequest,
+        type: M31aEventType.ToolCallRequest,
         value: {
           callId: 'call-1',
           name: 'test_tool',
@@ -1146,7 +1140,7 @@ describe('Session', () => {
     ]);
     const stream2 = createMockStream([
       {
-        type: GeminiEventType.Content,
+        type: M31aEventType.Content,
         value: '',
       },
     ]);
@@ -1221,7 +1215,7 @@ describe('Session', () => {
         .mockReturnValueOnce(
           createMockStream([
             {
-              type: GeminiEventType.ToolCallRequest,
+              type: M31aEventType.ToolCallRequest,
               value: {
                 callId: 'call-mcp-1',
                 name: 'mcp_server_list_items',
@@ -1233,7 +1227,7 @@ describe('Session', () => {
           ]),
         )
         .mockReturnValueOnce(
-          createMockStream([{ type: GeminiEventType.Content, value: '' }]),
+          createMockStream([{ type: M31aEventType.Content, value: '' }]),
         );
 
       await session.prompt({
@@ -1317,7 +1311,7 @@ describe('Session', () => {
 
     const stream1 = createMockStream([
       {
-        type: GeminiEventType.ToolCallRequest,
+        type: M31aEventType.ToolCallRequest,
         value: {
           callId: 'call-edit-1',
           name: 'test_tool',
@@ -1329,7 +1323,7 @@ describe('Session', () => {
     ]);
     const stream2 = createMockStream([
       {
-        type: GeminiEventType.Content,
+        type: M31aEventType.Content,
         value: '',
       },
     ]);
@@ -1373,7 +1367,7 @@ describe('Session', () => {
 
     const stream1 = createMockStream([
       {
-        type: GeminiEventType.ToolCallRequest,
+        type: M31aEventType.ToolCallRequest,
         value: {
           callId: 'call-1',
           name: 'test_tool',
@@ -1385,7 +1379,7 @@ describe('Session', () => {
     ]);
     const stream2 = createMockStream([
       {
-        type: GeminiEventType.Content,
+        type: M31aEventType.Content,
         value: '',
       },
     ]);
@@ -1788,7 +1782,7 @@ describe('Session', () => {
 
       const stream = createMockStream([
         {
-          type: GeminiEventType.Content,
+          type: M31aEventType.Content,
           value: 'Done',
         },
       ]);

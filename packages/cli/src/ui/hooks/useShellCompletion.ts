@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { useEffect, useRef, useCallback, useMemo, useState } from 'react';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';

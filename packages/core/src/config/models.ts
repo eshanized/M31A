@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 export interface ModelResolutionContext {
   hasAccessToProModel?: boolean;
   requestedModel?: string;
@@ -206,13 +200,13 @@ export function isProModel(
 }
 
 /**
- * Checks if the model is a Gemini 3 model.
+ * Checks if the model is a M31A 3 model.
  *
  * @param model The model name to check.
  * @param config Optional config object for dynamic model configuration.
- * @returns True if the model is a Gemini 3 model.
+ * @returns True if the model is a M31A 3 model.
  */
-export function isGemini3Model(
+export function isM31a3Model(
   model: string,
   config?: ModelCapabilityContext,
 ): boolean {
@@ -231,13 +225,13 @@ export function isGemini3Model(
 }
 
 /**
- * Checks if the model is a Gemini 2.x model.
+ * Checks if the model is a M31A 2.x model.
  *
  * @param model The model name to check.
  * @param config Optional config object for dynamic model configuration.
- * @returns True if the model is a Gemini-2.x model.
+ * @returns True if the model is a M31A-2.x model.
  */
-export function isGemini2Model(
+export function isM31a2Model(
   model: string,
   config?: ModelCapabilityContext,
 ): boolean {

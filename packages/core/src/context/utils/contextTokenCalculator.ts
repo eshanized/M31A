@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { Part, Content } from '@m31a/genai';
 import {
   estimateTokenCountSync,
@@ -13,7 +7,7 @@ import { NodeType, type ConcreteNode } from '../graph/types.js';
 
 /**
  * The flat token cost assigned to a single multi-modal asset (like an image tile)
- * by the Gemini API. We use this as a baseline heuristic for inlineData/fileData.
+ * by the M31A API. We use this as a baseline heuristic for inlineData/fileData.
  */
 
 function getEstimatableParts(node: ConcreteNode): Part[] {
@@ -229,7 +223,7 @@ export class StaticTokenCalculator implements AdvancedTokenCalculator {
   }
 
   /**
-   * Calculates the token cost for a single Gemini Content object.
+   * Calculates the token cost for a single M31A Content object.
    */
   calculateContentTokens(content: Content): number {
     return (
@@ -238,7 +232,7 @@ export class StaticTokenCalculator implements AdvancedTokenCalculator {
   }
 
   /**
-   * Slower, precise estimation for a Gemini Content/Part graph.
+   * Slower, precise estimation for a M31A Content/Part graph.
    * Deeply inspects the nested structure and uses the base tokenization math.
    */
   private readonly partTokenCache = new WeakMap<object, number>();

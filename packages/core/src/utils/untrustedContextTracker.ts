@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import * as path from 'node:path';
 import type { Content } from '@m31a/genai';
 import { parse as shellParse } from 'shell-quote';

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { ApprovalMode } from '@m31a/core';
 import { theme } from '../../semantic-colors.js';
 import {
@@ -36,7 +30,7 @@ export function isTerminalPasteTrusted(
 ): boolean {
   // Ideally we could trust all VSCode family terminals as well but it appears
   // we cannot as Cursor users on windows reported being impacted by this
-  // issue (https://github.com/m31a/M31A/issues/3763).
+  // issue (https://github.com/eshanized/M31A/issues/3763).
   return kittyProtocolSupported;
 }
 

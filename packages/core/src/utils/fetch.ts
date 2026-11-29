@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { getErrorMessage, isAbortError } from './errors.js';
 import { URL } from 'node:url';
 import * as net from 'node:net';

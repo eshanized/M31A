@@ -1,15 +1,9 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import {
   getErrorMessage,
   MessageSenderType,
   debugLogger,
-  geminiPartsToContentParts,
+  m31aPartsToContentParts,
   displayContentToString,
   parseThought,
   CoreToolCallStatus,
@@ -130,7 +124,7 @@ export const useAgentStream = ({
 
   const currentStreamIdRef = useRef<string | null>(null);
   const userMessageTimestampRef = useRef<number>(0);
-  const geminiMessageBufferRef = useRef<string>('');
+  const m31aMessageBufferRef = useRef<string>('');
   const [pendingHistoryItem, pendingHistoryItemRef, setPendingHistoryItem] =
     useStateAndRef<HistoryItemWithoutId | null>(null);
 
@@ -190,7 +184,7 @@ export const useAgentStream = ({
     if (pendingHistoryItemRef.current) {
       addItem(pendingHistoryItemRef.current, userMessageTimestampRef.current);
       setPendingHistoryItem(null);
-      geminiMessageBufferRef.current = '';
+      m31aMessageBufferRef.current = '';
     }
   }, [addItem, pendingHistoryItemRef, setPendingHistoryItem]);
 
@@ -364,28 +358,28 @@ export const useAgentStream = ({
           if (event.role === 'agent') {
             for (const part of event.content) {
               if (part.type === 'text') {
-                geminiMessageBufferRef.current += part.text;
+                m31aMessageBufferRef.current += part.text;
                 // Update pending history item with incremental text
                 const splitPoint = findLastSafeSplitPoint(
-                  geminiMessageBufferRef.current,
+                  m31aMessageBufferRef.current,
                 );
-                if (splitPoint === geminiMessageBufferRef.current.length) {
+                if (splitPoint === m31aMessageBufferRef.current.length) {
                   setPendingHistoryItem({
                     type: 'gemini',
-                    text: geminiMessageBufferRef.current,
+                    text: m31aMessageBufferRef.current,
                   });
                 } else {
-                  const before = geminiMessageBufferRef.current.substring(
+                  const before = m31aMessageBufferRef.current.substring(
                     0,
                     splitPoint,
                   );
                   const after =
-                    geminiMessageBufferRef.current.substring(splitPoint);
+                    m31aMessageBufferRef.current.substring(splitPoint);
                   addItem(
                     { type: 'gemini', text: before },
                     userMessageTimestampRef.current,
                   );
-                  geminiMessageBufferRef.current = after;
+                  m31aMessageBufferRef.current = after;
                   setPendingHistoryItem({
                     type: 'gemini_content',
                     text: after,
@@ -564,7 +558,7 @@ export const useAgentStream = ({
       setLastOutputTime(timestamp);
       userMessageTimestampRef.current = timestamp;
 
-      geminiMessageBufferRef.current = '';
+      m31aMessageBufferRef.current = '';
 
       if (!options?.isContinuation) {
         toolRequestArgsRef.current.clear();
@@ -575,7 +569,7 @@ export const useAgentStream = ({
         startNewPrompt();
       }
 
-      const parts = geminiPartsToContentParts(
+      const parts = m31aPartsToContentParts(
         typeof query === 'string' ? [{ text: query }] : query,
       );
 

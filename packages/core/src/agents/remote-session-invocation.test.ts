@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { RemoteSessionInvocation } from './remote-session-invocation.js';
 import { RemoteSubagentSession } from './remote-subagent-protocol.js';

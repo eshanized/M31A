@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { ToolResult } from '../tools/tools.js';
 import type { Content } from '@m31a/genai';
 import type { M31aClient } from '../core/client.js';
@@ -31,7 +25,7 @@ export type Summarizer = (
  * The default summarizer for tool results.
  *
  * @param result The result of the tool execution.
- * @param m31aClient The Gemini client to use for summarization.
+ * @param m31aClient The M31A client to use for summarization.
  * @param abortSignal The abort signal to use for summarization.
  * @returns The summary of the result.
  */

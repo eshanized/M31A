@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * This file contains functions and types for converting Gemini API request/response
  * formats to the OpenTelemetry semantic conventions for generative AI.
  *

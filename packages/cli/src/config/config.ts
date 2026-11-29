@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
 import process from 'node:process';
@@ -41,7 +35,7 @@ import {
   applyRequiredServers,
   getAdminBlockedMcpServersMessage,
   getProjectRootForWorktree,
-  isGeminiWorktree,
+  isM31aWorktree,
   getSafeGitEnv,
   M31A_IN_SHELL_ENV_VAR,
   M31A_NESTED_SESSION_ENV_VAR,
@@ -721,7 +715,7 @@ export async function loadCliConfig(
 
   // When running inside VSCode with multiple workspace folders,
   // automatically add the other folders as include directories
-  // so Gemini has context of all open folders, not just the cwd.
+  // so M31A has context of all open folders, not just the cwd.
   const ideWorkspacePath = process.env['M31A_IDE_WORKSPACE_PATH'];
   if (ideWorkspacePath) {
     const realCwd = resolveToRealPath(cwd);
@@ -1236,7 +1230,7 @@ async function resolveWorktreeSettings(
     const toplevel = stdout.trim();
     const projectRoot = await getProjectRootForWorktree(toplevel);
 
-    if (isGeminiWorktree(toplevel, projectRoot)) {
+    if (isM31aWorktree(toplevel, projectRoot)) {
       worktreePath = toplevel;
     }
   } catch {

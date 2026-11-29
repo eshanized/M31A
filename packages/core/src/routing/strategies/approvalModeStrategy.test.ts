@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { ApprovalModeStrategy } from './approvalModeStrategy.js';
 import type { RoutingContext } from '../routingStrategy.js';
@@ -72,7 +66,7 @@ describe('ApprovalModeStrategy', () => {
     expect(decision).toBeNull();
   });
 
-  it('should route to PRO model if ApprovalMode is PLAN (Gemini 2.5)', async () => {
+  it('should route to PRO model if ApprovalMode is PLAN (M31A 2.5)', async () => {
     vi.mocked(mockConfig.getModel).mockReturnValue(DEFAULT_M31A_MODEL_AUTO);
     vi.mocked(mockConfig.getApprovalMode).mockReturnValue(ApprovalMode.PLAN);
 

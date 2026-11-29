@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import path from 'node:path';
 import type { Config } from '../config/config.js';
 import { getCurrentM31aMdFilename } from '../tools/memoryTool.js';
@@ -121,7 +115,7 @@ export interface ExcludeOptions {
   runtimePatterns?: string[];
 
   /**
-   * Whether to include dynamic patterns like the current Gemini MD filename. Defaults to true.
+   * Whether to include dynamic patterns like the current M31A MD filename. Defaults to true.
    */
   includeDynamicPatterns?: boolean;
 }
@@ -160,7 +154,7 @@ export class FileExclusions {
       patterns.push(...DEFAULT_FILE_EXCLUDES);
     }
 
-    // Add dynamic patterns (like current Gemini MD filename)
+    // Add dynamic patterns (like current M31A MD filename)
     if (includeDynamicPatterns) {
       patterns.push(`**/${getCurrentM31aMdFilename()}`);
     }

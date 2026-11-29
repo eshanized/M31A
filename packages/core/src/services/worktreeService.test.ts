@@ -1,16 +1,10 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import * as path from 'node:path';
 import * as fs from 'node:fs/promises';
 import {
   getProjectRootForWorktree,
   createWorktree,
-  isGeminiWorktree,
+  isM31aWorktree,
   hasWorktreeChanges,
   cleanupWorktree,
   getWorktreePath,
@@ -107,20 +101,20 @@ describe('worktree utilities', () => {
     });
   });
 
-  describe('isGeminiWorktree', () => {
+  describe('isM31aWorktree', () => {
     it('should return true for a valid gemini worktree path', () => {
-      expect(isGeminiWorktree(expectedPath, projectRoot)).toBe(true);
+      expect(isM31aWorktree(expectedPath, projectRoot)).toBe(true);
       expect(
-        isGeminiWorktree(path.join(expectedPath, 'src'), projectRoot),
+        isM31aWorktree(path.join(expectedPath, 'src'), projectRoot),
       ).toBe(true);
     });
 
     it('should return false for a path outside gemini worktrees', () => {
-      expect(isGeminiWorktree(path.join(projectRoot, 'src'), projectRoot)).toBe(
+      expect(isM31aWorktree(path.join(projectRoot, 'src'), projectRoot)).toBe(
         false,
       );
       expect(
-        isGeminiWorktree(path.resolve('/some/other/path'), projectRoot),
+        isM31aWorktree(path.resolve('/some/other/path'), projectRoot),
       ).toBe(false);
     });
   });

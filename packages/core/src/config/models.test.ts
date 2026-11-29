@@ -1,15 +1,9 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect } from 'vitest';
 import {
   resolveModel,
   resolveClassifierModel,
-  isGemini3Model,
-  isGemini2Model,
+  isM31a3Model,
+  isM31a2Model,
   isAutoModel,
   getDisplayString,
   DEFAULT_M31A_MODEL,
@@ -115,10 +109,10 @@ describe('M31A model defaults and resolution', () => {
     expect(isActiveModel('unknown-model')).toBe(false);
     expect(isActiveModel('none')).toBe(false);
     expect(isProModel('my-pro-model')).toBe(true);
-    expect(isGemini3Model('gemini-3-pro-preview')).toBe(true);
-    expect(isGemini3Model(DEFAULT_M31A_MODEL)).toBe(false);
-    expect(isGemini2Model('gemini-2.5-pro')).toBe(true);
-    expect(isGemini2Model(DEFAULT_M31A_MODEL)).toBe(false);
+    expect(isM31a3Model('gemini-3-pro-preview')).toBe(true);
+    expect(isM31a3Model(DEFAULT_M31A_MODEL)).toBe(false);
+    expect(isM31a2Model('gemini-2.5-pro')).toBe(true);
+    expect(isM31a2Model(DEFAULT_M31A_MODEL)).toBe(false);
     expect(supportsMultimodalFunctionResponse('gemini-3-pro-preview')).toBe(
       true,
     );

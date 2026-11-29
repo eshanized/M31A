@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * NVIDIA NIM content generator.
  *
  * M31A talks to NVIDIA NIM (https://docs.nvidia.com/nim/) through its
@@ -75,7 +69,7 @@ export interface NvidiaNimContentGeneratorConfig {
   fetchImpl?: typeof fetch;
 }
 
-// ---------- Gemini <-> OpenAI-compatible (NIM) mapping ----------
+// ---------- M31A <-> OpenAI-compatible (NIM) mapping ----------
 
 type OpenAIContentPart =
   | { type: 'text'; text: string }
@@ -174,7 +168,7 @@ function contentUnionToContents(
 function normalizeSchemaType(type: unknown): string | undefined {
   if (!type) return undefined;
   const t = String(type).toLowerCase();
-  // Gemini uses Type.OBJECT etc.; JSON Schema uses lowercase.
+  // M31A uses Type.OBJECT etc.; JSON Schema uses lowercase.
   switch (t) {
     case 'object':
     case 'array':
@@ -189,7 +183,7 @@ function normalizeSchemaType(type: unknown): string | undefined {
   }
 }
 
-function geminiSchemaToJsonSchema(
+function m31aSchemaToJsonSchema(
   schema: Schema | undefined,
 ): Record<string, unknown> | undefined {
   if (!schema) return undefined;
@@ -208,21 +202,21 @@ function geminiSchemaToJsonSchema(
   if (schema.format) out['format'] = schema.format;
   if (schema.minimum !== undefined) out['minimum'] = schema.minimum;
   if (schema.maximum !== undefined) out['maximum'] = schema.maximum;
-  if (schema.items) out['items'] = geminiSchemaToJsonSchema(schema.items) ?? {};
+  if (schema.items) out['items'] = m31aSchemaToJsonSchema(schema.items) ?? {};
   if (schema.properties) {
     const props: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(schema.properties)) {
-      props[k] = geminiSchemaToJsonSchema(v) ?? {};
+      props[k] = m31aSchemaToJsonSchema(v) ?? {};
     }
     out['properties'] = props;
   }
   if (schema.anyOf) {
-    out['anyOf'] = schema.anyOf.map((s) => geminiSchemaToJsonSchema(s) ?? {});
+    out['anyOf'] = schema.anyOf.map((s) => m31aSchemaToJsonSchema(s) ?? {});
   }
   return out;
 }
 
-function geminiToolsToOpenAI(
+function m31aToolsToOpenAI(
   tools: Array<Tool | CallableTool> | undefined,
 ): OpenAITool[] | undefined {
   if (!tools || tools.length === 0) return undefined;
@@ -236,7 +230,7 @@ function geminiToolsToOpenAI(
           name: fn.name ?? '',
           description: fn.description,
           // Omit OpenAI `strict` so NIM and OpenAI-compatible endpoints do not 400.
-          parameters: geminiSchemaToJsonSchema(fn.parameters) ?? {
+          parameters: m31aSchemaToJsonSchema(fn.parameters) ?? {
             type: 'object',
             properties: {},
           },
@@ -418,7 +412,7 @@ function parseToolArguments(raw: string): Record<string, unknown> {
   }
 }
 
-function nimMessageToGeminiResponse(
+function nimMessageToM31aResponse(
   message: {
     content?: string | null;
     reasoningText?: string;
@@ -519,7 +513,7 @@ export class NvidiaNimContentGenerator implements ContentGenerator {
     messages.push(...contentsToOpenAIMessages(contents, compat));
 
     const cfg = request.config ?? {};
-    const tools = geminiToolsToOpenAI(cfg.tools);
+    const tools = m31aToolsToOpenAI(cfg.tools);
     const includeEmptyTools = !tools && hasToolHistory(messages);
     const thinkingPatch = resolveNimThinkingBodyPatch(
       effectiveModel,
@@ -603,7 +597,7 @@ export class NvidiaNimContentGenerator implements ContentGenerator {
         ? first['usage']
         : undefined;
     const usage = mapNimUsageMetadata(rawUsage);
-    return nimMessageToGeminiResponse(message, finishReason, usage);
+    return nimMessageToM31aResponse(message, finishReason, usage);
   }
 
   async generateContentStream(
@@ -695,7 +689,7 @@ export class NvidiaNimContentGenerator implements ContentGenerator {
         );
         if (reasoning) {
           observedReasoningField = reasoning.field;
-          yield nimMessageToGeminiResponse(
+          yield nimMessageToM31aResponse(
             { reasoningText: reasoning.text },
             null,
           );
@@ -703,7 +697,7 @@ export class NvidiaNimContentGenerator implements ContentGenerator {
 
         const deltaContent = asString(delta['content']);
         if (deltaContent) {
-          yield nimMessageToGeminiResponse({ content: deltaContent }, null);
+          yield nimMessageToM31aResponse({ content: deltaContent }, null);
         }
 
         const deltaToolCalls = Array.isArray(delta['tool_calls'])
@@ -770,13 +764,13 @@ export class NvidiaNimContentGenerator implements ContentGenerator {
             type: 'function',
             function: { name: v.name, arguments: v.args || '{}' },
           }));
-        yield nimMessageToGeminiResponse(
+        yield nimMessageToM31aResponse(
           { content: null, tool_calls: toolCalls },
           finishReason ?? 'tool_calls',
           latestUsage,
         );
       } else {
-        yield nimMessageToGeminiResponse(
+        yield nimMessageToM31aResponse(
           { content: null },
           finishReason ?? 'stop',
           latestUsage,

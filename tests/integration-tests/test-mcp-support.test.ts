@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import {
   TestRig,
@@ -30,15 +24,15 @@ describe('test-mcp-support', () => {
       settings: {
         tools: { core: [] }, // disable core tools to force using MCP
         model: {
-          name: 'gemini-3-flash-preview',
+          name: 'nvidia/nemotron-3-ultra-550b-a55b',
         },
       },
       fakeResponsesPath: join(__dirname, 'test-mcp-support.responses'),
     });
 
     // Workaround for ProjectRegistry save issue
-    const userGeminiDir = join(rig.homeDir!, '.m31a');
-    fs.writeFileSync(join(userGeminiDir, 'projects.json'), '{"projects":{}}');
+    const userM31aDir = join(rig.homeDir!, '.m31a');
+    fs.writeFileSync(join(userM31aDir, 'projects.json'), '{"projects":{}}');
 
     const builder = new TestMcpServerBuilder('weather-server').addTool(
       'get_weather',

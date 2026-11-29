@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DailyUsageSummary, HeatmapDataset } from '@m31a/core';
 import { renderWithProviders } from '../../test-utils/render.js';

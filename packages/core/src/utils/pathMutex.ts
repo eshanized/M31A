@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * In-process, per-path mutex used to serialize read-modify-write sequences
  * against the same file.
  *

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { SafetyCheckInput } from '../safety/protocol.js';
 import type { SandboxManager } from '../services/sandboxManager.js';
 import type { SafeRegExp } from './safe-regex.js';

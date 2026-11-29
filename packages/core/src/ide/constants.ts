@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 export const M31A_COMPANION_EXTENSION_NAME = 'M31A Companion';
 export const IDE_MAX_OPEN_FILES = 10;
 export const IDE_MAX_SELECTED_TEXT_LENGTH = 16384; // 16 KiB limit

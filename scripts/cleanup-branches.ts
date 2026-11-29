@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { execSync } from 'node:child_process';
 import * as readline from 'node:readline/promises';
 import * as process from 'node:process';

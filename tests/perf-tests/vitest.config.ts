@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
@@ -21,7 +15,7 @@ export default defineConfig({
       },
     },
     env: {
-      GEMINI_TEST_TYPE: 'perf',
+      M31A_TEST_TYPE: 'perf',
     },
   },
 });

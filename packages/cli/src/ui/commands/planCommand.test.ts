@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest';
 import { planCommand } from './planCommand.js';
 import { type CommandContext } from './types.js';

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { BaseTokenStorage } from './base-token-storage.js';
 import { KeychainTokenStorage } from './keychain-token-storage.js';
 import {

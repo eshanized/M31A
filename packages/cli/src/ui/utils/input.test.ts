@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { couldBeSGRMouseSequence, SGR_MOUSE_REGEX, ESC } from './input.js';
 
 describe('input utils', () => {

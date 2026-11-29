@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ApiError, type GenerateContentResponse } from '@m31a/genai';
 import type { ContentGenerator } from '../core/contentGenerator.js';

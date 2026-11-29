@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { useCallback, useMemo, useEffect, useState } from 'react';
 import { type PartListUnion } from '@m31a/genai';
 import process from 'node:process';

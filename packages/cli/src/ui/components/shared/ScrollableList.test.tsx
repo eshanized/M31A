@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { useState, useEffect, useRef, act } from 'react';
 import { renderWithProviders } from '../../../test-utils/render.js';
 import { Box, Text } from 'ink';

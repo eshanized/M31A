@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect } from 'vitest';
 import {
   parseBooleanEnvFlag,
@@ -316,13 +310,13 @@ describe('telemetry/config helpers', () => {
         Authorization: 'Bearer a',
       });
 
-      const resolvedGemini = await resolveTelemetrySettings({
+      const resolvedM31a = await resolveTelemetrySettings({
         env: {
           OTEL_EXPORTER_OTLP_HEADERS: 'x-otel=1,Authorization=Bearer a',
           M31A_TELEMETRY_OTLP_HEADERS: '{"Authorization":"Bearer b"}',
         },
       });
-      expect(resolvedGemini.otlpHeaders).toEqual({
+      expect(resolvedM31a.otlpHeaders).toEqual({
         'x-otel': '1',
         Authorization: 'Bearer b',
       });

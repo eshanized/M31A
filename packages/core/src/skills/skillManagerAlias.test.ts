@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
@@ -35,9 +29,9 @@ describe('SkillManager Alias', () => {
   });
 
   it('should discover skills from .agents/skills directory', async () => {
-    const userGeminiDir = path.join(testRootDir, 'user', '.m31a', 'skills');
+    const userM31aDir = path.join(testRootDir, 'user', '.m31a', 'skills');
     const userAgentDir = path.join(testRootDir, 'user', '.agents', 'skills');
-    const projectGeminiDir = path.join(
+    const projectM31aDir = path.join(
       testRootDir,
       'workspace',
       '.m31a',
@@ -50,13 +44,13 @@ describe('SkillManager Alias', () => {
       'skills',
     );
 
-    await fs.mkdir(userGeminiDir, { recursive: true });
+    await fs.mkdir(userM31aDir, { recursive: true });
     await fs.mkdir(userAgentDir, { recursive: true });
-    await fs.mkdir(projectGeminiDir, { recursive: true });
+    await fs.mkdir(projectM31aDir, { recursive: true });
     await fs.mkdir(projectAgentDir, { recursive: true });
 
     vi.mocked(loadSkillsFromDir).mockImplementation(async (dir) => {
-      if (dir === userGeminiDir) {
+      if (dir === userM31aDir) {
         return [
           {
             name: 'user-gemini',
@@ -76,7 +70,7 @@ describe('SkillManager Alias', () => {
           },
         ];
       }
-      if (dir === projectGeminiDir) {
+      if (dir === projectM31aDir) {
         return [
           {
             name: 'project-gemini',
@@ -99,11 +93,11 @@ describe('SkillManager Alias', () => {
       return [];
     });
 
-    vi.spyOn(Storage, 'getUserSkillsDir').mockReturnValue(userGeminiDir);
+    vi.spyOn(Storage, 'getUserSkillsDir').mockReturnValue(userM31aDir);
     vi.spyOn(Storage, 'getUserAgentSkillsDir').mockReturnValue(userAgentDir);
 
     const storage = new Storage(path.join(testRootDir, 'workspace'));
-    vi.spyOn(storage, 'getProjectSkillsDir').mockReturnValue(projectGeminiDir);
+    vi.spyOn(storage, 'getProjectSkillsDir').mockReturnValue(projectM31aDir);
     vi.spyOn(storage, 'getProjectAgentSkillsDir').mockReturnValue(
       projectAgentDir,
     );
@@ -124,14 +118,14 @@ describe('SkillManager Alias', () => {
   });
 
   it('should give .agents precedence over .m31a when in the same tier', async () => {
-    const userGeminiDir = path.join(testRootDir, 'user', '.m31a', 'skills');
+    const userM31aDir = path.join(testRootDir, 'user', '.m31a', 'skills');
     const userAgentDir = path.join(testRootDir, 'user', '.agents', 'skills');
 
-    await fs.mkdir(userGeminiDir, { recursive: true });
+    await fs.mkdir(userM31aDir, { recursive: true });
     await fs.mkdir(userAgentDir, { recursive: true });
 
     vi.mocked(loadSkillsFromDir).mockImplementation(async (dir) => {
-      if (dir === userGeminiDir) {
+      if (dir === userM31aDir) {
         return [
           {
             name: 'same-skill',
@@ -154,7 +148,7 @@ describe('SkillManager Alias', () => {
       return [];
     });
 
-    vi.spyOn(Storage, 'getUserSkillsDir').mockReturnValue(userGeminiDir);
+    vi.spyOn(Storage, 'getUserSkillsDir').mockReturnValue(userM31aDir);
     vi.spyOn(Storage, 'getUserAgentSkillsDir').mockReturnValue(userAgentDir);
 
     const storage = new Storage('/dummy');

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   ApiError,
@@ -2463,7 +2457,7 @@ describe('M31aChat', () => {
       const newWrites = appendFileSync.mock.calls.slice(writeCountBefore);
       expect(newWrites.length).toBeGreaterThan(0);
 
-      const geminiWrite = newWrites.find((w) => {
+      const m31aWrite = newWrites.find((w) => {
         try {
           const data = JSON.parse(w[1] as string);
           return data.type === 'gemini';
@@ -2472,7 +2466,7 @@ describe('M31aChat', () => {
         }
       });
 
-      expect(geminiWrite).toBeDefined();
+      expect(m31aWrite).toBeDefined();
     });
 
     it('should accept a completely empty response without throwing NO_RESPONSE_TEXT if the input is a tool response (isOriginalFunctionResponse is true)', async () => {
@@ -3688,7 +3682,7 @@ describe('M31aChat', () => {
 
     it('should completely filter out thought parts from getHistoryTurns when model supports modern features', () => {
       vi.mocked(mockConfig.isContextManagementEnabled).mockReturnValue(false);
-      vi.mocked(mockConfig.getModel).mockReturnValue('gemini-3.1-pro-preview');
+      vi.mocked(mockConfig.getModel).mockReturnValue('nvidia/nemotron-3-ultra-550b-a55b');
 
       chat.setHistory([
         {
@@ -4002,7 +3996,7 @@ describe('M31aChat', () => {
       const newContents = chat.ensureActiveLoopHasThoughtSignatures(history);
 
       // Model turn 1 (default_api:grep_search) is outside the active loop (which starts at index 4),
-      // but the Gemini API still validates all function calls in history.
+      // but the M31A API still validates all function calls in history.
       expect(newContents[1]?.parts?.[0]?.thoughtSignature).toBe(
         SYNTHETIC_THOUGHT_SIGNATURE,
       );
@@ -6030,7 +6024,7 @@ describe('M31aChat', () => {
       );
 
       const toolResponseStream = await chat.sendMessageStream(
-        { model: 'gemini-3-flash-preview' },
+        { model: 'nvidia/nemotron-3-ultra-550b-a55b' },
         [
           {
             functionResponse: {
@@ -6078,7 +6072,7 @@ describe('M31aChat', () => {
       });
 
       const nudgeStream = await chat.sendMessageStream(
-        { model: 'gemini-3-flash-preview' },
+        { model: 'nvidia/nemotron-3-ultra-550b-a55b' },
         [{ text: CONTINUE_PROMPT_TEXT }],
         'prompt-image-read',
         new AbortController().signal,
@@ -6156,7 +6150,7 @@ describe('M31aChat', () => {
       });
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-3-flash-preview' },
+        { model: 'nvidia/nemotron-3-ultra-550b-a55b' },
         'Next prompt',
         'prompt-thought-sig-model-turn',
         new AbortController().signal,
@@ -6205,7 +6199,7 @@ describe('M31aChat', () => {
       });
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-3-flash-preview' },
+        { model: 'nvidia/nemotron-3-ultra-550b-a55b' },
         'Follow-up',
         'prompt-strip-then-ensure',
         new AbortController().signal,
@@ -6285,7 +6279,7 @@ describe('M31aChat', () => {
       });
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-3-flash-preview' },
+        { model: 'nvidia/nemotron-3-ultra-550b-a55b' },
         CONTINUE_PROMPT_TEXT,
         'prompt-override-empty-model-after-tool',
         new AbortController().signal,
@@ -6778,7 +6772,7 @@ describe('M31aChat', () => {
       });
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-3-flash-preview' },
+        { model: 'nvidia/nemotron-3-ultra-550b-a55b' },
         'What should we do next?',
         'prompt-after-interrupted-thinking',
         new AbortController().signal,
@@ -6906,7 +6900,7 @@ describe('M31aChat', () => {
       ).mockRejectedValueOnce(new Error('Transient network failure'));
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-3-flash-preview' },
+        { model: 'nvidia/nemotron-3-ultra-550b-a55b' },
         'New user message after crash',
         'prompt-fail-after-repair',
         new AbortController().signal,
@@ -6977,7 +6971,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-3-flash-preview' },
+        { model: 'nvidia/nemotron-3-ultra-550b-a55b' },
         'Run work.sh',
         'prompt-persist-scheduled',
         new AbortController().signal,
@@ -7000,7 +6994,7 @@ describe('M31aChat', () => {
 
     it('preserves role alternation on modern models when an empty or thoughtSignature-only model turn after ReadFile is followed by addHistory or getHistory(true) (issue #29574)', async () => {
       vi.spyOn(mockConfig, 'getModel').mockReturnValue(
-        'gemini-3-flash-preview',
+        'nvidia/nemotron-3-ultra-550b-a55b',
       );
       chat.setHistory([
         {
@@ -7049,7 +7043,7 @@ describe('M31aChat', () => {
       );
 
       const toolResponseStream = await chat.sendMessageStream(
-        { model: 'gemini-3-flash-preview' },
+        { model: 'nvidia/nemotron-3-ultra-550b-a55b' },
         [
           {
             functionResponse: {
@@ -7113,7 +7107,7 @@ describe('M31aChat', () => {
       });
 
       const followUpStream = await chat.sendMessageStream(
-        { model: 'gemini-3-flash-preview' },
+        { model: 'nvidia/nemotron-3-ultra-550b-a55b' },
         [{ text: 'What is in the image?' }],
         'prompt-followup-29574',
         new AbortController().signal,
@@ -7149,7 +7143,7 @@ describe('M31aChat', () => {
 
     it('preserves INTERRUPTED_RESPONSE_PLACEHOLDER in getHistory(true) when an interior model turn after ReadFile has only empty text and thoughtSignature (issue #29574)', () => {
       vi.spyOn(mockConfig, 'getModel').mockReturnValue(
-        'gemini-3-flash-preview',
+        'nvidia/nemotron-3-ultra-550b-a55b',
       );
       chat.setHistory([
         {

@@ -50,6 +50,7 @@ packages/core/src/generated/
 packages/devtools/src/_client-assets.ts
 .integration-tests/
 .perf-tests/
+.memory-tests/
 packages/vscode-ide-companion/*.vsix
 packages/cli/download-ripgrep*/
 
@@ -63,7 +64,7 @@ gemini-debug.log
 .genkit
 .geminipboard/
 .eslintcache
-evals/logs/
+tests/evals/logs/
 
 temp_agents/
 

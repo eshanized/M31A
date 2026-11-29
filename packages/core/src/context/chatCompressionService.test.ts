@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   ChatCompressionService,
@@ -363,7 +357,7 @@ describe('ChatCompressionService', () => {
     const planPath = '/custom/plan/path.md';
     vi.mocked(mockConfig.getApprovedPlanPath).mockReturnValue(planPath);
     vi.mocked(mockConfig.getActiveModel).mockReturnValue(
-      'gemini-3.1-pro-preview',
+      'nvidia/nemotron-3-ultra-550b-a55b',
     );
 
     const history: Content[] = [

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -169,7 +163,7 @@ vi.mock('./extension-manager.js', () => {
 
 // Global setup to ensure clean environment for all tests in this file
 const originalArgv = process.argv;
-const originalGeminiModel = process.env['M31A_MODEL'];
+const originalM31aModel = process.env['M31A_MODEL'];
 const originalStdoutIsTTY = process.stdout.isTTY;
 const originalStdinIsTTY = process.stdin.isTTY;
 
@@ -196,8 +190,8 @@ beforeEach(() => {
 
 afterEach(() => {
   process.argv = originalArgv;
-  if (originalGeminiModel !== undefined) {
-    process.env['M31A_MODEL'] = originalGeminiModel;
+  if (originalM31aModel !== undefined) {
+    process.env['M31A_MODEL'] = originalM31aModel;
   } else {
     delete process.env['M31A_MODEL'];
   }
@@ -416,8 +410,8 @@ describe('parseArguments', () => {
       {
         description:
           'should convert positional query argument to prompt by default',
-        argv: ['node', 'script.js', 'Hi Gemini'],
-        expectedQuery: 'Hi Gemini',
+        argv: ['node', 'script.js', 'Hi M31A'],
+        expectedQuery: 'Hi M31A',
         expectedModel: undefined,
         debug: false,
       },

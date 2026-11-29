@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect } from 'vitest';
 import { type ToolMessageProps, ToolMessage } from './ToolMessage.js';
 import { StreamingState } from '../../types.js';

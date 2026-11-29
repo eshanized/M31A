@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -419,8 +413,8 @@ describe('Trusted Folders', () => {
     };
 
     it('should NOT return true when isHeadlessMode is true, ignoring config', async () => {
-      const geminiCore = await import('@m31a/core');
-      vi.spyOn(geminiCore, 'isHeadlessMode').mockReturnValue(true);
+      const m31aCore = await import('@m31a/core');
+      vi.spyOn(m31aCore, 'isHeadlessMode').mockReturnValue(true);
 
       expect(isWorkspaceTrusted(mockSettings)).toEqual({
         isTrusted: undefined,
@@ -441,8 +435,8 @@ describe('Trusted Folders', () => {
     });
 
     it('should fall back to config when isHeadlessMode is false', async () => {
-      const geminiCore = await import('@m31a/core');
-      vi.spyOn(geminiCore, 'isHeadlessMode').mockReturnValue(false);
+      const m31aCore = await import('@m31a/core');
+      vi.spyOn(m31aCore, 'isHeadlessMode').mockReturnValue(false);
 
       const config = { '/projectA': TrustLevel.DO_NOT_TRUST };
       fs.writeFileSync(trustedFoldersPath, JSON.stringify(config), 'utf-8');
@@ -453,8 +447,8 @@ describe('Trusted Folders', () => {
     });
 
     it('should return undefined for isPathTrusted when isHeadlessMode is true', async () => {
-      const geminiCore = await import('@m31a/core');
-      vi.spyOn(geminiCore, 'isHeadlessMode').mockReturnValue(true);
+      const m31aCore = await import('@m31a/core');
+      vi.spyOn(m31aCore, 'isHeadlessMode').mockReturnValue(true);
 
       const folders = loadTrustedFolders();
       expect(folders.isPathTrusted('/any-untrusted-path')).toBe(undefined);

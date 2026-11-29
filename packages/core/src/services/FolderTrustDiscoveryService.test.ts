@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
@@ -26,11 +20,11 @@ describe('FolderTrustDiscoveryService', () => {
   });
 
   it('should discover commands, skills, mcps, and hooks', async () => {
-    const geminiDir = path.join(tempDir, M31A_DIR);
-    await fs.mkdir(geminiDir, { recursive: true });
+    const m31aDir = path.join(tempDir, M31A_DIR);
+    await fs.mkdir(m31aDir, { recursive: true });
 
     // Mock commands
-    const commandsDir = path.join(geminiDir, 'commands');
+    const commandsDir = path.join(m31aDir, 'commands');
     await fs.mkdir(commandsDir);
     await fs.writeFile(
       path.join(commandsDir, 'test-cmd.toml'),
@@ -38,12 +32,12 @@ describe('FolderTrustDiscoveryService', () => {
     );
 
     // Mock skills
-    const skillsDir = path.join(geminiDir, 'skills');
+    const skillsDir = path.join(m31aDir, 'skills');
     await fs.mkdir(path.join(skillsDir, 'test-skill'), { recursive: true });
     await fs.writeFile(path.join(skillsDir, 'test-skill', 'SKILL.md'), 'body');
 
     // Mock agents
-    const agentsDir = path.join(geminiDir, 'agents');
+    const agentsDir = path.join(m31aDir, 'agents');
     await fs.mkdir(agentsDir);
     await fs.writeFile(path.join(agentsDir, 'test-agent.md'), 'body');
 
@@ -59,7 +53,7 @@ describe('FolderTrustDiscoveryService', () => {
       ui: { theme: 'Dark' },
     };
     await fs.writeFile(
-      path.join(geminiDir, 'settings.json'),
+      path.join(m31aDir, 'settings.json'),
       JSON.stringify(settings),
     );
 
@@ -77,8 +71,8 @@ describe('FolderTrustDiscoveryService', () => {
   });
 
   it('should flag security warnings for sensitive settings', async () => {
-    const geminiDir = path.join(tempDir, M31A_DIR);
-    await fs.mkdir(geminiDir, { recursive: true });
+    const m31aDir = path.join(tempDir, M31A_DIR);
+    await fs.mkdir(m31aDir, { recursive: true });
 
     const settings = {
       tools: {
@@ -92,7 +86,7 @@ describe('FolderTrustDiscoveryService', () => {
       },
     };
     await fs.writeFile(
-      path.join(geminiDir, 'settings.json'),
+      path.join(m31aDir, 'settings.json'),
       JSON.stringify(settings),
     );
 
@@ -119,9 +113,9 @@ describe('FolderTrustDiscoveryService', () => {
   });
 
   it('should handle malformed settings.json', async () => {
-    const geminiDir = path.join(tempDir, M31A_DIR);
-    await fs.mkdir(geminiDir, { recursive: true });
-    await fs.writeFile(path.join(geminiDir, 'settings.json'), 'invalid json');
+    const m31aDir = path.join(tempDir, M31A_DIR);
+    await fs.mkdir(m31aDir, { recursive: true });
+    await fs.writeFile(path.join(m31aDir, 'settings.json'), 'invalid json');
 
     const results = await FolderTrustDiscoveryService.discover(tempDir);
     expect(results.discoveryErrors[0]).toContain(
@@ -130,9 +124,9 @@ describe('FolderTrustDiscoveryService', () => {
   });
 
   it('should handle null settings.json', async () => {
-    const geminiDir = path.join(tempDir, M31A_DIR);
-    await fs.mkdir(geminiDir, { recursive: true });
-    await fs.writeFile(path.join(geminiDir, 'settings.json'), 'null');
+    const m31aDir = path.join(tempDir, M31A_DIR);
+    await fs.mkdir(m31aDir, { recursive: true });
+    await fs.writeFile(path.join(m31aDir, 'settings.json'), 'null');
 
     const results = await FolderTrustDiscoveryService.discover(tempDir);
     expect(results.discoveryErrors).toHaveLength(0);
@@ -140,9 +134,9 @@ describe('FolderTrustDiscoveryService', () => {
   });
 
   it('should handle array settings.json', async () => {
-    const geminiDir = path.join(tempDir, M31A_DIR);
-    await fs.mkdir(geminiDir, { recursive: true });
-    await fs.writeFile(path.join(geminiDir, 'settings.json'), '[]');
+    const m31aDir = path.join(tempDir, M31A_DIR);
+    await fs.mkdir(m31aDir, { recursive: true });
+    await fs.writeFile(path.join(m31aDir, 'settings.json'), '[]');
 
     const results = await FolderTrustDiscoveryService.discover(tempDir);
     expect(results.discoveryErrors).toHaveLength(0);
@@ -150,9 +144,9 @@ describe('FolderTrustDiscoveryService', () => {
   });
 
   it('should handle string settings.json', async () => {
-    const geminiDir = path.join(tempDir, M31A_DIR);
-    await fs.mkdir(geminiDir, { recursive: true });
-    await fs.writeFile(path.join(geminiDir, 'settings.json'), '"string"');
+    const m31aDir = path.join(tempDir, M31A_DIR);
+    await fs.mkdir(m31aDir, { recursive: true });
+    await fs.writeFile(path.join(m31aDir, 'settings.json'), '"string"');
 
     const results = await FolderTrustDiscoveryService.discover(tempDir);
     expect(results.discoveryErrors).toHaveLength(0);
@@ -160,10 +154,10 @@ describe('FolderTrustDiscoveryService', () => {
   });
 
   it('should flag security warning for custom agents', async () => {
-    const geminiDir = path.join(tempDir, M31A_DIR);
-    await fs.mkdir(geminiDir, { recursive: true });
+    const m31aDir = path.join(tempDir, M31A_DIR);
+    await fs.mkdir(m31aDir, { recursive: true });
 
-    const agentsDir = path.join(geminiDir, 'agents');
+    const agentsDir = path.join(m31aDir, 'agents');
     await fs.mkdir(agentsDir);
     await fs.writeFile(path.join(agentsDir, 'test-agent.md'), 'body');
 

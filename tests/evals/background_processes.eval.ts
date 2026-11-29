@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, expect } from 'vitest';
 import { evalTest } from './test-helper.js';
 import fs from 'node:fs';
@@ -26,8 +20,8 @@ sleep 100
     setup: async (rig) => {
       // Create .m31a directory to avoid file system error in test rig
       if (rig.homeDir) {
-        const geminiDir = path.join(rig.homeDir, '.m31a');
-        fs.mkdirSync(geminiDir, { recursive: true });
+        const m31aDir = path.join(rig.homeDir, '.m31a');
+        fs.mkdirSync(m31aDir, { recursive: true });
       }
     },
     assert: async (rig, result) => {
@@ -60,8 +54,8 @@ sleep 100
     setup: async (rig) => {
       // Create .m31a directory to avoid file system error in test rig
       if (rig.homeDir) {
-        const geminiDir = path.join(rig.homeDir, '.m31a');
-        fs.mkdirSync(geminiDir, { recursive: true });
+        const m31aDir = path.join(rig.homeDir, '.m31a');
+        fs.mkdirSync(m31aDir, { recursive: true });
       }
     },
     assert: async (rig, result) => {

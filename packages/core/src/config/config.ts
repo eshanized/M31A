@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { SandboxPolicyManager } from '../policy/sandboxPolicyManager.js';
@@ -85,7 +79,7 @@ import {
   DEFAULT_M31A_EMBEDDING_MODEL,
   DEFAULT_M31A_MODEL,
   isAutoModel,
-  isGemini3Model,
+  isM31a3Model,
   resolveModel,
 } from './models.js';
 import { shouldAttemptBrowserLaunch } from '../utils/browser.js';
@@ -1270,7 +1264,7 @@ export class Config implements McpContext, AgentLoopContext {
       params.truncateToolOutputThreshold ??
       DEFAULT_TRUNCATE_TOOL_OUTPUT_THRESHOLD;
     this.useWriteTodos =
-      !isGemini3Model(this.model, this) && !this.trackerEnabled
+      !isM31a3Model(this.model, this) && !this.trackerEnabled
         ? (params.useWriteTodos ?? true)
         : false;
     this.workspacePoliciesDir = params.workspacePoliciesDir;
@@ -2454,7 +2448,7 @@ export class Config implements McpContext, AgentLoopContext {
     };
   }
 
-  getGeminiMdFileCount(): number {
+  getM31aMdFileCount(): number {
     if (this.memoryContextManager) {
       return this.memoryContextManager.getLoadedPaths().size;
     }
@@ -2465,7 +2459,7 @@ export class Config implements McpContext, AgentLoopContext {
     this.m31aMdFileCount = count;
   }
 
-  getGeminiMdFilePaths(): string[] {
+  getM31aMdFilePaths(): string[] {
     if (this.memoryContextManager) {
       return Array.from(this.memoryContextManager.getLoadedPaths());
     }

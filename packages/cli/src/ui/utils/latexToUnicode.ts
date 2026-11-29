@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * Converts common LaTeX-style syntax in model output into terminal-friendly
  * Unicode (and lightweight markdown where appropriate).
  *

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import * as path from 'node:path';
 import { Storage } from '../config/storage.js';
 import { resolveToRealPath } from '../utils/paths.js';
@@ -13,7 +7,7 @@ export const PROJECT_MEMORY_INDEX_FILENAME = 'MEMORY.md';
 
 // This variable will hold the currently configured filenames for M31A.md context files.
 // It defaults to DEFAULT_CONTEXT_FILENAME but can be extended by setM31aMdFilename.
-let currentGeminiMdFilename: string | string[] = DEFAULT_CONTEXT_FILENAME;
+let currentM31aMdFilename: string | string[] = DEFAULT_CONTEXT_FILENAME;
 
 /**
  * Adds one or more filenames to the current context filenames.
@@ -42,9 +36,9 @@ export function setM31aMdFilename(newFilename: string | string[]): void {
 
   const result = Array.from(next);
   if (result.length > 1) {
-    currentGeminiMdFilename = result;
+    currentM31aMdFilename = result;
   } else if (result.length === 1) {
-    currentGeminiMdFilename = result[0];
+    currentM31aMdFilename = result[0];
   }
 }
 
@@ -65,26 +59,26 @@ export function resetM31aMdFilename(
   );
 
   if (cleaned.length === 0) {
-    currentGeminiMdFilename = DEFAULT_CONTEXT_FILENAME;
+    currentM31aMdFilename = DEFAULT_CONTEXT_FILENAME;
   } else if (cleaned.length === 1) {
-    currentGeminiMdFilename = cleaned[0];
+    currentM31aMdFilename = cleaned[0];
   } else {
-    currentGeminiMdFilename = cleaned;
+    currentM31aMdFilename = cleaned;
   }
 }
 
 export function getCurrentM31aMdFilename(): string {
-  if (Array.isArray(currentGeminiMdFilename)) {
-    return currentGeminiMdFilename[0];
+  if (Array.isArray(currentM31aMdFilename)) {
+    return currentM31aMdFilename[0];
   }
-  return currentGeminiMdFilename;
+  return currentM31aMdFilename;
 }
 
 export function getAllM31aMdFilenames(): string[] {
-  if (Array.isArray(currentGeminiMdFilename)) {
-    return currentGeminiMdFilename;
+  if (Array.isArray(currentM31aMdFilename)) {
+    return currentM31aMdFilename;
   }
-  return [currentGeminiMdFilename];
+  return [currentM31aMdFilename];
 }
 
 export function getGlobalMemoryFilePath(): string {

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import {
   AuthType,
   IdeClient,
@@ -76,6 +70,6 @@ export async function initializeApp(
     authError,
     themeError,
     shouldOpenAuthDialog,
-    m31aMdFileCount: config.getGeminiMdFileCount(),
+    m31aMdFileCount: config.getM31aMdFileCount(),
   };
 }

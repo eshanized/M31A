@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { renderWithProviders } from '../../../test-utils/render.js';
 import { HintMessage } from './HintMessage.js';
 import { describe, it, expect, vi } from 'vitest';

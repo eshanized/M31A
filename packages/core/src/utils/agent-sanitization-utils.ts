@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * Sensitive key patterns used for redaction.
  */
 export const SENSITIVE_KEY_PATTERNS = [

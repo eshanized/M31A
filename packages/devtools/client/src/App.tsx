@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useDevToolsData, type ConsoleLog, type NetworkLog } from './hooks';
 import { M31aLogo } from './M31aLogo';

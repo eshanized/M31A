@@ -1,8 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
 import { describe, it, expect } from 'vitest';
 import { ContextEnvironmentImpl } from './environment.js';
 import { ContextTracer } from '../tracer.js';

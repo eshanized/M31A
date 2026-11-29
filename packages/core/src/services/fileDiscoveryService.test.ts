@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'node:fs/promises';
 import nodeFs from 'node:fs';
@@ -718,14 +712,14 @@ describe('FileDiscoveryService', () => {
 
       const service = new FileDiscoveryService(projectRoot);
 
-      const onlyGemini = await service.getIgnoredPaths({
+      const onlyM31a = await service.getIgnoredPaths({
         respectGitIgnore: false,
         respectM31aIgnore: true,
       });
-      expect(onlyGemini).toContain(
+      expect(onlyM31a).toContain(
         path.join(projectRoot, 'ignored-by-gemini.txt'),
       );
-      expect(onlyGemini).not.toContain(
+      expect(onlyM31a).not.toContain(
         path.join(projectRoot, 'ignored-by-git.txt'),
       );
 

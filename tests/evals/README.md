@@ -19,7 +19,7 @@ the model decide to write to disk when asked to save code?").
 
 They are also distinct from broad **industry benchmarks** (like SWE-bench).
 While benchmarks measure general capabilities across complex challenges, our
-behavioral evals focus on specific, granular behaviors relevant to the Gemini
+behavioral evals focus on specific, granular behaviors relevant to the M31A
 CLI's features.
 
 ### Key Characteristics
@@ -79,8 +79,8 @@ real-world usage while remaining small and maintainable.
 
 ## Creating an Evaluation
 
-Evaluations are located in the `evals` directory. Each evaluation is a Vitest
-test file that uses the `evalTest` function from `evals/test-helper.ts`.
+Evaluations are located in the `tests/evals` directory. Each evaluation is a Vitest
+test file that uses the `evalTest` function from `tests/evals/test-helper.ts`.
 
 ### `evalTest`
 
@@ -116,7 +116,7 @@ policy.** A subset that prove to be highly stable over time may be promoted to
 - `assert`: An async function that takes the test rig and the result of the run
   and asserts that the result is correct.
 - `log`: An optional boolean that, if set to `true`, will log the tool calls to
-  a file in the `evals/logs` directory.
+  a file in the `tests/evals/logs` directory.
 
 ### Example
 
@@ -171,11 +171,11 @@ quality of an eval test. Each run of it executes a test 3 times in a row, for
 each supported model. The result is then scored 0%, 33%, 66%, or 100%
 respectively, to indicate how many of the individual executions passed.
 
-Googlers can schedule a manual run against their branch by clicking the link
+Maintainers can schedule a manual run against their branch by clicking the link
 above.
 
-Tests should score at least 66% with key models including Gemini 3.1 pro, Gemini
-3.0 pro, and Gemini 3 flash prior to check in and they must pass 100% of the
+Tests should score at least 66% with key models including NVIDIA NIM nemotron, M31A
+3.0 pro, and NVIDIA NIM nemotron-flash prior to check in and they must pass 100% of the
 time before they are promoted.
 
 ## Test promotion process
@@ -226,17 +226,17 @@ pushing:
 
 ```bash
 # Run the full regression loop for a specific model
-MODEL_LIST=gemini-3-flash-preview node scripts/run_eval_regression.js
+MODEL_LIST=nvidia/nemotron-3-ultra-550b-a55b node scripts/run_eval_regression.js
 ```
 
 To debug a specific failing test with the same logic used in CI:
 
 ```bash
 # 1. Get the Vitest pattern for trustworthy tests
-OUTPUT=$(node scripts/get_trustworthy_evals.js "gemini-3-flash-preview")
+OUTPUT=$(node scripts/get_trustworthy_evals.js "nvidia/nemotron-3-ultra-550b-a55b")
 
 # 2. Run the regression logic for those tests
-node scripts/run_regression_check.js "gemini-3-flash-preview" "$OUTPUT"
+node scripts/run_regression_check.js "nvidia/nemotron-3-ultra-550b-a55b" "$OUTPUT"
 ```
 
 ### The Regression Quality Bar
@@ -278,7 +278,7 @@ will automate the following process:
 
 1.  **Investigate**: Fetch the latest results from the nightly workflow using
     the `gh` CLI, identify the failing test, and review test trajectory logs in
-    `evals/logs`.
+    `tests/evals/logs`.
 2.  **Fix**: Suggest and apply targeted fixes to the prompt or tool definitions.
     It prioritizes minimal changes to `prompt.ts` and tool instructions,
     avoiding changing the test itself unless necessary.
@@ -294,7 +294,7 @@ setting the `M31A_DEBUG_LOG_FILE` environment variable.
 It's highly recommended to manually review and/or ask the agent to iterate on
 any prompt changes, even if they pass all evals. The prompt should prefer
 positive traits ('do X') and resort to negative traits ('do not do X') only when
-unable to accomplish the goal with positive traits. Gemini is quite good at
+unable to accomplish the goal with positive traits. M31A is quite good at
 instrospecting on its prompt when asked the right questions.
 
 ## Promoting evaluations

@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * @fileoverview RemoteSubagentProtocol — wraps A2A remote agent streaming
  * behind the AgentProtocol interface.
  *

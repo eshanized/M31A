@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { stat } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';

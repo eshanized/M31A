@@ -1,12 +1,6 @@
 ﻿#!/usr/bin/env tsx
 
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * @fileoverview CLI entry point to summarize eval report.json files.
  *
  * Scans a directory for report.json files, groups them by model name,
@@ -51,7 +45,7 @@ async function main() {
   const reportsDirArg = args.find((a) => !a.startsWith('--'));
   const reportsDir = reportsDirArg
     ? path.resolve(reportsDirArg)
-    : path.join(resolvedRoot, 'evals', 'logs');
+    : path.join(resolvedRoot, 'tests', 'evals', 'logs');
 
   if (!fs.existsSync(reportsDir)) {
     console.error(`Error: Reports directory does not exist: ${reportsDir}`);

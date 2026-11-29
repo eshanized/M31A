@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { useState, useEffect } from 'react';
 import { ApprovalMode, type Config, getAdminErrorMessage } from '@m31a/core';
 import { useKeypress } from './useKeypress.js';

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type React from 'react';
 import { Box, Text } from 'ink';
 import { theme } from '../semantic-colors.js';
@@ -14,7 +8,7 @@ interface TipsProps {
 }
 
 export const Tips: React.FC<TipsProps> = ({ config }) => {
-  const m31aMdFileCount = config.getGeminiMdFileCount();
+  const m31aMdFileCount = config.getM31aMdFileCount();
 
   return (
     <Box flexDirection="column" marginTop={1}>

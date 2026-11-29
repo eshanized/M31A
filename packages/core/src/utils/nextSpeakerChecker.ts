@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { Content } from '@m31a/genai';
 import type { BaseLlmClient } from '../core/baseLlmClient.js';
 import type { M31aChat } from '../core/m31aChat.js';
@@ -133,7 +127,7 @@ export async function checkNextSpeaker(
     return null;
   } catch (error) {
     debugLogger.warn(
-      'Failed to talk to Gemini endpoint when seeing if conversation should continue.',
+      'Failed to talk to M31A endpoint when seeing if conversation should continue.',
       error,
     );
     return null;

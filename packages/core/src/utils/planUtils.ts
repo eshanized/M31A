@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import path from 'node:path';
 import { isEmpty, fileExists } from './fileUtils.js';
 import { isSubpath, resolveToRealPath } from './paths.js';

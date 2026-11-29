@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * @fileoverview Tool for visual identification via a single model call.
  *
  * The semantic browser agent uses this tool when it needs to identify

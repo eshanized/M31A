@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { CommandModule } from 'yargs';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -17,14 +11,14 @@ interface MigrateArgs {
 }
 
 /**
- * Mapping from Claude Code event names to Gemini event names
+ * Mapping from Claude Code event names to M31A event names
  */
 const EVENT_MAPPING: Record<string, string> = {
   PreToolUse: 'BeforeTool',
   PostToolUse: 'AfterTool',
   UserPromptSubmit: 'BeforeAgent',
   Stop: 'AfterAgent',
-  SubagentStop: 'AfterAgent', // Gemini doesn't have sub-agents, map to AfterAgent
+  SubagentStop: 'AfterAgent', // M31A doesn't have sub-agents, map to AfterAgent
   SubAgentStop: 'AfterAgent', // Fallback for alternate casing
   SessionStart: 'SessionStart',
   SessionEnd: 'SessionEnd',
@@ -33,7 +27,7 @@ const EVENT_MAPPING: Record<string, string> = {
 };
 
 /**
- * Mapping from Claude Code tool names to Gemini tool names
+ * Mapping from Claude Code tool names to M31A tool names
  */
 const TOOL_NAME_MAPPING: Record<string, string> = {
   Edit: 'replace',
@@ -46,17 +40,17 @@ const TOOL_NAME_MAPPING: Record<string, string> = {
 };
 
 /**
- * Transform a matcher regex to update tool names from Claude to Gemini
+ * Transform a matcher regex to update tool names from Claude to M31A
  */
 function transformMatcher(matcher: string | undefined): string | undefined {
   if (!matcher) return matcher;
 
   let transformed = matcher;
-  for (const [claudeName, geminiName] of Object.entries(TOOL_NAME_MAPPING)) {
+  for (const [claudeName, m31aName] of Object.entries(TOOL_NAME_MAPPING)) {
     // Replace exact matches and matches within regex alternations
     transformed = transformed.replace(
       new RegExp(`\\b${claudeName}\\b`, 'g'),
-      geminiName,
+      m31aName,
     );
   }
 
@@ -67,7 +61,7 @@ const MS_PER_SECOND = 1000;
 const MAX_TIMEOUT_MS = 2147483647; // Max 32-bit signed integer for Node.js setTimeout
 
 /**
- * Migrate a Claude Code hook configuration to Gemini format
+ * Migrate a Claude Code hook configuration to M31A format
  */
 function migrateClaudeHook(claudeHook: unknown): unknown {
   if (!claudeHook || typeof claudeHook !== 'object') {
@@ -97,7 +91,7 @@ function migrateClaudeHook(claudeHook: unknown): unknown {
     migrated['type'] = 'command';
   }
 
-  // Map timeout field (Claude uses seconds, Gemini uses milliseconds)
+  // Map timeout field (Claude uses seconds, M31A uses milliseconds)
   const timeout = hook['timeout'];
   if (typeof timeout === 'number' && Number.isFinite(timeout) && timeout > 0) {
     const ms = Math.round(timeout * MS_PER_SECOND);
@@ -110,7 +104,7 @@ function migrateClaudeHook(claudeHook: unknown): unknown {
 }
 
 /**
- * Migrate Claude Code hooks configuration to Gemini format
+ * Migrate Claude Code hooks configuration to M31A format
  */
 function migrateClaudeHooks(claudeConfig: unknown): Record<string, unknown> {
   if (!claudeConfig || typeof claudeConfig !== 'object') {
@@ -119,7 +113,7 @@ function migrateClaudeHooks(claudeConfig: unknown): Record<string, unknown> {
 
   // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
   const config = claudeConfig as Record<string, unknown>;
-  const geminiHooks: Record<string, unknown[]> = {};
+  const m31aHooks: Record<string, unknown[]> = {};
 
   // Check if there's a hooks section
   // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
@@ -130,7 +124,7 @@ function migrateClaudeHooks(claudeConfig: unknown): Record<string, unknown> {
 
   for (const [eventName, eventConfig] of Object.entries(hooksSection)) {
     // Map event name
-    const geminiEventName = EVENT_MAPPING[eventName] || eventName;
+    const m31aEventName = EVENT_MAPPING[eventName] || eventName;
 
     if (!Array.isArray(eventConfig)) {
       continue;
@@ -168,13 +162,13 @@ function migrateClaudeHooks(claudeConfig: unknown): Record<string, unknown> {
       return migratedDef;
     });
 
-    geminiHooks[geminiEventName] = [
-      ...(geminiHooks[geminiEventName] || []),
+    m31aHooks[m31aEventName] = [
+      ...(m31aHooks[m31aEventName] || []),
       ...migratedDefinitions,
     ];
   }
 
-  return geminiHooks;
+  return m31aHooks;
 }
 
 /**
@@ -245,7 +239,7 @@ export async function handleMigrateFromClaude() {
     `Migrating ${Object.keys(migratedHooks).length} hook event(s)...`,
   );
 
-  // Load current Gemini settings
+  // Load current M31A settings
   const settings = loadSettings(workingDir);
 
   // Merge migrated hooks with existing hooks

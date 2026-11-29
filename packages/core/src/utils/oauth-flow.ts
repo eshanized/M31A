@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * Shared OAuth 2.0 Authorization Code flow primitives with PKCE support.
  *
  * These utilities are protocol-agnostic and can be used by both MCP OAuth

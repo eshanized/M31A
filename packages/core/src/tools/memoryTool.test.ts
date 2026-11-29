@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   DEFAULT_CONTEXT_FILENAME,
@@ -18,7 +12,7 @@ describe('memoryTool filename helpers', () => {
   });
 
   describe('setM31aMdFilename', () => {
-    it('appends to currentGeminiMdFilename when a valid new name is provided', () => {
+    it('appends to currentM31aMdFilename when a valid new name is provided', () => {
       const newName = 'CUSTOM_CONTEXT.md';
       setM31aMdFilename(newName);
       expect(getAllM31aMdFilenames()).toEqual([
@@ -27,7 +21,7 @@ describe('memoryTool filename helpers', () => {
       ]);
     });
 
-    it('does not update currentGeminiMdFilename if the new name is empty or whitespace', () => {
+    it('does not update currentM31aMdFilename if the new name is empty or whitespace', () => {
       const initialNames = getAllM31aMdFilenames();
       setM31aMdFilename('  ');
       expect(getAllM31aMdFilenames()).toEqual(initialNames);

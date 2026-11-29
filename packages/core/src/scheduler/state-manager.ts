@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import {
   CoreToolCallStatus,
   ROOT_SCHEDULER_ID,
@@ -458,7 +452,7 @@ export class SchedulerStateManager {
     const startTime = 'startTime' in call ? call.startTime : undefined;
 
     // TODO: Refactor this tool-specific logic into the confirmation details payload.
-    // See: https://github.com/m31a/M31A/issues/16716
+    // See: https://github.com/eshanized/M31A/issues/16716
     let resultDisplay: ToolResultDisplay | undefined = undefined;
     if (this.isWaitingToolCall(call)) {
       const details = call.confirmationDetails;

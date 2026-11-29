@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect } from 'vitest';
 import { colorizeCode } from './CodeColorizer.js';
 import { renderWithProviders } from '../../test-utils/render.js';

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import stripJsonComments from 'strip-json-comments';
@@ -44,26 +38,26 @@ export class FolderTrustDiscoveryService {
       discoveryErrors: [],
     };
 
-    const geminiDir = path.join(workspaceDir, M31A_DIR);
-    if (!(await this.exists(geminiDir))) {
+    const m31aDir = path.join(workspaceDir, M31A_DIR);
+    if (!(await this.exists(m31aDir))) {
       return results;
     }
 
     await Promise.all([
-      this.discoverCommands(geminiDir, results),
-      this.discoverSkills(geminiDir, results),
-      this.discoverAgents(geminiDir, results),
-      this.discoverSettings(geminiDir, results),
+      this.discoverCommands(m31aDir, results),
+      this.discoverSkills(m31aDir, results),
+      this.discoverAgents(m31aDir, results),
+      this.discoverSettings(m31aDir, results),
     ]);
 
     return results;
   }
 
   private static async discoverCommands(
-    geminiDir: string,
+    m31aDir: string,
     results: FolderDiscoveryResults,
   ) {
-    const commandsDir = path.join(geminiDir, 'commands');
+    const commandsDir = path.join(m31aDir, 'commands');
     if (await this.exists(commandsDir)) {
       try {
         const files = await fs.readdir(commandsDir, { recursive: true });
@@ -79,10 +73,10 @@ export class FolderTrustDiscoveryService {
   }
 
   private static async discoverSkills(
-    geminiDir: string,
+    m31aDir: string,
     results: FolderDiscoveryResults,
   ) {
-    const skillsDir = path.join(geminiDir, 'skills');
+    const skillsDir = path.join(m31aDir, 'skills');
     if (await this.exists(skillsDir)) {
       try {
         const entries = await fs.readdir(skillsDir, { withFileTypes: true });
@@ -103,10 +97,10 @@ export class FolderTrustDiscoveryService {
   }
 
   private static async discoverAgents(
-    geminiDir: string,
+    m31aDir: string,
     results: FolderDiscoveryResults,
   ) {
-    const agentsDir = path.join(geminiDir, 'agents');
+    const agentsDir = path.join(m31aDir, 'agents');
     if (await this.exists(agentsDir)) {
       try {
         const entries = await fs.readdir(agentsDir, { withFileTypes: true });
@@ -131,10 +125,10 @@ export class FolderTrustDiscoveryService {
   }
 
   private static async discoverSettings(
-    geminiDir: string,
+    m31aDir: string,
     results: FolderDiscoveryResults,
   ) {
-    const settingsPath = path.join(geminiDir, 'settings.json');
+    const settingsPath = path.join(m31aDir, 'settings.json');
     if (!(await this.exists(settingsPath))) return;
 
     try {

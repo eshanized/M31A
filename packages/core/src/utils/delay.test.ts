@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { delay } from './delay.js';
 

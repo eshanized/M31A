@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { GenerateContentConfig } from '@m31a/genai';
 import type { Config } from '../config/config.js';
 import type {
@@ -25,7 +19,7 @@ import {
   DEFAULT_M31A_MODEL,
   M31A_MODEL_ALIAS_FLASH_LITE,
   isAutoModel,
-  isGemini3Model,
+  isM31a3Model,
   resolveModel,
 } from '../config/models.js';
 import { normalizeModelId } from '../utils/modelUtils.js';
@@ -53,7 +47,7 @@ export function resolvePolicyChain(
   let chain: ModelPolicyChain | undefined;
 
   // Capture the original family intent before any normalization or early downgrade.
-  const isOriginallyGemini3 = isGemini3Model(modelFromConfig, config);
+  const isOriginallyM31a3 = isM31a3Model(modelFromConfig, config);
 
   const resolvedModel = normalizeModelId(resolveModel(modelFromConfig, config));
   const isAutoPreferred = normalizedPreferredModel
@@ -61,10 +55,10 @@ export function resolvePolicyChain(
     : false;
   const isAutoConfigured = isAutoModel(configuredModel, config);
 
-  // We always wrap around for Gemini 3 chains to ensure maximum availability
+  // We always wrap around for M31A 3 chains to ensure maximum availability
   // between models in the same family (e.g. fallback to Pro if Flash is exhausted).
   const effectiveWrapsAround =
-    wrapsAround || isAutoPreferred || isAutoConfigured || isOriginallyGemini3;
+    wrapsAround || isAutoPreferred || isAutoConfigured || isOriginallyM31a3;
 
   const isFlashLiteRequest =
     modelFromConfig === M31A_MODEL_ALIAS_FLASH_LITE ||
@@ -75,7 +69,7 @@ export function resolvePolicyChain(
   if (config.getExperimentalDynamicModelConfiguration?.() === true) {
     if (isFlashLiteRequest) {
       chain = config.modelConfigService.resolveChain('lite', {});
-    } else if (isOriginallyGemini3 || isAutoPreferred || isAutoConfigured) {
+    } else if (isOriginallyM31a3 || isAutoPreferred || isAutoConfigured) {
       // 1. Try to find a chain specifically for the current configured alias
       if (
         isAutoConfigured &&
@@ -103,7 +97,7 @@ export function resolvePolicyChain(
 
     if (isFlashLiteRequest) {
       chain = getFlashLitePolicyChain();
-    } else if (isOriginallyGemini3 || isAutoPreferred || isAutoConfigured) {
+    } else if (isOriginallyM31a3 || isAutoPreferred || isAutoConfigured) {
       const isAutoSelection = isAutoPreferred || isAutoConfigured;
       chain = getModelPolicyChain({
         isAutoSelection,

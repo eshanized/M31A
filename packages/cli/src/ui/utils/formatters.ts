@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { REFERENCE_CONTENT_START, REFERENCE_CONTENT_END } from '@m31a/core';
 
 export const formatBytes = (bytes: number): string => {

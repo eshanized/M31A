@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import {
   type PolicyRule,
   PolicyDecision,
@@ -498,7 +492,7 @@ export async function loadPoliciesFromToml(
                   // to support underscores in server aliases natively. Leaving
                   // mcpName and toolName separate here and relying on metadata
                   // during policy evaluation will avoid underscore splitting bugs.
-                  // See: https://github.com/m31a/M31A/issues/21727
+                  // See: https://github.com/eshanized/M31A/issues/21727
                   effectiveToolName = formatMcpToolName(
                     mcpName,
                     effectiveToolName,

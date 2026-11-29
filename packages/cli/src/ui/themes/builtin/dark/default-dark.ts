@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { darkTheme, Theme } from '../../theme.js';
 
 export const DefaultDark: Theme = new Theme(

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { openDiff, type EditorType } from '../utils/editor.js';
 import os from 'node:os';
 import path from 'node:path';

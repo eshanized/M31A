@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * Host-side half of the sandbox IDE bridge.
  *
  * The IDE companion extension listens on the host loopback interface and

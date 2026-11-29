@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect } from 'vitest';
 import { parseAndFormatApiError } from './errorParsing.js';
 import { DEFAULT_M31A_FLASH_MODEL } from '../config/models.js';
@@ -75,7 +69,7 @@ describe('parseAndFormatApiError', () => {
       error: {
         code: 429,
         message:
-          "Gemini 2.5 Pro Preview doesn't have a free quota tier. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits.",
+          "NVIDIA NIM nemotron-pro Preview doesn't have a free quota tier. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits.",
         status: 'RESOURCE_EXHAUSTED',
       },
     });
@@ -92,7 +86,7 @@ describe('parseAndFormatApiError', () => {
       errorMessage,
       AuthType.USE_NVIDIA_NIM,
     );
-    expect(result).toContain('Gemini 2.5 Pro Preview');
+    expect(result).toContain('NVIDIA NIM nemotron-pro Preview');
     expect(result).toContain(nimRateLimitMessage);
   });
 

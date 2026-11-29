@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { type ColorsTheme, Theme } from '../../theme.js';
 
 // M31A signature obsidian & violet palette aligned with M31A.svg

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { GetInternalDocsTool } from './get-internal-docs.js';
 import { ToolErrorType } from './tool-error.js';

@@ -1,12 +1,6 @@
 #!/usr/bin/env node
 
 /**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * Script for commenting on the original PR after patch creation (step 1).
  * Handles parsing create-patch-pr.js output and creating appropriate feedback.
  */

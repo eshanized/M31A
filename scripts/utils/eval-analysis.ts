@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import path from 'node:path';
 import * as ts from 'typescript';
 import { ALL_BUILTIN_TOOL_NAMES, isValidToolName } from '@m31a/core';

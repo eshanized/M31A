@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { renderWithProviders } from '../../test-utils/render.js';
 import { createMockSettings } from '../../test-utils/settings.js';
 import { makeFakeConfig, CoreToolCallStatus } from '@m31a/core';
@@ -528,8 +522,8 @@ describe('MainContent', () => {
     const uiState = {
       ...defaultMockUiState,
       history: [
-        { id: 1, type: 'gemini', text: 'Gemini message 1\n'.repeat(10) },
-        { id: 2, type: 'gemini', text: 'Gemini message 2\n'.repeat(10) },
+        { id: 1, type: 'gemini', text: 'M31A message 1\n'.repeat(10) },
+        { id: 2, type: 'gemini', text: 'M31A message 2\n'.repeat(10) },
       ],
       constrainHeight: true,
       staticAreaMaxItemHeight: 5,
@@ -552,7 +546,7 @@ describe('MainContent', () => {
       ...defaultMockUiState,
       history: [
         { id: 1, type: 'user', text: 'User message' },
-        { id: 2, type: 'gemini', text: 'Gemini response\n'.repeat(10) },
+        { id: 2, type: 'gemini', text: 'M31A response\n'.repeat(10) },
       ],
       constrainHeight: true,
       staticAreaMaxItemHeight: 5,

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { useEffect } from 'react';
 import { type Config } from '@m31a/core';
 import { loadTrustedFolders } from '../../config/trustedFolders.js';

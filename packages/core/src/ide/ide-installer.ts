@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import * as child_process from 'node:child_process';
 import * as process from 'node:process';
 import * as path from 'node:path';

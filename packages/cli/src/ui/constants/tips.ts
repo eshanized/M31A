@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 export const INFORMATIVE_TIPS = [
   //Settings tips start here
   'Set your preferred editor for opening files (/settings)…',

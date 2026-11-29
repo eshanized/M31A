@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { ModelAvailabilityService } from './modelAvailabilityService.js';
 
@@ -171,41 +165,41 @@ describe('ModelAvailabilityService', () => {
 
   describe('prefix normalization', () => {
     it('treats prefixed and non-prefixed models as identical when marking terminal', () => {
-      service.markTerminal('models/gemini-3.1-pro-preview', 'quota');
+      service.markTerminal('models/nvidia/nemotron-3-ultra-550b-a55b', 'quota');
 
       // Checking the non-prefixed version should show it as unavailable
-      expect(service.snapshot('gemini-3.1-pro-preview')).toEqual({
+      expect(service.snapshot('nvidia/nemotron-3-ultra-550b-a55b')).toEqual({
         available: false,
         reason: 'quota',
       });
 
       // Checking the prefixed version should also show it as unavailable
-      expect(service.snapshot('models/gemini-3.1-pro-preview')).toEqual({
+      expect(service.snapshot('models/nvidia/nemotron-3-ultra-550b-a55b')).toEqual({
         available: false,
         reason: 'quota',
       });
     });
 
     it('treats prefixed and non-prefixed models as identical when selecting', () => {
-      service.markTerminal('gemini-3-flash-preview', 'quota');
+      service.markTerminal('nvidia/nemotron-3-ultra-550b-a55b', 'quota');
 
       // Attempting to select the prefixed version should skip it because the base is exhausted
       const result = service.selectFirstAvailable([
-        'models/gemini-3-flash-preview',
-        'gemini-3.1-pro-preview',
+        'models/nvidia/nemotron-3-ultra-550b-a55b',
+        'nvidia/nemotron-3-ultra-550b-a55b',
       ]);
 
-      expect(result.selectedModel).toBe('gemini-3.1-pro-preview');
+      expect(result.selectedModel).toBe('nvidia/nemotron-3-ultra-550b-a55b');
       expect(result.skipped).toEqual([
-        { model: 'gemini-3-flash-preview', reason: 'quota' },
+        { model: 'nvidia/nemotron-3-ultra-550b-a55b', reason: 'quota' },
       ]);
     });
 
     it('treats prefixed and non-prefixed models as identical when marking healthy', () => {
-      service.markTerminal('gemini-3-flash-preview', 'quota');
-      service.markHealthy('models/gemini-3-flash-preview');
+      service.markTerminal('nvidia/nemotron-3-ultra-550b-a55b', 'quota');
+      service.markHealthy('models/nvidia/nemotron-3-ultra-550b-a55b');
 
-      expect(service.snapshot('gemini-3-flash-preview')).toEqual({
+      expect(service.snapshot('nvidia/nemotron-3-ultra-550b-a55b')).toEqual({
         available: true,
       });
     });

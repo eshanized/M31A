@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   classifyStructuredApiError,
@@ -86,14 +80,14 @@ describe('classifyStructuredApiError', () => {
     const apiError: StructuredApiError = {
       code: 503,
       message:
-        'No capacity available for model gemini-3.1-pro-preview on the server',
+        'No capacity available for model nvidia/nemotron-3-ultra-550b-a55b on the server',
       details: [
         {
           '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
           reason: 'MODEL_CAPACITY_EXHAUSTED',
           domain: 'cloudcode-pa.googleapis.com',
           metadata: {
-            model: 'gemini-3.1-pro-preview',
+            model: 'nvidia/nemotron-3-ultra-550b-a55b',
           },
         },
         {
@@ -163,13 +157,13 @@ describe('classifyStructuredApiError', () => {
     const apiError: StructuredApiError = {
       code: 429,
       message:
-        'No capacity available for model gemini-3.1-pro-preview on the server',
+        'No capacity available for model nvidia/nemotron-3-ultra-550b-a55b on the server',
       details: [
         {
           '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
           reason: 'MODEL_CAPACITY_EXHAUSTED',
           domain: 'cloudcode-pa.googleapis.com',
-          metadata: { model: 'gemini-3.1-pro-preview' },
+          metadata: { model: 'nvidia/nemotron-3-ultra-550b-a55b' },
         },
       ],
     };
@@ -200,13 +194,13 @@ describe('classifyStructuredApiError', () => {
     const apiError: StructuredApiError = {
       code: 429,
       message:
-        'No capacity available for model gemini-3.1-pro-preview on the server',
+        'No capacity available for model nvidia/nemotron-3-ultra-550b-a55b on the server',
       details: [
         {
           '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
           reason: 'MODEL_CAPACITY_EXHAUSTED',
           domain: 'other.googleapis.com',
-          metadata: { model: 'gemini-3.1-pro-preview' },
+          metadata: { model: 'nvidia/nemotron-3-ultra-550b-a55b' },
         },
       ],
     };
@@ -219,13 +213,13 @@ describe('classifyStructuredApiError', () => {
     const apiError: StructuredApiError = {
       code: 429,
       message:
-        'No capacity available for model gemini-3.1-pro-preview on the server',
+        'No capacity available for model nvidia/nemotron-3-ultra-550b-a55b on the server',
       details: [
         {
           '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
           reason: 'MODEL_CAPACITY_EXCEEDED',
           domain: 'cloudcode-pa.googleapis.com',
-          metadata: { model: 'gemini-3.1-pro-preview' },
+          metadata: { model: 'nvidia/nemotron-3-ultra-550b-a55b' },
         },
       ],
     };
@@ -390,7 +384,7 @@ describe('classifyStructuredApiError', () => {
           '@type': 'type.googleapis.com/google.rpc.Help',
           links: [
             {
-              description: 'Learn more about Gemini API quotas',
+              description: 'Learn more about M31A API quotas',
               url: 'https://ai.google.dev/gemini-api/docs/rate-limits',
             },
           ],
@@ -921,7 +915,7 @@ describe('classifyStructuredApiError', () => {
           domain: 'cloudcode-pa.googleapis.com,',
           metadata: {
             uiMessage: 'true',
-            model: 'gemini-3-flash-preview',
+            model: 'nvidia/nemotron-3-ultra-550b-a55b',
           },
         },
         {

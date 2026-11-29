@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import {
   createUserContent,
   type GenerateContentConfig,
@@ -20,8 +14,8 @@ import {
 import {
   CompressionStatus,
   Turn,
-  GeminiEventType,
-  type ServerGeminiStreamEvent,
+  M31aEventType,
+  type ServerM31aStreamEvent,
   type ChatCompressionInfo,
 } from './turn.js';
 import type { Config } from '../config/config.js';
@@ -87,11 +81,11 @@ const MAX_TURNS = 100;
 
 type BeforeAgentHookReturn =
   | {
-      type: GeminiEventType.AgentExecutionStopped;
+      type: M31aEventType.AgentExecutionStopped;
       value: { reason: string; systemMessage?: string };
     }
   | {
-      type: GeminiEventType.AgentExecutionBlocked;
+      type: M31aEventType.AgentExecutionBlocked;
       value: { reason: string; systemMessage?: string };
     }
   | { additionalContext: string | undefined }
@@ -201,7 +195,7 @@ export class M31aClient {
 
     if (hookOutput?.shouldStopExecution()) {
       return {
-        type: GeminiEventType.AgentExecutionStopped,
+        type: M31aEventType.AgentExecutionStopped,
         value: {
           reason: hookOutput.getEffectiveReason(),
           systemMessage: hookOutput.systemMessage,
@@ -211,7 +205,7 @@ export class M31aClient {
 
     if (hookOutput?.isBlockingDecision()) {
       return {
-        type: GeminiEventType.AgentExecutionBlocked,
+        type: M31aEventType.AgentExecutionBlocked,
         value: {
           reason: hookOutput.getEffectiveReason(),
           systemMessage: hookOutput.systemMessage,
@@ -456,7 +450,7 @@ export class M31aClient {
     } catch (error) {
       await reportError(
         error,
-        'Error initializing Gemini chat session.',
+        'Error initializing M31A chat session.',
         [...history],
         'startChat',
       );
@@ -648,7 +642,7 @@ export class M31aClient {
     prompt_id: string,
     boundedTurns: number,
     displayContent?: PartListUnion,
-  ): AsyncGenerator<ServerGeminiStreamEvent, Turn> {
+  ): AsyncGenerator<ServerM31aStreamEvent, Turn> {
     // Re-initialize turn (it was empty before if in loop, or new instance)
     let turn = new Turn(this.getChat(), prompt_id);
 
@@ -657,7 +651,7 @@ export class M31aClient {
       this.config.getMaxSessionTurns() > 0 &&
       this.sessionTurnCount > this.config.getMaxSessionTurns()
     ) {
-      yield { type: GeminiEventType.MaxSessionTurns };
+      yield { type: M31aEventType.MaxSessionTurns };
       return turn;
     }
 
@@ -723,7 +717,7 @@ export class M31aClient {
       const compressed = await this.tryCompressChat(prompt_id, false, signal);
 
       if (compressed.compressionStatus === CompressionStatus.COMPRESSED) {
-        yield { type: GeminiEventType.ChatCompressed, value: compressed };
+        yield { type: M31aEventType.ChatCompressed, value: compressed };
       }
     }
 
@@ -746,14 +740,14 @@ export class M31aClient {
 
     if (estimatedRequestTokenCount > remainingTokenCount) {
       yield {
-        type: GeminiEventType.ContextWindowWillOverflow,
+        type: M31aEventType.ContextWindowWillOverflow,
         value: { estimatedRequestTokenCount, remainingTokenCount },
       };
       return turn;
     }
 
     // Prevent context updates from being sent while a tool call is
-    // waiting for a response. The Gemini API requires that a functionResponse
+    // waiting for a response. The M31A API requires that a functionResponse
     // part from the user immediately follows a functionCall part from the model
     // in the conversation history . The IDE context is not discarded; it will
     // be included in the next regular message sent to the model.
@@ -784,11 +778,11 @@ export class M31aClient {
 
     const loopResult = await this.loopDetector.turnStarted(signal);
     if (loopResult.count > 1) {
-      yield { type: GeminiEventType.LoopDetected };
+      yield { type: M31aEventType.LoopDetected };
       return turn;
     } else if (loopResult.count === 1) {
       if (boundedTurns <= 1) {
-        yield { type: GeminiEventType.MaxSessionTurns };
+        yield { type: M31aEventType.MaxSessionTurns };
         return turn;
       }
       return yield* this._recoverFromLoop(
@@ -832,7 +826,7 @@ export class M31aClient {
     modelConfigKey.model = finalModel;
 
     if (!signal.aborted && !this.currentSequenceModel) {
-      yield { type: GeminiEventType.ModelInfo, value: modelToUse };
+      yield { type: M31aEventType.ModelInfo, value: modelToUse };
     }
     this.currentSequenceModel = modelToUse;
 
@@ -851,12 +845,12 @@ export class M31aClient {
     for await (const event of resultStream) {
       const loopResult = this.loopDetector.addAndCheck(event);
       if (loopResult.count > 1) {
-        yield { type: GeminiEventType.LoopDetected };
+        yield { type: M31aEventType.LoopDetected };
         loopDetectedAbort = true;
         break;
       } else if (loopResult.count === 1) {
         if (boundedTurns <= 1) {
-          yield { type: GeminiEventType.MaxSessionTurns };
+          yield { type: M31aEventType.MaxSessionTurns };
           loopDetectedAbort = true;
           break;
         }
@@ -865,7 +859,7 @@ export class M31aClient {
       }
       yield event;
 
-      if (event.type === GeminiEventType.Finished && this.contextManager) {
+      if (event.type === M31aEventType.Finished && this.contextManager) {
         const usageMetadata = event.value.usageMetadata;
         if (usageMetadata && usageMetadata.promptTokenCount !== undefined) {
           this.contextManager.getEnvironment().eventBus.emitTokenGroundTruth({
@@ -875,7 +869,7 @@ export class M31aClient {
         }
       }
       this.updateTelemetryTokenCount();
-      if (event.type === GeminiEventType.Error) {
+      if (event.type === M31aEventType.Error) {
         isError = true;
       }
     }
@@ -953,7 +947,7 @@ export class M31aClient {
     turns: number = MAX_TURNS,
     displayContent?: PartListUnion,
     stopHookActive: boolean = false,
-  ): AsyncGenerator<ServerGeminiStreamEvent, Turn> {
+  ): AsyncGenerator<ServerM31aStreamEvent, Turn> {
     this.config.resetTurn();
 
     const hooksEnabled = this.config.getEnableHooks();
@@ -971,7 +965,7 @@ export class M31aClient {
       if (hookResult) {
         if (
           'type' in hookResult &&
-          hookResult.type === GeminiEventType.AgentExecutionStopped
+          hookResult.type === M31aEventType.AgentExecutionStopped
         ) {
           // Add user message to history before returning so it's kept in the transcript
           this.getChat().addHistory(createUserContent(request));
@@ -979,7 +973,7 @@ export class M31aClient {
           return new Turn(this.getChat(), prompt_id);
         } else if (
           'type' in hookResult &&
-          hookResult.type === GeminiEventType.AgentExecutionBlocked
+          hookResult.type === M31aEventType.AgentExecutionBlocked
         ) {
           yield hookResult;
           return new Turn(this.getChat(), prompt_id);
@@ -1024,7 +1018,7 @@ export class M31aClient {
         if (afterAgentOutput?.shouldStopExecution()) {
           const contextCleared = afterAgentOutput.shouldClearContext();
           yield {
-            type: GeminiEventType.AgentExecutionStopped,
+            type: M31aEventType.AgentExecutionStopped,
             value: {
               reason: afterAgentOutput.getEffectiveReason(),
               systemMessage: afterAgentOutput.systemMessage,
@@ -1042,7 +1036,7 @@ export class M31aClient {
           const continueReason = afterAgentOutput.getEffectiveReason();
           const contextCleared = afterAgentOutput.shouldClearContext();
           yield {
-            type: GeminiEventType.AgentExecutionBlocked,
+            type: M31aEventType.AgentExecutionBlocked,
             value: {
               reason: continueReason,
               systemMessage: afterAgentOutput.systemMessage,
@@ -1076,7 +1070,7 @@ export class M31aClient {
       if (signal?.aborted || isAbortError(error)) {
         this.currentSequenceModel = null;
         this.config.resetTurn();
-        yield { type: GeminiEventType.UserCancelled };
+        yield { type: M31aEventType.UserCancelled };
         return turn;
       }
       throw error;
@@ -1372,7 +1366,7 @@ export class M31aClient {
     prompt_id: string,
     boundedTurns: number,
     displayContent?: PartListUnion,
-  ): AsyncGenerator<ServerGeminiStreamEvent, Turn> {
+  ): AsyncGenerator<ServerM31aStreamEvent, Turn> {
     // Clear the detection flag so the recursive turn can proceed, but the count remains 1.
     this.loopDetector.clearDetection();
 

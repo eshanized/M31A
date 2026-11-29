@@ -1,19 +1,13 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { Part } from '@m31a/genai';
 import type { ContentPart } from './types.js';
 import { debugLogger } from '../utils/debugLogger.js';
 
 /**
- * Converts Gemini API Part objects to framework-agnostic ContentPart objects.
+ * Converts M31A API Part objects to framework-agnostic ContentPart objects.
  * Handles text, thought, inlineData, fileData parts and serializes unknown
  * part types to text to avoid silent data loss.
  */
-export function geminiPartsToContentParts(parts: Part[]): ContentPart[] {
+export function m31aPartsToContentParts(parts: Part[]): ContentPart[] {
   const result: ContentPart[] = [];
   for (const part of parts) {
     if ('text' in part && part.text !== undefined) {
@@ -57,9 +51,9 @@ export function geminiPartsToContentParts(parts: Part[]): ContentPart[] {
 }
 
 /**
- * Converts framework-agnostic ContentPart objects to Gemini API Part objects.
+ * Converts framework-agnostic ContentPart objects to M31A API Part objects.
  */
-export function contentPartsToGeminiParts(content: ContentPart[]): Part[] {
+export function contentPartsToM31aParts(content: ContentPart[]): Part[] {
   const result: Part[] = [];
   for (const part of content) {
     switch (part.type) {

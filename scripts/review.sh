@@ -10,7 +10,7 @@ if [[ -z "${1}" ]]; then
     exit 1
 fi
 pr="${1}"
-model="${2:-gemini-3.1-pro-preview}"
+model="${2:-nvidia/nemotron-3-ultra-550b-a55b}"
 REPO="m31a/M31A"
 REVIEW_DIR="${HOME}/git/review/m31a"
 
@@ -21,7 +21,7 @@ if [[ ! -d "${REVIEW_DIR}" ]]; then
     echo "Instructions:"
     echo "  mkdir -p ~/git/review"
     echo "  cd ~/git/review"
-    echo "  git clone https://github.com/m31a/M31A.git"
+    echo "  git clone https://github.com/eshanized/M31A.git"
     exit 1
 fi
 

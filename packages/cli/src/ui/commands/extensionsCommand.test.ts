@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { type ReactElement } from 'react';
 
 import type { ExtensionLoader, M31AExtension } from '@m31a/core';

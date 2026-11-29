@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { CommandModule, Argv } from 'yargs';
 import { initializeOutputListenersAndFlush } from '../m31a.js';
 import { defer } from '../deferred.js';

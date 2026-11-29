@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, vi, type Mock, beforeEach } from 'vitest';
 import type React from 'react';
 import { renderWithProviders } from '../test-utils/render.js';
@@ -83,7 +77,7 @@ describe('App', () => {
     },
     history: [],
     pendingHistoryItems: [],
-    pendingGeminiHistoryItems: [],
+    pendingM31aHistoryItems: [],
     bannerData: {
       defaultText: 'Mock Banner Text',
       warningText: '',
@@ -232,7 +226,7 @@ describe('App', () => {
           tools: toolCalls,
         },
       ],
-      pendingGeminiHistoryItems: [
+      pendingM31aHistoryItems: [
         {
           type: 'tool_group',
           tools: toolCalls,

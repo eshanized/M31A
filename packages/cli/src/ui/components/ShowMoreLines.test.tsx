@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { render } from '../../test-utils/render.js';
 import { ShowMoreLines } from './ShowMoreLines.js';
 import { describe, it, expect, vi, beforeEach } from 'vitest';

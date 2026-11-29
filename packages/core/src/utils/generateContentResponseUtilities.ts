@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type {
   GenerateContentResponse,
   Part,
@@ -18,7 +12,7 @@ import type { Config } from '../config/config.js';
 export const BINARY_INJECTION_KEY = '__binary_injection__';
 
 /**
- * Formats tool output for a Gemini FunctionResponse.
+ * Formats tool output for a M31A FunctionResponse.
  */
 function createFunctionResponsePart(
   callId: string,

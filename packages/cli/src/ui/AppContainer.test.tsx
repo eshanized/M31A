@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import {
   describe,
   it,
@@ -1124,7 +1118,7 @@ describe('AppContainer State Management', () => {
         recordToolCalls: vi.fn(),
       };
 
-      const mockGeminiClient = {
+      const mockM31aClient = {
         isInitialized: vi.fn(() => true),
         resumeChat: vi.fn(),
         getUserTier: vi.fn(),
@@ -1133,7 +1127,7 @@ describe('AppContainer State Management', () => {
 
       const configWithRecording = makeFakeConfig();
       vi.spyOn(configWithRecording, 'getM31aClient').mockReturnValue(
-        mockGeminiClient as unknown as ReturnType<Config['getM31aClient']>,
+        mockM31aClient as unknown as ReturnType<Config['getM31aClient']>,
       );
 
       const { unmount } = await act(async () =>
@@ -1158,7 +1152,7 @@ describe('AppContainer State Management', () => {
         getCurrentConversation: vi.fn(),
       };
 
-      const mockGeminiClient = {
+      const mockM31aClient = {
         isInitialized: vi.fn(() => true),
         resumeChat: vi.fn(),
         getUserTier: vi.fn(),
@@ -1168,7 +1162,7 @@ describe('AppContainer State Management', () => {
 
       const configWithRecording = makeFakeConfig();
       vi.spyOn(configWithRecording, 'getM31aClient').mockReturnValue(
-        mockGeminiClient as unknown as ReturnType<Config['getM31aClient']>,
+        mockM31aClient as unknown as ReturnType<Config['getM31aClient']>,
       );
       vi.spyOn(configWithRecording, 'getSessionId').mockReturnValue(
         'test-session-123',
@@ -1185,7 +1179,7 @@ describe('AppContainer State Management', () => {
 
       // Verify the recording service structure is correct
       expect(configWithRecording.getM31aClient).toBeDefined();
-      expect(mockGeminiClient.getChatRecordingService).toBeDefined();
+      expect(mockM31aClient.getChatRecordingService).toBeDefined();
       expect(mockChatRecordingService.initialize).toBeDefined();
       expect(mockChatRecordingService.recordMessage).toBeDefined();
       unmount();
@@ -1203,7 +1197,7 @@ describe('AppContainer State Management', () => {
         getSessionId: vi.fn(() => 'test-session-123'),
       };
 
-      const mockGeminiClient = {
+      const mockM31aClient = {
         isInitialized: vi.fn(() => true),
         getChatRecordingService: vi.fn(() => mockChatRecordingService),
         getUserTier: vi.fn(),
@@ -1211,7 +1205,7 @@ describe('AppContainer State Management', () => {
 
       const configWithRecording = makeFakeConfig();
       vi.spyOn(configWithRecording, 'getM31aClient').mockReturnValue(
-        mockGeminiClient as unknown as ReturnType<Config['getM31aClient']>,
+        mockM31aClient as unknown as ReturnType<Config['getM31aClient']>,
       );
 
       const { unmount } = await act(async () =>
@@ -1234,7 +1228,7 @@ describe('AppContainer State Management', () => {
   describe('Session Resume Flow', () => {
     it('accepts resumed session data', async () => {
       const mockResumeChat = vi.fn();
-      const mockGeminiClient = {
+      const mockM31aClient = {
         isInitialized: vi.fn(() => true),
         resumeChat: mockResumeChat,
         getUserTier: vi.fn(),
@@ -1248,7 +1242,7 @@ describe('AppContainer State Management', () => {
 
       const configWithClient = makeFakeConfig();
       vi.spyOn(configWithClient, 'getM31aClient').mockReturnValue(
-        mockGeminiClient as unknown as ReturnType<Config['getM31aClient']>,
+        mockM31aClient as unknown as ReturnType<Config['getM31aClient']>,
       );
 
       const resumedData = {
@@ -1289,14 +1283,14 @@ describe('AppContainer State Management', () => {
       );
 
       // Verify the resume functionality structure is in place
-      expect(mockGeminiClient.resumeChat).toBeDefined();
+      expect(mockM31aClient.resumeChat).toBeDefined();
       expect(resumedData.conversation.messages).toHaveLength(2);
       unmount();
     });
 
     it('does not attempt resume when client is not initialized', async () => {
       const mockResumeChat = vi.fn();
-      const mockGeminiClient = {
+      const mockM31aClient = {
         isInitialized: vi.fn(() => false), // Not initialized
         resumeChat: mockResumeChat,
         getUserTier: vi.fn(),
@@ -1305,7 +1299,7 @@ describe('AppContainer State Management', () => {
 
       const configWithClient = makeFakeConfig();
       vi.spyOn(configWithClient, 'getM31aClient').mockReturnValue(
-        mockGeminiClient as unknown as ReturnType<Config['getM31aClient']>,
+        mockM31aClient as unknown as ReturnType<Config['getM31aClient']>,
       );
 
       const resumedData = {
@@ -1389,7 +1383,7 @@ describe('AppContainer State Management', () => {
         })),
       };
 
-      const mockGeminiClient = {
+      const mockM31aClient = {
         isInitialized: vi.fn(() => true),
         getChatRecordingService: vi.fn(() => mockChatRecordingService),
         getUserTier: vi.fn(),
@@ -1397,7 +1391,7 @@ describe('AppContainer State Management', () => {
 
       const configWithRecording = makeFakeConfig();
       vi.spyOn(configWithRecording, 'getM31aClient').mockReturnValue(
-        mockGeminiClient as unknown as ReturnType<Config['getM31aClient']>,
+        mockM31aClient as unknown as ReturnType<Config['getM31aClient']>,
       );
 
       const { unmount } = await act(async () =>
@@ -1980,7 +1974,7 @@ describe('AppContainer State Management', () => {
       });
 
       // Mock CLI_TITLE environment variable
-      vi.stubEnv('CLI_TITLE', 'Custom Gemini Title');
+      vi.stubEnv('CLI_TITLE', 'Custom M31A Title');
 
       // Mock the streaming state
       mockedUseM31aStream.mockReturnValue({
@@ -2002,7 +1996,7 @@ describe('AppContainer State Management', () => {
 
       expect(titleWrites).toHaveLength(1);
       expect(titleWrites[0][0]).toBe(
-        `\x1b]0;${'▸  Working… (Custom Gemini Title)'.padEnd(80, ' ')}\x07`,
+        `\x1b]0;${'▸  Working… (Custom M31A Title)'.padEnd(80, ' ')}\x07`,
       );
       unmount();
     });
@@ -3175,7 +3169,7 @@ describe('AppContainer State Management', () => {
 
     // Helper to extract arguments from the useM31aStream hook call
     // This isolates the positional argument dependency to a single location
-    const extractUseGeminiStreamArgs = (args: unknown[]) => ({
+    const extractUseM31aStreamArgs = (args: unknown[]) => ({
       onCancelSubmit: args[13] as (shouldRestorePrompt?: boolean) => void,
     });
 
@@ -3190,7 +3184,7 @@ describe('AppContainer State Management', () => {
     it('preserves buffer when cancelling, even if empty (user is in control)', async () => {
       const { unmount } = await act(async () => renderAppContainer());
 
-      const { onCancelSubmit } = extractUseGeminiStreamArgs(
+      const { onCancelSubmit } = extractUseM31aStreamArgs(
         mockedUseM31aStream.mock.lastCall!,
       );
 
@@ -3221,7 +3215,7 @@ describe('AppContainer State Management', () => {
 
       const { unmount } = await act(async () => renderAppContainer());
 
-      const { onCancelSubmit } = extractUseGeminiStreamArgs(
+      const { onCancelSubmit } = extractUseM31aStreamArgs(
         mockedUseM31aStream.mock.lastCall!,
       );
 
@@ -3247,7 +3241,7 @@ describe('AppContainer State Management', () => {
       const { unmount } = await act(async () => renderAppContainer());
       expect(capturedInputState.userMessages).toContain('previous message');
 
-      const { onCancelSubmit } = extractUseGeminiStreamArgs(
+      const { onCancelSubmit } = extractUseM31aStreamArgs(
         mockedUseM31aStream.mock.lastCall!,
       );
 

@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * @fileoverview Browser Agent definition following the LocalAgentDefinition pattern.
  *
  * This agent uses LocalAgentExecutor for its reAct loop, like CodebaseInvestigatorAgent.

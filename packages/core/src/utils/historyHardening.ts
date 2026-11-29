@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { type Part, type Content } from '@m31a/genai';
 import { debugLogger } from './debugLogger.js';
 import { type HistoryTurn } from '../core/agentChatHistory.js';
@@ -36,7 +30,7 @@ const DEFAULT_SENTINELS = {
 };
 
 /**
- * Hardens a chat history to ensure it strictly adheres to Gemini API invariants.
+ * Hardens a chat history to ensure it strictly adheres to M31A API invariants.
  * This is a defensive post-processing pass that patches violations using
  * sentinel messages rather than failing.
  *
@@ -534,7 +528,7 @@ export function scrubHistory(history: HistoryTurn[]): HistoryTurn[] {
 
 /**
  * Deep-scrubs an array of Content objects to remove non-standard properties.
- * Coalesces adjacent turns of the same role to preserve Gemini API alternation invariants.
+ * Coalesces adjacent turns of the same role to preserve M31A API alternation invariants.
  */
 export function scrubContents(contents: Content[]): Content[] {
   const result: Content[] = [];

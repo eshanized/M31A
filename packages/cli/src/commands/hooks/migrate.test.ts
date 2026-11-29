@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import {
   describe,
   it,
@@ -470,7 +464,7 @@ describe('migrate command', () => {
     expect(stringTimeout).not.toHaveProperty('timeout');
   });
 
-  it('should merge with existing Gemini hooks', async () => {
+  it('should merge with existing M31A hooks', async () => {
     const claudeSettings = {
       hooks: {
         PreToolUse: [

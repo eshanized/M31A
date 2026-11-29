@@ -152,43 +152,43 @@ AppHeader(full)
 ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
 ┃ › User message                                                                                    
 ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-◈ Gemini response
-  Gemini response
-  Gemini response
-  Gemini response
-  Gemini response
-  Gemini response
-  Gemini response
-  Gemini response
-  Gemini response
-  Gemini response
+◈ M31A response
+  M31A response
+  M31A response
+  M31A response
+  M31A response
+  M31A response
+  M31A response
+  M31A response
+  M31A response
+  M31A response
 "
 `;
 
 exports[`MainContent > renders multiple history items with single line padding between them 1`] = `
 "ScrollableList
 AppHeader(full)
-◈ Gemini message 1
-  Gemini message 1
-  Gemini message 1
-  Gemini message 1
-  Gemini message 1
-  Gemini message 1
-  Gemini message 1
-  Gemini message 1
-  Gemini message 1
-  Gemini message 1
+◈ M31A message 1
+  M31A message 1
+  M31A message 1
+  M31A message 1
+  M31A message 1
+  M31A message 1
+  M31A message 1
+  M31A message 1
+  M31A message 1
+  M31A message 1
 
-◈ Gemini message 2
-  Gemini message 2
-  Gemini message 2
-  Gemini message 2
-  Gemini message 2
-  Gemini message 2
-  Gemini message 2
-  Gemini message 2
-  Gemini message 2
-  Gemini message 2
+◈ M31A message 2
+  M31A message 2
+  M31A message 2
+  M31A message 2
+  M31A message 2
+  M31A message 2
+  M31A message 2
+  M31A message 2
+  M31A message 2
+  M31A message 2
 "
 `;
 

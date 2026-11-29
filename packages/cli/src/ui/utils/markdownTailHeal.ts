@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 export interface TailHeal {
   /** Characters to remove from the end of the right-trimmed text. */
   strip: number;

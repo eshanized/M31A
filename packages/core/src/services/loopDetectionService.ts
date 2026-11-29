@@ -1,12 +1,6 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { Content } from '@m31a/genai';
 import { createHash } from 'node:crypto';
-import { GeminiEventType, type ServerGeminiStreamEvent } from '../core/turn.js';
+import { M31aEventType, type ServerM31aStreamEvent } from '../core/turn.js';
 import {
   logLoopDetected,
   logLoopDetectionDisabled,
@@ -182,7 +176,7 @@ export class LoopDetectionService {
    * @param event - The stream event to process
    * @returns A LoopDetectionResult
    */
-  addAndCheck(event: ServerGeminiStreamEvent): LoopDetectionResult {
+  addAndCheck(event: ServerM31aStreamEvent): LoopDetectionResult {
     if (
       this.disabledForSession ||
       this.context.config.getDisableLoopDetection()
@@ -201,7 +195,7 @@ export class LoopDetectionService {
     let detail: string | undefined;
 
     switch (event.type) {
-      case GeminiEventType.ToolCallRequest:
+      case M31aEventType.ToolCallRequest:
         // content chanting only happens in one single stream, reset if there
         // is a tool call in between
         this.resetContentTracking();
@@ -210,7 +204,7 @@ export class LoopDetectionService {
           detail = `Repeated tool call: ${event.value.name} with arguments ${JSON.stringify(event.value.args)}`;
         }
         break;
-      case GeminiEventType.Content:
+      case M31aEventType.Content:
         isLoop = this.checkContentLoop(event.value);
         if (isLoop) {
           detail = `Repeating content detected: "${this.streamContentHistory.substring(Math.max(0, this.lastContentIndex - 20), this.lastContentIndex + CONTENT_CHUNK_SIZE).trim()}..."`;
@@ -225,7 +219,7 @@ export class LoopDetectionService {
       this.detectedCount++;
       this.lastLoopDetail = detail;
       this.lastLoopType =
-        event.type === GeminiEventType.ToolCallRequest
+        event.type === M31aEventType.ToolCallRequest
           ? LoopType.CONSECUTIVE_IDENTICAL_TOOL_CALLS
           : LoopType.CONTENT_CHANTING_LOOP;
 

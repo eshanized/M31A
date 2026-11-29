@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { HookSystem } from './hookSystem.js';
 import { Config } from '../config/config.js';
@@ -30,7 +24,7 @@ describe('Runtime Hooks', () => {
     fs.mkdirSync(testDir, { recursive: true });
 
     config = new Config({
-      model: 'gemini-3-flash-preview',
+      model: 'nvidia/nemotron-3-ultra-550b-a55b',
       targetDir: testDir,
       sessionId: 'test-session',
       debugMode: false,

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 const OMITTED_PREFIXES = new Set([
   'rest of',
   'rest of method',

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { safeJsonStringify } from '../utils/safeJsonStringify.js';
 import { debugLogger } from '../utils/debugLogger.js';
 import {
@@ -716,7 +710,7 @@ function getStringifiedResultForDisplay(rawResponse: Part[]): string {
 }
 
 /**
- * Maximum length for a function name in the Gemini API.
+ * Maximum length for a function name in the M31A API.
  * @see https://docs.cloud.google.com/vertex-ai/generative-ai/docs/model-reference/function-calling#functiondeclaration
  */
 const MAX_FUNCTION_NAME_LENGTH = 64;
@@ -726,7 +720,7 @@ export function generateValidName(name: string) {
   // Enforce the mcp_ prefix for all generated MCP tool names
   let validToolname = name.startsWith('mcp_') ? name : `mcp_${name}`;
 
-  // Replace invalid characters with underscores to conform to Gemini API:
+  // Replace invalid characters with underscores to conform to M31A API:
   // ^[a-zA-Z_][a-zA-Z0-9_\-.:]{0,63}$
   validToolname = validToolname.replace(/[^a-zA-Z0-9_\-.:]/g, '_');
 

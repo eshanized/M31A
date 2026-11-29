@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * @fileoverview Automation overlay utilities for visual indication during browser automation.
  *
  * Provides functions to inject and remove a pulsating blue border overlay

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { createHash } from 'node:crypto';
 import { type Content, Type } from '@m31a/genai';
 import { type BaseLlmClient } from '../core/baseLlmClient.js';

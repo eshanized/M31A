@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { ShellCompletionProvider, CompletionResult } from './types.js';
 import { gitProvider } from './gitProvider.js';
 import { npmProvider } from './npmProvider.js';

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { vi, describe, it, expect, beforeEach, type Mock } from 'vitest';
 import { memoryCommand } from './memoryCommand.js';
 import type { SlashCommand, CommandContext } from './types.js';
@@ -30,7 +24,7 @@ vi.mock('@m31a/core', async (importOriginal) => {
     refreshMemory: vi.fn(async (config) => {
       await config.getMemoryContextManager()?.refresh();
       const memoryContent = original.flattenMemory(config.getUserMemory());
-      const fileCount = config.getGeminiMdFileCount() || 0;
+      const fileCount = config.getM31aMdFileCount() || 0;
       return {
         type: 'message',
         messageType: 'info',
@@ -70,17 +64,17 @@ describe('memoryCommand', () => {
   describe('/memory show', () => {
     let showCommand: SlashCommand;
     let mockGetUserMemory: Mock;
-    let mockGetGeminiMdFileCount: Mock;
+    let mockGetM31aMdFileCount: Mock;
 
     beforeEach(() => {
       showCommand = getSubCommand('show');
 
       mockGetUserMemory = vi.fn();
-      mockGetGeminiMdFileCount = vi.fn();
+      mockGetM31aMdFileCount = vi.fn();
 
       vi.mocked(showMemory).mockImplementation((config) => {
         const memoryContent = flattenMemory(config.getUserMemory());
-        const fileCount = config.getGeminiMdFileCount() || 0;
+        const fileCount = config.getM31aMdFileCount() || 0;
         let content;
         if (memoryContent.length > 0) {
           content = `Current memory content from ${fileCount} file(s):\n\n---\n${memoryContent}\n---`;
@@ -99,7 +93,7 @@ describe('memoryCommand', () => {
           agentContext: {
             config: {
               getUserMemory: mockGetUserMemory,
-              getGeminiMdFileCount: mockGetGeminiMdFileCount,
+              getM31aMdFileCount: mockGetM31aMdFileCount,
               getExtensionLoader: () => new SimpleExtensionLoader([]),
             },
           },
@@ -111,7 +105,7 @@ describe('memoryCommand', () => {
       if (!showCommand.action) throw new Error('Command has no action');
 
       mockGetUserMemory.mockReturnValue('');
-      mockGetGeminiMdFileCount.mockReturnValue(0);
+      mockGetM31aMdFileCount.mockReturnValue(0);
 
       await showCommand.action(mockContext, '');
 
@@ -130,7 +124,7 @@ describe('memoryCommand', () => {
       const memoryContent = 'This is a test memory.';
 
       mockGetUserMemory.mockReturnValue(memoryContent);
-      mockGetGeminiMdFileCount.mockReturnValue(1);
+      mockGetM31aMdFileCount.mockReturnValue(1);
 
       await showCommand.action(mockContext, '');
 
@@ -147,21 +141,21 @@ describe('memoryCommand', () => {
   describe('/memory reload', () => {
     let reloadCommand: SlashCommand;
     let mockSetUserMemory: Mock;
-    let mockSetGeminiMdFileCount: Mock;
-    let mockSetGeminiMdFilePaths: Mock;
+    let mockSetM31aMdFileCount: Mock;
+    let mockSetM31aMdFilePaths: Mock;
     let mockContextManagerRefresh: Mock;
 
     beforeEach(() => {
       reloadCommand = getSubCommand('reload');
       mockSetUserMemory = vi.fn();
-      mockSetGeminiMdFileCount = vi.fn();
-      mockSetGeminiMdFilePaths = vi.fn();
+      mockSetM31aMdFileCount = vi.fn();
+      mockSetM31aMdFilePaths = vi.fn();
       mockContextManagerRefresh = vi.fn().mockResolvedValue(undefined);
 
       const mockConfig = {
         setUserMemory: mockSetUserMemory,
-        setM31aMdFileCount: mockSetGeminiMdFileCount,
-        setM31aMdFilePaths: mockSetGeminiMdFilePaths,
+        setM31aMdFileCount: mockSetM31aMdFileCount,
+        setM31aMdFilePaths: mockSetM31aMdFilePaths,
         getWorkingDir: () => '/test/dir',
         getDebugMode: () => false,
         getFileService: () => ({}) as FileDiscoveryService,
@@ -183,7 +177,7 @@ describe('memoryCommand', () => {
           refresh: mockContextManagerRefresh,
         }),
         getUserMemory: vi.fn().mockReturnValue(''),
-        getGeminiMdFileCount: vi.fn().mockReturnValue(0),
+        getM31aMdFileCount: vi.fn().mockReturnValue(0),
       };
 
       mockContext = createMockCommandContext({
@@ -209,7 +203,7 @@ describe('memoryCommand', () => {
       if (!config) throw new Error('Config is undefined');
 
       vi.mocked(config.getUserMemory).mockReturnValue('JIT Memory Content');
-      vi.mocked(config.getGeminiMdFileCount).mockReturnValue(3);
+      vi.mocked(config.getM31aMdFileCount).mockReturnValue(3);
 
       await reloadCommand.action(mockContext, '');
 
@@ -289,8 +283,8 @@ describe('memoryCommand', () => {
 
       expect(mockRefreshMemory).toHaveBeenCalledOnce();
       expect(mockSetUserMemory).not.toHaveBeenCalled();
-      expect(mockSetGeminiMdFileCount).not.toHaveBeenCalled();
-      expect(mockSetGeminiMdFilePaths).not.toHaveBeenCalled();
+      expect(mockSetM31aMdFileCount).not.toHaveBeenCalled();
+      expect(mockSetM31aMdFilePaths).not.toHaveBeenCalled();
 
       expect(mockContext.ui.addItem).toHaveBeenCalledWith(
         {
@@ -326,13 +320,13 @@ describe('memoryCommand', () => {
 
   describe('/memory list', () => {
     let listCommand: SlashCommand;
-    let mockGetGeminiMdfilePaths: Mock;
+    let mockGetM31aMdfilePaths: Mock;
 
     beforeEach(() => {
       listCommand = getSubCommand('list');
-      mockGetGeminiMdfilePaths = vi.fn();
+      mockGetM31aMdfilePaths = vi.fn();
       vi.mocked(listMemoryFiles).mockImplementation((config) => {
-        const filePaths = config.getGeminiMdFilePaths() || [];
+        const filePaths = config.getM31aMdFilePaths() || [];
         const fileCount = filePaths.length;
         let content;
         if (fileCount > 0) {
@@ -350,7 +344,7 @@ describe('memoryCommand', () => {
         services: {
           agentContext: {
             config: {
-              getGeminiMdFilePaths: mockGetGeminiMdfilePaths,
+              getM31aMdFilePaths: mockGetM31aMdfilePaths,
             },
           },
         },
@@ -360,7 +354,7 @@ describe('memoryCommand', () => {
     it('should display a message if no M31A.md files are found', async () => {
       if (!listCommand.action) throw new Error('Command has no action');
 
-      mockGetGeminiMdfilePaths.mockReturnValue([]);
+      mockGetM31aMdfilePaths.mockReturnValue([]);
 
       await listCommand.action(mockContext, '');
 
@@ -377,7 +371,7 @@ describe('memoryCommand', () => {
       if (!listCommand.action) throw new Error('Command has no action');
 
       const filePaths = ['/path/one/M31A.md', '/path/two/M31A.md'];
-      mockGetGeminiMdfilePaths.mockReturnValue(filePaths);
+      mockGetM31aMdfilePaths.mockReturnValue(filePaths);
 
       await listCommand.action(mockContext, '');
 

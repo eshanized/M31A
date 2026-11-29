@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import http from 'node:http';
 import https from 'node:https';
 import zlib from 'node:zlib';

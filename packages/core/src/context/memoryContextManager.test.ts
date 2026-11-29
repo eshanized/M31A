@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { MemoryContextManager } from './memoryContextManager.js';
 import * as memoryDiscovery from '../utils/memoryDiscovery.js';
@@ -20,7 +14,7 @@ vi.mock('../utils/memoryDiscovery.js', async (importOriginal) => {
     getUserProjectMemoryPaths: vi.fn(),
     getExtensionMemoryPaths: vi.fn(),
     getEnvironmentMemoryPaths: vi.fn(),
-    readGeminiMdFiles: vi.fn(),
+    readM31aMdFiles: vi.fn(),
     loadJitSubdirectoryMemory: vi.fn(),
     deduplicatePathsByFileIdentity: vi.fn(),
     concatenateInstructions: vi
@@ -81,7 +75,7 @@ describe('MemoryContextManager', () => {
         envPaths,
       );
 
-      vi.mocked(memoryDiscovery.readGeminiMdFiles).mockResolvedValue([
+      vi.mocked(memoryDiscovery.readM31aMdFiles).mockResolvedValue([
         { filePath: globalPaths[0], content: 'Global Content' },
         { filePath: envPaths[0], content: 'Env Content' },
       ]);
@@ -93,7 +87,7 @@ describe('MemoryContextManager', () => {
         ['/app'],
         ['.git'],
       );
-      expect(memoryDiscovery.readGeminiMdFiles).toHaveBeenCalledWith(
+      expect(memoryDiscovery.readM31aMdFiles).toHaveBeenCalledWith(
         expect.arrayContaining([...globalPaths, ...envPaths]),
         'tree',
         ['.git'],
@@ -120,7 +114,7 @@ describe('MemoryContextManager', () => {
       vi.mocked(memoryDiscovery.getEnvironmentMemoryPaths).mockResolvedValue([
         '/app/src/M31A.md',
       ]);
-      vi.mocked(memoryDiscovery.readGeminiMdFiles).mockResolvedValue([
+      vi.mocked(memoryDiscovery.readM31aMdFiles).mockResolvedValue([
         { filePath: '/app/M31A.md', content: 'content' },
         { filePath: '/app/src/M31A.md', content: 'env content' },
       ]);
@@ -137,7 +131,7 @@ describe('MemoryContextManager', () => {
       vi.mocked(memoryDiscovery.getGlobalMemoryPaths).mockResolvedValue([
         '/home/user/.m31a/M31A.md',
       ]);
-      vi.mocked(memoryDiscovery.readGeminiMdFiles).mockResolvedValue([
+      vi.mocked(memoryDiscovery.readM31aMdFiles).mockResolvedValue([
         { filePath: '/home/user/.m31a/M31A.md', content: 'Global Content' },
       ]);
 
@@ -169,7 +163,7 @@ describe('MemoryContextManager', () => {
         identityMap: new Map<string, string>(),
       });
 
-      vi.mocked(memoryDiscovery.readGeminiMdFiles).mockResolvedValue([
+      vi.mocked(memoryDiscovery.readM31aMdFiles).mockResolvedValue([
         { filePath: '/home/user/.m31a/M31A.md', content: 'Global Content' },
         { filePath: '/app/gemini.md', content: 'Project Content' },
       ]);
@@ -185,7 +179,7 @@ describe('MemoryContextManager', () => {
           '/app/M31A.md',
         ]),
       );
-      expect(memoryDiscovery.readGeminiMdFiles).toHaveBeenCalledWith(
+      expect(memoryDiscovery.readM31aMdFiles).toHaveBeenCalledWith(
         ['/home/user/.m31a/M31A.md', '/app/gemini.md'],
         'tree',
         ['.git'],

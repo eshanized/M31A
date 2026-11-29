@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { type Part, type PartListUnion } from '@m31a/genai';
 import { type ConversationRecord } from '../services/chatRecordingService.js';
 export { partListUnionToString } from '../core/m31aRequest.js';
@@ -105,7 +99,7 @@ export function isIgnoredUserContent(trimmedContent: string): boolean {
 }
 
 /**
- * Converts session/conversation data into Gemini client history formats.
+ * Converts session/conversation data into M31A client history formats.
  *
  * When a model (`gemini`) turn contains `toolCalls`, this function performs a
  * forward scan up to the next model turn to check whether subsequent `user`

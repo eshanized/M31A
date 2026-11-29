@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { simpleGit, type SimpleGitOptions } from 'simple-git';
 import {
   debugLogger,

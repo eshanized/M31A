@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { expect, it, describe, vi, beforeEach, afterEach } from 'vitest';
 import * as fs from 'node:fs';
 import path from 'node:path';
@@ -588,10 +582,10 @@ describe('ChatRecordingService', () => {
       const conversation = (await loadConversationRecord(
         sessionFile,
       )) as ConversationRecord;
-      const geminiMsg = conversation.messages[0] as MessageRecord & {
+      const m31aMsg = conversation.messages[0] as MessageRecord & {
         type: 'gemini';
       };
-      expect(geminiMsg.tokens).toEqual({
+      expect(m31aMsg.tokens).toEqual({
         input: 1,
         output: 2,
         total: 3,
@@ -746,11 +740,11 @@ describe('ChatRecordingService', () => {
       const conversation = (await loadConversationRecord(
         sessionFile,
       )) as ConversationRecord;
-      const geminiMsg = conversation.messages[0] as MessageRecord & {
+      const m31aMsg = conversation.messages[0] as MessageRecord & {
         type: 'gemini';
       };
-      expect(geminiMsg.toolCalls).toHaveLength(1);
-      expect(geminiMsg.toolCalls![0].name).toBe('testTool');
+      expect(m31aMsg.toolCalls).toHaveLength(1);
+      expect(m31aMsg.toolCalls![0].name).toBe('testTool');
     });
 
     it('should preserve dynamic description and NOT overwrite with generic one', async () => {
@@ -776,11 +770,11 @@ describe('ChatRecordingService', () => {
       const conversation = (await loadConversationRecord(
         sessionFile,
       )) as ConversationRecord;
-      const geminiMsg = conversation.messages[0] as MessageRecord & {
+      const m31aMsg = conversation.messages[0] as MessageRecord & {
         type: 'gemini';
       };
 
-      expect(geminiMsg.toolCalls![0].description).toBe(dynamicDescription);
+      expect(m31aMsg.toolCalls![0].description).toBe(dynamicDescription);
     });
 
     it('should create a new message if the last message is not from gemini', async () => {
@@ -832,11 +826,11 @@ describe('ChatRecordingService', () => {
       const conversation = (await loadConversationRecord(
         sessionFile,
       )) as ConversationRecord;
-      const geminiMsg = conversation.messages[0] as MessageRecord & {
+      const m31aMsg = conversation.messages[0] as MessageRecord & {
         type: 'gemini';
       };
-      expect(geminiMsg.toolCalls).toHaveLength(1);
-      expect(geminiMsg.toolCalls![0].agentId).toBe('test-agent-id');
+      expect(m31aMsg.toolCalls).toHaveLength(1);
+      expect(m31aMsg.toolCalls![0].agentId).toBe('test-agent-id');
     });
   });
 
@@ -1638,13 +1632,13 @@ describe('ChatRecordingService', () => {
         sessionFile,
       )) as ConversationRecord;
 
-      const geminiMsg = conversation.messages[0];
-      if (geminiMsg.type !== 'gemini')
+      const m31aMsg = conversation.messages[0];
+      if (m31aMsg.type !== 'gemini')
         throw new Error('Expected gemini message');
-      expect(geminiMsg.toolCalls).toBeDefined();
-      expect(geminiMsg.toolCalls![0].id).toBe(callId);
+      expect(m31aMsg.toolCalls).toBeDefined();
+      expect(m31aMsg.toolCalls![0].id).toBe(callId);
       // The implementation stringifies the response object
-      const result = geminiMsg.toolCalls![0].result;
+      const result = m31aMsg.toolCalls![0].result;
       if (!Array.isArray(result)) throw new Error('Expected array result');
       const firstPart = result[0] as Part;
       expect(firstPart.functionResponse).toBeDefined();
@@ -2005,10 +1999,10 @@ describe('ChatRecordingService', () => {
 
       const loaded = await loadConversationRecord(sessionFile);
       expect(loaded).not.toBeNull();
-      const loadedGemini = loaded!.messages.find((m) => m.id === modelMsgId);
-      expect(loadedGemini?.type).toBe('gemini');
-      if (loadedGemini?.type === 'gemini') {
-        expect(loadedGemini.toolCalls?.[0].result).toEqual([
+      const loadedM31a = loaded!.messages.find((m) => m.id === modelMsgId);
+      expect(loadedM31a?.type).toBe('gemini');
+      if (loadedM31a?.type === 'gemini') {
+        expect(loadedM31a.toolCalls?.[0].result).toEqual([
           {
             functionResponse: {
               id: callId,
@@ -2544,12 +2538,12 @@ describe('ChatRecordingService', () => {
 
       const sessionFile = chatRecordingService.getConversationFilePath()!;
       const loaded = await loadConversationRecord(sessionFile);
-      const geminiMessages = loaded!.messages.filter(
+      const m31aMessages = loaded!.messages.filter(
         (m) => m.type === 'gemini',
       );
-      expect(geminiMessages).toHaveLength(1);
+      expect(m31aMessages).toHaveLength(1);
       expect(
-        geminiMessages[0].type === 'gemini' && geminiMessages[0].toolCalls,
+        m31aMessages[0].type === 'gemini' && m31aMessages[0].toolCalls,
       ).toEqual([
         expect.objectContaining({
           id: 'call-1',

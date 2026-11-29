@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { Config } from '../config/config.js';
 import type { HierarchicalMemory } from '../config/memory.js';
 import { PromptProvider } from '../prompts/promptProvider.js';

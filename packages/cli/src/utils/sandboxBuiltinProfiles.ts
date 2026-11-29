@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 export const BUILTIN_SEATBELT_PROFILE_CONTENTS: Record<string, string> = {
   'permissive-open': `(version 1)
 (deny default)

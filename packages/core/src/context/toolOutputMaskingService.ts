@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { Content, Part } from '@m31a/genai';
 import path from 'node:path';
 import * as fsPromises from 'node:fs/promises';

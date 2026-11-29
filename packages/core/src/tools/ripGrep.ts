@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { MessageBus } from '../confirmation-bus/message-bus.js';
 import fs from 'node:fs';
 import fsPromises from 'node:fs/promises';
@@ -490,8 +484,8 @@ class GrepToolInvocation extends BaseToolInvocation<
 
       // Add .m31aignore and custom ignore files support (if provided/mandated)
       // (ripgrep natively handles .gitignore)
-      const geminiIgnorePaths = this.fileDiscoveryService.getIgnoreFilePaths();
-      for (const ignorePath of geminiIgnorePaths) {
+      const m31aIgnorePaths = this.fileDiscoveryService.getIgnoreFilePaths();
+      for (const ignorePath of m31aIgnorePaths) {
         rgArgs.push('--ignore-file', ignorePath);
       }
     }

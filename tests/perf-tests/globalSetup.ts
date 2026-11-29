@@ -1,17 +1,11 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { mkdir, readdir, rm } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { canUseRipgrep } from '../packages/core/src/tools/ripGrep.js';
-import { isolateTestEnv } from '../packages/test-utils/src/env-setup.js';
+import { resolveRipgrepPath } from '../../packages/core/src/tools/ripGrep.js';
+import { isolateTestEnv } from '../../packages/test-utils/src/env-setup.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const rootDir = join(__dirname, '..');
+const rootDir = join(__dirname, '..', '..');
 const perfTestsDir = join(rootDir, '.perf-tests');
 const KEEP_RUNS_COUNT = 5;
 let runDir = '';
@@ -24,7 +18,7 @@ export async function setup() {
   isolateTestEnv(runDir);
 
   // Download ripgrep to avoid race conditions
-  const available = await canUseRipgrep();
+  const available = (await resolveRipgrepPath()) !== null;
   if (!available) {
     throw new Error('Failed to download ripgrep binary');
   }

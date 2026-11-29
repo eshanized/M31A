@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { vi, describe, it, expect, beforeEach, type Mocked } from 'vitest';
 import type { BaseLlmClient } from '../core/baseLlmClient.js';
@@ -18,77 +12,77 @@ let mockGenerateJson: any;
 
 import {
   ensureCorrectFileContent,
-  unescapeStringForGeminiBug,
+  unescapeStringForM31aBug,
   resetEditCorrectorCaches_TEST_ONLY,
 } from './editCorrector.js';
 
 describe('editCorrector', () => {
-  describe('unescapeStringForGeminiBug', () => {
+  describe('unescapeStringForM31aBug', () => {
     it('should unescape common sequences', () => {
-      expect(unescapeStringForGeminiBug('\\n')).toBe('\n');
-      expect(unescapeStringForGeminiBug('\\t')).toBe('\t');
-      expect(unescapeStringForGeminiBug("\\'")).toBe("'");
-      expect(unescapeStringForGeminiBug('\\"')).toBe('"');
-      expect(unescapeStringForGeminiBug('\\`')).toBe('`');
+      expect(unescapeStringForM31aBug('\\n')).toBe('\n');
+      expect(unescapeStringForM31aBug('\\t')).toBe('\t');
+      expect(unescapeStringForM31aBug("\\'")).toBe("'");
+      expect(unescapeStringForM31aBug('\\"')).toBe('"');
+      expect(unescapeStringForM31aBug('\\`')).toBe('`');
     });
     it('should handle multiple escaped sequences', () => {
-      expect(unescapeStringForGeminiBug('Hello\\nWorld\\tTest')).toBe(
+      expect(unescapeStringForM31aBug('Hello\\nWorld\\tTest')).toBe(
         'Hello\nWorld\tTest',
       );
     });
     it('should not alter already correct sequences', () => {
-      expect(unescapeStringForGeminiBug('\n')).toBe('\n');
-      expect(unescapeStringForGeminiBug('Correct string')).toBe(
+      expect(unescapeStringForM31aBug('\n')).toBe('\n');
+      expect(unescapeStringForM31aBug('Correct string')).toBe(
         'Correct string',
       );
     });
     it('should handle mixed correct and incorrect sequences', () => {
-      expect(unescapeStringForGeminiBug('\\nCorrect\t\\`')).toBe(
+      expect(unescapeStringForM31aBug('\\nCorrect\t\\`')).toBe(
         '\nCorrect\t`',
       );
     });
     it('should handle backslash followed by actual newline character', () => {
-      expect(unescapeStringForGeminiBug('\\\n')).toBe('\n');
-      expect(unescapeStringForGeminiBug('First line\\\nSecond line')).toBe(
+      expect(unescapeStringForM31aBug('\\\n')).toBe('\n');
+      expect(unescapeStringForM31aBug('First line\\\nSecond line')).toBe(
         'First line\nSecond line',
       );
     });
     it('should handle multiple backslashes before an escapable character (aggressive unescaping)', () => {
-      expect(unescapeStringForGeminiBug('\\\\n')).toBe('\n');
-      expect(unescapeStringForGeminiBug('\\\\\\t')).toBe('\t');
-      expect(unescapeStringForGeminiBug('\\\\\\\\`')).toBe('`');
+      expect(unescapeStringForM31aBug('\\\\n')).toBe('\n');
+      expect(unescapeStringForM31aBug('\\\\\\t')).toBe('\t');
+      expect(unescapeStringForM31aBug('\\\\\\\\`')).toBe('`');
     });
     it('should return empty string for empty input', () => {
-      expect(unescapeStringForGeminiBug('')).toBe('');
+      expect(unescapeStringForM31aBug('')).toBe('');
     });
     it('should not alter strings with no targeted escape sequences', () => {
-      expect(unescapeStringForGeminiBug('abc def')).toBe('abc def');
-      expect(unescapeStringForGeminiBug('C:\\Folder\\File')).toBe(
+      expect(unescapeStringForM31aBug('abc def')).toBe('abc def');
+      expect(unescapeStringForM31aBug('C:\\Folder\\File')).toBe(
         'C:\\Folder\\File',
       );
     });
     it('should correctly process strings with some targeted escapes', () => {
-      expect(unescapeStringForGeminiBug('C:\\Users\\name')).toBe(
+      expect(unescapeStringForM31aBug('C:\\Users\\name')).toBe(
         'C:\\Users\name',
       );
     });
     it('should handle complex cases with mixed slashes and characters', () => {
       expect(
-        unescapeStringForGeminiBug('\\\\\\\nLine1\\\nLine2\\tTab\\\\`Tick\\"'),
+        unescapeStringForM31aBug('\\\\\\\nLine1\\\nLine2\\tTab\\\\`Tick\\"'),
       ).toBe('\nLine1\nLine2\tTab`Tick"');
     });
     it('should handle escaped backslashes', () => {
-      expect(unescapeStringForGeminiBug('\\\\')).toBe('\\');
-      expect(unescapeStringForGeminiBug('C:\\\\Users')).toBe('C:\\Users');
-      expect(unescapeStringForGeminiBug('path\\\\to\\\\file')).toBe(
+      expect(unescapeStringForM31aBug('\\\\')).toBe('\\');
+      expect(unescapeStringForM31aBug('C:\\\\Users')).toBe('C:\\Users');
+      expect(unescapeStringForM31aBug('path\\\\to\\\\file')).toBe(
         'path\to\\file',
       );
     });
     it('should handle escaped backslashes mixed with other escapes (aggressive unescaping)', () => {
-      expect(unescapeStringForGeminiBug('line1\\\\\\nline2')).toBe(
+      expect(unescapeStringForM31aBug('line1\\\\\\nline2')).toBe(
         'line1\nline2',
       );
-      expect(unescapeStringForGeminiBug('quote\\\\"text\\\\nline')).toBe(
+      expect(unescapeStringForM31aBug('quote\\\\"text\\\\nline')).toBe(
         'quote"text\nline',
       );
     });
@@ -216,7 +210,7 @@ describe('editCorrector', () => {
 
     it('should return unescaped content when LLM is disabled and aggressiveUnescape is true', async () => {
       const content = 'LaTeX command \\\\title{Example}';
-      // unescapeStringForGeminiBug would change \\\\title to \title (literal tab and "itle")
+      // unescapeStringForM31aBug would change \\\\title to \title (literal tab and "itle")
       const expected = 'LaTeX command \title{Example}';
 
       const result = await ensureCorrectFileContent(
@@ -255,7 +249,7 @@ describe('editCorrector', () => {
         mockBaseLlmClientInstance,
         abortSignal,
         true, // disableLLMCorrection
-        false, // aggressiveUnescape (now false for Gemini 2.5/3.x/Custom)
+        false, // aggressiveUnescape (now false for M31A 2.5/3.x/Custom)
       );
 
       expect(result).toBe(content);

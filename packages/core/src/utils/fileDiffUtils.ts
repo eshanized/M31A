@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { DiffStat, FileDiff } from '../tools/tools.js';
 import type { ToolCallRecord } from '../services/chatRecordingService.js';
 

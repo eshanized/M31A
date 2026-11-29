@@ -1,12 +1,6 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import {
-  GeminiEventType as ServerGeminiEventType,
+  M31aEventType as ServerM31aEventType,
   getErrorMessage,
   isNodeError,
   MessageSenderType,
@@ -61,15 +55,15 @@ import type {
   Config,
   EditorType,
   M31aClient,
-  ServerGeminiChatCompressedEvent,
-  ServerGeminiContentEvent as ContentEvent,
-  ServerGeminiFinishedEvent,
-  ServerGeminiStreamEvent as GeminiEvent,
-  ServerGeminiInvalidStreamEvent,
+  ServerM31aChatCompressedEvent,
+  ServerM31aContentEvent as ContentEvent,
+  ServerM31aFinishedEvent,
+  ServerM31aStreamEvent as M31aEvent,
+  ServerM31aInvalidStreamEvent,
   ThoughtSummary,
   ToolCallRequestInfo,
   ToolCallResponseInfo,
-  GeminiErrorEventValue,
+  M31aErrorEventValue,
   RetryAttemptPayload,
 } from '@m31a/core';
 import { type Part, type PartListUnion, FinishReason } from '@m31a/genai';
@@ -206,14 +200,14 @@ function calculateStreamingState(
     }
 
     // Terminal statuses (success, error, cancelled) still count as "Responding"
-    // if the result hasn't been submitted back to Gemini yet.
+    // if the result hasn't been submitted back to M31A yet.
     if (
       tc.status === CoreToolCallStatus.Success ||
       tc.status === CoreToolCallStatus.Error ||
       tc.status === CoreToolCallStatus.Cancelled
     ) {
       return !(tc as TrackedCompletedToolCall | TrackedCancelledToolCall)
-        .responseSubmittedToGemini;
+        .responseSubmittedToM31a;
     }
 
     return false;
@@ -227,7 +221,7 @@ function calculateStreamingState(
 }
 
 /**
- * Manages the Gemini stream, including user input, command processing,
+ * Manages the M31A stream, including user input, command processing,
  * API interaction, and tool call lifecycle.
  */
 export const useM31aStream = (
@@ -334,7 +328,7 @@ export const useM31aStream = (
     [addItem],
   );
 
-  const [lastGeminiActivityTime, setLastGeminiActivityTime] =
+  const [lastM31aActivityTime, setLastM31aActivityTime] =
     useState<number>(0);
   const [pushedToolCallIds, pushedToolCallIdsRef, setPushedToolCallIds] =
     useStateAndRef<Set<string>>(new Set());
@@ -963,7 +957,7 @@ export const useM31aStream = (
                 tc.status === CoreToolCallStatus.Error ||
                 tc.status === CoreToolCallStatus.Cancelled) &&
               (tc as TrackedCompletedToolCall | TrackedCancelledToolCall)
-                .responseSubmittedToGemini;
+                .responseSubmittedToM31a;
             if (isAlreadySubmitted) {
               seenCallIds.add(tc.request.callId);
               continue;
@@ -1146,7 +1140,7 @@ export const useM31aStream = (
     },
   );
 
-  const prepareQueryForGemini = useCallback(
+  const prepareQueryForM31a = useCallback(
     async (
       query: PartListUnion,
       userMessageTimestamp: number,
@@ -1163,7 +1157,7 @@ export const useM31aStream = (
         return { queryToSend: null, shouldProceed: false };
       }
 
-      let localQueryToSendToGemini: PartListUnion | null = null;
+      let localQueryToSendToM31a: PartListUnion | null = null;
 
       if (typeof query === 'string') {
         const trimmedQuery = query.trim();
@@ -1190,9 +1184,9 @@ export const useM31aStream = (
                 await scheduleToolCalls([toolCallRequest], abortSignal);
 
                 if (postSubmitPrompt) {
-                  localQueryToSendToGemini = postSubmitPrompt;
+                  localQueryToSendToM31a = postSubmitPrompt;
                   return {
-                    queryToSend: localQueryToSendToGemini,
+                    queryToSend: localQueryToSendToM31a,
                     shouldProceed: true,
                   };
                 }
@@ -1200,10 +1194,10 @@ export const useM31aStream = (
                 return { queryToSend: null, shouldProceed: false };
               }
               case 'submit_prompt': {
-                localQueryToSendToGemini = slashCommandResult.content;
+                localQueryToSendToM31a = slashCommandResult.content;
 
                 return {
-                  queryToSend: localQueryToSendToGemini,
+                  queryToSend: localQueryToSendToM31a,
                   shouldProceed: true,
                 };
               }
@@ -1246,27 +1240,27 @@ export const useM31aStream = (
             onDebugMessage(atCommandResult.error);
             return { queryToSend: null, shouldProceed: false };
           }
-          localQueryToSendToGemini = atCommandResult.processedQuery;
+          localQueryToSendToM31a = atCommandResult.processedQuery;
         } else {
-          // Normal query for Gemini
+          // Normal query for M31A
           addItem(
             { type: MessageType.USER, text: trimmedQuery },
             userMessageTimestamp,
           );
-          localQueryToSendToGemini = trimmedQuery;
+          localQueryToSendToM31a = trimmedQuery;
         }
       } else {
         // It's a function response (PartListUnion that isn't a string)
-        localQueryToSendToGemini = query;
+        localQueryToSendToM31a = query;
       }
 
-      if (localQueryToSendToGemini === null) {
+      if (localQueryToSendToM31a === null) {
         onDebugMessage(
-          'Query processing resulted in null, not sending to Gemini.',
+          'Query processing resulted in null, not sending to M31A.',
         );
         return { queryToSend: null, shouldProceed: false };
       }
-      return { queryToSend: localQueryToSendToGemini, shouldProceed: true };
+      return { queryToSend: localQueryToSendToM31a, shouldProceed: true };
     },
     [
       config,
@@ -1286,7 +1280,7 @@ export const useM31aStream = (
   const handleContentEvent = useCallback(
     (
       eventValue: ContentEvent['value'],
-      currentGeminiMessageBuffer: string,
+      currentM31aMessageBuffer: string,
       userMessageTimestamp: number,
     ): string => {
       setRetryStatus(null);
@@ -1294,7 +1288,7 @@ export const useM31aStream = (
         // Prevents additional output after a user initiated cancel.
         return '';
       }
-      let newGeminiMessageBuffer = currentGeminiMessageBuffer + eventValue;
+      let newM31aMessageBuffer = currentM31aMessageBuffer + eventValue;
       if (
         pendingHistoryItemRef.current?.type !== 'gemini' &&
         pendingHistoryItemRef.current?.type !== 'gemini_content'
@@ -1305,20 +1299,20 @@ export const useM31aStream = (
           addItem(pendingHistoryItemRef.current, userMessageTimestamp);
         }
         setPendingHistoryItem({ type: 'gemini', text: '' });
-        newGeminiMessageBuffer = eventValue;
+        newM31aMessageBuffer = eventValue;
       }
       // Split large messages for better rendering performance. Ideally,
       // we should maximize the amount of output sent to <Static />.
-      const splitPoint = findLastSafeSplitPoint(newGeminiMessageBuffer);
-      if (splitPoint === newGeminiMessageBuffer.length) {
+      const splitPoint = findLastSafeSplitPoint(newM31aMessageBuffer);
+      if (splitPoint === newM31aMessageBuffer.length) {
         // Update the existing message with accumulated content
         setPendingHistoryItem((item) => ({
           // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
           type: item?.type as 'gemini' | 'gemini_content',
-          text: newGeminiMessageBuffer,
+          text: newM31aMessageBuffer,
         }));
       } else {
-        // This indicates that we need to split up this Gemini Message.
+        // This indicates that we need to split up this M31A Message.
         // Splitting a message is primarily a performance consideration. There is a
         // <Static> component at the root of App.tsx which takes care of rendering
         // content statically or dynamically. Everything but the last message is
@@ -1326,8 +1320,8 @@ export const useM31aStream = (
         // multiple times per-second (as streaming occurs). Prior to this change you'd
         // see heavy flickering of the terminal. This ensures that larger messages get
         // broken up so that there are more "statically" rendered.
-        const beforeText = newGeminiMessageBuffer.substring(0, splitPoint);
-        const afterText = newGeminiMessageBuffer.substring(splitPoint);
+        const beforeText = newM31aMessageBuffer.substring(0, splitPoint);
+        const afterText = newM31aMessageBuffer.substring(splitPoint);
         if (beforeText.length > 0) {
           flushPendingThoughts();
           addItem(
@@ -1342,9 +1336,9 @@ export const useM31aStream = (
           );
         }
         setPendingHistoryItem({ type: 'gemini_content', text: afterText });
-        newGeminiMessageBuffer = afterText;
+        newM31aMessageBuffer = afterText;
       }
-      return newGeminiMessageBuffer;
+      return newM31aMessageBuffer;
     },
     [
       addItem,
@@ -1413,7 +1407,7 @@ export const useM31aStream = (
   );
 
   const handleErrorEvent = useCallback(
-    (eventValue: GeminiErrorEventValue, userMessageTimestamp: number) => {
+    (eventValue: M31aErrorEventValue, userMessageTimestamp: number) => {
       flushPendingThoughts();
       if (pendingHistoryItemRef.current) {
         addItem(pendingHistoryItemRef.current, userMessageTimestamp);
@@ -1450,7 +1444,7 @@ export const useM31aStream = (
 
   const handleInvalidStreamEvent = useCallback(
     (
-      eventValue: ServerGeminiInvalidStreamEvent['value'],
+      eventValue: ServerM31aInvalidStreamEvent['value'],
       userMessageTimestamp: number,
     ) => {
       flushPendingThoughts();
@@ -1528,7 +1522,7 @@ export const useM31aStream = (
   );
 
   const handleFinishedEvent = useCallback(
-    (event: ServerGeminiFinishedEvent, userMessageTimestamp: number) => {
+    (event: ServerM31aFinishedEvent, userMessageTimestamp: number) => {
       const thoughtsTokenCount = event.value.usageMetadata?.thoughtsTokenCount;
       if (thoughtsTokenCount !== undefined) {
         latestThoughtsTokenCountRef.current = thoughtsTokenCount;
@@ -1584,7 +1578,7 @@ export const useM31aStream = (
 
   const handleChatCompressionEvent = useCallback(
     (
-      eventValue: ServerGeminiChatCompressedEvent['value'],
+      eventValue: ServerM31aChatCompressedEvent['value'],
       userMessageTimestamp: number,
     ) => {
       flushPendingThoughts();
@@ -1771,52 +1765,52 @@ export const useM31aStream = (
     ],
   );
 
-  const processGeminiStreamEvents = useCallback(
+  const processM31aStreamEvents = useCallback(
     async (
-      stream: AsyncIterable<GeminiEvent>,
+      stream: AsyncIterable<M31aEvent>,
       userMessageTimestamp: number,
       signal: AbortSignal,
       isContinuation?: boolean,
       prompt_id?: string,
     ): Promise<StreamProcessingStatus> => {
-      let geminiMessageBuffer = '';
+      let m31aMessageBuffer = '';
       const toolCallRequests: ToolCallRequestInfo[] = [];
       let hasTerminalEvent = false;
       for await (const event of stream) {
         if (
-          event.type !== ServerGeminiEventType.Thought &&
+          event.type !== ServerM31aEventType.Thought &&
           thoughtRef.current !== null
         ) {
           setThought(null);
         }
 
         switch (event.type) {
-          case ServerGeminiEventType.Thought:
-            setLastGeminiActivityTime(Date.now());
+          case ServerM31aEventType.Thought:
+            setLastM31aActivityTime(Date.now());
             handleThoughtEvent(event.value, userMessageTimestamp);
             break;
-          case ServerGeminiEventType.Content:
-            setLastGeminiActivityTime(Date.now());
-            geminiMessageBuffer = handleContentEvent(
+          case ServerM31aEventType.Content:
+            setLastM31aActivityTime(Date.now());
+            m31aMessageBuffer = handleContentEvent(
               event.value,
-              geminiMessageBuffer,
+              m31aMessageBuffer,
               userMessageTimestamp,
             );
             break;
-          case ServerGeminiEventType.ToolCallRequest:
+          case ServerM31aEventType.ToolCallRequest:
             setRetryStatus(null);
             toolCallRequests.push(event.value);
             pendingToolCallRequestsRef.current.push(event.value);
             break;
-          case ServerGeminiEventType.UserCancelled:
+          case ServerM31aEventType.UserCancelled:
             handleUserCancelledEvent(userMessageTimestamp);
             pendingToolCallRequestsRef.current = [];
             return StreamProcessingStatus.UserCancelled;
-          case ServerGeminiEventType.Error:
+          case ServerM31aEventType.Error:
             hasTerminalEvent = true;
             handleErrorEvent(event.value, userMessageTimestamp);
             break;
-          case ServerGeminiEventType.AgentExecutionStopped:
+          case ServerM31aEventType.AgentExecutionStopped:
             hasTerminalEvent = true;
             handleAgentExecutionStoppedEvent(
               event.value.reason,
@@ -1825,7 +1819,7 @@ export const useM31aStream = (
               event.value.contextCleared,
             );
             break;
-          case ServerGeminiEventType.AgentExecutionBlocked:
+          case ServerM31aEventType.AgentExecutionBlocked:
             hasTerminalEvent = true;
             handleAgentExecutionBlockedEvent(
               event.value.reason,
@@ -1834,42 +1828,42 @@ export const useM31aStream = (
               event.value.contextCleared,
             );
             break;
-          case ServerGeminiEventType.ChatCompressed:
+          case ServerM31aEventType.ChatCompressed:
             handleChatCompressionEvent(event.value, userMessageTimestamp);
             break;
-          case ServerGeminiEventType.ToolCallConfirmation:
-          case ServerGeminiEventType.ToolCallResponse:
+          case ServerM31aEventType.ToolCallConfirmation:
+          case ServerM31aEventType.ToolCallResponse:
             // do nothing
             break;
-          case ServerGeminiEventType.MaxSessionTurns:
+          case ServerM31aEventType.MaxSessionTurns:
             hasTerminalEvent = true;
             handleMaxSessionTurnsEvent();
             break;
-          case ServerGeminiEventType.ContextWindowWillOverflow:
+          case ServerM31aEventType.ContextWindowWillOverflow:
             hasTerminalEvent = true;
             handleContextWindowWillOverflowEvent(
               event.value.estimatedRequestTokenCount,
               event.value.remainingTokenCount,
             );
             break;
-          case ServerGeminiEventType.Finished:
+          case ServerM31aEventType.Finished:
             handleFinishedEvent(event, userMessageTimestamp);
             break;
-          case ServerGeminiEventType.Citation:
+          case ServerM31aEventType.Citation:
             handleCitationEvent(event.value, userMessageTimestamp);
             break;
-          case ServerGeminiEventType.ModelInfo:
+          case ServerM31aEventType.ModelInfo:
             handleChatModelEvent(event.value, userMessageTimestamp);
             break;
-          case ServerGeminiEventType.LoopDetected:
+          case ServerM31aEventType.LoopDetected:
             // handle later because we want to move pending history to history
             // before we add loop detected message to history
             loopDetectedRef.current = true;
             break;
-          case ServerGeminiEventType.Retry:
+          case ServerM31aEventType.Retry:
             // Handled transparently by the backend stream retries.
             break;
-          case ServerGeminiEventType.InvalidStream:
+          case ServerM31aEventType.InvalidStream:
             hasTerminalEvent = true;
             handleInvalidStreamEvent(event.value, userMessageTimestamp);
             break;
@@ -1903,7 +1897,7 @@ export const useM31aStream = (
           pendingToolCallRequestsRef.current = [];
         }
       } else {
-        const hasVisibleText = geminiMessageBuffer.trim().length > 0;
+        const hasVisibleText = m31aMessageBuffer.trim().length > 0;
         if (
           isContinuation &&
           !hasVisibleText &&
@@ -1996,7 +1990,7 @@ export const useM31aStream = (
             prompt_id = config.getSessionId() + '########' + getPromptCount();
           }
           return promptIdContext.run(prompt_id, async () => {
-            const { queryToSend, shouldProceed } = await prepareQueryForGemini(
+            const { queryToSend, shouldProceed } = await prepareQueryForM31a(
               query,
               userMessageTimestamp,
               abortSignal,
@@ -2052,7 +2046,7 @@ export const useM31aStream = (
                 undefined,
                 query,
               );
-              const processingStatus = await processGeminiStreamEvents(
+              const processingStatus = await processM31aStreamEvents(
                 stream,
                 userMessageTimestamp,
                 abortSignal,
@@ -2142,8 +2136,8 @@ export const useM31aStream = (
     [
       streamingState,
       setModelSwitchedFromQuotaError,
-      prepareQueryForGemini,
-      processGeminiStreamEvents,
+      prepareQueryForM31a,
+      processM31aStreamEvents,
       pendingHistoryItemRef,
       addItem,
       setPendingHistoryItem,
@@ -2292,11 +2286,11 @@ export const useM31aStream = (
       if (turnCancelledRef.current) {
         setIsResponding(false);
         pendingToolCallRequestsRef.current = [];
-        const geminiTools = completedAndReadyToSubmitTools.filter(
+        const m31aTools = completedAndReadyToSubmitTools.filter(
           (t) => !t.request.isClientInitiated,
         );
-        if (m31aClient && geminiTools.length > 0) {
-          const combinedParts = geminiTools.flatMap(
+        if (m31aClient && m31aTools.length > 0) {
+          const combinedParts = m31aTools.flatMap(
             (toolCall) => toolCall.response.responseParts,
           );
           if (combinedParts.length > 0) {
@@ -2363,23 +2357,23 @@ export const useM31aStream = (
         }
       }
 
-      const geminiTools = completedAndReadyToSubmitTools.filter(
+      const m31aTools = completedAndReadyToSubmitTools.filter(
         (t) => !t.request.isClientInitiated,
       );
 
       if (isLowErrorVerbosity) {
         // Low-mode suppression applies only to model-initiated tool failures.
-        suppressedToolErrorCountRef.current += geminiTools.filter(
+        suppressedToolErrorCountRef.current += m31aTools.filter(
           (tc) => tc.status === CoreToolCallStatus.Error,
         ).length;
       }
 
-      if (geminiTools.length === 0) {
+      if (m31aTools.length === 0) {
         return;
       }
 
       // Check if any tool requested to stop execution immediately
-      const stopExecutionTool = geminiTools.find(
+      const stopExecutionTool = m31aTools.find(
         (tc) => tc.response.errorType === ToolErrorType.STOP_EXECUTION,
       );
 
@@ -2392,16 +2386,16 @@ export const useM31aStream = (
         maybeAddLowVerbosityFailureNote();
         setIsResponding(false);
 
-        const callIdsToMarkAsSubmitted = geminiTools.map(
+        const callIdsToMarkAsSubmitted = m31aTools.map(
           (toolCall) => toolCall.request.callId,
         );
         markToolsAsSubmitted(callIdsToMarkAsSubmitted);
         return;
       }
 
-      // If all the tools were cancelled, don't submit a response to Gemini.
+      // If all the tools were cancelled, don't submit a response to M31A.
       // Note: we ignore the topic tool because the user doesn't have a chance to decline it.
-      const declinableTools = geminiTools.filter(
+      const declinableTools = m31aTools.filter(
         (tc) => !isTopicTool(tc.request.name),
       );
       const allDeclinableToolsCancelled =
@@ -2410,8 +2404,8 @@ export const useM31aStream = (
           (tc) => tc.status === CoreToolCallStatus.Cancelled,
         );
       const allToolsCancelled =
-        geminiTools.length > 0 &&
-        geminiTools.every((tc) => tc.status === CoreToolCallStatus.Cancelled);
+        m31aTools.length > 0 &&
+        m31aTools.every((tc) => tc.status === CoreToolCallStatus.Cancelled);
 
       if (allDeclinableToolsCancelled || allToolsCancelled) {
         // If the turn was cancelled via the imperative escape key flow,
@@ -2429,18 +2423,18 @@ export const useM31aStream = (
         // that already completed (and may have changed files) stay in history.
         m31aClient?.discardTrailingUnansweredToolCallTurn();
 
-        const callIdsToMarkAsSubmitted = geminiTools.map(
+        const callIdsToMarkAsSubmitted = m31aTools.map(
           (toolCall) => toolCall.request.callId,
         );
         markToolsAsSubmitted(callIdsToMarkAsSubmitted);
         return;
       }
 
-      const responsesToSend: Part[] = geminiTools.flatMap(
+      const responsesToSend: Part[] = m31aTools.flatMap(
         (toolCall) => toolCall.response.responseParts,
       );
 
-      const callIdsToMarkAsSubmitted = geminiTools.map(
+      const callIdsToMarkAsSubmitted = m31aTools.map(
         (toolCall) => toolCall.request.callId,
       );
 
@@ -2483,7 +2477,7 @@ export const useM31aStream = (
         }
       }
 
-      const prompt_ids = geminiTools.map(
+      const prompt_ids = m31aTools.map(
         (toolCall) => toolCall.request.prompt_id,
       );
 
@@ -2577,7 +2571,7 @@ export const useM31aStream = (
   const lastOutputTime = Math.max(
     lastToolOutputTime,
     lastShellOutputTime,
-    lastGeminiActivityTime,
+    lastM31aActivityTime,
   );
 
   return {

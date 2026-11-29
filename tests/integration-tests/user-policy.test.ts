@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { join } from 'node:path';
 import { TestRig, M31A_DIR } from './test-helper.js';
@@ -44,7 +38,7 @@ priority = 100
     // Run gemini with a prompt that triggers ls -F
     // approvalMode: 'default' in headless mode will DENY if it hits ASK_USER
     const result = await rig.run({
-      args: ['-p', 'Run ls -F', '--model', 'gemini-3.1-pro-preview'],
+      args: ['-p', 'Run ls -F', '--model', 'nvidia/nemotron-3-ultra-550b-a55b'],
       approvalMode: 'default',
     });
 
@@ -71,7 +65,7 @@ priority = 100
 
     // Run gemini with a prompt that triggers ls -F
     const result = await rig.run({
-      args: ['-p', 'Run ls -F', '--model', 'gemini-3.1-pro-preview'],
+      args: ['-p', 'Run ls -F', '--model', 'nvidia/nemotron-3-ultra-550b-a55b'],
       approvalMode: 'default',
     });
 

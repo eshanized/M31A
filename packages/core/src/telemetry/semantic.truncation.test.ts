@@ -1,8 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
 import { describe, it, expect } from 'vitest';
 import { toInputMessages } from './semantic.js';
 import { type Content } from '@m31a/genai';

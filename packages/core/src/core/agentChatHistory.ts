@@ -1,13 +1,7 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { Content } from '@m31a/genai';
 
 /**
- * A durable wrapper for Gemini Content that carries a stable ID.
+ * A durable wrapper for M31A Content that carries a stable ID.
  * This ID is preserved across all transformations and is used as the anchor
  * for context graph node identity.
  */
@@ -61,7 +55,7 @@ export class AgentChatHistory {
   }
 
   /**
-   * Returns a copy of the raw Gemini Content[] for API consumption.
+   * Returns a copy of the raw M31A Content[] for API consumption.
    */
   getContents(): Content[] {
     return this.history.map((h) => h.content);

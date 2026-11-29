@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type {
   Content,
   GenerateContentResponse,
@@ -237,7 +231,7 @@ export class HookTranslatorGenAIv1 extends HookTranslator {
     // thought, etc.) that toHookLLMRequest filtered out for the simplified
     // hook API. Without this merge, a BeforeModel hook that modifies text
     // would destroy tool call/response history and cause the model to loop
-    // (see https://github.com/m31a/M31A/issues/25558).
+    // (see https://github.com/eshanized/M31A/issues/25558).
     //
     // If the hook returned a partial request without messages (e.g. only
     // overriding `model`), fall back to the base request's contents so the

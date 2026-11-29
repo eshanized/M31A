@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import stripAnsi from 'strip-ansi';
 
 export function checkInput(input: string | null | undefined): boolean {

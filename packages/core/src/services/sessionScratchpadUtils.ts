@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { SHELL_TOOL_NAME } from '../tools/definitions/base-declarations.js';
 
 const WORKFLOW_PART_SEPARATOR = ' | ';

@@ -1,11 +1,5 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
- * Regression test for https://github.com/m31a/M31A/issues/24181
+ * Regression test for https://github.com/eshanized/M31A/issues/24181
  * ("타이핑 한 글자마다 랜더가 되어서 계속 새 줄이뜬다" – a new copy of the UI
  * appears on every render).
  *

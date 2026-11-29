@@ -18,7 +18,7 @@ help:
 	@echo "  make debug            - Start the M31A in debug mode"
 	@echo ""
 	@echo "  make run-npx          - Run the CLI using npx (for testing the published package)"
-	@echo "  make create-alias     - Create a 'gemini' alias for your shell"
+	@echo "  make create-alias     - Create an 'm31a' alias for your shell"
 
 install:
 	npm install
@@ -53,7 +53,7 @@ debug:
 
 
 run-npx:
-	npx https://github.com/m31a/M31A
+	npx https://github.com/eshanized/M31A
 
 create-alias:
 	scripts/create_alias.sh

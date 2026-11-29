@@ -1,15 +1,9 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { FinishReason } from '@m31a/genai';
 import { LegacyAgentSession } from './legacy-agent-session.js';
 import type { LegacyAgentSessionDeps } from './legacy-agent-session.js';
-import { GeminiEventType } from '../core/turn.js';
-import type { ServerGeminiStreamEvent } from '../core/turn.js';
+import { M31aEventType } from '../core/turn.js';
+import type { ServerM31aStreamEvent } from '../core/turn.js';
 import type { AgentEvent, AgentSend } from './types.js';
 import { ToolErrorType } from '../tools/tool-error.js';
 import type {
@@ -62,8 +56,8 @@ function createMockDeps(
 }
 
 async function* makeStream(
-  events: ServerGeminiStreamEvent[],
-): AsyncGenerator<ServerGeminiStreamEvent> {
+  events: ServerM31aStreamEvent[],
+): AsyncGenerator<ServerM31aStreamEvent> {
   for (const event of events) {
     yield event;
   }
@@ -153,9 +147,9 @@ describe('LegacyAgentSession', () => {
       >;
       sendMock.mockReturnValue(
         makeStream([
-          { type: GeminiEventType.Content, value: 'hello' },
+          { type: M31aEventType.Content, value: 'hello' },
           {
-            type: GeminiEventType.Finished,
+            type: M31aEventType.Finished,
             value: { reason: FinishReason.STOP, usageMetadata: undefined },
           },
         ]),
@@ -174,7 +168,7 @@ describe('LegacyAgentSession', () => {
       sendMock.mockReturnValue(
         makeStream([
           {
-            type: GeminiEventType.Finished,
+            type: M31aEventType.Finished,
             value: { reason: FinishReason.STOP, usageMetadata: undefined },
           },
         ]),
@@ -216,7 +210,7 @@ describe('LegacyAgentSession', () => {
       sendMock.mockReturnValue(
         makeStream([
           {
-            type: GeminiEventType.Finished,
+            type: M31aEventType.Finished,
             value: { reason: FinishReason.STOP, usageMetadata: undefined },
           },
         ]),
@@ -259,9 +253,9 @@ describe('LegacyAgentSession', () => {
             resolveHang = resolve;
           });
           yield {
-            type: GeminiEventType.Finished,
+            type: M31aEventType.Finished,
             value: { reason: FinishReason.STOP, usageMetadata: undefined },
-          } as ServerGeminiStreamEvent;
+          } as ServerM31aStreamEvent;
         })(),
       );
 
@@ -284,18 +278,18 @@ describe('LegacyAgentSession', () => {
       sendMock
         .mockReturnValueOnce(
           makeStream([
-            { type: GeminiEventType.Content, value: 'first response' },
+            { type: M31aEventType.Content, value: 'first response' },
             {
-              type: GeminiEventType.Finished,
+              type: M31aEventType.Finished,
               value: { reason: FinishReason.STOP, usageMetadata: undefined },
             },
           ]),
         )
         .mockReturnValueOnce(
           makeStream([
-            { type: GeminiEventType.Content, value: 'second response' },
+            { type: M31aEventType.Content, value: 'second response' },
             {
-              type: GeminiEventType.Finished,
+              type: M31aEventType.Finished,
               value: { reason: FinishReason.STOP, usageMetadata: undefined },
             },
           ]),
@@ -345,10 +339,10 @@ describe('LegacyAgentSession', () => {
       >;
       sendMock.mockReturnValue(
         makeStream([
-          { type: GeminiEventType.Content, value: 'Hello' },
-          { type: GeminiEventType.Content, value: ' World' },
+          { type: M31aEventType.Content, value: 'Hello' },
+          { type: M31aEventType.Content, value: ' World' },
           {
-            type: GeminiEventType.Finished,
+            type: M31aEventType.Finished,
             value: { reason: FinishReason.STOP, usageMetadata: undefined },
           },
         ]),
@@ -386,11 +380,11 @@ describe('LegacyAgentSession', () => {
       sendMock.mockReturnValueOnce(
         makeStream([
           {
-            type: GeminiEventType.ToolCallRequest,
+            type: M31aEventType.ToolCallRequest,
             value: makeToolRequest('call-1', 'read_file'),
           },
           {
-            type: GeminiEventType.Finished,
+            type: M31aEventType.Finished,
             value: { reason: FinishReason.STOP, usageMetadata: undefined },
           },
         ]),
@@ -398,9 +392,9 @@ describe('LegacyAgentSession', () => {
       // Second turn: model provides final answer
       sendMock.mockReturnValueOnce(
         makeStream([
-          { type: GeminiEventType.Content, value: 'Done!' },
+          { type: M31aEventType.Content, value: 'Done!' },
           {
-            type: GeminiEventType.Finished,
+            type: M31aEventType.Finished,
             value: { reason: FinishReason.STOP, usageMetadata: undefined },
           },
         ]),
@@ -451,20 +445,20 @@ describe('LegacyAgentSession', () => {
       sendMock.mockReturnValueOnce(
         makeStream([
           {
-            type: GeminiEventType.ToolCallRequest,
+            type: M31aEventType.ToolCallRequest,
             value: makeToolRequest('call-1', 'write_file'),
           },
           {
-            type: GeminiEventType.Finished,
+            type: M31aEventType.Finished,
             value: { reason: FinishReason.STOP, usageMetadata: undefined },
           },
         ]),
       );
       sendMock.mockReturnValueOnce(
         makeStream([
-          { type: GeminiEventType.Content, value: 'Failed' },
+          { type: M31aEventType.Content, value: 'Failed' },
           {
-            type: GeminiEventType.Finished,
+            type: M31aEventType.Finished,
             value: { reason: FinishReason.STOP, usageMetadata: undefined },
           },
         ]),
@@ -510,11 +504,11 @@ describe('LegacyAgentSession', () => {
       sendMock.mockReturnValueOnce(
         makeStream([
           {
-            type: GeminiEventType.ToolCallRequest,
+            type: M31aEventType.ToolCallRequest,
             value: makeToolRequest('call-1', 'dangerous_tool'),
           },
           {
-            type: GeminiEventType.Finished,
+            type: M31aEventType.Finished,
             value: { reason: FinishReason.STOP, usageMetadata: undefined },
           },
         ]),
@@ -554,11 +548,11 @@ describe('LegacyAgentSession', () => {
       sendMock.mockReturnValueOnce(
         makeStream([
           {
-            type: GeminiEventType.ToolCallRequest,
+            type: M31aEventType.ToolCallRequest,
             value: makeToolRequest('call-1', 'write_file'),
           },
           {
-            type: GeminiEventType.Finished,
+            type: M31aEventType.Finished,
             value: { reason: FinishReason.STOP, usageMetadata: undefined },
           },
         ]),
@@ -611,11 +605,11 @@ describe('LegacyAgentSession', () => {
       sendMock.mockReturnValueOnce(
         makeStream([
           {
-            type: GeminiEventType.ToolCallRequest,
+            type: M31aEventType.ToolCallRequest,
             value: makeToolRequest('call-1', 'read_file'),
           },
           {
-            type: GeminiEventType.Finished,
+            type: M31aEventType.Finished,
             value: { reason: FinishReason.STOP, usageMetadata: undefined },
           },
         ]),
@@ -625,7 +619,7 @@ describe('LegacyAgentSession', () => {
       sendMock.mockReturnValueOnce(
         makeStream([
           {
-            type: GeminiEventType.Finished,
+            type: M31aEventType.Finished,
             value: { reason: FinishReason.STOP, usageMetadata: undefined },
           },
         ]),
@@ -634,9 +628,9 @@ describe('LegacyAgentSession', () => {
       // Third turn (retry after nudge): model finally provides final answer
       sendMock.mockReturnValueOnce(
         makeStream([
-          { type: GeminiEventType.Content, value: 'Analysis completed.' },
+          { type: M31aEventType.Content, value: 'Analysis completed.' },
           {
-            type: GeminiEventType.Finished,
+            type: M31aEventType.Finished,
             value: { reason: FinishReason.STOP, usageMetadata: undefined },
           },
         ]),
@@ -695,7 +689,7 @@ describe('LegacyAgentSession', () => {
       sendMock.mockReturnValue(
         makeStream([
           {
-            type: GeminiEventType.AgentExecutionStopped,
+            type: M31aEventType.AgentExecutionStopped,
             value: { reason: 'hook', systemMessage: 'Halted by hook' },
           },
         ]),
@@ -719,12 +713,12 @@ describe('LegacyAgentSession', () => {
       sendMock.mockReturnValue(
         makeStream([
           {
-            type: GeminiEventType.AgentExecutionBlocked,
+            type: M31aEventType.AgentExecutionBlocked,
             value: { reason: 'Blocked by hook' },
           },
-          { type: GeminiEventType.Content, value: 'Final answer' },
+          { type: M31aEventType.Content, value: 'Final answer' },
           {
-            type: GeminiEventType.Finished,
+            type: M31aEventType.Finished,
             value: { reason: FinishReason.STOP, usageMetadata: undefined },
           },
         ]),
@@ -766,7 +760,7 @@ describe('LegacyAgentSession', () => {
       sendMock.mockReturnValue(
         makeStream([
           {
-            type: GeminiEventType.Error,
+            type: M31aEventType.Error,
             value: { error: new Error('API error') },
           },
         ]),
@@ -790,10 +784,10 @@ describe('LegacyAgentSession', () => {
       // LoopDetected followed by more content — stream continues
       sendMock.mockReturnValue(
         makeStream([
-          { type: GeminiEventType.LoopDetected },
-          { type: GeminiEventType.Content, value: 'continuing after loop' },
+          { type: M31aEventType.LoopDetected },
+          { type: M31aEventType.Content, value: 'continuing after loop' },
           {
-            type: GeminiEventType.Finished,
+            type: M31aEventType.Finished,
             value: { reason: FinishReason.STOP, usageMetadata: undefined },
           },
         ]),
@@ -843,7 +837,7 @@ describe('LegacyAgentSession', () => {
       >;
       sendMock.mockReturnValue(
         makeStream([
-          { type: GeminiEventType.Content, value: 'should not be reached' },
+          { type: M31aEventType.Content, value: 'should not be reached' },
         ]),
       );
 
@@ -868,7 +862,7 @@ describe('LegacyAgentSession', () => {
         typeof vi.fn
       >;
       sendMock.mockReturnValue(
-        makeStream([{ type: GeminiEventType.MaxSessionTurns }]),
+        makeStream([{ type: M31aEventType.MaxSessionTurns }]),
       );
 
       const session = new LegacyAgentSession(deps);
@@ -940,17 +934,17 @@ describe('LegacyAgentSession', () => {
       sendMock.mockReturnValue(
         (async function* () {
           yield {
-            type: GeminiEventType.Content,
+            type: M31aEventType.Content,
             value: 'start',
-          } as ServerGeminiStreamEvent;
+          } as ServerM31aStreamEvent;
           // Wait until externally resolved (by abort)
           await new Promise<void>((resolve) => {
             resolveHang = resolve;
           });
           yield {
-            type: GeminiEventType.Finished,
+            type: M31aEventType.Finished,
             value: { reason: FinishReason.STOP, usageMetadata: undefined },
-          } as ServerGeminiStreamEvent;
+          } as ServerM31aStreamEvent;
         })(),
       );
 
@@ -981,11 +975,11 @@ describe('LegacyAgentSession', () => {
       sendMock.mockReturnValue(
         makeStream([
           {
-            type: GeminiEventType.ToolCallRequest,
+            type: M31aEventType.ToolCallRequest,
             value: makeToolRequest('call-1', 'slow_tool'),
           },
           {
-            type: GeminiEventType.Finished,
+            type: M31aEventType.Finished,
             value: { reason: FinishReason.STOP, usageMetadata: undefined },
           },
         ]),
@@ -1032,9 +1026,9 @@ describe('LegacyAgentSession', () => {
       >;
       sendMock.mockReturnValue(
         makeStream([
-          { type: GeminiEventType.Content, value: 'hi' },
+          { type: M31aEventType.Content, value: 'hi' },
           {
-            type: GeminiEventType.Finished,
+            type: M31aEventType.Finished,
             value: { reason: FinishReason.STOP, usageMetadata: undefined },
           },
         ]),
@@ -1056,9 +1050,9 @@ describe('LegacyAgentSession', () => {
       >;
       sendMock.mockReturnValue(
         makeStream([
-          { type: GeminiEventType.Content, value: 'hello later' },
+          { type: M31aEventType.Content, value: 'hello later' },
           {
-            type: GeminiEventType.Finished,
+            type: M31aEventType.Finished,
             value: { reason: FinishReason.STOP, usageMetadata: undefined },
           },
         ]),
@@ -1088,18 +1082,18 @@ describe('LegacyAgentSession', () => {
       sendMock
         .mockReturnValueOnce(
           makeStream([
-            { type: GeminiEventType.Content, value: 'first answer' },
+            { type: M31aEventType.Content, value: 'first answer' },
             {
-              type: GeminiEventType.Finished,
+              type: M31aEventType.Finished,
               value: { reason: FinishReason.STOP, usageMetadata: undefined },
             },
           ]),
         )
         .mockReturnValueOnce(
           makeStream([
-            { type: GeminiEventType.Content, value: 'second answer' },
+            { type: M31aEventType.Content, value: 'second answer' },
             {
-              type: GeminiEventType.Finished,
+              type: M31aEventType.Finished,
               value: { reason: FinishReason.STOP, usageMetadata: undefined },
             },
           ]),
@@ -1140,18 +1134,18 @@ describe('LegacyAgentSession', () => {
       sendMock
         .mockReturnValueOnce(
           makeStream([
-            { type: GeminiEventType.Content, value: 'first answer' },
+            { type: M31aEventType.Content, value: 'first answer' },
             {
-              type: GeminiEventType.Finished,
+              type: M31aEventType.Finished,
               value: { reason: FinishReason.STOP, usageMetadata: undefined },
             },
           ]),
         )
         .mockReturnValueOnce(
           makeStream([
-            { type: GeminiEventType.Content, value: 'second answer' },
+            { type: M31aEventType.Content, value: 'second answer' },
             {
-              type: GeminiEventType.Finished,
+              type: M31aEventType.Finished,
               value: { reason: FinishReason.STOP, usageMetadata: undefined },
             },
           ]),
@@ -1198,18 +1192,18 @@ describe('LegacyAgentSession', () => {
       sendMock
         .mockReturnValueOnce(
           makeStream([
-            { type: GeminiEventType.Content, value: 'first answer' },
+            { type: M31aEventType.Content, value: 'first answer' },
             {
-              type: GeminiEventType.Finished,
+              type: M31aEventType.Finished,
               value: { reason: FinishReason.STOP, usageMetadata: undefined },
             },
           ]),
         )
         .mockReturnValueOnce(
           makeStream([
-            { type: GeminiEventType.Content, value: 'second answer' },
+            { type: M31aEventType.Content, value: 'second answer' },
             {
-              type: GeminiEventType.Finished,
+              type: M31aEventType.Finished,
               value: { reason: FinishReason.STOP, usageMetadata: undefined },
             },
           ]),
@@ -1258,9 +1252,9 @@ describe('LegacyAgentSession', () => {
       >;
       sendMock.mockReturnValue(
         makeStream([
-          { type: GeminiEventType.Content, value: 'Hello' },
+          { type: M31aEventType.Content, value: 'Hello' },
           {
-            type: GeminiEventType.Finished,
+            type: M31aEventType.Finished,
             value: { reason: FinishReason.STOP, usageMetadata: undefined },
           },
         ]),
@@ -1281,7 +1275,7 @@ describe('LegacyAgentSession', () => {
       sendMock.mockReturnValue(
         makeStream([
           {
-            type: GeminiEventType.Error,
+            type: M31aEventType.Error,
             value: { error: new Error('API error') },
           },
         ]),
@@ -1304,11 +1298,11 @@ describe('LegacyAgentSession', () => {
       sendMock.mockReturnValueOnce(
         makeStream([
           {
-            type: GeminiEventType.ToolCallRequest,
+            type: M31aEventType.ToolCallRequest,
             value: makeToolRequest('call-1', 'read_file'),
           },
           {
-            type: GeminiEventType.Finished,
+            type: M31aEventType.Finished,
             value: {
               reason: FinishReason.STOP,
               usageMetadata: {
@@ -1322,9 +1316,9 @@ describe('LegacyAgentSession', () => {
       // Second turn: final answer
       sendMock.mockReturnValueOnce(
         makeStream([
-          { type: GeminiEventType.Content, value: 'Answer' },
+          { type: M31aEventType.Content, value: 'Answer' },
           {
-            type: GeminiEventType.Finished,
+            type: M31aEventType.Finished,
             value: { reason: FinishReason.STOP, usageMetadata: undefined },
           },
         ]),
@@ -1352,11 +1346,11 @@ describe('LegacyAgentSession', () => {
       sendMock.mockReturnValueOnce(
         makeStream([
           {
-            type: GeminiEventType.ToolCallRequest,
+            type: M31aEventType.ToolCallRequest,
             value: makeToolRequest('call-1', 'read_file'),
           },
           {
-            type: GeminiEventType.Finished,
+            type: M31aEventType.Finished,
             value: {
               reason: FinishReason.STOP,
               usageMetadata: {
@@ -1369,9 +1363,9 @@ describe('LegacyAgentSession', () => {
       );
       sendMock.mockReturnValueOnce(
         makeStream([
-          { type: GeminiEventType.Content, value: 'Done' },
+          { type: M31aEventType.Content, value: 'Done' },
           {
-            type: GeminiEventType.Finished,
+            type: M31aEventType.Finished,
             value: { reason: FinishReason.STOP, usageMetadata: undefined },
           },
         ]),

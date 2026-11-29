@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type {
   Config,
   ToolCallRequestInfo,
@@ -15,7 +9,7 @@ import { isSlashCommand } from './ui/utils/commandUtils.js';
 import type { LoadedSettings } from './config/settings.js';
 import {
   convertSessionToClientHistory,
-  GeminiEventType,
+  M31aEventType,
   FatalInputError,
   FatalCancellationError,
   promptIdContext,
@@ -378,7 +372,7 @@ export async function runNonInteractive(
             handleCancellationError(config, abortExitCode);
           }
 
-          if (event.type === GeminiEventType.Content) {
+          if (event.type === M31aEventType.Content) {
             const isRaw =
               config.getRawOutput() || config.getAcceptRawOutputRisk();
             const output = isRaw ? event.value : stripAnsi(event.value);
@@ -397,7 +391,7 @@ export async function runNonInteractive(
                 textOutput.write(output);
               }
             }
-          } else if (event.type === GeminiEventType.ToolCallRequest) {
+          } else if (event.type === M31aEventType.ToolCallRequest) {
             if (streamFormatter) {
               streamFormatter.emitEvent({
                 type: JsonStreamEventType.TOOL_USE,
@@ -408,7 +402,7 @@ export async function runNonInteractive(
               });
             }
             toolCallRequests.push(event.value);
-          } else if (event.type === GeminiEventType.LoopDetected) {
+          } else if (event.type === M31aEventType.LoopDetected) {
             const message = 'Loop detected, stopping execution';
             if (streamFormatter) {
               streamFormatter.emitEvent({
@@ -419,7 +413,7 @@ export async function runNonInteractive(
               });
             }
             warnings.push(message);
-          } else if (event.type === GeminiEventType.MaxSessionTurns) {
+          } else if (event.type === M31aEventType.MaxSessionTurns) {
             const message = 'Maximum session turns exceeded';
             if (streamFormatter) {
               streamFormatter.emitEvent({
@@ -430,7 +424,7 @@ export async function runNonInteractive(
               });
             }
             warnings.push(message);
-          } else if (event.type === GeminiEventType.Error) {
+          } else if (event.type === M31aEventType.Error) {
             const normalized = normalizeError(event.value?.error);
             const code =
               normalized.code ??
@@ -455,7 +449,7 @@ export async function runNonInteractive(
               },
             );
             throw err;
-          } else if (event.type === GeminiEventType.AgentExecutionStopped) {
+          } else if (event.type === M31aEventType.AgentExecutionStopped) {
             const stopMessage = `Agent execution stopped: ${event.value.systemMessage?.trim() || event.value.reason}`;
             if (config.getOutputFormat() === OutputFormat.TEXT) {
               process.stderr.write(`${stopMessage}\n`);
@@ -489,9 +483,9 @@ export async function runNonInteractive(
               textOutput.ensureTrailingNewline(); // Ensure a final newline
             }
             return;
-          } else if (event.type === GeminiEventType.UserCancelled) {
+          } else if (event.type === M31aEventType.UserCancelled) {
             throw new FatalCancellationError('Operation cancelled.');
-          } else if (event.type === GeminiEventType.AgentExecutionBlocked) {
+          } else if (event.type === M31aEventType.AgentExecutionBlocked) {
             const blockMessage = `Agent execution blocked: ${event.value.systemMessage?.trim() || event.value.reason}`;
             if (config.getOutputFormat() === OutputFormat.TEXT) {
               process.stderr.write(`[WARNING] ${blockMessage}\n`);
@@ -504,7 +498,7 @@ export async function runNonInteractive(
               });
             }
             warnings.push(blockMessage);
-          } else if (event.type === GeminiEventType.InvalidStream) {
+          } else if (event.type === M31aEventType.InvalidStream) {
             const eventValue = event.value;
             if (eventValue?.type === 'NO_RESPONSE_TEXT') {
               invalidStreamError = TRUE_EMPTY_RESPONSE_MESSAGE;
@@ -611,7 +605,7 @@ export async function runNonInteractive(
             }
           }
 
-          // Record tool calls with full metadata before sending responses to Gemini
+          // Record tool calls with full metadata before sending responses to M31A
           try {
             const currentModel =
               m31aClient.getCurrentSequenceModel() ?? config.getModel();

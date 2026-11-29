@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import childProcess from 'node:child_process';
 import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
@@ -432,8 +426,8 @@ describe('Windows PowerShell CLI UI non-blocking parsing (#30249)', () => {
       const onDebugMessage = vi.fn();
       const setShellInputFocused = vi.fn();
       const config = createMockUiConfig();
-      const geminiClientCandidate: unknown = { addHistory: vi.fn() };
-      const m31aClient = geminiClientCandidate as M31aClient;
+      const m31aClientCandidate: unknown = { addHistory: vi.fn() };
+      const m31aClient = m31aClientCandidate as M31aClient;
 
       let lifecycleApi!: ReturnType<typeof useExecutionLifecycle>;
       function Harness() {

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type {
   Config,
   ResumedSessionData,
@@ -36,7 +30,7 @@ import {
   ROOT_SCHEDULER_ID,
   LegacyAgentSession,
   ToolErrorType,
-  geminiPartsToContentParts,
+  m31aPartsToContentParts,
   displayContentToString,
   debugLogger,
   normalizeError,
@@ -363,7 +357,7 @@ export async function runNonInteractive({
       // Start the agentic loop (runs in background)
       const { streamId } = await session.send({
         message: {
-          content: geminiPartsToContentParts(query),
+          content: m31aPartsToContentParts(query),
           displayContent: input,
         },
       });

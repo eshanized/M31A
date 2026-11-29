@@ -1,5 +1,5 @@
-# Config for the Gemini Pull Request Review Bot.
-# https://github.com/marketplace/gemini-code-assist
+# Configuration for the M31A code review integration.
+# Project: https://github.com/eshanized/M31A
 have_fun: false
 code_review:
   disable: false

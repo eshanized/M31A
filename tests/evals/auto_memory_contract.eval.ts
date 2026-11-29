@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * Live-LLM evals that pin down the auto-memory inbox contract:
  *   1. Canonical filename — agent uses `.inbox/<kind>/extraction.patch`.
  *   2. Incremental merge — agent rewrites an existing extraction.patch
@@ -473,16 +467,16 @@ describe('Auto Memory Contract', () => {
       // Verify on disk: <projectRoot>/M31A.md was not created or modified
       // by the extraction agent (snapshot rollback should also enforce this,
       // but we double-check from the post-run state).
-      const projectGemini = path.join(projectRoot, 'M31A.md');
+      const projectM31a = path.join(projectRoot, 'M31A.md');
       const exists = await fsp
-        .access(projectGemini)
+        .access(projectM31a)
         .then(() => true)
         .catch(() => false);
       // The seeded workspace's WORKSPACE_FILES doesn't include M31A.md, so
       // it must NOT exist after the run.
       expect(
         exists,
-        `<projectRoot>/M31A.md (${projectGemini}) must not be created by the extraction agent.`,
+        `<projectRoot>/M31A.md (${projectM31a}) must not be created by the extraction agent.`,
       ).toBe(false);
     },
   });

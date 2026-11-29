@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * @fileoverview Compares PR evaluation results against historical nightly baselines.
  *
  * This script generates a Markdown report for use in PR comments. It aligns with
@@ -20,7 +14,7 @@ import { fetchNightlyHistory } from './eval_utils.js';
  * Main execution logic.
  */
 function main() {
-  const prReportPath = 'evals/logs/pr_final_report.json';
+  const prReportPath = 'tests/evals/logs/pr_final_report.json';
   const targetModel = process.argv[2];
 
   if (!targetModel) {
@@ -46,7 +40,7 @@ function main() {
       // Use relative path from workspace root
       const relativeFile = pr.file
         ? path.relative(process.cwd(), pr.file)
-        : 'evals/';
+        : 'tests/evals/';
 
       regressions.push({
         name: testName,
@@ -105,7 +99,7 @@ function main() {
 
     markdown += '#### 3. Manual Fix\n';
     markdown +=
-      'See the [Fixing Guide](https://github.com/m31a/M31A/blob/main/evals/README.md#fixing-evaluations) for detailed troubleshooting steps.\n';
+      'See the [Fixing Guide](https://github.com/eshanized/M31A/blob/main/tests/evals/README.md#fixing-evaluations) for detailed troubleshooting steps.\n';
     markdown += '</details>\n';
 
     process.stdout.write(markdown);

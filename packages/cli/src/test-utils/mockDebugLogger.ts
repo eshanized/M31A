@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { vi } from 'vitest';
 import stripAnsi from 'strip-ansi';
 import { format } from 'node:util';

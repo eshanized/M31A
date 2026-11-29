@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * Factory to create a standard abort error for delay helpers.
  */
 export function createAbortError(): Error {

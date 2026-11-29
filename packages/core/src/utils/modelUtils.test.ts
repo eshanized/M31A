@@ -1,17 +1,11 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect } from 'vitest';
 import { normalizeModelId } from './modelUtils.js';
 
 describe('modelUtils', () => {
   describe('normalizeModelId', () => {
     it('should strip "models/" prefix if present', () => {
-      expect(normalizeModelId('models/gemini-3.1-pro-preview')).toBe(
-        'gemini-3.1-pro-preview',
+      expect(normalizeModelId('models/nvidia/nemotron-3-ultra-550b-a55b')).toBe(
+        'nvidia/nemotron-3-ultra-550b-a55b',
       );
       expect(normalizeModelId('models/gemini-1.5-flash')).toBe(
         'gemini-1.5-flash',
@@ -19,8 +13,8 @@ describe('modelUtils', () => {
     });
 
     it('should leave model ID untouched if prefix is not present', () => {
-      expect(normalizeModelId('gemini-3.1-pro-preview')).toBe(
-        'gemini-3.1-pro-preview',
+      expect(normalizeModelId('nvidia/nemotron-3-ultra-550b-a55b')).toBe(
+        'nvidia/nemotron-3-ultra-550b-a55b',
       );
       expect(normalizeModelId('auto')).toBe('auto');
     });

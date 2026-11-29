@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { ToolDefinition } from './types.js';
 import {
   TRACKER_CREATE_TASK_TOOL_NAME,

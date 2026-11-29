@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ExitPlanModeTool, ExitPlanModeInvocation } from './exit-plan-mode.js';
 import { createMockMessageBus } from '../test-utils/mock-message-bus.js';

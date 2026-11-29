@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import {
   describe,
   it,
@@ -13,7 +7,7 @@ import {
   type Mocked,
   type Mock,
 } from 'vitest';
-import { GeminiAgent } from './acpRpcDispatcher.js';
+import { M31aAgent } from './acpRpcDispatcher.js';
 import * as acp from '@agentclientprotocol/sdk';
 import {
   ApprovalMode,
@@ -69,12 +63,12 @@ vi.mock('@m31a/core', async (importOriginal) => {
   };
 });
 
-describe('GeminiAgent Session Resume', () => {
+describe('M31aAgent Session Resume', () => {
   let mockConfig: Mocked<Config>;
   let mockSettings: Mocked<LoadedSettings>;
   let mockArgv: CliArgs;
   let mockConnection: Mocked<acp.AgentSideConnection>;
-  let agent: GeminiAgent;
+  let agent: M31aAgent;
 
   beforeEach(() => {
     mockConfig = {
@@ -129,7 +123,7 @@ describe('GeminiAgent Session Resume', () => {
 
     (loadCliConfig as Mock).mockResolvedValue(mockConfig);
 
-    agent = new GeminiAgent(mockConfig, mockSettings, mockArgv, mockConnection);
+    agent = new M31aAgent(mockConfig, mockSettings, mockArgv, mockConnection);
   });
 
   it('should advertise loadSession capability', async () => {

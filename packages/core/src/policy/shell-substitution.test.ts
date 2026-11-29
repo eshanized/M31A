@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { expect, describe, it, beforeAll, vi } from 'vitest';
 import { PolicyEngine } from './policy-engine.js';
 import { ApprovalMode, PolicyDecision } from './types.js';

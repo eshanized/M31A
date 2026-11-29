@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { ApprovalMode, type PolicyRule } from '@m31a/core';
 import { CommandKind, type SlashCommand } from './types.js';
 import { MessageType } from '../types.js';

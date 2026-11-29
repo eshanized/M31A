@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * Manages the current active topic title and tactical intent for a session.
  * Hosted within the Config instance for session-scoping.
  */

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { ReadFileTool, type ReadFileToolParams } from './read-file.js';
 import { ToolErrorType } from './tool-error.js';
@@ -666,7 +660,7 @@ describe('ReadFileTool', () => {
       expect(schema.description).toMatchSnapshot();
     });
 
-    it('should return the Gemini 3 schema when a Gemini 3 modelId is provided', () => {
+    it('should return the M31A 3 schema when a M31A 3 modelId is provided', () => {
       const modelId = 'gemini-3-pro-preview';
       const schema = tool.getSchema(modelId);
       expect(schema.name).toBe(ReadFileTool.Name);

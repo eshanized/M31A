@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { SessionSummaryService } from './sessionSummaryService.js';
 import type { BaseLlmClient } from '../core/baseLlmClient.js';
@@ -170,7 +164,7 @@ describe('SessionSummaryService', () => {
           id: '2',
           timestamp: '2025-12-03T00:01:00Z',
           type: 'gemini',
-          content: [{ text: 'Gemini response' }],
+          content: [{ text: 'M31A response' }],
         },
       ];
 
@@ -181,7 +175,7 @@ describe('SessionSummaryService', () => {
       const promptText = callArgs.contents[0].parts[0].text;
 
       expect(promptText).toContain('User: User message');
-      expect(promptText).toContain('Assistant: Gemini response');
+      expect(promptText).toContain('Assistant: M31A response');
     });
 
     it('should exclude info messages', async () => {
@@ -202,7 +196,7 @@ describe('SessionSummaryService', () => {
           id: '3',
           timestamp: '2025-12-03T00:02:00Z',
           type: 'gemini',
-          content: [{ text: 'Gemini response' }],
+          content: [{ text: 'M31A response' }],
         },
       ];
 
@@ -213,7 +207,7 @@ describe('SessionSummaryService', () => {
       const promptText = callArgs.contents[0].parts[0].text;
 
       expect(promptText).toContain('User: User message');
-      expect(promptText).toContain('Assistant: Gemini response');
+      expect(promptText).toContain('Assistant: M31A response');
       expect(promptText).not.toContain('Info message');
     });
 
@@ -235,7 +229,7 @@ describe('SessionSummaryService', () => {
           id: '3',
           timestamp: '2025-12-03T00:02:00Z',
           type: 'gemini',
-          content: [{ text: 'Gemini response' }],
+          content: [{ text: 'M31A response' }],
         },
       ];
 
@@ -266,7 +260,7 @@ describe('SessionSummaryService', () => {
           id: '3',
           timestamp: '2025-12-03T00:02:00Z',
           type: 'gemini',
-          content: [{ text: 'Gemini response' }],
+          content: [{ text: 'M31A response' }],
         },
       ];
 
@@ -303,7 +297,7 @@ describe('SessionSummaryService', () => {
           id: '4',
           timestamp: '2025-12-03T00:03:00Z',
           type: 'gemini',
-          content: [{ text: 'Gemini answer' }],
+          content: [{ text: 'M31A answer' }],
         },
         {
           id: '5',
@@ -320,7 +314,7 @@ describe('SessionSummaryService', () => {
       const promptText = callArgs.contents[0].parts[0].text;
 
       expect(promptText).toContain('User: User question');
-      expect(promptText).toContain('Assistant: Gemini answer');
+      expect(promptText).toContain('Assistant: M31A answer');
       expect(promptText).not.toContain('System info');
       expect(promptText).not.toContain('Error occurred');
       expect(promptText).not.toContain('Warning message');

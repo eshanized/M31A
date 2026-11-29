@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import React from 'react';
 import { Box, Text, useIsScreenReaderEnabled } from 'ink';
 import { getDisplayString } from '@m31a/core';

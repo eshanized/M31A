@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { TelemetrySettings } from '../config/config.js';
 import { FatalConfigError } from '../utils/errors.js';
 import { TelemetryTarget } from './index.js';
@@ -314,11 +308,11 @@ export async function resolveTelemetrySettings(options: {
     }
   }
 
-  const rawGeminiEnvHeaders = sanitizedEnv['M31A_TELEMETRY_OTLP_HEADERS'];
-  let geminiEnvHeaders: Record<string, string> | undefined;
-  if (rawGeminiEnvHeaders !== undefined && rawGeminiEnvHeaders.trim() !== '') {
-    geminiEnvHeaders = parseOtlpHeaders(rawGeminiEnvHeaders);
-    if (geminiEnvHeaders === undefined) {
+  const rawM31aEnvHeaders = sanitizedEnv['M31A_TELEMETRY_OTLP_HEADERS'];
+  let m31aEnvHeaders: Record<string, string> | undefined;
+  if (rawM31aEnvHeaders !== undefined && rawM31aEnvHeaders.trim() !== '') {
+    m31aEnvHeaders = parseOtlpHeaders(rawM31aEnvHeaders);
+    if (m31aEnvHeaders === undefined) {
       throw createInvalidHeadersError('M31A_TELEMETRY_OTLP_HEADERS');
     }
   }
@@ -343,7 +337,7 @@ export async function resolveTelemetrySettings(options: {
   const otlpHeaders = mergeHeaders(
     settingsHeaders,
     otelEnvHeaders,
-    geminiEnvHeaders,
+    m31aEnvHeaders,
     argvHeaders,
   );
 

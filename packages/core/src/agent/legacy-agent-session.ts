@@ -1,15 +1,9 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
- * @fileoverview LegacyAgentSession backed by the existing Gemini client +
+ * @fileoverview LegacyAgentSession backed by the existing M31A client +
  * scheduler loop, adapted to the merged AgentProtocol / AgentSession surface.
  */
 
-import { GeminiEventType } from '../core/turn.js';
+import { M31aEventType } from '../core/turn.js';
 import type { Part, FinishReason } from '@m31a/genai';
 import type { M31aClient } from '../core/client.js';
 import type { Config } from '../config/config.js';
@@ -20,8 +14,8 @@ import { debugLogger } from '../utils/debugLogger.js';
 import type { EditorType } from '../utils/editor.js';
 import {
   buildToolResponseData,
-  contentPartsToGeminiParts,
-  geminiPartsToContentParts,
+  contentPartsToM31aParts,
+  m31aPartsToContentParts,
 } from './content-utils.js';
 import { populateToolDisplay } from './tool-display-utils.js';
 import { AgentSession } from './agent-session.js';
@@ -123,7 +117,7 @@ export class LegacyAgentProtocol implements AgentProtocol {
 
     this._beginNewStream();
     const streamId = this._translationState.streamId;
-    const parts = contentPartsToGeminiParts(message.content);
+    const parts = contentPartsToM31aParts(message.content);
     const userMessage = this._makeUserMessageEvent(
       message.content,
       message.displayContent,
@@ -210,11 +204,11 @@ export class LegacyAgentProtocol implements AgentProtocol {
           return;
         }
 
-        if (event.type === GeminiEventType.ToolCallRequest) {
+        if (event.type === M31aEventType.ToolCallRequest) {
           toolCallRequests.push(event.value);
         }
 
-        if (event.type === GeminiEventType.Content) {
+        if (event.type === M31aEventType.Content) {
           if (typeof event.value === 'string' && event.value.trim() !== '') {
             hasVisibleText = true;
           }
@@ -223,19 +217,19 @@ export class LegacyAgentProtocol implements AgentProtocol {
         this._emit(translateEvent(event, this._translationState));
 
         switch (event.type) {
-          case GeminiEventType.Error:
-          case GeminiEventType.InvalidStream:
-          case GeminiEventType.ContextWindowWillOverflow:
+          case M31aEventType.Error:
+          case M31aEventType.InvalidStream:
+          case M31aEventType.ContextWindowWillOverflow:
             this._finishStream('failed');
             return;
-          case GeminiEventType.Finished:
+          case M31aEventType.Finished:
             finishedReason = event.value.reason;
             break;
-          case GeminiEventType.AgentExecutionStopped:
-          case GeminiEventType.MaxSessionTurns:
+          case M31aEventType.AgentExecutionStopped:
+          case M31aEventType.MaxSessionTurns:
             this._clearActiveStream();
             return;
-          case GeminiEventType.UserCancelled:
+          case M31aEventType.UserCancelled:
             this._finishStream('aborted');
             return;
           default:
@@ -293,7 +287,7 @@ export class LegacyAgentProtocol implements AgentProtocol {
         const request = tc.request;
         const content: ContentPart[] = response.error
           ? [{ type: 'text', text: response.error.message }]
-          : geminiPartsToContentParts(response.responseParts);
+          : m31aPartsToContentParts(response.responseParts);
         const display = populateToolDisplay({
           name: request.name,
           invocation: 'invocation' in tc ? tc.invocation : undefined,

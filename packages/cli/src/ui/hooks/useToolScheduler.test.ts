@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act } from 'react';
 import { renderHook } from '../../test-utils/render.js';
@@ -130,11 +124,11 @@ describe('useToolScheduler', () => {
       request: { callId: 'call-1', name: 'test_tool' },
       status: CoreToolCallStatus.Executing,
       liveOutput: 'Loading...',
-      responseSubmittedToGemini: false,
+      responseSubmittedToM31a: false,
     });
   });
 
-  it('preserves responseSubmittedToGemini flag across updates', async () => {
+  it('preserves responseSubmittedToM31a flag across updates', async () => {
     const { result } = await renderHook(() =>
       useToolScheduler(
         vi.fn().mockResolvedValue(undefined),
@@ -176,7 +170,7 @@ describe('useToolScheduler', () => {
       markAsSubmitted(['call-1']);
     });
 
-    expect(result.current[0][0].responseSubmittedToGemini).toBe(true);
+    expect(result.current[0][0].responseSubmittedToM31a).toBe(true);
 
     // Verify flag is preserved across updates
     act(() => {
@@ -187,7 +181,7 @@ describe('useToolScheduler', () => {
       } as ToolCallsUpdateMessage);
     });
 
-    expect(result.current[0][0].responseSubmittedToGemini).toBe(true);
+    expect(result.current[0][0].responseSubmittedToM31a).toBe(true);
   });
 
   it('updates lastToolOutputTime when tools are executing', async () => {
@@ -372,13 +366,13 @@ describe('useToolScheduler', () => {
     act(() => {
       const [, , , setToolCalls] = result.current;
       setToolCalls((prev) =>
-        prev.map((t) => ({ ...t, responseSubmittedToGemini: true })),
+        prev.map((t) => ({ ...t, responseSubmittedToM31a: true })),
       );
     });
 
     const [toolCalls2] = result.current;
     expect(toolCalls2).toHaveLength(2);
-    expect(toolCalls2.every((t) => t.responseSubmittedToGemini)).toBe(true);
+    expect(toolCalls2.every((t) => t.responseSubmittedToM31a)).toBe(true);
   });
 
   it('ignores TOOL_CALLS_UPDATE from non-root schedulers when no tools await approval', async () => {

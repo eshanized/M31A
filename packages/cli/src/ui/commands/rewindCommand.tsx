@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import {
   CommandKind,
   type CommandContext,
@@ -32,7 +26,7 @@ import {
  * update the client and UI history, and clear the component.
  *
  * @param context The command context.
- * @param client Gemini client
+ * @param client M31A client
  * @param recordingService The chat recording service.
  * @param messageId The ID of the message to rewind to.
  * @param newText The new text for the input field after rewinding.

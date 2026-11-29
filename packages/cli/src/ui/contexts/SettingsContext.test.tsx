@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type React from 'react';
 import { Component, type ReactNode, act } from 'react';
 import { renderHook, render } from '../../test-utils/render.js';

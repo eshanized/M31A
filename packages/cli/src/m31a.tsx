@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import {
   type StartupWarning,
   WarningPriority,
@@ -179,10 +173,10 @@ export function setupUnhandledRejectionHandler() {
     .listeners('unhandledRejection')
     .some(
       (l) =>
-        Object.getOwnPropertyDescriptor(l, 'geminiListener')?.value === true,
+        Object.getOwnPropertyDescriptor(l, 'm31aListener')?.value === true,
     );
   if (!hasUnhandled) {
-    const geminiUnhandledRejectionListener = (
+    const m31aUnhandledRejectionListener = (
       reason: unknown,
       _promise: Promise<unknown>,
     ) => {
@@ -210,8 +204,8 @@ ${reason.stack}`
         appEvents.emit(AppEvent.OpenDebugConsole);
       }
     };
-    Object.assign(geminiUnhandledRejectionListener, { geminiListener: true });
-    process.on('unhandledRejection', geminiUnhandledRejectionListener);
+    Object.assign(m31aUnhandledRejectionListener, { m31aListener: true });
+    process.on('unhandledRejection', m31aUnhandledRejectionListener);
   }
 
   let isHandlingUncaughtException = false;
@@ -219,10 +213,10 @@ ${reason.stack}`
     .listeners('uncaughtException')
     .some(
       (l) =>
-        Object.getOwnPropertyDescriptor(l, 'geminiListener')?.value === true,
+        Object.getOwnPropertyDescriptor(l, 'm31aListener')?.value === true,
     );
   if (!hasUncaught) {
-    const geminiUncaughtExceptionListener = (error: unknown) => {
+    const m31aUncaughtExceptionListener = (error: unknown) => {
       if (error instanceof Error) {
         // Suppress known race condition error in node-pty on Windows and Linux
         const message = error.message || '';
@@ -311,8 +305,8 @@ Error: ${errorDetails}${stackDetails}`;
         }
       })();
     };
-    Object.assign(geminiUncaughtExceptionListener, { geminiListener: true });
-    process.on('uncaughtException', geminiUncaughtExceptionListener);
+    Object.assign(m31aUncaughtExceptionListener, { m31aListener: true });
+    process.on('uncaughtException', m31aUncaughtExceptionListener);
   }
 }
 

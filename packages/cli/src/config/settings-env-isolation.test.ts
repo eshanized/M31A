@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import * as path from 'node:path';
 import type * as osActual from 'node:os';
 
@@ -100,9 +94,9 @@ describe('Environment Isolation', () => {
   });
 
   it('should still load .m31a/.env even if ignoreLocalEnv is true', () => {
-    const workspaceGeminiEnv = path.join(mockWorkspace, M31A_DIR, '.env');
+    const workspaceM31aEnv = path.join(mockWorkspace, M31A_DIR, '.env');
     vi.mocked(fs.existsSync).mockImplementation(
-      (p) => p.toString() === workspaceGeminiEnv,
+      (p) => p.toString() === workspaceM31aEnv,
     );
     vi.mocked(fs.readFileSync).mockReturnValue('NVIDIA_API_KEY=gemini-local');
 

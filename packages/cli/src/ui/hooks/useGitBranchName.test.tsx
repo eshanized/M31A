@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { render } from '../../test-utils/render.js';
@@ -294,7 +288,7 @@ describe('useGitBranchName', () => {
   });
 
   it('should handle asynchronous watcher errors without crashing', async () => {
-    // Regression test for https://github.com/m31a/M31A/issues/28598.
+    // Regression test for https://github.com/eshanized/M31A/issues/28598.
     // Under the macOS Seatbelt sandbox, FSEvents is unavailable and fs.watch
     // reports EMFILE asynchronously via an 'error' event instead of throwing,
     // so a try/catch around fs.watch cannot catch it. An 'error' event with no

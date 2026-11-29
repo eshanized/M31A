@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { promises as fs } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -96,7 +90,7 @@ export async function runExitCleanup(): Promise<void> {
   cleanupPromise = (async () => {
     try {
       // drain stdin to prevent printing garbage on exit
-      // https://github.com/m31a/M31A/issues/16801
+      // https://github.com/eshanized/M31A/issues/16801
       try {
         await drainStdin();
       } catch {
@@ -170,7 +164,7 @@ async function drainStdin() {
  * Guards against concurrent shutdown from signals (SIGHUP, SIGTERM, SIGINT)
  * and TTY loss detection racing each other.
  *
- * @see https://github.com/m31a/M31A/issues/15874
+ * @see https://github.com/eshanized/M31A/issues/15874
  */
 async function gracefulShutdown(reason: string) {
   if (isShuttingDown) {

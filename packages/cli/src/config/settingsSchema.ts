@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 // --------------------------------------------------------------------------
 // IMPORTANT: After adding or updating settings, run `npm run docs:settings`
 // to regenerate the settings reference in `docs/get-started/configuration.md`.
@@ -3447,12 +3441,12 @@ export const SETTINGS_SCHEMA_DEFINITIONS: Record<
                 useLatestFlash: {
                   type: 'boolean',
                   description:
-                    'Whether the latest GA Flash model (Gemini 3.8 Flash) is launched and active.',
+                    'Whether the latest GA Flash model (M31A 3.8 Flash) is launched and active.',
                 },
                 useLatestFlashLite: {
                   type: 'boolean',
                   description:
-                    'Whether the latest GA Flash Lite model (Gemini 3.5 Flash Lite) is launched and active.',
+                    'Whether the latest GA Flash Lite model (M31A 3.5 Flash Lite) is launched and active.',
                 },
                 useGemini3_5Flash: {
                   type: 'boolean',

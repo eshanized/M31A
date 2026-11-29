@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { EventEmitter } from 'node:events';
 import type { Config, M31AExtension } from '../config/config.js';
 
@@ -72,7 +66,7 @@ export abstract class ExtensionLoader {
     });
     try {
       await this.config.getMcpClientManager()!.startExtension(extension);
-      await this.maybeRefreshGeminiTools(extension);
+      await this.maybeRefreshM31aTools(extension);
 
       // Register policy rules and checkers
       if (extension.rules || extension.checkers) {
@@ -136,7 +130,7 @@ export abstract class ExtensionLoader {
    * Refreshes the gemini tools list if it is initialized and the extension has
    * any excludeTools settings.
    */
-  private async maybeRefreshGeminiTools(
+  private async maybeRefreshM31aTools(
     extension: M31AExtension,
   ): Promise<void> {
     if (extension.excludeTools && extension.excludeTools.length > 0) {
@@ -179,7 +173,7 @@ export abstract class ExtensionLoader {
 
     try {
       await this.config.getMcpClientManager()!.stopExtension(extension);
-      await this.maybeRefreshGeminiTools(extension);
+      await this.maybeRefreshM31aTools(extension);
 
       // Unregister policy rules and checkers
       if (extension.rules || extension.checkers) {

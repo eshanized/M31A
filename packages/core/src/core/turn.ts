@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import {
   createUserContent,
   type Content,
@@ -52,7 +46,7 @@ export interface ServerTool {
   ): Promise<ToolCallConfirmationDetails | false>;
 }
 
-export enum GeminiEventType {
+export enum M31aEventType {
   Content = 'content',
   ToolCallRequest = 'tool_call_request',
   ToolCallResponse = 'tool_call_response',
@@ -73,12 +67,12 @@ export enum GeminiEventType {
   AgentExecutionBlocked = 'agent_execution_blocked',
 }
 
-export type ServerGeminiRetryEvent = {
-  type: GeminiEventType.Retry;
+export type ServerM31aRetryEvent = {
+  type: M31aEventType.Retry;
 };
 
-export type ServerGeminiAgentExecutionStoppedEvent = {
-  type: GeminiEventType.AgentExecutionStopped;
+export type ServerM31aAgentExecutionStoppedEvent = {
+  type: M31aEventType.AgentExecutionStopped;
   value: {
     reason: string;
     systemMessage?: string;
@@ -86,8 +80,8 @@ export type ServerGeminiAgentExecutionStoppedEvent = {
   };
 };
 
-export type ServerGeminiAgentExecutionBlockedEvent = {
-  type: GeminiEventType.AgentExecutionBlocked;
+export type ServerM31aAgentExecutionBlockedEvent = {
+  type: M31aEventType.AgentExecutionBlocked;
   value: {
     reason: string;
     systemMessage?: string;
@@ -95,16 +89,16 @@ export type ServerGeminiAgentExecutionBlockedEvent = {
   };
 };
 
-export type ServerGeminiContextWindowWillOverflowEvent = {
-  type: GeminiEventType.ContextWindowWillOverflow;
+export type ServerM31aContextWindowWillOverflowEvent = {
+  type: M31aEventType.ContextWindowWillOverflow;
   value: {
     estimatedRequestTokenCount: number;
     remainingTokenCount: number;
   };
 };
 
-export type ServerGeminiInvalidStreamEvent = {
-  type: GeminiEventType.InvalidStream;
+export type ServerM31aInvalidStreamEvent = {
+  type: M31aEventType.InvalidStream;
   value: {
     type:
       | 'NO_FINISH_REASON'
@@ -120,8 +114,8 @@ export type ServerGeminiInvalidStreamEvent = {
   };
 };
 
-export type ServerGeminiModelInfoEvent = {
-  type: GeminiEventType.ModelInfo;
+export type ServerM31aModelInfoEvent = {
+  type: M31aEventType.ModelInfo;
   value: string;
 };
 
@@ -130,11 +124,11 @@ export interface StructuredError {
   status?: number;
 }
 
-export interface GeminiErrorEventValue {
+export interface M31aErrorEventValue {
   error: unknown;
 }
 
-export interface GeminiFinishedEventValue {
+export interface M31aFinishedEventValue {
   reason: FinishReason | undefined;
   usageMetadata: GenerateContentResponseUsageMetadata | undefined;
 }
@@ -144,40 +138,40 @@ export interface ServerToolCallConfirmationDetails {
   details: ToolCallConfirmationDetails;
 }
 
-export type ServerGeminiContentEvent = {
-  type: GeminiEventType.Content;
+export type ServerM31aContentEvent = {
+  type: M31aEventType.Content;
   value: string;
   traceId?: string;
 };
 
-export type ServerGeminiThoughtEvent = {
-  type: GeminiEventType.Thought;
+export type ServerM31aThoughtEvent = {
+  type: M31aEventType.Thought;
   value: ThoughtSummary;
   traceId?: string;
 };
 
-export type ServerGeminiToolCallRequestEvent = {
-  type: GeminiEventType.ToolCallRequest;
+export type ServerM31aToolCallRequestEvent = {
+  type: M31aEventType.ToolCallRequest;
   value: ToolCallRequestInfo;
 };
 
-export type ServerGeminiToolCallResponseEvent = {
-  type: GeminiEventType.ToolCallResponse;
+export type ServerM31aToolCallResponseEvent = {
+  type: M31aEventType.ToolCallResponse;
   value: ToolCallResponseInfo;
 };
 
-export type ServerGeminiToolCallConfirmationEvent = {
-  type: GeminiEventType.ToolCallConfirmation;
+export type ServerM31aToolCallConfirmationEvent = {
+  type: M31aEventType.ToolCallConfirmation;
   value: ServerToolCallConfirmationDetails;
 };
 
-export type ServerGeminiUserCancelledEvent = {
-  type: GeminiEventType.UserCancelled;
+export type ServerM31aUserCancelledEvent = {
+  type: M31aEventType.UserCancelled;
 };
 
-export type ServerGeminiErrorEvent = {
-  type: GeminiEventType.Error;
-  value: GeminiErrorEventValue;
+export type ServerM31aErrorEvent = {
+  type: M31aEventType.Error;
+  value: M31aErrorEventValue;
 };
 
 export enum CompressionStatus {
@@ -206,49 +200,49 @@ export interface ChatCompressionInfo {
   compressionStatus: CompressionStatus;
 }
 
-export type ServerGeminiChatCompressedEvent = {
-  type: GeminiEventType.ChatCompressed;
+export type ServerM31aChatCompressedEvent = {
+  type: M31aEventType.ChatCompressed;
   value: ChatCompressionInfo | null;
 };
 
-export type ServerGeminiMaxSessionTurnsEvent = {
-  type: GeminiEventType.MaxSessionTurns;
+export type ServerM31aMaxSessionTurnsEvent = {
+  type: M31aEventType.MaxSessionTurns;
 };
 
-export type ServerGeminiFinishedEvent = {
-  type: GeminiEventType.Finished;
-  value: GeminiFinishedEventValue;
+export type ServerM31aFinishedEvent = {
+  type: M31aEventType.Finished;
+  value: M31aFinishedEventValue;
 };
 
-export type ServerGeminiLoopDetectedEvent = {
-  type: GeminiEventType.LoopDetected;
+export type ServerM31aLoopDetectedEvent = {
+  type: M31aEventType.LoopDetected;
 };
 
-export type ServerGeminiCitationEvent = {
-  type: GeminiEventType.Citation;
+export type ServerM31aCitationEvent = {
+  type: M31aEventType.Citation;
   value: string;
 };
 
 // The original union type, now composed of the individual types
-export type ServerGeminiStreamEvent =
-  | ServerGeminiChatCompressedEvent
-  | ServerGeminiCitationEvent
-  | ServerGeminiContentEvent
-  | ServerGeminiErrorEvent
-  | ServerGeminiFinishedEvent
-  | ServerGeminiLoopDetectedEvent
-  | ServerGeminiMaxSessionTurnsEvent
-  | ServerGeminiThoughtEvent
-  | ServerGeminiToolCallConfirmationEvent
-  | ServerGeminiToolCallRequestEvent
-  | ServerGeminiToolCallResponseEvent
-  | ServerGeminiUserCancelledEvent
-  | ServerGeminiRetryEvent
-  | ServerGeminiContextWindowWillOverflowEvent
-  | ServerGeminiInvalidStreamEvent
-  | ServerGeminiModelInfoEvent
-  | ServerGeminiAgentExecutionStoppedEvent
-  | ServerGeminiAgentExecutionBlockedEvent;
+export type ServerM31aStreamEvent =
+  | ServerM31aChatCompressedEvent
+  | ServerM31aCitationEvent
+  | ServerM31aContentEvent
+  | ServerM31aErrorEvent
+  | ServerM31aFinishedEvent
+  | ServerM31aLoopDetectedEvent
+  | ServerM31aMaxSessionTurnsEvent
+  | ServerM31aThoughtEvent
+  | ServerM31aToolCallConfirmationEvent
+  | ServerM31aToolCallRequestEvent
+  | ServerM31aToolCallResponseEvent
+  | ServerM31aUserCancelledEvent
+  | ServerM31aRetryEvent
+  | ServerM31aContextWindowWillOverflowEvent
+  | ServerM31aInvalidStreamEvent
+  | ServerM31aModelInfoEvent
+  | ServerM31aAgentExecutionStoppedEvent
+  | ServerM31aAgentExecutionBlockedEvent;
 
 // A turn manages the agentic loop turn within the server context.
 export class Turn {
@@ -276,7 +270,7 @@ export class Turn {
       role?: LlmRole;
       apiHistoryOverride?: Content[];
     } = {},
-  ): AsyncGenerator<ServerGeminiStreamEvent> {
+  ): AsyncGenerator<ServerM31aStreamEvent> {
     const { displayContent, role = LlmRole.MAIN, apiHistoryOverride } = options;
     try {
       // Note: This assumes `sendMessageStream` yields events like
@@ -293,7 +287,7 @@ export class Turn {
 
       for await (const streamEvent of responseStream) {
         if (signal?.aborted) {
-          yield { type: GeminiEventType.UserCancelled };
+          yield { type: M31aEventType.UserCancelled };
           return;
         }
 
@@ -305,13 +299,13 @@ export class Turn {
           this.pendingCitations.clear();
           this.finishReason = undefined;
           this.hasLoggedRagTrace = false;
-          yield { type: GeminiEventType.Retry };
+          yield { type: M31aEventType.Retry };
           continue; // Skip to the next event in the stream
         }
 
         if (streamEvent.type === 'agent_execution_stopped') {
           yield {
-            type: GeminiEventType.AgentExecutionStopped,
+            type: M31aEventType.AgentExecutionStopped,
             value: { reason: streamEvent.reason },
           };
           return;
@@ -319,7 +313,7 @@ export class Turn {
 
         if (streamEvent.type === 'agent_execution_blocked') {
           yield {
-            type: GeminiEventType.AgentExecutionBlocked,
+            type: M31aEventType.AgentExecutionBlocked,
             value: { reason: streamEvent.reason },
           };
           continue;
@@ -371,7 +365,7 @@ export class Turn {
           if (part.thought) {
             const thought = parseThought(part.text ?? '');
             yield {
-              type: GeminiEventType.Thought,
+              type: M31aEventType.Thought,
               value: thought,
               traceId,
             };
@@ -380,7 +374,7 @@ export class Turn {
 
         const text = getResponseText(resp);
         if (text) {
-          yield { type: GeminiEventType.Content, value: text, traceId };
+          yield { type: M31aEventType.Content, value: text, traceId };
         }
 
         // Handle function calls (requesting tool execution)
@@ -403,7 +397,7 @@ export class Turn {
         if (finishReason) {
           if (this.pendingCitations.size > 0) {
             yield {
-              type: GeminiEventType.Citation,
+              type: M31aEventType.Citation,
               value: `Citations:\n${[...this.pendingCitations].sort().join('\n')}`,
             };
             this.pendingCitations.clear();
@@ -411,7 +405,7 @@ export class Turn {
 
           this.finishReason = finishReason;
           yield {
-            type: GeminiEventType.Finished,
+            type: M31aEventType.Finished,
             value: {
               reason: finishReason,
               usageMetadata: resp.usageMetadata,
@@ -421,14 +415,14 @@ export class Turn {
       }
     } catch (e) {
       if (signal.aborted) {
-        yield { type: GeminiEventType.UserCancelled };
+        yield { type: M31aEventType.UserCancelled };
         // Regular cancellation error, fail gracefully.
         return;
       }
 
       if (e instanceof InvalidStreamError) {
         yield {
-          type: GeminiEventType.InvalidStream,
+          type: M31aEventType.InvalidStream,
           value: {
             type: e.type,
             message: e.message,
@@ -448,7 +442,7 @@ export class Turn {
       ];
       await reportError(
         error,
-        'Error when talking to Gemini API',
+        'Error when talking to M31A API',
         contextForReport,
         'Turn.run-sendMessageStream',
       );
@@ -465,7 +459,7 @@ export class Turn {
         status,
       };
       await this.chat.maybeIncludeSchemaDepthContext(structuredError);
-      yield { type: GeminiEventType.Error, value: { error: structuredError } };
+      yield { type: M31aEventType.Error, value: { error: structuredError } };
       return;
     }
   }
@@ -473,7 +467,7 @@ export class Turn {
   private handlePendingFunctionCall(
     fnCall: FunctionCall,
     traceId?: string,
-  ): ServerGeminiStreamEvent | null {
+  ): ServerM31aStreamEvent | null {
     const name = fnCall.name?.trim() || 'generic_tool';
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
     const args = (fnCall.args as Record<string, unknown>) || {};
@@ -524,7 +518,7 @@ export class Turn {
     this.pendingToolCalls.push(toolCallRequest);
 
     // Yield a request for the tool call, not the pending/confirming status
-    return { type: GeminiEventType.ToolCallRequest, value: toolCallRequest };
+    return { type: M31aEventType.ToolCallRequest, value: toolCallRequest };
   }
 
   getDebugResponses(): GenerateContentResponse[] {

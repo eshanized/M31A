@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, expect } from 'vitest';
 import { evalTest } from './test-helper.js';
 import { EDIT_TOOL_NAMES } from '@m31a/core';

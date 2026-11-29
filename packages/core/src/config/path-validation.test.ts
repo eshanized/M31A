@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { Config } from './config.js';
 import * as path from 'node:path';
@@ -33,7 +27,7 @@ vi.mock('../utils/paths.js', async (importOriginal) => {
 describe('Config Path Validation', () => {
   let config: Config;
   const targetDir = '/mock/workspace';
-  const globalGeminiDir = path.join(os.homedir(), '.m31a');
+  const globalM31aDir = path.join(os.homedir(), '.m31a');
 
   beforeEach(() => {
     config = new Config({
@@ -55,13 +49,13 @@ describe('Config Path Validation', () => {
     // written to verify, and additionally double-asserts the least-privilege
     // guarantee that the allowlist does not leak access to other files
     // under ~/.m31a/.
-    const settingsPath = path.join(globalGeminiDir, 'settings.json');
+    const settingsPath = path.join(globalM31aDir, 'settings.json');
 
     // Before adding, it should be denied
     expect(config.isPathAllowed(settingsPath)).toBe(false);
 
     // Add to workspace
-    config.getWorkspaceContext().addDirectory(globalGeminiDir);
+    config.getWorkspaceContext().addDirectory(globalM31aDir);
 
     // Now it should be allowed
     expect(config.isPathAllowed(settingsPath)).toBe(true);

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { ALL_BUILTIN_TOOL_NAMES, TOOL_LEGACY_ALIASES } from '@m31a/core';
 
 export type ToolCategory =

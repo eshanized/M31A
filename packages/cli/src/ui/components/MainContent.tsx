@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { Box, Static, useIsScreenReaderEnabled } from 'ink';
 import { CoreToolCallStatus } from '@m31a/core';
 import { HistoryItemDisplay } from './HistoryItemDisplay.js';

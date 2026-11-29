@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import * as path from 'node:path';
 import type { PartListUnion, PartUnion } from '@m31a/genai';
 import type { AnyToolInvocation, Config } from '@m31a/core';
@@ -270,7 +264,7 @@ async function resolveFilePaths(
             respectGitIgnore: true,
             respectM31aIgnore: false,
           })));
-    const geminiIgnored =
+    const m31aIgnored =
       respectFileIgnore.respectM31aIgnore &&
       (fileDiscovery.shouldIgnoreFile(pathName, {
         respectGitIgnore: false,
@@ -282,9 +276,9 @@ async function resolveFilePaths(
             respectM31aIgnore: true,
           })));
 
-    if (gitIgnored || geminiIgnored) {
+    if (gitIgnored || m31aIgnored) {
       const reason =
-        gitIgnored && geminiIgnored ? 'both' : gitIgnored ? 'git' : 'gemini';
+        gitIgnored && m31aIgnored ? 'both' : gitIgnored ? 'git' : 'gemini';
       ignoredFiles.push({ path: pathName, reason });
       const reasonText =
         reason === 'both'
@@ -676,7 +670,7 @@ function reportIgnoredFiles(
     messages.push(`Git-ignored: ${ignoredByReason['git'].join(', ')}`);
   }
   if (ignoredByReason['gemini'].length) {
-    messages.push(`Gemini-ignored: ${ignoredByReason['gemini'].join(', ')}`);
+    messages.push(`M31A-ignored: ${ignoredByReason['gemini'].join(', ')}`);
   }
   if (ignoredByReason['both'].length) {
     messages.push(`Ignored by both: ${ignoredByReason['both'].join(', ')}`);

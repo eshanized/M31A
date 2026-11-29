@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { main } from './m31a.js';
 import {
@@ -239,7 +233,7 @@ describe('gemini.tsx main function cleanup', () => {
       getIdeMode: vi.fn(() => false),
       getAcpMode: vi.fn(() => true),
       getScreenReader: vi.fn(() => false),
-      getGeminiMdFileCount: vi.fn(() => 0),
+      getM31aMdFileCount: vi.fn(() => 0),
       getProjectRoot: vi.fn(() => '/'),
       getListExtensions: vi.fn(() => false),
       getListSessions: vi.fn(() => false),
@@ -437,7 +431,7 @@ describe('gemini.tsx main function cleanup', () => {
       getIdeMode: vi.fn(() => false),
       getAcpMode: vi.fn(() => false),
       getScreenReader: vi.fn(() => false),
-      getGeminiMdFileCount: vi.fn(() => 0),
+      getM31aMdFileCount: vi.fn(() => 0),
       getProjectRoot: vi.fn(() => '/'),
       getListExtensions: vi.fn(() => false),
       getListSessions: vi.fn(() => false),

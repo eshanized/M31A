@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { vi } from 'vitest';
 import { NoopSandboxManager } from '@m31a/core';
 import type { Config } from '@m31a/core';
@@ -62,7 +56,7 @@ export const createMockConfig = (overrides: Partial<Config> = {}): Config =>
     getOutputFormat: vi.fn(() => 'text'),
     getUsageStatisticsEnabled: vi.fn(() => true),
     getScreenReader: vi.fn(() => false),
-    getGeminiMdFileCount: vi.fn(() => 0),
+    getM31aMdFileCount: vi.fn(() => 0),
     getDeferredCommand: vi.fn(() => undefined),
     getFileSystemService: vi.fn(() => ({})),
     clientVersion: '1.0.0',
@@ -83,7 +77,7 @@ export const createMockConfig = (overrides: Partial<Config> = {}): Config =>
     getUserMemory: vi.fn().mockReturnValue(''),
     getSystemInstructionMemory: vi.fn().mockReturnValue(''),
     getSessionMemory: vi.fn().mockReturnValue(''),
-    getGeminiMdFilePaths: vi.fn().mockReturnValue([]),
+    getM31aMdFilePaths: vi.fn().mockReturnValue([]),
     getShowMemoryUsage: vi.fn().mockReturnValue(false),
     getAccessibility: vi.fn().mockReturnValue({}),
     getTelemetryEnabled: vi.fn().mockReturnValue(false),

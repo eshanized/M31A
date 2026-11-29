@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import {
   isTool,
   type AnyDeclarativeTool,
@@ -241,7 +235,7 @@ export function truncateToolOutput(
 }
 
 /**
- * Truncates large tool response fields in a Gemini Part to keep stored chat history bounded.
+ * Truncates large tool response fields in a M31A Part to keep stored chat history bounded.
  */
 export function truncateFunctionResponsePart(
   part: Part,

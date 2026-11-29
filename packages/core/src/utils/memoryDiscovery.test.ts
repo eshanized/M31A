@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fsPromises from 'node:fs/promises';
 import * as os from 'node:os';
@@ -15,7 +9,7 @@ import {
   getEnvironmentMemoryPaths,
   getUserProjectMemoryPaths,
   loadJitSubdirectoryMemory,
-  readGeminiMdFiles,
+  readM31aMdFiles,
 } from './memoryDiscovery.js';
 import {
   setM31aMdFilename,
@@ -95,12 +89,12 @@ describe('memoryDiscovery', () => {
   });
 
   describe('EISDIR handling for M31A.md as a directory', () => {
-    it('readGeminiMdFiles returns null content (without throwing) when path is a directory', async () => {
+    it('readM31aMdFiles returns null content (without throwing) when path is a directory', async () => {
       const dirAsFilePath = await createEmptyDir(
         path.join(projectRoot, DEFAULT_CONTEXT_FILENAME),
       );
 
-      const results = await readGeminiMdFiles([dirAsFilePath]);
+      const results = await readM31aMdFiles([dirAsFilePath]);
 
       expect(results).toHaveLength(1);
       expect(results[0].filePath).toBe(dirAsFilePath);
@@ -394,15 +388,15 @@ describe('memoryDiscovery', () => {
 
   describe('file identity deduplication', () => {
     it('should deduplicate files that point to the same inode (same physical file)', async () => {
-      const geminiFile = await createTestFile(
+      const m31aFile = await createTestFile(
         path.join(projectRoot, 'gemini.md'),
         'Project root memory',
       );
 
       // create hard link to simulate case-insensitive filesystem behavior
-      const geminiFileLink = path.join(projectRoot, 'M31A.md');
+      const m31aFileLink = path.join(projectRoot, 'M31A.md');
       try {
-        await fsPromises.link(geminiFile, geminiFileLink);
+        await fsPromises.link(m31aFile, m31aFileLink);
       } catch (error) {
         const errorMessage =
           error instanceof Error ? error.message : String(error);
@@ -416,81 +410,81 @@ describe('memoryDiscovery', () => {
         throw error;
       }
 
-      const stats1 = await fsPromises.lstat(geminiFile);
-      const stats2 = await fsPromises.lstat(geminiFileLink);
+      const stats1 = await fsPromises.lstat(m31aFile);
+      const stats2 = await fsPromises.lstat(m31aFileLink);
       expect(stats1.ino).toBe(stats2.ino);
       expect(stats1.dev).toBe(stats2.dev);
 
       const result = await deduplicatePathsByFileIdentity([
-        geminiFileLink,
-        geminiFile,
+        m31aFileLink,
+        m31aFile,
       ]);
 
       expect(result.paths).toHaveLength(1);
-      expect(result.identityMap.get(geminiFile)).toBe(
-        result.identityMap.get(geminiFileLink),
+      expect(result.identityMap.get(m31aFile)).toBe(
+        result.identityMap.get(m31aFileLink),
       );
 
       try {
-        await fsPromises.unlink(geminiFileLink);
+        await fsPromises.unlink(m31aFileLink);
       } catch {
         // ignore cleanup errors
       }
     });
 
     it('should handle case where files have different inodes (different files)', async () => {
-      const geminiFileLower = await createTestFile(
+      const m31aFileLower = await createTestFile(
         path.join(projectRoot, 'gemini.md'),
         'Lowercase file content',
       );
-      const geminiFileUpper = await createTestFile(
+      const m31aFileUpper = await createTestFile(
         path.join(projectRoot, 'M31A.md'),
         'Uppercase file content',
       );
 
-      const stats1 = await fsPromises.lstat(geminiFileLower);
-      const stats2 = await fsPromises.lstat(geminiFileUpper);
+      const stats1 = await fsPromises.lstat(m31aFileLower);
+      const stats2 = await fsPromises.lstat(m31aFileUpper);
 
       if (stats1.ino !== stats2.ino || stats1.dev !== stats2.dev) {
         const result = await deduplicatePathsByFileIdentity([
-          geminiFileLower,
-          geminiFileUpper,
+          m31aFileLower,
+          m31aFileUpper,
         ]);
 
         expect(result.paths).toHaveLength(2);
-        expect(result.paths).toContain(geminiFileLower);
-        expect(result.paths).toContain(geminiFileUpper);
+        expect(result.paths).toContain(m31aFileLower);
+        expect(result.paths).toContain(m31aFileUpper);
       }
     });
 
     it("should handle files that cannot be stat'd (missing files)", async () => {
-      const geminiFile = await createTestFile(
+      const m31aFile = await createTestFile(
         path.join(projectRoot, 'gemini.md'),
         'Valid file content',
       );
       const missingFile = path.join(projectRoot, 'missing.md');
 
       const result = await deduplicatePathsByFileIdentity([
-        geminiFile,
+        m31aFile,
         missingFile,
       ]);
 
-      expect(result.paths).toEqual([geminiFile, missingFile]);
+      expect(result.paths).toEqual([m31aFile, missingFile]);
       expect(result.identityMap.has(missingFile)).toBe(false);
     });
 
     it('should deduplicate multiple paths pointing to same file (3+ duplicates)', async () => {
-      const geminiFile = await createTestFile(
+      const m31aFile = await createTestFile(
         path.join(projectRoot, 'gemini.md'),
         'Project root memory',
       );
 
       const link1 = path.join(projectRoot, 'M31A.md');
-      const link2 = path.join(projectRoot, 'Gemini.md');
+      const link2 = path.join(projectRoot, 'M31A.md');
 
       try {
-        await fsPromises.link(geminiFile, link1);
-        await fsPromises.link(geminiFile, link2);
+        await fsPromises.link(m31aFile, link1);
+        await fsPromises.link(m31aFile, link2);
       } catch (error) {
         const errorMessage =
           error instanceof Error ? error.message : String(error);
@@ -504,23 +498,23 @@ describe('memoryDiscovery', () => {
         throw error;
       }
 
-      const stats1 = await fsPromises.lstat(geminiFile);
+      const stats1 = await fsPromises.lstat(m31aFile);
       const stats2 = await fsPromises.lstat(link1);
       const stats3 = await fsPromises.lstat(link2);
       expect(stats1.ino).toBe(stats2.ino);
       expect(stats1.ino).toBe(stats3.ino);
 
       const result = await deduplicatePathsByFileIdentity([
-        geminiFile,
+        m31aFile,
         link1,
         link2,
       ]);
 
       expect(result.paths).toHaveLength(1);
-      expect(result.identityMap.get(geminiFile)).toBe(
+      expect(result.identityMap.get(m31aFile)).toBe(
         result.identityMap.get(link1),
       );
-      expect(result.identityMap.get(geminiFile)).toBe(
+      expect(result.identityMap.get(m31aFile)).toBe(
         result.identityMap.get(link2),
       );
 
@@ -614,14 +608,14 @@ describe('memoryDiscovery', () => {
       const subDir = await createEmptyDir(path.join(rootDir, 'subdir'));
       const targetFile = path.join(subDir, 'target.txt');
 
-      const geminiFile = await createTestFile(
+      const m31aFile = await createTestFile(
         path.join(subDir, 'gemini.md'),
         'JIT memory content',
       );
 
-      const geminiFileLink = path.join(subDir, 'M31A.md');
+      const m31aFileLink = path.join(subDir, 'M31A.md');
       try {
-        await fsPromises.link(geminiFile, geminiFileLink);
+        await fsPromises.link(m31aFile, m31aFileLink);
       } catch (error) {
         const errorMessage =
           error instanceof Error ? error.message : String(error);
@@ -635,8 +629,8 @@ describe('memoryDiscovery', () => {
         throw error;
       }
 
-      const stats1 = await fsPromises.lstat(geminiFile);
-      const stats2 = await fsPromises.lstat(geminiFileLink);
+      const stats1 = await fsPromises.lstat(m31aFile);
+      const stats2 = await fsPromises.lstat(m31aFileLink);
       expect(stats1.ino).toBe(stats2.ino);
 
       setM31aMdFilename(['gemini.md', 'M31A.md']);
@@ -654,7 +648,7 @@ describe('memoryDiscovery', () => {
       expect(contentMatches).toHaveLength(1);
 
       try {
-        await fsPromises.unlink(geminiFileLink);
+        await fsPromises.unlink(m31aFileLink);
       } catch {
         // ignore cleanup errors
       }

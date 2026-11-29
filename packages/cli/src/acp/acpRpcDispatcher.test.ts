@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import {
   describe,
   it,
@@ -13,7 +7,7 @@ import {
   type Mock,
   type Mocked,
 } from 'vitest';
-import { GeminiAgent } from './acpRpcDispatcher.js';
+import { M31aAgent } from './acpRpcDispatcher.js';
 import * as acp from '@agentclientprotocol/sdk';
 import {
   AuthType,
@@ -37,12 +31,12 @@ vi.mock('../config/settings.js', async (importOriginal) => {
   };
 });
 
-describe('GeminiAgent - RPC Dispatcher', () => {
+describe('M31aAgent - RPC Dispatcher', () => {
   let mockConfig: Mocked<Config>;
   let mockSettings: Mocked<LoadedSettings>;
   let mockArgv: CliArgs;
   let mockConnection: Mocked<acp.AgentSideConnection>;
-  let agent: GeminiAgent;
+  let agent: M31aAgent;
 
   beforeEach(() => {
     mockConfig = {
@@ -113,7 +107,7 @@ describe('GeminiAgent - RPC Dispatcher', () => {
       setValue: vi.fn(),
     }));
 
-    agent = new GeminiAgent(mockConfig, mockSettings, mockArgv, mockConnection);
+    agent = new M31aAgent(mockConfig, mockSettings, mockArgv, mockConnection);
   });
 
   it('should initialize correctly', async () => {

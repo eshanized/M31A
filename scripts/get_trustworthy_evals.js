@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * @fileoverview Identifies "Trustworthy" behavioral evaluations from nightly history.
  *
  * This script analyzes the last 6 days of nightly runs to find tests that meet
@@ -85,7 +79,7 @@ function main() {
     if (isDailyStable && isAggregateHighSignal) {
       trustworthyTests.push(testName);
       if (info.file) {
-        const match = info.file.match(/evals\/.*\.eval\.ts/);
+        const match = info.file.match(/tests\/evals\/.*\.eval\.ts/);
         if (match) {
           trustworthyFiles.add(match[0]);
         }

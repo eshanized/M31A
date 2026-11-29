@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import {
   useMemo,
   useState,
@@ -1355,7 +1349,7 @@ export const AppContainer = (props: AppContainerProps) => {
       await config.getMemoryContextManager()?.refresh();
       config.updateSystemInstructionIfInitialized();
       const flattenedMemory = flattenMemory(config.getUserMemory());
-      const fileCount = config.getGeminiMdFileCount();
+      const fileCount = config.getM31aMdFileCount();
 
       historyManager.addItem(
         {
@@ -1497,7 +1491,7 @@ export const AppContainer = (props: AppContainerProps) => {
     streamingState,
     submitQuery,
     initError,
-    pendingHistoryItems: pendingGeminiHistoryItems,
+    pendingHistoryItems: pendingM31aHistoryItems,
     thought,
     cancelOngoingRequest,
     pendingToolCalls,
@@ -1515,8 +1509,8 @@ export const AppContainer = (props: AppContainerProps) => {
   } = activeStream;
 
   const pendingHistoryItems = useMemo(
-    () => [...pendingSlashCommandHistoryItems, ...pendingGeminiHistoryItems],
-    [pendingSlashCommandHistoryItems, pendingGeminiHistoryItems],
+    () => [...pendingSlashCommandHistoryItems, ...pendingM31aHistoryItems],
+    [pendingSlashCommandHistoryItems, pendingM31aHistoryItems],
   );
 
   toggleBackgroundTasksRef.current = toggleBackgroundTasks;
@@ -2782,7 +2776,7 @@ export const AppContainer = (props: AppContainerProps) => {
   );
 
   const [m31aMdFileCount, setM31aMdFileCount] = useState<number>(
-    config.getGeminiMdFileCount(),
+    config.getM31aMdFileCount(),
   );
   useEffect(() => {
     const handleMemoryChanged = (result: MemoryChangedPayload) => {
@@ -2884,7 +2878,7 @@ export const AppContainer = (props: AppContainerProps) => {
       m31aMdFileCount,
       streamingState,
       initError,
-      pendingGeminiHistoryItems,
+      pendingM31aHistoryItems,
       thought,
       isInputActive,
       isVoiceModeEnabled,
@@ -2994,7 +2988,7 @@ export const AppContainer = (props: AppContainerProps) => {
       m31aMdFileCount,
       streamingState,
       initError,
-      pendingGeminiHistoryItems,
+      pendingM31aHistoryItems,
       thought,
       isInputActive,
       isVoiceModeEnabled,

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { expect } from 'vitest';
 import { execSync, spawn, type ChildProcess } from 'node:child_process';
 import fs, { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
@@ -11,7 +5,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { env } from 'node:process';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { DEFAULT_M31A_MODEL, M31A_DIR } from '@m31a/core';
+import { AuthType, DEFAULT_M31A_MODEL, M31A_DIR } from '@m31a/core';
 export { M31A_DIR };
 import * as pty from '@lydell/node-pty';
 import stripAnsi from 'strip-ansi';
@@ -428,11 +422,11 @@ export class TestRig {
   }
 
   private _createSettingsFile(overrideSettings?: Record<string, unknown>) {
-    const projectGeminiDir = join(this.testDir!, M31A_DIR);
-    mkdirSync(projectGeminiDir, { recursive: true });
+    const projectM31aDir = join(this.testDir!, M31A_DIR);
+    mkdirSync(projectM31aDir, { recursive: true });
 
-    const userGeminiDir = join(this.homeDir!, M31A_DIR);
-    mkdirSync(userGeminiDir, { recursive: true });
+    const userM31aDir = join(this.homeDir!, M31A_DIR);
+    mkdirSync(userM31aDir, { recursive: true });
 
     // In sandbox mode, use an absolute path for telemetry inside the container
     // The container mounts the test directory at the same path as the host
@@ -453,7 +447,7 @@ export class TestRig {
         },
         security: {
           auth: {
-            selectedType: 'gemini-api-key',
+            selectedType: AuthType.USE_NVIDIA_NIM,
           },
           folderTrust: {
             enabled: false,
@@ -476,19 +470,19 @@ export class TestRig {
       overrideSettings ?? {},
     );
     writeFileSync(
-      join(projectGeminiDir, 'settings.json'),
+      join(projectM31aDir, 'settings.json'),
       JSON.stringify(settings, null, 2),
     );
     writeFileSync(
-      join(userGeminiDir, 'settings.json'),
+      join(userM31aDir, 'settings.json'),
       JSON.stringify(settings, null, 2),
     );
   }
 
   private _createStateFile(overrideState?: Record<string, unknown>) {
     if (!this.homeDir) throw new Error('TestRig homeDir is not initialized');
-    const userGeminiDir = join(this.homeDir, M31A_DIR);
-    mkdirSync(userGeminiDir, { recursive: true });
+    const userM31aDir = join(this.homeDir, M31A_DIR);
+    mkdirSync(userM31aDir, { recursive: true });
 
     const state = deepMerge(
       {
@@ -498,7 +492,7 @@ export class TestRig {
     );
 
     writeFileSync(
-      join(userGeminiDir, 'state.json'),
+      join(userM31aDir, 'state.json'),
       JSON.stringify(state, null, 2),
     );
   }
@@ -528,17 +522,17 @@ export class TestRig {
     command: string;
     initialArgs: string[];
   } {
-    const binaryPath = env['INTEGRATION_TEST_GEMINI_BINARY_PATH'];
+    const binaryPath = env['INTEGRATION_TEST_M31A_BINARY_PATH'];
     const isNpmReleaseTest =
-      env['INTEGRATION_TEST_USE_INSTALLED_GEMINI'] === 'true';
-    const geminiCommand = os.platform() === 'win32' ? 'gemini.cmd' : 'gemini';
+      env['INTEGRATION_TEST_USE_INSTALLED_M31A'] === 'true';
+    const m31aCommand = os.platform() === 'win32' ? 'gemini.cmd' : 'gemini';
     let command = 'node';
     let initialArgs = [BUNDLE_PATH, ...extraInitialArgs];
     if (binaryPath) {
       command = binaryPath;
       initialArgs = extraInitialArgs;
     } else if (isNpmReleaseTest) {
-      command = geminiCommand;
+      command = m31aCommand;
       initialArgs = extraInitialArgs;
     }
     if (this.fakeResponsesPath) {

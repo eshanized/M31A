@@ -1,11 +1,5 @@
 /**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
- * Reproduction for https://github.com/m31a/M31A/issues/21331
+ * Reproduction for https://github.com/eshanized/M31A/issues/21331
  * ("IDE companion extension fails to connect with gVisor (runsc) sandbox").
  *
  * Unlike ide-client.test.ts, this file exercises the REAL connection path:

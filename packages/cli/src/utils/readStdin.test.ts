@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { PassThrough } from 'node:stream';
 import { vi, describe, expect, it, beforeEach, afterEach } from 'vitest';
 import { readStdin } from './readStdin.js';
@@ -86,7 +80,7 @@ describe('readStdin', () => {
   it('should read and accumulate data from stdin', async () => {
     mockStdin.read
       .mockReturnValueOnce('I love ')
-      .mockReturnValueOnce('Gemini!')
+      .mockReturnValueOnce('M31A!')
       .mockReturnValueOnce(null);
 
     const promise = readStdin();
@@ -97,7 +91,7 @@ describe('readStdin', () => {
     // Trigger end to resolve
     onEndHandler();
 
-    await expect(promise).resolves.toBe('I love Gemini!');
+    await expect(promise).resolves.toBe('I love M31A!');
   });
 
   it('should handle Buffer chunks from stdin', async () => {

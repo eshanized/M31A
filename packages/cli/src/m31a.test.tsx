@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import {
   describe,
   it,
@@ -2114,7 +2108,7 @@ describe('startInteractiveUI', () => {
     const mockChatRecordingService = {
       deleteCurrentSessionIfNotResumableAsync: mockDeleteIfNotResumable,
     };
-    const mockGeminiClient = {
+    const mockM31aClient = {
       getChatRecordingService: vi
         .fn()
         .mockReturnValue(mockChatRecordingService),
@@ -2122,7 +2116,7 @@ describe('startInteractiveUI', () => {
     const mockConfigWithClient = {
       // eslint-disable-next-line @typescript-eslint/no-misused-spread
       ...mockConfig,
-      getM31aClient: vi.fn().mockReturnValue(mockGeminiClient),
+      getM31aClient: vi.fn().mockReturnValue(mockM31aClient),
     } as unknown as Config;
 
     const mockResumedData: ResumedSessionData = {

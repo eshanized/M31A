@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import fsPromises from 'node:fs/promises';
 import fs from 'node:fs';
 import path from 'node:path';

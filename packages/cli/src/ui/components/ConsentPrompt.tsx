@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { Box } from 'ink';
 import { type ReactNode } from 'react';
 import { theme } from '../semantic-colors.js';

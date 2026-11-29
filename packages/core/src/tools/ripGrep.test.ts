@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   RipGrepTool,
@@ -1351,22 +1345,22 @@ describe('RipGrepTool', () => {
     });
 
     it('should add .m31aignore when enabled and patterns exist', async () => {
-      const geminiIgnorePath = resolveToRealPath(
+      const m31aIgnorePath = resolveToRealPath(
         path.join(tempRootDir, M31A_IGNORE_FILE_NAME),
       );
-      await fs.writeFile(geminiIgnorePath, 'ignored.log');
+      await fs.writeFile(m31aIgnorePath, 'ignored.log');
 
-      const configWithGeminiIgnore = createMockConfig(tempRootDir);
+      const configWithM31aIgnore = createMockConfig(tempRootDir);
       vi.spyOn(
-        configWithGeminiIgnore,
+        configWithM31aIgnore,
         'getFileFilteringOptions',
       ).mockReturnValue({
         respectGitIgnore: true,
         respectM31aIgnore: true,
         customIgnoreFilePaths: [],
       });
-      const geminiIgnoreTool = new RipGrepTool(
-        configWithGeminiIgnore,
+      const m31aIgnoreTool = new RipGrepTool(
+        configWithM31aIgnore,
         createMockMessageBus(),
       );
 
@@ -1386,32 +1380,32 @@ describe('RipGrepTool', () => {
       );
 
       const params: RipGrepToolParams = { pattern: 'secret' };
-      const invocation = geminiIgnoreTool.build(params);
+      const invocation = m31aIgnoreTool.build(params);
       await invocation.execute({ abortSignal });
 
       expect(mockSpawn).toHaveBeenLastCalledWith(
         expect.anything(),
-        expect.arrayContaining(['--ignore-file', geminiIgnorePath]),
+        expect.arrayContaining(['--ignore-file', m31aIgnorePath]),
         expect.anything(),
       );
     });
 
     it('should skip .m31aignore when disabled', async () => {
-      const geminiIgnorePath = resolveToRealPath(
+      const m31aIgnorePath = resolveToRealPath(
         path.join(tempRootDir, M31A_IGNORE_FILE_NAME),
       );
-      await fs.writeFile(geminiIgnorePath, 'ignored.log');
-      const configWithoutGeminiIgnore = createMockConfig(tempRootDir);
+      await fs.writeFile(m31aIgnorePath, 'ignored.log');
+      const configWithoutM31aIgnore = createMockConfig(tempRootDir);
       vi.spyOn(
-        configWithoutGeminiIgnore,
+        configWithoutM31aIgnore,
         'getFileFilteringOptions',
       ).mockReturnValue({
         respectGitIgnore: true,
         respectM31aIgnore: false,
         customIgnoreFilePaths: [],
       });
-      const geminiIgnoreTool = new RipGrepTool(
-        configWithoutGeminiIgnore,
+      const m31aIgnoreTool = new RipGrepTool(
+        configWithoutM31aIgnore,
         createMockMessageBus(),
       );
 
@@ -1431,12 +1425,12 @@ describe('RipGrepTool', () => {
       );
 
       const params: RipGrepToolParams = { pattern: 'secret' };
-      const invocation = geminiIgnoreTool.build(params);
+      const invocation = m31aIgnoreTool.build(params);
       await invocation.execute({ abortSignal });
 
       expect(mockSpawn).toHaveBeenLastCalledWith(
         expect.anything(),
-        expect.not.arrayContaining(['--ignore-file', geminiIgnorePath]),
+        expect.not.arrayContaining(['--ignore-file', m31aIgnorePath]),
         expect.anything(),
       );
     });
@@ -1714,7 +1708,7 @@ describe('RipGrepTool', () => {
               data: {
                 path: { text: 'fileA.txt' },
                 line_number: 1,
-                lines: { text: 'Copyright 2025 Google LLC\n' },
+                lines: { text: 'Copyright 2025 Example Corp\n' },
               },
             }) +
             '\n' +
@@ -1723,7 +1717,7 @@ describe('RipGrepTool', () => {
               data: {
                 path: { text: 'fileB.txt' },
                 line_number: 1,
-                lines: { text: 'Copyright 2026 Google LLC\n' },
+                lines: { text: 'Copyright 2026 Example Corp\n' },
               },
             }) +
             '\n',
@@ -1732,7 +1726,7 @@ describe('RipGrepTool', () => {
       );
 
       const params: RipGrepToolParams = {
-        pattern: 'Copyright .* Google LLC',
+        pattern: 'Copyright .* Example Corp',
         exclude_pattern: '2026',
         context: 0,
       };
@@ -1742,7 +1736,7 @@ describe('RipGrepTool', () => {
       expect(result.llmContent).toContain('Found 1 match');
       expect(result.llmContent).toContain('fileA.txt');
       expect(result.llmContent).not.toContain('fileB.txt');
-      expect(result.llmContent).toContain('Copyright 2025 Google LLC');
+      expect(result.llmContent).toContain('Copyright 2025 Example Corp');
     });
 
     it('should truncate excessively long lines', async () => {

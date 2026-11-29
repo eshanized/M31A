@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { AgentDefinition } from './types.js';
 import { M31A_MODEL_ALIAS_FLASH } from '../config/models.js';
 import { z } from 'zod';

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { LocalAgentDefinition } from './types.js';
 import {
   GLOB_TOOL_NAME,

@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -54,19 +48,11 @@ const remainingWorkspaces = workspaceInfo
   .map((w) => w.name)
   .filter((name) => name !== '@m31a/genai' && name !== '@m31a/core');
 
-if (process.env.CI) {
-  console.log(
-    'CI environment detected. Building remaining workspaces sequentially...',
-  );
-  for (const ws of remainingWorkspaces) {
-    execSync(`npm run build -w ${ws}`, { stdio: 'inherit', cwd: root });
-  }
-} else {
-  console.log('Building other workspaces in parallel...');
-  execSync(
-    `npx --no-install npm-run-all --parallel ${remainingWorkspaces.map((w) => `"build -w ${w}"`).join(' ')}`,
-    { stdio: 'inherit', cwd: root },
-  );
+// Build the remaining workspaces sequentially. Using npm-run-all here would
+// forward package.json `config` values as CLI flags, which npm 12 rejects.
+console.log('Building remaining workspaces sequentially...');
+for (const ws of remainingWorkspaces) {
+  execSync(`npm run build -w ${ws}`, { stdio: 'inherit', cwd: root });
 }
 
 // also build container image if sandboxing is enabled

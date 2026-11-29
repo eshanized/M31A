@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import {
   CoreToolCallStatus,
   AuthType,
@@ -1251,7 +1245,7 @@ describe('loggers', () => {
     const cfg1 = {
       getSessionId: () => 'test-session-id',
       getTargetDir: () => 'target-dir',
-      getM31aClient: () => mockGeminiClient,
+      getM31aClient: () => mockM31aClient,
     } as Config;
     const cfg2 = {
       getSessionId: () => 'test-session-id',
@@ -1289,11 +1283,11 @@ describe('loggers', () => {
     (cfg2 as unknown as { config: Config; promptId: string }).promptId =
       'test-prompt-id';
 
-    const mockGeminiClient = new M31aClient(cfg2);
+    const mockM31aClient = new M31aClient(cfg2);
     const mockConfig = {
       getSessionId: () => 'test-session-id',
       getTargetDir: () => 'target-dir',
-      getM31aClient: () => mockGeminiClient,
+      getM31aClient: () => mockM31aClient,
       getUsageStatisticsEnabled: () => true,
       getTelemetryEnabled: () => true,
       getTelemetryLogPromptsEnabled: () => true,

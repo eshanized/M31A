@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { Command, CommandContext } from './commands/types.js';
 import { CommandRegistry } from './commands/commandRegistry.js';
 import { MemoryCommand } from './commands/memory.js';

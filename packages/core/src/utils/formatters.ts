@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 export const bytesToMB = (bytes: number): number => bytes / (1024 * 1024);
 
 export const formatBytes = (bytes: number): string => {

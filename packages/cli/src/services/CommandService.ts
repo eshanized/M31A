@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { debugLogger, coreEvents } from '@m31a/core';
 import type { SlashCommand } from '../ui/commands/types.js';
 import type { ICommandLoader, CommandConflict } from './types.js';

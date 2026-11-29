@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { useMemo } from 'react';
 import { useUIState } from '../contexts/UIStateContext.js';
 import {
@@ -19,7 +13,7 @@ export type { ConfirmingToolState } from '../utils/confirmingTool.js';
  */
 export function useConfirmingTool(): ConfirmingToolState | null {
   // We use pendingHistoryItems to ensure we capture tools from both
-  // Gemini responses and Slash commands.
+  // M31A responses and Slash commands.
   const { pendingHistoryItems } = useUIState();
 
   return useMemo(

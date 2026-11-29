@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect } from 'vitest';
 import { DEFAULT_MODEL_CONFIGS } from '../config/defaultModelConfigs.js';
 import {
@@ -1076,7 +1070,7 @@ describe('ModelConfigService', () => {
       const config: ModelConfigServiceConfig = {
         modelIdResolutions: {
           'gemini-flash': {
-            default: 'gemini-3-flash-preview',
+            default: 'nvidia/nemotron-3-ultra-550b-a55b',
             contexts: [
               {
                 condition: {
@@ -1106,7 +1100,7 @@ describe('ModelConfigService', () => {
           useGemini3_5Flash: false,
           hasAccessToPreview: true,
         }),
-      ).toBe('gemini-3-flash-preview');
+      ).toBe('nvidia/nemotron-3-ultra-550b-a55b');
 
       // Case 3: GA Access denied AND no preview access
       expect(

@@ -1,8 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
 import { execSync } from 'node:child_process';
 
 const CORE_STEERING_PATHS = [
@@ -10,7 +5,7 @@ const CORE_STEERING_PATHS = [
   'packages/core/src/tools/',
 ];
 
-const TEST_PATHS = ['evals/'];
+const TEST_PATHS = ['tests/evals/'];
 
 const STEERING_SIGNATURES = [
   'LocalAgentDefinition',
@@ -91,7 +86,7 @@ function main() {
 
     process.stdout.write(detected ? 'true' : 'false');
   } catch (error) {
-    // If anything fails (e.g., no git history), run evals/guidance to be safe
+    // If anything fails (e.g., no git history), run tests/evals/guidance to be safe
     process.stderr.write(
       'Warning: Failed to determine if changes occurred. Defaulting to true.\n',
     );

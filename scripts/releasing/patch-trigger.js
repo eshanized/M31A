@@ -1,12 +1,6 @@
 #!/usr/bin/env node
 
 /**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * Script for patch release trigger workflow (step 2).
  * Handles channel detection, workflow dispatch, and user feedback.
  */
@@ -102,7 +96,7 @@ async function main() {
   const context = {
     eventName: process.env.GITHUB_EVENT_NAME || 'pull_request',
     repo: {
-      owner: process.env.GITHUB_REPOSITORY_OWNER || 'google-gemini',
+      owner: process.env.GITHUB_REPOSITORY_OWNER || 'eshanized',
       repo: process.env.GITHUB_REPOSITORY_NAME || 'm31a',
     },
     payload: JSON.parse(process.env.GITHUB_EVENT_PAYLOAD || '{}'),

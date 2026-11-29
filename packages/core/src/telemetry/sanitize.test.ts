@@ -1,10 +1,4 @@
 /**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
-/**
  * Tests for telemetry sanitization functions.
  *
  * This test file focuses on validating PII protection through sanitization,

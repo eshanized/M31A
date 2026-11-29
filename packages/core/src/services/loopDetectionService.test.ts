@@ -1,19 +1,13 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Content } from '@m31a/genai';
 import type { Config } from '../config/config.js';
 import type { M31aClient } from '../core/client.js';
 import type { BaseLlmClient } from '../core/baseLlmClient.js';
 import {
-  GeminiEventType,
-  type ServerGeminiContentEvent,
-  type ServerGeminiStreamEvent,
-  type ServerGeminiToolCallRequestEvent,
+  M31aEventType,
+  type ServerM31aContentEvent,
+  type ServerM31aStreamEvent,
+  type ServerM31aToolCallRequestEvent,
 } from '../core/turn.js';
 import * as loggers from '../telemetry/loggers.js';
 import { LoopType } from '../telemetry/types.js';
@@ -53,8 +47,8 @@ describe('LoopDetectionService', () => {
   const createToolCallRequestEvent = (
     name: string,
     args: Record<string, unknown>,
-  ): ServerGeminiToolCallRequestEvent => ({
-    type: GeminiEventType.ToolCallRequest,
+  ): ServerM31aToolCallRequestEvent => ({
+    type: M31aEventType.ToolCallRequest,
     value: {
       name,
       args,
@@ -64,8 +58,8 @@ describe('LoopDetectionService', () => {
     },
   });
 
-  const createContentEvent = (content: string): ServerGeminiContentEvent => ({
-    type: GeminiEventType.Content,
+  const createContentEvent = (content: string): ServerM31aContentEvent => ({
+    type: M31aEventType.Content,
     value: content,
   });
 
@@ -129,7 +123,7 @@ describe('LoopDetectionService', () => {
       });
       const otherEvent = {
         type: 'thought',
-      } as unknown as ServerGeminiStreamEvent;
+      } as unknown as ServerM31aStreamEvent;
 
       // Send events just below the threshold
       for (let i = 0; i < TOOL_CALL_LOOP_THRESHOLD - 1; i++) {
@@ -869,7 +863,7 @@ describe('LoopDetectionService', () => {
     it('should return 0 count for unhandled event types', () => {
       const otherEvent = {
         type: 'unhandled_event',
-      } as unknown as ServerGeminiStreamEvent;
+      } as unknown as ServerM31aStreamEvent;
       expect(service.addAndCheck(otherEvent).count).toBe(0);
       expect(service.addAndCheck(otherEvent).count).toBe(0);
     });
@@ -879,12 +873,12 @@ describe('LoopDetectionService', () => {
 describe('LoopDetectionService LLM Checks', () => {
   let service: LoopDetectionService;
   let mockConfig: Config;
-  let mockGeminiClient: M31aClient;
+  let mockM31aClient: M31aClient;
   let mockBaseLlmClient: BaseLlmClient;
   let abortController: AbortController;
 
   beforeEach(() => {
-    mockGeminiClient = {
+    mockM31aClient = {
       getHistory: vi.fn().mockReturnValue([]),
     } as unknown as M31aClient;
 
@@ -899,9 +893,9 @@ describe('LoopDetectionService LLM Checks', () => {
       get config() {
         return this;
       },
-      getM31aClient: () => mockGeminiClient,
+      getM31aClient: () => mockM31aClient,
       get m31aClient() {
-        return mockGeminiClient;
+        return mockM31aClient;
       },
       getBaseLlmClient: () => mockBaseLlmClient,
       getDisableLoopDetection: () => false,
@@ -1052,7 +1046,7 @@ describe('LoopDetectionService LLM Checks', () => {
         parts: [{ text: 'Some follow up text' }],
       },
     ];
-    vi.mocked(mockGeminiClient.getHistory).mockReturnValue(functionCallHistory);
+    vi.mocked(mockM31aClient.getHistory).mockReturnValue(functionCallHistory);
 
     mockBaseLlmClient.generateJson = vi
       .fn()
@@ -1211,7 +1205,7 @@ describe('LoopDetectionService LLM Checks', () => {
   it('should not include user prompt in contents when not provided', async () => {
     service.reset('test-prompt-id');
 
-    vi.mocked(mockGeminiClient.getHistory).mockReturnValue([
+    vi.mocked(mockM31aClient.getHistory).mockReturnValue([
       {
         role: 'model',
         parts: [{ text: 'Some response' }],

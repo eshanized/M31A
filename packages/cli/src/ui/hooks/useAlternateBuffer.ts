@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { useConfig } from '../contexts/ConfigContext.js';
 import type { Config } from '@m31a/core';
 

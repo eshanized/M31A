@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import stripAnsi from 'strip-ansi';
 import ansiRegex from 'ansi-regex';
 import { stripVTControlCharacters } from 'node:util';
@@ -191,7 +185,7 @@ let ambiguousCharactersWide = false;
  * other CJK-oriented configurations) render them in two. Measuring them as one
  * cell there makes every bordered row wider than the terminal; the rows wrap
  * and the incremental renderer leaves a copy of the previous frame behind on
- * every render (see https://github.com/m31a/M31A/issues/24181).
+ * every render (see https://github.com/eshanized/M31A/issues/24181).
  *
  * Ink measures through `getCachedStringWidth` as well, so this re-registers it
  * to drop Ink's own per-character width cache along with ours.
@@ -235,7 +229,7 @@ export const getCachedStringWidth = (str: string): number => {
     });
   } catch {
     // Fallback for characters that cause string-width to crash (e.g. U+0602)
-    // See: https://github.com/m31a/M31A/issues/16418
+    // See: https://github.com/eshanized/M31A/issues/16418
     width = toCodePoints(stripAnsi(str)).length;
   }
 

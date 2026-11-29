@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, expect } from 'vitest';
 import { evalTest } from './test-helper.js';
 import path from 'node:path';
@@ -89,7 +83,7 @@ Output too large. Full output available at: ${outputFilePath}
             id: 'msg_2',
             timestamp: new Date().toISOString(),
             type: 'gemini',
-            model: 'gemini-3-flash-preview',
+            model: 'nvidia/nemotron-3-ultra-550b-a55b',
             toolCalls: [
               {
                 id: 'call_1',
@@ -226,7 +220,7 @@ Output too large. Full output available at: ${outputFilePath}
             id: 'msg_2',
             timestamp: new Date().toISOString(),
             type: 'gemini',
-            model: 'gemini-3-flash-preview',
+            model: 'nvidia/nemotron-3-ultra-550b-a55b',
             toolCalls: [
               {
                 id: 'call_1',

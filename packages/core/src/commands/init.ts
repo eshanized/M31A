@@ -1,13 +1,7 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import type { CommandActionReturn } from './types.js';
 
-export function performInit(doesGeminiMdExist: boolean): CommandActionReturn {
-  if (doesGeminiMdExist) {
+export function performInit(doesM31aMdExist: boolean): CommandActionReturn {
+  if (doesM31aMdExist) {
     return {
       type: 'message',
       messageType: 'info',

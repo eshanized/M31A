@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2026 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import fsPromises from 'node:fs/promises';
 import { debugLogger } from '../utils/debugLogger.js';
 import { MAX_LINE_LENGTH_TEXT_FILE } from '../utils/constants.js';
@@ -169,7 +163,7 @@ export async function formatGrepResults(
   const matchCount = matchesOnly.length; // Count actual matches, not context lines
   const matchTerm = matchCount === 1 ? 'match' : 'matches';
 
-  // If the result count is low and Gemini didn't request before/after lines of context
+  // If the result count is low and M31A didn't request before/after lines of context
   // add a small amount anyways to enable the agent to avoid one or more extra turns
   // reading the matched files. This optimization reduces turns count by ~10% in SWEBench.
   await enrichWithAutoContext(matchesByFile, matchCount, params);

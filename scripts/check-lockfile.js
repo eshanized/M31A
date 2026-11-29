@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import fs from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -75,7 +69,7 @@ if (invalidPackages.length > 0) {
 // Check that gaxios v7+ with stream corruption bug is NOT resolved in any workspace node_modules.
 // gaxios v7.x (versions < 7.1.6) has a bug where Array.toString() joins stream chunks with
 // commas, corrupting error response JSON at TCP chunk boundaries.
-// See: https://github.com/m31a/M31A/pull/21884
+// See: https://github.com/eshanized/M31A/pull/21884
 function isCorruptedGaxios(version) {
   if (!version) return false;
   const match = version.match(/^7\.(\d+)\.(\d+)/);
@@ -104,7 +98,7 @@ if (gaxiosViolations.length > 0) {
   console.error(
     '\nError: gaxios versions with stream corruption bug (v7.x < 7.1.6) detected in workspace node_modules.',
   );
-  console.error('See: https://github.com/m31a/M31A/pull/21884');
+  console.error('See: https://github.com/eshanized/M31A/pull/21884');
   gaxiosViolations.forEach((v) => console.error(`- ${v}`));
   console.error(
     '\nPlease ensure gaxios resolves to a version containing the fix (>= 7.1.6).',

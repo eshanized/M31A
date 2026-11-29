@@ -1,9 +1,3 @@
-/**
- * @license
- * Copyright 2025 Google LLC
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
@@ -320,7 +314,7 @@ describe('AllowedPathChecker', () => {
     });
 
     it('should require ASK_USER for .m31a configuration files inside workspace, but deny them if outside, including NTFS ADS bypasses and SFNs', async () => {
-      const geminiPaths = [
+      const m31aPaths = [
         path.join(mockCwd, '.m31a', 'settings.json'),
         path.join(mockCwd, '.m31a', 'custom.toml'),
         path.join(mockCwd, '.m31a', 'config.yaml'),
@@ -336,7 +330,7 @@ describe('AllowedPathChecker', () => {
         path.join(mockCwd, 'M33F4E~2', 'settings.json'),
       ];
 
-      for (const p of geminiPaths) {
+      for (const p of m31aPaths) {
         const input = createInput({ path: p });
         const result = await checker.check(input);
         expect(result.decision).toBe(SafetyCheckDecision.ASK_USER);
@@ -346,12 +340,12 @@ describe('AllowedPathChecker', () => {
       }
 
       // Verify that paths outside the workspace containing .m31a are strictly denied
-      const outsideGeminiPaths = [
+      const outsideM31aPaths = [
         path.join(testRootDir, 'outside', '.m31a', 'settings.json'),
         path.join(testRootDir, 'outside', '.M31A', 'settings.json'),
       ];
 
-      for (const p of outsideGeminiPaths) {
+      for (const p of outsideM31aPaths) {
         const input = createInput({ path: p });
         const result = await checker.check(input);
         expect(result.decision).toBe(SafetyCheckDecision.DENY);
