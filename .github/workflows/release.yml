@@ -121,7 +121,9 @@ jobs:
           fi
           for tgz in release-assets/m31a-*.tgz; do
             [[ "${tgz}" == *-bundle.tar.gz ]] && continue
-            npm publish "${tgz}" --tag "${NPM_CHANNEL}" --access public
+            # A leading ./ is required so npm treats this as a local tarball,
+            # not a GitHub shorthand package spec.
+            npm publish "./${tgz}" --tag "${NPM_CHANNEL}" --access public
           done
 
       - name: 'Create GitHub Release'
