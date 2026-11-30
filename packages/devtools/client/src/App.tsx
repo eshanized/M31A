@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { useDevToolsData, type ConsoleLog, type NetworkLog } from './hooks';
-import { M31aLogo } from './M31aLogo';
+import { useDevToolsData, type ConsoleLog, type NetworkLog } from './hooks.ts';
+import { M31aLogo } from './M31aLogo.tsx';
 
 type ThemeMode = 'light' | 'dark' | null; // null means follow system
 
@@ -117,8 +117,8 @@ export default function App() {
 
             if (type === 'console') {
               consoleLogs.push({
+                type: payload.type || 'log',
                 ...payload,
-                type,
                 timestamp,
                 id: payload.id || Math.random().toString(36).substring(2, 11),
               });
@@ -129,7 +129,6 @@ export default function App() {
               if (!networkMap.has(id)) {
                 networkMap.set(id, {
                   ...payload,
-                  type,
                   timestamp,
                   id,
                 } as NetworkLog);
@@ -139,8 +138,7 @@ export default function App() {
                 networkMap.set(id, {
                   ...existing,
                   ...payload,
-                  // Ensure we don't overwrite the original timestamp or type
-                  type: existing.type,
+                  // Ensure we don't overwrite the original timestamp
                   timestamp: existing.timestamp,
                 } as NetworkLog);
               }
@@ -172,7 +170,7 @@ export default function App() {
     const entries: Array<{ timestamp: number; data: object }> = [];
 
     // Export console logs
-    filteredConsoleLogs.forEach((log) => {
+    filteredConsoleLogs.forEach((log: ConsoleLog) => {
       entries.push({
         timestamp: log.timestamp,
         data: {
@@ -185,7 +183,7 @@ export default function App() {
     });
 
     // Export network logs
-    filteredNetworkLogs.forEach((log) => {
+    filteredNetworkLogs.forEach((log: NetworkLog) => {
       entries.push({
         timestamp: log.timestamp,
         data: {
@@ -244,7 +242,9 @@ export default function App() {
     if (selectedSessionId === importedSessionId && importedLogs) {
       return importedLogs.console;
     }
-    return consoleLogs.filter((l) => l.sessionId === selectedSessionId);
+    return consoleLogs.filter(
+      (l: ConsoleLog) => l.sessionId === selectedSessionId,
+    );
   }, [consoleLogs, selectedSessionId, importedSessionId, importedLogs]);
 
   const filteredNetworkLogs = useMemo(() => {
@@ -252,7 +252,9 @@ export default function App() {
     if (selectedSessionId === importedSessionId && importedLogs) {
       return importedLogs.network;
     }
-    return networkLogs.filter((l) => l.sessionId === selectedSessionId);
+    return networkLogs.filter(
+      (l: NetworkLog) => l.sessionId === selectedSessionId,
+    );
   }, [networkLogs, selectedSessionId, importedSessionId, importedLogs]);
 
   return (
@@ -789,10 +791,27 @@ function ConsoleLogEntry({ log, t }: { log: ConsoleLog; t: ThemeColors }) {
 
 function ConsoleView({ logs, t }: { logs: ConsoleLog[]; t: ThemeColors }) {
   const bottomRef = useRef<HTMLDivElement>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [levelFilter, setLevelFilter] = useState<
+    'all' | 'error' | 'warn' | 'info' | 'log' | 'debug'
+  >('all');
+
+  const visibleLogs = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return logs.filter((entry) => {
+      if (levelFilter !== 'all' && entry.type !== levelFilter) {
+        return false;
+      }
+      if (q && !(entry.content || '').toLowerCase().includes(q)) {
+        return false;
+      }
+      return true;
+    });
+  }, [logs, searchQuery, levelFilter]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [logs.length]);
+  }, [visibleLogs.length]);
 
   if (logs.length === 0) {
     return (
@@ -818,22 +837,73 @@ function ConsoleView({ logs, t }: { logs: ConsoleLog[]; t: ThemeColors }) {
     <div
       style={{
         flex: 1,
-
-        overflowY: 'auto',
-
-        fontFamily:
-          'SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace',
-
-        background: t.consoleBg,
-
-        fontSize: '12px',
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
       }}
     >
-      {logs.map((log) => (
-        <ConsoleLogEntry key={log.id} log={log} t={t} />
-      ))}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '8px',
+          padding: '6px 12px',
+          borderBottom: `1px solid ${t.border}`,
+          background: t.bgSecondary,
+        }}
+      >
+        <input
+          type="text"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Filter console logs..."
+          style={{
+            flex: 1,
+            maxWidth: '320px',
+            background: t.consoleBg,
+            color: t.text,
+            border: `1px solid ${t.border}`,
+            borderRadius: '4px',
+            padding: '3px 8px',
+            fontSize: '11px',
+          }}
+        />
+        {(['all', 'error', 'warn', 'info', 'log', 'debug'] as const).map(
+          (level) => (
+            <button
+              key={level}
+              onClick={() => setLevelFilter(level)}
+              style={{
+                padding: '2px 8px',
+                fontSize: '11px',
+                borderRadius: '4px',
+                border: `1px solid ${levelFilter === level ? t.accent : t.border}`,
+                background: levelFilter === level ? t.accent : 'transparent',
+                color: levelFilter === level ? '#fff' : t.textSecondary,
+                cursor: 'pointer',
+              }}
+            >
+              {level}
+            </button>
+          ),
+        )}
+      </div>
+      <div
+        style={{
+          flex: 1,
+          overflowY: 'auto',
+          fontFamily:
+            'SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace',
+          background: t.consoleBg,
+          fontSize: '12px',
+        }}
+      >
+        {visibleLogs.map((log) => (
+          <ConsoleLogEntry key={log.id} log={log} t={t} />
+        ))}
 
-      <div ref={bottomRef} />
+        <div ref={bottomRef} />
+      </div>
     </div>
   );
 }
