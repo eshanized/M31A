@@ -9,16 +9,21 @@
 export const NVIDIA_NIM_PROVIDER_ID = 'nvidia-nim';
 export const DEFAULT_PROVIDER_ID = NVIDIA_NIM_PROVIDER_ID;
 
-/** A fully resolved OpenAI-compatible provider configuration. */
+/** Wire protocol spoken by a configured provider endpoint. */
+export type ProviderProtocol = 'openai-chat' | 'openai-responses' | 'anthropic';
+
+/** A fully resolved provider configuration. */
 export interface OpenAICompatibleProviderConfig {
   /** Stable provider id used for selection (e.g. `nvidia-nim`, `my-llm`). */
   id: string;
-  /** Base URL of the OpenAI-compatible API (without a trailing `/v1` requirement). */
+  /** Base URL of the API endpoint. */
   baseUrl: string;
-  /** Bearer API key. May be empty for providers that do not require one. */
+  /** API key. May be empty for providers that do not require one. */
   apiKey: string;
   /** Default model id sent when a request does not carry its own model. */
   model: string;
+  /** Protocol dialect; defaults to `openai-chat`. */
+  protocol?: ProviderProtocol;
   /** Optional extra headers merged into every request. */
   headers?: Record<string, string>;
 }

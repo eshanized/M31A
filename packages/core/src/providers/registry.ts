@@ -107,6 +107,7 @@ function normalizeProvider(
     baseUrl,
     apiKey: input.apiKey ?? '',
     model: input.model?.trim() || NVIDIA_NIM_DEFAULT_MODEL,
+    ...(input.protocol ? { protocol: input.protocol } : {}),
     ...(input.headers ? { headers: { ...input.headers } } : {}),
   };
 }
