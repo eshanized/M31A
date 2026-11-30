@@ -41,10 +41,12 @@ defaults:
     shell: 'bash'
 
 jobs:
-  release:
-    name: 'Build & Release'
+  prepare:
+    name: 'Build, Test & Package Bundle'
     runs-on: 'ubuntu-latest'
-    environment: 'prod'
+    outputs:
+      version: '${{ steps.meta.outputs.version }}'
+      tag: '${{ steps.meta.outputs.tag }}'
     steps:
       - name: 'Checkout'
         uses: 'actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8' # ratchet:actions/checkout@v5
@@ -100,7 +102,7 @@ jobs:
           VERSION_OUT="$(node ./bundle/m31a.js --version)"
           echo "Bundle reported version: ${VERSION_OUT}"
 
-      - name: 'Prepare release artifacts'
+      - name: 'Prepare npm & bundle release artifacts'
         env:
           RELEASE_TAG: '${{ steps.meta.outputs.tag }}'
         run: |
@@ -109,11 +111,141 @@ jobs:
           npm pack ./dist/npm-release/m31a --pack-destination release-assets
           tar -czf "release-assets/m31a-${RELEASE_TAG}-bundle.tar.gz" bundle/
 
+      - name: 'Upload npm & bundle artifacts'
+        uses: 'actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02' # ratchet:actions/upload-artifact@v4
+        with:
+          name: 'release-package-assets'
+          path: 'release-assets/*'
+
+  build_binaries:
+    name: 'Build Binary (${{ matrix.target }})'
+    needs: 'prepare'
+    runs-on: '${{ matrix.os }}'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: 'ubuntu-latest'
+            target: 'linux-x64'
+            archive_ext: 'tar.gz'
+            binary_name: 'm31a'
+          - os: 'ubuntu-24.04-arm'
+            target: 'linux-arm64'
+            archive_ext: 'tar.gz'
+            binary_name: 'm31a'
+          - os: 'macos-latest'
+            target: 'darwin-arm64'
+            archive_ext: 'tar.gz'
+            binary_name: 'm31a'
+          - os: 'macos-15-intel'
+            target: 'darwin-x64'
+            archive_ext: 'tar.gz'
+            binary_name: 'm31a'
+          - os: 'windows-latest'
+            target: 'win32-x64'
+            archive_ext: 'zip'
+            binary_name: 'm31a.exe'
+    steps:
+      - name: 'Checkout'
+        uses: 'actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8' # ratchet:actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: 'Set up Node.js'
+        uses: 'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020' # ratchet:actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: 'Install dependencies'
+        run: 'npm ci'
+
+      - name: 'Build standalone binary'
+        env:
+          SKIP_INSTALL: 'true'
+        run: |
+          npm run build
+          npm run build:binary
+
+      - name: 'Smoke test standalone binary'
+        env:
+          TARGET: '${{ matrix.target }}'
+          BINARY_NAME: '${{ matrix.binary_name }}'
+        run: |
+          VERSION_OUT="$("./dist/${TARGET}/${BINARY_NAME}" --version)"
+          echo "Binary (${TARGET}) reported version: ${VERSION_OUT}"
+
+      - name: 'Package binary archive (tar.gz)'
+        if: "${{ matrix.archive_ext == 'tar.gz' }}"
+        env:
+          RELEASE_TAG: '${{ needs.prepare.outputs.tag }}'
+          TARGET: '${{ matrix.target }}'
+        run: |
+          mkdir -p release-binary-assets
+          tar -czf "release-binary-assets/m31a-${RELEASE_TAG}-${TARGET}.tar.gz" -C "dist/${TARGET}" .
+
+      - name: 'Package binary archive (zip)'
+        if: "${{ matrix.archive_ext == 'zip' }}"
+        shell: 'pwsh'
+        env:
+          RELEASE_TAG: '${{ needs.prepare.outputs.tag }}'
+          TARGET: '${{ matrix.target }}'
+        run: |
+          New-Item -ItemType Directory -Force -Path 'release-binary-assets' | Out-Null
+          Compress-Archive -Path "dist/${env:TARGET}/*" -DestinationPath "release-binary-assets/m31a-${env:RELEASE_TAG}-${env:TARGET}.zip" -Force
+
+      - name: 'Upload binary archive artifact'
+        uses: 'actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02' # ratchet:actions/upload-artifact@v4
+        with:
+          name: 'release-binary-${{ matrix.target }}'
+          path: 'release-binary-assets/*'
+
+  release:
+    name: 'Publish GitHub Release & npm'
+    needs:
+      - 'prepare'
+      - 'build_binaries'
+    runs-on: 'ubuntu-latest'
+    environment: 'prod'
+    steps:
+      - name: 'Checkout'
+        uses: 'actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8' # ratchet:actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: 'Set up Node.js'
+        uses: 'actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020' # ratchet:actions/setup-node@v4
+        with:
+          node-version: '22'
+          registry-url: "${{ vars.NPM_REGISTRY_URL || 'https://registry.npmjs.org' }}"
+
+      - name: 'Download package & bundle assets'
+        uses: 'actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093' # ratchet:actions/download-artifact@v4
+        with:
+          name: 'release-package-assets'
+          path: 'release-assets'
+
+      - name: 'Download binary archives'
+        uses: 'actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093' # ratchet:actions/download-artifact@v4
+        with:
+          pattern: 'release-binary-*'
+          merge-multiple: true
+          path: 'release-assets'
+
+      - name: 'Generate SHA256 checksums'
+        run: |
+          (
+            cd release-assets
+            sha256sum -- * > SHA256SUMS.txt
+          )
+          ls -lh release-assets
+
       - name: 'Create GitHub Release'
         if: "${{ github.event_name == 'push' || github.event.inputs.dry_run != true }}"
         env:
           GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
-          RELEASE_TAG: '${{ steps.meta.outputs.tag }}'
+          RELEASE_TAG: '${{ needs.prepare.outputs.tag }}'
           NPM_CHANNEL: "${{ github.event.inputs.npm_channel || 'latest' }}"
         run: |
           PRERELEASE_FLAG=""
@@ -155,14 +287,15 @@ jobs:
         run: |
           echo "::warning::npm publish failed; GitHub release assets were still uploaded. Check that NPM_TOKEN has publish rights for the unscoped 'm31a' package."
 
-      - name: 'Upload release artifacts'
+      - name: 'Upload combined release artifacts'
         uses: 'actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02' # ratchet:actions/upload-artifact@v4
         with:
-          name: 'release-${{ steps.meta.outputs.tag }}'
+          name: 'release-${{ needs.prepare.outputs.tag }}'
           path: 'release-assets/*'
 
   docker:
     name: 'Publish Sandbox Image'
+    needs: 'prepare'
     if: "${{ github.event_name == 'push' || github.event.inputs.dry_run != true }}"
     uses: './.github/workflows/docker.yml'
     permissions:
