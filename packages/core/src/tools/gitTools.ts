@@ -1,0 +1,257 @@
+import { execFile } from 'node:child_process';
+import * as path from 'node:path';
+import { promisify } from 'node:util';
+import type { Config } from '../config/config.js';
+import type { MessageBus } from '../confirmation-bus/message-bus.js';
+import { ToolErrorType } from './tool-error.js';
+import {
+  BaseDeclarativeTool,
+  BaseToolInvocation,
+  Kind,
+  type ExecuteOptions,
+  type ToolInvocation,
+  type ToolResult,
+} from './tools.js';
+import { GIT_DIFF_TOOL_NAME, GIT_STATUS_TOOL_NAME } from './tool-names.js';
+
+const execFileAsync = promisify(execFile);
+const MAX_GIT_OUTPUT_BYTES = 128 * 1024;
+const GIT_TIMEOUT_MS = 15_000;
+
+async function runGitCommand(
+  cwd: string,
+  args: string[],
+  abortSignal?: AbortSignal,
+): Promise<{ stdout: string; stderr: string }> {
+  const result = await execFileAsync('git', args, {
+    cwd,
+    timeout: GIT_TIMEOUT_MS,
+    maxBuffer: 2 * 1024 * 1024,
+    signal: abortSignal,
+  });
+  return {
+    stdout: String(result.stdout ?? ''),
+    stderr: String(result.stderr ?? ''),
+  };
+}
+
+function truncateGitOutput(text: string): string {
+  if (text.length <= MAX_GIT_OUTPUT_BYTES) {
+    return text;
+  }
+  return `${text.slice(0, MAX_GIT_OUTPUT_BYTES)}\n\n[Output truncated at ${MAX_GIT_OUTPUT_BYTES} chars]`;
+}
+
+export interface GitStatusParams {
+  dir_path?: string;
+}
+
+class GitStatusInvocation extends BaseToolInvocation<
+  GitStatusParams,
+  ToolResult
+> {
+  constructor(
+    private readonly config: Config,
+    params: GitStatusParams,
+    messageBus: MessageBus,
+    toolName?: string,
+    toolDisplayName?: string,
+  ) {
+    super(params, messageBus, toolName, toolDisplayName);
+  }
+
+  getDescription(): string {
+    return `Checking git status in ${this.params.dir_path ?? this.config.getTargetDir()}`;
+  }
+
+  async execute({ abortSignal }: ExecuteOptions): Promise<ToolResult> {
+    const cwd = this.params.dir_path
+      ? path.resolve(this.config.getTargetDir(), this.params.dir_path)
+      : this.config.getTargetDir();
+    if (this.params.dir_path) {
+      const accessError = this.config.validatePathAccess(cwd, 'read');
+      if (accessError) {
+        return {
+          llmContent: accessError,
+          returnDisplay: accessError,
+          error: {
+            message: accessError,
+            type: ToolErrorType.PATH_NOT_IN_WORKSPACE,
+          },
+        };
+      }
+    }
+    try {
+      const { stdout } = await runGitCommand(
+        cwd,
+        ['status', '--short', '--branch'],
+        abortSignal,
+      );
+      const output = stdout.trim() || 'Working tree clean.';
+      return { llmContent: output, returnDisplay: output };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return {
+        llmContent: `git status failed: ${message}`,
+        returnDisplay: `git status failed: ${message}`,
+        error: { message, type: ToolErrorType.EXECUTION_FAILED },
+      };
+    }
+  }
+}
+
+export class GitStatusTool extends BaseDeclarativeTool<
+  GitStatusParams,
+  ToolResult
+> {
+  static readonly Name = GIT_STATUS_TOOL_NAME;
+
+  constructor(
+    private readonly config: Config,
+    messageBus: MessageBus,
+  ) {
+    super(
+      GitStatusTool.Name,
+      'Git Status',
+      'Returns concise `git status --short --branch` output for the workspace or specified directory.',
+      Kind.Read,
+      {
+        type: 'object',
+        properties: {
+          dir_path: {
+            type: 'string',
+            description: 'Optional directory path within the workspace.',
+          },
+        },
+      },
+      messageBus,
+    );
+  }
+
+  protected createInvocation(
+    params: GitStatusParams,
+    messageBus: MessageBus,
+  ): ToolInvocation<GitStatusParams, ToolResult> {
+    return new GitStatusInvocation(this.config, params, messageBus, this.name);
+  }
+}
+
+export interface GitDiffParams {
+  staged?: boolean;
+  stat?: boolean;
+  path?: string;
+  dir_path?: string;
+}
+
+class GitDiffInvocation extends BaseToolInvocation<GitDiffParams, ToolResult> {
+  constructor(
+    private readonly config: Config,
+    params: GitDiffParams,
+    messageBus: MessageBus,
+    toolName?: string,
+    toolDisplayName?: string,
+  ) {
+    super(params, messageBus, toolName, toolDisplayName);
+  }
+
+  getDescription(): string {
+    return `Inspecting git diff${this.params.staged ? ' (staged)' : ''}`;
+  }
+
+  async execute({ abortSignal }: ExecuteOptions): Promise<ToolResult> {
+    const cwd = this.params.dir_path
+      ? path.resolve(this.config.getTargetDir(), this.params.dir_path)
+      : this.config.getTargetDir();
+    if (this.params.dir_path) {
+      const accessError = this.config.validatePathAccess(cwd, 'read');
+      if (accessError) {
+        return {
+          llmContent: accessError,
+          returnDisplay: accessError,
+          error: {
+            message: accessError,
+            type: ToolErrorType.PATH_NOT_IN_WORKSPACE,
+          },
+        };
+      }
+    }
+    const args = ['diff'];
+    if (this.params.staged) args.push('--staged');
+    if (this.params.stat) args.push('--stat');
+    if (this.params.path) {
+      const targetPath = path.resolve(cwd, this.params.path);
+      const pathError = this.config.validatePathAccess(targetPath, 'read');
+      if (pathError) {
+        return {
+          llmContent: pathError,
+          returnDisplay: pathError,
+          error: {
+            message: pathError,
+            type: ToolErrorType.PATH_NOT_IN_WORKSPACE,
+          },
+        };
+      }
+      args.push('--', this.params.path);
+    }
+    try {
+      const { stdout } = await runGitCommand(cwd, args, abortSignal);
+      const output = truncateGitOutput(stdout.trim() || 'No differences.');
+      return { llmContent: output, returnDisplay: output };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      return {
+        llmContent: `git diff failed: ${message}`,
+        returnDisplay: `git diff failed: ${message}`,
+        error: { message, type: ToolErrorType.EXECUTION_FAILED },
+      };
+    }
+  }
+}
+
+export class GitDiffTool extends BaseDeclarativeTool<
+  GitDiffParams,
+  ToolResult
+> {
+  static readonly Name = GIT_DIFF_TOOL_NAME;
+
+  constructor(
+    private readonly config: Config,
+    messageBus: MessageBus,
+  ) {
+    super(
+      GitDiffTool.Name,
+      'Git Diff',
+      'Shows working tree or staged git diff (optionally --stat or scoped to a path).',
+      Kind.Read,
+      {
+        type: 'object',
+        properties: {
+          staged: {
+            type: 'boolean',
+            description: 'Inspect staged changes (`--staged`).',
+          },
+          stat: {
+            type: 'boolean',
+            description: 'Show diffstat summary (`--stat`).',
+          },
+          path: {
+            type: 'string',
+            description: 'Optional relative file or directory path.',
+          },
+          dir_path: {
+            type: 'string',
+            description: 'Optional workspace directory override.',
+          },
+        },
+      },
+      messageBus,
+    );
+  }
+
+  protected createInvocation(
+    params: GitDiffParams,
+    messageBus: MessageBus,
+  ): ToolInvocation<GitDiffParams, ToolResult> {
+    return new GitDiffInvocation(this.config, params, messageBus, this.name);
+  }
+}
