@@ -68,8 +68,17 @@ describe('ThemeManager', () => {
 
   it('should set and get the active theme', () => {
     expect(themeManager.getActiveTheme().name).toBe(DEFAULT_THEME.name);
-    themeManager.setActiveTheme('Ayu');
-    expect(themeManager.getActiveTheme().name).toBe('Ayu');
+    themeManager.setActiveTheme('Dracula');
+    expect(themeManager.getActiveTheme().name).toBe('Dracula');
+  });
+
+  it('should expose only M31A, M31A Light, and Dracula as built-in themes', () => {
+    const builtInNames = themeManager
+      .getAvailableThemes()
+      .filter((t) => !t.isCustom)
+      .map((t) => t.name)
+      .sort();
+    expect(builtInNames).toEqual(['Dracula', 'M31A', 'M31A Light']);
   });
 
   it('should set and get a custom active theme', () => {
@@ -95,7 +104,7 @@ describe('ThemeManager', () => {
   });
 
   it('should get a theme by name', () => {
-    expect(themeManager.getTheme('Ayu')).toBeDefined();
+    expect(themeManager.getTheme('Dracula')).toBeDefined();
     themeManager.loadCustomThemes({ MyCustomTheme: validCustomTheme });
     expect(themeManager.getTheme('MyCustomTheme')).toBeDefined();
   });
@@ -253,7 +262,7 @@ describe('ThemeManager', () => {
     });
 
     it('should not allow extension themes to overwrite built-in themes even with prefixing', () => {
-      // availableThemes has 'Ayu'.
+      // availableThemes has 'Dracula' and 'M31A'.
       // We verify that it DOES prefix, so it won't collide even if extension name is similar.
       themeManager.registerExtensionThemes('Ext', [
         { ...validCustomTheme, name: 'Theme' },
@@ -326,34 +335,34 @@ describe('ThemeManager', () => {
     });
 
     it('should NOT override background when theme is incompatible (Light theme on Dark terminal)', () => {
-      themeManager.setActiveTheme('Default Light');
+      themeManager.setActiveTheme('M31A Light');
       const darkTerminalBg = '#000000';
       themeManager.setTerminalBackground(darkTerminalBg);
 
       const semanticColors = themeManager.getSemanticColors();
       expect(semanticColors.background.primary).toBe(
-        themeManager.getTheme('Default Light')!.colors.Background,
+        themeManager.getTheme('M31A Light')!.colors.Background,
       );
 
       const colors = themeManager.getColors();
       expect(colors.Background).toBe(
-        themeManager.getTheme('Default Light')!.colors.Background,
+        themeManager.getTheme('M31A Light')!.colors.Background,
       );
     });
 
     it('should NOT override background when theme is incompatible (Dark theme on Light terminal)', () => {
-      themeManager.setActiveTheme('Default');
+      themeManager.setActiveTheme('M31A');
       const lightTerminalBg = '#FFFFFF';
       themeManager.setTerminalBackground(lightTerminalBg);
 
       const semanticColors = themeManager.getSemanticColors();
       expect(semanticColors.background.primary).toBe(
-        themeManager.getTheme('Default')!.colors.Background,
+        themeManager.getTheme('M31A')!.colors.Background,
       );
 
       const colors = themeManager.getColors();
       expect(colors.Background).toBe(
-        themeManager.getTheme('Default')!.colors.Background,
+        themeManager.getTheme('M31A')!.colors.Background,
       );
     });
 

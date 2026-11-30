@@ -148,7 +148,7 @@ describe('Initial Theme Selection', () => {
     );
 
     // The snapshot will show which theme is highlighted.
-    // We expect 'DefaultLight' to be the one with the '>' indicator.
+    // We expect 'M31A Light' to be the one with the '>' indicator.
     expect(lastFrame()).toMatchSnapshot();
     unmount();
   });
@@ -163,13 +163,13 @@ describe('Initial Theme Selection', () => {
       },
     );
 
-    // We expect 'DefaultDark' to be highlighted.
+    // We expect 'M31A' to be highlighted.
     expect(lastFrame()).toMatchSnapshot();
     unmount();
   });
 
   it('should use the theme from settings even if terminal background suggests a different theme type', async () => {
-    const settings = createMockSettings({ ui: { theme: 'DefaultLight' } }); // Light theme set
+    const settings = createMockSettings({ ui: { theme: 'M31A Light' } }); // Light theme set
     const { lastFrame, unmount } = await renderWithProviders(
       <ThemeDialog {...baseProps} settings={settings} />,
       {
@@ -178,7 +178,7 @@ describe('Initial Theme Selection', () => {
       },
     );
 
-    // We expect 'DefaultLight' to be highlighted, respecting the settings.
+    // We expect 'M31A Light' to be highlighted, respecting the settings.
     expect(lastFrame()).toMatchSnapshot();
     unmount();
   });
@@ -194,12 +194,12 @@ describe('Hint Visibility', () => {
   };
 
   it('should show hint when theme background matches terminal background', async () => {
-    const settings = createMockSettings({ ui: { theme: 'Default' } });
+    const settings = createMockSettings({ ui: { theme: 'M31A' } });
     const { lastFrame, unmount } = await renderWithProviders(
       <ThemeDialog {...baseProps} settings={settings} />,
       {
         settings,
-        uiState: { terminalBackgroundColor: '#141b1e' },
+        uiState: { terminalBackgroundColor: '#0f0d1a' },
       },
     );
 
@@ -208,7 +208,7 @@ describe('Hint Visibility', () => {
   });
 
   it('should not show hint when theme background does not match terminal background', async () => {
-    const settings = createMockSettings({ ui: { theme: 'Default' } });
+    const settings = createMockSettings({ ui: { theme: 'M31A' } });
     const { lastFrame, unmount } = await renderWithProviders(
       <ThemeDialog {...baseProps} settings={settings} />,
       {

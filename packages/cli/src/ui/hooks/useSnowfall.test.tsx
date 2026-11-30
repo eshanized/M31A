@@ -14,11 +14,7 @@ vi.mock('../themes/theme-manager.js', () => ({
     getAllThemes: vi.fn(() => []),
     setActiveTheme: vi.fn(),
   },
-  DEFAULT_THEME: { name: 'Default' },
-}));
-
-vi.mock('../themes/builtin/dark/holiday-dark.js', () => ({
-  Holiday: { name: 'Holiday' },
+  DEFAULT_THEME: { name: 'M31A' },
 }));
 
 vi.mock('./useTerminalSize.js', () => ({

@@ -1,22 +1,6 @@
 import { M31aDark } from './builtin/dark/m31a-dark.js';
 import { M31aLight } from './builtin/light/m31a-light.js';
-import { AyuDark } from './builtin/dark/ayu-dark.js';
-import { AyuLight } from './builtin/light/ayu-light.js';
-import { AtomOneDark } from './builtin/dark/atom-one-dark.js';
 import { Dracula } from './builtin/dark/dracula-dark.js';
-import { Everblush } from './builtin/dark/everblush-dark.js';
-import { GitHubDark } from './builtin/dark/github-dark.js';
-import { GitHubLight } from './builtin/light/github-light.js';
-import { GitHubDarkColorblind } from './builtin/dark/github-dark-colorblind.js';
-import { GitHubLightColorblind } from './builtin/light/github-light-colorblind.js';
-import { Holiday } from './builtin/dark/holiday-dark.js';
-import { DefaultLight } from './builtin/light/default-light.js';
-import { DefaultDark } from './builtin/dark/default-dark.js';
-import { ShadesOfPurple } from './builtin/dark/shades-of-purple-dark.js';
-import { SolarizedDark } from './builtin/dark/solarized-dark.js';
-import { SolarizedLight } from './builtin/light/solarized-light.js';
-import { XCode } from './builtin/light/xcode-light.js';
-import { TokyoNight } from './builtin/dark/tokyonight-dark.js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { Theme, ThemeType, ColorsTheme, CustomTheme } from './theme.js';
@@ -34,8 +18,6 @@ import {
   DEFAULT_SELECTION_OPACITY,
   DEFAULT_BORDER_OPACITY,
 } from '../constants.js';
-import { ANSI } from './builtin/dark/ansi-dark.js';
-import { ANSILight } from './builtin/light/ansi-light.js';
 import { NoColorTheme } from './builtin/no-color.js';
 import process from 'node:process';
 import {
@@ -112,29 +94,7 @@ class ThemeManager {
     this.fs = dependencies?.fs ?? fs;
     this.homedir = dependencies?.homedir ?? homedir;
 
-    this.availableThemes = [
-      M31aDark,
-      M31aLight,
-      Everblush,
-      AyuDark,
-      AyuLight,
-      AtomOneDark,
-      Dracula,
-      DefaultLight,
-      DefaultDark,
-      GitHubDark,
-      GitHubLight,
-      GitHubDarkColorblind,
-      GitHubLightColorblind,
-      Holiday,
-      ShadesOfPurple,
-      SolarizedDark,
-      SolarizedLight,
-      XCode,
-      TokyoNight,
-      ANSI,
-      ANSILight,
-    ];
+    this.availableThemes = [M31aDark, M31aLight, Dracula];
     this.activeTheme = DEFAULT_THEME;
   }
 
@@ -159,9 +119,7 @@ class ThemeManager {
     return (
       themeName === undefined ||
       themeName === DEFAULT_THEME.name ||
-      themeName === M31aLight.name ||
-      themeName === DefaultDark.name ||
-      themeName === DefaultLight.name
+      themeName === M31aLight.name
     );
   }
 

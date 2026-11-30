@@ -2647,8 +2647,8 @@ describe('Settings Loading and Merging', () => {
 
       settings.setTrusted(true);
 
-      expect(settings.workspace.settings.ui?.theme).toBe('Default');
-      expect(settings.merged.ui.theme).toBe('Default');
+      expect(settings.workspace.settings.ui?.theme).toBe('M31A');
+      expect(settings.merged.ui.theme).toBe('M31A');
     });
 
     it('should evaluate workspace trust with settings resolved from the shell environment even when other settings reference .env variables', () => {
