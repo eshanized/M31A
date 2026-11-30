@@ -247,12 +247,26 @@ async function main(getAssetFn = getAsset) {
   });
 
   const mainPath = path.join(runtimeDir, 'm31a.mjs');
+  const bootPath = path.join(runtimeDir, 'sea-boot.cjs');
 
-  await import(pathToFileURL(mainPath).href).catch((err) => {
+  // Inside a Node SEA embedder entry point, direct import() only resolves built-in
+  // modules (ERR_UNKNOWN_BUILTIN_MODULE for file:// URLs). Evaluating import() from
+  // an on-disk CommonJS trampoline delegates through Node's standard ESM loader.
+  try {
+    if (!fs.existsSync(bootPath)) {
+      fs.writeFileSync(
+        bootPath,
+        'module.exports = (specifier) => import(specifier);\n',
+        { mode: 0o600 },
+      );
+    }
+    const importFromDisk = nodeModule.createRequire(bootPath)(bootPath);
+    await importFromDisk(pathToFileURL(mainPath).href);
+  } catch (err) {
     console.error('Fatal Error: Failed to launch. Please reinstall.', err);
     console.error(err);
     process.exit(1);
-  });
+  }
 }
 
 // Only execute if this is the main module (standard Node behavior)
