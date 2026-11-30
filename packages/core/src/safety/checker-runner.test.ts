@@ -160,5 +160,34 @@ describe('CheckerRunner', () => {
         'External safety checkers are not supported',
       );
     });
+
+    it('executes external safety checker subprocess with JSON stdin/stdout protocol', async () => {
+      vi.mocked(mockContextBuilder.buildFullContext).mockReturnValue({
+        environment: { cwd: '/tmp', workspaces: [] },
+      });
+
+      const allowResult = await runner.runChecker(mockToolCall, {
+        type: 'external',
+        name: 'node-allow',
+        config: {
+          command: process.execPath,
+          args: [
+            '-e',
+            'let d="";process.stdin.on("data",c=>d+=c);process.stdin.on("end",()=>{const i=JSON.parse(d);process.stdout.write(JSON.stringify({decision:i.toolCall.name==="test_tool"?"allow":"deny"}))})',
+          ],
+        },
+      });
+      expect(allowResult.decision).toBe(SafetyCheckDecision.ALLOW);
+
+      const failResult = await runner.runChecker(mockToolCall, {
+        type: 'external',
+        name: 'node-crash',
+        config: {
+          command: process.execPath,
+          args: ['-e', 'process.exit(2)'],
+        },
+      });
+      expect(failResult.decision).toBe(SafetyCheckDecision.DENY);
+    });
   });
 });

@@ -44,4 +44,16 @@ describe('PlanModeCommandGuard', () => {
     const result = await guard.check(input(['git status', 'rm -rf dist']));
     expect(result.decision).toBe(SafetyCheckDecision.DENY);
   });
+
+  it.each([
+    'env rm -rf dist',
+    'nice -n 10 bash -c id',
+    'timeout 5s python3 -c "print(1)"',
+    'nohup node script.js',
+    'find . -delete',
+    'find src -name "*.ts" -exec rm {} +',
+  ])('denies wrapper/find bypass attempt: %s', async (command) => {
+    const result = await guard.check(input(command));
+    expect(result.decision).toBe(SafetyCheckDecision.DENY);
+  });
 });

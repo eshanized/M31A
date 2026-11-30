@@ -109,16 +109,72 @@ const SAFE_PACKAGE_SUBCOMMANDS = new Set([
 ]);
 
 const SHELL_RISK_PATTERN = /[;&|<>$\n\r`]|\$\(/;
+const WRAPPER_COMMANDS = new Set([
+  'env',
+  'nice',
+  'nohup',
+  'time',
+  'command',
+  'timeout',
+]);
+const FIND_MUTATING_FLAGS = new Set([
+  '-delete',
+  '-exec',
+  '-execdir',
+  '-ok',
+  '-okdir',
+  '-fprint',
+  '-fprintf',
+  '-fls',
+]);
 
-function firstToken(command: string): string {
-  const trimmed = command.trim();
-  if (!trimmed) return '';
-  // Skip leading environment assignments (FOO=bar command ...).
-  const parts = trimmed.split(/\s+/);
-  const index = parts.findIndex(
-    (part) => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(part),
-  );
-  return (index === -1 ? parts[0] : parts[index]) ?? '';
+function stripWrappersAndEnv(command: string): string[] {
+  const tokens = command.trim().split(/\s+/).filter(Boolean);
+  let idx = 0;
+
+  while (idx < tokens.length) {
+    const tok = tokens[idx];
+    if (!tok) {
+      break;
+    }
+    if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(tok)) {
+      idx++;
+      continue;
+    }
+    const base = baseName(tok);
+    if (!WRAPPER_COMMANDS.has(base)) {
+      break;
+    }
+    idx++;
+    // Skip flags (and values for `-n <prio>`, `-u <var>`, `-s <sig>`, etc.)
+    while (idx < tokens.length) {
+      const flag = tokens[idx];
+      if (!flag?.startsWith('-')) {
+        break;
+      }
+      idx++;
+      if (
+        (base === 'nice' && (flag === '-n' || flag === '--adjustment')) ||
+        (base === 'env' &&
+          (flag === '-u' || flag === '--unset' || flag === '-C')) ||
+        (base === 'timeout' &&
+          (flag === '-s' || flag === '--signal' || flag === '-k'))
+      ) {
+        if (idx < tokens.length) idx++;
+      }
+    }
+    // Skip `timeout` duration positional argument (e.g. `5`, `10s`, `1m`)
+    const nextTok = tokens[idx];
+    if (
+      base === 'timeout' &&
+      nextTok !== undefined &&
+      /^\d+(?:\.\d+)?[smhd]?$/i.test(nextTok)
+    ) {
+      idx++;
+    }
+  }
+
+  return tokens.slice(idx);
 }
 
 function baseName(token: string): string {
@@ -132,12 +188,22 @@ function isRiskyCommand(command: string): string | undefined {
     return 'uses shell separators, redirections, or command substitution';
   }
 
-  const token = firstToken(command);
+  const effectiveTokens = stripWrappersAndEnv(command);
+  const token = effectiveTokens[0] ?? '';
   const base = baseName(token);
+
+  if (base === 'find') {
+    for (const arg of effectiveTokens.slice(1)) {
+      if (FIND_MUTATING_FLAGS.has(arg)) {
+        return `command 'find ${arg}' can modify the workspace or execute arbitrary code`;
+      }
+    }
+    return undefined;
+  }
+
   if (!MUTATING_COMMANDS.has(base)) return undefined;
 
-  const rest = command.trim().slice(token.length).trim();
-  const subcommand = rest.split(/\s+/)[0] ?? '';
+  const subcommand = effectiveTokens[1] ?? '';
 
   if (base === 'git' && SAFE_GIT_SUBCOMMANDS.has(subcommand)) return undefined;
   if (

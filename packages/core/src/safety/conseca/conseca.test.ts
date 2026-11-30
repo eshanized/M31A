@@ -275,4 +275,49 @@ describe('ConsecaSafetyChecker', () => {
       expect.anything(),
     );
   });
+
+  it('should reset cached policy when setContext switches config and fail-closed on generation error', async () => {
+    const mockPolicy = {
+      tool: {
+        permissions: SafetyCheckDecision.ALLOW,
+        constraints: 'None',
+        rationale: 'Test',
+      },
+    };
+    vi.mocked(policyGenerator.generatePolicy).mockResolvedValueOnce({
+      policy: mockPolicy,
+    });
+    await checker.getPolicy('prompt', 'trusted', mockConfig);
+    expect(checker.getCurrentPolicy()).toBe(mockPolicy);
+
+    const otherConfig = {
+      get config() {
+        return this;
+      },
+      enableConseca: true,
+      getToolRegistry: vi.fn().mockReturnValue({
+        getFunctionDeclarations: vi.fn().mockReturnValue([]),
+      }),
+    } as unknown as Config;
+    checker.setContext(otherConfig);
+    expect(checker.getCurrentPolicy()).toBeNull();
+    expect(checker.getActiveUserPrompt()).toBeNull();
+
+    vi.mocked(policyGenerator.generatePolicy).mockResolvedValueOnce({
+      policy: {},
+      error: 'Model timeout',
+    });
+    const result = await checker.check({
+      protocolVersion: '1.0.0',
+      toolCall: { name: 'run_shell_command', args: { command: 'rm -rf /' } },
+      context: {
+        environment: { cwd: '.', workspaces: [] },
+        history: {
+          turns: [{ user: { text: 'new prompt' }, model: {} }],
+        },
+      },
+    });
+    expect(result.decision).toBe(SafetyCheckDecision.ASK_USER);
+    expect(result.reason).toContain('Model timeout');
+  });
 });

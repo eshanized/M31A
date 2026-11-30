@@ -1,7 +1,9 @@
+import { spawn } from 'node:child_process';
 import type { FunctionCall } from '@m31a/genai';
 import type {
   SafetyCheckerConfig,
   InProcessCheckerConfig,
+  ExternalCheckerConfig,
 } from '../policy/types.js';
 import {
   SafetyCheckDecision,
@@ -20,6 +22,10 @@ export interface CheckerRunnerConfig {
    * Default: 5000 (5 seconds)
    */
   timeout?: number;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /**
@@ -52,10 +58,129 @@ export class CheckerRunner {
     if (checkerConfig.type === 'in-process') {
       return this.runInProcessChecker(toolCall, checkerConfig);
     }
-    return {
-      decision: SafetyCheckDecision.DENY,
-      reason: `External safety checkers are not supported ("${checkerConfig.name}").`,
+    return this.runExternalChecker(toolCall, checkerConfig);
+  }
+
+  private async runExternalChecker(
+    toolCall: FunctionCall,
+    checkerConfig: ExternalCheckerConfig,
+  ): Promise<SafetyCheckResult> {
+    const configEntries: Record<string, unknown> =
+      checkerConfig.config && typeof checkerConfig.config === 'object'
+        ? Object.fromEntries(Object.entries(checkerConfig.config))
+        : {};
+    const command = configEntries['command'];
+    if (typeof command !== 'string' || !command.trim()) {
+      return {
+        decision: SafetyCheckDecision.DENY,
+        reason: `External safety checkers are not supported ("${checkerConfig.name}").`,
+      };
+    }
+
+    const rawArgs = configEntries['args'];
+    const args = Array.isArray(rawArgs)
+      ? rawArgs.filter((a): a is string => typeof a === 'string')
+      : [];
+
+    const context = checkerConfig.required_context
+      ? this.contextBuilder.buildMinimalContext(checkerConfig.required_context)
+      : this.contextBuilder.buildFullContext();
+
+    const input: SafetyCheckInput = {
+      protocolVersion: '1.0.0',
+      toolCall,
+      context,
+      config: checkerConfig.config,
     };
+
+    return new Promise<SafetyCheckResult>((resolve) => {
+      const child = spawn(command, args, { stdio: ['pipe', 'pipe', 'pipe'] });
+      let stdout = '';
+      let stderr = '';
+      let settled = false;
+
+      const finish = (res: SafetyCheckResult) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(res);
+      };
+
+      const timer = setTimeout(() => {
+        child.kill('SIGKILL');
+        finish({
+          decision: SafetyCheckDecision.DENY,
+          reason: `External safety checker "${checkerConfig.name}" timed out after ${this.timeout}ms`,
+        });
+      }, this.timeout);
+
+      child.stdout?.on('data', (chunk) => {
+        stdout += String(chunk);
+      });
+      child.stderr?.on('data', (chunk) => {
+        stderr += String(chunk);
+      });
+      child.once('error', (err) => {
+        finish({
+          decision: SafetyCheckDecision.DENY,
+          reason: `External safety checker "${checkerConfig.name}" failed: ${err.message}`,
+        });
+      });
+      child.once('close', (code) => {
+        if (code !== 0) {
+          finish({
+            decision: SafetyCheckDecision.DENY,
+            reason: `External safety checker "${checkerConfig.name}" exited with code ${code}: ${stderr.trim()}`,
+          });
+          return;
+        }
+        try {
+          const parsed: unknown = JSON.parse(stdout.trim());
+          if (isPlainObject(parsed)) {
+            const decisionVal = parsed['decision'];
+            const decision =
+              typeof decisionVal === 'string'
+                ? Object.values(SafetyCheckDecision).find(
+                    (d) => d === decisionVal,
+                  )
+                : undefined;
+            if (decision !== undefined) {
+              const reasonVal = parsed['reason'];
+              const errorVal = parsed['error'];
+              if (decision === SafetyCheckDecision.ALLOW) {
+                finish({
+                  decision: SafetyCheckDecision.ALLOW,
+                  ...(typeof reasonVal === 'string'
+                    ? { reason: reasonVal }
+                    : {}),
+                  ...(typeof errorVal === 'string' ? { error: errorVal } : {}),
+                });
+                return;
+              }
+              finish({
+                decision,
+                reason:
+                  typeof reasonVal === 'string'
+                    ? reasonVal
+                    : `External safety checker "${checkerConfig.name}" returned ${decision}.`,
+              });
+              return;
+            }
+          }
+          finish({
+            decision: SafetyCheckDecision.DENY,
+            reason: `External safety checker "${checkerConfig.name}" returned invalid verdict payload.`,
+          });
+        } catch {
+          finish({
+            decision: SafetyCheckDecision.DENY,
+            reason: `External safety checker "${checkerConfig.name}" returned non-JSON output.`,
+          });
+        }
+      });
+
+      child.stdin?.end(JSON.stringify(input));
+    });
   }
 
   private async runInProcessChecker(

@@ -23,6 +23,7 @@ export class ConsecaSafetyChecker implements InProcessChecker {
   private static instance: ConsecaSafetyChecker | undefined;
   private currentPolicy: SecurityPolicy | null = null;
   private activeUserPrompt: string | null = null;
+  private lastPolicyError: string | undefined;
   private context: AgentLoopContext | null = null;
 
   /**
@@ -46,6 +47,11 @@ export class ConsecaSafetyChecker implements InProcessChecker {
   }
 
   setContext(context: AgentLoopContext): void {
+    if (this.context && this.context.config !== context.config) {
+      this.currentPolicy = null;
+      this.activeUserPrompt = null;
+      this.lastPolicyError = undefined;
+    }
     this.context = context;
   }
 
@@ -89,9 +95,14 @@ export class ConsecaSafetyChecker implements InProcessChecker {
 
     let result: SafetyCheckResult;
 
-    if (!this.currentPolicy) {
+    if (this.lastPolicyError) {
       result = {
-        decision: SafetyCheckDecision.ALLOW, // Fallback if no policy generated yet
+        decision: SafetyCheckDecision.ASK_USER,
+        reason: `Conseca policy generation failed: ${this.lastPolicyError}`,
+      };
+    } else if (!this.currentPolicy) {
+      result = {
+        decision: SafetyCheckDecision.ALLOW, // Fallback when no user prompt exists
         reason: 'No security policy generated.',
         error: 'No security policy generated.',
       };
@@ -111,7 +122,7 @@ export class ConsecaSafetyChecker implements InProcessChecker {
         JSON.stringify(input.toolCall),
         result.decision,
         result.reason || '',
-        'error' in result ? result.error : undefined,
+        this.lastPolicyError ?? ('error' in result ? result.error : undefined),
       ),
     );
 
@@ -123,7 +134,11 @@ export class ConsecaSafetyChecker implements InProcessChecker {
     trustedContent: string,
     config: Config,
   ): Promise<SecurityPolicy> {
-    if (this.activeUserPrompt === userPrompt && this.currentPolicy) {
+    if (
+      this.activeUserPrompt === userPrompt &&
+      this.currentPolicy &&
+      !this.lastPolicyError
+    ) {
       return this.currentPolicy;
     }
 
@@ -132,8 +147,14 @@ export class ConsecaSafetyChecker implements InProcessChecker {
       trustedContent,
       config,
     );
-    this.currentPolicy = policy;
-    this.activeUserPrompt = userPrompt;
+    this.lastPolicyError = error;
+    if (error) {
+      this.currentPolicy = null;
+      this.activeUserPrompt = null;
+    } else {
+      this.currentPolicy = policy;
+      this.activeUserPrompt = userPrompt;
+    }
 
     logConsecaPolicyGeneration(
       config,
