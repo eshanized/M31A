@@ -109,23 +109,6 @@ jobs:
           npm pack ./dist/npm-release/m31a --pack-destination release-assets
           tar -czf "release-assets/m31a-${RELEASE_TAG}-bundle.tar.gz" bundle/
 
-      - name: 'Publish package to npm'
-        if: "${{ github.event_name == 'push' || github.event.inputs.dry_run != true }}"
-        env:
-          NODE_AUTH_TOKEN: '${{ secrets.NPM_TOKEN }}'
-          NPM_CHANNEL: "${{ github.event.inputs.npm_channel || 'latest' }}"
-        run: |
-          if [[ -z "${NODE_AUTH_TOKEN}" ]]; then
-            echo "NPM_TOKEN secret is not set; skipping npm publish."
-            exit 0
-          fi
-          for tgz in release-assets/m31a-*.tgz; do
-            [[ "${tgz}" == *-bundle.tar.gz ]] && continue
-            # A leading ./ is required so npm treats this as a local tarball,
-            # not a GitHub shorthand package spec.
-            npm publish "./${tgz}" --tag "${NPM_CHANNEL}" --access public
-          done
-
       - name: 'Create GitHub Release'
         if: "${{ github.event_name == 'push' || github.event.inputs.dry_run != true }}"
         env:
@@ -145,6 +128,32 @@ jobs:
               --generate-notes \
               ${PRERELEASE_FLAG}
           fi
+
+      # npm publication is best-effort: a granular token without rights to a
+      # new unscoped package must not block the GitHub release assets.
+      - name: 'Publish package to npm'
+        id: 'npm_publish'
+        if: "${{ github.event_name == 'push' || github.event.inputs.dry_run != true }}"
+        continue-on-error: true
+        env:
+          NODE_AUTH_TOKEN: '${{ secrets.NPM_TOKEN }}'
+          NPM_CHANNEL: "${{ github.event.inputs.npm_channel || 'latest' }}"
+        run: |
+          if [[ -z "${NODE_AUTH_TOKEN}" ]]; then
+            echo "::warning::NPM_TOKEN secret is not set; skipping npm publish."
+            exit 0
+          fi
+          for tgz in release-assets/m31a-*.tgz; do
+            [[ "${tgz}" == *-bundle.tar.gz ]] && continue
+            # A leading ./ is required so npm treats this as a local tarball,
+            # not a GitHub shorthand package spec.
+            npm publish "./${tgz}" --tag "${NPM_CHANNEL}" --access public
+          done
+
+      - name: 'Report npm publish outcome'
+        if: "${{ steps.npm_publish.outcome == 'failure' }}"
+        run: |
+          echo "::warning::npm publish failed; GitHub release assets were still uploaded. Check that NPM_TOKEN has publish rights for the unscoped 'm31a' package."
 
       - name: 'Upload release artifacts'
         uses: 'actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02' # ratchet:actions/upload-artifact@v4
