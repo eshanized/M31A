@@ -4,8 +4,8 @@
   </style>
   <rect width="920" height="71" fill="#000000" />
   <g transform="translate(10, 10)">
-    <text x="0" y="2" fill="#333333" textLength="720" lengthAdjust="spacingAndGlyphs">╭──────────────────────────────────────────────────────────────────────────────╮</text>
-    <text x="0" y="19" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="2" fill="#433f50" textLength="720" lengthAdjust="spacingAndGlyphs">╭──────────────────────────────────────────────────────────────────────────────╮</text>
+    <text x="0" y="19" fill="#433f50" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="19" fill="#9a68ff" textLength="9" lengthAdjust="spacingAndGlyphs">I</text>
     <text x="27" y="19" fill="#a16eff" textLength="9" lengthAdjust="spacingAndGlyphs">n</text>
     <text x="36" y="19" fill="#a874ff" textLength="9" lengthAdjust="spacingAndGlyphs">f</text>
@@ -17,7 +17,7 @@
     <text x="99" y="19" fill="#8350dc" textLength="9" lengthAdjust="spacingAndGlyphs">a</text>
     <text x="108" y="19" fill="#7543d3" textLength="9" lengthAdjust="spacingAndGlyphs">g</text>
     <text x="117" y="19" fill="#6636ca" textLength="9" lengthAdjust="spacingAndGlyphs">e</text>
-    <text x="711" y="19" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="36" fill="#333333" textLength="720" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────────────────────────────╯</text>
+    <text x="711" y="19" fill="#433f50" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="36" fill="#433f50" textLength="720" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────────────────────────────╯</text>
   </g>
 </svg>

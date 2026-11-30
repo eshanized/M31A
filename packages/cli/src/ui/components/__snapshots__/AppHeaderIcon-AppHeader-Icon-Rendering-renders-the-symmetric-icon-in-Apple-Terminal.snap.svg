@@ -6,40 +6,87 @@
   <g transform="translate(10, 10)">
     <text x="0" y="19" fill="#9a68ff" textLength="900" lengthAdjust="spacingAndGlyphs">┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓</text>
     <text x="0" y="36" fill="#9a68ff" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="18" y="36" fill="#9a68ff" textLength="9" lengthAdjust="spacingAndGlyphs">▄</text>
-    <text x="27" y="36" fill="#a672ff" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
-    <text x="36" y="36" fill="#b17bff" textLength="9" lengthAdjust="spacingAndGlyphs">▄</text>
-    <text x="63" y="36" fill="#925ee5" textLength="9" lengthAdjust="spacingAndGlyphs">▄</text>
-    <text x="72" y="36" fill="#7c4ad7" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
-    <text x="81" y="36" fill="#6636ca" textLength="9" lengthAdjust="spacingAndGlyphs">▄</text>
-    <text x="117" y="36" fill="#e7e3f5" textLength="252" lengthAdjust="spacingAndGlyphs">▟██▖▗██▙ ▗▀▀▀▜▖ ▗█▙  ▗▟█▀█▙ </text>
+    <text x="18" y="36" fill="#9a68ff" textLength="9" lengthAdjust="spacingAndGlyphs">▟</text>
+    <text x="27" y="36" fill="#9d6aff" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
+    <text x="36" y="36" fill="#9f6cff" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
+    <text x="45" y="36" fill="#a26fff" textLength="9" lengthAdjust="spacingAndGlyphs">▖</text>
+    <text x="54" y="36" fill="#a571ff" textLength="9" lengthAdjust="spacingAndGlyphs">▗</text>
+    <text x="63" y="36" fill="#a773ff" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
+    <text x="72" y="36" fill="#aa75ff" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
+    <text x="81" y="36" fill="#ad78ff" textLength="9" lengthAdjust="spacingAndGlyphs">▙</text>
+    <text x="99" y="36" fill="#b27cff" textLength="9" lengthAdjust="spacingAndGlyphs">▗</text>
+    <text x="108" y="36" fill="#b57eff" textLength="9" lengthAdjust="spacingAndGlyphs">▀</text>
+    <text x="117" y="36" fill="#b881ff" textLength="9" lengthAdjust="spacingAndGlyphs">▀</text>
+    <text x="126" y="36" fill="#ba83ff" textLength="9" lengthAdjust="spacingAndGlyphs">▀</text>
+    <text x="135" y="36" fill="#bd85ff" textLength="9" lengthAdjust="spacingAndGlyphs">▜</text>
+    <text x="144" y="36" fill="#b77ffb" textLength="9" lengthAdjust="spacingAndGlyphs">▖</text>
+    <text x="162" y="36" fill="#aa74f4" textLength="9" lengthAdjust="spacingAndGlyphs">▗</text>
+    <text x="171" y="36" fill="#a46ef0" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
+    <text x="180" y="36" fill="#9e69ec" textLength="9" lengthAdjust="spacingAndGlyphs">▙</text>
+    <text x="207" y="36" fill="#8b58e1" textLength="9" lengthAdjust="spacingAndGlyphs">▗</text>
+    <text x="216" y="36" fill="#8552dd" textLength="9" lengthAdjust="spacingAndGlyphs">▟</text>
+    <text x="225" y="36" fill="#7f4dd9" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
+    <text x="234" y="36" fill="#7947d5" textLength="9" lengthAdjust="spacingAndGlyphs">▀</text>
+    <text x="243" y="36" fill="#7241d2" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
+    <text x="252" y="36" fill="#6c3cce" textLength="9" lengthAdjust="spacingAndGlyphs">▙</text>
     <text x="891" y="36" fill="#9a68ff" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
     <text x="0" y="53" fill="#9a68ff" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
     <text x="18" y="53" fill="#9a68ff" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
-    <text x="27" y="53" fill="#a672ff" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
-    <text x="36" y="53" fill="#b17bff" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
-    <text x="45" y="53" fill="#bd85ff" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
-    <text x="54" y="53" fill="#a771f2" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
-    <text x="63" y="53" fill="#925ee5" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
-    <text x="72" y="53" fill="#7c4ad7" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
-    <text x="81" y="53" fill="#6636ca" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
-    <text x="117" y="53" fill="#e7e3f5" textLength="252" lengthAdjust="spacingAndGlyphs">█▌▝█▟▘▐█    ▄█▘  ▐█  █▌  ▐█ </text>
+    <text x="27" y="53" fill="#9d6aff" textLength="9" lengthAdjust="spacingAndGlyphs">▌</text>
+    <text x="36" y="53" fill="#9f6cff" textLength="9" lengthAdjust="spacingAndGlyphs">▝</text>
+    <text x="45" y="53" fill="#a26fff" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
+    <text x="54" y="53" fill="#a571ff" textLength="9" lengthAdjust="spacingAndGlyphs">▟</text>
+    <text x="63" y="53" fill="#a773ff" textLength="9" lengthAdjust="spacingAndGlyphs">▘</text>
+    <text x="72" y="53" fill="#aa75ff" textLength="9" lengthAdjust="spacingAndGlyphs">▐</text>
+    <text x="81" y="53" fill="#ad78ff" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
+    <text x="126" y="53" fill="#ba83ff" textLength="9" lengthAdjust="spacingAndGlyphs">▄</text>
+    <text x="135" y="53" fill="#bd85ff" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
+    <text x="144" y="53" fill="#b77ffb" textLength="9" lengthAdjust="spacingAndGlyphs">▘</text>
+    <text x="171" y="53" fill="#a46ef0" textLength="9" lengthAdjust="spacingAndGlyphs">▐</text>
+    <text x="180" y="53" fill="#9e69ec" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
+    <text x="207" y="53" fill="#8b58e1" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
+    <text x="216" y="53" fill="#8552dd" textLength="9" lengthAdjust="spacingAndGlyphs">▌</text>
+    <text x="243" y="53" fill="#7241d2" textLength="9" lengthAdjust="spacingAndGlyphs">▐</text>
+    <text x="252" y="53" fill="#6c3cce" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
     <text x="891" y="53" fill="#9a68ff" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
     <text x="0" y="70" fill="#9a68ff" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
     <text x="18" y="70" fill="#9a68ff" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
-    <text x="27" y="70" fill="#a672ff" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
-    <text x="45" y="70" fill="#bd85ff" textLength="9" lengthAdjust="spacingAndGlyphs">▀</text>
-    <text x="54" y="70" fill="#a771f2" textLength="9" lengthAdjust="spacingAndGlyphs">▀</text>
-    <text x="72" y="70" fill="#7c4ad7" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
-    <text x="81" y="70" fill="#6636ca" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
-    <text x="117" y="70" fill="#e7e3f5" textLength="252" lengthAdjust="spacingAndGlyphs">█▌ ▝▘ ▐█ ▗  ▝█▖  ▐█  ██████ </text>
+    <text x="27" y="70" fill="#9d6aff" textLength="9" lengthAdjust="spacingAndGlyphs">▌</text>
+    <text x="45" y="70" fill="#a26fff" textLength="9" lengthAdjust="spacingAndGlyphs">▝</text>
+    <text x="54" y="70" fill="#a571ff" textLength="9" lengthAdjust="spacingAndGlyphs">▘</text>
+    <text x="72" y="70" fill="#aa75ff" textLength="9" lengthAdjust="spacingAndGlyphs">▐</text>
+    <text x="81" y="70" fill="#ad78ff" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
+    <text x="99" y="70" fill="#b27cff" textLength="9" lengthAdjust="spacingAndGlyphs">▗</text>
+    <text x="126" y="70" fill="#ba83ff" textLength="9" lengthAdjust="spacingAndGlyphs">▝</text>
+    <text x="135" y="70" fill="#bd85ff" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
+    <text x="144" y="70" fill="#b77ffb" textLength="9" lengthAdjust="spacingAndGlyphs">▖</text>
+    <text x="171" y="70" fill="#a46ef0" textLength="9" lengthAdjust="spacingAndGlyphs">▐</text>
+    <text x="180" y="70" fill="#9e69ec" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
+    <text x="207" y="70" fill="#8b58e1" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
+    <text x="216" y="70" fill="#8552dd" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
+    <text x="225" y="70" fill="#7f4dd9" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
+    <text x="234" y="70" fill="#7947d5" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
+    <text x="243" y="70" fill="#7241d2" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
+    <text x="252" y="70" fill="#6c3cce" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
     <text x="891" y="70" fill="#9a68ff" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
     <text x="0" y="87" fill="#9a68ff" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
     <text x="18" y="87" fill="#9a68ff" textLength="9" lengthAdjust="spacingAndGlyphs">▀</text>
-    <text x="27" y="87" fill="#a672ff" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
-    <text x="72" y="87" fill="#7c4ad7" textLength="9" lengthAdjust="spacingAndGlyphs">█</text>
-    <text x="81" y="87" fill="#6636ca" textLength="9" lengthAdjust="spacingAndGlyphs">▀</text>
-    <text x="117" y="87" fill="#e7e3f5" textLength="243" lengthAdjust="spacingAndGlyphs">▀▘    ▝▀ ▝▀▀▀▘  ▝▀▀▘ ▀▘  ▝▀</text>
+    <text x="27" y="87" fill="#9d6aff" textLength="9" lengthAdjust="spacingAndGlyphs">▘</text>
+    <text x="72" y="87" fill="#aa75ff" textLength="9" lengthAdjust="spacingAndGlyphs">▝</text>
+    <text x="81" y="87" fill="#ad78ff" textLength="9" lengthAdjust="spacingAndGlyphs">▀</text>
+    <text x="99" y="87" fill="#b27cff" textLength="9" lengthAdjust="spacingAndGlyphs">▝</text>
+    <text x="108" y="87" fill="#b57eff" textLength="9" lengthAdjust="spacingAndGlyphs">▀</text>
+    <text x="117" y="87" fill="#b881ff" textLength="9" lengthAdjust="spacingAndGlyphs">▀</text>
+    <text x="126" y="87" fill="#ba83ff" textLength="9" lengthAdjust="spacingAndGlyphs">▀</text>
+    <text x="135" y="87" fill="#bd85ff" textLength="9" lengthAdjust="spacingAndGlyphs">▘</text>
+    <text x="162" y="87" fill="#a973f3" textLength="9" lengthAdjust="spacingAndGlyphs">▝</text>
+    <text x="171" y="87" fill="#a26def" textLength="9" lengthAdjust="spacingAndGlyphs">▀</text>
+    <text x="180" y="87" fill="#9c67eb" textLength="9" lengthAdjust="spacingAndGlyphs">▀</text>
+    <text x="189" y="87" fill="#9561e7" textLength="9" lengthAdjust="spacingAndGlyphs">▘</text>
+    <text x="207" y="87" fill="#8754de" textLength="9" lengthAdjust="spacingAndGlyphs">▀</text>
+    <text x="216" y="87" fill="#814eda" textLength="9" lengthAdjust="spacingAndGlyphs">▘</text>
+    <text x="243" y="87" fill="#6d3cce" textLength="9" lengthAdjust="spacingAndGlyphs">▝</text>
+    <text x="252" y="87" fill="#6636ca" textLength="9" lengthAdjust="spacingAndGlyphs">▀</text>
     <text x="891" y="87" fill="#9a68ff" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
     <text x="0" y="104" fill="#9a68ff" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
     <text x="891" y="104" fill="#9a68ff" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>

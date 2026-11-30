@@ -4,17 +4,17 @@
   </style>
   <rect width="920" height="88" fill="#000000" />
   <g transform="translate(10, 10)">
-    <text x="0" y="2" fill="#333333" textLength="720" lengthAdjust="spacingAndGlyphs">╭──────────────────────────────────────────────────────────────────────────────╮</text>
-    <text x="0" y="19" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="2" fill="#433f50" textLength="720" lengthAdjust="spacingAndGlyphs">╭──────────────────────────────────────────────────────────────────────────────╮</text>
+    <text x="0" y="19" fill="#433f50" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="19" fill="#9a68ff" textLength="9" lengthAdjust="spacingAndGlyphs">L</text>
     <text x="27" y="19" fill="#ac77ff" textLength="9" lengthAdjust="spacingAndGlyphs">i</text>
     <text x="36" y="19" fill="#bd85ff" textLength="9" lengthAdjust="spacingAndGlyphs">n</text>
     <text x="45" y="19" fill="#a06bed" textLength="9" lengthAdjust="spacingAndGlyphs">e</text>
     <text x="63" y="19" fill="#6636ca" textLength="9" lengthAdjust="spacingAndGlyphs">1</text>
-    <text x="711" y="19" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="36" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="711" y="19" fill="#433f50" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="36" fill="#433f50" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="36" fill="#e7e3f5" textLength="54" lengthAdjust="spacingAndGlyphs">Line 2</text>
-    <text x="711" y="36" fill="#333333" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="53" fill="#333333" textLength="720" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────────────────────────────╯</text>
+    <text x="711" y="36" fill="#433f50" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="53" fill="#433f50" textLength="720" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────────────────────────────╯</text>
   </g>
 </svg>
