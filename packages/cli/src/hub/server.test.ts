@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createHmac } from 'node:crypto';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -6,6 +7,7 @@ import { WebSocket } from 'ws';
 import type { RawData } from 'ws';
 import { discoverHub, readHubLock } from './lock.js';
 import { HubServer } from './server.js';
+import { ConnectorRegistry, WebhookConnector } from '../connectors/index.js';
 
 const TEST_ROOT = existsSync('/tmp/opencode') ? '/tmp/opencode' : tmpdir();
 
@@ -196,5 +198,100 @@ describe('local hub server', () => {
       'cli-b',
     ]);
     expect(sessionsBody.sessions[0]?.['eventCount']).toBe(1);
+  });
+
+  it('enforces bearer auth, rejects non-loopback WS origins, and dispatches verified webhook POSTs', async () => {
+    const receivedTexts: string[] = [];
+    const webhook = new WebhookConnector({
+      name: 'github',
+      url: 'http://127.0.0.1/unused',
+      secret: 'hook-secret',
+    });
+    webhook.onMessage((msg) => {
+      receivedTexts.push(msg.text);
+    });
+    const connectors = new ConnectorRegistry([webhook]);
+
+    server = new HubServer({
+      dataDir,
+      port: 0,
+      authToken: 'hub-secret-token',
+      connectors,
+    });
+    const runtime = await server.start();
+    expect(readHubLock(runtime.lockPath)?.token).toBe('hub-secret-token');
+
+    // Unauthenticated /sessions is rejected; authenticated /sessions succeeds.
+    const unauthRes = await fetch(`${runtime.httpEndpoint}/sessions`);
+    expect(unauthRes.status).toBe(401);
+    const authRes = await fetch(`${runtime.httpEndpoint}/sessions`, {
+      headers: { authorization: 'Bearer hub-secret-token' },
+    });
+    expect(authRes.status).toBe(200);
+
+    // Non-loopback Origin header on WebSocket upgrade is rejected (CSWSH protection).
+    await expect(
+      new Promise<void>((resolve, reject) => {
+        const badWs = new WebSocket(
+          `${runtime.endpoint}?token=hub-secret-token`,
+          {
+            headers: { origin: 'https://evil.example' },
+          },
+        );
+        badWs.once('open', () => {
+          badWs.close();
+          resolve();
+        });
+        badWs.once('error', reject);
+      }),
+    ).rejects.toThrow();
+
+    // Authenticated WS connection succeeds.
+    const goodWs = await openSocket(
+      `${runtime.endpoint}?token=hub-secret-token`,
+    );
+    sockets.push(goodWs);
+    const globalEventPromise = waitForMessage(
+      goodWs,
+      (m) => m['type'] === 'hub.event',
+    );
+
+    // Signed inbound webhook is accepted and broadcast to connected WS clients.
+    const payloadStr = JSON.stringify({
+      channel: 'alerts',
+      sender: 'ci',
+      text: 'build finished',
+    });
+    const badSig = await fetch(
+      `${runtime.httpEndpoint}/connectors/github/webhook`,
+      {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-m31a-signature': 'sha256=deadbeef',
+        },
+        body: payloadStr,
+      },
+    );
+    expect(badSig.status).toBe(401);
+
+    const sig = createHmac('sha256', 'hook-secret')
+      .update(payloadStr)
+      .digest('hex');
+    const goodSig = await fetch(
+      `${runtime.httpEndpoint}/connectors/github/webhook`,
+      {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-m31a-signature': `sha256=${sig}`,
+        },
+        body: payloadStr,
+      },
+    );
+    expect(goodSig.status).toBe(202);
+    expect(receivedTexts).toEqual(['build finished']);
+    const globalEvent = await globalEventPromise;
+    expect((globalEvent['event'] as Json)['type']).toBe('connector.message');
   });
 });

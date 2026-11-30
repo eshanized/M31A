@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createHmac } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { ChatConnector, FetchLike } from './types.js';
 import { WebhookConnector } from './webhook.js';
+import { ConnectorStore } from './store.js';
 import {
   ConnectorRegistry,
   createDefaultConnectorRegistry,
@@ -123,5 +128,44 @@ describe('generic webhook connector', () => {
     await expect(failing.send({ channel: 'x', text: 'y' })).rejects.toThrow(
       /500/,
     );
+  });
+
+  it('verifies HMAC-SHA256 / Bearer secrets and persists connectors in ConnectorStore', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'm31a-conn-store-'));
+    try {
+      const store = new ConnectorStore(dir);
+      store.upsert({
+        name: 'alerts',
+        url: 'http://127.0.0.1:9999/hook',
+        secret: 's3cr3t',
+      });
+
+      const reloaded = new ConnectorStore(dir);
+      expect(reloaded.list()).toHaveLength(1);
+      const registry = reloaded.toRegistry();
+      const connector = registry.get('alerts') as WebhookConnector;
+      expect(connector.hasSecret()).toBe(true);
+
+      const rawBody = '{"text":"hi"}';
+      const sig = createHmac('sha256', 's3cr3t').update(rawBody).digest('hex');
+      expect(
+        connector.verifyRequest(rawBody, {
+          'x-m31a-signature': `sha256=${sig}`,
+        }),
+      ).toBe(true);
+      expect(
+        connector.verifyRequest(rawBody, { authorization: 'Bearer s3cr3t' }),
+      ).toBe(true);
+      expect(
+        connector.verifyRequest(rawBody, {
+          'x-m31a-signature': 'sha256=wrong',
+        }),
+      ).toBe(false);
+
+      expect(reloaded.remove('alerts')).toBe(true);
+      expect(reloaded.list()).toHaveLength(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

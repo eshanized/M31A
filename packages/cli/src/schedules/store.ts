@@ -147,9 +147,16 @@ export class ScheduleStore {
   }
 
   private persist(): void {
-    mkdirSync(dirname(this.filePath), { recursive: true });
+    const MAX_EXECUTIONS = 500;
+    if (this.state.executions.length > MAX_EXECUTIONS) {
+      this.state.executions = this.state.executions.slice(-MAX_EXECUTIONS);
+    }
+    mkdirSync(dirname(this.filePath), { recursive: true, mode: 0o700 });
     const tempPath = `${this.filePath}.${process.pid}.${randomUUID()}.tmp`;
-    writeFileSync(tempPath, `${JSON.stringify(this.state, null, 2)}\n`, 'utf8');
+    writeFileSync(tempPath, `${JSON.stringify(this.state, null, 2)}\n`, {
+      encoding: 'utf8',
+      mode: 0o600,
+    });
     renameSync(tempPath, this.filePath);
   }
 

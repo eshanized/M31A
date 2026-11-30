@@ -8,6 +8,7 @@
 import http from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { WebSocket, WebSocketServer } from 'ws';
 import {
   DEFAULT_HUB_HOST,
@@ -22,6 +23,9 @@ import {
 import type { HubDiscovery, HubLockInfo } from './lock.js';
 import { SessionRegistry } from './sessions.js';
 import type { HubEvent, HubSession, SessionSummary } from './sessions.js';
+import type { ConnectorRegistry } from '../connectors/registry.js';
+import { WebhookConnector } from '../connectors/webhook.js';
+import type { ScheduleRunner } from '../schedules/runner.js';
 
 export interface HubServerOptions {
   dataDir?: string;
@@ -29,6 +33,10 @@ export interface HubServerOptions {
   /** 0 selects an ephemeral loopback port (useful in tests). */
   port?: number;
   host?: string;
+  /** Optional bearer token enforced on HTTP (except /health) and WebSocket upgrades. */
+  authToken?: string;
+  connectors?: ConnectorRegistry;
+  scheduleRunner?: ScheduleRunner;
   logger?: (message: string) => void;
   clock?: () => number;
 }
@@ -77,6 +85,25 @@ function asRequest(value: unknown): HubRequest | undefined {
   return { ...value, type: value['type'], ...(requestId ? { requestId } : {}) };
 }
 
+const MAX_HTTP_BODY_BYTES = 1024 * 1024;
+const LOOPBACK_ORIGIN_RE =
+  /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i;
+
+function timingSafeTokenEquals(a: string, b: string): boolean {
+  const hashA = createHash('sha256').update(a).digest();
+  const hashB = createHash('sha256').update(b).digest();
+  return timingSafeEqual(hashA, hashB);
+}
+
+function extractBearerToken(
+  headerValue: string | string[] | undefined,
+): string | undefined {
+  const raw = Array.isArray(headerValue) ? headerValue[0] : headerValue;
+  if (!raw) return undefined;
+  const match = /^Bearer\s+(.+)$/i.exec(raw.trim());
+  return match?.[1]?.trim();
+}
+
 export class HubServer {
   readonly sessions: SessionRegistry;
   private readonly clients = new Map<WebSocket, ClientInfo>();
@@ -86,10 +113,12 @@ export class HubServer {
   private readonly lockPath: string;
   private readonly host: string;
   private readonly port: number;
+  private readonly authToken?: string;
 
   constructor(private readonly options: HubServerOptions = {}) {
     this.host = options.host ?? DEFAULT_HUB_HOST;
     this.port = options.port ?? DEFAULT_HUB_PORT;
+    this.authToken = options.authToken;
     this.lockPath =
       options.lockPath ?? hubLockPath(resolveHubDataDir(options.dataDir));
     this.sessions = new SessionRegistry({ clock: options.clock });
@@ -132,6 +161,7 @@ export class HubServer {
     const lockInfo = createHubLockInfo({
       host: this.host,
       port: address.port,
+      ...(this.authToken ? { token: this.authToken } : {}),
     });
     const claim = tryAcquireHubLock(this.lockPath, lockInfo);
     if (!claim.acquired) {
@@ -141,8 +171,22 @@ export class HubServer {
       );
     }
 
-    this.wss = new WebSocketServer({ server });
+    this.wss = new WebSocketServer({
+      server,
+      verifyClient: ({ origin, req }, done) => {
+        if (origin && !LOOPBACK_ORIGIN_RE.test(origin)) {
+          done(false, 403, 'Forbidden Origin');
+          return;
+        }
+        if (this.authToken && !this.isAuthorizedWsUpgrade(req)) {
+          done(false, 401, 'Unauthorized');
+          return;
+        }
+        done(true);
+      },
+    });
     this.wss.on('connection', (socket) => this.handleConnection(socket));
+    this.options.scheduleRunner?.start();
 
     this.runtime = {
       host: this.host,
@@ -157,6 +201,7 @@ export class HubServer {
   }
 
   async stop(): Promise<void> {
+    this.options.scheduleRunner?.stop();
     if (this.wss) {
       for (const socket of this.clients.keys()) {
         socket.terminate();
@@ -206,10 +251,30 @@ export class HubServer {
     this.sendAll({ type: 'hub.event', event: input });
   }
 
+  private isAuthorizedRequest(req: IncomingMessage): boolean {
+    if (!this.authToken) return true;
+    const bearer = extractBearerToken(req.headers['authorization']);
+    return Boolean(bearer && timingSafeTokenEquals(bearer, this.authToken));
+  }
+
+  private isAuthorizedWsUpgrade(req: IncomingMessage): boolean {
+    if (!this.authToken) return true;
+    if (this.isAuthorizedRequest(req)) return true;
+    try {
+      const parsed = new URL(req.url ?? '/', `http://${this.host}`);
+      const tokenParam = parsed.searchParams.get('token');
+      return Boolean(
+        tokenParam && timingSafeTokenEquals(tokenParam, this.authToken),
+      );
+    } catch {
+      return false;
+    }
+  }
+
   private handleHttp(req: IncomingMessage, res: ServerResponse): void {
-    const path = (req.url ?? '/').split('?')[0];
+    const reqPath = (req.url ?? '/').split('?')[0];
     res.setHeader('content-type', 'application/json; charset=utf-8');
-    if (req.method === 'GET' && path === '/health') {
+    if (req.method === 'GET' && reqPath === '/health') {
       this.writeJson(res, 200, {
         status: 'ok',
         pid: process.pid,
@@ -219,11 +284,73 @@ export class HubServer {
       });
       return;
     }
-    if (req.method === 'GET' && path === '/sessions') {
+    if (req.method === 'GET' && reqPath === '/sessions') {
+      if (!this.isAuthorizedRequest(req)) {
+        this.writeJson(res, 401, { error: 'unauthorized' });
+        return;
+      }
       this.writeJson(res, 200, { sessions: this.sessions.summaries() });
       return;
     }
+    const webhookMatch = /^\/connectors\/([^/]+)\/webhook$/.exec(reqPath);
+    if (req.method === 'POST' && webhookMatch && this.options.connectors) {
+      const connectorName = decodeURIComponent(webhookMatch[1]);
+      const connector = this.options.connectors.get(connectorName);
+      if (!(connector instanceof WebhookConnector)) {
+        this.writeJson(res, 404, { error: 'connector not found' });
+        return;
+      }
+      if (this.authToken && !this.isAuthorizedRequest(req)) {
+        // Allow requests carrying a valid connector secret signature even without hub bearer token.
+        if (!connector.hasSecret()) {
+          this.writeJson(res, 401, { error: 'unauthorized' });
+          return;
+        }
+      }
+      void this.handleWebhookPost(req, res, connector);
+      return;
+    }
     this.writeJson(res, 404, { error: 'not found' });
+  }
+
+  private async handleWebhookPost(
+    req: IncomingMessage,
+    res: ServerResponse,
+    connector: WebhookConnector,
+  ): Promise<void> {
+    const chunks: Buffer[] = [];
+    let total = 0;
+    for await (const chunk of req) {
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+      total += buf.length;
+      if (total > MAX_HTTP_BODY_BYTES) {
+        this.writeJson(res, 413, { error: 'payload too large' });
+        return;
+      }
+      chunks.push(buf);
+    }
+    const rawBody = Buffer.concat(chunks).toString('utf8');
+    const headers: Record<string, string | undefined> = {};
+    for (const [k, v] of Object.entries(req.headers)) {
+      headers[k.toLowerCase()] = Array.isArray(v) ? v[0] : v;
+    }
+    if (connector.hasSecret() && !connector.verifyRequest(rawBody, headers)) {
+      this.writeJson(res, 401, { error: 'invalid webhook signature' });
+      return;
+    }
+    let payload: unknown;
+    try {
+      payload = rawBody ? JSON.parse(rawBody) : {};
+    } catch {
+      payload = rawBody;
+    }
+    const message = await connector.receive(payload);
+    if (!message) {
+      this.writeJson(res, 400, { error: 'invalid webhook payload' });
+      return;
+    }
+    this.publishGlobal({ type: 'connector.message', payload: message });
+    this.writeJson(res, 202, { accepted: true, messageId: message.id });
   }
 
   private writeJson(res: ServerResponse, status: number, body: unknown): void {

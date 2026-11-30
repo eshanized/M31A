@@ -61,4 +61,35 @@ describe('deterministic schedule runner', () => {
     expect(runner.due(now)).toHaveLength(0);
     expect(runner.tick(now)).toHaveLength(0);
   });
+
+  it('executes due schedules via injected executor and records succeeded/failed states', async () => {
+    const ok = store.create({
+      name: 'ok-job',
+      cronPattern: '*/5 * * * *',
+      prompt: 'say ok',
+    });
+    const fail = store.create({
+      name: 'fail-job',
+      cronPattern: '*/5 * * * *',
+      prompt: 'fail now',
+    });
+
+    const execRunner = new ScheduleRunner(store, {
+      clock: () => new Date(now),
+      executor: async (schedule) => {
+        if (schedule.id === fail.id) {
+          throw new Error('boom');
+        }
+      },
+    });
+
+    now = new Date('2026-01-01T00:10:00Z');
+    const results = await execRunner.runDue(now);
+    expect(results).toHaveLength(2);
+    const okExec = results.find((e) => e.scheduleId === ok.id);
+    const failExec = results.find((e) => e.scheduleId === fail.id);
+    expect(okExec?.status).toBe('succeeded');
+    expect(failExec?.status).toBe('failed');
+    expect(failExec?.error).toBe('boom');
+  });
 });

@@ -28,6 +28,8 @@ export interface HubLockInfo {
   port: number;
   host: string;
   startedAt: number;
+  /** Optional bearer token required by authenticated hub instances. */
+  token?: string;
 }
 
 export interface HubDiscovery {
@@ -72,7 +74,8 @@ export function isHubLockInfo(value: unknown): value is HubLockInfo {
     isNumber(value['port']) &&
     Number.isInteger(value['port']) &&
     isString(value['host']) &&
-    isNumber(value['startedAt'])
+    isNumber(value['startedAt']) &&
+    (value['token'] === undefined || isString(value['token']))
   );
 }
 
@@ -133,7 +136,7 @@ export function readHubLock(lockPath: string): HubLockInfo | undefined {
 }
 
 function ensureParent(filePath: string): void {
-  mkdirSync(dirname(filePath), { recursive: true });
+  mkdirSync(dirname(filePath), { recursive: true, mode: 0o700 });
 }
 
 /**
@@ -143,7 +146,7 @@ function ensureParent(filePath: string): void {
 export function writeHubLock(lockPath: string, info: HubLockInfo): boolean {
   ensureParent(lockPath);
   try {
-    const fd = openSync(lockPath, 'wx');
+    const fd = openSync(lockPath, 'wx', 0o600);
     try {
       writeFileSync(fd, `${JSON.stringify(info, null, 2)}\n`, 'utf8');
     } finally {

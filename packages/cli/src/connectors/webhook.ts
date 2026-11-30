@@ -1,5 +1,5 @@
-/** Generic webhook connector skeleton: JSON POST out, normalized messages in. */
-import { randomUUID } from 'node:crypto';
+/** Generic webhook connector: JSON POST out, authenticated normalized messages in. */
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import type {
   ChatConnector,
   ChatMessage,
@@ -15,6 +15,8 @@ export interface WebhookConnectorOptions {
   name?: string;
   description?: string;
   headers?: Record<string, string>;
+  /** Optional shared secret for HMAC-SHA256 or Bearer inbound verification. */
+  secret?: string;
   fetch?: FetchLike;
   clock?: () => number;
   idFactory?: () => string;
@@ -59,6 +61,52 @@ export class WebhookConnector implements ChatConnector {
     return () => {
       this.handlers.delete(handler);
     };
+  }
+
+  hasSecret(): boolean {
+    return Boolean(this.options.secret && this.options.secret.length > 0);
+  }
+
+  /**
+   * Verify inbound HMAC-SHA256 (`x-m31a-signature` / `x-hub-signature-256`)
+   * or Bearer `authorization` header against the configured secret.
+   */
+  verifyRequest(
+    rawBody: string,
+    headers: Record<string, string | undefined>,
+  ): boolean {
+    const secret = this.options.secret;
+    if (!secret) {
+      return true;
+    }
+    const sigHeader =
+      headers['x-m31a-signature'] ?? headers['x-hub-signature-256'];
+    if (sigHeader) {
+      const normalized = sigHeader.trim().replace(/^sha256=/i, '');
+      const expected = createHmac('sha256', secret)
+        .update(rawBody)
+        .digest('hex');
+      if (normalized.length !== expected.length) {
+        return false;
+      }
+      return timingSafeEqual(
+        Buffer.from(normalized, 'utf8'),
+        Buffer.from(expected, 'utf8'),
+      );
+    }
+    const authHeader = headers['authorization'];
+    if (authHeader) {
+      const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
+      const token = match?.[1]?.trim();
+      if (!token || token.length !== secret.length) {
+        return false;
+      }
+      return timingSafeEqual(
+        Buffer.from(token, 'utf8'),
+        Buffer.from(secret, 'utf8'),
+      );
+    }
+    return false;
   }
 
   /** Normalize common webhook shapes into a ChatMessage. */

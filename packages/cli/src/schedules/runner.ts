@@ -1,23 +1,73 @@
-/** Deterministic scheduler: `tick(now)` triggers exactly the due schedules. */
+/** Deterministic scheduler: `tick(now)` triggers and optionally executes due schedules. */
+import { spawn } from 'node:child_process';
 import type {
   ExecutionRecord,
   ScheduleRecord,
   ScheduleStore,
 } from './store.js';
 
+export type ScheduleExecutor = (
+  schedule: ScheduleRecord,
+  execution: ExecutionRecord,
+) => Promise<void>;
+
 export interface ScheduleRunnerOptions {
   clock?: () => Date;
+  executor?: ScheduleExecutor;
+}
+
+/** Default executor spawning a non-interactive `m31a -p` run in the schedule workspace. */
+export function createCliScheduleExecutor(): ScheduleExecutor {
+  return (schedule) =>
+    new Promise<void>((resolve, reject) => {
+      const approvalMode =
+        schedule.mode === 'plan'
+          ? 'plan'
+          : schedule.mode === 'act'
+            ? 'auto_edit'
+            : 'yolo';
+      const entryScript = process.argv[1];
+      const args = [
+        ...(entryScript ? [entryScript] : []),
+        '-p',
+        schedule.prompt,
+        '--output-format',
+        'json',
+        '--approval-mode',
+        approvalMode,
+        ...(schedule.model ? ['--model', schedule.model] : []),
+        ...(schedule.provider ? ['--provider', schedule.provider] : []),
+      ];
+      const child = spawn(process.execPath, args, {
+        cwd: schedule.workspaceRoot,
+        stdio: 'ignore',
+        env: {
+          ...process.env,
+          M31A_NO_RELAUNCH: 'true',
+        },
+      });
+      child.once('error', reject);
+      child.once('close', (code) => {
+        if (code === 0) {
+          resolve();
+        } else {
+          reject(new Error(`scheduled run exited with code ${code ?? 'null'}`));
+        }
+      });
+    });
 }
 
 export class ScheduleRunner {
   private timer?: NodeJS.Timeout;
   private readonly clock: () => Date;
+  private readonly executor?: ScheduleExecutor;
 
   constructor(
     private readonly store: ScheduleStore,
     options: ScheduleRunnerOptions = {},
   ) {
     this.clock = options.clock ?? (() => new Date());
+    this.executor = options.executor;
   }
 
   private now(): Date {
@@ -33,13 +83,70 @@ export class ScheduleRunner {
       .sort((a, b) => a.nextRunAt - b.nextRunAt);
   }
 
+  private async runExecution(
+    schedule: ScheduleRecord,
+    execution: ExecutionRecord,
+  ): Promise<void> {
+    if (!this.executor) {
+      return;
+    }
+    this.store.updateExecution(execution.id, {
+      status: 'running',
+      startedAt: this.now().getTime(),
+    });
+    try {
+      await this.executor(schedule, execution);
+      this.store.updateExecution(execution.id, {
+        status: 'succeeded',
+        endedAt: this.now().getTime(),
+      });
+    } catch (error) {
+      this.store.updateExecution(execution.id, {
+        status: 'failed',
+        endedAt: this.now().getTime(),
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
   /** Trigger every due schedule once and return the produced executions. */
   tick(now: Date | number = this.now()): ExecutionRecord[] {
-    return this.due(now)
-      .map((schedule) => this.store.trigger(schedule.id))
-      .filter(
-        (execution): execution is ExecutionRecord => execution !== undefined,
-      );
+    const triggered: ExecutionRecord[] = [];
+    for (const schedule of this.due(now)) {
+      const execution = this.store.trigger(schedule.id);
+      if (execution) {
+        triggered.push(execution);
+        if (this.executor) {
+          void this.runExecution(schedule, execution);
+        }
+      }
+    }
+    return triggered;
+  }
+
+  /** Trigger and await all due schedule executions deterministically. */
+  async runDue(now: Date | number = this.now()): Promise<ExecutionRecord[]> {
+    const pairs: Array<{
+      schedule: ScheduleRecord;
+      execution: ExecutionRecord;
+    }> = [];
+    for (const schedule of this.due(now)) {
+      const execution = this.store.trigger(schedule.id);
+      if (execution) {
+        pairs.push({ schedule, execution });
+      }
+    }
+    await Promise.all(
+      pairs.map(({ schedule, execution }) =>
+        this.runExecution(schedule, execution),
+      ),
+    );
+    return pairs.map(
+      ({ execution }) =>
+        this.store
+          .listExecutions({ scheduleId: execution.scheduleId })
+          .find((e) => e.id === execution.id) ?? execution,
+    );
   }
 
   start(intervalMs = 60_000): void {
