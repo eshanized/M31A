@@ -1,7 +1,7 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`ApprovalModeIndicator > renders correctly for AUTO_EDIT mode 1`] = `
-"[◈ auto-edit] Shift+Tab to manual
+"[◈ auto-edit] Shift+Tab to act
 "
 `;
 
@@ -11,17 +11,17 @@ exports[`ApprovalModeIndicator > renders correctly for AUTO_EDIT mode with plan 
 `;
 
 exports[`ApprovalModeIndicator > renders correctly for DEFAULT mode 1`] = `
-"[◈ interactive] Shift+Tab to accept edits
+"[◈ act] Shift+Tab to accept edits
 "
 `;
 
 exports[`ApprovalModeIndicator > renders correctly for DEFAULT mode with plan enabled 1`] = `
-"[◈ interactive] Shift+Tab to accept edits
+"[◈ act] Shift+Tab to accept edits
 "
 `;
 
 exports[`ApprovalModeIndicator > renders correctly for PLAN mode 1`] = `
-"[◈ plan] Shift+Tab to manual
+"[◈ plan] Shift+Tab to act
 "
 `;
 

@@ -26,6 +26,7 @@ export const UserShellMessage: React.FC<UserShellMessageProps> = ({
       backgroundBaseColor={theme.background.message}
       backgroundOpacity={1}
       useBackgroundColor={useBackgroundColor}
+      width={width}
     >
       <Box
         paddingY={0}

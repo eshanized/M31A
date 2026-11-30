@@ -60,7 +60,7 @@ export const useComposerStatus = () => {
       case ApprovalMode.PLAN:
         return { text: 'plan', color: theme.status.success };
       case ApprovalMode.AUTO_EDIT:
-        return { text: 'auto edit', color: theme.status.warning };
+        return { text: 'auto-edit', color: theme.status.warning };
       case ApprovalMode.DEFAULT:
       default:
         return null;

@@ -10,6 +10,20 @@ interface ApprovalModeIndicatorProps {
   allowPlanMode?: boolean;
 }
 
+export function formatApprovalModeLabel(approvalMode: ApprovalMode): string {
+  switch (approvalMode) {
+    case ApprovalMode.AUTO_EDIT:
+      return 'auto-edit';
+    case ApprovalMode.PLAN:
+      return 'plan';
+    case ApprovalMode.YOLO:
+      return '⚡ YOLO';
+    case ApprovalMode.DEFAULT:
+    default:
+      return 'act';
+  }
+}
+
 export const ApprovalModeIndicator: React.FC<ApprovalModeIndicatorProps> = ({
   approvalMode,
   allowPlanMode,
@@ -24,25 +38,23 @@ export const ApprovalModeIndicator: React.FC<ApprovalModeIndicatorProps> = ({
   switch (approvalMode) {
     case ApprovalMode.AUTO_EDIT:
       textColor = theme.status.warning;
-      textContent = '[◈ auto-edit]';
-      subText = allowPlanMode
-        ? `${cycleHint} to plan`
-        : `${cycleHint} to manual`;
+      textContent = `[◈ ${formatApprovalModeLabel(approvalMode)}]`;
+      subText = allowPlanMode ? `${cycleHint} to plan` : `${cycleHint} to act`;
       break;
     case ApprovalMode.PLAN:
       textColor = theme.status.success;
-      textContent = '[◈ plan]';
-      subText = `${cycleHint} to manual`;
+      textContent = `[◈ ${formatApprovalModeLabel(approvalMode)}]`;
+      subText = `${cycleHint} to act`;
       break;
     case ApprovalMode.YOLO:
       textColor = theme.status.error;
-      textContent = '[⚡ YOLO]';
+      textContent = `[${formatApprovalModeLabel(approvalMode)}]`;
       subText = yoloHint;
       break;
     case ApprovalMode.DEFAULT:
     default:
       textColor = theme.text.accent;
-      textContent = '[◈ interactive]';
+      textContent = `[◈ ${formatApprovalModeLabel(approvalMode)}]`;
       subText = `${cycleHint} to accept edits`;
       break;
   }

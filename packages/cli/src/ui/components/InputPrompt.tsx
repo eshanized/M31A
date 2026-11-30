@@ -664,6 +664,7 @@ export const InputPrompt: React.FC<InputPromptProps> = ({
         backgroundBaseColor={theme.background.input}
         backgroundOpacity={1}
         useBackgroundColor={useBackgroundColor}
+        width={promptContainerWidth}
       >
         <Box flexGrow={1} flexDirection="row" paddingX={1}>
           {isVoiceModeEnabled &&

@@ -23,6 +23,11 @@ export interface HalfLinePaddedBoxProps {
    */
   useBackgroundColor?: boolean;
 
+  /**
+   * Explicit container width in terminal columns. Defaults to mainAreaWidth (or terminalWidth).
+   */
+  width?: number;
+
   children: React.ReactNode;
 }
 
@@ -42,9 +47,10 @@ export const HalfLinePaddedBox: React.FC<HalfLinePaddedBoxProps> = (props) => {
 const HalfLinePaddedBoxInternal: React.FC<HalfLinePaddedBoxProps> = ({
   backgroundBaseColor,
   backgroundOpacity,
+  width,
   children,
 }) => {
-  const { terminalWidth } = useUIState();
+  const { terminalWidth, mainAreaWidth } = useUIState();
   const terminalBg = theme.background.primary || 'black';
 
   const backgroundColor = useMemo(() => {
@@ -65,7 +71,8 @@ const HalfLinePaddedBoxInternal: React.FC<HalfLinePaddedBoxProps> = ({
 
   const noTrueColor = !supportsTrueColor();
 
-  const safeWidth = Math.max(0, Math.floor(terminalWidth || 0));
+  const effectiveWidth = width ?? (mainAreaWidth || terminalWidth || 0);
+  const safeWidth = Math.max(0, Math.floor(effectiveWidth));
 
   if (noTrueColor) {
     return (

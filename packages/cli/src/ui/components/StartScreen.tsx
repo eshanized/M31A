@@ -202,15 +202,8 @@ export const StartScreen: React.FC<StartScreenProps> = ({
         <Box flexDirection="column" alignItems="center" marginBottom={1}>
           <Box flexDirection="row" alignItems="center">
             <ThemedGradient>
-              <Text>{mascotIcon}</Text>
+              <Text>{compactWordmark || mascotIcon}</Text>
             </ThemedGradient>
-            {compactWordmark ? (
-              <Box marginLeft={2}>
-                <ThemedGradient>
-                  <Text>{compactWordmark}</Text>
-                </ThemedGradient>
-              </Box>
-            ) : null}
           </Box>
 
           <Box marginTop={1} flexDirection="row" alignItems="center">

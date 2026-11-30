@@ -12,6 +12,7 @@ import { StatusDisplay } from './StatusDisplay.js';
 import { ContextUsageDisplay } from './ContextUsageDisplay.js';
 import { isReducedMotionEnabled } from './StatusGlyph.js';
 import { formatCompactTokenCount } from '../utils/formatters.js';
+import { formatApprovalModeLabel } from './ApprovalModeIndicator.js';
 
 interface SidebarProps {
   width: number;
@@ -214,7 +215,7 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
           <Box flexDirection="row" flexWrap="wrap" columnGap={1}>
             {uiState.showApprovalModeIndicator && (
               <Text color={theme.text.accent}>
-                [{uiState.showApprovalModeIndicator}]
+                [{formatApprovalModeLabel(uiState.showApprovalModeIndicator)}]
               </Text>
             )}
             {shellModeActive && !visibleIds.has('shell-mode') && (

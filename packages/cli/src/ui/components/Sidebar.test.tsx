@@ -3,7 +3,7 @@ import { useIsScreenReaderEnabled } from 'ink';
 import { renderWithProviders } from '../../test-utils/render.js';
 import { Sidebar } from './Sidebar.js';
 import { createMockSettings } from '../../test-utils/settings.js';
-import { AuthType, type Config } from '@m31a/core';
+import { ApprovalMode, AuthType, type Config } from '@m31a/core';
 
 vi.mock('ink', async (importOriginal) => {
   const actual = await importOriginal<typeof import('ink')>();
@@ -275,5 +275,31 @@ describe('<Sidebar />', () => {
     expect(frame).toContain('0 tok');
     expect(frame).not.toContain('think:');
     unmount();
+  });
+
+  it('formats approval mode labels consistently instead of raw enum names', async () => {
+    const defaultRender = await renderWithProviders(<Sidebar width={30} />, {
+      config: mockConfig,
+      settings: createMockSettings({}),
+      uiState: {
+        showApprovalModeIndicator: ApprovalMode.DEFAULT,
+        history: [],
+      },
+    });
+    expect(defaultRender.lastFrame()).toContain('[act]');
+    expect(defaultRender.lastFrame()).not.toContain('[default]');
+    defaultRender.unmount();
+
+    const autoEditRender = await renderWithProviders(<Sidebar width={30} />, {
+      config: mockConfig,
+      settings: createMockSettings({}),
+      uiState: {
+        showApprovalModeIndicator: ApprovalMode.AUTO_EDIT,
+        history: [],
+      },
+    });
+    expect(autoEditRender.lastFrame()).toContain('[auto-edit]');
+    expect(autoEditRender.lastFrame()).not.toContain('[autoEdit]');
+    autoEditRender.unmount();
   });
 });

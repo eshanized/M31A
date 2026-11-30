@@ -51,6 +51,8 @@ describe('<StartScreen />', () => {
     );
 
     const frame = lastFrame();
+    expect(frame).toContain('▟██▖▗██▙');
+    expect(frame).not.toContain('▄█▙▖▗▟█▄');
     expect(frame).toContain('M31A v1.2.3');
     expect(frame).toContain('What can I help you build today?');
     expect(frame).toContain('[● Act]');
@@ -183,10 +185,29 @@ describe('<StartScreen />', () => {
     );
 
     const frame = lastFrame();
+    expect(frame).toContain('▟██▖▗██▙');
+    expect(frame).not.toContain('▄█▙▖▗▟█▄');
     expect(frame).toContain('M31A v1.2.3');
     expect(frame).toContain('What can I help you build today?');
     expect(frame).toContain('[Alt+1] Explore codebase');
     expect(frame).not.toContain('Summarize architecture and key entry points');
+    unmount();
+  });
+
+  it('falls back to mascot icon without wordmark on narrow widths', async () => {
+    const { lastFrame, unmount } = await renderWithProviders(
+      <StartScreen version="1.2.3" />,
+      {
+        uiState: {
+          terminalWidth: 30,
+          mainAreaWidth: 30,
+        } as Partial<UIState>,
+      },
+    );
+
+    const frame = lastFrame();
+    expect(frame).toContain('▄█▙▖▗▟█▄');
+    expect(frame).not.toContain('▟██▖▗██▙');
     unmount();
   });
 });

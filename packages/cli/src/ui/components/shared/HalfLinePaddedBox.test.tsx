@@ -111,4 +111,52 @@ describe('<HalfLinePaddedBox />', () => {
     expect(frameNeg()).toBeDefined();
     unmountNeg();
   });
+
+  it('uses mainAreaWidth instead of terminalWidth when sidebar reduces content area', async () => {
+    mockSupportsTrueColor.mockReturnValue(true);
+
+    const { lastFrame, unmount } = await renderWithProviders(
+      <HalfLinePaddedBox backgroundBaseColor="blue" backgroundOpacity={0.5}>
+        <Text>Content</Text>
+      </HalfLinePaddedBox>,
+      {
+        width: 100,
+        uiState: {
+          terminalWidth: 100,
+          mainAreaWidth: 20,
+        },
+      },
+    );
+
+    const lines = lastFrame().trimEnd().split('\n');
+    expect(lines[0]).toBe('▄'.repeat(20));
+    expect(lines[2]).toBe('▀'.repeat(20));
+    unmount();
+  });
+
+  it('respects an explicit width prop over mainAreaWidth and terminalWidth', async () => {
+    mockSupportsTrueColor.mockReturnValue(true);
+
+    const { lastFrame, unmount } = await renderWithProviders(
+      <HalfLinePaddedBox
+        backgroundBaseColor="blue"
+        backgroundOpacity={0.5}
+        width={12}
+      >
+        <Text>Content</Text>
+      </HalfLinePaddedBox>,
+      {
+        width: 100,
+        uiState: {
+          terminalWidth: 100,
+          mainAreaWidth: 50,
+        },
+      },
+    );
+
+    const lines = lastFrame().trimEnd().split('\n');
+    expect(lines[0]).toBe('▄'.repeat(12));
+    expect(lines[2]).toBe('▀'.repeat(12));
+    unmount();
+  });
 });

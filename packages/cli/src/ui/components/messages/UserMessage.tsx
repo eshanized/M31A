@@ -50,6 +50,7 @@ export const UserMessage: React.FC<UserMessageProps> = ({ text, width }) => {
       backgroundBaseColor={theme.background.message}
       backgroundOpacity={1}
       useBackgroundColor={useBackgroundColor}
+      width={width}
     >
       <Box
         flexDirection="row"

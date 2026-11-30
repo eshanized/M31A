@@ -67,12 +67,13 @@ export const AppHeader = ({ version, showDetails = true }: AppHeaderProps) => {
 
   const renderLogo = () => (
     <Box flexDirection="row">
-      <Box flexShrink={0}>
-        <ThemedGradient>{ICON}</ThemedGradient>
-      </Box>
-      {logoTextArt && (
-        <Box marginLeft={3}>
-          <Text color={theme.text.primary}>{logoTextArt}</Text>
+      {logoTextArt ? (
+        <Box flexShrink={0}>
+          <ThemedGradient>{logoTextArt}</ThemedGradient>
+        </Box>
+      ) : (
+        <Box flexShrink={0}>
+          <ThemedGradient>{ICON}</ThemedGradient>
         </Box>
       )}
     </Box>
