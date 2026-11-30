@@ -157,9 +157,13 @@ async function runRetries(testName, results, files, model) {
  * Verifies a potential regression against the 'main' branch.
  */
 async function verifyBaseline(testName, results, files, model) {
+  const baseBranch = process.env.GITHUB_BASE_REF || 'master';
+  const originalBranch = execSync('git rev-parse --abbrev-ref HEAD', {
+    encoding: 'utf-8',
+  }).trim();
   console.log('\n--- Step 3: Dynamic Baseline Verification ---');
   console.log(
-    `⚠️ Potential regression detected. Verifying baseline on 'main'...`,
+    `⚠️ Potential regression detected. Verifying baseline on '${baseBranch}'...`,
   );
 
   try {
@@ -169,10 +173,10 @@ async function verifyBaseline(testName, results, files, model) {
     const hasStash = execSync('git stash list')
       .toString()
       .includes('eval-regression-check-stash');
-    execSync('git checkout master', { stdio: 'inherit' });
+    execSync(`git checkout ${baseBranch}`, { stdio: 'inherit' });
 
     console.log(
-      `\n--- Running Baseline Verification on 'main' (Best-of-3) ---`,
+      `\n--- Running Baseline Verification on '${baseBranch}' (Best-of-3) ---`,
     );
     let baselinePasses = 0;
     let baselineTotal = 0;
@@ -189,18 +193,18 @@ async function verifyBaseline(testName, results, files, model) {
       }
     }
 
-    execSync('git checkout -', { stdio: 'inherit' });
+    execSync(`git checkout ${originalBranch}`, { stdio: 'inherit' });
     if (hasStash) execSync('git stash pop', { stdio: 'inherit' });
 
     if (baselinePasses === 0) {
       console.log(
-        `  ℹ️ Test also fails on 'main'. Marking as PRE-EXISTING (Cleared).`,
+        `  ℹ️ Test also fails on '${baseBranch}'. Marking as PRE-EXISTING (Cleared).`,
       );
       results[testName].status = 'pre-existing';
       results[testName].passed = results[testName].total; // Clear for report
     } else {
       console.log(
-        `  ❌ Test passes on 'main' but fails in PR. Marking as CONFIRMED REGRESSION.`,
+        `  ❌ Test passes on '${baseBranch}' but fails in PR. Marking as CONFIRMED REGRESSION.`,
       );
       results[testName].status = 'regression';
     }

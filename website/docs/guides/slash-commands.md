@@ -25,6 +25,7 @@ settings or feature flags.
 | `/copy` | Copy the last response to the clipboard. |
 | `/directory` | Add or show workspace directories (alias: `/dir`). |
 | `/docs` | Open project documentation. |
+| `/editor` | Pick the preferred editor interactively. |
 | `/export-session` | Export the current session to a file. |
 | `/extensions` | Manage extensions and explore the registry. |
 | `/help` | Show in-app help. |

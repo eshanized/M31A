@@ -13,7 +13,7 @@ npm install
 npm run dev
 ```
 
-The site is served at <http://localhost:5173/M31A/>.
+The site is served at `http://localhost:5173/M31A/`.
 
 ## Build
 

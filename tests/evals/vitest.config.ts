@@ -23,7 +23,7 @@ export default defineConfig({
     setupFiles: [path.resolve(__dirname, '../../packages/cli/test-setup.ts')],
     server: {
       deps: {
-        inline: [/@google\/m31a-core/],
+        inline: [/@m31a\/core/],
       },
     },
   },

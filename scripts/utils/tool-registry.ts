@@ -37,8 +37,13 @@ const TOOL_CATEGORIES: Record<
   replace: 'file-system',
   apply_patch: 'file-system',
   session_search: 'file-system',
+  git_status: 'file-system',
+  git_diff: 'file-system',
   execute: 'shell',
   run_shell_command: 'shell',
+  list_background_processes: 'shell',
+  read_background_output: 'shell',
+  kill_background_process: 'shell',
   google_web_search: 'web',
   web_fetch: 'web',
   enter_plan_mode: 'planning',
@@ -55,6 +60,8 @@ const TOOL_CATEGORIES: Record<
   tracker_visualize: 'task-tracker',
   invoke_agent: 'agent',
   complete_task: 'agent',
+  submit_and_exit: 'agent',
+  agent_team: 'agent',
   update_topic: 'agent',
   read_mcp_resource: 'mcp',
   list_mcp_resources: 'mcp',
@@ -103,8 +110,6 @@ export function buildToolRegistry(): ToolRegistry {
   }
 
   const customTools: Array<[string, ToolCategory]> = [
-    ['read_background_output', 'shell'],
-    ['list_background_processes', 'shell'],
     ['mutation-agent', 'agent'],
     ['generalist', 'agent'],
     ['generalist-agent', 'agent'],

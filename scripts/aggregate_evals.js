@@ -82,7 +82,7 @@ function fetchHistoricalData() {
 
   try {
     // Determine branch
-    const branch = 'main';
+    const branch = process.env.GITHUB_BASE_REF || 'master';
 
     // Get recent runs
     const cmd = `gh run list --workflow evals-nightly.yml --branch "${branch}" --limit ${

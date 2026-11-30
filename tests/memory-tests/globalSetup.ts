@@ -18,7 +18,7 @@ export async function setup() {
   if (process.platform === 'win32') {
     process.env['USERPROFILE'] = runDir;
   }
-  process.env['GEMINI_CONFIG_DIR'] = join(runDir, '.m31a');
+  process.env['M31A_CONFIG_DIR'] = join(runDir, '.m31a');
 
   // Download ripgrep to avoid race conditions
   const available = await resolveRipgrepPath();

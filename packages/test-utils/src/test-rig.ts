@@ -525,7 +525,7 @@ export class TestRig {
     const binaryPath = env['INTEGRATION_TEST_M31A_BINARY_PATH'];
     const isNpmReleaseTest =
       env['INTEGRATION_TEST_USE_INSTALLED_M31A'] === 'true';
-    const m31aCommand = os.platform() === 'win32' ? 'gemini.cmd' : 'gemini';
+    const m31aCommand = os.platform() === 'win32' ? 'm31a.cmd' : 'm31a';
     let command = 'node';
     let initialArgs = [BUNDLE_PATH, ...extraInitialArgs];
     if (binaryPath) {

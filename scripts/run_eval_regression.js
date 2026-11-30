@@ -84,7 +84,7 @@ async function main() {
     );
   }
 
-  // Log status for CI visibility, but don't exit with error
+  // Exit with non-zero status when confirmed regressions are detected
   if (hasRegression) {
     console.error(
       '\n⚠️ Confirmed regressions detected across one or more models. See PR comment for details.',
@@ -93,7 +93,7 @@ async function main() {
     console.log('\n✅ All evaluations passed successfully (or were cleared).');
   }
 
-  process.exit(0);
+  process.exit(hasRegression ? 1 : 0);
 }
 
 main().catch((err) => {

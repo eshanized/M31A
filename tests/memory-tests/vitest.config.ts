@@ -16,7 +16,7 @@ export default defineConfig({
       },
     },
     env: {
-      GEMINI_TEST_TYPE: 'memory',
+      M31A_TEST_TYPE: 'memory',
     },
   },
 });

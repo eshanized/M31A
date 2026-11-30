@@ -27,6 +27,12 @@ function getPlatformArch() {
       shellcheck: 'linux.x86_64',
     };
   }
+  if (platform === 'linux' && arch === 'arm64') {
+    return {
+      actionlint: 'linux_arm64',
+      shellcheck: 'linux.aarch64',
+    };
+  }
   if (platform === 'darwin' && arch === 'x64') {
     return {
       actionlint: 'darwin_amd64',
@@ -250,7 +256,7 @@ export function runSensitiveKeywordLinter() {
   ]);
 
   function getChangedFiles() {
-    const baseRef = process.env.GITHUB_BASE_REF || 'main';
+    const baseRef = process.env.GITHUB_BASE_REF || 'master';
     try {
       execSync(`git fetch origin ${baseRef}`);
       const mergeBase = execSync(`git merge-base HEAD origin/${baseRef}`)
