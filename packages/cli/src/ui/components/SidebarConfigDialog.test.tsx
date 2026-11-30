@@ -232,27 +232,63 @@ describe('<SidebarConfigDialog />', () => {
     });
 
     await waitFor(() => {
-      expect(lastFrame()).toMatch(/> \[ \] Show sidebar labels/);
+      const frame = lastFrame();
+      expect(frame).toMatch(/> \[ \] Show sidebar labels/);
       // The headers should no longer be in the preview
-      expect(lastFrame()).not.toContain('workspace (/directory)');
-      expect(lastFrame()).not.toContain('/model');
+      expect(frame).not.toContain('workspace (/directory)');
+      expect(frame).not.toContain('/model');
 
-      // We can't strictly search for "sandbox" because the menu item also says "sandbox".
-      // Let's assert that the spacer dots are now present in the preview instead.
-      const previewLine =
-        lastFrame()
-          .split('\n')
-          .find((line) => line.includes('Preview:')) || '';
-      const nextLine =
-        lastFrame().split('\n')[
-          lastFrame().split('\n').indexOf(previewLine) + 1
-        ] || '';
-      expect(nextLine).toContain('·');
-      expect(nextLine).toContain('~/project/path');
-      expect(nextLine).toContain('docker');
-      expect(nextLine).toContain('42% used');
+      // Values remain stacked vertically inside the sidebar preview
+      const lines = frame.split('\n');
+      const pathLineIdx = lines.findIndex((line) =>
+        line.includes('~/project/path'),
+      );
+      const dockerLineIdx = lines.findIndex((line) => line.includes('docker'));
+      const quotaLineIdx = lines.findIndex((line) => line.includes('42% used'));
+      expect(pathLineIdx).toBeGreaterThan(-1);
+      expect(dockerLineIdx).toBeGreaterThan(pathLineIdx);
+      expect(quotaLineIdx).toBeGreaterThan(dockerLineIdx);
     });
 
     await expect(renderResult).toMatchSvgSnapshot();
+  });
+
+  it('uses Sidebar terminology and resets customized items with Reset to default sidebar', async () => {
+    const settings = createMockSettings({
+      ui: { sidebar: { items: ['quota'] } },
+    });
+    const { lastFrame, stdin } = await renderWithProviders(
+      <SidebarConfigDialog onClose={mockOnClose} />,
+      { settings },
+    );
+
+    const initialFrame = lastFrame();
+    expect(initialFrame).toContain('Reset to default sidebar');
+    expect(initialFrame.toLowerCase()).not.toContain('footer');
+    expect(initialFrame).toContain('[ ] workspace');
+
+    // Navigate down to "Reset to default sidebar" (12 items + Show sidebar labels = 13 steps)
+    for (let i = 0; i < ALL_ITEMS.length + 1; i++) {
+      act(() => {
+        stdin.write('\u001b[B');
+      });
+    }
+
+    await waitFor(() => {
+      const frame = lastFrame();
+      expect(frame).toMatch(/> Reset to default sidebar/);
+      expect(frame).toContain('Default sidebar');
+      expect(frame).toContain('uses legacy');
+      expect(frame).toContain('settings)');
+    });
+
+    act(() => {
+      stdin.write('\r');
+    });
+
+    await waitFor(() => {
+      expect(lastFrame()).toContain('[✓] workspace');
+      expect(lastFrame()).toContain('[✓] git-branch');
+    });
   });
 });

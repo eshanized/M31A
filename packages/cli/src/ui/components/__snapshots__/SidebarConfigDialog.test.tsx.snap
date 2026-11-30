@@ -5,44 +5,38 @@ exports[`<SidebarConfigDialog /> > highlights the active item in the preview 1`]
 │                                                                                                                      │
 │  Configure Sidebar                                                                                                   │
 │                                                                                                                      │
-│  Select which items to display in the sidebar (and compact footer).                                                  │
+│  Select which items to display in the sidebar.                                                                       │
 │                                                                                                                      │
-│    [✓] workspace                                                                                                     │
-│     Current working directory                                                                                        │
-│    [✓] git-branch                                                                                                    │
-│     Current git branch name (not shown when unavailable)                                                             │
-│    [✓] sandbox                                                                                                       │
-│     Sandbox type and trust indicator                                                                                 │
-│    [✓] model-name                                                                                                    │
-│     Current model identifier                                                                                         │
-│    [✓] quota                                                                                                         │
-│     Percentage of daily limit used (not shown when unavailable)                                                      │
-│    [ ] context-used                                                                                                  │
-│     Percentage of context window used                                                                                │
-│    [ ] memory-usage                                                                                                  │
-│     Memory used by the application                                                                                   │
-│    [ ] session-id                                                                                                    │
-│     Unique identifier for the current session                                                                        │
-│    [ ] hostname                                                                                                      │
-│     Current machine hostname                                                                                         │
-│    [ ] auth                                                                                                          │
-│     Current authentication info                                                                                      │
-│  > [✓] code-changes                                                                                                  │
+│    [✓] workspace                                                                   ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  │
+│     Current working directory                                                      ┃ ◈ M31A              Preview: ┃  │
+│    [✓] git-branch                                                                  ┃ ──────────────────────────── ┃  │
+│     Current git branch name (not shown when unavailable)                           ┃ workspace (/directory)       ┃  │
+│    [✓] sandbox                                                                     ┃ ~/project/path               ┃  │
+│     Sandbox type and trust indicator                                               ┃                              ┃  │
+│    [✓] model-name                                                                  ┃ branch                       ┃  │
+│     Current model identifier                                                       ┃ master                       ┃  │
+│    [✓] quota                                                                       ┃                              ┃  │
+│     Percentage of daily limit used (not shown when unavailable)                    ┃ sandbox                      ┃  │
+│    [ ] context-used                                                                ┃ docker                       ┃  │
+│     Percentage of context window used                                              ┃                              ┃  │
+│    [ ] memory-usage                                                                ┃ /model                       ┃  │
+│     Memory used by the application                                                 ┃ nvidia/nemotron-3-ultra-550… ┃  │
+│    [ ] session-id                                                                  ┃                              ┃  │
+│     Unique identifier for the current session                                      ┃ quota                        ┃  │
+│    [ ] hostname                                                                    ┃ 42% used                     ┃  │
+│     Current machine hostname                                                       ┃                              ┃  │
+│    [ ] auth                                                                        ┃ diff                         ┃  │
+│     Current authentication info                                                    ┃ +12 -4                       ┃  │
+│  > [✓] code-changes                                                                ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
 │     Lines added/removed in the session (not shown when zero)                                                         │
 │    [ ] token-count                                                                                                   │
 │     Total tokens used in the session (not shown when zero)                                                           │
 │    [✓] Show sidebar labels                                                                                           │
 │                                                                                                                      │
-│    Reset to default footer                                                                                           │
+│    Reset to default sidebar                                                                                          │
 │                                                                                                                      │
 │                                                                                                                      │
 │  Enter to select · ↑/↓ to navigate · ←/→ to reorder · Esc to close                                                   │
-│                                                                                                                      │
-│  ┌────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐  │
-│  │ Preview:                                                                                                       │  │
-│  │ workspace (/directory)      branch     sandbox      /model                                quota         diff   │  │
-│  │ ~/project/path              master     docker       nvidia/nemotron-3-ultra-550b-a55b     42% used      +12 -4 │  │
-│  └────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘  │
 │                                                                                                                      │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯"
 `;
@@ -52,25 +46,26 @@ exports[`<SidebarConfigDialog /> > renders correctly with default settings 1`] =
 │                                                                                                  │
 │  Configure Sidebar                                                                               │
 │                                                                                                  │
-│  Select which items to display in the sidebar (and compact footer).                              │
+│  Select which items to display in the sidebar.                                                   │
 │                                                                                                  │
-│  > [✓] workspace                                                                                 │
-│     Current working directory                                                                    │
-│    [✓] git-branch                                                                                │
-│     Current git branch name (not shown when unavailable)                                         │
-│    [✓] sandbox                                                                                   │
-│     Sandbox type and trust indicator                                                             │
-│    [✓] model-name                                                                                │
-│     Current model identifier                                                                     │
-│    [✓] quota                                                                                     │
-│     Percentage of daily limit used (not shown when unavailable)                                  │
-│    [ ] context-used                                                                              │
-│     Percentage of context window used                                                            │
-│    [ ] memory-usage                                                                              │
-│     Memory used by the application                                                               │
-│    [ ] session-id                                                                                │
-│     Unique identifier for the current session                                                    │
-│    [ ] hostname                                                                                  │
+│  > [✓] workspace                                               ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  │
+│     Current working directory                                  ┃ ◈ M31A              Preview: ┃  │
+│    [✓] git-branch                                              ┃ ──────────────────────────── ┃  │
+│     Current git branch name (not shown when unavailable)       ┃ workspace (/directory)       ┃  │
+│    [✓] sandbox                                                 ┃ ~/project/path               ┃  │
+│     Sandbox type and trust indicator                           ┃                              ┃  │
+│    [✓] model-name                                              ┃ branch                       ┃  │
+│     Current model identifier                                   ┃ master                       ┃  │
+│    [✓] quota                                                   ┃                              ┃  │
+│     Percentage of daily limit used (not shown when             ┃ sandbox                      ┃  │
+│    unavailable)                                                ┃ docker                       ┃  │
+│    [ ] context-used                                            ┃                              ┃  │
+│     Percentage of context window used                          ┃ /model                       ┃  │
+│    [ ] memory-usage                                            ┃ nvidia/nemotron-3-ultra-550… ┃  │
+│     Memory used by the application                             ┃                              ┃  │
+│    [ ] session-id                                              ┃ quota                        ┃  │
+│     Unique identifier for the current session                  ┃ 42% used                     ┃  │
+│    [ ] hostname                                                ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
 │     Current machine hostname                                                                     │
 │    [ ] auth                                                                                      │
 │     Current authentication info                                                                  │
@@ -80,16 +75,10 @@ exports[`<SidebarConfigDialog /> > renders correctly with default settings 1`] =
 │     Total tokens used in the session (not shown when zero)                                       │
 │    [✓] Show sidebar labels                                                                       │
 │                                                                                                  │
-│    Reset to default footer                                                                       │
+│    Reset to default sidebar                                                                      │
 │                                                                                                  │
 │                                                                                                  │
 │  Enter to select · ↑/↓ to navigate · ←/→ to reorder · Esc to close                               │
-│                                                                                                  │
-│  ┌────────────────────────────────────────────────────────────────────────────────────────────┐  │
-│  │ Preview:                                                                                   │  │
-│  │ workspace (/directory)    branch   sandbox    /model                              quota    │  │
-│  │ ~/project/path            master   docker     nvidia/nemotron-3-ultra-550b-a55b   42% used │  │
-│  └────────────────────────────────────────────────────────────────────────────────────────────┘  │
 │                                                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 "
@@ -100,25 +89,26 @@ exports[`<SidebarConfigDialog /> > renders correctly with default settings 2`] =
 │                                                                                                  │
 │  Configure Sidebar                                                                               │
 │                                                                                                  │
-│  Select which items to display in the sidebar (and compact footer).                              │
+│  Select which items to display in the sidebar.                                                   │
 │                                                                                                  │
-│  > [✓] workspace                                                                                 │
-│     Current working directory                                                                    │
-│    [✓] git-branch                                                                                │
-│     Current git branch name (not shown when unavailable)                                         │
-│    [✓] sandbox                                                                                   │
-│     Sandbox type and trust indicator                                                             │
-│    [✓] model-name                                                                                │
-│     Current model identifier                                                                     │
-│    [✓] quota                                                                                     │
-│     Percentage of daily limit used (not shown when unavailable)                                  │
-│    [ ] context-used                                                                              │
-│     Percentage of context window used                                                            │
-│    [ ] memory-usage                                                                              │
-│     Memory used by the application                                                               │
-│    [ ] session-id                                                                                │
-│     Unique identifier for the current session                                                    │
-│    [ ] hostname                                                                                  │
+│  > [✓] workspace                                               ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  │
+│     Current working directory                                  ┃ ◈ M31A              Preview: ┃  │
+│    [✓] git-branch                                              ┃ ──────────────────────────── ┃  │
+│     Current git branch name (not shown when unavailable)       ┃ workspace (/directory)       ┃  │
+│    [✓] sandbox                                                 ┃ ~/project/path               ┃  │
+│     Sandbox type and trust indicator                           ┃                              ┃  │
+│    [✓] model-name                                              ┃ branch                       ┃  │
+│     Current model identifier                                   ┃ master                       ┃  │
+│    [✓] quota                                                   ┃                              ┃  │
+│     Percentage of daily limit used (not shown when             ┃ sandbox                      ┃  │
+│    unavailable)                                                ┃ docker                       ┃  │
+│    [ ] context-used                                            ┃                              ┃  │
+│     Percentage of context window used                          ┃ /model                       ┃  │
+│    [ ] memory-usage                                            ┃ nvidia/nemotron-3-ultra-550… ┃  │
+│     Memory used by the application                             ┃                              ┃  │
+│    [ ] session-id                                              ┃ quota                        ┃  │
+│     Unique identifier for the current session                  ┃ 42% used                     ┃  │
+│    [ ] hostname                                                ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
 │     Current machine hostname                                                                     │
 │    [ ] auth                                                                                      │
 │     Current authentication info                                                                  │
@@ -128,16 +118,10 @@ exports[`<SidebarConfigDialog /> > renders correctly with default settings 2`] =
 │     Total tokens used in the session (not shown when zero)                                       │
 │    [✓] Show sidebar labels                                                                       │
 │                                                                                                  │
-│    Reset to default footer                                                                       │
+│    Reset to default sidebar                                                                      │
 │                                                                                                  │
 │                                                                                                  │
 │  Enter to select · ↑/↓ to navigate · ←/→ to reorder · Esc to close                               │
-│                                                                                                  │
-│  ┌────────────────────────────────────────────────────────────────────────────────────────────┐  │
-│  │ Preview:                                                                                   │  │
-│  │ workspace (/directory)    branch   sandbox    /model                              quota    │  │
-│  │ ~/project/path            master   docker     nvidia/nemotron-3-ultra-550b-a55b   42% used │  │
-│  └────────────────────────────────────────────────────────────────────────────────────────────┘  │
 │                                                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯"
 `;
@@ -147,20 +131,21 @@ exports[`<SidebarConfigDialog /> > updates the preview when Show sidebar labels 
 │                                                                                                  │
 │  Configure Sidebar                                                                               │
 │                                                                                                  │
-│  Select which items to display in the sidebar (and compact footer).                              │
+│  Select which items to display in the sidebar.                                                   │
 │                                                                                                  │
-│    [✓] workspace                                                                                 │
-│     Current working directory                                                                    │
-│    [✓] git-branch                                                                                │
-│     Current git branch name (not shown when unavailable)                                         │
-│    [✓] sandbox                                                                                   │
-│     Sandbox type and trust indicator                                                             │
-│    [✓] model-name                                                                                │
-│     Current model identifier                                                                     │
-│    [✓] quota                                                                                     │
-│     Percentage of daily limit used (not shown when unavailable)                                  │
-│    [ ] context-used                                                                              │
-│     Percentage of context window used                                                            │
+│    [✓] workspace                                               ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  │
+│     Current working directory                                  ┃ ◈ M31A              Preview: ┃  │
+│    [✓] git-branch                                              ┃ ──────────────────────────── ┃  │
+│     Current git branch name (not shown when unavailable)       ┃ ~/project/path               ┃  │
+│    [✓] sandbox                                                 ┃                              ┃  │
+│     Sandbox type and trust indicator                           ┃ master                       ┃  │
+│    [✓] model-name                                              ┃                              ┃  │
+│     Current model identifier                                   ┃ docker                       ┃  │
+│    [✓] quota                                                   ┃                              ┃  │
+│     Percentage of daily limit used (not shown when             ┃ nvidia/nemotron-3-ultra-550… ┃  │
+│    unavailable)                                                ┃                              ┃  │
+│    [ ] context-used                                            ┃ 42% used                     ┃  │
+│     Percentage of context window used                          ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
 │    [ ] memory-usage                                                                              │
 │     Memory used by the application                                                               │
 │    [ ] session-id                                                                                │
@@ -175,15 +160,10 @@ exports[`<SidebarConfigDialog /> > updates the preview when Show sidebar labels 
 │     Total tokens used in the session (not shown when zero)                                       │
 │  > [ ] Show sidebar labels                                                                       │
 │                                                                                                  │
-│    Reset to default footer                                                                       │
+│    Reset to default sidebar                                                                      │
 │                                                                                                  │
 │                                                                                                  │
 │  Enter to select · ↑/↓ to navigate · ←/→ to reorder · Esc to close                               │
-│                                                                                                  │
-│  ┌────────────────────────────────────────────────────────────────────────────────────────────┐  │
-│  │ Preview:                                                                                   │  │
-│  │ ~/project/path  ·   master  ·   docker  ·  nvidia/nemotron-3-ultra-550b-a55b  ·   42% used │  │
-│  └────────────────────────────────────────────────────────────────────────────────────────────┘  │
 │                                                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯"
 `;

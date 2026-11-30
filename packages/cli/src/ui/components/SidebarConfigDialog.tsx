@@ -6,7 +6,7 @@ import { useSettingsStore } from '../contexts/SettingsContext.js';
 import { useUIState } from '../contexts/UIStateContext.js';
 import { useKeypress, type Key } from '../hooks/useKeypress.js';
 import { Command } from '../key/keyMatchers.js';
-import { StatusBarRow, type StatusBarRowItem } from './shared/StatusBarRow.js';
+import { HorizontalLine } from './shared/HorizontalLine.js';
 import {
   ALL_ITEMS,
   resolveSidebarState,
@@ -83,7 +83,13 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
 }) => {
   const keyMatchers = useKeyMatchers();
   const { settings, setSetting } = useSettingsStore();
-  const { constrainHeight, terminalHeight, staticExtraHeight } = useUIState();
+  const {
+    constrainHeight,
+    terminalHeight,
+    terminalWidth,
+    mainAreaWidth,
+    staticExtraHeight,
+  } = useUIState();
   const [state, dispatch] = useReducer(sidebarConfigReducer, undefined, () =>
     resolveSidebarState(settings.merged),
   );
@@ -124,7 +130,7 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
       value: {
         key: 'reset',
         id: 'reset',
-        label: 'Reset to default footer',
+        label: 'Reset to default sidebar',
         type: 'reset',
       },
     });
@@ -148,7 +154,17 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
 
   const handleResetToDefaults = useCallback(() => {
     setSetting(SettingScope.User, 'ui.sidebar.items', undefined);
-    const newState = resolveSidebarState(settings.merged);
+    const resetSettings = {
+      ...settings.merged,
+      ui: {
+        ...settings.merged.ui,
+        sidebar: {
+          ...settings.merged.ui.sidebar,
+          items: undefined,
+        },
+      },
+    };
+    const newState = resolveSidebarState(resetSettings);
     dispatch({ type: 'SET_STATE', payload: newState });
     setFocusKey(newState.orderedIds[0]);
   }, [setSetting, settings.merged]);
@@ -208,7 +224,7 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
     if (focusKey === 'reset') {
       return (
         <Text color={theme.ui.comment} italic>
-          Default footer (uses legacy settings)
+          Default sidebar (uses legacy settings)
         </Text>
       );
     }
@@ -216,7 +232,13 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
     const itemsToPreview = orderedIds.filter((id: string) =>
       selectedIds.has(id),
     );
-    if (itemsToPreview.length === 0) return null;
+    if (itemsToPreview.length === 0) {
+      return (
+        <Text color={theme.ui.comment} italic>
+          No items selected
+        </Text>
+      );
+    }
 
     const itemColor = showLabels ? theme.text.primary : theme.ui.comment;
 
@@ -226,16 +248,20 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
     // Mock data for preview (headers come from ALL_ITEMS)
     const mockData: Record<string, React.ReactNode> = {
       workspace: (
-        <Text color={getColor('workspace', itemColor)}>~/project/path</Text>
+        <Text color={getColor('workspace', itemColor)} wrap="truncate-end">
+          ~/project/path
+        </Text>
       ),
       'git-branch': (
-        <Text color={getColor('git-branch', itemColor)}>master</Text>
+        <Text color={getColor('git-branch', itemColor)} wrap="truncate-end">
+          master
+        </Text>
       ),
       sandbox: (
         <Text color={getColor('sandbox', theme.status.success)}>docker</Text>
       ),
       'model-name': (
-        <Text color={getColor('model-name', itemColor)}>
+        <Text color={getColor('model-name', itemColor)} wrap="truncate-end">
           nvidia/nemotron-3-ultra-550b-a55b
         </Text>
       ),
@@ -250,7 +276,9 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
         <Text color={getColor('session-id', itemColor)}>769992f9</Text>
       ),
       hostname: (
-        <Text color={getColor('hostname', itemColor)}>dev-machine</Text>
+        <Text color={getColor('hostname', itemColor)} wrap="truncate-end">
+          dev-machine
+        </Text>
       ),
       'code-changes': (
         <Box flexDirection="row">
@@ -261,35 +289,58 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
           <Text color={getColor('code-changes', theme.status.error)}>-4</Text>
         </Box>
       ),
-      auth: <Text color={getColor('auth', itemColor)}>test@example.com</Text>,
+      auth: (
+        <Text color={getColor('auth', itemColor)} wrap="truncate-end">
+          test@example.com
+        </Text>
+      ),
       'token-count': (
         <Text color={getColor('token-count', itemColor)}>1.5k tokens</Text>
       ),
     };
 
-    const rowItems: StatusBarRowItem[] = itemsToPreview
-      .filter((id: string) => mockData[id])
-      .map((id: string) => ({
-        key: id,
-        header: ALL_ITEMS.find((i) => i.id === id)?.header ?? id,
-        element: mockData[id],
-        flexGrow: 0,
-        isFocused: id === focusKey,
-      }));
+    const previewItems = itemsToPreview.filter((id: string) => mockData[id]);
+    const compactSpacing = previewItems.length > 6;
 
     return (
-      <Box overflow="hidden" flexWrap="nowrap" width="100%">
-        <StatusBarRow items={rowItems} showLabels={showLabels} />
+      <Box flexDirection="column" width="100%">
+        {previewItems.map((id: string, idx: number) => {
+          const isFocused = id === focusKey;
+          const header = ALL_ITEMS.find((i) => i.id === id)?.header ?? id;
+          return (
+            <Box
+              key={id}
+              flexDirection="column"
+              marginTop={!compactSpacing && idx > 0 ? 1 : 0}
+              backgroundColor={isFocused ? theme.background.focus : undefined}
+              aria-state={isFocused ? { selected: true } : undefined}
+              width="100%"
+            >
+              {showLabels && (
+                <Text
+                  bold={isFocused}
+                  color={isFocused ? theme.text.primary : theme.ui.comment}
+                  wrap="truncate-end"
+                >
+                  {header}
+                </Text>
+              )}
+              <Box overflow="hidden">{mockData[id]}</Box>
+            </Box>
+          );
+        })}
       </Box>
     );
   }, [orderedIds, selectedIds, focusKey, showLabels]);
 
+  const contentWidth = mainAreaWidth || terminalWidth || 100;
+  const sideBySidePreview = contentWidth >= 85;
   const availableTerminalHeight = constrainHeight
     ? terminalHeight - staticExtraHeight
     : Number.MAX_SAFE_INTEGER;
 
   const BORDER_HEIGHT = 2; // Outer round border
-  const STATIC_ELEMENTS = 13; // Text, margins, preview box, dialog footer
+  const STATIC_ELEMENTS = sideBySidePreview ? 7 : 15; // Text, margins, dialog footer
 
   // Default padding adds 2 lines (top and bottom)
   let includePadding = true;
@@ -311,6 +362,29 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
     Math.min(listItems.length, Math.floor(availableListSpace / 2)),
   );
 
+  const sidebarPreviewBox = (
+    <Box
+      flexDirection="column"
+      width={sideBySidePreview ? 32 : '100%'}
+      marginLeft={sideBySidePreview ? 2 : 0}
+      marginTop={sideBySidePreview ? 0 : 1}
+      flexShrink={0}
+      borderStyle="bold"
+      borderColor={theme.text.accent}
+      paddingX={1}
+      overflow="hidden"
+    >
+      <Box flexDirection="row" justifyContent="space-between" width="100%">
+        <Text bold color={theme.text.accent}>
+          ◈ M31A
+        </Text>
+        <Text color={theme.text.secondary}>Preview:</Text>
+      </Box>
+      <HorizontalLine dim />
+      {previewContent}
+    </Box>
+  );
+
   return (
     <Box
       flexDirection="column"
@@ -322,61 +396,71 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
     >
       <Text bold>Configure Sidebar{'\n'}</Text>
       <Text color={theme.text.secondary}>
-        Select which items to display in the sidebar (and compact footer).
+        Select which items to display in the sidebar.
       </Text>
 
-      <Box flexDirection="column" marginTop={1} flexGrow={1}>
-        <BaseSelectionList<SidebarConfigItem>
-          items={listItems}
-          onSelect={handleSelect}
-          onHighlight={handleHighlight}
-          focusKey={focusKey}
-          showNumbers={false}
-          maxItemsToShow={maxItemsToShow}
-          showScrollArrows={true}
-          selectedIndicator=">"
-          renderItem={(item, { isSelected, titleColor }) => {
-            const configItem = item.value;
-            const isChecked =
-              configItem.type === 'config'
-                ? selectedIds.has(configItem.id)
-                : configItem.type === 'labels-toggle'
-                  ? showLabels
-                  : false;
+      <Box
+        flexDirection={sideBySidePreview ? 'row' : 'column'}
+        alignItems="flex-start"
+        marginTop={1}
+        width="100%"
+      >
+        <Box flexDirection="column" flexGrow={1} flexShrink={1}>
+          <BaseSelectionList<SidebarConfigItem>
+            items={listItems}
+            onSelect={handleSelect}
+            onHighlight={handleHighlight}
+            focusKey={focusKey}
+            showNumbers={false}
+            maxItemsToShow={maxItemsToShow}
+            showScrollArrows={true}
+            selectedIndicator=">"
+            renderItem={(item, { isSelected, titleColor }) => {
+              const configItem = item.value;
+              const isChecked =
+                configItem.type === 'config'
+                  ? selectedIds.has(configItem.id)
+                  : configItem.type === 'labels-toggle'
+                    ? showLabels
+                    : false;
 
-            return (
-              <Box flexDirection="column" minHeight={2}>
-                <Box flexDirection="row">
-                  {configItem.type !== 'reset' && (
+              return (
+                <Box flexDirection="column" minHeight={2}>
+                  <Box flexDirection="row">
+                    {configItem.type !== 'reset' && (
+                      <Text
+                        color={
+                          isChecked
+                            ? theme.status.success
+                            : theme.text.secondary
+                        }
+                      >
+                        [{isChecked ? '✓' : ' '}]
+                      </Text>
+                    )}
                     <Text
                       color={
-                        isChecked ? theme.status.success : theme.text.secondary
+                        configItem.type === 'reset' && isSelected
+                          ? theme.status.warning
+                          : titleColor
                       }
                     >
-                      [{isChecked ? '✓' : ' '}]
+                      {configItem.type !== 'reset' ? ' ' : ''}
+                      {configItem.label}
+                    </Text>
+                  </Box>
+                  {configItem.description && (
+                    <Text color={theme.text.secondary} wrap="wrap">
+                      {' '}
+                      {configItem.description}
                     </Text>
                   )}
-                  <Text
-                    color={
-                      configItem.type === 'reset' && isSelected
-                        ? theme.status.warning
-                        : titleColor
-                    }
-                  >
-                    {configItem.type !== 'reset' ? ' ' : ''}
-                    {configItem.label}
-                  </Text>
                 </Box>
-                {configItem.description && (
-                  <Text color={theme.text.secondary} wrap="wrap">
-                    {' '}
-                    {configItem.description}
-                  </Text>
-                )}
-              </Box>
-            );
-          }}
-        />
+              );
+            }}
+          />
+        </Box>
+        {sidebarPreviewBox}
       </Box>
 
       <DialogFooter
@@ -384,19 +468,6 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
         navigationActions="↑/↓ to navigate · ←/→ to reorder"
         cancelAction="Esc to close"
       />
-
-      <Box
-        marginTop={1}
-        borderStyle="single"
-        borderColor={theme.border.default}
-        paddingX={1}
-        flexDirection="column"
-      >
-        <Text bold>Preview:</Text>
-        <Box flexDirection="row" width="100%">
-          {previewContent}
-        </Box>
-      </Box>
     </Box>
   );
 };

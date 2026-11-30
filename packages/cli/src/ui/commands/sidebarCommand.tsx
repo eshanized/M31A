@@ -8,7 +8,7 @@ import { SidebarConfigDialog } from '../components/SidebarConfigDialog.js';
 
 export const sidebarCommand: SlashCommand = {
   name: 'sidebar',
-  altNames: ['footer', 'statusline'],
+  altNames: ['statusline'],
   description: 'Configure which items appear in the sidebar',
   kind: CommandKind.BUILT_IN,
   autoExecute: true,
