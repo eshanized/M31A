@@ -20,8 +20,10 @@
  */
 
 import {
+  ApiError,
   EmbedContentResponse,
   type FinishReason,
+  FunctionCallingConfigMode,
   GenerateContentResponse,
   type GenerateContentResponseUsageMetadata,
   Type,
@@ -36,7 +38,9 @@ import {
   type Part,
   type Schema,
   type Tool,
+  type ToolConfig,
 } from '@m31a/genai';
+import { ProxyAgent } from 'undici';
 import type { ContentGenerator } from './contentGenerator.js';
 import type { LlmRole } from '../telemetry/llmRole.js';
 import {
@@ -459,6 +463,71 @@ function nimMessageToM31aResponse(
 
 // ---------- Generator ----------
 
+const VIRTUAL_MODEL_ALIASES = new Set([
+  'auto',
+  'pro',
+  'flash',
+  'flash-lite',
+  'classifier',
+  'summarizer-default',
+  'web-search',
+  'web-fetch',
+  'web-fetch-fallback',
+  'loop-detection',
+  'loop-detection-double-check',
+  'chat-compression-3-pro',
+  'chat-compression-3-flash',
+]);
+
+async function throwNimHttpError(
+  res: Response,
+  prefix: string,
+): Promise<never> {
+  const detail = await res.text().catch(() => '');
+  let messageDetail = detail;
+  try {
+    const parsed: unknown = JSON.parse(detail);
+    if (isPlainRecord(parsed) && isPlainRecord(parsed['error'])) {
+      const errMsg = asString(parsed['error']['message']);
+      if (errMsg) {
+        messageDetail = errMsg;
+      }
+    }
+  } catch {
+    // Keep raw text body when error response is not JSON.
+  }
+  throw new ApiError({
+    message: `${prefix} ${res.status}: ${messageDetail}`,
+    status: res.status,
+  });
+}
+
+function mapToolChoice(
+  toolConfig: ToolConfig | undefined,
+): string | { type: 'function'; function: { name: string } } {
+  const fc = toolConfig?.functionCallingConfig;
+  if (!fc?.mode) {
+    return 'auto';
+  }
+  switch (fc.mode) {
+    case FunctionCallingConfigMode.NONE:
+      return 'none';
+    case FunctionCallingConfigMode.ANY:
+    case FunctionCallingConfigMode.VALIDATED:
+      if (fc.allowedFunctionNames?.length === 1) {
+        return {
+          type: 'function',
+          function: { name: fc.allowedFunctionNames[0] },
+        };
+      }
+      return 'required';
+    case FunctionCallingConfigMode.AUTO:
+    case FunctionCallingConfigMode.MODE_UNSPECIFIED:
+    default:
+      return 'auto';
+  }
+}
+
 export class NvidiaNimContentGenerator implements ContentGenerator {
   private readonly apiKey: string;
   private readonly baseUrl: string;
@@ -466,6 +535,7 @@ export class NvidiaNimContentGenerator implements ContentGenerator {
   private readonly embedModel: string;
   private readonly customHeaders: Record<string, string>;
   private readonly fetchImpl: typeof fetch;
+  private readonly dispatcher?: ProxyAgent;
 
   constructor(config: NvidiaNimContentGeneratorConfig = {}) {
     this.apiKey = config.apiKey ?? '';
@@ -477,6 +547,9 @@ export class NvidiaNimContentGenerator implements ContentGenerator {
     this.embedModel = config.embedModel ?? NVIDIA_NIM_DEFAULT_EMBED_MODEL;
     this.customHeaders = config.customHeaders ?? {};
     this.fetchImpl = config.fetchImpl ?? fetch;
+    if (config.proxy && !config.fetchImpl) {
+      this.dispatcher = new ProxyAgent(config.proxy);
+    }
   }
 
   private headers(): Record<string, string> {
@@ -487,11 +560,35 @@ export class NvidiaNimContentGenerator implements ContentGenerator {
     };
   }
 
+  private buildFetchInit(
+    method: 'GET' | 'POST',
+    headers: Record<string, string>,
+    body?: string,
+    signal?: AbortSignal,
+  ): RequestInit {
+    const init: RequestInit & { dispatcher?: ProxyAgent } = {
+      method,
+      headers,
+      ...(body !== undefined ? { body } : {}),
+      ...(signal ? { signal } : {}),
+      ...(this.dispatcher ? { dispatcher: this.dispatcher } : {}),
+    };
+    return init;
+  }
+
   private resolveEffectiveModel(requestModel: string | undefined): string {
-    if (requestModel && requestModel.includes('/')) {
-      return requestModel;
+    if (!requestModel) {
+      return this.model;
     }
-    return this.model;
+    const trimmed = requestModel.trim();
+    if (
+      !trimmed ||
+      VIRTUAL_MODEL_ALIASES.has(trimmed) ||
+      trimmed.endsWith('-config')
+    ) {
+      return this.model;
+    }
+    return trimmed;
   }
 
   private buildBody(request: GenerateContentParameters, stream: boolean) {
@@ -534,7 +631,7 @@ export class NvidiaNimContentGenerator implements ContentGenerator {
       ...(cfg.stopSequences?.length ? { stop: cfg.stopSequences } : {}),
       ...(cfg.seed != null ? { seed: cfg.seed } : {}),
       ...(tools
-        ? { tools, tool_choice: 'auto' }
+        ? { tools, tool_choice: mapToolChoice(cfg.toolConfig) }
         : includeEmptyTools
           ? { tools: [] }
           : {}),
@@ -548,7 +645,20 @@ export class NvidiaNimContentGenerator implements ContentGenerator {
         ? { chat_template_kwargs: thinkingPatch.chatTemplateKwargs }
         : {}),
     };
-    if (cfg.responseMimeType === 'application/json') {
+    const jsonSchema = isPlainRecord(cfg.responseJsonSchema)
+      ? cfg.responseJsonSchema
+      : isPlainRecord(cfg.responseSchema)
+        ? m31aSchemaToJsonSchema(cfg.responseSchema)
+        : undefined;
+    if (jsonSchema) {
+      body['response_format'] = {
+        type: 'json_schema',
+        json_schema: {
+          name: 'response',
+          schema: jsonSchema,
+        },
+      };
+    } else if (cfg.responseMimeType === 'application/json') {
       body['response_format'] = { type: 'json_object' };
     }
     return { body, compat };
@@ -560,21 +670,28 @@ export class NvidiaNimContentGenerator implements ContentGenerator {
     _role: LlmRole,
   ): Promise<GenerateContentResponse> {
     const { body, compat } = this.buildBody(request, false);
-    const res = await this.fetchImpl(`${this.baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: this.headers(),
-      body: JSON.stringify(body),
-    });
+    const res = await this.fetchImpl(
+      `${this.baseUrl}/chat/completions`,
+      this.buildFetchInit(
+        'POST',
+        this.headers(),
+        JSON.stringify(body),
+        request.config?.abortSignal,
+      ),
+    );
     if (!res.ok) {
-      const detail = await res.text().catch(() => '');
-      throw new Error(`NVIDIA NIM error ${res.status}: ${detail}`);
+      await throwNimHttpError(res, 'NVIDIA NIM error');
     }
     const raw: unknown = await res.json();
     const json = isPlainRecord(raw) ? raw : {};
     if (isPlainRecord(json['error'])) {
       const msg =
         asString(json['error']['message']) ?? JSON.stringify(json['error']);
-      throw new Error(`NVIDIA NIM error: ${msg}`);
+      const errStatus = asNumber(json['error']['code']) ?? 500;
+      throw new ApiError({
+        message: `NVIDIA NIM error: ${msg}`,
+        status: errStatus,
+      });
     }
     const choices = Array.isArray(json['choices']) ? json['choices'] : [];
     const first = isPlainRecord(choices[0]) ? choices[0] : {};
@@ -607,19 +724,30 @@ export class NvidiaNimContentGenerator implements ContentGenerator {
   ): Promise<AsyncGenerator<GenerateContentResponse>> {
     const fetchImpl = this.fetchImpl;
     const url = `${this.baseUrl}/chat/completions`;
-    const headers = this.headers();
+    const abortSignal = request.config?.abortSignal;
     const { body, compat } = this.buildBody(request, true);
+    const init = this.buildFetchInit(
+      'POST',
+      this.headers(),
+      JSON.stringify(body),
+      abortSignal,
+    );
     async function* gen(): AsyncGenerator<GenerateContentResponse> {
-      const res = await fetchImpl(url, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(body),
-      });
-      if (!res.ok || !res.body) {
-        const detail = await res.text().catch(() => '');
-        throw new Error(`NVIDIA NIM stream error ${res.status}: ${detail}`);
+      const res = await fetchImpl(url, init);
+      if (!res.ok) {
+        await throwNimHttpError(res, 'NVIDIA NIM stream error');
+      }
+      if (!res.body) {
+        throw new ApiError({
+          message: `NVIDIA NIM stream error ${res.status}: empty response body`,
+          status: res.status,
+        });
       }
       const reader = res.body.getReader();
+      const onAbort = () => {
+        void reader.cancel();
+      };
+      abortSignal?.addEventListener('abort', onAbort, { once: true });
       const decoder = new TextDecoder();
       let buffer = '';
       // Accumulate streaming tool-call deltas safely even if NIM omits `index`.
@@ -661,7 +789,11 @@ export class NvidiaNimContentGenerator implements ContentGenerator {
           const errMsg =
             asString(parsed['error']['message']) ??
             JSON.stringify(parsed['error']);
-          throw new Error(`NVIDIA NIM stream error: ${errMsg}`);
+          const errStatus = asNumber(parsed['error']['code']) ?? 500;
+          throw new ApiError({
+            message: `NVIDIA NIM stream error: ${errMsg}`,
+            status: errStatus,
+          });
         }
         const choices = Array.isArray(parsed['choices'])
           ? parsed['choices']
@@ -741,19 +873,23 @@ export class NvidiaNimContentGenerator implements ContentGenerator {
         }
       };
 
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        let idx: number;
-        while ((idx = buffer.indexOf('\n')) >= 0) {
-          const line = buffer.slice(0, idx);
-          buffer = buffer.slice(idx + 1);
-          yield* processLine(line);
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          let idx: number;
+          while ((idx = buffer.indexOf('\n')) >= 0) {
+            const line = buffer.slice(0, idx);
+            buffer = buffer.slice(idx + 1);
+            yield* processLine(line);
+          }
         }
-      }
-      if (buffer.trim()) {
-        yield* processLine(buffer);
+        if (buffer.trim()) {
+          yield* processLine(buffer);
+        }
+      } finally {
+        abortSignal?.removeEventListener('abort', onAbort);
       }
 
       if (toolAcc.size > 0) {
@@ -820,25 +956,32 @@ export class NvidiaNimContentGenerator implements ContentGenerator {
     const encodingFormat = cfg
       ? asString(cfg['encodingFormat'] ?? cfg['encoding_format'])
       : undefined;
-    const res = await this.fetchImpl(`${this.baseUrl}/embeddings`, {
-      method: 'POST',
-      headers: this.headers(),
-      body: JSON.stringify({
-        model:
-          this.resolveEffectiveModel(request.model) === this.model &&
-          !request.model
-            ? this.embedModel
-            : (request.model ?? this.embedModel),
-        input,
-        ...(outputDimensionality ? { dimensions: outputDimensionality } : {}),
-        ...(inputType ? { input_type: inputType } : {}),
-        ...(truncate ? { truncate } : {}),
-        ...(encodingFormat ? { encoding_format: encodingFormat } : {}),
-      }),
-    });
+    const embedSignal =
+      cfg?.['abortSignal'] instanceof AbortSignal
+        ? cfg['abortSignal']
+        : undefined;
+    const res = await this.fetchImpl(
+      `${this.baseUrl}/embeddings`,
+      this.buildFetchInit(
+        'POST',
+        this.headers(),
+        JSON.stringify({
+          model:
+            this.resolveEffectiveModel(request.model) === this.model &&
+            !request.model
+              ? this.embedModel
+              : (request.model ?? this.embedModel),
+          input,
+          ...(outputDimensionality ? { dimensions: outputDimensionality } : {}),
+          ...(inputType ? { input_type: inputType } : {}),
+          ...(truncate ? { truncate } : {}),
+          ...(encodingFormat ? { encoding_format: encodingFormat } : {}),
+        }),
+        embedSignal,
+      ),
+    );
     if (!res.ok) {
-      const detail = await res.text().catch(() => '');
-      throw new Error(`NVIDIA NIM embeddings error ${res.status}: ${detail}`);
+      await throwNimHttpError(res, 'NVIDIA NIM embeddings error');
     }
     const raw: unknown = await res.json();
     const json = isPlainRecord(raw) ? raw : {};

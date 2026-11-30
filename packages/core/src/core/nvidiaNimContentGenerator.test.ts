@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  ApiError,
   FinishReason,
+  FunctionCallingConfigMode,
   ThinkingLevel,
   Type,
   type GenerateContentParameters,
@@ -486,5 +488,103 @@ describe('NvidiaNimContentGenerator', () => {
       fetchMock as unknown as typeof fetch,
     );
     expect(offlineModels).toEqual([]);
+  });
+
+  it('throws ApiError with HTTP status, forwards abortSignal, honors non-slashed model IDs, and forwards schema/toolConfig', async () => {
+    const controller = new AbortController();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ error: { message: 'Too Many Requests' } }),
+          { status: 429 },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            choices: [
+              { message: { content: '{"ok":true}' }, finish_reason: 'stop' },
+            ],
+          }),
+          { status: 200 },
+        ),
+      );
+
+    const generator = new NvidiaNimContentGenerator({
+      model: 'nvidia/nemotron-3-ultra-550b-a55b',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    await expect(
+      generator.generateContent(
+        {
+          model: 'gpt-4o',
+          contents: [{ role: 'user', parts: [{ text: 'rate limit' }] }],
+          config: { abortSignal: controller.signal },
+        },
+        'p-err',
+        LlmRole.MAIN,
+      ),
+    ).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof ApiError &&
+        err.status === 429 &&
+        err.message.includes('Too Many Requests'),
+    );
+
+    await generator.generateContent(
+      {
+        model: 'gpt-4o',
+        contents: [{ role: 'user', parts: [{ text: 'schema test' }] }],
+        config: {
+          abortSignal: controller.signal,
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: { ok: { type: Type.BOOLEAN } },
+            required: ['ok'],
+          },
+          tools: [
+            {
+              functionDeclarations: [
+                {
+                  name: 'my_tool',
+                  description: 'Do thing',
+                  parameters: { type: Type.OBJECT, properties: {} },
+                },
+              ],
+            },
+          ],
+          toolConfig: {
+            functionCallingConfig: {
+              mode: FunctionCallingConfigMode.ANY,
+              allowedFunctionNames: ['my_tool'],
+            },
+          },
+        },
+      },
+      'p-ok',
+      LlmRole.MAIN,
+    );
+
+    const [, secondInit] = fetchMock.mock.calls[1];
+    expect(secondInit.signal).toBe(controller.signal);
+    const body = JSON.parse(String(secondInit.body)) as Record<string, unknown>;
+    expect(body['model']).toBe('gpt-4o');
+    expect(body['tool_choice']).toEqual({
+      type: 'function',
+      function: { name: 'my_tool' },
+    });
+    expect(body['response_format']).toEqual({
+      type: 'json_schema',
+      json_schema: {
+        name: 'response',
+        schema: {
+          type: 'object',
+          properties: { ok: { type: 'boolean' } },
+          required: ['ok'],
+        },
+      },
+    });
   });
 });

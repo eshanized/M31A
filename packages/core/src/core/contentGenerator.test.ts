@@ -266,6 +266,26 @@ describe('createContentGenerator', () => {
     );
   });
 
+  it('preserves non-nvidia catalog model names like deepseek-ai/deepseek-v4.1-flash', async () => {
+    const deepseekConfig = {
+      getModel: vi.fn().mockReturnValue('deepseek-ai/deepseek-v4.1-flash'),
+      getProxy: vi.fn().mockReturnValue(undefined),
+      getUsageStatisticsEnabled: () => false,
+      getClientName: vi.fn().mockReturnValue(undefined),
+    } as unknown as Config;
+
+    await createContentGenerator(
+      { apiKey: 'nvapi-test-key', authType: AuthType.USE_NVIDIA_NIM },
+      deepseekConfig,
+    );
+
+    expect(NvidiaNimContentGenerator).toHaveBeenCalledWith(
+      expect.objectContaining({
+        model: 'deepseek-ai/deepseek-v4.1-flash',
+      }),
+    );
+  });
+
   it('should reject invalid custom baseUrl values', async () => {
     await expect(
       createContentGenerator(

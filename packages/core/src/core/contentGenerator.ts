@@ -270,14 +270,19 @@ export async function createContentGenerator(
         ...(config.customHeaders ?? {}),
       };
       delete nimCustomHeaders['x-goog-api-key'];
+      const configuredModel = gcConfig.getModel().trim();
+      const isVirtualAlias =
+        !configuredModel ||
+        configuredModel === 'auto' ||
+        configuredModel === 'pro' ||
+        configuredModel === 'flash' ||
+        configuredModel === 'flash-lite';
       const nim = new NvidiaNimContentGenerator({
         apiKey: config.apiKey ?? process.env[NVIDIA_NIM_API_KEY_ENV] ?? '',
         baseUrl: resolvedBaseUrl,
         model:
           process.env[NVIDIA_NIM_MODEL_ENV] ||
-          (gcConfig.getModel().startsWith('nvidia/')
-            ? gcConfig.getModel()
-            : NVIDIA_NIM_DEFAULT_MODEL),
+          (isVirtualAlias ? NVIDIA_NIM_DEFAULT_MODEL : configuredModel),
         customHeaders: nimCustomHeaders,
         proxy: config.proxy,
       });
