@@ -67,6 +67,10 @@ pipeline, and directory layout.
   NVIDIA NIM API key and custom providers.
 - **[Quickstart](./getting-started/quickstart.md)** — your first session,
   from trust prompt to committed change.
+- **[Concepts](./concepts/index.md)** — how the agent loop, context, tools,
+  policies, sessions, and model resolution actually work.
+- **[Tutorials](./tutorials/index.md)** — hands-on projects: skills, hooks, MCP
+  servers, extensions, worktrees, custom providers, and CI automation.
 - **[User guide](./guides/slash-commands.md)** — slash commands, keybindings,
   settings, tools, sessions, and headless mode.
 - **[Extending M31A](./guides/mcp.md)** — MCP, skills, hooks, extensions, ACP,

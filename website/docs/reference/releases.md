@@ -1,0 +1,60 @@
+---
+id: releases
+title: Releases
+sidebar_label: Releases
+description: Published M31A versions and links to official release notes and artifacts.
+---
+
+M31A is released through
+[GitHub Releases](https://github.com/eshanized/M31A/releases). Each release
+publishes source archives, bundle archives, cross-platform standalone binaries,
+and a `SHA256SUMS` file.
+
+## Recent versions
+
+| Version | Published | Release notes |
+| --- | --- | --- |
+| `v0.2.0` | 2026-11-30 | [Notes](https://github.com/eshanized/M31A/releases/tag/v0.2.0) |
+| `v0.1.15` | 2026-11-14 | [Notes](https://github.com/eshanized/M31A/releases/tag/v0.1.15) |
+| `v0.1.14` | 2026-11-07 | [Notes](https://github.com/eshanized/M31A/releases/tag/v0.1.14) |
+| `v0.1.13` | 2026-11-01 | [Notes](https://github.com/eshanized/M31A/releases/tag/v0.1.13) |
+| `v0.1.12` | 2026-10-23 | [Notes](https://github.com/eshanized/M31A/releases/tag/v0.1.12) |
+| `v0.1.11` | 2026-10-21 | [Notes](https://github.com/eshanized/M31A/releases/tag/v0.1.11) |
+| `v0.1.10` | 2026-10-19 | [Notes](https://github.com/eshanized/M31A/releases/tag/v0.1.10) |
+| `v0.1.9` | 2026-10-15 | [Notes](https://github.com/eshanized/M31A/releases/tag/v0.1.9) |
+| `v0.1.8` | 2026-10-13 | [Notes](https://github.com/eshanized/M31A/releases/tag/v0.1.8) |
+| `v0.1.7` | 2026-10-11 | [Notes](https://github.com/eshanized/M31A/releases/tag/v0.1.7) |
+
+The npm package version currently documented here is `0.2.0`. Always prefer the
+official release notes for the definitive change list of a given tag.
+
+## Artifact types
+
+- **npm package** — `m31a`, installed with `npm install -g m31a` or `npx m31a`.
+- **Source tarballs** — generated from repository tags.
+- **Bundle archives** — the esbuild-bundled CLI plus assets.
+- **SEA binaries** — single-executable applications for Linux (x64/arm64),
+  macOS (arm64/x64), and Windows (x64).
+- **Sandbox image** — `ghcr.io/eshanized/m31a-sandbox:0.2.0`.
+
+## Verifying downloads
+
+```bash
+sha256sum -c SHA256SUMS --ignore-missing
+chmod +x m31a-linux-x64
+sudo mv m31a-linux-x64 /usr/local/bin/m31a
+m31a --version
+```
+
+## Upgrade checklist
+
+1. Read the linked release notes for breaking changes.
+2. Check `m31a --version` after upgrading.
+3. Re-run `m31a --list-models` if model routing changed.
+4. Rebuild custom sandbox images with `npm run build:all` when the sandbox tag
+   changes.
+
+## Next steps
+
+See [Installation](../getting-started/installation.md) for install methods and
+[Architecture](./architecture.md) for the build and release pipeline.

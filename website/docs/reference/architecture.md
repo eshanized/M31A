@@ -85,11 +85,36 @@ copies bundled assets; when a root `docs/` directory is present it is copied to
 | `bundle/` | Bundled CLI and example assets. |
 | `schemas/settings.schema.json` | Generated settings JSON Schema. |
 
+## Design principles
+
+- **Terminal first.** The UI is React rendered through Ink; every capability is
+  also reachable without a mouse.
+- **One core, several front ends.** The interactive TUI, headless mode, and ACP
+  all drive the same `@m31a/core` runtime.
+- **Explicit authorization.** Model output never executes directly; it proposes
+  tool calls that pass confirmation, policy, hooks, and sandbox boundaries.
+- **Scoped extensibility.** MCP, skills, hooks, extensions, and commands attach
+  through narrow interfaces rather than forking the agent loop.
+- **Local-first state.** Settings, session records, and credentials stay under
+  the user's configuration directory by default.
+
+## Extension seams
+
+| Seam | Contract | Guide |
+| --- | --- | --- |
+| Tools | Typed declarations in `@m31a/core` | [Tool reference](./tools.md) |
+| MCP | External servers exposing tools, resources, prompts | [MCP](../guides/mcp.md) |
+| Skills | `SKILL.md` with front matter | [Skills](../guides/skills.md) |
+| Hooks | JSON-in/JSON-out commands on lifecycle events | [Hooks](../guides/hooks.md) |
+| Extensions | Bundles of commands, skills, MCP, policies, themes | [Extensions](../guides/extensions.md) |
+| ACP | JSON-RPC over stdio | [ACP](../guides/acp.md) |
+
 ## Release artifacts
 
 The release workflow publishes npm packages, source and bundle tarballs,
 cross-platform SEA binaries, and a sandbox container image. See
-[Installation](../getting-started/installation.md).
+[Installation](../getting-started/installation.md) and
+[Releases](./releases.md).
 
 ## Next steps
 

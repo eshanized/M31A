@@ -38,11 +38,43 @@ const config = {
   headTags: [
     {
       tagName: 'meta',
+      attributes: {name: 'theme-color', content: '#8650ed'},
+    },
+    {
+      tagName: 'meta',
       attributes: {
-        name: 'theme-color',
-        content: '#8650ed',
+        name: 'description',
+        content:
+          'Documentation for M31A, the open-source agentic coding terminal powered by NVIDIA NIM: installation, guides, concepts, tutorials, and reference.',
       },
     },
+    {
+      tagName: 'link',
+      attributes: {rel: 'preconnect', href: 'https://fonts.googleapis.com'},
+    },
+    {
+      tagName: 'link',
+      attributes: {
+        rel: 'preconnect',
+        href: 'https://fonts.gstatic.com',
+        crossorigin: 'anonymous',
+      },
+    },
+  ],
+
+  plugins: [
+    [
+      'docusaurus-plugin-search-local',
+      {
+        hashed: true,
+        indexDocs: true,
+        indexBlog: false,
+        indexPages: true,
+        docsRouteBasePath: '/docs',
+        removeDefaultStopWordFilter: true,
+        searchResultLimits: 8,
+      },
+    ],
   ],
 
   presets: [
@@ -71,6 +103,7 @@ const config = {
     ({
       image: 'img/social-card.svg',
       colorMode: {
+        defaultMode: 'dark',
         respectPrefersColorScheme: true,
       },
       navbar: {
@@ -84,13 +117,25 @@ const config = {
             type: 'docSidebar',
             sidebarId: 'docs',
             position: 'left',
-            label: 'Documentation',
+            label: 'Docs',
           },
-          {to: '/docs/intro', label: 'Overview', position: 'left'},
           {
-            to: '/docs/reference/cli',
-            label: 'CLI Reference',
+            type: 'dropdown',
+            label: 'Learn',
             position: 'left',
+            items: [
+              {to: '/docs/concepts', label: 'Concepts'},
+              {to: '/docs/tutorials', label: 'Tutorials'},
+              {to: '/docs/reference/architecture', label: 'Architecture'},
+            ],
+          },
+          {to: '/docs/reference/cli', label: 'Reference', position: 'left'},
+          {to: '/docs/guides/troubleshooting', label: 'Help', position: 'left'},
+          {type: 'search', position: 'right'},
+          {
+            to: '/docs/reference/releases',
+            label: 'Releases',
+            position: 'right',
           },
           {
             href: `https://github.com/${orgName}/${repoName}`,
@@ -108,15 +153,30 @@ const config = {
         style: 'dark',
         links: [
           {
-            title: 'Docs',
+            title: 'Get started',
             items: [
               {label: 'Overview', to: '/docs/intro'},
-              {
-                label: 'Installation',
-                to: '/docs/getting-started/installation',
-              },
-              {label: 'CLI reference', to: '/docs/reference/cli'},
-              {label: 'FAQ', to: '/docs/reference/faq'},
+              {label: 'Installation', to: '/docs/getting-started/installation'},
+              {label: 'Authentication', to: '/docs/getting-started/authentication'},
+              {label: 'Quickstart', to: '/docs/getting-started/quickstart'},
+            ],
+          },
+          {
+            title: 'Learn',
+            items: [
+              {label: 'Concepts', to: '/docs/concepts'},
+              {label: 'Tutorials', to: '/docs/tutorials'},
+              {label: 'User guide', to: '/docs/guides/slash-commands'},
+              {label: 'Sandboxing', to: '/docs/guides/sandboxing'},
+            ],
+          },
+          {
+            title: 'Reference',
+            items: [
+              {label: 'CLI', to: '/docs/reference/cli'},
+              {label: 'Settings', to: '/docs/reference/settings'},
+              {label: 'Tools', to: '/docs/reference/tools'},
+              {label: 'Releases', to: '/docs/reference/releases'},
             ],
           },
           {
@@ -133,19 +193,6 @@ const config = {
               {
                 label: 'Contributing',
                 to: '/docs/contributing/development',
-              },
-            ],
-          },
-          {
-            title: 'More',
-            items: [
-              {
-                label: 'Releases',
-                href: `https://github.com/${orgName}/${repoName}/releases`,
-              },
-              {
-                label: 'npm package',
-                href: 'https://www.npmjs.com/package/m31a',
               },
               {
                 label: 'MIT License',

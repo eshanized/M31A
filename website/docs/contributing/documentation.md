@@ -14,14 +14,28 @@ The published site is a **Docusaurus 3** project in `website/`:
 
 ```text
 website/
-├── docs/              # Markdown documentation (this site's content)
-├── src/pages/         # Landing page
-├── src/css/           # Theme styles
+├── docs/
+│   ├── index.md       # /docs/ landing page
+│   ├── getting-started/
+│   ├── concepts/      # behavior and architecture deep dives
+│   ├── tutorials/     # hands-on walkthroughs
+│   ├── guides/
+│   ├── reference/
+│   └── contributing/
+├── src/
+│   ├── components/    # Icons, CopyCommand, DocCards
+│   ├── css/           # Full theme and landing-page styles
+│   └── pages/         # Landing page and custom 404
 ├── static/img/        # Logo, favicon, social card
 ├── docusaurus.config.js
 ├── sidebars.js
 └── package.json
 ```
+
+The visual system lives in `src/css/custom.css`: design tokens, navbar, content
+surfaces, landing-page sections, and responsive rules. Reusable React pieces
+are in `src/components/`; import them into MDX pages with
+`@site/src/components/<Name>` when you need cards or a copyable command.
 
 Preview locally:
 
