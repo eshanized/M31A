@@ -1,6 +1,6 @@
 # Makefile for m31a
 
-.PHONY: help install build build-sandbox build-all test lint format preflight clean start debug release run-npx create-alias
+.PHONY: help install build build-sandbox build-all test lint format preflight clean start debug release run-npx create-alias install-local uninstall-local
 
 help:
 	@echo "Makefile for m31a"
@@ -19,6 +19,8 @@ help:
 	@echo ""
 	@echo "  make run-npx          - Run the CLI using npx (for testing the published package)"
 	@echo "  make create-alias     - Create an 'm31a' alias for your shell"
+	@echo "  make install-local    - Build and install the CLI globally via npm link"
+	@echo "  make uninstall-local  - Remove the locally installed CLI"
 
 install:
 	npm install
@@ -57,3 +59,9 @@ run-npx:
 
 create-alias:
 	scripts/create_alias.sh
+
+install-local:
+	npm run build && npm config set prefix ~/.npm-global && export PATH=~/.npm-global/bin:$$PATH && npm link
+
+uninstall-local:
+	npm config set prefix ~/.npm-global && export PATH=~/.npm-global/bin:$$PATH && npm unlink m31a
