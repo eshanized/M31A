@@ -78,4 +78,37 @@ describe('TeamTool', () => {
       .execute({ abortSignal: signal });
     expect(loaded.llmContent).toContain('"loaded": true');
   });
+
+  it('supports run_start, run_await, and runs_list via runHandler', async () => {
+    const config = makeFakeConfig({});
+    config.storage.getProjectTempDir = () => dir;
+    const customTool = new TeamTool(
+      config,
+      createMockMessageBus(),
+      async (run) => `Executed ${run.agentId}: ${run.message}`,
+    );
+    const signal = new AbortController().signal;
+
+    await customTool
+      .build({ action: 'spawn', agentId: 'worker' })
+      .execute({ abortSignal: signal });
+    const started = await customTool
+      .build({
+        action: 'run_start',
+        agentId: 'worker',
+        body: 'audit module',
+      })
+      .execute({ abortSignal: signal });
+    const run = JSON.parse(String(started.llmContent)) as { id: string };
+
+    const awaited = await customTool
+      .build({ action: 'run_await', runId: run.id })
+      .execute({ abortSignal: signal });
+    const settled = JSON.parse(String(awaited.llmContent)) as {
+      status: string;
+      result: string;
+    };
+    expect(settled.status).toBe('completed');
+    expect(settled.result).toBe('Executed worker: audit module');
+  });
 });

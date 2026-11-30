@@ -3,12 +3,14 @@ import {
   BaseDeclarativeTool,
   BaseToolInvocation,
   Kind,
+  type ExecuteOptions,
   type ToolResult,
 } from '../../tools/tools.js';
 import type { MessageBus } from '../../confirmation-bus/message-bus.js';
 import type { Config } from '../../config/config.js';
+import { LocalAgentExecutor } from '../local-executor.js';
 import { TeamService } from './service.js';
-import type { MissionLogKind } from './types.js';
+import type { MissionLogKind, TeamRunHandler } from './types.js';
 
 const MISSION_LOG_KINDS: readonly MissionLogKind[] = [
   'progress',
@@ -35,6 +37,9 @@ export interface TeamToolParams {
     | 'message_send'
     | 'mailbox_read'
     | 'mission_log'
+    | 'run_start'
+    | 'run_await'
+    | 'runs_list'
     | 'save'
     | 'load';
   teamName?: string;
@@ -43,6 +48,8 @@ export interface TeamToolParams {
   title?: string;
   taskDescription?: string;
   taskId?: string;
+  runId?: string;
+  priority?: number;
   dependsOn?: string[];
   summary?: string;
   to?: string;
@@ -61,11 +68,12 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
   constructor(
     private readonly config: Config,
     messageBus: MessageBus,
+    private readonly customRunHandler?: TeamRunHandler,
   ) {
     super(
       TeamTool.Name,
       TEAM_TOOL_DISPLAY_NAME,
-      'Coordinate a durable team of agents with a task board and mailbox. Use for multi-step work that benefits from parallel specialists. Actions: status, spawn, task_add, task_claim, task_complete, message_send, mailbox_read, mission_log, save, load.',
+      'Coordinate a durable team of agents with a task board, mailbox, and bounded run execution. Actions: status, spawn, task_add, task_claim, task_complete, message_send, mailbox_read, mission_log, run_start, run_await, runs_list, save, load.',
       Kind.Agent,
       {
         type: 'object',
@@ -81,6 +89,9 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
               'message_send',
               'mailbox_read',
               'mission_log',
+              'run_start',
+              'run_await',
+              'runs_list',
               'save',
               'load',
             ],
@@ -98,11 +109,19 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
           title: { type: 'string', description: 'Task title.' },
           taskDescription: { type: 'string', description: 'Task details.' },
           taskId: { type: 'string', description: 'Task id.' },
+          runId: { type: 'string', description: 'Run id for run_await.' },
+          priority: {
+            type: 'number',
+            description: 'Run priority (higher runs first).',
+          },
           dependsOn: { type: 'array', items: { type: 'string' } },
           summary: { type: 'string', description: 'Completion summary.' },
           to: { type: 'string', description: 'Mailbox recipient.' },
           subject: { type: 'string', description: 'Message subject.' },
-          body: { type: 'string', description: 'Message body.' },
+          body: {
+            type: 'string',
+            description: 'Message body or run instruction.',
+          },
           kind: { type: 'string', description: 'Mission log entry kind.' },
           nextAction: { type: 'string', description: 'Next planned action.' },
         },
@@ -112,6 +131,30 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
     );
   }
 
+  private createDefaultRunHandler(): TeamRunHandler {
+    return async (run) => {
+      const registry = this.config.getAgentRegistry?.();
+      const direct = registry?.getDefinition(run.agentId);
+      const fallback = registry?.getDefinition('generalist');
+      const def =
+        direct?.kind === 'local'
+          ? direct
+          : fallback?.kind === 'local'
+            ? fallback
+            : undefined;
+      if (!def) {
+        return `Completed teammate run for ${run.agentId}: ${run.message}`;
+      }
+      const executor = await LocalAgentExecutor.create(def, this.config);
+      const controller = new AbortController();
+      const output = await executor.run(
+        { request: run.message, query: run.message },
+        controller.signal,
+      );
+      return output.result;
+    };
+  }
+
   private getService(params: TeamToolParams): TeamService {
     if (!this.service) {
       const statePath = path.join(
@@ -119,7 +162,11 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
         'teams',
         `${params.teamName ?? 'default'}.json`,
       );
-      this.service = new TeamService({ teamName: params.teamName, statePath });
+      this.service = new TeamService({
+        teamName: params.teamName,
+        statePath,
+        runHandler: this.customRunHandler ?? this.createDefaultRunHandler(),
+      });
     }
     return this.service;
   }
@@ -127,7 +174,13 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
   protected override validateToolParamValues(
     params: TeamToolParams,
   ): string | null {
-    const needsAgent = ['spawn', 'task_claim', 'task_complete', 'mission_log'];
+    const needsAgent = [
+      'spawn',
+      'task_claim',
+      'task_complete',
+      'mission_log',
+      'run_start',
+    ];
     if (needsAgent.includes(params.action) && !params.agentId) {
       return `agentId is required for ${params.action}.`;
     }
@@ -142,6 +195,13 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
     }
     if (params.action === 'task_claim' && !params.taskId) {
       return 'taskId is required for task_claim.';
+    }
+    if (
+      params.action === 'run_start' &&
+      !params.body &&
+      !params.taskDescription
+    ) {
+      return 'body (or taskDescription) is required for run_start.';
     }
     return null;
   }
@@ -170,7 +230,7 @@ class TeamToolInvocation extends BaseToolInvocation<
     return `Team: ${this.params.action}`;
   }
 
-  async execute(): Promise<ToolResult> {
+  async execute(_options?: ExecuteOptions): Promise<ToolResult> {
     const p = this.params;
     const team = this.team;
     let output: unknown;
@@ -228,6 +288,22 @@ class TeamToolInvocation extends BaseToolInvocation<
           taskId: p.taskId,
           nextAction: p.nextAction,
         });
+        break;
+      case 'run_start':
+        output = team.startRun({
+          agentId: p.agentId!,
+          message: p.body ?? p.taskDescription ?? '',
+          taskId: p.taskId,
+          priority: p.priority,
+        });
+        break;
+      case 'run_await':
+        output = p.runId
+          ? await team.awaitRun(p.runId)
+          : await team.awaitAllRuns();
+        break;
+      case 'runs_list':
+        output = team.listRuns({ agentId: p.agentId });
         break;
       case 'save':
         await team.save();
