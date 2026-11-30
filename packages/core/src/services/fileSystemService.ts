@@ -24,6 +24,13 @@ export interface FileSystemService {
    * @param content - The content to write
    */
   writeTextFile(filePath: string, content: string): Promise<void>;
+
+  /**
+   * Delete a file if supported by the filesystem backend.
+   *
+   * @param filePath - The path to the file to delete
+   */
+  deleteFile?(filePath: string): Promise<void>;
 }
 
 /** Rename retries, for transient Windows lock errors. */
@@ -35,6 +42,10 @@ const RENAME_MAX_RETRIES = 5;
 export class StandardFileSystemService implements FileSystemService {
   async readTextFile(filePath: string): Promise<string> {
     return fs.readFile(filePath, 'utf-8');
+  }
+
+  async deleteFile(filePath: string): Promise<void> {
+    await fs.unlink(filePath);
   }
 
   /**

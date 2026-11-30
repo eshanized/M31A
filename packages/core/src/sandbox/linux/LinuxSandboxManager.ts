@@ -46,20 +46,24 @@ function getSeccompBpfPath(): string {
 
   const arch = os.arch();
   let AUDIT_ARCH: number;
-  let SYS_ptrace: number;
+  let blockedSyscalls: number[];
 
   if (arch === 'x64') {
     AUDIT_ARCH = 0xc000003e; // AUDIT_ARCH_X86_64
-    SYS_ptrace = 101;
+    // ptrace (101), kexec_load (246), keyctl (250), perf_event_open (298),
+    // bpf (321), userfaultfd (323), io_uring_setup (425)
+    blockedSyscalls = [101, 246, 250, 298, 321, 323, 425];
   } else if (arch === 'arm64') {
     AUDIT_ARCH = 0xc00000b7; // AUDIT_ARCH_AARCH64
-    SYS_ptrace = 117;
+    // ptrace (117), kexec_load (104), keyctl (219), perf_event_open (241),
+    // bpf (280), userfaultfd (282), io_uring_setup (425)
+    blockedSyscalls = [117, 104, 219, 241, 280, 282, 425];
   } else if (arch === 'arm') {
     AUDIT_ARCH = 0x40000028; // AUDIT_ARCH_ARM
-    SYS_ptrace = 26;
+    blockedSyscalls = [26];
   } else if (arch === 'ia32') {
     AUDIT_ARCH = 0x40000003; // AUDIT_ARCH_I386
-    SYS_ptrace = 26;
+    blockedSyscalls = [26];
   } else {
     throw new Error(`Unsupported architecture for seccomp filter: ${arch}`);
   }
@@ -69,17 +73,32 @@ function getSeccompBpfPath(): string {
   const SECCOMP_RET_ERRNO = 0x00050000;
   const SECCOMP_RET_ALLOW = 0x7fff0000;
 
-  const instructions = [
+  // Classic BPF: validate arch, load syscall nr, jump to ERRNO on any blocked syscall, else ALLOW.
+  const instructions: Array<{
+    code: number;
+    jt: number;
+    jf: number;
+    k: number;
+  }> = [
     { code: 0x20, jt: 0, jf: 0, k: 4 }, // Load arch
-    { code: 0x15, jt: 1, jf: 0, k: AUDIT_ARCH }, // Jump to kill if arch != native arch
-    { code: 0x06, jt: 0, jf: 0, k: SECCOMP_RET_KILL_PROCESS }, // Kill
-
-    { code: 0x20, jt: 0, jf: 0, k: 0 }, // Load nr
-    { code: 0x15, jt: 0, jf: 1, k: SYS_ptrace }, // If ptrace, jump to ERRNO
-    { code: 0x06, jt: 0, jf: 0, k: SECCOMP_RET_ERRNO | EPERM }, // ERRNO
-
-    { code: 0x06, jt: 0, jf: 0, k: SECCOMP_RET_ALLOW }, // Allow
+    { code: 0x15, jt: 1, jf: 0, k: AUDIT_ARCH }, // Jump past KILL if arch matches
+    { code: 0x06, jt: 0, jf: 0, k: SECCOMP_RET_KILL_PROCESS }, // Kill wrong arch
+    { code: 0x20, jt: 0, jf: 0, k: 0 }, // Load syscall nr
   ];
+
+  // After checking all syscalls: instruction `allowIdx` = ALLOW, `denyIdx` = ERRNO|EPERM.
+  const n = blockedSyscalls.length;
+  for (let i = 0; i < n; i++) {
+    const jumpToDeny = n - i; // skips remaining checks + ALLOW
+    instructions.push({
+      code: 0x15,
+      jt: jumpToDeny,
+      jf: 0,
+      k: blockedSyscalls[i],
+    });
+  }
+  instructions.push({ code: 0x06, jt: 0, jf: 0, k: SECCOMP_RET_ALLOW });
+  instructions.push({ code: 0x06, jt: 0, jf: 0, k: SECCOMP_RET_ERRNO | EPERM });
 
   const buf = Buffer.alloc(8 * instructions.length);
   for (let i = 0; i < instructions.length; i++) {
@@ -291,6 +310,40 @@ export class LinuxSandboxManager implements SandboxManager {
       req,
       mergedAdditional,
     );
+
+    // Protect sensitive credential paths under $HOME unless explicitly allowed
+    // or if the workspace itself lives inside one of them.
+    const userHome = os.homedir();
+    const sensitiveHomeRelative = [
+      '.ssh',
+      '.aws',
+      '.gnupg',
+      '.kube',
+      '.netrc',
+      join('.docker', 'config.json'),
+    ];
+    const explicitAllows = new Set([
+      resolvedPaths.workspace.original,
+      resolvedPaths.workspace.resolved,
+      ...resolvedPaths.policyAllowed,
+      ...resolvedPaths.policyRead,
+      ...resolvedPaths.policyWrite,
+      ...resolvedPaths.globalIncludes,
+    ]);
+    for (const rel of sensitiveHomeRelative) {
+      const candidate = join(userHome, rel);
+      const isAllowed =
+        explicitAllows.has(candidate) ||
+        resolvedPaths.workspace.original.startsWith(`${candidate}/`) ||
+        resolvedPaths.workspace.resolved.startsWith(`${candidate}/`);
+      if (
+        !isAllowed &&
+        fs.existsSync(candidate) &&
+        !resolvedPaths.forbidden.includes(candidate)
+      ) {
+        resolvedPaths.forbidden.push(candidate);
+      }
+    }
 
     this.ensureGovernanceFilesExist(resolvedPaths.workspace.resolved);
 

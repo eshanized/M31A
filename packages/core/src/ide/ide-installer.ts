@@ -333,6 +333,22 @@ export function getIdeInstaller(
         'VS Code marketplace / Open VSX registry',
         platform,
       );
+    case IDE_DEFINITIONS.cursor.name:
+      return new CliExtensionInstaller(
+        ide,
+        'cursor',
+        'https://docs.cursor.com/configuration/shell',
+        'Cursor / Open VSX marketplace',
+        platform,
+      );
+    case IDE_DEFINITIONS.trae.name:
+      return new CliExtensionInstaller(
+        ide,
+        'trae',
+        'https://docs.trae.ai/',
+        'Trae / Open VSX marketplace',
+        platform,
+      );
     case IDE_DEFINITIONS.antigravity.name:
       return new AntigravityInstaller(ide, platform);
     default:

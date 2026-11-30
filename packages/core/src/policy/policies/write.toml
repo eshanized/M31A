@@ -82,6 +82,27 @@ name = "allowed-path"
 required_context = ["environment"]
 
 [[rule]]
+toolName = "apply_patch"
+decision = "ask_user"
+priority = 10
+interactive = true
+
+[[rule]]
+toolName = "apply_patch"
+decision = "allow"
+priority = 15
+modes = ["autoEdit"]
+
+[[safety_checker]]
+toolName = "apply_patch"
+priority = 15
+modes = ["autoEdit"]
+[safety_checker.checker]
+type = "in-process"
+name = "allowed-path"
+required_context = ["environment"]
+
+[[rule]]
 toolName = "web_fetch"
 decision = "allow"
 priority = 15
@@ -100,6 +121,7 @@ toolName = [
   "replace",
   "run_shell_command",
   "write_file",
+  "apply_patch",
   "activate_skill",
   "web_fetch"
 ]

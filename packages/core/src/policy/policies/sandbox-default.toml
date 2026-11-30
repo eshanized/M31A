@@ -18,9 +18,9 @@ allowOverrides = true
 
 [commands]
 
-[[rules]]
-name = "Deny gha-creds"
+[[rule]]
 toolName = "*"
 argsPattern = ".*gha-creds-.*\\.json.*"
 decision = "deny"
+priority = 999
 denyMessage = "Access to GitHub Actions credentials file is denied."

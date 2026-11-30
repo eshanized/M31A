@@ -342,4 +342,20 @@ describe('Telemetry SDK', () => {
       expect(callbacks[119]).toHaveBeenCalled();
     });
   });
+
+  it('registers SIGTERM/SIGINT listeners once and cleans them up on shutdown', async () => {
+    const beforeSigterm = process.listenerCount('SIGTERM');
+    const beforeSigint = process.listenerCount('SIGINT');
+
+    await initializeTelemetry(mockConfig);
+    await initializeTelemetry(mockConfig);
+
+    expect(process.listenerCount('SIGTERM')).toBe(beforeSigterm + 1);
+    expect(process.listenerCount('SIGINT')).toBe(beforeSigint + 1);
+
+    await shutdownTelemetry(mockConfig);
+
+    expect(process.listenerCount('SIGTERM')).toBe(beforeSigterm);
+    expect(process.listenerCount('SIGINT')).toBe(beforeSigint);
+  });
 });

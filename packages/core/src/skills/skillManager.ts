@@ -204,4 +204,22 @@ export class SkillManager {
   isSkillActive(name: string): boolean {
     return this.activeSkillNames.has(name);
   }
+
+  /**
+   * Returns a sorted snapshot of active skill names for persistence.
+   */
+  getActiveSkillNames(): string[] {
+    return Array.from(this.activeSkillNames).sort();
+  }
+
+  /**
+   * Restores previously active skill names (e.g., on session resume).
+   */
+  restoreActiveSkills(names: readonly string[]): void {
+    for (const name of names) {
+      if (this.getSkill(name)) {
+        this.activeSkillNames.add(name);
+      }
+    }
+  }
 }

@@ -39,6 +39,7 @@ import {
   FileSpanExporter,
 } from './file-exporters.js';
 import { debugLogger } from '../utils/debugLogger.js';
+import { getVersion } from '../utils/version.js';
 import { startGlobalMemoryMonitoring } from './memory-monitor.js';
 import { startGlobalEventLoopMonitoring } from './event-loop-monitor.js';
 import { coreEvents, CoreEvent } from '../utils/events.js';
@@ -87,6 +88,8 @@ let keychainAvailabilityListener:
 let tokenStorageTypeListener:
   | ((event: TokenStorageInitializationEvent) => void)
   | undefined = undefined;
+let sigtermHandler: (() => void) | undefined = undefined;
+let sigintHandler: (() => void) | undefined = undefined;
 const MAX_TELEMETRY_BUFFER_SIZE = 100;
 const telemetryBuffer: Array<() => void | Promise<void>> = [];
 
@@ -172,9 +175,10 @@ export async function initializeTelemetry(config: Config): Promise<void> {
     return;
   }
 
+  const serviceVersion = await getVersion();
   const resource = resourceFromAttributes({
     [SemanticResourceAttributes.SERVICE_NAME]: SERVICE_NAME,
-    [SemanticResourceAttributes.SERVICE_VERSION]: process.version,
+    [SemanticResourceAttributes.SERVICE_VERSION]: serviceVersion,
     'session.id': config.getSessionId(),
   });
 
@@ -339,14 +343,20 @@ export async function initializeTelemetry(config: Config): Promise<void> {
   // Note: We don't use process.on('exit') here because that callback is synchronous
   // and won't wait for the async shutdownTelemetry() to complete.
   // Instead, telemetry shutdown is handled in runExitCleanup() in cleanup.ts
-  process.on('SIGTERM', () => {
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises
-    shutdownTelemetry(config);
-  });
-  process.on('SIGINT', () => {
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises
-    shutdownTelemetry(config);
-  });
+  if (!sigtermHandler) {
+    sigtermHandler = () => {
+      // eslint-disable-next-line @typescript-eslint/no-floating-promises
+      shutdownTelemetry(config);
+    };
+    process.on('SIGTERM', sigtermHandler);
+  }
+  if (!sigintHandler) {
+    sigintHandler = () => {
+      // eslint-disable-next-line @typescript-eslint/no-floating-promises
+      shutdownTelemetry(config);
+    };
+    process.on('SIGINT', sigintHandler);
+  }
 }
 
 /**
@@ -411,6 +421,14 @@ export async function shutdownTelemetry(
         tokenStorageTypeListener,
       );
       tokenStorageTypeListener = undefined;
+    }
+    if (sigtermHandler) {
+      process.off('SIGTERM', sigtermHandler);
+      sigtermHandler = undefined;
+    }
+    if (sigintHandler) {
+      process.off('SIGINT', sigintHandler);
+      sigintHandler = undefined;
     }
   }
 }

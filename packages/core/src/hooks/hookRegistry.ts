@@ -292,10 +292,7 @@ please review the project settings (.m31a/settings.json) and remove them.`;
     eventName: HookEventName,
     source: ConfigSource,
   ): boolean {
-    if (
-      !config.type ||
-      !['command', 'plugin', 'runtime'].includes(config.type)
-    ) {
+    if (!config.type || !['command', 'runtime'].includes(config.type)) {
       debugLogger.warn(
         `Invalid hook ${eventName} from ${source} type: ${config.type}`,
       );

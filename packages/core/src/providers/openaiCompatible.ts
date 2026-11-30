@@ -11,6 +11,10 @@
 
 import type { ContentGenerator } from '../core/contentGenerator.js';
 import { NvidiaNimContentGenerator } from '../core/nvidiaNimContentGenerator.js';
+import {
+  AnthropicContentGenerator,
+  OpenAIResponsesContentGenerator,
+} from './protocolGenerators.js';
 import type { OpenAICompatibleProviderConfig } from './types.js';
 
 export interface OpenAICompatibleGeneratorOptions
@@ -23,6 +27,26 @@ export interface OpenAICompatibleGeneratorOptions
 export function createOpenAICompatibleContentGenerator(
   options: OpenAICompatibleGeneratorOptions,
 ): ContentGenerator {
+  if (options.protocol === 'anthropic') {
+    return new AnthropicContentGenerator({
+      apiKey: options.apiKey,
+      baseUrl: options.baseUrl,
+      model: options.model,
+      headers: options.headers,
+      proxy: options.proxy,
+      fetchImpl: options.fetchImpl,
+    });
+  }
+  if (options.protocol === 'openai-responses') {
+    return new OpenAIResponsesContentGenerator({
+      apiKey: options.apiKey,
+      baseUrl: options.baseUrl,
+      model: options.model,
+      headers: options.headers,
+      proxy: options.proxy,
+      fetchImpl: options.fetchImpl,
+    });
+  }
   return new NvidiaNimContentGenerator({
     apiKey: options.apiKey,
     baseUrl: options.baseUrl,

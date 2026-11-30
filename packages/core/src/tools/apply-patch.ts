@@ -777,7 +777,12 @@ class ApplyPatchToolInvocation extends BaseToolInvocation<
         try {
           for (const op of ops) {
             if (op.type === 'delete') {
-              await fsPromises.unlink(op.sourcePath);
+              const fsService = this.config.getFileSystemService();
+              if (fsService.deleteFile) {
+                await fsService.deleteFile(op.sourcePath);
+              } else {
+                await fsPromises.unlink(op.sourcePath);
+              }
               if (isBuildFile(op.sourcePath)) {
                 recordModifiedBuildFile(op.sourcePath, this.config);
               }
@@ -812,7 +817,12 @@ class ApplyPatchToolInvocation extends BaseToolInvocation<
 
             if (op.type === 'update' && op.sourcePath !== op.targetPath) {
               try {
-                await fsPromises.unlink(op.sourcePath);
+                const fsService = this.config.getFileSystemService();
+                if (fsService.deleteFile) {
+                  await fsService.deleteFile(op.sourcePath);
+                } else {
+                  await fsPromises.unlink(op.sourcePath);
+                }
               } catch {
                 // Source already removed
               }

@@ -20,6 +20,7 @@ import type { Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import {
   ListResourcesResultSchema,
   ListRootsRequestSchema,
+  LoggingMessageNotificationSchema,
   ReadResourceResultSchema,
   ResourceListChangedNotificationSchema,
   ToolListChangedNotificationSchema,
@@ -298,7 +299,9 @@ export class McpClient implements McpProgressReporter {
     const client = this.client;
     this.client = undefined;
     if (this.transport) {
-      await this.transport.close();
+      const transport = this.transport;
+      this.transport = undefined;
+      await transport.close();
     }
     if (client) {
       await client.close();
@@ -486,6 +489,41 @@ export class McpClient implements McpProgressReporter {
         }
       },
     );
+
+    if (capabilities?.logging) {
+      this.client.setNotificationHandler(
+        LoggingMessageNotificationSchema,
+        (notification) => {
+          const { level, logger: loggerName, data } = notification.params;
+          const summary =
+            typeof data === 'string' ? data : JSON.stringify(data);
+          const prefix = loggerName ? `[${loggerName}] ` : '';
+          const msg = `MCP server '${this.serverName}' (${level}): ${prefix}${summary}`;
+          if (
+            level === 'error' ||
+            level === 'critical' ||
+            level === 'alert' ||
+            level === 'emergency'
+          ) {
+            this.cliConfig.emitMcpDiagnostic(
+              'error',
+              msg,
+              undefined,
+              this.serverName,
+            );
+          } else if (level === 'warning') {
+            this.cliConfig.emitMcpDiagnostic(
+              'warning',
+              msg,
+              undefined,
+              this.serverName,
+            );
+          } else {
+            debugLogger.debug(msg);
+          }
+        },
+      );
+    }
   }
 
   /**
@@ -1806,18 +1844,32 @@ async function getStoredOAuthToken(
 function createSSETransportWithAuth(
   config: MCPServerConfig,
   accessToken?: string | null,
-): SSEClientTransport {
-  const headers = {
-    ...config.headers,
-    ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-  };
+  cliConfig?: McpContext,
+): Transport {
+  const authHeaders: Record<string, string> = accessToken
+    ? { Authorization: `Bearer ${accessToken}` }
+    : {};
 
   const options: SSEClientTransportOptions = {};
-  if (Object.keys(headers).length > 0) {
-    options.requestInit = { headers };
+  if (cliConfig) {
+    options.requestInit = createTransportRequestInit(
+      config,
+      authHeaders,
+      cliConfig.sanitizationConfig,
+    );
+  } else {
+    const headers = {
+      ...config.headers,
+      ...authHeaders,
+    };
+    if (Object.keys(headers).length > 0) {
+      options.requestInit = { headers };
+    }
   }
 
-  return new SSEClientTransport(new URL(config.url!), options);
+  return new McpComplianceTransport(
+    new SSEClientTransport(new URL(config.url!), options),
+  );
 }
 
 /**
@@ -1831,8 +1883,9 @@ async function connectWithSSETransport(
   client: Client,
   config: MCPServerConfig,
   accessToken?: string | null,
+  cliConfig?: McpContext,
 ): Promise<void> {
-  const transport = createSSETransportWithAuth(config, accessToken);
+  const transport = createSSETransportWithAuth(config, accessToken, cliConfig);
   await client.connect(transport, {
     timeout: config.timeout ?? MCP_DEFAULT_TIMEOUT_MSEC,
   });
@@ -1887,7 +1940,7 @@ async function retryWithOAuth(
     debugLogger.log(
       `Retrying SSE connection to '${serverName}' with OAuth token...`,
     );
-    await connectWithSSETransport(client, config, accessToken);
+    await connectWithSSETransport(client, config, accessToken, cliConfig);
     debugLogger.log(
       `Successfully connected to '${serverName}' using SSE with OAuth.`,
     );
@@ -1927,7 +1980,7 @@ async function retryWithOAuth(
       !config.httpUrl
     ) {
       debugLogger.log(`HTTP with OAuth returned 404, trying SSE with OAuth...`);
-      await connectWithSSETransport(client, config, accessToken);
+      await connectWithSSETransport(client, config, accessToken, cliConfig);
       debugLogger.log(
         `Successfully connected to '${serverName}' using SSE with OAuth.`,
       );
@@ -2086,6 +2139,7 @@ export async function connectToMcpServer(
           mcpClient,
           mcpServerConfig,
           await getStoredOAuthToken(mcpServerName, mcpServerConfig.oauth),
+          cliConfig,
         );
 
         debugLogger.log(

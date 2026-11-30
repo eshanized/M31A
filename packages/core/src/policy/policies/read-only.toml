@@ -33,6 +33,8 @@ toolName = [
   "grep_search",
   "list_directory",
   "read_file",
+  "git_status",
+  "git_diff",
   "google_web_search",
   "codebase_investigator",
   "cli_help",

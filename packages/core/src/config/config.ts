@@ -55,9 +55,11 @@ import { AgentTool } from '../agents/agent-tool.js';
 import { ExitPlanModeTool } from '../tools/exit-plan-mode.js';
 import { EnterPlanModeTool } from '../tools/enter-plan-mode.js';
 import {
+  KillBackgroundProcessTool,
   ListBackgroundProcessesTool,
   ReadBackgroundOutputTool,
 } from '../tools/shellBackgroundTools.js';
+import { GitDiffTool, GitStatusTool } from '../tools/gitTools.js';
 import { M31aClient } from '../core/client.js';
 import { BaseLlmClient } from '../core/baseLlmClient.js';
 import type { HookDefinition, HookEventName } from '../hooks/types.js';
@@ -3713,6 +3715,17 @@ export class Config implements McpContext, AgentLoopContext {
       registry.registerTool(
         new ReadBackgroundOutputTool(this, this.messageBus),
       ),
+    );
+    maybeRegister(KillBackgroundProcessTool, () =>
+      registry.registerTool(
+        new KillBackgroundProcessTool(this, this.messageBus),
+      ),
+    );
+    maybeRegister(GitStatusTool, () =>
+      registry.registerTool(new GitStatusTool(this, this.messageBus)),
+    );
+    maybeRegister(GitDiffTool, () =>
+      registry.registerTool(new GitDiffTool(this, this.messageBus)),
     );
     maybeRegister(WebSearchTool, () =>
       registry.registerTool(new WebSearchTool(this, this.messageBus)),
