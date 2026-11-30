@@ -293,3 +293,103 @@ export class ReadBackgroundOutputTool extends BaseDeclarativeTool<
     );
   }
 }
+
+// --- kill_background_process ---
+
+interface KillBackgroundProcessParams {
+  pid: number;
+}
+
+class KillBackgroundProcessInvocation extends BaseToolInvocation<
+  KillBackgroundProcessParams,
+  ToolResult
+> {
+  constructor(
+    private readonly context: AgentLoopContext,
+    params: KillBackgroundProcessParams,
+    messageBus: MessageBus,
+    toolName?: string,
+    toolDisplayName?: string,
+  ) {
+    super(params, messageBus, toolName, toolDisplayName);
+  }
+
+  getDescription(): string {
+    return `Terminating background process PID ${this.params.pid}`;
+  }
+
+  async execute({ abortSignal: _signal }: ExecuteOptions): Promise<ToolResult> {
+    const pid = this.params.pid;
+    const sessionProcesses = ShellExecutionService.listBackgroundProcesses(
+      this.context.config.getSessionId(),
+    );
+    const procInfo = sessionProcesses.find((p) => p.pid === pid);
+
+    if (!procInfo) {
+      return {
+        llmContent: `Access denied or process not found: PID ${pid} does not belong to this session.`,
+        returnDisplay: `Process PID ${pid} not found in current session.`,
+        error: {
+          message: `Access denied or process not found: PID ${pid}`,
+          type: ToolErrorType.EXECUTION_FAILED,
+        },
+      };
+    }
+
+    if (procInfo.status !== 'running') {
+      return {
+        llmContent: `Process PID ${pid} is already ${procInfo.status}.`,
+        returnDisplay: `Process PID ${pid} is already ${procInfo.status}.`,
+      };
+    }
+
+    await ShellExecutionService.kill(pid);
+    return {
+      llmContent: `Terminated background process PID ${pid} (${procInfo.command}).`,
+      returnDisplay: `Terminated PID ${pid}.`,
+    };
+  }
+}
+
+export class KillBackgroundProcessTool extends BaseDeclarativeTool<
+  KillBackgroundProcessParams,
+  ToolResult
+> {
+  static readonly Name = 'kill_background_process';
+
+  constructor(
+    private readonly context: AgentLoopContext,
+    messageBus: MessageBus,
+  ) {
+    super(
+      KillBackgroundProcessTool.Name,
+      'Kill Background Process',
+      'Terminates an active background shell process started in the current session.',
+      Kind.Execute,
+      {
+        type: 'object',
+        properties: {
+          pid: {
+            type: 'integer',
+            description:
+              'The process ID (PID) of the background process to stop.',
+          },
+        },
+        required: ['pid'],
+      },
+      messageBus,
+    );
+  }
+
+  protected createInvocation(
+    params: KillBackgroundProcessParams,
+    messageBus: MessageBus,
+  ) {
+    return new KillBackgroundProcessInvocation(
+      this.context,
+      params,
+      messageBus,
+      this.name,
+    );
+  }
+}

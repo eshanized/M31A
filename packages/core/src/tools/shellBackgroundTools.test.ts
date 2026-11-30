@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { ShellExecutionService } from '../services/shellExecutionService.js';
 import { ExecutionLifecycleService } from '../services/executionLifecycleService.js';
 import {
+  KillBackgroundProcessTool,
   ListBackgroundProcessesTool,
   ReadBackgroundOutputTool,
 } from './shellBackgroundTools.js';
@@ -328,5 +329,45 @@ describe('Background Tools', () => {
     expect(result.llmContent).not.toContain('line1');
 
     fs.unlinkSync(logPath);
+  });
+
+  it('kill_background_process should deny other-session PIDs and terminate active session PIDs', async () => {
+    const mockContext = {
+      config: { getSessionId: () => 'default' },
+    } as unknown as AgentLoopContext;
+    const killTool = new KillBackgroundProcessTool(mockContext, bus);
+
+    const deniedInv = killTool.build({ pid: 44444 });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (deniedInv as any).context = mockContext;
+    const deniedRes = await deniedInv.execute({
+      abortSignal: new AbortController().signal,
+    });
+    expect(deniedRes.error).toBeDefined();
+
+    const pid = 44445;
+    const history = new Map();
+    history.set(pid, {
+      command: 'sleep 60',
+      status: 'running',
+      startTime: Date.now(),
+    });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (ShellExecutionService as any).backgroundProcessHistory.set(
+      'default',
+      history,
+    );
+    const killSpy = vi
+      .spyOn(ShellExecutionService, 'kill')
+      .mockResolvedValue(undefined);
+
+    const okInv = killTool.build({ pid });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (okInv as any).context = mockContext;
+    const okRes = await okInv.execute({
+      abortSignal: new AbortController().signal,
+    });
+    expect(okRes.error).toBeUndefined();
+    expect(killSpy).toHaveBeenCalledWith(pid);
   });
 });
