@@ -100,4 +100,16 @@ if (existsSync(extensionExamplesSrc)) {
   console.log('Copied extension examples to bundle/examples/');
 }
 
+// 7. Copy VS Code Companion VSIX if built
+const vsixSrc = join(
+  root,
+  'packages/vscode-ide-companion/m31a-vscode-ide-companion.vsix',
+);
+const vsixDestDir = join(bundleDir, 'vscode-ide-companion');
+if (existsSync(vsixSrc)) {
+  mkdirSync(vsixDestDir, { recursive: true });
+  copyFileSync(vsixSrc, join(vsixDestDir, 'm31a-vscode-ide-companion.vsix'));
+  console.log('Copied VS Code companion VSIX to bundle/vscode-ide-companion/');
+}
+
 console.log('Assets copied to bundle/');

@@ -489,4 +489,32 @@ describe('AntigravityInstaller', () => {
     expect(result.message).toContain('Antigravity CLI not found');
     expect(result.message).toContain('agy, antigravity');
   });
+
+  it('prefers a local VSIX package when available', async () => {
+    vi.stubEnv(
+      'M31A_VSCODE_COMPANION_VSIX',
+      '/opt/m31a/m31a-vscode-ide-companion.vsix',
+    );
+    vi.spyOn(fs, 'statSync').mockImplementation(
+      (targetPath) =>
+        ({
+          isFile: () =>
+            String(targetPath) === '/opt/m31a/m31a-vscode-ide-companion.vsix',
+        }) as fs.Stats,
+    );
+    vi.spyOn(child_process, 'execSync').mockImplementation(() => '');
+    const installer = getIdeInstaller(IDE_DEFINITIONS.vscode, 'linux')!;
+
+    const result = await installer.install();
+    expect(result.success).toBe(true);
+    expect(child_process.spawnSync).toHaveBeenCalledWith(
+      'code',
+      [
+        '--install-extension',
+        '/opt/m31a/m31a-vscode-ide-companion.vsix',
+        '--force',
+      ],
+      { stdio: 'pipe', shell: false },
+    );
+  });
 });

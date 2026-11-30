@@ -1,0 +1,78 @@
+{
+  "name": "vscode-ide-companion",
+  "displayName": "M31A Companion",
+  "description": "VS Code companion extension for M31A CLI providing workspace context and inline diff reviews.",
+  "version": "0.2.0",
+  "publisher": "m31a",
+  "author": {
+    "name": "Eshan Roy"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/eshanized/M31A.git"
+  },
+  "type": "module",
+  "engines": {
+    "vscode": "^1.85.0",
+    "node": ">=20.0.0"
+  },
+  "categories": [
+    "AI",
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.cjs",
+  "contributes": {
+    "commands": [
+      {
+        "command": "m31a.runInTerminal",
+        "title": "Run M31A in Terminal",
+        "category": "M31A"
+      },
+      {
+        "command": "m31a.showStatus",
+        "title": "Show Companion Status",
+        "category": "M31A"
+      },
+      {
+        "command": "m31a.diff.accept",
+        "title": "Accept Diff Changes",
+        "category": "M31A",
+        "icon": "$(check)"
+      },
+      {
+        "command": "m31a.diff.cancel",
+        "title": "Reject Diff Changes",
+        "category": "M31A",
+        "icon": "$(close)"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "m31a.diff.accept",
+          "when": "resourceScheme == m31a-diff",
+          "group": "navigation"
+        },
+        {
+          "command": "m31a.diff.cancel",
+          "when": "resourceScheme == m31a-diff",
+          "group": "navigation"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.js && node scripts/package-vsix.js",
+    "build:dev": "node esbuild.js",
+    "package": "node scripts/package-vsix.js",
+    "lint": "eslint . --ext .ts",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "test:ci": "vitest run",
+    "typecheck": "tsc --noEmit"
+  }
+}

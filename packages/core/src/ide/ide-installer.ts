@@ -2,10 +2,60 @@ import * as child_process from 'node:child_process';
 import * as process from 'node:process';
 import * as path from 'node:path';
 import * as fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { IDE_DEFINITIONS, type IdeInfo } from './detect-ide.js';
 import { M31A_COMPANION_EXTENSION_NAME } from './constants.js';
 import { homedir } from '../utils/paths.js';
 import { quoteCmdArg } from '../utils/editor.js';
+
+const VSIX_FILENAME = 'm31a-vscode-ide-companion.vsix';
+const MARKETPLACE_EXTENSION_ID = 'm31a.vscode-ide-companion';
+
+function isExistingFile(filePath: string): boolean {
+  try {
+    return fs.statSync(filePath)?.isFile() === true;
+  } catch {
+    return false;
+  }
+}
+
+export function findLocalCompanionVsixPath(): string | null {
+  const envOverride = process.env['M31A_VSCODE_COMPANION_VSIX'];
+  if (envOverride && isExistingFile(envOverride)) {
+    return envOverride;
+  }
+
+  const currentDir = path.dirname(fileURLToPath(import.meta.url));
+  const candidates = [
+    path.resolve(currentDir, 'vscode-ide-companion', VSIX_FILENAME),
+    path.resolve(currentDir, '..', 'vscode-ide-companion', VSIX_FILENAME),
+    path.resolve(currentDir, '../../../vscode-ide-companion', VSIX_FILENAME),
+    path.resolve(currentDir, '../../../../vscode-ide-companion', VSIX_FILENAME),
+    path.resolve(
+      process.cwd(),
+      'bundle',
+      'vscode-ide-companion',
+      VSIX_FILENAME,
+    ),
+    path.resolve(
+      process.cwd(),
+      'packages',
+      'vscode-ide-companion',
+      VSIX_FILENAME,
+    ),
+  ];
+
+  for (const candidate of candidates) {
+    if (isExistingFile(candidate)) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+function getExtensionInstallTarget(): string {
+  return findLocalCompanionVsixPath() ?? MARKETPLACE_EXTENSION_ID;
+}
 
 export interface IdeInstaller {
   install(): Promise<InstallResult>;
@@ -166,9 +216,10 @@ class CliExtensionInstaller implements IdeInstaller {
     try {
       const executable =
         this.platform === 'win32' ? quoteCmdArg(commandPath) : commandPath;
+      const extensionTarget = getExtensionInstallTarget();
       const result = child_process.spawnSync(
         executable,
-        ['--install-extension', 'm31a.vscode-ide-companion', '--force'],
+        ['--install-extension', extensionTarget, '--force'],
         { stdio: 'pipe', shell: this.platform === 'win32' },
       );
 
@@ -234,9 +285,10 @@ class AntigravityInstaller implements IdeInstaller {
     try {
       const executable =
         this.platform === 'win32' ? quoteCmdArg(commandPath) : commandPath;
+      const extensionTarget = getExtensionInstallTarget();
       const result = child_process.spawnSync(
         executable,
-        ['--install-extension', 'm31a.vscode-ide-companion', '--force'],
+        ['--install-extension', extensionTarget, '--force'],
         { stdio: 'pipe', shell: this.platform === 'win32' },
       );
 
