@@ -1,0 +1,96 @@
+---
+id: architecture
+title: Architecture
+sidebar_label: Architecture
+description: M31A workspace packages, runtime flow, build pipeline, and on-disk layout.
+---
+
+M31A is a TypeScript monorepo using npm workspaces. It builds to JavaScript,
+bundles into a single CLI entry point, and can also be packaged as a
+single-executable application (SEA).
+
+## Workspace packages
+
+| Package | Directory | Responsibility |
+| --- | --- | --- |
+| `@m31a/cli` | `packages/cli` | Ink/React terminal UI, yargs CLI, slash commands, ACP, hub, schedules, connectors, extensions. |
+| `@m31a/core` | `packages/core` | Agent loop, NIM client, prompt construction, tools, policies, hooks, skills, services, sandbox helpers. |
+| `@m31a/genai` | `packages/genai` | Structural request and response types bridged to NVIDIA NIM. |
+| `@m31a/devtools` | `packages/devtools` | Integrated developer tools inspector. |
+| `@m31a/test-utils` | `packages/test-utils` | Shared test utilities and harness. |
+| `vscode-ide-companion` | `packages/vscode-ide-companion` | VS Code companion extension. |
+
+ESLint enforces import boundaries between packages; use package imports rather
+than relative paths across workspaces.
+
+## Runtime flow
+
+1. **Entry point** — `packages/cli/src/m31a.tsx` (built to `dist/index.js`;
+   published as `bundle/m31a.js`).
+2. **Argument parsing** — `parseArguments()` in `config/config.ts` registers
+   subcommands and validates flag combinations.
+3. **Configuration** — settings are loaded from user, workspace, system, and
+   admin scopes; trust and policy state are resolved.
+4. **Runtime construction** — `Config` in `@m31a/core` wires up models, tools,
+   hooks, MCP clients, skills, and services.
+5. **Agent loop** — prompts are constructed with workspace context (`M31A.md`,
+   include directories), sent to the OpenAI-compatible NVIDIA NIM endpoint, and
+   streamed back into the Ink UI or headless output.
+6. **Tool execution** — tool calls pass through policy and approval checks,
+   hooks, and optional sandboxing before execution.
+7. **Persistence** — session records, checkpoints, and a SQLite session search
+   index are written locally.
+
+## Key subsystems
+
+- **NIM client** — `packages/core/src/core/nvidiaNimContentGenerator.ts`; uses
+  `NVIDIA_API_KEY` and an OpenAI-compatible protocol mapping.
+- **Tool system** — `packages/core/src/tools/`; see
+  [Built-in tools](../guides/tools.md).
+- **Policy engine** — `packages/core/src/policy/`; see
+  [Approval modes](../guides/approval-modes.md).
+- **Context compression** — `packages/core/src/context/`; see
+  [Sessions and context](../guides/sessions-and-context.md).
+- **MCP** — `packages/core/src/tools/mcp-client-manager.ts` and
+  `packages/core/src/mcp/`.
+- **Hooks** — `packages/core/src/hooks/`.
+- **Skills** — `packages/core/src/skills/`.
+- **ACP** — `packages/cli/src/acp/`.
+- **Sandbox** — `packages/cli/src/utils/sandbox.ts` and macOS profile files.
+
+## Build and bundle pipeline
+
+| Command | Effect |
+| --- | --- |
+| `npm run build` | Compile all workspaces via `scripts/build.js`. |
+| `npm run bundle` | Generate build info, bundle with esbuild, copy assets. |
+| `npm run build:all` | Build packages and the sandbox image. |
+| `npm run build:binary` | Build a SEA binary via `scripts/build_binary.js`. |
+| `npm run generate` | Generate git commit information. |
+| `npm run clean` | Remove generated artifacts. |
+| `npm run preflight` | Clean, install, format, build, lint, typecheck, test. |
+
+`esbuild.config.js` produces `bundle/m31a.js`. `scripts/copy_bundle_assets.js`
+copies bundled assets; when a root `docs/` directory is present it is copied to
+`bundle/docs/` and `packages/core/dist/docs/`.
+
+## On-disk layout
+
+| Path | Purpose |
+| --- | --- |
+| `~/.m31a/settings.json` | User settings. |
+| `~/.m31a/keybindings.json` | User keybinding overrides. |
+| `<project>/.m31a/` | Workspace settings, commands, skills, custom sandbox files. |
+| `M31A.md` | Workspace context instructions. |
+| `bundle/` | Bundled CLI and example assets. |
+| `schemas/settings.schema.json` | Generated settings JSON Schema. |
+
+## Release artifacts
+
+The release workflow publishes npm packages, source and bundle tarballs,
+cross-platform SEA binaries, and a sandbox container image. See
+[Installation](../getting-started/installation.md).
+
+## Next steps
+
+See [Contributing](../contributing/development.md) for development workflows.

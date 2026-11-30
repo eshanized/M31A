@@ -57,6 +57,10 @@ packages/cli/download-ripgrep*/
 # GHA credentials
 gha-creds-*.json
 
+# Documentation site build artifacts
+website/build/
+website/.docusaurus/
+
 # Log files
 patch_output.log
 gemini-debug.log

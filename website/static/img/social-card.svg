@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" role="img" aria-label="M31A documentation">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#160e2b"/>
+      <stop offset="1" stop-color="#2b1550"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#bd85ff"/>
+      <stop offset="1" stop-color="#6636ca"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <circle cx="1050" cy="120" r="220" fill="#8650ed" opacity="0.18"/>
+  <circle cx="120" cy="560" r="180" fill="#a66cff" opacity="0.12"/>
+  <rect x="80" y="80" width="1040" height="470" rx="28" fill="none" stroke="url(#accent)" stroke-width="3" opacity="0.6"/>
+  <text x="120" y="270" fill="#ffffff" font-family="system-ui, sans-serif" font-size="150" font-weight="800" letter-spacing="-4">M31A</text>
+  <text x="124" y="345" fill="#c9a6ff" font-family="system-ui, sans-serif" font-size="42" font-weight="600">Agentic coding terminal</text>
+  <text x="124" y="410" fill="#b9b0cc" font-family="system-ui, sans-serif" font-size="32">Powered by NVIDIA NIM · Open source · MIT licensed</text>
+  <text x="124" y="475" fill="#8f83a6" font-family="monospace" font-size="28">npx m31a</text>
+</svg>

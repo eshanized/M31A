@@ -52,6 +52,7 @@ export default tseslint.config(
       '.integration-tests/**',
       '**/.vscode-test/**',
       'dist/**',
+      'website/**',
       'tests/evals/**',
       'packages/test-utils/**',
       '.m31a/**',

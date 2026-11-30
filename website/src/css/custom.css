@@ -1,0 +1,68 @@
+/* M31A documentation theme — violet palette derived from the project logo. */
+
+:root {
+  --ifm-color-primary: #8650ed;
+  --ifm-color-primary-dark: #7939eb;
+  --ifm-color-primary-darker: #6d2de4;
+  --ifm-color-primary-darkest: #5b24bf;
+  --ifm-color-primary-light: #9a6cf1;
+  --ifm-color-primary-lighter: #a780f4;
+  --ifm-color-primary-lightest: #c3a3f8;
+  --ifm-code-font-size: 95%;
+  --ifm-font-family-base: system-ui, -apple-system, 'Segoe UI', Roboto,
+    Helvetica, Arial, sans-serif;
+  --docusaurus-highlighted-code-line-bg: rgba(134, 80, 237, 0.12);
+}
+
+[data-theme='dark'] {
+  --ifm-color-primary: #b180ff;
+  --ifm-color-primary-dark: #9a61ff;
+  --ifm-color-primary-darker: #8d51ff;
+  --ifm-color-primary-darkest: #7628ff;
+  --ifm-color-primary-light: #c89fff;
+  --ifm-color-primary-lighter: #d5b2ff;
+  --ifm-color-primary-lightest: #efdbff;
+  --docusaurus-highlighted-code-line-bg: rgba(177, 128, 255, 0.2);
+}
+
+.hero {
+  background: linear-gradient(135deg, #f6f0ff 0%, #ffffff 55%, #f3edff 100%);
+}
+
+[data-theme='dark'] .hero {
+  background: linear-gradient(135deg, #1b1430 0%, #12101c 55%, #211733 100%);
+}
+
+.hero__subtitle {
+  max-width: 760px;
+  margin-inline: auto;
+}
+
+.button--secondary {
+  --ifm-button-background-color: transparent;
+  --ifm-button-border-color: var(--ifm-color-primary);
+  --ifm-button-color: var(--ifm-color-primary);
+}
+
+.featureCard {
+  height: 100%;
+  border: 1px solid var(--ifm-color-emphasis-200);
+  border-radius: 12px;
+  padding: 1.25rem;
+  background: var(--ifm-background-surface-color);
+}
+
+.featureCard h3 {
+  margin-bottom: 0.5rem;
+}
+
+.featureCard p {
+  margin-bottom: 0;
+}
+
+.site-doc-version {
+  font-size: 0.75rem;
+  border: 1px solid var(--ifm-color-primary);
+  border-radius: 999px;
+  padding: 0.1rem 0.5rem;
+}
