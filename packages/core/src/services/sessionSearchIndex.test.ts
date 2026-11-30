@@ -101,4 +101,71 @@ describe('SessionSearchIndex (node:sqlite FTS5)', () => {
       }
     },
   );
+
+  itFts(
+    'indexes JSONL sessions and nested subagent subdirectories',
+    async () => {
+      const chatsDir = path.join(tempDir, 'chats');
+      const subagentDir = path.join(chatsDir, 'session-parent');
+      await fs.mkdir(subagentDir, { recursive: true });
+
+      await fs.writeFile(
+        path.join(chatsDir, 'session-jsonl-1.jsonl'),
+        [
+          JSON.stringify({
+            sessionId: 'session-jsonl-1',
+            projectHash: 'hash1',
+            startTime: '2026-11-29T01:00:00Z',
+            lastUpdated: '2026-11-29T01:05:00Z',
+            summary: 'Refactor scheduler timeout handling',
+          }),
+          JSON.stringify({
+            id: 'm1',
+            type: 'user',
+            timestamp: '2026-11-29T01:00:00Z',
+            content: 'Investigate deadlock in scheduler backoff',
+          }),
+          JSON.stringify({
+            id: 'm2',
+            type: 'gemini',
+            timestamp: '2026-11-29T01:01:00Z',
+            content: 'Fixed abort propagation in tool queue.',
+          }),
+        ].join('\n') + '\n',
+        'utf-8',
+      );
+
+      await fs.writeFile(
+        path.join(subagentDir, 'session-sub-1.jsonl'),
+        [
+          JSON.stringify({
+            sessionId: 'session-sub-1',
+            summary: 'Subagent investigation',
+          }),
+          JSON.stringify({
+            id: 'sm1',
+            type: 'user',
+            content: 'Checked sandbox bwrap seccomp profile',
+          }),
+        ].join('\n') + '\n',
+        'utf-8',
+      );
+
+      const index = (await SessionSearchIndex.create(':memory:'))!;
+      try {
+        const count = await index.indexDirectory(chatsDir, '/repo/m31a');
+        expect(count).toBe(2);
+
+        const mainHits = index.search('deadlock backoff');
+        expect(mainHits).toHaveLength(1);
+        expect(mainHits[0]?.sessionId).toBe('session-jsonl-1');
+
+        const subHits = index.search('seccomp bwrap');
+        expect(subHits).toHaveLength(1);
+        expect(subHits[0]?.sessionId).toBe('session-sub-1');
+      } finally {
+        index.close();
+      }
+    },
+  );
 });

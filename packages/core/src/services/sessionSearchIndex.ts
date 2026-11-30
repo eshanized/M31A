@@ -1,8 +1,10 @@
+import type { Dirent } from 'node:fs';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as process from 'node:process';
 import { z } from 'zod';
 import { Storage } from '../config/storage.js';
+import { loadConversationRecord } from './chatRecordingService.js';
 
 export interface SessionIndexDocument {
   sessionId: string;
@@ -119,6 +121,123 @@ function extractTextFromMessageContent(content: unknown): string {
     return parts.join(' ');
   }
   return '';
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function getStringProp(
+  obj: Record<string, unknown>,
+  key: string,
+): string | undefined {
+  const val = obj[key];
+  return typeof val === 'string' ? val : undefined;
+}
+
+async function parseSessionFileForIndex(
+  fullPath: string,
+  fileName: string,
+  fallbackId: string,
+): Promise<{
+  sessionId: string;
+  summary: string;
+  content: string;
+  updatedAt?: string;
+} | null> {
+  if (fileName.endsWith('.jsonl')) {
+    const loaded = await loadConversationRecord(fullPath);
+    if (loaded) {
+      const messageTexts = loaded.messages
+        .map((m) => extractTextFromMessageContent(m.content))
+        .filter((text) => text.trim().length > 0);
+      const sessionId = loaded.sessionId || fallbackId;
+      const summary =
+        loaded.summary?.trim() || messageTexts[0]?.slice(0, 120) || sessionId;
+      return {
+        sessionId,
+        summary,
+        content: messageTexts.join('\n'),
+        updatedAt: loaded.lastUpdated ?? loaded.startTime,
+      };
+    }
+
+    // Fallback for lightweight JSONL session files lacking projectHash.
+    const raw = await fs.readFile(fullPath, 'utf-8');
+    let sessionId = fallbackId;
+    let summary: string | undefined;
+    let updatedAt: string | undefined;
+    const messageTexts: string[] = [];
+    for (const line of raw.split('\n')) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      let parsedLine: unknown;
+      try {
+        parsedLine = JSON.parse(trimmed);
+      } catch {
+        continue;
+      }
+      if (!isRecord(parsedLine)) {
+        continue;
+      }
+      const lineSessionId = getStringProp(parsedLine, 'sessionId');
+      if (lineSessionId !== undefined) sessionId = lineSessionId;
+      const lineSummary = getStringProp(parsedLine, 'summary');
+      if (lineSummary !== undefined) summary = lineSummary;
+      const lineLastUpdated = getStringProp(parsedLine, 'lastUpdated');
+      if (lineLastUpdated !== undefined) {
+        updatedAt = lineLastUpdated;
+      } else if (!updatedAt) {
+        const lineStartTime = getStringProp(parsedLine, 'startTime');
+        if (lineStartTime !== undefined) updatedAt = lineStartTime;
+      }
+      const setObj = parsedLine['$set'];
+      if (isRecord(setObj)) {
+        const setSummary = getStringProp(setObj, 'summary');
+        if (setSummary !== undefined) summary = setSummary;
+        const setUpdated = getStringProp(setObj, 'lastUpdated');
+        if (setUpdated !== undefined) updatedAt = setUpdated;
+      }
+      if (
+        'content' in parsedLine &&
+        getStringProp(parsedLine, 'id') !== undefined
+      ) {
+        const text = extractTextFromMessageContent(parsedLine['content']);
+        if (text.trim().length > 0) {
+          messageTexts.push(text);
+        }
+      }
+    }
+    if (messageTexts.length === 0 && !summary) {
+      return null;
+    }
+    return {
+      sessionId,
+      summary: summary?.trim() || messageTexts[0]?.slice(0, 120) || sessionId,
+      content: messageTexts.join('\n'),
+      updatedAt,
+    };
+  }
+
+  const raw = await fs.readFile(fullPath, 'utf-8');
+  const parsedJson: unknown = JSON.parse(raw);
+  const parsed = StoredSessionRecordSchema.safeParse(parsedJson);
+  if (!parsed.success) {
+    return null;
+  }
+  const record = parsed.data;
+  const sessionId = record.sessionId ?? fallbackId;
+  const messageTexts = (record.messages ?? [])
+    .map((m) => extractTextFromMessageContent(m.content))
+    .filter((text) => text.trim().length > 0);
+  const summary =
+    record.summary?.trim() || messageTexts[0]?.slice(0, 120) || sessionId;
+  return {
+    sessionId,
+    summary,
+    content: messageTexts.join('\n'),
+    updatedAt: record.lastUpdated ?? record.startTime,
+  };
 }
 
 /**
@@ -241,22 +360,32 @@ export class SessionSearchIndex {
   }
 
   async indexDirectory(chatsDir: string, projectRoot = ''): Promise<number> {
-    let entries: string[];
+    let entries: Dirent[];
     try {
-      entries = await fs.readdir(chatsDir);
+      entries = await fs.readdir(chatsDir, { withFileTypes: true });
     } catch {
       return 0;
     }
 
     let indexedCount = 0;
-    for (const fileName of entries) {
-      if (!fileName.startsWith('session-') || !fileName.endsWith('.json')) {
+    for (const entry of entries) {
+      const fileName = entry.name;
+      const fullPath = path.join(chatsDir, fileName);
+      if (entry.isDirectory()) {
+        indexedCount += await this.indexDirectory(fullPath, projectRoot);
         continue;
       }
-      const fullPath = path.join(chatsDir, fileName);
+      const isJson = fileName.endsWith('.json');
+      const isJsonl = fileName.endsWith('.jsonl');
+      if (!fileName.startsWith('session-') || (!isJson && !isJsonl)) {
+        continue;
+      }
       try {
         const stat = await fs.stat(fullPath);
-        const fallbackId = fileName.slice(0, -'.json'.length);
+        const fallbackId = fileName.slice(
+          0,
+          -(isJsonl ? '.jsonl'.length : '.json'.length),
+        );
         const existingMtime = this.getIndexedMtime(fallbackId);
         if (
           existingMtime !== undefined &&
@@ -264,28 +393,21 @@ export class SessionSearchIndex {
         ) {
           continue;
         }
-        const raw = await fs.readFile(fullPath, 'utf-8');
-        const parsedJson: unknown = JSON.parse(raw);
-        const parsed = StoredSessionRecordSchema.safeParse(parsedJson);
-        if (!parsed.success) {
+        const parsed = await parseSessionFileForIndex(
+          fullPath,
+          fileName,
+          fallbackId,
+        );
+        if (!parsed) {
           continue;
         }
-        const record = parsed.data;
-        const sessionId = record.sessionId ?? fallbackId;
-        const messageTexts = (record.messages ?? [])
-          .map((m) => extractTextFromMessageContent(m.content))
-          .filter((text) => text.trim().length > 0);
-        const summary =
-          record.summary?.trim() || messageTexts[0]?.slice(0, 120) || sessionId;
-        const content = messageTexts.join('\n');
 
         this.upsertSession({
-          sessionId,
+          sessionId: parsed.sessionId,
           projectRoot,
-          summary,
-          content,
-          updatedAt:
-            record.lastUpdated ?? record.startTime ?? stat.mtime.toISOString(),
+          summary: parsed.summary,
+          content: parsed.content,
+          updatedAt: parsed.updatedAt ?? stat.mtime.toISOString(),
           filePath: fullPath,
           mtimeMs: stat.mtimeMs,
         });

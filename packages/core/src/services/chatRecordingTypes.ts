@@ -93,6 +93,8 @@ export interface ConversationRecord {
   memoryScratchpad?: MemoryScratchpad;
   /** Workspace directories added during the session via /dir add */
   directories?: string[];
+  /** Activated skill names persisted across session resume/compaction */
+  activeSkills?: string[];
   /** The kind of conversation (main agent or subagent) */
   kind?: 'main' | 'subagent';
 }
