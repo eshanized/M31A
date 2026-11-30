@@ -1,7 +1,5 @@
 ---
-id: sessions-and-context
 title: Sessions and context
-sidebar_label: Sessions and context
 description: Session persistence, resume, checkpoints, rewind, memory, and context compression.
 ---
 

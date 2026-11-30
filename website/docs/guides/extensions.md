@@ -1,7 +1,5 @@
 ---
-id: extensions
 title: Extensions
-sidebar_label: Extensions
 description: Install, link, configure, and author M31A extensions.
 ---
 

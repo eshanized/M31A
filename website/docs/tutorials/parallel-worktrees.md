@@ -1,7 +1,5 @@
 ---
-id: parallel-worktrees
 title: Work in parallel worktrees
-sidebar_label: Parallel worktrees
 description: Enable experimental worktrees, run two isolated M31A sessions, and merge their results safely.
 ---
 
@@ -9,7 +7,7 @@ description: Enable experimental worktrees, run two isolated M31A sessions, and 
 without touching your current checkout. This tutorial runs two isolated tasks
 and then merges them.
 
-:::warning
+::: warning
 Worktrees are experimental and disabled by default. The flag is rejected during
 argument validation until `experimental.worktrees` is enabled.
 :::
@@ -67,7 +65,7 @@ Both sessions operate in their own directories and branches. Your main
 checkout is untouched. Use `--skip-trust` in each invocation if you want to
 skip interactive trust prompts.
 
-:::note
+::: info
 The two sessions share the same Git object database and repository-level
 configuration. Do not run commands that rewrite shared refs from both
 worktrees at once.

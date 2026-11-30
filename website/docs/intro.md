@@ -1,7 +1,5 @@
 ---
-id: intro
 title: Welcome to M31A
-sidebar_label: Overview
 description: An overview of the M31A agentic coding terminal, its architecture, and the documentation map.
 ---
 

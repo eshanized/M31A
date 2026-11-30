@@ -1,7 +1,5 @@
 ---
-id: documentation
 title: Documentation contributions
-sidebar_label: Documentation
 description: How to maintain the M31A documentation site and generated reference material.
 ---
 
@@ -10,72 +8,71 @@ command, setting, or behavior, update these docs in the same pull request.
 
 ## The documentation site
 
-The published site is a **Docusaurus 3** project in `website/`:
+The published site is a **VitePress 1** project in `website/`:
 
 ```text
 website/
-├── docs/
-│   ├── index.md       # /docs/ landing page
+├── index.md              # landing page (layout: home)
+├── docs/                 # Markdown documentation
+│   ├── index.md          # /docs/ landing page
+│   ├── concepts/
+│   ├── tutorials/
 │   ├── getting-started/
-│   ├── concepts/      # behavior and architecture deep dives
-│   ├── tutorials/     # hands-on walkthroughs
 │   ├── guides/
 │   ├── reference/
 │   └── contributing/
-├── src/
-│   ├── components/    # Icons, CopyCommand, DocCards
-│   ├── css/           # Full theme and landing-page styles
-│   └── pages/         # Landing page and custom 404
-├── static/img/        # Logo, favicon, social card
-├── docusaurus.config.js
-├── sidebars.js
-└── package.json
+├── .vitepress/
+│   ├── config.mjs        # site config, nav, sidebar, search
+│   ├── theme/            # custom theme, CSS, Vue components
+│   └── public/           # logo, favicon, social card, .nojekyll
+├── package.json
+└── package-lock.json
 ```
-
-The visual system lives in `src/css/custom.css`: design tokens, navbar, content
-surfaces, landing-page sections, and responsive rules. Reusable React pieces
-are in `src/components/`; import them into MDX pages with
-`@site/src/components/<Name>` when you need cards or a copyable command.
 
 Preview locally:
 
 ```bash
 cd website
 npm install
-npm start          # http://localhost:3000/M31A/
+npm run dev
 ```
 
-Build and serve the static output:
+Build the static site:
 
 ```bash
-npm run build      # website/build
-npm run serve
+npm run build      # website/.vitepress/dist
+npm run preview
 ```
+
+VitePress fails the build on dead internal links, so verify locally before
+opening a pull request.
 
 ## Adding or editing a page
 
 1. Create or edit a Markdown file under `website/docs/`.
-2. Add front matter with `id`, `title`, `sidebar_label`, and `description`.
-3. Register the page in `website/sidebars.js` using its doc id.
-4. Use relative `.md` links between docs so the GitHub Pages base URL is
-   handled automatically.
+2. Add front matter with `title` and `description`.
+3. Register the page in `themeConfig.sidebar` in `.vitepress/config.mjs` using
+   its route (for example `/docs/reference/tools`).
+4. Use relative `.md` links between docs; VitePress rewrites them to the right
+   URLs and prepends the `/M31A/` base automatically.
 5. Keep headings in sentence case, write in second person, and include working
    examples.
 
-Avoid hard-coded absolute links to individual pages; prefer repository-relative
-or relative documentation links.
+The visual system lives in `.vitepress/theme/custom.css`. Reusable Vue
+components are in `.vitepress/theme/components/` and registered globally in
+`.vitepress/theme/index.js`. Use `<DocCards />` on index pages and
+`<TerminalShowcase />` on the home page.
 
 ## Deployment
 
-`.github/workflows/docs.yml` builds the site on pushes to `master` that touch
-`website/` and deploys it through `actions/upload-pages-artifact` and
-`actions/deploy-pages`. Pull requests run the build job without deploying.
+`.github/workflows/docs.yml` builds on pushes to `master` that touch `website/`
+and deploys `.vitepress/dist` through `actions/upload-pages-artifact` and
+`actions/deploy-pages`. Pull requests validate the build without deploying.
 
-The site is published at
-`https://eshanized.is-a.dev/M31A/` (the `eshanized.github.io/M31A/` URL redirects
-there). In repository settings, choose
-**GitHub Actions** as the Pages source. Workflow actions are pinned to commit
-SHAs by repository policy.
+The site is published at `https://eshanized.is-a.dev/M31A/` (the
+`eshanized.github.io/M31A/` URL redirects there). Repository Pages settings use
+**GitHub Actions** as the publishing source. Workflow actions are pinned to
+commit SHAs by repository policy.
 
 ## Generated documentation
 
@@ -105,8 +102,8 @@ The repository root keeps `README.md`, `CONTRIBUTING.md`, `ROADMAP.md`,
 - Address the reader as "you".
 - Keep paragraphs short and lead with the outcome (BLUF).
 - Tag code fences with a language (`bash`, `json`, `text`).
+- Use VitePress callouts (`::: note`, `::: tip`, `::: warning`) sparingly.
 - Test every command example before committing.
-- Use Docusaurus admonitions (`:::note`, `:::tip`, `:::warning`) sparingly.
 
 ## Before you submit
 
@@ -114,8 +111,6 @@ The repository root keeps `README.md`, `CONTRIBUTING.md`, `ROADMAP.md`,
 cd website && npm run build
 cd .. && npm run preflight
 ```
-
-Check link correctness and confirm the site builds with `onBrokenLinks: 'throw'`.
 
 ## Next steps
 

@@ -1,7 +1,5 @@
 ---
-id: policy-format
 title: Policy file format
-sidebar_label: Policy format
 description: The TOML rule format, tier precedence, match semantics, and policy discovery paths.
 ---
 

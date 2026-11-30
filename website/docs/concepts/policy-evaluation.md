@@ -1,7 +1,5 @@
 ---
-id: policy-evaluation
 title: Policy evaluation
-sidebar_label: Policy evaluation
 description: The order in which folder trust, approval modes, policy tiers, tool allowlists, and administrator constraints determine a tool call's fate.
 ---
 

@@ -1,7 +1,5 @@
 ---
-id: sandboxing
 title: Sandboxing and trust
-sidebar_label: Sandboxing
 description: Workspace trust, macOS Seatbelt profiles, container sandboxes, and proxied networking.
 ---
 

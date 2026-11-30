@@ -1,7 +1,5 @@
 ---
-id: vscode-extension
 title: VS Code companion
-sidebar_label: VS Code companion
 description: Use the M31A companion extension for editor context and in-editor diff reviews.
 ---
 

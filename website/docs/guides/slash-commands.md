@@ -1,7 +1,5 @@
 ---
-id: slash-commands
 title: Slash commands
-sidebar_label: Slash commands
 description: The complete catalog of built-in M31A slash commands, aliases, and subcommands.
 ---
 

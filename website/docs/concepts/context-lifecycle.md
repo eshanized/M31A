@@ -1,7 +1,5 @@
 ---
-id: context-lifecycle
 title: Context lifecycle
-sidebar_label: Context lifecycle
 description: How M31A discovers M31A.md files, filters workspace files, compresses history, distills and masks tool output, and narrates topics.
 ---
 
@@ -123,7 +121,7 @@ trigger for earlier collapsing.
 conversation. Manual controls are `/compress` (aliases `/summarize` and
 `/compact`) and `/context-window`.
 
-:::note
+::: info
 `experimental.contextManagement`, `historyWindow`, and the message-limit
 settings are experimental; exact behavior may change between releases.
 :::

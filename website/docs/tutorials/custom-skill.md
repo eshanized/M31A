@@ -1,7 +1,5 @@
 ---
-id: custom-skill
 title: Author a custom skill
-sidebar_label: Custom skill
 description: Write a SKILL.md with valid front matter, install it at the right scope, and verify that the model activates it.
 ---
 

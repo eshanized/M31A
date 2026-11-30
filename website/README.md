@@ -1,6 +1,6 @@
 # M31A documentation site
 
-This directory contains the [Docusaurus 3](https://docusaurus.io/) site
+This directory contains the [VitePress 1](https://vitepress.dev/) site
 published to GitHub Pages at
 <https://eshanized.is-a.dev/M31A/> (the `eshanized.github.io/M31A/` URL redirects
 there).
@@ -10,53 +10,55 @@ there).
 ```bash
 cd website
 npm install
-npm start
+npm run dev
 ```
 
-The site is served at <http://localhost:3000/M31A/>.
+The site is served at <http://localhost:5173/M31A/>.
 
 ## Build
 
 ```bash
 npm run build
-npm run serve
+npm run preview
 ```
 
-Static output is written to `website/build/`. The build fails on broken links
-(`onBrokenLinks: 'throw'`), so verify locally before opening a pull request.
+Static output is written to `website/.vitepress/dist`. The build fails on dead
+internal links, so verify locally before opening a pull request.
 
 ## Structure
 
 ```text
 website/
+├── index.md                  # landing page (layout: home)
 ├── docs/                     # Markdown documentation
-│   ├── index.md              # /docs/ landing page with card grid
-│   ├── concepts/             # Architecture and behavior deep dives
-│   ├── tutorials/            # Hands-on, task-oriented walkthroughs
+│   ├── index.md              # /docs/ landing page
+│   ├── concepts/
+│   ├── tutorials/
 │   ├── getting-started/
 │   ├── guides/
 │   ├── reference/
 │   └── contributing/
-├── src/
-│   ├── components/           # Icons, CopyCommand, DocCards
-│   ├── css/custom.css        # Full visual theme
-│   └── pages/                # Landing page and custom 404
-├── static/                   # Logo, favicon, social card, .nojekyll
-├── docusaurus.config.js
-├── sidebars.js
-└── package.json
+├── .vitepress/
+│   ├── config.mjs            # site config, nav, sidebar, local search
+│   ├── theme/
+│   │   ├── index.js          # default theme extension + component registration
+│   │   ├── custom.css        # visual theme
+│   │   └── components/       # DocCards.vue, TerminalShowcase.vue
+│   └── public/               # logo, favicon, social card, .nojekyll
+├── package.json
+└── package-lock.json
 ```
 
-Add new pages under `website/docs/` and register their `id` in `sidebars.js`.
-Use relative `.md` links between docs so the GitHub Pages base URL is handled
-automatically.
+Add new pages under `website/docs/` and register their route in
+`themeConfig.sidebar` in `.vitepress/config.mjs`. Use relative `.md` links
+between docs so the `/M31A/` base is handled automatically.
 
 ## Deployment
 
 `.github/workflows/docs.yml` builds on pushes to `master` that touch `website/`
-and deploys via the official Pages actions. Pull requests validate the build
-without deploying. Repository Pages settings use **GitHub Actions** as the
-publishing source.
+and deploys `.vitepress/dist` via the official Pages actions. Pull requests
+validate the build without deploying. Repository Pages settings use
+**GitHub Actions** as the publishing source.
 
 ## Generated reference material
 

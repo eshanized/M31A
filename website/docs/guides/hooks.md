@@ -1,7 +1,5 @@
 ---
-id: hooks
 title: Hooks
-sidebar_label: Hooks
 description: Intercept agent events with command hooks for validation, logging, and automation.
 ---
 

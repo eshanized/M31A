@@ -1,7 +1,5 @@
 ---
-id: installation
 title: Installation
-sidebar_label: Installation
 description: Install M31A from npm, GitHub Releases, standalone binaries, or source.
 ---
 

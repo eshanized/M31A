@@ -1,6 +1,5 @@
 ---
 title: Concepts
-sidebar_label: Concepts
 description: A map of the ideas that make up the M31A runtime, from the agent loop to model resolution.
 ---
 

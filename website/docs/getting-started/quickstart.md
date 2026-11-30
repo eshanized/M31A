@@ -1,7 +1,5 @@
 ---
-id: quickstart
 title: Quickstart
-sidebar_label: Quickstart
 description: A guided first session with M31A, from workspace trust to a committed change.
 ---
 

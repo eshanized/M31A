@@ -1,7 +1,5 @@
 ---
-id: releases
 title: Releases
-sidebar_label: Releases
 description: Published M31A versions and links to official release notes and artifacts.
 ---
 

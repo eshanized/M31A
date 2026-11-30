@@ -1,7 +1,5 @@
 ---
-id: mcp
 title: Model Context Protocol (MCP)
-sidebar_label: MCP
 description: Connect external tools, resources, and prompts to M31A using MCP servers.
 ---
 

@@ -1,7 +1,5 @@
 ---
-id: model-resolution
 title: Model resolution
-sidebar_label: Model resolution
 description: How aliases, model definitions, ID resolutions, fallback chains, and thinking effort turn a model request into a NIM call.
 ---
 

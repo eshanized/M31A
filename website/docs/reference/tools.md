@@ -1,7 +1,5 @@
 ---
-id: tools
 title: Tool reference
-sidebar_label: Tools reference
 description: Exact built-in tool names, their purposes, restrictions, and Plan Mode availability.
 ---
 

@@ -1,7 +1,5 @@
 ---
-id: headless-ci
 title: Run M31A in CI
-sidebar_label: Headless CI
 description: Build a CI code-review job with a headless prompt, JSON output, secret handling, and explicit result checks.
 ---
 

@@ -1,7 +1,5 @@
 ---
-id: build-system
 title: Build system
-sidebar_label: Build system
 description: How M31A compiles workspaces, bundles the CLI, builds sandbox images, and produces release artifacts.
 ---
 

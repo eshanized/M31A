@@ -1,7 +1,5 @@
 ---
-id: runbook
 title: Operational runbook
-sidebar_label: Runbook
 description: Step-by-step procedures for responding to common M31A operational failures.
 ---
 

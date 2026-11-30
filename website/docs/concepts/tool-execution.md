@@ -1,7 +1,5 @@
 ---
-id: tool-execution
 title: Tool execution
-sidebar_label: Tool execution
 description: How tools are discovered, advertised to the model, authorized, run in hooks and sandboxes, and reported back to the agent.
 ---
 

@@ -1,7 +1,5 @@
 ---
-id: troubleshooting
 title: Troubleshooting
-sidebar_label: Troubleshooting
 description: Diagnose common M31A installation, authentication, tool, and UI issues.
 ---
 

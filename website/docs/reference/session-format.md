@@ -1,7 +1,5 @@
 ---
-id: session-format
 title: Session file format
-sidebar_label: Session format
 description: The JSONL conversation record structure, message types, checkpoints, patches, and storage paths.
 ---
 

@@ -1,7 +1,5 @@
 ---
-id: testing
 title: Testing
-sidebar_label: Testing
 description: M31A's unit, integration, evaluation, performance, and memory test suites.
 ---
 

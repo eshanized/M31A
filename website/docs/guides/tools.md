@@ -1,7 +1,5 @@
 ---
-id: tools
 title: Built-in tools
-sidebar_label: Tools
 description: The built-in tool surface available to the M31A agent and how tools are discovered.
 ---
 

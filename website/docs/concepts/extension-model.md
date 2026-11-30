@@ -1,7 +1,5 @@
 ---
-id: extension-model
 title: Extension model
-sidebar_label: Extension model
 description: How extensions, skills, MCP servers, hooks, and slash commands differ, and how each is loaded and enabled.
 ---
 

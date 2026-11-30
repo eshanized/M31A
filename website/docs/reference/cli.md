@@ -1,7 +1,5 @@
 ---
-id: cli
 title: CLI reference
-sidebar_label: CLI reference
 description: Complete reference for M31A command-line flags, subcommands, and validation rules.
 ---
 

@@ -1,7 +1,5 @@
 ---
-id: security
 title: Security
-sidebar_label: Security
 description: How to report vulnerabilities and how M31A's security controls fit together.
 ---
 

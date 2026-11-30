@@ -1,7 +1,5 @@
 ---
-id: authentication
 title: Authentication
-sidebar_label: Authentication
 description: Configure NVIDIA NIM credentials, custom providers, and interactive authentication.
 ---
 

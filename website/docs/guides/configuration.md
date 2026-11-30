@@ -1,7 +1,5 @@
 ---
-id: configuration
 title: Configuration
-sidebar_label: Configuration
 description: Where M31A settings live, how scopes merge, and how to edit them safely.
 ---
 

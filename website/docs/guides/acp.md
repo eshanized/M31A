@@ -1,7 +1,5 @@
 ---
-id: acp
 title: Agent Client Protocol (ACP)
-sidebar_label: ACP
 description: Expose M31A to IDE clients over a structured JSON-RPC stdio bridge.
 ---
 

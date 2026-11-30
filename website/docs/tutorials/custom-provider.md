@@ -1,7 +1,5 @@
 ---
-id: custom-provider
 title: Configure a custom provider
-sidebar_label: Custom provider
 description: Point M31A at an OpenAI-compatible endpoint with environment variables and flags, then verify the models and a real request.
 ---
 

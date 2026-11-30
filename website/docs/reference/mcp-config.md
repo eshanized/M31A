@@ -1,7 +1,5 @@
 ---
-id: mcp-config
 title: MCP server configuration
-sidebar_label: MCP config
 description: Exact MCP server fields, transports, timeouts, OAuth, and configuration precedence.
 ---
 

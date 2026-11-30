@@ -1,7 +1,5 @@
 ---
-id: custom-extension
 title: Package a custom extension
-sidebar_label: Custom extension
 description: Bundle a slash command, skill, MCP server, hook, and policy into one extension, then validate and link it.
 ---
 
@@ -128,7 +126,7 @@ This mirrors the bundled `hooks` example. Hooks are read only when
 `hooksConfig.enabled` is true, and extension hooks are hydrated with any
 configured extension settings.
 
-:::warning
+::: warning
 Hook commands run with your privileges. Review extension hooks exactly as you
 would review executable code, and keep the log target disposable.
 :::

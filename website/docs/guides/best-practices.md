@@ -1,7 +1,5 @@
 ---
-id: best-practices
 title: Best practices
-sidebar_label: Best practices
 description: Practical habits for getting reliable, reviewable results from M31A.
 ---
 

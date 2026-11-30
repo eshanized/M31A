@@ -1,7 +1,5 @@
 ---
-id: hub-and-scheduling
 title: Hub and scheduled runs
-sidebar_label: Hub and scheduling
 description: Run a local background hub daemon and schedule recurring agent prompts.
 ---
 

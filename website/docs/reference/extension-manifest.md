@@ -1,7 +1,5 @@
 ---
-id: extension-manifest
 title: Extension manifest
-sidebar_label: Extension manifest
 description: The m31a-extension.json fields, contribution directories, install metadata, and variable hydration.
 ---
 

@@ -1,7 +1,5 @@
 ---
-id: approval-modes
 title: Approval modes and policies
-sidebar_label: Approval modes
 description: How M31A decides whether a tool call needs confirmation, and how to encode durable rules.
 ---
 

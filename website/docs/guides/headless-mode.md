@@ -1,7 +1,5 @@
 ---
-id: headless-mode
 title: Headless mode
-sidebar_label: Headless mode
 description: Run M31A non-interactively with text, JSON, or streaming JSON output.
 ---
 

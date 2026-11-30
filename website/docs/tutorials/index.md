@@ -1,6 +1,5 @@
 ---
 title: Tutorials
-sidebar_label: Tutorials
 description: Hands-on exercises for reviewing code, extending M31A, scripting CI, and working safely in parallel or sandboxed environments.
 ---
 

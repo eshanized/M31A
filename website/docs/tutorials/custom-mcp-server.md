@@ -1,7 +1,5 @@
 ---
-id: custom-mcp-server
 title: Build a custom MCP server
-sidebar_label: Custom MCP server
 description: Create a minimal stdio MCP server with one tool, connect it to M31A, and inspect its schema in the TUI.
 ---
 

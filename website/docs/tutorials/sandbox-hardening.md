@@ -1,7 +1,5 @@
 ---
-id: sandbox-hardening
 title: Harden an untrusted repository
-sidebar_label: Sandbox hardening
 description: Layer folder trust, approval modes, policies, containers or Seatbelt, and proxy networking before letting the agent work on unfamiliar code.
 ---
 
@@ -199,7 +197,7 @@ confirmation prompt, never silent success.
 5. Run untrusted code only in a disposable clone or worktree.
 6. Remove temporary policies and trust entries when the review is done.
 
-:::warning
+::: warning
 Containers and Seatbelt reduce blast radius; they do not make malicious code
 safe. Hooks, MCP servers, and extension scripts execute with your privileges
 unless the sandbox confines them.

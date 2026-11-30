@@ -1,7 +1,5 @@
 ---
-id: model-configs
 title: Model configuration
-sidebar_label: Model configs
 description: Aliases, overrides, model definitions, ID resolutions, and fallback chains.
 ---
 

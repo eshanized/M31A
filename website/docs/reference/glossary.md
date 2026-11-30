@@ -1,7 +1,5 @@
 ---
-id: glossary
 title: Glossary
-sidebar_label: Glossary
 description: Definitions of terms used throughout the M31A documentation.
 ---
 

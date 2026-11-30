@@ -1,7 +1,5 @@
 ---
-id: agent-loop
 title: The agent loop
-sidebar_label: Agent loop
 description: How M31A turns a prompt into a NIM request, consumes streamed events, runs tools, and persists the result.
 ---
 

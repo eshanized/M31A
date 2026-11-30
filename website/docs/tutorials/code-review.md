@@ -1,7 +1,5 @@
 ---
-id: code-review
 title: Review a diff
-sidebar_label: Review a diff
 description: Use read-only tools and Plan Mode to review an uncommitted diff and produce a severity-ordered report.
 ---
 
@@ -73,7 +71,7 @@ If there are no findings, say so explicitly. Do not modify any files.
 The model will call `read_file`, `glob`, and `grep_search`. Each call is checked
 against the Plan Mode policy before it executes.
 
-:::tip
+::: tip
 If the agent proposes a patch, ask it to keep the plan in the conversation.
 Writing plan files is allowed only under the session's `.m31a/tmp/.../plans/`
 directory, and even then through narrow policy exceptions.

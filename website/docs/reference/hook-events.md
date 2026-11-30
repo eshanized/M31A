@@ -1,7 +1,5 @@
 ---
-id: hook-events
 title: Hook events
-sidebar_label: Hook events
 description: Every M31A hook event, when it fires, and what hooks can do.
 ---
 

@@ -1,7 +1,5 @@
 ---
-id: output-formats
 title: Output formats
-sidebar_label: Output formats
 description: Exact JSON and stream-json envelopes emitted by M31A headless mode.
 ---
 

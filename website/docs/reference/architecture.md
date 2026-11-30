@@ -1,7 +1,5 @@
 ---
-id: architecture
 title: Architecture
-sidebar_label: Architecture
 description: M31A workspace packages, runtime flow, build pipeline, and on-disk layout.
 ---
 

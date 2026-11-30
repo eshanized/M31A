@@ -1,7 +1,5 @@
 ---
-id: environment-variables
 title: Environment variables
-sidebar_label: Environment variables
 description: Environment variables that affect M31A authentication, sandboxing, IDE integration, telemetry, and output.
 ---
 

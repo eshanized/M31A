@@ -1,7 +1,5 @@
 ---
-id: connectors
 title: Chat connectors
-sidebar_label: Connectors
 description: Bridge M31A messages to chat systems with the webhook connector.
 ---
 

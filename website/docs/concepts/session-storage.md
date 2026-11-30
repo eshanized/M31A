@@ -1,7 +1,5 @@
 ---
-id: session-storage
 title: Session storage
-sidebar_label: Session storage
 description: Where session records live, what they contain, how checkpoints and rewind work, retention rules, and the full-text search index.
 ---
 
@@ -130,7 +128,7 @@ of `maxAge` or `maxCount`; invalid values are rejected. Deleting a session also
 removes its logs, spilled tool outputs, and nested subagent directories. Spilled
 tool outputs have their own cleanup path with a default age of seven days.
 
-:::warning
+::: warning
 Retention deletes local records. Export anything you need with
 `/export-session` before tightening `maxAge` or `maxCount`.
 :::

@@ -1,7 +1,5 @@
 ---
-id: custom-hook
 title: Write a custom hook
-sidebar_label: Custom hook
 description: Create a BeforeTool command hook that logs tool calls and blocks a dangerous shell command, then test it safely.
 ---
 
@@ -194,7 +192,7 @@ see the block reason in the event stream.
 
 ## 8. Safety notes
 
-:::warning
+::: warning
 Hook commands run with the privileges of the M31A process. Only enable hooks
 from sources you trust. `TrustedHooksManager` tracks command hooks per project
 in `trusted_hooks.json`, and untrusted hooks are surfaced before they run.

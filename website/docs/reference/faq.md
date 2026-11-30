@@ -1,7 +1,5 @@
 ---
-id: faq
 title: FAQ
-sidebar_label: FAQ
 description: Frequently asked questions about M31A usage, configuration, and safety.
 ---
 

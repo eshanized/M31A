@@ -1,7 +1,5 @@
 ---
-id: worktrees
 title: Git worktrees
-sidebar_label: Worktrees
 description: Run M31A in an isolated git worktree for parallel, non-destructive work.
 ---
 

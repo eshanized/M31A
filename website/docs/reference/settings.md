@@ -1,7 +1,5 @@
 ---
-id: settings
 title: Settings reference
-sidebar_label: Settings
 description: Every M31A settings category with keys, defaults, and behavior.
 ---
 

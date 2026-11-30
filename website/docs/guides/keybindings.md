@@ -1,7 +1,5 @@
 ---
-id: keybindings
 title: Keybindings
-sidebar_label: Keybindings
 description: Default M31A keyboard shortcuts and how to override them.
 ---
 

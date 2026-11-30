@@ -1,7 +1,5 @@
 ---
-id: development
 title: Development setup
-sidebar_label: Development
 description: Clone, build, run, and debug M31A from source.
 ---
 

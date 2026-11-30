@@ -1,7 +1,5 @@
 ---
-id: telemetry
 title: Telemetry
-sidebar_label: Telemetry
 description: Telemetry settings, environment variables, precedence, and privacy controls.
 ---
 

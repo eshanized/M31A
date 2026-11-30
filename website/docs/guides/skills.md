@@ -1,7 +1,5 @@
 ---
-id: skills
 title: Agent skills
-sidebar_label: Skills
 description: Package reusable instructions and workflows as discoverable agent skills.
 ---
 
