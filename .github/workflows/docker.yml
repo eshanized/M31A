@@ -30,6 +30,8 @@ jobs:
   docker:
     name: 'Build & Push Sandbox Image'
     runs-on: 'ubuntu-latest'
+    env:
+      DOCKERHUB_USER: '${{ secrets.DOCKERHUB_USERNAME }}'
     steps:
       - name: 'Checkout'
         uses: 'actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8' # ratchet:actions/checkout@v5
@@ -43,7 +45,6 @@ jobs:
           REF_NAME: '${{ github.ref_name }}'
           INPUT_TAG: '${{ github.event.inputs.tag }}'
           PUSH_LATEST: '${{ github.event.inputs.push_latest }}'
-          DOCKERHUB_USER: '${{ secrets.DOCKERHUB_USERNAME }}'
         run: |
           if [[ -n "${INPUT_TAG}" ]]; then
             IMAGE_TAG="${INPUT_TAG#v}"
@@ -81,7 +82,7 @@ jobs:
           password: '${{ secrets.GITHUB_TOKEN }}'
 
       - name: 'Log in to Docker Hub'
-        if: "${{ secrets.DOCKERHUB_USERNAME != '' }}"
+        if: "${{ env.DOCKERHUB_USER != '' }}"
         uses: 'docker/login-action@184bdaa0721073962dff0199f1fb9940f07167d1' # ratchet:docker/login-action@v3
         with:
           username: '${{ secrets.DOCKERHUB_USERNAME }}'
