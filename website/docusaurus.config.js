@@ -13,8 +13,9 @@ const config = {
   tagline: 'An open-source, agentic coding terminal powered by NVIDIA NIM',
   favicon: 'img/favicon.svg',
 
-  // GitHub Pages project site: https://eshanized.github.io/M31A/
-  url: `https://${orgName}.github.io`,
+  // GitHub Pages project site. The repository's Pages configuration redirects
+  // the github.io URL to this custom domain, so canonical URLs use it.
+  url: 'https://eshanized.is-a.dev',
   baseUrl: `/${repoName}/`,
   trailingSlash: false,
   organizationName: orgName,

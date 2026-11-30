@@ -142,7 +142,7 @@ npm run preflight
 
 ## Links
 
-- **[Documentation site](https://eshanized.github.io/M31A/)**
+- **[Documentation site](https://eshanized.is-a.dev/M31A/)**
 - **[npm Package](https://www.npmjs.com/package/m31a)**
 - **[GitHub Repository](https://github.com/eshanized/M31A)**
 - **[GitHub Releases](https://github.com/eshanized/M31A/releases)**

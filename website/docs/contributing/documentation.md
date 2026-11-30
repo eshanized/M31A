@@ -58,7 +58,8 @@ or relative documentation links.
 `actions/deploy-pages`. Pull requests run the build job without deploying.
 
 The site is published at
-`https://eshanized.github.io/M31A/`. In repository settings, choose
+`https://eshanized.is-a.dev/M31A/` (the `eshanized.github.io/M31A/` URL redirects
+there). In repository settings, choose
 **GitHub Actions** as the Pages source. Workflow actions are pinned to commit
 SHAs by repository policy.
 

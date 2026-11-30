@@ -2,7 +2,8 @@
 
 This directory contains the [Docusaurus 3](https://docusaurus.io/) site
 published to GitHub Pages at
-<https://eshanized.github.io/M31A/>.
+<https://eshanized.is-a.dev/M31A/> (the `eshanized.github.io/M31A/` URL redirects
+there).
 
 ## Local development
 
