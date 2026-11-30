@@ -1,10 +1,15 @@
 /**
- * `m31a schedule <create|list|delete|trigger|tick>` command and handlers.
+ * `m31a schedule <create|list|pause|resume|delete|trigger|tick|executions>` command and handlers.
  */
 import type { CommandModule, Argv } from 'yargs';
 import process from 'node:process';
 import { resolveHubDataDir } from '../hub/index.js';
-import { ScheduleRunner, ScheduleStore } from '../schedules/index.js';
+import {
+  createCliScheduleExecutor,
+  ScheduleRunner,
+  ScheduleStore,
+  type ScheduleMode,
+} from '../schedules/index.js';
 
 export interface ScheduleCommandIo {
   writeln(text?: string): void;
@@ -14,6 +19,11 @@ export interface ScheduleCommandIo {
 export interface ScheduleCommandOptions {
   dataDir?: string;
   store?: ScheduleStore;
+  workspaceRoot?: string;
+  mode?: ScheduleMode;
+  provider?: string;
+  model?: string;
+  runDueNow?: boolean;
 }
 
 export async function runScheduleCommand(
@@ -34,7 +44,15 @@ export async function runScheduleCommand(
         return 1;
       }
       try {
-        const created = store.create({ name, cronPattern, prompt });
+        const created = store.create({
+          name,
+          cronPattern,
+          prompt,
+          workspaceRoot: options.workspaceRoot,
+          mode: options.mode,
+          provider: options.provider,
+          model: options.model,
+        });
         io.writeln(`created ${created.id} (${created.cronPattern})`);
         io.writeln(`next run: ${new Date(created.nextRunAt).toISOString()}`);
         return 0;
@@ -50,6 +68,21 @@ export async function runScheduleCommand(
         );
       }
       return 0;
+    case 'pause':
+    case 'resume': {
+      const id = args[1];
+      const updated = id
+        ? action === 'pause'
+          ? store.pause(id)
+          : store.resume(id)
+        : undefined;
+      if (!updated) {
+        io.writeErr(`schedule "${id ?? ''}" not found`);
+        return 1;
+      }
+      io.writeln(`${action}d ${updated.id}`);
+      return 0;
+    }
     case 'delete': {
       const id = args[1];
       if (!id || !store.delete(id)) {
@@ -70,36 +103,93 @@ export async function runScheduleCommand(
       return 0;
     }
     case 'tick': {
-      const executions = new ScheduleRunner(store).tick();
+      const runner = new ScheduleRunner(
+        store,
+        options.runDueNow ? { executor: createCliScheduleExecutor() } : {},
+      );
+      const executions = options.runDueNow
+        ? await runner.runDue()
+        : runner.tick();
       io.writeln(`triggered ${executions.length} due schedule(s)`);
       return 0;
     }
+    case 'executions': {
+      const scheduleId = args[1];
+      const list = store.listExecutions({ scheduleId, limit: 20 });
+      for (const exec of list) {
+        io.writeln(
+          `${exec.id} schedule=${exec.scheduleId} status=${exec.status} at=${new Date(exec.triggeredAt).toISOString()}${exec.error ? ` error=${exec.error}` : ''}`,
+        );
+      }
+      return 0;
+    }
     default:
-      io.writeErr('usage: schedule <create|list|delete|trigger|tick>');
+      io.writeErr(
+        'usage: schedule <create|list|pause|resume|delete|trigger|tick|executions>',
+      );
       return 1;
   }
 }
 
-function readArgs(value: unknown): string[] {
-  if (Array.isArray(value)) {
-    return value.filter((item): item is string => typeof item === 'string');
-  }
-  return typeof value === 'string' ? [value] : [];
-}
+import { readStringArgs, readStringOption } from './utils.js';
 
 export const scheduleCommand: CommandModule = {
   command: 'schedule [args..]',
   describe: 'Create and manage scheduled agent runs.',
   builder: (yargs: Argv) =>
-    yargs.positional('args', {
-      describe: 'subcommand and arguments',
-      type: 'string',
-    }),
+    yargs
+      .positional('args', {
+        describe: 'subcommand and arguments',
+        type: 'string',
+      })
+      .option('data-dir', {
+        type: 'string',
+        description: 'Hub data directory override.',
+      })
+      .option('workspace', {
+        type: 'string',
+        description: 'Workspace root for scheduled runs.',
+      })
+      .option('mode', {
+        type: 'string',
+        choices: ['yolo', 'act', 'plan'],
+        description: 'Approval mode for scheduled runs.',
+      })
+      .option('provider', {
+        type: 'string',
+        description: 'Provider override for scheduled runs.',
+      })
+      .option('model', {
+        type: 'string',
+        description: 'Model override for scheduled runs.',
+      })
+      .option('run', {
+        type: 'boolean',
+        default: false,
+        description: 'Execute due schedules on `schedule tick`.',
+      }),
   handler: async (argv) => {
-    const result = await runScheduleCommand(readArgs(argv['args']), {
-      writeln: (text) => process.stdout.write(`${text ?? ''}\n`),
-      writeErr: (text) => process.stderr.write(`${text}\n`),
-    });
+    const mode =
+      argv['mode'] === 'yolo' ||
+      argv['mode'] === 'act' ||
+      argv['mode'] === 'plan'
+        ? argv['mode']
+        : undefined;
+    const result = await runScheduleCommand(
+      readStringArgs(argv['args']),
+      {
+        writeln: (text) => process.stdout.write(`${text ?? ''}\n`),
+        writeErr: (text) => process.stderr.write(`${text}\n`),
+      },
+      {
+        dataDir: readStringOption(argv, 'data-dir'),
+        workspaceRoot: readStringOption(argv, 'workspace'),
+        mode,
+        provider: readStringOption(argv, 'provider'),
+        model: readStringOption(argv, 'model'),
+        runDueNow: Boolean(argv['run']),
+      },
+    );
     if (result !== 0) process.exitCode = result;
   },
 };

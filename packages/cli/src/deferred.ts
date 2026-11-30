@@ -62,7 +62,9 @@ export async function runDeferredCommand(settings: MergedSettings) {
 
   await deferredCommand.handler(argvWithSettings);
   await runExitCleanup();
-  process.exit(ExitCodes.SUCCESS);
+  process.exit(
+    typeof process.exitCode === 'number' ? process.exitCode : ExitCodes.SUCCESS,
+  );
 }
 
 /**

@@ -10,6 +10,7 @@ import { CommandService } from './services/CommandService.js';
 import { BuiltinCommandLoader } from './services/BuiltinCommandLoader.js';
 import { FileCommandLoader } from './services/FileCommandLoader.js';
 import { McpPromptLoader } from './services/McpPromptLoader.js';
+import { SkillCommandLoader } from './services/SkillCommandLoader.js';
 import type { CommandContext } from './ui/commands/types.js';
 import { createNonInteractiveUI } from './ui/noninteractive/nonInteractiveUi.js';
 import type { LoadedSettings } from './config/settings.js';
@@ -39,6 +40,7 @@ export const handleSlashCommand = async (
       new BuiltinCommandLoader(config),
       new McpPromptLoader(config),
       new FileCommandLoader(config),
+      new SkillCommandLoader(config),
     ],
     abortController.signal,
   );

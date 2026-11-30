@@ -15,7 +15,23 @@ import {
 import WebSocket from 'ws';
 
 const ACTIVITY_ID_HEADER = 'x-activity-request-id';
-const MAX_BUFFER_SIZE = 100;
+const MAX_BUFFER_SIZE = 200;
+
+function shouldSkipLocalUrl(url: string): boolean {
+  const devtoolsPort = process.env['M31A_DEVTOOLS_PORT'] || '25417';
+  const isLoopback =
+    url.includes('127.0.0.1') ||
+    url.includes('localhost') ||
+    url.includes('[::1]');
+  if (!isLoopback) return false;
+  if (
+    url.includes(`127.0.0.1:${devtoolsPort}`) ||
+    url.includes(`localhost:${devtoolsPort}`)
+  ) {
+    return true;
+  }
+  return process.env['M31A_DEVTOOLS_INCLUDE_LOCALHOST'] !== 'true';
+}
 
 function isHeaderRecord(
   h: http.OutgoingHttpHeaders | readonly string[],
@@ -134,7 +150,7 @@ export class ActivityLogger extends EventEmitter {
   >();
   private networkBufferIds: string[] = [];
   private consoleBuffer: Array<ConsoleLogPayload & { timestamp: number }> = [];
-  private readonly bufferLimit = 10;
+  private readonly bufferLimit = 200;
 
   static getInstance(): ActivityLogger {
     if (!ActivityLogger.instance) {
@@ -227,9 +243,13 @@ export class ActivityLogger extends EventEmitter {
       const headers = { ...sanitized.headers };
       for (const key of Object.keys(headers)) {
         if (
-          ['authorization', 'cookie', 'x-goog-api-key'].includes(
-            key.toLowerCase(),
-          )
+          [
+            'authorization',
+            'cookie',
+            'x-goog-api-key',
+            'x-api-key',
+            'api-key',
+          ].includes(key.toLowerCase())
         ) {
           headers[key] = '[REDACTED]';
         }
@@ -293,8 +313,7 @@ export class ActivityLogger extends EventEmitter {
           : input instanceof URL
             ? input.toString()
             : input.url;
-      if (url.includes('127.0.0.1') || url.includes('localhost'))
-        return originalFetch(input, init);
+      if (shouldSkipLocalUrl(url)) return originalFetch(input, init);
 
       const id = Math.random().toString(36).substring(7);
 
@@ -472,7 +491,7 @@ export class ActivityLogger extends EventEmitter {
           `${protocol}//${options.hostname || options.host || 'localhost'}${options.path || '/'}`;
       }
 
-      if (url.includes('127.0.0.1') || url.includes('localhost')) {
+      if (shouldSkipLocalUrl(url)) {
         return callHttpRequest(originalFn, args);
       }
 
@@ -603,13 +622,21 @@ export class ActivityLogger extends EventEmitter {
           typeof rawEncoding === 'string'
             ? rawEncoding.toLowerCase().trim()
             : '';
-        let decompressor: zlib.Gunzip | zlib.Inflate | null = null;
+        let decompressor:
+          | zlib.Gunzip
+          | zlib.Inflate
+          | zlib.BrotliDecompress
+          | null = null;
         if (encoding === 'gzip' || encoding === 'x-gzip') {
           decompressor = zlib.createGunzip({
             flush: zlib.constants.Z_SYNC_FLUSH,
           });
         } else if (encoding === 'deflate') {
           decompressor = zlib.createInflate({
+            flush: zlib.constants.Z_SYNC_FLUSH,
+          });
+        } else if (encoding === 'br') {
+          decompressor = zlib.createBrotliDecompress({
             flush: zlib.constants.Z_SYNC_FLUSH,
           });
         }

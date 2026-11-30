@@ -1126,4 +1126,58 @@ describe('ToolConfirmationMessage', () => {
       unmount();
     });
   });
+
+  describe('diff layout toggling', () => {
+    it('cycles edit diff layout between auto, unified, and split on pressing v', async () => {
+      const editDetails: SerializableConfirmationDetails = {
+        type: 'edit',
+        title: 'Confirm Edit',
+        fileName: 'example.ts',
+        filePath: '/example.ts',
+        fileDiff:
+          '--- a/example.ts\n+++ b/example.ts\n@@ -1 +1 @@\n-const a = 1;\n+const a = 2;',
+        originalContent: 'const a = 1;',
+        newContent: 'const a = 2;',
+      };
+
+      const { stdin, waitUntilReady, lastFrame, unmount } =
+        await renderWithProviders(
+          <ToolConfirmationMessage
+            callId="diff-layout-1"
+            confirmationDetails={editDetails}
+            config={mockConfig}
+            getPreferredEditor={vi.fn()}
+            availableTerminalHeight={30}
+            terminalWidth={130}
+            toolName="edit"
+          />,
+        );
+
+      await waitUntilReady();
+      expect(lastFrame()).not.toContain('[View:');
+
+      await act(async () => {
+        stdin.write('v');
+      });
+      await waitFor(() => {
+        expect(lastFrame()).toContain('[View: unified]');
+      });
+
+      await act(async () => {
+        stdin.write('v');
+      });
+      await waitFor(() => {
+        expect(lastFrame()).toContain('[View: split]');
+      });
+
+      await act(async () => {
+        stdin.write('v');
+      });
+      await waitFor(() => {
+        expect(lastFrame()).not.toContain('[View:');
+      });
+
+      unmount();
+    });
+  });
 });

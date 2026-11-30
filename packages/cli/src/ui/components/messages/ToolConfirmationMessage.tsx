@@ -79,6 +79,9 @@ export const ToolConfirmationMessage: React.FC<
   const [isCancelling, setIsCancelling] = useState(false);
   const [feedbackMode, setFeedbackMode] = useState(false);
   const [feedbackText, setFeedbackText] = useState('');
+  const [diffLayout, setDiffLayout] = useState<'auto' | 'unified' | 'split'>(
+    'auto',
+  );
   const isMcpToolDetailsExpanded =
     mcpDetailsExpansionState.callId === callId
       ? mcpDetailsExpansionState.expanded
@@ -278,6 +281,19 @@ export const ToolConfirmationMessage: React.FC<
           setFeedbackText((prev) => prev + key.sequence);
           return true;
         }
+        return true;
+      }
+      if (
+        !handlesOwnUI &&
+        confirmationDetails.type === 'edit' &&
+        !confirmationDetails.isModifying &&
+        !key.ctrl &&
+        !key.alt &&
+        (key.name === 'v' || key.sequence === 'v')
+      ) {
+        setDiffLayout((prev) =>
+          prev === 'auto' ? 'unified' : prev === 'unified' ? 'split' : 'auto',
+        );
         return true;
       }
       if (
@@ -744,17 +760,24 @@ export const ToolConfirmationMessage: React.FC<
           bodyContent = (
             <>
               <Box
+                flexDirection="column"
                 borderStyle="round"
                 borderColor={theme.border.default}
                 paddingX={1}
                 paddingY={0}
                 marginBottom={0}
               >
+                {diffLayout !== 'auto' && (
+                  <Text color={theme.text.secondary}>
+                    [View: {diffLayout}] (press v to cycle layout)
+                  </Text>
+                )}
                 <DiffRenderer
                   diffContent={stripUnsafeCharacters(
                     confirmationDetails.fileDiff,
                   )}
                   filename={sanitizeForDisplay(confirmationDetails.fileName)}
+                  layout={diffLayout}
                   disableTruncation={
                     confirmationDetails.isBuildFile &&
                     !isLockFile(confirmationDetails.fileName)
@@ -1041,6 +1064,7 @@ export const ToolConfirmationMessage: React.FC<
       activeTheme,
       config,
       toolName,
+      diffLayout,
     ]);
 
   const bodyOverflowDirection: 'top' | 'bottom' =

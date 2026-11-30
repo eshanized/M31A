@@ -11,6 +11,7 @@ import { modelsCommand } from '../commands/models.js';
 import { hubCommand } from '../commands/hub.js';
 import { scheduleCommand } from '../commands/schedule.js';
 import { connectCommand } from '../commands/connect.js';
+import { defer } from '../deferred.js';
 import {
   setM31aMdFilename as setServerM31aMdFilename,
   resetM31aMdFilename,
@@ -290,9 +291,9 @@ export async function parseArguments(
   yargsInstance.command(skillsCommand);
   yargsInstance.command(hooksCommand);
   yargsInstance.command(modelsCommand);
-  yargsInstance.command(hubCommand);
-  yargsInstance.command(scheduleCommand);
-  yargsInstance.command(connectCommand);
+  yargsInstance.command(defer(hubCommand, 'hub'));
+  yargsInstance.command(defer(scheduleCommand, 'schedule'));
+  yargsInstance.command(defer(connectCommand, 'connect'));
 
   yargsInstance
     .command('$0 [query..]', 'Launch M31A', (yargsInstance) =>

@@ -30,7 +30,13 @@ export async function validateNonInteractiveAuth(
 
     const authType: AuthType = effectiveAuthType;
 
-    if (!useExternalAuth) {
+    const providerId = nonInteractiveConfig.getProvider?.();
+    const hasCustomProvider =
+      Boolean(providerId && providerId !== 'nvidia-nim') ||
+      Boolean(nonInteractiveConfig.getProviderConfig?.()) ||
+      Boolean(process.env['M31A_PROVIDER_BASE_URL']);
+
+    if (!useExternalAuth && !hasCustomProvider) {
       const err = await validateAuthMethod(String(authType));
       if (err != null) {
         throw new Error(err);

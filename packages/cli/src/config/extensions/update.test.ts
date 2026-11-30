@@ -316,6 +316,10 @@ describe('Extension Update Logic', () => {
       ).rejects.toThrow('Updated extension not found after installation');
 
       expect(copyExtension).toHaveBeenCalledWith(
+        mockExtension.path,
+        '/tmp/mock-dir',
+      );
+      expect(copyExtension).toHaveBeenCalledWith(
         '/tmp/mock-dir',
         mockExtension.path,
       );
@@ -350,7 +354,10 @@ describe('Extension Update Logic', () => {
       expect(declined.message).toBe(
         'Installation cancelled for "test-extension".',
       );
-      expect(copyExtension).not.toHaveBeenCalled();
+      expect(copyExtension).not.toHaveBeenCalledWith(
+        '/tmp/mock-dir',
+        mockExtension.path,
+      );
       expect(errorSpy).not.toHaveBeenCalledWith(
         expect.stringContaining('rolling back'),
       );

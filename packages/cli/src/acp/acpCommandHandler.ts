@@ -7,6 +7,49 @@ import { RestoreCommand } from './commands/restore.js';
 import { AboutCommand } from './commands/about.js';
 import { HelpCommand } from './commands/help.js';
 
+function tokenizeCommandArgs(rawArgs: string): string[] {
+  const tokens: string[] = [];
+  let current = '';
+  let quote: '"' | "'" | null = null;
+  let escaped = false;
+
+  for (const ch of rawArgs) {
+    if (escaped) {
+      current += ch;
+      escaped = false;
+      continue;
+    }
+    if (ch === '\\' && quote !== "'") {
+      escaped = true;
+      continue;
+    }
+    if (quote) {
+      if (ch === quote) {
+        quote = null;
+      } else {
+        current += ch;
+      }
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      continue;
+    }
+    if (/\s/.test(ch)) {
+      if (current.length > 0) {
+        tokens.push(current);
+        current = '';
+      }
+      continue;
+    }
+    current += ch;
+  }
+  if (current.length > 0) {
+    tokens.push(current);
+  }
+  return tokens;
+}
+
 export class CommandHandler {
   private registry: CommandRegistry;
 
@@ -58,7 +101,7 @@ export class CommandHandler {
     try {
       const result = await commandToExecute.execute(
         context,
-        args ? args.split(/\s+/) : [],
+        args ? tokenizeCommandArgs(args) : [],
       );
 
       let messageContent = '';

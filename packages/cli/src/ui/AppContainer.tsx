@@ -332,7 +332,56 @@ function refreshStdoutSize(stream: NodeJS.WriteStream): void {
   }
 }
 
+interface StreamAdapterArgs {
+  agentArgs: Omit<Parameters<typeof useAgentStream>[0], 'agent'> & {
+    getPreferredEditor: Parameters<typeof useM31aStream>[8];
+  };
+  m31aArgs: Parameters<typeof useM31aStream>;
+}
+
+const useAgentStreamAdapter = ({ agentArgs }: StreamAdapterArgs) => {
+  const { getPreferredEditor, ...restAgentArgs } = agentArgs;
+  const agent = useMemo(
+    () =>
+      new LegacyAgentProtocol({
+        // config is always present in practice (AppContainer enforces it);
+        // fall back to undefined only as a type-safe guard.
+        config: restAgentArgs.config!,
+        getPreferredEditor,
+      }),
+    [restAgentArgs.config, getPreferredEditor],
+  );
+  return useAgentStream({ agent, ...restAgentArgs });
+};
+
+const useLegacyStreamAdapter = ({ m31aArgs }: StreamAdapterArgs) =>
+  useM31aStream(...m31aArgs);
+
+interface AppContainerImplProps extends AppContainerProps {
+  useStreamAdapter: (
+    args: StreamAdapterArgs,
+  ) => ReturnType<typeof useAgentStream> | ReturnType<typeof useM31aStream>;
+}
+
 export const AppContainer = (props: AppContainerProps) => {
+  const mode = props.config?.getAgentSessionInteractiveEnabled()
+    ? 'agent'
+    : 'legacy';
+  return (
+    <AppContainerImpl
+      key={mode}
+      {...props}
+      useStreamAdapter={
+        mode === 'agent' ? useAgentStreamAdapter : useLegacyStreamAdapter
+      }
+    />
+  );
+};
+
+const AppContainerImpl = ({
+  useStreamAdapter,
+  ...props
+}: AppContainerImplProps) => {
   const isHelpDismissKey = useIsHelpDismissKey();
   const keyMatchers = useKeyMatchers();
   const { config, initializationResult, resumedSessionData } = props;
@@ -1445,48 +1494,39 @@ export const AppContainer = (props: AppContainerProps) => {
     };
   }, [config]);
 
-  const streamAgent = useMemo(
-    () =>
-      config?.getAgentSessionInteractiveEnabled()
-        ? new LegacyAgentProtocol({ config, getPreferredEditor })
-        : undefined,
-    [config, getPreferredEditor],
-  );
-
-  const activeStream = streamAgent
-    ? // eslint-disable-next-line react-hooks/rules-of-hooks
-      useAgentStream({
-        agent: streamAgent,
-        config,
-        addItem: historyManager.addItem,
-        onCancelSubmit,
-        isShellFocused: embeddedShellFocused,
-        isEditorDialogOpen,
-        logger,
-      })
-    : // eslint-disable-next-line react-hooks/rules-of-hooks
-      useM31aStream(
-        config.getM31aClient(),
-        historyManager.history,
-        historyManager.addItem,
-        config,
-        settings,
-        setDebugMessage,
-        handleSlashCommand,
-        shellModeActive,
-        getPreferredEditor,
-        onAuthError,
-        performMemoryRefresh,
-        modelSwitchedFromQuotaError,
-        setModelSwitchedFromQuotaError,
-        onCancelSubmit,
-        setEmbeddedShellFocused,
-        terminalWidth,
-        terminalHeight,
-        embeddedShellFocused,
-        consumePendingHints,
-        isEditorDialogOpen,
-      );
+  const activeStream = useStreamAdapter({
+    agentArgs: {
+      config,
+      addItem: historyManager.addItem,
+      onCancelSubmit,
+      isShellFocused: embeddedShellFocused,
+      isEditorDialogOpen,
+      logger,
+      getPreferredEditor,
+    },
+    m31aArgs: [
+      config.getM31aClient(),
+      historyManager.history,
+      historyManager.addItem,
+      config,
+      settings,
+      setDebugMessage,
+      handleSlashCommand,
+      shellModeActive,
+      getPreferredEditor,
+      onAuthError,
+      performMemoryRefresh,
+      modelSwitchedFromQuotaError,
+      setModelSwitchedFromQuotaError,
+      onCancelSubmit,
+      setEmbeddedShellFocused,
+      terminalWidth,
+      terminalHeight,
+      embeddedShellFocused,
+      consumePendingHints,
+      isEditorDialogOpen,
+    ],
+  });
 
   const {
     streamingState,

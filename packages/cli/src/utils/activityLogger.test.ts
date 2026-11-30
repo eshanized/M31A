@@ -14,9 +14,9 @@ describe('ActivityLogger', () => {
     logger.clearBufferedLogs();
   });
 
-  it('buffers the last 10 requests with all their events grouped', () => {
-    // Emit 15 requests, each with an initial + response event
-    for (let i = 0; i < 15; i++) {
+  it('buffers the last 200 requests with all their events grouped', () => {
+    // Emit 210 requests, each with an initial + response event
+    for (let i = 0; i < 210; i++) {
       const initial: NetworkLog = {
         id: `req-${i}`,
         timestamp: i * 2,
@@ -39,12 +39,12 @@ describe('ActivityLogger', () => {
     }
 
     const logs = logger.getBufferedLogs();
-    // 10 requests * 2 events each = 20 events
-    expect(logs.network.length).toBe(20);
-    // Oldest kept should be req-5 (first 5 evicted)
-    expect(logs.network[0].id).toBe('req-5');
-    // Last should be req-14
-    expect(logs.network[19].id).toBe('req-14');
+    // 200 requests * 2 events each = 400 events
+    expect(logs.network.length).toBe(400);
+    // Oldest kept should be req-10 (first 10 evicted)
+    expect(logs.network[0].id).toBe('req-10');
+    // Last should be req-209
+    expect(logs.network[399].id).toBe('req-209');
   });
 
   it('keeps all chunk events for a buffered request', () => {
@@ -76,16 +76,35 @@ describe('ActivityLogger', () => {
     expect(logs.network.every((l) => l.id === 'chunked')).toBe(true);
   });
 
-  it('buffers only the last 10 console logs', () => {
-    for (let i = 0; i < 15; i++) {
+  it('buffers only the last 200 console logs', () => {
+    for (let i = 0; i < 210; i++) {
       const log: ConsoleLogPayload = { content: `log-${i}`, type: 'log' };
       logger.logConsole(log);
     }
 
     const logs = logger.getBufferedLogs();
-    expect(logs.console.length).toBe(10);
-    expect(logs.console[0].content).toBe('log-5');
-    expect(logs.console[9].content).toBe('log-14');
+    expect(logs.console.length).toBe(200);
+    expect(logs.console[0].content).toBe('log-10');
+    expect(logs.console[199].content).toBe('log-209');
+  });
+
+  it('redacts x-api-key and api-key request headers', () => {
+    logger.emitNetworkEvent({
+      id: 'api-key-req',
+      timestamp: 1,
+      method: 'POST',
+      url: 'https://api.example.com/v1/messages',
+      headers: {
+        'x-api-key': 'secret-anthropic-key',
+        'api-key': 'secret-azure-key',
+        'content-type': 'application/json',
+      },
+      pending: true,
+    });
+    const logs = logger.getBufferedLogs();
+    expect(logs.network[0].headers?.['x-api-key']).toBe('[REDACTED]');
+    expect(logs.network[0].headers?.['api-key']).toBe('[REDACTED]');
+    expect(logs.network[0].headers?.['content-type']).toBe('application/json');
   });
 
   it('getBufferedLogs is non-destructive', () => {

@@ -96,6 +96,7 @@ export async function updateExtension(
 
   const tempDir = await ExtensionStorage.createTmpDir();
   try {
+    await copyExtension(extension.path, tempDir);
     const previousExtensionConfig = await extensionManager.loadExtensionConfig(
       extension.path,
     );
