@@ -108,6 +108,67 @@ export async function activate(
     workspacePath,
     ideInfo,
     diffHandler: diffManager,
+    workspaceToolsHandler: {
+      async getDiagnostics(filePath?: string) {
+        const formatSeverity = (
+          severity: vscode.DiagnosticSeverity,
+        ): string => {
+          switch (severity) {
+            case vscode.DiagnosticSeverity.Error:
+              return 'error';
+            case vscode.DiagnosticSeverity.Warning:
+              return 'warning';
+            case vscode.DiagnosticSeverity.Information:
+              return 'info';
+            default:
+              return 'hint';
+          }
+        };
+        if (filePath) {
+          const uri = vscode.Uri.file(path.resolve(filePath));
+          const diags = vscode.languages.getDiagnostics(uri);
+          return diags.map((d) => ({
+            filePath: uri.fsPath,
+            line: d.range.start.line + 1,
+            character: d.range.start.character + 1,
+            severity: formatSeverity(d.severity),
+            message: d.message,
+            ...(d.source ? { source: d.source } : {}),
+          }));
+        }
+        const all = vscode.languages.getDiagnostics();
+        const out = [];
+        for (const [uri, diags] of all) {
+          for (const d of diags) {
+            out.push({
+              filePath: uri.fsPath,
+              line: d.range.start.line + 1,
+              character: d.range.start.character + 1,
+              severity: formatSeverity(d.severity),
+              message: d.message,
+              ...(d.source ? { source: d.source } : {}),
+            });
+          }
+        }
+        return out;
+      },
+      async openFile(filePath: string, line?: number) {
+        const doc = await vscode.workspace.openTextDocument(
+          vscode.Uri.file(path.resolve(filePath)),
+        );
+        const selection =
+          typeof line === 'number' && line >= 1
+            ? {
+                start: { line: line - 1, character: 0 },
+                end: { line: line - 1, character: 0 },
+              }
+            : undefined;
+        await vscode.window.showTextDocument(doc, {
+          preview: false,
+          ...(selection ? { selection } : {}),
+        });
+      },
+    },
     log,
   });
   serverRef.current = server;
@@ -133,8 +194,22 @@ export async function activate(
   }
 
   const tracker = new OpenFilesTracker();
+  let selectionDebounceTimer: ReturnType<typeof setTimeout> | undefined;
   const publishContext = () => {
+    if (selectionDebounceTimer) {
+      clearTimeout(selectionDebounceTimer);
+      selectionDebounceTimer = undefined;
+    }
     void server?.broadcastContextUpdate(tracker.buildContext());
+  };
+  const publishContextDebounced = () => {
+    if (selectionDebounceTimer) {
+      clearTimeout(selectionDebounceTimer);
+    }
+    selectionDebounceTimer = setTimeout(() => {
+      selectionDebounceTimer = undefined;
+      void server?.broadcastContextUpdate(tracker.buildContext());
+    }, 150);
   };
 
   if (vscode.window.activeTextEditor?.document.uri.scheme === 'file') {
@@ -160,7 +235,7 @@ export async function activate(
       publishContext();
     }),
     vscode.window.onDidChangeTextEditorSelection(() => {
-      publishContext();
+      publishContextDebounced();
     }),
     vscode.workspace.onDidOpenTextDocument((doc) => {
       if (doc.uri.scheme === 'file') {
@@ -208,6 +283,10 @@ export async function activate(
     }),
     {
       dispose: () => {
+        if (selectionDebounceTimer) {
+          clearTimeout(selectionDebounceTimer);
+          selectionDebounceTimer = undefined;
+        }
         void server?.stop();
         if (activeServer === server) {
           activeServer = undefined;

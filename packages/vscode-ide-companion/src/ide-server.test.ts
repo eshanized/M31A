@@ -200,4 +200,88 @@ describe('IdeServer', () => {
     await server.stop();
     expect(fs.existsSync(discoveryFile!)).toBe(false);
   });
+
+  it('registers and invokes getDiagnostics and openFile when workspaceToolsHandler is provided', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'm31a-server-ws-'));
+    tempDirs.push(tmpDir);
+    const { handler } = createDiffHandler();
+    const openedFiles: Array<{ filePath: string; line?: number }> = [];
+
+    const server = new IdeServer({
+      workspacePath: '/repo',
+      ideInfo: { name: 'vscode', displayName: 'VS Code' },
+      diffHandler: handler,
+      workspaceToolsHandler: {
+        async getDiagnostics(filePath) {
+          return [
+            {
+              filePath: filePath ?? '/repo/index.ts',
+              line: 10,
+              character: 2,
+              severity: 'error',
+              message: 'Cannot find name foo',
+              source: 'ts',
+            },
+          ];
+        },
+        async openFile(filePath, line) {
+          openedFiles.push({ filePath, line });
+        },
+      },
+      connectionDir: tmpDir,
+      idePid: 3333,
+    });
+    servers.push(server);
+
+    const port = await server.start();
+    const client = new Client({ name: 'test-ws-client', version: '0.2.0' });
+    clients.push(client);
+
+    await client.connect(
+      new StreamableHTTPClientTransport(
+        new URL(`http://127.0.0.1:${port}/mcp`),
+        {
+          requestInit: {
+            headers: { Authorization: `Bearer ${server.getAuthToken()}` },
+          },
+        },
+      ),
+    );
+
+    const tools = await client.listTools();
+    expect(tools.tools.map((t) => t.name).sort()).toEqual([
+      'closeDiff',
+      'getDiagnostics',
+      'openDiff',
+      'openFile',
+    ]);
+
+    const diagRes = await client.callTool({
+      name: 'getDiagnostics',
+      arguments: { filePath: '/repo/index.ts' },
+    });
+    expect(diagRes.content).toEqual([
+      {
+        type: 'text',
+        text: JSON.stringify({
+          diagnostics: [
+            {
+              filePath: '/repo/index.ts',
+              line: 10,
+              character: 2,
+              severity: 'error',
+              message: 'Cannot find name foo',
+              source: 'ts',
+            },
+          ],
+        }),
+      },
+    ]);
+
+    await client.callTool({
+      name: 'openFile',
+      arguments: { filePath: '/repo/index.ts', line: 42 },
+    });
+    expect(openedFiles).toEqual([{ filePath: '/repo/index.ts', line: 42 }]);
+  });
 });

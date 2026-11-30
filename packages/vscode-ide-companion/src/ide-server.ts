@@ -20,10 +20,25 @@ export interface DiffToolHandler {
   ): Promise<string | undefined>;
 }
 
+export interface DiagnosticEntry {
+  filePath: string;
+  line: number;
+  character: number;
+  severity: string;
+  message: string;
+  source?: string;
+}
+
+export interface WorkspaceToolsHandler {
+  getDiagnostics(filePath?: string): Promise<DiagnosticEntry[]>;
+  openFile(filePath: string, line?: number): Promise<void>;
+}
+
 export interface IdeServerOptions {
   workspacePath: string;
   ideInfo: IdeInfo;
   diffHandler: DiffToolHandler;
+  workspaceToolsHandler?: WorkspaceToolsHandler;
   connectionDir?: string;
   idePid?: number;
   log?: (message: string) => void;
@@ -42,6 +57,15 @@ const OpenDiffInputShape = {
 const CloseDiffInputShape = {
   filePath: z.string(),
   suppressNotification: z.boolean().optional(),
+};
+
+const GetDiagnosticsInputShape = {
+  filePath: z.string().optional(),
+};
+
+const OpenFileInputShape = {
+  filePath: z.string(),
+  line: z.number().int().min(1).optional(),
 };
 
 function readRequestBody(req: http.IncomingMessage): Promise<unknown> {
@@ -313,6 +337,75 @@ export class IdeServer {
         }
       },
     );
+
+    if (this.options.workspaceToolsHandler) {
+      const wsHandler = this.options.workspaceToolsHandler;
+      mcp.registerTool(
+        'getDiagnostics',
+        {
+          description:
+            'List LSP diagnostics (errors and warnings) from the IDE.',
+          inputSchema: GetDiagnosticsInputShape,
+        },
+        async ({ filePath }) => {
+          try {
+            const diagnostics = await wsHandler.getDiagnostics(filePath);
+            return {
+              content: [
+                {
+                  type: 'text',
+                  text: JSON.stringify({ diagnostics }),
+                },
+              ],
+            };
+          } catch (error) {
+            return {
+              isError: true,
+              content: [
+                {
+                  type: 'text',
+                  text:
+                    error instanceof Error
+                      ? error.message
+                      : 'Failed to read IDE diagnostics.',
+                },
+              ],
+            };
+          }
+        },
+      );
+
+      mcp.registerTool(
+        'openFile',
+        {
+          description: 'Open a file in the IDE editor at an optional line.',
+          inputSchema: OpenFileInputShape,
+        },
+        async ({ filePath, line }) => {
+          try {
+            await wsHandler.openFile(filePath, line);
+            return {
+              content: [
+                { type: 'text', text: JSON.stringify({ opened: filePath }) },
+              ],
+            };
+          } catch (error) {
+            return {
+              isError: true,
+              content: [
+                {
+                  type: 'text',
+                  text:
+                    error instanceof Error
+                      ? error.message
+                      : 'Failed to open file in IDE.',
+                },
+              ],
+            };
+          }
+        },
+      );
+    }
 
     return mcp;
   }

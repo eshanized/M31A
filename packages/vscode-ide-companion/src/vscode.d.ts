@@ -176,6 +176,30 @@ declare module 'vscode' {
       message: string,
       ...items: string[]
     ): Promise<string | undefined>;
+    export function showTextDocument(
+      document: TextDocument,
+      options?: { preview?: boolean; selection?: Range },
+    ): Promise<TextEditor>;
+  }
+
+  export enum DiagnosticSeverity {
+    Error = 0,
+    Warning = 1,
+    Information = 2,
+    Hint = 3,
+  }
+
+  export interface Diagnostic {
+    readonly range: Range;
+    readonly message: string;
+    readonly severity: DiagnosticSeverity;
+    readonly source?: string;
+    readonly code?: string | number | { value: string | number };
+  }
+
+  export namespace languages {
+    export function getDiagnostics(resource: Uri): Diagnostic[];
+    export function getDiagnostics(): Array<[Uri, Diagnostic[]]>;
   }
 
   export namespace workspace {
