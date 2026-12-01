@@ -13,6 +13,7 @@
 !.m31a/commands/
 !.m31a/skills/
 !.m31a/settings.json
+!.m31a/audits/
 
 # Note: .geminipboard/ is NOT in gitignore so Gemini can access pasted images
 
