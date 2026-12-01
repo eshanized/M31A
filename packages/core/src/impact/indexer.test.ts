@@ -1,0 +1,295 @@
+/**
+ * @license
+ * Copyright 2026 M31A
+ * SPDX-License-Identifier: MIT
+ */
+
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import * as fs from 'node:fs/promises';
+import * as path from 'node:path';
+import { tmpdir } from '../utils/paths.js';
+import { WorkspaceContext } from '../utils/workspaceContext.js';
+import { ImpactIndexer } from './indexer.js';
+import { makeFileNodeId } from './graph.js';
+
+describe('ImpactIndexer & SemanticDependencyGraph', () => {
+  let tempRoot: string;
+  let repoDir: string;
+  let extraRootDir: string;
+  let indexFile: string;
+
+  beforeEach(async () => {
+    tempRoot = await fs.mkdtemp(path.join(tmpdir(), 'm31a-impact-indexer-'));
+    tempRoot = await fs.realpath(tempRoot);
+    repoDir = path.join(tempRoot, 'repo');
+    extraRootDir = path.join(tempRoot, 'extra-root');
+    indexFile = path.join(tempRoot, 'cache', 'impact-index.json');
+    await fs.mkdir(path.join(repoDir, 'src'), { recursive: true });
+    await fs.mkdir(path.join(extraRootDir, 'shared'), { recursive: true });
+  });
+
+  afterEach(async () => {
+    await fs.rm(tempRoot, { recursive: true, force: true });
+  });
+
+  it('builds graph with cycles, barrel re-exports, duplicate symbols, and missing references', async () => {
+    await fs.writeFile(
+      path.join(repoDir, 'src/impl.ts'),
+      `
+export function calculate(x: number): number {
+  return x * 2;
+}
+export function render(): string {
+  return 'impl';
+}
+`,
+    );
+    await fs.writeFile(
+      path.join(repoDir, 'src/barrel.ts'),
+      `export { calculate } from './impl.js';\n`,
+    );
+    await fs.writeFile(
+      path.join(repoDir, 'src/cycleA.ts'),
+      `
+import { pingB } from './cycleB.js';
+export function pingA(n: number): number {
+  return n > 0 ? pingB(n - 1) : 0;
+}
+`,
+    );
+    await fs.writeFile(
+      path.join(repoDir, 'src/cycleB.ts'),
+      `
+import { pingA } from './cycleA.js';
+export function pingB(n: number): number {
+  return n > 0 ? pingA(n - 1) : 1;
+}
+`,
+    );
+    await fs.writeFile(
+      path.join(repoDir, 'src/consumer.ts'),
+      `
+import { calculate } from './barrel.js';
+import { missingHelper } from './missing.js';
+export function render(): string {
+  return String(calculate(3)) + String(missingHelper ?? '');
+}
+`,
+    );
+
+    const workspaceContext = new WorkspaceContext(repoDir);
+    const indexer = new ImpactIndexer({
+      workspaceContext,
+      indexFilePath: indexFile,
+    });
+
+    const stats = await indexer.ensureIndexed();
+    expect(stats.indexedFiles).toBe(5);
+    expect(stats.parsedFiles).toBe(5);
+
+    const graph = indexer.getGraph();
+    // Duplicate symbol `render` exists in both impl.ts and consumer.ts
+    const renderSymbols = graph.findSymbolsByName('render');
+    expect(renderSymbols).toHaveLength(2);
+
+    // Barrel resolution: consumer.ts calls calculate -> impl.ts#calculate
+    const calcSymbols = graph.findSymbolsByName('calculate');
+    expect(calcSymbols).toHaveLength(1);
+    const incomingToCalc = graph.getIncomingEdges(calcSymbols[0].id);
+    expect(
+      incomingToCalc.some(
+        (e) =>
+          e.kind === 'calls' &&
+          e.evidence.sourceFile.endsWith('src/consumer.ts'),
+      ),
+    ).toBe(true);
+
+    // Cycle edges exist without infinite loops
+    const pingASyms = graph.findSymbolsByName('pingA');
+    const pingBSyms = graph.findSymbolsByName('pingB');
+    expect(
+      graph
+        .getOutgoingEdges(pingASyms[0].id)
+        .some((e) => e.to === pingBSyms[0].id && e.kind === 'calls'),
+    ).toBe(true);
+    expect(
+      graph
+        .getOutgoingEdges(pingBSyms[0].id)
+        .some((e) => e.to === pingASyms[0].id && e.kind === 'calls'),
+    ).toBe(true);
+
+    // Missing reference is recorded transparently
+    const unresolved = graph.getAllUnresolved();
+    expect(
+      unresolved.some(
+        (u) =>
+          u.reason === 'missing_target' && u.specifierOrName === './missing.js',
+      ),
+    ).toBe(true);
+
+    indexer.dispose();
+  });
+
+  it('performs incremental updates, handles deletions/renames, and persists across restarts', async () => {
+    const aPath = path.join(repoDir, 'src/a.ts');
+    const bPath = path.join(repoDir, 'src/b.ts');
+    await fs.writeFile(aPath, 'export function greet() { return "hi"; }\n');
+    await fs.writeFile(
+      bPath,
+      'import { greet } from "./a.js";\nexport const out = greet();\n',
+    );
+
+    const workspaceContext = new WorkspaceContext(repoDir);
+    const indexer1 = new ImpactIndexer({
+      workspaceContext,
+      indexFilePath: indexFile,
+    });
+    const first = await indexer1.ensureIndexed();
+    expect(first.parsedFiles).toBe(2);
+    expect(first.reusedCachedFiles).toBe(0);
+
+    // Second run with no changes reuses cache
+    const second = await indexer1.ensureIndexed();
+    expect(second.parsedFiles).toBe(0);
+    expect(second.reusedCachedFiles).toBe(2);
+    indexer1.dispose();
+
+    // New indexer instance loads persisted cache from disk
+    const indexer2 = new ImpactIndexer({
+      workspaceContext,
+      indexFilePath: indexFile,
+    });
+    const third = await indexer2.ensureIndexed();
+    expect(third.parsedFiles).toBe(0);
+    expect(third.reusedCachedFiles).toBe(2);
+
+    // Modify only a.ts
+    await new Promise((r) => setTimeout(r, 20));
+    await fs.writeFile(aPath, 'export function greet() { return "hello"; }\n');
+    const fourth = await indexer2.ensureIndexed();
+    expect(fourth.parsedFiles).toBe(1);
+    expect(fourth.reusedCachedFiles).toBe(1);
+
+    // Rename a.ts -> a_renamed.ts
+    const renamedPath = path.join(repoDir, 'src/a_renamed.ts');
+    await fs.rename(aPath, renamedPath);
+    const fifth = await indexer2.ensureIndexed();
+    expect(fifth.removedFiles).toBe(1);
+    expect(fifth.renamedFiles).toBe(1);
+    expect(
+      indexer2
+        .getGraph()
+        .getFileNode(makeFileNodeId(aPath).replace('file:', '')),
+    ).toBeUndefined();
+    expect(indexer2.getGraph().getFileNode(renamedPath)).toBeDefined();
+
+    // Delete b.ts via incremental patch
+    await fs.rm(bPath);
+    const sixth = await indexer2.updateFiles([], [bPath]);
+    expect(sixth.removedFiles).toBe(1);
+    expect(indexer2.getGraph().getFileNode(bPath)).toBeUndefined();
+
+    indexer2.dispose();
+  });
+
+  it('invalidates cached resolution when tsconfig.json changes and supports multi-root workspaces', async () => {
+    await fs.writeFile(
+      path.join(repoDir, 'tsconfig.json'),
+      JSON.stringify({ compilerOptions: { baseUrl: '.', paths: {} } }),
+    );
+    await fs.writeFile(
+      path.join(repoDir, 'src/target.ts'),
+      'export const val = 42;\n',
+    );
+    await fs.writeFile(
+      path.join(repoDir, 'src/main.ts'),
+      'import { val } from "@alias/target";\nexport const x = val;\n',
+    );
+    await fs.writeFile(
+      path.join(extraRootDir, 'shared/util.ts'),
+      'export function utilFn() { return 1; }\n',
+    );
+
+    const workspaceContext = new WorkspaceContext(repoDir, [extraRootDir]);
+    const indexer = new ImpactIndexer({
+      workspaceContext,
+      indexFilePath: indexFile,
+    });
+
+    const initial = await indexer.ensureIndexed();
+    expect(initial.indexedFiles).toBe(4);
+    // Before tsconfig alias is added, @alias/target is external_package
+    expect(
+      indexer
+        .getGraph()
+        .getAllUnresolved()
+        .some((u) => u.specifierOrName === '@alias/target'),
+    ).toBe(true);
+
+    // Update tsconfig.json to add @alias/* mapping -> must invalidate configFingerprint & re-parse main.ts!
+    await new Promise((r) => setTimeout(r, 20));
+    await fs.writeFile(
+      path.join(repoDir, 'tsconfig.json'),
+      JSON.stringify({
+        compilerOptions: {
+          baseUrl: '.',
+          paths: { '@alias/*': ['src/*'] },
+        },
+      }),
+    );
+
+    const afterTsConfig = await indexer.ensureIndexed();
+    expect(afterTsConfig.rebuiltFromScratch).toBe(true);
+    expect(afterTsConfig.configFingerprint).not.toBe(initial.configFingerprint);
+
+    const mainNodeId = makeFileNodeId(path.join(repoDir, 'src/main.ts'));
+    const outgoing = indexer.getGraph().getOutgoingEdges(mainNodeId);
+    expect(
+      outgoing.some(
+        (e) =>
+          e.kind === 'imports' &&
+          e.to === makeFileNodeId(path.join(repoDir, 'src/target.ts')),
+      ),
+    ).toBe(true);
+
+    indexer.dispose();
+  });
+
+  it('recovers from corrupted index file and handles concurrent calls & cancellation safely', async () => {
+    await fs.writeFile(
+      path.join(repoDir, 'src/one.ts'),
+      'export const one = 1;\n',
+    );
+    await fs.mkdir(path.dirname(indexFile), { recursive: true });
+    await fs.writeFile(indexFile, '{corrupt json', 'utf8');
+
+    const workspaceContext = new WorkspaceContext(repoDir);
+    const indexer = new ImpactIndexer({
+      workspaceContext,
+      indexFilePath: indexFile,
+    });
+
+    const stats = await indexer.ensureIndexed();
+    expect(stats.rebuiltFromScratch).toBe(true);
+    expect(stats.recoveryNote).toContain('Malformed JSON');
+    expect(stats.indexedFiles).toBe(1);
+
+    // Concurrent calls should both resolve cleanly without throwing
+    const [r1, r2] = await Promise.all([
+      indexer.ensureIndexed(),
+      indexer.ensureIndexed(),
+    ]);
+    expect(r1.indexedFiles).toBe(1);
+    expect(r2.indexedFiles).toBe(1);
+
+    // Pre-aborted signal fails without wiping existing graph
+    const ac = new AbortController();
+    ac.abort();
+    await expect(indexer.ensureIndexed({ signal: ac.signal })).rejects.toThrow(
+      'aborted',
+    );
+    expect(indexer.getGraph().getAllFileFacts()).toHaveLength(1);
+
+    indexer.dispose();
+  });
+});

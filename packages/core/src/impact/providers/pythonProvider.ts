@@ -1,0 +1,496 @@
+/**
+ * @license
+ * Copyright 2026 M31A
+ * SPDX-License-Identifier: MIT
+ */
+
+import * as path from 'node:path';
+import type {
+  ExtractedCall,
+  ExtractedImport,
+  ExtractedReference,
+  ExtractedSymbol,
+  ExtractedTestCase,
+  ParsedFileFacts,
+  SourceLocation,
+  UnresolvedReference,
+} from '../types.js';
+import {
+  isHeuristicTestFilePath,
+  type LanguageProvider,
+  type LanguageProviderContext,
+} from './provider.js';
+
+const PYTHON_EXTENSIONS = ['.py', '.pyi'] as const;
+
+const PYTHON_KEYWORDS = new Set([
+  'False',
+  'None',
+  'True',
+  'and',
+  'as',
+  'assert',
+  'async',
+  'await',
+  'break',
+  'class',
+  'continue',
+  'def',
+  'del',
+  'elif',
+  'else',
+  'except',
+  'finally',
+  'for',
+  'from',
+  'global',
+  'if',
+  'import',
+  'in',
+  'is',
+  'lambda',
+  'nonlocal',
+  'not',
+  'or',
+  'pass',
+  'raise',
+  'return',
+  'try',
+  'while',
+  'with',
+  'yield',
+  'print',
+  'len',
+  'range',
+  'str',
+  'int',
+  'float',
+  'bool',
+  'list',
+  'dict',
+  'set',
+  'tuple',
+  'isinstance',
+  'super',
+]);
+
+function toPosix(p: string): string {
+  return p.replace(/\\/g, '/');
+}
+
+function makeLineLoc(
+  filePath: string,
+  lineNumber: number,
+  lineText: string,
+): SourceLocation {
+  return {
+    filePath,
+    startLine: lineNumber,
+    startColumn: 1,
+    endLine: lineNumber,
+    endColumn: Math.max(1, lineText.length + 1),
+  };
+}
+
+/**
+ * Indentation- and lexical-structure provider for Python (.py / .pyi).
+ * Clearly tags relationships with provenance `'python-lexical'` and never claims
+ * full type-checked semantic coverage for dynamic Python constructs.
+ */
+export class PythonLanguageProvider implements LanguageProvider {
+  readonly id = 'python-lexical';
+  readonly version = '1.0.0';
+  readonly language = 'python';
+  readonly supportedExtensions = PYTHON_EXTENSIONS;
+
+  canHandle(filePath: string): boolean {
+    const ext = path.extname(filePath).toLowerCase();
+    return (PYTHON_EXTENSIONS as readonly string[]).includes(ext);
+  }
+
+  parseFile(ctx: LanguageProviderContext): ParsedFileFacts {
+    const normalizedFilePath = toPosix(ctx.filePath);
+    const lines = ctx.content.split(/\r?\n/);
+
+    const symbols: ExtractedSymbol[] = [];
+    const imports: ExtractedImport[] = [];
+    const calls: ExtractedCall[] = [];
+    const references: ExtractedReference[] = [];
+    const testCases: ExtractedTestCase[] = [];
+    const unresolved: UnresolvedReference[] = [];
+
+    const scopeStack: Array<{
+      indent: number;
+      name: string;
+      kind: 'class' | 'function';
+    }> = [];
+
+    let inTripleQuote: string | null = null;
+    let pendingFromImport: {
+      moduleSpec: string;
+      startLine: number;
+      buffer: string;
+    } | null = null;
+
+    const recordImport = (
+      moduleSpec: string,
+      importedNames: string[],
+      lineNo: number,
+      rawLine: string,
+    ) => {
+      const loc = makeLineLoc(normalizedFilePath, lineNo, rawLine);
+      const resolved = this.resolvePythonModule(
+        moduleSpec,
+        normalizedFilePath,
+        ctx,
+      );
+      imports.push({
+        specifier: moduleSpec,
+        importedNames,
+        isTypeOnly: false,
+        isDynamic: false,
+        isSideEffectOnly: importedNames.length === 0,
+        location: loc,
+        resolvedFilePath: resolved ?? undefined,
+        resolutionStatus: resolved ? 'statically_resolved' : 'unresolved',
+        provenance: 'python-lexical',
+      });
+      if (!resolved) {
+        unresolved.push({
+          sourceFile: normalizedFilePath,
+          specifierOrName: moduleSpec,
+          reason: moduleSpec.startsWith('.')
+            ? 'missing_target'
+            : 'external_package',
+          location: loc,
+          detail: moduleSpec.startsWith('.')
+            ? `Relative Python import "${moduleSpec}" could not be matched to an indexed file.`
+            : `Python module "${moduleSpec}" could not be matched to a workspace file (likely external or stdlib).`,
+        });
+      }
+    };
+
+    for (let idx = 0; idx < lines.length; idx++) {
+      const lineNo = idx + 1;
+      const rawLine = lines[idx];
+
+      // Track triple-quoted string blocks so embedded snippets aren't misparsed
+      const tripleMatch = rawLine.match(/("""|''')/);
+      if (inTripleQuote) {
+        if (rawLine.includes(inTripleQuote)) {
+          inTripleQuote = null;
+        }
+        continue;
+      }
+      if (tripleMatch) {
+        const quote = tripleMatch[1];
+        const firstIdx = rawLine.indexOf(quote);
+        const secondIdx = rawLine.indexOf(quote, firstIdx + 3);
+        if (secondIdx === -1) {
+          inTripleQuote = quote;
+          continue;
+        }
+      }
+
+      const commentStripped = rawLine.replace(/#.*$/, '');
+      const trimmed = commentStripped.trim();
+      if (!trimmed) {
+        continue;
+      }
+
+      // Handle multi-line `from x import (\n a, b\n)`
+      if (pendingFromImport) {
+        pendingFromImport.buffer += ` ${trimmed}`;
+        if (trimmed.includes(')')) {
+          const inner = pendingFromImport.buffer.replace(/[()]/g, '');
+          const names = inner
+            .split(',')
+            .map((s) =>
+              s
+                .trim()
+                .split(/\s+as\s+/)[0]
+                ?.trim(),
+            )
+            .filter((s): s is string => Boolean(s));
+          recordImport(
+            pendingFromImport.moduleSpec,
+            names,
+            pendingFromImport.startLine,
+            rawLine,
+          );
+          pendingFromImport = null;
+        }
+        continue;
+      }
+
+      const indentMatch = commentStripped.match(/^(\s*)/);
+      const indent = indentMatch ? indentMatch[1].length : 0;
+
+      while (
+        scopeStack.length > 0 &&
+        scopeStack[scopeStack.length - 1].indent >= indent
+      ) {
+        scopeStack.pop();
+      }
+
+      const currentClass = [...scopeStack]
+        .reverse()
+        .find((s) => s.kind === 'class')?.name;
+      const currentCaller =
+        scopeStack.length > 0
+          ? scopeStack.map((s) => s.name).join('.')
+          : undefined;
+
+      // `from mod import a, b`
+      const fromImportMatch = trimmed.match(
+        /^from\s+(\.+[\w.]*|[\w.]+)\s+import\s+(.+)$/,
+      );
+      if (fromImportMatch) {
+        const moduleSpec = fromImportMatch[1];
+        const rhs = fromImportMatch[2].trim();
+        if (rhs.startsWith('(') && !rhs.includes(')')) {
+          pendingFromImport = {
+            moduleSpec,
+            startLine: lineNo,
+            buffer: rhs,
+          };
+          continue;
+        }
+        const names = rhs
+          .replace(/[()]/g, '')
+          .split(',')
+          .map((s) =>
+            s
+              .trim()
+              .split(/\s+as\s+/)[0]
+              ?.trim(),
+          )
+          .filter((s): s is string => Boolean(s));
+        recordImport(moduleSpec, names, lineNo, rawLine);
+        continue;
+      }
+
+      // `import pkg.mod, pkg2`
+      const importMatch = trimmed.match(/^import\s+(.+)$/);
+      if (importMatch) {
+        const items = importMatch[1].split(',');
+        for (const item of items) {
+          const modName = item
+            .trim()
+            .split(/\s+as\s+/)[0]
+            ?.trim();
+          if (modName) {
+            recordImport(modName, ['*'], lineNo, rawLine);
+          }
+        }
+        continue;
+      }
+
+      // `class Name(Base):`
+      const classMatch = trimmed.match(
+        /^class\s+([A-Za-z_]\w*)(?:\(([^)]*)\))?\s*:/,
+      );
+      if (classMatch) {
+        const className = classMatch[1];
+        const bases = classMatch[2]
+          ? classMatch[2]
+              .split(',')
+              .map((b) => b.trim())
+              .filter(Boolean)
+          : [];
+        const loc = makeLineLoc(normalizedFilePath, lineNo, rawLine);
+        symbols.push({
+          name: className,
+          qualifiedName: className,
+          kind: 'class',
+          exported: !className.startsWith('_'),
+          isDefaultExport: false,
+          location: loc,
+        });
+        for (const base of bases) {
+          const baseIdent = base.split('.')[0];
+          if (baseIdent && !PYTHON_KEYWORDS.has(baseIdent)) {
+            references.push({
+              symbolName: base.split('.').pop() ?? base,
+              qualifier: base.includes('.') ? baseIdent : undefined,
+              referrerSymbolName: className,
+              isTypeReference: true,
+              location: loc,
+            });
+          }
+        }
+        scopeStack.push({ indent, name: className, kind: 'class' });
+        continue;
+      }
+
+      // `def foo(...)` / `async def foo(...)`
+      const defMatch = trimmed.match(/^(?:async\s+)?def\s+([A-Za-z_]\w*)\s*\(/);
+      if (defMatch) {
+        const fnName = defMatch[1];
+        const loc = makeLineLoc(normalizedFilePath, lineNo, rawLine);
+        const qualifiedName = currentClass
+          ? `${currentClass}.${fnName}`
+          : fnName;
+        symbols.push({
+          name: fnName,
+          qualifiedName,
+          kind: currentClass ? 'method' : 'function',
+          exported: !fnName.startsWith('_'),
+          isDefaultExport: false,
+          containerName: currentClass,
+          location: loc,
+        });
+        if (fnName.startsWith('test_')) {
+          testCases.push({
+            name: qualifiedName,
+            framework: 'pytest/unittest',
+            location: loc,
+            referencedIdentifiers: [],
+          });
+        }
+        scopeStack.push({ indent, name: fnName, kind: 'function' });
+        continue;
+      }
+
+      // Dynamic Python reflection / import detection
+      if (
+        /\b(?:importlib\.import_module|__import__|exec|eval|getattr)\s*\(/.test(
+          trimmed,
+        )
+      ) {
+        unresolved.push({
+          sourceFile: normalizedFilePath,
+          specifierOrName: trimmed.slice(0, 120),
+          reason: /\b(?:importlib\.import_module|__import__)\s*\(/.test(trimmed)
+            ? 'dynamic_import'
+            : 'reflection_or_eval',
+          location: makeLineLoc(normalizedFilePath, lineNo, rawLine),
+          detail:
+            'Dynamic Python import/reflection construct cannot be statically resolved.',
+        });
+      }
+
+      // Extract calls in expressions
+      const loc = makeLineLoc(normalizedFilePath, lineNo, rawLine);
+      const callRegex = /(?:([A-Za-z_]\w*)\.)?([A-Za-z_]\w*)\s*\(/g;
+      let match: RegExpExecArray | null;
+      while ((match = callRegex.exec(trimmed)) !== null) {
+        const qualifier = match[1];
+        const callee = match[2];
+        if (!PYTHON_KEYWORDS.has(callee)) {
+          calls.push({
+            calleeName: callee,
+            qualifier,
+            callerSymbolName: currentCaller,
+            isDynamic: false,
+            location: loc,
+          });
+          references.push({
+            symbolName: qualifier ?? callee,
+            qualifier,
+            referrerSymbolName: currentCaller,
+            isTypeReference: false,
+            location: loc,
+          });
+          if (testCases.length > 0 && currentCaller?.includes('test_')) {
+            const activeTest = testCases[testCases.length - 1];
+            activeTest.referencedIdentifiers.push(callee);
+          }
+        }
+      }
+    }
+
+    const exportsList = symbols
+      .filter((s) => !s.containerName && s.exported)
+      .map((s) => ({
+        exportedName: s.name,
+        localName: s.name,
+        isReExport: false,
+        isNamespaceReExport: false,
+        isDefault: false,
+        isTypeOnly: false,
+        location: s.location,
+        resolutionStatus: 'statically_resolved' as const,
+        provenance: 'python-lexical' as const,
+      }));
+
+    const isTestFile =
+      isHeuristicTestFilePath(ctx.relativePath) || testCases.length > 0;
+
+    return {
+      filePath: normalizedFilePath,
+      workspaceRoot: ctx.workspaceRoot,
+      relativePath: ctx.relativePath,
+      contentHash: ctx.contentHash,
+      language: 'python',
+      providerId: this.id,
+      providerVersion: this.version,
+      isTestFile,
+      symbols,
+      imports,
+      exports: exportsList,
+      calls,
+      references,
+      testCases,
+      unresolved,
+      unsupportedSyntax: [],
+    };
+  }
+
+  private resolvePythonModule(
+    moduleSpec: string,
+    containingFile: string,
+    ctx: LanguageProviderContext,
+  ): string | null {
+    const dotMatch = moduleSpec.match(/^(\.+)(.*)$/);
+    if (dotMatch) {
+      const dots = dotMatch[1].length;
+      const rest = dotMatch[2];
+      let baseDir = path.dirname(containingFile);
+      for (let i = 1; i < dots; i++) {
+        baseDir = path.dirname(baseDir);
+      }
+      const relParts = rest ? rest.split('.').filter(Boolean) : [];
+      const targetBase = toPosix(path.resolve(baseDir, ...relParts));
+      return this.probePythonPath(targetBase, ctx.knownFiles);
+    }
+
+    const parts = moduleSpec.split('.').filter(Boolean);
+    if (parts.length === 0) {
+      return null;
+    }
+
+    // Probe relative to workspace root, src/, and current directory
+    const searchBases = [
+      ctx.workspaceRoot,
+      toPosix(path.join(ctx.workspaceRoot, 'src')),
+      path.dirname(containingFile),
+    ];
+    for (const base of searchBases) {
+      const targetBase = toPosix(path.resolve(base, ...parts));
+      const found = this.probePythonPath(targetBase, ctx.knownFiles);
+      if (found) {
+        return found;
+      }
+    }
+
+    return null;
+  }
+
+  private probePythonPath(
+    targetBase: string,
+    knownFiles: ReadonlySet<string>,
+  ): string | null {
+    for (const ext of PYTHON_EXTENSIONS) {
+      if (knownFiles.has(`${targetBase}${ext}`)) {
+        return `${targetBase}${ext}`;
+      }
+    }
+    for (const ext of PYTHON_EXTENSIONS) {
+      if (knownFiles.has(`${targetBase}/__init__${ext}`)) {
+        return `${targetBase}/__init__${ext}`;
+      }
+    }
+    return null;
+  }
+}

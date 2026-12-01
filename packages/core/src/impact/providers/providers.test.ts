@@ -1,0 +1,260 @@
+/**
+ * @license
+ * Copyright 2026 M31A
+ * SPDX-License-Identifier: MIT
+ */
+
+import { describe, it, expect } from 'vitest';
+import * as crypto from 'node:crypto';
+import {
+  LanguageProviderRegistry,
+  type LanguageProviderContext,
+} from './provider.js';
+import { JsonManifestProvider } from './jsonManifestProvider.js';
+import { TypeScriptLanguageProvider } from './typescriptProvider.js';
+import { PythonLanguageProvider } from './pythonProvider.js';
+
+function makeHash(text: string): string {
+  return crypto.createHash('sha256').update(text).digest('hex');
+}
+
+function makeRegistry(): LanguageProviderRegistry {
+  const registry = new LanguageProviderRegistry();
+  registry.register(new JsonManifestProvider());
+  registry.register(new TypeScriptLanguageProvider());
+  registry.register(new PythonLanguageProvider());
+  return registry;
+}
+
+describe('Language Intelligence Providers', () => {
+  it('extracts symbols, imports, re-exports, calls, JSX, and unresolved constructs from TypeScript/TSX', () => {
+    const registry = makeRegistry();
+    const provider = registry.getProvider('/repo/src/app.tsx');
+    expect(provider?.id).toBe('typescript-ast');
+
+    const code = `
+import React from 'react';
+import { computeScore, type ScoreOptions } from './math.js';
+import { Button } from '@ui/button';
+export { formatLabel } from './format.js';
+export * from './barrel.js';
+
+export interface AppProps {
+  title: string;
+}
+
+export enum Status {
+  Ready = 'ready',
+}
+
+export type AppId = string;
+
+export class Controller {
+  handle(opts: ScoreOptions): number {
+    return computeScore(opts);
+  }
+}
+
+export const AppView = (props: AppProps) => {
+  const ctrl = new Controller();
+  ctrl.handle({ weight: 2 });
+  return <Button label={props.title} />;
+};
+
+export async function loadDynamic(name: string) {
+  return import(name);
+}
+
+export function dangerousEval(src: string) {
+  return eval(src);
+}
+`;
+
+    const knownFiles = new Set([
+      '/repo/src/app.tsx',
+      '/repo/src/math.ts',
+      '/repo/src/format.ts',
+      '/repo/src/barrel.ts',
+      '/repo/src/ui/button.tsx',
+    ]);
+
+    const ctx: LanguageProviderContext = {
+      filePath: '/repo/src/app.tsx',
+      workspaceRoot: '/repo',
+      relativePath: 'src/app.tsx',
+      content: code,
+      contentHash: makeHash(code),
+      knownFiles,
+      workspacePackages: new Map(),
+      tsconfigMappings: [
+        {
+          tsconfigDir: '/repo',
+          baseUrl: '.',
+          paths: { '@ui/*': ['src/ui/*'] },
+        },
+      ],
+    };
+
+    const facts = provider!.parseFile(ctx);
+
+    const symbolNames = facts.symbols.map(
+      (s) => `${s.kind}:${s.qualifiedName}`,
+    );
+    expect(symbolNames).toContain('interface:AppProps');
+    expect(symbolNames).toContain('enum:Status');
+    expect(symbolNames).toContain('type:AppId');
+    expect(symbolNames).toContain('class:Controller');
+    expect(symbolNames).toContain('method:Controller.handle');
+    expect(symbolNames).toContain('function:AppView');
+    expect(symbolNames).toContain('function:loadDynamic');
+    expect(symbolNames).toContain('function:dangerousEval');
+
+    const mathImport = facts.imports.find((i) => i.specifier === './math.js');
+    expect(mathImport?.resolvedFilePath).toBe('/repo/src/math.ts');
+    expect(mathImport?.resolutionStatus).toBe('statically_resolved');
+    expect(mathImport?.importedNames).toContain('computeScore');
+
+    const aliasImport = facts.imports.find((i) => i.specifier === '@ui/button');
+    expect(aliasImport?.resolvedFilePath).toBe('/repo/src/ui/button.tsx');
+    expect(aliasImport?.resolutionStatus).toBe('statically_resolved');
+
+    const reactImport = facts.imports.find((i) => i.specifier === 'react');
+    expect(reactImport?.resolvedFilePath).toBeUndefined();
+    expect(reactImport?.resolutionStatus).toBe('unresolved');
+
+    const reExports = facts.exports.filter((e) => e.isReExport);
+    expect(reExports).toHaveLength(2);
+    expect(reExports[0].resolvedTargetFilePath).toBe('/repo/src/format.ts');
+    expect(reExports[1].isNamespaceReExport).toBe(true);
+    expect(reExports[1].resolvedTargetFilePath).toBe('/repo/src/barrel.ts');
+
+    expect(facts.calls.some((c) => c.calleeName === 'computeScore')).toBe(true);
+    expect(facts.calls.some((c) => c.calleeName === 'Button')).toBe(true);
+    expect(facts.calls.some((c) => c.calleeName === 'Controller')).toBe(true);
+
+    const reasons = facts.unresolved.map((u) => u.reason);
+    expect(reasons).toContain('external_package');
+    expect(reasons).toContain('dynamic_import');
+    expect(reasons).toContain('reflection_or_eval');
+  });
+
+  it('resolves monorepo workspace package imports via JsonManifestProvider', () => {
+    const registry = makeRegistry();
+    const manifestProvider = registry.getProvider(
+      '/repo/packages/core/package.json',
+    );
+    expect(manifestProvider?.id).toBe('json-manifest');
+
+    const pkgJson = JSON.stringify({
+      name: '@m31a/core',
+      main: 'dist/index.js',
+    });
+    const manifestFacts = manifestProvider!.parseFile({
+      filePath: '/repo/packages/core/package.json',
+      workspaceRoot: '/repo',
+      relativePath: 'packages/core/package.json',
+      content: pkgJson,
+      contentHash: makeHash(pkgJson),
+      knownFiles: new Set(['/repo/packages/core/src/index.ts']),
+      workspacePackages: new Map(),
+      tsconfigMappings: [],
+    });
+    expect(manifestFacts.manifest?.packageName).toBe('@m31a/core');
+    expect(manifestFacts.manifest?.mainEntry).toBe('dist/index.js');
+
+    const tsProvider = registry.getProvider('/repo/packages/cli/src/main.ts');
+    const cliCode = `import { run } from '@m31a/core';\nrun();\n`;
+    const cliFacts = tsProvider!.parseFile({
+      filePath: '/repo/packages/cli/src/main.ts',
+      workspaceRoot: '/repo',
+      relativePath: 'packages/cli/src/main.ts',
+      content: cliCode,
+      contentHash: makeHash(cliCode),
+      knownFiles: new Set([
+        '/repo/packages/cli/src/main.ts',
+        '/repo/packages/core/src/index.ts',
+      ]),
+      workspacePackages: new Map([
+        [
+          '@m31a/core',
+          {
+            packageName: '@m31a/core',
+            packageDir: '/repo/packages/core',
+            manifestPath: '/repo/packages/core/package.json',
+            mainEntry: 'dist/index.js',
+          },
+        ],
+      ]),
+      tsconfigMappings: [],
+    });
+
+    const coreImport = cliFacts.imports.find(
+      (i) => i.specifier === '@m31a/core',
+    );
+    expect(coreImport?.resolvedFilePath).toBe(
+      '/repo/packages/core/src/index.ts',
+    );
+    expect(coreImport?.resolutionStatus).toBe('partially_resolved');
+  });
+
+  it('extracts Python symbols, imports, calls, tests, and flags dynamic constructs', () => {
+    const registry = makeRegistry();
+    const provider = registry.getProvider('/repo/tests/test_calc.py');
+    expect(provider?.id).toBe('python-lexical');
+
+    const pyCode = `
+import importlib
+from .calc import add
+
+class Calculator:
+    def multiply(self, a, b):
+        return add(a, b)
+
+def test_add():
+    calc = Calculator()
+    assert calc.multiply(2, 3) == 5
+
+def load_plugin(name):
+    return importlib.import_module(name)
+`;
+
+    const facts = provider!.parseFile({
+      filePath: '/repo/tests/test_calc.py',
+      workspaceRoot: '/repo',
+      relativePath: 'tests/test_calc.py',
+      content: pyCode,
+      contentHash: makeHash(pyCode),
+      knownFiles: new Set(['/repo/tests/test_calc.py', '/repo/tests/calc.py']),
+      workspacePackages: new Map(),
+      tsconfigMappings: [],
+    });
+
+    expect(facts.isTestFile).toBe(true);
+    expect(facts.symbols.map((s) => s.qualifiedName)).toEqual([
+      'Calculator',
+      'Calculator.multiply',
+      'test_add',
+      'load_plugin',
+    ]);
+    const calcImport = facts.imports.find((i) => i.specifier === '.calc');
+    expect(calcImport?.resolvedFilePath).toBe('/repo/tests/calc.py');
+    expect(calcImport?.resolutionStatus).toBe('statically_resolved');
+    expect(facts.testCases.map((t) => t.name)).toContain('test_add');
+    expect(facts.unresolved.some((u) => u.reason === 'dynamic_import')).toBe(
+      true,
+    );
+  });
+
+  it('discloses unsupported file types transparently', () => {
+    const registry = makeRegistry();
+    expect(registry.getProvider('/repo/src/main.rs')).toBeUndefined();
+    const unsupported = registry.createUnsupportedFacts({
+      filePath: '/repo/src/main.rs',
+      workspaceRoot: '/repo',
+      relativePath: 'src/main.rs',
+      contentHash: 'abc',
+    });
+    expect(unsupported.providerId).toBe('unsupported');
+    expect(unsupported.unresolved[0]?.reason).toBe('unsupported_language');
+  });
+});

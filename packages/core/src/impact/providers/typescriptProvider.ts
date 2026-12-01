@@ -1,0 +1,1282 @@
+/**
+ * @license
+ * Copyright 2026 M31A
+ * SPDX-License-Identifier: MIT
+ */
+
+import * as path from 'node:path';
+import ts from 'typescript';
+import type {
+  ExtractedCall,
+  ExtractedExport,
+  ExtractedImport,
+  ExtractedReference,
+  ExtractedSymbol,
+  ExtractedTestCase,
+  ParsedFileFacts,
+  ResolutionStatus,
+  SourceLocation,
+  SymbolKind,
+  UnresolvedReference,
+} from '../types.js';
+import {
+  isHeuristicTestFilePath,
+  type LanguageProvider,
+  type LanguageProviderContext,
+  type TsConfigPathMapping,
+  type WorkspacePackageEntry,
+} from './provider.js';
+
+const TS_EXTENSIONS = [
+  '.ts',
+  '.tsx',
+  '.mts',
+  '.cts',
+  '.js',
+  '.jsx',
+  '.mjs',
+  '.cjs',
+] as const;
+
+const SOURCE_PROBE_EXTENSIONS = [
+  '.ts',
+  '.tsx',
+  '.mts',
+  '.cts',
+  '.js',
+  '.jsx',
+  '.mjs',
+  '.cjs',
+];
+
+const TEST_RUNNER_CALLEES = new Set([
+  'describe',
+  'it',
+  'test',
+  'suite',
+  'beforeEach',
+  'afterEach',
+  'beforeAll',
+  'afterAll',
+]);
+
+function toPosix(p: string): string {
+  return p.replace(/\\/g, '/');
+}
+
+function getScriptKind(filePath: string): ts.ScriptKind {
+  const ext = path.extname(filePath).toLowerCase();
+  switch (ext) {
+    case '.ts':
+    case '.mts':
+    case '.cts':
+      return ts.ScriptKind.TS;
+    case '.tsx':
+      return ts.ScriptKind.TSX;
+    case '.jsx':
+      return ts.ScriptKind.JSX;
+    case '.js':
+    case '.mjs':
+    case '.cjs':
+      return ts.ScriptKind.JS;
+    default:
+      return ts.ScriptKind.Unknown;
+  }
+}
+
+function getLocation(sourceFile: ts.SourceFile, node: ts.Node): SourceLocation {
+  const start = sourceFile.getLineAndCharacterOfPosition(
+    node.getStart(sourceFile),
+  );
+  const end = sourceFile.getLineAndCharacterOfPosition(node.getEnd());
+  return {
+    filePath: toPosix(sourceFile.fileName),
+    startLine: start.line + 1,
+    startColumn: start.character + 1,
+    endLine: end.line + 1,
+    endColumn: end.character + 1,
+  };
+}
+
+function hasModifier(node: ts.Node, kind: ts.SyntaxKind): boolean {
+  if (!ts.canHaveModifiers(node)) {
+    return false;
+  }
+  const mods = ts.getModifiers(node);
+  return mods?.some((m) => m.kind === kind) ?? false;
+}
+
+function getCalleeInfo(expr: ts.Expression): {
+  calleeName: string;
+  qualifier?: string;
+} | null {
+  if (ts.isIdentifier(expr)) {
+    return { calleeName: expr.text };
+  }
+  if (ts.isPropertyAccessExpression(expr)) {
+    const methodName = expr.name.text;
+    if (ts.isIdentifier(expr.expression)) {
+      return { calleeName: methodName, qualifier: expr.expression.text };
+    }
+    if (expr.expression.kind === ts.SyntaxKind.ThisKeyword) {
+      return { calleeName: methodName, qualifier: 'this' };
+    }
+    return { calleeName: methodName };
+  }
+  return null;
+}
+
+function getEntityNameInfo(name: ts.EntityName): {
+  symbolName: string;
+  qualifier?: string;
+} {
+  if (ts.isIdentifier(name)) {
+    return { symbolName: name.text };
+  }
+  return {
+    symbolName: name.right.text,
+    qualifier: ts.isIdentifier(name.left)
+      ? name.left.text
+      : name.left.getText(),
+  };
+}
+
+function getJsxTagInfo(tagName: ts.JsxTagNameExpression): {
+  symbolName: string;
+  qualifier?: string;
+} | null {
+  if (ts.isIdentifier(tagName)) {
+    // Lowercase JSX tags are intrinsic HTML/SVG elements, not symbol references
+    if (/^[a-z]/.test(tagName.text)) {
+      return null;
+    }
+    return { symbolName: tagName.text };
+  }
+  if (ts.isPropertyAccessExpression(tagName)) {
+    return {
+      symbolName: tagName.name.text,
+      qualifier: ts.isIdentifier(tagName.expression)
+        ? tagName.expression.text
+        : undefined,
+    };
+  }
+  return null;
+}
+
+interface ModuleResolutionOutcome {
+  resolvedFilePath?: string;
+  resolutionStatus: ResolutionStatus;
+  reason?: 'missing_target' | 'external_package';
+  detail?: string;
+}
+
+export class TypeScriptLanguageProvider implements LanguageProvider {
+  readonly id = 'typescript-ast';
+  readonly version = '1.0.0';
+  readonly language = 'typescript';
+  readonly supportedExtensions = TS_EXTENSIONS;
+
+  canHandle(filePath: string): boolean {
+    const ext = path.extname(filePath).toLowerCase();
+    return (TS_EXTENSIONS as readonly string[]).includes(ext);
+  }
+
+  parseFile(ctx: LanguageProviderContext): ParsedFileFacts {
+    const normalizedFilePath = toPosix(ctx.filePath);
+    const sourceFile = ts.createSourceFile(
+      normalizedFilePath,
+      ctx.content,
+      ts.ScriptTarget.Latest,
+      true,
+      getScriptKind(normalizedFilePath),
+    );
+
+    const symbols: ExtractedSymbol[] = [];
+    const symbolSet = new Set<string>();
+    const imports: ExtractedImport[] = [];
+    const exports: ExtractedExport[] = [];
+    const calls: ExtractedCall[] = [];
+    const references: ExtractedReference[] = [];
+    const testCases: ExtractedTestCase[] = [];
+    const unresolved: UnresolvedReference[] = [];
+    const unsupportedSyntax: string[] = [];
+
+    const addSymbol = (sym: ExtractedSymbol) => {
+      const key = `${sym.qualifiedName}@${sym.location.startLine}:${sym.location.startColumn}`;
+      if (!symbolSet.has(key)) {
+        symbolSet.add(key);
+        symbols.push(sym);
+      }
+    };
+
+    const resolveSpecifier = (
+      specifier: string,
+      location: SourceLocation,
+    ): ModuleResolutionOutcome =>
+      this.resolveModuleSpecifier(specifier, normalizedFilePath, ctx, location);
+
+    const collectIdentifiersInSubtree = (root: ts.Node): string[] => {
+      const names = new Set<string>();
+      const walk = (n: ts.Node) => {
+        if (ts.isIdentifier(n)) {
+          if (!TEST_RUNNER_CALLEES.has(n.text)) {
+            names.add(n.text);
+          }
+        }
+        ts.forEachChild(n, walk);
+      };
+      ts.forEachChild(root, walk);
+      return Array.from(names);
+    };
+
+    const visit = (
+      node: ts.Node,
+      containerName?: string,
+      callerName?: string,
+    ) => {
+      // 1. Imports
+      if (ts.isImportDeclaration(node)) {
+        if (ts.isStringLiteral(node.moduleSpecifier)) {
+          const specifier = node.moduleSpecifier.text;
+          const location = getLocation(sourceFile, node);
+          const clause = node.importClause;
+          const isTypeOnly = clause?.isTypeOnly ?? false;
+          const importedNames: string[] = [];
+          let defaultImportName: string | undefined;
+          let namespaceAlias: string | undefined;
+
+          if (clause) {
+            if (clause.name) {
+              defaultImportName = clause.name.text;
+              importedNames.push('default');
+            }
+            if (clause.namedBindings) {
+              if (ts.isNamespaceImport(clause.namedBindings)) {
+                namespaceAlias = clause.namedBindings.name.text;
+                importedNames.push('*');
+              } else if (ts.isNamedImports(clause.namedBindings)) {
+                for (const spec of clause.namedBindings.elements) {
+                  importedNames.push((spec.propertyName ?? spec.name).text);
+                }
+              }
+            }
+          }
+
+          const outcome = resolveSpecifier(specifier, location);
+          imports.push({
+            specifier,
+            importedNames,
+            namespaceAlias,
+            defaultImportName,
+            isTypeOnly,
+            isDynamic: false,
+            isSideEffectOnly: !clause,
+            location,
+            resolvedFilePath: outcome.resolvedFilePath,
+            resolutionStatus: outcome.resolutionStatus,
+            provenance: 'typescript-ast',
+          });
+
+          if (!outcome.resolvedFilePath && outcome.reason) {
+            unresolved.push({
+              sourceFile: normalizedFilePath,
+              specifierOrName: specifier,
+              reason: outcome.reason,
+              location,
+              detail:
+                outcome.detail ??
+                `Could not resolve import "${specifier}" from ${ctx.relativePath}.`,
+            });
+          }
+        }
+        return;
+      }
+
+      // 2. Exports / Re-exports
+      if (ts.isExportDeclaration(node)) {
+        const location = getLocation(sourceFile, node);
+        const isTypeOnly = node.isTypeOnly;
+        const sourceSpecifier =
+          node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)
+            ? node.moduleSpecifier.text
+            : undefined;
+
+        let resolvedTargetFilePath: string | undefined;
+        let resolutionStatus: ResolutionStatus = 'statically_resolved';
+
+        if (sourceSpecifier) {
+          const outcome = resolveSpecifier(sourceSpecifier, location);
+          resolvedTargetFilePath = outcome.resolvedFilePath;
+          resolutionStatus = outcome.resolutionStatus;
+          if (!outcome.resolvedFilePath && outcome.reason) {
+            unresolved.push({
+              sourceFile: normalizedFilePath,
+              specifierOrName: sourceSpecifier,
+              reason: outcome.reason,
+              location,
+              detail:
+                outcome.detail ??
+                `Could not resolve re-export "${sourceSpecifier}" from ${ctx.relativePath}.`,
+            });
+          }
+        }
+
+        if (!node.exportClause) {
+          // export * from '...'
+          exports.push({
+            exportedName: '*',
+            sourceSpecifier,
+            isReExport: true,
+            isNamespaceReExport: true,
+            isDefault: false,
+            isTypeOnly,
+            location,
+            resolvedTargetFilePath,
+            resolutionStatus,
+            provenance: 'typescript-ast',
+          });
+        } else if (ts.isNamespaceExport(node.exportClause)) {
+          exports.push({
+            exportedName: node.exportClause.name.text,
+            sourceSpecifier,
+            isReExport: true,
+            isNamespaceReExport: true,
+            isDefault: false,
+            isTypeOnly,
+            location,
+            resolvedTargetFilePath,
+            resolutionStatus,
+            provenance: 'typescript-ast',
+          });
+        } else if (ts.isNamedExports(node.exportClause)) {
+          for (const spec of node.exportClause.elements) {
+            const exportedName = spec.name.text;
+            const localName = (spec.propertyName ?? spec.name).text;
+            exports.push({
+              exportedName,
+              localName,
+              sourceSpecifier,
+              isReExport: Boolean(sourceSpecifier),
+              isNamespaceReExport: false,
+              isDefault: exportedName === 'default',
+              isTypeOnly: isTypeOnly || spec.isTypeOnly,
+              location,
+              resolvedTargetFilePath,
+              resolutionStatus,
+              provenance: 'typescript-ast',
+            });
+            if (!sourceSpecifier) {
+              for (const sym of symbols) {
+                if (sym.name === localName && !sym.containerName) {
+                  sym.exported = true;
+                  if (exportedName === 'default') {
+                    sym.isDefaultExport = true;
+                  }
+                }
+              }
+            }
+          }
+        }
+        return;
+      }
+
+      if (ts.isExportAssignment(node)) {
+        const location = getLocation(sourceFile, node);
+        const exprName = ts.isIdentifier(node.expression)
+          ? node.expression.text
+          : undefined;
+        exports.push({
+          exportedName: 'default',
+          localName: exprName,
+          isReExport: false,
+          isNamespaceReExport: false,
+          isDefault: true,
+          isTypeOnly: false,
+          location,
+          resolutionStatus: 'statically_resolved',
+          provenance: 'typescript-ast',
+        });
+        if (exprName) {
+          for (const sym of symbols) {
+            if (sym.name === exprName && !sym.containerName) {
+              sym.exported = true;
+              sym.isDefaultExport = true;
+            }
+          }
+        }
+        ts.forEachChild(node, (child) =>
+          visit(child, containerName, callerName),
+        );
+        return;
+      }
+
+      // 3. Symbol declarations
+      if (ts.isFunctionDeclaration(node) && node.name) {
+        const name = node.name.text;
+        const exported = hasModifier(node, ts.SyntaxKind.ExportKeyword);
+        const isDefault = hasModifier(node, ts.SyntaxKind.DefaultKeyword);
+        const qualifiedName = containerName ? `${containerName}.${name}` : name;
+        addSymbol({
+          name,
+          qualifiedName,
+          kind: 'function',
+          exported,
+          isDefaultExport: isDefault,
+          containerName,
+          location: getLocation(sourceFile, node),
+        });
+        if (exported) {
+          exports.push({
+            exportedName: isDefault ? 'default' : name,
+            localName: name,
+            isReExport: false,
+            isNamespaceReExport: false,
+            isDefault,
+            isTypeOnly: false,
+            location: getLocation(sourceFile, node),
+            resolutionStatus: 'statically_resolved',
+            provenance: 'typescript-ast',
+          });
+        }
+        ts.forEachChild(node, (child) =>
+          visit(child, containerName, qualifiedName),
+        );
+        return;
+      }
+
+      if (ts.isClassDeclaration(node) && node.name) {
+        const name = node.name.text;
+        const exported = hasModifier(node, ts.SyntaxKind.ExportKeyword);
+        const isDefault = hasModifier(node, ts.SyntaxKind.DefaultKeyword);
+        addSymbol({
+          name,
+          qualifiedName: name,
+          kind: 'class',
+          exported,
+          isDefaultExport: isDefault,
+          location: getLocation(sourceFile, node),
+        });
+        if (exported) {
+          exports.push({
+            exportedName: isDefault ? 'default' : name,
+            localName: name,
+            isReExport: false,
+            isNamespaceReExport: false,
+            isDefault,
+            isTypeOnly: false,
+            location: getLocation(sourceFile, node),
+            resolutionStatus: 'statically_resolved',
+            provenance: 'typescript-ast',
+          });
+        }
+        ts.forEachChild(node, (child) => visit(child, name, name));
+        return;
+      }
+
+      if (
+        (ts.isMethodDeclaration(node) ||
+          ts.isGetAccessorDeclaration(node) ||
+          ts.isSetAccessorDeclaration(node)) &&
+        ts.isIdentifier(node.name)
+      ) {
+        const name = node.name.text;
+        const qualifiedName = containerName ? `${containerName}.${name}` : name;
+        addSymbol({
+          name,
+          qualifiedName,
+          kind: 'method',
+          exported: false,
+          isDefaultExport: false,
+          containerName,
+          location: getLocation(sourceFile, node),
+        });
+        ts.forEachChild(node, (child) =>
+          visit(child, containerName, qualifiedName),
+        );
+        return;
+      }
+
+      if (ts.isInterfaceDeclaration(node)) {
+        const name = node.name.text;
+        const exported = hasModifier(node, ts.SyntaxKind.ExportKeyword);
+        addSymbol({
+          name,
+          qualifiedName: name,
+          kind: 'interface',
+          exported,
+          isDefaultExport: false,
+          location: getLocation(sourceFile, node),
+        });
+        if (exported) {
+          exports.push({
+            exportedName: name,
+            localName: name,
+            isReExport: false,
+            isNamespaceReExport: false,
+            isDefault: false,
+            isTypeOnly: true,
+            location: getLocation(sourceFile, node),
+            resolutionStatus: 'statically_resolved',
+            provenance: 'typescript-ast',
+          });
+        }
+        ts.forEachChild(node, (child) => visit(child, name, name));
+        return;
+      }
+
+      if (ts.isTypeAliasDeclaration(node)) {
+        const name = node.name.text;
+        const exported = hasModifier(node, ts.SyntaxKind.ExportKeyword);
+        addSymbol({
+          name,
+          qualifiedName: name,
+          kind: 'type',
+          exported,
+          isDefaultExport: false,
+          location: getLocation(sourceFile, node),
+        });
+        if (exported) {
+          exports.push({
+            exportedName: name,
+            localName: name,
+            isReExport: false,
+            isNamespaceReExport: false,
+            isDefault: false,
+            isTypeOnly: true,
+            location: getLocation(sourceFile, node),
+            resolutionStatus: 'statically_resolved',
+            provenance: 'typescript-ast',
+          });
+        }
+        ts.forEachChild(node, (child) => visit(child, containerName, name));
+        return;
+      }
+
+      if (ts.isEnumDeclaration(node)) {
+        const name = node.name.text;
+        const exported = hasModifier(node, ts.SyntaxKind.ExportKeyword);
+        addSymbol({
+          name,
+          qualifiedName: name,
+          kind: 'enum',
+          exported,
+          isDefaultExport: false,
+          location: getLocation(sourceFile, node),
+        });
+        if (exported) {
+          exports.push({
+            exportedName: name,
+            localName: name,
+            isReExport: false,
+            isNamespaceReExport: false,
+            isDefault: false,
+            isTypeOnly: false,
+            location: getLocation(sourceFile, node),
+            resolutionStatus: 'statically_resolved',
+            provenance: 'typescript-ast',
+          });
+        }
+        return;
+      }
+
+      if (ts.isModuleDeclaration(node) && ts.isIdentifier(node.name)) {
+        const name = node.name.text;
+        const exported = hasModifier(node, ts.SyntaxKind.ExportKeyword);
+        addSymbol({
+          name,
+          qualifiedName: name,
+          kind: 'namespace',
+          exported,
+          isDefaultExport: false,
+          location: getLocation(sourceFile, node),
+        });
+        ts.forEachChild(node, (child) => visit(child, name, name));
+        return;
+      }
+
+      if (ts.isVariableStatement(node)) {
+        const exported = hasModifier(node, ts.SyntaxKind.ExportKeyword);
+        for (const decl of node.declarationList.declarations) {
+          if (ts.isIdentifier(decl.name)) {
+            const name = decl.name.text;
+            const isFn =
+              decl.initializer &&
+              (ts.isArrowFunction(decl.initializer) ||
+                ts.isFunctionExpression(decl.initializer));
+            const kind: SymbolKind = isFn ? 'function' : 'variable';
+            const qualifiedName = containerName
+              ? `${containerName}.${name}`
+              : name;
+            addSymbol({
+              name,
+              qualifiedName,
+              kind,
+              exported,
+              isDefaultExport: false,
+              containerName,
+              location: getLocation(sourceFile, decl),
+            });
+            if (exported) {
+              exports.push({
+                exportedName: name,
+                localName: name,
+                isReExport: false,
+                isNamespaceReExport: false,
+                isDefault: false,
+                isTypeOnly: false,
+                location: getLocation(sourceFile, decl),
+                resolutionStatus: 'statically_resolved',
+                provenance: 'typescript-ast',
+              });
+            }
+            if (decl.initializer) {
+              visit(decl.initializer, containerName, qualifiedName);
+            }
+          } else {
+            ts.forEachChild(decl, (child) =>
+              visit(child, containerName, callerName),
+            );
+          }
+        }
+        return;
+      }
+
+      // 4. Call expressions, require(), dynamic import(), eval(), and test cases
+      if (ts.isCallExpression(node)) {
+        const location = getLocation(sourceFile, node);
+
+        // Dynamic import()
+        if (node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+          const arg = node.arguments[0];
+          if (arg && ts.isStringLiteralLike(arg)) {
+            const specifier = arg.text;
+            const outcome = resolveSpecifier(specifier, location);
+            imports.push({
+              specifier,
+              importedNames: ['*'],
+              isTypeOnly: false,
+              isDynamic: true,
+              isSideEffectOnly: false,
+              location,
+              resolvedFilePath: outcome.resolvedFilePath,
+              resolutionStatus: outcome.resolvedFilePath
+                ? 'partially_resolved'
+                : outcome.resolutionStatus,
+              provenance: 'typescript-ast',
+            });
+            if (!outcome.resolvedFilePath && outcome.reason) {
+              unresolved.push({
+                sourceFile: normalizedFilePath,
+                specifierOrName: specifier,
+                reason: outcome.reason,
+                location,
+                detail: `Dynamic import("${specifier}") target could not be resolved in workspace.`,
+              });
+            }
+          } else {
+            unresolved.push({
+              sourceFile: normalizedFilePath,
+              specifierOrName: node.getText(sourceFile).slice(0, 120),
+              reason: 'dynamic_import',
+              location,
+              detail:
+                'Non-literal dynamic import() cannot be resolved statically.',
+            });
+          }
+          ts.forEachChild(node, (child) =>
+            visit(child, containerName, callerName),
+          );
+          return;
+        }
+
+        const calleeInfo = getCalleeInfo(node.expression);
+        if (calleeInfo) {
+          // require(...)
+          if (calleeInfo.calleeName === 'require' && !calleeInfo.qualifier) {
+            const arg = node.arguments[0];
+            if (arg && ts.isStringLiteralLike(arg)) {
+              const specifier = arg.text;
+              const outcome = resolveSpecifier(specifier, location);
+              imports.push({
+                specifier,
+                importedNames: ['*'],
+                isTypeOnly: false,
+                isDynamic: false,
+                isSideEffectOnly: false,
+                location,
+                resolvedFilePath: outcome.resolvedFilePath,
+                resolutionStatus: outcome.resolutionStatus,
+                provenance: 'typescript-ast',
+              });
+              if (!outcome.resolvedFilePath && outcome.reason) {
+                unresolved.push({
+                  sourceFile: normalizedFilePath,
+                  specifierOrName: specifier,
+                  reason: outcome.reason,
+                  location,
+                  detail:
+                    outcome.detail ??
+                    `Could not resolve require("${specifier}").`,
+                });
+              }
+            } else {
+              unresolved.push({
+                sourceFile: normalizedFilePath,
+                specifierOrName: node.getText(sourceFile).slice(0, 120),
+                reason: 'dynamic_import',
+                location,
+                detail: 'Non-literal require() cannot be resolved statically.',
+              });
+            }
+          }
+
+          // eval(...) / reflection
+          if (calleeInfo.calleeName === 'eval' && !calleeInfo.qualifier) {
+            unresolved.push({
+              sourceFile: normalizedFilePath,
+              specifierOrName: 'eval(...)',
+              reason: 'reflection_or_eval',
+              location,
+              detail: 'Dynamic eval() invocation cannot be statically traced.',
+            });
+          }
+
+          // Test framework cases: it('...', () => ...), test('...', ...), describe(...)
+          if (
+            !calleeInfo.qualifier &&
+            (calleeInfo.calleeName === 'it' ||
+              calleeInfo.calleeName === 'test' ||
+              calleeInfo.calleeName === 'describe' ||
+              calleeInfo.calleeName === 'suite')
+          ) {
+            const firstArg = node.arguments[0];
+            const testTitle =
+              firstArg && ts.isStringLiteralLike(firstArg)
+                ? firstArg.text
+                : `${calleeInfo.calleeName}@${location.startLine}`;
+            if (
+              calleeInfo.calleeName === 'it' ||
+              calleeInfo.calleeName === 'test'
+            ) {
+              testCases.push({
+                name: testTitle,
+                framework: 'vitest/jest',
+                location,
+                referencedIdentifiers: collectIdentifiersInSubtree(node),
+              });
+            }
+          }
+
+          calls.push({
+            calleeName: calleeInfo.calleeName,
+            qualifier: calleeInfo.qualifier,
+            callerSymbolName: callerName,
+            isDynamic: false,
+            location,
+          });
+          references.push({
+            symbolName: calleeInfo.qualifier ?? calleeInfo.calleeName,
+            qualifier: calleeInfo.qualifier,
+            referrerSymbolName: callerName,
+            isTypeReference: false,
+            location,
+          });
+        } else {
+          calls.push({
+            calleeName: '<dynamic>',
+            callerSymbolName: callerName,
+            isDynamic: true,
+            location,
+          });
+        }
+
+        ts.forEachChild(node, (child) =>
+          visit(child, containerName, callerName),
+        );
+        return;
+      }
+
+      // 5. NewExpression: new MyClass(...)
+      if (ts.isNewExpression(node)) {
+        const location = getLocation(sourceFile, node);
+        if (
+          ts.isIdentifier(node.expression) &&
+          node.expression.text === 'Function'
+        ) {
+          unresolved.push({
+            sourceFile: normalizedFilePath,
+            specifierOrName: 'new Function(...)',
+            reason: 'reflection_or_eval',
+            location,
+            detail:
+              'Dynamic Function constructor invocation cannot be statically traced.',
+          });
+        }
+        const calleeInfo = getCalleeInfo(node.expression);
+        if (calleeInfo) {
+          calls.push({
+            calleeName: calleeInfo.calleeName,
+            qualifier: calleeInfo.qualifier,
+            callerSymbolName: callerName,
+            isDynamic: false,
+            location,
+          });
+          references.push({
+            symbolName: calleeInfo.calleeName,
+            qualifier: calleeInfo.qualifier,
+            referrerSymbolName: callerName,
+            isTypeReference: false,
+            location,
+          });
+        }
+        ts.forEachChild(node, (child) =>
+          visit(child, containerName, callerName),
+        );
+        return;
+      }
+
+      // 6. JSX Component references
+      if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+        const tagInfo = getJsxTagInfo(node.tagName);
+        if (tagInfo) {
+          const location = getLocation(sourceFile, node.tagName);
+          references.push({
+            symbolName: tagInfo.symbolName,
+            qualifier: tagInfo.qualifier,
+            referrerSymbolName: callerName,
+            isTypeReference: false,
+            location,
+          });
+          calls.push({
+            calleeName: tagInfo.symbolName,
+            qualifier: tagInfo.qualifier,
+            callerSymbolName: callerName,
+            isDynamic: false,
+            location,
+          });
+        }
+        ts.forEachChild(node, (child) =>
+          visit(child, containerName, callerName),
+        );
+        return;
+      }
+
+      // 7. Type references and heritage clauses (extends / implements)
+      if (ts.isTypeReferenceNode(node)) {
+        const info = getEntityNameInfo(node.typeName);
+        references.push({
+          symbolName: info.symbolName,
+          qualifier: info.qualifier,
+          referrerSymbolName: callerName,
+          isTypeReference: true,
+          location: getLocation(sourceFile, node.typeName),
+        });
+        ts.forEachChild(node, (child) =>
+          visit(child, containerName, callerName),
+        );
+        return;
+      }
+
+      if (ts.isExpressionWithTypeArguments(node)) {
+        const info = getCalleeInfo(node.expression);
+        if (info) {
+          references.push({
+            symbolName: info.calleeName,
+            qualifier: info.qualifier,
+            referrerSymbolName: callerName,
+            isTypeReference: false,
+            location: getLocation(sourceFile, node.expression),
+          });
+        }
+        ts.forEachChild(node, (child) =>
+          visit(child, containerName, callerName),
+        );
+        return;
+      }
+
+      // 8. Identifier references in value positions
+      if (ts.isIdentifier(node)) {
+        const parent = node.parent;
+        const isDeclarationName =
+          parent &&
+          ((ts.isFunctionDeclaration(parent) && parent.name === node) ||
+            (ts.isClassDeclaration(parent) && parent.name === node) ||
+            (ts.isInterfaceDeclaration(parent) && parent.name === node) ||
+            (ts.isTypeAliasDeclaration(parent) && parent.name === node) ||
+            (ts.isEnumDeclaration(parent) && parent.name === node) ||
+            (ts.isParameter(parent) && parent.name === node) ||
+            (ts.isVariableDeclaration(parent) && parent.name === node) ||
+            (ts.isPropertyDeclaration(parent) && parent.name === node) ||
+            (ts.isMethodDeclaration(parent) && parent.name === node) ||
+            (ts.isPropertyAssignment(parent) && parent.name === node) ||
+            (ts.isPropertyAccessExpression(parent) && parent.name === node));
+
+        if (!isDeclarationName && !TEST_RUNNER_CALLEES.has(node.text)) {
+          references.push({
+            symbolName: node.text,
+            referrerSymbolName: callerName,
+            isTypeReference: false,
+            location: getLocation(sourceFile, node),
+          });
+        }
+        return;
+      }
+
+      ts.forEachChild(node, (child) => visit(child, containerName, callerName));
+    };
+
+    visit(sourceFile);
+
+    // Filter and deduplicate calls/references to symbols relevant to this file's
+    // imports and declarations so local variable noise doesn't bloat the index.
+    const relevantNames = new Set<string>();
+    for (const sym of symbols) {
+      relevantNames.add(sym.name);
+    }
+    let hasWildcardImport = false;
+    for (const imp of imports) {
+      for (const name of imp.importedNames) {
+        if (name === '*') {
+          hasWildcardImport = true;
+        } else {
+          relevantNames.add(name);
+        }
+      }
+      if (imp.defaultImportName) {
+        relevantNames.add(imp.defaultImportName);
+      }
+      if (imp.namespaceAlias) {
+        relevantNames.add(imp.namespaceAlias);
+      }
+    }
+    for (const exp of exports) {
+      if (exp.localName) {
+        relevantNames.add(exp.localName);
+      }
+    }
+
+    const dedupedRefs: ExtractedReference[] = [];
+    const seenRefs = new Set<string>();
+    for (const ref of references) {
+      const isRelevant =
+        hasWildcardImport ||
+        relevantNames.has(ref.symbolName) ||
+        (ref.qualifier !== undefined && relevantNames.has(ref.qualifier));
+      if (!isRelevant) {
+        continue;
+      }
+      const key = `${ref.referrerSymbolName ?? ''}|${ref.symbolName}|${ref.qualifier ?? ''}|${ref.isTypeReference ? '1' : '0'}`;
+      if (!seenRefs.has(key)) {
+        seenRefs.add(key);
+        dedupedRefs.push(ref);
+      }
+    }
+
+    const dedupedCalls: ExtractedCall[] = [];
+    const seenCalls = new Set<string>();
+    for (const call of calls) {
+      const key = `${call.callerSymbolName ?? ''}|${call.calleeName}|${call.qualifier ?? ''}|${call.isDynamic ? '1' : '0'}`;
+      if (!seenCalls.has(key)) {
+        seenCalls.add(key);
+        dedupedCalls.push(call);
+      }
+    }
+
+    for (const tc of testCases) {
+      tc.referencedIdentifiers = tc.referencedIdentifiers.filter(
+        (id) => hasWildcardImport || relevantNames.has(id),
+      );
+    }
+
+    const isTestFile =
+      isHeuristicTestFilePath(ctx.relativePath) || testCases.length > 0;
+
+    return {
+      filePath: normalizedFilePath,
+      workspaceRoot: ctx.workspaceRoot,
+      relativePath: ctx.relativePath,
+      contentHash: ctx.contentHash,
+      language:
+        normalizedFilePath.endsWith('.js') ||
+        normalizedFilePath.endsWith('.jsx') ||
+        normalizedFilePath.endsWith('.mjs') ||
+        normalizedFilePath.endsWith('.cjs')
+          ? 'javascript'
+          : 'typescript',
+      providerId: this.id,
+      providerVersion: this.version,
+      isTestFile,
+      symbols,
+      imports,
+      exports,
+      calls: dedupedCalls,
+      references: dedupedRefs,
+      testCases,
+      unresolved,
+      unsupportedSyntax,
+    };
+  }
+
+  private resolveModuleSpecifier(
+    specifier: string,
+    containingFile: string,
+    ctx: LanguageProviderContext,
+    _location: SourceLocation,
+  ): ModuleResolutionOutcome {
+    if (specifier.startsWith('node:')) {
+      return {
+        resolutionStatus: 'unresolved',
+        reason: 'external_package',
+        detail: `Node.js built-in module "${specifier}" is external to workspace source.`,
+      };
+    }
+
+    // 1. Workspace package match (e.g. @m31a/core or @m31a/core/foo)
+    const workspaceResolution = this.resolveWorkspacePackage(
+      specifier,
+      ctx.workspacePackages,
+      ctx.knownFiles,
+    );
+    if (workspaceResolution) {
+      return workspaceResolution;
+    }
+
+    // 2. Relative or tsconfig path-mapped resolution using TypeScript compiler host
+    const isRelative =
+      specifier.startsWith('./') ||
+      specifier.startsWith('../') ||
+      specifier === '.' ||
+      specifier === '..';
+    const matchingTsConfig = this.findNearestTsConfig(
+      containingFile,
+      ctx.tsconfigMappings,
+    );
+
+    const hasPathAlias = Boolean(
+      matchingTsConfig?.paths &&
+        Object.keys(matchingTsConfig.paths).some((alias) => {
+          const prefix = alias.replace(/\*.*$/, '');
+          return specifier.startsWith(prefix);
+        }),
+    );
+
+    if (isRelative || hasPathAlias || specifier.startsWith('/')) {
+      const host: ts.ModuleResolutionHost = {
+        fileExists: (fileName) => ctx.knownFiles.has(toPosix(fileName)),
+        readFile: () => undefined,
+        directoryExists: () => true,
+        getCurrentDirectory: () => ctx.workspaceRoot,
+      };
+
+      const compilerOptions: ts.CompilerOptions = {
+        moduleResolution: ts.ModuleResolutionKind.Bundler,
+        module: ts.ModuleKind.ESNext,
+        target: ts.ScriptTarget.ESNext,
+        allowJs: true,
+        resolveJsonModule: true,
+        ...(matchingTsConfig?.baseUrl
+          ? {
+              baseUrl: toPosix(
+                path.resolve(
+                  matchingTsConfig.tsconfigDir,
+                  matchingTsConfig.baseUrl,
+                ),
+              ),
+            }
+          : matchingTsConfig?.paths
+            ? { baseUrl: matchingTsConfig.tsconfigDir }
+            : {}),
+        ...(matchingTsConfig?.paths ? { paths: matchingTsConfig.paths } : {}),
+      };
+
+      const resolved = ts.resolveModuleName(
+        specifier,
+        containingFile,
+        compilerOptions,
+        host,
+      );
+      if (resolved.resolvedModule?.resolvedFileName) {
+        const candidate = toPosix(resolved.resolvedModule.resolvedFileName);
+        if (ctx.knownFiles.has(candidate)) {
+          return {
+            resolvedFilePath: candidate,
+            resolutionStatus: 'statically_resolved',
+          };
+        }
+      }
+
+      // Fallback direct probe for TS/JS files with explicit or implicit extensions
+      const baseResolved = toPosix(
+        path.resolve(path.dirname(containingFile), specifier),
+      );
+      const probed = this.probeSourceFile(baseResolved, ctx.knownFiles);
+      if (probed) {
+        return {
+          resolvedFilePath: probed,
+          resolutionStatus: 'statically_resolved',
+        };
+      }
+
+      return {
+        resolutionStatus: 'unresolved',
+        reason: 'missing_target',
+        detail: `Workspace import "${specifier}" could not be resolved to an indexed file.`,
+      };
+    }
+
+    return {
+      resolutionStatus: 'unresolved',
+      reason: 'external_package',
+      detail: `External module "${specifier}" is outside the indexed workspace.`,
+    };
+  }
+
+  private findNearestTsConfig(
+    containingFile: string,
+    mappings: readonly TsConfigPathMapping[],
+  ): TsConfigPathMapping | undefined {
+    let best: TsConfigPathMapping | undefined;
+    for (const mapping of mappings) {
+      const prefix = mapping.tsconfigDir.endsWith('/')
+        ? mapping.tsconfigDir
+        : `${mapping.tsconfigDir}/`;
+      if (
+        containingFile.startsWith(prefix) ||
+        path.dirname(containingFile) === mapping.tsconfigDir
+      ) {
+        if (!best || mapping.tsconfigDir.length > best.tsconfigDir.length) {
+          best = mapping;
+        }
+      }
+    }
+    return best;
+  }
+
+  private resolveWorkspacePackage(
+    specifier: string,
+    workspacePackages: ReadonlyMap<string, WorkspacePackageEntry>,
+    knownFiles: ReadonlySet<string>,
+  ): ModuleResolutionOutcome | null {
+    for (const [pkgName, entry] of workspacePackages.entries()) {
+      if (specifier === pkgName) {
+        const target =
+          entry.exportsMap?.['.'] ?? entry.mainEntry ?? 'src/index.ts';
+        const resolved = this.resolvePackageEntry(
+          entry.packageDir,
+          target,
+          knownFiles,
+        );
+        if (resolved) {
+          return {
+            resolvedFilePath: resolved.filePath,
+            resolutionStatus: resolved.fromDistFallback
+              ? 'partially_resolved'
+              : 'statically_resolved',
+          };
+        }
+        return {
+          resolutionStatus: 'unresolved',
+          reason: 'missing_target',
+          detail: `Workspace package "${pkgName}" entrypoint "${target}" not found in source tree.`,
+        };
+      }
+
+      if (specifier.startsWith(`${pkgName}/`)) {
+        const sub = specifier.slice(pkgName.length + 1);
+        const mapped = entry.exportsMap?.[`./${sub}`] ?? sub;
+        const resolved = this.resolvePackageEntry(
+          entry.packageDir,
+          mapped,
+          knownFiles,
+        );
+        if (resolved) {
+          return {
+            resolvedFilePath: resolved.filePath,
+            resolutionStatus: resolved.fromDistFallback
+              ? 'partially_resolved'
+              : 'statically_resolved',
+          };
+        }
+        return {
+          resolutionStatus: 'unresolved',
+          reason: 'missing_target',
+          detail: `Workspace subpath "${specifier}" not found in "${pkgName}".`,
+        };
+      }
+    }
+    return null;
+  }
+
+  private resolvePackageEntry(
+    packageDir: string,
+    entryTarget: string,
+    knownFiles: ReadonlySet<string>,
+  ): { filePath: string; fromDistFallback: boolean } | null {
+    const direct = toPosix(path.resolve(packageDir, entryTarget));
+    const directProbed = this.probeSourceFile(direct, knownFiles);
+    if (directProbed) {
+      return { filePath: directProbed, fromDistFallback: false };
+    }
+
+    // Common monorepo convention: package.json points to dist/index.js while source lives in src/index.ts
+    const normalizedTarget = entryTarget.replace(/^\.\//, '');
+    if (/^(dist|build|out)\//.test(normalizedTarget)) {
+      const srcCandidate = normalizedTarget.replace(
+        /^(dist|build|out)\//,
+        'src/',
+      );
+      const probedSrc = this.probeSourceFile(
+        toPosix(path.resolve(packageDir, srcCandidate)),
+        knownFiles,
+      );
+      if (probedSrc) {
+        return { filePath: probedSrc, fromDistFallback: true };
+      }
+    }
+
+    const srcFallback = this.probeSourceFile(
+      toPosix(path.resolve(packageDir, 'src/index')),
+      knownFiles,
+    );
+    if (srcFallback) {
+      return { filePath: srcFallback, fromDistFallback: true };
+    }
+
+    return null;
+  }
+
+  private probeSourceFile(
+    basePath: string,
+    knownFiles: ReadonlySet<string>,
+  ): string | null {
+    if (knownFiles.has(basePath)) {
+      return basePath;
+    }
+
+    const strippedJs = basePath.replace(/\.(mjs|cjs|jsx|js)$/i, '');
+    if (strippedJs !== basePath) {
+      for (const ext of SOURCE_PROBE_EXTENSIONS) {
+        const candidate = `${strippedJs}${ext}`;
+        if (knownFiles.has(candidate)) {
+          return candidate;
+        }
+      }
+    }
+
+    for (const ext of SOURCE_PROBE_EXTENSIONS) {
+      const candidate = `${basePath}${ext}`;
+      if (knownFiles.has(candidate)) {
+        return candidate;
+      }
+    }
+
+    for (const ext of SOURCE_PROBE_EXTENSIONS) {
+      const candidate = `${basePath}/index${ext}`;
+      if (knownFiles.has(candidate)) {
+        return candidate;
+      }
+    }
+
+    return null;
+  }
+}
