@@ -110,14 +110,17 @@ async function bundle() {
     const sanitizeFile = (filePath) => {
       if (fs.existsSync(filePath)) {
         const content = fs.readFileSync(filePath, 'utf8');
-        const keyPattern = /AIzaSy[A-Za-z0-9_-]{30,40}/;
+        const keyPattern = /AIzaSy[A-Za-z0-9_-]+/;
         if (keyPattern.test(content)) {
           console.log(`Sanitizing hardcoded API key in: ${filePath}`);
-          // Replace single-quoted, double-quoted, and backtick occurrences of any matching Google API key with process.env lookup
-          const quotedPattern = /([\x27\x22\x60])AIzaSy[A-Za-z0-9_-]{30,40}\1/g;
-          const sanitizedContent = content.replace(
+          const quotedPattern = /(["'`])AIzaSy[A-Za-z0-9_-]+\1/g;
+          let sanitizedContent = content.replace(
             quotedPattern,
             '(process.env.CRUX_API_KEY || "")',
+          );
+          sanitizedContent = sanitizedContent.replace(
+            /AIzaSy[A-Za-z0-9_-]+/g,
+            'process.env.CRUX_API_KEY || ""',
           );
 
           if (keyPattern.test(sanitizedContent)) {
