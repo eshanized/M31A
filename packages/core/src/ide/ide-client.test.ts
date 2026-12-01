@@ -627,4 +627,64 @@ describe('IdeClient', () => {
       );
     });
   });
+
+  describe('getDiagnostics', () => {
+    it('returns parsed diagnostics when connected and tool is available', async () => {
+      vi.mocked(getConnectionConfigFromFile).mockResolvedValue({
+        port: '8080',
+      });
+      vi.mocked(validateWorkspacePath).mockReturnValue({ isValid: true });
+      vi.mocked(mockClient.request).mockImplementation(async (req) => {
+        if (req.method === 'tools/list') {
+          return {
+            tools: [{ name: 'openDiff' }, { name: 'getDiagnostics' }],
+          };
+        }
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({
+                diagnostics: [
+                  {
+                    filePath: '/test/workspace/a.ts',
+                    line: 3,
+                    character: 5,
+                    severity: 'error',
+                    message: 'Cannot find name x',
+                    source: 'ts',
+                  },
+                ],
+              }),
+            },
+          ],
+        };
+      });
+
+      const ideClient = await IdeClient.getInstance();
+      await ideClient.connect();
+
+      expect(ideClient.hasDiagnosticsCapability()).toBe(true);
+      const diags = await ideClient.getDiagnostics('/test/workspace/a.ts');
+      expect(diags).toEqual([
+        {
+          filePath: '/test/workspace/a.ts',
+          line: 3,
+          character: 5,
+          severity: 'error',
+          message: 'Cannot find name x',
+          source: 'ts',
+        },
+      ]);
+    });
+
+    it('returns empty array when disconnected or capability is unavailable', async () => {
+      const ideClient = await IdeClient.getInstance();
+      await ideClient.disconnect();
+      expect(ideClient.hasDiagnosticsCapability()).toBe(false);
+      await expect(
+        ideClient.getDiagnostics('/test/workspace/a.ts'),
+      ).resolves.toEqual([]);
+    });
+  });
 });

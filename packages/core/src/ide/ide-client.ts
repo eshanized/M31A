@@ -30,6 +30,20 @@ import {
   type StdioConfig,
 } from './ide-connection-utils.js';
 import { getVersion } from '../utils/version.js';
+import { z } from 'zod';
+
+const IdeDiagnosticSchema = z.object({
+  filePath: z.string(),
+  line: z.number(),
+  character: z.number(),
+  severity: z.string(),
+  message: z.string(),
+  source: z.string().optional(),
+});
+
+const IdeDiagnosticsPayloadSchema = z.object({
+  diagnostics: z.array(IdeDiagnosticSchema),
+});
 
 const logger = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -37,6 +51,15 @@ const logger = {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   error: (...args: any[]) => debugLogger.error('[ERROR] [IDEClient]', ...args),
 };
+
+export interface IdeDiagnostic {
+  filePath: string;
+  line: number;
+  character: number;
+  severity: string;
+  message: string;
+  source?: string;
+}
 
 export type DiffUpdateResult =
   | {
@@ -431,6 +454,58 @@ export class IdeClient {
       this.availableTools.includes('openDiff') &&
       this.availableTools.includes('closeDiff')
     );
+  }
+
+  isConnected(): boolean {
+    return !!this.client && this.state.status === IDEConnectionStatus.Connected;
+  }
+
+  hasDiagnosticsCapability(): boolean {
+    return this.isConnected() && this.availableTools.includes('getDiagnostics');
+  }
+
+  /**
+   * Fetches LSP diagnostics from the connected IDE companion when supported.
+   * Returns an empty array if the IDE is disconnected or does not advertise `getDiagnostics`.
+   */
+  async getDiagnostics(filePath?: string): Promise<IdeDiagnostic[]> {
+    if (!this.client || !this.hasDiagnosticsCapability()) {
+      return [];
+    }
+    try {
+      const resultData = await this.client.request(
+        {
+          method: 'tools/call',
+          params: {
+            name: 'getDiagnostics',
+            arguments: filePath ? { filePath } : {},
+          },
+        },
+        CallToolResultSchema,
+        { timeout: IDE_REQUEST_TIMEOUT_MS },
+      );
+
+      if (!resultData || resultData.isError) {
+        return [];
+      }
+
+      const textPart = resultData.content.find(
+        (part): part is { type: 'text'; text: string } => part.type === 'text',
+      );
+      if (!textPart?.text) {
+        return [];
+      }
+
+      const parsedJson: unknown = JSON.parse(textPart.text);
+      const validated = IdeDiagnosticsPayloadSchema.safeParse(parsedJson);
+      if (!validated.success) {
+        return [];
+      }
+      return validated.data.diagnostics;
+    } catch (err) {
+      logger.debug('Request for getDiagnostics failed:', err);
+      return [];
+    }
   }
 
   private async discoverTools(): Promise<void> {
