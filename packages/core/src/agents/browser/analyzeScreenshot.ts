@@ -29,29 +29,12 @@ import {
 } from './modelAvailability.js';
 import { debugLogger } from '../../utils/debugLogger.js';
 import { LlmRole } from '../../telemetry/llmRole.js';
+import { VISUAL_ANALYSIS_PROMPT } from '../../prompts/utilities/visual-analysis.js';
 
 /**
  * System prompt for the visual analysis model call.
  */
-const VISUAL_SYSTEM_PROMPT = `You are a Visual Analysis Agent. You receive a screenshot of a browser page and an instruction.
-
-Your job is to ANALYZE the screenshot and provide precise information that a browser automation agent can act on.
-
-COORDINATE SYSTEM:
-- Coordinates are pixel-based relative to the viewport
-- (0,0) is top-left of the visible area
-- Estimate element positions from the screenshot
-
-RESPONSE FORMAT:
-- For coordinate identification: provide exact (x, y) pixel coordinates
-- For element identification: describe the element's visual location and appearance
-- For layout analysis: describe the spatial relationships between elements
-- Be concise and actionable — the browser agent will use your response to decide what action to take
-
-IMPORTANT:
-- You are NOT performing actions — you are only providing visual analysis
-- Include coordinates when possible so the caller can use click_at(x, y)
-- If the element is not visible in the screenshot, say so explicitly`;
+const VISUAL_SYSTEM_PROMPT = VISUAL_ANALYSIS_PROMPT;
 
 /**
  * Invocation for the analyze_screenshot tool.

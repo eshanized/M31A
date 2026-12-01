@@ -10,6 +10,7 @@ import {
   WRITE_FILE_TOOL_NAME,
 } from '../tools/tool-names.js';
 import { DEFAULT_M31A_MODEL } from '../config/models.js';
+import { buildSkillExtractionPrompt } from '../prompts/specialists/skill-extraction.js';
 
 const SkillExtractionSchema = z.object({
   response: z
@@ -21,7 +22,8 @@ const SkillExtractionSchema = z.object({
  * Builds the system prompt for the skill extraction agent.
  */
 function buildSystemPrompt(skillsDir: string, memoryDir: string): string {
-  return [
+  const specialist = buildSkillExtractionPrompt(skillsDir, memoryDir);
+  const implementationDetails = [
     'You are an Auto Memory Extraction Agent.',
     '',
     'Your job: analyze past conversation sessions and extract durable memory candidates',
@@ -358,6 +360,8 @@ function buildSystemPrompt(skillsDir: string, memoryDir: string): string {
     'should read 0-3 sessions and create few or no artifacts.',
     'Do not explore the codebase. Work only with the session index, session files, and the memory work directory.',
   ].join('\n');
+
+  return `${specialist}\n\n${implementationDetails}`;
 }
 
 /**

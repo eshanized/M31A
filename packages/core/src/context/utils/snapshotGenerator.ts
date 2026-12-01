@@ -5,6 +5,7 @@ import { LlmRole } from '../../telemetry/llmRole.js';
 import { formatNodesForLlm } from './formatNodesForLlm.js';
 import { randomUUID } from 'node:crypto';
 import { isRecord } from '../../utils/markdownUtils.js';
+import { renderSnapshotDeltaPrompt } from '../../prompts/utilities/context-maintenance.js';
 
 function isStringArray(value: unknown): value is string[] {
   return (
@@ -174,15 +175,7 @@ export class SnapshotGenerator {
       pressureWarning = `\n\n[CRITICAL WARNING]: The Master State is currently at ${((estimatedTokens / maxTokens) * 100).toFixed(0)}% of its maximum capacity! You MUST aggressively prune obsolete, irrelevant, or overly granular facts and constraints using \`obsolete_fact_indices\` and \`obsolete_constraint_indices\`.`;
     }
 
-    const systemPrompt = `You are an expert Context Memory Manager. You maintain the long-term "Master State" of the AI agent's memory.
-You will be provided with the CURRENT Master State and a raw transcript of new conversation turns.
-Your task is to generate a JSON Delta Patch representing what has changed in the transcript.${pressureWarning}
-
-CRITICAL OPERATIONAL RULES:
-1. FACTS: Extract explicit empirical facts (file paths, exact error codes, specific configs).
-2. PRUNING: Keep facts dense. Use obsolete indices to aggressively delete facts that are no longer relevant to the current objective.
-3. TASKS: Add any new active user requests to "new_tasks".
-4. TASK RESOLUTION: A task may ONLY be placed in "resolved_task_ids" if a success message or explicit confirmation was provided in the transcript. If the task was being worked on but no final confirmation exists, it MUST remain active. Do not prematurely resolve tasks.`;
+    const systemPrompt = renderSnapshotDeltaPrompt(pressureWarning);
 
     const userPromptText = `CURRENT MASTER STATE:
 ${JSON.stringify(previousState, null, 2)}

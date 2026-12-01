@@ -5,14 +5,9 @@ import { debugLogger } from './debugLogger.js';
 import { wrapUntrusted } from './textUtils.js';
 import { LRUCache } from 'mnemonist';
 import { LlmRole } from '../telemetry/types.js';
+import { renderStringEscapeCorrectionPrompt } from '../prompts/utilities/edit-correction.js';
 
-const CODE_CORRECTION_SYSTEM_PROMPT = `
-You are an expert code-editing assistant. Your task is to analyze a failed edit attempt and provide a corrected version of the text snippets.
-The correction should be as minimal as possible, staying very close to the original.
-Focus ONLY on fixing issues like whitespace, indentation, line endings, or incorrect escaping.
-Do NOT invent a completely new edit. Your job is to fix the provided parameters to make the edit succeed.
-Return ONLY the corrected snippet in the specified JSON format.
-`.trim();
+const CODE_CORRECTION_SYSTEM_PROMPT = renderStringEscapeCorrectionPrompt();
 
 function getPromptId(): string {
   return promptIdContext.getStore() ?? `edit-corrector-${Date.now()}`;

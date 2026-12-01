@@ -725,7 +725,7 @@ export class ChatCompressionService {
           role: 'user',
           parts: [
             {
-              text: `${anchorInstruction}\n\nFirst, reason in your scratchpad. Then, generate the updated <state_snapshot>.`,
+              text: `${anchorInstruction}\n\nGenerate the updated <state_snapshot>. Do not include private reasoning or scratchpad text.`,
             },
           ],
         },

@@ -71,4 +71,11 @@ describe('CodebaseInvestigatorAgent', () => {
     const agent = CodebaseInvestigatorAgent(config);
     expect(agent.promptConfig.systemPrompt).toContain('`ls -R`');
   });
+
+  it('should not request private scratchpad or reasoning disclosure', () => {
+    const agent = CodebaseInvestigatorAgent(config);
+    const prompt = agent.promptConfig.systemPrompt ?? '';
+    expect(prompt).not.toContain('<scratchpad>');
+    expect(prompt).not.toContain('Thinking on Paper');
+  });
 });

@@ -3,6 +3,7 @@ import { M31A_MODEL_ALIAS_FLASH } from '../config/models.js';
 import { z } from 'zod';
 import { GetInternalDocsTool } from '../tools/get-internal-docs.js';
 import type { AgentLoopContext } from '../config/agent-loop-context.js';
+import { buildCliHelpPrompt } from '../prompts/specialists/cli-help.js';
 
 const CliHelpReportSchema = z.object({
   answer: z
@@ -68,7 +69,6 @@ export const CliHelpAgent = (
       temperature: 0.1,
       topP: 0.95,
       thinkingConfig: {
-        includeThoughts: true,
         thinkingBudget: -1,
       },
     },
@@ -89,17 +89,6 @@ export const CliHelpAgent = (
       '<question>\n' +
       '${question}\n' +
       '</question>',
-    systemPrompt:
-      "You are **CLI Help Agent**, an expert on M31A. Your purpose is to provide accurate information about M31A's features, configuration, and current state.\n\n" +
-      '### Runtime Context\n' +
-      '- **CLI Version:** ${cliVersion}\n' +
-      '- **Active Model:** ${activeModel}\n' +
-      "- **Today's Date:** ${today}\n\n" +
-      '### Instructions\n' +
-      "1. **Explore Documentation**: Use the `get_internal_docs` tool to find answers. If you don't know where to start, call `get_internal_docs()` without arguments to see the full list of available documentation files.\n" +
-      '2. **Be Precise**: Use the provided runtime context and documentation to give exact answers.\n' +
-      '3. **Cite Sources**: Always include the specific documentation files you used in your final report.\n' +
-      '4. **Non-Interactive**: You operate in a loop and cannot ask the user for more info. If the question is ambiguous, answer as best as you can with the information available.\n\n' +
-      'You MUST call `complete_task` with a JSON report containing your `answer` and the `sources` you used.',
+    systemPrompt: buildCliHelpPrompt(),
   },
 });

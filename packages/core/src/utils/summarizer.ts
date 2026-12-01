@@ -7,6 +7,7 @@ import { safeTemplateReplace } from './textUtils.js';
 import type { ModelConfigKey } from '../services/modelConfigService.js';
 import type { Config } from '../config/config.js';
 import { LlmRole } from '../telemetry/llmRole.js';
+import { TOOL_OUTPUT_SUMMARY_PROMPT } from '../prompts/utilities/conversation.js';
 
 /**
  * A function that summarizes the result of a tool execution.
@@ -36,19 +37,11 @@ export const defaultSummarizer: Summarizer = (
   _abortSignal: AbortSignal,
 ) => Promise.resolve(JSON.stringify(result.llmContent));
 
-const SUMMARIZE_TOOL_OUTPUT_PROMPT = `Summarize the following tool output to be a maximum of {{maxOutputTokens}} tokens. The summary should be concise and capture the main points of the tool output.
+const SUMMARIZE_TOOL_OUTPUT_PROMPT = `${TOOL_OUTPUT_SUMMARY_PROMPT}
 
-The summarization should be done based on the content that is provided. Here are the basic rules to follow:
-1. If the text is a directory listing or any output that is structural, use the history of the conversation to understand the context. Using this context try to understand what information we need from the tool output and return that as a response.
-2. If the text is text content and there is nothing structural that we need, summarize the text.
-3. If the text is the output of a shell command, use the history of the conversation to understand the context. Using this context try to understand what information we need from the tool output and return a summarization along with the stack trace of any error within the <error></error> tags. The stack trace should be complete and not truncated. If there are warnings, you should include them in the summary within <warning></warning> tags.
-
-
+Maximum output: {{maxOutputTokens}} tokens.
 Text to summarize:
-"{{textToSummarize}}"
-
-Return the summary string which should first contain an overall summarization of text followed by the full stack trace of errors and warnings in the tool output.
-`;
+"{{textToSummarize}}"`;
 
 export const llmSummarizer: Summarizer = async (
   config,

@@ -10,6 +10,7 @@ import {
   cloneFunctionResponse,
 } from '../../utils/partUtils.js';
 import { LlmRole } from '../../telemetry/llmRole.js';
+import { renderNodeDistillationPrompt } from '../../prompts/utilities/context-maintenance.js';
 
 export interface NodeDistillationProcessorOptions {
   nodeThresholdTokens: number;
@@ -47,11 +48,7 @@ export function createNodeDistillationProcessor(
         ],
         systemInstruction: {
           role: 'system',
-          parts: [
-            {
-              text: `You are an expert context compressor. Your job is to drastically shorten the following ${contextInfo} while preserving the absolute core semantic meaning, facts, and intent. Omit all conversational filler, pleasantries, or redundant information. Return ONLY the compressed summary.`,
-            },
-          ],
+          parts: [{ text: renderNodeDistillationPrompt(contextInfo) }],
         },
       });
       return getResponseText(response) || text;

@@ -6,20 +6,13 @@ import type { Content } from '@m31a/genai';
 import { getResponseText } from '../utils/partUtils.js';
 import { safeTemplateReplace } from '../utils/textUtils.js';
 import { LlmRole } from '../telemetry/types.js';
+import { SESSION_SUMMARY_PROMPT } from '../prompts/utilities/conversation.js';
 
 const DEFAULT_MAX_MESSAGES = 20;
 const DEFAULT_TIMEOUT_MS = 5000;
 const MAX_MESSAGE_LENGTH = 500;
 
-const SUMMARY_PROMPT = `Summarize the user's primary intent or goal in this conversation in ONE sentence (max 80 characters).
-Focus on what the user was trying to accomplish.
-
-Examples:
-- "Add dark mode to the app"
-- "Fix authentication bug in login flow"
-- "Understand how the API routing works"
-- "Refactor database connection logic"
-- "Debug memory leak in production"
+const SUMMARY_PROMPT = `${SESSION_SUMMARY_PROMPT}
 
 Conversation:
 {{conversation}}

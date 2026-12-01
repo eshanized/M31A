@@ -11,6 +11,8 @@ Implemented in this repository:
 - Runtime context precedence guidance
 - Specialist inheritance interface
 - Constrained custom prompt composition
+- Shared specialist composer and purpose-specific specialist prompt modules
+- Migrated named specialist and utility prompts where listed in the Phase D report
 
 Not implemented in this phase:
 - Specialist prompt migration

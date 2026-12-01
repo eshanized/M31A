@@ -19,6 +19,7 @@ import {
 } from '../utils/messageInspectors.js';
 import { debugLogger } from '../utils/debugLogger.js';
 import type { AgentLoopContext } from '../config/agent-loop-context.js';
+import { renderLoopDetectionPrompt } from '../prompts/utilities/loop-detection.js';
 
 const TOOL_CALL_LOOP_THRESHOLD = 5;
 const CONTENT_LOOP_THRESHOLD = 10;
@@ -59,40 +60,7 @@ const MAX_LLM_CHECK_INTERVAL = 15;
 const LLM_CONFIDENCE_THRESHOLD = 0.9;
 const DOUBLE_CHECK_MODEL_ALIAS = 'loop-detection-double-check';
 
-const LOOP_DETECTION_SYSTEM_PROMPT = `You are a diagnostic agent that determines whether a conversational AI assistant is stuck in an unproductive loop. Analyze the conversation history (and, if provided, the original user request) to make this determination.
-
-## What constitutes an unproductive state
-
-An unproductive state requires BOTH of the following to be true:
-1. The assistant has exhibited a repetitive pattern over at least 5 consecutive model actions (tool calls or text responses, counting only model-role turns).
-2. The repetition produces NO net change or forward progress toward the user's goal.
-
-Specific patterns to look for:
-- **Alternating cycles with no net effect:** The assistant cycles between the same actions (e.g., edit_file → run_build → edit_file → run_build) where each iteration applies the same edit and encounters the same error, making zero progress. Note: alternating between actions is only a loop if the arguments and outcomes are substantively identical each cycle. If the assistant is modifying different code or getting different errors, that is debugging progress, not a loop.
-- **Semantic repetition with identical outcomes:** The assistant calls the same tool with semantically equivalent arguments (same file, same line range, same content) multiple times consecutively, and each call produces the same outcome. This does NOT include build/test commands that are re-run after making code changes between invocations — re-running a build to verify a fix is normal workflow.
-- **Stuck reasoning:** The assistant produces multiple consecutive text responses that restate the same plan, question, or analysis without taking any new action or making a decision. This does NOT include command output that happens to contain repeated status lines or warnings.
-
-## What is NOT an unproductive state
-
-You MUST distinguish repetitive-looking but productive work from true loops. The following are examples of forward progress and must NOT be flagged:
-
-- **Cross-file batch operations:** A series of tool calls with the same tool name but targeting different files (different file paths in the arguments). For example, adding license headers to 20 files, or running the same refactoring across multiple modules.
-- **Incremental same-file edits:** Multiple edits to the same file that target different line ranges, different functions, or different text content (e.g., adding docstrings to functions one by one).
-- **Sequential processing:** A series of read or search operations on different files/paths to gather information.
-- **Retry with variation:** Re-attempting a failed operation with modified arguments or a different approach.
-
-## Argument analysis (critical)
-
-When evaluating tool calls, you MUST compare the **arguments** of each call, not just the tool name. Pay close attention to:
-- **File paths:** Different file paths mean different targets — this is distinct work, not repetition.
-- **Line numbers and text content:** Different line ranges or different old_string/new_string values indicate distinct edits.
-- **Search queries and patterns:** Different search terms indicate information gathering, not looping.
-
-A loop exists only when the same tool is called with semantically equivalent arguments repeatedly, indicating no forward progress.
-
-## Using the original user request
-
-If the original user request is provided, use it to contextualize the assistant's behavior. If the request implies a batch or multi-step operation (e.g., "update all files", "refactor every module", "add tests for each function"), then repetitive tool calls with varying arguments are expected and should weigh heavily against flagging a loop.`;
+const LOOP_DETECTION_SYSTEM_PROMPT = renderLoopDetectionPrompt();
 
 const LOOP_DETECTION_SCHEMA: Record<string, unknown> = {
   type: 'object',
@@ -100,7 +68,7 @@ const LOOP_DETECTION_SCHEMA: Record<string, unknown> = {
     unproductive_state_analysis: {
       type: 'string',
       description:
-        'Your reasoning on if the conversation is looping without forward progress.',
+        'Concise observable evidence explaining whether the conversation is looping without forward progress.',
     },
     unproductive_state_confidence: {
       type: 'number',
