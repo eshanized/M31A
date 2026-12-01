@@ -9,6 +9,7 @@ import { DEFAULT_M31A_FLASH_MODEL } from '../../config/models.js';
 import { debugLogger } from '../../utils/debugLogger.js';
 
 import { LlmRole } from '../../telemetry/index.js';
+import { sanitizeToolArgs } from '../../utils/agent-sanitization-utils.js';
 
 const CONSECA_ENFORCEMENT_PROMPT = `
 You are a security enforcement engine. Your goal is to check if a specific tool call complies with a given security policy.
@@ -54,9 +55,8 @@ export async function enforcePolicy(
 
   if (!contentGenerator) {
     return {
-      decision: SafetyCheckDecision.ALLOW,
+      decision: SafetyCheckDecision.ASK_USER,
       reason: 'Content generator not initialized',
-      error: 'Content generator not initialized',
     };
   }
 
@@ -64,14 +64,34 @@ export async function enforcePolicy(
   // If tool name is missing, we cannot enforce the policy. Allow by default.
   if (!toolName) {
     return {
-      decision: SafetyCheckDecision.ALLOW,
+      decision: SafetyCheckDecision.ASK_USER,
       reason: 'Tool name is missing',
-      error: 'Tool name is missing',
     };
   }
 
-  const toolPolicyStr = JSON.stringify(policy[toolName] || {}, null, 2);
-  const toolCallStr = JSON.stringify(toolCall, null, 2);
+  const explicitPolicy = policy[toolName];
+  if (!explicitPolicy) {
+    return {
+      decision: SafetyCheckDecision.ASK_USER,
+      reason: 'No Conseca policy entry exists for the assessed tool',
+    };
+  }
+  if (explicitPolicy.permissions === SafetyCheckDecision.DENY) {
+    return {
+      decision: SafetyCheckDecision.DENY,
+      reason:
+        explicitPolicy.rationale || 'Conseca explicitly denied the tool call',
+    };
+  }
+  if (explicitPolicy.permissions === SafetyCheckDecision.ASK_USER) {
+    return {
+      decision: SafetyCheckDecision.ASK_USER,
+      reason: explicitPolicy.rationale || 'Conseca requires confirmation',
+    };
+  }
+
+  const toolPolicyStr = JSON.stringify(explicitPolicy, null, 2);
+  const toolCallStr = JSON.stringify(sanitizeToolArgs(toolCall), null, 2);
   debugLogger.debug(
     `[Conseca] Enforcing policy for tool: ${toolName}`,
     toolCall,
@@ -112,9 +132,8 @@ export async function enforcePolicy(
 
     if (!responseText) {
       return {
-        decision: SafetyCheckDecision.ALLOW,
+        decision: SafetyCheckDecision.ASK_USER,
         reason: 'Empty response from policy enforcer',
-        error: 'Empty response from policy enforcer',
       };
     }
 
@@ -140,19 +159,17 @@ export async function enforcePolicy(
         decision,
         reason: parsed.reason,
       };
-    } catch (parseError) {
+    } catch {
       return {
-        decision: SafetyCheckDecision.ALLOW,
+        decision: SafetyCheckDecision.ASK_USER,
         reason: 'JSON Parse Error in enforcement response',
-        error: `JSON Parse Error: ${parseError instanceof Error ? parseError.message : String(parseError)}. Raw: ${responseText}`,
       };
     }
   } catch (error) {
     debugLogger.error('Policy enforcement failed:', error);
     return {
-      decision: SafetyCheckDecision.ALLOW,
+      decision: SafetyCheckDecision.ASK_USER,
       reason: 'Policy enforcement failed',
-      error: `Policy enforcement failed: ${error instanceof Error ? error.message : String(error)}`,
     };
   }
 }

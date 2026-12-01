@@ -17,6 +17,7 @@ export const GeneralistAgent = (
   context: AgentLoopContext,
 ): LocalAgentDefinition<typeof GeneralistAgentSchema> => ({
   kind: 'local',
+  promptInheritance: 'full-primary',
   name: 'generalist',
   displayName: 'Generalist Agent',
   get description() {

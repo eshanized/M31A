@@ -23,6 +23,7 @@ export const CliHelpAgent = (
 ): AgentDefinition<typeof CliHelpReportSchema> => ({
   name: 'cli_help',
   kind: 'local',
+  promptInheritance: 'shared-core',
   displayName: 'CLI Help Agent',
   description:
     'Specialized agent for answering questions about the M31A application. Invoke this agent for questions regarding CLI features, configuration schemas (e.g., policies), or instructions on how to create custom subagents. It queries internal documentation to provide accurate usage guidance.',

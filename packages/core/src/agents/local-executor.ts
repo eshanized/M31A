@@ -78,6 +78,7 @@ import { getModelConfigAlias } from './registry.js';
 import { getVersion } from '../utils/version.js';
 import { getToolCallContext } from '../utils/toolCallContext.js';
 import { scheduleAgentTools } from './agent-scheduler.js';
+import { renderCoreAgentContract } from '../prompts/prompt-contract.js';
 import { DeadlineTimer } from '../utils/deadlineTimer.js';
 import {
   formatUserHintsForModel,
@@ -1444,12 +1445,22 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
   /** Builds the system prompt from the agent definition and inputs. */
   private async buildSystemPrompt(inputs: AgentInputs): Promise<string> {
     const { promptConfig } = this.definition;
-    if (!promptConfig.systemPrompt) {
+    const inheritance = this.definition.promptInheritance ?? 'shared-core';
+    if (!promptConfig.systemPrompt && inheritance !== 'shared-core') {
       return '';
     }
 
     // Inject user inputs into the prompt template.
-    let finalPrompt = templateString(promptConfig.systemPrompt, inputs);
+    let finalPrompt = promptConfig.systemPrompt
+      ? templateString(promptConfig.systemPrompt, inputs)
+      : '';
+
+    if (
+      inheritance === 'shared-core' &&
+      !finalPrompt.includes('# Core Agent Contract')
+    ) {
+      finalPrompt = `${renderCoreAgentContract(this.context.config.isInteractive())}\n\n${finalPrompt}`;
+    }
 
     // Inject skill SI if ACTIVATE_SKILL_TOOL_NAME is available to this agent.
     if (this.toolRegistry.getTool(ACTIVATE_SKILL_TOOL_NAME) !== undefined) {

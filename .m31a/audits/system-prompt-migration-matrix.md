@@ -50,10 +50,10 @@
 
 | Entry | Proposed destination | Shared contracts | Migration requirements | Existing tests | Risk |
 |---|---|---|---|---|---|
-| Markdown local agent | Core base + task context + raw specialist body | Universal + specialist | Preserve frontmatter/body substitution | `agentLoader.test.ts` | Existing agents gain mandatory rules |
-| Custom local/remote definition | Capability validation + specialist contract | Universal + capability metadata | Add optional inheritance fields; defaults remain compatible | local/remote invocation tests | API/schema changes |
-| Extension agents | Extension-scoped specialist section | Universal + extension trust | Registered with existing precedence | extension manager/agent tests | Name collisions |
-| Custom `M31A_SYSTEM_MD` | Constrained operator extension override | Core invariant envelope | Validate and substitute; no replacement of runtime authorization | prompt substitution/override tests | Backward compatibility |
+| Markdown local agent | Phase E complete: shared Core Agent Contract prepended by LocalAgentExecutor | Universal + specialist | Frontmatter/body substitutions preserved | `agentLoader.test.ts`, `local-executor.test.ts` | Existing custom prompts gain mandatory invariants |
+| Custom local/remote definition | Local custom agents inherit shared core; remote results remain external | Universal + capability metadata | Local inheritance metadata and runtime tool allowlists preserved | local/remote invocation tests | API remains compatible |
+| Extension agents | Markdown extension local agents inherit shared core through AgentLoader | Universal + extension trust | Registered agent precedence unchanged | extension manager/agent tests | Name collisions |
+| Custom `M31A_SYSTEM_MD` | Constrained operator extension below mandatory core | Core invariant envelope | Substitutions and delimiter escaping preserved | prompt substitution/override tests | Backward-compatible text placement |
 
 ## 6. Shared contracts required
 

@@ -26,6 +26,7 @@ import type { AuthenticationHandler } from '@a2a-js/sdk/client';
 import { debugLogger } from '../utils/debugLogger.js';
 import { A2AAuthProviderFactory } from './auth-provider/factory.js';
 import { formatRemoteExecutionError } from './subagent-invocation-utils.js';
+import { wrapUntrusted } from '../utils/textUtils.js';
 
 /**
  * A tool invocation that proxies to a remote A2A agent.
@@ -230,7 +231,7 @@ export class RemoteAgentInvocation extends BaseToolInvocation<
       }
 
       return {
-        llmContent: [{ text: finalOutput }],
+        llmContent: [{ text: wrapUntrusted(finalOutput, 'remote_agent') }],
         returnDisplay: finalProgress,
       };
     } catch (error: unknown) {
@@ -254,7 +255,7 @@ export class RemoteAgentInvocation extends BaseToolInvocation<
       }
 
       return {
-        llmContent: [{ text: fullDisplay }],
+        llmContent: [{ text: wrapUntrusted(fullDisplay, 'remote_agent') }],
         returnDisplay: errorProgress,
       };
     } finally {

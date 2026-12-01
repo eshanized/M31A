@@ -2,7 +2,7 @@
 
 ## Status
 
-Phase B architecture specification, updated for Phase C implementation.
+Phase B architecture specification, updated through Phase E.
 
 Implemented in this repository:
 - Core Agent Contract
@@ -12,13 +12,15 @@ Implemented in this repository:
 - Specialist inheritance interface
 - Constrained custom prompt composition
 - Shared specialist composer and purpose-specific specialist prompt modules
+- Real local-agent Core Agent Contract inheritance
+- Typed runtime context connected by PromptProvider
+- Remote-agent and external-tool output trust wrappers
+- Conseca fail-safe narrowing behavior
 - Migrated named specialist and utility prompts where listed in the Phase D report
 
-Not implemented in this phase:
-- Specialist prompt migration
-- Utility prompt migration
-- Conseca policy changes
-- Sandbox or approval engine changes
+Remaining deferred work:
+- Full behavioral evaluation in Phase F
+- Custom Markdown/extension inheritance edge cases beyond the local-executor baseline
 
 ## 1. Revalidated findings
 

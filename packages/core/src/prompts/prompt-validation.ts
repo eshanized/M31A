@@ -47,10 +47,19 @@ export function composeCustomPrompt(
   customPrompt: string,
 ): string {
   validateCustomPrompt(customPrompt);
+  const escapedCustomPrompt = customPrompt
+    .replaceAll(
+      '</operator_prompt_extension>',
+      '&lt;/operator_prompt_extension&gt;',
+    )
+    .replaceAll(
+      /<operator_prompt_extension\b/gi,
+      '&lt;operator_prompt_extension',
+    );
   return `${mandatoryPrompt.trim()}
 
 # Operator Prompt Extension
 <operator_prompt_extension authority="replaceable">
-${customPrompt.trim()}
+${escapedCustomPrompt.trim()}
 </operator_prompt_extension>`;
 }

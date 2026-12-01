@@ -147,6 +147,12 @@ export async function generatePolicy(
       const policiesList = parsed.policies;
       const policy: SecurityPolicy = {};
       for (const item of policiesList) {
+        if (Object.prototype.hasOwnProperty.call(policy, item.tool_name)) {
+          return {
+            policy: {},
+            error: `Duplicate Conseca policy entry for tool '${item.tool_name}'`,
+          };
+        }
         policy[item.tool_name] = item.policy;
       }
 

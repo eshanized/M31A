@@ -54,7 +54,7 @@ describe('ConsecaSafetyChecker', () => {
     expect(instance1).toBe(instance2);
   });
 
-  it('should return ALLOW when no user prompt is present in context', async () => {
+  it('should request confirmation when no user prompt is present in an enabled Conseca context', async () => {
     const input: SafetyCheckInput = {
       protocolVersion: '1.0.0',
       toolCall: { name: 'testTool' },
@@ -64,7 +64,7 @@ describe('ConsecaSafetyChecker', () => {
     };
 
     const result = await checker.check(input);
-    expect(result.decision).toBe(SafetyCheckDecision.ALLOW);
+    expect(result.decision).toBe(SafetyCheckDecision.ASK_USER);
   });
 
   it('should return ALLOW if enableConseca is false', async () => {
@@ -108,6 +108,36 @@ describe('ConsecaSafetyChecker', () => {
     expect(policy1).toBe(mockPolicy);
     expect(policy2).toBe(mockPolicy);
     expect(policyGenerator.generatePolicy).toHaveBeenCalledTimes(1);
+  });
+
+  it('getPolicy should not reuse cached policy when trusted tool context changes', async () => {
+    const firstPolicy = {
+      toolA: {
+        permissions: SafetyCheckDecision.ALLOW,
+        constraints: 'Allow tool A',
+        rationale: 'First context',
+      },
+    };
+    const secondPolicy = {
+      toolB: {
+        permissions: SafetyCheckDecision.ASK_USER,
+        constraints: 'Ask for tool B',
+        rationale: 'Changed context',
+      },
+    };
+    vi.mocked(policyGenerator.generatePolicy)
+      .mockResolvedValueOnce({ policy: firstPolicy })
+      .mockResolvedValueOnce({ policy: secondPolicy });
+
+    await checker.getPolicy('prompt', 'tool-context-a', mockConfig);
+    const second = await checker.getPolicy(
+      'prompt',
+      'tool-context-b',
+      mockConfig,
+    );
+
+    expect(second).toBe(secondPolicy);
+    expect(policyGenerator.generatePolicy).toHaveBeenCalledTimes(2);
   });
 
   it('getPolicy should generate new policy if user prompt changes', async () => {
@@ -183,7 +213,7 @@ describe('ConsecaSafetyChecker', () => {
     expect(result.decision).toBe(SafetyCheckDecision.ALLOW);
   });
 
-  it('check should return ALLOW if no user prompt found (fallback)', async () => {
+  it('check should return ASK_USER if no user prompt is found', async () => {
     const input: SafetyCheckInput = {
       protocolVersion: '1.0.0',
       toolCall: { name: 'tool', args: {} },
@@ -195,7 +225,7 @@ describe('ConsecaSafetyChecker', () => {
     const result = await checker.check(input);
 
     expect(policyGenerator.generatePolicy).not.toHaveBeenCalled();
-    expect(result.decision).toBe(SafetyCheckDecision.ALLOW);
+    expect(result.decision).toBe(SafetyCheckDecision.ASK_USER);
   });
 
   // Test state helpers

@@ -32,11 +32,13 @@ import type { HierarchicalMemory } from '../config/memory.js';
 import { DEFAULT_CONTEXT_FILENAME } from '../tools/memoryTool.js';
 import type { ApprovalMode } from '../policy/types.js';
 import { composePrimaryPrompt } from './prompt-composer.js';
+import type { PromptContextSection } from './prompt-context.js';
 import { renderCompressionUtilityPrompt } from './utilities/context-maintenance.js';
 
 // --- Options Structs ---
 
 export interface SystemPromptOptions {
+  runtimeContext?: PromptContextSection[];
   preamble?: PreambleOptions;
   coreMandates?: CoreMandatesOptions;
   subAgents?: SubAgentOptions[];
@@ -161,6 +163,7 @@ ${renderGitRepo(options.gitRepo)}
   return composePrimaryPrompt({
     interactive: options.preamble?.interactive ?? true,
     legacySections,
+    runtimeContext: options.runtimeContext,
   });
 }
 

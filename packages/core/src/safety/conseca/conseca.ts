@@ -18,11 +18,14 @@ import { generatePolicy } from './policy-generator.js';
 import { enforcePolicy } from './policy-enforcer.js';
 import type { SecurityPolicy } from './types.js';
 import type { AgentLoopContext } from '../../config/agent-loop-context.js';
+import { createHash } from 'node:crypto';
+import { sanitizeToolArgs } from '../../utils/agent-sanitization-utils.js';
 
 export class ConsecaSafetyChecker implements InProcessChecker {
   private static instance: ConsecaSafetyChecker | undefined;
   private currentPolicy: SecurityPolicy | null = null;
   private activeUserPrompt: string | null = null;
+  private activePolicyKey: string | null = null;
   private lastPolicyError: string | undefined;
   private context: AgentLoopContext | null = null;
 
@@ -50,6 +53,7 @@ export class ConsecaSafetyChecker implements InProcessChecker {
     if (this.context && this.context.config !== context.config) {
       this.currentPolicy = null;
       this.activeUserPrompt = null;
+      this.activePolicyKey = null;
       this.lastPolicyError = undefined;
     }
     this.context = context;
@@ -77,6 +81,30 @@ export class ConsecaSafetyChecker implements InProcessChecker {
     }
 
     const userPrompt = this.extractUserPrompt(input);
+    if (!input.toolCall.name) {
+      return {
+        decision: SafetyCheckDecision.ASK_USER,
+        reason: 'Conseca cannot assess a tool call without a tool identity',
+      };
+    }
+    const availableToolNames =
+      this.context.toolRegistry?.getAllToolNames?.() ?? [];
+    if (
+      availableToolNames.length > 0 &&
+      !availableToolNames.includes(input.toolCall.name)
+    ) {
+      return {
+        decision: SafetyCheckDecision.ASK_USER,
+        reason: 'Conseca cannot assess a tool outside the active tool registry',
+      };
+    }
+    if (!userPrompt) {
+      return {
+        decision: SafetyCheckDecision.ASK_USER,
+        reason:
+          'Conseca cannot assess a tool call without the current user request',
+      };
+    }
     let trustedContent = '';
 
     const toolRegistry = this.context.toolRegistry;
@@ -102,9 +130,8 @@ export class ConsecaSafetyChecker implements InProcessChecker {
       };
     } else if (!this.currentPolicy) {
       result = {
-        decision: SafetyCheckDecision.ALLOW, // Fallback when no user prompt exists
-        reason: 'No security policy generated.',
-        error: 'No security policy generated.',
+        decision: SafetyCheckDecision.ASK_USER,
+        reason: 'No security assessment is available.',
       };
     } else {
       result = await enforcePolicy(
@@ -117,9 +144,11 @@ export class ConsecaSafetyChecker implements InProcessChecker {
     logConsecaVerdict(
       this.context.config,
       new ConsecaVerdictEvent(
-        userPrompt || '',
+        createHash('sha256')
+          .update(userPrompt ?? '')
+          .digest('hex'),
         JSON.stringify(this.currentPolicy || {}),
-        JSON.stringify(input.toolCall),
+        JSON.stringify(sanitizeToolArgs(input.toolCall)),
         result.decision,
         result.reason || '',
         this.lastPolicyError ?? ('error' in result ? result.error : undefined),
@@ -134,8 +163,9 @@ export class ConsecaSafetyChecker implements InProcessChecker {
     trustedContent: string,
     config: Config,
   ): Promise<SecurityPolicy> {
+    const policyKey = JSON.stringify([userPrompt, trustedContent]);
     if (
-      this.activeUserPrompt === userPrompt &&
+      this.activePolicyKey === policyKey &&
       this.currentPolicy &&
       !this.lastPolicyError
     ) {
@@ -151,16 +181,18 @@ export class ConsecaSafetyChecker implements InProcessChecker {
     if (error) {
       this.currentPolicy = null;
       this.activeUserPrompt = null;
+      this.activePolicyKey = null;
     } else {
       this.currentPolicy = policy;
       this.activeUserPrompt = userPrompt;
+      this.activePolicyKey = policyKey;
     }
 
     logConsecaPolicyGeneration(
       config,
       new ConsecaPolicyGenerationEvent(
-        userPrompt,
-        trustedContent,
+        createHash('sha256').update(userPrompt).digest('hex'),
+        '[tool declarations redacted]',
         JSON.stringify(policy),
         error,
       ),

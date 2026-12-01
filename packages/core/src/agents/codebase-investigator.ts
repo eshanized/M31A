@@ -51,6 +51,7 @@ export const CodebaseInvestigatorAgent = (
   return {
     name: 'codebase_investigator',
     kind: 'local',
+    promptInheritance: 'shared-core',
     displayName: 'Codebase Investigator Agent',
     description:
       `The specialized tool for codebase analysis, architectural mapping, and understanding system-wide dependencies. ` +

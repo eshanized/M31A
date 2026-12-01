@@ -21,12 +21,24 @@ export interface PromptContextSection {
 export function renderPromptContextSection(
   section: PromptContextSection,
 ): string {
-  const scope = section.scope ? ` scope="${section.scope}"` : '';
+  const escapeAttribute = (value: string) =>
+    value
+      .replaceAll('&', '&amp;')
+      .replaceAll('"', '&quot;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;');
+  const escapeEnvelope = (value: string) =>
+    value
+      .replaceAll('</runtime_context>', '&lt;/runtime_context&gt;')
+      .replaceAll('<runtime_context', '&lt;runtime_context');
+  const scope = section.scope
+    ? ` scope="${escapeAttribute(section.scope)}"`
+    : '';
   const authority = section.authoritative
     ? 'authoritative="true"'
     : 'authoritative="false"';
-  return `<runtime_context id="${section.id}" trust="${section.trust}" source="${section.source}"${scope} ${authority}>
-${section.content.trim()}
+  return `<runtime_context id="${escapeAttribute(section.id)}" trust="${escapeAttribute(section.trust)}" source="${escapeAttribute(section.source)}"${scope} ${authority}>
+${escapeEnvelope(section.content.trim())}
 </runtime_context>`;
 }
 

@@ -212,6 +212,11 @@ export interface LocalAgentDefinition<
 
   // Local agent required configs
   promptConfig: PromptConfig;
+  /**
+   * Controls which canonical prompt contract a local agent inherits.
+   * Defaults to `shared-core`; Generalist explicitly uses `full-primary`.
+   */
+  promptInheritance?: PromptInheritance;
   modelConfig: ModelConfig;
   runConfig: RunConfig;
 
@@ -321,6 +326,8 @@ export interface PromptConfig {
    */
   query?: string;
 }
+
+export type PromptInheritance = 'shared-core' | 'full-primary';
 
 /**
  * Configures the tools available to the agent during its execution.

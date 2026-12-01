@@ -32,6 +32,7 @@ import { A2AAuthProviderFactory } from './auth-provider/factory.js';
 import { A2AAgentError } from './a2a-errors.js';
 import { debugLogger } from '../utils/debugLogger.js';
 import type { MessageBus } from '../confirmation-bus/message-bus.js';
+import { wrapUntrusted } from '../utils/textUtils.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -182,7 +183,7 @@ class RemoteSubagentProtocol implements AgentProtocol {
         // Abort resolves with an empty result — partial output is intentionally
         // dropped since the caller requested cancellation.
         this._resultResolve({
-          llmContent: [{ text: '' }],
+          llmContent: [{ text: wrapUntrusted('', 'remote_agent') }],
           returnDisplay: '',
         });
       } else {
@@ -276,7 +277,7 @@ class RemoteSubagentProtocol implements AgentProtocol {
     this._finishStream('completed');
 
     this._resultResolve({
-      llmContent: [{ text: finalOutput }],
+      llmContent: [{ text: wrapUntrusted(finalOutput, 'remote_agent') }],
       returnDisplay: finalProgress,
     });
   }

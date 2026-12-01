@@ -16,6 +16,7 @@ import type { AgentLoopContext } from '../config/agent-loop-context.js';
 import type { AgentEvent } from '../agent/types.js';
 import type { Config } from '../config/config.js';
 import type { A2AAuthProvider } from './auth-provider/types.js';
+import { wrapUntrusted } from '../utils/textUtils.js';
 
 // Mock A2AClientManager at module level
 vi.mock('./a2a-client-manager.js', () => ({
@@ -270,7 +271,9 @@ describe('RemoteSubagentSession (protocol)', () => {
 
       const { result } = await runSession();
 
-      expect(result.llmContent).toEqual([{ text: 'Result text' }]);
+      expect(result.llmContent).toEqual([
+        { text: wrapUntrusted('Result text', 'remote_agent') },
+      ]);
       const display = result.returnDisplay as SubagentProgress;
       expect(display.isSubagentProgress).toBe(true);
       expect(display.state).toBe('completed');
@@ -308,7 +311,9 @@ describe('RemoteSubagentSession (protocol)', () => {
       );
 
       const { result } = await runSession();
-      expect(result.llmContent).toEqual([{ text: '' }]);
+      expect(result.llmContent).toEqual([
+        { text: wrapUntrusted('', 'remote_agent') },
+      ]);
     });
   });
 
@@ -687,7 +692,9 @@ describe('RemoteSubagentSession (protocol)', () => {
       rejectWithAbort?.(abortErr);
 
       const result = await session.getResult();
-      expect(result.llmContent).toEqual([{ text: '' }]);
+      expect(result.llmContent).toEqual([
+        { text: wrapUntrusted('', 'remote_agent') },
+      ]);
       expect(result.returnDisplay).toBe('');
 
       const endEvent = events.find((e) => e.type === 'agent_end');
@@ -807,7 +814,9 @@ describe('RemoteSubagentSession (protocol)', () => {
       });
       expect(result1.streamId).not.toBeNull();
       const output1 = await session.getResult();
-      expect(output1.llmContent).toEqual([{ text: 'Response 1' }]);
+      expect(output1.llmContent).toEqual([
+        { text: wrapUntrusted('Response 1', 'remote_agent') },
+      ]);
 
       // Second send — should work, not throw
       const result2 = await session.send({
@@ -817,7 +826,9 @@ describe('RemoteSubagentSession (protocol)', () => {
       expect(result2.streamId).not.toBe(result1.streamId);
 
       const output2 = await session.getResult();
-      expect(output2.llmContent).toEqual([{ text: 'Response 2' }]);
+      expect(output2.llmContent).toEqual([
+        { text: wrapUntrusted('Response 2', 'remote_agent') },
+      ]);
     });
 
     it('getResult() returns the latest stream result', async () => {
@@ -845,8 +856,12 @@ describe('RemoteSubagentSession (protocol)', () => {
       });
       const result2 = await session.getResult();
 
-      expect(result1.llmContent).toEqual([{ text: 'Result 1' }]);
-      expect(result2.llmContent).toEqual([{ text: 'Result 2' }]);
+      expect(result1.llmContent).toEqual([
+        { text: wrapUntrusted('Result 1', 'remote_agent') },
+      ]);
+      expect(result2.llmContent).toEqual([
+        { text: wrapUntrusted('Result 2', 'remote_agent') },
+      ]);
     });
 
     it('contextId/taskId persist across sends within the same session', async () => {

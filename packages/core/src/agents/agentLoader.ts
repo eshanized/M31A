@@ -564,6 +564,7 @@ export function markdownToAgentDefinition(
   return {
     kind: 'local',
     name: markdown.name,
+    promptInheritance: 'shared-core',
     description: markdown.description,
     displayName: markdown.display_name,
     promptConfig: {

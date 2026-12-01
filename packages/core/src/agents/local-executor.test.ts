@@ -4189,6 +4189,59 @@ describe('LocalAgentExecutor', () => {
       expect(uniqueNames.size).toBe(names.length);
     });
 
+    describe('Prompt inheritance', () => {
+      it('should inject the shared Core Agent Contract exactly once into local specialists', async () => {
+        const definition = createTestDefinition();
+        definition.promptInheritance = 'shared-core';
+        const executor = await LocalAgentExecutor.create(
+          definition,
+          mockConfig,
+          onActivity,
+        );
+
+        mockModelResponse([
+          {
+            name: COMPLETE_TASK_TOOL_NAME,
+            args: { finalResult: 'done' },
+            id: 'call1',
+          },
+        ]);
+
+        await executor.run({ goal: 'test' }, signal);
+        const systemInstruction = MockedM31aChat.mock.calls[0][1] as string;
+        expect(systemInstruction).toContain('# Core Agent Contract');
+        expect(systemInstruction.match(/# Core Agent Contract/g)).toHaveLength(
+          1,
+        );
+      });
+
+      it('should not prepend the shared contract to full-primary Generalist prompts', async () => {
+        const definition = createTestDefinition();
+        definition.promptInheritance = 'full-primary';
+        definition.promptConfig.systemPrompt =
+          '# Core Agent Contract\nGeneralist primary prompt';
+        const executor = await LocalAgentExecutor.create(
+          definition,
+          mockConfig,
+          onActivity,
+        );
+
+        mockModelResponse([
+          {
+            name: COMPLETE_TASK_TOOL_NAME,
+            args: { finalResult: 'done' },
+            id: 'call1',
+          },
+        ]);
+
+        await executor.run({ goal: 'test' }, signal);
+        const systemInstruction = MockedM31aChat.mock.calls[0][1] as string;
+        expect(systemInstruction.match(/# Core Agent Contract/g)).toHaveLength(
+          1,
+        );
+      });
+    });
+
     describe('Memory Injection', () => {
       it('should inject system instruction memory into system prompt', async () => {
         const definition = createTestDefinition();

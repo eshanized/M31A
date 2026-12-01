@@ -28,6 +28,7 @@ import {
 } from '../tools/memoryTool.js';
 import type { AgentLoopContext } from '../config/agent-loop-context.js';
 import { composeCustomPrompt } from './prompt-validation.js';
+import type { PromptContextSection } from './prompt-context.js';
 
 /**
  * Orchestrates prompt generation by gathering context and building options.
@@ -96,6 +97,7 @@ export class PromptProvider {
         !!userMemory.userProjectMemory?.trim());
 
     const options: snippets.SystemPromptOptions = {
+      runtimeContext: this.buildRuntimeContext(userMemory),
       preamble: this.withSection('preamble', () => ({
         interactive: interactiveMode,
         approvalMode,
@@ -272,6 +274,81 @@ export class PromptProvider {
 
   getCompressionPrompt(context: AgentLoopContext): string {
     return snippets.getCompressionPrompt(context.config.getApprovedPlanPath());
+  }
+
+  private buildRuntimeContext(
+    userMemory?: string | HierarchicalMemory,
+  ): PromptContextSection[] {
+    if (!userMemory) return [];
+    if (typeof userMemory === 'string') {
+      const content = userMemory.trim();
+      return content
+        ? [
+            {
+              id: 'workspace-context',
+              trust: 'project',
+              source: 'workspace-memory',
+              scope: 'workspace',
+              authoritative: true,
+              content,
+            },
+          ]
+        : [];
+    }
+
+    const sections: PromptContextSection[] = [];
+    const add = (
+      id: string,
+      trust: PromptContextSection['trust'],
+      source: string,
+      scope: string,
+      authoritative: boolean,
+      content?: string,
+    ) => {
+      if (content?.trim()) {
+        sections.push({
+          id,
+          trust,
+          source,
+          scope,
+          authoritative,
+          content: content.trim(),
+        });
+      }
+    };
+    add(
+      'subdirectory-context',
+      'project',
+      'subdirectory-memory',
+      'matching-subdirectories',
+      true,
+      userMemory.project,
+    );
+    add(
+      'private-project-memory',
+      'project',
+      'private-project-memory',
+      'workspace',
+      false,
+      userMemory.userProjectMemory,
+    );
+    add(
+      'extension-context',
+      'extension',
+      'extension-memory',
+      'extension',
+      false,
+      userMemory.extension,
+    );
+    add(
+      'global-personal-memory',
+      'global',
+      'global-personal-memory',
+      'global',
+      false,
+      userMemory.global,
+    );
+    return sections;
   }
 
   private withSection<T>(

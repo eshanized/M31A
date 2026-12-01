@@ -152,7 +152,6 @@ describe('AgentRegistry', () => {
       expect(
         investigatorDef?.modelConfig.generateContentConfig?.thinkingConfig,
       ).toStrictEqual({
-        includeThoughts: true,
         thinkingLevel: ThinkingLevel.HIGH,
       });
     });
@@ -171,7 +170,6 @@ describe('AgentRegistry', () => {
       expect(
         investigatorDef?.modelConfig.generateContentConfig?.thinkingConfig,
       ).toStrictEqual({
-        includeThoughts: true,
         thinkingLevel: ThinkingLevel.HIGH,
       });
     });

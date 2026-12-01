@@ -387,6 +387,7 @@ export const SkillExtractionAgent = (
   pendingInboxSummary: string = '',
 ): LocalAgentDefinition<typeof SkillExtractionSchema> => ({
   kind: 'local',
+  promptInheritance: 'shared-core',
   name: 'confucius',
   displayName: 'Skill Extractor',
   description:

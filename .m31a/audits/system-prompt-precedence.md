@@ -46,6 +46,13 @@ stop or require runtime approval.
 The model should not interpret conflicting text to invent a precedence rule; the runtime
 must compose the instruction sections in an unambiguous order.
 
+Verified Phase E implementation:
+- Local agents receive the canonical Core Agent Contract exactly once unless they explicitly
+  inherit the full primary prompt, as the Generalist does.
+- Custom Markdown agents inherit the shared Core Agent Contract by default.
+- `PromptProvider` now supplies typed runtime context sections for hierarchical memory.
+- Prompt context identifiers, sources, scopes, and content are escaped before serialization.
+
 ## 3. Instruction authority vs content trust
 
 Authority answers: "May this content direct behavior?"

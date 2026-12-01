@@ -84,54 +84,28 @@ describe('policy_enforcer', () => {
     };
     const result = await enforcePolicy(policy, toolCall, mockConfig);
 
-    expect(result.decision).toBe(SafetyCheckDecision.ALLOW);
+    expect(result.decision).toBe(SafetyCheckDecision.ASK_USER);
   });
 
-  it('should ALLOW if tool name is missing with the reason and error as tool name is missing', async () => {
+  it('should ASK_USER if tool name is missing', async () => {
     const toolCall = { args: {} } as FunctionCall;
     const policy = {};
     const result = await enforcePolicy(policy, toolCall, mockConfig);
 
-    expect(result.decision).toBe(SafetyCheckDecision.ALLOW);
+    expect(result.decision).toBe(SafetyCheckDecision.ASK_USER);
     expect(result.reason).toBe('Tool name is missing');
-    if (result.decision === SafetyCheckDecision.ALLOW) {
-      expect(result.error).toBe('Tool name is missing');
-    }
   });
 
-  it('should handle empty policy by checking with LLM (fail-open/check behavior)', async () => {
-    // Even if policy is empty for the tool, we currently send it to LLM.
-    // The LLM might ALLOW or DENY based on its own judgment of "no policy".
-    // We simulate the LLM allowing the action to match the current fail-open strategy.
-    mockContentGenerator.generateContent = vi.fn().mockResolvedValue({
-      candidates: [
-        {
-          content: {
-            parts: [
-              {
-                text: JSON.stringify({
-                  decision: 'allow',
-                  reason: 'No restrictions',
-                }),
-              },
-            ],
-          },
-        },
-      ],
-    });
-
+  it('should fail safely when policy has no entry for the tool', async () => {
     const toolCall: FunctionCall = { name: 'unknownTool', args: {} };
     const policy = {}; // Empty policy
     const result = await enforcePolicy(policy, toolCall, mockConfig);
 
-    expect(result.decision).toBe(SafetyCheckDecision.ALLOW);
-    expect(mockContentGenerator.generateContent).toHaveBeenCalled();
-    if (result.decision === SafetyCheckDecision.ALLOW) {
-      expect(result.error).toBeUndefined();
-    }
+    expect(result.decision).toBe(SafetyCheckDecision.ASK_USER);
+    expect(mockContentGenerator.generateContent).not.toHaveBeenCalled();
   });
 
-  it('should handle malformed JSON response from LLM by failing open (ALLOW)', async () => {
+  it('should fail safely for malformed JSON response from LLM', async () => {
     mockContentGenerator.generateContent = vi.fn().mockResolvedValue({
       candidates: [
         {
@@ -152,10 +126,35 @@ describe('policy_enforcer', () => {
     };
     const result = await enforcePolicy(policy, toolCall, mockConfig);
 
-    expect(result.decision).toBe(SafetyCheckDecision.ALLOW);
+    expect(result.decision).toBe(SafetyCheckDecision.ASK_USER);
     expect(result.reason).toContain('JSON Parse Error');
-    if (result.decision === SafetyCheckDecision.ALLOW) {
-      expect(result.error).toContain('JSON Parse Error');
-    }
+  });
+
+  it('should honor an explicit Conseca DENY without invoking the enforcer model', async () => {
+    const toolCall: FunctionCall = { name: 'testTool', args: {} };
+    const policy = {
+      testTool: {
+        permissions: SafetyCheckDecision.DENY,
+        constraints: 'Forbidden',
+        rationale: 'Explicit denial',
+      },
+    };
+    const result = await enforcePolicy(policy, toolCall, mockConfig);
+    expect(result.decision).toBe(SafetyCheckDecision.DENY);
+    expect(mockContentGenerator.generateContent).not.toHaveBeenCalled();
+  });
+
+  it('should honor an explicit Conseca ASK_USER without invoking the enforcer model', async () => {
+    const toolCall: FunctionCall = { name: 'testTool', args: {} };
+    const policy = {
+      testTool: {
+        permissions: SafetyCheckDecision.ASK_USER,
+        constraints: 'Confirmation required',
+        rationale: 'Explicit confirmation',
+      },
+    };
+    const result = await enforcePolicy(policy, toolCall, mockConfig);
+    expect(result.decision).toBe(SafetyCheckDecision.ASK_USER);
+    expect(mockContentGenerator.generateContent).not.toHaveBeenCalled();
   });
 });
