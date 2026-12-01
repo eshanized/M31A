@@ -27,6 +27,7 @@ import {
   getProjectMemoryIndexFilePath,
 } from '../tools/memoryTool.js';
 import type { AgentLoopContext } from '../config/agent-loop-context.js';
+import { composeCustomPrompt } from './prompt-validation.js';
 
 /**
  * Orchestrates prompt generation by gathering context and building options.
@@ -86,6 +87,126 @@ export class PromptProvider {
         .join('\n');
     }
 
+    const hasHierarchicalMemory =
+      typeof userMemory === 'object' &&
+      userMemory !== null &&
+      (!!userMemory.global?.trim() ||
+        !!userMemory.extension?.trim() ||
+        !!userMemory.project?.trim() ||
+        !!userMemory.userProjectMemory?.trim());
+
+    const options: snippets.SystemPromptOptions = {
+      preamble: this.withSection('preamble', () => ({
+        interactive: interactiveMode,
+        approvalMode,
+      })),
+      coreMandates: this.withSection('coreMandates', () => ({
+        interactive: interactiveMode,
+        hasSkills: skills.length > 0,
+        hasHierarchicalMemory,
+        contextFilenames,
+        topicUpdateNarration: isTopicUpdateNarrationEnabled,
+      })),
+      subAgents: this.withSection(
+        'agentContexts',
+        () =>
+          context.config
+            .getAgentRegistry()
+            .getAllDefinitions()
+            .map((d) => ({
+              name: d.name,
+              description: d.description,
+            })),
+        enabledToolNames.has(AGENT_TOOL_NAME),
+      ),
+      agentSkills: this.withSection(
+        'agentSkills',
+        () =>
+          skills.map((s) => ({
+            name: s.name,
+            description: s.description,
+            location: s.location,
+          })),
+        skills.length > 0,
+      ),
+      taskTracker: trackerDir,
+      hookContext: isSectionEnabled('hookContext') || undefined,
+      primaryWorkflows: this.withSection(
+        'primaryWorkflows',
+        () => {
+          const agentRegistry = context.config.getAgentRegistry();
+          return {
+            interactive: interactiveMode,
+            enableCodebaseInvestigator:
+              agentRegistry.getDefinition(CodebaseInvestigatorAgent.name) !==
+              undefined,
+            enableWriteTodosTool: enabledToolNames.has(WRITE_TODOS_TOOL_NAME),
+            enableEnterPlanModeTool: enabledToolNames.has(
+              ENTER_PLAN_MODE_TOOL_NAME,
+            ),
+            enableGrep: enabledToolNames.has(GREP_TOOL_NAME),
+            enableGlob: enabledToolNames.has(GLOB_TOOL_NAME),
+            approvedPlan: approvedPlanPath
+              ? { path: approvedPlanPath }
+              : undefined,
+            taskTracker: trackerDir,
+            topicUpdateNarration: isTopicUpdateNarrationEnabled,
+          };
+        },
+        !isPlanMode,
+      ),
+      planningWorkflow: this.withSection(
+        'planningWorkflow',
+        () => ({
+          interactive: interactiveMode,
+          planModeToolsList,
+          plansDir: makeRelative(
+            context.config.storage.getPlansDir(),
+            context.config.getProjectRoot(),
+          ).replaceAll('\\', '/'),
+          approvedPlanPath: (() => {
+            const approvedPath = context.config.getApprovedPlanPath();
+            return approvedPath
+              ? makeRelative(
+                  approvedPath,
+                  context.config.getProjectRoot(),
+                ).replaceAll('\\', '/')
+              : undefined;
+          })(),
+        }),
+        isPlanMode,
+      ),
+      operationalGuidelines: this.withSection('operationalGuidelines', () => ({
+        interactive: interactiveMode,
+        enableShellEfficiency: context.config.getEnableShellOutputEfficiency(),
+        interactiveShellEnabled: context.config.isInteractiveShellEnabled(),
+        topicUpdateNarration: isTopicUpdateNarrationEnabled,
+        userProjectMemoryPath: normalizePromptPath(
+          typeof context.config.storage.getProjectMemoryDir === 'function'
+            ? getProjectMemoryIndexFilePath(context.config.storage)
+            : '',
+        ),
+        globalMemoryPath: normalizePromptPath(getGlobalMemoryFilePath()),
+      })),
+      sandbox: this.withSection('sandbox', () => ({
+        mode: getSandboxMode(),
+        toolSandboxingEnabled:
+          typeof context.config.getSandboxEnabled === 'function'
+            ? context.config.getSandboxEnabled()
+            : false,
+      })),
+      interactiveYoloMode: this.withSection(
+        'interactiveYoloMode',
+        () => true,
+        isYoloMode && interactiveMode,
+      ),
+      gitRepo: this.withSection(
+        'git',
+        () => ({ interactive: interactiveMode }),
+        isGitRepository(process.cwd()) ? true : false,
+      ),
+    };
+
     let basePrompt: string;
 
     // --- Template File Override ---
@@ -97,7 +218,7 @@ export class PromptProvider {
       if (!fs.existsSync(systemMdPath)) {
         throw new Error(`missing system prompt file '${systemMdPath}'`);
       }
-      basePrompt = fs.readFileSync(systemMdPath, 'utf8');
+      let customPrompt = fs.readFileSync(systemMdPath, 'utf8');
       const skillsPrompt = snippets.renderAgentSkills(
         skills.map((s) => ({
           name: s.name,
@@ -105,127 +226,16 @@ export class PromptProvider {
           location: s.location,
         })),
       );
-      basePrompt = applySubstitutions(basePrompt, context.config, skillsPrompt);
+      customPrompt = applySubstitutions(
+        customPrompt,
+        context.config,
+        skillsPrompt,
+      );
+      basePrompt = composeCustomPrompt(
+        snippets.getCoreSystemPrompt(options),
+        customPrompt,
+      );
     } else {
-      // --- Standard Composition ---
-      const hasHierarchicalMemory =
-        typeof userMemory === 'object' &&
-        userMemory !== null &&
-        (!!userMemory.global?.trim() ||
-          !!userMemory.extension?.trim() ||
-          !!userMemory.project?.trim());
-
-      const options: snippets.SystemPromptOptions = {
-        preamble: this.withSection('preamble', () => ({
-          interactive: interactiveMode,
-          approvalMode,
-        })),
-        coreMandates: this.withSection('coreMandates', () => ({
-          interactive: interactiveMode,
-          hasSkills: skills.length > 0,
-          hasHierarchicalMemory,
-          contextFilenames,
-          topicUpdateNarration: isTopicUpdateNarrationEnabled,
-        })),
-        subAgents: this.withSection(
-          'agentContexts',
-          () =>
-            context.config
-              .getAgentRegistry()
-              .getAllDefinitions()
-              .map((d) => ({
-                name: d.name,
-                description: d.description,
-              })),
-          enabledToolNames.has(AGENT_TOOL_NAME),
-        ),
-        agentSkills: this.withSection(
-          'agentSkills',
-          () =>
-            skills.map((s) => ({
-              name: s.name,
-              description: s.description,
-              location: s.location,
-            })),
-          skills.length > 0,
-        ),
-        taskTracker: trackerDir,
-        hookContext: isSectionEnabled('hookContext') || undefined,
-        primaryWorkflows: this.withSection(
-          'primaryWorkflows',
-          () => {
-            const agentRegistry = context.config.getAgentRegistry();
-            return {
-              interactive: interactiveMode,
-              enableCodebaseInvestigator:
-                agentRegistry.getDefinition(CodebaseInvestigatorAgent.name) !==
-                undefined,
-              enableWriteTodosTool: enabledToolNames.has(WRITE_TODOS_TOOL_NAME),
-              enableEnterPlanModeTool: enabledToolNames.has(
-                ENTER_PLAN_MODE_TOOL_NAME,
-              ),
-              enableGrep: enabledToolNames.has(GREP_TOOL_NAME),
-              enableGlob: enabledToolNames.has(GLOB_TOOL_NAME),
-              approvedPlan: approvedPlanPath
-                ? { path: approvedPlanPath }
-                : undefined,
-              taskTracker: trackerDir,
-              topicUpdateNarration: isTopicUpdateNarrationEnabled,
-            };
-          },
-          !isPlanMode,
-        ),
-        planningWorkflow: this.withSection(
-          'planningWorkflow',
-          () => ({
-            interactive: interactiveMode,
-            planModeToolsList,
-            plansDir: makeRelative(
-              context.config.storage.getPlansDir(),
-              context.config.getProjectRoot(),
-            ).replaceAll('\\', '/'),
-            approvedPlanPath: (() => {
-              const approvedPath = context.config.getApprovedPlanPath();
-              return approvedPath
-                ? makeRelative(
-                    approvedPath,
-                    context.config.getProjectRoot(),
-                  ).replaceAll('\\', '/')
-                : undefined;
-            })(),
-          }),
-          isPlanMode,
-        ),
-        operationalGuidelines: this.withSection(
-          'operationalGuidelines',
-          () => ({
-            interactive: interactiveMode,
-            enableShellEfficiency:
-              context.config.getEnableShellOutputEfficiency(),
-            interactiveShellEnabled: context.config.isInteractiveShellEnabled(),
-            topicUpdateNarration: isTopicUpdateNarrationEnabled,
-            userProjectMemoryPath: normalizePromptPath(
-              getProjectMemoryIndexFilePath(context.config.storage),
-            ),
-            globalMemoryPath: normalizePromptPath(getGlobalMemoryFilePath()),
-          }),
-        ),
-        sandbox: this.withSection('sandbox', () => ({
-          mode: getSandboxMode(),
-          toolSandboxingEnabled: context.config.getSandboxEnabled(),
-        })),
-        interactiveYoloMode: this.withSection(
-          'interactiveYoloMode',
-          () => true,
-          isYoloMode && interactiveMode,
-        ),
-        gitRepo: this.withSection(
-          'git',
-          () => ({ interactive: interactiveMode }),
-          isGitRepository(process.cwd()) ? true : false,
-        ),
-      };
-
       basePrompt = snippets.getCoreSystemPrompt(options);
     }
 

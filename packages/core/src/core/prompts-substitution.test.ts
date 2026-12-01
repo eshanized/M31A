@@ -141,7 +141,11 @@ describe('Core System Prompt Substitution', () => {
 
     const prompt = getCoreSystemPrompt(mockConfig);
 
-    expect(prompt).toBe('${WriteFileToolName} and ${WRITE_FILE_TOOL_NAME}');
+    expect(prompt).toContain(
+      '${WriteFileToolName} and ${WRITE_FILE_TOOL_NAME}',
+    );
+    expect(prompt).toContain('# Core Agent Contract');
+    expect(prompt).toContain('# Operator Prompt Extension');
   });
 
   it('should not substitute disabled tool names', () => {
@@ -154,6 +158,8 @@ describe('Core System Prompt Substitution', () => {
 
     const prompt = getCoreSystemPrompt(mockConfig);
 
-    expect(prompt).toBe('Use ${write_file_ToolName}.');
+    expect(prompt).toContain('Use ${write_file_ToolName}.');
+    expect(prompt).toContain('# Core Agent Contract');
+    expect(prompt).toContain('# Operator Prompt Extension');
   });
 });

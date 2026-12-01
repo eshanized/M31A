@@ -685,7 +685,10 @@ describe('Core System Prompt (prompts.ts)', () => {
 
         const prompt = getCoreSystemPrompt(mockConfig);
         expect(fs.readFileSync).toHaveBeenCalledWith(defaultPath, 'utf8');
-        expect(prompt).toBe('custom system prompt');
+        expect(prompt).toContain('custom system prompt');
+        expect(prompt).toContain('# Core Agent Contract');
+        expect(prompt).toContain('# Operator Prompt Extension');
+        expect(prompt).toContain('Runtime authorization');
       },
     );
 
@@ -697,7 +700,9 @@ describe('Core System Prompt (prompts.ts)', () => {
 
       const prompt = getCoreSystemPrompt(mockConfig);
       expect(fs.readFileSync).toHaveBeenCalledWith(customPath, 'utf8');
-      expect(prompt).toBe('custom system prompt');
+      expect(prompt).toContain('custom system prompt');
+      expect(prompt).toContain('# Core Agent Contract');
+      expect(prompt).toContain('# Operator Prompt Extension');
     });
 
     it('should expand tilde in custom path when M31A_SYSTEM_MD is set', () => {
@@ -714,7 +719,9 @@ describe('Core System Prompt (prompts.ts)', () => {
         path.resolve(expectedPath),
         'utf8',
       );
-      expect(prompt).toBe('custom system prompt');
+      expect(prompt).toContain('custom system prompt');
+      expect(prompt).toContain('# Core Agent Contract');
+      expect(prompt).toContain('# Operator Prompt Extension');
     });
   });
 

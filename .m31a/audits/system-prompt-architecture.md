@@ -2,8 +2,21 @@
 
 ## Status
 
-Phase B architecture specification. This document defines the implementation target only;
-it does not implement or modify runtime behavior.
+Phase B architecture specification, updated for Phase C implementation.
+
+Implemented in this repository:
+- Core Agent Contract
+- Task Intelligence
+- Execution Strategy
+- Runtime context precedence guidance
+- Specialist inheritance interface
+- Constrained custom prompt composition
+
+Not implemented in this phase:
+- Specialist prompt migration
+- Utility prompt migration
+- Conseca policy changes
+- Sandbox or approval engine changes
 
 ## 1. Revalidated findings
 
