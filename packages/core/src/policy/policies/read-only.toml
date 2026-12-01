@@ -35,6 +35,7 @@ toolName = [
   "read_file",
   "git_status",
   "git_diff",
+  "impact_analysis",
   "google_web_search",
   "codebase_investigator",
   "cli_help",

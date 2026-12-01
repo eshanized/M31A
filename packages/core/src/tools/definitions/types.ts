@@ -43,5 +43,6 @@ export interface CoreToolSet {
   activate_skill: (skillNames: string[]) => FunctionDeclaration;
   read_mcp_resource: FunctionDeclaration;
   list_mcp_resources: FunctionDeclaration;
+  impact_analysis: FunctionDeclaration;
   update_topic?: FunctionDeclaration;
 }

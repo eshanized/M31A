@@ -73,6 +73,17 @@ import {
   ASK_USER_OPTION_PARAM_LABEL,
   ASK_USER_OPTION_PARAM_DESCRIPTION,
   PLAN_MODE_PARAM_REASON,
+  IMPACT_ANALYSIS_TOOL_NAME,
+  IMPACT_PARAM_MODE,
+  IMPACT_PARAM_TARGET,
+  IMPACT_PARAM_EXPLAIN_TARGET,
+  IMPACT_PARAM_STAGED,
+  IMPACT_PARAM_BASE_REF,
+  IMPACT_PARAM_TARGET_REF,
+  IMPACT_PARAM_MAX_DEPTH,
+  IMPACT_PARAM_MAX_RESULTS,
+  IMPACT_PARAM_INCLUDE_INDIRECT,
+  IMPACT_PARAM_REFRESH,
 } from '../base-declarations.js';
 import {
   getShellDeclaration,
@@ -797,6 +808,73 @@ The agent did not use the todo list because this task could be completed by a ti
         },
       },
       required: [],
+    },
+  },
+
+  impact_analysis: {
+    name: IMPACT_ANALYSIS_TOOL_NAME,
+    description:
+      'Analyzes static code dependencies, blast radius, callers, affected modules, affected tests, and unresolved dynamic references for a symbol, file, Git diff, or dependency path across the indexed workspace.',
+    parametersJsonSchema: {
+      type: 'object',
+      properties: {
+        [IMPACT_PARAM_MODE]: {
+          type: 'string',
+          enum: ['file', 'symbol', 'diff', 'explain', 'status'],
+          description:
+            'Analysis mode: "file" (dependents of a file), "symbol" (callers/references of a symbol), "diff" (impact of working tree/staged/ref git diff), "explain" (dependency chain from source to target), or "status" (index coverage & health).',
+        },
+        [IMPACT_PARAM_TARGET]: {
+          type: 'string',
+          description:
+            'Target symbol name (for mode="symbol"), file path (for mode="file"), or source file/symbol (for mode="explain").',
+        },
+        [PARAM_FILE_PATH]: {
+          type: 'string',
+          description:
+            'Optional file path scope (for mode="symbol" or alternative to target for mode="file").',
+        },
+        [IMPACT_PARAM_EXPLAIN_TARGET]: {
+          type: 'string',
+          description: 'Destination file or symbol when mode="explain".',
+        },
+        [IMPACT_PARAM_STAGED]: {
+          type: 'boolean',
+          description:
+            'When mode="diff", analyze staged git changes (`git diff --staged`).',
+        },
+        [IMPACT_PARAM_BASE_REF]: {
+          type: 'string',
+          description: 'When mode="diff", optional base git ref/commit.',
+        },
+        [IMPACT_PARAM_TARGET_REF]: {
+          type: 'string',
+          description: 'When mode="diff", optional target git ref/commit.',
+        },
+        [IMPACT_PARAM_MAX_DEPTH]: {
+          type: 'integer',
+          minimum: 1,
+          maximum: 25,
+          description: 'Maximum dependency traversal depth (default 8).',
+        },
+        [IMPACT_PARAM_MAX_RESULTS]: {
+          type: 'integer',
+          minimum: 1,
+          maximum: 500,
+          description: 'Maximum results per report section (default 200).',
+        },
+        [IMPACT_PARAM_INCLUDE_INDIRECT]: {
+          type: 'boolean',
+          description:
+            'Whether to include transitive (distance > 1) dependents (default true).',
+        },
+        [IMPACT_PARAM_REFRESH]: {
+          type: 'boolean',
+          description:
+            'Synchronize incremental index with workspace disk before querying (default true).',
+        },
+      },
+      required: [IMPACT_PARAM_MODE],
     },
   },
 };

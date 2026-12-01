@@ -131,6 +131,9 @@ import { DEFAULT_MODEL_CONFIGS } from './defaultModelConfigs.js';
 import type { NimThinkingEffort } from '../core/nvidiaNimProtocolHelpers.js';
 import { MemoryContextManager } from '../context/memoryContextManager.js';
 import { TrackerService } from '../services/trackerService.js';
+import { ImpactService } from '../impact/service.js';
+import { ImpactAnalysisTool } from '../tools/impact-analysis.js';
+import { IdeClient } from '../ide/ide-client.js';
 import type { GenerateContentParameters } from '@m31a/genai';
 
 // Re-export OAuth config type
@@ -759,6 +762,7 @@ export class Config implements McpContext, AgentLoopContext {
 
   private fileSystemService: FileSystemService;
   private trackerService?: TrackerService;
+  private impactService?: ImpactService;
   readonly topicState = new TopicState();
   private contentGeneratorConfig!: ContentGeneratorConfig;
   private contentGenerator!: ContentGenerator;
@@ -2796,6 +2800,42 @@ export class Config implements McpContext, AgentLoopContext {
     return this.trackerService;
   }
 
+  getImpactService(): ImpactService {
+    if (!this.impactService) {
+      const ideEnricher = {
+        isConnected: async () => {
+          if (!this.getIdeMode()) {
+            return false;
+          }
+          const client = await IdeClient.getInstance();
+          return client.hasDiagnosticsCapability();
+        },
+        getDiagnostics: async (filePath?: string) => {
+          if (!this.getIdeMode()) {
+            return [];
+          }
+          const client = await IdeClient.getInstance();
+          if (!client.hasDiagnosticsCapability()) {
+            return [];
+          }
+          return client.getDiagnostics(filePath);
+        },
+      };
+      this.impactService = new ImpactService({
+        workspaceContext: this.getWorkspaceContext(),
+        storage: this.storage,
+        settings: {
+          respectGitIgnore: this.fileFiltering.respectGitIgnore,
+          respectM31aIgnore: this.fileFiltering.respectM31aIgnore,
+          customIgnoreFilePaths: this.fileFiltering.customIgnoreFilePaths,
+          maxFiles: this.fileFiltering.maxFileCount,
+        },
+        ideEnricher,
+      });
+    }
+    return this.impactService;
+  }
+
   getFileService(): FileDiscoveryService {
     if (!this.fileDiscoveryService) {
       this.fileDiscoveryService = new FileDiscoveryService(this.targetDir, {
@@ -3727,6 +3767,9 @@ export class Config implements McpContext, AgentLoopContext {
     maybeRegister(GitDiffTool, () =>
       registry.registerTool(new GitDiffTool(this, this.messageBus)),
     );
+    maybeRegister(ImpactAnalysisTool, () =>
+      registry.registerTool(new ImpactAnalysisTool(this, this.messageBus)),
+    );
     maybeRegister(WebSearchTool, () =>
       registry.registerTool(new WebSearchTool(this, this.messageBus)),
     );
@@ -3900,6 +3943,7 @@ export class Config implements McpContext, AgentLoopContext {
     this.logCurrentModeDuration(this.getApprovalMode());
     coreEvents.off(CoreEvent.AgentsRefreshed, this.onAgentsRefreshed);
     this.agentRegistry?.dispose();
+    this.impactService?.dispose();
     this.m31aClient?.dispose();
     if (this.mcpClientManager) {
       await this.mcpClientManager.stop();

@@ -142,3 +142,17 @@ export const COMPLETE_TASK_DISPLAY_NAME = 'Complete Task';
 // -- MCP Resources --
 export const READ_MCP_RESOURCE_TOOL_NAME = 'read_mcp_resource';
 export const LIST_MCP_RESOURCES_TOOL_NAME = 'list_mcp_resources';
+
+// -- impact_analysis --
+export const IMPACT_ANALYSIS_TOOL_NAME = 'impact_analysis';
+export const IMPACT_ANALYSIS_DISPLAY_NAME = 'ImpactAnalysis';
+export const IMPACT_PARAM_MODE = 'mode';
+export const IMPACT_PARAM_TARGET = 'target';
+export const IMPACT_PARAM_EXPLAIN_TARGET = 'explain_target';
+export const IMPACT_PARAM_STAGED = 'staged';
+export const IMPACT_PARAM_BASE_REF = 'base_ref';
+export const IMPACT_PARAM_TARGET_REF = 'target_ref';
+export const IMPACT_PARAM_MAX_DEPTH = 'max_depth';
+export const IMPACT_PARAM_MAX_RESULTS = 'max_results';
+export const IMPACT_PARAM_INCLUDE_INDIRECT = 'include_indirect';
+export const IMPACT_PARAM_REFRESH = 'refresh';
