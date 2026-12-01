@@ -241,6 +241,57 @@ export class ImpactSourceDiscovery {
     };
   }
 
+  /**
+   * Validates one incremental-update candidate with the same canonicalization,
+   * ignore, exclusion, and workspace-containment rules used by full discovery.
+   */
+  validateFile(
+    workspaceContext: WorkspaceContext,
+    candidatePath: string,
+  ):
+    | { allowed: true; file: DiscoveredSourceFile }
+    | {
+        allowed: false;
+        reason: 'symlink_escape' | 'ignored' | 'unreadable';
+      } {
+    const candidateAbs = path.resolve(
+      workspaceContext.targetDir,
+      candidatePath,
+    );
+    const root = this.resolveWorkspaceRoots(workspaceContext).find((dir) =>
+      isSubpath(dir, candidateAbs),
+    );
+    if (!root) {
+      return { allowed: false, reason: 'symlink_escape' };
+    }
+
+    const fileDiscoveryService = new FileDiscoveryService(root, {
+      respectGitIgnore: this.settings.respectGitIgnore,
+      respectM31aIgnore: this.settings.respectM31aIgnore,
+      customIgnoreFilePaths: this.settings.customIgnoreFilePaths,
+    });
+    const validation = this.validateContainment(
+      root,
+      candidateAbs,
+      fileDiscoveryService,
+      workspaceContext,
+    );
+    if (!validation.allowed) {
+      return validation;
+    }
+
+    return {
+      allowed: true,
+      file: {
+        filePath: toAbsolutePath(validation.realPath),
+        workspaceRoot: root,
+        relativePath: toPosix(path.relative(root, validation.realPath)),
+        mtimeMs: validation.stat.mtimeMs,
+        size: validation.stat.size,
+      },
+    };
+  }
+
   private buildIgnoreRules(fileDiscoveryService: FileDiscoveryService): Ignore {
     if (
       !this.settings.respectGitIgnore &&

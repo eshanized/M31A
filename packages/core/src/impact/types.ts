@@ -150,9 +150,18 @@ export interface ExtractedSymbol {
   location: SourceLocation;
 }
 
+export interface ImportedSymbolBinding {
+  /** Name exported by the source module, or `default` / `*`. */
+  importedName: string;
+  /** Local identifier introduced by the import. */
+  localName: string;
+}
+
 export interface ExtractedImport {
   specifier: string;
   importedNames: string[];
+  /** Original-to-local bindings; optional for backwards-compatible persisted indexes. */
+  importedBindings?: ImportedSymbolBinding[];
   namespaceAlias?: string;
   defaultImportName?: string;
   isTypeOnly: boolean;

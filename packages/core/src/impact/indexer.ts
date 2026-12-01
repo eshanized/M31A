@@ -598,7 +598,9 @@ export class ImpactIndexer {
     const deletedSet = new Set<string>();
 
     for (const delPath of deletedFilePaths) {
-      const norm = toPosix(path.resolve(delPath));
+      const norm = toPosix(
+        path.resolve(this.workspaceContext.targetDir, delPath),
+      );
       if (nextRecords.delete(norm)) {
         removedFiles++;
         deletedSet.add(norm);
@@ -613,23 +615,32 @@ export class ImpactIndexer {
       filePath: string;
       workspaceRoot: string;
       relativePath: string;
+      mtimeMs: number;
+      size: number;
       forceReparse?: boolean;
     }> = [];
     const targetPathSet = new Set<string>();
+    let skippedIgnored = 0;
+    let skippedSymlinkEscapes = 0;
+    let skippedBinaryOrOversized = 0;
 
     let hasNewFiles = false;
     for (const rawPath of changedFilePaths) {
       throwIfAborted(signal);
-      const abs = toPosix(path.resolve(rawPath));
-      if (!this.workspaceContext.isPathWithinWorkspace(abs)) {
+      const validation = this.discovery.validateFile(
+        this.workspaceContext,
+        rawPath,
+      );
+      if (!validation.allowed) {
+        if (validation.reason === 'ignored') {
+          skippedIgnored++;
+        } else if (validation.reason === 'symlink_escape') {
+          skippedSymlinkEscapes++;
+        }
         continue;
       }
-      const root =
-        roots.find((r) => abs.startsWith(r.endsWith('/') ? r : `${r}/`)) ??
-        roots[0];
-      if (!root) {
-        continue;
-      }
+      const file = validation.file;
+      const abs = toPosix(file.filePath);
       if (!nextRecords.has(abs)) {
         hasNewFiles = true;
       }
@@ -637,8 +648,10 @@ export class ImpactIndexer {
       targetPathSet.add(abs);
       resolvedTargets.push({
         filePath: abs,
-        workspaceRoot: root,
-        relativePath: toPosix(path.relative(root, abs)),
+        workspaceRoot: file.workspaceRoot,
+        relativePath: file.relativePath,
+        mtimeMs: file.mtimeMs,
+        size: file.size,
       });
     }
 
@@ -667,6 +680,8 @@ export class ImpactIndexer {
             filePath: existingPath,
             workspaceRoot: rec.workspaceRoot,
             relativePath: rec.relativePath,
+            mtimeMs: rec.mtimeMs,
+            size: rec.size,
             forceReparse: true,
           });
         }
@@ -679,8 +694,12 @@ export class ImpactIndexer {
 
     for (const target of resolvedTargets) {
       throwIfAborted(signal);
-      const readRes = await this.discovery.readSourceText(target.filePath);
+      const readRes = await this.discovery.readSourceText(
+        target.filePath,
+        target.size,
+      );
       if (!readRes.ok) {
+        skippedBinaryOrOversized++;
         continue;
       }
       const existing = nextRecords.get(target.filePath);
@@ -716,8 +735,8 @@ export class ImpactIndexer {
         filePath: target.filePath,
         workspaceRoot: target.workspaceRoot,
         relativePath: target.relativePath,
-        mtimeMs: Date.now(),
-        size: Buffer.byteLength(readRes.content, 'utf8'),
+        mtimeMs: target.mtimeMs,
+        size: target.size,
         contentHash: readRes.contentHash,
         configFingerprint: this.currentConfigFingerprint,
         facts,
@@ -756,9 +775,9 @@ export class ImpactIndexer {
       reusedCachedFiles: Math.max(0, nextRecords.size - parsedFiles),
       removedFiles,
       renamedFiles: 0,
-      skippedBinaryOrOversized: 0,
-      skippedIgnored: 0,
-      skippedSymlinkEscapes: 0,
+      skippedBinaryOrOversized,
+      skippedIgnored,
+      skippedSymlinkEscapes,
       unsupportedFiles: Array.from(nextRecords.values()).filter(
         (r) => r.facts.providerId === 'unsupported',
       ).length,

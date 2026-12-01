@@ -130,6 +130,48 @@ export function render(): string {
     indexer.dispose();
   });
 
+  it('resolves aliased imports and local re-exports without inventing missing exports', async () => {
+    await fs.writeFile(
+      path.join(repoDir, 'src/exports.ts'),
+      `export { original as renamed };
+function original(): number { return 1; }
+function hidden(): number { return 0; }
+`,
+    );
+    await fs.writeFile(
+      path.join(repoDir, 'src/consumer.ts'),
+      `import { renamed as localAlias, hidden } from './exports.js';
+export function run(): number { return localAlias(); }
+`,
+    );
+
+    const indexer = new ImpactIndexer({
+      workspaceContext: new WorkspaceContext(repoDir),
+      indexFilePath: indexFile,
+    });
+    await indexer.ensureIndexed();
+    const graph = indexer.getGraph();
+    const original = graph.findSymbolsByName('original')[0];
+    const run = graph.findSymbolsByName('run')[0];
+    expect(original).toBeDefined();
+    expect(run).toBeDefined();
+    expect(
+      graph
+        .getOutgoingEdges(run.id)
+        .some((edge) => edge.kind === 'calls' && edge.to === original.id),
+    ).toBe(true);
+    expect(
+      graph
+        .getAllUnresolved()
+        .some(
+          (item) =>
+            item.reason === 'missing_target' &&
+            item.specifierOrName === 'hidden from ./exports.js',
+        ),
+    ).toBe(true);
+    indexer.dispose();
+  });
+
   it('performs incremental updates, handles deletions/renames, and persists across restarts', async () => {
     const aPath = path.join(repoDir, 'src/a.ts');
     const bPath = path.join(repoDir, 'src/b.ts');

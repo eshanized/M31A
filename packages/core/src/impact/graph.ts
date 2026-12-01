@@ -53,6 +53,11 @@ interface ExportedSymbolTarget {
   viaBarrel: boolean;
 }
 
+interface ImportedSymbolTarget extends ExportedSymbolTarget {
+  /** Namespace imports may only resolve through their local namespace qualifier. */
+  requiredQualifier?: string;
+}
+
 /**
  * Project-level typed semantic dependency graph constructed strictly from parsed facts.
  */
@@ -406,7 +411,7 @@ export class SemanticDependencyGraph {
     const sourceModule = this.fileToModule.get(sourceFilePath);
     const provenance = this.provenanceForFacts(facts);
 
-    const importedSymbolBindings = new Map<string, ExportedSymbolTarget[]>();
+    const importedSymbolBindings = new Map<string, ImportedSymbolTarget[]>();
 
     // Link imports
     for (const imp of facts.imports) {
@@ -461,8 +466,21 @@ export class SemanticDependencyGraph {
         });
       }
 
-      // Resolve imported symbol bindings (following re-export chains)
-      for (const importedName of imp.importedNames) {
+      // Resolve imported symbol bindings (following re-export chains). Persisted
+      // indexes without importedBindings retain the legacy name-based fallback.
+      const bindings =
+        imp.importedBindings ??
+        imp.importedNames.map((importedName) => ({
+          importedName,
+          localName:
+            importedName === 'default'
+              ? (imp.defaultImportName ?? importedName)
+              : importedName === '*'
+                ? (imp.namespaceAlias ?? importedName)
+                : importedName,
+        }));
+      for (const binding of bindings) {
+        const { importedName, localName } = binding;
         if (importedName === '*') {
           const allTargets = this.resolveAllExportedSymbols(
             targetFilePath,
@@ -471,7 +489,10 @@ export class SemanticDependencyGraph {
           for (const target of allTargets) {
             const list =
               importedSymbolBindings.get(target.symbolNode.name) ?? [];
-            list.push(target);
+            list.push({
+              ...target,
+              requiredQualifier: imp.namespaceAlias ?? localName,
+            });
             importedSymbolBindings.set(target.symbolNode.name, list);
           }
           continue;
@@ -482,14 +503,19 @@ export class SemanticDependencyGraph {
           importedName,
           new Set(),
         );
+        if (targets.length === 0) {
+          this.recordUnresolved({
+            sourceFile: sourceFilePath,
+            specifierOrName: `${importedName} from ${imp.specifier}`,
+            reason: 'missing_target',
+            location: imp.location,
+            detail: `Export "${importedName}" was not found in resolved workspace module ${targetFilePath}.`,
+          });
+        }
         for (const target of targets) {
-          const bindName =
-            importedName === 'default' && imp.defaultImportName
-              ? imp.defaultImportName
-              : target.symbolNode.name;
-          const list = importedSymbolBindings.get(bindName) ?? [];
+          const list = importedSymbolBindings.get(localName) ?? [];
           list.push(target);
-          importedSymbolBindings.set(bindName, list);
+          importedSymbolBindings.set(localName, list);
 
           this.addEdge({
             from: sourceFileNodeId,
@@ -502,7 +528,7 @@ export class SemanticDependencyGraph {
             providerId: facts.providerId,
             sourceFile: sourceFilePath,
             location: imp.location,
-            detail: `Imports symbol ${importedName} from ${imp.specifier}`,
+            detail: `Imports symbol ${importedName} from ${imp.specifier} as ${localName}`,
           });
 
           if (facts.isTestFile) {
@@ -594,7 +620,13 @@ export class SemanticDependencyGraph {
       qualifier?: string,
     ): Array<{ node: SymbolNode; status: ResolutionStatus }> => {
       // 1. Imported binding match
-      const importedMatches = importedSymbolBindings.get(name);
+      const importedMatches = importedSymbolBindings
+        .get(name)
+        ?.filter(
+          (match) =>
+            match.requiredQualifier === undefined ||
+            match.requiredQualifier === qualifier,
+        );
       if (importedMatches && importedMatches.length > 0) {
         return importedMatches.map((m) => ({
           node: m.symbolNode,
@@ -781,18 +813,41 @@ export class SemanticDependencyGraph {
     const results: ExportedSymbolTarget[] = [];
 
     if (exportedName === 'default') {
-      const defSym = fileSyms.find((s) => s.isDefaultExport);
+      const defSym = fileSyms.find((s) => s.exported && s.isDefaultExport);
       if (defSym) {
         results.push({ symbolNode: defSym, viaBarrel: depth > 0 });
       }
     } else {
       const direct = fileSyms.find(
         (s) =>
+          s.exported &&
           !s.containerName &&
           (s.name === exportedName || s.qualifiedName === exportedName),
       );
       if (direct) {
         results.push({ symbolNode: direct, viaBarrel: depth > 0 });
+      }
+    }
+
+    // Resolve local export aliases such as `export { original as renamed }`.
+    if (results.length === 0) {
+      const localExport = facts.exports.find(
+        (exp) =>
+          !exp.isReExport &&
+          exp.exportedName === exportedName &&
+          Boolean(exp.localName),
+      );
+      if (localExport?.localName) {
+        const local = fileSyms.find(
+          (s) =>
+            s.exported &&
+            !s.containerName &&
+            (s.name === localExport.localName ||
+              s.qualifiedName === localExport.localName),
+        );
+        if (local) {
+          results.push({ symbolNode: local, viaBarrel: depth > 0 });
+        }
       }
     }
 
@@ -874,6 +929,23 @@ export class SemanticDependencyGraph {
     }
 
     return results;
+  }
+
+  private recordUnresolved(reference: UnresolvedReference): void {
+    const normalized = toPosix(reference.sourceFile);
+    const existing = this.unresolvedByFile.get(normalized) ?? [];
+    if (
+      existing.some(
+        (item) =>
+          item.reason === reference.reason &&
+          item.specifierOrName === reference.specifierOrName &&
+          item.location?.startLine === reference.location?.startLine,
+      )
+    ) {
+      return;
+    }
+    existing.push(reference);
+    this.unresolvedByFile.set(normalized, existing);
   }
 
   private addNode(node: ImpactNode): void {

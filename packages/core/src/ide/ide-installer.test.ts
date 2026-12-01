@@ -131,7 +131,7 @@ describe('ide-installer', () => {
         await installer.install();
         expect(child_process.spawnSync).toHaveBeenCalledWith(
           'code',
-          ['--install-extension', 'm31a.vscode-ide-companion', '--force'],
+          ['--install-extension', 'eshanized.m31a-ide-companion', '--force'],
           { stdio: 'pipe', shell: false },
         );
       });
@@ -149,7 +149,7 @@ describe('ide-installer', () => {
         await installer.install();
         expect(child_process.spawnSync).toHaveBeenCalledWith(
           macPath,
-          ['--install-extension', 'm31a.vscode-ide-companion', '--force'],
+          ['--install-extension', 'eshanized.m31a-ide-companion', '--force'],
           { stdio: 'pipe', shell: false },
         );
       });
@@ -162,7 +162,7 @@ describe('ide-installer', () => {
         await installer.install();
         expect(child_process.spawnSync).toHaveBeenCalledWith(
           '"C:\\Program Files\\Microsoft VS Code\\bin\\code.cmd"',
-          ['--install-extension', 'm31a.vscode-ide-companion', '--force'],
+          ['--install-extension', 'eshanized.m31a-ide-companion', '--force'],
           { stdio: 'pipe', shell: true },
         );
       });
@@ -175,7 +175,7 @@ describe('ide-installer', () => {
         await installer.install();
         expect(child_process.spawnSync).toHaveBeenCalledWith(
           'C:\\bin\\code.cmd',
-          ['--install-extension', 'm31a.vscode-ide-companion', '--force'],
+          ['--install-extension', 'eshanized.m31a-ide-companion', '--force'],
           { stdio: 'pipe', shell: true },
         );
       });
@@ -293,7 +293,7 @@ describe('ide-installer', () => {
       expect(result.success).toBe(true);
       expect(child_process.spawnSync).toHaveBeenCalledWith(
         'positron',
-        ['--install-extension', 'm31a.vscode-ide-companion', '--force'],
+        ['--install-extension', 'eshanized.m31a-ide-companion', '--force'],
         { stdio: 'pipe', shell: false },
       );
     });
@@ -309,7 +309,7 @@ describe('ide-installer', () => {
       expect(result.success).toBe(true);
       expect(child_process.spawnSync).toHaveBeenCalledWith(
         '"C:\\Program Files\\Positron\\bin\\positron.cmd"',
-        ['--install-extension', 'm31a.vscode-ide-companion', '--force'],
+        ['--install-extension', 'eshanized.m31a-ide-companion', '--force'],
         { stdio: 'pipe', shell: true },
       );
     });
@@ -325,7 +325,7 @@ describe('ide-installer', () => {
       expect(result.success).toBe(true);
       expect(child_process.spawnSync).toHaveBeenCalledWith(
         'C:\\bin\\positron.cmd',
-        ['--install-extension', 'm31a.vscode-ide-companion', '--force'],
+        ['--install-extension', 'eshanized.m31a-ide-companion', '--force'],
         { stdio: 'pipe', shell: true },
       );
     });
@@ -366,7 +366,7 @@ describe('AntigravityInstaller', () => {
     expect(result.success).toBe(true);
     expect(child_process.spawnSync).toHaveBeenCalledWith(
       'agy',
-      ['--install-extension', 'm31a.vscode-ide-companion', '--force'],
+      ['--install-extension', 'eshanized.m31a-ide-companion', '--force'],
       { stdio: 'pipe', shell: false },
     );
   });
@@ -385,7 +385,7 @@ describe('AntigravityInstaller', () => {
     });
     expect(child_process.spawnSync).toHaveBeenCalledWith(
       'agy',
-      ['--install-extension', 'm31a.vscode-ide-companion', '--force'],
+      ['--install-extension', 'eshanized.m31a-ide-companion', '--force'],
       { stdio: 'pipe', shell: false },
     );
   });
@@ -416,7 +416,7 @@ describe('AntigravityInstaller', () => {
     );
     expect(child_process.spawnSync).toHaveBeenCalledWith(
       'antigravity',
-      ['--install-extension', 'm31a.vscode-ide-companion', '--force'],
+      ['--install-extension', 'eshanized.m31a-ide-companion', '--force'],
       { stdio: 'pipe', shell: false },
     );
   });
@@ -447,7 +447,7 @@ describe('AntigravityInstaller', () => {
     );
     expect(child_process.spawnSync).toHaveBeenCalledWith(
       '"C:\\Program Files\\Antigravity\\bin\\antigravity.cmd"',
-      ['--install-extension', 'm31a.vscode-ide-companion', '--force'],
+      ['--install-extension', 'eshanized.m31a-ide-companion', '--force'],
       { stdio: 'pipe', shell: true },
     );
   });
@@ -463,7 +463,7 @@ describe('AntigravityInstaller', () => {
     expect(result.success).toBe(true);
     expect(child_process.spawnSync).toHaveBeenCalledWith(
       'C:\\tools\\agy.cmd',
-      ['--install-extension', 'm31a.vscode-ide-companion', '--force'],
+      ['--install-extension', 'eshanized.m31a-ide-companion', '--force'],
       { stdio: 'pipe', shell: true },
     );
   });

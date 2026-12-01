@@ -138,6 +138,42 @@ export function dangerousEval(src: string) {
     expect(reasons).toContain('reflection_or_eval');
   });
 
+  it('retains import aliases and marks local exports declared in any order', () => {
+    const provider = new TypeScriptLanguageProvider();
+    const code = `
+export { original as renamed };
+function original(): number { return 1; }
+`;
+    const facts = provider.parseFile({
+      filePath: '/repo/src/exports.ts',
+      workspaceRoot: '/repo',
+      relativePath: 'src/exports.ts',
+      content: code,
+      contentHash: makeHash(code),
+      knownFiles: new Set(['/repo/src/exports.ts']),
+      workspacePackages: new Map(),
+      tsconfigMappings: [],
+    });
+    expect(facts.symbols.find((s) => s.name === 'original')?.exported).toBe(
+      true,
+    );
+
+    const importCode = `import { renamed as localAlias } from './exports.js';\nlocalAlias();`;
+    const importFacts = provider.parseFile({
+      filePath: '/repo/src/consumer.ts',
+      workspaceRoot: '/repo',
+      relativePath: 'src/consumer.ts',
+      content: importCode,
+      contentHash: makeHash(importCode),
+      knownFiles: new Set(['/repo/src/consumer.ts', '/repo/src/exports.ts']),
+      workspacePackages: new Map(),
+      tsconfigMappings: [],
+    });
+    expect(importFacts.imports[0]?.importedBindings).toEqual([
+      { importedName: 'renamed', localName: 'localAlias' },
+    ]);
+  });
+
   it('resolves monorepo workspace package imports via JsonManifestProvider', () => {
     const registry = makeRegistry();
     const manifestProvider = registry.getProvider(

@@ -3,7 +3,7 @@ title: VS Code companion
 description: Use the M31A companion extension for editor context and in-editor diff reviews.
 ---
 
-The `m31a.vscode-ide-companion` extension connects VS Code to the M31A CLI.
+The `eshanized.m31a-ide-companion` extension connects VS Code to the M31A CLI.
 Its source is in `packages/vscode-ide-companion/`.
 
 ## Capabilities

@@ -9,7 +9,7 @@ import { homedir } from '../utils/paths.js';
 import { quoteCmdArg } from '../utils/editor.js';
 
 const VSIX_FILENAME = 'm31a-vscode-ide-companion.vsix';
-const MARKETPLACE_EXTENSION_ID = 'm31a.vscode-ide-companion';
+const MARKETPLACE_EXTENSION_ID = 'eshanized.m31a-ide-companion';
 
 function isExistingFile(filePath: string): boolean {
   try {

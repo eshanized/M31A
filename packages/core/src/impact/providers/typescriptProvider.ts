@@ -10,6 +10,7 @@ import type {
   ExtractedCall,
   ExtractedExport,
   ExtractedImport,
+  ImportedSymbolBinding,
   ExtractedReference,
   ExtractedSymbol,
   ExtractedTestCase,
@@ -242,6 +243,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
           const clause = node.importClause;
           const isTypeOnly = clause?.isTypeOnly ?? false;
           const importedNames: string[] = [];
+          const importedBindings: ImportedSymbolBinding[] = [];
           let defaultImportName: string | undefined;
           let namespaceAlias: string | undefined;
 
@@ -249,14 +251,27 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
             if (clause.name) {
               defaultImportName = clause.name.text;
               importedNames.push('default');
+              importedBindings.push({
+                importedName: 'default',
+                localName: clause.name.text,
+              });
             }
             if (clause.namedBindings) {
               if (ts.isNamespaceImport(clause.namedBindings)) {
                 namespaceAlias = clause.namedBindings.name.text;
                 importedNames.push('*');
+                importedBindings.push({
+                  importedName: '*',
+                  localName: namespaceAlias,
+                });
               } else if (ts.isNamedImports(clause.namedBindings)) {
                 for (const spec of clause.namedBindings.elements) {
-                  importedNames.push((spec.propertyName ?? spec.name).text);
+                  const importedName = (spec.propertyName ?? spec.name).text;
+                  importedNames.push(importedName);
+                  importedBindings.push({
+                    importedName,
+                    localName: spec.name.text,
+                  });
                 }
               }
             }
@@ -266,6 +281,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
           imports.push({
             specifier,
             importedNames,
+            importedBindings,
             namespaceAlias,
             defaultImportName,
             isTypeOnly,
@@ -948,6 +964,9 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
       if (imp.namespaceAlias) {
         relevantNames.add(imp.namespaceAlias);
       }
+      for (const binding of imp.importedBindings ?? []) {
+        relevantNames.add(binding.localName);
+      }
     }
     for (const exp of exports) {
       if (exp.localName) {
@@ -986,6 +1005,22 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
       tc.referencedIdentifiers = tc.referencedIdentifiers.filter(
         (id) => hasWildcardImport || relevantNames.has(id),
       );
+    }
+
+    // Export lists may precede their declarations. Apply them after the full AST
+    // walk so `export { original as renamed }` is handled independently of order.
+    for (const exp of exports) {
+      if (exp.isReExport || !exp.localName) {
+        continue;
+      }
+      for (const sym of symbols) {
+        if (sym.name === exp.localName && !sym.containerName) {
+          sym.exported = true;
+          if (exp.isDefault) {
+            sym.isDefaultExport = true;
+          }
+        }
+      }
     }
 
     const isTestFile =
