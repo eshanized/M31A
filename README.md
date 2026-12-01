@@ -45,7 +45,7 @@ hooks**, sandboxed execution, and an optional **VS Code companion extension**
 (**M31A Agent Bridge for VS Code**).
 
 <p align="center">
-  <img src="./.screenshots/image.png" alt="M31A terminal AI coding agent interface displaying workspace context, diff tools, and agent controls" width="900" />
+  <img src="./.screenshots/start-screen.png" alt="M31A terminal AI coding agent interface displaying workspace context, diff tools, and agent controls" width="900" />
 </p>
 
 ---

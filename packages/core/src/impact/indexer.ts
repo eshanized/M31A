@@ -517,6 +517,9 @@ export class ImpactIndexer {
     }
 
     throwIfAborted(signal);
+    if (this.disposed) {
+      throw new Error('ImpactIndexer has been disposed.');
+    }
 
     // Commit atomically to memory, rebuild graph, and persist
     this.records = nextRecords;
@@ -769,7 +772,8 @@ export class ImpactIndexer {
     }
 
     const stats: IndexSyncStats = {
-      totalDiscoveredFiles: nextRecords.size,
+      totalDiscoveredFiles:
+        this.lastStats?.totalDiscoveredFiles ?? nextRecords.size,
       indexedFiles: nextRecords.size,
       parsedFiles,
       reusedCachedFiles: Math.max(0, nextRecords.size - parsedFiles),
@@ -781,7 +785,7 @@ export class ImpactIndexer {
       unsupportedFiles: Array.from(nextRecords.values()).filter(
         (r) => r.facts.providerId === 'unsupported',
       ).length,
-      truncated: false,
+      truncated: this.lastStats?.truncated ?? false,
       configFingerprint: this.currentConfigFingerprint,
       lastUpdated: this.lastUpdated,
       rebuiltFromScratch: false,
