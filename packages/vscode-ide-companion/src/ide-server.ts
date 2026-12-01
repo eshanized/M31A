@@ -267,7 +267,7 @@ export class IdeServer {
     const mcp = new McpServer(
       {
         name: 'm31a-companion-mcp-server',
-        version: '0.2.0',
+        version: '0.2.1',
       },
       {
         capabilities: { logging: {} },

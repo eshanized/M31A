@@ -109,7 +109,7 @@ describe('IdeServer', () => {
 
     const client = new Client({
       name: 'test-ide-client',
-      version: '0.2.0',
+      version: '0.2.1',
     });
     clients.push(client);
 
@@ -234,7 +234,7 @@ describe('IdeServer', () => {
     servers.push(server);
 
     const port = await server.start();
-    const client = new Client({ name: 'test-ws-client', version: '0.2.0' });
+    const client = new Client({ name: 'test-ws-client', version: '0.2.1' });
     clients.push(client);
 
     await client.connect(
