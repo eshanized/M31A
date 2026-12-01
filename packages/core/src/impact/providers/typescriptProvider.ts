@@ -202,6 +202,43 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
     const unresolved: UnresolvedReference[] = [];
     const unsupportedSyntax: string[] = [];
 
+    for (const diagnostic of sourceFile.parseDiagnostics) {
+      const startOffset = Math.max(
+        0,
+        Math.min(ctx.content.length, diagnostic.start ?? 0),
+      );
+      const endOffset = Math.max(
+        startOffset,
+        Math.min(
+          ctx.content.length,
+          startOffset + Math.max(1, diagnostic.length ?? 1),
+        ),
+      );
+      const start = sourceFile.getLineAndCharacterOfPosition(startOffset);
+      const end = sourceFile.getLineAndCharacterOfPosition(endOffset);
+      const message = ts.flattenDiagnosticMessageText(
+        diagnostic.messageText,
+        ' ',
+      );
+      const location: SourceLocation = {
+        filePath: normalizedFilePath,
+        startLine: start.line + 1,
+        startColumn: start.character + 1,
+        endLine: end.line + 1,
+        endColumn: end.character + 1,
+      };
+      unresolved.push({
+        sourceFile: normalizedFilePath,
+        specifierOrName: `TS${diagnostic.code}`,
+        reason: 'parse_error',
+        location,
+        detail: `TypeScript parser diagnostic TS${diagnostic.code}: ${message}`,
+      });
+      unsupportedSyntax.push(
+        `TS${diagnostic.code} at ${location.startLine}:${location.startColumn}: ${message}`,
+      );
+    }
+
     const addSymbol = (sym: ExtractedSymbol) => {
       const key = `${sym.qualifiedName}@${sym.location.startLine}:${sym.location.startColumn}`;
       if (!symbolSet.has(key)) {

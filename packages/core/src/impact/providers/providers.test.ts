@@ -281,6 +281,30 @@ def load_plugin(name):
     );
   });
 
+  it('records TypeScript parser diagnostics with source locations', () => {
+    const provider = new TypeScriptLanguageProvider();
+    const code = 'export const broken: = 1;';
+    const facts = provider.parseFile({
+      filePath: '/repo/src/broken.ts',
+      workspaceRoot: '/repo',
+      relativePath: 'src/broken.ts',
+      content: code,
+      contentHash: makeHash(code),
+      knownFiles: new Set(['/repo/src/broken.ts']),
+      workspacePackages: new Map(),
+      tsconfigMappings: [],
+    });
+
+    const parseError = facts.unresolved.find(
+      (item) => item.reason === 'parse_error',
+    );
+    expect(parseError).toBeDefined();
+    expect(parseError?.specifierOrName.startsWith('TS')).toBe(true);
+    expect(parseError?.location?.startLine).toBe(1);
+    expect(parseError?.detail).toContain('TypeScript parser diagnostic');
+    expect(facts.unsupportedSyntax.length).toBeGreaterThan(0);
+  });
+
   it('discloses unsupported file types transparently', () => {
     const registry = makeRegistry();
     expect(registry.getProvider('/repo/src/main.rs')).toBeUndefined();

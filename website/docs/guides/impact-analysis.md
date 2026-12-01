@@ -35,7 +35,9 @@ M31A Impact is a native static code-intelligence and dependency impact-analysis 
 Every relationship carries `resolutionStatus` (`statically_resolved`, `partially_resolved`, `inferred`, or `unresolved`) and `provenance`.
 
 - Static test associations (`tests` edges from test imports/calls) are distinguished from heuristic filename matches (`isHeuristic: true`, `provenance: "test-heuristic"`).
+- TypeScript parser diagnostics are retained with source locations in `unresolvedReferences` and `unsupportedSyntax`; reports disclose that extracted relationships may be incomplete for files containing syntax errors.
 - Dynamic `import(expr)`, non-literal `require(expr)`, `eval()`, `new Function()`, and dynamic Python `importlib`/`getattr` calls are disclosed in `unresolvedReferences` rather than guessed.
+- Risk calculations use the complete discovered impact set; `max_results` limits returned entries only and does not change the score.
 - When connected to the VS Code companion extension, M31A Impact enriches reports with live LSP diagnostics (`getDiagnostics`). The companion does not currently expose definition, reference, or call-hierarchy RPCs; Impact operates fully without an IDE connection.
 
 ## Usage
