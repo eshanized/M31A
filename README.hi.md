@@ -1,0 +1,425 @@
+<p align="center">
+  <img src="./M31A.svg" alt="M31A ओपन-सोर्स टर्मिनल AI कोडिंग एजेंट का लोगो" width="128" />
+</p>
+
+<h1 align="center">M31A — ओपन-सोर्स टर्मिनल AI कोडिंग एजेंट</h1>
+
+<p align="center">
+  <strong>NVIDIA NIM, MCP और VS Code इंटीग्रेशन से संचालित टर्मिनल-आधारित AI कोडिंग एजेंट और स्थिर कोड-इंटेलिजेंस CLI।</strong>
+</p>
+
+<p align="center">
+  <a href="https://www.npmjs.com/package/m31a"><img src="https://img.shields.io/npm/v/m31a?label=npm" alt="m31a npm पैकेज संस्करण" /></a>
+  <a href="https://www.npmjs.com/package/m31a"><img src="https://img.shields.io/npm/d18m/m31a?label=npm%20total%20downloads" alt="m31a के कुल npm डाउनलोड" /></a>
+  <a href="https://www.npmjs.com/package/m31a"><img src="https://img.shields.io/npm/dm/m31a?label=npm%20monthly" alt="m31a के मासिक npm डाउनलोड" /></a>
+  <a href="https://www.npmjs.com/package/m31a"><img src="https://img.shields.io/npm/dw/m31a?label=npm%20weekly" alt="m31a के साप्ताहिक npm डाउनलोड" /></a>
+  <a href="https://nodejs.org/"><img src="https://img.shields.io/node/v/m31a" alt="आवश्यक Node.js संस्करण" /></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/eshanized/M31A/releases"><img src="https://img.shields.io/github/v/release/eshanized/M31A" alt="नवीनतम GitHub रिलीज़" /></a>
+  <a href="https://github.com/eshanized/M31A/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/eshanized/M31A/ci.yml?branch=master&label=CI" alt="CI बिल्ड की स्थिति" /></a>
+  <a href="https://github.com/eshanized/M31A"><img src="https://img.shields.io/github/stars/eshanized/M31A?style=flat" alt="GitHub स्टार" /></a>
+  <a href="https://eshanized.is-a.dev/M31A/"><img src="https://img.shields.io/badge/Docs-VitePress-646CFF" alt="M31A VitePress दस्तावेज़" /></a>
+  <a href="https://build.nvidia.com/"><img src="https://img.shields.io/badge/Powered_by-NVIDIA_NIM-76B900" alt="NVIDIA NIM द्वारा संचालित" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="MIT लाइसेंस" /></a>
+</p>
+
+<p align="center">
+  <a href="#quick-start">त्वरित शुरुआत</a> |
+  <a href="#installation">इंस्टॉलेशन</a> |
+  <a href="#key-features">मुख्य सुविधाएँ</a> |
+  <a href="#m31a-impact-static-dependency-analysis">M31A Impact</a> |
+  <a href="#vs-code-integration">VS Code इंटीग्रेशन</a> |
+  <a href="#documentation">दस्तावेज़</a> |
+  <a href="#faq">अक्सर पूछे जाने वाले सवाल</a>
+</p>
+
+<p align="center">
+  <a href="./README.md">English</a> |
+  <a href="./README.hi.md">हिन्दी</a> |
+  <a href="./README.bn-BD.md">বাংলা (বাংলাদেশ)</a>
+</p>
+
+**M31A** MIT लाइसेंस के अंतर्गत उपलब्ध ओपन-सोर्स **टर्मिनल AI कोडिंग एजेंट** है।
+यह उन सॉफ्टवेयर इंजीनियरों के लिए बनाया गया है जिन्हें तेज़ कोडबेस एक्सप्लोरेशन,
+सुरक्षित फ़ाइल संपादन, स्थिर डिपेंडेंसी इम्पैक्ट विश्लेषण और स्क्रिप्ट से चलने
+वाला हेडलेस ऑटोमेशन चाहिए। **NVIDIA NIM** (और कस्टम मॉडल एंडपॉइंट के साथ भी
+संगत) से संचालित M31A सीधे आपके शेल में इंटरैक्टिव TypeScript/Ink टर्मिनल UI,
+**Model Context Protocol (MCP)** टूल इंटीग्रेशन, **Agent Skills**, **लाइफ़साइकल
+हुक**, सैंडबॉक्स में कमांड चलाने की सुविधा और वैकल्पिक **VS Code companion
+extension** (**M31A Agent Bridge for VS Code**) के साथ काम करता है।
+
+<p align="center">
+  <img src="./.screenshots/start-screen.png" alt="M31A टर्मिनल इंटरफ़ेस में वर्कस्पेस संदर्भ, diff टूल और एजेंट नियंत्रण" width="900" />
+</p>
+
+---
+
+<a id="why-choose-m31a"></a>
+
+## M31A क्यों चुनें?
+
+- **टर्मिनल-आधारित और हल्का:** npm से (`npx m31a` या `npm i -g m31a`) इंस्टॉल
+  करें। किसी IDE से बंधे बिना, कीबोर्ड से पूरा टर्मिनल अनुभव पाएँ।
+- **NVIDIA NIM का मूल समर्थन:** NVIDIA NIM इन्फ़रेंस एंडपॉइंट (जैसे Nemotron,
+  DeepSeek, Llama और Qwen कोडिंग मॉडल) से सीधे कनेक्ट करें और मॉडल रूटिंग व
+  कॉन्फ़िगरेशन को अपनी ज़रूरत के अनुसार तय करें।
+- **स्थिर इम्पैक्ट विश्लेषण (`M31A Impact`):** TypeScript, JavaScript, JSON
+  manifest और Python के लिए बिल्ट-इन डिपेंडेंसी ग्राफ़ इंडेक्सर। बदलाव करने से
+  पहले आप और एजेंट समझ सकते हैं कि उसका असर कहाँ पड़ेगा।
+- **डिफ़ॉल्ट रूप से सुरक्षित:** `default`, `auto_edit`, `yolo`, `plan` जैसे
+  बारीक अनुमति मोड, पॉलिसी नियम, सीक्रेट/API key का सैनिटाइज़ेशन और
+  कंटेनर-आधारित या OS-स्तरीय सैंडबॉक्सिंग।
+- **ज़रूरत पड़ने पर IDE से जुड़ें:** सक्रिय फ़ाइल का लाइव संदर्भ सिंक करने,
+  inline diff की साथ-साथ समीक्षा करने और LSP डायग्नोस्टिक्स देखने के लिए **M31A
+  Agent Bridge for VS Code** इस्तेमाल करें।
+
+---
+
+<a id="quick-start"></a>
+
+## त्वरित शुरुआत
+
+### आवश्यकताएँ
+
+- **Node.js 20** या नया (`>=20.0.0`)
+- NVIDIA NIM प्रमाणीकरण के लिए **[NVIDIA API key](https://build.nvidia.com/)**
+- **npm** या **npx** (या GitHub Release से standalone archive)
+
+### npm से चलाएँ
+
+इसे ग्लोबल रूप से इंस्टॉल करना ज़रूरी नहीं है:
+
+```bash
+npx m31a
+```
+
+`m31a` CLI को ग्लोबल रूप से इंस्टॉल करने के लिए:
+
+```bash
+npm install --global m31a
+```
+
+### प्रमाणीकरण
+
+अपने environment में NVIDIA NIM API key सेट करें और M31A शुरू करें:
+
+```bash
+export NVIDIA_API_KEY="nvapi-..."
+m31a
+```
+
+M31A `/auth` के ज़रिए इंटरैक्टिव क्रेडेंशियल सेटअप भी देता है। सभी समर्थित
+विकल्पों के लिए
+[प्रमाणीकरण गाइड](./website/docs/getting-started/authentication.md) देखें।
+
+---
+
+<a id="installation"></a>
+
+## इंस्टॉलेशन
+
+अपने काम के तरीके के अनुसार इंस्टॉलेशन चुनें:
+
+| तरीका                 | कमांड / स्रोत                                                                                               | किसके लिए उपयोगी                                             |
+| --------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| npx से चलाएँ          | `npx m31a`                                                                                                  | बिना ग्लोबल इंस्टॉलेशन के M31A आज़माने के लिए                |
+| npm से ग्लोबल इंस्टॉल | `npm install --global m31a`                                                                                 | रोज़ाना टर्मिनल डेवलपमेंट के लिए                             |
+| GitHub Release        | [GitHub Releases](https://github.com/eshanized/M31A/releases) से tarball या standalone archive डाउनलोड करें | इंटरनेट से अलग या पहले से बिल्ड किए गए बाइनरी वातावरण के लिए |
+| सोर्स से लोकल बिल्ड   | `git clone https://github.com/eshanized/M31A.git && npm install && npm run bundle`                          | योगदानकर्ताओं और कस्टम बिल्ड के लिए                          |
+
+किसी भी प्रोजेक्ट के root से M31A चलाएँ:
+
+```bash
+cd /path/to/your/project
+m31a
+```
+
+पूरी जानकारी के लिए
+[इंस्टॉलेशन गाइड](./website/docs/getting-started/installation.md) और
+[त्वरित शुरुआत ट्यूटोरियल](./website/docs/getting-started/quickstart.md) पढ़ें।
+
+---
+
+## M31A का उपयोग
+
+इंटरैक्टिव टर्मिनल UI में इंजीनियरिंग के काम सामान्य भाषा में बताए जा सकते हैं।
+M31A ripgrep से repository पढ़ और खोज सकता है, dependency impact का विश्लेषण कर
+सकता है, लक्षित patches सुझा सकता है, स्वीकृत shell commands चला सकता है, टेस्ट
+आउटपुट देख सकता है और सेव किए गए checkpoints से काम फिर शुरू कर सकता है।
+
+```text
+इस repository को समझाएँ और इसके मुख्य entry points बताएँ।
+```
+
+```text
+माँगा गया बदलाव लागू करें, सभी callers पर उसका प्रभाव जाँचें, संबंधित tests चलाएँ और diff का सार दें।
+```
+
+### CLI के सामान्य उदाहरण
+
+```bash
+# इंटरैक्टिव टर्मिनल UI खोलें
+m31a
+
+# सामान्य भाषा में prompt देकर शुरू करें
+m31a "Review the current git diff"
+
+# उपलब्ध NVIDIA NIM मॉडल की सूची देखें
+m31a --list-models
+
+# कोई खास मॉडल चुनें
+m31a --model nvidia/nemotron-3-ultra-550b-a55b
+
+# वर्कस्पेस संदर्भ में अतिरिक्त डायरेक्टरी शामिल करें
+m31a --include-directories ../lib,../shared
+
+# edits और shell commands से पहले पुष्टि माँगें
+m31a --approval-mode default
+
+# edits को अपने-आप मंज़ूरी देकर शुरू करें
+m31a --approval-mode auto_edit
+
+# सबसे हाल का session फिर शुरू करें
+m31a --resume latest
+
+# अलग-थलग git worktree में शुरू करें
+m31a --worktree
+
+# इंटरैक्टिव UI के बिना prompt चलाएँ
+m31a --prompt "Summarize failing tests"
+
+# CI/CD pipelines के लिए संरचित हेडलेस आउटपुट बनाएँ
+m31a --prompt "Run tests" --output-format json
+m31a --prompt "Run tests" --output-format stream-json
+```
+
+`--worktree` और `--sandbox` की platform आवश्यकताओं सहित सभी flags के लिए
+[CLI संदर्भ](./website/docs/reference/cli.md) देखें।
+
+### CLI subcommands
+
+| कमांड             | काम                                                                  |
+| ----------------- | -------------------------------------------------------------------- |
+| `m31a mcp`        | MCP servers जोड़ें, हटाएँ, सक्षम/अक्षम करें और सूची देखें            |
+| `m31a extensions` | M31A extensions इंस्टॉल और प्रबंधित करें                             |
+| `m31a skills`     | दोबारा इस्तेमाल किए जा सकने वाले Agent Skills देखें और प्रबंधित करें |
+| `m31a hooks`      | लाइफ़साइकल hooks माइग्रेट और प्रबंधित करें                           |
+| `m31a models`     | मॉडल कॉन्फ़िगरेशन देखें और प्रबंधित करें                             |
+| `m31a hub`        | लोकल background hub daemon प्रबंधित करें                             |
+| `m31a schedule`   | निर्धारित runs बनाएँ, सूची देखें, चलाएँ और हटाएँ                     |
+| `m31a connect`    | चैट connector इंटीग्रेशन प्रबंधित करें                               |
+
+### मुख्य interactive slash commands
+
+| Slash command | काम                                                                                   |
+| ------------- | ------------------------------------------------------------------------------------- |
+| `/impact`     | स्थिर dependency graph देखें (`status`, `index`, `file`, `symbol`, `diff`, `explain`) |
+| `/ide`        | VS Code companion bridge कनेक्ट करें, उसकी स्थिति देखें या इंस्टॉल करें               |
+| `/auth`       | NVIDIA NIM या provider प्रमाणीकरण इंटरैक्टिव रूप से सेट करें                          |
+| `/mcp`        | जुड़े हुए Model Context Protocol servers और tools देखें                               |
+| `/skills`     | विशेष Agent Skills खोजें और सक्रिय करें                                               |
+
+---
+
+<a id="key-features"></a>
+
+## मुख्य सुविधाएँ
+
+- **कोडबेस को समझने वाले agent workflows:** फ़ाइलें देखें, ripgrep से कोड खोजें,
+  patches के ज़रिए संपादन करें, shell commands चलाएँ और git diffs की समीक्षा
+  करें।
+- **NVIDIA NIM मॉडल समर्थन:** provider और model configuration system से NVIDIA
+  NIM और OpenAI-संगत मॉडल कॉन्फ़िगर करें।
+- **M31A Impact code intelligence:** बदलाव लागू करने से पहले callers, importers
+  और असर का दायरा जानने के लिए incremental local dependency graph बनाएँ।
+- **वर्कस्पेस पॉलिसी और अनुमति मोड:** `default`, `auto_edit`, `yolo` और `plan`
+  मोड, workspace trust rules और TOML policies से tool अनुमति नियंत्रित करें।
+- **सैंडबॉक्स अलगाव:** shell और फ़ाइल कार्रवाइयों का प्रभाव सीमित रखने के लिए
+  Docker, Podman या OS-स्तरीय sandbox में commands चलाएँ।
+- **Session continuity और git worktrees:** sessions फिर शुरू करें, checkpoints
+  पर लौटें, लंबे context को संक्षिप्त करें और प्रयोगों को अलग git worktree में
+  करें।
+- **MCP, Agent Skills, extensions और hooks:** Model Context Protocol servers से
+  बाहरी tools जोड़ें, दोबारा इस्तेमाल होने वाली `SKILL.md` skills लोड करें और
+  lifecycle hooks को अपनी ज़रूरत के अनुसार बनाएँ।
+- **हेडलेस CI/CD ऑटोमेशन:** text, JSON या streaming JSON आउटपुट के साथ prompts
+  बिना इंटरैक्शन चलाएँ या `m31a hub` और `m31a schedule` से नियमित jobs तय करें।
+- **VS Code IDE इंटीग्रेशन:** **M31A Agent Bridge for VS Code** के ज़रिए Visual
+  Studio Code और संगत editors से सहजता से जुड़ें।
+
+---
+
+<a id="m31a-impact-static-dependency-analysis"></a>
+
+## M31A Impact (स्थिर dependency विश्लेषण)
+
+M31A में native static code-intelligence engine (`@m31a/core`) शामिल है। यह
+TypeScript AST analysis, JSON manifest parsing और Python lexical extraction से
+checksum-verified local dependency graph (`SemanticDependencyGraph`) बनाता है:
+
+- **`/impact` slash command:** टर्मिनल में सीधे `/impact status`,
+  `/impact index`, `/impact file <path>`, `/impact symbol <name>`,
+  `/impact diff` या `/impact explain` चलाएँ।
+- **`impact_analysis` agent tool:** `default` और केवल-पढ़ने वाले `plan` modes
+  में उपलब्ध है, ताकि edits सुझाने से पहले मॉडल बदलाव का असर देख सके।
+- **LSP diagnostics enrichment:** VS Code से जुड़े होने पर `IdeClient`, live
+  editor diagnostics (`getDiagnostics`) को impact reports में जोड़ता है।
+
+[M31A Impact गाइड](./website/docs/guides/impact-analysis.md) में और जानें।
+
+---
+
+<a id="vs-code-integration"></a>
+
+## VS Code इंटीग्रेशन
+
+M31A CLI को **M31A Agent Bridge for VS Code** (`eshanized.m31a-ide-companion`;
+स्रोत:
+[packages/vscode-ide-companion](./packages/vscode-ide-companion/README.md)) के
+साथ इस्तेमाल करें:
+
+- **लाइव editor context sync:** सक्रिय फ़ाइल, कर्सर की स्थिति, चयन और हाल में
+  खोले गए tabs को loopback authenticated MCP bridge (`127.0.0.1`) पर भेजता है।
+- **Inline diff समीक्षा:** VS Code में M31A के प्रस्तावित edits को साथ-साथ देखें
+  और editor title bar से बदलाव स्वीकार या अस्वीकार करें।
+- **LSP diagnostics और navigation:** M31A को सक्रिय workspace की compiler/linter
+  errors पढ़ने और संदर्भित lines पर सीधे जाने देता है।
+- **Integrated terminal launch:** `M31A_IDE_SERVER_PORT` और
+  `M31A_IDE_WORKSPACE_PATH` अपने-आप पहले से सेट करता है।
+
+सेटअप के लिए [VS Code extension गाइड](./website/docs/guides/vscode-extension.md)
+देखें।
+
+---
+
+## प्रोजेक्ट कॉन्फ़िगरेशन
+
+M31A, workspace root में मौजूद `M31A.md` फ़ाइल से repository निर्देश पढ़ता है।
+इसमें repository conventions, verification commands, generated files और हर agent
+session पर लागू सीमाएँ लिखें:
+
+```markdown
+# Project context
+
+- Use npm workspaces; do not edit generated files under `dist/`.
+- Run `npm run preflight` before declaring work complete.
+- Keep documentation changes consistent with existing VitePress content.
+```
+
+User और workspace settings के लिए
+[कॉन्फ़िगरेशन गाइड](./website/docs/guides/configuration.md) देखें।
+
+---
+
+## आर्किटेक्चर
+
+M31A एक npm-workspace monorepo है, जो terminal client और core agent runtime के
+आसपास व्यवस्थित है:
+
+| पैकेज                                      | ज़िम्मेदारी                                                                             |
+| ------------------------------------------ | --------------------------------------------------------------------------------------- |
+| `packages/cli` (`@m31a/cli`)               | Ink terminal UI, CLI parsing, subcommands, ACP server और interactive workflows          |
+| `packages/core` (`@m31a/core`)             | Agent runtime, NVIDIA NIM client, M31A Impact engine, tools, policies, sandboxes और MCP |
+| `packages/genai` (`@m31a/genai`)           | Model requests और responses के लिए साझा structural types                                |
+| `packages/devtools` (`@m31a/devtools`)     | एकीकृत developer-tools inspector                                                        |
+| `packages/test-utils` (`@m31a/test-utils`) | साझा test utilities और harness सहायता                                                   |
+| `packages/vscode-ide-companion`            | **M31A Agent Bridge for VS Code** companion extension (`m31a-ide-companion`)            |
+
+---
+
+## डेवलपमेंट
+
+Repository clone करें और dependencies इंस्टॉल करें:
+
+```bash
+git clone https://github.com/eshanized/M31A.git
+cd M31A
+npm install
+```
+
+मुख्य validation commands चलाएँ:
+
+```bash
+npm run build
+npm run test
+npm run lint
+npm run typecheck
+```
+
+पूरी repository की preflight suite चलाएँ:
+
+```bash
+npm run preflight
+```
+
+कोड या दस्तावेज़ में योगदान देने से पहले [CONTRIBUTING.md](./CONTRIBUTING.md) और
+[development गाइड](./website/docs/contributing/development.md) पढ़ें।
+
+---
+
+<a id="documentation"></a>
+
+## दस्तावेज़
+
+- [M31A दस्तावेज़ साइट](https://eshanized.is-a.dev/M31A/)
+- [इंस्टॉलेशन गाइड](./website/docs/getting-started/installation.md)
+- [त्वरित शुरुआत ट्यूटोरियल](./website/docs/getting-started/quickstart.md)
+- [CLI संदर्भ](./website/docs/reference/cli.md)
+- [M31A Impact विश्लेषण](./website/docs/guides/impact-analysis.md)
+- [VS Code इंटीग्रेशन](./website/docs/guides/vscode-extension.md)
+- [Tools और MCP](./website/docs/guides/tools.md)
+- [सैंडबॉक्सिंग](./website/docs/guides/sandboxing.md)
+- [Session और context प्रबंधन](./website/docs/guides/sessions-and-context.md)
+- [बदलावों की सूची](./CHANGELOG.md)
+- [GitHub repository](https://github.com/eshanized/M31A)
+- [npm पैकेज (`m31a`)](https://www.npmjs.com/package/m31a)
+- [GitHub releases](https://github.com/eshanized/M31A/releases)
+
+---
+
+<a id="faq"></a>
+
+## अक्सर पूछे जाने वाले सवाल
+
+### M31A क्या है?
+
+M31A, TypeScript में लिखा और NVIDIA NIM से संचालित ओपन-सोर्स, टर्मिनल-आधारित AI
+coding agent CLI है। यह developers को codebase समझने, dependency impact का
+विश्लेषण करने, समीक्षा किए गए edits लागू करने, tests चलाने और workflows ऑटोमेट
+करने में मदद करता है।
+
+### npm से M31A कैसे इंस्टॉल करें?
+
+बिना ग्लोबल इंस्टॉलेशन के तुरंत चलाने के लिए `npx m31a` चलाएँ, या `m31a` कमांड
+को ग्लोबल रूप से इंस्टॉल करने के लिए `npm install --global m31a` चलाएँ (इसके लिए
+Node.js 20+ आवश्यक है)।
+
+### क्या M31A, VS Code के साथ काम करता है?
+
+हाँ। लाइव editor context streaming, inline side-by-side diff reviews और LSP
+diagnostic sharing सक्षम करने के लिए **M31A Agent Bridge for VS Code**
+(`eshanized.m31a-ide-companion`) इंस्टॉल करें या CLI में `/ide install` चलाएँ।
+
+### क्या M31A को CI/CD या हेडलेस scripts में चला सकते हैं?
+
+हाँ। Scripts और CI pipelines में मशीन-पठनीय, गैर-इंटरैक्टिव execution के लिए
+`m31a --prompt "..." --output-format json` या `stream-json` इस्तेमाल करें।
+
+---
+
+## योगदान और सहायता
+
+- Bugs रिपोर्ट करें या सुविधाओं के सुझाव
+  [GitHub Issues](https://github.com/eshanized/M31A/issues) पर दें।
+- Pull request भेजने से पहले [CONTRIBUTING.md](./CONTRIBUTING.md) पढ़ें।
+- [प्रोजेक्ट रोडमैप](./ROADMAP.md) देखें।
+- सुरक्षा कमजोरियों की निजी रिपोर्ट
+  [GitHub Security Advisories](https://github.com/eshanized/M31A/security/advisories)
+  के ज़रिए करें।
+
+## लाइसेंस
+
+M31A का रखरखाव **Eshan Roy** करते हैं और यह [MIT License](./LICENSE) के अंतर्गत
+जारी किया गया है।

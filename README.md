@@ -26,6 +26,12 @@
 </p>
 
 <p align="center">
+  <a href="./README.md">English</a> |
+  <a href="./README.hi.md">हिन्दी</a> |
+  <a href="./README.bn-BD.md">বাংলা (বাংলাদেশ)</a>
+</p>
+
+<p align="center">
   <a href="#quick-start">Quick Start</a> |
   <a href="#installation">Installation</a> |
   <a href="#key-features">Key Features</a> |
