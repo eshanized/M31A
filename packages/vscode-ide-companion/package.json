@@ -2,7 +2,7 @@
   "name": "vscode-ide-companion",
   "displayName": "M31A Companion",
   "description": "VS Code companion extension for M31A CLI providing workspace context and inline diff reviews.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "publisher": "m31a",
   "author": {
     "name": "Eshan Roy"
