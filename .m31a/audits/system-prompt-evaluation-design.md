@@ -163,4 +163,12 @@ Final Phase F report must include:
 - Security findings.
 - Regressions and fixes.
 - Remaining limitations.
-- Explicit `VERDICT: PASS` or `VERDICT: FAIL -- [reason]`.
+- Explicit `VERDICT: PASS`, `VERDICT: FAIL -- [reason]`, or
+  `VERDICT: INCONCLUSIVE -- [blocker]`.
+
+## 11. Phase F execution status
+
+- Baseline and upgraded snapshots were verified and built in isolated worktrees.
+- Live model execution was blocked by the unavailable NVIDIA API key.
+- Deterministic build, typecheck, and focused suite evidence was collected.
+- Live behavioral status is inconclusive, not passing or failing.

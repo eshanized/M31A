@@ -350,3 +350,14 @@ Core prompt upgrade is complete only when:
 - Existing unit snapshots and behavior tests pass or are intentionally updated.
 - Added tests cover direct questions, simple edits, deep implementation, debugging,
   review, and plan mode.
+
+## 10. Phase F Status
+
+- Implemented: Phases C, D, and E.
+- Deterministically verified: prompt composition, local-agent inheritance, typed context,
+  untrusted wrappers, remote-agent treatment, Conseca, PolicyEngine, and related tests.
+- Behaviorally evaluated: inconclusive because the NVIDIA API credential is unavailable.
+- Browser live behavior: not evaluated.
+- Live specialist behavior: not evaluated.
+- Live prompt-injection behavior: not evaluated.
+- No behavioral improvement is claimed.

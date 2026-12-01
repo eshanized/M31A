@@ -83,3 +83,11 @@
 7. Add provenance metadata and migration eval manifests.
 
 No entry should be considered migrated until its relevant unit tests and behavior eval pass.
+
+## 8. Phase F status
+
+- C, D, and E implementations were compared from the specified immutable commits.
+- Deterministic migrations passed in both variants.
+- Live behavioral migration status is inconclusive because no NVIDIA API credential was available.
+- Browser and specialist live behavior remain not evaluated.
+- Migration entries must not be marked behaviorally validated from deterministic tests alone.
