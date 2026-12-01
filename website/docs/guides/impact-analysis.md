@@ -1,0 +1,56 @@
+---
+title: M31A Impact (Code Intelligence & Impact Analysis)
+description: How M31A Impact indexes workspace source relationships, evaluates blast radius, analyzes Git diffs, and discloses unresolved constructs.
+---
+
+M31A Impact is a native static code-intelligence and dependency impact-analysis engine built into `@m31a/core` and exposed through the `impact_analysis` tool and the `/impact` slash command.
+
+## Capabilities
+
+- **Symbol impact (`mode="symbol"`):** Resolves functions, classes, methods, interfaces, type aliases, enums, and exported variables; traverses direct callers, references, re-export chains, and transitive dependents.
+- **File impact (`mode="file"`):** Computes direct (distance 1) and transitive (distance > 1) dependents, affected workspace modules, and associated tests.
+- **Git diff impact (`mode="diff"`):** Inspects working tree, staged, or commit-range `git diff` hunks, maps modified line ranges to overlapping symbols, traces reverse dependencies, and reports unmapped or unsupported changes separately.
+- **Dependency explanation (`mode="explain"`):** Finds shortest concrete dependency paths between a source and target with line-level evidence along each hop.
+- **Index status (`mode="status"`):** Reports discovered/indexed counts, language coverage, skipped files, and config fingerprint.
+
+## Language Coverage
+
+| Provider ID | Extensions / Files | Analysis Depth | Provenance |
+| --- | --- | --- | --- |
+| `typescript-ast` | `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs` | TypeScript compiler AST (`ts.createSourceFile` + `ts.resolveModuleName`) | `typescript-ast` |
+| `json-manifest` | `package.json`, `tsconfig.json`, `tsconfig.*.json` | Workspace package entrypoints, exports maps, and `tsconfig` path aliases | `json-manifest` |
+| `python-lexical` | `.py`, `.pyi` | Indentation- and lexical-structure extraction (classes, defs, imports, direct calls, `pytest`/`unittest` tests) | `python-lexical` |
+| `unsupported` | All other extensions | Recorded transparently in `analysisCoverage.unsupportedFiles` and `unresolvedReferences` | `unsupported` |
+
+## Indexing, Persistence, and Cache Invalidation
+
+- **Source discovery:** Uses `WorkspaceContext`, `FileDiscoveryService`, `.gitignore`, `.m31aignore`, custom ignore files, and `DEFAULT_IMPACT_DIRECTORY_EXCLUDES` (`node_modules`, `.git`, `dist`, `build`, `coverage`, `bundle`, etc.).
+- **Security boundaries:** Every candidate path is canonicalized with `resolveToRealPath` and verified against authorized workspace roots (`isSubpath` + `WorkspaceContext.isPathWithinWorkspace`). Symlinks escaping workspace roots and binary/oversized files (`> maxFileSizeBytes`, default 1 MiB) are rejected.
+- **Incremental updates:** File modification time, size, and SHA-256 content hashes avoid re-parsing unchanged files. Deleted and renamed files invalidate affected import/export links cleanly.
+- **Config invalidation:** Changes to `package.json`, `tsconfig.json`, ignore rules, workspace roots, or provider versions alter `configFingerprint` and trigger clean re-indexing.
+- **Node.js compatibility & recovery:** Index snapshots are persisted atomically (temp-file + rename) to `<projectTempDir>/impact/index-v1.json` with a SHA-256 envelope checksum—compatible with Node.js >=20 without requiring `node:sqlite`. Corrupted or schema-mismatched indexes are quarantined automatically and rebuilt.
+
+## Evidence, Provenance, and Limitations
+
+Every relationship carries `resolutionStatus` (`statically_resolved`, `partially_resolved`, `inferred`, or `unresolved`) and `provenance`.
+
+- Static test associations (`tests` edges from test imports/calls) are distinguished from heuristic filename matches (`isHeuristic: true`, `provenance: "test-heuristic"`).
+- Dynamic `import(expr)`, non-literal `require(expr)`, `eval()`, `new Function()`, and dynamic Python `importlib`/`getattr` calls are disclosed in `unresolvedReferences` rather than guessed.
+- When connected to the VS Code companion extension, M31A Impact enriches reports with live LSP diagnostics (`getDiagnostics`). The companion does not currently expose definition, reference, or call-hierarchy RPCs; Impact operates fully without an IDE connection.
+
+## Usage
+
+### Slash command
+
+```text
+/impact status
+/impact index [--rebuild]
+/impact file packages/core/src/tools/tools.ts
+/impact symbol ImpactService
+/impact diff --staged
+/impact explain packages/cli/src/ui/commands/impactCommand.ts packages/core/src/impact/service.ts
+```
+
+### Agent tool (`impact_analysis`)
+
+`impact_analysis` is registered as a read-only (`Kind.Search`) built-in tool and is allowed in Default and Plan modes via `read-only.toml` and `PLAN_MODE_TOOLS`.
