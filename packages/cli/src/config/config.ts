@@ -1210,6 +1210,7 @@ export async function loadCliConfig(
     plan: settings.general?.plan?.enabled ?? true,
     voiceMode: settings.experimental?.voiceMode,
     tracker: settings.experimental?.taskTracker,
+    useAgentTeams: settings.experimental?.agentTeams ?? false,
     directWebFetch: settings.experimental?.directWebFetch,
     planSettings: settings.general?.plan?.directory
       ? settings.general.plan
