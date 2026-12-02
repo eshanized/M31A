@@ -1,0 +1,61 @@
+name: Temporary formatting pass
+
+on:
+  push:
+    branches:
+      - fix/exa-web-search-direct-fetch
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: true
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+
+      - name: Install formatter dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Format changed sources and documentation
+        run: |
+          npx prettier --write \
+            packages/core/src/tools/exa-search.ts \
+            packages/core/src/tools/web-fetch.ts \
+            packages/core/src/tools/web-fetch.test.ts \
+            packages/core/src/tools/web-search.ts \
+            packages/core/src/tools/web-search.test.ts \
+            packages/core/src/utils/fetch.ts \
+            packages/core/src/utils/fetch.test.ts \
+            README.md \
+            ROADMAP.md
+
+      - name: Commit formatting
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add \
+            packages/core/src/tools/exa-search.ts \
+            packages/core/src/tools/web-fetch.ts \
+            packages/core/src/tools/web-fetch.test.ts \
+            packages/core/src/tools/web-search.ts \
+            packages/core/src/tools/web-search.test.ts \
+            packages/core/src/utils/fetch.ts \
+            packages/core/src/utils/fetch.test.ts \
+            README.md \
+            ROADMAP.md
+          if ! git diff --cached --quiet; then
+            git commit -m "style: format web retrieval changes"
+            git push
+          fi
