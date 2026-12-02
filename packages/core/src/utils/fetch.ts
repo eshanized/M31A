@@ -497,62 +497,219 @@ export async function fetchWithTimeout(
   timeout: number,
   options?: RequestInit,
 ): Promise<Response> {
-  if (await isPrivateIp(url)) {
-    throw new PrivateIpError(
-      `Access to blocked or private host ${url} is not allowed.`,
-    );
+  if (!Number.isFinite(timeout) || timeout <= 0) {
+    throw new RangeError('Fetch timeout must be a positive finite number.');
   }
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeout);
+  let timedOut = false;
+  let cleanedUp = false;
+  const timeoutId = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeout);
+  timeoutId.unref?.();
 
+  const onExternalAbort = () => {
+    controller.abort(options?.signal?.reason);
+  };
   if (options?.signal) {
     if (options.signal.aborted) {
-      controller.abort();
+      onExternalAbort();
     } else {
-      options.signal.addEventListener('abort', () => controller.abort(), {
-        once: true,
-      });
+      options.signal.addEventListener('abort', onExternalAbort, { once: true });
     }
   }
 
-  try {
-    const fetchOptions: RequestInit & { dispatcher?: undici.Dispatcher } = {
-      ...options,
-      signal: controller.signal,
-    };
+  const cleanup = () => {
+    if (cleanedUp) return;
+    cleanedUp = true;
+    clearTimeout(timeoutId);
+    options?.signal?.removeEventListener('abort', onExternalAbort);
+  };
 
-    if (!fetchOptions.dispatcher) {
-      fetchOptions.dispatcher = currentProxy
-        ? createSafeProxyAgent(currentProxy)
-        : defaultSafeAgent;
+  const makeAbortError = (error: unknown): Error => {
+    if (options?.signal?.aborted) {
+      const reason = options.signal.reason;
+      return reason instanceof Error ? reason : new Error('The operation was aborted');
+    }
+    if (timedOut) {
+      return new FetchError('Request timed out after ' + timeout + 'ms', 'ETIMEDOUT');
+    }
+    return error instanceof Error ? error : new Error(String(error));
+  };
+
+  const validateDestination = async (candidate: string): Promise<URL> => {
+    let parsed: URL;
+    try {
+      parsed = new URL(candidate);
+    } catch (error) {
+      throw new FetchError('Invalid fetch URL: ' + candidate, undefined, {
+        cause: error,
+      });
+    }
+    if (
+      !['http:', 'https:'].includes(parsed.protocol) ||
+      parsed.username ||
+      parsed.password
+    ) {
+      throw new PrivateIpError(
+        'Only credential-free HTTP and HTTPS URLs may be fetched.',
+      );
+    }
+    if (await isPrivateIp(parsed.href)) {
+      throw new PrivateIpError(
+        'Access to blocked or private host ' + parsed.href + ' is not allowed.',
+      );
+    }
+    if (controller.signal.aborted) {
+      throw makeAbortError(new Error('The operation was aborted'));
+    }
+    return parsed;
+  };
+
+  try {
+    if (controller.signal.aborted) {
+      throw makeAbortError(new Error('The operation was aborted'));
     }
 
-    const response = await fetch(url, fetchOptions);
-    return response;
-  } catch (error) {
-    if (isAbortError(error)) {
-      // If the caller's own signal was already aborted, this is a user-initiated
-      // cancellation (e.g. Ctrl+C), not an internal timeout. Re-throw as a plain
-      // AbortError so the retry layer does NOT treat it as a retryable ETIMEDOUT.
-      if (options?.signal?.aborted) {
-        // Rethrow the original abort reason or the caught error to preserve
-        // the stack trace and any custom abort reason (e.g. from Ctrl+C).
-        throw options.signal.reason ?? error;
+    let currentUrl = await validateDestination(url);
+    const originalOrigin = currentUrl.origin;
+    const method = (options?.method ?? 'GET').toUpperCase();
+    const canFollowRedirects = method === 'GET' || method === 'HEAD';
+    const shouldHandleRedirects =
+      options?.redirect === undefined || options.redirect === 'follow';
+    const maxRedirects = 5;
+    let redirectCount = 0;
+    let redirected = false;
+    let requestHeaders = new Headers(options?.headers);
+
+    while (true) {
+      const fetchOptions: RequestInit & { dispatcher?: undici.Dispatcher } = {
+        ...options,
+        headers: requestHeaders,
+        redirect: shouldHandleRedirects ? 'manual' : options?.redirect,
+        signal: controller.signal,
+      };
+
+      if (!fetchOptions.dispatcher) {
+        fetchOptions.dispatcher = currentProxy
+          ? createSafeProxyAgent(currentProxy)
+          : defaultSafeAgent;
       }
-      throw new FetchError(`Request timed out after ${timeout}ms`, 'ETIMEDOUT');
+
+      const response = await fetch(currentUrl.href, fetchOptions);
+      const isRedirect = [301, 302, 303, 307, 308].includes(response.status);
+      const location = response.headers.get('location');
+
+      if (
+        !shouldHandleRedirects ||
+        !canFollowRedirects ||
+        !isRedirect ||
+        !location
+      ) {
+        // Keep the timeout and external abort subscription alive while callers
+        // consume the body. The stream wrapper releases them on end, error or cancel.
+        if (!response.body) {
+          cleanup();
+          return response;
+        }
+
+        const reader = response.body.getReader();
+        const wrappedBody = new ReadableStream<Uint8Array>({
+          async pull(streamController) {
+            try {
+              const chunk = await reader.read();
+              if (chunk.done) {
+                streamController.close();
+                cleanup();
+                return;
+              }
+              streamController.enqueue(chunk.value);
+            } catch (error) {
+              streamController.error(makeAbortError(error));
+              cleanup();
+            }
+          },
+          async cancel(reason) {
+            try {
+              await reader.cancel(reason);
+            } finally {
+              cleanup();
+            }
+          },
+        });
+
+        const wrappedResponse = new Response(wrappedBody, {
+          status: response.status,
+          statusText: response.statusText,
+          headers: response.headers,
+        });
+        Object.defineProperty(wrappedResponse, 'url', {
+          configurable: true,
+          value: response.url || currentUrl.href,
+        });
+        Object.defineProperty(wrappedResponse, 'redirected', {
+          configurable: true,
+          value: redirected || currentUrl.origin !== originalOrigin,
+        });
+        return wrappedResponse;
+      }
+
+      if (redirectCount >= maxRedirects) {
+        await response.body?.cancel().catch(() => {});
+        throw new FetchError(
+          'Too many redirects while fetching ' + url,
+          'ERR_TOO_MANY_REDIRECTS',
+        );
+      }
+
+      let nextUrl: URL;
+      try {
+        nextUrl = new URL(location, currentUrl);
+      } catch (error) {
+        await response.body?.cancel().catch(() => {});
+        throw new FetchError(
+          'The server returned an invalid redirect location.',
+          'ERR_INVALID_REDIRECT',
+          { cause: error },
+        );
+      }
+
+      await response.body?.cancel().catch(() => {});
+      await validateDestination(nextUrl.href);
+
+      if (nextUrl.origin !== currentUrl.origin) {
+        requestHeaders = new Headers(requestHeaders);
+        requestHeaders.delete('authorization');
+        requestHeaders.delete('cookie');
+        requestHeaders.delete('proxy-authorization');
+      }
+
+      currentUrl = nextUrl;
+      redirected = true;
+      redirectCount++;
+    }
+  } catch (error) {
+    cleanup();
+    if (controller.signal.aborted) {
+      throw makeAbortError(error);
     }
     if (error instanceof PrivateIpError) {
       throw error;
     }
-    if (error && typeof error === 'object' && 'cause' in error) {
-      if (error.cause instanceof PrivateIpError) {
-        throw error.cause;
-      }
+    if (
+      error &&
+      typeof error === 'object' &&
+      'cause' in error &&
+      error.cause instanceof PrivateIpError
+    ) {
+      throw error.cause;
+    }
+    if (error instanceof FetchError) {
+      throw error;
     }
     throw new FetchError(getErrorMessage(error), undefined, { cause: error });
-  } finally {
-    clearTimeout(timeoutId);
   }
 }
 
