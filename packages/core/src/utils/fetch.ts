@@ -759,6 +759,10 @@ export async function fetchWithTimeout(
         redirectCount === 0 ? url : currentUrl.href,
         fetchOptions,
       );
+      if (controller.signal.aborted) {
+        await response.body?.cancel().catch(() => {});
+        throw makeAbortError(new Error('The operation was aborted'));
+      }
       activeResponse = response;
 
       const isRedirect = [301, 302, 303, 307, 308].includes(response.status);
@@ -781,6 +785,15 @@ export async function fetchWithTimeout(
           async pull(streamController) {
             try {
               const chunk = await activeReader!.read();
+              if (controller.signal.aborted) {
+                activeReader = undefined;
+                activeResponse = undefined;
+                streamController.error(
+                  makeAbortError(new Error('The operation was aborted')),
+                );
+                cleanup();
+                return;
+              }
               if (chunk.done) {
                 activeReader = undefined;
                 activeResponse = undefined;
