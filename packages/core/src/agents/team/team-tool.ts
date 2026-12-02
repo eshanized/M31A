@@ -219,7 +219,7 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
                 rolePrompt,
               ]
                 .filter(Boolean)
-                .join('\\n\\n'),
+                .join('\n\n'),
             },
           }
         : definition;
@@ -238,7 +238,7 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
           );
         }),
       );
-      return `${output.result}\\n\\nIsolated worktree: ${workspacePath}`;
+      return `${output.result}\n\nIsolated worktree: ${workspacePath}`;
     };
   }
 
