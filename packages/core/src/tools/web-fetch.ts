@@ -112,27 +112,41 @@ export function parsePrompt(text: string): {
   const errors: string[] = [];
 
   for (const token of tokens) {
-    if (!token) continue;
+    if (!token.includes('://')) continue;
 
-    // Heuristic to check if the url appears to contain URL-like chars.
-    if (token.includes('://')) {
-      try {
-        // Validate with new URL()
-        const url = new URL(token);
-
-        // Allowlist protocols
-        if (['http:', 'https:'].includes(url.protocol)) {
-          validUrls.push(url.href);
-        } else {
-          errors.push(
-            `Unsupported protocol in URL: "${token}". Only http and https are supported.`,
-          );
-        }
-      } catch {
-        // new URL() threw, so it's malformed according to WHATWG standard
-        errors.push(`Malformed URL detected: "${token}".`);
-      }
+    // Strip common surrounding prose punctuation without changing punctuation
+    // embedded in the URL itself.
+    let candidate = token.replace(/^[([{]+/, '');
+    candidate = candidate.replace(/[.,;!?]+$/, '');
+    while (/[)\]}]$/.test(candidate)) {
+      candidate = candidate.slice(0, -1);
     }
+
+    try {
+      const url = new URL(candidate);
+      if (!['http:', 'https:'].includes(url.protocol)) {
+        errors.push(
+          'Unsupported protocol in URL: "' +
+            token +
+            '". Only http and https are supported.',
+        );
+        continue;
+      }
+      if (url.username || url.password) {
+        errors.push('URLs containing embedded credentials are not allowed: "' + token + '".');
+        continue;
+      }
+      if (!validUrls.includes(url.href)) {
+        validUrls.push(url.href);
+      }
+    } catch {
+      errors.push('Malformed URL detected: "' + token + '".');
+    }
+  }
+
+  if (validUrls.length > 20) {
+    errors.push('A maximum of 20 URLs can be fetched in one request.');
+    return { validUrls: validUrls.slice(0, 20), errors };
   }
 
   return { validUrls, errors };
@@ -153,35 +167,6 @@ export function convertGithubUrlToRaw(urlStr: string): string {
     // Ignore invalid URLs
   }
   return urlStr;
-}
-
-// Interfaces for grounding metadata (similar to web-search.ts)
-interface GroundingChunkWeb {
-  uri?: string;
-  title?: string;
-}
-
-interface GroundingChunkItem {
-  web?: GroundingChunkWeb;
-}
-
-function isGroundingChunkItem(item: unknown): item is GroundingChunkItem {
-  return typeof item === 'object' && item !== null;
-}
-
-interface GroundingSupportSegment {
-  startIndex: number;
-  endIndex: number;
-  text?: string;
-}
-
-interface GroundingSupportItem {
-  segment?: GroundingSupportSegment;
-  groundingChunkIndices?: number[];
-}
-
-function isGroundingSupportItem(item: unknown): item is GroundingSupportItem {
-  return typeof item === 'object' && item !== null;
 }
 
 /**
@@ -268,6 +253,13 @@ class WebFetchToolInvocation extends BaseToolInvocation<
   private async isBlockedHost(urlStr: string): Promise<boolean> {
     try {
       const url = new URL(urlStr);
+      if (
+        !['http:', 'https:'].includes(url.protocol) ||
+        url.username ||
+        url.password
+      ) {
+        return true;
+      }
       const hostname = url.hostname.toLowerCase();
       if (
         hostname === 'localhost' ||
@@ -397,6 +389,9 @@ class WebFetchToolInvocation extends BaseToolInvocation<
         const content = await this.executeFallbackForUrl(url, signal);
         successes.push({ url, content });
       } catch (e) {
+        if (signal.aborted) {
+          throw signal.reason ?? e;
+        }
         errors.push({ url, message: getErrorMessage(e) });
       }
     }
@@ -464,7 +459,7 @@ class WebFetchToolInvocation extends BaseToolInvocation<
 ${sanitizeXml(this.params.prompt ?? '')}
 </user_instructions>
 
-I was unable to access the URL(s) directly using the primary fetch tool. Instead, I have fetched the raw content of the page(s). Please use the following content to answer the request. Do not attempt to access the URL(s) again.
+The following page content was retrieved directly over HTTP. Use only this retrieved content to answer the request. Do not claim that a page was retrieved unless its content is included below.
 
 <content>
 ${aggregatedContent}
@@ -494,7 +489,7 @@ ${aggregatedContent}
 
       return {
         llmContent: wrapUntrusted(resultText),
-        returnDisplay: `Content for ${urls.length} URL(s) processed using fallback fetch.`,
+        returnDisplay: `Retrieved content from ${urls.length} URL(s) over HTTP and processed it.`,
       };
     } catch (e) {
       const errorMessage = `Error during fallback processing: ${getErrorMessage(e)}`;
@@ -770,18 +765,20 @@ Response: ${rawResponseText}`;
     if (this.context.config.getDirectWebFetch()) {
       return this.executeExperimental(signal);
     }
-    const userPrompt = this.params.prompt!;
-    const { validUrls } = parsePrompt(userPrompt);
 
+    const userPrompt = this.params.prompt!;
+    const { validUrls, errors: parseErrors } = parsePrompt(userPrompt);
     const { toFetch, skipped } = await this.filterAndValidateUrls(validUrls);
 
-    // If everything was skipped, fail early
-    if (toFetch.length === 0 && skipped.length > 0) {
-      const errorMessage = `All requested URLs were skipped: ${skipped.join(', ')}`;
-      debugLogger.error(`[WebFetchTool] ${errorMessage}`);
+    if (toFetch.length === 0) {
+      const reasons = [...skipped, ...parseErrors];
+      const errorMessage =
+        reasons.length > 0
+          ? 'No approved public URLs could be fetched: ' + reasons.join('; ')
+          : 'No valid URLs were provided for web fetch.';
       return {
-        llmContent: `Error: ${errorMessage}`,
-        returnDisplay: `Error: ${errorMessage}`,
+        llmContent: 'Error: ' + errorMessage,
+        returnDisplay: 'No URLs available to fetch.',
         error: {
           message: errorMessage,
           type: ToolErrorType.WEB_FETCH_PROCESSING_ERROR,
@@ -789,105 +786,30 @@ Response: ${rawResponseText}`;
       };
     }
 
-    try {
-      const m31aClient = this.context.m31aClient;
-      const sanitizedPrompt = `Follow the user's instructions to process the authorized URLs.
-
-<user_instructions>
-${sanitizeXml(userPrompt)}
-</user_instructions>
-
-<authorized_urls>
-${toFetch.join('\n')}
-</authorized_urls>
-`;
-      const response = await m31aClient.generateContent(
-        { model: 'web-fetch' },
-        [{ role: 'user', parts: [{ text: sanitizedPrompt }] }],
-        signal,
-        LlmRole.UTILITY_TOOL,
-      );
-
-      debugLogger.debug(
-        `[WebFetchTool] Full response for prompt "${userPrompt.substring(
-          0,
-          50,
-        )}...":`,
-        JSON.stringify(response, null, 2),
-      );
-
-      let responseText = getResponseText(response) || '';
-      const groundingMetadata = response.candidates?.[0]?.groundingMetadata;
-
-      // Simple primary success check: we need some text or grounding data
-      if (!responseText.trim() && !groundingMetadata?.groundingChunks?.length) {
-        throw new Error('Primary fetch returned no content');
-      }
-
-      // 1. Apply Grounding Supports (Citations)
-      const groundingSupports = groundingMetadata?.groundingSupports?.filter(
-        isGroundingSupportItem,
-      );
-      if (groundingSupports && groundingSupports.length > 0) {
-        const insertions: Array<{ index: number; marker: string }> = [];
-        groundingSupports.forEach((support) => {
-          if (support.segment && support.groundingChunkIndices) {
-            const citationMarker = support.groundingChunkIndices
-              .map((chunkIndex: number) => `[${chunkIndex + 1}]`)
-              .join('');
-            insertions.push({
-              index: support.segment.endIndex,
-              marker: citationMarker,
-            });
-          }
-        });
-
-        insertions.sort((a, b) => b.index - a.index);
-        const responseChars = responseText.split('');
-        insertions.forEach((insertion) => {
-          responseChars.splice(insertion.index, 0, insertion.marker);
-        });
-        responseText = responseChars.join('');
-      }
-
-      // 2. Append Source List
-      const sources =
-        groundingMetadata?.groundingChunks?.filter(isGroundingChunkItem);
-      if (sources && sources.length > 0) {
-        const sourceListFormatted: string[] = [];
-        sources.forEach((source, index) => {
-          const title = source.web?.title || 'Untitled';
-          const uri = source.web?.uri || 'Unknown URI';
-          sourceListFormatted.push(`[${index + 1}] ${title} (${uri})`);
-        });
-        responseText += `\n\nSources:\n${sourceListFormatted.join('\n')}`;
-      }
-
-      // 3. Prepend Warnings for skipped URLs
-      if (skipped.length > 0) {
-        responseText = `[Warning] The following URLs were skipped:\n${skipped.join('\n')}\n\n${responseText}`;
-      }
-
-      debugLogger.debug(
-        `[WebFetchTool] Formatted tool response for prompt "${userPrompt}":\n\n`,
-        responseText,
-      );
-
-      return {
-        llmContent: wrapUntrusted(responseText),
-        returnDisplay: `Content processed from prompt.`,
-      };
-    } catch (error: unknown) {
-      debugLogger.warn(
-        `[WebFetchTool] Primary fetch failed, falling back: ${getErrorMessage(error)}`,
-      );
-      logWebFetchFallbackAttempt(
-        this.context.config,
-        new WebFetchFallbackAttemptEvent('primary_failed'),
-      );
-      // Simple All-or-Nothing Fallback
-      return this.executeFallback(toFetch, signal);
+    // Always retrieve page content over HTTP before invoking an LLM. Provider
+    // URL-context support is optional and must never be treated as evidence.
+    const result = await this.executeFallback(toFetch, signal);
+    if (result.error) {
+      return result;
     }
+
+    const warnings = [...skipped, ...parseErrors];
+    if (warnings.length === 0) {
+      return result;
+    }
+
+    const warningText =
+      '[Warning] Some requested URLs were not fetched:\n' +
+      warnings.join('\n') +
+      '\n\n';
+    return {
+      ...result,
+      llmContent:
+        warningText +
+        (typeof result.llmContent === 'string'
+          ? result.llmContent
+          : '[Retrieved content is available in the tool result.]'),
+    };
   }
 }
 
@@ -924,7 +846,13 @@ export class WebFetchTool extends BaseDeclarativeTool<
         return "The 'url' parameter is required.";
       }
       try {
-        new URL(params.url);
+        const url = new URL(params.url);
+        if (!['http:', 'https:'].includes(url.protocol)) {
+          return 'Only http and https URLs are supported.';
+        }
+        if (url.username || url.password) {
+          return 'URLs containing embedded credentials are not allowed.';
+        }
       } catch {
         return `Invalid URL: "${params.url}"`;
       }
