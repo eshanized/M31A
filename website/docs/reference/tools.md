@@ -45,6 +45,7 @@ Tool names below come from
 | `complete_task` | Mark a delegated task complete. | No |
 | `ask_user` | Ask a clarifying question. | Yes |
 | `invoke_agent` | Invoke a subagent. | No |
+| `agent_team` | Coordinate durable teammates, tasks, file ownership and isolated worktrees (when `experimental.agentTeams` is enabled). | No |
 
 ## Task tracker tools
 
