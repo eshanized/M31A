@@ -555,7 +555,8 @@ export class TeamService {
       const task = this.requireTask(input.taskId);
       if (task.status !== 'in_progress' || task.assignee !== input.agentId) {
         throw new Error(
-          `Task "${input.taskId}" must be claimed by "${input.agentId}" before starting a run`,
+          `Task "${input.taskId}" must be claimed by ` +
+            `"${input.agentId}" before starting a run`,
         );
       }
       this.assertOwnershipAvailable(task.ownedPaths, input.taskId);
@@ -841,7 +842,8 @@ export class TeamService {
           if (pathsOverlap(requested, claimed)) {
             throw new Error(
               `File ownership conflict: "${requested}" overlaps "${claimed}" ` +
-                `owned by active task "${task.id}". Add a dependency or assign non-overlapping paths.`,
+                `owned by active task "${task.id}". ` +
+                  'Add a dependency or assign non-overlapping paths.',
             );
           }
         }
