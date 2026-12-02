@@ -153,7 +153,7 @@ describe('parsePrompt', () => {
 
     expect(errors).toHaveLength(0);
     expect(validUrls).toHaveLength(2);
-    expect(validUrls[0]).toBe('https://example.com/');
+    expect(validUrls[0]).toBe('https://example.com.');
     expect(validUrls[1]).toBe('http://google.com/');
   });
 
@@ -201,7 +201,34 @@ describe('parsePrompt', () => {
   it('should handle URLs wrapped in parentheses and trailing punctuation', () => {
     const { validUrls, errors } = parsePrompt('Read (https://example.com).');
     expect(errors).toHaveLength(0);
-    expect(validUrls).toEqual(['https://example.com/']);
+    expect(validUrls).toEqual(['https://example.com']);
+  });
+
+  it('preserves nested parentheses, encoded query values, fragments, and terminal URL characters', () => {
+    const nested =
+      'https://en.wikipedia.org/wiki/Node_(computer_science_(software))';
+    const complex =
+      'https://example.com/search?q=%28node%29&next=https%3A%2F%2Fexample.com%2Fa%2Fb#section!';
+    const terminalBang = 'https://example.com/path!';
+    const terminalQuestion = 'https://example.com/path?';
+
+    const { validUrls, errors } = parsePrompt(
+      nested +
+        ' ' +
+        complex +
+        ' ' +
+        terminalBang +
+        ' ' +
+        terminalQuestion,
+    );
+
+    expect(errors).toHaveLength(0);
+    expect(validUrls).toEqual([
+      nested,
+      complex,
+      terminalBang,
+      terminalQuestion,
+    ]);
   });
 
   it('should handle prompts with no URLs', () => {
@@ -217,7 +244,7 @@ describe('parsePrompt', () => {
     const { validUrls, errors } = parsePrompt(prompt);
 
     expect(validUrls).toHaveLength(1);
-    expect(validUrls[0]).toBe('https://google.com/');
+    expect(validUrls[0]).toBe('https://google.com');
     expect(errors).toHaveLength(1);
     expect(errors[0]).toContain('ftp://bad.com');
   });
@@ -505,10 +532,11 @@ describe('WebFetchTool', () => {
         ],
       });
 
+      vi.mocked(fetchUtils.fetchWithTimeout).mockClear();
       const result = await new WebFetchTool(mockConfig, bus)
         .build({
           prompt:
-            'Read https://limited-direct-fetch.example and https://private-direct-fetch.example and https://healthy-direct-fetch.example',
+            'Read https://limited-direct-fetch.example and https://private-direct-fetch.example and http://localhost and https://healthy-direct-fetch.example',
         })
         .execute({ abortSignal: new AbortController().signal });
 
@@ -516,9 +544,80 @@ describe('WebFetchTool', () => {
       expect(result.llmContent).toContain('Healthy page summary.');
       expect(result.llmContent).toContain('Rate limit exceeded');
       expect(result.llmContent).toContain('Blocked Host');
+      expect(fetchUtils.fetchWithTimeout).toHaveBeenCalledTimes(1);
+      expect(
+        vi.mocked(fetchUtils.fetchWithTimeout).mock.calls[0]?.[0],
+      ).toBe('https://healthy-direct-fetch.example/');
       expect(logWebFetchFallbackAttempt).toHaveBeenCalledWith(
         mockConfig,
         expect.objectContaining({ reason: 'private_ip_skipped' }),
+      );
+    });
+
+    it('keeps source numbers stable when a fetch fails and deduplicates exact URLs', async () => {
+      const firstUrl = 'https://first-source.example/page';
+      const failedUrl = 'https://failed-source.example/page';
+      const lastUrl = 'https://last-source.example/page';
+      vi.mocked(fetchUtils.fetchWithTimeout).mockImplementation(
+        async (actualUrl) => {
+          if (actualUrl === firstUrl) {
+            return new Response('first source body', {
+              headers: { 'content-type': 'text/plain' },
+            });
+          }
+          if (actualUrl === failedUrl) {
+            throw new Error('source unavailable');
+          }
+          if (actualUrl === lastUrl) {
+            return new Response('last source body', {
+              headers: { 'content-type': 'text/plain' },
+            });
+          }
+          throw new Error('Unexpected URL fetched: ' + actualUrl);
+        },
+      );
+      mockGenerateContent.mockResolvedValueOnce({
+        candidates: [
+          { content: { parts: [{ text: 'Summary with citations [1] and [2].' }] } },
+        ],
+      });
+
+      const result = await new WebFetchTool(mockConfig, bus)
+        .build({
+          prompt:
+            'Compare ' +
+            firstUrl +
+            ' and ' +
+            firstUrl +
+            ' and ' +
+            failedUrl +
+            ' and ' +
+            lastUrl,
+        })
+        .execute({ abortSignal: new AbortController().signal });
+
+      expect(result.error).toBeUndefined();
+      expect(fetchUtils.fetchWithTimeout).toHaveBeenCalledTimes(3);
+      const summaryRequest = JSON.stringify(
+        mockGenerateContent.mock.calls[0]?.[1],
+      );
+      expect(summaryRequest).toContain(
+        '<source id="1" url="https://first-source.example/page">',
+      );
+      expect(summaryRequest).toContain(
+        '<source id="2" url="https://last-source.example/page">',
+      );
+      expect(summaryRequest).not.toContain(
+        '<source id="2" url="https://failed-source.example/page">',
+      );
+      expect(result.llmContent).toContain(
+        '[1] https://first-source.example/page',
+      );
+      expect(result.llmContent).toContain(
+        '[2] https://last-source.example/page',
+      );
+      expect(result.llmContent).not.toContain(
+        '[2] https://failed-source.example/page',
       );
     });
 
@@ -551,11 +650,8 @@ describe('WebFetchTool', () => {
         headers: new Headers({ 'content-type': 'text/html; charset=utf-8' }),
         text: () => Promise.resolve(html),
       });
-      mockGenerateContent.mockImplementationOnce(async (_config, request) => {
-        expect(request[0].parts[0].text).toContain('Converted: ' + html);
-        return {
-          candidates: [{ content: { parts: [{ text: 'HTML summary.' }] } }],
-        };
+      mockGenerateContent.mockResolvedValueOnce({
+        candidates: [{ content: { parts: [{ text: 'HTML summary.' }] } }],
       });
 
       const result = await new WebFetchTool(mockConfig, bus)
@@ -573,6 +669,9 @@ describe('WebFetchTool', () => {
         }),
       );
       expect(result.llmContent).toContain('HTML summary.');
+      expect(JSON.stringify(mockGenerateContent.mock.calls[0]?.[1])).toContain(
+        'Converted: ' + html,
+      );
     });
 
     it('does not decode binary PDF payloads as webpage text', async () => {
@@ -593,6 +692,33 @@ describe('WebFetchTool', () => {
       expect(mockGenerateContent).not.toHaveBeenCalled();
     });
 
+    it('rejects unknown response types before decoding a binary body', async () => {
+      const read = vi.fn(async () => ({
+        done: false,
+        value: new TextEncoder().encode('\\x00\\x01\\x02binary'),
+      }));
+      const cancel = vi.fn(async () => {});
+      mockFetch('https://unknown-binary.example/', {
+        status: 200,
+        body: {
+          getReader: () => ({
+            read,
+            cancel,
+            releaseLock: () => {},
+          }),
+        } as unknown as ReadableStream,
+      });
+
+      const result = await new WebFetchTool(mockConfig, bus)
+        .build({ prompt: 'Read https://unknown-binary.example' })
+        .execute({ abortSignal: new AbortController().signal });
+
+      expect(result.error?.type).toBe(ToolErrorType.WEB_FETCH_FALLBACK_FAILED);
+      expect(result.llmContent).toContain('Unsupported or missing response content type');
+      expect(read).not.toHaveBeenCalled();
+      expect(mockGenerateContent).not.toHaveBeenCalled();
+    });
+
     it('passes JSON content to summarization without HTML conversion', async () => {
       const json = '{"version":"1.2.3","stable":true}';
       mockFetch('https://json-direct-fetch.example/', {
@@ -600,11 +726,8 @@ describe('WebFetchTool', () => {
         headers: new Headers({ 'content-type': 'application/json' }),
         text: () => Promise.resolve(json),
       });
-      mockGenerateContent.mockImplementationOnce(async (_config, request) => {
-        expect(request[0].parts[0].text).toContain(json);
-        return {
-          candidates: [{ content: { parts: [{ text: 'JSON summary.' }] } }],
-        };
+      mockGenerateContent.mockResolvedValueOnce({
+        candidates: [{ content: { parts: [{ text: 'JSON summary.' }] } }],
       });
 
       const result = await new WebFetchTool(mockConfig, bus)
@@ -612,6 +735,9 @@ describe('WebFetchTool', () => {
         .execute({ abortSignal: new AbortController().signal });
 
       expect(result.llmContent).toContain('JSON summary.');
+      expect(JSON.stringify(mockGenerateContent.mock.calls[0]?.[1])).toContain(
+        json,
+      );
       expect(convert).not.toHaveBeenCalled();
     });
   });
