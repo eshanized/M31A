@@ -93,6 +93,16 @@ const sidebar = [
   {text: 'Troubleshooting', link: '/docs/guides/troubleshooting'},
 ];
 
+const sidebarHi = sidebar.map(g => ({
+  ...g,
+  items: g.items.map(i => ({...i, link: `/hi/docs/${i.link.replace(/^\/docs\//, '')}`}))
+}));
+
+const sidebarBn = sidebar.map(g => ({
+  ...g,
+  items: g.items.map(i => ({...i, link: `/bn/docs/${i.link.replace(/^\/docs\//, '')}`}))
+}));
+
 export default defineConfig({
   title: 'M31A Docs',
   description:
@@ -103,6 +113,134 @@ export default defineConfig({
   appearance: 'dark',
   lastUpdated: true,
   srcExclude: ['README.md', '**/README.md'],
+
+  locales: {
+    root: {
+      label: 'English',
+      lang: 'en-US',
+      title: 'M31A Docs',
+      description: 'Documentation for M31A, the open-source agentic coding terminal powered by NVIDIA NIM.',
+      themeConfig: {
+        nav: [
+          {text: 'Docs', link: '/docs/', activeMatch: '^/docs/'},
+          {
+            text: 'Learn',
+            items: [
+              {text: 'Concepts', link: '/docs/concepts/'},
+              {text: 'Tutorials', link: '/docs/tutorials/'},
+              {text: 'Architecture', link: '/docs/reference/architecture'},
+            ],
+          },
+          {text: 'Reference', link: '/docs/reference/cli'},
+          {text: 'Help', link: '/docs/guides/troubleshooting'},
+          {text: 'Releases', link: '/docs/reference/releases'},
+          {text: 'GitHub', link: repo},
+        ],
+        sidebar,
+        editLink: {
+          pattern: `${repo}/edit/master/website/:path`,
+          text: 'Edit this page on GitHub',
+        },
+        lastUpdatedText: 'Last updated',
+        footer: {
+          message: 'Built with VitePress. Powered by NVIDIA NIM.',
+          copyright: 'Copyright © 2026 Eshan Roy · MIT License',
+          links: [
+            {text: 'npm', link: 'https://www.npmjs.com/package/m31a'},
+            {text: 'Issues', link: `${repo}/issues`},
+            {text: 'License', link: `${repo}/blob/master/LICENSE`},
+          ],
+        },
+        socialLinks: [{icon: 'github', link: repo}],
+        outline: {level: [2, 3], label: 'On this page'},
+        docFooter: {prev: 'Previous', next: 'Next'},
+      },
+    },
+    hi: {
+      label: 'हिन्दी',
+      lang: 'hi-IN',
+      title: 'M31A दस्तावेज़',
+      description: 'NVIDIA NIM द्वारा संचालित ओपन-सोर्स एजेंटिक कोडिंग टर्मिनल M31A का दस्तावेज़।',
+      link: '/hi/',
+      themeConfig: {
+        nav: [
+          {text: 'दस्तावेज़', link: '/hi/docs/', activeMatch: '^/hi/docs/'},
+          {
+            text: 'सीखें',
+            items: [
+              {text: 'अवधारणाएं', link: '/hi/docs/concepts/'},
+              {text: 'ट्यूटोरियल', link: '/hi/docs/tutorials/'},
+              {text: 'आर्किटेक्चर', link: '/hi/docs/reference/architecture'},
+            ],
+          },
+          {text: 'संदर्भ', link: '/hi/docs/reference/cli'},
+          {text: 'सहायता', link: '/hi/docs/guides/troubleshooting'},
+          {text: 'रिलीज़', link: '/hi/docs/reference/releases'},
+          {text: 'GitHub', link: repo},
+        ],
+        sidebar: sidebarHi,
+        editLink: {
+          pattern: `${repo}/edit/master/website/:path`,
+          text: 'GitHub पर इस पृष्ठ को संपादित करें',
+        },
+        lastUpdatedText: 'अंतिम अद्यतन',
+        footer: {
+          message: 'VitePress के साथ निर्मित। NVIDIA NIM द्वारा संचालित।',
+          copyright: 'कॉपीराइट © 2026 एशान रॉय · MIT लाइसेंस',
+          links: [
+            {text: 'npm', link: 'https://www.npmjs.com/package/m31a'},
+            {text: 'समस्याएं', link: `${repo}/issues`},
+            {text: 'लाइसेंस', link: `${repo}/blob/master/LICENSE`},
+          ],
+        },
+        socialLinks: [{icon: 'github', link: repo}],
+        outline: {level: [2, 3], label: 'इस पृष्ठ पर'},
+        docFooter: {prev: 'पिछला', next: 'अगला'},
+      },
+    },
+    bn: {
+      label: 'বাংলা',
+      lang: 'bn-BD',
+      title: 'M31A ডকুমেন্টেশন',
+      description: 'NVIDIA NIM দ্বারা চালিত ওপেন-সোর্স এজেন্টিক কোডিং টার্মিনাল M31A-এর ডকুমেন্টেশন।',
+      link: '/bn/',
+      themeConfig: {
+        nav: [
+          {text: 'ডকুমেন্টেশন', link: '/bn/docs/', activeMatch: '^/bn/docs/'},
+          {
+            text: 'শিখুন',
+            items: [
+              {text: 'কনসেপ্ট', link: '/bn/docs/concepts/'},
+              {text: 'টিউটোরিয়াল', link: '/bn/docs/tutorials/'},
+              {text: 'আর্কিটেকচার', link: '/bn/docs/reference/architecture'},
+            ],
+          },
+          {text: 'রেফারেন্স', link: '/bn/docs/reference/cli'},
+          {text: 'সহায়তা', link: '/bn/docs/guides/troubleshooting'},
+          {text: 'রিলিজ', link: '/bn/docs/reference/releases'},
+          {text: 'GitHub', link: repo},
+        ],
+        sidebar: sidebarBn,
+        editLink: {
+          pattern: `${repo}/edit/master/website/:path`,
+          text: 'GitHub-এ এই পৃষ্ঠাটি সম্পাদনা করুন',
+        },
+        lastUpdatedText: 'শেষ আপডেট',
+        footer: {
+          message: 'VitePress দিয়ে তৈরি। NVIDIA NIM দ্বারা চালিত।',
+          copyright: 'কপিরাইট © ২০২৬ এশান রায় · MIT লাইসেন্স',
+          links: [
+            {text: 'npm', link: 'https://www.npmjs.com/package/m31a'},
+            {text: 'সমস্যা', link: `${repo}/issues`},
+            {text: 'লাইসেন্স', link: `${repo}/blob/master/LICENSE`},
+          ],
+        },
+        socialLinks: [{icon: 'github', link: repo}],
+        outline: {level: [2, 3], label: 'এই পৃষ্ঠায়'},
+        docFooter: {prev: 'পূর্বের', next: 'পরবর্তী'},
+      },
+    },
+  },
 
   head: [
     ['link', {rel: 'icon', href: '/M31A/img/favicon.svg'}],
