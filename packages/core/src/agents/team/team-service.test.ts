@@ -65,46 +65,46 @@ describe('durable team: task dependencies', () => {
   it(
     'rejects overlapping active file ownership and releases paths on completion',
     () => {
-    const team = createTeam({ teamName: 'file-ownership' });
-    team.spawnTeammate({ id: 'alice' });
-    team.spawnTeammate({ id: 'bob' });
+      const team = createTeam({ teamName: 'file-ownership' });
+      team.spawnTeammate({ id: 'alice' });
+      team.spawnTeammate({ id: 'bob' });
 
-    const first = team.addTask({
-      title: 'implement module',
-      description: 'Own the module tree',
-      createdBy: 'lead',
-      assignee: 'alice',
-      ownedPaths: ['src/module'],
-    });
-    expect(first.ownedPaths).toEqual(['src/module']);
+      const first = team.addTask({
+        title: 'implement module',
+        description: 'Own the module tree',
+        createdBy: 'lead',
+        assignee: 'alice',
+        ownedPaths: ['src/module'],
+      });
+      expect(first.ownedPaths).toEqual(['src/module']);
 
-    expect(() =>
-      team.addTask({
-        title: 'edit child',
-        description: 'Conflicting ownership',
+      expect(() =>
+        team.addTask({
+          title: 'edit child',
+          description: 'Conflicting ownership',
+          createdBy: 'lead',
+          assignee: 'bob',
+          ownedPaths: ['src/module/index.ts'],
+        }),
+      ).toThrow(/File ownership conflict/);
+
+      expect(() =>
+        team.addTask({
+          title: 'escape workspace',
+          description: 'Invalid ownership path',
+          createdBy: 'lead',
+          ownedPaths: ['../outside.ts'],
+        }),
+      ).toThrow(/escapes the workspace/);
+
+      team.completeTask(first.id, 'alice', 'module complete');
+      const followUp = team.addTask({
+        title: 'edit child after completion',
+        description: 'Ownership is released',
         createdBy: 'lead',
         assignee: 'bob',
         ownedPaths: ['src/module/index.ts'],
-      }),
-    ).toThrow(/File ownership conflict/);
-
-    expect(() =>
-      team.addTask({
-        title: 'escape workspace',
-        description: 'Invalid ownership path',
-        createdBy: 'lead',
-        ownedPaths: ['../outside.ts'],
-      }),
-    ).toThrow(/escapes the workspace/);
-
-    team.completeTask(first.id, 'alice', 'module complete');
-    const followUp = team.addTask({
-      title: 'edit child after completion',
-      description: 'Ownership is released',
-      createdBy: 'lead',
-      assignee: 'bob',
-      ownedPaths: ['src/module/index.ts'],
-    });
+      });
       expect(followUp.status).toBe('in_progress');
     },
   );
