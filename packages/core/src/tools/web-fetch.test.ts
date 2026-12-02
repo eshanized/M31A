@@ -166,14 +166,14 @@ describe('parsePrompt', () => {
 
     expect(errors).toHaveLength(0);
     expect(validUrls).toHaveLength(1);
-    expect(validUrls[0]).toBe('https://example.com./');
+    expect(validUrls[0]).toBe('https://example.com/');
   });
 
   it.each([
     {
-      name: 'URLs wrapped in punctuation',
-      prompt: 'Read (https://example.com)',
-      expectedErrorContent: ['Malformed URL detected', '(https://example.com)'],
+      name: 'unsupported protocol (ftp://)',
+      prompt: 'ftp://example.com/file.txt',
+      expectedErrorContent: ['Unsupported protocol', 'ftp://example.com/file.txt'],
     },
     {
       name: 'unsupported protocols (httpshttps://)',
@@ -203,6 +203,12 @@ describe('parsePrompt', () => {
     });
   });
 
+  it('should handle URLs wrapped in parentheses and trailing punctuation', () => {
+    const { validUrls, errors } = parsePrompt('Read (https://example.com).');
+    expect(errors).toHaveLength(0);
+    expect(validUrls).toEqual(['https://example.com/']);
+  });
+
   it('should handle prompts with no URLs', () => {
     const prompt = 'hello world';
     const { validUrls, errors } = parsePrompt(prompt);
@@ -216,7 +222,7 @@ describe('parsePrompt', () => {
     const { validUrls, errors } = parsePrompt(prompt);
 
     expect(validUrls).toHaveLength(1);
-    expect(validUrls[0]).toBe('https://google.com,/');
+    expect(validUrls[0]).toBe('https://google.com/');
     expect(errors).toHaveLength(1);
     expect(errors[0]).toContain('ftp://bad.com');
   });
@@ -369,304 +375,226 @@ describe('WebFetchTool', () => {
   });
 
   describe('execute', () => {
-    it('should return WEB_FETCH_PROCESSING_ERROR on rate limit exceeded', async () => {
-      vi.spyOn(fetchUtils, 'isPrivateIp').mockResolvedValue(false);
-      mockGenerateContent.mockResolvedValue({
-        candidates: [{ content: { parts: [{ text: 'response' }] } }],
+    beforeEach(() => {
+      vi.mocked(fetchUtils.isPrivateIp).mockResolvedValue(false);
+    });
+
+    it('retrieves real HTTP content before asking the model to summarize it', async () => {
+      const pageText = 'This content came from the actual HTTP response.';
+      mockFetch('https://source-backed.example/', {
+        status: 200,
+        headers: new Headers({ 'content-type': 'text/plain' }),
+        text: () => Promise.resolve(pageText),
       });
-      const tool = new WebFetchTool(mockConfig, bus);
-      const params = { prompt: 'fetch https://ratelimit.example.com' };
-      const invocation = tool.build(params);
+      mockGenerateContent.mockImplementationOnce(async (_config, request) => {
+        expect(request[0].parts[0].text).toContain(pageText);
+        return {
+          candidates: [
+            { content: { parts: [{ text: 'Summary based on retrieved page.' }] } },
+          ],
+        };
+      });
 
-      // Execute 10 times to hit the limit
-      for (let i = 0; i < 10; i++) {
-        await invocation.execute({ abortSignal: new AbortController().signal });
-      }
-
-      // The 11th time should fail due to rate limit
+      const invocation = new WebFetchTool(mockConfig, bus).build({
+        prompt: 'Summarize https://source-backed.example',
+      });
       const result = await invocation.execute({
         abortSignal: new AbortController().signal,
       });
-      expect(result.error?.type).toBe(ToolErrorType.WEB_FETCH_PROCESSING_ERROR);
-      expect(result.error?.message).toContain(
-        'All requested URLs were skipped',
+
+      expect(fetchUtils.fetchWithTimeout).toHaveBeenCalledWith(
+        'https://source-backed.example/',
+        expect.any(Number),
+        expect.objectContaining({
+          headers: expect.objectContaining({
+            'User-Agent': expect.stringContaining('M31A'),
+          }),
+        }),
       );
+      expect(
+        fetchUtils.fetchWithTimeout.mock.invocationCallOrder[0],
+      ).toBeLessThan(mockGenerateContent.mock.invocationCallOrder[0]);
+      expect(result.error).toBeUndefined();
+      expect(result.llmContent).toContain('Summary based on retrieved page.');
+      expect(result.returnDisplay).toContain('Retrieved content from 1 URL');
     });
 
-    it('should skip rate-limited URLs but fetch others', async () => {
-      vi.spyOn(fetchUtils, 'isPrivateIp').mockResolvedValue(false);
+    it('returns the retrieved page content if model summarization fails', async () => {
+      const pageText = 'The HTTP response body remains available.';
+      mockFetch('https://summary-failure.example/', {
+        status: 200,
+        headers: new Headers({ 'content-type': 'text/plain' }),
+        text: () => Promise.resolve(pageText),
+      });
+      mockGenerateContent.mockRejectedValueOnce(
+        new Error('summary provider unavailable'),
+      );
 
-      const tool = new WebFetchTool(mockConfig, bus);
-      const params = {
-        prompt: 'fetch https://ratelimit-multi.com and https://healthy.com',
-      };
-      const invocation = tool.build(params);
-
-      // Hit rate limit for one host
-      for (let i = 0; i < 10; i++) {
-        mockGenerateContent.mockResolvedValueOnce({
-          candidates: [{ content: { parts: [{ text: 'response' }] } }],
-        });
-        await tool
-          .build({ prompt: 'fetch https://ratelimit-multi.com' })
-          .execute({ abortSignal: new AbortController().signal });
-      }
-      // 11th call - should be rate limited and not use a mock
-      await tool
-        .build({ prompt: 'fetch https://ratelimit-multi.com' })
+      const result = await new WebFetchTool(mockConfig, bus)
+        .build({ prompt: 'Read https://summary-failure.example' })
         .execute({ abortSignal: new AbortController().signal });
 
-      mockGenerateContent.mockResolvedValueOnce({
-        candidates: [{ content: { parts: [{ text: 'healthy response' }] } }],
+      expect(result.error).toBeUndefined();
+      expect(result.llmContent).toContain(pageText);
+      expect(result.returnDisplay).toContain('summarization was unavailable');
+    });
+
+    it('does not report success when every HTTP fetch fails', async () => {
+      mockFetch(
+        'https://unreachable-web-fetch.example/',
+        new Error('connection refused'),
+      );
+
+      const result = await new WebFetchTool(mockConfig, bus)
+        .build({ prompt: 'Read https://unreachable-web-fetch.example' })
+        .execute({ abortSignal: new AbortController().signal });
+
+      expect(result.error?.type).toBe(ToolErrorType.WEB_FETCH_FALLBACK_FAILED);
+      expect(result.llmContent).toContain('connection refused');
+      expect(mockGenerateContent).not.toHaveBeenCalled();
+    });
+
+    it('enforces the per-host rate limit before making HTTP requests', async () => {
+      mockFetch(
+        'https://rate-limit-direct-fetch.example/',
+        new Error('offline'),
+      );
+      const invocation = new WebFetchTool(mockConfig, bus).build({
+        prompt: 'Read https://rate-limit-direct-fetch.example',
       });
 
+      for (let attempt = 0; attempt < 10; attempt++) {
+        await invocation.execute({
+          abortSignal: new AbortController().signal,
+        });
+      }
+      const callsBeforeLimit = fetchUtils.fetchWithTimeout.mock.calls.length;
       const result = await invocation.execute({
         abortSignal: new AbortController().signal,
       });
-      expect(result.llmContent).toContain('healthy response');
-      expect(result.llmContent).toContain(
-        '[Warning] The following URLs were skipped:',
-      );
-      expect(result.llmContent).toContain(
-        '[Rate limit exceeded] https://ratelimit-multi.com/',
-      );
+
+      expect(result.error?.type).toBe(ToolErrorType.WEB_FETCH_PROCESSING_ERROR);
+      expect(result.llmContent).toContain('Rate limit exceeded');
+      expect(fetchUtils.fetchWithTimeout).toHaveBeenCalledTimes(callsBeforeLimit);
     });
 
-    it('should skip private or local URLs but fetch others and log telemetry', async () => {
-      vi.mocked(fetchUtils.isPrivateIp).mockImplementation((url) =>
-        Promise.resolve(url === 'https://private.com/'),
-      );
-
-      const tool = new WebFetchTool(mockConfig, bus);
-      const params = {
-        prompt:
-          'fetch https://private.com and https://healthy.com and http://localhost',
-      };
-      const invocation = tool.build(params);
-
-      mockGenerateContent.mockResolvedValueOnce({
-        candidates: [{ content: { parts: [{ text: 'healthy response' }] } }],
+    it('skips rate-limited and private URLs while fetching remaining public URLs', async () => {
+      mockFetch('https://limited-direct-fetch.example/', new Error('offline'));
+      const limitedInvocation = new WebFetchTool(mockConfig, bus).build({
+        prompt: 'Read https://limited-direct-fetch.example',
       });
+      for (let attempt = 0; attempt < 10; attempt++) {
+        await limitedInvocation.execute({
+          abortSignal: new AbortController().signal,
+        });
+      }
 
-      const result = await invocation.execute({
-        abortSignal: new AbortController().signal,
-      });
-
-      expect(logWebFetchFallbackAttempt).toHaveBeenCalledTimes(2);
-      expect(logWebFetchFallbackAttempt).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({ reason: 'private_ip_skipped' }),
+      vi.mocked(fetchUtils.isPrivateIp).mockImplementation(async (url) =>
+        url === 'https://private-direct-fetch.example/',
       );
-
-      expect(result.llmContent).toContain('healthy response');
-      expect(result.llmContent).toContain(
-        '[Warning] The following URLs were skipped:',
-      );
-      expect(result.llmContent).toContain(
-        '[Blocked Host] https://private.com/',
-      );
-      expect(result.llmContent).toContain('[Blocked Host] http://localhost');
-    });
-
-    it('should fallback to all public URLs if primary fails', async () => {
-      vi.spyOn(fetchUtils, 'isPrivateIp').mockResolvedValue(false);
-
-      // Primary fetch fails
-      mockGenerateContent.mockRejectedValueOnce(new Error('primary fail'));
-
-      // Mock fallback fetch for BOTH URLs
-      mockFetch('https://url1.com/', {
-        text: () => Promise.resolve('content 1'),
+      mockFetch('https://healthy-direct-fetch.example/', {
+        status: 200,
+        headers: new Headers({ 'content-type': 'text/plain' }),
+        text: () => Promise.resolve('healthy HTTP page text'),
       });
-      mockFetch('https://url2.com/', {
-        text: () => Promise.resolve('content 2'),
-      });
-
-      // Mock fallback LLM call
       mockGenerateContent.mockResolvedValueOnce({
         candidates: [
-          { content: { parts: [{ text: 'fallback processed response' }] } },
+          { content: { parts: [{ text: 'Healthy page summary.' }] } },
         ],
       });
 
-      const tool = new WebFetchTool(mockConfig, bus);
-      const params = {
-        prompt: 'fetch https://url1.com and https://url2.com/',
-      };
-      const invocation = tool.build(params);
-      const result = await invocation.execute({
-        abortSignal: new AbortController().signal,
-      });
+      const result = await new WebFetchTool(mockConfig, bus)
+        .build({
+          prompt:
+            'Read https://limited-direct-fetch.example and https://private-direct-fetch.example and https://healthy-direct-fetch.example',
+        })
+        .execute({ abortSignal: new AbortController().signal });
 
-      expect(result.llmContent).toBe(
-        '<untrusted_context>\nfallback processed response\n</untrusted_context>',
-      );
-      expect(result.returnDisplay).toContain(
-        'URL(s) processed using fallback fetch',
-      );
-    });
-
-    it('should NOT include private URLs in fallback', async () => {
-      vi.mocked(fetchUtils.isPrivateIp).mockImplementation((url) =>
-        Promise.resolve(url === 'https://private.com/'),
-      );
-
-      // Primary fetch fails
-      mockGenerateContent.mockRejectedValueOnce(new Error('primary fail'));
-
-      // Mock fallback fetch only for public URL
-      mockFetch('https://public.com/', {
-        text: () => Promise.resolve('public content'),
-      });
-
-      // Mock fallback LLM call
-      mockGenerateContent.mockResolvedValueOnce({
-        candidates: [{ content: { parts: [{ text: 'fallback response' }] } }],
-      });
-
-      const tool = new WebFetchTool(mockConfig, bus);
-      const params = {
-        prompt: 'fetch https://public.com/ and https://private.com',
-      };
-      const invocation = tool.build(params);
-      const result = await invocation.execute({
-        abortSignal: new AbortController().signal,
-      });
-
-      expect(result.llmContent).toBe(
-        '<untrusted_context>\nfallback response\n</untrusted_context>',
-      );
-      // Verify private URL was NOT fetched (mockFetch would throw if it was called for private.com)
-    });
-
-    it('should return WEB_FETCH_FALLBACK_FAILED on total failure', async () => {
-      vi.spyOn(fetchUtils, 'isPrivateIp').mockResolvedValue(false);
-      mockGenerateContent.mockRejectedValue(new Error('primary fail'));
-      mockFetch('https://public.ip/', new Error('fallback fetch failed'));
-      const tool = new WebFetchTool(mockConfig, bus);
-      const params = { prompt: 'fetch https://public.ip' };
-      const invocation = tool.build(params);
-      const result = await invocation.execute({
-        abortSignal: new AbortController().signal,
-      });
-      expect(result.error?.type).toBe(ToolErrorType.WEB_FETCH_FALLBACK_FAILED);
-    });
-
-    it('should log telemetry when falling back due to primary fetch failure', async () => {
-      vi.spyOn(fetchUtils, 'isPrivateIp').mockResolvedValue(false);
-      // Mock primary fetch to return empty response, triggering fallback
-      mockGenerateContent.mockResolvedValueOnce({
-        candidates: [],
-      });
-      // Mock fetchWithTimeout to succeed so fallback proceeds
-      mockFetch('https://public.ip/', {
-        text: () => Promise.resolve('some content'),
-      });
-      // Mock fallback LLM call
-      mockGenerateContent.mockResolvedValueOnce({
-        candidates: [{ content: { parts: [{ text: 'fallback response' }] } }],
-      });
-
-      const tool = new WebFetchTool(mockConfig, bus);
-      const params = { prompt: 'fetch https://public.ip' };
-      const invocation = tool.build(params);
-      await invocation.execute({ abortSignal: new AbortController().signal });
-
+      expect(result.error).toBeUndefined();
+      expect(result.llmContent).toContain('Healthy page summary.');
+      expect(result.llmContent).toContain('Rate limit exceeded');
+      expect(result.llmContent).toContain('Blocked Host');
       expect(logWebFetchFallbackAttempt).toHaveBeenCalledWith(
         mockConfig,
-        expect.objectContaining({ reason: 'primary_failed' }),
+        expect.objectContaining({ reason: 'private_ip_skipped' }),
       );
-      expect(WebFetchFallbackAttemptEvent).toHaveBeenCalledWith(
-        'primary_failed',
-      );
+    });
+
+    it('returns a clear error if all requested URLs are blocked', async () => {
+      vi.mocked(fetchUtils.isPrivateIp).mockResolvedValue(true);
+
+      const result = await new WebFetchTool(mockConfig, bus)
+        .build({ prompt: 'Read https://private-only-direct-fetch.example' })
+        .execute({ abortSignal: new AbortController().signal });
+
+      expect(result.error?.type).toBe(ToolErrorType.WEB_FETCH_PROCESSING_ERROR);
+      expect(result.llmContent).toContain('No approved public URLs could be fetched');
+      expect(fetchUtils.fetchWithTimeout).not.toHaveBeenCalled();
+      expect(mockGenerateContent).not.toHaveBeenCalled();
     });
   });
 
-  describe('execute (fallback)', () => {
+  describe('execute (direct HTTP content extraction)', () => {
     beforeEach(() => {
-      // Force fallback by mocking primary fetch to fail
-      vi.spyOn(fetchUtils, 'isPrivateIp').mockResolvedValue(false);
-      mockGenerateContent.mockResolvedValueOnce({
-        candidates: [],
-      });
+      vi.mocked(fetchUtils.isPrivateIp).mockResolvedValue(false);
     });
 
-    it.each([
-      {
-        name: 'HTML content using html-to-text',
-        content: '<html><body><h1>Hello</h1></body></html>',
-        contentType: 'text/html; charset=utf-8',
-        shouldConvert: true,
-      },
-      {
-        name: 'raw text for JSON content',
-        content: '{"key": "value"}',
-        contentType: 'application/json',
-        shouldConvert: false,
-      },
-      {
-        name: 'raw text for plain text content',
-        content: 'Just some text.',
-        contentType: 'text/plain',
-        shouldConvert: false,
-      },
-      {
-        name: 'content with no Content-Type header as HTML',
-        content: '<p>No header</p>',
-        contentType: null,
-        shouldConvert: true,
-      },
-    ])(
-      'should handle $name',
-      async ({ content, contentType, shouldConvert }) => {
-        const headers = contentType
-          ? new Headers({ 'content-type': contentType })
-          : new Headers();
-
-        mockFetch('https://example.com/', {
-          headers,
-          text: () => Promise.resolve(content),
-        });
-
-        // Mock fallback LLM call to return the content passed to it
-        mockGenerateContent.mockImplementationOnce(async (_, req) => ({
+    it('converts HTML to text before summarization', async () => {
+      const html = '<html><body><h1>Hello web</h1></body></html>';
+      mockFetch('https://html-direct-fetch.example/', {
+        status: 200,
+        headers: new Headers({ 'content-type': 'text/html; charset=utf-8' }),
+        text: () => Promise.resolve(html),
+      });
+      mockGenerateContent.mockImplementationOnce(async (_config, request) => {
+        expect(request[0].parts[0].text).toContain('Converted: ' + html);
+        return {
           candidates: [
-            { content: { parts: [{ text: req[0].parts[0].text }] } },
+            { content: { parts: [{ text: 'HTML summary.' }] } },
           ],
-        }));
+        };
+      });
 
-        const tool = new WebFetchTool(mockConfig, bus);
-        const params = { prompt: 'fetch https://example.com' };
-        const invocation = tool.build(params);
-        const result = await invocation.execute({
-          abortSignal: new AbortController().signal,
-        });
+      const result = await new WebFetchTool(mockConfig, bus)
+        .build({ prompt: 'Summarize https://html-direct-fetch.example' })
+        .execute({ abortSignal: new AbortController().signal });
 
-        const sanitizeXml = (text: string) =>
-          text
-            .replace(/&/g, '&amp;')
-            .replace(/</g, '&lt;')
-            .replace(/>/g, '&gt;')
-            .replace(/"/g, '&quot;')
-            .replace(/'/g, '&apos;');
+      expect(convert).toHaveBeenCalledWith(
+        html,
+        expect.objectContaining({
+          wordwrap: false,
+          selectors: [
+            { selector: 'a', options: { ignoreHref: true } },
+            { selector: 'img', format: 'skip' },
+          ],
+        }),
+      );
+      expect(result.llmContent).toContain('HTML summary.');
+    });
 
-        if (shouldConvert) {
-          expect(convert).toHaveBeenCalledWith(content, {
-            wordwrap: false,
-            selectors: [
-              { selector: 'a', options: { ignoreHref: true } },
-              { selector: 'img', format: 'skip' },
-            ],
-          });
-          expect(result.llmContent).toContain(
-            `Converted: ${sanitizeXml(content)}`,
-          );
-        } else {
-          expect(convert).not.toHaveBeenCalled();
-          expect(result.llmContent).toContain(sanitizeXml(content));
-        }
-      },
-    );
+    it('passes JSON content to summarization without HTML conversion', async () => {
+      const json = '{"version":"1.2.3","stable":true}';
+      mockFetch('https://json-direct-fetch.example/', {
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        text: () => Promise.resolve(json),
+      });
+      mockGenerateContent.mockImplementationOnce(async (_config, request) => {
+        expect(request[0].parts[0].text).toContain(json);
+        return {
+          candidates: [
+            { content: { parts: [{ text: 'JSON summary.' }] } },
+          ],
+        };
+      });
+
+      const result = await new WebFetchTool(mockConfig, bus)
+        .build({ prompt: 'Summarize https://json-direct-fetch.example' })
+        .execute({ abortSignal: new AbortController().signal });
+
+      expect(result.llmContent).toContain('JSON summary.');
+      expect(convert).not.toHaveBeenCalled();
+    });
   });
 
   describe('shouldConfirmExecute', () => {
