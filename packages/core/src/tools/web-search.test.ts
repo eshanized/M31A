@@ -209,7 +209,8 @@ describe('WebSearchTool', () => {
 
       expect(result.error?.type).toBe(ToolErrorType.WEB_SEARCH_FAILED);
       expect(result.llmContent).toContain('HTTP ' + status);
-      expect(result.llmContent?.length).toBeLessThan(1200);
+      expect(typeof result.llmContent).toBe('string');
+      expect((result.llmContent as string).length).toBeLessThan(1200);
       expect(result.llmContent).toContain('<untrusted_context>');
       expect(result.llmContent).not.toContain('test-exa-key');
     },
@@ -228,7 +229,8 @@ describe('WebSearchTool', () => {
 
     expect(result.error?.type).toBe(ToolErrorType.WEB_SEARCH_FAILED);
     expect(result.llmContent).toContain('HTTP 502');
-    expect(result.llmContent?.length).toBeLessThan(1200);
+    expect(typeof result.llmContent).toBe('string');
+    expect((result.llmContent as string).length).toBeLessThan(1200);
     expect(result.llmContent).not.toContain('test-exa-key');
   });
 
