@@ -202,6 +202,60 @@ export function convertGithubUrlToRaw(urlStr: string): string {
 }
 
 /**
+ * Classifies a response Content-Type header into HTML, supported text, or supported media.
+ */
+function classifyContentType(contentType: string): {
+  normalizedContentType: string;
+  isHtml: boolean;
+  supportedText: boolean;
+  supportedMedia: boolean;
+} {
+  const normalizedContentType = contentType.split(';')[0].trim().toLowerCase();
+  const isHtml =
+    normalizedContentType === 'text/html' ||
+    normalizedContentType === 'application/xhtml+xml';
+  const supportedMedia =
+    normalizedContentType.startsWith('image/') ||
+    normalizedContentType.startsWith('video/') ||
+    normalizedContentType === 'application/pdf';
+  const supportedText =
+    !isHtml &&
+    (normalizedContentType.startsWith('text/') ||
+      normalizedContentType === 'application/json' ||
+      normalizedContentType.endsWith('+json') ||
+      normalizedContentType === 'application/xml' ||
+      normalizedContentType.endsWith('+xml') ||
+      normalizedContentType === 'application/javascript' ||
+      normalizedContentType === 'application/yaml' ||
+      normalizedContentType === 'application/x-yaml');
+
+  return { normalizedContentType, isHtml, supportedText, supportedMedia };
+}
+
+/**
+ * Cancels an unconsumed response stream cleanly across both standard Fetch
+ * ReadableStreams and partial stream mocks.
+ */
+async function cancelResponseBody(response: Response): Promise<void> {
+  const body = response.body;
+  if (!body) return;
+  if (typeof body.cancel === 'function') {
+    await body.cancel().catch(() => {});
+    return;
+  }
+  if (typeof body.getReader === 'function') {
+    const reader = body.getReader();
+    try {
+      if (typeof reader.cancel === 'function') {
+        await reader.cancel().catch(() => {});
+      }
+    } finally {
+      reader.releaseLock?.();
+    }
+  }
+}
+
+/**
  * Sanitizes text for safe embedding in XML tags.
  */
 function sanitizeXml(text: string): string {
@@ -337,6 +391,7 @@ class WebFetchToolInvocation extends BaseToolInvocation<
           },
         });
         if (!res.ok) {
+          await cancelResponseBody(res);
           const error = new Error(
             `Request failed with status code ${res.status} ${res.statusText}`,
           );
@@ -354,27 +409,13 @@ class WebFetchToolInvocation extends BaseToolInvocation<
     );
 
     const contentType = response.headers.get('content-type') || '';
-    const normalizedContentType = contentType
-      .split(';')[0]
-      .trim()
-      .toLowerCase();
 
     // The standard WebFetch path only accepts text. Reject unknown and binary
     // content types before consuming the response body.
-    const isHtml =
-      normalizedContentType === 'text/html' ||
-      normalizedContentType === 'application/xhtml+xml';
-    const isSupportedText =
-      normalizedContentType.startsWith('text/') ||
-      normalizedContentType === 'application/json' ||
-      normalizedContentType.endsWith('+json') ||
-      normalizedContentType === 'application/xml' ||
-      normalizedContentType.endsWith('+xml') ||
-      normalizedContentType === 'application/javascript' ||
-      normalizedContentType === 'application/yaml' ||
-      normalizedContentType === 'application/x-yaml';
+    const { isHtml, supportedText } = classifyContentType(contentType);
 
-    if (!isHtml && !isSupportedText) {
+    if (!isHtml && !supportedText) {
+      await cancelResponseBody(response);
       throw new Error(
         'Unsupported or missing response content type "' +
           (contentType || 'unknown') +
@@ -723,27 +764,12 @@ ${wrapUntrusted(aggregatedContent)}
       );
 
       const contentType = response.headers.get('content-type') || '';
-      const normalizedContentType = contentType
-        .split(';')[0]
-        .trim()
-        .toLowerCase();
       const status = response.status;
+      const { normalizedContentType, isHtml, supportedMedia, supportedText } =
+        classifyContentType(contentType);
 
-      const supportedMedia =
-        normalizedContentType.startsWith('image/') ||
-        normalizedContentType.startsWith('video/') ||
-        normalizedContentType === 'application/pdf';
-      const supportedText =
-        normalizedContentType.startsWith('text/') ||
-        normalizedContentType === 'application/json' ||
-        normalizedContentType.endsWith('+json') ||
-        normalizedContentType === 'application/xml' ||
-        normalizedContentType.endsWith('+xml') ||
-        normalizedContentType === 'application/javascript' ||
-        normalizedContentType === 'application/yaml' ||
-        normalizedContentType === 'application/x-yaml';
-
-      if (status < 400 && !supportedMedia && !supportedText) {
+      if (status < 400 && !isHtml && !supportedMedia && !supportedText) {
+        await cancelResponseBody(response);
         throw new Error(
           'Unsupported or missing response content type "' +
             (contentType || 'unknown') +
@@ -773,11 +799,6 @@ ${wrapUntrusted(aggregatedContent)}
             headers[name] = value.slice(0, 200);
           }
         }
-        rawResponseText = truncateString(
-          rawResponseText,
-          10000,
-          '\\n\\n... [Error response truncated] ...',
-        );
         const errorContent = wrapUntrusted(
           `Request failed with status ${status}
 Headers: ${JSON.stringify(headers, null, 2)}
@@ -792,23 +813,7 @@ Response: ${rawResponseText}`,
         };
       }
 
-      const lowContentType = contentType.toLowerCase();
-      if (
-        lowContentType.includes('text/markdown') ||
-        lowContentType.includes('text/plain') ||
-        lowContentType.includes('application/json')
-      ) {
-        let text = bodyBuffer.toString('utf8');
-        if (!this.context.config.isContextManagementEnabled()) {
-          text = truncateString(text, MAX_CONTENT_LENGTH, TRUNCATION_WARNING);
-        }
-        return {
-          llmContent: wrapUntrusted(text),
-          returnDisplay: `Fetched ${contentType} content from ${url}`,
-        };
-      }
-
-      if (lowContentType.includes('text/html')) {
+      if (isHtml) {
         const html = bodyBuffer.toString('utf8');
         let textContent = convert(html, {
           wordwrap: false,
@@ -829,17 +834,24 @@ Response: ${rawResponseText}`,
         };
       }
 
-      if (
-        lowContentType.startsWith('image/') ||
-        lowContentType.startsWith('video/') ||
-        lowContentType === 'application/pdf'
-      ) {
+      if (supportedText) {
+        let text = bodyBuffer.toString('utf8');
+        if (!this.context.config.isContextManagementEnabled()) {
+          text = truncateString(text, MAX_CONTENT_LENGTH, TRUNCATION_WARNING);
+        }
+        return {
+          llmContent: wrapUntrusted(text),
+          returnDisplay: `Fetched ${contentType} content from ${url}`,
+        };
+      }
+
+      if (supportedMedia) {
         const base64Data = bodyBuffer.toString('base64');
         return {
           llmContent: {
             inlineData: {
               data: base64Data,
-              mimeType: contentType.split(';')[0],
+              mimeType: normalizedContentType,
             },
           },
           returnDisplay: `Fetched ${contentType} from ${url}`,

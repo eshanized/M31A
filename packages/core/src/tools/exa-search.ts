@@ -1,4 +1,5 @@
 import {
+  FetchError,
   fetchWithTimeout,
   isPrivateIp,
   readResponseBodyWithLimit,
@@ -13,12 +14,64 @@ const EXA_SEARCH_TIMEOUT_MS = 15000;
 const MAX_SEARCH_RESPONSE_BYTES = 2 * 1024 * 1024;
 const MAX_PROVIDER_ERROR_LENGTH = 500;
 
+interface ExaErrorObject {
+  message?: unknown;
+}
+
+interface ExaErrorResponse {
+  error?: unknown;
+  message?: unknown;
+}
+
+interface ExaSearchResultRecord {
+  title?: unknown;
+  url?: unknown;
+  publishedDate?: unknown;
+  highlights?: unknown;
+}
+
+interface ExaSearchResponse {
+  results?: unknown;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isUnknownArray(value: unknown): value is unknown[] {
-  return Array.isArray(value);
+function isExaErrorObject(value: unknown): value is ExaErrorObject {
+  return isRecord(value);
+}
+
+function isExaErrorResponse(value: unknown): value is ExaErrorResponse {
+  return isRecord(value);
+}
+
+function isExaSearchResultRecord(
+  value: unknown,
+): value is ExaSearchResultRecord {
+  return isRecord(value);
+}
+
+function isExaSearchResponse(value: unknown): value is ExaSearchResponse {
+  return isRecord(value);
+}
+
+function isString(value: unknown): value is string {
+  return typeof value === 'string';
+}
+
+function hasControlOrWhitespace(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x20 || code === 0x7f) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function sanitizeSingleLine(value: string): string {
+  return value.replace(/[\r\n]+/g, ' ').trim();
 }
 
 /**
@@ -67,7 +120,11 @@ export class ExaSearchProvider implements WebSearchProvider {
       );
       responseText = responseBody.toString('utf8');
     } catch (error) {
-      if (!response.ok) {
+      if (
+        !response.ok &&
+        error instanceof FetchError &&
+        error.code === 'ERR_RESPONSE_TOO_LARGE'
+      ) {
         throw new Error(
           'Exa Search API returned HTTP ' +
             response.status +
@@ -82,27 +139,28 @@ export class ExaSearchProvider implements WebSearchProvider {
       let detail = responseText.slice(0, MAX_PROVIDER_ERROR_LENGTH);
       try {
         const errorBody: unknown = JSON.parse(responseText);
-        if (isRecord(errorBody)) {
-          const errorValue = errorBody['error'];
-          if (typeof errorValue === 'string') {
+        if (isExaErrorResponse(errorBody)) {
+          const errorValue = errorBody.error;
+          const topMessage = errorBody.message;
+          if (isString(errorValue)) {
             detail = errorValue.slice(0, MAX_PROVIDER_ERROR_LENGTH);
           } else if (
-            isRecord(errorValue) &&
-            typeof errorValue['message'] === 'string'
+            isExaErrorObject(errorValue) &&
+            isString(errorValue.message)
           ) {
-            detail = errorValue['message'].slice(0, MAX_PROVIDER_ERROR_LENGTH);
-          } else if (typeof errorBody['message'] === 'string') {
-            detail = errorBody['message'].slice(0, MAX_PROVIDER_ERROR_LENGTH);
+            detail = errorValue.message.slice(0, MAX_PROVIDER_ERROR_LENGTH);
+          } else if (isString(topMessage)) {
+            detail = topMessage.slice(0, MAX_PROVIDER_ERROR_LENGTH);
           }
         }
       } catch {
         // Keep the bounded response text when Exa does not return JSON.
       }
+      const safeDetail = (detail || response.statusText)
+        .replaceAll(apiKey, '[REDACTED]')
+        .slice(0, MAX_PROVIDER_ERROR_LENGTH);
       throw new Error(
-        'Exa Search API returned HTTP ' +
-          response.status +
-          ': ' +
-          (detail || response.statusText).slice(0, MAX_PROVIDER_ERROR_LENGTH),
+        'Exa Search API returned HTTP ' + response.status + ': ' + safeDetail,
       );
     }
 
@@ -115,19 +173,24 @@ export class ExaSearchProvider implements WebSearchProvider {
       });
     }
 
-    if (!isRecord(payload) || !isUnknownArray(payload['results'])) {
+    if (!isExaSearchResponse(payload) || !Array.isArray(payload.results)) {
       throw new Error(
         'Exa Search API response did not contain a results array.',
       );
     }
 
+    const rawResults: unknown[] = payload.results;
     const results: WebSearchResult[] = [];
-    for (const item of payload['results'].slice(0, 8)) {
-      if (!isRecord(item) || typeof item['url'] !== 'string') continue;
+    for (const item of rawResults.slice(0, 8)) {
+      if (!isExaSearchResultRecord(item) || !isString(item.url)) continue;
+      const rawUrl = item.url;
+      if (rawUrl.length > 2048 || hasControlOrWhitespace(rawUrl)) {
+        continue;
+      }
 
       let resultUrl: URL;
       try {
-        resultUrl = new URL(item['url']);
+        resultUrl = new URL(rawUrl);
       } catch {
         continue;
       }
@@ -136,29 +199,32 @@ export class ExaSearchProvider implements WebSearchProvider {
         !['http:', 'https:'].includes(resultUrl.protocol) ||
         resultUrl.username ||
         resultUrl.password ||
-        item['url'].length > 2048 ||
         (await isPrivateIp(resultUrl.href))
       ) {
         continue;
       }
 
-      const highlights = Array.isArray(item['highlights'])
-        ? item['highlights'].filter(
+      const highlights = Array.isArray(item.highlights)
+        ? item.highlights.filter(
             (highlight): highlight is string =>
-              typeof highlight === 'string' && highlight.trim().length > 0,
+              isString(highlight) && highlight.trim().length > 0,
           )
         : [];
 
+      const rawTitle = isString(item.title)
+        ? sanitizeSingleLine(item.title)
+        : '';
+      const rawPublishedDate = isString(item.publishedDate)
+        ? sanitizeSingleLine(item.publishedDate)
+        : '';
+
       results.push({
-        title:
-          typeof item['title'] === 'string' && item['title'].trim()
-            ? item['title'].trim().slice(0, 500)
-            : item['url'].slice(0, 2048),
+        title: rawTitle ? rawTitle.slice(0, 500) : rawUrl.slice(0, 2048),
         // Keep the provider's destination intact; WebFetch validates DNS and
         // private-network access immediately before any outbound request.
-        url: item['url'],
-        ...(typeof item['publishedDate'] === 'string'
-          ? { publishedDate: item['publishedDate'].slice(0, 100) }
+        url: rawUrl,
+        ...(rawPublishedDate
+          ? { publishedDate: rawPublishedDate.slice(0, 100) }
           : {}),
         highlights: highlights
           .slice(0, 5)

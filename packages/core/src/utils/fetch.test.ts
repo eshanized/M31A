@@ -642,9 +642,14 @@ describe('fetch utils', () => {
 
     it('propagates cancellation while waiting on the initial request', async () => {
       const controller = new AbortController();
+      let markFetchStarted!: () => void;
+      const fetchStarted = new Promise<void>((resolve) => {
+        markFetchStarted = resolve;
+      });
       vi.mocked(global.fetch).mockImplementationOnce(
         (_input, init) =>
           new Promise((_resolve, reject) => {
+            markFetchStarted();
             init?.signal?.addEventListener(
               'abort',
               () => reject(new DOMException('Aborted', 'AbortError')),
@@ -656,6 +661,7 @@ describe('fetch utils', () => {
       const pending = fetchWithTimeout('https://slow-request.example/', 1000, {
         signal: controller.signal,
       });
+      await fetchStarted;
       controller.abort('caller cancelled');
 
       await expect(pending).rejects.toMatchObject({
@@ -666,19 +672,36 @@ describe('fetch utils', () => {
 
     it('propagates cancellation during redirect validation', async () => {
       const controller = new AbortController();
-      vi.mocked(global.fetch).mockImplementationOnce(async () => {
-        controller.abort('cancelled during redirect');
-        return new Response(null, {
-          status: 302,
-          headers: { location: 'https://public.example/next' },
-        });
+      let markRedirectLookupStarted!: () => void;
+      const redirectLookupStarted = new Promise<void>((resolve) => {
+        markRedirectLookupStarted = resolve;
       });
-
-      await expect(
-        fetchWithTimeout('https://public.example/start', 1000, {
-          signal: controller.signal,
+      vi.mocked(
+        dnsPromises.lookup as (
+          hostname: string,
+          options: LookupAllOptions,
+        ) => Promise<LookupAddress[]>,
+      ).mockImplementation(async (hostname: string) => {
+        if (hostname === 'redirect-pending.example') {
+          markRedirectLookupStarted();
+          return new Promise<LookupAddress[]>(() => {});
+        }
+        return [{ address: '93.184.216.34', family: 4 }];
+      });
+      vi.mocked(global.fetch).mockResolvedValueOnce(
+        new Response(null, {
+          status: 302,
+          headers: { location: 'https://redirect-pending.example/next' },
         }),
-      ).rejects.toMatchObject({
+      );
+
+      const pending = fetchWithTimeout('https://public.example/start', 1000, {
+        signal: controller.signal,
+      });
+      await redirectLookupStarted;
+      controller.abort('cancelled during redirect');
+
+      await expect(pending).rejects.toMatchObject({
         name: 'AbortError',
         cause: 'cancelled during redirect',
       });

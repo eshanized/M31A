@@ -725,6 +725,7 @@ describe('WebFetchTool', () => {
         'Unsupported or missing response content type',
       );
       expect(read).not.toHaveBeenCalled();
+      expect(cancel).toHaveBeenCalled();
       expect(mockGenerateContent).not.toHaveBeenCalled();
     });
 
@@ -1265,6 +1266,101 @@ describe('WebFetchTool', () => {
       });
 
       expect((result.llmContent as string).length).toBe(300041); // No truncation
+    });
+
+    it.each([
+      {
+        contentType: 'application/xml; charset=utf-8',
+        body: '<root><item>ok</item></root>',
+      },
+      {
+        contentType: 'text/csv',
+        body: 'col1,col2\na,b',
+      },
+      {
+        contentType: 'application/yaml',
+        body: 'name: m31a\n',
+      },
+      {
+        contentType: 'application/javascript',
+        body: 'export const x = 1;\n',
+      },
+    ])(
+      'should return text for supported non-HTML text content type $contentType',
+      async ({ contentType, body }) => {
+        mockFetch('https://example.com/resource', {
+          status: 200,
+          headers: new Headers({ 'content-type': contentType }),
+          text: () => Promise.resolve(body),
+        });
+
+        const tool = new WebFetchTool(mockConfig, bus);
+        const result = await tool
+          .build({ url: 'https://example.com/resource' })
+          .execute({ abortSignal: new AbortController().signal });
+
+        expect(result.error).toBeUndefined();
+        expect(result.llmContent).toBe(
+          `<untrusted_context>\n${body}\n</untrusted_context>`,
+        );
+      },
+    );
+
+    it('should cancel unsupported experimental response streams before throwing', async () => {
+      const read = vi.fn(async () => ({
+        done: false,
+        value: new Uint8Array([1, 2, 3]),
+      }));
+      const cancel = vi.fn(async () => {});
+      mockFetch('https://example.com/binary.bin', {
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/octet-stream' }),
+        body: {
+          getReader: () => ({
+            read,
+            cancel,
+            releaseLock: () => {},
+          }),
+        } as unknown as ReadableStream,
+      });
+
+      const tool = new WebFetchTool(mockConfig, bus);
+      const result = await tool
+        .build({ url: 'https://example.com/binary.bin' })
+        .execute({ abortSignal: new AbortController().signal });
+
+      expect(result.error?.type).toBe(ToolErrorType.WEB_FETCH_FALLBACK_FAILED);
+      expect(read).not.toHaveBeenCalled();
+      expect(cancel).toHaveBeenCalled();
+    });
+
+    it('should truncate large experimental 4xx/5xx bodies cleanly and preserve full body when context management is enabled', async () => {
+      const longErrorBody = 'e'.repeat(12000);
+      mockFetch('https://example.com/500', {
+        status: 500,
+        headers: new Headers({ 'content-type': 'text/plain' }),
+        text: () => Promise.resolve(longErrorBody),
+      });
+
+      const tool = new WebFetchTool(mockConfig, bus);
+      const truncatedResult = await tool
+        .build({ url: 'https://example.com/500' })
+        .execute({ abortSignal: new AbortController().signal });
+      expect(truncatedResult.llmContent).toContain(
+        '\n\n... [Error response truncated] ...',
+      );
+      expect(truncatedResult.llmContent).not.toContain('\\n\\n...');
+
+      vi.spyOn(mockConfig, 'isContextManagementEnabled').mockReturnValue(true);
+      mockFetch('https://example.com/500', {
+        status: 500,
+        headers: new Headers({ 'content-type': 'text/plain' }),
+        text: () => Promise.resolve(longErrorBody),
+      });
+      const fullResult = await tool
+        .build({ url: 'https://example.com/500' })
+        .execute({ abortSignal: new AbortController().signal });
+      expect(fullResult.llmContent).toContain(longErrorBody);
     });
 
     it('should truncate if isContextManagementEnabled is false', async () => {

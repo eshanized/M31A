@@ -196,9 +196,10 @@ describe('WebSearchTool', () => {
   });
 
   it.each([401, 403, 429, 500, 503])(
-    'surfaces bounded provider errors for HTTP %s',
+    'surfaces bounded provider errors for HTTP %s without leaking API keys',
     async (status) => {
-      const providerMessage = 'provider error '.repeat(100);
+      const providerMessage =
+        'invalid key test-exa-key: ' + 'provider error '.repeat(100);
       vi.mocked(fetchUtils.fetchWithTimeout).mockResolvedValue(
         new Response(JSON.stringify({ error: { message: providerMessage } }), {
           status,
@@ -215,12 +216,13 @@ describe('WebSearchTool', () => {
       expect((result.llmContent as string).length).toBeLessThan(1200);
       expect(result.llmContent).toContain('<untrusted_context>');
       expect(result.llmContent).not.toContain('test-exa-key');
+      expect(result.error?.message).not.toContain('test-exa-key');
     },
   );
 
   it('handles non-JSON HTTP error bodies without exposing credentials', async () => {
     vi.mocked(fetchUtils.fetchWithTimeout).mockResolvedValue(
-      new Response('upstream unavailable: ' + 'x'.repeat(2000), {
+      new Response('upstream rejected test-exa-key: ' + 'x'.repeat(2000), {
         status: 502,
       }),
     );
@@ -234,6 +236,26 @@ describe('WebSearchTool', () => {
     expect(typeof result.llmContent).toBe('string');
     expect((result.llmContent as string).length).toBeLessThan(1200);
     expect(result.llmContent).not.toContain('test-exa-key');
+    expect(result.error?.message).not.toContain('test-exa-key');
+  });
+
+  it('preserves stream errors on non-2xx responses instead of mislabeling them as size limits', async () => {
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        controller.error(new Error('socket hang up'));
+      },
+    });
+    vi.mocked(fetchUtils.fetchWithTimeout).mockResolvedValue(
+      new Response(stream, { status: 502 }),
+    );
+
+    const result = await createTool()
+      .build({ query: 'non-2xx stream error' })
+      .execute({ abortSignal: new AbortController().signal });
+
+    expect(result.error?.type).toBe(ToolErrorType.WEB_SEARCH_FAILED);
+    expect(result.llmContent).toContain('socket hang up');
+    expect(result.llmContent).not.toContain('size limit');
   });
 
   it('handles malformed and empty provider responses', async () => {
@@ -376,6 +398,11 @@ describe('WebSearchTool', () => {
             },
             { title: 'Unsupported', url: 'file:///etc/passwd' },
             { title: 'Malformed', url: 'not-a-url' },
+            {
+              title: 'Injected newline',
+              url: 'https://example.com/\nURL: https://evil.example',
+            },
+            { title: 'Leading space', url: ' https://example.com/trimmed' },
           ],
         }),
         { status: 200 },

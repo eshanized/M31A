@@ -628,7 +628,7 @@ export async function fetchWithTimeout(
 
   const makeAbortError = (error: unknown): Error => {
     if (options?.signal?.aborted) {
-      const reason = options.signal.reason;
+      const reason: unknown = options.signal.reason;
       if (reason instanceof Error) return reason;
       const abortError = new Error('The operation was aborted', {
         cause: reason,
@@ -728,7 +728,7 @@ export async function fetchWithTimeout(
     let currentUrl = await validateDestination(url);
     let requestMethod = (options?.method ?? 'GET').toUpperCase();
     let requestBody = options?.body;
-    let requestHeaders = new Headers(options?.headers);
+    const requestHeaders = new Headers(options?.headers);
     const originalDispatcher = (
       options as (RequestInit & { dispatcher?: undici.Dispatcher }) | undefined
     )?.dispatcher;

@@ -126,7 +126,9 @@ changing the agent-facing tool contract. No anonymous search fallback is
 configured by default.
 
 `M31A_WEB_FETCH_MAX_BYTES` sets the maximum decoded response body size for
-WebFetch. It defaults to 10 MiB and accepts values from 1 KiB to 50 MiB.
+WebFetch. It defaults to 10 MiB and accepts integer byte values from 1 KiB to 50
+MiB; non-numeric or out-of-range values are ignored and the 10 MiB default is
+used.
 
 ---
 

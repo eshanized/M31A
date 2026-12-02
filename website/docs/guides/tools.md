@@ -57,7 +57,8 @@ instance. Alternative or self-hosted providers can implement the same
 
 WebFetch reads public pages directly over HTTP and treats retrieved content as
 untrusted evidence. Set `M31A_WEB_FETCH_MAX_BYTES` to control the maximum
-decoded response body size (default 10 MiB; accepted range 1 KiB–50 MiB).
+decoded response body size (default 10 MiB; accepted range 1 KiB–50 MiB;
+non-numeric or out-of-range values are ignored and the 10 MiB default is used).
 
 ## Planning and coordination
 
