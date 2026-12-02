@@ -187,11 +187,13 @@ describe('math placeholder', () => {
     expect(limitedReport.riskAssessment.score).toBe(
       fileReport.riskAssessment.score,
     );
-    expect(
-      limitedReport.riskAssessment.factors.map((factor) => factor.value),
-    ).toEqual(
-      fileReport.riskAssessment.factors.map((factor) => factor.value),
+    const fullRiskFactorValues = fileReport.riskAssessment.factors.map(
+      (factor) => factor.value,
     );
+    const limitedRiskFactorValues = limitedReport.riskAssessment.factors.map(
+      (factor) => factor.value,
+    );
+    expect(limitedRiskFactorValues).toEqual(fullRiskFactorValues);
 
     const explained = await engine.explainDependency({
       source: 'packages/app/src/index.ts',
