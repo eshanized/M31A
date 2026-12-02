@@ -98,6 +98,7 @@ const mockFetch = (url: string, response: Partial<Response> | Error) =>
                 cancel: async () => {},
               };
             },
+            cancel: async () => {},
           } as unknown as ReadableStream;
         }
       }
@@ -115,6 +116,7 @@ const mockFetch = (url: string, response: Partial<Response> | Error) =>
             releaseLock: () => {},
             cancel: async () => {},
           }),
+          cancel: async () => {},
         },
         ...response,
       } as unknown as Response;
@@ -675,8 +677,10 @@ describe('WebFetchTool', () => {
         }),
       );
       expect(result.llmContent).toContain('HTML summary.');
-      expect(JSON.stringify(mockGenerateContent.mock.calls[0]?.[1])).toContain(
-        'Converted: ' + html,
+      const summaryText = mockGenerateContent.mock.calls[0]?.[1]?.[0]?.parts?.[0]
+        ?.text as string;
+      expect(summaryText).toContain(
+        'Converted: &lt;html&gt;&lt;body&gt;&lt;h1&gt;Hello web&lt;/h1&gt;&lt;/body&gt;&lt;/html&gt;',
       );
     });
 
@@ -693,7 +697,7 @@ describe('WebFetchTool', () => {
 
       expect(result.error?.type).toBe(ToolErrorType.WEB_FETCH_FALLBACK_FAILED);
       expect(result.llmContent).toContain(
-        'Unsupported non-text response content type',
+        'Unsupported or missing response content type',
       );
       expect(mockGenerateContent).not.toHaveBeenCalled();
     });
@@ -741,8 +745,10 @@ describe('WebFetchTool', () => {
         .execute({ abortSignal: new AbortController().signal });
 
       expect(result.llmContent).toContain('JSON summary.');
-      expect(JSON.stringify(mockGenerateContent.mock.calls[0]?.[1])).toContain(
-        json,
+      const summaryText = mockGenerateContent.mock.calls[0]?.[1]?.[0]?.parts?.[0]
+        ?.text as string;
+      expect(summaryText).toContain(
+        '{&quot;version&quot;:&quot;1.2.3&quot;,&quot;stable&quot;:true}',
       );
       expect(convert).not.toHaveBeenCalled();
     });
