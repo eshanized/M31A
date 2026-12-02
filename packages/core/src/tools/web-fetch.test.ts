@@ -847,11 +847,16 @@ describe('WebFetchTool', () => {
 
     it('should execute normally after confirmation approval', async () => {
       vi.spyOn(fetchUtils, 'isPrivateIp').mockResolvedValue(false);
+      mockFetch('https://example.com/', {
+        status: 200,
+        headers: new Headers({ 'content-type': 'text/plain' }),
+        text: () => Promise.resolve('Actual HTTP page content'),
+      });
       mockGenerateContent.mockResolvedValue({
         candidates: [
           {
             content: {
-              parts: [{ text: 'Fetched content from https://example.com' }],
+              parts: [{ text: 'Fetched content summary from the actual page' }],
               role: 'model',
             },
           },
@@ -873,7 +878,7 @@ describe('WebFetchTool', () => {
         abortSignal: new AbortController().signal,
       });
       expect(result.error).toBeUndefined();
-      expect(result.llmContent).toContain('Fetched content');
+      expect(result.llmContent).toContain('Fetched content summary');
     });
   });
 
