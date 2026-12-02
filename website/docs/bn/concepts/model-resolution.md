@@ -108,7 +108,7 @@ match: { model: "chat-base", isRetry: true }
 `model.thinkingEffort` `default`, `off`, `minimal`, `low`, `medium`, এবং `high` অ্যাক্সেপ্ট করে। মেন মডেল রোলে, `M31aChat` একটি নন-ডিফল্ট মানকে `thinkingConfig`-এ রূপান্তর করে:
 
 - `off` `includeThoughts: false` এবং শূন্য বাজেট সেট করে।
-- `minimal`, `low`, `medium`, এবং `high` থিংকিং লেভেলে ম্যাপ হয়, এবং রিজনিং বাজেট वाले মডেল ফ্যামিলির জন্য, ক্রমশः ৪০৯৬, ৪০৯৬, সর্বোচ্চ ১৬৩৮৪, এবং ফ্যামিলি ম্যাক্সিমাম বাজেট (Nemotron Ultra মডেলের জন্য ৩২৭৬৮)।
+- `minimal`, `low`, `medium`, এবং `high` থিংকিং লেভেলে ম্যাপ হয়। রিজনিং বাজেট সমর্থন করে এমন মডেল পরিবারের জন্য মানগুলো যথাক্রমে ৪০৯৬, ৪০৯৬, সর্বোচ্চ ১৬৩৮৪, এবং পরিবারের সর্বোচ্চ বাজেট (Nemotron Ultra মডেলের জন্য ৩২৭৬৮)।
 
 `resolveNimThinkingBodyPatch()` তারপর সেই কনফিগকে প্রতি মডেল ফ্যামিলি প্রোভাইডার ফিল্ডে অনুবাদ করে: `reasoning_effort`, `reasoning_budget`, বা `chat_template_kwargs` যেন DeepSeek এবং Kimi-এর জন্য `thinking: true`। NIM জেনেরেটর এগুলোকে `max_tokens`-সহ রিকোয়েস্ট বডিতে যোগ করে।
 

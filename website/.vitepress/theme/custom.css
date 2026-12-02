@@ -52,6 +52,17 @@ html {
   scroll-behavior: smooth;
 }
 
+/* Indic scripts need script-appropriate fonts and normal letter spacing. */
+html[lang='bn-BD'] { --vp-font-family-base: 'Noto Sans Bengali', 'Inter', system-ui, sans-serif; }
+html[lang='hi-IN'] { --vp-font-family-base: 'Noto Sans Devanagari', 'Inter', system-ui, sans-serif; }
+html[lang='bn-BD'] :is(.VPHero .name, .VPHero .text, .VPContent h2, .m31-section-head h2, .m31-kicker, .m31-doc-card-tag),
+html[lang='hi-IN'] :is(.VPHero .name, .VPHero .text, .VPContent h2, .m31-section-head h2, .m31-kicker, .m31-doc-card-tag) {
+  letter-spacing: normal;
+}
+html[lang='bn-BD'] .VPHero .text { line-height: 1.45; }
+html[lang='bn-BD'] .VPHero .tagline { line-height: 1.75; }
+html[lang='bn-BD'] .vp-doc thead th { white-space: normal; }
+
 .VPNavBar {
   backdrop-filter: saturate(180%) blur(14px);
   border-bottom: 1px solid var(--m31-line);

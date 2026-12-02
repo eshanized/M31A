@@ -93,15 +93,24 @@ const sidebar = [
   {text: 'Troubleshooting', link: '/docs/guides/troubleshooting'},
 ];
 
-const sidebarHi = sidebar.map(g => ({
-  ...g,
-  items: g.items.map(i => ({...i, link: `/hi/docs/${i.link.replace(/^\/docs\//, '')}`}))
-}));
-
-const sidebarBn = sidebar.map(g => ({
-  ...g,
-  items: g.items.map(i => ({...i, link: `/bn/docs/${i.link.replace(/^\/docs\//, '')}`}))
-}));
+// Localize grouped items and standalone sidebar links. Some entries
+// (such as Troubleshooting) are links rather than groups.
+const localizeSidebar = (localePrefix) =>
+  sidebar.map((entry) => {
+    const localized = {...entry};
+    if (Array.isArray(entry.items)) {
+      localized.items = entry.items.map((item) => ({
+        ...item,
+        link: item.link.replace(/^\/docs\//, `${localePrefix}/docs/`),
+      }));
+    }
+    if (typeof entry.link === 'string') {
+      localized.link = entry.link.replace(/^\/docs\//, `${localePrefix}/docs/`);
+    }
+    return localized;
+  });
+const sidebarHi = localizeSidebar('/hi');
+const sidebarBn = localizeSidebar('/bn');
 
 export default defineConfig({
   title: 'M31A Docs',
@@ -257,7 +266,7 @@ export default defineConfig({
       'link',
       {
         rel: 'stylesheet',
-        href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap',
+        href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+Bengali:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&display=swap',
       },
     ],
   ],
