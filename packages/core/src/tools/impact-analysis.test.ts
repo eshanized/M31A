@@ -122,6 +122,18 @@ describe('ImpactAnalysisTool', () => {
     expect(String(statusResult.llmContent)).toContain('Index Coverage');
   });
 
+  it('builds index coverage on a first status call when refresh is omitted', async () => {
+    const tool = config.getToolRegistry().getTool(IMPACT_ANALYSIS_TOOL_NAME);
+    const result = await tool!.buildAndExecute(
+      { mode: 'status' },
+      new AbortController().signal,
+    );
+    expect(result.error).toBeUndefined();
+    const content = String(result.llmContent);
+    expect(content).toContain('"indexedFiles": 3');
+    expect(content).not.toContain('1970-01-01T00:00:00.000Z');
+  });
+
   it('enforces parameter validation and workspace path boundaries', async () => {
     const tool = new ImpactAnalysisTool(config, createMockMessageBus());
     const abortSignal = new AbortController().signal;

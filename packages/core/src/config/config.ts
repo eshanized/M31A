@@ -763,6 +763,10 @@ export class Config implements McpContext, AgentLoopContext {
   private fileSystemService: FileSystemService;
   private trackerService?: TrackerService;
   private impactService?: ImpactService;
+  private readonly scopedImpactServices = new Map<
+    WorkspaceContext,
+    ImpactService
+  >();
   readonly topicState = new TopicState();
   private contentGeneratorConfig!: ContentGeneratorConfig;
   private contentGenerator!: ContentGenerator;
@@ -2800,40 +2804,59 @@ export class Config implements McpContext, AgentLoopContext {
     return this.trackerService;
   }
 
+  private createImpactService(
+    workspaceContext: WorkspaceContext,
+    enablePersistence: boolean,
+  ): ImpactService {
+    const ideEnricher = {
+      isConnected: async () => {
+        if (!this.getIdeMode()) {
+          return false;
+        }
+        const client = await IdeClient.getInstance();
+        return client.hasDiagnosticsCapability();
+      },
+      getDiagnostics: async (filePath?: string) => {
+        if (!this.getIdeMode()) {
+          return [];
+        }
+        const client = await IdeClient.getInstance();
+        if (!client.hasDiagnosticsCapability()) {
+          return [];
+        }
+        return client.getDiagnostics(filePath);
+      },
+    };
+    return new ImpactService({
+      workspaceContext,
+      storage: this.storage,
+      settings: {
+        respectGitIgnore: this.fileFiltering.respectGitIgnore,
+        respectM31aIgnore: this.fileFiltering.respectM31aIgnore,
+        customIgnoreFilePaths: this.fileFiltering.customIgnoreFilePaths,
+        maxFiles: this.fileFiltering.maxFileCount,
+        enablePersistence,
+      },
+      ideEnricher,
+    });
+  }
+
   getImpactService(): ImpactService {
-    if (!this.impactService) {
-      const ideEnricher = {
-        isConnected: async () => {
-          if (!this.getIdeMode()) {
-            return false;
-          }
-          const client = await IdeClient.getInstance();
-          return client.hasDiagnosticsCapability();
-        },
-        getDiagnostics: async (filePath?: string) => {
-          if (!this.getIdeMode()) {
-            return [];
-          }
-          const client = await IdeClient.getInstance();
-          if (!client.hasDiagnosticsCapability()) {
-            return [];
-          }
-          return client.getDiagnostics(filePath);
-        },
-      };
-      this.impactService = new ImpactService({
-        workspaceContext: this.getWorkspaceContext(),
-        storage: this.storage,
-        settings: {
-          respectGitIgnore: this.fileFiltering.respectGitIgnore,
-          respectM31aIgnore: this.fileFiltering.respectM31aIgnore,
-          customIgnoreFilePaths: this.fileFiltering.customIgnoreFilePaths,
-          maxFiles: this.fileFiltering.maxFileCount,
-        },
-        ideEnricher,
-      });
+    const workspaceContext = this.getWorkspaceContext();
+    if (workspaceContext === this.workspaceContext) {
+      this.impactService ??= this.createImpactService(workspaceContext, true);
+      return this.impactService;
     }
-    return this.impactService;
+
+    // Scoped agents receive an isolated, non-persistent service. Reusing the
+    // main singleton here would capture another agent's workspace and could
+    // disclose source metadata across authorization scopes.
+    let service = this.scopedImpactServices.get(workspaceContext);
+    if (!service) {
+      service = this.createImpactService(workspaceContext, false);
+      this.scopedImpactServices.set(workspaceContext, service);
+    }
+    return service;
   }
 
   getFileService(): FileDiscoveryService {
@@ -3943,7 +3966,13 @@ export class Config implements McpContext, AgentLoopContext {
     this.logCurrentModeDuration(this.getApprovalMode());
     coreEvents.off(CoreEvent.AgentsRefreshed, this.onAgentsRefreshed);
     this.agentRegistry?.dispose();
-    this.impactService?.dispose();
+    await this.impactService?.dispose();
+    await Promise.all(
+      Array.from(this.scopedImpactServices.values(), (service) =>
+        service.dispose(),
+      ),
+    );
+    this.scopedImpactServices.clear();
     this.m31aClient?.dispose();
     if (this.mcpClientManager) {
       await this.mcpClientManager.stop();

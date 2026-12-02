@@ -26,48 +26,107 @@ export interface ImpactServiceOptions {
   ideEnricher?: IdeDiagnosticsEnricher;
 }
 
+interface ImpactRuntime {
+  indexer: ImpactIndexer;
+  engine: ImpactAnalysisEngine;
+}
+
 /**
  * High-level lifecycle service coordinating M31A Impact indexing and queries.
+ * First-use construction is single-flight and disposal aborts and awaits active work.
  */
 export class ImpactService {
   private indexer: ImpactIndexer | null = null;
   private engine: ImpactAnalysisEngine | null = null;
   private readonly options: ImpactServiceOptions;
+  private readyPromise: Promise<ImpactRuntime> | null = null;
+  private readonly disposalController = new AbortController();
+  private disposePromise: Promise<void> | null = null;
+  private disposed = false;
 
   constructor(options: ImpactServiceOptions) {
     this.options = options;
   }
 
-  private async ensureReady(): Promise<{
-    indexer: ImpactIndexer;
-    engine: ImpactAnalysisEngine;
-  }> {
-    if (!this.indexer || !this.engine) {
+  private assertUsable(signal?: AbortSignal): void {
+    if (this.disposed) {
+      throw new Error('ImpactService has been disposed.');
+    }
+    if (signal?.aborted || this.disposalController.signal.aborted) {
+      throw new Error('Impact analysis aborted.');
+    }
+  }
+
+  private async ensureReady(signal?: AbortSignal): Promise<ImpactRuntime> {
+    this.assertUsable(signal);
+    if (this.indexer && this.engine) {
+      return { indexer: this.indexer, engine: this.engine };
+    }
+
+    this.readyPromise ??= (async () => {
       await this.options.storage.initialize();
+      this.assertUsable(signal);
       const indexFilePath = path.join(
         this.options.storage.getProjectTempDir(),
         'impact',
         'index-v1.json',
       );
-      this.indexer = new ImpactIndexer({
+      const indexer = new ImpactIndexer({
         workspaceContext: this.options.workspaceContext,
         indexFilePath,
         settings: this.options.settings,
       });
-      this.engine = new ImpactAnalysisEngine(
-        this.indexer,
+      const engine = new ImpactAnalysisEngine(
+        indexer,
         this.options.ideEnricher,
       );
+      this.indexer = indexer;
+      this.engine = engine;
+      return { indexer, engine };
+    })();
+
+    try {
+      return await this.readyPromise;
+    } catch (error) {
+      this.readyPromise = null;
+      throw error;
     }
-    return { indexer: this.indexer, engine: this.engine };
+  }
+
+  private async withSignal<T>(
+    callerSignal: AbortSignal | undefined,
+    operation: (signal: AbortSignal) => Promise<T>,
+  ): Promise<T> {
+    this.assertUsable(callerSignal);
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    const disposalSignal = this.disposalController.signal;
+    if (callerSignal?.aborted || disposalSignal.aborted) {
+      controller.abort();
+    } else {
+      callerSignal?.addEventListener('abort', abort, { once: true });
+      disposalSignal.addEventListener('abort', abort, { once: true });
+    }
+
+    try {
+      return await operation(controller.signal);
+    } finally {
+      callerSignal?.removeEventListener('abort', abort);
+      disposalSignal.removeEventListener('abort', abort);
+    }
   }
 
   async syncIndex(options?: {
     forceRebuild?: boolean;
     signal?: AbortSignal;
   }): Promise<IndexSyncStats> {
-    const { indexer } = await this.ensureReady();
-    return indexer.ensureIndexed(options);
+    const { indexer } = await this.ensureReady(options?.signal);
+    return this.withSignal(options?.signal, (signal) =>
+      indexer.ensureIndexed({
+        forceRebuild: options?.forceRebuild,
+        signal,
+      }),
+    );
   }
 
   async updateFiles(
@@ -75,64 +134,87 @@ export class ImpactService {
     deletedFiles: readonly string[] = [],
     signal?: AbortSignal,
   ): Promise<IndexSyncStats> {
-    const { indexer } = await this.ensureReady();
-    return indexer.updateFiles(changedFiles, deletedFiles, signal);
+    const { indexer } = await this.ensureReady(signal);
+    return this.withSignal(signal, (linkedSignal) =>
+      indexer.updateFiles(changedFiles, deletedFiles, linkedSignal),
+    );
   }
 
   async analyzeSymbol(
     query: SymbolImpactQuery & { refresh?: boolean },
   ): Promise<ImpactReport> {
-    const { indexer, engine } = await this.ensureReady();
-    if (query.refresh !== false) {
-      await indexer.ensureIndexed({ signal: query.signal });
-    }
-    return engine.analyzeSymbol(query);
+    const { indexer, engine } = await this.ensureReady(query.signal);
+    return this.withSignal(query.signal, async (signal) => {
+      if (query.refresh !== false) {
+        await indexer.ensureIndexed({ signal });
+      }
+      return engine.analyzeSymbol({ ...query, signal });
+    });
   }
 
   async analyzeFile(
     query: FileImpactQuery & { refresh?: boolean },
   ): Promise<ImpactReport> {
-    const { indexer, engine } = await this.ensureReady();
-    if (query.refresh !== false) {
-      await indexer.ensureIndexed({ signal: query.signal });
-    }
-    return engine.analyzeFile(query);
+    const { indexer, engine } = await this.ensureReady(query.signal);
+    return this.withSignal(query.signal, async (signal) => {
+      if (query.refresh !== false) {
+        await indexer.ensureIndexed({ signal });
+      }
+      return engine.analyzeFile({ ...query, signal });
+    });
   }
 
   async analyzeDiff(
     query: DiffImpactQuery & { refresh?: boolean },
   ): Promise<ImpactReport> {
-    const { indexer, engine } = await this.ensureReady();
-    if (query.refresh !== false) {
-      await indexer.ensureIndexed({ signal: query.signal });
-    }
-    return engine.analyzeDiff(query);
+    const { indexer, engine } = await this.ensureReady(query.signal);
+    return this.withSignal(query.signal, async (signal) => {
+      if (query.refresh !== false) {
+        await indexer.ensureIndexed({ signal });
+      }
+      return engine.analyzeDiff({ ...query, signal });
+    });
   }
 
   async explainDependency(
     query: ExplainDependencyQuery & { refresh?: boolean },
   ): Promise<ImpactReport> {
-    const { indexer, engine } = await this.ensureReady();
-    if (query.refresh !== false) {
-      await indexer.ensureIndexed({ signal: query.signal });
-    }
-    return engine.explainDependency(query);
+    const { indexer, engine } = await this.ensureReady(query.signal);
+    return this.withSignal(query.signal, async (signal) => {
+      if (query.refresh !== false) {
+        await indexer.ensureIndexed({ signal });
+      }
+      return engine.explainDependency({ ...query, signal });
+    });
   }
 
   async getStatus(options?: {
     refresh?: boolean;
     signal?: AbortSignal;
   }): Promise<ImpactReport> {
-    const { indexer, engine } = await this.ensureReady();
-    if (options?.refresh) {
-      await indexer.ensureIndexed({ signal: options.signal });
-    }
-    return engine.getStatusReport(options?.signal);
+    const { indexer, engine } = await this.ensureReady(options?.signal);
+    return this.withSignal(options?.signal, async (signal) => {
+      if (options?.refresh) {
+        await indexer.ensureIndexed({ signal });
+      }
+      return engine.getStatusReport(signal);
+    });
   }
 
-  dispose(): void {
-    this.indexer?.dispose();
-    this.indexer = null;
-    this.engine = null;
+  dispose(): Promise<void> {
+    if (this.disposePromise) {
+      return this.disposePromise;
+    }
+    this.disposed = true;
+    this.disposalController.abort();
+    this.disposePromise = (async () => {
+      await this.readyPromise?.catch(() => {});
+      const indexer = this.indexer;
+      indexer?.dispose();
+      await indexer?.waitForIdle();
+      this.indexer = null;
+      this.engine = null;
+    })();
+    return this.disposePromise;
   }
 }

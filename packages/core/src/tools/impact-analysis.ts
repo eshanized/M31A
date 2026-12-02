@@ -320,7 +320,7 @@ class ImpactAnalysisInvocation extends BaseToolInvocation<
         }
         case 'status': {
           report = await impactService.getStatus({
-            refresh: this.params.refresh === true,
+            refresh,
             signal: abortSignal,
           });
           break;
@@ -404,6 +404,9 @@ export class ImpactAnalysisTool extends BaseDeclarativeTool<
       (!params.target || !params.explain_target)
     ) {
       return "mode='explain' requires both 'target' (source) and 'explain_target' (destination).";
+    }
+    if (params.staged && (params.base_ref || params.target_ref)) {
+      return "Parameter 'staged' cannot be combined with 'base_ref' or 'target_ref'.";
     }
     if (params.base_ref && params.base_ref.startsWith('-')) {
       return "Parameter 'base_ref' must not start with '-'.";
