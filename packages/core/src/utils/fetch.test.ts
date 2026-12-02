@@ -398,7 +398,7 @@ describe('fetch utils', () => {
       expect(redirectedHeaders.has('authorization')).toBe(false);
       expect(redirectedHeaders.has('cookie')).toBe(false);
       expect(redirectedHeaders.has('x-api-key')).toBe(false);
-      expect(redirectedHeaders.get('x-request-id')).toBe('safe-to-forward');
+      expect(redirectedHeaders.has('x-request-id')).toBe(false);
     });
 
     it('rejects HTTPS redirects that downgrade to plain HTTP', async () => {
