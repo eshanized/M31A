@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { TeamTool, TEAM_TOOL_NAME } from './team-tool.js';
+import { mapTeamAgentInputs, TeamTool, TEAM_TOOL_NAME } from './team-tool.js';
 import { createMockMessageBus } from '../../test-utils/mock-message-bus.js';
 import { makeFakeConfig } from '../../test-utils/config.js';
 
@@ -18,6 +18,47 @@ describe('TeamTool', () => {
   });
 
   afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  it('maps task text into the selected specialist input schema', () => {
+    expect(
+      mapTeamAgentInputs(
+        {
+          type: 'object',
+          properties: { objective: { type: 'string' } },
+          required: ['objective'],
+        },
+        'Investigate the parser',
+      ),
+    ).toEqual({ objective: 'Investigate the parser' });
+
+    expect(
+      mapTeamAgentInputs(
+        {
+          type: 'object',
+          properties: {
+            question: { type: 'string' },
+            context: { type: 'string' },
+          },
+          required: ['question', 'context'],
+        },
+        'Explain the policy engine',
+      ),
+    ).toEqual({
+      question: 'Explain the policy engine',
+      context: 'Explain the policy engine',
+    });
+
+    expect(() =>
+      mapTeamAgentInputs(
+        {
+          type: 'object',
+          properties: { count: { type: 'number' } },
+          required: ['count'],
+        },
+        'Do the task',
+      ),
+    ).toThrow(/required non-string input/);
+  });
 
   it('exposes the canonical agent_team tool name', () => {
     expect(TeamTool.Name).toBe(TEAM_TOOL_NAME);
