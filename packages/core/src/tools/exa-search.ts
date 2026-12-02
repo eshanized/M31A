@@ -1,7 +1,4 @@
-import {
-  fetchWithTimeout,
-  readResponseBodyWithLimit,
-} from '../utils/fetch.js';
+import { fetchWithTimeout, readResponseBodyWithLimit } from '../utils/fetch.js';
 import type {
   WebSearchProvider,
   WebSearchResult,
@@ -89,15 +86,9 @@ export class ExaSearchProvider implements WebSearchProvider {
             isRecord(errorValue) &&
             typeof errorValue['message'] === 'string'
           ) {
-            detail = errorValue['message'].slice(
-              0,
-              MAX_PROVIDER_ERROR_LENGTH,
-            );
+            detail = errorValue['message'].slice(0, MAX_PROVIDER_ERROR_LENGTH);
           } else if (typeof errorBody['message'] === 'string') {
-            detail = errorBody['message'].slice(
-              0,
-              MAX_PROVIDER_ERROR_LENGTH,
-            );
+            detail = errorBody['message'].slice(0, MAX_PROVIDER_ERROR_LENGTH);
           }
         }
       } catch {

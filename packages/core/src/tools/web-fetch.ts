@@ -128,8 +128,7 @@ export function parsePrompt(text: string): {
     // nested parentheses/brackets/braces are valid URL path characters.
     while (/[)\]}]$/.test(candidate)) {
       const closer = candidate.slice(-1);
-      const opener =
-        closer === ')' ? '(' : closer === ']' ? '[' : '{';
+      const opener = closer === ')' ? '(' : closer === ']' ? '[' : '{';
       const openCount = candidate.split(opener).length - 1;
       const closeCount = candidate.split(closer).length - 1;
       if (closeCount <= openCount) break;
@@ -768,11 +767,7 @@ ${wrapUntrusted(aggregatedContent)}
           );
         }
         const headers: Record<string, string> = {};
-        for (const name of [
-          'content-type',
-          'retry-after',
-          'x-request-id',
-        ]) {
+        for (const name of ['content-type', 'retry-after', 'x-request-id']) {
           const value = response.headers.get(name);
           if (value) {
             headers[name] = value.slice(0, 200);
@@ -860,9 +855,11 @@ Response: ${rawResponseText}`,
       if (signal.aborted) {
         throw signal.reason ?? e;
       }
-      const errorMessage = (
-        `Error during experimental fetch for ${url}: ${getErrorMessage(e)}`
-      ).slice(0, 1000);
+      const errorMessage =
+        `Error during experimental fetch for ${url}: ${getErrorMessage(e)}`.slice(
+          0,
+          1000,
+        );
       debugLogger.error(
         `[WebFetchTool] Experimental fetch error: ${errorMessage}`,
       );

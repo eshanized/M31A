@@ -503,7 +503,9 @@ export async function readResponseBodyWithLimit(
   resourceName = 'Response',
 ): Promise<Buffer> {
   if (!Number.isSafeInteger(limit) || limit <= 0) {
-    throw new RangeError('Response size limit must be a positive safe integer.');
+    throw new RangeError(
+      'Response size limit must be a positive safe integer.',
+    );
   }
 
   const contentLength = response.headers.get('content-length');
@@ -648,9 +650,13 @@ export async function fetchWithTimeout(
     try {
       parsed = new URL(candidate);
     } catch (error) {
-      throw new FetchError('Invalid fetch URL: ' + candidate, 'ERR_INVALID_URL', {
-        cause: error,
-      });
+      throw new FetchError(
+        'Invalid fetch URL: ' + candidate,
+        'ERR_INVALID_URL',
+        {
+          cause: error,
+        },
+      );
     }
 
     if (
@@ -768,11 +774,7 @@ export async function fetchWithTimeout(
       const isRedirect = [301, 302, 303, 307, 308].includes(response.status);
       const location = response.headers.get('location');
 
-      if (
-        !shouldFollowRedirects ||
-        !isRedirect ||
-        !location
-      ) {
+      if (!shouldFollowRedirects || !isRedirect || !location) {
         const wasRedirected = redirected;
         if (!response.body) {
           defineResponseMetadata(response, currentUrl.href, wasRedirected);
@@ -825,11 +827,7 @@ export async function fetchWithTimeout(
           statusText: response.statusText,
           headers: response.headers,
         });
-        defineResponseMetadata(
-          wrappedResponse,
-          currentUrl.href,
-          wasRedirected,
-        );
+        defineResponseMetadata(wrappedResponse, currentUrl.href, wasRedirected);
         return wrappedResponse;
       }
 

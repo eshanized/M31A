@@ -218,13 +218,7 @@ describe('parsePrompt', () => {
     const terminalQuestion = 'https://example.com/path?';
 
     const { validUrls, errors } = parsePrompt(
-      nested +
-        ' ' +
-        complex +
-        ' ' +
-        terminalBang +
-        ' ' +
-        terminalQuestion,
+      nested + ' ' + complex + ' ' + terminalBang + ' ' + terminalQuestion,
     );
 
     expect(errors).toHaveLength(0);
@@ -442,9 +436,9 @@ describe('WebFetchTool', () => {
           }),
         }),
       );
-      expect(
-        vi.mocked(fetchUtils.fetchWithTimeout).mock.calls[0]?.[0],
-      ).toBe('https://source-backed.example');
+      expect(vi.mocked(fetchUtils.fetchWithTimeout).mock.calls[0]?.[0]).toBe(
+        'https://source-backed.example',
+      );
       expect(
         vi.mocked(fetchUtils.fetchWithTimeout).mock.invocationCallOrder[0],
       ).toBeLessThan(mockGenerateContent.mock.invocationCallOrder[0]);
@@ -527,8 +521,7 @@ describe('WebFetchTool', () => {
       }
 
       vi.mocked(fetchUtils.isPrivateIp).mockImplementation(
-        async (url) =>
-          new URL(url).hostname === 'private-direct-fetch.example',
+        async (url) => new URL(url).hostname === 'private-direct-fetch.example',
       );
       mockFetch('https://healthy-direct-fetch.example/', {
         status: 200,
@@ -554,9 +547,9 @@ describe('WebFetchTool', () => {
       expect(result.llmContent).toContain('Rate limit exceeded');
       expect(result.llmContent).toContain('Blocked Host');
       expect(fetchUtils.fetchWithTimeout).toHaveBeenCalledTimes(1);
-      expect(
-        vi.mocked(fetchUtils.fetchWithTimeout).mock.calls[0]?.[0],
-      ).toBe('https://healthy-direct-fetch.example');
+      expect(vi.mocked(fetchUtils.fetchWithTimeout).mock.calls[0]?.[0]).toBe(
+        'https://healthy-direct-fetch.example',
+      );
       expect(logWebFetchFallbackAttempt).toHaveBeenCalledWith(
         mockConfig,
         expect.objectContaining({ reason: 'private_ip_skipped' }),
@@ -587,7 +580,11 @@ describe('WebFetchTool', () => {
       );
       mockGenerateContent.mockResolvedValueOnce({
         candidates: [
-          { content: { parts: [{ text: 'Summary with citations [1] and [2].' }] } },
+          {
+            content: {
+              parts: [{ text: 'Summary with citations [1] and [2].' }],
+            },
+          },
         ],
       });
 
@@ -607,8 +604,8 @@ describe('WebFetchTool', () => {
 
       expect(result.error).toBeUndefined();
       expect(fetchUtils.fetchWithTimeout).toHaveBeenCalledTimes(3);
-      const summaryText = mockGenerateContent.mock.calls[0]?.[1]?.[0]?.parts?.[0]
-        ?.text as string;
+      const summaryText = mockGenerateContent.mock.calls[0]?.[1]?.[0]
+        ?.parts?.[0]?.text as string;
       expect(summaryText).toContain(
         '<source id="1" url="https://first-source.example/page">',
       );
@@ -677,8 +674,8 @@ describe('WebFetchTool', () => {
         }),
       );
       expect(result.llmContent).toContain('HTML summary.');
-      const summaryText = mockGenerateContent.mock.calls[0]?.[1]?.[0]?.parts?.[0]
-        ?.text as string;
+      const summaryText = mockGenerateContent.mock.calls[0]?.[1]?.[0]
+        ?.parts?.[0]?.text as string;
       expect(summaryText).toContain(
         'Converted: &lt;html&gt;&lt;body&gt;&lt;h1&gt;Hello web&lt;/h1&gt;&lt;/body&gt;&lt;/html&gt;',
       );
@@ -724,7 +721,9 @@ describe('WebFetchTool', () => {
         .execute({ abortSignal: new AbortController().signal });
 
       expect(result.error?.type).toBe(ToolErrorType.WEB_FETCH_FALLBACK_FAILED);
-      expect(result.llmContent).toContain('Unsupported or missing response content type');
+      expect(result.llmContent).toContain(
+        'Unsupported or missing response content type',
+      );
       expect(read).not.toHaveBeenCalled();
       expect(mockGenerateContent).not.toHaveBeenCalled();
     });
@@ -745,8 +744,8 @@ describe('WebFetchTool', () => {
         .execute({ abortSignal: new AbortController().signal });
 
       expect(result.llmContent).toContain('JSON summary.');
-      const summaryText = mockGenerateContent.mock.calls[0]?.[1]?.[0]?.parts?.[0]
-        ?.text as string;
+      const summaryText = mockGenerateContent.mock.calls[0]?.[1]?.[0]
+        ?.parts?.[0]?.text as string;
       expect(summaryText).toContain(
         '{&quot;version&quot;:&quot;1.2.3&quot;,&quot;stable&quot;:true}',
       );

@@ -198,7 +198,9 @@ describe('fetch utils', () => {
         { headers: { 'content-length': '100' } },
       );
 
-      await expect(readResponseBodyWithLimit(response, 10)).rejects.toMatchObject({
+      await expect(
+        readResponseBodyWithLimit(response, 10),
+      ).rejects.toMatchObject({
         code: 'ERR_RESPONSE_TOO_LARGE',
       });
       expect(cancel).toHaveBeenCalled();
@@ -216,7 +218,9 @@ describe('fetch utils', () => {
         }),
       );
 
-      await expect(readResponseBodyWithLimit(response, 10)).rejects.toMatchObject({
+      await expect(
+        readResponseBodyWithLimit(response, 10),
+      ).rejects.toMatchObject({
         code: 'ERR_RESPONSE_TOO_LARGE',
       });
       expect(cancel).toHaveBeenCalled();
@@ -232,7 +236,9 @@ describe('fetch utils', () => {
         { headers: { 'content-length': '1' } },
       );
 
-      await expect(readResponseBodyWithLimit(response, 10)).rejects.toMatchObject({
+      await expect(
+        readResponseBodyWithLimit(response, 10),
+      ).rejects.toMatchObject({
         code: 'ERR_RESPONSE_TOO_LARGE',
       });
     });
@@ -487,12 +493,42 @@ describe('fetch utils', () => {
     });
 
     it.each([
-      { status: 301, method: 'POST', expectedMethod: 'GET', expectedBody: undefined },
-      { status: 302, method: 'POST', expectedMethod: 'GET', expectedBody: undefined },
-      { status: 303, method: 'PUT', expectedMethod: 'GET', expectedBody: undefined },
-      { status: 303, method: 'HEAD', expectedMethod: 'HEAD', expectedBody: undefined },
-      { status: 307, method: 'POST', expectedMethod: 'POST', expectedBody: 'payload' },
-      { status: 308, method: 'PUT', expectedMethod: 'PUT', expectedBody: 'payload' },
+      {
+        status: 301,
+        method: 'POST',
+        expectedMethod: 'GET',
+        expectedBody: undefined,
+      },
+      {
+        status: 302,
+        method: 'POST',
+        expectedMethod: 'GET',
+        expectedBody: undefined,
+      },
+      {
+        status: 303,
+        method: 'PUT',
+        expectedMethod: 'GET',
+        expectedBody: undefined,
+      },
+      {
+        status: 303,
+        method: 'HEAD',
+        expectedMethod: 'HEAD',
+        expectedBody: undefined,
+      },
+      {
+        status: 307,
+        method: 'POST',
+        expectedMethod: 'POST',
+        expectedBody: 'payload',
+      },
+      {
+        status: 308,
+        method: 'PUT',
+        expectedMethod: 'PUT',
+        expectedBody: 'payload',
+      },
     ])(
       'applies HTTP redirect semantics for $status $method',
       async ({ status, method, expectedMethod, expectedBody }) => {
@@ -617,11 +653,9 @@ describe('fetch utils', () => {
           }),
       );
 
-      const pending = fetchWithTimeout(
-        'https://slow-request.example/',
-        1000,
-        { signal: controller.signal },
-      );
+      const pending = fetchWithTimeout('https://slow-request.example/', 1000, {
+        signal: controller.signal,
+      });
       controller.abort('caller cancelled');
 
       await expect(pending).rejects.toMatchObject({

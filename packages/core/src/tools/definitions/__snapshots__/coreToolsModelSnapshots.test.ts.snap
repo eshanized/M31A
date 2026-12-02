@@ -235,7 +235,7 @@ exports[`coreTools snapshots for specific models > Model: default > snapshot for
 
 exports[`coreTools snapshots for specific models > Model: default > snapshot for tool: google_web_search 1`] = `
 {
-  "description": "Performs a grounded Google Search to find information across the internet. Returns a synthesized answer with citations (e.g., [1]) and source URIs. Best for finding up-to-date documentation, troubleshooting obscure errors, or broad research. Use this when you don't have a specific URL. If a search result requires deeper analysis, follow up by using 'web_fetch' on the provided URI.",
+  "description": "Searches the public web using Exa and returns ranked results with source URLs and relevant excerpts. Use this when you need to discover sources and do not already have a URL. Follow up by using 'web_fetch' to retrieve and analyze a result.",
   "name": "google_web_search",
   "parametersJsonSchema": {
     "properties": {

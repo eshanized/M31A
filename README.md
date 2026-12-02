@@ -118,9 +118,9 @@ M31A also supports interactive credential setup via `/auth`. See the
 [authentication guide](./website/docs/getting-started/authentication.md) for all
 supported configuration options.
 
-Web search currently uses the Exa adapter and requires `EXA_API_KEY`.
-Without that key, M31A and direct `web_fetch` continue to work; only web search
-returns an actionable configuration error. The search-provider interface is
+Web search currently uses the Exa adapter and requires `EXA_API_KEY`. Without
+that key, M31A and direct `web_fetch` continue to work; only web search returns
+an actionable configuration error. The search-provider interface is
 provider-neutral so alternative or self-hosted adapters can be added without
 changing the agent-facing tool contract. No anonymous search fallback is
 configured by default.
