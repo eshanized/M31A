@@ -545,7 +545,13 @@ export class TeamService {
   startRun(input: StartRunInput): TeamRunRecord {
     this.requireMember(input.agentId);
     if (input.taskId !== undefined) {
-      this.requireTask(input.taskId);
+      const task = this.requireTask(input.taskId);
+      if (task.status !== 'in_progress' || task.assignee !== input.agentId) {
+        throw new Error(
+          `Task "${input.taskId}" must be claimed by "${input.agentId}" before starting a run`,
+        );
+      }
+      this.assertOwnershipAvailable(task.ownedPaths, input.taskId);
     }
     const run: TeamRunRecord = {
       id: this.nextId('run'),
