@@ -557,7 +557,24 @@ export async function fetchWithTimeout(
         'Only credential-free HTTP and HTTPS URLs may be fetched.',
       );
     }
-    if (await isPrivateIp(parsed.href)) {
+    const isPrivate = await new Promise<boolean>((resolve, reject) => {
+      const onAbort = () => {
+        controller.signal.removeEventListener('abort', onAbort);
+        reject(makeAbortError(new Error('The operation was aborted')));
+      };
+      controller.signal.addEventListener('abort', onAbort, { once: true });
+      isPrivateIp(parsed.href).then(
+        (value) => {
+          controller.signal.removeEventListener('abort', onAbort);
+          resolve(value);
+        },
+        (error: unknown) => {
+          controller.signal.removeEventListener('abort', onAbort);
+          reject(error);
+        },
+      );
+    });
+    if (isPrivate) {
       throw new PrivateIpError(
         'Access to blocked or private host ' + parsed.href + ' is not allowed.',
       );
@@ -677,6 +694,15 @@ export async function fetchWithTimeout(
       }
 
       await response.body?.cancel().catch(() => {});
+      if (
+        currentUrl.protocol === 'https:' &&
+        nextUrl.protocol === 'http:'
+      ) {
+        throw new FetchError(
+          'Refusing an HTTPS-to-HTTP redirect while fetching ' + url,
+          'ERR_INSECURE_REDIRECT',
+        );
+      }
       await validateDestination(nextUrl.href);
 
       if (nextUrl.origin !== currentUrl.origin) {
