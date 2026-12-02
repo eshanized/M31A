@@ -1,4 +1,7 @@
-import { type AgentLoopContext } from '../config/agent-loop-context.js';
+import {
+  MAX_SUBAGENT_DEPTH,
+  type AgentLoopContext,
+} from '../config/agent-loop-context.js';
 import { reportError } from '../utils/errorReporting.js';
 import { randomUUID } from 'node:crypto';
 import { ApprovalMode } from '../policy/types.js';
