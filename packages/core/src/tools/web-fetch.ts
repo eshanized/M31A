@@ -40,7 +40,6 @@ import type { AgentLoopContext } from '../config/agent-loop-context.js';
 
 const URL_FETCH_TIMEOUT_MS = 10000;
 const MAX_CONTENT_LENGTH = 250000;
-const MAX_EXPERIMENTAL_FETCH_SIZE = 10 * 1024 * 1024; // 10MB
 const USER_AGENT =
   'Mozilla/5.0 (compatible; M31A/1.0; +https://github.com/eshanized/M31A)';
 const TRUNCATION_WARNING = '\n\n... [Content truncated due to size limit] ...';
@@ -119,6 +118,12 @@ export function parsePrompt(text: string): {
   for (const matchedToken of matches) {
     let candidate = matchedToken;
 
+    // A period immediately after a closing prose parenthesis is outside the
+    // URL. Other terminal punctuation is retained whenever URL parsing accepts it.
+    if (/[.,;:]$/.test(candidate) && /[)\]}]$/.test(candidate.slice(0, -1))) {
+      candidate = candidate.slice(0, -1);
+    }
+
     // Remove a closing delimiter only when it is unbalanced. Balanced and
     // nested parentheses/brackets/braces are valid URL path characters.
     while (/[)\]}]$/.test(candidate)) {
@@ -132,7 +137,19 @@ export function parsePrompt(text: string): {
     }
 
     try {
-      const url = new URL(candidate);
+      let url = new URL(candidate);
+      // A comma appended to a bare hostname is sentence punctuation rather
+      // than a valid DNS hostname. Do not strip punctuation from paths,
+      // queries, fragments, or valid terminal URL characters such as ! and ?.
+      if (
+        url.hostname.endsWith(',') &&
+        url.pathname === '/' &&
+        !url.search &&
+        !url.hash
+      ) {
+        candidate = candidate.slice(0, -1);
+        url = new URL(candidate);
+      }
       if (!['http:', 'https:'].includes(url.protocol)) {
         errors.push(
           'Unsupported protocol in URL: "' +
@@ -492,11 +509,11 @@ class WebFetchToolInvocation extends BaseToolInvocation<
           (index + 1) +
           '" url="' +
           sanitizeXml(success.url) +
-          '">\\n' +
+          '">\n' +
           sanitizeXml(finalContentsByUrl.get(success.url) ?? success.content) +
-          '\\n</source>',
+          '\n</source>',
       )
-      .join('\\n');
+      .join('\n');
 
     try {
       const m31aClient = this.context.m31aClient;
