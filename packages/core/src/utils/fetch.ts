@@ -508,8 +508,6 @@ export async function fetchWithTimeout(
     timedOut = true;
     controller.abort();
   }, timeout);
-  timeoutId.unref?.();
-
   const onExternalAbort = () => {
     controller.abort(options?.signal?.reason);
   };
