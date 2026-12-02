@@ -55,6 +55,20 @@ You are a markdown agent.`);
       });
     });
 
+    it('should parse and expose the allow_subagents opt-in', async () => {
+      const filePath = await writeAgentMarkdown(`---
+name: orchestrator-agent
+description: An agent allowed to delegate
+allow_subagents: true
+---
+Delegate only to relevant specialists.`);
+
+      const parsed = await parseAgentMarkdown(filePath);
+      expect(parsed[0]).toMatchObject({ allow_subagents: true });
+      const definition = markdownToAgentDefinition(parsed[0]);
+      expect(definition).toMatchObject({ allowSubagents: true });
+    });
+
     it('should parse frontmatter with tools and model config', async () => {
       const filePath = await writeAgentMarkdown(`---
 name: complex-agent
@@ -335,6 +349,19 @@ Body`);
         const error = await parseAgentMarkdown(filePath).catch((e) => e);
         expect(error).toBeInstanceOf(AgentLoadError);
         expect(error.message).toContain('Validation failed');
+        expect(error.message).toContain('description: Required');
+        expect(error.message).not.toContain('Remote Agent');
+      });
+
+      it('should infer local agent kind when allow_subagents is specified', async () => {
+        const filePath = await writeAgentMarkdown(`---
+name: invalid-local-subagent
+allow_subagents: true
+# missing description
+---
+Body`);
+        const error = await parseAgentMarkdown(filePath).catch((e) => e);
+        expect(error).toBeInstanceOf(AgentLoadError);
         expect(error.message).toContain('description: Required');
         expect(error.message).not.toContain('Remote Agent');
       });

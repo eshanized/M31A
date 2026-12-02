@@ -1,4 +1,7 @@
-import { type AgentLoopContext } from '../config/agent-loop-context.js';
+import {
+  MAX_SUBAGENT_DEPTH,
+  type AgentLoopContext,
+} from '../config/agent-loop-context.js';
 import { reportError } from '../utils/errorReporting.js';
 import { randomUUID } from 'node:crypto';
 import { ApprovalMode } from '../policy/types.js';
@@ -77,6 +80,7 @@ import { debugLogger } from '../utils/debugLogger.js';
 import { getModelConfigAlias } from './registry.js';
 import { getVersion } from '../utils/version.js';
 import { getToolCallContext } from '../utils/toolCallContext.js';
+import { AGENT_TOOL_NAME } from '../tools/tool-names.js';
 import { scheduleAgentTools } from './agent-scheduler.js';
 import { renderCoreAgentContract } from '../prompts/prompt-contract.js';
 import { DeadlineTimer } from '../utils/deadlineTimer.js';
@@ -144,6 +148,7 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
       config: this.context.config,
       promptId: this.agentId,
       parentSessionId: this.context.parentSessionId || this.context.promptId, // Always preserve the main agent session ID
+      subagentDepth: this.context.subagentDepth,
       m31aClient: this.context.m31aClient,
       sandboxManager: this.context.sandboxManager,
       toolRegistry: this.toolRegistry,
@@ -198,9 +203,37 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
     const parentToolRegistry = context.toolRegistry;
 
     const registerToolInstance = (tool: AnyDeclarativeTool) => {
-      // Check if the tool is an agent tool to prevent recursion.
-      // We do not allow agents to call other agents.
       if (tool.kind === Kind.Agent) {
+        const nextDepth = (context.subagentDepth ?? 0) + 1;
+        // Only expose invoke_agent when the definition explicitly opts in and
+        // the child can still legally invoke another subagent level.
+        // Other agent-kind tools (including agent_team) remain unavailable to
+        // children, and the global depth cap prevents unbounded delegation.
+        if (
+          tool.name !== AGENT_TOOL_NAME ||
+          !definition.allowSubagents ||
+          nextDepth >= MAX_SUBAGENT_DEPTH
+        ) {
+          return;
+        }
+
+        const clonedTool = tool.clone(subagentMessageBus);
+        const contextAwareTool = clonedTool as AnyDeclarativeTool & {
+          setAgentLoopContext?: (context: AgentLoopContext) => void;
+        };
+        contextAwareTool.setAgentLoopContext?.({
+          config: context.config,
+          promptId: context.promptId,
+          parentSessionId: context.parentSessionId ?? context.promptId,
+          toolRegistry: agentToolRegistry,
+          promptRegistry: agentPromptRegistry,
+          resourceRegistry: agentResourceRegistry,
+          messageBus: subagentMessageBus,
+          m31aClient: context.m31aClient,
+          sandboxManager: context.sandboxManager,
+          subagentDepth: nextDepth,
+        });
+        agentToolRegistry.registerTool(clonedTool);
         return;
       }
 
@@ -208,7 +241,7 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
         return;
       }
 
-      // Clone the tool, so it gets its own state and subagent messageBus
+      // Clone the tool, so it gets its own state and subagent messageBus.
       const clonedTool = tool.clone(subagentMessageBus);
       agentToolRegistry.registerTool(clonedTool);
     };

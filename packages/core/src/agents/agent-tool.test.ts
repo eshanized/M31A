@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { AgentTool } from './agent-tool.js';
+import { MAX_SUBAGENT_DEPTH } from '../config/agent-loop-context.js';
 import { makeFakeConfig } from '../test-utils/config.js';
 import { createMockMessageBus } from '../test-utils/mock-message-bus.js';
 import type { Config } from '../config/config.js';
 import type { MessageBus } from '../confirmation-bus/message-bus.js';
+import type { AgentLoopContext } from '../config/agent-loop-context.js';
 import { LocalSubagentInvocation } from './local-invocation.js';
 import { RemoteAgentInvocation } from './remote-invocation.js';
 import { LocalSessionInvocation } from './local-session-invocation.js';
@@ -114,6 +116,23 @@ describe('AgentTool', () => {
       mockConfig,
       { query: 'Search something' },
       mockMessageBus,
+    );
+  });
+
+  it('should reject delegation beyond the global depth limit', () => {
+    tool.setAgentLoopContext({
+      ...({} as unknown as AgentLoopContext),
+      config: mockConfig,
+      subagentDepth: MAX_SUBAGENT_DEPTH,
+    });
+
+    expect(() =>
+      tool['createInvocation'](
+        { agent_name: 'TestLocalAgent', prompt: 'Nested task' },
+        mockMessageBus,
+      ),
+    ).toThrow(
+      `Maximum nested subagent depth (${MAX_SUBAGENT_DEPTH}) exceeded.`,
     );
   });
 

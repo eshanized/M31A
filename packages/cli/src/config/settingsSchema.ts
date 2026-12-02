@@ -2186,6 +2186,17 @@ const SETTINGS_SCHEMA = {
         description: 'Enable local and remote subagents.',
         showInDialog: false,
       },
+      agentTeams: {
+        type: 'boolean',
+        label: 'Agent Teams',
+        category: 'Experimental',
+        requiresRestart: true,
+        default: false,
+        description: oneLine`
+          Enable durable multi-agent teams with dependency-aware tasks, isolated Git worktrees, and bounded concurrent execution.
+        `,
+        showInDialog: true,
+      },
       worktrees: {
         type: 'boolean',
         label: 'Enable Git Worktrees',

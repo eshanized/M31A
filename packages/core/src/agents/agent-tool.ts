@@ -7,7 +7,10 @@ import {
   type ToolCallConfirmationDetails,
   type ExecuteOptions,
 } from '../tools/tools.js';
-import { type AgentLoopContext } from '../config/agent-loop-context.js';
+import {
+  MAX_SUBAGENT_DEPTH,
+  type AgentLoopContext,
+} from '../config/agent-loop-context.js';
 import type { MessageBus } from '../confirmation-bus/message-bus.js';
 import type { AgentDefinition, AgentInputs } from './types.js';
 import { LocalSubagentInvocation } from './local-invocation.js';
@@ -41,7 +44,7 @@ export class AgentTool extends BaseDeclarativeTool<
   static readonly Name = AGENT_TOOL_NAME;
 
   constructor(
-    private readonly context: AgentLoopContext,
+    private context: AgentLoopContext,
     messageBus: MessageBus,
     private readonly onAgentEvent?: (event: AgentEvent) => void,
   ) {
@@ -71,12 +74,25 @@ export class AgentTool extends BaseDeclarativeTool<
     );
   }
 
+  /**
+   * Rebinds a cloned agent tool to the current subagent's restricted registries.
+   */
+  setAgentLoopContext(context: AgentLoopContext): void {
+    this.context = context;
+  }
+
   protected createInvocation(
     params: { agent_name: string; prompt: string },
     messageBus: MessageBus,
     _toolName?: string,
     _toolDisplayName?: string,
   ): ToolInvocation<{ agent_name: string; prompt: string }, ToolResult> {
+    if ((this.context.subagentDepth ?? 0) >= MAX_SUBAGENT_DEPTH) {
+      throw new Error(
+        `Maximum nested subagent depth (${MAX_SUBAGENT_DEPTH}) exceeded.`,
+      );
+    }
+
     const registry = this.context.config.getAgentRegistry();
     const definition = registry.getDefinition(params.agent_name);
 

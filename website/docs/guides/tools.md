@@ -70,6 +70,40 @@ non-numeric or out-of-range values are ignored and the 10 MiB default is used).
 | `complete_task` | Mark a delegated task complete. |
 | `ask_user` | Ask the user a clarifying question. |
 | `invoke_agent` | Invoke a subagent. |
+| `agent_team` | Coordinate durable teammates (`experimental.agentTeams`). Each teammate runs in a dedicated Git worktree. |
+
+## Custom-agent delegation
+
+Local agent definitions can opt into nested delegation with
+`allow_subagents: true` in their YAML frontmatter. Delegation is disabled for
+custom agents by default (the built-in `generalist` agent enables it within
+the same safety boundary). Nested invocation is bounded to two subagent
+levels; the agent-team tool is never exposed to child agents.
+
+```yaml
+---
+name: engineering-orchestrator
+description: Coordinates independent specialist investigations
+allow_subagents: true
+tools:
+  - list_directory
+  - read_file
+  - invoke_agent
+---
+Delegate independent investigations to the most relevant specialists and
+synthesize their evidence before reporting.
+```
+
+## Durable agent teams (experimental)
+
+Enable `experimental.agentTeams` in settings to expose `agent_team`.
+Choose a registered local definition with `agentName` when spawning a teammate.
+Teammate worktrees require a Git repository: each teammate receives a dedicated
+Git worktree, and declaring workspace-relative `ownedPaths` on tasks rejects
+overlapping active file ownership. Runs for a single teammate are serialized
+while different teammates can run concurrently (default concurrency limit: 2).
+Team state persists across mutations and settled runs, and can be restored
+explicitly with `save` and `load`.
 
 ## Task tracker (experimental)
 

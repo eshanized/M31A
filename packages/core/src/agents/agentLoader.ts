@@ -96,6 +96,7 @@ const localAgentSchema = z
     temperature: z.number().optional(),
     max_turns: z.number().int().positive().optional(),
     timeout_mins: z.number().int().positive().optional(),
+    allow_subagents: z.boolean().optional(),
   })
   .strict();
 
@@ -253,7 +254,8 @@ function guessIntendedKind(rawInput: unknown): 'local' | 'remote' | undefined {
     'model' in input ||
     'temperature' in input ||
     'max_turns' in input ||
-    'timeout_mins' in input;
+    'timeout_mins' in input ||
+    'allow_subagents' in input;
   const hasRemoteKeys =
     'agent_card_url' in input || 'auth' in input || 'agent_card_json' in input;
 
@@ -582,6 +584,7 @@ export function markdownToAgentDefinition(
       maxTurns: markdown.max_turns ?? DEFAULT_MAX_TURNS,
       maxTimeMinutes: markdown.timeout_mins ?? DEFAULT_MAX_TIME_MINUTES,
     },
+    allowSubagents: markdown.allow_subagents ?? false,
     toolConfig: markdown.tools
       ? {
           tools: markdown.tools,

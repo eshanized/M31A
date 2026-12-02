@@ -18,6 +18,7 @@ export const GeneralistAgent = (
 ): LocalAgentDefinition<typeof GeneralistAgentSchema> => ({
   kind: 'local',
   promptInheritance: 'full-primary',
+  allowSubagents: true,
   name: 'generalist',
   displayName: 'Generalist Agent',
   get description() {

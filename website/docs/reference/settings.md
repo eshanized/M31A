@@ -207,7 +207,8 @@ Selected keys:
 | Key | Default | Purpose |
 | --- | --- | --- |
 | `worktrees` | `false` | Git worktree support. |
-| `enableAgents` | `true` | Subagents. |
+| `enableAgents` | `true` | Local and remote subagents. |
+| `agentTeams` | `false` | Durable teams with isolated worktrees and bounded parallel runs. |
 | `voiceMode` | `false` | Voice dictation. |
 | `extensionManagement` | `true` | Extension management. |
 | `extensionConfig` | `true` | Extension settings requests. |

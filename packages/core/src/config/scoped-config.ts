@@ -13,6 +13,7 @@ import { WorkspaceContext } from '../utils/workspaceContext.js';
  * This follows the same pattern as `toolCallContext` and `promptIdContext`.
  */
 const workspaceContextOverride = new AsyncLocalStorage<WorkspaceContext>();
+const targetDirOverride = new AsyncLocalStorage<string>();
 const memoryInboxAccessOverride = new AsyncLocalStorage<boolean>();
 const autoMemoryExtractionWriteAccessOverride =
   new AsyncLocalStorage<boolean>();
@@ -23,6 +24,26 @@ const autoMemoryExtractionWriteAccessOverride =
  */
 export function getWorkspaceContextOverride(): WorkspaceContext | undefined {
   return workspaceContextOverride.getStore();
+}
+
+/** Returns the active isolated working directory, if a run is scoped to one. */
+export function getTargetDirOverride(): string | undefined {
+  return targetDirOverride.getStore();
+}
+
+/**
+ * Runs an agent inside an isolated working directory without mutating the
+ * shared Config instance. File tools and shell tools resolve their default
+ * paths through Config.getTargetDir(), which consults this async scope.
+ */
+export function runWithScopedTargetDir<T>(targetDir: string, fn: () => T): T {
+  const resolved = path.resolve(targetDir);
+  if (resolved === path.parse(resolved).root) {
+    throw new Error(
+      `Cannot use filesystem root as an isolated workspace: ${targetDir}`,
+    );
+  }
+  return targetDirOverride.run(resolved, fn);
 }
 
 /**

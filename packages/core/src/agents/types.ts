@@ -221,6 +221,11 @@ export interface LocalAgentDefinition<
   runConfig: RunConfig;
 
   // Optional configs
+  /**
+   * Allow this agent to delegate to other registered agents. Disabled by default.
+   */
+  allowSubagents?: boolean;
+
   toolConfig?: ToolConfig;
 
   /**
