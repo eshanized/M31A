@@ -14,7 +14,11 @@ describe('TeamTool', () => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'team-tool-test-'));
     const config = makeFakeConfig({});
     config.storage.getProjectTempDir = () => dir;
-    tool = new TeamTool(config, createMockMessageBus());
+    tool = new TeamTool(
+      config,
+      createMockMessageBus(),
+      async (run) => `Executed ${run.agentId}: ${run.message}`,
+    );
   });
 
   afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
