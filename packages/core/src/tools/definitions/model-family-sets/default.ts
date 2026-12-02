@@ -458,9 +458,11 @@ The user has the ability to modify the \`new_string\` content. If modified, this
     },
   },
 
+  // Keep the historical google_web_search schema name for policy and
+  // persisted tool-call compatibility; the implementation uses WebSearchProvider.
   google_web_search: {
     name: WEB_SEARCH_TOOL_NAME,
-    description: `Performs a grounded Google Search to find information across the internet. Returns a synthesized answer with citations (e.g., [1]) and source URIs. Best for finding up-to-date documentation, troubleshooting obscure errors, or broad research. Use this when you don't have a specific URL. If a search result requires deeper analysis, follow up by using '${WEB_FETCH_TOOL_NAME}' on the provided URI.`,
+    description: `Searches the public web using Exa and returns ranked results with source URLs and relevant excerpts. Use this when you need to discover sources and do not already have a URL. Follow up by using '${WEB_FETCH_TOOL_NAME}' to retrieve and analyze a result.`,
     parametersJsonSchema: {
       type: 'object',
       properties: {

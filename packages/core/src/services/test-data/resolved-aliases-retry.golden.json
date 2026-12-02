@@ -86,24 +86,14 @@
     "model": "nvidia/nemotron-3-ultra-550b-a55b",
     "generateContentConfig": {
       "temperature": 0,
-      "topP": 1,
-      "tools": [
-        {
-          "googleSearch": {}
-        }
-      ]
+      "topP": 1
     }
   },
   "web-fetch": {
     "model": "nvidia/nemotron-3-ultra-550b-a55b",
     "generateContentConfig": {
       "temperature": 0,
-      "topP": 1,
-      "tools": [
-        {
-          "urlContext": {}
-        }
-      ]
+      "topP": 1
     }
   },
   "web-fetch-fallback": {

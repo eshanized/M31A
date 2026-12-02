@@ -1,4 +1,4 @@
-import { getErrorMessage, isAbortError } from './errors.js';
+import { getErrorMessage } from './errors.js';
 import { URL } from 'node:url';
 import * as net from 'node:net';
 import * as undici from 'undici';
@@ -492,67 +492,468 @@ export function createSafeProxyAgent(
   });
 }
 
+/**
+ * Reads a response body with a hard limit on the bytes exposed by Fetch.
+ * Node's Fetch implementation transparently decompresses responses, so this
+ * limit also applies to the decoded body rather than only the wire size.
+ */
+export async function readResponseBodyWithLimit(
+  response: Response,
+  limit: number,
+  resourceName = 'Response',
+): Promise<Buffer> {
+  if (!Number.isSafeInteger(limit) || limit <= 0) {
+    throw new RangeError(
+      'Response size limit must be a positive safe integer.',
+    );
+  }
+
+  const contentLength = response.headers.get('content-length');
+  if (contentLength && /^\d+$/.test(contentLength)) {
+    const declaredLength = Number(contentLength);
+    if (Number.isSafeInteger(declaredLength) && declaredLength > limit) {
+      await response.body?.cancel().catch(() => {});
+      throw new FetchError(
+        resourceName + ' exceeds size limit of ' + limit + ' bytes.',
+        'ERR_RESPONSE_TOO_LARGE',
+      );
+    }
+  }
+
+  if (!response.body) return Buffer.alloc(0);
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalLength = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      totalLength += value.byteLength;
+      if (totalLength > limit) {
+        await reader.cancel().catch(() => {});
+        throw new FetchError(
+          resourceName + ' exceeds size limit of ' + limit + ' bytes.',
+          'ERR_RESPONSE_TOO_LARGE',
+        );
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  return Buffer.concat(chunks, totalLength);
+}
+
+/**
+ * Resolves the configurable maximum body size for normal WebFetch requests.
+ * Values outside 1 KiB..50 MiB are ignored in favor of the safe default.
+ */
+export function getMaxWebFetchResponseBytes(): number {
+  const fallback = 10 * 1024 * 1024;
+  const configured = Number(process.env['M31A_WEB_FETCH_MAX_BYTES']);
+  return Number.isSafeInteger(configured) &&
+    configured >= 1024 &&
+    configured <= 50 * 1024 * 1024
+    ? configured
+    : fallback;
+}
+
 export async function fetchWithTimeout(
   url: string,
   timeout: number,
   options?: RequestInit,
 ): Promise<Response> {
-  if (await isPrivateIp(url)) {
-    throw new PrivateIpError(
-      `Access to blocked or private host ${url} is not allowed.`,
-    );
+  if (!Number.isFinite(timeout) || timeout <= 0) {
+    throw new RangeError('Fetch timeout must be a positive finite number.');
   }
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeout);
+  let timedOut = false;
+  let cleanedUp = false;
+  let activeResponse: Response | undefined;
+  let activeReader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  let ownedDispatcher: undici.Dispatcher | undefined;
+
+  const cancelActiveBody = (reason?: unknown) => {
+    const cancellation = activeReader
+      ? activeReader.cancel(reason)
+      : activeResponse?.body?.cancel(reason);
+    if (cancellation) {
+      void cancellation.catch(() => {}).finally(cleanup);
+    } else {
+      cleanup();
+    }
+  };
+
+  const onExternalAbort = () => {
+    controller.abort(options?.signal?.reason);
+    if (activeReader || activeResponse) {
+      cancelActiveBody(options?.signal?.reason);
+    }
+  };
+
+  const cleanup = () => {
+    if (cleanedUp) return;
+    cleanedUp = true;
+    clearTimeout(timeoutId);
+    options?.signal?.removeEventListener('abort', onExternalAbort);
+    const dispatcher = ownedDispatcher;
+    ownedDispatcher = undefined;
+    if (dispatcher && typeof dispatcher.close === 'function') {
+      void dispatcher.close().catch(() => {});
+    }
+  };
+
+  const timeoutId = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+    if (activeReader || activeResponse) {
+      cancelActiveBody();
+    } else {
+      cleanup();
+    }
+  }, timeout);
 
   if (options?.signal) {
     if (options.signal.aborted) {
-      controller.abort();
+      onExternalAbort();
     } else {
-      options.signal.addEventListener('abort', () => controller.abort(), {
-        once: true,
-      });
+      options.signal.addEventListener('abort', onExternalAbort, { once: true });
     }
   }
 
-  try {
-    const fetchOptions: RequestInit & { dispatcher?: undici.Dispatcher } = {
-      ...options,
-      signal: controller.signal,
-    };
+  const makeAbortError = (error: unknown): Error => {
+    if (options?.signal?.aborted) {
+      const reason: unknown = options.signal.reason;
+      if (reason instanceof Error) return reason;
+      const abortError = new Error('The operation was aborted', {
+        cause: reason,
+      });
+      abortError.name = 'AbortError';
+      return abortError;
+    }
+    if (timedOut) {
+      return new FetchError(
+        'Request timed out after ' + timeout + 'ms',
+        'ETIMEDOUT',
+      );
+    }
+    return error instanceof Error ? error : new Error(String(error));
+  };
 
-    if (!fetchOptions.dispatcher) {
-      fetchOptions.dispatcher = currentProxy
-        ? createSafeProxyAgent(currentProxy)
-        : defaultSafeAgent;
+  const validateDestination = async (candidate: string): Promise<URL> => {
+    let parsed: URL;
+    try {
+      parsed = new URL(candidate);
+    } catch (error) {
+      throw new FetchError(
+        'Invalid fetch URL: ' + candidate,
+        'ERR_INVALID_URL',
+        {
+          cause: error,
+        },
+      );
     }
 
-    const response = await fetch(url, fetchOptions);
-    return response;
-  } catch (error) {
-    if (isAbortError(error)) {
-      // If the caller's own signal was already aborted, this is a user-initiated
-      // cancellation (e.g. Ctrl+C), not an internal timeout. Re-throw as a plain
-      // AbortError so the retry layer does NOT treat it as a retryable ETIMEDOUT.
-      if (options?.signal?.aborted) {
-        // Rethrow the original abort reason or the caught error to preserve
-        // the stack trace and any custom abort reason (e.g. from Ctrl+C).
-        throw options.signal.reason ?? error;
+    if (
+      !['http:', 'https:'].includes(parsed.protocol) ||
+      parsed.username ||
+      parsed.password
+    ) {
+      throw new FetchError(
+        'Only credential-free HTTP and HTTPS URLs may be fetched.',
+        'ERR_INVALID_URL',
+      );
+    }
+
+    const isPrivate = await new Promise<boolean>((resolve, reject) => {
+      if (controller.signal.aborted) {
+        reject(makeAbortError(new Error('The operation was aborted')));
+        return;
       }
-      throw new FetchError(`Request timed out after ${timeout}ms`, 'ETIMEDOUT');
+
+      const onAbort = () => {
+        controller.signal.removeEventListener('abort', onAbort);
+        reject(makeAbortError(new Error('The operation was aborted')));
+      };
+      controller.signal.addEventListener('abort', onAbort, { once: true });
+
+      isPrivateIp(parsed.href).then(
+        (value) => {
+          controller.signal.removeEventListener('abort', onAbort);
+          resolve(value);
+        },
+        (error: unknown) => {
+          controller.signal.removeEventListener('abort', onAbort);
+          reject(error);
+        },
+      );
+    });
+
+    if (isPrivate) {
+      throw new PrivateIpError(
+        'Access to blocked or private host ' + parsed.href + ' is not allowed.',
+      );
+    }
+    if (controller.signal.aborted) {
+      throw makeAbortError(new Error('The operation was aborted'));
+    }
+    return parsed;
+  };
+
+  const defineResponseMetadata = (
+    response: Response,
+    responseUrl: string,
+    wasRedirected: boolean,
+  ) => {
+    Object.defineProperty(response, 'url', {
+      configurable: true,
+      value: response.url || responseUrl,
+    });
+    Object.defineProperty(response, 'redirected', {
+      configurable: true,
+      value: wasRedirected,
+    });
+  };
+
+  try {
+    if (controller.signal.aborted) {
+      throw makeAbortError(new Error('The operation was aborted'));
+    }
+
+    let currentUrl = await validateDestination(url);
+    let requestMethod = (options?.method ?? 'GET').toUpperCase();
+    let requestBody = options?.body;
+    const requestHeaders = new Headers(options?.headers);
+    const originalDispatcher = (
+      options as (RequestInit & { dispatcher?: undici.Dispatcher }) | undefined
+    )?.dispatcher;
+
+    if (!originalDispatcher && currentProxy) {
+      ownedDispatcher = createSafeProxyAgent(currentProxy);
+    }
+    const dispatcher =
+      originalDispatcher ?? ownedDispatcher ?? defaultSafeAgent;
+
+    const shouldFollowRedirects =
+      options?.redirect === undefined || options.redirect === 'follow';
+    const maxRedirects = 5;
+    let redirectCount = 0;
+    let redirected = false;
+    const visitedUrls = new Set<string>([currentUrl.href]);
+
+    while (true) {
+      if (controller.signal.aborted) {
+        throw makeAbortError(new Error('The operation was aborted'));
+      }
+
+      const fetchOptions: RequestInit & { dispatcher?: undici.Dispatcher } = {
+        ...options,
+        method: requestMethod,
+        headers: requestHeaders,
+        body: requestBody,
+        redirect: shouldFollowRedirects ? 'manual' : options?.redirect,
+        signal: controller.signal,
+        dispatcher,
+      };
+
+      const response = await fetch(
+        redirectCount === 0 ? url : currentUrl.href,
+        fetchOptions,
+      );
+      if (controller.signal.aborted) {
+        await response.body?.cancel().catch(() => {});
+        throw makeAbortError(new Error('The operation was aborted'));
+      }
+      activeResponse = response;
+
+      const isRedirect = [301, 302, 303, 307, 308].includes(response.status);
+      const location = response.headers.get('location');
+
+      if (!shouldFollowRedirects || !isRedirect || !location) {
+        const wasRedirected = redirected;
+        if (!response.body) {
+          defineResponseMetadata(response, currentUrl.href, wasRedirected);
+          cleanup();
+          return response;
+        }
+
+        activeReader = response.body.getReader();
+        const wrappedBody = new ReadableStream<Uint8Array>({
+          async pull(streamController) {
+            try {
+              const chunk = await activeReader!.read();
+              if (controller.signal.aborted) {
+                activeReader = undefined;
+                activeResponse = undefined;
+                streamController.error(
+                  makeAbortError(new Error('The operation was aborted')),
+                );
+                cleanup();
+                return;
+              }
+              if (chunk.done) {
+                activeReader = undefined;
+                activeResponse = undefined;
+                streamController.close();
+                cleanup();
+                return;
+              }
+              streamController.enqueue(chunk.value);
+            } catch (error) {
+              activeReader = undefined;
+              activeResponse = undefined;
+              streamController.error(makeAbortError(error));
+              cleanup();
+            }
+          },
+          async cancel(reason) {
+            try {
+              await activeReader?.cancel(reason);
+            } finally {
+              activeReader = undefined;
+              activeResponse = undefined;
+              cleanup();
+            }
+          },
+        });
+
+        const wrappedResponse = new Response(wrappedBody, {
+          status: response.status,
+          statusText: response.statusText,
+          headers: response.headers,
+        });
+        defineResponseMetadata(wrappedResponse, currentUrl.href, wasRedirected);
+        return wrappedResponse;
+      }
+
+      if (redirectCount >= maxRedirects) {
+        await response.body?.cancel().catch(() => {});
+        activeResponse = undefined;
+        throw new FetchError(
+          'Too many redirects while fetching ' + url,
+          'ERR_TOO_MANY_REDIRECTS',
+        );
+      }
+
+      let nextUrl: URL;
+      try {
+        nextUrl = new URL(location, currentUrl);
+      } catch (error) {
+        await response.body?.cancel().catch(() => {});
+        activeResponse = undefined;
+        throw new FetchError(
+          'The server returned an invalid redirect location.',
+          'ERR_INVALID_REDIRECT',
+          { cause: error },
+        );
+      }
+
+      if (visitedUrls.has(nextUrl.href)) {
+        await response.body?.cancel().catch(() => {});
+        activeResponse = undefined;
+        throw new FetchError(
+          'Redirect loop detected while fetching ' + url,
+          'ERR_REDIRECT_LOOP',
+        );
+      }
+
+      // Release intermediate response resources before DNS validation, which
+      // may take time or be cancelled by the caller.
+      await response.body?.cancel().catch(() => {});
+      activeResponse = undefined;
+
+      // Validate every hop before applying the transport downgrade policy. This
+      // ensures a private redirect is reported and blocked as such.
+      await validateDestination(nextUrl.href);
+      if (currentUrl.protocol === 'https:' && nextUrl.protocol === 'http:') {
+        throw new FetchError(
+          'Refusing an HTTPS-to-HTTP redirect while fetching ' + url,
+          'ERR_INSECURE_REDIRECT',
+        );
+      }
+
+      const previousMethod = requestMethod;
+      const switchToGet =
+        ((response.status === 301 || response.status === 302) &&
+          requestMethod === 'POST') ||
+        (response.status === 303 && requestMethod !== 'HEAD');
+
+      if (switchToGet) {
+        requestMethod = 'GET';
+        requestBody = undefined;
+        for (const header of [
+          'content-encoding',
+          'content-language',
+          'content-length',
+          'content-location',
+          'content-type',
+          'digest',
+          'last-modified',
+          'transfer-encoding',
+        ]) {
+          requestHeaders.delete(header);
+        }
+      } else if (
+        requestBody &&
+        typeof ReadableStream !== 'undefined' &&
+        requestBody instanceof ReadableStream
+      ) {
+        throw new FetchError(
+          'Cannot replay a streaming request body across a redirect that preserves the HTTP method.',
+          'ERR_UNREPLAYABLE_REDIRECT',
+        );
+      }
+
+      if (nextUrl.origin !== currentUrl.origin) {
+        // Only forward explicitly safe negotiation/presentation headers to a
+        // different origin. Custom headers are never assumed to be non-secret.
+        const safeRedirectHeaders = new Set([
+          'accept',
+          'accept-language',
+          'content-type',
+          'user-agent',
+        ]);
+        for (const header of [...requestHeaders.keys()]) {
+          if (!safeRedirectHeaders.has(header)) {
+            requestHeaders.delete(header);
+          }
+        }
+      }
+
+      if (previousMethod !== requestMethod) {
+        requestHeaders.delete('content-type');
+      }
+
+      currentUrl = nextUrl;
+      visitedUrls.add(currentUrl.href);
+      redirected = true;
+      redirectCount++;
+    }
+  } catch (error) {
+    cleanup();
+    if (controller.signal.aborted) {
+      throw makeAbortError(error);
     }
     if (error instanceof PrivateIpError) {
       throw error;
     }
-    if (error && typeof error === 'object' && 'cause' in error) {
-      if (error.cause instanceof PrivateIpError) {
-        throw error.cause;
-      }
+    if (
+      error &&
+      typeof error === 'object' &&
+      'cause' in error &&
+      error.cause instanceof PrivateIpError
+    ) {
+      throw error.cause;
+    }
+    if (error instanceof FetchError) {
+      throw error;
     }
     throw new FetchError(getErrorMessage(error), undefined, { cause: error });
-  } finally {
-    clearTimeout(timeoutId);
   }
 }
 
