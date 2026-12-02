@@ -181,6 +181,50 @@ WebFetch. It defaults to 10 MiB and accepts integer byte values from 1 KiB to 50
 MiB; non-numeric or out-of-range values are ignored and the 10 MiB default is
 used.
 
+### Optional JavaScript rendering for WebFetch (Lightpanda)
+
+`web_fetch` supports [Lightpanda](https://github.com/lightpanda-io/browser) as
+an optional, separately installed headless browser-rendering backend for
+JavaScript-rendered HTML pages. This rendering integration is separate from
+`google_web_search` (which still uses `ExaSearchProvider` and requires
+`EXA_API_KEY`) and from the interactive Chrome Browser Agent (`agents.browser`).
+
+Configure rendering in `settings.json` under `web`:
+
+```json
+{
+  "web": {
+    "renderer": "auto",
+    "lightpanda": {
+      "executable": "lightpanda",
+      "timeoutMs": 20000,
+      "maxOutputBytes": 250000
+    }
+  }
+}
+```
+
+- **`auto` (default):** Fetches over HTTP first and invokes Lightpanda only when
+  a successful HTML response appears to be a JavaScript-rendered application
+  shell. If Lightpanda is not installed or fails, M31A preserves the HTTP
+  result.
+- **`http`:** Preserves HTTP-only retrieval and never launches Lightpanda.
+- **`lightpanda`:** Renders successful HTML responses with Lightpanda (keeping
+  HTTP retrieval for non-HTML payloads) and returns an actionable error if the
+  executable is missing or rendering fails.
+
+**Independent installation & platform notes:** M31A does not bundle or
+automatically download Lightpanda. Install it separately using the
+[official Lightpanda installation guide](https://github.com/lightpanda-io/browser#install)
+(prebuilt binaries target Linux x86_64/aarch64 with glibc and macOS
+x86_64/aarch64; Windows has no native binary and requires WSL2). Lightpanda is
+invoked externally with `--block-private-networks` and `--obey-robots` enabled,
+telemetry disabled (`LIGHTPANDA_DISABLE_TELEMETRY=true`), bounded timeouts and
+output sizes, and untrusted-content wrapping. Some websites with bot challenges
+or unsupported browser APIs may still fail or return partial content. Lightpanda
+is third-party software licensed under
+[AGPL-3.0](https://github.com/lightpanda-io/browser/blob/main/LICENSE).
+
 ---
 
 ## Installation

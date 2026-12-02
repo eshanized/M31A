@@ -103,6 +103,25 @@ alias m31a="node /path/to/M31A/packages/cli"
 - **Workspace trust warning on first run** — expected behavior. See
   [Sandboxing](../guides/sandboxing.md).
 
+## Optional Lightpanda backend for WebFetch
+
+M31A does not bundle or automatically download Lightpanda. To enable
+JavaScript-rendered HTML extraction in `web_fetch`, install Lightpanda
+separately from the
+[official Lightpanda installation instructions](https://github.com/lightpanda-io/browser#install)
+and make sure `lightpanda` is on your `PATH` (or set
+`web.lightpanda.executable` in `settings.json`).
+
+- **Supported platforms:** Linux (`x86_64`, `aarch64` with glibc; musl/Alpine
+  and older glibc systems are not compatible with prebuilt Linux binaries) and
+  macOS (`x86_64`, `aarch64`).
+- **Windows:** Lightpanda provides no native Windows binary; run M31A inside
+  WSL2 to use Lightpanda, or set `web.renderer` to `"http"`.
+- **When omitted:** In the default `web.renderer: "auto"` mode, M31A continues
+  working over HTTP when Lightpanda is not installed.
+- **Licensing:** Lightpanda is independent third-party software licensed under
+  [AGPL-3.0](https://github.com/lightpanda-io/browser/blob/main/LICENSE).
+
 ## Next steps
 
 Continue with [Authentication](./authentication.md), then the

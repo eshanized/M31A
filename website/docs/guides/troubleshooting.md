@@ -56,6 +56,25 @@ description: Diagnose common M31A installation, authentication, tool, and UI iss
 - Reload with `/mcp reload` or `/extensions reload`.
 - Validate local extensions with `m31a extensions validate <path>`.
 
+## WebFetch and Lightpanda issues
+
+- **Lightpanda executable not found** — install Lightpanda separately from
+  [lightpanda-io/browser#install](https://github.com/lightpanda-io/browser#install)
+  and place it on `PATH`, or configure `web.lightpanda.executable`. In
+  `web.renderer: "auto"`, M31A falls back to the HTTP response when Lightpanda is
+  missing; explicit `web.renderer: "lightpanda"` reports the missing-executable
+  error.
+- **Native Windows error** — Lightpanda has no native Windows binary. Run M31A
+  inside WSL2 or set `web.renderer` to `"http"` or `"auto"`.
+- **Linux dynamic-linker / glibc errors** — prebuilt Linux Lightpanda binaries
+  require glibc (`x86_64` / `aarch64`) and will not run on musl distributions
+  such as Alpine without a glibc environment.
+- **Bot challenges, `robots.txt`, or private-network blocks** — M31A always runs
+  Lightpanda with `--obey-robots` and `--block-private-networks` and does not
+  bypass bot challenges or CAPTCHAs.
+- **Web search still requires `EXA_API_KEY`** — Lightpanda only renders pages
+  for `web_fetch`; `google_web_search` remains separate and requires `EXA_API_KEY`.
+
 ## Still stuck
 
 - Search [GitHub Issues](https://github.com/eshanized/M31A/issues).

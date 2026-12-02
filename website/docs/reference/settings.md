@@ -10,7 +10,7 @@ schema is generated from `packages/cli/src/config/settingsSchema.ts` with
 
 ## How to read this reference
 
-Settings are grouped into 26 top-level keys. A value shown as `default` is the
+Settings are grouped into 27 top-level keys. A value shown as `default` is the
 schema default when omitted. Keys marked "restart" in the schema only take
 effect after restarting M31A. For how scopes merge, see
 [Configuration](../guides/configuration.md).
@@ -189,6 +189,15 @@ aliases, and availability fallback chains.
 | `environmentVariableRedaction.blocked` | `[]` | Always redact these. |
 | `auth` | unset | Authentication type settings. |
 | `enableConseca` | `false` | Experimental security checker. |
+
+## Web
+
+| Key | Default | Purpose |
+| --- | --- | --- |
+| `renderer` | `auto` | HTML rendering backend for WebFetch (`auto`, `http`, or `lightpanda`). |
+| `lightpanda.executable` | `lightpanda` | Executable name on `PATH` or absolute path to the Lightpanda binary. |
+| `lightpanda.timeoutMs` | `20000` | Wall-clock process timeout in ms (`1000`–`120000`). |
+| `lightpanda.maxOutputBytes` | `250000` | Maximum extracted Markdown output bytes (`1024`–`10485760`). |
 
 ## Advanced
 

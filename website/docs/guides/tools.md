@@ -60,6 +60,23 @@ untrusted evidence. Set `M31A_WEB_FETCH_MAX_BYTES` to control the maximum
 decoded response body size (default 10 MiB; accepted range 1 KiB–50 MiB;
 non-numeric or out-of-range values are ignored and the 10 MiB default is used).
 
+For JavaScript-rendered HTML pages, `web_fetch` supports
+[Lightpanda](https://github.com/lightpanda-io/browser) as an optional,
+separately installed rendering backend configured under `web.renderer` (`auto`,
+`http`, or `lightpanda`) and `web.lightpanda` (`executable`, `timeoutMs`,
+`maxOutputBytes`). In the default `auto` mode, M31A fetches over HTTP first and
+invokes Lightpanda only when an HTML response looks like a JavaScript
+application shell, keeping the HTTP result if Lightpanda is unavailable. In
+`http` mode, Lightpanda is never launched. In `lightpanda` mode, successful HTML
+responses are rendered through Lightpanda and failures surface an actionable
+error (non-HTML responses always stay on HTTP). Lightpanda runs as an isolated
+external process with `--block-private-networks`, `--obey-robots`, bounded
+output and timeouts, telemetry disabled, and no M31A credentials passed to the
+child environment. It does not replace `google_web_search` (which still uses
+`EXA_API_KEY`) or the Chrome Browser Agent (`agents.browser`). Lightpanda is
+separately licensed under
+[AGPL-3.0](https://github.com/lightpanda-io/browser/blob/main/LICENSE).
+
 ## Planning and coordination
 
 | Tool name | Purpose |
