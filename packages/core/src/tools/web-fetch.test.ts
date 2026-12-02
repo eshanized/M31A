@@ -21,10 +21,7 @@ import {
   type ToolConfirmationResponse,
 } from '../confirmation-bus/types.js';
 import { randomUUID } from 'node:crypto';
-import {
-  logWebFetchFallbackAttempt,
-  WebFetchFallbackAttemptEvent,
-} from '../telemetry/index.js';
+import { logWebFetchFallbackAttempt } from '../telemetry/index.js';
 import { convert } from 'html-to-text';
 
 const mockGenerateContent = vi.fn();
@@ -407,7 +404,7 @@ describe('WebFetchTool', () => {
         }),
       );
       expect(
-        fetchUtils.fetchWithTimeout.mock.invocationCallOrder[0],
+        vi.mocked(fetchUtils.fetchWithTimeout).mock.invocationCallOrder[0],
       ).toBeLessThan(mockGenerateContent.mock.invocationCallOrder[0]);
       expect(result.error).toBeUndefined();
       expect(result.llmContent).toContain('Summary based on retrieved page.');
@@ -463,7 +460,7 @@ describe('WebFetchTool', () => {
           abortSignal: new AbortController().signal,
         });
       }
-      const callsBeforeLimit = fetchUtils.fetchWithTimeout.mock.calls.length;
+      const callsBeforeLimit = vi.mocked(fetchUtils.fetchWithTimeout).mock.calls.length;
       const result = await invocation.execute({
         abortSignal: new AbortController().signal,
       });
