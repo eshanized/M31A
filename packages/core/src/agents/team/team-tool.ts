@@ -226,6 +226,7 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
         const worktree = await worktreeService.setup(worktreeName);
         workspacePath = worktree.path;
         this.service?.setMemberWorkspace(run.agentId, workspacePath);
+        await this.service?.save();
       }
 
       const rolePrompt = member?.description?.trim();
@@ -448,12 +449,22 @@ class TeamToolInvocation extends BaseToolInvocation<
         await team.save();
         output = { saved: true, teamId: team.getTeamId() };
         break;
-      case 'load':
+      case 'load': {
         await team.load();
-        output = { loaded: true, teamId: team.getTeamId() };
+        const recoveredRuns = team.recoverActiveRuns();
+        output = {
+          loaded: true,
+          recoveredRuns: recoveredRuns.length,
+          teamId: team.getTeamId(),
+        };
         break;
+      }
       default:
         output = { error: `Unknown action: ${String(p.action)}` };
+    }
+
+    if (!['status', 'runs_list', 'save'].includes(p.action)) {
+      await team.save();
     }
 
     return {
