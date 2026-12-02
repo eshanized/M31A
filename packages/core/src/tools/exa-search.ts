@@ -127,7 +127,7 @@ export class ExaSearchProvider implements WebSearchProvider {
     }
 
     const results: WebSearchResult[] = [];
-    for (const item of payload['results']) {
+    for (const item of payload['results'].slice(0, 8)) {
       if (!isRecord(item) || typeof item['url'] !== 'string') continue;
 
       let resultUrl: URL;
@@ -140,7 +140,8 @@ export class ExaSearchProvider implements WebSearchProvider {
       if (
         !['http:', 'https:'].includes(resultUrl.protocol) ||
         resultUrl.username ||
-        resultUrl.password
+        resultUrl.password ||
+        item['url'].length > 2048
       ) {
         continue;
       }
