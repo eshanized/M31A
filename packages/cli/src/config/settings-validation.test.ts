@@ -611,5 +611,40 @@ describe('settings-validation', () => {
       const result = settingsZodSchema.safeParse({});
       expect(result.success).toBe(true);
     });
+
+    it('should validate web renderer enum and lightpanda numeric bounds', () => {
+      expect(
+        validateSettings({
+          web: {
+            renderer: 'lightpanda',
+            lightpanda: {
+              executable: '/usr/local/bin/lightpanda',
+              timeoutMs: 15000,
+              maxOutputBytes: 100000,
+            },
+          },
+        }).success,
+      ).toBe(true);
+
+      expect(validateSettings({ web: { renderer: 'invalid' } }).success).toBe(
+        false,
+      );
+      expect(
+        validateSettings({ web: { lightpanda: { timeoutMs: 100 } } }).success,
+      ).toBe(false);
+      expect(
+        validateSettings({ web: { lightpanda: { timeoutMs: 999_999 } } })
+          .success,
+      ).toBe(false);
+      expect(
+        validateSettings({ web: { lightpanda: { maxOutputBytes: 512 } } })
+          .success,
+      ).toBe(false);
+      expect(
+        validateSettings({
+          web: { lightpanda: { maxOutputBytes: 50 * 1024 * 1024 } },
+        }).success,
+      ).toBe(false);
+    });
   });
 });

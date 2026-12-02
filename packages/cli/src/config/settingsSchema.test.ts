@@ -23,6 +23,7 @@ describe('SettingsSchema', () => {
         'tools',
         'mcp',
         'security',
+        'web',
         'advanced',
       ];
 
@@ -56,6 +57,7 @@ describe('SettingsSchema', () => {
         'tools',
         'mcp',
         'security',
+        'web',
         'advanced',
       ];
 
@@ -484,6 +486,30 @@ describe('SettingsSchema', () => {
       expect(agentSessionSubagentEnabled.showInDialog).toBe(false);
       expect(agentSessionSubagentEnabled.description).toBe(
         'Route subagent invocations through the AgentSession protocol instead of legacy executors.',
+      );
+    });
+
+    it('should have web rendering settings in schema', () => {
+      const web = getSettingsSchema().web;
+      expect(web).toBeDefined();
+      expect(web.type).toBe('object');
+      expect(web.properties.renderer.type).toBe('enum');
+      expect(web.properties.renderer.default).toBe('auto');
+      expect(web.properties.renderer.options.map((o) => o.value)).toEqual([
+        'auto',
+        'http',
+        'lightpanda',
+      ]);
+
+      const lightpanda = web.properties.lightpanda;
+      expect(lightpanda.properties.executable.default).toBe('lightpanda');
+      expect(lightpanda.properties.timeoutMs.default).toBe(20_000);
+      expect(lightpanda.properties.timeoutMs.minimum).toBe(1_000);
+      expect(lightpanda.properties.timeoutMs.maximum).toBe(120_000);
+      expect(lightpanda.properties.maxOutputBytes.default).toBe(250_000);
+      expect(lightpanda.properties.maxOutputBytes.minimum).toBe(1_024);
+      expect(lightpanda.properties.maxOutputBytes.maximum).toBe(
+        10 * 1024 * 1024,
       );
     });
   });

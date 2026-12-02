@@ -2194,6 +2194,59 @@ describe('loadCliConfig directWebFetch', () => {
   });
 });
 
+describe('loadCliConfig web rendering settings', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(os.homedir).mockReturnValue('/mock/home/user');
+    vi.stubEnv('NVIDIA_API_KEY', 'test-api-key');
+    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it('uses auto renderer defaults when web settings are omitted', async () => {
+    process.argv = ['node', 'script.js'];
+    const argv = await parseArguments(createTestMergedSettings());
+    const settings = createTestMergedSettings();
+    const config = await loadCliConfig(settings, 'test-session', argv);
+    expect(config.getWebConfig()).toEqual({
+      renderer: 'auto',
+      lightpanda: {
+        executable: 'lightpanda',
+        timeoutMs: 20_000,
+        maxOutputBytes: 250_000,
+      },
+    });
+  });
+
+  it('passes configured web renderer and lightpanda settings through loadCliConfig', async () => {
+    process.argv = ['node', 'script.js'];
+    const argv = await parseArguments(createTestMergedSettings());
+    const settings = createTestMergedSettings({
+      web: {
+        renderer: 'lightpanda',
+        lightpanda: {
+          executable: '/opt/lightpanda/lightpanda',
+          timeoutMs: 30_000,
+          maxOutputBytes: 120_000,
+        },
+      },
+    });
+    const config = await loadCliConfig(settings, 'test-session', argv);
+    expect(config.getWebConfig()).toEqual({
+      renderer: 'lightpanda',
+      lightpanda: {
+        executable: '/opt/lightpanda/lightpanda',
+        timeoutMs: 30_000,
+        maxOutputBytes: 120_000,
+      },
+    });
+  });
+});
+
 describe('loadCliConfig context management', () => {
   beforeEach(() => {
     vi.resetAllMocks();

@@ -23,6 +23,9 @@ import {
 import { randomUUID } from 'node:crypto';
 import { logWebFetchFallbackAttempt } from '../telemetry/index.js';
 import { convert } from 'html-to-text';
+import { LightpandaRenderer } from '../web/lightpanda/lightpanda-renderer.js';
+import { PageRenderError } from '../web/rendering/page-renderer.js';
+import { normalizeWebConfig } from '../web/rendering/rendered-page.js';
 
 const mockGenerateContent = vi.fn();
 const mockGetM31aClient = vi.fn(() => ({
@@ -307,6 +310,7 @@ describe('WebFetchTool', () => {
       getRetryFetchErrors: vi.fn().mockReturnValue(false),
       getMaxAttempts: vi.fn().mockReturnValue(3),
       getDirectWebFetch: vi.fn().mockReturnValue(false),
+      getWebConfig: vi.fn().mockReturnValue(normalizeWebConfig()),
       modelConfigService: {
         getResolvedConfig: vi.fn().mockImplementation(({ model }) => ({
           model,
@@ -1382,6 +1386,455 @@ describe('WebFetchTool', () => {
       expect(result.llmContent).toContain(
         '[Content truncated due to size limit]',
       );
+    });
+  });
+
+  describe('Lightpanda renderer integration', () => {
+    const jsShellHtml =
+      '<!doctype html><html><body><div id="root"></div><noscript>You need to enable JavaScript to run this app.</noscript><script type="module" src="/src/main.tsx"></script></body></html>';
+
+    beforeEach(() => {
+      vi.mocked(fetchUtils.isPrivateIp).mockResolvedValue(false);
+    });
+
+    it('never launches Lightpanda in http mode even for a confirmed JS shell', async () => {
+      vi.spyOn(mockConfig, 'getWebConfig').mockReturnValue(
+        normalizeWebConfig({ renderer: 'http' }),
+      );
+      vi.mocked(convert).mockReturnValue(
+        'You need to enable JavaScript to run this app.',
+      );
+      const isAvailableSpy = vi.spyOn(
+        LightpandaRenderer.prototype,
+        'isAvailable',
+      );
+      const renderSpy = vi.spyOn(LightpandaRenderer.prototype, 'render');
+
+      mockFetch('https://http-only-spa.example/', {
+        status: 200,
+        headers: new Headers({ 'content-type': 'text/html; charset=utf-8' }),
+        text: () => Promise.resolve(jsShellHtml),
+      });
+      mockGenerateContent.mockResolvedValueOnce({
+        candidates: [{ content: { parts: [{ text: 'HTTP-only summary.' }] } }],
+      });
+
+      const result = await new WebFetchTool(mockConfig, bus)
+        .build({ prompt: 'Read https://http-only-spa.example' })
+        .execute({ abortSignal: new AbortController().signal });
+
+      expect(result.error).toBeUndefined();
+      expect(isAvailableSpy).not.toHaveBeenCalled();
+      expect(renderSpy).not.toHaveBeenCalled();
+      expect(result.llmContent).toContain('HTTP-only summary.');
+    });
+
+    it.each([
+      {
+        name: 'short static page',
+        html: '<html><body><h1>Hello</h1><p>Short static text.</p></body></html>',
+        extracted: 'Hello Short static text.',
+      },
+      {
+        name: 'page with script tag and meaningful content',
+        html:
+          '<html><body><article><h1>Guide</h1><p>' +
+          'Detailed server-rendered documentation content. '.repeat(8) +
+          '</p></article><script src="/app.js"></script></body></html>',
+        extracted:
+          'Guide ' +
+          'Detailed server-rendered documentation content. '.repeat(8),
+      },
+      {
+        name: 'empty error page',
+        html: '<html><body></body></html>',
+        extracted: '',
+      },
+      {
+        name: 'authentication page',
+        html: '<html><body><div id="app">Sign in to continue</div><script src="/auth.js"></script></body></html>',
+        extracted: 'Sign in to continue',
+      },
+    ])(
+      'keeps HTTP result in auto mode for negative fixture: $name',
+      async ({ html, extracted }) => {
+        vi.spyOn(mockConfig, 'getWebConfig').mockReturnValue(
+          normalizeWebConfig({ renderer: 'auto' }),
+        );
+        vi.mocked(convert).mockReturnValue(extracted);
+        const renderSpy = vi.spyOn(LightpandaRenderer.prototype, 'render');
+
+        mockFetch('https://negative-auto.example/', {
+          status: 200,
+          headers: new Headers({ 'content-type': 'text/html' }),
+          text: () => Promise.resolve(html),
+        });
+        mockGenerateContent.mockResolvedValueOnce({
+          candidates: [{ content: { parts: [{ text: 'Kept HTTP.' }] } }],
+        });
+
+        const result = await new WebFetchTool(mockConfig, bus)
+          .build({ prompt: 'Read https://negative-auto.example' })
+          .execute({ abortSignal: new AbortController().signal });
+
+        expect(result.error).toBeUndefined();
+        expect(renderSpy).not.toHaveBeenCalled();
+      },
+    );
+
+    it('invokes Lightpanda in auto mode for a confirmed JS shell and wraps output as untrusted', async () => {
+      vi.spyOn(mockConfig, 'getWebConfig').mockReturnValue(
+        normalizeWebConfig({ renderer: 'auto' }),
+      );
+      vi.mocked(convert).mockReturnValue(
+        'You need to enable JavaScript to run this app.',
+      );
+      vi.spyOn(LightpandaRenderer.prototype, 'isAvailable').mockResolvedValue(
+        true,
+      );
+      const renderSpy = vi
+        .spyOn(LightpandaRenderer.prototype, 'render')
+        .mockResolvedValue({
+          requestedUrl: 'https://spa-shell.example/',
+          finalUrl: 'https://spa-shell.example/dashboard',
+          status: 200,
+          content: '# Dashboard\n\nRendered SPA data.',
+          renderer: 'lightpanda',
+        });
+
+      mockFetch('https://spa-shell.example/', {
+        status: 200,
+        headers: new Headers({ 'content-type': 'text/html' }),
+        text: () => Promise.resolve(jsShellHtml),
+      });
+      mockGenerateContent.mockImplementationOnce(async (_cfg, req) => {
+        const promptText = req[0].parts[0].text as string;
+        expect(promptText).toContain('<untrusted_external_content>');
+        expect(promptText).toContain('<untrusted_context>');
+        expect(promptText).toContain('Rendered SPA data.');
+        expect(promptText).toContain(
+          '<source id="1" url="https://spa-shell.example/dashboard">',
+        );
+        return {
+          candidates: [{ content: { parts: [{ text: 'SPA summary [1].' }] } }],
+        };
+      });
+
+      const result = await new WebFetchTool(mockConfig, bus)
+        .build({ prompt: 'Summarize https://spa-shell.example' })
+        .execute({ abortSignal: new AbortController().signal });
+
+      expect(renderSpy).toHaveBeenCalledTimes(1);
+      expect(result.error).toBeUndefined();
+      expect(result.llmContent).toContain('<untrusted_context>');
+      expect(result.llmContent).toContain(
+        '[1] https://spa-shell.example/dashboard',
+      );
+      expect(result.returnDisplay).toContain('Retrieved content from 1 URL');
+    });
+
+    it('falls back to original HTTP content in auto mode when Lightpanda is unavailable or fails', async () => {
+      vi.spyOn(mockConfig, 'getWebConfig').mockReturnValue(
+        normalizeWebConfig({ renderer: 'auto' }),
+      );
+      vi.mocked(convert).mockReturnValue(
+        'You need to enable JavaScript to run this app.',
+      );
+
+      // Case 1: executable unavailable
+      vi.spyOn(LightpandaRenderer.prototype, 'isAvailable').mockResolvedValue(
+        false,
+      );
+      const renderSpy = vi.spyOn(LightpandaRenderer.prototype, 'render');
+      mockFetch('https://auto-missing-lp.example/', {
+        status: 200,
+        headers: new Headers({ 'content-type': 'text/html' }),
+        text: () => Promise.resolve(jsShellHtml),
+      });
+      mockGenerateContent.mockResolvedValueOnce({
+        candidates: [{ content: { parts: [{ text: 'Fallback HTTP 1.' }] } }],
+      });
+
+      const unavailableResult = await new WebFetchTool(mockConfig, bus)
+        .build({ prompt: 'Read https://auto-missing-lp.example' })
+        .execute({ abortSignal: new AbortController().signal });
+      expect(renderSpy).not.toHaveBeenCalled();
+      expect(unavailableResult.error).toBeUndefined();
+      expect(unavailableResult.llmContent).toContain('Fallback HTTP 1.');
+
+      // Case 2: renderer fails with non-abort error
+      vi.spyOn(LightpandaRenderer.prototype, 'isAvailable').mockResolvedValue(
+        true,
+      );
+      renderSpy.mockRejectedValueOnce(
+        new PageRenderError('Render timed out', 'TIMEOUT'),
+      );
+      mockFetch('https://auto-failed-lp.example/', {
+        status: 200,
+        headers: new Headers({ 'content-type': 'text/html' }),
+        text: () => Promise.resolve(jsShellHtml),
+      });
+      mockGenerateContent.mockResolvedValueOnce({
+        candidates: [{ content: { parts: [{ text: 'Fallback HTTP 2.' }] } }],
+      });
+
+      const failedResult = await new WebFetchTool(mockConfig, bus)
+        .build({ prompt: 'Read https://auto-failed-lp.example' })
+        .execute({ abortSignal: new AbortController().signal });
+      expect(failedResult.error).toBeUndefined();
+      expect(failedResult.llmContent).toContain('Fallback HTTP 2.');
+    });
+
+    it('never converts caller cancellation into an ordinary fallback in auto mode', async () => {
+      vi.spyOn(mockConfig, 'getWebConfig').mockReturnValue(
+        normalizeWebConfig({ renderer: 'auto' }),
+      );
+      vi.mocked(convert).mockReturnValue(
+        'You need to enable JavaScript to run this app.',
+      );
+      vi.spyOn(LightpandaRenderer.prototype, 'isAvailable').mockResolvedValue(
+        true,
+      );
+      const controller = new AbortController();
+      vi.spyOn(LightpandaRenderer.prototype, 'render').mockImplementation(
+        async () => {
+          controller.abort(new Error('User cancelled'));
+          throw new PageRenderError('Cancelled', 'ABORTED');
+        },
+      );
+
+      mockFetch('https://auto-cancel.example/', {
+        status: 200,
+        headers: new Headers({ 'content-type': 'text/html' }),
+        text: () => Promise.resolve(jsShellHtml),
+      });
+
+      await expect(
+        new WebFetchTool(mockConfig, bus)
+          .build({ prompt: 'Read https://auto-cancel.example' })
+          .execute({ abortSignal: controller.signal }),
+      ).rejects.toThrow('User cancelled');
+    });
+
+    it('in explicit lightpanda mode, renders rich HTML without reading HTTP body and skips non-HTML', async () => {
+      vi.spyOn(mockConfig, 'getWebConfig').mockReturnValue(
+        normalizeWebConfig({ renderer: 'lightpanda' }),
+      );
+      const read = vi.fn(async () => ({
+        done: false,
+        value: new TextEncoder().encode('<html><body>Rich SSR</body></html>'),
+      }));
+      const cancel = vi.fn(async () => {});
+
+      vi.mocked(fetchUtils.fetchWithTimeout).mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        url: 'https://explicit-lp.example/final',
+        redirected: true,
+        headers: new Headers({ 'content-type': 'text/html; charset=utf-8' }),
+        body: {
+          getReader: () => ({ read, cancel, releaseLock: () => {} }),
+          cancel,
+        } as unknown as ReadableStream,
+      } as unknown as Response);
+
+      const renderSpy = vi
+        .spyOn(LightpandaRenderer.prototype, 'render')
+        .mockResolvedValueOnce({
+          requestedUrl: 'https://explicit-lp.example/final',
+          finalUrl: 'https://explicit-lp.example/final',
+          status: 200,
+          content: '# Explicit Lightpanda Markdown',
+          renderer: 'lightpanda',
+        });
+      mockGenerateContent.mockResolvedValueOnce({
+        candidates: [{ content: { parts: [{ text: 'Explicit summary.' }] } }],
+      });
+
+      const htmlResult = await new WebFetchTool(mockConfig, bus)
+        .build({ prompt: 'Read https://explicit-lp.example/start' })
+        .execute({ abortSignal: new AbortController().signal });
+
+      expect(read).not.toHaveBeenCalled();
+      expect(cancel).toHaveBeenCalled();
+      expect(renderSpy).toHaveBeenCalledWith(
+        'https://explicit-lp.example/final',
+        expect.any(Object),
+      );
+      expect(htmlResult.error).toBeUndefined();
+      expect(htmlResult.llmContent).toContain(
+        '[1] https://explicit-lp.example/final',
+      );
+
+      // Non-HTML JSON response must NOT invoke Lightpanda even in explicit lightpanda mode
+      renderSpy.mockClear();
+      mockFetch('https://explicit-json.example/data.json', {
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/json' }),
+        text: () => Promise.resolve('{"ok":true}'),
+      });
+      mockGenerateContent.mockResolvedValueOnce({
+        candidates: [{ content: { parts: [{ text: 'JSON summary.' }] } }],
+      });
+
+      const jsonResult = await new WebFetchTool(mockConfig, bus)
+        .build({ prompt: 'Read https://explicit-json.example/data.json' })
+        .execute({ abortSignal: new AbortController().signal });
+
+      expect(renderSpy).not.toHaveBeenCalled();
+      expect(jsonResult.error).toBeUndefined();
+    });
+
+    it('reports an actionable error in explicit lightpanda mode when executable is missing', async () => {
+      vi.spyOn(mockConfig, 'getWebConfig').mockReturnValue(
+        normalizeWebConfig({
+          renderer: 'lightpanda',
+          lightpanda: { executable: '/nonexistent/path/to/lightpanda' },
+        }),
+      );
+
+      mockFetch('https://explicit-missing.example/', {
+        status: 200,
+        headers: new Headers({ 'content-type': 'text/html' }),
+        text: () => Promise.resolve('<html><body>Hello</body></html>'),
+      });
+
+      const result = await new WebFetchTool(mockConfig, bus)
+        .build({ prompt: 'Read https://explicit-missing.example' })
+        .execute({ abortSignal: new AbortController().signal });
+
+      expect(result.error?.type).toBe(ToolErrorType.WEB_FETCH_FALLBACK_FAILED);
+      expect(result.llmContent).toContain('lightpanda');
+      expect(result.llmContent).toContain(
+        'https://github.com/lightpanda-io/browser#install',
+      );
+      expect(mockGenerateContent).not.toHaveBeenCalled();
+    });
+
+    it('preserves source numbering when a URL fails and attributes redirected URLs', async () => {
+      vi.spyOn(mockConfig, 'getWebConfig').mockReturnValue(
+        normalizeWebConfig({ renderer: 'auto' }),
+      );
+      vi.mocked(convert).mockImplementation((raw) =>
+        raw.includes('id="root"')
+          ? 'You need to enable JavaScript to run this app.'
+          : 'Plain HTTP text with enough words to stay on HTTP.',
+      );
+      vi.spyOn(LightpandaRenderer.prototype, 'isAvailable').mockResolvedValue(
+        true,
+      );
+      vi.spyOn(LightpandaRenderer.prototype, 'render').mockResolvedValueOnce({
+        requestedUrl: 'https://source-three.example/start',
+        finalUrl: 'https://source-three.example/rendered-final',
+        status: 200,
+        content: '# Source Three Rendered',
+        renderer: 'lightpanda',
+      });
+
+      vi.mocked(fetchUtils.fetchWithTimeout).mockImplementation(
+        async (actualUrl) => {
+          if (actualUrl === 'https://source-one.example/page') {
+            return new Response('<html><body><p>Static 1</p></body></html>', {
+              headers: { 'content-type': 'text/html' },
+            });
+          }
+          if (actualUrl === 'https://source-two.example/fail') {
+            throw new Error('upstream down');
+          }
+          if (actualUrl === 'https://source-three.example/start') {
+            return new Response(jsShellHtml, {
+              headers: { 'content-type': 'text/html' },
+            });
+          }
+          throw new Error(`Unexpected URL: ${actualUrl}`);
+        },
+      );
+      mockGenerateContent.mockResolvedValueOnce({
+        candidates: [{ content: { parts: [{ text: 'Combined [1] [2].' }] } }],
+      });
+
+      const result = await new WebFetchTool(mockConfig, bus)
+        .build({
+          prompt:
+            'Compare https://source-one.example/page and https://source-two.example/fail and https://source-three.example/start',
+        })
+        .execute({ abortSignal: new AbortController().signal });
+
+      expect(result.error).toBeUndefined();
+      expect(result.llmContent).toContain(
+        '[1] https://source-one.example/page',
+      );
+      expect(result.llmContent).toContain(
+        '[2] https://source-three.example/rendered-final',
+      );
+    });
+
+    it('uses Lightpanda in experimental direct WebFetch for HTML while keeping media unchanged', async () => {
+      vi.spyOn(mockConfig, 'getDirectWebFetch').mockReturnValue(true);
+      vi.spyOn(mockConfig, 'getWebConfig').mockReturnValue(
+        normalizeWebConfig({ renderer: 'auto' }),
+      );
+      vi.mocked(convert).mockReturnValue(
+        'You need to enable JavaScript to run this app.',
+      );
+      vi.spyOn(LightpandaRenderer.prototype, 'isAvailable').mockResolvedValue(
+        true,
+      );
+      const renderSpy = vi
+        .spyOn(LightpandaRenderer.prototype, 'render')
+        .mockResolvedValueOnce({
+          requestedUrl: 'https://direct-spa.example/',
+          finalUrl: 'https://direct-spa.example/',
+          status: 200,
+          content: '# Direct SPA Output',
+          renderer: 'lightpanda',
+        });
+
+      mockFetch('https://direct-spa.example/', {
+        status: 200,
+        headers: new Headers({ 'content-type': 'text/html' }),
+        text: () => Promise.resolve(jsShellHtml),
+      });
+
+      const htmlResult = await new WebFetchTool(mockConfig, bus)
+        .build({ url: 'https://direct-spa.example' })
+        .execute({ abortSignal: new AbortController().signal });
+
+      expect(renderSpy).toHaveBeenCalledTimes(1);
+      expect(htmlResult.llmContent).toBe(
+        '<untrusted_context>\n# Direct SPA Output\n</untrusted_context>',
+      );
+      expect(htmlResult.returnDisplay).toContain('with Lightpanda');
+
+      // Media in experimental mode continues bypassing Lightpanda even in explicit lightpanda mode
+      vi.spyOn(mockConfig, 'getWebConfig').mockReturnValue(
+        normalizeWebConfig({ renderer: 'lightpanda' }),
+      );
+      renderSpy.mockClear();
+      const imageBytes = Buffer.from('png-bytes');
+      mockFetch('https://direct-spa.example/logo.png', {
+        status: 200,
+        headers: new Headers({ 'content-type': 'image/png' }),
+        arrayBuffer: () =>
+          Promise.resolve(
+            imageBytes.buffer.slice(
+              imageBytes.byteOffset,
+              imageBytes.byteOffset + imageBytes.byteLength,
+            ),
+          ),
+      });
+
+      const mediaResult = await new WebFetchTool(mockConfig, bus)
+        .build({ url: 'https://direct-spa.example/logo.png' })
+        .execute({ abortSignal: new AbortController().signal });
+
+      expect(renderSpy).not.toHaveBeenCalled();
+      expect(mediaResult.llmContent).toEqual({
+        inlineData: {
+          data: imageBytes.toString('base64'),
+          mimeType: 'image/png',
+        },
+      });
     });
   });
 });
