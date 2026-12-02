@@ -103,19 +103,11 @@ export const DEFAULT_MODEL_CONFIGS: ModelConfigServiceConfig = {
     },
     'web-search': {
       extends: 'flash-base',
-      modelConfig: {
-        generateContentConfig: {
-          tools: [{ googleSearch: {} }],
-        },
-      },
+      modelConfig: {},
     },
     'web-fetch': {
       extends: 'flash-base',
-      modelConfig: {
-        generateContentConfig: {
-          tools: [{ urlContext: {} }],
-        },
-      },
+      modelConfig: {},
     },
     'web-fetch-fallback': {
       extends: 'flash-base',
