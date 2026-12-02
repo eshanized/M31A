@@ -276,7 +276,7 @@ class WebFetchToolInvocation extends BaseToolInvocation<
     }
   }
 
-  private async executeFallbackForUrl(
+  private async fetchUrlContent(
     urlStr: string,
     signal: AbortSignal,
   ): Promise<string> {
@@ -401,7 +401,7 @@ class WebFetchToolInvocation extends BaseToolInvocation<
     return { toFetch, skipped };
   }
 
-  private async executeFallback(
+  private async fetchAndSummarize(
     urls: string[],
     signal: AbortSignal,
   ): Promise<ToolResult> {
@@ -411,7 +411,7 @@ class WebFetchToolInvocation extends BaseToolInvocation<
 
     for (const url of uniqueUrls) {
       try {
-        const content = await this.executeFallbackForUrl(url, signal);
+        const content = await this.fetchUrlContent(url, signal);
         successes.push({ url, content });
       } catch (e) {
         if (signal.aborted) {
@@ -423,7 +423,7 @@ class WebFetchToolInvocation extends BaseToolInvocation<
 
     // Change 2: Short-circuit on total failure
     if (successes.length === 0) {
-      const errorMessage = `All fallback fetch attempts failed: ${errors
+      const errorMessage = `All HTTP fetch attempts failed: ${errors
         .map((e) => `${e.url}: ${e.message}`)
         .join(', ')}`;
       debugLogger.error(`[WebFetchTool] ${errorMessage}`);
@@ -478,7 +478,7 @@ class WebFetchToolInvocation extends BaseToolInvocation<
 
     try {
       const m31aClient = this.context.m31aClient;
-      const fallbackPrompt = `Follow the user's instructions below using the provided webpage content.
+      const summaryPrompt = `Follow the user's instructions below using only the retrieved webpage content. Cite claims with [1], [2], and so on, matching the source list. Do not invent sources or facts.
 
 <user_instructions>
 ${sanitizeXml(this.params.prompt ?? '')}
@@ -492,13 +492,13 @@ ${aggregatedContent}
 `;
       const result = await m31aClient.generateContent(
         { model: 'web-fetch-fallback' },
-        [{ role: 'user', parts: [{ text: fallbackPrompt }] }],
+        [{ role: 'user', parts: [{ text: summaryPrompt }] }],
         signal,
         LlmRole.UTILITY_TOOL,
       );
 
       debugLogger.debug(
-        `[WebFetchTool] Fallback response for prompt "${this.params.prompt?.substring(
+        `[WebFetchTool] Summary response for prompt "${this.params.prompt?.substring(
           0,
           50,
         )}...":`,
@@ -514,13 +514,18 @@ ${aggregatedContent}
       }
 
       debugLogger.debug(
-        `[WebFetchTool] Formatted fallback tool response for prompt "${this.params.prompt}":\n\n`,
+        `[WebFetchTool] Formatted summary tool response for prompt "${this.params.prompt}":\n\n`,
         resultText,
       );
 
+      const sourceList = successes
+        .map((success, index) => '[' + (index + 1) + '] ' + success.url)
+        .join('\n');
       return {
-        llmContent: wrapUntrusted(resultText),
-        returnDisplay: `Retrieved content from ${urls.length} URL(s) over HTTP and processed it.`,
+        llmContent: wrapUntrusted(
+          resultText + '\n\nSources:\n' + sourceList,
+        ),
+        returnDisplay: `Retrieved content from ${successes.length} URL(s) over HTTP and processed it.`,
       };
     } catch (e) {
       // HTTP retrieval has already succeeded. Preserve the actual retrieved
@@ -817,7 +822,7 @@ Response: ${rawResponseText}`;
 
     // Always retrieve page content over HTTP before invoking an LLM. Provider
     // URL-context support is optional and must never be treated as evidence.
-    const result = await this.executeFallback(toFetch, signal);
+    const result = await this.fetchAndSummarize(toFetch, signal);
     if (result.error) {
       return result;
     }
