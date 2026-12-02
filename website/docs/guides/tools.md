@@ -47,6 +47,18 @@ Shell behavior is configurable through `tools.shell`:
 `get_internal_docs` locates a documentation root by looking for
 `docs/sidebar.json` and serves Markdown files to the agent.
 
+`google_web_search` retains its historical tool name for compatibility,
+but the implementation uses the provider-neutral search interface with Exa as
+the default adapter. Set `EXA_API_KEY` to enable web search. If it is absent,
+only web search is unavailable; direct `web_fetch` continues to work without
+an Exa key. M31A does not silently fall back to an anonymous public search
+instance. Alternative or self-hosted providers can implement the same
+`WebSearchProvider` contract.
+
+WebFetch reads public pages directly over HTTP and treats retrieved content as
+untrusted evidence. Set `M31A_WEB_FETCH_MAX_BYTES` to control the maximum
+decoded response body size (default 10 MiB; accepted range 1 KiB–50 MiB).
+
 ## Planning and coordination
 
 | Tool name | Purpose |
