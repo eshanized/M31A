@@ -186,6 +186,11 @@ import { ContextBuilder } from '../safety/context-builder.js';
 import { CheckerRegistry } from '../safety/registry.js';
 import { ConsecaSafetyChecker } from '../safety/conseca/conseca.js';
 import type { AgentLoopContext } from './agent-loop-context.js';
+import {
+  normalizeWebConfig,
+  type WebConfig,
+  type WebConfigInput,
+} from '../web/rendering/rendered-page.js';
 
 export interface AccessibilitySettings {
   /** @deprecated Use ui.statusHints instead. */
@@ -677,6 +682,7 @@ export interface ConfigParameters {
   workspacePoliciesDir?: string;
   policyEngineConfig?: PolicyEngineConfig;
   directWebFetch?: boolean;
+  web?: WebConfigInput;
   policyUpdateConfirmationRequest?: PolicyUpdateConfirmationRequest;
   output?: OutputSettings;
   adk?: ADKSettings;
@@ -886,6 +892,7 @@ export class Config implements McpContext, AgentLoopContext {
   private readonly ptyInfo: string;
   private readonly trustedFolder: boolean | undefined;
   private readonly directWebFetch: boolean;
+  private readonly webConfig: WebConfig;
   private readonly useRipgrep: boolean;
   private readonly enableInteractiveShell: boolean;
   private readonly shellBackgroundCompletionBehavior:
@@ -1263,6 +1270,7 @@ export class Config implements McpContext, AgentLoopContext {
     this.ptyInfo = params.ptyInfo ?? 'child_process';
     this.trustedFolder = params.trustedFolder;
     this.directWebFetch = params.directWebFetch ?? false;
+    this.webConfig = normalizeWebConfig(params.web);
     this.useRipgrep = params.useRipgrep ?? true;
     this.useBackgroundColor = params.useBackgroundColor ?? true;
     this.useAlternateBuffer = params.useAlternateBuffer ?? false;
@@ -2941,6 +2949,10 @@ export class Config implements McpContext, AgentLoopContext {
 
   getDirectWebFetch(): boolean {
     return this.directWebFetch;
+  }
+
+  getWebConfig(): WebConfig {
+    return this.webConfig;
   }
 
   setApprovedPlanPath(path: string | undefined): void {
