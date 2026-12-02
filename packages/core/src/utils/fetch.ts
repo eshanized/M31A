@@ -851,20 +851,20 @@ export async function fetchWithTimeout(
         );
       }
 
+      // Release intermediate response resources before DNS validation, which
+      // may take time or be cancelled by the caller.
+      await response.body?.cancel().catch(() => {});
+      activeResponse = undefined;
+
       // Validate every hop before applying the transport downgrade policy. This
       // ensures a private redirect is reported and blocked as such.
       await validateDestination(nextUrl.href);
       if (currentUrl.protocol === 'https:' && nextUrl.protocol === 'http:') {
-        await response.body?.cancel().catch(() => {});
-        activeResponse = undefined;
         throw new FetchError(
           'Refusing an HTTPS-to-HTTP redirect while fetching ' + url,
           'ERR_INSECURE_REDIRECT',
         );
       }
-
-      await response.body?.cancel().catch(() => {});
-      activeResponse = undefined;
 
       const previousMethod = requestMethod;
       const switchToGet =
