@@ -142,7 +142,7 @@ export function parsePrompt(text: string): {
       // than a valid DNS hostname. Do not strip punctuation from paths,
       // queries, fragments, or valid terminal URL characters such as ! and ?.
       if (
-        url.hostname.endsWith(',') &&
+        (url.hostname.endsWith(',') || url.hostname.endsWith('.')) &&
         url.pathname === '/' &&
         !url.search &&
         !url.hash
