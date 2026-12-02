@@ -295,4 +295,40 @@ export function subtract(a: number, b: number): number {
 
     indexer.dispose();
   });
+
+  it('resolves real diff targets when the workspace is a Git subdirectory', async () => {
+    const workdir = path.join(repoDir, 'packages/app');
+    const source = path.join(workdir, 'src/nested.ts');
+    await fs.writeFile(source, 'export function nested() { return 1; }\n');
+    const gitEnv = {
+      ...getSafeGitEnv(),
+      GIT_AUTHOR_NAME: 'Test',
+      GIT_AUTHOR_EMAIL: 'test@example.com',
+      GIT_COMMITTER_NAME: 'Test',
+      GIT_COMMITTER_EMAIL: 'test@example.com',
+    };
+    await execFileAsync('git', ['init'], { cwd: repoDir, env: gitEnv });
+    await execFileAsync('git', ['add', '.'], { cwd: repoDir, env: gitEnv });
+    await execFileAsync('git', ['commit', '-m', 'init'], {
+      cwd: repoDir,
+      env: gitEnv,
+    });
+    await fs.writeFile(source, 'export function nested() { return 2; }\n');
+
+    const indexer = new ImpactIndexer({
+      workspaceContext: new WorkspaceContext(workdir),
+      indexFilePath: indexFile,
+    });
+    await indexer.ensureIndexed();
+    const engine = new ImpactAnalysisEngine(indexer);
+    const report = await engine.analyzeDiff({ repoRoot: workdir });
+    const target = report.targets.find((item) =>
+      item.identifier.endsWith('packages/app/src/nested.ts'),
+    );
+    expect(target?.resolvedNodeId).toBeDefined();
+    expect(report.resolvedSymbols.map((symbol) => symbol.name)).toContain(
+      'nested',
+    );
+    indexer.dispose();
+  });
 });

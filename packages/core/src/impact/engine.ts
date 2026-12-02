@@ -783,26 +783,26 @@ export class ImpactAnalysisEngine {
       0,
       maxResults,
     );
-    const affectedModules = Array.from(affectedModulesMap.values())
-      .sort((a, b) => a.distance - b.distance || a.name.localeCompare(b.name))
-      .slice(0, maxResults);
+    const allAffectedModules = Array.from(affectedModulesMap.values()).sort(
+      (a, b) => a.distance - b.distance || a.name.localeCompare(b.name),
+    );
+    const affectedModules = allAffectedModules.slice(0, maxResults);
     const allAffectedTests = Array.from(affectedTestsMap.values()).sort(
       (a, b) => Number(a.isHeuristic) - Number(b.isHeuristic),
     );
     const affectedTests = allAffectedTests.slice(0, maxResults);
 
-    // Risk is based on complete analysis evidence, not the truncated report sections.
+    // Collect unresolved references in seed files + directly affected files
     const relevantFileSet = new Set<string>([
       ...seedFileSet,
-      ...allDirectlyAffectedFiles.map((f) => f.filePath),
+      ...directlyAffectedFiles.map((f) => f.filePath),
     ]);
-    const allUnresolvedReferences: UnresolvedReference[] = [
+    const unresolvedReferences: UnresolvedReference[] = [
       ...params.extraUnresolved,
     ];
     for (const filePath of relevantFileSet) {
-      allUnresolvedReferences.push(...graph.getUnresolvedForFile(filePath));
+      unresolvedReferences.push(...graph.getUnresolvedForFile(filePath));
     }
-    const unresolvedReferences = allUnresolvedReferences.slice(0, maxResults);
 
     const coverage = this.indexer.getCoverageSnapshot();
     const knownLimitations = [...params.knownLimitations];
@@ -816,13 +816,8 @@ export class ImpactAnalysisEngine {
         `File discovery reached the configured maxFiles limit (${settings.maxFiles}); the index may be partial.`,
       );
     }
-    if (allUnresolvedReferences.some((u) => u.reason === 'parse_error')) {
-      knownLimitations.push(
-        'One or more target or directly affected source files contain parser errors; extracted relationships from those files may be incomplete.',
-      );
-    }
     if (
-      allUnresolvedReferences.some(
+      unresolvedReferences.some(
         (u) =>
           u.reason === 'dynamic_import' || u.reason === 'reflection_or_eval',
       )
@@ -873,14 +868,14 @@ export class ImpactAnalysisEngine {
     );
 
     const riskAssessment = this.computeRiskAssessment({
-      directCount: allDirectlyAffectedFiles.length,
-      indirectCount: allIndirectlyAffectedFiles.length,
+      directCount: directlyAffectedFiles.length,
+      indirectCount: indirectlyAffectedFiles.length,
       exportedSymbolCount: params.seedSymbols.filter((s) => s.exported).length,
-      affectedTests: allAffectedTests,
+      affectedTests,
       hasNonTestTargets: Array.from(seedFileSet).some(
         (f) => !graph.getFileNode(f)?.isTestFile,
       ),
-      unresolvedCount: allUnresolvedReferences.filter(
+      unresolvedCount: unresolvedReferences.filter(
         (u) => u.reason !== 'external_package',
       ).length,
     });
@@ -913,7 +908,7 @@ export class ImpactAnalysisEngine {
       affectedTests,
       dependencyPaths: dependencyPaths.slice(0, maxResults),
       evidence: dedupedEvidence,
-      unresolvedReferences,
+      unresolvedReferences: unresolvedReferences.slice(0, maxResults),
       analysisCoverage: coverage,
       confidenceAndProvenance,
       knownLimitations: Array.from(new Set(knownLimitations)),

@@ -249,7 +249,7 @@ interface ModuleResolutionOutcome {
 
 export class TypeScriptLanguageProvider implements LanguageProvider {
   readonly id = 'typescript-ast';
-  readonly version = '1.0.0';
+  readonly version = '1.1.0';
   readonly language = 'typescript';
   readonly supportedExtensions = TS_EXTENSIONS;
 

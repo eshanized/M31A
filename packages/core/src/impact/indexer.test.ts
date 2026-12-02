@@ -234,41 +234,36 @@ export function run(): number { return localAlias(); }
     indexer2.dispose();
   });
 
-  it('removes unreadable files and reparses dependents', async () => {
-    const aPath = path.join(repoDir, 'src/a.ts');
-    const bPath = path.join(repoDir, 'src/b.ts');
-    await fs.writeFile(aPath, 'export function greet() { return "hi"; }');
-    await fs.writeFile(
-      bPath,
-      'import { greet } from "./a.js"; export const out = greet();',
-    );
+  it('applies ignore, exclusion, and symlink rules to incremental updates', async () => {
+    const mainPath = path.join(repoDir, 'src/main.ts');
+    const ignoredPath = path.join(repoDir, 'src/ignored.ts');
+    const excludedPath = path.join(repoDir, 'src/generated.gen.ts');
+    const outsidePath = path.join(extraRootDir, 'shared/outside.ts');
+    const escapePath = path.join(repoDir, 'src/escape.ts');
+    await fs.writeFile(path.join(repoDir, '.m31aignore'), 'src/ignored.ts\n');
+    await fs.writeFile(mainPath, 'export const main = 1;\n');
+    await fs.writeFile(ignoredPath, 'export const ignored = 1;\n');
+    await fs.writeFile(excludedPath, 'export const generated = 1;\n');
+    await fs.writeFile(outsidePath, 'export const outside = 1;\n');
+    await fs.symlink(outsidePath, escapePath);
 
     const indexer = new ImpactIndexer({
       workspaceContext: new WorkspaceContext(repoDir),
       indexFilePath: indexFile,
-      settings: { maxFileSizeBytes: 128 },
+      settings: { excludePatterns: ['**/*.gen.ts'] },
     });
     await indexer.ensureIndexed();
-    expect(indexer.getGraph().getSymbolsInFile(aPath)).toHaveLength(1);
+    const stats = await indexer.updateFiles(
+      [ignoredPath, excludedPath, escapePath],
+      [],
+    );
 
-    await fs.writeFile(aPath, 'x'.repeat(129));
-    const stats = await indexer.updateFiles([aPath]);
-
-    expect(stats.skippedBinaryOrOversized).toBe(1);
-    expect(stats.removedFiles).toBe(1);
-    expect(indexer.getGraph().getFileNode(aPath)).toBeUndefined();
-    expect(indexer.getGraph().findSymbolsByName('greet')).toHaveLength(0);
-    const hasMissingTarget = indexer
-      .getGraph()
-      .getAllUnresolved()
-      .some(
-        (item) =>
-          item.sourceFile === bPath &&
-          item.reason === 'missing_target' &&
-          item.specifierOrName === './a.js',
-      );
-    expect(hasMissingTarget).toBe(true);
-
+    expect(indexer.getGraph().getFileNode(ignoredPath)).toBeUndefined();
+    expect(indexer.getGraph().getFileNode(excludedPath)).toBeUndefined();
+    expect(indexer.getGraph().getFileNode(escapePath)).toBeUndefined();
+    expect(indexer.getGraph().getFileNode(mainPath)).toBeDefined();
+    expect(stats.skippedIgnored).toBe(2);
+    expect(stats.skippedSymlinkEscapes).toBe(1);
     indexer.dispose();
   });
 
