@@ -58,7 +58,10 @@ const mockFetch = (url: string, response: Partial<Response> | Error) =>
   vi
     .spyOn(fetchUtils, 'fetchWithTimeout')
     .mockImplementation(async (actualUrl) => {
-      if (actualUrl !== url) {
+      // Fetch canonicalizes a bare host to a trailing slash. Compare semantic
+      // destinations here while separate tests assert that the original URL
+      // text is passed into fetchWithTimeout unchanged.
+      if (new URL(actualUrl).href !== new URL(url).href) {
         throw new Error(
           `Unexpected fetch URL: expected "${url}", got "${actualUrl}"`,
         );
@@ -429,7 +432,7 @@ describe('WebFetchTool', () => {
       });
 
       expect(fetchUtils.fetchWithTimeout).toHaveBeenCalledWith(
-        'https://source-backed.example/',
+        'https://source-backed.example',
         expect.any(Number),
         expect.objectContaining({
           headers: expect.objectContaining({
@@ -437,6 +440,9 @@ describe('WebFetchTool', () => {
           }),
         }),
       );
+      expect(
+        vi.mocked(fetchUtils.fetchWithTimeout).mock.calls[0]?.[0],
+      ).toBe('https://source-backed.example');
       expect(
         vi.mocked(fetchUtils.fetchWithTimeout).mock.invocationCallOrder[0],
       ).toBeLessThan(mockGenerateContent.mock.invocationCallOrder[0]);
@@ -519,7 +525,8 @@ describe('WebFetchTool', () => {
       }
 
       vi.mocked(fetchUtils.isPrivateIp).mockImplementation(
-        async (url) => url === 'https://private-direct-fetch.example/',
+        async (url) =>
+          new URL(url).hostname === 'private-direct-fetch.example',
       );
       mockFetch('https://healthy-direct-fetch.example/', {
         status: 200,
@@ -547,7 +554,7 @@ describe('WebFetchTool', () => {
       expect(fetchUtils.fetchWithTimeout).toHaveBeenCalledTimes(1);
       expect(
         vi.mocked(fetchUtils.fetchWithTimeout).mock.calls[0]?.[0],
-      ).toBe('https://healthy-direct-fetch.example/');
+      ).toBe('https://healthy-direct-fetch.example');
       expect(logWebFetchFallbackAttempt).toHaveBeenCalledWith(
         mockConfig,
         expect.objectContaining({ reason: 'private_ip_skipped' }),
@@ -601,13 +608,15 @@ describe('WebFetchTool', () => {
       const summaryRequest = JSON.stringify(
         mockGenerateContent.mock.calls[0]?.[1],
       );
-      expect(summaryRequest).toContain(
+      const summaryText = mockGenerateContent.mock.calls[0]?.[1]?.[0]?.parts?.[0]
+        ?.text as string;
+      expect(summaryText).toContain(
         '<source id="1" url="https://first-source.example/page">',
       );
-      expect(summaryRequest).toContain(
+      expect(summaryText).toContain(
         '<source id="2" url="https://last-source.example/page">',
       );
-      expect(summaryRequest).not.toContain(
+      expect(summaryText).not.toContain(
         '<source id="2" url="https://failed-source.example/page">',
       );
       expect(result.llmContent).toContain(
@@ -755,7 +764,7 @@ describe('WebFetchTool', () => {
         type: 'info',
         title: 'Confirm Web Fetch',
         prompt: 'fetch https://example.com',
-        urls: ['https://example.com/'],
+        urls: ['https://example.com'],
         onConfirm: expect.any(Function),
       });
     });
@@ -1128,7 +1137,11 @@ describe('WebFetchTool', () => {
       const errorBody = 'Not Found';
       mockFetch('https://example.com/404', {
         status: 404,
-        headers: new Headers({ 'x-test': 'val' }),
+        headers: new Headers({
+          'content-type': 'text/plain',
+          'x-test': 'val',
+          'set-cookie': 'session=secret',
+        }),
         text: () => Promise.resolve(errorBody),
       });
 
@@ -1140,14 +1153,17 @@ describe('WebFetchTool', () => {
       });
 
       expect(result.llmContent).toContain('Request failed with status 404');
-      expect(result.llmContent).toContain('val');
+      expect(result.llmContent).toContain('text/plain');
       expect(result.llmContent).toContain(errorBody);
+      expect(result.llmContent).not.toContain('x-test');
+      expect(result.llmContent).not.toContain('session=secret');
       expect(result.returnDisplay).toContain('Failed to fetch');
     });
 
     it('should throw error if Content-Length exceeds limit', async () => {
       mockFetch('https://example.com/large', {
         headers: new Headers({
+          'content-type': 'text/plain',
           'content-length': (11 * 1024 * 1024).toString(),
         }),
       });
@@ -1165,6 +1181,7 @@ describe('WebFetchTool', () => {
     it('should throw error if stream exceeds limit', async () => {
       const large_chunk = new Uint8Array(11 * 1024 * 1024);
       mockFetch('https://example.com/large-stream', {
+        headers: new Headers({ 'content-type': 'text/plain' }),
         body: {
           getReader: () => ({
             read: vi
