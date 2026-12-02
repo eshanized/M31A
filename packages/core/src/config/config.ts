@@ -142,6 +142,7 @@ import type { AnyToolInvocation, AnyDeclarativeTool } from '../tools/tools.js';
 import { WorkspaceContext } from '../utils/workspaceContext.js';
 import {
   getWorkspaceContextOverride,
+  getTargetDirOverride,
   hasScopedAutoMemoryExtractionWriteAccess,
   hasScopedMemoryInboxAccess,
 } from './scoped-config.js';
@@ -2076,7 +2077,7 @@ export class Config implements McpContext, AgentLoopContext {
   }
 
   getTargetDir(): string {
-    return this.targetDir;
+    return getTargetDirOverride() ?? this.targetDir;
   }
 
   getProjectRoot(): string {
