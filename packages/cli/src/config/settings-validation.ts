@@ -123,13 +123,17 @@ function buildObjectShapeFromProperties(
 function buildPrimitiveSchema(
   type: 'string' | 'number' | 'boolean',
   minimum?: number,
+  maximum?: number,
 ): z.ZodTypeAny {
   switch (type) {
     case 'string':
       return z.string();
     case 'number': {
-      const numberSchema =
+      let numberSchema =
         minimum !== undefined ? z.number().min(minimum) : z.number();
+      if (maximum !== undefined) {
+        numberSchema = numberSchema.max(maximum);
+      }
       return z.preprocess((val) => {
         if (typeof val === 'string' && val.trim() !== '') {
           const num = Number(val);
@@ -186,7 +190,11 @@ function buildZodSchemaFromDefinition(
     case 'string':
     case 'number':
     case 'boolean':
-      baseSchema = buildPrimitiveSchema(definition.type, definition.minimum);
+      baseSchema = buildPrimitiveSchema(
+        definition.type,
+        definition.minimum,
+        definition.maximum,
+      );
       break;
 
     case 'enum': {

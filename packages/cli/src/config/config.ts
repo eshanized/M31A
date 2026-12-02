@@ -1212,6 +1212,7 @@ export async function loadCliConfig(
     tracker: settings.experimental?.taskTracker,
     useAgentTeams: settings.experimental?.agentTeams ?? false,
     directWebFetch: settings.experimental?.directWebFetch,
+    web: settings.web,
     planSettings: settings.general?.plan?.directory
       ? settings.general.plan
       : (extensionPlanSettings ?? settings.general?.plan),

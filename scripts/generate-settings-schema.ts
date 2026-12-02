@@ -35,6 +35,7 @@ interface JsonSchema {
   enum?: JsonPrimitive[];
   default?: JsonValue;
   minimum?: number;
+  maximum?: number;
   properties?: Record<string, JsonSchema>;
   items?: JsonSchema;
   additionalProperties?: boolean | JsonSchema;
@@ -181,6 +182,9 @@ function buildSchemaForType(
         type: source.type,
         ...(isSettingDefinition(source) && source.minimum !== undefined
           ? { minimum: source.minimum }
+          : {}),
+        ...(isSettingDefinition(source) && source.maximum !== undefined
+          ? { maximum: source.maximum }
           : {}),
       };
     case 'enum':

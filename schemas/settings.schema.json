@@ -2515,6 +2515,59 @@
       },
       "additionalProperties": false
     },
+    "web": {
+      "title": "Web",
+      "description": "Settings for WebFetch retrieval and optional browser rendering.",
+      "markdownDescription": "Settings for WebFetch retrieval and optional browser rendering.\n\n- Category: `Tools`\n- Requires restart: `yes`\n- Default: `{}`",
+      "default": {},
+      "type": "object",
+      "properties": {
+        "renderer": {
+          "title": "Web Renderer",
+          "description": "Rendering backend for HTML pages in WebFetch. 'auto' (default) uses HTTP first and falls back to Lightpanda only when HTML appears to be a JavaScript-rendered shell. 'http' preserves HTTP-only retrieval. 'lightpanda' renders successful HTML responses with Lightpanda.",
+          "markdownDescription": "Rendering backend for HTML pages in WebFetch. 'auto' (default) uses HTTP first and falls back to Lightpanda only when HTML appears to be a JavaScript-rendered shell. 'http' preserves HTTP-only retrieval. 'lightpanda' renders successful HTML responses with Lightpanda.\n\n- Category: `Tools`\n- Requires restart: `yes`\n- Default: `auto`",
+          "default": "auto",
+          "type": "string",
+          "enum": ["auto", "http", "lightpanda"]
+        },
+        "lightpanda": {
+          "title": "Lightpanda",
+          "description": "Configuration for the optional external Lightpanda rendering backend.",
+          "markdownDescription": "Configuration for the optional external Lightpanda rendering backend.\n\n- Category: `Tools`\n- Requires restart: `yes`\n- Default: `{}`",
+          "default": {},
+          "type": "object",
+          "properties": {
+            "executable": {
+              "title": "Lightpanda Executable",
+              "description": "Executable name on PATH or absolute path to the external Lightpanda binary.",
+              "markdownDescription": "Executable name on PATH or absolute path to the external Lightpanda binary.\n\n- Category: `Tools`\n- Requires restart: `yes`\n- Default: `lightpanda`",
+              "default": "lightpanda",
+              "type": "string"
+            },
+            "timeoutMs": {
+              "title": "Lightpanda Timeout (ms)",
+              "description": "Overall wall-clock timeout in milliseconds for a single Lightpanda fetch process (1000 to 120000 ms).",
+              "markdownDescription": "Overall wall-clock timeout in milliseconds for a single Lightpanda fetch process (1000 to 120000 ms).\n\n- Category: `Tools`\n- Requires restart: `yes`\n- Default: `20000`",
+              "default": 20000,
+              "type": "number",
+              "minimum": 1000,
+              "maximum": 120000
+            },
+            "maxOutputBytes": {
+              "title": "Lightpanda Max Output Bytes",
+              "description": "Maximum extracted Markdown output size in bytes from Lightpanda (1024 to 10485760 bytes).",
+              "markdownDescription": "Maximum extracted Markdown output size in bytes from Lightpanda (1024 to 10485760 bytes).\n\n- Category: `Tools`\n- Requires restart: `yes`\n- Default: `250000`",
+              "default": 250000,
+              "type": "number",
+              "minimum": 1024,
+              "maximum": 10485760
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
     "admin": {
       "title": "Admin",
       "description": "Settings configured remotely by enterprise admins.",

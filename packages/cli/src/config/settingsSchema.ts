@@ -6,6 +6,14 @@
 import {
   DEFAULT_TRUNCATE_TOOL_OUTPUT_THRESHOLD,
   DEFAULT_MODEL_CONFIGS,
+  DEFAULT_LIGHTPANDA_EXECUTABLE,
+  DEFAULT_LIGHTPANDA_MAX_OUTPUT_BYTES,
+  DEFAULT_LIGHTPANDA_TIMEOUT_MS,
+  DEFAULT_WEB_RENDERER_MODE,
+  MAX_LIGHTPANDA_MAX_OUTPUT_BYTES,
+  MAX_LIGHTPANDA_TIMEOUT_MS,
+  MIN_LIGHTPANDA_MAX_OUTPUT_BYTES,
+  MIN_LIGHTPANDA_TIMEOUT_MS,
   EDITOR_OPTIONS,
   AuthProviderType,
   type MCPServerConfig,
@@ -127,6 +135,10 @@ export interface SettingDefinition {
    * Optional minimum value constraint for numeric settings.
    */
   minimum?: number;
+  /**
+   * Optional maximum value constraint for numeric settings.
+   */
+  maximum?: number;
 }
 
 export interface SettingsSchema {
@@ -2796,6 +2808,88 @@ const SETTINGS_SCHEMA = {
                 showInDialog: false,
               },
             },
+          },
+        },
+      },
+    },
+  },
+
+  web: {
+    type: 'object',
+    label: 'Web',
+    category: 'Tools',
+    requiresRestart: true,
+    default: {},
+    description:
+      'Settings for WebFetch retrieval and optional browser rendering.',
+    showInDialog: false,
+    properties: {
+      renderer: {
+        type: 'enum',
+        label: 'Web Renderer',
+        category: 'Tools',
+        requiresRestart: true,
+        default: DEFAULT_WEB_RENDERER_MODE,
+        description: oneLine`
+          Rendering backend for HTML pages in WebFetch. 'auto' (default) uses
+          HTTP first and falls back to Lightpanda only when HTML appears to be
+          a JavaScript-rendered shell. 'http' preserves HTTP-only retrieval.
+          'lightpanda' renders successful HTML responses with Lightpanda.
+        `,
+        showInDialog: true,
+        options: [
+          { value: 'auto', label: 'Auto' },
+          { value: 'http', label: 'HTTP only' },
+          { value: 'lightpanda', label: 'Lightpanda' },
+        ],
+      },
+      lightpanda: {
+        type: 'object',
+        label: 'Lightpanda',
+        category: 'Tools',
+        requiresRestart: true,
+        default: {},
+        description:
+          'Configuration for the optional external Lightpanda rendering backend.',
+        showInDialog: false,
+        properties: {
+          executable: {
+            type: 'string',
+            label: 'Lightpanda Executable',
+            category: 'Tools',
+            requiresRestart: true,
+            default: DEFAULT_LIGHTPANDA_EXECUTABLE as string,
+            description:
+              'Executable name on PATH or absolute path to the external Lightpanda binary.',
+            showInDialog: true,
+          },
+          timeoutMs: {
+            type: 'number',
+            label: 'Lightpanda Timeout (ms)',
+            category: 'Tools',
+            requiresRestart: true,
+            default: DEFAULT_LIGHTPANDA_TIMEOUT_MS as number,
+            minimum: MIN_LIGHTPANDA_TIMEOUT_MS,
+            maximum: MAX_LIGHTPANDA_TIMEOUT_MS,
+            description: oneLine`
+              Overall wall-clock timeout in milliseconds for a single Lightpanda
+              fetch process (${MIN_LIGHTPANDA_TIMEOUT_MS} to ${MAX_LIGHTPANDA_TIMEOUT_MS} ms).
+            `,
+            showInDialog: false,
+          },
+          maxOutputBytes: {
+            type: 'number',
+            label: 'Lightpanda Max Output Bytes',
+            category: 'Tools',
+            requiresRestart: true,
+            default: DEFAULT_LIGHTPANDA_MAX_OUTPUT_BYTES as number,
+            minimum: MIN_LIGHTPANDA_MAX_OUTPUT_BYTES,
+            maximum: MAX_LIGHTPANDA_MAX_OUTPUT_BYTES,
+            description: oneLine`
+              Maximum extracted Markdown output size in bytes from Lightpanda
+              (${MIN_LIGHTPANDA_MAX_OUTPUT_BYTES} to ${MAX_LIGHTPANDA_MAX_OUTPUT_BYTES} bytes).
+            `,
+            showInDialog: false,
           },
         },
       },
