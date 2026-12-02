@@ -200,7 +200,7 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
           this.config.getProjectRoot(),
         );
         const worktreeName = safeWorktreeName(
-          `${this.service?.getTeamName() ?? 'team'}-${run.agentId}`,
+          `${this.service?.getTeamId() ?? 'team'}-${run.agentId}`,
         );
         const worktree = await worktreeService.setup(worktreeName);
         workspacePath = worktree.path;
@@ -340,7 +340,7 @@ class TeamToolInvocation extends BaseToolInvocation<
       case 'spawn': {
         const agentName = p.agentName ?? 'generalist';
         const definition = this.getAgentDefinition(agentName);
-        if (definition.kind !== 'local') {
+        if (!definition || definition.kind !== 'local') {
           throw new Error(`Agent "${agentName}" must be a local agent to join an isolated team.`);
         }
         output = team.spawnTeammate({
@@ -350,7 +350,6 @@ class TeamToolInvocation extends BaseToolInvocation<
         });
         break;
       }
-        break;
       case 'task_add':
         output = team.addTask({
           title: p.title!,
