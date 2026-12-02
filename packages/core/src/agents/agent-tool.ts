@@ -74,7 +74,9 @@ export class AgentTool extends BaseDeclarativeTool<
     );
   }
 
-  /** Rebinds a cloned agent tool to the current subagent's restricted registries. */
+  /**
+   * Rebinds a cloned agent tool to the current subagent's restricted registries.
+   */
   setAgentLoopContext(context: AgentLoopContext): void {
     this.context = context;
   }
