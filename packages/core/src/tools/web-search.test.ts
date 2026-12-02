@@ -110,8 +110,7 @@ describe('WebSearchTool', () => {
   });
 
   it('returns an actionable configuration error when EXA_API_KEY is missing', async () => {
-    vi.unstubAllEnvs();
-    delete process.env['EXA_API_KEY'];
+    vi.stubEnv('EXA_API_KEY', '');
 
     const result = await createTool()
       .build({ query: 'missing key' })
