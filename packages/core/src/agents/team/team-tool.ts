@@ -340,8 +340,11 @@ class TeamToolInvocation extends BaseToolInvocation<
       case 'spawn': {
         const agentName = p.agentName ?? 'generalist';
         const definition = this.getAgentDefinition(agentName);
-        if (!definition || definition.kind !== 'local') {
+        if (definition && definition.kind !== 'local') {
           throw new Error(`Agent "${agentName}" must be a local agent to join an isolated team.`);
+        }
+        if (p.agentName && !definition) {
+          throw new Error(`Local agent "${agentName}" is not registered.`);
         }
         output = team.spawnTeammate({
           id: p.agentId!,
