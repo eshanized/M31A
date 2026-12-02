@@ -843,7 +843,7 @@ export class TeamService {
             throw new Error(
               `File ownership conflict: "${requested}" overlaps "${claimed}" ` +
                 `owned by active task "${task.id}". ` +
-                  'Add a dependency or assign non-overlapping paths.',
+                'Add a dependency or assign non-overlapping paths.',
             );
           }
         }
