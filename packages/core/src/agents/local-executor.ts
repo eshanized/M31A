@@ -77,6 +77,7 @@ import { debugLogger } from '../utils/debugLogger.js';
 import { getModelConfigAlias } from './registry.js';
 import { getVersion } from '../utils/version.js';
 import { getToolCallContext } from '../utils/toolCallContext.js';
+import { AGENT_TOOL_NAME } from '../tools/tool-names.js';
 import { scheduleAgentTools } from './agent-scheduler.js';
 import { renderCoreAgentContract } from '../prompts/prompt-contract.js';
 import { DeadlineTimer } from '../utils/deadlineTimer.js';
@@ -198,9 +199,35 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
     const parentToolRegistry = context.toolRegistry;
 
     const registerToolInstance = (tool: AnyDeclarativeTool) => {
-      // Check if the tool is an agent tool to prevent recursion.
-      // We do not allow agents to call other agents.
       if (tool.kind === Kind.Agent) {
+        // Only expose invoke_agent when the definition explicitly opts in.
+        // Other agent-kind tools (including agent_team) remain unavailable to
+        // children, and the global depth cap prevents unbounded delegation.
+        if (
+          tool.name !== AGENT_TOOL_NAME ||
+          !definition.allowSubagents ||
+          (context.subagentDepth ?? 0) >= MAX_SUBAGENT_DEPTH
+        ) {
+          return;
+        }
+
+        const clonedTool = tool.clone(subagentMessageBus);
+        const contextAwareTool = clonedTool as AnyDeclarativeTool & {
+          setAgentLoopContext?: (context: AgentLoopContext) => void;
+        };
+        contextAwareTool.setAgentLoopContext?.({
+          config: context.config,
+          promptId: context.promptId,
+          parentSessionId: context.parentSessionId ?? context.promptId,
+          toolRegistry: agentToolRegistry,
+          promptRegistry: agentPromptRegistry,
+          resourceRegistry: agentResourceRegistry,
+          messageBus: subagentMessageBus,
+          m31aClient: context.m31aClient,
+          sandboxManager: context.sandboxManager,
+          subagentDepth: (context.subagentDepth ?? 0) + 1,
+        });
+        agentToolRegistry.registerTool(clonedTool);
         return;
       }
 
@@ -208,7 +235,7 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
         return;
       }
 
-      // Clone the tool, so it gets its own state and subagent messageBus
+      // Clone the tool, so it gets its own state and subagent messageBus.
       const clonedTool = tool.clone(subagentMessageBus);
       agentToolRegistry.registerTool(clonedTool);
     };
