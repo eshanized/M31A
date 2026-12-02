@@ -353,9 +353,7 @@ describe('WebSearchTool', () => {
     expect(fetchUtils.isPrivateIp).toHaveBeenCalledWith(
       'https://docs.example.com/guide',
     );
-    expect(fetchUtils.isPrivateIp).toHaveBeenCalledWith(
-      'https://127.0.0.1/',
-    );
+    expect(fetchUtils.isPrivateIp).toHaveBeenCalledWith('https://127.0.0.1/');
     expect(result.sources).toEqual([
       {
         web: {
