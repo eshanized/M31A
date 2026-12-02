@@ -567,6 +567,22 @@ describe('WebFetchTool', () => {
       expect(result.llmContent).toContain('HTML summary.');
     });
 
+    it('does not decode binary PDF payloads as webpage text', async () => {
+      mockFetch('https://binary-pdf-direct-fetch.example/', {
+        status: 200,
+        headers: new Headers({ 'content-type': 'application/pdf' }),
+        text: () => Promise.resolve('%PDF-1.7 binary-data'),
+      });
+
+      const result = await new WebFetchTool(mockConfig, bus)
+        .build({ prompt: 'Read https://binary-pdf-direct-fetch.example' })
+        .execute({ abortSignal: new AbortController().signal });
+
+      expect(result.error?.type).toBe(ToolErrorType.WEB_FETCH_FALLBACK_FAILED);
+      expect(result.llmContent).toContain('Unsupported non-text response content type');
+      expect(mockGenerateContent).not.toHaveBeenCalled();
+    });
+
     it('passes JSON content to summarization without HTML conversion', async () => {
       const json = '{"version":"1.2.3","stable":true}';
       mockFetch('https://json-direct-fetch.example/', {
