@@ -59,7 +59,6 @@ jobs:
             packages/core/src/utils/fetch.test.ts \
             packages/core/src/services/test-data/resolved-aliases.golden.json \
             packages/core/src/services/test-data/resolved-aliases-retry.golden.json \
-            packages/core/src/tools/definitions/__snapshots__/coreToolsModelSnapshots.test.ts.snap
 
       - name: Build and typecheck
         run: |
