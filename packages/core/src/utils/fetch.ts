@@ -492,6 +492,74 @@ export function createSafeProxyAgent(
   });
 }
 
+/**
+ * Reads a response body with a hard limit on the bytes exposed by Fetch.
+ * Node's Fetch implementation transparently decompresses responses, so this
+ * limit also applies to the decoded body rather than only the wire size.
+ */
+export async function readResponseBodyWithLimit(
+  response: Response,
+  limit: number,
+  resourceName = 'Response',
+): Promise<Buffer> {
+  if (!Number.isSafeInteger(limit) || limit <= 0) {
+    throw new RangeError('Response size limit must be a positive safe integer.');
+  }
+
+  const contentLength = response.headers.get('content-length');
+  if (contentLength && /^\d+$/.test(contentLength)) {
+    const declaredLength = Number(contentLength);
+    if (Number.isSafeInteger(declaredLength) && declaredLength > limit) {
+      await response.body?.cancel().catch(() => {});
+      throw new FetchError(
+        resourceName + ' exceeds the size limit of ' + limit + ' bytes.',
+        'ERR_RESPONSE_TOO_LARGE',
+      );
+    }
+  }
+
+  if (!response.body) return Buffer.alloc(0);
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalLength = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      totalLength += value.byteLength;
+      if (totalLength > limit) {
+        await reader.cancel().catch(() => {});
+        throw new FetchError(
+          resourceName + ' exceeds the size limit of ' + limit + ' bytes.',
+          'ERR_RESPONSE_TOO_LARGE',
+        );
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  return Buffer.concat(chunks, totalLength);
+}
+
+/**
+ * Resolves the configurable maximum body size for normal WebFetch requests.
+ * Values outside 1 KiB..50 MiB are ignored in favor of the safe default.
+ */
+export function getMaxWebFetchResponseBytes(): number {
+  const fallback = 10 * 1024 * 1024;
+  const configured = Number(process.env['M31A_WEB_FETCH_MAX_BYTES']);
+  return Number.isSafeInteger(configured) &&
+    configured >= 1024 &&
+    configured <= 50 * 1024 * 1024
+    ? configured
+    : fallback;
+}
+
 export async function fetchWithTimeout(
   url: string,
   timeout: number,
@@ -504,13 +572,50 @@ export async function fetchWithTimeout(
   const controller = new AbortController();
   let timedOut = false;
   let cleanedUp = false;
+  let activeResponse: Response | undefined;
+  let activeReader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+  let ownedDispatcher: undici.Dispatcher | undefined;
+
+  const cancelActiveBody = (reason?: unknown) => {
+    const cancellation = activeReader
+      ? activeReader.cancel(reason)
+      : activeResponse?.body?.cancel(reason);
+    if (cancellation) {
+      void cancellation.catch(() => {}).finally(cleanup);
+    } else {
+      cleanup();
+    }
+  };
+
+  const onExternalAbort = () => {
+    controller.abort(options?.signal?.reason);
+    if (activeReader || activeResponse) {
+      cancelActiveBody(options?.signal?.reason);
+    }
+  };
+
+  const cleanup = () => {
+    if (cleanedUp) return;
+    cleanedUp = true;
+    clearTimeout(timeoutId);
+    options?.signal?.removeEventListener('abort', onExternalAbort);
+    const dispatcher = ownedDispatcher;
+    ownedDispatcher = undefined;
+    if (dispatcher && typeof dispatcher.close === 'function') {
+      void dispatcher.close().catch(() => {});
+    }
+  };
+
   const timeoutId = setTimeout(() => {
     timedOut = true;
     controller.abort();
+    if (activeReader || activeResponse) {
+      cancelActiveBody();
+    } else {
+      cleanup();
+    }
   }, timeout);
-  const onExternalAbort = () => {
-    controller.abort(options?.signal?.reason);
-  };
+
   if (options?.signal) {
     if (options.signal.aborted) {
       onExternalAbort();
@@ -519,18 +624,13 @@ export async function fetchWithTimeout(
     }
   }
 
-  const cleanup = () => {
-    if (cleanedUp) return;
-    cleanedUp = true;
-    clearTimeout(timeoutId);
-    options?.signal?.removeEventListener('abort', onExternalAbort);
-  };
-
   const makeAbortError = (error: unknown): Error => {
     if (options?.signal?.aborted) {
       const reason = options.signal.reason;
       if (reason instanceof Error) return reason;
-      const abortError = new Error('The operation was aborted');
+      const abortError = new Error('The operation was aborted', {
+        cause: reason,
+      });
       abortError.name = 'AbortError';
       return abortError;
     }
@@ -548,29 +648,34 @@ export async function fetchWithTimeout(
     try {
       parsed = new URL(candidate);
     } catch (error) {
-      throw new FetchError('Invalid fetch URL: ' + candidate, undefined, {
+      throw new FetchError('Invalid fetch URL: ' + candidate, 'ERR_INVALID_URL', {
         cause: error,
       });
     }
+
     if (
       !['http:', 'https:'].includes(parsed.protocol) ||
       parsed.username ||
       parsed.password
     ) {
-      throw new PrivateIpError(
+      throw new FetchError(
         'Only credential-free HTTP and HTTPS URLs may be fetched.',
+        'ERR_INVALID_URL',
       );
     }
+
     const isPrivate = await new Promise<boolean>((resolve, reject) => {
       if (controller.signal.aborted) {
         reject(makeAbortError(new Error('The operation was aborted')));
         return;
       }
+
       const onAbort = () => {
         controller.signal.removeEventListener('abort', onAbort);
         reject(makeAbortError(new Error('The operation was aborted')));
       };
       controller.signal.addEventListener('abort', onAbort, { once: true });
+
       isPrivateIp(parsed.href).then(
         (value) => {
           controller.signal.removeEventListener('abort', onAbort);
@@ -582,6 +687,7 @@ export async function fetchWithTimeout(
         },
       );
     });
+
     if (isPrivate) {
       throw new PrivateIpError(
         'Access to blocked or private host ' + parsed.href + ' is not allowed.',
@@ -593,73 +699,109 @@ export async function fetchWithTimeout(
     return parsed;
   };
 
+  const defineResponseMetadata = (
+    response: Response,
+    responseUrl: string,
+    wasRedirected: boolean,
+  ) => {
+    Object.defineProperty(response, 'url', {
+      configurable: true,
+      value: response.url || responseUrl,
+    });
+    Object.defineProperty(response, 'redirected', {
+      configurable: true,
+      value: wasRedirected,
+    });
+  };
+
   try {
     if (controller.signal.aborted) {
       throw makeAbortError(new Error('The operation was aborted'));
     }
 
     let currentUrl = await validateDestination(url);
-    const originalOrigin = currentUrl.origin;
-    const method = (options?.method ?? 'GET').toUpperCase();
-    const canFollowRedirects = method === 'GET' || method === 'HEAD';
-    const shouldHandleRedirects =
+    let requestMethod = (options?.method ?? 'GET').toUpperCase();
+    let requestBody = options?.body;
+    let requestHeaders = new Headers(options?.headers);
+    const originalDispatcher = (
+      options as (RequestInit & { dispatcher?: undici.Dispatcher }) | undefined
+    )?.dispatcher;
+
+    if (!originalDispatcher && currentProxy) {
+      ownedDispatcher = createSafeProxyAgent(currentProxy);
+    }
+    const dispatcher =
+      originalDispatcher ?? ownedDispatcher ?? defaultSafeAgent;
+
+    const shouldFollowRedirects =
       options?.redirect === undefined || options.redirect === 'follow';
     const maxRedirects = 5;
     let redirectCount = 0;
     let redirected = false;
-    let requestHeaders = new Headers(options?.headers);
+    const visitedUrls = new Set<string>([currentUrl.href]);
 
     while (true) {
-      const fetchOptions: RequestInit & { dispatcher?: undici.Dispatcher } = {
-        ...options,
-        headers: requestHeaders,
-        redirect: shouldHandleRedirects ? 'manual' : options?.redirect,
-        signal: controller.signal,
-      };
-
-      if (!fetchOptions.dispatcher) {
-        fetchOptions.dispatcher = currentProxy
-          ? createSafeProxyAgent(currentProxy)
-          : defaultSafeAgent;
+      if (controller.signal.aborted) {
+        throw makeAbortError(new Error('The operation was aborted'));
       }
 
-      const response = await fetch(currentUrl.href, fetchOptions);
+      const fetchOptions: RequestInit & { dispatcher?: undici.Dispatcher } = {
+        ...options,
+        method: requestMethod,
+        headers: requestHeaders,
+        body: requestBody,
+        redirect: shouldFollowRedirects ? 'manual' : options?.redirect,
+        signal: controller.signal,
+        dispatcher,
+      };
+
+      const response = await fetch(
+        redirectCount === 0 ? url : currentUrl.href,
+        fetchOptions,
+      );
+      activeResponse = response;
+
       const isRedirect = [301, 302, 303, 307, 308].includes(response.status);
       const location = response.headers.get('location');
 
       if (
-        !shouldHandleRedirects ||
-        !canFollowRedirects ||
+        !shouldFollowRedirects ||
         !isRedirect ||
         !location
       ) {
-        // Keep the timeout and external abort subscription alive while callers
-        // consume the body. The stream wrapper releases them on end, error or cancel.
+        const wasRedirected = redirected;
         if (!response.body) {
+          defineResponseMetadata(response, currentUrl.href, wasRedirected);
           cleanup();
           return response;
         }
 
-        const reader = response.body.getReader();
+        activeReader = response.body.getReader();
         const wrappedBody = new ReadableStream<Uint8Array>({
           async pull(streamController) {
             try {
-              const chunk = await reader.read();
+              const chunk = await activeReader!.read();
               if (chunk.done) {
+                activeReader = undefined;
+                activeResponse = undefined;
                 streamController.close();
                 cleanup();
                 return;
               }
               streamController.enqueue(chunk.value);
             } catch (error) {
+              activeReader = undefined;
+              activeResponse = undefined;
               streamController.error(makeAbortError(error));
               cleanup();
             }
           },
           async cancel(reason) {
             try {
-              await reader.cancel(reason);
+              await activeReader?.cancel(reason);
             } finally {
+              activeReader = undefined;
+              activeResponse = undefined;
               cleanup();
             }
           },
@@ -670,19 +812,17 @@ export async function fetchWithTimeout(
           statusText: response.statusText,
           headers: response.headers,
         });
-        Object.defineProperty(wrappedResponse, 'url', {
-          configurable: true,
-          value: response.url || currentUrl.href,
-        });
-        Object.defineProperty(wrappedResponse, 'redirected', {
-          configurable: true,
-          value: redirected || currentUrl.origin !== originalOrigin,
-        });
+        defineResponseMetadata(
+          wrappedResponse,
+          currentUrl.href,
+          wasRedirected,
+        );
         return wrappedResponse;
       }
 
       if (redirectCount >= maxRedirects) {
         await response.body?.cancel().catch(() => {});
+        activeResponse = undefined;
         throw new FetchError(
           'Too many redirects while fetching ' + url,
           'ERR_TOO_MANY_REDIRECTS',
@@ -694,6 +834,7 @@ export async function fetchWithTimeout(
         nextUrl = new URL(location, currentUrl);
       } catch (error) {
         await response.body?.cancel().catch(() => {});
+        activeResponse = undefined;
         throw new FetchError(
           'The server returned an invalid redirect location.',
           'ERR_INVALID_REDIRECT',
@@ -701,27 +842,84 @@ export async function fetchWithTimeout(
         );
       }
 
-      await response.body?.cancel().catch(() => {});
+      if (visitedUrls.has(nextUrl.href)) {
+        await response.body?.cancel().catch(() => {});
+        activeResponse = undefined;
+        throw new FetchError(
+          'Redirect loop detected while fetching ' + url,
+          'ERR_REDIRECT_LOOP',
+        );
+      }
+
+      // Validate every hop before applying the transport downgrade policy. This
+      // ensures a private redirect is reported and blocked as such.
+      await validateDestination(nextUrl.href);
       if (currentUrl.protocol === 'https:' && nextUrl.protocol === 'http:') {
+        await response.body?.cancel().catch(() => {});
+        activeResponse = undefined;
         throw new FetchError(
           'Refusing an HTTPS-to-HTTP redirect while fetching ' + url,
           'ERR_INSECURE_REDIRECT',
         );
       }
-      await validateDestination(nextUrl.href);
+
+      await response.body?.cancel().catch(() => {});
+      activeResponse = undefined;
+
+      const previousMethod = requestMethod;
+      const switchToGet =
+        ((response.status === 301 || response.status === 302) &&
+          requestMethod === 'POST') ||
+        (response.status === 303 && requestMethod !== 'HEAD');
+
+      if (switchToGet) {
+        requestMethod = 'GET';
+        requestBody = undefined;
+        for (const header of [
+          'content-encoding',
+          'content-language',
+          'content-length',
+          'content-location',
+          'content-type',
+          'digest',
+          'last-modified',
+          'transfer-encoding',
+        ]) {
+          requestHeaders.delete(header);
+        }
+      } else if (
+        requestBody &&
+        typeof ReadableStream !== 'undefined' &&
+        requestBody instanceof ReadableStream
+      ) {
+        throw new FetchError(
+          'Cannot replay a streaming request body across a redirect that preserves the HTTP method.',
+          'ERR_UNREPLAYABLE_REDIRECT',
+        );
+      }
 
       if (nextUrl.origin !== currentUrl.origin) {
-        requestHeaders = new Headers(requestHeaders);
-        requestHeaders.delete('authorization');
-        requestHeaders.delete('cookie');
-        requestHeaders.delete('proxy-authorization');
-        requestHeaders.delete('x-api-key');
-        requestHeaders.delete('x-auth-token');
-        requestHeaders.delete('x-access-token');
-        requestHeaders.delete('host');
+        // Only forward explicitly safe negotiation/presentation headers to a
+        // different origin. Custom headers are never assumed to be non-secret.
+        const safeRedirectHeaders = new Set([
+          'accept',
+          'accept-language',
+          'content-type',
+          'user-agent',
+        ]);
+        for (const header of [...requestHeaders.keys()]) {
+          if (!safeRedirectHeaders.has(header)) {
+            requestHeaders.delete(header);
+          }
+        }
+      }
+
+      if (previousMethod !== requestMethod) {
+        requestHeaders.delete('content-type');
       }
 
       currentUrl = nextUrl;
+      visitedUrls.add(currentUrl.href);
       redirected = true;
       redirectCount++;
     }
