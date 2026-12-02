@@ -187,7 +187,9 @@ describe('math placeholder', () => {
     expect(limitedReport.riskAssessment.score).toBe(
       fileReport.riskAssessment.score,
     );
-    expect(limitedReport.riskAssessment.factors.map((factor) => factor.value)).toEqual(
+    expect(
+      limitedReport.riskAssessment.factors.map((factor) => factor.value),
+    ).toEqual(
       fileReport.riskAssessment.factors.map((factor) => factor.value),
     );
 
