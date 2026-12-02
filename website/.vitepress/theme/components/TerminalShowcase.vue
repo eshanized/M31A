@@ -1,6 +1,10 @@
 <script setup>
 import {ref} from 'vue';
-import {withBase} from 'vitepress';
+import {useData, withBase} from 'vitepress';
+
+const {localeIndex} = useData();
+const localePath = path =>
+  withBase(localeIndex.value === 'root' ? path : `/${localeIndex.value}${path}`);
 
 const copied = ref('');
 
@@ -120,7 +124,7 @@ const steps = [
         </p>
       </div>
       <div class="m31-bento">
-        <a v-for="feature in features" :key="feature.title" class="m31-bento-card" :href="withBase(feature.to)">
+        <a v-for="feature in features" :key="feature.title" class="m31-bento-card" :href="localePath(feature.to)">
           <span class="m31-bento-icon">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path :d="feature.icon" />
@@ -158,7 +162,7 @@ const steps = [
           policies, and services. Types and developer tooling live in their own
           workspaces.
         </p>
-        <p><a :href="withBase('/docs/reference/architecture')">Read the architecture guide →</a></p>
+        <p><a :href="localePath('/docs/reference/architecture')">Read the architecture guide →</a></p>
       </div>
       <div class="m31-architecture">
         <div class="m31-arch-node"><strong>@m31a/cli</strong><span>Ink UI · commands · ACP · hub</span></div>
@@ -184,7 +188,7 @@ const steps = [
             <code><span class="m31-cmd-prompt">$</span> npx m31a</code>
             <button class="m31-cmd-copy" type="button">{{ copied === 'cta' ? 'Copied' : 'Copy' }}</button>
           </a>
-          <a :href="withBase('/docs/getting-started/quickstart')"><strong>Read the quickstart →</strong></a>
+          <a :href="localePath('/docs/getting-started/quickstart')"><strong>Read the quickstart →</strong></a>
         </div>
       </div>
     </section>

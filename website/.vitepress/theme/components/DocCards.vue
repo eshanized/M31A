@@ -1,5 +1,9 @@
 <script setup>
-import {withBase} from 'vitepress';
+import {useData, withBase} from 'vitepress';
+
+const {localeIndex} = useData();
+const localePath = path =>
+  withBase(localeIndex.value === 'root' ? path : `/${localeIndex.value}${path}`);
 
 const paths = {
   terminal: 'M4 17l6-6-6-6M12 17h8',
@@ -78,7 +82,7 @@ const items = [
       v-for="item in items"
       :key="item.title"
       class="m31-doc-card"
-      :href="item.href || withBase(item.to)">
+      :href="item.href || localePath(item.to)">
       <span class="m31-doc-card-icon">
         <svg
           width="22"
