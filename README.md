@@ -104,6 +104,10 @@ Set an NVIDIA NIM API key in your environment and launch M31A:
 
 ```bash
 export NVIDIA_API_KEY="nvapi-..."
+
+# Optional: enable source-backed web search with Exa
+export EXA_API_KEY="exa-..."
+
 m31a
 ```
 
