@@ -18,6 +18,21 @@
       }
     },
     {
+      "type": "node",
+      "request": "launch",
+      "name": "Debug CLI",
+      "preLaunchTask": "npm: build",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["--no-warnings=DEP0040", "packages/cli"],
+      "skipFiles": ["<node_internals>/**"],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "env": {
+        "DEV": "true",
+        "M31A_SANDBOX": "false"
+      }
+    },
+    {
       "name": "Attach",
       "port": 9229,
       "request": "attach",
@@ -43,16 +58,32 @@
     {
       "type": "node",
       "request": "launch",
-      "name": "Debug Test File",
-      "runtimeExecutable": "npm",
+      "name": "Debug Current Test File",
+      "runtimeExecutable": "npx",
       "runtimeArgs": [
+        "vitest",
         "run",
-        "test",
-        "-w",
-        "packages",
-        "--",
-        "--inspect-brk=9229",
+        "--inspectBrk",
         "--no-file-parallelism",
+        "--coverage.enabled=false",
+        "${file}"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen",
+      "skipFiles": ["<node_internals>/**"]
+    },
+    {
+      "type": "node",
+      "request": "launch",
+      "name": "Debug Test File",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vitest",
+        "run",
+        "--inspectBrk",
+        "--no-file-parallelism",
+        "--coverage.enabled=false",
         "${input:testFile}"
       ],
       "cwd": "${workspaceFolder}",
@@ -69,8 +100,9 @@
         "vitest",
         "run",
         "--root",
-        "./integration-tests",
-        "--inspect-brk=9229",
+        "./tests/integration-tests",
+        "--inspectBrk",
+        "--no-file-parallelism",
         "${file}"
       ],
       "cwd": "${workspaceFolder}",

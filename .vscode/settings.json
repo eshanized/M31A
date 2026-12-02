@@ -1,9 +1,38 @@
 {
+  "typescript.tsdk": "node_modules/typescript/lib",
   "typescript.tsserver.experimental.enableProjectDiagnostics": true,
+  "eslint.workingDirectories": [{ "mode": "auto" }],
+  "eslint.validate": [
+    "javascript",
+    "javascriptreact",
+    "typescript",
+    "typescriptreact"
+  ],
   "editor.tabSize": 2,
   "editor.rulers": [80],
   "editor.detectIndentation": false,
   "editor.insertSpaces": true,
+  "files.eol": "\n",
+  "files.insertFinalNewline": true,
+  "files.trimTrailingWhitespace": true,
+  "search.exclude": {
+    "**/dist": true,
+    "**/bundle": true,
+    "**/coverage": true,
+    "**/.memory-tests": true,
+    "**/junit.xml": true
+  },
+  "files.watcherExclude": {
+    "**/dist/**": true,
+    "**/bundle/**": true,
+    "**/coverage/**": true
+  },
+  "json.schemas": [
+    {
+      "fileMatch": [".m31a/settings.json"],
+      "url": "./schemas/settings.schema.json"
+    }
+  ],
   "[typescript]": {
     "editor.defaultFormatter": "esbenp.prettier-vscode"
   },
@@ -11,6 +40,9 @@
     "editor.defaultFormatter": "esbenp.prettier-vscode"
   },
   "[json]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
+  },
+  "[jsonc]": {
     "editor.defaultFormatter": "esbenp.prettier-vscode"
   },
   "[javascript]": {

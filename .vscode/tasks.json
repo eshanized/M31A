@@ -8,9 +8,48 @@
         "kind": "build",
         "isDefault": true
       },
-      "problemMatcher": [],
+      "problemMatcher": ["$tsc"],
       "label": "npm: build",
-      "detail": "scripts/build.sh"
+      "detail": "scripts/build.js"
+    },
+    {
+      "type": "npm",
+      "script": "typecheck",
+      "group": "test",
+      "problemMatcher": ["$tsc"],
+      "label": "npm: typecheck",
+      "detail": "Typecheck all workspaces and test suites"
+    },
+    {
+      "type": "npm",
+      "script": "lint:ci",
+      "group": "test",
+      "problemMatcher": ["$eslint-stylish"],
+      "label": "npm: lint:ci",
+      "detail": "scripts/lint.js"
+    },
+    {
+      "type": "npm",
+      "script": "bundle",
+      "group": "build",
+      "problemMatcher": ["$tsc"],
+      "label": "npm: bundle",
+      "detail": "Build and bundle CLI entrypoint (bundle/m31a.js)"
+    },
+    {
+      "type": "npm",
+      "script": "schema:settings",
+      "problemMatcher": [],
+      "label": "npm: schema:settings",
+      "detail": "Regenerate schemas/settings.schema.json"
+    },
+    {
+      "type": "npm",
+      "script": "test:scripts",
+      "group": "test",
+      "problemMatcher": [],
+      "label": "npm: test:scripts",
+      "detail": "Run repository script tests"
     }
   ]
 }
