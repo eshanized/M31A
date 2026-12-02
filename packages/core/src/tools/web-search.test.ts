@@ -10,6 +10,7 @@ vi.mock('../utils/fetch.js', async (importOriginal) => {
   return {
     ...actual,
     fetchWithTimeout: vi.fn(),
+    isPrivateIp: vi.fn(),
   };
 });
 
@@ -17,6 +18,7 @@ describe('WebSearchTool', () => {
   beforeEach(() => {
     vi.stubEnv('EXA_API_KEY', 'test-exa-key');
     vi.mocked(fetchUtils.fetchWithTimeout).mockReset();
+    vi.mocked(fetchUtils.isPrivateIp).mockResolvedValue(false);
   });
 
   afterEach(() => {
@@ -318,6 +320,51 @@ describe('WebSearchTool', () => {
 
     expect(result.returnDisplay).toBe('Search cancelled.');
     expect(result.error).toBeUndefined();
+  });
+
+  it('filters private-network result URLs before exposing sources', async () => {
+    vi.mocked(fetchUtils.isPrivateIp).mockImplementation(
+      async (url) => url === 'https://127.0.0.1/',
+    );
+    vi.mocked(fetchUtils.fetchWithTimeout).mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          results: [
+            {
+              title: 'Public documentation',
+              url: 'https://docs.example.com/guide',
+              highlights: ['Public content.'],
+            },
+            {
+              title: 'Private service',
+              url: 'https://127.0.0.1/',
+              highlights: ['Internal content.'],
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const result = await createTool()
+      .build({ query: 'network destinations' })
+      .execute({ abortSignal: new AbortController().signal });
+
+    expect(fetchUtils.isPrivateIp).toHaveBeenCalledWith(
+      'https://docs.example.com/guide',
+    );
+    expect(fetchUtils.isPrivateIp).toHaveBeenCalledWith(
+      'https://127.0.0.1/',
+    );
+    expect(result.sources).toEqual([
+      {
+        web: {
+          uri: 'https://docs.example.com/guide',
+          title: 'Public documentation',
+        },
+      },
+    ]);
+    expect(result.llmContent).not.toContain('Internal content.');
   });
 
   it('ignores malformed and non-HTTP URLs returned by the provider', async () => {
