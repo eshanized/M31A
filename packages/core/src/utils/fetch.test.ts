@@ -294,13 +294,18 @@ describe('fetch utils', () => {
         )
         .mockResolvedValueOnce(new Response('ok'));
 
-      await fetchWithTimeout('https://public.example/start', 1000, {
-        headers: {
-          Authorization: 'Bearer secret',
-          Cookie: 'session=secret',
-          'X-Request-Id': 'safe-to-forward',
+      const redirectedResponse = await fetchWithTimeout(
+        'https://public.example/start',
+        1000,
+        {
+          headers: {
+            Authorization: 'Bearer secret',
+            Cookie: 'session=secret',
+            'X-Request-Id': 'safe-to-forward',
+          },
         },
-      });
+      );
+      await redirectedResponse.text();
 
       const redirectedOptions = vi.mocked(global.fetch).mock.calls[1][1];
       const redirectedHeaders = new Headers(redirectedOptions?.headers);
@@ -353,7 +358,8 @@ describe('fetch utils', () => {
       setGlobalProxy('http://proxy.example.com');
       vi.mocked(global.fetch).mockResolvedValueOnce(new Response('OK'));
 
-      await fetchWithTimeout('http://example.com', 10_000);
+      const response = await fetchWithTimeout('http://example.com', 10_000);
+      await response.text();
 
       expect(global.fetch).toHaveBeenCalledWith(
         'http://example.com',
