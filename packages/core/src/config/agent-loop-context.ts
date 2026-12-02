@@ -10,6 +10,8 @@ import type { Config } from './config.js';
  * AgentLoopContext represents the execution-scoped view of the world for a single
  * agent turn or sub-agent loop.
  */
+export const MAX_SUBAGENT_DEPTH = 2;
+
 export interface AgentLoopContext {
   /** The global runtime configuration. */
   readonly config: Config;
@@ -19,6 +21,9 @@ export interface AgentLoopContext {
 
   /** The unique ID for the parent session if this is a subagent. */
   readonly parentSessionId?: string;
+
+  /** Current nested subagent depth; the primary agent starts at zero. */
+  readonly subagentDepth?: number;
 
   /** The registry of tools available to the agent in this context. */
   readonly toolRegistry: ToolRegistry;
