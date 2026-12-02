@@ -293,6 +293,8 @@ class WebFetchToolInvocation extends BaseToolInvocation<
         const res = await fetchWithTimeout(url, URL_FETCH_TIMEOUT_MS, {
           signal,
           headers: {
+            Accept:
+              'text/markdown, text/plain;q=0.9, application/json;q=0.9, text/html;q=0.8, application/xml;q=0.7, */*;q=0.5',
             'User-Agent': USER_AGENT,
           },
         });
@@ -319,10 +321,20 @@ class WebFetchToolInvocation extends BaseToolInvocation<
     );
     const rawContent = bodyBuffer.toString('utf8');
     const contentType = response.headers.get('content-type') || '';
+    const normalizedContentType = contentType
+      .split(';')[0]
+      .trim()
+      .toLowerCase();
     let textContent: string;
 
-    // Only use html-to-text if content type is HTML, or if no content type is provided (assume HTML)
-    if (contentType.toLowerCase().includes('text/html') || contentType === '') {
+    // HTML and XHTML are converted to readable text. Text and structured text
+    // formats are passed through unchanged; binary payloads are never decoded
+    // as UTF-8 and presented to the model as if they were page text.
+    if (
+      normalizedContentType === '' ||
+      normalizedContentType === 'text/html' ||
+      normalizedContentType === 'application/xhtml+xml'
+    ) {
       textContent = convert(rawContent, {
         wordwrap: false,
         selectors: [
@@ -330,9 +342,22 @@ class WebFetchToolInvocation extends BaseToolInvocation<
           { selector: 'img', format: 'skip' },
         ],
       });
-    } else {
-      // For other content types (text/plain, application/json, etc.), use raw text
+    } else if (
+      normalizedContentType.startsWith('text/') ||
+      normalizedContentType === 'application/json' ||
+      normalizedContentType.endsWith('+json') ||
+      normalizedContentType === 'application/xml' ||
+      normalizedContentType.endsWith('+xml') ||
+      normalizedContentType === 'application/javascript' ||
+      normalizedContentType === 'application/yaml'
+    ) {
       textContent = rawContent;
+    } else {
+      throw new Error(
+        'Unsupported non-text response content type "' +
+          (contentType || 'unknown') +
+          '". Enable experimental direct WebFetch for image, video, or PDF payloads.',
+      );
     }
 
     if (!this.context.config.isContextManagementEnabled()) {
