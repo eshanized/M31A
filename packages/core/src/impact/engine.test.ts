@@ -171,6 +171,30 @@ describe('math placeholder', () => {
     expect(heuristicTest?.resolutionStatus).toBe('inferred');
     expect(heuristicTest?.provenance).toBe('test-heuristic');
 
+    const limitedReport = await engine.analyzeFile({
+      filePath: 'packages/core/src/math.ts',
+      maxResults: 1,
+    });
+    const fullDirectFactor = fileReport.riskAssessment.factors.find(
+      (factor) => factor.factor === 'direct_dependents',
+    );
+    const limitedDirectFactor = limitedReport.riskAssessment.factors.find(
+      (factor) => factor.factor === 'direct_dependents',
+    );
+    expect(limitedReport.directlyAffectedFiles).toHaveLength(1);
+    expect(fullDirectFactor?.value).toBeGreaterThan(1);
+    expect(limitedDirectFactor?.value).toBe(fullDirectFactor?.value);
+    expect(limitedReport.riskAssessment.score).toBe(
+      fileReport.riskAssessment.score,
+    );
+    const fullRiskFactorValues = fileReport.riskAssessment.factors.map(
+      (factor) => factor.value,
+    );
+    const limitedRiskFactorValues = limitedReport.riskAssessment.factors.map(
+      (factor) => factor.value,
+    );
+    expect(limitedRiskFactorValues).toEqual(fullRiskFactorValues);
+
     const explained = await engine.explainDependency({
       source: 'packages/app/src/index.ts',
       target: 'packages/core/src/math.ts',

@@ -61,6 +61,82 @@ const TEST_RUNNER_CALLEES = new Set([
   'afterAll',
 ]);
 
+interface ParsedTypeScriptDiagnostic {
+  code: number;
+  start?: number;
+  length?: number;
+  messageText: string | ts.DiagnosticMessageChain;
+}
+
+function isDiagnosticMessageChain(
+  value: unknown,
+): value is ts.DiagnosticMessageChain {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  if (!('messageText' in value) || typeof value.messageText !== 'string') {
+    return false;
+  }
+  if (!('category' in value) || typeof value.category !== 'number') {
+    return false;
+  }
+  if (!('code' in value) || typeof value.code !== 'number') {
+    return false;
+  }
+  return (
+    !('next' in value) ||
+    value.next === undefined ||
+    (Array.isArray(value.next) && value.next.every(isDiagnosticMessageChain))
+  );
+}
+
+function isParsedTypeScriptDiagnostic(
+  value: unknown,
+): value is ParsedTypeScriptDiagnostic {
+  if (typeof value !== 'object' || value === null) {
+    return false;
+  }
+  if (!('code' in value) || typeof value.code !== 'number') {
+    return false;
+  }
+  if (
+    !('messageText' in value) ||
+    (typeof value.messageText !== 'string' &&
+      !isDiagnosticMessageChain(value.messageText))
+  ) {
+    return false;
+  }
+  if (
+    'start' in value &&
+    value.start !== undefined &&
+    typeof value.start !== 'number'
+  ) {
+    return false;
+  }
+  if (
+    'length' in value &&
+    value.length !== undefined &&
+    typeof value.length !== 'number'
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function getParseDiagnostics(
+  sourceFile: ts.SourceFile,
+): readonly ParsedTypeScriptDiagnostic[] {
+  // TypeScript stores parser diagnostics on SourceFile at runtime but omits
+  // that internal field from its public declaration.
+  if (!('parseDiagnostics' in sourceFile)) {
+    return [];
+  }
+  const diagnostics: unknown = sourceFile.parseDiagnostics;
+  return Array.isArray(diagnostics)
+    ? diagnostics.filter(isParsedTypeScriptDiagnostic)
+    : [];
+}
+
 function toPosix(p: string): string {
   return p.replace(/\\/g, '/');
 }
@@ -201,6 +277,43 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
     const testCases: ExtractedTestCase[] = [];
     const unresolved: UnresolvedReference[] = [];
     const unsupportedSyntax: string[] = [];
+
+    for (const diagnostic of getParseDiagnostics(sourceFile)) {
+      const startOffset = Math.max(
+        0,
+        Math.min(ctx.content.length, diagnostic.start ?? 0),
+      );
+      const endOffset = Math.max(
+        startOffset,
+        Math.min(
+          ctx.content.length,
+          startOffset + Math.max(1, diagnostic.length ?? 1),
+        ),
+      );
+      const start = sourceFile.getLineAndCharacterOfPosition(startOffset);
+      const end = sourceFile.getLineAndCharacterOfPosition(endOffset);
+      const message = ts.flattenDiagnosticMessageText(
+        diagnostic.messageText,
+        ' ',
+      );
+      const location: SourceLocation = {
+        filePath: normalizedFilePath,
+        startLine: start.line + 1,
+        startColumn: start.character + 1,
+        endLine: end.line + 1,
+        endColumn: end.character + 1,
+      };
+      unresolved.push({
+        sourceFile: normalizedFilePath,
+        specifierOrName: `TS${diagnostic.code}`,
+        reason: 'parse_error',
+        location,
+        detail: `TypeScript parser diagnostic TS${diagnostic.code}: ${message}`,
+      });
+      unsupportedSyntax.push(
+        `TS${diagnostic.code} at ${location.startLine}:${location.startColumn}: ${message}`,
+      );
+    }
 
     const addSymbol = (sym: ExtractedSymbol) => {
       const key = `${sym.qualifiedName}@${sym.location.startLine}:${sym.location.startColumn}`;

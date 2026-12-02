@@ -234,6 +234,44 @@ export function run(): number { return localAlias(); }
     indexer2.dispose();
   });
 
+  it('removes unreadable files and reparses dependents', async () => {
+    const aPath = path.join(repoDir, 'src/a.ts');
+    const bPath = path.join(repoDir, 'src/b.ts');
+    await fs.writeFile(aPath, 'export function greet() { return "hi"; }');
+    await fs.writeFile(
+      bPath,
+      'import { greet } from "./a.js"; export const out = greet();',
+    );
+
+    const indexer = new ImpactIndexer({
+      workspaceContext: new WorkspaceContext(repoDir),
+      indexFilePath: indexFile,
+      settings: { maxFileSizeBytes: 128 },
+    });
+    await indexer.ensureIndexed();
+    expect(indexer.getGraph().getSymbolsInFile(aPath)).toHaveLength(1);
+
+    await fs.writeFile(aPath, 'x'.repeat(129));
+    const stats = await indexer.updateFiles([aPath]);
+
+    expect(stats.skippedBinaryOrOversized).toBe(1);
+    expect(stats.removedFiles).toBe(1);
+    expect(indexer.getGraph().getFileNode(aPath)).toBeUndefined();
+    expect(indexer.getGraph().findSymbolsByName('greet')).toHaveLength(0);
+    const hasMissingTarget = indexer
+      .getGraph()
+      .getAllUnresolved()
+      .some(
+        (item) =>
+          item.sourceFile === bPath &&
+          item.reason === 'missing_target' &&
+          item.specifierOrName === './a.js',
+      );
+    expect(hasMissingTarget).toBe(true);
+
+    indexer.dispose();
+  });
+
   it('invalidates cached resolution when tsconfig.json changes and supports multi-root workspaces', async () => {
     await fs.writeFile(
       path.join(repoDir, 'tsconfig.json'),
