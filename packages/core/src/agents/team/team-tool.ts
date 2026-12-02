@@ -1,5 +1,4 @@
 import path from 'node:path';
-import { randomUUID } from 'node:crypto';
 import {
   BaseDeclarativeTool,
   BaseToolInvocation,
@@ -8,9 +7,6 @@ import {
   type ToolResult,
 } from '../../tools/tools.js';
 import type { MessageBus } from '../../confirmation-bus/message-bus.js';
-import { PromptRegistry } from '../../prompts/prompt-registry.js';
-import { ResourceRegistry } from '../../resources/resource-registry.js';
-import type { AgentLoopContext } from '../../config/agent-loop-context.js';
 import type { Config } from '../../config/config.js';
 import {
   runWithScopedTargetDir,
@@ -250,19 +246,9 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
       const controller = new AbortController();
       const output = await runWithScopedTargetDir(workspacePath, () =>
         runWithScopedWorkspaceContext(workspaceContext, async () => {
-          const agentContext: AgentLoopContext = {
-            config: this.config,
-            promptId: `agent-team-${randomUUID().slice(0, 8)}`,
-            toolRegistry: this.config.getToolRegistry(),
-            promptRegistry: new PromptRegistry(),
-            resourceRegistry: new ResourceRegistry(),
-            messageBus: this.messageBus,
-            m31aClient: this.config.getM31aClient(),
-            sandboxManager: this.config.sandboxManager,
-          };
           const executor = await LocalAgentExecutor.create(
             runDefinition,
-            agentContext,
+            this.config,
           );
           return executor.run(
             mapTeamAgentInputs(definition.inputConfig.inputSchema, run.message),
