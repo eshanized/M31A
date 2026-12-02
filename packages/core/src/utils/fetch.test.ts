@@ -33,6 +33,7 @@ const {
   isPrivateIpAsync,
   isAddressPrivate,
   fetchWithTimeout,
+  PrivateIpError,
   setGlobalProxy,
   createSafeProxyAgent,
   createSafeAgent,
@@ -243,6 +244,70 @@ describe('fetch utils', () => {
       await expect(rejection).rejects.toMatchObject({ name: 'AbortError' });
       // Must NOT be classified as a timeout
       await expect(rejection).rejects.not.toThrow('timed out');
+    });
+
+    it('blocks redirects to private or loopback destinations', async () => {
+      vi.mocked(global.fetch).mockResolvedValueOnce(
+        new Response(null, {
+          status: 302,
+          headers: { location: 'http://127.0.0.1/admin' },
+        }),
+      );
+
+      await expect(
+        fetchWithTimeout('https://public.example', 1000),
+      ).rejects.toBeInstanceOf(PrivateIpError);
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('follows public redirects after validating the redirect destination', async () => {
+      vi.mocked(global.fetch)
+        .mockResolvedValueOnce(
+          new Response(null, {
+            status: 302,
+            headers: { location: 'https://redirected.example/docs' },
+          }),
+        )
+        .mockResolvedValueOnce(new Response('retrieved'));
+
+      const response = await fetchWithTimeout(
+        'https://public.example/start',
+        1000,
+      );
+
+      expect(global.fetch).toHaveBeenCalledTimes(2);
+      expect(global.fetch).toHaveBeenNthCalledWith(
+        2,
+        'https://redirected.example/docs',
+        expect.objectContaining({ redirect: 'manual' }),
+      );
+      await expect(response.text()).resolves.toBe('retrieved');
+    });
+
+    it('keeps the overall timeout active while the response body is read', async () => {
+      vi.mocked(global.fetch).mockImplementationOnce(async (_input, init) => {
+        const signal = init?.signal;
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('partial'));
+            signal?.addEventListener(
+              'abort',
+              () => controller.error(new DOMException('Aborted', 'AbortError')),
+              { once: true },
+            );
+          },
+        });
+        return new Response(body);
+      });
+
+      const response = await fetchWithTimeout(
+        'https://slow-body.example',
+        50,
+      );
+      const bodyPromise = response.text();
+      await expect(bodyPromise).rejects.toThrow(
+        'Request timed out after 50ms',
+      );
     });
 
     it('should route dispatcher to createSafeProxyAgent when proxy is configured', async () => {
