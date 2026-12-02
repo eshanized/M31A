@@ -121,7 +121,7 @@ describe('AgentTool', () => {
 
   it('should reject delegation beyond the global depth limit', () => {
     tool.setAgentLoopContext({
-      ...( {} as unknown as AgentLoopContext ),
+      ...({} as unknown as AgentLoopContext),
       config: mockConfig,
       subagentDepth: MAX_SUBAGENT_DEPTH,
     });
