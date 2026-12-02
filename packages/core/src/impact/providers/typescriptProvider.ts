@@ -128,7 +128,10 @@ function getParseDiagnostics(
 ): readonly ParsedTypeScriptDiagnostic[] {
   // TypeScript stores parser diagnostics on SourceFile at runtime but omits
   // that internal field from its public declaration.
-  const diagnostics: unknown = Reflect.get(sourceFile, 'parseDiagnostics');
+  if (!('parseDiagnostics' in sourceFile)) {
+    return [];
+  }
+  const diagnostics: unknown = sourceFile.parseDiagnostics;
   return Array.isArray(diagnostics)
     ? diagnostics.filter(isParsedTypeScriptDiagnostic)
     : [];
