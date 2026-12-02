@@ -284,6 +284,45 @@ describe('fetch utils', () => {
       await expect(response.text()).resolves.toBe('retrieved');
     });
 
+    it('removes sensitive headers on cross-origin redirects', async () => {
+      vi.mocked(global.fetch)
+        .mockResolvedValueOnce(
+          new Response(null, {
+            status: 302,
+            headers: { location: 'https://other-origin.example/private' },
+          }),
+        )
+        .mockResolvedValueOnce(new Response('ok'));
+
+      await fetchWithTimeout('https://public.example/start', 1000, {
+        headers: {
+          Authorization: 'Bearer secret',
+          Cookie: 'session=secret',
+          'X-Request-Id': 'safe-to-forward',
+        },
+      });
+
+      const redirectedOptions = vi.mocked(global.fetch).mock.calls[1][1];
+      const redirectedHeaders = new Headers(redirectedOptions?.headers);
+      expect(redirectedHeaders.has('authorization')).toBe(false);
+      expect(redirectedHeaders.has('cookie')).toBe(false);
+      expect(redirectedHeaders.get('x-request-id')).toBe('safe-to-forward');
+    });
+
+    it('rejects HTTPS redirects that downgrade to plain HTTP', async () => {
+      vi.mocked(global.fetch).mockResolvedValueOnce(
+        new Response(null, {
+          status: 302,
+          headers: { location: 'http://downgrade.example/page' },
+        }),
+      );
+
+      await expect(
+        fetchWithTimeout('https://public.example/start', 1000),
+      ).rejects.toThrow('Refusing an HTTPS-to-HTTP redirect');
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+    });
+
     it('keeps the overall timeout active while the response body is read', async () => {
       vi.mocked(global.fetch).mockImplementationOnce(async (_input, init) => {
         const signal = init?.signal;
