@@ -37,6 +37,16 @@ import { WEB_FETCH_DEFINITION } from './definitions/coreTools.js';
 import { resolveToolDeclaration } from './definitions/resolver.js';
 import { LRUCache } from 'mnemonist';
 import type { AgentLoopContext } from '../config/agent-loop-context.js';
+import { LightpandaRenderer } from '../web/lightpanda/lightpanda-renderer.js';
+import type { PageRenderer } from '../web/rendering/page-renderer.js';
+import {
+  normalizeWebConfig,
+  type WebConfig,
+} from '../web/rendering/rendered-page.js';
+import {
+  resolveHtmlWithRenderer,
+  type ResolvedWebPageContent,
+} from '../web/rendering/renderer-selection.js';
 
 const URL_FETCH_TIMEOUT_MS = 10000;
 const MAX_CONTENT_LENGTH = 250000;
@@ -362,10 +372,37 @@ class WebFetchToolInvocation extends BaseToolInvocation<
     }
   }
 
+  private getWebConfig(): WebConfig {
+    return (
+      this.context.config.getWebConfig?.() ?? normalizeWebConfig(undefined)
+    );
+  }
+
+  private createPageRenderer(webConfig: WebConfig): PageRenderer {
+    return new LightpandaRenderer(webConfig.lightpanda);
+  }
+
+  private resolveAttributedHttpUrl(
+    response: Response,
+    requestedUrl: string,
+    fetchUrl: string,
+  ): string {
+    if (!response.url) {
+      return requestedUrl;
+    }
+    if (
+      response.redirected ||
+      normalizeUrl(response.url) !== normalizeUrl(fetchUrl)
+    ) {
+      return response.url;
+    }
+    return requestedUrl;
+  }
+
   private async fetchUrlContent(
     urlStr: string,
     signal: AbortSignal,
-  ): Promise<string> {
+  ): Promise<ResolvedWebPageContent> {
     if (signal.aborted) {
       throw signal.reason ?? new Error('Web fetch was cancelled.');
     }
@@ -423,35 +460,84 @@ class WebFetchToolInvocation extends BaseToolInvocation<
       );
     }
 
-    const bodyBuffer = await readResponseBodyWithLimit(
+    const attributedHttpUrl = this.resolveAttributedHttpUrl(
       response,
-      getMaxWebFetchResponseBytes(),
-      'Web page response',
+      urlStr,
+      url,
     );
-    const rawContent = bodyBuffer.toString('utf8');
-    let textContent: string;
 
+    let resolved: ResolvedWebPageContent;
     if (isHtml) {
-      textContent = convert(rawContent, {
-        wordwrap: false,
-        selectors: [
-          { selector: 'a', options: { ignoreHref: true } },
-          { selector: 'img', format: 'skip' },
-        ],
+      const webConfig = this.getWebConfig();
+      const browserTargetUrl = response.url || url;
+      const htmlResult = await resolveHtmlWithRenderer({
+        requestedUrl: urlStr,
+        httpFinalUrl: browserTargetUrl,
+        httpStatus: response.status,
+        webConfig,
+        renderer: this.createPageRenderer(webConfig),
+        signal,
+        readHtmlBody: async () => {
+          const bodyBuffer = await readResponseBodyWithLimit(
+            response,
+            getMaxWebFetchResponseBytes(),
+            'Web page response',
+          );
+          return bodyBuffer.toString('utf8');
+        },
+        cancelResponseBody: () => cancelResponseBody(response),
+        convertHtml: (rawContent) =>
+          convert(rawContent, {
+            wordwrap: false,
+            selectors: [
+              { selector: 'a', options: { ignoreHref: true } },
+              { selector: 'img', format: 'skip' },
+            ],
+          }),
       });
+
+      if (
+        htmlResult.retrievalMethod === 'lightpanda' &&
+        (await this.isBlockedHost(htmlResult.finalUrl))
+      ) {
+        throw new Error(
+          `Access to blocked or private host ${htmlResult.finalUrl} is not allowed.`,
+        );
+      }
+
+      resolved = {
+        ...htmlResult,
+        finalUrl:
+          htmlResult.retrievalMethod === 'http'
+            ? attributedHttpUrl
+            : htmlResult.finalUrl,
+      };
     } else {
-      textContent = rawContent;
+      const bodyBuffer = await readResponseBodyWithLimit(
+        response,
+        getMaxWebFetchResponseBytes(),
+        'Web page response',
+      );
+      resolved = {
+        requestedUrl: urlStr,
+        finalUrl: attributedHttpUrl,
+        content: bodyBuffer.toString('utf8'),
+        retrievalMethod: 'http',
+      };
     }
 
     if (!this.context.config.isContextManagementEnabled()) {
-      return truncateString(
-        textContent,
-        MAX_CONTENT_LENGTH,
-        TRUNCATION_WARNING,
-      );
+      return {
+        ...resolved,
+        content: truncateString(
+          resolved.content,
+          MAX_CONTENT_LENGTH,
+          TRUNCATION_WARNING,
+        ),
+      };
     }
 
-    return textContent;
+    return resolved;
   }
 
   private async filterAndValidateUrls(
@@ -498,13 +584,13 @@ class WebFetchToolInvocation extends BaseToolInvocation<
     signal: AbortSignal,
   ): Promise<ToolResult> {
     const uniqueUrls = [...new Set(urls)];
-    const successes: Array<{ url: string; content: string }> = [];
+    const successes: ResolvedWebPageContent[] = [];
     const errors: Array<{ url: string; message: string }> = [];
 
     for (const url of uniqueUrls) {
       try {
-        const content = await this.fetchUrlContent(url, signal);
-        successes.push({ url, content });
+        const fetched = await this.fetchUrlContent(url, signal);
+        successes.push(fetched);
       } catch (e) {
         if (signal.aborted) {
           throw signal.reason ?? e;
@@ -529,19 +615,19 @@ class WebFetchToolInvocation extends BaseToolInvocation<
       };
     }
 
-    const finalContentsByUrl = new Map<string, string>();
+    const finalContentsByIndex = new Map<number, string>();
     if (this.context.config.isContextManagementEnabled()) {
-      successes.forEach((success) =>
-        finalContentsByUrl.set(success.url, success.content),
+      successes.forEach((success, index) =>
+        finalContentsByIndex.set(index, success.content),
       );
     } else {
       // Smart Budget Allocation (Water-filling algorithm) for successes
-      const sortedSuccesses = [...successes].sort(
-        (a, b) => a.content.length - b.content.length,
-      );
+      const sortedSuccesses = successes
+        .map((success, index) => ({ success, index }))
+        .sort((a, b) => a.success.content.length - b.success.content.length);
       let remainingBudget = MAX_CONTENT_LENGTH;
       let remainingUrls = sortedSuccesses.length;
-      for (const success of sortedSuccesses) {
+      for (const { success, index } of sortedSuccesses) {
         const fairShare = Math.floor(remainingBudget / remainingUrls);
         const allocated = Math.min(success.content.length, fairShare);
 
@@ -551,7 +637,7 @@ class WebFetchToolInvocation extends BaseToolInvocation<
           TRUNCATION_WARNING,
         );
 
-        finalContentsByUrl.set(success.url, truncated);
+        finalContentsByIndex.set(index, truncated);
         remainingBudget -= truncated.length;
         remainingUrls--;
       }
@@ -563,12 +649,16 @@ class WebFetchToolInvocation extends BaseToolInvocation<
           '<source id="' +
           (index + 1) +
           '" url="' +
-          sanitizeXml(success.url) +
+          sanitizeXml(success.finalUrl) +
           '">\n' +
-          sanitizeXml(finalContentsByUrl.get(success.url) ?? success.content) +
+          sanitizeXml(finalContentsByIndex.get(index) ?? success.content) +
           '\n</source>',
       )
       .join('\n');
+
+    const usedLightpanda = successes.some(
+      (success) => success.retrievalMethod === 'lightpanda',
+    );
 
     try {
       const m31aClient = this.context.m31aClient;
@@ -619,11 +709,13 @@ ${wrapUntrusted(aggregatedContent)}
       );
 
       const sourceList = successes
-        .map((success, index) => '[' + (index + 1) + '] ' + success.url)
+        .map((success, index) => '[' + (index + 1) + '] ' + success.finalUrl)
         .join('\n');
       return {
         llmContent: wrapUntrusted(resultText + '\n\nSources:\n' + sourceList),
-        returnDisplay: `Retrieved content from ${successes.length} URL(s) over HTTP and processed it.`,
+        returnDisplay: usedLightpanda
+          ? `Retrieved content from ${successes.length} URL(s) (with Lightpanda browser rendering) and processed it.`
+          : `Retrieved content from ${successes.length} URL(s) over HTTP and processed it.`,
       };
     } catch (e) {
       if (signal.aborted) {
@@ -777,13 +869,12 @@ ${wrapUntrusted(aggregatedContent)}
         );
       }
 
-      const bodyBuffer = await readResponseBodyWithLimit(
-        response,
-        getMaxWebFetchResponseBytes(),
-        'Web page response',
-      );
-
       if (status >= 400) {
+        const bodyBuffer = await readResponseBodyWithLimit(
+          response,
+          getMaxWebFetchResponseBytes(),
+          'Web page response',
+        );
         let rawResponseText = bodyBuffer.toString('utf8');
         if (!this.context.config.isContextManagementEnabled()) {
           rawResponseText = truncateString(
@@ -814,13 +905,46 @@ Response: ${rawResponseText}`,
       }
 
       if (isHtml) {
-        const html = bodyBuffer.toString('utf8');
-        let textContent = convert(html, {
-          wordwrap: false,
-          selectors: [
-            { selector: 'a', options: { ignoreHref: false, baseUrl: url } },
-          ],
+        const webConfig = this.getWebConfig();
+        const browserTargetUrl = response.url || url;
+        const htmlResult = await resolveHtmlWithRenderer({
+          requestedUrl: url,
+          httpFinalUrl: browserTargetUrl,
+          httpStatus: status,
+          webConfig,
+          renderer: this.createPageRenderer(webConfig),
+          signal,
+          readHtmlBody: async () => {
+            const bodyBuffer = await readResponseBodyWithLimit(
+              response,
+              getMaxWebFetchResponseBytes(),
+              'Web page response',
+            );
+            return bodyBuffer.toString('utf8');
+          },
+          cancelResponseBody: () => cancelResponseBody(response),
+          convertHtml: (html) =>
+            convert(html, {
+              wordwrap: false,
+              selectors: [
+                {
+                  selector: 'a',
+                  options: { ignoreHref: false, baseUrl: browserTargetUrl },
+                },
+              ],
+            }),
         });
+
+        if (
+          htmlResult.retrievalMethod === 'lightpanda' &&
+          (await this.isBlockedHost(htmlResult.finalUrl))
+        ) {
+          throw new Error(
+            `Access to blocked or private host ${htmlResult.finalUrl} is not allowed.`,
+          );
+        }
+
+        let textContent = htmlResult.content;
         if (!this.context.config.isContextManagementEnabled()) {
           textContent = truncateString(
             textContent,
@@ -828,11 +952,24 @@ Response: ${rawResponseText}`,
             TRUNCATION_WARNING,
           );
         }
+        const attributedUrl =
+          htmlResult.retrievalMethod === 'lightpanda'
+            ? htmlResult.finalUrl
+            : this.resolveAttributedHttpUrl(response, url, url);
         return {
           llmContent: wrapUntrusted(textContent),
-          returnDisplay: `Fetched and converted HTML content from ${url}`,
+          returnDisplay:
+            htmlResult.retrievalMethod === 'lightpanda'
+              ? `Rendered HTML content from ${attributedUrl} with Lightpanda`
+              : `Fetched and converted HTML content from ${attributedUrl}`,
         };
       }
+
+      const bodyBuffer = await readResponseBodyWithLimit(
+        response,
+        getMaxWebFetchResponseBytes(),
+        'Web page response',
+      );
 
       if (supportedText) {
         let text = bodyBuffer.toString('utf8');
