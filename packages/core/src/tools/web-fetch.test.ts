@@ -532,6 +532,7 @@ describe('WebFetchTool', () => {
   describe('execute (direct HTTP content extraction)', () => {
     beforeEach(() => {
       vi.mocked(fetchUtils.isPrivateIp).mockResolvedValue(false);
+      vi.mocked(convert).mockImplementation((text) => `Converted: ${text}`);
     });
 
     it('converts HTML to text before summarization', async () => {
