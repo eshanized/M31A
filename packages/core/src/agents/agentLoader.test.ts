@@ -55,6 +55,20 @@ You are a markdown agent.`);
       });
     });
 
+    it('should parse and expose the allow_subagents opt-in', async () => {
+      const filePath = await writeAgentMarkdown(`---
+name: orchestrator-agent
+description: An agent allowed to delegate
+allow_subagents: true
+---
+Delegate only to relevant specialists.`);
+
+      const parsed = await parseAgentMarkdown(filePath);
+      expect(parsed[0]).toMatchObject({ allow_subagents: true });
+      const definition = markdownToAgentDefinition(parsed[0]!);
+      expect(definition).toMatchObject({ allowSubagents: true });
+    });
+
     it('should parse frontmatter with tools and model config', async () => {
       const filePath = await writeAgentMarkdown(`---
 name: complex-agent
