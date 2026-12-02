@@ -313,12 +313,18 @@ class WebFetchToolInvocation extends BaseToolInvocation<
     urlStr: string,
     signal: AbortSignal,
   ): Promise<string> {
+    if (signal.aborted) {
+      throw signal.reason ?? new Error('Web fetch was cancelled.');
+    }
     const url = convertGithubUrlToRaw(urlStr);
     if (await this.isBlockedHost(url)) {
       debugLogger.warn(`[WebFetchTool] Blocked access to host: ${url}`);
       throw new Error(
         `Access to blocked or private host ${url} is not allowed.`,
       );
+    }
+    if (signal.aborted) {
+      throw signal.reason ?? new Error('Web fetch was cancelled.');
     }
 
     const response = await retryWithBackoff(
@@ -408,7 +414,10 @@ class WebFetchToolInvocation extends BaseToolInvocation<
     return textContent;
   }
 
-  private async filterAndValidateUrls(urls: string[]): Promise<{
+  private async filterAndValidateUrls(
+    urls: string[],
+    signal: AbortSignal,
+  ): Promise<{
     toFetch: string[];
     skipped: string[];
   }> {
@@ -417,6 +426,9 @@ class WebFetchToolInvocation extends BaseToolInvocation<
     const skipped: string[] = [];
 
     for (const url of uniqueUrls) {
+      if (signal.aborted) {
+        throw signal.reason ?? new Error('Web fetch was cancelled.');
+      }
       if (await this.isBlockedHost(url)) {
         debugLogger.warn(
           `[WebFetchTool] Skipped private or local host: ${url}`,
@@ -427,6 +439,9 @@ class WebFetchToolInvocation extends BaseToolInvocation<
         );
         skipped.push(`[Blocked Host] ${url}`);
         continue;
+      }
+      if (signal.aborted) {
+        throw signal.reason ?? new Error('Web fetch was cancelled.');
       }
       if (!checkRateLimit(url).allowed) {
         debugLogger.warn(`[WebFetchTool] Rate limit exceeded for host: ${url}`);
@@ -638,6 +653,9 @@ ${wrapUntrusted(aggregatedContent)}
   }
 
   private async executeExperimental(signal: AbortSignal): Promise<ToolResult> {
+    if (signal.aborted) {
+      throw signal.reason ?? new Error('Web fetch was cancelled.');
+    }
     if (!this.params.url) {
       return {
         llmContent: 'Error: No URL provided.',
@@ -679,6 +697,9 @@ ${wrapUntrusted(aggregatedContent)}
           type: ToolErrorType.WEB_FETCH_PROCESSING_ERROR,
         },
       };
+    }
+    if (signal.aborted) {
+      throw signal.reason ?? new Error('Web fetch was cancelled.');
     }
 
     try {
@@ -747,12 +768,26 @@ ${wrapUntrusted(aggregatedContent)}
           );
         }
         const headers: Record<string, string> = {};
-        response.headers.forEach((value, key) => {
-          headers[key] = value;
-        });
-        const errorContent = `Request failed with status ${status}
+        for (const name of [
+          'content-type',
+          'retry-after',
+          'x-request-id',
+        ]) {
+          const value = response.headers.get(name);
+          if (value) {
+            headers[name] = value.slice(0, 200);
+          }
+        }
+        rawResponseText = truncateString(
+          rawResponseText,
+          10000,
+          '\\n\\n... [Error response truncated] ...',
+        );
+        const errorContent = wrapUntrusted(
+          `Request failed with status ${status}
 Headers: ${JSON.stringify(headers, null, 2)}
-Response: ${rawResponseText}`;
+Response: ${rawResponseText}`,
+        );
         debugLogger.error(
           `[WebFetchTool] Experimental fetch failed with status ${status} for ${url}`,
         );
@@ -822,12 +857,17 @@ Response: ${rawResponseText}`;
           '".',
       );
     } catch (e) {
-      const errorMessage = `Error during experimental fetch for ${url}: ${getErrorMessage(e)}`;
+      if (signal.aborted) {
+        throw signal.reason ?? e;
+      }
+      const errorMessage = (
+        `Error during experimental fetch for ${url}: ${getErrorMessage(e)}`
+      ).slice(0, 1000);
       debugLogger.error(
         `[WebFetchTool] Experimental fetch error: ${errorMessage}`,
       );
       return {
-        llmContent: `Error: ${errorMessage}`,
+        llmContent: wrapUntrusted(`Error: ${errorMessage}`),
         returnDisplay: `Error: ${errorMessage}`,
         error: {
           message: errorMessage,
@@ -844,7 +884,10 @@ Response: ${rawResponseText}`;
 
     const userPrompt = this.params.prompt!;
     const { validUrls, errors: parseErrors } = parsePrompt(userPrompt);
-    const { toFetch, skipped } = await this.filterAndValidateUrls(validUrls);
+    const { toFetch, skipped } = await this.filterAndValidateUrls(
+      validUrls,
+      signal,
+    );
 
     if (toFetch.length === 0) {
       const reasons = [...skipped, ...parseErrors];
