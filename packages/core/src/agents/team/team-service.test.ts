@@ -339,7 +339,7 @@ describe('durable team: concurrency limit', () => {
       runHandler: async (run) => {
         started.push(run.id);
         await new Promise<void>((resolve) => {
-          gates.set(run.id, resolve);
+          gates.set(run.id, () => resolve());
         });
       },
     });
