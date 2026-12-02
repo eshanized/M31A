@@ -142,7 +142,7 @@ export class WebSearchTool extends BaseDeclarativeTool<
   static readonly Name = WEB_SEARCH_TOOL_NAME;
 
   constructor(
-    private readonly context: AgentLoopContext,
+    _context: AgentLoopContext,
     messageBus: MessageBus,
     private readonly searchProvider: WebSearchProvider = new ExaSearchProvider(),
   ) {
