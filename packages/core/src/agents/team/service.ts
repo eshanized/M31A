@@ -47,6 +47,7 @@ export interface TeamServiceOptions {
 export interface SpawnTeammateInput {
   id: string;
   description?: string;
+  agentName?: string;
 }
 
 export interface AddTaskInput {
@@ -55,6 +56,7 @@ export interface AddTaskInput {
   createdBy: string;
   assignee?: string;
   dependsOn?: string[];
+  ownedPaths?: string[];
 }
 
 export interface AppendMissionLogInput {
@@ -118,7 +120,31 @@ function copyMember(member: TeamMember): TeamMember {
 }
 
 function copyTask(task: TeamTask): TeamTask {
-  return { ...task, dependsOn: [...task.dependsOn] };
+  return {
+    ...task,
+    dependsOn: [...task.dependsOn],
+    ownedPaths: task.ownedPaths === undefined ? undefined : [...task.ownedPaths],
+  };
+}
+
+function normalizeOwnedPaths(paths?: string[]): string[] | undefined {
+  if (paths === undefined) return undefined;
+  const normalized = paths.map((raw) => {
+    const value = raw.trim().replace(/\\/g, '/');
+    if (!value || value.startsWith('/') || /^[a-zA-Z]:/.test(value)) {
+      throw new Error(`Owned paths must be non-empty workspace-relative paths: "${raw}"`);
+    }
+    const parts = value.split('/').filter((part) => part && part !== '.');
+    if (parts.length === 0 || parts.includes('..')) {
+      throw new Error(`Owned path escapes the workspace: "${raw}"`);
+    }
+    return parts.join('/');
+  });
+  return [...new Set(normalized)].sort();
+}
+
+function pathsOverlap(left: string, right: string): boolean {
+  return left === right || left.startsWith(`${right}/`) || right.startsWith(`${left}/`);
 }
 
 function copyMessage(message: TeamMailboxMessage): TeamMailboxMessage {
@@ -159,6 +185,8 @@ export class TeamService {
   private readonly runs = new Map<string, TeamRunRecord>();
   private readonly queue: string[] = [];
   private readonly activeRuns = new Map<string, Promise<void>>();
+  /** A teammate owns one worktree, so runs for that teammate must be serialized. */
+  private readonly activeAgentIds = new Set<string>();
   private readonly waiters = new Map<string, Array<() => void>>();
   private counters: Record<CounterKind, number> = {
     task: 0,
@@ -211,6 +239,22 @@ export class TeamService {
     return this.members.get(agentId)?.role;
   }
 
+  /** Attach the dedicated workspace created for a teammate's work. */
+  setMemberWorkspace(agentId: string, workspacePath: string): TeamMember {
+    const member = this.requireMember(agentId);
+    if (member.role !== 'teammate') {
+      throw new Error(`"${agentId}" is not a teammate`);
+    }
+    if (!workspacePath.trim()) {
+      throw new Error('A teammate workspace path must not be empty');
+    }
+    if (member.workspacePath && member.workspacePath !== workspacePath) {
+      throw new Error(`Teammate "${agentId}" already owns a different workspace`);
+    }
+    member.workspacePath = workspacePath;
+    return copyMember(member);
+  }
+
   listMembers(): TeamMember[] {
     return [...this.members.values()]
       .sort((left, right) => left.id.localeCompare(right.id))
@@ -228,6 +272,7 @@ export class TeamService {
       id: input.id,
       role: 'teammate',
       description: input.description,
+      agentName: input.agentName,
       status: 'idle',
     };
     this.members.set(member.id, member);
@@ -260,6 +305,10 @@ export class TeamService {
       this.requireMember(input.assignee);
     }
     const dependsOn = [...new Set(input.dependsOn ?? [])];
+    const ownedPaths = normalizeOwnedPaths(input.ownedPaths);
+    if (input.assignee !== undefined) {
+      this.assertOwnershipAvailable(ownedPaths);
+    }
     const id = this.nextId('task');
     if (dependsOn.includes(id)) {
       throw new Error(`Task "${id}" cannot depend on itself`);
@@ -275,6 +324,7 @@ export class TeamService {
       updatedAt: now,
       assignee: input.assignee,
       dependsOn,
+      ownedPaths,
     };
     this.tasks.set(task.id, task);
     this.emit({ type: 'task_created', task: copyTask(task) });
@@ -337,6 +387,7 @@ export class TeamService {
     if (blockedBy.length > 0) {
       throw new Error(`Task "${taskId}" is blocked by "${blockedBy[0]}"`);
     }
+    this.assertOwnershipAvailable(task.ownedPaths, taskId);
     task.status = 'in_progress';
     task.assignee = agentId;
     task.updatedAt = this.timestamp();
@@ -765,6 +816,22 @@ export class TeamService {
     return member;
   }
 
+  private assertOwnershipAvailable(ownedPaths?: string[], ignoredTaskId?: string): void {
+    if (!ownedPaths || ownedPaths.length === 0) return;
+    for (const task of this.tasks.values()) {
+      if (task.id === ignoredTaskId || task.status !== 'in_progress') continue;
+      for (const requested of ownedPaths) {
+        for (const claimed of task.ownedPaths ?? []) {
+          if (pathsOverlap(requested, claimed)) {
+            throw new Error(
+              `File ownership conflict: "${requested}" overlaps "${claimed}" owned by active task "${task.id}". Add a dependency or assign non-overlapping paths.`,
+            );
+          }
+        }
+      }
+    }
+  }
+
   private getUnresolvedDependencies(task: TeamTask): string[] {
     return task.dependsOn.filter((id) => {
       const dependency = this.tasks.get(id);
@@ -790,7 +857,7 @@ export class TeamService {
     for (let index = 0; index < this.queue.length; index++) {
       const id = this.queue[index];
       const run = id === undefined ? undefined : this.runs.get(id);
-      if (!run || run.status !== 'queued') {
+      if (!run || run.status !== 'queued' || this.activeAgentIds.has(run.agentId)) {
         continue;
       }
       if (
@@ -806,6 +873,7 @@ export class TeamService {
   }
 
   private executeRun(run: TeamRunRecord): void {
+    this.activeAgentIds.add(run.agentId);
     run.status = 'running';
     run.startedAt = this.timestamp();
     this.emit({ type: 'run_started', run: copyRun(run) });
@@ -843,6 +911,7 @@ export class TeamService {
       )
       .finally(() => {
         this.activeRuns.delete(run.id);
+        this.activeAgentIds.delete(run.agentId);
         this.notifyWaiters(run.id);
         this.dispatch();
       });
