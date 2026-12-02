@@ -132,7 +132,8 @@ export class ExaSearchProvider implements WebSearchProvider {
         !['http:', 'https:'].includes(resultUrl.protocol) ||
         resultUrl.username ||
         resultUrl.password ||
-        item['url'].length > 2048
+        item['url'].length > 2048 ||
+        (await isPrivateIp(resultUrl.href))
       ) {
         continue;
       }
