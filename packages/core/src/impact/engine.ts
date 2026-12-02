@@ -792,17 +792,18 @@ export class ImpactAnalysisEngine {
     );
     const affectedTests = allAffectedTests.slice(0, maxResults);
 
-    // Collect unresolved references in seed files + directly affected files
+    // Risk is based on complete analysis evidence, not the truncated report sections.
     const relevantFileSet = new Set<string>([
       ...seedFileSet,
-      ...directlyAffectedFiles.map((f) => f.filePath),
+      ...allDirectlyAffectedFiles.map((f) => f.filePath),
     ]);
-    const unresolvedReferences: UnresolvedReference[] = [
+    const allUnresolvedReferences: UnresolvedReference[] = [
       ...params.extraUnresolved,
     ];
     for (const filePath of relevantFileSet) {
-      unresolvedReferences.push(...graph.getUnresolvedForFile(filePath));
+      allUnresolvedReferences.push(...graph.getUnresolvedForFile(filePath));
     }
+    const unresolvedReferences = allUnresolvedReferences.slice(0, maxResults);
 
     const coverage = this.indexer.getCoverageSnapshot();
     const knownLimitations = [...params.knownLimitations];
@@ -816,8 +817,13 @@ export class ImpactAnalysisEngine {
         `File discovery reached the configured maxFiles limit (${settings.maxFiles}); the index may be partial.`,
       );
     }
+    if (allUnresolvedReferences.some((u) => u.reason === 'parse_error')) {
+      knownLimitations.push(
+        'One or more target or directly affected source files contain parser errors; extracted relationships from those files may be incomplete.',
+      );
+    }
     if (
-      unresolvedReferences.some(
+      allUnresolvedReferences.some(
         (u) =>
           u.reason === 'dynamic_import' || u.reason === 'reflection_or_eval',
       )
@@ -868,14 +874,14 @@ export class ImpactAnalysisEngine {
     );
 
     const riskAssessment = this.computeRiskAssessment({
-      directCount: directlyAffectedFiles.length,
-      indirectCount: indirectlyAffectedFiles.length,
+      directCount: allDirectlyAffectedFiles.length,
+      indirectCount: allIndirectlyAffectedFiles.length,
       exportedSymbolCount: params.seedSymbols.filter((s) => s.exported).length,
-      affectedTests,
+      affectedTests: allAffectedTests,
       hasNonTestTargets: Array.from(seedFileSet).some(
         (f) => !graph.getFileNode(f)?.isTestFile,
       ),
-      unresolvedCount: unresolvedReferences.filter(
+      unresolvedCount: allUnresolvedReferences.filter(
         (u) => u.reason !== 'external_package',
       ).length,
     });
@@ -908,7 +914,7 @@ export class ImpactAnalysisEngine {
       affectedTests,
       dependencyPaths: dependencyPaths.slice(0, maxResults),
       evidence: dedupedEvidence,
-      unresolvedReferences: unresolvedReferences.slice(0, maxResults),
+      unresolvedReferences,
       analysisCoverage: coverage,
       confidenceAndProvenance,
       knownLimitations: Array.from(new Set(knownLimitations)),

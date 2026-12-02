@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: MIT
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
@@ -24,8 +24,11 @@ describe('ImpactAnalysisTool', () => {
   beforeEach(async () => {
     tempRoot = await fs.mkdtemp(path.join(tmpdir(), 'm31a-impact-tool-'));
     tempRoot = await fs.realpath(tempRoot);
+    const homeDir = path.join(tempRoot, 'home');
     repoDir = path.join(tempRoot, 'repo');
     outsideDir = path.join(tempRoot, 'outside');
+    await fs.mkdir(homeDir, { recursive: true });
+    vi.stubEnv('M31A_HOME', homeDir);
     await fs.mkdir(path.join(repoDir, 'src'), { recursive: true });
     await fs.mkdir(outsideDir, { recursive: true });
 

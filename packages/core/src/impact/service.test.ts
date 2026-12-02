@@ -25,8 +25,11 @@ describe('ImpactService lifecycle and workspace ownership', () => {
   beforeEach(async () => {
     tempRoot = await fs.mkdtemp(path.join(tmpdir(), 'm31a-impact-service-'));
     tempRoot = await fs.realpath(tempRoot);
+    const homeDir = path.join(tempRoot, 'home');
     repoDir = path.join(tempRoot, 'repo');
     extraRoot = path.join(tempRoot, 'extra');
+    await fs.mkdir(homeDir, { recursive: true });
+    vi.stubEnv('M31A_HOME', homeDir);
     await fs.mkdir(path.join(repoDir, 'src'), { recursive: true });
     await fs.mkdir(path.join(extraRoot, 'src'), { recursive: true });
     await fs.writeFile(

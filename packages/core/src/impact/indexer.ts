@@ -616,6 +616,7 @@ export class ImpactIndexer {
     }
 
     const knownFilesSet = new Set(nextRecords.keys());
+    const unavailablePaths = new Set<string>();
     const roots = this.getWorkspaceRoots();
 
     // First register newly added paths into knownFilesSet before parsing
@@ -644,6 +645,14 @@ export class ImpactIndexer {
           skippedIgnored++;
         } else if (validation.reason === 'symlink_escape') {
           skippedSymlinkEscapes++;
+        }
+        const candidatePath = toPosix(
+          path.resolve(this.workspaceContext.targetDir, rawPath),
+        );
+        if (nextRecords.delete(candidatePath)) {
+          removedFiles++;
+          knownFilesSet.delete(candidatePath);
+          unavailablePaths.add(candidatePath);
         }
         continue;
       }
@@ -708,6 +717,11 @@ export class ImpactIndexer {
       );
       if (!readRes.ok) {
         skippedBinaryOrOversized++;
+        if (nextRecords.delete(target.filePath)) {
+          removedFiles++;
+        }
+        knownFilesSet.delete(target.filePath);
+        unavailablePaths.add(target.filePath);
         continue;
       }
       const existing = nextRecords.get(target.filePath);
@@ -749,6 +763,76 @@ export class ImpactIndexer {
         configFingerprint: this.currentConfigFingerprint,
         facts,
       });
+    }
+
+    const reparsedDependents = new Set<string>();
+    let pendingUnavailablePaths = Array.from(unavailablePaths);
+    while (pendingUnavailablePaths.length > 0) {
+      throwIfAborted(signal);
+      const unavailableBatch = new Set(pendingUnavailablePaths);
+      pendingUnavailablePaths = [];
+
+      const dependents = Array.from(nextRecords.values()).filter((record) => {
+        if (reparsedDependents.has(record.filePath)) {
+          return false;
+        }
+        return (
+          record.facts.imports.some(
+            (item) =>
+              item.resolvedFilePath &&
+              unavailableBatch.has(toPosix(item.resolvedFilePath)),
+          ) ||
+          record.facts.exports.some(
+            (item) =>
+              item.resolvedTargetFilePath &&
+              unavailableBatch.has(toPosix(item.resolvedTargetFilePath)),
+          )
+        );
+      });
+
+      for (const record of dependents) {
+        throwIfAborted(signal);
+        reparsedDependents.add(record.filePath);
+        const readRes = await this.discovery.readSourceText(
+          record.filePath,
+          record.size,
+        );
+        if (!readRes.ok) {
+          skippedBinaryOrOversized++;
+          if (nextRecords.delete(record.filePath)) {
+            removedFiles++;
+            knownFilesSet.delete(record.filePath);
+            pendingUnavailablePaths.push(record.filePath);
+          }
+          continue;
+        }
+
+        const provider = this.registry.getProvider(record.filePath);
+        const facts = provider
+          ? provider.parseFile({
+              filePath: record.filePath,
+              workspaceRoot: record.workspaceRoot,
+              relativePath: record.relativePath,
+              content: readRes.content,
+              contentHash: readRes.contentHash,
+              knownFiles: knownFilesSet,
+              workspacePackages,
+              tsconfigMappings,
+            })
+          : this.registry.createUnsupportedFacts({
+              filePath: record.filePath,
+              workspaceRoot: record.workspaceRoot,
+              relativePath: record.relativePath,
+              contentHash: readRes.contentHash,
+            });
+
+        parsedFiles++;
+        nextRecords.set(record.filePath, {
+          ...record,
+          contentHash: readRes.contentHash,
+          facts,
+        });
+      }
     }
 
     throwIfAborted(signal);
