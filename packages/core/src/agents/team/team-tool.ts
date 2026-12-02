@@ -131,10 +131,12 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
       TeamTool.Name,
       TEAM_TOOL_DISPLAY_NAME,
       [
-        'Coordinate a durable team of specialized agents. Each teammate runs in its own Git worktree;',
-        'tasks should declare ownedPaths so overlapping file ownership is rejected.',
-        'Actions: status, spawn, task_add, task_claim, task_complete, message_send, mailbox_read,',
-        'mission_log, run_start, run_await, runs_list, save, load.',
+        'Coordinate a durable team of specialized agents. Each teammate runs',
+        'in its own Git worktree; tasks should declare ownedPaths so overlapping',
+        'file ownership is rejected.',
+        'Actions: status, spawn, task_add, task_claim, task_complete,',
+        'message_send, mailbox_read, mission_log, run_start, run_await,',
+        'runs_list, save, load.',
       ].join(' '),
       Kind.Agent,
       {
@@ -166,8 +168,10 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
           agentId: { type: 'string', description: 'Teammate id.' },
           agentName: {
             type: 'string',
-            description:
-              'Registered local agent definition to execute this teammate (defaults to generalist).',
+            description: [
+              'Registered local agent definition to execute this teammate',
+              '(defaults to generalist).',
+            ].join(' '),
           },
           description: {
             type: 'string',
@@ -185,8 +189,10 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
           ownedPaths: {
             type: 'array',
             items: { type: 'string' },
-            description:
-              'Workspace-relative files/directories exclusively owned by this task; overlapping active ownership is rejected.',
+            description: [
+              'Workspace-relative files/directories exclusively owned by this task;',
+              'overlapping active ownership is rejected.',
+            ].join(' '),
           },
           summary: { type: 'string', description: 'Completion summary.' },
           to: { type: 'string', description: 'Mailbox recipient.' },
@@ -328,7 +334,8 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
       const definition = this.config.getAgentRegistry()?.getDefinition(agentName);
       if (!definition || definition.kind !== 'local') {
         throw new Error(
-          `Agent "${agentName}" must be a registered local agent to join an isolated team.`,
+          `Agent "${agentName}" must be a registered local agent ` +
+            'to join an isolated team.',
         );
       }
     }
