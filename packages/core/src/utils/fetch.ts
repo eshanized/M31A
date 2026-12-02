@@ -1,4 +1,4 @@
-import { getErrorMessage, isAbortError } from './errors.js';
+import { getErrorMessage } from './errors.js';
 import { URL } from 'node:url';
 import * as net from 'node:net';
 import * as undici from 'undici';
@@ -531,7 +531,10 @@ export async function fetchWithTimeout(
   const makeAbortError = (error: unknown): Error => {
     if (options?.signal?.aborted) {
       const reason = options.signal.reason;
-      return reason instanceof Error ? reason : new Error('The operation was aborted');
+      if (reason instanceof Error) return reason;
+      const abortError = new Error('The operation was aborted');
+      abortError.name = 'AbortError';
+      return abortError;
     }
     if (timedOut) {
       return new FetchError('Request timed out after ' + timeout + 'ms', 'ETIMEDOUT');
