@@ -512,7 +512,7 @@ export async function readResponseBodyWithLimit(
     if (Number.isSafeInteger(declaredLength) && declaredLength > limit) {
       await response.body?.cancel().catch(() => {});
       throw new FetchError(
-        resourceName + ' exceeds the size limit of ' + limit + ' bytes.',
+        resourceName + ' exceeds size limit of ' + limit + ' bytes.',
         'ERR_RESPONSE_TOO_LARGE',
       );
     }
@@ -533,7 +533,7 @@ export async function readResponseBodyWithLimit(
       if (totalLength > limit) {
         await reader.cancel().catch(() => {});
         throw new FetchError(
-          resourceName + ' exceeds the size limit of ' + limit + ' bytes.',
+          resourceName + ' exceeds size limit of ' + limit + ' bytes.',
           'ERR_RESPONSE_TOO_LARGE',
         );
       }
