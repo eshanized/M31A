@@ -481,6 +481,12 @@ ${aggregatedContent}
       );
 
       const resultText = getResponseText(result) || '';
+      if (!resultText.trim()) {
+        return {
+          llmContent: wrapUntrusted(aggregatedContent),
+          returnDisplay: `Retrieved content from ${successes.length} URL(s); no summary was returned.`,
+        };
+      }
 
       debugLogger.debug(
         `[WebFetchTool] Formatted fallback tool response for prompt "${this.params.prompt}":\n\n`,
@@ -492,15 +498,13 @@ ${aggregatedContent}
         returnDisplay: `Retrieved content from ${urls.length} URL(s) over HTTP and processed it.`,
       };
     } catch (e) {
-      const errorMessage = `Error during fallback processing: ${getErrorMessage(e)}`;
-      debugLogger.error(`[WebFetchTool] Fallback failed: ${errorMessage}`);
+      // HTTP retrieval has already succeeded. Preserve the actual retrieved
+      // source material if the optional model summarization step is unavailable.
+      const errorMessage = `Page content was retrieved, but summarization failed: ${getErrorMessage(e)}`;
+      debugLogger.warn(`[WebFetchTool] ${errorMessage}`);
       return {
-        llmContent: `Error: ${errorMessage}`,
-        returnDisplay: `Error: ${errorMessage}`,
-        error: {
-          message: errorMessage,
-          type: ToolErrorType.WEB_FETCH_FALLBACK_FAILED,
-        },
+        llmContent: wrapUntrusted(aggregatedContent),
+        returnDisplay: `Retrieved content from ${successes.length} URL(s); model summarization was unavailable.`,
       };
     }
   }
