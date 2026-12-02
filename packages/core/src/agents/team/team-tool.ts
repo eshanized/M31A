@@ -315,6 +315,16 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
     params: TeamToolParams,
     messageBus: MessageBus,
   ): BaseToolInvocation<TeamToolParams, ToolResult> {
+    if (params.action === 'spawn' && !this.customRunHandler) {
+      const agentName = params.agentName ?? 'generalist';
+      const definition = this.config.getAgentRegistry()?.getDefinition(agentName);
+      if (!definition || definition.kind !== 'local') {
+        throw new Error(
+          `Agent "${agentName}" must be a registered local agent to join an isolated team.`,
+        );
+      }
+    }
+
     return new TeamToolInvocation(
       params,
       messageBus,
