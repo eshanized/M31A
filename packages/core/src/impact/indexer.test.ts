@@ -258,14 +258,16 @@ export function run(): number { return localAlias(); }
     expect(stats.removedFiles).toBe(1);
     expect(indexer.getGraph().getFileNode(aPath)).toBeUndefined();
     expect(indexer.getGraph().findSymbolsByName('greet')).toHaveLength(0);
-    expect(
-      indexer.getGraph().getAllUnresolved().some(
+    const hasMissingTarget = indexer
+      .getGraph()
+      .getAllUnresolved()
+      .some(
         (item) =>
           item.sourceFile === bPath &&
           item.reason === 'missing_target' &&
           item.specifierOrName === './a.js',
-      ),
-    ).toBe(true);
+      );
+    expect(hasMissingTarget).toBe(true);
 
     indexer.dispose();
   });
