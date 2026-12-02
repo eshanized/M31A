@@ -1,4 +1,4 @@
-import { fetchWithTimeout } from '../utils/fetch.js';
+import { fetchWithTimeout, isPrivateIp } from '../utils/fetch.js';
 
 const EXA_SEARCH_ENDPOINT = 'https://api.exa.ai/search';
 const EXA_SEARCH_TIMEOUT_MS = 15000;
@@ -17,6 +17,37 @@ interface ExaSearchResponse {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+
+async function readResponseTextWithLimit(
+  response: Response,
+  limit: number,
+): Promise<string> {
+  const contentLength = response.headers.get('content-length');
+  if (contentLength && Number(contentLength) > limit) {
+    throw new Error('Exa Search API response exceeded the 2 MB size limit.');
+  }
+  if (!response.body) return '';
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalLength = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalLength += value.byteLength;
+      if (totalLength > limit) {
+        await reader.cancel().catch(() => {});
+        throw new Error('Exa Search API response exceeded the 2 MB size limit.');
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return Buffer.concat(chunks).toString('utf8');
 }
 
 /**
@@ -55,10 +86,10 @@ export async function searchWithExa(
     },
   );
 
-  const responseText = await response.text();
-  if (Buffer.byteLength(responseText, 'utf8') > MAX_SEARCH_RESPONSE_BYTES) {
-    throw new Error('Exa Search API response exceeded the 2 MB size limit.');
-  }
+  const responseText = await readResponseTextWithLimit(
+    response,
+    MAX_SEARCH_RESPONSE_BYTES,
+  );
 
   if (!response.ok) {
     let detail = responseText.slice(0, 500);
@@ -113,7 +144,8 @@ export async function searchWithExa(
     if (
       !['http:', 'https:'].includes(resultUrl.protocol) ||
       resultUrl.username ||
-      resultUrl.password
+      resultUrl.password ||
+      (await isPrivateIp(resultUrl.href))
     ) {
       continue;
     }
