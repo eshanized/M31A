@@ -559,6 +559,10 @@ export async function fetchWithTimeout(
       );
     }
     const isPrivate = await new Promise<boolean>((resolve, reject) => {
+      if (controller.signal.aborted) {
+        reject(makeAbortError(new Error('The operation was aborted')));
+        return;
+      }
       const onAbort = () => {
         controller.signal.removeEventListener('abort', onAbort);
         reject(makeAbortError(new Error('The operation was aborted')));
