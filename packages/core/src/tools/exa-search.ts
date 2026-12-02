@@ -1,4 +1,8 @@
-import { fetchWithTimeout, readResponseBodyWithLimit } from '../utils/fetch.js';
+import {
+  fetchWithTimeout,
+  isPrivateIp,
+  readResponseBodyWithLimit,
+} from '../utils/fetch.js';
 import type {
   WebSearchProvider,
   WebSearchResult,
