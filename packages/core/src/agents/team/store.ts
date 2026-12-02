@@ -146,6 +146,8 @@ function parseMember(value: unknown, field: string): TeamMember {
     id: asString(raw['id'], `${field}.id`),
     role: asEnum(raw['role'], `${field}.role`, MEMBER_ROLES),
     description: asOptionalString(raw['description'], `${field}.description`),
+    agentName: asOptionalString(raw['agentName'], `${field}.agentName`),
+    workspacePath: asOptionalString(raw['workspacePath'], `${field}.workspacePath`),
     status: asEnum(raw['status'], `${field}.status`, MEMBER_STATUSES),
   };
 }
@@ -162,6 +164,10 @@ function parseTask(value: unknown, field: string): TeamTask {
     updatedAt: asString(raw['updatedAt'], `${field}.updatedAt`),
     assignee: asOptionalString(raw['assignee'], `${field}.assignee`),
     dependsOn: asStringArray(raw['dependsOn'], `${field}.dependsOn`),
+    ownedPaths:
+      raw['ownedPaths'] === undefined
+        ? undefined
+        : asStringArray(raw['ownedPaths'], `${field}.ownedPaths`),
     summary: asOptionalString(raw['summary'], `${field}.summary`),
   };
 }
