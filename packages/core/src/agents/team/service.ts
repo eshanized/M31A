@@ -123,7 +123,8 @@ function copyTask(task: TeamTask): TeamTask {
   return {
     ...task,
     dependsOn: [...task.dependsOn],
-    ownedPaths: task.ownedPaths === undefined ? undefined : [...task.ownedPaths],
+    ownedPaths:
+      task.ownedPaths === undefined ? undefined : [...task.ownedPaths],
   };
 }
 
@@ -144,7 +145,11 @@ function normalizeOwnedPaths(paths?: string[]): string[] | undefined {
 }
 
 function pathsOverlap(left: string, right: string): boolean {
-  return left === right || left.startsWith(`${right}/`) || right.startsWith(`${left}/`);
+  return (
+    left === right ||
+    left.startsWith(`${right}/`) ||
+    right.startsWith(`${left}/`)
+  );
 }
 
 function copyMessage(message: TeamMailboxMessage): TeamMailboxMessage {
@@ -822,7 +827,10 @@ export class TeamService {
     return member;
   }
 
-  private assertOwnershipAvailable(ownedPaths?: string[], ignoredTaskId?: string): void {
+  private assertOwnershipAvailable(
+    ownedPaths?: string[],
+    ignoredTaskId?: string,
+  ): void {
     if (!ownedPaths || ownedPaths.length === 0) return;
     for (const task of this.tasks.values()) {
       if (task.id === ignoredTaskId || task.status !== 'in_progress') continue;
@@ -863,7 +871,11 @@ export class TeamService {
     for (let index = 0; index < this.queue.length; index++) {
       const id = this.queue[index];
       const run = id === undefined ? undefined : this.runs.get(id);
-      if (!run || run.status !== 'queued' || this.activeAgentIds.has(run.agentId)) {
+      if (
+        !run ||
+        run.status !== 'queued' ||
+        this.activeAgentIds.has(run.agentId)
+      ) {
         continue;
       }
       if (
