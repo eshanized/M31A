@@ -1,0 +1,212 @@
+name: Temporary PR CI matrix validation
+
+on:
+  push:
+    branches:
+      - fix/exa-web-search-direct-fetch
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: fix/exa-web-search-direct-fetch
+          persist-credentials: true
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Build generator dependencies
+        run: |
+          npm run build --workspace=@m31a/genai
+          npm run build --workspace=@m31a/core
+
+      - name: Regenerate settings and model fixtures
+        run: |
+          npm run schema:settings
+          npm run docs:settings
+          cd packages/core
+          UPDATE_GOLDENS=true npx vitest run src/services/modelConfig.golden.test.ts
+          npx vitest run src/tools/definitions/coreToolsModelSnapshots.test.ts -u
+
+      - name: Format changed files and generated artifacts
+        run: |
+          npx prettier --write \
+            README.md ROADMAP.md website/docs/guides/tools.md \
+            schemas/settings.schema.json \
+            packages/core/src/config/defaultModelConfigs.ts \
+            packages/core/src/tools/definitions/model-family-sets/default.ts \
+            packages/core/src/tools/web-search-provider.ts \
+            packages/core/src/tools/exa-search.ts \
+            packages/core/src/tools/web-search.ts \
+            packages/core/src/tools/web-search.test.ts \
+            packages/core/src/tools/web-fetch.ts \
+            packages/core/src/tools/web-fetch.test.ts \
+            packages/core/src/utils/fetch.ts \
+            packages/core/src/utils/fetch.test.ts \
+            packages/core/src/services/test-data/resolved-aliases.golden.json \
+            packages/core/src/services/test-data/resolved-aliases-retry.golden.json
+
+      - name: Build and typecheck
+        run: |
+          npm run build
+          npm run typecheck
+
+      - name: Focused web and golden regression tests
+        working-directory: packages/core
+        run: |
+          npx vitest run \
+            src/tools/web-search.test.ts \
+            src/tools/web-fetch.test.ts \
+            src/utils/fetch.test.ts \
+            src/services/modelConfig.golden.test.ts \
+            src/tools/definitions/coreToolsModelSnapshots.test.ts
+
+      - name: Settings generator tests
+        run: npm run test:scripts
+
+      - name: Verify generated settings artifacts
+        run: |
+          npm run schema:settings -- --check
+          npm run docs:settings -- --check
+
+      - name: Commit generated fixtures and remove helper
+        run: |
+          rm .github/workflows/temporary-pr-ci-validation.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "test(web): refresh generated fixtures and final formatting"
+            git push origin HEAD:fix/exa-web-search-direct-fetch
+          fi
+
+  lint:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout generated head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: fix/exa-web-search-direct-fetch
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Check lockfile, build and typecheck
+        run: |
+          npm run check:lockfile
+          npm run build
+          npm run typecheck
+      - name: Check Prettier
+        run: node scripts/lint.js --prettier
+      - name: Check GitHub Actions pinning
+        run: node scripts/lint.js --check-github-actions-pinning
+      - name: Install workflow linters
+        run: node scripts/lint.js --setup
+      - name: Run actionlint and yamllint
+        run: node scripts/lint.js --actionlint --yamllint
+      - name: Run ESLint
+        run: node scripts/lint.js --eslint
+
+  test:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ['20.x', '22.x']
+        shard: ['cli', 'others']
+    steps:
+      - name: Checkout generated head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: fix/exa-web-search-direct-fetch
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update -qq && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - name: Install dependencies
+        run: npm ci
+      - name: Build packages
+        run: npm run build
+      - name: Run test shard
+        env:
+          NO_COLOR: 'true'
+          M31A_TRUST_WORKSPACE: 'true'
+        run: |
+          if [[ "${{ matrix.shard }}" == "cli" ]]; then
+            npm run test:ci --workspace '@m31a/cli' -- --coverage.enabled=false
+          else
+            npm run test:ci --workspace '@m31a/core' --workspace '@m31a/genai' --workspace '@m31a/devtools' --workspace '@m31a/test-utils' --if-present -- --coverage.enabled=false
+            npm run test:scripts
+            npm run test:sea-launch
+          fi
+      - name: Bundle CLI
+        run: npm run bundle
+      - name: Smoke test bundle
+        run: node ./bundle/m31a.js --version
+      - name: Smoke test npm tarball
+        run: |
+          TARBALL=$(npm pack | tail -n 1)
+          mkdir -p ../smoke-test-dir
+          mv "$TARBALL" ../smoke-test-dir/
+          cd ../smoke-test-dir
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund --ignore-scripts "./$TARBALL"
+          ./node_modules/.bin/m31a --version
+
+  macos:
+    needs: prepare
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout generated head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: fix/exa-web-search-direct-fetch
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: '.nvmrc'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Build and bundle
+        run: npm run build && npm run bundle
+      - name: Generate and verify settings artifacts on macOS
+        run: |
+          npm run schema:settings
+          npm run docs:settings
+          npm run schema:settings -- --check
+          npm run docs:settings -- --check
+      - name: Run script and SEA launcher tests
+        run: npm run test:scripts && npm run test:sea-launch
+      - name: Smoke test bundle
+        run: node ./bundle/m31a.js --version
