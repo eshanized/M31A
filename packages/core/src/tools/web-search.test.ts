@@ -13,6 +13,7 @@ describe('WebSearchTool', () => {
   beforeEach(() => {
     vi.stubEnv('EXA_API_KEY', 'test-exa-key');
     vi.mocked(fetchUtils.fetchWithTimeout).mockReset();
+    vi.mocked(fetchUtils.isPrivateIp).mockResolvedValue(false);
   });
 
   afterEach(() => {
