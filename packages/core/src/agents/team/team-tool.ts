@@ -12,12 +12,19 @@ import { PromptRegistry } from '../../prompts/prompt-registry.js';
 import { ResourceRegistry } from '../../resources/resource-registry.js';
 import type { AgentLoopContext } from '../../config/agent-loop-context.js';
 import type { Config } from '../../config/config.js';
-import { runWithScopedTargetDir, runWithScopedWorkspaceContext } from '../../config/scoped-config.js';
+import {
+  runWithScopedTargetDir,
+  runWithScopedWorkspaceContext,
+} from '../../config/scoped-config.js';
 import { createWorktreeService } from '../../services/worktreeService.js';
 import { WorkspaceContext } from '../../utils/workspaceContext.js';
 import { isRecord } from '../../utils/markdownUtils.js';
 import { LocalAgentExecutor } from '../local-executor.js';
-import type { AgentDefinition, AgentInputs, LocalAgentDefinition } from '../types.js';
+import type {
+  AgentDefinition,
+  AgentInputs,
+  LocalAgentDefinition,
+} from '../types.js';
 import { TeamService } from './service.js';
 import type { MissionLogKind, TeamRunHandler } from './types.js';
 
@@ -34,15 +41,20 @@ function asMissionLogKind(value: string | undefined): MissionLogKind {
 }
 
 function safeWorktreeName(value: string): string {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60) || 'teammate';
+  return (
+    value
+      .toLowerCase()
+      .replace(/[^a-z0-9-]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 60) || 'teammate'
+  );
 }
 
-/** Map a task string into the required string fields of an agent's input schema. */
-export function mapTeamAgentInputs(schema: unknown, message: string): AgentInputs {
+/** Map task text into the required string fields of an agent's input schema. */
+export function mapTeamAgentInputs(
+  schema: unknown,
+  message: string,
+): AgentInputs {
   if (!isRecord(schema) || !isRecord(schema.properties)) {
     return { prompt: message };
   }
@@ -50,13 +62,18 @@ export function mapTeamAgentInputs(schema: unknown, message: string): AgentInput
   const required = Array.isArray(schema.required)
     ? schema.required.filter((key): key is string => typeof key === 'string')
     : [];
-  const keys = required.length > 0 ? required : Object.keys(properties).slice(0, 1);
+  const keys =
+    required.length > 0 ? required : Object.keys(properties).slice(0, 1);
   if (keys.length === 0) return { prompt: message };
 
   const inputs: AgentInputs = {};
   for (const key of keys) {
     const property = properties[key];
-    if (isRecord(property) && property.type !== undefined && property.type !== 'string') {
+    if (
+      isRecord(property) &&
+      property.type !== undefined &&
+      property.type !== 'string'
+    ) {
       throw new Error(
         `Cannot map a text-only teammate task to required non-string input "${key}".`,
       );
@@ -328,7 +345,9 @@ class TeamToolInvocation extends BaseToolInvocation<
     params: TeamToolParams,
     messageBus: MessageBus,
     private readonly team: TeamService,
-    private readonly getAgentDefinition: (name: string) => AgentDefinition | undefined,
+    private readonly getAgentDefinition: (
+      name: string,
+    ) => AgentDefinition | undefined,
   ) {
     super(params, messageBus);
   }
@@ -355,7 +374,9 @@ class TeamToolInvocation extends BaseToolInvocation<
         const agentName = p.agentName ?? 'generalist';
         const definition = this.getAgentDefinition(agentName);
         if (definition && definition.kind !== 'local') {
-          throw new Error(`Agent "${agentName}" must be a local agent to join an isolated team.`);
+          throw new Error(
+            `Agent "${agentName}" must be a local agent to join an isolated team.`,
+          );
         }
         if (p.agentName && !definition) {
           throw new Error(`Local agent "${agentName}" is not registered.`);
