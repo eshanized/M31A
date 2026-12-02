@@ -73,41 +73,56 @@ hooks**, sandboxed execution, and an optional **VS Code companion extension**
   for live active-file context sync, side-by-side inline diff review, and LSP
   diagnostics.
 
-
 ---
 
 ## Roadmap & Development Progress
 
-M31A is evolving toward an autonomous software-engineering system built around repository understanding, controlled execution, and verifiable results. The roadmap is organized into seven milestones. Estimates are engineering-week ranges for one experienced engineer, not fixed release dates.
+M31A is evolving toward an autonomous software-engineering system built around
+repository understanding, controlled execution, and verifiable results. The
+roadmap is organized into seven milestones. Estimates are engineering-week
+ranges for one experienced engineer, not fixed release dates.
 
 **Overall roadmap progress:** `░░░░░░░░░░ 0% · 0/7 phases complete`
 
-> Progress tracks completion of the strategic initiatives below, not the maturity or availability of existing M31A features. A phase is counted complete only when its documented exit criteria, tests, and documentation are satisfied. See the [detailed roadmap](./ROADMAP.md).
+> Progress tracks completion of the strategic initiatives below, not the
+> maturity or availability of existing M31A features. A phase is counted
+> complete only when its documented exit criteria, tests, and documentation are
+> satisfied. See the [detailed roadmap](./ROADMAP.md).
 
-| Milestone | Scope | Estimate | Progress |
-| --- | --- | ---: | --- |
-| **0. Baseline & Architecture Audit** | Inventory existing subsystems, identify gaps and duplication, define interfaces, and establish reproducible baselines. | 1–2 weeks | `░░░░░░░░░░ 0%` |
-| **1. M31A Impact Maturity** | Harden incremental dependency indexing, symbol and module extraction, change-set analysis, graph queries, and analysis confidence. | 4–6 weeks | `░░░░░░░░░░ 0%` |
-| **2. Engineering Intelligence** | Build structured repository context, explainable impact reports, change-risk signals, test metadata, and safe cache invalidation. | 3–5 weeks | `░░░░░░░░░░ 0%` |
-| **3. Autonomous Execution Runtime** | Add persistent task graphs, dependency-aware scheduling, bounded concurrency, checkpoints, cancellation, and recovery. | 4–6 weeks | `░░░░░░░░░░ 0%` |
-| **4. Verification Intelligence** | Track acceptance criteria and real test/build evidence; add impact-informed test selection, independent review, and evidence-backed reports. | 3–5 weeks | `░░░░░░░░░░ 0%` |
-| **5. M31A Agent Orchestra** | Coordinate specialist agents with bounded permissions, isolated workspaces, conflict detection, integration, and review. | 4–6 weeks | `░░░░░░░░░░ 0%` |
-| **6. Engineering Workspace UI** | Deliver Overview, Session, Impact, Execution, Changes, and Verification views driven by stable runtime APIs. | 3–5 weeks | `░░░░░░░░░░ 0%` |
+| Milestone                            | Scope                                                                                                                                        |  Estimate | Progress        |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- | --------: | --------------- |
+| **0. Baseline & Architecture Audit** | Inventory existing subsystems, identify gaps and duplication, define interfaces, and establish reproducible baselines.                       | 1–2 weeks | `░░░░░░░░░░ 0%` |
+| **1. M31A Impact Maturity**          | Harden incremental dependency indexing, symbol and module extraction, change-set analysis, graph queries, and analysis confidence.           | 4–6 weeks | `░░░░░░░░░░ 0%` |
+| **2. Engineering Intelligence**      | Build structured repository context, explainable impact reports, change-risk signals, test metadata, and safe cache invalidation.            | 3–5 weeks | `░░░░░░░░░░ 0%` |
+| **3. Autonomous Execution Runtime**  | Add persistent task graphs, dependency-aware scheduling, bounded concurrency, checkpoints, cancellation, and recovery.                       | 4–6 weeks | `░░░░░░░░░░ 0%` |
+| **4. Verification Intelligence**     | Track acceptance criteria and real test/build evidence; add impact-informed test selection, independent review, and evidence-backed reports. | 3–5 weeks | `░░░░░░░░░░ 0%` |
+| **5. M31A Agent Orchestra**          | Coordinate specialist agents with bounded permissions, isolated workspaces, conflict detection, integration, and review.                     | 4–6 weeks | `░░░░░░░░░░ 0%` |
+| **6. Engineering Workspace UI**      | Deliver Overview, Session, Impact, Execution, Changes, and Verification views driven by stable runtime APIs.                                 | 3–5 weeks | `░░░░░░░░░░ 0%` |
 
-**Indicative effort:** 22–35 engineering weeks if delivered mostly sequentially by one experienced engineer. Some work may overlap after subsystem contracts stabilize. Estimates may change following the baseline audit.
+**Indicative effort:** 22–35 engineering weeks if delivered mostly sequentially
+by one experienced engineer. Some work may overlap after subsystem contracts
+stabilize. Estimates may change following the baseline audit.
 
 ### Milestone acceptance checkpoints
 
-- [ ] **Phase 0:** Current architecture documented; existing capabilities and gaps classified; baseline measurements reproducible.
-- [ ] **Phase 1:** Incremental analysis agrees with clean rebuilds on the supported test corpus; graph semantics and limitations documented.
-- [ ] **Phase 2:** Structured repository context and explainable impact/risk reports exposed through stable APIs.
-- [ ] **Phase 3:** Multi-step tasks persist across interruption; dependencies, cancellation, retries, and concurrency are handled safely.
-- [ ] **Phase 4:** Completion claims are backed by execution evidence; failed, skipped, and unavailable checks remain distinct.
-- [ ] **Phase 5:** Delegated work is permission-bounded and isolated; conflicts are detected; integrated changes are reviewed and verified.
-- [ ] **Phase 6:** Users can inspect task state, impact, execution, changes, and verification without relying on the full conversation history.
+- [ ] **Phase 0:** Current architecture documented; existing capabilities and
+      gaps classified; baseline measurements reproducible.
+- [ ] **Phase 1:** Incremental analysis agrees with clean rebuilds on the
+      supported test corpus; graph semantics and limitations documented.
+- [ ] **Phase 2:** Structured repository context and explainable impact/risk
+      reports exposed through stable APIs.
+- [ ] **Phase 3:** Multi-step tasks persist across interruption; dependencies,
+      cancellation, retries, and concurrency are handled safely.
+- [ ] **Phase 4:** Completion claims are backed by execution evidence; failed,
+      skipped, and unavailable checks remain distinct.
+- [ ] **Phase 5:** Delegated work is permission-bounded and isolated; conflicts
+      are detected; integrated changes are reviewed and verified.
+- [ ] **Phase 6:** Users can inspect task state, impact, execution, changes, and
+      verification without relying on the full conversation history.
 
-The roadmap also maintains continuing workstreams for provider reliability, context management, MCP and tooling, IDE integration, security, quality, and CI. These are detailed in [ROADMAP.md](./ROADMAP.md).
-
+The roadmap also maintains continuing workstreams for provider reliability,
+context management, MCP and tooling, IDE integration, security, quality, and CI.
+These are detailed in [ROADMAP.md](./ROADMAP.md).
 
 ---
 
