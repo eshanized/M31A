@@ -58,9 +58,7 @@ class WebSearchToolInvocation extends BaseToolInvocation<
       lines.push('Published: ' + result.publishedDate);
     }
     if (result.highlights.length > 0) {
-      lines.push(
-        ...result.highlights.map((highlight) => '  ' + highlight),
-      );
+      lines.push(...result.highlights.map((highlight) => '  ' + highlight));
     }
     return lines.join('\n');
   }
@@ -132,10 +130,7 @@ export class WebSearchTool extends BaseDeclarativeTool<
 > {
   static readonly Name = WEB_SEARCH_TOOL_NAME;
 
-  constructor(
-    _context: AgentLoopContext,
-    messageBus: MessageBus,
-  ) {
+  constructor(_context: AgentLoopContext, messageBus: MessageBus) {
     super(
       WebSearchTool.Name,
       WEB_SEARCH_DISPLAY_NAME,

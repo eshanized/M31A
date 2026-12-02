@@ -170,7 +170,10 @@ describe('parsePrompt', () => {
     {
       name: 'unsupported protocol (ftp://)',
       prompt: 'ftp://example.com/file.txt',
-      expectedErrorContent: ['Unsupported protocol', 'ftp://example.com/file.txt'],
+      expectedErrorContent: [
+        'Unsupported protocol',
+        'ftp://example.com/file.txt',
+      ],
     },
     {
       name: 'unsupported protocols (httpshttps://)',
@@ -382,7 +385,11 @@ describe('WebFetchTool', () => {
         expect(request[0].parts[0].text).toContain(pageText);
         return {
           candidates: [
-            { content: { parts: [{ text: 'Summary based on retrieved page.' }] } },
+            {
+              content: {
+                parts: [{ text: 'Summary based on retrieved page.' }],
+              },
+            },
           ],
         };
       });
@@ -460,14 +467,17 @@ describe('WebFetchTool', () => {
           abortSignal: new AbortController().signal,
         });
       }
-      const callsBeforeLimit = vi.mocked(fetchUtils.fetchWithTimeout).mock.calls.length;
+      const callsBeforeLimit = vi.mocked(fetchUtils.fetchWithTimeout).mock.calls
+        .length;
       const result = await invocation.execute({
         abortSignal: new AbortController().signal,
       });
 
       expect(result.error?.type).toBe(ToolErrorType.WEB_FETCH_PROCESSING_ERROR);
       expect(result.llmContent).toContain('Rate limit exceeded');
-      expect(fetchUtils.fetchWithTimeout).toHaveBeenCalledTimes(callsBeforeLimit);
+      expect(fetchUtils.fetchWithTimeout).toHaveBeenCalledTimes(
+        callsBeforeLimit,
+      );
     });
 
     it('skips rate-limited and private URLs while fetching remaining public URLs', async () => {
@@ -481,8 +491,8 @@ describe('WebFetchTool', () => {
         });
       }
 
-      vi.mocked(fetchUtils.isPrivateIp).mockImplementation(async (url) =>
-        url === 'https://private-direct-fetch.example/',
+      vi.mocked(fetchUtils.isPrivateIp).mockImplementation(
+        async (url) => url === 'https://private-direct-fetch.example/',
       );
       mockFetch('https://healthy-direct-fetch.example/', {
         status: 200,
@@ -520,7 +530,9 @@ describe('WebFetchTool', () => {
         .execute({ abortSignal: new AbortController().signal });
 
       expect(result.error?.type).toBe(ToolErrorType.WEB_FETCH_PROCESSING_ERROR);
-      expect(result.llmContent).toContain('No approved public URLs could be fetched');
+      expect(result.llmContent).toContain(
+        'No approved public URLs could be fetched',
+      );
       expect(fetchUtils.fetchWithTimeout).not.toHaveBeenCalled();
       expect(mockGenerateContent).not.toHaveBeenCalled();
     });
@@ -542,9 +554,7 @@ describe('WebFetchTool', () => {
       mockGenerateContent.mockImplementationOnce(async (_config, request) => {
         expect(request[0].parts[0].text).toContain('Converted: ' + html);
         return {
-          candidates: [
-            { content: { parts: [{ text: 'HTML summary.' }] } },
-          ],
+          candidates: [{ content: { parts: [{ text: 'HTML summary.' }] } }],
         };
       });
 
@@ -577,7 +587,9 @@ describe('WebFetchTool', () => {
         .execute({ abortSignal: new AbortController().signal });
 
       expect(result.error?.type).toBe(ToolErrorType.WEB_FETCH_FALLBACK_FAILED);
-      expect(result.llmContent).toContain('Unsupported non-text response content type');
+      expect(result.llmContent).toContain(
+        'Unsupported non-text response content type',
+      );
       expect(mockGenerateContent).not.toHaveBeenCalled();
     });
 
@@ -591,9 +603,7 @@ describe('WebFetchTool', () => {
       mockGenerateContent.mockImplementationOnce(async (_config, request) => {
         expect(request[0].parts[0].text).toContain(json);
         return {
-          candidates: [
-            { content: { parts: [{ text: 'JSON summary.' }] } },
-          ],
+          candidates: [{ content: { parts: [{ text: 'JSON summary.' }] } }],
         };
       });
 

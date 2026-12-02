@@ -133,7 +133,11 @@ export function parsePrompt(text: string): {
         continue;
       }
       if (url.username || url.password) {
-        errors.push('URLs containing embedded credentials are not allowed: "' + token + '".');
+        errors.push(
+          'URLs containing embedded credentials are not allowed: "' +
+            token +
+            '".',
+        );
         continue;
       }
       if (!validUrls.includes(url.href)) {
@@ -522,9 +526,7 @@ ${aggregatedContent}
         .map((success, index) => '[' + (index + 1) + '] ' + success.url)
         .join('\n');
       return {
-        llmContent: wrapUntrusted(
-          resultText + '\n\nSources:\n' + sourceList,
-        ),
+        llmContent: wrapUntrusted(resultText + '\n\nSources:\n' + sourceList),
         returnDisplay: `Retrieved content from ${successes.length} URL(s) over HTTP and processed it.`,
       };
     } catch (e) {

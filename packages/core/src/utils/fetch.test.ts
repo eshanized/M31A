@@ -345,14 +345,9 @@ describe('fetch utils', () => {
         return new Response(body);
       });
 
-      const response = await fetchWithTimeout(
-        'https://slow-body.example',
-        50,
-      );
+      const response = await fetchWithTimeout('https://slow-body.example', 50);
       const bodyPromise = response.text();
-      await expect(bodyPromise).rejects.toThrow(
-        'Request timed out after 50ms',
-      );
+      await expect(bodyPromise).rejects.toThrow('Request timed out after 50ms');
     });
 
     it('should route dispatcher to createSafeProxyAgent when proxy is configured', async () => {

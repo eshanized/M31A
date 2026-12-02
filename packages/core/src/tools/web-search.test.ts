@@ -104,9 +104,7 @@ describe('WebSearchTool', () => {
     expect(result.llmContent).toContain(
       'The Search API returns ranked results.',
     );
-    expect(result.llmContent).toContain(
-      'https://docs.exa.ai/reference/search',
-    );
+    expect(result.llmContent).toContain('https://docs.exa.ai/reference/search');
     expect(result.sources).toHaveLength(2);
     expect(result.returnDisplay).toBe('Found 2 web search results.');
     expect(result.error).toBeUndefined();

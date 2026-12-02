@@ -535,7 +535,10 @@ export async function fetchWithTimeout(
       return abortError;
     }
     if (timedOut) {
-      return new FetchError('Request timed out after ' + timeout + 'ms', 'ETIMEDOUT');
+      return new FetchError(
+        'Request timed out after ' + timeout + 'ms',
+        'ETIMEDOUT',
+      );
     }
     return error instanceof Error ? error : new Error(String(error));
   };
@@ -699,10 +702,7 @@ export async function fetchWithTimeout(
       }
 
       await response.body?.cancel().catch(() => {});
-      if (
-        currentUrl.protocol === 'https:' &&
-        nextUrl.protocol === 'http:'
-      ) {
+      if (currentUrl.protocol === 'https:' && nextUrl.protocol === 'http:') {
         throw new FetchError(
           'Refusing an HTTPS-to-HTTP redirect while fetching ' + url,
           'ERR_INSECURE_REDIRECT',

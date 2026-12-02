@@ -19,7 +19,6 @@ function isUnknownArray(value: unknown): value is unknown[] {
   return Array.isArray(value);
 }
 
-
 async function readResponseTextWithLimit(
   response: Response,
   limit: number,
@@ -40,7 +39,9 @@ async function readResponseTextWithLimit(
       totalLength += value.byteLength;
       if (totalLength > limit) {
         await reader.cancel().catch(() => {});
-        throw new Error('Exa Search API response exceeded the 2 MB size limit.');
+        throw new Error(
+          'Exa Search API response exceeded the 2 MB size limit.',
+        );
       }
       chunks.push(value);
     }
