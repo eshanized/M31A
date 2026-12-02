@@ -715,6 +715,10 @@ export async function fetchWithTimeout(
         requestHeaders.delete('authorization');
         requestHeaders.delete('cookie');
         requestHeaders.delete('proxy-authorization');
+        requestHeaders.delete('x-api-key');
+        requestHeaders.delete('x-auth-token');
+        requestHeaders.delete('x-access-token');
+        requestHeaders.delete('host');
       }
 
       currentUrl = nextUrl;
