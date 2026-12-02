@@ -2192,8 +2192,9 @@ const SETTINGS_SCHEMA = {
         category: 'Experimental',
         requiresRestart: true,
         default: false,
-        description:
-          'Enable durable multi-agent teams with dependency-aware tasks, isolated Git worktrees, and bounded concurrent execution.',
+        description: oneLine`
+          Enable durable multi-agent teams with dependency-aware tasks, isolated Git worktrees, and bounded concurrent execution.
+        `,
         showInDialog: true,
       },
       worktrees: {
