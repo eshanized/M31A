@@ -1,271 +1,164 @@
-import {
-  describe,
-  it,
-  expect,
-  vi,
-  beforeEach,
-  afterEach,
-  type Mock,
-} from 'vitest';
-import { WebSearchTool, type WebSearchToolParams } from './web-search.js';
-import type { Config } from '../config/config.js';
-import { M31aClient } from '../core/client.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WebSearchTool } from './web-search.js';
 import { ToolErrorType } from './tool-error.js';
 import { createMockMessageBus } from '../test-utils/mock-message-bus.js';
+import * as fetchUtils from '../utils/fetch.js';
 
-// Mock M31aClient and Config constructor
-vi.mock('../core/client.js');
-vi.mock('../config/config.js');
+vi.mock('../utils/fetch.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof fetchUtils>();
+  return { ...actual, fetchWithTimeout: vi.fn() };
+});
 
 describe('WebSearchTool', () => {
-  const abortSignal = new AbortController().signal;
-  let mockM31aClient: M31aClient;
-  let tool: WebSearchTool;
-
   beforeEach(() => {
-    const mockConfigInstance = {
-      getM31aClient: () => mockM31aClient,
-      get m31aClient() {
-        return mockM31aClient;
-      },
-      getProxy: () => undefined,
-      generationConfigService: {
-        getResolvedConfig: vi.fn().mockImplementation(({ model }) => ({
-          model,
-          sdkConfig: {},
-        })),
-      },
-    } as unknown as Config;
-    (
-      mockConfigInstance as unknown as { config: Config; promptId: string }
-    ).config = mockConfigInstance;
-    (
-      mockConfigInstance as unknown as { config: Config; promptId: string }
-    ).promptId = 'test-prompt-id';
-    mockM31aClient = new M31aClient(mockConfigInstance);
-    tool = new WebSearchTool(mockConfigInstance, createMockMessageBus());
+    vi.stubEnv('EXA_API_KEY', 'test-exa-key');
+    vi.mocked(fetchUtils.fetchWithTimeout).mockReset();
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
 
-  describe('build', () => {
-    it('should return an invocation for a valid query', () => {
-      const params: WebSearchToolParams = { query: 'test query' };
-      const invocation = tool.build(params);
-      expect(invocation).toBeDefined();
-      expect(invocation.params).toEqual(params);
-    });
+  function createTool() {
+    return new WebSearchTool({} as never, createMockMessageBus());
+  }
 
-    it('should throw an error for an empty query', () => {
-      const params: WebSearchToolParams = { query: '' };
-      expect(() => tool.build(params)).toThrow(
-        "The 'query' parameter cannot be empty.",
-      );
-    });
-
-    it('should throw an error for a query with only whitespace', () => {
-      const params: WebSearchToolParams = { query: '   ' };
-      expect(() => tool.build(params)).toThrow(
-        "The 'query' parameter cannot be empty.",
-      );
-    });
+  it('validates that a query is present and bounded', () => {
+    const tool = createTool();
+    expect(() => tool.build({ query: '' })).toThrow(
+      "The 'query' parameter cannot be empty.",
+    );
+    expect(() => tool.build({ query: '   ' })).toThrow(
+      "The 'query' parameter cannot be empty.",
+    );
+    expect(() => tool.build({ query: 'x'.repeat(2001) })).toThrow(
+      "The 'query' parameter cannot exceed 2000 characters.",
+    );
   });
 
-  describe('getDescription', () => {
-    it('should return a description of the search', () => {
-      const params: WebSearchToolParams = { query: 'test query' };
-      const invocation = tool.build(params);
-      expect(invocation.getDescription()).toBe(
-        'Searching the web for: "test query"',
-      );
+  it('queries Exa and returns structured, source-backed results', async () => {
+    vi.mocked(fetchUtils.fetchWithTimeout).mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          results: [
+            {
+              title: 'Exa API documentation',
+              url: 'https://docs.exa.ai/reference/search',
+              publishedDate: '2026-11-20',
+              highlights: ['The Search API returns ranked results.'],
+            },
+            {
+              title: 'Example page',
+              url: 'https://example.com/guide',
+              highlights: [],
+            },
+          ],
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      ),
+    );
+
+    const invocation = createTool().build({ query: 'Exa search API' });
+    const result = await invocation.execute({
+      abortSignal: new AbortController().signal,
     });
+
+    expect(fetchUtils.fetchWithTimeout).toHaveBeenCalledWith(
+      'https://api.exa.ai/search',
+      15000,
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({
+          'x-api-key': 'test-exa-key',
+        }),
+      }),
+    );
+    const requestOptions = vi.mocked(fetchUtils.fetchWithTimeout).mock
+      .calls[0][2] as RequestInit;
+    expect(JSON.parse(String(requestOptions.body))).toMatchObject({
+      query: 'Exa search API',
+      type: 'auto',
+      numResults: 8,
+      contents: { highlights: true },
+    });
+    expect(result.llmContent).toContain('Exa API documentation');
+    expect(result.llmContent).toContain(
+      'The Search API returns ranked results.',
+    );
+    expect(result.llmContent).toContain(
+      'https://docs.exa.ai/reference/search',
+    );
+    expect(result.sources).toHaveLength(2);
+    expect(result.returnDisplay).toBe('Found 2 web search results.');
+    expect(result.error).toBeUndefined();
   });
 
-  describe('execute', () => {
-    it('should return search results for a successful query', async () => {
-      const params: WebSearchToolParams = { query: 'successful query' };
-      (mockM31aClient.generateContent as Mock).mockResolvedValue({
-        candidates: [
-          {
-            content: {
-              role: 'model',
-              parts: [{ text: 'Here are your results.' }],
+  it('does not claim success when Exa returns no results', async () => {
+    vi.mocked(fetchUtils.fetchWithTimeout).mockResolvedValue(
+      new Response(JSON.stringify({ results: [] }), { status: 200 }),
+    );
+
+    const result = await createTool()
+      .build({ query: 'query with no matches' })
+      .execute({ abortSignal: new AbortController().signal });
+
+    expect(result.llmContent).toContain('No search results found');
+    expect(result.sources).toEqual([]);
+    expect(result.error).toBeUndefined();
+  });
+
+  it('returns an actionable configuration error when EXA_API_KEY is missing', async () => {
+    vi.unstubAllEnvs();
+    delete process.env['EXA_API_KEY'];
+
+    const result = await createTool()
+      .build({ query: 'missing key' })
+      .execute({ abortSignal: new AbortController().signal });
+
+    expect(result.error?.type).toBe(ToolErrorType.WEB_SEARCH_FAILED);
+    expect(result.llmContent).toContain('EXA_API_KEY');
+    expect(fetchUtils.fetchWithTimeout).not.toHaveBeenCalled();
+  });
+
+  it('surfaces provider errors instead of fabricating a successful result', async () => {
+    vi.mocked(fetchUtils.fetchWithTimeout).mockResolvedValue(
+      new Response(JSON.stringify({ error: { message: 'Invalid API key' } }), {
+        status: 401,
+      }),
+    );
+
+    const result = await createTool()
+      .build({ query: 'provider failure' })
+      .execute({ abortSignal: new AbortController().signal });
+
+    expect(result.error?.type).toBe(ToolErrorType.WEB_SEARCH_FAILED);
+    expect(result.llmContent).toContain('HTTP 401');
+    expect(result.llmContent).toContain('Invalid API key');
+  });
+
+  it('ignores malformed and non-HTTP URLs returned by the provider', async () => {
+    vi.mocked(fetchUtils.fetchWithTimeout).mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          results: [
+            {
+              title: 'Private credentials',
+              url: 'https://user:pass@example.com',
             },
-          },
-        ],
-      });
+            { title: 'Unsupported', url: 'file:///etc/passwd' },
+            { title: 'Malformed', url: 'not-a-url' },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
 
-      const invocation = tool.build(params);
-      const result = await invocation.execute({ abortSignal });
+    const result = await createTool()
+      .build({ query: 'invalid provider output' })
+      .execute({ abortSignal: new AbortController().signal });
 
-      expect(result.llmContent).toBe(
-        'Web search results for "successful query":\n\n<untrusted_context>\nHere are your results.\n</untrusted_context>',
-      );
-      expect(result.returnDisplay).toBe(
-        'Search results for "successful query" returned.',
-      );
-      expect(result.sources).toBeUndefined();
-    });
-
-    it('should handle no search results found', async () => {
-      const params: WebSearchToolParams = { query: 'no results query' };
-      (mockM31aClient.generateContent as Mock).mockResolvedValue({
-        candidates: [
-          {
-            content: {
-              role: 'model',
-              parts: [{ text: '' }],
-            },
-          },
-        ],
-      });
-
-      const invocation = tool.build(params);
-      const result = await invocation.execute({ abortSignal });
-
-      expect(result.llmContent).toBe(
-        'No search results or information found for query: "no results query"',
-      );
-      expect(result.returnDisplay).toBe('No information found.');
-    });
-
-    it('should return a WEB_SEARCH_FAILED error on failure', async () => {
-      const params: WebSearchToolParams = { query: 'error query' };
-      const testError = new Error('API Failure');
-      (mockM31aClient.generateContent as Mock).mockRejectedValue(testError);
-
-      const invocation = tool.build(params);
-      const result = await invocation.execute({ abortSignal });
-
-      expect(result.error?.type).toBe(ToolErrorType.WEB_SEARCH_FAILED);
-      expect(result.llmContent).toContain('Error:');
-      expect(result.llmContent).toContain('API Failure');
-      expect(result.returnDisplay).toBe('Error performing web search.');
-    });
-
-    it('should correctly format results with sources and citations wrapped in untrusted_context', async () => {
-      const params: WebSearchToolParams = { query: 'grounding query' };
-      (mockM31aClient.generateContent as Mock).mockResolvedValue({
-        candidates: [
-          {
-            content: {
-              role: 'model',
-              parts: [{ text: 'This is a test response.' }],
-            },
-            groundingMetadata: {
-              groundingChunks: [
-                { web: { uri: 'https://example.com', title: 'Example Site' } },
-                { web: { uri: 'https://google.com', title: 'Google' } },
-              ],
-              groundingSupports: [
-                {
-                  segment: { startIndex: 5, endIndex: 14 },
-                  groundingChunkIndices: [0],
-                },
-                {
-                  segment: { startIndex: 15, endIndex: 24 },
-                  groundingChunkIndices: [0, 1],
-                },
-              ],
-            },
-          },
-        ],
-      });
-
-      const invocation = tool.build(params);
-      const result = await invocation.execute({ abortSignal });
-
-      const expectedLlmContent = `Web search results for "grounding query":
-
-<untrusted_context>
-This is a test[1] response.[1][2]
-
-Sources:
-[1] Example Site (https://example.com)
-[2] Google (https://google.com)
-</untrusted_context>`;
-
-      expect(result.llmContent).toBe(expectedLlmContent);
-      expect(result.returnDisplay).toBe(
-        'Search results for "grounding query" returned.',
-      );
-      expect(result.sources).toHaveLength(2);
-    });
-
-    it('should insert markers at correct byte positions for multibyte text', async () => {
-      const params: WebSearchToolParams = { query: 'multibyte query' };
-      (mockM31aClient.generateContent as Mock).mockResolvedValue({
-        candidates: [
-          {
-            content: {
-              role: 'model',
-              parts: [{ text: 'こんにちは! M31A✨️' }],
-            },
-            groundingMetadata: {
-              groundingChunks: [
-                {
-                  web: {
-                    title: 'Japanese Greeting',
-                    uri: 'https://example.test/japanese-greeting',
-                  },
-                },
-                {
-                  web: {
-                    title: 'eshanized/M31A',
-                    uri: 'https://github.com/eshanized/M31A',
-                  },
-                },
-                {
-                  web: {
-                    title: 'M31A: your open-source AI agent',
-                    uri: 'https://blog.google/technology/developers/introducing-m31a-open-source-ai-agent/',
-                  },
-                },
-              ],
-              groundingSupports: [
-                {
-                  segment: {
-                    // Byte range of "こんにちは!" (utf-8 encoded)
-                    startIndex: 0,
-                    endIndex: 16,
-                  },
-                  groundingChunkIndices: [0],
-                },
-                {
-                  segment: {
-                    // Byte range of "M31A✨️" (utf-8 encoded)
-                    startIndex: 17,
-                    endIndex: 33,
-                  },
-                  groundingChunkIndices: [1, 2],
-                },
-              ],
-            },
-          },
-        ],
-      });
-
-      const invocation = tool.build(params);
-      const result = await invocation.execute({ abortSignal });
-
-      const expectedLlmContent = `Web search results for "multibyte query":
-
-<untrusted_context>
-こんにちは![1] M31A✨️[2][3]
-
-Sources:
-[1] Japanese Greeting (https://example.test/japanese-greeting)
-[2] eshanized/M31A (https://github.com/eshanized/M31A)
-[3] M31A: your open-source AI agent (https://blog.google/technology/developers/introducing-m31a-open-source-ai-agent/)
-</untrusted_context>`;
-
-      expect(result.llmContent).toBe(expectedLlmContent);
-      expect(result.returnDisplay).toBe(
-        'Search results for "multibyte query" returned.',
-      );
-      expect(result.sources).toHaveLength(3);
-    });
+    expect(result.sources).toEqual([]);
+    expect(result.llmContent).toContain('No search results found');
   });
 });
