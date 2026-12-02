@@ -76,8 +76,8 @@ describe('WebSearchTool', () => {
       }),
     );
     const requestOptions = vi.mocked(fetchUtils.fetchWithTimeout).mock
-      .calls[0][2] as RequestInit;
-    expect(JSON.parse(String(requestOptions.body))).toMatchObject({
+      .calls[0][2];
+    expect(JSON.parse(String(requestOptions?.body))).toMatchObject({
       query: 'Exa search API',
       type: 'auto',
       numResults: 8,
