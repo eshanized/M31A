@@ -8,7 +8,34 @@ on:
       - 'Dockerfile'
       - '.dockerignore'
       - '.github/workflows/docker.yml'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'packages/**'
+      - 'scripts/**'
+      - 'tsconfig*.json'
+      - 'eslint.config.js'
+      - 'esbuild.config.js'
+      - 'README.md'
+      - 'LICENSE'
   workflow_call:
+    inputs:
+      tag:
+        description: 'Docker image tag override (defaults to package.json version or git tag)'
+        required: false
+        default: ''
+        type: 'string'
+      push_latest:
+        description: 'Also tag and push :latest'
+        required: false
+        default: true
+        type: 'boolean'
+    secrets:
+      DOCKERHUB_USERNAME:
+        description: 'Docker Hub username for publishing the sandbox image'
+        required: false
+      DOCKERHUB_TOKEN:
+        description: 'Docker Hub access token for publishing the sandbox image'
+        required: false
   workflow_dispatch:
     inputs:
       tag:
@@ -30,8 +57,6 @@ jobs:
   docker:
     name: 'Build & Push Sandbox Image'
     runs-on: 'ubuntu-latest'
-    env:
-      DOCKERHUB_USER: '${{ secrets.DOCKERHUB_USERNAME }}'
     steps:
       - name: 'Checkout'
         uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' # ratchet:actions/checkout@v5
@@ -43,8 +68,11 @@ jobs:
         env:
           EVENT_NAME: '${{ github.event_name }}'
           REF_NAME: '${{ github.ref_name }}'
-          INPUT_TAG: '${{ github.event.inputs.tag }}'
-          PUSH_LATEST: '${{ github.event.inputs.push_latest }}'
+          REPOSITORY: '${{ github.repository }}'
+          INPUT_TAG: '${{ inputs.tag || github.event.inputs.tag }}'
+          PUSH_LATEST: '${{ inputs.push_latest }}'
+          DOCKERHUB_USER: '${{ secrets.DOCKERHUB_USERNAME }}'
+          DOCKERHUB_TOKEN_SET: "${{ secrets.DOCKERHUB_TOKEN != '' }}"
         run: |
           if [[ -n "${INPUT_TAG}" ]]; then
             IMAGE_TAG="${INPUT_TAG#v}"
@@ -53,23 +81,48 @@ jobs:
           else
             IMAGE_TAG="$(node -p "require('./package.json').version")"
           fi
-          IMAGE_NAME="ghcr.io/${GITHUB_REPOSITORY,,}-sandbox"
-          TAGS="${IMAGE_NAME}:${IMAGE_TAG}"
+          IMAGE_NAME="ghcr.io/${REPOSITORY,,}-sandbox"
+          GHCR_TAGS="${IMAGE_NAME}:${IMAGE_TAG}"
+          TAGS="${GHCR_TAGS}"
           PUSH_LATEST_TAG=false
-          if [[ ("${EVENT_NAME}" != "workflow_dispatch" || "${PUSH_LATEST}" == "true") && "${IMAGE_TAG}" != *-* ]]; then
+          if [[ "${PUSH_LATEST}" != "false" && ("${EVENT_NAME}" != "workflow_dispatch" || "${PUSH_LATEST}" == "true") && "${IMAGE_TAG}" != *-* ]]; then
+            GHCR_TAGS="${GHCR_TAGS},${IMAGE_NAME}:latest"
             TAGS="${TAGS},${IMAGE_NAME}:latest"
             PUSH_LATEST_TAG=true
           fi
-          if [[ -n "${DOCKERHUB_USER}" ]]; then
+
+          DOCKERHUB_ENABLED=false
+          DOCKERHUB_TAGS=""
+          if [[ -n "${DOCKERHUB_USER}" && "${DOCKERHUB_TOKEN_SET}" == "true" ]]; then
             HUB_IMAGE="docker.io/${DOCKERHUB_USER,,}/m31a-sandbox"
-            TAGS="${TAGS},${HUB_IMAGE}:${IMAGE_TAG}"
+            DOCKERHUB_TAGS="${HUB_IMAGE}:${IMAGE_TAG}"
             if [[ "${PUSH_LATEST_TAG}" == "true" ]]; then
-              TAGS="${TAGS},${HUB_IMAGE}:latest"
+              DOCKERHUB_TAGS="${DOCKERHUB_TAGS},${HUB_IMAGE}:latest"
             fi
+            TAGS="${TAGS},${DOCKERHUB_TAGS}"
+            DOCKERHUB_ENABLED=true
+          elif [[ -n "${DOCKERHUB_USER}" || "${DOCKERHUB_TOKEN_SET}" == "true" ]]; then
+            echo "::error::Incomplete Docker Hub credentials: both DOCKERHUB_USERNAME and DOCKERHUB_TOKEN must be configured."
+            exit 1
+          elif [[ "${REPOSITORY,,}" == "eshanized/m31a" ]]; then
+            echo "::error::Docker Hub credentials (DOCKERHUB_USERNAME and DOCKERHUB_TOKEN) are missing; refusing to publish to GHCR only."
+            exit 1
+          else
+            echo "::warning::DOCKERHUB_USERNAME and DOCKERHUB_TOKEN are not configured; skipping Docker Hub login and publish (GHCR only)."
           fi
-          echo "version=${IMAGE_TAG}" >> "${GITHUB_OUTPUT}"
-          echo "image=${IMAGE_NAME}" >> "${GITHUB_OUTPUT}"
-          echo "tags=${TAGS}" >> "${GITHUB_OUTPUT}"
+
+          echo "Resolved image version: ${IMAGE_TAG}"
+          echo "Resolved GHCR tags: ${GHCR_TAGS}"
+          echo "Resolved Docker Hub tags: ${DOCKERHUB_TAGS:-none}"
+
+          {
+            echo "version=${IMAGE_TAG}"
+            echo "image=${IMAGE_NAME}"
+            echo "tags=${TAGS}"
+            echo "ghcr_tags=${GHCR_TAGS}"
+            echo "dockerhub_tags=${DOCKERHUB_TAGS}"
+            echo "dockerhub_enabled=${DOCKERHUB_ENABLED}"
+          } >> "${GITHUB_OUTPUT}"
 
       - name: 'Set up Docker Buildx'
         uses: 'docker/setup-buildx-action@e468171a9de216ec08956ac3ada2f0791b6bd435' # ratchet:docker/setup-buildx-action@v3
@@ -82,13 +135,14 @@ jobs:
           password: '${{ secrets.GITHUB_TOKEN }}'
 
       - name: 'Log in to Docker Hub'
-        if: "${{ env.DOCKERHUB_USER != '' }}"
+        if: "${{ steps.meta.outputs.dockerhub_enabled == 'true' }}"
         uses: 'docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550' # ratchet:docker/login-action@v3
         with:
           username: '${{ secrets.DOCKERHUB_USERNAME }}'
           password: '${{ secrets.DOCKERHUB_TOKEN }}'
 
       - name: 'Build and push sandbox image'
+        id: 'build_push'
         uses: 'docker/build-push-action@263435318d21b8e681c14492fe198d362a7d2c83' # ratchet:docker/build-push-action@v6
         with:
           context: '.'
@@ -103,3 +157,29 @@ jobs:
             org.opencontainers.image.version=${{ steps.meta.outputs.version }}
           cache-from: 'type=gha'
           cache-to: 'type=gha,mode=max'
+
+      - name: 'Confirm published image tags'
+        env:
+          IMAGE_DIGEST: '${{ steps.build_push.outputs.digest }}'
+          GHCR_TAGS: '${{ steps.meta.outputs.ghcr_tags }}'
+          DOCKERHUB_TAGS: '${{ steps.meta.outputs.dockerhub_tags }}'
+          DOCKERHUB_ENABLED: '${{ steps.meta.outputs.dockerhub_enabled }}'
+        run: |
+          if [[ "${DOCKERHUB_ENABLED}" == "true" && "${DOCKERHUB_TAGS}" != docker.io/* ]]; then
+            echo "::error::Expected Docker Hub tags to be included, but resolved tags were: ${DOCKERHUB_TAGS}"
+            exit 1
+          fi
+          echo "Published digest: ${IMAGE_DIGEST}"
+          echo "GHCR tags: ${GHCR_TAGS}"
+          echo "Docker Hub tags: ${DOCKERHUB_TAGS:-skipped}"
+          {
+            echo '### Sandbox Image Publish Summary'
+            echo ''
+            echo "- **Digest:** \`${IMAGE_DIGEST}\`"
+            echo "- **GHCR tags:** \`${GHCR_TAGS}\`"
+            if [[ "${DOCKERHUB_ENABLED}" == "true" ]]; then
+              echo "- **Docker Hub tags:** \`${DOCKERHUB_TAGS}\`"
+            else
+              echo '- **Docker Hub tags:** skipped (credentials not configured)'
+            fi
+          } >> "${GITHUB_STEP_SUMMARY}"

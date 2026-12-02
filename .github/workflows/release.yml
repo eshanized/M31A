@@ -298,6 +298,10 @@ jobs:
     needs: 'prepare'
     if: "${{ github.event_name == 'push' || github.event.inputs.dry_run != true }}"
     uses: './.github/workflows/docker.yml'
+    with:
+      tag: '${{ needs.prepare.outputs.version }}'
+      push_latest: "${{ (github.event.inputs.npm_channel || 'latest') == 'latest' }}"
+    secrets: 'inherit'
     permissions:
       contents: 'read'
       packages: 'write'
