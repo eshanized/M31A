@@ -6,6 +6,8 @@ import {
   createScopedWorkspaceContext,
   runWithScopedWorkspaceContext,
   getWorkspaceContextOverride,
+  getTargetDirOverride,
+  runWithScopedTargetDir,
 } from './scoped-config.js';
 import { Config } from './config.js';
 
@@ -94,6 +96,48 @@ describe('createScopedWorkspaceContext', () => {
     expect(() =>
       createScopedWorkspaceContext(config.getWorkspaceContext(), ['/']),
     ).toThrow('Cannot add filesystem root');
+  });
+});
+
+describe('runWithScopedTargetDir', () => {
+  let tempDir: string;
+  let extraDir: string;
+  let config: Config;
+
+  beforeEach(() => {
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'scoped-target-'));
+    extraDir = fs.mkdtempSync(path.join(os.tmpdir(), 'scoped-target-extra-'));
+    config = new Config({
+      targetDir: tempDir,
+      sessionId: 'test-session',
+      debugMode: false,
+      cwd: tempDir,
+      model: 'test-model',
+    });
+  });
+
+  afterEach(() => {
+    fs.rmSync(tempDir, { recursive: true, force: true });
+    fs.rmSync(extraDir, { recursive: true, force: true });
+  });
+
+  it('overrides Config.getTargetDir only inside the async scope', async () => {
+    expect(config.getTargetDir()).toBe(tempDir);
+    await runWithScopedTargetDir(extraDir, async () => {
+      expect(config.getTargetDir()).toBe(extraDir);
+      expect(getTargetDirOverride()).toBe(extraDir);
+      await new Promise((resolve) => setTimeout(resolve, 1));
+      expect(config.getTargetDir()).toBe(extraDir);
+    });
+    expect(config.getTargetDir()).toBe(tempDir);
+    expect(getTargetDirOverride()).toBeUndefined();
+  });
+
+  it('rejects a filesystem root as an isolated working directory', () => {
+    const root = path.parse(path.resolve(tempDir)).root;
+    expect(() => runWithScopedTargetDir(root, () => undefined)).toThrow(
+      'Cannot use filesystem root',
+    );
   });
 });
 
