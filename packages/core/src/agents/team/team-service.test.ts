@@ -330,6 +330,42 @@ describe('durable team: concurrency limit', () => {
     expect(team.getRun(runs[0].id)?.result).toBe('handled job 0');
   });
 
+  it('serializes concurrent runs for the same teammate', async () => {
+    const gates = new Map<string, () => void>();
+    const started: string[] = [];
+    const team = createTeam({
+      teamName: 'per-agent-serialization',
+      maxConcurrentRuns: 2,
+      runHandler: async (run) => {
+        started.push(run.id);
+        await new Promise<void>((resolve) => {
+          gates.set(run.id, resolve);
+        });
+      },
+    });
+    team.spawnTeammate({ id: 'alice' });
+    team.spawnTeammate({ id: 'bob' });
+
+    const aliceFirst = team.startRun({ agentId: 'alice', message: 'alice one' });
+    const aliceSecond = team.startRun({ agentId: 'alice', message: 'alice two' });
+    const bobFirst = team.startRun({ agentId: 'bob', message: 'bob one' });
+
+    expect(team.getRun(aliceFirst.id)?.status).toBe('running');
+    expect(team.getRun(aliceSecond.id)?.status).toBe('queued');
+    expect(team.getRun(bobFirst.id)?.status).toBe('running');
+    expect(started).toEqual([aliceFirst.id, bobFirst.id]);
+
+    gates.get(aliceFirst.id)?.();
+    await team.awaitRun(aliceFirst.id);
+    expect(team.getRun(aliceSecond.id)?.status).toBe('running');
+    expect(started).toEqual([aliceFirst.id, bobFirst.id, aliceSecond.id]);
+
+    gates.get(bobFirst.id)?.();
+    gates.get(aliceSecond.id)?.();
+    await team.awaitAllRuns();
+    expect(team.listRuns().every((run) => run.status === 'completed')).toBe(true);
+  });
+
   it('releases the slot on failure and keeps dispatching the queue', async () => {
     const team = createTeam({
       teamName: 'failure',
