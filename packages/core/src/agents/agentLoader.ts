@@ -96,6 +96,7 @@ const localAgentSchema = z
     temperature: z.number().optional(),
     max_turns: z.number().int().positive().optional(),
     timeout_mins: z.number().int().positive().optional(),
+    allow_subagents: z.boolean().optional(),
   })
   .strict();
 
@@ -582,6 +583,7 @@ export function markdownToAgentDefinition(
       maxTurns: markdown.max_turns ?? DEFAULT_MAX_TURNS,
       maxTimeMinutes: markdown.timeout_mins ?? DEFAULT_MAX_TIME_MINUTES,
     },
+    allowSubagents: markdown.allow_subagents ?? false,
     toolConfig: markdown.tools
       ? {
           tools: markdown.tools,
