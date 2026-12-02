@@ -62,7 +62,9 @@ describe('durable team: task dependencies', () => {
     expect(team.listMissionLog().map((entry) => entry.kind)).toEqual(['done']);
   });
 
-  it('rejects overlapping active file ownership and releases paths on completion', () => {
+  it(
+    'rejects overlapping active file ownership and releases paths on completion',
+    () => {
     const team = createTeam({ teamName: 'file-ownership' });
     team.spawnTeammate({ id: 'alice' });
     team.spawnTeammate({ id: 'bob' });
@@ -103,8 +105,9 @@ describe('durable team: task dependencies', () => {
       assignee: 'bob',
       ownedPaths: ['src/module/index.ts'],
     });
-    expect(followUp.status).toBe('in_progress');
-  });
+      expect(followUp.status).toBe('in_progress');
+    },
+  );
 
   it('rejects conflicting assignment and repeated completion', () => {
     const team = createTeam({ teamName: 'assignment' });
