@@ -19,6 +19,10 @@ export interface TeamMember {
   role: TeamRole;
   /** Human-readable role prompt / description. */
   description?: string;
+  /** Registered local agent definition used to execute this teammate's runs. */
+  agentName?: string;
+  /** Dedicated Git worktree used by this teammate's runs. */
+  workspacePath?: string;
   status: TeamMemberStatus;
 }
 
@@ -39,6 +43,8 @@ export interface TeamTask {
   assignee?: string;
   /** IDs of tasks that must be `completed` before this task can be claimed. */
   dependsOn: string[];
+  /** Workspace-relative files/directories exclusively owned while this task runs. */
+  ownedPaths?: string[];
   summary?: string;
 }
 
