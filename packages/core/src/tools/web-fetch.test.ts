@@ -605,9 +605,6 @@ describe('WebFetchTool', () => {
 
       expect(result.error).toBeUndefined();
       expect(fetchUtils.fetchWithTimeout).toHaveBeenCalledTimes(3);
-      const summaryRequest = JSON.stringify(
-        mockGenerateContent.mock.calls[0]?.[1],
-      );
       const summaryText = mockGenerateContent.mock.calls[0]?.[1]?.[0]?.parts?.[0]
         ?.text as string;
       expect(summaryText).toContain(
