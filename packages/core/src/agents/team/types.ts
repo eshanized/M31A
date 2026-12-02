@@ -43,7 +43,9 @@ export interface TeamTask {
   assignee?: string;
   /** IDs of tasks that must be `completed` before this task can be claimed. */
   dependsOn: string[];
-  /** Workspace-relative files/directories exclusively owned while this task runs. */
+  /**
+   * Workspace-relative files/directories exclusively owned while this task runs.
+   */
   ownedPaths?: string[];
   summary?: string;
 }
