@@ -6,7 +6,11 @@ import * as fetchUtils from '../utils/fetch.js';
 
 vi.mock('../utils/fetch.js', async (importOriginal) => {
   const actual = await importOriginal<typeof fetchUtils>();
-  return { ...actual, fetchWithTimeout: vi.fn() };
+  return {
+    ...actual,
+    fetchWithTimeout: vi.fn(),
+    isPrivateIp: vi.fn(),
+  };
 });
 
 describe('WebSearchTool', () => {
