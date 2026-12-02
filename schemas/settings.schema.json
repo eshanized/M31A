@@ -2071,14 +2071,14 @@
           "markdownDescription": "Enable local and remote subagents.\n\n- Category: `Experimental`\n- Requires restart: `yes`\n- Default: `true`",
           "default": true,
           "type": "boolean"
-        },,
+        },
         "agentTeams": {
           "title": "Agent Teams",
           "description": "Enable durable multi-agent teams with dependency-aware tasks, isolated Git worktrees, and bounded concurrent execution.",
           "markdownDescription": "Enable durable multi-agent teams with dependency-aware tasks, isolated Git worktrees, and bounded concurrent execution.\n\n- Category: `Experimental`\n- Requires restart: `yes`\n- Default: `false`",
           "default": false,
           "type": "boolean"
-        }
+        },
         "worktrees": {
           "title": "Enable Git Worktrees",
           "description": "Enable automated Git worktree management for parallel work.",
