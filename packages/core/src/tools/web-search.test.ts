@@ -38,6 +38,19 @@ describe('WebSearchTool', () => {
     );
   });
 
+  it('builds a valid invocation and provides its description', () => {
+    const invocation = createTool().build({ query: 'test query' });
+    expect(invocation.getDescription()).toBe(
+      'Searching the web for: "test query"',
+    );
+  });
+
+  it('exposes the query schema independently of the selected model provider', () => {
+    const schema = createTool().getSchema();
+    expect(schema.parametersJsonSchema).toHaveProperty('properties.query');
+    expect(schema.parametersJsonSchema).toHaveProperty('required', ['query']);
+  });
+
   it('queries Exa and returns structured, source-backed results', async () => {
     vi.mocked(fetchUtils.fetchWithTimeout).mockResolvedValue(
       new Response(
