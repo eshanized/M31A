@@ -33,6 +33,8 @@ const {
   isPrivateIpAsync,
   isAddressPrivate,
   fetchWithTimeout,
+  readResponseBodyWithLimit,
+  getMaxWebFetchResponseBytes,
   PrivateIpError,
   setGlobalProxy,
   createSafeProxyAgent,
@@ -183,6 +185,89 @@ describe('fetch utils', () => {
     });
   });
 
+  describe('readResponseBodyWithLimit', () => {
+    it('rejects an oversized Content-Length and cancels the response body', async () => {
+      const cancel = vi.fn(async () => {});
+      const response = new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new Uint8Array([1]));
+          },
+          cancel,
+        }),
+        { headers: { 'content-length': '100' } },
+      );
+
+      await expect(readResponseBodyWithLimit(response, 10)).rejects.toMatchObject({
+        code: 'ERR_RESPONSE_TOO_LARGE',
+      });
+      expect(cancel).toHaveBeenCalled();
+    });
+
+    it('limits streamed bodies when Content-Length is missing', async () => {
+      const cancel = vi.fn(async () => {});
+      const response = new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new Uint8Array(8));
+            controller.enqueue(new Uint8Array(8));
+          },
+          cancel,
+        }),
+      );
+
+      await expect(readResponseBodyWithLimit(response, 10)).rejects.toMatchObject({
+        code: 'ERR_RESPONSE_TOO_LARGE',
+      });
+      expect(cancel).toHaveBeenCalled();
+    });
+
+    it('does not trust an undersized Content-Length header', async () => {
+      const response = new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new Uint8Array(20));
+          },
+        }),
+        { headers: { 'content-length': '1' } },
+      );
+
+      await expect(readResponseBodyWithLimit(response, 10)).rejects.toMatchObject({
+        code: 'ERR_RESPONSE_TOO_LARGE',
+      });
+    });
+
+    it('counts the decoded bytes exposed by Fetch for compressed responses', async () => {
+      const decodedBody = new TextEncoder().encode('x'.repeat(32));
+      const response = new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(decodedBody);
+          },
+        }),
+        { headers: { 'content-encoding': 'gzip' } },
+      );
+
+      await expect(
+        readResponseBodyWithLimit(response, 16),
+      ).rejects.toMatchObject({ code: 'ERR_RESPONSE_TOO_LARGE' });
+    });
+
+    it('returns the body when it is within the configured limit', async () => {
+      const response = new Response('safe body');
+      const content = await readResponseBodyWithLimit(response, 100);
+      expect(content.toString('utf8')).toBe('safe body');
+    });
+
+    it('uses the documented default and accepts a safe configured limit', () => {
+      expect(getMaxWebFetchResponseBytes()).toBe(10 * 1024 * 1024);
+      vi.stubEnv('M31A_WEB_FETCH_MAX_BYTES', '2048');
+      expect(getMaxWebFetchResponseBytes()).toBe(2048);
+      vi.stubEnv('M31A_WEB_FETCH_MAX_BYTES', '100');
+      expect(getMaxWebFetchResponseBytes()).toBe(10 * 1024 * 1024);
+    });
+  });
+
   describe('fetchWithTimeout', () => {
     it('should throw FetchError with ETIMEDOUT on an internal timeout', async () => {
       vi.mocked(global.fetch).mockImplementation(
@@ -301,6 +386,7 @@ describe('fetch utils', () => {
           headers: {
             Authorization: 'Bearer secret',
             Cookie: 'session=secret',
+            'X-Api-Key': 'api-secret',
             'X-Request-Id': 'safe-to-forward',
           },
         },
@@ -327,6 +413,241 @@ describe('fetch utils', () => {
         fetchWithTimeout('https://public.example/start', 1000),
       ).rejects.toThrow('Refusing an HTTPS-to-HTTP redirect');
       expect(global.fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('preserves credentials for a same-origin redirect', async () => {
+      vi.mocked(global.fetch)
+        .mockResolvedValueOnce(
+          new Response(null, {
+            status: 302,
+            headers: { location: '/next' },
+          }),
+        )
+        .mockResolvedValueOnce(new Response('same origin'));
+
+      const response = await fetchWithTimeout(
+        'https://public.example/start',
+        1000,
+        { headers: { Authorization: 'Bearer same-origin-secret' } },
+      );
+      await response.text();
+
+      const redirectedHeaders = new Headers(
+        vi.mocked(global.fetch).mock.calls[1][1]?.headers,
+      );
+      expect(redirectedHeaders.get('authorization')).toBe(
+        'Bearer same-origin-secret',
+      );
+    });
+
+    it('strips credentials when the redirect changes only the port', async () => {
+      vi.mocked(global.fetch)
+        .mockResolvedValueOnce(
+          new Response(null, {
+            status: 302,
+            headers: { location: 'https://public.example:8443/private' },
+          }),
+        )
+        .mockResolvedValueOnce(new Response('other port'));
+
+      const response = await fetchWithTimeout(
+        'https://public.example/start',
+        1000,
+        { headers: { Authorization: 'Bearer port-secret' } },
+      );
+      await response.text();
+
+      const redirectedHeaders = new Headers(
+        vi.mocked(global.fetch).mock.calls[1][1]?.headers,
+      );
+      expect(redirectedHeaders.has('authorization')).toBe(false);
+    });
+
+    it('strips credentials when an HTTP redirect upgrades to HTTPS', async () => {
+      vi.mocked(global.fetch)
+        .mockResolvedValueOnce(
+          new Response(null, {
+            status: 302,
+            headers: { location: 'https://secure.example/private' },
+          }),
+        )
+        .mockResolvedValueOnce(new Response('secure destination'));
+
+      const response = await fetchWithTimeout(
+        'http://public.example/start',
+        1000,
+        { headers: { 'X-Api-Key': 'api-secret' } },
+      );
+      await response.text();
+
+      const redirectedHeaders = new Headers(
+        vi.mocked(global.fetch).mock.calls[1][1]?.headers,
+      );
+      expect(redirectedHeaders.has('x-api-key')).toBe(false);
+    });
+
+    it.each([
+      { status: 301, method: 'POST', expectedMethod: 'GET', expectedBody: undefined },
+      { status: 302, method: 'POST', expectedMethod: 'GET', expectedBody: undefined },
+      { status: 303, method: 'PUT', expectedMethod: 'GET', expectedBody: undefined },
+      { status: 303, method: 'HEAD', expectedMethod: 'HEAD', expectedBody: undefined },
+      { status: 307, method: 'POST', expectedMethod: 'POST', expectedBody: 'payload' },
+      { status: 308, method: 'PUT', expectedMethod: 'PUT', expectedBody: 'payload' },
+    ])(
+      'applies HTTP redirect semantics for $status $method',
+      async ({ status, method, expectedMethod, expectedBody }) => {
+        vi.mocked(global.fetch)
+          .mockResolvedValueOnce(
+            new Response(null, {
+              status,
+              headers: { location: 'https://public.example/next' },
+            }),
+          )
+          .mockResolvedValueOnce(new Response('done'));
+
+        const response = await fetchWithTimeout(
+          'https://public.example/start',
+          1000,
+          {
+            method,
+            ...(method === 'HEAD' ? {} : { body: 'payload' }),
+          },
+        );
+        await response.text();
+
+        const redirectedOptions = vi.mocked(global.fetch).mock.calls[1][1];
+        expect(redirectedOptions?.method).toBe(expectedMethod);
+        expect(redirectedOptions?.body).toBe(expectedBody);
+      },
+    );
+
+    it('rejects a redirect loop', async () => {
+      vi.mocked(global.fetch).mockResolvedValue(
+        new Response(null, {
+          status: 302,
+          headers: { location: 'https://public.example/start' },
+        }),
+      );
+
+      await expect(
+        fetchWithTimeout('https://public.example/start', 1000),
+      ).rejects.toMatchObject({ code: 'ERR_REDIRECT_LOOP' });
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('enforces a finite redirect limit', async () => {
+      let redirectIndex = 0;
+      vi.mocked(global.fetch).mockImplementation(async () => {
+        redirectIndex++;
+        return new Response(null, {
+          status: 302,
+          headers: {
+            location: 'https://public.example/redirect-' + redirectIndex,
+          },
+        });
+      });
+
+      await expect(
+        fetchWithTimeout('https://public.example/start', 1000),
+      ).rejects.toMatchObject({ code: 'ERR_TOO_MANY_REDIRECTS' });
+      expect(global.fetch).toHaveBeenCalledTimes(6);
+    });
+
+    it('reuses a single proxy dispatcher for every redirect hop', async () => {
+      setGlobalProxy('http://proxy.example.com');
+      vi.mocked(global.fetch)
+        .mockResolvedValueOnce(
+          new Response(null, {
+            status: 302,
+            headers: { location: 'https://public.example/next' },
+          }),
+        )
+        .mockResolvedValueOnce(new Response('proxied'));
+
+      const response = await fetchWithTimeout(
+        'https://public.example/start',
+        1000,
+      );
+      await response.text();
+
+      const firstDispatcher = (
+        vi.mocked(global.fetch).mock.calls[0][1] as RequestInit & {
+          dispatcher?: unknown;
+        }
+      ).dispatcher;
+      const nextDispatcher = (
+        vi.mocked(global.fetch).mock.calls[1][1] as RequestInit & {
+          dispatcher?: unknown;
+        }
+      ).dispatcher;
+      expect(firstDispatcher).toBe(nextDispatcher);
+    });
+
+    it('preserves the redirect flag on a followed HEAD response with no body', async () => {
+      vi.mocked(global.fetch)
+        .mockResolvedValueOnce(
+          new Response(null, {
+            status: 302,
+            headers: { location: 'https://public.example/final' },
+          }),
+        )
+        .mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+      const response = await fetchWithTimeout(
+        'https://public.example/start',
+        1000,
+        { method: 'HEAD' },
+      );
+
+      expect(response.status).toBe(204);
+      expect(response.redirected).toBe(true);
+      expect(response.url).toBe('https://public.example/final');
+    });
+
+    it('propagates cancellation while waiting on the initial request', async () => {
+      const controller = new AbortController();
+      vi.mocked(global.fetch).mockImplementationOnce(
+        (_input, init) =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener(
+              'abort',
+              () => reject(new DOMException('Aborted', 'AbortError')),
+              { once: true },
+            );
+          }),
+      );
+
+      const pending = fetchWithTimeout(
+        'https://slow-request.example/',
+        1000,
+        { signal: controller.signal },
+      );
+      controller.abort('caller cancelled');
+
+      await expect(pending).rejects.toMatchObject({
+        name: 'AbortError',
+        cause: 'caller cancelled',
+      });
+    });
+
+    it('propagates cancellation during redirect validation', async () => {
+      const controller = new AbortController();
+      vi.mocked(global.fetch).mockImplementationOnce(async () => {
+        controller.abort('cancelled during redirect');
+        return new Response(null, {
+          status: 302,
+          headers: { location: 'https://public.example/next' },
+        });
+      });
+
+      await expect(
+        fetchWithTimeout('https://public.example/start', 1000, {
+          signal: controller.signal,
+        }),
+      ).rejects.toMatchObject({
+        name: 'AbortError',
+        cause: 'cancelled during redirect',
+      });
     });
 
     it('keeps the overall timeout active while the response body is read', async () => {
