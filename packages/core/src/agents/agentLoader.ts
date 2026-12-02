@@ -254,7 +254,8 @@ function guessIntendedKind(rawInput: unknown): 'local' | 'remote' | undefined {
     'model' in input ||
     'temperature' in input ||
     'max_turns' in input ||
-    'timeout_mins' in input;
+    'timeout_mins' in input ||
+    'allow_subagents' in input;
   const hasRemoteKeys =
     'agent_card_url' in input || 'auth' in input || 'agent_card_json' in input;
 

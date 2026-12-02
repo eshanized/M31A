@@ -6,12 +6,13 @@ import type { ResourceRegistry } from '../resources/resource-registry.js';
 import type { SandboxManager } from '../services/sandboxManager.js';
 import type { Config } from './config.js';
 
+/** Maximum depth for nested `invoke_agent` delegation from subagents. */
+export const MAX_SUBAGENT_DEPTH = 2;
+
 /**
  * AgentLoopContext represents the execution-scoped view of the world for a single
  * agent turn or sub-agent loop.
  */
-export const MAX_SUBAGENT_DEPTH = 2;
-
 export interface AgentLoopContext {
   /** The global runtime configuration. */
   readonly config: Config;

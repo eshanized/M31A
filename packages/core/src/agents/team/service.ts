@@ -9,7 +9,12 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { loadTeamState, parseTeamState, saveTeamState } from './store.js';
+import {
+  loadTeamState,
+  normalizeOwnedPaths,
+  parseTeamState,
+  saveTeamState,
+} from './store.js';
 import {
   TEAM_STATE_VERSION,
   type MissionLogEntry,
@@ -128,29 +133,15 @@ function copyTask(task: TeamTask): TeamTask {
   };
 }
 
-function normalizeOwnedPaths(paths?: string[]): string[] | undefined {
-  if (paths === undefined) return undefined;
-  const normalized = paths.map((raw) => {
-    const value = raw.trim().replace(/\\/g, '/');
-    if (!value || value.startsWith('/') || /^[a-zA-Z]:/.test(value)) {
-      throw new Error(
-        `Owned paths must be non-empty workspace-relative paths: "${raw}"`,
-      );
-    }
-    const parts = value.split('/').filter((part) => part && part !== '.');
-    if (parts.length === 0 || parts.includes('..')) {
-      throw new Error(`Owned path escapes the workspace: "${raw}"`);
-    }
-    return parts.join('/');
-  });
-  return [...new Set(normalized)].sort();
-}
-
 function pathsOverlap(left: string, right: string): boolean {
+  const normalizedLeft =
+    process.platform === 'win32' ? left.toLowerCase() : left;
+  const normalizedRight =
+    process.platform === 'win32' ? right.toLowerCase() : right;
   return (
-    left === right ||
-    left.startsWith(`${right}/`) ||
-    right.startsWith(`${left}/`)
+    normalizedLeft === normalizedRight ||
+    normalizedLeft.startsWith(`${normalizedRight}/`) ||
+    normalizedRight.startsWith(`${normalizedLeft}/`)
   );
 }
 
@@ -195,6 +186,7 @@ export class TeamService {
   /** A teammate owns one worktree, so runs for that teammate must be serialized. */
   private readonly activeAgentIds = new Set<string>();
   private readonly waiters = new Map<string, Array<() => void>>();
+  private saveQueue: Promise<void> = Promise.resolve();
   private counters: Record<CounterKind, number> = {
     task: 0,
     message: 0,
@@ -256,7 +248,9 @@ export class TeamService {
       throw new Error('A teammate workspace path must not be empty');
     }
     if (member.workspacePath && member.workspacePath !== workspacePath) {
-      throw new Error(`Teammate "${agentId}" already owns a different workspace`);
+      throw new Error(
+        `Teammate "${agentId}" already owns a different workspace`,
+      );
     }
     member.workspacePath = workspacePath;
     return copyMember(member);
@@ -279,7 +273,7 @@ export class TeamService {
       id: input.id,
       role: 'teammate',
       description: input.description,
-      agentName: input.agentName,
+      agentName: input.agentName?.trim() || undefined,
       status: 'idle',
     };
     this.members.set(member.id, member);
@@ -313,7 +307,12 @@ export class TeamService {
     }
     const dependsOn = [...new Set(input.dependsOn ?? [])];
     const ownedPaths = normalizeOwnedPaths(input.ownedPaths);
-    if (input.assignee !== undefined) {
+    const hasUnresolvedDeps = dependsOn.some((depId) => {
+      const dep = this.tasks.get(depId);
+      return !dep || dep.status !== 'completed';
+    });
+    const startsInProgress = input.assignee !== undefined && !hasUnresolvedDeps;
+    if (startsInProgress) {
       this.assertOwnershipAvailable(ownedPaths);
     }
     const id = this.nextId('task');
@@ -325,7 +324,7 @@ export class TeamService {
       id,
       title: input.title,
       description: input.description,
-      status: input.assignee === undefined ? 'pending' : 'in_progress',
+      status: startsInProgress ? 'in_progress' : 'pending',
       createdBy: input.createdBy,
       createdAt: now,
       updatedAt: now,
@@ -559,6 +558,12 @@ export class TeamService {
             `"${input.agentId}" before starting a run`,
         );
       }
+      const blockedBy = this.getUnresolvedDependencies(task);
+      if (blockedBy.length > 0) {
+        throw new Error(
+          `Task "${input.taskId}" is blocked by "${blockedBy[0]}"`,
+        );
+      }
       this.assertOwnershipAvailable(task.ownedPaths, input.taskId);
     }
     const run: TeamRunRecord = {
@@ -637,6 +642,7 @@ export class TeamService {
       this.queue.splice(index, 1);
     }
     this.emit({ type: 'run_cancelled', run: copyRun(run) });
+    void this.persistStateBestEffort();
     this.notifyWaiters(runId);
     return copyRun(run);
   }
@@ -648,7 +654,11 @@ export class TeamService {
   recoverActiveRuns(): TeamRunRecord[] {
     const recovered: TeamRunRecord[] = [];
     const active = [...this.runs.values()]
-      .filter((run) => run.status === 'queued' || run.status === 'running')
+      .filter(
+        (run) =>
+          (run.status === 'queued' || run.status === 'running') &&
+          !this.activeRuns.has(run.id),
+      )
       .sort((left, right) => left.id.localeCompare(right.id));
     for (const run of active) {
       run.status = 'queued';
@@ -755,10 +765,16 @@ export class TeamService {
   }
 
   hydrateState(state: TeamState): void {
+    if (this.activeRuns.size > 0) {
+      throw new Error(
+        `Cannot load team state while ${this.activeRuns.size} run(s) are still active`,
+      );
+    }
     const parsed = parseTeamState(state);
     for (const runId of this.waiters.keys()) {
       this.notifyWaiters(runId);
     }
+    this.activeAgentIds.clear();
     this.teamId = parsed.teamId;
     this.teamName = parsed.teamName;
     this.leadId = parsed.leadId;
@@ -791,13 +807,37 @@ export class TeamService {
   }
 
   async save(filePath?: string): Promise<void> {
-    await saveTeamState(this.resolvePath(filePath), this.exportState());
+    const resolvedPath = this.resolvePath(filePath);
+    const snapshot = this.exportState();
+    await this.enqueueSave(resolvedPath, snapshot);
   }
 
   async load(filePath?: string): Promise<TeamState> {
+    if (this.activeRuns.size > 0) {
+      throw new Error(
+        `Cannot load team state while ${this.activeRuns.size} run(s) are still active`,
+      );
+    }
+    await this.saveQueue.catch(() => undefined);
     const state = await loadTeamState(this.resolvePath(filePath));
     this.hydrateState(state);
     return this.exportState();
+  }
+
+  private enqueueSave(targetPath: string, snapshot: TeamState): Promise<void> {
+    const write = this.saveQueue
+      .catch(() => undefined)
+      .then(() => saveTeamState(targetPath, snapshot));
+    this.saveQueue = write.catch(() => undefined);
+    return write;
+  }
+
+  private async persistStateBestEffort(): Promise<void> {
+    if (!this.statePath) {
+      return;
+    }
+    const snapshot = this.exportState();
+    await this.enqueueSave(this.statePath, snapshot).catch(() => undefined);
   }
 
   private resolvePath(filePath?: string): string {
@@ -836,7 +876,12 @@ export class TeamService {
   ): void {
     if (!ownedPaths || ownedPaths.length === 0) return;
     for (const task of this.tasks.values()) {
-      if (task.id === ignoredTaskId || task.status !== 'in_progress') continue;
+      if (
+        task.id === ignoredTaskId ||
+        (task.status !== 'in_progress' && task.status !== 'blocked')
+      ) {
+        continue;
+      }
       for (const requested of ownedPaths) {
         for (const claimed of task.ownedPaths ?? []) {
           if (pathsOverlap(requested, claimed)) {
@@ -905,13 +950,29 @@ export class TeamService {
     // its concurrency slot, even before the first promise microtask runs.
     let work: Promise<string | void> | string | void;
     try {
+      if (run.taskId !== undefined) {
+        const task = this.requireTask(run.taskId);
+        if (task.status !== 'in_progress' || task.assignee !== run.agentId) {
+          throw new Error(
+            `Task "${run.taskId}" must be claimed by ` +
+              `"${run.agentId}" before executing a run`,
+          );
+        }
+        const blockedBy = this.getUnresolvedDependencies(task);
+        if (blockedBy.length > 0) {
+          throw new Error(
+            `Task "${run.taskId}" is blocked by "${blockedBy[0]}"`,
+          );
+        }
+        this.assertOwnershipAvailable(task.ownedPaths, run.taskId);
+      }
       work = this.runHandler?.(copyRun(run));
     } catch (error) {
       work = Promise.reject(error);
     }
     const promise = Promise.resolve(work)
       .then(
-        (result) => {
+        async (result) => {
           if (run.status !== 'running') {
             return;
           }
@@ -921,8 +982,9 @@ export class TeamService {
           run.status = 'completed';
           run.endedAt = this.timestamp();
           this.emit({ type: 'run_completed', run: copyRun(run) });
+          await this.persistStateBestEffort();
         },
-        (error: unknown) => {
+        async (error: unknown) => {
           if (run.status !== 'running') {
             return;
           }
@@ -930,6 +992,7 @@ export class TeamService {
           run.error = error instanceof Error ? error.message : String(error);
           run.endedAt = this.timestamp();
           this.emit({ type: 'run_failed', run: copyRun(run) });
+          await this.persistStateBestEffort();
         },
       )
       .finally(() => {

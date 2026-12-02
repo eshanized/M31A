@@ -131,7 +131,9 @@ describe('AgentTool', () => {
         { agent_name: 'TestLocalAgent', prompt: 'Nested task' },
         mockMessageBus,
       ),
-    ).toThrow(`Maximum nested subagent depth (${MAX_SUBAGENT_DEPTH}) exceeded.`);
+    ).toThrow(
+      `Maximum nested subagent depth (${MAX_SUBAGENT_DEPTH}) exceeded.`,
+    );
   });
 
   it('should throw error for unknown subagent', () => {

@@ -36,13 +36,12 @@ export function getTargetDirOverride(): string | undefined {
  * shared Config instance. File tools and shell tools resolve their default
  * paths through Config.getTargetDir(), which consults this async scope.
  */
-export function runWithScopedTargetDir<T>(
-  targetDir: string,
-  fn: () => T,
-): T {
+export function runWithScopedTargetDir<T>(targetDir: string, fn: () => T): T {
   const resolved = path.resolve(targetDir);
   if (resolved === path.parse(resolved).root) {
-    throw new Error(`Cannot use filesystem root as an isolated workspace: ${targetDir}`);
+    throw new Error(
+      `Cannot use filesystem root as an isolated workspace: ${targetDir}`,
+    );
   }
   return targetDirOverride.run(resolved, fn);
 }

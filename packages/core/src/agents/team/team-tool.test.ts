@@ -1,8 +1,14 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { mapTeamAgentInputs, TeamTool, TEAM_TOOL_NAME } from './team-tool.js';
+import type { AgentDefinition } from '../types.js';
+import {
+  mapTeamAgentInputs,
+  safeWorktreeName,
+  TeamTool,
+  TEAM_TOOL_NAME,
+} from './team-tool.js';
 import { createMockMessageBus } from '../../test-utils/mock-message-bus.js';
 import { makeFakeConfig } from '../../test-utils/config.js';
 
@@ -62,6 +68,38 @@ describe('TeamTool', () => {
         'Do the task',
       ),
     ).toThrow(/required non-string input/);
+
+    expect(
+      mapTeamAgentInputs(
+        {
+          type: 'object',
+          properties: { count: { type: 'number' } },
+        },
+        'Optional non-string schema',
+      ),
+    ).toEqual({ prompt: 'Optional non-string schema' });
+
+    expect(
+      mapTeamAgentInputs(
+        {
+          type: 'object',
+          properties: {
+            count: { type: 'number' },
+            brief: { type: 'string' },
+          },
+        },
+        'Pick first string property',
+      ),
+    ).toEqual({ brief: 'Pick first string property' });
+  });
+
+  it('produces distinct bounded worktree names for long or punctuated IDs', () => {
+    const teamId = 'team_with_a_very_long_identifier_prefix_1234567890';
+    const first = safeWorktreeName(teamId, 'specialist-alpha-worker-1');
+    const second = safeWorktreeName(teamId, 'specialist-alpha-worker-2');
+    expect(first.length).toBeLessThanOrEqual(60);
+    expect(second.length).toBeLessThanOrEqual(60);
+    expect(first).not.toBe(second);
   });
 
   it('exposes the canonical agent_team tool name', () => {
@@ -155,5 +193,111 @@ describe('TeamTool', () => {
     };
     expect(settled.status).toBe('completed');
     expect(settled.result).toBe('Executed worker: audit module');
+  });
+
+  it('does not replay settled runs on load after async run completion', async () => {
+    const config = makeFakeConfig({});
+    config.storage.getProjectTempDir = () => dir;
+    let runCount = 0;
+    let finishRun!: () => void;
+    const asyncTool = new TeamTool(config, createMockMessageBus(), async () => {
+      runCount += 1;
+      await new Promise<void>((resolve) => {
+        finishRun = resolve;
+      });
+      return 'finished';
+    });
+    const signal = new AbortController().signal;
+
+    await asyncTool
+      .build({ action: 'spawn', agentId: 'worker' })
+      .execute({ abortSignal: signal });
+    const started = await asyncTool
+      .build({ action: 'run_start', agentId: 'worker', body: 'task' })
+      .execute({ abortSignal: signal });
+    const run = JSON.parse(String(started.llmContent)) as { id: string };
+
+    await expect(
+      asyncTool.build({ action: 'load' }).execute({ abortSignal: signal }),
+    ).rejects.toThrow(/still active/);
+
+    finishRun();
+    await asyncTool
+      .build({ action: 'run_await', runId: run.id })
+      .execute({ abortSignal: signal });
+
+    const reloaded = await asyncTool
+      .build({ action: 'load' })
+      .execute({ abortSignal: signal });
+    expect(JSON.parse(String(reloaded.llmContent))).toMatchObject({
+      loaded: true,
+      recoveredRuns: 0,
+    });
+    expect(runCount).toBe(1);
+  });
+
+  it('rejects persisted teammate workspacePath values outside project worktrees', async () => {
+    const projectDir = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'team-tool-project-'),
+    );
+    const outsideDir = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'team-tool-outside-'),
+    );
+    try {
+      const config = makeFakeConfig({ targetDir: projectDir });
+      config.storage.getProjectTempDir = () => dir;
+      const fakeLocalAgent = {
+        kind: 'local',
+        name: 'generalist',
+        description: 'Generalist test agent',
+        inputConfig: { inputSchema: {} },
+        modelConfig: { model: 'inherit' },
+        runConfig: { maxTimeMinutes: 1, maxTurns: 1 },
+        promptConfig: { systemPrompt: 'test' },
+      } as unknown as AgentDefinition;
+      vi.spyOn(config, 'getAgentRegistry').mockReturnValue({
+        getDefinition: () => fakeLocalAgent,
+      } as unknown as ReturnType<typeof config.getAgentRegistry>);
+      const teamTool = new TeamTool(config, createMockMessageBus());
+      const signal = new AbortController().signal;
+
+      await teamTool
+        .build({ action: 'spawn', agentId: 'worker' })
+        .execute({ abortSignal: signal });
+
+      const stateFiles = fs
+        .readdirSync(path.join(dir, 'teams'))
+        .filter((file) => file.endsWith('.json'));
+      const statePath = path.join(dir, 'teams', stateFiles[0]);
+      const raw = JSON.parse(fs.readFileSync(statePath, 'utf8')) as {
+        members: Array<{ id: string; workspacePath?: string }>;
+      };
+      const worker = raw.members.find((member) => member.id === 'worker');
+      if (worker) {
+        worker.workspacePath = outsideDir;
+      }
+      fs.writeFileSync(statePath, JSON.stringify(raw));
+
+      const reloadedTool = new TeamTool(config, createMockMessageBus());
+      await reloadedTool
+        .build({ action: 'load', teamName: 'default' })
+        .execute({ abortSignal: signal });
+      const runResult = await reloadedTool
+        .build({ action: 'run_start', agentId: 'worker', body: 'inspect' })
+        .execute({ abortSignal: signal });
+      const started = JSON.parse(String(runResult.llmContent)) as {
+        id: string;
+      };
+      const awaited = await reloadedTool
+        .build({ action: 'run_await', runId: started.id })
+        .execute({ abortSignal: signal });
+      expect(JSON.parse(String(awaited.llmContent))).toMatchObject({
+        status: 'failed',
+        error: expect.stringContaining('outside project worktrees'),
+      });
+    } finally {
+      fs.rmSync(projectDir, { recursive: true, force: true });
+      fs.rmSync(outsideDir, { recursive: true, force: true });
+    }
   });
 });

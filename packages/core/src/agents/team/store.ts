@@ -57,6 +57,31 @@ function fail(message: string): never {
   throw new Error(`Invalid team state: ${message}`);
 }
 
+/**
+ * Normalizes and validates workspace-relative file ownership paths so active
+ * task conflicts and overlap checks operate on canonical paths.
+ */
+export function normalizeOwnedPaths(paths?: string[]): string[] | undefined {
+  if (paths === undefined) return undefined;
+  const normalized = paths.map((raw) => {
+    const value = raw.trim().replace(/\\/g, '/');
+    if (!value || value.startsWith('/') || /^[a-zA-Z]:/.test(value)) {
+      throw new Error(
+        `Owned paths must be non-empty workspace-relative paths: "${raw}"`,
+      );
+    }
+    const parts = value.split('/').filter((part) => part && part !== '.');
+    if (parts.includes('..')) {
+      throw new Error(`Owned path escapes the workspace: "${raw}"`);
+    }
+    if (parts.length === 0) {
+      throw new Error(`Owned path cannot target the workspace root: "${raw}"`);
+    }
+    return parts.join('/');
+  });
+  return [...new Set(normalized)].sort();
+}
+
 function asObject(value: unknown, field: string): Record<string, unknown> {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     fail(`${field} must be an object`);
@@ -142,12 +167,16 @@ function maxSuffix(ids: string[], prefix: string): number {
 
 function parseMember(value: unknown, field: string): TeamMember {
   const raw = asObject(value, field);
+  const rawAgentName = asOptionalString(raw['agentName'], `${field}.agentName`);
   return {
     id: asString(raw['id'], `${field}.id`),
     role: asEnum(raw['role'], `${field}.role`, MEMBER_ROLES),
     description: asOptionalString(raw['description'], `${field}.description`),
-    agentName: asOptionalString(raw['agentName'], `${field}.agentName`),
-    workspacePath: asOptionalString(raw['workspacePath'], `${field}.workspacePath`),
+    agentName: rawAgentName?.trim() || undefined,
+    workspacePath: asOptionalString(
+      raw['workspacePath'],
+      `${field}.workspacePath`,
+    ),
     status: asEnum(raw['status'], `${field}.status`, MEMBER_STATUSES),
   };
 }
@@ -167,7 +196,9 @@ function parseTask(value: unknown, field: string): TeamTask {
     ownedPaths:
       raw['ownedPaths'] === undefined
         ? undefined
-        : asStringArray(raw['ownedPaths'], `${field}.ownedPaths`),
+        : normalizeOwnedPaths(
+            asStringArray(raw['ownedPaths'], `${field}.ownedPaths`),
+          ),
     summary: asOptionalString(raw['summary'], `${field}.summary`),
   };
 }

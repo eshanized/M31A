@@ -62,52 +62,49 @@ describe('durable team: task dependencies', () => {
     expect(team.listMissionLog().map((entry) => entry.kind)).toEqual(['done']);
   });
 
-  it(
-    'rejects overlapping active file ownership and releases paths on completion',
-    () => {
-      const team = createTeam({ teamName: 'file-ownership' });
-      team.spawnTeammate({ id: 'alice' });
-      team.spawnTeammate({ id: 'bob' });
+  it('rejects overlapping active file ownership and releases paths on completion', () => {
+    const team = createTeam({ teamName: 'file-ownership' });
+    team.spawnTeammate({ id: 'alice' });
+    team.spawnTeammate({ id: 'bob' });
 
-      const first = team.addTask({
-        title: 'implement module',
-        description: 'Own the module tree',
-        createdBy: 'lead',
-        assignee: 'alice',
-        ownedPaths: ['src/module'],
-      });
-      expect(first.ownedPaths).toEqual(['src/module']);
+    const first = team.addTask({
+      title: 'implement module',
+      description: 'Own the module tree',
+      createdBy: 'lead',
+      assignee: 'alice',
+      ownedPaths: ['src/module'],
+    });
+    expect(first.ownedPaths).toEqual(['src/module']);
 
-      expect(() =>
-        team.addTask({
-          title: 'edit child',
-          description: 'Conflicting ownership',
-          createdBy: 'lead',
-          assignee: 'bob',
-          ownedPaths: ['src/module/index.ts'],
-        }),
-      ).toThrow(/File ownership conflict/);
-
-      expect(() =>
-        team.addTask({
-          title: 'escape workspace',
-          description: 'Invalid ownership path',
-          createdBy: 'lead',
-          ownedPaths: ['../outside.ts'],
-        }),
-      ).toThrow(/escapes the workspace/);
-
-      team.completeTask(first.id, 'alice', 'module complete');
-      const followUp = team.addTask({
-        title: 'edit child after completion',
-        description: 'Ownership is released',
+    expect(() =>
+      team.addTask({
+        title: 'edit child',
+        description: 'Conflicting ownership',
         createdBy: 'lead',
         assignee: 'bob',
         ownedPaths: ['src/module/index.ts'],
-      });
-      expect(followUp.status).toBe('in_progress');
-    },
-  );
+      }),
+    ).toThrow(/File ownership conflict/);
+
+    expect(() =>
+      team.addTask({
+        title: 'escape workspace',
+        description: 'Invalid ownership path',
+        createdBy: 'lead',
+        ownedPaths: ['../outside.ts'],
+      }),
+    ).toThrow(/escapes the workspace/);
+
+    team.completeTask(first.id, 'alice', 'module complete');
+    const followUp = team.addTask({
+      title: 'edit child after completion',
+      description: 'Ownership is released',
+      createdBy: 'lead',
+      assignee: 'bob',
+      ownedPaths: ['src/module/index.ts'],
+    });
+    expect(followUp.status).toBe('in_progress');
+  });
 
   it('rejects conflicting assignment and repeated completion', () => {
     const team = createTeam({ teamName: 'assignment' });
@@ -128,6 +125,75 @@ describe('durable team: task dependencies', () => {
     expect(() => team.completeTask(task.id, 'alice', 'again')).toThrow(
       'already completed',
     );
+  });
+
+  it('checks ownership conflicts on claimTask and preserves ownership while blocked', () => {
+    const team = createTeam({ teamName: 'claim-ownership' });
+    team.spawnTeammate({ id: 'alice' });
+    team.spawnTeammate({ id: 'bob' });
+
+    const active = team.addTask({
+      title: 'own tree',
+      description: 'Active work on src/auth',
+      createdBy: 'lead',
+      assignee: 'alice',
+      ownedPaths: ['src/auth'],
+    });
+    const pendingOverlap = team.addTask({
+      title: 'overlapping unclaimed',
+      description: 'Touches src/auth/login.ts',
+      createdBy: 'lead',
+      ownedPaths: ['src/auth/login.ts'],
+    });
+
+    expect(() => team.claimTask(pendingOverlap.id, 'bob')).toThrow(
+      /File ownership conflict/,
+    );
+
+    team.blockTask(active.id, 'alice', 'waiting for review');
+    expect(() => team.claimTask(pendingOverlap.id, 'bob')).toThrow(
+      /File ownership conflict/,
+    );
+
+    team.completeTask(active.id, 'alice', 'done');
+    const claimed = team.claimTask(pendingOverlap.id, 'bob');
+    expect(claimed.status).toBe('in_progress');
+  });
+
+  it('rejects workspace root ownership paths and blocks starting runs on incomplete dependencies', () => {
+    const team = createTeam({ teamName: 'deps-and-root' });
+    team.spawnTeammate({ id: 'alice', agentName: '   ' });
+    expect(team.getMember('alice')?.agentName).toBeUndefined();
+
+    expect(() =>
+      team.addTask({
+        title: 'root owner',
+        description: 'Invalid root path',
+        createdBy: 'lead',
+        ownedPaths: ['.'],
+      }),
+    ).toThrow(/cannot target the workspace root/);
+
+    const prerequisite = team.addTask({
+      title: 'prereq',
+      description: 'Must finish first',
+      createdBy: 'lead',
+    });
+    const downstream = team.addTask({
+      title: 'downstream',
+      description: 'Blocked by prereq',
+      createdBy: 'lead',
+      assignee: 'alice',
+      dependsOn: [prerequisite.id],
+    });
+    expect(downstream.status).toBe('pending');
+    expect(() =>
+      team.startRun({
+        agentId: 'alice',
+        taskId: downstream.id,
+        message: 'run early',
+      }),
+    ).toThrow();
   });
 });
 
@@ -273,6 +339,74 @@ describe('durable team: persistence', () => {
     expect(other.getTeamId()).toBe('team_reload');
     expect(other.getTask(task.id)?.title).toBe('x');
   });
+
+  it('canonicalizes persisted ownedPaths and rejects root paths during loadTeam', async () => {
+    const validTeam = createTeam({
+      teamName: 'canon',
+      teamId: 'team_canon',
+    });
+    validTeam.addTask({
+      title: 'owned',
+      description: 'Canonicalize on load',
+      createdBy: 'lead',
+      ownedPaths: ['src/feature'],
+    });
+    const validPath = path.join(tempDir, 'canon.json');
+    await validTeam.save(validPath);
+
+    const rawState = JSON.parse(
+      await fs.promises.readFile(validPath, 'utf8'),
+    ) as { tasks: Array<{ ownedPaths?: string[] }> };
+    rawState.tasks[0].ownedPaths = ['./src\\feature/'];
+    await fs.promises.writeFile(validPath, JSON.stringify(rawState));
+
+    const reloaded = await loadTeam(validPath);
+    expect(reloaded.getTask('task_0001')?.ownedPaths).toEqual(['src/feature']);
+
+    rawState.tasks[0].ownedPaths = ['.'];
+    await fs.promises.writeFile(validPath, JSON.stringify(rawState));
+    await expect(loadTeam(validPath)).rejects.toThrow(
+      /cannot target the workspace root/,
+    );
+  });
+
+  it('persists settled runs automatically and rejects load() while runs are active', async () => {
+    const statePath = path.join(tempDir, 'live.json');
+    let releaseGate!: () => void;
+    let executions = 0;
+    const team = createTeam({
+      teamName: 'live',
+      statePath,
+      runHandler: async (run) => {
+        executions += 1;
+        await new Promise<void>((resolve) => {
+          releaseGate = resolve;
+        });
+        return `done:${run.message}`;
+      },
+    });
+    team.spawnTeammate({ id: 'alice' });
+    const run = team.startRun({ agentId: 'alice', message: 'work' });
+    await team.save();
+
+    await expect(team.load()).rejects.toThrow(/still active/);
+    expect(team.recoverActiveRuns()).toEqual([]);
+
+    releaseGate();
+    const settled = await team.awaitRun(run.id);
+    expect(settled.status).toBe('completed');
+    expect(executions).toBe(1);
+
+    const restarted = await loadTeam(statePath, {
+      runHandler: async () => {
+        executions += 1;
+        return 'unexpected';
+      },
+    });
+    expect(restarted.recoverActiveRuns()).toEqual([]);
+    expect(executions).toBe(1);
+    expect(restarted.getRun(run.id)?.status).toBe('completed');
+  });
 });
 
 describe('durable team: concurrency limit', () => {
@@ -349,8 +483,14 @@ describe('durable team: concurrency limit', () => {
     team.spawnTeammate({ id: 'alice' });
     team.spawnTeammate({ id: 'bob' });
 
-    const aliceFirst = team.startRun({ agentId: 'alice', message: 'alice one' });
-    const aliceSecond = team.startRun({ agentId: 'alice', message: 'alice two' });
+    const aliceFirst = team.startRun({
+      agentId: 'alice',
+      message: 'alice one',
+    });
+    const aliceSecond = team.startRun({
+      agentId: 'alice',
+      message: 'alice two',
+    });
     const bobFirst = team.startRun({ agentId: 'bob', message: 'bob one' });
 
     expect(team.getRun(aliceFirst.id)?.status).toBe('running');
@@ -366,7 +506,9 @@ describe('durable team: concurrency limit', () => {
     gates.get(bobFirst.id)?.();
     gates.get(aliceSecond.id)?.();
     await team.awaitAllRuns();
-    expect(team.listRuns().every((run) => run.status === 'completed')).toBe(true);
+    expect(team.listRuns().every((run) => run.status === 'completed')).toBe(
+      true,
+    );
   });
 
   it('releases the slot on failure and keeps dispatching the queue', async () => {

@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import * as fs from 'node:fs/promises';
 import path from 'node:path';
 import {
   BaseDeclarativeTool,
@@ -12,15 +14,15 @@ import {
   runWithScopedTargetDir,
   runWithScopedWorkspaceContext,
 } from '../../config/scoped-config.js';
-import { createWorktreeService } from '../../services/worktreeService.js';
+import {
+  createWorktreeService,
+  getProjectRootForWorktree,
+  isM31aWorktree,
+} from '../../services/worktreeService.js';
 import { WorkspaceContext } from '../../utils/workspaceContext.js';
 import { isRecord } from '../../utils/markdownUtils.js';
 import { LocalAgentExecutor } from '../local-executor.js';
-import type {
-  AgentDefinition,
-  AgentInputs,
-  LocalAgentDefinition,
-} from '../types.js';
+import type { AgentDefinition, AgentInputs } from '../types.js';
 import { TeamService } from './service.js';
 import type { MissionLogKind, TeamRunHandler } from './types.js';
 
@@ -36,14 +38,24 @@ function asMissionLogKind(value: string | undefined): MissionLogKind {
   return MISSION_LOG_KINDS.find((kind) => kind === value) ?? 'info';
 }
 
-function safeWorktreeName(value: string): string {
-  return (
-    value
-      .toLowerCase()
-      .replace(/[^a-z0-9-]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 60) || 'teammate'
-  );
+export function safeWorktreeName(teamId: string, agentId: string): string {
+  const hash = createHash('sha256')
+    .update(`${teamId}\0${agentId}`)
+    .digest('hex')
+    .slice(0, 8);
+  const cleaned = `${teamId}-${agentId}`
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 51)
+    .replace(/-+$/g, '');
+  return `${cleaned || 'teammate'}-${hash}`;
+}
+
+function isStringCompatibleProperty(property: unknown): boolean {
+  if (!isRecord(property)) return true;
+  const propType = property['type'];
+  return propType === undefined || propType === 'string';
 }
 
 /** Map task text into the required string fields of an agent's input schema. */
@@ -51,32 +63,32 @@ export function mapTeamAgentInputs(
   schema: unknown,
   message: string,
 ): AgentInputs {
-  if (!isRecord(schema) || !isRecord(schema.properties)) {
+  if (!isRecord(schema) || !isRecord(schema['properties'])) {
     return { prompt: message };
   }
-  const properties = schema.properties;
-  const required = Array.isArray(schema.required)
-    ? schema.required.filter((key): key is string => typeof key === 'string')
+  const properties = schema['properties'];
+  const rawRequired = schema['required'];
+  const required = Array.isArray(rawRequired)
+    ? rawRequired.filter((key): key is string => typeof key === 'string')
     : [];
-  const keys =
-    required.length > 0 ? required : Object.keys(properties).slice(0, 1);
-  if (keys.length === 0) return { prompt: message };
 
-  const inputs: AgentInputs = {};
-  for (const key of keys) {
-    const property = properties[key];
-    if (
-      isRecord(property) &&
-      property.type !== undefined &&
-      property.type !== 'string'
-    ) {
-      throw new Error(
-        `Cannot map a text-only teammate task to required non-string input "${key}".`,
-      );
+  if (required.length > 0) {
+    const inputs: AgentInputs = {};
+    for (const key of required) {
+      if (!isStringCompatibleProperty(properties[key])) {
+        throw new Error(
+          `Cannot map a text-only teammate task to required non-string input "${key}".`,
+        );
+      }
+      inputs[key] = message;
     }
-    inputs[key] = message;
+    return inputs;
   }
-  return inputs;
+
+  const fallbackKey = Object.keys(properties).find((key) =>
+    isStringCompatibleProperty(properties[key]),
+  );
+  return fallbackKey ? { [fallbackKey]: message } : { prompt: message };
 }
 
 export const TEAM_TOOL_NAME = 'agent_team';
@@ -225,14 +237,48 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
 
       // A teammate reuses its own worktree across runs. Different teammates
       // never write into the main checkout or each other's working directory.
+      const projectRoot = await getProjectRootForWorktree(
+        this.config.getProjectRoot(),
+      );
       let workspacePath = member?.workspacePath;
+      let recreatedFromMissing = false;
+      if (workspacePath) {
+        const worktreesRoot = path.resolve(projectRoot, '.m31a', 'worktrees');
+        const resolvedWorkspace = path.resolve(workspacePath);
+        const relative = path.relative(worktreesRoot, resolvedWorkspace);
+        if (
+          !relative ||
+          relative.startsWith('..') ||
+          path.isAbsolute(relative)
+        ) {
+          throw new Error(
+            `Refusing to run teammate "${run.agentId}" outside project worktrees: ${workspacePath}`,
+          );
+        }
+        const isExistingDir = await fs
+          .stat(workspacePath)
+          .then((stat) => stat.isDirectory())
+          .catch(() => false);
+        if (!isExistingDir) {
+          workspacePath = undefined;
+          recreatedFromMissing = true;
+        } else if (!isM31aWorktree(workspacePath, projectRoot)) {
+          throw new Error(
+            `Refusing to run teammate "${run.agentId}" outside project worktrees: ${workspacePath}`,
+          );
+        }
+      }
       if (!workspacePath) {
         const worktreeService = await createWorktreeService(
           this.config.getProjectRoot(),
         );
-        const worktreeName = safeWorktreeName(
-          `${this.service?.getTeamId() ?? 'team'}-${run.agentId}`,
+        const baseName = safeWorktreeName(
+          this.service?.getTeamId() ?? 'team',
+          run.agentId,
         );
+        const worktreeName = recreatedFromMissing
+          ? `${baseName}-${createHash('sha256').update(`${Date.now()}-${Math.random()}`).digest('hex').slice(0, 6)}`
+          : baseName;
         const worktree = await worktreeService.setup(worktreeName);
         workspacePath = worktree.path;
         this.service?.setMemberWorkspace(run.agentId, workspacePath);
@@ -240,7 +286,7 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
       }
 
       const rolePrompt = member?.description?.trim();
-      const runDefinition: LocalAgentDefinition = rolePrompt
+      const runDefinition = rolePrompt
         ? {
             ...definition,
             promptConfig: {
@@ -330,8 +376,10 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
     messageBus: MessageBus,
   ): BaseToolInvocation<TeamToolParams, ToolResult> {
     if (params.action === 'spawn' && !this.customRunHandler) {
-      const agentName = params.agentName ?? 'generalist';
-      const definition = this.config.getAgentRegistry()?.getDefinition(agentName);
+      const agentName = params.agentName?.trim() || 'generalist';
+      const definition = this.config
+        .getAgentRegistry()
+        ?.getDefinition(agentName);
       if (!definition || definition.kind !== 'local') {
         throw new Error(
           `Agent "${agentName}" must be a registered local agent ` +
@@ -383,14 +431,15 @@ class TeamToolInvocation extends BaseToolInvocation<
         };
         break;
       case 'spawn': {
-        const agentName = p.agentName ?? 'generalist';
+        const requestedName = p.agentName?.trim();
+        const agentName = requestedName || 'generalist';
         const definition = this.getAgentDefinition(agentName);
         if (definition && definition.kind !== 'local') {
           throw new Error(
             `Agent "${agentName}" must be a local agent to join an isolated team.`,
           );
         }
-        if (p.agentName && !definition) {
+        if (requestedName && !definition) {
           throw new Error(`Local agent "${agentName}" is not registered.`);
         }
         output = team.spawnTeammate({

@@ -52,6 +52,8 @@ import { ResourceRegistry } from '../resources/resource-registry.js';
 import { DiscoveredMCPTool } from '../tools/mcp-tool.js';
 import { LSTool } from '../tools/ls.js';
 import {
+  AGENT_TEAM_TOOL_NAME,
+  AGENT_TOOL_NAME,
   COMPLETE_TASK_TOOL_NAME,
   LS_TOOL_NAME,
   READ_FILE_TOOL_NAME,
@@ -72,7 +74,10 @@ import {
   type FunctionDeclaration,
 } from '@m31a/genai';
 import type { Config } from '../config/config.js';
-import type { AgentLoopContext } from '../config/agent-loop-context.js';
+import {
+  MAX_SUBAGENT_DEPTH,
+  type AgentLoopContext,
+} from '../config/agent-loop-context.js';
 import type { M31aClient } from '../core/client.js';
 import type { SandboxManager } from '../services/sandboxManager.js';
 import type { MessageBus } from '../confirmation-bus/message-bus.js';
@@ -797,6 +802,68 @@ describe('LocalAgentExecutor', () => {
       expect(agentRegistry.getTool(LS_TOOL_NAME)).toBeDefined();
       // Subagent should be filtered out
       expect(agentRegistry.getTool(subAgentName)).toBeUndefined();
+    });
+
+    it('exposes invoke_agent only when opted in and below MAX_SUBAGENT_DEPTH, while always withholding agent_team', async () => {
+      const setAgentLoopContext = vi.fn();
+      const invokeAgentTool = new MockTool({
+        name: AGENT_TOOL_NAME,
+        kind: Kind.Agent,
+      }) as MockTool & {
+        setAgentLoopContext: (context: AgentLoopContext) => void;
+      };
+      invokeAgentTool.setAgentLoopContext = setAgentLoopContext;
+
+      const teamTool = new MockTool({
+        name: AGENT_TEAM_TOOL_NAME,
+        kind: Kind.Agent,
+      });
+
+      parentToolRegistry.registerTool(invokeAgentTool);
+      parentToolRegistry.registerTool(teamTool);
+
+      const optedIn = createTestDefinition([
+        LS_TOOL_NAME,
+        AGENT_TOOL_NAME,
+        AGENT_TEAM_TOOL_NAME,
+      ]);
+      optedIn.allowSubagents = true;
+
+      const level1Executor = await LocalAgentExecutor.create(
+        optedIn,
+        mockConfig,
+        onActivity,
+      );
+      const level1Registry = level1Executor['toolRegistry'];
+      expect(level1Registry.getTool(AGENT_TOOL_NAME)).toBeDefined();
+      expect(level1Registry.getTool(AGENT_TEAM_TOOL_NAME)).toBeUndefined();
+      expect(setAgentLoopContext).toHaveBeenCalledWith(
+        expect.objectContaining({ subagentDepth: 1 }),
+      );
+
+      const leafContext: AgentLoopContext = {
+        config: mockConfig,
+        promptId: 'level1-run',
+        parentSessionId: 'main-session',
+        toolRegistry: parentToolRegistry,
+        promptRegistry: mockConfig.getPromptRegistry(),
+        resourceRegistry: mockConfig.getResourceRegistry(),
+        messageBus: mockConfig.getMessageBus(),
+        m31aClient: mockConfig.getM31aClient(),
+        sandboxManager: mockConfig.sandboxManager,
+        subagentDepth: MAX_SUBAGENT_DEPTH - 1,
+      };
+      const level2Executor = await LocalAgentExecutor.create(
+        optedIn,
+        leafContext,
+        onActivity,
+      );
+      expect(
+        level2Executor['toolRegistry'].getTool(AGENT_TOOL_NAME),
+      ).toBeUndefined();
+      expect(
+        level2Executor['toolRegistry'].getTool(AGENT_TEAM_TOOL_NAME),
+      ).toBeUndefined();
     });
 
     it('should default to ALL tools (except subagents) when toolConfig is undefined', async () => {

@@ -148,6 +148,7 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
       config: this.context.config,
       promptId: this.agentId,
       parentSessionId: this.context.parentSessionId || this.context.promptId, // Always preserve the main agent session ID
+      subagentDepth: this.context.subagentDepth,
       m31aClient: this.context.m31aClient,
       sandboxManager: this.context.sandboxManager,
       toolRegistry: this.toolRegistry,
@@ -203,13 +204,15 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
 
     const registerToolInstance = (tool: AnyDeclarativeTool) => {
       if (tool.kind === Kind.Agent) {
-        // Only expose invoke_agent when the definition explicitly opts in.
+        const nextDepth = (context.subagentDepth ?? 0) + 1;
+        // Only expose invoke_agent when the definition explicitly opts in and
+        // the child can still legally invoke another subagent level.
         // Other agent-kind tools (including agent_team) remain unavailable to
         // children, and the global depth cap prevents unbounded delegation.
         if (
           tool.name !== AGENT_TOOL_NAME ||
           !definition.allowSubagents ||
-          (context.subagentDepth ?? 0) >= MAX_SUBAGENT_DEPTH
+          nextDepth >= MAX_SUBAGENT_DEPTH
         ) {
           return;
         }
@@ -228,7 +231,7 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
           messageBus: subagentMessageBus,
           m31aClient: context.m31aClient,
           sandboxManager: context.sandboxManager,
-          subagentDepth: (context.subagentDepth ?? 0) + 1,
+          subagentDepth: nextDepth,
         });
         agentToolRegistry.registerTool(clonedTool);
         return;
