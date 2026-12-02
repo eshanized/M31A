@@ -311,6 +311,7 @@ describe('fetch utils', () => {
       const redirectedHeaders = new Headers(redirectedOptions?.headers);
       expect(redirectedHeaders.has('authorization')).toBe(false);
       expect(redirectedHeaders.has('cookie')).toBe(false);
+      expect(redirectedHeaders.has('x-api-key')).toBe(false);
       expect(redirectedHeaders.get('x-request-id')).toBe('safe-to-forward');
     });
 
