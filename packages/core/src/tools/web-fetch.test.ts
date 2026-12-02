@@ -153,8 +153,8 @@ describe('parsePrompt', () => {
 
     expect(errors).toHaveLength(0);
     expect(validUrls).toHaveLength(2);
-    expect(validUrls[0]).toBe('https://example.com.');
-    expect(validUrls[1]).toBe('http://google.com/');
+    expect(validUrls[0]).toBe('https://example.com');
+    expect(validUrls[1]).toBe('http://google.com');
   });
 
   it('should accept URLs with trailing punctuation', () => {
@@ -163,7 +163,7 @@ describe('parsePrompt', () => {
 
     expect(errors).toHaveLength(0);
     expect(validUrls).toHaveLength(1);
-    expect(validUrls[0]).toBe('https://example.com/');
+    expect(validUrls[0]).toBe('https://example.com');
   });
 
   it.each([
