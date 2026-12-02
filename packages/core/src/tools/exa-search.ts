@@ -11,10 +11,6 @@ export interface ExaSearchResult {
   highlights: string[];
 }
 
-interface ExaSearchResponse {
-  results?: unknown;
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
@@ -119,19 +115,19 @@ export async function searchWithExa(
     );
   }
 
-  let payload: ExaSearchResponse;
+  let payload: unknown;
   try {
-    payload = JSON.parse(responseText) as ExaSearchResponse;
+    payload = JSON.parse(responseText);
   } catch (error) {
     throw new Error('Exa Search API returned invalid JSON.', { cause: error });
   }
 
-  if (!Array.isArray(payload.results)) {
+  if (!isRecord(payload) || !Array.isArray(payload['results'])) {
     throw new Error('Exa Search API response did not contain a results array.');
   }
 
   const results: ExaSearchResult[] = [];
-  for (const item of payload.results) {
+  for (const item of payload['results']) {
     if (!isRecord(item) || typeof item['url'] !== 'string') continue;
 
     let resultUrl: URL;
