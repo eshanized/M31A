@@ -133,7 +133,9 @@ function normalizeOwnedPaths(paths?: string[]): string[] | undefined {
   const normalized = paths.map((raw) => {
     const value = raw.trim().replace(/\\/g, '/');
     if (!value || value.startsWith('/') || /^[a-zA-Z]:/.test(value)) {
-      throw new Error(`Owned paths must be non-empty workspace-relative paths: "${raw}"`);
+      throw new Error(
+        `Owned paths must be non-empty workspace-relative paths: "${raw}"`,
+      );
     }
     const parts = value.split('/').filter((part) => part && part !== '.');
     if (parts.length === 0 || parts.includes('..')) {
@@ -838,7 +840,8 @@ export class TeamService {
         for (const claimed of task.ownedPaths ?? []) {
           if (pathsOverlap(requested, claimed)) {
             throw new Error(
-              `File ownership conflict: "${requested}" overlaps "${claimed}" owned by active task "${task.id}". Add a dependency or assign non-overlapping paths.`,
+              `File ownership conflict: "${requested}" overlaps "${claimed}" ` +
+                `owned by active task "${task.id}". Add a dependency or assign non-overlapping paths.`,
             );
           }
         }
