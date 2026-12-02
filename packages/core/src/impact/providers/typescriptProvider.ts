@@ -202,7 +202,15 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
     const unresolved: UnresolvedReference[] = [];
     const unsupportedSyntax: string[] = [];
 
-    for (const diagnostic of sourceFile.parseDiagnostics) {
+    // TypeScript exposes parser diagnostics at runtime, but omits this
+    // internal field from the public SourceFile declaration.
+    const parseDiagnostics = (
+      sourceFile as ts.SourceFile & {
+        parseDiagnostics: readonly ts.Diagnostic[];
+      }
+    ).parseDiagnostics;
+
+    for (const diagnostic of parseDiagnostics) {
       const startOffset = Math.max(
         0,
         Math.min(ctx.content.length, diagnostic.start ?? 0),
