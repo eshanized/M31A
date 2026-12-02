@@ -234,9 +234,7 @@ export function run(): number { return localAlias(); }
     indexer2.dispose();
   });
 
-  it(
-    'removes unreadable incremental files and reparses their dependents',
-    async () => {
+  it('removes unreadable files and reparses dependents', async () => {
     const aPath = path.join(repoDir, 'src/a.ts');
     const bPath = path.join(repoDir, 'src/b.ts');
     await fs.writeFile(aPath, 'export function greet() { return "hi"; }');
@@ -270,8 +268,7 @@ export function run(): number { return localAlias(); }
     ).toBe(true);
 
     indexer.dispose();
-    },
-  );
+  });
 
   it('invalidates cached resolution when tsconfig.json changes and supports multi-root workspaces', async () => {
     await fs.writeFile(
