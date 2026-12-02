@@ -8,7 +8,12 @@ import {
 } from '../../tools/tools.js';
 import type { MessageBus } from '../../confirmation-bus/message-bus.js';
 import type { Config } from '../../config/config.js';
+import { runWithScopedTargetDir, runWithScopedWorkspaceContext } from '../../config/scoped-config.js';
+import { createWorktreeService } from '../../services/worktreeService.js';
+import { WorkspaceContext } from '../../utils/workspaceContext.js';
+import { isRecord } from '../../utils/markdownUtils.js';
 import { LocalAgentExecutor } from '../local-executor.js';
+import type { AgentDefinition, AgentInputs, LocalAgentDefinition } from '../types.js';
 import { TeamService } from './service.js';
 import type { MissionLogKind, TeamRunHandler } from './types.js';
 
@@ -22,6 +27,39 @@ const MISSION_LOG_KINDS: readonly MissionLogKind[] = [
 
 function asMissionLogKind(value: string | undefined): MissionLogKind {
   return MISSION_LOG_KINDS.find((kind) => kind === value) ?? 'info';
+}
+
+function safeWorktreeName(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60) || 'teammate';
+}
+
+/** Map a task string into the required string fields of an agent's input schema. */
+export function mapTeamAgentInputs(schema: unknown, message: string): AgentInputs {
+  if (!isRecord(schema) || !isRecord(schema.properties)) {
+    return { prompt: message };
+  }
+  const properties = schema.properties;
+  const required = Array.isArray(schema.required)
+    ? schema.required.filter((key): key is string => typeof key === 'string')
+    : [];
+  const keys = required.length > 0 ? required : Object.keys(properties).slice(0, 1);
+  if (keys.length === 0) return { prompt: message };
+
+  const inputs: AgentInputs = {};
+  for (const key of keys) {
+    const property = properties[key];
+    if (isRecord(property) && property.type !== undefined && property.type !== 'string') {
+      throw new Error(
+        `Cannot map a text-only teammate task to required non-string input "${key}".`,
+      );
+    }
+    inputs[key] = message;
+  }
+  return inputs;
 }
 
 export const TEAM_TOOL_NAME = 'agent_team';
@@ -44,6 +82,7 @@ export interface TeamToolParams {
     | 'load';
   teamName?: string;
   agentId?: string;
+  agentName?: string;
   description?: string;
   title?: string;
   taskDescription?: string;
@@ -51,6 +90,7 @@ export interface TeamToolParams {
   runId?: string;
   priority?: number;
   dependsOn?: string[];
+  ownedPaths?: string[];
   summary?: string;
   to?: string;
   subject?: string;
@@ -73,7 +113,7 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
     super(
       TeamTool.Name,
       TEAM_TOOL_DISPLAY_NAME,
-      'Coordinate a durable team of agents with a task board, mailbox, and bounded run execution. Actions: status, spawn, task_add, task_claim, task_complete, message_send, mailbox_read, mission_log, run_start, run_await, runs_list, save, load.',
+      'Coordinate a durable team of specialized agents. Each teammate runs in its own Git worktree; tasks should declare ownedPaths so overlapping file ownership is rejected. Actions: status, spawn, task_add, task_claim, task_complete, message_send, mailbox_read, mission_log, run_start, run_await, runs_list, save, load.',
       Kind.Agent,
       {
         type: 'object',
@@ -102,6 +142,10 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
             description: 'Team name for create/load.',
           },
           agentId: { type: 'string', description: 'Teammate id.' },
+          agentName: {
+            type: 'string',
+            description: 'Registered local agent definition to execute this teammate (defaults to generalist).',
+          },
           description: {
             type: 'string',
             description: 'Teammate role description.',
@@ -115,6 +159,11 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
             description: 'Run priority (higher runs first).',
           },
           dependsOn: { type: 'array', items: { type: 'string' } },
+          ownedPaths: {
+            type: 'array',
+            items: { type: 'string' },
+            description: 'Workspace-relative files/directories exclusively owned by this task; overlapping active ownership is rejected.',
+          },
           summary: { type: 'string', description: 'Completion summary.' },
           to: { type: 'string', description: 'Mailbox recipient.' },
           subject: { type: 'string', description: 'Message subject.' },
@@ -134,24 +183,62 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
   private createDefaultRunHandler(): TeamRunHandler {
     return async (run) => {
       const registry = this.config.getAgentRegistry?.();
-      const direct = registry?.getDefinition(run.agentId);
-      const fallback = registry?.getDefinition('generalist');
-      const def =
-        direct?.kind === 'local'
-          ? direct
-          : fallback?.kind === 'local'
-            ? fallback
-            : undefined;
-      if (!def) {
-        return `Completed teammate run for ${run.agentId}: ${run.message}`;
+      const member = this.service?.getMember(run.agentId);
+      const selectedAgentName = member?.agentName ?? 'generalist';
+      const definition = registry?.getDefinition(selectedAgentName);
+      if (!definition || definition.kind !== 'local') {
+        throw new Error(
+          `Teammate "${run.agentId}" requires a registered local agent definition; "${selectedAgentName}" is unavailable or remote.`,
+        );
       }
-      const executor = await LocalAgentExecutor.create(def, this.config);
+
+      // A teammate reuses its own worktree across runs. Different teammates
+      // never write into the main checkout or each other's working directory.
+      let workspacePath = member?.workspacePath;
+      if (!workspacePath) {
+        const worktreeService = await createWorktreeService(
+          this.config.getProjectRoot(),
+        );
+        const worktreeName = safeWorktreeName(
+          `${this.service?.getTeamName() ?? 'team'}-${run.agentId}`,
+        );
+        const worktree = await worktreeService.setup(worktreeName);
+        workspacePath = worktree.path;
+        this.service?.setMemberWorkspace(run.agentId, workspacePath);
+      }
+
+      const rolePrompt = member?.description?.trim();
+      const runDefinition: LocalAgentDefinition = rolePrompt
+        ? {
+            ...definition,
+            promptConfig: {
+              ...definition.promptConfig,
+              systemPrompt: [
+                definition.promptConfig.systemPrompt,
+                '## Teammate role and task constraints',
+                rolePrompt,
+              ]
+                .filter(Boolean)
+                .join('\\n\\n'),
+            },
+          }
+        : definition;
+
+      const workspaceContext = new WorkspaceContext(workspacePath);
       const controller = new AbortController();
-      const output = await executor.run(
-        { request: run.message, query: run.message },
-        controller.signal,
+      const output = await runWithScopedTargetDir(workspacePath, () =>
+        runWithScopedWorkspaceContext(workspaceContext, async () => {
+          const executor = await LocalAgentExecutor.create(
+            runDefinition,
+            this.config,
+          );
+          return executor.run(
+            mapTeamAgentInputs(definition.inputConfig.inputSchema, run.message),
+            controller.signal,
+          );
+        }),
       );
-      return output.result;
+      return `${output.result}\\n\\nIsolated worktree: ${workspacePath}`;
     };
   }
 
@@ -210,7 +297,12 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
     params: TeamToolParams,
     messageBus: MessageBus,
   ): BaseToolInvocation<TeamToolParams, ToolResult> {
-    return new TeamToolInvocation(params, messageBus, this.getService(params));
+    return new TeamToolInvocation(
+      params,
+      messageBus,
+      this.getService(params),
+      (name) => this.config.getAgentRegistry()?.getDefinition(name),
+    );
   }
 }
 
@@ -222,6 +314,7 @@ class TeamToolInvocation extends BaseToolInvocation<
     params: TeamToolParams,
     messageBus: MessageBus,
     private readonly team: TeamService,
+    private readonly getAgentDefinition: (name: string) => AgentDefinition | undefined,
   ) {
     super(params, messageBus);
   }
@@ -244,11 +337,19 @@ class TeamToolInvocation extends BaseToolInvocation<
           runs: team.listRuns(),
         };
         break;
-      case 'spawn':
+      case 'spawn': {
+        const agentName = p.agentName ?? 'generalist';
+        const definition = this.getAgentDefinition(agentName);
+        if (definition.kind !== 'local') {
+          throw new Error(`Agent "${agentName}" must be a local agent to join an isolated team.`);
+        }
         output = team.spawnTeammate({
           id: p.agentId!,
           description: p.description,
+          agentName,
         });
+        break;
+      }
         break;
       case 'task_add':
         output = team.addTask({
@@ -257,6 +358,7 @@ class TeamToolInvocation extends BaseToolInvocation<
           createdBy: team.getLeadId(),
           assignee: p.agentId,
           dependsOn: p.dependsOn,
+          ownedPaths: p.ownedPaths,
         });
         break;
       case 'task_claim':
