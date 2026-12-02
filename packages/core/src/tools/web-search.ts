@@ -69,7 +69,7 @@ class WebSearchToolInvocation extends BaseToolInvocation<
     abortSignal: signal,
   }: ExecuteOptions): Promise<WebSearchToolResult> {
     try {
-      const results = await searchWithExa(this.params.query, signal);
+      const results = await searchWithExa(this.params.query.trim(), signal);
 
       if (results.length === 0) {
         return {
