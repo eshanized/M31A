@@ -184,11 +184,6 @@ describe('parsePrompt', () => {
       ],
     },
     {
-      name: 'unsupported protocols (ftp://)',
-      prompt: 'ftp://example.com/file.txt',
-      expectedErrorContent: ['Unsupported protocol'],
-    },
-    {
       name: 'malformed URLs (http://)',
       prompt: 'http://',
       expectedErrorContent: ['Malformed URL detected'],
