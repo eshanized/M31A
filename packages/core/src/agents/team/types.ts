@@ -166,4 +166,5 @@ export type TeamEvent =
  */
 export type TeamRunHandler = (
   run: TeamRunRecord,
+  signal: AbortSignal,
 ) => Promise<string | void> | string | void;

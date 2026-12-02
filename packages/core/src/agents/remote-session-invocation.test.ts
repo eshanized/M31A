@@ -208,6 +208,7 @@ describe('RemoteSessionInvocation', () => {
 
     it('should pass initial state from static map to session', async () => {
       const priorState = { contextId: 'ctx-42', taskId: 'task-42' };
+      const signal = new AbortController().signal;
 
       // Seed the static map before constructing the invocation
       (
@@ -225,7 +226,7 @@ describe('RemoteSessionInvocation', () => {
         mockMessageBus,
       );
       await invocation.execute({
-        abortSignal: new AbortController().signal,
+        abortSignal: signal,
       });
 
       // Verify the session constructor received the prior state
@@ -234,6 +235,7 @@ describe('RemoteSessionInvocation', () => {
         mockContext,
         mockMessageBus,
         priorState,
+        signal,
       );
     });
 
@@ -656,5 +658,32 @@ describe('RemoteSessionInvocation', () => {
         stateOnError,
       );
     });
+  });
+
+  it('cancels a signal that was already aborted before execution starts', async () => {
+    const { mockSession } = setupMockSession();
+    const controller = new AbortController();
+    controller.abort();
+    const invocation = new RemoteSessionInvocation(
+      mockDefinition,
+      mockContext,
+      { query: 'do not start' },
+      mockMessageBus,
+    );
+
+    const result = await invocation.execute({
+      abortSignal: controller.signal,
+      updateOutput: vi.fn(),
+    });
+
+    expect(mockSession.abort).toHaveBeenCalled();
+    expect(result.returnDisplay).toMatchObject({ state: 'cancelled' });
+    expect(RemoteSubagentSession).toHaveBeenCalledWith(
+      mockDefinition,
+      mockContext,
+      mockMessageBus,
+      undefined,
+      controller.signal,
+    );
   });
 });
