@@ -779,7 +779,10 @@ export class ImpactAnalysisEngine {
       (f) => f.distance > 1,
     );
     const directlyAffectedFiles = allDirectlyAffectedFiles.slice(0, maxResults);
-    const indirectlyAffectedFiles = allIndirectlyAffectedFiles.slice(0, maxResults);
+    const indirectlyAffectedFiles = allIndirectlyAffectedFiles.slice(
+      0,
+      maxResults,
+    );
     const affectedModules = Array.from(affectedModulesMap.values())
       .sort((a, b) => a.distance - b.distance || a.name.localeCompare(b.name))
       .slice(0, maxResults);
