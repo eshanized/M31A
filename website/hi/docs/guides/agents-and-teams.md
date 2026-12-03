@@ -1,0 +1,71 @@
+---
+title: Agents और teams
+description: Specialist subagents उपयोग करें, delegation सीमाएं कॉन्फ़िगर करें और experimental multi-agent teams समन्वित करें।
+---
+
+M31A काम को specialized agents को delegate कर सकता है। Subagent सीमित task करके परिणाम caller को लौटाता है। Experimental agent teams parallel काम के लिए durable task coordination और अलग Git worktrees जोड़ती हैं। सामान्य delegation agent availability और permissions पर निर्भर है; durable teams के लिए अतिरिक्त experimental setting चाहिए।
+
+## Agents प्रबंधित करें
+
+Agent support `experimental.enableAgents` से नियंत्रित है (default enabled)। Interactive session में:
+
+```text
+/agents list
+/agents enable <agent-name>
+/agents disable <agent-name>
+```
+
+`/agents list` वर्तमान session की registered agent definitions दिखाता है। Registered name से agent enable/disable करें। Disabled या unregistered name invoke नहीं हो सकता। M31A में experimental `browser_agent` भी है; [Browser Agent guide](./browser-agent.md) देखें।
+
+## Delegation boundaries
+
+Main agent `invoke_agent` से focused investigation या implementation delegate करता है। Runtime में `delegate_to_agent` भी उपलब्ध है।
+
+Custom agent के YAML frontmatter में `allow_subagents: true` देने पर nested delegation सक्षम होती है; custom agents में default रूप से बंद है। Built-in `generalist` इसी safety boundary के भीतर इसे enable करता है। Nested invocation अधिकतम दो subagent levels तक सीमित है। Child agents को agent-team tool नहीं मिलता। वे केवल अनुमत tools उपयोग कर सकते हैं और workspace boundaries लागू रहती हैं।
+
+उदाहरण:
+
+```yaml
+---
+name: test-investigator
+description: Investigates a failing test
+allow_subagents: true
+tools:
+  - list_directory
+  - read_file
+  - grep_search
+  - invoke_agent
+---
+```
+
+Delegated task छोटा और स्पष्ट रखें। Expected output, relevant files और edit permission बताएं। Integration से पहले changes और evidence review करें।
+
+## Durable teams सक्षम करें
+
+Durable teams experimental हैं और default रूप से बंद हैं। `experimental.agentTeams` enable करके M31A restart करें:
+
+```json
+{
+  "experimental": {
+    "enableAgents": true,
+    "agentTeams": true
+  }
+}
+```
+
+`agent_team` tool registered local agents, teammates, tasks, messages, file ownership और runs समन्वित करता है। Dependency पूरी होने तक teammate task claim नहीं कर सकता। हर teammate अलग Git worktree में चलता है; workspace Git repository होना चाहिए। Workspace-relative file ownership को `ownedPaths` में बताएं; overlapping active ownership अस्वीकार होती है।
+
+## Concurrency और recovery
+
+Default team concurrency दो active runs है। एक teammate के runs क्रम से चलते हैं; अलग teammates parallel चल सकते हैं। Team state mutations और settled runs के बाद सुरक्षित रहती है और explicit save/load सपोर्ट करती है। Restart के बाद interrupted runs recover करके queue किए जा सकते हैं; इसका अर्थ task पूरा होना नहीं है।
+
+## अच्छे तरीके
+
+- Independent subsystem या file ownership के आधार पर investigations बांटें।
+- एक परिणाम दूसरे से पहले चाहिए तो dependency जोड़ें।
+- हर task का सीमित लक्ष्य और completion condition रखें।
+- Write scopes overlap न करें; supported होने पर `ownedPaths` दें।
+- Changed files, test results और शेष जोखिमों की report लें।
+- Integrated changes review करें और repository verification चलाएं।
+
+संबंधित: [Built-in tools](./tools.md), [Git worktrees](./worktrees.md), [Sandboxing](./sandboxing.md), [Browser Agent](./browser-agent.md)।
