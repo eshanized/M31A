@@ -83,14 +83,14 @@ describe('CommandPaletteDialog', () => {
       );
 
     await act(async () => {
-      stdin.write('mdl');
+      stdin.write('modl');
     });
     await waitUntilReady();
 
-    // Move left before the final character and insert the missing "o".
+    // Move left before the final character and insert the missing "e".
     await act(async () => {
       stdin.write('\u001b[D');
-      stdin.write('o');
+      stdin.write('e');
     });
     await waitUntilReady();
 

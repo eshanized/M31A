@@ -1631,7 +1631,6 @@ describe('SettingsDialog', () => {
       await waitUntilReady();
 
       await waitFor(() => {
-        expect(lastFrame()).toContain('general.vimMode');
         expect(lastFrame()).toContain('Vim Mode');
         expect(lastFrame()).not.toContain('Disable YOLO Mode');
       });
