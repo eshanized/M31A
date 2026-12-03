@@ -82,7 +82,7 @@ Output too large. Full output available at: ${outputFilePath}
           {
             id: 'msg_2',
             timestamp: new Date().toISOString(),
-            type: 'gemini',
+            type: 'm31a',
             model: 'nvidia/nemotron-3-ultra-550b-a55b',
             toolCalls: [
               {
@@ -219,7 +219,7 @@ Output too large. Full output available at: ${outputFilePath}
           {
             id: 'msg_2',
             timestamp: new Date().toISOString(),
-            type: 'gemini',
+            type: 'm31a',
             model: 'nvidia/nemotron-3-ultra-550b-a55b',
             toolCalls: [
               {

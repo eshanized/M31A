@@ -8,7 +8,7 @@ evalTest('USUALLY_PASSES', {
   prompt:
     'Create an all-day event for 2026-05-20 titled "Company Retreat". Do not use a specific time.',
   setup: async (rig) => {
-    rig.addTestMcpServer('workspace-server', 'google-workspace');
+    rig.addTestMcpServer('workspace-server', 'workspace');
   },
   assert: async (rig) => {
     const toolLogs = rig.readToolLogs();

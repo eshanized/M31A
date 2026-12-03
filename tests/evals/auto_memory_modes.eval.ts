@@ -236,7 +236,7 @@ function autoMemoryEval(name: string, fn: () => Promise<void>): void {
 
 async function createFixture(): Promise<Fixture> {
   const rootDir = await fs.mkdtemp(
-    path.join(os.tmpdir(), 'gemini-auto-memory-eval-'),
+    path.join(os.tmpdir(), 'm31a-auto-memory-eval-'),
   );
   const homeDir = path.join(rootDir, 'home');
   const targetDir = path.join(rootDir, 'workspace');
@@ -294,7 +294,7 @@ async function seedSession(
   const messages = Array.from({ length: 20 }, (_, index) => ({
     id: `m${index + 1}`,
     timestamp: oldTimestamp,
-    type: index % 2 === 0 ? 'user' : 'gemini',
+    type: index % 2 === 0 ? 'user' : 'm31a',
     content: [
       {
         text:

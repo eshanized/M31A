@@ -233,7 +233,7 @@ describe('Plan Mode', () => {
     await rig.setup('should-switch-to-flash', {
       settings: {
         model: {
-          name: 'auto-gemini-2.5',
+          name: 'auto-m31a-2.5',
         },
         experimental: { plan: true },
         tools: {

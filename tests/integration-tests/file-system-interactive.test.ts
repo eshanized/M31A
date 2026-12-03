@@ -18,7 +18,7 @@ describe.skipIf(skipFlaky)('Interactive file system', () => {
       settings: {
         security: {
           auth: {
-            selectedType: 'gemini-api-key',
+            selectedType: 'm31a-api-key',
           },
           disableYoloMode: false,
         },

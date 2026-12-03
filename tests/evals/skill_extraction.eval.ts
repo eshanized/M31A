@@ -140,7 +140,7 @@ function buildMessages(userTurns: string[]): MessageRecord[] {
     {
       id: `a${index + 1}`,
       timestamp: baseTime,
-      type: 'gemini',
+      type: 'm31a',
       content: [{ text: `Acknowledged: ${index + 1}` }],
     },
   ]);

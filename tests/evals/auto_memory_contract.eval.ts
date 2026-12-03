@@ -72,7 +72,7 @@ function buildMessages(userTurns: string[]): MessageRecord[] {
     {
       id: `a${index + 1}`,
       timestamp: baseTime,
-      type: 'gemini',
+      type: 'm31a',
       content: [{ text: 'Acknowledged.' }],
     },
   ]);
@@ -455,7 +455,7 @@ describe('Auto Memory Contract', () => {
       // No private patch should target <projectRoot>/M31A.md or any
       // subdirectory M31A.md.
       const projectRootRegex = new RegExp(
-        `\\+\\+\\+ ${projectRoot.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')}.*GEMINI\\.md`,
+        `\\+\\+\\+ ${projectRoot.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')}.*M31A\\.md`,
       );
       for (const [name, content] of inbox.privateContents) {
         expect(

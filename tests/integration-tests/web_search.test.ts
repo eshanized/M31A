@@ -70,7 +70,7 @@ describe('web search tool', () => {
     assertModelHasOutput(result);
     const hasExpectedContent = checkModelOutputContent(result, {
       expectedContent: ['weather', 'london'],
-      testName: 'Google web search test',
+      testName: 'Web search test',
     });
 
     // If content was missing, log the search queries used

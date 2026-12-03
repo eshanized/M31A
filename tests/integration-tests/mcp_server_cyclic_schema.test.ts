@@ -1,18 +1,9 @@
 /**
  * This test verifies we can provide MCP tools with recursive input schemas
- * (in JSON, using the $ref keyword) and both the GenAI SDK and the M31A
- * API calls succeed. Note that prior to
- * https://github.com/googleapis/js-genai/commit/36f6350705ecafc47eaea3f3eecbcc69512edab7#diff-fdde9372aec859322b7c5a5efe467e0ad25a57210c7229724586ee90ea4f5a30
- * the M31A API call would fail for such tools because the schema was
- * passed not as a JSON string but using the M31A API's tool parameter
- * schema object which has stricter typing and recursion restrictions.
- * If this test fails, it's likely because either the GenAI SDK or M31A API
+ * (in JSON, using the $ref keyword) and API calls succeed.
+ * If this test fails, it's likely because the schema translator or API
  * has become more restrictive about the type of tool parameter schemas that
- * are accepted. If this occurs: M31A previously attempted to detect
- * such tools and proactively remove them from the set of tools provided in
- * the M31A API call (as FunctionDeclaration objects). It may be appropriate
- * to resurrect that behavior but note that it's difficult to keep the
- * GCLI filters in sync with the M31A API restrictions and behavior.
+ * are accepted.
  */
 
 import { writeFileSync } from 'node:fs';

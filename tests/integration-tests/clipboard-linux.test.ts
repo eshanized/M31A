@@ -18,7 +18,7 @@ describe('Linux Clipboard Integration', () => {
     // Create a dummy image file for testing
     dummyImagePath = path.join(
       os.tmpdir(),
-      `gemini-test-clipboard-${Date.now()}.png`,
+      `m31a-test-clipboard-${Date.now()}.png`,
     );
     fs.writeFileSync(dummyImagePath, Buffer.from(DUMMY_PNG_BASE64, 'base64'));
   });
@@ -98,7 +98,7 @@ describe('Linux Clipboard Integration', () => {
       // Expect the CLI to have processed the image and echoed back the path (or the prompt containing it)
       // The output usually contains the user's input echoed back + model response.
       // The pasted image path should look like @.../clipboard-....png
-      expect(result).toMatch(/@\/.*\.geminipboard\/clipboard-.*\.png/);
+      expect(result).toMatch(/@\/.*\.m31apboard\/clipboard-.*\.png/);
     },
   );
 });

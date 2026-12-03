@@ -100,7 +100,7 @@ describe('JSON output', () => {
     expect(payload.error.type).toBe('Error');
     expect(payload.error.code).toBe(ExitCodes.FATAL_AUTHENTICATION_ERROR);
     expect(payload.error.message).toContain(
-      "enforced authentication type is 'gemini-api-key'",
+      "enforced authentication type is 'm31a-api-key'",
     );
     expect(payload.error.message).toContain("current type is 'oauth-personal'");
     expect(payload).toHaveProperty('session_id');

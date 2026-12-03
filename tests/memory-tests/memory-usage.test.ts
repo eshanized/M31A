@@ -416,16 +416,16 @@ async function generateSharedLargeChatData(tempDir: string) {
       // Start of a new turn
       activeResponsesStream.write(JSON.stringify(complexityResponse) + '\n');
 
-      // Find all subsequent gemini messages until the next user message
+      // Find all subsequent m31a messages until the next user message
       let j = i + 1;
-      while (j < messages.length && messages[j].type === 'gemini') {
-        const geminiMsg = messages[j];
+      while (j < messages.length && messages[j].type === 'm31a') {
+        const m31aMsg = messages[j];
         const parts = [];
-        if (geminiMsg.content) {
-          parts.push({ text: geminiMsg.content });
+        if (m31aMsg.content) {
+          parts.push({ text: m31aMsg.content });
         }
-        if (geminiMsg.toolCalls) {
-          for (const tc of geminiMsg.toolCalls) {
+        if (m31aMsg.toolCalls) {
+          for (const tc of m31aMsg.toolCalls) {
             parts.push({
               functionCall: {
                 name: tc.name,
@@ -461,7 +461,7 @@ async function generateSharedLargeChatData(tempDir: string) {
       }
       // End of turn
       activeResponsesStream.write(JSON.stringify(summaryResponse) + '\n');
-      // Skip the gemini messages we just processed
+      // Skip the m31a messages we just processed
       i = j - 1;
     }
   }

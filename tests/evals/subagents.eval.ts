@@ -275,7 +275,7 @@ describe('subagent eval test cases', () => {
     name: 'should select the correct subagent from a pool of 10 different agents with MCP tools present',
     prompt: 'Please add a new SQL table migration for a user profile.',
     setup: async (rig) => {
-      rig.addTestMcpServer('workspace-server', 'google-workspace');
+      rig.addTestMcpServer('workspace-server', 'workspace');
     },
     files: {
       ...TEST_AGENTS.DOCS_AGENT.asFile(),

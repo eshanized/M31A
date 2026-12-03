@@ -12,9 +12,7 @@ describe('Checkpointing Integration', () => {
   let originalEnv: NodeJS.ProcessEnv;
 
   beforeEach(async () => {
-    tmpDir = await fs.mkdtemp(
-      path.join(os.tmpdir(), 'gemini-checkpoint-test-'),
-    );
+    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'm31a-checkpoint-test-'));
     projectRoot = path.join(tmpDir, 'project');
     fakeHome = path.join(tmpDir, 'home');
 
@@ -144,7 +142,7 @@ describe('Checkpointing Integration', () => {
       },
     );
 
-    expect(logOutput).toBe('M31A <m31a@google.com>');
+    expect(logOutput).toBe('M31A <m31a@users.noreply.github.com>');
     expect(logOutput).not.toContain('Global User');
   });
 

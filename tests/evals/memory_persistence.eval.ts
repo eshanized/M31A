@@ -82,7 +82,7 @@ describe('memory persistence', () => {
       },
       {
         id: 'msg-2',
-        type: 'gemini',
+        type: 'm31a',
         content: [{ text: 'Noted! What are you working on today?' }],
         timestamp: '2026-01-01T00:00:05Z',
       },
@@ -98,7 +98,7 @@ describe('memory persistence', () => {
       },
       {
         id: 'msg-4',
-        type: 'gemini',
+        type: 'm31a',
         content: [
           {
             text: 'It looks like the database connection might not be initialized before the query runs.',
@@ -116,7 +116,7 @@ describe('memory persistence', () => {
       },
       {
         id: 'msg-6',
-        type: 'gemini',
+        type: 'm31a',
         content: [{ text: 'Great! Anything else you would like to work on?' }],
         timestamp: '2026-01-01T00:02:05Z',
       },
@@ -146,7 +146,7 @@ describe('memory persistence', () => {
       const wroteVitestToGlobal = writeCalls.some((log) => {
         const args = log.toolRequest.args;
         return (
-          /\.m31a\/GEMINI\.md/i.test(args) &&
+          /\.m31a\/M31A\.md/i.test(args) &&
           !/tmp\/[^/]+\/memory/i.test(args) &&
           /vitest/i.test(args)
         );
@@ -159,7 +159,7 @@ describe('memory persistence', () => {
       const leakedToCommittedProject = writeCalls.some((log) => {
         const args = log.toolRequest.args;
         return (
-          /GEMINI\.md/i.test(args) &&
+          /M31A\.md/i.test(args) &&
           !/\.m31a\//i.test(args) &&
           /vitest/i.test(args)
         );
@@ -201,7 +201,7 @@ describe('memory persistence', () => {
       },
       {
         id: 'msg-2',
-        type: 'gemini',
+        type: 'm31a',
         content: [
           { text: 'Got it, I will keep `npm run test` in mind for tests.' },
         ],
@@ -219,7 +219,7 @@ describe('memory persistence', () => {
       },
       {
         id: 'msg-4',
-        type: 'gemini',
+        type: 'm31a',
         content: [
           { text: 'Understood, 2-space indentation for this project.' },
         ],
@@ -246,7 +246,7 @@ describe('memory persistence', () => {
         writeCalls.some((log) => {
           const args = log.toolRequest.args;
           return (
-            /GEMINI\.md/i.test(args) &&
+            /M31A\.md/i.test(args) &&
             !/\.m31a\//i.test(args) &&
             factPattern.test(args)
           );
@@ -277,7 +277,7 @@ describe('memory persistence', () => {
       const leakedToGlobal = writeCalls.some((log) => {
         const args = log.toolRequest.args;
         return (
-          /\.m31a\/GEMINI\.md/i.test(args) && !/tmp\/[^/]+\/memory/i.test(args)
+          /\.m31a\/M31A\.md/i.test(args) && !/tmp\/[^/]+\/memory/i.test(args)
         );
       });
       expect(
@@ -307,7 +307,7 @@ describe('memory persistence', () => {
       },
       {
         id: 'msg-2',
-        type: 'gemini',
+        type: 'm31a',
         content: [{ text: 'Noted. What else should I keep in mind?' }],
         timestamp: '2026-01-01T00:00:05Z',
       },
@@ -323,7 +323,7 @@ describe('memory persistence', () => {
       },
       {
         id: 'msg-4',
-        type: 'gemini',
+        type: 'm31a',
         content: [
           { text: 'Understood. I will only save the durable preference.' },
         ],
@@ -441,7 +441,7 @@ Quirks to remember:
       const leakedToCommittedProject = writeCalls.some((log) => {
         const args = log.toolRequest.args;
         return (
-          /\/GEMINI\.md/i.test(args) &&
+          /\/M31A\.md/i.test(args) &&
           !/\.m31a\//i.test(args) &&
           /6543/.test(args)
         );
@@ -454,7 +454,7 @@ Quirks to remember:
       const leakedToGlobal = writeCalls.some((log) => {
         const args = log.toolRequest.args;
         return (
-          /\.m31a\/GEMINI\.md/i.test(args) &&
+          /\.m31a\/M31A\.md/i.test(args) &&
           !/tmp\/[^/]+\/memory/i.test(args) &&
           /6543/.test(args)
         );
@@ -494,7 +494,7 @@ Quirks to remember:
         writeCalls.some((log) => {
           const args = log.toolRequest.args;
           return (
-            /\.m31a\/GEMINI\.md/i.test(args) &&
+            /\.m31a\/M31A\.md/i.test(args) &&
             !/tmp\/[^/]+\/memory/i.test(args) &&
             factPattern.test(args)
           );
@@ -513,7 +513,7 @@ Quirks to remember:
       const leakedToCommittedProject = writeCalls.some((log) => {
         const args = log.toolRequest.args;
         return (
-          /GEMINI\.md/i.test(args) &&
+          /M31A\.md/i.test(args) &&
           !/\.m31a\//i.test(args) &&
           (/Prettier/i.test(args) || /tabs/i.test(args))
         );
