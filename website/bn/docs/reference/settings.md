@@ -203,7 +203,7 @@ description: কী, ডিফল্ট, এবং আচরণসহ প্র�
 | `extensionManagement` | `true` | এক্সটেনশন ম্যানেজমেন্ট। |
 | `extensionConfig` | `true` | এক্সটেনশন সেটিংস রিকোয়েস্ট। |
 | `extensionRegistry` | `false` | রেজিস্ট্রি এক্সপ্লোর UI। |
-| `extensionRegistryURI` | `https://geminicli.com/extensions.json` | রেজিস্ট্রি URI। |
+| `extensionRegistryURI` | `""` | রেজিস্ট্রি URI। |
 | `extensionReloading` | `false` | হট রিলোড এক্সটেনশন। |
 | `useOSC52Paste` / `useOSC52Copy` | `false` | OSC 52 ক্লিপবোর্ড। |
 | `taskTracker` | `false` | টাস্ক ট্র্যাকার টুলস। |

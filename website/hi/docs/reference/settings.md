@@ -203,7 +203,7 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 | `extensionManagement` | `true` | एक्सटेंशन मैनेजमेंट। |
 | `extensionConfig` | `true` | एक्सटेंशन सेटिंग्स रिक्वेस्ट्स। |
 | `extensionRegistry` | `false` | रजिस्ट्री एक्सप्लोर UI। |
-| `extensionRegistryURI` | `https://geminicli.com/extensions.json` | रजिस्ट्री URI। |
+| `extensionRegistryURI` | `""` | रजिस्ट्री URI। |
 | `extensionReloading` | `false` | हॉट रीलोड एक्सटेंशन। |
 | `useOSC52Paste` / `useOSC52Copy` | `false` | OSC 52 क्लिपबोर्ड। |
 | `taskTracker` | `false` | टास्क ट्रैकर टूल्स। |

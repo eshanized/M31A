@@ -49,9 +49,9 @@ may contain `workflowSummary`, `toolSequence`, `touchedPaths`, and
 | `timestamp` | ISO timestamp. |
 | `content` | Structured content parts. |
 | `displayContent` | Optional presentation form. |
-| `type` | `user`, `info`, `error`, `warning`, or `gemini`. |
+| `type` | `user`, `info`, `error`, `warning`, or `m31a`. |
 
-A `gemini` message may add `toolCalls`, `thoughts`, `tokens`, and `model`.
+A `m31a` message may add `toolCalls`, `thoughts`, `tokens`, and `model`.
 `tokens` has `input`, `output`, `cached`, `total`, and optional `thoughts` and
 `tool` counts.
 

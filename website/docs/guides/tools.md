@@ -39,7 +39,7 @@ Shell behavior is configurable through `tools.shell`:
 
 | Tool name | Purpose |
 | --- | --- |
-| `google_web_search` | Web search. |
+| `web_search` | Web search. |
 | `web_fetch` | Fetch and summarize a URL. |
 | `session_search` | Search prior local sessions. |
 | `get_internal_docs` | Read M31A's own bundled documentation when a docs root is available. |
@@ -47,8 +47,7 @@ Shell behavior is configurable through `tools.shell`:
 `get_internal_docs` locates a documentation root by looking for
 `docs/sidebar.json` and serves Markdown files to the agent.
 
-`google_web_search` retains its historical tool name for compatibility,
-but the implementation uses the provider-neutral search interface with Exa as
+`web_search` uses the provider-neutral search interface with Exa as
 the default adapter. Set `EXA_API_KEY` to enable web search. If it is absent,
 only web search is unavailable; direct `web_fetch` continues to work without
 an Exa key. M31A does not silently fall back to an anonymous public search
@@ -72,7 +71,7 @@ responses are rendered through Lightpanda and failures surface an actionable
 error (non-HTML responses always stay on HTTP). Lightpanda runs as an isolated
 external process with `--block-private-networks`, `--obey-robots`, bounded
 output and timeouts, telemetry disabled, and no M31A credentials passed to the
-child environment. It does not replace `google_web_search` (which still uses
+child environment. It does not replace `web_search` (which still uses
 `EXA_API_KEY`) or the Chrome Browser Agent (`agents.browser`). Lightpanda is
 separately licensed under
 [AGPL-3.0](https://github.com/lightpanda-io/browser/blob/main/LICENSE).

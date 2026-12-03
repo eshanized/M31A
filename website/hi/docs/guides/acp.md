@@ -20,7 +20,7 @@ ACP कार्यान्वयन `packages/cli/src/acp/` में रह�
 | मॉड्यूल | जिम्मेदारी |
 | --- | --- |
 | `acpStdioTransport.ts` | Web स्ट्रीम्स का उपयोग करके stdin/stdout पर लाइन-डिलीमिटेड JSON (ndjson)। |
-| `acpRpcDispatcher.ts` | `GeminiAgent`, इनकमिंग JSON-RPC मेथड्स के लिए एंट्री पॉइंट। |
+| `acpRpcDispatcher.ts` | `M31aAgent`, इनकमिंग JSON-RPC मेथड्स के लिए एंट्री पॉइंट। |
 | `acpSessionManager.ts` | सेशन निर्माण, लोडिंग, और कॉन्फिगरेशन। |
 | `acpSession.ts` | प्रॉम्प्ट एक्जीक्यूशन, `@path` रिज़ॉल्यूशन, टूल एक्जीक्यूशन, स्ट्रीमिंग अपडेट्स। |
 | `acpCommandHandler.ts` | स्लैश कमांड इंटरसेप्शन (उदाहरण `/memory`, `/init`)। |

@@ -98,7 +98,7 @@ m31a --policy ./hardening.toml
 {
   "tools": {
     "core": ["read_file", "glob", "grep_search", "list_directory"],
-    "exclude": ["google_web_search", "web_fetch"]
+    "exclude": ["web_search", "web_fetch"]
   },
   "mcp": {"allowed": [], "excluded": ["*"]},
   "skills": {"enabled": false},

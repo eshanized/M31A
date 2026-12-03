@@ -62,7 +62,7 @@ Available when the tracker feature is enabled:
 
 | Name | Purpose | Plan Mode |
 | --- | --- | --- |
-| `google_web_search` | Search the web. | Yes |
+| `web_search` | Search the web. | Yes |
 | `web_fetch` | Fetch and summarize a URL. | No |
 | `session_search` | Search prior local sessions. | No |
 | `get_internal_docs` | Read bundled documentation when a docs root is found. | Yes |
@@ -106,7 +106,7 @@ descriptions are in `definitions/model-family-sets/default.ts`.
 | `exit_plan_mode` | `plan_filename` |
 | `update_topic` | `title`, `summary`, `strategic_intent` |
 | `web_fetch` | `prompt` |
-| `google_web_search` | `query` |
+| `web_search` | `query` |
 | `write_todos` | `todos` with `description` and `status` |
 
 ## Restricting tools
@@ -116,7 +116,7 @@ descriptions are in `definitions/model-family-sets/default.ts`.
   "tools": {
     "allowed": ["read_file", "glob", "grep_search"],
     "confirmationRequired": ["run_shell_command", "apply_patch"],
-    "exclude": ["google_web_search"],
+    "exclude": ["web_search"],
     "core": ["list_directory", "glob", "grep_search", "read_file"]
   }
 }

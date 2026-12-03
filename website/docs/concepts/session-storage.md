@@ -53,7 +53,7 @@ A `ConversationRecord` contains:
   (`main` or `subagent`);
 - `directories` added during the session;
 - `messages`, each with an ID, timestamp, role (`user`, model turns named
-  `gemini`, `info`, `error`, `warning`), content parts, and optional display
+  `m31a`, `info`, `error`, `warning`), content parts, and optional display
   content;
 - tool calls with ID, name, arguments, result, status, timestamp, and optional
   agent ID;

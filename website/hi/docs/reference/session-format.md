@@ -42,9 +42,9 @@ M31A बातचीत को JSONL फाइलों के रूप मे�
 | `timestamp` | ISO टाइमस्टैम्प। |
 | `content` | संरचित कंटेंट पार्ट्स। |
 | `displayContent` | वैकल्पिक प्रेजेंटेशन फॉर्म। |
-| `type` | `user`, `info`, `error`, `warning`, या `gemini`। |
+| `type` | `user`, `info`, `error`, `warning`, या `m31a`। |
 
-एक `gemini` मैसेज `toolCalls`, `thoughts`, `tokens`, और `model` जोड़ सकता है। `tokens` में `input`, `output`, `cached`, `total`, और वैकल्पिक `thoughts` और `tool` काउंट्स होते हैं।
+एक `m31a` मैसेज `toolCalls`, `thoughts`, `tokens`, और `model` जोड़ सकता है। `tokens` में `input`, `output`, `cached`, `total`, और वैकल्पिक `thoughts` और `tool` काउंट्स होते हैं।
 
 एक टूल कॉल रिकॉर्ड में `id`, `name`, `args`, `result`, `status`, `timestamp`, और वैकल्पिक `agentId`, `displayName`, `description`, `resultDisplay`, और `renderOutputAsMarkdown` होते हैं।
 

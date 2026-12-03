@@ -42,9 +42,9 @@ M31A কথোপকথনকে JSONL ফাইল হিসেবে সংর
 | `timestamp` | ISO টাইমস্ট্যাম্প। |
 | `content` | স্ট্রাকচার্ড কনটেন্ট পার্টস। |
 | `displayContent` | অপশনাল প্রেজেন্টেশন ফরম। |
-| `type` | `user`, `info`, `error`, `warning`, বা `gemini`। |
+| `type` | `user`, `info`, `error`, `warning`, বা `m31a`। |
 
-একটি `gemini` মেসেজ `toolCalls`, `thoughts`, `tokens`, এবং `model` যোগ করতে পারে। `tokens`-এ `input`, `output`, `cached`, `total`, এবং অপশনাল `thoughts` এবং `tool` কাউন্ট থাকে।
+একটি `m31a` মেসেজ `toolCalls`, `thoughts`, `tokens`, এবং `model` যোগ করতে পারে। `tokens`-এ `input`, `output`, `cached`, `total`, এবং অপশনাল `thoughts` এবং `tool` কাউন্ট থাকে।
 
 একটি টুল কল রেকর্ডে `id`, `name`, `args`, `result`, `status`, `timestamp`, এবং অপশনাল `agentId`, `displayName`, `description`, `resultDisplay`, এবং `renderOutputAsMarkdown` থাকে।
 

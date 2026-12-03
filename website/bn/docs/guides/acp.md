@@ -20,7 +20,7 @@ ACP বাস্তবায়ন `packages/cli/src/acp/`-এ থাকে:
 | মডিউল | দায়িত্ব |
 | --- | --- |
 | `acpStdioTransport.ts` | Web স্ট্রিমস ব্যবহার করে stdin/stdout-এ লাইন-ডিলিমিটেড JSON (ndjson)। |
-| `acpRpcDispatcher.ts` | `GeminiAgent`, ইনকামিং JSON-RPC মেথডের জন্য এন্ট্রি পয়েন্ট। |
+| `acpRpcDispatcher.ts` | `M31aAgent`, ইনকামিং JSON-RPC মেথডের জন্য এন্ট্রি পয়েন্ট। |
 | `acpSessionManager.ts` | সেশন ক্রিয়েশন, লোডিং, এবং কনফিগারেশন। |
 | `acpSession.ts` | প্রম্পট এক্সিকিউশন, `@path` রেজোলিউশন, টুল এক্সিকিউশন, স্ট্রিমিং আপডেট। |
 | `acpCommandHandler.ts` | স্ল্যাশ কমান্ড ইন্টারসেপশন (উদাহরণ `/memory`, `/init`)। |

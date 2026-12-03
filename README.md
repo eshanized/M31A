@@ -186,8 +186,8 @@ used.
 `web_fetch` supports [Lightpanda](https://github.com/lightpanda-io/browser) as
 an optional, separately installed headless browser-rendering backend for
 JavaScript-rendered HTML pages. This rendering integration is separate from
-`google_web_search` (which still uses `ExaSearchProvider` and requires
-`EXA_API_KEY`) and from the interactive Chrome Browser Agent (`agents.browser`).
+`web_search` (which uses `ExaSearchProvider` and requires `EXA_API_KEY`) and
+from the interactive Chrome Browser Agent (`agents.browser`).
 
 Configure rendering in `settings.json` under `web`:
 

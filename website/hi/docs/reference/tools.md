@@ -58,7 +58,7 @@ description: सटीक बिल्ट-इन टूल नाम, उनक�
 
 | नाम | उद्देश्य | प्लान मोड |
 | --- | --- | --- |
-| `google_web_search` | वेब सर्च करें। | हाँ |
+| `web_search` | वेब सर्च करें। | हाँ |
 | `web_fetch` | एक URL फेच और सारांशित करें। | नहीं |
 | `session_search` | पिछले लोकल सेशन्स सर्च करें। | नहीं |
 | `get_internal_docs` | जब डॉक्स रूट मिले तो बंडल्ड डॉक्यूमेंटेशन पढ़ें। | हाँ |
@@ -98,7 +98,7 @@ MCP सर्वर्स द्वारा योगदान किए गए
 | `exit_plan_mode` | `plan_filename` |
 | `update_topic` | `title`, `summary`, `strategic_intent` |
 | `web_fetch` | `prompt` |
-| `google_web_search` | `query` |
+| `web_search` | `query` |
 | `write_todos` | `todos` साथ `description` और `status` |
 
 ## टूल्स प्रतिबंधित करना
@@ -108,7 +108,7 @@ MCP सर्वर्स द्वारा योगदान किए गए
   "tools": {
     "allowed": ["read_file", "glob", "grep_search"],
     "confirmationRequired": ["run_shell_command", "apply_patch"],
-    "exclude": ["google_web_search"],
+    "exclude": ["web_search"],
     "core": ["list_directory", "glob", "grep_search", "read_file"]
   }
 }

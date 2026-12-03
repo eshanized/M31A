@@ -23,7 +23,7 @@ The ACP implementation lives in `packages/cli/src/acp/`:
 | Module | Responsibility |
 | --- | --- |
 | `acpStdioTransport.ts` | Line-delimited JSON (ndjson) over stdin/stdout using Web streams. |
-| `acpRpcDispatcher.ts` | `GeminiAgent`, the entry point for incoming JSON-RPC methods. |
+| `acpRpcDispatcher.ts` | `M31aAgent`, the entry point for incoming JSON-RPC methods. |
 | `acpSessionManager.ts` | Session creation, loading, and configuration. |
 | `acpSession.ts` | Prompt execution, `@path` resolution, tool execution, streaming updates. |
 | `acpCommandHandler.ts` | Slash command interception (for example `/memory`, `/init`). |

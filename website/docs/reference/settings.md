@@ -222,7 +222,7 @@ Selected keys:
 | `extensionManagement` | `true` | Extension management. |
 | `extensionConfig` | `true` | Extension settings requests. |
 | `extensionRegistry` | `false` | Registry explore UI. |
-| `extensionRegistryURI` | `https://geminicli.com/extensions.json` | Registry URI. |
+| `extensionRegistryURI` | `""` | Registry URI. |
 | `extensionReloading` | `false` | Hot reload extensions. |
 | `useOSC52Paste` / `useOSC52Copy` | `false` | OSC 52 clipboard. |
 | `taskTracker` | `false` | Task tracker tools. |
