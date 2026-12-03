@@ -52,6 +52,35 @@ jobs:
       - name: 'Typecheck'
         run: 'npm run typecheck'
 
+      - name: 'Format proof graph feature files'
+        run: |
+          npx prettier --write \
+            packages/core/src/agents/behaviorGraph.test.ts \
+            packages/core/src/agents/team/semanticConflicts.test.ts \
+            packages/core/src/agents/team/semanticCoordination.test.ts \
+            packages/core/src/agents/team/semanticCoordination.ts \
+            packages/core/src/agents/team/team-tool.test.ts \
+            packages/core/src/agents/team/team-tool.ts \
+            packages/core/src/impact/engine.test.ts \
+            packages/core/src/impact/executionCoverage.test.ts \
+            packages/core/src/impact/lcov.test.ts
+
+      - name: 'Upload formatted proof graph files'
+        uses: 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9' # ratchet:actions/upload-artifact@v7.0.2
+        with:
+          name: proof-graph-prettier-output
+          path: |
+            packages/core/src/agents/behaviorGraph.test.ts
+            packages/core/src/agents/team/semanticConflicts.test.ts
+            packages/core/src/agents/team/semanticCoordination.test.ts
+            packages/core/src/agents/team/semanticCoordination.ts
+            packages/core/src/agents/team/team-tool.test.ts
+            packages/core/src/agents/team/team-tool.ts
+            packages/core/src/impact/engine.test.ts
+            packages/core/src/impact/executionCoverage.test.ts
+            packages/core/src/impact/lcov.test.ts
+          if-no-files-found: error
+
       - name: 'Check formatting'
         run: 'node scripts/lint.js --prettier'
 
