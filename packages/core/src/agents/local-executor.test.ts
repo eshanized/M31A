@@ -1164,7 +1164,8 @@ describe('LocalAgentExecutor', () => {
         mockScheduleAgentTools.mockImplementationOnce(
           async (_config, requests: ToolCallRequestInfo[]) =>
             requests.map((request) => {
-              const result = `Skill ${String(request.args['name'])} activated.`;
+              const skillName = String(request.args['name']);
+              const result = `Activated ${skillName}.`;
               return {
                 status: 'success' as const,
                 request,

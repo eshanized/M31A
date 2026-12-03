@@ -269,15 +269,18 @@ describe('<ToolGroupMessage />', () => {
             name: 'Activate Skill',
             toolName: 'activate_skill',
             args: { name: 'code-reviewer' },
-            description:
-              '"code-reviewer": Review code for correctness and maintainability.',
+            description: '"code-reviewer": Review code quality.',
             resultDisplay: 'Skill **code-reviewer** activated.',
           }),
         ];
         const item = createItem(toolCalls);
 
         const { lastFrame, unmount } = await renderWithProviders(
-          <ToolGroupMessage {...baseProps} item={item} toolCalls={toolCalls} />,
+          <ToolGroupMessage
+            {...baseProps}
+            item={item}
+            toolCalls={toolCalls}
+          />,
           {
             config: baseMockConfig,
             settings: fullVerbositySettings,
