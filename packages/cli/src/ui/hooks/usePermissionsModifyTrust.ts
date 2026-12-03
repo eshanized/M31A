@@ -152,6 +152,10 @@ export const usePermissionsModifyTrust = (
       const folders = loadTrustedFolders();
       try {
         await folders.setValue(cwd, pendingTrustLevel);
+        const currentIsTrusted =
+          pendingTrustLevel === TrustLevel.TRUST_FOLDER ||
+          pendingTrustLevel === TrustLevel.TRUST_PARENT;
+        settings.setTrusted?.(currentIsTrusted);
         return true;
       } catch {
         coreEvents.emitFeedback(
@@ -164,7 +168,7 @@ export const usePermissionsModifyTrust = (
       }
     }
     return true;
-  }, [cwd, pendingTrustLevel]);
+  }, [cwd, pendingTrustLevel, settings]);
 
   return {
     cwd,

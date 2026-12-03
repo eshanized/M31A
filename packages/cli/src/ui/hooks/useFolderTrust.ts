@@ -117,6 +117,7 @@ export const useFolderTrust = (
         trustLevel === TrustLevel.TRUST_FOLDER ||
         trustLevel === TrustLevel.TRUST_PARENT;
 
+      settingsRef.current.setTrusted?.(currentIsTrusted);
       onTrustChangeRef.current(currentIsTrusted);
       setIsTrusted(currentIsTrusted);
 

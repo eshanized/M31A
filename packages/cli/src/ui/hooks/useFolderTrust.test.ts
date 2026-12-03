@@ -87,6 +87,7 @@ describe('useFolderTrust', () => {
         },
       },
       setValue: vi.fn(),
+      setTrusted: vi.fn(),
     } as unknown as LoadedSettings;
 
     mockTrustedFolders = {
@@ -203,6 +204,7 @@ describe('useFolderTrust', () => {
         '/test/path',
         TrustLevel.TRUST_FOLDER,
       );
+      expect(mockSettings.setTrusted).toHaveBeenCalledWith(true);
       expect(result.current.isRestarting).toBe(true);
       expect(result.current.isFolderTrustDialogOpen).toBe(true);
       expect(onTrustChange).toHaveBeenLastCalledWith(true);
