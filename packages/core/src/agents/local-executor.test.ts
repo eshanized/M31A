@@ -1161,6 +1161,34 @@ describe('LocalAgentExecutor', () => {
           id: 'skill-review',
         },
       ]);
+      mockScheduleAgentTools.mockImplementationOnce(
+        async (_config, requests: ToolCallRequestInfo[]) =>
+          requests.map((request) => {
+            const result = `Skill ${String(request.args['name'])} activated.`;
+            return {
+              status: 'success' as const,
+              request,
+              tool: {} as AnyDeclarativeTool,
+              invocation: {} as unknown as AnyToolInvocation,
+              response: {
+                callId: request.callId,
+                responseParts: [
+                  {
+                    functionResponse: {
+                      name: request.name,
+                      id: request.callId,
+                      response: { result },
+                    },
+                  },
+                ],
+                resultDisplay: result,
+                error: undefined,
+                errorType: undefined,
+                contentLength: result.length,
+              },
+            };
+          }),
+      );
       mockModelResponse([
         {
           name: COMPLETE_TASK_TOOL_NAME,
