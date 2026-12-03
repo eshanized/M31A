@@ -44,6 +44,7 @@ import {
   coreEvents,
   CoreEvent,
   SHELL_TOOL_NAME,
+  ACTIVATE_SKILL_TOOL_NAME,
   MCPDiscoveryState,
   M31aCliOperation,
   getPlanModeExitMessage,
@@ -5216,12 +5217,18 @@ describe('useM31aStream', () => {
         status = CoreToolCallStatus.Success,
         kind = Kind.Agent,
         groupId,
-      }: { status?: CoreToolCallStatus; kind?: Kind; groupId?: string } = {},
+        requestName,
+      }: {
+        status?: CoreToolCallStatus;
+        kind?: Kind;
+        groupId?: string;
+        requestName?: string;
+      } = {},
     ): TrackedToolCall =>
       ({
         request: {
           callId,
-          name: `tool-${callId}`,
+          name: requestName ?? `tool-${callId}`,
           args: {},
           isClientInitiated: false,
           prompt_id: 'prompt-id-1',
@@ -5314,6 +5321,26 @@ describe('useM31aStream', () => {
       rerender();
 
       expect(getPushedGroups()).toContainEqual(['agent-1', 'agent-2']);
+    });
+
+    it('should push completed skill activations together as one history item', async () => {
+      await renderWithToolCalls([
+        createToolCall('skill-frontend', {
+          kind: Kind.Other,
+          groupId: 'skill-frontend',
+          requestName: ACTIVATE_SKILL_TOOL_NAME,
+        }),
+        createToolCall('skill-review', {
+          kind: Kind.Other,
+          groupId: 'skill-frontend',
+          requestName: ACTIVATE_SKILL_TOOL_NAME,
+        }),
+      ]);
+
+      expect(getPushedGroups()).toContainEqual([
+        'skill-frontend',
+        'skill-review',
+      ]);
     });
 
     it('should treat failed and cancelled calls as finished', async () => {

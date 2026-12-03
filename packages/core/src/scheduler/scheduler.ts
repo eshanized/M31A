@@ -19,7 +19,10 @@ import {
   type ScheduledToolCall,
 } from './types.js';
 import { ToolErrorType } from '../tools/tool-error.js';
-import { UPDATE_TOPIC_TOOL_NAME } from '../tools/tool-names.js';
+import {
+  ACTIVATE_SKILL_TOOL_NAME,
+  UPDATE_TOPIC_TOOL_NAME,
+} from '../tools/tool-names.js';
 import { PolicyDecision, type ApprovalMode } from '../policy/types.js';
 import {
   Kind,
@@ -379,7 +382,9 @@ export class Scheduler {
       const toolRegistry = this.context.toolRegistry;
       const groupIds = getToolCallGroupIds(
         sortedRequests,
-        (request) => toolRegistry.getTool(request.name)?.kind === Kind.Agent,
+        (request) =>
+          request.name === ACTIVATE_SKILL_TOOL_NAME ||
+          toolRegistry.getTool(request.name)?.kind === Kind.Agent,
       );
       const newCalls: ToolCall[] = sortedRequests.map((request, index) => {
         const enrichedRequest: ToolCallRequestInfo = {

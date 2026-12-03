@@ -159,13 +159,21 @@ export const ToolGroupMessage: React.FC<ToolGroupMessageProps> = ({
   // Filter out tool calls that should be hidden (e.g. in-progress Ask User, or Plan Mode operations).
   const visibleToolCalls = useMemo(
     () =>
-      allToolCalls.filter((t) =>
-        // Use the unified visibility utility
-        isVisibleInToolGroup(
-          buildToolVisibilityContextFromDisplay(t),
+      allToolCalls.filter((toolCall) => {
+        // Skill activation failures are the activity card's primary result,
+        // so keep them visible even when other model-originated errors are hidden.
+        if (
+          isSkillToolCall(toolCall) &&
+          toolCall.status === CoreToolCallStatus.Error
+        ) {
+          return true;
+        }
+
+        return isVisibleInToolGroup(
+          buildToolVisibilityContextFromDisplay(toolCall),
           isLowErrorVerbosity ? 'low' : 'full',
-        ),
-      ),
+        );
+      }),
     [allToolCalls, isLowErrorVerbosity],
   );
 
@@ -304,12 +312,13 @@ export const ToolGroupMessage: React.FC<ToolGroupMessageProps> = ({
         (nextIsCompact || nextIsTopicToolCall || isLast);
 
       if (group.kind === 'agents' || group.kind === 'skills') {
-        // Agent and skill groups each render one heading and one row per call.
-        // The top and closing boundaries are rendered by the group and its parent.
+        // Skill entries render two stacked rows (name + status/description);
+        // agent entries render one row. The top and closing boundaries are
+        // rendered by the group and its parent.
         height +=
           (isFirstProp ? 1 : 0) +
           1 +
-          group.tools.length +
+          group.tools.length * (group.kind === 'skills' ? 2 : 1) +
           (showClosingBorder ? 1 : 0);
       } else if (isTopicToolCall) {
         // Topic Message Spacing Breakdown:

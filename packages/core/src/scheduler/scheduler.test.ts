@@ -68,7 +68,10 @@ import {
   type AnyDeclarativeTool,
   type AnyToolInvocation,
 } from '../tools/tools.js';
-import { UPDATE_TOPIC_TOOL_NAME } from '../tools/tool-names.js';
+import {
+  ACTIVATE_SKILL_TOOL_NAME,
+  UPDATE_TOPIC_TOOL_NAME,
+} from '../tools/tool-names.js';
 import {
   CoreToolCallStatus,
   ROOT_SCHEDULER_ID,
@@ -1305,6 +1308,53 @@ describe('Scheduler (Orchestrator)', () => {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const result = await (scheduler as any)._processNextItem(signal);
       expect(result).toBe(false);
+    });
+
+    describe('History grouping', () => {
+      it('assigns a shared history group to adjacent skill activations', async () => {
+        const activateSkillTool = {
+          name: ACTIVATE_SKILL_TOOL_NAME,
+          kind: Kind.Other,
+          build: vi.fn().mockReturnValue(mockInvocation),
+        } as unknown as AnyDeclarativeTool;
+
+        vi.mocked(mockToolRegistry.getTool).mockReturnValue(activateSkillTool);
+
+        await scheduler.schedule(
+          [
+            {
+              ...req1,
+              callId: 'skill-frontend',
+              name: ACTIVATE_SKILL_TOOL_NAME,
+              args: { name: 'frontend-design' },
+            },
+            {
+              ...req2,
+              callId: 'skill-review',
+              name: ACTIVATE_SKILL_TOOL_NAME,
+              args: { name: 'code-reviewer' },
+            },
+          ],
+          signal,
+        );
+
+        expect(mockStateManager.enqueue).toHaveBeenCalledWith(
+          expect.arrayContaining([
+            expect.objectContaining({
+              request: expect.objectContaining({
+                callId: 'skill-frontend',
+                groupId: 'skill-frontend',
+              }),
+            }),
+            expect.objectContaining({
+              request: expect.objectContaining({
+                callId: 'skill-review',
+                groupId: 'skill-frontend',
+              }),
+            }),
+          ]),
+        );
+      });
     });
 
     describe('Tail Calls', () => {
