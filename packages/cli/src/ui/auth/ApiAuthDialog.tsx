@@ -171,8 +171,8 @@ export function ApiAuthDialog({
       )}
       <Box marginTop={1}>
         <Text color={theme.text.secondary}>
-          (Enter submit · Esc cancel · Ctrl+I inspect storage · Ctrl+R reveal/hide
-          · Ctrl+C clear stored key)
+          (Enter submit · Esc cancel · Ctrl+I inspect storage · Ctrl+R
+          reveal/hide · Ctrl+C clear stored key)
         </Text>
       </Box>
     </Box>

@@ -373,9 +373,7 @@ describe('SessionBrowser component', () => {
       displayName: 'Conversation to delete',
       messageCount: 7,
     });
-    const onDeleteSession = vi.fn(
-      () => new Promise<void>(() => {}),
-    );
+    const onDeleteSession = vi.fn(() => new Promise<void>(() => {}));
     const onExit = vi.fn();
     const { lastFrame, waitUntilReady } = await render(
       <TestSessionBrowser
