@@ -1136,7 +1136,9 @@ describe('LocalAgentExecutor', () => {
       );
     });
 
-    it('schedules multiple skill activations returned in one model response', async () => {
+    it(
+      'schedules multiple skill activations returned in one model response',
+      async () => {
       parentToolRegistry.registerTool(
         new MockTool({ name: ACTIVATE_SKILL_TOOL_NAME }),
       );
@@ -1175,8 +1177,8 @@ describe('LocalAgentExecutor', () => {
       expect(output.result).toBe('Both skills were activated.');
       expect(mockScheduleAgentTools).toHaveBeenCalledTimes(2);
 
-      const firstBatch = mockScheduleAgentTools.mock.calls[0][1] as
-        ToolCallRequestInfo[];
+      const firstBatch =
+        mockScheduleAgentTools.mock.calls[0][1] as ToolCallRequestInfo[];
       expect(firstBatch).toHaveLength(2);
       expect(firstBatch).toEqual([
         expect.objectContaining({

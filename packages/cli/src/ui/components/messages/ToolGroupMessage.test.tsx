@@ -252,7 +252,9 @@ describe('<ToolGroupMessage />', () => {
       unmount();
     });
 
-    it('groups adjacent skill activations into a dedicated activity card', async () => {
+    it(
+      'groups adjacent skill activations into a dedicated activity card',
+      async () => {
       const toolCalls = [
         createToolCall({
           callId: 'skill-frontend',
