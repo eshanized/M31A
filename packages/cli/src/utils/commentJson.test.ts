@@ -159,11 +159,14 @@ describe('commentJson', () => {
 
       fs.writeFileSync(testFilePath, corruptedContent, 'utf-8');
 
+      let result: boolean | undefined;
       expect(() => {
-        updateSettingsFilePreservingFormat(testFilePath, {
+        result = updateSettingsFilePreservingFormat(testFilePath, {
           model: 'm31a-2.5-flash',
         });
       }).not.toThrow();
+
+      expect(result).toBe(false);
 
       expect(coreEvents.emitFeedback).toHaveBeenCalledWith(
         'error',

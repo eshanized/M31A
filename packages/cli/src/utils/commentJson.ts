@@ -41,11 +41,12 @@ function writeAtomicSync(filePath: string, content: string): void {
 
 /**
  * Updates a JSON file while preserving comments and formatting.
+ * @returns true if the file was updated successfully, false if parsing failed.
  */
 export function updateSettingsFilePreservingFormat(
   filePath: string,
   updates: Record<string, unknown>,
-): void {
+): boolean {
   const dirPath = path.dirname(filePath);
   if (!fs.existsSync(dirPath)) {
     fs.mkdirSync(dirPath, { recursive: true });
@@ -53,7 +54,7 @@ export function updateSettingsFilePreservingFormat(
 
   if (!fs.existsSync(filePath)) {
     writeAtomicSync(filePath, JSON.stringify(updates, null, 2));
-    return;
+    return true;
   }
 
   let parsed: Record<string, unknown>;
@@ -82,20 +83,21 @@ export function updateSettingsFilePreservingFormat(
       error.code === 'ENOENT'
     ) {
       writeAtomicSync(filePath, JSON.stringify(updates, null, 2));
-      return;
+      return true;
     }
     coreEvents.emitFeedback(
       'error',
       'Error parsing settings file. Please check the JSON syntax.',
       error,
     );
-    return;
+    return false;
   }
 
   const updatedStructure = applyUpdates(parsed, updates);
   const updatedContent = stringify(updatedStructure, null, 2);
 
   writeAtomicSync(filePath, updatedContent);
+  return true;
 }
 
 /**

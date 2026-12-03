@@ -5226,4 +5226,81 @@ describe('LoadedSettings Isolation and Serializability', () => {
       }).toThrow(/Maximum call stack size exceeded/);
     });
   });
+
+  describe('Snapshot & Error Rollback Guarantees', () => {
+    it('should update snapshot and emit SettingsChanged on setTrusted and setRemoteAdminSettings', () => {
+      const workspaceFile: SettingsFile = {
+        path: MOCK_WORKSPACE_SETTINGS_PATH,
+        settings: {},
+        originalSettings: { ui: { theme: 'workspace-dark' } },
+        readOnly: false,
+      };
+      const loaded = new LoadedSettings(
+        { path: '', settings: {}, originalSettings: {} },
+        { path: '', settings: {}, originalSettings: {} },
+        {
+          path: USER_SETTINGS_PATH,
+          settings: {},
+          originalSettings: {},
+          readOnly: false,
+        },
+        workspaceFile,
+        false,
+      );
+
+      const initialSnapshot = loaded.getSnapshot();
+      expect(initialSnapshot.isTrusted).toBe(false);
+      expect(initialSnapshot.workspace.readOnly).toBe(true);
+
+      loaded.setTrusted(true);
+      const trustedSnapshot = loaded.getSnapshot();
+      expect(trustedSnapshot).not.toBe(initialSnapshot);
+      expect(trustedSnapshot.isTrusted).toBe(true);
+      expect(trustedSnapshot.workspace.readOnly).toBe(false);
+      expect(trustedSnapshot.workspace.settings.ui?.theme).toBe(
+        'workspace-dark',
+      );
+      expect(trustedSnapshot.merged.ui?.theme).toBe('workspace-dark');
+      expect(mockCoreEvents.emitSettingsChanged).toHaveBeenCalledTimes(1);
+
+      loaded.setRemoteAdminSettings({ strictModeDisabled: false });
+      const adminSnapshot = loaded.getSnapshot();
+      expect(adminSnapshot).not.toBe(trustedSnapshot);
+      expect(adminSnapshot.merged.admin?.secureModeEnabled).toBe(true);
+      expect(mockCoreEvents.emitSettingsChanged).toHaveBeenCalledTimes(2);
+    });
+
+    it('should roll back in-memory state when saveSettings fails and not emit SettingsChanged', () => {
+      vi.mocked(updateSettingsFilePreservingFormat).mockReturnValueOnce(false);
+
+      const initialSnapshot = loadedSettings.getSnapshot();
+      loadedSettings.setValue(SettingScope.User, 'ui.theme', 'Dracula');
+
+      expect(loadedSettings.user.settings.ui?.theme).toBeUndefined();
+      expect(loadedSettings.user.originalSettings.ui?.theme).toBeUndefined();
+      expect(loadedSettings.getSnapshot()).toBe(initialSnapshot);
+      expect(mockCoreEvents.emitSettingsChanged).not.toHaveBeenCalled();
+    });
+
+    it('should delete key when setValue is called with undefined', () => {
+      loadedSettings.setValue(SettingScope.User, 'ui.theme', 'Dracula');
+      expect(loadedSettings.user.originalSettings.ui?.theme).toBe('Dracula');
+
+      loadedSettings.setValue(SettingScope.User, 'ui.theme', undefined);
+      expect(
+        Object.prototype.hasOwnProperty.call(
+          loadedSettings.user.originalSettings.ui ?? {},
+          'theme',
+        ),
+      ).toBe(false);
+    });
+
+    it('should throw instead of silently ignoring when an intermediate path is not an object', () => {
+      loadedSettings.setValue(SettingScope.User, 'telemetry', true);
+      expect(() => {
+        loadedSettings.setValue(SettingScope.User, 'telemetry.enabled', false);
+      }).toThrow(/intermediate path segment is not an object/);
+      expect(loadedSettings.user.settings.telemetry).toBe(true);
+    });
+  });
 });

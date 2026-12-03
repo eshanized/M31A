@@ -218,10 +218,10 @@ function setNestedProperty(
   obj: Record<string, unknown>,
   path: string,
   value: unknown,
-) {
+): boolean {
   const keys = path.split('.');
   const lastKey = keys.pop();
-  if (!lastKey) return;
+  if (!lastKey) return false;
 
   let current: Record<string, unknown> = obj;
   for (const key of keys) {
@@ -229,15 +229,19 @@ function setNestedProperty(
       current[key] = {};
     }
     const next = current[key];
-    if (typeof next === 'object' && next !== null) {
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-      current = next as Record<string, unknown>;
+    if (isRecord(next)) {
+      current = next;
     } else {
       // This path is invalid, so we stop.
-      return;
+      return false;
     }
   }
-  current[lastKey] = value;
+  if (value === undefined) {
+    delete current[lastKey];
+  } else {
+    current[lastKey] = value;
+  }
+  return true;
 }
 
 export function getDefaultsFromSchema(
@@ -397,6 +401,7 @@ export class LoadedSettings {
       ? this._workspaceFile
       : this.createEmptyWorkspace(this._workspaceFile);
     this._merged = this.computeMergedSettings();
+    this._snapshot = this.computeSnapshot();
     coreEvents.emitSettingsChanged();
   }
 
@@ -510,13 +515,22 @@ export class LoadedSettings {
       throw new Error(UNTRUSTED_WORKSPACE_SETTINGS_ERROR);
     }
 
+    const prevSettings = structuredClone(settingsFile.settings);
+    const prevOriginalSettings = this.isPersistable(settingsFile)
+      ? structuredClone(settingsFile.originalSettings)
+      : undefined;
+
     // Clone value to prevent reference sharing
     const valueToSet =
       typeof value === 'object' && value !== null
         ? structuredClone(value)
         : value;
 
-    setNestedProperty(settingsFile.settings, key, valueToSet);
+    if (!setNestedProperty(settingsFile.settings, key, valueToSet)) {
+      throw new Error(
+        `Cannot set setting '${key}': an intermediate path segment is not an object.`,
+      );
+    }
 
     if (this.isPersistable(settingsFile)) {
       // Use a fresh clone for originalSettings to ensure total independence
@@ -524,8 +538,28 @@ export class LoadedSettings {
         typeof originalValue === 'object' && originalValue !== null
           ? structuredClone(originalValue)
           : originalValue;
-      setNestedProperty(settingsFile.originalSettings, key, originalValueToSet);
-      saveSettings(settingsFile);
+      if (
+        !setNestedProperty(
+          settingsFile.originalSettings,
+          key,
+          originalValueToSet,
+        )
+      ) {
+        settingsFile.settings = prevSettings;
+        if (prevOriginalSettings !== undefined) {
+          settingsFile.originalSettings = prevOriginalSettings;
+        }
+        throw new Error(
+          `Cannot set setting '${key}': an intermediate path segment in persisted settings is not an object.`,
+        );
+      }
+      if (settingsFile.path && !saveSettings(settingsFile)) {
+        settingsFile.settings = prevSettings;
+        if (prevOriginalSettings !== undefined) {
+          settingsFile.originalSettings = prevOriginalSettings;
+        }
+        return;
+      }
     }
 
     this._merged = this.computeMergedSettings();
@@ -541,6 +575,8 @@ export class LoadedSettings {
     if (Object.keys(remoteSettings).length === 0) {
       this._remoteAdminSettings = { admin };
       this._merged = this.computeMergedSettings();
+      this._snapshot = this.computeSnapshot();
+      coreEvents.emitSettingsChanged();
       return;
     }
 
@@ -559,6 +595,8 @@ export class LoadedSettings {
 
     this._remoteAdminSettings = { admin };
     this._merged = this.computeMergedSettings();
+    this._snapshot = this.computeSnapshot();
+    coreEvents.emitSettingsChanged();
   }
 
   /**
@@ -2180,7 +2218,7 @@ export function migrateDeprecatedSettings(
   return anyModified;
 }
 
-export function saveSettings(settingsFile: SettingsFile): void {
+export function saveSettings(settingsFile: SettingsFile): boolean {
   // Clear the entire cache on any save.
   settingsCache.clear();
 
@@ -2194,10 +2232,11 @@ export function saveSettings(settingsFile: SettingsFile): void {
     const settingsToSave = settingsFile.originalSettings;
 
     // Use the format-preserving update function
-    updateSettingsFilePreservingFormat(
+    const updated = updateSettingsFilePreservingFormat(
       settingsFile.path,
       settingsToSave as Record<string, unknown>,
     );
+    return updated !== false;
   } catch (error) {
     const detailedErrorMessage = getFsErrorMessage(error);
     coreEvents.emitFeedback(
@@ -2205,6 +2244,7 @@ export function saveSettings(settingsFile: SettingsFile): void {
       `Failed to save settings: ${detailedErrorMessage}`,
       error,
     );
+    return false;
   }
 }
 
