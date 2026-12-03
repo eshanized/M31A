@@ -25,10 +25,7 @@ import { LocalAgentExecutor } from '../local-executor.js';
 import type { AgentDefinition, AgentInputs } from '../types.js';
 import { TeamService } from './service.js';
 import type { MissionLogKind, TeamRunHandler } from './types.js';
-import {
-  expandOwnedSourceFiles,
-  findSemanticOwnershipConflicts,
-} from './semanticConflicts.js';
+import { inspectSemanticTaskOwnership } from './semanticCoordination.js';
 
 const MISSION_LOG_KINDS: readonly MissionLogKind[] = [
   'progress',
@@ -455,124 +452,6 @@ class TeamToolInvocation extends BaseToolInvocation<
     super(params, messageBus);
   }
 
-  private async inspectSemanticOwnership(ownedPaths?: string[]) {
-    const activeTasks = this.team.listTasks().filter(
-      (task) =>
-        (task.status === 'in_progress' || task.status === 'blocked') &&
-        (task.ownedPaths?.length ?? 0) > 0,
-    );
-    if (!ownedPaths || ownedPaths.length === 0 || activeTasks.length === 0) {
-      return {
-        checked: false,
-        comparisons: 0,
-        unresolvedPairs: 0,
-        unresolvedPaths: 0,
-        truncated: false,
-      };
-    }
-
-    const workspaceRoot = this.config.getProjectRoot();
-    const proposed = await expandOwnedSourceFiles(workspaceRoot, ownedPaths);
-    const expandedTasks = await Promise.all(
-      activeTasks.map(async (task) => {
-        const expanded = await expandOwnedSourceFiles(
-          workspaceRoot,
-          task.ownedPaths ?? [],
-        );
-        return {
-          ...task,
-          ownedPaths: expanded.files,
-          unresolvedPaths: expanded.unresolvedPaths,
-          truncated: expanded.truncated,
-        };
-      }),
-    );
-
-    const allExistingFiles = expandedTasks.flatMap((task) => task.ownedPaths);
-    if (proposed.files.length === 0 || allExistingFiles.length === 0) {
-      return {
-        checked: false,
-        comparisons: 0,
-        unresolvedPairs: 0,
-        unresolvedPaths:
-          proposed.unresolvedPaths.length +
-          expandedTasks.reduce(
-            (count, task) => count + task.unresolvedPaths.length,
-            0,
-          ),
-        truncated:
-          proposed.truncated || expandedTasks.some((task) => task.truncated),
-      };
-    }
-
-    const impactService = this.config.getImpactService();
-    const indexReady = await impactService.syncIndex().then(
-      () => true,
-      () => false,
-    );
-    const analysis = await findSemanticOwnershipConflicts(
-      proposed.files,
-      expandedTasks,
-      async (sourceFile, targetFile) => {
-        if (!indexReady) {
-          return 'unknown';
-        }
-        try {
-          const report = await impactService.explainDependency({
-            source: path.resolve(workspaceRoot, sourceFile),
-            target: path.resolve(workspaceRoot, targetFile),
-            refresh: false,
-          });
-          const staticallyResolved = report.dependencyPaths.some(
-            (dependency) =>
-              dependency.hops.length > 0 &&
-              dependency.hops.every(
-                (hop) => hop.resolutionStatus === 'statically_resolved',
-              ),
-          );
-          if (staticallyResolved) {
-            return 'dependent';
-          }
-          // A bounded query that found no dependency path is not proof of
-          // independence: unresolved syntax, unsupported files, and runtime
-          // relationships can still hide edges from the static graph.
-          return 'unknown';
-        } catch {
-          return 'unknown';
-        }
-      },
-      200,
-    );
-
-    const conflict = analysis.conflicts[0];
-    if (conflict) {
-      throw new Error(
-        'Static dependency conflict: proposed file "' +
-          conflict.proposedFile +
-          '" is connected to "' +
-          conflict.existingFile +
-          '" owned by active task "' +
-          conflict.taskId +
-          '". Add an explicit task dependency before assigning this work in parallel.',
-      );
-    }
-
-    return {
-      checked: true,
-      comparisons: analysis.comparisons,
-      unresolvedPairs: analysis.unresolvedPairs.length,
-      unresolvedPaths:
-        proposed.unresolvedPaths.length +
-        expandedTasks.reduce(
-          (count, task) => count + task.unresolvedPaths.length,
-          0,
-        ),
-      truncated:
-        analysis.truncated ||
-        proposed.truncated ||
-        expandedTasks.some((task) => task.truncated),
-    };
-  }
 
   getDescription(): string {
     return `Team: ${this.params.action}`;
@@ -612,9 +491,12 @@ class TeamToolInvocation extends BaseToolInvocation<
         break;
       }
       case 'task_add': {
-        const semanticAnalysis = await this.inspectSemanticOwnership(
-          p.ownedPaths,
-        );
+        const semanticAnalysis = await inspectSemanticTaskOwnership({
+          workspaceRoot: this.config.getProjectRoot(),
+          tasks: team.listTasks(),
+          ownedPaths: p.ownedPaths,
+          impactService: this.config.getImpactService(),
+        });
         const task = team.addTask({
           title: p.title!,
           description: p.taskDescription!,

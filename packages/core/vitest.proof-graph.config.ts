@@ -4,6 +4,8 @@ export default defineConfig({
   test: {
     include: [
       'src/impact/lcov.test.ts',
+      'src/impact/executionCoverage.test.ts',
+      'src/agents/team/semanticCoordination.test.ts',
       'src/agents/behaviorGraph.test.ts',
       'src/agents/team/semanticConflicts.test.ts',
     ],
@@ -13,6 +15,8 @@ export default defineConfig({
       provider: 'v8',
       include: [
         'src/impact/lcov.ts',
+        'src/impact/executionCoverage.ts',
+        'src/agents/team/semanticCoordination.ts',
         'src/agents/behaviorGraph.ts',
         'src/agents/team/semanticConflicts.ts',
       ],
