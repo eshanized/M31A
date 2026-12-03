@@ -1,8 +1,6 @@
 /**
  * M31A `@m31a/genai` — OWN re-authored structural types for the M31A NVIDIA NIM
- * provider. NOT derived from Google `@google/genai`. No Google package, no
- * Google runtime, no Google model. Structural superset is intentionally minimal;
- * exact parity with `@google/genai` is NOT claimed.
+ * provider. Structural superset is intentionally minimal.
  */
 
 // ---------- enums ----------
@@ -125,7 +123,7 @@ export interface Schema {
   minLength?: string;
   maxLength?: string;
   pattern?: string;
-  // allow Google extras without breaking
+  // allow provider extras without breaking
 }
 
 // ---------- Parts / Content ----------
@@ -206,8 +204,6 @@ export interface ComputerUseConfig {
 }
 export interface Tool {
   functionDeclarations?: FunctionDeclaration[];
-  googleSearch?: Record<string, unknown>;
-  googleSearchRetrieval?: Record<string, unknown>;
   retrieval?: Record<string, unknown>;
   codeExecution?: Record<string, unknown>;
   urlContext?: Record<string, unknown>;
@@ -562,7 +558,7 @@ export class ApiError extends Error {
   }
 }
 
-// ---------- helpers (own impls; NOT Google) ----------
+// ---------- helpers ----------
 export function createPartFromText(text: string): Part {
   return { text };
 }

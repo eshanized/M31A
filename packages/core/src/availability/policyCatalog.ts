@@ -5,7 +5,6 @@ import type {
   ModelPolicyStateMap,
 } from './modelPolicy.js';
 import { DEFAULT_M31A_MODEL } from '../config/models.js';
-import type { UserTierId } from '../config/tierTypes.js';
 
 // actions and stateTransitions are optional when defining ModelPolicy
 type PolicyConfig = Omit<ModelPolicy, 'actions' | 'stateTransitions'> & {
@@ -16,7 +15,6 @@ type PolicyConfig = Omit<ModelPolicy, 'actions' | 'stateTransitions'> & {
 export interface ModelPolicyOptions {
   previewEnabled?: boolean;
   isAutoSelection?: boolean;
-  userTier?: UserTierId;
 }
 
 const DEFAULT_ACTIONS: ModelPolicyActionMap = {

@@ -54,7 +54,6 @@ export * from './fallback/types.js';
 export * from './fallback/handler.js';
 
 export * from './config/adminPolicy.js';
-export * from './config/tierTypes.js';
 export * from './experiments/experiments.js';
 export * from './experiments/flagNames.js';
 export * from './experiments/types.js';

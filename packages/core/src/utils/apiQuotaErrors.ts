@@ -2,18 +2,22 @@ import {
   parseStructuredApiError,
   type ErrorInfo,
   type StructuredApiError,
-  type Help,
   type QuotaFailure,
   type RetryInfo,
+  type StructuredApiErrorDetail,
 } from './apiErrors.js';
 import { getErrorStatus, ModelNotFoundError } from './httpErrors.js';
 
-// Enum for Google API type strings
-enum GoogleApiType {
-  ERROR_INFO = 'type.googleapis.com/google.rpc.ErrorInfo',
-  HELP = 'type.googleapis.com/google.rpc.Help',
-  QUOTA_FAILURE = 'type.googleapis.com/google.rpc.QuotaFailure',
-  RETRY_INFO = 'type.googleapis.com/google.rpc.RetryInfo',
+function isQuotaFailure(d: StructuredApiErrorDetail): d is QuotaFailure {
+  return 'violations' in d && Array.isArray(d.violations);
+}
+
+function isErrorInfo(d: StructuredApiErrorDetail): d is ErrorInfo {
+  return 'reason' in d && typeof d.reason === 'string';
+}
+
+function isRetryInfo(d: StructuredApiErrorDetail): d is RetryInfo {
+  return 'retryDelay' in d && typeof d.retryDelay === 'string';
 }
 
 /**
@@ -38,10 +42,6 @@ export class TerminalQuotaError extends Error {
       : undefined;
     this.reason = reason;
   }
-
-  get isInsufficientCredits(): boolean {
-    return this.reason === 'INSUFFICIENT_G1_CREDITS_BALANCE';
-  }
 }
 
 /**
@@ -62,30 +62,6 @@ export class RetryableQuotaError extends Error {
     this.retryDelayMs = retryDelaySeconds
       ? retryDelaySeconds * 1000
       : undefined;
-  }
-}
-
-/**
- * An error indicating that user validation is required to continue.
- */
-export class ValidationRequiredError extends Error {
-  validationLink?: string;
-  validationDescription?: string;
-  learnMoreUrl?: string;
-  userHandled: boolean = false;
-
-  constructor(
-    message: string,
-    override readonly cause?: StructuredApiError,
-    validationLink?: string,
-    validationDescription?: string,
-    learnMoreUrl?: string,
-  ) {
-    super(message);
-    this.name = 'ValidationRequiredError';
-    this.validationLink = validationLink;
-    this.validationDescription = validationDescription;
-    this.learnMoreUrl = learnMoreUrl;
   }
 }
 
@@ -114,102 +90,11 @@ function parseDurationInSeconds(duration: string): number | null {
 const MAX_RETRYABLE_DELAY_SECONDS = 300; // 5 minutes
 
 /**
- * Valid Cloud Code API domains for VALIDATION_REQUIRED errors.
- */
-const CLOUDCODE_DOMAINS = [
-  'cloudcode-pa.googleapis.com',
-  'staging-cloudcode-pa.googleapis.com',
-  'autopush-cloudcode-pa.googleapis.com',
-];
-
-/**
- * Checks if the given domain belongs to a Cloud Code API endpoint.
- * Sanitizes stray characters that SSE stream parsing can inject into the
- * domain string before comparing.
- */
-function isCloudCodeDomain(domain: string): boolean {
-  const sanitized = domain.replace(/[^a-zA-Z0-9.-]/g, '');
-  return CLOUDCODE_DOMAINS.includes(sanitized);
-}
-
-/**
- * Checks if a 403 error requires user validation and extracts validation details.
- *
- * @param googleApiError The parsed Google API error to check.
- * @returns A `ValidationRequiredError` if validation is required, otherwise `null`.
- */
-function classifyValidationRequiredError(
-  googleApiError: StructuredApiError,
-): ValidationRequiredError | null {
-  const errorInfo = googleApiError.details.find(
-    (d): d is ErrorInfo => d['@type'] === GoogleApiType.ERROR_INFO,
-  );
-
-  if (!errorInfo) {
-    return null;
-  }
-
-  if (
-    !errorInfo.domain ||
-    !isCloudCodeDomain(errorInfo.domain) ||
-    errorInfo.reason !== 'VALIDATION_REQUIRED'
-  ) {
-    return null;
-  }
-
-  // Try to extract validation info from Help detail first
-  const helpDetail = googleApiError.details.find(
-    (d): d is Help => d['@type'] === GoogleApiType.HELP,
-  );
-
-  let validationLink: string | undefined;
-  let validationDescription: string | undefined;
-  let learnMoreUrl: string | undefined;
-
-  if (helpDetail?.links && helpDetail.links.length > 0) {
-    // First link is the validation link, extract description and URL
-    const validationLinkInfo = helpDetail.links[0];
-    validationLink = validationLinkInfo.url;
-    validationDescription = validationLinkInfo.description;
-
-    // Look for "Learn more" link - identified by description or support.google.com hostname
-    const learnMoreLink = helpDetail.links.find((link) => {
-      if (link.description.toLowerCase().trim() === 'learn more') return true;
-      const parsed = URL.canParse(link.url) ? new URL(link.url) : null;
-      return parsed?.hostname === 'support.google.com';
-    });
-    if (learnMoreLink) {
-      learnMoreUrl = learnMoreLink.url;
-    }
-  }
-
-  // Fallback to ErrorInfo metadata if Help detail not found
-  if (!validationLink) {
-    validationLink =
-      errorInfo.metadata?.['validation_link'] ??
-      errorInfo.metadata?.['validation_url'];
-  }
-  if (!learnMoreUrl) {
-    learnMoreUrl = errorInfo.metadata?.['validation_learn_more_url'];
-  }
-
-  return new ValidationRequiredError(
-    googleApiError.message,
-    googleApiError,
-    validationLink,
-    validationDescription,
-    learnMoreUrl,
-  );
-}
-/**
  * Analyzes a caught error and classifies it as a specific error type if applicable.
  *
  * Classification logic:
  * - 404 errors are classified as `ModelNotFoundError`.
- * - 403 errors with `VALIDATION_REQUIRED` from cloudcode-pa domains are classified
- *   as `ValidationRequiredError`.
  * - 429 or 499 errors are classified as either `TerminalQuotaError` or `RetryableQuotaError`:
- *   - CloudCode API: `RATE_LIMIT_EXCEEDED` → `RetryableQuotaError`, `QUOTA_EXHAUSTED` → `TerminalQuotaError`.
  *   - If the error indicates a daily limit (in QuotaFailure), it's a `TerminalQuotaError`.
  *   - If the error has a retry delay, it's a `RetryableQuotaError`.
  *   - If the error indicates a per-minute limit, it's a `RetryableQuotaError`.
@@ -224,32 +109,22 @@ export function classifyStructuredApiError(error: unknown): unknown {
   if (
     error instanceof TerminalQuotaError ||
     error instanceof RetryableQuotaError ||
-    error instanceof ValidationRequiredError ||
     (typeof error === 'object' &&
       error !== null &&
       'name' in error &&
       (error.name === 'TerminalQuotaError' ||
-        error.name === 'RetryableQuotaError' ||
-        error.name === 'ValidationRequiredError'))
+        error.name === 'RetryableQuotaError'))
   ) {
     return error;
   }
 
-  const googleApiError = parseStructuredApiError(error);
-  const status = googleApiError?.code ?? getErrorStatus(error);
-  const errorMessage = googleApiError?.message || extractErrorMessage(error);
+  const apiError = parseStructuredApiError(error);
+  const status = apiError?.code ?? getErrorStatus(error);
+  const errorMessage = apiError?.message || extractErrorMessage(error);
 
   if (status === 404) {
     const message = errorMessage.trim() || 'Model not found';
     return new ModelNotFoundError(message, status);
-  }
-
-  // Check for 403 VALIDATION_REQUIRED errors from Cloud Code API
-  if (status === 403 && googleApiError) {
-    const validationError = classifyValidationRequiredError(googleApiError);
-    if (validationError) {
-      return validationError;
-    }
   }
 
   // Universal limit: 0 check (moved outside and before the fallback block)
@@ -258,7 +133,7 @@ export function classifyStructuredApiError(error: unknown): unknown {
     (status === 429 || status === 499 || status === 503) &&
     /limit:\s*0(?!\d|\.\d)/.test(lowerMessage)
   ) {
-    const cause = googleApiError ?? {
+    const cause = apiError ?? {
       code: status ?? 429,
       message: errorMessage,
       details: [],
@@ -272,7 +147,7 @@ export function classifyStructuredApiError(error: unknown): unknown {
     (status === 400 || status === 429 || status === 499) &&
     isSpendingCapMessage(errorMessage)
   ) {
-    const cause = googleApiError ?? {
+    const cause = apiError ?? {
       code: status,
       message: errorMessage,
       details: [],
@@ -281,18 +156,16 @@ export function classifyStructuredApiError(error: unknown): unknown {
   }
 
   if (
-    !googleApiError ||
-    (googleApiError.code !== 429 &&
-      googleApiError.code !== 499 &&
-      googleApiError.code !== 503) ||
-    googleApiError.details.length === 0
+    !apiError ||
+    (apiError.code !== 429 && apiError.code !== 499 && apiError.code !== 503) ||
+    apiError.details.length === 0
   ) {
     // Fallback: try to parse the error message for a retry delay
     const match = errorMessage.match(/Please retry in ([0-9.]+(?:ms|s))/);
     if (match?.[1]) {
       const retryDelaySeconds = parseDurationInSeconds(match[1]);
       if (retryDelaySeconds !== null) {
-        const cause = googleApiError ?? {
+        const cause = apiError ?? {
           code: status ?? 429,
           message: errorMessage,
           details: [],
@@ -303,7 +176,7 @@ export function classifyStructuredApiError(error: unknown): unknown {
         return new RetryableQuotaError(errorMessage, cause, retryDelaySeconds);
       }
     } else if (status === 429 || status === 499 || status === 503) {
-      const cause = googleApiError ?? {
+      const cause = apiError ?? {
         code: status,
         message: errorMessage,
         details: [],
@@ -325,17 +198,11 @@ export function classifyStructuredApiError(error: unknown): unknown {
     return error; // Not a retryable error we can handle with structured details or a parsable retry message.
   }
 
-  const quotaFailure = googleApiError.details.find(
-    (d): d is QuotaFailure => d['@type'] === GoogleApiType.QUOTA_FAILURE,
-  );
+  const quotaFailure = apiError.details.find(isQuotaFailure);
 
-  const errorInfo = googleApiError.details.find(
-    (d): d is ErrorInfo => d['@type'] === GoogleApiType.ERROR_INFO,
-  );
+  const errorInfo = apiError.details.find(isErrorInfo);
 
-  const retryInfo = googleApiError.details.find(
-    (d): d is RetryInfo => d['@type'] === GoogleApiType.RETRY_INFO,
-  );
+  const retryInfo = apiError.details.find(isRetryInfo);
 
   // 1. Check for long-term limits in QuotaFailure or ErrorInfo
   if (quotaFailure) {
@@ -344,7 +211,7 @@ export function classifyStructuredApiError(error: unknown): unknown {
       if (quotaId.includes('PerDay') || quotaId.includes('Daily')) {
         return new TerminalQuotaError(
           `You have exhausted your daily quota on this model.`,
-          googleApiError,
+          apiError,
         );
       }
     }
@@ -365,59 +232,11 @@ export function classifyStructuredApiError(error: unknown): unknown {
       errorInfo.reason === 'MODEL_CAPACITY_EXCEEDED'
     ) {
       return new TerminalQuotaError(
-        googleApiError.message,
-        googleApiError,
+        apiError.message,
+        apiError,
         delaySeconds,
         errorInfo.reason,
       );
-    }
-
-    // INSUFFICIENT_G1_CREDITS_BALANCE is always terminal, regardless of domain
-    if (errorInfo.reason === 'INSUFFICIENT_G1_CREDITS_BALANCE') {
-      return new TerminalQuotaError(
-        googleApiError.message,
-        googleApiError,
-        delaySeconds,
-        errorInfo.reason,
-      );
-    }
-
-    // New Cloud Code API quota handling
-    if (errorInfo.domain) {
-      if (isCloudCodeDomain(errorInfo.domain)) {
-        if (errorInfo.reason === 'RATE_LIMIT_EXCEEDED') {
-          if (delaySeconds === undefined) {
-            return new TerminalQuotaError(
-              googleApiError.message,
-              googleApiError,
-              undefined,
-              errorInfo.reason,
-            );
-          }
-          const effectiveDelay = delaySeconds;
-          if (effectiveDelay > MAX_RETRYABLE_DELAY_SECONDS) {
-            return new TerminalQuotaError(
-              googleApiError.message,
-              googleApiError,
-              effectiveDelay,
-              errorInfo.reason,
-            );
-          }
-          return new RetryableQuotaError(
-            googleApiError.message,
-            googleApiError,
-            effectiveDelay,
-          );
-        }
-        if (errorInfo.reason === 'QUOTA_EXHAUSTED') {
-          return new TerminalQuotaError(
-            googleApiError.message,
-            googleApiError,
-            delaySeconds,
-            errorInfo.reason,
-          );
-        }
-      }
     }
   }
 
@@ -425,14 +244,14 @@ export function classifyStructuredApiError(error: unknown): unknown {
   if (retryInfo?.retryDelay && delaySeconds) {
     if (delaySeconds > MAX_RETRYABLE_DELAY_SECONDS) {
       return new TerminalQuotaError(
-        `${googleApiError.message}\nSuggested retry after ${retryInfo.retryDelay}.`,
-        googleApiError,
+        `${apiError.message}\nSuggested retry after ${retryInfo.retryDelay}.`,
+        apiError,
         delaySeconds,
       );
     }
     return new RetryableQuotaError(
-      `${googleApiError.message}\nSuggested retry after ${retryInfo.retryDelay}.`,
-      googleApiError,
+      `${apiError.message}\nSuggested retry after ${retryInfo.retryDelay}.`,
+      apiError,
       delaySeconds,
     );
   }
@@ -443,8 +262,8 @@ export function classifyStructuredApiError(error: unknown): unknown {
       const quotaId = violation.quotaId ?? '';
       if (quotaId.includes('PerMinute')) {
         return new RetryableQuotaError(
-          `${googleApiError.message}\nSuggested retry after 60s.`,
-          googleApiError,
+          `${apiError.message}\nSuggested retry after 60s.`,
+          apiError,
           60,
         );
       }
@@ -456,7 +275,7 @@ export function classifyStructuredApiError(error: unknown): unknown {
     if (quotaLimit.includes('PerMinute')) {
       return new RetryableQuotaError(
         `${errorInfo.reason}\nSuggested retry after 60s.`,
-        googleApiError,
+        apiError,
         60,
       );
     }
@@ -468,12 +287,12 @@ export function classifyStructuredApiError(error: unknown): unknown {
       errorMessage,
     )
   ) {
-    return new TerminalQuotaError(errorMessage, googleApiError);
+    return new TerminalQuotaError(errorMessage, apiError);
   }
 
   // If we reached this point, the status is 429, 499, or 503 and we have details,
   // but no specific violation was matched. We return a generic retryable error.
-  return new RetryableQuotaError(errorMessage, googleApiError);
+  return new RetryableQuotaError(errorMessage, apiError);
 }
 
 /** True when the API text is a project spending cap, not a short rate limit. */

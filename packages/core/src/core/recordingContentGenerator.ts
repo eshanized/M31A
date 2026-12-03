@@ -9,7 +9,6 @@ import {
 import { appendFileSync } from 'node:fs';
 import type { ContentGenerator } from './contentGenerator.js';
 import type { FakeResponse } from './fakeContentGenerator.js';
-import type { UserTierId } from '../config/tierTypes.js';
 import { safeJsonStringify } from '../utils/safeJsonStringify.js';
 import type { LlmRole } from '../telemetry/types.js';
 
@@ -24,14 +23,6 @@ export class RecordingContentGenerator implements ContentGenerator {
     private readonly realGenerator: ContentGenerator,
     private readonly filePath: string,
   ) {}
-
-  get userTier(): UserTierId | undefined {
-    return this.realGenerator.userTier;
-  }
-
-  get userTierName(): string | undefined {
-    return this.realGenerator.userTierName;
-  }
 
   async generateContent(
     request: GenerateContentParameters,

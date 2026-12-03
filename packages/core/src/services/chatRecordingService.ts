@@ -235,7 +235,7 @@ export function isResumableMessageRecord(message: MessageRecord): boolean {
     return !isIgnoredUserContent(contentString.trim());
   }
 
-  if (message.type === 'gemini') {
+  if (message.type === 'm31a') {
     return (
       contentString.trim().length > 0 ||
       (message.toolCalls?.length ?? 0) > 0 ||
@@ -298,7 +298,7 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
     }
     if (
       Array.isArray(patch.toolCalls) &&
-      existing.type === 'gemini' &&
+      existing.type === 'm31a' &&
       existing.toolCalls
     ) {
       for (const tcPatch of patch.toolCalls) {
@@ -907,7 +907,7 @@ export class ChatRecordingService {
       isResumable: isResumableMessageRecord(msg),
       contentFp: createFingerprint(msg.content),
     });
-    if (msg.type === 'gemini' && msg.toolCalls) {
+    if (msg.type === 'm31a' && msg.toolCalls) {
       for (const tc of msg.toolCalls) {
         this.toolCallMetaMap.set(tc.id, {
           id: tc.id,
@@ -1118,7 +1118,7 @@ export class ChatRecordingService {
         message.displayContent,
         message.id,
       );
-      if (msg.type === 'gemini') {
+      if (msg.type === 'm31a') {
         msg.thoughts = this.queuedThoughts;
         msg.tokens = this.queuedTokens;
         msg.model = message.model;
@@ -1174,7 +1174,7 @@ export class ChatRecordingService {
         total: respUsageMetadata.totalTokenCount ?? 0,
       };
       const lastMsg = this.getLastMessage(this.cachedConversation);
-      if (lastMsg && lastMsg.type === 'gemini' && !lastMsg.tokens) {
+      if (lastMsg && lastMsg.type === 'm31a' && !lastMsg.tokens) {
         lastMsg.tokens = tokens;
         this.queuedTokens = null;
         this.pushMessage(lastMsg);
@@ -1207,13 +1207,13 @@ export class ChatRecordingService {
 
     try {
       const incomingIds = new Set(enrichedToolCalls.map((tc) => tc.id));
-      type M31aMessageRecord = MessageRecord & { type: 'gemini' };
+      type M31aMessageRecord = MessageRecord & { type: 'm31a' };
       let targetMsg: M31aMessageRecord | undefined;
 
       for (let i = this.cachedConversation.messages.length - 1; i >= 0; i--) {
         const msg = this.cachedConversation.messages[i];
         if (
-          msg.type === 'gemini' &&
+          msg.type === 'm31a' &&
           msg.toolCalls?.some((tc) => incomingIds.has(tc.id))
         ) {
           targetMsg = msg;
@@ -1225,7 +1225,7 @@ export class ChatRecordingService {
         const lastMsg = this.getLastMessage(this.cachedConversation);
         if (
           lastMsg &&
-          lastMsg.type === 'gemini' &&
+          lastMsg.type === 'm31a' &&
           this.queuedThoughts.length === 0
         ) {
           targetMsg = lastMsg;
@@ -1234,8 +1234,8 @@ export class ChatRecordingService {
 
       if (!targetMsg) {
         const newMsg: MessageRecord = {
-          ...this.newMessage('gemini' as const, ''),
-          type: 'gemini' as const,
+          ...this.newMessage('m31a' as const, ''),
+          type: 'm31a' as const,
           toolCalls: enrichedToolCalls,
           model,
         };
@@ -1583,10 +1583,7 @@ export class ChatRecordingService {
             const contentStr = partListUnionToString(turnParts).trim();
             if (existingMeta.type === 'user') {
               existingMeta.isResumable = !isIgnoredUserContent(contentStr);
-            } else if (
-              existingMeta.type === 'gemini' &&
-              contentStr.length > 0
-            ) {
+            } else if (existingMeta.type === 'm31a' && contentStr.length > 0) {
               existingMeta.isResumable = true;
             }
           }
@@ -1594,7 +1591,7 @@ export class ChatRecordingService {
           anyChange = true;
           newMessagesAdded = true;
           const newMsg = this.newMessage(
-            turn.content.role === 'user' ? 'user' : 'gemini',
+            turn.content.role === 'user' ? 'user' : 'm31a',
             turnParts,
             undefined,
             turn.id,
@@ -1607,7 +1604,7 @@ export class ChatRecordingService {
 
       // 2. Specialized 'Masking Sync' for tool call results
       // If a user turn in history contains a functionResponse, we update the
-      // corresponding ToolCallRecord in the preceding gemini message.
+      // corresponding ToolCallRecord in the preceding m31a message.
       for (const turn of history) {
         if (turn.content.role !== 'user') continue;
         const turnParts = turn.content.parts || [];
@@ -1620,9 +1617,9 @@ export class ChatRecordingService {
               if (updateFingerprintIfChanged(tcMeta.resultFp, turnParts)) {
                 anyChange = true;
                 const m31aMsg = this.cachedConversation.messages.find(
-                  (m) => m.id === tcMeta.messageId && m.type === 'gemini',
+                  (m) => m.id === tcMeta.messageId && m.type === 'm31a',
                 );
-                if (m31aMsg && m31aMsg.type === 'gemini' && m31aMsg.toolCalls) {
+                if (m31aMsg && m31aMsg.type === 'm31a' && m31aMsg.toolCalls) {
                   const tc = m31aMsg.toolCalls.find((t) => t.id === callId);
                   if (tc) {
                     tc.result = turnParts;

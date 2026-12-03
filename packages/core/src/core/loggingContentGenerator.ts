@@ -19,7 +19,6 @@ import {
 } from '../telemetry/types.js';
 import type { LlmRole } from '../telemetry/llmRole.js';
 import type { Config } from '../config/config.js';
-import type { UserTierId } from '../config/tierTypes.js';
 import {
   logApiError,
   logApiRequest,
@@ -147,14 +146,6 @@ export class LoggingContentGenerator implements ContentGenerator {
 
   getWrapped(): ContentGenerator {
     return this.wrapped;
-  }
-
-  get userTier(): UserTierId | undefined {
-    return this.wrapped.userTier;
-  }
-
-  get userTierName(): string | undefined {
-    return this.wrapped.userTierName;
   }
 
   private shouldRecordPromptPayloads(): boolean {

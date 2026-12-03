@@ -106,9 +106,7 @@ export abstract class ExtensionLoader {
 
   private async maybeRefreshMemories(): Promise<void> {
     if (!this.config) {
-      throw new Error(
-        'Cannot refresh gemini memories prior to calling `start`.',
-      );
+      throw new Error('Cannot refresh M31A memories prior to calling `start`.');
     }
     if (
       !this.isStarting && // Don't refresh memories on the first call to `start`.
@@ -127,7 +125,7 @@ export abstract class ExtensionLoader {
   }
 
   /**
-   * Refreshes the gemini tools list if it is initialized and the extension has
+   * Refreshes the M31A tools list if it is initialized and the extension has
    * any excludeTools settings.
    */
   private async maybeRefreshM31aTools(extension: M31AExtension): Promise<void> {

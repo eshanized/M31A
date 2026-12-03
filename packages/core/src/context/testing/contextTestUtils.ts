@@ -1,3 +1,5 @@
+import * as os from 'node:os';
+import * as path from 'node:path';
 import { vi } from 'vitest';
 import { AgentChatHistory } from '../../core/agentChatHistory.js';
 import { ContextManager } from '../contextManager.js';
@@ -163,8 +165,9 @@ export function createMockEnvironment(
 ): ContextEnvironment {
   const llmClient = createMockLlmClient(['Mock LLM summary response']);
 
+  const tmpDir = os.tmpdir();
   const tracer = new ContextTracer({
-    targetDir: '/tmp',
+    targetDir: tmpDir,
     sessionId: 'mock-session',
   });
   const eventBus = new ContextEventBus();
@@ -174,8 +177,8 @@ export function createMockEnvironment(
     () => llmClient as BaseLlmClient,
     'mock-session',
     'mock-prompt-id',
-    '/tmp/.m31a/trace',
-    '/tmp/.m31a/tool-outputs',
+    path.join(tmpDir, '.m31a', 'trace'),
+    path.join(tmpDir, '.m31a', 'tool-outputs'),
     tracer,
     1,
     eventBus,
@@ -252,7 +255,7 @@ export function createMockContextConfig(
   const defaultConfig = {
     isContextManagementEnabled: vi.fn().mockReturnValue(true),
     storage: {
-      getProjectTempDir: vi.fn().mockReturnValue('/tmp/gemini-test'),
+      getProjectTempDir: vi.fn().mockReturnValue('/tmp/m31a-test'),
     },
     getBaseLlmClient: vi.fn().mockReturnValue(
       llmClientOverride || {
@@ -293,7 +296,7 @@ export function setupContextComponentTest(
     'test prompt-id',
     'test-session',
     '/tmp',
-    '/tmp/gemini-test',
+    '/tmp/m31a-test',
     tracer,
     1,
     eventBus,

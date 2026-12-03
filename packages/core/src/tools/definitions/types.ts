@@ -32,7 +32,7 @@ export interface CoreToolSet {
   apply_patch: FunctionDeclaration;
   session_search: FunctionDeclaration;
   execute: FunctionDeclaration;
-  google_web_search: FunctionDeclaration;
+  web_search: FunctionDeclaration;
   web_fetch: FunctionDeclaration;
   read_many_files: FunctionDeclaration;
   write_todos: FunctionDeclaration;

@@ -56,11 +56,11 @@ export interface ModelConfigAlias {
 
 // A model definition is a mapping from a model name to a list of features
 // that the model supports. Model names can be either direct model IDs
-// (gemini-2.5-pro) or aliases (auto).
+// (nvidia/nemotron-3-ultra-550b-a55b) or aliases (auto).
 export interface ModelDefinition {
   displayName?: string;
   tier?: string; // 'pro' | 'flash' | 'flash-lite' | 'custom' | 'auto'
-  family?: string; // The gemini family, e.g. 'gemini-3' | 'gemini-2'
+  family?: string; // The model family, e.g. 'nemotron' | 'm31a-3' | 'm31a-2'
   isPreview?: boolean;
   // Specifies whether the model should be visible in the dialog.
   isVisible?: boolean;
@@ -91,10 +91,10 @@ export interface ModelResolution {
 
 /** The actual state of the current session. */
 export interface ResolutionContext {
-  useGemini3_1?: boolean;
-  useGemini3_1FlashLite?: boolean;
+  useM31a3_1?: boolean;
+  useM31a3_1FlashLite?: boolean;
   useLatestFlashLite?: boolean;
-  useGemini3_5Flash?: boolean;
+  useM31a3_5Flash?: boolean;
   useLatestFlash?: boolean;
   useCustomTools?: boolean;
   hasAccessToPreview?: boolean;
@@ -104,10 +104,10 @@ export interface ResolutionContext {
 
 /** The requirements defined in the registry. */
 export interface ResolutionCondition {
-  useGemini3_1?: boolean;
-  useGemini3_1FlashLite?: boolean;
+  useM31a3_1?: boolean;
+  useM31a3_1FlashLite?: boolean;
   useLatestFlashLite?: boolean;
-  useGemini3_5Flash?: boolean;
+  useM31a3_5Flash?: boolean;
   useLatestFlash?: boolean;
   useCustomTools?: boolean;
   hasAccessToPreview?: boolean;
@@ -216,7 +216,7 @@ export class ModelConfigService {
     }
 
     // For unknown models, return an implicit custom definition to match legacy behavior.
-    if (!modelId.startsWith('gemini-')) {
+    if (!modelId.startsWith('m31a-')) {
       return {
         tier: 'custom',
         family: 'custom',
@@ -239,22 +239,22 @@ export class ModelConfigService {
       if (value === undefined) return true;
 
       switch (key) {
-        case 'useGemini3_1':
-          return value === context.useGemini3_1;
+        case 'useM31a3_1':
+          return value === context.useM31a3_1;
         case 'useLatestFlashLite':
-        case 'useGemini3_1FlashLite': {
+        case 'useM31a3_1FlashLite': {
           const actualValue =
             key === 'useLatestFlashLite'
-              ? (context.useLatestFlashLite ?? context.useGemini3_1FlashLite)
-              : (context.useGemini3_1FlashLite ?? context.useLatestFlashLite);
+              ? (context.useLatestFlashLite ?? context.useM31a3_1FlashLite)
+              : (context.useM31a3_1FlashLite ?? context.useLatestFlashLite);
           return value === actualValue;
         }
         case 'useLatestFlash':
-        case 'useGemini3_5Flash': {
+        case 'useM31a3_5Flash': {
           const actualValue =
             key === 'useLatestFlash'
-              ? (context.useLatestFlash ?? context.useGemini3_5Flash)
-              : (context.useGemini3_5Flash ?? context.useLatestFlash);
+              ? (context.useLatestFlash ?? context.useM31a3_5Flash)
+              : (context.useM31a3_5Flash ?? context.useLatestFlash);
           return value === actualValue;
         }
         case 'useCustomTools':

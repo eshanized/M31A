@@ -1,5 +1,4 @@
-// DISCLAIMER: This is a copied version of https://github.com/googleapis/js-genai/blob/main/src/chats.ts with the intention of working around a key bug
-// where function responses are not treated as "valid" responses: https://b.corp.google.com/issues/420354090
+// Chat session management ensuring function responses are recorded and validated cleanly.
 
 import {
   createUserContent,
@@ -34,7 +33,6 @@ import {
   type RecoveryNudgeKind,
   type RetryBudget,
 } from '../utils/retryBudgets.js';
-import type { ValidationRequiredError } from '../utils/apiQuotaErrors.js';
 import { getErrorStatus } from '../utils/httpErrors.js';
 import { resolveModel } from '../config/models.js';
 import { hasCycleInSchema } from '../tools/tools.js';
@@ -555,7 +553,7 @@ export class M31aChat {
    *
    * @example
    * ```ts
-   * const chat = ai.chats.create({model: 'gemini-2.0-flash'});
+   * const chat = ai.chats.create({model: 'nvidia/nemotron-3-ultra-550b-a55b'});
    * const response = await chat.sendMessageStream({
    * message: 'Why is the sky blue?'
    * });
@@ -677,7 +675,7 @@ export class M31aChat {
 
           // Turn 2: Synthetic Model Acknowledgment
           const modelId = this.chatRecordingService.recordSyntheticMessage(
-            'gemini',
+            'm31a',
             [
               {
                 text: 'Binary content received. Proceeding with analysis.',
@@ -1073,7 +1071,7 @@ export class M31aChat {
         { text: INTERRUPTED_RESPONSE_PLACEHOLDER },
       ];
       const id = this.chatRecordingService.recordSyntheticMessage(
-        'gemini',
+        'm31a',
         placeholderParts,
       );
       this.agentHistory.push({
@@ -1362,21 +1360,6 @@ export class M31aChat {
       error?: unknown,
     ) => handleFallback(this.context.config, lastModelToUse, authType, error);
 
-    const onValidationRequiredCallback = async (
-      validationError: ValidationRequiredError,
-    ) => {
-      const handler = this.context.config.getValidationHandler();
-      if (typeof handler !== 'function') {
-        // No handler registered, re-throw to show default error message
-        throw validationError;
-      }
-      return handler(
-        validationError.validationLink,
-        validationError.validationDescription,
-        validationError.learnMoreUrl,
-      );
-    };
-
     const configuredRequestAttempts =
       availabilityMaxAttempts ?? this.context.config.getMaxAttempts();
     // The request layer draws from the same additive budget as the outer
@@ -1387,7 +1370,6 @@ export class M31aChat {
 
     const streamResponse = await retryWithBackoff(apiCall, {
       onPersistent429: onPersistent429Callback,
-      onValidationRequired: onValidationRequiredCallback,
       authType: this.context.config.getContentGeneratorConfig()?.authType,
       retryFetchErrors: this.context.config.getRetryFetchErrors(),
       signal: abortSignal,
@@ -1505,7 +1487,7 @@ export class M31aChat {
       this.agentHistory.push(content);
     } else {
       const id = this.chatRecordingService.recordSyntheticMessage(
-        content.role === 'user' ? 'user' : 'gemini',
+        content.role === 'user' ? 'user' : 'm31a',
         content.parts || [],
       );
       this.agentHistory.push({ id, content });
@@ -1547,7 +1529,7 @@ export class M31aChat {
         return item;
       }
       const id = this.chatRecordingService.recordSyntheticMessage(
-        item.role === 'user' ? 'user' : 'gemini',
+        item.role === 'user' ? 'user' : 'm31a',
         item.parts || [],
       );
       return { id, content: item };
@@ -1965,13 +1947,13 @@ export class M31aChat {
     if (responseText || hasThoughts || hasToolCall) {
       id = this.chatRecordingService.recordMessage({
         model,
-        type: 'gemini',
+        type: 'm31a',
         content: responseText,
       });
     } else {
       // Still need a durable ID even if response is empty (e.g. only tool calls)
       id = this.chatRecordingService.recordSyntheticMessage(
-        'gemini',
+        'm31a',
         consolidatedParts,
       );
     }

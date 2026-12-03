@@ -1,6 +1,5 @@
 import { isApiError, isStructuredError } from './quotaErrorDetection.js';
 import { DEFAULT_M31A_MODEL } from '../config/models.js';
-import type { UserTierId } from '../config/tierTypes.js';
 import { AuthType } from '../core/contentGenerator.js';
 
 const RATE_LIMIT_ERROR_MESSAGE_NVIDIA_NIM =
@@ -27,7 +26,7 @@ function getRateLimitMessage(
 export function parseAndFormatApiError(
   error: unknown,
   authType?: AuthType,
-  userTier?: UserTierId,
+  _unusedTier?: unknown,
   currentModel?: string,
   fallbackModel?: string,
 ): string {

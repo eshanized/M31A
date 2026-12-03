@@ -71,7 +71,7 @@ export class ContextBuilder {
     return minimalContext as SafetyCheckInput['context'];
   }
 
-  // Helper to convert Google GenAI Content[] to Safety Protocol ConversationTurn[]
+  // Helper to convert Content[] to Safety Protocol ConversationTurn[]
   private convertHistoryToTurns(
     history: readonly Content[],
   ): ConversationTurn[] {

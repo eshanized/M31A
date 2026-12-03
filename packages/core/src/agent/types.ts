@@ -309,7 +309,7 @@ export type ElicitationResponse = {
 } & WithMeta;
 
 export interface ErrorData {
-  // One of https://github.com/googleapis/googleapis/blob/master/google/rpc/code.proto
+  // Standard RPC status codes
   status: // 400
   | 'INVALID_ARGUMENT'
     | 'FAILED_PRECONDITION'

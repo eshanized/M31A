@@ -15,7 +15,7 @@ type IdeContextSubscriber = (ideContext?: IdeContext) => void;
 const EXCLUDED_IDE_CONTEXT_PATH_PATTERNS: readonly RegExp[] = [
   /(?:^|\/)\.(?:vscode|m31a)\/settings\.json$/i,
   /(?:^|\/)(?:(?:Code|VSCodium|Cursor|Windsurf)(?:[^/]*)\/User(?:\/profiles\/[^/]+)?|\.(?:vscode|vscodium|cursor|windsurf)-server\/[^/]+\/Machine)\/settings\.json$/i,
-  /(?:^|\/)(?:m31a|gemini)\.md$/i,
+  /(?:^|\/)m31a\.md$/i,
 ];
 
 /**

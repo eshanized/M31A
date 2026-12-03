@@ -1,8 +1,68 @@
-import { MCPServerConfig, type Config } from './config.js';
-import type {
-  McpConfigDefinition,
-  RequiredMcpServerConfig,
-} from './tierTypes.js';
+import { z } from 'zod';
+import { MCPServerConfig, AuthProviderType, type Config } from './config.js';
+
+const ExtensionsSettingSchema = z.object({
+  extensionsEnabled: z.boolean().optional(),
+});
+
+const CliFeatureSettingSchema = z.object({
+  extensionsSetting: ExtensionsSettingSchema.optional(),
+  unmanagedCapabilitiesEnabled: z.boolean().optional(),
+});
+
+const McpServerConfigSchema = z.object({
+  url: z.string().optional(),
+  type: z.enum(['sse', 'http']).optional(),
+  trust: z.boolean().optional(),
+  includeTools: z.array(z.string()).optional(),
+  excludeTools: z.array(z.string()).optional(),
+});
+
+const RequiredMcpServerOAuthSchema = z.object({
+  scopes: z.array(z.string()).optional(),
+  clientId: z.string().optional(),
+  clientSecret: z.string().optional(),
+});
+
+export const RequiredMcpServerConfigSchema = z.object({
+  url: z.string(),
+  type: z.enum(['sse', 'http']),
+  authProviderType: z.nativeEnum(AuthProviderType).optional(),
+  oauth: RequiredMcpServerOAuthSchema.optional(),
+  targetAudience: z.string().optional(),
+  targetServiceAccount: z.string().optional(),
+  headers: z.record(z.string()).optional(),
+  trust: z.boolean().optional(),
+  timeout: z.number().optional(),
+  description: z.string().optional(),
+  includeTools: z.array(z.string()).optional(),
+  excludeTools: z.array(z.string()).optional(),
+});
+
+export type RequiredMcpServerConfig = z.infer<
+  typeof RequiredMcpServerConfigSchema
+>;
+
+export const McpConfigDefinitionSchema = z.object({
+  mcpServers: z.record(McpServerConfigSchema).optional(),
+  requiredMcpServers: z.record(RequiredMcpServerConfigSchema).optional(),
+});
+
+export type McpConfigDefinition = z.infer<typeof McpConfigDefinitionSchema>;
+
+export const AdminControlsSettingsSchema = z.object({
+  strictModeDisabled: z.boolean().optional(),
+  mcpSetting: z
+    .object({
+      mcpEnabled: z.boolean().optional(),
+      mcpConfig: McpConfigDefinitionSchema.optional(),
+      requiredMcpConfig: z.record(RequiredMcpServerConfigSchema).optional(),
+    })
+    .optional(),
+  cliFeatureSetting: CliFeatureSettingSchema.optional(),
+});
+
+export type AdminControlsSettings = z.infer<typeof AdminControlsSettingsSchema>;
 
 function isMcpConfigDefinition(
   value: McpConfigDefinition | Record<string, MCPServerConfig>,

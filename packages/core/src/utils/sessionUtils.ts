@@ -101,7 +101,7 @@ export function isIgnoredUserContent(trimmedContent: string): boolean {
 /**
  * Converts session/conversation data into M31A client history formats.
  *
- * When a model (`gemini`) turn contains `toolCalls`, this function performs a
+ * When a model (`m31a`) turn contains `toolCalls`, this function performs a
  * forward scan up to the next model turn to check whether subsequent `user`
  * messages already record `functionResponse` parts for those tool calls:
  * - Tool calls already covered by a subsequent `user` turn are not re-synthesized.
@@ -168,7 +168,7 @@ export function convertSessionToClientHistory(
           parts,
         },
       });
-    } else if (msg.type === 'gemini') {
+    } else if (msg.type === 'm31a') {
       seenFunctionResponseIds.clear();
       const modelParts: Part[] = [];
 
@@ -227,7 +227,7 @@ export function convertSessionToClientHistory(
           let targetUserMsgId: string | undefined;
           for (let j = i + 1; j < messages.length; j++) {
             const nextMsg = messages[j];
-            if (nextMsg.type === 'gemini') {
+            if (nextMsg.type === 'm31a') {
               break;
             }
             if (nextMsg.type === 'user' && nextMsg.content) {

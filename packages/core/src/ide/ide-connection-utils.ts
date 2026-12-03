@@ -357,20 +357,11 @@ export async function getConnectionConfigFromFile(
 ): Promise<DiscoveredConnectionConfig | undefined> {
   const baseTmpDir = os.tmpdir();
   const primaryDir = getIdeConnectionDir(baseTmpDir);
-  const primaryConfig = await readConnectionConfigFromDirectory(
+  return readConnectionConfigFromDirectory(
     primaryDir,
     pid,
     Boolean(process.getuid),
   );
-  if (primaryConfig) {
-    return primaryConfig;
-  }
-
-  const legacyDir = path.join(baseTmpDir, 'gemini', 'ide');
-  if (legacyDir !== primaryDir) {
-    return readConnectionConfigFromDirectory(legacyDir, pid, false);
-  }
-  return undefined;
 }
 
 // Sort files to prioritize the one matching the target pid,

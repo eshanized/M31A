@@ -738,7 +738,7 @@ export async function loadPoliciesFromToml(
  * tool name matches any discovered tool. Emits warnings for likely typos
  * using Levenshtein distance.
  *
- * @param serverName The MCP server name (e.g., "google-workspace")
+ * @param serverName The MCP server name (e.g., "workspace")
  * @param discoveredToolNames The tool names discovered from this server (simple names, not fully qualified)
  * @param policyRules The current set of policy rules to validate against
  * @returns Array of warning messages for unrecognized MCP tool names

@@ -11,7 +11,7 @@ export class FileKeychain implements Keychain {
 
   constructor() {
     const configDir = path.join(homedir(), M31A_DIR);
-    this.tokenFilePath = path.join(configDir, 'gemini-credentials.json');
+    this.tokenFilePath = path.join(configDir, 'm31a-credentials.json');
     this.encryptionKey = this.deriveEncryptionKey();
   }
 

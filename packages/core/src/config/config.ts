@@ -80,13 +80,7 @@ import {
 } from '../telemetry/index.js';
 import { coreEvents, CoreEvent } from '../utils/events.js';
 import { tokenLimit } from '../core/tokenLimits.js';
-import {
-  DEFAULT_M31A_EMBEDDING_MODEL,
-  DEFAULT_M31A_MODEL,
-  isAutoModel,
-  isM31a3Model,
-  resolveModel,
-} from './models.js';
+import { DEFAULT_M31A_EMBEDDING_MODEL, isM31a3Model } from './models.js';
 import { shouldAttemptBrowserLaunch } from '../utils/browser.js';
 import type { MCPOAuthConfig } from '../mcp/oauth-provider.js';
 import { checkPathTrust } from '../utils/trust.js';
@@ -115,10 +109,7 @@ import {
   ApprovalModeSwitchEvent,
   ApprovalModeDurationEvent,
 } from '../telemetry/types.js';
-import type {
-  FallbackModelHandler,
-  ValidationHandler,
-} from '../fallback/types.js';
+import type { FallbackModelHandler } from '../fallback/types.js';
 import { ModelAvailabilityService } from '../availability/modelAvailabilityService.js';
 import { ModelRouterService } from '../routing/modelRouterService.js';
 import { OutputFormat } from '../output/types.js';
@@ -159,7 +150,7 @@ import {
   type SafetyCheckerRule,
 } from '../policy/types.js';
 import { HookSystem } from '../hooks/index.js';
-import type { UserTierId, AdminControlsSettings } from './tierTypes.js';
+import type { AdminControlsSettings } from './adminPolicy.js';
 import type { HierarchicalMemory } from './memory.js';
 import {
   getExperiments,
@@ -500,9 +491,9 @@ export class MCPServerConfig {
     readonly oauth?: MCPOAuthConfig,
     readonly authProviderType?: AuthProviderType,
     // Service Account Configuration
-    /* targetAudience format: CLIENT_ID.apps.googleusercontent.com */
+    /* targetAudience format: OAuth client audience identifier */
     readonly targetAudience?: string,
-    /* targetServiceAccount format: <service-account-name>@<project-num>.iam.gserviceaccount.com */
+    /* targetServiceAccount format: <service-account-name>@<project>.iam.serviceaccount */
     readonly targetServiceAccount?: string,
   ) {}
 }
@@ -855,28 +846,7 @@ export class Config implements McpContext, AgentLoopContext {
   private readonly _enabledExtensions: string[];
   private readonly enableExtensionReloading: boolean;
   fallbackModelHandler?: FallbackModelHandler;
-  validationHandler?: ValidationHandler;
   private quotaErrorOccurred: boolean = false;
-  private modelQuotas: Map<
-    string,
-    { remaining: number; limit: number; resetTime?: string }
-  > = new Map();
-  private lastEmittedQuotaRemaining: number | undefined;
-  private lastEmittedQuotaLimit: number | undefined;
-
-  private emitQuotaChangedEvent(): void {
-    const remaining = this.getQuotaRemaining();
-    const limit = this.getQuotaLimit();
-    const resetTime = this.getQuotaResetTime();
-    if (
-      this.lastEmittedQuotaRemaining !== remaining ||
-      this.lastEmittedQuotaLimit !== limit
-    ) {
-      this.lastEmittedQuotaRemaining = remaining;
-      this.lastEmittedQuotaLimit = limit;
-      coreEvents.emitQuotaChanged(remaining, limit, resetTime);
-    }
-  }
 
   private readonly summarizeToolOutput:
     | Record<string, SummarizeToolOutputSettings>
@@ -1621,14 +1591,6 @@ export class Config implements McpContext, AgentLoopContext {
     return getExperiments();
   }
 
-  getUserTier(): UserTierId | undefined {
-    return this.contentGenerator?.userTier;
-  }
-
-  getUserTierName(): string | undefined {
-    return this.contentGenerator?.userTierName;
-  }
-
   /**
    * Provides access to the BaseLlmClient for stateless LLM operations.
    */
@@ -1766,12 +1728,6 @@ export class Config implements McpContext, AgentLoopContext {
     this.compressionTruncationCounter = 0;
     this.quotaErrorOccurred = false;
     this.modelAvailabilityService.reset();
-    this.modelQuotas.clear();
-
-    // Force an event emission to clear the UI display
-    coreEvents.emitQuotaChanged(undefined, undefined, undefined);
-    this.lastEmittedQuotaRemaining = undefined;
-    this.lastEmittedQuotaLimit = undefined;
 
     if (previousPlansDir) {
       this.refreshSessionScopedPlansDirectory(previousPlansDir);
@@ -1876,9 +1832,6 @@ export class Config implements McpContext, AgentLoopContext {
       // When the user explicitly sets a model, that becomes the active model.
       this._activeModel = newModel;
       coreEvents.emitModelChanged(newModel);
-      this.lastEmittedQuotaRemaining = undefined;
-      this.lastEmittedQuotaLimit = undefined;
-      this.emitQuotaChangedEvent();
     }
     if (this.onModelChange && !isTemporary) {
       this.onModelChange(newModel);
@@ -1941,14 +1894,6 @@ export class Config implements McpContext, AgentLoopContext {
     return this.fallbackModelHandler;
   }
 
-  setValidationHandler(handler: ValidationHandler): void {
-    this.validationHandler = handler;
-  }
-
-  getValidationHandler(): ValidationHandler | undefined {
-    return this.validationHandler;
-  }
-
   resetTurn(): void {
     this.modelAvailabilityService.resetTurn();
     this._activeModel = this.model;
@@ -1964,87 +1909,6 @@ export class Config implements McpContext, AgentLoopContext {
 
   getQuotaErrorOccurred(): boolean {
     return this.quotaErrorOccurred;
-  }
-
-  setQuota(
-    remaining: number | undefined,
-    limit: number | undefined,
-    modelId?: string,
-  ): void {
-    const activeModel = modelId ?? this.getActiveModel();
-    if (remaining !== undefined && limit !== undefined) {
-      const current = this.modelQuotas.get(activeModel);
-      if (
-        !current ||
-        current.remaining !== remaining ||
-        current.limit !== limit
-      ) {
-        this.modelQuotas.set(activeModel, { remaining, limit });
-        this.emitQuotaChangedEvent();
-      }
-    }
-  }
-
-  private getPooledQuota(): {
-    remaining?: number;
-    limit?: number;
-    resetTime?: string;
-  } {
-    const model = this.getModel();
-    if (!isAutoModel(model, this)) {
-      return {};
-    }
-
-    const primaryModel = resolveModel(model, this);
-
-    const proModel = primaryModel;
-    const flashModel = DEFAULT_M31A_MODEL;
-
-    const proQuota = this.modelQuotas.get(proModel);
-    const flashQuota = this.modelQuotas.get(flashModel);
-
-    if (proQuota || flashQuota) {
-      // For reset time, take the one that is furthest in the future (most conservative)
-      const resetTime = [proQuota?.resetTime, flashQuota?.resetTime]
-        .filter((t): t is string => !!t)
-        .sort()
-        .reverse()[0];
-
-      return {
-        remaining: (proQuota?.remaining ?? 0) + (flashQuota?.remaining ?? 0),
-        limit: (proQuota?.limit ?? 0) + (flashQuota?.limit ?? 0),
-        resetTime,
-      };
-    }
-
-    return {};
-  }
-
-  getQuotaRemaining(): number | undefined {
-    const pooled = this.getPooledQuota();
-    if (pooled.remaining !== undefined) {
-      return pooled.remaining;
-    }
-    const primaryModel = resolveModel(this.getModel(), this);
-    return this.modelQuotas.get(primaryModel)?.remaining;
-  }
-
-  getQuotaLimit(): number | undefined {
-    const pooled = this.getPooledQuota();
-    if (pooled.limit !== undefined) {
-      return pooled.limit;
-    }
-    const primaryModel = resolveModel(this.getModel(), this);
-    return this.modelQuotas.get(primaryModel)?.limit;
-  }
-
-  getQuotaResetTime(): string | undefined {
-    const pooled = this.getPooledQuota();
-    if (pooled.resetTime !== undefined) {
-      return pooled.resetTime;
-    }
-    const primaryModel = resolveModel(this.getModel(), this);
-    return this.modelQuotas.get(primaryModel)?.resetTime;
   }
 
   getEmbeddingModel(): string {
@@ -2242,7 +2106,7 @@ export class Config implements McpContext, AgentLoopContext {
   }
 
   /**
-   * The user configured MCP servers (via gemini settings files).
+   * The user configured MCP servers (via M31A settings files).
    *
    * Does NOT include mcp servers configured by extensions.
    */

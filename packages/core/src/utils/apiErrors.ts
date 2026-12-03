@@ -1,13 +1,13 @@
 /**
  * @fileoverview
- * This file contains types and functions for parsing structured Google API errors.
+ * This file contains types and functions for parsing structured API errors.
  */
 
 /**
  * Sanitize a JSON string before parsing to handle known SSE stream corruption.
  * SSE stream parsing can inject stray commas — the observed pattern is a comma
  * at the end of one line followed by a stray comma on the next line, e.g.:
- *   `"domain": "cloudcode-pa.googleapis.com",\n ,       "metadata": {`
+ *   `"domain": "api.example.com",\n ,       "metadata": {`
  * This collapses duplicate commas (possibly separated by whitespace/newlines)
  * into a single comma, preserving the whitespace.
  */
@@ -24,29 +24,29 @@ function sanitizeJsonString(jsonStr: string): string {
 }
 
 /**
- * Based on google/rpc/error_details.proto
+ * Structured error detail types.
  */
 
 export interface ErrorInfo {
-  '@type': 'type.googleapis.com/google.rpc.ErrorInfo';
+  '@type'?: string;
   reason: string;
   domain?: string;
   metadata?: { [key: string]: string };
 }
 
 export interface RetryInfo {
-  '@type': 'type.googleapis.com/google.rpc.RetryInfo';
+  '@type'?: string;
   retryDelay: string; // e.g. "51820.638305887s"
 }
 
 export interface DebugInfo {
-  '@type': 'type.googleapis.com/google.rpc.DebugInfo';
+  '@type'?: string;
   stackEntries: string[];
   detail: string;
 }
 
 export interface QuotaFailure {
-  '@type': 'type.googleapis.com/google.rpc.QuotaFailure';
+  '@type'?: string;
   violations: Array<{
     subject?: string;
     description?: string;
@@ -60,7 +60,7 @@ export interface QuotaFailure {
 }
 
 export interface PreconditionFailure {
-  '@type': 'type.googleapis.com/google.rpc.PreconditionFailure';
+  '@type'?: string;
   violations: Array<{
     type: string;
     subject: string;
@@ -69,13 +69,13 @@ export interface PreconditionFailure {
 }
 
 export interface LocalizedMessage {
-  '@type': 'type.googleapis.com/google.rpc.LocalizedMessage';
+  '@type'?: string;
   locale: string;
   message: string;
 }
 
 export interface BadRequest {
-  '@type': 'type.googleapis.com/google.rpc.BadRequest';
+  '@type'?: string;
   fieldViolations: Array<{
     field: string;
     description: string;
@@ -85,13 +85,13 @@ export interface BadRequest {
 }
 
 export interface RequestInfo {
-  '@type': 'type.googleapis.com/google.rpc.RequestInfo';
+  '@type'?: string;
   requestId: string;
   servingData: string;
 }
 
 export interface ResourceInfo {
-  '@type': 'type.googleapis.com/google.rpc.ResourceInfo';
+  '@type'?: string;
   resourceType: string;
   resourceName: string;
   owner: string;
@@ -99,7 +99,7 @@ export interface ResourceInfo {
 }
 
 export interface Help {
-  '@type': 'type.googleapis.com/google.rpc.Help';
+  '@type'?: string;
   links: Array<{
     description: string;
     url: string;
@@ -131,11 +131,11 @@ type ErrorShape = {
 };
 
 /**
- * Parses an error object to check if it's a structured Google API error
+ * Parses an error object to check if it's a structured API error
  * and extracts all details.
  *
  * This function can handle two formats:
- * 1. Standard Google API errors where `details` is a top-level field.
+ * 1. Standard structured API errors where `details` is a top-level field.
  * 2. Errors where the entire structured error object is stringified inside
  *    the `message` field of a wrapper error.
  *
@@ -155,8 +155,7 @@ export function parseStructuredApiError(
     error !== null &&
     'name' in error &&
     (error.name === 'TerminalQuotaError' ||
-      error.name === 'RetryableQuotaError' ||
-      error.name === 'ValidationRequiredError')
+      error.name === 'RetryableQuotaError')
   ) {
     return null;
   }

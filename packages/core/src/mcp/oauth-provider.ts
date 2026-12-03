@@ -474,8 +474,8 @@ export class MCPOAuthProvider {
       ? extractOAuthUrlOrigin(config.issuer, 'issuer')
       : undefined;
 
-    // Explicit manual multi-origin configurations (e.g., Google OAuth where
-    // authorizationUrl is accounts.google.com and tokenUrl is oauth2.googleapis.com)
+    // Explicit manual multi-origin configurations (e.g., separate
+    // authorizationUrl and tokenUrl origins)
     // are permitted only when authorizationUrl, tokenUrl, and clientId were all
     // explicitly provided upfront without remote discovery. Even then, if an
     // explicit issuer is configured, authorizationUrl must still match issuerOrigin.

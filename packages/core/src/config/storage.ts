@@ -95,7 +95,7 @@ export class Storage {
     }
 
     // When running in a sandbox, the container launcher mounts an ephemeral
-    // directory at the global gemini directory location (/home/node/.m31a).
+    // directory at the global M31A directory location (/home/node/.m31a).
     // For non-sandbox mode, runtime state and global config share the same path.
     return Storage.getGlobalM31aDir();
   }

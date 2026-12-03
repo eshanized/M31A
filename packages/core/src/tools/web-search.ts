@@ -137,8 +137,7 @@ export class WebSearchTool extends BaseDeclarativeTool<
   WebSearchToolParams,
   WebSearchToolResult
 > {
-  // Keep the historic google_web_search tool name for policy and model-schema
-  // compatibility while allowing any WebSearchProvider adapter underneath.
+  // Delegates web search to the configured WebSearchProvider adapter.
   static readonly Name = WEB_SEARCH_TOOL_NAME;
 
   constructor(

@@ -21,7 +21,7 @@ const COMPUTER_USE_MODEL_PATTERN = /^nvidia\/.*-computer-use-/;
 
 /**
  * Returns true if the model name belongs to the computer-use family
- * (matches gemini-*-computer-use-*).
+ * (matches nvidia/*-computer-use-*).
  */
 export function isComputerUseModel(model: string): boolean {
   return COMPUTER_USE_MODEL_PATTERN.test(model);

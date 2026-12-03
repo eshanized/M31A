@@ -219,7 +219,7 @@ export class UiTelemetryService extends EventEmitter {
     let totalTokensInContext = 0;
 
     for (const message of conversation.messages) {
-      if (message.type === 'gemini') {
+      if (message.type === 'm31a') {
         const model = message.model || 'unknown';
         const modelMetrics = this.getOrCreateModelMetrics(model);
 
@@ -239,7 +239,7 @@ export class UiTelemetryService extends EventEmitter {
             modelMetrics.tokens.prompt - modelMetrics.tokens.cached,
           );
 
-          // The total tokens of the last Gemini message represents the context
+          // The total tokens of the last M31A message represents the context
           // size at that point in time.
           totalTokensInContext = message.tokens.total;
         }

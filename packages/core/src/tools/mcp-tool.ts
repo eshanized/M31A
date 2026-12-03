@@ -312,7 +312,7 @@ export class DiscoveredMCPToolInvocation extends BaseToolInvocation<
     toolAnnotationsData?: Record<string, unknown>,
   ) {
     // Use composite format for policy checks: serverName__toolName
-    // This enables server wildcards (e.g., "google-workspace__*")
+    // This enables server wildcards (e.g., "workspace__*")
     // while still allowing specific tool rules.
     // We use the same sanitized names as the registry to ensure policy matches.
 
@@ -711,7 +711,6 @@ function getStringifiedResultForDisplay(rawResponse: Part[]): string {
 
 /**
  * Maximum length for a function name in the M31A API.
- * @see https://docs.cloud.google.com/vertex-ai/generative-ai/docs/model-reference/function-calling#functiondeclaration
  */
 const MAX_FUNCTION_NAME_LENGTH = 64;
 

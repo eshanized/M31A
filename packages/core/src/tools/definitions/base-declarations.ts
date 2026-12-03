@@ -74,8 +74,8 @@ export const SESSION_SEARCH_PARAM_LIMIT = 'limit';
 export const EXECUTE_TOOL_NAME = 'execute';
 export const EXECUTE_PARAM_CODE = 'code';
 
-// -- google_web_search --
-export const WEB_SEARCH_TOOL_NAME = 'google_web_search';
+// -- web_search --
+export const WEB_SEARCH_TOOL_NAME = 'web_search';
 export const WEB_SEARCH_PARAM_QUERY = 'query';
 
 // -- write_todos --

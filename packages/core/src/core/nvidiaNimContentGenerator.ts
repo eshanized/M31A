@@ -2,7 +2,7 @@
  * NVIDIA NIM content generator.
  *
  * M31A talks to NVIDIA NIM (https://docs.nvidia.com/nim/) through its
- * OpenAI-compatible HTTP API. No Google model, auth, or endpoint is used.
+ * OpenAI-compatible HTTP API.
  *
  * Endpoint:  POST {baseUrl}/chat/completions   (OpenAI-compatible)
  * Auth:      Authorization: Bearer ${NVIDIA_API_KEY}

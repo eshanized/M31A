@@ -101,7 +101,6 @@ export function resolvePolicyChain(
       const isAutoSelection = isAutoPreferred || isAutoConfigured;
       chain = getModelPolicyChain({
         isAutoSelection,
-        userTier: config.getUserTier(),
       });
     } else {
       chain = createSingleModelChain(modelFromConfig);

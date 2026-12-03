@@ -215,13 +215,13 @@ export function isM31a3Model(
     const resolved = resolveModel(model, config);
     const definition = config.modelConfigService.getModelDefinition(resolved);
     if (definition?.family) {
-      return definition.family === 'gemini-3';
+      return definition.family === 'm31a-3';
     }
-    return /^gemini-3(\.|-|$)/.test(resolved);
+    return /^m31a-3(\.|-|$)/.test(resolved);
   }
 
   const resolved = resolveModel(model);
-  return /^gemini-3(\.|-|$)/.test(resolved);
+  return /^m31a-3(\.|-|$)/.test(resolved);
 }
 
 /**
@@ -239,17 +239,15 @@ export function isM31a2Model(
     const resolved = resolveModel(model, config);
     const definition = config.modelConfigService.getModelDefinition(resolved);
     if (definition?.family) {
-      return (
-        definition.family === 'gemini-2' || definition.family === 'gemini-2.5'
-      );
+      return definition.family === 'm31a-2' || definition.family === 'm31a-2.5';
     }
-    return /^gemini-2(\.|-|$)/.test(resolved);
+    return /^m31a-2(\.|-|$)/.test(resolved);
   }
 
-  // This is legacy behavior, will remove this when gemini 2 models are no
+  // This is legacy behavior, will remove this when M31A 2 models are no
   // longer needed.
   const resolved = resolveModel(model);
-  return /^gemini-2(\.|-|$)/.test(resolved);
+  return /^m31a-2(\.|-|$)/.test(resolved);
 }
 
 /**
@@ -286,7 +284,7 @@ export function supportsMultimodalFunctionResponse(
       return definition.features.multimodalToolUse;
     }
   }
-  return /^gemini-3(\.|-|$)/.test(resolved);
+  return /^m31a-3(\.|-|$)/.test(resolved);
 }
 
 /**

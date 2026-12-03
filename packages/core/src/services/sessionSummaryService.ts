@@ -49,10 +49,10 @@ export class SessionSummaryService {
     } = options;
 
     try {
-      // Filter to user/gemini messages only (exclude system messages)
+      // Filter to user/m31a messages only (exclude system messages)
       const filteredMessages = messages.filter((msg) => {
         // Skip system messages (info, error, warning)
-        if (msg.type !== 'user' && msg.type !== 'gemini') {
+        if (msg.type !== 'user' && msg.type !== 'm31a') {
           return false;
         }
         const content = partListUnionToString(msg.content);

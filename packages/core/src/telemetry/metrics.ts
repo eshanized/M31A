@@ -20,67 +20,66 @@ import { AuthType } from '../core/contentGenerator.js';
 import { getCommonAttributes } from './telemetryAttributes.js';
 import { sanitizeHookName } from './sanitize.js';
 
-const EVENT_CHAT_COMPRESSION = 'gemini_cli.chat_compression';
-const TOOL_CALL_COUNT = 'gemini_cli.tool.call.count';
-const TOOL_CALL_LATENCY = 'gemini_cli.tool.call.latency';
-const API_REQUEST_COUNT = 'gemini_cli.api.request.count';
-const API_REQUEST_LATENCY = 'gemini_cli.api.request.latency';
-const TOKEN_USAGE = 'gemini_cli.token.usage';
-const SESSION_COUNT = 'gemini_cli.session.count';
-const FILE_OPERATION_COUNT = 'gemini_cli.file.operation.count';
-const LINES_CHANGED = 'gemini_cli.lines.changed';
-const INVALID_CHUNK_COUNT = 'gemini_cli.chat.invalid_chunk.count';
-const CONTENT_RETRY_COUNT = 'gemini_cli.chat.content_retry.count';
-const CONTENT_RETRY_FAILURE_COUNT =
-  'gemini_cli.chat.content_retry_failure.count';
-const NETWORK_RETRY_COUNT = 'gemini_cli.network_retry.count';
-const MODEL_ROUTING_LATENCY = 'gemini_cli.model_routing.latency';
-const MODEL_ROUTING_FAILURE_COUNT = 'gemini_cli.model_routing.failure.count';
+const EVENT_CHAT_COMPRESSION = 'm31a_cli.chat_compression';
+const TOOL_CALL_COUNT = 'm31a_cli.tool.call.count';
+const TOOL_CALL_LATENCY = 'm31a_cli.tool.call.latency';
+const API_REQUEST_COUNT = 'm31a_cli.api.request.count';
+const API_REQUEST_LATENCY = 'm31a_cli.api.request.latency';
+const TOKEN_USAGE = 'm31a_cli.token.usage';
+const SESSION_COUNT = 'm31a_cli.session.count';
+const FILE_OPERATION_COUNT = 'm31a_cli.file.operation.count';
+const LINES_CHANGED = 'm31a_cli.lines.changed';
+const INVALID_CHUNK_COUNT = 'm31a_cli.chat.invalid_chunk.count';
+const CONTENT_RETRY_COUNT = 'm31a_cli.chat.content_retry.count';
+const CONTENT_RETRY_FAILURE_COUNT = 'm31a_cli.chat.content_retry_failure.count';
+const NETWORK_RETRY_COUNT = 'm31a_cli.network_retry.count';
+const MODEL_ROUTING_LATENCY = 'm31a_cli.model_routing.latency';
+const MODEL_ROUTING_FAILURE_COUNT = 'm31a_cli.model_routing.failure.count';
 const MODEL_SLASH_COMMAND_CALL_COUNT =
-  'gemini_cli.slash_command.model.call_count';
-const EVENT_HOOK_CALL_COUNT = 'gemini_cli.hook_call.count';
-const EVENT_HOOK_CALL_LATENCY = 'gemini_cli.hook_call.latency';
-const KEYCHAIN_AVAILABILITY_COUNT = 'gemini_cli.keychain.availability.count';
-const TOKEN_STORAGE_TYPE_COUNT = 'gemini_cli.token_storage.type.count';
+  'm31a_cli.slash_command.model.call_count';
+const EVENT_HOOK_CALL_COUNT = 'm31a_cli.hook_call.count';
+const EVENT_HOOK_CALL_LATENCY = 'm31a_cli.hook_call.latency';
+const KEYCHAIN_AVAILABILITY_COUNT = 'm31a_cli.keychain.availability.count';
+const TOKEN_STORAGE_TYPE_COUNT = 'm31a_cli.token_storage.type.count';
 
 // Agent Metrics
-const AGENT_RUN_COUNT = 'gemini_cli.agent.run.count';
-const AGENT_DURATION_MS = 'gemini_cli.agent.duration';
-const AGENT_TURNS = 'gemini_cli.agent.turns';
-const AGENT_RECOVERY_ATTEMPT_COUNT = 'gemini_cli.agent.recovery_attempt.count';
+const AGENT_RUN_COUNT = 'm31a_cli.agent.run.count';
+const AGENT_DURATION_MS = 'm31a_cli.agent.duration';
+const AGENT_TURNS = 'm31a_cli.agent.turns';
+const AGENT_RECOVERY_ATTEMPT_COUNT = 'm31a_cli.agent.recovery_attempt.count';
 const AGENT_RECOVERY_ATTEMPT_DURATION =
-  'gemini_cli.agent.recovery_attempt.duration';
+  'm31a_cli.agent.recovery_attempt.duration';
 
 // Browser Agent Metrics
 const BROWSER_AGENT_CONNECTION_DURATION =
-  'gemini_cli.browser_agent.connection.duration';
+  'm31a_cli.browser_agent.connection.duration';
 const BROWSER_AGENT_CONNECTION_FAILURE_COUNT =
-  'gemini_cli.browser_agent.connection.failure.count';
+  'm31a_cli.browser_agent.connection.failure.count';
 const BROWSER_AGENT_TOOLS_DISCOVERED =
-  'gemini_cli.browser_agent.tools.discovered';
+  'm31a_cli.browser_agent.tools.discovered';
 const BROWSER_AGENT_TOOLS_MISSING_SEMANTIC =
-  'gemini_cli.browser_agent.tools.missing_semantic';
-const BROWSER_AGENT_VISION_STATUS = 'gemini_cli.browser_agent.vision.status';
-const BROWSER_AGENT_TASK_OUTCOME = 'gemini_cli.browser_agent.task.outcome';
-const BROWSER_AGENT_TASK_DURATION = 'gemini_cli.browser_agent.task.duration';
+  'm31a_cli.browser_agent.tools.missing_semantic';
+const BROWSER_AGENT_VISION_STATUS = 'm31a_cli.browser_agent.vision.status';
+const BROWSER_AGENT_TASK_OUTCOME = 'm31a_cli.browser_agent.task.outcome';
+const BROWSER_AGENT_TASK_DURATION = 'm31a_cli.browser_agent.task.duration';
 const BROWSER_AGENT_CLEANUP_DURATION =
-  'gemini_cli.browser_agent.cleanup.duration';
+  'm31a_cli.browser_agent.cleanup.duration';
 const BROWSER_AGENT_CLEANUP_FAILURE_COUNT =
-  'gemini_cli.browser_agent.cleanup.failure.count';
+  'm31a_cli.browser_agent.cleanup.failure.count';
 
 // OpenTelemetry GenAI Semantic Convention Metrics
 const GEN_AI_CLIENT_TOKEN_USAGE = 'gen_ai.client.token.usage';
 const GEN_AI_CLIENT_OPERATION_DURATION = 'gen_ai.client.operation.duration';
 
 // Performance Monitoring Metrics
-const STARTUP_TIME = 'gemini_cli.startup.duration';
-const MEMORY_USAGE = 'gemini_cli.memory.usage';
-const CPU_USAGE = 'gemini_cli.cpu.usage';
-const EVENT_LOOP_DELAY = 'gemini_cli.event_loop.delay';
-const FLICKER_FRAME_COUNT = 'gemini_cli.ui.flicker.count';
-const SLOW_RENDER_LATENCY = 'gemini_cli.ui.slow_render.latency';
-const EXIT_FAIL_COUNT = 'gemini_cli.exit.fail.count';
-const PLAN_EXECUTION_COUNT = 'gemini_cli.plan.execution.count';
+const STARTUP_TIME = 'm31a_cli.startup.duration';
+const MEMORY_USAGE = 'm31a_cli.memory.usage';
+const CPU_USAGE = 'm31a_cli.cpu.usage';
+const EVENT_LOOP_DELAY = 'm31a_cli.event_loop.delay';
+const FLICKER_FRAME_COUNT = 'm31a_cli.ui.flicker.count';
+const SLOW_RENDER_LATENCY = 'm31a_cli.ui.slow_render.latency';
+const EXIT_FAIL_COUNT = 'm31a_cli.exit.fail.count';
+const PLAN_EXECUTION_COUNT = 'm31a_cli.plan.execution.count';
 
 const baseMetricDefinition = {
   getCommonAttributes,

@@ -6,7 +6,7 @@ import type { Config } from '../config/config.js';
  * The output of a routing decision. It specifies which model to use and why.
  */
 export interface RoutingDecision {
-  /** The model identifier string to use for the next API call (e.g., 'gemini-2.5-pro'). */
+  /** The model identifier string to use for the next API call (e.g., 'nvidia/nemotron-3-ultra-550b-a55b'). */
   model: string;
   /**
    * Metadata about the routing decision for logging purposes.

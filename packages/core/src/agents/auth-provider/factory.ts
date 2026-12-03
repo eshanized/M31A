@@ -53,8 +53,7 @@ export class A2AAuthProviderFactory {
 
       case 'oauth2': {
         // Dynamic import to avoid pulling MCPOAuthTokenStorage into the
-        // factory's static module graph, which causes initialization
-        // conflicts with code_assist/oauth-credential-storage.ts.
+        // factory's static module graph at startup.
         const { OAuth2AuthProvider } = await import('./oauth2-provider.js');
         const provider = new OAuth2AuthProvider(
           authConfig,

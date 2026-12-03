@@ -1,4 +1,4 @@
-import { parseStructuredApiError, type ErrorInfo } from './apiErrors.js';
+import { parseStructuredApiError } from './apiErrors.js';
 
 interface GaxiosError {
   response?: {
@@ -134,17 +134,6 @@ export class ForbiddenError extends Error {
     this.name = 'ForbiddenError';
   }
 }
-export class AccountSuspendedError extends ForbiddenError {
-  readonly appealUrl?: string;
-  readonly appealLinkText?: string;
-
-  constructor(message: string, metadata?: Record<string, string>) {
-    super(message);
-    this.name = 'AccountSuspendedError';
-    this.appealUrl = metadata?.['appeal_url'];
-    this.appealLinkText = metadata?.['appeal_url_link_text'];
-  }
-}
 export class UnauthorizedError extends Error {
   constructor(message: string) {
     super(message);
@@ -205,24 +194,7 @@ function isResponseData(data: unknown): data is ResponseData {
 }
 
 export function toFriendlyError(error: unknown): unknown {
-  // First, try structured parsing for TOS_VIOLATION detection.
-  const googleApiError = parseStructuredApiError(error);
-  if (googleApiError && googleApiError.code === 403) {
-    const tosDetail = googleApiError.details.find(
-      (d): d is ErrorInfo =>
-        d['@type'] === 'type.googleapis.com/google.rpc.ErrorInfo' &&
-        'reason' in d &&
-        d.reason === 'TOS_VIOLATION',
-    );
-    if (tosDetail) {
-      return new AccountSuspendedError(
-        googleApiError.message,
-        tosDetail.metadata,
-      );
-    }
-  }
-
-  // Fall back to basic Gaxios error parsing for other HTTP errors.
+  // Parse generic Gaxios HTTP errors into typed error classes.
   if (isGaxiosError(error)) {
     const data = parseResponseData(error);
     if (data && data.error && data.error.message && data.error.code) {
@@ -238,13 +210,6 @@ export function toFriendlyError(error: unknown): unknown {
     }
   }
   return error;
-}
-
-export function isAccountSuspendedError(
-  error: unknown,
-): AccountSuspendedError | null {
-  const friendly = toFriendlyError(error);
-  return friendly instanceof AccountSuspendedError ? friendly : null;
 }
 
 function parseResponseData(error: GaxiosError): ResponseData | undefined {
@@ -440,7 +405,7 @@ export interface NormalizedErrorInfo {
 
 /**
  * Extracts normalized diagnostic information (message, status, code, details)
- * defensively from arbitrary error shapes (Google Cloud / Gaxios errors,
+ * defensively from arbitrary error shapes (HTTP / Gaxios errors,
  * OAuth2 / JSON-RPC payloads, StructuredError, standard Error + cause,
  * primitives, circular objects, and empty values).
  */
@@ -465,19 +430,19 @@ export function normalizeError(error: unknown): NormalizedErrorInfo {
     };
   }
 
-  let googleMessage: string | undefined;
-  let googleCode: number | undefined;
-  let googleDetails: unknown;
+  let structuredMessage: string | undefined;
+  let structuredCode: number | undefined;
+  let structuredDetails: unknown;
   try {
-    const googleApiError = parseStructuredApiError(error);
-    if (googleApiError && typeof googleApiError.code === 'number') {
-      googleMessage = asNonEmptyString(googleApiError.message);
-      googleCode = googleApiError.code;
+    const structuredApiError = parseStructuredApiError(error);
+    if (structuredApiError && typeof structuredApiError.code === 'number') {
+      structuredMessage = asNonEmptyString(structuredApiError.message);
+      structuredCode = structuredApiError.code;
       if (
-        Array.isArray(googleApiError.details) &&
-        googleApiError.details.length > 0
+        Array.isArray(structuredApiError.details) &&
+        structuredApiError.details.length > 0
       ) {
-        googleDetails = googleApiError.details;
+        structuredDetails = structuredApiError.details;
       }
     }
   } catch {
@@ -583,7 +548,7 @@ export function normalizeError(error: unknown): NormalizedErrorInfo {
       : ownMessage;
 
   const extractedMessage =
-    googleMessage ??
+    structuredMessage ??
     responseErrorMessage ??
     nestedMessage ??
     effectiveOwnMessage ??
@@ -598,7 +563,7 @@ export function normalizeError(error: unknown): NormalizedErrorInfo {
 
   const status =
     responseStatus ??
-    googleCode ??
+    structuredCode ??
     ownStatus ??
     responseErrorCode ??
     nestedStatus ??
@@ -609,10 +574,10 @@ export function normalizeError(error: unknown): NormalizedErrorInfo {
     responseErrorStatus;
 
   const code =
-    ownCode ?? responseErrorCode ?? googleCode ?? nestedCode ?? causeCode;
+    ownCode ?? responseErrorCode ?? structuredCode ?? nestedCode ?? causeCode;
 
   const details =
-    googleDetails ??
+    structuredDetails ??
     responseErrorDetails ??
     safeGet(error, 'details') ??
     nestedDetails;
