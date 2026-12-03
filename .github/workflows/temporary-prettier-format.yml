@@ -1,0 +1,38 @@
+name: Temporary Prettier formatting
+
+on:
+  push:
+    branches:
+      - fix/ux-p1-p3-audit
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Format changed UX files
+        run: |
+          npx --yes prettier@3.5.3 --write \
+            packages/cli/src/ui/auth/ApiAuthDialog.tsx \
+            packages/cli/src/ui/auth/ApiAuthDialog.test.tsx \
+            packages/cli/src/ui/auth/__snapshots__/ApiAuthDialog.test.tsx.snap \
+            packages/cli/src/ui/components/SessionBrowser.test.tsx \
+            packages/cli/src/ui/components/__snapshots__/SessionBrowser.test.tsx.snap \
+            packages/cli/src/ui/components/SettingsDialog.test.tsx
+      - name: Commit formatting and remove this temporary workflow
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add packages/cli/src/ui/auth/ApiAuthDialog.tsx packages/cli/src/ui/auth/ApiAuthDialog.test.tsx packages/cli/src/ui/auth/__snapshots__/ApiAuthDialog.test.tsx.snap packages/cli/src/ui/components/SessionBrowser.test.tsx packages/cli/src/ui/components/__snapshots__/SessionBrowser.test.tsx.snap packages/cli/src/ui/components/SettingsDialog.test.tsx
+          git rm .github/workflows/temporary-prettier-format.yml
+          if git diff --cached --quiet; then
+            echo "No formatting changes were necessary."
+            exit 0
+          fi
+          git commit -m "style: format UX regression fixes"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
