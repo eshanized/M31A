@@ -495,7 +495,7 @@ class TeamToolInvocation extends BaseToolInvocation<
           workspaceRoot: this.config.getProjectRoot(),
           tasks: team.listTasks(),
           ownedPaths: p.ownedPaths,
-          impactService: this.config.getImpactService(),
+          getImpactService: () => this.config.getImpactService(),
         });
         const task = team.addTask({
           title: p.title!,

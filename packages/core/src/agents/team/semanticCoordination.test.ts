@@ -86,7 +86,7 @@ describe('inspectSemanticTaskOwnership', () => {
     const noPaths = await inspectSemanticTaskOwnership({
       workspaceRoot: root,
       tasks: [activeTask()],
-      impactService,
+      getImpactService: () => impactService,
     });
     const noTasks = await inspectSemanticTaskOwnership({
       workspaceRoot: root,

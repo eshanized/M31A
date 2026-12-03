@@ -24,7 +24,7 @@ export interface SemanticCoordinationInput {
   workspaceRoot: string;
   tasks: readonly SemanticTaskBoundary[];
   ownedPaths?: readonly string[];
-  impactService: Pick<ImpactService, 'syncIndex' | 'explainDependency'>;
+  getImpactService: () => Pick<ImpactService, 'syncIndex' | 'explainDependency'>;
   maxFiles?: number;
   maxComparisons?: number;
 }
@@ -98,7 +98,8 @@ export async function inspectSemanticTaskOwnership(
     };
   }
 
-  const indexReady = await input.impactService.syncIndex().then(
+  const impactService = input.getImpactService();
+  const indexReady = await impactService.syncIndex().then(
     () => true,
     () => false,
   );
@@ -110,7 +111,7 @@ export async function inspectSemanticTaskOwnership(
         return 'unknown';
       }
       try {
-        const report = await input.impactService.explainDependency({
+        const report = await impactService.explainDependency({
           source: path.resolve(input.workspaceRoot, sourceFile),
           target: path.resolve(input.workspaceRoot, targetFile),
           refresh: false,
