@@ -331,4 +331,44 @@ export function subtract(a: number, b: number): number {
     );
     indexer.dispose();
   });
+  it('maps actual LCOV execution data onto impacted files and symbol ranges', async () => {
+    await seedMonorepoFixture();
+    const coverageDir = path.join(repoDir, 'coverage');
+    await fs.mkdir(coverageDir, { recursive: true });
+    const mathFile = path.join(repoDir, 'packages/core/src/math.ts');
+    await fs.writeFile(
+      path.join(coverageDir, 'lcov.info'),
+      [
+        'SF:' + mathFile,
+        'DA:2,1',
+        'DA:3,0',
+        'DA:4,1',
+        'end_of_record',
+      ].join('\n'),
+    );
+
+    const indexer = new ImpactIndexer({
+      workspaceContext: new WorkspaceContext(repoDir),
+      indexFilePath: indexFile,
+    });
+    await indexer.ensureIndexed();
+    const engine = new ImpactAnalysisEngine(indexer);
+    const report = await engine.analyzeSymbol({ symbol: 'add' });
+
+    expect(report.executionCoverage?.available).toBe(true);
+    expect(report.executionCoverage?.files).toEqual([
+      expect.objectContaining({
+        filePath: mathFile,
+        executableLines: 3,
+        coveredLines: 2,
+        missedLines: [3],
+      }),
+    ]);
+    expect(
+      report.executionCoverage?.symbols.find((symbol) => symbol.qualifiedName === 'add')
+        ?.coveragePercent,
+    ).toBeGreaterThan(0);
+    indexer.dispose();
+  });
+
 });

@@ -5,6 +5,7 @@
  */
 
 export * from './types.js';
+export * from './lcov.js';
 export * from './config.js';
 export * from './sourceDiscovery.js';
 export * from './persistence.js';

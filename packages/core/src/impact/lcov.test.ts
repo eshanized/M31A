@@ -106,7 +106,7 @@ describe('readWorkspaceLcovReports', () => {
       'SF:src/core.ts\nDA:2,0\nend_of_record\n',
     );
 
-    const reports = await readWorkspaceLcovReports([root, root, packageRoot]);
+    const reports = await readWorkspaceLcovReports([root, root]);
 
     expect(reports.available).toBe(true);
     expect(reports.reportPaths).toEqual([

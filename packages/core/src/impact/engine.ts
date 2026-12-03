@@ -33,6 +33,7 @@ import {
   type DiffFileChange,
 } from './gitDiff.js';
 import { makeFileNodeId } from './graph.js';
+import { readWorkspaceLcovReports, summarizeLcovCoverage } from './lcov.js';
 
 function toPosix(p: string): string {
   return p.replace(/\\/g, '/');
@@ -887,6 +888,31 @@ export class ImpactAnalysisEngine {
     });
 
     const roots = this.indexer.getWorkspaceRoots();
+    const relevantCoveragePaths = Array.from(
+      new Set([
+        ...params.seedFiles,
+        ...allDirectlyAffectedFiles.map((file) => file.filePath),
+        ...allIndirectlyAffectedFiles.map((file) => file.filePath),
+        ...allAffectedTests.map((test) => test.filePath),
+      ]),
+    );
+    const lcovReports = await readWorkspaceLcovReports(roots);
+    const executionCoverage = summarizeLcovCoverage(
+      lcovReports,
+      relevantCoveragePaths,
+      roots,
+      params.seedSymbols.map((symbol) => ({
+        qualifiedName: symbol.qualifiedName,
+        filePath: symbol.filePath,
+        startLine: symbol.location.startLine,
+        endLine: symbol.location.endLine,
+      })),
+    );
+    if (params.queryKind !== 'index_status' && !executionCoverage.available) {
+      knownLimitations.push(
+        'No coverage/lcov.info report was found in the workspace roots; execution coverage is unavailable.',
+      );
+    }
 
     return {
       schemaVersion: IMPACT_REPORT_VERSION,
@@ -920,6 +946,7 @@ export class ImpactAnalysisEngine {
       knownLimitations: Array.from(new Set(knownLimitations)),
       ...(ideDiagnostics !== undefined ? { ideDiagnostics } : {}),
       riskAssessment,
+      executionCoverage,
     };
   }
 

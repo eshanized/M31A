@@ -150,34 +150,55 @@ export async function readWorkspaceLcovReports(
   const records = new Map<string, Record<number, number>>();
   const diagnostics: string[] = [];
 
+  const seenReports = new Set<string>();
   for (const root of roots) {
-    const reportPath = path.join(root, 'coverage', 'lcov.info');
-    let content: string;
+    const candidatePaths = [path.join(root, 'coverage', 'lcov.info')];
+    const packageDirectory = path.join(root, 'packages');
     try {
-      content = await fs.readFile(reportPath, 'utf8');
-    } catch (error) {
-      const code =
-        typeof error === 'object' && error !== null && 'code' in error
-          ? String(error.code)
-          : '';
-      if (code !== 'ENOENT') {
-        diagnostics.push(
-          'Could not read LCOV report ' +
-            reportPath +
-            ': ' +
-            (error instanceof Error ? error.message : String(error)),
-        );
+      const packageEntries = await fs.readdir(packageDirectory, { withFileTypes: true });
+      for (const entry of packageEntries) {
+        if (entry.isDirectory()) {
+          candidatePaths.push(
+            path.join(packageDirectory, entry.name, 'coverage', 'lcov.info'),
+          );
+        }
       }
-      continue;
+    } catch {
+      // Most repositories do not use the packages/* workspace convention.
     }
 
-    reportPaths.push(reportPath);
-    const parsed = parseLcov(content);
-    diagnostics.push(...parsed.diagnostics.map((entry) => reportPath + ': ' + entry));
-    for (const record of parsed.files) {
-      const existing = records.get(record.sourceFile) ?? {};
-      mergeHits(existing, record.lineHits);
-      records.set(record.sourceFile, existing);
+    for (const reportPath of candidatePaths) {
+      if (seenReports.has(reportPath)) {
+        continue;
+      }
+      seenReports.add(reportPath);
+      let content: string;
+      try {
+        content = await fs.readFile(reportPath, 'utf8');
+      } catch (error) {
+        const code =
+          typeof error === 'object' && error !== null && 'code' in error
+            ? String(error.code)
+            : '';
+        if (code !== 'ENOENT') {
+          diagnostics.push(
+            'Could not read LCOV report ' +
+              reportPath +
+              ': ' +
+              (error instanceof Error ? error.message : String(error)),
+          );
+        }
+        continue;
+      }
+
+      reportPaths.push(reportPath);
+      const parsed = parseLcov(content);
+      diagnostics.push(...parsed.diagnostics.map((entry) => reportPath + ': ' + entry));
+      for (const record of parsed.files) {
+        const existing = records.get(record.sourceFile) ?? {};
+        mergeHits(existing, record.lineHits);
+        records.set(record.sourceFile, existing);
+      }
     }
   }
 
