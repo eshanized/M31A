@@ -140,7 +140,7 @@ export function ApiAuthDialog({
               : storageType === 'checking'
                 ? 'checking available secure storage…'
                 : storageType === 'not_checked'
-                  ? 'press Ctrl+I to inspect'
+                  ? 'Press Ctrl+I to inspect'
                   : 'backend unavailable; storage will be checked when saving'}
         </Text>
         <Text color={theme.text.secondary}>
