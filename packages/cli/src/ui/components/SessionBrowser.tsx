@@ -54,16 +54,11 @@ export interface SessionBrowserState {
   searchQuery: string;
   /** Whether user is in search input mode */
   isSearchMode: boolean;
-  /**
-   * Whether full content has been loaded or an attempt has been completed for
-   * search.
-   */
+  /** Whether full content loading has completed or failed for this search. */
   hasLoadedFullContent: boolean;
   /** Whether full conversation content is currently being loaded for search. */
   loadingFullContent: boolean;
-  /**
-   * Search-content loading error, kept separate from the session-list error.
-   */
+  /** Error from loading full conversation content for search. */
   searchError: string | null;
   /** Session awaiting explicit delete confirmation. */
   pendingDeleteSession: SessionInfo | null;
@@ -483,7 +478,6 @@ const useLoadSessions = (config: Config, state: SessionBrowserState) => {
           config.getSessionId(),
         );
         setSessions(sessionData);
-        setLoading(false);
       } catch (err) {
         setError(
           err instanceof Error ? err.message : 'Failed to load sessions',
@@ -823,7 +817,9 @@ export function SessionBrowserView({
           </Text>
           <Text color={theme.text.secondary}>
             {state.pendingDeleteSession.messageCount} messages
-            {' · last active '}
+          </Text>
+          <Text color={theme.text.secondary}>
+            Last active:{' '}
             {formatRelativeTime(
               state.pendingDeleteSession.lastUpdated,
               'long',
@@ -847,8 +843,8 @@ export function SessionBrowserView({
       )}
       {state.isSearchMode && state.searchError && (
         <Text color={theme.status.error}>
-          Could not load full conversation content: {state.searchError}{' '}
-          Press Ctrl+R to retry.
+          Could not load full conversation content: {state.searchError}
+          {' '}Press Ctrl+R to retry.
         </Text>
       )}
 
