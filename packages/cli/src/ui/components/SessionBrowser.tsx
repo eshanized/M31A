@@ -54,11 +54,15 @@ export interface SessionBrowserState {
   searchQuery: string;
   /** Whether user is in search input mode */
   isSearchMode: boolean;
-  /** Whether full content has been loaded or an attempt has completed for search. */
+  /**
+   * Whether full content has been loaded or an attempt has completed for search.
+   */
   hasLoadedFullContent: boolean;
   /** Whether full conversation content is currently being loaded for search. */
   loadingFullContent: boolean;
-  /** Search-content loading error, kept separate from the session-list error. */
+  /**
+   * Search-content loading error, kept separate from the session-list error.
+   */
   searchError: string | null;
   /** Session awaiting explicit delete confirmation. */
   pendingDeleteSession: SessionInfo | null;
@@ -730,7 +734,7 @@ export const useSessionBrowserInput = (
           onExit();
           return true;
         }
-        // First keypress opens a confirmation prompt; it never deletes directly.
+        // The first keypress opens confirmation; deletion is never immediate.
         else if (key.sequence === 'x' || key.sequence === 'X') {
           const selectedSession =
             state.filteredAndSortedSessions[state.activeIndex];
@@ -818,7 +822,10 @@ export function SessionBrowserView({
           </Text>
           <Text color={theme.text.secondary}>
             {state.pendingDeleteSession.messageCount} messages · last active{' '}
-            {formatRelativeTime(state.pendingDeleteSession.lastUpdated, 'long')}
+            {formatRelativeTime(
+              state.pendingDeleteSession.lastUpdated,
+              'long',
+            )}
           </Text>
           <Text color={theme.text.secondary}>
             Press y or Enter to delete · n or Esc to cancel
@@ -838,8 +845,8 @@ export function SessionBrowserView({
       )}
       {state.isSearchMode && state.searchError && (
         <Text color={theme.status.error}>
-          Could not load full conversation content: {state.searchError}
-          {' '}Press Ctrl+R to retry.
+          Could not load full conversation content: {state.searchError}{' '}
+          Press Ctrl+R to retry.
         </Text>
       )}
 
