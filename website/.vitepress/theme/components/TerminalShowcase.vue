@@ -79,11 +79,11 @@ const steps = [
   <div>
     <section class="m31-section">
       <div class="m31-section-head">
-        <span class="m31-kicker">See it in action</span>
-        <h2>A real session, start to finish</h2>
+        <span class="m31-kicker">Illustrative example</span>
+        <h2>A sample session, start to finish</h2>
         <p>
-          One prompt leads to a plan, a reviewed patch, passing tests, and a
-          checkpoint you can return to at any time.
+          This illustrative transcript shows the shape of a typical workflow:
+          a prompt, tool activity, verification, and a saved checkpoint.
         </p>
       </div>
 
