@@ -527,22 +527,10 @@ class TeamToolInvocation extends BaseToolInvocation<
           if (staticallyResolved) {
             return 'dependent';
           }
-          const uncertainReferences = report.unresolvedReferences.some(
-            (reference) => reference.reason !== 'external_package',
-          );
-          const uncertainLimitations = report.knownLimitations.some(
-            (limitation) =>
-              !limitation.startsWith('No static dependency path found'),
-          );
-          if (
-            report.dependencyPaths.length > 0 ||
-            uncertainReferences ||
-            report.analysisCoverage.unsupportedFiles > 0 ||
-            uncertainLimitations
-          ) {
-            return 'unknown';
-          }
-          return 'independent';
+          // A bounded query that found no dependency path is not proof of
+          // independence: unresolved syntax, unsupported files, and runtime
+          // relationships can still hide edges from the static graph.
+          return 'unknown';
         } catch {
           return 'unknown';
         }

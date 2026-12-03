@@ -455,4 +455,59 @@ describe('TeamTool', () => {
     expect(explainDependency).toHaveBeenCalled();
   });
 
+  it('does not treat a bounded no-path Impact result as proof of independence', async () => {
+    await fs.promises.mkdir(path.join(dir, 'src'), { recursive: true });
+    await fs.promises.writeFile(path.join(dir, 'src', 'a.ts'), 'export const a = 1;');
+    await fs.promises.writeFile(path.join(dir, 'src', 'b.ts'), 'export const b = 2;');
+    const explainDependency = vi.fn(async () => ({
+      dependencyPaths: [],
+      unresolvedReferences: [],
+      knownLimitations: [
+        'No static dependency path found from a.ts to b.ts within depth 8.',
+      ],
+      analysisCoverage: { unsupportedFiles: 0 },
+    }));
+    config.getImpactService = () =>
+      ({
+        syncIndex: vi.fn(async () => ({})),
+        explainDependency,
+      }) as unknown as ReturnType<typeof config.getImpactService>;
+
+    const signal = new AbortController().signal;
+    await tool
+      .build({ action: 'spawn', agentId: 'alice' })
+      .execute({ abortSignal: signal });
+    await tool
+      .build({ action: 'spawn', agentId: 'bob' })
+      .execute({ abortSignal: signal });
+    await tool
+      .build({
+        action: 'task_add',
+        title: 'Own A',
+        taskDescription: 'Work on A',
+        agentId: 'alice',
+        ownedPaths: ['src/a.ts'],
+      })
+      .execute({ abortSignal: signal });
+
+    const second = await tool
+      .build({
+        action: 'task_add',
+        title: 'Own B',
+        taskDescription: 'Work on B',
+        agentId: 'bob',
+        ownedPaths: ['src/b.ts'],
+      })
+      .execute({ abortSignal: signal });
+    const result = JSON.parse(String(second.llmContent)) as {
+      semanticAnalysis: { checked: boolean; unresolvedPairs: number };
+    };
+
+    expect(result.semanticAnalysis).toMatchObject({
+      checked: true,
+      unresolvedPairs: 1,
+    });
+    expect(explainDependency).toHaveBeenCalledTimes(1);
+  });
+
 });
