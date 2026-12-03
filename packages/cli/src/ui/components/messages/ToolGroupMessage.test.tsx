@@ -276,11 +276,7 @@ describe('<ToolGroupMessage />', () => {
         const item = createItem(toolCalls);
 
         const { lastFrame, unmount } = await renderWithProviders(
-          <ToolGroupMessage
-            {...baseProps}
-            item={item}
-            toolCalls={toolCalls}
-          />,
+          <ToolGroupMessage {...baseProps} item={item} toolCalls={toolCalls} />,
           {
             config: baseMockConfig,
             settings: fullVerbositySettings,
