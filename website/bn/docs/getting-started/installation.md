@@ -60,7 +60,7 @@ npm start
 npm run build:all
 ```
 
-ইমেজ ট্যাগ `ghcr.io/eshanized/m31a-sandbox:0.2.0`। ডিফল্ট বিল্ড (`npm run build`) এটিকে রি-বিল্ড করে না।
+ইমেজ ট্যাগ `ghcr.io/eshanized/m31a-sandbox:0.2.2`। ডিফল্ট বিল্ড (`npm run build`) এটিকে রি-বিল্ড করে না।
 
 ## ইনস্টলেশন ভেরিফাই করুন
 

@@ -9,6 +9,7 @@ M31A [GitHub Releases](https://github.com/eshanized/M31A/releases) के मा
 
 | वर्जन | पब्लिश्ड | रिलीज नोट्स |
 | --- | --- | --- |
+| `v0.2.2` | 2026-12-03 | [नोट्स](https://github.com/eshanized/M31A/releases/tag/v0.2.2) |
 | `v0.2.1` | 2026-12-02 | [नोट्स](https://github.com/eshanized/M31A/releases/tag/v0.2.1) |
 | `v0.2.0` | 2026-11-30 | [नोट्स](https://github.com/eshanized/M31A/releases/tag/v0.2.0) |
 | `v0.1.15` | 2026-11-14 | [नोट्स](https://github.com/eshanized/M31A/releases/tag/v0.1.15) |
@@ -21,7 +22,7 @@ M31A [GitHub Releases](https://github.com/eshanized/M31A/releases) के मा
 | `v0.1.8` | 2026-10-13 | [नोट्स](https://github.com/eshanized/M31A/releases/tag/v0.1.8) |
 | `v0.1.7` | 2026-10-11 | [नोट्स](https://github.com/eshanized/M31A/releases/tag/v0.1.7) |
 
-यहां डॉक्यूमेंटेड npm पैकेज वर्जन `0.2.1` है। किसी दिए गए टैग के लिए निर्णायक चेंज लिस्ट के लिए हमेशा आधिकारिक रिलीज नोट्स देखें।
+यहां डॉक्यूमेंटेड npm पैकेज वर्जन `0.2.2` है। किसी दिए गए टैग के लिए निर्णायक चेंज लिस्ट के लिए हमेशा आधिकारिक रिलीज नोट्स देखें।
 
 ## आर्टिफैक्ट प्रकार
 
@@ -29,7 +30,7 @@ M31A [GitHub Releases](https://github.com/eshanized/M31A/releases) के मा
 - **सोर्स टारबॉल्स** — रिपॉजिटरी टैग्स से जनरेटेड।
 - **बंडल आर्काइव्स** — esbuild-बंडल्ड CLI प्लस एसेट्स।
 - **SEA बाइनरी** — Linux (x64/arm64), macOS (arm64/x64), और Windows (x64) के लिए सिंगल-एक्सीक्यूटेबल एप्लिकेशन्स।
-- **सैंडबॉक्स इमेज** — `ghcr.io/eshanized/m31a-sandbox:0.2.1`।
+- **सैंडबॉक्स इमेज** — `ghcr.io/eshanized/m31a-sandbox:0.2.2`।
 
 ## डाउनलोड वेरिफाई करना
 

@@ -2,7 +2,7 @@
   "name": "m31a-ide-companion",
   "displayName": "M31A Agent Bridge for VS Code",
   "description": "Connect VS Code to the M31A CLI with live editor context sync, interactive inline diff reviews, LSP diagnostics, and one-click terminal launch.",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "publisher": "eshanized",
   "author": {
     "name": "Eshan Roy"

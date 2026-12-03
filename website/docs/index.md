@@ -23,5 +23,5 @@ setting, or file format.
 
 ## Version and license
 
-These docs describe M31A `0.2.0`, released under the MIT License. The source is
+These docs describe M31A `0.2.2`, released under the MIT License. The source is
 available at [github.com/eshanized/M31A](https://github.com/eshanized/M31A).

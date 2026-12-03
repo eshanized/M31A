@@ -12,6 +12,7 @@ and a `SHA256SUMS` file.
 
 | Version | Published | Release notes |
 | --- | --- | --- |
+| `v0.2.2` | 2026-12-03 | [Notes](https://github.com/eshanized/M31A/releases/tag/v0.2.2) |
 | `v0.2.1` | 2026-12-02 | [Notes](https://github.com/eshanized/M31A/releases/tag/v0.2.1) |
 | `v0.2.0` | 2026-11-30 | [Notes](https://github.com/eshanized/M31A/releases/tag/v0.2.0) |
 | `v0.1.15` | 2026-11-14 | [Notes](https://github.com/eshanized/M31A/releases/tag/v0.1.15) |
@@ -24,7 +25,7 @@ and a `SHA256SUMS` file.
 | `v0.1.8` | 2026-10-13 | [Notes](https://github.com/eshanized/M31A/releases/tag/v0.1.8) |
 | `v0.1.7` | 2026-10-11 | [Notes](https://github.com/eshanized/M31A/releases/tag/v0.1.7) |
 
-The npm package version currently documented here is `0.2.1`. Always prefer the
+The npm package version currently documented here is `0.2.2`. Always prefer the
 official release notes for the definitive change list of a given tag.
 
 ## Artifact types
@@ -34,7 +35,7 @@ official release notes for the definitive change list of a given tag.
 - **Bundle archives** — the esbuild-bundled CLI plus assets.
 - **SEA binaries** — single-executable applications for Linux (x64/arm64),
   macOS (arm64/x64), and Windows (x64).
-- **Sandbox image** — `ghcr.io/eshanized/m31a-sandbox:0.2.1`.
+- **Sandbox image** — `ghcr.io/eshanized/m31a-sandbox:0.2.2`.
 
 ## Verifying downloads
 

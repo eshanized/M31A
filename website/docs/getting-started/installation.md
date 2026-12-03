@@ -69,7 +69,7 @@ If you plan to use container-based sandboxing, build the sandbox image too:
 npm run build:all
 ```
 
-The image tag is `ghcr.io/eshanized/m31a-sandbox:0.2.0`. Default builds
+The image tag is `ghcr.io/eshanized/m31a-sandbox:0.2.2`. Default builds
 (`npm run build`) do not rebuild it.
 
 ## Verify the installation

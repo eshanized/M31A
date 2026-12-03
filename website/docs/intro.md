@@ -9,7 +9,7 @@ description: An overview of the M31A agentic coding terminal, its architecture, 
 runtime. It runs in your terminal, works directly in your workspace, and gives
 you precise control over what the agent is allowed to read, change, and run.
 
-M31A is version `0.2.0` and requires Node.js `20` or newer.
+M31A is version `0.2.2` and requires Node.js `20` or newer.
 
 ## What M31A does
 
