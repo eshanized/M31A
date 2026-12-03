@@ -1,5 +1,8 @@
 import { HybridTokenStorage } from '../mcp/token-storage/hybrid-token-storage.js';
-import { TokenStorageType, type OAuthCredentials } from '../mcp/token-storage/types.js';
+import {
+  TokenStorageType,
+  type OAuthCredentials,
+} from '../mcp/token-storage/types.js';
 import { debugLogger } from '../utils/debugLogger.js';
 import { createCache } from '../utils/cache.js';
 
