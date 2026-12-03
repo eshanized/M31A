@@ -15,8 +15,8 @@ describe('allocateRetryBudgets', () => {
   it('never grants more retries in total than the shared budget', () => {
     const caps = allocateRetryBudgets();
     const sum = RETRY_LAYERS.reduce((total, layer) => total + caps[layer], 0);
-    expect(sum).toBe(18);
-    expect(caps.request).toBe(9);
+    expect(sum).toBe(19);
+    expect(caps.request).toBe(10);
     expect(caps.stream_recovery).toBe(3);
     expect(caps.whole_turn).toBe(3);
   });
@@ -49,10 +49,10 @@ describe('RetryBudget accounting', () => {
   it('bounds nested retries by the shared total, not by their product', () => {
     const budget = createRetryBudget();
     // Simulate the nested loops: 4 stream attempts, each willing to spend the
-    // full request-layer budget of 10 attempts.
+    // full request-layer budget of 11 attempts (10 retries).
     let apiCalls = 1;
     for (let streamAttempt = 0; streamAttempt < 4; streamAttempt++) {
-      for (let requestAttempt = 0; requestAttempt < 10; requestAttempt++) {
+      for (let requestAttempt = 0; requestAttempt < 11; requestAttempt++) {
         if (requestAttempt === 0) {
           apiCalls += 1;
           continue;
@@ -67,10 +67,10 @@ describe('RetryBudget accounting', () => {
       }
     }
 
-    // 9 request + 3 stream retries were actually spent: the product of the
-    // per-layer caps (9 * 3) was never reachable because both draw from the
+    // 10 request + 3 stream retries were actually spent: the product of the
+    // per-layer caps (10 * 3) was never reachable because both draw from the
     // same pool and each layer stops at its own cap.
-    expect(budget.snapshot().spentRetries).toBe(12);
+    expect(budget.snapshot().spentRetries).toBe(13);
     expect(budget.snapshot().spentRetries).toBeLessThanOrEqual(
       budget.totalRetries,
     );

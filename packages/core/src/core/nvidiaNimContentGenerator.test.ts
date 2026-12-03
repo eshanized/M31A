@@ -497,7 +497,13 @@ describe('NvidiaNimContentGenerator', () => {
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({ error: { message: 'Too Many Requests' } }),
-          { status: 429 },
+          {
+            status: 429,
+            headers: {
+              'Retry-After': '20',
+              Authorization: 'Bearer secret',
+            },
+          },
         ),
       )
       .mockResolvedValueOnce(
@@ -530,7 +536,9 @@ describe('NvidiaNimContentGenerator', () => {
       (err: unknown) =>
         err instanceof ApiError &&
         err.status === 429 &&
-        err.message.includes('Too Many Requests'),
+        err.message.includes('Too Many Requests') &&
+        err.headers?.['retry-after'] === '20' &&
+        err.headers?.['authorization'] === undefined,
     );
 
     await generator.generateContent(
@@ -586,5 +594,39 @@ describe('NvidiaNimContentGenerator', () => {
         },
       },
     });
+  });
+
+  it('rejects generateContentStream during connection phase with rate-limit headers on 429', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ error: { message: 'Slow down' } }), {
+        status: 429,
+        headers: {
+          'Retry-After': '12',
+          'x-ratelimit-reset': '15',
+        },
+      }),
+    );
+
+    const generator = new NvidiaNimContentGenerator({
+      model: 'nvidia/nemotron-3-ultra-550b-a55b',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    await expect(
+      generator.generateContentStream(
+        {
+          model: 'auto',
+          contents: [{ role: 'user', parts: [{ text: 'stream' }] }],
+        },
+        'p-stream-429',
+        LlmRole.MAIN,
+      ),
+    ).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof ApiError &&
+        err.status === 429 &&
+        err.headers?.['retry-after'] === '12' &&
+        err.headers?.['x-ratelimit-reset'] === '15',
+    );
   });
 });

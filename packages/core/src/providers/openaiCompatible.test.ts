@@ -77,7 +77,16 @@ describe('createOpenAICompatibleContentGenerator', () => {
           { status: 200 },
         ),
       )
-      .mockResolvedValueOnce(new Response('rate limited', { status: 429 }));
+      .mockResolvedValueOnce(
+        new Response('rate limited', {
+          status: 429,
+          headers: {
+            'Retry-After': '15',
+            'anthropic-ratelimit-tokens-reset': '2026-12-04T00:01:00Z',
+            'Set-Cookie': 'session=secret',
+          },
+        }),
+      );
 
     const generator = createOpenAICompatibleContentGenerator({
       id: 'anthropic',
@@ -118,7 +127,13 @@ describe('createOpenAICompatibleContentGenerator', () => {
         LlmRole.MAIN,
       ),
     ).rejects.toSatisfy(
-      (e: unknown) => e instanceof ApiError && e.status === 429,
+      (e: unknown) =>
+        e instanceof ApiError &&
+        e.status === 429 &&
+        e.headers?.['retry-after'] === '15' &&
+        e.headers?.['anthropic-ratelimit-tokens-reset'] ===
+          '2026-12-04T00:01:00Z' &&
+        e.headers?.['set-cookie'] === undefined,
     );
   });
 

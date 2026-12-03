@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ApiError } from '@m31a/genai';
 import { AuthType } from '../core/contentGenerator.js';
 import { type HttpError, ModelNotFoundError } from './httpErrors.js';
-import { retryWithBackoff } from './retry.js';
+import { retryWithBackoff, RetryExhaustedError } from './retry.js';
 import { setSimulate429 } from './testUtils.js';
 import { debugLogger } from './debugLogger.js';
 import { TerminalQuotaError, RetryableQuotaError } from './apiQuotaErrors.js';
@@ -92,33 +92,33 @@ describe('retryWithBackoff', () => {
     expect(mockFn).toHaveBeenCalledTimes(3);
   });
 
-  it('should default to 10 maxAttempts if no options are provided', async () => {
-    // This function will fail more than 10 times to ensure all retries are used.
+  it('should default to 11 maxAttempts (10 retries) if no options are provided', async () => {
+    // This function will fail more than 11 times to ensure all retries are used.
     const mockFn = createFailingFunction(15);
 
     const promise = retryWithBackoff(mockFn);
 
     await Promise.all([
-      expect(promise).rejects.toThrow('Simulated error attempt 10'),
+      expect(promise).rejects.toThrow('Simulated error attempt 11'),
       vi.runAllTimersAsync(),
     ]);
 
-    expect(mockFn).toHaveBeenCalledTimes(10);
+    expect(mockFn).toHaveBeenCalledTimes(11);
   });
 
-  it('should default to 10 maxAttempts if options.maxAttempts is undefined', async () => {
-    // This function will fail more than 10 times to ensure all retries are used.
+  it('should default to 11 maxAttempts (10 retries) if options.maxAttempts is undefined', async () => {
+    // This function will fail more than 11 times to ensure all retries are used.
     const mockFn = createFailingFunction(15);
 
     const promise = retryWithBackoff(mockFn, { maxAttempts: undefined });
 
-    // Expect it to fail with the error from the 10th attempt.
+    // Expect it to fail with the error from the 11th attempt.
     await Promise.all([
-      expect(promise).rejects.toThrow('Simulated error attempt 10'),
+      expect(promise).rejects.toThrow('Simulated error attempt 11'),
       vi.runAllTimersAsync(),
     ]);
 
-    expect(mockFn).toHaveBeenCalledTimes(10);
+    expect(mockFn).toHaveBeenCalledTimes(11);
   });
 
   it('should not retry if shouldRetry returns false', async () => {
@@ -917,7 +917,9 @@ describe('retryWithBackoff', () => {
 
       await vi.runAllTimersAsync();
       const result = await promise;
-      expect(result).toBe(transientError);
+      expect(result).toBeInstanceOf(RetryExhaustedError);
+      expect((result as RetryExhaustedError).cause).toBe(transientError);
+      expect((result as RetryExhaustedError).attempts).toBe(3);
 
       expect(fn).toHaveBeenCalledTimes(3);
       expect(mockService.markRetryOncePerTurn).not.toHaveBeenCalled();
