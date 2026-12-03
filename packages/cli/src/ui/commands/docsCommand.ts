@@ -31,7 +31,19 @@ export const docsCommand: SlashCommand = {
         },
         Date.now(),
       );
-      await open(docsUrl);
+      try {
+        await open(docsUrl);
+      } catch (error) {
+        const errorMessage =
+          error instanceof Error ? error.message : String(error);
+        context.ui.addItem(
+          {
+            type: MessageType.ERROR,
+            text: `Could not open URL in browser: ${errorMessage}\nPlease open ${docsUrl} manually.`,
+          },
+          Date.now(),
+        );
+      }
     }
   },
 };

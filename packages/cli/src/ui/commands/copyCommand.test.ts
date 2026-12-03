@@ -291,6 +291,53 @@ describe('copyCommand', () => {
     expect(mockCopyToClipboard).not.toHaveBeenCalled();
   });
 
+  it('should exclude thought parts when copying AI message', async () => {
+    if (!copyCommand.action) throw new Error('Command has no action');
+
+    mockGetHistory.mockReturnValue([
+      {
+        role: 'model',
+        parts: [
+          { text: 'internal reasoning', thought: true },
+          { text: 'Final answer' },
+        ],
+      },
+    ]);
+    mockCopyToClipboard.mockResolvedValue(undefined);
+
+    const result = await copyCommand.action(mockContext, '');
+
+    expect(mockCopyToClipboard).toHaveBeenCalledWith(
+      'Final answer',
+      expect.anything(),
+    );
+    expect(result).toEqual({
+      type: 'message',
+      messageType: 'info',
+      content: 'Last output copied to the clipboard',
+    });
+  });
+
+  it('should return info message when AI message has only thought parts', async () => {
+    if (!copyCommand.action) throw new Error('Command has no action');
+
+    mockGetHistory.mockReturnValue([
+      {
+        role: 'model',
+        parts: [{ text: 'internal reasoning only', thought: true }],
+      },
+    ]);
+
+    const result = await copyCommand.action(mockContext, '');
+
+    expect(result).toEqual({
+      type: 'message',
+      messageType: 'info',
+      content: 'Last AI output contains no text to copy.',
+    });
+    expect(mockCopyToClipboard).not.toHaveBeenCalled();
+  });
+
   it('should handle unavailable config service', async () => {
     if (!copyCommand.action) throw new Error('Command has no action');
 

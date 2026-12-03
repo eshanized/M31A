@@ -1215,4 +1215,50 @@ describe('extensionsCommand', () => {
       expect(component.type).toBe(ConfigExtensionDialog);
     });
   });
+
+  describe('reload and subcommand validation', () => {
+    it('reports the correct failing extension name when an earlier extension succeeds', async () => {
+      const command = extensionsCommand(true);
+      const reloadCmd = command.subCommands?.find((c) => c.name === 'reload');
+      if (!reloadCmd?.action) throw new Error('Reload action missing');
+
+      const extA: M31AExtension = {
+        ...activeExt,
+        name: 'ext-a',
+      };
+      const extB: M31AExtension = {
+        ...activeExt,
+        name: 'ext-b',
+      };
+      (
+        mockExtensionLoader as {
+          restartExtension: (ext: M31AExtension) => Promise<void>;
+        }
+      ).restartExtension = vi.fn(async (ext) => {
+        if (ext.name === 'ext-b') {
+          throw new Error('restart boom');
+        }
+      });
+      mockGetExtensions.mockReturnValue([extA, extB]);
+
+      await reloadCmd.action(mockContext, '--all');
+
+      expect(mockContext.ui.addItem).toHaveBeenCalledWith({
+        type: MessageType.ERROR,
+        text: 'Failed to reload some extensions:\n  ext-b: restart boom',
+      });
+    });
+
+    it('returns an error for unknown /extensions subcommands', async () => {
+      const command = extensionsCommand(true);
+      const result = await command.action!(mockContext, 'unknown-sub');
+      expect(result).toEqual({
+        type: 'message',
+        messageType: 'error',
+        content: expect.stringContaining(
+          'Unknown /extensions subcommand "unknown-sub"',
+        ),
+      });
+    });
+  });
 });

@@ -90,4 +90,23 @@ describe('docsCommand', () => {
     // 'open' should be called in this specific sandbox case
     expect(open).toHaveBeenCalledWith(docsUrl);
   });
+
+  it('should add an error message if opening the browser fails', async () => {
+    if (!docsCommand.action) {
+      throw new Error('docsCommand must have an action.');
+    }
+
+    const docsUrl = 'https://github.com/eshanized/M31A#readme';
+    vi.mocked(open).mockRejectedValueOnce(new Error('No browser found'));
+
+    await docsCommand.action(mockContext, '');
+
+    expect(mockContext.ui.addItem).toHaveBeenCalledWith(
+      {
+        type: MessageType.ERROR,
+        text: `Could not open URL in browser: No browser found\nPlease open ${docsUrl} manually.`,
+      },
+      expect.any(Number),
+    );
+  });
 });

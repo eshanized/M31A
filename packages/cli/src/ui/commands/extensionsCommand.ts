@@ -224,11 +224,14 @@ async function restartAction(
     }),
   );
 
-  const failures = results.filter(
-    (result): result is PromiseRejectedResult => result.status === 'rejected',
-  );
+  const failedEntries = results
+    .map((result, index) => ({ result, index }))
+    .filter(
+      (entry): entry is { result: PromiseRejectedResult; index: number } =>
+        entry.result.status === 'rejected',
+    );
 
-  if (failures.length < extensionsToRestart.length) {
+  if (failedEntries.length < extensionsToRestart.length) {
     try {
       await context.services.agentContext?.config.reloadSkills();
       await context.services.agentContext?.config.getAgentRegistry()?.reload();
@@ -240,11 +243,11 @@ async function restartAction(
     }
   }
 
-  if (failures.length > 0) {
-    const errorMessages = failures
-      .map((failure, index) => {
+  if (failedEntries.length > 0) {
+    const errorMessages = failedEntries
+      .map(({ result, index }) => {
         const extensionName = extensionsToRestart[index].name;
-        return `${extensionName}: ${getErrorMessage(failure.reason)}`;
+        return `${extensionName}: ${getErrorMessage(result.reason)}`;
       })
       .join('\n  ');
     context.ui.addItem({
@@ -792,6 +795,7 @@ const updateExtensionsCommand: SlashCommand = {
   description: 'Update extensions. Usage: update <extension-names>|--all',
   kind: CommandKind.BUILT_IN,
   autoExecute: false,
+  requiresArgs: true,
   action: updateAction,
   completion: completeExtensions,
 };
@@ -801,6 +805,7 @@ const disableCommand: SlashCommand = {
   description: 'Disable an extension',
   kind: CommandKind.BUILT_IN,
   autoExecute: false,
+  requiresArgs: true,
   action: disableAction,
   completion: completeExtensionsAndScopes,
 };
@@ -810,6 +815,7 @@ const enableCommand: SlashCommand = {
   description: 'Enable an extension',
   kind: CommandKind.BUILT_IN,
   autoExecute: false,
+  requiresArgs: true,
   action: enableAction,
   completion: completeExtensionsAndScopes,
 };
@@ -819,6 +825,7 @@ const installCommand: SlashCommand = {
   description: 'Install an extension from a git repo or local path',
   kind: CommandKind.BUILT_IN,
   autoExecute: false,
+  requiresArgs: true,
   action: installAction,
 };
 
@@ -827,6 +834,7 @@ const linkCommand: SlashCommand = {
   description: 'Link an extension from a local path',
   kind: CommandKind.BUILT_IN,
   autoExecute: false,
+  requiresArgs: true,
   action: linkAction,
 };
 
@@ -836,6 +844,7 @@ const uninstallCommand: SlashCommand = {
   description: 'Uninstall an extension',
   kind: CommandKind.BUILT_IN,
   autoExecute: false,
+  requiresArgs: true,
   action: uninstallAction,
   completion: completeExtensions,
 };
@@ -855,6 +864,7 @@ const reloadCommand: SlashCommand = {
   description: 'Reload all extensions',
   kind: CommandKind.BUILT_IN,
   autoExecute: false,
+  requiresArgs: true,
   action: restartAction,
   completion: completeExtensions,
 };
@@ -897,11 +907,17 @@ export function extensionsCommand(
     autoExecute: false,
     subCommands,
     action: async (context, args) => {
-      if (args) {
-        const parsed = parseSlashCommand(`/${args}`, subCommands);
+      const trimmed = args.trim();
+      if (trimmed) {
+        const parsed = parseSlashCommand(`/${trimmed}`, subCommands);
         if (parsed.commandToExecute?.action) {
           return parsed.commandToExecute.action(context, parsed.args);
         }
+        return {
+          type: 'message',
+          messageType: 'error',
+          content: `Unknown /extensions subcommand "${trimmed.split(/\s+/)[0]}". Available: ${subCommands.map((c) => c.name).join(', ')}.`,
+        };
       }
       // Default to list if no subcommand is provided
       return listExtensionsCommand.action!(context, args);
