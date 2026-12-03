@@ -239,5 +239,12 @@ export interface SlashCommand {
    */
   takesArgs?: boolean;
 
+  /**
+   * Whether the command requires arguments to execute meaningfully.
+   * UI launchers like the command palette can prefill the prompt instead of
+   * immediately invoking the command with empty arguments.
+   */
+  requiresArgs?: boolean;
+
   subCommands?: SlashCommand[];
 }

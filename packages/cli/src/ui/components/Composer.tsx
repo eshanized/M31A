@@ -50,7 +50,8 @@ export const Composer = ({ isFocused = true }: { isFocused?: boolean }) => {
   } = useComposerStatus();
 
   const isPassiveShortcutsHelpState =
-    uiState.isInputActive &&
+    !uiState.initError &&
+    !uiState.isResuming &&
     uiState.streamingState === 'idle' &&
     !hasPendingActionRequired;
 

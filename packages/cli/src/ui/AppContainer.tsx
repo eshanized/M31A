@@ -1143,6 +1143,9 @@ const AppContainerImpl = ({
   const handleSlashCommandRef = useRef<
     ((command: string) => Promise<unknown>) | null
   >(null);
+  const handleFinalSubmitRef = useRef<
+    ((submittedValue: string) => Promise<void> | void) | null
+  >(null);
   const leaderPendingRef = useRef(false);
   const leaderTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -1212,7 +1215,20 @@ const AppContainerImpl = ({
     const paletteActions = buildCommandPaletteActions(
       slashCommandsRef.current,
       (commandName) => {
-        void handleSlashCommandRef.current?.(`/${commandName}`);
+        const rawCommand = `/${commandName}`;
+        const { commandToExecute } = parseSlashCommand(
+          rawCommand,
+          slashCommandsRef.current,
+        );
+        if (commandToExecute?.requiresArgs) {
+          stableSetText(`${rawCommand} `);
+          return;
+        }
+        if (handleFinalSubmitRef.current) {
+          void handleFinalSubmitRef.current(rawCommand);
+        } else {
+          void handleSlashCommandRef.current?.(rawCommand);
+        }
       },
       quickActions,
     );
@@ -1230,6 +1246,7 @@ const AppContainerImpl = ({
     openSessionBrowser,
     setSidebarHidden,
     setCustomDialog,
+    stableSetText,
     terminalWidth,
   ]);
 
@@ -1262,7 +1279,10 @@ const AppContainerImpl = ({
       addConfirmUpdateExtensionRequest,
       toggleBackgroundTasks: () => {
         toggleBackgroundTasksRef.current();
-        if (!isBackgroundTaskVisibleRef.current) {
+        if (
+          !isBackgroundTaskVisibleRef.current &&
+          backgroundTasksRef.current.size > 0
+        ) {
           setEmbeddedShellFocused(true);
           if (backgroundTasksRef.current.size > 1) {
             setIsBackgroundTaskListOpenRef.current(true);
@@ -1753,6 +1773,7 @@ const AppContainerImpl = ({
       triggerExpandHint,
     ],
   );
+  handleFinalSubmitRef.current = handleFinalSubmit;
 
   /**
    * Delivers a promoted queued prompt into the live turn. When the agent is
@@ -2747,7 +2768,8 @@ const AppContainerImpl = ({
   });
 
   const isPassiveShortcutsHelpState =
-    isInputActive &&
+    !initError &&
+    !isResuming &&
     streamingState === StreamingState.Idle &&
     !hasPendingActionRequired;
 

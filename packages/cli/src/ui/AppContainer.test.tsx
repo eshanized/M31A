@@ -4322,5 +4322,120 @@ describe('AppContainer State Management', () => {
 
       unmount();
     });
+
+    it('submits runnable slash commands via submitQuery and prefills requiresArgs commands from the palette', async () => {
+      const submitQuery = vi.fn();
+      mockedUseM31aStream.mockReturnValue({
+        ...DEFAULT_M31A_STREAM_MOCK,
+        submitQuery,
+      });
+      mockedUseSlashCommandProcessor.mockReturnValue({
+        handleSlashCommand: vi.fn(),
+        slashCommands: [
+          {
+            name: 'init',
+            description: 'Initialize M31A.md',
+            kind: 'built-in',
+            autoExecute: true,
+          },
+          {
+            name: 'export-session',
+            description: 'Export current session',
+            kind: 'built-in',
+            autoExecute: false,
+            requiresArgs: true,
+          },
+        ],
+        pendingHistoryItems: [],
+        commandContext: {},
+        shellConfirmationRequest: null,
+        confirmationRequest: null,
+      });
+
+      const { stdin, waitUntilReady, unmount } = await act(async () =>
+        renderAppContainer(),
+      );
+      await waitUntilReady();
+
+      await act(async () => {
+        stdin.write('\u001bp');
+      });
+      await waitFor(() => {
+        expect(capturedUIState.customDialog).not.toBeNull();
+      });
+
+      const dialog = capturedUIState.customDialog;
+      if (
+        !isValidElement<{
+          actions: Array<{ id: string; onSelect: () => void }>;
+          onClose: () => void;
+        }>(dialog)
+      ) {
+        throw new Error('Expected CommandPaletteDialog element');
+      }
+
+      const initAction = dialog.props.actions.find(
+        (a) => a.id === 'slash:init',
+      );
+      const exportAction = dialog.props.actions.find(
+        (a) => a.id === 'slash:export-session',
+      );
+      expect(initAction).toBeDefined();
+      expect(exportAction).toBeDefined();
+
+      await act(async () => {
+        dialog.props.onClose();
+        initAction!.onSelect();
+      });
+      expect(submitQuery).toHaveBeenCalledWith('/init');
+
+      await act(async () => {
+        exportAction!.onSelect();
+      });
+      expect(capturedInputState.buffer.setText).toHaveBeenCalledWith(
+        '/export-session ',
+      );
+
+      unmount();
+    });
+
+    it('does not focus embedded shell when toggling background tasks with none active', async () => {
+      const mockToggleBackgroundTasks = vi.fn();
+      mockedUseM31aStream.mockReturnValue({
+        ...DEFAULT_M31A_STREAM_MOCK,
+        isBackgroundTaskVisible: false,
+        backgroundTasks: new Map(),
+        toggleBackgroundTasks: mockToggleBackgroundTasks,
+      });
+
+      const { waitUntilReady, unmount } = await act(async () =>
+        renderAppContainer(),
+      );
+      await waitUntilReady();
+
+      const processorCall = mockedUseSlashCommandProcessor.mock.calls.at(
+        -1,
+      )?.[8] as
+        | {
+            toggleBackgroundTasks: () => void;
+            toggleShortcutsHelp: () => void;
+          }
+        | undefined;
+      expect(processorCall).toBeDefined();
+
+      await act(async () => {
+        processorCall!.toggleBackgroundTasks();
+      });
+
+      expect(mockToggleBackgroundTasks).toHaveBeenCalledTimes(1);
+      expect(capturedUIState.embeddedShellFocused).toBe(false);
+
+      await act(async () => {
+        processorCall!.toggleShortcutsHelp();
+      });
+      expect(capturedUIState.shortcutsHelpVisible).toBe(true);
+
+      unmount();
+    });
   });
 });

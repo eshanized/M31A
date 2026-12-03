@@ -6,6 +6,7 @@ export const shortcutsCommand: SlashCommand = {
   kind: CommandKind.BUILT_IN,
   description: 'Toggle the shortcuts panel above the input',
   autoExecute: true,
+  isSafeConcurrent: true,
   action: (context) => {
     context.ui.toggleShortcutsHelp();
   },
