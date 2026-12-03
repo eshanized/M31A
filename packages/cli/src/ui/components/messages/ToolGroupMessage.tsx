@@ -12,6 +12,7 @@ import { ShellToolMessage } from './ShellToolMessage.js';
 import { TopicMessage, isTopicTool } from './TopicMessage.js';
 import { SubagentGroupDisplay } from './SubagentGroupDisplay.js';
 import { DenseToolMessage } from './DenseToolMessage.js';
+import { SkillGroupDisplay } from './SkillGroupDisplay.js';
 import { theme } from '../../semantic-colors.js';
 import { useConfig } from '../../contexts/ConfigContext.js';
 import { isShellTool } from './ToolShared.js';
@@ -28,6 +29,7 @@ import {
   WEB_FETCH_DISPLAY_NAME,
   WRITE_FILE_DISPLAY_NAME,
   READ_MANY_FILES_DISPLAY_NAME,
+  ACTIVATE_SKILL_TOOL_NAME,
 } from '@m31a/core';
 import { buildToolVisibilityContextFromDisplay } from '../../utils/historyUtils.js';
 import { useUIState } from '../../contexts/UIStateContext.js';
@@ -64,7 +66,16 @@ const EXPLORE_SEARCH_TOOLS = new Set([GLOB_DISPLAY_NAME, GREP_DISPLAY_NAME]);
 type GroupedToolEntry =
   | { kind: 'tool'; tool: IndividualToolCallDisplay }
   | { kind: 'agents'; tools: IndividualToolCallDisplay[] }
+  | { kind: 'skills'; tools: IndividualToolCallDisplay[] }
   | { kind: 'explore'; tools: IndividualToolCallDisplay[] };
+
+function isSkillToolCall(tool: IndividualToolCallDisplay): boolean {
+  // The display-name fallback keeps older serialized tool groups readable.
+  return (
+    tool.toolName === ACTIVATE_SKILL_TOOL_NAME ||
+    (tool.toolName === undefined && tool.name === 'Activate Skill')
+  );
+}
 
 function isExplorableCandidate(tool: IndividualToolCallDisplay): boolean {
   const isReadOrSearch =
@@ -188,7 +199,14 @@ export const ToolGroupMessage: React.FC<ToolGroupMessageProps> = ({
   const groupedTools = useMemo((): GroupedToolEntry[] => {
     const rawGroups: GroupedToolEntry[] = [];
     for (const tool of visibleToolCalls) {
-      if (tool.kind === Kind.Agent) {
+      if (isSkillToolCall(tool)) {
+        const lastGroup = rawGroups[rawGroups.length - 1];
+        if (lastGroup?.kind === 'skills') {
+          lastGroup.tools.push(tool);
+        } else {
+          rawGroups.push({ kind: 'skills', tools: [tool] });
+        }
+      } else if (tool.kind === Kind.Agent) {
         const lastGroup = rawGroups[rawGroups.length - 1];
         if (lastGroup?.kind === 'agents') {
           lastGroup.tools.push(tool);
@@ -250,7 +268,6 @@ export const ToolGroupMessage: React.FC<ToolGroupMessageProps> = ({
         nextGroup.kind === 'tool' &&
         isTopicTool(nextGroup.tool.name);
 
-      const isAgentGroup = group.kind === 'agents';
       const isExploreGroup = group.kind === 'explore';
       const isCompact =
         isExploreGroup ||
@@ -286,12 +303,9 @@ export const ToolGroupMessage: React.FC<ToolGroupMessageProps> = ({
         !isTopicToolCall &&
         (nextIsCompact || nextIsTopicToolCall || isLast);
 
-      if (isAgentGroup) {
-        // Agent Group Spacing Breakdown:
-        // 1. Top Boundary (0 or 1): Only present via borderTop if isFirstProp is true.
-        // 2. Header Content (1): The "≡ Running Agent..." status text.
-        // 3. Agent List (group.tools.length lines): One line per agent in the group.
-        // 4. Closing Border (1): Added if transition logic (showClosingBorder) requires it.
+      if (group.kind === 'agents' || group.kind === 'skills') {
+        // Agent and skill groups each render one heading and one row per call.
+        // The top and closing boundaries are rendered by the group and its parent.
         height +=
           (isFirstProp ? 1 : 0) +
           1 +
@@ -327,7 +341,7 @@ export const ToolGroupMessage: React.FC<ToolGroupMessageProps> = ({
 
   let countToolCallsWithResults = 0;
   for (const tool of visibleToolCalls) {
-    if (tool.kind !== Kind.Agent) {
+    if (tool.kind !== Kind.Agent && !isSkillToolCall(tool)) {
       if (isCompactTool(tool, isCompactModeEnabled)) {
         if (tool.hasDensePayload ?? hasDensePayload(tool)) {
           countToolCallsWithResults++;
@@ -472,6 +486,38 @@ export const ToolGroupMessage: React.FC<ToolGroupMessageProps> = ({
               <Text color={theme.text.primary} wrap="truncate-end">
                 {formatExplorationSummary(group.tools)}
               </Text>
+            </Box>
+          );
+        }
+
+        if (group.kind === 'skills') {
+          return (
+            <Box
+              key={group.tools[0].callId}
+              flexDirection="column"
+              width={contentWidth}
+              minWidth={0}
+            >
+              <SkillGroupDisplay
+                toolCalls={group.tools}
+                terminalWidth={contentWidth}
+                borderColor={borderColor}
+                borderDimColor={borderDimColor}
+                isFirst={isFirstProp}
+              />
+              {showClosingBorder && (
+                <Box
+                  width={contentWidth}
+                  minWidth={0}
+                  borderLeft={true}
+                  borderRight={true}
+                  borderTop={false}
+                  borderBottom={isLast ? (borderBottomOverride ?? true) : true}
+                  borderColor={borderColor}
+                  borderDimColor={borderDimColor}
+                  borderStyle="round"
+                />
+              )}
             </Box>
           );
         }

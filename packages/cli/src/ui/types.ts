@@ -110,6 +110,8 @@ export interface IndividualToolCallDisplay {
   callId: string;
   parentCallId?: string;
   name: string;
+  /** Original registry tool name, separate from its user-facing display name. */
+  toolName?: string;
   args?: Record<string, unknown>;
   description: string;
   display?: ToolDisplay;
