@@ -7,7 +7,7 @@ set -e
 set -o pipefail
 
 REPO="${1:-m31a/M31A}"
-WORKFLOW="gemini-automated-issue-triage.yml"
+WORKFLOW="m31a-automated-issue-triage.yml"
 
 echo "🔍 Searching for open issues in '${REPO}' that need triage (missing 'area/' label)..."
 

@@ -15,7 +15,7 @@ describe('eval-report utility', () => {
   let tmpDir: string;
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gemini-eval-report-test-'));
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'm31a-eval-report-test-'));
     vi.unstubAllEnvs();
   });
 
@@ -64,19 +64,19 @@ describe('eval-report utility', () => {
     it('extracts model name from eval-logs- prefix', () => {
       const reportPath = path.join(
         tmpDir,
-        'eval-logs-gemini-2.5-pro-12345',
+        'eval-logs-m31a-2.5-pro-12345',
         'report.json',
       );
-      expect(getModelFromPath(reportPath)).toBe('gemini-2.5-pro');
+      expect(getModelFromPath(reportPath)).toBe('m31a-2.5-pro');
     });
 
     it('extracts model name from simple eval-logs- directory name without timestamp', () => {
       const reportPath = path.join(
         tmpDir,
-        'eval-logs-gemini-2.5-flash',
+        'eval-logs-m31a-2.5-flash',
         'report.json',
       );
-      expect(getModelFromPath(reportPath)).toBe('gemini-2.5-flash');
+      expect(getModelFromPath(reportPath)).toBe('m31a-2.5-flash');
     });
 
     it('falls back to M31A_MODEL env var if prefix is not matched', () => {
@@ -93,7 +93,7 @@ describe('eval-report utility', () => {
 
   describe('summarizeReports', () => {
     it('correctly parses vitest JSON and aggregates pass rate metrics by model', async () => {
-      const modelDir = path.join(tmpDir, 'eval-logs-gemini-2.5-flash-999');
+      const modelDir = path.join(tmpDir, 'eval-logs-m31a-2.5-flash-999');
       fs.mkdirSync(modelDir);
 
       const dummyReport = {
@@ -155,7 +155,7 @@ describe('eval-report utility', () => {
       expect(result.totalFiles).toBe(1);
       expect(result.models).toHaveLength(1);
       const modelSummary = result.models[0];
-      expect(modelSummary.modelName).toBe('gemini-2.5-flash');
+      expect(modelSummary.modelName).toBe('m31a-2.5-flash');
       expect(modelSummary.totalCases).toBe(2);
       expect(modelSummary.totalRuns).toBe(2);
       expect(modelSummary.passedRuns).toBe(1);
@@ -176,7 +176,7 @@ describe('eval-report utility', () => {
     });
 
     it('safely ignores malformed or null file results and assertions', async () => {
-      const modelDir = path.join(tmpDir, 'eval-logs-gemini-2.5-flash-100');
+      const modelDir = path.join(tmpDir, 'eval-logs-m31a-2.5-flash-100');
       fs.mkdirSync(modelDir);
 
       const malformedReport = {
@@ -207,7 +207,7 @@ describe('eval-report utility', () => {
     });
 
     it('does not collide test cases with duplicate names in different files', async () => {
-      const modelDir = path.join(tmpDir, 'eval-logs-gemini-2.5-flash-999');
+      const modelDir = path.join(tmpDir, 'eval-logs-m31a-2.5-flash-999');
       fs.mkdirSync(modelDir);
 
       const dummyReport = {

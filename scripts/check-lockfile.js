@@ -87,7 +87,6 @@ const gaxiosViolations = [];
 for (const [location, details] of Object.entries(packages)) {
   if (
     location.match(/(^|\/)node_modules\/gaxios$/) &&
-    !location.includes('@google/genai/node_modules') &&
     isCorruptedGaxios(details.version)
   ) {
     gaxiosViolations.push(`${location} (v${details.version})`);

@@ -15,7 +15,7 @@ describe('proxy-agent bundle shape and interop', () => {
   let tmpDir: string;
 
   beforeEach(() => {
-    tmpDir = mkdtempSync(path.join(tmpdir(), 'gemini-proxy-test-'));
+    tmpDir = mkdtempSync(path.join(tmpdir(), 'm31a-proxy-test-'));
   });
 
   afterEach(() => {

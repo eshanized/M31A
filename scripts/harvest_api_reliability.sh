@@ -42,7 +42,7 @@ fi
 LIMIT=${2:-300}
 BRANCH=${3:-""}
 WORKFLOWS=("Testing: E2E (Chained)" "Evals: Nightly")
-DEST_DIR="$(mktemp -d -t gemini-reliability-XXXXXX)"
+DEST_DIR="$(mktemp -d -t m31a-reliability-XXXXXX)"
 MERGED_FILE="api-reliability-summary.jsonl"
 
 # Ensure cleanup on exit

@@ -158,7 +158,7 @@ console.log(`
      node -e "const fs=require('fs'),p=require('os').homedir()+'/.m31a/settings.json';let s={};try{s=JSON.parse(fs.readFileSync(p,'utf-8'))}catch{}s.experimental=s.experimental||{};s.experimental.autoMemory=true;fs.mkdirSync(require('path').dirname(p),{recursive:true});fs.writeFileSync(p,JSON.stringify(s,null,2))"
 
 2. Launch the just-built CLI from THIS REPO ONLY. Do NOT use any globally
-   installed "gemini" binary — it will be a stale build that doesn't know
+   installed "m31a" binary — it will be a stale build that doesn't know
    about memory patches and will silently show only skills.
 
      npm run start

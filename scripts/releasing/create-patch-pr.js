@@ -130,7 +130,7 @@ async function main() {
   // Ensure git user is configured properly for commits
   console.log('Configuring git user for cherry-pick commits...');
   run('git config user.name "m31a-robot"', dryRun);
-  run('git config user.email "m31a-robot@google.com"', dryRun);
+  run('git config user.email "m31a-robot@users.noreply.github.com"', dryRun);
 
   // Cherry-pick the commit.
   console.log(`Cherry-picking commit ${commit} into ${hotfixBranch}...`);

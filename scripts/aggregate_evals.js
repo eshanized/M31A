@@ -36,7 +36,7 @@ function getModelFromPath(reportPath) {
   if (matchNew) return matchNew[1];
 
   const matchOld = artifactDir.match(/^eval-logs-(\d+)$/);
-  if (matchOld) return 'gemini-2.5-pro'; // Legacy default
+  if (matchOld) return 'nvidia/nemotron-3-ultra-550b-a55b'; // Legacy default
 
   return 'unknown';
 }
@@ -104,7 +104,7 @@ function fetchHistoricalData() {
     // Fetch artifacts for each run
     for (const run of runs) {
       const tmpDir = fs.mkdtempSync(
-        path.join(os.tmpdir(), `gemini-evals-${run.databaseId}-`),
+        path.join(os.tmpdir(), `m31a-evals-${run.databaseId}-`),
       );
       try {
         // Download report.json files.
