@@ -146,7 +146,7 @@ describe('MemoryContextManager', () => {
 
     it('should deduplicate files by file identity in case-insensitive filesystems', async () => {
       const globalPaths = ['/home/user/.m31a/M31A.md'];
-      const envPaths = ['/app/gemini.md', '/app/M31A.md'];
+      const envPaths = ['/app/m31a.md', '/app/M31A.md'];
 
       vi.mocked(memoryDiscovery.getGlobalMemoryPaths).mockResolvedValue(
         globalPaths,
@@ -159,13 +159,13 @@ describe('MemoryContextManager', () => {
       vi.mocked(
         memoryDiscovery.deduplicatePathsByFileIdentity,
       ).mockResolvedValue({
-        paths: ['/home/user/.m31a/M31A.md', '/app/gemini.md'],
+        paths: ['/home/user/.m31a/M31A.md', '/app/m31a.md'],
         identityMap: new Map<string, string>(),
       });
 
       vi.mocked(memoryDiscovery.readM31aMdFiles).mockResolvedValue([
         { filePath: '/home/user/.m31a/M31A.md', content: 'Global Content' },
-        { filePath: '/app/gemini.md', content: 'Project Content' },
+        { filePath: '/app/m31a.md', content: 'Project Content' },
       ]);
 
       await memoryContextManager.refresh();
@@ -175,12 +175,12 @@ describe('MemoryContextManager', () => {
       ).toHaveBeenCalledWith(
         expect.arrayContaining([
           '/home/user/.m31a/M31A.md',
-          '/app/gemini.md',
+          '/app/m31a.md',
           '/app/M31A.md',
         ]),
       );
       expect(memoryDiscovery.readM31aMdFiles).toHaveBeenCalledWith(
-        ['/home/user/.m31a/M31A.md', '/app/gemini.md'],
+        ['/home/user/.m31a/M31A.md', '/app/m31a.md'],
         'tree',
         ['.git'],
       );

@@ -208,8 +208,7 @@ describe('M31A Client (client.ts)', () => {
         .fn()
         .mockReturnValue(contentGeneratorConfig),
       getToolRegistry: vi.fn().mockReturnValue(mockToolRegistry),
-      getModel: vi.fn().mockReturnValue('gemini-1.5-pro'),
-      getUserTier: vi.fn().mockReturnValue(undefined),
+      getModel: vi.fn().mockReturnValue('m31a-1.5-pro'),
       getEmbeddingModel: vi.fn().mockReturnValue('test-embedding-model'),
       getApiKey: vi.fn().mockReturnValue('test-key'),
       getVertexAI: vi.fn().mockReturnValue(false),
@@ -1676,7 +1675,7 @@ ${JSON.stringify(
 
     it("should use the sticky model's token limit for the overflow check", async () => {
       // Arrange
-      const STICKY_MODEL = 'gemini-1.5-flash';
+      const STICKY_MODEL = 'm31a-1.5-flash';
       const STICKY_MODEL_LIMIT = 1000;
       const CONFIG_MODEL_LIMIT = 2000;
 
@@ -2109,8 +2108,8 @@ ${JSON.stringify(
           model: 'fallback-model',
           reason: 'test',
         });
-        vi.mocked(mockConfig.getModel).mockReturnValue('gemini-2.5-flash');
-        coreEvents.emitModelChanged('gemini-2.5-flash');
+        vi.mocked(mockConfig.getModel).mockReturnValue('m31a-2.5-flash');
+        coreEvents.emitModelChanged('m31a-2.5-flash');
 
         stream = client.sendMessageStream(
           [{ text: 'Continue' }],

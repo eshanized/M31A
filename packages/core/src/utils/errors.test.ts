@@ -6,7 +6,6 @@ import {
   toFriendlyError,
   BadRequestError,
   ForbiddenError,
-  AccountSuspendedError,
   getErrorMessage,
   getErrorType,
   FatalAuthenticationError,
@@ -296,63 +295,10 @@ describe('toFriendlyError', () => {
     };
     const result = toFriendlyError(error);
     expect(result).toBeInstanceOf(ForbiddenError);
-    expect(result).not.toBeInstanceOf(AccountSuspendedError);
     expect((result as ForbiddenError).message).toBe('Forbidden');
   });
 
-  it('should return AccountSuspendedError for 403 with TOS_VIOLATION reason in details', () => {
-    const error = {
-      response: {
-        data: {
-          error: {
-            code: 403,
-            message:
-              'This service has been disabled in this account for violation of Terms of Service.',
-            details: [
-              {
-                '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
-                reason: 'TOS_VIOLATION',
-                domain: 'example.googleapis.com',
-                metadata: {
-                  uiMessage: 'true',
-                  appeal_url_link_text: 'Appeal Here',
-                  appeal_url: 'https://example.com/appeal',
-                },
-              },
-            ],
-          },
-        },
-      },
-    };
-    const result = toFriendlyError(error);
-    expect(result).toBeInstanceOf(AccountSuspendedError);
-    expect(result).toBeInstanceOf(ForbiddenError);
-    const suspended = result as AccountSuspendedError;
-    expect(suspended.message).toBe(
-      'This service has been disabled in this account for violation of Terms of Service.',
-    );
-    expect(suspended.appealUrl).toBe('https://example.com/appeal');
-    expect(suspended.appealLinkText).toBe('Appeal Here');
-  });
-
-  it('should return ForbiddenError for 403 with violation message but no TOS_VIOLATION detail', () => {
-    const error = {
-      response: {
-        data: {
-          error: {
-            code: 403,
-            message:
-              'This service has been disabled in this account for violation of Terms of Service.',
-          },
-        },
-      },
-    };
-    const result = toFriendlyError(error);
-    expect(result).toBeInstanceOf(ForbiddenError);
-    expect(result).not.toBeInstanceOf(AccountSuspendedError);
-  });
-
-  it('should return ForbiddenError for 403 with non-TOS_VIOLATION detail', () => {
+  it('should return ForbiddenError for 403 with details', () => {
     const error = {
       response: {
         data: {
@@ -361,9 +307,9 @@ describe('toFriendlyError', () => {
             message: 'Forbidden',
             details: [
               {
-                '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+                '@type': 'ErrorInfo',
                 reason: 'ACCESS_DENIED',
-                domain: 'googleapis.com',
+                domain: 'api.example.com',
                 metadata: {},
               },
             ],
@@ -373,7 +319,6 @@ describe('toFriendlyError', () => {
     };
     const result = toFriendlyError(error);
     expect(result).toBeInstanceOf(ForbiddenError);
-    expect(result).not.toBeInstanceOf(AccountSuspendedError);
   });
 
   it('should parse stringified JSON data', () => {
@@ -482,9 +427,6 @@ describe('getErrorType', () => {
       'FatalCancellationError',
     );
     expect(getErrorType(new ForbiddenError('test'))).toBe('ForbiddenError');
-    expect(getErrorType(new AccountSuspendedError('test'))).toBe(
-      'AccountSuspendedError',
-    );
     expect(getErrorType(new UnauthorizedError('test'))).toBe(
       'UnauthorizedError',
     );
@@ -568,7 +510,7 @@ describe('normalizeError', () => {
     });
   });
 
-  it('extracts clean message, status, code, and details from Gaxios / Google Cloud API errors', () => {
+  it('extracts clean message, status, code, and details from Gaxios / structured API errors', () => {
     const gaxiosError = Object.assign(
       new Error('Request failed with status code 403'),
       {
@@ -586,7 +528,7 @@ describe('normalizeError', () => {
               status: 'PERMISSION_DENIED',
               details: [
                 {
-                  '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+                  '@type': 'ErrorInfo',
                   reason: 'IAM_PERMISSION_DENIED',
                 },
               ],
@@ -604,7 +546,7 @@ describe('normalizeError', () => {
     expect(normalized.code).toBe('403');
     expect(normalized.details).toEqual([
       {
-        '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+        '@type': 'ErrorInfo',
         reason: 'IAM_PERMISSION_DENIED',
       },
     ]);

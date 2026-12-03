@@ -58,7 +58,7 @@ describe('JsonFormatter', () => {
     const response = 'This is a test response.';
     const stats: SessionMetrics = {
       models: {
-        'gemini-2.5-pro': {
+        'm31a-2.5-pro': {
           api: {
             totalRequests: 2,
             totalErrors: 0,
@@ -75,7 +75,7 @@ describe('JsonFormatter', () => {
           },
           roles: {},
         },
-        'gemini-2.5-flash': {
+        'm31a-2.5-flash': {
           api: {
             totalRequests: 2,
             totalErrors: 0,
@@ -105,7 +105,7 @@ describe('JsonFormatter', () => {
           auto_accept: 1,
         },
         byName: {
-          google_web_search: {
+          web_search: {
             count: 1,
             success: 1,
             fail: 0,

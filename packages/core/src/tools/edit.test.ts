@@ -1635,7 +1635,7 @@ function doIt() {
       const existingMmmFile = path.join(
         mmmRepoDir,
         'tests',
-        'gemini_test_repo_parent.txt',
+        'm31a_test_repo_parent.txt',
       );
       fs.writeFileSync(existingMmmFile, 'existing mmm content', 'utf8');
 
@@ -1660,7 +1660,7 @@ function doIt() {
       });
 
       const invocation = tool.build({
-        file_path: 'tests/gemini_test_repo_parent.txt',
+        file_path: 'tests/m31a_test_repo_parent.txt',
         instruction: 'Create test file in FLUX',
         old_string: '',
         new_string: 'new flux content',
@@ -1674,7 +1674,7 @@ function doIt() {
       const expectedFluxFile = path.join(
         fluxRepoDir,
         'tests',
-        'gemini_test_repo_parent.txt',
+        'm31a_test_repo_parent.txt',
       );
       expect(fs.existsSync(expectedFluxFile)).toBe(true);
       expect(fs.readFileSync(expectedFluxFile, 'utf8')).toBe(

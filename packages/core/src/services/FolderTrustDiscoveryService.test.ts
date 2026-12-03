@@ -9,9 +9,7 @@ describe('FolderTrustDiscoveryService', () => {
   let tempDir: string;
 
   beforeEach(async () => {
-    tempDir = await fs.mkdtemp(
-      path.join(os.tmpdir(), 'gemini-discovery-test-'),
-    );
+    tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'm31a-discovery-test-'));
   });
 
   afterEach(async () => {

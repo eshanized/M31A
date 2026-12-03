@@ -80,7 +80,7 @@ const mockConfigInternal = {
   getIdeMode: vi.fn(() => false),
   getWorkspaceContext: () => new WorkspaceContext(rootDir, [plansDir]),
   getApiKey: () => 'test-key',
-  getModel: () => 'gemini-1.5-flash',
+  getModel: () => 'm31a-1.5-flash',
   getSandbox: () => false,
   getDebugMode: () => false,
   getQuestion: () => undefined,
@@ -102,7 +102,7 @@ const mockConfigInternal = {
   isInteractive: () => false,
   getDisableLLMCorrection: vi.fn(() => true),
   isPlanMode: vi.fn(() => false),
-  getActiveModel: () => 'gemini-1.5-flash',
+  getActiveModel: () => 'm31a-1.5-flash',
   storage: {
     getProjectTempDir: vi.fn().mockReturnValue('/tmp/project'),
   },
@@ -362,15 +362,15 @@ describe('WriteFileTool', () => {
       expect(result.error).toBeUndefined();
     });
 
-    it('should set aggressiveUnescape to false for gemini-3 models', async () => {
-      const filePath = path.join(rootDir, 'gemini3_file.txt');
+    it('should set aggressiveUnescape to false for m31a-3 models', async () => {
+      const filePath = path.join(rootDir, 'm31a3_file.txt');
       const proposedContent = 'Proposed new content.';
       const abortSignal = new AbortController().signal;
 
       const mockM31a3Config = {
         // eslint-disable-next-line @typescript-eslint/no-misused-spread
         ...mockConfig,
-        getActiveModel: () => 'gemini-3.0-pro',
+        getActiveModel: () => 'm31a-3.0-pro',
       } as unknown as Config;
 
       mockEnsureCorrectFileContent.mockResolvedValue('Corrected new content.');
@@ -391,15 +391,15 @@ describe('WriteFileTool', () => {
       );
     });
 
-    it('should set aggressiveUnescape to false for gemini-3-flash when dynamic model config is enabled', async () => {
-      const filePath = path.join(rootDir, 'gemini3_flash_file.txt');
+    it('should set aggressiveUnescape to false for m31a-3-flash when dynamic model config is enabled', async () => {
+      const filePath = path.join(rootDir, 'm31a3_flash_file.txt');
       const proposedContent = 'const str = "line1\\nline2";';
       const abortSignal = new AbortController().signal;
 
       const mockM31a3FlashConfig = {
         // eslint-disable-next-line @typescript-eslint/no-misused-spread
         ...mockConfig,
-        getActiveModel: () => 'gemini-3-flash',
+        getActiveModel: () => 'm31a-3-flash',
         getExperimentalDynamicModelConfiguration: () => true,
         modelConfigService: {
           resolveModelId: (m: string) => m,
@@ -1345,7 +1345,7 @@ describe('WriteFileTool', () => {
         },
       });
 
-      const relativeFilePath = 'tests/gemini_test_repo_parent.txt';
+      const relativeFilePath = 'tests/m31a_test_repo_parent.txt';
       const content = 'Verification test for issue #25527';
       mockEnsureCorrectFileContent.mockResolvedValue(content);
 
@@ -1354,10 +1354,10 @@ describe('WriteFileTool', () => {
         content,
       });
 
-      // The UI description displays only the relative path ("Writing to tests/gemini_test_repo_parent.txt"),
+      // The UI description displays only the relative path ("Writing to tests/m31a_test_repo_parent.txt"),
       // hiding that it resolved against data-model-core/mmm instead of mmm-tools/FLUX
       expect(invocation.getDescription()).toBe(
-        `Writing to ${path.join('tests', 'gemini_test_repo_parent.txt')}`,
+        `Writing to ${path.join('tests', 'm31a_test_repo_parent.txt')}`,
       );
 
       await invocation.execute({ abortSignal });
@@ -1404,7 +1404,7 @@ describe('WriteFileTool', () => {
         },
       });
 
-      const relativeFilePath = 'tests/gemini_test_repo_parent.txt';
+      const relativeFilePath = 'tests/m31a_test_repo_parent.txt';
       const content = 'Nested repo content';
       mockEnsureCorrectFileContent.mockResolvedValue(content);
 

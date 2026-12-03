@@ -6,11 +6,7 @@ import { type HttpError, ModelNotFoundError } from './httpErrors.js';
 import { retryWithBackoff } from './retry.js';
 import { setSimulate429 } from './testUtils.js';
 import { debugLogger } from './debugLogger.js';
-import {
-  TerminalQuotaError,
-  RetryableQuotaError,
-  ValidationRequiredError,
-} from './apiQuotaErrors.js';
+import { TerminalQuotaError, RetryableQuotaError } from './apiQuotaErrors.js';
 import { DEFAULT_M31A_MODEL } from '../config/models.js';
 import type { ModelPolicy } from '../availability/modelPolicy.js';
 import { createAvailabilityServiceMock } from '../availability/testUtils.js';
@@ -562,7 +558,7 @@ describe('retryWithBackoff', () => {
     it('should retry on gaxios-style SSL error with code property', async () => {
       // This matches the exact structure from issue #17318
       const error = new Error(
-        'request to https://cloudcode-pa.googleapis.com/v1internal:streamGenerateContent failed',
+        'request to https://api.example.com/v1/streamGenerateContent failed',
       );
       (error as any).type = 'system';
       (error as any).errno = 'ERR_SSL_SSLV3_ALERT_BAD_RECORD_MAC';
@@ -614,7 +610,7 @@ describe('retryWithBackoff', () => {
 
   describe('Flash model fallback for OAuth users', () => {
     it('should trigger fallback for OAuth personal users on TerminalQuotaError', async () => {
-      const fallbackCallback = vi.fn().mockResolvedValue('gemini-2.5-flash');
+      const fallbackCallback = vi.fn().mockResolvedValue('m31a-2.5-flash');
 
       let fallbackOccurred = false;
       const mockFn = vi.fn().mockImplementation(async () => {
@@ -675,7 +671,7 @@ describe('retryWithBackoff', () => {
       [AuthType.USE_NVIDIA_NIM],
       [undefined],
     ])(
-      'should invoke onPersistent429 callback (delegating decision) for non-Google auth users (authType: %s) on TerminalQuotaError',
+      'should invoke onPersistent429 callback (delegating decision) for auth users (authType: %s) on TerminalQuotaError',
       async (authType) => {
         const fallbackCallback = vi.fn();
         const mockFn = vi.fn().mockImplementation(async () => {
@@ -768,7 +764,7 @@ describe('retryWithBackoff', () => {
   });
 
   it('should trigger fallback for OAuth personal users on persistent 500 errors', async () => {
-    const fallbackCallback = vi.fn().mockResolvedValue('gemini-2.5-flash');
+    const fallbackCallback = vi.fn().mockResolvedValue('m31a-2.5-flash');
 
     let fallbackOccurred = false;
     const mockFn = vi.fn().mockImplementation(async () => {
@@ -976,7 +972,7 @@ describe('retryWithBackoff', () => {
           message: 'MODEL_CAPACITY_EXHAUSTED',
           details: [
             {
-              '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+              '@type': 'ErrorInfo',
               reason: 'MODEL_CAPACITY_EXHAUSTED',
             },
           ],
@@ -1011,7 +1007,7 @@ describe('retryWithBackoff', () => {
           message: 'MODEL_CAPACITY_EXHAUSTED',
           details: [
             {
-              '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+              '@type': 'ErrorInfo',
               reason: 'MODEL_CAPACITY_EXHAUSTED',
             },
           ],
@@ -1050,7 +1046,7 @@ describe('retryWithBackoff', () => {
           message: 'MODEL_CAPACITY_EXHAUSTED',
           details: [
             {
-              '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+              '@type': 'ErrorInfo',
               reason: 'MODEL_CAPACITY_EXHAUSTED',
             },
           ],
@@ -1081,52 +1077,6 @@ describe('retryWithBackoff', () => {
       ]);
       expect(fn).toHaveBeenCalledTimes(3);
       expect(onPersistent429).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('ValidationRequiredError handling', () => {
-    it('should retry and resolve when onValidationRequired returns verify', async () => {
-      const validationError = new ValidationRequiredError(
-        'Validation required',
-        undefined,
-        'https://accounts.google.com/verify',
-        'Please verify',
-      );
-      const fn = vi
-        .fn()
-        .mockRejectedValueOnce(validationError)
-        .mockResolvedValueOnce('verified-success');
-      const onValidationRequired = vi.fn().mockResolvedValue('verify');
-
-      const result = await retryWithBackoff(fn, {
-        maxAttempts: 2,
-        onValidationRequired,
-      });
-
-      expect(result).toBe('verified-success');
-      expect(onValidationRequired).toHaveBeenCalledTimes(1);
-      expect(fn).toHaveBeenCalledTimes(2);
-    });
-
-    it('should bound verification retries to prevent an infinite verification loop', async () => {
-      const validationError = new ValidationRequiredError(
-        'Validation required',
-        undefined,
-        'https://accounts.google.com/verify',
-        'Please verify',
-      );
-      const fn = vi.fn().mockRejectedValue(validationError);
-      const onValidationRequired = vi.fn().mockResolvedValue('verify');
-
-      await expect(
-        retryWithBackoff(fn, {
-          maxAttempts: 2,
-          onValidationRequired,
-        }),
-      ).rejects.toThrow(ValidationRequiredError);
-
-      expect(onValidationRequired).toHaveBeenCalledTimes(3);
-      expect(fn).toHaveBeenCalledTimes(4);
     });
   });
 });

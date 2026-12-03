@@ -222,7 +222,7 @@ describe('mcpToolWrapper', () => {
         1,
         'evaluate_script',
         expect.objectContaining({
-          function: expect.stringContaining('__gemini_input_blocker'),
+          function: expect.stringContaining('__m31a_input_blocker'),
         }),
         expect.any(AbortSignal),
         true,
@@ -241,7 +241,7 @@ describe('mcpToolWrapper', () => {
         3,
         'evaluate_script',
         expect.objectContaining({
-          function: expect.stringContaining('__gemini_input_blocker'),
+          function: expect.stringContaining('__m31a_input_blocker'),
         }),
         expect.any(AbortSignal),
         true,

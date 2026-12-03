@@ -86,7 +86,7 @@ describe('Storage – getGlobalSettingsPath', () => {
 });
 
 describe('Storage - Security', () => {
-  it('falls back to tmp for gemini but returns empty for agents if the home directory cannot be determined', () => {
+  it('falls back to tmp for m31a but returns empty for agents if the home directory cannot be determined', () => {
     vi.mocked(homedir).mockReturnValue('');
 
     // .m31a falls back for backward compatibility

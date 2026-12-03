@@ -14,7 +14,7 @@ describe('convertSessionToClientHistory', () => {
       },
       {
         id: '2',
-        type: 'gemini',
+        type: 'm31a',
         timestamp: '2024-01-01T10:01:00Z',
         content: 'Hi there',
       },
@@ -38,7 +38,7 @@ describe('convertSessionToClientHistory', () => {
       },
       {
         id: '2',
-        type: 'gemini',
+        type: 'm31a',
         timestamp: '2024-01-01T10:01:00Z',
         content: 'Hi there',
         thoughts: [
@@ -139,7 +139,7 @@ describe('convertSessionToClientHistory', () => {
       },
       {
         id: 'msg2',
-        type: 'gemini',
+        type: 'm31a',
         timestamp: '2024-01-01T10:01:00Z',
         content: 'Let me check.',
         toolCalls: [
@@ -200,7 +200,7 @@ describe('convertSessionToClientHistory', () => {
       },
       {
         id: 'msg2',
-        type: 'gemini',
+        type: 'm31a',
         timestamp: '2024-01-01T10:01:00Z',
         content: [
           { text: 'Let me check.' },
@@ -301,7 +301,7 @@ describe('convertSessionToClientHistory', () => {
       },
       {
         id: 'msg2',
-        type: 'gemini',
+        type: 'm31a',
         timestamp: '2024-01-01T10:01:00Z',
         content: [
           {
@@ -403,7 +403,7 @@ describe('convertSessionToClientHistory', () => {
       },
       {
         id: 'msg2',
-        type: 'gemini',
+        type: 'm31a',
         timestamp: '2024-01-01T10:01:00Z',
         content: [
           { functionCall: { id: 'call123', name: 'ls', args: { dir: '.' } } },
@@ -484,7 +484,7 @@ describe('convertSessionToClientHistory', () => {
       },
       {
         id: 'msg2',
-        type: 'gemini',
+        type: 'm31a',
         timestamp: '2024-01-01T10:01:00Z',
         content: [
           {
@@ -637,7 +637,7 @@ describe('convertSessionToClientHistory', () => {
       },
       {
         id: 'msg2',
-        type: 'gemini',
+        type: 'm31a',
         timestamp: '2024-01-01T10:00:05Z',
         content: 'I will run bash work.sh',
         toolCalls: [

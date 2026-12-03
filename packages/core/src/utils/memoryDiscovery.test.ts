@@ -311,7 +311,7 @@ describe('memoryDiscovery', () => {
         const memoryTool = await import('../tools/memoryTool.js');
         const memoryDiscovery = await import('./memoryDiscovery.js');
         vi.mocked(paths.homedir).mockReturnValue('/home/tester');
-        memoryTool.setM31aMdFilename(['M31A.md', 'gemini.md']);
+        memoryTool.setM31aMdFilename(['M31A.md', 'm31a.md']);
 
         const result = await memoryDiscovery.getEnvironmentMemoryPaths(
           ['/case-root'],
@@ -320,7 +320,7 @@ describe('memoryDiscovery', () => {
 
         expect(result).toEqual([
           paths.toAbsolutePath('/case-root/M31A.md'),
-          paths.toAbsolutePath('/case-root/gemini.md'),
+          paths.toAbsolutePath('/case-root/m31a.md'),
         ]);
       } finally {
         platformSpy.mockRestore();
@@ -389,7 +389,7 @@ describe('memoryDiscovery', () => {
   describe('file identity deduplication', () => {
     it('should deduplicate files that point to the same inode (same physical file)', async () => {
       const m31aFile = await createTestFile(
-        path.join(projectRoot, 'gemini.md'),
+        path.join(projectRoot, 'm31a.md'),
         'Project root memory',
       );
 
@@ -434,7 +434,7 @@ describe('memoryDiscovery', () => {
 
     it('should handle case where files have different inodes (different files)', async () => {
       const m31aFileLower = await createTestFile(
-        path.join(projectRoot, 'gemini.md'),
+        path.join(projectRoot, 'm31a.md'),
         'Lowercase file content',
       );
       const m31aFileUpper = await createTestFile(
@@ -459,7 +459,7 @@ describe('memoryDiscovery', () => {
 
     it("should handle files that cannot be stat'd (missing files)", async () => {
       const m31aFile = await createTestFile(
-        path.join(projectRoot, 'gemini.md'),
+        path.join(projectRoot, 'm31a.md'),
         'Valid file content',
       );
       const missingFile = path.join(projectRoot, 'missing.md');
@@ -475,7 +475,7 @@ describe('memoryDiscovery', () => {
 
     it('should deduplicate multiple paths pointing to same file (3+ duplicates)', async () => {
       const m31aFile = await createTestFile(
-        path.join(projectRoot, 'gemini.md'),
+        path.join(projectRoot, 'm31a.md'),
         'Project root memory',
       );
 
@@ -609,7 +609,7 @@ describe('memoryDiscovery', () => {
       const targetFile = path.join(subDir, 'target.txt');
 
       const m31aFile = await createTestFile(
-        path.join(subDir, 'gemini.md'),
+        path.join(subDir, 'm31a.md'),
         'JIT memory content',
       );
 
@@ -633,7 +633,7 @@ describe('memoryDiscovery', () => {
       const stats2 = await fsPromises.lstat(m31aFileLink);
       expect(stats1.ino).toBe(stats2.ino);
 
-      setM31aMdFilename(['gemini.md', 'M31A.md']);
+      setM31aMdFilename(['m31a.md', 'M31A.md']);
 
       const result = await loadJitSubdirectoryMemory(
         targetFile,

@@ -82,7 +82,7 @@ const Platform = {
   getExternalBlockedPath() {
     return this.isWindows
       ? 'C:\\Windows\\System32\\drivers\\etc\\hosts'
-      : '/Users/Shared/.gemini_test_blocked';
+      : '/Users/Shared/.m31a_test_blocked';
   },
 };
 
@@ -150,7 +150,7 @@ describe('SandboxManager Integration', () => {
    * - macOS: Created in process.cwd() to avoid the seatbelt profile's global os.tmpdir() whitelist.
    * - Win/Linux: Created in os.tmpdir() because enforcing sandbox restrictions inside a large directory can be very slow.
    */
-  function createTempDir(prefix = 'gemini-sandbox-test-'): string {
+  function createTempDir(prefix = 'm31a-sandbox-test-'): string {
     const baseDir = Platform.isMac
       ? path.join(process.cwd(), `.${prefix}`)
       : path.join(os.tmpdir(), prefix);

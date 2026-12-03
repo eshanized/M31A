@@ -1039,7 +1039,7 @@ describe('OAuthUtils', () => {
     it('should reject OAuth endpoint URLs containing userinfo credentials', async () => {
       await expect(
         validateOAuthEndpointUrl(
-          'https://accounts.google.com@other-host.example.com/authorize',
+          'https://auth.example.com@other-host.example.com/authorize',
           { expectedOrigin: 'https://other-host.example.com' },
         ),
       ).rejects.toThrow(OAuthSecurityError);

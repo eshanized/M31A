@@ -53,7 +53,7 @@ describe('SkillManager Alias', () => {
       if (dir === userM31aDir) {
         return [
           {
-            name: 'user-gemini',
+            name: 'user-m31a',
             description: 'desc',
             location: 'loc',
             body: '',
@@ -73,7 +73,7 @@ describe('SkillManager Alias', () => {
       if (dir === projectM31aDir) {
         return [
           {
-            name: 'project-gemini',
+            name: 'project-m31a',
             description: 'desc',
             location: 'loc',
             body: '',
@@ -111,9 +111,9 @@ describe('SkillManager Alias', () => {
     const skills = service.getSkills();
     expect(skills).toHaveLength(4);
     const names = skills.map((s) => s.name);
-    expect(names).toContain('user-gemini');
+    expect(names).toContain('user-m31a');
     expect(names).toContain('user-agent');
-    expect(names).toContain('project-gemini');
+    expect(names).toContain('project-m31a');
     expect(names).toContain('project-agent');
   });
 
@@ -129,8 +129,8 @@ describe('SkillManager Alias', () => {
         return [
           {
             name: 'same-skill',
-            description: 'gemini-desc',
-            location: 'loc-gemini',
+            description: 'm31a-desc',
+            location: 'loc-m31a',
             body: '',
           },
         ];
@@ -153,7 +153,7 @@ describe('SkillManager Alias', () => {
 
     const storage = new Storage('/dummy');
     vi.spyOn(storage, 'getProjectSkillsDir').mockReturnValue(
-      '/non-existent-gemini',
+      '/non-existent-m31a',
     );
     vi.spyOn(storage, 'getProjectAgentSkillsDir').mockReturnValue(
       '/non-existent-agent',

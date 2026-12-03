@@ -333,7 +333,7 @@ describe('ShellTool', () => {
 
       expect(mockShellExecutionService).toHaveBeenCalledWith(
         expect.stringMatching(
-          /_bgpids_file=.*gemini-shell-.*[/\\]bgpids\.tmp['"]?\n\(\n {2}trap 'jobs -p > "\$_bgpids_file"' EXIT/,
+          /_bgpids_file=.*m31a-shell-.*[/\\]bgpids\.tmp['"]?\n\(\n {2}trap 'jobs -p > "\$_bgpids_file"' EXIT/,
         ),
         tempRootDir,
         expect.any(Function),
@@ -405,7 +405,7 @@ describe('ShellTool', () => {
       await promise;
 
       expect(mockShellExecutionService).toHaveBeenCalledWith(
-        expect.stringMatching(/_bgpids_file=.*gemini-shell-.*[/\\]bgpids\.tmp/),
+        expect.stringMatching(/_bgpids_file=.*m31a-shell-.*[/\\]bgpids\.tmp/),
         tempRootDir,
         expect.any(Function),
         expect.any(AbortSignal),
@@ -421,7 +421,7 @@ describe('ShellTool', () => {
       await promise;
 
       expect(mockShellExecutionService).toHaveBeenCalledWith(
-        expect.stringMatching(/_bgpids_file=.*gemini-shell-.*[/\\]bgpids\.tmp/),
+        expect.stringMatching(/_bgpids_file=.*m31a-shell-.*[/\\]bgpids\.tmp/),
         tempRootDir,
         expect.any(Function),
         expect.any(AbortSignal),
@@ -441,7 +441,7 @@ describe('ShellTool', () => {
       await promise;
 
       expect(mockShellExecutionService).toHaveBeenCalledWith(
-        expect.stringMatching(/_bgpids_file=.*gemini-shell-.*[/\\]bgpids\.tmp/),
+        expect.stringMatching(/_bgpids_file=.*m31a-shell-.*[/\\]bgpids\.tmp/),
         subdir,
         expect.any(Function),
         expect.any(AbortSignal),
@@ -464,7 +464,7 @@ describe('ShellTool', () => {
       await promise;
 
       expect(mockShellExecutionService).toHaveBeenCalledWith(
-        expect.stringMatching(/_bgpids_file=.*gemini-shell-.*[/\\]bgpids\.tmp/),
+        expect.stringMatching(/_bgpids_file=.*m31a-shell-.*[/\\]bgpids\.tmp/),
         path.join(tempRootDir, 'subdir'),
         expect.any(Function),
         expect.any(AbortSignal),
@@ -581,7 +581,7 @@ EOF`;
       await promise;
 
       expect(mockShellExecutionService).toHaveBeenCalledWith(
-        expect.stringMatching(/_bgpids_file=.*gemini-shell-.*[/\\]bgpids\.tmp/),
+        expect.stringMatching(/_bgpids_file=.*m31a-shell-.*[/\\]bgpids\.tmp/),
         tempRootDir,
         expect.any(Function),
         expect.any(AbortSignal),
@@ -1751,7 +1751,7 @@ EOF`;
     });
 
     it('should return the schema from the resolver when modelId is provided', () => {
-      const modelId = 'gemini-2.0-flash';
+      const modelId = 'm31a-2.0-flash';
       const schema = shellTool.getSchema(modelId);
       expect(schema.name).toBe(SHELL_TOOL_NAME);
       expect(schema.description).toMatchSnapshot();

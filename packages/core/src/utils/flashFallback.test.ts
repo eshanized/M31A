@@ -21,7 +21,7 @@ vi.mock('node:fs');
 // Update the description to reflect that this tests the retry utility's integration
 describe('Retry Utility Fallback Integration', () => {
   let config: Config;
-  let mockGoogleApiError: StructuredApiError;
+  let mockApiError: StructuredApiError;
 
   beforeEach(() => {
     vi.mocked(fs.existsSync).mockReturnValue(true);
@@ -33,9 +33,9 @@ describe('Retry Utility Fallback Integration', () => {
       targetDir: '/test',
       debugMode: false,
       cwd: '/test',
-      model: 'gemini-2.5-pro',
+      model: 'm31a-2.5-pro',
     });
-    mockGoogleApiError = {
+    mockApiError = {
       code: 429,
       message: 'mock error',
       details: [],
@@ -56,7 +56,7 @@ describe('Retry Utility Fallback Integration', () => {
 
     // Call the handler directly via the config property
     const result = await config.fallbackModelHandler!(
-      'gemini-2.5-pro',
+      'm31a-2.5-pro',
       DEFAULT_M31A_FLASH_MODEL,
       new Error('test'),
     );
@@ -72,10 +72,10 @@ describe('Retry Utility Fallback Integration', () => {
     const mockApiCall = vi
       .fn()
       .mockRejectedValueOnce(
-        new TerminalQuotaError('Daily limit', mockGoogleApiError),
+        new TerminalQuotaError('Daily limit', mockApiError),
       )
       .mockRejectedValueOnce(
-        new TerminalQuotaError('Daily limit', mockGoogleApiError),
+        new TerminalQuotaError('Daily limit', mockApiError),
       )
       .mockResolvedValueOnce('success after fallback');
 
@@ -105,7 +105,7 @@ describe('Retry Utility Fallback Integration', () => {
     const mockApiCall = vi
       .fn()
       .mockRejectedValue(
-        new TerminalQuotaError('Capacity exhausted', mockGoogleApiError),
+        new TerminalQuotaError('Capacity exhausted', mockApiError),
       );
 
     const mockPersistent429Callback = vi.fn(
@@ -165,7 +165,7 @@ describe('Retry Utility Fallback Integration', () => {
     const mockApiCall = vi
       .fn()
       .mockRejectedValueOnce(
-        new TerminalQuotaError('Daily limit', mockGoogleApiError),
+        new TerminalQuotaError('Daily limit', mockApiError),
       );
 
     const promise = retryWithBackoff(mockApiCall, {

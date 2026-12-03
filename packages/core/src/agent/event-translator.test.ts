@@ -303,15 +303,15 @@ describe('translateEvent', () => {
     it('emits agent_start and session_update when no stream started yet', () => {
       const event: ServerM31aStreamEvent = {
         type: M31aEventType.ModelInfo,
-        value: 'gemini-2.5-pro',
+        value: 'm31a-2.5-pro',
       };
       const result = translateEvent(event, state);
       expect(result).toHaveLength(2);
       expect(result[0]?.type).toBe('agent_start');
       expect(result[1]?.type).toBe('session_update');
       const sessionUpdate = result[1] as AgentEvent<'session_update'>;
-      expect(sessionUpdate.model).toBe('gemini-2.5-pro');
-      expect(state.model).toBe('gemini-2.5-pro');
+      expect(sessionUpdate.model).toBe('m31a-2.5-pro');
+      expect(state.model).toBe('m31a-2.5-pro');
       expect(state.streamStartEmitted).toBe(true);
     });
 
@@ -319,7 +319,7 @@ describe('translateEvent', () => {
       state.streamStartEmitted = true;
       const event: ServerM31aStreamEvent = {
         type: M31aEventType.ModelInfo,
-        value: 'gemini-2.5-flash',
+        value: 'm31a-2.5-flash',
       };
       const result = translateEvent(event, state);
       expect(result).toHaveLength(1);
@@ -425,7 +425,7 @@ describe('translateEvent', () => {
   describe('Finished events', () => {
     it('emits usage for STOP', () => {
       state.streamStartEmitted = true;
-      state.model = 'gemini-2.5-pro';
+      state.model = 'm31a-2.5-pro';
       const event: ServerM31aStreamEvent = {
         type: M31aEventType.Finished,
         value: {
@@ -441,7 +441,7 @@ describe('translateEvent', () => {
       expect(result).toHaveLength(1);
 
       const usage = result[0] as AgentEvent<'usage'>;
-      expect(usage.model).toBe('gemini-2.5-pro');
+      expect(usage.model).toBe('m31a-2.5-pro');
       expect(usage.inputTokens).toBe(100);
       expect(usage.outputTokens).toBe(50);
       expect(usage.cachedTokens).toBe(10);
@@ -738,10 +738,10 @@ describe('mapUsage', () => {
         candidatesTokenCount: 50,
         cachedContentTokenCount: 25,
       },
-      'gemini-2.5-pro',
+      'm31a-2.5-pro',
     );
     expect(result).toEqual({
-      model: 'gemini-2.5-pro',
+      model: 'm31a-2.5-pro',
       inputTokens: 100,
       outputTokens: 50,
       cachedTokens: 25,

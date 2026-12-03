@@ -138,7 +138,7 @@ describe('Auto Routing Fallback Integration', () => {
     let attemptsPro = 0;
     let attemptsFlash = 0;
 
-    const mockGoogleApiError = {
+    const mockApiError = {
       code: 429,
       message: 'Quota exceeded',
       details: [],
@@ -152,14 +152,14 @@ describe('Auto Routing Fallback Integration', () => {
           attemptsPro++;
           throw new RetryableQuotaError(
             'Quota exceeded for Pro',
-            mockGoogleApiError,
+            mockApiError,
             0,
           );
         } else if (modelId === TEST_FLASH_MODEL) {
           attemptsFlash++;
           throw new RetryableQuotaError(
             'Quota exceeded for Flash',
-            mockGoogleApiError,
+            mockApiError,
             0,
           );
         }
@@ -218,7 +218,7 @@ describe('Auto Routing Fallback Integration', () => {
 
     let attemptsPro = 0;
 
-    const mockGoogleApiError = {
+    const mockApiError = {
       code: 429,
       message: 'Quota exceeded',
       details: [],
@@ -232,7 +232,7 @@ describe('Auto Routing Fallback Integration', () => {
           attemptsPro++;
           throw new RetryableQuotaError(
             'Quota exceeded for Pro',
-            mockGoogleApiError,
+            mockApiError,
             0,
           );
         }
@@ -310,7 +310,7 @@ describe('Auto Routing Fallback Integration', () => {
     let attemptsPro = 0;
     let attemptsFlash = 0;
 
-    const mockGoogleApiError = {
+    const mockApiError = {
       code: 429,
       message: 'Quota exceeded',
       details: [],
@@ -324,14 +324,14 @@ describe('Auto Routing Fallback Integration', () => {
           attemptsPro++;
           throw new RetryableQuotaError(
             'Quota exceeded for Pro',
-            mockGoogleApiError,
+            mockApiError,
             0,
           );
         } else if (modelId === TEST_FLASH_MODEL) {
           attemptsFlash++;
           throw new RetryableQuotaError(
             'Quota exceeded for Flash',
-            mockGoogleApiError,
+            mockApiError,
             0,
           );
         }
@@ -385,7 +385,7 @@ describe('Auto Routing Fallback Integration', () => {
     let attemptsPro = 0;
     let attemptsFlash = 0;
 
-    const mockGoogleApiError = {
+    const mockApiError = {
       code: 429,
       message: 'Quota exceeded',
       details: [],
@@ -399,7 +399,7 @@ describe('Auto Routing Fallback Integration', () => {
           attemptsPro++;
           throw new RetryableQuotaError(
             'Quota exceeded for Pro',
-            mockGoogleApiError,
+            mockApiError,
             0,
           );
         } else if (modelId === TEST_FLASH_MODEL) {
@@ -489,10 +489,10 @@ describe('Auto Routing Fallback Integration', () => {
     let attemptsPro = 0;
     let attemptsFlash = 0;
 
-    const mockGoogleApiError = {
+    const mockApiError = {
       code: 429,
       message:
-        'Automatically switching from gemini-2.5-pro to gemini-2.5-flash for faster responses for the remainder of this session. Possible reasons for this are...',
+        'Automatically switching from m31a-2.5-pro to m31a-2.5-flash for faster responses for the remainder of this session. Possible reasons for this are...',
       details: [],
     };
 
@@ -503,7 +503,7 @@ describe('Auto Routing Fallback Integration', () => {
           attemptsPro++;
           throw new RetryableQuotaError(
             'Quota exceeded for Pro',
-            mockGoogleApiError,
+            mockApiError,
             0,
           );
         } else if (modelId === TEST_FLASH_MODEL) {

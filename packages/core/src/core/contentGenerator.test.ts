@@ -56,9 +56,8 @@ const mockConfig = {
 describe('getAuthTypeFromEnv', () => {
   beforeEach(() => {
     vi.stubEnv('NVIDIA_API_KEY', '');
-    vi.stubEnv('NVIDIA_API_KEY', '');
-    vi.stubEnv('GOOGLE_GENAI_USE_GCA', '');
-    vi.stubEnv('GOOGLE_GENAI_USE_VERTEXAI', '');
+    vi.stubEnv('LEGACY_USE_GCA', '');
+    vi.stubEnv('LEGACY_USE_VERTEXAI', '');
     vi.stubEnv('NVIDIA_NIM_BASE_URL', '');
     vi.stubEnv('CLOUD_SHELL', '');
     vi.stubEnv('M31A_USE_COMPUTE_ADC', '');
@@ -73,20 +72,19 @@ describe('getAuthTypeFromEnv', () => {
     expect(getAuthTypeFromEnv()).toBe(AuthType.USE_NVIDIA_NIM);
   });
 
-  it('should prefer USE_NVIDIA_NIM even if Google env vars are also set', () => {
+  it('should prefer USE_NVIDIA_NIM even if other env vars are also set', () => {
     vi.stubEnv('NVIDIA_API_KEY', 'nvapi-test-key');
-    vi.stubEnv('NVIDIA_API_KEY', 'fake-key');
+    vi.stubEnv('NVIDIA_NIM_BASE_URL', 'https://gateway.example.com');
     expect(getAuthTypeFromEnv()).toBe(AuthType.USE_NVIDIA_NIM);
   });
 
-  it('should not return Google AuthTypes even if Google env vars are set', () => {
-    vi.stubEnv('GOOGLE_GENAI_USE_GCA', 'true');
-    vi.stubEnv('GOOGLE_GENAI_USE_VERTEXAI', 'true');
+  it('should return USE_NVIDIA_NIM regardless of legacy env vars', () => {
+    vi.stubEnv('LEGACY_USE_GCA', 'true');
+    vi.stubEnv('LEGACY_USE_VERTEXAI', 'true');
     vi.stubEnv('NVIDIA_NIM_BASE_URL', 'https://gateway.example.com');
     vi.stubEnv('NVIDIA_API_KEY', 'fake-key');
     vi.stubEnv('CLOUD_SHELL', 'true');
-    // Google env vars never produce a Google auth type; NIM is the only
-    // API-key auth type and is selected when NVIDIA_API_KEY is present.
+    // Unrelated env vars never select a legacy auth type; NIM is selected when NVIDIA_API_KEY is present.
     expect(getAuthTypeFromEnv()).toBe(AuthType.USE_NVIDIA_NIM);
   });
 
@@ -301,12 +299,12 @@ describe('createContentGenerator', () => {
 
   it.each([
     'oauth-personal',
-    'gemini-api-key',
+    'm31a-api-key',
     'vertex-ai',
     'cloud-shell',
     'compute-default-credentials',
   ] as unknown as AuthType[])(
-    'should reject unsupported Google authType %s (NIM only)',
+    'should reject unsupported authType %s (NIM only)',
     async (authType) => {
       await expect(
         createContentGenerator({ authType }, mockConfig),
@@ -367,11 +365,11 @@ describe('createContentGeneratorConfig', () => {
     expect(config.apiKey).toBe('nvapi-keychain-key');
   });
 
-  it('should ignore Google auth types in createContentGeneratorConfig', async () => {
-    vi.stubEnv('NVIDIA_API_KEY', 'env-gemini-key');
+  it('should ignore unsupported auth types in createContentGeneratorConfig', async () => {
+    vi.stubEnv('NVIDIA_API_KEY', 'env-m31a-key');
     const config = await createContentGeneratorConfig(
       mockCfg,
-      'gemini-api-key' as unknown as AuthType,
+      'm31a-api-key' as unknown as AuthType,
     );
     expect(config.apiKey).toBeUndefined();
   });

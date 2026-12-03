@@ -110,7 +110,7 @@ describe('findCompressSplitPoint', () => {
 
 describe('modelStringToModelConfigAlias', () => {
   it('should return the default model for unexpected aliases', () => {
-    expect(modelStringToModelConfigAlias('gemini-flash-flash')).toBe(
+    expect(modelStringToModelConfigAlias('m31a-flash-flash')).toBe(
       'chat-compression-default',
     );
   });
@@ -130,7 +130,7 @@ describe('ChatCompressionService', () => {
   let mockChat: M31aChat;
   let mockConfig: Config;
   let testTempDir: string;
-  const mockModel = 'gemini-2.5-pro';
+  const mockModel = 'm31a-2.5-pro';
   const mockPromptId = 'test-prompt-id';
 
   beforeEach(() => {

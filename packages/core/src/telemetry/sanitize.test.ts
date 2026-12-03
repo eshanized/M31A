@@ -24,7 +24,7 @@ function createMockConfig(logPromptsEnabled: boolean): Config {
     getSessionId: () => 'test-session-id',
     getExperiments: () => undefined,
     getExperimentsAsync: async () => undefined,
-    getModel: () => 'gemini-1.5-flash',
+    getModel: () => 'm31a-1.5-flash',
     isInteractive: () => true,
     getUserEmail: () => undefined,
     getContentGeneratorConfig: () => undefined,
@@ -372,7 +372,7 @@ describe('Telemetry Sanitization', () => {
           '$M31A_PROJECT_DIR/.m31a/hooks/add-context.sh',
           {
             llm_request: {
-              model: 'gemini-1.5-flash',
+              model: 'm31a-1.5-flash',
               messages: [{ role: 'user', content: 'Hello' }],
             },
           },
@@ -412,7 +412,7 @@ describe('Telemetry Sanitization', () => {
           '$M31A_PROJECT_DIR/.m31a/hooks/add-context.sh',
           {
             llm_request: {
-              model: 'gemini-1.5-flash',
+              model: 'm31a-1.5-flash',
               messages: [{ role: 'user', content: 'Hello' }],
             },
           },

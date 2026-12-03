@@ -690,50 +690,6 @@ describe('ide-connection-utils', () => {
       } as unknown as fs.Stats);
       expect(await getConnectionConfigFromFile(12345)).toBeUndefined();
     });
-
-    it.runIf(process.getuid !== undefined)(
-      'should fall back to legacy /tmp/gemini/ide directory when primary per-user directory does not exist',
-      async () => {
-        const legacyDir = path.join('/tmp', 'gemini', 'ide');
-        const currentUid = process.getuid ? process.getuid() : 1000;
-        const legacyConfig = {
-          port: '7777',
-          workspacePath: '/test/workspace',
-        };
-
-        vi.mocked(fs.promises.lstat).mockImplementation((targetPath) => {
-          if (String(targetPath) === legacyDir) {
-            return Promise.resolve({
-              uid: currentUid,
-              mode: 0o40755,
-              isSymbolicLink: () => false,
-              isDirectory: () => true,
-            } as unknown as fs.Stats);
-          }
-          return Promise.reject(
-            Object.assign(new Error('ENOENT'), { code: 'ENOENT' }),
-          );
-        });
-        vi.mocked(fs.promises.readFile).mockRejectedValueOnce(
-          new Error('not found'),
-        );
-        (
-          vi.mocked(fs.promises.readdir) as Mock<
-            (path: fs.PathLike) => Promise<string[]>
-          >
-        ).mockResolvedValue(['m31a-ide-server-12345-7777.json']);
-        vi.mocked(fs.promises.readFile).mockResolvedValueOnce(
-          JSON.stringify(legacyConfig),
-        );
-
-        const result = await getConnectionConfigFromFile(12345);
-        expect(result).toEqual(legacyConfig);
-        expect(fs.promises.readFile).toHaveBeenCalledWith(
-          path.join(legacyDir, 'm31a-ide-server-12345-7777.json'),
-          'utf8',
-        );
-      },
-    );
   });
 
   describe('validateWorkspacePath', () => {

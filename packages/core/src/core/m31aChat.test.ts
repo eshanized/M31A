@@ -156,8 +156,8 @@ describe('M31aChat', () => {
       }
       return result;
     });
-    let currentModel = 'gemini-pro';
-    let currentActiveModel = 'gemini-pro';
+    let currentModel = 'm31a-pro';
+    let currentActiveModel = 'm31a-pro';
 
     mockConfig = {
       getRequestTimeoutMs: vi.fn().mockReturnValue(undefined),
@@ -196,12 +196,11 @@ describe('M31aChat', () => {
       getContentGenerator: vi.fn().mockReturnValue(mockContentGenerator),
       getRetryFetchErrors: vi.fn().mockReturnValue(false),
       getMaxAttempts: vi.fn().mockReturnValue(10),
-      getUserTier: vi.fn().mockReturnValue(undefined),
       isContextManagementEnabled: vi.fn().mockReturnValue(false),
       modelConfigService: {
         getResolvedConfig: vi.fn().mockImplementation((modelConfigKey) => {
           const model = modelConfigKey.model ?? mockConfig.getModel();
-          const thinkingConfig = model.startsWith('gemini-3')
+          const thinkingConfig = model.startsWith('m31a-3')
             ? {
                 thinkingLevel: ThinkingLevel.HIGH,
               }
@@ -289,7 +288,7 @@ describe('M31aChat', () => {
             },
             {
               id: 'b',
-              type: 'gemini',
+              type: 'm31a',
               content: [{ text: 'turn 2' }],
               create_time: new Date(),
             },
@@ -444,7 +443,7 @@ describe('M31aChat', () => {
 
       // 2. Action & Assert: The stream should fail because there's no finish reason.
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.0-flash' },
+        { model: 'm31a-2.0-flash' },
         'test message',
         'prompt-id-no-finish-empty-end',
         new AbortController().signal,
@@ -828,7 +827,7 @@ describe('M31aChat', () => {
 
       // 3. Action: Send the function response back to the model and consume the stream.
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.0-flash' },
+        { model: 'm31a-2.0-flash' },
         {
           functionResponse: {
             name: 'find_restaurant',
@@ -923,7 +922,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.0-flash' },
+        { model: 'm31a-2.0-flash' },
         'test message to roll back',
         'prompt-id-rollback',
         new AbortController().signal,
@@ -984,7 +983,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.0-flash' },
+        { model: 'm31a-2.0-flash' },
         [
           {
             functionResponse: {
@@ -1046,7 +1045,7 @@ describe('M31aChat', () => {
       );
 
       const successfulStream = await chat.sendMessageStream(
-        { model: 'gemini-2.0-flash' },
+        { model: 'm31a-2.0-flash' },
         [
           {
             functionResponse: {
@@ -1086,7 +1085,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.0-flash' },
+        { model: 'm31a-2.0-flash' },
         'are you done?',
         'prompt-id-fusion-check',
         new AbortController().signal,
@@ -1149,7 +1148,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.0-flash' },
+        { model: 'm31a-2.0-flash' },
         "you're querying local database, I meant nprd",
         'prompt-id-cancel-fusion',
         new AbortController().signal,
@@ -1213,7 +1212,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.0-flash' },
+        { model: 'm31a-2.0-flash' },
         'are you done?',
         'prompt-id-resumed-fusion',
         new AbortController().signal,
@@ -1268,7 +1267,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.0-flash' },
+        { model: 'm31a-2.0-flash' },
         [
           {
             functionResponse: {
@@ -1341,7 +1340,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.0-flash' },
+        { model: 'm31a-2.0-flash' },
         'test prompt for token baseline rollback',
         'prompt-id-baseline-rollback',
         new AbortController().signal,
@@ -1402,7 +1401,7 @@ describe('M31aChat', () => {
         );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.0-flash' },
+        { model: 'm31a-2.0-flash' },
         'test prompt for recording deferral',
         'prompt-id-recording-deferral',
         new AbortController().signal,
@@ -1513,7 +1512,7 @@ describe('M31aChat', () => {
         );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.0-flash' },
+        { model: 'm31a-2.0-flash' },
         'test prompt for metadata deferral',
         'prompt-id-metadata-deferral',
         new AbortController().signal,
@@ -1577,7 +1576,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.0-flash' },
+        { model: 'm31a-2.0-flash' },
         'test disk sync rollback',
         'prompt-id-rollback-sync',
         new AbortController().signal,
@@ -1625,7 +1624,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.0-flash' },
+        { model: 'm31a-2.0-flash' },
         'test abort message',
         'prompt-id-abort',
         abortController.signal,
@@ -1677,7 +1676,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.0-flash' },
+        { model: 'm31a-2.0-flash' },
         'test early exit message',
         'prompt-id-early-exit',
         new AbortController().signal,
@@ -1720,7 +1719,7 @@ describe('M31aChat', () => {
       );
 
       const s1 = await chat.sendMessageStream(
-        { model: 'gemini-2.0-flash' },
+        { model: 'm31a-2.0-flash' },
         'user original prompt',
         'prompt-id-multi-turn-abort',
         new AbortController().signal,
@@ -1753,7 +1752,7 @@ describe('M31aChat', () => {
       );
 
       const s2 = await chat.sendMessageStream(
-        { model: 'gemini-2.0-flash' },
+        { model: 'm31a-2.0-flash' },
         [
           {
             functionResponse: {
@@ -1789,7 +1788,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.0-flash' },
+        { model: 'm31a-2.0-flash' },
         'test api error message',
         'prompt-id-api-error',
         new AbortController().signal,
@@ -1829,7 +1828,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.0-flash' },
+        { model: 'm31a-2.0-flash' },
         'test message',
         'prompt-id-1',
         new AbortController().signal,
@@ -1882,7 +1881,7 @@ describe('M31aChat', () => {
         );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.0-flash' },
+        { model: 'm31a-2.0-flash' },
         'test message',
         'prompt-id-1',
         new AbortController().signal,
@@ -1930,7 +1929,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.0-flash' },
+        { model: 'm31a-2.0-flash' },
         'test message',
         'prompt-id-1',
         new AbortController().signal,
@@ -2011,7 +2010,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.5-pro' },
+        { model: 'm31a-2.5-pro' },
         'test',
         'prompt-id-malformed',
         new AbortController().signal,
@@ -2059,7 +2058,7 @@ describe('M31aChat', () => {
 
       // 2. Send a message
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.5-pro' },
+        { model: 'm31a-2.5-pro' },
         'test retry',
         'prompt-id-retry-malformed',
         new AbortController().signal,
@@ -2106,7 +2105,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.5-pro' },
+        { model: 'm31a-2.5-pro' },
         'test',
         'prompt-id-max-tokens',
         new AbortController().signal,
@@ -2145,7 +2144,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.5-pro' },
+        { model: 'm31a-2.5-pro' },
         'test',
         'prompt-id-thoughts-only',
         new AbortController().signal,
@@ -2184,7 +2183,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.5-pro' },
+        { model: 'm31a-2.5-pro' },
         'test',
         'prompt-id-invisible-only',
         new AbortController().signal,
@@ -2222,7 +2221,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.5-pro' },
+        { model: 'm31a-2.5-pro' },
         'test',
         'prompt-id-comments-only',
         new AbortController().signal,
@@ -2317,7 +2316,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-3.8-flash' },
+        { model: 'm31a-3.8-flash' },
         'hello',
         'prompt-id-explicit-flash',
         new AbortController().signal,
@@ -2328,13 +2327,13 @@ describe('M31aChat', () => {
       }
 
       expect(mockContentGenerator.generateContentStream).toHaveBeenCalledWith(
-        expect.objectContaining({ model: 'gemini-3.8-flash' }),
+        expect.objectContaining({ model: 'm31a-3.8-flash' }),
         'prompt-id-explicit-flash',
         LlmRole.MAIN,
       );
     });
 
-    it('should use thinkingLevel and remove thinkingBudget for gemini-3 models', async () => {
+    it('should use thinkingLevel and remove thinkingBudget for m31a-3 models', async () => {
       const response = (async function* () {
         yield {
           candidates: [
@@ -2350,7 +2349,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-3-test-only-model-string-for-testing' },
+        { model: 'm31a-3-test-only-model-string-for-testing' },
         'hello',
         'prompt-id-thinking-level',
         new AbortController().signal,
@@ -2362,7 +2361,7 @@ describe('M31aChat', () => {
 
       expect(mockContentGenerator.generateContentStream).toHaveBeenCalledWith(
         expect.objectContaining({
-          model: 'gemini-3-test-only-model-string-for-testing',
+          model: 'm31a-3-test-only-model-string-for-testing',
           config: expect.objectContaining({
             thinkingConfig: {
               thinkingBudget: undefined,
@@ -2375,7 +2374,7 @@ describe('M31aChat', () => {
       );
     });
 
-    it('should use thinkingBudget and remove thinkingLevel for non-gemini-3 models', async () => {
+    it('should use thinkingBudget and remove thinkingLevel for non-m31a-3 models', async () => {
       const response = (async function* () {
         yield {
           candidates: [
@@ -2391,7 +2390,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.0-flash' },
+        { model: 'm31a-2.0-flash' },
         'hello',
         'prompt-id-thinking-budget',
         new AbortController().signal,
@@ -2403,7 +2402,7 @@ describe('M31aChat', () => {
 
       expect(mockContentGenerator.generateContentStream).toHaveBeenCalledWith(
         expect.objectContaining({
-          model: 'gemini-2.0-flash',
+          model: 'm31a-2.0-flash',
           config: expect.objectContaining({
             thinkingConfig: {
               thinkingBudget: 8192,
@@ -2464,7 +2463,7 @@ describe('M31aChat', () => {
       const m31aWrite = newWrites.find((w) => {
         try {
           const data = JSON.parse(w[1] as string);
-          return data.type === 'gemini';
+          return data.type === 'm31a';
         } catch {
           return false;
         }
@@ -2589,7 +2588,7 @@ describe('M31aChat', () => {
 
       // ACT: Send a message and collect all events from the stream.
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.0-flash' },
+        { model: 'm31a-2.0-flash' },
         'test message',
         'prompt-id-yield-retry',
         new AbortController().signal,
@@ -2632,7 +2631,7 @@ describe('M31aChat', () => {
         );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.0-flash' },
+        { model: 'm31a-2.0-flash' },
         'test',
         'prompt-id-retry-success',
         new AbortController().signal,
@@ -2705,7 +2704,7 @@ describe('M31aChat', () => {
         );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.0-flash' },
+        { model: 'm31a-2.0-flash' },
         'test message',
         'prompt-id-retry-temperature',
         new AbortController().signal,
@@ -2782,7 +2781,7 @@ describe('M31aChat', () => {
       chat.setSystemInstruction('Initial instruction');
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.5-pro' },
+        { model: 'm31a-2.5-pro' },
         'test',
         'prompt-id-retry-nudge',
         new AbortController().signal,
@@ -2885,7 +2884,7 @@ describe('M31aChat', () => {
         );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.5-pro' },
+        { model: 'm31a-2.5-pro' },
         'original-test-prompt',
         'prompt-id-retry-hook-modified',
         new AbortController().signal,
@@ -2939,7 +2938,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.0-flash' },
+        { model: 'm31a-2.0-flash' },
         'test',
         'prompt-id-retry-fail',
         new AbortController().signal,
@@ -3002,7 +3001,7 @@ describe('M31aChat', () => {
         );
 
         const stream = await chat.sendMessageStream(
-          { model: 'gemini-2.0-flash' },
+          { model: 'm31a-2.0-flash' },
           'test message',
           'prompt-id-400',
           new AbortController().signal,
@@ -3218,7 +3217,7 @@ describe('M31aChat', () => {
 
     // 3. Send a new message
     const stream = await chat.sendMessageStream(
-      { model: 'gemini-2.0-flash' },
+      { model: 'm31a-2.0-flash' },
       'Second question',
       'prompt-id-retry-existing',
       new AbortController().signal,
@@ -3291,7 +3290,7 @@ describe('M31aChat', () => {
 
     // 2. Call the method and consume the stream.
     const stream = await chat.sendMessageStream(
-      { model: 'gemini-2.0-flash' },
+      { model: 'm31a-2.0-flash' },
       'test empty stream',
       'prompt-id-empty-stream',
       new AbortController().signal,
@@ -3557,7 +3556,7 @@ describe('M31aChat', () => {
 
     // Send a message and consume the stream
     const stream = await chat.sendMessageStream(
-      { model: 'gemini-2.0-flash' },
+      { model: 'm31a-2.0-flash' },
       'test message',
       'prompt-id-discard-test',
       new AbortController().signal,
@@ -3656,9 +3655,9 @@ describe('M31aChat', () => {
       });
     });
 
-    it('should completely filter out thought parts from getHistoryTurns when context management is disabled but model is gemini-2/modern', () => {
+    it('should completely filter out thought parts from getHistoryTurns when context management is disabled but model is m31a-2/modern', () => {
       vi.mocked(mockConfig.isContextManagementEnabled).mockReturnValue(false);
-      vi.mocked(mockConfig.getModel).mockReturnValue('gemini-2.5-pro');
+      vi.mocked(mockConfig.getModel).mockReturnValue('m31a-2.5-pro');
 
       chat.setHistory([
         {
@@ -3716,7 +3715,7 @@ describe('M31aChat', () => {
 
     it('should completely filter out model turns that end up with empty parts after stripping thoughts', () => {
       vi.mocked(mockConfig.isContextManagementEnabled).mockReturnValue(false);
-      vi.mocked(mockConfig.getModel).mockReturnValue('gemini-2.5-pro');
+      vi.mocked(mockConfig.getModel).mockReturnValue('m31a-2.5-pro');
 
       chat.setHistory([
         {
@@ -3740,7 +3739,7 @@ describe('M31aChat', () => {
 
     it('should coalesce consecutive user turns when an intermediate model turn is stripped', () => {
       vi.mocked(mockConfig.isContextManagementEnabled).mockReturnValue(false);
-      vi.mocked(mockConfig.getModel).mockReturnValue('gemini-2.5-pro');
+      vi.mocked(mockConfig.getModel).mockReturnValue('m31a-2.5-pro');
 
       chat.setHistory([
         { role: 'user', parts: [{ text: 'Question 1' }] },
@@ -3764,7 +3763,7 @@ describe('M31aChat', () => {
 
     it('should inject a synthetic thoughtSignature onto a functionCall left signature-less after stripping a thought part that carried it (regression test for #28604)', () => {
       vi.mocked(mockConfig.isContextManagementEnabled).mockReturnValue(false);
-      vi.mocked(mockConfig.getModel).mockReturnValue('gemini-2.5-pro');
+      vi.mocked(mockConfig.getModel).mockReturnValue('m31a-2.5-pro');
 
       chat.setHistory([
         { role: 'user', parts: [{ text: 'activate the skill' }] },
@@ -3803,7 +3802,7 @@ describe('M31aChat', () => {
 
     it('should leave an existing thoughtSignature on a functionCall untouched when stripping thoughts', () => {
       vi.mocked(mockConfig.isContextManagementEnabled).mockReturnValue(false);
-      vi.mocked(mockConfig.getModel).mockReturnValue('gemini-2.5-pro');
+      vi.mocked(mockConfig.getModel).mockReturnValue('m31a-2.5-pro');
 
       chat.setHistory([
         { role: 'user', parts: [{ text: 'activate the skill' }] },
@@ -4050,7 +4049,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.5-pro' },
+        { model: 'm31a-2.5-pro' },
         'Now edit the file',
         'prompt-historical-tool',
         new AbortController().signal,
@@ -4129,7 +4128,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-pro' },
+        { model: 'm31a-pro' },
         'test',
         'prompt-healthy',
         new AbortController().signal,
@@ -4165,7 +4164,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-pro' },
+        { model: 'm31a-pro' },
         'test',
         'prompt-sticky-once',
         new AbortController().signal,
@@ -4216,7 +4215,7 @@ describe('M31aChat', () => {
 
       const consume = async () => {
         const stream = await chat.sendMessageStream(
-          { model: 'gemini-pro' },
+          { model: 'm31a-pro' },
           'test',
           'prompt-fallback-arg',
           new AbortController().signal,
@@ -4229,7 +4228,7 @@ describe('M31aChat', () => {
 
       await expect(consume()).rejects.toThrow();
 
-      // handleFallback is called with the ATTEMPTED model (model-a), not the requested one (gemini-pro)
+      // handleFallback is called with the ATTEMPTED model (model-a), not the requested one (m31a-pro)
       expect(mockHandleFallback).toHaveBeenCalledWith(
         expect.anything(),
         'model-a',
@@ -4295,7 +4294,7 @@ describe('M31aChat', () => {
         .mockResolvedValueOnce(secondResponse);
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-pro' },
+        { model: 'm31a-pro' },
         'test',
         'prompt-config-refresh',
         new AbortController().signal,
@@ -4397,7 +4396,7 @@ describe('M31aChat', () => {
         .mockResolvedValueOnce(secondResponse);
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-pro', isChatModel: true },
+        { model: 'm31a-pro', isChatModel: true },
         'test',
         'prompt-retry-once-reselect',
         new AbortController().signal,
@@ -4453,7 +4452,7 @@ describe('M31aChat', () => {
       });
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-pro' },
+        { model: 'm31a-pro' },
         'test',
         'prompt-id',
         new AbortController().signal,
@@ -4484,7 +4483,7 @@ describe('M31aChat', () => {
       });
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-pro' },
+        { model: 'm31a-pro' },
         'test',
         'prompt-id',
         new AbortController().signal,
@@ -4524,7 +4523,7 @@ describe('M31aChat', () => {
       });
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-pro' },
+        { model: 'm31a-pro' },
         'test',
         'prompt-id',
         new AbortController().signal,
@@ -4561,7 +4560,7 @@ describe('M31aChat', () => {
       });
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-pro' },
+        { model: 'm31a-pro' },
         'test',
         'prompt-id',
         new AbortController().signal,
@@ -4621,7 +4620,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-pro' },
+        { model: 'm31a-pro' },
         audioParts,
         'test-id',
         new AbortController().signal,
@@ -4708,7 +4707,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-pro' },
+        { model: 'm31a-pro' },
         parallelParts,
         'test-id',
         new AbortController().signal,
@@ -4759,7 +4758,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-pro' },
+        { model: 'm31a-pro' },
         audioParts,
         'test-id',
         new AbortController().signal,
@@ -5394,7 +5393,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.5-pro' },
+        { model: 'm31a-2.5-pro' },
         [{ text: 'internal reasoning only', thought: true } as Part],
         'prompt-after-rewind',
         new AbortController().signal,
@@ -5462,7 +5461,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.5-pro' },
+        { model: 'm31a-2.5-pro' },
         [{ text: '' }],
         'prompt-after-interrupt',
         new AbortController().signal,
@@ -5514,7 +5513,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.5-pro' },
+        { model: 'm31a-2.5-pro' },
         'yes',
         'prompt-cm-dedup',
         new AbortController().signal,
@@ -5562,7 +5561,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.5-pro' },
+        { model: 'm31a-2.5-pro' },
         'Follow-up question',
         'prompt-override',
         new AbortController().signal,
@@ -5619,7 +5618,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.5-pro' },
+        { model: 'm31a-2.5-pro' },
         [{ text: '' }],
         'prompt-tool-fallback',
         new AbortController().signal,
@@ -5699,7 +5698,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.5-pro' },
+        { model: 'm31a-2.5-pro' },
         [{ text: 'Nevermind, do something else.' }],
         'prompt-followup',
         new AbortController().signal,
@@ -5837,7 +5836,7 @@ describe('M31aChat', () => {
         });
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.0-flash' },
+        { model: 'm31a-2.0-flash' },
         'Follow-up question',
         'prompt-retry-normalization',
         new AbortController().signal,
@@ -5907,7 +5906,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.0-flash' },
+        { model: 'm31a-2.0-flash' },
         'Next prompt',
         'prompt-empty-model-turn',
         new AbortController().signal,
@@ -5963,7 +5962,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-2.0-flash' },
+        { model: 'm31a-2.0-flash' },
         [{ text: '' }],
         'prompt-empty-user-turn',
         new AbortController().signal,
@@ -6619,7 +6618,7 @@ describe('M31aChat', () => {
             },
             {
               id: 'm1',
-              type: 'gemini',
+              type: 'm31a',
               timestamp: '2026-01-01T00:00:02.000Z',
               content: '',
               thoughts: [
@@ -7216,7 +7215,7 @@ describe('M31aChat', () => {
     });
 
     it('closes an empty model turn after a BINARY_INJECTION_KEY ReadFile tool response before sending the next user turn (issue #29574)', async () => {
-      vi.spyOn(mockConfig, 'getModel').mockReturnValue('gemini-2.5-flash');
+      vi.spyOn(mockConfig, 'getModel').mockReturnValue('m31a-2.5-flash');
       chat.setHistory([
         {
           id: 'u1',
@@ -7258,7 +7257,7 @@ describe('M31aChat', () => {
       );
 
       const toolResponseStream = await chat.sendMessageStream(
-        { model: 'gemini-2.5-flash' },
+        { model: 'm31a-2.5-flash' },
         [
           {
             functionResponse: {
@@ -7307,7 +7306,7 @@ describe('M31aChat', () => {
       });
 
       const followUpStream = await chat.sendMessageStream(
-        { model: 'gemini-2.5-flash' },
+        { model: 'm31a-2.5-flash' },
         'Tell me more about it',
         'prompt-binary-followup-29574',
         new AbortController().signal,
@@ -7377,7 +7376,7 @@ describe('M31aChat', () => {
         );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-pro' },
+        { model: 'm31a-pro' },
         'test message',
         'prompt-whole-turn-retry',
         new AbortController().signal,
@@ -7430,7 +7429,7 @@ describe('M31aChat', () => {
         );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-pro' },
+        { model: 'm31a-pro' },
         'test message',
         'prompt-visible-content-retry',
         new AbortController().signal,
@@ -7479,7 +7478,7 @@ describe('M31aChat', () => {
         });
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-pro' },
+        { model: 'm31a-pro' },
         'test message',
         'prompt-max-tokens-nudge',
         new AbortController().signal,
@@ -7519,7 +7518,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-pro' },
+        { model: 'm31a-pro' },
         'test message',
         'prompt-context-overflow-nudge',
         new AbortController().signal,
@@ -7546,7 +7545,7 @@ describe('M31aChat', () => {
       );
 
       const stream = await chat.sendMessageStream(
-        { model: 'gemini-pro' },
+        { model: 'm31a-pro' },
         'test message',
         'prompt-no-multiply',
         new AbortController().signal,

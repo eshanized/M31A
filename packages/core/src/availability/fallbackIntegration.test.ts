@@ -20,7 +20,6 @@ describe('Fallback Integration', () => {
       getModel: () => DEFAULT_M31A_MODEL_AUTO,
       getActiveModel: () => DEFAULT_M31A_MODEL_AUTO,
       setActiveModel: vi.fn(),
-      getUserTier: () => undefined,
       getModelAvailabilityService: () => availabilityService,
       modelConfigService: undefined as unknown as ModelConfigService,
     } as unknown as Config;

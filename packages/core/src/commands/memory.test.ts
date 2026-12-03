@@ -699,14 +699,14 @@ describe('memory commands', () => {
       const patchDir = path.join(memoryTempDir, '.inbox', 'global');
       await fs.mkdir(patchDir, { recursive: true });
       await fs.writeFile(
-        path.join(patchDir, 'GEMINI.patch'),
+        path.join(patchDir, 'M31A.patch'),
         buildCreationPatch(target, '# Personal preferences\n- prefer X\n'),
       );
 
       const result = await applyInboxMemoryPatch(
         patchConfig,
         'global',
-        'GEMINI.patch',
+        'M31A.patch',
       );
 
       expect(result.success).toBe(true);
@@ -714,7 +714,7 @@ describe('memory commands', () => {
         '# Personal preferences\n- prefer X\n',
       );
       await expect(
-        fs.access(path.join(patchDir, 'GEMINI.patch')),
+        fs.access(path.join(patchDir, 'M31A.patch')),
       ).rejects.toThrow();
     });
 
@@ -725,20 +725,20 @@ describe('memory commands', () => {
       const patchDir = path.join(memoryTempDir, '.inbox', 'global');
       await fs.mkdir(patchDir, { recursive: true });
       await fs.writeFile(
-        path.join(patchDir, 'GEMINI.patch'),
+        path.join(patchDir, 'M31A.patch'),
         buildUpdatePatch(target, '- prefer X\n', '- prefer Y\n'),
       );
 
       const result = await applyInboxMemoryPatch(
         patchConfig,
         'global',
-        'GEMINI.patch',
+        'M31A.patch',
       );
 
       expect(result.success).toBe(true);
       await expect(fs.readFile(target, 'utf-8')).resolves.toBe('- prefer Y\n');
       await expect(
-        fs.access(path.join(patchDir, 'GEMINI.patch')),
+        fs.access(path.join(patchDir, 'M31A.patch')),
       ).rejects.toThrow();
     });
 
@@ -751,7 +751,7 @@ describe('memory commands', () => {
         const patchDir = path.join(memoryTempDir, '.inbox', 'global');
         await fs.mkdir(patchDir, { recursive: true });
         await fs.writeFile(
-          path.join(patchDir, 'GEMINI.patch'),
+          path.join(patchDir, 'M31A.patch'),
           buildUpdatePatch(
             swapAsciiPathCase(target),
             '- prefer X\n',
@@ -765,7 +765,7 @@ describe('memory commands', () => {
         const result = await applyInboxMemoryPatch(
           patchConfig,
           'global',
-          'GEMINI.patch',
+          'M31A.patch',
         );
 
         expect(result.success).toBe(true);
@@ -779,7 +779,7 @@ describe('memory commands', () => {
       const patchDir = path.join(memoryTempDir, '.inbox', 'global');
       await fs.mkdir(patchDir, { recursive: true });
       await fs.writeFile(
-        path.join(patchDir, 'GEMINI.patch'),
+        path.join(patchDir, 'M31A.patch'),
         buildCreationPatch(
           path.join(globalMemoryDir, 'M31A.md'),
           'Prefer concise.\n',
@@ -789,12 +789,12 @@ describe('memory commands', () => {
       const result = await dismissInboxMemoryPatch(
         patchConfig,
         'global',
-        'GEMINI.patch',
+        'M31A.patch',
       );
 
       expect(result.success).toBe(true);
       await expect(
-        fs.access(path.join(patchDir, 'GEMINI.patch')),
+        fs.access(path.join(patchDir, 'M31A.patch')),
       ).rejects.toThrow();
     });
 

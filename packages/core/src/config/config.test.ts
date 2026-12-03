@@ -219,7 +219,6 @@ const mockCoreEvents = vi.hoisted(() => ({
   emitFeedback: vi.fn(),
   emitModelChanged: vi.fn(),
   emitConsoleLog: vi.fn(),
-  emitQuotaChanged: vi.fn(),
   on: vi.fn(),
   emit: vi.fn(),
 }));
@@ -254,7 +253,6 @@ import { BaseLlmClient } from '../core/baseLlmClient.js';
 import { tokenLimit } from '../core/tokenLimits.js';
 import { getExperiments } from '../experiments/experiments.js';
 import { MemoryContextManager } from '../context/memoryContextManager.js';
-import { UserTierId } from './tierTypes.js';
 import type {
   ModelConfigService,
   ModelConfigServiceConfig,
@@ -281,7 +279,7 @@ describe('Server Config (config.ts)', () => {
   const QUESTION = 'test question';
   const USER_MEMORY = 'Test User Memory';
   const TELEMETRY_SETTINGS = { enabled: false };
-  const EMBEDDING_MODEL = 'gemini-embedding';
+  const EMBEDDING_MODEL = 'm31a-embedding';
   const SESSION_ID = 'test-session-id';
   const baseParams: ConfigParameters = {
     cwd: '/tmp',
@@ -1367,7 +1365,7 @@ describe('Server Config (config.ts)', () => {
     it('should disable useWriteTodos for preview models', () => {
       const params: ConfigParameters = {
         ...baseParams,
-        model: 'gemini-3-pro-preview',
+        model: 'm31a-3-pro-preview',
       };
       const config = new Config(params);
       expect(config.getUseWriteTodos()).toBe(false);
@@ -1376,7 +1374,7 @@ describe('Server Config (config.ts)', () => {
     it('should NOT disable useWriteTodos for non-preview models', () => {
       const params: ConfigParameters = {
         ...baseParams,
-        model: 'gemini-2.5-pro',
+        model: 'm31a-2.5-pro',
       };
       const config = new Config(params);
       expect(config.getUseWriteTodos()).toBe(true);
@@ -1970,21 +1968,11 @@ describe('Server Config (config.ts)', () => {
 
     // Interface to access private fields without 'any'
     interface PrivateConfig {
-      modelQuotas: Map<string, unknown>;
-      lastEmittedQuotaRemaining: number | undefined;
-      lastEmittedQuotaLimit: number | undefined;
       hasAccessToPreviewModel: boolean | null;
     }
     const configInternal = config as unknown as PrivateConfig;
 
-    // Mock internal quota state
-    configInternal.modelQuotas.set('model-1', { remaining: 0, limit: 100 });
-    configInternal.lastEmittedQuotaRemaining = 0;
-    configInternal.lastEmittedQuotaLimit = 100;
     configInternal.hasAccessToPreviewModel = true;
-
-    // Listen for quota event
-    const emitQuotaSpy = vi.spyOn(coreEvents, 'emitQuotaChanged');
 
     // 2. Trigger session change
     config.setSessionId('session-two');
@@ -2000,14 +1988,6 @@ describe('Server Config (config.ts)', () => {
       config.getModelAvailabilityService().snapshot('model-1').available,
     ).toBe(true);
     expect(config.getLatestApiRequest()).toBeUndefined();
-
-    // Quota resets
-    expect(configInternal.modelQuotas.size).toBe(0);
-    expect(configInternal.lastEmittedQuotaRemaining).toBeUndefined();
-    expect(configInternal.lastEmittedQuotaLimit).toBeUndefined();
-
-    // Event emission
-    expect(emitQuotaSpy).toHaveBeenCalledWith(undefined, undefined, undefined);
   });
 });
 
@@ -2325,7 +2305,7 @@ describe('isYoloModeDisabled', () => {
 });
 
 describe('BaseLlmClient Lifecycle', () => {
-  const MODEL = 'gemini-pro';
+  const MODEL = 'm31a-pro';
   const SANDBOX: SandboxConfig = createMockSandboxConfig({
     command: 'docker',
     image: 'm31a-sandbox',
@@ -2335,7 +2315,7 @@ describe('BaseLlmClient Lifecycle', () => {
   const QUESTION = 'test question';
   const USER_MEMORY = 'Test User Memory';
   const TELEMETRY_SETTINGS = { enabled: false };
-  const EMBEDDING_MODEL = 'gemini-embedding';
+  const EMBEDDING_MODEL = 'm31a-embedding';
   const SESSION_ID = 'test-session-id';
   const baseParams: ConfigParameters = {
     cwd: '/tmp',
@@ -2371,7 +2351,7 @@ describe('BaseLlmClient Lifecycle', () => {
   it('should successfully initialize BaseLlmClient after refreshAuth is called', async () => {
     const config = new Config(baseParams);
     const authType = AuthType.USE_NVIDIA_NIM;
-    const mockContentConfig = { model: 'gemini-flash', apiKey: 'test-key' };
+    const mockContentConfig = { model: 'm31a-flash', apiKey: 'test-key' };
 
     vi.mocked(createContentGeneratorConfig).mockResolvedValue(
       mockContentConfig,
@@ -2390,7 +2370,7 @@ describe('BaseLlmClient Lifecycle', () => {
 });
 
 describe('Generation Config Merging (HACK)', () => {
-  const MODEL = 'gemini-pro';
+  const MODEL = 'm31a-pro';
   const SANDBOX: SandboxConfig = createMockSandboxConfig({
     command: 'docker',
     image: 'm31a-sandbox',
@@ -2400,7 +2380,7 @@ describe('Generation Config Merging (HACK)', () => {
   const QUESTION = 'test question';
   const USER_MEMORY = 'Test User Memory';
   const TELEMETRY_SETTINGS = { enabled: false };
-  const EMBEDDING_MODEL = 'gemini-embedding';
+  const EMBEDDING_MODEL = 'm31a-embedding';
   const SESSION_ID = 'test-session-id';
   const baseParams: ConfigParameters = {
     cwd: '/tmp',
@@ -2517,7 +2497,7 @@ describe('Config getHooks', () => {
     targetDir: '/path/to/target',
     debugMode: false,
     sessionId: 'test-session-id',
-    model: 'gemini-pro',
+    model: 'm31a-pro',
     usageStatisticsEnabled: false,
   };
 
@@ -2600,7 +2580,7 @@ describe('Config getHooks', () => {
       const service = config.getModelAvailabilityService();
       const spy = vi.spyOn(service, 'reset');
 
-      const proModel = 'gemini-2.5-pro';
+      const proModel = 'm31a-2.5-pro';
       config.setModel(proModel);
 
       expect(config.getModel()).toBe(proModel);
@@ -2711,7 +2691,7 @@ describe('Config getExperiments', () => {
     targetDir: '/path/to/target',
     debugMode: false,
     sessionId: 'test-session-id',
-    model: 'gemini-pro',
+    model: 'm31a-pro',
     usageStatisticsEnabled: false,
   };
 
@@ -2756,7 +2736,7 @@ describe('Config setExperiments logging', () => {
     targetDir: '/path/to/target',
     debugMode: false,
     sessionId: 'test-session-id',
-    model: 'gemini-pro',
+    model: 'm31a-pro',
     usageStatisticsEnabled: false,
   };
 
@@ -2895,9 +2875,9 @@ describe('Config Quota & Preview Model Access', () => {
     targetDir: '/tmp',
     debugMode: false,
     sessionId: 'test-session',
-    model: 'gemini-pro',
+    model: 'm31a-pro',
     usageStatisticsEnabled: false,
-    embeddingModel: 'gemini-embedding',
+    embeddingModel: 'm31a-embedding',
     sandbox: {
       enabled: true,
       allowedPaths: [],
@@ -2909,34 +2889,6 @@ describe('Config Quota & Preview Model Access', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-  });
-
-  describe('getUserTier and getUserTierName', () => {
-    it('should return undefined if contentGenerator is not initialized', () => {
-      const config = new Config(baseParams);
-      expect(config.getUserTier()).toBeUndefined();
-      expect(config.getUserTierName()).toBeUndefined();
-    });
-
-    it('should return values from contentGenerator after refreshAuth', async () => {
-      const config = new Config(baseParams);
-      const mockTier = UserTierId.STANDARD;
-      const mockTierName = 'Standard Tier';
-
-      vi.mocked(createContentGeneratorConfig).mockResolvedValue({
-        authType: AuthType.USE_NVIDIA_NIM,
-      } as ContentGeneratorConfig);
-
-      vi.mocked(createContentGenerator).mockResolvedValue({
-        userTier: mockTier,
-        userTierName: mockTierName,
-      } as unknown as ContentGenerator);
-
-      await config.refreshAuth(AuthType.USE_NVIDIA_NIM);
-
-      expect(config.getUserTier()).toBe(mockTier);
-      expect(config.getUserTierName()).toBe(mockTierName);
-    });
   });
 
   describe('isPlanEnabled', () => {

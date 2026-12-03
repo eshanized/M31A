@@ -249,19 +249,15 @@ priority = 100
     it('should transform mcpName to composite toolName', async () => {
       const result = await runLoadPoliciesFromToml(`
 [[rule]]
-mcpName = "google-workspace"
+mcpName = "workspace"
 toolName = ["calendar.list", "calendar.get"]
 decision = "allow"
 priority = 100
 `);
 
       expect(result.rules).toHaveLength(2);
-      expect(result.rules[0].toolName).toBe(
-        'mcp_google-workspace_calendar.list',
-      );
-      expect(result.rules[1].toolName).toBe(
-        'mcp_google-workspace_calendar.get',
-      );
+      expect(result.rules[0].toolName).toBe('mcp_workspace_calendar.list');
+      expect(result.rules[1].toolName).toBe('mcp_workspace_calendar.get');
       expect(result.errors).toHaveLength(0);
     });
 
@@ -1374,12 +1370,12 @@ priority = 100
   describe('validateMcpPolicyToolNames', () => {
     it('should warn for MCP tool names that are likely typos', () => {
       const warnings = validateMcpPolicyToolNames(
-        'google-workspace',
+        'workspace',
         ['people.getMe', 'calendar.list', 'calendar.get'],
         [
           {
-            toolName: 'mcp_google-workspace_people.getxMe',
-            mcpName: 'google-workspace',
+            toolName: 'mcp_workspace_people.getxMe',
+            mcpName: 'workspace',
             source: 'User: workspace.toml',
           },
         ],
@@ -1387,22 +1383,22 @@ priority = 100
 
       expect(warnings).toHaveLength(1);
       expect(warnings[0]).toContain('people.getxMe');
-      expect(warnings[0]).toContain('google-workspace');
+      expect(warnings[0]).toContain('workspace');
       expect(warnings[0]).toContain('people.getMe');
     });
 
     it('should not warn for matching MCP tool names', () => {
       const warnings = validateMcpPolicyToolNames(
-        'google-workspace',
+        'workspace',
         ['people.getMe', 'calendar.list'],
         [
           {
-            toolName: 'mcp_google-workspace_people.getMe',
-            mcpName: 'google-workspace',
+            toolName: 'mcp_workspace_people.getMe',
+            mcpName: 'workspace',
           },
           {
-            toolName: 'mcp_google-workspace_calendar.list',
-            mcpName: 'google-workspace',
+            toolName: 'mcp_workspace_calendar.list',
+            mcpName: 'workspace',
           },
         ],
       );

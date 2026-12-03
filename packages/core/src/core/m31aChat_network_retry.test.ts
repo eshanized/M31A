@@ -107,8 +107,8 @@ describe('M31aChat Network Retries', () => {
         authType: 'oauth-personal',
         model: 'test-model',
       }),
-      getModel: vi.fn().mockReturnValue('gemini-pro'),
-      getActiveModel: vi.fn().mockReturnValue('gemini-pro'),
+      getModel: vi.fn().mockReturnValue('m31a-pro'),
+      getActiveModel: vi.fn().mockReturnValue('m31a-pro'),
       setActiveModel: vi.fn(),
       getQuotaErrorOccurred: vi.fn().mockReturnValue(false),
       getProjectRoot: vi.fn().mockReturnValue('/test/project/root'),
@@ -451,7 +451,7 @@ describe('M31aChat Network Retries', () => {
     // This simulates the exact scenario from issue #17318 where the error
     // occurs during a long session while streaming content
     const sslError = new Error(
-      'request to https://cloudcode-pa.googleapis.com/v1internal:streamGenerateContent failed',
+      'request to https://api.example.com/v1/streamGenerateContent failed',
     ) as NodeJS.ErrnoException & { type?: string };
     sslError.type = 'system';
     sslError.errno = 'ERR_SSL_SSLV3_ALERT_BAD_RECORD_MAC' as unknown as number;
@@ -529,7 +529,7 @@ describe('M31aChat Network Retries', () => {
   it('should retry on OpenSSL 3.x SSL error during stream iteration (ERR_SSL_SSL/TLS_ALERT_BAD_RECORD_MAC)', async () => {
     // OpenSSL 3.x produces a different error code format than OpenSSL 1.x
     const sslError = new Error(
-      'request to https://cloudcode-pa.googleapis.com/v1internal:streamGenerateContent failed',
+      'request to https://api.example.com/v1/streamGenerateContent failed',
     ) as NodeJS.ErrnoException & { type?: string };
     sslError.type = 'system';
     sslError.errno =
@@ -670,7 +670,6 @@ describe('M31aChat Network Retries', () => {
       mockConfig.getActiveModel = vi.fn(() => activeModel);
       mockConfig.getModel = vi.fn(() => DEFAULT_M31A_MODEL_AUTO);
       mockConfig.getMaxAttempts = vi.fn(() => 5);
-      mockConfig.getUserTier = vi.fn(() => undefined);
       vi.spyOn(policyCatalog, 'getModelPolicyChain').mockReturnValue([
         {
           model: DEFAULT_M31A_MODEL,
@@ -679,7 +678,7 @@ describe('M31aChat Network Retries', () => {
           stateTransitions: {},
         },
         {
-          model: 'gemini-2.5-flash',
+          model: 'm31a-2.5-flash',
           maxAttempts: 4,
           isLastResort: true,
           actions: {},
@@ -710,7 +709,7 @@ describe('M31aChat Network Retries', () => {
         async () => {
           callCount++;
           if (callCount === 1) {
-            activeModel = 'gemini-2.5-flash';
+            activeModel = 'm31a-2.5-flash';
             throw Object.assign(new Error('Service Unavailable'), {
               status: 503,
             });
@@ -758,7 +757,7 @@ describe('M31aChat Network Retries', () => {
       expect(emittedRetries[1]).toEqual(
         expect.objectContaining({
           attempt: 2,
-          model: 'gemini-2.5-flash',
+          model: 'm31a-2.5-flash',
           maxAttempts: 4,
           role: LlmRole.MAIN,
           promptId: 'prompt-main-1',

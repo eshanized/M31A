@@ -8,29 +8,28 @@ import type { StructuredApiError } from './apiErrors.js';
 vi.mock('node:fs');
 
 describe('Shared Project Throttling Integration', () => {
-  let mockGoogleApiError: StructuredApiError;
+  let mockApiError: StructuredApiError;
 
   beforeEach(() => {
     vi.mocked(fs.existsSync).mockReturnValue(true);
     vi.mocked(fs.statSync).mockReturnValue({
       isDirectory: () => true,
     } as fs.Stats);
-    mockGoogleApiError = {
+    mockApiError = {
       code: 429,
       message:
-        'Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_requests',
+        'Quota exceeded for metric: api.example.com/generate_content_requests',
       details: [
         {
-          '@type': 'type.googleapis.com/google.rpc.QuotaFailure',
+          '@type': 'QuotaFailure',
           violations: [
             {
-              quotaMetric:
-                'generativelanguage.googleapis.com/generate_content_requests',
+              quotaMetric: 'api.example.com/generate_content_requests',
               quotaId:
                 'GenerateRequestsPerMinutePerProjectPerModel-SharedProject',
               quotaDimensions: {
                 location: 'global',
-                model: 'gemini-2.5-pro',
+                model: 'm31a-2.5-pro',
               },
               quotaValue: '0',
             },
@@ -44,7 +43,7 @@ describe('Shared Project Throttling Integration', () => {
   });
 
   it('fails completely when both Pro and Flash fallback models hit shared project quota limits', async () => {
-    let currentModel = 'gemini-2.5-pro';
+    let currentModel = 'm31a-2.5-pro';
     const modelsAttempted: string[] = [];
 
     // Simulate API calls that fail on both models
@@ -52,16 +51,16 @@ describe('Shared Project Throttling Integration', () => {
       modelsAttempted.push(currentModel);
       throw new TerminalQuotaError(
         `Quota exhausted for model ${currentModel} on shared project`,
-        mockGoogleApiError,
+        mockApiError,
       );
     });
 
     // Fallback handler changes the active model to Flash on persistent 429
     const mockPersistent429Callback = vi.fn(
       async (_authType?: string, _error?: unknown) => {
-        if (currentModel === 'gemini-2.5-pro') {
-          currentModel = 'gemini-2.5-flash';
-          return 'gemini-2.5-flash';
+        if (currentModel === 'm31a-2.5-pro') {
+          currentModel = 'm31a-2.5-flash';
+          return 'm31a-2.5-flash';
         }
         return null; // No further fallback models
       },
@@ -76,21 +75,21 @@ describe('Shared Project Throttling Integration', () => {
     });
 
     await expect(promise).rejects.toThrow(
-      'Quota exhausted for model gemini-2.5-flash on shared project',
+      'Quota exhausted for model m31a-2.5-flash on shared project',
     );
 
     // Check that both models were tried and both failed due to the shared project limits
-    expect(modelsAttempted).toEqual(['gemini-2.5-pro', 'gemini-2.5-flash']);
+    expect(modelsAttempted).toEqual(['m31a-2.5-pro', 'm31a-2.5-flash']);
     expect(mockPersistent429Callback).toHaveBeenCalledTimes(2);
   });
 
   it('does not append troubleshooting hint if a dedicated user project is set in environment', async () => {
-    vi.stubEnv('GOOGLE_CLOUD_PROJECT', 'my-dedicated-project-123');
+    vi.stubEnv('API_PROJECT_ID', 'my-dedicated-project-123');
 
     const mockApiCall = vi
       .fn()
       .mockRejectedValue(
-        new TerminalQuotaError('Daily limit reached', mockGoogleApiError),
+        new TerminalQuotaError('Daily limit reached', mockApiError),
       );
 
     const promise = retryWithBackoff(mockApiCall, {
@@ -106,13 +105,13 @@ describe('Shared Project Throttling Integration', () => {
     expect(errorMsg).not.toContain('💡 Tip:');
   });
 
-  it('does not append troubleshooting hint for non-Google/ADC auth types', async () => {
-    vi.stubEnv('GOOGLE_CLOUD_PROJECT', '');
+  it('does not append troubleshooting hint for API key auth types', async () => {
+    vi.stubEnv('API_PROJECT_ID', '');
 
     const mockApiCall = vi
       .fn()
       .mockRejectedValue(
-        new TerminalQuotaError('Daily limit reached', mockGoogleApiError),
+        new TerminalQuotaError('Daily limit reached', mockApiError),
       );
 
     const promise = retryWithBackoff(mockApiCall, {

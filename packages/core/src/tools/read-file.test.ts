@@ -654,14 +654,14 @@ describe('ReadFileTool', () => {
     });
 
     it('should return the schema from the resolver when modelId is provided', () => {
-      const modelId = 'gemini-2.0-flash';
+      const modelId = 'm31a-2.0-flash';
       const schema = tool.getSchema(modelId);
       expect(schema.name).toBe(ReadFileTool.Name);
       expect(schema.description).toMatchSnapshot();
     });
 
     it('should return the M31A 3 schema when a M31A 3 modelId is provided', () => {
-      const modelId = 'gemini-3-pro-preview';
+      const modelId = 'm31a-3-pro-preview';
       const schema = tool.getSchema(modelId);
       expect(schema.name).toBe(ReadFileTool.Name);
       expect(schema.description).toMatchSnapshot();

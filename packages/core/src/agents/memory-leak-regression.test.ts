@@ -353,7 +353,7 @@ describe('GH-28537 / b/561554750 Memory Leak Regression Tests', () => {
         mockChat,
         'high-token-context-test',
         false,
-        'gemini-2.5-pro',
+        'm31a-2.5-pro',
         mockConfig,
         false,
       );
@@ -380,7 +380,7 @@ describe('GH-28537 / b/561554750 Memory Leak Regression Tests', () => {
         mockChat,
         '50k-token-test',
         false,
-        'gemini-2.5-flash',
+        'm31a-2.5-flash',
         mockConfig,
         false,
       );
@@ -406,7 +406,7 @@ describe('GH-28537 / b/561554750 Memory Leak Regression Tests', () => {
         mockChat,
         'noop-test',
         false,
-        'gemini-2.5-pro',
+        'm31a-2.5-pro',
         mockConfig,
         false,
       );
@@ -583,7 +583,7 @@ describe('GH-28537 / b/561554750 Memory Leak Regression Tests', () => {
         'read_file',
         'call-img-1',
         [{ inlineData: { mimeType: 'image/png', data: base64Image } }],
-        'gemini-3-pro',
+        'm31a-3-pro',
       );
 
       const history: Content[] = [{ role: 'user', parts: m31a3ResponseParts }];
@@ -694,7 +694,7 @@ describe('GH-28537 / b/561554750 Memory Leak Regression Tests', () => {
             'read_file',
             `call-img-${turn}`,
             [{ inlineData: { mimeType: 'image/png', data: base64Image } }],
-            'gemini-3-pro',
+            'm31a-3-pro',
           );
           history.push(
             {

@@ -65,7 +65,6 @@ const createMockConfig = (overrides: Partial<Config> = {}): Config =>
     ),
     getActiveModel: vi.fn(() => MOCK_PRO_MODEL),
     getModel: vi.fn(() => MOCK_PRO_MODEL),
-    getUserTier: vi.fn(() => undefined),
     isInteractive: vi.fn(() => false),
     ...overrides,
   }) as unknown as Config;
@@ -249,14 +248,14 @@ describe('handleFallback', () => {
     });
 
     it('should pass TerminalQuotaError (429) correctly to the handler', async () => {
-      const mockGoogleApiError = {
+      const mockApiError = {
         code: 429,
         message: 'mock error',
         details: [],
       };
       const terminalError = new TerminalQuotaError(
         'Quota error',
-        mockGoogleApiError,
+        mockApiError,
         5,
       );
       policyHandler.mockResolvedValue('retry_always');
@@ -277,14 +276,14 @@ describe('handleFallback', () => {
     });
 
     it('should pass RetryableQuotaError correctly to the handler', async () => {
-      const mockGoogleApiError = {
+      const mockApiError = {
         code: 503,
         message: 'mock error',
         details: [],
       };
       const retryableError = new RetryableQuotaError(
         'Service unavailable',
-        mockGoogleApiError,
+        mockApiError,
         1000,
       );
       policyHandler.mockResolvedValue('retry_once');

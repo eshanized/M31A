@@ -262,7 +262,7 @@ describe('telemetry/config helpers', () => {
       expect(resolved.useCliAuth).toBe(true);
     });
 
-    it('falls back to OTEL_EXPORTER_OTLP_ENDPOINT when GEMINI var is missing', async () => {
+    it('falls back to OTEL_EXPORTER_OTLP_ENDPOINT when M31A var is missing', async () => {
       const settings = {};
       const env = {
         OTEL_EXPORTER_OTLP_ENDPOINT: 'http://otel:4317',

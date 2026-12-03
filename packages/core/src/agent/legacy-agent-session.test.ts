@@ -36,7 +36,7 @@ function createMockDeps(
 
   const mockConfig = {
     getMaxSessionTurns: vi.fn().mockReturnValue(-1),
-    getModel: vi.fn().mockReturnValue('gemini-2.5-pro'),
+    getModel: vi.fn().mockReturnValue('m31a-2.5-pro'),
     getM31aClient: vi.fn().mockReturnValue(mockClient),
     getMessageBus: vi.fn().mockImplementation(() => ({
       subscribe: vi.fn(),

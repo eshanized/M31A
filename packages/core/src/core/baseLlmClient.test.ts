@@ -127,7 +127,6 @@ describe('BaseLlmClient', () => {
         .fn()
         .mockReturnValue(createAvailabilityServiceMock()),
       setActiveModel: vi.fn(),
-      getUserTier: vi.fn().mockReturnValue(undefined),
       getRetryFetchErrors: vi.fn().mockReturnValue(true),
       getMaxAttempts: vi.fn().mockReturnValue(3),
       getModel: vi.fn().mockReturnValue('test-model'),
@@ -335,7 +334,7 @@ describe('BaseLlmClient', () => {
 
     it('should use the resolved model name when logging malformed JSON telemetry', async () => {
       const aliasModel = 'fast-alias';
-      const resolvedModel = 'gemini-1.5-flash';
+      const resolvedModel = 'm31a-1.5-flash';
 
       // Override the mock for this specific test to simulate resolution
       (
@@ -672,7 +671,7 @@ describe('BaseLlmClient', () => {
     });
 
     it('should mark model as healthy on success', async () => {
-      const successfulModel = 'gemini-pro';
+      const successfulModel = 'm31a-pro';
       mockConfig.getActiveModel.mockReturnValue(successfulModel);
       vi.mocked(mockAvailabilityService.selectFirstAvailable).mockReturnValue({
         selectedModel: successfulModel,
@@ -694,8 +693,8 @@ describe('BaseLlmClient', () => {
     });
 
     it('marks the final attempted model healthy after a retry with availability enabled', async () => {
-      const firstModel = 'gemini-pro';
-      const fallbackModel = 'gemini-flash';
+      const firstModel = 'm31a-pro';
+      const fallbackModel = 'm31a-flash';
       let activeModel = firstModel;
       mockConfig.getActiveModel.mockImplementation(() => activeModel);
       mockConfig.setActiveModel.mockImplementation((m) => {
@@ -748,7 +747,7 @@ describe('BaseLlmClient', () => {
     });
 
     it('should consume sticky attempt if selection has attempts', async () => {
-      const stickyModel = 'gemini-pro-sticky';
+      const stickyModel = 'm31a-pro-sticky';
       vi.mocked(mockAvailabilityService.selectFirstAvailable).mockReturnValue({
         selectedModel: stickyModel,
         attempts: 1,
@@ -782,7 +781,7 @@ describe('BaseLlmClient', () => {
     });
 
     it('should mark healthy and honor availability selection when using generateJson', async () => {
-      const availableModel = 'gemini-json-pro';
+      const availableModel = 'm31a-json-pro';
       mockConfig.getActiveModel.mockReturnValue(availableModel);
       vi.mocked(mockAvailabilityService.selectFirstAvailable).mockReturnValue({
         selectedModel: availableModel,
@@ -820,8 +819,8 @@ describe('BaseLlmClient', () => {
     });
 
     it('should refresh configuration when model changes mid-retry', async () => {
-      const firstModel = 'gemini-pro';
-      const fallbackModel = 'gemini-flash';
+      const firstModel = 'm31a-pro';
+      const fallbackModel = 'm31a-flash';
 
       // Provide distinct configs per model
       const getResolvedConfigMock = vi.mocked(
@@ -881,8 +880,8 @@ describe('BaseLlmClient', () => {
     });
 
     it('should re-select fallback model mid-retry when retry_once marks model unavailable without changing activeModel', async () => {
-      const firstModel = 'gemini-pro';
-      const fallbackModel = 'gemini-flash';
+      const firstModel = 'm31a-pro';
+      const fallbackModel = 'm31a-flash';
 
       vi.mocked(
         mockConfig.modelConfigService.getResolvedConfig,
@@ -1092,7 +1091,7 @@ describe('BaseLlmClient', () => {
             stateTransitions: {},
           },
           {
-            model: 'gemini-2.5-flash',
+            model: 'm31a-2.5-flash',
             maxAttempts: 4,
             isLastResort: true,
             actions: {},
@@ -1104,7 +1103,7 @@ describe('BaseLlmClient', () => {
         mockGenerateContent.mockImplementation(async () => {
           callCount++;
           if (callCount === 1) {
-            activeModel = 'gemini-2.5-flash';
+            activeModel = 'm31a-2.5-flash';
             throw Object.assign(new Error('Service Unavailable'), {
               status: 503,
             });
@@ -1138,7 +1137,7 @@ describe('BaseLlmClient', () => {
         expect(emittedRetries[1]).toEqual(
           expect.objectContaining({
             attempt: 2,
-            model: 'gemini-2.5-flash',
+            model: 'm31a-2.5-flash',
             maxAttempts: 4,
             role: LlmRole.MAIN,
             promptId: 'prompt-model-switch',

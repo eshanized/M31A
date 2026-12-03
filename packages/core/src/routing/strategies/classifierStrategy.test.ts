@@ -64,7 +64,7 @@ describe('ClassifierStrategy', () => {
 
   it('should return null if numerical routing is enabled and model is M31A 3', async () => {
     vi.mocked(mockConfig.getNumericalRoutingEnabled).mockResolvedValue(true);
-    vi.mocked(mockConfig.getModel).mockReturnValue('gemini-3-pro-preview');
+    vi.mocked(mockConfig.getModel).mockReturnValue('m31a-3-pro-preview');
 
     const decision = await strategy.route(
       mockContext,

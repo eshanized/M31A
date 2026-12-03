@@ -10,7 +10,7 @@ describe('AES-GCM Tag Length Verification', () => {
 
   beforeEach(async () => {
     // Create a unique temporary directory for test isolation
-    tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'gemini-test-keychain-'));
+    tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'm31a-test-keychain-'));
     vi.stubEnv('M31A_HOME', tempDir);
   });
 
@@ -33,7 +33,7 @@ describe('AES-GCM Tag Length Verification', () => {
     const credentialsFilePath = path.join(
       tempDir,
       '.m31a',
-      'gemini-credentials.json',
+      'm31a-credentials.json',
     );
     const rawEncryptedData = await fs.readFile(credentialsFilePath, 'utf-8');
 
@@ -82,7 +82,7 @@ describe('AES-GCM Tag Length Verification', () => {
     const credentialsFilePath = path.join(
       tempDir,
       '.m31a',
-      'gemini-credentials.json',
+      'm31a-credentials.json',
     );
     const legacyIv = crypto.randomBytes(16);
     const encryptionKey = (keychain as unknown as { encryptionKey: Buffer })
@@ -130,7 +130,7 @@ describe('AES-GCM Tag Length Verification', () => {
     const credentialsFilePath = path.join(
       tempDir,
       '.m31a',
-      'gemini-credentials.json',
+      'm31a-credentials.json',
     );
     const rawEncryptedData = await fs.readFile(credentialsFilePath, 'utf-8');
 
@@ -168,7 +168,7 @@ describe('AES-GCM Tag Length Verification', () => {
     const credentialsFilePath = path.join(
       tempDir,
       '.m31a',
-      'gemini-credentials.json',
+      'm31a-credentials.json',
     );
     const rawEncryptedData = await fs.readFile(credentialsFilePath, 'utf-8');
 

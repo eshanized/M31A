@@ -288,8 +288,8 @@ ${testRootDir}${path.sep}
     });
   });
 
-  describe('with geminiignore', () => {
-    it('should ignore geminiignore files by default', async () => {
+  describe('with m31aignore', () => {
+    it('should ignore m31aignore files by default', async () => {
       await fsPromises.writeFile(
         path.join(testRootDir, M31A_IGNORE_FILE_NAME),
         'ignored.txt\nnode_modules/\n.m31a/\n!/.m31a/config.yaml',
@@ -325,7 +325,7 @@ ${testRootDir}${path.sep}
         fileService,
         fileFilteringOptions: {
           respectM31aIgnore: false,
-          respectGitIgnore: true, // Explicitly disable gemini ignore only
+          respectGitIgnore: true, // Explicitly disable m31a ignore only
           customIgnoreFilePaths: [],
         },
       });

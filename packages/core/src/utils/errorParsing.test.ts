@@ -23,7 +23,7 @@ describe('parseAndFormatApiError', () => {
       errorMessage,
       undefined,
       undefined,
-      'gemini-2.5-pro',
+      'm31a-2.5-pro',
       DEFAULT_M31A_FLASH_MODEL,
     );
     expect(result).toContain('[API Error: Rate limit exceeded');
@@ -69,7 +69,7 @@ describe('parseAndFormatApiError', () => {
       error: {
         code: 429,
         message:
-          "NVIDIA NIM nemotron-pro Preview doesn't have a free quota tier. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits.",
+          "NVIDIA NIM nemotron-pro Preview doesn't have a free quota tier. For more information on this error, head to: https://api.example.com/docs/rate-limits.",
         status: 'RESOURCE_EXHAUSTED',
       },
     });

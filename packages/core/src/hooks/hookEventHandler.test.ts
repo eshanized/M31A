@@ -745,7 +745,7 @@ describe('HookEventHandler', () => {
       );
 
       const llmRequest = {
-        model: 'gemini-pro',
+        model: 'm31a-pro',
         config: { temperature: 0.7 },
         contents: [{ role: 'user', parts: [{ text: 'Hello' }] }],
       };
@@ -757,7 +757,7 @@ describe('HookEventHandler', () => {
         HookEventName.BeforeModel,
         expect.objectContaining({
           llm_request: expect.objectContaining({
-            model: 'gemini-pro',
+            model: 'm31a-pro',
             messages: expect.arrayContaining([
               expect.objectContaining({
                 role: 'user',

@@ -1004,7 +1004,7 @@ describe('ShellExecutionService', () => {
       const actualOs =
         await vi.importActual<typeof import('node:os')>('node:os');
       const tempDir = actualFs.mkdtempSync(
-        path.join(actualOs.tmpdir(), 'gemini-shell-bg-unit-'),
+        path.join(actualOs.tmpdir(), 'm31a-shell-bg-unit-'),
       );
       actualFs.writeFileSync(path.join(tempDir, 'bgpids.tmp'), '123\n');
 
@@ -1047,7 +1047,7 @@ describe('ShellExecutionService', () => {
       const actualOs =
         await vi.importActual<typeof import('node:os')>('node:os');
       const tempDir = actualFs.mkdtempSync(
-        path.join(actualOs.tmpdir(), 'gemini-shell-bg-untracked-'),
+        path.join(actualOs.tmpdir(), 'm31a-shell-bg-untracked-'),
       );
 
       ShellExecutionService.background(

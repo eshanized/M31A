@@ -18,7 +18,7 @@ describe('parseStructuredApiError', () => {
             message: 'Quota exceeded',
             details: [
               {
-                '@type': 'type.googleapis.com/google.rpc.QuotaFailure',
+                '@type': 'QuotaFailure',
                 violations: [{ subject: 'user', description: 'daily limit' }],
               },
             ],
@@ -33,7 +33,7 @@ describe('parseStructuredApiError', () => {
     expect(parsed?.message).toBe('Quota exceeded');
     expect(parsed?.details).toHaveLength(1);
     const detail = parsed?.details[0] as QuotaFailure;
-    expect(detail['@type']).toBe('type.googleapis.com/google.rpc.QuotaFailure');
+    expect(detail['@type']).toBe('QuotaFailure');
     expect(detail.violations[0].description).toBe('daily limit');
   });
 
@@ -44,7 +44,7 @@ describe('parseStructuredApiError', () => {
         message: 'Inner quota message',
         details: [
           {
-            '@type': 'type.googleapis.com/google.rpc.RetryInfo',
+            '@type': 'RetryInfo',
             retryDelay: '10s',
           },
         ],
@@ -69,9 +69,7 @@ describe('parseStructuredApiError', () => {
     expect(parsed?.code).toBe(429);
     expect(parsed?.message).toBe('Inner quota message');
     expect(parsed?.details).toHaveLength(1);
-    expect(parsed?.details[0]['@type']).toBe(
-      'type.googleapis.com/google.rpc.RetryInfo',
-    );
+    expect(parsed?.details[0]['@type']).toBe('RetryInfo');
   });
 
   it('should return null if details are not in the expected format', () => {
@@ -127,7 +125,7 @@ describe('parseStructuredApiError', () => {
         message: 'Innermost quota message',
         details: [
           {
-            '@type': 'type.googleapis.com/google.rpc.RetryInfo',
+            '@type': 'RetryInfo',
             retryDelay: '20s',
           },
         ],
@@ -160,9 +158,7 @@ describe('parseStructuredApiError', () => {
     expect(parsed?.code).toBe(429);
     expect(parsed?.message).toBe('Innermost quota message');
     expect(parsed?.details).toHaveLength(1);
-    expect(parsed?.details[0]['@type']).toBe(
-      'type.googleapis.com/google.rpc.RetryInfo',
-    );
+    expect(parsed?.details[0]['@type']).toBe('RetryInfo');
   });
 
   it('should parse an error that is not in a response object', () => {
@@ -172,7 +168,7 @@ describe('parseStructuredApiError', () => {
         message: 'Innermost quota message',
         details: [
           {
-            '@type': 'type.googleapis.com/google.rpc.RetryInfo',
+            '@type': 'RetryInfo',
             retryDelay: '20s',
           },
         ],
@@ -192,9 +188,7 @@ describe('parseStructuredApiError', () => {
     expect(parsed?.code).toBe(429);
     expect(parsed?.message).toBe('Innermost quota message');
     expect(parsed?.details).toHaveLength(1);
-    expect(parsed?.details[0]['@type']).toBe(
-      'type.googleapis.com/google.rpc.RetryInfo',
-    );
+    expect(parsed?.details[0]['@type']).toBe('RetryInfo');
   });
 
   it('should parse an error that is a JSON string', () => {
@@ -204,7 +198,7 @@ describe('parseStructuredApiError', () => {
         message: 'Innermost quota message',
         details: [
           {
-            '@type': 'type.googleapis.com/google.rpc.RetryInfo',
+            '@type': 'RetryInfo',
             retryDelay: '20s',
           },
         ],
@@ -224,30 +218,22 @@ describe('parseStructuredApiError', () => {
     expect(parsed?.code).toBe(429);
     expect(parsed?.message).toBe('Innermost quota message');
     expect(parsed?.details).toHaveLength(1);
-    expect(parsed?.details[0]['@type']).toBe(
-      'type.googleapis.com/google.rpc.RetryInfo',
-    );
+    expect(parsed?.details[0]['@type']).toBe('RetryInfo');
   });
 
   it('should parse the user-provided nested error string', () => {
     const userErrorString =
-      '{"error":{"message":"{\\n  \\"error\\": {\\n    \\"code\\": 429,\\n    \\"message\\": \\"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits.\\\\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_paid_tier_input_token_count, limit: 10000\\\\nPlease retry in 40.025771073s.\\",\\n    \\"status\\": \\"RESOURCE_EXHAUSTED\\",\\n    \\"details\\": [\\n      {\\n        \\"@type\\": \\"type.googleapis.com/google.rpc.DebugInfo\\",\\n        \\"detail\\": \\"[ORIGINAL ERROR] generic::resource_exhausted: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits.\\\\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_paid_tier_input_token_count, limit: 10000\\\\nPlease retry in 40.025771073s. [google.rpc.error_details_ext] { message: \\\\\\"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits.\\\\\\\\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_paid_tier_input_token_count, limit: 10000\\\\\\\\nPlease retry in 40.025771073s.\\\\\\" }\\"\\n      },\\n      {\\n        \\"@type\\": \\"type.googleapis.com/google.rpc.QuotaFailure\\",\\n        \\"violations\\": [\\n          {\\n            \\"quotaMetric\\": \\"generativelanguage.googleapis.com/generate_content_paid_tier_input_token_count\\",\\n            \\"quotaId\\": \\"GenerateContentPaidTierInputTokensPerModelPerMinute\\",\\n            \\"quotaDimensions\\": {\\n              \\"location\\": \\"global\\",\\n              \\"model\\": \\"gemini-2.5-pro\\"\\n            },\\n            \\"quotaValue\\": \\"10000\\"\\n          }\\n        ]\\n      },\\n      {\\n        \\"@type\\": \\"type.googleapis.com/google.rpc.Help\\",\\n        \\"links\\": [\\n          {\\n            \\"description\\": \\"Learn more about M31A API quotas\\",\\n            \\"url\\": \\"https://ai.google.dev/gemini-api/docs/rate-limits\\"\\n          }\\n        ]\\n      },\\n      {\\n        \\"@type\\": \\"type.googleapis.com/google.rpc.RetryInfo\\",\\n        \\"retryDelay\\": \\"40s\\"\\n      }\\n    ]\\n  }\\n}\\n","code":429,"status":"Too Many Requests"}}';
+      '{"error":{"message":"{\\n  \\"error\\": {\\n    \\"code\\": 429,\\n    \\"message\\": \\"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://api.example.com/docs/rate-limits.\\\\n* Quota exceeded for metric: api.example.com/generate_content_paid_tier_input_token_count, limit: 10000\\\\nPlease retry in 40.025771073s.\\",\\n    \\"status\\": \\"RESOURCE_EXHAUSTED\\",\\n    \\"details\\": [\\n      {\\n        \\"@type\\": \\"DebugInfo\\",\\n        \\"detail\\": \\"[ORIGINAL ERROR] generic::resource_exhausted: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://api.example.com/docs/rate-limits.\\\\n* Quota exceeded for metric: api.example.com/generate_content_paid_tier_input_token_count, limit: 10000\\\\nPlease retry in 40.025771073s. [rpc.error_details_ext] { message: \\\\\\"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://api.example.com/docs/rate-limits.\\\\\\\\n* Quota exceeded for metric: api.example.com/generate_content_paid_tier_input_token_count, limit: 10000\\\\\\\\nPlease retry in 40.025771073s.\\\\\\" }\\"\\n      },\\n      {\\n        \\"@type\\": \\"QuotaFailure\\",\\n        \\"violations\\": [\\n          {\\n            \\"quotaMetric\\": \\"api.example.com/generate_content_paid_tier_input_token_count\\",\\n            \\"quotaId\\": \\"GenerateContentPaidTierInputTokensPerModelPerMinute\\",\\n            \\"quotaDimensions\\": {\\n              \\"location\\": \\"global\\",\\n              \\"model\\": \\"m31a-2.5-pro\\"\\n            },\\n            \\"quotaValue\\": \\"10000\\"\\n          }\\n        ]\\n      },\\n      {\\n        \\"@type\\": \\"Help\\",\\n        \\"links\\": [\\n          {\\n            \\"description\\": \\"Learn more about M31A API quotas\\",\\n            \\"url\\": \\"https://api.example.com/docs/rate-limits\\"\\n          }\\n        ]\\n      },\\n      {\\n        \\"@type\\": \\"RetryInfo\\",\\n        \\"retryDelay\\": \\"40s\\"\\n      }\\n    ]\\n  }\\n}\\n","code":429,"status":"Too Many Requests"}}';
 
     const parsed = parseStructuredApiError(userErrorString);
     expect(parsed).not.toBeNull();
     expect(parsed?.code).toBe(429);
     expect(parsed?.message).toContain('You exceeded your current quota');
     expect(parsed?.details).toHaveLength(4);
-    expect(
-      parsed?.details.some(
-        (d) => d['@type'] === 'type.googleapis.com/google.rpc.QuotaFailure',
-      ),
-    ).toBe(true);
-    expect(
-      parsed?.details.some(
-        (d) => d['@type'] === 'type.googleapis.com/google.rpc.RetryInfo',
-      ),
-    ).toBe(true);
+    expect(parsed?.details.some((d) => d['@type'] === 'QuotaFailure')).toBe(
+      true,
+    );
+    expect(parsed?.details.some((d) => d['@type'] === 'RetryInfo')).toBe(true);
   });
 
   it('should parse an error that is an array', () => {
@@ -258,7 +244,7 @@ describe('parseStructuredApiError', () => {
           message: 'Quota exceeded',
           details: [
             {
-              '@type': 'type.googleapis.com/google.rpc.QuotaFailure',
+              '@type': 'QuotaFailure',
               violations: [{ subject: 'user', description: 'daily limit' }],
             },
           ],
@@ -283,7 +269,7 @@ describe('parseStructuredApiError', () => {
               message: 'Quota exceeded',
               details: [
                 {
-                  '@type': 'type.googleapis.com/google.rpc.QuotaFailure',
+                  '@type': 'QuotaFailure',
                   violations: [{ subject: 'user', description: 'daily limit' }],
                 },
               ],
@@ -310,7 +296,7 @@ describe('parseStructuredApiError', () => {
               message: 'Quota exceeded',
               details: [
                 {
-                  '@type': 'type.googleapis.com/google.rpc.QuotaFailure',
+                  '@type': 'QuotaFailure',
                   violations: [{ subject: 'user', description: 'daily limit' }],
                 },
               ],
@@ -332,7 +318,7 @@ describe('parseStructuredApiError', () => {
       message: {
         error: {
           message:
-            '{\n  "error": {\n    "code": 429,\n    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits.\\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 2\nPlease retry in 54.887755558s.",\n    "status": "RESOURCE_EXHAUSTED",\n    "details": [\n      {\n        " @type": "type.googleapis.com/google.rpc.DebugInfo",\n        "detail": "[ORIGINAL ERROR] generic::resource_exhausted: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits.\\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 2\\nPlease retry in 54.887755558s. [google.rpc.error_details_ext] { message: \\"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits.\\\\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 2\\\\nPlease retry in 54.887755558s.\\" }"\n      },\n      {\n" @type": "type.googleapis.com/google.rpc.QuotaFailure",\n        "violations": [\n          {\n            "quotaMetric": "generativelanguage.googleapis.com/generate_content_free_tier_requests",\n            "quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier",\n            "quotaDimensions": {\n              "location": "global",\n"model": "gemini-2.5-pro"\n            },\n            "quotaValue": "2"\n          }\n        ]\n      },\n      {\n" @type": "type.googleapis.com/google.rpc.Help",\n        "links": [\n          {\n            "description": "Learn more about M31A API quotas",\n            "url": "https://ai.google.dev/gemini-api/docs/rate-limits"\n          }\n        ]\n      },\n      {\n" @type": "type.googleapis.com/google.rpc.RetryInfo",\n        "retryDelay": "54s"\n      }\n    ]\n  }\n}\n',
+            '{\n  "error": {\n    "code": 429,\n    "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://api.example.com/docs/rate-limits.\\n* Quota exceeded for metric: api.example.com/generate_content_free_tier_requests, limit: 2\nPlease retry in 54.887755558s.",\n    "status": "RESOURCE_EXHAUSTED",\n    "details": [\n      {\n        " @type": "DebugInfo",\n        "detail": "[ORIGINAL ERROR] generic::resource_exhausted: You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://api.example.com/docs/rate-limits.\\n* Quota exceeded for metric: api.example.com/generate_content_free_tier_requests, limit: 2\\nPlease retry in 54.887755558s. [rpc.error_details_ext] { message: \\"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://api.example.com/docs/rate-limits.\\\\n* Quota exceeded for metric: api.example.com/generate_content_free_tier_requests, limit: 2\\\\nPlease retry in 54.887755558s.\\" }"\n      },\n      {\n" @type": "QuotaFailure",\n        "violations": [\n          {\n            "quotaMetric": "api.example.com/generate_content_free_tier_requests",\n            "quotaId": "GenerateRequestsPerMinutePerProjectPerModel-FreeTier",\n            "quotaDimensions": {\n              "location": "global",\n"model": "m31a-2.5-pro"\n            },\n            "quotaValue": "2"\n          }\n        ]\n      },\n      {\n" @type": "Help",\n        "links": [\n          {\n            "description": "Learn more about M31A API quotas",\n            "url": "https://api.example.com/docs/rate-limits"\n          }\n        ]\n      },\n      {\n" @type": "RetryInfo",\n        "retryDelay": "54s"\n      }\n    ]\n  }\n}\n',
           code: 429,
           status: 'Too Many Requests',
         },
@@ -344,16 +330,10 @@ describe('parseStructuredApiError', () => {
     expect(parsed?.code).toBe(429);
     expect(parsed?.message).toContain('You exceeded your current quota');
     expect(parsed?.details).toHaveLength(4);
-    expect(
-      parsed?.details.some(
-        (d) => d['@type'] === 'type.googleapis.com/google.rpc.QuotaFailure',
-      ),
-    ).toBe(true);
-    expect(
-      parsed?.details.some(
-        (d) => d['@type'] === 'type.googleapis.com/google.rpc.RetryInfo',
-      ),
-    ).toBe(true);
+    expect(parsed?.details.some((d) => d['@type'] === 'QuotaFailure')).toBe(
+      true,
+    );
+    expect(parsed?.details.some((d) => d['@type'] === 'RetryInfo')).toBe(true);
   });
 
   it('should parse a gaxios error with SSE-corrupted JSON containing stray commas', () => {
@@ -367,24 +347,24 @@ describe('parseStructuredApiError', () => {
             'You have exhausted your capacity on this model. Your quota will reset after 19h14m47s.',
           details: [
             {
-              '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+              '@type': 'ErrorInfo',
               reason: 'QUOTA_EXHAUSTED',
-              domain: 'cloudcode-pa.googleapis.com',
+              domain: 'api.example.com',
               metadata: {
                 uiMessage: 'true',
                 model: 'nvidia/nemotron-3-ultra-550b-a55b',
               },
             },
             {
-              '@type': 'type.googleapis.com/google.rpc.RetryInfo',
+              '@type': 'RetryInfo',
               retryDelay: '68940s',
             },
           ],
         },
       },
     ]).replace(
-      '"domain": "cloudcode-pa.googleapis.com",',
-      '"domain": "cloudcode-pa.googleapis.com",\n ,      ',
+      '"domain": "api.example.com",',
+      '"domain": "api.example.com",\n ,      ',
     );
 
     // Test via message path (fromApiError)
@@ -399,11 +379,7 @@ describe('parseStructuredApiError', () => {
     expect(parsed?.code).toBe(429);
     expect(parsed?.message).toContain('You have exhausted your capacity');
     expect(parsed?.details).toHaveLength(2);
-    expect(
-      parsed?.details.some(
-        (d) => d['@type'] === 'type.googleapis.com/google.rpc.ErrorInfo',
-      ),
-    ).toBe(true);
+    expect(parsed?.details.some((d) => d['@type'] === 'ErrorInfo')).toBe(true);
   });
 
   it('should parse a gaxios error with SSE-corrupted JSON in response.data', () => {
@@ -414,17 +390,17 @@ describe('parseStructuredApiError', () => {
           message: 'Quota exceeded',
           details: [
             {
-              '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+              '@type': 'ErrorInfo',
               reason: 'QUOTA_EXHAUSTED',
-              domain: 'cloudcode-pa.googleapis.com',
+              domain: 'api.example.com',
               metadata: { model: 'nvidia/nemotron-3-ultra-550b-a55b' },
             },
           ],
         },
       },
     ]).replace(
-      '"domain": "cloudcode-pa.googleapis.com",',
-      '"domain": "cloudcode-pa.googleapis.com",\n,       ',
+      '"domain": "api.example.com",',
+      '"domain": "api.example.com",\n,       ',
     );
 
     const mockError = {
@@ -453,9 +429,9 @@ describe('parseStructuredApiError', () => {
                 'No capacity available for model nvidia/nemotron-3-ultra-550b-a55b on the server',
               details: [
                 {
-                  '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+                  '@type': 'ErrorInfo',
                   reason: 'MODEL_CAPACITY_EXHAUSTED',
-                  domain: 'cloudcode-pa.googleapis.com',
+                  domain: 'api.example.com',
                   metadata: { model: 'nvidia/nemotron-3-ultra-550b-a55b' },
                 },
               ],
@@ -474,9 +450,7 @@ describe('parseStructuredApiError', () => {
       'No capacity available for model nvidia/nemotron-3-ultra-550b-a55b on the server',
     );
     expect(parsed?.details).toHaveLength(1);
-    expect(parsed?.details[0]['@type']).toBe(
-      'type.googleapis.com/google.rpc.ErrorInfo',
-    );
+    expect(parsed?.details[0]['@type']).toBe('ErrorInfo');
   });
 
   it('should parse an error where cause is a plain ErrorShape and propagate outer code', () => {

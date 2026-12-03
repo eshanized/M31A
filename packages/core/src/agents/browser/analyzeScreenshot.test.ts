@@ -30,7 +30,7 @@ function createMockBrowserManager(
 function createMockConfig(
   generateContentResult?: unknown,
   generateContentError?: Error,
-  modelName: string = 'gemini-2.5-computer-use-preview-10-2025',
+  modelName: string = 'm31a-2.5-computer-use-preview-10-2025',
 ): Config {
   const generateContent = generateContentError
     ? vi.fn().mockRejectedValue(generateContentError)
@@ -106,7 +106,7 @@ describe('analyzeScreenshot', () => {
       const contentGenerator = config.getContentGenerator();
       expect(contentGenerator.generateContent).toHaveBeenCalledWith(
         expect.objectContaining({
-          model: 'gemini-2.5-computer-use-preview-10-2025',
+          model: 'm31a-2.5-computer-use-preview-10-2025',
           contents: expect.arrayContaining([
             expect.objectContaining({
               role: 'user',
@@ -135,7 +135,7 @@ describe('analyzeScreenshot', () => {
 
     it('omits computerUse tools for non-computer-use models', async () => {
       const browserManager = createMockBrowserManager();
-      const config = createMockConfig(undefined, undefined, 'gemini-2.0-flash');
+      const config = createMockConfig(undefined, undefined, 'm31a-2.0-flash');
       const tool = createAnalyzeScreenshotTool(
         browserManager,
         config,
@@ -150,7 +150,7 @@ describe('analyzeScreenshot', () => {
       const contentGenerator = config.getContentGenerator();
       expect(contentGenerator.generateContent).toHaveBeenCalledWith(
         expect.objectContaining({
-          model: 'gemini-2.0-flash',
+          model: 'm31a-2.0-flash',
           config: expect.not.objectContaining({
             tools: expect.anything(),
           }),

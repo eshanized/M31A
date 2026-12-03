@@ -121,9 +121,7 @@ describe('mcp-client', () => {
     };
     // create a tmp dir for this test
     // Create a unique temporary directory for the workspace to avoid conflicts
-    testWorkspace = fs.mkdtempSync(
-      path.join(os.tmpdir(), 'gemini-agent-test-'),
-    );
+    testWorkspace = fs.mkdtempSync(path.join(os.tmpdir(), 'm31a-agent-test-'));
     workspaceContext = new WorkspaceContext(testWorkspace);
   });
 
@@ -2888,9 +2886,7 @@ describe('connectToMcpServer with OAuth', () => {
     } as unknown as ClientLib.Client;
     vi.mocked(ClientLib.Client).mockImplementation(() => mockedClient);
 
-    testWorkspace = fs.mkdtempSync(
-      path.join(os.tmpdir(), 'gemini-agent-test-'),
-    );
+    testWorkspace = fs.mkdtempSync(path.join(os.tmpdir(), 'm31a-agent-test-'));
     workspaceContext = new WorkspaceContext(testWorkspace);
 
     vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -3246,10 +3242,10 @@ describe('connectToMcpServer with OAuth', () => {
         httpUrl: serverUrl,
         oauth: {
           enabled: true,
-          clientId: 'workspace-client.apps.googleusercontent.com',
+          clientId: 'workspace-client.example.com',
           clientSecret: 'workspace-secret',
-          authorizationUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
-          tokenUrl: 'https://oauth2.googleapis.com/token',
+          authorizationUrl: 'https://auth.example.com/o/oauth2/v2/auth',
+          tokenUrl: 'https://token.example.com/token',
           scopes: ['openid', 'email'],
         },
       },
@@ -3264,10 +3260,10 @@ describe('connectToMcpServer with OAuth', () => {
       'workspace-server',
       expect.objectContaining({
         enabled: true,
-        clientId: 'workspace-client.apps.googleusercontent.com',
+        clientId: 'workspace-client.example.com',
         clientSecret: 'workspace-secret',
-        authorizationUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
-        tokenUrl: 'https://oauth2.googleapis.com/token',
+        authorizationUrl: 'https://auth.example.com/o/oauth2/v2/auth',
+        tokenUrl: 'https://token.example.com/token',
         scopes: ['openid', 'email'],
       }),
       serverUrl,
@@ -3291,9 +3287,7 @@ describe('connectToMcpServer - HTTP→SSE fallback', () => {
     } as unknown as ClientLib.Client;
     vi.mocked(ClientLib.Client).mockImplementation(() => mockedClient);
 
-    testWorkspace = fs.mkdtempSync(
-      path.join(os.tmpdir(), 'gemini-agent-test-'),
-    );
+    testWorkspace = fs.mkdtempSync(path.join(os.tmpdir(), 'm31a-agent-test-'));
     workspaceContext = new WorkspaceContext(testWorkspace);
 
     vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -3426,9 +3420,7 @@ describe('connectToMcpServer - OAuth with transport fallback', () => {
     } as unknown as ClientLib.Client;
     vi.mocked(ClientLib.Client).mockImplementation(() => mockedClient);
 
-    testWorkspace = fs.mkdtempSync(
-      path.join(os.tmpdir(), 'gemini-agent-test-'),
-    );
+    testWorkspace = fs.mkdtempSync(path.join(os.tmpdir(), 'm31a-agent-test-'));
     workspaceContext = new WorkspaceContext(testWorkspace);
 
     vi.spyOn(console, 'log').mockImplementation(() => {});

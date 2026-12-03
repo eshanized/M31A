@@ -11,7 +11,7 @@ describe('StorageMigration', () => {
   let tempDir: string;
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gemini-migration-test-'));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'm31a-migration-test-'));
   });
 
   afterEach(() => {

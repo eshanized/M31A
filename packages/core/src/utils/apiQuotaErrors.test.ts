@@ -4,7 +4,6 @@ import {
   isSpendingCapMessage,
   RetryableQuotaError,
   TerminalQuotaError,
-  ValidationRequiredError,
 } from './apiQuotaErrors.js';
 import * as errorParser from './apiErrors.js';
 import type { StructuredApiError } from './apiErrors.js';
@@ -15,7 +14,7 @@ describe('classifyStructuredApiError', () => {
     vi.restoreAllMocks();
   });
 
-  it('should return original error if not a Google API error', () => {
+  it('should return original error if not a structured API error', () => {
     const regularError = new Error('Something went wrong');
     vi.spyOn(errorParser, 'parseStructuredApiError').mockReturnValue(null);
     const result = classifyStructuredApiError(regularError);
@@ -26,7 +25,7 @@ describe('classifyStructuredApiError', () => {
     const complexError = {
       error: {
         message:
-          '{"error": {"code": 429, "status": 429, "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/usage?tab=rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 2\nPlease retry in 44.097740004s.", "details": [{"detail": "??? to (unknown) : APP_ERROR(8) You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/usage?tab=rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 2\nPlease retry in 44.097740004s."}]}}',
+          '{"error": {"code": 429, "status": 429, "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://api.example.com/docs/rate-limits. To monitor your current usage, head to: https://api.example.com/usage. \n* Quota exceeded for metric: api.example.com/generate_content_free_tier_requests, limit: 2\nPlease retry in 44.097740004s.", "details": [{"detail": "??? to (unknown) : APP_ERROR(8) You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://api.example.com/docs/rate-limits. To monitor your current usage, head to: https://api.example.com/usage. \n* Quota exceeded for metric: api.example.com/generate_content_free_tier_requests, limit: 2\nPlease retry in 44.097740004s."}]}}',
         code: 429,
         status: 'Too Many Requests',
       },
@@ -45,7 +44,7 @@ describe('classifyStructuredApiError', () => {
     const complexErrorString = JSON.stringify({
       error: {
         message:
-          '{"error": {"code": 429, "status": 429, "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/usage?tab=rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 2\nPlease retry in 900.2ms.", "details": [{"detail": "??? to (unknown) : APP_ERROR(8) You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/usage?tab=rate-limit. \n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 2\nPlease retry in 900.2ms."}]}}',
+          '{"error": {"code": 429, "status": 429, "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://api.example.com/docs/rate-limits. To monitor your current usage, head to: https://api.example.com/usage. \n* Quota exceeded for metric: api.example.com/generate_content_free_tier_requests, limit: 2\nPlease retry in 900.2ms.", "details": [{"detail": "??? to (unknown) : APP_ERROR(8) You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://api.example.com/docs/rate-limits. To monitor your current usage, head to: https://api.example.com/usage. \n* Quota exceeded for metric: api.example.com/generate_content_free_tier_requests, limit: 2\nPlease retry in 900.2ms."}]}}',
         code: 429,
         status: 'Too Many Requests',
       },
@@ -83,15 +82,15 @@ describe('classifyStructuredApiError', () => {
         'No capacity available for model nvidia/nemotron-3-ultra-550b-a55b on the server',
       details: [
         {
-          '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+          '@type': 'ErrorInfo',
           reason: 'MODEL_CAPACITY_EXHAUSTED',
-          domain: 'cloudcode-pa.googleapis.com',
+          domain: 'api.example.com',
           metadata: {
             model: 'nvidia/nemotron-3-ultra-550b-a55b',
           },
         },
         {
-          '@type': 'type.googleapis.com/google.rpc.RetryInfo',
+          '@type': 'RetryInfo',
           retryDelay: '9s',
         },
       ],
@@ -103,7 +102,7 @@ describe('classifyStructuredApiError', () => {
 
   it('should return TerminalQuotaError for a monthly spending cap with empty details', () => {
     const message =
-      'Your project has exceeded its monthly spending cap. Please go to AI Studio at https://ai.studio/spend to manage your project spend cap. Learn more at https://ai.google.dev/gemini-api/docs/billing#project-spend-caps. ';
+      'Your project has exceeded its monthly spending cap. Please go to the console to manage your project spend cap. Learn more at https://api.example.com/docs/billing#project-spend-caps. ';
     const apiError: StructuredApiError = {
       code: 429,
       message,
@@ -160,9 +159,9 @@ describe('classifyStructuredApiError', () => {
         'No capacity available for model nvidia/nemotron-3-ultra-550b-a55b on the server',
       details: [
         {
-          '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+          '@type': 'ErrorInfo',
           reason: 'MODEL_CAPACITY_EXHAUSTED',
-          domain: 'cloudcode-pa.googleapis.com',
+          domain: 'api.example.com',
           metadata: { model: 'nvidia/nemotron-3-ultra-550b-a55b' },
         },
       ],
@@ -178,9 +177,9 @@ describe('classifyStructuredApiError', () => {
       message: 'You have exhausted your capacity on this model.',
       details: [
         {
-          '@type': 'type.googleapis.com/google.rpc.Help',
+          '@type': 'Help',
           links: [
-            { description: 'Learn more', url: 'https://support.google.com' },
+            { description: 'Learn more', url: 'https://api.example.com/help' },
           ],
         },
       ],
@@ -190,16 +189,16 @@ describe('classifyStructuredApiError', () => {
     expect(result).toBeInstanceOf(TerminalQuotaError);
   });
 
-  it('should return TerminalQuotaError for MODEL_CAPACITY_EXHAUSTED even when the domain is not a Cloud Code domain (domain-agnostic)', () => {
+  it('should return TerminalQuotaError for MODEL_CAPACITY_EXHAUSTED regardless of domain', () => {
     const apiError: StructuredApiError = {
       code: 429,
       message:
         'No capacity available for model nvidia/nemotron-3-ultra-550b-a55b on the server',
       details: [
         {
-          '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+          '@type': 'ErrorInfo',
           reason: 'MODEL_CAPACITY_EXHAUSTED',
-          domain: 'other.googleapis.com',
+          domain: 'other.example.com',
           metadata: { model: 'nvidia/nemotron-3-ultra-550b-a55b' },
         },
       ],
@@ -216,9 +215,9 @@ describe('classifyStructuredApiError', () => {
         'No capacity available for model nvidia/nemotron-3-ultra-550b-a55b on the server',
       details: [
         {
-          '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+          '@type': 'ErrorInfo',
           reason: 'MODEL_CAPACITY_EXCEEDED',
-          domain: 'cloudcode-pa.googleapis.com',
+          domain: 'api.example.com',
           metadata: { model: 'nvidia/nemotron-3-ultra-550b-a55b' },
         },
       ],
@@ -264,7 +263,7 @@ describe('classifyStructuredApiError', () => {
       message: 'Quota exceeded',
       details: [
         {
-          '@type': 'type.googleapis.com/google.rpc.QuotaFailure',
+          '@type': 'QuotaFailure',
           violations: [
             {
               subject: 'user',
@@ -287,7 +286,7 @@ describe('classifyStructuredApiError', () => {
       message: 'Too many requests',
       details: [
         {
-          '@type': 'type.googleapis.com/google.rpc.RetryInfo',
+          '@type': 'RetryInfo',
           retryDelay: '301s', // Over 5 min threshold => terminal
         },
       ],
@@ -304,7 +303,7 @@ describe('classifyStructuredApiError', () => {
       message: 'Too many requests',
       details: [
         {
-          '@type': 'type.googleapis.com/google.rpc.RetryInfo',
+          '@type': 'RetryInfo',
           retryDelay: '45.123s',
         },
       ],
@@ -321,7 +320,7 @@ describe('classifyStructuredApiError', () => {
       message: 'Quota exceeded',
       details: [
         {
-          '@type': 'type.googleapis.com/google.rpc.QuotaFailure',
+          '@type': 'QuotaFailure',
           violations: [
             {
               subject: 'user',
@@ -344,9 +343,9 @@ describe('classifyStructuredApiError', () => {
       message: 'Quota exceeded',
       details: [
         {
-          '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+          '@type': 'ErrorInfo',
           reason: 'QUOTA_EXCEEDED',
-          domain: 'googleapis.com',
+          domain: 'api.example.com',
           metadata: {
             quota_limit: 'RequestsPerMinute_PerProject_PerUser',
           },
@@ -363,34 +362,34 @@ describe('classifyStructuredApiError', () => {
     const apiError: StructuredApiError = {
       code: 429,
       message:
-        'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits.\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 2\nPlease retry in 56.185908122s.',
+        'You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://api.example.com/docs/rate-limits.\n* Quota exceeded for metric: api.example.com/generate_content_free_tier_requests, limit: 2\nPlease retry in 56.185908122s.',
       details: [
         {
-          '@type': 'type.googleapis.com/google.rpc.QuotaFailure',
+          '@type': 'QuotaFailure',
           violations: [
             {
               quotaMetric:
-                'generativelanguage.googleapis.com/generate_content_free_tier_requests',
+                'api.example.com/generate_content_free_tier_requests',
               quotaId: 'GenerateRequestsPerMinutePerProjectPerModel-FreeTier',
               quotaDimensions: {
                 location: 'global',
-                model: 'gemini-2.5-pro',
+                model: 'm31a-2.5-pro',
               },
               quotaValue: '2',
             },
           ],
         },
         {
-          '@type': 'type.googleapis.com/google.rpc.Help',
+          '@type': 'Help',
           links: [
             {
               description: 'Learn more about M31A API quotas',
-              url: 'https://ai.google.dev/gemini-api/docs/rate-limits',
+              url: 'https://api.example.com/docs/rate-limits',
             },
           ],
         },
         {
-          '@type': 'type.googleapis.com/google.rpc.RetryInfo',
+          '@type': 'RetryInfo',
           retryDelay: '56s',
         },
       ],
@@ -401,25 +400,25 @@ describe('classifyStructuredApiError', () => {
     expect((result as RetryableQuotaError).retryDelayMs).toBe(56000);
   });
 
-  it('should return RetryableQuotaError for Cloud Code RATE_LIMIT_EXCEEDED with retry delay', () => {
+  it('should return RetryableQuotaError for RATE_LIMIT_EXCEEDED with retry delay', () => {
     const apiError: StructuredApiError = {
       code: 429,
       message:
         'You have exhausted your capacity on this model. Your quota will reset after 0s.',
       details: [
         {
-          '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+          '@type': 'ErrorInfo',
           reason: 'RATE_LIMIT_EXCEEDED',
-          domain: 'cloudcode-pa.googleapis.com',
+          domain: 'api.example.com',
           metadata: {
             uiMessage: 'true',
-            model: 'gemini-2.5-pro',
+            model: 'm31a-2.5-pro',
             quotaResetDelay: '539.477544ms',
             quotaResetTimeStamp: '2025-10-20T19:14:08Z',
           },
         },
         {
-          '@type': 'type.googleapis.com/google.rpc.RetryInfo',
+          '@type': 'RetryInfo',
           retryDelay: '0.539477544s',
         },
       ],
@@ -432,23 +431,23 @@ describe('classifyStructuredApiError', () => {
     );
   });
 
-  it('should return TerminalQuotaError for Cloud Code RATE_LIMIT_EXCEEDED with retry delay over 5 minutes', () => {
+  it('should return TerminalQuotaError for RATE_LIMIT_EXCEEDED with retry delay over 5 minutes', () => {
     const apiError: StructuredApiError = {
       code: 429,
       message:
         'You have exhausted your capacity on this model. Your quota will reset after 10m.',
       details: [
         {
-          '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+          '@type': 'ErrorInfo',
           reason: 'RATE_LIMIT_EXCEEDED',
-          domain: 'cloudcode-pa.googleapis.com',
+          domain: 'api.example.com',
           metadata: {
             uiMessage: 'true',
-            model: 'gemini-2.5-pro',
+            model: 'm31a-2.5-pro',
           },
         },
         {
-          '@type': 'type.googleapis.com/google.rpc.RetryInfo',
+          '@type': 'RetryInfo',
           retryDelay: '600s',
         },
       ],
@@ -457,77 +456,6 @@ describe('classifyStructuredApiError', () => {
     const result = classifyStructuredApiError(new Error());
     expect(result).toBeInstanceOf(TerminalQuotaError);
     expect((result as TerminalQuotaError).retryDelayMs).toBe(600000);
-    expect((result as TerminalQuotaError).reason).toBe('RATE_LIMIT_EXCEEDED');
-  });
-
-  it('should return TerminalQuotaError for Cloud Code RATE_LIMIT_EXCEEDED without a specified server delay', () => {
-    const apiError: StructuredApiError = {
-      code: 429,
-      message: 'Rate limit exceeded',
-      details: [
-        {
-          '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
-          reason: 'RATE_LIMIT_EXCEEDED',
-          domain: 'cloudcode-pa.googleapis.com',
-          metadata: {
-            uiMessage: 'true',
-            model: 'gemini-2.5-pro',
-          },
-        },
-      ],
-    };
-    vi.spyOn(errorParser, 'parseStructuredApiError').mockReturnValue(apiError);
-    const result = classifyStructuredApiError(new Error());
-    expect(result).toBeInstanceOf(TerminalQuotaError);
-    expect((result as TerminalQuotaError).reason).toBe('RATE_LIMIT_EXCEEDED');
-  });
-
-  it('should return TerminalQuotaError for Cloud Code QUOTA_EXHAUSTED', () => {
-    const apiError: StructuredApiError = {
-      code: 429,
-      message:
-        'You have exhausted your capacity on this model. Your quota will reset after 0s.',
-      details: [
-        {
-          '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
-          reason: 'QUOTA_EXHAUSTED',
-          domain: 'cloudcode-pa.googleapis.com',
-          metadata: {
-            uiMessage: 'true',
-            model: 'gemini-2.5-pro',
-            quotaResetDelay: '539.477544ms',
-            quotaResetTimeStamp: '2025-10-20T19:14:08Z',
-          },
-        },
-        {
-          '@type': 'type.googleapis.com/google.rpc.RetryInfo',
-          retryDelay: '0.539477544s',
-        },
-      ],
-    };
-    vi.spyOn(errorParser, 'parseStructuredApiError').mockReturnValue(apiError);
-    const result = classifyStructuredApiError(new Error());
-    expect(result).toBeInstanceOf(TerminalQuotaError);
-  });
-
-  it('should return TerminalQuotaError for INSUFFICIENT_G1_CREDITS_BALANCE without domain', () => {
-    const apiError: StructuredApiError = {
-      code: 429,
-      message: 'Resource has been exhausted (e.g. check quota).',
-      details: [
-        {
-          '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
-          reason: 'INSUFFICIENT_G1_CREDITS_BALANCE',
-        },
-      ],
-    };
-    vi.spyOn(errorParser, 'parseStructuredApiError').mockReturnValue(apiError);
-    const result = classifyStructuredApiError(new Error());
-    expect(result).toBeInstanceOf(TerminalQuotaError);
-    expect((result as TerminalQuotaError).isInsufficientCredits).toBe(true);
-    expect((result as TerminalQuotaError).reason).toBe(
-      'INSUFFICIENT_G1_CREDITS_BALANCE',
-    );
   });
 
   it('should prioritize daily limit over retry info', () => {
@@ -536,7 +464,7 @@ describe('classifyStructuredApiError', () => {
       message: 'Quota exceeded',
       details: [
         {
-          '@type': 'type.googleapis.com/google.rpc.QuotaFailure',
+          '@type': 'QuotaFailure',
           violations: [
             {
               subject: 'user',
@@ -546,7 +474,7 @@ describe('classifyStructuredApiError', () => {
           ],
         },
         {
-          '@type': 'type.googleapis.com/google.rpc.RetryInfo',
+          '@type': 'RetryInfo',
           retryDelay: '10s',
         },
       ],
@@ -562,7 +490,7 @@ describe('classifyStructuredApiError', () => {
       message: 'Too many requests',
       details: [
         {
-          '@type': 'type.googleapis.com/google.rpc.DebugInfo',
+          '@type': 'DebugInfo',
           detail: 'some debug info',
           stackEntries: [],
         },
@@ -647,7 +575,7 @@ describe('classifyStructuredApiError', () => {
       message: 'Too many requests',
       details: [
         {
-          '@type': 'type.googleapis.com/google.rpc.RetryInfo',
+          '@type': 'RetryInfo',
           retryDelay: '300s',
         },
       ],
@@ -696,9 +624,9 @@ describe('classifyStructuredApiError', () => {
         message: 'A generic 429 error with no retry message.',
         details: [
           {
-            '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+            '@type': 'ErrorInfo',
             reason: 'QUOTA_EXCEEDED',
-            domain: 'googleapis.com',
+            domain: 'api.example.com',
             metadata: {
               quota_limit: '',
             },
@@ -715,246 +643,11 @@ describe('classifyStructuredApiError', () => {
     }
   });
 
-  it('should return ValidationRequiredError for 403 with VALIDATION_REQUIRED from cloudcode-pa domain', () => {
-    const apiError: StructuredApiError = {
-      code: 403,
-      message: 'Validation required to continue.',
-      details: [
-        {
-          '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
-          reason: 'VALIDATION_REQUIRED',
-          domain: 'cloudcode-pa.googleapis.com',
-          metadata: {
-            validation_link: 'https://fallback.example.com/validate',
-          },
-        },
-        {
-          '@type': 'type.googleapis.com/google.rpc.Help',
-          links: [
-            {
-              description: 'Complete validation to continue',
-              url: 'https://example.com/validate',
-            },
-            {
-              description: 'Learn more',
-              url: 'https://support.google.com/accounts?p=al_alert',
-            },
-          ],
-        },
-      ],
-    };
-    vi.spyOn(errorParser, 'parseStructuredApiError').mockReturnValue(apiError);
-    const result = classifyStructuredApiError(new Error());
-    expect(result).toBeInstanceOf(ValidationRequiredError);
-    expect((result as ValidationRequiredError).validationLink).toBe(
-      'https://example.com/validate',
-    );
-    expect((result as ValidationRequiredError).validationDescription).toBe(
-      'Complete validation to continue',
-    );
-    expect((result as ValidationRequiredError).learnMoreUrl).toBe(
-      'https://support.google.com/accounts?p=al_alert',
-    );
-    expect((result as ValidationRequiredError).cause).toBe(apiError);
-  });
-
-  it('should correctly parse Learn more URL when first link description contains "Learn more" text', () => {
-    // This tests the real API response format where the description of the first
-    // link contains "Learn more:" text, but we should use the second link's URL
-    const apiError: StructuredApiError = {
-      code: 403,
-      message: 'Validation required to continue.',
-      details: [
-        {
-          '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
-          reason: 'VALIDATION_REQUIRED',
-          domain: 'cloudcode-pa.googleapis.com',
-          metadata: {},
-        },
-        {
-          '@type': 'type.googleapis.com/google.rpc.Help',
-          links: [
-            {
-              description:
-                'Further action is required to use this service. Navigate to the following URL to complete verification:\n\nhttps://accounts.sandbox.google.com/signin/continue?...\n\nLearn more:\n\nhttps://support.google.com/accounts?p=al_alert\n',
-              url: 'https://accounts.sandbox.google.com/signin/continue?sarp=1&scc=1&continue=...',
-            },
-            {
-              description: 'Learn more',
-              url: 'https://support.google.com/accounts?p=al_alert',
-            },
-          ],
-        },
-      ],
-    };
-    vi.spyOn(errorParser, 'parseStructuredApiError').mockReturnValue(apiError);
-    const result = classifyStructuredApiError(new Error());
-    expect(result).toBeInstanceOf(ValidationRequiredError);
-    // Should get the validation link from the first link
-    expect((result as ValidationRequiredError).validationLink).toBe(
-      'https://accounts.sandbox.google.com/signin/continue?sarp=1&scc=1&continue=...',
-    );
-    // Should get the Learn more URL from the SECOND link, not the first
-    expect((result as ValidationRequiredError).learnMoreUrl).toBe(
-      'https://support.google.com/accounts?p=al_alert',
-    );
-  });
-
-  it('should fallback to ErrorInfo metadata when Help detail is not present', () => {
-    const apiError: StructuredApiError = {
-      code: 403,
-      message: 'Validation required.',
-      details: [
-        {
-          '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
-          reason: 'VALIDATION_REQUIRED',
-          domain: 'staging-cloudcode-pa.googleapis.com',
-          metadata: {
-            validation_link: 'https://staging.example.com/validate',
-          },
-        },
-      ],
-    };
-    vi.spyOn(errorParser, 'parseStructuredApiError').mockReturnValue(apiError);
-    const result = classifyStructuredApiError(new Error());
-    expect(result).toBeInstanceOf(ValidationRequiredError);
-    expect((result as ValidationRequiredError).validationLink).toBe(
-      'https://staging.example.com/validate',
-    );
-    expect(
-      (result as ValidationRequiredError).validationDescription,
-    ).toBeUndefined();
-    expect((result as ValidationRequiredError).learnMoreUrl).toBeUndefined();
-  });
-
-  it('should return original error for 403 with different reason', () => {
-    const apiError: StructuredApiError = {
-      code: 403,
-      message: 'Access denied.',
-      details: [
-        {
-          '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
-          reason: 'ACCESS_DENIED',
-          domain: 'cloudcode-pa.googleapis.com',
-          metadata: {},
-        },
-      ],
-    };
-    vi.spyOn(errorParser, 'parseStructuredApiError').mockReturnValue(apiError);
-    const originalError = new Error();
-    const result = classifyStructuredApiError(originalError);
-    expect(result).toBe(originalError);
-    expect(result).not.toBeInstanceOf(ValidationRequiredError);
-  });
-
-  it('should find learn more link by hostname when description is different', () => {
-    const apiError: StructuredApiError = {
-      code: 403,
-      message: 'Validation required.',
-      details: [
-        {
-          '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
-          reason: 'VALIDATION_REQUIRED',
-          domain: 'cloudcode-pa.googleapis.com',
-          metadata: {},
-        },
-        {
-          '@type': 'type.googleapis.com/google.rpc.Help',
-          links: [
-            {
-              description: 'Complete validation',
-              url: 'https://accounts.google.com/validate',
-            },
-            {
-              description: 'More information', // Not exactly "Learn more"
-              url: 'https://support.google.com/accounts?p=al_alert',
-            },
-          ],
-        },
-      ],
-    };
-    vi.spyOn(errorParser, 'parseStructuredApiError').mockReturnValue(apiError);
-    const result = classifyStructuredApiError(new Error());
-    expect(result).toBeInstanceOf(ValidationRequiredError);
-    expect((result as ValidationRequiredError).learnMoreUrl).toBe(
-      'https://support.google.com/accounts?p=al_alert',
-    );
-  });
-
-  it('should return original error for 403 from non-cloudcode domain', () => {
-    const apiError: StructuredApiError = {
-      code: 403,
-      message: 'Forbidden.',
-      details: [
-        {
-          '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
-          reason: 'VALIDATION_REQUIRED',
-          domain: 'other.googleapis.com',
-          metadata: {},
-        },
-      ],
-    };
-    vi.spyOn(errorParser, 'parseStructuredApiError').mockReturnValue(apiError);
-    const originalError = new Error();
-    const result = classifyStructuredApiError(originalError);
-    expect(result).toBe(originalError);
-    expect(result).not.toBeInstanceOf(ValidationRequiredError);
-  });
-
-  it('should return TerminalQuotaError for Cloud Code QUOTA_EXHAUSTED with SSE-corrupted domain', () => {
-    // SSE serialization can inject a trailing comma into the domain string.
-    // This test verifies that the domain sanitization handles this case.
-    const apiError: StructuredApiError = {
-      code: 429,
-      message:
-        'You have exhausted your capacity on this model. Your quota will reset after 19h14m47s.',
-      details: [
-        {
-          '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
-          reason: 'QUOTA_EXHAUSTED',
-          domain: 'cloudcode-pa.googleapis.com,',
-          metadata: {
-            uiMessage: 'true',
-            model: 'nvidia/nemotron-3-ultra-550b-a55b',
-          },
-        },
-        {
-          '@type': 'type.googleapis.com/google.rpc.RetryInfo',
-          retryDelay: '68940s',
-        },
-      ],
-    };
-    vi.spyOn(errorParser, 'parseStructuredApiError').mockReturnValue(apiError);
-    const result = classifyStructuredApiError(new Error());
-    expect(result).toBeInstanceOf(TerminalQuotaError);
-  });
-
-  it('should return ValidationRequiredError with SSE-corrupted domain', () => {
-    const apiError: StructuredApiError = {
-      code: 403,
-      message: 'Forbidden.',
-      details: [
-        {
-          '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
-          reason: 'VALIDATION_REQUIRED',
-          domain: 'cloudcode-pa.googleapis.com,',
-          metadata: {
-            validationUrl: 'https://example.com/validate',
-            validationDescription: 'Please validate',
-          },
-        },
-      ],
-    };
-    vi.spyOn(errorParser, 'parseStructuredApiError').mockReturnValue(apiError);
-    const result = classifyStructuredApiError(new Error());
-    expect(result).toBeInstanceOf(ValidationRequiredError);
-  });
-
   it('should return TerminalQuotaError when limit is 0 even if message contains "Please retry in Xs"', () => {
     const complexError = {
       error: {
         message:
-          '{"error": {"code": 429, "status": 429, "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/usage?tab=rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 0\\nPlease retry in 59.906331105s.", "details": [{"detail": "??? to (unknown) : APP_ERROR(8) You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://ai.google.dev/gemini-api/docs/rate-limits. To monitor your current usage, head to: https://ai.dev/usage?tab=rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, limit: 0\\nPlease retry in 59.906331105s."}]}}',
+          '{"error": {"code": 429, "status": 429, "message": "You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://api.example.com/docs/rate-limits. To monitor your current usage, head to: https://api.example.com/usage. \\n* Quota exceeded for metric: api.example.com/generate_content_free_tier_requests, limit: 0\\nPlease retry in 59.906331105s.", "details": [{"detail": "??? to (unknown) : APP_ERROR(8) You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://api.example.com/docs/rate-limits. To monitor your current usage, head to: https://api.example.com/usage. \\n* Quota exceeded for metric: api.example.com/generate_content_free_tier_requests, limit: 0\\nPlease retry in 59.906331105s."}]}}',
         code: 429,
         status: 'Too Many Requests',
       },
@@ -976,7 +669,7 @@ describe('classifyStructuredApiError', () => {
       message: 'Quota exceeded for limit: 0',
       details: [
         {
-          '@type': 'type.googleapis.com/google.rpc.RetryInfo',
+          '@type': 'RetryInfo',
           retryDelay: '59s',
         },
       ],
@@ -991,14 +684,12 @@ describe('classifyStructuredApiError', () => {
   it('should return TerminalQuotaError when limit is 0 and message contains actual newlines', () => {
     const apiError: StructuredApiError = {
       code: 429,
-      message: 'Quota exceeded for metric: ...\nlimit: 0, model: gemini-3-pro',
+      message: 'Quota exceeded for metric: ...\nlimit: 0, model: m31a-3-pro',
       details: [],
     };
     vi.spyOn(errorParser, 'parseStructuredApiError').mockReturnValue(apiError);
     const result = classifyStructuredApiError(
-      new Error(
-        'Quota exceeded for metric: ...\nlimit: 0, model: gemini-3-pro',
-      ),
+      new Error('Quota exceeded for metric: ...\nlimit: 0, model: m31a-3-pro'),
     );
     expect(result).toBeInstanceOf(TerminalQuotaError);
   });

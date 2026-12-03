@@ -239,7 +239,7 @@ describe('IdeClient inside a container sandbox (#21331)', () => {
     vi.stubEnv('M31A_IDE_SERVER_PORT', String(companion.port));
     vi.stubEnv('M31A_IDE_WORKSPACE_PATH', process.cwd());
     // An empty tmpdir: inside the container the host's connection file
-    // (/tmp/gemini/ide/*.json) is not visible.
+    // (/tmp/m31a/ide/*.json) is not visible.
     vi.stubEnv('TMPDIR', emptyTmp);
     for (const name of [
       'M31A_IDE_SERVER_STDIO_COMMAND',

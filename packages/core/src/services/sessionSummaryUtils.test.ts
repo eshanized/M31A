@@ -484,7 +484,7 @@ describe('sessionSummaryUtils', () => {
             {
               id: 'g1',
               timestamp: '2024-01-01T00:00:01Z',
-              type: 'gemini',
+              type: 'm31a',
               content: [{ text: 'Reading package.json' }],
               toolCalls: [
                 {
@@ -557,7 +557,7 @@ describe('sessionSummaryUtils', () => {
           JSON.stringify({
             id: 'g-resumed',
             timestamp: '2024-01-02T00:00:01Z',
-            type: 'gemini',
+            type: 'm31a',
             content: [{ text: 'Editing file' }],
             toolCalls: [
               {
@@ -716,7 +716,7 @@ describe('sessionSummaryUtils', () => {
             {
               id: 'g1',
               timestamp: '2024-01-01T00:00:01Z',
-              type: 'gemini',
+              type: 'm31a',
               content: [{ text: 'Reading files' }],
               toolCalls: [
                 {
@@ -768,7 +768,7 @@ describe('sessionSummaryUtils', () => {
             {
               id: 'g1',
               timestamp: '2024-01-01T00:00:01Z',
-              type: 'gemini',
+              type: 'm31a',
               content: [{ text: 'Running commands' }],
               toolCalls: [
                 {
@@ -844,7 +844,7 @@ describe('sessionSummaryUtils', () => {
             {
               id: 'g1',
               timestamp: '2024-01-01T00:00:01Z',
-              type: 'gemini',
+              type: 'm31a',
               content: [{ text: 'Running helper' }],
               toolCalls: [
                 {
@@ -895,7 +895,7 @@ describe('sessionSummaryUtils', () => {
             {
               id: 'g1',
               timestamp: '2024-01-01T00:00:01Z',
-              type: 'gemini',
+              type: 'm31a',
               content: [{ text: 'Editing files' }],
               toolCalls: [
                 {
@@ -964,7 +964,7 @@ describe('sessionSummaryUtils', () => {
             {
               id: 'g1',
               timestamp: '2024-01-01T00:00:01Z',
-              type: 'gemini',
+              type: 'm31a',
               content: [{ text: 'Running tests' }],
               toolCalls: [
                 {

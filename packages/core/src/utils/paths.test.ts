@@ -1150,22 +1150,6 @@ describe('normalizePath', () => {
       ).toBe(true);
     });
 
-    it('should allow 1P internal hermetic execution paths', () => {
-      mockPlatform('linux');
-
-      expect(isTrustedSystemPath('/google/bin/rg')).toBe(true);
-      expect(
-        isTrustedSystemPath(
-          '/google/src/cloud/user/workspace/bazel-out/k8-fastbuild/bin/rg',
-        ),
-      ).toBe(true);
-      expect(
-        isTrustedSystemPath(
-          '/google/src/cloud/user/workspace/blaze-out/k8-opt/bin/rg',
-        ),
-      ).toBe(true);
-    });
-
     describe('in secure hermetic environments', () => {
       const originalCwd = process.cwd;
       const cwd = '/sandbox';

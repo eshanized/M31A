@@ -18,7 +18,7 @@ describe('usageAggregator', () => {
 
   beforeEach(async () => {
     vi.stubEnv('TZ', 'UTC');
-    tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'gemini-heatmap-test-'));
+    tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'm31a-heatmap-test-'));
   });
 
   afterEach(async () => {
@@ -121,46 +121,46 @@ describe('usageAggregator', () => {
         // Initial message snapshot without tokens
         JSON.stringify({
           id: 'msg-1',
-          type: 'gemini',
+          type: 'm31a',
           timestamp: '2026-11-01T10:01:00.000Z',
           content: 'Hello',
           tokens: null,
-          model: 'gemini-2.5-pro',
+          model: 'm31a-2.5-pro',
         }),
         // Updated snapshot after recordMessageTokens
         JSON.stringify({
           id: 'msg-1',
-          type: 'gemini',
+          type: 'm31a',
           timestamp: '2026-11-01T10:01:00.000Z',
           content: 'Hello',
           tokens: { input: 100, output: 50, cached: 20, total: 150 },
-          model: 'gemini-2.5-pro',
+          model: 'm31a-2.5-pro',
         }),
         // Repeated snapshot after recordToolCalls with same ID — must NOT double count
         JSON.stringify({
           id: 'msg-1',
-          type: 'gemini',
+          type: 'm31a',
           timestamp: '2026-11-01T10:01:00.000Z',
           content: 'Hello',
           toolCalls: [{ id: 'tc-1', name: 'read_file', args: {} }],
           tokens: { input: 100, output: 50, cached: 20, total: 150 },
-          model: 'gemini-2.5-pro',
+          model: 'm31a-2.5-pro',
         }),
         '{corrupt json line from interrupted write',
         '',
         JSON.stringify({
           id: 'msg-bad-ts',
-          type: 'gemini',
+          type: 'm31a',
           timestamp: 'not-a-timestamp',
           tokens: { input: 999, output: 999, cached: 0, total: 1998 },
         }),
         // Second turn in same session on same day with different model
         JSON.stringify({
           id: 'msg-2',
-          type: 'gemini',
+          type: 'm31a',
           timestamp: '2026-11-01T12:00:00.000Z',
           tokens: { input: 200, output: 100, cached: 50, total: 300 },
-          model: 'gemini-2.5-flash',
+          model: 'm31a-2.5-flash',
         }),
       ];
       await fs.writeFile(sessionA, linesA.join('\n') + '\n');
@@ -173,21 +173,21 @@ describe('usageAggregator', () => {
           JSON.stringify({ sessionId: 'sess-b', projectHash: 'hash' }),
           JSON.stringify({
             id: 'msg-b1',
-            type: 'gemini',
+            type: 'm31a',
             timestamp: '2026-11-01T18:00:00.000Z',
             tokensSummary: {
               inputTokens: 40,
               outputTokens: 10,
               cachedTokens: 5,
             },
-            model: 'gemini-2.5-pro',
+            model: 'm31a-2.5-pro',
           }),
           JSON.stringify({
             id: 'msg-b2',
-            type: 'gemini',
+            type: 'm31a',
             timestamp: '2026-11-02T09:00:00.000Z',
             tokens: { input: 300, output: 200, cached: 100, total: 500 },
-            model: 'gemini-2.5-pro',
+            model: 'm31a-2.5-pro',
           }),
         ].join('\n') + '\n',
       );
@@ -200,10 +200,10 @@ describe('usageAggregator', () => {
           JSON.stringify({ sessionId: 'sub-1', projectHash: 'hash' }),
           JSON.stringify({
             id: 'msg-sub-1',
-            type: 'gemini',
+            type: 'm31a',
             timestamp: '2026-11-02T09:05:00.000Z',
             tokens: { input: 50, output: 25, cached: 0, total: 75 },
-            model: 'gemini-2.5-flash',
+            model: 'm31a-2.5-flash',
           }),
         ].join('\n') + '\n',
       );
@@ -221,8 +221,8 @@ describe('usageAggregator', () => {
         turns: 3,
         sessions: 2,
         modelBreakdown: {
-          'gemini-2.5-pro': 200,
-          'gemini-2.5-flash': 300,
+          'm31a-2.5-pro': 200,
+          'm31a-2.5-flash': 300,
         },
       });
 
@@ -236,8 +236,8 @@ describe('usageAggregator', () => {
         turns: 2,
         sessions: 2,
         modelBreakdown: {
-          'gemini-2.5-pro': 500,
-          'gemini-2.5-flash': 75,
+          'm31a-2.5-pro': 500,
+          'm31a-2.5-flash': 75,
         },
       });
 
@@ -264,7 +264,7 @@ describe('usageAggregator', () => {
       ].map((timestamp, idx) =>
         JSON.stringify({
           id: `turn-${idx}`,
-          type: 'gemini',
+          type: 'm31a',
           timestamp,
           tokens: { input: 80, output: 20, cached: 0, total: 100 },
         }),
@@ -274,7 +274,7 @@ describe('usageAggregator', () => {
       records.push(
         JSON.stringify({
           id: 'zero-turn',
-          type: 'gemini',
+          type: 'm31a',
           timestamp: '2026-11-01T12:00:00.000Z',
           tokens: { input: 0, output: 0, cached: 0, total: 0 },
         }),

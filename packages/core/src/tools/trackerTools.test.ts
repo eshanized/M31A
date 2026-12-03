@@ -29,7 +29,7 @@ describe('Tracker Tools Integration', () => {
       sessionId: `test-session-${Math.random().toString(36).substring(7)}`,
       targetDir: tempDir,
       cwd: tempDir,
-      model: 'gemini-3-flash',
+      model: 'm31a-3-flash',
       debugMode: false,
     });
     await config.initialize();

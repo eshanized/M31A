@@ -27,7 +27,7 @@ describe('WindowsSandboxManager', () => {
    * Creates a temporary directory and returns its canonical real path.
    */
   function createTempDir(name: string, parent = os.tmpdir()): string {
-    const rawPath = fs.mkdtempSync(path.join(parent, `gemini-test-${name}-`));
+    const rawPath = fs.mkdtempSync(path.join(parent, `m31a-test-${name}-`));
     return fs.realpathSync(rawPath);
   }
 

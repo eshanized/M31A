@@ -390,10 +390,10 @@ describe('GlobTool', () => {
     it('should respect .m31aignore files by default', async () => {
       await fs.writeFile(
         path.join(tempRootDir, M31A_IGNORE_FILE_NAME),
-        'gemini-ignored_test.txt',
+        'm31a-ignored_test.txt',
       );
       await fs.writeFile(
-        path.join(tempRootDir, 'gemini-ignored_test.txt'),
+        path.join(tempRootDir, 'm31a-ignored_test.txt'),
         'content',
       );
       await fs.writeFile(path.join(tempRootDir, 'visible_test.txt'), 'content');
@@ -404,7 +404,7 @@ describe('GlobTool', () => {
 
       expect(result.llmContent).toContain('Found 1 file(s)');
       expect(result.llmContent).toContain('visible_test.txt');
-      expect(result.llmContent).not.toContain('gemini-ignored_test.txt');
+      expect(result.llmContent).not.toContain('m31a-ignored_test.txt');
     }, 30000);
 
     it('should not respect .gitignore when respect_git_ignore is false', async () => {
@@ -428,22 +428,22 @@ describe('GlobTool', () => {
     it('should not respect .m31aignore when respect_m31a_ignore is false', async () => {
       await fs.writeFile(
         path.join(tempRootDir, M31A_IGNORE_FILE_NAME),
-        'gemini-ignored_test.txt',
+        'm31a-ignored_test.txt',
       );
       await fs.writeFile(
-        path.join(tempRootDir, 'gemini-ignored_test.txt'),
+        path.join(tempRootDir, 'm31a-ignored_test.txt'),
         'content',
       );
 
       const params: GlobToolParams = {
-        pattern: 'gemini-ignored_test.txt',
+        pattern: 'm31a-ignored_test.txt',
         respect_m31a_ignore: false,
       };
       const invocation = globTool.build(params);
       const result = await invocation.execute({ abortSignal });
 
       expect(result.llmContent).toContain('Found 1 file(s)');
-      expect(result.llmContent).toContain('gemini-ignored_test.txt');
+      expect(result.llmContent).toContain('m31a-ignored_test.txt');
     }, 30000);
   });
 

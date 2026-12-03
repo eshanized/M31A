@@ -9,7 +9,7 @@ describe('Config Tracker Feature Flag', () => {
     sessionId: 'test-session',
     targetDir: os.tmpdir(),
     cwd: os.tmpdir(),
-    model: 'gemini-1.5-pro',
+    model: 'm31a-1.5-pro',
     debugMode: false,
   };
 

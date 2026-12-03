@@ -64,12 +64,11 @@ describe('SchemaValidator', () => {
       properties: {
         duration: {
           type: 'string',
-          // See: https://cloud.google.com/docs/discovery/type-format
-          format: 'google-duration',
+          format: 'custom-duration',
         },
         mask: {
           type: 'string',
-          format: 'google-fieldmask',
+          format: 'custom-fieldmask',
         },
         foo: {
           type: 'string',

@@ -244,7 +244,6 @@ describe('loggers', () => {
           core_tools_enabled: 'ls,read-file',
           approval_mode: 'default',
           api_key_enabled: true,
-          vertex_ai_enabled: false,
           log_user_prompts_enabled: true,
           file_filtering_respect_git_ignore: true,
           debug_mode: true,
@@ -1068,11 +1067,11 @@ describe('loggers', () => {
           },
         ],
         generate_content_config: {},
-        model: 'gemini-1.0-pro',
+        model: 'm31a-1.0-pro',
       };
 
       const event = new ApiRequestEvent(
-        'gemini-1.0-pro',
+        'm31a-1.0-pro',
         promptDetails,
         'Request with hidden prompt',
       );
@@ -1087,7 +1086,7 @@ describe('loggers', () => {
 
       // Assert on the body
       expect(semanticLogCall.body).toBe(
-        'GenAI operation request details from gemini-1.0-pro.',
+        'GenAI operation request details from m31a-1.0-pro.',
       );
 
       // Assert on specific attributes
@@ -1095,7 +1094,7 @@ describe('loggers', () => {
       expect(attributes['event.name']).toBe(
         'gen_ai.client.inference.operation.details',
       );
-      expect(attributes['gen_ai.request.model']).toBe('gemini-1.0-pro');
+      expect(attributes['gen_ai.request.model']).toBe('m31a-1.0-pro');
       expect(attributes['gen_ai.provider.name']).toBe('nvidia_nim');
       // Ensure prompt messages are NOT included
       expect(attributes['gen_ai.input.messages']).toBeUndefined();
@@ -2147,7 +2146,7 @@ describe('loggers', () => {
 
     it('should log the event to OTEL, and record metrics', () => {
       const event = new ModelRoutingEvent(
-        'gemini-pro',
+        'm31a-pro',
         'default',
         100,
         'test-reason',
@@ -2159,7 +2158,7 @@ describe('loggers', () => {
       logModelRouting(mockConfig, event);
 
       expect(mockLogger.emit).toHaveBeenCalledWith({
-        body: 'Model routing decision. Model: gemini-pro, Source: default',
+        body: 'Model routing decision. Model: m31a-pro, Source: default',
         attributes: {
           'session.id': 'test-session-id',
           'installation.id': 'test-installation-id',
@@ -2178,7 +2177,7 @@ describe('loggers', () => {
 
     it('should log the event with numerical routing fields', () => {
       const event = new ModelRoutingEvent(
-        'gemini-pro',
+        'm31a-pro',
         'NumericalClassifier (Strict)',
         150,
         '[Score: 90 / Threshold: 80] reasoning',
@@ -2192,7 +2191,7 @@ describe('loggers', () => {
       logModelRouting(mockConfig, event);
 
       expect(mockLogger.emit).toHaveBeenCalledWith({
-        body: 'Model routing decision. Model: gemini-pro, Source: NumericalClassifier (Strict)',
+        body: 'Model routing decision. Model: m31a-pro, Source: NumericalClassifier (Strict)',
         attributes: {
           'session.id': 'test-session-id',
           'installation.id': 'test-installation-id',
@@ -2208,7 +2207,7 @@ describe('loggers', () => {
       vi.spyOn(sdk, 'isTelemetrySdkInitialized').mockReturnValue(false);
       vi.spyOn(sdk, 'bufferTelemetryEvent').mockImplementation(() => {});
       const event = new ModelRoutingEvent(
-        'gemini-pro',
+        'm31a-pro',
         'default',
         100,
         'test-reason',

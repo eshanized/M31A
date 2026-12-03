@@ -220,7 +220,7 @@ describe('browserAgentFactory', () => {
           },
           browser: {
             headless: false,
-            visualModel: 'gemini-2.5-flash-preview',
+            visualModel: 'm31a-2.5-flash-preview',
           },
         },
       });
@@ -250,7 +250,7 @@ describe('browserAgentFactory', () => {
           },
           browser: {
             headless: false,
-            visualModel: 'gemini-2.5-flash-preview',
+            visualModel: 'm31a-2.5-flash-preview',
           },
         },
       });
@@ -333,7 +333,7 @@ describe('browserAgentFactory', () => {
       const configWithVision = makeFakeConfig({
         agents: {
           overrides: { browser_agent: { enabled: true } },
-          browser: { headless: false, visualModel: 'gemini-2.5-flash-preview' },
+          browser: { headless: false, visualModel: 'm31a-2.5-flash-preview' },
         },
       });
 
@@ -356,7 +356,7 @@ describe('browserAgentFactory', () => {
       const configWithVision = makeFakeConfig({
         agents: {
           overrides: { browser_agent: { enabled: true } },
-          browser: { headless: false, visualModel: 'gemini-2.5-flash-preview' },
+          browser: { headless: false, visualModel: 'm31a-2.5-flash-preview' },
         },
       });
 

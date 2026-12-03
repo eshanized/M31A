@@ -133,7 +133,7 @@ describe('bfsFileSearch', () => {
       expect(result).toEqual([targetFilePath]);
     });
 
-    it('should ignore geminiignored files', async () => {
+    it('should ignore m31aignored files', async () => {
       await createTestFile('node_modules/', 'project', M31A_IGNORE_FILE_NAME);
       await createTestFile('content', 'project', 'node_modules', 'target.txt');
       const targetFilePath = await createTestFile(

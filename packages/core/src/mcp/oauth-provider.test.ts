@@ -1554,13 +1554,13 @@ describe('MCPOAuthProvider', () => {
       );
     });
 
-    it('should allow explicit manual multi-origin config (e.g. Google Workspace MCP) and display both origins in consent prompt', async () => {
+    it('should allow explicit manual multi-origin config (e.g. Workspace MCP) and display both origins in consent prompt', async () => {
       const manualMultiOriginConfig: MCPOAuthConfig = {
         enabled: true,
-        clientId: 'workspace-client.apps.googleusercontent.com',
+        clientId: 'workspace-client.example.com',
         clientSecret: 'workspace-secret',
-        authorizationUrl: 'https://accounts.google.com/o/oauth2/v2/auth',
-        tokenUrl: 'https://oauth2.googleapis.com/token',
+        authorizationUrl: 'https://auth.example.com/o/oauth2/v2/auth',
+        tokenUrl: 'https://token.example.com/token',
         scopes: ['openid', 'email'],
         redirectUri: 'http://localhost:7777/oauth/callback',
       };
@@ -1575,7 +1575,7 @@ describe('MCPOAuthProvider', () => {
         callback?.();
         setTimeout(() => {
           const mockReq = {
-            url: '/oauth/callback?code=google_code_123&state=bW9ja19zdGF0ZV8xNl9ieXRlcw',
+            url: '/oauth/callback?code=oauth_code_123&state=bW9ja19zdGF0ZV8xNl9ieXRlcw',
           };
           const mockRes = {
             writeHead: vi.fn(),
@@ -1606,13 +1606,13 @@ describe('MCPOAuthProvider', () => {
 
       expect(result.accessToken).toBe('access_token_123');
       expect(getConsentForOauth).toHaveBeenCalledWith(
-        "Authentication required for MCP Server: 'workspace-server' (Authorization origin: https://accounts.google.com, Token origin: https://oauth2.googleapis.com).",
+        "Authentication required for MCP Server: 'workspace-server' (Authorization origin: https://auth.example.com, Token origin: https://token.example.com).",
       );
 
       // When an explicit manual config also specifies issuer, authorizationUrl must still match issuerOrigin
       const mismatchedManualIssuerConfig: MCPOAuthConfig = {
         ...manualMultiOriginConfig,
-        issuer: 'https://accounts.google.com',
+        issuer: 'https://auth.example.com',
         authorizationUrl: 'https://other-idp.example.org/authorize',
       };
       await expect(

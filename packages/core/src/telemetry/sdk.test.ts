@@ -217,26 +217,15 @@ describe('Telemetry SDK', () => {
     );
   });
 
-  it('should use direct GCP exporters when target is gcp, project ID is set, and useCollector is false', async () => {
+  it('should initialize when target is gcp, project ID is not required, and useCollector is false', async () => {
     vi.spyOn(mockConfig, 'getTelemetryTarget').mockReturnValue(
       TelemetryTarget.GCP,
     );
     vi.spyOn(mockConfig, 'getTelemetryUseCollector').mockReturnValue(false);
     vi.spyOn(mockConfig, 'getTelemetryOtlpEndpoint').mockReturnValue('');
 
-    const originalEnv = process.env['OTLP_GOOGLE_CLOUD_PROJECT'];
-    process.env['OTLP_GOOGLE_CLOUD_PROJECT'] = 'test-project';
-
-    try {
-      await initializeTelemetry(mockConfig);
-      expect(NodeSDK.prototype.start).toHaveBeenCalled();
-    } finally {
-      if (originalEnv) {
-        process.env['OTLP_GOOGLE_CLOUD_PROJECT'] = originalEnv;
-      } else {
-        delete process.env['OTLP_GOOGLE_CLOUD_PROJECT'];
-      }
-    }
+    await initializeTelemetry(mockConfig);
+    expect(NodeSDK.prototype.start).toHaveBeenCalled();
   });
 
   it('should use OTLP exporters when target is gcp but useCollector is true', async () => {

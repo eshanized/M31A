@@ -102,14 +102,14 @@ describe('worktree utilities', () => {
   });
 
   describe('isM31aWorktree', () => {
-    it('should return true for a valid gemini worktree path', () => {
+    it('should return true for a valid m31a worktree path', () => {
       expect(isM31aWorktree(expectedPath, projectRoot)).toBe(true);
       expect(isM31aWorktree(path.join(expectedPath, 'src'), projectRoot)).toBe(
         true,
       );
     });
 
-    it('should return false for a path outside gemini worktrees', () => {
+    it('should return false for a path outside m31a worktrees', () => {
       expect(isM31aWorktree(path.join(projectRoot, 'src'), projectRoot)).toBe(
         false,
       );

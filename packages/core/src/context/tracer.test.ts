@@ -17,7 +17,7 @@ describe('ContextTracer (Real FS & Mock ID Gen)', () => {
 
   beforeEach(async () => {
     vi.stubEnv('M31A_CONTEXT_TRACE_DIR', '');
-    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'gemini-tracer-test-'));
+    tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'm31a-tracer-test-'));
 
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-01-01T12:00:00Z'));

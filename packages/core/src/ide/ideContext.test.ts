@@ -355,7 +355,7 @@ describe('ideContext', () => {
               path: '/workspace/.vscode/settings.json',
               timestamp: 400,
               isActive: true,
-              selectedText: '"geminidoceassist.rule": "#AXEL"',
+              selectedText: '"m31acodeassist.rule": "#AXEL"',
             },
             {
               path: '/Users/user/Library/Application Support/Code/User/settings.json',
@@ -363,7 +363,7 @@ describe('ideContext', () => {
               isActive: false,
             },
             {
-              path: '/workspace/gemini.md',
+              path: '/workspace/M31A.md',
               timestamp: 300,
               isActive: false,
             },
@@ -407,9 +407,8 @@ describe('ideContext', () => {
       '/home/user/.config/Windsurf/User/settings.json',
       '/home/user/.cursor-server/data/Machine/settings.json',
       '/workspace/M31A.md',
-      '/workspace/gemini.md',
       '/Users/user/.m31a/M31A.md',
-      'gemini.md',
+      'm31a.md',
       'C:\\workspace\\M31A.md',
     ])('returns true for excluded path %s', (filePath) => {
       expect(isExcludedIdeContextFile(filePath)).toBe(true);
@@ -421,7 +420,7 @@ describe('ideContext', () => {
       '/workspace/src/settings.json',
       '/workspace/src/user/settings.json',
       '/workspace/src/machine/settings.json',
-      '/workspace/docs/gemini-guide.md',
+      '/workspace/docs/m31a-guide.md',
       'C:\\workspace\\src\\app.ts',
     ])('returns false for regular project path %s', (filePath) => {
       expect(isExcludedIdeContextFile(filePath)).toBe(false);

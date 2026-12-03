@@ -21,8 +21,7 @@ import { ApprovalMode } from '../policy/types.js';
 
 const createMockConfig = (overrides: Partial<Config> = {}): Config => {
   const config = {
-    getUserTier: () => undefined,
-    getModel: () => 'gemini-2.5-pro',
+    getModel: () => 'm31a-2.5-pro',
     getContentGeneratorConfig: () => ({ authType: undefined }),
     getMaxAttemptsPerTurn: () => 3,
     getExperimentalDynamicModelConfiguration: () => false,
@@ -50,10 +49,10 @@ describe('policyHelpers', () => {
 
     it('leaves catalog order untouched when active model already present', () => {
       const config = createMockConfig({
-        getModel: () => 'gemini-2.5-pro',
+        getModel: () => 'm31a-2.5-pro',
       });
       const chain = resolvePolicyChain(config);
-      expect(chain[0]?.model).toBe('gemini-2.5-pro');
+      expect(chain[0]?.model).toBe('m31a-2.5-pro');
     });
 
     it('returns the default chain when active model is "auto"', () => {
@@ -256,71 +255,71 @@ describe('policyHelpers', () => {
     it('returns requested model if it is available', () => {
       const config = createExtendedMockConfig();
       mockModelConfigService.getResolvedConfig.mockReturnValue({
-        model: 'gemini-pro',
+        model: 'm31a-pro',
         generateContentConfig: {},
       });
       mockAvailabilityService.selectFirstAvailable.mockReturnValue({
-        selectedModel: 'gemini-pro',
+        selectedModel: 'm31a-pro',
       });
 
       const result = applyModelSelection(config, {
-        model: 'gemini-pro',
+        model: 'm31a-pro',
         isChatModel: true,
       });
-      expect(result.model).toBe('gemini-pro');
+      expect(result.model).toBe('m31a-pro');
       expect(result.maxAttempts).toBeUndefined();
-      expect(config.setActiveModel).toHaveBeenCalledWith('gemini-pro');
+      expect(config.setActiveModel).toHaveBeenCalledWith('m31a-pro');
     });
 
     it('switches to backup model and updates config if requested is unavailable', () => {
       const config = createExtendedMockConfig();
       mockModelConfigService.getResolvedConfig
         .mockReturnValueOnce({
-          model: 'gemini-pro',
+          model: 'm31a-pro',
           generateContentConfig: { temperature: 0.9, topP: 1 },
         })
         .mockReturnValueOnce({
-          model: 'gemini-flash',
+          model: 'm31a-flash',
           generateContentConfig: { temperature: 0.1, topP: 1 },
         });
       mockAvailabilityService.selectFirstAvailable.mockReturnValue({
-        selectedModel: 'gemini-flash',
+        selectedModel: 'm31a-flash',
       });
 
       const result = applyModelSelection(config, {
-        model: 'gemini-pro',
+        model: 'm31a-pro',
         isChatModel: true,
       });
 
-      expect(result.model).toBe('gemini-flash');
+      expect(result.model).toBe('m31a-flash');
       expect(result.config).toEqual({
         temperature: 0.1,
         topP: 1,
       });
 
       expect(mockModelConfigService.getResolvedConfig).toHaveBeenCalledWith({
-        model: 'gemini-pro',
+        model: 'm31a-pro',
         isChatModel: true,
       });
       expect(mockModelConfigService.getResolvedConfig).toHaveBeenCalledWith({
-        model: 'gemini-flash',
+        model: 'm31a-flash',
         isChatModel: true,
       });
-      expect(config.setActiveModel).toHaveBeenCalledWith('gemini-flash');
+      expect(config.setActiveModel).toHaveBeenCalledWith('m31a-flash');
     });
 
     it('does not call setActiveModel if isChatModel is false', () => {
       const config = createExtendedMockConfig();
       mockModelConfigService.getResolvedConfig.mockReturnValue({
-        model: 'gemini-pro',
+        model: 'm31a-pro',
         generateContentConfig: {},
       });
       mockAvailabilityService.selectFirstAvailable.mockReturnValue({
-        selectedModel: 'gemini-pro',
+        selectedModel: 'm31a-pro',
       });
 
       applyModelSelection(config, {
-        model: 'gemini-pro',
+        model: 'm31a-pro',
         isChatModel: false,
       });
       expect(config.setActiveModel).not.toHaveBeenCalled();
@@ -329,42 +328,42 @@ describe('policyHelpers', () => {
     it('consumes sticky attempt if indicated and isChatModel is true', () => {
       const config = createExtendedMockConfig();
       mockModelConfigService.getResolvedConfig.mockReturnValue({
-        model: 'gemini-pro',
+        model: 'm31a-pro',
         generateContentConfig: {},
       });
       mockAvailabilityService.selectFirstAvailable.mockReturnValue({
-        selectedModel: 'gemini-pro',
+        selectedModel: 'm31a-pro',
         attempts: 1,
       });
 
       const result = applyModelSelection(config, {
-        model: 'gemini-pro',
+        model: 'm31a-pro',
         isChatModel: true,
       });
       expect(mockAvailabilityService.consumeStickyAttempt).toHaveBeenCalledWith(
-        'gemini-pro',
+        'm31a-pro',
       );
-      expect(config.setActiveModel).toHaveBeenCalledWith('gemini-pro');
+      expect(config.setActiveModel).toHaveBeenCalledWith('m31a-pro');
       expect(result.maxAttempts).toBe(1);
     });
 
     it('consumes sticky attempt if indicated but does not call setActiveModel if isChatModel is false', () => {
       const config = createExtendedMockConfig();
       mockModelConfigService.getResolvedConfig.mockReturnValue({
-        model: 'gemini-pro',
+        model: 'm31a-pro',
         generateContentConfig: {},
       });
       mockAvailabilityService.selectFirstAvailable.mockReturnValue({
-        selectedModel: 'gemini-pro',
+        selectedModel: 'm31a-pro',
         attempts: 1,
       });
 
       const result = applyModelSelection(config, {
-        model: 'gemini-pro',
+        model: 'm31a-pro',
         isChatModel: false,
       });
       expect(mockAvailabilityService.consumeStickyAttempt).toHaveBeenCalledWith(
-        'gemini-pro',
+        'm31a-pro',
       );
       expect(config.setActiveModel).not.toHaveBeenCalled();
       expect(result.maxAttempts).toBe(1);
@@ -373,17 +372,17 @@ describe('policyHelpers', () => {
     it('does not consume sticky attempt if consumeAttempt is false', () => {
       const config = createExtendedMockConfig();
       mockModelConfigService.getResolvedConfig.mockReturnValue({
-        model: 'gemini-pro',
+        model: 'm31a-pro',
         generateContentConfig: {},
       });
       mockAvailabilityService.selectFirstAvailable.mockReturnValue({
-        selectedModel: 'gemini-pro',
+        selectedModel: 'm31a-pro',
         attempts: 1,
       });
 
       const result = applyModelSelection(
         config,
-        { model: 'gemini-pro', isChatModel: true },
+        { model: 'm31a-pro', isChatModel: true },
         {
           consumeAttempt: false,
         },
@@ -391,7 +390,7 @@ describe('policyHelpers', () => {
       expect(
         mockAvailabilityService.consumeStickyAttempt,
       ).not.toHaveBeenCalled();
-      expect(config.setActiveModel).toHaveBeenCalledWith('gemini-pro');
+      expect(config.setActiveModel).toHaveBeenCalledWith('m31a-pro');
       expect(result.maxAttempts).toBe(1);
     });
   });

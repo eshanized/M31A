@@ -72,7 +72,7 @@ describe('SessionSearchIndex (node:sqlite FTS5)', () => {
           messages: [
             { type: 'user', content: 'Fix tool call delta buffering' },
             {
-              type: 'gemini',
+              type: 'm31a',
               content: [{ text: 'Updated adapter buffering for SSE streams.' }],
             },
           ],
@@ -127,7 +127,7 @@ describe('SessionSearchIndex (node:sqlite FTS5)', () => {
           }),
           JSON.stringify({
             id: 'm2',
-            type: 'gemini',
+            type: 'm31a',
             timestamp: '2026-11-29T01:01:00Z',
             content: 'Fixed abort propagation in tool queue.',
           }),

@@ -109,13 +109,11 @@ describe('M31A model defaults and resolution', () => {
     expect(isActiveModel('unknown-model')).toBe(false);
     expect(isActiveModel('none')).toBe(false);
     expect(isProModel('my-pro-model')).toBe(true);
-    expect(isM31a3Model('gemini-3-pro-preview')).toBe(true);
+    expect(isM31a3Model('m31a-3-pro-preview')).toBe(true);
     expect(isM31a3Model(DEFAULT_M31A_MODEL)).toBe(false);
-    expect(isM31a2Model('gemini-2.5-pro')).toBe(true);
+    expect(isM31a2Model('m31a-2.5-pro')).toBe(true);
     expect(isM31a2Model(DEFAULT_M31A_MODEL)).toBe(false);
-    expect(supportsMultimodalFunctionResponse('gemini-3-pro-preview')).toBe(
-      true,
-    );
+    expect(supportsMultimodalFunctionResponse('m31a-3-pro-preview')).toBe(true);
     expect(supportsMultimodalFunctionResponse(DEFAULT_M31A_MODEL)).toBe(false);
   });
 });

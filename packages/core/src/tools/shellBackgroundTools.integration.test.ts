@@ -169,7 +169,7 @@ describe('Background Tools Integration', () => {
     ).backgroundProcessHistory.get('default');
     const record = history?.get(assignedPid!);
     expect(record?.tempDir).toBeDefined();
-    expect(record?.tempDir).toContain('gemini-shell-');
+    expect(record?.tempDir).toContain('m31a-shell-');
     expect(fs.existsSync(record!.tempDir!)).toBe(true);
 
     await vi.waitFor(

@@ -18,7 +18,7 @@ describe('ToolOutputDistillationService', () => {
       getToolSummarizationThresholdTokens: vi.fn().mockReturnValue(100),
       getUsageStatisticsEnabled: vi.fn().mockReturnValue(false),
       storage: {
-        getProjectTempDir: vi.fn().mockReturnValue('/tmp/gemini'),
+        getProjectTempDir: vi.fn().mockReturnValue('/tmp/m31a'),
       },
       telemetry: {
         logEvent: vi.fn(),

@@ -118,7 +118,7 @@ describe('FileDiscoveryService', () => {
       await createTestFile(M31A_IGNORE_FILE_NAME, 'logs/');
     });
 
-    it('should filter out git-ignored and gemini-ignored files by default', () => {
+    it('should filter out git-ignored and m31a-ignored files by default', () => {
       const files = [
         'src/index.ts',
         'node_modules/package/index.js',
@@ -309,7 +309,7 @@ describe('FileDiscoveryService', () => {
       ).toBe(false);
     });
 
-    it('should return true for gemini-ignored files', () => {
+    it('should return true for m31a-ignored files', () => {
       const service = new FileDiscoveryService(projectRoot);
 
       expect(
@@ -317,7 +317,7 @@ describe('FileDiscoveryService', () => {
       ).toBe(true);
     });
 
-    it('should return false for non-gemini-ignored files', () => {
+    it('should return false for non-m31a-ignored files', () => {
       const service = new FileDiscoveryService(projectRoot);
 
       expect(
@@ -706,9 +706,9 @@ describe('FileDiscoveryService', () => {
 
     it('should respect FilterFilesOptions when provided', async () => {
       await createTestFile('.gitignore', 'ignored-by-git.txt');
-      await createTestFile(M31A_IGNORE_FILE_NAME, 'ignored-by-gemini.txt');
+      await createTestFile(M31A_IGNORE_FILE_NAME, 'ignored-by-m31a.txt');
       await createTestFile('ignored-by-git.txt');
-      await createTestFile('ignored-by-gemini.txt');
+      await createTestFile('ignored-by-m31a.txt');
 
       const service = new FileDiscoveryService(projectRoot);
 
@@ -716,9 +716,7 @@ describe('FileDiscoveryService', () => {
         respectGitIgnore: false,
         respectM31aIgnore: true,
       });
-      expect(onlyM31a).toContain(
-        path.join(projectRoot, 'ignored-by-gemini.txt'),
-      );
+      expect(onlyM31a).toContain(path.join(projectRoot, 'ignored-by-m31a.txt'));
       expect(onlyM31a).not.toContain(
         path.join(projectRoot, 'ignored-by-git.txt'),
       );
@@ -729,7 +727,7 @@ describe('FileDiscoveryService', () => {
       });
       expect(onlyGit).toContain(path.join(projectRoot, 'ignored-by-git.txt'));
       expect(onlyGit).not.toContain(
-        path.join(projectRoot, 'ignored-by-gemini.txt'),
+        path.join(projectRoot, 'ignored-by-m31a.txt'),
       );
     });
   });
@@ -809,7 +807,7 @@ describe('FileDiscoveryService', () => {
 
     it('should reload .m31aignore and custom ignore files when clearCache() is called', async () => {
       await fs.mkdir(path.join(projectRoot, '.git'));
-      await createTestFile(M31A_IGNORE_FILE_NAME, 'gemini-temp/');
+      await createTestFile(M31A_IGNORE_FILE_NAME, 'm31a-temp/');
       const customIgnoreName = 'my-custom.ignore';
       await createTestFile(customIgnoreName, 'custom-temp/');
 
@@ -817,26 +815,26 @@ describe('FileDiscoveryService', () => {
         customIgnoreFilePaths: [customIgnoreName],
       });
 
-      expect(service.shouldIgnoreFile('gemini-temp/file.txt')).toBe(true);
-      expect(service.shouldIgnoreFile('gemini-new/file.txt')).toBe(false);
+      expect(service.shouldIgnoreFile('m31a-temp/file.txt')).toBe(true);
+      expect(service.shouldIgnoreFile('m31a-new/file.txt')).toBe(false);
       expect(service.shouldIgnoreFile('custom-temp/file.txt')).toBe(true);
       expect(service.shouldIgnoreFile('custom-new/file.txt')).toBe(false);
 
       // Modify .m31aignore and custom ignore file on disk
-      await createTestFile(M31A_IGNORE_FILE_NAME, 'gemini-new/');
+      await createTestFile(M31A_IGNORE_FILE_NAME, 'm31a-new/');
       await createTestFile(customIgnoreName, 'custom-new/');
 
       // Before clearCache, old in-memory rules are used
-      expect(service.shouldIgnoreFile('gemini-temp/file.txt')).toBe(true);
-      expect(service.shouldIgnoreFile('gemini-new/file.txt')).toBe(false);
+      expect(service.shouldIgnoreFile('m31a-temp/file.txt')).toBe(true);
+      expect(service.shouldIgnoreFile('m31a-new/file.txt')).toBe(false);
       expect(service.shouldIgnoreFile('custom-temp/file.txt')).toBe(true);
       expect(service.shouldIgnoreFile('custom-new/file.txt')).toBe(false);
 
       // After clearCache, new rules from disk are reloaded
       service.clearCache();
 
-      expect(service.shouldIgnoreFile('gemini-temp/file.txt')).toBe(false);
-      expect(service.shouldIgnoreFile('gemini-new/file.txt')).toBe(true);
+      expect(service.shouldIgnoreFile('m31a-temp/file.txt')).toBe(false);
+      expect(service.shouldIgnoreFile('m31a-new/file.txt')).toBe(true);
       expect(service.shouldIgnoreFile('custom-temp/file.txt')).toBe(false);
       expect(service.shouldIgnoreFile('custom-new/file.txt')).toBe(true);
     });

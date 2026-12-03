@@ -68,7 +68,7 @@ vi.mock('../agents/registry.js', () => ({
 vi.mock('../config/storage.js', () => ({
   Storage: {
     getUserSkillsDir: vi.fn().mockReturnValue('/tmp/fake-user-skills'),
-    getGlobalM31aDir: vi.fn().mockReturnValue('/tmp/fake-global-gemini'),
+    getGlobalM31aDir: vi.fn().mockReturnValue('/tmp/fake-global-m31a'),
   },
 }));
 
@@ -100,7 +100,7 @@ function createConversation(
     id: String(i + 1),
     timestamp: new Date().toISOString(),
     content: [{ text: `Message ${i + 1}` }],
-    type: i % 2 === 0 ? ('user' as const) : ('gemini' as const),
+    type: i % 2 === 0 ? ('user' as const) : ('m31a' as const),
   }));
   return {
     sessionId: rest.sessionId ?? `session-${Date.now()}`,
@@ -1429,7 +1429,7 @@ describe('memoryService', () => {
     it('filters out sessions with fewer than 10 user messages', async () => {
       const { buildSessionIndex } = await import('./memoryService.js');
 
-      // 2 messages total: 1 user (index 0) + 1 gemini (index 1)
+      // 2 messages total: 1 user (index 0) + 1 m31a (index 1)
       const conversation = createConversation({
         sessionId: 'short-session',
         messageCount: 2,

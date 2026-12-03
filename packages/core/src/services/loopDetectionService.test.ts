@@ -298,7 +298,7 @@ describe('LoopDetectionService', () => {
       service.reset('');
       let result = { count: 0 };
       const longPrefix =
-        'projects/my-google-cloud-project-12345/locations/us-central1/services/';
+        'projects/my-cloud-project-12345/locations/us-central1/services/';
 
       let listContent = '';
       for (let i = 0; i < 15; i++) {
@@ -905,7 +905,7 @@ describe('LoopDetectionService LLM Checks', () => {
       modelConfigService: {
         getResolvedConfig: vi.fn().mockImplementation((key) => {
           if (key.model === 'loop-detection') {
-            return { model: 'gemini-2.5-flash', generateContentConfig: {} };
+            return { model: 'm31a-2.5-flash', generateContentConfig: {} };
           }
           return {
             model: 'cognitive-loop-v1',
@@ -1174,7 +1174,7 @@ describe('LoopDetectionService LLM Checks', () => {
     expect(loggers.logLoopDetected).toHaveBeenCalledWith(
       mockConfig,
       expect.objectContaining({
-        confirmed_by_model: 'gemini-2.5-flash',
+        confirmed_by_model: 'm31a-2.5-flash',
       }),
     );
   });

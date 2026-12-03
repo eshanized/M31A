@@ -230,7 +230,7 @@ describe('generateContentResponseUtilities', () => {
         toolName,
         callId,
         llmContent,
-        'gemini-3-pro-preview',
+        'm31a-3-pro-preview',
       );
       expect(result).toEqual([
         {
@@ -307,7 +307,7 @@ describe('generateContentResponseUtilities', () => {
         toolName,
         callId,
         llmContent,
-        'gemini-3-pro-preview',
+        'm31a-3-pro-preview',
       );
       expect(result).toEqual([
         {
@@ -335,7 +335,7 @@ describe('generateContentResponseUtilities', () => {
         toolName,
         callId,
         llmContent,
-        'gemini-3-pro-preview',
+        'm31a-3-pro-preview',
       );
       expect(result).toEqual([
         {

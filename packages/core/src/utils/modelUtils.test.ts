@@ -7,9 +7,7 @@ describe('modelUtils', () => {
       expect(normalizeModelId('models/nvidia/nemotron-3-ultra-550b-a55b')).toBe(
         'nvidia/nemotron-3-ultra-550b-a55b',
       );
-      expect(normalizeModelId('models/gemini-1.5-flash')).toBe(
-        'gemini-1.5-flash',
-      );
+      expect(normalizeModelId('models/m31a-1.5-flash')).toBe('m31a-1.5-flash');
     });
 
     it('should leave model ID untouched if prefix is not present', () => {

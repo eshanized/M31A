@@ -9,7 +9,7 @@ import {
 } from '../utils/apiQuotaErrors.js';
 import { ModelNotFoundError } from '../utils/httpErrors.js';
 
-const mockGoogleApiError = {
+const mockApiError = {
   code: 429,
   message: 'mock quota error',
   details: [],
@@ -20,7 +20,7 @@ describe('errorClassification', () => {
     it('returns true for MODEL_CAPACITY_EXHAUSTED reason', () => {
       const err = new TerminalQuotaError(
         'Resource exhausted',
-        mockGoogleApiError,
+        mockApiError,
         undefined,
         'MODEL_CAPACITY_EXHAUSTED',
       );
@@ -30,7 +30,7 @@ describe('errorClassification', () => {
     it('returns true for MODEL_CAPACITY_EXCEEDED reason', () => {
       const err = new TerminalQuotaError(
         'Resource exhausted',
-        mockGoogleApiError,
+        mockApiError,
         undefined,
         'MODEL_CAPACITY_EXCEEDED',
       );
@@ -40,7 +40,7 @@ describe('errorClassification', () => {
     it('returns true for capacity message without explicit reason', () => {
       const err = new TerminalQuotaError(
         'You have exhausted your capacity on this model.',
-        mockGoogleApiError,
+        mockApiError,
       );
       expect(isCapacityQuotaError(err)).toBe(true);
     });
@@ -48,7 +48,7 @@ describe('errorClassification', () => {
     it('returns false for daily quota exhaustion', () => {
       const err = new TerminalQuotaError(
         'You have exhausted your daily quota on this model.',
-        mockGoogleApiError,
+        mockApiError,
       );
       expect(isCapacityQuotaError(err)).toBe(false);
     });
@@ -58,7 +58,7 @@ describe('errorClassification', () => {
     it('classifies non-capacity TerminalQuotaError as terminal', () => {
       const err = new TerminalQuotaError(
         'You have exhausted your daily quota on this model.',
-        mockGoogleApiError,
+        mockApiError,
       );
       expect(classifyFailureKind(err)).toBe('terminal');
     });
@@ -66,7 +66,7 @@ describe('errorClassification', () => {
     it('classifies capacity TerminalQuotaError as transient', () => {
       const err = new TerminalQuotaError(
         'No capacity available',
-        mockGoogleApiError,
+        mockApiError,
         5,
         'MODEL_CAPACITY_EXHAUSTED',
       );
@@ -76,7 +76,7 @@ describe('errorClassification', () => {
     it('classifies RetryableQuotaError as transient', () => {
       const err = new RetryableQuotaError(
         'Temporary rate limit',
-        mockGoogleApiError,
+        mockApiError,
         1,
       );
       expect(classifyFailureKind(err)).toBe('transient');

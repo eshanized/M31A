@@ -104,7 +104,7 @@ describe('Turn', () => {
       const events = [];
       const reqParts: Part[] = [{ text: 'Hi' }];
       for await (const event of turn.run(
-        { model: 'gemini' },
+        { model: 'm31a' },
         reqParts,
         new AbortController().signal,
       )) {
@@ -112,7 +112,7 @@ describe('Turn', () => {
       }
 
       expect(mockSendMessageStream).toHaveBeenCalledWith(
-        { model: 'gemini' },
+        { model: 'm31a' },
         reqParts,
         'prompt-id-1',
         expect.any(AbortSignal),
@@ -154,7 +154,7 @@ describe('Turn', () => {
       const events = [];
       const reqParts: Part[] = [{ text: 'Use tools' }];
       for await (const event of turn.run(
-        { model: 'gemini' },
+        { model: 'm31a' },
         reqParts,
         new AbortController().signal,
       )) {
@@ -218,7 +218,7 @@ describe('Turn', () => {
       const events = [];
       const reqParts: Part[] = [{ text: 'Test abort' }];
       for await (const event of turn.run(
-        { model: 'gemini' },
+        { model: 'm31a' },
         reqParts,
         abortController.signal,
       )) {
@@ -241,7 +241,7 @@ describe('Turn', () => {
 
       const events = [];
       for await (const event of turn.run(
-        { model: 'gemini' },
+        { model: 'm31a' },
         reqParts,
         new AbortController().signal,
       )) {
@@ -272,7 +272,7 @@ describe('Turn', () => {
       mockMaybeIncludeSchemaDepthContext.mockResolvedValue(undefined);
       const events = [];
       for await (const event of turn.run(
-        { model: 'gemini' },
+        { model: 'm31a' },
         reqParts,
         new AbortController().signal,
       )) {
@@ -316,7 +316,7 @@ describe('Turn', () => {
 
       const events = [];
       for await (const event of turn.run(
-        { model: 'gemini' },
+        { model: 'm31a' },
         [{ text: 'Test undefined tool parts' }],
         new AbortController().signal,
       )) {
@@ -393,7 +393,7 @@ describe('Turn', () => {
 
       const events = [];
       for await (const event of turn.run(
-        { model: 'gemini' },
+        { model: 'm31a' },
         [{ text: 'Test' }],
         new AbortController().signal,
       )) {
@@ -430,7 +430,7 @@ describe('Turn', () => {
       const events = [];
       const reqParts: Part[] = [{ text: 'Test no finish reason' }];
       for await (const event of turn.run(
-        { model: 'gemini' },
+        { model: 'm31a' },
         reqParts,
         new AbortController().signal,
       )) {
@@ -475,7 +475,7 @@ describe('Turn', () => {
       const events = [];
       const reqParts: Part[] = [{ text: 'Test multiple responses' }];
       for await (const event of turn.run(
-        { model: 'gemini' },
+        { model: 'm31a' },
         reqParts,
         new AbortController().signal,
       )) {
@@ -518,7 +518,7 @@ describe('Turn', () => {
 
       const events = [];
       for await (const event of turn.run(
-        { model: 'gemini' },
+        { model: 'm31a' },
         [{ text: 'Test citations' }],
         new AbortController().signal,
       )) {
@@ -568,7 +568,7 @@ describe('Turn', () => {
 
       const events = [];
       for await (const event of turn.run(
-        { model: 'gemini' },
+        { model: 'm31a' },
         [{ text: 'test' }],
         new AbortController().signal,
       )) {
@@ -615,7 +615,7 @@ describe('Turn', () => {
 
       const events = [];
       for await (const event of turn.run(
-        { model: 'gemini' },
+        { model: 'm31a' },
         [{ text: 'test' }],
         new AbortController().signal,
       )) {
@@ -659,7 +659,7 @@ describe('Turn', () => {
 
       const events = [];
       for await (const event of turn.run(
-        { model: 'gemini' },
+        { model: 'm31a' },
         [{ text: 'test' }],
         new AbortController().signal,
       )) {
@@ -697,7 +697,7 @@ describe('Turn', () => {
       const reqParts: Part[] = [{ text: 'Test malformed error handling' }];
 
       for await (const event of turn.run(
-        { model: 'gemini' },
+        { model: 'm31a' },
         reqParts,
         abortController.signal,
       )) {
@@ -723,7 +723,7 @@ describe('Turn', () => {
 
       const events = [];
       for await (const event of turn.run(
-        { model: 'gemini' },
+        { model: 'm31a' },
         [],
         new AbortController().signal,
       )) {
@@ -769,7 +769,7 @@ describe('Turn', () => {
 
       const events = [];
       for await (const event of turn.run(
-        { model: 'gemini' },
+        { model: 'm31a' },
         [],
         new AbortController().signal,
       )) {
@@ -839,7 +839,7 @@ describe('Turn', () => {
 
       const events = [];
       for await (const event of turn.run(
-        { model: 'gemini' },
+        { model: 'm31a' },
         [{ text: 'Hi' }],
         new AbortController().signal,
       )) {
@@ -883,7 +883,7 @@ describe('Turn', () => {
 
       const events = [];
       for await (const event of turn.run(
-        { model: 'gemini' },
+        { model: 'm31a' },
         [{ text: 'Test mixed content' }],
         new AbortController().signal,
       )) {
@@ -963,7 +963,7 @@ describe('Turn', () => {
       mockSendMessageStream.mockResolvedValue(mockResponseStream);
       const reqParts: Part[] = [{ text: 'Hi' }];
       for await (const _ of turn.run(
-        { model: 'gemini' },
+        { model: 'm31a' },
         reqParts,
         new AbortController().signal,
       )) {

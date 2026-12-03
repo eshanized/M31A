@@ -12,7 +12,7 @@ describe('tokenCalculation', () => {
       countTokens: vi.fn(),
     } as unknown as ContentGenerator;
 
-    const model = 'gemini-pro';
+    const model = 'm31a-pro';
 
     it('should use countTokens API for media requests (images/files)', async () => {
       vi.mocked(mockContentGenerator.countTokens).mockResolvedValue({

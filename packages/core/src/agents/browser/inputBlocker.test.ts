@@ -25,7 +25,7 @@ describe('inputBlocker', () => {
       expect(mockBrowserManager.callTool).toHaveBeenCalledWith(
         'evaluate_script',
         {
-          function: expect.stringContaining('__gemini_input_blocker'),
+          function: expect.stringContaining('__m31a_input_blocker'),
         },
         undefined,
         true,
@@ -88,7 +88,7 @@ describe('inputBlocker', () => {
         1,
         'evaluate_script',
         expect.objectContaining({
-          function: expect.stringContaining('__gemini_input_blocker'),
+          function: expect.stringContaining('__m31a_input_blocker'),
         }),
         undefined,
         true,
@@ -97,7 +97,7 @@ describe('inputBlocker', () => {
         2,
         'evaluate_script',
         expect.objectContaining({
-          function: expect.stringContaining('__gemini_input_blocker'),
+          function: expect.stringContaining('__m31a_input_blocker'),
         }),
         undefined,
         true,
@@ -112,7 +112,7 @@ describe('inputBlocker', () => {
       expect(mockBrowserManager.callTool).toHaveBeenCalledWith(
         'evaluate_script',
         {
-          function: expect.stringContaining('__gemini_input_blocker'),
+          function: expect.stringContaining('__m31a_input_blocker'),
         },
         undefined,
         true,
@@ -158,7 +158,7 @@ describe('inputBlocker', () => {
         1,
         'evaluate_script',
         expect.objectContaining({
-          function: expect.stringContaining('__gemini_input_blocker'),
+          function: expect.stringContaining('__m31a_input_blocker'),
         }),
         undefined,
         true,
@@ -167,7 +167,7 @@ describe('inputBlocker', () => {
         2,
         'evaluate_script',
         expect.objectContaining({
-          function: expect.stringContaining('__gemini_input_blocker'),
+          function: expect.stringContaining('__m31a_input_blocker'),
         }),
         undefined,
         true,

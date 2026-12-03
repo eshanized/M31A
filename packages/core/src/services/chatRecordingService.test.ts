@@ -81,7 +81,7 @@ describe('ChatRecordingService', () => {
       storage: {
         getProjectTempDir: vi.fn().mockReturnValue(testTempDir),
       },
-      getModel: vi.fn().mockReturnValue('gemini-pro'),
+      getModel: vi.fn().mockReturnValue('m31a-pro'),
       getDebugMode: vi.fn().mockReturnValue(false),
       getWorkspaceContext: vi.fn().mockReturnValue({
         getDirectories: vi.fn().mockReturnValue([]),
@@ -185,7 +185,7 @@ describe('ChatRecordingService', () => {
           timestamp: '2024-01-01T10:00:00.000Z',
         },
         {
-          type: 'gemini',
+          type: 'm31a',
           content: 'I can help with that.',
           id: 'msg2',
           timestamp: '2024-01-01T10:01:00.000Z',
@@ -222,12 +222,12 @@ describe('ChatRecordingService', () => {
       chatRecordingService.recordMessage({
         type: 'user',
         content: 'Reply with exactly: alpha',
-        model: 'gemini-pro',
+        model: 'm31a-pro',
       });
       chatRecordingService.recordMessage({
-        type: 'gemini',
+        type: 'm31a',
         content: 'alpha',
-        model: 'gemini-pro',
+        model: 'm31a-pro',
       });
 
       const originalFilePath = chatRecordingService.getConversationFilePath()!;
@@ -515,7 +515,7 @@ describe('ChatRecordingService', () => {
         type: 'user',
         content: 'Hello',
         displayContent: 'User Hello',
-        model: 'gemini-pro',
+        model: 'm31a-pro',
       });
 
       const sessionFile = chatRecordingService.getConversationFilePath()!;
@@ -533,7 +533,7 @@ describe('ChatRecordingService', () => {
       chatRecordingService.recordMessage({
         type: 'user',
         content: 'World',
-        model: 'gemini-pro',
+        model: 'm31a-pro',
       });
 
       const sessionFile = chatRecordingService.getConversationFilePath()!;
@@ -566,9 +566,9 @@ describe('ChatRecordingService', () => {
 
     it('should update the last message with token info', async () => {
       chatRecordingService.recordMessage({
-        type: 'gemini',
+        type: 'm31a',
         content: 'Response',
-        model: 'gemini-pro',
+        model: 'm31a-pro',
       });
 
       chatRecordingService.recordMessageTokens({
@@ -583,7 +583,7 @@ describe('ChatRecordingService', () => {
         sessionFile,
       )) as ConversationRecord;
       const m31aMsg = conversation.messages[0] as MessageRecord & {
-        type: 'gemini';
+        type: 'm31a';
       };
       expect(m31aMsg.tokens).toEqual({
         input: 1,
@@ -597,9 +597,9 @@ describe('ChatRecordingService', () => {
 
     it('should queue token info if the last message already has tokens', async () => {
       chatRecordingService.recordMessage({
-        type: 'gemini',
+        type: 'm31a',
         content: 'Response',
-        model: 'gemini-pro',
+        model: 'm31a-pro',
       });
 
       chatRecordingService.recordMessageTokens({
@@ -627,13 +627,13 @@ describe('ChatRecordingService', () => {
       });
     });
 
-    it('should not write to disk when queuing tokens (no last gemini message)', async () => {
+    it('should not write to disk when queuing tokens (no last m31a message)', async () => {
       const appendFileSyncSpy = vi.mocked(fs.appendFileSync);
 
       // Clear spy call count after initialize writes the initial file
       appendFileSyncSpy.mockClear();
 
-      // No gemini message recorded yet, so tokens should only be queued
+      // No m31a message recorded yet, so tokens should only be queued
       chatRecordingService.recordMessageTokens({
         promptTokenCount: 5,
         candidatesTokenCount: 10,
@@ -657,9 +657,9 @@ describe('ChatRecordingService', () => {
 
     it('should not write to disk when queuing tokens (last message already has tokens)', async () => {
       chatRecordingService.recordMessage({
-        type: 'gemini',
+        type: 'm31a',
         content: 'Response',
-        model: 'gemini-pro',
+        model: 'm31a-pro',
       });
 
       // First recordMessageTokens updates the message and writes to disk
@@ -686,9 +686,9 @@ describe('ChatRecordingService', () => {
 
     it('should use in-memory cache and not re-read from disk on subsequent operations', async () => {
       chatRecordingService.recordMessage({
-        type: 'gemini',
+        type: 'm31a',
         content: 'Response',
-        model: 'gemini-pro',
+        model: 'm31a-pro',
       });
 
       const readFileSyncSpy = vi.mocked(fs.readFileSync);
@@ -703,9 +703,9 @@ describe('ChatRecordingService', () => {
       });
 
       chatRecordingService.recordMessage({
-        type: 'gemini',
+        type: 'm31a',
         content: 'Another response',
-        model: 'gemini-pro',
+        model: 'm31a-pro',
       });
 
       chatRecordingService.saveSummary('Test summary');
@@ -722,9 +722,9 @@ describe('ChatRecordingService', () => {
 
     it('should add new tool calls to the last message', async () => {
       chatRecordingService.recordMessage({
-        type: 'gemini',
+        type: 'm31a',
         content: '',
-        model: 'gemini-pro',
+        model: 'm31a-pro',
       });
 
       const toolCall: ToolCallRecord = {
@@ -734,14 +734,14 @@ describe('ChatRecordingService', () => {
         status: CoreToolCallStatus.AwaitingApproval,
         timestamp: new Date().toISOString(),
       };
-      chatRecordingService.recordToolCalls('gemini-pro', [toolCall]);
+      chatRecordingService.recordToolCalls('m31a-pro', [toolCall]);
 
       const sessionFile = chatRecordingService.getConversationFilePath()!;
       const conversation = (await loadConversationRecord(
         sessionFile,
       )) as ConversationRecord;
       const m31aMsg = conversation.messages[0] as MessageRecord & {
-        type: 'gemini';
+        type: 'm31a';
       };
       expect(m31aMsg.toolCalls).toHaveLength(1);
       expect(m31aMsg.toolCalls![0].name).toBe('testTool');
@@ -749,9 +749,9 @@ describe('ChatRecordingService', () => {
 
     it('should preserve dynamic description and NOT overwrite with generic one', async () => {
       chatRecordingService.recordMessage({
-        type: 'gemini',
+        type: 'm31a',
         content: '',
-        model: 'gemini-pro',
+        model: 'm31a-pro',
       });
 
       const dynamicDescription = 'DYNAMIC DESCRIPTION (e.g. Read file foo.txt)';
@@ -764,24 +764,24 @@ describe('ChatRecordingService', () => {
         description: dynamicDescription,
       };
 
-      chatRecordingService.recordToolCalls('gemini-pro', [toolCall]);
+      chatRecordingService.recordToolCalls('m31a-pro', [toolCall]);
 
       const sessionFile = chatRecordingService.getConversationFilePath()!;
       const conversation = (await loadConversationRecord(
         sessionFile,
       )) as ConversationRecord;
       const m31aMsg = conversation.messages[0] as MessageRecord & {
-        type: 'gemini';
+        type: 'm31a';
       };
 
       expect(m31aMsg.toolCalls![0].description).toBe(dynamicDescription);
     });
 
-    it('should create a new message if the last message is not from gemini', async () => {
+    it('should create a new message if the last message is not from m31a', async () => {
       chatRecordingService.recordMessage({
         type: 'user',
         content: 'call a tool',
-        model: 'gemini-pro',
+        model: 'm31a-pro',
       });
 
       const toolCall: ToolCallRecord = {
@@ -791,25 +791,25 @@ describe('ChatRecordingService', () => {
         status: CoreToolCallStatus.AwaitingApproval,
         timestamp: new Date().toISOString(),
       };
-      chatRecordingService.recordToolCalls('gemini-pro', [toolCall]);
+      chatRecordingService.recordToolCalls('m31a-pro', [toolCall]);
 
       const sessionFile = chatRecordingService.getConversationFilePath()!;
       const conversation = (await loadConversationRecord(
         sessionFile,
       )) as ConversationRecord;
       expect(conversation.messages).toHaveLength(2);
-      expect(conversation.messages[1].type).toBe('gemini');
+      expect(conversation.messages[1].type).toBe('m31a');
       expect(
-        (conversation.messages[1] as MessageRecord & { type: 'gemini' })
+        (conversation.messages[1] as MessageRecord & { type: 'm31a' })
           .toolCalls,
       ).toHaveLength(1);
     });
 
     it('should record agentId when provided', async () => {
       chatRecordingService.recordMessage({
-        type: 'gemini',
+        type: 'm31a',
         content: '',
-        model: 'gemini-pro',
+        model: 'm31a-pro',
       });
 
       const toolCall: ToolCallRecord = {
@@ -820,14 +820,14 @@ describe('ChatRecordingService', () => {
         timestamp: new Date().toISOString(),
         agentId: 'test-agent-id',
       };
-      chatRecordingService.recordToolCalls('gemini-pro', [toolCall]);
+      chatRecordingService.recordToolCalls('m31a-pro', [toolCall]);
 
       const sessionFile = chatRecordingService.getConversationFilePath()!;
       const conversation = (await loadConversationRecord(
         sessionFile,
       )) as ConversationRecord;
       const m31aMsg = conversation.messages[0] as MessageRecord & {
-        type: 'gemini';
+        type: 'm31a';
       };
       expect(m31aMsg.toolCalls).toHaveLength(1);
       expect(m31aMsg.toolCalls![0].agentId).toBe('test-agent-id');
@@ -1057,7 +1057,7 @@ describe('ChatRecordingService', () => {
       chatRecordingService.recordMessage({
         type: 'user',
         content: 'test',
-        model: 'gemini-pro',
+        model: 'm31a-pro',
       });
       const conversationFile = chatRecordingService.getConversationFilePath();
       expect(conversationFile).not.toBeNull();
@@ -1122,7 +1122,7 @@ describe('ChatRecordingService', () => {
       chatRecordingService.recordMessage({
         type: 'user',
         content: '/resume',
-        model: 'gemini-pro',
+        model: 'm31a-pro',
       });
       const conversationFile = chatRecordingService.getConversationFilePath();
       expect(conversationFile).not.toBeNull();
@@ -1137,7 +1137,7 @@ describe('ChatRecordingService', () => {
       chatRecordingService.recordMessage({
         type: 'user',
         content: 'Help me debug this test',
-        model: 'gemini-pro',
+        model: 'm31a-pro',
       });
       const conversationFile = chatRecordingService.getConversationFilePath();
       expect(conversationFile).not.toBeNull();
@@ -1399,7 +1399,7 @@ describe('ChatRecordingService', () => {
         model: 'm',
       });
       chatRecordingService.recordMessage({
-        type: 'gemini',
+        type: 'm31a',
         content: 'msg2',
         model: 'm',
       });
@@ -1474,7 +1474,7 @@ describe('ChatRecordingService', () => {
         chatRecordingService.recordMessage({
           type: 'user',
           content: 'Hello',
-          model: 'gemini-pro',
+          model: 'm31a-pro',
         }),
       ).not.toThrow();
 
@@ -1497,7 +1497,7 @@ describe('ChatRecordingService', () => {
       chatRecordingService.recordMessage({
         type: 'user',
         content: 'First message',
-        model: 'gemini-pro',
+        model: 'm31a-pro',
       });
 
       // Reset mock to track subsequent calls
@@ -1507,7 +1507,7 @@ describe('ChatRecordingService', () => {
       chatRecordingService.recordMessage({
         type: 'user',
         content: 'Second message',
-        model: 'gemini-pro',
+        model: 'm31a-pro',
       });
 
       chatRecordingService.recordThought({
@@ -1535,7 +1535,7 @@ describe('ChatRecordingService', () => {
       chatRecordingService.recordMessage({
         type: 'user',
         content: 'Hello',
-        model: 'gemini-pro',
+        model: 'm31a-pro',
       });
 
       // getConversation should return null when disabled
@@ -1558,7 +1558,7 @@ describe('ChatRecordingService', () => {
         chatRecordingService.recordMessage({
           type: 'user',
           content: 'Hello',
-          model: 'gemini-pro',
+          model: 'm31a-pro',
         }),
       ).toThrow('Permission denied');
 
@@ -1575,14 +1575,14 @@ describe('ChatRecordingService', () => {
     it('should update tool results from API history (masking sync)', async () => {
       // 1. Record an initial message and tool call
       const modelMsgId = chatRecordingService.recordMessage({
-        type: 'gemini',
+        type: 'm31a',
         content: 'I will list the files.',
-        model: 'gemini-pro',
+        model: 'm31a-pro',
       });
 
       const callId = 'tool-call-123';
       const originalResult = [{ text: 'a'.repeat(1000) }];
-      chatRecordingService.recordToolCalls('gemini-pro', [
+      chatRecordingService.recordToolCalls('m31a-pro', [
         {
           id: callId,
           name: 'list_files',
@@ -1633,7 +1633,7 @@ describe('ChatRecordingService', () => {
       )) as ConversationRecord;
 
       const m31aMsg = conversation.messages[0];
-      if (m31aMsg.type !== 'gemini') throw new Error('Expected gemini message');
+      if (m31aMsg.type !== 'm31a') throw new Error('Expected m31a message');
       expect(m31aMsg.toolCalls).toBeDefined();
       expect(m31aMsg.toolCalls![0].id).toBe(callId);
       // The implementation stringifies the response object
@@ -1650,9 +1650,9 @@ describe('ChatRecordingService', () => {
     it('should preserve multi-modal sibling parts during sync', async () => {
       await chatRecordingService.initialize();
       const modelMsgId = chatRecordingService.recordMessage({
-        type: 'gemini',
+        type: 'm31a',
         content: '',
-        model: 'gemini-pro',
+        model: 'm31a-pro',
       });
 
       const callId = 'multi-modal-call';
@@ -1667,7 +1667,7 @@ describe('ChatRecordingService', () => {
         { inlineData: { mimeType: 'image/png', data: 'base64...' } },
       ];
 
-      chatRecordingService.recordToolCalls('gemini-pro', [
+      chatRecordingService.recordToolCalls('m31a-pro', [
         {
           id: callId,
           name: 'read_file',
@@ -1710,7 +1710,7 @@ describe('ChatRecordingService', () => {
       )) as ConversationRecord;
 
       const lastMsg = conversation.messages[0] as MessageRecord & {
-        type: 'gemini';
+        type: 'm31a';
       };
       const result = lastMsg.toolCalls![0].result as Part[];
       expect(result).toHaveLength(2);
@@ -1724,14 +1724,14 @@ describe('ChatRecordingService', () => {
     it('should handle parts appearing BEFORE the functionResponse in a content block', async () => {
       await chatRecordingService.initialize();
       const modelMsgId = chatRecordingService.recordMessage({
-        type: 'gemini',
+        type: 'm31a',
         content: '',
-        model: 'gemini-pro',
+        model: 'm31a-pro',
       });
 
       const callId = 'prefix-part-call';
 
-      chatRecordingService.recordToolCalls('gemini-pro', [
+      chatRecordingService.recordToolCalls('m31a-pro', [
         {
           id: callId,
           name: 'read_file',
@@ -1773,7 +1773,7 @@ describe('ChatRecordingService', () => {
       )) as ConversationRecord;
 
       const lastMsg = conversation.messages[0] as MessageRecord & {
-        type: 'gemini';
+        type: 'm31a';
       };
       const result = lastMsg.toolCalls![0].result as Part[];
       expect(result).toHaveLength(2);
@@ -1783,9 +1783,9 @@ describe('ChatRecordingService', () => {
 
     it('should not write to disk when no tool calls match', async () => {
       chatRecordingService.recordMessage({
-        type: 'gemini',
+        type: 'm31a',
         content: 'Response with no tool calls',
-        model: 'gemini-pro',
+        model: 'm31a-pro',
       });
 
       const appendFileSyncSpy = vi.mocked(fs.appendFileSync);
@@ -1829,7 +1829,7 @@ describe('ChatRecordingService', () => {
       chatRecordingService.recordMessage({
         type: 'user',
         content: 'Hello after dir cleanup',
-        model: 'gemini-pro',
+        model: 'm31a-pro',
       });
 
       // mkdirSync should be called with the parent directory and recursive option
@@ -1863,7 +1863,7 @@ describe('ChatRecordingService', () => {
       // Explicit ID registration (e.g. from context processor)
       const customId = 'stable-hash-123';
       const id2 = chatRecordingService.recordSyntheticMessage(
-        'gemini',
+        'm31a',
         parts,
         customId,
       );
@@ -1876,7 +1876,7 @@ describe('ChatRecordingService', () => {
       expect(record!.messages[0].id).toBe(id1);
       expect(record!.messages[0].type).toBe('user');
       expect(record!.messages[1].id).toBe(customId);
-      expect(record!.messages[1].type).toBe('gemini');
+      expect(record!.messages[1].type).toBe('m31a');
     });
 
     it('should synchronize history turns and maintain their durable identity', async () => {
@@ -1922,16 +1922,16 @@ describe('ChatRecordingService', () => {
       const userMsgId = chatRecordingService.recordMessage({
         type: 'user',
         content: 'Run tool',
-        model: 'gemini-pro',
+        model: 'm31a-pro',
       });
       const modelMsgId = chatRecordingService.recordMessage({
-        type: 'gemini',
+        type: 'm31a',
         content: 'Running tool...',
-        model: 'gemini-pro',
+        model: 'm31a-pro',
       });
 
       const callId = 'tool-call-delta-1';
-      chatRecordingService.recordToolCalls('gemini-pro', [
+      chatRecordingService.recordToolCalls('m31a-pro', [
         {
           id: callId,
           name: 'read_file',
@@ -1999,8 +1999,8 @@ describe('ChatRecordingService', () => {
       const loaded = await loadConversationRecord(sessionFile);
       expect(loaded).not.toBeNull();
       const loadedM31a = loaded!.messages.find((m) => m.id === modelMsgId);
-      expect(loadedM31a?.type).toBe('gemini');
-      if (loadedM31a?.type === 'gemini') {
+      expect(loadedM31a?.type).toBe('m31a');
+      if (loadedM31a?.type === 'm31a') {
         expect(loadedM31a.toolCalls?.[0].result).toEqual([
           {
             functionResponse: {
@@ -2026,15 +2026,15 @@ describe('ChatRecordingService', () => {
         const userId = chatRecordingService.recordMessage({
           type: 'user',
           content: `User prompt ${i}`,
-          model: 'gemini-pro',
+          model: 'm31a-pro',
         });
         if (i === 0) {
           firstTurnUserMsgId = userId;
         }
         const modelId = chatRecordingService.recordMessage({
-          type: 'gemini',
+          type: 'm31a',
           content: `Model response ${i}`,
-          model: 'gemini-pro',
+          model: 'm31a-pro',
         });
         const callId = `call-${i}`;
         const toolResultParts: Part[] = [
@@ -2046,7 +2046,7 @@ describe('ChatRecordingService', () => {
             },
           },
         ];
-        chatRecordingService.recordToolCalls('gemini-pro', [
+        chatRecordingService.recordToolCalls('m31a-pro', [
           {
             id: callId,
             name: 'read_file',
@@ -2112,19 +2112,19 @@ describe('ChatRecordingService', () => {
         const userId = chatRecordingService.recordMessage({
           type: 'user',
           content: userParts,
-          model: 'gemini-pro',
+          model: 'm31a-pro',
         });
 
         const modelParts: Part[] = [{ text: `Model turn ${i}` }];
         const modelId = chatRecordingService.recordMessage({
-          type: 'gemini',
+          type: 'm31a',
           content: modelParts,
-          model: 'gemini-pro',
+          model: 'm31a-pro',
         });
 
         if (i === 0) {
           firstModelMsgId = modelId;
-          chatRecordingService.recordToolCalls('gemini-pro', [
+          chatRecordingService.recordToolCalls('m31a-pro', [
             {
               id: firstCallId,
               name: 'run_shell_command',
@@ -2176,8 +2176,8 @@ describe('ChatRecordingService', () => {
       const firstModelMsg = loaded!.messages.find(
         (m) => m.id === firstModelMsgId,
       );
-      expect(firstModelMsg?.type).toBe('gemini');
-      if (firstModelMsg?.type === 'gemini') {
+      expect(firstModelMsg?.type).toBe('m31a');
+      if (firstModelMsg?.type === 'm31a') {
         expect(firstModelMsg.toolCalls?.[0].result).toEqual(maskedParts);
       }
 
@@ -2227,7 +2227,7 @@ describe('ChatRecordingService', () => {
               },
               {
                 id: 'm2',
-                type: 'gemini',
+                type: 'm31a',
                 timestamp: '2026-01-01T00:02:00.000Z',
                 content: 'Initial model response',
                 toolCalls: [
@@ -2275,7 +2275,7 @@ describe('ChatRecordingService', () => {
       expect(fullLoaded!.messages[1].content).toEqual([
         { text: 'Updated model response' },
       ]);
-      if (fullLoaded!.messages[1].type === 'gemini') {
+      if (fullLoaded!.messages[1].type === 'm31a') {
         expect(fullLoaded!.messages[1].toolCalls?.[0].result).toEqual([
           { text: 'masked-output' },
         ]);
@@ -2301,9 +2301,9 @@ describe('ChatRecordingService', () => {
         const isUser = i % 2 === 0;
         const text = `Message ${i}`;
         const id = chatRecordingService.recordMessage({
-          type: isUser ? 'user' : 'gemini',
+          type: isUser ? 'user' : 'm31a',
           content: text,
-          model: 'gemini-pro',
+          model: 'm31a-pro',
         });
         history.push({
           id,
@@ -2341,7 +2341,7 @@ describe('ChatRecordingService', () => {
       const msgId = chatRecordingService.recordMessage({
         type: 'user',
         content: parts,
-        model: 'gemini-pro',
+        model: 'm31a-pro',
       });
 
       const history: HistoryTurn[] = [
@@ -2394,7 +2394,7 @@ describe('ChatRecordingService', () => {
       const msgId = chatRecordingService.recordMessage({
         type: 'user',
         content: parts,
-        model: 'gemini-pro',
+        model: 'm31a-pro',
       });
 
       const history: HistoryTurn[] = [
@@ -2421,9 +2421,9 @@ describe('ChatRecordingService', () => {
         const isUser = i % 2 === 0;
         const text = `Turn ${i}`;
         const id = chatRecordingService.recordMessage({
-          type: isUser ? 'user' : 'gemini',
+          type: isUser ? 'user' : 'm31a',
           content: text,
-          model: 'gemini-pro',
+          model: 'm31a-pro',
         });
         history.push({
           id,
@@ -2458,9 +2458,9 @@ describe('ChatRecordingService', () => {
         const isUser = i % 2 === 0;
         const text = `Post-compression ${i}`;
         const id = chatRecordingService.recordMessage({
-          type: isUser ? 'user' : 'gemini',
+          type: isUser ? 'user' : 'm31a',
           content: text,
-          model: 'gemini-pro',
+          model: 'm31a-pro',
         });
         expandedHistory.push({
           id,
@@ -2488,16 +2488,16 @@ describe('ChatRecordingService', () => {
       chatRecordingService.recordMessage({
         type: 'user',
         content: 'Run work.sh',
-        model: 'gemini-pro',
+        model: 'm31a-pro',
       });
 
       chatRecordingService.recordMessage({
-        type: 'gemini',
+        type: 'm31a',
         content: 'Running bash work.sh',
-        model: 'gemini-pro',
+        model: 'm31a-pro',
       });
 
-      chatRecordingService.recordToolCalls('gemini-pro', [
+      chatRecordingService.recordToolCalls('m31a-pro', [
         {
           id: 'call-1',
           name: 'run_shell_command',
@@ -2512,11 +2512,11 @@ describe('ChatRecordingService', () => {
       chatRecordingService.recordMessage({
         type: 'info',
         content: 'Cancelling...',
-        model: 'gemini-pro',
+        model: 'm31a-pro',
       });
 
       // Now update the tool call to Cancelled
-      chatRecordingService.recordToolCalls('gemini-pro', [
+      chatRecordingService.recordToolCalls('m31a-pro', [
         {
           id: 'call-1',
           name: 'run_shell_command',
@@ -2537,10 +2537,10 @@ describe('ChatRecordingService', () => {
 
       const sessionFile = chatRecordingService.getConversationFilePath()!;
       const loaded = await loadConversationRecord(sessionFile);
-      const m31aMessages = loaded!.messages.filter((m) => m.type === 'gemini');
+      const m31aMessages = loaded!.messages.filter((m) => m.type === 'm31a');
       expect(m31aMessages).toHaveLength(1);
       expect(
-        m31aMessages[0].type === 'gemini' && m31aMessages[0].toolCalls,
+        m31aMessages[0].type === 'm31a' && m31aMessages[0].toolCalls,
       ).toEqual([
         expect.objectContaining({
           id: 'call-1',

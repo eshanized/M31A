@@ -12,7 +12,7 @@ describe('ModelConfigService', () => {
       aliases: {
         classifier: {
           modelConfig: {
-            model: 'gemini-1.5-flash-latest',
+            model: 'm31a-1.5-flash-latest',
             generateContentConfig: {
               temperature: 0,
               topP: 0.9,
@@ -25,7 +25,7 @@ describe('ModelConfigService', () => {
     const service = new ModelConfigService(config);
     const resolved = service.getResolvedConfig({ model: 'classifier' });
 
-    expect(resolved.model).toBe('gemini-1.5-flash-latest');
+    expect(resolved.model).toBe('m31a-1.5-flash-latest');
     expect(resolved.generateContentConfig).toEqual({
       temperature: 0,
       topP: 0.9,
@@ -37,7 +37,7 @@ describe('ModelConfigService', () => {
       aliases: {
         classifier: {
           modelConfig: {
-            model: 'gemini-1.5-flash-latest',
+            model: 'm31a-1.5-flash-latest',
             generateContentConfig: {
               temperature: 0,
               topP: 0.9,
@@ -60,7 +60,7 @@ describe('ModelConfigService', () => {
     const service = new ModelConfigService(config);
     const resolved = service.getResolvedConfig({ model: 'classifier' });
 
-    expect(resolved.model).toBe('gemini-1.5-flash-latest');
+    expect(resolved.model).toBe('m31a-1.5-flash-latest');
     expect(resolved.generateContentConfig).toEqual({
       temperature: 0.5,
       topP: 0.9,
@@ -73,22 +73,22 @@ describe('ModelConfigService', () => {
       aliases: {},
       overrides: [
         {
-          match: { model: 'gemini-pro' },
+          match: { model: 'm31a-pro' },
           modelConfig: { generateContentConfig: { temperature: 0.5 } },
         },
         {
-          match: { model: 'gemini-pro', overrideScope: 'my-agent' },
+          match: { model: 'm31a-pro', overrideScope: 'my-agent' },
           modelConfig: { generateContentConfig: { temperature: 0.1 } },
         },
       ],
     };
     const service = new ModelConfigService(config);
     const resolved = service.getResolvedConfig({
-      model: 'gemini-pro',
+      model: 'm31a-pro',
       overrideScope: 'my-agent',
     });
 
-    expect(resolved.model).toBe('gemini-pro');
+    expect(resolved.model).toBe('m31a-pro');
     expect(resolved.generateContentConfig).toEqual({ temperature: 0.1 });
   });
 
@@ -97,21 +97,21 @@ describe('ModelConfigService', () => {
       aliases: {},
       overrides: [
         {
-          match: { model: 'gemini-pro' },
+          match: { model: 'm31a-pro' },
           modelConfig: {
             generateContentConfig: { temperature: 0.5, topP: 0.8 },
           },
         },
         {
-          match: { model: 'gemini-pro' },
+          match: { model: 'm31a-pro' },
           modelConfig: { generateContentConfig: { temperature: 0.1 } },
         },
       ],
     };
     const service = new ModelConfigService(config);
-    const resolved = service.getResolvedConfig({ model: 'gemini-pro' });
+    const resolved = service.getResolvedConfig({ model: 'm31a-pro' });
 
-    expect(resolved.model).toBe('gemini-pro');
+    expect(resolved.model).toBe('m31a-pro');
     expect(resolved.generateContentConfig).toEqual({
       temperature: 0.1,
       topP: 0.8,
@@ -123,7 +123,7 @@ describe('ModelConfigService', () => {
       aliases: {
         'thinking-alias': {
           modelConfig: {
-            model: 'gemini-pro',
+            model: 'm31a-pro',
             generateContentConfig: {
               candidateCount: 500,
             },
@@ -143,7 +143,7 @@ describe('ModelConfigService', () => {
       aliases: {
         'thinking-alias': {
           modelConfig: {
-            model: 'gemini-pro',
+            model: 'm31a-pro',
             generateContentConfig: {
               candidateCount: 500,
             },
@@ -174,7 +174,7 @@ describe('ModelConfigService', () => {
       aliases: {
         'test-alias': {
           modelConfig: {
-            model: 'gemini-test-model',
+            model: 'm31a-test-model',
             generateContentConfig: {
               topP: 0.9,
               topK: 50,
@@ -184,7 +184,7 @@ describe('ModelConfigService', () => {
       },
       overrides: [
         {
-          match: { model: 'gemini-test-model' },
+          match: { model: 'm31a-test-model' },
           modelConfig: {
             generateContentConfig: {
               topK: 40,
@@ -201,7 +201,7 @@ describe('ModelConfigService', () => {
           },
         },
         {
-          match: { model: 'gemini-test-model', overrideScope: 'test-agent' },
+          match: { model: 'm31a-test-model', overrideScope: 'test-agent' },
           modelConfig: {
             generateContentConfig: {
               temperature: 0.2,
@@ -217,7 +217,7 @@ describe('ModelConfigService', () => {
       overrideScope: 'test-agent',
     });
 
-    expect(resolved.model).toBe('gemini-test-model');
+    expect(resolved.model).toBe('m31a-test-model');
     expect(resolved.generateContentConfig).toEqual({
       // From global, overridden by most specific override
       temperature: 0.2,
@@ -247,11 +247,11 @@ describe('ModelConfigService', () => {
 
     const service = new ModelConfigService(config);
     const resolved = service.getResolvedConfig({
-      model: 'gemini-pro',
+      model: 'm31a-pro',
       overrideScope: undefined, // Explicitly undefined
     });
 
-    expect(resolved.model).toBe('gemini-pro');
+    expect(resolved.model).toBe('m31a-pro');
     expect(resolved.generateContentConfig).toEqual({
       temperature: 0.1,
     });
@@ -263,7 +263,7 @@ describe('ModelConfigService', () => {
         aliases: {
           base: {
             modelConfig: {
-              model: 'gemini-1.5-pro-latest',
+              model: 'm31a-1.5-pro-latest',
               generateContentConfig: {
                 temperature: 0.7,
                 topP: 0.9,
@@ -273,7 +273,7 @@ describe('ModelConfigService', () => {
           'flash-variant': {
             extends: 'base',
             modelConfig: {
-              model: 'gemini-1.5-flash-latest',
+              model: 'm31a-1.5-flash-latest',
             },
           },
         },
@@ -281,7 +281,7 @@ describe('ModelConfigService', () => {
       const service = new ModelConfigService(config);
       const resolved = service.getResolvedConfig({ model: 'flash-variant' });
 
-      expect(resolved.model).toBe('gemini-1.5-flash-latest');
+      expect(resolved.model).toBe('m31a-1.5-flash-latest');
       expect(resolved.generateContentConfig).toEqual({
         temperature: 0.7,
         topP: 0.9,
@@ -293,7 +293,7 @@ describe('ModelConfigService', () => {
         aliases: {
           base: {
             modelConfig: {
-              model: 'gemini-1.5-pro-latest',
+              model: 'm31a-1.5-pro-latest',
               generateContentConfig: {
                 temperature: 0.7,
                 topP: 0.9,
@@ -303,7 +303,7 @@ describe('ModelConfigService', () => {
           'flash-variant': {
             extends: 'base',
             modelConfig: {
-              model: 'gemini-1.5-flash-latest',
+              model: 'm31a-1.5-flash-latest',
               generateContentConfig: {
                 temperature: 0.2,
               },
@@ -314,7 +314,7 @@ describe('ModelConfigService', () => {
       const service = new ModelConfigService(config);
       const resolved = service.getResolvedConfig({ model: 'flash-variant' });
 
-      expect(resolved.model).toBe('gemini-1.5-flash-latest');
+      expect(resolved.model).toBe('m31a-1.5-flash-latest');
       expect(resolved.generateContentConfig).toEqual({
         temperature: 0.2,
         topP: 0.9,
@@ -326,7 +326,7 @@ describe('ModelConfigService', () => {
         aliases: {
           base: {
             modelConfig: {
-              model: 'gemini-1.5-pro-latest',
+              model: 'm31a-1.5-pro-latest',
               generateContentConfig: {
                 temperature: 0.7,
                 topP: 0.9,
@@ -336,7 +336,7 @@ describe('ModelConfigService', () => {
           'base-flash': {
             extends: 'base',
             modelConfig: {
-              model: 'gemini-1.5-flash-latest',
+              model: 'm31a-1.5-flash-latest',
             },
           },
           'classifier-flash': {
@@ -354,7 +354,7 @@ describe('ModelConfigService', () => {
         model: 'classifier-flash',
       });
 
-      expect(resolved.model).toBe('gemini-1.5-flash-latest');
+      expect(resolved.model).toBe('m31a-1.5-flash-latest');
       expect(resolved.generateContentConfig).toEqual({
         temperature: 0,
         topP: 0.9,
@@ -388,7 +388,7 @@ describe('ModelConfigService', () => {
             'concrete-child': {
               extends: 'abstract-base',
               modelConfig: {
-                model: 'gemini-1.5-pro-latest',
+                model: 'm31a-1.5-pro-latest',
                 generateContentConfig: {
                   topP: 0.9,
                 },
@@ -399,7 +399,7 @@ describe('ModelConfigService', () => {
         const service = new ModelConfigService(config);
         const resolved = service.getResolvedConfig({ model: 'concrete-child' });
 
-        expect(resolved.model).toBe('gemini-1.5-pro-latest');
+        expect(resolved.model).toBe('m31a-1.5-pro-latest');
         expect(resolved.generateContentConfig).toEqual({
           temperature: 0.1,
           topP: 0.9,
@@ -439,7 +439,7 @@ describe('ModelConfigService', () => {
             {
               match: { model: 'abstract-base' },
               modelConfig: {
-                model: 'gemini-1.5-flash-latest',
+                model: 'm31a-1.5-flash-latest',
               },
             },
           ],
@@ -447,7 +447,7 @@ describe('ModelConfigService', () => {
         const service = new ModelConfigService(config);
         const resolved = service.getResolvedConfig({ model: 'abstract-base' });
 
-        expect(resolved.model).toBe('gemini-1.5-flash-latest');
+        expect(resolved.model).toBe('m31a-1.5-flash-latest');
         expect(resolved.generateContentConfig).toEqual({
           temperature: 0.1,
         });
@@ -474,7 +474,7 @@ describe('ModelConfigService', () => {
       for (let i = 0; i < 101; i++) {
         aliases[`alias-${i}`] = {
           extends: i === 100 ? undefined : `alias-${i + 1}`,
-          modelConfig: i === 100 ? { model: 'gemini-pro' } : {},
+          modelConfig: i === 100 ? { model: 'm31a-pro' } : {},
         };
       }
       const config: ModelConfigServiceConfig = { aliases };
@@ -491,7 +491,7 @@ describe('ModelConfigService', () => {
         aliases: {
           'base-safe': {
             modelConfig: {
-              model: 'gemini-pro',
+              model: 'm31a-pro',
               generateContentConfig: {
                 safetySettings: {
                   HARM_CATEGORY_HARASSMENT: 'BLOCK_ONLY_HIGH',
@@ -520,7 +520,7 @@ describe('ModelConfigService', () => {
       const service = new ModelConfigService(config);
       const resolved = service.getResolvedConfig({ model: 'base-safe' });
 
-      expect(resolved.model).toBe('gemini-pro');
+      expect(resolved.model).toBe('m31a-pro');
       expect(resolved.generateContentConfig.safetySettings).toEqual({
         // From alias
         HARM_CATEGORY_HARASSMENT: 'BLOCK_ONLY_HIGH',
@@ -536,7 +536,7 @@ describe('ModelConfigService', () => {
         aliases: {
           base: {
             modelConfig: {
-              model: 'gemini-pro',
+              model: 'm31a-pro',
               generateContentConfig: {
                 stopSequences: ['foo'],
               },
@@ -557,7 +557,7 @@ describe('ModelConfigService', () => {
       const service = new ModelConfigService(config);
       const resolved = service.getResolvedConfig({ model: 'base' });
 
-      expect(resolved.model).toBe('gemini-pro');
+      expect(resolved.model).toBe('m31a-pro');
       expect(resolved.generateContentConfig.stopSequences).toEqual([
         'overrideFoo',
       ]);
@@ -574,7 +574,7 @@ describe('ModelConfigService', () => {
 
       service.registerRuntimeModelConfig('runtime-alias', {
         modelConfig: {
-          model: 'gemini-runtime-model',
+          model: 'm31a-runtime-model',
           generateContentConfig: {
             temperature: 0.123,
           },
@@ -583,7 +583,7 @@ describe('ModelConfigService', () => {
 
       const resolved = service.getResolvedConfig({ model: 'runtime-alias' });
 
-      expect(resolved.model).toBe('gemini-runtime-model');
+      expect(resolved.model).toBe('m31a-runtime-model');
       expect(resolved.generateContentConfig).toEqual({
         temperature: 0.123,
       });
@@ -599,7 +599,7 @@ describe('ModelConfigService', () => {
       const service = new ModelConfigService(config);
 
       service.registerRuntimeModelOverride({
-        match: { model: 'gemini-pro' },
+        match: { model: 'm31a-pro' },
         modelConfig: {
           generateContentConfig: {
             temperature: 0.99,
@@ -607,9 +607,9 @@ describe('ModelConfigService', () => {
         },
       });
 
-      const resolved = service.getResolvedConfig({ model: 'gemini-pro' });
+      const resolved = service.getResolvedConfig({ model: 'm31a-pro' });
 
-      expect(resolved.model).toBe('gemini-pro');
+      expect(resolved.model).toBe('m31a-pro');
       expect(resolved.generateContentConfig.temperature).toBe(0.99);
     });
 
@@ -618,7 +618,7 @@ describe('ModelConfigService', () => {
         aliases: {},
         overrides: [
           {
-            match: { model: 'gemini-pro' },
+            match: { model: 'm31a-pro' },
             modelConfig: { generateContentConfig: { temperature: 0.1 } },
           },
         ],
@@ -626,11 +626,11 @@ describe('ModelConfigService', () => {
       const service = new ModelConfigService(config);
 
       service.registerRuntimeModelOverride({
-        match: { model: 'gemini-pro' },
+        match: { model: 'm31a-pro' },
         modelConfig: { generateContentConfig: { temperature: 0.9 } },
       });
 
-      const resolved = service.getResolvedConfig({ model: 'gemini-pro' });
+      const resolved = service.getResolvedConfig({ model: 'm31a-pro' });
 
       // Runtime overrides are appended after overrides/customOverrides, so they should win.
       expect(resolved.generateContentConfig.temperature).toBe(0.9);
@@ -645,18 +645,18 @@ describe('ModelConfigService', () => {
 
       // Register a more specific runtime override
       service.registerRuntimeModelOverride({
-        match: { model: 'gemini-pro', overrideScope: 'my-agent' },
+        match: { model: 'm31a-pro', overrideScope: 'my-agent' },
         modelConfig: { generateContentConfig: { temperature: 0.1 } },
       });
 
       // Register a less specific runtime override later
       service.registerRuntimeModelOverride({
-        match: { model: 'gemini-pro' },
+        match: { model: 'm31a-pro' },
         modelConfig: { generateContentConfig: { temperature: 0.9 } },
       });
 
       const resolved = service.getResolvedConfig({
-        model: 'gemini-pro',
+        model: 'm31a-pro',
         overrideScope: 'my-agent',
       });
 
@@ -672,19 +672,19 @@ describe('ModelConfigService', () => {
       const service = new ModelConfigService(config);
 
       service.registerRuntimeModelOverride({
-        match: { model: 'gemini-pro' },
+        match: { model: 'm31a-pro' },
         modelConfig: { generateContentConfig: { temperature: 0.99 } },
       });
 
       expect(
-        service.getResolvedConfig({ model: 'gemini-pro' }).generateContentConfig
+        service.getResolvedConfig({ model: 'm31a-pro' }).generateContentConfig
           .temperature,
       ).toBe(0.99);
 
       service.clearRuntimeOverrides();
 
       expect(
-        service.getResolvedConfig({ model: 'gemini-pro' }).generateContentConfig
+        service.getResolvedConfig({ model: 'm31a-pro' }).generateContentConfig
           .temperature,
       ).toBeUndefined();
     });
@@ -697,7 +697,7 @@ describe('ModelConfigService', () => {
         customAliases: {
           'my-custom-alias': {
             modelConfig: {
-              model: 'gemini-custom',
+              model: 'm31a-custom',
               generateContentConfig: {
                 temperature: 0.9,
               },
@@ -709,7 +709,7 @@ describe('ModelConfigService', () => {
       const service = new ModelConfigService(config);
       const resolved = service.getResolvedConfig({ model: 'my-custom-alias' });
 
-      expect(resolved.model).toBe('gemini-custom');
+      expect(resolved.model).toBe('m31a-custom');
       expect(resolved.generateContentConfig).toEqual({
         temperature: 0.9,
       });
@@ -720,7 +720,7 @@ describe('ModelConfigService', () => {
         aliases: {
           'standard-alias': {
             modelConfig: {
-              model: 'gemini-standard',
+              model: 'm31a-standard',
               generateContentConfig: {
                 temperature: 0.5,
               },
@@ -730,7 +730,7 @@ describe('ModelConfigService', () => {
         customAliases: {
           'standard-alias': {
             modelConfig: {
-              model: 'gemini-custom-override',
+              model: 'm31a-custom-override',
               generateContentConfig: {
                 temperature: 0.1,
               },
@@ -742,7 +742,7 @@ describe('ModelConfigService', () => {
       const service = new ModelConfigService(config);
       const resolved = service.getResolvedConfig({ model: 'standard-alias' });
 
-      expect(resolved.model).toBe('gemini-custom-override');
+      expect(resolved.model).toBe('m31a-custom-override');
       expect(resolved.generateContentConfig).toEqual({
         temperature: 0.1,
       });
@@ -882,7 +882,7 @@ describe('ModelConfigService', () => {
         aliases: {
           'test-alias': {
             modelConfig: {
-              model: 'gemini-test',
+              model: 'm31a-test',
               generateContentConfig: { temperature: 0.5 },
             },
           },
@@ -914,7 +914,7 @@ describe('ModelConfigService', () => {
         aliases: {
           'test-model': {
             modelConfig: {
-              model: 'gemini-test',
+              model: 'm31a-test',
               generateContentConfig: {
                 temperature: 0.5,
               },
@@ -951,7 +951,7 @@ describe('ModelConfigService', () => {
         aliases: {
           'test-model': {
             modelConfig: {
-              model: 'gemini-test',
+              model: 'm31a-test',
               generateContentConfig: {
                 temperature: 0.5,
               },
@@ -998,7 +998,7 @@ describe('ModelConfigService', () => {
         aliases: {
           'base-alias': {
             modelConfig: {
-              model: 'gemini-test',
+              model: 'm31a-test',
               generateContentConfig: {
                 temperature: 0.5,
               },
@@ -1041,15 +1041,15 @@ describe('ModelConfigService', () => {
 
   // Resolves a model ID to a concrete model ID based on the provided context.
   describe('resolveModelId', () => {
-    it('should resolve based on useGemini3_5Flash condition', () => {
+    it('should resolve based on useM31a3_5Flash condition', () => {
       const config: ModelConfigServiceConfig = {
         modelIdResolutions: {
           flash: {
-            default: 'gemini-2.0-flash',
+            default: 'm31a-2.0-flash',
             contexts: [
               {
-                condition: { useGemini3_5Flash: true },
-                target: 'gemini-3.5-flash',
+                condition: { useM31a3_5Flash: true },
+                target: 'm31a-3.5-flash',
               },
             ],
           },
@@ -1057,31 +1057,31 @@ describe('ModelConfigService', () => {
       };
       const service = new ModelConfigService(config);
 
-      expect(service.resolveModelId('flash', { useGemini3_5Flash: true })).toBe(
-        'gemini-3.5-flash',
+      expect(service.resolveModelId('flash', { useM31a3_5Flash: true })).toBe(
+        'm31a-3.5-flash',
       );
-      expect(
-        service.resolveModelId('flash', { useGemini3_5Flash: false }),
-      ).toBe('gemini-2.0-flash');
-      expect(service.resolveModelId('flash', {})).toBe('gemini-2.0-flash');
+      expect(service.resolveModelId('flash', { useM31a3_5Flash: false })).toBe(
+        'm31a-2.0-flash',
+      );
+      expect(service.resolveModelId('flash', {})).toBe('m31a-2.0-flash');
     });
 
-    it('should resolve based on complex conditions including useGemini3_5Flash', () => {
+    it('should resolve based on complex conditions including useM31a3_5Flash', () => {
       const config: ModelConfigServiceConfig = {
         modelIdResolutions: {
-          'gemini-flash': {
+          'm31a-flash': {
             default: 'nvidia/nemotron-3-ultra-550b-a55b',
             contexts: [
               {
                 condition: {
-                  useGemini3_5Flash: false,
+                  useM31a3_5Flash: false,
                   hasAccessToPreview: false,
                 },
-                target: 'gemini-2.5-flash',
+                target: 'm31a-2.5-flash',
               },
               {
-                condition: { useGemini3_5Flash: true },
-                target: 'gemini-3.5-flash',
+                condition: { useM31a3_5Flash: true },
+                target: 'm31a-3.5-flash',
               },
             ],
           },
@@ -1091,24 +1091,24 @@ describe('ModelConfigService', () => {
 
       // Case 1: GA Access granted
       expect(
-        service.resolveModelId('gemini-flash', { useGemini3_5Flash: true }),
-      ).toBe('gemini-3.5-flash');
+        service.resolveModelId('m31a-flash', { useM31a3_5Flash: true }),
+      ).toBe('m31a-3.5-flash');
 
       // Case 2: GA Access denied, but has preview access
       expect(
-        service.resolveModelId('gemini-flash', {
-          useGemini3_5Flash: false,
+        service.resolveModelId('m31a-flash', {
+          useM31a3_5Flash: false,
           hasAccessToPreview: true,
         }),
       ).toBe('nvidia/nemotron-3-ultra-550b-a55b');
 
       // Case 3: GA Access denied AND no preview access
       expect(
-        service.resolveModelId('gemini-flash', {
-          useGemini3_5Flash: false,
+        service.resolveModelId('m31a-flash', {
+          useM31a3_5Flash: false,
           hasAccessToPreview: false,
         }),
-      ).toBe('gemini-2.5-flash');
+      ).toBe('m31a-2.5-flash');
     });
 
     it('should resolve aliases to DEFAULT_M31A_MODEL in DEFAULT_MODEL_CONFIGS', () => {
@@ -1147,8 +1147,8 @@ describe('ModelConfigService', () => {
     it('should filter out Pro models when hasAccessToProModel is false', () => {
       const config: ModelConfigServiceConfig = {
         modelDefinitions: {
-          'gemini-3-pro': { isVisible: true, tier: 'pro' },
-          'gemini-3-flash': { isVisible: true, tier: 'flash' },
+          'm31a-3-pro': { isVisible: true, tier: 'pro' },
+          'm31a-3-flash': { isVisible: true, tier: 'flash' },
         },
       };
       const service = new ModelConfigService(config);
@@ -1156,14 +1156,14 @@ describe('ModelConfigService', () => {
         hasAccessToProModel: false,
       });
 
-      expect(options.map((o) => o.modelId)).not.toContain('gemini-3-pro');
-      expect(options.map((o) => o.modelId)).toContain('gemini-3-flash');
+      expect(options.map((o) => o.modelId)).not.toContain('m31a-3-pro');
+      expect(options.map((o) => o.modelId)).toContain('m31a-3-flash');
     });
 
     it('should include Pro models when hasAccessToProModel is true or undefined', () => {
       const config: ModelConfigServiceConfig = {
         modelDefinitions: {
-          'gemini-3-pro': { isVisible: true, tier: 'pro' },
+          'm31a-3-pro': { isVisible: true, tier: 'pro' },
         },
       };
       const service = new ModelConfigService(config);
@@ -1171,11 +1171,11 @@ describe('ModelConfigService', () => {
       const optionsWithTrue = service.getAvailableModelOptions({
         hasAccessToProModel: true,
       });
-      expect(optionsWithTrue.map((o) => o.modelId)).toContain('gemini-3-pro');
+      expect(optionsWithTrue.map((o) => o.modelId)).toContain('m31a-3-pro');
 
       const optionsWithUndefined = service.getAvailableModelOptions({});
       expect(optionsWithUndefined.map((o) => o.modelId)).toContain(
-        'gemini-3-pro',
+        'm31a-3-pro',
       );
     });
   });

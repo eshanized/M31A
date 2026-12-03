@@ -23,12 +23,12 @@ describe('Issue #29805: Quota-exhausted 429 retried for hours', () => {
           'You have exhausted your capacity on this model. Your quota will reset after 16h03m18s.',
         details: [
           {
-            '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+            '@type': 'ErrorInfo',
             reason: 'QUOTA_EXHAUSTED',
-            domain: 'cloudcode-pa.googleapis.com',
+            domain: 'api.example.com',
           },
           {
-            '@type': 'type.googleapis.com/google.rpc.RetryInfo',
+            '@type': 'RetryInfo',
             retryDelay: '57798s',
           },
         ],
@@ -75,12 +75,12 @@ describe('Issue #29805: Quota-exhausted 429 retried for hours', () => {
           'You have exhausted your capacity on this model. Your quota will reset after 16h03m18s.',
         details: [
           {
-            '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+            '@type': 'ErrorInfo',
             reason: 'QUOTA_EXHAUSTED',
-            domain: 'cloudcode-pa.googleapis.com',
+            domain: 'api.example.com',
           },
           {
-            '@type': 'type.googleapis.com/google.rpc.RetryInfo',
+            '@type': 'RetryInfo',
             retryDelay: '57798s',
           },
         ],
@@ -173,11 +173,11 @@ describe('Issue #29805: Quota-exhausted 429 retried for hours', () => {
         message: 'MODEL_CAPACITY_EXHAUSTED',
         details: [
           {
-            '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+            '@type': 'ErrorInfo',
             reason: 'MODEL_CAPACITY_EXHAUSTED',
           },
           {
-            '@type': 'type.googleapis.com/google.rpc.RetryInfo',
+            '@type': 'RetryInfo',
             retryDelay: '2s',
           },
         ],
@@ -217,12 +217,12 @@ describe('Issue #29805: Quota-exhausted 429 retried for hours', () => {
         message: 'QUOTA_EXHAUSTED',
         details: [
           {
-            '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+            '@type': 'ErrorInfo',
             reason: 'QUOTA_EXHAUSTED',
-            domain: 'cloudcode-pa.googleapis.com',
+            domain: 'api.example.com',
           },
           {
-            '@type': 'type.googleapis.com/google.rpc.RetryInfo',
+            '@type': 'RetryInfo',
             retryDelay: '3s',
           },
         ],
@@ -262,7 +262,7 @@ describe('Issue #29805: Quota-exhausted 429 retried for hours', () => {
         message: 'Your quota will reset after 5s.',
         details: [
           {
-            '@type': 'type.googleapis.com/google.rpc.RetryInfo',
+            '@type': 'RetryInfo',
             retryDelay: '5s',
           },
         ],

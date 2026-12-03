@@ -15,7 +15,7 @@ describe('StandardFileSystemService atomicity', () => {
   let service: StandardFileSystemService;
 
   beforeEach(async () => {
-    dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'gemini-atomic-write-'));
+    dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'm31a-atomic-write-'));
     service = new StandardFileSystemService();
   });
 
