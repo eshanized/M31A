@@ -19,13 +19,11 @@ export interface RegistryExtension {
   hasHooks: boolean;
   hasSkills: boolean;
   hasCustomCommands: boolean;
-  isGoogleOwned: boolean;
   licenseKey: string;
 }
 
 export class ExtensionRegistryClient {
-  static readonly DEFAULT_REGISTRY_URL =
-    'https://geminicli.com/extensions.json';
+  static readonly DEFAULT_REGISTRY_URL = '';
   private static readonly FETCH_TIMEOUT_MS = 10000; // 10 seconds
 
   private static fetchPromise: Promise<RegistryExtension[]> | null = null;
@@ -99,6 +97,9 @@ export class ExtensionRegistryClient {
     }
 
     const uri = this.registryURI;
+    if (!uri) {
+      return [];
+    }
     ExtensionRegistryClient.fetchPromise = (async () => {
       try {
         if (uri.startsWith('http')) {

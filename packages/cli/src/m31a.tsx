@@ -22,7 +22,6 @@ import {
   ExitCodes,
   SessionStartSource,
   SessionEndReason,
-  ValidationRequiredError,
   type AdminControlsSettings,
   debugLogger,
   isHeadlessMode,
@@ -336,13 +335,13 @@ export async function resolveSessionId(
       const isoNow = new Date(now).toISOString();
 
       // Filter out old system/info messages that are specific to the previous run
-      // and only keep actual conversation messages (user/gemini).
+      // and only keep actual conversation messages (user/m31a).
       // Best effort parse: ensure message is an object and has required fields.
       sessionData.messages = (sessionData.messages || []).filter(
         (m) =>
           typeof m === 'object' &&
           m !== null &&
-          (m.type === 'user' || m.type === 'gemini') &&
+          (m.type === 'user' || m.type === 'm31a') &&
           m.content !== undefined,
       );
 
@@ -620,13 +619,9 @@ export async function main() {
         await partialConfig.refreshAuth(authType);
       }
     } catch (err) {
-      // Allow startup to proceed cleanly if validation is required;
-      // the React UI will route to API key configuration when needed.
-      if (!(err instanceof ValidationRequiredError)) {
-        debugLogger.debug('Error authenticating:', err);
-        initialAuthFailed = true;
-        initialAuthError = err;
-      }
+      debugLogger.debug('Error authenticating:', err);
+      initialAuthFailed = true;
+      initialAuthError = err;
     }
   }
 

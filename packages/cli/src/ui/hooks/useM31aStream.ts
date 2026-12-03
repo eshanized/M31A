@@ -27,7 +27,6 @@ import {
   isDefaultHasRedirection,
   processRestorableToolCalls,
   ToolErrorType,
-  ValidationRequiredError,
   coreEvents,
   CoreEvent,
   CoreToolCallStatus,
@@ -1289,15 +1288,15 @@ export const useM31aStream = (
       }
       let newM31aMessageBuffer = currentM31aMessageBuffer + eventValue;
       if (
-        pendingHistoryItemRef.current?.type !== 'gemini' &&
-        pendingHistoryItemRef.current?.type !== 'gemini_content'
+        pendingHistoryItemRef.current?.type !== 'm31a' &&
+        pendingHistoryItemRef.current?.type !== 'm31a_content'
       ) {
-        // Flush any pending item before starting gemini content
+        // Flush any pending item before starting M31A content
         if (pendingHistoryItemRef.current) {
           flushPendingThoughts();
           addItem(pendingHistoryItemRef.current, userMessageTimestamp);
         }
-        setPendingHistoryItem({ type: 'gemini', text: '' });
+        setPendingHistoryItem({ type: 'm31a', text: '' });
         newM31aMessageBuffer = eventValue;
       }
       // Split large messages for better rendering performance. Ideally,
@@ -1307,7 +1306,7 @@ export const useM31aStream = (
         // Update the existing message with accumulated content
         setPendingHistoryItem((item) => ({
           // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-          type: item?.type as 'gemini' | 'gemini_content',
+          type: item?.type as 'm31a' | 'm31a_content',
           text: newM31aMessageBuffer,
         }));
       } else {
@@ -1327,14 +1326,14 @@ export const useM31aStream = (
             {
               // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
               type: pendingHistoryItemRef.current?.type as
-                | 'gemini'
-                | 'gemini_content',
+                | 'm31a'
+                | 'm31a_content',
               text: beforeText,
             },
             userMessageTimestamp,
           );
         }
-        setPendingHistoryItem({ type: 'gemini_content', text: afterText });
+        setPendingHistoryItem({ type: 'm31a_content', text: afterText });
         newM31aMessageBuffer = afterText;
       }
       return newM31aMessageBuffer;
@@ -2101,12 +2100,6 @@ export const useM31aStream = (
               spanMetadata.error = error;
               if (error instanceof UnauthorizedError) {
                 onAuthError('Session expired or is unauthorized.');
-              } else if (
-                // Suppress ValidationRequiredError if it was marked as handled (e.g. user clicked change_auth or cancelled)
-                error instanceof ValidationRequiredError &&
-                error.userHandled
-              ) {
-                // Error was handled by validation dialog, don't display again
               } else if (!isNodeError(error) || error.name !== 'AbortError') {
                 maybeAddSuppressedToolErrorNote(userMessageTimestamp);
                 addItem(

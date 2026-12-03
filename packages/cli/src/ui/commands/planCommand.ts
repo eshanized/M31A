@@ -84,7 +84,7 @@ export const planCommand: SlashCommand = {
       coreEvents.emitFeedback('info', `Approved Plan: ${fileName}`);
 
       context.ui.addItem({
-        type: MessageType.GEMINI,
+        type: MessageType.M31A,
         text: partToString(content.llmContent),
       });
       return;

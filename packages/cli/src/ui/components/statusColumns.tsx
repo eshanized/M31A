@@ -14,11 +14,9 @@ import { theme } from '../semantic-colors.js';
 import { ConsoleSummaryDisplay } from './ConsoleSummaryDisplay.js';
 import { MemoryUsageDisplay } from './MemoryUsageDisplay.js';
 import { ContextUsageDisplay } from './ContextUsageDisplay.js';
-import { QuotaDisplay } from './QuotaDisplay.js';
 import { DebugProfiler } from './DebugProfiler.js';
 import { isReducedMotionEnabled } from './StatusGlyph.js';
 import { useUIState } from '../contexts/UIStateContext.js';
-import { useQuotaState } from '../contexts/QuotaContext.js';
 import { useConfig } from '../contexts/ConfigContext.js';
 import { useSettings } from '../contexts/SettingsContext.js';
 import { useVimMode } from '../contexts/VimModeContext.js';
@@ -110,7 +108,6 @@ export function useStatusColumnItems(widthForContext: number): {
   showLabels: boolean;
 } {
   const uiState = useUIState();
-  const quotaState = useQuotaState();
   const { copyModeEnabled, shellModeActive } = useInputState();
   const config = useConfig();
   const settings = useSettings();
@@ -126,7 +123,6 @@ export function useStatusColumnItems(widthForContext: number): {
   const showErrorDetails = uiState.showErrorDetails;
   const promptTokenCount = uiState.sessionStats?.lastPromptTokenCount ?? 0;
   const isTrustedFolder = uiState.isTrustedFolder;
-  const quotaStats = quotaState.stats;
 
   const isFullErrorVerbosity = settings.merged.ui.errorVerbosity === 'full';
   const showErrorSummary =
@@ -282,24 +278,6 @@ export function useStatusColumnItems(widthForContext: number): {
           ),
           10,
         );
-        break;
-      }
-      case 'quota': {
-        if (quotaStats?.remaining !== undefined && quotaStats.limit) {
-          addCol(
-            id,
-            header,
-            () => (
-              <QuotaDisplay
-                remaining={quotaStats.remaining}
-                limit={quotaStats.limit}
-                forceShow={true}
-                lowercase={true}
-              />
-            ),
-            9,
-          );
-        }
         break;
       }
       case 'memory-usage': {

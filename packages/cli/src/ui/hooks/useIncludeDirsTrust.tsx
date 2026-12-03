@@ -34,9 +34,9 @@ async function finishAddingDirectories(
   }
 
   if (added.length > 0) {
-    const gemini = config.getM31aClient();
-    if (gemini) {
-      await gemini.addDirectoryContext();
+    const m31a = config.getM31aClient();
+    if (m31a) {
+      await m31a.addDirectoryContext();
     }
   }
 

@@ -102,9 +102,7 @@ export async function installSkill(
 
   try {
     if (isGitUrl) {
-      tempDirToClean = await fs.mkdtemp(
-        path.join(os.tmpdir(), 'gemini-skill-'),
-      );
+      tempDirToClean = await fs.mkdtemp(path.join(os.tmpdir(), 'm31a-skill-'));
       sourcePath = tempDirToClean;
 
       onLog(`Cloning skill from ${source}...`);
@@ -117,9 +115,7 @@ export async function installSkill(
         tempDirToClean,
       );
     } else if (isSkillFile) {
-      tempDirToClean = await fs.mkdtemp(
-        path.join(os.tmpdir(), 'gemini-skill-'),
-      );
+      tempDirToClean = await fs.mkdtemp(path.join(os.tmpdir(), 'm31a-skill-'));
       sourcePath = tempDirToClean;
 
       onLog(`Extracting skill from ${source}...`);

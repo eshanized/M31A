@@ -14,8 +14,6 @@ import {
 import { Table, type Column } from './Table.js';
 import { useSettings } from '../contexts/SettingsContext.js';
 import { getDisplayString, isAutoModel, LlmRole } from '@m31a/core';
-import type { QuotaStats } from '../types.js';
-import { QuotaStatsInfo } from './QuotaStatsInfo.js';
 
 interface StatRowData {
   metric: string;
@@ -29,22 +27,14 @@ type RoleMetrics = NonNullable<NonNullable<ModelMetrics['roles']>[LlmRole]>;
 
 interface ModelStatsDisplayProps {
   selectedAuthType?: string;
-  tier?: string;
   currentModel?: string;
-  quotaStats?: QuotaStats;
 }
 
 const ModelStatsDisplayInner: React.FC<ModelStatsDisplayProps> = ({
   selectedAuthType,
-  tier,
   currentModel,
-  quotaStats,
 }) => {
   const { stats } = useSessionStats();
-
-  const pooledRemaining = quotaStats?.remaining;
-  const pooledLimit = quotaStats?.limit;
-  const pooledResetTime = quotaStats?.resetTime;
 
   const { models } = stats.metrics;
   const settings = useSettings();
@@ -323,24 +313,6 @@ const ModelStatsDisplayInner: React.FC<ModelStatsDisplayProps> = ({
           <Text color={theme.text.primary}>{selectedAuthType}</Text>
         </Box>
       )}
-      {showUserIdentity && tier && (
-        <Box>
-          <Box width={28}>
-            <Text color={theme.text.link}>Tier:</Text>
-          </Box>
-          <Text color={theme.text.primary}>{tier}</Text>
-        </Box>
-      )}
-      {isAuto &&
-        pooledRemaining !== undefined &&
-        pooledLimit !== undefined &&
-        pooledLimit > 0 && (
-          <QuotaStatsInfo
-            remaining={pooledRemaining}
-            limit={pooledLimit}
-            resetTime={pooledResetTime}
-          />
-        )}
       {(showUserIdentity || isAuto) && <Box height={1} />}
 
       <Table data={rows} columns={columns} />

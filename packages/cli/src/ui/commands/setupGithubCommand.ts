@@ -20,20 +20,20 @@ import { getUrlOpenCommand } from '../../ui/utils/commandUtils.js';
 import { debugLogger } from '@m31a/core';
 
 export const GITHUB_WORKFLOW_PATHS = [
-  'gemini-dispatch/gemini-dispatch.yml',
-  'gemini-assistant/gemini-invoke.yml',
-  'gemini-assistant/gemini-plan-execute.yml',
-  'issue-triage/gemini-triage.yml',
-  'issue-triage/gemini-scheduled-triage.yml',
-  'pr-review/gemini-review.yml',
+  'm31a-dispatch/m31a-dispatch.yml',
+  'm31a-assistant/m31a-invoke.yml',
+  'm31a-assistant/m31a-plan-execute.yml',
+  'issue-triage/m31a-triage.yml',
+  'issue-triage/m31a-scheduled-triage.yml',
+  'pr-review/m31a-review.yml',
 ];
 
 export const GITHUB_COMMANDS_PATHS = [
-  'gemini-assistant/gemini-invoke.toml',
-  'gemini-assistant/gemini-plan-execute.toml',
-  'issue-triage/gemini-scheduled-triage.toml',
-  'issue-triage/gemini-triage.toml',
-  'pr-review/gemini-review.toml',
+  'm31a-assistant/m31a-invoke.toml',
+  'm31a-assistant/m31a-plan-execute.toml',
+  'issue-triage/m31a-scheduled-triage.toml',
+  'issue-triage/m31a-triage.toml',
+  'pr-review/m31a-review.toml',
 ];
 
 const REPO_DOWNLOAD_URL = 'https://raw.githubusercontent.com/eshanized/M31A';

@@ -103,7 +103,7 @@ export const HistoryItemDisplay: React.FC<HistoryItemDisplayProps> = ({
       {itemForDisplay.type === 'user_shell' && (
         <UserShellMessage text={itemForDisplay.text} width={terminalWidth} />
       )}
-      {itemForDisplay.type === 'gemini' && (
+      {itemForDisplay.type === 'm31a' && (
         <M31aMessage
           text={itemForDisplay.text}
           isPending={isPending}
@@ -113,7 +113,7 @@ export const HistoryItemDisplay: React.FC<HistoryItemDisplayProps> = ({
           terminalWidth={terminalWidth}
         />
       )}
-      {itemForDisplay.type === 'gemini_content' && (
+      {itemForDisplay.type === 'm31a_content' && (
         <M31aMessageContent
           text={itemForDisplay.text}
           isPending={isPending}
@@ -147,7 +147,6 @@ export const HistoryItemDisplay: React.FC<HistoryItemDisplayProps> = ({
           modelVersion={itemForDisplay.modelVersion}
           selectedAuthType={itemForDisplay.selectedAuthType}
           ideClient={itemForDisplay.ideClient}
-          tier={itemForDisplay.tier}
         />
       )}
       {itemForDisplay.type === 'help' && commands && (
@@ -157,25 +156,12 @@ export const HistoryItemDisplay: React.FC<HistoryItemDisplayProps> = ({
         <StatsDisplay
           duration={itemForDisplay.duration}
           selectedAuthType={itemForDisplay.selectedAuthType}
-          tier={itemForDisplay.tier}
         />
       )}
       {itemForDisplay.type === 'model_stats' && (
         <ModelStatsDisplay
           selectedAuthType={itemForDisplay.selectedAuthType}
-          tier={itemForDisplay.tier}
           currentModel={itemForDisplay.currentModel}
-          quotaStats={
-            itemForDisplay.pooledRemaining !== undefined ||
-            itemForDisplay.pooledLimit !== undefined ||
-            itemForDisplay.pooledResetTime !== undefined
-              ? {
-                  remaining: itemForDisplay.pooledRemaining,
-                  limit: itemForDisplay.pooledLimit,
-                  resetTime: itemForDisplay.pooledResetTime,
-                }
-              : undefined
-          }
         />
       )}
       {itemForDisplay.type === 'tool_stats' && <ToolStatsDisplay />}

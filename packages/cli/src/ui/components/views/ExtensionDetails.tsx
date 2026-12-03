@@ -182,9 +182,6 @@ export function ExtensionDetails({
           <Text color={theme.text.secondary}>
             {String(extension.stars || 0)} |{' '}
           </Text>
-          {extension.isGoogleOwned && (
-            <Text color={theme.text.primary}>[G] </Text>
-          )}
           <Text color={theme.text.primary}>{extension.fullName}</Text>
         </Box>
       </Box>

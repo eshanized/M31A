@@ -365,7 +365,7 @@ export const useAgentStream = ({
                 );
                 if (splitPoint === m31aMessageBufferRef.current.length) {
                   setPendingHistoryItem({
-                    type: 'gemini',
+                    type: 'm31a',
                     text: m31aMessageBufferRef.current,
                   });
                 } else {
@@ -376,12 +376,12 @@ export const useAgentStream = ({
                   const after =
                     m31aMessageBufferRef.current.substring(splitPoint);
                   addItem(
-                    { type: 'gemini', text: before },
+                    { type: 'm31a', text: before },
                     userMessageTimestampRef.current,
                   );
                   m31aMessageBufferRef.current = after;
                   setPendingHistoryItem({
-                    type: 'gemini_content',
+                    type: 'm31a_content',
                     text: after,
                   });
                 }

@@ -1,4 +1,4 @@
-// File for 'gemini mcp remove' command
+// File for 'm31a mcp remove' command
 import type { CommandModule } from 'yargs';
 import {
   loadSettings,

@@ -614,7 +614,7 @@ function findEnvFile(
 ): string | null {
   let currentDir = path.resolve(startDir);
   while (true) {
-    // prefer gemini-specific .env under M31A_DIR
+    // prefer M31A-specific .env under M31A_DIR
     if (isTrusted) {
       const m31aEnvPath = path.join(currentDir, M31A_DIR, '.env');
       if (fs.existsSync(m31aEnvPath)) {
@@ -629,7 +629,7 @@ function findEnvFile(
     }
     const parentDir = path.dirname(currentDir);
     if (parentDir === currentDir || !parentDir) {
-      // check .env under home as fallback, again preferring gemini-specific .env
+      // check .env under home as fallback, again preferring M31A-specific .env
       if (isTrusted) {
         const homeM31aEnvPath = path.join(homedir(), M31A_DIR, '.env');
         if (fs.existsSync(homeM31aEnvPath)) {

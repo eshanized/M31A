@@ -2251,7 +2251,7 @@ const SETTINGS_SCHEMA = {
         label: 'Extension Registry URI',
         category: 'Experimental',
         requiresRestart: true,
-        default: 'https://geminicli.com/extensions.json',
+        default: '',
         description:
           'The URI (web URL or local file path) of the extension registry.',
         showInDialog: false,
@@ -3128,13 +3128,11 @@ export const SETTINGS_SCHEMA_DEFINITIONS: Record<
       },
       targetAudience: {
         type: 'string',
-        description:
-          'OAuth target audience (CLIENT_ID.apps.googleusercontent.com).',
+        description: 'OAuth target audience identifier.',
       },
       targetServiceAccount: {
         type: 'string',
-        description:
-          'Service account email to impersonate (name@project.iam.gserviceaccount.com).',
+        description: 'Service account email to impersonate.',
       },
     },
   },
@@ -3205,13 +3203,11 @@ export const SETTINGS_SCHEMA_DEFINITIONS: Record<
       },
       targetAudience: {
         type: 'string',
-        description:
-          'OAuth target audience (CLIENT_ID.apps.googleusercontent.com).',
+        description: 'OAuth target audience identifier.',
       },
       targetServiceAccount: {
         type: 'string',
-        description:
-          'Service account email to impersonate (name@project.iam.gserviceaccount.com).',
+        description: 'Service account email to impersonate.',
       },
     },
   },
@@ -3543,7 +3539,7 @@ export const SETTINGS_SCHEMA_DEFINITIONS: Record<
             condition: {
               type: 'object',
               properties: {
-                useGemini3_1: { type: 'boolean' },
+                useM31a3_1: { type: 'boolean' },
                 useLatestFlash: {
                   type: 'boolean',
                   description:
@@ -3554,11 +3550,11 @@ export const SETTINGS_SCHEMA_DEFINITIONS: Record<
                   description:
                     'Whether the latest GA Flash Lite model (M31A 3.5 Flash Lite) is launched and active.',
                 },
-                useGemini3_5Flash: {
+                useM31a3_5Flash: {
                   type: 'boolean',
                   description: 'Deprecated alias for useLatestFlash.',
                 },
-                useGemini3_1FlashLite: {
+                useM31a3_1FlashLite: {
                   type: 'boolean',
                   description: 'Deprecated alias for useLatestFlashLite.',
                 },

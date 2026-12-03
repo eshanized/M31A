@@ -3,7 +3,7 @@ import { getErrorMessage as getCoreErrorMessage } from '@m31a/core';
 /**
  * Extracts a human-readable error message specifically for ACP (IDE) clients.
  * This function recursively parses JSON error blobs that are common in
- * Google API responses but ugly to display in an IDE's UI.
+ * upstream API responses but ugly to display in an IDE's UI.
  */
 export function getAcpErrorMessage(error: unknown): string {
   const coreMessage = getCoreErrorMessage(error);
@@ -13,7 +13,7 @@ export function getAcpErrorMessage(error: unknown): string {
 function extractRecursiveMessage(input: string): string {
   const trimmed = input.trim();
 
-  // Attempt to parse JSON error responses (common in Google API errors)
+  // Attempt to parse JSON error responses (common in structured API errors)
   if (
     (trimmed.startsWith('{') && trimmed.endsWith('}')) ||
     (trimmed.startsWith('[') && trimmed.endsWith(']'))

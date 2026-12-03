@@ -225,7 +225,7 @@ export async function start_sandbox(
               const rand = randomBytes(8).toString('hex');
               tempProfileFile = path.join(
                 tempDir,
-                `gemini-sandbox-macos-${profile}-${rand}.sb`,
+                `m31a-sandbox-macos-${profile}-${rand}.sb`,
               );
               fs.writeFileSync(tempProfileFile, content, {
                 encoding: 'utf8',
@@ -263,7 +263,7 @@ export async function start_sandbox(
 
         const hostTmpDir = fs.realpathSync(os.tmpdir());
         const resolvedTmpDir = fs.mkdtempSync(
-          path.join(hostTmpDir, 'gemini-sandbox-'),
+          path.join(hostTmpDir, 'm31a-sandbox-'),
         );
         try {
           fs.chmodSync(resolvedTmpDir, 0o700);
@@ -493,7 +493,7 @@ export async function start_sandbox(
     if (process.env['BUILD_SANDBOX']) {
       if (!gcPath.includes('m31a/packages/')) {
         throw new FatalSandboxError(
-          'Cannot build sandbox using installed gemini binary; ' +
+          'Cannot build sandbox using installed m31a binary; ' +
             'run `npm link ./packages/cli` under m31a repo to switch to linked binary.',
         );
       } else {
@@ -527,7 +527,7 @@ export async function start_sandbox(
       const remedy =
         image === LOCAL_DEV_SANDBOX_IMAGE_NAME
           ? 'Try running `npm run build:all` or `npm run build:sandbox` under the m31a repo to build it locally, or check the image name and your network connection.'
-          : 'Please check the image name, your network connection, or notify m31a-dev@google.com if the issue persists.';
+          : 'Please check the image name, your network connection, or open an issue at https://github.com/eshanized/M31A/issues if the issue persists.';
       throw new FatalSandboxError(
         `Sandbox image '${image}' is missing or could not be pulled. ${remedy}`,
       );
@@ -581,7 +581,7 @@ export async function start_sandbox(
     // Create ephemeral sandbox temp directory on host for sanitized configuration files
     if (!sandboxTmpDir) {
       const hostTmpDir = fs.realpathSync(os.tmpdir());
-      sandboxTmpDir = fs.mkdtempSync(path.join(hostTmpDir, 'gemini-sandbox-'));
+      sandboxTmpDir = fs.mkdtempSync(path.join(hostTmpDir, 'm31a-sandbox-'));
       try {
         fs.chmodSync(sandboxTmpDir, 0o700);
       } catch {
@@ -934,10 +934,10 @@ export async function start_sandbox(
 
       // Instead of passing --user to the main sandbox container, we let it
       // start as root, then create a user with the host's UID/GID, and
-      // finally switch to that user to run the gemini process. This is
+      // finally switch to that user to run the m31a process. This is
       // necessary on Linux to ensure the user exists within the
       // container's /etc/passwd file, which is required by os.userInfo().
-      const username = 'gemini';
+      const username = 'm31a';
       const homeDir = getContainerPath(homedir());
       const quotedHomeDir = quote([homeDir]);
 
@@ -1105,14 +1105,14 @@ export async function start_sandbox(
 // Unlike Docker/Podman, LXC does not launch a transient container from an
 // image. The user creates and manages their own LXC container; M31A runs
 // inside it via `lxc exec`. The container name is stored in config.image
-// (default: "gemini-sandbox"). The workspace is bind-mounted into the
+// (default: "m31a-sandbox"). The workspace is bind-mounted into the
 // container at the same absolute path.
 async function start_lxc_sandbox(
   config: SandboxConfig,
   nodeArgs: string[] = [],
   cliArgs: string[] = [],
 ): Promise<number> {
-  const containerName = config.image || 'gemini-sandbox';
+  const containerName = config.image || 'm31a-sandbox';
   const workdir = path.resolve(process.cwd());
 
   if (isSensitiveHostPath(workdir)) {
@@ -1195,7 +1195,7 @@ async function start_lxc_sandbox(
   try {
     // Bind-mount the working directory into the container at the same path.
     // Using "lxc config device add" is idempotent when the device name matches.
-    const workspaceDeviceName = `gemini-workspace-${randomBytes(4).toString(
+    const workspaceDeviceName = `m31a-workspace-${randomBytes(4).toString(
       'hex',
     )}`;
     devicesToRemove.push(workspaceDeviceName);
@@ -1230,7 +1230,7 @@ async function start_lxc_sandbox(
             );
             continue;
           }
-          const allowedDeviceName = `gemini-allowed-${randomBytes(4).toString(
+          const allowedDeviceName = `m31a-allowed-${randomBytes(4).toString(
             'hex',
           )}`;
           devicesToRemove.push(allowedDeviceName);

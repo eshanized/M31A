@@ -2,12 +2,9 @@ import {
   type Config,
   type FallbackModelHandler,
   type FallbackIntent,
-  type ValidationHandler,
-  type ValidationIntent,
   TerminalQuotaError,
   ModelNotFoundError,
   isSpendingCapMessage,
-  type UserTierId,
   getDisplayString,
 } from '@m31a/core';
 import { useEffect } from 'react';
@@ -18,10 +15,8 @@ import type { LoadedSettings } from '../../config/settings.js';
 interface UseQuotaAndFallbackArgs {
   config: Config;
   historyManager: UseHistoryManagerReturn;
-  userTier: UserTierId | undefined;
   settings: LoadedSettings;
   setModelSwitchedFromQuotaError: (value: boolean) => void;
-  onShowAuthSelection: () => void;
   errorVerbosity?: 'low' | 'full';
 }
 
@@ -31,10 +26,8 @@ const isObject = (val: unknown): val is Record<string, unknown> =>
 export function useQuotaAndFallback({
   config,
   historyManager,
-  userTier: _userTier,
   settings: _settings,
   setModelSwitchedFromQuotaError,
-  onShowAuthSelection,
   errorVerbosity = 'full',
 }: UseQuotaAndFallbackArgs) {
   useEffect(() => {
@@ -118,27 +111,6 @@ export function useQuotaAndFallback({
 
     config.setFallbackModelHandler(fallbackHandler);
   }, [config, historyManager, setModelSwitchedFromQuotaError, errorVerbosity]);
-
-  useEffect(() => {
-    const validationHandler: ValidationHandler = async (
-      _validationLink,
-      validationDescription,
-    ): Promise<ValidationIntent> => {
-      if (validationDescription) {
-        historyManager.addItem(
-          {
-            type: MessageType.ERROR,
-            text: validationDescription,
-          },
-          Date.now(),
-        );
-      }
-      onShowAuthSelection();
-      return 'cancel';
-    };
-
-    config.setValidationHandler(validationHandler);
-  }, [config, historyManager, onShowAuthSelection]);
 
   return {};
 }

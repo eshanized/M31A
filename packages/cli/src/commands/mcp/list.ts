@@ -1,4 +1,4 @@
-// File for 'gemini mcp list' command
+// File for 'm31a mcp list' command
 import type { CommandModule } from 'yargs';
 import {
   type MergedSettings,
@@ -129,8 +129,8 @@ async function testMCPConnection(
     await client.connect(transport, { timeout });
 
     // Test basic MCP protocol by pinging the server.
-    // Ping is optional per MCP spec - some servers (e.g. Google first-party)
-    // don't implement it. A successful connect() is sufficient proof of connectivity.
+    // Ping is optional per MCP spec - some remote servers don't implement it.
+    // A successful connect() is sufficient proof of connectivity.
     try {
       await client.ping({ timeout });
     } catch (e) {

@@ -30,8 +30,6 @@ export const aboutCommand: SlashCommand = {
       context.services.settings.merged.security.auth.selectedType || '';
     const ideClient = await getIdeClientName(context);
 
-    const tier = context.services.agentContext?.config.getUserTierName();
-
     const aboutItem: Omit<HistoryItemAbout, 'id'> = {
       type: MessageType.ABOUT,
       cliVersion,
@@ -40,7 +38,6 @@ export const aboutCommand: SlashCommand = {
       modelVersion,
       selectedAuthType,
       ideClient,
-      tier,
     };
 
     context.ui.addItem(aboutItem);

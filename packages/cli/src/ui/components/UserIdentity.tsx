@@ -13,7 +13,6 @@ export interface ProviderSummary {
   authType: AuthType;
   label: string;
   isWarning: boolean;
-  tierName: string | undefined;
 }
 
 export function getProviderSummary(config: Config): ProviderSummary | null {
@@ -28,7 +27,6 @@ export function getProviderSummary(config: Config): ProviderSummary | null {
     authType,
     label: isNim ? `NVIDIA NIM (${hasKey ? 'key ✓' : 'no key'})` : authType,
     isWarning: isNim && !hasKey,
-    tierName: config.getUserTierName(),
   };
 }
 
@@ -52,14 +50,6 @@ export const UserIdentity: React.FC<UserIdentityProps> = ({ config }) => {
           {summary.label}
         </Text>
       </Box>
-
-      {summary.tierName && (
-        <Box>
-          <Text color={theme.text.primary} wrap="truncate-end">
-            <Text bold>Plan:</Text> {summary.tierName}
-          </Text>
-        </Box>
-      )}
     </Box>
   );
 };

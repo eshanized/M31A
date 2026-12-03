@@ -51,12 +51,12 @@ async function finishAddingDirectories(
   }
 
   if (added.length > 0) {
-    const gemini = config.m31aClient;
-    if (gemini) {
-      await gemini.addDirectoryContext();
+    const m31a = config.m31aClient;
+    if (m31a) {
+      await m31a.addDirectoryContext();
 
       // Persist directories to session file for resume support
-      const chatRecordingService = gemini.getChatRecordingService();
+      const chatRecordingService = m31a.getChatRecordingService();
       const workspaceContext = config.getWorkspaceContext();
       chatRecordingService?.recordDirectories(
         workspaceContext.getDirectories(),

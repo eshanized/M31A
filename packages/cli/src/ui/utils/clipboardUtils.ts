@@ -6,7 +6,6 @@ import { debugLogger, spawnAsync, escapePath, Storage } from '@m31a/core';
 
 /**
  * Supported image file extensions based on M31A API.
- * See: https://ai.google.dev/gemini-api/docs/image-understanding
  */
 export const IMAGE_EXTENSIONS = [
   '.png',

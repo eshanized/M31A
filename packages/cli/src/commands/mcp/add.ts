@@ -1,4 +1,4 @@
-// File for 'gemini mcp add' command
+// File for 'm31a mcp add' command
 import type { CommandModule } from 'yargs';
 import {
   loadSettings,

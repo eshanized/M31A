@@ -679,7 +679,7 @@ export function convertSessionToHistoryFormats(
 
   for (const msg of messages) {
     // Add thoughts if present
-    if (msg.type === 'gemini' && msg.thoughts && msg.thoughts.length > 0) {
+    if (msg.type === 'm31a' && msg.thoughts && msg.thoughts.length > 0) {
       let mergedThoughts: ThoughtSummary[] = [];
       for (const thought of msg.thoughts) {
         mergedThoughts = appendThoughtSummary(mergedThoughts, {
@@ -732,12 +732,12 @@ export function convertSessionToHistoryFormats(
         case 'warning':
           messageType = MessageType.WARNING;
           break;
-        case 'gemini':
-          messageType = MessageType.GEMINI;
+        case 'm31a':
+          messageType = MessageType.M31A;
           break;
         default:
           checkExhaustive(msg);
-          messageType = MessageType.GEMINI;
+          messageType = MessageType.M31A;
           break;
       }
 

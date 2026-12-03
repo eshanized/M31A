@@ -1,9 +1,4 @@
-import {
-  type AuthType,
-  type Config,
-  getErrorMessage,
-  ValidationRequiredError,
-} from '@m31a/core';
+import { type AuthType, type Config, getErrorMessage } from '@m31a/core';
 
 export interface InitialAuthResult {
   authError: string | null;
@@ -26,9 +21,6 @@ export async function performInitialAuth(
   try {
     await config.refreshAuth(authType);
   } catch (e) {
-    if (e instanceof ValidationRequiredError) {
-      return { authError: null };
-    }
     return {
       authError: `Failed to sign in. Message: ${getErrorMessage(e)}`,
     };

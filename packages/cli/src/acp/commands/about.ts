@@ -29,8 +29,6 @@ export class AboutCommand implements Command {
       context.settings.merged?.security?.auth?.selectedType ?? '';
     const ideClient = await getIdeClientName(context);
 
-    const tier = context.agentContext.config.getUserTierName() || 'Unknown';
-
     const info = [
       `- Version: ${cliVersion}`,
       `- OS: ${osVersion}`,
@@ -38,7 +36,6 @@ export class AboutCommand implements Command {
       `- Model: ${modelVersion}`,
       `- Auth Type: ${selectedAuthType}`,
       `- IDE Client: ${ideClient}`,
-      `- Tier: ${tier}`,
     ].join('\n');
 
     return {

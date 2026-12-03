@@ -72,8 +72,8 @@ const ToolConfirmationQueueWithBudget = ({
 const STATIC_HISTORY_ITEM_TYPES: ReadonlySet<HistoryItem['type']> = new Set([
   'user',
   'user_shell',
-  'gemini',
-  'gemini_content',
+  'm31a',
+  'm31a_content',
   'info',
   'warning',
   'error',

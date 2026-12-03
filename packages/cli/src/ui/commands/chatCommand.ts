@@ -197,7 +197,7 @@ const resumeCheckpointCommand: SlashCommand = {
 
     const rolemap: { [key: string]: MessageType } = {
       user: MessageType.USER,
-      model: MessageType.GEMINI,
+      model: MessageType.M31A,
     };
 
     const uiHistory: HistoryItemWithoutId[] = [];
@@ -214,7 +214,7 @@ const resumeCheckpointCommand: SlashCommand = {
 
       // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
       uiHistory.push({
-        type: (item.role && rolemap[item.role]) || MessageType.GEMINI,
+        type: (item.role && rolemap[item.role]) || MessageType.M31A,
         text,
       } as HistoryItemWithoutId);
     }
@@ -282,7 +282,7 @@ const shareCommand: SlashCommand = {
   action: async (context, args): Promise<MessageActionReturn> => {
     let filePathArg = args.trim();
     if (!filePathArg) {
-      filePathArg = `gemini-conversation-${Date.now()}.json`;
+      filePathArg = `m31a-conversation-${Date.now()}.json`;
     }
 
     const filePath = path.resolve(filePathArg);

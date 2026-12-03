@@ -190,14 +190,13 @@
     (ipc-posix-name-prefix "com.docker.")
 )
 
-;; Deny writing to user's Gemini CLI configuration directory and sensitive files
+;; Deny writing to user's M31A configuration directory and sensitive files
 (deny file-write*
     (subpath (string-append (param "HOME_DIR") "/.m31a"))
     (regex #"/oauth_creds\.json$")
-    (regex #"/gemini-credentials\.json$")
+    (regex #"/m31a-credentials\.json$")
     (regex #"/mcp-oauth-tokens\.json$")
     (regex #"/a2a-oauth-tokens\.json$")
-    (regex #"/google_accounts\.json$")
     (regex #"/trusted_hooks\.json$")
     (regex #"/trustedFolders\.json$")
     (regex #"/policy_integrity\.json$")
@@ -207,18 +206,16 @@
 ;; Block reading sensitive credentials and environment files
 (deny file-read*
     (literal (string-append (param "HOME_DIR") "/.m31a/oauth_creds.json"))
-    (literal (string-append (param "HOME_DIR") "/.m31a/gemini-credentials.json"))
+    (literal (string-append (param "HOME_DIR") "/.m31a/m31a-credentials.json"))
     (literal (string-append (param "HOME_DIR") "/.m31a/mcp-oauth-tokens.json"))
     (literal (string-append (param "HOME_DIR") "/.m31a/a2a-oauth-tokens.json"))
-    (literal (string-append (param "HOME_DIR") "/.m31a/google_accounts.json"))
     (literal (string-append (param "HOME_DIR") "/.m31a/trusted_hooks.json"))
     (literal (string-append (param "HOME_DIR") "/.m31a/trustedFolders.json"))
     (literal (string-append (param "HOME_DIR") "/.m31a/policy_integrity.json"))
     (regex #"/oauth_creds\.json$")
-    (regex #"/gemini-credentials\.json$")
+    (regex #"/m31a-credentials\.json$")
     (regex #"/mcp-oauth-tokens\.json$")
     (regex #"/a2a-oauth-tokens\.json$")
-    (regex #"/google_accounts\.json$")
     (regex #"/trusted_hooks\.json$")
     (regex #"/trustedFolders\.json$")
     (regex #"/policy_integrity\.json$")

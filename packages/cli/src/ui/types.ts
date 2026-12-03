@@ -6,7 +6,6 @@ import {
   type SerializableConfirmationDetails,
   type ToolResultDisplay,
   type ToolDisplay,
-  type RetrieveUserQuotaResponse,
   type SkillDefinition,
   type AgentDefinition,
   type ApprovalMode,
@@ -151,7 +150,7 @@ export interface ExportSessionProps {
 export const emptyIcon = '  ';
 
 export interface HistoryItemBase {
-  text?: string; // Text content for user/gemini/info/error messages
+  text?: string; // Text content for user/m31a/info/error messages
 }
 
 export type HistoryItemUser = HistoryItemBase & {
@@ -160,12 +159,12 @@ export type HistoryItemUser = HistoryItemBase & {
 };
 
 export type HistoryItemM31a = HistoryItemBase & {
-  type: 'gemini';
+  type: 'm31a';
   text: string;
 };
 
 export type HistoryItemM31aContent = HistoryItemBase & {
-  type: 'gemini_content';
+  type: 'm31a_content';
   text: string;
 };
 
@@ -197,7 +196,6 @@ export type HistoryItemAbout = HistoryItemBase & {
   modelVersion: string;
   selectedAuthType: string;
   ideClient: string;
-  tier?: string;
 };
 
 export type HistoryItemHelp = HistoryItemBase & {
@@ -207,23 +205,12 @@ export type HistoryItemHelp = HistoryItemBase & {
 
 export interface HistoryItemQuotaBase extends HistoryItemBase {
   selectedAuthType?: string;
-  tier?: string;
   currentModel?: string;
-  pooledRemaining?: number;
-  pooledLimit?: number;
-  pooledResetTime?: string;
-}
-
-export interface QuotaStats {
-  remaining: number | undefined;
-  limit: number | undefined;
-  resetTime?: string;
 }
 
 export type HistoryItemStats = HistoryItemQuotaBase & {
   type: 'stats';
   duration: string;
-  quotas?: RetrieveUserQuotaResponse;
 };
 
 export type HistoryItemModelStats = HistoryItemQuotaBase & {
@@ -452,7 +439,7 @@ export enum MessageType {
   TOOL_STATS = 'tool_stats',
   HEATMAP_STATS = 'heatmap_stats',
   QUIT = 'quit',
-  GEMINI = 'gemini',
+  M31A = 'm31a',
   COMPRESSION = 'compression',
   EXPORT_SESSION = 'export_session',
   EXTENSIONS_LIST = 'extensions_list',

@@ -28,8 +28,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  */
 export const SENSITIVE_SETTINGS_FILENAMES = new Set([
   'oauth_creds.json',
-  'google_accounts.json',
-  'gemini-credentials.json',
+  'm31a-credentials.json',
   'mcp-oauth-tokens.json',
   'a2a-oauth-tokens.json',
   'trusted_hooks.json',
@@ -251,7 +250,6 @@ export function sanitizeSettingsForSandbox(
   // Remove sensitive keys and credentials
   delete sanitized['apiKey'];
   delete sanitized['m31aApiKey'];
-  delete sanitized['googleApiKey'];
 
   return sanitized;
 }
@@ -265,7 +263,7 @@ export function prepareIsolatedSettingsDir(
 ): string {
   const baseTmpDir = os.tmpdir() || '/tmp';
   const isolatedDir = fs.mkdtempSync(
-    path.join(baseTmpDir, 'gemini-sandbox-settings-'),
+    path.join(baseTmpDir, 'm31a-sandbox-settings-'),
   );
   fs.chmodSync(isolatedDir, 0o700);
 
@@ -419,8 +417,8 @@ export function entrypoint(workdir: string, cliArgs: string[]): string[] {
         ? 'npm run debug --'
         : 'npm rebuild && npm run start --'
       : isDebugMode
-        ? `node --inspect-brk=0.0.0.0:${process.env['DEBUG_PORT'] || '9229'} $(which gemini)`
-        : 'gemini';
+        ? `node --inspect-brk=0.0.0.0:${process.env['DEBUG_PORT'] || '9229'} $(which m31a)`
+        : 'm31a';
 
   const args = [...shellCmds, cliCmd, ...quotedCliArgs];
   return ['bash', '-c', args.join(' ')];

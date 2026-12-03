@@ -224,7 +224,7 @@ interface ResolvedFile {
 
 interface IgnoredFile {
   path: string;
-  reason: 'git' | 'gemini' | 'both';
+  reason: 'git' | 'm31a' | 'both';
 }
 
 /**
@@ -278,14 +278,14 @@ async function resolveFilePaths(
 
     if (gitIgnored || m31aIgnored) {
       const reason =
-        gitIgnored && m31aIgnored ? 'both' : gitIgnored ? 'git' : 'gemini';
+        gitIgnored && m31aIgnored ? 'both' : gitIgnored ? 'git' : 'm31a';
       ignoredFiles.push({ path: pathName, reason });
       const reasonText =
         reason === 'both'
-          ? 'ignored by both git and gemini'
+          ? 'ignored by both git and m31a'
           : reason === 'git'
             ? 'git-ignored'
-            : 'gemini-ignored';
+            : 'm31a-ignored';
       onDebugMessage(`Path ${pathName} is ${reasonText} and will be skipped.`);
       continue;
     }
@@ -657,7 +657,7 @@ function reportIgnoredFiles(
 
   const ignoredByReason: Record<string, string[]> = {
     git: [],
-    gemini: [],
+    m31a: [],
     both: [],
   };
 
@@ -669,8 +669,8 @@ function reportIgnoredFiles(
   if (ignoredByReason['git'].length) {
     messages.push(`Git-ignored: ${ignoredByReason['git'].join(', ')}`);
   }
-  if (ignoredByReason['gemini'].length) {
-    messages.push(`M31A-ignored: ${ignoredByReason['gemini'].join(', ')}`);
+  if (ignoredByReason['m31a'].length) {
+    messages.push(`M31A-ignored: ${ignoredByReason['m31a'].join(', ')}`);
   }
   if (ignoredByReason['both'].length) {
     messages.push(`Ignored by both: ${ignoredByReason['both'].join(', ')}`);

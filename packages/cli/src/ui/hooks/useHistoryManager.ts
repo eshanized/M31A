@@ -107,8 +107,8 @@ export function useHistory({
             });
             break;
           case 'user':
-          case 'gemini':
-          case 'gemini_content':
+          case 'm31a':
+          case 'm31a_content':
             // Core conversation recording handled by M31aChat.
             break;
           default:

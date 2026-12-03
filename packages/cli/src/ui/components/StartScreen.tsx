@@ -338,16 +338,11 @@ export const StartScreen: React.FC<StartScreenProps> = ({
                   {providerSummary ? providerSummary.label : 'Not configured'}
                 </Text>
               </Box>
-              {(providerSummary?.tierName || sandboxEnabled) && (
+              {sandboxEnabled && (
                 <Box>
                   <Text color={theme.text.secondary}>Env: </Text>
                   <Text color={theme.text.primary} wrap="truncate-end">
-                    {[
-                      providerSummary?.tierName,
-                      sandboxEnabled ? 'sandbox' : null,
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
+                    sandbox
                   </Text>
                 </Box>
               )}

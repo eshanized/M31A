@@ -12,7 +12,6 @@ interface AboutBoxProps {
   modelVersion: string;
   selectedAuthType: string;
   ideClient: string;
-  tier?: string;
 }
 
 export const AboutBox: React.FC<AboutBoxProps> = ({
@@ -22,7 +21,6 @@ export const AboutBox: React.FC<AboutBoxProps> = ({
   modelVersion,
   selectedAuthType,
   ideClient,
-  tier,
 }) => {
   const settings = useSettings();
   const showUserIdentity = settings.merged.ui.showUserIdentity;
@@ -123,18 +121,6 @@ export const AboutBox: React.FC<AboutBoxProps> = ({
               {process.env['NVIDIA_NIM_BASE_URL'] ||
                 'https://integrate.api.nvidia.com/v1'}
             </Text>
-          </Box>
-        </Box>
-      )}
-      {showUserIdentity && tier && (
-        <Box flexDirection="row">
-          <Box width="35%">
-            <Text bold color={theme.text.link}>
-              Tier
-            </Text>
-          </Box>
-          <Box>
-            <Text color={theme.text.primary}>{tier}</Text>
           </Box>
         </Box>
       )}

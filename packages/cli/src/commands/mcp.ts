@@ -1,4 +1,4 @@
-// File for 'gemini mcp' command
+// File for 'm31a mcp' command
 import type { CommandModule, Argv } from 'yargs';
 import { addCommand } from './mcp/add.js';
 import { removeCommand } from './mcp/remove.js';

@@ -17,7 +17,6 @@ import {
 } from '../utils/displayUtils.js';
 import { computeSessionStats } from '../utils/computeStats.js';
 import { useSettings } from '../contexts/SettingsContext.js';
-import type { QuotaStats } from '../types.js';
 import { LlmRole, getDisplayString } from '@m31a/core';
 
 // A more flexible and powerful StatRow component
@@ -226,9 +225,7 @@ interface StatsDisplayProps {
   title?: string;
   footer?: string;
   selectedAuthType?: string;
-  tier?: string;
   currentModel?: string;
-  quotaStats?: QuotaStats;
 }
 
 const StatsDisplayInner: React.FC<StatsDisplayProps> = ({
@@ -236,7 +233,6 @@ const StatsDisplayInner: React.FC<StatsDisplayProps> = ({
   title,
   footer,
   selectedAuthType,
-  tier,
 }) => {
   const { stats } = useSessionStats();
   const { metrics } = stats;
@@ -297,11 +293,6 @@ const StatsDisplayInner: React.FC<StatsDisplayProps> = ({
         {showUserIdentity && selectedAuthType && (
           <StatRow title="Auth Method:">
             <Text color={theme.text.primary}>{selectedAuthType}</Text>
-          </StatRow>
-        )}
-        {showUserIdentity && tier && (
-          <StatRow title="Tier:">
-            <Text color={theme.text.primary}>{tier}</Text>
           </StatRow>
         )}
         <StatRow title="Tool Calls:">

@@ -20,7 +20,6 @@ import {
 import { App } from './App.js';
 import { AppContext } from './contexts/AppContext.js';
 import { UIStateContext, type UIState } from './contexts/UIStateContext.js';
-import { QuotaContext } from './contexts/QuotaContext.js';
 import {
   UIActionsContext,
   type UIActions,
@@ -31,7 +30,6 @@ import {
   AuthState,
   type ConfirmationRequest,
   type PermissionConfirmationRequest,
-  type QuotaStats,
   MessageType,
   StreamingState,
   type HistoryItemInfo,
@@ -46,7 +44,6 @@ import {
   type Config,
   type IdeInfo,
   type IdeContext,
-  type UserTierId,
   type UserFeedbackPayload,
   type HookSystemMessagePayload,
   type AgentDefinition,
@@ -609,18 +606,6 @@ const AppContainerImpl = ({
 
   const [currentModel, setCurrentModel] = useState(config.getModel());
 
-  const [userTier, setUserTier] = useState<UserTierId | undefined>(undefined);
-  const [quotaStats, setQuotaStats] = useState<QuotaStats | undefined>(() => {
-    const remaining = config.getQuotaRemaining();
-    const limit = config.getQuotaLimit();
-    const resetTime = config.getQuotaResetTime();
-    return remaining !== undefined ||
-      limit !== undefined ||
-      resetTime !== undefined
-      ? { remaining, limit, resetTime }
-      : undefined;
-  });
-
   const [isConfigInitialized, setConfigInitialized] = useState(false);
 
   const logger = useLogger(config);
@@ -719,23 +704,9 @@ const AppContainerImpl = ({
       setCurrentModel(config.getModel());
     };
 
-    const handleQuotaChanged = (payload: {
-      remaining: number | undefined;
-      limit: number | undefined;
-      resetTime?: string;
-    }) => {
-      setQuotaStats({
-        remaining: payload.remaining,
-        limit: payload.limit,
-        resetTime: payload.resetTime,
-      });
-    };
-
     coreEvents.on(CoreEvent.ModelChanged, handleModelChanged);
-    coreEvents.on(CoreEvent.QuotaChanged, handleQuotaChanged);
     return () => {
       coreEvents.off(CoreEvent.ModelChanged, handleModelChanged);
-      coreEvents.off(CoreEvent.QuotaChanged, handleQuotaChanged);
     };
   }, [config]);
 
@@ -1020,17 +991,11 @@ const AppContainerImpl = ({
     reloadApiKey,
   } = useAuthCommand(settings, config, initializationResult.authError);
 
-  const handleShowAuthSelection = useCallback(() => {
-    setAuthState(AuthState.AwaitingApiKeyInput);
-  }, [setAuthState]);
-
   useQuotaAndFallback({
     config,
     historyManager,
-    userTier,
     settings,
     setModelSwitchedFromQuotaError,
-    onShowAuthSelection: handleShowAuthSelection,
     errorVerbosity: settings.merged.ui.errorVerbosity,
   });
 
@@ -1085,14 +1050,6 @@ const AppContainerImpl = ({
   const handleApiKeyCancel = useCallback(() => {
     setAuthState(AuthState.Authenticated);
   }, [setAuthState]);
-
-  // Sync user tier from config when authentication changes
-  useEffect(() => {
-    // Only sync when not currently authenticating
-    if (authState === AuthState.Authenticated) {
-      setUserTier(config.getUserTier());
-    }
-  }, [config, authState]);
 
   // Check for enforced auth type mismatch
   useEffect(() => {
@@ -2895,14 +2852,6 @@ const AppContainerImpl = ({
     ],
   );
 
-  const quotaState = useMemo(
-    () => ({
-      userTier,
-      stats: quotaStats,
-    }),
-    [userTier, quotaStats],
-  );
-
   const uiState: UIState = useMemo(
     () => ({
       history: historyManager.history,
@@ -3276,41 +3225,37 @@ const AppContainerImpl = ({
 
   return (
     <UIStateContext.Provider value={uiState}>
-      <QuotaContext.Provider value={quotaState}>
-        <InputContext.Provider value={inputState}>
-          <UIActionsContext.Provider value={uiActions}>
-            <ConfigContext.Provider value={config}>
-              <AppContext.Provider
-                value={{
-                  version: props.version,
-                  startupWarnings: props.startupWarnings || [],
-                }}
+      <InputContext.Provider value={inputState}>
+        <UIActionsContext.Provider value={uiActions}>
+          <ConfigContext.Provider value={config}>
+            <AppContext.Provider
+              value={{
+                version: props.version,
+                startupWarnings: props.startupWarnings || [],
+              }}
+            >
+              <ToolActionsProvider
+                config={config}
+                toolCalls={allToolCalls}
+                isExpanded={isExpanded}
+                toggleExpansion={toggleExpansion}
+                toggleAllExpansion={toggleAllExpansion}
               >
-                <ToolActionsProvider
-                  config={config}
-                  toolCalls={allToolCalls}
-                  isExpanded={isExpanded}
-                  toggleExpansion={toggleExpansion}
-                  toggleAllExpansion={toggleAllExpansion}
-                >
-                  <MouseProvider mouseEventsEnabled={mouseMode}>
-                    <ScrollProvider>
-                      <QueuedPromptsProvider
-                        onSteer={handleSteer}
-                        autoDrainWhenIdle={
-                          streamingState === StreamingState.Idle
-                        }
-                      >
-                        <App />
-                      </QueuedPromptsProvider>
-                    </ScrollProvider>
-                  </MouseProvider>
-                </ToolActionsProvider>
-              </AppContext.Provider>
-            </ConfigContext.Provider>
-          </UIActionsContext.Provider>
-        </InputContext.Provider>
-      </QuotaContext.Provider>
+                <MouseProvider mouseEventsEnabled={mouseMode}>
+                  <ScrollProvider>
+                    <QueuedPromptsProvider
+                      onSteer={handleSteer}
+                      autoDrainWhenIdle={streamingState === StreamingState.Idle}
+                    >
+                      <App />
+                    </QueuedPromptsProvider>
+                  </ScrollProvider>
+                </MouseProvider>
+              </ToolActionsProvider>
+            </AppContext.Provider>
+          </ConfigContext.Provider>
+        </UIActionsContext.Provider>
+      </InputContext.Provider>
     </UIStateContext.Provider>
   );
 };
