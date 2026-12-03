@@ -80,8 +80,9 @@ describe('toolMapping', () => {
         status: CoreToolCallStatus.Scheduled,
         request: { ...mockRequest, name: 'requested_internal_name' },
         tool: {
-          ...mockTool,
           name: 'different_registry_name',
+          displayName: 'Test Tool',
+          isOutputMarkdown: true,
         } as unknown as AnyDeclarativeTool,
         invocation: mockInvocation,
       };
