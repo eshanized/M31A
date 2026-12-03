@@ -1616,6 +1616,29 @@ describe('SettingsDialog', () => {
       unmount();
     });
 
+    it('finds settings by their configuration key', async () => {
+      const settings = createMockSettings();
+      const onSelect = vi.fn();
+
+      const { lastFrame, stdin, unmount, waitUntilReady } = await renderDialog(
+        settings,
+        onSelect,
+      );
+
+      await act(async () => {
+        stdin.write('general.vimMode');
+      });
+      await waitUntilReady();
+
+      await waitFor(() => {
+        expect(lastFrame()).toContain('general.vimMode');
+        expect(lastFrame()).toContain('Vim Mode');
+        expect(lastFrame()).not.toContain('Disable YOLO Mode');
+      });
+
+      unmount();
+    });
+
     it('should exit search settings when Escape is pressed', async () => {
       const settings = createMockSettings();
       const onSelect = vi.fn();

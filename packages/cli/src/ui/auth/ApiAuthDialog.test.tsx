@@ -85,6 +85,7 @@ describe('ApiAuthDialog', () => {
     expect(lastFrame()).toContain('••••••••••');
     expect(lastFrame()).not.toContain('secret-key');
     expect(getApiKeyStorageType).toHaveBeenCalled();
+    expect(lastFrame()).toMatchSnapshot();
     unmount();
   });
 
