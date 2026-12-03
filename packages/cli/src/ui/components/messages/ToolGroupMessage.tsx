@@ -342,7 +342,7 @@ export const ToolGroupMessage: React.FC<ToolGroupMessageProps> = ({
 
   let countToolCallsWithResults = 0;
   for (const tool of visibleToolCalls) {
-    if (tool.kind !== Kind.Agent) {
+    if (tool.kind !== Kind.Agent && !isSkillToolCall(tool)) {
       if (isCompactTool(tool, isCompactModeEnabled)) {
         if (tool.hasDensePayload ?? hasDensePayload(tool)) {
           countToolCallsWithResults++;

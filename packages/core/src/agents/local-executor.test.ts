@@ -1175,7 +1175,8 @@ describe('LocalAgentExecutor', () => {
       expect(output.result).toBe('Both skills were activated.');
       expect(mockScheduleAgentTools).toHaveBeenCalledTimes(2);
 
-      const firstBatch = mockScheduleAgentTools.mock.calls[0][1] as ToolCallRequestInfo[];
+      const firstBatch = mockScheduleAgentTools.mock.calls[0][1] as
+        ToolCallRequestInfo[];
       expect(firstBatch).toHaveLength(2);
       expect(firstBatch).toEqual([
         expect.objectContaining({
