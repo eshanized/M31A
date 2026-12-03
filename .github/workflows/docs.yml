@@ -6,12 +6,30 @@ on:
       - 'master'
     paths:
       - 'website/**'
+      - 'packages/core/src/agents/**'
+      - 'packages/core/src/voice/**'
+      - 'packages/core/src/utils/retry*.ts'
+      - 'packages/cli/src/config/settingsSchema.ts'
+      - 'packages/cli/src/ui/key/keyBindings.ts'
+      - 'packages/cli/src/utils/devtoolsService.ts'
+      - 'packages/devtools/**'
+      - 'packages/core/src/tools/trackerTools.ts'
+      - 'packages/core/src/tools/definitions/trackerTools.ts'
       - '.github/workflows/docs.yml'
   pull_request:
     branches:
       - 'master'
     paths:
       - 'website/**'
+      - 'packages/core/src/agents/**'
+      - 'packages/core/src/voice/**'
+      - 'packages/core/src/utils/retry*.ts'
+      - 'packages/cli/src/config/settingsSchema.ts'
+      - 'packages/cli/src/ui/key/keyBindings.ts'
+      - 'packages/cli/src/utils/devtoolsService.ts'
+      - 'packages/devtools/**'
+      - 'packages/core/src/tools/trackerTools.ts'
+      - 'packages/core/src/tools/definitions/trackerTools.ts'
       - '.github/workflows/docs.yml'
   workflow_dispatch:
 
@@ -52,6 +70,10 @@ jobs:
       - name: 'Install documentation dependencies'
         working-directory: 'website'
         run: 'npm ci'
+
+      - name: 'Validate documentation locales and navigation'
+        working-directory: 'website'
+        run: 'npm run check:docs'
 
       - name: 'Build documentation site'
         working-directory: 'website'

@@ -19,6 +19,7 @@ setting, or file format.
 - **Want to know why the agent behaves a certain way?** Read
   [Concepts](./concepts/index.md).
 - **Want to build something?** Pick a [Tutorial](./tutorials/index.md).
+- **Need practical guidance?** Browse the [User guides](./guides/index.md).
 - **Need an exact value?** Use [Reference](./reference/cli.md).
 
 ## Version and license

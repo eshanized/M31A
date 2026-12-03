@@ -33,7 +33,7 @@ effect after restarting M31A. For how scopes merge, see
 | `plan.directory` | unset | Directory for plan artifacts. |
 | `plan.modelRouting` | `true` | Route between model tiers in Plan Mode. |
 | `retryFetchErrors` | `true` | Retry transient fetch failures. |
-| `maxAttempts` | `10` | Maximum main-model attempts (capped at 10). |
+| `maxAttempts` | `11` | Maximum main-model attempts (1 initial attempt plus up to 10 retries; capped at 11). |
 | `debugKeystrokeLogging` | `false` | Log keystrokes for debugging. |
 | `sessionRetention.enabled` | `true` | Automatic session cleanup. |
 | `sessionRetention.maxAge` | `30d` | Age-based retention. |

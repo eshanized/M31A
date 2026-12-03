@@ -27,7 +27,7 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 | `plan.directory` | अनसेट | प्लान आर्टिफैक्ट्स के लिए डायरेक्टरी। |
 | `plan.modelRouting` | `true` | प्लान मोड में मॉडल टियर्स के बीच रूट। |
 | `retryFetchErrors` | `true` | ट्रांजिएंट फेच विफलताओं को रीट्राई करें। |
-| `maxAttempts` | `10` | अधिकतम मेन-मॉडल प्रयास (10 पर कैप्ड)। |
+| `maxAttempts` | `11` | अधिकतम मेन-मॉडल प्रयास (1 प्रारंभिक प्रयास और अधिकतम 10 retries; 11 तक सीमित)। |
 | `debugKeystrokeLogging` | `false` | डीबगिंग के लिए कीस्ट्रोक्स लॉग करें। |
 | `sessionRetention.enabled` | `true` | ऑटोमैटिक सेशन क्लीनअप। |
 | `sessionRetention.maxAge` | `30d` | एज-आधारित रिटेंशन। |
