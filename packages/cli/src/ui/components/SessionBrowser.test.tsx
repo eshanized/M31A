@@ -354,15 +354,55 @@ describe('SessionBrowser component', () => {
       />,
     );
 
-    // Active selection is at 0 (current session).
+    // Enter on the current session returns to the active conversation.
     triggerKey({ name: 'enter', sequence: '\r' });
     await waitUntilReady();
     expect(onResumeSession).not.toHaveBeenCalled();
+    expect(onExit).toHaveBeenCalledTimes(1);
 
-    // Attempt delete.
+    // The current session cannot be deleted.
     triggerKey({ sequence: 'x', name: 'x' });
     await waitUntilReady();
     expect(onDeleteSession).not.toHaveBeenCalled();
+  });
+
+  it('requires confirmation before deleting a saved conversation', async () => {
+    const session = createSession({
+      id: 'delete-me',
+      file: 'delete-me',
+      displayName: 'Conversation to delete',
+      messageCount: 7,
+    });
+    const onDeleteSession = vi.fn().mockResolvedValue(undefined);
+    const onExit = vi.fn();
+    const { lastFrame, waitUntilReady } = await render(
+      <TestSessionBrowser
+        config={createMockConfig()}
+        onResumeSession={vi.fn()}
+        onDeleteSession={onDeleteSession}
+        onExit={onExit}
+        testSessions={[session]}
+      />,
+    );
+
+    triggerKey({ sequence: 'x', name: 'x' });
+    await waitUntilReady();
+    expect(lastFrame()).toContain('Permanently delete this conversation?');
+    expect(lastFrame()).toContain('7 messages');
+    expect(onDeleteSession).not.toHaveBeenCalled();
+
+    triggerKey({ sequence: 'n', name: 'n' });
+    await waitUntilReady();
+    expect(lastFrame()).not.toContain('Permanently delete this conversation?');
+    expect(onDeleteSession).not.toHaveBeenCalled();
+
+    triggerKey({ sequence: 'x', name: 'x' });
+    triggerKey({ sequence: 'y', name: 'y' });
+    await waitUntilReady();
+    await waitFor(() => {
+      expect(onDeleteSession).toHaveBeenCalledWith(session);
+      expect(lastFrame()).toContain('No auto-saved conversations found.');
+    });
   });
 
   it('shows an error state when loading sessions fails', async () => {
