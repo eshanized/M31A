@@ -69,6 +69,9 @@ class LocalSubagentProtocol implements AgentProtocol {
   private _agentEndEmitted = false;
   private _activeStreamId: string | undefined;
   private _abortController = new AbortController();
+  private readonly _externalAbortListener = (): void => {
+    this._abortController.abort();
+  };
 
   // Result promise wiring — re-created per stream in _beginNewStream()
   private _resultResolve!: (output: OutputObject) => void;
@@ -86,6 +89,7 @@ class LocalSubagentProtocol implements AgentProtocol {
     private readonly _rawActivityCallback?: (
       activity: SubagentActivityEvent,
     ) => void,
+    private readonly _externalSignal?: AbortSignal,
   ) {}
 
   // ---------------------------------------------------------------------------
@@ -178,6 +182,15 @@ class LocalSubagentProtocol implements AgentProtocol {
     this._streamId = randomUUID();
     this._eventCounter = 0;
     this._abortController = new AbortController();
+    if (this._externalSignal?.aborted) {
+      this._abortController.abort();
+    } else {
+      this._externalSignal?.addEventListener(
+        'abort',
+        this._externalAbortListener,
+        { once: true },
+      );
+    }
     this._agentStartEmitted = false;
     this._agentEndEmitted = false;
     this._activeStreamId = this._streamId;
@@ -190,6 +203,14 @@ class LocalSubagentProtocol implements AgentProtocol {
   private async _runExecutionInBackground(params: AgentInputs): Promise<void> {
     this._ensureAgentStart();
     try {
+      if (this._abortController.signal.aborted) {
+        this._ensureAgentEnd('aborted');
+        this._resultResolve({
+          result: '',
+          terminate_reason: AgentTerminateMode.ABORTED,
+        });
+        return;
+      }
       await this._runExecution(params);
     } catch (err: unknown) {
       if (this._abortController.signal.aborted || isAbortLikeError(err)) {
@@ -328,6 +349,10 @@ class LocalSubagentProtocol implements AgentProtocol {
 
   private _clearActiveStream(): void {
     this._activeStreamId = undefined;
+    this._externalSignal?.removeEventListener(
+      'abort',
+      this._externalAbortListener,
+    );
   }
 
   private _ensureAgentStart(): void {
@@ -411,12 +436,14 @@ export class LocalSubagentSession extends AgentSession {
     context: AgentLoopContext,
     messageBus: MessageBus,
     rawActivityCallback?: (activity: SubagentActivityEvent) => void,
+    signal?: AbortSignal,
   ) {
     const protocol = new LocalSubagentProtocol(
       definition,
       context,
       messageBus,
       rawActivityCallback,
+      signal,
     );
     super(protocol);
     this._localProtocol = protocol;

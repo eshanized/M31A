@@ -565,3 +565,73 @@ describe('durable team: concurrency limit', () => {
     });
   });
 });
+
+describe('durable team: cancellation and shutdown', () => {
+  it('aborts active work and waits until the handler has actually stopped', async () => {
+    let signalSeen = false;
+    const team = createTeam({
+      teamName: 'active-cancel',
+      runHandler: async (_run, signal) => {
+        await new Promise<void>((resolve) => {
+          signal.addEventListener(
+            'abort',
+            () => {
+              signalSeen = true;
+              resolve();
+            },
+            { once: true },
+          );
+        });
+        return 'late result must be discarded';
+      },
+    });
+    team.spawnTeammate({ id: 'alice' });
+    const run = team.startRun({ agentId: 'alice', message: 'work' });
+
+    const cancellation = team.cancelRun(run.id, 'superseded');
+    expect(signalSeen).toBe(true);
+    expect(cancellation.status).toBe('running');
+
+    const settled = await team.awaitRun(run.id);
+    expect(settled).toMatchObject({
+      status: 'cancelled',
+      error: 'superseded',
+    });
+    expect(settled.result).toBeUndefined();
+    expect(team.getSnapshot().activeRuns).toBe(0);
+  });
+
+  it('cancels queued teammate work on shutdown and rejects new runs', async () => {
+    let releaseFirst!: () => void;
+    const started: string[] = [];
+    const team = createTeam({
+      teamName: 'shutdown-queued',
+      maxConcurrentRuns: 1,
+      runHandler: async (run) => {
+        started.push(run.id);
+        if (run.message === 'first') {
+          await new Promise<void>((resolve) => {
+            releaseFirst = resolve;
+          });
+        }
+      },
+    });
+    team.spawnTeammate({ id: 'alice' });
+    team.spawnTeammate({ id: 'bob' });
+    const first = team.startRun({ agentId: 'alice', message: 'first' });
+    const queued = team.startRun({ agentId: 'bob', message: 'queued' });
+
+    expect(team.getRun(queued.id)?.status).toBe('queued');
+    team.shutdownTeammate('bob', 'not needed');
+    expect(team.getMember('bob')?.status).toBe('stopped');
+    expect(team.getRun(queued.id)).toMatchObject({ status: 'cancelled' });
+    expect(() =>
+      team.startRun({ agentId: 'bob', message: 'must not run' }),
+    ).toThrow(/stopped teammate/);
+
+    releaseFirst();
+    await team.awaitRun(first.id);
+    expect(started).toEqual([first.id]);
+    expect(team.getRun(queued.id)?.status).toBe('cancelled');
+  });
+});

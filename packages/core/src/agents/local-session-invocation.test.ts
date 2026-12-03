@@ -176,6 +176,7 @@ describe('LocalSessionInvocation', () => {
         mockContext,
         mockMessageBus,
         expect.any(Function),
+        signal,
       );
       expect(mockSession.send).toHaveBeenCalledWith({
         message: { content: [{ type: 'text', text: 'Execute task' }] },
@@ -807,5 +808,33 @@ describe('LocalSessionInvocation', () => {
         }),
       );
     });
+  });
+
+  it('handles a signal that was already aborted before execution starts', async () => {
+    const mockSession = setupMockSession({});
+    const controller = new AbortController();
+    controller.abort();
+    const invocation = new LocalSessionInvocation(
+      testDefinition,
+      mockContext,
+      { query: 'do not start' },
+      mockMessageBus,
+    );
+
+    await expect(
+      invocation.execute({
+        abortSignal: controller.signal,
+        updateOutput: vi.fn(),
+      }),
+    ).rejects.toThrow('Operation cancelled by user');
+
+    expect(mockSession.abort).toHaveBeenCalled();
+    expect(MockLocalSubagentSession).toHaveBeenCalledWith(
+      testDefinition,
+      mockContext,
+      mockMessageBus,
+      expect.any(Function),
+      controller.signal,
+    );
   });
 });

@@ -124,11 +124,16 @@ export class RemoteSessionInvocation extends BaseToolInvocation<
       this.context,
       this.messageBus,
       priorState,
+      _signal,
     );
 
     // Wire external abort signal to session abort
     const abortListener = () => void session.abort();
-    _signal?.addEventListener('abort', abortListener, { once: true });
+    if (_signal?.aborted) {
+      void session.abort();
+    } else {
+      _signal?.addEventListener('abort', abortListener, { once: true });
+    }
 
     // Subscribe for parent session observability
     let unsubscribeParent: (() => void) | undefined;

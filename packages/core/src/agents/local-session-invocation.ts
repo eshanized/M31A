@@ -91,6 +91,7 @@ export class LocalSessionInvocation extends BaseToolInvocation<
       this.context,
       this.messageBus,
       (activity) => tracker.handleActivity(activity),
+      signal,
     );
 
     // Subscribe for parent session observability
@@ -101,7 +102,11 @@ export class LocalSessionInvocation extends BaseToolInvocation<
 
     // Wire external abort signal to session abort
     const abortListener = () => void session.abort();
-    signal.addEventListener('abort', abortListener, { once: true });
+    if (signal.aborted) {
+      void session.abort();
+    } else {
+      signal.addEventListener('abort', abortListener, { once: true });
+    }
 
     try {
       if (updateOutput) {
@@ -121,7 +126,10 @@ export class LocalSessionInvocation extends BaseToolInvocation<
 
       const output = await session.getResult();
 
-      if (output.terminate_reason === AgentTerminateMode.ABORTED) {
+      if (
+        signal.aborted ||
+        output.terminate_reason === AgentTerminateMode.ABORTED
+      ) {
         if (updateOutput) {
           updateOutput(tracker.buildProgress(SubagentState.CANCELLED));
         }

@@ -433,6 +433,28 @@ describe('LocalSubagentSession (protocol)', () => {
   // getResult() promise
   // ---------------------------------------------------------------------------
 
+  describe('pre-aborted signal', () => {
+    it('does not start the executor when the external signal is pre-aborted', async () => {
+      const controller = new AbortController();
+      controller.abort();
+      const session = new LocalSubagentSession(
+        testDefinition,
+        mockContext,
+        mockMessageBus,
+        undefined,
+        controller.signal,
+      );
+
+      await session.send({
+        message: { content: [{ type: 'text', text: 'must not run' }] },
+      });
+      const output = await session.getResult();
+
+      expect(output.terminate_reason).toBe(AgentTerminateMode.ABORTED);
+      expect(MockLocalAgentExecutor.create).not.toHaveBeenCalled();
+    });
+  });
+
   describe('getResult()', () => {
     it('resolves with OutputObject on GOAL termination', async () => {
       const session = new LocalSubagentSession(

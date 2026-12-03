@@ -649,6 +649,30 @@ describe('RemoteSubagentSession (protocol)', () => {
     });
   });
 
+  describe('pre-aborted signal', () => {
+    it('does not call A2A when the external signal is pre-aborted', async () => {
+      const controller = new AbortController();
+      controller.abort();
+      const session = new RemoteSubagentSession(
+        mockDefinition,
+        mockContext,
+        mockMessageBus,
+        undefined,
+        controller.signal,
+      );
+
+      await session.send({
+        message: { content: [{ type: 'text', text: 'must not run' }] },
+      });
+      const result = await session.getResult();
+
+      expect(result.llmContent).toEqual([
+        { text: wrapUntrusted('', 'remote_agent') },
+      ]);
+      expect(mockClientManager.sendMessageStream).not.toHaveBeenCalled();
+    });
+  });
+
   // ---------------------------------------------------------------------------
   // Abort
   // ---------------------------------------------------------------------------

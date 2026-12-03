@@ -106,6 +106,7 @@ export interface TeamToolParams {
     | 'mission_log'
     | 'run_start'
     | 'run_await'
+    | 'run_cancel'
     | 'runs_list'
     | 'save'
     | 'load';
@@ -117,6 +118,7 @@ export interface TeamToolParams {
   taskDescription?: string;
   taskId?: string;
   runId?: string;
+  reason?: string;
   priority?: number;
   dependsOn?: string[];
   ownedPaths?: string[];
@@ -132,7 +134,7 @@ export interface TeamToolParams {
 export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
   static readonly Name = TEAM_TOOL_NAME;
 
-  private service: TeamService | undefined;
+  private readonly services = new Map<string, TeamService>();
 
   constructor(
     private readonly config: Config,
@@ -148,7 +150,7 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
         'file ownership is rejected.',
         'Actions: status, spawn, task_add, task_claim, task_complete,',
         'message_send, mailbox_read, mission_log, run_start, run_await,',
-        'runs_list, save, load.',
+        'run_cancel, runs_list, save, load.',
       ].join(' '),
       Kind.Agent,
       {
@@ -167,6 +169,7 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
               'mission_log',
               'run_start',
               'run_await',
+              'run_cancel',
               'runs_list',
               'save',
               'load',
@@ -192,7 +195,14 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
           title: { type: 'string', description: 'Task title.' },
           taskDescription: { type: 'string', description: 'Task details.' },
           taskId: { type: 'string', description: 'Task id.' },
-          runId: { type: 'string', description: 'Run id for run_await.' },
+          runId: {
+            type: 'string',
+            description: 'Run id for run_await or run_cancel.',
+          },
+          reason: {
+            type: 'string',
+            description: 'Optional reason for cancelling a run.',
+          },
           priority: {
             type: 'number',
             description: 'Run priority (higher runs first).',
@@ -222,10 +232,11 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
     );
   }
 
-  private createDefaultRunHandler(): TeamRunHandler {
-    return async (run) => {
+  private createDefaultRunHandler(getTeam: () => TeamService): TeamRunHandler {
+    return async (run, signal) => {
+      const team = getTeam();
       const registry = this.config.getAgentRegistry?.();
-      const member = this.service?.getMember(run.agentId);
+      const member = team.getMember(run.agentId);
       const selectedAgentName = member?.agentName ?? 'generalist';
       const definition = registry?.getDefinition(selectedAgentName);
       if (!definition || definition.kind !== 'local') {
@@ -273,7 +284,7 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
           this.config.getProjectRoot(),
         );
         const baseName = safeWorktreeName(
-          this.service?.getTeamId() ?? 'team',
+          team.getTeamId() ?? 'team',
           run.agentId,
         );
         const worktreeName = recreatedFromMissing
@@ -281,8 +292,8 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
           : baseName;
         const worktree = await worktreeService.setup(worktreeName);
         workspacePath = worktree.path;
-        this.service?.setMemberWorkspace(run.agentId, workspacePath);
-        await this.service?.save();
+        team.setMemberWorkspace(run.agentId, workspacePath);
+        await team.save();
       }
 
       const rolePrompt = member?.description?.trim();
@@ -303,7 +314,6 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
         : definition;
 
       const workspaceContext = new WorkspaceContext(workspacePath);
-      const controller = new AbortController();
       const output = await runWithScopedTargetDir(workspacePath, () =>
         runWithScopedWorkspaceContext(workspaceContext, async () => {
           const executor = await LocalAgentExecutor.create(
@@ -312,7 +322,7 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
           );
           return executor.run(
             mapTeamAgentInputs(definition.inputConfig.inputSchema, run.message),
-            controller.signal,
+            signal,
           );
         }),
       );
@@ -321,19 +331,43 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
   }
 
   private getService(params: TeamToolParams): TeamService {
-    if (!this.service) {
-      const statePath = path.join(
-        this.config.storage.getProjectTempDir(),
-        'teams',
-        `${params.teamName ?? 'default'}.json`,
+    const requestedName = params.teamName?.trim() || 'default';
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(requestedName)) {
+      throw new Error(
+        'teamName must be 1-64 characters and contain only letters, numbers, hyphens, or underscores.',
       );
-      this.service = new TeamService({
-        teamName: params.teamName,
-        statePath,
-        runHandler: this.customRunHandler ?? this.createDefaultRunHandler(),
-      });
     }
-    return this.service;
+    const teamName = requestedName;
+    const existing = this.services.get(teamName);
+    if (existing) {
+      return existing;
+    }
+
+    const teamsDirectory = path.resolve(
+      this.config.storage.getProjectTempDir(),
+      'teams',
+    );
+    const statePath = path.resolve(teamsDirectory, `${teamName}.json`);
+    if (path.dirname(statePath) !== teamsDirectory) {
+      throw new Error('Resolved team state path escaped the teams directory.');
+    }
+
+    const serviceRef: { current?: TeamService } = {};
+    const service = new TeamService({
+      teamName,
+      statePath,
+      runHandler:
+        this.customRunHandler ??
+        this.createDefaultRunHandler(() => {
+          if (!serviceRef.current) {
+            throw new Error('Team service is not initialized.');
+          }
+          return serviceRef.current;
+        }),
+    });
+    serviceRef.current = service;
+    this.services.set(teamName, service);
+    return service;
   }
 
   protected override validateToolParamValues(
@@ -360,6 +394,9 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
     }
     if (params.action === 'task_claim' && !params.taskId) {
       return 'taskId is required for task_claim.';
+    }
+    if (params.action === 'run_cancel' && !params.runId) {
+      return 'runId is required for run_cancel.';
     }
     if (
       params.action === 'run_start' &&
@@ -501,6 +538,9 @@ class TeamToolInvocation extends BaseToolInvocation<
         output = p.runId
           ? await team.awaitRun(p.runId)
           : await team.awaitAllRuns();
+        break;
+      case 'run_cancel':
+        output = team.cancelRun(p.runId!, p.reason);
         break;
       case 'runs_list':
         output = team.listRuns({ agentId: p.agentId });

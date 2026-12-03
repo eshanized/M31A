@@ -183,6 +183,7 @@ export class TeamService {
   private readonly runs = new Map<string, TeamRunRecord>();
   private readonly queue: string[] = [];
   private readonly activeRuns = new Map<string, Promise<void>>();
+  private readonly activeAbortControllers = new Map<string, AbortController>();
   /** A teammate owns one worktree, so runs for that teammate must be serialized. */
   private readonly activeAgentIds = new Set<string>();
   private readonly waiters = new Map<string, Array<() => void>>();
@@ -295,7 +296,14 @@ export class TeamService {
       );
     }
     member.status = 'stopped';
+    const queuedRunIds = [...this.runs.values()]
+      .filter((run) => run.agentId === agentId && run.status === 'queued')
+      .map((run) => run.id);
+    for (const runId of queuedRunIds) {
+      this.cancelRun(runId, reason ?? 'Teammate shut down');
+    }
     this.emit({ type: 'member_shutdown', agentId, reason });
+    void this.persistStateBestEffort();
   }
 
   // -- Task board ----------------------------------------------------------
@@ -549,7 +557,12 @@ export class TeamService {
   // -- Bounded run dispatch ------------------------------------------------
 
   startRun(input: StartRunInput): TeamRunRecord {
-    this.requireMember(input.agentId);
+    const member = this.requireMember(input.agentId);
+    if (member.status === 'stopped') {
+      throw new Error(
+        `Cannot start a run for stopped teammate "${input.agentId}"`,
+      );
+    }
     if (input.taskId !== undefined) {
       const task = this.requireTask(input.taskId);
       if (task.status !== 'in_progress' || task.assignee !== input.agentId) {
@@ -634,14 +647,27 @@ export class TeamService {
     if (isTerminal(run.status)) {
       return copyRun(run);
     }
-    run.status = 'cancelled';
-    run.error = reason;
-    run.endedAt = this.timestamp();
+
+    if (run.status === 'running') {
+      const controller = this.activeAbortControllers.get(runId);
+      if (!controller) {
+        throw new Error(`Run "${runId}" has no active cancellation controller`);
+      }
+      if (reason !== undefined) {
+        run.error = reason;
+      }
+      controller.abort();
+      // Keep the run active until its handler actually stops. This prevents
+      // waiters and the dispatcher from treating still-running work as done.
+      void this.persistStateBestEffort();
+      return copyRun(run);
+    }
+
     const index = this.queue.indexOf(runId);
     if (index >= 0) {
       this.queue.splice(index, 1);
     }
-    this.emit({ type: 'run_cancelled', run: copyRun(run) });
+    this.markRunCancelled(run, reason);
     void this.persistStateBestEffort();
     this.notifyWaiters(runId);
     return copyRun(run);
@@ -921,9 +947,12 @@ export class TeamService {
     for (let index = 0; index < this.queue.length; index++) {
       const id = this.queue[index];
       const run = id === undefined ? undefined : this.runs.get(id);
+      const member = run ? this.members.get(run.agentId) : undefined;
       if (
         !run ||
         run.status !== 'queued' ||
+        !member ||
+        member.status === 'stopped' ||
         this.activeAgentIds.has(run.agentId)
       ) {
         continue;
@@ -941,6 +970,8 @@ export class TeamService {
   }
 
   private executeRun(run: TeamRunRecord): void {
+    const controller = new AbortController();
+    this.activeAbortControllers.set(run.id, controller);
     this.activeAgentIds.add(run.agentId);
     run.status = 'running';
     run.startedAt = this.timestamp();
@@ -966,7 +997,7 @@ export class TeamService {
         }
         this.assertOwnershipAvailable(task.ownedPaths, run.taskId);
       }
-      work = this.runHandler?.(copyRun(run));
+      work = this.runHandler?.(copyRun(run), controller.signal);
     } catch (error) {
       work = Promise.reject(error);
     }
@@ -974,6 +1005,11 @@ export class TeamService {
       .then(
         async (result) => {
           if (run.status !== 'running') {
+            return;
+          }
+          if (controller.signal.aborted) {
+            this.markRunCancelled(run);
+            await this.persistStateBestEffort();
             return;
           }
           if (typeof result === 'string' && result.length > 0) {
@@ -988,6 +1024,11 @@ export class TeamService {
           if (run.status !== 'running') {
             return;
           }
+          if (controller.signal.aborted) {
+            this.markRunCancelled(run);
+            await this.persistStateBestEffort();
+            return;
+          }
           run.status = 'failed';
           run.error = error instanceof Error ? error.message : String(error);
           run.endedAt = this.timestamp();
@@ -996,12 +1037,20 @@ export class TeamService {
         },
       )
       .finally(() => {
+        this.activeAbortControllers.delete(run.id);
         this.activeRuns.delete(run.id);
         this.activeAgentIds.delete(run.agentId);
         this.notifyWaiters(run.id);
         this.dispatch();
       });
     this.activeRuns.set(run.id, promise);
+  }
+
+  private markRunCancelled(run: TeamRunRecord, reason?: string): void {
+    run.status = 'cancelled';
+    run.error = reason ?? run.error ?? 'Run cancelled';
+    run.endedAt = this.timestamp();
+    this.emit({ type: 'run_cancelled', run: copyRun(run) });
   }
 
   private notifyWaiters(runId: string): void {

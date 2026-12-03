@@ -55,6 +55,9 @@ class RemoteSubagentProtocol implements AgentProtocol {
   private _agentEndEmitted = false;
   private _activeStreamId: string | undefined;
   private _abortController = new AbortController();
+  private readonly _externalAbortListener = (): void => {
+    this._abortController.abort();
+  };
 
   // A2A conversation state — persists across sends within this session instance
   private contextId: string | undefined;
@@ -78,6 +81,7 @@ class RemoteSubagentProtocol implements AgentProtocol {
     // Required for API parity across protocol constructors (local, remote, legacy)
     _messageBus: MessageBus,
     initialState?: { contextId?: string; taskId?: string },
+    private readonly _externalSignal?: AbortSignal,
   ) {
     this._agentName = definition.displayName ?? definition.name;
     if (initialState) {
@@ -164,6 +168,15 @@ class RemoteSubagentProtocol implements AgentProtocol {
     this._streamId = randomUUID();
     this._eventCounter = 0;
     this._abortController = new AbortController();
+    if (this._externalSignal?.aborted) {
+      this._abortController.abort();
+    } else {
+      this._externalSignal?.addEventListener(
+        'abort',
+        this._externalAbortListener,
+        { once: true },
+      );
+    }
     this._agentStartEmitted = false;
     this._agentEndEmitted = false;
     this._activeStreamId = this._streamId;
@@ -176,6 +189,14 @@ class RemoteSubagentProtocol implements AgentProtocol {
   private async _runStreamInBackground(query: string): Promise<void> {
     this._ensureAgentStart();
     try {
+      if (this._abortController.signal.aborted) {
+        this._ensureAgentEnd('aborted');
+        this._resultResolve({
+          llmContent: [{ text: wrapUntrusted('', 'remote_agent') }],
+          returnDisplay: '',
+        });
+        return;
+      }
       await this._runStream(query);
     } catch (err: unknown) {
       if (this._abortController.signal.aborted || isAbortLikeError(err)) {
@@ -322,6 +343,10 @@ class RemoteSubagentProtocol implements AgentProtocol {
 
   private _clearActiveStream(): void {
     this._activeStreamId = undefined;
+    this._externalSignal?.removeEventListener(
+      'abort',
+      this._externalAbortListener,
+    );
   }
 
   private _ensureAgentStart(): void {
@@ -403,12 +428,14 @@ export class RemoteSubagentSession extends AgentSession {
     context: AgentLoopContext,
     messageBus: MessageBus,
     initialState?: { contextId?: string; taskId?: string },
+    signal?: AbortSignal,
   ) {
     const protocol = new RemoteSubagentProtocol(
       definition,
       context,
       messageBus,
       initialState,
+      signal,
     );
     super(protocol);
     this._remoteProtocol = protocol;

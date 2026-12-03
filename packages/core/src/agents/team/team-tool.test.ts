@@ -300,4 +300,102 @@ describe('TeamTool', () => {
       fs.rmSync(outsideDir, { recursive: true, force: true });
     }
   });
+
+  it('rejects unsafe team names and keeps named teams isolated', async () => {
+    const signal = new AbortController().signal;
+    expect(() =>
+      tool.build({
+        action: 'spawn',
+        agentId: 'attacker',
+        teamName: '../../outside',
+      }),
+    ).toThrow(/teamName must be/);
+
+    await tool
+      .build({ action: 'spawn', agentId: 'alpha-worker', teamName: 'Alpha' })
+      .execute({ abortSignal: signal });
+    await tool
+      .build({ action: 'spawn', agentId: 'beta-worker', teamName: 'Beta' })
+      .execute({ abortSignal: signal });
+
+    const alpha = JSON.parse(
+      String(
+        (
+          await tool
+            .build({ action: 'status', teamName: 'Alpha' })
+            .execute({ abortSignal: signal })
+        ).llmContent,
+      ),
+    ) as { members: Array<{ id: string }> };
+    const beta = JSON.parse(
+      String(
+        (
+          await tool
+            .build({ action: 'status', teamName: 'Beta' })
+            .execute({ abortSignal: signal })
+        ).llmContent,
+      ),
+    ) as { members: Array<{ id: string }> };
+
+    expect(alpha.members.map((member) => member.id)).toContain('alpha-worker');
+    expect(alpha.members.map((member) => member.id)).not.toContain(
+      'beta-worker',
+    );
+    expect(beta.members.map((member) => member.id)).toContain('beta-worker');
+    expect(fs.readdirSync(path.join(dir, 'teams')).sort()).toEqual([
+      'Alpha.json',
+      'Beta.json',
+    ]);
+  });
+
+  it('allows run_cancel to abort active work through the tool', async () => {
+    const config = makeFakeConfig({});
+    config.storage.getProjectTempDir = () => dir;
+    const cancelTool = new TeamTool(
+      config,
+      createMockMessageBus(),
+      async (_run, signal) =>
+        new Promise<void>((resolve) => {
+          signal.addEventListener('abort', () => resolve(), { once: true });
+        }),
+    );
+    const signal = new AbortController().signal;
+
+    await cancelTool
+      .build({ action: 'spawn', agentId: 'worker' })
+      .execute({ abortSignal: signal });
+    const started = await cancelTool
+      .build({ action: 'run_start', agentId: 'worker', body: 'work' })
+      .execute({ abortSignal: signal });
+    const run = JSON.parse(String(started.llmContent)) as { id: string };
+
+    const requested = await cancelTool
+      .build({
+        action: 'run_cancel',
+        runId: run.id,
+        reason: 'stop requested',
+      })
+      .execute({ abortSignal: signal });
+    expect(JSON.parse(String(requested.llmContent))).toMatchObject({
+      status: 'running',
+      error: 'stop requested',
+    });
+
+    const settled = await cancelTool
+      .build({ action: 'run_await', runId: run.id })
+      .execute({ abortSignal: signal });
+    expect(JSON.parse(String(settled.llmContent))).toMatchObject({
+      status: 'cancelled',
+      error: 'stop requested',
+    });
+  });
+
+  it('allows run_await without a runId to await all runs', async () => {
+    const signal = new AbortController().signal;
+    const result = await tool
+      .build({ action: 'run_await' })
+      .execute({ abortSignal: signal });
+
+    expect(JSON.parse(String(result.llmContent))).toEqual([]);
+  });
 });
