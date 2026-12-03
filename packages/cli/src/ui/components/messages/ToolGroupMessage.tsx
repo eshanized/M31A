@@ -268,7 +268,6 @@ export const ToolGroupMessage: React.FC<ToolGroupMessageProps> = ({
         nextGroup.kind === 'tool' &&
         isTopicTool(nextGroup.tool.name);
 
-      const isAgentGroup = group.kind === 'agents';
       const isExploreGroup = group.kind === 'explore';
       const isCompact =
         isExploreGroup ||
