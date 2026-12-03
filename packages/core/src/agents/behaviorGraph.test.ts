@@ -130,7 +130,7 @@ describe('buildAgentBehaviorGraph', () => {
         }),
         agent({ kind: 'remote', name: 'remote-worker' }),
       ],
-      knownTools: ['read_file', 'edit_file'],
+      knownTools: ['read_file', 'edit_file', 'delete_file'],
       skills: [
         {
           name: 'review',
