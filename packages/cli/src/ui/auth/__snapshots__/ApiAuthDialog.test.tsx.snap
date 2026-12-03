@@ -5,15 +5,15 @@ exports[`ApiAuthDialog > renders correctly 1`] = `
 │                                                                                                  │
 │ Enter NVIDIA NIM API Key                                                                         │
 │                                                                                                  │
-│ Please enter your NVIDIA NIM API key (NVIDIA_API_KEY). It will be securely stored in your system │
-│ keychain.                                                                                        │
+│ Enter your NVIDIA NIM API key (NVIDIA_API_KEY). The key is masked while you type.                 │
+│ Credential storage: operating-system keychain                                                   │
 │ You can get an API key from https://build.nvidia.com/                                            │
 │                                                                                                  │
 │ ╭──────────────────────────────────────────────────────────────────────────────────────────────╮ │
 │ │ Paste your API key here                                                                      │ │
 │ ╰──────────────────────────────────────────────────────────────────────────────────────────────╯ │
 │                                                                                                  │
-│ (Press Enter to submit, Esc to cancel, Ctrl+C to clear stored key)                               │
+│ (Enter submit · Esc cancel · Ctrl+R reveal/hide · Ctrl+C clear stored key)                       │
 │                                                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 "

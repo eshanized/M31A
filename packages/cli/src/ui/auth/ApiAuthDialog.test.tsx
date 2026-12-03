@@ -1,13 +1,14 @@
 import { renderWithProviders } from '../../test-utils/render.js';
 import { waitFor } from '../../test-utils/async.js';
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
+import { act } from 'react';
 import { ApiAuthDialog } from './ApiAuthDialog.js';
 import { useKeypress } from '../hooks/useKeypress.js';
 import {
   useTextBuffer,
   type TextBuffer,
 } from '../components/shared/text-buffer.js';
-import { clearApiKey } from '@m31a/core';
+import { clearApiKey, getApiKeyStorageType } from '@m31a/core';
 
 // Mocks
 vi.mock('@m31a/core', async (importOriginal) => {
@@ -15,6 +16,7 @@ vi.mock('@m31a/core', async (importOriginal) => {
   return {
     ...actual,
     clearApiKey: vi.fn().mockResolvedValue(undefined),
+    getApiKeyStorageType: vi.fn().mockResolvedValue('keychain'),
   };
 });
 
@@ -70,11 +72,58 @@ describe('ApiAuthDialog', () => {
     mockedUseTextBuffer.mockReturnValue(mockBuffer);
   });
 
-  it('renders correctly', async () => {
+  it('renders masked input and the selected credential storage backend', async () => {
+    mockBuffer.text = 'secret-key';
+    mockBuffer.viewportVisualLines = ['secret-key'];
     const { lastFrame, unmount } = await renderWithProviders(
       <ApiAuthDialog onSubmit={onSubmit} onCancel={onCancel} />,
     );
-    expect(lastFrame()).toMatchSnapshot();
+
+    await waitFor(() => {
+      expect(lastFrame()).toContain('operating-system keychain');
+    });
+    expect(lastFrame()).toContain('••••••••••');
+    expect(lastFrame()).not.toContain('secret-key');
+    expect(getApiKeyStorageType).toHaveBeenCalled();
+    unmount();
+  });
+
+  it('reveals and hides the API key with Ctrl+R', async () => {
+    mockBuffer.text = 'secret-key';
+    mockBuffer.viewportVisualLines = ['secret-key'];
+    const { lastFrame, unmount } = await renderWithProviders(
+      <ApiAuthDialog onSubmit={onSubmit} onCancel={onCancel} />,
+    );
+    const dialogKeypressHandler = mockedUseKeypress.mock.calls[0][0];
+
+    expect(lastFrame()).not.toContain('secret-key');
+    await act(async () => {
+      dialogKeypressHandler({
+        name: 'r',
+        shift: false,
+        alt: false,
+        ctrl: true,
+        cmd: false,
+        sequence: 'r',
+      });
+    });
+    await waitFor(() => {
+      expect(lastFrame()).toContain('secret-key');
+    });
+
+    await act(async () => {
+      dialogKeypressHandler({
+        name: 'r',
+        shift: false,
+        alt: false,
+        ctrl: true,
+        cmd: false,
+        sequence: 'r',
+      });
+    });
+    await waitFor(() => {
+      expect(lastFrame()).not.toContain('secret-key');
+    });
     unmount();
   });
 
