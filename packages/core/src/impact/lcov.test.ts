@@ -12,6 +12,7 @@ import {
   parseLcov,
   readWorkspaceLcovReports,
   summarizeLcovCoverage,
+  type WorkspaceLcovReports,
 } from './lcov.js';
 
 let temporaryRoots: string[] = [];
@@ -148,7 +149,7 @@ describe('summarizeLcovCoverage', () => {
     const root = await makeRoot();
     const mathFile = path.join(root, 'src', 'math.ts');
     const otherFile = path.join(root, 'src', 'other.ts');
-    const reports = {
+    const reports: WorkspaceLcovReports = {
       available: true,
       reportPaths: [path.join(root, 'coverage', 'lcov.info')],
       diagnostics: ['fixture warning'],
