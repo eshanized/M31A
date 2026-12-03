@@ -66,7 +66,10 @@ export type DependencyInspector = (
 
 function isPathInside(root: string, candidate: string): boolean {
   const relative = path.relative(root, candidate);
-  return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
+  return (
+    relative === '' ||
+    (relative !== '..' && !relative.startsWith('..' + path.sep))
+  );
 }
 
 function isSourceFile(filePath: string): boolean {
@@ -114,9 +117,13 @@ export async function expandOwnedSourceFiles(
         unresolvedPaths.push(original);
         return;
       }
-      files.add(path.resolve(candidate));
-      if (files.size >= maxFiles) {
-        truncated = true;
+      const absolutePath = path.resolve(candidate);
+      if (!files.has(absolutePath)) {
+        if (files.size >= maxFiles) {
+          truncated = true;
+          return;
+        }
+        files.add(absolutePath);
       }
       return;
     }
@@ -232,12 +239,9 @@ export async function findSemanticOwnershipConflicts(
           });
           continue;
         }
-        if (forward === 'unknown') {
-          unresolvedPairs.push({ proposedFile, existingFile });
-          continue;
-        }
 
         if (comparisons >= maxComparisons) {
+          unresolvedPairs.push({ proposedFile, existingFile });
           truncated = true;
           return { conflicts, unresolvedPairs, comparisons, truncated };
         }
@@ -250,7 +254,7 @@ export async function findSemanticOwnershipConflicts(
             existingFile,
             direction: 'existing_depends_on_proposed',
           });
-        } else if (reverse === 'unknown') {
+        } else if (forward === 'unknown' || reverse === 'unknown') {
           unresolvedPairs.push({ proposedFile, existingFile });
         }
       }
