@@ -98,12 +98,12 @@ describe('TeamTool', () => {
   it(
     'produces distinct bounded worktree names for long or punctuated IDs',
     () => {
-    const teamId = 'team_with_a_very_long_identifier_prefix_1234567890';
-    const first = safeWorktreeName(teamId, 'specialist-alpha-worker-1');
-    const second = safeWorktreeName(teamId, 'specialist-alpha-worker-2');
-    expect(first.length).toBeLessThanOrEqual(60);
-    expect(second.length).toBeLessThanOrEqual(60);
-    expect(first).not.toBe(second);
+      const teamId = 'team_with_a_very_long_identifier_prefix_1234567890';
+      const first = safeWorktreeName(teamId, 'specialist-alpha-worker-1');
+      const second = safeWorktreeName(teamId, 'specialist-alpha-worker-2');
+      expect(first.length).toBeLessThanOrEqual(60);
+      expect(second.length).toBeLessThanOrEqual(60);
+      expect(first).not.toBe(second);
   });
 
   it('exposes the canonical agent_team tool name', () => {
@@ -169,146 +169,146 @@ describe('TeamTool', () => {
   it(
     'supports run_start, run_await, and runs_list via runHandler',
     async () => {
-    const config = makeFakeConfig({});
-    config.storage.getProjectTempDir = () => dir;
-    const customTool = new TeamTool(
-      config,
-      createMockMessageBus(),
-      async (run) => `Executed ${run.agentId}: ${run.message}`,
-    );
-    const signal = new AbortController().signal;
+      const config = makeFakeConfig({});
+      config.storage.getProjectTempDir = () => dir;
+      const customTool = new TeamTool(
+        config,
+        createMockMessageBus(),
+        async (run) => `Executed ${run.agentId}: ${run.message}`,
+      );
+      const signal = new AbortController().signal;
 
-    await customTool
-      .build({ action: 'spawn', agentId: 'worker' })
-      .execute({ abortSignal: signal });
-    const started = await customTool
-      .build({
-        action: 'run_start',
-        agentId: 'worker',
-        body: 'audit module',
-      })
-      .execute({ abortSignal: signal });
-    const run = JSON.parse(String(started.llmContent)) as { id: string };
+      await customTool
+        .build({ action: 'spawn', agentId: 'worker' })
+        .execute({ abortSignal: signal });
+      const started = await customTool
+        .build({
+          action: 'run_start',
+          agentId: 'worker',
+          body: 'audit module',
+        })
+        .execute({ abortSignal: signal });
+      const run = JSON.parse(String(started.llmContent)) as { id: string };
 
-    const awaited = await customTool
-      .build({ action: 'run_await', runId: run.id })
-      .execute({ abortSignal: signal });
-    const settled = JSON.parse(String(awaited.llmContent)) as {
-      status: string;
-      result: string;
-    };
-    expect(settled.status).toBe('completed');
-    expect(settled.result).toBe('Executed worker: audit module');
+      const awaited = await customTool
+        .build({ action: 'run_await', runId: run.id })
+        .execute({ abortSignal: signal });
+      const settled = JSON.parse(String(awaited.llmContent)) as {
+        status: string;
+        result: string;
+      };
+      expect(settled.status).toBe('completed');
+      expect(settled.result).toBe('Executed worker: audit module');
   });
 
   it(
     'does not replay settled runs on load after async run completion',
     async () => {
-    const config = makeFakeConfig({});
-    config.storage.getProjectTempDir = () => dir;
-    let runCount = 0;
-    let finishRun!: () => void;
-    const asyncTool = new TeamTool(config, createMockMessageBus(), async () => {
-      runCount += 1;
-      await new Promise<void>((resolve) => {
-        finishRun = resolve;
+      const config = makeFakeConfig({});
+      config.storage.getProjectTempDir = () => dir;
+      let runCount = 0;
+      let finishRun!: () => void;
+      const asyncTool = new TeamTool(config, createMockMessageBus(), async () => {
+        runCount += 1;
+        await new Promise<void>((resolve) => {
+          finishRun = resolve;
+        });
+        return 'finished';
       });
-      return 'finished';
-    });
-    const signal = new AbortController().signal;
+      const signal = new AbortController().signal;
 
-    await asyncTool
-      .build({ action: 'spawn', agentId: 'worker' })
-      .execute({ abortSignal: signal });
-    const started = await asyncTool
-      .build({ action: 'run_start', agentId: 'worker', body: 'task' })
-      .execute({ abortSignal: signal });
-    const run = JSON.parse(String(started.llmContent)) as { id: string };
+      await asyncTool
+        .build({ action: 'spawn', agentId: 'worker' })
+        .execute({ abortSignal: signal });
+      const started = await asyncTool
+        .build({ action: 'run_start', agentId: 'worker', body: 'task' })
+        .execute({ abortSignal: signal });
+      const run = JSON.parse(String(started.llmContent)) as { id: string };
 
-    await expect(
-      asyncTool.build({ action: 'load' }).execute({ abortSignal: signal }),
-    ).rejects.toThrow(/still active/);
+      await expect(
+        asyncTool.build({ action: 'load' }).execute({ abortSignal: signal }),
+      ).rejects.toThrow(/still active/);
 
-    finishRun();
-    await asyncTool
-      .build({ action: 'run_await', runId: run.id })
-      .execute({ abortSignal: signal });
+      finishRun();
+      await asyncTool
+        .build({ action: 'run_await', runId: run.id })
+        .execute({ abortSignal: signal });
 
-    const reloaded = await asyncTool
-      .build({ action: 'load' })
-      .execute({ abortSignal: signal });
-    expect(JSON.parse(String(reloaded.llmContent))).toMatchObject({
-      loaded: true,
-      recoveredRuns: 0,
-    });
-    expect(runCount).toBe(1);
+      const reloaded = await asyncTool
+        .build({ action: 'load' })
+        .execute({ abortSignal: signal });
+      expect(JSON.parse(String(reloaded.llmContent))).toMatchObject({
+        loaded: true,
+        recoveredRuns: 0,
+      });
+      expect(runCount).toBe(1);
   });
 
   it(
     'rejects persisted teammate workspacePath values outside project worktrees',
     async () => {
-    const projectDir = fs.mkdtempSync(
-      path.join(os.tmpdir(), 'team-tool-project-'),
-    );
-    const outsideDir = fs.mkdtempSync(
-      path.join(os.tmpdir(), 'team-tool-outside-'),
-    );
-    try {
-      const config = makeFakeConfig({ targetDir: projectDir });
-      config.storage.getProjectTempDir = () => dir;
-      const fakeLocalAgent = {
-        kind: 'local',
-        name: 'generalist',
-        description: 'Generalist test agent',
-        inputConfig: { inputSchema: {} },
-        modelConfig: { model: 'inherit' },
-        runConfig: { maxTimeMinutes: 1, maxTurns: 1 },
-        promptConfig: { systemPrompt: 'test' },
-      } as unknown as AgentDefinition;
-      vi.spyOn(config, 'getAgentRegistry').mockReturnValue({
-        getDefinition: () => fakeLocalAgent,
-      } as unknown as ReturnType<typeof config.getAgentRegistry>);
-      const teamTool = new TeamTool(config, createMockMessageBus());
-      const signal = new AbortController().signal;
+      const projectDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), 'team-tool-project-'),
+      );
+      const outsideDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), 'team-tool-outside-'),
+      );
+      try {
+        const config = makeFakeConfig({ targetDir: projectDir });
+        config.storage.getProjectTempDir = () => dir;
+        const fakeLocalAgent = {
+          kind: 'local',
+          name: 'generalist',
+          description: 'Generalist test agent',
+          inputConfig: { inputSchema: {} },
+          modelConfig: { model: 'inherit' },
+          runConfig: { maxTimeMinutes: 1, maxTurns: 1 },
+          promptConfig: { systemPrompt: 'test' },
+        } as unknown as AgentDefinition;
+        vi.spyOn(config, 'getAgentRegistry').mockReturnValue({
+          getDefinition: () => fakeLocalAgent,
+        } as unknown as ReturnType<typeof config.getAgentRegistry>);
+        const teamTool = new TeamTool(config, createMockMessageBus());
+        const signal = new AbortController().signal;
 
-      await teamTool
-        .build({ action: 'spawn', agentId: 'worker' })
-        .execute({ abortSignal: signal });
+        await teamTool
+          .build({ action: 'spawn', agentId: 'worker' })
+          .execute({ abortSignal: signal });
 
-      const stateFiles = fs
-        .readdirSync(path.join(dir, 'teams'))
-        .filter((file) => file.endsWith('.json'));
-      const statePath = path.join(dir, 'teams', stateFiles[0]);
-      const raw = JSON.parse(fs.readFileSync(statePath, 'utf8')) as {
-        members: Array<{ id: string; workspacePath?: string }>;
-      };
-      const worker = raw.members.find((member) => member.id === 'worker');
-      if (worker) {
-        worker.workspacePath = outsideDir;
+        const stateFiles = fs
+          .readdirSync(path.join(dir, 'teams'))
+          .filter((file) => file.endsWith('.json'));
+        const statePath = path.join(dir, 'teams', stateFiles[0]);
+        const raw = JSON.parse(fs.readFileSync(statePath, 'utf8')) as {
+          members: Array<{ id: string; workspacePath?: string }>;
+        };
+        const worker = raw.members.find((member) => member.id === 'worker');
+        if (worker) {
+          worker.workspacePath = outsideDir;
+        }
+        fs.writeFileSync(statePath, JSON.stringify(raw));
+
+        const reloadedTool = new TeamTool(config, createMockMessageBus());
+        await reloadedTool
+          .build({ action: 'load', teamName: 'default' })
+          .execute({ abortSignal: signal });
+        const runResult = await reloadedTool
+          .build({ action: 'run_start', agentId: 'worker', body: 'inspect' })
+          .execute({ abortSignal: signal });
+        const started = JSON.parse(String(runResult.llmContent)) as {
+          id: string;
+        };
+        const awaited = await reloadedTool
+          .build({ action: 'run_await', runId: started.id })
+          .execute({ abortSignal: signal });
+        expect(JSON.parse(String(awaited.llmContent))).toMatchObject({
+          status: 'failed',
+          error: expect.stringContaining('outside project worktrees'),
+        });
+      } finally {
+        fs.rmSync(projectDir, { recursive: true, force: true });
+        fs.rmSync(outsideDir, { recursive: true, force: true });
       }
-      fs.writeFileSync(statePath, JSON.stringify(raw));
-
-      const reloadedTool = new TeamTool(config, createMockMessageBus());
-      await reloadedTool
-        .build({ action: 'load', teamName: 'default' })
-        .execute({ abortSignal: signal });
-      const runResult = await reloadedTool
-        .build({ action: 'run_start', agentId: 'worker', body: 'inspect' })
-        .execute({ abortSignal: signal });
-      const started = JSON.parse(String(runResult.llmContent)) as {
-        id: string;
-      };
-      const awaited = await reloadedTool
-        .build({ action: 'run_await', runId: started.id })
-        .execute({ abortSignal: signal });
-      expect(JSON.parse(String(awaited.llmContent))).toMatchObject({
-        status: 'failed',
-        error: expect.stringContaining('outside project worktrees'),
-      });
-    } finally {
-      fs.rmSync(projectDir, { recursive: true, force: true });
-      fs.rmSync(outsideDir, { recursive: true, force: true });
-    }
   });
 
   it('rejects unsafe team names and keeps named teams isolated', async () => {
@@ -411,123 +411,126 @@ describe('TeamTool', () => {
   it(
     'rejects parallel tasks connected by a statically resolved Impact dependency',
     async () => {
-    await fs.promises.mkdir(path.join(dir, 'src'), { recursive: true });
-    await fs.promises.writeFile(
-      path.join(dir, 'src', 'a.ts'),
-      'export const a = 1;',
-    );
-    await fs.promises.writeFile(
-      path.join(dir, 'src', 'b.ts'),
-      "import { a } from './a.js'; export const b = a;",
-    );
-    const report = {
-      dependencyPaths: [
-        { hops: [{ resolutionStatus: 'statically_resolved' }] },
-      ],
-      unresolvedReferences: [],
-      knownLimitations: [],
-      analysisCoverage: { unsupportedFiles: 0 },
-    };
-    const explainDependency = vi.fn(async () => report);
-    config.getImpactService = () =>
-      ({
-        syncIndex: vi.fn(async () => ({})),
-        explainDependency,
-      }) as unknown as ReturnType<typeof config.getImpactService>;
+      await fs.promises.mkdir(path.join(dir, 'src'), { recursive: true });
+      await fs.promises.writeFile(
+        path.join(dir, 'src', 'a.ts'),
+        'export const a = 1;',
+      );
+      await fs.promises.writeFile(
+        path.join(dir, 'src', 'b.ts'),
+        "import { a } from './a.js'; export const b = a;",
+      );
+      const report = {
+        dependencyPaths: [
+          { hops: [{ resolutionStatus: 'statically_resolved' }] },
+        ],
+        unresolvedReferences: [],
+        knownLimitations: [],
+        analysisCoverage: { unsupportedFiles: 0 },
+      };
+      const explainDependency = vi.fn(async () => report);
+      config.getImpactService = () =>
+        ({
+          syncIndex: vi.fn(async () => ({})),
+          explainDependency,
+        }) as unknown as ReturnType<typeof config.getImpactService>;
 
-    const signal = new AbortController().signal;
-    await tool
-      .build({ action: 'spawn', agentId: 'alice' })
-      .execute({ abortSignal: signal });
-    await tool
-      .build({ action: 'spawn', agentId: 'bob' })
-      .execute({ abortSignal: signal });
+      const signal = new AbortController().signal;
+      await tool
+        .build({ action: 'spawn', agentId: 'alice' })
+        .execute({ abortSignal: signal });
+      await tool
+        .build({ action: 'spawn', agentId: 'bob' })
+        .execute({ abortSignal: signal });
 
-    const first = await tool
-      .build({
-        action: 'task_add',
-        title: 'Change A',
-        taskDescription: 'Modify the shared module',
-        agentId: 'alice',
-        ownedPaths: ['src/a.ts'],
-      })
-      .execute({ abortSignal: signal });
-    expect(JSON.parse(String(first.llmContent)).semanticAnalysis.checked).toBe(
-      false,
-    );
-
-    await expect(
-      tool
+      const first = await tool
         .build({
           action: 'task_add',
-          title: 'Change B',
-          taskDescription: 'Modify its dependent module',
-          agentId: 'bob',
-          ownedPaths: ['src/b.ts'],
+          title: 'Change A',
+          taskDescription: 'Modify the shared module',
+          agentId: 'alice',
+          ownedPaths: ['src/a.ts'],
         })
-        .execute({ abortSignal: signal }),
-    ).rejects.toThrow(/Static dependency conflict/);
-    expect(explainDependency).toHaveBeenCalled();
+        .execute({ abortSignal: signal });
+      expect(JSON.parse(String(first.llmContent)).semanticAnalysis.checked).toBe(
+        false,
+      );
+
+      await expect(
+        tool
+          .build({
+            action: 'task_add',
+            title: 'Change B',
+            taskDescription: 'Modify its dependent module',
+            agentId: 'bob',
+            ownedPaths: ['src/b.ts'],
+          })
+          .execute({ abortSignal: signal }),
+      ).rejects.toThrow(/Static dependency conflict/);
+      expect(explainDependency).toHaveBeenCalled();
   });
 
   it(
     'does not treat a bounded no-path Impact result as proof of independence',
     async () => {
-    await fs.promises.mkdir(path.join(dir, 'src'), { recursive: true });
-    await fs.promises.writeFile(path.join(dir, 'src', 'a.ts'), 'export const a = 1;');
-    await fs.promises.writeFile(
-      path.join(dir, 'src', 'b.ts'),
-      'export const b = 2;',
+      await fs.promises.mkdir(path.join(dir, 'src'), { recursive: true });
+      await fs.promises.writeFile(
+      path.join(dir, 'src', 'a.ts'),
+      'export const a = 1;',
     );
-    const explainDependency = vi.fn(async () => ({
-      dependencyPaths: [],
-      unresolvedReferences: [],
-      knownLimitations: [
-        'No static dependency path found from a.ts to b.ts within depth 8.',
-      ],
-      analysisCoverage: { unsupportedFiles: 0 },
-    }));
-    config.getImpactService = () =>
-      ({
-        syncIndex: vi.fn(async () => ({})),
-        explainDependency,
-      }) as unknown as ReturnType<typeof config.getImpactService>;
+      await fs.promises.writeFile(
+        path.join(dir, 'src', 'b.ts'),
+        'export const b = 2;',
+      );
+      const explainDependency = vi.fn(async () => ({
+        dependencyPaths: [],
+        unresolvedReferences: [],
+        knownLimitations: [
+          'No static dependency path found from a.ts to b.ts within depth 8.',
+        ],
+        analysisCoverage: { unsupportedFiles: 0 },
+      }));
+      config.getImpactService = () =>
+        ({
+          syncIndex: vi.fn(async () => ({})),
+          explainDependency,
+        }) as unknown as ReturnType<typeof config.getImpactService>;
 
-    const signal = new AbortController().signal;
-    await tool
-      .build({ action: 'spawn', agentId: 'alice' })
-      .execute({ abortSignal: signal });
-    await tool
-      .build({ action: 'spawn', agentId: 'bob' })
-      .execute({ abortSignal: signal });
-    await tool
-      .build({
-        action: 'task_add',
-        title: 'Own A',
-        taskDescription: 'Work on A',
-        agentId: 'alice',
-        ownedPaths: ['src/a.ts'],
-      })
-      .execute({ abortSignal: signal });
+      const signal = new AbortController().signal;
+      await tool
+        .build({ action: 'spawn', agentId: 'alice' })
+        .execute({ abortSignal: signal });
+      await tool
+        .build({ action: 'spawn', agentId: 'bob' })
+        .execute({ abortSignal: signal });
+      await tool
+        .build({
+          action: 'task_add',
+          title: 'Own A',
+          taskDescription: 'Work on A',
+          agentId: 'alice',
+          ownedPaths: ['src/a.ts'],
+        })
+        .execute({ abortSignal: signal });
 
-    const second = await tool
-      .build({
-        action: 'task_add',
-        title: 'Own B',
-        taskDescription: 'Work on B',
-        agentId: 'bob',
-        ownedPaths: ['src/b.ts'],
-      })
-      .execute({ abortSignal: signal });
-    const result = JSON.parse(String(second.llmContent)) as {
-      semanticAnalysis: { checked: boolean; unresolvedPairs: number };
-    };
+      const second = await tool
+        .build({
+          action: 'task_add',
+          title: 'Own B',
+          taskDescription: 'Work on B',
+          agentId: 'bob',
+          ownedPaths: ['src/b.ts'],
+        })
+        .execute({ abortSignal: signal });
+      const result = JSON.parse(String(second.llmContent)) as {
+        semanticAnalysis: { checked: boolean; unresolvedPairs: number };
+      };
 
-    expect(result.semanticAnalysis).toMatchObject({
-      checked: true,
-      unresolvedPairs: 1,
-    });
-    expect(explainDependency).toHaveBeenCalledTimes(2);
+      expect(result.semanticAnalysis).toMatchObject({
+        checked: true,
+        unresolvedPairs: 1,
+      });
+      expect(explainDependency).toHaveBeenCalledTimes(2);
   });
 
 });

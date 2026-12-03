@@ -80,213 +80,213 @@ describe('inspectSemanticTaskOwnership', () => {
   it(
     'returns unchecked when no paths or no active tasks are supplied',
     async () => {
-    const root = await makeRoot();
-    const impactService = makeImpactService();
+      const root = await makeRoot();
+      const impactService = makeImpactService();
 
-    const noPaths = await inspectSemanticTaskOwnership({
-      workspaceRoot: root,
-      tasks: [activeTask()],
-      getImpactService: () => impactService,
-    });
-    const noTasks = await inspectSemanticTaskOwnership({
-      workspaceRoot: root,
-      tasks: [{ id: 'pending', status: 'pending', ownedPaths: ['src/a.ts'] }],
-      ownedPaths: ['src/proposed.ts'],
-      getImpactService: () => impactService,
-    });
+      const noPaths = await inspectSemanticTaskOwnership({
+        workspaceRoot: root,
+        tasks: [activeTask()],
+        getImpactService: () => impactService,
+      });
+      const noTasks = await inspectSemanticTaskOwnership({
+        workspaceRoot: root,
+        tasks: [{ id: 'pending', status: 'pending', ownedPaths: ['src/a.ts'] }],
+        ownedPaths: ['src/proposed.ts'],
+        getImpactService: () => impactService,
+      });
 
-    expect(noPaths).toEqual({
-      checked: false,
-      comparisons: 0,
-      unresolvedPairs: 0,
-      unresolvedPaths: 0,
-      truncated: false,
-    });
-    expect(noTasks.checked).toBe(false);
-    expect(impactService.syncIndex).not.toHaveBeenCalled();
+      expect(noPaths).toEqual({
+        checked: false,
+        comparisons: 0,
+        unresolvedPairs: 0,
+        unresolvedPaths: 0,
+        truncated: false,
+      });
+      expect(noTasks.checked).toBe(false);
+      expect(impactService.syncIndex).not.toHaveBeenCalled();
   });
 
   it(
     'returns unresolved paths when the proposed boundary has no source files',
     async () => {
-    const root = await makeRoot();
-    await writeSource(root, 'src/active.ts');
-    const result = await inspectSemanticTaskOwnership({
-      workspaceRoot: root,
-      tasks: [activeTask()],
-      ownedPaths: ['README.md'],
-      getImpactService: () => makeImpactService(),
-    });
+      const root = await makeRoot();
+      await writeSource(root, 'src/active.ts');
+      const result = await inspectSemanticTaskOwnership({
+        workspaceRoot: root,
+        tasks: [activeTask()],
+        ownedPaths: ['README.md'],
+        getImpactService: () => makeImpactService(),
+      });
 
-    expect(result).toMatchObject({
-      checked: false,
-      unresolvedPaths: 1,
-      comparisons: 0,
-    });
+      expect(result).toMatchObject({
+        checked: false,
+        unresolvedPaths: 1,
+        comparisons: 0,
+      });
   });
 
   it(
     'returns unresolved paths when active task boundaries contain no source files',
     async () => {
-    const root = await makeRoot();
-    await writeSource(root, 'src/proposed.ts');
-    const result = await inspectSemanticTaskOwnership({
-      workspaceRoot: root,
-      tasks: [activeTask(['src/missing.ts'])],
-      ownedPaths: ['src/proposed.ts'],
-      getImpactService: () => makeImpactService(),
-    });
+      const root = await makeRoot();
+      await writeSource(root, 'src/proposed.ts');
+      const result = await inspectSemanticTaskOwnership({
+        workspaceRoot: root,
+        tasks: [activeTask(['src/missing.ts'])],
+        ownedPaths: ['src/proposed.ts'],
+        getImpactService: () => makeImpactService(),
+      });
 
-    expect(result).toMatchObject({
-      checked: false,
-      unresolvedPaths: 1,
-      comparisons: 0,
-    });
+      expect(result).toMatchObject({
+        checked: false,
+        unresolvedPaths: 1,
+        comparisons: 0,
+      });
   });
 
   it(
     'keeps missing index results unknown and reports comparison truncation',
     async () => {
-    const root = await makeRoot();
-    await writeSource(root, 'src/active.ts');
-    await writeSource(root, 'src/proposed.ts');
-    const impactService = makeImpactService({ syncError: true });
-    const result = await inspectSemanticTaskOwnership({
-      workspaceRoot: root,
-      tasks: [activeTask()],
-      ownedPaths: ['src/proposed.ts'],
-      getImpactService: () => impactService,
-      maxComparisons: 1,
-    });
+      const root = await makeRoot();
+      await writeSource(root, 'src/active.ts');
+      await writeSource(root, 'src/proposed.ts');
+      const impactService = makeImpactService({ syncError: true });
+      const result = await inspectSemanticTaskOwnership({
+        workspaceRoot: root,
+        tasks: [activeTask()],
+        ownedPaths: ['src/proposed.ts'],
+        getImpactService: () => impactService,
+        maxComparisons: 1,
+      });
 
-    expect(result).toMatchObject({
-      checked: true,
-      comparisons: 1,
-      unresolvedPairs: 1,
-      truncated: true,
-    });
-    expect(impactService.explainDependency).not.toHaveBeenCalled();
+      expect(result).toMatchObject({
+        checked: true,
+        comparisons: 1,
+        unresolvedPairs: 1,
+        truncated: true,
+      });
+      expect(impactService.explainDependency).not.toHaveBeenCalled();
   });
 
   it(
     'keeps an absent bounded dependency path unresolved rather than independent',
     async () => {
-    const root = await makeRoot();
-    await writeSource(root, 'src/active.ts');
-    await writeSource(root, 'src/proposed.ts');
-    const impactService = makeImpactService();
-    const result = await inspectSemanticTaskOwnership({
-      workspaceRoot: root,
-      tasks: [activeTask()],
-      ownedPaths: ['src/proposed.ts'],
-      getImpactService: () => impactService,
-    });
+      const root = await makeRoot();
+      await writeSource(root, 'src/active.ts');
+      await writeSource(root, 'src/proposed.ts');
+      const impactService = makeImpactService();
+      const result = await inspectSemanticTaskOwnership({
+        workspaceRoot: root,
+        tasks: [activeTask()],
+        ownedPaths: ['src/proposed.ts'],
+        getImpactService: () => impactService,
+      });
 
-    expect(result).toMatchObject({
-      checked: true,
-      comparisons: 2,
-      unresolvedPairs: 1,
-      truncated: false,
-    });
-    expect(impactService.explainDependency).toHaveBeenCalledTimes(2);
+      expect(result).toMatchObject({
+        checked: true,
+        comparisons: 2,
+        unresolvedPairs: 1,
+        truncated: false,
+      });
+      expect(impactService.explainDependency).toHaveBeenCalledTimes(2);
   });
 
   it(
     'does not treat inferred or pathless dependency hops as proven conflicts',
     async () => {
-    const root = await makeRoot();
-    await writeSource(root, 'src/active.ts');
-    await writeSource(root, 'src/proposed.ts');
-    const impactService = makeImpactService({
-      explain: async () => ({
-        dependencyPaths: [
-          { hops: [] },
-          { hops: [{ resolutionStatus: 'inferred' }] },
-        ],
-      }),
-    });
-    const result = await inspectSemanticTaskOwnership({
-      workspaceRoot: root,
-      tasks: [activeTask()],
-      ownedPaths: ['src/proposed.ts'],
-      getImpactService: () => impactService,
-    });
+      const root = await makeRoot();
+      await writeSource(root, 'src/active.ts');
+      await writeSource(root, 'src/proposed.ts');
+      const impactService = makeImpactService({
+        explain: async () => ({
+          dependencyPaths: [
+            { hops: [] },
+            { hops: [{ resolutionStatus: 'inferred' }] },
+          ],
+        }),
+      });
+      const result = await inspectSemanticTaskOwnership({
+        workspaceRoot: root,
+        tasks: [activeTask()],
+        ownedPaths: ['src/proposed.ts'],
+        getImpactService: () => impactService,
+      });
 
-    expect(result.unresolvedPairs).toBe(1);
+      expect(result.unresolvedPairs).toBe(1);
   });
 
   it(
     'turns dependency query errors into unresolved relationships',
     async () => {
-    const root = await makeRoot();
-    await writeSource(root, 'src/active.ts');
-    await writeSource(root, 'src/proposed.ts');
-    const impactService = makeImpactService({
-      explain: async () => {
-        throw new Error('Impact query failed');
-      },
-    });
-    const result = await inspectSemanticTaskOwnership({
-      workspaceRoot: root,
-      tasks: [activeTask()],
-      ownedPaths: ['src/proposed.ts'],
-      getImpactService: () => impactService,
-    });
+      const root = await makeRoot();
+      await writeSource(root, 'src/active.ts');
+      await writeSource(root, 'src/proposed.ts');
+      const impactService = makeImpactService({
+        explain: async () => {
+          throw new Error('Impact query failed');
+        },
+      });
+      const result = await inspectSemanticTaskOwnership({
+        workspaceRoot: root,
+        tasks: [activeTask()],
+        ownedPaths: ['src/proposed.ts'],
+        getImpactService: () => impactService,
+      });
 
-    expect(result.unresolvedPairs).toBe(1);
-    expect(impactService.explainDependency).toHaveBeenCalledTimes(2);
+      expect(result.unresolvedPairs).toBe(1);
+      expect(impactService.explainDependency).toHaveBeenCalledTimes(2);
   });
 
   it(
     'rejects a statically resolved dependency between active task boundaries',
     async () => {
-    const root = await makeRoot();
-    await writeSource(root, 'src/active.ts');
-    await writeSource(root, 'src/proposed.ts');
-    const impactService = makeImpactService({
-      explain: async () => ({
-        dependencyPaths: [
-          { hops: [{ resolutionStatus: 'statically_resolved' }] },
-        ],
-      }),
-    });
+      const root = await makeRoot();
+      await writeSource(root, 'src/active.ts');
+      await writeSource(root, 'src/proposed.ts');
+      const impactService = makeImpactService({
+        explain: async () => ({
+          dependencyPaths: [
+            { hops: [{ resolutionStatus: 'statically_resolved' }] },
+          ],
+        }),
+      });
 
-    await expect(
-      inspectSemanticTaskOwnership({
-        workspaceRoot: root,
-        tasks: [activeTask()],
-        ownedPaths: ['src/proposed.ts'],
-        getImpactService: () => impactService,
-      }),
-    ).rejects.toThrow(/Static dependency conflict/);
+      await expect(
+        inspectSemanticTaskOwnership({
+          workspaceRoot: root,
+          tasks: [activeTask()],
+          ownedPaths: ['src/proposed.ts'],
+          getImpactService: () => impactService,
+        }),
+      ).rejects.toThrow(/Static dependency conflict/);
   });
 
   it(
     'propagates truncation when proposed or existing owned directories exceed the file cap',
     async () => {
-    const root = await makeRoot();
-    await writeSource(root, 'src/active/a.ts');
-    await writeSource(root, 'src/active/b.ts');
-    await writeSource(root, 'src/proposed/a.ts');
-    await writeSource(root, 'src/proposed/b.ts');
+      const root = await makeRoot();
+      await writeSource(root, 'src/active/a.ts');
+      await writeSource(root, 'src/active/b.ts');
+      await writeSource(root, 'src/proposed/a.ts');
+      await writeSource(root, 'src/proposed/b.ts');
 
-    const proposedTruncated = await inspectSemanticTaskOwnership({
-      workspaceRoot: root,
-      tasks: [activeTask(['src/active.ts'])],
-      ownedPaths: ['src/proposed'],
-      getImpactService: () => makeImpactService(),
-      maxFiles: 1,
-    });
-    const existingTruncated = await inspectSemanticTaskOwnership({
-      workspaceRoot: root,
-      tasks: [activeTask(['src/active'])],
-      ownedPaths: ['src/proposed/a.ts'],
-      getImpactService: () => makeImpactService(),
-      maxFiles: 1,
-    });
+      const proposedTruncated = await inspectSemanticTaskOwnership({
+        workspaceRoot: root,
+        tasks: [activeTask(['src/active.ts'])],
+        ownedPaths: ['src/proposed'],
+        getImpactService: () => makeImpactService(),
+        maxFiles: 1,
+      });
+      const existingTruncated = await inspectSemanticTaskOwnership({
+        workspaceRoot: root,
+        tasks: [activeTask(['src/active'])],
+        ownedPaths: ['src/proposed/a.ts'],
+        getImpactService: () => makeImpactService(),
+        maxFiles: 1,
+      });
 
-    expect(proposedTruncated.truncated).toBe(true);
-    expect(existingTruncated.truncated).toBe(true);
+      expect(proposedTruncated.truncated).toBe(true);
+      expect(existingTruncated.truncated).toBe(true);
   });
 
   it('includes blocked tasks in the semantic boundary set', async () => {

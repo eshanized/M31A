@@ -24,7 +24,10 @@ export interface SemanticCoordinationInput {
   workspaceRoot: string;
   tasks: readonly SemanticTaskBoundary[];
   ownedPaths?: readonly string[];
-  getImpactService: () => Pick<ImpactService, 'syncIndex' | 'explainDependency'>;
+  getImpactService: () => Pick<
+    ImpactService,
+    'syncIndex' | 'explainDependency'
+  >;
   maxFiles?: number;
   maxComparisons?: number;
 }

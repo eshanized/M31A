@@ -19,75 +19,75 @@ describe('AgentBehaviorGraph', () => {
   it(
     'validates entities, deduplicates identical IDs and rejects conflicting kinds',
     () => {
-    const graph = new AgentBehaviorGraph();
-    graph.addEntity({ id: 'tool:read_file', kind: 'tool', name: 'read_file' });
-    graph.addEntity({ id: 'tool:read_file', kind: 'tool', name: 'Read file' });
+      const graph = new AgentBehaviorGraph();
+      graph.addEntity({ id: 'tool:read_file', kind: 'tool', name: 'read_file' });
+      graph.addEntity({ id: 'tool:read_file', kind: 'tool', name: 'Read file' });
 
-    expect(graph.listEntities()).toHaveLength(1);
-    expect(() =>
-      graph.addEntity({ id: '', kind: 'tool', name: 'invalid' }),
-    ).toThrow(/non-empty IDs and names/);
-    expect(() =>
-      graph.addEntity({ id: 'tool:read_file', kind: 'skill', name: 'wrong' }),
-    ).toThrow(/conflicting kinds/);
+      expect(graph.listEntities()).toHaveLength(1);
+      expect(() =>
+        graph.addEntity({ id: '', kind: 'tool', name: 'invalid' }),
+      ).toThrow(/non-empty IDs and names/);
+      expect(() =>
+        graph.addEntity({ id: 'tool:read_file', kind: 'skill', name: 'wrong' }),
+      ).toThrow(/conflicting kinds/);
   });
 
   it(
     'validates relation endpoints and returns defensive sorted snapshots',
     () => {
-    const graph = new AgentBehaviorGraph();
-    graph.addEntity({ id: 'agent:a', kind: 'agent', name: 'A' });
-    graph.addEntity({ id: 'tool:b', kind: 'tool', name: 'B' });
-    graph.addRelation('agent:a', 'tool:b', 'uses_tool');
-    graph.addRelation('agent:a', 'tool:b', 'uses_tool');
+      const graph = new AgentBehaviorGraph();
+      graph.addEntity({ id: 'agent:a', kind: 'agent', name: 'A' });
+      graph.addEntity({ id: 'tool:b', kind: 'tool', name: 'B' });
+      graph.addRelation('agent:a', 'tool:b', 'uses_tool');
+      graph.addRelation('agent:a', 'tool:b', 'uses_tool');
 
-    expect(() => graph.addRelation('missing', 'tool:b', 'uses_tool')).toThrow(
-      /Unknown behavior graph source/,
-    );
-    expect(() => graph.addRelation('agent:a', 'missing', 'uses_tool')).toThrow(
-      /Unknown behavior graph target/,
-    );
-    expect(graph.listEntities('agent')).toEqual([
-      { id: 'agent:a', kind: 'agent', name: 'A' },
-    ]);
-    expect(graph.listEntities('skill')).toEqual([]);
-    expect(graph.listRelations('agent:a')).toHaveLength(1);
-    expect(graph.listRelations('missing')).toEqual([]);
+      expect(() => graph.addRelation('missing', 'tool:b', 'uses_tool')).toThrow(
+        /Unknown behavior graph source/,
+      );
+      expect(() => graph.addRelation('agent:a', 'missing', 'uses_tool')).toThrow(
+        /Unknown behavior graph target/,
+      );
+      expect(graph.listEntities('agent')).toEqual([
+        { id: 'agent:a', kind: 'agent', name: 'A' },
+      ]);
+      expect(graph.listEntities('skill')).toEqual([]);
+      expect(graph.listRelations('agent:a')).toHaveLength(1);
+      expect(graph.listRelations('missing')).toEqual([]);
 
-    const entities = graph.listEntities();
-    entities[0].name = 'mutated';
-    const relations = graph.listRelations();
-    relations[0].kind = 'covers';
-    expect(graph.listEntities()[0].name).toBe('A');
-    expect(graph.listRelations()[0].kind).toBe('uses_tool');
+      const entities = graph.listEntities();
+      entities[0].name = 'mutated';
+      const relations = graph.listRelations();
+      relations[0].kind = 'covers';
+      expect(graph.listEntities()[0].name).toBe('A');
+      expect(graph.listRelations()[0].kind).toBe('uses_tool');
   });
 
   it(
     'finds transitive dependents with a depth bound and terminates cycles',
     () => {
-    const graph = new AgentBehaviorGraph();
-    graph.addEntity({ id: 'agent:worker', kind: 'agent', name: 'Worker' });
-    graph.addEntity({ id: 'skill:review', kind: 'skill', name: 'Review' });
-    graph.addEntity({ id: 'tool:read', kind: 'tool', name: 'read' });
-    graph.addRelation('agent:worker', 'skill:review', 'activates_skill');
-    graph.addRelation('skill:review', 'tool:read', 'uses_tool');
-    graph.addRelation('tool:read', 'agent:worker', 'uses_tool');
+      const graph = new AgentBehaviorGraph();
+      graph.addEntity({ id: 'agent:worker', kind: 'agent', name: 'Worker' });
+      graph.addEntity({ id: 'skill:review', kind: 'skill', name: 'Review' });
+      graph.addEntity({ id: 'tool:read', kind: 'tool', name: 'read' });
+      graph.addRelation('agent:worker', 'skill:review', 'activates_skill');
+      graph.addRelation('skill:review', 'tool:read', 'uses_tool');
+      graph.addRelation('tool:read', 'agent:worker', 'uses_tool');
 
-    expect(graph.getAffectedEntities('missing')).toEqual([]);
-    expect(
-      graph.getAffectedEntities('tool:read', 1).map((item) => item.id),
-    ).toEqual([
-      'skill:review',
-    ]);
-    expect(
-      graph.getAffectedEntities('tool:read', 3).map((item) => item.id),
-    ).toEqual([
-      'agent:worker',
-      'skill:review',
-    ]);
-    expect(() => graph.getAffectedEntities('tool:read', 0)).toThrow(
-      /positive integer/,
-    );
+      expect(graph.getAffectedEntities('missing')).toEqual([]);
+      expect(
+        graph.getAffectedEntities('tool:read', 1).map((item) => item.id),
+      ).toEqual([
+        'skill:review',
+      ]);
+      expect(
+        graph.getAffectedEntities('tool:read', 3).map((item) => item.id),
+      ).toEqual([
+        'agent:worker',
+        'skill:review',
+      ]);
+      expect(() => graph.getAffectedEntities('tool:read', 0)).toThrow(
+        /positive integer/,
+      );
   });
 
   it('copies unresolved references on insertion and retrieval', () => {
@@ -110,137 +110,137 @@ describe('buildAgentBehaviorGraph', () => {
   it(
     'connects declared agents, tools, MCP servers, skills, policies and evaluations',
     () => {
-    const graph = buildAgentBehaviorGraph({
-      agents: [
-        agent({
-          kind: 'local',
-          name: 'worker',
-          displayName: 'Worker Agent',
-          metadata: { filePath: '.m31a/agents/worker.md' },
-          toolConfig: {
-            tools: [
-              'read_file',
-              { name: 'edit_file' },
-              { invalid: true },
-              '',
-              '  ',
-            ],
+      const graph = buildAgentBehaviorGraph({
+        agents: [
+          agent({
+            kind: 'local',
+            name: 'worker',
+            displayName: 'Worker Agent',
+            metadata: { filePath: '.m31a/agents/worker.md' },
+            toolConfig: {
+              tools: [
+                'read_file',
+                { name: 'edit_file' },
+                { invalid: true },
+                '',
+                '  ',
+              ],
+            },
+            mcpServers: { filesystem: {}, github: {} },
+          }),
+          agent({ kind: 'remote', name: 'remote-worker' }),
+        ],
+        knownTools: ['read_file', 'edit_file', 'delete_file'],
+        skills: [
+          {
+            name: 'review',
+            usedByAgents: ['worker', 'missing-agent'],
+            allowedTools: ['read_file', 'unknown_skill_tool'],
           },
-          mcpServers: { filesystem: {}, github: {} },
-        }),
-        agent({ kind: 'remote', name: 'remote-worker' }),
-      ],
-      knownTools: ['read_file', 'edit_file', 'delete_file'],
-      skills: [
-        {
-          name: 'review',
-          usedByAgents: ['worker', 'missing-agent'],
-          allowedTools: ['read_file', 'unknown_skill_tool'],
-        },
-      ],
-      policies: [
-        {
-          name: 'safe-tools',
-          allowedTools: ['edit_file'],
-          deniedTools: ['delete_file'],
-        },
-      ],
-      evaluations: [
-        {
-          name: 'review-eval',
-          covers: ['tool:read_file', 'agent:missing-agent'],
-        },
-      ],
-    });
+        ],
+        policies: [
+          {
+            name: 'safe-tools',
+            allowedTools: ['edit_file'],
+            deniedTools: ['delete_file'],
+          },
+        ],
+        evaluations: [
+          {
+            name: 'review-eval',
+            covers: ['tool:read_file', 'agent:missing-agent'],
+          },
+        ],
+      });
 
-    expect(graph.listEntities('agent').map((item) => item.id)).toEqual([
-      'agent:remote-worker',
-      'agent:worker',
-    ]);
-    expect(graph.listEntities('mcp_server').map((item) => item.name)).toEqual([
-      'filesystem',
-      'github',
-    ]);
-    expect(graph.listRelations().map((item) => item.kind)).toEqual(
-      expect.arrayContaining([
-        'uses_tool',
-        'connects_to',
-        'activates_skill',
-        'allows_tool',
-        'denies_tool',
-        'covers',
-      ]),
-    );
-    expect(graph.listUnresolvedReferences()).toEqual(
-      expect.arrayContaining([
-        {
-          from: 'skill:review',
-          reference: 'missing-agent',
-          relation: 'activates_skill',
-          reason: 'unknown_agent',
-        },
-        {
-          from: 'skill:review',
-          reference: 'unknown_skill_tool',
-          relation: 'uses_tool',
-          reason: 'unknown_tool',
-        },
-        {
-          from: 'policy:safe-tools',
-          reference: 'delete_file',
-          relation: 'denies_tool',
-          reason: 'unknown_tool',
-        },
-        {
-          from: 'evaluation:review-eval',
-          reference: 'agent:missing-agent',
-          relation: 'covers',
-          reason: 'unknown_entity',
-        },
-      ]),
-    );
-    expect(
-      graph.getAffectedEntities('tool:read_file').map((item) => item.id),
-    ).toEqual([
-      'agent:worker',
-      'evaluation:review-eval',
-      'skill:review',
-    ]);
+      expect(graph.listEntities('agent').map((item) => item.id)).toEqual([
+        'agent:remote-worker',
+        'agent:worker',
+      ]);
+      expect(graph.listEntities('mcp_server').map((item) => item.name)).toEqual([
+        'filesystem',
+        'github',
+      ]);
+      expect(graph.listRelations().map((item) => item.kind)).toEqual(
+        expect.arrayContaining([
+          'uses_tool',
+          'connects_to',
+          'activates_skill',
+          'allows_tool',
+          'denies_tool',
+          'covers',
+        ]),
+      );
+      expect(graph.listUnresolvedReferences()).toEqual(
+        expect.arrayContaining([
+          {
+            from: 'skill:review',
+            reference: 'missing-agent',
+            relation: 'activates_skill',
+            reason: 'unknown_agent',
+          },
+          {
+            from: 'skill:review',
+            reference: 'unknown_skill_tool',
+            relation: 'uses_tool',
+            reason: 'unknown_tool',
+          },
+          {
+            from: 'policy:safe-tools',
+            reference: 'delete_file',
+            relation: 'denies_tool',
+            reason: 'unknown_tool',
+          },
+          {
+            from: 'evaluation:review-eval',
+            reference: 'agent:missing-agent',
+            relation: 'covers',
+            reason: 'unknown_entity',
+          },
+        ]),
+      );
+      expect(
+        graph.getAffectedEntities('tool:read_file').map((item) => item.id),
+      ).toEqual([
+        'agent:worker',
+        'evaluation:review-eval',
+        'skill:review',
+      ]);
   });
 
   it(
     'derives tool entities when no authoritative known-tool list is provided',
     () => {
-    const graph = buildAgentBehaviorGraph({
-      agents: [
-        agent({
-          kind: 'local',
-          name: 'worker',
-          toolConfig: { tools: [{ name: 'search' }] },
-        }),
-      ],
-      skills: [{ name: 'docs', allowedTools: ['read_file'] }],
-      policies: [{ name: 'policy', allowedTools: ['search'] }],
-      evaluations: [],
-    });
+      const graph = buildAgentBehaviorGraph({
+        agents: [
+          agent({
+            kind: 'local',
+            name: 'worker',
+            toolConfig: { tools: [{ name: 'search' }] },
+          }),
+        ],
+        skills: [{ name: 'docs', allowedTools: ['read_file'] }],
+        policies: [{ name: 'policy', allowedTools: ['search'] }],
+        evaluations: [],
+      });
 
-    expect(graph.listEntities('tool').map((item) => item.name)).toEqual([
-      'read_file',
-      'search',
-    ]);
-    expect(graph.listUnresolvedReferences()).toEqual([]);
+      expect(graph.listEntities('tool').map((item) => item.name)).toEqual([
+        'read_file',
+        'search',
+      ]);
+      expect(graph.listUnresolvedReferences()).toEqual([]);
   });
 
   it(
     'supports an empty declaration set and agents without optional capabilities',
     () => {
-    const graph = buildAgentBehaviorGraph({
-      agents: [agent({ kind: 'local', name: 'plain' })],
-    });
-    expect(graph.listEntities()).toEqual([
-      { id: 'agent:plain', kind: 'agent', name: 'plain' },
-    ]);
-    expect(graph.listRelations()).toEqual([]);
-    expect(graph.listUnresolvedReferences()).toEqual([]);
+      const graph = buildAgentBehaviorGraph({
+        agents: [agent({ kind: 'local', name: 'plain' })],
+      });
+      expect(graph.listEntities()).toEqual([
+        { id: 'agent:plain', kind: 'agent', name: 'plain' },
+      ]);
+      expect(graph.listRelations()).toEqual([]);
+      expect(graph.listUnresolvedReferences()).toEqual([]);
   });
 });

@@ -264,7 +264,8 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
           path.isAbsolute(relative)
         ) {
           throw new Error(
-            `Refusing to run teammate "${run.agentId}" outside project worktrees: ${workspacePath}`,
+            `Refusing to run teammate "${run.agentId}" outside project worktrees: ` +
+              workspacePath,
           );
         }
         const isExistingDir = await fs
@@ -288,8 +289,12 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
           team.getTeamId() ?? 'team',
           run.agentId,
         );
+        const worktreeSuffix = createHash('sha256')
+          .update(`${Date.now()}-${Math.random()}`)
+          .digest('hex')
+          .slice(0, 6);
         const worktreeName = recreatedFromMissing
-          ? `${baseName}-${createHash('sha256').update(`${Date.now()}-${Math.random()}`).digest('hex').slice(0, 6)}`
+          ? `${baseName}-${worktreeSuffix}`
           : baseName;
         const worktree = await worktreeService.setup(worktreeName);
         workspacePath = worktree.path;
