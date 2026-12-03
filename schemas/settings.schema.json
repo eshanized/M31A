@@ -187,9 +187,9 @@
         },
         "maxAttempts": {
           "title": "Max Chat Model Attempts",
-          "description": "Maximum number of attempts for requests to the main chat model. Cannot exceed 10.",
-          "markdownDescription": "Maximum number of attempts for requests to the main chat model. Cannot exceed 10.\n\n- Category: `General`\n- Requires restart: `no`\n- Default: `10`",
-          "default": 10,
+          "description": "Maximum number of attempts (1 initial + up to 10 retries) for requests to the main chat model. Cannot exceed 11.",
+          "markdownDescription": "Maximum number of attempts (1 initial + up to 10 retries) for requests to the main chat model. Cannot exceed 11.\n\n- Category: `General`\n- Requires restart: `no`\n- Default: `11`",
+          "default": 11,
           "type": "number"
         },
         "debugKeystrokeLogging": {
