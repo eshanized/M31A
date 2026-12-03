@@ -30,16 +30,24 @@ afterEach(async () => {
 });
 
 describe('expandOwnedSourceFiles', () => {
-  it('expands source files while excluding generated and dependency directories', async () => {
+  it(
+    'expands source files while excluding generated and dependency directories',
+    async () => {
     const root = await makeRoot();
     await fs.mkdir(path.join(root, 'src', 'nested'), { recursive: true });
     await fs.mkdir(path.join(root, 'src', 'node_modules'), { recursive: true });
     await fs.mkdir(path.join(root, 'src', 'coverage'), { recursive: true });
     await fs.mkdir(path.join(root, 'dist'), { recursive: true });
     await fs.writeFile(path.join(root, 'src', 'a.ts'), 'export const a = 1;');
-    await fs.writeFile(path.join(root, 'src', 'nested', 'b.py'), 'def b(): pass');
+    await fs.writeFile(
+      path.join(root, 'src', 'nested', 'b.py'),
+      'def b(): pass',
+    );
     await fs.writeFile(path.join(root, 'src', 'notes.md'), 'not source');
-    await fs.writeFile(path.join(root, 'src', 'node_modules', 'ignored.ts'), '');
+    await fs.writeFile(
+      path.join(root, 'src', 'node_modules', 'ignored.ts'),
+      '',
+    );
     await fs.writeFile(path.join(root, 'src', 'coverage', 'ignored.ts'), '');
     await fs.writeFile(path.join(root, 'dist', 'ignored.js'), '');
 
@@ -53,13 +61,18 @@ describe('expandOwnedSourceFiles', () => {
     expect(result.truncated).toBe(false);
   });
 
-  it('reports missing, blank, unsupported, escaping and symbolic-link paths', async () => {
+  it(
+    'reports missing, blank, unsupported, escaping and symbolic-link paths',
+    async () => {
     const root = await makeRoot();
     const outside = await makeRoot();
     await fs.writeFile(path.join(root, 'notes.txt'), 'not source');
     await fs.writeFile(path.join(outside, 'secret.ts'), 'export {};');
     await fs.writeFile(path.join(root, '..odd.ts'), 'export {};');
-    await fs.symlink(path.join(outside, 'secret.ts'), path.join(root, 'linked.ts'));
+    await fs.symlink(
+      path.join(outside, 'secret.ts'),
+      path.join(root, 'linked.ts'),
+    );
 
     const result = await expandOwnedSourceFiles(root, [
       '',
@@ -80,7 +93,9 @@ describe('expandOwnedSourceFiles', () => {
     ]);
   });
 
-  it('accepts one explicit source file and stops once the configured file cap is reached', async () => {
+  it(
+    'accepts one explicit source file and stops once the configured file cap is reached',
+    async () => {
     const root = await makeRoot();
     await fs.mkdir(path.join(root, 'src'), { recursive: true });
     await fs.writeFile(path.join(root, 'src', 'one.ts'), '');
@@ -104,8 +119,9 @@ describe('expandOwnedSourceFiles', () => {
     expect(cappedWithAnotherRoot.truncated).toBe(true);
   });
 
-
-  it('reports unreadable directories and skips socket entries without following them', async () => {
+  it(
+    'reports unreadable directories and skips socket entries without following them',
+    async () => {
     const root = await makeRoot();
     const unreadable = path.join(root, 'unreadable');
     const socketDirectory = path.join(root, 'socket-directory');
@@ -121,8 +137,12 @@ describe('expandOwnedSourceFiles', () => {
     });
 
     try {
-      const unreadableResult = await expandOwnedSourceFiles(root, ['unreadable']);
-      const socketResult = await expandOwnedSourceFiles(root, ['socket-directory']);
+      const unreadableResult = await expandOwnedSourceFiles(root, [
+        'unreadable',
+      ]);
+      const socketResult = await expandOwnedSourceFiles(root, [
+        'socket-directory',
+      ]);
       expect(unreadableResult.unresolvedPaths).toContain('unreadable');
       expect(socketResult.files).toEqual([]);
       expect(socketResult.unresolvedPaths).toEqual([]);
@@ -132,13 +152,18 @@ describe('expandOwnedSourceFiles', () => {
     }
   });
 
-  it('accepts the workspace root as an owned directory and does not follow nested symlink entries', async () => {
+  it(
+    'accepts the workspace root as an owned directory and does not follow nested symlink entries',
+    async () => {
     const root = await makeRoot();
     const outside = await makeRoot();
     await fs.mkdir(path.join(root, 'src'));
     await fs.writeFile(path.join(root, 'src', 'main.ts'), 'export {};');
     await fs.writeFile(path.join(outside, 'escape.ts'), 'export {};');
-    await fs.symlink(path.join(outside, 'escape.ts'), path.join(root, 'src', 'escape.ts'));
+    await fs.symlink(
+      path.join(outside, 'escape.ts'),
+      path.join(root, 'src', 'escape.ts'),
+    );
 
     const result = await expandOwnedSourceFiles(root, ['.']);
 
@@ -165,7 +190,9 @@ describe('findSemanticOwnershipConflicts', () => {
     ownedPaths: ['/workspace/src/shared.ts'],
   };
 
-  it('detects a statically resolved dependency in the proposed-to-existing direction', async () => {
+  it(
+    'detects a statically resolved dependency in the proposed-to-existing direction',
+    async () => {
     const inspect = vi.fn(async () => 'dependent' as const);
     const result = await findSemanticOwnershipConflicts(
       ['/workspace/src/new.ts'],
@@ -185,7 +212,9 @@ describe('findSemanticOwnershipConflicts', () => {
     expect(inspect).toHaveBeenCalledTimes(1);
   });
 
-  it('checks the reverse direction after independence and detects the dependency', async () => {
+  it(
+    'checks the reverse direction after independence and detects the dependency',
+    async () => {
     const inspect = vi
       .fn()
       .mockResolvedValueOnce('independent')
@@ -221,7 +250,9 @@ describe('findSemanticOwnershipConflicts', () => {
     expect(result.comparisons).toBe(2);
   });
 
-  it('surfaces unknown graph relationships without treating them as independent', async () => {
+  it(
+    'surfaces unknown graph relationships without treating them as independent',
+    async () => {
     const result = await findSemanticOwnershipConflicts(
       ['/workspace/src/new.ts'],
       [activeTask],
@@ -238,8 +269,9 @@ describe('findSemanticOwnershipConflicts', () => {
     expect(result.comparisons).toBe(1);
   });
 
-
-  it('checks the reverse direction even when the forward query is unknown', async () => {
+  it(
+    'checks the reverse direction even when the forward query is unknown',
+    async () => {
     const inspect = vi
       .fn()
       .mockResolvedValueOnce('unknown')
@@ -262,7 +294,9 @@ describe('findSemanticOwnershipConflicts', () => {
     expect(inspect).toHaveBeenCalledTimes(2);
   });
 
-  it('returns no conflicts when both directions are independently resolved', async () => {
+  it(
+    'returns no conflicts when both directions are independently resolved',
+    async () => {
     const result = await findSemanticOwnershipConflicts(
       ['/workspace/src/new.ts'],
       [activeTask],
@@ -275,7 +309,9 @@ describe('findSemanticOwnershipConflicts', () => {
     expect(result.truncated).toBe(false);
   });
 
-  it('ignores pending and completed tasks and overlapping paths already guarded by TeamService', async () => {
+  it(
+    'ignores pending and completed tasks and overlapping paths already guarded by TeamService',
+    async () => {
     const inspect = vi.fn(async () => 'dependent' as const);
     const result = await findSemanticOwnershipConflicts(
       [
@@ -284,8 +320,16 @@ describe('findSemanticOwnershipConflicts', () => {
       ],
       [
         activeTask,
-        { id: 'pending', status: 'pending', ownedPaths: ['/workspace/src/a.ts'] },
-        { id: 'done', status: 'completed', ownedPaths: ['/workspace/src/b.ts'] },
+        {
+          id: 'pending',
+          status: 'pending',
+          ownedPaths: ['/workspace/src/a.ts'],
+        },
+        {
+          id: 'done',
+          status: 'completed',
+          ownedPaths: ['/workspace/src/b.ts'],
+        },
       ],
       inspect,
     );
@@ -295,8 +339,9 @@ describe('findSemanticOwnershipConflicts', () => {
     expect(inspect).not.toHaveBeenCalled();
   });
 
-
-  it('detects a proposed parent directory overlapping an existing child path', async () => {
+  it(
+    'detects a proposed parent directory overlapping an existing child path',
+    async () => {
     const inspect = vi.fn(async () => 'dependent' as const);
     const result = await findSemanticOwnershipConflicts(
       ['/workspace/src'],
@@ -324,7 +369,10 @@ describe('findSemanticOwnershipConflicts', () => {
     expect(result.comparisons).toBe(1);
     expect(result.truncated).toBe(true);
     expect(result.unresolvedPairs).toEqual([
-      { proposedFile: '/workspace/src/new.ts', existingFile: '/workspace/src/shared.ts' },
+      {
+        proposedFile: '/workspace/src/new.ts',
+        existingFile: '/workspace/src/shared.ts',
+      },
     ]);
     await expect(
       findSemanticOwnershipConflicts([], [], async () => 'independent', 0),

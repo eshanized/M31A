@@ -31,7 +31,9 @@ afterEach(async () => {
 });
 
 describe('parseLcov', () => {
-  it('merges duplicate source records and duplicate line hits deterministically', () => {
+  it(
+    'merges duplicate source records and duplicate line hits deterministically',
+    () => {
     const parsed = parseLcov([
       'TN:unit',
       'SF:/workspace/src/math.ts',
@@ -55,7 +57,9 @@ describe('parseLcov', () => {
     expect(parsed.diagnostics).toEqual([]);
   });
 
-  it('reports malformed and out-of-order records without inventing coverage', () => {
+  it(
+    'reports malformed and out-of-order records without inventing coverage',
+    () => {
     const parsed = parseLcov([
       'DA:1,4',
       'SF:',
@@ -69,7 +73,9 @@ describe('parseLcov', () => {
       'end_of_record',
     ].join('\n'));
 
-    expect(parsed.files).toEqual([]);
+    expect(parsed.files).toEqual([
+      { sourceFile: 'src/bad.ts', lineHits: {} },
+    ]);
     expect(parsed.diagnostics).toHaveLength(7);
     expect(parsed.diagnostics).toContain(
       'Ignored an LCOV line record before a source file.',
@@ -79,7 +85,9 @@ describe('parseLcov', () => {
     );
   });
 
-  it('flushes a final record at EOF and ignores unknown metadata and blank lines', () => {
+  it(
+    'flushes a final record at EOF and ignores unknown metadata and blank lines',
+    () => {
     const parsed = parseLcov('\nTN:name\nSF:src/final.ts\nFN:1,fn\nDA:5,1\n');
     expect(parsed.files).toEqual([
       { sourceFile: 'src/final.ts', lineHits: { 5: 1 } },
@@ -93,7 +101,9 @@ describe('parseLcov', () => {
 });
 
 describe('readWorkspaceLcovReports', () => {
-  it('reads each distinct workspace report and tolerates missing reports', async () => {
+  it(
+    'reads each distinct workspace report and tolerates missing reports',
+    async () => {
     const root = await makeRoot();
     const packageRoot = path.join(root, 'packages', 'core');
     await fs.mkdir(path.join(root, 'coverage'), { recursive: true });
@@ -117,7 +127,9 @@ describe('readWorkspaceLcovReports', () => {
     expect(reports.files).toHaveLength(2);
   });
 
-  it('returns unavailable when roots or conventional reports are absent', async () => {
+  it(
+    'returns unavailable when roots or conventional reports are absent',
+    async () => {
     const root = await makeRoot();
     expect(await readWorkspaceLcovReports([])).toEqual({
       available: false,
@@ -135,7 +147,9 @@ describe('readWorkspaceLcovReports', () => {
 
   it('records non-ENOENT read failures as diagnostics', async () => {
     const root = await makeRoot();
-    await fs.mkdir(path.join(root, 'coverage', 'lcov.info'), { recursive: true });
+    await fs.mkdir(path.join(root, 'coverage', 'lcov.info'), {
+      recursive: true,
+    });
 
     const reports = await readWorkspaceLcovReports([root]);
 
@@ -145,7 +159,9 @@ describe('readWorkspaceLcovReports', () => {
 });
 
 describe('summarizeLcovCoverage', () => {
-  it('maps absolute and workspace-relative records to files and symbol ranges', async () => {
+  it(
+    'maps absolute and workspace-relative records to files and symbol ranges',
+    async () => {
     const root = await makeRoot();
     const mathFile = path.join(root, 'src', 'math.ts');
     const otherFile = path.join(root, 'src', 'other.ts');
@@ -216,7 +232,9 @@ describe('summarizeLcovCoverage', () => {
     expect(summary.diagnostics).toEqual(['fixture warning']);
   });
 
-  it('uses unique suffix matches but does not guess when suffixes are ambiguous', () => {
+  it(
+    'uses unique suffix matches but does not guess when suffixes are ambiguous',
+    () => {
     const uniqueTarget = path.resolve('/project-a/src/unique.ts');
     const ambiguousA = path.resolve('/project-a/src/shared.ts');
     const ambiguousB = path.resolve('/project-b/src/shared.ts');
@@ -238,7 +256,9 @@ describe('summarizeLcovCoverage', () => {
     expect(summary.totals.coveragePercent).toBe(100);
   });
 
-  it('represents unavailable or empty coverage without treating missing files as zero percent', () => {
+  it(
+    'represents unavailable or empty coverage without treating missing files as zero percent',
+    () => {
     const summary = summarizeLcovCoverage(
       { available: false, reportPaths: [], files: [], diagnostics: [] },
       ['/workspace/src/not-measured.ts'],

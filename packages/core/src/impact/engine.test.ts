@@ -109,7 +109,9 @@ describe('math placeholder', () => {
     );
   }
 
-  it('analyzes symbol impact with surgical precision and test association', async () => {
+  it(
+    'analyzes symbol impact with surgical precision and test association',
+    async () => {
     await seedMonorepoFixture();
     const indexer = new ImpactIndexer({
       workspaceContext: new WorkspaceContext(repoDir),
@@ -133,7 +135,8 @@ describe('math placeholder', () => {
     expect(staticTest).toBeDefined();
     expect(staticTest?.isHeuristic).toBe(false);
 
-    // Unused sibling `subtract` should NOT claim service.ts or app/src/index.ts depend on it
+    // Unused sibling `subtract` should NOT claim service.ts or app/src/index.ts
+    // depend on it.
     const subReport = await engine.analyzeSymbol({ symbol: 'subtract' });
     expect(
       subReport.directlyAffectedFiles.map((f) => f.relativePath),
@@ -143,7 +146,9 @@ describe('math placeholder', () => {
     indexer.dispose();
   });
 
-  it('analyzes file impact, distinguishes heuristic tests, and explains dependencies', async () => {
+  it(
+    'analyzes file impact, distinguishes heuristic tests, and explains dependencies',
+    async () => {
     await seedMonorepoFixture();
     const indexer = new ImpactIndexer({
       workspaceContext: new WorkspaceContext(repoDir),
@@ -216,7 +221,9 @@ describe('math placeholder', () => {
     indexer.dispose();
   });
 
-  it('analyzes real git diff changes and enriches with IDE diagnostics when connected', async () => {
+  it(
+    'analyzes real git diff changes and enriches with IDE diagnostics when connected',
+    async () => {
     await seedMonorepoFixture();
     await fs.writeFile(path.join(repoDir, 'README.unsupported'), 'notes\n');
 
@@ -296,7 +303,9 @@ export function subtract(a: number, b: number): number {
     indexer.dispose();
   });
 
-  it('resolves real diff targets when the workspace is a Git subdirectory', async () => {
+  it(
+    'resolves real diff targets when the workspace is a Git subdirectory',
+    async () => {
     const workdir = path.join(repoDir, 'packages/app');
     const source = path.join(workdir, 'src/nested.ts');
     await fs.writeFile(source, 'export function nested() { return 1; }\n');
@@ -331,7 +340,9 @@ export function subtract(a: number, b: number): number {
     );
     indexer.dispose();
   });
-  it('maps actual LCOV execution data onto impacted files and symbol ranges', async () => {
+  it(
+    'maps actual LCOV execution data onto impacted files and symbol ranges',
+    async () => {
     await seedMonorepoFixture();
     const coverageDir = path.join(repoDir, 'coverage');
     await fs.mkdir(coverageDir, { recursive: true });
@@ -365,7 +376,9 @@ export function subtract(a: number, b: number): number {
       }),
     ]);
     expect(
-      report.executionCoverage?.symbols.find((symbol) => symbol.qualifiedName === 'add')
+      report.executionCoverage?.symbols.find(
+        (symbol) => symbol.qualifiedName === 'add',
+      )
         ?.coveragePercent,
     ).toBeGreaterThan(0);
     indexer.dispose();

@@ -55,7 +55,10 @@ export interface ExecutionCoverageSummary {
   diagnostics: string[];
 }
 
-function mergeHits(target: Record<number, number>, source: Record<number, number>): void {
+function mergeHits(
+  target: Record<number, number>,
+  source: Record<number, number>,
+): void {
   for (const [rawLine, hits] of Object.entries(source)) {
     const line = Number(rawLine);
     target[line] = (target[line] ?? 0) + hits;
@@ -155,7 +158,9 @@ export async function readWorkspaceLcovReports(
     const candidatePaths = [path.join(root, 'coverage', 'lcov.info')];
     const packageDirectory = path.join(root, 'packages');
     try {
-      const packageEntries = await fs.readdir(packageDirectory, { withFileTypes: true });
+      const packageEntries = await fs.readdir(packageDirectory, {
+        withFileTypes: true,
+      });
       for (const entry of packageEntries) {
         if (entry.isDirectory()) {
           candidatePaths.push(
@@ -193,7 +198,9 @@ export async function readWorkspaceLcovReports(
 
       reportPaths.push(reportPath);
       const parsed = parseLcov(content);
-      diagnostics.push(...parsed.diagnostics.map((entry) => reportPath + ': ' + entry));
+      diagnostics.push(
+        ...parsed.diagnostics.map((entry) => reportPath + ': ' + entry),
+      );
       for (const record of parsed.files) {
         const existing = records.get(record.sourceFile) ?? {};
         mergeHits(existing, record.lineHits);
@@ -277,7 +284,11 @@ export function summarizeLcovCoverage(
   const merged = new Map<string, Record<number, number>>();
 
   for (const record of reports.files) {
-    const resolved = resolveCoverageSource(record.sourceFile, targets, workspaceRoots);
+    const resolved = resolveCoverageSource(
+      record.sourceFile,
+      targets,
+      workspaceRoots,
+    );
     if (!resolved) {
       continue;
     }
@@ -310,8 +321,14 @@ export function summarizeLcovCoverage(
     });
   }
 
-  const executableLines = files.reduce((total, file) => total + file.executableLines, 0);
-  const coveredLines = files.reduce((total, file) => total + file.coveredLines, 0);
+  const executableLines = files.reduce(
+    (total, file) => total + file.executableLines,
+    0,
+  );
+  const coveredLines = files.reduce(
+    (total, file) => total + file.coveredLines,
+    0,
+  );
 
   return {
     available: reports.available,

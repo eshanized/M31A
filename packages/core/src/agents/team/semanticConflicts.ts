@@ -205,7 +205,10 @@ export async function findSemanticOwnershipConflicts(
   }
 
   const conflicts: SemanticOwnershipConflict[] = [];
-  const unresolvedPairs: Array<{ proposedFile: string; existingFile: string }> = [];
+  const unresolvedPairs: Array<{
+    proposedFile: string;
+    existingFile: string;
+  }> = [];
   let comparisons = 0;
   let truncated = false;
 

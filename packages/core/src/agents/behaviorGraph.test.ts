@@ -16,7 +16,9 @@ function agent(value: Record<string, unknown>): AgentDefinition {
 }
 
 describe('AgentBehaviorGraph', () => {
-  it('validates entities, deduplicates identical IDs and rejects conflicting kinds', () => {
+  it(
+    'validates entities, deduplicates identical IDs and rejects conflicting kinds',
+    () => {
     const graph = new AgentBehaviorGraph();
     graph.addEntity({ id: 'tool:read_file', kind: 'tool', name: 'read_file' });
     graph.addEntity({ id: 'tool:read_file', kind: 'tool', name: 'Read file' });
@@ -30,7 +32,9 @@ describe('AgentBehaviorGraph', () => {
     ).toThrow(/conflicting kinds/);
   });
 
-  it('validates relation endpoints and returns defensive sorted snapshots', () => {
+  it(
+    'validates relation endpoints and returns defensive sorted snapshots',
+    () => {
     const graph = new AgentBehaviorGraph();
     graph.addEntity({ id: 'agent:a', kind: 'agent', name: 'A' });
     graph.addEntity({ id: 'tool:b', kind: 'tool', name: 'B' });
@@ -58,7 +62,9 @@ describe('AgentBehaviorGraph', () => {
     expect(graph.listRelations()[0].kind).toBe('uses_tool');
   });
 
-  it('finds transitive dependents with a depth bound and terminates cycles', () => {
+  it(
+    'finds transitive dependents with a depth bound and terminates cycles',
+    () => {
     const graph = new AgentBehaviorGraph();
     graph.addEntity({ id: 'agent:worker', kind: 'agent', name: 'Worker' });
     graph.addEntity({ id: 'skill:review', kind: 'skill', name: 'Review' });
@@ -68,10 +74,14 @@ describe('AgentBehaviorGraph', () => {
     graph.addRelation('tool:read', 'agent:worker', 'uses_tool');
 
     expect(graph.getAffectedEntities('missing')).toEqual([]);
-    expect(graph.getAffectedEntities('tool:read', 1).map((item) => item.id)).toEqual([
+    expect(
+      graph.getAffectedEntities('tool:read', 1).map((item) => item.id),
+    ).toEqual([
       'skill:review',
     ]);
-    expect(graph.getAffectedEntities('tool:read', 3).map((item) => item.id)).toEqual([
+    expect(
+      graph.getAffectedEntities('tool:read', 3).map((item) => item.id),
+    ).toEqual([
       'agent:worker',
       'skill:review',
     ]);
@@ -97,7 +107,9 @@ describe('AgentBehaviorGraph', () => {
 });
 
 describe('buildAgentBehaviorGraph', () => {
-  it('connects declared agents, tools, MCP servers, skills, policies and evaluations', () => {
+  it(
+    'connects declared agents, tools, MCP servers, skills, policies and evaluations',
+    () => {
     const graph = buildAgentBehaviorGraph({
       agents: [
         agent({
@@ -106,7 +118,13 @@ describe('buildAgentBehaviorGraph', () => {
           displayName: 'Worker Agent',
           metadata: { filePath: '.m31a/agents/worker.md' },
           toolConfig: {
-            tools: ['read_file', { name: 'edit_file' }, { invalid: true }, '', '  '],
+            tools: [
+              'read_file',
+              { name: 'edit_file' },
+              { invalid: true },
+              '',
+              '  ',
+            ],
           },
           mcpServers: { filesystem: {}, github: {} },
         }),
@@ -181,14 +199,18 @@ describe('buildAgentBehaviorGraph', () => {
         },
       ]),
     );
-    expect(graph.getAffectedEntities('tool:read_file').map((item) => item.id)).toEqual([
+    expect(
+      graph.getAffectedEntities('tool:read_file').map((item) => item.id),
+    ).toEqual([
       'agent:worker',
       'evaluation:review-eval',
       'skill:review',
     ]);
   });
 
-  it('derives tool entities when no authoritative known-tool list is provided', () => {
+  it(
+    'derives tool entities when no authoritative known-tool list is provided',
+    () => {
     const graph = buildAgentBehaviorGraph({
       agents: [
         agent({
@@ -209,7 +231,9 @@ describe('buildAgentBehaviorGraph', () => {
     expect(graph.listUnresolvedReferences()).toEqual([]);
   });
 
-  it('supports an empty declaration set and agents without optional capabilities', () => {
+  it(
+    'supports an empty declaration set and agents without optional capabilities',
+    () => {
     const graph = buildAgentBehaviorGraph({
       agents: [agent({ kind: 'local', name: 'plain' })],
     });

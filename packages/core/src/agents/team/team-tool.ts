@@ -25,7 +25,10 @@ import { LocalAgentExecutor } from '../local-executor.js';
 import type { AgentDefinition, AgentInputs } from '../types.js';
 import { TeamService } from './service.js';
 import type { MissionLogKind, TeamRunHandler } from './types.js';
-import { expandOwnedSourceFiles, findSemanticOwnershipConflicts } from './semanticConflicts.js';
+import {
+  expandOwnedSourceFiles,
+  findSemanticOwnershipConflicts,
+} from './semanticConflicts.js';
 
 const MISSION_LOG_KINDS: readonly MissionLogKind[] = [
   'progress',
@@ -493,7 +496,10 @@ class TeamToolInvocation extends BaseToolInvocation<
         unresolvedPairs: 0,
         unresolvedPaths:
           proposed.unresolvedPaths.length +
-          expandedTasks.reduce((count, task) => count + task.unresolvedPaths.length, 0),
+          expandedTasks.reduce(
+            (count, task) => count + task.unresolvedPaths.length,
+            0,
+          ),
         truncated:
           proposed.truncated || expandedTasks.some((task) => task.truncated),
       };
@@ -557,7 +563,10 @@ class TeamToolInvocation extends BaseToolInvocation<
       unresolvedPairs: analysis.unresolvedPairs.length,
       unresolvedPaths:
         proposed.unresolvedPaths.length +
-        expandedTasks.reduce((count, task) => count + task.unresolvedPaths.length, 0),
+        expandedTasks.reduce(
+          (count, task) => count + task.unresolvedPaths.length,
+          0,
+        ),
       truncated:
         analysis.truncated ||
         proposed.truncated ||
@@ -603,7 +612,9 @@ class TeamToolInvocation extends BaseToolInvocation<
         break;
       }
       case 'task_add': {
-        const semanticAnalysis = await this.inspectSemanticOwnership(p.ownedPaths);
+        const semanticAnalysis = await this.inspectSemanticOwnership(
+          p.ownedPaths,
+        );
         const task = team.addTask({
           title: p.title!,
           description: p.taskDescription!,

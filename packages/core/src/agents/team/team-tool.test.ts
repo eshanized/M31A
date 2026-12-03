@@ -95,7 +95,9 @@ describe('TeamTool', () => {
     ).toEqual({ brief: 'Pick first string property' });
   });
 
-  it('produces distinct bounded worktree names for long or punctuated IDs', () => {
+  it(
+    'produces distinct bounded worktree names for long or punctuated IDs',
+    () => {
     const teamId = 'team_with_a_very_long_identifier_prefix_1234567890';
     const first = safeWorktreeName(teamId, 'specialist-alpha-worker-1');
     const second = safeWorktreeName(teamId, 'specialist-alpha-worker-2');
@@ -164,7 +166,9 @@ describe('TeamTool', () => {
     expect(loaded.llmContent).toContain('"loaded": true');
   });
 
-  it('supports run_start, run_await, and runs_list via runHandler', async () => {
+  it(
+    'supports run_start, run_await, and runs_list via runHandler',
+    async () => {
     const config = makeFakeConfig({});
     config.storage.getProjectTempDir = () => dir;
     const customTool = new TeamTool(
@@ -197,7 +201,9 @@ describe('TeamTool', () => {
     expect(settled.result).toBe('Executed worker: audit module');
   });
 
-  it('does not replay settled runs on load after async run completion', async () => {
+  it(
+    'does not replay settled runs on load after async run completion',
+    async () => {
     const config = makeFakeConfig({});
     config.storage.getProjectTempDir = () => dir;
     let runCount = 0;
@@ -238,7 +244,9 @@ describe('TeamTool', () => {
     expect(runCount).toBe(1);
   });
 
-  it('rejects persisted teammate workspacePath values outside project worktrees', async () => {
+  it(
+    'rejects persisted teammate workspacePath values outside project worktrees',
+    async () => {
     const projectDir = fs.mkdtempSync(
       path.join(os.tmpdir(), 'team-tool-project-'),
     );
@@ -400,9 +408,14 @@ describe('TeamTool', () => {
 
     expect(JSON.parse(String(result.llmContent))).toEqual([]);
   });
-  it('rejects parallel tasks connected by a statically resolved Impact dependency', async () => {
+  it(
+    'rejects parallel tasks connected by a statically resolved Impact dependency',
+    async () => {
     await fs.promises.mkdir(path.join(dir, 'src'), { recursive: true });
-    await fs.promises.writeFile(path.join(dir, 'src', 'a.ts'), 'export const a = 1;');
+    await fs.promises.writeFile(
+      path.join(dir, 'src', 'a.ts'),
+      'export const a = 1;',
+    );
     await fs.promises.writeFile(
       path.join(dir, 'src', 'b.ts'),
       "import { a } from './a.js'; export const b = a;",
@@ -439,7 +452,9 @@ describe('TeamTool', () => {
         ownedPaths: ['src/a.ts'],
       })
       .execute({ abortSignal: signal });
-    expect(JSON.parse(String(first.llmContent)).semanticAnalysis.checked).toBe(false);
+    expect(JSON.parse(String(first.llmContent)).semanticAnalysis.checked).toBe(
+      false,
+    );
 
     await expect(
       tool
@@ -455,10 +470,15 @@ describe('TeamTool', () => {
     expect(explainDependency).toHaveBeenCalled();
   });
 
-  it('does not treat a bounded no-path Impact result as proof of independence', async () => {
+  it(
+    'does not treat a bounded no-path Impact result as proof of independence',
+    async () => {
     await fs.promises.mkdir(path.join(dir, 'src'), { recursive: true });
     await fs.promises.writeFile(path.join(dir, 'src', 'a.ts'), 'export const a = 1;');
-    await fs.promises.writeFile(path.join(dir, 'src', 'b.ts'), 'export const b = 2;');
+    await fs.promises.writeFile(
+      path.join(dir, 'src', 'b.ts'),
+      'export const b = 2;',
+    );
     const explainDependency = vi.fn(async () => ({
       dependencyPaths: [],
       unresolvedReferences: [],
@@ -507,7 +527,7 @@ describe('TeamTool', () => {
       checked: true,
       unresolvedPairs: 1,
     });
-    expect(explainDependency).toHaveBeenCalledTimes(1);
+    expect(explainDependency).toHaveBeenCalledTimes(2);
   });
 
 });

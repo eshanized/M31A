@@ -98,11 +98,15 @@ export class AgentBehaviorGraph {
 
   addEntity(entity: BehaviorGraphEntity): void {
     if (!nonEmpty(entity.id) || !nonEmpty(entity.name)) {
-      throw new Error('Behavior graph entities require non-empty IDs and names.');
+      throw new Error(
+        'Behavior graph entities require non-empty IDs and names.',
+      );
     }
     const existing = this.entities.get(entity.id);
     if (existing && existing.kind !== entity.kind) {
-      throw new Error('Behavior graph entity "' + entity.id + '" has conflicting kinds.');
+      throw new Error(
+        'Behavior graph entity "' + entity.id + '" has conflicting kinds.',
+      );
     }
     if (!existing) {
       this.entities.set(entity.id, { ...entity });
@@ -144,7 +148,10 @@ export class AgentBehaviorGraph {
     return this.unresolved.map((reference) => ({ ...reference }));
   }
 
-  getAffectedEntities(entityIdValue: string, maxDepth = 8): BehaviorGraphEntity[] {
+  getAffectedEntities(
+    entityIdValue: string,
+    maxDepth = 8,
+  ): BehaviorGraphEntity[] {
     if (!this.entities.has(entityIdValue)) {
       return [];
     }
@@ -182,7 +189,9 @@ export class AgentBehaviorGraph {
   }
 }
 
-export function buildAgentBehaviorGraph(input: AgentBehaviorGraphInput): AgentBehaviorGraph {
+export function buildAgentBehaviorGraph(
+  input: AgentBehaviorGraphInput,
+): AgentBehaviorGraph {
   const graph = new AgentBehaviorGraph();
   const knownTools =
     input.knownTools === undefined ? undefined : new Set(input.knownTools);
@@ -286,7 +295,9 @@ export function buildAgentBehaviorGraph(input: AgentBehaviorGraphInput): AgentBe
       sourcePath: evaluation.sourcePath,
     });
     for (const coveredId of evaluation.covers) {
-      const target = graph.listEntities().find((entity) => entity.id === coveredId);
+      const target = graph
+        .listEntities()
+        .find((entity) => entity.id === coveredId);
       if (target) {
         graph.addRelation(id, target.id, 'covers');
       } else {
