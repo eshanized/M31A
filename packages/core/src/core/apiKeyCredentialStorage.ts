@@ -1,5 +1,8 @@
 import { HybridTokenStorage } from '../mcp/token-storage/hybrid-token-storage.js';
-import type { OAuthCredentials } from '../mcp/token-storage/types.js';
+import {
+  TokenStorageType,
+  type OAuthCredentials,
+} from '../mcp/token-storage/types.js';
 import { debugLogger } from '../utils/debugLogger.js';
 import { createCache } from '../utils/cache.js';
 
@@ -13,6 +16,19 @@ function getStorage(): HybridTokenStorage {
     storage = new HybridTokenStorage(KEYCHAIN_SERVICE_NAME);
   }
   return storage;
+}
+
+/**
+ * Reports the credential backend selected by the runtime without reading
+ * or returning any stored secret.
+ */
+export async function getApiKeyStorageType(): Promise<
+  'keychain' | 'encrypted_file'
+> {
+  const storageType = await getStorage().getStorageType();
+  return storageType === TokenStorageType.KEYCHAIN
+    ? 'keychain'
+    : 'encrypted_file';
 }
 
 // Cache to store the results of loadApiKey to avoid redundant keychain access.

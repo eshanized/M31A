@@ -1,11 +1,11 @@
 import type React from 'react';
-import { useRef, useEffect } from 'react';
+import { useRef, useEffect, useState } from 'react';
 import { Box, Text } from 'ink';
 import { theme } from '../semantic-colors.js';
 import { TextInput } from '../components/shared/TextInput.js';
 import { useTextBuffer } from '../components/shared/text-buffer.js';
 import { useUIState } from '../contexts/UIStateContext.js';
-import { clearApiKey, debugLogger } from '@m31a/core';
+import { clearApiKey, debugLogger, getApiKeyStorageType } from '@m31a/core';
 import { useKeypress } from '../hooks/useKeypress.js';
 import { Command } from '../key/keyMatchers.js';
 import { useKeyMatchers } from '../hooks/useKeyMatchers.js';
@@ -25,6 +25,11 @@ export function ApiAuthDialog({
 }: ApiAuthDialogProps): React.JSX.Element {
   const keyMatchers = useKeyMatchers();
   const { mainAreaWidth, terminalWidth } = useUIState();
+  const [isApiKeyVisible, setIsApiKeyVisible] = useState(false);
+  const [storageType, setStorageType] = useState<
+    'not_checked' | 'checking' | 'keychain' | 'encrypted_file' | 'unavailable'
+  >('not_checked');
+  const storageRequestId = useRef(0);
   const viewportWidth = Math.max(20, (mainAreaWidth || terminalWidth) - 8);
 
   const pendingPromise = useRef<{ cancel: () => void } | null>(null);
@@ -32,6 +37,7 @@ export function ApiAuthDialog({
   useEffect(
     () => () => {
       pendingPromise.current?.cancel();
+      storageRequestId.current += 1;
     },
     [],
   );
@@ -82,6 +88,24 @@ export function ApiAuthDialog({
 
   useKeypress(
     (key) => {
+      if (key.ctrl && key.name === 'i') {
+        const requestId = ++storageRequestId.current;
+        setStorageType('checking');
+        void getApiKeyStorageType()
+          .then((type) => {
+            if (storageRequestId.current === requestId) setStorageType(type);
+          })
+          .catch(() => {
+            if (storageRequestId.current === requestId) {
+              setStorageType('unavailable');
+            }
+          });
+        return true;
+      }
+      if (key.ctrl && key.name === 'r') {
+        setIsApiKeyVisible((visible) => !visible);
+        return true;
+      }
       if (keyMatchers[Command.CLEAR_INPUT](key)) {
         void handleClear();
         return true;
@@ -104,8 +128,20 @@ export function ApiAuthDialog({
       </Text>
       <Box marginTop={1} flexDirection="column">
         <Text color={theme.text.primary}>
-          Please enter your NVIDIA NIM API key (NVIDIA_API_KEY). It will be
-          securely stored in your system keychain.
+          Enter your NVIDIA NIM API key (NVIDIA_API_KEY). The key is masked
+          while you type.
+        </Text>
+        <Text color={theme.text.secondary}>
+          Credential storage:{' '}
+          {storageType === 'keychain'
+            ? 'operating-system keychain'
+            : storageType === 'encrypted_file'
+              ? 'encrypted local file fallback'
+              : storageType === 'checking'
+                ? 'checking available secure storage…'
+                : storageType === 'not_checked'
+                  ? 'Press Ctrl+I to inspect'
+                  : 'backend unavailable; storage will be checked when saving'}
         </Text>
         <Text color={theme.text.secondary}>
           You can get an API key from{' '}
@@ -124,6 +160,7 @@ export function ApiAuthDialog({
             onSubmit={handleSubmit}
             onCancel={onCancel}
             placeholder="Paste your API key here"
+            mask={!isApiKeyVisible}
           />
         </Box>
       </Box>
@@ -134,7 +171,8 @@ export function ApiAuthDialog({
       )}
       <Box marginTop={1}>
         <Text color={theme.text.secondary}>
-          (Press Enter to submit, Esc to cancel, Ctrl+C to clear stored key)
+          (Enter submit · Esc cancel · Ctrl+I inspect storage · Ctrl+R
+          reveal/hide · Ctrl+C clear stored key)
         </Text>
       </Box>
     </Box>

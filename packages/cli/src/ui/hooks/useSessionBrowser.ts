@@ -73,8 +73,8 @@ export const useSessionBrowser = (
             filePath: originalFilePath,
           };
 
-          // We've loaded it; tell the UI about it.
-          setIsSessionBrowserOpen(false);
+          // Keep the browser open until history restoration succeeds. If the
+          // callback fails, the user retains their list and can choose another session.
           const historyData = convertSessionToHistoryFormats(
             conversation.messages,
           );
@@ -83,9 +83,11 @@ export const useSessionBrowser = (
             convertSessionToClientHistory(conversation.messages),
             resumedSessionData,
           );
-        } catch (error) {
-          coreEvents.emitFeedback('error', 'Error resuming session:', error);
           setIsSessionBrowserOpen(false);
+        } catch (error) {
+          // Keep the browser and its current selection available so the user
+          // can retry or choose another session after a restore failure.
+          coreEvents.emitFeedback('error', 'Error resuming session:', error);
         }
       },
       [config, onLoadHistory],

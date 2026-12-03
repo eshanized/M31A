@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import { useState, useCallback, useMemo, useEffect } from 'react';
 import { Box, Text } from 'ink';
 import { theme } from '../semantic-colors.js';
 import { useTerminalSize } from '../hooks/useTerminalSize.js';
@@ -54,8 +54,18 @@ export interface SessionBrowserState {
   searchQuery: string;
   /** Whether user is in search input mode */
   isSearchMode: boolean;
-  /** Whether full content has been loaded for search */
+  /** Whether full content loading has completed or failed for this search. */
   hasLoadedFullContent: boolean;
+  /** Whether full conversation content is currently being loaded for search. */
+  loadingFullContent: boolean;
+  /** Error from loading full conversation content for search. */
+  searchError: string | null;
+  /** Session awaiting explicit delete confirmation. */
+  pendingDeleteSession: SessionInfo | null;
+  /** Delete error that should not replace the session list. */
+  deleteError: string | null;
+  /** Retry counter for initial session-list loading. */
+  loadRetryCount: number;
 
   // Sort state
   /** Current sort criteria */
@@ -95,6 +105,13 @@ export interface SessionBrowserState {
   /** Update sort reverse flag */
   setSortReverse: React.Dispatch<React.SetStateAction<boolean>>;
   setHasLoadedFullContent: React.Dispatch<React.SetStateAction<boolean>>;
+  setLoadingFullContent: React.Dispatch<React.SetStateAction<boolean>>;
+  setSearchError: React.Dispatch<React.SetStateAction<string | null>>;
+  setPendingDeleteSession: React.Dispatch<
+    React.SetStateAction<SessionInfo | null>
+  >;
+  setDeleteError: React.Dispatch<React.SetStateAction<string | null>>;
+  setLoadRetryCount: React.Dispatch<React.SetStateAction<number>>;
 }
 
 const SESSIONS_PER_PAGE = 20;
@@ -366,7 +383,12 @@ export const useSessionBrowserState = (
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchMode, setIsSearchMode] = useState(false);
   const [hasLoadedFullContent, setHasLoadedFullContent] = useState(false);
-  const loadingFullContentRef = useRef(false);
+  const [loadingFullContent, setLoadingFullContent] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [pendingDeleteSession, setPendingDeleteSession] =
+    useState<SessionInfo | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [loadRetryCount, setLoadRetryCount] = useState(0);
 
   const filteredAndSortedSessions = useMemo(() => {
     const filtered = filterSessions(sessions, searchQuery);
@@ -377,7 +399,7 @@ export const useSessionBrowserState = (
   useEffect(() => {
     if (!searchQuery) {
       setHasLoadedFullContent(false);
-      loadingFullContentRef.current = false;
+      setSearchError(null);
     }
   }, [searchQuery]);
 
@@ -403,6 +425,16 @@ export const useSessionBrowserState = (
     setIsSearchMode,
     hasLoadedFullContent,
     setHasLoadedFullContent,
+    loadingFullContent,
+    setLoadingFullContent,
+    searchError,
+    setSearchError,
+    pendingDeleteSession,
+    setPendingDeleteSession,
+    deleteError,
+    setDeleteError,
+    loadRetryCount,
+    setLoadRetryCount,
     sortOrder,
     setSortOrder,
     sortReverse,
@@ -429,10 +461,16 @@ const useLoadSessions = (config: Config, state: SessionBrowserState) => {
     isSearchMode,
     hasLoadedFullContent,
     setHasLoadedFullContent,
+    setLoadingFullContent,
+    setSearchError,
+    loadRetryCount,
+    loadingFullContent,
   } = state;
 
   useEffect(() => {
     const loadSessions = async () => {
+      setLoading(true);
+      setError(null);
       try {
         const chatsDir = path.join(config.storage.getProjectTempDir(), 'chats');
         const sessionData = await getSessionFiles(
@@ -440,22 +478,24 @@ const useLoadSessions = (config: Config, state: SessionBrowserState) => {
           config.getSessionId(),
         );
         setSessions(sessionData);
-        setLoading(false);
       } catch (err) {
         setError(
           err instanceof Error ? err.message : 'Failed to load sessions',
         );
+      } finally {
         setLoading(false);
       }
     };
 
     // eslint-disable-next-line @typescript-eslint/no-floating-promises
     loadSessions();
-  }, [config, setSessions, setLoading, setError]);
+  }, [config, setSessions, setLoading, setError, loadRetryCount]);
 
   useEffect(() => {
     const loadFullContent = async () => {
-      if (isSearchMode && !hasLoadedFullContent) {
+      if (isSearchMode && !hasLoadedFullContent && !loadingFullContent) {
+        setLoadingFullContent(true);
+        setSearchError(null);
         try {
           const chatsDir = path.join(
             config.storage.getProjectTempDir(),
@@ -469,11 +509,16 @@ const useLoadSessions = (config: Config, state: SessionBrowserState) => {
           setSessions(sessionData);
           setHasLoadedFullContent(true);
         } catch (err) {
-          setError(
+          // Mark this attempt complete to avoid retrying forever. Ctrl+R resets
+          // the flag to let the user explicitly retry the full-text load.
+          setHasLoadedFullContent(true);
+          setSearchError(
             err instanceof Error
               ? err.message
               : 'Failed to load full session content',
           );
+        } finally {
+          setLoadingFullContent(false);
         }
       }
     };
@@ -483,10 +528,12 @@ const useLoadSessions = (config: Config, state: SessionBrowserState) => {
   }, [
     isSearchMode,
     hasLoadedFullContent,
+    loadingFullContent,
     config,
     setSessions,
     setHasLoadedFullContent,
-    setError,
+    setLoadingFullContent,
+    setSearchError,
   ]);
 };
 
@@ -552,8 +599,70 @@ export const useSessionBrowserInput = (
 ) => {
   useKeypress(
     (key) => {
+      // Initial list failures have a dedicated retry/exit path.
+      if (state.error) {
+        if (key.sequence === 'r' || key.sequence === 'R') {
+          state.setLoading(true);
+          state.setError(null);
+          state.setLoadRetryCount((count) => count + 1);
+          return true;
+        }
+        if (
+          key.sequence === 'q' ||
+          key.sequence === 'Q' ||
+          key.name === 'escape'
+        ) {
+          onExit();
+          return true;
+        }
+        return true;
+      }
+
+      // Deleting a saved conversation always requires a second confirmation.
+      if (state.pendingDeleteSession) {
+        const sessionToDelete = state.pendingDeleteSession;
+        if (key.sequence?.toLowerCase() === 'y' || key.name === 'enter') {
+          state.setPendingDeleteSession(null);
+          state.setDeleteError(null);
+          void onDeleteSession(sessionToDelete)
+            .then(() => {
+              const nextSessions = state.sessions.filter(
+                (session) => session.id !== sessionToDelete.id,
+              );
+              state.setSessions(nextSessions);
+              state.setActiveIndex((index) =>
+                Math.max(0, Math.min(index, nextSessions.length - 1)),
+              );
+              state.setScrollOffset((offset) =>
+                Math.min(
+                  offset,
+                  Math.max(0, nextSessions.length - SESSIONS_PER_PAGE),
+                ),
+              );
+            })
+            .catch((error: unknown) => {
+              state.setDeleteError(
+                'Failed to delete session: ' +
+                  (error instanceof Error ? error.message : 'Unknown error') +
+                  '. The conversation is still listed.',
+              );
+            });
+          return true;
+        }
+        if (key.sequence?.toLowerCase() === 'n' || key.name === 'escape') {
+          state.setPendingDeleteSession(null);
+          return true;
+        }
+        return true;
+      }
+
       if (state.isSearchMode) {
         // Search-specific input handling.  Only control/symbols here.
+        if (key.ctrl && key.name === 'r') {
+          state.setHasLoadedFullContent(false);
+          state.setSearchError(null);
+          return true;
+        }
         if (key.name === 'escape') {
           state.setIsSearchMode(false);
           state.setSearchQuery('');
@@ -568,7 +677,9 @@ export const useSessionBrowserInput = (
         } else if (key.name === 'enter') {
           const selectedSession =
             state.filteredAndSortedSessions[state.activeIndex];
-          if (selectedSession && !selectedSession.isCurrentSession) {
+          if (selectedSession?.isCurrentSession) {
+            onExit();
+          } else if (selectedSession) {
             onResumeSession(selectedSession);
           }
           return true;
@@ -618,33 +729,13 @@ export const useSessionBrowserInput = (
           onExit();
           return true;
         }
-        // Delete session control.
+        // The first keypress opens confirmation; deletion is never immediate.
         else if (key.sequence === 'x' || key.sequence === 'X') {
           const selectedSession =
             state.filteredAndSortedSessions[state.activeIndex];
           if (selectedSession && !selectedSession.isCurrentSession) {
-            onDeleteSession(selectedSession)
-              .then(() => {
-                // Remove the session from the state
-                state.setSessions(
-                  state.sessions.filter((s) => s.id !== selectedSession.id),
-                );
-
-                // Adjust active index if needed
-                if (
-                  state.activeIndex >=
-                  state.filteredAndSortedSessions.length - 1
-                ) {
-                  state.setActiveIndex(
-                    Math.max(0, state.filteredAndSortedSessions.length - 2),
-                  );
-                }
-              })
-              .catch((error) => {
-                state.setError(
-                  `Failed to delete session: ${error instanceof Error ? error.message : 'Unknown error'}`,
-                );
-              });
+            state.setDeleteError(null);
+            state.setPendingDeleteSession(selectedSession);
           }
           return true;
         }
@@ -665,8 +756,9 @@ export const useSessionBrowserInput = (
       ) {
         const selectedSession =
           state.filteredAndSortedSessions[state.activeIndex];
-        // Don't allow resuming the current session
-        if (!selectedSession.isCurrentSession) {
+        if (selectedSession.isCurrentSession) {
+          onExit();
+        } else {
           onResumeSession(selectedSession);
         }
         return true;
@@ -709,7 +801,49 @@ export function SessionBrowserView({
     <Box flexDirection="column" paddingX={1}>
       <SessionListHeader state={state} />
 
+      {state.pendingDeleteSession && (
+        <Box
+          marginTop={1}
+          paddingX={1}
+          flexDirection="column"
+          borderStyle="round"
+          borderColor={theme.status.warning}
+        >
+          <Text bold color={theme.status.warning}>
+            Permanently delete this conversation?
+          </Text>
+          <Text>
+            {state.pendingDeleteSession.displayName || '(No messages)'}
+          </Text>
+          <Text color={theme.text.secondary}>
+            {state.pendingDeleteSession.messageCount} messages
+          </Text>
+          <Text color={theme.text.secondary}>
+            Last active:{' '}
+            {formatRelativeTime(state.pendingDeleteSession.lastUpdated, 'long')}
+          </Text>
+          <Text color={theme.text.secondary}>
+            Press y or Enter to delete · n or Esc to cancel
+          </Text>
+        </Box>
+      )}
+
+      {state.deleteError && (
+        <Text color={theme.status.error}>{state.deleteError}</Text>
+      )}
+
       {state.isSearchMode && <SearchModeDisplay state={state} />}
+      {state.isSearchMode && state.loadingFullContent && (
+        <Text color={theme.text.secondary}>
+          Loading conversation content for full-text search…
+        </Text>
+      )}
+      {state.isSearchMode && state.searchError && (
+        <Text color={theme.status.error}>
+          Could not load full conversation content: {state.searchError} Press
+          Ctrl+R to retry.
+        </Text>
+      )}
 
       {state.totalSessions === 0 ? (
         <NoResultsDisplay state={state} />

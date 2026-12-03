@@ -383,6 +383,17 @@ describe('TextInput', () => {
     unmount();
   });
 
+  it('masks input text without exposing the original value', async () => {
+    mockBuffer.setText('secret-token');
+    const { lastFrame, unmount } = await render(
+      <TextInput buffer={mockBuffer} mask onSubmit={onSubmit} />,
+    );
+
+    expect(lastFrame()).toContain('••••••••••••');
+    expect(lastFrame()).not.toContain('secret-token');
+    unmount();
+  });
+
   it('does not show cursor when not focused', async () => {
     mockBuffer.setText('test');
     const { lastFrame, unmount } = await render(

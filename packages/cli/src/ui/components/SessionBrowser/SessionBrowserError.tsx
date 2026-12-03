@@ -13,6 +13,8 @@ export const SessionBrowserError = ({
 }): React.JSX.Element => (
   <Box flexDirection="column" paddingX={1}>
     <Text color={theme.status.error}>Error: {state.error}</Text>
-    <Text color={theme.text.secondary}>Press q to exit</Text>
+    <Text color={theme.text.secondary}>
+      Press r to retry · q or Esc to exit
+    </Text>
   </Box>
 );

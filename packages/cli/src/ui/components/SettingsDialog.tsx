@@ -139,10 +139,16 @@ export function SettingsDialog({
     const searchItems: string[] = [];
 
     keys.forEach((key) => {
-      const def = getSettingDefinition(key);
-      if (def?.label) {
-        searchItems.push(def.label);
-        map.set(def.label.toLowerCase(), key);
+      const definition = getSettingDefinition(key);
+      const searchTerms = [
+        definition?.label,
+        key,
+        definition?.description,
+      ].filter((term): term is string => Boolean(term?.trim()));
+
+      for (const term of searchTerms) {
+        searchItems.push(term);
+        map.set(term.toLowerCase(), key);
       }
     });
 

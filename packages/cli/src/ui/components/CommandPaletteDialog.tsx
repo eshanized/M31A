@@ -1,6 +1,8 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { Box, Text } from 'ink';
 import { theme } from '../semantic-colors.js';
+import { useSearchBuffer } from '../hooks/useSearchBuffer.js';
+import { TextInput } from './shared/TextInput.js';
 import { useKeypress, type Key } from '../hooks/useKeypress.js';
 import { fuzzyFilter } from '../utils/fuzzySearch.js';
 import { type SlashCommand } from '../commands/types.js';
@@ -77,6 +79,10 @@ function CommandPaletteDialogInner({
   terminalWidth = 80,
 }: CommandPaletteDialogProps): React.JSX.Element {
   const [query, setQuery] = useState('');
+  const searchBuffer = useSearchBuffer({
+    initialText: '',
+    onChange: setQuery,
+  });
   const [selectedIndex, setSelectedIndex] = useState(0);
 
   const orderedActions = useMemo(() => {
@@ -139,30 +145,8 @@ function CommandPaletteDialogInner({
         return true;
       }
 
-      if (key.name === 'backspace' || key.name === 'delete') {
-        setQuery((prev) => prev.slice(0, -1));
-        return true;
-      }
-
-      if (key.ctrl && key.name === 'u') {
-        setQuery('');
-        return true;
-      }
-
-      if (
-        key.sequence &&
-        !key.ctrl &&
-        !key.alt &&
-        !key.cmd &&
-        key.name !== 'tab' &&
-        key.name !== 'left' &&
-        key.name !== 'right' &&
-        key.sequence >= ' '
-      ) {
-        setQuery((prev) => prev + key.sequence);
-        return true;
-      }
-
+      // TextInput owns editing keys (cursor movement, deletion, Home/End,
+      // and paste); this handler owns only palette navigation and selection.
       return false;
     },
     { isActive: true },
@@ -201,11 +185,14 @@ function CommandPaletteDialogInner({
         </Text>
       </Box>
 
-      <Box marginTop={1} marginBottom={1}>
+      <Box marginTop={1} marginBottom={1} flexDirection="row">
         <Text color={theme.text.accent}>{'> '}</Text>
-        <Text color={query ? theme.text.primary : theme.text.secondary}>
-          {query || 'Type to filter commands and actions...'}
-        </Text>
+        <Box flexGrow={1}>
+          <TextInput
+            buffer={searchBuffer}
+            placeholder="Type to filter commands and actions..."
+          />
+        </Box>
       </Box>
 
       {orderedActions.length === 0 ? (

@@ -449,8 +449,9 @@ describe('SettingsDialog', () => {
         const frame = lastFrame();
         // The search box should contain 'jk'
         expect(frame).toContain('jk');
-        // Since 'jk' doesn't match any setting labels, it should say "No matches found."
-        expect(frame).toContain('No matches found.');
+        // Search now also includes setting keys/descriptions; typing must not
+        // activate the j/k navigation keys while the search field is focused.
+        expect(frame).toContain('● Auto Memory');
       });
       unmount();
     });
@@ -1611,6 +1612,28 @@ describe('SettingsDialog', () => {
       await waitFor(() => {
         expect(lastFrame()).toContain('yolo');
         expect(lastFrame()).toContain('Disable YOLO Mode');
+      });
+
+      unmount();
+    });
+
+    it('finds settings by their configuration key', async () => {
+      const settings = createMockSettings();
+      const onSelect = vi.fn();
+
+      const { lastFrame, stdin, unmount, waitUntilReady } = await renderDialog(
+        settings,
+        onSelect,
+      );
+
+      await act(async () => {
+        stdin.write('general.vimMode');
+      });
+      await waitUntilReady();
+
+      await waitFor(() => {
+        expect(lastFrame()).toContain('Vim Mode');
+        expect(lastFrame()).not.toContain('Disable YOLO Mode');
       });
 
       unmount();

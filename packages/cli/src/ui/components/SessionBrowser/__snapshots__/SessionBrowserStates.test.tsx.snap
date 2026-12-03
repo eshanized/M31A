@@ -8,7 +8,7 @@ exports[`SessionBrowser UI States > SessionBrowserEmpty renders correctly 1`] = 
 
 exports[`SessionBrowser UI States > SessionBrowserError renders correctly 1`] = `
 " Error: Test error message
- Press q to exit
+ Press r to retry · q or Esc to exit
 "
 `;
 
