@@ -92,7 +92,7 @@ describe('inspectSemanticTaskOwnership', () => {
       workspaceRoot: root,
       tasks: [{ id: 'pending', status: 'pending', ownedPaths: ['src/a.ts'] }],
       ownedPaths: ['src/proposed.ts'],
-      impactService,
+      getImpactService: () => impactService,
     });
 
     expect(noPaths).toEqual({
@@ -115,7 +115,7 @@ describe('inspectSemanticTaskOwnership', () => {
       workspaceRoot: root,
       tasks: [activeTask()],
       ownedPaths: ['README.md'],
-      impactService: makeImpactService(),
+      getImpactService: () => makeImpactService(),
     });
 
     expect(result).toMatchObject({
@@ -134,7 +134,7 @@ describe('inspectSemanticTaskOwnership', () => {
       workspaceRoot: root,
       tasks: [activeTask(['src/missing.ts'])],
       ownedPaths: ['src/proposed.ts'],
-      impactService: makeImpactService(),
+      getImpactService: () => makeImpactService(),
     });
 
     expect(result).toMatchObject({
@@ -155,7 +155,7 @@ describe('inspectSemanticTaskOwnership', () => {
       workspaceRoot: root,
       tasks: [activeTask()],
       ownedPaths: ['src/proposed.ts'],
-      impactService,
+      getImpactService: () => impactService,
       maxComparisons: 1,
     });
 
@@ -179,7 +179,7 @@ describe('inspectSemanticTaskOwnership', () => {
       workspaceRoot: root,
       tasks: [activeTask()],
       ownedPaths: ['src/proposed.ts'],
-      impactService,
+      getImpactService: () => impactService,
     });
 
     expect(result).toMatchObject({
@@ -209,7 +209,7 @@ describe('inspectSemanticTaskOwnership', () => {
       workspaceRoot: root,
       tasks: [activeTask()],
       ownedPaths: ['src/proposed.ts'],
-      impactService,
+      getImpactService: () => impactService,
     });
 
     expect(result.unresolvedPairs).toBe(1);
@@ -230,7 +230,7 @@ describe('inspectSemanticTaskOwnership', () => {
       workspaceRoot: root,
       tasks: [activeTask()],
       ownedPaths: ['src/proposed.ts'],
-      impactService,
+      getImpactService: () => impactService,
     });
 
     expect(result.unresolvedPairs).toBe(1);
@@ -256,7 +256,7 @@ describe('inspectSemanticTaskOwnership', () => {
         workspaceRoot: root,
         tasks: [activeTask()],
         ownedPaths: ['src/proposed.ts'],
-        impactService,
+        getImpactService: () => impactService,
       }),
     ).rejects.toThrow(/Static dependency conflict/);
   });
@@ -274,14 +274,14 @@ describe('inspectSemanticTaskOwnership', () => {
       workspaceRoot: root,
       tasks: [activeTask(['src/active.ts'])],
       ownedPaths: ['src/proposed'],
-      impactService: makeImpactService(),
+      getImpactService: () => makeImpactService(),
       maxFiles: 1,
     });
     const existingTruncated = await inspectSemanticTaskOwnership({
       workspaceRoot: root,
       tasks: [activeTask(['src/active'])],
       ownedPaths: ['src/proposed/a.ts'],
-      impactService: makeImpactService(),
+      getImpactService: () => makeImpactService(),
       maxFiles: 1,
     });
 
@@ -304,7 +304,7 @@ describe('inspectSemanticTaskOwnership', () => {
         },
       ],
       ownedPaths: ['src/proposed.ts'],
-      impactService,
+      getImpactService: () => impactService,
     });
 
     expect(result.checked).toBe(true);
