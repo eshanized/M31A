@@ -70,6 +70,12 @@ export const planCommand: SlashCommand = {
     const approvedPlanPath = config.getApprovedPlanPath();
 
     if (!approvedPlanPath) {
+      if (previousApprovalMode === ApprovalMode.PLAN) {
+        coreEvents.emitFeedback(
+          'info',
+          'Already in Plan Mode. No approved plan found.',
+        );
+      }
       return;
     }
 

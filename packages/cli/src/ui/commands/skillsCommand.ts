@@ -89,9 +89,23 @@ async function linkAction(
     scopeArg = parts[2];
   } else if (parts.length >= 2 && parts[1].startsWith('--scope=')) {
     scopeArg = parts[1].split('=')[1];
+  } else if (parts.length > 1) {
+    context.ui.addItem({
+      type: MessageType.ERROR,
+      text: 'Usage: /skills link <path> [--scope user|workspace]',
+    });
+    return;
   }
 
-  const scope = scopeArg === 'workspace' ? 'workspace' : 'user';
+  if (scopeArg !== 'user' && scopeArg !== 'workspace') {
+    context.ui.addItem({
+      type: MessageType.ERROR,
+      text: `Invalid scope "${scopeArg}". Expected "user" or "workspace".`,
+    });
+    return;
+  }
+
+  const scope = scopeArg;
 
   try {
     await linkSkill(
@@ -368,6 +382,7 @@ export const skillsCommand: SlashCommand = {
       description:
         'List available agent skills. Usage: /skills list [nodesc] [all]',
       kind: CommandKind.BUILT_IN,
+      autoExecute: true,
       action: listAction,
     },
     {
@@ -375,12 +390,14 @@ export const skillsCommand: SlashCommand = {
       description:
         'Link an agent skill from a local path. Usage: /skills link <path> [--scope user|workspace]',
       kind: CommandKind.BUILT_IN,
+      requiresArgs: true,
       action: linkAction,
     },
     {
       name: 'disable',
       description: 'Disable a skill by name. Usage: /skills disable <name>',
       kind: CommandKind.BUILT_IN,
+      requiresArgs: true,
       action: disableAction,
       completion: disableCompletion,
     },
@@ -389,6 +406,7 @@ export const skillsCommand: SlashCommand = {
       description:
         'Enable a disabled skill by name. Usage: /skills enable <name>',
       kind: CommandKind.BUILT_IN,
+      requiresArgs: true,
       action: enableAction,
       completion: enableCompletion,
     },
@@ -398,14 +416,28 @@ export const skillsCommand: SlashCommand = {
       description:
         'Reload the list of discovered skills. Usage: /skills reload',
       kind: CommandKind.BUILT_IN,
+      autoExecute: true,
       action: reloadAction,
     },
   ],
   action: async (context, args) => {
-    if (args) {
-      const parsed = parseSlashCommand(`/${args}`, skillsCommand.subCommands!);
+    const trimmed = args.trim();
+    if (trimmed) {
+      const parsed = parseSlashCommand(
+        `/${trimmed}`,
+        skillsCommand.subCommands!,
+      );
       if (parsed.commandToExecute?.action) {
         return parsed.commandToExecute.action(context, parsed.args);
+      }
+      const tokens = trimmed.split(/\s+/).filter(Boolean);
+      const listFlags = new Set(['nodesc', '--nodesc', 'all', '--all']);
+      if (!tokens.every((t) => listFlags.has(t))) {
+        return {
+          type: 'message',
+          messageType: 'error',
+          content: `Unknown /skills subcommand "${tokens[0]}". Available: list, link, disable, enable, reload.`,
+        };
       }
     }
     return listAction(context, args);

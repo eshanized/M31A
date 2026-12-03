@@ -32,4 +32,13 @@ describe('resumeCommand', () => {
       expect.arrayContaining(['list', 'save', 'resume', 'delete', 'share']),
     );
   });
+
+  it('returns an error for unknown /resume subcommands', async () => {
+    const result = await resumeCommand.action?.({} as CommandContext, 'bogus');
+    expect(result).toEqual({
+      type: 'message',
+      messageType: 'error',
+      content: expect.stringContaining('Unknown /resume subcommand "bogus"'),
+    });
+  });
 });

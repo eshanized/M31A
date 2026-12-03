@@ -754,4 +754,15 @@ Hi there!`;
       });
     });
   });
+
+  it('returns an error for unknown /chat subcommands', async () => {
+    const result = await chatCommand.action!(mockContext, 'unknown-sub');
+    expect(result).toEqual({
+      type: 'message',
+      messageType: 'error',
+      content: expect.stringContaining(
+        'Unknown /chat subcommand "unknown-sub"',
+      ),
+    });
+  });
 });

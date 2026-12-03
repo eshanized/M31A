@@ -62,7 +62,20 @@ export const toolsCommand: SlashCommand = {
   autoExecute: false,
   subCommands: [listSubCommand, descSubCommand],
   action: async (context: CommandContext, args?: string): Promise<void> => {
-    const subCommand = args?.trim();
+    const subCommand = args?.trim() ?? '';
+
+    if (
+      subCommand &&
+      subCommand !== 'list' &&
+      subCommand !== 'desc' &&
+      subCommand !== 'descriptions'
+    ) {
+      context.ui.addItem({
+        type: MessageType.ERROR,
+        text: `Unknown /tools subcommand "${subCommand}". Usage: /tools [list|desc]`,
+      });
+      return;
+    }
 
     // Keep backward compatibility for typed arguments while exposing subcommands in TUI.
     const useShowDescriptions =

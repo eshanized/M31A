@@ -205,4 +205,20 @@ describe('planCommand', () => {
       );
     });
   });
+
+  it('should emit feedback when already in plan mode and no approved plan exists', async () => {
+    vi.mocked(
+      mockContext.services.agentContext!.config.getApprovalMode,
+    ).mockReturnValue(ApprovalMode.PLAN);
+    vi.mocked(
+      mockContext.services.agentContext!.config.getApprovedPlanPath,
+    ).mockReturnValue(undefined);
+
+    await planCommand.action!(mockContext, '');
+
+    expect(coreEvents.emitFeedback).toHaveBeenCalledWith(
+      'info',
+      'Already in Plan Mode. No approved plan found.',
+    );
+  });
 });

@@ -504,5 +504,20 @@ describe('agentsCommand', () => {
       const completions = await configCommand!.completion!(mockContext, 'age');
       expect(completions).toEqual(['agent1', 'agent2']);
     });
+
+    it('marks reload as autoExecute: true and errors on unknown subcommand', async () => {
+      const reloadCommand = agentsCommand.subCommands?.find(
+        (cmd) => cmd.name === 'reload',
+      );
+      expect(reloadCommand?.autoExecute).toBe(true);
+
+      const result = await agentsCommand.action!(mockContext, 'bogus');
+      expect(result).toEqual({
+        type: 'message',
+        messageType: 'error',
+        content:
+          'Unknown /agents subcommand "bogus". Available: list, reload, enable, disable, config.',
+      });
+    });
   });
 });

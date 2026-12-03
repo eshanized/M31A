@@ -297,6 +297,7 @@ const enableCommand: SlashCommand = {
   description: 'Enable a disabled agent',
   kind: CommandKind.BUILT_IN,
   autoExecute: false,
+  requiresArgs: true,
   action: enableAction,
   completion: completeAgentsToEnable,
 };
@@ -306,6 +307,7 @@ const disableCommand: SlashCommand = {
   description: 'Disable an enabled agent',
   kind: CommandKind.BUILT_IN,
   autoExecute: false,
+  requiresArgs: true,
   action: disableAction,
   completion: completeAgentsToDisable,
 };
@@ -315,6 +317,7 @@ const configCommand: SlashCommand = {
   description: 'Configure an agent',
   kind: CommandKind.BUILT_IN,
   autoExecute: false,
+  requiresArgs: true,
   action: configAction,
   completion: completeAllAgents,
 };
@@ -324,6 +327,7 @@ const agentsReloadCommand: SlashCommand = {
   altNames: ['refresh'],
   description: 'Reload the agent registry',
   kind: CommandKind.BUILT_IN,
+  autoExecute: true,
   action: async (context: CommandContext) => {
     const config = context.services.agentContext?.config;
     const agentRegistry = config?.getAgentRegistry();
@@ -382,7 +386,16 @@ export const agentsCommand: SlashCommand = {
     disableCommand,
     configCommand,
   ],
-  action: async (context: CommandContext, args) =>
+  action: async (context: CommandContext, args) => {
+    const trimmed = args.trim();
+    if (trimmed) {
+      return {
+        type: 'message',
+        messageType: 'error',
+        content: `Unknown /agents subcommand "${trimmed}". Available: list, reload, enable, disable, config.`,
+      };
+    }
     // Default to list if no subcommand is provided
-    agentsListCommand.action!(context, args),
+    return agentsListCommand.action!(context, args);
+  },
 };

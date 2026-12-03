@@ -101,11 +101,26 @@ export const statsCommand: SlashCommand = {
   isSafeConcurrent: true,
   action: async (context: CommandContext, args?: string) => {
     const trimmed = (args ?? '').trim();
+    if (!trimmed) {
+      await defaultSessionView(context);
+      return;
+    }
     if (trimmed === 'heatmap' || trimmed.startsWith('heatmap ')) {
       await heatmapView(context, trimmed.slice('heatmap'.length));
       return;
     }
-    await defaultSessionView(context);
+    const subName = trimmed.split(/\s+/)[0];
+    const matched = statsCommand.subCommands?.find(
+      (sc) => sc.name === subName || sc.altNames?.includes(subName),
+    );
+    if (matched?.action) {
+      await matched.action(context, trimmed.slice(subName.length).trim());
+      return;
+    }
+    context.ui.addItem({
+      type: MessageType.ERROR,
+      text: `Unknown /stats subcommand "${subName}". Usage: /stats [session|model|tools|heatmap]`,
+    });
   },
   subCommands: [
     {

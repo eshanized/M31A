@@ -88,6 +88,7 @@ const saveCommand: SlashCommand = {
     'Save the current conversation as a checkpoint. Usage: /resume save <tag>',
   kind: CommandKind.BUILT_IN,
   autoExecute: false,
+  requiresArgs: true,
   action: async (context, args): Promise<SlashCommandActionReturn | void> => {
     const tag = args.trim();
     if (!tag) {
@@ -158,6 +159,7 @@ const resumeCheckpointCommand: SlashCommand = {
     'Resume a conversation from a checkpoint. Usage: /resume resume <tag>',
   kind: CommandKind.BUILT_IN,
   autoExecute: true,
+  requiresArgs: true,
   action: async (context, args) => {
     const tag = args.trim();
     if (!tag) {
@@ -237,6 +239,7 @@ const deleteCommand: SlashCommand = {
   description: 'Delete a conversation checkpoint. Usage: /resume delete <tag>',
   kind: CommandKind.BUILT_IN,
   autoExecute: true,
+  requiresArgs: true,
   action: async (context, args): Promise<MessageActionReturn> => {
     const tag = args.trim();
     if (!tag) {
@@ -409,11 +412,21 @@ export const chatCommand: SlashCommand = {
   kind: CommandKind.BUILT_IN,
   autoExecute: true,
   action: async (context, args) => {
-    if (args) {
-      const parsed = parseSlashCommand(`/${args}`, chatResumeSubCommands);
+    const trimmed = args.trim();
+    if (trimmed) {
+      const parsed = parseSlashCommand(`/${trimmed}`, chatResumeSubCommands);
       if (parsed.commandToExecute?.action) {
         return parsed.commandToExecute.action(context, parsed.args);
       }
+      const available = chatResumeSubCommands
+        .filter((c) => !c.hidden)
+        .map((c) => c.name)
+        .join(', ');
+      return {
+        type: 'message',
+        messageType: 'error',
+        content: `Unknown /chat subcommand "${trimmed.split(/\s+/)[0]}". Available: ${available}.`,
+      };
     }
     return {
       type: 'dialog',

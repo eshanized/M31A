@@ -204,4 +204,20 @@ describe('toolsCommand', () => {
     expect(message.type).toBe(MessageType.TOOLS_LIST);
     expect(message.showDescriptions).toBe(true);
   });
+
+  it('should add an error message for unknown /tools subcommand', async () => {
+    const mockContext = createMockCommandContext({
+      services: {
+        agentContext: {
+          toolRegistry: { getAllTools: () => mockTools },
+        },
+      },
+    });
+
+    await toolsCommand.action!(mockContext, 'bogus');
+    expect(mockContext.ui.addItem).toHaveBeenCalledWith({
+      type: MessageType.ERROR,
+      text: 'Unknown /tools subcommand "bogus". Usage: /tools [list|desc]',
+    });
+  });
 });

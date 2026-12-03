@@ -237,4 +237,12 @@ describe('statsCommand', () => {
       ]);
     });
   });
+
+  it('adds an error item for unknown /stats subcommand', async () => {
+    await statsCommand.action!(mockContext, 'bogus');
+    expect(mockContext.ui.addItem).toHaveBeenCalledWith({
+      type: MessageType.ERROR,
+      text: 'Unknown /stats subcommand "bogus". Usage: /stats [session|model|tools|heatmap]',
+    });
+  });
 });

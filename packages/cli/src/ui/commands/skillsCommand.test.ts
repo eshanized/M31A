@@ -739,4 +739,37 @@ describe('skillsCommand', () => {
       expect(completions).toEqual(['skill2']);
     });
   });
+
+  describe('subcommand ergonomics and validation', () => {
+    it('marks list and reload subcommands as autoExecute: true', () => {
+      const listCmd = skillsCommand.subCommands?.find((s) => s.name === 'list');
+      const reloadCmd = skillsCommand.subCommands?.find(
+        (s) => s.name === 'reload',
+      );
+      expect(listCmd?.autoExecute).toBe(true);
+      expect(reloadCmd?.autoExecute).toBe(true);
+    });
+
+    it('rejects invalid --scope in /skills link', async () => {
+      const linkCmd = skillsCommand.subCommands!.find(
+        (s) => s.name === 'link',
+      )!;
+      await linkCmd.action!(context, '/some/path --scope=invalid');
+      expect(context.ui.addItem).toHaveBeenCalledWith({
+        type: MessageType.ERROR,
+        text: 'Invalid scope "invalid". Expected "user" or "workspace".',
+      });
+      expect(linkSkill).not.toHaveBeenCalled();
+    });
+
+    it('returns an error for unknown /skills subcommand', async () => {
+      const result = await skillsCommand.action!(context, 'bogus');
+      expect(result).toEqual({
+        type: 'message',
+        messageType: 'error',
+        content:
+          'Unknown /skills subcommand "bogus". Available: list, link, disable, enable, reload.',
+      });
+    });
+  });
 });
