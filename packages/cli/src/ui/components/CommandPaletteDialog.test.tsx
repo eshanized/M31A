@@ -75,6 +75,33 @@ describe('CommandPaletteDialog', () => {
     unmount();
   });
 
+  it('supports editing in the middle of the search query', async () => {
+    const onClose = vi.fn();
+    const { lastFrame, stdin, waitUntilReady, unmount } =
+      await renderWithProviders(
+        <CommandPaletteDialog actions={sampleActions} onClose={onClose} />,
+      );
+
+    await act(async () => {
+      stdin.write('mdl');
+    });
+    await waitUntilReady();
+
+    // Move left before the final character and insert the missing "o".
+    await act(async () => {
+      stdin.write('\u001b[D');
+      stdin.write('o');
+    });
+    await waitUntilReady();
+
+    await waitFor(() => {
+      expect(lastFrame()).toContain('/model');
+      expect(lastFrame()).not.toContain('Switch Theme');
+    });
+
+    unmount();
+  });
+
   it('closes on Escape without invoking action', async () => {
     const onSelect = vi.fn();
     const onClose = vi.fn();
