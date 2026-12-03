@@ -26,6 +26,7 @@ import { reportError } from '../utils/errorReporting.js';
 import { M31aChat } from './m31aChat.js';
 import {
   retryWithBackoff,
+  getConfigRetryContext,
   type RetryAvailabilityContext,
 } from '../utils/retry.js';
 import { getErrorStatus } from '../utils/httpErrors.js';
@@ -1212,10 +1213,12 @@ export class M31aClient {
         handleFallback(this.config, currentAttemptModel, authType, error);
 
       const result = await retryWithBackoff(apiCall, {
+        ...getConfigRetryContext(this.config),
         onPersistent429: onPersistent429Callback,
         authType: this.config.getContentGeneratorConfig()?.authType,
         maxAttempts: availabilityMaxAttempts,
         retryFetchErrors: this.config.getRetryFetchErrors(),
+        signal: abortSignal,
         getAvailabilityContext,
         onRetry: (attempt, error, delayMs) => {
           const actualMaxAttempts =

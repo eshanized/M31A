@@ -21,7 +21,11 @@ import {
   LlmRole,
   NetworkRetryAttemptEvent,
 } from '../telemetry/types.js';
-import { retryWithBackoff, getRetryErrorType } from '../utils/retry.js';
+import {
+  retryWithBackoff,
+  getRetryErrorType,
+  getConfigRetryContext,
+} from '../utils/retry.js';
 import { getErrorStatus } from '../utils/httpErrors.js';
 import { coreEvents } from '../utils/events.js';
 import { getDisplayString } from '../config/models.js';
@@ -372,6 +376,7 @@ export class BaseLlmClient {
       };
 
       return await retryWithBackoff(apiCall, {
+        ...getConfigRetryContext(this.config),
         shouldRetryOnContent,
         maxAttempts:
           availabilityMaxAttempts ?? maxAttempts ?? DEFAULT_MAX_ATTEMPTS,

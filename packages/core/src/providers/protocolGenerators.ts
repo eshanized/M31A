@@ -24,6 +24,7 @@ import {
 import { ProxyAgent } from 'undici';
 import type { ContentGenerator } from '../core/contentGenerator.js';
 import type { LlmRole } from '../telemetry/llmRole.js';
+import { extractSafeRateLimitHeaders } from '../utils/retryPolicy.js';
 
 export interface ProtocolGeneratorOptions {
   apiKey: string;
@@ -208,9 +209,11 @@ async function throwProtocolError(
   label: string,
 ): Promise<never> {
   const text = await res.text().catch(() => '');
+  const safeHeaders = extractSafeRateLimitHeaders(res.headers);
   throw new ApiError({
     message: `${label} error ${res.status}: ${text}`,
     status: res.status,
+    ...(safeHeaders ? { headers: safeHeaders } : {}),
   });
 }
 
@@ -398,7 +401,6 @@ export class AnthropicContentGenerator implements ContentGenerator {
     _userPromptId: string,
     _role: LlmRole,
   ): Promise<AsyncGenerator<GenerateContentResponse>> {
-    const fetchImpl = this.fetchImpl;
     const url = `${this.baseUrl}/messages`;
     const init: RequestInit & { dispatcher?: ProxyAgent } = {
       method: 'POST',
@@ -409,19 +411,22 @@ export class AnthropicContentGenerator implements ContentGenerator {
         : {}),
       ...(this.dispatcher ? { dispatcher: this.dispatcher } : {}),
     };
+    const res = await this.fetchImpl(url, init);
+    if (!res.ok) {
+      await throwProtocolError(res, 'Anthropic stream');
+    }
+    if (!res.body) {
+      const safeHeaders = extractSafeRateLimitHeaders(res.headers);
+      throw new ApiError({
+        message: `Anthropic stream error ${res.status}: empty body`,
+        status: res.status,
+        ...(safeHeaders ? { headers: safeHeaders } : {}),
+      });
+    }
+    const responseBody = res.body;
 
     async function* gen(): AsyncGenerator<GenerateContentResponse> {
-      const res = await fetchImpl(url, init);
-      if (!res.ok) {
-        await throwProtocolError(res, 'Anthropic stream');
-      }
-      if (!res.body) {
-        throw new ApiError({
-          message: `Anthropic stream error ${res.status}: empty body`,
-          status: res.status,
-        });
-      }
-      const reader = res.body.getReader();
+      const reader = responseBody.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
       const toolBlocks = new Map<
@@ -705,7 +710,6 @@ export class OpenAIResponsesContentGenerator implements ContentGenerator {
     _userPromptId: string,
     _role: LlmRole,
   ): Promise<AsyncGenerator<GenerateContentResponse>> {
-    const fetchImpl = this.fetchImpl;
     const url = `${this.baseUrl}/responses`;
     const init: RequestInit & { dispatcher?: ProxyAgent } = {
       method: 'POST',
@@ -716,19 +720,22 @@ export class OpenAIResponsesContentGenerator implements ContentGenerator {
         : {}),
       ...(this.dispatcher ? { dispatcher: this.dispatcher } : {}),
     };
+    const res = await this.fetchImpl(url, init);
+    if (!res.ok) {
+      await throwProtocolError(res, 'OpenAI Responses stream');
+    }
+    if (!res.body) {
+      const safeHeaders = extractSafeRateLimitHeaders(res.headers);
+      throw new ApiError({
+        message: `OpenAI Responses stream error ${res.status}: empty body`,
+        status: res.status,
+        ...(safeHeaders ? { headers: safeHeaders } : {}),
+      });
+    }
+    const responseBody = res.body;
 
     async function* gen(): AsyncGenerator<GenerateContentResponse> {
-      const res = await fetchImpl(url, init);
-      if (!res.ok) {
-        await throwProtocolError(res, 'OpenAI Responses stream');
-      }
-      if (!res.body) {
-        throw new ApiError({
-          message: `OpenAI Responses stream error ${res.status}: empty body`,
-          status: res.status,
-        });
-      }
-      const reader = res.body.getReader();
+      const reader = responseBody.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
       const fnCalls = new Map<

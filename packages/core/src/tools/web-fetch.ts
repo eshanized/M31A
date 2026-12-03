@@ -32,7 +32,11 @@ import { WEB_FETCH_TOOL_NAME, WEB_FETCH_DISPLAY_NAME } from './tool-names.js';
 import { debugLogger } from '../utils/debugLogger.js';
 import { coreEvents } from '../utils/events.js';
 import { promptIdContext } from '../utils/promptIdContext.js';
-import { retryWithBackoff, getRetryErrorType } from '../utils/retry.js';
+import {
+  retryWithBackoff,
+  getRetryErrorType,
+  extractSafeRateLimitHeaders,
+} from '../utils/retry.js';
 import { WEB_FETCH_DEFINITION } from './definitions/coreTools.js';
 import { resolveToolDeclaration } from './definitions/resolver.js';
 import { LRUCache } from 'mnemonist';
@@ -293,6 +297,7 @@ export interface WebFetchToolParams {
 
 interface ErrorWithStatus extends Error {
   status?: number;
+  headers?: Record<string, string>;
 }
 
 class WebFetchToolInvocation extends BaseToolInvocation<
@@ -433,11 +438,17 @@ class WebFetchToolInvocation extends BaseToolInvocation<
             `Request failed with status code ${res.status} ${res.statusText}`,
           );
           (error as ErrorWithStatus).status = res.status;
+          const safeHeaders = extractSafeRateLimitHeaders(res.headers);
+          if (safeHeaders) {
+            (error as ErrorWithStatus).headers = safeHeaders;
+          }
           throw error;
         }
         return res;
       },
       {
+        provider: 'web-fetch',
+        idempotent: true,
         retryFetchErrors: this.context.config.getRetryFetchErrors(),
         onRetry: (attempt, error, delayMs) =>
           this.handleRetry(attempt, error, delayMs),
@@ -848,6 +859,8 @@ ${wrapUntrusted(aggregatedContent)}
           return res;
         },
         {
+          provider: 'web-fetch',
+          idempotent: true,
           retryFetchErrors: this.context.config.getRetryFetchErrors(),
           onRetry: (attempt, error, delayMs) =>
             this.handleRetry(attempt, error, delayMs),

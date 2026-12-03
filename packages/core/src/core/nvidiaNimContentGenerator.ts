@@ -43,6 +43,7 @@ import {
 import { ProxyAgent } from 'undici';
 import type { ContentGenerator } from './contentGenerator.js';
 import type { LlmRole } from '../telemetry/llmRole.js';
+import { extractSafeRateLimitHeaders } from '../utils/retryPolicy.js';
 import {
   extractNimReasoningText,
   getNimModelCompatibility,
@@ -496,9 +497,11 @@ async function throwNimHttpError(
   } catch {
     // Keep raw text body when error response is not JSON.
   }
+  const safeHeaders = extractSafeRateLimitHeaders(res.headers);
   throw new ApiError({
     message: `${prefix} ${res.status}: ${messageDetail}`,
     status: res.status,
+    ...(safeHeaders ? { headers: safeHeaders } : {}),
   });
 }
 
@@ -722,7 +725,6 @@ export class NvidiaNimContentGenerator implements ContentGenerator {
     _userPromptId: string,
     _role: LlmRole,
   ): Promise<AsyncGenerator<GenerateContentResponse>> {
-    const fetchImpl = this.fetchImpl;
     const url = `${this.baseUrl}/chat/completions`;
     const abortSignal = request.config?.abortSignal;
     const { body, compat } = this.buildBody(request, true);
@@ -732,18 +734,22 @@ export class NvidiaNimContentGenerator implements ContentGenerator {
       JSON.stringify(body),
       abortSignal,
     );
+    const res = await this.fetchImpl(url, init);
+    if (!res.ok) {
+      await throwNimHttpError(res, 'NVIDIA NIM stream error');
+    }
+    if (!res.body) {
+      const safeHeaders = extractSafeRateLimitHeaders(res.headers);
+      throw new ApiError({
+        message: `NVIDIA NIM stream error ${res.status}: empty response body`,
+        status: res.status,
+        ...(safeHeaders ? { headers: safeHeaders } : {}),
+      });
+    }
+    const responseBody = res.body;
+
     async function* gen(): AsyncGenerator<GenerateContentResponse> {
-      const res = await fetchImpl(url, init);
-      if (!res.ok) {
-        await throwNimHttpError(res, 'NVIDIA NIM stream error');
-      }
-      if (!res.body) {
-        throw new ApiError({
-          message: `NVIDIA NIM stream error ${res.status}: empty response body`,
-          status: res.status,
-        });
-      }
-      const reader = res.body.getReader();
+      const reader = responseBody.getReader();
       const onAbort = () => {
         void reader.cancel();
       };

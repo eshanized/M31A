@@ -109,6 +109,7 @@ function normalizeProvider(
     model: input.model?.trim() || NVIDIA_NIM_DEFAULT_MODEL,
     ...(input.protocol ? { protocol: input.protocol } : {}),
     ...(input.headers ? { headers: { ...input.headers } } : {}),
+    ...(input.retryPolicy ? { retryPolicy: { ...input.retryPolicy } } : {}),
   };
 }
 

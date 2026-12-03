@@ -6,6 +6,8 @@
  * wire-format mapping / streaming implementation.
  */
 
+import type { ProviderRetryPolicyConfig } from '../utils/retryPolicy.js';
+
 export const NVIDIA_NIM_PROVIDER_ID = 'nvidia-nim';
 export const DEFAULT_PROVIDER_ID = NVIDIA_NIM_PROVIDER_ID;
 
@@ -26,6 +28,8 @@ export interface OpenAICompatibleProviderConfig {
   protocol?: ProviderProtocol;
   /** Optional extra headers merged into every request. */
   headers?: Record<string, string>;
+  /** Optional provider-specific retry policy overrides. */
+  retryPolicy?: ProviderRetryPolicyConfig;
 }
 
 /** User-supplied provider definition; only the id is mandatory. */

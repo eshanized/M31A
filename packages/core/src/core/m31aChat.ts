@@ -21,7 +21,9 @@ import {
   retryWithBackoff,
   isRetryableError,
   getRetryErrorType,
+  getConfigRetryContext,
 } from '../utils/retry.js';
+import { delay } from '../utils/delay.js';
 import { classifyRetryError } from '../utils/retryErrorClassification.js';
 import {
   boundedRequestAttempts,
@@ -923,7 +925,7 @@ export class M31aChat {
                 role,
                 promptId: prompt_id,
               });
-              await new Promise((res) => setTimeout(res, delayMs));
+              await delay(delayMs, signal);
               continue;
             }
 
@@ -1369,6 +1371,7 @@ export class M31aChat {
       : configuredRequestAttempts;
 
     const streamResponse = await retryWithBackoff(apiCall, {
+      ...getConfigRetryContext(this.context.config),
       onPersistent429: onPersistent429Callback,
       authType: this.context.config.getContentGeneratorConfig()?.authType,
       retryFetchErrors: this.context.config.getRetryFetchErrors(),
