@@ -42,11 +42,11 @@ export interface RetryBudgetConfig {
 }
 
 export const DEFAULT_RETRY_BUDGET_CONFIG: Readonly<RetryBudgetConfig> = {
-  // 1 initial request + 18 retries maximum, no matter how layers nest.
-  totalRetries: 18,
+  // 1 initial request + 19 retries maximum, no matter how layers nest.
+  totalRetries: 19,
   maxRetries: {
-    // 10 total request attempts (matches DEFAULT_MAX_ATTEMPTS = 10).
-    request: 9,
+    // 11 total request attempts (1 initial + 10 retries, matches DEFAULT_MAX_ATTEMPTS = 11).
+    request: 10,
     // 4 total stream attempts (matches MID_STREAM_RETRY_OPTIONS.maxAttempts).
     stream_recovery: 3,
     // A whole turn with no visible content may be re-issued up to 3 times.

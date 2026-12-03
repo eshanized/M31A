@@ -60,12 +60,14 @@ const AUTH_STATUSES = new Set([401, 403]);
 
 /**
  * HTTP statuses that a bounded retry may plausibly recover from. `499` is
- * included for parity with M31A's legacy retry predicate; every 5xx is also
- * transient regardless of the exact code (e.g. 529 "overloaded").
+ * included for parity with M31A's legacy retry predicate; transient 5xx codes
+ * are retryable while permanent 5xx codes (501, 505, 511) are excluded.
  */
 const TRANSIENT_STATUSES = new Set([
   408, 409, 425, 429, 499, 500, 502, 503, 504, 529,
 ]);
+
+const PERMANENT_5XX_STATUSES = new Set([501, 505, 511]);
 
 const TRANSIENT_NETWORK_CODES = new Set([
   'ECONNRESET',
@@ -283,7 +285,8 @@ function verdictFromSignals(signals: ErrorSignals): RetryErrorClass {
   if (
     statuses.some(
       (status) =>
-        TRANSIENT_STATUSES.has(status) || (status >= 500 && status <= 599),
+        TRANSIENT_STATUSES.has(status) ||
+        (status >= 500 && status <= 599 && !PERMANENT_5XX_STATUSES.has(status)),
     )
   ) {
     return 'transient';
