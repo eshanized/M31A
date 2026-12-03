@@ -39,6 +39,7 @@ export class McpPromptLoader implements ICommandLoader {
           kind: CommandKind.MCP_PROMPT,
           mcpServerName: serverName,
           autoExecute: !prompt.arguments || prompt.arguments.length === 0,
+          requiresArgs: prompt.arguments?.some((arg) => arg.required) ?? false,
           subCommands: [
             {
               name: 'help',

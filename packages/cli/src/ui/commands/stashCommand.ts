@@ -119,6 +119,7 @@ export const stashCommand: SlashCommand = {
       name: 'save',
       description: 'Save a prompt draft to the stash',
       kind: CommandKind.BUILT_IN,
+      requiresArgs: true,
       action: (context, args) => saveStashAction(context, args),
     },
     {

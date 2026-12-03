@@ -119,6 +119,7 @@ const fileSubCommand: SlashCommand = {
   description: 'Analyze blast radius of changing a file: /impact file <path>',
   kind: CommandKind.BUILT_IN,
   autoExecute: false,
+  requiresArgs: true,
   action: async (context, args) => {
     const target = args.trim();
     if (!target) {
@@ -141,6 +142,7 @@ const symbolSubCommand: SlashCommand = {
     'Analyze callers and references of a symbol: /impact symbol <name> [file]',
   kind: CommandKind.BUILT_IN,
   autoExecute: false,
+  requiresArgs: true,
   action: async (context, args) => {
     const parts = args.trim().split(/\s+/).filter(Boolean);
     if (parts.length === 0) {
@@ -185,6 +187,7 @@ const explainSubCommand: SlashCommand = {
     'Explain dependency chain between two files or symbols: /impact explain <source> <target>',
   kind: CommandKind.BUILT_IN,
   autoExecute: false,
+  requiresArgs: true,
   action: async (context, args) => {
     const parts = args.trim().split(/\s+/).filter(Boolean);
     if (parts.length < 2) {

@@ -85,6 +85,7 @@ export const directoryCommand: SlashCommand = {
         'Add directories to the workspace. Use comma to separate multiple paths',
       kind: CommandKind.BUILT_IN,
       autoExecute: false,
+      requiresArgs: true,
       showCompletionLoading: false,
       completion: async (context: CommandContext, partialArg: string) => {
         // Support multiple paths separated by commas
@@ -268,6 +269,7 @@ export const directoryCommand: SlashCommand = {
       name: 'show',
       description: 'Show all directories in the workspace',
       kind: CommandKind.BUILT_IN,
+      autoExecute: true,
       action: async (context: CommandContext) => {
         const {
           ui: { addItem },

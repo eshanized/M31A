@@ -135,7 +135,7 @@ export const ideCommand = async (): Promise<SlashCommand> => {
       name: 'ide',
       description: 'Manage IDE integration',
       kind: CommandKind.BUILT_IN,
-      autoExecute: false,
+      autoExecute: true,
       action: (): SlashCommandActionReturn =>
         ({
           type: 'message',

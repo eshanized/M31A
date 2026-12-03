@@ -515,6 +515,7 @@ const enableCommand: SlashCommand = {
   description: 'Enable a disabled MCP server',
   kind: CommandKind.BUILT_IN,
   autoExecute: true,
+  requiresArgs: true,
   action: (ctx, args) => handleEnableDisable(ctx, args, true),
   completion: (ctx, arg) => getEnablementCompletion(ctx, arg, false),
 };
@@ -524,6 +525,7 @@ const disableCommand: SlashCommand = {
   description: 'Disable an MCP server',
   kind: CommandKind.BUILT_IN,
   autoExecute: true,
+  requiresArgs: true,
   action: (ctx, args) => handleEnableDisable(ctx, args, false),
   completion: (ctx, arg) => getEnablementCompletion(ctx, arg, true),
 };

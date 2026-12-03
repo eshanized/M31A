@@ -13,7 +13,8 @@ export const exportSessionCommand: SlashCommand = {
   name: 'export-session',
   description: 'Export the current session to a JSON file',
   kind: CommandKind.BUILT_IN,
-  autoExecute: true,
+  autoExecute: false,
+  requiresArgs: true,
   action: async (
     context: CommandContext,
   ): Promise<SlashCommandActionReturn | void> => {

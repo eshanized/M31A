@@ -356,6 +356,7 @@ const enableCommand: SlashCommand = {
   description: 'Enable a hook by name',
   kind: CommandKind.BUILT_IN,
   autoExecute: true,
+  requiresArgs: true,
   action: enableAction,
   completion: completeDisabledHookNames,
 };
@@ -365,6 +366,7 @@ const disableCommand: SlashCommand = {
   description: 'Disable a hook by name',
   kind: CommandKind.BUILT_IN,
   autoExecute: true,
+  requiresArgs: true,
   action: disableAction,
   completion: completeEnabledHookNames,
 };
@@ -391,6 +393,7 @@ export const hooksCommand: SlashCommand = {
   name: 'hooks',
   description: 'Manage hooks',
   kind: CommandKind.BUILT_IN,
+  autoExecute: true,
   subCommands: [
     panelCommand,
     enableCommand,

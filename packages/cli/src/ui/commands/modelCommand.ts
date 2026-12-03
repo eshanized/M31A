@@ -58,6 +58,7 @@ const setModelCommand: SlashCommand = {
     'Set the model to use. Usage: /model set <model-name> [--persist]',
   kind: CommandKind.BUILT_IN,
   autoExecute: false,
+  requiresArgs: true,
   action: async (context: CommandContext, args: string) => {
     const parts = args.trim().split(/\s+/).filter(Boolean);
     const persist = parts.includes('--persist');

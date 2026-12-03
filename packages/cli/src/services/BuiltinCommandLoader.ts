@@ -135,7 +135,7 @@ export class BuiltinCommandLoader implements ICommandLoader {
               name: 'extensions',
               description: 'Manage extensions',
               kind: CommandKind.BUILT_IN,
-              autoExecute: false,
+              autoExecute: true,
               subCommands: [],
               action: async (
                 _context: CommandContext,
@@ -165,7 +165,7 @@ export class BuiltinCommandLoader implements ICommandLoader {
               description:
                 'Manage configured Model Context Protocol (MCP) servers',
               kind: CommandKind.BUILT_IN,
-              autoExecute: false,
+              autoExecute: true,
               subCommands: [],
               action: async (
                 _context: CommandContext,
@@ -203,7 +203,7 @@ export class BuiltinCommandLoader implements ICommandLoader {
                 name: 'skills',
                 description: 'Manage agent skills',
                 kind: CommandKind.BUILT_IN,
-                autoExecute: false,
+                autoExecute: true,
                 subCommands: [],
                 action: async (
                   _context: CommandContext,
