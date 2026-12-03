@@ -85,8 +85,9 @@ export const useSessionBrowser = (
           );
           setIsSessionBrowserOpen(false);
         } catch (error) {
+          // Keep the browser and its current selection available so the user
+          // can retry or choose another session after a restore failure.
           coreEvents.emitFeedback('error', 'Error resuming session:', error);
-          setIsSessionBrowserOpen(false);
         }
       },
       [config, onLoadHistory],
