@@ -3,6 +3,7 @@ import {
   loadApiKey,
   saveApiKey,
   clearApiKey,
+  getApiKeyStorageType,
   resetApiKeyCacheForTesting,
 } from './apiKeyCredentialStorage.js';
 
@@ -15,6 +16,7 @@ vi.mock('../mcp/token-storage/hybrid-token-storage.js', () => ({
     getCredentials: getCredentialsMock,
     setCredentials: setCredentialsMock,
     deleteCredentials: deleteCredentialsMock,
+    getStorageType: vi.fn().mockResolvedValue('keychain'),
   })),
 }));
 
@@ -22,6 +24,11 @@ describe('ApiKeyCredentialStorage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resetApiKeyCacheForTesting();
+  });
+
+  it('reports the selected credential storage backend without reading a secret', async () => {
+    await expect(getApiKeyStorageType()).resolves.toBe('keychain');
+    expect(getCredentialsMock).not.toHaveBeenCalled();
   });
 
   it('should load an API key and cache it', async () => {

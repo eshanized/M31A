@@ -5,7 +5,7 @@ import { useKeypress, type Key } from '../../hooks/useKeypress.js';
 import chalk from 'chalk';
 import { theme } from '../../semantic-colors.js';
 import { expandPastePlaceholders, type TextBuffer } from './text-buffer.js';
-import { cpSlice, cpIndexToOffset } from '../../utils/textUtils.js';
+import { cpSlice, cpLen, cpIndexToOffset } from '../../utils/textUtils.js';
 import { Command } from '../../key/keyMatchers.js';
 import { useKeyMatchers } from '../../hooks/useKeyMatchers.js';
 import { useMouseClick } from '../../hooks/useMouseClick.js';
@@ -16,6 +16,8 @@ export interface TextInputProps {
   onSubmit?: (value: string) => void;
   onCancel?: () => void;
   focus?: boolean;
+  /** Render each entered character as a mask glyph. */
+  mask?: boolean;
 }
 
 export function TextInput({
@@ -24,6 +26,7 @@ export function TextInput({
   onSubmit,
   onCancel,
   focus = true,
+  mask = false,
 }: TextInputProps): React.JSX.Element {
   const keyMatchers = useKeyMatchers();
   const containerRef = useRef<DOMElement>(null);
@@ -92,24 +95,26 @@ export function TextInput({
         const isCursorLine =
           focus && currentVisualRow === cursorVisualRowAbsolute;
 
+        // Keep one terminal column per code point so the cursor stays aligned.
+        const displayedLine = mask ? '•'.repeat(cpLen(lineText)) : lineText;
         const lineDisplay = isCursorLine
-          ? cpSlice(lineText, 0, cursorVisualColAbsolute) +
+          ? cpSlice(displayedLine, 0, cursorVisualColAbsolute) +
             chalk.inverse(
               cpSlice(
-                lineText,
+                displayedLine,
                 cursorVisualColAbsolute,
                 cursorVisualColAbsolute + 1,
               ) || ' ',
             ) +
-            cpSlice(lineText, cursorVisualColAbsolute + 1)
-          : lineText;
+            cpSlice(displayedLine, cursorVisualColAbsolute + 1)
+          : displayedLine;
 
         return (
           <Box key={idx} height={1}>
             <Text
               terminalCursorFocus={isCursorLine}
               terminalCursorPosition={cpIndexToOffset(
-                lineText,
+                displayedLine,
                 cursorVisualColAbsolute,
               )}
             >
