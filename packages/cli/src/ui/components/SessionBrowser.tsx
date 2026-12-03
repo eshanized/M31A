@@ -55,7 +55,8 @@ export interface SessionBrowserState {
   /** Whether user is in search input mode */
   isSearchMode: boolean;
   /**
-   * Whether full content has been loaded or an attempt has completed for search.
+   * Whether full content has been loaded or an attempt has been completed for
+   * search.
    */
   hasLoadedFullContent: boolean;
   /** Whether full conversation content is currently being loaded for search. */
@@ -821,7 +822,8 @@ export function SessionBrowserView({
             {state.pendingDeleteSession.displayName || '(No messages)'}
           </Text>
           <Text color={theme.text.secondary}>
-            {state.pendingDeleteSession.messageCount} messages · last active{' '}
+            {state.pendingDeleteSession.messageCount} messages
+            {' · last active '}
             {formatRelativeTime(
               state.pendingDeleteSession.lastUpdated,
               'long',
