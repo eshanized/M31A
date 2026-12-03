@@ -7,7 +7,7 @@ M31A retries selected transient failures instead of immediately ending a model o
 
 ## Default retry budget
 
-The shared default is 10 retries after the initial attempt: up to 11 attempts total. The main chat-model setting is \`general.maxAttempts\`; its default and maximum are both 11.
+The shared default is 10 retries after the initial attempt: up to 11 attempts total. The main chat-model setting is `general.maxAttempts`; its default and maximum are both 11.
 
 | Retry number | Base wait before next attempt |
 | ---: | ---: |
@@ -22,19 +22,19 @@ These are base delays, not exact wall-clock promises. M31A applies symmetric jit
 
 To reduce the main chat-model attempt count:
 
-\`\`\`json
+```json
 {
   "general": {
     "maxAttempts": 5
   }
 }
-\`\`\`
+```
 
 The value cannot exceed 11. A lower value reduces the maximum time spent retrying; it does not change provider quotas.
 
 ## Provider-directed reset times
 
-When a response includes a recognized retry or rate-limit reset header, M31A can use the provider's suggested wait instead of the default schedule. Recognized headers include \`Retry-After\`, \`Retry-After-Ms\`, \`RateLimit-Reset\`, and provider-specific \`X-RateLimit-Reset\` headers. Anthropic reset headers are also recognized.
+When a response includes a recognized retry or rate-limit reset header, M31A can use the provider's suggested wait instead of the default schedule. Recognized headers include `Retry-After`, `Retry-After-Ms`, `RateLimit-Reset`, and provider-specific `X-RateLimit-Reset` headers. Anthropic reset headers are also recognized.
 
 Built-in policies cover NVIDIA NIM, OpenAI Chat Completions and Responses, Anthropic, and WebFetch. Anthropic additionally treats HTTP 529 as retryable. Provider responses and headers determine the reset delay when available.
 

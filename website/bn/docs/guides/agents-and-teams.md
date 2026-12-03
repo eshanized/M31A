@@ -7,25 +7,25 @@ M31A বিশেষায়িত agent-এর কাছে কাজ delegate
 
 ## Agent পরিচালনা
 
-Agent support \`experimental.enableAgents\` দ্বারা নিয়ন্ত্রিত (default-এ চালু)। Interactive session-এ:
+Agent support `experimental.enableAgents` দ্বারা নিয়ন্ত্রিত (default-এ চালু)। Interactive session-এ:
 
-\`\`\`text
+```text
 /agents list
 /agents enable <agent-name>
 /agents disable <agent-name>
-\`\`\`
+```
 
-\`/agents list\` বর্তমান session-এর registered agent definition দেখায়। Registered name দিয়ে agent enable/disable করুন। Disabled বা unregistered name invoke করা যায় না। M31A-তে experimental \`browser_agent\`-ও আছে; [Browser Agent guide](./browser-agent.md) দেখুন।
+`/agents list` বর্তমান session-এর registered agent definition দেখায়। Registered name দিয়ে agent enable/disable করুন। Disabled বা unregistered name invoke করা যায় না। M31A-তে experimental `browser_agent`-ও আছে; [Browser Agent guide](./browser-agent.md) দেখুন।
 
 ## Delegation boundary
 
-মূল agent \`invoke_agent\` ব্যবহার করে focused investigation বা implementation delegate করে। Runtime-এ \`delegate_to_agent\`-ও উপলভ্য।
+মূল agent `invoke_agent` ব্যবহার করে focused investigation বা implementation delegate করে। Runtime-এ `delegate_to_agent`-ও উপলভ্য।
 
-Custom agent-এর YAML frontmatter-এ \`allow_subagents: true\` দিলে nested delegation চালু হয়; default-এ custom agent-এ এটি বন্ধ। Built-in \`generalist\` একই safety boundary-তে এটি চালু করে। Nested invocation সর্বোচ্চ দুই subagent level। Child agent-দের agent-team tool দেওয়া হয় না। তারা কেবল অনুমোদিত tool ব্যবহার করতে পারে এবং workspace boundary বহাল থাকে।
+Custom agent-এর YAML frontmatter-এ `allow_subagents: true` দিলে nested delegation চালু হয়; default-এ custom agent-এ এটি বন্ধ। Built-in `generalist` একই safety boundary-তে এটি চালু করে। Nested invocation সর্বোচ্চ দুই subagent level। Child agent-দের agent-team tool দেওয়া হয় না। তারা কেবল অনুমোদিত tool ব্যবহার করতে পারে এবং workspace boundary বহাল থাকে।
 
 উদাহরণ:
 
-\`\`\`yaml
+```yaml
 ---
 name: test-investigator
 description: Investigates a failing test
@@ -36,24 +36,24 @@ tools:
   - grep_search
   - invoke_agent
 ---
-\`\`\`
+```
 
 Delegated কাজ ছোট ও স্পষ্ট রাখুন। প্রত্যাশিত output, প্রাসঙ্গিক file এবং edit করার অনুমতি আছে কিনা উল্লেখ করুন। Integration-এর আগে change ও evidence review করুন।
 
 ## Durable team চালু করুন
 
-Durable team পরীক্ষামূলক ও default-এ বন্ধ। \`experimental.agentTeams\` চালু করে M31A restart করুন:
+Durable team পরীক্ষামূলক ও default-এ বন্ধ। `experimental.agentTeams` চালু করে M31A restart করুন:
 
-\`\`\`json
+```json
 {
   "experimental": {
     "enableAgents": true,
     "agentTeams": true
   }
 }
-\`\`\`
+```
 
-\`agent_team\` tool registered local agent, teammate, task, message, file ownership ও run সমন্বয় করে। Task dependency সম্পূর্ণ না হলে teammate সেটি claim করতে পারে না। প্রতিটি teammate আলাদা Git worktree-তে চলে; workspace অবশ্যই Git repository হতে হবে। Task-এর workspace-relative file ownership \`ownedPaths\` দিয়ে ঘোষণা করুন; overlapping active ownership প্রত্যাখ্যাত হয়।
+`agent_team` tool registered local agent, teammate, task, message, file ownership ও run সমন্বয় করে। Task dependency সম্পূর্ণ না হলে teammate সেটি claim করতে পারে না। প্রতিটি teammate আলাদা Git worktree-তে চলে; workspace অবশ্যই Git repository হতে হবে। Task-এর workspace-relative file ownership `ownedPaths` দিয়ে ঘোষণা করুন; overlapping active ownership প্রত্যাখ্যাত হয়।
 
 ## Concurrency ও recovery
 
@@ -64,7 +64,7 @@ Default team concurrency দুইটি active run। একই teammate-এর
 - Independent subsystem বা file ownership অনুযায়ী investigation ভাগ করুন।
 - একটির ফল অন্যটির আগে দরকার হলে dependency দিন।
 - প্রত্যেক task-এর সীমিত লক্ষ্য ও completion condition রাখুন।
-- Write scope overlap এড়ান; সমর্থিত হলে \`ownedPaths\` দিন।
+- Write scope overlap এড়ান; সমর্থিত হলে `ownedPaths` দিন।
 - Changed file, test result ও বাকি ঝুঁকির report চান।
 - Integrated change review করে repository verification চালান।
 

@@ -7,7 +7,7 @@ M31A चुनी हुई transient failures पर अनुरोध दो�
 
 ## डिफ़ॉल्ट retry budget
 
-पहले प्रयास के बाद default रूप से 10 retries होती हैं: कुल अधिकतम 11 attempts। Main chat model setting \`general.maxAttempts\` है; default और maximum 11 हैं।
+पहले प्रयास के बाद default रूप से 10 retries होती हैं: कुल अधिकतम 11 attempts। Main chat model setting `general.maxAttempts` है; default और maximum 11 हैं।
 
 | Retry | अगले प्रयास से पहले base wait |
 | ---: | ---: |
@@ -22,19 +22,19 @@ M31A चुनी हुई transient failures पर अनुरोध दो�
 
 Main chat model का attempt count कम करने के लिए:
 
-\`\`\`json
+```json
 {
   "general": {
     "maxAttempts": 5
   }
 }
-\`\`\`
+```
 
 मान 11 से अधिक नहीं हो सकता। कम मान retry में लगने वाला अधिकतम समय घटाता है; provider quota नहीं बदलता।
 
 ## Provider reset time
 
-पहचाना गया retry या rate-limit reset header मिलने पर M31A default schedule के बजाय provider का wait उपयोग कर सकता है। पहचाने गए headers में \`Retry-After\`, \`Retry-After-Ms\`, \`RateLimit-Reset\` और provider-specific \`X-RateLimit-Reset\` शामिल हैं। Anthropic reset headers भी पहचाने जाते हैं।
+पहचाना गया retry या rate-limit reset header मिलने पर M31A default schedule के बजाय provider का wait उपयोग कर सकता है। पहचाने गए headers में `Retry-After`, `Retry-After-Ms`, `RateLimit-Reset` और provider-specific `X-RateLimit-Reset` शामिल हैं। Anthropic reset headers भी पहचाने जाते हैं।
 
 Built-in policy NVIDIA NIM, OpenAI Chat Completions और Responses, Anthropic तथा WebFetch को कवर करती है। Anthropic HTTP 529 को भी retry योग्य मानता है। Header उपलब्ध हो तो provider response wait तय करता है।
 

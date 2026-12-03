@@ -9,27 +9,27 @@ These are separate mechanisms: ordinary delegation is controlled by agent availa
 
 ## Discover and manage agents
 
-Agent support is controlled by \`experimental.enableAgents\` (enabled by default). In an interactive session:
+Agent support is controlled by `experimental.enableAgents` (enabled by default). In an interactive session:
 
-\`\`\`text
+```text
 /agents list
 /agents enable <agent-name>
 /agents disable <agent-name>
-\`\`\`
+```
 
-\`/agents list\` displays definitions registered in the current session. Enable or disable a known agent by its registered name. A disabled or unregistered name cannot be invoked. M31A also includes specialized agents such as the experimental \`browser_agent\`; see the [Browser Agent guide](./browser-agent.md).
+`/agents list` displays definitions registered in the current session. Enable or disable a known agent by its registered name. A disabled or unregistered name cannot be invoked. M31A also includes specialized agents such as the experimental `browser_agent`; see the [Browser Agent guide](./browser-agent.md).
 
 ## Delegation boundaries
 
-The main agent can use \`invoke_agent\` to delegate a focused investigation or implementation task. Delegation is also exposed through \`delegate_to_agent\` in the runtime.
+The main agent can use `invoke_agent` to delegate a focused investigation or implementation task. Delegation is also exposed through `delegate_to_agent` in the runtime.
 
-Custom agent definitions opt into nested delegation with \`allow_subagents: true\` in YAML frontmatter. Custom agents do not receive nested delegation by default. The built-in \`generalist\` enables it within the same safety boundary.
+Custom agent definitions opt into nested delegation with `allow_subagents: true` in YAML frontmatter. Custom agents do not receive nested delegation by default. The built-in `generalist` enables it within the same safety boundary.
 
 Nested invocation is bounded to two subagent levels. The agent-team tool is not exposed to child agents. A child agent can use only the tools available to it; tool permissions and workspace boundaries continue to apply.
 
 Example frontmatter:
 
-\`\`\`yaml
+```yaml
 ---
 name: test-investigator
 description: Investigates a failing test and reports the likely cause
@@ -40,26 +40,26 @@ tools:
   - grep_search
   - invoke_agent
 ---
-\`\`\`
+```
 
 Keep delegated tasks small and explicit. State the expected output, relevant files, and whether the subagent may modify files or should only report findings. Review changes and evidence before integrating them.
 
 ## Enable durable agent teams
 
-Durable teams are experimental and disabled by default. Enable \`experimental.agentTeams\` in settings and restart M31A:
+Durable teams are experimental and disabled by default. Enable `experimental.agentTeams` in settings and restart M31A:
 
-\`\`\`json
+```json
 {
   "experimental": {
     "enableAgents": true,
     "agentTeams": true
   }
 }
-\`\`\`
+```
 
-The team tool is \`agent_team\`. It coordinates registered local agent definitions, teammates, tasks, messages, file ownership, and runs. A task can depend on another task; a teammate cannot claim it until its dependencies are complete.
+The team tool is `agent_team`. It coordinates registered local agent definitions, teammates, tasks, messages, file ownership, and runs. A task can depend on another task; a teammate cannot claim it until its dependencies are complete.
 
-Each teammate runs in a dedicated Git worktree, so the workspace must be a Git repository. Use task \`ownedPaths\` to declare workspace-relative files owned by a task. The team rejects overlapping active ownership.
+Each teammate runs in a dedicated Git worktree, so the workspace must be a Git repository. Use task `ownedPaths` to declare workspace-relative files owned by a task. The team rejects overlapping active ownership.
 
 ## Concurrency and recovery
 
@@ -70,7 +70,7 @@ The default team concurrency limit is two active runs. Runs for the same teammat
 - Split investigations by independent subsystem or file ownership.
 - Add dependencies when one result must exist before another begins.
 - Give each task a bounded goal and a clear completion condition.
-- Avoid overlapping write scopes; use \`ownedPaths\` where supported.
+- Avoid overlapping write scopes; use `ownedPaths` where supported.
 - Ask teammates to report changed files, tests run, and unresolved risks.
 - Review integrated work and run normal repository verification.
 
