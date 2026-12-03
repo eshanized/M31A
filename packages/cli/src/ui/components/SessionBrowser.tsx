@@ -820,10 +820,7 @@ export function SessionBrowserView({
           </Text>
           <Text color={theme.text.secondary}>
             Last active:{' '}
-            {formatRelativeTime(
-              state.pendingDeleteSession.lastUpdated,
-              'long',
-            )}
+            {formatRelativeTime(state.pendingDeleteSession.lastUpdated, 'long')}
           </Text>
           <Text color={theme.text.secondary}>
             Press y or Enter to delete · n or Esc to cancel
@@ -843,8 +840,8 @@ export function SessionBrowserView({
       )}
       {state.isSearchMode && state.searchError && (
         <Text color={theme.status.error}>
-          Could not load full conversation content: {state.searchError}
-          {' '}Press Ctrl+R to retry.
+          Could not load full conversation content: {state.searchError} Press
+          Ctrl+R to retry.
         </Text>
       )}
 
