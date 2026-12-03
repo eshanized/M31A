@@ -543,8 +543,17 @@ export class EmbedContentResponse {
 // ---------- Errors ----------
 export class ApiError extends Error {
   status: number;
+  headers?: Record<string, string>;
+  retryAfterMs?: number;
   constructor(
-    options: { message: string; status: number } | string,
+    options:
+      | {
+          message: string;
+          status: number;
+          headers?: Record<string, string>;
+          retryAfterMs?: number;
+        }
+      | string,
     errorOptions?: ErrorOptions,
   ) {
     if (typeof options === 'string') {
@@ -553,6 +562,12 @@ export class ApiError extends Error {
     } else {
       super(options.message, errorOptions);
       this.status = options.status;
+      if (options.headers) {
+        this.headers = options.headers;
+      }
+      if (options.retryAfterMs !== undefined) {
+        this.retryAfterMs = options.retryAfterMs;
+      }
     }
     this.name = 'ApiError';
   }
