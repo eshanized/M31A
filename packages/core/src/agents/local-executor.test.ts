@@ -52,6 +52,7 @@ import { ResourceRegistry } from '../resources/resource-registry.js';
 import { DiscoveredMCPTool } from '../tools/mcp-tool.js';
 import { LSTool } from '../tools/ls.js';
 import {
+  ACTIVATE_SKILL_TOOL_NAME,
   AGENT_TEAM_TOOL_NAME,
   AGENT_TOOL_NAME,
   COMPLETE_TASK_TOOL_NAME,
@@ -1133,6 +1134,61 @@ describe('LocalAgentExecutor', () => {
           terminate_reason: AgentTerminateMode.ERROR,
         }),
       );
+    });
+
+    it('schedules multiple skill activations returned in one model response', async () => {
+      parentToolRegistry.registerTool(
+        new MockTool({ name: ACTIVATE_SKILL_TOOL_NAME }),
+      );
+      const definition = createTestDefinition([ACTIVATE_SKILL_TOOL_NAME]);
+      const executor = await LocalAgentExecutor.create(
+        definition,
+        mockConfig,
+        onActivity,
+      );
+
+      mockModelResponse([
+        {
+          name: ACTIVATE_SKILL_TOOL_NAME,
+          args: { name: 'frontend-design' },
+          id: 'skill-frontend',
+        },
+        {
+          name: ACTIVATE_SKILL_TOOL_NAME,
+          args: { name: 'code-reviewer' },
+          id: 'skill-review',
+        },
+      ]);
+      mockModelResponse([
+        {
+          name: COMPLETE_TASK_TOOL_NAME,
+          args: { finalResult: 'Both skills were activated.' },
+          id: 'complete',
+        },
+      ]);
+
+      const output = await executor.run(
+        { goal: 'Load the frontend and review skills' },
+        signal,
+      );
+
+      expect(output.result).toBe('Both skills were activated.');
+      expect(mockScheduleAgentTools).toHaveBeenCalledTimes(2);
+
+      const firstBatch = mockScheduleAgentTools.mock.calls[0][1] as ToolCallRequestInfo[];
+      expect(firstBatch).toHaveLength(2);
+      expect(firstBatch).toEqual([
+        expect.objectContaining({
+          callId: 'skill-frontend',
+          name: ACTIVATE_SKILL_TOOL_NAME,
+          args: { name: 'frontend-design' },
+        }),
+        expect.objectContaining({
+          callId: 'skill-review',
+          name: ACTIVATE_SKILL_TOOL_NAME,
+          args: { name: 'code-reviewer' },
+        }),
+      ]);
     });
 
     it('should execute successfully when model calls complete_task with output (Happy Path with Output)', async () => {

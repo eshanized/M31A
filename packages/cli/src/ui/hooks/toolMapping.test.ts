@@ -75,6 +75,19 @@ describe('toolMapping', () => {
       errorType: undefined,
     };
 
+    it('preserves the internal tool name alongside its display name', () => {
+      const toolCall: ScheduledToolCall = {
+        status: CoreToolCallStatus.Scheduled,
+        request: mockRequest,
+        tool: mockTool,
+        invocation: mockInvocation,
+      };
+
+      const result = mapToDisplay(toolCall);
+      expect(result.tools[0]?.name).toBe('Test Tool');
+      expect(result.tools[0]?.toolName).toBe('test_tool');
+    });
+
     it('handles a single tool call input', () => {
       const toolCall: ScheduledToolCall = {
         status: CoreToolCallStatus.Scheduled,
