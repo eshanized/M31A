@@ -14,6 +14,7 @@ import {
   EDIT_DISPLAY_NAME,
   READ_FILE_DISPLAY_NAME,
   GLOB_DISPLAY_NAME,
+  ACTIVATE_SKILL_TOOL_NAME,
 } from '@m31a/core';
 import type {
   HistoryItem,
@@ -294,6 +295,66 @@ describe('<ToolGroupMessage />', () => {
       expect(output).toContain('frontend-design');
       expect(output).toContain('code-reviewer');
       expect(output.match(/Loaded 2 skills/g)).toHaveLength(1);
+      unmount();
+    });
+
+    it('keeps model-initiated skill failures visible at low error verbosity', async () => {
+      const toolCalls = [
+        createToolCall({
+          callId: 'skill-missing',
+          name: 'Activate Skill',
+          toolName: ACTIVATE_SKILL_TOOL_NAME,
+          args: { name: 'missing-skill' },
+          status: CoreToolCallStatus.Error,
+          resultDisplay: 'Unknown skill: missing-skill',
+        }),
+      ];
+      const item = createItem(toolCalls);
+
+      const { lastFrame, unmount } = await renderWithProviders(
+        <ToolGroupMessage {...baseProps} item={item} toolCalls={toolCalls} />,
+        {
+          config: baseMockConfig,
+          settings: lowVerbositySettings,
+        },
+      );
+
+      const output = lastFrame();
+      expect(output).toContain('Failed to load 1 skill');
+      expect(output).toContain('Failed: Unknown skill: missing-skill');
+      unmount();
+    });
+
+    it('summarizes cancelled skill activations as cancellations, not failures', async () => {
+      const toolCalls = [
+        createToolCall({
+          callId: 'skill-cancelled-frontend',
+          name: 'Activate Skill',
+          toolName: ACTIVATE_SKILL_TOOL_NAME,
+          args: { name: 'frontend-design' },
+          status: CoreToolCallStatus.Cancelled,
+        }),
+        createToolCall({
+          callId: 'skill-cancelled-review',
+          name: 'Activate Skill',
+          toolName: ACTIVATE_SKILL_TOOL_NAME,
+          args: { name: 'code-reviewer' },
+          status: CoreToolCallStatus.Cancelled,
+        }),
+      ];
+      const item = createItem(toolCalls);
+
+      const { lastFrame, unmount } = await renderWithProviders(
+        <ToolGroupMessage {...baseProps} item={item} toolCalls={toolCalls} />,
+        {
+          config: baseMockConfig,
+          settings: fullVerbositySettings,
+        },
+      );
+
+      const output = lastFrame();
+      expect(output).toContain('Cancelled 2 skills');
+      expect(output).not.toContain('Failed to load');
       unmount();
     });
 

@@ -78,14 +78,17 @@ describe('toolMapping', () => {
     it('preserves the internal tool name alongside its display name', () => {
       const toolCall: ScheduledToolCall = {
         status: CoreToolCallStatus.Scheduled,
-        request: mockRequest,
-        tool: mockTool,
+        request: { ...mockRequest, name: 'requested_internal_name' },
+        tool: {
+          ...mockTool,
+          name: 'different_registry_name',
+        } as unknown as AnyDeclarativeTool,
         invocation: mockInvocation,
       };
 
       const result = mapToDisplay(toolCall);
       expect(result.tools[0]?.name).toBe('Test Tool');
-      expect(result.tools[0]?.toolName).toBe('test_tool');
+      expect(result.tools[0]?.toolName).toBe('requested_internal_name');
     });
 
     it('handles a single tool call input', () => {

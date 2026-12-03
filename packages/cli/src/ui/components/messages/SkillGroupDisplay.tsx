@@ -71,20 +71,42 @@ export const SkillGroupDisplay: React.FC<SkillGroupDisplayProps> = ({
   const loadedCount = toolCalls.filter(
     (toolCall) => toolCall.status === CoreToolCallStatus.Success,
   ).length;
-  const failedCount = toolCalls.length - loadedCount;
+  const failedCount = toolCalls.filter(
+    (toolCall) => toolCall.status === CoreToolCallStatus.Error,
+  ).length;
+  const cancelledCount = toolCalls.filter(
+    (toolCall) => toolCall.status === CoreToolCallStatus.Cancelled,
+  ).length;
   const plural = toolCalls.length === 1 ? 'skill' : 'skills';
 
   let heading = `Loading ${toolCalls.length} ${plural}…`;
   let headingColor = theme.text.primary;
 
-  if (allFinished && failedCount === 0) {
+  if (allFinished && failedCount === 0 && cancelledCount === 0) {
     heading = `Loaded ${loadedCount} ${plural}`;
     headingColor = theme.status.success;
-  } else if (allFinished && loadedCount === 0) {
-    heading = `Failed to load ${toolCalls.length} ${plural}`;
+  } else if (
+    allFinished &&
+    loadedCount === 0 &&
+    failedCount > 0 &&
+    cancelledCount === 0
+  ) {
+    heading = `Failed to load ${failedCount} ${plural}`;
     headingColor = theme.status.error;
+  } else if (
+    allFinished &&
+    loadedCount === 0 &&
+    failedCount === 0 &&
+    cancelledCount > 0
+  ) {
+    heading = `Cancelled ${cancelledCount} ${plural}`;
+    headingColor = theme.status.warning;
   } else if (allFinished) {
-    heading = `Loaded ${loadedCount}/${toolCalls.length} ${plural}`;
+    const summaryParts: string[] = [];
+    if (loadedCount > 0) summaryParts.push(`Loaded ${loadedCount}`);
+    if (failedCount > 0) summaryParts.push(`${failedCount} failed`);
+    if (cancelledCount > 0) summaryParts.push(`${cancelledCount} cancelled`);
+    heading = summaryParts.join(' · ');
     headingColor = theme.status.warning;
   }
 
