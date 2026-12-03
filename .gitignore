@@ -15,7 +15,7 @@
 !.m31a/settings.json
 !.m31a/audits/
 
-# Note: .geminipboard/ is NOT in gitignore so Gemini can access pasted images
+# Note: .m31apboard/ is NOT in gitignore so M31A can access pasted images
 
 # Dependency directory
 node_modules
@@ -64,10 +64,10 @@ website/.vitepress/cache/
 
 # Log files
 patch_output.log
-gemini-debug.log
+m31a-debug.log
 
 .genkit
-.geminipboard/
+.m31apboard/
 .eslintcache
 tests/evals/logs/
 

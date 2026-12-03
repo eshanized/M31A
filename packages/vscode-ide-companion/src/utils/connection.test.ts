@@ -55,7 +55,7 @@ describe('connection utils', () => {
     expect(isExcludedContextFile('/repo/.vscode/settings.json')).toBe(true);
     expect(isExcludedContextFile('/repo/.m31a/settings.json')).toBe(true);
     expect(isExcludedContextFile('/repo/M31A.md')).toBe(true);
-    expect(isExcludedContextFile('/repo/GEMINI.md')).toBe(true);
+    expect(isExcludedContextFile('/repo/m31a.md')).toBe(true);
     expect(isExcludedContextFile('/repo/src/index.ts')).toBe(false);
   });
 

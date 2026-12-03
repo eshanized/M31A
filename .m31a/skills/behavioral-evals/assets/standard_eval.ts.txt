@@ -7,7 +7,7 @@ describe('core_feature', () => {
     name: 'should perform expected agent action',
     setup: async (rig) => {
       // For mocking offline MCP:
-      // rig.addMockMcpServer('workspace-server', 'google-workspace');
+      // rig.addMockMcpServer('workspace-server', 'workspace');
     },
     files: {
       'src/app.ts': '// some code',

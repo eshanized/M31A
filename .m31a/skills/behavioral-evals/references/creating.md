@@ -96,7 +96,7 @@ server configuration in the `setup` hook.
 
 ```typescript
 setup: async (rig) => {
-  rig.addMockMcpServer('workspace-server', 'google-workspace');
+  rig.addMockMcpServer('workspace-server', 'workspace');
 },
 assert: async (rig) => {
   await rig.waitForTelemetryReady();

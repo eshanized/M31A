@@ -137,8 +137,8 @@ detects host metadata automatically for:
 - **Per-window bearer auth**: Generates an authenticated discovery file inside
   the per-user temporary directory (`m31a-ide-<uid>` with `0700` permissions).
 - **Context filtering**: Ignores untitled/non-file buffers and automatically
-  excludes IDE settings files (`settings.json`) and instruction files (`m31a.md`
-  / `gemini.md`) from `openFiles` snapshots.
+  excludes IDE settings files (`settings.json`) and instruction files
+  (`m31a.md`) from `openFiles` snapshots.
 - **Workspace Trust aware**: Tracks and forwards `vscode.workspace.isTrusted`
   state dynamically.
 

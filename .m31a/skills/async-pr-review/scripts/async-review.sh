@@ -37,11 +37,11 @@ rm -f "${log_dir}/setup.exit" "${log_dir}/final-assessment.exit" "${log_dir}/fin
 
 echo "🧹 Cleaning up previous worktree if it exists..." | tee -a "${log_dir}/setup.log"
 git worktree remove -f "${target_dir}" >> "${log_dir}/setup.log" 2>&1 || true
-git branch -D "gemini-async-pr-${pr_number}" >> "${log_dir}/setup.log" 2>&1 || true
+git branch -D "m31a-async-pr-${pr_number}" >> "${log_dir}/setup.log" 2>&1 || true
 git worktree prune >> "${log_dir}/setup.log" 2>&1 || true
 
 echo "📡 Fetching PR #${pr_number}..." | tee -a "${log_dir}/setup.log"
-if ! git fetch origin -f "pull/${pr_number}/head:gemini-async-pr-${pr_number}" >> "${log_dir}/setup.log" 2>&1; then
+if ! git fetch origin -f "pull/${pr_number}/head:m31a-async-pr-${pr_number}" >> "${log_dir}/setup.log" 2>&1; then
   echo 1 > "${log_dir}/setup.exit"
   echo "❌ Fetch failed. Check ${log_dir}/setup.log"
   notify "Async Review Failed" "Fetch failed." "${pr_number}"
@@ -52,7 +52,7 @@ if [[ ! -d "${target_dir}" ]]; then
   echo "🧹 Pruning missing worktrees..." | tee -a "${log_dir}/setup.log"
   git worktree prune >> "${log_dir}/setup.log" 2>&1
   echo "🌿 Creating worktree in ${target_dir}..." | tee -a "${log_dir}/setup.log"
-  if ! git worktree add "${target_dir}" "gemini-async-pr-${pr_number}" >> "${log_dir}/setup.log" 2>&1; then
+  if ! git worktree add "${target_dir}" "m31a-async-pr-${pr_number}" >> "${log_dir}/setup.log" 2>&1; then
     echo 1 > "${log_dir}/setup.exit"
     echo "❌ Worktree creation failed. Check ${log_dir}/setup.log"
     notify "Async Review Failed" "Worktree creation failed." "${pr_number}"
@@ -75,8 +75,8 @@ echo "  ↳ [2/5] Starting build and lint..."
 rm -f "${log_dir}/build-and-lint.exit"
 { { npm run clean && npm ci && npm run format && npm run build && npm run lint:ci && npm run typecheck; } > "${log_dir}/build-and-lint.log" 2>&1; echo $? > "${log_dir}/build-and-lint.exit"; } &
 
-# Dynamically resolve gemini binary (fallback to your nightly path)
-M31A_CMD="$(command -v gemini || echo "${HOME}/.gcli/nightly/node_modules/.bin/gemini")"
+# Dynamically resolve m31a binary (fallback to local bundle)
+M31A_CMD="$(command -v m31a || echo "node bundle/m31a.js")"
 # shellcheck disable=SC2312
 POLICY_PATH="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/policy.toml"
 
