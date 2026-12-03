@@ -90,7 +90,7 @@ describe('AcpFileSystemService', () => {
         capability: true,
         path: '/home/user/.m31a/tmp/file.md',
         root: '/home/user',
-        desc: 'fallback if file is inside global gemini dir, even if root overlaps',
+        desc: 'fallback if file is inside global m31a dir, even if root overlaps',
         setup: () => {
           mockFallback.readTextFile.mockResolvedValue('content');
         },
@@ -184,7 +184,7 @@ describe('AcpFileSystemService', () => {
         capability: true,
         path: '/home/user/.m31a/tmp/file.md',
         root: '/home/user',
-        desc: 'fallback if file is inside global gemini dir, even if root overlaps',
+        desc: 'fallback if file is inside global m31a dir, even if root overlaps',
         verify: () => {
           expect(mockFallback.writeTextFile).toHaveBeenCalledWith(
             '/home/user/.m31a/tmp/file.md',

@@ -18,7 +18,7 @@ export const createMockConfig = (overrides: Partial<Config> = {}): Config =>
     isInitialized: vi.fn(() => true),
     setTerminalBackground: vi.fn(),
     storage: {
-      getProjectTempDir: vi.fn().mockReturnValue('/tmp/gemini-test'),
+      getProjectTempDir: vi.fn().mockReturnValue('/tmp/m31a-test'),
       initialize: vi.fn().mockResolvedValue(undefined),
     },
     getDebugMode: vi.fn(() => false),
@@ -41,7 +41,7 @@ export const createMockConfig = (overrides: Partial<Config> = {}): Config =>
     resetNewSessionState: vi.fn(),
     getSessionId: vi.fn().mockReturnValue('mock-session-id'),
     getWorktreeSettings: vi.fn(() => undefined),
-    getContentGeneratorConfig: vi.fn(() => ({ authType: 'google' })),
+    getContentGeneratorConfig: vi.fn(() => ({ authType: 'nvidia-nim' })),
     getAcpMode: vi.fn(() => false),
     isBrowserLaunchSuppressed: vi.fn(() => false),
     setRemoteAdminSettings: vi.fn(),
@@ -60,7 +60,7 @@ export const createMockConfig = (overrides: Partial<Config> = {}): Config =>
     getDeferredCommand: vi.fn(() => undefined),
     getFileSystemService: vi.fn(() => ({})),
     clientVersion: '1.0.0',
-    getModel: vi.fn().mockReturnValue('gemini-pro'),
+    getModel: vi.fn().mockReturnValue('nvidia/nemotron-3-ultra-550b-a55b'),
     getWorkingDir: vi.fn().mockReturnValue('/mock/cwd'),
     getToolRegistry: vi.fn().mockReturnValue({
       getTools: vi.fn().mockReturnValue([]),

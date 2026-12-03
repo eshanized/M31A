@@ -190,7 +190,7 @@ describe('<HistoryItemDisplay />', () => {
           cachedTokens: 50,
           turns: 2,
           sessions: 1,
-          modelBreakdown: { 'gemini-2.5-pro': 450 },
+          modelBreakdown: { 'm31a-2.5-pro': 450 },
         },
       },
       totalWindowTokens: 450,
@@ -431,7 +431,7 @@ describe('<HistoryItemDisplay />', () => {
   });
 
   describe.each([true, false])(
-    'gemini items (alternateBuffer=%s)',
+    'm31a items (alternateBuffer=%s)',
     (useAlternateBuffer) => {
       const longCode =
         '# Example code block:\n' +
@@ -439,10 +439,10 @@ describe('<HistoryItemDisplay />', () => {
         Array.from({ length: 50 }, (_, i) => `Line ${i + 1}`).join('\n') +
         '\n```';
 
-      it('should render a truncated gemini item', async () => {
+      it('should render a truncated m31a item', async () => {
         const item: HistoryItem = {
           id: 1,
-          type: 'gemini',
+          type: 'm31a',
           text: longCode,
         };
         const { lastFrame, unmount } = await renderWithProviders(
@@ -461,10 +461,10 @@ describe('<HistoryItemDisplay />', () => {
         unmount();
       });
 
-      it('should render a full gemini item when using availableTerminalHeightM31a', async () => {
+      it('should render a full m31a item when using availableTerminalHeightM31a', async () => {
         const item: HistoryItem = {
           id: 1,
-          type: 'gemini',
+          type: 'm31a',
           text: longCode,
         };
         const { lastFrame, unmount } = await renderWithProviders(
@@ -484,10 +484,10 @@ describe('<HistoryItemDisplay />', () => {
         unmount();
       });
 
-      it('should render a truncated gemini_content item', async () => {
+      it('should render a truncated m31a_content item', async () => {
         const item: HistoryItem = {
           id: 1,
-          type: 'gemini_content',
+          type: 'm31a_content',
           text: longCode,
         };
         const { lastFrame, unmount } = await renderWithProviders(
@@ -506,10 +506,10 @@ describe('<HistoryItemDisplay />', () => {
         unmount();
       });
 
-      it('should render a full gemini_content item when using availableTerminalHeightM31a', async () => {
+      it('should render a full m31a_content item when using availableTerminalHeightM31a', async () => {
         const item: HistoryItem = {
           id: 1,
-          type: 'gemini_content',
+          type: 'm31a_content',
           text: longCode,
         };
         const { lastFrame, unmount } = await renderWithProviders(

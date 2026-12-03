@@ -92,7 +92,7 @@ describe('bugCommand', () => {
       external: 0,
       arrayBuffers: 0,
     });
-    vi.stubEnv('SANDBOX', 'gemini-test');
+    vi.stubEnv('SANDBOX', 'm31a-test');
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2024-01-01T00:00:00Z'));
   });
@@ -108,7 +108,7 @@ describe('bugCommand', () => {
       services: {
         agentContext: {
           config: {
-            getModel: () => 'gemini-pro',
+            getModel: () => 'm31a-pro',
             getBugCommand: () => undefined,
             getIdeMode: () => true,
             getContentGeneratorConfig: () => ({ authType: 'oauth-personal' }),
@@ -132,7 +132,7 @@ describe('bugCommand', () => {
 * **Session ID:** test-session-id
 * **Operating System:** test-platform v20.0.0
 * **Sandbox Environment:** test
-* **Model Version:** gemini-pro
+* **Model Version:** m31a-pro
 * **Auth Type:** oauth-personal
 * **Memory Usage:** 100 MB
 * **Terminal Name:** Test Terminal
@@ -154,12 +154,12 @@ describe('bugCommand', () => {
       services: {
         agentContext: {
           config: {
-            getModel: () => 'gemini-pro',
+            getModel: () => 'm31a-pro',
             getBugCommand: () => undefined,
             getIdeMode: () => true,
             getContentGeneratorConfig: () => ({ authType: 'vertex-ai' }),
             storage: {
-              getProjectTempDir: () => '/tmp/gemini',
+              getProjectTempDir: () => '/tmp/m31a',
             },
             getSessionId: vi.fn().mockReturnValue('test-session-id'),
           } as unknown as Config,
@@ -176,7 +176,7 @@ describe('bugCommand', () => {
     await bugCommand.action(mockContext, 'Bug with history');
 
     const expectedPath = path.join(
-      '/tmp/gemini',
+      '/tmp/m31a',
       'bug-report-history-1704067200000.json',
     );
     expect(exportHistoryToFile).toHaveBeenCalledWith({
@@ -203,7 +203,7 @@ describe('bugCommand', () => {
       services: {
         agentContext: {
           config: {
-            getModel: () => 'gemini-pro',
+            getModel: () => 'm31a-pro',
             getBugCommand: () => ({ urlTemplate: customTemplate }),
             getIdeMode: () => true,
             getContentGeneratorConfig: () => ({ authType: 'vertex-ai' }),
@@ -227,7 +227,7 @@ describe('bugCommand', () => {
 * **Session ID:** test-session-id
 * **Operating System:** test-platform v20.0.0
 * **Sandbox Environment:** test
-* **Model Version:** gemini-pro
+* **Model Version:** m31a-pro
 * **Auth Type:** vertex-ai
 * **Memory Usage:** 100 MB
 * **Terminal Name:** Test Terminal
@@ -247,7 +247,7 @@ describe('bugCommand', () => {
       services: {
         agentContext: {
           config: {
-            getModel: () => 'gemini-pro',
+            getModel: () => 'm31a-pro',
             getBugCommand: () => undefined,
             getIdeMode: () => false,
             getContentGeneratorConfig: () => ({ authType: 'oauth-personal' }),
@@ -269,7 +269,7 @@ describe('bugCommand', () => {
     });
     vi.mocked(captureHeapSnapshot).mockResolvedValueOnce(undefined);
 
-    const tempDir = path.join('/tmp', 'gemini-test');
+    const tempDir = path.join('/tmp', 'm31a-test');
     const context = buildHighMemoryContext(tempDir);
 
     if (!bugCommand.action) throw new Error('Action is not defined');
@@ -303,7 +303,7 @@ describe('bugCommand', () => {
       external: 0,
       arrayBuffers: 0,
     });
-    const context = buildHighMemoryContext('/tmp/gemini-test');
+    const context = buildHighMemoryContext('/tmp/m31a-test');
 
     if (!bugCommand.action) throw new Error('Action is not defined');
     await bugCommand.action(context, 'A light bug');
@@ -322,7 +322,7 @@ describe('bugCommand', () => {
     vi.mocked(captureHeapSnapshot).mockRejectedValueOnce(
       new Error('inspector failure'),
     );
-    const context = buildHighMemoryContext('/tmp/gemini-test');
+    const context = buildHighMemoryContext('/tmp/m31a-test');
 
     if (!bugCommand.action) throw new Error('Action is not defined');
     await expect(
@@ -351,7 +351,7 @@ describe('bugCommand', () => {
       services: {
         agentContext: {
           config: {
-            getModel: () => 'gemini-pro',
+            getModel: () => 'm31a-pro',
             getBugCommand: () => undefined,
             getIdeMode: () => false,
             getContentGeneratorConfig: () => ({ authType: 'oauth-personal' }),

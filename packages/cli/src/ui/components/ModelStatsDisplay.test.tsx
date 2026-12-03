@@ -30,7 +30,7 @@ const useSettingsMock = vi.mocked(SettingsContext.useSettings);
 const renderWithMockedStats = async (
   metrics: SessionMetrics,
   width?: number,
-  currentModel: string = 'gemini-2.5-pro',
+  currentModel: string = 'm31a-2.5-pro',
 ) => {
   useSessionStatsMock.mockReturnValue({
     stats: {
@@ -106,7 +106,7 @@ describe('<ModelStatsDisplay />', () => {
   it('should not display conditional rows if no model has data for them', async () => {
     const { lastFrame, unmount } = await renderWithMockedStats({
       models: {
-        'gemini-2.5-pro': {
+        'm31a-2.5-pro': {
           api: { totalRequests: 1, totalErrors: 0, totalLatencyMs: 100 },
           tokens: {
             input: 10,
@@ -150,7 +150,7 @@ describe('<ModelStatsDisplay />', () => {
   it('should display conditional rows if at least one model has data', async () => {
     const { lastFrame, unmount } = await renderWithMockedStats({
       models: {
-        'gemini-2.5-pro': {
+        'm31a-2.5-pro': {
           api: { totalRequests: 1, totalErrors: 0, totalLatencyMs: 100 },
           tokens: {
             input: 5,
@@ -163,7 +163,7 @@ describe('<ModelStatsDisplay />', () => {
           },
           roles: {},
         },
-        'gemini-2.5-flash': {
+        'm31a-2.5-flash': {
           api: { totalRequests: 1, totalErrors: 0, totalLatencyMs: 50 },
           tokens: {
             input: 5,
@@ -207,7 +207,7 @@ describe('<ModelStatsDisplay />', () => {
   it('should display stats for multiple models correctly', async () => {
     const { lastFrame, unmount } = await renderWithMockedStats({
       models: {
-        'gemini-2.5-pro': {
+        'm31a-2.5-pro': {
           api: { totalRequests: 10, totalErrors: 1, totalLatencyMs: 1000 },
           tokens: {
             input: 50,
@@ -220,7 +220,7 @@ describe('<ModelStatsDisplay />', () => {
           },
           roles: {},
         },
-        'gemini-2.5-flash': {
+        'm31a-2.5-flash': {
           api: { totalRequests: 20, totalErrors: 2, totalLatencyMs: 500 },
           tokens: {
             input: 100,
@@ -254,8 +254,8 @@ describe('<ModelStatsDisplay />', () => {
     });
 
     const output = lastFrame();
-    expect(output).toContain('gemini-2.5-pro');
-    expect(output).toContain('gemini-2.5-flash');
+    expect(output).toContain('m31a-2.5-pro');
+    expect(output).toContain('m31a-2.5-flash');
     expect(output).toMatchSnapshot();
     unmount();
   });
@@ -263,7 +263,7 @@ describe('<ModelStatsDisplay />', () => {
   it('should handle large values without wrapping or overlapping', async () => {
     const { lastFrame, unmount } = await renderWithMockedStats({
       models: {
-        'gemini-2.5-pro': {
+        'm31a-2.5-pro': {
           api: {
             totalRequests: 999999999,
             totalErrors: 123456789,
@@ -307,7 +307,7 @@ describe('<ModelStatsDisplay />', () => {
   it('should display a single model correctly', async () => {
     const { lastFrame, unmount } = await renderWithMockedStats({
       models: {
-        'gemini-2.5-pro': {
+        'm31a-2.5-pro': {
           api: { totalRequests: 1, totalErrors: 0, totalLatencyMs: 100 },
           tokens: {
             input: 5,
@@ -341,8 +341,8 @@ describe('<ModelStatsDisplay />', () => {
     });
 
     const output = lastFrame();
-    expect(output).toContain('gemini-2.5-pro');
-    expect(output).not.toContain('gemini-2.5-flash');
+    expect(output).toContain('m31a-2.5-pro');
+    expect(output).not.toContain('m31a-2.5-flash');
     expect(output).toMatchSnapshot();
     unmount();
   });
@@ -390,11 +390,11 @@ describe('<ModelStatsDisplay />', () => {
     unmount();
   });
 
-  it('should handle models with long names (gemini-3-*-preview) without layout breaking', async () => {
+  it('should handle models with long names (m31a-3-*-preview) without layout breaking', async () => {
     const { lastFrame, unmount } = await renderWithMockedStats(
       {
         models: {
-          'gemini-3-pro-preview': {
+          'm31a-3-pro-preview': {
             api: { totalRequests: 10, totalErrors: 0, totalLatencyMs: 2000 },
             tokens: {
               input: 1000,
@@ -440,11 +440,11 @@ describe('<ModelStatsDisplay />', () => {
         },
       },
       80,
-      'auto-gemini-3',
+      'auto-m31a-3',
     );
 
     const output = lastFrame();
-    expect(output).toContain('gemini-3-pro-');
+    expect(output).toContain('m31a-3-pro-');
     expect(output).toContain('nvidia/nemotron-3-ultr');
     expect(output).toMatchSnapshot();
     unmount();
@@ -453,7 +453,7 @@ describe('<ModelStatsDisplay />', () => {
   it('should display role breakdown correctly', async () => {
     const { lastFrame, unmount } = await renderWithMockedStats({
       models: {
-        'gemini-2.5-pro': {
+        'm31a-2.5-pro': {
           api: { totalRequests: 2, totalErrors: 0, totalLatencyMs: 200 },
           tokens: {
             input: 20,
@@ -525,7 +525,7 @@ describe('<ModelStatsDisplay />', () => {
         sessionStartTime: new Date(),
         metrics: {
           models: {
-            'gemini-2.5-pro': {
+            'm31a-2.5-pro': {
               api: { totalRequests: 1, totalErrors: 0, totalLatencyMs: 100 },
               tokens: {
                 input: 10,
@@ -566,14 +566,13 @@ describe('<ModelStatsDisplay />', () => {
     });
 
     const { lastFrame, unmount } = await render(
-      <ModelStatsDisplay selectedAuthType="nvidia-nim" tier="Pro" />,
+      <ModelStatsDisplay selectedAuthType="nvidia-nim" />,
     );
 
     const output = lastFrame();
     expect(output).toContain('Auth Method:');
     expect(output).toContain('nvidia-nim');
-    expect(output).toContain('Tier:');
-    expect(output).toContain('Pro');
+    expect(output).not.toContain('Tier:');
     unmount();
   });
 
@@ -583,7 +582,7 @@ describe('<ModelStatsDisplay />', () => {
 
     const { lastFrame, unmount } = await renderWithMockedStats({
       models: {
-        'gemini-2.5-pro': {
+        'm31a-2.5-pro': {
           api: { totalRequests: 1, totalErrors: 0, totalLatencyMs: 100 },
           tokens: {
             input: 10,
@@ -642,7 +641,7 @@ describe('<ModelStatsDisplay />', () => {
       'this_is_a_very_long_role_name_that_should_be_wrapped' as LlmRole;
     const { lastFrame, unmount } = await renderWithMockedStats({
       models: {
-        'gemini-2.5-pro': {
+        'm31a-2.5-pro': {
           api: { totalRequests: 1, totalErrors: 0, totalLatencyMs: 100 },
           tokens: {
             input: 10,

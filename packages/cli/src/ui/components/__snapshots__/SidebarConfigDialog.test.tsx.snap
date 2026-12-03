@@ -15,19 +15,17 @@ exports[`<SidebarConfigDialog /> > highlights the active item in the preview 1`]
 │     Sandbox type and trust indicator                                               ┃                              ┃  │
 │    [✓] model-name                                                                  ┃ branch                       ┃  │
 │     Current model identifier                                                       ┃ master                       ┃  │
-│    [✓] quota                                                                       ┃                              ┃  │
-│     Percentage of daily limit used (not shown when unavailable)                    ┃ sandbox                      ┃  │
-│    [ ] context-used                                                                ┃ docker                       ┃  │
-│     Percentage of context window used                                              ┃                              ┃  │
-│    [ ] memory-usage                                                                ┃ /model                       ┃  │
-│     Memory used by the application                                                 ┃ nvidia/nemotron-3-ultra-550… ┃  │
-│    [ ] session-id                                                                  ┃                              ┃  │
-│     Unique identifier for the current session                                      ┃ quota                        ┃  │
-│    [ ] hostname                                                                    ┃ 42% used                     ┃  │
-│     Current machine hostname                                                       ┃                              ┃  │
-│    [ ] auth                                                                        ┃ diff                         ┃  │
-│     Current authentication info                                                    ┃ +12 -4                       ┃  │
-│  > [✓] code-changes                                                                ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│    [ ] context-used                                                                ┃                              ┃  │
+│     Percentage of context window used                                              ┃ sandbox                      ┃  │
+│    [ ] memory-usage                                                                ┃ docker                       ┃  │
+│     Memory used by the application                                                 ┃                              ┃  │
+│    [ ] session-id                                                                  ┃ /model                       ┃  │
+│     Unique identifier for the current session                                      ┃ nvidia/nemotron-3-ultra-550… ┃  │
+│    [ ] hostname                                                                    ┃                              ┃  │
+│     Current machine hostname                                                       ┃ diff                         ┃  │
+│    [ ] auth                                                                        ┃ +12 -4                       ┃  │
+│     Current authentication info                                                    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│  > [✓] code-changes                                                                                                  │
 │     Lines added/removed in the session (not shown when zero)                                                         │
 │    [ ] token-count                                                                                                   │
 │     Total tokens used in the session (not shown when zero)                                                           │
@@ -56,15 +54,12 @@ exports[`<SidebarConfigDialog /> > renders correctly with default settings 1`] =
 │     Sandbox type and trust indicator                           ┃                              ┃  │
 │    [✓] model-name                                              ┃ branch                       ┃  │
 │     Current model identifier                                   ┃ master                       ┃  │
-│    [✓] quota                                                   ┃                              ┃  │
-│     Percentage of daily limit used (not shown when             ┃ sandbox                      ┃  │
-│    unavailable)                                                ┃ docker                       ┃  │
 │    [ ] context-used                                            ┃                              ┃  │
-│     Percentage of context window used                          ┃ /model                       ┃  │
-│    [ ] memory-usage                                            ┃ nvidia/nemotron-3-ultra-550… ┃  │
+│     Percentage of context window used                          ┃ sandbox                      ┃  │
+│    [ ] memory-usage                                            ┃ docker                       ┃  │
 │     Memory used by the application                             ┃                              ┃  │
-│    [ ] session-id                                              ┃ quota                        ┃  │
-│     Unique identifier for the current session                  ┃ 42% used                     ┃  │
+│    [ ] session-id                                              ┃ /model                       ┃  │
+│     Unique identifier for the current session                  ┃ nvidia/nemotron-3-ultra-550… ┃  │
 │    [ ] hostname                                                ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
 │     Current machine hostname                                                                     │
 │    [ ] auth                                                                                      │
@@ -99,15 +94,12 @@ exports[`<SidebarConfigDialog /> > renders correctly with default settings 2`] =
 │     Sandbox type and trust indicator                           ┃                              ┃  │
 │    [✓] model-name                                              ┃ branch                       ┃  │
 │     Current model identifier                                   ┃ master                       ┃  │
-│    [✓] quota                                                   ┃                              ┃  │
-│     Percentage of daily limit used (not shown when             ┃ sandbox                      ┃  │
-│    unavailable)                                                ┃ docker                       ┃  │
 │    [ ] context-used                                            ┃                              ┃  │
-│     Percentage of context window used                          ┃ /model                       ┃  │
-│    [ ] memory-usage                                            ┃ nvidia/nemotron-3-ultra-550… ┃  │
+│     Percentage of context window used                          ┃ sandbox                      ┃  │
+│    [ ] memory-usage                                            ┃ docker                       ┃  │
 │     Memory used by the application                             ┃                              ┃  │
-│    [ ] session-id                                              ┃ quota                        ┃  │
-│     Unique identifier for the current session                  ┃ 42% used                     ┃  │
+│    [ ] session-id                                              ┃ /model                       ┃  │
+│     Unique identifier for the current session                  ┃ nvidia/nemotron-3-ultra-550… ┃  │
 │    [ ] hostname                                                ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
 │     Current machine hostname                                                                     │
 │    [ ] auth                                                                                      │
@@ -141,12 +133,9 @@ exports[`<SidebarConfigDialog /> > updates the preview when Show sidebar labels 
 │     Sandbox type and trust indicator                           ┃ master                       ┃  │
 │    [✓] model-name                                              ┃                              ┃  │
 │     Current model identifier                                   ┃ docker                       ┃  │
-│    [✓] quota                                                   ┃                              ┃  │
-│     Percentage of daily limit used (not shown when             ┃ nvidia/nemotron-3-ultra-550… ┃  │
-│    unavailable)                                                ┃                              ┃  │
-│    [ ] context-used                                            ┃ 42% used                     ┃  │
-│     Percentage of context window used                          ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
-│    [ ] memory-usage                                                                              │
+│    [ ] context-used                                            ┃                              ┃  │
+│     Percentage of context window used                          ┃ nvidia/nemotron-3-ultra-550… ┃  │
+│    [ ] memory-usage                                            ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
 │     Memory used by the application                                                               │
 │    [ ] session-id                                                                                │
 │     Unique identifier for the current session                                                    │

@@ -38,7 +38,7 @@ describe('Environment Isolation', () => {
     vi.mocked(coreHomedir).mockReturnValue(mockHome);
     // Default to no files existing
     vi.mocked(fs.existsSync).mockReturnValue(false);
-    process.argv = ['node', 'gemini'];
+    process.argv = ['node', 'm31a'];
 
     // Clear env vars that might leak from the host environment
     delete process.env['NVIDIA_API_KEY'];
@@ -98,7 +98,7 @@ describe('Environment Isolation', () => {
     vi.mocked(fs.existsSync).mockImplementation(
       (p) => p.toString() === workspaceM31aEnv,
     );
-    vi.mocked(fs.readFileSync).mockReturnValue('NVIDIA_API_KEY=gemini-local');
+    vi.mocked(fs.readFileSync).mockReturnValue('NVIDIA_API_KEY=m31a-local');
 
     const settings = { advanced: { ignoreLocalEnv: true } } as Settings;
     loadEnvironment(settings, mockWorkspace, () => ({
@@ -106,7 +106,7 @@ describe('Environment Isolation', () => {
       source: 'file',
     }));
 
-    expect(process.env['NVIDIA_API_KEY']).toBe('gemini-local');
+    expect(process.env['NVIDIA_API_KEY']).toBe('m31a-local');
     delete process.env['NVIDIA_API_KEY'];
   });
 
@@ -117,7 +117,7 @@ describe('Environment Isolation', () => {
     );
     vi.mocked(fs.readFileSync).mockReturnValue('NVIDIA_API_KEY=local');
 
-    process.argv = ['node', 'gemini', '--ignore-env'];
+    process.argv = ['node', 'm31a', '--ignore-env'];
     const settings = { advanced: { ignoreLocalEnv: false } } as Settings;
     loadEnvironment(settings, mockWorkspace, () => ({
       isTrusted: true,
@@ -202,7 +202,7 @@ describe('Environment Isolation', () => {
     );
     vi.mocked(fs.readFileSync).mockReturnValue('NVIDIA_API_KEY=local');
 
-    process.argv = ['node', 'gemini', '--ignore-env'];
+    process.argv = ['node', 'm31a', '--ignore-env'];
     const settings = { advanced: { ignoreLocalEnv: false } } as Settings;
     loadEnvironment(settings, mockWorkspace, () => ({
       isTrusted: true,
@@ -219,7 +219,7 @@ describe('Environment Isolation', () => {
     );
     vi.mocked(fs.readFileSync).mockReturnValue('NVIDIA_API_KEY=local');
 
-    process.argv = ['node', 'gemini', '-s', '--ignore-env'];
+    process.argv = ['node', 'm31a', '-s', '--ignore-env'];
     const settings = { advanced: { ignoreLocalEnv: false } } as Settings;
     loadEnvironment(settings, mockWorkspace, () => ({
       isTrusted: true,

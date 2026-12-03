@@ -26,7 +26,6 @@ describe('<StartScreen />', () => {
       authType: AuthType.USE_NVIDIA_NIM,
       apiKey: 'nvapi-test-key',
     } as ReturnType<typeof config.getContentGeneratorConfig>);
-    vi.spyOn(config, 'getUserTierName').mockReturnValue('Pro');
     vi.spyOn(config, 'getMcpClientManager').mockReturnValue({
       getMcpServers: () => ({ github: {}, postgres: {} }),
     } as unknown as ReturnType<typeof config.getMcpClientManager>);
@@ -64,7 +63,7 @@ describe('<StartScreen />', () => {
     expect(frame).toContain('qwen/qwen3.5-122b-a10b');
     expect(frame).toContain('high');
     expect(frame).toContain('NVIDIA NIM (key ✓)');
-    expect(frame).toContain('Pro · sandbox');
+    expect(frame).toContain('sandbox');
     expect(frame).toContain('Quick start');
     expect(frame).toContain('[Alt+1] Explore codebase');
     expect(frame).toContain('[Alt+4] Find & fix a bug');

@@ -29,7 +29,7 @@ describe('<StatusRow />', () => {
     showApprovalModeIndicator: ApprovalMode.DEFAULT,
     allowPlanMode: false,
     renderMarkdown: true,
-    currentModel: 'gemini-3',
+    currentModel: 'm31a-3',
   };
 
   it('renders status and tip correctly when they both fit', async () => {
@@ -147,7 +147,7 @@ describe('<StatusRow />', () => {
 
     const uiState: Partial<UIState> = {
       ...defaultUiState,
-      statusPhrase: 'Trying to reach gemini-2.5-flash (Attempt 1/5)',
+      statusPhrase: 'Trying to reach m31a-2.5-flash (Attempt 1/5)',
       elapsedTime: 5,
     };
 
@@ -168,7 +168,7 @@ describe('<StatusRow />', () => {
 
     await waitUntilReady();
     const output = lastFrame();
-    expect(output).toContain('Trying to reach gemini-2.5-flash (Attempt 1/5)');
+    expect(output).toContain('Trying to reach m31a-2.5-flash (Attempt 1/5)');
     expect(output).not.toContain('Thinking...');
   });
 
@@ -184,7 +184,7 @@ describe('<StatusRow />', () => {
 
     const uiState: Partial<UIState> = {
       ...defaultUiState,
-      statusPhrase: 'Trying to reach gemini-2.5-flash (Attempt 1/5)',
+      statusPhrase: 'Trying to reach m31a-2.5-flash (Attempt 1/5)',
       thought: { subject: 'Thinking...' } as unknown as ThoughtSummary,
       elapsedTime: 5,
     };
@@ -206,7 +206,7 @@ describe('<StatusRow />', () => {
 
     await waitUntilReady();
     const output = lastFrame();
-    expect(output).toContain('Trying to reach gemini-2.5-flash (Attempt 1/5)');
+    expect(output).toContain('Trying to reach m31a-2.5-flash (Attempt 1/5)');
     expect(output).not.toContain('Thinking...');
   });
 
@@ -228,7 +228,7 @@ describe('<StatusRow />', () => {
         hideContextSummary={false}
         hideUiDetailsForSuggestions={false}
         hasPendingActionRequired={false}
-        statusPhrase="Trying to reach gemini-2.5-pro (Attempt 2/3)"
+        statusPhrase="Trying to reach m31a-2.5-pro (Attempt 2/3)"
       />,
       {
         width: 100,
@@ -238,7 +238,7 @@ describe('<StatusRow />', () => {
 
     await waitUntilReady();
     const output = lastFrame();
-    expect(output).toContain('Trying to reach gemini-2.5-pro (Attempt 2/3)');
+    expect(output).toContain('Trying to reach m31a-2.5-pro (Attempt 2/3)');
   });
 
   it('renders generic retry phrase in low error verbosity mode when attempt threshold is met', async () => {
@@ -331,7 +331,7 @@ describe('<StatusRow />', () => {
 
     const uiState: Partial<UIState> = {
       ...defaultUiState,
-      statusPhrase: 'Trying to reach gemini-2.5-flash (Attempt 1/5)',
+      statusPhrase: 'Trying to reach m31a-2.5-flash (Attempt 1/5)',
       elapsedTime: 3,
     };
 
@@ -352,7 +352,7 @@ describe('<StatusRow />', () => {
 
     await waitUntilReady();
     const output = lastFrame();
-    expect(output).toContain('Trying to reach gemini-2.5-flash (Attempt 1/5)');
+    expect(output).toContain('Trying to reach m31a-2.5-flash (Attempt 1/5)');
   });
 
   it('renders statusPhrase even when showLoadingIndicator is false', async () => {
@@ -367,7 +367,7 @@ describe('<StatusRow />', () => {
 
     const uiState: Partial<UIState> = {
       ...defaultUiState,
-      statusPhrase: 'Trying to reach gemini-2.5-flash (Attempt 2/5)',
+      statusPhrase: 'Trying to reach m31a-2.5-flash (Attempt 2/5)',
       elapsedTime: 4,
     };
 
@@ -388,6 +388,6 @@ describe('<StatusRow />', () => {
 
     await waitUntilReady();
     const output = lastFrame();
-    expect(output).toContain('Trying to reach gemini-2.5-flash (Attempt 2/5)');
+    expect(output).toContain('Trying to reach m31a-2.5-flash (Attempt 2/5)');
   });
 });

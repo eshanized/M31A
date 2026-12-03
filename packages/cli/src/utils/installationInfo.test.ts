@@ -153,7 +153,7 @@ describe('getInstallationInfo', () => {
     const cloneRoot = '/path/to/m31a';
     const outsideDir = '/tmp/plain-folder';
     vi.spyOn(process, 'cwd').mockReturnValue(outsideDir);
-    process.argv[1] = '/usr/local/bin/gemini';
+    process.argv[1] = '/usr/local/bin/m31a';
     mockedRealPathSync.mockReturnValue(
       `${cloneRoot}/packages/cli/dist/index.js`,
     );
@@ -293,7 +293,7 @@ describe('getInstallationInfo', () => {
       configurable: true,
     });
     try {
-      const cliPath = '/opt/homebrew/Cellar/m31a/1.0.0/bin/gemini';
+      const cliPath = '/opt/homebrew/Cellar/m31a/1.0.0/bin/m31a';
       process.argv[1] = cliPath;
       mockedIsGitRepository.mockReturnValue(true);
       mockedExecSync.mockImplementation((cmd) => {
@@ -372,7 +372,7 @@ describe('getInstallationInfo', () => {
   });
 
   it('should detect running via npx', () => {
-    const npxPath = `/Users/test/.npm/_npx/12345/bin/gemini`;
+    const npxPath = `/Users/test/.npm/_npx/12345/bin/m31a`;
     process.argv[1] = npxPath;
     mockedRealPathSync.mockReturnValue(npxPath);
 
@@ -384,7 +384,7 @@ describe('getInstallationInfo', () => {
   });
 
   it('should detect running via pnpx', () => {
-    const pnpxPath = `/Users/test/.pnpm/_pnpx/12345/bin/gemini`;
+    const pnpxPath = `/Users/test/.pnpm/_pnpx/12345/bin/m31a`;
     process.argv[1] = pnpxPath;
     mockedRealPathSync.mockReturnValue(pnpxPath);
 
@@ -396,7 +396,7 @@ describe('getInstallationInfo', () => {
   });
 
   it('should detect running via bunx', () => {
-    const bunxPath = `/Users/test/.bun/install/cache/12345/bin/gemini`;
+    const bunxPath = `/Users/test/.bun/install/cache/12345/bin/m31a`;
     process.argv[1] = bunxPath;
     mockedRealPathSync.mockReturnValue(bunxPath);
     mockedExecSync.mockImplementation(() => {
@@ -415,7 +415,7 @@ describe('getInstallationInfo', () => {
       value: 'darwin',
     });
     // Use a path that matches what brew would resolve to
-    const cliPath = '/opt/homebrew/Cellar/m31a/1.0.0/bin/gemini';
+    const cliPath = '/opt/homebrew/Cellar/m31a/1.0.0/bin/m31a';
     process.argv[1] = cliPath;
 
     mockedExecSync.mockImplementation((cmd) => {
@@ -450,7 +450,7 @@ describe('getInstallationInfo', () => {
     Object.defineProperty(process, 'platform', {
       value: 'darwin',
     });
-    const cliPath = '/usr/local/bin/gemini';
+    const cliPath = '/usr/local/bin/m31a';
     process.argv[1] = cliPath;
     mockedRealPathSync.mockReturnValue(cliPath);
     mockedExecSync.mockImplementation(() => {
@@ -529,7 +529,7 @@ describe('getInstallationInfo', () => {
   });
 
   it('should detect local installation and identify yarn from lockfile', () => {
-    const localPath = `${projectRoot}/node_modules/.bin/gemini`;
+    const localPath = `${projectRoot}/node_modules/.bin/m31a`;
     process.argv[1] = localPath;
     mockedRealPathSync.mockReturnValue(localPath);
     mockedExecSync.mockImplementation(() => {
@@ -547,7 +547,7 @@ describe('getInstallationInfo', () => {
   });
 
   it('should detect local installation and identify pnpm from lockfile', () => {
-    const localPath = `${projectRoot}/node_modules/.bin/gemini`;
+    const localPath = `${projectRoot}/node_modules/.bin/m31a`;
     process.argv[1] = localPath;
     mockedRealPathSync.mockReturnValue(localPath);
     mockedExecSync.mockImplementation(() => {
@@ -564,7 +564,7 @@ describe('getInstallationInfo', () => {
   });
 
   it('should detect local installation and identify bun from lockfile', () => {
-    const localPath = `${projectRoot}/node_modules/.bin/gemini`;
+    const localPath = `${projectRoot}/node_modules/.bin/m31a`;
     process.argv[1] = localPath;
     mockedRealPathSync.mockReturnValue(localPath);
     mockedExecSync.mockImplementation(() => {
@@ -581,7 +581,7 @@ describe('getInstallationInfo', () => {
   });
 
   it('should default to local npm installation if no lockfile is found', () => {
-    const localPath = `${projectRoot}/node_modules/.bin/gemini`;
+    const localPath = `${projectRoot}/node_modules/.bin/m31a`;
     process.argv[1] = localPath;
     mockedRealPathSync.mockReturnValue(localPath);
     mockedExecSync.mockImplementation(() => {
@@ -596,7 +596,7 @@ describe('getInstallationInfo', () => {
   });
 
   it('should default to global npm installation for unrecognized paths', () => {
-    const globalPath = `/usr/local/bin/gemini`;
+    const globalPath = `/usr/local/bin/m31a`;
     process.argv[1] = globalPath;
     mockedRealPathSync.mockReturnValue(globalPath);
     mockedExecSync.mockImplementation(() => {

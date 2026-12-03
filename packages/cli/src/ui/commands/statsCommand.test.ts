@@ -41,11 +41,7 @@ describe('statsCommand', () => {
     if (!statsCommand.action) throw new Error('Command has no action');
 
     mockContext.services.agentContext = {
-      getUserTierName: vi.fn(),
       getModel: vi.fn(),
-      getQuotaRemaining: vi.fn(),
-      getQuotaLimit: vi.fn(),
-      getQuotaResetTime: vi.fn(),
       get config() {
         return this;
       },
@@ -60,31 +56,17 @@ describe('statsCommand', () => {
       type: MessageType.STATS,
       duration: expectedDuration,
       selectedAuthType: '',
-      tier: undefined,
       currentModel: undefined,
-      pooledRemaining: undefined,
-      pooledLimit: undefined,
-      pooledResetTime: undefined,
     });
   });
 
-  it('should display pooled quota stats if config is available', async () => {
+  it('should include current model in stats when config is available', async () => {
     if (!statsCommand.action) throw new Error('Command has no action');
 
-    const mockGetUserTierName = vi.fn().mockReturnValue('Basic');
-    const mockGetModel = vi.fn().mockReturnValue('gemini-pro');
-    const mockGetQuotaRemaining = vi.fn().mockReturnValue(85);
-    const mockGetQuotaLimit = vi.fn().mockReturnValue(100);
-    const mockGetQuotaResetTime = vi
-      .fn()
-      .mockReturnValue('2025-01-01T12:00:00Z');
+    const mockGetModel = vi.fn().mockReturnValue('m31a-pro');
 
     mockContext.services.agentContext = {
-      getUserTierName: mockGetUserTierName,
       getModel: mockGetModel,
-      getQuotaRemaining: mockGetQuotaRemaining,
-      getQuotaLimit: mockGetQuotaLimit,
-      getQuotaResetTime: mockGetQuotaResetTime,
       get config() {
         return this;
       },
@@ -94,11 +76,7 @@ describe('statsCommand', () => {
 
     expect(mockContext.ui.addItem).toHaveBeenCalledWith(
       expect.objectContaining({
-        tier: 'Basic',
-        currentModel: 'gemini-pro',
-        pooledRemaining: 85,
-        pooledLimit: 100,
-        pooledResetTime: '2025-01-01T12:00:00Z',
+        currentModel: 'm31a-pro',
       }),
     );
   });
@@ -115,10 +93,7 @@ describe('statsCommand', () => {
     expect(mockContext.ui.addItem).toHaveBeenCalledWith({
       type: MessageType.MODEL_STATS,
       selectedAuthType: '',
-      tier: undefined,
       currentModel: undefined,
-      pooledRemaining: undefined,
-      pooledLimit: undefined,
     });
   });
 
@@ -139,7 +114,7 @@ describe('statsCommand', () => {
   describe('heatmap subcommand', () => {
     it('aggregates local .jsonl chat recordings and supports empty, today, yesterday, and YYYY-MM-DD arguments', async () => {
       tempProjectDir = await fs.mkdtemp(
-        path.join(os.tmpdir(), 'gemini-stats-heatmap-'),
+        path.join(os.tmpdir(), 'm31a-stats-heatmap-'),
       );
       const chatsDir = path.join(tempProjectDir, 'chats');
       await fs.mkdir(chatsDir, { recursive: true });
@@ -149,17 +124,17 @@ describe('statsCommand', () => {
           JSON.stringify({ sessionId: 'sess-1', projectHash: 'hash' }),
           JSON.stringify({
             id: 'turn-1',
-            type: 'gemini',
+            type: 'm31a',
             timestamp: '2025-07-13T18:00:00.000Z',
             tokens: { input: 200, output: 100, cached: 50, total: 300 },
-            model: 'gemini-2.5-pro',
+            model: 'm31a-2.5-pro',
           }),
           JSON.stringify({
             id: 'turn-2',
-            type: 'gemini',
+            type: 'm31a',
             timestamp: '2025-07-14T09:00:00.000Z',
             tokens: { input: 400, output: 200, cached: 100, total: 600 },
-            model: 'gemini-2.5-flash',
+            model: 'm31a-2.5-flash',
           }),
         ].join('\n') + '\n',
       );

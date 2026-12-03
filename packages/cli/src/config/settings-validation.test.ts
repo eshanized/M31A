@@ -14,7 +14,7 @@ describe('settings-validation', () => {
     it('should accept valid settings with correct model.name as string', () => {
       const validSettings = {
         model: {
-          name: 'gemini-2.0-flash-exp',
+          name: 'm31a-2.0-flash-exp',
           maxSessionTurns: 10,
         },
         ui: {

@@ -14,7 +14,7 @@ exports[`<SessionSummaryDisplay /> > renders the summary display with a title 1`
 │                                                                                                  │
 │  Model                       Reqs      Input      Cache   Thinking     Output       Total        │
 │  ──────────────────────────────────────────────────────────────────────────────────────────────  │
-│  gemini-2.5-pro                10      1,000        500        300      2,000       3,500        │
+│  m31a-2.5-pro                  10      1,000        500        300      2,000       3,500        │
 │                                                                                                  │
 │  To resume this session: m31a --resume test-session                                              │
 │                                                                                                  │

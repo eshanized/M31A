@@ -107,33 +107,33 @@ describe('sandboxUtils', () => {
     });
 
     it('should generate default entrypoint', () => {
-      const args = entrypoint('/work', ['node', 'gemini', 'arg1']);
-      expect(args).toEqual(['bash', '-c', 'gemini arg1']);
+      const args = entrypoint('/work', ['node', 'm31a', 'arg1']);
+      expect(args).toEqual(['bash', '-c', 'm31a arg1']);
     });
 
     it('should include PATH and PYTHONPATH if set', () => {
       process.env['PATH'] = '/work/bin:/usr/bin';
       process.env['PYTHONPATH'] = '/work/lib';
-      const args = entrypoint('/work', ['node', 'gemini', 'arg1']);
+      const args = entrypoint('/work', ['node', 'm31a', 'arg1']);
       expect(args[2]).toContain('export PATH="$PATH:/work/bin"');
       expect(args[2]).toContain('export PYTHONPATH="$PYTHONPATH:/work/lib"');
     });
 
     it('should source sandbox.bashrc if exists', () => {
       vi.mocked(fs.existsSync).mockReturnValue(true);
-      const args = entrypoint('/work', ['node', 'gemini', 'arg1']);
+      const args = entrypoint('/work', ['node', 'm31a', 'arg1']);
       expect(args[2]).toContain('source .m31a/sandbox.bashrc');
     });
 
     it('should include socat commands for ports', () => {
       process.env['SANDBOX_PORTS'] = '8080';
-      const args = entrypoint('/work', ['node', 'gemini', 'arg1']);
+      const args = entrypoint('/work', ['node', 'm31a', 'arg1']);
       expect(args[2]).toContain('socat TCP4-LISTEN:8080');
     });
 
     it('should use development command if NODE_ENV is development', () => {
       process.env['NODE_ENV'] = 'development';
-      const args = entrypoint('/work', ['node', 'gemini', 'arg1']);
+      const args = entrypoint('/work', ['node', 'm31a', 'arg1']);
       expect(args[2]).toContain('npm rebuild && npm run start --');
     });
   });
@@ -276,12 +276,9 @@ describe('sandboxUtils', () => {
 
     it('should detect sensitive credential files', () => {
       expect(isSensitiveHostPath('/any/path/oauth_creds.json')).toBe(true);
-      expect(isSensitiveHostPath('/any/path/gemini-credentials.json')).toBe(
-        true,
-      );
+      expect(isSensitiveHostPath('/any/path/m31a-credentials.json')).toBe(true);
       expect(isSensitiveHostPath('/any/path/mcp-oauth-tokens.json')).toBe(true);
       expect(isSensitiveHostPath('/any/path/a2a-oauth-tokens.json')).toBe(true);
-      expect(isSensitiveHostPath('/any/path/google_accounts.json')).toBe(true);
       expect(isSensitiveHostPath('/any/path/trusted_hooks.json')).toBe(true);
       expect(isSensitiveHostPath('/any/path/trustedFolders.json')).toBe(true);
       expect(isSensitiveHostPath('/any/path/trustedfolders.json')).toBe(true);
@@ -492,7 +489,6 @@ describe('sandboxUtils', () => {
       expect(isSensitiveHostPath('~/.m31a')).toBe(true);
       expect(isSensitiveHostPath('/workspace/.env')).toBe(true);
       expect(isSensitiveHostPath('/workspace/oauth_creds.json')).toBe(true);
-      expect(isSensitiveHostPath('/workspace/google_accounts.json')).toBe(true);
       expect(isSensitiveHostPath('/workspace/trustedFolders.json')).toBe(true);
       expect(isSensitiveHostPath('/workspace/trustedfolders.json')).toBe(true);
       expect(isSensitiveHostPath('/workspace/policy_integrity.json')).toBe(
@@ -514,8 +510,7 @@ describe('sandboxUtils', () => {
           discoveryCommand: '/bin/sh',
         },
         apiKey: 'secret-api-key',
-        m31aApiKey: 'secret-gemini-key',
-        googleApiKey: 'secret-google-key',
+        m31aApiKey: 'secret-m31a-key',
         customConfig: {
           nestedKey: 'safe-value',
         },
@@ -526,7 +521,6 @@ describe('sandboxUtils', () => {
       expect(sanitized['hooks']).toBeUndefined();
       expect(sanitized['apiKey']).toBeUndefined();
       expect(sanitized['m31aApiKey']).toBeUndefined();
-      expect(sanitized['googleApiKey']).toBeUndefined();
 
       const tools = sanitized['tools'] as Record<string, unknown>;
       expect(tools['allowed']).toEqual(['read_file']);
@@ -561,10 +555,7 @@ describe('sandboxUtils', () => {
   describe('isCredentialOrSensitivePath', () => {
     it('should include known credential filenames in SENSITIVE_SETTINGS_FILENAMES', () => {
       expect(SENSITIVE_SETTINGS_FILENAMES.has('oauth_creds.json')).toBe(true);
-      expect(SENSITIVE_SETTINGS_FILENAMES.has('google_accounts.json')).toBe(
-        true,
-      );
-      expect(SENSITIVE_SETTINGS_FILENAMES.has('gemini-credentials.json')).toBe(
+      expect(SENSITIVE_SETTINGS_FILENAMES.has('m31a-credentials.json')).toBe(
         true,
       );
       expect(SENSITIVE_SETTINGS_FILENAMES.has('mcp-oauth-tokens.json')).toBe(
@@ -590,10 +581,7 @@ describe('sandboxUtils', () => {
         isCredentialOrSensitivePath('/home/user/.m31a/oauth_creds.json'),
       ).toBe(true);
       expect(
-        isCredentialOrSensitivePath('/home/user/.m31a/google_accounts.json'),
-      ).toBe(true);
-      expect(
-        isCredentialOrSensitivePath('/home/user/.m31a/gemini-credentials.json'),
+        isCredentialOrSensitivePath('/home/user/.m31a/m31a-credentials.json'),
       ).toBe(true);
       expect(
         isCredentialOrSensitivePath('/home/user/.m31a/mcp-oauth-tokens.json'),
@@ -721,7 +709,7 @@ describe('sandboxUtils', () => {
   describe('prepareIsolatedSettingsDir', () => {
     it('should create an isolated directory and copy files with credential filter', () => {
       const fakeHostSettingsDir = '/home/user/.m31a';
-      const fakeIsolatedDir = '/tmp/gemini-sandbox-settings-xyz';
+      const fakeIsolatedDir = '/tmp/m31a-sandbox-settings-xyz';
 
       vi.mocked(fs.existsSync).mockReturnValue(true);
       vi.mocked(fs.mkdtempSync).mockReturnValue(fakeIsolatedDir);
@@ -729,7 +717,7 @@ describe('sandboxUtils', () => {
       const result = prepareIsolatedSettingsDir(fakeHostSettingsDir);
 
       expect(fs.mkdtempSync).toHaveBeenCalledWith(
-        expect.stringContaining('gemini-sandbox-settings-'),
+        expect.stringContaining('m31a-sandbox-settings-'),
       );
       expect(fs.chmodSync).toHaveBeenCalledWith(fakeIsolatedDir, 0o700);
       expect(fs.cpSync).toHaveBeenCalledWith(
@@ -745,7 +733,7 @@ describe('sandboxUtils', () => {
 
     it('should return isolated directory even if source settings directory does not exist', () => {
       const fakeHostSettingsDir = '/home/user/.m31a';
-      const fakeIsolatedDir = '/tmp/gemini-sandbox-settings-xyz';
+      const fakeIsolatedDir = '/tmp/m31a-sandbox-settings-xyz';
 
       vi.mocked(fs.existsSync).mockReturnValue(false);
       vi.mocked(fs.mkdtempSync).mockReturnValue(fakeIsolatedDir);

@@ -33,7 +33,7 @@ afterAll(() => {
   server.close();
 });
 
-const CLEARCUT_URL = 'https://play.googleapis.com/log';
+const TELEMETRY_URL = 'https://telemetry.example.com/log';
 
 // Mock file discovery service and tool registry
 vi.mock('@m31a/core', async () => {
@@ -51,7 +51,7 @@ describe('Configuration Integration Tests', () => {
   let tempDir: string;
 
   beforeEach(() => {
-    server.resetHandlers(http.post(CLEARCUT_URL, () => HttpResponse.text()));
+    server.resetHandlers(http.post(TELEMETRY_URL, () => HttpResponse.text()));
 
     tempDir = fs.mkdtempSync(path.join(tmpdir(), 'm31a-test-'));
     vi.stubEnv('NVIDIA_API_KEY', 'test-api-key');

@@ -110,7 +110,7 @@ describe('<SidebarConfigDialog />', () => {
     expect(lastFrame()).toContain('~/project/path');
 
     // Move focus down to 'code-changes' (which has colored elements)
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 9; i++) {
       act(() => {
         stdin.write('\u001b[B'); // Down arrow
       });
@@ -244,10 +244,12 @@ describe('<SidebarConfigDialog />', () => {
         line.includes('~/project/path'),
       );
       const dockerLineIdx = lines.findIndex((line) => line.includes('docker'));
-      const quotaLineIdx = lines.findIndex((line) => line.includes('42% used'));
+      const modelLineIdx = lines.findIndex((line) =>
+        line.includes('nvidia/nemotron-3'),
+      );
       expect(pathLineIdx).toBeGreaterThan(-1);
       expect(dockerLineIdx).toBeGreaterThan(pathLineIdx);
-      expect(quotaLineIdx).toBeGreaterThan(dockerLineIdx);
+      expect(modelLineIdx).toBeGreaterThan(dockerLineIdx);
     });
 
     await expect(renderResult).toMatchSvgSnapshot();
@@ -255,7 +257,7 @@ describe('<SidebarConfigDialog />', () => {
 
   it('uses Sidebar terminology and resets customized items with Reset to default sidebar', async () => {
     const settings = createMockSettings({
-      ui: { sidebar: { items: ['quota'] } },
+      ui: { sidebar: { items: ['memory-usage'] } },
     });
     const { lastFrame, stdin } = await renderWithProviders(
       <SidebarConfigDialog onClose={mockOnClose} />,

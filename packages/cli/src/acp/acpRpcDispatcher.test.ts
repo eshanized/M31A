@@ -46,8 +46,8 @@ describe('M31aAgent - RPC Dispatcher', () => {
       getFileSystemService: vi.fn(),
       setFileSystemService: vi.fn(),
       getContentGeneratorConfig: vi.fn(),
-      getActiveModel: vi.fn().mockReturnValue('gemini-pro'),
-      getModel: vi.fn().mockReturnValue('gemini-pro'),
+      getActiveModel: vi.fn().mockReturnValue('m31a-pro'),
+      getModel: vi.fn().mockReturnValue('m31a-pro'),
       getM31aClient: vi.fn().mockReturnValue({
         startChat: vi.fn().mockResolvedValue({}),
       }),
@@ -84,7 +84,7 @@ describe('M31aAgent - RPC Dispatcher', () => {
     } as unknown as Mocked<Config>;
     mockSettings = {
       merged: {
-        security: { auth: { selectedType: 'login_with_google' } },
+        security: { auth: { selectedType: 'nvidia-nim' } },
         mcpServers: {},
       },
       setValue: vi.fn(),
@@ -298,10 +298,10 @@ describe('M31aAgent - RPC Dispatcher', () => {
 
     const result = await agent.unstable_setSessionModel({
       sessionId: 'test-session-id',
-      modelId: 'gemini-2.0-pro-exp',
+      modelId: 'm31a-2.0-pro-exp',
     });
 
-    expect(mockSession.setModel).toHaveBeenCalledWith('gemini-2.0-pro-exp');
+    expect(mockSession.setModel).toHaveBeenCalledWith('m31a-2.0-pro-exp');
     expect(result).toEqual({});
   });
 
@@ -315,7 +315,7 @@ describe('M31aAgent - RPC Dispatcher', () => {
     await expect(
       agent.unstable_setSessionModel({
         sessionId: 'unknown',
-        modelId: 'gemini-2.0-pro-exp',
+        modelId: 'm31a-2.0-pro-exp',
       }),
     ).rejects.toThrow('Session not found: unknown');
   });

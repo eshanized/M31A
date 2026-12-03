@@ -17,7 +17,6 @@ describe('sidebarItems', () => {
         'git-branch',
         'sandbox',
         'model-name',
-        'quota',
       ]);
     });
 
@@ -39,14 +38,13 @@ describe('sidebarItems', () => {
       expect(items).not.toContain('sandbox');
     });
 
-    it('removes model-name, context-used, and quota when hideModelInfo is true', () => {
+    it('removes model-name and context-used when hideModelInfo is true', () => {
       const settings = createMockSettings({
         ui: { sidebar: { hideModelInfo: true, hideContextPercentage: true } },
       }).merged;
       const items = deriveItemsFromLegacySettings(settings);
       expect(items).not.toContain('model-name');
       expect(items).not.toContain('context-used');
-      expect(items).not.toContain('quota');
     });
 
     it('includes context-used when hideContextPercentage is false', () => {
@@ -111,7 +109,6 @@ describe('sidebarItems', () => {
         'git-branch',
         'sandbox',
         'context-used',
-        'quota',
         'memory-usage',
         'session-id',
         'hostname',

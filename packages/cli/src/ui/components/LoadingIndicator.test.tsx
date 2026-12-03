@@ -316,7 +316,7 @@ describe('<LoadingIndicator />', () => {
         subject: 'Thinking...',
         description: 'A description',
       },
-      statusPhrase: 'Trying to reach gemini-2.5-flash (Attempt 1/5)',
+      statusPhrase: 'Trying to reach m31a-2.5-flash (Attempt 1/5)',
       elapsedTime: 5,
     };
     const { lastFrame, unmount, waitUntilReady } = await renderWithContext(
@@ -325,14 +325,14 @@ describe('<LoadingIndicator />', () => {
     );
     await waitUntilReady();
     const output = lastFrame();
-    expect(output).toContain('Trying to reach gemini-2.5-flash (Attempt 1/5)');
+    expect(output).toContain('Trying to reach m31a-2.5-flash (Attempt 1/5)');
     expect(output).not.toContain('Thinking...');
     unmount();
   });
 
   it('should prioritize statusPhrase over currentLoadingPhrase', async () => {
     const props = {
-      statusPhrase: 'Trying to reach gemini-2.5-flash (Attempt 2/5)',
+      statusPhrase: 'Trying to reach m31a-2.5-flash (Attempt 2/5)',
       currentLoadingPhrase: 'Tip: Use /clear to reset history',
       elapsedTime: 5,
     };
@@ -342,7 +342,7 @@ describe('<LoadingIndicator />', () => {
     );
     await waitUntilReady();
     const output = lastFrame();
-    expect(output).toContain('Trying to reach gemini-2.5-flash (Attempt 2/5)');
+    expect(output).toContain('Trying to reach m31a-2.5-flash (Attempt 2/5)');
     expect(output).not.toContain('Tip: Use /clear to reset history');
     unmount();
   });

@@ -39,7 +39,7 @@ describe('ExtensionManager agents loading', () => {
     vi.stubEnv('ANTIGRAVITY_CLI_ALIAS', '');
     vi.spyOn(debugLogger, 'warn').mockImplementation(() => {});
 
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gemini-test-agents-'));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'm31a-test-agents-'));
     mockHomedir.mockReturnValue(tempDir);
     vi.stubEnv('M31A_HOME', tempDir);
 

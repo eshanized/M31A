@@ -445,7 +445,7 @@ describe('Windows PowerShell CLI UI non-blocking parsing (#30249)', () => {
 
       const { unmount } = await render(<Harness />);
 
-      // Case A: Non-gemini command (`! Get-ChildItem`) -> 0 spawns, executes directly
+      // Case A: Non-m31a command (`! Get-ChildItem`) -> 0 spawns, executes directly
       await act(async () => {
         lifecycleApi.handleShellCommand(
           'Get-ChildItem',

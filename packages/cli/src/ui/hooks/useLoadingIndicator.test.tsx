@@ -227,7 +227,7 @@ describe('useLoadingIndicator', () => {
 
   it('should reflect retry status in currentLoadingPhrase when provided', async () => {
     const retryStatus = {
-      model: 'gemini-pro',
+      model: 'm31a-pro',
       attempt: 2,
       maxAttempts: 3,
       delayMs: 1000,
@@ -241,13 +241,13 @@ describe('useLoadingIndicator', () => {
     expect(result.current.currentLoadingPhrase).toContain('Trying to reach');
     expect(result.current.currentLoadingPhrase).toContain('Attempt 3/3');
     expect(result.current.statusPhrase).toBe(
-      'Trying to reach gemini-pro (Attempt 3/3)',
+      'Trying to reach m31a-pro (Attempt 3/3)',
     );
   });
 
   it('should not show retry status phrase when idle', async () => {
     const retryStatus = {
-      model: 'gemini-pro',
+      model: 'm31a-pro',
       attempt: 2,
       maxAttempts: 3,
       delayMs: 1000,
@@ -264,7 +264,7 @@ describe('useLoadingIndicator', () => {
 
   it('should hide low-verbosity retry status for early retry attempts', async () => {
     const retryStatus = {
-      model: 'gemini-pro',
+      model: 'm31a-pro',
       attempt: 1,
       maxAttempts: 5,
       delayMs: 1000,
@@ -285,7 +285,7 @@ describe('useLoadingIndicator', () => {
 
   it('should show a generic retry phrase in low error verbosity mode for later retries', async () => {
     const retryStatus = {
-      model: 'gemini-pro',
+      model: 'm31a-pro',
       attempt: 2,
       maxAttempts: 5,
       delayMs: 1000,
@@ -306,7 +306,7 @@ describe('useLoadingIndicator', () => {
 
   it('should immediately surface retry progress in low error verbosity mode for network failures', async () => {
     const retryStatus: RetryAttemptPayload = {
-      model: 'gemini-pro',
+      model: 'm31a-pro',
       attempt: 1,
       maxAttempts: 3,
       delayMs: 5000,
@@ -322,10 +322,10 @@ describe('useLoadingIndicator', () => {
     );
 
     expect(result.current.statusPhrase).toBe(
-      'Trying to reach gemini-pro (Attempt 2/3)',
+      'Trying to reach m31a-pro (Attempt 2/3)',
     );
     expect(result.current.currentLoadingPhrase).toBe(
-      'Trying to reach gemini-pro (Attempt 2/3)',
+      'Trying to reach m31a-pro (Attempt 2/3)',
     );
   });
 
@@ -333,7 +333,7 @@ describe('useLoadingIndicator', () => {
     it('returns true for network and timeout errors without HTTP status', () => {
       expect(
         isNetworkRetry({
-          model: 'gemini-pro',
+          model: 'm31a-pro',
           attempt: 1,
           maxAttempts: 3,
           delayMs: 5000,
@@ -342,7 +342,7 @@ describe('useLoadingIndicator', () => {
       ).toBe(true);
       expect(
         isNetworkRetry({
-          model: 'gemini-pro',
+          model: 'm31a-pro',
           attempt: 1,
           maxAttempts: 3,
           delayMs: 5000,
@@ -351,7 +351,7 @@ describe('useLoadingIndicator', () => {
       ).toBe(true);
       expect(
         isNetworkRetry({
-          model: 'gemini-pro',
+          model: 'm31a-pro',
           attempt: 1,
           maxAttempts: 3,
           delayMs: 5000,
@@ -363,7 +363,7 @@ describe('useLoadingIndicator', () => {
     it('returns false when HTTP status is present or error is non-network', () => {
       expect(
         isNetworkRetry({
-          model: 'gemini-pro',
+          model: 'm31a-pro',
           attempt: 1,
           maxAttempts: 3,
           delayMs: 5000,
@@ -373,7 +373,7 @@ describe('useLoadingIndicator', () => {
       ).toBe(false);
       expect(
         isNetworkRetry({
-          model: 'gemini-pro',
+          model: 'm31a-pro',
           attempt: 1,
           maxAttempts: 3,
           delayMs: 5000,

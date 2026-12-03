@@ -405,7 +405,7 @@ describe('models list command', () => {
 
     it('should fall back to default catalog without calling refreshAuth when validateAuthMethod returns an error', async () => {
       mockValidateAuthMethod.mockResolvedValueOnce(
-        'When using Vertex AI, you must specify GOOGLE_CLOUD_PROJECT and GOOGLE_CLOUD_LOCATION',
+        'When using NVIDIA NIM, you must specify NVIDIA_API_KEY',
       );
       const mockRefreshAuth = vi.fn().mockResolvedValue(undefined);
       mockLoadCliConfig.mockResolvedValueOnce({
@@ -464,9 +464,6 @@ describe('models list command', () => {
 
     it('should throw when enforcedType is set and no authentication is configured', async () => {
       vi.stubEnv('NVIDIA_API_KEY', '');
-      vi.stubEnv('NVIDIA_API_KEY', '');
-      vi.stubEnv('GOOGLE_GENAI_USE_VERTEXAI', '');
-      vi.stubEnv('GOOGLE_GENAI_USE_GCA', '');
       vi.stubEnv('NVIDIA_NIM_BASE_URL', '');
       vi.stubEnv('CLOUD_SHELL', '');
       vi.stubEnv('M31A_USE_COMPUTE_ADC', '');

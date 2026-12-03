@@ -216,7 +216,7 @@ describe('modelCommand', () => {
         ...mockContext.services.settings.merged.modelConfigs,
         customAliases: {
           'my-custom-alias': {
-            modelConfig: { model: 'gemini-2.5-flash' },
+            modelConfig: { model: 'm31a-2.5-flash' },
           },
         },
       };

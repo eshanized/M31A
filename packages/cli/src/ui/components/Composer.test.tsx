@@ -216,7 +216,7 @@ const createMockUIActions = (): UIActions =>
 
 const createMockConfig = (overrides = {}): Config =>
   ({
-    getModel: vi.fn(() => 'gemini-1.5-pro'),
+    getModel: vi.fn(() => 'm31a-1.5-pro'),
     getTargetDir: vi.fn(() => '/test/dir'),
     getDebugMode: vi.fn(() => false),
     getAccessibility: vi.fn(() => ({})),
@@ -236,7 +236,6 @@ const createMockConfig = (overrides = {}): Config =>
     ...overrides,
   }) as unknown as Config;
 
-import { QuotaContext, type QuotaState } from '../contexts/QuotaContext.js';
 import { InputContext, type InputState } from '../contexts/InputContext.js';
 
 const renderComposer = async (
@@ -245,7 +244,6 @@ const renderComposer = async (
   config = createMockConfig(),
   uiActions = createMockUIActions(),
   inputStateOverrides: Partial<InputState> = {},
-  quotaStateOverrides: Partial<QuotaState> = {},
 ) => {
   const inputState = {
     buffer: { text: '' } as unknown as TextBuffer,
@@ -259,24 +257,16 @@ const renderComposer = async (
     ...inputStateOverrides,
   };
 
-  const quotaState: QuotaState = {
-    userTier: undefined,
-    stats: undefined,
-    ...quotaStateOverrides,
-  };
-
   const result = await render(
     <ConfigContext.Provider value={config as unknown as Config}>
       <SettingsContext.Provider value={settings as unknown as LoadedSettings}>
-        <QuotaContext.Provider value={quotaState}>
-          <InputContext.Provider value={inputState}>
-            <UIStateContext.Provider value={uiState}>
-              <UIActionsContext.Provider value={uiActions}>
-                <Composer isFocused={true} />
-              </UIActionsContext.Provider>
-            </UIStateContext.Provider>
-          </InputContext.Provider>
-        </QuotaContext.Provider>
+        <InputContext.Provider value={inputState}>
+          <UIStateContext.Provider value={uiState}>
+            <UIActionsContext.Provider value={uiActions}>
+              <Composer isFocused={true} />
+            </UIActionsContext.Provider>
+          </UIStateContext.Provider>
+        </InputContext.Provider>
       </SettingsContext.Provider>
     </ConfigContext.Provider>,
   );
@@ -775,7 +765,7 @@ describe('Composer', () => {
     });
 
     it('shows context usage bleed-through when over 60%', async () => {
-      const model = 'gemini-2.5-pro';
+      const model = 'm31a-2.5-pro';
       const uiState = createMockUIState({
         cleanUiDetailsVisible: false,
         currentModel: model,

@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`MainContent tool group border SVG snapshots > should render SVG snapshot for a pending search dialog (google_web_search) 1`] = `
+exports[`MainContent tool group border SVG snapshots > should render SVG snapshot for a pending search dialog (web_search) 1`] = `
 "
 ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃ ▟██▖▗██▙ ▗▀▀▀▜▖ ▗█▙  ▗▟█▀█▙                                                                     ┃
@@ -19,7 +19,7 @@ Tips for getting started:
 4. Be specific for the best results
 
 ╭──────────────────────────────────────────────────────────────────────────────────────────────╮
-│ ⊶  google_web_search                                                                         │
+│ ⊶  web_search                                                                                │
 │                                                                                              │
 │ Searching...                                                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────╯"
@@ -69,7 +69,7 @@ Tips for getting started:
 4. Be specific for the best results
 
 ╭──────────────────────────────────────────────────────────────────────────────────────────────╮
-│ ⊶  google_web_search                                                                         │
+│ ⊶  web_search                                                                                │
 │                                                                                              │
 │ Searching...                                                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────╯"

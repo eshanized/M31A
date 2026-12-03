@@ -6,7 +6,7 @@ exports[`<ModelStatsDisplay /> > should display a single model correctly 1`] = `
 │  Model Stats For Nerds                                                                           │
 │                                                                                                  │
 │                                                                                                  │
-│  Metric                      gemini-2.5-pro                                                      │
+│  Metric                      m31a-2.5-pro                                                        │
 │  ──────────────────────────────────────────────────────────────────────────────────────────────  │
 │  API                                                                                             │
 │  Requests                    1                                                                   │
@@ -29,7 +29,7 @@ exports[`<ModelStatsDisplay /> > should display conditional rows if at least one
 │  Model Stats For Nerds                                                                           │
 │                                                                                                  │
 │                                                                                                  │
-│  Metric                      gemini-2.5-pro                   gemini-2.5-flash                   │
+│  Metric                      m31a-2.5-pro                     m31a-2.5-flash                     │
 │  ──────────────────────────────────────────────────────────────────────────────────────────────  │
 │  API                                                                                             │
 │  Requests                    1                                1                                  │
@@ -52,7 +52,7 @@ exports[`<ModelStatsDisplay /> > should display role breakdown correctly 1`] = `
 │  Model Stats For Nerds                                                                           │
 │                                                                                                  │
 │                                                                                                  │
-│  Metric                      gemini-2.5-pro                                                      │
+│  Metric                      m31a-2.5-pro                                                        │
 │  ──────────────────────────────────────────────────────────────────────────────────────────────  │
 │  API                                                                                             │
 │  Requests                    2                                                                   │
@@ -79,7 +79,7 @@ exports[`<ModelStatsDisplay /> > should display stats for multiple models correc
 │  Model Stats For Nerds                                                                           │
 │                                                                                                  │
 │                                                                                                  │
-│  Metric                      gemini-2.5-pro                   gemini-2.5-flash                   │
+│  Metric                      m31a-2.5-pro                     m31a-2.5-flash                     │
 │  ──────────────────────────────────────────────────────────────────────────────────────────────  │
 │  API                                                                                             │
 │  Requests                    10                               20                                 │
@@ -102,7 +102,7 @@ exports[`<ModelStatsDisplay /> > should filter out invalid role names 1`] = `
 │  Model Stats For Nerds                                                                           │
 │                                                                                                  │
 │                                                                                                  │
-│  Metric                      gemini-2.5-pro                                                      │
+│  Metric                      m31a-2.5-pro                                                        │
 │  ──────────────────────────────────────────────────────────────────────────────────────────────  │
 │  API                                                                                             │
 │  Requests                    1                                                                   │
@@ -122,7 +122,7 @@ exports[`<ModelStatsDisplay /> > should handle large values without wrapping or 
 │  Model Stats For Nerds                                                                           │
 │                                                                                                  │
 │                                                                                                  │
-│  Metric                      gemini-2.5-pro                                                      │
+│  Metric                      m31a-2.5-pro                                                        │
 │  ──────────────────────────────────────────────────────────────────────────────────────────────  │
 │  API                                                                                             │
 │  Requests                    999,999,999                                                         │
@@ -145,7 +145,7 @@ exports[`<ModelStatsDisplay /> > should handle long role name layout 1`] = `
 │  Model Stats For Nerds                                                                           │
 │                                                                                                  │
 │                                                                                                  │
-│  Metric                      gemini-2.5-pro                                                      │
+│  Metric                      m31a-2.5-pro                                                        │
 │  ──────────────────────────────────────────────────────────────────────────────────────────────  │
 │  API                                                                                             │
 │  Requests                    1                                                                   │
@@ -165,13 +165,13 @@ exports[`<ModelStatsDisplay /> > should handle long role name layout 1`] = `
 "
 `;
 
-exports[`<ModelStatsDisplay /> > should handle models with long names (gemini-3-*-preview) without layout breaking 1`] = `
+exports[`<ModelStatsDisplay /> > should handle models with long names (m31a-3-*-preview) without layout breaking 1`] = `
 "╭──────────────────────────────────────────────────────────────────────────────╮
 │                                                                              │
 │  Model Stats For Nerds                                                       │
 │                                                                              │
 │                                                                              │
-│  Metric                      gemini-3-pro-preview   nvidia/nemotron-3-ultr   │
+│  Metric                      m31a-3-pro-preview     nvidia/nemotron-3-ultr   │
 │                                                     a-550b-a55b              │
 │  ──────────────────────────────────────────────────────────────────────────  │
 │  API                                                                         │
@@ -195,7 +195,7 @@ exports[`<ModelStatsDisplay /> > should not display conditional rows if no model
 │  Model Stats For Nerds                                                                           │
 │                                                                                                  │
 │                                                                                                  │
-│  Metric                      gemini-2.5-pro                                                      │
+│  Metric                      m31a-2.5-pro                                                        │
 │  ──────────────────────────────────────────────────────────────────────────────────────────────  │
 │  API                                                                                             │
 │  Requests                    1                                                                   │

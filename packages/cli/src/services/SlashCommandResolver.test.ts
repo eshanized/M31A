@@ -172,44 +172,44 @@ describe('SlashCommandResolver', () => {
       const builtin = createMockCommand('chat', CommandKind.BUILT_IN);
       const skill = {
         ...createMockCommand('chat', CommandKind.SKILL),
-        extensionName: 'google-workspace',
+        extensionName: 'workspace',
       };
 
       const { finalCommands } = SlashCommandResolver.resolve([builtin, skill]);
 
       const names = finalCommands.map((c) => c.name);
       expect(names).toContain('chat');
-      expect(names).toContain('google-workspace:chat');
+      expect(names).toContain('workspace:chat');
     });
 
     it('should ALWAYS prefix extension skills even if no conflict exists', () => {
       const skill = {
         ...createMockCommand('chat', CommandKind.SKILL),
-        extensionName: 'google-workspace',
+        extensionName: 'workspace',
       };
 
       const { finalCommands } = SlashCommandResolver.resolve([skill]);
 
       const names = finalCommands.map((c) => c.name);
-      expect(names).toContain('google-workspace:chat');
+      expect(names).toContain('workspace:chat');
       expect(names).not.toContain('chat');
     });
 
     it('should use numeric suffixes if prefixed skill names collide', () => {
       const skill1 = {
         ...createMockCommand('chat', CommandKind.SKILL),
-        extensionName: 'google-workspace',
+        extensionName: 'workspace',
       };
       const skill2 = {
         ...createMockCommand('chat', CommandKind.SKILL),
-        extensionName: 'google-workspace',
+        extensionName: 'workspace',
       };
 
       const { finalCommands } = SlashCommandResolver.resolve([skill1, skill2]);
 
       const names = finalCommands.map((c) => c.name);
-      expect(names).toContain('google-workspace:chat');
-      expect(names).toContain('google-workspace:chat1');
+      expect(names).toContain('workspace:chat');
+      expect(names).toContain('workspace:chat1');
     });
 
     it('should NOT prefix skills with "skill" when extension name is missing', () => {

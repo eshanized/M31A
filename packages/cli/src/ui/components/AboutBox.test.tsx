@@ -12,7 +12,7 @@ describe('AboutBox', () => {
     cliVersion: '1.0.0',
     osVersion: 'macOS',
     sandboxEnv: 'default',
-    modelVersion: 'gemini-pro',
+    modelVersion: 'm31a-pro',
     selectedAuthType: 'nvidia-nim',
     ideClient: '',
   };
@@ -25,26 +25,26 @@ describe('AboutBox', () => {
     expect(output).toContain('About M31A');
     expect(output).toContain('1.0.0');
     expect(output).toContain('mock-commit-hash');
-    expect(output).toContain('gemini-pro');
+    expect(output).toContain('m31a-pro');
     expect(output).toContain('default');
     expect(output).toContain('macOS');
     expect(output).toContain('nvidia-nim');
     unmount();
   });
 
-  it.each([
-    ['ideClient', 'vscode', 'IDE Client'],
-    ['tier', 'Enterprise', 'Tier'],
-  ])('renders optional prop %s', async (prop, value, label) => {
-    const props = { ...defaultProps, [prop]: value };
-    const { lastFrame, unmount } = await renderWithProviders(
-      <AboutBox {...props} />,
-    );
-    const output = lastFrame();
-    expect(output).toContain(label);
-    expect(output).toContain(value);
-    unmount();
-  });
+  it.each([['ideClient', 'vscode', 'IDE Client']])(
+    'renders optional prop %s',
+    async (prop, value, label) => {
+      const props = { ...defaultProps, [prop]: value };
+      const { lastFrame, unmount } = await renderWithProviders(
+        <AboutBox {...props} />,
+      );
+      const output = lastFrame();
+      expect(output).toContain(label);
+      expect(output).toContain(value);
+      unmount();
+    },
+  );
 
   it('renders Provider and Endpoint correctly', async () => {
     const props = { ...defaultProps, selectedAuthType: 'api-key' };

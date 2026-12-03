@@ -183,7 +183,7 @@ describe('BuiltinCommandLoader', () => {
     expect(upgradeCmd).toBeUndefined();
   });
 
-  it('should exclude upgrade command when authType is NOT login_with_google', async () => {
+  it('should exclude upgrade command when authType is other', async () => {
     (mockConfig.getContentGeneratorConfig as Mock).mockReturnValue({
       authType: 'other',
     });

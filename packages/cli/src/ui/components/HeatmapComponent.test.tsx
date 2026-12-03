@@ -22,7 +22,7 @@ function makeSummary(
     cachedTokens: 100,
     turns: 2,
     sessions: 1,
-    modelBreakdown: { 'gemini-2.5-pro': 1000 },
+    modelBreakdown: { 'm31a-2.5-pro': 1000 },
     ...overrides,
   };
 }
@@ -157,8 +157,8 @@ describe('<HeatmapComponent />', () => {
           sessions: 2,
           turns: 5,
           modelBreakdown: {
-            'gemini-2.5-flash': 3500,
-            'gemini-2.5-pro': 9000,
+            'm31a-2.5-flash': 3500,
+            'm31a-2.5-pro': 9000,
           },
         }),
       },
@@ -185,8 +185,8 @@ describe('<HeatmapComponent />', () => {
       'Token Split: 8,000 input · 4,500 output · 2,000 cached',
     );
     expect(frame).toContain('Activity: 2 sessions · 5 turns');
-    expect(frame).toContain('gemini-2.5-pro: 9,000 tokens');
-    expect(frame).toContain('gemini-2.5-flash: 3,500 tokens');
+    expect(frame).toContain('m31a-2.5-pro: 9,000 tokens');
+    expect(frame).toContain('m31a-2.5-flash: 3,500 tokens');
 
     await expect(renderResult).toMatchSvgSnapshot();
     renderResult.unmount();

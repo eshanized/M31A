@@ -51,7 +51,7 @@ describe('rewindFileOps', () => {
       const conversation = {
         messages: [
           userMsg,
-          { type: 'gemini', text: 'Hello' } as unknown as MessageRecord,
+          { type: 'm31a', text: 'Hello' } as unknown as MessageRecord,
         ],
       };
       const result = calculateTurnStats(
@@ -92,7 +92,7 @@ describe('rewindFileOps', () => {
         messages: [
           userMsg,
           {
-            type: 'gemini',
+            type: 'm31a',
             toolCalls: [
               {
                 name: 'replace',
@@ -157,7 +157,7 @@ describe('rewindFileOps', () => {
         }) as unknown as MessageRecord;
       const editRound = (file: string) =>
         ({
-          type: 'gemini',
+          type: 'm31a',
           toolCalls: [{ name: 'replace', args: {}, resultDisplay: file }],
         }) as unknown as MessageRecord;
       const nextUserMsg = {
@@ -243,7 +243,7 @@ describe('rewindFileOps', () => {
     it('returns false for non-user messages', () => {
       expect(
         isToolResponseMessage({
-          type: 'gemini',
+          type: 'm31a',
           content: [functionResponsePart],
         } as unknown as MessageRecord),
       ).toBe(false);
@@ -301,7 +301,7 @@ describe('rewindFileOps', () => {
         messages: [
           userMsg,
           {
-            type: 'gemini',
+            type: 'm31a',
             toolCalls: [
               {
                 resultDisplay: 'd1',
@@ -312,7 +312,7 @@ describe('rewindFileOps', () => {
             type: 'user',
           } as unknown as MessageRecord,
           {
-            type: 'gemini',
+            type: 'm31a',
             toolCalls: [
               {
                 resultDisplay: 'd2',
@@ -376,7 +376,7 @@ describe('rewindFileOps', () => {
         messages: [
           userMsg,
           {
-            type: 'gemini',
+            type: 'm31a',
             toolCalls: [{ resultDisplay: 'diff' } as unknown as ToolCallRecord],
           } as unknown as MessageRecord,
         ],
@@ -424,7 +424,7 @@ describe('rewindFileOps', () => {
         messages: [
           userMsg,
           {
-            type: 'gemini',
+            type: 'm31a',
             toolCalls: [{ resultDisplay: 'diff' } as unknown as ToolCallRecord],
           } as unknown as MessageRecord,
         ],
@@ -469,7 +469,7 @@ describe('rewindFileOps', () => {
         messages: [
           userMsg,
           {
-            type: 'gemini',
+            type: 'm31a',
             toolCalls: [{ resultDisplay: 'diff' } as unknown as ToolCallRecord],
           } as unknown as MessageRecord,
         ],
@@ -519,7 +519,7 @@ describe('rewindFileOps', () => {
         messages: [
           userMsg,
           {
-            type: 'gemini',
+            type: 'm31a',
             toolCalls: [{ resultDisplay: 'diff' } as unknown as ToolCallRecord],
           } as unknown as MessageRecord,
         ],
@@ -569,7 +569,7 @@ describe('rewindFileOps', () => {
         messages: [
           userMsg,
           {
-            type: 'gemini',
+            type: 'm31a',
             toolCalls: [{ resultDisplay: 'diff' } as unknown as ToolCallRecord],
           } as unknown as MessageRecord,
         ],

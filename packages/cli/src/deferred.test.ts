@@ -57,7 +57,7 @@ describe('deferred', () => {
       const mockHandler = vi.fn();
       setDeferredCommand({
         handler: mockHandler,
-        argv: { _: [], $0: 'gemini' } as ArgumentsCamelCase,
+        argv: { _: [], $0: 'm31a' } as ArgumentsCamelCase,
         commandName: 'mcp',
       });
 
@@ -159,7 +159,7 @@ describe('deferred', () => {
       expect(deferredModule.command).toBe(commandModule.command);
 
       // Execute the wrapper handler
-      const argv = { _: [], $0: 'gemini' } as ArgumentsCamelCase;
+      const argv = { _: [], $0: 'm31a' } as ArgumentsCamelCase;
       await deferredModule.handler(argv);
 
       // Should check that it set the deferred command, but didn't run original handler yet

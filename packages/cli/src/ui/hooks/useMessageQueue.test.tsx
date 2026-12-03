@@ -458,7 +458,7 @@ describe('useMessageQueue', () => {
       });
 
       act(() => {
-        result.current.addMessage('config set default-model gemini-2.5-pro');
+        result.current.addMessage('config set default-model m31a-2.5-pro');
       });
 
       // User toggles ! Shell Mode while turn finishes
@@ -469,7 +469,7 @@ describe('useMessageQueue', () => {
 
       expect(mockSubmitQuery).not.toHaveBeenCalled();
       expect(result.current.messageQueue).toEqual([
-        'config set default-model gemini-2.5-pro',
+        'config set default-model m31a-2.5-pro',
       ]);
 
       // Once user exits Shell Mode, queued LLM prompt is dispatched normally
@@ -480,7 +480,7 @@ describe('useMessageQueue', () => {
 
       await waitFor(() => {
         expect(mockSubmitQuery).toHaveBeenCalledWith(
-          'config set default-model gemini-2.5-pro',
+          'config set default-model m31a-2.5-pro',
         );
         expect(result.current.messageQueue).toEqual([]);
       });

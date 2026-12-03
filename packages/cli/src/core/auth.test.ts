@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { performInitialAuth } from './auth.js';
-import { type Config, ValidationRequiredError, AuthType } from '@m31a/core';
+import { type Config, AuthType } from '@m31a/core';
 
 vi.mock('@m31a/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@m31a/core')>();
@@ -45,20 +45,6 @@ describe('auth', () => {
     expect(result).toEqual({
       authError: 'Failed to sign in. Message: Authentication failed',
     });
-    expect(mockConfig.refreshAuth).toHaveBeenCalledWith(
-      AuthType.USE_NVIDIA_NIM,
-    );
-  });
-
-  it('should return null if refreshAuth throws ValidationRequiredError', async () => {
-    vi.mocked(mockConfig.refreshAuth).mockRejectedValue(
-      new ValidationRequiredError('Validation required'),
-    );
-    const result = await performInitialAuth(
-      mockConfig,
-      AuthType.USE_NVIDIA_NIM,
-    );
-    expect(result).toEqual({ authError: null });
     expect(mockConfig.refreshAuth).toHaveBeenCalledWith(
       AuthType.USE_NVIDIA_NIM,
     );

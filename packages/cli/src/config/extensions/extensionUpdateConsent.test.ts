@@ -291,7 +291,7 @@ describe('extension update consent', () => {
   }
 
   /**
-   * Runs the same entry point as `gemini extensions update` and the
+   * Runs the same entry point as `m31a extensions update` and the
    * auto-update hook, and reports whether the update was applied.
    */
   async function settleUpdate(extension: M31AExtension): Promise<string> {

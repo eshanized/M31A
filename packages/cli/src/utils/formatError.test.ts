@@ -19,12 +19,12 @@ describe('formatCliError', () => {
     expect(quotaFormatted).not.toContain('[object Object]');
 
     const licenseMessage =
-      "Permission 'cloudaicompanion.licenses.selfAssign' denied on resource '//cloudresourcemanager.googleapis.com/projects/test-invalid-project' (or it may not exist). Remediate access with this Troubleshooter URL or share it with your administrator - https://console.cloud.google.com/iam-admin/troubleshooter/summary;errorId=abc";
+      "Permission 'service.licenses.selfAssign' denied on resource '//api.example.com/projects/test-invalid-project' (or it may not exist). Remediate access with this Troubleshooter URL or share it with your administrator - https://console.example.com/iam-admin/troubleshooter/summary;errorId=abc";
     const gaxiosError = Object.assign(
       new Error('Request failed with status code 403'),
       {
         config: {
-          url: 'https://cloudcode-pa.googleapis.com/v1internal:loadCodeAssist',
+          url: 'https://api.example.com/v1/loadAssist',
           headers: { Authorization: 'Bearer secret-token' },
           errorRedactor: () => ({}),
           retryConfig: { retry: 3, currentRetryAttempt: 0 },
@@ -59,7 +59,7 @@ describe('formatCliError', () => {
       new Error('Request failed with status code 403'),
       {
         config: {
-          url: 'https://internal.googleapis.com/v1/projects/secret',
+          url: 'https://internal.example.com/v1/projects/secret',
           headers: { Authorization: 'Bearer secret-token' },
         },
         response: {
@@ -80,7 +80,7 @@ describe('formatCliError', () => {
       'Error: Permission denied on resource project demo. (Status: 403)',
     );
     expect(formatted).not.toContain('secret-token');
-    expect(formatted).not.toContain('internal.googleapis.com');
+    expect(formatted).not.toContain('internal.example.com');
   });
 
   it('formats standard Error instances cleanly without redundant status suffix', () => {
@@ -159,7 +159,7 @@ describe('formatCliError', () => {
               status: 'PERMISSION_DENIED',
               details: [
                 {
-                  '@type': 'type.googleapis.com/google.rpc.ErrorInfo',
+                  '@type': 'ErrorInfo',
                   reason: 'IAM_PERMISSION_DENIED',
                 },
               ],

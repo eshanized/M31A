@@ -148,16 +148,13 @@ describe('macOS Seatbelt M31A configuration isolation', () => {
         '(literal (string-append (param "HOME_DIR") "/.m31a/oauth_creds.json"))',
       );
       expect(rules).toContain(
-        '(literal (string-append (param "HOME_DIR") "/.m31a/gemini-credentials.json"))',
+        '(literal (string-append (param "HOME_DIR") "/.m31a/m31a-credentials.json"))',
       );
       expect(rules).toContain(
         '(literal (string-append (param "HOME_DIR") "/.m31a/mcp-oauth-tokens.json"))',
       );
       expect(rules).toContain(
         '(literal (string-append (param "HOME_DIR") "/.m31a/a2a-oauth-tokens.json"))',
-      );
-      expect(rules).toContain(
-        '(literal (string-append (param "HOME_DIR") "/.m31a/google_accounts.json"))',
       );
       expect(rules).toContain(
         '(literal (string-append (param "HOME_DIR") "/.m31a/trusted_hooks.json"))',
@@ -168,7 +165,6 @@ describe('macOS Seatbelt M31A configuration isolation', () => {
       expect(rules).toContain(
         '(literal (string-append (param "HOME_DIR") "/.m31a/policy_integrity.json"))',
       );
-      expect(rules).toContain('(regex #"/google_accounts\\.json$")');
       expect(rules).toContain('(regex #"/trusted_hooks\\.json$")');
       expect(rules).toContain('(regex #"/trustedFolders\\.json$")');
       expect(rules).toContain('(regex #"/policy_integrity\\.json$")');
@@ -256,9 +252,6 @@ describe('BUILTIN_SEATBELT_PROFILE_CONTENTS consistency', () => {
         );
         expect(embeddedContent).toContain(
           '(literal (string-append (param "HOME_DIR") "/.m31a/oauth_creds.json"))',
-        );
-        expect(embeddedContent).toContain(
-          '(literal (string-append (param "HOME_DIR") "/.m31a/google_accounts.json"))',
         );
         expect(embeddedContent).toContain(
           '(literal (string-append (param "HOME_DIR") "/.m31a/trusted_hooks.json"))',

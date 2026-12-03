@@ -892,7 +892,7 @@ describe('InputPrompt', () => {
     it('should handle Ctrl+V when clipboard has an image', async () => {
       vi.mocked(clipboardUtils.clipboardHasImage).mockResolvedValue(true);
       vi.mocked(clipboardUtils.saveClipboardImage).mockResolvedValue(
-        '/test/.geminipboard/clipboard-123.png',
+        '/test/.m31apboard/clipboard-123.png',
       );
 
       const { stdin, unmount } = await renderWithProviders(
@@ -953,7 +953,7 @@ describe('InputPrompt', () => {
     });
 
     it('should insert image path at cursor position with proper spacing', async () => {
-      const imagePath = path.join('test', '.geminipboard', 'clipboard-456.png');
+      const imagePath = path.join('test', '.m31apboard', 'clipboard-456.png');
       vi.mocked(clipboardUtils.clipboardHasImage).mockResolvedValue(true);
       vi.mocked(clipboardUtils.saveClipboardImage).mockResolvedValue(imagePath);
 

@@ -862,7 +862,7 @@ describe('useTextBuffer', () => {
       );
       const state = getBufferState(result);
       // Including multiple spaces at the end of the lines like this is
-      // consistent with Google docs behavior and makes it intuitive to edit
+      // consistent with standard editor behavior and makes it intuitive to edit
       // the spaces as needed.
       expect(state.allVisualLines).toEqual([
         'The  quick ',
@@ -881,7 +881,7 @@ describe('useTextBuffer', () => {
       );
       const state = getBufferState(result);
       // Including multiple spaces at the end of the lines like this is
-      // consistent with Google docs behavior and makes it intuitive to edit
+      // consistent with standard editor behavior and makes it intuitive to edit
       // the spaces as needed.
       expect(state.allVisualLines).toEqual(['123456789012345', 'ABCDEFG']);
     });

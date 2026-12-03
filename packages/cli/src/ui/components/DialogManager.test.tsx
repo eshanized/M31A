@@ -3,7 +3,6 @@ import { DialogManager } from './DialogManager.js';
 import { describe, it, expect, vi } from 'vitest';
 import { Text } from 'ink';
 import { type UIState } from '../contexts/UIStateContext.js';
-import { type QuotaState } from '../contexts/QuotaContext.js';
 import { type RestartReason } from '../hooks/useIdeTrustListener.js';
 import { type IdeInfo } from '@m31a/core';
 
@@ -90,7 +89,7 @@ describe('DialogManager', () => {
     unmount();
   });
 
-  const testCases: Array<[Partial<UIState>, string, Partial<QuotaState>?]> = [
+  const testCases: Array<[Partial<UIState>, string]> = [
     [
       {
         showIdeRestartPrompt: true,
@@ -152,11 +151,7 @@ describe('DialogManager', () => {
 
   it.each(testCases)(
     'renders %s when state is %o',
-    async (
-      uiStateOverride: Partial<UIState>,
-      expectedComponent: string,
-      quotaStateOverride?: Partial<QuotaState>,
-    ) => {
+    async (uiStateOverride: Partial<UIState>, expectedComponent: string) => {
       const { lastFrame, unmount } = await renderWithProviders(
         <DialogManager {...defaultProps} />,
         {
@@ -164,7 +159,6 @@ describe('DialogManager', () => {
             ...baseUiState,
             ...uiStateOverride,
           } as Partial<UIState> as UIState,
-          quotaState: quotaStateOverride,
         },
       );
       expect(lastFrame()).toContain(expectedComponent);

@@ -68,8 +68,8 @@ describe('AcpSessionManager', () => {
       getFileSystemService: vi.fn(),
       setFileSystemService: vi.fn(),
       getContentGeneratorConfig: vi.fn(),
-      getActiveModel: vi.fn().mockReturnValue('gemini-pro'),
-      getModel: vi.fn().mockReturnValue('gemini-pro'),
+      getActiveModel: vi.fn().mockReturnValue('m31a-pro'),
+      getModel: vi.fn().mockReturnValue('m31a-pro'),
       getM31aClient: vi.fn().mockReturnValue({
         startChat: vi.fn().mockResolvedValue({}),
         resumeChat: vi.fn().mockResolvedValue(undefined),
@@ -108,7 +108,7 @@ describe('AcpSessionManager', () => {
     } as unknown as Mocked<Config>;
     mockSettings = {
       merged: {
-        security: { auth: { selectedType: 'login_with_google' } },
+        security: { auth: { selectedType: 'nvidia-nim' } },
         mcpServers: {},
       },
       setValue: vi.fn(),
@@ -438,7 +438,7 @@ describe('AcpSessionManager', () => {
       kind: 'main',
       messages: [
         { id: 'msg-1', type: 'user', content: 'hello' },
-        { id: 'msg-2', type: 'gemini', content: 'world' },
+        { id: 'msg-2', type: 'm31a', content: 'world' },
       ],
     };
     await fs.writeFile(
@@ -489,7 +489,7 @@ describe('AcpSessionManager', () => {
       kind: 'main',
       messages: [
         { id: 'msg-1', type: 'user', content: 'hello' },
-        { id: 'msg-2', type: 'gemini', content: 'world' },
+        { id: 'msg-2', type: 'm31a', content: 'world' },
       ],
     };
     await fs.writeFile(
@@ -714,7 +714,7 @@ describe('AcpSessionManager', () => {
   });
 
   it('should dispose session and remove from manager when loadSession fails after session instantiation', async () => {
-    const testDir = await fs.mkdtemp(path.join(os.tmpdir(), 'gemini-test-'));
+    const testDir = await fs.mkdtemp(path.join(os.tmpdir(), 'm31a-test-'));
     const sessionId = '11111111-2222-3333-4444-555555555555';
     const storage = new Storage(testDir);
     await storage.initialize();

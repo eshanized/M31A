@@ -18,7 +18,6 @@ describe('<UserIdentity />', () => {
       authType: AuthType.USE_NVIDIA_NIM,
       model: 'nvidia/nemotron-3-ultra-550b-a55b',
     } as unknown as ContentGeneratorConfig);
-    vi.spyOn(mockConfig, 'getUserTierName').mockReturnValue(undefined);
 
     const { lastFrame, unmount } = await renderWithProviders(
       <UserIdentity config={mockConfig} />,
@@ -36,7 +35,6 @@ describe('<UserIdentity />', () => {
       authType: AuthType.USE_NVIDIA_NIM,
       model: 'nvidia/nemotron-3-ultra-550b-a55b',
     } as unknown as ContentGeneratorConfig);
-    vi.spyOn(mockConfig, 'getUserTierName').mockReturnValue(undefined);
 
     const { lastFrameRaw, unmount } = await renderWithProviders(
       <UserIdentity config={mockConfig} />,
@@ -44,25 +42,6 @@ describe('<UserIdentity />', () => {
 
     const output = lastFrameRaw();
     expect(output).toContain('NVIDIA NIM');
-    unmount();
-  });
-
-  it('should render plan name when tier is provided', async () => {
-    const mockConfig = makeFakeConfig();
-    vi.spyOn(mockConfig, 'getContentGeneratorConfig').mockReturnValue({
-      authType: AuthType.USE_NVIDIA_NIM,
-      model: 'nvidia/nemotron-3-ultra-550b-a55b',
-    } as unknown as ContentGeneratorConfig);
-    vi.spyOn(mockConfig, 'getUserTierName').mockReturnValue('Premium Plan');
-
-    const { lastFrame, unmount } = await renderWithProviders(
-      <UserIdentity config={mockConfig} />,
-    );
-
-    const output = lastFrame();
-    expect(output).toContain('Provider: NVIDIA NIM');
-    expect(output).toContain('Plan: Premium Plan');
-    expect(output).not.toContain('/upgrade');
     unmount();
   });
 
@@ -86,7 +65,6 @@ describe('<UserIdentity />', () => {
       authType: 'custom-endpoint',
       model: 'nvidia/nemotron-3-ultra-550b-a55b',
     } as unknown as ContentGeneratorConfig);
-    vi.spyOn(mockConfig, 'getUserTierName').mockReturnValue(undefined);
 
     const { lastFrame, unmount } = await renderWithProviders(
       <UserIdentity config={mockConfig} />,

@@ -92,7 +92,7 @@ describe('useLoadingIndicator - 429 Rate Limit and Cool-Down Countdown UX', () =
 
   it('Case 1: 429 Rate Limit in default low verbosity - surfaces on Attempt 1 with countdown', async () => {
     const rateLimitRetryStatus: RetryAttemptPayload = {
-      model: 'gemini-2.5-flash',
+      model: 'm31a-2.5-flash',
       attempt: 1,
       maxAttempts: 3,
       delayMs: 5000, // 5 seconds
@@ -145,7 +145,7 @@ describe('useLoadingIndicator - 429 Rate Limit and Cool-Down Countdown UX', () =
 
   it('Case 2: 429 Rate Limit in full verbosity - displays countdown and attempt details', async () => {
     const rateLimitRetryStatus: RetryAttemptPayload = {
-      model: 'gemini-2.5-flash',
+      model: 'm31a-2.5-flash',
       attempt: 1,
       maxAttempts: 3,
       delayMs: 4000,
@@ -172,7 +172,7 @@ describe('useLoadingIndicator - 429 Rate Limit and Cool-Down Countdown UX', () =
 
   it('Case 3: Multi-attempt progression - resets countdown cleanly on next attempt', async () => {
     const attempt1Status: RetryAttemptPayload = {
-      model: 'gemini-2.5-flash',
+      model: 'm31a-2.5-flash',
       attempt: 1,
       maxAttempts: 3,
       delayMs: 3000,
@@ -198,7 +198,7 @@ describe('useLoadingIndicator - 429 Rate Limit and Cool-Down Countdown UX', () =
 
     // Attempt 2 arrives with a larger backoff of 6s
     const attempt2Status: RetryAttemptPayload = {
-      model: 'gemini-2.5-flash',
+      model: 'm31a-2.5-flash',
       attempt: 2,
       maxAttempts: 3,
       delayMs: 6000,
@@ -224,7 +224,7 @@ describe('useLoadingIndicator - 429 Rate Limit and Cool-Down Countdown UX', () =
 
   it('Case 4: Non-rate-limit errors (e.g. 500 SERVER_ERROR) - preserves standard behavior', async () => {
     const serverErrorStatus: RetryAttemptPayload = {
-      model: 'gemini-2.5-flash',
+      model: 'm31a-2.5-flash',
       attempt: 1,
       maxAttempts: 3,
       delayMs: 5000,
@@ -256,13 +256,13 @@ describe('useLoadingIndicator - 429 Rate Limit and Cool-Down Countdown UX', () =
       'full',
     );
     expect(fullResult.current.statusPhrase).toBe(
-      'Trying to reach gemini-2.5-flash (Attempt 2/3)',
+      'Trying to reach m31a-2.5-flash (Attempt 2/3)',
     );
   });
 
   it('Case 5: Manual abort / cancellation during backoff - stops timer and clears phrases', async () => {
     const rateLimitRetryStatus: RetryAttemptPayload = {
-      model: 'gemini-2.5-flash',
+      model: 'm31a-2.5-flash',
       attempt: 1,
       maxAttempts: 3,
       delayMs: 10000,
@@ -294,7 +294,7 @@ describe('useLoadingIndicator - 429 Rate Limit and Cool-Down Countdown UX', () =
 
   it('Case 6: Pause updates toggle - pauses countdown and resumes without skipping time', async () => {
     const rateLimitRetryStatus: RetryAttemptPayload = {
-      model: 'gemini-2.5-flash',
+      model: 'm31a-2.5-flash',
       attempt: 1,
       maxAttempts: 3,
       delayMs: 8000,
@@ -337,7 +337,7 @@ describe('useLoadingIndicator - 429 Rate Limit and Cool-Down Countdown UX', () =
 
   it('Case 7: New prompt with identical retry fields restarts countdown', async () => {
     const promptARetry: RetryAttemptPayload = {
-      model: 'gemini-2.5-flash',
+      model: 'm31a-2.5-flash',
       attempt: 1,
       maxAttempts: 3,
       delayMs: 5000,
@@ -365,7 +365,7 @@ describe('useLoadingIndicator - 429 Rate Limit and Cool-Down Countdown UX', () =
 
     // New prompt B emits a retry with identical attempt/delayMs/model/status/error
     const promptBRetry: RetryAttemptPayload = {
-      model: 'gemini-2.5-flash',
+      model: 'm31a-2.5-flash',
       attempt: 1,
       maxAttempts: 3,
       delayMs: 5000,

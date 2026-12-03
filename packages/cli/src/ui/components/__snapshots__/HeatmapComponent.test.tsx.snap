@@ -50,7 +50,7 @@ exports[`<HeatmapComponent /> > renders detailed day breakdown with token split,
 │  Activity: 2 sessions · 5 turns                                              │
 │                                                                              │
 │  Models                                                                      │
-│    » gemini-2.5-pro: 9,000 tokens                                            │
-│    » gemini-2.5-flash: 3,500 tokens                                          │
+│    » m31a-2.5-pro: 9,000 tokens                                              │
+│    » m31a-2.5-flash: 3,500 tokens                                            │
 ╰──────────────────────────────────────────────────────────────────────────────╯"
 `;

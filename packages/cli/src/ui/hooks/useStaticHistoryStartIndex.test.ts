@@ -17,7 +17,7 @@ const createConversation = (
 ): HistoryItem[] =>
   Array.from({ length: itemCount }, (_, index) => ({
     id: firstId + index,
-    type: index % 2 === 0 ? 'user' : 'gemini',
+    type: index % 2 === 0 ? 'user' : 'm31a',
     text: 'x'.repeat(charsPerItem),
   }));
 
@@ -50,7 +50,7 @@ describe('countHistoryItemChars', () => {
     expect(countHistoryItemChars({ id: 1, type: 'user', text: 'hello' })).toBe(
       5,
     );
-    expect(countHistoryItemChars({ id: 2, type: 'gemini', text: 'a\nb' })).toBe(
+    expect(countHistoryItemChars({ id: 2, type: 'm31a', text: 'a\nb' })).toBe(
       3,
     );
   });
@@ -78,7 +78,7 @@ describe('countHistoryItemChars', () => {
 
   it('uses a fixed size for content that is not plain text', () => {
     expect(
-      countHistoryItemChars({ id: 1, type: 'model', model: 'gemini-pro' }),
+      countHistoryItemChars({ id: 1, type: 'model', model: 'm31a-pro' }),
     ).toBe(500);
     expect(
       countHistoryItemChars({
@@ -133,7 +133,7 @@ describe('countHistoryItemChars', () => {
   it('stops counting at the provided limit', () => {
     expect(
       countHistoryItemChars(
-        { id: 1, type: 'gemini', text: 'x'.repeat(5000) },
+        { id: 1, type: 'm31a', text: 'x'.repeat(5000) },
         50,
       ),
     ).toBe(50);
@@ -156,14 +156,14 @@ describe('countHistoryItemChars', () => {
 describe('countHistoryItemMinRows', () => {
   it('counts the rows of non-empty text lines', () => {
     expect(
-      countHistoryItemMinRows({ id: 1, type: 'gemini', text: 'a\n\nb' }, 80),
+      countHistoryItemMinRows({ id: 1, type: 'm31a', text: 'a\n\nb' }, 80),
     ).toBe(2);
   });
 
   it('wraps long lines at the given width', () => {
     expect(
       countHistoryItemMinRows(
-        { id: 1, type: 'gemini', text: 'x'.repeat(200) },
+        { id: 1, type: 'm31a', text: 'x'.repeat(200) },
         50,
       ),
     ).toBe(4);
@@ -190,17 +190,14 @@ describe('countHistoryItemMinRows', () => {
 
   it('counts one row for items without text', () => {
     expect(
-      countHistoryItemMinRows(
-        { id: 1, type: 'model', model: 'gemini-pro' },
-        80,
-      ),
+      countHistoryItemMinRows({ id: 1, type: 'model', model: 'm31a-pro' }, 80),
     ).toBe(1);
   });
 
   it('stops counting at the provided limit', () => {
     expect(
       countHistoryItemMinRows(
-        { id: 1, type: 'gemini', text: 'line\n'.repeat(10_000) },
+        { id: 1, type: 'm31a', text: 'line\n'.repeat(10_000) },
         80,
         5,
       ),
@@ -270,7 +267,7 @@ describe('getResizeRefreshHistoryStartIndex', () => {
         { length: 20 },
         (_, index): HistoryItem => ({
           id: index + 2,
-          type: index === 0 ? 'gemini' : 'gemini_content',
+          type: index === 0 ? 'm31a' : 'm31a_content',
           text: 'p'.repeat(200),
         }),
       ),

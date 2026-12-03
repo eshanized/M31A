@@ -100,7 +100,7 @@ describe('M31aAgent Session Resume', () => {
       getApprovalMode: vi.fn().mockReturnValue('default'),
       isAutoMemoryEnabled: vi.fn().mockReturnValue(false),
       isPlanEnabled: vi.fn().mockReturnValue(true),
-      getModel: vi.fn().mockReturnValue('gemini-pro'),
+      getModel: vi.fn().mockReturnValue('m31a-pro'),
       getCheckpointingEnabled: vi.fn().mockReturnValue(false),
       toolRegistry: {
         getTool: vi.fn().mockReturnValue({ kind: 'read' }),
@@ -140,7 +140,7 @@ describe('M31aAgent Session Resume', () => {
       messages: [
         { type: 'user', content: [{ text: 'Hello' }] },
         {
-          type: 'gemini',
+          type: 'm31a',
           content: [{ text: 'Hi there' }],
           thoughts: [{ subject: 'Thinking', description: 'about greeting' }],
           toolCalls: [
@@ -154,7 +154,7 @@ describe('M31aAgent Session Resume', () => {
           ],
         },
         {
-          type: 'gemini',
+          type: 'm31a',
           content: [{ text: 'Trying a write' }],
           toolCalls: [
             {
@@ -221,7 +221,7 @@ describe('M31aAgent Session Resume', () => {
       },
       models: {
         availableModels: expect.any(Array) as unknown,
-        currentModelId: 'gemini-pro',
+        currentModelId: 'm31a-pro',
       },
     });
 

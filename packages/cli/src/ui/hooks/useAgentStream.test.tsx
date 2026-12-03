@@ -133,7 +133,7 @@ describe('useAgentStream', () => {
 
     expect(result.current.pendingHistoryItems).toHaveLength(1);
     expect(result.current.pendingHistoryItems[0]).toMatchObject({
-      type: 'gemini',
+      type: 'm31a',
       text: 'Hello',
     });
 
@@ -202,9 +202,9 @@ describe('useAgentStream', () => {
   it('should synthesize and record filler functionResponse via recordCompletedToolCalls on cancelOngoingRequest', async () => {
     const mockRecordCompletedToolCalls = vi.fn();
     const mockConfig = {
-      getModel: vi.fn(() => 'gemini-2.5-pro'),
+      getModel: vi.fn(() => 'm31a-2.5-pro'),
       getM31aClient: vi.fn(() => ({
-        getCurrentSequenceModel: vi.fn(() => 'gemini-2.5-pro'),
+        getCurrentSequenceModel: vi.fn(() => 'm31a-2.5-pro'),
         getHistory: vi.fn(() => []),
         getChat: vi.fn(() => ({
           recordCompletedToolCalls: mockRecordCompletedToolCalls,
@@ -242,34 +242,31 @@ describe('useAgentStream', () => {
     });
 
     expect(mockRecordCompletedToolCalls).toHaveBeenCalledTimes(1);
-    expect(mockRecordCompletedToolCalls).toHaveBeenCalledWith(
-      'gemini-2.5-pro',
-      [
-        expect.objectContaining({
-          status: 'cancelled',
-          request: expect.objectContaining({
-            callId: 'call-123',
-            name: 'run_shell_command',
-            args: { command: 'sleep 10' },
-          }),
-          response: expect.objectContaining({
-            callId: 'call-123',
-            responseParts: [
-              {
-                functionResponse: {
-                  id: 'call-123',
-                  name: 'run_shell_command',
-                  response: {
-                    error:
-                      '[Operation Cancelled] Reason: User cancelled operation',
-                  },
+    expect(mockRecordCompletedToolCalls).toHaveBeenCalledWith('m31a-2.5-pro', [
+      expect.objectContaining({
+        status: 'cancelled',
+        request: expect.objectContaining({
+          callId: 'call-123',
+          name: 'run_shell_command',
+          args: { command: 'sleep 10' },
+        }),
+        response: expect.objectContaining({
+          callId: 'call-123',
+          responseParts: [
+            {
+              functionResponse: {
+                id: 'call-123',
+                name: 'run_shell_command',
+                response: {
+                  error:
+                    '[Operation Cancelled] Reason: User cancelled operation',
                 },
               },
-            ],
-          }),
+            },
+          ],
         }),
-      ],
-    );
+      }),
+    ]);
   });
 
   it('should bound hanging agent.abort() with a 1s timeout in cancelOngoingRequest', async () => {

@@ -163,7 +163,7 @@ describe('runNonInteractive', () => {
         recordMessageTokens: vi.fn(),
         recordToolCalls: vi.fn(),
       })),
-      getCurrentSequenceModel: vi.fn().mockReturnValue('gemini-2.5-flash'),
+      getCurrentSequenceModel: vi.fn().mockReturnValue('m31a-2.5-flash'),
     };
 
     mockConfig = {

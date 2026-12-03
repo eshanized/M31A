@@ -70,7 +70,7 @@ describe('useSessionResume', () => {
 
       const uiHistory: HistoryItemWithoutId[] = [
         { type: 'user', text: 'Hello' },
-        { type: 'gemini', text: 'Hi there!' },
+        { type: 'm31a', text: 'Hi there!' },
       ];
 
       const clientHistory = [
@@ -108,7 +108,7 @@ describe('useSessionResume', () => {
       );
       expect(mockHistoryManager.addItem).toHaveBeenNthCalledWith(
         2,
-        { type: 'gemini', text: 'Hi there!' },
+        { type: 'm31a', text: 'Hi there!' },
         1,
         true,
       );
@@ -402,7 +402,7 @@ describe('useSessionResume', () => {
 
     it('should filter out stale saved directories that no longer exist when restoring', async () => {
       const tempDir = resolveToRealPath(
-        fs.mkdtempSync(path.join(os.tmpdir(), 'gemini-test-ws-')),
+        fs.mkdtempSync(path.join(os.tmpdir(), 'm31a-test-ws-')),
       );
       try {
         const existingDir = path.join(tempDir, 'existing');
@@ -543,7 +543,7 @@ describe('useSessionResume', () => {
             id: 'msg-2',
             timestamp: '2025-01-01T00:02:00Z',
             content: 'Welcome back!',
-            type: 'gemini',
+            type: 'm31a',
           },
         ] as MessageRecord[],
       };
@@ -573,7 +573,7 @@ describe('useSessionResume', () => {
       );
       expect(mockHistoryManager.addItem).toHaveBeenNthCalledWith(
         2,
-        { type: 'gemini', text: 'Welcome back!' },
+        { type: 'm31a', text: 'Welcome back!' },
         1,
         true,
       );

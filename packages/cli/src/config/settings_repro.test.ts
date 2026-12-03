@@ -129,7 +129,7 @@ describe('Settings Repro', () => {
       },
       security: {
         auth: {
-          selectedType: 'gemini-api-key',
+          selectedType: 'm31a-api-key',
         },
         folderTrust: {
           enabled: true,

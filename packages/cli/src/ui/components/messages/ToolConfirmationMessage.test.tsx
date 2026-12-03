@@ -71,10 +71,9 @@ describe('ToolConfirmationMessage', () => {
     const confirmationDetails: SerializableConfirmationDetails = {
       type: 'info',
       title: 'Confirm Web Fetch',
-      prompt:
-        'fetch https://github.com/google/gemini-react/blob/main/README.md',
+      prompt: 'fetch https://github.com/example/m31a-react/blob/main/README.md',
       urls: [
-        'https://raw.githubusercontent.com/google/gemini-react/main/README.md',
+        'https://raw.githubusercontent.com/example/m31a-react/main/README.md',
       ],
     };
 

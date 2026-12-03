@@ -115,8 +115,8 @@ describe('Session', () => {
     } as unknown as Mocked<MessageBus>;
     mockSendMessageStream = vi.fn();
     mockConfig = {
-      getModel: vi.fn().mockReturnValue('gemini-pro'),
-      getActiveModel: vi.fn().mockReturnValue('gemini-pro'),
+      getModel: vi.fn().mockReturnValue('m31a-pro'),
+      getActiveModel: vi.fn().mockReturnValue('m31a-pro'),
       getModelRouterService: vi.fn().mockReturnValue({
         route: vi.fn().mockResolvedValue({ model: 'resolved-model' }),
       }),
@@ -389,7 +389,7 @@ describe('Session', () => {
         },
         model_usage: [
           {
-            model: 'gemini-pro',
+            model: 'm31a-pro',
             token_count: {
               input_tokens: 120,
               output_tokens: 45,
@@ -1075,7 +1075,7 @@ describe('Session', () => {
       maxAttempts: 3,
       delayMs: 2500,
       error: 'RESOURCE_EXHAUSTED',
-      model: 'gemini-2.5-pro',
+      model: 'm31a-2.5-pro',
       sessionId: 'session-1',
     });
 
@@ -1101,7 +1101,7 @@ describe('Session', () => {
       maxAttempts: 3,
       delayMs: 2000,
       error: 'RESOURCE_EXHAUSTED',
-      model: 'gemini-2.5-pro',
+      model: 'm31a-2.5-pro',
       sessionId: 'different-session',
     });
 

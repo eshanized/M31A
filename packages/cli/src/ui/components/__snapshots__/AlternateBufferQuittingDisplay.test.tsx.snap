@@ -133,7 +133,7 @@ Tips for getting started:
 "
 `;
 
-exports[`AlternateBufferQuittingDisplay > renders with user and gemini messages > with_user_gemini_messages 1`] = `
+exports[`AlternateBufferQuittingDisplay > renders with user and m31a messages > with_user_m31a_messages 1`] = `
 "
 ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
 ┃ ▟██▖▗██▙ ▗▀▀▀▜▖ ▗█▙  ▗▟█▀█▙                                                  ┃

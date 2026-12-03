@@ -97,7 +97,7 @@ describe('<SessionSummaryDisplay />', () => {
     const metrics: SessionMetrics = {
       ...emptyMetrics,
       models: {
-        'gemini-2.5-pro': {
+        'm31a-2.5-pro': {
           api: { totalRequests: 10, totalErrors: 1, totalLatencyMs: 50234 },
           tokens: {
             input: 500,

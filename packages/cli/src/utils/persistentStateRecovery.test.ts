@@ -12,7 +12,7 @@ describe('PersistentState Recovery & Atomic Persist', () => {
   let corruptFilePath: string;
 
   beforeEach(() => {
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gemini-state-test-'));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'm31a-state-test-'));
     stateFilePath = path.join(tempDir, 'state.json');
     backupFilePath = path.join(tempDir, 'state.json.bak');
     corruptFilePath = path.join(tempDir, 'state.json.corrupt');

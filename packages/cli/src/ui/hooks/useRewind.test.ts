@@ -22,7 +22,7 @@ describe('useRewindLogic', () => {
 
   const mockModelMessage: MessageRecord = {
     id: 'msg-2',
-    type: 'gemini',
+    type: 'm31a',
     content: 'Hi there',
     timestamp: new Date(1001).toISOString(),
   };

@@ -120,7 +120,7 @@ const MockedM31aClientClass = vi.hoisted(() =>
     });
     this.getCurrentSequenceModel = vi
       .fn()
-      .mockReturnValue('gemini-2.0-flash-exp');
+      .mockReturnValue('m31a-2.0-flash-exp');
   }),
 );
 
@@ -148,13 +148,6 @@ const mockIsBackgroundExecutionData = vi.hoisted(
     },
 );
 
-const MockValidationRequiredError = vi.hoisted(
-  () =>
-    class extends Error {
-      userHandled = false;
-    },
-);
-
 const mockRunInDevTraceSpan = vi.hoisted(() =>
   vi.fn(async (opts, fn) => {
     const metadata: SpanMetadata = {
@@ -175,7 +168,6 @@ vi.mock('@m31a/core', async (importOriginal) => {
     GitService: vi.fn(),
     M31aClient: MockedM31aClientClass,
     UserPromptEvent: MockedUserPromptEvent,
-    ValidationRequiredError: MockValidationRequiredError,
     parseAndFormatApiError: mockParseAndFormatApiError,
     tokenLimit: vi.fn().mockReturnValue(100), // Mock tokenLimit
     runInDevTraceSpan: mockRunInDevTraceSpan,
@@ -317,7 +309,7 @@ describe('useM31aStream', () => {
 
   const mockConfig: Config = {
     apiKey: 'test-api-key',
-    model: 'gemini-pro',
+    model: 'm31a-pro',
     sandbox: false,
     targetDir: '/test/dir',
     debugMode: false,
@@ -352,7 +344,7 @@ describe('useM31aStream', () => {
     getSessionId: vi.fn(() => 'test-session-id'),
     setQuotaErrorOccurred: vi.fn(),
     getQuotaErrorOccurred: vi.fn(() => false),
-    getModel: vi.fn(() => 'gemini-2.5-pro'),
+    getModel: vi.fn(() => 'm31a-2.5-pro'),
     getContentGeneratorConfig: vi.fn(() => ({
       model: 'test-model',
       apiKey: 'test-key',
@@ -2168,7 +2160,7 @@ describe('useM31aStream', () => {
 
       // The text should not have been updated with " Canceled"
       const lastCall = mockAddItem.mock.calls.find(
-        (call) => call[0].type === 'gemini',
+        (call) => call[0].type === 'm31a',
       );
       expect(lastCall?.[0].text).toBe('Initial');
 
@@ -2617,7 +2609,7 @@ describe('useM31aStream', () => {
       const { result } = await renderHookWithDefaults();
 
       const retryPayload = {
-        model: 'gemini-2.5-pro',
+        model: 'm31a-2.5-pro',
         attempt: 2,
         maxAttempts: 3,
         delayMs: 1000,
@@ -2634,7 +2626,7 @@ describe('useM31aStream', () => {
       const { result } = await renderTestHook();
 
       const retryPayload = {
-        model: 'gemini-2.5-pro',
+        model: 'm31a-2.5-pro',
         attempt: 2,
         maxAttempts: 3,
         delayMs: 1000,
@@ -2675,7 +2667,7 @@ describe('useM31aStream', () => {
     it('should ignore late retry events after cancellation', async () => {
       const { result } = await renderTestHook();
       const retryPayload = {
-        model: 'gemini-2.5-pro',
+        model: 'm31a-2.5-pro',
         attempt: 2,
         maxAttempts: 3,
         delayMs: 1000,
@@ -2683,7 +2675,7 @@ describe('useM31aStream', () => {
         promptId: 'test-session-id########5',
       };
       const lateRetryPayload = {
-        model: 'gemini-2.5-pro',
+        model: 'm31a-2.5-pro',
         attempt: 3,
         maxAttempts: 3,
         delayMs: 2000,
@@ -2749,7 +2741,7 @@ describe('useM31aStream', () => {
       // 1. Background subagent retry during Prompt A should be ignored
       await act(async () => {
         coreEvents.emit(CoreEvent.RetryAttempt, {
-          model: 'gemini-2.5-flash',
+          model: 'm31a-2.5-flash',
           attempt: 1,
           maxAttempts: 5,
           delayMs: 1000,
@@ -2762,7 +2754,7 @@ describe('useM31aStream', () => {
       // 2. Utility router retry sharing Prompt A's promptId should be ignored
       await act(async () => {
         coreEvents.emit(CoreEvent.RetryAttempt, {
-          model: 'gemini-2.5-flash-lite',
+          model: 'm31a-2.5-flash-lite',
           attempt: 1,
           maxAttempts: 2,
           delayMs: 1000,
@@ -2774,7 +2766,7 @@ describe('useM31aStream', () => {
 
       // 3. Active MAIN retry for Prompt A is accepted
       const activeMainRetryA = {
-        model: 'gemini-2.5-pro',
+        model: 'm31a-2.5-pro',
         attempt: 1,
         maxAttempts: 3,
         delayMs: 1000,
@@ -2811,7 +2803,7 @@ describe('useM31aStream', () => {
       // 4. Late MAIN retry callback from Prompt A delivered while Prompt B is active should be ignored
       await act(async () => {
         coreEvents.emit(CoreEvent.RetryAttempt, {
-          model: 'gemini-2.5-pro',
+          model: 'm31a-2.5-pro',
           attempt: 2,
           maxAttempts: 3,
           delayMs: 2000,
@@ -2861,7 +2853,7 @@ describe('useM31aStream', () => {
       });
 
       const activeRetry = {
-        model: 'gemini-2.5-pro',
+        model: 'm31a-2.5-pro',
         attempt: 1,
         maxAttempts: 3,
         delayMs: 1000,
@@ -3215,7 +3207,7 @@ describe('useM31aStream', () => {
         getContentGeneratorConfig: vi.fn(() => ({
           authType: mockAuthType,
         })),
-        getModel: vi.fn(() => 'gemini-2.5-pro'),
+        getModel: vi.fn(() => 'm31a-2.5-pro'),
       } as unknown as Config;
 
       const { result } = await renderHookWithProviders(() =>
@@ -3251,7 +3243,7 @@ describe('useM31aStream', () => {
           'Rate limit exceeded',
           mockAuthType,
           undefined,
-          'gemini-2.5-pro',
+          'm31a-2.5-pro',
           DEFAULT_M31A_FLASH_MODEL,
         );
       });
@@ -3987,8 +3979,8 @@ describe('useM31aStream', () => {
       await result.current.submitQuery('test input');
     });
 
-    // Expectation: addItem:gemini (rationale) MUST happen before scheduleToolCalls_START
-    const rationaleIndex = addItemOrder.indexOf('addItem:gemini');
+    // Expectation: addItem:m31a (rationale) MUST happen before scheduleToolCalls_START
+    const rationaleIndex = addItemOrder.indexOf('addItem:m31a');
     const scheduleIndex = addItemOrder.indexOf('scheduleToolCalls_START');
     const toolGroupIndex = addItemOrder.indexOf('addItem:tool_group');
 
@@ -4151,7 +4143,7 @@ describe('useM31aStream', () => {
       expect(mockAddItem).toHaveBeenNthCalledWith(
         3,
         expect.objectContaining({
-          type: 'gemini',
+          type: 'm31a',
           text: modelResponseContent,
         }),
         expect.any(Number),
@@ -4252,7 +4244,7 @@ describe('useM31aStream', () => {
       await waitFor(() => {
         expect(mockAddItem).toHaveBeenCalledWith(
           expect.objectContaining({
-            type: 'gemini',
+            type: 'm31a',
             text: 'Model response content',
           }),
           expect.any(Number),
@@ -4399,7 +4391,7 @@ describe('useM31aStream', () => {
       await waitFor(() => {
         expect(mockAddItem).toHaveBeenCalledWith(
           expect.objectContaining({
-            type: 'gemini',
+            type: 'm31a',
             text: 'Some response content',
           }),
           expect.any(Number),
@@ -4432,7 +4424,7 @@ describe('useM31aStream', () => {
       await waitFor(() => {
         expect(mockAddItem).toHaveBeenCalledWith(
           expect.objectContaining({
-            type: 'gemini',
+            type: 'm31a',
             text: 'New response content',
           }),
           expect.any(Number),
@@ -4620,7 +4612,7 @@ describe('useM31aStream', () => {
         { message: 'Test error' },
         expect.any(String),
         undefined,
-        'gemini-2.5-pro',
+        'm31a-2.5-pro',
         DEFAULT_M31A_FLASH_MODEL,
       );
     });
@@ -4976,7 +4968,7 @@ describe('useM31aStream', () => {
       await waitFor(() => {
         expect(mockAddItem).toHaveBeenCalledWith(
           expect.objectContaining({
-            type: 'gemini',
+            type: 'm31a',
             text: 'Some response content',
           }),
           expect.any(Number),
@@ -5425,7 +5417,7 @@ describe('useM31aStream', () => {
       );
       expect(mockAddItem).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          type: 'gemini_content',
+          type: 'm31a_content',
           text: 'test content',
         }),
         expect.any(Number),
@@ -5467,7 +5459,7 @@ describe('useM31aStream', () => {
       );
       expect(mockAddItem).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          type: 'gemini_content',
+          type: 'm31a_content',
           text: 'content',
         }),
         expect.any(Number),
@@ -5637,12 +5629,12 @@ describe('useM31aStream', () => {
       });
 
       await act(async () => {
-        await result.current.submitQuery('gemini');
+        await result.current.submitQuery('m31a');
       });
 
       expect(mockSendMessageStream).not.toHaveBeenCalled();
       expect(mockAddItem).not.toHaveBeenCalledWith(
-        expect.objectContaining({ type: MessageType.USER, text: 'gemini' }),
+        expect.objectContaining({ type: MessageType.USER, text: 'm31a' }),
         expect.any(Number),
       );
     });

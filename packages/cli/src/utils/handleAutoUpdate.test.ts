@@ -512,7 +512,7 @@ describe('handleAutoUpdate', () => {
     });
 
     const originalArgv1 = process.argv[1];
-    process.argv[1] = '/tmp/custom-bin/gemini';
+    process.argv[1] = '/tmp/custom-bin/m31a';
 
     try {
       await new Promise<void>((resolve) => {

@@ -146,7 +146,7 @@ exports[`MainContent > renders a subagent with a complete box including bottom b
 "
 `;
 
-exports[`MainContent > renders mixed history items (user + gemini) with single line padding between them 1`] = `
+exports[`MainContent > renders mixed history items (user + m31a) with single line padding between them 1`] = `
 "ScrollableList
 AppHeader(full)
 ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄

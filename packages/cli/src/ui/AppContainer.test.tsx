@@ -1074,7 +1074,7 @@ describe('AppContainer State Management', () => {
             },
             {
               id: 'msg-2',
-              type: 'gemini' as const,
+              type: 'm31a' as const,
               content: 'Hi there!',
               role: 'model' as const,
               parts: [{ text: 'Hi there!' }],
@@ -1121,7 +1121,6 @@ describe('AppContainer State Management', () => {
       const mockM31aClient = {
         isInitialized: vi.fn(() => true),
         resumeChat: vi.fn(),
-        getUserTier: vi.fn(),
         getChatRecordingService: vi.fn(() => mockChatRecordingService),
       };
 
@@ -1155,7 +1154,6 @@ describe('AppContainer State Management', () => {
       const mockM31aClient = {
         isInitialized: vi.fn(() => true),
         resumeChat: vi.fn(),
-        getUserTier: vi.fn(),
         getChatRecordingService: vi.fn(() => mockChatRecordingService),
         setHistory: vi.fn(),
       };
@@ -1200,7 +1198,6 @@ describe('AppContainer State Management', () => {
       const mockM31aClient = {
         isInitialized: vi.fn(() => true),
         getChatRecordingService: vi.fn(() => mockChatRecordingService),
-        getUserTier: vi.fn(),
       };
 
       const configWithRecording = makeFakeConfig();
@@ -1231,7 +1228,6 @@ describe('AppContainer State Management', () => {
       const mockM31aClient = {
         isInitialized: vi.fn(() => true),
         resumeChat: mockResumeChat,
-        getUserTier: vi.fn(),
         getChatRecordingService: vi.fn(() => ({
           initialize: vi.fn(),
           recordMessage: vi.fn(),
@@ -1260,7 +1256,7 @@ describe('AppContainer State Management', () => {
             },
             {
               id: 'msg-2',
-              type: 'gemini' as const,
+              type: 'm31a' as const,
               content: 'Previous answer',
               role: 'model' as const,
               parts: [{ text: 'Previous answer' }],
@@ -1293,7 +1289,6 @@ describe('AppContainer State Management', () => {
       const mockM31aClient = {
         isInitialized: vi.fn(() => false), // Not initialized
         resumeChat: mockResumeChat,
-        getUserTier: vi.fn(),
         getChatRecordingService: vi.fn(),
       };
 
@@ -1386,7 +1381,6 @@ describe('AppContainer State Management', () => {
       const mockM31aClient = {
         isInitialized: vi.fn(() => true),
         getChatRecordingService: vi.fn(() => mockChatRecordingService),
-        getUserTier: vi.fn(),
       };
 
       const configWithRecording = makeFakeConfig();
@@ -3146,7 +3140,7 @@ describe('AppContainer State Management', () => {
   });
 
   describe('Banner Text', () => {
-    it('should render placeholder banner text for USE_GEMINI auth type', async () => {
+    it('should render placeholder banner text for USE_M31A auth type', async () => {
       const config = makeFakeConfig();
       vi.spyOn(config, 'getContentGeneratorConfig').mockReturnValue({
         authType: AuthType.USE_NVIDIA_NIM,

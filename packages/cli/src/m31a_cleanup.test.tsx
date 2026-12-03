@@ -181,7 +181,7 @@ vi.mock('./utils/sessionCleanup.js', async (importOriginal) => {
   };
 });
 
-describe('gemini.tsx main function cleanup', () => {
+describe('m31a.tsx main function cleanup', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     process.env['M31A_NO_RELAUNCH'] = 'true';
@@ -240,7 +240,7 @@ describe('gemini.tsx main function cleanup', () => {
       getDeleteSession: vi.fn(() => undefined),
       getToolRegistry: vi.fn(),
       getExtensions: vi.fn(() => []),
-      getModel: vi.fn(() => 'gemini-pro'),
+      getModel: vi.fn(() => 'm31a-pro'),
       getEmbeddingModel: vi.fn(() => 'embedding-001'),
       getApprovalMode: vi.fn(() => 'default'),
       getCoreTools: vi.fn(() => []),
@@ -318,7 +318,7 @@ describe('gemini.tsx main function cleanup', () => {
       merged: {
         tools: { allowed: [], exclude: [] },
         advanced: { dnsResolutionOrder: 'ipv4first' },
-        security: { auth: { selectedType: 'google' } },
+        security: { auth: { selectedType: 'nvidia-nim' } },
         ui: { theme: 'default' },
       },
       workspace: { settings: {} },
@@ -373,7 +373,7 @@ describe('gemini.tsx main function cleanup', () => {
       merged: {
         tools: { allowed: [], exclude: [] },
         advanced: { dnsResolutionOrder: 'ipv4first' },
-        security: { auth: { selectedType: 'google' } },
+        security: { auth: { selectedType: 'nvidia-nim' } },
         ui: { theme: 'default' },
       },
       workspace: { settings: {} },
@@ -437,7 +437,7 @@ describe('gemini.tsx main function cleanup', () => {
       getListSessions: vi.fn(() => false),
       getDeleteSession: vi.fn(() => undefined),
       getExtensions: vi.fn(() => []),
-      getModel: vi.fn(() => 'gemini-pro'),
+      getModel: vi.fn(() => 'm31a-pro'),
       getEmbeddingModel: vi.fn(() => 'embedding-001'),
       getApprovalMode: vi.fn(() => 'default'),
       getCoreTools: vi.fn(() => []),

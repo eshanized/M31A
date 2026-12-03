@@ -11,8 +11,6 @@ import { renderHook, mockSettings } from '../../test-utils/render.js';
 import {
   type Config,
   type FallbackModelHandler,
-  type ValidationHandler,
-  UserTierId,
   AuthType,
   TerminalQuotaError,
   makeFakeConfig,
@@ -29,9 +27,7 @@ describe('useQuotaAndFallback', () => {
   let mockConfig: Config;
   let mockHistoryManager: UseHistoryManagerReturn;
   let mockSetModelSwitchedFromQuotaError: Mock;
-  let mockOnShowAuthSelection: Mock;
   let setFallbackHandlerSpy: SpyInstance;
-  let setValidationHandlerSpy: SpyInstance;
   let mockApiError: StructuredApiError;
 
   beforeEach(() => {
@@ -54,10 +50,8 @@ describe('useQuotaAndFallback', () => {
       loadHistory: vi.fn(),
     };
     mockSetModelSwitchedFromQuotaError = vi.fn();
-    mockOnShowAuthSelection = vi.fn();
 
     setFallbackHandlerSpy = vi.spyOn(mockConfig, 'setFallbackModelHandler');
-    setValidationHandlerSpy = vi.spyOn(mockConfig, 'setValidationHandler');
     vi.spyOn(mockConfig, 'setQuotaErrorOccurred');
   });
 
@@ -65,20 +59,17 @@ describe('useQuotaAndFallback', () => {
     vi.restoreAllMocks();
   });
 
-  it('registers fallback and validation handlers on initialization', async () => {
+  it('registers fallback handler on initialization', async () => {
     await renderHook(() =>
       useQuotaAndFallback({
         config: mockConfig,
         historyManager: mockHistoryManager,
-        userTier: UserTierId.FREE,
         setModelSwitchedFromQuotaError: mockSetModelSwitchedFromQuotaError,
-        onShowAuthSelection: mockOnShowAuthSelection,
         settings: mockSettings,
       }),
     );
 
     expect(setFallbackHandlerSpy).toHaveBeenCalledTimes(1);
-    expect(setValidationHandlerSpy).toHaveBeenCalledTimes(1);
   });
 
   it('logs an error item and returns stop for TerminalQuotaError in full verbosity', async () => {
@@ -86,9 +77,7 @@ describe('useQuotaAndFallback', () => {
       useQuotaAndFallback({
         config: mockConfig,
         historyManager: mockHistoryManager,
-        userTier: UserTierId.FREE,
         setModelSwitchedFromQuotaError: mockSetModelSwitchedFromQuotaError,
-        onShowAuthSelection: mockOnShowAuthSelection,
         settings: mockSettings,
       }),
     );
@@ -124,9 +113,7 @@ describe('useQuotaAndFallback', () => {
       useQuotaAndFallback({
         config: mockConfig,
         historyManager: mockHistoryManager,
-        userTier: UserTierId.FREE,
         setModelSwitchedFromQuotaError: mockSetModelSwitchedFromQuotaError,
-        onShowAuthSelection: mockOnShowAuthSelection,
         settings: mockSettings,
       }),
     );
@@ -154,9 +141,7 @@ describe('useQuotaAndFallback', () => {
       useQuotaAndFallback({
         config: mockConfig,
         historyManager: mockHistoryManager,
-        userTier: UserTierId.FREE,
         setModelSwitchedFromQuotaError: mockSetModelSwitchedFromQuotaError,
-        onShowAuthSelection: mockOnShowAuthSelection,
         settings: mockSettings,
         errorVerbosity: 'low',
       }),
@@ -172,32 +157,5 @@ describe('useQuotaAndFallback', () => {
 
     expect(intent).toBe('retry_once');
     expect(mockHistoryManager.addItem).not.toHaveBeenCalled();
-  });
-
-  it('routes validation errors to API key selection without opening ValidationDialog', async () => {
-    await renderHook(() =>
-      useQuotaAndFallback({
-        config: mockConfig,
-        historyManager: mockHistoryManager,
-        userTier: UserTierId.FREE,
-        setModelSwitchedFromQuotaError: mockSetModelSwitchedFromQuotaError,
-        onShowAuthSelection: mockOnShowAuthSelection,
-        settings: mockSettings,
-      }),
-    );
-
-    const handler = setValidationHandlerSpy.mock
-      .calls[0][0] as ValidationHandler;
-    const intent = await handler(undefined, 'Invalid NVIDIA_API_KEY');
-
-    expect(intent).toBe('cancel');
-    expect(mockHistoryManager.addItem).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: MessageType.ERROR,
-        text: 'Invalid NVIDIA_API_KEY',
-      }),
-      expect.any(Number),
-    );
-    expect(mockOnShowAuthSelection).toHaveBeenCalled();
   });
 });

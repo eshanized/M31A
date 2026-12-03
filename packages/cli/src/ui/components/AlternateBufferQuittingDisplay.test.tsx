@@ -202,11 +202,11 @@ describe('AlternateBufferQuittingDisplay', () => {
     unmount();
   });
 
-  it('renders with user and gemini messages', async () => {
+  it('renders with user and m31a messages', async () => {
     persistentStateMock.setData({ tipsShown: 0 });
     const history: HistoryItem[] = [
       { id: 1, type: 'user', text: 'Hello M31A' },
-      { id: 2, type: 'gemini', text: 'Hello User!' },
+      { id: 2, type: 'm31a', text: 'Hello User!' },
     ];
     const { lastFrame, unmount } = await renderWithProviders(
       <AlternateBufferQuittingDisplay />,
@@ -218,7 +218,7 @@ describe('AlternateBufferQuittingDisplay', () => {
         },
       },
     );
-    expect(lastFrame()).toMatchSnapshot('with_user_gemini_messages');
+    expect(lastFrame()).toMatchSnapshot('with_user_m31a_messages');
     unmount();
   });
 });

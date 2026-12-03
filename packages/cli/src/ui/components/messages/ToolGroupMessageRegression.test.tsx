@@ -15,7 +15,7 @@ import type { IndividualToolCallDisplay } from '../../types.js';
 
 describe('ToolGroupMessage Regression Tests', () => {
   const baseMockConfig = makeFakeConfig({
-    model: 'gemini-pro',
+    model: 'm31a-pro',
     targetDir: os.tmpdir(),
   });
   const fullVerbositySettings = createMockSettings({

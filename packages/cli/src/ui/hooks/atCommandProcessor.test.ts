@@ -296,7 +296,7 @@ describe('handleAtCommand', () => {
         'Documents',
         'internal',
         'poc',
-        'gemini_poc',
+        'm31a_poc',
         'lib',
         'large_module.py',
       ),
@@ -807,8 +807,8 @@ describe('handleAtCommand', () => {
     });
   });
 
-  describe('gemini-ignore filtering', () => {
-    it('should skip gemini-ignored files in @ commands', async () => {
+  describe('m31a-ignore filtering', () => {
+    it('should skip m31a-ignored files in @ commands', async () => {
       await createTestFile(
         path.join(testRootDir, M31A_IGNORE_FILE_NAME),
         'build/output.js',
@@ -832,7 +832,7 @@ describe('handleAtCommand', () => {
         processedQuery: [{ text: query }],
       });
       expect(mockOnDebugMessage).toHaveBeenCalledWith(
-        `Path ${m31aIgnoredFile} is gemini-ignored and will be skipped.`,
+        `Path ${m31aIgnoredFile} is m31a-ignored and will be skipped.`,
       );
       expect(mockOnDebugMessage).toHaveBeenCalledWith(
         `Ignored 1 files:\nM31A-ignored: ${m31aIgnoredFile}`,
@@ -870,7 +870,7 @@ describe('handleAtCommand', () => {
     });
   });
 
-  it('should handle mixed gemini-ignored and valid files', async () => {
+  it('should handle mixed m31a-ignored and valid files', async () => {
     await createTestFile(
       path.join(testRootDir, M31A_IGNORE_FILE_NAME),
       'dist/bundle.js',
@@ -904,7 +904,7 @@ describe('handleAtCommand', () => {
       ],
     });
     expect(mockOnDebugMessage).toHaveBeenCalledWith(
-      `Path ${m31aIgnoredFile} is gemini-ignored and will be skipped.`,
+      `Path ${m31aIgnoredFile} is m31a-ignored and will be skipped.`,
     );
     expect(mockOnDebugMessage).toHaveBeenCalledWith(
       `Ignored 1 files:\nM31A-ignored: ${m31aIgnoredFile}`,

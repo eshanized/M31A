@@ -516,7 +516,7 @@ export class TestRig {
   /**
    * The command and args to use to invoke M31A. Allows us to switch
    * between using the bundled m31a.js (the default) and using the installed
-   * 'gemini' (used to verify npm bundles).
+   * 'm31a' (used to verify npm bundles).
    */
   private _getCommandAndArgs(extraInitialArgs: string[] = []): {
     command: string;
@@ -651,11 +651,11 @@ export class TestRig {
   ): Record<string, string | undefined> {
     const cleanEnv: Record<string, string | undefined> = { ...process.env };
 
-    // Clear all M31A_/GEMINI_ environment variables that might interfere with tests
+    // Clear all M31A_ environment variables that might interfere with tests
     // except for those we explicitly want to keep or set.
     for (const key of Object.keys(cleanEnv)) {
       if (
-        (key.startsWith('M31A_') || key.startsWith('GEMINI_')) &&
+        key.startsWith('M31A_') &&
         key !== 'M31A_MODEL' &&
         key !== 'M31A_DEBUG' &&
         key !== 'M31A_TEST_VAR' &&
@@ -1075,7 +1075,7 @@ export class TestRig {
         return logs.some(
           (logData) =>
             logData.attributes &&
-            logData.attributes['event.name'] === `gemini_cli.${eventName}`,
+            logData.attributes['event.name'] === `m31a_cli.${eventName}`,
         );
       },
       timeout,
@@ -1275,7 +1275,7 @@ export class TestRig {
                 }
               } else if (
                 obj.attributes &&
-                obj.attributes['event.name'] === 'gemini_cli.tool_call'
+                obj.attributes['event.name'] === 'm31a_cli.tool_call'
               ) {
                 logs.push({
                   timestamp: obj.attributes['event.timestamp'],
@@ -1389,7 +1389,7 @@ export class TestRig {
       // Look for tool call logs
       if (
         logData.attributes &&
-        logData.attributes['event.name'] === 'gemini_cli.tool_call'
+        logData.attributes['event.name'] === 'm31a_cli.tool_call'
       ) {
         const toolName = logData.attributes.function_name!;
         logs.push({
@@ -1414,7 +1414,7 @@ export class TestRig {
     const apiRequests = logs.filter(
       (logData) =>
         logData.attributes &&
-        logData.attributes['event.name'] === `gemini_cli.api_request`,
+        logData.attributes['event.name'] === `m31a_cli.api_request`,
     );
     return apiRequests;
   }
@@ -1424,7 +1424,7 @@ export class TestRig {
     const apiRequests = logs.filter(
       (logData) =>
         logData.attributes &&
-        logData.attributes['event.name'] === `gemini_cli.api_request`,
+        logData.attributes['event.name'] === `m31a_cli.api_request`,
     );
     return apiRequests.pop() || null;
   }
@@ -1432,9 +1432,9 @@ export class TestRig {
   async waitForMetric(metricName: string, timeout?: number) {
     await this.waitForTelemetryReady();
 
-    const fullName = metricName.startsWith('gemini_cli.')
+    const fullName = metricName.startsWith('m31a_cli.')
       ? metricName
-      : `gemini_cli.${metricName}`;
+      : `m31a_cli.${metricName}`;
 
     return poll(
       () => {
@@ -1463,7 +1463,7 @@ export class TestRig {
       if (logData && logData.scopeMetrics) {
         for (const scopeMetric of logData.scopeMetrics) {
           for (const metric of scopeMetric.metrics) {
-            if (metric.descriptor.name === `gemini_cli.${metricName}`) {
+            if (metric.descriptor.name === `m31a_cli.${metricName}`) {
               return metric;
             }
           }
@@ -1561,7 +1561,7 @@ export class TestRig {
       if (logData && logData.scopeMetrics) {
         for (const scopeMetric of logData.scopeMetrics) {
           for (const metric of scopeMetric.metrics) {
-            if (metric.descriptor.name === 'gemini_cli.memory.usage') {
+            if (metric.descriptor.name === 'm31a_cli.memory.usage') {
               for (const dp of metric.dataPoints) {
                 const sessionId =
                   (dp.attributes?.['session.id'] as string) || 'unknown';
@@ -1671,7 +1671,7 @@ export class TestRig {
       // Look for tool call logs
       if (
         logData.attributes &&
-        logData.attributes['event.name'] === 'gemini_cli.hook_call'
+        logData.attributes['event.name'] === 'm31a_cli.hook_call'
       ) {
         logs.push({
           hookCall: {

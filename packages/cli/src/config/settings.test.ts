@@ -3260,7 +3260,7 @@ describe('Settings Loading and Merging', () => {
             maxNumTurns: 15,
             maxTimeMinutes: 5,
             thinkingBudget: 16384,
-            model: 'gemini-1.5-pro',
+            model: 'm31a-1.5-pro',
           },
           cliHelpAgentSettings: {
             enabled: false,
@@ -3288,7 +3288,7 @@ describe('Settings Loading and Merging', () => {
             maxTimeMinutes: 5,
           },
           modelConfig: {
-            model: 'gemini-1.5-pro',
+            model: 'm31a-1.5-pro',
             generateContentConfig: {
               thinkingConfig: {
                 thinkingBudget: 16384,
@@ -3491,8 +3491,8 @@ describe('Settings Loading and Merging', () => {
       vi.stubEnv('TEST_PLAN_DIR', '.m31a/plans');
       vi.stubEnv('TEST_PLAN_MODEL_ROUTING', 'false');
       vi.stubEnv('TEST_AUTO_MEMORY', 'true');
-      vi.stubEnv('TEST_CI_MODEL', 'gemini-2.5-pro');
-      vi.stubEnv('TEST_OTHER_MODEL', 'gemini-2.5-flash');
+      vi.stubEnv('TEST_CI_MODEL', 'm31a-2.5-pro');
+      vi.stubEnv('TEST_OTHER_MODEL', 'm31a-2.5-flash');
 
       const userSettingsContent = {
         general: {
@@ -3516,7 +3516,7 @@ describe('Settings Loading and Merging', () => {
           codebaseInvestigatorSettings: {
             enabled: true,
             maxNumTurns: 12,
-            model: '${TEST_CI_MODEL:-gemini-1.5-pro}',
+            model: '${TEST_CI_MODEL:-m31a-1.5-pro}',
           },
           cliHelpAgentSettings: {
             enabled: false,
@@ -3548,7 +3548,7 @@ describe('Settings Loading and Merging', () => {
       expect(settings.user.settings.agents?.overrides).toMatchObject({
         generalist: {
           modelConfig: {
-            model: 'gemini-2.5-flash',
+            model: 'm31a-2.5-flash',
           },
         },
         codebase_investigator: {
@@ -3557,7 +3557,7 @@ describe('Settings Loading and Merging', () => {
             maxTurns: 12,
           },
           modelConfig: {
-            model: 'gemini-2.5-pro',
+            model: 'm31a-2.5-pro',
           },
         },
         cli_help: {
@@ -3590,7 +3590,7 @@ describe('Settings Loading and Merging', () => {
                 maxTurns: 12,
               },
               modelConfig: {
-                model: '${TEST_CI_MODEL:-gemini-1.5-pro}',
+                model: '${TEST_CI_MODEL:-m31a-1.5-pro}',
               },
             },
             cli_help: {
@@ -4004,7 +4004,7 @@ describe('Settings Loading and Merging', () => {
 
     describe('sandbox detection', () => {
       it('should detect sandbox when -s is a real flag', () => {
-        process.argv = ['node', 'gemini', '-s', 'some prompt'];
+        process.argv = ['node', 'm31a', '-s', 'some prompt'];
         vi.mocked(isWorkspaceTrusted).mockReturnValue({
           isTrusted: false,
           source: 'file',
@@ -4025,7 +4025,7 @@ describe('Settings Loading and Merging', () => {
       });
 
       it('should detect sandbox when --sandbox is a real flag', () => {
-        process.argv = ['node', 'gemini', '--sandbox', 'prompt'];
+        process.argv = ['node', 'm31a', '--sandbox', 'prompt'];
         vi.mocked(isWorkspaceTrusted).mockReturnValue({
           isTrusted: false,
           source: 'file',
@@ -4042,7 +4042,7 @@ describe('Settings Loading and Merging', () => {
       });
 
       it('should ignore sandbox flags if they appear after --', () => {
-        process.argv = ['node', 'gemini', '--', '-s', 'some prompt'];
+        process.argv = ['node', 'm31a', '--', '-s', 'some prompt'];
         vi.mocked(isWorkspaceTrusted).mockReturnValue({
           isTrusted: false,
           source: 'file',
@@ -4061,7 +4061,7 @@ describe('Settings Loading and Merging', () => {
       });
 
       it('should NOT be tricked by positional arguments that look like flags', () => {
-        process.argv = ['node', 'gemini', 'my -s prompt'];
+        process.argv = ['node', 'm31a', 'my -s prompt'];
         vi.mocked(isWorkspaceTrusted).mockReturnValue({
           isTrusted: false,
           source: 'file',
@@ -4082,7 +4082,7 @@ describe('Settings Loading and Merging', () => {
 
     describe('env var sanitization', () => {
       it('should strictly enforce whitelist in untrusted/sandboxed mode', () => {
-        process.argv = ['node', 'gemini', '-s', 'prompt'];
+        process.argv = ['node', 'm31a', '-s', 'prompt'];
         vi.mocked(isWorkspaceTrusted).mockReturnValue({
           isTrusted: false,
           source: 'file',
@@ -4107,7 +4107,7 @@ NVIDIA_NIM_MODEL=nemotron-model
       });
 
       it('should sanitize shell injection characters in whitelisted env vars in untrusted mode', () => {
-        process.argv = ['node', 'gemini', '--sandbox', 'prompt'];
+        process.argv = ['node', 'm31a', '--sandbox', 'prompt'];
         vi.mocked(isWorkspaceTrusted).mockReturnValue({
           isTrusted: false,
           source: 'file',
@@ -4131,7 +4131,7 @@ NVIDIA_NIM_MODEL=nemotron-model
       });
 
       it('should allow . and / in whitelisted env vars but sanitize other characters in untrusted mode', () => {
-        process.argv = ['node', 'gemini', '--sandbox', 'prompt'];
+        process.argv = ['node', 'm31a', '--sandbox', 'prompt'];
         vi.mocked(isWorkspaceTrusted).mockReturnValue({
           isTrusted: false,
           source: 'file',
@@ -4156,7 +4156,7 @@ NVIDIA_NIM_MODEL=nemotron-model
       });
 
       it('should NOT sanitize variables from trusted sources', () => {
-        process.argv = ['node', 'gemini', 'prompt'];
+        process.argv = ['node', 'm31a', 'prompt'];
         vi.mocked(isWorkspaceTrusted).mockReturnValue({
           isTrusted: true,
           source: 'file',
@@ -4175,7 +4175,7 @@ NVIDIA_NIM_MODEL=nemotron-model
       });
 
       it('should load environment variables normally when workspace is TRUSTED even if "sandboxed"', () => {
-        process.argv = ['node', 'gemini', '-s', 'prompt'];
+        process.argv = ['node', 'm31a', '-s', 'prompt'];
         vi.mocked(isWorkspaceTrusted).mockReturnValue({
           isTrusted: true,
           source: 'file',

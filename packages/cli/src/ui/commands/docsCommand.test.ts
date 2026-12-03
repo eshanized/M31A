@@ -50,7 +50,7 @@ describe('docsCommand', () => {
     }
 
     // Simulate a sandbox environment
-    vi.stubEnv('SANDBOX', 'gemini-sandbox');
+    vi.stubEnv('SANDBOX', 'm31a-sandbox');
     const docsUrl = 'https://github.com/eshanized/M31A#readme';
 
     await docsCommand.action(mockContext, '');

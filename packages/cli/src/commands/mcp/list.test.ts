@@ -49,13 +49,13 @@ vi.mock('@m31a/core', async (importOriginal) => {
     },
     Storage: Object.assign(
       vi.fn().mockImplementation((_cwd: string) => ({
-        getGlobalSettingsPath: () => '/tmp/gemini/settings.json',
-        getWorkspaceSettingsPath: () => '/tmp/gemini/workspace-settings.json',
+        getGlobalSettingsPath: () => '/tmp/m31a/settings.json',
+        getWorkspaceSettingsPath: () => '/tmp/m31a/workspace-settings.json',
         getProjectTempDir: () => '/test/home/.m31a/tmp/mocked_hash',
       })),
       {
-        getGlobalSettingsPath: () => '/tmp/gemini/settings.json',
-        getGlobalM31aDir: () => '/tmp/gemini',
+        getGlobalSettingsPath: () => '/tmp/m31a/settings.json',
+        getGlobalM31aDir: () => '/tmp/m31a',
       },
     ),
     M31A_DIR: '.m31a',

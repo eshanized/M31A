@@ -268,14 +268,14 @@ vi.mock('./ui/utils/mouse.js', () => ({
 }));
 
 vi.mock('./validateNonInterActiveAuth.js', () => ({
-  validateNonInteractiveAuth: vi.fn().mockResolvedValue('google'),
+  validateNonInteractiveAuth: vi.fn().mockResolvedValue('nvidia-nim'),
 }));
 
 vi.mock('./config/auth.js', () => ({
   validateAuthMethod: vi.fn().mockResolvedValue(null),
 }));
 
-describe('gemini.tsx main function', () => {
+describe('m31a.tsx main function', () => {
   let originalIsTTY: boolean | undefined;
   let initialUnhandledRejectionListeners: NodeJS.UnhandledRejectionListener[] =
     [];
@@ -474,7 +474,7 @@ describe('getNodeMemoryArgs', () => {
   });
 });
 
-describe('gemini.tsx main function kitty protocol', () => {
+describe('m31a.tsx main function kitty protocol', () => {
   let originalEnvNoRelaunch: string | undefined;
   let originalIsTTY: boolean | undefined;
   let originalIsRaw: boolean | undefined;
@@ -737,7 +737,7 @@ describe('gemini.tsx main function kitty protocol', () => {
       createMockSettings({
         merged: {
           advanced: {},
-          security: { auth: { selectedType: 'google' } },
+          security: { auth: { selectedType: 'nvidia-nim' } },
           ui: {},
         },
         workspace: { settings: {} },
@@ -793,7 +793,7 @@ describe('gemini.tsx main function kitty protocol', () => {
     const mockSettings = createMockSettings({
       merged: {
         advanced: {},
-        security: { auth: { selectedType: 'google' } },
+        security: { auth: { selectedType: 'nvidia-nim' } },
         ui: {},
       },
       workspace: { settings: {} },
@@ -1143,7 +1143,7 @@ describe('resolveSessionId', () => {
       messages: [
         { type: 'info', content: 'Old info', id: '1' },
         { type: 'user', content: 'Hello', id: '2' },
-        { type: 'gemini', content: 'Hi', id: '3' },
+        { type: 'm31a', content: 'Hi', id: '3' },
         { type: 'error', content: 'Old error', id: '4' },
         { type: 'user', id: '5' }, // Missing content
         null, // Null object
@@ -1182,7 +1182,7 @@ describe('resolveSessionId', () => {
         content: 'Hello',
       });
       expect(resumedSessionData?.conversation.messages![2]).toMatchObject({
-        type: 'gemini',
+        type: 'm31a',
         content: 'Hi',
       });
 
@@ -1281,7 +1281,7 @@ describe('resolveSessionId', () => {
   });
 });
 
-describe('gemini.tsx main function exit codes', () => {
+describe('m31a.tsx main function exit codes', () => {
   let originalEnvNoRelaunch: string | undefined;
   let originalIsTTY: boolean | undefined;
 
@@ -1361,7 +1361,9 @@ describe('gemini.tsx main function exit codes', () => {
     vi.mocked(loadSettings).mockReturnValue(
       createMockSettings({
         merged: {
-          security: { auth: { selectedType: 'google', useExternal: false } },
+          security: {
+            auth: { selectedType: 'nvidia-nim', useExternal: false },
+          },
         },
       }),
     );
@@ -1399,7 +1401,9 @@ describe('gemini.tsx main function exit codes', () => {
     vi.mocked(loadSettings).mockReturnValue(
       createMockSettings({
         merged: {
-          security: { auth: { selectedType: 'google', useExternal: false } },
+          security: {
+            auth: { selectedType: 'nvidia-nim', useExternal: false },
+          },
         },
       }),
     );
@@ -1458,7 +1462,9 @@ describe('gemini.tsx main function exit codes', () => {
     vi.mocked(loadSettings).mockReturnValue(
       createMockSettings({
         merged: {
-          security: { auth: { selectedType: 'google', useExternal: false } },
+          security: {
+            auth: { selectedType: 'nvidia-nim', useExternal: false },
+          },
         },
       }),
     );
@@ -1740,7 +1746,7 @@ describe('project hooks loading based on trust', () => {
           settings: { hooks },
         },
         merged: {
-          security: { auth: { selectedType: 'google' } },
+          security: { auth: { selectedType: 'nvidia-nim' } },
         },
       }),
     );
@@ -1765,7 +1771,7 @@ describe('project hooks loading based on trust', () => {
           settings: {},
         },
         merged: {
-          security: { auth: { selectedType: 'google' } },
+          security: { auth: { selectedType: 'nvidia-nim' } },
         },
       }),
     );

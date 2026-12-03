@@ -273,8 +273,8 @@ describe('SlashCommandConflictHandler', () => {
     simulateEvent([
       {
         name: 'chat',
-        renamedTo: 'google-workspace.chat',
-        loserExtensionName: 'google-workspace',
+        renamedTo: 'workspace.chat',
+        loserExtensionName: 'workspace',
         loserKind: CommandKind.SKILL,
         winnerKind: CommandKind.BUILT_IN,
       },
@@ -284,7 +284,7 @@ describe('SlashCommandConflictHandler', () => {
 
     expect(coreEvents.emitFeedback).toHaveBeenCalledWith(
       'info',
-      "Extension 'google-workspace' skill '/chat' was renamed to '/google-workspace.chat' because it conflicts with built-in command.",
+      "Extension 'workspace' skill '/chat' was renamed to '/workspace.chat' because it conflicts with built-in command.",
     );
   });
 });

@@ -509,7 +509,7 @@ describe('extensionsCommand', () => {
     it('should only add an info message in a sandbox environment', async () => {
       // Simulate a sandbox environment
       vi.stubEnv('NODE_ENV', '');
-      vi.stubEnv('SANDBOX', 'gemini-sandbox');
+      vi.stubEnv('SANDBOX', 'm31a-sandbox');
       const extensionsUrl = 'https://github.com/eshanized/M31A#extensions';
 
       await exploreAction(mockContext, '');

@@ -21,7 +21,7 @@ vi.mock('@m31a/core', async () => {
 });
 
 describe('VoiceModelDialog', () => {
-  it('should render local Whisper model selection options without Google Cloud warnings', async () => {
+  it('should render local Whisper model selection options without cloud warnings', async () => {
     const onClose = vi.fn();
     const { lastFrame, waitUntilReady } = await renderWithProviders(
       <VoiceModelDialog onClose={onClose} />,

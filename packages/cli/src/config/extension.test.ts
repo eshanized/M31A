@@ -1994,8 +1994,8 @@ ${INSTALL_WARNING_MESSAGE}`,
     });
 
     describe('installing from github', () => {
-      const gitUrl = 'https://github.com/google/gemini-test-extension.git';
-      const extensionName = 'gemini-test-extension';
+      const gitUrl = 'https://github.com/example/m31a-test-extension.git';
+      const extensionName = 'm31a-test-extension';
 
       beforeEach(() => {
         // Mock the git clone behavior for github installs that fallback to it.
@@ -2124,9 +2124,7 @@ ${INSTALL_WARNING_MESSAGE}`,
         // We should not see the request to use git clone, this is a repo that
         // has no github releases so it is the only install method.
         expect(mockRequestConsent).toHaveBeenCalledExactlyOnceWith(
-          expect.stringContaining(
-            'Installing extension "gemini-test-extension"',
-          ),
+          expect.stringContaining('Installing extension "m31a-test-extension"'),
         );
         expect(mockGit.clone).toHaveBeenCalled();
         const metadataPath = path.join(
@@ -2284,10 +2282,10 @@ ${INSTALL_WARNING_MESSAGE}`,
     });
 
     it('should uninstall an extension by its source URL', async () => {
-      const gitUrl = 'https://github.com/google/gemini-sql-extension.git';
+      const gitUrl = 'https://github.com/example/m31a-sql-extension.git';
       const sourceExtDir = createExtension({
         extensionsDir: userExtensionsDir,
-        name: 'gemini-sql-extension',
+        name: 'm31a-sql-extension',
         version: '1.0.0',
         installMetadata: {
           source: gitUrl,
@@ -2301,9 +2299,9 @@ ${INSTALL_WARNING_MESSAGE}`,
       expect(fs.existsSync(sourceExtDir)).toBe(false);
       expect(mockLogExtensionUninstall).toHaveBeenCalled();
       expect(ExtensionUninstallEvent).toHaveBeenCalledWith(
-        'gemini-sql-extension',
-        hashValue('gemini-sql-extension'),
-        hashValue('https://github.com/google/gemini-sql-extension'),
+        'm31a-sql-extension',
+        hashValue('m31a-sql-extension'),
+        hashValue('https://github.com/example/m31a-sql-extension'),
         'success',
       );
     });
@@ -2319,7 +2317,7 @@ ${INSTALL_WARNING_MESSAGE}`,
       await extensionManager.loadExtensions();
       await expect(
         extensionManager.uninstallExtension(
-          'https://github.com/google/no-metadata-extension',
+          'https://github.com/example/no-metadata-extension',
           false,
         ),
       ).rejects.toThrow('Extension not found.');

@@ -1,5 +1,5 @@
 {
-  "name": "google-workspace",
+  "name": "workspace",
   "tools": [
     {
       "name": "auth.clear",
@@ -37,7 +37,7 @@
     },
     {
       "name": "docs.getSuggestions",
-      "description": "Retrieves suggested edits from a Google Doc.",
+      "description": "Retrieves suggested edits from a Workspace Doc.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -60,7 +60,7 @@
     },
     {
       "name": "drive.getComments",
-      "description": "Retrieves comments from a Google Drive file (Docs, Sheets, Slides, etc.).",
+      "description": "Retrieves comments from a Cloud Drive file (Docs, Sheets, Slides, etc.).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -83,13 +83,13 @@
     },
     {
       "name": "docs.create",
-      "description": "Creates a new Google Doc. Can be blank or with initial text content.",
+      "description": "Creates a new Workspace Doc. Can be blank or with initial text content.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "title": {
             "type": "string",
-            "description": "The title for the new Google Doc."
+            "description": "The title for the new Workspace Doc."
           },
           "content": {
             "description": "The text content to create the document with.",
@@ -110,7 +110,7 @@
     },
     {
       "name": "docs.writeText",
-      "description": "Writes text to a Google Doc at a specified position.",
+      "description": "Writes text to a Workspace Doc at a specified position.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -145,7 +145,7 @@
     },
     {
       "name": "drive.findFolder",
-      "description": "Finds a folder by name in Google Drive.",
+      "description": "Finds a folder by name in Cloud Drive.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -168,7 +168,7 @@
     },
     {
       "name": "drive.createFolder",
-      "description": "Creates a new folder in Google Drive.",
+      "description": "Creates a new folder in Cloud Drive.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -197,7 +197,7 @@
     },
     {
       "name": "docs.getText",
-      "description": "Retrieves the text content of a Google Doc.",
+      "description": "Retrieves the text content of a Workspace Doc.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -224,7 +224,7 @@
     },
     {
       "name": "docs.replaceText",
-      "description": "Replaces all occurrences of a given text with new text in a Google Doc.",
+      "description": "Replaces all occurrences of a given text with new text in a Workspace Doc.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -259,7 +259,7 @@
     },
     {
       "name": "docs.formatText",
-      "description": "Applies formatting (bold, italic, headings, etc.) to text ranges in a Google Doc. Use after inserting text to apply rich formatting.",
+      "description": "Applies formatting (bold, italic, headings, etc.) to text ranges in a Workspace Doc. Use after inserting text to apply rich formatting.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -312,7 +312,7 @@
     },
     {
       "name": "slides.getText",
-      "description": "Retrieves the text content of a Google Slides presentation.",
+      "description": "Retrieves the text content of a Workspace Slides presentation.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -335,7 +335,7 @@
     },
     {
       "name": "slides.getMetadata",
-      "description": "Gets metadata about a Google Slides presentation.",
+      "description": "Gets metadata about a Workspace Slides presentation.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -358,7 +358,7 @@
     },
     {
       "name": "slides.getImages",
-      "description": "Downloads all images embedded in a Google Slides presentation to a local directory.",
+      "description": "Downloads all images embedded in a Workspace Slides presentation to a local directory.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -385,7 +385,7 @@
     },
     {
       "name": "slides.getSlideThumbnail",
-      "description": "Downloads a thumbnail image for a specific slide in a Google Slides presentation to a local path.",
+      "description": "Downloads a thumbnail image for a specific slide in a Workspace Slides presentation to a local path.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -416,7 +416,7 @@
     },
     {
       "name": "sheets.getText",
-      "description": "Retrieves the content of a Google Sheets spreadsheet.",
+      "description": "Retrieves the content of a Workspace Sheets spreadsheet.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -444,7 +444,7 @@
     },
     {
       "name": "sheets.getRange",
-      "description": "Gets values from a specific range in a Google Sheets spreadsheet.",
+      "description": "Gets values from a specific range in a Workspace Sheets spreadsheet.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -471,7 +471,7 @@
     },
     {
       "name": "sheets.getMetadata",
-      "description": "Gets metadata about a Google Sheets spreadsheet.",
+      "description": "Gets metadata about a Workspace Sheets spreadsheet.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -494,12 +494,12 @@
     },
     {
       "name": "drive.search",
-      "description": "Searches for files and folders in Google Drive. The query can be a simple search term, a Google Drive URL, or a full query string. For more information on query strings see: https://developers.google.com/drive/api/guides/search-files",
+      "description": "Searches for files and folders in Cloud Drive. The query can be a simple search term, a Cloud Drive URL, or a full query string. For more information on query strings see: https://example.com/drive/api/guides/search-files",
       "inputSchema": {
         "type": "object",
         "properties": {
           "query": {
-            "description": "A simple search term (e.g., \"Budget Q3\"), a Google Drive URL, or a full query string (e.g., \"name contains 'Budget' and owners in 'user@example.com'\").",
+            "description": "A simple search term (e.g., \"Budget Q3\"), a Cloud Drive URL, or a full query string (e.g., \"name contains 'Budget' and owners in 'user@example.com'\").",
             "type": "string"
           },
           "pageSize": {
@@ -536,7 +536,7 @@
     },
     {
       "name": "drive.downloadFile",
-      "description": "Downloads the content of a file from Google Drive to a local path. Note: Google Docs, Sheets, and Slides require specialized handling.",
+      "description": "Downloads the content of a file from Cloud Drive to a local path. Note: Workspace Docs, Sheets, and Slides require specialized handling.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -563,7 +563,7 @@
     },
     {
       "name": "drive.moveFile",
-      "description": "Moves a file or folder to a different folder in Google Drive.",
+      "description": "Moves a file or folder to a different folder in Cloud Drive.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -594,7 +594,7 @@
     },
     {
       "name": "drive.trashFile",
-      "description": "Moves a file or folder to the trash in Google Drive. This is a safe, reversible operation.",
+      "description": "Moves a file or folder to the trash in Cloud Drive. This is a safe, reversible operation.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -617,7 +617,7 @@
     },
     {
       "name": "drive.renameFile",
-      "description": "Renames a file or folder in Google Drive.",
+      "description": "Renames a file or folder in Cloud Drive.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -662,7 +662,7 @@
     },
     {
       "name": "calendar.createEvent",
-      "description": "Creates a new event in a calendar. Supports optional Google Meet link generation and Google Drive file attachments. When addGoogleMeet is true, the Meet URL will be in the response's hangoutLink field. Attachments fully replace any existing attachments.",
+      "description": "Creates a new event in a calendar. Supports optional Workspace Meet link generation and Cloud Drive file attachments. When addGoogleMeet is true, the Meet URL will be in the response's hangoutLink field. Attachments fully replace any existing attachments.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -717,11 +717,11 @@
             "enum": ["all", "externalOnly", "none"]
           },
           "addGoogleMeet": {
-            "description": "Whether to create a Google Meet link for the event. The Meet URL will be available in the response's hangoutLink field.",
+            "description": "Whether to create a Workspace Meet link for the event. The Meet URL will be available in the response's hangoutLink field.",
             "type": "boolean"
           },
           "attachments": {
-            "description": "Google Drive file attachments. IMPORTANT: Providing attachments fully REPLACES any existing attachments on the event (not appended).",
+            "description": "Cloud Drive file attachments. IMPORTANT: Providing attachments fully REPLACES any existing attachments on the event (not appended).",
             "type": "array",
             "items": {
               "type": "object",
@@ -729,7 +729,7 @@
                 "fileUrl": {
                   "type": "string",
                   "format": "uri",
-                  "description": "Google Drive file URL (e.g., https://drive.google.com/file/d/...)"
+                  "description": "Cloud Drive file URL (e.g., https://drive.workspace.com/file/d/...)"
                 },
                 "title": {
                   "description": "Display title for the attachment.",
@@ -861,7 +861,7 @@
     },
     {
       "name": "calendar.updateEvent",
-      "description": "Updates an existing event in a calendar. Supports adding Google Meet links and Google Drive file attachments. When addGoogleMeet is true, the Meet URL will be in the response's hangoutLink field. Attachments fully replace any existing attachments (not appended).",
+      "description": "Updates an existing event in a calendar. Supports adding Workspace Meet links and Cloud Drive file attachments. When addGoogleMeet is true, the Meet URL will be in the response's hangoutLink field. Attachments fully replace any existing attachments (not appended).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -916,11 +916,11 @@
             }
           },
           "addGoogleMeet": {
-            "description": "Whether to create a Google Meet link for the event. The Meet URL will be available in the response's hangoutLink field.",
+            "description": "Whether to create a Workspace Meet link for the event. The Meet URL will be available in the response's hangoutLink field.",
             "type": "boolean"
           },
           "attachments": {
-            "description": "Google Drive file attachments. IMPORTANT: Providing attachments fully REPLACES any existing attachments on the event (not appended).",
+            "description": "Cloud Drive file attachments. IMPORTANT: Providing attachments fully REPLACES any existing attachments on the event (not appended).",
             "type": "array",
             "items": {
               "type": "object",
@@ -928,7 +928,7 @@
                 "fileUrl": {
                   "type": "string",
                   "format": "uri",
-                  "description": "Google Drive file URL (e.g., https://drive.google.com/file/d/...)"
+                  "description": "Cloud Drive file URL (e.g., https://drive.workspace.com/file/d/...)"
                 },
                 "title": {
                   "description": "Display title for the attachment.",
@@ -1041,7 +1041,7 @@
     },
     {
       "name": "chat.findSpaceByName",
-      "description": "Finds a Google Chat space by its display name.",
+      "description": "Finds a Workspace Chat space by its display name.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1064,7 +1064,7 @@
     },
     {
       "name": "chat.sendMessage",
-      "description": "Sends a message to a Google Chat space.",
+      "description": "Sends a message to a Workspace Chat space.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1095,7 +1095,7 @@
     },
     {
       "name": "chat.getMessages",
-      "description": "Gets messages from a Google Chat space.",
+      "description": "Gets messages from a Workspace Chat space.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1171,7 +1171,7 @@
     },
     {
       "name": "chat.findDmByEmail",
-      "description": "Finds a Google Chat DM space by a user's email address.",
+      "description": "Finds a Workspace Chat DM space by a user's email address.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1196,7 +1196,7 @@
     },
     {
       "name": "chat.listThreads",
-      "description": "Lists threads from a Google Chat space in reverse chronological order.",
+      "description": "Lists threads from a Workspace Chat space in reverse chronological order.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -1227,7 +1227,7 @@
     },
     {
       "name": "chat.setUpSpace",
-      "description": "Sets up a new Google Chat space with a display name and a list of members.",
+      "description": "Sets up a new Workspace Chat space with a display name and a list of members.",
       "inputSchema": {
         "type": "object",
         "properties": {

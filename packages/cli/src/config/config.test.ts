@@ -437,10 +437,10 @@ describe('parseArguments', () => {
           '@path',
           './file.md',
           '--model',
-          'gemini-2.5-pro',
+          'm31a-2.5-pro',
         ],
         expectedQuery: '@path ./file.md',
-        expectedModel: 'gemini-2.5-pro',
+        expectedModel: 'm31a-2.5-pro',
         debug: false,
       },
       {
@@ -784,7 +784,7 @@ describe('loadCliConfig', () => {
       const argv = {
         query: undefined,
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        model: ['gemini-1.5-pro', 'gemini-2.0-flash'] as any,
+        model: ['m31a-1.5-pro', 'm31a-2.0-flash'] as any,
         sandbox: undefined,
         debug: false,
         prompt: undefined,
@@ -823,7 +823,7 @@ describe('loadCliConfig', () => {
         },
       );
 
-      expect(config.getModel()).toBe('gemini-2.0-flash');
+      expect(config.getModel()).toBe('m31a-2.0-flash');
     });
 
     it('should handle non-string model flags by coercing to string', async () => {
@@ -1871,17 +1871,17 @@ describe('loadCliConfig model selection', () => {
     const config = await loadCliConfig(
       createTestMergedSettings({
         model: {
-          name: 'gemini-2.5-pro',
+          name: 'm31a-2.5-pro',
         },
       }),
       'test-session',
       argv,
     );
 
-    expect(config.getModel()).toBe('gemini-2.5-pro');
+    expect(config.getModel()).toBe('m31a-2.5-pro');
   });
 
-  it('uses the default gemini model if nothing is set', async () => {
+  it('uses the default m31a model if nothing is set', async () => {
     process.argv = ['node', 'script.js']; // No model set.
     const argv = await parseArguments(createTestMergedSettings());
     const config = await loadCliConfig(
@@ -1896,23 +1896,23 @@ describe('loadCliConfig model selection', () => {
   });
 
   it('always prefers model from argv', async () => {
-    process.argv = ['node', 'script.js', '--model', 'gemini-2.5-flash-preview'];
+    process.argv = ['node', 'script.js', '--model', 'm31a-2.5-flash-preview'];
     const argv = await parseArguments(createTestMergedSettings());
     const config = await loadCliConfig(
       createTestMergedSettings({
         model: {
-          name: 'gemini-2.5-pro',
+          name: 'm31a-2.5-pro',
         },
       }),
       'test-session',
       argv,
     );
 
-    expect(config.getModel()).toBe('gemini-2.5-flash-preview');
+    expect(config.getModel()).toBe('m31a-2.5-flash-preview');
   });
 
   it('selects the model from argv if provided', async () => {
-    process.argv = ['node', 'script.js', '--model', 'gemini-2.5-flash-preview'];
+    process.argv = ['node', 'script.js', '--model', 'm31a-2.5-flash-preview'];
     const argv = await parseArguments(createTestMergedSettings());
     const config = await loadCliConfig(
       createTestMergedSettings({
@@ -1922,7 +1922,7 @@ describe('loadCliConfig model selection', () => {
       argv,
     );
 
-    expect(config.getModel()).toBe('gemini-2.5-flash-preview');
+    expect(config.getModel()).toBe('m31a-2.5-flash-preview');
   });
 
   it('selects the default auto model if provided via auto alias', async () => {
@@ -2598,7 +2598,7 @@ describe('loadCliConfig interactive', () => {
 
   it('should be interactive if positional prompt words are provided with other flags', async () => {
     process.stdin.isTTY = true;
-    process.argv = ['node', 'script.js', '--model', 'gemini-2.5-pro', 'Hello'];
+    process.argv = ['node', 'script.js', '--model', 'm31a-2.5-pro', 'Hello'];
     const argv = await parseArguments(createTestMergedSettings());
     const config = await loadCliConfig(
       createTestMergedSettings(),
@@ -2614,7 +2614,7 @@ describe('loadCliConfig interactive', () => {
       'node',
       'script.js',
       '--model',
-      'gemini-2.5-pro',
+      'm31a-2.5-pro',
       '--yolo',
       'Hello world',
     ];
@@ -2665,7 +2665,7 @@ describe('loadCliConfig interactive', () => {
       'node',
       'script.js',
       '--model',
-      'gemini-2.5-pro',
+      'm31a-2.5-pro',
       'write',
       'a',
       'function',
@@ -2682,7 +2682,7 @@ describe('loadCliConfig interactive', () => {
     expect(config.isInteractive()).toBe(true);
     expect(argv.query).toBe('write a function to sort array');
     expect(argv.promptInteractive).toBe('write a function to sort array');
-    expect(argv.model).toBe('gemini-2.5-pro');
+    expect(argv.model).toBe('m31a-2.5-pro');
   });
 
   it('should handle empty positional arguments', async () => {
@@ -2725,7 +2725,7 @@ describe('loadCliConfig interactive', () => {
 
   it('should be interactive if no positional prompt words are provided with flags', async () => {
     process.stdin.isTTY = true;
-    process.argv = ['node', 'script.js', '--model', 'gemini-2.5-pro'];
+    process.argv = ['node', 'script.js', '--model', 'm31a-2.5-pro'];
     const argv = await parseArguments(createTestMergedSettings());
     const config = await loadCliConfig(
       createTestMergedSettings(),
@@ -3305,14 +3305,14 @@ describe('Telemetry configuration via environment variables', () => {
 
   it('should prioritize M31A_TELEMETRY_OTLP_ENDPOINT over settings and default env var', async () => {
     vi.stubEnv('OTEL_EXPORTER_OTLP_ENDPOINT', 'http://default.env.com');
-    vi.stubEnv('M31A_TELEMETRY_OTLP_ENDPOINT', 'http://gemini.env.com');
+    vi.stubEnv('M31A_TELEMETRY_OTLP_ENDPOINT', 'http://m31a.env.com');
     process.argv = ['node', 'script.js'];
     const argv = await parseArguments(createTestMergedSettings());
     const settings = createTestMergedSettings({
       telemetry: { otlpEndpoint: 'http://settings.com' },
     });
     const config = await loadCliConfig(settings, 'test-session', argv);
-    expect(config.getTelemetryOtlpEndpoint()).toBe('http://gemini.env.com');
+    expect(config.getTelemetryOtlpEndpoint()).toBe('http://m31a.env.com');
   });
 
   it('should prioritize M31A_TELEMETRY_OTLP_PROTOCOL over settings', async () => {
@@ -3338,14 +3338,14 @@ describe('Telemetry configuration via environment variables', () => {
   });
 
   it('should prioritize M31A_TELEMETRY_OUTFILE over settings', async () => {
-    vi.stubEnv('M31A_TELEMETRY_OUTFILE', '/gemini/env/telemetry.log');
+    vi.stubEnv('M31A_TELEMETRY_OUTFILE', '/m31a/env/telemetry.log');
     process.argv = ['node', 'script.js'];
     const argv = await parseArguments(createTestMergedSettings());
     const settings = createTestMergedSettings({
       telemetry: { outfile: '/settings/telemetry.log' },
     });
     const config = await loadCliConfig(settings, 'test-session', argv);
-    expect(config.getTelemetryOutfile()).toBe('/gemini/env/telemetry.log');
+    expect(config.getTelemetryOutfile()).toBe('/m31a/env/telemetry.log');
   });
 
   it('should prioritize M31A_TELEMETRY_USE_COLLECTOR over settings', async () => {
@@ -3922,7 +3922,7 @@ describe('nested interactive session and invalid config subcommand guards', () =
     );
   });
 
-  it('should abort with exit code 1 when invoking gemini config set inside M31A_IN_SHELL=1', async () => {
+  it('should abort with exit code 1 when invoking m31a config set inside M31A_IN_SHELL=1', async () => {
     vi.stubEnv('M31A_IN_SHELL', '1');
     process.argv = [
       'node',
@@ -3930,7 +3930,7 @@ describe('nested interactive session and invalid config subcommand guards', () =
       'config',
       'set',
       'default-model',
-      'gemini-2.5',
+      'm31a-2.5',
       '-y',
     ];
     const mockConsoleError = vi
@@ -3969,14 +3969,14 @@ describe('nested interactive session and invalid config subcommand guards', () =
     expect(argv.prompt).toBe('summarize this');
   });
 
-  it('should reject invalid gemini config subcommand with exit code 1 outside nested shell', async () => {
+  it('should reject invalid m31a config subcommand with exit code 1 outside nested shell', async () => {
     process.argv = [
       'node',
       'script.js',
       'config',
       'set',
       'default-model',
-      'gemini-2.5',
+      'm31a-2.5',
       '-y',
     ];
     const mockConsoleError = vi
@@ -4001,7 +4001,7 @@ describe('nested interactive session and invalid config subcommand guards', () =
       'script.js',
       'config set',
       'default-model',
-      'gemini-2.5',
+      'm31a-2.5',
     ];
     const mockConsoleError = vi
       .spyOn(console, 'error')

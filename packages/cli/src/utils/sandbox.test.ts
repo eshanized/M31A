@@ -202,7 +202,7 @@ describe('sandbox', () => {
       vi.mocked(os.tmpdir).mockReturnValue('/var/folders/test/T');
       vi.mocked(fs.realpathSync).mockImplementation((p) => p as string);
       vi.mocked(fs.mkdtempSync).mockReturnValue(
-        '/var/folders/test/T/gemini-sandbox-tmp-123456',
+        '/var/folders/test/T/m31a-sandbox-tmp-123456',
       );
 
       const config: SandboxConfig = createMockSandboxConfig({
@@ -235,7 +235,7 @@ describe('sandbox', () => {
       // Verify that an isolated temporary directory was created
       expect(fs.mkdtempSync).toHaveBeenCalledWith(
         expect.stringContaining(
-          path.join('/var/folders/test/T', 'gemini-sandbox-'),
+          path.join('/var/folders/test/T', 'm31a-sandbox-'),
         ),
       );
 
@@ -244,7 +244,7 @@ describe('sandbox', () => {
 
       // Verify that TMP_DIR argument passed to seatbelt is the isolated temp directory, NOT host tmpdir
       expect(spawnArgs).toContain(
-        'TMP_DIR=/var/folders/test/T/gemini-sandbox-tmp-123456',
+        'TMP_DIR=/var/folders/test/T/m31a-sandbox-tmp-123456',
       );
       expect(spawnArgs).not.toContain('TMP_DIR=/var/folders/test/T');
 
@@ -252,12 +252,12 @@ describe('sandbox', () => {
       const shCommand = spawnArgs[spawnArgs.indexOf('sh') + 2];
       expect(shCommand).toContain('TMPDIR=');
       expect(shCommand).toContain(
-        '/var/folders/test/T/gemini-sandbox-tmp-123456',
+        '/var/folders/test/T/m31a-sandbox-tmp-123456',
       );
 
       // Verify cleanup of the isolated temporary directory
       expect(fs.rmSync).toHaveBeenCalledWith(
-        '/var/folders/test/T/gemini-sandbox-tmp-123456',
+        '/var/folders/test/T/m31a-sandbox-tmp-123456',
         expect.objectContaining({ recursive: true, force: true }),
       );
 
@@ -279,7 +279,7 @@ describe('sandbox', () => {
       vi.mocked(os.tmpdir).mockReturnValue('/var/folders/test/T');
       vi.mocked(fs.realpathSync).mockImplementation((p) => p as string);
       vi.mocked(fs.mkdtempSync).mockReturnValue(
-        '/var/folders/test/T/gemini-sandbox-tmp-error',
+        '/var/folders/test/T/m31a-sandbox-tmp-error',
       );
       vi.mocked(fs.rmSync).mockImplementation(() => {
         throw new Error('EPERM: operation not permitted');
@@ -426,7 +426,7 @@ describe('sandbox', () => {
       vi.mocked(os.platform).mockReturnValue('darwin');
       vi.mocked(fs.existsSync).mockImplementation((p) =>
         String(p).includes(
-          'gemini-sandbox-macos-permissive-open-a1b2c3d4e5f6.sb',
+          'm31a-sandbox-macos-permissive-open-a1b2c3d4e5f6.sb',
         ),
       );
 
@@ -460,7 +460,7 @@ describe('sandbox', () => {
       // Verify fs.writeFileSync was called with the temp profile file, content, and 0o600 permissions
       expect(fs.writeFileSync).toHaveBeenCalledWith(
         expect.stringContaining(
-          'gemini-sandbox-macos-permissive-open-a1b2c3d4e5f6.sb',
+          'm31a-sandbox-macos-permissive-open-a1b2c3d4e5f6.sb',
         ),
         expect.stringContaining('deny default'),
         expect.objectContaining({
@@ -475,7 +475,7 @@ describe('sandbox', () => {
         expect.arrayContaining([
           '-f',
           expect.stringContaining(
-            'gemini-sandbox-macos-permissive-open-a1b2c3d4e5f6.sb',
+            'm31a-sandbox-macos-permissive-open-a1b2c3d4e5f6.sb',
           ),
         ]),
         expect.objectContaining({ stdio: 'inherit' }),
@@ -493,7 +493,7 @@ describe('sandbox', () => {
       // Verify fs.unlinkSync was called to clean up the temp file
       expect(fs.unlinkSync).toHaveBeenCalledWith(
         expect.stringContaining(
-          'gemini-sandbox-macos-permissive-open-a1b2c3d4e5f6.sb',
+          'm31a-sandbox-macos-permissive-open-a1b2c3d4e5f6.sb',
         ),
       );
     });
@@ -513,7 +513,7 @@ describe('sandbox', () => {
         vi.mocked(os.platform).mockReturnValue('darwin');
         // Mock existsSync to return false for the profile file but true for temp directories
         vi.mocked(fs.existsSync).mockImplementation((p) =>
-          String(p).includes('gemini-sandbox-macos-'),
+          String(p).includes('m31a-sandbox-macos-'),
         );
 
         vi.stubEnv('SEATBELT_PROFILE', profile);
@@ -544,7 +544,7 @@ describe('sandbox', () => {
 
         // Verify fs.writeFileSync was called with the correct file mode and content for the profile
         expect(fs.writeFileSync).toHaveBeenCalledWith(
-          expect.stringContaining(`gemini-sandbox-macos-${profile}-`),
+          expect.stringContaining(`m31a-sandbox-macos-${profile}-`),
           expect.stringContaining('deny default'),
           expect.objectContaining({
             encoding: 'utf8',
@@ -671,7 +671,7 @@ describe('sandbox', () => {
       // Should only create the sandbox temp directory, not the settings fallback directory
       expect(fs.mkdtempSync).toHaveBeenCalledTimes(1);
       expect(fs.mkdtempSync).toHaveBeenCalledWith(
-        path.join('/mock/tmp', 'gemini-sandbox-'),
+        path.join('/mock/tmp', 'm31a-sandbox-'),
       );
       expect(fs.writeFileSync).toHaveBeenCalledWith(
         expect.stringMatching(/settings\.json$/),
@@ -1011,7 +1011,7 @@ describe('sandbox', () => {
         expect.arrayContaining([
           '--volume',
           expect.stringMatching(
-            /gemini-sandbox.*:[\\/]home[\\/]node[\\/]\.m31a:rw$/,
+            /m31a-sandbox.*:[\\/]home[\\/]node[\\/]\.m31a:rw$/,
           ),
         ]),
         expect.any(Object),
@@ -1019,7 +1019,7 @@ describe('sandbox', () => {
 
       // Verify that ephemeral sandbox directory permissions are restricted to owner (0o700)
       expect(fs.chmodSync).toHaveBeenCalledWith(
-        expect.stringContaining('gemini-sandbox-'),
+        expect.stringContaining('m31a-sandbox-'),
         0o700,
       );
     });
@@ -1213,7 +1213,7 @@ describe('sandbox', () => {
     it('should reject running LXC sandbox from a sensitive working directory with FatalSandboxError', async () => {
       const config: SandboxConfig = createMockSandboxConfig({
         command: 'lxc',
-        image: 'gemini-sandbox',
+        image: 'm31a-sandbox',
       });
       const targetDir = path.resolve('/home/user');
       const cwdSpy = vi.spyOn(process, 'cwd').mockReturnValue(targetDir);
@@ -1501,7 +1501,7 @@ describe('sandbox', () => {
       const args = vi.mocked(spawn).mock.calls[1][1] as string[];
       const entrypointCmd = args[args.length - 1];
       expect(entrypointCmd).toContain('if command -v useradd');
-      expect(entrypointCmd).toContain('groupadd -g 1000 -o gemini');
+      expect(entrypointCmd).toContain('groupadd -g 1000 -o m31a');
       expect(entrypointCmd).toContain('id 1000');
       expect(entrypointCmd).toContain('useradd -o -u 1000');
       expect(entrypointCmd).toContain('USER_NAME=$(id -nu 1000 2>/dev/null);');
@@ -1621,10 +1621,10 @@ describe('sandbox', () => {
 
     describe('LXC sandbox', () => {
       const LXC_RUNNING = JSON.stringify([
-        { name: 'gemini-sandbox', status: 'Running' },
+        { name: 'm31a-sandbox', status: 'Running' },
       ]);
       const LXC_STOPPED = JSON.stringify([
-        { name: 'gemini-sandbox', status: 'Stopped' },
+        { name: 'm31a-sandbox', status: 'Stopped' },
       ]);
 
       beforeEach(() => {
@@ -1635,7 +1635,7 @@ describe('sandbox', () => {
         process.env['TEST_LXC_LIST_OUTPUT'] = LXC_RUNNING;
         const config: SandboxConfig = createMockSandboxConfig({
           command: 'lxc',
-          image: 'gemini-sandbox',
+          image: 'm31a-sandbox',
         });
 
         const mockSpawnProcess = new EventEmitter() as unknown as ReturnType<
@@ -1660,7 +1660,7 @@ describe('sandbox', () => {
 
         expect(spawn).toHaveBeenCalledWith(
           'lxc',
-          expect.arrayContaining(['exec', 'gemini-sandbox', '--cwd']),
+          expect.arrayContaining(['exec', 'm31a-sandbox', '--cwd']),
           expect.objectContaining({ stdio: 'inherit' }),
         );
       });
@@ -1669,7 +1669,7 @@ describe('sandbox', () => {
         process.env['TEST_LXC_LIST_OUTPUT'] = 'throw';
         const config: SandboxConfig = createMockSandboxConfig({
           command: 'lxc',
-          image: 'gemini-sandbox',
+          image: 'm31a-sandbox',
         });
 
         await expect(start_sandbox(config)).rejects.toThrow(
@@ -1681,7 +1681,7 @@ describe('sandbox', () => {
         process.env['TEST_LXC_LIST_OUTPUT'] = LXC_STOPPED;
         const config: SandboxConfig = createMockSandboxConfig({
           command: 'lxc',
-          image: 'gemini-sandbox',
+          image: 'm31a-sandbox',
         });
 
         await expect(start_sandbox(config)).rejects.toThrow(/is not running/);
@@ -1691,7 +1691,7 @@ describe('sandbox', () => {
         process.env['TEST_LXC_LIST_OUTPUT'] = '[]';
         const config: SandboxConfig = createMockSandboxConfig({
           command: 'lxc',
-          image: 'gemini-sandbox',
+          image: 'm31a-sandbox',
         });
 
         await expect(start_sandbox(config)).rejects.toThrow(/not found/);

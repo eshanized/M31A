@@ -269,7 +269,7 @@ describe('chatCommand', () => {
     it('should resume a conversation with matching authType', async () => {
       const conversation: Content[] = [
         { role: 'user', parts: [{ text: 'system setup' }] },
-        { role: 'user', parts: [{ text: 'hello gemini' }] },
+        { role: 'user', parts: [{ text: 'hello m31a' }] },
         { role: 'model', parts: [{ text: 'hello world' }] },
       ];
       mockLoadCheckpoint.mockResolvedValue({
@@ -282,8 +282,8 @@ describe('chatCommand', () => {
       expect(result).toEqual({
         type: 'load_history',
         history: [
-          { type: 'user', text: 'hello gemini' },
-          { type: 'gemini', text: 'hello world' },
+          { type: 'user', text: 'hello m31a' },
+          { type: 'm31a', text: 'hello world' },
         ] as HistoryItemWithoutId[],
         clientHistory: conversation,
       });
@@ -292,7 +292,7 @@ describe('chatCommand', () => {
     it('should block resuming a conversation with mismatched authType', async () => {
       const conversation: Content[] = [
         { role: 'user', parts: [{ text: 'system setup' }] },
-        { role: 'user', parts: [{ text: 'hello gemini' }] },
+        { role: 'user', parts: [{ text: 'hello m31a' }] },
         { role: 'model', parts: [{ text: 'hello world' }] },
       ];
       mockLoadCheckpoint.mockResolvedValue({
@@ -312,7 +312,7 @@ describe('chatCommand', () => {
     it('should resume a legacy conversation without authType', async () => {
       const conversation: Content[] = [
         { role: 'user', parts: [{ text: 'system setup' }] },
-        { role: 'user', parts: [{ text: 'hello gemini' }] },
+        { role: 'user', parts: [{ text: 'hello m31a' }] },
         { role: 'model', parts: [{ text: 'hello world' }] },
       ];
       mockLoadCheckpoint.mockResolvedValue({ history: conversation });
@@ -322,8 +322,8 @@ describe('chatCommand', () => {
       expect(result).toEqual({
         type: 'load_history',
         history: [
-          { type: 'user', text: 'hello gemini' },
-          { type: 'gemini', text: 'hello world' },
+          { type: 'user', text: 'hello m31a' },
+          { type: 'm31a', text: 'hello world' },
         ] as HistoryItemWithoutId[],
         clientHistory: conversation,
       });
@@ -443,7 +443,7 @@ describe('chatCommand', () => {
     beforeEach(() => {
       shareCommand = getSubCommand('share');
       vi.spyOn(process, 'cwd').mockReturnValue(
-        path.resolve('/usr/local/google/home/myuser/m31a'),
+        path.resolve('/home/myuser/m31a'),
       );
       vi.spyOn(Date, 'now').mockReturnValue(1234567890);
       mockGetHistory.mockReturnValue(mockHistory);
@@ -454,7 +454,7 @@ describe('chatCommand', () => {
       const result = await shareCommand?.action?.(mockContext, '');
       const expectedPath = path.join(
         process.cwd(),
-        'gemini-conversation-1234567890.json',
+        'm31a-conversation-1234567890.json',
       );
       expect(mockExport).toHaveBeenCalledWith({
         history: mockHistory,

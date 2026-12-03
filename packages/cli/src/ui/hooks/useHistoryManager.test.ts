@@ -91,7 +91,7 @@ describe('useHistoryManager', () => {
       text: 'First',
     };
     const itemData2: Omit<HistoryItem, 'id'> = {
-      type: 'gemini', // Replaced HistoryItemType.M31A
+      type: 'm31a', // Replaced HistoryItemType.M31A
       text: 'Second',
     };
 
@@ -115,7 +115,7 @@ describe('useHistoryManager', () => {
     const { result } = await renderHook(() => useHistory());
     const timestamp = Date.now();
     const initialItem: Omit<HistoryItem, 'id'> = {
-      type: 'gemini', // Replaced HistoryItemType.M31A
+      type: 'm31a', // Replaced HistoryItemType.M31A
       text: 'Initial content',
     };
     let itemId!: number;
@@ -166,7 +166,7 @@ describe('useHistoryManager', () => {
       text: 'First',
     };
     const itemData2: Omit<HistoryItem, 'id'> = {
-      type: 'gemini', // Replaced HistoryItemType.M31A
+      type: 'm31a', // Replaced HistoryItemType.M31A
       text: 'Second',
     };
 
@@ -196,7 +196,7 @@ describe('useHistoryManager', () => {
       text: 'Duplicate message',
     };
     const itemData3: Omit<HistoryItem, 'id'> = {
-      type: 'gemini', // Replaced HistoryItemType.M31A
+      type: 'm31a', // Replaced HistoryItemType.M31A
       text: 'M31A response',
     };
     const itemData4: Omit<HistoryItem, 'id'> = {
@@ -225,7 +225,7 @@ describe('useHistoryManager', () => {
       text: 'Message 1',
     };
     const itemData2: Omit<HistoryItem, 'id'> = {
-      type: 'gemini', // Replaced HistoryItemType.M31A
+      type: 'm31a', // Replaced HistoryItemType.M31A
       text: 'M31A response',
     };
     const itemData3: Omit<HistoryItem, 'id'> = {

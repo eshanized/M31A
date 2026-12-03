@@ -1080,7 +1080,7 @@ describe('ExtensionManager', () => {
 
   describe('Windows directory removal retry during update and uninstall', () => {
     it('retries removing old extension directory on transient EBUSY during update', async () => {
-      const extName = 'google-workspace';
+      const extName = 'workspace';
       const extDir = path.join(userExtensionsDir, extName);
       fs.mkdirSync(extDir, { recursive: true });
       fs.writeFileSync(

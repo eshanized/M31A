@@ -215,7 +215,7 @@ describe('relaunchAppInChildProcess', () => {
         '--max-old-space-size=4096',
         '--experimental-modules',
       ];
-      const additionalScriptArgs = ['--model', 'gemini-1.5-pro', '--debug'];
+      const additionalScriptArgs = ['--model', 'm31a-1.5-pro', '--debug'];
 
       const mockChild = createMockChildProcess(0, true);
       mockedSpawn.mockReturnValue(mockChild);
@@ -233,7 +233,7 @@ describe('relaunchAppInChildProcess', () => {
           '--experimental-modules',
           '/path/to/cli.js',
           '--model',
-          'gemini-1.5-pro',
+          'm31a-1.5-pro',
           '--debug',
           'command',
           '--flag=value',
@@ -259,12 +259,7 @@ describe('relaunchAppInChildProcess', () => {
       vi.stubEnv('IS_BINARY', 'true');
       // execArgv should be inherited, not duplicated in NODE_OPTIONS
       process.execArgv = ['--inspect=9229'];
-      process.argv = [
-        '/usr/bin/gemini',
-        '/usr/bin/gemini',
-        'command',
-        '--verbose',
-      ];
+      process.argv = ['/usr/bin/m31a', '/usr/bin/m31a', 'command', '--verbose'];
 
       const additionalNodeArgs = ['--max-old-space-size=8192'];
       const additionalScriptArgs: string[] = [];
@@ -292,7 +287,7 @@ describe('relaunchAppInChildProcess', () => {
       vi.stubEnv('IS_BINARY', 'true');
       vi.stubEnv('NODE_OPTIONS', '--existing-flag');
       process.execArgv = ['--inspect']; // inherited from env/binary, should not be duplicated
-      process.argv = ['/usr/bin/gemini', '/usr/bin/gemini', 'command'];
+      process.argv = ['/usr/bin/m31a', '/usr/bin/m31a', 'command'];
 
       // In our use case, these are simple flags like --max-old-space-size=X
       const additionalNodeArgs = ['--max-old-space-size=8192'];
@@ -367,10 +362,10 @@ describe('relaunchAppInChildProcess', () => {
       // Emit IPC message from child
       mockChild.emit('message', {
         type: 'auth-selected-type',
-        authType: 'login_with_google',
+        authType: 'nvidia-nim',
       });
 
-      expect(process.env['M31A_AUTH_OVERRIDE']).toBe('login_with_google');
+      expect(process.env['M31A_AUTH_OVERRIDE']).toBe('nvidia-nim');
 
       // Close child
       mockChild.emit('close', 0);
@@ -417,7 +412,7 @@ describe('relaunchAppInChildProcess', () => {
             });
             child.emit('message', {
               type: 'auth-selected-type',
-              authType: 'login_with_google',
+              authType: 'nvidia-nim',
             });
             child.emit('close', RELAUNCH_EXIT_CODE);
           } else if (spawnCount === 2) {
@@ -443,9 +438,7 @@ describe('relaunchAppInChildProcess', () => {
         expect(capturedSpawns[1]?.cwd).toBe(selectedPath);
         expect(capturedSpawns[1]?.args).toContain(process.argv[1]);
         expect(capturedSpawns[1]?.env['M31A_WORKTREE_HANDLED']).toBe('1');
-        expect(capturedSpawns[1]?.env['M31A_AUTH_OVERRIDE']).toBe(
-          'login_with_google',
-        );
+        expect(capturedSpawns[1]?.env['M31A_AUTH_OVERRIDE']).toBe('nvidia-nim');
         const secondChild = mockedSpawn.mock.results[1]?.value as ChildProcess;
         expect(secondChild.send).toHaveBeenCalledWith({
           type: 'admin-settings',

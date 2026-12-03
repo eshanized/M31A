@@ -374,7 +374,7 @@ describe('MainContent', () => {
   const defaultMockUiState = {
     history: [
       { id: 1, type: 'user', text: 'Hello' },
-      { id: 2, type: 'gemini', text: 'Hi there' },
+      { id: 2, type: 'm31a', text: 'Hi there' },
     ],
     pendingHistoryItems: [],
     mainAreaWidth: 80,
@@ -522,8 +522,8 @@ describe('MainContent', () => {
     const uiState = {
       ...defaultMockUiState,
       history: [
-        { id: 1, type: 'gemini', text: 'M31A message 1\n'.repeat(10) },
-        { id: 2, type: 'gemini', text: 'M31A message 2\n'.repeat(10) },
+        { id: 1, type: 'm31a', text: 'M31A message 1\n'.repeat(10) },
+        { id: 2, type: 'm31a', text: 'M31A message 2\n'.repeat(10) },
       ],
       constrainHeight: true,
       staticAreaMaxItemHeight: 5,
@@ -540,13 +540,13 @@ describe('MainContent', () => {
     unmount();
   });
 
-  it('renders mixed history items (user + gemini) with single line padding between them', async () => {
+  it('renders mixed history items (user + m31a) with single line padding between them', async () => {
     vi.mocked(useAlternateBuffer).mockReturnValue(true);
     const uiState = {
       ...defaultMockUiState,
       history: [
         { id: 1, type: 'user', text: 'User message' },
-        { id: 2, type: 'gemini', text: 'M31A response\n'.repeat(10) },
+        { id: 2, type: 'm31a', text: 'M31A response\n'.repeat(10) },
       ],
       constrainHeight: true,
       staticAreaMaxItemHeight: 5,
@@ -860,14 +860,14 @@ describe('MainContent', () => {
           thought: { subject: 'Step 2', description: 'Verify' },
           tokenCount: 40,
         },
-        { id: 3, type: 'gemini' as const, text: 'First answer' },
+        { id: 3, type: 'm31a' as const, text: 'First answer' },
         {
           id: 4,
           type: 'thinking' as const,
           thought: { subject: 'Follow-up', description: 'Refine' },
           tokenCount: 25,
         },
-        { id: 5, type: 'gemini' as const, text: 'Second answer' },
+        { id: 5, type: 'm31a' as const, text: 'Second answer' },
       ],
     };
 
@@ -1289,13 +1289,13 @@ describe('MainContent', () => {
     expect(
       isStaticItem({
         type: 'history',
-        item: { id: 2, type: 'gemini', text: 'Response' },
+        item: { id: 2, type: 'm31a', text: 'Response' },
       }),
     ).toBe(true);
     expect(
       isStaticItem({
         type: 'history',
-        item: { id: 3, type: 'gemini_content', text: 'Chunk' },
+        item: { id: 3, type: 'm31a_content', text: 'Chunk' },
       }),
     ).toBe(true);
     expect(
@@ -1383,7 +1383,7 @@ describe('MainContent', () => {
         { length: count },
         (_, index): HistoryItem => ({
           id: index + 1,
-          type: index % 2 === 0 ? 'user' : 'gemini',
+          type: index % 2 === 0 ? 'user' : 'm31a',
           text: Array.from(
             { length: LINES_PER_MESSAGE },
             (_, line) => `message ${index + 1} line ${line + 1}`,
@@ -1467,7 +1467,7 @@ describe('MainContent', () => {
           { length: 30 },
           (_, index): HistoryItem => ({
             id: index + 2,
-            type: index === 0 ? 'gemini' : 'gemini_content',
+            type: index === 0 ? 'm31a' : 'm31a_content',
             text: `Paragraph ${index + 1}: ${'lorem ipsum '.repeat(20)}`,
           }),
         ),
@@ -1599,7 +1599,7 @@ describe('MainContent', () => {
 
       act(() => {
         applyLayout?.({
-          pendingHistoryItems: [{ type: 'gemini', text: 'Streaming reply...' }],
+          pendingHistoryItems: [{ type: 'm31a', text: 'Streaming reply...' }],
         });
       });
 

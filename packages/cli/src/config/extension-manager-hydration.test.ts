@@ -41,7 +41,7 @@ describe('ExtensionManager hydration', () => {
     vi.spyOn(coreEvents, 'emitFeedback');
     vi.spyOn(debugLogger, 'debug').mockImplementation(() => {});
 
-    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gemini-test-'));
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'm31a-test-'));
     mockHomedir.mockReturnValue(tempDir);
     vi.stubEnv('M31A_HOME', tempDir);
 
@@ -156,7 +156,7 @@ System using model: \${MODEL_NAME}
     await extensionManager.loadExtensions();
 
     extensionManager.setRequestSetting(async (setting) => {
-      if (setting.envVar === 'MODEL_NAME') return 'gemini-pro';
+      if (setting.envVar === 'MODEL_NAME') return 'm31a-pro';
       return '';
     });
 
@@ -169,7 +169,7 @@ System using model: \${MODEL_NAME}
     const agent = extension.agents![0];
     if (agent.kind === 'local') {
       expect(agent.promptConfig.systemPrompt).toContain(
-        'System using model: gemini-pro',
+        'System using model: m31a-pro',
       );
     } else {
       throw new Error('Expected local agent');

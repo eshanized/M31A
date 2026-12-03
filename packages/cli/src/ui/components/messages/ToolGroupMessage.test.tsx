@@ -56,7 +56,7 @@ describe('<ToolGroupMessage />', () => {
   });
 
   const baseMockConfig = makeFakeConfig({
-    model: 'gemini-pro',
+    model: 'm31a-pro',
     targetDir: os.tmpdir(),
     debugMode: false,
     folderTrust: false,

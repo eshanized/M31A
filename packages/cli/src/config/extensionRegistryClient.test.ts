@@ -44,7 +44,6 @@ const mockExtensions: RegistryExtension[] = [
     avatarUrl: 'https://example.com/avatar1.png',
     hasMCP: true,
     hasContext: false,
-    isGoogleOwned: false,
     licenseKey: 'mit',
     hasHooks: false,
     hasCustomCommands: false,
@@ -64,7 +63,6 @@ const mockExtensions: RegistryExtension[] = [
     avatarUrl: 'https://example.com/avatar2.png',
     hasMCP: false,
     hasContext: true,
-    isGoogleOwned: true,
     licenseKey: 'apache-2.0',
     hasHooks: false,
     hasCustomCommands: false,
@@ -84,7 +82,6 @@ const mockExtensions: RegistryExtension[] = [
     avatarUrl: 'https://example.com/avatar3.png',
     hasMCP: true,
     hasContext: true,
-    isGoogleOwned: false,
     licenseKey: 'gpl-3.0',
     hasHooks: false,
     hasCustomCommands: false,
@@ -98,13 +95,20 @@ describe('ExtensionRegistryClient', () => {
 
   beforeEach(() => {
     ExtensionRegistryClient.resetCache();
-    client = new ExtensionRegistryClient();
+    client = new ExtensionRegistryClient('https://example.com/extensions.json');
     fetchMock = fetchWithTimeout as Mock;
     fetchMock.mockReset();
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('should return empty list when no registry URI is configured', async () => {
+    const defaultClient = new ExtensionRegistryClient();
+    const result = await defaultClient.getExtensions();
+    expect(result).toEqual({ extensions: [], total: 0 });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('should fetch and return extensions with pagination (default ranking)', async () => {
@@ -120,7 +124,7 @@ describe('ExtensionRegistryClient', () => {
     expect(result.total).toBe(3);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://geminicli.com/extensions.json',
+      'https://example.com/extensions.json',
       10000,
     );
   });
@@ -211,8 +215,12 @@ describe('ExtensionRegistryClient', () => {
       json: async () => mockExtensions,
     });
 
-    const client1 = new ExtensionRegistryClient();
-    const client2 = new ExtensionRegistryClient();
+    const client1 = new ExtensionRegistryClient(
+      'https://example.com/extensions.json',
+    );
+    const client2 = new ExtensionRegistryClient(
+      'https://example.com/extensions.json',
+    );
 
     await client1.getExtensions();
     await client2.getExtensions();
@@ -240,7 +248,7 @@ describe('ExtensionRegistryClient', () => {
           id: 'dataplex',
           extensionName: 'dataplex',
           extensionDescription: 'Connect to Dataplex Universal Catalog...',
-          fullName: 'google-cloud/dataplex',
+          fullName: 'example-cloud/dataplex',
           rank: 6,
           stars: 6,
           url: '',
@@ -250,7 +258,6 @@ describe('ExtensionRegistryClient', () => {
           avatarUrl: '',
           hasMCP: false,
           hasContext: false,
-          isGoogleOwned: true,
           licenseKey: '',
           hasHooks: false,
           hasCustomCommands: false,
@@ -270,7 +277,6 @@ describe('ExtensionRegistryClient', () => {
           avatarUrl: '',
           hasMCP: false,
           hasContext: false,
-          isGoogleOwned: false,
           licenseKey: '',
           hasHooks: false,
           hasCustomCommands: false,

@@ -20,10 +20,10 @@ vi.mock('./settings.js', () => ({
 describe('validateAuthMethod', () => {
   beforeEach(() => {
     vi.stubEnv('NVIDIA_API_KEY', undefined);
-    vi.stubEnv('NVIDIA_API_KEY', undefined);
-    vi.stubEnv('GOOGLE_CLOUD_PROJECT', undefined);
-    vi.stubEnv('GOOGLE_CLOUD_LOCATION', undefined);
-    vi.stubEnv('GOOGLE_API_KEY', undefined);
+    vi.stubEnv('NVIDIA_NIM_BASE_URL', undefined);
+    vi.stubEnv('LEGACY_PROJECT', undefined);
+    vi.stubEnv('LEGACY_LOCATION', undefined);
+    vi.stubEnv('LEGACY_API_KEY', undefined);
   });
 
   afterEach(() => {
@@ -48,7 +48,7 @@ describe('validateAuthMethod', () => {
         'Update your environment and try again (no reload needed if using .env)!',
     },
     {
-      description: 'should reject LOGIN_WITH_GOOGLE',
+      description: 'should reject legacy oauth-personal auth type',
       authType: 'oauth-personal' as AuthType,
       envs: {},
       expected:
@@ -62,8 +62,8 @@ describe('validateAuthMethod', () => {
         'Invalid auth method selected. M31A uses NVIDIA NIM only (NVIDIA_API_KEY).',
     },
     {
-      description: 'should reject USE_GEMINI',
-      authType: 'gemini-api-key' as AuthType,
+      description: 'should reject USE_M31A',
+      authType: 'm31a-api-key' as AuthType,
       envs: { NVIDIA_API_KEY: 'test-key' },
       expected:
         'Invalid auth method selected. M31A uses NVIDIA NIM only (NVIDIA_API_KEY).',
@@ -71,7 +71,7 @@ describe('validateAuthMethod', () => {
     {
       description: 'should reject USE_VERTEX_AI',
       authType: 'vertex-ai' as AuthType,
-      envs: { GOOGLE_API_KEY: 'test-api-key' },
+      envs: { LEGACY_API_KEY: 'test-api-key' },
       expected:
         'Invalid auth method selected. M31A uses NVIDIA NIM only (NVIDIA_API_KEY).',
     },

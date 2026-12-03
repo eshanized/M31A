@@ -810,14 +810,14 @@ describe('SessionSelector', () => {
     expect(sessions[0].displayName).toBe('修复登录问题');
   });
 
-  it('should list session with gemini message even without user message', async () => {
+  it('should list session with m31a message even without user message', async () => {
     const sessionIdM31aOnly = randomUUID();
 
     // Create test session files
     const chatsDir = path.join(tmpDir, 'chats');
     await fs.mkdir(chatsDir, { recursive: true });
 
-    // Session with only gemini message - should be listed
+    // Session with only m31a message - should be listed
     const sessionM31aOnly = {
       sessionId: sessionIdM31aOnly,
       projectHash: 'test-hash',
@@ -825,7 +825,7 @@ describe('SessionSelector', () => {
       lastUpdated: '2024-01-01T10:30:00.000Z',
       messages: [
         {
-          type: 'gemini',
+          type: 'm31a',
           content: 'Hello, how can I help?',
           id: 'msg1',
           timestamp: '2024-01-01T10:00:00.000Z',
@@ -844,7 +844,7 @@ describe('SessionSelector', () => {
     const sessionSelector = new SessionSelector(storage);
     const sessions = await sessionSelector.listSessions();
 
-    // Should list the session with gemini message
+    // Should list the session with m31a message
     expect(sessions.length).toBe(1);
     expect(sessions[0].id).toBe(sessionIdM31aOnly);
   });
@@ -1288,7 +1288,7 @@ describe('extractFirstUserMessage', () => {
   it('should return "Empty conversation" for no user messages', () => {
     const messages = [
       {
-        type: 'gemini',
+        type: 'm31a',
         content: 'Hello',
         id: 'msg1',
         timestamp: '2024-01-01T10:00:00.000Z',
@@ -1390,7 +1390,7 @@ describe('convertSessionToHistoryFormats', () => {
       {
         id: '1',
         timestamp: new Date().toISOString(),
-        type: 'gemini',
+        type: 'm31a',
         content: '',
         toolCalls: [
           {
@@ -1438,7 +1438,7 @@ describe('convertSessionToHistoryFormats', () => {
       {
         id: '1',
         timestamp: new Date().toISOString(),
-        type: 'gemini',
+        type: 'm31a',
         content: '',
         toolCalls: [
           {
@@ -1501,8 +1501,8 @@ describe('convertSessionToHistoryFormats', () => {
       {
         id: '5',
         timestamp: new Date().toISOString(),
-        type: 'gemini',
-        content: 'Hello gemini',
+        type: 'm31a',
+        content: 'Hello m31a',
         thoughts: [
           {
             subject: 'Thinking',
@@ -1532,8 +1532,8 @@ describe('convertSessionToHistoryFormats', () => {
       thought: { subject: 'Thinking', description: 'about things' },
     });
     expect(result.uiHistory[5]).toEqual({
-      type: 'gemini',
-      text: 'Hello gemini',
+      type: 'm31a',
+      text: 'Hello m31a',
     });
   });
 
@@ -1563,7 +1563,7 @@ describe('convertSessionToHistoryFormats', () => {
       {
         id: '1',
         timestamp: new Date().toISOString(),
-        type: 'gemini',
+        type: 'm31a',
         content: '',
         toolCalls: [
           {
@@ -1594,7 +1594,7 @@ describe('convertSessionToHistoryFormats', () => {
       {
         id: '1',
         timestamp: new Date().toISOString(),
-        type: 'gemini',
+        type: 'm31a',
         content: 'Done',
         thoughts: [
           {
@@ -1625,7 +1625,7 @@ describe('convertSessionToHistoryFormats', () => {
         thought: { subject: '', description: 'Step one.' },
         tokenCount: 75,
       },
-      { type: 'gemini', text: 'Done' },
+      { type: 'm31a', text: 'Done' },
     ]);
   });
 });

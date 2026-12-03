@@ -19,7 +19,7 @@ const inMemoryFs: { [key: string]: string } = {};
 
 // Helper to create a temporary directory for testing
 function createTestDir() {
-  const dirPath = `/virtual-tmp/gemini-test-${Math.random().toString(36).substring(2, 15)}`;
+  const dirPath = `/virtual-tmp/m31a-test-${Math.random().toString(36).substring(2, 15)}`;
   inMemoryFs[dirPath] = ''; // Simulate directory existence
   return {
     path: dirPath,
