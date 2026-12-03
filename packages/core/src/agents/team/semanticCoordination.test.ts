@@ -22,7 +22,10 @@ async function makeRoot(): Promise<string> {
   return root;
 }
 
-async function writeSource(root: string, relativePath: string): Promise<string> {
+async function writeSource(
+  root: string,
+  relativePath: string,
+): Promise<string> {
   const filePath = path.join(root, relativePath);
   await fs.mkdir(path.dirname(filePath), { recursive: true });
   await fs.writeFile(filePath, 'export const value = 1;\n');
