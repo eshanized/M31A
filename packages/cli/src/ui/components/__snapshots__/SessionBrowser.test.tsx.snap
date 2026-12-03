@@ -25,7 +25,7 @@ exports[`SessionBrowser component > renders a list of sessions and marks current
 
 exports[`SessionBrowser component > shows an error state when loading sessions fails 1`] = `
 " Error: storage failure
- Press q to exit
+ Press r to retry · q or Esc to exit
 "
 `;
 

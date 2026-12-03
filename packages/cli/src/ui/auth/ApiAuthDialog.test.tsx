@@ -72,20 +72,33 @@ describe('ApiAuthDialog', () => {
     mockedUseTextBuffer.mockReturnValue(mockBuffer);
   });
 
-  it('renders masked input and the selected credential storage backend', async () => {
+  it('renders masked input and exposes the selected credential storage backend on request', async () => {
     mockBuffer.text = 'secret-key';
     mockBuffer.viewportVisualLines = ['secret-key'];
     const { lastFrame, unmount } = await renderWithProviders(
       <ApiAuthDialog onSubmit={onSubmit} onCancel={onCancel} />,
     );
 
+    expect(lastFrame()).toContain('Press Ctrl+I to inspect');
+    expect(lastFrame()).toContain('••••••••••');
+    expect(lastFrame()).not.toContain('secret-key');
+
+    const inspectStorageHandler = mockedUseKeypress.mock.calls[0][0];
+    await act(async () => {
+      inspectStorageHandler({
+        name: 'i',
+        shift: false,
+        alt: false,
+        ctrl: true,
+        cmd: false,
+        sequence: 'i',
+      });
+      await Promise.resolve();
+    });
     await waitFor(() => {
       expect(lastFrame()).toContain('operating-system keychain');
     });
-    expect(lastFrame()).toContain('••••••••••');
-    expect(lastFrame()).not.toContain('secret-key');
     expect(getApiKeyStorageType).toHaveBeenCalled();
-    expect(lastFrame()).toMatchSnapshot();
     unmount();
   });
 

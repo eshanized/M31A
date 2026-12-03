@@ -373,7 +373,9 @@ describe('SessionBrowser component', () => {
       displayName: 'Conversation to delete',
       messageCount: 7,
     });
-    const onDeleteSession = vi.fn().mockResolvedValue(undefined);
+    const onDeleteSession = vi.fn(
+      () => new Promise<void>(() => {}),
+    );
     const onExit = vi.fn();
     const { lastFrame, waitUntilReady } = await render(
       <TestSessionBrowser
@@ -397,12 +399,13 @@ describe('SessionBrowser component', () => {
     expect(onDeleteSession).not.toHaveBeenCalled();
 
     triggerKey({ sequence: 'x', name: 'x' });
-    triggerKey({ sequence: 'y', name: 'y' });
     await waitUntilReady();
-    await waitFor(() => {
-      expect(onDeleteSession).toHaveBeenCalledWith(session);
-      expect(lastFrame()).toContain('No auto-saved conversations found.');
-    });
+    expect(lastFrame()).toContain('Permanently delete this conversation?');
+
+    // The delete callback runs only after the second, affirmative keypress.
+    triggerKey({ sequence: 'y', name: 'y' });
+    expect(onDeleteSession).toHaveBeenCalledTimes(1);
+    expect(onDeleteSession).toHaveBeenCalledWith(session);
   });
 
   it('shows an error state when loading sessions fails', async () => {

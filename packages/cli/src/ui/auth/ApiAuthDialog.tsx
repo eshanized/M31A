@@ -27,8 +27,9 @@ export function ApiAuthDialog({
   const { mainAreaWidth, terminalWidth } = useUIState();
   const [isApiKeyVisible, setIsApiKeyVisible] = useState(false);
   const [storageType, setStorageType] = useState<
-    'checking' | 'keychain' | 'encrypted_file' | 'unavailable'
-  >('checking');
+    'not_checked' | 'checking' | 'keychain' | 'encrypted_file' | 'unavailable'
+  >('not_checked');
+  const storageRequestId = useRef(0);
   const viewportWidth = Math.max(20, (mainAreaWidth || terminalWidth) - 8);
 
   const pendingPromise = useRef<{ cancel: () => void } | null>(null);
@@ -36,23 +37,10 @@ export function ApiAuthDialog({
   useEffect(
     () => () => {
       pendingPromise.current?.cancel();
+      storageRequestId.current += 1;
     },
     [],
   );
-
-  useEffect(() => {
-    let active = true;
-    void getApiKeyStorageType()
-      .then((type) => {
-        if (active) setStorageType(type);
-      })
-      .catch(() => {
-        if (active) setStorageType('unavailable');
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   const initialApiKey = defaultValue;
 
@@ -100,6 +88,20 @@ export function ApiAuthDialog({
 
   useKeypress(
     (key) => {
+      if (key.ctrl && key.name === 'i') {
+        const requestId = ++storageRequestId.current;
+        setStorageType('checking');
+        void getApiKeyStorageType()
+          .then((type) => {
+            if (storageRequestId.current === requestId) setStorageType(type);
+          })
+          .catch(() => {
+            if (storageRequestId.current === requestId) {
+              setStorageType('unavailable');
+            }
+          });
+        return true;
+      }
       if (key.ctrl && key.name === 'r') {
         setIsApiKeyVisible((visible) => !visible);
         return true;
@@ -137,7 +139,9 @@ export function ApiAuthDialog({
               ? 'encrypted local file fallback'
               : storageType === 'checking'
                 ? 'checking available secure storage…'
-                : 'backend unavailable; storage will be checked when saving'}
+                : storageType === 'not_checked'
+                  ? 'press Ctrl+I to inspect'
+                  : 'backend unavailable; storage will be checked when saving'}
         </Text>
         <Text color={theme.text.secondary}>
           You can get an API key from{' '}
@@ -167,8 +171,8 @@ export function ApiAuthDialog({
       )}
       <Box marginTop={1}>
         <Text color={theme.text.secondary}>
-          (Enter submit · Esc cancel · Ctrl+R reveal/hide · Ctrl+C clear stored
-          key)
+          (Enter submit · Esc cancel · Ctrl+I inspect storage · Ctrl+R reveal/hide
+          · Ctrl+C clear stored key)
         </Text>
       </Box>
     </Box>
