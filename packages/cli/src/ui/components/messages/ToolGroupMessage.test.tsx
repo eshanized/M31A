@@ -255,49 +255,51 @@ describe('<ToolGroupMessage />', () => {
     it(
       'groups adjacent skill activations into a dedicated activity card',
       async () => {
-      const toolCalls = [
-        createToolCall({
-          callId: 'skill-frontend',
-          name: 'Activate Skill',
-          toolName: 'activate_skill',
-          args: { name: 'frontend-design' },
-          description: '"frontend-design": Build polished user interfaces.',
-          resultDisplay: 'Skill **frontend-design** activated.',
-        }),
-        createToolCall({
-          callId: 'skill-review',
-          name: 'Activate Skill',
-          toolName: 'activate_skill',
-          args: { name: 'code-reviewer' },
-          description: '"code-reviewer": Review code for correctness and maintainability.',
-          resultDisplay: 'Skill **code-reviewer** activated.',
-        }),
-      ];
-      const item = createItem(toolCalls);
+        const toolCalls = [
+          createToolCall({
+            callId: 'skill-frontend',
+            name: 'Activate Skill',
+            toolName: 'activate_skill',
+            args: { name: 'frontend-design' },
+            description: '"frontend-design": Build polished user interfaces.',
+            resultDisplay: 'Skill **frontend-design** activated.',
+          }),
+          createToolCall({
+            callId: 'skill-review',
+            name: 'Activate Skill',
+            toolName: 'activate_skill',
+            args: { name: 'code-reviewer' },
+            description:
+              '"code-reviewer": Review code for correctness and maintainability.',
+            resultDisplay: 'Skill **code-reviewer** activated.',
+          }),
+        ];
+        const item = createItem(toolCalls);
 
-      const { lastFrame, unmount } = await renderWithProviders(
-        <ToolGroupMessage {...baseProps} item={item} toolCalls={toolCalls} />,
-        {
-          config: baseMockConfig,
-          settings: fullVerbositySettings,
-          uiState: {
-            pendingHistoryItems: [
-              {
-                type: 'tool_group',
-                tools: toolCalls,
-              },
-            ],
+        const { lastFrame, unmount } = await renderWithProviders(
+          <ToolGroupMessage {...baseProps} item={item} toolCalls={toolCalls} />,
+          {
+            config: baseMockConfig,
+            settings: fullVerbositySettings,
+            uiState: {
+              pendingHistoryItems: [
+                {
+                  type: 'tool_group',
+                  tools: toolCalls,
+                },
+              ],
+            },
           },
-        },
-      );
+        );
 
-      const output = lastFrame();
-      expect(output).toContain('Loaded 2 skills');
-      expect(output).toContain('frontend-design');
-      expect(output).toContain('code-reviewer');
-      expect(output.match(/Loaded 2 skills/g)).toHaveLength(1);
-      unmount();
-    });
+        const output = lastFrame();
+        expect(output).toContain('Loaded 2 skills');
+        expect(output).toContain('frontend-design');
+        expect(output).toContain('code-reviewer');
+        expect(output.match(/Loaded 2 skills/g)).toHaveLength(1);
+        unmount();
+      },
+    );
 
     it('renders update_topic tool call using TopicMessage', async () => {
       const toolCalls = [
