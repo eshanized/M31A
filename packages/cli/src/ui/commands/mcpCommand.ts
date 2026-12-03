@@ -433,7 +433,7 @@ async function handleEnableDisable(
   const manager = McpServerEnablementManager.getInstance();
 
   if (enable) {
-    const settings = loadSettings();
+    const settings = context.services.settings ?? loadSettings();
     const result = await canLoadServer(name, {
       adminMcpEnabled: settings.merged.admin?.mcp?.enabled ?? true,
       allowedList: settings.merged.mcp?.allowed,

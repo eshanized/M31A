@@ -24,8 +24,10 @@ import {
 import {
   type Settings,
   type MergedSettings,
+  SettingScope,
   createTestMergedSettings,
 } from './settings.js';
+import { createMockSettings } from '../test-utils/settings.js';
 import * as ServerConfig from '@m31a/core';
 
 import { isWorkspaceTrusted } from './trustedFolders.js';
@@ -4090,5 +4092,57 @@ describe('resolveProviderSelection', () => {
       model: 'env-model',
       headers: { 'X-Tenant': 'acme' },
     });
+  });
+});
+
+describe('loadCliConfig settings persistence callbacks', () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    vi.mocked(os.homedir).mockReturnValue('/mock/home/user');
+    vi.stubEnv('NVIDIA_API_KEY', 'test-api-key');
+    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
+    vi.mocked(isWorkspaceTrusted).mockReturnValue({
+      isTrusted: true,
+      source: undefined,
+    });
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it('uses provided loadedSettings instance for model, thinking, and context persistence', async () => {
+    process.argv = ['node', 'script.js'];
+    const argv = await parseArguments(createTestMergedSettings());
+    const loadedSettings = createMockSettings();
+    const setValueSpy = vi.spyOn(loadedSettings, 'setValue');
+
+    const config = await loadCliConfig(
+      loadedSettings.merged,
+      'test-session',
+      argv,
+      { loadedSettings },
+    );
+
+    config.setModel('nvidia/nemotron-3-ultra-550b-a55b', false);
+    config.setThinkingEffort('high', false);
+    config.setContextWindowOverride(131072, false);
+
+    expect(setValueSpy).toHaveBeenCalledWith(
+      SettingScope.User,
+      'model.name',
+      'nvidia/nemotron-3-ultra-550b-a55b',
+    );
+    expect(setValueSpy).toHaveBeenCalledWith(
+      SettingScope.User,
+      'model.thinkingEffort',
+      'high',
+    );
+    expect(setValueSpy).toHaveBeenCalledWith(
+      SettingScope.User,
+      'model.contextWindow',
+      131072,
+    );
   });
 });

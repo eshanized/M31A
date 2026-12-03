@@ -1274,11 +1274,18 @@ export async function loadCliConfig(
     hooks: settings.hooks || {},
     disabledHooks: settings.hooksConfig?.disabled || [],
     projectHooks: projectHooks || {},
-    onModelChange: (model: string) => saveModelChange(loadSettings(cwd), model),
+    onModelChange: (model: string) =>
+      saveModelChange(options?.loadedSettings ?? loadSettings(cwd), model),
     onThinkingEffortChange: (effort: string) =>
-      saveThinkingEffortChange(loadSettings(cwd), effort),
+      saveThinkingEffortChange(
+        options?.loadedSettings ?? loadSettings(cwd),
+        effort,
+      ),
     onContextWindowChange: (tokens: number | undefined) =>
-      saveContextWindowChange(loadSettings(cwd), tokens),
+      saveContextWindowChange(
+        options?.loadedSettings ?? loadSettings(cwd),
+        tokens,
+      ),
     onReload: async () => {
       const refreshedSettings = loadSettings(cwd);
       return {

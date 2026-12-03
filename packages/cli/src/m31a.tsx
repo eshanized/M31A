@@ -481,7 +481,7 @@ export async function main() {
   registerCleanup(() => slashCommandConflictHandler.stop());
 
   const loadSettingsHandle = startupProfiler.start('load_settings');
-  const settings = loadSettings();
+  let settings = loadSettings();
   loadSettingsHandle?.end();
 
   // If a worktree is requested and enabled, set it up early.
@@ -493,6 +493,8 @@ export async function main() {
     const worktreeHandle = startupProfiler.start('setup_worktree');
     worktreeInfo = await setupWorktree(requestedWorktree || undefined);
     worktreeHandle?.end();
+    // Reload settings from the worktree directory after process.chdir()
+    settings = loadSettings();
   }
 
   const cleanupOpsHandle = startupProfiler.start('cleanup_ops');

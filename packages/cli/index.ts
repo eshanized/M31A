@@ -22,8 +22,8 @@ async function getMemoryNodeArgs(): Promise<string[]> {
     const { readFileSync } = await import('node:fs');
     const { join } = await import('node:path');
     // Respect M31A_HOME environment variable, falling back to os.homedir()
-    const baseDir = process.env['M31A_HOME'] || join(os.homedir(), '.m31a');
-    const settingsPath = join(baseDir, 'settings.json');
+    const homeDir = process.env['M31A_HOME'] || os.homedir();
+    const settingsPath = join(homeDir, '.m31a', 'settings.json');
     const rawSettings = readFileSync(settingsPath, 'utf8');
     const settings = JSON.parse(rawSettings);
     if (settings?.advanced?.autoConfigureMemory === false) {
