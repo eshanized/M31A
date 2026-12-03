@@ -233,13 +233,13 @@ export function runYamllint() {
 }
 
 export function runPrettier() {
-  console.log('\nRunning Prettier diagnostic...');
-  const files = [
-    'packages/cli/src/ui/components/messages/ToolGroupMessage.test.tsx',
-    'packages/core/src/agents/local-executor.test.ts',
-  ];
-  const command = `prettier --write ${files.join(' ')} && git --no-pager diff -- ${files.join(' ')}`;
-  if (!runCommand(command)) process.exit(1);
+  console.log('\nRunning Prettier...');
+  if (!runCommand('prettier --check .')) {
+    console.log(
+      'Prettier check failed. Please run "npm run format" to fix formatting issues.',
+    );
+    process.exit(1);
+  }
 }
 
 export function runSensitiveKeywordLinter() {

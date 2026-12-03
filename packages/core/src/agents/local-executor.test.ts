@@ -1136,92 +1136,89 @@ describe('LocalAgentExecutor', () => {
       );
     });
 
-    it(
-      'schedules multiple skill activations returned in one model response',
-      async () => {
-        parentToolRegistry.registerTool(
-          new MockTool({ name: ACTIVATE_SKILL_TOOL_NAME }),
-        );
-        const definition = createTestDefinition([ACTIVATE_SKILL_TOOL_NAME]);
-        const executor = await LocalAgentExecutor.create(
-          definition,
-          mockConfig,
-          onActivity,
-        );
+    it('schedules multiple skill activations returned in one model response', async () => {
+      parentToolRegistry.registerTool(
+        new MockTool({ name: ACTIVATE_SKILL_TOOL_NAME }),
+      );
+      const definition = createTestDefinition([ACTIVATE_SKILL_TOOL_NAME]);
+      const executor = await LocalAgentExecutor.create(
+        definition,
+        mockConfig,
+        onActivity,
+      );
 
-        mockModelResponse([
-          {
-            name: ACTIVATE_SKILL_TOOL_NAME,
-            args: { name: 'frontend-design' },
-            id: 'skill-frontend',
-          },
-          {
-            name: ACTIVATE_SKILL_TOOL_NAME,
-            args: { name: 'code-reviewer' },
-            id: 'skill-review',
-          },
-        ]);
-        mockScheduleAgentTools.mockImplementationOnce(
-          async (_config, requests: ToolCallRequestInfo[]) =>
-            requests.map((request) => {
-              const result = `Activated ${String(request.args['name'])}.`;
-              return {
-                status: 'success' as const,
-                request,
-                tool: {} as AnyDeclarativeTool,
-                invocation: {} as unknown as AnyToolInvocation,
-                response: {
-                  callId: request.callId,
-                  responseParts: [
-                    {
-                      functionResponse: {
-                        name: request.name,
-                        id: request.callId,
-                        response: { result },
-                      },
+      mockModelResponse([
+        {
+          name: ACTIVATE_SKILL_TOOL_NAME,
+          args: { name: 'frontend-design' },
+          id: 'skill-frontend',
+        },
+        {
+          name: ACTIVATE_SKILL_TOOL_NAME,
+          args: { name: 'code-reviewer' },
+          id: 'skill-review',
+        },
+      ]);
+      mockScheduleAgentTools.mockImplementationOnce(
+        async (_config, requests: ToolCallRequestInfo[]) =>
+          requests.map((request) => {
+            const result = `Activated ${String(request.args['name'])}.`;
+            return {
+              status: 'success' as const,
+              request,
+              tool: {} as AnyDeclarativeTool,
+              invocation: {} as unknown as AnyToolInvocation,
+              response: {
+                callId: request.callId,
+                responseParts: [
+                  {
+                    functionResponse: {
+                      name: request.name,
+                      id: request.callId,
+                      response: { result },
                     },
-                  ],
-                  resultDisplay: result,
-                  error: undefined,
-                  errorType: undefined,
-                  contentLength: result.length,
-                },
-              };
-            }),
-        );
-        mockModelResponse([
-          {
-            name: COMPLETE_TASK_TOOL_NAME,
-            args: { finalResult: 'Both skills were activated.' },
-            id: 'complete',
-          },
-        ]);
-
-        const output = await executor.run(
-          { goal: 'Load the frontend and review skills' },
-          signal,
-        );
-
-        expect(output.result).toBe('Both skills were activated.');
-        expect(mockScheduleAgentTools).toHaveBeenCalledTimes(2);
-
-        const firstBatch =
-          mockScheduleAgentTools.mock.calls[0][1] as ToolCallRequestInfo[];
-        expect(firstBatch).toHaveLength(2);
-        expect(firstBatch).toEqual([
-          expect.objectContaining({
-            callId: 'skill-frontend',
-            name: ACTIVATE_SKILL_TOOL_NAME,
-            args: { name: 'frontend-design' },
+                  },
+                ],
+                resultDisplay: result,
+                error: undefined,
+                errorType: undefined,
+                contentLength: result.length,
+              },
+            };
           }),
-          expect.objectContaining({
-            callId: 'skill-review',
-            name: ACTIVATE_SKILL_TOOL_NAME,
-            args: { name: 'code-reviewer' },
-          }),
-        ]);
-      },
-    );
+      );
+      mockModelResponse([
+        {
+          name: COMPLETE_TASK_TOOL_NAME,
+          args: { finalResult: 'Both skills were activated.' },
+          id: 'complete',
+        },
+      ]);
+
+      const output = await executor.run(
+        { goal: 'Load the frontend and review skills' },
+        signal,
+      );
+
+      expect(output.result).toBe('Both skills were activated.');
+      expect(mockScheduleAgentTools).toHaveBeenCalledTimes(2);
+
+      const firstBatch = mockScheduleAgentTools.mock
+        .calls[0][1] as ToolCallRequestInfo[];
+      expect(firstBatch).toHaveLength(2);
+      expect(firstBatch).toEqual([
+        expect.objectContaining({
+          callId: 'skill-frontend',
+          name: ACTIVATE_SKILL_TOOL_NAME,
+          args: { name: 'frontend-design' },
+        }),
+        expect.objectContaining({
+          callId: 'skill-review',
+          name: ACTIVATE_SKILL_TOOL_NAME,
+          args: { name: 'code-reviewer' },
+        }),
+      ]);
+    });
 
     it('should execute successfully when model calls complete_task with output (Happy Path with Output)', async () => {
       const definition = createTestDefinition();
