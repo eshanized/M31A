@@ -1,6 +1,7 @@
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import * as process from 'node:process';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { isFtsAvailable, SessionSearchIndex } from './sessionSearchIndex.js';
 
@@ -247,10 +248,75 @@ describe('SessionSearchIndex (node:sqlite FTS5)', () => {
         const mainHits = index.search('deadlock backoff');
         expect(mainHits).toHaveLength(1);
         expect(mainHits[0]?.sessionId).toBe('session-jsonl-1');
+        expect(mainHits[0]?.role).toBe('user');
 
         const subHits = index.search('seccomp bwrap');
         expect(subHits).toHaveLength(1);
         expect(subHits[0]?.sessionId).toBe('session-sub-1');
+      } finally {
+        index.close();
+      }
+    },
+  );
+
+  itFts(
+    'migrates the old combined FTS table and rebuilds author-specific text',
+    async () => {
+      const dbPath = path.join(tempDir, 'legacy-sessions-fts.sqlite');
+      const sqliteModule = process.getBuiltinModule('node:sqlite') as {
+        DatabaseSync: new (location: string) => {
+          exec(sql: string): void;
+          close(): void;
+        };
+      };
+      const legacyDb = new sqliteModule.DatabaseSync(dbPath);
+      legacyDb.exec([
+        'CREATE TABLE sessions_meta (session_id TEXT PRIMARY KEY, project_root TEXT NOT NULL, summary TEXT NOT NULL, updated_at TEXT NOT NULL, file_path TEXT NOT NULL DEFAULT \'\', mtime_ms REAL NOT NULL DEFAULT 0);',
+        'CREATE VIRTUAL TABLE sessions_fts USING fts5(session_id UNINDEXED, project_root, summary, content, tokenize=\'porter unicode61\');',
+        'INSERT INTO sessions_meta (session_id, project_root, summary, updated_at, file_path, mtime_ms) VALUES (\'legacy-session\', \'/repo/migrate\', \'Legacy search session\', \'2026-12-04T10:00:00.000Z\', \'/old/session.jsonl\', 1);',
+        'INSERT INTO sessions_fts (session_id, project_root, summary, content) VALUES (\'legacy-session\', \'/repo/migrate\', \'Legacy search session\', \'old combined content\');',
+      ].join(' '));
+      legacyDb.close();
+
+      const chatsDir = path.join(tempDir, 'chats');
+      await fs.mkdir(chatsDir, { recursive: true });
+      await fs.writeFile(
+        path.join(chatsDir, 'session-legacy-session.jsonl'),
+        [
+          JSON.stringify({
+            sessionId: 'legacy-session',
+            projectHash: 'legacy-hash',
+            summary: 'Legacy search session',
+            startTime: '2026-12-04T10:00:00.000Z',
+            lastUpdated: '2026-12-04T10:00:00.000Z',
+          }),
+          JSON.stringify({
+            id: 'legacy-user',
+            type: 'user',
+            content: 'userneedle',
+          }),
+          JSON.stringify({
+            id: 'legacy-assistant',
+            type: 'm31a',
+            content: 'assistantneedle',
+          }),
+        ].join('\n') + '\n',
+        'utf8',
+      );
+
+      const index = (await SessionSearchIndex.create(dbPath))!;
+      try {
+        expect(await index.indexDirectory(chatsDir, '/repo/migrate')).toBe(1);
+        const userHit = index.search('userneedle', {
+          projectRoot: '/repo/migrate',
+        })[0];
+        const assistantHit = index.search('assistantneedle', {
+          projectRoot: '/repo/migrate',
+        })[0];
+        expect(userHit?.role).toBe('user');
+        expect(userHit?.snippet).toContain('[userneedle]');
+        expect(assistantHit?.role).toBe('assistant');
+        expect(assistantHit?.snippet).toContain('[assistantneedle]');
       } finally {
         index.close();
       }
