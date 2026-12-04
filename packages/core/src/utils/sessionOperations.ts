@@ -347,10 +347,62 @@ export async function updateStoredSessionHistoryMetadata(
 
   for (const file of matchingFiles) {
     const filePath = path.join(chatsDir, file);
-    let storedSessionId: string | undefined;
-    let history: HistorySessionMetadata = {};
 
     try {
+      // Legacy sessions are a single pretty-printed JSON object, not JSONL.
+      // Preserve their complete contents and audit history with an atomic rewrite.
+      if (file.endsWith('.json')) {
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(await fs.readFile(filePath, 'utf8'));
+        } catch {
+          continue;
+        }
+        if (!isRecord(parsed) || parsed['sessionId'] !== safeSessionId) {
+          continue;
+        }
+
+        const history = readHistorySessionMetadata(parsed['history']) ?? {};
+        const timestamp = new Date().toISOString();
+        const nextHistory: HistorySessionMetadata = {
+          ...history,
+          ...updates,
+        };
+        const event: HistoryEvent = {
+          version: 2,
+          id: randomUUID(),
+          type: 'session.metadata.updated',
+          conversationId: history.branch?.conversationId ?? safeSessionId,
+          branchId: history.branch?.branchId ?? safeSessionId,
+          timestamp,
+          metadata: updates,
+        };
+        const existingEvents = Array.isArray(parsed['historyEvents'])
+          ? parsed['historyEvents']
+          : [];
+        const updatedRecord = {
+          ...parsed,
+          history: nextHistory,
+          lastUpdated: timestamp,
+          historyEvents: [...existingEvents, event],
+        };
+        const tempPath = filePath + '.tmp-' + randomUUID();
+        try {
+          await fs.writeFile(
+            tempPath,
+            JSON.stringify(updatedRecord, null, 2) + '\n',
+            'utf8',
+          );
+          await fs.rename(tempPath, filePath);
+        } catch (error) {
+          await fs.unlink(tempPath).catch(() => undefined);
+          throw error;
+        }
+        return true;
+      }
+
+      let storedSessionId: string | undefined;
+      let history: HistorySessionMetadata = {};
       const stream = createReadStream(filePath, { encoding: 'utf8' });
       const lines = readline.createInterface({
         input: stream,
