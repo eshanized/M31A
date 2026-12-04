@@ -1078,6 +1078,17 @@ export function SessionBrowser({
   const setPreviewText = state.setPreviewText;
   const setPreviewLoading = state.setPreviewLoading;
   const previewSession = state.previewSession;
+  const {
+    sessions: currentSessions,
+    activeIndex,
+    scrollOffset,
+    showArchived,
+    searchQuery,
+    sortOrder,
+    sortReverse,
+    setActiveIndex,
+    setScrollOffset,
+  } = state;
 
   const updateMetadata = useCallback(
     async (
@@ -1094,7 +1105,7 @@ export function SessionBrowser({
       if (!updated) {
         throw new Error('The stored conversation could not be found.');
       }
-      const nextSessions = state.sessions.map((item) =>
+      const nextSessions = currentSessions.map((item) =>
         item.id === session.id
           ? { ...item, history: { ...item.history, ...updates } }
           : item,
@@ -1104,28 +1115,28 @@ export function SessionBrowser({
       const selection = reconcileSessionSelectionAfterUpdate({
         sessions: nextSessions,
         selectedSessionId: session.id,
-        previousIndex: state.activeIndex,
-        previousScrollOffset: state.scrollOffset,
-        showArchived: state.showArchived,
-        searchQuery: state.searchQuery,
-        sortOrder: state.sortOrder,
-        sortReverse: state.sortReverse,
+        previousIndex: activeIndex,
+        previousScrollOffset: scrollOffset,
+        showArchived,
+        searchQuery,
+        sortOrder,
+        sortReverse,
       });
-      state.setActiveIndex(selection.activeIndex);
-      state.setScrollOffset(selection.scrollOffset);
+      setActiveIndex(selection.activeIndex);
+      setScrollOffset(selection.scrollOffset);
     },
     [
       config,
       setSessions,
-      state.activeIndex,
-      state.scrollOffset,
-      state.showArchived,
-      state.searchQuery,
-      state.sortOrder,
-      state.sortReverse,
-      state.setActiveIndex,
-      state.setScrollOffset,
-      state.sessions,
+      currentSessions,
+      activeIndex,
+      scrollOffset,
+      showArchived,
+      searchQuery,
+      sortOrder,
+      sortReverse,
+      setActiveIndex,
+      setScrollOffset,
     ],
   );
   const openPreview = useCallback(
