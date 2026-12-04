@@ -168,6 +168,25 @@ describe('readWorkspaceLcovReports', () => {
     });
   });
 
+  it('handles non-Error read rejections without losing diagnostics', async () => {
+    const root = await makeRoot();
+    const coverageDirectory = path.join(root, 'coverage');
+    await fs.mkdir(path.join(coverageDirectory, 'lcov.info'), {
+      recursive: true,
+    });
+
+    const reports = await readWorkspaceLcovReports(
+      [root],
+      async () => {
+        throw 'plain read failure';
+      },
+    );
+
+    expect(reports.available).toBe(false);
+    expect(reports.diagnostics).toHaveLength(1);
+    expect(reports.diagnostics[0]).toContain('plain read failure');
+  });
+
   it('records non-ENOENT read failures as diagnostics', async () => {
     const root = await makeRoot();
     await fs.mkdir(path.join(root, 'coverage', 'lcov.info'), {

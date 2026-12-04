@@ -215,14 +215,16 @@ export async function findSemanticOwnershipConflicts(
 
   const activeTasks = existingTasks
     .filter(
-      (task) =>
+      (
+        task,
+      ): task is SemanticTaskBoundary & { ownedPaths: readonly string[] } =>
         (task.status === 'in_progress' || task.status === 'blocked') &&
         (task.ownedPaths?.length ?? 0) > 0,
     )
     .sort((left, right) => left.id.localeCompare(right.id));
 
   for (const task of activeTasks) {
-    for (const existingFile of task.ownedPaths ?? []) {
+    for (const existingFile of task.ownedPaths) {
       for (const proposedFile of proposedFiles) {
         if (pathsOverlap(proposedFile, existingFile)) {
           continue;

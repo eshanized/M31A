@@ -153,6 +153,7 @@ export function getLcovReadErrorCode(error: unknown): string {
 
 export async function readWorkspaceLcovReports(
   workspaceRoots: readonly string[],
+  readFile: typeof fs.readFile = fs.readFile,
 ): Promise<WorkspaceLcovReports> {
   const roots = [...new Set(workspaceRoots.map((root) => path.resolve(root)))];
   const reportPaths: string[] = [];
@@ -185,7 +186,7 @@ export async function readWorkspaceLcovReports(
       seenReports.add(reportPath);
       let content: string;
       try {
-        content = await fs.readFile(reportPath, 'utf8');
+        content = await readFile(reportPath, 'utf8');
       } catch (error) {
         const code = getLcovReadErrorCode(error);
         if (code !== 'ENOENT') {

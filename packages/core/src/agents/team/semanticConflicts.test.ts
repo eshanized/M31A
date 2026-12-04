@@ -336,6 +336,10 @@ describe('findSemanticOwnershipConflicts', () => {
           status: 'completed',
           ownedPaths: ['/workspace/src/b.ts'],
         },
+        {
+          id: 'without-path',
+          status: 'in_progress',
+        },
       ],
       inspect,
     );
