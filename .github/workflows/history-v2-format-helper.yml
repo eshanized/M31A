@@ -1,0 +1,49 @@
+name: Format History V2 changes
+
+on:
+  push:
+    branches:
+      - feat/history-v2-branching
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout pushed branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+      - name: Format changed History V2 files
+        run: |
+          npx prettier --write \
+            packages/core/src/services/sessionSearchIndex.ts \
+            packages/core/src/utils/sessionOperations.ts \
+            packages/cli/src/ui/components/SessionBrowser.tsx \
+            packages/cli/src/ui/components/__snapshots__/SessionBrowser.test.tsx.snap
+      - name: Commit formatted files and remove helper
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm .github/workflows/history-v2-format-helper.yml
+          git add \
+            packages/core/src/services/sessionSearchIndex.ts \
+            packages/core/src/utils/sessionOperations.ts \
+            packages/cli/src/ui/components/SessionBrowser.tsx \
+            packages/cli/src/ui/components/__snapshots__/SessionBrowser.test.tsx.snap \
+            .github/workflows/history-v2-format-helper.yml
+          if git diff --cached --quiet; then
+            echo "No formatting changes."
+            exit 0
+          fi
+          git commit -m "style(history): apply formatting to CI fixes"
+          git push origin "HEAD:${{ github.ref_name }}"

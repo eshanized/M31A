@@ -53,6 +53,20 @@ const SessionIdRowSchema = z.object({
   session_id: z.string(),
 });
 
+const SessionIdEnvelopeSchema = z.object({
+  sessionId: z.string(),
+});
+
+const IndexedFileRowSchema = z.object({
+  session_id: z.string(),
+  mtime_ms: z.number(),
+});
+
+const TableInfoRowSchema = z.object({
+  pk: z.number(),
+  name: z.string(),
+});
+
 const SearchRowSchema = z.object({
   session_id: z.string(),
   project_root: z.string(),
@@ -137,29 +151,6 @@ function getStringProp(
 ): string | undefined {
   const val = obj[key];
   return typeof val === 'string' ? val : undefined;
-}
-
-async function readSessionIdFromJsonl(
-  fullPath: string,
-  fallbackId: string,
-): Promise<string> {
-  const handle = await fs.open(fullPath, 'r');
-  try {
-    const buffer = Buffer.alloc(8192);
-    const { bytesRead } = await handle.read(buffer, 0, buffer.length, 0);
-    if (bytesRead === 0) return fallbackId;
-
-    const content = buffer.toString('utf8', 0, bytesRead);
-    const newlineIndex = content.indexOf('\n');
-    const firstLine =
-      newlineIndex === -1 ? content : content.slice(0, newlineIndex);
-    const parsed: unknown = JSON.parse(firstLine);
-    return isRecord(parsed) && typeof parsed['sessionId'] === 'string'
-      ? parsed['sessionId']
-      : fallbackId;
-  } finally {
-    await handle.close();
-  }
 }
 
 async function parseSessionFileForIndex(
@@ -315,18 +306,9 @@ export class SessionSearchIndex {
     const tableInfo = this.db.prepare('PRAGMA table_info(sessions_meta)').all();
     const primaryKeyColumns = tableInfo
       .flatMap((row) => {
-        if (
-          typeof row !== 'object' ||
-          row === null ||
-          !('pk' in row) ||
-          typeof row['pk'] !== 'number' ||
-          !('name' in row) ||
-          typeof row['name'] !== 'string'
-        ) {
-          return [];
-        }
-        return row['pk'] > 0
-          ? [{ position: row['pk'], name: row['name'] }]
+        const parsed = TableInfoRowSchema.safeParse(row);
+        return parsed.success && parsed.data.pk > 0
+          ? [{ position: parsed.data.pk, name: parsed.data.name }]
           : [];
       })
       .sort((a, b) => a.position - b.position)
@@ -384,6 +366,24 @@ export class SessionSearchIndex {
           .get(sessionId);
     const parsed = MetaRowSchema.safeParse(row);
     return parsed.success ? parsed.data.mtime_ms : undefined;
+  }
+
+  getIndexedFileEntry(
+    filePath: string,
+    projectRoot: string,
+  ): { sessionId: string; mtimeMs: number } | undefined {
+    const row = this.db
+      .prepare(
+        'SELECT session_id, mtime_ms FROM sessions_meta WHERE file_path = ? AND project_root = ?',
+      )
+      .get(filePath, projectRoot);
+    const parsed = IndexedFileRowSchema.safeParse(row);
+    return parsed.success
+      ? {
+          sessionId: parsed.data.session_id,
+          mtimeMs: parsed.data.mtime_ms,
+        }
+      : undefined;
   }
 
   upsertSession(doc: SessionIndexDocument): void {
@@ -524,18 +524,16 @@ export class SessionSearchIndex {
           0,
           -(isJsonl ? '.jsonl'.length : '.json'.length),
         );
-        // JSONL starts with a small metadata envelope containing the real
-        // session ID. Read only that first line before comparing mtimes, so a
-        // no-op search does not parse every message in every transcript.
-        const lookupId = isJsonl
-          ? await readSessionIdFromJsonl(fullPath, fallbackId)
-          : fallbackId;
-        const existingMtime = this.getIndexedMtime(lookupId, projectRoot);
+        // Use the indexed file path for the fast path. Both legacy JSON
+        // and JSONL sessions can store an ID that differs from the filename.
+        // Comparing by file path avoids reparsing unchanged transcripts merely
+        // to recover the persisted session ID.
+        const existingFile = this.getIndexedFileEntry(fullPath, projectRoot);
         if (
-          existingMtime !== undefined &&
-          Math.abs(existingMtime - stat.mtimeMs) < 1
+          existingFile &&
+          Math.abs(existingFile.mtimeMs - stat.mtimeMs) < 1
         ) {
-          state.retainedSessionIds.add(lookupId);
+          state.retainedSessionIds.add(existingFile.sessionId);
           continue;
         }
 

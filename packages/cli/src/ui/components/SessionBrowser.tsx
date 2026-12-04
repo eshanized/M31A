@@ -1061,6 +1061,12 @@ export function SessionBrowser({
   useLoadSessions(config, state);
   const moveSelection = useMoveSelection(state);
   const cycleSortOrder = useCycleSortOrder(state);
+  const setSessions = state.setSessions;
+  const setPreviewSession = state.setPreviewSession;
+  const setPreviewText = state.setPreviewText;
+  const setPreviewLoading = state.setPreviewLoading;
+  const previewSession = state.previewSession;
+
   const updateMetadata = useCallback(
     async (
       session: SessionInfo,
@@ -1076,7 +1082,7 @@ export function SessionBrowser({
       if (!updated) {
         throw new Error('The stored conversation could not be found.');
       }
-      state.setSessions((previous) =>
+      setSessions((previous) =>
         previous.map((item) =>
           item.id === session.id
             ? { ...item, history: { ...item.history, ...updates } }
@@ -1084,28 +1090,28 @@ export function SessionBrowser({
         ),
       );
     },
-    [config, state.setSessions],
+    [config, setSessions],
   );
   const openPreview = useCallback(
     (session: SessionInfo) => {
-      state.setPreviewSession((current) =>
+      setPreviewSession((current) =>
         current?.id === session.id ? null : session,
       );
-      state.setPreviewText('');
+      setPreviewText('');
     },
-    [state.setPreviewSession, state.setPreviewText],
+    [setPreviewSession, setPreviewText],
   );
 
   useEffect(() => {
-    const session = state.previewSession;
+    const session = previewSession;
     if (!session) {
-      state.setPreviewLoading(false);
-      state.setPreviewText('');
+      setPreviewLoading(false);
+      setPreviewText('');
       return;
     }
 
     let cancelled = false;
-    state.setPreviewLoading(true);
+    setPreviewLoading(true);
     const chatsDir = path.join(config.storage.getProjectTempDir(), 'chats');
     const filePath = path.join(chatsDir, session.fileName);
 
@@ -1136,11 +1142,11 @@ export function SessionBrowser({
             return `${role}: ${shortened}`;
           })
           .join('\n\n');
-        if (!cancelled) state.setPreviewText(preview);
+        if (!cancelled) setPreviewText(preview);
       })
       .catch((error: unknown) => {
         if (!cancelled) {
-          state.setPreviewText(
+          setPreviewText(
             error instanceof Error
               ? `Preview unavailable: ${error.message}`
               : 'Preview unavailable.',
@@ -1148,7 +1154,7 @@ export function SessionBrowser({
         }
       })
       .finally(() => {
-        if (!cancelled) state.setPreviewLoading(false);
+        if (!cancelled) setPreviewLoading(false);
       });
 
     return () => {
@@ -1156,9 +1162,9 @@ export function SessionBrowser({
     };
   }, [
     config,
-    state.previewSession,
-    state.setPreviewLoading,
-    state.setPreviewText,
+    previewSession,
+    setPreviewLoading,
+    setPreviewText,
   ]);
 
   useSessionBrowserInput(

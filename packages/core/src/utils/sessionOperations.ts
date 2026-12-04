@@ -3,6 +3,7 @@ import { createReadStream } from 'node:fs';
 import readline from 'node:readline';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
 import { sanitizeFilenamePart } from './fileUtils.js';
 import { debugLogger } from './debugLogger.js';
 import { isNodeError } from './errors.js';
@@ -34,61 +35,42 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+const HistoryBranchMetadataSchema = z.object({
+  version: z.literal(2),
+  conversationId: z.string(),
+  branchId: z.string(),
+  name: z.string(),
+  parentBranchId: z.string().optional(),
+  forkedFromMessageId: z.string().optional(),
+});
+
+const HistoryOrganizationMetadataSchema = z.object({
+  pinned: z.boolean().optional(),
+  archived: z.boolean().optional(),
+  tags: z.array(z.string()).optional(),
+});
+
+const SessionIdRecordSchema = z.object({
+  sessionId: z.string(),
+});
+
 function readHistorySessionMetadata(
   value: unknown,
 ): HistorySessionMetadata | undefined {
   if (!isRecord(value)) return undefined;
 
-  const metadata: HistorySessionMetadata = {};
-  if (typeof value['pinned'] === 'boolean') {
-    metadata.pinned = value['pinned'];
-  }
-  if (typeof value['archived'] === 'boolean') {
-    metadata.archived = value['archived'];
-  }
-  if (
-    Array.isArray(value['tags']) &&
-    value['tags'].every((tag): tag is string => typeof tag === 'string')
-  ) {
-    metadata.tags = value['tags'];
-  }
+  const parsed = HistoryOrganizationMetadataSchema.safeParse(value);
+  if (!parsed.success) return undefined;
 
-  const branch = value['branch'];
-  if (
-    isRecord(branch) &&
-    branch['version'] === 2 &&
-    typeof branch['conversationId'] === 'string' &&
-    typeof branch['branchId'] === 'string' &&
-    typeof branch['name'] === 'string' &&
-    (branch['parentBranchId'] === undefined ||
-      typeof branch['parentBranchId'] === 'string') &&
-    (branch['forkedFromMessageId'] === undefined ||
-      typeof branch['forkedFromMessageId'] === 'string')
-  ) {
-    metadata.branch = {
-      version: 2,
-      conversationId: branch['conversationId'],
-      branchId: branch['branchId'],
-      name: branch['name'],
-      ...(typeof branch['parentBranchId'] === 'string'
-        ? { parentBranchId: branch['parentBranchId'] }
-        : {}),
-      ...(typeof branch['forkedFromMessageId'] === 'string'
-        ? { forkedFromMessageId: branch['forkedFromMessageId'] }
-        : {}),
-    };
-  }
-
-  return metadata;
+  const branch = HistoryBranchMetadataSchema.safeParse(value['branch']);
+  return {
+    ...parsed.data,
+    ...(branch.success ? { branch: branch.data } : {}),
+  };
 }
 
 function isSessionIdRecord(record: unknown): record is { sessionId: string } {
-  return (
-    record !== null &&
-    typeof record === 'object' &&
-    'sessionId' in record &&
-    typeof (record as { sessionId: unknown }).sessionId === 'string'
-  );
+  return SessionIdRecordSchema.safeParse(record).success;
 }
 
 /**
@@ -387,8 +369,9 @@ export async function updateStoredSessionHistoryMetadata(
         }
         if (!isRecord(parsed)) continue;
 
-        if (typeof parsed['sessionId'] === 'string') {
-          storedSessionId = parsed['sessionId'];
+        const sessionIdRecord = SessionIdRecordSchema.safeParse(parsed);
+        if (sessionIdRecord.success) {
+          storedSessionId = sessionIdRecord.data.sessionId;
         }
         const directHistory = readHistorySessionMetadata(parsed['history']);
         if (directHistory) {
@@ -471,8 +454,9 @@ async function readStoredBranchReference(
     }
     if (!isRecord(parsed)) continue;
 
-    if (typeof parsed['sessionId'] === 'string') {
-      sessionId = parsed['sessionId'];
+    const sessionIdRecord = SessionIdRecordSchema.safeParse(parsed);
+    if (sessionIdRecord.success) {
+      sessionId = sessionIdRecord.data.sessionId;
     }
 
     const directHistory = readHistorySessionMetadata(parsed['history']);
