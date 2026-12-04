@@ -2,6 +2,7 @@ import { expect, describe, it } from 'vitest';
 import {
   escapeRegex,
   buildArgsPatterns,
+  buildParamArgsPattern,
   isSafeRegExp,
   compileArgsPattern,
   COMMAND_PREFIX_BOUNDARY,
@@ -451,6 +452,18 @@ describe('policy/utils', () => {
             description: 'print pwd',
           }),
         ),
+      ).toBe(false);
+    });
+
+    it('should match stableStringify NUL boundaries for buildParamArgsPattern', () => {
+      const pattern = buildParamArgsPattern('url', 'https://example.com');
+      const regex = SafeRegExp.compile(pattern);
+
+      expect(regex.test(stableStringify({ url: 'https://example.com' }))).toBe(
+        true,
+      );
+      expect(
+        regex.test(stableStringify({ nested: { url: 'https://example.com' } })),
       ).toBe(false);
     });
   });

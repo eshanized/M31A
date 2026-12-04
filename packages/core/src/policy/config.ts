@@ -748,7 +748,11 @@ export function createPolicyUpdater(
     async (message: UpdatePolicy) => {
       const toolName = message.toolName;
 
-      if (message.commandPrefix) {
+      const hasCommandPrefix = Array.isArray(message.commandPrefix)
+        ? message.commandPrefix.length > 0
+        : Boolean(message.commandPrefix);
+
+      if (hasCommandPrefix) {
         // Convert commandPrefix(es) to argsPatterns for in-memory rules
         const patterns = buildArgsPatterns(undefined, message.commandPrefix);
         const tier =
