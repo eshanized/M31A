@@ -50,6 +50,18 @@ const HistoryOrganizationMetadataSchema = z.object({
   tags: z.array(z.string()).optional(),
 });
 
+const HistoryEventSchema = z.object({
+  version: z.literal(2),
+  id: z.string(),
+  type: z.enum(['branch.created', 'session.metadata.updated']),
+  conversationId: z.string(),
+  branchId: z.string(),
+  timestamp: z.string(),
+  parentBranchId: z.string().optional(),
+  forkedFromMessageId: z.string().optional(),
+  metadata: HistoryOrganizationMetadataSchema.optional(),
+});
+
 const SessionIdRecordSchema = z.object({
   sessionId: z.string(),
 });
@@ -378,7 +390,10 @@ export async function updateStoredSessionHistoryMetadata(
           metadata: updates,
         };
         const existingEvents = Array.isArray(parsed['historyEvents'])
-          ? parsed['historyEvents']
+          ? parsed['historyEvents'].flatMap((event: unknown) => {
+              const validatedEvent = HistoryEventSchema.safeParse(event);
+              return validatedEvent.success ? [validatedEvent.data] : [];
+            })
           : [];
         const updatedRecord = {
           ...parsed,
