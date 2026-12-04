@@ -154,4 +154,23 @@ EOF`);
     expect(derived.content).toBe('beta\ngamma\n');
     expect(derived.fuzz).toEqual([0]);
   });
+
+  it('inserts new lines immediately after changeContext when oldLines is empty', () => {
+    const original =
+      'function first() {}\nfunction second() {}\nconst tail = true;\n';
+    const derived = deriveUpdatedContent(
+      'insert.ts',
+      [
+        {
+          changeContext: 'function first() {}',
+          oldLines: [],
+          newLines: ['const inserted = 1;'],
+        },
+      ],
+      original,
+    );
+    expect(derived.content).toBe(
+      'function first() {}\nconst inserted = 1;\nfunction second() {}\nconst tail = true;\n',
+    );
+  });
 });

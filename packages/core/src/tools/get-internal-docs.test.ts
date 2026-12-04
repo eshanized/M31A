@@ -84,4 +84,22 @@ describe('GetInternalDocsTool (Integration)', () => {
     expect(result.error?.type).toBe(ToolErrorType.EXECUTION_FAILED);
     expect(result.error?.message).toContain('documentation directory');
   });
+
+  it('should block sibling directory path prefix traversal', async () => {
+    const siblingDir = `${tempDocsDir}-secret`;
+    await fs.mkdir(siblingDir, { recursive: true });
+    await fs.writeFile(path.join(siblingDir, 'secret.md'), '# Secret', 'utf8');
+
+    try {
+      const siblingName = path.basename(siblingDir);
+      const invocation = tool.build({ path: `../${siblingName}/secret.md` });
+      const result = await invocation.execute({ abortSignal });
+
+      expect(result.error).toBeDefined();
+      expect(result.error?.type).toBe(ToolErrorType.EXECUTION_FAILED);
+      expect(result.error?.message).toContain('documentation directory');
+    } finally {
+      await fs.rm(siblingDir, { recursive: true, force: true });
+    }
+  });
 });

@@ -70,6 +70,11 @@ async function getDocsRoot(docsRootOverride?: string): Promise<string> {
     searchDir = parent;
   }
 
+  const execDocsCandidate = path.join(path.dirname(process.execPath), 'docs');
+  if (await isDocsDir(execDocsCandidate)) {
+    return execDocsCandidate;
+  }
+
   throw new Error('Could not find M31A documentation directory.');
 }
 
@@ -124,8 +129,12 @@ class GetInternalDocsInvocation extends BaseToolInvocation<
 
       // Read a specific file
       // Security: Prevent path traversal by resolving and verifying it stays within docsRoot
-      const resolvedPath = path.resolve(docsRoot, this.params.path);
-      if (!resolvedPath.startsWith(docsRoot)) {
+      const resolvedDocsRoot = path.resolve(docsRoot);
+      const resolvedPath = path.resolve(resolvedDocsRoot, this.params.path);
+      if (
+        resolvedPath !== resolvedDocsRoot &&
+        !resolvedPath.startsWith(resolvedDocsRoot + path.sep)
+      ) {
         throw new Error(
           'Access denied: Requested path is outside the documentation directory.',
         );

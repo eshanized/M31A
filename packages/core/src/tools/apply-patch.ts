@@ -484,7 +484,9 @@ export function deriveUpdatedContent(
       lineIndex = match.offset + 1;
     }
     if (chunk.oldLines.length === 0) {
-      replacements.push([lines.length, 0, chunk.newLines]);
+      const insertAt = chunk.changeContext ? lineIndex : lines.length;
+      replacements.push([insertAt, 0, chunk.newLines]);
+      lineIndex = insertAt;
       continue;
     }
 

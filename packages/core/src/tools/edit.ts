@@ -707,7 +707,7 @@ class EditToolInvocation
     if (fixedEdit === null) {
       return {
         currentContent: contentForLlmEditFixer,
-        newContent: currentContent,
+        newContent: contentForLlmEditFixer,
         occurrences: 0,
         isNewFile: false,
         error: initialError,
@@ -754,7 +754,7 @@ class EditToolInvocation
 
       return {
         currentContent: contentForLlmEditFixer,
-        newContent: currentContent,
+        newContent: contentForLlmEditFixer,
         occurrences: 0,
         isNewFile: false,
         error: initialError,

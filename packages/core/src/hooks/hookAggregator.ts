@@ -296,10 +296,14 @@ export class HookAggregator {
 
     merged.hookSpecificOutput = {
       hookEventName: 'BeforeToolSelection',
-      toolConfig: {
-        mode: finalMode,
-        allowedFunctionNames: finalFunctionNames,
-      },
+      toolConfig:
+        finalMode === FunctionCallingConfigMode.AUTO &&
+        finalFunctionNames.length === 0
+          ? { mode: finalMode }
+          : {
+              mode: finalMode,
+              allowedFunctionNames: finalFunctionNames,
+            },
     };
 
     return merged;

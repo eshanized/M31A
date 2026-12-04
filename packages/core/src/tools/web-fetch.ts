@@ -914,6 +914,10 @@ Response: ${rawResponseText}`,
         return {
           llmContent: errorContent,
           returnDisplay: `Failed to fetch ${url} (Status: ${status})`,
+          error: {
+            message: `Failed to fetch ${url} (Status: ${status})`,
+            type: ToolErrorType.WEB_FETCH_PROCESSING_ERROR,
+          },
         };
       }
 

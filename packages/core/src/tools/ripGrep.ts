@@ -296,17 +296,15 @@ class GrepToolInvocation extends BaseToolInvocation<
       }
 
       if (!this.params.no_ignore) {
+        const getMatchAbsPath = (m: GrepMatch) =>
+          m.absolutePath || path.resolve(searchDirAbs, m.filePath);
         const uniqueFiles = Array.from(
-          new Set(allMatches.map((m) => m.filePath)),
+          new Set(allMatches.map(getMatchAbsPath)),
         );
-        const absoluteFilePaths = uniqueFiles.map((f) =>
-          path.resolve(searchDirAbs, f),
-        );
-        const allowedFiles =
-          this.fileDiscoveryService.filterFiles(absoluteFilePaths);
+        const allowedFiles = this.fileDiscoveryService.filterFiles(uniqueFiles);
         const allowedSet = new Set(allowedFiles);
         allMatches = allMatches.filter((m) =>
-          allowedSet.has(path.resolve(searchDirAbs, m.filePath)),
+          allowedSet.has(getMatchAbsPath(m)),
         );
       }
 
