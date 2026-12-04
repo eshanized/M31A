@@ -6,10 +6,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [v0.2.3] - 2026-12-04
+## [v0.2.3] - 2026-12-05
 
 ### Added
 
+- **Branch-aware History V2 (`@m31a/core`, `@m31a/cli`):** Added branch-aware
+  session history storage and navigation across `/rewind`, `/chat`, and the
+  session browser, with speaker-separated full-text search indexing, numeric
+  history tags, legacy JSON and FTS schema migration, and updated session
+  storage documentation (`#137`, `#138`).
+- **Agent-session UI parity (`@m31a/cli`):** Added `useBackgroundExecution`
+  backed by `ExecutionLifecycleService`, active PTY ID tracking
+  (`tool_update.pid`), background task registration from `tool_response.data`
+  and `onBackground` events, `LOOP_DETECTED` confirmation handling, and
+  `Config.setApprovalMode()` transitions with Plan Mode exit messaging and
+  auto-approval in `YOLO` / `AUTO_EDIT` modes.
+- **A2A OpenID Connect & API key placement (`@m31a/core`):** Added
+  `OpenIdConnectAuthProvider` with `.well-known/openid-configuration` discovery,
+  PKCE/callback authentication, and `openIdConnect` agent frontmatter support,
+  plus `header`, `query`, and `cookie` API key placement in `A2AClientManager`
+  and AgentCard validation.
+- **Custom file exclusion patterns (`@m31a/core`, `@m31a/cli`):** Added
+  `context.fileFiltering.customExcludes` settings schema support,
+  `Config.getCustomExcludes()` sanitization, and `ImpactSourceDiscovery` /
+  `ImpactService` configuration fingerprinting integration.
+- **`/impact` CLI flags & compact reporting (`@m31a/core`, `@m31a/cli`):** Added
+  `--compact`, `--max-results`, and `--json` flags to `/impact`, relative path
+  formatting, and dependency-chain deduplication.
 - **Execution-aware M31A Impact (`@m31a/core`):** Added LCOV report discovery
   and parsing (`lcov.ts`, `executionCoverage.ts`) with `mtime`/size caching,
   package-level `SF:` path resolution, symbol-range coverage mapping,
@@ -35,12 +58,36 @@ and this project adheres to
   Centralized retry scheduling with `Retry-After` / rate-limit header handling,
   stream retry wiring, and updated default `general.maxAttempts` to `11`
   (`#133`).
-- **Skill activation UI & companion bridge (`@m31a/cli`,
-  `m31a-ide-companion`):** Grouped multiple skill activations in the activity UI
-  (`#132`, `#134`) and updated the VS Code companion MCP bridge to `0.2.3`.
+- **Skill activation UI (`@m31a/cli`):** Grouped multiple skill activations in
+  the activity UI (`#132`, `#134`).
+
+### Removed
+
+- **VS Code IDE companion (`vscode-ide-companion`, `@m31a/cli`):** Removed the
+  `vscode-ide-companion` package, `/ide` slash command, IDE bridge and trust
+  dialogs, and associated configuration and documentation.
 
 ### Fixed
 
+- **History V2 edge cases & search attribution (`@m31a/core`, `@m31a/cli`):**
+  Resolved FTS author attribution and mixed-speaker search snippet labeling,
+  preserved History V2 state across legacy JSON dual-file sync and resume
+  migration, validated legacy lifecycle events, and stabilized session browser
+  selection and metadata updates (`#138`).
+- **M31A Impact, provider protocols, policy, & built-in tools (`@m31a/core`):**
+  Avoided member `.test()` misclassification in the TypeScript provider,
+  preserved LCOV coverage priority, added `parametersJsonSchema` support and
+  omitted delta `finishReason` in NVIDIA NIM / OpenAI-compatible generators,
+  aligned policy NUL boundary regexes and guarded empty `commandPrefix`, and
+  hardened `apply-patch`, `edit`, `get-internal-docs`, `ripGrep`, `web-fetch`,
+  and `BeforeToolSelection` hook aggregation.
+- **SEA runtime assets, CLI commands, hub, & ACP sessions (`@m31a/cli`,
+  `@m31a/core`):** Embedded runtime asset directories with `execPath` fallbacks
+  for SEA builds; fixed command routing, stdout redirection, exit codes, and
+  `extensions`/`mcp`/`hooks`/`skills` subcommands; hardened `M31A_HOME` hub
+  locking, schedule store reload, webhook connectors, non-interactive cleanup,
+  and sandbox execution; and fixed ACP session settings, lifecycle cleanup,
+  error handling, and `/restore`.
 - **CLI settings, trust, and terminal UX reliability (`@m31a/cli`):** Synced
   workspace trust updates into `LoadedSettings`, shared the active settings
   instance, rolled back failed settings writes, aligned `M31A_HOME` and worktree

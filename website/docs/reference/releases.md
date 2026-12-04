@@ -12,7 +12,7 @@ and a `SHA256SUMS` file.
 
 | Version | Published | Release notes |
 | --- | --- | --- |
-| `v0.2.3` | 2026-12-04 | [Notes](https://github.com/eshanized/M31A/releases/tag/v0.2.3) |
+| `v0.2.3` | 2026-12-05 | [Notes](https://github.com/eshanized/M31A/releases/tag/v0.2.3) |
 | `v0.2.2` | 2026-12-03 | [Notes](https://github.com/eshanized/M31A/releases/tag/v0.2.2) |
 | `v0.2.1` | 2026-12-02 | [Notes](https://github.com/eshanized/M31A/releases/tag/v0.2.1) |
 | `v0.2.0` | 2026-11-30 | [Notes](https://github.com/eshanized/M31A/releases/tag/v0.2.0) |

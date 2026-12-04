@@ -9,7 +9,7 @@ M31A [GitHub Releases](https://github.com/eshanized/M31A/releases) के मा
 
 | वर्जन | पब्लिश्ड | रिलीज नोट्स |
 | --- | --- | --- |
-| `v0.2.3` | 2026-12-04 | [नोट्स](https://github.com/eshanized/M31A/releases/tag/v0.2.3) |
+| `v0.2.3` | 2026-12-05 | [नोट्स](https://github.com/eshanized/M31A/releases/tag/v0.2.3) |
 | `v0.2.2` | 2026-12-03 | [नोट्स](https://github.com/eshanized/M31A/releases/tag/v0.2.2) |
 | `v0.2.1` | 2026-12-02 | [नोट्स](https://github.com/eshanized/M31A/releases/tag/v0.2.1) |
 | `v0.2.0` | 2026-11-30 | [नोट्स](https://github.com/eshanized/M31A/releases/tag/v0.2.0) |

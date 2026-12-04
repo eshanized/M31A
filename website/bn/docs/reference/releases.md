@@ -9,7 +9,7 @@ M31A [GitHub Releases](https://github.com/eshanized/M31A/releases) এর মা
 
 | ভার্সন | পাবলিশড | রিলিজ নোটস |
 | --- | --- | --- |
-| `v0.2.3` | ২০২৬-১২-০৪ | [নোটস](https://github.com/eshanized/M31A/releases/tag/v0.2.3) |
+| `v0.2.3` | ২০২৬-১২-০৫ | [নোটস](https://github.com/eshanized/M31A/releases/tag/v0.2.3) |
 | `v0.2.2` | ২০২৬-১২-০৩ | [নোটস](https://github.com/eshanized/M31A/releases/tag/v0.2.2) |
 | `v0.2.1` | ২০২৬-১২-০২ | [নোটস](https://github.com/eshanized/M31A/releases/tag/v0.2.1) |
 | `v0.2.0` | ২০২৬-১১-৩০ | [নোটস](https://github.com/eshanized/M31A/releases/tag/v0.2.0) |
@@ -40,7 +40,7 @@ sha256sum -c SHA256SUMS --ignore-missing
 chmod +x m31a-linux-x64
 sudo mv m31a-linux-x64 /usr/local/bin/m31a
 m31a --version
-`
+```
 
 ## আপগ্রেড চেকলিস্ট
 

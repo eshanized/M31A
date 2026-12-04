@@ -183,7 +183,7 @@ export const useAgentStream = ({
         tc.status === CoreToolCallStatus.Executing &&
         typeof tc.ptyId === 'number',
     );
-    return (executing?.ptyId ?? foregroundPidRef.current);
+    return executing?.ptyId ?? foregroundPidRef.current;
   }, [trackedTools]);
 
   const isForegroundActive =
