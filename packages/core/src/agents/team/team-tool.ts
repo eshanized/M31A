@@ -25,6 +25,7 @@ import { LocalAgentExecutor } from '../local-executor.js';
 import type { AgentDefinition, AgentInputs } from '../types.js';
 import { TeamService } from './service.js';
 import type { MissionLogKind, TeamRunHandler } from './types.js';
+import { inspectSemanticTaskOwnership } from './semanticCoordination.js';
 
 const MISSION_LOG_KINDS: readonly MissionLogKind[] = [
   'progress',
@@ -135,6 +136,10 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
   static readonly Name = TEAM_TOOL_NAME;
 
   private readonly services = new Map<string, TeamService>();
+  private readonly taskMutationQueues = new WeakMap<
+    TeamService,
+    Promise<void>
+  >();
 
   constructor(
     private readonly config: Config,
@@ -263,7 +268,8 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
           path.isAbsolute(relative)
         ) {
           throw new Error(
-            `Refusing to run teammate "${run.agentId}" outside project worktrees: ${workspacePath}`,
+            `Refusing to run teammate "${run.agentId}" outside project worktrees: ` +
+              workspacePath,
           );
         }
         const isExistingDir = await fs
@@ -287,8 +293,12 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
           team.getTeamId() ?? 'team',
           run.agentId,
         );
+        const worktreeSuffix = createHash('sha256')
+          .update(`${Date.now()}-${Math.random()}`)
+          .digest('hex')
+          .slice(0, 6);
         const worktreeName = recreatedFromMissing
-          ? `${baseName}-${createHash('sha256').update(`${Date.now()}-${Math.random()}`).digest('hex').slice(0, 6)}`
+          ? `${baseName}-${worktreeSuffix}`
           : baseName;
         const worktree = await worktreeService.setup(worktreeName);
         workspacePath = worktree.path;
@@ -408,6 +418,22 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
     return null;
   }
 
+  private serializeTaskMutation<T>(
+    team: TeamService,
+    operation: () => Promise<T>,
+  ): Promise<T> {
+    const previous = this.taskMutationQueues.get(team) ?? Promise.resolve();
+    const current = previous.catch(() => undefined).then(operation);
+    this.taskMutationQueues.set(
+      team,
+      current.then(
+        () => undefined,
+        () => undefined,
+      ),
+    );
+    return current;
+  }
+
   protected createInvocation(
     params: TeamToolParams,
     messageBus: MessageBus,
@@ -425,11 +451,14 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
       }
     }
 
+    const service = this.getService(params);
     return new TeamToolInvocation(
       params,
       messageBus,
-      this.getService(params),
+      service,
       (name) => this.config.getAgentRegistry()?.getDefinition(name),
+      this.config,
+      (operation) => this.serializeTaskMutation(service, operation),
     );
   }
 }
@@ -445,6 +474,10 @@ class TeamToolInvocation extends BaseToolInvocation<
     private readonly getAgentDefinition: (
       name: string,
     ) => AgentDefinition | undefined,
+    private readonly config: Config,
+    private readonly serializeTaskMutation: <T>(
+      operation: () => Promise<T>,
+    ) => Promise<T>,
   ) {
     super(params, messageBus);
   }
@@ -486,19 +519,68 @@ class TeamToolInvocation extends BaseToolInvocation<
         });
         break;
       }
-      case 'task_add':
-        output = team.addTask({
-          title: p.title!,
-          description: p.taskDescription!,
-          createdBy: team.getLeadId(),
-          assignee: p.agentId,
-          dependsOn: p.dependsOn,
-          ownedPaths: p.ownedPaths,
+      case 'task_add': {
+        output = await this.serializeTaskMutation(async () => {
+          const dependsOn = [...new Set(p.dependsOn ?? [])];
+          const hasUnresolvedDeps = dependsOn.some((depId) => {
+            const dep = team.getTask(depId);
+            return !dep || dep.status !== 'completed';
+          });
+          const startsInProgress =
+            p.agentId !== undefined && !hasUnresolvedDeps;
+          const semanticAnalysis = startsInProgress
+            ? await inspectSemanticTaskOwnership({
+                workspaceRoot: this.config.getProjectRoot(),
+                tasks: team.listTasks(),
+                ownedPaths: p.ownedPaths,
+                dependsOn,
+                getImpactService: () => this.config.getImpactService(),
+              })
+            : {
+                checked: false,
+                comparisons: 0,
+                unresolvedPairs: 0,
+                unresolvedPaths: 0,
+                truncated: false,
+              };
+          const task = team.addTask({
+            title: p.title!,
+            description: p.taskDescription!,
+            createdBy: team.getLeadId(),
+            assignee: p.agentId,
+            dependsOn: p.dependsOn,
+            ownedPaths: p.ownedPaths,
+          });
+          return { ...task, semanticAnalysis };
         });
         break;
-      case 'task_claim':
-        output = team.claimTask(p.taskId!, p.agentId!);
+      }
+      case 'task_claim': {
+        output = await this.serializeTaskMutation(async () => {
+          const existing = team
+            .listTasks()
+            .find((candidate) => candidate.id === p.taskId);
+          const canClaim =
+            existing !== undefined &&
+            existing.status !== 'completed' &&
+            (existing.assignee === undefined ||
+              existing.assignee === p.agentId) &&
+            existing.blockedBy.length === 0;
+          const semanticAnalysis = canClaim
+            ? await inspectSemanticTaskOwnership({
+                workspaceRoot: this.config.getProjectRoot(),
+                tasks: team.listTasks(),
+                ownedPaths: existing.ownedPaths,
+                dependsOn: existing.dependsOn,
+                ignoredTaskId: existing.id,
+                getImpactService: () => this.config.getImpactService(),
+              })
+            : undefined;
+          const task = team.claimTask(p.taskId!, p.agentId!);
+          return { ...task, semanticAnalysis };
+        });
         break;
+      }
       case 'task_complete':
         output = team.completeTask(p.taskId!, p.agentId!, p.summary ?? '');
         break;

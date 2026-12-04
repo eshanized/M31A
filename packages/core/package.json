@@ -17,6 +17,7 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "test:ci": "vitest run",
+    "test:proof-graph:coverage": "vitest run --config vitest.proof-graph.config.ts",
     "posttest": "npm run build",
     "typecheck": "tsc --noEmit"
   },

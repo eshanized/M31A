@@ -14,12 +14,14 @@ import { makeFakeConfig } from '../../test-utils/config.js';
 
 describe('TeamTool', () => {
   let dir: string;
+  let config: ReturnType<typeof makeFakeConfig>;
   let tool: TeamTool;
 
   beforeEach(() => {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'team-tool-test-'));
-    const config = makeFakeConfig({});
+    config = makeFakeConfig({});
     config.storage.getProjectTempDir = () => dir;
+    config.getProjectRoot = () => dir;
     tool = new TeamTool(
       config,
       createMockMessageBus(),
@@ -397,5 +399,291 @@ describe('TeamTool', () => {
       .execute({ abortSignal: signal });
 
     expect(JSON.parse(String(result.llmContent))).toEqual([]);
+  });
+  it('rejects parallel tasks connected by a statically resolved Impact dependency', async () => {
+    await fs.promises.mkdir(path.join(dir, 'src'), { recursive: true });
+    await fs.promises.writeFile(
+      path.join(dir, 'src', 'a.ts'),
+      'export const a = 1;',
+    );
+    await fs.promises.writeFile(
+      path.join(dir, 'src', 'b.ts'),
+      "import { a } from './a.js'; export const b = a;",
+    );
+    const report = {
+      dependencyPaths: [
+        { hops: [{ resolutionStatus: 'statically_resolved' }] },
+      ],
+      unresolvedReferences: [],
+      knownLimitations: [],
+      analysisCoverage: { unsupportedFiles: 0 },
+    };
+    const explainDependency = vi.fn(async () => report);
+    config.getImpactService = () =>
+      ({
+        syncIndex: vi.fn(async () => ({})),
+        explainDependency,
+      }) as unknown as ReturnType<typeof config.getImpactService>;
+
+    const signal = new AbortController().signal;
+    await tool
+      .build({ action: 'spawn', agentId: 'alice' })
+      .execute({ abortSignal: signal });
+    await tool
+      .build({ action: 'spawn', agentId: 'bob' })
+      .execute({ abortSignal: signal });
+
+    const first = await tool
+      .build({
+        action: 'task_add',
+        title: 'Change A',
+        taskDescription: 'Modify the shared module',
+        agentId: 'alice',
+        ownedPaths: ['src/a.ts'],
+      })
+      .execute({ abortSignal: signal });
+    expect(JSON.parse(String(first.llmContent)).semanticAnalysis.checked).toBe(
+      false,
+    );
+
+    await expect(
+      tool
+        .build({
+          action: 'task_add',
+          title: 'Change B',
+          taskDescription: 'Modify its dependent module',
+          agentId: 'bob',
+          ownedPaths: ['src/b.ts'],
+        })
+        .execute({ abortSignal: signal }),
+    ).rejects.toThrow(/Static dependency conflict/);
+    expect(explainDependency).toHaveBeenCalled();
+  });
+
+  it('does not treat a bounded no-path Impact result as proof of independence', async () => {
+    await fs.promises.mkdir(path.join(dir, 'src'), { recursive: true });
+    await fs.promises.writeFile(
+      path.join(dir, 'src', 'a.ts'),
+      'export const a = 1;',
+    );
+    await fs.promises.writeFile(
+      path.join(dir, 'src', 'b.ts'),
+      'export const b = 2;',
+    );
+    const explainDependency = vi.fn(async () => ({
+      dependencyPaths: [],
+      unresolvedReferences: [],
+      knownLimitations: [
+        'No static dependency path found from a.ts to b.ts within depth 8.',
+      ],
+      analysisCoverage: { unsupportedFiles: 0 },
+    }));
+    config.getImpactService = () =>
+      ({
+        syncIndex: vi.fn(async () => ({})),
+        explainDependency,
+      }) as unknown as ReturnType<typeof config.getImpactService>;
+
+    const signal = new AbortController().signal;
+    await tool
+      .build({ action: 'spawn', agentId: 'alice' })
+      .execute({ abortSignal: signal });
+    await tool
+      .build({ action: 'spawn', agentId: 'bob' })
+      .execute({ abortSignal: signal });
+    await tool
+      .build({
+        action: 'task_add',
+        title: 'Own A',
+        taskDescription: 'Work on A',
+        agentId: 'alice',
+        ownedPaths: ['src/a.ts'],
+      })
+      .execute({ abortSignal: signal });
+
+    const second = await tool
+      .build({
+        action: 'task_add',
+        title: 'Own B',
+        taskDescription: 'Work on B',
+        agentId: 'bob',
+        ownedPaths: ['src/b.ts'],
+      })
+      .execute({ abortSignal: signal });
+    const result = JSON.parse(String(second.llmContent)) as {
+      semanticAnalysis: { checked: boolean; unresolvedPairs: number };
+    };
+
+    expect(result.semanticAnalysis).toMatchObject({
+      checked: true,
+      unresolvedPairs: 1,
+    });
+    expect(explainDependency).toHaveBeenCalledTimes(2);
+  });
+
+  it('allows dependent tasks via dependsOn, checks semantic conflicts on task_claim, and serializes concurrent task mutations', async () => {
+    await fs.promises.mkdir(path.join(dir, 'src'), { recursive: true });
+    await fs.promises.writeFile(
+      path.join(dir, 'src', 'a.ts'),
+      'export const a = 1;',
+    );
+    await fs.promises.writeFile(
+      path.join(dir, 'src', 'b.ts'),
+      "import { a } from './a.js'; export const b = a;",
+    );
+    await fs.promises.writeFile(
+      path.join(dir, 'src', 'c.ts'),
+      "import { a } from './a.js'; export const c = a;",
+    );
+    let releaseDelay: (() => void) | undefined;
+    const explainDependency = vi.fn(async (query: { source: string }) => {
+      if (query.source.endsWith('b.ts') && !releaseDelay) {
+        await new Promise<void>((resolve) => {
+          releaseDelay = resolve;
+        });
+      }
+      return {
+        dependencyPaths: [
+          { hops: [{ resolutionStatus: 'statically_resolved' }] },
+        ],
+        unresolvedReferences: [],
+        knownLimitations: [],
+        analysisCoverage: { unsupportedFiles: 0 },
+      };
+    });
+    config.getImpactService = () =>
+      ({
+        syncIndex: vi.fn(async () => ({})),
+        explainDependency,
+      }) as unknown as ReturnType<typeof config.getImpactService>;
+
+    const signal = new AbortController().signal;
+    await tool
+      .build({ action: 'spawn', agentId: 'alice' })
+      .execute({ abortSignal: signal });
+    await tool
+      .build({ action: 'spawn', agentId: 'bob' })
+      .execute({ abortSignal: signal });
+    await tool
+      .build({ action: 'spawn', agentId: 'carol' })
+      .execute({ abortSignal: signal });
+
+    const first = JSON.parse(
+      String(
+        (
+          await tool
+            .build({
+              action: 'task_add',
+              title: 'Change A',
+              taskDescription: 'Modify A',
+              agentId: 'alice',
+              ownedPaths: ['src/a.ts'],
+            })
+            .execute({ abortSignal: signal })
+        ).llmContent,
+      ),
+    ) as { id: string };
+
+    // Adding a dependent task with dependsOn succeeds and starts pending.
+    const dependent = JSON.parse(
+      String(
+        (
+          await tool
+            .build({
+              action: 'task_add',
+              title: 'Dependent B',
+              taskDescription: 'Wait for A',
+              agentId: 'bob',
+              dependsOn: [first.id],
+              ownedPaths: ['src/b.ts'],
+            })
+            .execute({ abortSignal: signal })
+        ).llmContent,
+      ),
+    ) as { id: string; status: string; semanticAnalysis: { checked: boolean } };
+    expect(dependent.status).toBe('pending');
+    expect(dependent.semanticAnalysis.checked).toBe(false);
+
+    // Unassigned tasks pass task_add as pending, then get checked on task_claim.
+    const unassignedC = JSON.parse(
+      String(
+        (
+          await tool
+            .build({
+              action: 'task_add',
+              title: 'Unassigned C',
+              taskDescription: 'Modify C',
+              ownedPaths: ['src/c.ts'],
+            })
+            .execute({ abortSignal: signal })
+        ).llmContent,
+      ),
+    ) as { id: string; status: string };
+    expect(unassignedC.status).toBe('pending');
+
+    await expect(
+      tool
+        .build({
+          action: 'task_claim',
+          taskId: unassignedC.id,
+          agentId: 'carol',
+        })
+        .execute({ abortSignal: signal }),
+    ).rejects.toThrow(/Static dependency conflict/);
+
+    // Invalid claim (still blocked by first.id) preserves TeamService error without Impact call.
+    await expect(
+      tool
+        .build({
+          action: 'task_claim',
+          taskId: dependent.id,
+          agentId: 'bob',
+        })
+        .execute({ abortSignal: signal }),
+    ).rejects.toThrow(/is blocked by/);
+
+    // Complete A, claim C for carol, and verify concurrent claim + add serialize cleanly.
+    await tool
+      .build({
+        action: 'task_complete',
+        taskId: first.id,
+        agentId: 'alice',
+        summary: 'done',
+      })
+      .execute({ abortSignal: signal });
+
+    // Claim C first so C becomes active; then claim B concurrently with another mutation.
+    const claimedC = await tool
+      .build({
+        action: 'task_claim',
+        taskId: unassignedC.id,
+        agentId: 'carol',
+      })
+      .execute({ abortSignal: signal });
+    expect(
+      JSON.parse(String(claimedC.llmContent)).semanticAnalysis.checked,
+    ).toBe(false);
+
+    const claimBPending = tool
+      .build({
+        action: 'task_claim',
+        taskId: dependent.id,
+        agentId: 'bob',
+      })
+      .execute({ abortSignal: signal });
+    const concurrentAdd = tool
+      .build({
+        action: 'task_add',
+        title: 'Task D',
+        taskDescription: 'Parallel D',
+        agentId: 'alice',
+        ownedPaths: ['src/a.ts'],
+      })
+      .execute({ abortSignal: signal });
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    releaseDelay?.();
+    await expect(claimBPending).rejects.toThrow(/Static dependency conflict/);
+    await expect(concurrentAdd).rejects.toThrow(/Static dependency conflict/);
   });
 });

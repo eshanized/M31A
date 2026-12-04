@@ -128,6 +128,42 @@ export function formatImpactReportMarkdown(report: ImpactReport): string {
     }
   }
 
+  if (report.executionCoverage) {
+    lines.push('');
+    lines.push('### Execution Coverage');
+    const coverage = report.executionCoverage;
+    if (!coverage.available) {
+      lines.push('- LCOV report unavailable; coverage was not measured.');
+    } else {
+      if (
+        coverage.totals.executableLines === 0 ||
+        coverage.totals.coveragePercent === null
+      ) {
+        lines.push(
+          '- No matching executable lines in LCOV report; coverage for affected targets was not measured.',
+        );
+      } else {
+        lines.push(
+          `- **Measured lines:** ${coverage.totals.coveredLines}/${coverage.totals.executableLines} (${coverage.totals.coveragePercent}%)`,
+        );
+      }
+      for (const file of coverage.files.slice(0, 20)) {
+        lines.push(
+          file.coveragePercent === null
+            ? `- \`${file.filePath}\`: not measured (0 executable lines in LCOV)`
+            : `- \`${file.filePath}\`: ${file.coveredLines}/${file.executableLines} lines (${file.coveragePercent}%)`,
+        );
+      }
+      for (const symbol of coverage.symbols.slice(0, 20)) {
+        lines.push(
+          symbol.coveragePercent === null
+            ? `- Symbol \`${symbol.qualifiedName}\`: not measured (no LCOV lines in range)`
+            : `- Symbol \`${symbol.qualifiedName}\`: ${symbol.coveredLines}/${symbol.executableLines} lines (${symbol.coveragePercent}%)`,
+        );
+      }
+    }
+  }
+
   if (report.dependencyPaths.length > 0) {
     lines.push('');
     lines.push(

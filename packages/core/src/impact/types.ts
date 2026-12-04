@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: MIT
  */
 
+import type { ExecutionCoverageSummary } from './lcov.js';
+
 export const IMPACT_SCHEMA_VERSION = 1;
 export const IMPACT_REPORT_VERSION = '1.0.0';
 
@@ -404,4 +406,6 @@ export interface ImpactReport {
   knownLimitations: string[];
   ideDiagnostics?: IdeDiagnosticEntry[];
   riskAssessment: RiskAssessment;
+  /** Actual execution coverage mapped from local LCOV reports; absent means not loaded. */
+  executionCoverage?: ExecutionCoverageSummary;
 }
