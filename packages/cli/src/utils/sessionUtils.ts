@@ -79,7 +79,7 @@ export interface TextMatch {
   /** Text content after the match (with ellipsis if truncated) */
   after: string;
   /** Role of the message author where the match was found */
-  role: 'user' | 'assistant';
+  role: 'user' | 'assistant' | 'summary';
 }
 
 /**
