@@ -28,8 +28,7 @@ jobs:
           npx prettier --write \
             packages/core/src/services/sessionSearchIndex.ts \
             packages/core/src/utils/sessionOperations.ts \
-            packages/cli/src/ui/components/SessionBrowser.tsx \
-            packages/cli/src/ui/components/__snapshots__/SessionBrowser.test.tsx.snap
+            packages/cli/src/ui/components/SessionBrowser.tsx
       - name: Commit formatted files and remove helper
         run: |
           git config user.name "github-actions[bot]"
@@ -39,7 +38,6 @@ jobs:
             packages/core/src/services/sessionSearchIndex.ts \
             packages/core/src/utils/sessionOperations.ts \
             packages/cli/src/ui/components/SessionBrowser.tsx \
-            packages/cli/src/ui/components/__snapshots__/SessionBrowser.test.tsx.snap \
             .github/workflows/history-v2-format-helper.yml
           if git diff --cached --quiet; then
             echo "No formatting changes."

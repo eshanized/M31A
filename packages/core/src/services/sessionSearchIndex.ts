@@ -53,10 +53,6 @@ const SessionIdRowSchema = z.object({
   session_id: z.string(),
 });
 
-const SessionIdEnvelopeSchema = z.object({
-  sessionId: z.string(),
-});
-
 const IndexedFileRowSchema = z.object({
   session_id: z.string(),
   mtime_ms: z.number(),
