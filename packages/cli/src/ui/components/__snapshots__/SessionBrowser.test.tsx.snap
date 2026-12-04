@@ -6,7 +6,7 @@ exports[`SessionBrowser component > enters search mode, filters sessions, and re
  Search: query (Esc to cancel)
 
    Index │ Msgs │ Age  │ Match
- ❯ #1    │ 1    │ 10mo │ You:    Query is he… (+1 more)                                        
+ ❯ #1    │ 1    │ 10mo │ You:    Query is he… (+1 more)                                            
  ▼
 "
 `;
