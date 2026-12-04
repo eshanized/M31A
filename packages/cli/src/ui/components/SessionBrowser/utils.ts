@@ -6,6 +6,29 @@ import {
 } from '../../../utils/sessionUtils.js';
 
 /**
+ * Converts FTS5's bracket-highlighted snippet into the session browser's
+ * match representation. FTS may satisfy multi-term queries with terms that
+ * are not adjacent, so the browser must preserve the database's match instead
+ * of re-running a literal substring check over the snippet.
+ */
+export function parseFtsSnippet(snippet: string): TextMatch[] {
+  const matchStart = snippet.indexOf('[');
+  const matchEnd =
+    matchStart === -1 ? -1 : snippet.indexOf(']', matchStart + 1);
+  if (matchStart === -1 || matchEnd === -1) {
+    return [{ before: '', match: snippet, after: '', role: 'assistant' }];
+  }
+  return [
+    {
+      before: snippet.slice(0, matchStart),
+      match: snippet.slice(matchStart + 1, matchEnd),
+      after: snippet.slice(matchEnd + 1),
+      role: 'assistant',
+    },
+  ];
+}
+
+/**
  * Sorts an array of sessions by the specified criteria.
  * @param sessions - Array of sessions to sort
  * @param sortBy - Sort criteria: 'date' (lastUpdated), 'messages' (messageCount), or 'name' (displayName)
@@ -108,12 +131,14 @@ export const filterSessions = (
       session.id.toLowerCase().includes(lowerQuery) ||
       session.firstUserMessage.toLowerCase().includes(lowerQuery);
 
-    const contentMatch = session.fullContent
-      ?.toLowerCase()
-      .includes(lowerQuery);
+    const hasPrecomputedMatches =
+      session.matchCount !== undefined && session.matchSnippets !== undefined;
+    const contentMatch =
+      hasPrecomputedMatches ||
+      session.fullContent?.toLowerCase().includes(lowerQuery);
 
     if (titleMatch || contentMatch) {
-      if (session.messages) {
+      if (session.messages && !hasPrecomputedMatches) {
         session.matchSnippets = findTextMatches(session.messages, query);
         session.matchCount = session.matchSnippets.length;
       }
@@ -130,7 +155,7 @@ export const filterSessions = (
 export async function searchSessionsWithFts(
   chatsDir: string,
   query: string,
-  options?: { dbPath?: string; limit?: number },
+  options?: { dbPath?: string; limit?: number; projectRoot?: string },
 ): Promise<SessionSearchHit[]> {
   if (!query.trim()) {
     return [];
@@ -141,8 +166,12 @@ export async function searchSessionsWithFts(
     return [];
   }
   try {
-    await index.indexDirectory(chatsDir);
-    return index.search(query, { limit: options?.limit ?? 20 });
+    const projectRoot = options?.projectRoot ?? '';
+    await index.indexDirectory(chatsDir, projectRoot);
+    return index.search(query, {
+      limit: options?.limit ?? 20,
+      ...(projectRoot ? { projectRoot } : {}),
+    });
   } finally {
     index.close();
   }

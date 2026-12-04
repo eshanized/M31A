@@ -20,6 +20,8 @@ m31a --delete-session 3
 
 ऐप में, उपयोग करें:
 
+- `/chat` से history browse करें, transcript preview देखें और branches बदलें;
+- `/chat tag <session-id-or-number> <tag>` से tag जोड़ें (`-<tag>` से हटाएँ);
 - `/chat list|save|resume|delete|share|checkpoints`,
 - सेशन चुनने के लिए `/resume`,
 - नया सेशन शुरू करने के लिए `/clear` (एलायस `/new`),
@@ -35,7 +37,9 @@ m31a --delete-session 3
 }
 ```
 
-उन्हें लिस्ट करने के लिए `/chat checkpoints`, किसी एक पर लौटने के लिए `/rewind`, और फाइलें रीस्टोर करने के लिए `/restore` उपयोग करें। चेकपॉइंट बदलाव सेशन रिकॉर्ड के साथ `chatRecordingService.ts` द्वारा स्टोर होते हैं।
+`/chat checkpoints` से snapshots देखें और `/restore` से फाइलें restore करें। `/rewind` में कोई पिछला prompt चुनने पर उस prompt से पहले के messages की एक नई branch बनती है और prompt को edit करने के लिए input में वापस रखा जाता है। मूल session truncate नहीं होता। Branch बदलने से workspace files अपने-आप restore नहीं होतीं।
+
+History browser में preview के लिए `i`, pin/unpin के लिए `p`, archive/unarchive के लिए `a`, और archived view के लिए `v` उपयोग करें। Pinned sessions automatic retention से सुरक्षित हैं; archived sessions retention policy के अधीन रहते हैं।
 
 ## सेशन रिटेंशन
 

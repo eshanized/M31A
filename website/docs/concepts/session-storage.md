@@ -59,8 +59,9 @@ A `ConversationRecord` contains:
   agent ID;
 - thoughts and token summaries attached to model turns;
 - an optional `summary` and `memoryScratchpad` with workflow metadata;
-- patch records (`$patch`), rewind markers (`$rewindTo`), and metadata updates
-  (`$set`).
+- History V2 branch metadata (`history`) and typed lifecycle events (`$historyEvent`);
+- patch records (`$patch`), legacy rewind markers (`$rewindTo`), and metadata
+  updates (`$set`).
 
 Writing is append-oriented: new records are appended, and in-place changes such
 as a tool result arriving after a scheduled call are represented as patches.
@@ -112,7 +113,34 @@ Restores are transactional: the service commits a pre-restore backup under
 Git must be installed for checkpointing; if it is missing, startup fails with an
 explicit error rather than silently disabling the feature.
 
-## 5. Retention
+## 5. Branches and History V2
+
+A conversation can have multiple continuations. A branch is stored as its own
+session file and records the root `conversationId`, its own `branchId`, the
+`parentBranchId`, and the `forkedFromMessageId`. The branch file contains a
+materialized copy of the messages before the selected prompt; it does not
+rewrite or truncate the source transcript.
+
+The `/rewind` command now creates a new branch before the selected user message
+and puts that prompt back in the input for editing. Resuming the new branch
+continues from its copied prefix. Switching back to the source session resumes
+the original continuation. File restoration remains a separate operation; a
+conversation branch does not automatically change workspace files.
+
+The JSONL journal also stores typed History V2 records using `$historyEvent`.
+`branch.created` and `session.metadata.updated` events are separate from message
+records and are not sent to the model as conversation content. Existing JSON
+and JSONL sessions without `history` metadata or these events remain readable;
+new fields are additive.
+
+The history browser supports a transcript preview (`i`), pin/unpin (`p`),
+archive/unarchive (`a`), and an archived view (`v`). Tags can be added with
+`/chat tag <session-id-or-number> <tag>` and removed with
+`/chat tag <session-id-or-number> -<tag>`. Pinned sessions are protected from
+automatic session retention. Archived sessions remain subject to the configured
+retention policy.
+
+## 6. Retention
 
 `general.sessionRetention` controls startup cleanup:
 
@@ -133,7 +161,7 @@ Retention deletes local records. Export anything you need with
 `/export-session` before tightening `maxAge` or `maxCount`.
 :::
 
-## 6. Session search index
+## 7. Session search index
 
 The `session_search` tool searches across past sessions using a SQLite FTS5
 index at `~/.m31a/sessions-fts.sqlite`. It indexes session metadata, summaries,
@@ -141,15 +169,17 @@ and message text from the project's `chats/` directory, with a `porter unicode61
 tokenizer and WAL journaling.
 
 `node:sqlite` is required, so full-text search is available on Node.js 22 or
-newer even though M31A itself supports Node.js 20. On Node 20 the tool returns a
-clear message instead of crashing. Results include the session ID, timestamp,
-summary, and a matching snippet.
+newer even though M31A itself supports Node.js 20. On Node 20 the `session_search` tool returns a clear message instead of
+crashing; the interactive history browser falls back to local transcript
+search. Results include the session ID, timestamp, summary, and a matching
+snippet. Searches are scoped to the current project unless another project is
+explicitly selected.
 
-This index is separate from the session files: deleting a session file also
-removes its artifacts, and the index is refreshed from the directory when the
-tool runs.
+This index is a rebuildable projection, not the source of truth. It checks
+session-file modification times and prunes stale entries only after a complete
+scan of the project history directory. Session files remain authoritative.
 
-## 7. Privacy considerations
+## 8. Privacy considerations
 
 Session records include full message content, tool arguments, and tool results.
 Tool output masking and distillation reduce what is sent to the model, not

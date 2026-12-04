@@ -334,9 +334,28 @@ export async function identifySessionsToDelete(
       new Date(a.sessionInfo!.lastUpdated).getTime(),
   );
 
-  // Separate deletable sessions from the active session
+  // Retain ancestors while a branch still references them. A branch
+  // stores its root conversation and immediate parent IDs so users can trace
+  // its origin and recover the corresponding subagent/checkpoint context.
+  const referencedBranchIds = new Set<string>();
+  for (const entry of validSessions) {
+    const branch = entry.sessionInfo?.history?.branch;
+    if (branch?.conversationId) {
+      referencedBranchIds.add(branch.conversationId);
+    }
+    if (branch?.parentBranchId) {
+      referencedBranchIds.add(branch.parentBranchId);
+    }
+  }
+
+  // Pinned sessions and branch ancestors are user-visible recovery anchors.
+  // They do not consume the unpinned maxCount allowance. Archived sessions
+  // remain subject to retention unless pinned or referenced by another branch.
   const deletableSessions = sortedValidSessions.filter(
-    (entry) => !entry.sessionInfo!.isCurrentSession,
+    (entry) =>
+      !entry.sessionInfo!.isCurrentSession &&
+      !entry.sessionInfo!.history?.pinned &&
+      !referencedBranchIds.has(entry.sessionInfo!.id),
   );
 
   // Calculate how many deletable sessions to keep (accounting for the active session)

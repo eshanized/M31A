@@ -39,51 +39,54 @@ async function rewindConversation(
   newText: string,
 ) {
   try {
-    const conversation = await (recordingService.rewindToAsync
-      ? recordingService.rewindToAsync(messageId)
-      : recordingService.rewindTo(messageId));
-    if (!conversation) {
-      const errorMsg = 'Could not fetch conversation file';
+    const config = context.services.agentContext?.config;
+    if (!config) {
+      throw new Error('Config not found');
+    }
+
+    // Rewind is now a non-destructive fork: the selected prompt is excluded
+    // from the new branch and restored into the input field for editing.
+    const resumedSessionData = await recordingService.forkAtAsync(messageId);
+    if (!resumedSessionData) {
+      const errorMsg = 'Could not create a branch from this conversation point';
       debugLogger.error(errorMsg);
       context.ui.removeComponent();
       coreEvents.emitFeedback('error', errorMsg);
       return;
     }
 
-    // Convert to UI and Client formats
-    const messages = conversation.messages ?? [];
+    const messages = resumedSessionData.conversation.messages ?? [];
     const { uiHistory } = convertSessionToHistoryFormats(messages);
     const clientHistory = convertSessionToClientHistory(messages);
+    const previousSessionId = config.getSessionId();
 
-    client.setHistory(clientHistory);
-    client.clearCurrentSequenceModel?.();
-
-    // Reset transient model availability, active model drift, and context manager as we are rewinding history
-    const config = context.services.agentContext?.config;
-    if (config) {
-      config.getModelAvailabilityService?.()?.reset();
-      const configuredModel = config.getModel?.();
-      if (configuredModel) {
-        config.setActiveModel?.(configuredModel);
-      }
-      await config.getMemoryContextManager()?.refresh();
+    try {
+      config.setSessionId(resumedSessionData.conversation.sessionId);
+      await client.resumeChat(clientHistory, resumedSessionData);
+    } catch (error) {
+      config.setSessionId(previousSessionId);
+      throw error;
     }
 
-    // Update UI History
-    // We generate IDs based on index for the rewind history
-    const startId = 1;
+    client.clearCurrentSequenceModel?.();
+
+    // Reset transient model availability and active model drift for the new branch.
+    config.getModelAvailabilityService?.()?.reset();
+    const configuredModel = config.getModel?.();
+    if (configuredModel) {
+      config.setActiveModel?.(configuredModel);
+    }
+    await config.getMemoryContextManager()?.refresh();
+
     const historyWithIds = uiHistory.map(
       (item, idx) =>
         ({
           ...item,
-          id: startId + idx,
+          id: idx + 1,
         }) as HistoryItem,
     );
 
-    // 1. Remove component FIRST to avoid flicker and clear the stage
     context.ui.removeComponent();
-
-    // 2. Load the rewound history and set the input
     context.ui.loadHistory(historyWithIds, newText);
   } catch (error) {
     // If an error occurs, we still want to remove the component if possible

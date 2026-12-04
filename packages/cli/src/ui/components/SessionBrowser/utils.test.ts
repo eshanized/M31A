@@ -6,6 +6,7 @@ import {
   sortSessions,
   findTextMatches,
   filterSessions,
+  parseFtsSnippet,
   searchSessionsWithFts,
 } from './utils.js';
 import type { SessionInfo } from '../../../utils/sessionUtils.js';
@@ -20,6 +21,30 @@ const itFts =
   getBuiltinModule('node:sqlite') !== undefined
     ? it
     : it.skip;
+
+describe('parseFtsSnippet', () => {
+  it('preserves FTS-highlighted match text and surrounding context', () => {
+    expect(parseFtsSnippet('... updated [token] rotation ...')).toEqual([
+      {
+        before: '... updated ',
+        match: 'token',
+        after: ' rotation ...',
+        role: 'assistant',
+      },
+    ]);
+  });
+
+  it('returns the snippet as context when FTS provides no highlight markers', () => {
+    expect(parseFtsSnippet('metadata-only match')).toEqual([
+      {
+        before: '',
+        match: 'metadata-only match',
+        after: '',
+        role: 'assistant',
+      },
+    ]);
+  });
+});
 
 describe('SessionBrowser utils', () => {
   const createTestSession = (overrides: Partial<SessionInfo>): SessionInfo => ({

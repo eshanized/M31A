@@ -3,9 +3,11 @@ title: Sessions and context
 description: Session persistence, resume, checkpoints, rewind, memory, and context compression.
 ---
 
-M31A records conversations locally so you can resume work, search past
-sessions, and rewind changes. Conversation records are written by
-`chatRecordingService.ts`; a local SQLite index supports session search.
+M31A records conversations locally so you can resume work and search past
+sessions. History V2 adds independent conversation branches and an append-only
+lifecycle event stream while preserving the existing JSONL message records.
+`chatRecordingService.ts` manages the transcript; a local SQLite index supports
+full-text history search.
 
 ## Starting and resuming sessions
 
@@ -23,6 +25,8 @@ m31a --delete-session 3
 
 In-app, use:
 
+- `/chat` to browse history, preview transcripts, and switch between branches;
+- `/chat tag <session-id-or-number> <tag>` to label a saved conversation (`-<tag>` removes it);
 - `/chat list|save|resume|delete|share|checkpoints`,
 - `/resume` to pick a session,
 - `/clear` (alias `/new`) to start a new session,
@@ -39,9 +43,17 @@ session. Enable it with:
 }
 ```
 
-Use `/chat checkpoints` to list them, `/rewind` to return to one, and
-`/restore` to restore files. Checkpoint changes are stored with the session
-record by `chatRecordingService.ts`.
+Use `/chat checkpoints` to list snapshots and `/restore` to restore files.
+`/rewind` opens the prior prompts; choosing one creates a separate branch from
+the messages before that prompt and places the prompt back in the input for
+editing. The original session is not truncated. Conversation branching does
+not restore files automatically; use `/restore` when you explicitly want to
+change workspace files.
+
+The history browser supports `i` for a read-only preview, `p` to pin or unpin,
+`a` to archive or unarchive, and `v` to switch to archived conversations.
+Pinned conversations are exempt from automatic retention. Archived
+conversations remain subject to the age/count retention policy.
 
 ## Session retention
 

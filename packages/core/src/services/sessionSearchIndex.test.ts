@@ -59,6 +59,79 @@ describe('SessionSearchIndex (node:sqlite FTS5)', () => {
   );
 
   itFts(
+    'keeps identical custom session IDs isolated across projects',
+    async () => {
+      const index = (await SessionSearchIndex.create(':memory:'))!;
+      try {
+        index.upsertSession({
+          sessionId: 'shared-custom-session',
+          projectRoot: '/repo/a',
+          summary: 'Alpha project history',
+          content: 'needle from alpha project',
+          updatedAt: '2026-11-28T01:00:00Z',
+        });
+        index.upsertSession({
+          sessionId: 'shared-custom-session',
+          projectRoot: '/repo/b',
+          summary: 'Beta project history',
+          content: 'needle from beta project',
+          updatedAt: '2026-11-28T02:00:00Z',
+        });
+
+        expect(
+          index
+            .search('needle', { projectRoot: '/repo/a' })
+            .map((hit) => hit.snippet),
+        ).toEqual([expect.stringContaining('alpha')]);
+        expect(
+          index
+            .search('needle', { projectRoot: '/repo/b' })
+            .map((hit) => hit.snippet),
+        ).toEqual([expect.stringContaining('beta')]);
+        expect(index.search('needle')).toHaveLength(2);
+
+        index.removeSession('shared-custom-session', '/repo/a');
+        expect(index.search('needle', { projectRoot: '/repo/a' })).toHaveLength(
+          0,
+        );
+        expect(index.search('needle', { projectRoot: '/repo/b' })).toHaveLength(
+          1,
+        );
+      } finally {
+        index.close();
+      }
+    },
+  );
+
+  itFts(
+    'preserves indexed sessions when the chats directory is temporarily unavailable',
+    async () => {
+      const index = (await SessionSearchIndex.create(':memory:'))!;
+      try {
+        index.upsertSession({
+          sessionId: 'offline-session',
+          projectRoot: '/repo/m31a',
+          summary: 'Previously indexed conversation',
+          content: 'preserve this searchable history',
+          updatedAt: '2026-12-04T10:00:00Z',
+        });
+
+        const indexedCount = await index.indexDirectory(
+          path.join(tempDir, 'missing-chats-directory'),
+          '/repo/m31a',
+        );
+
+        expect(indexedCount).toBe(0);
+        expect(
+          index.search('searchable history', { projectRoot: '/repo/m31a' }),
+        ).toHaveLength(1);
+      } finally {
+        index.close();
+      }
+    },
+  );
+
+  itFts(
     'incrementally indexes session JSON files from a chats directory and skips unchanged files',
     async () => {
       const chatsDir = path.join(tempDir, 'chats');
@@ -66,7 +139,7 @@ describe('SessionSearchIndex (node:sqlite FTS5)', () => {
       await fs.writeFile(
         path.join(chatsDir, 'session-abc.json'),
         JSON.stringify({
-          sessionId: 'session-abc',
+          sessionId: 'persisted-session-uuid-abc',
           summary: 'NVIDIA NIM streaming fix',
           lastUpdated: '2026-11-28T03:00:00Z',
           messages: [
@@ -90,12 +163,27 @@ describe('SessionSearchIndex (node:sqlite FTS5)', () => {
         const firstCount = await index.indexDirectory(chatsDir, '/repo/m31a');
         expect(firstCount).toBe(1);
 
+        // Remove the deliberately corrupt fixture so subsequent complete scans
+        // can test stale-entry pruning deterministically.
+        await fs.unlink(path.join(chatsDir, 'session-corrupt.json'));
+
         const secondCount = await index.indexDirectory(chatsDir, '/repo/m31a');
         expect(secondCount).toBe(0);
 
         const hits = index.search('buffering');
         expect(hits).toHaveLength(1);
-        expect(hits[0]?.sessionId).toBe('session-abc');
+        expect(hits[0]?.sessionId).toBe('persisted-session-uuid-abc');
+
+        // An unreadable file makes the scan incomplete; do not prune its last
+        // known-good index entry until a complete scan can establish deletion.
+        const sessionPath = path.join(chatsDir, 'session-abc.json');
+        await fs.writeFile(sessionPath, '{broken', 'utf8');
+        await index.indexDirectory(chatsDir, '/repo/m31a');
+        expect(index.search('buffering')).toHaveLength(1);
+
+        await fs.unlink(sessionPath);
+        await index.indexDirectory(chatsDir, '/repo/m31a');
+        expect(index.search('buffering')).toHaveLength(0);
       } finally {
         index.close();
       }

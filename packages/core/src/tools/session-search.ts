@@ -67,6 +67,8 @@ class SessionSearchInvocation extends BaseToolInvocation<
       await index.indexDirectory(chatsDir, this.config.getTargetDir());
       const hits = index.search(this.params.query, {
         limit: this.params.limit ?? 10,
+        // The index is global so tool searches must be scoped to the active project.
+        projectRoot: this.config.getTargetDir(),
       });
 
       if (hits.length === 0) {

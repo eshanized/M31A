@@ -33,6 +33,53 @@ export interface MemoryScratchpad {
 }
 
 /**
+ * Versioned branch metadata for a conversation continuation. Existing sessions
+ * without this field are treated as the root branch of their own conversation.
+ */
+export interface HistoryBranchMetadata {
+  version: 2;
+  conversationId: string;
+  branchId: string;
+  name: string;
+  parentBranchId?: string;
+  forkedFromMessageId?: string;
+}
+
+export type HistoryEventType = 'branch.created' | 'session.metadata.updated';
+
+/**
+ * Typed, append-only History V2 event. Events supplement the transcript records
+ * with lifecycle and organization changes that should remain auditable.
+ */
+export interface HistoryEvent {
+  version: 2;
+  id: string;
+  type: HistoryEventType;
+  conversationId: string;
+  branchId: string;
+  timestamp: string;
+  parentBranchId?: string;
+  forkedFromMessageId?: string;
+  metadata?: {
+    pinned?: boolean;
+    archived?: boolean;
+    tags?: string[];
+  };
+}
+
+export interface HistoryEventRecord {
+  $historyEvent: HistoryEvent;
+}
+
+/** User-controlled organization metadata stored independently from summaries. */
+export interface HistorySessionMetadata {
+  pinned?: boolean;
+  archived?: boolean;
+  tags?: string[];
+  branch?: HistoryBranchMetadata;
+}
+
+/**
  * Base fields common to all messages.
  */
 export interface BaseMessageRecord {
@@ -97,6 +144,10 @@ export interface ConversationRecord {
   activeSkills?: string[];
   /** The kind of conversation (main agent or subagent) */
   kind?: 'main' | 'subagent';
+  /** Branch and organization metadata added by History V2. */
+  history?: HistorySessionMetadata;
+  /** Append-only History V2 lifecycle and organization events. */
+  historyEvents?: HistoryEvent[];
 }
 
 /**
@@ -158,4 +209,5 @@ export interface PartialMetadataRecord {
   memoryScratchpad?: MemoryScratchpad;
   directories?: string[];
   kind?: 'main' | 'subagent';
+  history?: HistorySessionMetadata;
 }

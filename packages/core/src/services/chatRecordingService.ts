@@ -30,6 +30,8 @@ import {
   type ResumedSessionData,
   type LoadConversationOptions,
   type RewindRecord,
+  type HistoryEvent,
+  type HistoryEventRecord,
   type MessagePatch,
   type MessagePatchRecord,
   type MetadataUpdateRecord,
@@ -67,6 +69,30 @@ function isObjectProperty<T extends string>(
     hasProperty(obj, prop) &&
     obj[prop] !== null &&
     typeof obj[prop] === 'object'
+  );
+}
+
+function isHistoryEvent(value: unknown): value is HistoryEvent {
+  if (
+    !isStringProperty(value, 'id') ||
+    !isStringProperty(value, 'type') ||
+    !isStringProperty(value, 'conversationId') ||
+    !isStringProperty(value, 'branchId') ||
+    !isStringProperty(value, 'timestamp') ||
+    !hasProperty(value, 'version') ||
+    value.version !== 2
+  ) {
+    return false;
+  }
+  return (
+    value.type === 'branch.created' || value.type === 'session.metadata.updated'
+  );
+}
+
+function isHistoryEventRecord(record: unknown): record is HistoryEventRecord {
+  return (
+    isObjectProperty(record, '$historyEvent') &&
+    isHistoryEvent(record.$historyEvent)
   );
 }
 
@@ -265,6 +291,7 @@ type LoadedConversationResult = ConversationRecord & {
 function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
   let metadata: Partial<ConversationRecord> = {};
   const messagesMap = new Map<string, MessageRecord>();
+  const historyEvents: HistoryEvent[] = [];
   const messageIds: string[] = [];
   const messageKinds = new Map<
     string,
@@ -314,7 +341,9 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
     if (!line.trim()) return;
     try {
       const record = JSON.parse(line) as unknown;
-      if (isRewindRecord(record)) {
+      if (isHistoryEventRecord(record)) {
+        historyEvents.push(record.$historyEvent);
+      } else if (isRewindRecord(record)) {
         if (isTrackingMemoryScratchpadFreshness) {
           memoryScratchpadIsStale = true;
         }
@@ -595,6 +624,8 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
       memoryScratchpad: metadata.memoryScratchpad,
       directories: metadata.directories,
       kind: metadata.kind,
+      history: metadata.history,
+      historyEvents: [...(metadata.historyEvents ?? []), ...historyEvents],
       messages: options?.metadataOnly ? [] : loadedMessages,
       messageCount: options?.metadataOnly
         ? loadedMessages.length || messageIds.length
@@ -997,10 +1028,14 @@ export class ChatRecordingService {
       this.conversationFile = this.conversationFile + 'l';
     }
 
-    const { messages, memoryScratchpad, ...metadata } = conversation;
+    const { messages, memoryScratchpad, historyEvents, ...metadata } =
+      conversation;
     const lines: string[] = [JSON.stringify(metadata)];
     for (const msg of messages) {
       lines.push(JSON.stringify(msg));
+    }
+    for (const event of historyEvents ?? []) {
+      lines.push(JSON.stringify({ $historyEvent: event }));
     }
     if (memoryScratchpad) {
       lines.push(JSON.stringify({ $set: { memoryScratchpad } }));
@@ -1441,6 +1476,141 @@ export class ChatRecordingService {
     }
 
     await this.deleteCurrentSessionAsync();
+  }
+
+  /**
+   * Persists a versioned lifecycle event alongside the transcript.
+   */
+  recordHistoryEvent(event: HistoryEvent): void {
+    if (!this.conversationFile || !this.cachedConversation) return;
+    try {
+      this.appendRecord({ $historyEvent: event });
+      this.cachedConversation.historyEvents = [
+        ...(this.cachedConversation.historyEvents ?? []),
+        event,
+      ];
+      this.cachedConversation.lastUpdated = event.timestamp;
+      this.appendRecord({ $set: { lastUpdated: event.timestamp } });
+    } catch (error) {
+      debugLogger.error('Error recording history event.', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Creates a new branch before the selected message without modifying the
+   * source conversation. The selected user message is intentionally excluded
+   * so the caller can place its text back in the input for a new continuation.
+   */
+  async forkAtAsync(
+    messageId: string,
+    branchName?: string,
+  ): Promise<ResumedSessionData | null> {
+    const source = await this.getConversationAsync();
+    if (!source || !this.conversationFile) return null;
+
+    const forkIndex = source.messages.findIndex(
+      (message) => message.id === messageId,
+    );
+    if (forkIndex === -1) {
+      throw new Error(
+        'The selected message is no longer present in this conversation.',
+      );
+    }
+
+    const now = new Date().toISOString();
+    const sessionId = randomUUID();
+    const safeSessionId = sanitizeFilenamePart(sessionId);
+    if (!safeSessionId) {
+      throw new Error('Could not create a safe session ID for the new branch.');
+    }
+
+    const parentBranch = source.history?.branch;
+    const branchEvent: HistoryEvent = {
+      version: 2,
+      id: randomUUID(),
+      type: 'branch.created',
+      conversationId: parentBranch?.conversationId ?? source.sessionId,
+      branchId: sessionId,
+      timestamp: now,
+      parentBranchId: parentBranch?.branchId ?? source.sessionId,
+      forkedFromMessageId: messageId,
+    };
+    const history = {
+      ...source.history,
+      branch: {
+        version: 2 as const,
+        conversationId: parentBranch?.conversationId ?? source.sessionId,
+        branchId: sessionId,
+        name:
+          branchName?.trim() ||
+          `Alternative (${now.slice(0, 16).replace('T', ' ')})`,
+        parentBranchId: parentBranch?.branchId ?? source.sessionId,
+        forkedFromMessageId: messageId,
+      },
+      pinned: false,
+      archived: false,
+    };
+
+    const conversation: ConversationRecord = {
+      sessionId,
+      projectHash: source.projectHash,
+      startTime: now,
+      lastUpdated: now,
+      messages: source.messages.slice(0, forkIndex),
+      ...(source.directories ? { directories: [...source.directories] } : {}),
+      ...(source.activeSkills
+        ? { activeSkills: [...source.activeSkills] }
+        : {}),
+      kind: 'main',
+      history,
+      historyEvents: [branchEvent],
+    };
+
+    const chatsDir = path.join(
+      this.context.config.storage.getProjectTempDir(),
+      'chats',
+    );
+    fs.mkdirSync(chatsDir, { recursive: true });
+
+    const timestamp = now.slice(0, 16).replace(/:/g, '-');
+    let fileName = `${SESSION_FILE_PREFIX}${timestamp}-${safeSessionId.slice(0, 8)}.jsonl`;
+    let collisionIndex = 1;
+    while (fs.existsSync(path.join(chatsDir, fileName))) {
+      fileName = `${SESSION_FILE_PREFIX}${timestamp}-${collisionIndex++}-${safeSessionId.slice(0, 8)}.jsonl`;
+    }
+
+    const filePath = path.join(chatsDir, fileName);
+    const { messages, historyEvents, ...metadata } = conversation;
+    const contents =
+      [
+        JSON.stringify(metadata),
+        ...messages.map((message) => JSON.stringify(message)),
+        ...(historyEvents ?? []).map((event) =>
+          JSON.stringify({ $historyEvent: event }),
+        ),
+      ].join('\n') + '\n';
+    const tempPath = `${filePath}.tmp-${process.pid}`;
+
+    try {
+      fs.writeFileSync(tempPath, contents);
+      fs.renameSync(tempPath, filePath);
+    } catch (error) {
+      try {
+        fs.unlinkSync(tempPath);
+      } catch {
+        // Preserve the original write error.
+      }
+      throw error;
+    }
+
+    this.recordHistoryEvent({
+      ...branchEvent,
+      // The same event is written to the child file and the parent transcript
+      // so either branch can be inspected without losing its origin record.
+    });
+
+    return { conversation, filePath };
   }
 
   /**

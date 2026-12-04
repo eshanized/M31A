@@ -49,6 +49,20 @@ const MetaRowSchema = z.object({
   mtime_ms: z.number(),
 });
 
+const SessionIdRowSchema = z.object({
+  session_id: z.string(),
+});
+
+const IndexedFileRowSchema = z.object({
+  session_id: z.string(),
+  mtime_ms: z.number(),
+});
+
+const TableInfoRowSchema = z.object({
+  pk: z.number(),
+  name: z.string(),
+});
+
 const SearchRowSchema = z.object({
   session_id: z.string(),
   project_root: z.string(),
@@ -265,12 +279,13 @@ export class SessionSearchIndex {
     this.db.exec(`
       PRAGMA synchronous = NORMAL;
       CREATE TABLE IF NOT EXISTS sessions_meta (
-        session_id TEXT PRIMARY KEY,
+        session_id TEXT NOT NULL,
         project_root TEXT NOT NULL,
         summary TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         file_path TEXT NOT NULL DEFAULT '',
-        mtime_ms REAL NOT NULL DEFAULT 0
+        mtime_ms REAL NOT NULL DEFAULT 0,
+        PRIMARY KEY (session_id, project_root)
       );
       CREATE VIRTUAL TABLE IF NOT EXISTS sessions_fts USING fts5(
         session_id UNINDEXED,
@@ -280,6 +295,44 @@ export class SessionSearchIndex {
         tokenize='porter unicode61'
       );
     `);
+
+    // Existing databases used session_id as the sole primary key. The same
+    // caller-supplied session ID is valid in different projects, so migrate
+    // the metadata table to a composite project-scoped key in-place.
+    const tableInfo = this.db.prepare('PRAGMA table_info(sessions_meta)').all();
+    const primaryKeyColumns = tableInfo
+      .flatMap((row) => {
+        const parsed = TableInfoRowSchema.safeParse(row);
+        return parsed.success && parsed.data.pk > 0
+          ? [{ position: parsed.data.pk, name: parsed.data.name }]
+          : [];
+      })
+      .sort((a, b) => a.position - b.position)
+      .map((column) => column.name);
+
+    if (primaryKeyColumns.join(',') !== 'session_id,project_root') {
+      this.db.exec(`
+        BEGIN IMMEDIATE;
+        ALTER TABLE sessions_meta RENAME TO sessions_meta_legacy;
+        CREATE TABLE sessions_meta (
+          session_id TEXT NOT NULL,
+          project_root TEXT NOT NULL,
+          summary TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          file_path TEXT NOT NULL DEFAULT '',
+          mtime_ms REAL NOT NULL DEFAULT 0,
+          PRIMARY KEY (session_id, project_root)
+        );
+        INSERT INTO sessions_meta (
+          session_id, project_root, summary, updated_at, file_path, mtime_ms
+        )
+        SELECT
+          session_id, project_root, summary, updated_at, file_path, mtime_ms
+        FROM sessions_meta_legacy;
+        DROP TABLE sessions_meta_legacy;
+        COMMIT;
+      `);
+    }
   }
 
   static async create(
@@ -297,26 +350,51 @@ export class SessionSearchIndex {
     return new SessionSearchIndex(dbPath);
   }
 
-  getIndexedMtime(sessionId: string): number | undefined {
-    const row = this.db
-      .prepare('SELECT mtime_ms FROM sessions_meta WHERE session_id = ?')
-      .get(sessionId);
+  getIndexedMtime(sessionId: string, projectRoot?: string): number | undefined {
+    const row = projectRoot
+      ? this.db
+          .prepare(
+            'SELECT mtime_ms FROM sessions_meta WHERE session_id = ? AND project_root = ?',
+          )
+          .get(sessionId, projectRoot)
+      : this.db
+          .prepare('SELECT mtime_ms FROM sessions_meta WHERE session_id = ?')
+          .get(sessionId);
     const parsed = MetaRowSchema.safeParse(row);
     return parsed.success ? parsed.data.mtime_ms : undefined;
+  }
+
+  getIndexedFileEntry(
+    filePath: string,
+    projectRoot: string,
+  ): { sessionId: string; mtimeMs: number } | undefined {
+    const row = this.db
+      .prepare(
+        'SELECT session_id, mtime_ms FROM sessions_meta WHERE file_path = ? AND project_root = ?',
+      )
+      .get(filePath, projectRoot);
+    const parsed = IndexedFileRowSchema.safeParse(row);
+    return parsed.success
+      ? {
+          sessionId: parsed.data.session_id,
+          mtimeMs: parsed.data.mtime_ms,
+        }
+      : undefined;
   }
 
   upsertSession(doc: SessionIndexDocument): void {
     this.db.exec('BEGIN');
     try {
       this.db
-        .prepare('DELETE FROM sessions_fts WHERE session_id = ?')
-        .run(doc.sessionId);
+        .prepare(
+          'DELETE FROM sessions_fts WHERE session_id = ? AND project_root = ?',
+        )
+        .run(doc.sessionId, doc.projectRoot);
       this.db
         .prepare(
           `INSERT INTO sessions_meta (session_id, project_root, summary, updated_at, file_path, mtime_ms)
            VALUES (?, ?, ?, ?, ?, ?)
-           ON CONFLICT(session_id) DO UPDATE SET
-             project_root = excluded.project_root,
+           ON CONFLICT(session_id, project_root) DO UPDATE SET
              summary = excluded.summary,
              updated_at = excluded.updated_at,
              file_path = excluded.file_path,
@@ -343,15 +421,28 @@ export class SessionSearchIndex {
     }
   }
 
-  removeSession(sessionId: string): void {
+  removeSession(sessionId: string, projectRoot?: string): void {
     this.db.exec('BEGIN');
     try {
-      this.db
-        .prepare('DELETE FROM sessions_fts WHERE session_id = ?')
-        .run(sessionId);
-      this.db
-        .prepare('DELETE FROM sessions_meta WHERE session_id = ?')
-        .run(sessionId);
+      if (projectRoot !== undefined) {
+        this.db
+          .prepare(
+            'DELETE FROM sessions_fts WHERE session_id = ? AND project_root = ?',
+          )
+          .run(sessionId, projectRoot);
+        this.db
+          .prepare(
+            'DELETE FROM sessions_meta WHERE session_id = ? AND project_root = ?',
+          )
+          .run(sessionId, projectRoot);
+      } else {
+        this.db
+          .prepare('DELETE FROM sessions_fts WHERE session_id = ?')
+          .run(sessionId);
+        this.db
+          .prepare('DELETE FROM sessions_meta WHERE session_id = ?')
+          .run(sessionId);
+      }
       this.db.exec('COMMIT');
     } catch (error) {
       this.db.exec('ROLLBACK');
@@ -360,10 +451,47 @@ export class SessionSearchIndex {
   }
 
   async indexDirectory(chatsDir: string, projectRoot = ''): Promise<number> {
+    // A missing/inaccessible chats directory is not evidence that previously
+    // indexed sessions were deleted. Only prune after the root can be read.
+    try {
+      await fs.readdir(chatsDir);
+    } catch {
+      return 0;
+    }
+
+    const state: {
+      retainedSessionIds: Set<string>;
+      complete: boolean;
+    } = {
+      retainedSessionIds: new Set<string>(),
+      complete: true,
+    };
+    const indexedCount = await this.indexDirectoryRecursive(
+      chatsDir,
+      projectRoot,
+      state,
+    );
+    // Do not prune when any file or nested directory could not be read. A
+    // temporary permission or parse failure must never erase valid index rows.
+    if (state.complete) {
+      this.removeStaleProjectEntries(projectRoot, state.retainedSessionIds);
+    }
+    return indexedCount;
+  }
+
+  private async indexDirectoryRecursive(
+    chatsDir: string,
+    projectRoot: string,
+    state: {
+      retainedSessionIds: Set<string>;
+      complete: boolean;
+    },
+  ): Promise<number> {
     let entries: Dirent[];
     try {
       entries = await fs.readdir(chatsDir, { withFileTypes: true });
     } catch {
+      state.complete = false;
       return 0;
     }
 
@@ -372,36 +500,49 @@ export class SessionSearchIndex {
       const fileName = entry.name;
       const fullPath = path.join(chatsDir, fileName);
       if (entry.isDirectory()) {
-        indexedCount += await this.indexDirectory(fullPath, projectRoot);
+        indexedCount += await this.indexDirectoryRecursive(
+          fullPath,
+          projectRoot,
+          state,
+        );
         continue;
       }
+
       const isJson = fileName.endsWith('.json');
       const isJsonl = fileName.endsWith('.jsonl');
       if (!fileName.startsWith('session-') || (!isJson && !isJsonl)) {
         continue;
       }
+
       try {
         const stat = await fs.stat(fullPath);
         const fallbackId = fileName.slice(
           0,
           -(isJsonl ? '.jsonl'.length : '.json'.length),
         );
-        const existingMtime = this.getIndexedMtime(fallbackId);
-        if (
-          existingMtime !== undefined &&
-          Math.abs(existingMtime - stat.mtimeMs) < 1
-        ) {
+        // Use the indexed file path for the fast path. Both legacy JSON
+        // and JSONL sessions can store an ID that differs from the filename.
+        // Comparing by file path avoids reparsing unchanged transcripts merely
+        // to recover the persisted session ID.
+        const existingFile = this.getIndexedFileEntry(fullPath, projectRoot);
+        if (existingFile && Math.abs(existingFile.mtimeMs - stat.mtimeMs) < 1) {
+          state.retainedSessionIds.add(existingFile.sessionId);
           continue;
         }
+
         const parsed = await parseSessionFileForIndex(
           fullPath,
           fileName,
           fallbackId,
         );
         if (!parsed) {
+          // The session ID cannot be recovered safely from this file. Keep
+          // the existing index intact until a later complete scan succeeds.
+          state.complete = false;
           continue;
         }
 
+        state.retainedSessionIds.add(parsed.sessionId);
         this.upsertSession({
           sessionId: parsed.sessionId,
           projectRoot,
@@ -413,10 +554,27 @@ export class SessionSearchIndex {
         });
         indexedCount++;
       } catch {
-        // Skip corrupt session files without failing directory indexing.
+        // A partial scan is not safe grounds for pruning any indexed row.
+        state.complete = false;
       }
     }
     return indexedCount;
+  }
+
+  private removeStaleProjectEntries(
+    projectRoot: string,
+    retainedSessionIds: ReadonlySet<string>,
+  ): void {
+    const rows = this.db
+      .prepare('SELECT session_id FROM sessions_meta WHERE project_root = ?')
+      .all(projectRoot);
+
+    for (const row of rows) {
+      const parsed = SessionIdRowSchema.safeParse(row);
+      if (parsed.success && !retainedSessionIds.has(parsed.data.session_id)) {
+        this.removeSession(parsed.data.session_id, projectRoot);
+      }
+    }
   }
 
   search(
@@ -438,7 +596,7 @@ export class SessionSearchIndex {
            m.updated_at AS updated_at,
            bm25(sessions_fts) AS score
          FROM sessions_fts f
-         JOIN sessions_meta m ON m.session_id = f.session_id
+         JOIN sessions_meta m ON m.session_id = f.session_id AND m.project_root = f.project_root
          WHERE sessions_fts MATCH ? AND m.project_root = ?
          ORDER BY bm25(sessions_fts) ASC
          LIMIT ?`
@@ -450,7 +608,7 @@ export class SessionSearchIndex {
            m.updated_at AS updated_at,
            bm25(sessions_fts) AS score
          FROM sessions_fts f
-         JOIN sessions_meta m ON m.session_id = f.session_id
+         JOIN sessions_meta m ON m.session_id = f.session_id AND m.project_root = f.project_root
          WHERE sessions_fts MATCH ?
          ORDER BY bm25(sessions_fts) ASC
          LIMIT ?`;

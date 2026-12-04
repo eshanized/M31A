@@ -2550,4 +2550,82 @@ describe('ChatRecordingService', () => {
       ]);
     });
   });
+
+  describe('forkAtAsync', () => {
+    it('creates an independent branch and leaves the source transcript unchanged', async () => {
+      await chatRecordingService.initialize();
+
+      const firstUserId = chatRecordingService.recordMessage({
+        type: 'user',
+        content: 'Investigate two approaches',
+        model: 'm31a-pro',
+      });
+      const assistantId = chatRecordingService.recordMessage({
+        type: 'm31a',
+        content: 'I will compare the approaches.',
+        model: 'm31a-pro',
+      });
+      const forkPromptId = chatRecordingService.recordMessage({
+        type: 'user',
+        content: 'Try the alternative approach',
+        model: 'm31a-pro',
+      });
+
+      const sourceFile = chatRecordingService.getConversationFilePath();
+      const sourceBefore = await loadConversationRecord(sourceFile!);
+      const branch = await chatRecordingService.forkAtAsync(forkPromptId);
+
+      expect(branch).not.toBeNull();
+      expect(branch?.filePath).not.toBe(sourceFile);
+      expect(
+        branch?.conversation.messages.map((message) => message.id),
+      ).toEqual([firstUserId, assistantId]);
+      expect(branch?.conversation.history?.branch).toEqual(
+        expect.objectContaining({
+          version: 2,
+          conversationId: sourceBefore?.sessionId,
+          branchId: branch?.conversation.sessionId,
+          parentBranchId: sourceBefore?.sessionId,
+          forkedFromMessageId: forkPromptId,
+        }),
+      );
+
+      const sourceAfter = await loadConversationRecord(sourceFile!);
+      const storedBranch = await loadConversationRecord(branch!.filePath);
+      expect(sourceAfter?.messages).toEqual(sourceBefore?.messages);
+      expect(storedBranch?.messages).toEqual(branch?.conversation.messages);
+      expect(storedBranch?.history?.branch).toEqual(
+        branch?.conversation.history?.branch,
+      );
+      expect(sourceAfter?.historyEvents).toContainEqual(
+        expect.objectContaining({
+          type: 'branch.created',
+          branchId: branch?.conversation.sessionId,
+          forkedFromMessageId: forkPromptId,
+        }),
+      );
+      expect(storedBranch?.historyEvents).toContainEqual(
+        expect.objectContaining({
+          type: 'branch.created',
+          branchId: branch?.conversation.sessionId,
+          forkedFromMessageId: forkPromptId,
+        }),
+      );
+    });
+
+    it('rejects a fork point that is not present in the current transcript', async () => {
+      await chatRecordingService.initialize();
+      chatRecordingService.recordMessage({
+        type: 'user',
+        content: 'A prompt',
+        model: 'm31a-pro',
+      });
+
+      await expect(
+        chatRecordingService.forkAtAsync('missing-message-id'),
+      ).rejects.toThrow(
+        'The selected message is no longer present in this conversation.',
+      );
+    });
+  });
 });

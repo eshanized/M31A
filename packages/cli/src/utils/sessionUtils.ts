@@ -9,6 +9,7 @@ import {
   type ConversationRecord,
   type MessageRecord,
   type ThoughtSummary,
+  type HistorySessionMetadata,
   loadConversationRecord,
 } from '@m31a/core';
 import * as fs from 'node:fs/promises';
@@ -95,6 +96,8 @@ export interface SessionInfo {
   startTime: string;
   /** Total number of messages in the session */
   messageCount: number;
+  /** Branch, pin, archive, and tag metadata. */
+  history?: HistorySessionMetadata;
   /** ISO timestamp when session was last updated */
   lastUpdated: string;
   /** Display name for the session (typically first user message) */
@@ -220,6 +223,8 @@ export const formatRelativeTime = (
 export interface GetSessionOptions {
   /** Whether to load full message content (needed for search) */
   includeFullContent?: boolean;
+  /** Whether to include archived conversations (defaults to false). */
+  includeArchived?: boolean;
   /** Whether to exclude non-resumable and subagent sessions (defaults to true) */
   excludeNonResumable?: boolean;
 }
@@ -283,6 +288,12 @@ export const getAllSessionFiles = async (
           const lastUpdated =
             content.lastUpdated || content.startTime || fallbackTimestamp;
 
+          // Archived conversations are hidden from normal history views but
+          // remain on disk and can be restored from the archived view.
+          if (!options.includeArchived && content.history?.archived) {
+            return { fileName: file, sessionInfo: null };
+          }
+
           // Skip sessions with no resumable conversation content, including
           // startup-only, system-only, command-only, and internal-context-only
           // sessions.
@@ -337,6 +348,7 @@ export const getAllSessionFiles = async (
             isCurrentSession,
             index: 0, // Will be set after sorting valid sessions
             summary: content.summary,
+            history: content.history,
             fullContent,
             messages,
           };

@@ -13,7 +13,8 @@ export const SessionListHeader = ({
 }): React.JSX.Element => (
   <Box flexDirection="row" justifyContent="space-between">
     <Text color={theme.text.accent}>
-      Chat Sessions ({state.totalSessions} total
+      {state.showArchived ? 'Archived conversations' : 'Chat Sessions'} (
+      {state.totalSessions} total
       {state.searchQuery ? `, filtered` : ''})
     </Text>
     <Text color={theme.text.secondary}>

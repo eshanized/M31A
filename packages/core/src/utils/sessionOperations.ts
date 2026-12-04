@@ -1,10 +1,18 @@
 import * as fs from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import readline from 'node:readline';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { z } from 'zod';
 import { sanitizeFilenamePart } from './fileUtils.js';
 import { debugLogger } from './debugLogger.js';
 import { isNodeError } from './errors.js';
 import type { Config } from '../config/config.js';
-import { SESSION_FILE_PREFIX } from '../services/chatRecordingTypes.js';
+import {
+  SESSION_FILE_PREFIX,
+  type HistoryEvent,
+  type HistorySessionMetadata,
+} from '../services/chatRecordingTypes.js';
 
 const LOGS_DIR = 'logs';
 const TOOL_OUTPUTS_DIR = 'tool-outputs';
@@ -23,13 +31,46 @@ const RESERVED_SESSION_DIR_NAMES: ReadonlySet<string> = new Set([
   TOOL_OUTPUTS_DIR,
 ]);
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+const HistoryBranchMetadataSchema = z.object({
+  version: z.literal(2),
+  conversationId: z.string(),
+  branchId: z.string(),
+  name: z.string(),
+  parentBranchId: z.string().optional(),
+  forkedFromMessageId: z.string().optional(),
+});
+
+const HistoryOrganizationMetadataSchema = z.object({
+  pinned: z.boolean().optional(),
+  archived: z.boolean().optional(),
+  tags: z.array(z.string()).optional(),
+});
+
+const SessionIdRecordSchema = z.object({
+  sessionId: z.string(),
+});
+
+function readHistorySessionMetadata(
+  value: unknown,
+): HistorySessionMetadata | undefined {
+  if (!isRecord(value)) return undefined;
+
+  const parsed = HistoryOrganizationMetadataSchema.safeParse(value);
+  if (!parsed.success) return undefined;
+
+  const branch = HistoryBranchMetadataSchema.safeParse(value['branch']);
+  return {
+    ...parsed.data,
+    ...(branch.success ? { branch: branch.data } : {}),
+  };
+}
+
 function isSessionIdRecord(record: unknown): record is { sessionId: string } {
-  return (
-    record !== null &&
-    typeof record === 'object' &&
-    'sessionId' in record &&
-    typeof (record as { sessionId: unknown }).sessionId === 'string'
-  );
+  return SessionIdRecordSchema.safeParse(record).success;
 }
 
 /**
@@ -287,6 +328,191 @@ export async function deleteSessionFileAndArtifacts(
 }
 
 /**
+ * Updates user-controlled history metadata without loading or rewriting the
+ * transcript. The JSONL patch is append-only and remains compatible with the
+ * existing session reader and recovery path.
+ */
+export async function updateStoredSessionHistoryMetadata(
+  config: Config,
+  sessionId: string,
+  updates: Partial<
+    Pick<HistorySessionMetadata, 'pinned' | 'archived' | 'tags'>
+  >,
+): Promise<boolean> {
+  const safeSessionId = sessionId.trim();
+  const shortId = deriveSessionShortId(safeSessionId);
+  const tempDir = config.storage.getProjectTempDir();
+  const chatsDir = path.join(tempDir, CHATS_DIR);
+  const matchingFiles = await getMatchingSessionFiles(chatsDir, shortId);
+
+  for (const file of matchingFiles) {
+    const filePath = path.join(chatsDir, file);
+    let storedSessionId: string | undefined;
+    let history: HistorySessionMetadata = {};
+
+    try {
+      const stream = createReadStream(filePath, { encoding: 'utf8' });
+      const lines = readline.createInterface({
+        input: stream,
+        crlfDelay: Infinity,
+      });
+
+      for await (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(trimmed);
+        } catch {
+          continue;
+        }
+        if (!isRecord(parsed)) continue;
+
+        const sessionIdRecord = SessionIdRecordSchema.safeParse(parsed);
+        if (sessionIdRecord.success) {
+          storedSessionId = sessionIdRecord.data.sessionId;
+        }
+        const directHistory = readHistorySessionMetadata(parsed['history']);
+        if (directHistory) {
+          history = { ...history, ...directHistory };
+        }
+        const setRecord = parsed['$set'];
+        if (isRecord(setRecord)) {
+          const setHistory = readHistorySessionMetadata(setRecord['history']);
+          if (setHistory) {
+            history = { ...history, ...setHistory };
+          }
+        }
+      }
+
+      if (storedSessionId !== safeSessionId) continue;
+
+      const timestamp = new Date().toISOString();
+      const nextHistory: HistorySessionMetadata = {
+        ...history,
+        ...updates,
+      };
+      const event: HistoryEvent = {
+        version: 2,
+        id: randomUUID(),
+        type: 'session.metadata.updated',
+        conversationId: history.branch?.conversationId ?? safeSessionId,
+        branchId: history.branch?.branchId ?? safeSessionId,
+        timestamp,
+        metadata: updates,
+      };
+      await fs.appendFile(
+        filePath,
+        [
+          JSON.stringify({
+            $set: {
+              history: nextHistory,
+              lastUpdated: timestamp,
+            },
+          }),
+          JSON.stringify({ $historyEvent: event }),
+        ].join('\n') + '\n',
+        'utf8',
+      );
+      return true;
+    } catch (error) {
+      if (isNodeError(error) && error.code === 'ENOENT') continue;
+      throw error;
+    }
+  }
+
+  return false;
+}
+
+interface StoredBranchReference {
+  sessionId?: string;
+  branch?: HistorySessionMetadata['branch'];
+}
+
+async function readStoredBranchReference(
+  filePath: string,
+): Promise<StoredBranchReference> {
+  let sessionId: string | undefined;
+  let branch: HistorySessionMetadata['branch'];
+
+  const stream = createReadStream(filePath, { encoding: 'utf8' });
+  const lines = readline.createInterface({
+    input: stream,
+    crlfDelay: Infinity,
+  });
+
+  for await (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch {
+      continue;
+    }
+    if (!isRecord(parsed)) continue;
+
+    const sessionIdRecord = SessionIdRecordSchema.safeParse(parsed);
+    if (sessionIdRecord.success) {
+      sessionId = sessionIdRecord.data.sessionId;
+    }
+
+    const directHistory = readHistorySessionMetadata(parsed['history']);
+    if (directHistory?.branch) {
+      branch = directHistory.branch;
+    }
+
+    const setRecord = parsed['$set'];
+    if (isRecord(setRecord)) {
+      const updatedHistory = readHistorySessionMetadata(setRecord['history']);
+      if (updatedHistory?.branch) {
+        branch = updatedHistory.branch;
+      }
+    }
+  }
+
+  return { sessionId, branch };
+}
+
+/**
+ * Prevent deleting a branch while another branch still depends on it as an
+ * origin or parent. Branches must be deleted from the leaves upward so their
+ * checkpoint and subagent artifacts remain recoverable.
+ */
+async function assertNoBranchDependents(
+  chatsDir: string,
+  sessionId: string,
+): Promise<void> {
+  const entries = await fs.readdir(chatsDir, { withFileTypes: true });
+  for (const entry of entries) {
+    if (
+      !entry.isFile() ||
+      !entry.name.startsWith(SESSION_FILE_PREFIX) ||
+      (!entry.name.endsWith('.json') && !entry.name.endsWith('.jsonl'))
+    ) {
+      continue;
+    }
+
+    const filePath = path.join(chatsDir, entry.name);
+    const stored = await readStoredBranchReference(filePath);
+    if (stored.sessionId === sessionId || !stored.sessionId || !stored.branch) {
+      continue;
+    }
+
+    if (
+      stored.branch.conversationId === sessionId ||
+      stored.branch.parentBranchId === sessionId
+    ) {
+      throw new Error(
+        `Cannot delete conversation "${sessionId}" while branch "${stored.sessionId}" still depends on it. Delete dependent branches first.`,
+      );
+    }
+  }
+}
+
+/**
  * Deletes a stored chat session and all of its on-disk artifacts. Accepts
  * either a raw session id (UUID-style) or a stored session file basename.
  *
@@ -309,6 +535,17 @@ export async function deleteStoredSession(
     }
 
     const matchingFiles = await getMatchingSessionFiles(chatsDir, shortId);
+
+    // Resolve the full persisted ID before deleting. A filename can contain
+    // only a short ID, while branch relationships use full session IDs.
+    for (const file of matchingFiles) {
+      const filePath = path.join(chatsDir, file);
+      const stored = await readStoredBranchReference(filePath);
+      if (stored.sessionId) {
+        await assertNoBranchDependents(chatsDir, stored.sessionId);
+      }
+    }
+
     for (const file of matchingFiles) {
       await deleteSessionFileAndArtifacts(chatsDir, file, tempDir);
     }
