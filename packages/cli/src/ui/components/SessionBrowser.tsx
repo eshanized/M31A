@@ -209,9 +209,11 @@ const MatchSnippetDisplay = ({
   const rolePrefix =
     firstMatch.role === 'user'
       ? 'You:   '
-      : firstMatch.role === 'summary'
-        ? 'Summary: '
-        : 'M31A:  ';
+      : firstMatch.role === 'mixed'
+        ? 'Both:  '
+        : firstMatch.role === 'summary'
+          ? 'Summary: '
+          : 'M31A:  ';
   const roleColor = textColor(
     firstMatch.role === 'user'
       ? theme.status.success
