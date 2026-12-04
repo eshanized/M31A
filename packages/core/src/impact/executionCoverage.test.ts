@@ -13,8 +13,8 @@ import { buildImpactExecutionCoverage } from './executionCoverage.js';
 let temporaryRoots: string[] = [];
 
 async function makeRoot(): Promise<string> {
-  const root = await fs.mkdtemp(
-    path.join(os.tmpdir(), 'm31a-impact-coverage-test-'),
+  const root = await fs.realpath(
+    await fs.mkdtemp(path.join(os.tmpdir(), 'm31a-impact-coverage-test-')),
   );
   temporaryRoots.push(root);
   return root;

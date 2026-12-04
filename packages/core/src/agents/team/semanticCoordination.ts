@@ -24,6 +24,8 @@ export interface SemanticCoordinationInput {
   workspaceRoot: string;
   tasks: readonly SemanticTaskBoundary[];
   ownedPaths?: readonly string[];
+  dependsOn?: readonly string[];
+  ignoredTaskId?: string;
   getImpactService: () => Pick<
     ImpactService,
     'syncIndex' | 'explainDependency'
@@ -48,10 +50,13 @@ const NOT_CHECKED: SemanticCoordinationResult = {
 export async function inspectSemanticTaskOwnership(
   input: SemanticCoordinationInput,
 ): Promise<SemanticCoordinationResult> {
+  const excludedTaskIds = new Set(input.dependsOn ?? []);
+  if (input.ignoredTaskId) {
+    excludedTaskIds.add(input.ignoredTaskId);
+  }
   const activeTasks = input.tasks.filter(
-    (
-      task,
-    ): task is SemanticTaskBoundary & { ownedPaths: readonly string[] } =>
+    (task): task is SemanticTaskBoundary & { ownedPaths: readonly string[] } =>
+      !excludedTaskIds.has(task.id) &&
       (task.status === 'in_progress' || task.status === 'blocked') &&
       (task.ownedPaths?.length ?? 0) > 0,
   );

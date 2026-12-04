@@ -15,8 +15,10 @@ import type { SemanticTaskBoundary } from './semanticConflicts.js';
 let temporaryRoots: string[] = [];
 
 async function makeRoot(): Promise<string> {
-  const root = await fs.mkdtemp(
-    path.join(os.tmpdir(), 'm31a-semantic-coordination-test-'),
+  const root = await fs.realpath(
+    await fs.mkdtemp(
+      path.join(os.tmpdir(), 'm31a-semantic-coordination-test-'),
+    ),
   );
   temporaryRoots.push(root);
   return root;
@@ -298,5 +300,37 @@ describe('inspectSemanticTaskOwnership', () => {
 
     expect(result.checked).toBe(true);
     expect(result.comparisons).toBe(2);
+  });
+
+  it('excludes explicit dependencies and ignored task IDs from active boundaries', async () => {
+    const root = await makeRoot();
+    await writeSource(root, 'src/active.ts');
+    await writeSource(root, 'src/proposed.ts');
+    const impactService = makeImpactService({
+      explain: async () => ({
+        dependencyPaths: [
+          { hops: [{ resolutionStatus: 'statically_resolved' }] },
+        ],
+      }),
+    });
+
+    const excludedByDep = await inspectSemanticTaskOwnership({
+      workspaceRoot: root,
+      tasks: [activeTask()],
+      ownedPaths: ['src/proposed.ts'],
+      dependsOn: ['task-active'],
+      getImpactService: () => impactService,
+    });
+    const excludedBySelf = await inspectSemanticTaskOwnership({
+      workspaceRoot: root,
+      tasks: [activeTask()],
+      ownedPaths: ['src/proposed.ts'],
+      ignoredTaskId: 'task-active',
+      getImpactService: () => impactService,
+    });
+
+    expect(excludedByDep.checked).toBe(false);
+    expect(excludedBySelf.checked).toBe(false);
+    expect(impactService.explainDependency).not.toHaveBeenCalled();
   });
 });

@@ -19,7 +19,9 @@ import {
 let temporaryRoots: string[] = [];
 
 async function makeRoot(): Promise<string> {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'm31a-lcov-test-'));
+  const root = await fs.realpath(
+    await fs.mkdtemp(path.join(os.tmpdir(), 'm31a-lcov-test-')),
+  );
   temporaryRoots.push(root);
   return root;
 }
@@ -70,12 +72,13 @@ describe('parseLcov', () => {
         'DA:2,-1',
         'DA:NaN,1',
         'DA:3',
+        'DA:5,',
         'end_of_record',
       ].join('\n'),
     );
 
     expect(parsed.files).toEqual([{ sourceFile: 'src/bad.ts', lineHits: {} }]);
-    expect(parsed.diagnostics).toHaveLength(8);
+    expect(parsed.diagnostics).toHaveLength(9);
     expect(parsed.diagnostics).toContain(
       'Ignored an LCOV line record before a source file.',
     );
@@ -149,7 +152,80 @@ describe('readWorkspaceLcovReports', () => {
       path.join(root, 'coverage', 'lcov.info'),
       path.join(packageRoot, 'coverage', 'lcov.info'),
     ]);
-    expect(reports.files).toHaveLength(2);
+    expect(reports.files.map((entry) => entry.sourceFile)).toEqual([
+      path.join(packageRoot, 'src', 'core.ts'),
+      path.join(root, 'src', 'root.ts'),
+    ]);
+  });
+
+  it('keeps identical relative SF paths from separate packages distinct and resolves monorepo-root SF paths', async () => {
+    const root = await makeRoot();
+    const pkgA = path.join(root, 'packages', 'alpha');
+    const pkgB = path.join(root, 'packages', 'beta');
+    await fs.mkdir(path.join(pkgA, 'coverage'), { recursive: true });
+    await fs.mkdir(path.join(pkgB, 'coverage'), { recursive: true });
+    await fs.mkdir(path.join(pkgB, 'src'), { recursive: true });
+    await fs.writeFile(path.join(pkgB, 'src', 'shared.ts'), '');
+
+    await fs.writeFile(
+      path.join(pkgA, 'coverage', 'lcov.info'),
+      'SF:src/index.ts\nDA:1,1\nend_of_record\n',
+    );
+    await fs.writeFile(
+      path.join(pkgB, 'coverage', 'lcov.info'),
+      [
+        'SF:src/index.ts',
+        'DA:1,0',
+        'end_of_record',
+        'SF:packages/beta/src/shared.ts',
+        'DA:2,3',
+        'end_of_record',
+      ].join('\n'),
+    );
+
+    const reports = await readWorkspaceLcovReports([root]);
+    expect(reports.files).toEqual([
+      { sourceFile: path.join(pkgA, 'src', 'index.ts'), lineHits: { 1: 1 } },
+      { sourceFile: path.join(pkgB, 'src', 'index.ts'), lineHits: { 1: 0 } },
+      { sourceFile: path.join(pkgB, 'src', 'shared.ts'), lineHits: { 2: 3 } },
+    ]);
+  });
+
+  it('caches parsed LCOV reports until mtime or size changes and bounds cache size', async () => {
+    const root = await makeRoot();
+    const lcovPath = path.join(root, 'coverage', 'lcov.info');
+    await fs.mkdir(path.dirname(lcovPath), { recursive: true });
+    await fs.writeFile(lcovPath, 'SF:src/a.ts\nDA:1,0\nend_of_record\n');
+
+    const first = await readWorkspaceLcovReports([root]);
+    const second = await readWorkspaceLcovReports([root]);
+    expect(second).toEqual(first);
+
+    await fs.writeFile(
+      lcovPath,
+      'SF:src/a.ts\nDA:1,2\nDA:2,1\nend_of_record\n',
+    );
+    const updated = await readWorkspaceLcovReports([root]);
+    expect(updated.files[0].lineHits).toEqual({ 1: 2, 2: 1 });
+
+    const manyRoot = await makeRoot();
+    await Promise.all(
+      Array.from({ length: 65 }, async (_, index) => {
+        const covDir = path.join(
+          manyRoot,
+          'packages',
+          `pkg-${index}`,
+          'coverage',
+        );
+        await fs.mkdir(covDir, { recursive: true });
+        await fs.writeFile(
+          path.join(covDir, 'lcov.info'),
+          `SF:src/f${index}.ts\nDA:1,1\nend_of_record\n`,
+        );
+      }),
+    );
+    const manyReports = await readWorkspaceLcovReports([manyRoot]);
+    expect(manyReports.reportPaths).toHaveLength(65);
   });
 
   it('returns unavailable when roots or conventional reports are absent', async () => {
@@ -175,16 +251,23 @@ describe('readWorkspaceLcovReports', () => {
       recursive: true,
     });
 
-    const reports = await readWorkspaceLcovReports(
-      [root],
-      async () => {
-        throw 'plain read failure';
-      },
+    const reports = await readWorkspaceLcovReports([root], async () =>
+      Promise.reject('plain read failure'),
     );
 
     expect(reports.available).toBe(false);
     expect(reports.diagnostics).toHaveLength(1);
     expect(reports.diagnostics[0]).toContain('plain read failure');
+
+    const customReports = await readWorkspaceLcovReports(
+      [root],
+      (async () =>
+        'SF:src/custom.ts\nDA:1,1\nend_of_record\n') as unknown as Parameters<
+        typeof readWorkspaceLcovReports
+      >[1],
+    );
+    expect(customReports.available).toBe(true);
+    expect(customReports.files[0].lineHits).toEqual({ 1: 1 });
   });
 
   it('records non-ENOENT read failures as diagnostics', async () => {
@@ -269,6 +352,14 @@ describe('summarizeLcovCoverage', () => {
         coveragePercent: 50,
       },
       {
+        filePath: path.join(root, 'src', 'missing.ts'),
+        qualifiedName: 'math.missing',
+        executableLines: 0,
+        coveredLines: 0,
+        missedLines: [],
+        coveragePercent: null,
+      },
+      {
         filePath: mathFile,
         qualifiedName: 'math.subtract',
         executableLines: 1,
@@ -308,6 +399,28 @@ describe('summarizeLcovCoverage', () => {
     expect(summary.totals.coveragePercent).toBe(100);
   });
 
+  it('does not assign hits via suffix fallback when the LCOV path resolves to a real non-target file', async () => {
+    const root = await makeRoot();
+    const nonTarget = path.join(root, 'src', 'shared.ts');
+    const target = path.join(root, 'packages', 'app', 'src', 'shared.ts');
+    await fs.mkdir(path.dirname(nonTarget), { recursive: true });
+    await fs.writeFile(nonTarget, 'export const other = 1;\n');
+
+    const summary = summarizeLcovCoverage(
+      {
+        available: true,
+        reportPaths: [],
+        files: [{ sourceFile: 'src/shared.ts', lineHits: { 1: 1 } }],
+        diagnostics: [],
+      },
+      [target],
+      [root],
+    );
+
+    expect(summary.files).toEqual([]);
+    expect(summary.totals.coveragePercent).toBeNull();
+  });
+
   it('represents unavailable or empty coverage without treating missing files as zero percent', () => {
     const summary = summarizeLcovCoverage(
       { available: false, reportPaths: [], files: [], diagnostics: [] },
@@ -330,7 +443,7 @@ describe('summarizeLcovCoverage', () => {
       executableLines: 0,
       coveredLines: 0,
       missedLines: 0,
-      coveragePercent: 0,
+      coveragePercent: null,
     });
   });
 
@@ -351,7 +464,7 @@ describe('summarizeLcovCoverage', () => {
       executableLines: 0,
       coveredLines: 0,
       missedLines: [],
-      coveragePercent: 0,
+      coveragePercent: null,
     });
   });
 });

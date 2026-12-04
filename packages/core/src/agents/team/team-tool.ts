@@ -136,6 +136,10 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
   static readonly Name = TEAM_TOOL_NAME;
 
   private readonly services = new Map<string, TeamService>();
+  private readonly taskMutationQueues = new WeakMap<
+    TeamService,
+    Promise<void>
+  >();
 
   constructor(
     private readonly config: Config,
@@ -414,6 +418,22 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
     return null;
   }
 
+  private serializeTaskMutation<T>(
+    team: TeamService,
+    operation: () => Promise<T>,
+  ): Promise<T> {
+    const previous = this.taskMutationQueues.get(team) ?? Promise.resolve();
+    const current = previous.catch(() => undefined).then(operation);
+    this.taskMutationQueues.set(
+      team,
+      current.then(
+        () => undefined,
+        () => undefined,
+      ),
+    );
+    return current;
+  }
+
   protected createInvocation(
     params: TeamToolParams,
     messageBus: MessageBus,
@@ -431,12 +451,14 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
       }
     }
 
+    const service = this.getService(params);
     return new TeamToolInvocation(
       params,
       messageBus,
-      this.getService(params),
+      service,
       (name) => this.config.getAgentRegistry()?.getDefinition(name),
       this.config,
+      (operation) => this.serializeTaskMutation(service, operation),
     );
   }
 }
@@ -453,10 +475,12 @@ class TeamToolInvocation extends BaseToolInvocation<
       name: string,
     ) => AgentDefinition | undefined,
     private readonly config: Config,
+    private readonly serializeTaskMutation: <T>(
+      operation: () => Promise<T>,
+    ) => Promise<T>,
   ) {
     super(params, messageBus);
   }
-
 
   getDescription(): string {
     return `Team: ${this.params.action}`;
@@ -496,26 +520,67 @@ class TeamToolInvocation extends BaseToolInvocation<
         break;
       }
       case 'task_add': {
-        const semanticAnalysis = await inspectSemanticTaskOwnership({
-          workspaceRoot: this.config.getProjectRoot(),
-          tasks: team.listTasks(),
-          ownedPaths: p.ownedPaths,
-          getImpactService: () => this.config.getImpactService(),
+        output = await this.serializeTaskMutation(async () => {
+          const dependsOn = [...new Set(p.dependsOn ?? [])];
+          const hasUnresolvedDeps = dependsOn.some((depId) => {
+            const dep = team.getTask(depId);
+            return !dep || dep.status !== 'completed';
+          });
+          const startsInProgress =
+            p.agentId !== undefined && !hasUnresolvedDeps;
+          const semanticAnalysis = startsInProgress
+            ? await inspectSemanticTaskOwnership({
+                workspaceRoot: this.config.getProjectRoot(),
+                tasks: team.listTasks(),
+                ownedPaths: p.ownedPaths,
+                dependsOn,
+                getImpactService: () => this.config.getImpactService(),
+              })
+            : {
+                checked: false,
+                comparisons: 0,
+                unresolvedPairs: 0,
+                unresolvedPaths: 0,
+                truncated: false,
+              };
+          const task = team.addTask({
+            title: p.title!,
+            description: p.taskDescription!,
+            createdBy: team.getLeadId(),
+            assignee: p.agentId,
+            dependsOn: p.dependsOn,
+            ownedPaths: p.ownedPaths,
+          });
+          return { ...task, semanticAnalysis };
         });
-        const task = team.addTask({
-          title: p.title!,
-          description: p.taskDescription!,
-          createdBy: team.getLeadId(),
-          assignee: p.agentId,
-          dependsOn: p.dependsOn,
-          ownedPaths: p.ownedPaths,
-        });
-        output = { ...task, semanticAnalysis };
         break;
       }
-      case 'task_claim':
-        output = team.claimTask(p.taskId!, p.agentId!);
+      case 'task_claim': {
+        output = await this.serializeTaskMutation(async () => {
+          const existing = team
+            .listTasks()
+            .find((candidate) => candidate.id === p.taskId);
+          const canClaim =
+            existing !== undefined &&
+            existing.status !== 'completed' &&
+            (existing.assignee === undefined ||
+              existing.assignee === p.agentId) &&
+            existing.blockedBy.length === 0;
+          const semanticAnalysis = canClaim
+            ? await inspectSemanticTaskOwnership({
+                workspaceRoot: this.config.getProjectRoot(),
+                tasks: team.listTasks(),
+                ownedPaths: existing.ownedPaths,
+                dependsOn: existing.dependsOn,
+                ignoredTaskId: existing.id,
+                getImpactService: () => this.config.getImpactService(),
+              })
+            : undefined;
+          const task = team.claimTask(p.taskId!, p.agentId!);
+          return { ...task, semanticAnalysis };
+        });
         break;
+      }
       case 'task_complete':
         output = team.completeTask(p.taskId!, p.agentId!, p.summary ?? '');
         break;

@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+import * as fsSync from 'node:fs';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 
@@ -34,7 +35,7 @@ export interface CoverageFileSummary {
   executableLines: number;
   coveredLines: number;
   missedLines: number[];
-  coveragePercent: number;
+  coveragePercent: number | null;
 }
 
 export interface CoverageSymbolSummary extends CoverageFileSummary {
@@ -48,7 +49,7 @@ export interface ExecutionCoverageSummary {
     executableLines: number;
     coveredLines: number;
     missedLines: number;
-    coveragePercent: number;
+    coveragePercent: number | null;
   };
   files: CoverageFileSummary[];
   symbols: CoverageSymbolSummary[];
@@ -112,14 +113,13 @@ export function parseLcov(content: string): ParsedLcovReport {
         continue;
       }
       const fields = line.slice(3).split(',');
-      const lineNumber = Number(fields[0]);
-      const hits = Number(fields[1]);
+      const lineNumber = /^\d+$/.test(fields[0]) ? Number(fields[0]) : NaN;
+      const hits =
+        fields.length >= 2 && /^\d+$/.test(fields[1]) ? Number(fields[1]) : NaN;
       if (
-        fields.length < 2 ||
         !Number.isSafeInteger(lineNumber) ||
         lineNumber < 1 ||
-        !Number.isSafeInteger(hits) ||
-        hits < 0
+        !Number.isSafeInteger(hits)
       ) {
         diagnostics.push('Ignored malformed LCOV line record: ' + line);
         continue;
@@ -142,6 +142,66 @@ export function parseLcov(content: string): ParsedLcovReport {
       .map(([file, hits]) => ({ sourceFile: file, lineHits: hits })),
     diagnostics,
   };
+}
+
+interface CachedLcovEntry {
+  mtimeMs: number;
+  size: number;
+  parsed: ParsedLcovReport;
+}
+
+const MAX_LCOV_CACHE_ENTRIES = 64;
+const lcovReportCache = new Map<string, CachedLcovEntry>();
+
+async function readAndParseLcovReport(
+  reportPath: string,
+  readFile: typeof fs.readFile,
+): Promise<ParsedLcovReport> {
+  if (readFile === fs.readFile) {
+    const stat = await fs.stat(reportPath);
+    const cached = lcovReportCache.get(reportPath);
+    if (
+      cached &&
+      cached.mtimeMs === stat.mtimeMs &&
+      cached.size === stat.size
+    ) {
+      return cached.parsed;
+    }
+    const content = await readFile(reportPath, 'utf8');
+    const parsed = parseLcov(content);
+    if (lcovReportCache.size >= MAX_LCOV_CACHE_ENTRIES) {
+      const oldestKey = lcovReportCache.keys().next().value!;
+      lcovReportCache.delete(oldestKey);
+    }
+    lcovReportCache.set(reportPath, {
+      mtimeMs: stat.mtimeMs,
+      size: stat.size,
+      parsed,
+    });
+    return parsed;
+  }
+  const content = await readFile(reportPath, 'utf8');
+  return parseLcov(content);
+}
+
+function resolveReportRecordPath(
+  sourceFile: string,
+  reportPath: string,
+  workspaceRoot: string,
+): string {
+  if (path.isAbsolute(sourceFile)) {
+    return path.resolve(sourceFile);
+  }
+  const reportBaseDir = path.dirname(path.dirname(reportPath));
+  const fromReportBase = path.resolve(reportBaseDir, sourceFile);
+  if (
+    reportBaseDir !== workspaceRoot &&
+    !fsSync.existsSync(fromReportBase) &&
+    fsSync.existsSync(path.resolve(workspaceRoot, sourceFile))
+  ) {
+    return path.resolve(workspaceRoot, sourceFile);
+  }
+  return fromReportBase;
 }
 
 /** Reads the conventional coverage/lcov.info file for each workspace root. */
@@ -184,9 +244,9 @@ export async function readWorkspaceLcovReports(
         continue;
       }
       seenReports.add(reportPath);
-      let content: string;
+      let parsed: ParsedLcovReport;
       try {
-        content = await readFile(reportPath, 'utf8');
+        parsed = await readAndParseLcovReport(reportPath, readFile);
       } catch (error) {
         const code = getLcovReadErrorCode(error);
         if (code !== 'ENOENT') {
@@ -201,14 +261,18 @@ export async function readWorkspaceLcovReports(
       }
 
       reportPaths.push(reportPath);
-      const parsed = parseLcov(content);
       diagnostics.push(
         ...parsed.diagnostics.map((entry) => reportPath + ': ' + entry),
       );
       for (const record of parsed.files) {
-        const existing = records.get(record.sourceFile) ?? {};
+        const key = resolveReportRecordPath(
+          record.sourceFile,
+          reportPath,
+          root,
+        );
+        const existing = records.get(key) ?? {};
         mergeHits(existing, record.lineHits);
-        records.set(record.sourceFile, existing);
+        records.set(key, existing);
       }
     }
   }
@@ -237,10 +301,12 @@ function resolveCoverageSource(
     ...workspaceRoots.map((root) => path.resolve(root, sourceFile)),
   ];
   for (const candidate of candidates) {
-    const normalized = path.resolve(candidate);
-    if (targets.has(normalized)) {
-      return normalized;
+    if (targets.has(candidate)) {
+      return candidate;
     }
+  }
+  if (candidates.some((candidate) => fsSync.existsSync(candidate))) {
+    return undefined;
   }
 
   const suffix = toPosix(sourceFile).replace(/^\.\//, '');
@@ -269,7 +335,7 @@ function makeFileSummary(
     missedLines,
     coveragePercent:
       executableLines === 0
-        ? 0
+        ? null
         : Math.round((coveredLines / executableLines) * 10000) / 100,
   };
 }
@@ -306,23 +372,29 @@ export function summarizeLcovCoverage(
     .map(([filePath, hits]) => makeFileSummary(filePath, hits));
 
   const symbolSummaries: CoverageSymbolSummary[] = [];
-  for (const symbol of symbols) {
-    const resolvedPath = path.resolve(symbol.filePath);
-    const fileHits = merged.get(resolvedPath);
-    if (!fileHits) {
-      continue;
-    }
-    const symbolHits: Record<number, number> = {};
-    for (const [rawLine, hits] of Object.entries(fileHits)) {
-      const line = Number(rawLine);
-      if (line >= symbol.startLine && line <= symbol.endLine) {
-        symbolHits[line] = hits;
+  if (reports.available) {
+    for (const symbol of symbols) {
+      const resolvedPath = path.resolve(symbol.filePath);
+      const fileHits = merged.get(resolvedPath);
+      if (!fileHits) {
+        symbolSummaries.push({
+          ...makeFileSummary(resolvedPath, {}),
+          qualifiedName: symbol.qualifiedName,
+        });
+        continue;
       }
+      const symbolHits: Record<number, number> = {};
+      for (const [rawLine, hits] of Object.entries(fileHits)) {
+        const line = Number(rawLine);
+        if (line >= symbol.startLine && line <= symbol.endLine) {
+          symbolHits[line] = hits;
+        }
+      }
+      symbolSummaries.push({
+        ...makeFileSummary(resolvedPath, symbolHits),
+        qualifiedName: symbol.qualifiedName,
+      });
     }
-    symbolSummaries.push({
-      ...makeFileSummary(resolvedPath, symbolHits),
-      qualifiedName: symbol.qualifiedName,
-    });
   }
 
   const executableLines = files.reduce(
@@ -343,7 +415,7 @@ export function summarizeLcovCoverage(
       missedLines: executableLines - coveredLines,
       coveragePercent:
         executableLines === 0
-          ? 0
+          ? null
           : Math.round((coveredLines / executableLines) * 10000) / 100,
     },
     files,

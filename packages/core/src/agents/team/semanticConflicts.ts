@@ -76,6 +76,30 @@ function isSourceFile(filePath: string): boolean {
   return SOURCE_EXTENSIONS.has(path.extname(filePath).toLowerCase());
 }
 
+async function hasInvalidAncestor(
+  root: string,
+  candidate: string,
+): Promise<boolean> {
+  if (!isPathInside(root, candidate)) {
+    return true;
+  }
+  const segments = path.relative(root, candidate).split(path.sep);
+  let current = root;
+  for (let i = 0; i < segments.length - 1; i++) {
+    current = path.join(current, segments[i]);
+    let stat;
+    try {
+      stat = await fs.lstat(current);
+    } catch {
+      return true;
+    }
+    if (stat.isSymbolicLink()) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Expands task-owned files without following symlinks or entering generated,
  * dependency, coverage, or M31A internal directories.
@@ -109,10 +133,6 @@ export async function expandOwnedSourceFiles(
       unresolvedPaths.push(original);
       return;
     }
-    if (!isPathInside(root, path.resolve(candidate))) {
-      unresolvedPaths.push(original);
-      return;
-    }
     if (stat.isFile()) {
       if (!isSourceFile(candidate)) {
         unresolvedPaths.push(original);
@@ -130,6 +150,12 @@ export async function expandOwnedSourceFiles(
     }
     if (!stat.isDirectory()) {
       unresolvedPaths.push(original);
+      return;
+    }
+    if (
+      candidate !== root &&
+      IGNORED_DIRECTORIES.has(path.basename(candidate))
+    ) {
       return;
     }
 
@@ -169,6 +195,10 @@ export async function expandOwnedSourceFiles(
       continue;
     }
     const candidate = path.resolve(root, value);
+    if (await hasInvalidAncestor(root, candidate)) {
+      unresolvedPaths.push(ownedPath);
+      continue;
+    }
     await visit(candidate, ownedPath);
   }
 

@@ -109,9 +109,7 @@ describe('math placeholder', () => {
     );
   }
 
-  it(
-    'analyzes symbol impact with surgical precision and test association',
-    async () => {
+  it('analyzes symbol impact with surgical precision and test association', async () => {
     await seedMonorepoFixture();
     const indexer = new ImpactIndexer({
       workspaceContext: new WorkspaceContext(repoDir),
@@ -146,9 +144,7 @@ describe('math placeholder', () => {
     indexer.dispose();
   });
 
-  it(
-    'analyzes file impact, distinguishes heuristic tests, and explains dependencies',
-    async () => {
+  it('analyzes file impact, distinguishes heuristic tests, and explains dependencies', async () => {
     await seedMonorepoFixture();
     const indexer = new ImpactIndexer({
       workspaceContext: new WorkspaceContext(repoDir),
@@ -221,9 +217,7 @@ describe('math placeholder', () => {
     indexer.dispose();
   });
 
-  it(
-    'analyzes real git diff changes and enriches with IDE diagnostics when connected',
-    async () => {
+  it('analyzes real git diff changes and enriches with IDE diagnostics when connected', async () => {
     await seedMonorepoFixture();
     await fs.writeFile(path.join(repoDir, 'README.unsupported'), 'notes\n');
 
@@ -303,9 +297,7 @@ export function subtract(a: number, b: number): number {
     indexer.dispose();
   });
 
-  it(
-    'resolves real diff targets when the workspace is a Git subdirectory',
-    async () => {
+  it('resolves real diff targets when the workspace is a Git subdirectory', async () => {
     const workdir = path.join(repoDir, 'packages/app');
     const source = path.join(workdir, 'src/nested.ts');
     await fs.writeFile(source, 'export function nested() { return 1; }\n');
@@ -341,22 +333,16 @@ export function subtract(a: number, b: number): number {
     indexer.dispose();
   });
 
-  it(
-    'maps actual LCOV execution data onto impacted files and symbol ranges',
-    async () => {
+  it('maps actual LCOV execution data onto impacted files and symbol ranges', async () => {
     await seedMonorepoFixture();
     const coverageDir = path.join(repoDir, 'coverage');
     await fs.mkdir(coverageDir, { recursive: true });
     const mathFile = path.join(repoDir, 'packages/core/src/math.ts');
     await fs.writeFile(
       path.join(coverageDir, 'lcov.info'),
-      [
-        'SF:' + mathFile,
-        'DA:2,1',
-        'DA:3,0',
-        'DA:4,1',
-        'end_of_record',
-      ].join('\n'),
+      ['SF:' + mathFile, 'DA:2,1', 'DA:3,0', 'DA:4,1', 'end_of_record'].join(
+        '\n',
+      ),
     );
 
     const indexer = new ImpactIndexer({
@@ -381,6 +367,17 @@ export function subtract(a: number, b: number): number {
         (symbol) => symbol.qualifiedName === 'add',
       )?.coveragePercent,
     ).toBeGreaterThan(0);
+
+    const limitedReport = await engine.analyzeFile({
+      filePath: mathFile,
+      maxResults: 1,
+    });
+    expect(limitedReport.executionCoverage?.files.length).toBeLessThanOrEqual(
+      1,
+    );
+    expect(limitedReport.executionCoverage?.symbols.length).toBeLessThanOrEqual(
+      1,
+    );
     indexer.dispose();
   });
 });

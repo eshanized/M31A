@@ -11,7 +11,11 @@ import * as path from 'node:path';
 import { Config } from '../config/config.js';
 import { createMockMessageBus } from '../test-utils/mock-message-bus.js';
 import { tmpdir } from '../utils/paths.js';
-import { ImpactAnalysisTool } from './impact-analysis.js';
+import {
+  formatImpactReportMarkdown,
+  ImpactAnalysisTool,
+} from './impact-analysis.js';
+import type { ImpactReport } from '../impact/types.js';
 import { ToolErrorType } from './tool-error.js';
 import { IMPACT_ANALYSIS_TOOL_NAME } from './tool-names.js';
 
@@ -163,5 +167,131 @@ describe('ImpactAnalysisTool', () => {
       ac.signal,
     );
     expect(abortedRes.error?.type).toBe(ToolErrorType.EXECUTION_FAILED);
+  });
+
+  it('formats unmeasured and measured execution coverage without treating unmeasured as 0%', () => {
+    const baseReport: ImpactReport = {
+      schemaVersion: '1.0.0',
+      analysisId: 'test-id',
+      queryKind: 'file',
+      workspaceIdentity: {
+        roots: ['/repo'],
+        primaryRoot: '/repo',
+        indexTimestamp: '2026-01-01T00:00:00.000Z',
+        configFingerprint: 'fp',
+      },
+      targets: [],
+      resolvedSymbols: [],
+      directlyAffectedFiles: [],
+      indirectlyAffectedFiles: [],
+      affectedModules: [],
+      affectedTests: [],
+      dependencyPaths: [],
+      evidence: [],
+      unresolvedReferences: [],
+      analysisCoverage: {
+        totalDiscoveredFiles: 1,
+        indexedFiles: 1,
+        supportedFiles: 1,
+        unsupportedFiles: 0,
+        skippedFiles: 0,
+        staleFilesRefreshed: 0,
+        languages: { typescript: 1 },
+        truncated: false,
+      },
+      confidenceAndProvenance: {
+        resolutionBreakdown: {
+          statically_resolved: 0,
+          partially_resolved: 0,
+          inferred: 0,
+          unresolved: 0,
+        },
+        provenanceBreakdown: {},
+        ideEnrichmentUsed: false,
+      },
+      knownLimitations: [],
+      riskAssessment: {
+        level: 'low',
+        score: 10,
+        model: 'deterministic-v1',
+        factors: [],
+        explanation: 'Low risk',
+      },
+      executionCoverage: {
+        available: true,
+        reportPaths: ['/repo/coverage/lcov.info'],
+        totals: {
+          executableLines: 0,
+          coveredLines: 0,
+          missedLines: 0,
+          coveragePercent: null,
+        },
+        files: [
+          {
+            filePath: '/repo/src/empty.ts',
+            executableLines: 0,
+            coveredLines: 0,
+            missedLines: [],
+            coveragePercent: null,
+          },
+        ],
+        symbols: [
+          {
+            filePath: '/repo/src/missing.ts',
+            qualifiedName: 'unmeasuredFn',
+            executableLines: 0,
+            coveredLines: 0,
+            missedLines: [],
+            coveragePercent: null,
+          },
+        ],
+        diagnostics: [],
+      },
+    };
+
+    const unmeasuredMd = formatImpactReportMarkdown(baseReport);
+    expect(unmeasuredMd).toContain(
+      'No matching executable lines in LCOV report',
+    );
+    expect(unmeasuredMd).toContain('not measured');
+    expect(unmeasuredMd).not.toContain('0/0');
+    expect(unmeasuredMd).not.toContain('(0%)');
+
+    const measuredMd = formatImpactReportMarkdown({
+      ...baseReport,
+      executionCoverage: {
+        available: true,
+        reportPaths: ['/repo/coverage/lcov.info'],
+        totals: {
+          executableLines: 2,
+          coveredLines: 1,
+          missedLines: 1,
+          coveragePercent: 50,
+        },
+        files: [
+          {
+            filePath: '/repo/src/a.ts',
+            executableLines: 2,
+            coveredLines: 1,
+            missedLines: [2],
+            coveragePercent: 50,
+          },
+        ],
+        symbols: [
+          {
+            filePath: '/repo/src/a.ts',
+            qualifiedName: 'fn',
+            executableLines: 2,
+            coveredLines: 1,
+            missedLines: [2],
+            coveragePercent: 50,
+          },
+        ],
+        diagnostics: [],
+      },
+    });
+    expect(measuredMd).toContain('**Measured lines:** 1/2 (50%)');
+    expect(measuredMd).toContain('`/repo/src/a.ts`: 1/2 lines (50%)');
+    expect(measuredMd).toContain('Symbol `fn`: 1/2 lines (50%)');
   });
 });

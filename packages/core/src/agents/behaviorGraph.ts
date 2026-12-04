@@ -120,7 +120,7 @@ export class AgentBehaviorGraph {
     if (!this.entities.has(to)) {
       throw new Error('Unknown behavior graph target entity "' + to + '".');
     }
-    const id = kind + ':' + from + '->' + to;
+    const id = JSON.stringify([kind, from, to]);
     this.relations.set(id, {
       id,
       from,
@@ -128,6 +128,10 @@ export class AgentBehaviorGraph {
       kind,
       provenance: 'explicit_configuration',
     });
+  }
+
+  hasEntity(id: string): boolean {
+    return this.entities.has(id);
   }
 
   listEntities(kind?: BehaviorEntityKind): BehaviorGraphEntity[] {
@@ -194,24 +198,30 @@ export function buildAgentBehaviorGraph(
 ): AgentBehaviorGraph {
   const graph = new AgentBehaviorGraph();
   const knownTools =
-    input.knownTools === undefined ? undefined : new Set(input.knownTools);
+    input.knownTools === undefined
+      ? undefined
+      : new Set(input.knownTools.map((tool) => tool.trim()).filter(Boolean));
 
   const addToolRelation = (
     from: string,
     name: string,
     relation: 'uses_tool' | 'allows_tool' | 'denies_tool',
   ): void => {
-    const target = entityId('tool', name);
-    if (knownTools && !knownTools.has(name)) {
+    const trimmed = name.trim();
+    if (!trimmed) {
+      return;
+    }
+    const target = entityId('tool', trimmed);
+    if (knownTools && !knownTools.has(trimmed)) {
       graph.addUnresolved({
         from,
-        reference: name,
+        reference: trimmed,
         relation,
         reason: 'unknown_tool',
       });
       return;
     }
-    graph.addEntity({ id: target, kind: 'tool', name });
+    graph.addEntity({ id: target, kind: 'tool', name: trimmed });
     graph.addRelation(from, target, relation);
   };
 
@@ -254,11 +264,11 @@ export function buildAgentBehaviorGraph(
     });
     for (const agentName of skill.usedByAgents ?? []) {
       const agentId = entityId('agent', agentName);
-      if (graph.listEntities().some((entity) => entity.id === agentId)) {
+      if (graph.hasEntity(agentId)) {
         graph.addRelation(agentId, id, 'activates_skill');
       } else {
         graph.addUnresolved({
-          from: id,
+          from: agentId,
           reference: agentName,
           relation: 'activates_skill',
           reason: 'unknown_agent',
@@ -266,7 +276,7 @@ export function buildAgentBehaviorGraph(
       }
     }
     for (const name of skill.allowedTools ?? []) {
-      addToolRelation(id, name, 'uses_tool');
+      addToolRelation(id, name, 'allows_tool');
     }
   }
 
@@ -286,20 +296,20 @@ export function buildAgentBehaviorGraph(
     }
   }
 
-  for (const evaluation of input.evaluations ?? []) {
-    const id = entityId('evaluation', evaluation.name);
+  const evaluations = input.evaluations ?? [];
+  for (const evaluation of evaluations) {
     graph.addEntity({
-      id,
+      id: entityId('evaluation', evaluation.name),
       kind: 'evaluation',
       name: evaluation.name,
       sourcePath: evaluation.sourcePath,
     });
+  }
+  for (const evaluation of evaluations) {
+    const id = entityId('evaluation', evaluation.name);
     for (const coveredId of evaluation.covers) {
-      const target = graph
-        .listEntities()
-        .find((entity) => entity.id === coveredId);
-      if (target) {
-        graph.addRelation(id, target.id, 'covers');
+      if (graph.hasEntity(coveredId)) {
+        graph.addRelation(id, coveredId, 'covers');
       } else {
         graph.addUnresolved({
           from: id,

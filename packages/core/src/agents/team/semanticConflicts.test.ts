@@ -17,7 +17,9 @@ import {
 let temporaryRoots: string[] = [];
 
 async function makeRoot(): Promise<string> {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'm31a-semantic-team-'));
+  const root = await fs.realpath(
+    await fs.mkdtemp(path.join(os.tmpdir(), 'm31a-semantic-team-')),
+  );
   temporaryRoots.push(root);
   return root;
 }
@@ -49,7 +51,7 @@ describe('expandOwnedSourceFiles', () => {
     await fs.writeFile(path.join(root, 'src', 'coverage', 'ignored.ts'), '');
     await fs.writeFile(path.join(root, 'dist', 'ignored.js'), '');
 
-    const result = await expandOwnedSourceFiles(root, ['src']);
+    const result = await expandOwnedSourceFiles(root, ['src', 'dist']);
 
     expect(result.files).toEqual([
       path.join(root, 'src', 'a.ts'),
@@ -69,21 +71,28 @@ describe('expandOwnedSourceFiles', () => {
       path.join(outside, 'secret.ts'),
       path.join(root, 'linked.ts'),
     );
+    await fs.mkdir(path.join(outside, 'sub'), { recursive: true });
+    await fs.writeFile(path.join(outside, 'sub', 'leak.ts'), 'export {};');
+    await fs.symlink(outside, path.join(root, 'linked-dir'));
 
     const result = await expandOwnedSourceFiles(root, [
       '',
       'missing.ts',
+      'missing-dir/file.ts',
       'notes.txt',
       path.relative(root, path.join(outside, 'secret.ts')),
       '..odd.ts',
       'linked.ts',
+      'linked-dir/sub/leak.ts',
     ]);
 
     expect(result.files).toEqual([path.join(root, '..odd.ts')]);
     expect(result.unresolvedPaths).toEqual([
       '',
       path.relative(root, path.join(outside, 'secret.ts')),
+      'linked-dir/sub/leak.ts',
       'linked.ts',
+      'missing-dir/file.ts',
       'missing.ts',
       'notes.txt',
     ]);
@@ -372,11 +381,13 @@ describe('findSemanticOwnershipConflicts', () => {
     const inspect = vi.fn(async () => 'dependent' as const);
     const result = await findSemanticOwnershipConflicts(
       ['/workspace/src/shared/nested/file.ts'],
-      [{
-        id: 'parent-owner',
-        status: 'in_progress',
-        ownedPaths: ['/workspace/src/shared'],
-      }],
+      [
+        {
+          id: 'parent-owner',
+          status: 'in_progress',
+          ownedPaths: ['/workspace/src/shared'],
+        },
+      ],
       inspect,
     );
 
@@ -402,11 +413,13 @@ describe('findSemanticOwnershipConflicts', () => {
   it('sorts conflicts by existing path after equal task and proposed paths', async () => {
     const result = await findSemanticOwnershipConflicts(
       ['/workspace/src/new.ts'],
-      [{
-        id: 'same-task',
-        status: 'in_progress',
-        ownedPaths: ['/workspace/src/z.ts', '/workspace/src/a.ts'],
-      }],
+      [
+        {
+          id: 'same-task',
+          status: 'in_progress',
+          ownedPaths: ['/workspace/src/z.ts', '/workspace/src/a.ts'],
+        },
+      ],
       async () => 'dependent',
     );
 

@@ -22,6 +22,7 @@ describe('AgentBehaviorGraph', () => {
     graph.addEntity({ id: 'tool:read_file', kind: 'tool', name: 'Read file' });
 
     expect(graph.listEntities()).toHaveLength(1);
+    expect(graph.listEntities('tool')[0].name).toBe('read_file');
     expect(() =>
       graph.addEntity({ id: '', kind: 'tool', name: 'invalid' }),
     ).toThrow(/non-empty IDs and names/);
@@ -49,6 +50,15 @@ describe('AgentBehaviorGraph', () => {
     expect(graph.listEntities('skill')).toEqual([]);
     expect(graph.listRelations('agent:a')).toHaveLength(1);
     expect(graph.listRelations('missing')).toEqual([]);
+
+    graph.addEntity({ id: 'agent:x->y', kind: 'agent', name: 'x->y' });
+    graph.addEntity({ id: 'tool:z', kind: 'tool', name: 'z' });
+    graph.addEntity({ id: 'agent:x', kind: 'agent', name: 'x' });
+    graph.addEntity({ id: 'tool:y->z', kind: 'tool', name: 'y->z' });
+    graph.addRelation('agent:x->y', 'tool:z', 'uses_tool');
+    graph.addRelation('agent:x', 'tool:y->z', 'uses_tool');
+    expect(graph.listRelations('agent:x->y')).toHaveLength(1);
+    expect(graph.listRelations('agent:x')).toHaveLength(1);
 
     const entities = graph.listEntities();
     entities[0].name = 'mutated';
@@ -125,22 +135,30 @@ describe('buildAgentBehaviorGraph', () => {
         {
           name: 'review',
           usedByAgents: ['worker', 'missing-agent'],
-          allowedTools: ['read_file', 'unknown_skill_tool'],
+          allowedTools: ['read_file', 'unknown_skill_tool', '   '],
         },
         { name: 'empty-skill' },
       ],
       policies: [
         {
           name: 'safe-tools',
-          allowedTools: ['edit_file'],
-          deniedTools: ['delete_file'],
+          allowedTools: ['edit_file', ''],
+          deniedTools: ['delete_file', '  '],
         },
         { name: 'empty-policy' },
       ],
       evaluations: [
         {
           name: 'review-eval',
-          covers: ['tool:read_file', 'agent:missing-agent'],
+          covers: [
+            'tool:read_file',
+            'evaluation:suite-eval',
+            'agent:missing-agent',
+          ],
+        },
+        {
+          name: 'suite-eval',
+          covers: ['agent:worker'],
         },
       ],
     });
@@ -166,7 +184,7 @@ describe('buildAgentBehaviorGraph', () => {
     expect(graph.listUnresolvedReferences()).toEqual(
       expect.arrayContaining([
         {
-          from: 'skill:review',
+          from: 'agent:missing-agent',
           reference: 'missing-agent',
           relation: 'activates_skill',
           reason: 'unknown_agent',
@@ -174,7 +192,7 @@ describe('buildAgentBehaviorGraph', () => {
         {
           from: 'skill:review',
           reference: 'unknown_skill_tool',
-          relation: 'uses_tool',
+          relation: 'allows_tool',
           reason: 'unknown_tool',
         },
         {
@@ -186,8 +204,21 @@ describe('buildAgentBehaviorGraph', () => {
       ]),
     );
     expect(
+      graph
+        .listRelations('skill:review')
+        .map((relation) => [relation.kind, relation.to]),
+    ).toEqual([['allows_tool', 'tool:read_file']]);
+    expect(
       graph.getAffectedEntities('tool:read_file').map((item) => item.id),
-    ).toEqual(['agent:worker', 'evaluation:review-eval', 'skill:review']);
+    ).toEqual([
+      'agent:worker',
+      'evaluation:review-eval',
+      'evaluation:suite-eval',
+      'skill:review',
+    ]);
+    expect(
+      graph.getAffectedEntities('evaluation:suite-eval').map((item) => item.id),
+    ).toEqual(['evaluation:review-eval']);
   });
 
   it('derives tool entities when no authoritative known-tool list is provided', () => {

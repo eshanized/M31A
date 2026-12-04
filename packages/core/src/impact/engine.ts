@@ -932,7 +932,11 @@ export class ImpactAnalysisEngine {
       knownLimitations: Array.from(new Set(knownLimitations)),
       ...(ideDiagnostics !== undefined ? { ideDiagnostics } : {}),
       riskAssessment,
-      executionCoverage,
+      executionCoverage: {
+        ...executionCoverage,
+        files: executionCoverage.files.slice(0, maxResults),
+        symbols: executionCoverage.symbols.slice(0, maxResults),
+      },
     };
   }
 
