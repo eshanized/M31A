@@ -53,7 +53,13 @@ Durable team পরীক্ষামূলক ও default-এ বন্ধ। `
 }
 ```
 
-`agent_team` tool registered local agent, teammate, task, message, file ownership ও run সমন্বয় করে। Task dependency সম্পূর্ণ না হলে teammate সেটি claim করতে পারে না। প্রতিটি teammate আলাদা Git worktree-তে চলে; workspace অবশ্যই Git repository হতে হবে। Task-এর workspace-relative file ownership `ownedPaths` দিয়ে ঘোষণা করুন; overlapping active ownership প্রত্যাখ্যাত হয়।
+`agent_team` tool registered local agent, teammate, task, message, file ownership ও run সমন্বয় করে। Task dependency সম্পূর্ণ না হলে teammate সেটি claim করতে পারে না। প্রতিটি teammate আলাদা Git worktree-তে চলে; workspace অবশ্যই Git repository হতে হবে। Task-এর workspace-relative file ownership `ownedPaths` দিয়ে ঘোষণা করুন; overlapping active ownership প্রত্যাখ্যাত হয় এবং `ownedPaths` symlink বা generated directory (`node_modules`, `dist`, `build`, `coverage`, `.m31a`, `.git`) অনুসরণ না করে নিরাপদভাবে প্রসারিত হয়।
+
+কোনো task `task_add` বা `task_claim`-এর মাধ্যমে সক্রিয় হলে, M31A Impact `dependsOn`-এ থাকা task বাদ দিয়ে সক্রিয় (`in_progress` ও `blocked`) task সীমানার বিপরীতে উভয় দিকের static dependency পরীক্ষা করে। নিশ্চিত static dependency সমান্তরাল কাজ ব্লক করে; অনিশ্চিত বিশ্লেষণকে স্বাধীনতা হিসেবে ধরে নেওয়া হয় না।
+
+## Agent behavior graph primitives
+
+`@m31a/core`-এ `AgentBehaviorGraph` এবং `buildAgentBehaviorGraph` স্পষ্ট কনফিগারেশন থেকে agent, tool, MCP server, skill, policy ও evaluation-এর মধ্যে deterministic সম্পর্ক মডেল করে এবং অজানা রেফারেন্স অনুমান না করে unresolved হিসেবে সংরক্ষণ করে।
 
 ## Concurrency ও recovery
 

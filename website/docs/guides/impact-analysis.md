@@ -11,6 +11,7 @@ M31A Impact is a native static code-intelligence and dependency impact-analysis 
 - **File impact (`mode="file"`):** Computes direct (distance 1) and transitive (distance > 1) dependents, affected workspace modules, and associated tests.
 - **Git diff impact (`mode="diff"`):** Inspects working tree, staged, or commit-range `git diff` hunks, maps modified line ranges to overlapping symbols, traces reverse dependencies, and reports unmapped or unsupported changes separately.
 - **Dependency explanation (`mode="explain"`):** Finds shortest concrete dependency paths between a source and target with line-level evidence along each hop.
+- **Execution coverage (LCOV):** Discovers `coverage/lcov.info` reports at workspace and `packages/*` roots, maps executed and missed line hits onto affected files and indexed symbol ranges (bounded by `max_results`), and distinguishes unmeasured targets (`coveragePercent: null`) from measured `0%` coverage.
 - **Index status (`mode="status"`):** Reports discovered/indexed counts, language coverage, skipped files, and config fingerprint.
 
 ## Language Coverage
@@ -37,6 +38,7 @@ Every relationship carries `resolutionStatus` (`statically_resolved`, `partially
 - Static test associations (`tests` edges from test imports/calls) are distinguished from heuristic filename matches (`isHeuristic: true`, `provenance: "test-heuristic"`).
 - TypeScript parser diagnostics are retained with source locations in `unresolvedReferences` and `unsupportedSyntax`; reports disclose that extracted relationships may be incomplete for files containing syntax errors.
 - Dynamic `import(expr)`, non-literal `require(expr)`, `eval()`, `new Function()`, and dynamic Python `importlib`/`getattr` calls are disclosed in `unresolvedReferences` rather than guessed.
+- Absent LCOV reports or files with no matching executable lines are reported as unavailable/unmeasured rather than `0%` coverage; malformed `DA:` records emit diagnostics rather than synthetic hits.
 - Risk calculations use the complete discovered impact set; `max_results` limits returned entries only and does not change the score.
 - When connected to the VS Code companion extension, M31A Impact enriches reports with live LSP diagnostics (`getDiagnostics`). The companion does not currently expose definition, reference, or call-hierarchy RPCs; Impact operates fully without an IDE connection.
 

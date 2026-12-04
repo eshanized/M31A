@@ -59,7 +59,13 @@ Durable teams are experimental and disabled by default. Enable `experimental.age
 
 The team tool is `agent_team`. It coordinates registered local agent definitions, teammates, tasks, messages, file ownership, and runs. A task can depend on another task; a teammate cannot claim it until its dependencies are complete.
 
-Each teammate runs in a dedicated Git worktree, so the workspace must be a Git repository. Use task `ownedPaths` to declare workspace-relative files owned by a task. The team rejects overlapping active ownership.
+Each teammate runs in a dedicated Git worktree, so the workspace must be a Git repository. Use task `ownedPaths` to declare workspace-relative files owned by a task. The team rejects overlapping active ownership and expands source directories safely without following symlinks or entering generated directories (`node_modules`, `dist`, `build`, `coverage`, `.m31a`, `.git`).
+
+When a task becomes active via `task_add` or `task_claim`, M31A Impact checks both dependency directions against active (`in_progress` and `blocked`) task boundaries, excluding tasks listed in `dependsOn`. Confirmed static dependencies block parallel execution until an explicit task dependency is added; unresolved or unavailable Impact checks are surfaced rather than treated as proven independence.
+
+## Agent behavior graph primitives
+
+`@m31a/core` provides `AgentBehaviorGraph` and `buildAgentBehaviorGraph` to model deterministic relationships across agents, tools, MCP servers, skills, policies, and evaluations from explicit configuration. Unresolved references (such as unknown tools, agents, or evaluation targets) are preserved explicitly rather than guessed.
 
 ## Concurrency and recovery
 

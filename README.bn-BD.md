@@ -271,6 +271,10 @@ TypeScript AST analysis, JSON manifest parsing এবং Python lexical extracti
   করতে পারে।
 - **LSP diagnostics enrichment:** VS Code-তে সংযুক্ত থাকলে `IdeClient` live
   editor diagnostics (`getDiagnostics`) impact report-এ যোগ করে।
+- **Execution coverage (LCOV) ও team coordination:** ওয়ার্কস্পেসের
+  `coverage/lcov.info` লাইন হিটগুলো প্রভাবিত ফাইল ও সিম্বলে ম্যাপ করে (আনমেজার্ড
+  টার্গেটকে `0%` থেকে আলাদা রেখে), এবং সমান্তরাল `agent_team` কাজ শুরু করার আগে
+  উভয় দিকের static dependency যাচাই করে।
 
 [M31A Impact গাইডে](./website/docs/guides/impact-analysis.md) আরও জানুন।
 

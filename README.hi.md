@@ -266,6 +266,10 @@ checksum-verified local dependency graph (`SemanticDependencyGraph`) बना�
   में उपलब्ध है, ताकि edits सुझाने से पहले मॉडल बदलाव का असर देख सके।
 - **LSP diagnostics enrichment:** VS Code से जुड़े होने पर `IdeClient`, live
   editor diagnostics (`getDiagnostics`) को impact reports में जोड़ता है।
+- **Execution coverage (LCOV) और team coordination:** वर्कस्पेस की
+  `coverage/lcov.info` लाइन हिट्स को प्रभावित फ़ाइलों और symbols पर मैप करता है
+  (अनमेज़र्ड टार्गेट्स को `0%` से अलग रखते हुए), और समानांतर `agent_team` कार्य
+  शुरू करने से पहले दोनों दिशाओं की static dependencies जांचता है।
 
 [M31A Impact गाइड](./website/docs/guides/impact-analysis.md) में और जानें।
 

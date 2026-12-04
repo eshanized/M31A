@@ -372,6 +372,10 @@ extraction:
   read-only modes so the model can trace blast radius before proposing edits.
 - **LSP diagnostics enrichment:** When connected to VS Code, `IdeClient`
   enriches impact reports with live editor diagnostics (`getDiagnostics`).
+- **Execution coverage (LCOV) & team coordination:** Maps workspace
+  `coverage/lcov.info` line hits onto affected files and symbols (keeping
+  unmeasured targets distinct from `0%`), and checks static dependencies in both
+  directions before starting parallel `agent_team` tasks.
 
 Learn more in the [M31A Impact guide](./website/docs/guides/impact-analysis.md).
 
