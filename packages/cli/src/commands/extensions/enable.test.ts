@@ -93,42 +93,48 @@ describe('extensions enable command', () => {
   });
 
   describe('handleEnable', () => {
-    it.each([
-      {
-        name: 'my-extension',
-        scope: undefined,
-        expectedScope: SettingScope.User,
-        expectedLog:
-          'Extension "my-extension" successfully enabled in all scopes.',
-      },
-      {
-        name: 'my-extension',
-        scope: 'workspace',
-        expectedScope: SettingScope.Workspace,
-        expectedLog:
-          'Extension "my-extension" successfully enabled for scope "workspace".',
-      },
-    ])(
-      'should enable an extension in the $expectedScope scope when scope is $scope',
-      async ({ name, scope, expectedScope, expectedLog }) => {
-        const mockCwd = vi.spyOn(process, 'cwd').mockReturnValue('/test/dir');
-        await handleEnable({ name, scope });
+    it('should enable an extension in both user and workspace scopes when scope is omitted', async () => {
+      const mockCwd = vi.spyOn(process, 'cwd').mockReturnValue('/test/dir');
+      await handleEnable({ name: 'my-extension', scope: undefined });
 
-        expect(mockExtensionManager).toHaveBeenCalledWith(
-          expect.objectContaining({
-            workspaceDir: '/test/dir',
-          }),
-        );
-        expect(
-          mockExtensionManager.prototype.loadExtensions,
-        ).toHaveBeenCalled();
-        expect(
-          mockExtensionManager.prototype.enableExtension,
-        ).toHaveBeenCalledWith(name, expectedScope);
-        expect(emitConsoleLog).toHaveBeenCalledWith('log', expectedLog);
-        mockCwd.mockRestore();
-      },
-    );
+      expect(mockExtensionManager).toHaveBeenCalledWith(
+        expect.objectContaining({
+          workspaceDir: '/test/dir',
+        }),
+      );
+      expect(mockExtensionManager.prototype.loadExtensions).toHaveBeenCalled();
+      expect(
+        mockExtensionManager.prototype.enableExtension,
+      ).toHaveBeenCalledWith('my-extension', SettingScope.User);
+      expect(
+        mockExtensionManager.prototype.enableExtension,
+      ).toHaveBeenCalledWith('my-extension', SettingScope.Workspace);
+      expect(emitConsoleLog).toHaveBeenCalledWith(
+        'log',
+        'Extension "my-extension" successfully enabled in all scopes.',
+      );
+      mockCwd.mockRestore();
+    });
+
+    it('should enable an extension in the Workspace scope when scope is workspace', async () => {
+      const mockCwd = vi.spyOn(process, 'cwd').mockReturnValue('/test/dir');
+      await handleEnable({ name: 'my-extension', scope: 'workspace' });
+
+      expect(mockExtensionManager).toHaveBeenCalledWith(
+        expect.objectContaining({
+          workspaceDir: '/test/dir',
+        }),
+      );
+      expect(mockExtensionManager.prototype.loadExtensions).toHaveBeenCalled();
+      expect(
+        mockExtensionManager.prototype.enableExtension,
+      ).toHaveBeenCalledWith('my-extension', SettingScope.Workspace);
+      expect(emitConsoleLog).toHaveBeenCalledWith(
+        'log',
+        'Extension "my-extension" successfully enabled for scope "workspace".',
+      );
+      mockCwd.mockRestore();
+    });
 
     it('should throw FatalConfigError when extension enabling fails', async () => {
       const mockCwd = vi.spyOn(process, 'cwd').mockReturnValue('/test/dir');

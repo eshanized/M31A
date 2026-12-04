@@ -142,7 +142,18 @@ export function disableHook(
   }
 
   const newDisabled = [...currentScopeDisabled, hookName];
-  settings.setValue(scope, 'hooksConfig.disabled', newDisabled);
+  try {
+    settings.setValue(scope, 'hooksConfig.disabled', newDisabled);
+  } catch (error) {
+    return {
+      status: 'error',
+      hookName,
+      action: 'disable',
+      modifiedScopes: [],
+      alreadyInStateScopes: alreadyDisabledInOther,
+      error: `Failed to disable hook: ${getErrorMessage(error)}`,
+    };
+  }
 
   return {
     status: 'success',

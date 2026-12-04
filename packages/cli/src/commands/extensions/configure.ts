@@ -44,7 +44,7 @@ export const configureCommand: CommandModule<object, ConfigureArgs> = {
         'error',
         'Extension configuration is currently disabled. Enable it by setting "experimental.extensionConfig" to true.',
       );
-      await exitCli();
+      await exitCli(1);
       return;
     }
 
@@ -53,6 +53,7 @@ export const configureCommand: CommandModule<object, ConfigureArgs> = {
         debugLogger.error(
           'Invalid extension name. Names cannot contain path separators or "..".',
         );
+        await exitCli(1);
         return;
       }
     }

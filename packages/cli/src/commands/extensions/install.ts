@@ -24,6 +24,7 @@ import {
 } from '../../config/trustedFolders.js';
 import { promptForSetting } from '../../config/extensions/extensionSettings.js';
 import { exitCli } from '../utils.js';
+import { runExitCleanup } from '../../utils/cleanup.js';
 
 interface InstallArgs {
   source: string;
@@ -159,6 +160,7 @@ export async function handleInstall(args: InstallArgs) {
     );
   } catch (error) {
     debugLogger.error(getErrorMessage(error));
+    await runExitCleanup();
     process.exit(1);
   }
 }

@@ -5,10 +5,25 @@ import { ExtensionManager } from '../../config/extension-manager.js';
 import { requestConsentNonInteractive } from '../../config/extensions/consent.js';
 import { promptForSetting } from '../../config/extensions/extensionSettings.js';
 import { exitCli } from '../utils.js';
+import { runExitCleanup } from '../../utils/cleanup.js';
 
 interface DisableArgs {
   name: string;
   scope?: string;
+}
+
+function parseScope(scope?: string): SettingScope {
+  switch (scope?.toLowerCase()) {
+    case 'workspace':
+      return SettingScope.Workspace;
+    case 'system':
+      return SettingScope.System;
+    case 'systemdefaults':
+      return SettingScope.SystemDefaults;
+    case 'user':
+    default:
+      return SettingScope.User;
+  }
 }
 
 export async function handleDisable(args: DisableArgs) {
@@ -22,19 +37,13 @@ export async function handleDisable(args: DisableArgs) {
   await extensionManager.loadExtensions();
 
   try {
-    if (args.scope?.toLowerCase() === 'workspace') {
-      await extensionManager.disableExtension(
-        args.name,
-        SettingScope.Workspace,
-      );
-    } else {
-      await extensionManager.disableExtension(args.name, SettingScope.User);
-    }
+    await extensionManager.disableExtension(args.name, parseScope(args.scope));
     debugLogger.log(
       `Extension "${args.name}" successfully disabled for scope "${args.scope}".`,
     );
   } catch (error) {
     debugLogger.error(getErrorMessage(error));
+    await runExitCleanup();
     process.exit(1);
   }
 }

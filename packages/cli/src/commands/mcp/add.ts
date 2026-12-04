@@ -7,6 +7,7 @@ import {
 } from '../../config/settings.js';
 import { debugLogger, type MCPServerConfig } from '@m31a/core';
 import { exitCli } from '../utils.js';
+import { runExitCleanup } from '../../utils/cleanup.js';
 
 async function addMcpServer(
   name: string,
@@ -49,6 +50,7 @@ async function addMcpServer(
       debugLogger.error(
         'Error: Please use --scope user to edit settings in the home directory.',
       );
+      await runExitCleanup();
       process.exit(1);
     }
     if (
@@ -56,6 +58,7 @@ async function addMcpServer(
       settings.isTrusted === false
     ) {
       debugLogger.error(`Error: ${UNTRUSTED_WORKSPACE_SETTINGS_ERROR}`);
+      await runExitCleanup();
       process.exit(1);
     }
   }
@@ -106,8 +109,10 @@ async function addMcpServer(
         args: args?.map(String),
         env: env?.reduce(
           (acc, curr) => {
-            const [key, value] = curr.split('=');
-            if (key && value) {
+            const eqIdx = curr.indexOf('=');
+            if (eqIdx > 0) {
+              const key = curr.slice(0, eqIdx);
+              const value = curr.slice(eqIdx + 1);
               acc[key] = value;
             }
             return acc;
@@ -212,11 +217,27 @@ export const addCommand: CommandModule = {
         describe: 'A comma-separated list of tools to include',
         type: 'array',
         string: true,
+        nargs: 1,
+        coerce: (values: string[]): string[] =>
+          values.flatMap((v) =>
+            v
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean),
+          ),
       })
       .option('exclude-tools', {
         describe: 'A comma-separated list of tools to exclude',
         type: 'array',
         string: true,
+        nargs: 1,
+        coerce: (values: string[]): string[] =>
+          values.flatMap((v) =>
+            v
+              .split(',')
+              .map((s) => s.trim())
+              .filter(Boolean),
+          ),
       })
       .middleware((argv) => {
         // Handle -- separator args as server args if present

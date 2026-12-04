@@ -23,16 +23,21 @@ async function handleEnable(args: Args): Promise<void> {
   const manager = McpServerEnablementManager.getInstance();
   const name = normalizeServerId(args.name);
 
-  // Check settings blocks
+  // Check settings blocks (include user-level/project-level configured servers even in untrusted folders)
   const settings = loadSettings();
+  const effectiveSettings = !settings.isTrusted
+    ? settings.getMergedSettingsAsIfTrusted()
+    : settings.merged;
 
   // Get all servers including extensions
-  const servers = await getMcpServersFromConfig();
+  const { mcpServers: servers } =
+    await getMcpServersFromConfig(effectiveSettings);
   const normalizedServerNames = Object.keys(servers).map(normalizeServerId);
   if (!normalizedServerNames.includes(name)) {
-    debugLogger.log(
-      `${RED}Error:${RESET} Server '${args.name}' not found. Use 'm31a mcp' to see available servers.`,
+    debugLogger.error(
+      `${RED}Error:${RESET} Server '${args.name}' not found. Use 'm31a mcp list' to see available servers.`,
     );
+    process.exitCode = 1;
     return;
   }
 
@@ -46,7 +51,8 @@ async function handleEnable(args: Args): Promise<void> {
     !result.allowed &&
     (result.blockType === 'allowlist' || result.blockType === 'excludelist')
   ) {
-    debugLogger.log(`${RED}Error:${RESET} ${result.reason}`);
+    debugLogger.error(`${RED}Error:${RESET} ${result.reason}`);
+    process.exitCode = 1;
     return;
   }
 
@@ -69,13 +75,20 @@ async function handleDisable(args: Args): Promise<void> {
   const manager = McpServerEnablementManager.getInstance();
   const name = normalizeServerId(args.name);
 
+  const settings = loadSettings();
+  const effectiveSettings = !settings.isTrusted
+    ? settings.getMergedSettingsAsIfTrusted()
+    : settings.merged;
+
   // Get all servers including extensions
-  const servers = await getMcpServersFromConfig();
+  const { mcpServers: servers } =
+    await getMcpServersFromConfig(effectiveSettings);
   const normalizedServerNames = Object.keys(servers).map(normalizeServerId);
   if (!normalizedServerNames.includes(name)) {
-    debugLogger.log(
-      `${RED}Error:${RESET} Server '${args.name}' not found. Use 'm31a mcp' to see available servers.`,
+    debugLogger.error(
+      `${RED}Error:${RESET} Server '${args.name}' not found. Use 'm31a mcp list' to see available servers.`,
     );
+    process.exitCode = 1;
     return;
   }
 

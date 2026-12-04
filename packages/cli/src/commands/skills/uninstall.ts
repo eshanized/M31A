@@ -26,6 +26,7 @@ export async function handleUninstall(args: UninstallArgs) {
       debugLogger.error(
         `Skill "${name}" is not installed in the ${scope} scope.`,
       );
+      process.exitCode = 1;
     }
   } catch (error) {
     debugLogger.error(getErrorMessage(error));

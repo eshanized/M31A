@@ -35,7 +35,7 @@ const TOOL_NAME_MAPPING: Record<string, string> = {
   Read: 'read_file',
   Write: 'write_file',
   Glob: 'glob',
-  Grep: 'grep',
+  Grep: 'grep_search',
   LS: 'ls',
 };
 
@@ -218,10 +218,12 @@ export async function handleMigrateFromClaude() {
     debugLogger.error(
       'No Claude Code settings found in .claude directory. Expected settings.json or settings.local.json',
     );
+    process.exitCode = 1;
     return;
   }
 
   if (!claudeSettings) {
+    process.exitCode = 1;
     return;
   }
 
@@ -242,12 +244,23 @@ export async function handleMigrateFromClaude() {
   // Load current M31A settings
   const settings = loadSettings(workingDir);
 
-  // Merge migrated hooks with existing hooks
-  const existingHooks = (settings.merged?.hooks || {}) as Record<
-    string,
-    unknown
-  >;
-  const mergedHooks = { ...existingHooks, ...migratedHooks };
+  // Merge migrated hooks with existing workspace-scoped hooks only (avoid leaking user/default hooks)
+  const rawExistingHooks =
+    typeof settings.forScope === 'function'
+      ? settings.forScope(SettingScope.Workspace).settings.hooks
+      : settings.workspace?.settings?.hooks;
+  const existingHooks = (rawExistingHooks || {}) as Record<string, unknown>;
+  const mergedHooks: Record<string, unknown> = { ...existingHooks };
+  for (const [eventName, migratedList] of Object.entries(migratedHooks)) {
+    const existingList = existingHooks[eventName];
+    if (Array.isArray(existingList) && Array.isArray(migratedList)) {
+      const existingItems = existingList as unknown[];
+      const migratedItems = migratedList as unknown[];
+      mergedHooks[eventName] = [...existingItems, ...migratedItems];
+    } else {
+      mergedHooks[eventName] = migratedList;
+    }
+  }
 
   // Update settings (setValue automatically saves)
   try {
@@ -259,6 +272,7 @@ export async function handleMigrateFromClaude() {
     );
   } catch (error) {
     debugLogger.error(`Error saving migrated hooks: ${getErrorMessage(error)}`);
+    process.exitCode = 1;
   }
 }
 

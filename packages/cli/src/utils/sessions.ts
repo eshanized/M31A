@@ -54,6 +54,7 @@ export async function deleteSession(
 
   if (sessions.length === 0) {
     writeToStderr('No sessions found for this project.');
+    process.exitCode = 1;
     return;
   }
 
@@ -77,6 +78,7 @@ export async function deleteSession(
       writeToStderr(
         `Invalid session identifier "${sessionIndex}". Use --list-sessions to see available sessions.`,
       );
+      process.exitCode = 1;
       return;
     }
     sessionToDelete = sortedSessions[index - 1];
@@ -85,6 +87,7 @@ export async function deleteSession(
   // Prevent deleting the current session
   if (sessionToDelete.isCurrentSession) {
     writeToStderr('Cannot delete the current active session.');
+    process.exitCode = 1;
     return;
   }
 
@@ -99,5 +102,6 @@ export async function deleteSession(
     writeToStderr(
       `Failed to delete session: ${error instanceof Error ? error.message : 'Unknown error'}`,
     );
+    process.exitCode = 1;
   }
 }

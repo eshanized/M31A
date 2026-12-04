@@ -165,6 +165,25 @@ describe('mcp add command', () => {
     );
   });
 
+  it('should preserve = in env values and split comma-separated --include-tools', async () => {
+    await parser.parseAsync(
+      'add -e KEY=a=b=c --include-tools alpha,beta my-server echo hi',
+    );
+
+    expect(mockSetValue).toHaveBeenCalledWith(
+      SettingScope.Workspace,
+      'mcpServers',
+      {
+        'my-server': {
+          command: 'echo',
+          args: ['hi'],
+          env: { KEY: 'a=b=c' },
+          includeTools: ['alpha', 'beta'],
+        },
+      },
+    );
+  });
+
   it('should handle MCP server args with -- separator', async () => {
     await parser.parseAsync(
       'add my-server npx -- -y http://example.com/some-package',

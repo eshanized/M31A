@@ -12,21 +12,48 @@ interface EnableArgs {
   scope?: string;
 }
 
+function parseScope(scope: string): SettingScope {
+  switch (scope.toLowerCase()) {
+    case 'workspace':
+      return SettingScope.Workspace;
+    case 'system':
+      return SettingScope.System;
+    case 'systemdefaults':
+      return SettingScope.SystemDefaults;
+    case 'user':
+    default:
+      return SettingScope.User;
+  }
+}
+
 export async function handleEnable(args: EnableArgs) {
   const workingDir = process.cwd();
+  const loadedSettings = loadSettings(workingDir);
   const extensionManager = new ExtensionManager({
     workspaceDir: workingDir,
     requestConsent: requestConsentNonInteractive,
     requestSetting: promptForSetting,
-    settings: loadSettings(workingDir).merged,
+    settings: loadedSettings.merged,
   });
   await extensionManager.loadExtensions();
 
   try {
-    if (args.scope?.toLowerCase() === 'workspace') {
-      await extensionManager.enableExtension(args.name, SettingScope.Workspace);
+    if (args.scope) {
+      await extensionManager.enableExtension(args.name, parseScope(args.scope));
     } else {
       await extensionManager.enableExtension(args.name, SettingScope.User);
+      const workspaceReadOnly =
+        loadedSettings.workspace?.readOnly ??
+        (loadedSettings.workspace
+          ? loadedSettings.workspace.path === '' ||
+            loadedSettings.workspace.path === loadedSettings.user?.path
+          : false);
+      if (!workspaceReadOnly) {
+        await extensionManager.enableExtension(
+          args.name,
+          SettingScope.Workspace,
+        );
+      }
     }
 
     // Auto-enable any disabled MCP servers for this extension

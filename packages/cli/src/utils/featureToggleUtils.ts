@@ -1,3 +1,4 @@
+import { getErrorMessage } from '@m31a/core';
 import {
   SettingScope,
   isLoadableSettingScope,
@@ -103,11 +104,22 @@ export function enableFeature(
   }
 
   const modifiedScopes: ModifiedScope[] = [];
-  for (const { scope, path } of foundInDisabledScopes) {
-    if (isLoadableSettingScope(scope)) {
-      strategy.enable(settings, scope, featureName);
-      modifiedScopes.push({ scope, path });
+  try {
+    for (const { scope, path } of foundInDisabledScopes) {
+      if (isLoadableSettingScope(scope)) {
+        strategy.enable(settings, scope, featureName);
+        modifiedScopes.push({ scope, path });
+      }
     }
+  } catch (error) {
+    return {
+      status: 'error',
+      featureName,
+      action: 'enable',
+      modifiedScopes,
+      alreadyInStateScopes: alreadyEnabledScopes,
+      error: getErrorMessage(error),
+    };
   }
 
   return {
@@ -167,7 +179,18 @@ export function disableFeature(
     }
   }
 
-  strategy.disable(settings, scope, featureName);
+  try {
+    strategy.disable(settings, scope, featureName);
+  } catch (error) {
+    return {
+      status: 'error',
+      featureName,
+      action: 'disable',
+      modifiedScopes: [],
+      alreadyInStateScopes: alreadyDisabledInOther,
+      error: getErrorMessage(error),
+    };
+  }
 
   return {
     status: 'success',

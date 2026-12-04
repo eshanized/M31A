@@ -5,6 +5,7 @@ import { requestConsentNonInteractive } from '../../config/extensions/consent.js
 import { loadSettings } from '../../config/settings.js';
 import { promptForSetting } from '../../config/extensions/extensionSettings.js';
 import { exitCli } from '../utils.js';
+import { runExitCleanup } from '../../utils/cleanup.js';
 
 export async function handleList(options?: { outputFormat?: 'text' | 'json' }) {
   try {
@@ -38,6 +39,7 @@ export async function handleList(options?: { outputFormat?: 'text' | 'json' }) {
     }
   } catch (error) {
     debugLogger.error(getErrorMessage(error));
+    await runExitCleanup();
     process.exit(1);
   }
 }

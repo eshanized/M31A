@@ -65,6 +65,7 @@ export async function getExtensionAndManager(
 
   if (!extension) {
     logger.error(`Extension "${name}" is not installed.`);
+    process.exitCode = 1;
     return { extension: null };
   }
 

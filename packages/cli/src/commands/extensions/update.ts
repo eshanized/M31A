@@ -44,6 +44,7 @@ export async function handleUpdate(args: UpdateArgs) {
             'error',
             `Extension "${args.name}" not found.\n\nNo extensions installed.`,
           );
+          process.exitCode = 1;
           return;
         }
 
@@ -54,6 +55,7 @@ export async function handleUpdate(args: UpdateArgs) {
           'error',
           `Extension "${args.name}" not found.\n\nInstalled extensions:\n${installedExtensions}\n\nRun "m31a extensions list" for details.`,
         );
+        process.exitCode = 1;
         return;
       }
       if (!extension.installMetadata) {
@@ -89,6 +91,7 @@ export async function handleUpdate(args: UpdateArgs) {
       }
     } catch (error) {
       debugLogger.error(getErrorMessage(error));
+      process.exitCode = 1;
     }
   }
   if (args.all) {
@@ -121,6 +124,7 @@ export async function handleUpdate(args: UpdateArgs) {
       debugLogger.log(updateInfos.map((info) => updateOutput(info)).join('\n'));
     } catch (error) {
       debugLogger.error(getErrorMessage(error));
+      process.exitCode = 1;
     }
   }
 }

@@ -7,6 +7,7 @@ import {
 } from '../../config/settings.js';
 import { debugLogger } from '@m31a/core';
 import { exitCli } from '../utils.js';
+import { runExitCleanup } from '../../utils/cleanup.js';
 
 async function removeMcpServer(
   name: string,
@@ -27,6 +28,7 @@ async function removeMcpServer(
       debugLogger.error(
         'Error: Please use --scope user to edit settings in the home directory.',
       );
+      await runExitCleanup();
       process.exit(1);
     }
     if (
@@ -34,6 +36,7 @@ async function removeMcpServer(
       settings.isTrusted === false
     ) {
       debugLogger.error(`Error: ${UNTRUSTED_WORKSPACE_SETTINGS_ERROR}`);
+      await runExitCleanup();
       process.exit(1);
     }
   }

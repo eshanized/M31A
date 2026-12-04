@@ -17,6 +17,7 @@ import { ExtensionManager } from '../../config/extension-manager.js';
 import { loadSettings } from '../../config/settings.js';
 import { promptForSetting } from '../../config/extensions/extensionSettings.js';
 import { exitCli } from '../utils.js';
+import { runExitCleanup } from '../../utils/cleanup.js';
 
 interface InstallArgs {
   path: string;
@@ -67,6 +68,7 @@ export async function handleLink(args: InstallArgs) {
     );
   } catch (error) {
     debugLogger.error(getErrorMessage(error));
+    await runExitCleanup();
     process.exit(1);
   }
 }

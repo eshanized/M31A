@@ -232,7 +232,12 @@ export async function parseArguments(
       if (typeof firstArg === 'string' && subcommands.includes(firstArg)) {
         argv['isCommand'] = true;
       }
-      if (argv['list-models']) {
+      if (
+        argv['list-models'] ||
+        argv['list-extensions'] ||
+        argv['list-sessions'] ||
+        argv['delete-session']
+      ) {
         argv['isCommand'] = true;
       }
     }, true)
@@ -1014,12 +1019,12 @@ export async function loadCliConfig(
   const sandboxConfig = await loadSandboxConfig(settings, argv);
   if (sandboxConfig) {
     const existingPaths = sandboxConfig.allowedPaths || [];
-    if (settings.tools.sandboxAllowedPaths?.length) {
+    if (settings.tools?.sandboxAllowedPaths?.length) {
       sandboxConfig.allowedPaths = [
         ...new Set([...existingPaths, ...settings.tools.sandboxAllowedPaths]),
       ];
     }
-    if (settings.tools.sandboxNetworkAccess !== undefined) {
+    if (settings.tools?.sandboxNetworkAccess !== undefined) {
       sandboxConfig.networkAccess =
         sandboxConfig.networkAccess || settings.tools.sandboxNetworkAccess;
     }

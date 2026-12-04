@@ -582,7 +582,9 @@ export async function main() {
       coreEvents.emitConsoleLog(msg.type, msg.content);
     },
   });
-  consolePatcher.patch();
+  if (!argv.isCommand) {
+    consolePatcher.patch();
+  }
 
   dns.setDefaultResultOrder(
     validateDnsResolutionOrder(settings.merged.advanced.dnsResolutionOrder),
@@ -816,7 +818,11 @@ export async function main() {
     if (sessionToDelete) {
       await deleteSession(config, sessionToDelete);
       await runExitCleanup();
-      process.exit(ExitCodes.SUCCESS);
+      process.exit(
+        typeof process.exitCode === 'number'
+          ? process.exitCode
+          : ExitCodes.SUCCESS,
+      );
     }
 
     const wasRaw = process.stdin.isRaw;

@@ -1,6 +1,8 @@
 import { runExitCleanup } from '../utils/cleanup.js';
 
-export async function exitCli(exitCode = 0) {
+export async function exitCli(
+  exitCode = typeof process.exitCode === 'number' ? process.exitCode : 0,
+) {
   await runExitCleanup();
   process.exit(exitCode);
 }

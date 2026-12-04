@@ -253,7 +253,7 @@ describe('migrate command', () => {
 
     const migratedHooks = mockSetValue.mock.calls[0][2];
     expect(migratedHooks.BeforeTool[0].matcher).toBe(
-      'replace|run_shell_command|read_file|write_file|glob|grep',
+      'replace|run_shell_command|read_file|write_file|glob|grep_search',
     );
   });
 
@@ -486,7 +486,18 @@ describe('migrate command', () => {
         },
       },
       setValue: mockSetValue,
-      workspace: { path: '/test/project/.m31a' },
+      workspace: {
+        path: '/test/project/.m31a',
+        settings: {
+          hooks: {
+            AfterTool: [
+              {
+                hooks: [{ type: 'command', command: 'echo "existing"' }],
+              },
+            ],
+          },
+        },
+      },
     });
 
     mockedFs.existsSync.mockReturnValue(true);

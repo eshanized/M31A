@@ -12,6 +12,7 @@ import { requestConsentNonInteractive } from '../../config/extensions/consent.js
 import { promptForSetting } from '../../config/extensions/extensionSettings.js';
 import { loadSettings } from '../../config/settings.js';
 import { exitCli } from '../utils.js';
+import { runExitCleanup } from '../../utils/cleanup.js';
 
 interface ValidateArgs {
   path: string;
@@ -23,6 +24,7 @@ export async function handleValidate(args: ValidateArgs) {
     debugLogger.log(`Extension ${args.path} has been successfully validated.`);
   } catch (error) {
     debugLogger.error(getErrorMessage(error));
+    await runExitCleanup();
     process.exit(1);
   }
 }

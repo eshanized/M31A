@@ -20,6 +20,11 @@ export async function handleEnable(args: EnableArgs) {
     result,
     (label, path) => `${chalk.bold(label)} (${chalk.dim(path)})`,
   );
+  if (result.status === 'error') {
+    debugLogger.error(feedback);
+    process.exitCode = 1;
+    return;
+  }
   debugLogger.log(feedback);
 }
 

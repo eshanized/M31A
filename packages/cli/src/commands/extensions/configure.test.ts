@@ -76,8 +76,10 @@ vi.mock('../../config/settings.js', () => ({
 
 describe('extensions configure command', () => {
   let tempWorkspaceDir: string;
+  let originalExitCode: string | number | undefined;
 
   beforeEach(() => {
+    originalExitCode = process.exitCode;
     vi.spyOn(debugLogger, 'log');
     vi.spyOn(debugLogger, 'error');
     vi.clearAllMocks();
@@ -95,6 +97,10 @@ describe('extensions configure command', () => {
   });
 
   afterEach(async () => {
+    process.exitCode =
+      typeof originalExitCode === 'string'
+        ? Number(originalExitCode)
+        : originalExitCode;
     await cleanupTmpDir(tempWorkspaceDir);
     vi.restoreAllMocks();
   });

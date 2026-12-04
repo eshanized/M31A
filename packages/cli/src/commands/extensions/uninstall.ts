@@ -5,6 +5,7 @@ import { ExtensionManager } from '../../config/extension-manager.js';
 import { loadSettings } from '../../config/settings.js';
 import { promptForSetting } from '../../config/extensions/extensionSettings.js';
 import { exitCli } from '../utils.js';
+import { runExitCleanup } from '../../utils/cleanup.js';
 
 interface UninstallArgs {
   names?: string[]; // can be extension names or source URLs.
@@ -52,10 +53,12 @@ export async function handleUninstall(args: UninstallArgs) {
       for (const { name, error } of errors) {
         debugLogger.error(`Failed to uninstall "${name}": ${error}`);
       }
+      await runExitCleanup();
       process.exit(1);
     }
   } catch (error) {
     debugLogger.error(getErrorMessage(error));
+    await runExitCleanup();
     process.exit(1);
   }
 }
