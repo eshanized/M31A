@@ -781,11 +781,16 @@ export class ChatRecordingService {
               lastUpdated: this.cachedConversation.lastUpdated,
               kind: this.cachedConversation.kind,
               directories: this.cachedConversation.directories,
+              activeSkills: this.cachedConversation.activeSkills,
               summary: this.cachedConversation.summary,
+              history: this.cachedConversation.history,
             };
             this.appendRecord(initialMetadata);
             for (const msg of this.cachedConversation.messages) {
               this.appendRecord(msg);
+            }
+            for (const event of this.cachedConversation.historyEvents ?? []) {
+              this.appendRecord({ $historyEvent: event });
             }
             if (this.cachedConversation.memoryScratchpad) {
               this.appendRecord({
