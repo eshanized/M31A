@@ -79,16 +79,24 @@ describe('SessionSearchIndex (node:sqlite FTS5)', () => {
         });
 
         expect(
-          index.search('needle', { projectRoot: '/repo/a' }).map((hit) => hit.snippet),
+          index
+            .search('needle', { projectRoot: '/repo/a' })
+            .map((hit) => hit.snippet),
         ).toEqual([expect.stringContaining('alpha')]);
         expect(
-          index.search('needle', { projectRoot: '/repo/b' }).map((hit) => hit.snippet),
+          index
+            .search('needle', { projectRoot: '/repo/b' })
+            .map((hit) => hit.snippet),
         ).toEqual([expect.stringContaining('beta')]);
         expect(index.search('needle')).toHaveLength(2);
 
         index.removeSession('shared-custom-session', '/repo/a');
-        expect(index.search('needle', { projectRoot: '/repo/a' })).toHaveLength(0);
-        expect(index.search('needle', { projectRoot: '/repo/b' })).toHaveLength(1);
+        expect(index.search('needle', { projectRoot: '/repo/a' })).toHaveLength(
+          0,
+        );
+        expect(index.search('needle', { projectRoot: '/repo/b' })).toHaveLength(
+          1,
+        );
       } finally {
         index.close();
       }

@@ -45,9 +45,7 @@ export interface HistoryBranchMetadata {
   forkedFromMessageId?: string;
 }
 
-export type HistoryEventType =
-  | 'branch.created'
-  | 'session.metadata.updated';
+export type HistoryEventType = 'branch.created' | 'session.metadata.updated';
 
 /**
  * Typed, append-only History V2 event. Events supplement the transcript records

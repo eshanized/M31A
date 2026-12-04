@@ -99,7 +99,9 @@ describe('chatCommand', () => {
     );
     expect(chatCommand.autoExecute).toBe(true);
     expect(chatCommand.subCommands).toHaveLength(7);
-    expect(chatCommand.subCommands?.some((command) => command.name === 'tag')).toBe(true);
+    expect(
+      chatCommand.subCommands?.some((command) => command.name === 'tag'),
+    ).toBe(true);
   });
 
   describe('list subcommand', () => {

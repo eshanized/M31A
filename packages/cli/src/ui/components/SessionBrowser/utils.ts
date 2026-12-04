@@ -13,7 +13,8 @@ import {
  */
 export function parseFtsSnippet(snippet: string): TextMatch[] {
   const matchStart = snippet.indexOf('[');
-  const matchEnd = matchStart === -1 ? -1 : snippet.indexOf(']', matchStart + 1);
+  const matchEnd =
+    matchStart === -1 ? -1 : snippet.indexOf(']', matchStart + 1);
   if (matchStart === -1 || matchEnd === -1) {
     return [{ before: '', match: snippet, after: '', role: 'assistant' }];
   }

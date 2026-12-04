@@ -85,14 +85,11 @@ function isHistoryEvent(value: unknown): value is HistoryEvent {
     return false;
   }
   return (
-    value.type === 'branch.created' ||
-    value.type === 'session.metadata.updated'
+    value.type === 'branch.created' || value.type === 'session.metadata.updated'
   );
 }
 
-function isHistoryEventRecord(
-  record: unknown,
-): record is HistoryEventRecord {
+function isHistoryEventRecord(record: unknown): record is HistoryEventRecord {
   return (
     isObjectProperty(record, '$historyEvent') &&
     isHistoryEvent(record.$historyEvent)
@@ -628,10 +625,7 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
       directories: metadata.directories,
       kind: metadata.kind,
       history: metadata.history,
-      historyEvents: [
-        ...(metadata.historyEvents ?? []),
-        ...historyEvents,
-      ],
+      historyEvents: [...(metadata.historyEvents ?? []), ...historyEvents],
       messages: options?.metadataOnly ? [] : loadedMessages,
       messageCount: options?.metadataOnly
         ? loadedMessages.length || messageIds.length
@@ -1034,7 +1028,8 @@ export class ChatRecordingService {
       this.conversationFile = this.conversationFile + 'l';
     }
 
-    const { messages, memoryScratchpad, historyEvents, ...metadata } = conversation;
+    const { messages, memoryScratchpad, historyEvents, ...metadata } =
+      conversation;
     const lines: string[] = [JSON.stringify(metadata)];
     for (const msg of messages) {
       lines.push(JSON.stringify(msg));
@@ -1518,7 +1513,9 @@ export class ChatRecordingService {
       (message) => message.id === messageId,
     );
     if (forkIndex === -1) {
-      throw new Error('The selected message is no longer present in this conversation.');
+      throw new Error(
+        'The selected message is no longer present in this conversation.',
+      );
     }
 
     const now = new Date().toISOString();
@@ -1562,7 +1559,9 @@ export class ChatRecordingService {
       lastUpdated: now,
       messages: source.messages.slice(0, forkIndex),
       ...(source.directories ? { directories: [...source.directories] } : {}),
-      ...(source.activeSkills ? { activeSkills: [...source.activeSkills] } : {}),
+      ...(source.activeSkills
+        ? { activeSkills: [...source.activeSkills] }
+        : {}),
       kind: 'main',
       history,
       historyEvents: [branchEvent],
@@ -1583,13 +1582,14 @@ export class ChatRecordingService {
 
     const filePath = path.join(chatsDir, fileName);
     const { messages, historyEvents, ...metadata } = conversation;
-    const contents = [
-      JSON.stringify(metadata),
-      ...messages.map((message) => JSON.stringify(message)),
-      ...(historyEvents ?? []).map((event) =>
-        JSON.stringify({ $historyEvent: event }),
-      ),
-    ].join('\n') + '\n';
+    const contents =
+      [
+        JSON.stringify(metadata),
+        ...messages.map((message) => JSON.stringify(message)),
+        ...(historyEvents ?? []).map((event) =>
+          JSON.stringify({ $historyEvent: event }),
+        ),
+      ].join('\n') + '\n';
     const tempPath = `${filePath}.tmp-${process.pid}`;
 
     try {

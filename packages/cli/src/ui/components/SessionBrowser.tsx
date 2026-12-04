@@ -342,7 +342,9 @@ const SessionItem = ({
         <Text
           color={isDisabled ? theme.ui.comment : textColor(theme.ui.comment)}
         >
-          {pinMarker}{branchMarker}{truncatedMessage}
+          {pinMarker}
+          {branchMarker}
+          {truncatedMessage}
           {tagLabel && (
             <Text color={textColor(theme.text.accent)}> {tagLabel}</Text>
           )}
@@ -424,7 +426,9 @@ export const useSessionBrowserState = (
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [loadRetryCount, setLoadRetryCount] = useState(0);
   const [showArchived, setShowArchived] = useState(false);
-  const [previewSession, setPreviewSession] = useState<SessionInfo | null>(null);
+  const [previewSession, setPreviewSession] = useState<SessionInfo | null>(
+    null,
+  );
   const [previewText, setPreviewText] = useState('');
   const [previewLoading, setPreviewLoading] = useState(false);
 
@@ -434,7 +438,8 @@ export const useSessionBrowserState = (
     );
     const filtered = filterSessions(archiveFiltered, searchQuery);
     return sortSessions(filtered, sortOrder, sortReverse).sort(
-      (a, b) => Number(Boolean(b.history?.pinned)) - Number(Boolean(a.history?.pinned)),
+      (a, b) =>
+        Number(Boolean(b.history?.pinned)) - Number(Boolean(a.history?.pinned)),
     );
   }, [sessions, searchQuery, sortOrder, sortReverse, showArchived]);
 
@@ -576,12 +581,14 @@ const useLoadSessions = (config: Config, state: SessionBrowserState) => {
               const session = sessionsById.get(hit.sessionId);
               if (!session) return [];
               const matchSnippets = parseFtsSnippet(hit.snippet);
-              return [{
-                ...session,
-                fullContent: hit.snippet,
-                matchSnippets,
-                matchCount: matchSnippets.length,
-              }];
+              return [
+                {
+                  ...session,
+                  fullContent: hit.snippet,
+                  matchSnippets,
+                  matchCount: matchSnippets.length,
+                },
+              ];
             });
             setSessions(matches);
           }
@@ -604,7 +611,9 @@ const useLoadSessions = (config: Config, state: SessionBrowserState) => {
       } catch (err) {
         if (!cancelled) {
           const message =
-            err instanceof Error ? err.message : 'Failed to load session history';
+            err instanceof Error
+              ? err.message
+              : 'Failed to load session history';
           if (searching) {
             setSearchError(message);
             setHasLoadedFullContent(true);
@@ -701,7 +710,9 @@ export const useSessionBrowserInput = (
   onPreviewSession: (session: SessionInfo) => void,
   onUpdateMetadata: (
     session: SessionInfo,
-    updates: Partial<Pick<HistorySessionMetadata, 'pinned' | 'archived' | 'tags'>>,
+    updates: Partial<
+      Pick<HistorySessionMetadata, 'pinned' | 'archived' | 'tags'>
+    >,
   ) => Promise<void>,
 ) => {
   useKeypress(
@@ -1012,20 +1023,27 @@ export function SessionBrowserView({
             <Text color={theme.text.secondary}>
               Branch {state.previewSession.history.branch.name}
               {state.previewSession.history.branch.parentBranchId
-                ? ` · forked from ${state.sessions.find(
-                    (session) =>
-                      session.id ===
-                      state.previewSession?.history?.branch?.parentBranchId,
-                  )?.displayName ?? state.previewSession.history.branch.parentBranchId}`
+                ? ` · forked from ${
+                    state.sessions.find(
+                      (session) =>
+                        session.id ===
+                        state.previewSession?.history?.branch?.parentBranchId,
+                    )?.displayName ??
+                    state.previewSession.history.branch.parentBranchId
+                  }`
                 : ''}
             </Text>
           )}
           {state.previewLoading ? (
-            <Text color={theme.text.secondary}>Loading transcript preview…</Text>
+            <Text color={theme.text.secondary}>
+              Loading transcript preview…
+            </Text>
           ) : (
             <Text>{state.previewText || '(No visible messages)'}</Text>
           )}
-          <Text color={theme.text.secondary}>Press i to close preview · Enter to resume</Text>
+          <Text color={theme.text.secondary}>
+            Press i to close preview · Enter to resume
+          </Text>
         </Box>
       )}
     </Box>
@@ -1046,7 +1064,9 @@ export function SessionBrowser({
   const updateMetadata = useCallback(
     async (
       session: SessionInfo,
-      updates: Partial<Pick<HistorySessionMetadata, 'pinned' | 'archived' | 'tags'>>,
+      updates: Partial<
+        Pick<HistorySessionMetadata, 'pinned' | 'archived' | 'tags'>
+      >,
     ) => {
       const updated = await updateStoredSessionHistoryMetadata(
         config,

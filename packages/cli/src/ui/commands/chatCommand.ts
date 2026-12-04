@@ -419,7 +419,8 @@ const tagCommand: SlashCommand = {
       return {
         type: 'message',
         messageType: 'error',
-        content: 'Usage: /chat tag <session-id-or-number> <tag> (prefix the tag with - to remove it).',
+        content:
+          'Usage: /chat tag <session-id-or-number> <tag> (prefix the tag with - to remove it).',
       };
     }
 
@@ -496,7 +497,8 @@ import { parseSlashCommand } from '../../utils/commands.js';
 
 export const chatCommand: SlashCommand = {
   name: 'chat',
-  description: 'Browse auto-saved conversations, branches, tags, and checkpoints',
+  description:
+    'Browse auto-saved conversations, branches, tags, and checkpoints',
   kind: CommandKind.BUILT_IN,
   autoExecute: true,
   action: async (context, args) => {

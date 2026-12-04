@@ -2577,10 +2577,9 @@ describe('ChatRecordingService', () => {
 
       expect(branch).not.toBeNull();
       expect(branch?.filePath).not.toBe(sourceFile);
-      expect(branch?.conversation.messages.map((message) => message.id)).toEqual([
-        firstUserId,
-        assistantId,
-      ]);
+      expect(
+        branch?.conversation.messages.map((message) => message.id),
+      ).toEqual([firstUserId, assistantId]);
       expect(branch?.conversation.history?.branch).toEqual(
         expect.objectContaining({
           version: 2,
@@ -2629,5 +2628,4 @@ describe('ChatRecordingService', () => {
       );
     });
   });
-
 });

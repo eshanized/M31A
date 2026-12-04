@@ -163,7 +163,9 @@ describe('rewindCommand', () => {
       expect(mockForkAtAsync).toHaveBeenCalledWith('msg-id-123');
       expect(mockResumeChat).toHaveBeenCalledWith(
         expect.any(Array),
-        expect.objectContaining({ filePath: '/mock/chats/branch-session.jsonl' }),
+        expect.objectContaining({
+          filePath: '/mock/chats/branch-session.jsonl',
+        }),
       );
       expect(mockClearCurrentSequenceModel).toHaveBeenCalled();
       expect(mockResetAvailability).toHaveBeenCalled();

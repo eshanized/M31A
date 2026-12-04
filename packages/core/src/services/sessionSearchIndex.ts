@@ -312,9 +312,7 @@ export class SessionSearchIndex {
     // Existing databases used session_id as the sole primary key. The same
     // caller-supplied session ID is valid in different projects, so migrate
     // the metadata table to a composite project-scoped key in-place.
-    const tableInfo = this.db
-      .prepare('PRAGMA table_info(sessions_meta)')
-      .all();
+    const tableInfo = this.db.prepare('PRAGMA table_info(sessions_meta)').all();
     const primaryKeyColumns = tableInfo
       .flatMap((row) => {
         if (
@@ -374,10 +372,7 @@ export class SessionSearchIndex {
     return new SessionSearchIndex(dbPath);
   }
 
-  getIndexedMtime(
-    sessionId: string,
-    projectRoot?: string,
-  ): number | undefined {
+  getIndexedMtime(sessionId: string, projectRoot?: string): number | undefined {
     const row = projectRoot
       ? this.db
           .prepare(

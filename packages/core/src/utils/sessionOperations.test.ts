@@ -198,9 +198,9 @@ describe('sessionOperations', () => {
         storage: { getProjectTempDir: () => tempDir },
       } as unknown as import('../config/config.js').Config;
 
-      await expect(
-        deleteStoredSession(config, rootSessionId),
-      ).rejects.toThrow('Delete dependent branches first');
+      await expect(deleteStoredSession(config, rootSessionId)).rejects.toThrow(
+        'Delete dependent branches first',
+      );
       await expect(fs.stat(rootFile)).resolves.toBeTruthy();
       await expect(fs.stat(branchFile)).resolves.toBeTruthy();
     });
@@ -313,5 +313,4 @@ describe('sessionOperations', () => {
       ).resolves.toBe(false);
     });
   });
-
 });
