@@ -291,7 +291,142 @@ describe('ImpactAnalysisTool', () => {
       },
     });
     expect(measuredMd).toContain('**Measured lines:** 1/2 (50%)');
-    expect(measuredMd).toContain('`/repo/src/a.ts`: 1/2 lines (50%)');
+    expect(measuredMd).toContain('`src/a.ts`: 1/2 lines (50%)');
     expect(measuredMd).toContain('Symbol `fn`: 1/2 lines (50%)');
+  });
+
+  it('deduplicates dependency chains, collapses intra-file self-loops, and supports compact/maxResults options', () => {
+    const makeEvidence = (relationshipType: 'imports' | 'calls') => ({
+      sourceFile: '/repo/src/b.ts',
+      relationshipType,
+      resolutionStatus: 'statically_resolved' as const,
+      provenance: 'typescript-ast' as const,
+      providerId: 'typescript',
+    });
+
+    const baseReport: ImpactReport = {
+      schemaVersion: '1.0.0',
+      analysisId: 'test-id',
+      queryKind: 'file',
+      workspaceIdentity: {
+        roots: ['/repo'],
+        primaryRoot: '/repo',
+        indexTimestamp: '2026-01-01T00:00:00.000Z',
+        configFingerprint: 'fp',
+      },
+      targets: [
+        { kind: 'file', identifier: 'src/a.ts', filePath: '/repo/src/a.ts' },
+      ],
+      resolvedSymbols: [],
+      directlyAffectedFiles: [
+        {
+          filePath: '/repo/src/b.ts',
+          relativePath: 'src/b.ts',
+          distance: 1,
+          reason: 'Imports "./a.js"',
+          resolutionStatus: 'statically_resolved',
+          provenance: 'typescript-ast',
+          affectedSymbols: [],
+        },
+      ],
+      indirectlyAffectedFiles: [
+        {
+          filePath: '/repo/src/c.ts',
+          relativePath: 'src/c.ts',
+          distance: 2,
+          reason: 'Imports "./b.js"',
+          resolutionStatus: 'statically_resolved',
+          provenance: 'typescript-ast',
+          affectedSymbols: [],
+        },
+      ],
+      affectedModules: [],
+      affectedTests: [],
+      dependencyPaths: [
+        {
+          targetFile: '/repo/src/b.ts',
+          distance: 1,
+          hops: [
+            {
+              fromNodeId: 'f:b',
+              toNodeId: 'f:a',
+              fromFile: '/repo/src/b.ts',
+              toFile: '/repo/src/a.ts',
+              edgeKind: 'imports',
+              resolutionStatus: 'statically_resolved',
+              provenance: 'typescript-ast',
+              evidence: makeEvidence('imports'),
+            },
+          ],
+        },
+        {
+          targetFile: '/repo/src/b.ts',
+          distance: 1,
+          hops: [
+            {
+              fromNodeId: 's:b1',
+              toNodeId: 's:b2',
+              fromFile: '/repo/src/b.ts',
+              toFile: '/repo/src/b.ts',
+              edgeKind: 'calls',
+              resolutionStatus: 'statically_resolved',
+              provenance: 'typescript-ast',
+              evidence: makeEvidence('calls'),
+            },
+            {
+              fromNodeId: 's:b2',
+              toNodeId: 's:a1',
+              fromFile: '/repo/src/b.ts',
+              toFile: '/repo/src/a.ts',
+              edgeKind: 'calls',
+              resolutionStatus: 'statically_resolved',
+              provenance: 'typescript-ast',
+              evidence: makeEvidence('calls'),
+            },
+          ],
+        },
+      ],
+      evidence: [],
+      unresolvedReferences: [],
+      analysisCoverage: {
+        totalDiscoveredFiles: 3,
+        indexedFiles: 3,
+        supportedFiles: 3,
+        unsupportedFiles: 0,
+        skippedFiles: 0,
+        staleFilesRefreshed: 0,
+        languages: { typescript: 3 },
+        truncated: false,
+      },
+      confidenceAndProvenance: {
+        resolutionBreakdown: {
+          statically_resolved: 2,
+          partially_resolved: 0,
+          inferred: 0,
+          unresolved: 0,
+        },
+        provenanceBreakdown: { 'typescript-ast': 2 },
+        ideEnrichmentUsed: false,
+      },
+      knownLimitations: [],
+      riskAssessment: {
+        level: 'low',
+        score: 10,
+        model: 'deterministic-v1',
+        factors: [],
+        explanation: 'Low risk',
+      },
+    };
+
+    const fullMd = formatImpactReportMarkdown(baseReport);
+    expect(fullMd).toContain('### Dependency Chains (showing up to 1)');
+    expect(fullMd).toContain('- b.ts -[imports]-> a.ts');
+    expect(fullMd).not.toContain('b.ts -[calls]-> b.ts');
+    expect(fullMd).toContain('### Indirectly Affected Files (1)');
+
+    const compactMd = formatImpactReportMarkdown(baseReport, { compact: true });
+    expect(compactMd).toContain('### Directly Affected Files (1)');
+    expect(compactMd).not.toContain('### Indirectly Affected Files');
+    expect(compactMd).not.toContain('### Dependency Chains');
   });
 });

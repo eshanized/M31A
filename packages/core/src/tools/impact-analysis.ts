@@ -52,56 +52,137 @@ const VALID_MODES = new Set<ImpactToolMode>([
   'status',
 ]);
 
-export function formatImpactReportMarkdown(report: ImpactReport): string {
+export interface FormatImpactReportOptions {
+  compact?: boolean;
+  maxResults?: number;
+}
+
+function capSectionLimit(
+  defaultLimit: number,
+  options?: FormatImpactReportOptions,
+): number {
+  if (options?.maxResults !== undefined && options.maxResults > 0) {
+    return options.compact
+      ? Math.min(options.maxResults, 5)
+      : options.maxResults;
+  }
+  return options?.compact ? Math.min(defaultLimit, 5) : defaultLimit;
+}
+
+function formatWorkspaceRelativePath(
+  filePath: string,
+  primaryRoot: string,
+): string {
+  if (!primaryRoot) {
+    return filePath;
+  }
+  const normalizedRoot = primaryRoot.replace(/\\/g, '/');
+  const normalizedFile = filePath.replace(/\\/g, '/');
+  const relative = path.posix.relative(normalizedRoot, normalizedFile);
+  if (
+    !relative ||
+    relative.startsWith('..') ||
+    path.posix.isAbsolute(relative)
+  ) {
+    return filePath;
+  }
+  return relative;
+}
+
+function formatDependencyChains(
+  dependencyPaths: ImpactReport['dependencyPaths'],
+  limit: number,
+): string[] {
+  const formatted: string[] = [];
+  const seenFileSequences = new Set<string>();
+  for (const p of dependencyPaths) {
+    const nonSelfHops = p.hops.filter((h) => h.fromFile !== h.toFile);
+    const effectiveHops = nonSelfHops.length > 0 ? nonSelfHops : p.hops;
+    const fileSequence =
+      effectiveHops.length > 0
+        ? effectiveHops.map((h) => `${h.fromFile}->${h.toFile}`).join('|')
+        : p.targetFile;
+    if (seenFileSequences.has(fileSequence)) {
+      continue;
+    }
+    seenFileSequences.add(fileSequence);
+    const chain = effectiveHops
+      .map(
+        (h) =>
+          `${path.posix.basename(h.fromFile)} -[${h.edgeKind}]-> ${path.posix.basename(h.toFile)}`,
+      )
+      .join(' | ');
+    formatted.push(chain || p.targetFile);
+    if (formatted.length >= limit) {
+      break;
+    }
+  }
+  return formatted;
+}
+
+export function formatImpactReportMarkdown(
+  report: ImpactReport,
+  options?: FormatImpactReportOptions,
+): string {
+  const compact = options?.compact === true;
+  const primaryRoot = report.workspaceIdentity.primaryRoot;
   const lines: string[] = [];
   lines.push(
     `## M31A Impact Report (${report.queryKind}) — Risk: ${report.riskAssessment.level.toUpperCase()} (${report.riskAssessment.score}/100)`,
   );
   lines.push(`- **Analysis ID:** ${report.analysisId}`);
-  lines.push(`- **Workspace:** ${report.workspaceIdentity.primaryRoot}`);
+  lines.push(`- **Workspace:** ${primaryRoot}`);
   lines.push(
     `- **Index Coverage:** ${report.analysisCoverage.indexedFiles} indexed (${report.analysisCoverage.supportedFiles} supported, ${report.analysisCoverage.unsupportedFiles} unsupported, ${report.analysisCoverage.skippedFiles} skipped)`,
   );
   lines.push(`- **Risk Explanation:** ${report.riskAssessment.explanation}`);
 
   if (report.targets.length > 0) {
+    const limit = capSectionLimit(20, options);
     lines.push('');
     lines.push('### Targets');
-    for (const t of report.targets.slice(0, 20)) {
+    for (const t of report.targets.slice(0, limit)) {
+      const displayPath = t.filePath
+        ? formatWorkspaceRelativePath(t.filePath, primaryRoot)
+        : undefined;
       lines.push(
-        `- \`${t.kind}\`: ${t.identifier}${t.filePath ? ` (${t.filePath})` : ''}`,
+        `- \`${t.kind}\`: ${t.identifier}${displayPath ? ` (${displayPath})` : ''}`,
       );
     }
   }
 
   if (report.resolvedSymbols.length > 0) {
+    const limit = capSectionLimit(25, options);
     lines.push('');
     lines.push('### Resolved Symbols');
-    for (const s of report.resolvedSymbols.slice(0, 25)) {
+    for (const s of report.resolvedSymbols.slice(0, limit)) {
+      const displayPath = formatWorkspaceRelativePath(s.filePath, primaryRoot);
       lines.push(
-        `- \`${s.qualifiedName}\` (${s.kind}${s.exported ? ', exported' : ''}) — ${s.filePath}:${s.location.startLine}`,
+        `- \`${s.qualifiedName}\` (${s.kind}${s.exported ? ', exported' : ''}) — ${displayPath}:${s.location.startLine}`,
       );
     }
   }
 
   if (report.directlyAffectedFiles.length > 0) {
+    const limit = capSectionLimit(30, options);
     lines.push('');
     lines.push(
       `### Directly Affected Files (${report.directlyAffectedFiles.length})`,
     );
-    for (const f of report.directlyAffectedFiles.slice(0, 30)) {
+    for (const f of report.directlyAffectedFiles.slice(0, limit)) {
       lines.push(
         `- \`${f.relativePath}\` [${f.resolutionStatus}/${f.provenance}] — ${f.reason}`,
       );
     }
   }
 
-  if (report.indirectlyAffectedFiles.length > 0) {
+  if (!compact && report.indirectlyAffectedFiles.length > 0) {
+    const limit = capSectionLimit(30, options);
     lines.push('');
     lines.push(
       `### Indirectly Affected Files (${report.indirectlyAffectedFiles.length})`,
     );
-    for (const f of report.indirectlyAffectedFiles.slice(0, 30)) {
+    for (const f of report.indirectlyAffectedFiles.slice(0, limit)) {
       lines.push(
         `- \`${f.relativePath}\` (depth ${f.distance}, ${f.resolutionStatus}) — ${f.reason}`,
       );
@@ -109,9 +190,10 @@ export function formatImpactReportMarkdown(report: ImpactReport): string {
   }
 
   if (report.affectedModules.length > 0) {
+    const limit = capSectionLimit(20, options);
     lines.push('');
     lines.push(`### Affected Modules (${report.affectedModules.length})`);
-    for (const m of report.affectedModules.slice(0, 20)) {
+    for (const m of report.affectedModules.slice(0, limit)) {
       lines.push(
         `- \`${m.name}\` (distance ${m.distance}, ${m.resolutionStatus})`,
       );
@@ -119,9 +201,10 @@ export function formatImpactReportMarkdown(report: ImpactReport): string {
   }
 
   if (report.affectedTests.length > 0) {
+    const limit = capSectionLimit(25, options);
     lines.push('');
     lines.push(`### Affected Tests (${report.affectedTests.length})`);
-    for (const t of report.affectedTests.slice(0, 25)) {
+    for (const t of report.affectedTests.slice(0, limit)) {
       lines.push(
         `- \`${t.relativePath}\` [${t.associationKind}${t.isHeuristic ? ', HEURISTIC' : ''}] — ${t.reason}`,
       );
@@ -129,6 +212,8 @@ export function formatImpactReportMarkdown(report: ImpactReport): string {
   }
 
   if (report.executionCoverage) {
+    const fileLimit = capSectionLimit(20, options);
+    const symbolLimit = capSectionLimit(20, options);
     lines.push('');
     lines.push('### Execution Coverage');
     const coverage = report.executionCoverage;
@@ -147,14 +232,18 @@ export function formatImpactReportMarkdown(report: ImpactReport): string {
           `- **Measured lines:** ${coverage.totals.coveredLines}/${coverage.totals.executableLines} (${coverage.totals.coveragePercent}%)`,
         );
       }
-      for (const file of coverage.files.slice(0, 20)) {
+      for (const file of coverage.files.slice(0, fileLimit)) {
+        const displayPath = formatWorkspaceRelativePath(
+          file.filePath,
+          primaryRoot,
+        );
         lines.push(
           file.coveragePercent === null
-            ? `- \`${file.filePath}\`: not measured (0 executable lines in LCOV)`
-            : `- \`${file.filePath}\`: ${file.coveredLines}/${file.executableLines} lines (${file.coveragePercent}%)`,
+            ? `- \`${displayPath}\`: not measured (0 executable lines in LCOV)`
+            : `- \`${displayPath}\`: ${file.coveredLines}/${file.executableLines} lines (${file.coveragePercent}%)`,
         );
       }
-      for (const symbol of coverage.symbols.slice(0, 20)) {
+      for (const symbol of coverage.symbols.slice(0, symbolLimit)) {
         lines.push(
           symbol.coveragePercent === null
             ? `- Symbol \`${symbol.qualifiedName}\`: not measured (no LCOV lines in range)`
@@ -164,40 +253,45 @@ export function formatImpactReportMarkdown(report: ImpactReport): string {
     }
   }
 
-  if (report.dependencyPaths.length > 0) {
-    lines.push('');
-    lines.push(
-      `### Dependency Chains (showing up to ${Math.min(10, report.dependencyPaths.length)})`,
+  if (!compact && report.dependencyPaths.length > 0) {
+    const chains = formatDependencyChains(
+      report.dependencyPaths,
+      capSectionLimit(10, options),
     );
-    for (const p of report.dependencyPaths.slice(0, 10)) {
-      const chain = p.hops
-        .map(
-          (h) =>
-            `${path.posix.basename(h.fromFile)} -[${h.edgeKind}]-> ${path.posix.basename(h.toFile)}`,
-        )
-        .join(' | ');
-      lines.push(`- ${chain || p.targetFile}`);
+    if (chains.length > 0) {
+      lines.push('');
+      lines.push(`### Dependency Chains (showing up to ${chains.length})`);
+      for (const chain of chains) {
+        lines.push(`- ${chain}`);
+      }
     }
   }
 
   if (report.unresolvedReferences.length > 0) {
+    const limit = capSectionLimit(20, options);
     lines.push('');
     lines.push(
       `### Unresolved / Unsupported (${report.unresolvedReferences.length})`,
     );
-    for (const u of report.unresolvedReferences.slice(0, 20)) {
+    for (const u of report.unresolvedReferences.slice(0, limit)) {
+      const displaySource = formatWorkspaceRelativePath(
+        u.sourceFile,
+        primaryRoot,
+      );
       lines.push(
-        `- [${u.reason}] \`${u.specifierOrName}\` in ${u.sourceFile}${u.location ? `:${u.location.startLine}` : ''} — ${u.detail}`,
+        `- [${u.reason}] \`${u.specifierOrName}\` in ${displaySource}${u.location ? `:${u.location.startLine}` : ''} — ${u.detail}`,
       );
     }
   }
 
   if (report.ideDiagnostics && report.ideDiagnostics.length > 0) {
+    const limit = capSectionLimit(15, options);
     lines.push('');
     lines.push(`### IDE Diagnostics (${report.ideDiagnostics.length})`);
-    for (const d of report.ideDiagnostics.slice(0, 15)) {
+    for (const d of report.ideDiagnostics.slice(0, limit)) {
+      const displayPath = formatWorkspaceRelativePath(d.filePath, primaryRoot);
       lines.push(
-        `- [${d.severity}] ${d.filePath}:${d.line}:${d.character} — ${d.message}`,
+        `- [${d.severity}] ${displayPath}:${d.line}:${d.character} — ${d.message}`,
       );
     }
   }
