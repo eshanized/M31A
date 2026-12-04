@@ -109,6 +109,9 @@ describe('buildAgentBehaviorGraph', () => {
               'read_file',
               { name: 'edit_file' },
               { invalid: true },
+              { name: 42 },
+              { name: '  ' },
+              null,
               '',
               '  ',
             ],
@@ -124,6 +127,7 @@ describe('buildAgentBehaviorGraph', () => {
           usedByAgents: ['worker', 'missing-agent'],
           allowedTools: ['read_file', 'unknown_skill_tool'],
         },
+        { name: 'empty-skill' },
       ],
       policies: [
         {
@@ -131,6 +135,7 @@ describe('buildAgentBehaviorGraph', () => {
           allowedTools: ['edit_file'],
           deniedTools: ['delete_file'],
         },
+        { name: 'empty-policy' },
       ],
       evaluations: [
         {

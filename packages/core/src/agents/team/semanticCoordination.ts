@@ -49,7 +49,9 @@ export async function inspectSemanticTaskOwnership(
   input: SemanticCoordinationInput,
 ): Promise<SemanticCoordinationResult> {
   const activeTasks = input.tasks.filter(
-    (task) =>
+    (
+      task,
+    ): task is SemanticTaskBoundary & { ownedPaths: readonly string[] } =>
       (task.status === 'in_progress' || task.status === 'blocked') &&
       (task.ownedPaths?.length ?? 0) > 0,
   );
@@ -71,7 +73,7 @@ export async function inspectSemanticTaskOwnership(
     activeTasks.map(async (task) => {
       const expanded = await expandOwnedSourceFiles(
         input.workspaceRoot,
-        task.ownedPaths ?? [],
+        task.ownedPaths,
         maxFiles,
       );
       return {

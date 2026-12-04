@@ -92,6 +92,13 @@ describe('inspectSemanticTaskOwnership', () => {
       getImpactService: () => impactService,
     });
 
+    const activeWithoutPaths = await inspectSemanticTaskOwnership({
+      workspaceRoot: root,
+      tasks: [{ id: 'empty-active', status: 'in_progress' }],
+      ownedPaths: ['src/proposed.ts'],
+      getImpactService: () => impactService,
+    });
+
     expect(noPaths).toEqual({
       checked: false,
       comparisons: 0,
@@ -100,6 +107,7 @@ describe('inspectSemanticTaskOwnership', () => {
       truncated: false,
     });
     expect(noTasks.checked).toBe(false);
+    expect(activeWithoutPaths.checked).toBe(false);
     expect(impactService.syncIndex).not.toHaveBeenCalled();
   });
 

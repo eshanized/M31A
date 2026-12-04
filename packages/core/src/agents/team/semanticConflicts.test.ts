@@ -97,16 +97,23 @@ describe('expandOwnedSourceFiles', () => {
 
     const single = await expandOwnedSourceFiles(root, ['src/one.ts']);
     const singleAtLimit = await expandOwnedSourceFiles(root, ['src/one.ts'], 1);
+    const duplicates = await expandOwnedSourceFiles(
+      root,
+      ['src/one.ts', 'src/one.ts'],
+      1,
+    );
     const capped = await expandOwnedSourceFiles(root, ['src'], 1);
     const cappedWithAnotherRoot = await expandOwnedSourceFiles(
       root,
-      ['src/one.ts', 'src/two.ts'],
+      ['src/one.ts', 'src/two.ts', 'src/one.ts'],
       1,
     );
 
     expect(single.files).toEqual([path.join(root, 'src', 'one.ts')]);
     expect(single.truncated).toBe(false);
     expect(singleAtLimit.truncated).toBe(false);
+    expect(duplicates.files).toEqual([path.join(root, 'src', 'one.ts')]);
+    expect(duplicates.truncated).toBe(false);
     expect(capped.files).toHaveLength(1);
     expect(capped.truncated).toBe(true);
     expect(cappedWithAnotherRoot.files).toHaveLength(1);
@@ -135,13 +142,37 @@ describe('expandOwnedSourceFiles', () => {
       const socketResult = await expandOwnedSourceFiles(root, [
         'socket-directory',
       ]);
+      const directSocketResult = await expandOwnedSourceFiles(root, [
+        'socket-directory/agent.sock',
+      ]);
       expect(unreadableResult.unresolvedPaths).toContain('unreadable');
       expect(socketResult.files).toEqual([]);
       expect(socketResult.unresolvedPaths).toEqual([]);
+      expect(directSocketResult.files).toEqual([]);
+      expect(directSocketResult.unresolvedPaths).toEqual([
+        path.join('socket-directory', 'agent.sock'),
+      ]);
     } finally {
       await fs.chmod(unreadable, 0o700);
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
+  });
+
+  it('reports directory read errors as unresolved owned paths', async () => {
+    const root = await makeRoot();
+    await fs.mkdir(path.join(root, 'src'));
+    const result = await expandOwnedSourceFiles(
+      root,
+      ['src'],
+      500,
+      async () => {
+        throw new Error('readdir denied');
+      },
+    );
+
+    expect(result.files).toEqual([]);
+    expect(result.unresolvedPaths).toEqual(['src']);
+    expect(result.truncated).toBe(false);
   });
 
   it('accepts the workspace root as an owned directory and does not follow nested symlink entries', async () => {
@@ -331,6 +362,54 @@ describe('findSemanticOwnershipConflicts', () => {
     expect(result.comparisons).toBe(0);
     expect(result.conflicts).toEqual([]);
     expect(inspect).not.toHaveBeenCalled();
+  });
+
+  it('detects an existing parent directory overlapping a proposed child path', async () => {
+    const inspect = vi.fn(async () => 'dependent' as const);
+    const result = await findSemanticOwnershipConflicts(
+      ['/workspace/src/shared/nested/file.ts'],
+      [{
+        id: 'parent-owner',
+        status: 'in_progress',
+        ownedPaths: ['/workspace/src/shared'],
+      }],
+      inspect,
+    );
+
+    expect(result.comparisons).toBe(0);
+    expect(result.conflicts).toEqual([]);
+    expect(inspect).not.toHaveBeenCalled();
+  });
+
+  it('stops before comparing another pair when the comparison limit is exhausted', async () => {
+    const result = await findSemanticOwnershipConflicts(
+      ['/workspace/src/one.ts', '/workspace/src/two.ts'],
+      [activeTask],
+      async () => 'independent',
+      2,
+    );
+
+    expect(result.comparisons).toBe(2);
+    expect(result.conflicts).toEqual([]);
+    expect(result.unresolvedPairs).toEqual([]);
+    expect(result.truncated).toBe(true);
+  });
+
+  it('sorts conflicts by existing path after equal task and proposed paths', async () => {
+    const result = await findSemanticOwnershipConflicts(
+      ['/workspace/src/new.ts'],
+      [{
+        id: 'same-task',
+        status: 'in_progress',
+        ownedPaths: ['/workspace/src/z.ts', '/workspace/src/a.ts'],
+      }],
+      async () => 'dependent',
+    );
+
+    expect(result.conflicts.map((conflict) => conflict.existingFile)).toEqual([
+      '/workspace/src/a.ts',
+      '/workspace/src/z.ts',
+    ]);
   });
 
   it('stops at the comparison limit and validates the limit', async () => {

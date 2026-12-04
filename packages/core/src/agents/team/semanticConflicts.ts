@@ -84,6 +84,7 @@ export async function expandOwnedSourceFiles(
   workspaceRoot: string,
   ownedPaths: readonly string[],
   maxFiles = 500,
+  readDirectory: typeof fs.readdir = fs.readdir,
 ): Promise<ExpandedOwnedFiles> {
   if (!Number.isSafeInteger(maxFiles) || maxFiles < 1) {
     throw new Error('maxFiles must be a positive integer.');
@@ -134,7 +135,7 @@ export async function expandOwnedSourceFiles(
 
     let entries;
     try {
-      entries = await fs.readdir(candidate, { withFileTypes: true });
+      entries = await readDirectory(candidate, { withFileTypes: true });
     } catch {
       unresolvedPaths.push(original);
       return;
