@@ -55,6 +55,8 @@ vi.mock('./SessionBrowser.js', async (importOriginal) => {
           // no-op delete handler for tests that don't care about deletion
         }),
       props.onExit,
+      () => {},
+      async () => {},
     );
 
     return React.createElement(original.SessionBrowserView, { state });

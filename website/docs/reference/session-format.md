@@ -30,16 +30,37 @@ Writes are append-only, one JSON object plus a newline per line.
   "projectHash": "....",
   "startTime": "2026-11-30T10:00:00.000Z",
   "lastUpdated": "2026-11-30T10:05:00.000Z",
-  "messages": [],
   "summary": "optional summary",
   "directories": [],
   "kind": "main"
 }
 ```
 
-`kind` is `main` or `subagent`. Optional `memoryScratchpad` has `version: 1` and
-may contain `workflowSummary`, `toolSequence`, `touchedPaths`, and
-`validationStatus` of `passed`, `failed`, or `unknown`.
+`kind` is `main` or `subagent`. New History V2 sessions may also include a
+`history` object with branch identity and user-controlled organization fields:
+
+```json
+{
+  "history": {
+    "pinned": true,
+    "archived": false,
+    "tags": ["auth", "investigation"],
+    "branch": {
+      "version": 2,
+      "conversationId": "root-session-id",
+      "branchId": "branch-session-id",
+      "name": "Alternative",
+      "parentBranchId": "root-session-id",
+      "forkedFromMessageId": "message-id"
+    }
+  }
+}
+```
+
+Optional `memoryScratchpad` has `version: 1` and may contain
+`workflowSummary`, `toolSequence`, `touchedPaths`, and `validationStatus` of
+`passed`, `failed`, or `unknown`. Sessions created before History V2 omit the
+`history` field and continue to load as standalone root conversations.
 
 ## Message records
 
@@ -66,10 +87,18 @@ A tool call record contains `id`, `name`, `args`, `result`, `status`,
 | `{ "$rewindTo": "<messageId>" }` | Truncate messages from that id onward. |
 | `{ "$patch": { ... } }` | Apply content, tool-call, ordering, or removal patches. |
 | `{ "$set": { ... } }` | Update metadata. Also used by legacy full-history checkpoints. |
+| `{ "$historyEvent": { ... } }` | Append a typed History V2 lifecycle or metadata event. |
 | A record with `sessionId` and `projectHash` | Partial metadata update. |
 
 `$patch` may specify `id`, `content`, `toolCalls`, `updates`, `removeIds`, and
-`orderIds`. Legacy `$set` checkpoints are deprecated in favor of `$rewindTo`.
+`orderIds`. New `/rewind` operations create a separate branch instead of
+appending `$rewindTo`; the loader continues to understand legacy `$rewindTo`
+records so existing history remains readable.
+
+A History V2 event has `version: 2`, a stable event ID, event type, conversation
+and branch IDs, and a timestamp. Current event types are `branch.created` and
+`session.metadata.updated`. These records are deliberately separate from
+`MessageRecord` entries, so they do not become model input or visible chat turns.
 
 ## Limits and recovery
 
@@ -87,8 +116,10 @@ m31a --session-file /path/to/session.jsonl
 m31a --delete-session 3
 ```
 
-In the TUI: `/chat list`, `/chat checkpoints`, `/rewind`, `/restore`, and
-`/export-session`. See [Sessions and context](../guides/sessions-and-context.md).
+In the TUI: `/chat list`, `/chat checkpoints`, `/chat tag`, `/rewind`,
+`/restore`, and `/export-session`. `/rewind` creates an independent branch and
+preserves the source session. See
+[Sessions and context](../guides/sessions-and-context.md).
 
 ## Caution
 

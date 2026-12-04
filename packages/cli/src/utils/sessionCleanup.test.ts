@@ -272,6 +272,80 @@ describe('Session Cleanup (Refactored)', () => {
       expect(existsSync(path.join(chatsDir, sessions[1].id))).toBe(false); // Subagent chats directory should be deleted
     });
 
+    it('preserves pinned sessions but still applies retention to archived sessions', async () => {
+      const sessions = await seedSessions();
+      const pinnedPath = path.join(chatsDir, sessions[1].fileName);
+      const archivedPath = path.join(chatsDir, sessions[2].fileName);
+
+      const pinnedRecord = await fs.readFile(pinnedPath, 'utf8');
+      await fs.writeFile(
+        pinnedPath,
+        pinnedRecord.replace(
+          '"sessionId":"old789abc"',
+          '"sessionId":"old789abc","history":{"pinned":true}',
+        ),
+        'utf8',
+      );
+
+      const archivedRecord = await fs.readFile(archivedPath, 'utf8');
+      await fs.writeFile(
+        archivedPath,
+        archivedRecord.replace(
+          '"sessionId":"ancient12"',
+          '"sessionId":"ancient12","history":{"archived":true}',
+        ),
+        'utf8',
+      );
+
+      const config = createMockConfig();
+      const settings: Settings = {
+        general: {
+          sessionRetention: {
+            enabled: true,
+            maxAge: '10d',
+          },
+        },
+      };
+
+      const result = await cleanupExpiredSessions(config, settings);
+
+      expect(result.deleted).toBe(1);
+      expect(existsSync(pinnedPath)).toBe(true);
+      expect(existsSync(archivedPath)).toBe(false);
+    });
+
+    it('keeps a branch ancestor while a child branch still references it', async () => {
+      const sessions = await seedSessions();
+      const parent = sessions[1];
+      const child = sessions[2];
+      const childPath = path.join(chatsDir, child.fileName);
+      const childRecord = await fs.readFile(childPath, 'utf8');
+      await fs.writeFile(
+        childPath,
+        childRecord.replace(
+          '"sessionId":"ancient12"',
+          '"sessionId":"ancient12","history":{"branch":{"version":2,"conversationId":"old789abc","branchId":"ancient12","name":"Alternative","parentBranchId":"old789abc","forkedFromMessageId":"message-1"}}',
+        ),
+        'utf8',
+      );
+
+      const config = createMockConfig();
+      const settings: Settings = {
+        general: {
+          sessionRetention: {
+            enabled: true,
+            maxAge: '10d',
+          },
+        },
+      };
+
+      const result = await cleanupExpiredSessions(config, settings);
+
+      expect(result.deleted).toBe(1);
+      expect(existsSync(path.join(chatsDir, parent.fileName))).toBe(true);
+      expect(existsSync(childPath)).toBe(false);
+    });
+
     it('should delete legacy pretty-printed session files and their artifacts', async () => {
       const twoWeeksAgo = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
       const sessionId = 'legacy-uuid';

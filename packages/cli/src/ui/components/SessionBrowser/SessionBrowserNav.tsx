@@ -12,14 +12,26 @@ const Kbd = ({ name, shortcut }: { name: string; shortcut: string }) => (
 /**
  * Navigation help component showing keyboard shortcuts.
  */
-export const NavigationHelpDisplay = (): React.JSX.Element => (
+export const NavigationHelpDisplay = ({
+  state,
+}: {
+  state: SessionBrowserState;
+}): React.JSX.Element => (
   <Box flexDirection="column">
     <Text color={theme.text.secondary}>
       <Kbd name="Navigate" shortcut="↑/↓" />
       {'   '}
       <Kbd name="Resume" shortcut="Enter" />
       {'   '}
+      <Kbd name="Preview" shortcut="i" />
+      {'   '}
       <Kbd name="Search" shortcut="/" />
+      {'   '}
+      <Kbd name="Pin" shortcut="p" />
+      {'   '}
+      <Kbd name={state.showArchived ? 'Unarchive' : 'Archive'} shortcut="a" />
+      {'   '}
+      <Kbd name="Archived view" shortcut="v" />
       {'   '}
       <Kbd name="Delete" shortcut="x" />
       {'   '}

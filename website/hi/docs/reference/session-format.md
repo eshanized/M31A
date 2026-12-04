@@ -32,7 +32,7 @@ M31A बातचीत को JSONL फाइलों के रूप मे�
 }
 ```
 
-`kind` `main` या `subagent` है। वैकल्पिक `memoryScratchpad` में `version: 1` होता है और इसमें `workflowSummary`, `toolSequence`, `touchedPaths`, और `validationStatus` `passed`, `failed`, या `unknown` का हो सकता है।
+`kind` `main` या `subagent` है। History V2 सेशन्स में `history` ऑब्जेक्ट ब्रांच पहचान और user organization fields रख सकता है: `pinned`, `archived`, `tags`, और `branch`। `branch` में `version: 2`, `conversationId`, `branchId`, `name`, `parentBranchId`, और `forkedFromMessageId` होते हैं। पुराने सेशन्स में यह field न हो तब भी वे standalone root conversation के रूप में लोड होते हैं। वैकल्पिक `memoryScratchpad` में `version: 1` होता है और इसमें `workflowSummary`, `toolSequence`, `touchedPaths`, और `validationStatus` `passed`, `failed`, या `unknown` का हो सकता है।
 
 ## मैसेज रिकॉर्ड्स
 
@@ -55,9 +55,10 @@ M31A बातचीत को JSONL फाइलों के रूप मे�
 | `{ "$rewindTo": "<messageId>" }` | उस id से आगे के मैसेजेस को ट्रंकेट करें। |
 | `{ "$patch": { ... } }` | कंटेंट, टूल-कॉल, ऑर्डरिंग, या रिमूवल पैच लागू करें। |
 | `{ "$set": { ... } }` | मेटाडेटा अपडेट करें। लेगेसी फुल-हिस्ट्री चेकपॉइंट्स द्वारा भी उपयोग किया जाता है। |
+| `{ "$historyEvent": { ... } }` | ब्रांच बनाने या सेशन मेटाडेटा बदलने का typed History V2 event जोड़ें। |
 | `sessionId` और `projectHash` वाला रिकॉर्ड | पार्शियल मेटाडेटा अपडेट। |
 
-`$patch` `id`, `content`, `toolCalls`, `updates`, `removeIds`, और `orderIds` निर्दिष्ट कर सकता है। लेगेसी `$set` चेकपॉइंट्स `$rewindTo` के पक्ष में डिप्रिकेटेड हैं।
+`$patch` `id`, `content`, `toolCalls`, `updates`, `removeIds`, और `orderIds` निर्दिष्ट कर सकता है। नया `/rewind` स्रोत सेशन को `$rewindTo` से छोटा नहीं करता; यह एक अलग ब्रांच बनाता है। पुराने `$rewindTo` रिकॉर्ड अब भी पढ़े जाते हैं। `$historyEvent` में `branch.created` और `session.metadata.updated` events होते हैं; ये model input का हिस्सा नहीं हैं।
 
 ## लिमिट्स और रिकवरी
 

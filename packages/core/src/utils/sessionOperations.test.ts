@@ -2,9 +2,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as fs from 'node:fs/promises';
 import path from 'node:path';
 import * as os from 'node:os';
+import { loadConversationRecord } from '../services/chatRecordingService.js';
 import {
   deleteSessionArtifactsAsync,
   deleteSubagentSessionDirAndArtifactsAsync,
+  deleteStoredSession,
+  updateStoredSessionHistoryMetadata,
   validateAndSanitizeSessionId,
 } from './sessionOperations.js';
 
@@ -139,4 +142,176 @@ describe('sessionOperations', () => {
       ).resolves.toBeUndefined();
     });
   });
+  describe('branch deletion safety', () => {
+    it('prevents deleting a source session while a branch still references it', async () => {
+      const rootSessionId = '12345678-1234-4234-8234-123456789abc';
+      const branchSessionId = '87654321-1234-4234-8234-123456789abc';
+      const rootFile = path.join(
+        chatsDir,
+        'session-20261204-1200-12345678.jsonl',
+      );
+      const branchFile = path.join(
+        chatsDir,
+        'session-20261204-1201-87654321.jsonl',
+      );
+      await fs.mkdir(chatsDir, { recursive: true });
+      await fs.writeFile(
+        rootFile,
+        JSON.stringify({
+          sessionId: rootSessionId,
+          projectHash: 'project-hash',
+        }) + '\n',
+        'utf8',
+      );
+      await fs.writeFile(
+        branchFile,
+        [
+          JSON.stringify({
+            sessionId: branchSessionId,
+            projectHash: 'project-hash',
+            history: {
+              branch: {
+                version: 2,
+                conversationId: rootSessionId,
+                branchId: branchSessionId,
+                name: 'Alternative',
+                parentBranchId: rootSessionId,
+                forkedFromMessageId: 'message-1',
+              },
+            },
+          }),
+          JSON.stringify({
+            $historyEvent: {
+              version: 2,
+              id: 'event-1',
+              type: 'branch.created',
+              conversationId: rootSessionId,
+              branchId: branchSessionId,
+              timestamp: '2026-12-04T12:01:00.000Z',
+            },
+          }),
+        ].join('\n') + '\n',
+        'utf8',
+      );
+
+      const config = {
+        storage: { getProjectTempDir: () => tempDir },
+      } as unknown as import('../config/config.js').Config;
+
+      await expect(
+        deleteStoredSession(config, rootSessionId),
+      ).rejects.toThrow('Delete dependent branches first');
+      await expect(fs.stat(rootFile)).resolves.toBeTruthy();
+      await expect(fs.stat(branchFile)).resolves.toBeTruthy();
+    });
+
+    it('allows deleting a leaf branch with no dependents', async () => {
+      const branchSessionId = '87654321-1234-4234-8234-123456789abc';
+      const branchFile = path.join(
+        chatsDir,
+        'session-20261204-1201-87654321.jsonl',
+      );
+      await fs.mkdir(chatsDir, { recursive: true });
+      await fs.writeFile(
+        branchFile,
+        JSON.stringify({
+          sessionId: branchSessionId,
+          projectHash: 'project-hash',
+        }) + '\n',
+        'utf8',
+      );
+
+      const config = {
+        storage: { getProjectTempDir: () => tempDir },
+      } as unknown as import('../config/config.js').Config;
+
+      await expect(
+        deleteStoredSession(config, branchSessionId),
+      ).resolves.toBeUndefined();
+      await expect(fs.stat(branchFile)).rejects.toThrow();
+    });
+  });
+
+  describe('updateStoredSessionHistoryMetadata', () => {
+    it('persists pin, archive, and tags metadata without rewriting the transcript', async () => {
+      const sessionId = '12345678-1234-4234-8234-123456789abc';
+      const filePath = path.join(
+        chatsDir,
+        'session-20261204-1200-12345678.jsonl',
+      );
+      await fs.mkdir(chatsDir, { recursive: true });
+      const originalMessage = {
+        id: 'message-1',
+        type: 'user',
+        timestamp: '2026-12-04T12:00:00.000Z',
+        content: 'Keep this conversation',
+      };
+      await fs.writeFile(
+        filePath,
+        [
+          JSON.stringify({
+            sessionId,
+            projectHash: 'project-hash',
+            startTime: '2026-12-04T12:00:00.000Z',
+            lastUpdated: '2026-12-04T12:00:00.000Z',
+          }),
+          JSON.stringify(originalMessage),
+        ].join('\n') + '\n',
+        'utf8',
+      );
+      const config = {
+        storage: { getProjectTempDir: () => tempDir },
+      } as unknown as import('../config/config.js').Config;
+
+      await expect(
+        updateStoredSessionHistoryMetadata(config, sessionId, {
+          pinned: true,
+          tags: ['important', 'auth'],
+        }),
+      ).resolves.toBe(true);
+      await expect(
+        updateStoredSessionHistoryMetadata(config, sessionId, {
+          pinned: false,
+          archived: true,
+        }),
+      ).resolves.toBe(true);
+
+      const loaded = await loadConversationRecord(filePath);
+      expect(loaded?.messages).toEqual([originalMessage]);
+      expect(loaded?.history).toEqual({
+        pinned: false,
+        archived: true,
+        tags: ['important', 'auth'],
+      });
+      expect(loaded?.historyEvents).toHaveLength(2);
+      expect(loaded?.historyEvents?.[1]).toEqual(
+        expect.objectContaining({
+          version: 2,
+          type: 'session.metadata.updated',
+          conversationId: sessionId,
+          branchId: sessionId,
+          metadata: {
+            pinned: false,
+            archived: true,
+          },
+        }),
+      );
+    });
+
+    it('returns false when the requested session does not exist', async () => {
+      const config = {
+        storage: { getProjectTempDir: () => tempDir },
+      } as unknown as import('../config/config.js').Config;
+      await fs.mkdir(chatsDir, { recursive: true });
+
+      await expect(
+        updateStoredSessionHistoryMetadata(
+          config,
+          '12345678-1234-4234-8234-123456789abc',
+          { pinned: true },
+        ),
+      ).resolves.toBe(false);
+    });
+  });
+
 });

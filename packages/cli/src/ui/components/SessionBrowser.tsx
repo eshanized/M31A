@@ -5,7 +5,14 @@ import { theme } from '../semantic-colors.js';
 import { useTerminalSize } from '../hooks/useTerminalSize.js';
 import { useKeypress } from '../hooks/useKeypress.js';
 import path from 'node:path';
-import type { Config } from '@m31a/core';
+import {
+  isFtsAvailable,
+  loadConversationRecord,
+  partListUnionToString,
+  updateStoredSessionHistoryMetadata,
+  type Config,
+  type HistorySessionMetadata,
+} from '@m31a/core';
 import type { SessionInfo } from '../../utils/sessionUtils.js';
 import {
   formatRelativeTime,
@@ -36,6 +43,12 @@ export interface SessionBrowserState {
   sessions: SessionInfo[];
   /** Sessions after filtering and sorting */
   filteredAndSortedSessions: SessionInfo[];
+  /** Whether the browser is showing archived sessions instead of active ones. */
+  showArchived: boolean;
+  /** Selected read-only transcript preview. */
+  previewSession: SessionInfo | null;
+  previewText: string;
+  previewLoading: boolean;
 
   // UI state
   /** Whether sessions are currently loading */
@@ -86,6 +99,10 @@ export interface SessionBrowserState {
   // State setters
   /** Update sessions array */
   setSessions: React.Dispatch<React.SetStateAction<SessionInfo[]>>;
+  setShowArchived: React.Dispatch<React.SetStateAction<boolean>>;
+  setPreviewSession: React.Dispatch<React.SetStateAction<SessionInfo | null>>;
+  setPreviewText: React.Dispatch<React.SetStateAction<string>>;
+  setPreviewLoading: React.Dispatch<React.SetStateAction<boolean>>;
   /** Update loading state */
   setLoading: React.Dispatch<React.SetStateAction<boolean>>;
   /** Update error state */
@@ -129,7 +146,12 @@ import { SessionListHeader } from './SessionBrowser/SessionListHeader.js';
 import { SessionBrowserLoading } from './SessionBrowser/SessionBrowserLoading.js';
 import { SessionBrowserError } from './SessionBrowser/SessionBrowserError.js';
 import { SessionBrowserEmpty } from './SessionBrowser/SessionBrowserEmpty.js';
-import { sortSessions, filterSessions } from './SessionBrowser/utils.js';
+import {
+  sortSessions,
+  filterSessions,
+  parseFtsSnippet,
+  searchSessionsWithFts,
+} from './SessionBrowser/utils.js';
 
 /**
  * Table header component with column labels and scroll indicators.
@@ -228,6 +250,12 @@ const SessionItem = ({
   };
 
   const prefix = isActive ? '❯ ' : '  ';
+  const pinMarker = session.history?.pinned ? '★ ' : '';
+  const branchMarker = session.history?.branch ? '↳ ' : '';
+  const branchLabel = session.history?.branch?.name;
+  const tagLabel = (session.history?.tags ?? [])
+    .map((tag) => `#${tag}`)
+    .join(' ');
   let additionalInfo = '';
   let matchDisplay = null;
 
@@ -258,14 +286,17 @@ const SessionItem = ({
     terminalWidth - FIXED_SESSION_COLUMNS_WIDTH - reservedForMeta,
   );
 
+  const sessionTitle = branchLabel
+    ? `${session.displayName} · ${branchLabel}`
+    : session.displayName;
   const truncatedMessage =
     matchDisplay ||
-    (session.displayName.length === 0 ? (
+    (sessionTitle.length === 0 ? (
       <Text color={textColor(theme.ui.comment)}>(No messages)</Text>
-    ) : session.displayName.length > availableMessageWidth ? (
-      session.displayName.slice(0, availableMessageWidth - 1) + '…'
+    ) : sessionTitle.length > availableMessageWidth ? (
+      sessionTitle.slice(0, availableMessageWidth - 1) + '…'
     ) : (
-      session.displayName
+      sessionTitle
     ));
 
   return (
@@ -311,7 +342,10 @@ const SessionItem = ({
         <Text
           color={isDisabled ? theme.ui.comment : textColor(theme.ui.comment)}
         >
-          {truncatedMessage}
+          {pinMarker}{branchMarker}{truncatedMessage}
+          {tagLabel && (
+            <Text color={textColor(theme.text.accent)}> {tagLabel}</Text>
+          )}
           {additionalInfo && (
             <Text color={textColor(theme.ui.comment)} bold={false}>
               {additionalInfo}
@@ -336,7 +370,7 @@ const SessionList = ({
   <Box flexDirection="column">
     {/* Table Header */}
     <Box flexDirection="column">
-      {!state.isSearchMode && <NavigationHelpDisplay />}
+      {!state.isSearchMode && <NavigationHelpDisplay state={state} />}
       <SessionTableHeader state={state} />
     </Box>
 
@@ -389,11 +423,20 @@ export const useSessionBrowserState = (
     useState<SessionInfo | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [loadRetryCount, setLoadRetryCount] = useState(0);
+  const [showArchived, setShowArchived] = useState(false);
+  const [previewSession, setPreviewSession] = useState<SessionInfo | null>(null);
+  const [previewText, setPreviewText] = useState('');
+  const [previewLoading, setPreviewLoading] = useState(false);
 
   const filteredAndSortedSessions = useMemo(() => {
-    const filtered = filterSessions(sessions, searchQuery);
-    return sortSessions(filtered, sortOrder, sortReverse);
-  }, [sessions, searchQuery, sortOrder, sortReverse]);
+    const archiveFiltered = sessions.filter(
+      (session) => Boolean(session.history?.archived) === showArchived,
+    );
+    const filtered = filterSessions(archiveFiltered, searchQuery);
+    return sortSessions(filtered, sortOrder, sortReverse).sort(
+      (a, b) => Number(Boolean(b.history?.pinned)) - Number(Boolean(a.history?.pinned)),
+    );
+  }, [sessions, searchQuery, sortOrder, sortReverse, showArchived]);
 
   // Reset full content flag when search is cleared
   useEffect(() => {
@@ -411,6 +454,14 @@ export const useSessionBrowserState = (
   const state: SessionBrowserState = {
     sessions,
     setSessions,
+    showArchived,
+    setShowArchived,
+    previewSession,
+    setPreviewSession,
+    previewText,
+    setPreviewText,
+    previewLoading,
+    setPreviewLoading,
     loading,
     setLoading,
     error,
@@ -459,78 +510,129 @@ const useLoadSessions = (config: Config, state: SessionBrowserState) => {
     setLoading,
     setError,
     isSearchMode,
+    searchQuery,
     hasLoadedFullContent,
     setHasLoadedFullContent,
     setLoadingFullContent,
     setSearchError,
     loadRetryCount,
-    loadingFullContent,
   } = state;
 
   useEffect(() => {
+    let cancelled = false;
+
     const loadSessions = async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const chatsDir = path.join(config.storage.getProjectTempDir(), 'chats');
-        const sessionData = await getSessionFiles(
-          chatsDir,
-          config.getSessionId(),
-        );
-        setSessions(sessionData);
-      } catch (err) {
-        setError(
-          err instanceof Error ? err.message : 'Failed to load sessions',
-        );
-      } finally {
-        setLoading(false);
+      const searching = isSearchMode && searchQuery.trim().length > 0;
+      const ftsAvailable = isFtsAvailable();
+      // On Node 20 the fallback loads the transcript once, then keystrokes
+      // filter the in-memory messages. Do not reread every session per key.
+      if (searching && !ftsAvailable && hasLoadedFullContent) {
+        return;
       }
-    };
-
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises
-    loadSessions();
-  }, [config, setSessions, setLoading, setError, loadRetryCount]);
-
-  useEffect(() => {
-    const loadFullContent = async () => {
-      if (isSearchMode && !hasLoadedFullContent && !loadingFullContent) {
+      if (searching) {
         setLoadingFullContent(true);
         setSearchError(null);
-        try {
-          const chatsDir = path.join(
-            config.storage.getProjectTempDir(),
-            'chats',
-          );
+        setSessions([]);
+      } else {
+        setLoading(true);
+        setError(null);
+        setLoadingFullContent(false);
+        setHasLoadedFullContent(false);
+        setSearchError(null);
+      }
+
+      try {
+        const chatsDir = path.join(config.storage.getProjectTempDir(), 'chats');
+
+        if (!searching) {
           const sessionData = await getSessionFiles(
             chatsDir,
             config.getSessionId(),
-            { includeFullContent: true },
+            { includeArchived: true },
           );
-          setSessions(sessionData);
-          setHasLoadedFullContent(true);
-        } catch (err) {
-          // Mark this attempt complete to avoid retrying forever. Ctrl+R resets
-          // the flag to let the user explicitly retry the full-text load.
-          setHasLoadedFullContent(true);
-          setSearchError(
-            err instanceof Error
-              ? err.message
-              : 'Failed to load full session content',
+          if (!cancelled) {
+            setSessions(sessionData);
+          }
+          return;
+        }
+
+        if (ftsAvailable) {
+          // Read lightweight metadata for display, then use the project-scoped
+          // FTS index for matches. This avoids loading every full transcript.
+          const [sessionData, hits] = await Promise.all([
+            getSessionFiles(chatsDir, config.getSessionId(), {
+              includeArchived: true,
+            }),
+            searchSessionsWithFts(chatsDir, searchQuery, {
+              limit: 50,
+              projectRoot: config.getTargetDir(),
+            }),
+          ]);
+          if (!cancelled) {
+            const sessionsById = new Map(
+              sessionData.map((session) => [session.id, session]),
+            );
+            const matches = hits.flatMap((hit) => {
+              const session = sessionsById.get(hit.sessionId);
+              if (!session) return [];
+              const matchSnippets = parseFtsSnippet(hit.snippet);
+              return [{
+                ...session,
+                fullContent: hit.snippet,
+                matchSnippets,
+                matchCount: matchSnippets.length,
+              }];
+            });
+            setSessions(matches);
+          }
+        } else {
+          // Node 20 does not expose node:sqlite. Preserve the existing local
+          // search fallback on runtimes where FTS5 is unavailable.
+          const sessionData = await getSessionFiles(
+            chatsDir,
+            config.getSessionId(),
+            { includeFullContent: true, includeArchived: true },
           );
-        } finally {
+          if (!cancelled) {
+            setSessions(sessionData);
+          }
+        }
+
+        if (!cancelled) {
+          setHasLoadedFullContent(true);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          const message =
+            err instanceof Error ? err.message : 'Failed to load session history';
+          if (searching) {
+            setSearchError(message);
+            setHasLoadedFullContent(true);
+          } else {
+            setError(message);
+          }
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
           setLoadingFullContent(false);
         }
       }
     };
 
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises
-    loadFullContent();
+    void loadSessions();
+    return () => {
+      cancelled = true;
+    };
   }, [
-    isSearchMode,
-    hasLoadedFullContent,
-    loadingFullContent,
     config,
+    isSearchMode,
+    searchQuery,
+    hasLoadedFullContent,
+    loadRetryCount,
     setSessions,
+    setLoading,
+    setError,
     setHasLoadedFullContent,
     setLoadingFullContent,
     setSearchError,
@@ -596,6 +698,11 @@ export const useSessionBrowserInput = (
   onResumeSession: (session: SessionInfo) => void,
   onDeleteSession: (session: SessionInfo) => Promise<void>,
   onExit: () => void,
+  onPreviewSession: (session: SessionInfo) => void,
+  onUpdateMetadata: (
+    session: SessionInfo,
+    updates: Partial<Pick<HistorySessionMetadata, 'pinned' | 'archived' | 'tags'>>,
+  ) => Promise<void>,
 ) => {
   useKeypress(
     (key) => {
@@ -661,6 +768,7 @@ export const useSessionBrowserInput = (
         if (key.ctrl && key.name === 'r') {
           state.setHasLoadedFullContent(false);
           state.setSearchError(null);
+          state.setLoadRetryCount((count) => count + 1);
           return true;
         }
         if (key.name === 'escape') {
@@ -707,6 +815,43 @@ export const useSessionBrowserInput = (
           state.setScrollOffset(
             Math.max(0, state.totalSessions - SESSIONS_PER_PAGE),
           );
+          return true;
+        }
+        // Inspect a session without changing the current conversation.
+        else if (key.sequence === 'i') {
+          const selected = state.filteredAndSortedSessions[state.activeIndex];
+          if (selected) onPreviewSession(selected);
+          return true;
+        }
+        // History organization controls.
+        else if (key.sequence === 'p') {
+          const selected = state.filteredAndSortedSessions[state.activeIndex];
+          if (selected && !selected.isCurrentSession) {
+            void onUpdateMetadata(selected, {
+              pinned: !selected.history?.pinned,
+            }).catch((error: unknown) => {
+              state.setDeleteError(
+                `Could not update pin state: ${error instanceof Error ? error.message : 'Unknown error'}`,
+              );
+            });
+          }
+          return true;
+        } else if (key.sequence === 'a') {
+          const selected = state.filteredAndSortedSessions[state.activeIndex];
+          if (selected && !selected.isCurrentSession) {
+            void onUpdateMetadata(selected, {
+              archived: !selected.history?.archived,
+            }).catch((error: unknown) => {
+              state.setDeleteError(
+                `Could not update archive state: ${error instanceof Error ? error.message : 'Unknown error'}`,
+              );
+            });
+          }
+          return true;
+        } else if (key.sequence === 'v') {
+          state.setShowArchived(!state.showArchived);
+          state.setActiveIndex(0);
+          state.setScrollOffset(0);
           return true;
         }
         // Sorting controls.
@@ -850,6 +995,39 @@ export function SessionBrowserView({
       ) : (
         <SessionList state={state} formatRelativeTime={formatRelativeTime} />
       )}
+
+      {state.previewSession && (
+        <Box
+          marginTop={1}
+          paddingX={1}
+          paddingY={1}
+          borderStyle="round"
+          borderColor={theme.border.default}
+          flexDirection="column"
+        >
+          <Text bold>
+            Preview: {state.previewSession.displayName || '(No title)'}
+          </Text>
+          {state.previewSession.history?.branch && (
+            <Text color={theme.text.secondary}>
+              Branch {state.previewSession.history.branch.name}
+              {state.previewSession.history.branch.parentBranchId
+                ? ` · forked from ${state.sessions.find(
+                    (session) =>
+                      session.id ===
+                      state.previewSession?.history?.branch?.parentBranchId,
+                  )?.displayName ?? state.previewSession.history.branch.parentBranchId}`
+                : ''}
+            </Text>
+          )}
+          {state.previewLoading ? (
+            <Text color={theme.text.secondary}>Loading transcript preview…</Text>
+          ) : (
+            <Text>{state.previewText || '(No visible messages)'}</Text>
+          )}
+          <Text color={theme.text.secondary}>Press i to close preview · Enter to resume</Text>
+        </Box>
+      )}
     </Box>
   );
 }
@@ -865,6 +1043,104 @@ export function SessionBrowser({
   useLoadSessions(config, state);
   const moveSelection = useMoveSelection(state);
   const cycleSortOrder = useCycleSortOrder(state);
+  const updateMetadata = useCallback(
+    async (
+      session: SessionInfo,
+      updates: Partial<Pick<HistorySessionMetadata, 'pinned' | 'archived' | 'tags'>>,
+    ) => {
+      const updated = await updateStoredSessionHistoryMetadata(
+        config,
+        session.id,
+        updates,
+      );
+      if (!updated) {
+        throw new Error('The stored conversation could not be found.');
+      }
+      state.setSessions((previous) =>
+        previous.map((item) =>
+          item.id === session.id
+            ? { ...item, history: { ...item.history, ...updates } }
+            : item,
+        ),
+      );
+    },
+    [config, state.setSessions],
+  );
+  const openPreview = useCallback(
+    (session: SessionInfo) => {
+      state.setPreviewSession((current) =>
+        current?.id === session.id ? null : session,
+      );
+      state.setPreviewText('');
+    },
+    [state.setPreviewSession, state.setPreviewText],
+  );
+
+  useEffect(() => {
+    const session = state.previewSession;
+    if (!session) {
+      state.setPreviewLoading(false);
+      state.setPreviewText('');
+      return;
+    }
+
+    let cancelled = false;
+    state.setPreviewLoading(true);
+    const chatsDir = path.join(config.storage.getProjectTempDir(), 'chats');
+    const filePath = path.join(chatsDir, session.fileName);
+
+    void loadConversationRecord(filePath)
+      .then((conversation) => {
+        if (!conversation) {
+          throw new Error('The conversation could not be read.');
+        }
+        const preview = conversation.messages
+          .filter((message) => {
+            const text = partListUnionToString(
+              message.displayContent ?? message.content,
+            ).trim();
+            return (
+              text.length > 0 &&
+              !text.startsWith('<session_context>') &&
+              !text.startsWith('<hook_context>')
+            );
+          })
+          .slice(-8)
+          .map((message) => {
+            const role = message.type === 'user' ? 'You' : 'M31A';
+            const content = partListUnionToString(
+              message.displayContent ?? message.content,
+            ).trim();
+            const shortened =
+              content.length > 280 ? `${content.slice(0, 277)}…` : content;
+            return `${role}: ${shortened}`;
+          })
+          .join('\n\n');
+        if (!cancelled) state.setPreviewText(preview);
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          state.setPreviewText(
+            error instanceof Error
+              ? `Preview unavailable: ${error.message}`
+              : 'Preview unavailable.',
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) state.setPreviewLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    config,
+    state.previewSession,
+    state.setPreviewLoading,
+    state.setPreviewText,
+  ]);
+
   useSessionBrowserInput(
     state,
     moveSelection,
@@ -872,6 +1148,8 @@ export function SessionBrowser({
     onResumeSession,
     onDeleteSession,
     onExit,
+    openPreview,
+    updateMetadata,
   );
 
   return <SessionBrowserView state={state} />;

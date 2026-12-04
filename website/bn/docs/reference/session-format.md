@@ -32,7 +32,7 @@ M31A কথোপকথনকে JSONL ফাইল হিসেবে সংর
 }
 `
 
-`kind` হলো `main` বা `subagent`। অপশনাল `memoryScratchpad`-এ `version: 1` থাকে এবং এতে `workflowSummary`, `toolSequence`, `touchedPaths`, এবং `validationStatus` থাকতে পারে `passed`, `failed`, বা `unknown`।
+`kind` হলো `main` বা `subagent`। History V2 সেশনে `history` অবজেক্টে ব্রাঞ্চ পরিচয় ও ব্যবহারকারীর সংগঠনের তথ্য থাকতে পারে: `pinned`, `archived`, `tags`, এবং `branch`। `branch`-এ `version: 2`, `conversationId`, `branchId`, `name`, `parentBranchId`, এবং `forkedFromMessageId` থাকে। পুরনো সেশনে এই ফিল্ড না থাকলেও সেগুলো স্বতন্ত্র root conversation হিসেবে লোড হয়। অপশনাল `memoryScratchpad`-এ `version: 1` থাকে এবং এতে `workflowSummary`, `toolSequence`, `touchedPaths`, এবং `validationStatus` থাকতে পারে `passed`, `failed`, বা `unknown`।
 
 ## মেসেজ রেকর্ড
 
@@ -55,9 +55,10 @@ M31A কথোপকথনকে JSONL ফাইল হিসেবে সংর
 | `{ "$rewindTo": "<messageId>" }` | সেই আইডি থেকে itibার মেসেজগুলো ট্রানকেট করুন। |
 | `{ "$patch": { ... } }` | কনটেন্ট, টুল-কল, অর্ডারিং, বা রিমুভাল প্যাচ অ্যাপ্লাই করুন। |
 | `{ "$set": { ... } }` | মেটাডেটা আপডেট করুন। লিগ্যাসি ফুল-হিস্টরি চেকপয়েন্টসও ব্যবহার করে। |
+| `{ "$historyEvent": { ... } }` | ব্রাঞ্চ তৈরি বা সেশন মেটাডেটা পরিবর্তনের টাইপযুক্ত History V2 ইভেন্ট যোগ করে। |
 | `sessionId` এবং `projectHash` সহ একটি রেকর্ড | পার্শিয়াল মেটাডেটা আপডেট। |
 
-`$patch` `id`, `content`, `toolCalls`, `updates`, `removeIds`, এবং `orderIds` স্পেসিফাই করতে পারে। লিগ্যাসি `$set` চেকপয়েন্টস `$rewindTo`-র পক্ষে ডিপ্রিকেটেড।
+`$patch` `id`, `content`, `toolCalls`, `updates`, `removeIds`, এবং `orderIds` স্পেসিফাই করতে পারে। নতুন `/rewind` `$rewindTo` দিয়ে উৎস সেশন ছোট করে না; এটি আলাদা ব্রাঞ্চ তৈরি করে। পুরনো `$rewindTo` রেকর্ড এখনও পড়া হয়। `$historyEvent`-এ `branch.created` এবং `session.metadata.updated` ইভেন্ট থাকে; এগুলো মডেল ইনপুটের অংশ নয়।
 
 ## লিমিটস এবং রিকভারি
 

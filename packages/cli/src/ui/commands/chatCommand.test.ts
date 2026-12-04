@@ -95,10 +95,11 @@ describe('chatCommand', () => {
   it('should have the correct main command definition', () => {
     expect(chatCommand.name).toBe('chat');
     expect(chatCommand.description).toBe(
-      'Browse auto-saved conversations and manage chat checkpoints',
+      'Browse auto-saved conversations, branches, tags, and checkpoints',
     );
     expect(chatCommand.autoExecute).toBe(true);
-    expect(chatCommand.subCommands).toHaveLength(6);
+    expect(chatCommand.subCommands).toHaveLength(7);
+    expect(chatCommand.subCommands?.some((command) => command.name === 'tag')).toBe(true);
   });
 
   describe('list subcommand', () => {

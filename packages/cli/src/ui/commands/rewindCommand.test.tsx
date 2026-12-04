@@ -12,6 +12,8 @@ import { coreEvents } from '@m31a/core';
 
 // Mock dependencies
 const mockRewindTo = vi.fn();
+const mockForkAtAsync = vi.fn();
+const mockResumeChat = vi.fn().mockResolvedValue(undefined);
 const mockRecordMessage = vi.fn();
 const mockSetHistory = vi.fn();
 const mockClearCurrentSequenceModel = vi.fn();
@@ -85,13 +87,23 @@ describe('rewindCommand', () => {
       sessionId: 'test-session',
     });
 
-    mockRewindTo.mockReturnValue({
-      messages: [], // Mocked rewound messages
+    mockRewindTo.mockReturnValue({ messages: [] });
+    mockForkAtAsync.mockResolvedValue({
+      conversation: {
+        sessionId: 'branch-session-id',
+        projectHash: 'project-hash',
+        startTime: '2026-12-04T00:00:00.000Z',
+        lastUpdated: '2026-12-04T00:00:00.000Z',
+        messages: [],
+      },
+      filePath: '/mock/chats/branch-session.jsonl',
     });
+    mockResumeChat.mockResolvedValue(undefined);
 
     mockGetChatRecordingService.mockReturnValue({
       getConversation: mockGetConversation,
       rewindTo: mockRewindTo,
+      forkAtAsync: mockForkAtAsync,
       recordMessage: mockRecordMessage,
     });
 
@@ -100,12 +112,14 @@ describe('rewindCommand', () => {
         agentContext: {
           m31aClient: {
             getChatRecordingService: mockGetChatRecordingService,
+            resumeChat: mockResumeChat,
             setHistory: mockSetHistory,
             clearCurrentSequenceModel: mockClearCurrentSequenceModel,
             sendMessageStream: mockSendMessageStream,
           },
           config: {
             getSessionId: () => 'test-session-id',
+            setSessionId: vi.fn(),
             getMemoryContextManager: () => ({ refresh: mockResetContext }),
             getModelAvailabilityService: () => ({
               reset: mockResetAvailability,
@@ -146,8 +160,11 @@ describe('rewindCommand', () => {
 
     await waitFor(() => {
       expect(mockRevertFileChanges).not.toHaveBeenCalled();
-      expect(mockRewindTo).toHaveBeenCalledWith('msg-id-123');
-      expect(mockSetHistory).toHaveBeenCalled();
+      expect(mockForkAtAsync).toHaveBeenCalledWith('msg-id-123');
+      expect(mockResumeChat).toHaveBeenCalledWith(
+        expect.any(Array),
+        expect.objectContaining({ filePath: '/mock/chats/branch-session.jsonl' }),
+      );
       expect(mockClearCurrentSequenceModel).toHaveBeenCalled();
       expect(mockResetAvailability).toHaveBeenCalled();
       expect(mockSetActiveModel).toHaveBeenCalledWith(
@@ -183,7 +200,7 @@ describe('rewindCommand', () => {
         mockGetConversation(),
         'msg-id-123',
       );
-      expect(mockRewindTo).toHaveBeenCalledWith('msg-id-123');
+      expect(mockForkAtAsync).toHaveBeenCalledWith('msg-id-123');
       expect(mockLoadHistory).toHaveBeenCalledWith(
         expect.any(Array),
         'New Prompt',
@@ -207,7 +224,7 @@ describe('rewindCommand', () => {
         mockGetConversation(),
         'msg-id-123',
       );
-      expect(mockRewindTo).not.toHaveBeenCalled();
+      expect(mockForkAtAsync).not.toHaveBeenCalled();
       expect(mockClearCurrentSequenceModel).not.toHaveBeenCalled();
       expect(mockResetAvailability).not.toHaveBeenCalled();
       expect(mockSetActiveModel).not.toHaveBeenCalled();
@@ -232,7 +249,7 @@ describe('rewindCommand', () => {
 
     await waitFor(() => {
       expect(mockRevertFileChanges).not.toHaveBeenCalled();
-      expect(mockRewindTo).not.toHaveBeenCalled();
+      expect(mockForkAtAsync).not.toHaveBeenCalled();
       expect(mockRemoveComponent).toHaveBeenCalled();
     });
     expect(mockSetInput).not.toHaveBeenCalled();
@@ -259,9 +276,7 @@ describe('rewindCommand', () => {
     const component = result.component as ReactElement<RewindViewerProps>;
     const onRewind = component.props.onRewind;
 
-    mockRewindTo.mockImplementation(() => {
-      throw new Error('Rewind Failed');
-    });
+    mockForkAtAsync.mockRejectedValue(new Error('Rewind Failed'));
 
     await onRewind('msg-1', 'Prompt', RewindOutcome.RewindOnly);
 
@@ -281,14 +296,14 @@ describe('rewindCommand', () => {
     const component = result.component as ReactElement<RewindViewerProps>;
     const onRewind = component.props.onRewind;
 
-    mockRewindTo.mockReturnValue(null);
+    mockForkAtAsync.mockResolvedValue(null);
 
     await onRewind('msg-1', 'Prompt', RewindOutcome.RewindOnly);
 
     await waitFor(() => {
       expect(coreEvents.emitFeedback).toHaveBeenCalledWith(
         'error',
-        'Could not fetch conversation file',
+        'Could not create a branch from this conversation point',
       );
       expect(mockRemoveComponent).toHaveBeenCalled();
     });
@@ -383,13 +398,22 @@ describe('rewindCommand', () => {
     const mockGetConversationAsync = vi
       .fn()
       .mockResolvedValue(asyncConversation);
-    const mockRewindToAsync = vi.fn().mockResolvedValue({ messages: [] });
+    const mockForkAtAsyncLocal = vi.fn().mockResolvedValue({
+      conversation: {
+        sessionId: 'branch-session-id',
+        projectHash: 'project-hash',
+        startTime: '2026-12-04T00:00:00.000Z',
+        lastUpdated: '2026-12-04T00:00:00.000Z',
+        messages: [],
+      },
+      filePath: '/mock/chats/branch-session.jsonl',
+    });
 
     mockGetChatRecordingService.mockReturnValue({
       getConversation: mockGetConversation,
       getConversationAsync: mockGetConversationAsync,
       rewindTo: mockRewindTo,
-      rewindToAsync: mockRewindToAsync,
+      forkAtAsync: mockForkAtAsyncLocal,
       recordMessage: mockRecordMessage,
     });
 
@@ -409,8 +433,8 @@ describe('rewindCommand', () => {
     );
 
     await waitFor(() => {
-      expect(mockRewindToAsync).toHaveBeenCalledWith('msg-1');
-      expect(mockRewindTo).not.toHaveBeenCalled();
+      expect(mockForkAtAsyncLocal).toHaveBeenCalledWith('msg-1');
+      expect(mockForkAtAsync).not.toHaveBeenCalled();
     });
   });
 });

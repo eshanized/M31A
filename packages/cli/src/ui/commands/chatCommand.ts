@@ -10,6 +10,7 @@ import type {
 import { CommandKind } from './types.js';
 import {
   decodeTagName,
+  updateStoredSessionHistoryMetadata,
   type MessageActionReturn,
   INITIAL_HISTORY_LENGTH,
 } from '@m31a/core';
@@ -22,6 +23,7 @@ import type {
 import { MessageType } from '../types.js';
 import { exportHistoryToFile } from '../utils/historyExportUtils.js';
 import { convertToRestPayload } from '@m31a/core';
+import { getSessionFiles } from '../../utils/sessionUtils.js';
 
 const CHECKPOINT_MENU_GROUP = 'checkpoints';
 
@@ -396,7 +398,93 @@ const checkpointCompatibilityCommand: SlashCommand = {
   subCommands: checkpointSubCommands,
 };
 
+const tagCommand: SlashCommand = {
+  name: 'tag',
+  description: 'Add or remove a tag from a saved conversation',
+  kind: CommandKind.BUILT_IN,
+  autoExecute: true,
+  takesArgs: true,
+  action: async (context, args): Promise<SlashCommandActionReturn> => {
+    const config = context.services.agentContext?.config;
+    if (!config) {
+      return {
+        type: 'message',
+        messageType: 'error',
+        content: 'Config not found',
+      };
+    }
+
+    const [identifier, rawTag, ...extra] = args.trim().split(/\s+/);
+    if (!identifier || !rawTag || extra.length > 0) {
+      return {
+        type: 'message',
+        messageType: 'error',
+        content: 'Usage: /chat tag <session-id-or-number> <tag> (prefix the tag with - to remove it).',
+      };
+    }
+
+    const remove = rawTag.startsWith('-');
+    const tag = (remove ? rawTag.slice(1) : rawTag)
+      .toLowerCase()
+      .replace(/[^a-z0-9._-]/g, '');
+    if (!tag) {
+      return {
+        type: 'message',
+        messageType: 'error',
+        content: 'Tag must contain at least one letter or number.',
+      };
+    }
+
+    const chatsDir = path.join(config.storage.getProjectTempDir(), 'chats');
+    const sessions = await getSessionFiles(chatsDir, config.getSessionId(), {
+      includeArchived: true,
+    });
+    const numericIndex = /^\d+$/.test(identifier)
+      ? Number.parseInt(identifier, 10)
+      : undefined;
+    const session =
+      sessions.find((entry) => entry.id === identifier) ??
+      (numericIndex && numericIndex > 0
+        ? sessions.find((entry) => entry.index === numericIndex)
+        : undefined);
+
+    if (!session) {
+      return {
+        type: 'message',
+        messageType: 'error',
+        content: `No saved conversation found for "${identifier}". Use /chat to browse history or --list-sessions to see session IDs.`,
+      };
+    }
+
+    const currentTags = session.history?.tags ?? [];
+    const nextTags = remove
+      ? currentTags.filter((existing) => existing !== tag)
+      : Array.from(new Set([...currentTags, tag]));
+    const updated = await updateStoredSessionHistoryMetadata(
+      config,
+      session.id,
+      { tags: nextTags },
+    );
+    if (!updated) {
+      return {
+        type: 'message',
+        messageType: 'error',
+        content: 'The selected conversation could not be updated.',
+      };
+    }
+
+    return {
+      type: 'message',
+      messageType: 'info',
+      content: remove
+        ? `Removed #${tag} from "${session.displayName}".`
+        : `Added #${tag} to "${session.displayName}".`,
+    };
+  },
+};
+
 export const chatResumeSubCommands: SlashCommand[] = [
+  tagCommand,
   ...checkpointSubCommands.map((subCommand) => ({
     ...subCommand,
     suggestionGroup: CHECKPOINT_MENU_GROUP,
@@ -408,7 +496,7 @@ import { parseSlashCommand } from '../../utils/commands.js';
 
 export const chatCommand: SlashCommand = {
   name: 'chat',
-  description: 'Browse auto-saved conversations and manage chat checkpoints',
+  description: 'Browse auto-saved conversations, branches, tags, and checkpoints',
   kind: CommandKind.BUILT_IN,
   autoExecute: true,
   action: async (context, args) => {
