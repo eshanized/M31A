@@ -71,6 +71,7 @@ export class ImpactSourceDiscovery {
     const allPatterns = [
       ...DEFAULT_IMPACT_EXCLUDES,
       ...settings.excludePatterns,
+      ...settings.customExcludes,
     ];
     this.excludeMatchers = allPatterns.map((pattern) =>
       picomatch(pattern, { dot: true, nocase: process.platform === 'win32' }),

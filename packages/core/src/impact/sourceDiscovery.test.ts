@@ -156,4 +156,35 @@ describe('ImpactSourceDiscovery', () => {
       discovery.discover(context, controller.signal),
     ).rejects.toThrow('aborted');
   });
+
+  it('respects customExcludes from user configuration', async () => {
+    await fs.mkdir(path.join(workspaceA, 'src'), { recursive: true });
+    await fs.mkdir(path.join(workspaceA, 'generated'), { recursive: true });
+    await fs.writeFile(
+      path.join(workspaceA, 'src/main.ts'),
+      'export const a = 1;\n',
+    );
+    await fs.writeFile(
+      path.join(workspaceA, 'generated/auto.ts'),
+      'export const b = 2;\n',
+    );
+    await fs.writeFile(
+      path.join(workspaceA, 'src/manual.gen.ts'),
+      'export const c = 3;\n',
+    );
+
+    const context = new WorkspaceContext(workspaceA);
+    const discovery = new ImpactSourceDiscovery(
+      createImpactSettings({
+        customExcludes: ['**/generated/**', '**/*.gen.ts'],
+      }),
+    );
+
+    const result = await discovery.discover(context);
+    const rels = result.files.map((f) => f.relativePath);
+
+    expect(rels).toContain('src/main.ts');
+    expect(rels).not.toContain('generated/auto.ts');
+    expect(rels).not.toContain('src/manual.gen.ts');
+  });
 });

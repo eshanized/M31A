@@ -1550,6 +1550,16 @@
               "items": {
                 "type": "string"
               }
+            },
+            "customExcludes": {
+              "title": "Custom Exclude Patterns",
+              "description": "Additional glob patterns to exclude from file discovery and Impact indexing. These are inline patterns (e.g. \"**/generated/**\", \"*.generated.ts\") rather than paths to ignore files.",
+              "markdownDescription": "Additional glob patterns to exclude from file discovery and Impact indexing. These are inline patterns (e.g. \"**/generated/**\", \"*.generated.ts\") rather than paths to ignore files.\n\n- Category: `Context`\n- Requires restart: `yes`\n- Default: `[]`",
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             }
           },
           "additionalProperties": false

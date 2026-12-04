@@ -11,6 +11,8 @@ import { DEFAULT_FILE_EXCLUDES } from '../utils/ignorePatterns.js';
 export interface ImpactSettings {
   /** Custom glob exclusion patterns added on top of default excludes and ignore files. */
   excludePatterns: string[];
+  /** Additional custom glob exclusion patterns from user configuration. */
+  customExcludes: string[];
   /** Maximum single file size (in bytes) eligible for AST parsing. */
   maxFileSizeBytes: number;
   /** Maximum number of source files discovered per workspace root. */
@@ -76,6 +78,7 @@ export const DEFAULT_IMPACT_DIRECTORY_EXCLUDES: readonly string[] = [
 
 export const DEFAULT_IMPACT_SETTINGS: ImpactSettings = {
   excludePatterns: [],
+  customExcludes: [],
   maxFileSizeBytes: 1024 * 1024, // 1 MiB
   maxFiles: 20_000,
   defaultMaxDepth: 8,
@@ -104,6 +107,10 @@ export function createImpactSettings(
       overrides?.customIgnoreFilePaths ??
       fileFiltering?.customIgnoreFilePaths ??
       DEFAULT_IMPACT_SETTINGS.customIgnoreFilePaths,
+    customExcludes:
+      overrides?.customExcludes ??
+      fileFiltering?.customExcludes ??
+      DEFAULT_IMPACT_SETTINGS.customExcludes,
     excludePatterns: overrides?.excludePatterns ?? [],
     maxFileSizeBytes:
       overrides?.maxFileSizeBytes ?? DEFAULT_IMPACT_SETTINGS.maxFileSizeBytes,
@@ -136,6 +143,7 @@ export function computeConfigFingerprint(parts: {
   hash.update(
     JSON.stringify({
       excludePatterns: [...parts.settings.excludePatterns].sort(),
+      customExcludes: [...parts.settings.customExcludes].sort(),
       respectGitIgnore: parts.settings.respectGitIgnore,
       respectM31aIgnore: parts.settings.respectM31aIgnore,
       customIgnoreFilePaths: [...parts.settings.customIgnoreFilePaths].sort(),

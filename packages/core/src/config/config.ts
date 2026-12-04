@@ -612,6 +612,7 @@ export interface ConfigParameters {
     maxFileCount?: number;
     searchTimeout?: number;
     customIgnoreFilePaths?: string[];
+    customExcludes?: string[];
   };
   checkpointing?: boolean;
   proxy?: string;
@@ -736,6 +737,30 @@ export interface ConfigParameters {
   logRagSnippets?: boolean;
 }
 
+/**
+ * Sanitizes and normalizes custom exclude patterns.
+ * - Trims whitespace.
+ * - Removes empty/duplicate entries.
+ * - Rejects patterns containing path traversal attempts.
+ */
+function sanitizeExcludePatterns(patterns: string[] | undefined): string[] {
+  if (!patterns || !Array.isArray(patterns)) {
+    return [];
+  }
+  const seen = new Set<string>();
+  const sanitized: string[] = [];
+  for (const raw of patterns) {
+    if (typeof raw !== 'string') continue;
+    const pattern = raw.trim();
+    if (!pattern) continue;
+    if (pattern.includes('..')) continue;
+    if (seen.has(pattern)) continue;
+    seen.add(pattern);
+    sanitized.push(pattern);
+  }
+  return sanitized;
+}
+
 export class Config implements McpContext, AgentLoopContext {
   readonly config: Config = this;
   promptId: string;
@@ -814,6 +839,7 @@ export class Config implements McpContext, AgentLoopContext {
     maxFileCount: number;
     searchTimeout: number;
     customIgnoreFilePaths: string[];
+    customExcludes: string[];
   };
   private fileDiscoveryService: FileDiscoveryService | null = null;
   private gitService: GitService | undefined = undefined;
@@ -1088,6 +1114,9 @@ export class Config implements McpContext, AgentLoopContext {
         DEFAULT_FILE_FILTERING_OPTIONS.searchTimeout ??
         5000,
       customIgnoreFilePaths: params.fileFiltering?.customIgnoreFilePaths ?? [],
+      customExcludes: sanitizeExcludePatterns(
+        params.fileFiltering?.customExcludes,
+      ),
     };
     this.checkpointing = params.checkpointing ?? false;
     this.proxy = params.proxy;
@@ -2620,17 +2649,11 @@ export class Config implements McpContext, AgentLoopContext {
 
   /**
    * Gets custom file exclusion patterns from configuration.
-   * TODO: This is a placeholder implementation. In the future, this could
-   * read from settings files, CLI arguments, or environment variables.
+   * Returns inline glob patterns from the `context.fileFiltering.customExcludes`
+   * setting, sanitized to prevent path traversal.
    */
   getCustomExcludes(): string[] {
-    // Placeholder implementation - returns empty array for now
-    // Future implementation could read from:
-    // - User settings file
-    // - Project-specific configuration
-    // - Environment variables
-    // - CLI arguments
-    return [];
+    return this.fileFiltering.customExcludes;
   }
 
   getCheckpointingEnabled(): boolean {
@@ -2684,6 +2707,7 @@ export class Config implements McpContext, AgentLoopContext {
         respectGitIgnore: this.fileFiltering.respectGitIgnore,
         respectM31aIgnore: this.fileFiltering.respectM31aIgnore,
         customIgnoreFilePaths: this.fileFiltering.customIgnoreFilePaths,
+        customExcludes: this.fileFiltering.customExcludes,
         maxFiles: this.fileFiltering.maxFileCount,
         enablePersistence,
       },

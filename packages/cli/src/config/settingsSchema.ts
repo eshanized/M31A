@@ -1493,6 +1493,18 @@ const SETTINGS_SCHEMA = {
             items: { type: 'string' },
             mergeStrategy: MergeStrategy.UNION,
           },
+          customExcludes: {
+            type: 'array',
+            label: 'Custom Exclude Patterns',
+            category: 'Context',
+            requiresRestart: true,
+            default: [] as string[],
+            description:
+              'Additional glob patterns to exclude from file discovery and Impact indexing. These are inline patterns (e.g. "**/generated/**", "*.generated.ts") rather than paths to ignore files.',
+            showInDialog: true,
+            items: { type: 'string' },
+            mergeStrategy: MergeStrategy.UNION,
+          },
         },
       },
     },
