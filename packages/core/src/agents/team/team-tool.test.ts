@@ -208,7 +208,10 @@ describe('TeamTool', () => {
       config.storage.getProjectTempDir = () => dir;
       let runCount = 0;
       let finishRun!: () => void;
-      const asyncTool = new TeamTool(config, createMockMessageBus(), async () => {
+      const asyncTool = new TeamTool(
+        config,
+        createMockMessageBus(),
+        async () => {
         runCount += 1;
         await new Promise<void>((resolve) => {
           finishRun = resolve;
@@ -409,7 +412,9 @@ describe('TeamTool', () => {
     expect(JSON.parse(String(result.llmContent))).toEqual([]);
   });
   it(
+  it(
     'rejects parallel tasks connected by a statically resolved Impact dependency',
+    async () => {
     async () => {
       await fs.promises.mkdir(path.join(dir, 'src'), { recursive: true });
       await fs.promises.writeFile(
@@ -452,7 +457,9 @@ describe('TeamTool', () => {
           ownedPaths: ['src/a.ts'],
         })
         .execute({ abortSignal: signal });
-      expect(JSON.parse(String(first.llmContent)).semanticAnalysis.checked).toBe(
+      expect(
+        JSON.parse(String(first.llmContent)).semanticAnalysis.checked,
+      ).toBe(
         false,
       );
 
