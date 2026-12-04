@@ -1,7 +1,7 @@
 import { type HttpHeaders, DefaultAgentCardResolver } from '@a2a-js/sdk/client';
 import type { AgentCard } from '@a2a-js/sdk';
 import { BaseA2AAuthProvider } from './base-provider.js';
-import type { OAuth2AuthConfig } from './types.js';
+import type { A2AAuthProviderType, OAuth2AuthConfig } from './types.js';
 import { MCPOAuthTokenStorage } from '../../mcp/oauth-token-storage.js';
 import type { OAuthToken } from '../../mcp/token-storage/types.js';
 import {
@@ -28,22 +28,24 @@ import { Storage } from '../../config/storage.js';
  * and persists tokens via `MCPOAuthTokenStorage`.
  */
 export class OAuth2AuthProvider extends BaseA2AAuthProvider {
-  readonly type = 'oauth2';
+  readonly type: A2AAuthProviderType = 'oauth2';
 
-  private readonly tokenStorage: MCPOAuthTokenStorage;
-  private cachedToken: OAuthToken | null = null;
-  private pendingAuthPromise: Promise<OAuthToken> | null = null;
+  protected readonly tokenStorage: MCPOAuthTokenStorage;
+  protected cachedToken: OAuthToken | null = null;
+  protected pendingAuthPromise: Promise<OAuthToken> | null = null;
 
   /** Resolved OAuth URLs — may come from config or agent card. */
-  private authorizationUrl: string | undefined;
-  private tokenUrl: string | undefined;
-  private scopes: string[] | undefined;
+  protected authorizationUrl: string | undefined;
+  protected tokenUrl: string | undefined;
+  protected scopes: string[] | undefined;
+  /** RFC 9207 issuer checked by the local callback server, when known. */
+  protected expectedIssuer: string | undefined;
 
   constructor(
-    private readonly config: OAuth2AuthConfig,
-    private readonly agentName: string,
+    protected readonly config: OAuth2AuthConfig,
+    protected readonly agentName: string,
     agentCard?: AgentCard,
-    private readonly agentCardUrl?: string,
+    protected readonly agentCardUrl?: string,
   ) {
     super();
     this.tokenStorage = new MCPOAuthTokenStorage(
@@ -251,7 +253,7 @@ export class OAuth2AuthProvider extends BaseA2AAuthProvider {
   /**
    * Run a full OAuth 2.0 Authorization Code + PKCE flow through the browser.
    */
-  private async authenticateInteractively(): Promise<OAuthToken> {
+  protected async authenticateInteractively(): Promise<OAuthToken> {
     if (!this.config.client_id) {
       throw new Error(
         `OAuth2 authentication for agent "${this.agentName}" requires a client_id. ` +
@@ -265,17 +267,16 @@ export class OAuth2AuthProvider extends BaseA2AAuthProvider {
       );
     }
 
-    const flowConfig: OAuthFlowConfig = {
-      clientId: this.config.client_id,
-      clientSecret: this.config.client_secret,
-      authorizationUrl: this.authorizationUrl,
-      tokenUrl: this.tokenUrl,
-      scopes: this.scopes,
-    };
+    const flowConfig = this.buildFlowConfig();
 
     const pkceParams = generatePKCEParams();
     const preferredPort = getPortFromUrl(flowConfig.redirectUri);
-    const callbackServer = startCallbackServer(pkceParams.state, preferredPort);
+    const callbackServer = startCallbackServer(
+      pkceParams.state,
+      preferredPort,
+      this.expectedIssuer,
+      this.expectedIssuer !== undefined,
+    );
     const redirectPort = await callbackServer.port;
 
     const authUrl = buildAuthorizationUrl(
@@ -344,6 +345,23 @@ export class OAuth2AuthProvider extends BaseA2AAuthProvider {
 
     debugLogger.debug('✓ OAuth2 authentication successful! Token saved.');
     return token;
+  }
+
+  /**
+   * Build the flow configuration used for both authorization and token
+   * requests. Subclasses (notably OIDC) extend this with audience/redirect
+   * settings without duplicating the interactive flow.
+   */
+  protected buildFlowConfig(): OAuthFlowConfig {
+    return {
+      clientId: this.config.client_id ?? '',
+      clientSecret: this.config.client_secret,
+      authorizationUrl: this.authorizationUrl ?? '',
+      tokenUrl: this.tokenUrl ?? '',
+      scopes: this.scopes,
+      redirectUri: (this.config as { redirect_uri?: string }).redirect_uri,
+      audiences: (this.config as { audiences?: string[] }).audiences,
+    };
   }
 
   /**

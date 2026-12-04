@@ -112,6 +112,7 @@ const apiKeyAuthSchema = z.object({
   type: z.literal('apiKey'),
   key: z.string().min(1, 'API key is required'),
   name: z.string().optional(),
+  in: z.enum(['header', 'query', 'cookie']).optional(),
 });
 
 const httpAuthSchema = z.object({
@@ -139,11 +140,22 @@ const oauth2AuthSchema = z.object({
   registration_url: z.string().url().optional(),
 });
 
+const openIdConnectAuthSchema = z.object({
+  ...baseAuthFields,
+  type: z.literal('openIdConnect'),
+  issuer_url: z.string().url(),
+  client_id: z.string().min(1),
+  client_secret: z.string().optional(),
+  target_audience: z.string().optional(),
+  scopes: z.array(z.string()).optional(),
+});
+
 const authConfigSchema = z
   .discriminatedUnion('type', [
     apiKeyAuthSchema,
     httpAuthSchema,
     oauth2AuthSchema,
+    openIdConnectAuthSchema,
   ])
   .superRefine((data, ctx) => {
     if (data.type === 'http') {
@@ -403,6 +415,7 @@ function convertFrontmatterAuthToConfig(
         type: 'apiKey',
         key: frontmatter.key,
         name: frontmatter.name,
+        in: frontmatter.in,
       };
 
     case 'http':
@@ -433,6 +446,16 @@ function convertFrontmatterAuthToConfig(
         default:
           throw new Error(`Unknown HTTP scheme: ${frontmatter.scheme}`);
       }
+
+    case 'openIdConnect':
+      return {
+        type: 'openIdConnect',
+        issuer_url: frontmatter.issuer_url,
+        client_id: frontmatter.client_id,
+        client_secret: frontmatter.client_secret,
+        target_audience: frontmatter.target_audience,
+        scopes: frontmatter.scopes,
+      };
 
     case 'oauth':
       return {

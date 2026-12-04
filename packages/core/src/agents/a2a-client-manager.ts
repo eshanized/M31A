@@ -20,6 +20,7 @@ import * as grpc from '@grpc/grpc-js';
 import { v4 as uuidv4 } from 'uuid';
 import { Agent as UndiciAgent, ProxyAgent } from 'undici';
 import { normalizeAgentCard } from './a2aUtils.js';
+import { ApiKeyAuthProvider } from './auth-provider/api-key-provider.js';
 import type { AgentCardLoadOptions } from './types.js';
 import type { Config } from '../config/config.js';
 import { debugLogger } from '../utils/debugLogger.js';
@@ -90,10 +91,28 @@ export class A2AClientManager {
     // Authenticated fetch for API calls (transports).
     let authFetch: typeof fetch = this.a2aFetch;
     if (authHandler) {
-      authFetch = createAuthenticatingFetchWithRetry(
+      const authenticatingFetch = createAuthenticatingFetchWithRetry(
         this.a2aFetch,
         authHandler,
       );
+      // AuthenticationHandler is header-only. Query/cookie API keys are
+      // applied to the URL/cookie of each authenticated request here.
+      if (
+        authHandler instanceof ApiKeyAuthProvider &&
+        authHandler.location !== 'header'
+      ) {
+        const keyProvider = authHandler;
+        authFetch = async (
+          input: RequestInfo | URL,
+          init?: RequestInit,
+        ): Promise<Response> => {
+          const [decoratedInput, decoratedInit] =
+            await keyProvider.decorateRequest(input, init);
+          return authenticatingFetch(decoratedInput, decoratedInit);
+        };
+      } else {
+        authFetch = authenticatingFetch;
+      }
     }
 
     // Use unauthenticated fetch for the agent card unless explicitly required.

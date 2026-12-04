@@ -92,6 +92,57 @@ describe('ApiKeyAuthProvider', () => {
     });
   });
 
+  describe('request decoration', () => {
+    it('should append the key to the query string when configured', async () => {
+      const provider = new ApiKeyAuthProvider({
+        type: 'apiKey',
+        key: 'query-key',
+        name: 'api_key',
+        in: 'query',
+      });
+      await provider.initialize();
+
+      const [input] = await provider.decorateRequest(
+        'https://agent.example.com/message?existing=1',
+      );
+      const url = new URL(input as string);
+      expect(url.searchParams.get('existing')).toBe('1');
+      expect(url.searchParams.get('api_key')).toBe('query-key');
+    });
+
+    it('should append the key to cookies when configured', async () => {
+      const provider = new ApiKeyAuthProvider({
+        type: 'apiKey',
+        key: 'cookie key',
+        name: 'session',
+        in: 'cookie',
+      });
+      await provider.initialize();
+
+      const [, init] = await provider.decorateRequest(
+        'https://agent.example.com/message',
+        { headers: { 'X-Trace': 'abc' } },
+      );
+      const headers = new Headers(init?.headers);
+      expect(headers.get('X-Trace')).toBe('abc');
+      expect(headers.get('Cookie')).toBe('session=cookie%20key');
+    });
+
+    it('should leave header-located keys untouched', async () => {
+      const provider = new ApiKeyAuthProvider({
+        type: 'apiKey',
+        key: 'header-key',
+      });
+      await provider.initialize();
+
+      const [input, init] = await provider.decorateRequest(
+        'https://agent.example.com/message',
+      );
+      expect(input).toBe('https://agent.example.com/message');
+      expect(init).toBeUndefined();
+    });
+  });
+
   describe('shouldRetryWithHeaders', () => {
     it('should return undefined for non-auth errors', async () => {
       const provider = new ApiKeyAuthProvider({

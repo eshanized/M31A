@@ -37,13 +37,54 @@ export class ApiKeyAuthProvider extends BaseA2AAuthProvider {
     }
   }
 
-  async headers(): Promise<HttpHeaders> {
+  /** The configured transport location for this API key. */
+  get location(): 'header' | 'query' | 'cookie' {
+    return this.config.in ?? 'header';
+  }
+
+  private getKey(): string {
     if (!this.resolvedKey) {
       throw new Error(
         'ApiKeyAuthProvider not initialized. Call initialize() first.',
       );
     }
-    return { [this.headerName]: this.resolvedKey };
+    return this.resolvedKey;
+  }
+
+  async headers(): Promise<HttpHeaders> {
+    return { [this.headerName]: this.getKey() };
+  }
+
+  /**
+   * Apply query/cookie API keys to an outgoing request. The SDK's
+   * AuthenticationHandler contract is header-only, so request decoration is
+   * performed by the A2A client manager using this method.
+   */
+  async decorateRequest(
+    input: RequestInfo | URL,
+    init?: RequestInit,
+  ): Promise<[RequestInfo | URL, RequestInit | undefined]> {
+    const location = this.location;
+    if (location === 'header') {
+      return [input, init];
+    }
+    const key = this.getKey();
+
+    if (location === 'cookie') {
+      const headers = new Headers(init?.headers);
+      headers.append('Cookie', `${this.headerName}=${encodeURIComponent(key)}`);
+      return [input, { ...init, headers }];
+    }
+
+    const url = new URL(
+      typeof input === 'string'
+        ? input
+        : input instanceof URL
+          ? input.toString()
+          : input.url,
+    );
+    url.searchParams.set(this.headerName, key);
+    return [url, init];
   }
 
   /**

@@ -65,9 +65,21 @@ export class A2AAuthProviderFactory {
         return provider;
       }
 
-      case 'openIdConnect':
-        // TODO: Implement
-        throw new Error('openIdConnect auth provider not yet implemented');
+      case 'openIdConnect': {
+        // Dynamic import mirrors the OAuth2 path and keeps token-storage out
+        // of the factory's static startup graph.
+        const { OpenIdConnectAuthProvider } = await import(
+          './openid-connect-provider.js'
+        );
+        const provider = new OpenIdConnectAuthProvider(
+          authConfig,
+          options.agentName ?? 'unknown',
+          agentCard,
+          options.agentCardUrl,
+        );
+        await provider.initialize();
+        return provider;
+      }
 
       default: {
         const _exhaustive: never = authConfig;
@@ -146,7 +158,14 @@ export class A2AAuthProviderFactory {
       switch (scheme.type) {
         case 'apiKey':
           if (authConfig.type === 'apiKey') {
-            return { matched: true, missingConfig: [] };
+            const location = authConfig.in ?? 'header';
+            if (location === scheme.in) {
+              return { matched: true, missingConfig: [] };
+            }
+            missingConfig.push(
+              `Scheme '${schemeName}' requires API key in '${scheme.in}', but '${location}' was configured`,
+            );
+            break;
           }
           missingConfig.push(
             `Scheme '${schemeName}' requires apiKey authentication`,

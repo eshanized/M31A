@@ -90,6 +90,55 @@ describe('A2AAuthProviderFactory', () => {
         expect(result).toEqual({ valid: true });
       });
 
+      it.each(['query', 'cookie'] as const)(
+        'should match apiKey config with %s location scheme',
+        (location) => {
+          const authConfig: A2AAuthConfig = {
+            type: 'apiKey',
+            key: 'my-key',
+            in: location,
+          };
+          const securitySchemes: Record<string, SecurityScheme> = {
+            apiKeyAuth: {
+              type: 'apiKey',
+              name: 'api_key',
+              in: location,
+            },
+          };
+
+          expect(
+            A2AAuthProviderFactory.validateAuthConfig(
+              authConfig,
+              securitySchemes,
+            ),
+          ).toEqual({ valid: true });
+        },
+      );
+
+      it('should reject an apiKey configured in a different location', () => {
+        const authConfig: A2AAuthConfig = {
+          type: 'apiKey',
+          key: 'my-key',
+          in: 'query',
+        };
+        const securitySchemes: Record<string, SecurityScheme> = {
+          apiKeyAuth: {
+            type: 'apiKey',
+            name: 'api_key',
+            in: 'cookie',
+          },
+        };
+
+        const result = A2AAuthProviderFactory.validateAuthConfig(
+          authConfig,
+          securitySchemes,
+        );
+        expect(result.valid).toBe(false);
+        expect(result.diff?.missingConfig).toContain(
+          "Scheme 'apiKeyAuth' requires API key in 'cookie', but 'query' was configured",
+        );
+      });
+
       it('should not match http config with apiKey scheme', () => {
         const authConfig: A2AAuthConfig = {
           type: 'http',
