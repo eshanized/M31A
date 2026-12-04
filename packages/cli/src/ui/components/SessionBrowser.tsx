@@ -150,6 +150,7 @@ import {
   sortSessions,
   filterSessions,
   parseFtsSnippet,
+  reconcileSessionSelectionAfterUpdate,
   searchSessionsWithFts,
 } from './SessionBrowser/utils.js';
 
@@ -205,9 +206,18 @@ const MatchSnippetDisplay = ({
   }
 
   const firstMatch = session.matchSnippets[0];
-  const rolePrefix = firstMatch.role === 'user' ? 'You:   ' : 'M31A:  ';
+  const rolePrefix =
+    firstMatch.role === 'user'
+      ? 'You:   '
+      : firstMatch.role === 'summary'
+        ? 'Summary: '
+        : 'M31A:  ';
   const roleColor = textColor(
-    firstMatch.role === 'user' ? theme.status.success : theme.text.link,
+    firstMatch.role === 'user'
+      ? theme.status.success
+      : firstMatch.role === 'summary'
+        ? theme.text.accent
+        : theme.text.link,
   );
 
   return (
@@ -580,7 +590,7 @@ const useLoadSessions = (config: Config, state: SessionBrowserState) => {
             const matches = hits.flatMap((hit) => {
               const session = sessionsById.get(hit.sessionId);
               if (!session) return [];
-              const matchSnippets = parseFtsSnippet(hit.snippet);
+              const matchSnippets = parseFtsSnippet(hit.snippet, hit.role);
               return [
                 {
                   ...session,
@@ -1082,15 +1092,39 @@ export function SessionBrowser({
       if (!updated) {
         throw new Error('The stored conversation could not be found.');
       }
-      setSessions((previous) =>
-        previous.map((item) =>
-          item.id === session.id
-            ? { ...item, history: { ...item.history, ...updates } }
-            : item,
-        ),
+      const nextSessions = state.sessions.map((item) =>
+        item.id === session.id
+          ? { ...item, history: { ...item.history, ...updates } }
+          : item,
       );
+      setSessions(nextSessions);
+
+      const selection = reconcileSessionSelectionAfterUpdate({
+        sessions: nextSessions,
+        selectedSessionId: session.id,
+        previousIndex: state.activeIndex,
+        previousScrollOffset: state.scrollOffset,
+        showArchived: state.showArchived,
+        searchQuery: state.searchQuery,
+        sortOrder: state.sortOrder,
+        sortReverse: state.sortReverse,
+      });
+      state.setActiveIndex(selection.activeIndex);
+      state.setScrollOffset(selection.scrollOffset);
     },
-    [config, setSessions],
+    [
+      config,
+      setSessions,
+      state.activeIndex,
+      state.scrollOffset,
+      state.showArchived,
+      state.searchQuery,
+      state.sortOrder,
+      state.sortReverse,
+      state.setActiveIndex,
+      state.setScrollOffset,
+      state.sessions,
+    ],
   );
   const openPreview = useCallback(
     (session: SessionInfo) => {
