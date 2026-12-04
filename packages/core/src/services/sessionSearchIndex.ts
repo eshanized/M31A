@@ -629,6 +629,8 @@ export class SessionSearchIndex {
           projectRoot,
           summary: parsed.summary,
           content: parsed.content,
+          userContent: parsed.userContent,
+          assistantContent: parsed.assistantContent,
           updatedAt: parsed.updatedAt ?? stat.mtime.toISOString(),
           filePath: fullPath,
           mtimeMs: stat.mtimeMs,
