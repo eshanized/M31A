@@ -17,13 +17,10 @@ export { DEFAULT_TRUNCATE_TOOL_OUTPUT_THRESHOLD } from './src/config/config.js';
 export { detectIdeFromEnv } from './src/ide/detect-ide.js';
 export {
   logExtensionEnable,
-  logIdeConnection,
   logExtensionDisable,
 } from './src/telemetry/loggers.js';
 
 export {
-  IdeConnectionEvent,
-  IdeConnectionType,
   ExtensionInstallEvent,
   ExtensionDisableEvent,
   ExtensionEnableEvent,

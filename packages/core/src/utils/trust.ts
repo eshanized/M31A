@@ -7,7 +7,6 @@ import { Storage } from '../config/storage.js';
 import { normalizePath, isSubpath } from './paths.js';
 import { FatalConfigError, getErrorMessage } from './errors.js';
 import { coreEvents } from './events.js';
-import { ideContextStore } from '../ide/ideContext.js';
 
 export enum TrustLevel {
   TRUST_FOLDER = 'TRUST_FOLDER',
@@ -17,7 +16,6 @@ export enum TrustLevel {
 
 export type TrustResult =
   | { isTrusted: boolean; source: 'env' }
-  | { isTrusted: boolean; source: 'ide' }
   | { isTrusted: boolean; source: 'file' }
   | { isTrusted: boolean | undefined; source: undefined };
 
@@ -51,11 +49,6 @@ export function checkPathTrust(options: TrustOptions): TrustResult {
 
   if (!options.isFolderTrustEnabled) {
     return { isTrusted: true, source: undefined };
-  }
-
-  const ideTrust = ideContextStore.get()?.workspaceState?.isTrusted;
-  if (ideTrust !== undefined) {
-    return { isTrusted: ideTrust, source: 'ide' };
   }
 
   const folders = loadTrustedFolders();

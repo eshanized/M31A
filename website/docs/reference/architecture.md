@@ -16,7 +16,6 @@ single-executable application (SEA).
 | `@m31a/genai` | `packages/genai` | Structural request and response types bridged to NVIDIA NIM. |
 | `@m31a/devtools` | `packages/devtools` | Integrated developer tools inspector. |
 | `@m31a/test-utils` | `packages/test-utils` | Shared test utilities and harness. |
-| `m31a-ide-companion` | `packages/vscode-ide-companion` | VS Code companion extension. |
 
 ESLint enforces import boundaries between packages; use package imports rather
 than relative paths across workspaces.

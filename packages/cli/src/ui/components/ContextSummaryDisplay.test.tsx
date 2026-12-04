@@ -29,11 +29,6 @@ describe('<ContextSummaryDisplay />', () => {
     m31aMdFileCount: 0,
     contextFileNames: [],
     mcpServers: {},
-    ideContext: {
-      workspaceState: {
-        openFiles: [],
-      },
-    },
     skillCount: 1,
   };
 
@@ -43,11 +38,6 @@ describe('<ContextSummaryDisplay />', () => {
       m31aMdFileCount: 1,
       contextFileNames: ['M31A.md'],
       mcpServers: { 'test-server': { command: 'test' } },
-      ideContext: {
-        workspaceState: {
-          openFiles: [{ path: '/a/b/c', timestamp: Date.now() }],
-        },
-      },
     };
     const { lastFrame, unmount } = await renderWithWidth(120, props);
     expect(lastFrame()).toMatchSnapshot();
@@ -60,11 +50,6 @@ describe('<ContextSummaryDisplay />', () => {
       m31aMdFileCount: 1,
       contextFileNames: ['M31A.md'],
       mcpServers: { 'test-server': { command: 'test' } },
-      ideContext: {
-        workspaceState: {
-          openFiles: [{ path: '/a/b/c', timestamp: Date.now() }],
-        },
-      },
     };
     const { lastFrame, unmount } = await renderWithWidth(60, props);
     expect(lastFrame()).toMatchSnapshot();
@@ -77,12 +62,7 @@ describe('<ContextSummaryDisplay />', () => {
       m31aMdFileCount: 0,
       contextFileNames: [],
       mcpServers: {},
-      skillCount: 0,
-      ideContext: {
-        workspaceState: {
-          openFiles: [{ path: '/a/b/c', timestamp: Date.now() }],
-        },
-      },
+      skillCount: 1,
     };
     const { lastFrame, unmount } = await renderWithWidth(60, props);
     expect(lastFrame()).toMatchSnapshot();

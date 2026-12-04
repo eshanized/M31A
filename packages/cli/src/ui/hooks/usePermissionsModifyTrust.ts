@@ -16,7 +16,6 @@ import { coreEvents } from '@m31a/core';
 interface TrustState {
   currentTrustLevel: TrustLevel | undefined;
   isInheritedTrustFromParent: boolean;
-  isInheritedTrustFromIde: boolean;
 }
 
 function getInitialTrustState(
@@ -31,7 +30,6 @@ function getInitialTrustState(
     return {
       currentTrustLevel: explicitTrustLevel,
       isInheritedTrustFromParent: false,
-      isInheritedTrustFromIde: false,
     };
   }
 
@@ -47,7 +45,6 @@ function getInitialTrustState(
   return {
     currentTrustLevel: explicitTrustLevel,
     isInheritedTrustFromParent: !!(source === 'file' && isInheritedTrust),
-    isInheritedTrustFromIde: !!(source === 'ide' && isInheritedTrust),
   };
 }
 
@@ -76,9 +73,6 @@ export const usePermissionsModifyTrust = (
   >();
   const [isInheritedTrustFromParent] = useState(
     initialState.isInheritedTrustFromParent,
-  );
-  const [isInheritedTrustFromIde] = useState(
-    initialState.isInheritedTrustFromIde,
   );
   const [needsRestart, setNeedsRestart] = useState(false);
 
@@ -112,17 +106,15 @@ export const usePermissionsModifyTrust = (
         newConfig,
       );
 
-      if (trustLevel === TrustLevel.DO_NOT_TRUST && isTrusted) {
-        let message =
-          'Note: This folder is still trusted because the connected IDE workspace is trusted.';
-        if (source === 'file') {
-          message =
-            'Note: This folder is still trusted because a parent folder is trusted.';
-        }
+      if (
+        trustLevel === TrustLevel.DO_NOT_TRUST &&
+        isTrusted &&
+        source === 'file'
+      ) {
         addItem(
           {
             type: MessageType.WARNING,
-            text: message,
+            text: 'Note: This folder is still trusted because a parent folder is trusted.',
           },
           Date.now(),
         );
@@ -174,7 +166,6 @@ export const usePermissionsModifyTrust = (
     cwd,
     currentTrustLevel,
     isInheritedTrustFromParent,
-    isInheritedTrustFromIde,
     needsRestart,
     updateTrustLevel,
     commitTrustLevelChange,

@@ -54,7 +54,6 @@ const { StickyHeader } = await import('./StickyHeader.js');
 describe('ToolConfirmationQueue', () => {
   const mockConfig = {
     isTrustedFolder: () => true,
-    getIdeMode: () => false,
     getApprovalMode: () => 'default',
     getDisableAlwaysAllow: () => false,
     getModel: () => 'm31a-pro',

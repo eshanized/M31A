@@ -1197,37 +1197,6 @@ export class MalformedJsonResponseEvent implements BaseTelemetryEvent {
   }
 }
 
-export enum IdeConnectionType {
-  START = 'start',
-  SESSION = 'session',
-}
-
-export const EVENT_IDE_CONNECTION = 'm31a_cli.ide_connection';
-export class IdeConnectionEvent {
-  'event.name': 'ide_connection';
-  'event.timestamp': string;
-  connection_type: IdeConnectionType;
-
-  constructor(connection_type: IdeConnectionType) {
-    this['event.name'] = 'ide_connection';
-    this['event.timestamp'] = new Date().toISOString();
-    this.connection_type = connection_type;
-  }
-
-  toOpenTelemetryAttributes(config: Config): LogAttributes {
-    return {
-      ...getCommonAttributes(config),
-      'event.name': EVENT_IDE_CONNECTION,
-      'event.timestamp': this['event.timestamp'],
-      connection_type: this.connection_type,
-    };
-  }
-
-  toLogBody(): string {
-    return `Ide connection. Type: ${this.connection_type}.`;
-  }
-}
-
 export const EVENT_CONVERSATION_FINISHED = 'm31a_cli.conversation_finished';
 export class ConversationFinishedEvent {
   'event_name': 'conversation_finished';
@@ -1889,7 +1858,6 @@ export type TelemetryEvent =
   | LoopDetectionDisabledEvent
   | NextSpeakerCheckEvent
   | MalformedJsonResponseEvent
-  | IdeConnectionEvent
   | ConversationFinishedEvent
   | SlashCommandEvent
   | FileOperationEvent

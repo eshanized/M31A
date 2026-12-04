@@ -216,7 +216,6 @@ m31a --prompt "Run tests" --output-format stream-json
 | Slash command | काम                                                                                   |
 | ------------- | ------------------------------------------------------------------------------------- |
 | `/impact`     | स्थिर dependency graph देखें (`status`, `index`, `file`, `symbol`, `diff`, `explain`) |
-| `/ide`        | VS Code companion bridge कनेक्ट करें, उसकी स्थिति देखें या इंस्टॉल करें               |
 | `/auth`       | NVIDIA NIM या provider प्रमाणीकरण इंटरैक्टिव रूप से सेट करें                          |
 | `/mcp`        | जुड़े हुए Model Context Protocol servers और tools देखें                               |
 | `/skills`     | विशेष Agent Skills खोजें और सक्रिय करें                                               |
@@ -246,8 +245,6 @@ m31a --prompt "Run tests" --output-format stream-json
   lifecycle hooks को अपनी ज़रूरत के अनुसार बनाएँ।
 - **हेडलेस CI/CD ऑटोमेशन:** text, JSON या streaming JSON आउटपुट के साथ prompts
   बिना इंटरैक्शन चलाएँ या `m31a hub` और `m31a schedule` से नियमित jobs तय करें।
-- **VS Code IDE इंटीग्रेशन:** **M31A Agent Bridge for VS Code** के ज़रिए Visual
-  Studio Code और संगत editors से सहजता से जुड़ें।
 
 ---
 
@@ -264,37 +261,12 @@ checksum-verified local dependency graph (`SemanticDependencyGraph`) बना�
   `/impact diff` या `/impact explain` चलाएँ।
 - **`impact_analysis` agent tool:** `default` और केवल-पढ़ने वाले `plan` modes
   में उपलब्ध है, ताकि edits सुझाने से पहले मॉडल बदलाव का असर देख सके।
-- **LSP diagnostics enrichment:** VS Code से जुड़े होने पर `IdeClient`, live
-  editor diagnostics (`getDiagnostics`) को impact reports में जोड़ता है।
 - **Execution coverage (LCOV) और team coordination:** वर्कस्पेस की
   `coverage/lcov.info` लाइन हिट्स को प्रभावित फ़ाइलों और symbols पर मैप करता है
   (अनमेज़र्ड टार्गेट्स को `0%` से अलग रखते हुए), और समानांतर `agent_team` कार्य
   शुरू करने से पहले दोनों दिशाओं की static dependencies जांचता है।
 
 [M31A Impact गाइड](./website/docs/guides/impact-analysis.md) में और जानें।
-
----
-
-<a id="vs-code-integration"></a>
-
-## VS Code इंटीग्रेशन
-
-M31A CLI को **M31A Agent Bridge for VS Code** (`eshanized.m31a-ide-companion`;
-स्रोत:
-[packages/vscode-ide-companion](./packages/vscode-ide-companion/README.md)) के
-साथ इस्तेमाल करें:
-
-- **लाइव editor context sync:** सक्रिय फ़ाइल, कर्सर की स्थिति, चयन और हाल में
-  खोले गए tabs को loopback authenticated MCP bridge (`127.0.0.1`) पर भेजता है।
-- **Inline diff समीक्षा:** VS Code में M31A के प्रस्तावित edits को साथ-साथ देखें
-  और editor title bar से बदलाव स्वीकार या अस्वीकार करें।
-- **LSP diagnostics और navigation:** M31A को सक्रिय workspace की compiler/linter
-  errors पढ़ने और संदर्भित lines पर सीधे जाने देता है।
-- **Integrated terminal launch:** `M31A_IDE_SERVER_PORT` और
-  `M31A_IDE_WORKSPACE_PATH` अपने-आप पहले से सेट करता है।
-
-सेटअप के लिए [VS Code extension गाइड](./website/docs/guides/vscode-extension.md)
-देखें।
 
 ---
 
@@ -329,7 +301,6 @@ M31A एक npm-workspace monorepo है, जो terminal client और core ag
 | `packages/genai` (`@m31a/genai`)           | Model requests और responses के लिए साझा structural types                                |
 | `packages/devtools` (`@m31a/devtools`)     | एकीकृत developer-tools inspector                                                        |
 | `packages/test-utils` (`@m31a/test-utils`) | साझा test utilities और harness सहायता                                                   |
-| `packages/vscode-ide-companion`            | **M31A Agent Bridge for VS Code** companion extension (`m31a-ide-companion`)            |
 
 ---
 
@@ -372,7 +343,6 @@ npm run preflight
 - [त्वरित शुरुआत ट्यूटोरियल](./website/docs/getting-started/quickstart.md)
 - [CLI संदर्भ](./website/docs/reference/cli.md)
 - [M31A Impact विश्लेषण](./website/docs/guides/impact-analysis.md)
-- [VS Code इंटीग्रेशन](./website/docs/guides/vscode-extension.md)
 - [Tools और MCP](./website/docs/guides/tools.md)
 - [सैंडबॉक्सिंग](./website/docs/guides/sandboxing.md)
 - [Session और context प्रबंधन](./website/docs/guides/sessions-and-context.md)
@@ -399,12 +369,6 @@ coding agent CLI है। यह developers को codebase समझने, de
 बिना ग्लोबल इंस्टॉलेशन के तुरंत चलाने के लिए `npx m31a` चलाएँ, या `m31a` कमांड
 को ग्लोबल रूप से इंस्टॉल करने के लिए `npm install --global m31a` चलाएँ (इसके लिए
 Node.js 20+ आवश्यक है)।
-
-### क्या M31A, VS Code के साथ काम करता है?
-
-हाँ। लाइव editor context streaming, inline side-by-side diff reviews और LSP
-diagnostic sharing सक्षम करने के लिए **M31A Agent Bridge for VS Code**
-(`eshanized.m31a-ide-companion`) इंस्टॉल करें या CLI में `/ide install` चलाएँ।
 
 ### क्या M31A को CI/CD या हेडलेस scripts में चला सकते हैं?
 

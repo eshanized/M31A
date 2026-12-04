@@ -366,7 +366,6 @@ describe('useM31aStream', () => {
         ],
       }),
     })),
-    getIdeMode: vi.fn(() => false),
     getEnableHooks: vi.fn(() => false),
   } as unknown as Config;
 

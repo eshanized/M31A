@@ -42,14 +42,10 @@ import { QueuedPromptsProvider } from './contexts/QueuedPromptsContext.js';
 import {
   type StartupWarning,
   type Config,
-  type IdeInfo,
-  type IdeContext,
   type UserFeedbackPayload,
   type HookSystemMessagePayload,
   type AgentDefinition,
   type ApprovalMode,
-  IdeClient,
-  ideContextStore,
   getErrorMessage,
   getAllM31aMdFilenames,
   AuthType,
@@ -112,7 +108,6 @@ import { useM31aStream } from './hooks/useM31aStream.js';
 import { useAgentStream } from './hooks/useAgentStream.js';
 import { type BackgroundTask } from './hooks/useExecutionLifecycle.js';
 import { useVim } from './hooks/vim.js';
-import { SettingScope } from '../config/settings.js';
 import { persistentState } from '../utils/persistentState.js';
 import { type InitializationResult } from '../core/initializer.js';
 import { startAutoMemoryIfEnabled } from '../utils/autoMemory.js';
@@ -128,8 +123,6 @@ import {
 import { useLoadingIndicator } from './hooks/useLoadingIndicator.js';
 import { useShellInactivityStatus } from './hooks/useShellInactivityStatus.js';
 import { useFolderTrust } from './hooks/useFolderTrust.js';
-import { useIdeTrustListener } from './hooks/useIdeTrustListener.js';
-import { type IdeIntegrationNudgeResult } from './IdeIntegrationNudge.js';
 import { appEvents, AppEvent, TransientMessageType } from '../utils/events.js';
 import { type UpdateObject } from './utils/updateCheck.js';
 import { setUpdateHandler } from '../utils/handleAutoUpdate.js';
@@ -676,9 +669,6 @@ const AppContainerImpl = ({
           ShellExecutionService.kill(pid),
         ),
       );
-
-      const ideClient = await IdeClient.getInstance();
-      await ideClient.disconnect();
 
       // Fire SessionEnd hook on cleanup (only if hooks are enabled)
       await config?.getHookSystem()?.fireSessionEndEvent(SessionEndReason.Exit);
@@ -1931,25 +1921,6 @@ const AppContainerImpl = ({
     m31aClient,
   ]);
 
-  const [idePromptAnswered, setIdePromptAnswered] = useState(false);
-  const [currentIDE, setCurrentIDE] = useState<IdeInfo | null>(null);
-
-  useEffect(() => {
-    const getIde = async () => {
-      const ideClient = await IdeClient.getInstance();
-      const currentIde = ideClient.getCurrentIde();
-      setCurrentIDE(currentIde || null);
-    };
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises
-    getIde();
-  }, []);
-  const shouldShowIdePrompt = Boolean(
-    currentIDE &&
-      !config.getIdeMode() &&
-      !settings.merged.ide.hasSeenNudge &&
-      !idePromptAnswered,
-  );
-
   const [showErrorDetails, setShowErrorDetails] = useState<boolean>(false);
   const [showFullTodos, setShowFullTodos] = useState<boolean>(false);
   const [renderMarkdown, setRenderMarkdown] = useState<boolean>(true);
@@ -1981,11 +1952,7 @@ const AppContainerImpl = ({
       onRepeat: handleExitRepeat,
     });
 
-  const [ideContextState, setIdeContextState] = useState<
-    IdeContext | undefined
-  >();
   const [showEscapePrompt, setShowEscapePrompt] = useState(false);
-  const [showIdeRestartPrompt, setShowIdeRestartPrompt] = useState(false);
 
   const [transientMessage, showTransientMessage] = useTimedMessage<{
     text: string;
@@ -2004,10 +1971,6 @@ const AppContainerImpl = ({
   const [isPolicyUpdateDialogOpen, setIsPolicyUpdateDialogOpen] = useState(
     !!policyUpdateConfirmationRequest,
   );
-  const {
-    needsRestart: ideNeedsRestart,
-    restartReason: ideTrustRestartReason,
-  } = useIdeTrustListener();
   const prevWidthRef = useRef<number>(terminalWidth);
 
   useIncludeDirsTrust(config, isTrustedFolder, historyManager, setCustomDialog);
@@ -2064,13 +2027,6 @@ const AppContainerImpl = ({
     setRawMode,
     shouldUseAlternateScreen,
   });
-
-  useEffect(() => {
-    if (ideNeedsRestart) {
-      // IDE trust changed, force a restart.
-      setShowIdeRestartPrompt(true);
-    }
-  }, [ideNeedsRestart]);
 
   useEffect(() => {
     if (
@@ -2145,12 +2101,6 @@ const AppContainerImpl = ({
   ]);
 
   useEffect(() => {
-    const unsubscribe = ideContextStore.subscribe(setIdeContextState);
-    setIdeContextState(ideContextStore.get());
-    return unsubscribe;
-  }, []);
-
-  useEffect(() => {
     const openDebugConsole = () => {
       setShowErrorDetails(true);
     };
@@ -2165,22 +2115,7 @@ const AppContainerImpl = ({
     setShowEscapePrompt(showPrompt);
   }, []);
 
-  const handleIdePromptComplete = useCallback(
-    (result: IdeIntegrationNudgeResult) => {
-      if (result.userSelection === 'yes') {
-        // eslint-disable-next-line @typescript-eslint/no-floating-promises
-        handleSlashCommand('/ide install');
-        settings.setValue(SettingScope.User, 'ide.hasSeenNudge', true);
-      } else if (result.userSelection === 'dismiss') {
-        settings.setValue(SettingScope.User, 'ide.hasSeenNudge', true);
-      }
-      setIdePromptAnswered(true);
-    },
-    [handleSlashCommand, settings],
-  );
-
   const dialogsVisible =
-    shouldShowIdePrompt ||
     isFolderTrustDialogOpen ||
     isPolicyUpdateDialogOpen ||
     adminSettingsChanged ||
@@ -2198,7 +2133,6 @@ const AppContainerImpl = ({
     isPermissionsDialogOpen ||
     isEditorDialogOpen ||
     showPrivacyNotice ||
-    showIdeRestartPrompt ||
     isSessionBrowserOpen ||
     authState === AuthState.AwaitingApiKeyInput ||
     !!newAgents;
@@ -2410,14 +2344,6 @@ const AppContainerImpl = ({
           return newValue;
         });
         return true;
-      } else if (
-        keyMatchers[Command.SHOW_IDE_CONTEXT_DETAIL](key) &&
-        config.getIdeMode() &&
-        ideContextState
-      ) {
-        // eslint-disable-next-line @typescript-eslint/no-floating-promises
-        handleSlashCommand('/ide status');
-        return true;
       } else if (keyMatchers[Command.SHOW_MORE_LINES](key)) {
         setConstrainHeight(false);
         toggleLastTurnTools();
@@ -2506,10 +2432,8 @@ const AppContainerImpl = ({
       setConstrainHeight,
       setShowErrorDetails,
       config,
-      ideContextState,
       handleCtrlCPress,
       handleCtrlDPress,
-      handleSlashCommand,
       cancelOngoingRequest,
       activePtyId,
       handleSuspend,
@@ -2917,7 +2841,6 @@ const AppContainerImpl = ({
       isInputActive,
       isVoiceModeEnabled,
       isResuming,
-      shouldShowIdePrompt,
       isFolderTrustDialogOpen: isFolderTrustDialogOpen ?? false,
       folderDiscoveryResults,
       isPolicyUpdateDialogOpen,
@@ -2926,7 +2849,6 @@ const AppContainerImpl = ({
       constrainHeight,
       showErrorDetails,
       showFullTodos,
-      ideContextState,
       renderMarkdown,
       ctrlCPressedOnce: ctrlCPressCount >= 1,
       ctrlDPressedOnce: ctrlDPressCount >= 1,
@@ -2962,10 +2884,7 @@ const AppContainerImpl = ({
       terminalHeight,
       mainControlsRef,
       rootUiRef,
-      currentIDE,
       updateInfo,
-      showIdeRestartPrompt,
-      ideTrustRestartReason,
       isRestarting,
       extensionsUpdateState,
       activePtyId,
@@ -3027,7 +2946,6 @@ const AppContainerImpl = ({
       isInputActive,
       isVoiceModeEnabled,
       isResuming,
-      shouldShowIdePrompt,
       isFolderTrustDialogOpen,
       folderDiscoveryResults,
       isPolicyUpdateDialogOpen,
@@ -3036,7 +2954,6 @@ const AppContainerImpl = ({
       constrainHeight,
       showErrorDetails,
       showFullTodos,
-      ideContextState,
       renderMarkdown,
       ctrlCPressCount,
       ctrlDPressCount,
@@ -3071,10 +2988,7 @@ const AppContainerImpl = ({
       terminalHeight,
       mainControlsRef,
       rootUiRef,
-      currentIDE,
       updateInfo,
-      showIdeRestartPrompt,
-      ideTrustRestartReason,
       isRestarting,
       currentModel,
       extensionsUpdateState,
@@ -3127,7 +3041,6 @@ const AppContainerImpl = ({
       closePermissionsDialog,
       setShellModeActive,
       vimHandleInput,
-      handleIdePromptComplete,
       handleFolderTrustSelect,
       setIsPolicyUpdateDialogOpen,
       setConstrainHeight,
@@ -3210,7 +3123,6 @@ const AppContainerImpl = ({
       closePermissionsDialog,
       setShellModeActive,
       vimHandleInput,
-      handleIdePromptComplete,
       handleFolderTrustSelect,
       setIsPolicyUpdateDialogOpen,
       setConstrainHeight,

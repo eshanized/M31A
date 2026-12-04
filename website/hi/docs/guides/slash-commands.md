@@ -27,7 +27,6 @@ description: बिल्ट-इन M31A स्लैश कमांड्स, 
 | `/extensions` | एक्सटेंशन मैनेज करें और रजिस्ट्री एक्सप्लोर करें। |
 | `/help` | इन-ऐप मदद दिखाएं। |
 | `/hooks` | हुक्स मैनेज और इंस्पेक्ट करें। |
-| `/ide` | IDE इंटीग्रेशन स्टेटस और इंस्टॉलेशन मैनेज करें। |
 | `/init` | प्रोजेक्ट कॉन्टेक्स्ट फाइल्स इनिशियलाइज़ करें। |
 | `/mcp` | MCP सर्वर्स, टूल्स, रिसोर्सेज, और प्रॉम्प्ट्स मैनेज करें। |
 | `/memory` | मेमोरी दिखाएं, रीलोड करें, लिस्ट करें, या इंस्पेक्ट करें। |
@@ -69,7 +68,6 @@ description: बिल्ट-इन M31A स्लैश कमांड्स, 
 | `/directory` | `add`, `show` |
 | `/extensions` | `list`, `update`, `disable`, `enable`, `install`, `link`, `uninstall`, `explore`, `reload`, `config` |
 | `/hooks` | `panel` (`list`, `show`), `enable`, `disable`, `enable-all`, `disable-all` |
-| `/ide` | `status`, `install`, `enable`, `disable` |
 | `/mcp` | `auth`, `list` (`ls`), `desc` (`description`), `schema`, `reload`, `enable`, `disable` |
 | `/memory` | `show`, `reload`, `list`, `inbox` |
 | `/model` | `set`, `manage` |

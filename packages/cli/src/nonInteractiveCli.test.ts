@@ -181,7 +181,6 @@ describe('runNonInteractive', () => {
       storage: {
         getProjectTempDir: vi.fn().mockReturnValue('/test/project/.m31a/tmp'),
       },
-      getIdeMode: vi.fn().mockReturnValue(false),
 
       getContentGeneratorConfig: vi.fn().mockReturnValue({}),
       getDebugMode: vi.fn().mockReturnValue(false),

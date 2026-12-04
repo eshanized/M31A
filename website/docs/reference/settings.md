@@ -94,12 +94,10 @@ Selected keys (the full object contains 35 entries):
 | `accessibility.screenReader` | `false` | Plain-text rendering. |
 | `debugRainbow` | `false` | Render debugging. |
 
-## IDE and privacy
+## Privacy
 
 | Key | Default | Purpose |
 | --- | --- | --- |
-| `ide.enabled` | `false` | IDE integration mode. |
-| `ide.hasSeenNudge` | `false` | Nudge tracking. |
 | `privacy.usageStatisticsEnabled` | `true` | Usage statistics. |
 | `telemetry` | unset | Telemetry configuration. |
 

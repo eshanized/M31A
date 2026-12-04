@@ -14,7 +14,6 @@ describe('AboutBox', () => {
     sandboxEnv: 'default',
     modelVersion: 'm31a-pro',
     selectedAuthType: 'nvidia-nim',
-    ideClient: '',
   };
 
   it('renders with required props', async () => {
@@ -31,20 +30,6 @@ describe('AboutBox', () => {
     expect(output).toContain('nvidia-nim');
     unmount();
   });
-
-  it.each([['ideClient', 'vscode', 'IDE Client']])(
-    'renders optional prop %s',
-    async (prop, value, label) => {
-      const props = { ...defaultProps, [prop]: value };
-      const { lastFrame, unmount } = await renderWithProviders(
-        <AboutBox {...props} />,
-      );
-      const output = lastFrame();
-      expect(output).toContain(label);
-      expect(output).toContain(value);
-      unmount();
-    },
-  );
 
   it('renders Provider and Endpoint correctly', async () => {
     const props = { ...defaultProps, selectedAuthType: 'api-key' };

@@ -10,7 +10,6 @@ import {
   type ApiRequestEvent,
   type ApiResponseEvent,
   type FileOperationEvent,
-  type IdeConnectionEvent,
   type StartSessionEvent,
   type ToolCallEvent,
   type UserPromptEvent,
@@ -381,20 +380,6 @@ export function logRewind(config: Config, event: RewindEvent): void {
     'event.timestamp': new Date().toISOString(),
   } as UiEvent;
   uiTelemetryService.addEvent(uiEvent);
-  bufferTelemetryEvent(() => {
-    const logger = logs.getLogger(SERVICE_NAME);
-    const logRecord: LogRecord = {
-      body: event.toLogBody(),
-      attributes: event.toOpenTelemetryAttributes(config),
-    };
-    logger.emit(logRecord);
-  }, config);
-}
-
-export function logIdeConnection(
-  config: Config,
-  event: IdeConnectionEvent,
-): void {
   bufferTelemetryEvent(() => {
     const logger = logs.getLogger(SERVICE_NAME);
     const logRecord: LogRecord = {

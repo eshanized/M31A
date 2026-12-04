@@ -197,7 +197,6 @@ export type HistoryItemAbout = HistoryItemBase & {
   sandboxEnv: string;
   modelVersion: string;
   selectedAuthType: string;
-  ideClient: string;
 };
 
 export type HistoryItemHelp = HistoryItemBase & {
@@ -468,7 +467,6 @@ export type Message =
       sandboxEnv: string;
       modelVersion: string;
       selectedAuthType: string;
-      ideClient: string;
       content?: string; // Optional content, not really used for ABOUT
     }
   | {

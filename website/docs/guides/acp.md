@@ -52,6 +52,4 @@ stderr or a file. Stdout is reserved for protocol messages.
 
 ## Next steps
 
-See the [VS Code companion](./vscode-extension.md) for a concrete integration
-that uses MCP rather than ACP, and [Headless mode](./headless-mode.md) for the
-simpler one-shot script path.
+See [Headless mode](./headless-mode.md) for the simpler one-shot script path.

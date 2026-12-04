@@ -51,13 +51,10 @@ internal and test-only variables exist. Project `.env` files can be ignored with
 | `M31A_PLANS_DIR` | Directory used for plan artifacts in hooks. |
 | `M31A_AUTO_FORMAT` | Disable automatic formatting when set to `false`. |
 
-## IDE and integration
+## Hub and extensions
 
 | Variable | Purpose |
 | --- | --- |
-| `M31A_IDE_SERVER_PORT` | Port of the IDE MCP bridge (set by the VS Code companion). |
-| `M31A_IDE_WORKSPACE_PATH` | Workspace path reported by the IDE. |
-| `M31A_IDE_PID` | IDE process id. |
 | `M31A_HUB_DATA_DIR` | Data directory for the hub daemon and schedules. |
 | `M31A_EXTENSION_REGISTRY_URI` | Override the extension registry URI. |
 

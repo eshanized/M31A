@@ -77,7 +77,7 @@ export interface AfterModelHookResult {
 
 /**
  * Converts ToolCallConfirmationDetails to a serializable format for hooks.
- * Excludes function properties (onConfirm, ideConfirmation) that can't be serialized.
+ * Excludes function properties (onConfirm) that can't be serialized.
  */
 function toSerializableDetails(
   details: ToolCallConfirmationDetails,

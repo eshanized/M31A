@@ -8,12 +8,7 @@ import {
 import { MessageType } from '../types.js';
 import { GIT_COMMIT_INFO } from '../../generated/git-commit.js';
 import { formatBytes } from '../utils/formatters.js';
-import {
-  IdeClient,
-  getVersion,
-  INITIAL_HISTORY_LENGTH,
-  debugLogger,
-} from '@m31a/core';
+import { getVersion, INITIAL_HISTORY_LENGTH, debugLogger } from '@m31a/core';
 import { terminalCapabilityManager } from '../utils/terminalCapabilityManager.js';
 import { exportHistoryToFile } from '../utils/historyExportUtils.js';
 import {
@@ -44,7 +39,6 @@ export const bugCommand: SlashCommand = {
     const modelVersion = config?.getModel() || 'Unknown';
     const cliVersion = await getVersion();
     const memoryUsage = formatBytes(process.memoryUsage().rss);
-    const ideClient = await getIdeClientName(context);
     const terminalName =
       terminalCapabilityManager.getTerminalName() || 'Unknown';
     const terminalBgColor =
@@ -54,7 +48,7 @@ export const bugCommand: SlashCommand = {
       : 'Unsupported';
     const authType = config?.getContentGeneratorConfig()?.authType || 'Unknown';
 
-    let info = `
+    const info = `
 * **CLI Version:** ${cliVersion}
 * **Git Commit:** ${GIT_COMMIT_INFO}
 * **Session ID:** ${config?.getSessionId() || 'Unknown'}
@@ -67,9 +61,6 @@ export const bugCommand: SlashCommand = {
 * **Terminal Background:** ${terminalBgColor}
 * **Kitty Keyboard Protocol:** ${kittyProtocol}
 `;
-    if (ideClient) {
-      info += `* **IDE Client:** ${ideClient}\n`;
-    }
 
     const chat = agentContext?.m31aClient?.getChat();
     const history = chat?.getHistory() || [];
@@ -178,11 +169,3 @@ export const bugCommand: SlashCommand = {
     }
   },
 };
-
-async function getIdeClientName(context: CommandContext) {
-  if (!context.services.agentContext?.config.getIdeMode()) {
-    return '';
-  }
-  const ideClient = await IdeClient.getInstance();
-  return ideClient.getDetectedIdeDisplayName() ?? '';
-}

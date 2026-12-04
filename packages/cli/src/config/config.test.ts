@@ -109,13 +109,6 @@ vi.mock('@m31a/core', async () => {
   const actualServer = await vi.importActual<typeof ServerConfig>('@m31a/core');
   return {
     ...actualServer,
-    IdeClient: {
-      getInstance: vi.fn().mockResolvedValue({
-        getConnectionStatus: vi.fn(),
-        initialize: vi.fn(),
-        shutdown: vi.fn(),
-      }),
-    },
     loadEnvironment: vi.fn(),
     DEFAULT_MEMORY_FILE_FILTERING_OPTIONS: {
       respectGitIgnore: false,
@@ -954,44 +947,6 @@ describe('loadCliConfig', () => {
         expect(config.getProxy()).toBe(expected);
       });
     });
-  });
-
-  it('should add IDE workspace folders from M31A_IDE_WORKSPACE_PATH to include directories', async () => {
-    vi.stubEnv(
-      'M31A_IDE_WORKSPACE_PATH',
-      ['/project/folderA', '/project/folderB'].join(path.delimiter),
-    );
-    process.argv = ['node', 'script.js'];
-    const argv = await parseArguments(createTestMergedSettings());
-    const settings = createTestMergedSettings();
-    const config = await loadCliConfig(settings, 'test-session', argv);
-    const dirs = config.getPendingIncludeDirectories();
-    expect(dirs).toContain('/project/folderA');
-    expect(dirs).toContain('/project/folderB');
-  });
-
-  it('should skip inaccessible workspace folders from M31A_IDE_WORKSPACE_PATH', async () => {
-    vi.spyOn(ServerConfig, 'resolveToRealPath').mockImplementation((p) => {
-      if (p.toString().includes('restricted')) {
-        const err = new Error('EACCES: permission denied');
-        (err as NodeJS.ErrnoException).code = 'EACCES';
-        throw err;
-      }
-      return p.toString();
-    });
-    vi.stubEnv(
-      'M31A_IDE_WORKSPACE_PATH',
-      ['/project/folderA', '/nonexistent/restricted/folder'].join(
-        path.delimiter,
-      ),
-    );
-    process.argv = ['node', 'script.js'];
-    const argv = await parseArguments(createTestMergedSettings());
-    const settings = createTestMergedSettings();
-    const config = await loadCliConfig(settings, 'test-session', argv);
-    const dirs = config.getPendingIncludeDirectories();
-    expect(dirs).toContain('/project/folderA');
-    expect(dirs).not.toContain('/nonexistent/restricted/folder');
   });
 
   it('should use default fileFilter options when unconfigured', async () => {

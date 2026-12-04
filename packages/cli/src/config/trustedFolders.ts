@@ -41,7 +41,7 @@ export function isWorkspaceTrusted(
   headlessOptions?: HeadlessModeOptions,
 ): {
   isTrusted: boolean | undefined;
-  source: 'ide' | 'file' | 'env' | undefined;
+  source: 'file' | 'env' | undefined;
 } {
   return checkPathTrust({
     path: workspaceDir,

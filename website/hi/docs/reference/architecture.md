@@ -14,7 +14,6 @@ M31A npm वर्कस्पेस का उपयोग करने वा�
 | `@m31a/genai` | `packages/genai` | NVIDIA NIM से ब्रिज्ड संरचनात्मक रिक्वेस्ट और रिस्पांस टाइप्स। |
 | `@m31a/devtools` | `packages/devtools` | इंटीग्रेटेड डेवलपर टूल्स इंस्पेक्टर। |
 | `@m31a/test-utils` | `packages/test-utils` | साझा टेस्ट यूटिलिटीज और हार्नेस। |
-| `m31a-ide-companion` | `packages/vscode-ide-companion` | VS Code कम्पैनियन एक्सटेंशन। |
 
 ESLint वर्कस्पेस के बीच पैकेज इम्पोर्ट्स के बजाय रिलेटिव पाथ्स के उपयोग को लागू करता है।
 

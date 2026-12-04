@@ -60,7 +60,6 @@ describe('Tool Confirmation Policy Updates', () => {
       getM31aClient: () => ({}),
       getBaseLlmClient: () => ({}),
       getDisableLLMCorrection: () => true,
-      getIdeMode: () => false,
       getActiveModel: () => 'test-model',
       isPlanMode: () => false,
       getWorkspaceContext: () => ({

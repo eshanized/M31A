@@ -17,7 +17,6 @@ const mockConfig = {
   getTargetDir: () => '/home/user/workspace/M31A',
   getDebugMode: () => false,
   getModel: () => 'nvidia/nemotron-3-ultra-550b-a55b',
-  getIdeMode: () => false,
   isTrustedFolder: () => true,
   getExtensionRegistryURI: () => undefined,
   getContentGeneratorConfig: () => ({ authType: AuthType.USE_NVIDIA_NIM }),

@@ -762,8 +762,6 @@ export async function loadCliConfig(
 
   const includeDirectoryTree = settings.context?.includeDirectoryTree ?? true;
 
-  const ideMode = settings.ide?.enabled ?? false;
-
   const folderTrust =
     process.env['M31A_INTEGRATION_TEST'] === 'true' ||
     process.env['VITEST'] === 'true'
@@ -797,27 +795,6 @@ export async function loadCliConfig(
   const includeDirectories = (settings.context?.includeDirectories || [])
     .map(resolvePath)
     .concat((argv.includeDirectories || []).map(resolvePath));
-
-  // When running inside VSCode with multiple workspace folders,
-  // automatically add the other folders as include directories
-  // so M31A has context of all open folders, not just the cwd.
-  const ideWorkspacePath = process.env['M31A_IDE_WORKSPACE_PATH'];
-  if (ideWorkspacePath) {
-    const realCwd = resolveToRealPath(cwd);
-    const ideFolders = ideWorkspacePath.split(path.delimiter).filter((p) => {
-      const trimmedPath = p.trim();
-      if (!trimmedPath) return false;
-      try {
-        return resolveToRealPath(trimmedPath) !== realCwd;
-      } catch (e) {
-        debugLogger.debug(
-          `[IDE] Skipping inaccessible workspace folder: ${trimmedPath} (${getErrorMessage(e)})`,
-        );
-        return false;
-      }
-    });
-    includeDirectories.push(...ideFolders);
-  }
 
   let extensionManager: ExtensionManager | undefined;
   if (!skipExtensions) {
@@ -1232,7 +1209,6 @@ export async function loadCliConfig(
       settings.experimental?.topicUpdateNarration,
     noBrowser: !!process.env['NO_BROWSER'],
     summarizeToolOutput: settings.model?.summarizeToolOutput,
-    ideMode,
     disableLoopDetection: settings.model?.disableLoopDetection,
     compressionThreshold: settings.model?.compressionThreshold,
     folderTrust,

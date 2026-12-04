@@ -53,7 +53,6 @@ describe('PermissionsModifyTrustDialog', () => {
       cwd: '/test/dir',
       currentTrustLevel: TrustLevel.DO_NOT_TRUST,
       isInheritedTrustFromParent: false,
-      isInheritedTrustFromIde: false,
       needsRestart: false,
       updateTrustLevel: mockUpdateTrustLevel,
       commitTrustLevelChange: mockCommitTrustLevelChange,
@@ -83,7 +82,6 @@ describe('PermissionsModifyTrustDialog', () => {
       cwd: '/test/dir',
       currentTrustLevel: TrustLevel.DO_NOT_TRUST,
       isInheritedTrustFromParent: true,
-      isInheritedTrustFromIde: false,
       needsRestart: false,
       updateTrustLevel: mockUpdateTrustLevel,
       commitTrustLevelChange: mockCommitTrustLevelChange,
@@ -96,29 +94,6 @@ describe('PermissionsModifyTrustDialog', () => {
     await waitFor(() => {
       expect(lastFrame()).toContain(
         'Note: This folder behaves as a trusted folder because one of the parent folders is trusted.',
-      );
-    });
-    unmount();
-  });
-
-  it('should display the inherited trust note from IDE', async () => {
-    vi.mocked(usePermissionsModifyTrust).mockReturnValue({
-      cwd: '/test/dir',
-      currentTrustLevel: TrustLevel.DO_NOT_TRUST,
-      isInheritedTrustFromParent: false,
-      isInheritedTrustFromIde: true,
-      needsRestart: false,
-      updateTrustLevel: mockUpdateTrustLevel,
-      commitTrustLevelChange: mockCommitTrustLevelChange,
-      isFolderTrustEnabled: true,
-    });
-    const { lastFrame, unmount } = await renderWithProviders(
-      <PermissionsModifyTrustDialog onExit={vi.fn()} addItem={vi.fn()} />,
-    );
-
-    await waitFor(() => {
-      expect(lastFrame()).toContain(
-        'Note: This folder behaves as a trusted folder because the connected IDE workspace is trusted.',
       );
     });
     unmount();
@@ -168,7 +143,6 @@ describe('PermissionsModifyTrustDialog', () => {
       cwd: '/test/dir',
       currentTrustLevel: TrustLevel.DO_NOT_TRUST,
       isInheritedTrustFromParent: false,
-      isInheritedTrustFromIde: false,
       needsRestart: true,
       updateTrustLevel: mockUpdateTrustLevel,
       commitTrustLevelChange: mockCommitTrustLevelChange,
@@ -202,7 +176,6 @@ describe('PermissionsModifyTrustDialog', () => {
       cwd: '/test/dir',
       currentTrustLevel: TrustLevel.DO_NOT_TRUST,
       isInheritedTrustFromParent: false,
-      isInheritedTrustFromIde: false,
       needsRestart: true,
       updateTrustLevel: mockUpdateTrustLevel,
       commitTrustLevelChange: mockCommitTrustLevelChange,

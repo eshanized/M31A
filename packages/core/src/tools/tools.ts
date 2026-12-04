@@ -1,7 +1,6 @@
 import type { FunctionDeclaration, PartListUnion } from '@m31a/genai';
 import { ToolErrorType } from './tool-error.js';
 import type { GrepMatch } from './grep-utils.js';
-import type { DiffUpdateResult } from '../ide/ide-client.js';
 import type { ShellExecutionConfig } from '../services/shellExecutionService.js';
 import { SchemaValidator } from '../utils/schemaValidator.js';
 import { normalizeToolParams } from '../utils/toolParamNormalization.js';
@@ -1003,7 +1002,6 @@ export interface ToolEditConfirmationDetails {
   newContent: string;
   isModifying?: boolean;
   diffStat?: DiffStat;
-  ideConfirmation?: Promise<DiffUpdateResult>;
   isBuildFile?: boolean;
 }
 

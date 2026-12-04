@@ -17,7 +17,6 @@ import {
   SlashCommandStatus,
   ToolConfirmationOutcome,
   Storage,
-  IdeClient,
   coreEvents,
   addMCPStatusChangeListener,
   removeMCPStatusChangeListener,
@@ -151,7 +150,6 @@ export const useSlashCommandProcessor = (
           sandboxEnv: message.sandboxEnv,
           modelVersion: message.modelVersion,
           selectedAuthType: message.selectedAuthType,
-          ideClient: message.ideClient,
         };
       } else if (message.type === MessageType.HELP) {
         historyItemContent = {
@@ -278,18 +276,6 @@ export const useSlashCommandProcessor = (
     const listener = () => {
       reloadCommands();
     };
-    let isActive = true;
-    let activeIdeClient: IdeClient | undefined;
-
-    // eslint-disable-next-line @typescript-eslint/no-floating-promises
-    (async () => {
-      const ideClient = await IdeClient.getInstance();
-      if (!isActive) {
-        return;
-      }
-      activeIdeClient = ideClient;
-      ideClient.addStatusChangeListener(listener);
-    })();
 
     // Listen for MCP server status changes (e.g. connection, discovery completion)
     // to reload slash commands (since they may include MCP prompts).
@@ -310,8 +296,6 @@ export const useSlashCommandProcessor = (
     coreEvents.on('extensionsStopping', extensionEventListener);
 
     return () => {
-      isActive = false;
-      activeIdeClient?.removeStatusChangeListener(listener);
       removeMCPStatusChangeListener(listener);
       coreEvents.off('extensionsStarting', extensionEventListener);
       coreEvents.off('extensionsStopping', extensionEventListener);

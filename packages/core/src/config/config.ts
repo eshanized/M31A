@@ -124,7 +124,6 @@ import { MemoryContextManager } from '../context/memoryContextManager.js';
 import { TrackerService } from '../services/trackerService.js';
 import { ImpactService } from '../impact/service.js';
 import { ImpactAnalysisTool } from '../tools/impact-analysis.js';
-import { IdeClient } from '../ide/ide-client.js';
 import type { GenerateContentParameters } from '@m31a/genai';
 
 // Re-export OAuth config type
@@ -643,7 +642,6 @@ export interface ConfigParameters {
   noBrowser?: boolean;
   summarizeToolOutput?: Record<string, SummarizeToolOutputSettings>;
   folderTrust?: boolean;
-  ideMode?: boolean;
   loadMemoryFromIncludeDirectories?: boolean;
   includeDirectoryTree?: boolean;
   importFormat?: 'tree' | 'flat';
@@ -833,7 +831,6 @@ export class Config implements McpContext, AgentLoopContext {
   private readonly disableLoopDetection: boolean;
   private readonly noBrowser: boolean;
   private readonly folderTrust: boolean;
-  private ideMode: boolean;
 
   private _activeModel: string;
   private fallbackOverrides = new Map<string, string>();
@@ -1229,7 +1226,6 @@ export class Config implements McpContext, AgentLoopContext {
     this.noBrowser = params.noBrowser ?? false;
     this.summarizeToolOutput = params.summarizeToolOutput;
     this.folderTrust = params.folderTrust ?? false;
-    this.ideMode = params.ideMode ?? false;
     this.includeDirectoryTree = params.includeDirectoryTree ?? true;
     this.loadMemoryFromIncludeDirectories =
       params.loadMemoryFromIncludeDirectories ?? false;
@@ -2681,25 +2677,6 @@ export class Config implements McpContext, AgentLoopContext {
     workspaceContext: WorkspaceContext,
     enablePersistence: boolean,
   ): ImpactService {
-    const ideEnricher = {
-      isConnected: async () => {
-        if (!this.getIdeMode()) {
-          return false;
-        }
-        const client = await IdeClient.getInstance();
-        return client.hasDiagnosticsCapability();
-      },
-      getDiagnostics: async (filePath?: string) => {
-        if (!this.getIdeMode()) {
-          return [];
-        }
-        const client = await IdeClient.getInstance();
-        if (!client.hasDiagnosticsCapability()) {
-          return [];
-        }
-        return client.getDiagnostics(filePath);
-      },
-    };
     return new ImpactService({
       workspaceContext,
       storage: this.storage,
@@ -2710,7 +2687,6 @@ export class Config implements McpContext, AgentLoopContext {
         maxFiles: this.fileFiltering.maxFileCount,
         enablePersistence,
       },
-      ideEnricher,
     });
   }
 
@@ -2849,10 +2825,6 @@ export class Config implements McpContext, AgentLoopContext {
     return this.summarizeToolOutput;
   }
 
-  getIdeMode(): boolean {
-    return this.ideMode;
-  }
-
   /**
    * Returns 'true' if the folder trust feature is enabled.
    */
@@ -2883,10 +2855,6 @@ export class Config implements McpContext, AgentLoopContext {
     }
 
     return isTrusted ?? false;
-  }
-
-  setIdeMode(value: boolean): void {
-    this.ideMode = value;
   }
 
   private isScopedMemoryInboxPatchPathAllowed(

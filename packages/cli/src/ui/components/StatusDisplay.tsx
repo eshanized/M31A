@@ -24,7 +24,6 @@ const StatusDisplayInner: React.FC<StatusDisplayProps> = ({
   if (!settings.merged.ui.hideContextSummary && !hideContextSummary) {
     return (
       <ContextSummaryDisplay
-        ideContext={uiState.ideContextState}
         m31aMdFileCount={uiState.m31aMdFileCount}
         contextFileNames={uiState.contextFileNames}
         mcpServers={config.getMcpClientManager?.()?.getMcpServers() ?? {}}

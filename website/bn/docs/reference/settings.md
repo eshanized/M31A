@@ -88,12 +88,10 @@ description: কী, ডিফল্ট, এবং আচরণসহ প্র�
 | `accessibility.screenReader` | `false` | প্লেইন-টেক্সট রেন্ডারিং। |
 | `debugRainbow` | `false` | রেন্ডারিং ডিবাগিং। |
 
-## IDE এবং প্রাইভেসি
+## প্রাইভেসি
 
 | কী | ডিফল্ট | উদ্দেশ্য |
 | --- | --- | --- |
-| `ide.enabled` | `false` | IDE ইন্টিগ্রেশন মোড। |
-| `ide.hasSeenNudge` | `false` | naj ট্র্যাকিং। |
 | `privacy.usageStatisticsEnabled` | `true` | ব্যবহারের পরিসংখ্যান। |
 | `telemetry` | আনসেট | টেলিমেট্রি কনফিগারেশন। |
 

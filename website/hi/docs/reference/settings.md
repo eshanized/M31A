@@ -88,12 +88,10 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 | `accessibility.screenReader` | `false` | प्लेन-टेक्स्ट रेंडरिंग। |
 | `debugRainbow` | `false` | रेंडरिंग डिबगिंग। |
 
-## IDE और प्राइवेसी
+## प्राइवेसी
 
 | कुंजी | डिफॉल्ट | उद्देश्य |
 | --- | --- | --- |
-| `ide.enabled` | `false` | IDE इंटीग्रेशन मोड। |
-| `ide.hasSeenNudge` | `false` | नज ट्रैकिंग। |
 | `privacy.usageStatisticsEnabled` | `true` | उपयोग आंकड़े। |
 | `telemetry` | अनसेट | टेलीमेट्री कॉन्फिगरेशन। |
 

@@ -38,7 +38,6 @@ description: कॉन्फ़िगरेशन, agent workflows, browser auto
 - [ACP](./acp.md)
 - [Hub और scheduling](./hub-and-scheduling.md)
 - [Connectors](./connectors.md)
-- [VS Code companion](./vscode-extension.md)
 
 ## सुरक्षा और recovery
 

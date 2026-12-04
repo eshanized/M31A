@@ -27,7 +27,6 @@ description: বিল্ট-ইন M31A স্ল্যাশ কমান্�
 | `/extensions` | এক্সটেনশন ম্যানেজ করুন এবং রেজিস্ট্রি এক্সপ্লোর করুন। |
 | `/help` | ইন-অ্যাপ সাহায্য দেখান। |
 | `/hooks` | হুক ম্যানেজ ও ইনস্পেক্ট করুন। |
-| `/ide` | IDE ইন্টিগ্রেশন স্ট্যাটাস ও ইনস্টলেশন ম্যানেজ করুন। |
 | `/init` | প্রজেক্ট কনটেক্স্ট ফাইল ইনিশিয়ালাইজ করুন। |
 | `/mcp` | MCP সার্ভার, টুলস, রিসোর্স, এবং প্রম্পট ম্যানেজ করুন। |
 | `/memory` | মেমরি দেখান, রিলোড করুন, লিস্ট করুন, বা ইনস্পেক্ট করুন। |
@@ -69,7 +68,6 @@ description: বিল্ট-ইন M31A স্ল্যাশ কমান্�
 | `/directory` | `add`, `show` |
 | `/extensions` | `list`, `update`, `disable`, `enable`, `install`, `link`, `uninstall`, `explore`, `reload`, `config` |
 | `/hooks` | `panel` (`list`, `show`), `enable`, `disable`, `enable-all`, `disable-all` |
-| `/ide` | `status`, `install`, `enable`, `disable` |
 | `/mcp` | `auth`, `list` (`ls`), `desc` (`description`), `schema`, `reload`, `enable`, `disable` |
 | `/memory` | `show`, `reload`, `list`, `inbox` |
 | `/model` | `set`, `manage` |

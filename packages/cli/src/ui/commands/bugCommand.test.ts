@@ -47,11 +47,6 @@ vi.mock('@m31a/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@m31a/core')>();
   return {
     ...actual,
-    IdeClient: {
-      getInstance: () => ({
-        getDetectedIdeDisplayName: vi.fn().mockReturnValue('VSCode'),
-      }),
-    },
     sessionId: 'test-session-id',
     getVersion: vi.fn(),
     INITIAL_HISTORY_LENGTH: 1,
@@ -110,7 +105,6 @@ describe('bugCommand', () => {
           config: {
             getModel: () => 'm31a-pro',
             getBugCommand: () => undefined,
-            getIdeMode: () => true,
             getContentGeneratorConfig: () => ({ authType: 'oauth-personal' }),
             getSessionId: vi.fn().mockReturnValue('test-session-id'),
           } as unknown as Config,
@@ -138,7 +132,6 @@ describe('bugCommand', () => {
 * **Terminal Name:** Test Terminal
 * **Terminal Background:** #000000
 * **Kitty Keyboard Protocol:** Supported
-* **IDE Client:** VSCode
 `;
     const expectedUrl = `https://github.com/eshanized/M31A/issues/new?template=bug_report.yml&title=A%20test%20bug&info=${encodeURIComponent(expectedInfo)}&problem=A%20test%20bug`;
 
@@ -156,7 +149,6 @@ describe('bugCommand', () => {
           config: {
             getModel: () => 'm31a-pro',
             getBugCommand: () => undefined,
-            getIdeMode: () => true,
             getContentGeneratorConfig: () => ({ authType: 'vertex-ai' }),
             storage: {
               getProjectTempDir: () => '/tmp/m31a',
@@ -205,7 +197,6 @@ describe('bugCommand', () => {
           config: {
             getModel: () => 'm31a-pro',
             getBugCommand: () => ({ urlTemplate: customTemplate }),
-            getIdeMode: () => true,
             getContentGeneratorConfig: () => ({ authType: 'vertex-ai' }),
             getSessionId: vi.fn().mockReturnValue('test-session-id'),
           } as unknown as Config,
@@ -233,7 +224,6 @@ describe('bugCommand', () => {
 * **Terminal Name:** Test Terminal
 * **Terminal Background:** #000000
 * **Kitty Keyboard Protocol:** Supported
-* **IDE Client:** VSCode
 `;
     const expectedUrl = customTemplate
       .replace('{title}', encodeURIComponent('A custom bug'))
@@ -249,7 +239,6 @@ describe('bugCommand', () => {
           config: {
             getModel: () => 'm31a-pro',
             getBugCommand: () => undefined,
-            getIdeMode: () => false,
             getContentGeneratorConfig: () => ({ authType: 'oauth-personal' }),
             storage: tempDir ? { getProjectTempDir: () => tempDir } : undefined,
             getSessionId: vi.fn().mockReturnValue('test-session-id'),
@@ -353,7 +342,6 @@ describe('bugCommand', () => {
           config: {
             getModel: () => 'm31a-pro',
             getBugCommand: () => undefined,
-            getIdeMode: () => false,
             getContentGeneratorConfig: () => ({ authType: 'oauth-personal' }),
             storage: { getProjectTempDir: () => windowsTempDir },
             getSessionId: vi.fn().mockReturnValue('test-session-id'),

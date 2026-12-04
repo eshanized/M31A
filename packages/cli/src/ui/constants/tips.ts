@@ -132,7 +132,6 @@ export const INFORMATIVE_TIPS = [
   'List all active extensions with /extensions list',
   'Update all or specific extensions with /extensions update',
   'Get help on commands with /help',
-  'Manage IDE integration with /ide',
   'Create a project-specific M31A.md file with /init',
   'List configured MCP servers and tools with /mcp list',
   'Authenticate with an OAuth-enabled MCP server with /mcp auth',

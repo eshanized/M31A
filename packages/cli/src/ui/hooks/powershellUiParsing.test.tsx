@@ -58,7 +58,6 @@ import {
 function createMockUiConfig(approvalMode: ApprovalMode = ApprovalMode.DEFAULT) {
   const candidate: unknown = {
     isTrustedFolder: () => true,
-    getIdeMode: () => false,
     getDisableAlwaysAllow: () => false,
     getApprovalMode: () => approvalMode,
     getTargetDir: () => 'C:\\workspace',

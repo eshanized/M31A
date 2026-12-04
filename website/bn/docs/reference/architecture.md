@@ -14,7 +14,6 @@ M31A npm ওয়ার্কস্পেস ব্যবহার করে এ�
 | `@m31a/genai` | `packages/genai` | NVIDIA NIM-এ ব্রিজ করা স্ট্রাকচারাল রিকোয়েস্ট এবং রেসপন্স টাইপ। |
 | `@m31a/devtools` | `packages/devtools` | ইন্টিগ্রেটেড ডেভেলপার টুলস ইনস্পেক্টর। |
 | `@m31a/test-utils` | `packages/test-utils` | শেয়ারড টেস্ট ইউটিলিটি এবং হারনেস। |
-| `m31a-ide-companion` | `packages/vscode-ide-companion` | VS Code কম্প্যানিয়ন এক্সটেনশন। |
 
 ESLint ওয়ার্কস্পেসের মাঝপথে প্যাকেজ ইম্পোর্টের বদলে রিলেটিভ পাথ ব্যবহারকে এনফোর্স করে।
 

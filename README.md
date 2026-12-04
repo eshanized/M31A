@@ -325,7 +325,6 @@ including `--worktree` and `--sandbox` platform requirements.
 | Slash Command | Purpose                                                                                  |
 | ------------- | ---------------------------------------------------------------------------------------- |
 | `/impact`     | Inspect static dependency graph (`status`, `index`, `file`, `symbol`, `diff`, `explain`) |
-| `/ide`        | Connect, check status, or install the VS Code companion bridge                           |
 | `/auth`       | Configure NVIDIA NIM or provider authentication interactively                            |
 | `/mcp`        | Inspect connected Model Context Protocol servers and tools                               |
 | `/skills`     | Discover and activate specialized Agent Skills                                           |
@@ -353,8 +352,6 @@ including `--worktree` and `--sandbox` platform requirements.
 - **Headless CI/CD automation:** Run prompts non-interactively with text, JSON,
   or streaming JSON output, or schedule recurring jobs via `m31a hub` and
   `m31a schedule`.
-- **VS Code IDE integration:** Connect seamlessly to Visual Studio Code and
-  compatible editors using **M31A Agent Bridge for VS Code**.
 
 ---
 
@@ -370,36 +367,12 @@ extraction:
   `/impact explain` right from the terminal.
 - **`impact_analysis` agent tool:** Available in both `default` and `plan`
   read-only modes so the model can trace blast radius before proposing edits.
-- **LSP diagnostics enrichment:** When connected to VS Code, `IdeClient`
-  enriches impact reports with live editor diagnostics (`getDiagnostics`).
 - **Execution coverage (LCOV) & team coordination:** Maps workspace
   `coverage/lcov.info` line hits onto affected files and symbols (keeping
   unmeasured targets distinct from `0%`), and checks static dependencies in both
   directions before starting parallel `agent_team` tasks.
 
 Learn more in the [M31A Impact guide](./website/docs/guides/impact-analysis.md).
-
----
-
-## VS Code integration
-
-Pair the M31A CLI with **M31A Agent Bridge for VS Code**
-(`eshanized.m31a-ide-companion`, source in
-[packages/vscode-ide-companion](./packages/vscode-ide-companion/README.md)) to
-unlock:
-
-- **Live Editor Context Sync:** Streams active file, cursor position, selection,
-  and recently opened tabs over a loopback authenticated MCP bridge
-  (`127.0.0.1`).
-- **Inline Diff Reviews:** Review proposed M31A edits side by side inside VS
-  Code and accept or reject changes directly from the editor title bar.
-- **LSP Diagnostics & Navigation:** Lets M31A read active workspace
-  compiler/linter errors and jump directly to referenced lines.
-- **Integrated Terminal Launch:** Preconfigures `M31A_IDE_SERVER_PORT` and
-  `M31A_IDE_WORKSPACE_PATH` automatically.
-
-See the [VS Code extension guide](./website/docs/guides/vscode-extension.md) for
-setup details.
 
 ---
 
@@ -434,7 +407,6 @@ agent runtime:
 | `packages/genai` (`@m31a/genai`)           | Shared structural types for model requests and responses                                  |
 | `packages/devtools` (`@m31a/devtools`)     | Integrated developer-tools inspector                                                      |
 | `packages/test-utils` (`@m31a/test-utils`) | Shared test utilities and harness support                                                 |
-| `packages/vscode-ide-companion`            | **M31A Agent Bridge for VS Code** companion extension (`m31a-ide-companion`)              |
 
 ---
 
@@ -476,7 +448,6 @@ Before contributing code or documentation, read
 - [Quickstart tutorial](./website/docs/getting-started/quickstart.md)
 - [CLI reference](./website/docs/reference/cli.md)
 - [M31A Impact analysis](./website/docs/guides/impact-analysis.md)
-- [VS Code integration](./website/docs/guides/vscode-extension.md)
 - [Tools and MCP](./website/docs/guides/tools.md)
 - [Sandboxing](./website/docs/guides/sandboxing.md)
 - [Session and context management](./website/docs/guides/sessions-and-context.md)
@@ -500,12 +471,6 @@ dependency impact, apply reviewed edits, run tests, and automate workflows.
 Run `npx m31a` to launch it immediately without a global install, or run
 `npm install --global m31a` to install the `m31a` command globally (requires
 Node.js 20+).
-
-### Does M31A work with VS Code?
-
-Yes. Install **M31A Agent Bridge for VS Code** (`eshanized.m31a-ide-companion`)
-or run `/ide install` from the CLI to enable live editor context streaming,
-inline side-by-side diff reviews, and LSP diagnostic sharing.
 
 ### Can M31A run in CI/CD or headless scripts?
 

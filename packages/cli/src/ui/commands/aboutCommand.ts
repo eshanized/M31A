@@ -1,11 +1,7 @@
-import {
-  CommandKind,
-  type CommandContext,
-  type SlashCommand,
-} from './types.js';
+import { CommandKind, type SlashCommand } from './types.js';
 import process from 'node:process';
 import { MessageType, type HistoryItemAbout } from '../types.js';
-import { IdeClient, getVersion } from '@m31a/core';
+import { getVersion } from '@m31a/core';
 
 export const aboutCommand: SlashCommand = {
   name: 'about',
@@ -28,7 +24,6 @@ export const aboutCommand: SlashCommand = {
     const cliVersion = await getVersion();
     const selectedAuthType =
       context.services.settings.merged.security.auth.selectedType || '';
-    const ideClient = await getIdeClientName(context);
 
     const aboutItem: Omit<HistoryItemAbout, 'id'> = {
       type: MessageType.ABOUT,
@@ -37,17 +32,8 @@ export const aboutCommand: SlashCommand = {
       sandboxEnv,
       modelVersion,
       selectedAuthType,
-      ideClient,
     };
 
     context.ui.addItem(aboutItem);
   },
 };
-
-async function getIdeClientName(context: CommandContext) {
-  if (!context.services.agentContext?.config.getIdeMode()) {
-    return '';
-  }
-  const ideClient = await IdeClient.getInstance();
-  return ideClient?.getDetectedIdeDisplayName() ?? '';
-}

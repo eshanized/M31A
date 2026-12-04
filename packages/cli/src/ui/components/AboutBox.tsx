@@ -11,7 +11,6 @@ interface AboutBoxProps {
   sandboxEnv: string;
   modelVersion: string;
   selectedAuthType: string;
-  ideClient: string;
 }
 
 export const AboutBox: React.FC<AboutBoxProps> = ({
@@ -20,7 +19,6 @@ export const AboutBox: React.FC<AboutBoxProps> = ({
   sandboxEnv,
   modelVersion,
   selectedAuthType,
-  ideClient,
 }) => {
   const settings = useSettings();
   const showUserIdentity = settings.merged.ui.showUserIdentity;
@@ -121,18 +119,6 @@ export const AboutBox: React.FC<AboutBoxProps> = ({
               {process.env['NVIDIA_NIM_BASE_URL'] ||
                 'https://integrate.api.nvidia.com/v1'}
             </Text>
-          </Box>
-        </Box>
-      )}
-      {ideClient && (
-        <Box flexDirection="row">
-          <Box width="35%">
-            <Text bold color={theme.text.link}>
-              IDE Client
-            </Text>
-          </Box>
-          <Box>
-            <Text color={theme.text.primary}>{ideClient}</Text>
           </Box>
         </Box>
       )}

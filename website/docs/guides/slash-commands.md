@@ -30,7 +30,6 @@ settings or feature flags.
 | `/extensions` | Manage extensions and explore the registry. |
 | `/help` | Show in-app help. |
 | `/hooks` | Manage and inspect hooks. |
-| `/ide` | Manage IDE integration status and installation. |
 | `/init` | Initialize project context files. |
 | `/mcp` | Manage MCP servers, tools, resources, and prompts. |
 | `/memory` | Show, reload, list, or inspect memory. |
@@ -72,7 +71,6 @@ Several commands accept a second keyword:
 | `/directory` | `add`, `show` |
 | `/extensions` | `list`, `update`, `disable`, `enable`, `install`, `link`, `uninstall`, `explore`, `reload`, `config` |
 | `/hooks` | `panel` (`list`, `show`), `enable`, `disable`, `enable-all`, `disable-all` |
-| `/ide` | `status`, `install`, `enable`, `disable` |
 | `/mcp` | `auth`, `list` (`ls`), `desc` (`description`), `schema`, `reload`, `enable`, `disable` |
 | `/memory` | `show`, `reload`, `list`, `inbox` |
 | `/model` | `set`, `manage` |

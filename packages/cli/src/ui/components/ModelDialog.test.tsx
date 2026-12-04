@@ -43,13 +43,11 @@ describe('<ModelDialog />', () => {
   interface MockConfig extends Partial<Config> {
     setModel: (model: string, isTemporary?: boolean) => void;
     getModel: () => string;
-    getIdeMode: () => boolean;
   }
 
   const mockConfig: MockConfig = {
     setModel: mockSetModel,
     getModel: mockGetModel,
-    getIdeMode: () => false,
     getSessionId: () => 'test-session-id',
   };
 

@@ -111,7 +111,6 @@ export const createMockConfig = (overrides: Partial<Config> = {}): Config =>
     getNoBrowser: vi.fn().mockReturnValue(false),
     getAgentsSettings: vi.fn().mockReturnValue({}),
     getSummarizeToolOutputConfig: vi.fn().mockReturnValue(undefined),
-    getIdeMode: vi.fn().mockReturnValue(false),
     getFolderTrust: vi.fn().mockReturnValue(true),
     isTrustedFolder: vi.fn().mockReturnValue(true),
     getCompressionThreshold: vi.fn().mockResolvedValue(undefined),

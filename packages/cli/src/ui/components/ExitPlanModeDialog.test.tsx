@@ -148,7 +148,6 @@ Implement a comprehensive authentication system with multiple providers.
         ...options,
         config: {
           getTargetDir: () => mockTargetDir,
-          getIdeMode: () => false,
           isTrustedFolder: () => true,
           getPreferredEditor: () => undefined,
           getSessionId: () => 'test-session-id',
@@ -457,7 +456,6 @@ Implement a comprehensive authentication system with multiple providers.
             {
               config: {
                 getTargetDir: () => mockTargetDir,
-                getIdeMode: () => false,
                 isTrustedFolder: () => true,
                 getSessionId: () => 'test-session-id',
                 getProjectRoot: () => mockTargetDir,

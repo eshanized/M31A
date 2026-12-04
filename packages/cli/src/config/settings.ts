@@ -77,12 +77,7 @@ export function getMergeStrategyForPath(
 
 export const USER_SETTINGS_PATH = Storage.getGlobalSettingsPath();
 export const USER_SETTINGS_DIR = path.dirname(USER_SETTINGS_PATH);
-export const DEFAULT_EXCLUDED_ENV_VARS = [
-  'DEBUG',
-  'DEBUG_MODE',
-  'M31A_IDE_SERVER_STDIO_COMMAND',
-  'M31A_IDE_SERVER_STDIO_ARGS',
-];
+export const DEFAULT_EXCLUDED_ENV_VARS = ['DEBUG', 'DEBUG_MODE'];
 
 const AUTH_ENV_VAR_WHITELIST = [
   'NVIDIA_API_KEY',
