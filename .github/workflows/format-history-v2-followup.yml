@@ -1,0 +1,52 @@
+name: Format History V2 follow-up
+
+on:
+  push:
+    branches:
+      - fix/history-v2-completeness
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    if: ${{ !contains(github.event.head_commit.message, '[format-history-skip]') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clone branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git clone --depth 1 --single-branch --branch "${GITHUB_REF_NAME}" \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" repo
+
+      - name: Install dependencies
+        working-directory: repo
+        run: npm ci
+
+      - name: Format changed TypeScript files
+        working-directory: repo
+        run: |
+          npx prettier --write \
+            packages/cli/src/ui/commands/chatCommand.ts \
+            packages/core/src/services/chatRecordingService.test.ts \
+            packages/core/src/services/sessionSearchIndex.test.ts \
+            packages/core/src/services/sessionSearchIndex.ts
+
+      - name: Commit formatting changes
+        working-directory: repo
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if git diff --quiet; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add \
+            packages/cli/src/ui/commands/chatCommand.ts \
+            packages/core/src/services/chatRecordingService.test.ts \
+            packages/core/src/services/sessionSearchIndex.test.ts \
+            packages/core/src/services/sessionSearchIndex.ts
+          git commit -m "format(history): apply Prettier [format-history-skip]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
