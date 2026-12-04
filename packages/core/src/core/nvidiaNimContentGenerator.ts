@@ -221,6 +221,39 @@ function m31aSchemaToJsonSchema(
   return out;
 }
 
+function sanitizeJsonSchema(
+  schema: Record<string, unknown>,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(schema)) {
+    if (key === 'propertyOrdering') continue;
+    if (key === 'type' && typeof value === 'string') {
+      const normalized = normalizeSchemaType(value);
+      out['type'] = normalized ?? value;
+    } else if (key === 'properties' && isPlainRecord(value)) {
+      const props: Record<string, unknown> = {};
+      for (const [propKey, propVal] of Object.entries(value)) {
+        props[propKey] = isPlainRecord(propVal)
+          ? sanitizeJsonSchema(propVal)
+          : propVal;
+      }
+      out['properties'] = props;
+    } else if (key === 'items' && isPlainRecord(value)) {
+      out['items'] = sanitizeJsonSchema(value);
+    } else if (
+      (key === 'anyOf' || key === 'oneOf' || key === 'allOf') &&
+      Array.isArray(value)
+    ) {
+      out[key] = (value as unknown[]).map((item) =>
+        isPlainRecord(item) ? sanitizeJsonSchema(item) : item,
+      );
+    } else {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
 function m31aToolsToOpenAI(
   tools: Array<Tool | CallableTool> | undefined,
 ): OpenAITool[] | undefined {
@@ -229,16 +262,21 @@ function m31aToolsToOpenAI(
   for (const tool of tools) {
     if (!('functionDeclarations' in tool)) continue;
     for (const fn of tool.functionDeclarations ?? []) {
+      const rawJsonSchema =
+        'parametersJsonSchema' in fn && isPlainRecord(fn.parametersJsonSchema)
+          ? sanitizeJsonSchema(fn.parametersJsonSchema)
+          : undefined;
       out.push({
         type: 'function',
         function: {
           name: fn.name ?? '',
           description: fn.description,
           // Omit OpenAI `strict` so NIM and OpenAI-compatible endpoints do not 400.
-          parameters: m31aSchemaToJsonSchema(fn.parameters) ?? {
-            type: 'object',
-            properties: {},
-          },
+          parameters: m31aSchemaToJsonSchema(fn.parameters) ??
+            rawJsonSchema ?? {
+              type: 'object',
+              properties: {},
+            },
         },
       });
     }

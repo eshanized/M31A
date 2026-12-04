@@ -596,6 +596,73 @@ describe('NvidiaNimContentGenerator', () => {
     });
   });
 
+  it('forwards tool declarations using parametersJsonSchema', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }],
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const generator = new NvidiaNimContentGenerator({
+      model: 'nvidia/nemotron-3-ultra-550b-a55b',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    await generator.generateContent(
+      {
+        model: 'auto',
+        contents: [{ role: 'user', parts: [{ text: 'run tool' }] }],
+        config: {
+          tools: [
+            {
+              functionDeclarations: [
+                {
+                  name: 'read_json',
+                  description: 'Reads a JSON file',
+                  parametersJsonSchema: {
+                    type: 'object',
+                    properties: {
+                      path: { type: 'string' },
+                    },
+                    required: ['path'],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      },
+      'p-json-schema-tools',
+      LlmRole.MAIN,
+    );
+
+    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body)) as {
+      tools?: Array<{
+        type: string;
+        function: { name: string; parameters?: Record<string, unknown> };
+      }>;
+    };
+    expect(body.tools).toEqual([
+      {
+        type: 'function',
+        function: {
+          name: 'read_json',
+          description: 'Reads a JSON file',
+          parameters: {
+            type: 'object',
+            properties: {
+              path: { type: 'string' },
+            },
+            required: ['path'],
+          },
+        },
+      },
+    ]);
+  });
+
   it('rejects generateContentStream during connection phase with rate-limit headers on 429', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ error: { message: 'Slow down' } }), {

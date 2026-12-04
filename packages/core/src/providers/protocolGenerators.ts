@@ -159,6 +159,41 @@ function schemaToPlainJson(
   return out;
 }
 
+function sanitizePlainJsonSchema(
+  schema: Record<string, unknown>,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(schema)) {
+    if (key === 'propertyOrdering') continue;
+    if (key === 'type' && typeof value === 'string') {
+      out['type'] = value.toLowerCase();
+    } else if (key === 'properties' && isPlainRecord(value)) {
+      const props: Record<string, unknown> = {};
+      for (const [propKey, propVal] of Object.entries(value)) {
+        props[propKey] = isPlainRecord(propVal)
+          ? sanitizePlainJsonSchema(propVal)
+          : propVal;
+      }
+      out['properties'] = props;
+    } else if (key === 'items' && isPlainRecord(value)) {
+      out['items'] = sanitizePlainJsonSchema(value);
+    } else if (
+      (key === 'anyOf' || key === 'oneOf' || key === 'allOf') &&
+      Array.isArray(value)
+    ) {
+      out[key] = (value as unknown[]).map((item) =>
+        isPlainRecord(item) ? sanitizePlainJsonSchema(item) : item,
+      );
+    } else {
+      out[key] = value;
+    }
+  }
+  if (!out['type'] && out['properties']) {
+    out['type'] = 'object';
+  }
+  return out;
+}
+
 function extractFunctionDeclarations(
   tools: Array<Tool | CallableTool> | undefined,
 ): Array<{
@@ -176,12 +211,15 @@ function extractFunctionDeclarations(
     if (!('functionDeclarations' in tool)) continue;
     for (const fn of tool.functionDeclarations ?? []) {
       if (!fn.name) continue;
+      const parameters = isPlainRecord(fn.parameters)
+        ? schemaToPlainJson(fn.parameters)
+        : isPlainRecord(fn.parametersJsonSchema)
+          ? sanitizePlainJsonSchema(fn.parametersJsonSchema)
+          : schemaToPlainJson({ type: Type.OBJECT });
       out.push({
         name: fn.name,
         ...(fn.description ? { description: fn.description } : {}),
-        parameters: schemaToPlainJson(
-          isPlainRecord(fn.parameters) ? fn.parameters : { type: Type.OBJECT },
-        ),
+        parameters,
       });
     }
   }
@@ -219,14 +257,14 @@ async function throwProtocolError(
 
 function makeResponse(
   parts: Part[],
-  finishReason: FinishReason = FinishReason.STOP,
+  finishReason?: FinishReason,
   usage?: { input?: number; output?: number },
 ): GenerateContentResponse {
   const resp = new GenerateContentResponse();
   resp.candidates = [
     {
       content: { role: 'model', parts },
-      finishReason,
+      ...(finishReason !== undefined ? { finishReason } : {}),
       index: 0,
     },
   ];
@@ -482,17 +520,14 @@ export class AnthropicContentGenerator implements ContentGenerator {
           const deltaThinking = getString(delta, 'thinking');
           const partialJson = getString(delta, 'partial_json');
           if (deltaType === 'text_delta' && deltaText !== undefined) {
-            yield makeResponse(
-              [{ text: deltaText }],
-              FinishReason.FINISH_REASON_UNSPECIFIED,
-            );
+            yield makeResponse([{ text: deltaText }], undefined);
           } else if (
             deltaType === 'thinking_delta' &&
             deltaThinking !== undefined
           ) {
             yield makeResponse(
               [{ text: deltaThinking, thought: true }],
-              FinishReason.FINISH_REASON_UNSPECIFIED,
+              undefined,
             );
           } else if (
             deltaType === 'input_json_delta' &&
@@ -764,10 +799,7 @@ export class OpenAIResponsesContentGenerator implements ContentGenerator {
         const itemId = getString(parsed, 'item_id');
         const responseObj = getRecord(parsed, 'response');
         if (type === 'response.output_text.delta' && deltaStr !== undefined) {
-          yield makeResponse(
-            [{ text: deltaStr }],
-            FinishReason.FINISH_REASON_UNSPECIFIED,
-          );
+          yield makeResponse([{ text: deltaStr }], undefined);
         } else if (type === 'response.output_item.added' && item) {
           const addedId = getString(item, 'id');
           if (

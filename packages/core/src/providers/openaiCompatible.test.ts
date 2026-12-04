@@ -1,5 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
-import { ApiError, type GenerateContentParameters } from '@m31a/genai';
+import {
+  ApiError,
+  FinishReason,
+  type GenerateContentParameters,
+} from '@m31a/genai';
 import { NvidiaNimContentGenerator } from '../core/nvidiaNimContentGenerator.js';
 import { LlmRole } from '../telemetry/llmRole.js';
 import { createOpenAICompatibleContentGenerator } from './openaiCompatible.js';
@@ -180,6 +184,86 @@ describe('createOpenAICompatibleContentGenerator', () => {
     ]);
     expect(fetchMock.mock.calls[0]?.[0]).toBe(
       'https://api.openai.com/v1/responses',
+    );
+  });
+
+  it('forwards parametersJsonSchema and omits finishReason on Anthropic text deltas', async () => {
+    const sse = [
+      'event: message_start',
+      'data: {"type":"message_start","message":{"usage":{"input_tokens":5}}}',
+      '',
+      'event: content_block_delta',
+      'data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"hi"}}',
+      '',
+      'event: message_delta',
+      'data: {"type":"message_delta","delta":{"stop_reason":"end_turn"},"usage":{"output_tokens":2}}',
+      '',
+      'event: message_stop',
+      'data: {"type":"message_stop"}',
+      '',
+    ].join('\n');
+
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(sse, {
+        status: 200,
+        headers: { 'content-type': 'text/event-stream' },
+      }),
+    );
+
+    const generator = createOpenAICompatibleContentGenerator({
+      id: 'anthropic-compat',
+      protocol: 'anthropic',
+      baseUrl: 'https://api.anthropic.com',
+      apiKey: 'sk-ant',
+      model: 'claude-sonnet',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    expect(generator).toBeInstanceOf(AnthropicContentGenerator);
+
+    const stream = await generator.generateContentStream(
+      {
+        model: 'auto',
+        contents: [{ role: 'user', parts: [{ text: 'hi' }] }],
+        config: {
+          tools: [
+            {
+              functionDeclarations: [
+                {
+                  name: 'glob',
+                  parametersJsonSchema: {
+                    type: 'object',
+                    properties: { pattern: { type: 'string' } },
+                    required: ['pattern'],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      },
+      'p-ant-stream',
+      LlmRole.MAIN,
+    );
+
+    const chunks = [];
+    for await (const chunk of stream) {
+      chunks.push(chunk);
+    }
+
+    const requestBody = JSON.parse(
+      String(fetchMock.mock.calls[0]?.[1]?.body),
+    ) as {
+      tools?: Array<{ name: string; input_schema: Record<string, unknown> }>;
+    };
+    expect(requestBody.tools?.[0]?.input_schema).toEqual({
+      type: 'object',
+      properties: { pattern: { type: 'string' } },
+      required: ['pattern'],
+    });
+    expect(chunks[0]?.text).toBe('hi');
+    expect(chunks[0]?.candidates?.[0]?.finishReason).toBeUndefined();
+    expect(chunks.at(-1)?.candidates?.[0]?.finishReason).toBe(
+      FinishReason.STOP,
     );
   });
 });
