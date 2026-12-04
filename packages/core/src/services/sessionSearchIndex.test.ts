@@ -270,12 +270,14 @@ describe('SessionSearchIndex (node:sqlite FTS5)', () => {
         };
       };
       const legacyDb = new sqliteModule.DatabaseSync(dbPath);
-      legacyDb.exec([
-        'CREATE TABLE sessions_meta (session_id TEXT PRIMARY KEY, project_root TEXT NOT NULL, summary TEXT NOT NULL, updated_at TEXT NOT NULL, file_path TEXT NOT NULL DEFAULT \'\', mtime_ms REAL NOT NULL DEFAULT 0);',
-        'CREATE VIRTUAL TABLE sessions_fts USING fts5(session_id UNINDEXED, project_root, summary, content, tokenize=\'porter unicode61\');',
-        'INSERT INTO sessions_meta (session_id, project_root, summary, updated_at, file_path, mtime_ms) VALUES (\'legacy-session\', \'/repo/migrate\', \'Legacy search session\', \'2026-12-04T10:00:00.000Z\', \'/old/session.jsonl\', 1);',
-        'INSERT INTO sessions_fts (session_id, project_root, summary, content) VALUES (\'legacy-session\', \'/repo/migrate\', \'Legacy search session\', \'old combined content\');',
-      ].join(' '));
+      legacyDb.exec(
+        [
+          "CREATE TABLE sessions_meta (session_id TEXT PRIMARY KEY, project_root TEXT NOT NULL, summary TEXT NOT NULL, updated_at TEXT NOT NULL, file_path TEXT NOT NULL DEFAULT '', mtime_ms REAL NOT NULL DEFAULT 0);",
+          "CREATE VIRTUAL TABLE sessions_fts USING fts5(session_id UNINDEXED, project_root, summary, content, tokenize='porter unicode61');",
+          "INSERT INTO sessions_meta (session_id, project_root, summary, updated_at, file_path, mtime_ms) VALUES ('legacy-session', '/repo/migrate', 'Legacy search session', '2026-12-04T10:00:00.000Z', '/old/session.jsonl', 1);",
+          "INSERT INTO sessions_fts (session_id, project_root, summary, content) VALUES ('legacy-session', '/repo/migrate', 'Legacy search session', 'old combined content');",
+        ].join(' '),
+      );
       legacyDb.close();
 
       const chatsDir = path.join(tempDir, 'chats');

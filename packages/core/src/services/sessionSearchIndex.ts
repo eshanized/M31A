@@ -378,7 +378,9 @@ export class SessionSearchIndex {
 
     // Upgrade the old combined-content FTS table. It is a rebuildable
     // projection, so invalidate cached mtimes and repopulate from session files.
-    const ftsTableInfo = this.db.prepare('PRAGMA table_info(sessions_fts)').all();
+    const ftsTableInfo = this.db
+      .prepare('PRAGMA table_info(sessions_fts)')
+      .all();
     const ftsColumnNames = ftsTableInfo.flatMap((row) => {
       const parsed = FtsTableInfoRowSchema.safeParse(row);
       return parsed.success ? [parsed.data.name] : [];

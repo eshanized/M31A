@@ -23,10 +23,7 @@ import type {
 import { MessageType } from '../types.js';
 import { exportHistoryToFile } from '../utils/historyExportUtils.js';
 import { convertToRestPayload } from '@m31a/core';
-import {
-  getSessionFiles,
-  type SessionInfo,
-} from '../../utils/sessionUtils.js';
+import { getSessionFiles, type SessionInfo } from '../../utils/sessionUtils.js';
 
 const CHECKPOINT_MENU_GROUP = 'checkpoints';
 
@@ -421,12 +418,10 @@ export function resolveSessionForTag(
     .filter((session) => !session.history?.archived)
     .sort((a, b) => {
       const pinOrder =
-        Number(Boolean(b.history?.pinned)) -
-        Number(Boolean(a.history?.pinned));
+        Number(Boolean(b.history?.pinned)) - Number(Boolean(a.history?.pinned));
       if (pinOrder !== 0) return pinOrder;
       return (
-        new Date(b.lastUpdated).getTime() -
-        new Date(a.lastUpdated).getTime()
+        new Date(b.lastUpdated).getTime() - new Date(a.lastUpdated).getTime()
       );
     });
   return visibleSessions[number - 1];

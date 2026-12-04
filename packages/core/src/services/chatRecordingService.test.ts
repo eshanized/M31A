@@ -2554,10 +2554,7 @@ describe('ChatRecordingService', () => {
   it('preserves History V2 metadata and events when migrating a legacy JSON session', async () => {
     const chatsDir = path.join(testTempDir, 'chats');
     await fs.promises.mkdir(chatsDir, { recursive: true });
-    const filePath = path.join(
-      chatsDir,
-      'session-20261204-1200-12345678.json',
-    );
+    const filePath = path.join(chatsDir, 'session-20261204-1200-12345678.json');
     const history = {
       pinned: true,
       tags: ['legacy'],
@@ -2596,7 +2593,10 @@ describe('ChatRecordingService', () => {
       history,
       historyEvents: [event],
     };
-    await fs.promises.writeFile(filePath, JSON.stringify(conversation, null, 2));
+    await fs.promises.writeFile(
+      filePath,
+      JSON.stringify(conversation, null, 2),
+    );
     await chatRecordingService.initialize({ conversation, filePath });
 
     const migrated = await loadConversationRecord(filePath + 'l');
