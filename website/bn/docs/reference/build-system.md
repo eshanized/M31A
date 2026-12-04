@@ -33,7 +33,7 @@ M31A সাদা Node স্ক্রিপ্ট, TypeScript প্রজে�
 
 ## স্যান্ডবক্স ইমেজ
 
-`npm run build:sandbox` রুট `Dockerfile`-থেকে `ghcr.io/eshanized/m31a-sandbox:0.2.2` বান্দে। কনটেইনার স্যান্ডবক্স ওয়ার্কফ্লো [স্যান্ডবক্সিং](../guides/sandboxing.md)-এ ডকুমেন্টেড।
+`npm run build:sandbox` রুট `Dockerfile`-থেকে `ghcr.io/eshanized/m31a-sandbox:0.2.3` বান্দে। কনটেইনার স্যান্ডবক্স ওয়ার্কফ্লো [স্যান্ডবক্সিং](../guides/sandboxing.md)-এ ডকুমেন্টেড।
 
 ## সিঙ্গল-এক্সিকিউটেবল অ্যাপ্লিকেশন
 

@@ -6,6 +6,49 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v0.2.3] - 2026-12-04
+
+### Added
+
+- **Execution-aware M31A Impact (`@m31a/core`):** Added LCOV report discovery
+  and parsing (`lcov.ts`, `executionCoverage.ts`) with `mtime`/size caching,
+  package-level `SF:` path resolution, symbol-range coverage mapping,
+  `maxResults` slicing, and explicit unmeasured (`null`) state reporting instead
+  of synthetic zero coverage (`#136`).
+- **Agent behavior graph primitives (`@m31a/core`):** Added `AgentBehaviorGraph`
+  and `buildAgentBehaviorGraph` (`behaviorGraph.ts`) for deterministic modeling
+  of agents, tools, MCP servers, skills, policies, and evaluations with explicit
+  unresolved-reference tracking (`#136`).
+- **Impact-informed team coordination (`@m31a/core`):** Added symlink-safe
+  `expandOwnedSourceFiles`, bidirectional static dependency checks
+  (`findSemanticOwnershipConflicts`, `inspectSemanticTaskOwnership`), serialized
+  `task_add`/`task_claim` validation, and `dependsOn` awareness in `agent_team`
+  (`#136`).
+- **Proof-graph CI coverage gate & localized docs:** Enforced 100% statement,
+  branch, function, and line coverage across the proof-graph modules
+  (`vitest.proof-graph.config.ts`) (`#136`) and added English, Hindi, and Bangla
+  guides with localized VitePress navigation (`#135`).
+
+### Changed
+
+- **Rate-limit-aware retry policy (`@m31a/genai`, `@m31a/core`, `@m31a/cli`):**
+  Centralized retry scheduling with `Retry-After` / rate-limit header handling,
+  stream retry wiring, and updated default `general.maxAttempts` to `11`
+  (`#133`).
+- **Skill activation UI & companion bridge (`@m31a/cli`,
+  `m31a-ide-companion`):** Grouped multiple skill activations in the activity UI
+  (`#132`, `#134`) and updated the VS Code companion MCP bridge to `0.2.3`.
+
+### Fixed
+
+- **CLI settings, trust, and terminal UX reliability (`@m31a/cli`):** Synced
+  workspace trust updates into `LoadedSettings`, shared the active settings
+  instance, rolled back failed settings writes, aligned `M31A_HOME` and worktree
+  paths, aligned `autoExecute`/`requiresArgs` slash-command flags, validated
+  unknown `/plan` and `/skills` subcommands, filtered thought parts in `/copy`,
+  and hardened command palette, `/shortcuts`, `/tasks`, `/docs`, `/extensions`,
+  API key masking, and session browser recovery flows (`#131`).
+
 ## [v0.2.2] - 2026-12-03
 
 ### Added

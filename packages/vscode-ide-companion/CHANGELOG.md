@@ -3,6 +3,13 @@
 All notable changes to the **M31A Agent Bridge for VS Code**
 (`eshanized.m31a-ide-companion`) extension are documented in this file.
 
+## [0.2.3] - 2026-12-04
+
+### Changed
+
+- Updated bundled local MCP bridge (`0.2.3`) for release alignment with
+  `@m31a/core` and `@m31a/cli`.
+
 ## [0.2.2] - 2026-12-03
 
 ### Changed

@@ -9,6 +9,7 @@ M31A [GitHub Releases](https://github.com/eshanized/M31A/releases) এর মা
 
 | ভার্সন | পাবলিশড | রিলিজ নোটস |
 | --- | --- | --- |
+| `v0.2.3` | ২০২৬-১২-০৪ | [নোটস](https://github.com/eshanized/M31A/releases/tag/v0.2.3) |
 | `v0.2.2` | ২০২৬-১২-০৩ | [নোটস](https://github.com/eshanized/M31A/releases/tag/v0.2.2) |
 | `v0.2.1` | ২০২৬-১২-০২ | [নোটস](https://github.com/eshanized/M31A/releases/tag/v0.2.1) |
 | `v0.2.0` | ২০২৬-১১-৩০ | [নোটস](https://github.com/eshanized/M31A/releases/tag/v0.2.0) |
@@ -22,7 +23,7 @@ M31A [GitHub Releases](https://github.com/eshanized/M31A/releases) এর মা
 | `v0.1.8` | ২০২৬-১০-১৩ | [নোটস](https://github.com/eshanized/M31A/releases/tag/v0.1.8) |
 | `v0.1.7` | ২০২৬-১০-১১ | [নোটস](https://github.com/eshanized/M31A/releases/tag/v0.1.7) |
 
-এখানে ডকুমেন্টেড npm প্যাকেজ ভার্সন `0.2.2`। কোনো নির্দিষ্ট ট্যাগের ডিফিনিটিভ চেঞ্জ লিস্টের জন্য সবসময় অফিশিয়াল রিলিজ নোটস দেখুন।
+এখানে ডকুমেন্টেড npm প্যাকেজ ভার্সন `0.2.3`। কোনো নির্দিষ্ট ট্যাগের ডিফিনিটিভ চেঞ্জ লিস্টের জন্য সবসময় অফিশিয়াল রিলিজ নোটস দেখুন।
 
 ## আর্টিফ্যাক্ট টাইপ
 
@@ -30,7 +31,7 @@ M31A [GitHub Releases](https://github.com/eshanized/M31A/releases) এর মা
 - **সোর্স টারবল** — রিপোজিটরি ট্যাগ থেকে জেনারেটেড।
 - **বান্ডেল আর্কাইভ** — esbuild-বান্ডেলড CLI প্লাস অ্যাসেট।
 - **SEA বাইনারি** — Linux (x64/arm64), macOS (arm64/x64), এবং Windows (x64)-এর জন্য সিঙ্গল-এক্সিকিউটেবল অ্যাপ্লিকেশন।
-- **স্যান্ডবক্স ইমেজ** — `ghcr.io/eshanized/m31a-sandbox:0.2.2`।
+- **স্যান্ডবক্স ইমেজ** — `ghcr.io/eshanized/m31a-sandbox:0.2.3`।
 
 ## ডাউনলোড ভেরিফাই করা
 

@@ -60,7 +60,7 @@ npm start
 npm run build:all
 ```
 
-इमेज टैग `ghcr.io/eshanized/m31a-sandbox:0.2.2` है। डिफॉल्ट बिल्ड (`npm run build`) इसे रीबिल्ड नहीं करते।
+इमेज टैग `ghcr.io/eshanized/m31a-sandbox:0.2.3` है। डिफॉल्ट बिल्ड (`npm run build`) इसे रीबिल्ड नहीं करते।
 
 ## इंस्टॉलेशन वेरिफाई करें
 
