@@ -6,7 +6,12 @@ import type { Content } from '@m31a/genai';
 import { AuthType, type M31aClient } from '@m31a/core';
 
 import * as fsPromises from 'node:fs/promises';
-import { chatCommand, debugCommand } from './chatCommand.js';
+import {
+  chatCommand,
+  debugCommand,
+  resolveSessionForTag,
+} from './chatCommand.js';
+import type { SessionInfo } from '../../utils/sessionUtils.js';
 import {
   serializeHistoryToMarkdown,
   exportHistoryToFile,
@@ -756,6 +761,40 @@ Hi there!`;
         });
       });
     });
+  });
+
+  it('resolves numeric tags in the history browser default order', () => {
+    const createSession = (
+      id: string,
+      lastUpdated: string,
+      history?: SessionInfo['history'],
+    ): SessionInfo => ({
+      id,
+      file: id,
+      fileName: id + '.jsonl',
+      startTime: lastUpdated,
+      lastUpdated,
+      messageCount: 1,
+      displayName: id,
+      firstUserMessage: id,
+      isCurrentSession: false,
+      index: 99,
+      history,
+    });
+    const sessions = [
+      createSession('oldest', '2026-12-01T12:00:00.000Z'),
+      createSession('newest', '2026-12-04T12:00:00.000Z'),
+      createSession('pinned', '2026-11-30T12:00:00.000Z', { pinned: true }),
+      createSession('archived', '2026-12-05T12:00:00.000Z', {
+        archived: true,
+      }),
+    ];
+
+    expect(resolveSessionForTag(sessions, '1')?.id).toBe('pinned');
+    expect(resolveSessionForTag(sessions, '2')?.id).toBe('newest');
+    expect(resolveSessionForTag(sessions, '3')?.id).toBe('oldest');
+    expect(resolveSessionForTag(sessions, 'archived')?.id).toBe('archived');
+    expect(resolveSessionForTag(sessions, '0')).toBeUndefined();
   });
 
   it('returns an error for unknown /chat subcommands', async () => {

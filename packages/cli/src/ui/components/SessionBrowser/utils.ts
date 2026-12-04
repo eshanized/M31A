@@ -11,19 +11,22 @@ import {
  * are not adjacent, so the browser must preserve the database's match instead
  * of re-running a literal substring check over the snippet.
  */
-export function parseFtsSnippet(snippet: string): TextMatch[] {
+export function parseFtsSnippet(
+  snippet: string,
+  role: TextMatch['role'] = 'assistant',
+): TextMatch[] {
   const matchStart = snippet.indexOf('[');
   const matchEnd =
     matchStart === -1 ? -1 : snippet.indexOf(']', matchStart + 1);
   if (matchStart === -1 || matchEnd === -1) {
-    return [{ before: '', match: snippet, after: '', role: 'assistant' }];
+    return [{ before: '', match: snippet, after: '', role }];
   }
   return [
     {
       before: snippet.slice(0, matchStart),
       match: snippet.slice(matchStart + 1, matchEnd),
       after: snippet.slice(matchEnd + 1),
-      role: 'assistant',
+      role,
     },
   ];
 }
@@ -148,6 +151,52 @@ export const filterSessions = (
     return false;
   });
 };
+
+/** Reconcile keyboard focus after pin/archive changes reorder or remove a row. */
+export function reconcileSessionSelectionAfterUpdate(args: {
+  sessions: SessionInfo[];
+  selectedSessionId: string;
+  previousIndex: number;
+  previousScrollOffset: number;
+  showArchived: boolean;
+  searchQuery: string;
+  sortOrder: 'date' | 'messages' | 'name';
+  sortReverse: boolean;
+  pageSize?: number;
+}): { activeIndex: number; scrollOffset: number } {
+  const pageSize = args.pageSize ?? 20;
+  const visibleSessions = args.sessions.filter(
+    (session) => Boolean(session.history?.archived) === args.showArchived,
+  );
+  const filtered = filterSessions(visibleSessions, args.searchQuery);
+  const sorted = sortSessions(filtered, args.sortOrder, args.sortReverse).sort(
+    (a, b) =>
+      Number(Boolean(b.history?.pinned)) - Number(Boolean(a.history?.pinned)),
+  );
+  const selectedIndex = sorted.findIndex(
+    (session) => session.id === args.selectedSessionId,
+  );
+  const activeIndex =
+    selectedIndex >= 0
+      ? selectedIndex
+      : Math.min(
+          Math.max(0, args.previousIndex),
+          Math.max(0, sorted.length - 1),
+        );
+
+  let scrollOffset = args.previousScrollOffset;
+  if (activeIndex < scrollOffset) {
+    scrollOffset = activeIndex;
+  } else if (activeIndex >= scrollOffset + pageSize) {
+    scrollOffset = activeIndex - pageSize + 1;
+  }
+  scrollOffset = Math.max(
+    0,
+    Math.min(scrollOffset, Math.max(0, sorted.length - pageSize)),
+  );
+
+  return { activeIndex, scrollOffset };
+}
 
 /**
  * Queries past session files using the SQLite FTS5 index and returns ranked hits.

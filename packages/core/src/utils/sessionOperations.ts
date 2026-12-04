@@ -50,6 +50,18 @@ const HistoryOrganizationMetadataSchema = z.object({
   tags: z.array(z.string()).optional(),
 });
 
+const HistoryEventSchema = z.object({
+  version: z.literal(2),
+  id: z.string(),
+  type: z.enum(['branch.created', 'session.metadata.updated']),
+  conversationId: z.string(),
+  branchId: z.string(),
+  timestamp: z.string(),
+  parentBranchId: z.string().optional(),
+  forkedFromMessageId: z.string().optional(),
+  metadata: HistoryOrganizationMetadataSchema.optional(),
+});
+
 const SessionIdRecordSchema = z.object({
   sessionId: z.string(),
 });
@@ -327,6 +339,31 @@ export async function deleteSessionFileAndArtifacts(
   }
 }
 
+function buildMetadataUpdate(
+  history: HistorySessionMetadata,
+  sessionId: string,
+  updates: Partial<
+    Pick<HistorySessionMetadata, 'pinned' | 'archived' | 'tags'>
+  >,
+  timestamp: string,
+): { nextHistory: HistorySessionMetadata; event: HistoryEvent } {
+  return {
+    nextHistory: {
+      ...history,
+      ...updates,
+    },
+    event: {
+      version: 2,
+      id: randomUUID(),
+      type: 'session.metadata.updated',
+      conversationId: history.branch?.conversationId ?? sessionId,
+      branchId: history.branch?.branchId ?? sessionId,
+      timestamp,
+      metadata: updates,
+    },
+  };
+}
+
 /**
  * Updates user-controlled history metadata without loading or rewriting the
  * transcript. The JSONL patch is append-only and remains compatible with the
@@ -343,14 +380,76 @@ export async function updateStoredSessionHistoryMetadata(
   const shortId = deriveSessionShortId(safeSessionId);
   const tempDir = config.storage.getProjectTempDir();
   const chatsDir = path.join(tempDir, CHATS_DIR);
-  const matchingFiles = await getMatchingSessionFiles(chatsDir, shortId);
+  let matchingFiles: string[];
+  try {
+    matchingFiles = await getMatchingSessionFiles(chatsDir, shortId);
+  } catch (error) {
+    if (isNodeError(error) && error.code === 'ENOENT') {
+      return false;
+    }
+    throw error;
+  }
 
+  let updated = false;
+  const timestamp = new Date().toISOString();
+
+  // Update every matching file for this session ID so a legacy .json file
+  // and its migrated .jsonl counterpart never diverge on metadata or timestamp.
   for (const file of matchingFiles) {
     const filePath = path.join(chatsDir, file);
-    let storedSessionId: string | undefined;
-    let history: HistorySessionMetadata = {};
 
     try {
+      // Legacy sessions are a single pretty-printed JSON object, not JSONL.
+      // Preserve their complete contents and audit history with an atomic rewrite.
+      if (file.endsWith('.json')) {
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(await fs.readFile(filePath, 'utf8'));
+        } catch {
+          continue;
+        }
+        if (!isRecord(parsed) || parsed['sessionId'] !== safeSessionId) {
+          continue;
+        }
+
+        const history = readHistorySessionMetadata(parsed['history']) ?? {};
+        const { nextHistory, event } = buildMetadataUpdate(
+          history,
+          safeSessionId,
+          updates,
+          timestamp,
+        );
+        const existingEvents = Array.isArray(parsed['historyEvents'])
+          ? parsed['historyEvents'].flatMap((existingEvent: unknown) => {
+              const validatedEvent =
+                HistoryEventSchema.safeParse(existingEvent);
+              return validatedEvent.success ? [validatedEvent.data] : [];
+            })
+          : [];
+        const updatedRecord = {
+          ...parsed,
+          history: nextHistory,
+          lastUpdated: timestamp,
+          historyEvents: [...existingEvents, event],
+        };
+        const tempPath = filePath + '.tmp-' + randomUUID();
+        try {
+          await fs.writeFile(
+            tempPath,
+            JSON.stringify(updatedRecord, null, 2) + '\n',
+            'utf8',
+          );
+          await fs.rename(tempPath, filePath);
+        } catch (error) {
+          await fs.unlink(tempPath).catch(() => undefined);
+          throw error;
+        }
+        updated = true;
+        continue;
+      }
+
+      let storedSessionId: string | undefined;
+      let history: HistorySessionMetadata = {};
       const stream = createReadStream(filePath, { encoding: 'utf8' });
       const lines = readline.createInterface({
         input: stream,
@@ -388,20 +487,12 @@ export async function updateStoredSessionHistoryMetadata(
 
       if (storedSessionId !== safeSessionId) continue;
 
-      const timestamp = new Date().toISOString();
-      const nextHistory: HistorySessionMetadata = {
-        ...history,
-        ...updates,
-      };
-      const event: HistoryEvent = {
-        version: 2,
-        id: randomUUID(),
-        type: 'session.metadata.updated',
-        conversationId: history.branch?.conversationId ?? safeSessionId,
-        branchId: history.branch?.branchId ?? safeSessionId,
+      const { nextHistory, event } = buildMetadataUpdate(
+        history,
+        safeSessionId,
+        updates,
         timestamp,
-        metadata: updates,
-      };
+      );
       await fs.appendFile(
         filePath,
         [
@@ -415,14 +506,14 @@ export async function updateStoredSessionHistoryMetadata(
         ].join('\n') + '\n',
         'utf8',
       );
-      return true;
+      updated = true;
     } catch (error) {
       if (isNodeError(error) && error.code === 'ENOENT') continue;
       throw error;
     }
   }
 
-  return false;
+  return updated;
 }
 
 interface StoredBranchReference {
@@ -435,6 +526,23 @@ async function readStoredBranchReference(
 ): Promise<StoredBranchReference> {
   let sessionId: string | undefined;
   let branch: HistorySessionMetadata['branch'];
+
+  // Legacy .json sessions are whole JSON documents, not JSONL records.
+  if (filePath.endsWith('.json')) {
+    try {
+      const parsed: unknown = JSON.parse(await fs.readFile(filePath, 'utf8'));
+      if (isRecord(parsed)) {
+        const sessionIdRecord = SessionIdRecordSchema.safeParse(parsed);
+        if (sessionIdRecord.success) {
+          sessionId = sessionIdRecord.data.sessionId;
+        }
+        branch = readHistorySessionMetadata(parsed['history'])?.branch;
+      }
+    } catch {
+      // A malformed legacy record cannot establish a branch dependency.
+    }
+    return { sessionId, branch };
+  }
 
   const stream = createReadStream(filePath, { encoding: 'utf8' });
   const lines = readline.createInterface({

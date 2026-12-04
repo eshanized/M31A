@@ -2551,6 +2551,93 @@ describe('ChatRecordingService', () => {
     });
   });
 
+  it('preserves History V2 metadata and events when migrating a legacy JSON session', async () => {
+    const chatsDir = path.join(testTempDir, 'chats');
+    await fs.promises.mkdir(chatsDir, { recursive: true });
+    const filePath = path.join(chatsDir, 'session-20261204-1200-12345678.json');
+    const history = {
+      pinned: true,
+      tags: ['legacy'],
+      branch: {
+        version: 2 as const,
+        conversationId: 'root-session',
+        branchId: 'legacy-branch',
+        name: 'Legacy branch',
+        parentBranchId: 'root-session',
+        forkedFromMessageId: 'legacy-prompt',
+      },
+    };
+    const event = {
+      version: 2 as const,
+      id: 'legacy-event',
+      type: 'branch.created' as const,
+      conversationId: 'root-session',
+      branchId: 'legacy-branch',
+      timestamp: '2026-12-04T12:00:00.000Z',
+      parentBranchId: 'root-session',
+      forkedFromMessageId: 'legacy-prompt',
+    };
+    const conversation: ConversationRecord = {
+      sessionId: 'legacy-branch',
+      projectHash: 'test-project-hash',
+      startTime: '2026-12-04T12:00:00.000Z',
+      lastUpdated: '2026-12-04T12:00:00.000Z',
+      messages: [
+        {
+          id: 'legacy-user',
+          type: 'user',
+          timestamp: '2026-12-04T12:00:00.000Z',
+          content: 'Resume this legacy branch',
+        },
+      ],
+      history,
+      historyEvents: [event],
+    };
+    await fs.promises.writeFile(
+      filePath,
+      JSON.stringify(conversation, null, 2),
+    );
+    await chatRecordingService.initialize({ conversation, filePath });
+
+    const migrated = await loadConversationRecord(filePath + 'l');
+    expect(migrated?.history).toEqual(history);
+    expect(migrated?.historyEvents).toContainEqual(event);
+    expect(migrated?.messages).toEqual(conversation.messages);
+  });
+
+  it('ignores non-array or invalid historyEvents when migrating a legacy JSON session', async () => {
+    const chatsDir = path.join(testTempDir, 'chats');
+    await fs.promises.mkdir(chatsDir, { recursive: true });
+    const filePath = path.join(chatsDir, 'session-20261204-1201-87654321.json');
+    const conversation = {
+      sessionId: 'legacy-corrupt-events',
+      projectHash: 'test-project-hash',
+      startTime: '2026-12-04T12:00:00.000Z',
+      lastUpdated: '2026-12-04T12:00:00.000Z',
+      messages: [
+        {
+          id: 'legacy-user',
+          type: 'user' as const,
+          timestamp: '2026-12-04T12:00:00.000Z',
+          content: 'Resume despite bad historyEvents',
+        },
+      ],
+      historyEvents: 'not-an-array',
+    };
+    await fs.promises.writeFile(
+      filePath,
+      JSON.stringify(conversation, null, 2),
+    );
+    await chatRecordingService.initialize({
+      conversation: conversation as unknown as ConversationRecord,
+      filePath,
+    });
+
+    const migrated = await loadConversationRecord(filePath + 'l');
+    expect(migrated?.historyEvents).toEqual([]);
+    expect(migrated?.messages).toEqual(conversation.messages);
+  });
+
   describe('forkAtAsync', () => {
     it('creates an independent branch and leaves the source transcript unchanged', async () => {
       await chatRecordingService.initialize();

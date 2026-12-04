@@ -96,6 +96,13 @@ function isHistoryEventRecord(record: unknown): record is HistoryEventRecord {
   );
 }
 
+function filterValidHistoryEvents(value: unknown): HistoryEvent[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+  return value.filter((event): event is HistoryEvent => isHistoryEvent(event));
+}
+
 function isRewindRecord(record: unknown): record is RewindRecord {
   return isStringProperty(record, '$rewindTo');
 }
@@ -625,7 +632,10 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
       directories: metadata.directories,
       kind: metadata.kind,
       history: metadata.history,
-      historyEvents: [...(metadata.historyEvents ?? []), ...historyEvents],
+      historyEvents: [
+        ...filterValidHistoryEvents(metadata.historyEvents),
+        ...historyEvents,
+      ],
       messages: options?.metadataOnly ? [] : loadedMessages,
       messageCount: options?.metadataOnly
         ? loadedMessages.length || messageIds.length
@@ -773,7 +783,7 @@ export class ChatRecordingService {
           if (this.conversationFile.endsWith('.json')) {
             this.conversationFile = this.conversationFile + 'l'; // e.g. session-foo.jsonl
 
-            // Migrate the entire legacy record to the new file
+            // Migrate the entire legacy record to the new file atomically.
             const initialMetadata = {
               sessionId: this.sessionId,
               projectHash: this.projectHash,
@@ -781,19 +791,33 @@ export class ChatRecordingService {
               lastUpdated: this.cachedConversation.lastUpdated,
               kind: this.cachedConversation.kind,
               directories: this.cachedConversation.directories,
+              activeSkills: this.cachedConversation.activeSkills,
               summary: this.cachedConversation.summary,
+              history: this.cachedConversation.history,
             };
-            this.appendRecord(initialMetadata);
-            for (const msg of this.cachedConversation.messages) {
-              this.appendRecord(msg);
-            }
+            const migratedEvents = filterValidHistoryEvents(
+              this.cachedConversation.historyEvents,
+            );
+            this.cachedConversation.historyEvents = migratedEvents;
+            const lines: string[] = [
+              JSON.stringify(initialMetadata),
+              ...this.cachedConversation.messages.map((msg) =>
+                JSON.stringify(msg),
+              ),
+              ...migratedEvents.map((event) =>
+                JSON.stringify({ $historyEvent: event }),
+              ),
+            ];
             if (this.cachedConversation.memoryScratchpad) {
-              this.appendRecord({
-                $set: {
-                  memoryScratchpad: this.cachedConversation.memoryScratchpad,
-                },
-              });
+              lines.push(
+                JSON.stringify({
+                  $set: {
+                    memoryScratchpad: this.cachedConversation.memoryScratchpad,
+                  },
+                }),
+              );
             }
+            this.writeLinesAtomically(lines.join('\n') + '\n');
           }
 
           this.rebuildIndexAndWindow(this.cachedConversation.messages);
@@ -1034,7 +1058,7 @@ export class ChatRecordingService {
     for (const msg of messages) {
       lines.push(JSON.stringify(msg));
     }
-    for (const event of historyEvents ?? []) {
+    for (const event of filterValidHistoryEvents(historyEvents)) {
       lines.push(JSON.stringify({ $historyEvent: event }));
     }
     if (memoryScratchpad) {
@@ -1062,6 +1086,27 @@ export class ChatRecordingService {
           );
         }
       }
+
+      this.writeLinesAtomically(content);
+    } catch (error) {
+      if (isNodeError(error) && error.code === 'ENOSPC') {
+        this.conversationFile = null;
+        debugLogger.warn(ENOSPC_WARNING_MESSAGE);
+      } else {
+        throw error;
+      }
+    }
+  }
+
+  private writeLinesAtomically(content: string): void {
+    if (!this.conversationFile) return;
+    this.isCacheDirty = true;
+    this.fullConversationCache = null;
+
+    try {
+      const dir = path.dirname(this.conversationFile);
+      fs.mkdirSync(dir, { recursive: true });
+      this.ensuredConversationDir = dir;
 
       const tempFile = `${this.conversationFile}.tmp-${process.pid}`;
       try {
@@ -1940,6 +1985,9 @@ function parseLegacyContentFallback(
 
     if (isLegacyRecord(parsed)) {
       const legacyRecord = parsed;
+      const validHistoryEvents = Array.isArray(legacyRecord.historyEvents)
+        ? filterValidHistoryEvents(legacyRecord.historyEvents)
+        : undefined;
       if (options?.metadataOnly) {
         let fallbackFirstUserMessageStr: string | undefined;
         const firstUserMessage = legacyRecord.messages?.find(
@@ -1957,6 +2005,7 @@ function parseLegacyContentFallback(
         }
         return {
           ...legacyRecord,
+          historyEvents: validHistoryEvents,
           messages: [],
           messageCount: legacyRecord.messages?.length || 0,
           userMessageCount:
@@ -1969,6 +2018,7 @@ function parseLegacyContentFallback(
       }
       return {
         ...legacyRecord,
+        historyEvents: validHistoryEvents,
         userMessageCount:
           legacyRecord.messages?.filter((m) => m.type === 'user').length || 0,
         hasResumableContent:

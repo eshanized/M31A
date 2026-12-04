@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useState, useCallback, useMemo, useEffect } from 'react';
+import { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { Box, Text } from 'ink';
 import { theme } from '../semantic-colors.js';
 import { useTerminalSize } from '../hooks/useTerminalSize.js';
@@ -150,6 +150,7 @@ import {
   sortSessions,
   filterSessions,
   parseFtsSnippet,
+  reconcileSessionSelectionAfterUpdate,
   searchSessionsWithFts,
 } from './SessionBrowser/utils.js';
 
@@ -205,9 +206,20 @@ const MatchSnippetDisplay = ({
   }
 
   const firstMatch = session.matchSnippets[0];
-  const rolePrefix = firstMatch.role === 'user' ? 'You:   ' : 'M31A:  ';
+  const rolePrefix =
+    firstMatch.role === 'user'
+      ? 'You:   '
+      : firstMatch.role === 'mixed'
+        ? 'Both:  '
+        : firstMatch.role === 'summary'
+          ? 'Summary: '
+          : 'M31A:  ';
   const roleColor = textColor(
-    firstMatch.role === 'user' ? theme.status.success : theme.text.link,
+    firstMatch.role === 'user'
+      ? theme.status.success
+      : firstMatch.role === 'summary'
+        ? theme.text.accent
+        : theme.text.link,
   );
 
   return (
@@ -580,7 +592,7 @@ const useLoadSessions = (config: Config, state: SessionBrowserState) => {
             const matches = hits.flatMap((hit) => {
               const session = sessionsById.get(hit.sessionId);
               if (!session) return [];
-              const matchSnippets = parseFtsSnippet(hit.snippet);
+              const matchSnippets = parseFtsSnippet(hit.snippet, hit.role);
               return [
                 {
                   ...session,
@@ -715,6 +727,9 @@ export const useSessionBrowserInput = (
     >,
   ) => Promise<void>,
 ) => {
+  const latestStateRef = useRef(state);
+  latestStateRef.current = state;
+
   useKeypress(
     (key) => {
       // Initial list failures have a dedicated retry/exit path.
@@ -744,18 +759,25 @@ export const useSessionBrowserInput = (
           state.setDeleteError(null);
           void onDeleteSession(sessionToDelete)
             .then(() => {
-              const nextSessions = state.sessions.filter(
+              const latest = latestStateRef.current;
+              const nextSessions = latest.sessions.filter(
                 (session) => session.id !== sessionToDelete.id,
               );
-              state.setSessions(nextSessions);
-              state.setActiveIndex((index) =>
-                Math.max(0, Math.min(index, nextSessions.length - 1)),
-              );
-              state.setScrollOffset((offset) =>
-                Math.min(
-                  offset,
-                  Math.max(0, nextSessions.length - SESSIONS_PER_PAGE),
-                ),
+              latest.setSessions(nextSessions);
+              const selection = reconcileSessionSelectionAfterUpdate({
+                sessions: nextSessions,
+                selectedSessionId: sessionToDelete.id,
+                previousIndex: latest.activeIndex,
+                previousScrollOffset: latest.scrollOffset,
+                showArchived: latest.showArchived,
+                searchQuery: latest.searchQuery,
+                sortOrder: latest.sortOrder,
+                sortReverse: latest.sortReverse,
+              });
+              latest.setActiveIndex(selection.activeIndex);
+              latest.setScrollOffset(selection.scrollOffset);
+              latest.setPreviewSession((current) =>
+                current?.id === sessionToDelete.id ? null : current,
               );
             })
             .catch((error: unknown) => {
@@ -822,7 +844,7 @@ export const useSessionBrowserInput = (
           state.setScrollOffset(0);
           return true;
         } else if (key.sequence === 'G') {
-          state.setActiveIndex(state.totalSessions - 1);
+          state.setActiveIndex(Math.max(0, state.totalSessions - 1));
           state.setScrollOffset(
             Math.max(0, state.totalSessions - SESSIONS_PER_PAGE),
           );
@@ -1066,6 +1088,10 @@ export function SessionBrowser({
   const setPreviewText = state.setPreviewText;
   const setPreviewLoading = state.setPreviewLoading;
   const previewSession = state.previewSession;
+  const setActiveIndex = state.setActiveIndex;
+  const setScrollOffset = state.setScrollOffset;
+  const latestStateRef = useRef(state);
+  latestStateRef.current = state;
 
   const updateMetadata = useCallback(
     async (
@@ -1082,15 +1108,34 @@ export function SessionBrowser({
       if (!updated) {
         throw new Error('The stored conversation could not be found.');
       }
-      setSessions((previous) =>
-        previous.map((item) =>
+      const latest = latestStateRef.current;
+      const applyUpdate = (items: SessionInfo[]) =>
+        items.map((item) =>
           item.id === session.id
             ? { ...item, history: { ...item.history, ...updates } }
             : item,
-        ),
+        );
+      setSessions(applyUpdate);
+
+      const selection = reconcileSessionSelectionAfterUpdate({
+        sessions: applyUpdate(latest.sessions),
+        selectedSessionId: session.id,
+        previousIndex: latest.activeIndex,
+        previousScrollOffset: latest.scrollOffset,
+        showArchived: latest.showArchived,
+        searchQuery: latest.searchQuery,
+        sortOrder: latest.sortOrder,
+        sortReverse: latest.sortReverse,
+      });
+      setActiveIndex(selection.activeIndex);
+      setScrollOffset(selection.scrollOffset);
+      setPreviewSession((current) =>
+        current?.id === session.id
+          ? { ...current, history: { ...current.history, ...updates } }
+          : current,
       );
     },
-    [config, setSessions],
+    [config, setSessions, setActiveIndex, setScrollOffset, setPreviewSession],
   );
   const openPreview = useCallback(
     (session: SessionInfo) => {

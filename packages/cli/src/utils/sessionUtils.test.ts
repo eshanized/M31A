@@ -4,6 +4,7 @@ import {
   extractFirstUserMessage,
   cleanMessage,
   formatRelativeTime,
+  getSessionFiles,
   SessionError,
   convertSessionToHistoryFormats,
 } from './sessionUtils.js';
@@ -1131,6 +1132,70 @@ describe('SessionSelector', () => {
         `Session ${sessionId}: Hello without lastUpdated`,
       );
       expect(result.displayInfo).not.toContain('Invalid Date');
+    });
+
+    it('should prefer migrated .jsonl over legacy .json when lastUpdated timestamps tie', async () => {
+      const sessionId = randomUUID();
+      const chatsDir = path.join(tmpDir, 'chats');
+      await fs.mkdir(chatsDir, { recursive: true });
+      const sharedTimestamp = '2026-12-04T12:00:00.000Z';
+
+      await fs.writeFile(
+        path.join(
+          chatsDir,
+          `${SESSION_FILE_PREFIX}2026-12-04T12-00-${sessionId.slice(0, 8)}.json`,
+        ),
+        JSON.stringify({
+          sessionId,
+          projectHash: 'test-hash',
+          startTime: sharedTimestamp,
+          lastUpdated: sharedTimestamp,
+          messages: [
+            {
+              type: 'user',
+              content: 'Legacy message only',
+              id: 'msg1',
+              timestamp: sharedTimestamp,
+            },
+          ],
+        }),
+      );
+      await fs.writeFile(
+        path.join(
+          chatsDir,
+          `${SESSION_FILE_PREFIX}2026-12-04T12-00-${sessionId.slice(0, 8)}.jsonl`,
+        ),
+        [
+          JSON.stringify({
+            sessionId,
+            projectHash: 'test-hash',
+            startTime: sharedTimestamp,
+            lastUpdated: sharedTimestamp,
+          }),
+          JSON.stringify({
+            type: 'user',
+            content: 'Legacy message only',
+            id: 'msg1',
+            timestamp: sharedTimestamp,
+          }),
+          JSON.stringify({
+            type: 'm31a',
+            content: 'Migrated follow-up',
+            id: 'msg2',
+            timestamp: sharedTimestamp,
+          }),
+        ].join('\n') + '\n',
+      );
+
+      const sessionSelector = new SessionSelector(storage);
+      const result = await sessionSelector.resolveSessionById(sessionId);
+      expect(result.sessionPath.endsWith('.jsonl')).toBe(true);
+      expect(result.sessionData.messages).toHaveLength(2);
+
+      const listed = await getSessionFiles(chatsDir);
+      expect(listed).toHaveLength(1);
+      expect(listed[0]?.fileName.endsWith('.jsonl')).toBe(true);
+      expect(listed[0]?.messageCount).toBe(2);
     });
 
     it('should throw INVALID_SESSION_IDENTIFIER if session does not exist on disk', async () => {

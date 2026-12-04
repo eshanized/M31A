@@ -79,7 +79,7 @@ export interface TextMatch {
   /** Text content after the match (with ellipsis if truncated) */
   after: string;
   /** Role of the message author where the match was found */
-  role: 'user' | 'assistant';
+  role: 'user' | 'assistant' | 'mixed' | 'summary';
 }
 
 /**
@@ -398,11 +398,19 @@ export const getSessionFiles = async (
   // Deduplicate sessions by ID
   const uniqueSessionsMap = new Map<string, SessionInfo>();
   for (const session of validSessions) {
-    // If duplicate exists, keep the one with the later lastUpdated timestamp
+    const existing = uniqueSessionsMap.get(session.id);
+    if (!existing) {
+      uniqueSessionsMap.set(session.id, session);
+      continue;
+    }
+    const sessionTime = new Date(session.lastUpdated).getTime();
+    const existingTime = new Date(existing.lastUpdated).getTime();
+    // Keep the later timestamp, and prefer migrated .jsonl files on ties.
     if (
-      !uniqueSessionsMap.has(session.id) ||
-      new Date(session.lastUpdated).getTime() >
-        new Date(uniqueSessionsMap.get(session.id)!.lastUpdated).getTime()
+      sessionTime > existingTime ||
+      (sessionTime === existingTime &&
+        session.fileName.endsWith('.jsonl') &&
+        !existing.fileName.endsWith('.jsonl'))
     ) {
       uniqueSessionsMap.set(session.id, session);
     }
@@ -568,7 +576,13 @@ export class SessionSelector {
       const timeB = getTime(
         b.sessionData.lastUpdated?.trim() || b.sessionData.startTime,
       );
-      return timeB - timeA;
+      if (timeB !== timeA) {
+        return timeB - timeA;
+      }
+      return (
+        Number(b.filePath.endsWith('.jsonl')) -
+        Number(a.filePath.endsWith('.jsonl'))
+      );
     });
 
     const { filePath, sessionData } = matches[0];

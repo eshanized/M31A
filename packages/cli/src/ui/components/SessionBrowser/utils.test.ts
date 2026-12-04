@@ -7,6 +7,7 @@ import {
   findTextMatches,
   filterSessions,
   parseFtsSnippet,
+  reconcileSessionSelectionAfterUpdate,
   searchSessionsWithFts,
 } from './utils.js';
 import type { SessionInfo } from '../../../utils/sessionUtils.js';
@@ -34,15 +35,93 @@ describe('parseFtsSnippet', () => {
     ]);
   });
 
+  it('attributes FTS snippets to the role of the matching message', () => {
+    expect(parseFtsSnippet('... [user phrase] ...', 'user')[0]?.role).toBe(
+      'user',
+    );
+    expect(
+      parseFtsSnippet('... [assistant phrase] ...', 'assistant')[0]?.role,
+    ).toBe('assistant');
+    expect(parseFtsSnippet('summary match', 'summary')[0]?.role).toBe(
+      'summary',
+    );
+    expect(parseFtsSnippet('mixed speaker match', 'mixed')[0]?.role).toBe(
+      'mixed',
+    );
+  });
+
   it('returns the snippet as context when FTS provides no highlight markers', () => {
-    expect(parseFtsSnippet('metadata-only match')).toEqual([
+    expect(parseFtsSnippet('metadata-only match', 'summary')).toEqual([
       {
         before: '',
         match: 'metadata-only match',
         after: '',
-        role: 'assistant',
+        role: 'summary',
       },
     ]);
+  });
+});
+
+describe('reconcileSessionSelectionAfterUpdate', () => {
+  const makeSession = (
+    id: string,
+    lastUpdated: string,
+    history?: SessionInfo['history'],
+  ): SessionInfo => ({
+    id,
+    file: id,
+    fileName: id + '.jsonl',
+    startTime: lastUpdated,
+    lastUpdated,
+    messageCount: 1,
+    displayName: id,
+    firstUserMessage: id,
+    isCurrentSession: false,
+    index: 0,
+    history,
+  });
+
+  it('keeps the selected session focused when pinning moves it to the top', () => {
+    const sessions = [
+      makeSession('newest', '2026-12-04T12:00:00.000Z'),
+      makeSession('selected', '2026-12-03T12:00:00.000Z'),
+      makeSession('oldest', '2026-12-02T12:00:00.000Z'),
+    ];
+    sessions[1] = { ...sessions[1], history: { pinned: true } };
+
+    expect(
+      reconcileSessionSelectionAfterUpdate({
+        sessions,
+        selectedSessionId: 'selected',
+        previousIndex: 1,
+        previousScrollOffset: 0,
+        showArchived: false,
+        searchQuery: '',
+        sortOrder: 'date',
+        sortReverse: false,
+      }),
+    ).toEqual({ activeIndex: 0, scrollOffset: 0 });
+  });
+
+  it('selects the nearest remaining row when archiving removes the selection', () => {
+    const sessions = [
+      makeSession('newest', '2026-12-04T12:00:00.000Z'),
+      makeSession('selected', '2026-12-03T12:00:00.000Z', { archived: true }),
+      makeSession('oldest', '2026-12-02T12:00:00.000Z'),
+    ];
+
+    expect(
+      reconcileSessionSelectionAfterUpdate({
+        sessions,
+        selectedSessionId: 'selected',
+        previousIndex: 1,
+        previousScrollOffset: 0,
+        showArchived: false,
+        searchQuery: '',
+        sortOrder: 'date',
+        sortReverse: false,
+      }),
+    ).toEqual({ activeIndex: 1, scrollOffset: 0 });
   });
 });
 
