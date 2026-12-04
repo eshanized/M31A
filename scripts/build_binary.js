@@ -346,6 +346,29 @@ if (existsSync(policyDir)) {
   }
 }
 
+// Helper to embed a bundle subdirectory so __dirname-relative runtime lookups
+// (builtin skills, extension examples, internal docs, bundled MCPs) work inside SEA.
+function addBundleSubdirAssets(subDir, keyPrefix) {
+  const fullDir = join(bundleDir, subDir);
+  if (!existsSync(fullDir)) return;
+
+  const items = globSync('**/*', { cwd: fullDir, nodir: true });
+  for (const item of items) {
+    const fsPath = join(fullDir, item);
+    const relativePath = join(subDir, item);
+    const content = readFileSync(fsPath);
+    const hash = sha256(content);
+    const assetKey = `${keyPrefix}:${item}`;
+    assets[assetKey] = fsPath;
+    manifest.files.push({ key: assetKey, path: relativePath, hash: hash });
+  }
+}
+
+addBundleSubdirAssets('builtin', 'builtin');
+addBundleSubdirAssets('examples', 'examples');
+addBundleSubdirAssets('docs', 'docs');
+addBundleSubdirAssets('bundled', 'bundled');
+
 // Add ripgrep binary (copied in step 2b). Must be registered here so that
 // sea-launch.cjs extracts it to runtimeDir/vendor/ripgrep/ on startup; the
 // runtime resolver in packages/core/src/tools/ripGrep.ts uses __dirname-

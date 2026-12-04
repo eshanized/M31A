@@ -13,7 +13,22 @@ interface NewArgs {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-const EXAMPLES_PATH = join(__dirname, 'examples');
+const EXAMPLES_PATHS = [
+  join(__dirname, 'examples'),
+  join(dirname(process.execPath), 'examples'),
+];
+
+async function resolveExamplesDir(): Promise<string | undefined> {
+  for (const candidate of EXAMPLES_PATHS) {
+    try {
+      await readdir(candidate);
+      return candidate;
+    } catch {
+      // Try next candidate
+    }
+  }
+  return undefined;
+}
 
 async function pathExists(path: string) {
   try {
@@ -34,7 +49,11 @@ async function createDirectory(path: string) {
 async function copyDirectory(template: string, path: string) {
   await createDirectory(path);
 
-  const examplePath = join(EXAMPLES_PATH, template);
+  const examplesDir = await resolveExamplesDir();
+  if (!examplesDir) {
+    throw new Error('Extension boilerplate templates directory not found.');
+  }
+  const examplePath = join(examplesDir, template);
   const entries = await readdir(examplePath, { withFileTypes: true });
   for (const entry of entries) {
     const srcPath = join(examplePath, entry.name);
@@ -68,10 +87,17 @@ async function handleNew(args: NewArgs) {
 }
 
 async function getBoilerplateChoices() {
-  const entries = await readdir(EXAMPLES_PATH, { withFileTypes: true });
-  return entries
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name);
+  for (const candidate of EXAMPLES_PATHS) {
+    try {
+      const entries = await readdir(candidate, { withFileTypes: true });
+      return entries
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => entry.name);
+    } catch {
+      // Try next candidate
+    }
+  }
+  return [];
 }
 
 export const newCommand: CommandModule = {
