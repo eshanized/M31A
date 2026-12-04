@@ -1,0 +1,62 @@
+name: Format History V2 changes
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/history-v2-format-helper.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+      - name: Format History V2 changes
+        run: |
+          npx prettier --write \
+            packages/cli/src/ui/commands/chatCommand.test.ts \
+            packages/cli/src/ui/commands/chatCommand.ts \
+            packages/cli/src/ui/commands/rewindCommand.test.tsx \
+            packages/cli/src/ui/components/SessionBrowser.tsx \
+            packages/cli/src/ui/components/SessionBrowser/SessionListHeader.tsx \
+            packages/cli/src/ui/components/SessionBrowser/utils.ts \
+            packages/core/src/services/chatRecordingService.test.ts \
+            packages/core/src/services/chatRecordingService.ts \
+            packages/core/src/services/chatRecordingTypes.ts \
+            packages/core/src/services/sessionSearchIndex.test.ts \
+            packages/core/src/services/sessionSearchIndex.ts \
+            packages/core/src/utils/sessionOperations.test.ts
+      - name: Package formatted files
+        run: |
+          tar -czf history-v2-formatted.tar.gz \
+            packages/cli/src/ui/commands/chatCommand.test.ts \
+            packages/cli/src/ui/commands/chatCommand.ts \
+            packages/cli/src/ui/commands/rewindCommand.test.tsx \
+            packages/cli/src/ui/components/SessionBrowser.tsx \
+            packages/cli/src/ui/components/SessionBrowser/SessionListHeader.tsx \
+            packages/cli/src/ui/components/SessionBrowser/utils.ts \
+            packages/core/src/services/chatRecordingService.test.ts \
+            packages/core/src/services/chatRecordingService.ts \
+            packages/core/src/services/chatRecordingTypes.ts \
+            packages/core/src/services/sessionSearchIndex.test.ts \
+            packages/core/src/services/sessionSearchIndex.ts \
+            packages/core/src/utils/sessionOperations.test.ts
+      - name: Upload formatted source
+        uses: actions/upload-artifact@v4
+        with:
+          name: history-v2-prettier-output
+          path: history-v2-formatted.tar.gz
+          if-no-files-found: error
+          retention-days: 1
