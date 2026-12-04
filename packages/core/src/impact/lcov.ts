@@ -145,6 +145,12 @@ export function parseLcov(content: string): ParsedLcovReport {
 }
 
 /** Reads the conventional coverage/lcov.info file for each workspace root. */
+export function getLcovReadErrorCode(error: unknown): string {
+  return typeof error === 'object' && error !== null && 'code' in error
+    ? String(error.code)
+    : '';
+}
+
 export async function readWorkspaceLcovReports(
   workspaceRoots: readonly string[],
 ): Promise<WorkspaceLcovReports> {
