@@ -1,21 +1,21 @@
 name: Format History V2 changes
 
 on:
-  pull_request:
-    paths:
-      - ".github/workflows/history-v2-format-helper.yml"
+  push:
+    branches:
+      - feat/history-v2-branching
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   format:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout PR head
+      - name: Checkout pushed branch
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.ref_name }}
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -38,9 +38,12 @@ jobs:
             packages/core/src/services/sessionSearchIndex.test.ts \
             packages/core/src/services/sessionSearchIndex.ts \
             packages/core/src/utils/sessionOperations.test.ts
-      - name: Package formatted files
+      - name: Commit formatted files and remove helper
         run: |
-          tar -czf history-v2-formatted.tar.gz \
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          rm .github/workflows/history-v2-format-helper.yml
+          git add \
             packages/cli/src/ui/commands/chatCommand.test.ts \
             packages/cli/src/ui/commands/chatCommand.ts \
             packages/cli/src/ui/commands/rewindCommand.test.tsx \
@@ -52,11 +55,11 @@ jobs:
             packages/core/src/services/chatRecordingTypes.ts \
             packages/core/src/services/sessionSearchIndex.test.ts \
             packages/core/src/services/sessionSearchIndex.ts \
-            packages/core/src/utils/sessionOperations.test.ts
-      - name: Upload formatted source
-        uses: actions/upload-artifact@v4
-        with:
-          name: history-v2-prettier-output
-          path: history-v2-formatted.tar.gz
-          if-no-files-found: error
-          retention-days: 1
+            packages/core/src/utils/sessionOperations.test.ts \
+            .github/workflows/history-v2-format-helper.yml
+          if git diff --cached --quiet; then
+            echo "No formatting changes."
+            exit 0
+          fi
+          git commit -m "style(history): apply repository Prettier formatting"
+          git push origin "HEAD:${{ github.ref_name }}"
