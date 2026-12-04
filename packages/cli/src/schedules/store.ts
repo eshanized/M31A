@@ -108,6 +108,11 @@ export class ScheduleStore {
     return this.clock();
   }
 
+  /** Reload state from disk if the store file exists so multi-process updates stay visible. */
+  reload(): void {
+    this.load();
+  }
+
   private load(): void {
     if (!existsSync(this.filePath)) {
       return;
@@ -165,6 +170,7 @@ export class ScheduleStore {
   }
 
   create(input: ScheduleInput): ScheduleRecord {
+    this.reload();
     const name = input.name.trim();
     const prompt = input.prompt.trim();
     if (!name) {
@@ -196,15 +202,18 @@ export class ScheduleStore {
   }
 
   list(): ScheduleRecord[] {
+    this.reload();
     return this.state.schedules.map(cloneSchedule);
   }
 
   get(id: string): ScheduleRecord | undefined {
+    this.reload();
     const record = this.find(id);
     return record ? cloneSchedule(record) : undefined;
   }
 
   delete(id: string): boolean {
+    this.reload();
     const before = this.state.schedules.length;
     this.state.schedules = this.state.schedules.filter(
       (record) => record.id !== id,
@@ -217,6 +226,7 @@ export class ScheduleStore {
   }
 
   setEnabled(id: string, enabled: boolean): ScheduleRecord | undefined {
+    this.reload();
     const record = this.find(id);
     if (!record) {
       return undefined;
@@ -243,6 +253,7 @@ export class ScheduleStore {
 
   /** Create an execution and advance the schedule's next run deterministically. */
   trigger(id: string): ExecutionRecord | undefined {
+    this.reload();
     const record = this.find(id);
     if (!record) {
       return undefined;
@@ -271,6 +282,7 @@ export class ScheduleStore {
       Pick<ExecutionRecord, 'status' | 'startedAt' | 'endedAt' | 'error'>
     >,
   ): ExecutionRecord | undefined {
+    this.reload();
     const execution = this.state.executions.find((record) => record.id === id);
     if (!execution) {
       return undefined;
@@ -281,6 +293,7 @@ export class ScheduleStore {
   }
 
   listExecutions(options: ListExecutionsOptions = {}): ExecutionRecord[] {
+    this.reload();
     const records = this.state.executions
       .filter(
         (record) =>
@@ -295,6 +308,7 @@ export class ScheduleStore {
   }
 
   upcoming(limit = 10): ScheduleRecord[] {
+    this.reload();
     return this.state.schedules
       .filter((record) => record.enabled)
       .sort((a, b) => a.nextRunAt - b.nextRunAt)

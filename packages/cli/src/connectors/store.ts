@@ -50,6 +50,11 @@ export class ConnectorStore {
     this.load();
   }
 
+  /** Reload state from disk so multi-process changes stay visible. */
+  reload(): void {
+    this.load();
+  }
+
   private load(): void {
     if (!existsSync(this.filePath)) {
       return;
@@ -83,10 +88,12 @@ export class ConnectorStore {
   }
 
   list(): StoredWebhookConnector[] {
+    this.reload();
     return this.state.connectors.map((c) => ({ ...c }));
   }
 
   get(name: string): StoredWebhookConnector | undefined {
+    this.reload();
     const key = name.trim().toLowerCase();
     const found = this.state.connectors.find(
       (c) => c.name.trim().toLowerCase() === key,
@@ -102,6 +109,7 @@ export class ConnectorStore {
     secret?: string;
     enabled?: boolean;
   }): StoredWebhookConnector {
+    this.reload();
     const name = input.name.trim();
     const url = input.url.trim();
     if (!name) {
@@ -138,6 +146,7 @@ export class ConnectorStore {
     name: string,
     enabled: boolean,
   ): StoredWebhookConnector | undefined {
+    this.reload();
     const key = name.trim().toLowerCase();
     const found = this.state.connectors.find(
       (c) => c.name.trim().toLowerCase() === key,
@@ -151,6 +160,7 @@ export class ConnectorStore {
   }
 
   remove(name: string): boolean {
+    this.reload();
     const key = name.trim().toLowerCase();
     const before = this.state.connectors.length;
     this.state.connectors = this.state.connectors.filter(
@@ -164,6 +174,7 @@ export class ConnectorStore {
   }
 
   toRegistry(): ConnectorRegistry {
+    this.reload();
     const items = this.state.connectors.map(
       (entry) =>
         new WebhookConnector({
@@ -172,6 +183,7 @@ export class ConnectorStore {
           description: entry.description,
           headers: entry.headers,
           secret: entry.secret,
+          initialStatus: entry.enabled ? 'running' : 'stopped',
         }),
     );
     return new ConnectorRegistry(items);

@@ -87,23 +87,37 @@ export async function runConnectCommand(
       return 0;
     }
     case 'start': {
-      const connector = args[1] ? activeRegistry.get(args[1]) : undefined;
-      if (!connector) {
-        io.writeErr(`connector "${args[1] ?? ''}" not found`);
+      const targetName = args[1];
+      const connector = targetName ? activeRegistry.get(targetName) : undefined;
+      if (!connector || !targetName) {
+        io.writeErr(`connector "${targetName ?? ''}" not found`);
         return 1;
       }
-      if (args[1]) store.setEnabled(args[1], true);
+      if (!registry && !store.get(targetName)) {
+        io.writeErr(
+          `connector "${targetName}" is not configured; add it with "m31a connect add ${targetName} <url>"`,
+        );
+        return 1;
+      }
+      store.setEnabled(targetName, true);
       await connector.start(io);
       io.writeln(`${connector.name} started`);
       return 0;
     }
     case 'stop': {
-      const connector = args[1] ? activeRegistry.get(args[1]) : undefined;
-      if (!connector) {
-        io.writeErr(`connector "${args[1] ?? ''}" not found`);
+      const targetName = args[1];
+      const connector = targetName ? activeRegistry.get(targetName) : undefined;
+      if (!connector || !targetName) {
+        io.writeErr(`connector "${targetName ?? ''}" not found`);
         return 1;
       }
-      if (args[1]) store.setEnabled(args[1], false);
+      if (!registry && !store.get(targetName)) {
+        io.writeErr(
+          `connector "${targetName}" is not configured; add it with "m31a connect add ${targetName} <url>"`,
+        );
+        return 1;
+      }
+      store.setEnabled(targetName, false);
       await connector.stop(io);
       io.writeln(`${connector.name} stopped`);
       return 0;

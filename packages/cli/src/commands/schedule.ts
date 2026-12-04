@@ -165,8 +165,9 @@ export const scheduleCommand: CommandModule = {
       })
       .option('run', {
         type: 'boolean',
-        default: false,
-        description: 'Execute due schedules on `schedule tick`.',
+        default: true,
+        description:
+          'Execute due schedules on `schedule tick` (pass --no-run to only record triggers).',
       }),
   handler: async (argv) => {
     const mode =

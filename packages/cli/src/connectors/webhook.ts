@@ -17,6 +17,7 @@ export interface WebhookConnectorOptions {
   headers?: Record<string, string>;
   /** Optional shared secret for HMAC-SHA256 or Bearer inbound verification. */
   secret?: string;
+  initialStatus?: ConnectorStatus;
   fetch?: FetchLike;
   clock?: () => number;
   idFactory?: () => string;
@@ -42,6 +43,7 @@ export class WebhookConnector implements ChatConnector {
     this.description =
       options.description ?? 'Generic JSON webhook chat connector';
     this.fetchImpl = options.fetch ?? globalThis.fetch;
+    this.state = options.initialStatus ?? 'stopped';
   }
 
   async start(): Promise<void> {
@@ -155,7 +157,13 @@ export class WebhookConnector implements ChatConnector {
   }
 
   async send(message: OutboundMessage): Promise<void> {
-    const response = await this.fetchImpl(this.options.url, {
+    const targetUrl = this.options.url.trim();
+    if (!targetUrl) {
+      throw new Error(
+        `connector "${this.name}" has no configured URL; add one with "m31a connect add ${this.name} <url>"`,
+      );
+    }
+    const response = await this.fetchImpl(targetUrl, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',

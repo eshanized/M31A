@@ -35,7 +35,7 @@ export interface HubServerOptions {
   host?: string;
   /** Optional bearer token enforced on HTTP (except /health) and WebSocket upgrades. */
   authToken?: string;
-  connectors?: ConnectorRegistry;
+  connectors?: ConnectorRegistry | (() => ConnectorRegistry);
   scheduleRunner?: ScheduleRunner;
   logger?: (message: string) => void;
   clock?: () => number;
@@ -294,8 +294,12 @@ export class HubServer {
     }
     const webhookMatch = /^\/connectors\/([^/]+)\/webhook$/.exec(reqPath);
     if (req.method === 'POST' && webhookMatch && this.options.connectors) {
+      const connectorRegistry =
+        typeof this.options.connectors === 'function'
+          ? this.options.connectors()
+          : this.options.connectors;
       const connectorName = decodeURIComponent(webhookMatch[1]);
-      const connector = this.options.connectors.get(connectorName);
+      const connector = connectorRegistry.get(connectorName);
       if (!(connector instanceof WebhookConnector)) {
         this.writeJson(res, 404, { error: 'connector not found' });
         return;

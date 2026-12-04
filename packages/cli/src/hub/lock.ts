@@ -88,6 +88,10 @@ export function resolveHubDataDir(base?: string): string {
   if (fromEnv) {
     return resolve(fromEnv);
   }
+  const m31aHome = process.env['M31A_HOME'];
+  if (m31aHome) {
+    return join(resolve(m31aHome), '.m31a', 'data');
+  }
   return join(homedir(), '.m31a', 'data');
 }
 

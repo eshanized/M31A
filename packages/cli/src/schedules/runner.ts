@@ -1,5 +1,6 @@
 /** Deterministic scheduler: `tick(now)` triggers and optionally executes due schedules. */
 import { spawn } from 'node:child_process';
+import { isSeaEnvironment } from '../utils/processUtils.js';
 import type {
   ExecutionRecord,
   ScheduleRecord,
@@ -27,8 +28,8 @@ export function createCliScheduleExecutor(): ScheduleExecutor {
             ? 'auto_edit'
             : 'yolo';
       const entryScript = process.argv[1];
-      const args = [
-        ...(entryScript ? [entryScript] : []),
+      const useSea = isSeaEnvironment();
+      const cliArgs = [
         '-p',
         schedule.prompt,
         '--output-format',
@@ -38,20 +39,39 @@ export function createCliScheduleExecutor(): ScheduleExecutor {
         ...(schedule.model ? ['--model', schedule.model] : []),
         ...(schedule.provider ? ['--provider', schedule.provider] : []),
       ];
+      const args = useSea
+        ? [process.execPath, ...cliArgs]
+        : [
+            ...(entryScript && entryScript !== process.execPath
+              ? [entryScript]
+              : []),
+            ...cliArgs,
+          ];
       const child = spawn(process.execPath, args, {
         cwd: schedule.workspaceRoot,
-        stdio: 'ignore',
+        stdio: ['ignore', 'ignore', 'pipe'],
         env: {
           ...process.env,
           M31A_NO_RELAUNCH: 'true',
         },
+      });
+      let stderr = '';
+      child.stderr?.on('data', (chunk: Buffer | string) => {
+        if (stderr.length < 4096) {
+          stderr += chunk.toString();
+        }
       });
       child.once('error', reject);
       child.once('close', (code) => {
         if (code === 0) {
           resolve();
         } else {
-          reject(new Error(`scheduled run exited with code ${code ?? 'null'}`));
+          const detail = stderr.trim();
+          reject(
+            new Error(
+              `scheduled run exited with code ${code ?? 'null'}${detail ? `: ${detail}` : ''}`,
+            ),
+          );
         }
       });
     });
@@ -61,6 +81,7 @@ export class ScheduleRunner {
   private timer?: NodeJS.Timeout;
   private readonly clock: () => Date;
   private readonly executor?: ScheduleExecutor;
+  private readonly activeSchedules = new Set<string>();
 
   constructor(
     private readonly store: ScheduleStore,
@@ -90,6 +111,7 @@ export class ScheduleRunner {
     if (!this.executor) {
       return;
     }
+    this.activeSchedules.add(schedule.id);
     this.store.updateExecution(execution.id, {
       status: 'running',
       startedAt: this.now().getTime(),
@@ -106,6 +128,8 @@ export class ScheduleRunner {
         endedAt: this.now().getTime(),
         error: error instanceof Error ? error.message : String(error),
       });
+    } finally {
+      this.activeSchedules.delete(schedule.id);
     }
   }
 
@@ -113,11 +137,16 @@ export class ScheduleRunner {
   tick(now: Date | number = this.now()): ExecutionRecord[] {
     const triggered: ExecutionRecord[] = [];
     for (const schedule of this.due(now)) {
+      if (this.activeSchedules.has(schedule.id)) {
+        continue;
+      }
       const execution = this.store.trigger(schedule.id);
       if (execution) {
         triggered.push(execution);
         if (this.executor) {
-          void this.runExecution(schedule, execution);
+          void this.runExecution(schedule, execution).catch(() => {
+            // Errors are recorded on the execution record; prevent unhandled rejections.
+          });
         }
       }
     }

@@ -126,14 +126,14 @@ export async function runHubCommand(
       const scheduleRunner = new ScheduleRunner(new ScheduleStore(dataDir), {
         executor: createCliScheduleExecutor(),
       });
-      const connectors = new ConnectorStore(dataDir).toRegistry();
+      const connectorStore = new ConnectorStore(dataDir);
       const server = new HubServer({
         dataDir,
         port: options.port,
         host: options.host,
         authToken,
         scheduleRunner,
-        connectors,
+        connectors: () => connectorStore.toRegistry(),
       });
       const runtime = await server.start();
       io.writeln(`hub listening on ${runtime.endpoint}`);
