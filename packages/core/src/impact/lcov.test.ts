@@ -92,7 +92,7 @@ describe('parseLcov', () => {
         'SF:src/second.ts',
         'DA:2,2',
         'end_of_record',
-      ].join('\\n'),
+      ].join('\n'),
     );
 
     expect(parsed.files).toEqual([
