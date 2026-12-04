@@ -104,6 +104,34 @@ describe('SessionSearchIndex (node:sqlite FTS5)', () => {
   );
 
   itFts(
+    'preserves indexed sessions when the chats directory is temporarily unavailable',
+    async () => {
+      const index = (await SessionSearchIndex.create(':memory:'))!;
+      try {
+        index.upsertSession({
+          sessionId: 'offline-session',
+          projectRoot: '/repo/m31a',
+          summary: 'Previously indexed conversation',
+          content: 'preserve this searchable history',
+          updatedAt: '2026-12-04T10:00:00Z',
+        });
+
+        const indexedCount = await index.indexDirectory(
+          path.join(tempDir, 'missing-chats-directory'),
+          '/repo/m31a',
+        );
+
+        expect(indexedCount).toBe(0);
+        expect(
+          index.search('searchable history', { projectRoot: '/repo/m31a' }),
+        ).toHaveLength(1);
+      } finally {
+        index.close();
+      }
+    },
+  );
+
+  itFts(
     'incrementally indexes session JSON files from a chats directory and skips unchanged files',
     async () => {
       const chatsDir = path.join(tempDir, 'chats');
