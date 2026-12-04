@@ -45,6 +45,9 @@ describe('parseFtsSnippet', () => {
     expect(parseFtsSnippet('summary match', 'summary')[0]?.role).toBe(
       'summary',
     );
+    expect(parseFtsSnippet('mixed speaker match', 'mixed')[0]?.role).toBe(
+      'mixed',
+    );
   });
 
   it('returns the snippet as context when FTS provides no highlight markers', () => {
