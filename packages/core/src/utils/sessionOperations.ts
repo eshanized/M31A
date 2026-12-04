@@ -488,6 +488,23 @@ async function readStoredBranchReference(
   let sessionId: string | undefined;
   let branch: HistorySessionMetadata['branch'];
 
+  // Legacy .json sessions are whole JSON documents, not JSONL records.
+  if (filePath.endsWith('.json')) {
+    try {
+      const parsed: unknown = JSON.parse(await fs.readFile(filePath, 'utf8'));
+      if (isRecord(parsed)) {
+        const sessionIdRecord = SessionIdRecordSchema.safeParse(parsed);
+        if (sessionIdRecord.success) {
+          sessionId = sessionIdRecord.data.sessionId;
+        }
+        branch = readHistorySessionMetadata(parsed['history'])?.branch;
+      }
+    } catch {
+      // A malformed legacy record cannot establish a branch dependency.
+    }
+    return { sessionId, branch };
+  }
+
   const stream = createReadStream(filePath, { encoding: 'utf8' });
   const lines = readline.createInterface({
     input: stream,
