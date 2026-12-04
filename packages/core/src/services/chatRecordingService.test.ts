@@ -2605,6 +2605,39 @@ describe('ChatRecordingService', () => {
     expect(migrated?.messages).toEqual(conversation.messages);
   });
 
+  it('ignores non-array or invalid historyEvents when migrating a legacy JSON session', async () => {
+    const chatsDir = path.join(testTempDir, 'chats');
+    await fs.promises.mkdir(chatsDir, { recursive: true });
+    const filePath = path.join(chatsDir, 'session-20261204-1201-87654321.json');
+    const conversation = {
+      sessionId: 'legacy-corrupt-events',
+      projectHash: 'test-project-hash',
+      startTime: '2026-12-04T12:00:00.000Z',
+      lastUpdated: '2026-12-04T12:00:00.000Z',
+      messages: [
+        {
+          id: 'legacy-user',
+          type: 'user' as const,
+          timestamp: '2026-12-04T12:00:00.000Z',
+          content: 'Resume despite bad historyEvents',
+        },
+      ],
+      historyEvents: 'not-an-array',
+    };
+    await fs.promises.writeFile(
+      filePath,
+      JSON.stringify(conversation, null, 2),
+    );
+    await chatRecordingService.initialize({
+      conversation: conversation as unknown as ConversationRecord,
+      filePath,
+    });
+
+    const migrated = await loadConversationRecord(filePath + 'l');
+    expect(migrated?.historyEvents).toEqual([]);
+    expect(migrated?.messages).toEqual(conversation.messages);
+  });
+
   describe('forkAtAsync', () => {
     it('creates an independent branch and leaves the source transcript unchanged', async () => {
       await chatRecordingService.initialize();

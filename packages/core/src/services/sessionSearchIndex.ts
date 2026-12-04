@@ -158,6 +158,29 @@ function getStringProp(
   return typeof val === 'string' ? val : undefined;
 }
 
+function partitionMessageTexts(
+  messages: ReadonlyArray<{ type?: string; content?: unknown }>,
+): {
+  messageTexts: string[];
+  userTexts: string[];
+  assistantTexts: string[];
+} {
+  const messageTexts: string[] = [];
+  const userTexts: string[] = [];
+  const assistantTexts: string[] = [];
+  for (const message of messages) {
+    const text = extractTextFromMessageContent(message.content);
+    if (text.trim().length === 0) continue;
+    messageTexts.push(text);
+    if (message.type === 'user') {
+      userTexts.push(text);
+    } else {
+      assistantTexts.push(text);
+    }
+  }
+  return { messageTexts, userTexts, assistantTexts };
+}
+
 async function parseSessionFileForIndex(
   fullPath: string,
   fileName: string,
@@ -173,17 +196,9 @@ async function parseSessionFileForIndex(
   if (fileName.endsWith('.jsonl')) {
     const loaded = await loadConversationRecord(fullPath);
     if (loaded) {
-      const messageTexts = loaded.messages
-        .map((message) => extractTextFromMessageContent(message.content))
-        .filter((text) => text.trim().length > 0);
-      const userTexts = loaded.messages
-        .filter((message) => message.type === 'user')
-        .map((message) => extractTextFromMessageContent(message.content))
-        .filter((text) => text.trim().length > 0);
-      const assistantTexts = loaded.messages
-        .filter((message) => message.type !== 'user')
-        .map((message) => extractTextFromMessageContent(message.content))
-        .filter((text) => text.trim().length > 0);
+      const { messageTexts, userTexts, assistantTexts } = partitionMessageTexts(
+        loaded.messages,
+      );
       const sessionId = loaded.sessionId || fallbackId;
       const summary =
         loaded.summary?.trim() || messageTexts[0]?.slice(0, 120) || sessionId;
@@ -271,17 +286,9 @@ async function parseSessionFileForIndex(
   }
   const record = parsed.data;
   const sessionId = record.sessionId ?? fallbackId;
-  const messageTexts = (record.messages ?? [])
-    .map((message) => extractTextFromMessageContent(message.content))
-    .filter((text) => text.trim().length > 0);
-  const userTexts = (record.messages ?? [])
-    .filter((message) => message.type === 'user')
-    .map((message) => extractTextFromMessageContent(message.content))
-    .filter((text) => text.trim().length > 0);
-  const assistantTexts = (record.messages ?? [])
-    .filter((message) => message.type !== 'user')
-    .map((message) => extractTextFromMessageContent(message.content))
-    .filter((text) => text.trim().length > 0);
+  const { messageTexts, userTexts, assistantTexts } = partitionMessageTexts(
+    record.messages ?? [],
+  );
   const summary =
     record.summary?.trim() || messageTexts[0]?.slice(0, 120) || sessionId;
   return {
@@ -402,7 +409,7 @@ export class SessionSearchIndex {
           assistant_content,
           tokenize='porter unicode61'
         );
-        UPDATE sessions_meta SET mtime_ms = 0;
+        UPDATE sessions_meta SET mtime_ms = -1;
         COMMIT;
       `);
     }
@@ -670,8 +677,10 @@ export class SessionSearchIndex {
     }
     const limit = Math.max(1, Math.min(50, options?.limit ?? 15));
     const hasProjectFilter = Boolean(options?.projectRoot?.trim());
-    const userMatch = `instr(highlight(sessions_fts, 4, '[', ']'), '[') > 0`;
-    const assistantMatch = `instr(highlight(sessions_fts, 5, '[', ']'), '[') > 0`;
+    // Compare highlighted output to the column text rather than scanning for
+    // `[` so literal brackets inside message text cannot trigger false positives.
+    const userMatch = `highlight(sessions_fts, 4, '[', ']') IS NOT f.user_content`;
+    const assistantMatch = `highlight(sessions_fts, 5, '[', ']') IS NOT f.assistant_content`;
     const selectFields = `
       f.session_id AS session_id,
       m.project_root AS project_root,

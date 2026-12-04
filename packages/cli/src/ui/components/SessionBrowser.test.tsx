@@ -426,4 +426,56 @@ describe('SessionBrowser component', () => {
 
     expect(lastFrame()).toMatchSnapshot();
   });
+
+  it('reconciles selection against visible sessions when deleting the last active row', async () => {
+    vi.useRealTimers();
+    const active1 = createSession({
+      id: 'active-1',
+      file: 'active-1',
+      displayName: 'First active',
+      lastUpdated: '2025-01-03T12:00:00Z',
+    });
+    const active2 = createSession({
+      id: 'active-2',
+      file: 'active-2',
+      displayName: 'Second active',
+      lastUpdated: '2025-01-02T12:00:00Z',
+    });
+    const hiddenArchived = createSession({
+      id: 'archived-1',
+      file: 'archived-1',
+      displayName: 'Hidden archived',
+      lastUpdated: '2025-01-01T12:00:00Z',
+      history: { archived: true },
+    });
+    const onDeleteSession = vi.fn().mockResolvedValue(undefined);
+    const onResumeSession = vi.fn();
+
+    const { lastFrame, waitUntilReady } = await render(
+      <TestSessionBrowser
+        config={createMockConfig()}
+        onResumeSession={onResumeSession}
+        onDeleteSession={onDeleteSession}
+        onExit={vi.fn()}
+        testSessions={[active1, active2, hiddenArchived]}
+      />,
+    );
+
+    // Move to the last visible row (#2) and delete it.
+    triggerKey({ name: 'down', sequence: '[B' });
+    await waitUntilReady();
+    triggerKey({ sequence: 'x', name: 'x' });
+    await waitUntilReady();
+    triggerKey({ sequence: 'y', name: 'y' });
+
+    await waitFor(() => {
+      expect(lastFrame()).toContain('Chat Sessions (1 total)');
+    });
+
+    // Selection must clamp to index 0 (First active), not remain out of bounds.
+    triggerKey({ name: 'enter', sequence: '\r' });
+    await waitUntilReady();
+    expect(onResumeSession).toHaveBeenCalledTimes(1);
+    expect(onResumeSession).toHaveBeenCalledWith(active1);
+  });
 });

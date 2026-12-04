@@ -179,7 +179,10 @@ export function reconcileSessionSelectionAfterUpdate(args: {
   const activeIndex =
     selectedIndex >= 0
       ? selectedIndex
-      : Math.min(args.previousIndex, Math.max(0, sorted.length - 1));
+      : Math.min(
+          Math.max(0, args.previousIndex),
+          Math.max(0, sorted.length - 1),
+        );
 
   let scrollOffset = args.previousScrollOffset;
   if (activeIndex < scrollOffset) {

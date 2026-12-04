@@ -403,10 +403,97 @@ describe('sessionOperations', () => {
       expect(loaded?.messages).toEqual([originalMessage]);
     });
 
+    it('updates both legacy JSON and migrated JSONL files when both exist for the same session', async () => {
+      const sessionId = '12345678-1234-4234-8234-123456789abc';
+      const legacyPath = path.join(
+        chatsDir,
+        'session-20261204-1200-12345678.json',
+      );
+      const migratedPath = legacyPath + 'l';
+      await fs.mkdir(chatsDir, { recursive: true });
+      const originalMessage = {
+        id: 'legacy-message',
+        type: 'user',
+        timestamp: '2026-12-04T12:00:00.000Z',
+        content: 'Initial prompt',
+      };
+      const resumedMessage = {
+        id: 'resumed-message',
+        type: 'm31a',
+        timestamp: '2026-12-04T12:05:00.000Z',
+        content: 'Follow-up after migration',
+      };
+      await fs.writeFile(
+        legacyPath,
+        JSON.stringify(
+          {
+            sessionId,
+            projectHash: 'project-hash',
+            startTime: '2026-12-04T12:00:00.000Z',
+            lastUpdated: '2026-12-04T12:00:00.000Z',
+            messages: [originalMessage],
+          },
+          null,
+          2,
+        ),
+        'utf8',
+      );
+      await fs.writeFile(
+        migratedPath,
+        [
+          JSON.stringify({
+            sessionId,
+            projectHash: 'project-hash',
+            startTime: '2026-12-04T12:00:00.000Z',
+            lastUpdated: '2026-12-04T12:05:00.000Z',
+          }),
+          JSON.stringify(originalMessage),
+          JSON.stringify(resumedMessage),
+        ].join('\n') + '\n',
+        'utf8',
+      );
+
+      const config = {
+        storage: { getProjectTempDir: () => tempDir },
+      } as unknown as import('../config/config.js').Config;
+
+      await expect(
+        updateStoredSessionHistoryMetadata(config, sessionId, {
+          pinned: true,
+          tags: ['synced'],
+        }),
+      ).resolves.toBe(true);
+
+      const loadedLegacy = await loadConversationRecord(legacyPath);
+      const loadedMigrated = await loadConversationRecord(migratedPath);
+      expect(loadedLegacy?.history).toEqual({
+        pinned: true,
+        tags: ['synced'],
+      });
+      expect(loadedMigrated?.history).toEqual({
+        pinned: true,
+        tags: ['synced'],
+      });
+      expect(loadedMigrated?.messages).toEqual([
+        originalMessage,
+        resumedMessage,
+      ]);
+    });
+
     it('returns false when the requested session does not exist', async () => {
       const config = {
         storage: { getProjectTempDir: () => tempDir },
       } as unknown as import('../config/config.js').Config;
+
+      // Missing chats directory should also return false gracefully.
+      await expect(
+        updateStoredSessionHistoryMetadata(
+          config,
+          '12345678-1234-4234-8234-123456789abc',
+          { pinned: true },
+        ),
+      ).resolves.toBe(false);
+
       await fs.mkdir(chatsDir, { recursive: true });
 
       await expect(

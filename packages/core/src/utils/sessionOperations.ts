@@ -339,6 +339,31 @@ export async function deleteSessionFileAndArtifacts(
   }
 }
 
+function buildMetadataUpdate(
+  history: HistorySessionMetadata,
+  sessionId: string,
+  updates: Partial<
+    Pick<HistorySessionMetadata, 'pinned' | 'archived' | 'tags'>
+  >,
+  timestamp: string,
+): { nextHistory: HistorySessionMetadata; event: HistoryEvent } {
+  return {
+    nextHistory: {
+      ...history,
+      ...updates,
+    },
+    event: {
+      version: 2,
+      id: randomUUID(),
+      type: 'session.metadata.updated',
+      conversationId: history.branch?.conversationId ?? sessionId,
+      branchId: history.branch?.branchId ?? sessionId,
+      timestamp,
+      metadata: updates,
+    },
+  };
+}
+
 /**
  * Updates user-controlled history metadata without loading or rewriting the
  * transcript. The JSONL patch is append-only and remains compatible with the
@@ -355,8 +380,21 @@ export async function updateStoredSessionHistoryMetadata(
   const shortId = deriveSessionShortId(safeSessionId);
   const tempDir = config.storage.getProjectTempDir();
   const chatsDir = path.join(tempDir, CHATS_DIR);
-  const matchingFiles = await getMatchingSessionFiles(chatsDir, shortId);
+  let matchingFiles: string[];
+  try {
+    matchingFiles = await getMatchingSessionFiles(chatsDir, shortId);
+  } catch (error) {
+    if (isNodeError(error) && error.code === 'ENOENT') {
+      return false;
+    }
+    throw error;
+  }
 
+  let updated = false;
+  const timestamp = new Date().toISOString();
+
+  // Update every matching file for this session ID so a legacy .json file
+  // and its migrated .jsonl counterpart never diverge on metadata or timestamp.
   for (const file of matchingFiles) {
     const filePath = path.join(chatsDir, file);
 
@@ -375,23 +413,16 @@ export async function updateStoredSessionHistoryMetadata(
         }
 
         const history = readHistorySessionMetadata(parsed['history']) ?? {};
-        const timestamp = new Date().toISOString();
-        const nextHistory: HistorySessionMetadata = {
-          ...history,
-          ...updates,
-        };
-        const event: HistoryEvent = {
-          version: 2,
-          id: randomUUID(),
-          type: 'session.metadata.updated',
-          conversationId: history.branch?.conversationId ?? safeSessionId,
-          branchId: history.branch?.branchId ?? safeSessionId,
+        const { nextHistory, event } = buildMetadataUpdate(
+          history,
+          safeSessionId,
+          updates,
           timestamp,
-          metadata: updates,
-        };
+        );
         const existingEvents = Array.isArray(parsed['historyEvents'])
-          ? parsed['historyEvents'].flatMap((event: unknown) => {
-              const validatedEvent = HistoryEventSchema.safeParse(event);
+          ? parsed['historyEvents'].flatMap((existingEvent: unknown) => {
+              const validatedEvent =
+                HistoryEventSchema.safeParse(existingEvent);
               return validatedEvent.success ? [validatedEvent.data] : [];
             })
           : [];
@@ -413,7 +444,8 @@ export async function updateStoredSessionHistoryMetadata(
           await fs.unlink(tempPath).catch(() => undefined);
           throw error;
         }
-        return true;
+        updated = true;
+        continue;
       }
 
       let storedSessionId: string | undefined;
@@ -455,20 +487,12 @@ export async function updateStoredSessionHistoryMetadata(
 
       if (storedSessionId !== safeSessionId) continue;
 
-      const timestamp = new Date().toISOString();
-      const nextHistory: HistorySessionMetadata = {
-        ...history,
-        ...updates,
-      };
-      const event: HistoryEvent = {
-        version: 2,
-        id: randomUUID(),
-        type: 'session.metadata.updated',
-        conversationId: history.branch?.conversationId ?? safeSessionId,
-        branchId: history.branch?.branchId ?? safeSessionId,
+      const { nextHistory, event } = buildMetadataUpdate(
+        history,
+        safeSessionId,
+        updates,
         timestamp,
-        metadata: updates,
-      };
+      );
       await fs.appendFile(
         filePath,
         [
@@ -482,14 +506,14 @@ export async function updateStoredSessionHistoryMetadata(
         ].join('\n') + '\n',
         'utf8',
       );
-      return true;
+      updated = true;
     } catch (error) {
       if (isNodeError(error) && error.code === 'ENOENT') continue;
       throw error;
     }
   }
 
-  return false;
+  return updated;
 }
 
 interface StoredBranchReference {

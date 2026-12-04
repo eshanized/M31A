@@ -329,4 +329,36 @@ describe('SessionSearchIndex (node:sqlite FTS5)', () => {
       }
     },
   );
+
+  itFts(
+    'does not misattribute role when non-matching message text contains literal brackets',
+    async () => {
+      const index = (await SessionSearchIndex.create(':memory:'))!;
+      try {
+        index.upsertSession({
+          sessionId: 'bracket-session',
+          projectRoot: '/repo/brackets',
+          summary: 'Investigate summaryneedle issue',
+          content: 'Check array[0] in user input\nFixed deadlock in worker',
+          userContent: 'Check array[0] in user input',
+          assistantContent: 'Fixed deadlock in worker',
+          updatedAt: '2026-12-04T12:00:00.000Z',
+        });
+
+        const assistantHit = index.search('deadlock', {
+          projectRoot: '/repo/brackets',
+        })[0];
+        expect(assistantHit?.role).toBe('assistant');
+        expect(assistantHit?.snippet).toContain('[deadlock]');
+
+        const summaryHit = index.search('summaryneedle', {
+          projectRoot: '/repo/brackets',
+        })[0];
+        expect(summaryHit?.role).toBe('summary');
+        expect(summaryHit?.snippet).toContain('[summaryneedle]');
+      } finally {
+        index.close();
+      }
+    },
+  );
 });
