@@ -55,9 +55,77 @@ function validateWorkspacePath(
   return { resolvedPath: resolved, error: accessError };
 }
 
+interface ParsedImpactArgs {
+  positionals: string[];
+  compact: boolean;
+  json: boolean;
+  staged: boolean;
+  maxResults?: number;
+  error?: string;
+}
+
+function parseImpactArgs(
+  rawArgs: string,
+  options: { allowStaged?: boolean } = {},
+): ParsedImpactArgs {
+  const tokens = rawArgs.trim().split(/\s+/).filter(Boolean);
+  const positionals: string[] = [];
+  let compact = false;
+  let json = false;
+  let staged = false;
+  let maxResults: number | undefined;
+
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    if (token === '--compact') {
+      compact = true;
+    } else if (token === '--json') {
+      json = true;
+    } else if (token === '--staged' && options.allowStaged) {
+      staged = true;
+    } else if (
+      token === '--max-results' ||
+      token.startsWith('--max-results=')
+    ) {
+      const rawValue =
+        token === '--max-results'
+          ? tokens[++i]
+          : token.slice('--max-results='.length);
+      const parsed = rawValue ? Number(rawValue) : Number.NaN;
+      if (!Number.isInteger(parsed) || parsed <= 0) {
+        return {
+          positionals,
+          compact,
+          json,
+          staged,
+          error: 'Invalid --max-results value. Expected a positive integer.',
+        };
+      }
+      maxResults = parsed;
+    } else if (token.startsWith('--')) {
+      return {
+        positionals,
+        compact,
+        json,
+        staged,
+        error: `Unknown /impact flag "${token}". Supported: --compact, --max-results <n>, --json${options.allowStaged ? ', --staged' : ''}.`,
+      };
+    } else {
+      positionals.push(token);
+    }
+  }
+
+  return { positionals, compact, json, staged, maxResults };
+}
+
 async function runImpactQuery(
   context: CommandContext,
   runner: (config: Config) => Promise<ImpactReport>,
+  formatOptions: {
+    compact?: boolean;
+    json?: boolean;
+    maxResults?: number;
+  } = {},
 ): Promise<void> {
   const config = getConfig(context);
   if (!config) {
@@ -66,7 +134,13 @@ async function runImpactQuery(
   }
   try {
     const report = await runner(config);
-    addInfo(context, formatImpactReportMarkdown(report));
+    const output = formatOptions.json
+      ? JSON.stringify(report, null, 2)
+      : formatImpactReportMarkdown(report, {
+          compact: formatOptions.compact,
+          maxResults: formatOptions.maxResults,
+        });
+    addInfo(context, output);
   } catch (error) {
     addError(
       context,
@@ -80,9 +154,16 @@ const statusSubCommand: SlashCommand = {
   description: 'Show M31A Impact index coverage and workspace status.',
   kind: CommandKind.BUILT_IN,
   autoExecute: true,
-  action: async (context) => {
-    await runImpactQuery(context, (config) =>
-      config.getImpactService().getStatus({ refresh: true }),
+  action: async (context, args = '') => {
+    const parsed = parseImpactArgs(args);
+    if (parsed.error) {
+      addError(context, parsed.error);
+      return;
+    }
+    await runImpactQuery(
+      context,
+      (config) => config.getImpactService().getStatus({ refresh: true }),
+      parsed,
     );
   },
 };
@@ -116,67 +197,103 @@ const indexSubCommand: SlashCommand = {
 
 const fileSubCommand: SlashCommand = {
   name: 'file',
-  description: 'Analyze blast radius of changing a file: /impact file <path>',
+  description:
+    'Analyze blast radius of changing a file: /impact file <path> [--compact] [--max-results <n>] [--json]',
   kind: CommandKind.BUILT_IN,
   autoExecute: false,
   requiresArgs: true,
   action: async (context, args) => {
-    const target = args.trim();
+    const parsed = parseImpactArgs(args);
+    if (parsed.error) {
+      addError(context, parsed.error);
+      return;
+    }
+    const target = parsed.positionals[0];
     if (!target) {
       addError(context, 'Usage: /impact file <path>');
       return;
     }
-    await runImpactQuery(context, (config) => {
-      const { resolvedPath, error } = validateWorkspacePath(config, target);
-      if (error) {
-        throw new Error(error);
-      }
-      return config.getImpactService().analyzeFile({ filePath: resolvedPath });
-    });
+    await runImpactQuery(
+      context,
+      (config) => {
+        const { resolvedPath, error } = validateWorkspacePath(config, target);
+        if (error) {
+          throw new Error(error);
+        }
+        return config.getImpactService().analyzeFile({
+          filePath: resolvedPath,
+          maxResults: parsed.maxResults,
+        });
+      },
+      parsed,
+    );
   },
 };
 
 const symbolSubCommand: SlashCommand = {
   name: 'symbol',
   description:
-    'Analyze callers and references of a symbol: /impact symbol <name> [file]',
+    'Analyze callers and references of a symbol: /impact symbol <name> [file] [--compact] [--max-results <n>] [--json]',
   kind: CommandKind.BUILT_IN,
   autoExecute: false,
   requiresArgs: true,
   action: async (context, args) => {
-    const parts = args.trim().split(/\s+/).filter(Boolean);
-    if (parts.length === 0) {
+    const parsed = parseImpactArgs(args);
+    if (parsed.error) {
+      addError(context, parsed.error);
+      return;
+    }
+    if (parsed.positionals.length === 0) {
       addError(context, 'Usage: /impact symbol <name> [file_path]');
       return;
     }
-    const [symbol, fileArg] = parts;
-    await runImpactQuery(context, (config) => {
-      let filePath: string | undefined;
-      if (fileArg) {
-        const { resolvedPath, error } = validateWorkspacePath(config, fileArg);
-        if (error) {
-          throw new Error(error);
+    const [symbol, fileArg] = parsed.positionals;
+    await runImpactQuery(
+      context,
+      (config) => {
+        let filePath: string | undefined;
+        if (fileArg) {
+          const { resolvedPath, error } = validateWorkspacePath(
+            config,
+            fileArg,
+          );
+          if (error) {
+            throw new Error(error);
+          }
+          filePath = resolvedPath;
         }
-        filePath = resolvedPath;
-      }
-      return config.getImpactService().analyzeSymbol({ symbol, filePath });
-    });
+        return config.getImpactService().analyzeSymbol({
+          symbol,
+          filePath,
+          maxResults: parsed.maxResults,
+        });
+      },
+      parsed,
+    );
   },
 };
 
 const diffSubCommand: SlashCommand = {
   name: 'diff',
-  description: 'Analyze impact of current git changes: /impact diff [--staged]',
+  description:
+    'Analyze impact of current git changes: /impact diff [--staged] [--compact] [--max-results <n>] [--json]',
   kind: CommandKind.BUILT_IN,
   autoExecute: true,
   action: async (context, args) => {
-    const tokens = args.trim().split(/\s+/).filter(Boolean);
-    const staged = tokens.includes('--staged');
-    await runImpactQuery(context, (config) =>
-      config.getImpactService().analyzeDiff({
-        staged,
-        repoRoot: config.getTargetDir(),
-      }),
+    const parsed = parseImpactArgs(args, { allowStaged: true });
+    if (parsed.error) {
+      addError(context, parsed.error);
+      return;
+    }
+    await runImpactQuery(
+      context,
+      (config) =>
+        config.getImpactService().analyzeDiff({
+          staged: parsed.staged,
+          repoRoot: config.getTargetDir(),
+          maxResults: parsed.maxResults,
+        }),
+      parsed,
     );
   },
 };
@@ -184,19 +301,29 @@ const diffSubCommand: SlashCommand = {
 const explainSubCommand: SlashCommand = {
   name: 'explain',
   description:
-    'Explain dependency chain between two files or symbols: /impact explain <source> <target>',
+    'Explain dependency chain between two files or symbols: /impact explain <source> <target> [--compact] [--max-results <n>] [--json]',
   kind: CommandKind.BUILT_IN,
   autoExecute: false,
   requiresArgs: true,
   action: async (context, args) => {
-    const parts = args.trim().split(/\s+/).filter(Boolean);
-    if (parts.length < 2) {
+    const parsed = parseImpactArgs(args);
+    if (parsed.error) {
+      addError(context, parsed.error);
+      return;
+    }
+    if (parsed.positionals.length < 2) {
       addError(context, 'Usage: /impact explain <source> <target>');
       return;
     }
-    const [source, target] = parts;
-    await runImpactQuery(context, (config) =>
-      config.getImpactService().explainDependency({ source, target }),
+    const [source, target] = parsed.positionals;
+    await runImpactQuery(
+      context,
+      (config) =>
+        config.getImpactService().explainDependency({
+          source,
+          target,
+        }),
+      parsed,
     );
   },
 };
@@ -217,8 +344,8 @@ export const impactCommand: SlashCommand = {
   ],
   action: async (context, args) => {
     const trimmed = args.trim();
-    if (!trimmed) {
-      await statusSubCommand.action?.(context, '');
+    if (!trimmed || trimmed.startsWith('--')) {
+      await statusSubCommand.action?.(context, trimmed);
       return;
     }
     const [sub, ...rest] = trimmed.split(/\s+/);

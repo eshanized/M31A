@@ -147,4 +147,65 @@ describe('impactCommand', () => {
       }),
     );
   });
+
+  it('supports --compact, --max-results, and --json flags across /impact subcommands', async () => {
+    const context = createMockCommandContext({
+      services: {
+        agentContext: {
+          config: {
+            getTargetDir: () => '/repo',
+            validatePathAccess: () => null,
+            getImpactService: () => mockImpactService,
+          },
+        },
+      },
+    } as never);
+
+    await impactCommand.action?.(
+      context,
+      'file src/a.ts --compact --max-results 5',
+    );
+    expect(mockImpactService.analyzeFile).toHaveBeenCalledWith({
+      filePath: '/repo/src/a.ts',
+      maxResults: 5,
+    });
+    expect(context.ui.addItem).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        type: MessageType.INFO,
+        text: expect.stringContaining('## M31A Impact Report'),
+      }),
+    );
+
+    await impactCommand.action?.(context, 'diff --staged --json');
+    expect(mockImpactService.analyzeDiff).toHaveBeenCalledWith({
+      staged: true,
+      repoRoot: '/repo',
+      maxResults: undefined,
+    });
+    const lastCall = vi.mocked(context.ui.addItem).mock.calls.at(-1)?.[0] as {
+      type: MessageType;
+      text: string;
+    };
+    expect(lastCall.type).toBe(MessageType.INFO);
+    expect(JSON.parse(lastCall.text)).toMatchObject({ queryKind: 'diff' });
+
+    await impactCommand.action?.(context, '--json');
+    expect(mockImpactService.getStatus).toHaveBeenCalledWith({ refresh: true });
+
+    await impactCommand.action?.(context, 'file src/a.ts --max-results=0');
+    expect(context.ui.addItem).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        type: MessageType.ERROR,
+        text: expect.stringContaining('Invalid --max-results'),
+      }),
+    );
+
+    await impactCommand.action?.(context, 'file src/a.ts --unknown-flag');
+    expect(context.ui.addItem).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        type: MessageType.ERROR,
+        text: expect.stringContaining('Unknown /impact flag'),
+      }),
+    );
+  });
 });
