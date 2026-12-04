@@ -23,7 +23,10 @@ import type {
 import { MessageType } from '../types.js';
 import { exportHistoryToFile } from '../utils/historyExportUtils.js';
 import { convertToRestPayload } from '@m31a/core';
-import { getSessionFiles } from '../../utils/sessionUtils.js';
+import {
+  getSessionFiles,
+  type SessionInfo,
+} from '../../utils/sessionUtils.js';
 
 const CHECKPOINT_MENU_GROUP = 'checkpoints';
 
@@ -398,6 +401,37 @@ const checkpointCompatibilityCommand: SlashCommand = {
   subCommands: checkpointSubCommands,
 };
 
+/**
+ * Resolve a /chat tag numeric selector using the history browser's default
+ * order: pinned first, then newest first. Archived sessions are available by
+ * ID but are not part of the normal numbered history view.
+ */
+export function resolveSessionForTag(
+  sessions: SessionInfo[],
+  identifier: string,
+): SessionInfo | undefined {
+  const exactMatch = sessions.find((session) => session.id === identifier);
+  if (exactMatch) return exactMatch;
+  if (!/^\d+$/.test(identifier)) return undefined;
+
+  const number = Number.parseInt(identifier, 10);
+  if (!Number.isSafeInteger(number) || number < 1) return undefined;
+
+  const visibleSessions = sessions
+    .filter((session) => !session.history?.archived)
+    .sort((a, b) => {
+      const pinOrder =
+        Number(Boolean(b.history?.pinned)) -
+        Number(Boolean(a.history?.pinned));
+      if (pinOrder !== 0) return pinOrder;
+      return (
+        new Date(b.lastUpdated).getTime() -
+        new Date(a.lastUpdated).getTime()
+      );
+    });
+  return visibleSessions[number - 1];
+}
+
 const tagCommand: SlashCommand = {
   name: 'tag',
   description: 'Add or remove a tag from a saved conversation',
@@ -440,14 +474,7 @@ const tagCommand: SlashCommand = {
     const sessions = await getSessionFiles(chatsDir, config.getSessionId(), {
       includeArchived: true,
     });
-    const numericIndex = /^\d+$/.test(identifier)
-      ? Number.parseInt(identifier, 10)
-      : undefined;
-    const session =
-      sessions.find((entry) => entry.id === identifier) ??
-      (numericIndex && numericIndex > 0
-        ? sessions.find((entry) => entry.index === numericIndex)
-        : undefined);
+    const session = resolveSessionForTag(sessions, identifier);
 
     if (!session) {
       return {
