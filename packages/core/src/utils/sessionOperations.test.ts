@@ -298,6 +298,57 @@ describe('sessionOperations', () => {
       );
     });
 
+    it('updates History V2 metadata in pretty-printed legacy JSON sessions', async () => {
+      const sessionId = '12345678-1234-4234-8234-123456789abc';
+      const filePath = path.join(
+        chatsDir,
+        'session-20261204-1200-12345678.json',
+      );
+      await fs.mkdir(chatsDir, { recursive: true });
+      const originalMessage = {
+        id: 'legacy-message',
+        type: 'user',
+        timestamp: '2026-12-04T12:00:00.000Z',
+        content: 'A legacy conversation',
+      };
+      await fs.writeFile(
+        filePath,
+        JSON.stringify(
+          {
+            sessionId,
+            projectHash: 'project-hash',
+            startTime: '2026-12-04T12:00:00.000Z',
+            lastUpdated: '2026-12-04T12:00:00.000Z',
+            messages: [originalMessage],
+          },
+          null,
+          2,
+        ),
+        'utf8',
+      );
+      const config = {
+        storage: { getProjectTempDir: () => tempDir },
+      } as unknown as import('../config/config.js').Config;
+
+      await expect(
+        updateStoredSessionHistoryMetadata(config, sessionId, {
+          pinned: true,
+          tags: ['legacy'],
+        }),
+      ).resolves.toBe(true);
+
+      const raw = JSON.parse(await fs.readFile(filePath, 'utf8')) as {
+        messages: unknown[];
+        historyEvents: Array<{ type: string }>;
+      };
+      const loaded = await loadConversationRecord(filePath);
+      expect(raw.messages).toEqual([originalMessage]);
+      expect(raw.historyEvents).toHaveLength(1);
+      expect(raw.historyEvents[0]?.type).toBe('session.metadata.updated');
+      expect(loaded?.history).toEqual({ pinned: true, tags: ['legacy'] });
+      expect(loaded?.messages).toEqual([originalMessage]);
+    });
+
     it('returns false when the requested session does not exist', async () => {
       const config = {
         storage: { getProjectTempDir: () => tempDir },
