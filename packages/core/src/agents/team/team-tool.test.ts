@@ -412,9 +412,7 @@ describe('TeamTool', () => {
     expect(JSON.parse(String(result.llmContent))).toEqual([]);
   });
   it(
-  it(
     'rejects parallel tasks connected by a statically resolved Impact dependency',
-    async () => {
     async () => {
       await fs.promises.mkdir(path.join(dir, 'src'), { recursive: true });
       await fs.promises.writeFile(
