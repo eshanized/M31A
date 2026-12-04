@@ -447,6 +447,29 @@ describe('summarizeLcovCoverage', () => {
     });
   });
 
+  it('orders summarized files by target priority rather than alphabetically', () => {
+    const targetZ = path.resolve('/workspace/src/z-target.ts');
+    const indirectA = path.resolve('/workspace/src/a-indirect.ts');
+    const summary = summarizeLcovCoverage(
+      {
+        available: true,
+        reportPaths: [],
+        files: [
+          { sourceFile: indirectA, lineHits: { 1: 1 } },
+          { sourceFile: targetZ, lineHits: { 1: 0 } },
+        ],
+        diagnostics: [],
+      },
+      [targetZ, targetZ, indirectA],
+      ['/workspace'],
+    );
+
+    expect(summary.files.map((file) => file.filePath)).toEqual([
+      targetZ,
+      indirectA,
+    ]);
+  });
+
   it('handles an LCOV record with no executable lines', () => {
     const summary = summarizeLcovCoverage(
       {

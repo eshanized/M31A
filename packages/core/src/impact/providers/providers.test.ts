@@ -305,6 +305,38 @@ def load_plugin(name):
     expect(facts.unsupportedSyntax.length).toBeGreaterThan(0);
   });
 
+  it('does not misclassify regex/member .test(), .eval(), or .require() calls as test files or global eval/require', () => {
+    const provider = new TypeScriptLanguageProvider();
+    const code = `
+export function validateId(id: string, helper: { nested: { test(s: string): boolean; eval(s: string): void; require(s: string): void } }): boolean {
+  if (!/^[a-z]+$/.test(id)) return false;
+  helper.nested.eval('x');
+  helper.nested.require('./dep');
+  return helper.nested.test(id);
+}
+`;
+    const facts = provider.parseFile({
+      filePath: '/repo/src/validator.ts',
+      workspaceRoot: '/repo',
+      relativePath: 'src/validator.ts',
+      content: code,
+      contentHash: makeHash(code),
+      knownFiles: new Set(['/repo/src/validator.ts']),
+      workspacePackages: new Map(),
+      tsconfigMappings: [],
+    });
+
+    expect(facts.isTestFile).toBe(false);
+    expect(facts.testCases).toEqual([]);
+    expect(facts.imports).toEqual([]);
+    expect(
+      facts.unresolved.some(
+        (u) =>
+          u.reason === 'reflection_or_eval' || u.reason === 'dynamic_import',
+      ),
+    ).toBe(false);
+  });
+
   it('discloses unsupported file types transparently', () => {
     const registry = makeRegistry();
     expect(registry.getProvider('/repo/src/main.rs')).toBeUndefined();

@@ -350,7 +350,14 @@ export function summarizeLcovCoverage(
   workspaceRoots: readonly string[],
   symbols: readonly CoverageSymbolRange[] = [],
 ): ExecutionCoverageSummary {
-  const targets = new Set(targetFilePaths.map((file) => path.resolve(file)));
+  const targetPriority = new Map<string, number>();
+  for (const file of targetFilePaths) {
+    const resolvedTarget = path.resolve(file);
+    if (!targetPriority.has(resolvedTarget)) {
+      targetPriority.set(resolvedTarget, targetPriority.size);
+    }
+  }
+  const targets = new Set(targetPriority.keys());
   const merged = new Map<string, Record<number, number>>();
 
   for (const record of reports.files) {
@@ -368,7 +375,10 @@ export function summarizeLcovCoverage(
   }
 
   const files = [...merged.entries()]
-    .sort(([left], [right]) => left.localeCompare(right))
+    .sort(
+      ([left], [right]) =>
+        targetPriority.get(left)! - targetPriority.get(right)!,
+    )
     .map(([filePath, hits]) => makeFileSummary(filePath, hits));
 
   const symbolSummaries: CoverageSymbolSummary[] = [];

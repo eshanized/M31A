@@ -186,19 +186,34 @@ function hasModifier(node: ts.Node, kind: ts.SyntaxKind): boolean {
 function getCalleeInfo(expr: ts.Expression): {
   calleeName: string;
   qualifier?: string;
+  isMemberCall: boolean;
 } | null {
   if (ts.isIdentifier(expr)) {
-    return { calleeName: expr.text };
+    return { calleeName: expr.text, isMemberCall: false };
   }
   if (ts.isPropertyAccessExpression(expr)) {
     const methodName = expr.name.text;
     if (ts.isIdentifier(expr.expression)) {
-      return { calleeName: methodName, qualifier: expr.expression.text };
+      return {
+        calleeName: methodName,
+        qualifier: expr.expression.text,
+        isMemberCall: true,
+      };
     }
     if (expr.expression.kind === ts.SyntaxKind.ThisKeyword) {
-      return { calleeName: methodName, qualifier: 'this' };
+      return {
+        calleeName: methodName,
+        qualifier: 'this',
+        isMemberCall: true,
+      };
     }
-    return { calleeName: methodName };
+    return {
+      calleeName: methodName,
+      qualifier: ts.isPropertyAccessExpression(expr.expression)
+        ? expr.expression.name.text
+        : undefined,
+      isMemberCall: true,
+    };
   }
   return null;
 }
@@ -249,7 +264,7 @@ interface ModuleResolutionOutcome {
 
 export class TypeScriptLanguageProvider implements LanguageProvider {
   readonly id = 'typescript-ast';
-  readonly version = '1.1.0';
+  readonly version = '1.2.0';
   readonly language = 'typescript';
   readonly supportedExtensions = TS_EXTENSIONS;
 
@@ -821,7 +836,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
         const calleeInfo = getCalleeInfo(node.expression);
         if (calleeInfo) {
           // require(...)
-          if (calleeInfo.calleeName === 'require' && !calleeInfo.qualifier) {
+          if (calleeInfo.calleeName === 'require' && !calleeInfo.isMemberCall) {
             const arg = node.arguments[0];
             if (arg && ts.isStringLiteralLike(arg)) {
               const specifier = arg.text;
@@ -860,7 +875,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
           }
 
           // eval(...) / reflection
-          if (calleeInfo.calleeName === 'eval' && !calleeInfo.qualifier) {
+          if (calleeInfo.calleeName === 'eval' && !calleeInfo.isMemberCall) {
             unresolved.push({
               sourceFile: normalizedFilePath,
               specifierOrName: 'eval(...)',
@@ -872,7 +887,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
 
           // Test framework cases: it('...', () => ...), test('...', ...), describe(...)
           if (
-            !calleeInfo.qualifier &&
+            !calleeInfo.isMemberCall &&
             (calleeInfo.calleeName === 'it' ||
               calleeInfo.calleeName === 'test' ||
               calleeInfo.calleeName === 'describe' ||
