@@ -1160,12 +1160,7 @@ export function SessionBrowser({
     return () => {
       cancelled = true;
     };
-  }, [
-    config,
-    previewSession,
-    setPreviewLoading,
-    setPreviewText,
-  ]);
+  }, [config, previewSession, setPreviewLoading, setPreviewText]);
 
   useSessionBrowserInput(
     state,

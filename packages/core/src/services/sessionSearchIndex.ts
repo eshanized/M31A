@@ -525,10 +525,7 @@ export class SessionSearchIndex {
         // Comparing by file path avoids reparsing unchanged transcripts merely
         // to recover the persisted session ID.
         const existingFile = this.getIndexedFileEntry(fullPath, projectRoot);
-        if (
-          existingFile &&
-          Math.abs(existingFile.mtimeMs - stat.mtimeMs) < 1
-        ) {
+        if (existingFile && Math.abs(existingFile.mtimeMs - stat.mtimeMs) < 1) {
           state.retainedSessionIds.add(existingFile.sessionId);
           continue;
         }
