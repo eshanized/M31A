@@ -15,9 +15,15 @@ describe('SessionBrowser Search and Navigation Components', () => {
     expect(lastFrame()).toMatchSnapshot();
   });
 
-  it('NavigationHelp renders correctly', async () => {
-    const { lastFrame } = await render(<NavigationHelpDisplay />);
-    expect(lastFrame()).toMatchSnapshot();
+  it('NavigationHelp renders history shortcuts for the active archive view', async () => {
+    const mockState = { showArchived: false } as SessionBrowserState;
+    const { lastFrame } = await render(
+      <NavigationHelpDisplay state={mockState} />,
+    );
+    expect(lastFrame()).toContain('Preview: i');
+    expect(lastFrame()).toContain('Pin: p');
+    expect(lastFrame()).toContain('Archive: a');
+    expect(lastFrame()).toContain('Archived view: v');
   });
 
   it('SessionListHeader renders correctly', async () => {
