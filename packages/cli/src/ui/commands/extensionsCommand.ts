@@ -343,11 +343,12 @@ function getEnableDisableContext(
     );
     return null;
   }
-  const parts = argumentsString.split(' ');
-  const name = parts[0];
+  const parts = argumentsString.trim().split(/\s+/).filter(Boolean);
+  const name = parts[0] ?? '';
   if (
-    name === '' ||
+    !name ||
     !(
+      parts.length === 1 ||
       (parts.length === 2 && parts[1].startsWith('--scope=')) || // --scope=<scope>
       (parts.length === 3 && parts[1] === '--scope') // --scope <scope>
     )
@@ -358,29 +359,31 @@ function getEnableDisableContext(
     });
     return null;
   }
-  let scope: SettingScope;
-  // Transform `--scope=<scope>` to `--scope <scope>`.
-  if (parts.length === 2) {
-    parts.push(...parts[1].split('='));
-    parts.splice(1, 1);
-  }
-  switch (parts[2].toLowerCase()) {
-    case 'workspace':
-      scope = SettingScope.Workspace;
-      break;
-    case 'user':
-      scope = SettingScope.User;
-      break;
-    case 'session':
-      scope = SettingScope.Session;
-      break;
-    default:
-      context.ui.addItem({
-        type: MessageType.ERROR,
-        text: `Unsupported scope ${parts[2]}, should be one of "user", "workspace", or "session"`,
-      });
-      debugLogger.error();
-      return null;
+  let scope: SettingScope = SettingScope.User;
+  if (parts.length > 1) {
+    // Transform `--scope=<scope>` to `--scope <scope>`.
+    if (parts.length === 2) {
+      parts.push(...parts[1].split('='));
+      parts.splice(1, 1);
+    }
+    switch (parts[2].toLowerCase()) {
+      case 'workspace':
+        scope = SettingScope.Workspace;
+        break;
+      case 'user':
+        scope = SettingScope.User;
+        break;
+      case 'session':
+        scope = SettingScope.Session;
+        break;
+      default:
+        context.ui.addItem({
+          type: MessageType.ERROR,
+          text: `Unsupported scope ${parts[2]}, should be one of "user", "workspace", or "session"`,
+        });
+        debugLogger.error();
+        return null;
+    }
   }
   let names: string[] = [];
   if (name === '--all') {

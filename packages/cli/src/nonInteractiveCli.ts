@@ -12,6 +12,7 @@ import {
   M31aEventType,
   FatalInputError,
   FatalCancellationError,
+  FatalTurnLimitedError,
   promptIdContext,
   OutputFormat,
   JsonFormatter,
@@ -354,7 +355,9 @@ export async function runNonInteractive(
           config.getMaxSessionTurns() >= 0 &&
           turnCount > config.getMaxSessionTurns()
         ) {
-          handleMaxTurnsExceededError(config);
+          throw new FatalTurnLimitedError(
+            'Reached max session turns for this session. Increase the number of turns by specifying maxSessionTurns in settings.json.',
+          );
         }
         const toolCallRequests: ToolCallRequestInfo[] = [];
 
@@ -369,7 +372,10 @@ export async function runNonInteractive(
         let responseText = '';
         for await (const event of responseStream) {
           if (abortController.signal.aborted) {
-            handleCancellationError(config, abortExitCode);
+            throw new FatalCancellationError(
+              'Operation cancelled.',
+              abortExitCode,
+            );
           }
 
           if (event.type === M31aEventType.Content) {
@@ -484,7 +490,10 @@ export async function runNonInteractive(
             }
             return;
           } else if (event.type === M31aEventType.UserCancelled) {
-            throw new FatalCancellationError('Operation cancelled.');
+            throw new FatalCancellationError(
+              'Operation cancelled.',
+              abortExitCode,
+            );
           } else if (event.type === M31aEventType.AgentExecutionBlocked) {
             const blockMessage = `Agent execution blocked: ${event.value.systemMessage?.trim() || event.value.reason}`;
             if (config.getOutputFormat() === OutputFormat.TEXT) {
@@ -721,6 +730,10 @@ export async function runNonInteractive(
         ? errorToHandle.exitCode
         : abortExitCode;
       handleCancellationError(config, exitCode);
+    }
+
+    if (errorToHandle instanceof FatalTurnLimitedError) {
+      handleMaxTurnsExceededError(config);
     }
 
     if (errorToHandle) {

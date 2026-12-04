@@ -86,6 +86,23 @@ export const handleSlashCommand = async (
         switch (result.type) {
           case 'submit_prompt':
             return result.content;
+          case 'tool': {
+            const activationInstruction = `Please invoke the "${result.toolName}" tool with arguments ${JSON.stringify(result.toolArgs ?? {})}.`;
+            if (!result.postSubmitPrompt) {
+              return [{ text: activationInstruction }];
+            }
+            if (typeof result.postSubmitPrompt === 'string') {
+              return [
+                {
+                  text: `${activationInstruction}\n\n${result.postSubmitPrompt}`,
+                },
+              ];
+            }
+            const promptParts = Array.isArray(result.postSubmitPrompt)
+              ? result.postSubmitPrompt
+              : [result.postSubmitPrompt];
+            return [{ text: activationInstruction }, ...promptParts];
+          }
           case 'confirm_shell_commands':
             // This result indicates a command attempted to confirm shell commands.
             // However note that currently, ShellTool is excluded in non-interactive

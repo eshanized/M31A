@@ -45,7 +45,11 @@ export async function validateNonInteractiveAuth(
 
     return authType;
   } catch (error) {
-    if (nonInteractiveConfig.getOutputFormat() === OutputFormat.JSON) {
+    const outputFormat = nonInteractiveConfig.getOutputFormat();
+    if (
+      outputFormat === OutputFormat.JSON ||
+      outputFormat === OutputFormat.STREAM_JSON
+    ) {
       handleError(
         error instanceof Error ? error : new Error(String(error)),
         nonInteractiveConfig,

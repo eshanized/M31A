@@ -160,7 +160,8 @@ export const directoryCommand: SlashCommand = {
         const pathsToAdd = rest
           .join(' ')
           .split(',')
-          .filter((p) => p);
+          .map((p) => p.trim())
+          .filter(Boolean);
         if (pathsToAdd.length === 0) {
           addItem({
             type: MessageType.ERROR,

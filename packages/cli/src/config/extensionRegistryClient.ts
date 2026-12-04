@@ -26,7 +26,7 @@ export class ExtensionRegistryClient {
   static readonly DEFAULT_REGISTRY_URL = '';
   private static readonly FETCH_TIMEOUT_MS = 10000; // 10 seconds
 
-  private static fetchPromise: Promise<RegistryExtension[]> | null = null;
+  private static fetchCache = new Map<string, Promise<RegistryExtension[]>>();
 
   private readonly registryURI: string;
 
@@ -37,7 +37,7 @@ export class ExtensionRegistryClient {
 
   /** @internal */
   static resetCache() {
-    ExtensionRegistryClient.fetchPromise = null;
+    ExtensionRegistryClient.fetchCache.clear();
   }
 
   async getExtensions(
@@ -92,47 +92,52 @@ export class ExtensionRegistryClient {
   }
 
   private async fetchAllExtensions(): Promise<RegistryExtension[]> {
-    if (ExtensionRegistryClient.fetchPromise) {
-      return ExtensionRegistryClient.fetchPromise;
-    }
-
     const uri = this.registryURI;
     if (!uri) {
       return [];
     }
-    ExtensionRegistryClient.fetchPromise = (async () => {
-      try {
-        if (uri.startsWith('http')) {
-          if (await isPrivateIp(uri)) {
-            throw new Error(
-              'Private IP addresses are not allowed for the extension registry.',
-            );
-          }
-          const response = await fetchWithTimeout(
-            uri,
-            ExtensionRegistryClient.FETCH_TIMEOUT_MS,
-          );
-          if (!response.ok) {
-            throw new Error(
-              `Failed to fetch extensions: ${response.statusText}`,
-            );
-          }
 
-          // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-          return (await response.json()) as RegistryExtension[];
-        } else {
-          // Handle local file path
-          const filePath = resolveToRealPath(uri);
-          const content = await fs.readFile(filePath, 'utf-8');
-          // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-          return JSON.parse(content) as RegistryExtension[];
-        }
-      } catch (error) {
-        ExtensionRegistryClient.fetchPromise = null;
-        throw error;
+    const cached = ExtensionRegistryClient.fetchCache.get(uri);
+    if (cached) {
+      return cached;
+    }
+
+    const pending = this.loadExtensionsFromUri(uri).catch((error: unknown) => {
+      if (ExtensionRegistryClient.fetchCache.get(uri) === pending) {
+        ExtensionRegistryClient.fetchCache.delete(uri);
       }
-    })();
+      throw error;
+    });
 
-    return ExtensionRegistryClient.fetchPromise;
+    ExtensionRegistryClient.fetchCache.set(uri, pending);
+    return pending;
+  }
+
+  private async loadExtensionsFromUri(
+    uri: string,
+  ): Promise<RegistryExtension[]> {
+    if (uri.startsWith('http')) {
+      if (await isPrivateIp(uri)) {
+        throw new Error(
+          'Private IP addresses are not allowed for the extension registry.',
+        );
+      }
+      const response = await fetchWithTimeout(
+        uri,
+        ExtensionRegistryClient.FETCH_TIMEOUT_MS,
+      );
+      if (!response.ok) {
+        throw new Error(`Failed to fetch extensions: ${response.statusText}`);
+      }
+
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+      return (await response.json()) as RegistryExtension[];
+    }
+
+    // Handle local file path
+    const filePath = resolveToRealPath(uri);
+    const content = await fs.readFile(filePath, 'utf-8');
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+    return JSON.parse(content) as RegistryExtension[];
   }
 }

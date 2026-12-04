@@ -2075,23 +2075,23 @@ export function migrateDeprecatedSettings(
       }
 
       // The status bar was renamed from footer to sidebar.
-      const footerMigrated =
-        migrateRenamed(
-          newUi,
-          newOriginalUi,
-          'footer',
-          'sidebar',
-          'ui',
-          foundDeprecated,
-        ) ||
-        migrateRenamed(
-          newUi,
-          newOriginalUi,
-          'hideFooter',
-          'hideSidebar',
-          'ui',
-          foundDeprecated,
-        );
+      const footerObjMigrated = migrateRenamed(
+        newUi,
+        newOriginalUi,
+        'footer',
+        'sidebar',
+        'ui',
+        foundDeprecated,
+      );
+      const hideFooterMigrated = migrateRenamed(
+        newUi,
+        newOriginalUi,
+        'hideFooter',
+        'hideSidebar',
+        'ui',
+        foundDeprecated,
+      );
+      const footerMigrated = footerObjMigrated || hideFooterMigrated;
       if (footerMigrated) {
         loadedSettings.setValue(scope, 'ui', newUi, newOriginalUi);
         if (!settingsFile.readOnly) {

@@ -685,7 +685,10 @@ export async function runNonInteractive({
           }
           case 'agent_end': {
             if (event.reason === 'aborted') {
-              throw new FatalCancellationError('Operation cancelled.');
+              throw new FatalCancellationError(
+                'Operation cancelled.',
+                abortExitCode,
+              );
             } else if (event.reason === 'max_turns') {
               const isConfiguredTurnLimit =
                 typeof event.data?.['maxTurns'] === 'number' ||

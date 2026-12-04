@@ -1,3 +1,5 @@
+import * as path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { isDevelopment } from '../utils/installationInfo.js';
 import type { ICommandLoader } from './types.js';
 import {
@@ -73,7 +75,8 @@ export class BuiltinCommandLoader implements ICommandLoader {
   async loadCommands(_signal: AbortSignal): Promise<SlashCommand[]> {
     const handle = startupProfiler.start('load_builtin_commands');
 
-    const isNightlyBuild = await isNightly(process.cwd());
+    const packageSearchDir = path.dirname(fileURLToPath(import.meta.url));
+    const isNightlyBuild = await isNightly(packageSearchDir);
     const addDebugToChatResumeSubCommands = (
       subCommands: SlashCommand[] | undefined,
     ): SlashCommand[] | undefined => {

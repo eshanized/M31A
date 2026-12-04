@@ -119,7 +119,7 @@ export class McpPromptLoader implements ICommandLoader {
               }
 
               const maybeContent = result.messages?.[0]?.content;
-              if (maybeContent.type !== 'text') {
+              if (!maybeContent || maybeContent.type !== 'text') {
                 return {
                   type: 'message',
                   messageType: 'error',
@@ -262,13 +262,15 @@ export class McpPromptLoader implements ICommandLoader {
       return promptInputs;
     }
     for (const arg of promptArgs) {
-      if (argValues[arg.name]) {
+      if (argValues[arg.name] !== undefined) {
         promptInputs[arg.name] = argValues[arg.name];
       }
     }
 
     const unfilledArgs = promptArgs.filter(
-      (arg) => arg.required && !promptInputs[arg.name],
+      (arg) =>
+        arg.required &&
+        !Object.prototype.hasOwnProperty.call(promptInputs, arg.name),
     );
 
     if (unfilledArgs.length === 1) {

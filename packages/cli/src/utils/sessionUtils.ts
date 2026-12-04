@@ -220,6 +220,8 @@ export const formatRelativeTime = (
 export interface GetSessionOptions {
   /** Whether to load full message content (needed for search) */
   includeFullContent?: boolean;
+  /** Whether to exclude non-resumable and subagent sessions (defaults to true) */
+  excludeNonResumable?: boolean;
 }
 
 /**
@@ -284,14 +286,16 @@ export const getAllSessionFiles = async (
           // Skip sessions with no resumable conversation content, including
           // startup-only, system-only, command-only, and internal-context-only
           // sessions.
-          if (!content.hasResumableContent) {
-            return { fileName: file, sessionInfo: null };
-          }
+          if (options.excludeNonResumable ?? true) {
+            if (!content.hasResumableContent) {
+              return { fileName: file, sessionInfo: null };
+            }
 
-          // Skip subagent sessions - these are implementation details of a tool call
-          // and shouldn't be surfaced for resumption in the main agent history.
-          if (content.kind === 'subagent') {
-            return { fileName: file, sessionInfo: null };
+            // Skip subagent sessions - these are implementation details of a tool call
+            // and shouldn't be surfaced for resumption in the main agent history.
+            if (content.kind === 'subagent') {
+              return { fileName: file, sessionInfo: null };
+            }
           }
 
           const firstUserMessage = content.firstUserMessage

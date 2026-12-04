@@ -125,7 +125,9 @@ export async function cleanupExpiredSessions(
       return { ...result, disabled: true };
     }
 
-    const allFiles = await getAllSessionFiles(chatsDir, config.getSessionId());
+    const allFiles = await getAllSessionFiles(chatsDir, config.getSessionId(), {
+      excludeNonResumable: false,
+    });
     result.scanned = allFiles.length;
 
     if (allFiles.length === 0) {

@@ -7,7 +7,22 @@ import type {
 import { CommandKind } from './types.js';
 import type { HookRegistryEntry, MessageActionReturn } from '@m31a/core';
 import { getErrorMessage } from '@m31a/core';
-import { SettingScope, isLoadableSettingScope } from '../../config/settings.js';
+import {
+  SettingScope,
+  isLoadableSettingScope,
+  type LoadableSettingScope,
+  type LoadedSettings,
+} from '../../config/settings.js';
+
+function getDefaultHookScope(settings: LoadedSettings): LoadableSettingScope {
+  const workspace = settings.workspace;
+  const isWritableWorkspace =
+    Boolean(workspace) &&
+    !workspace.readOnly &&
+    workspace.path !== '' &&
+    workspace.path !== settings.user?.path;
+  return isWritableWorkspace ? SettingScope.Workspace : SettingScope.User;
+}
 import { enableHook, disableHook } from '../../utils/hookSettings.js';
 import { renderHookActionFeedback } from '../../utils/hookUtils.js';
 import { HooksDialog } from '../components/HooksDialog.js';
@@ -130,7 +145,7 @@ async function disableAction(
   }
 
   const settings = context.services.settings;
-  const scope = settings.workspace ? SettingScope.Workspace : SettingScope.User;
+  const scope = getDefaultHookScope(settings);
 
   const result = disableHook(settings, hookName, scope);
 
@@ -248,7 +263,10 @@ async function enableAllAction(
     const scopes = [SettingScope.Workspace, SettingScope.User];
     for (const scope of scopes) {
       if (isLoadableSettingScope(scope)) {
-        settings.setValue(scope, 'hooksConfig.disabled', []);
+        const scopeSettings = settings.forScope(scope);
+        if (!scopeSettings.readOnly && scopeSettings.path) {
+          settings.setValue(scope, 'hooksConfig.disabled', []);
+        }
       }
     }
 
@@ -318,9 +336,7 @@ async function disableAllAction(
 
   try {
     const allHookNames = allHooks.map((hook) => getHookDisplayName(hook));
-    const scope = settings.workspace
-      ? SettingScope.Workspace
-      : SettingScope.User;
+    const scope = getDefaultHookScope(settings);
     settings.setValue(scope, 'hooksConfig.disabled', allHookNames);
 
     for (const hook of enabledHooks) {

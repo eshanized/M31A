@@ -845,6 +845,14 @@ describe('extensionsCommand', () => {
       );
     });
 
+    it('should default scope to User when omitted', async () => {
+      await enableAction!(mockContext, inactiveExt.name);
+      expect(mockEnableExtension).toHaveBeenCalledWith(
+        inactiveExt.name,
+        SettingScope.User,
+      );
+    });
+
     it('should support --all', async () => {
       mockGetExtensions.mockReturnValue([
         inactiveExt,
@@ -894,6 +902,14 @@ describe('extensionsCommand', () => {
       expect(mockDisableExtension).toHaveBeenCalledWith(
         activeExt.name,
         SettingScope.Workspace,
+      );
+    });
+
+    it('should default scope to User when omitted', async () => {
+      await disableAction!(mockContext, activeExt.name);
+      expect(mockDisableExtension).toHaveBeenCalledWith(
+        activeExt.name,
+        SettingScope.User,
       );
     });
 
