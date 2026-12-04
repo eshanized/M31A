@@ -211,9 +211,8 @@ describe('ListCheckpointsCommand', () => {
     const response = await listCommand.execute(context);
 
     expect(response.data).toContain('Available Checkpoints:');
-    // Note: The current implementation of ListCheckpointsCommand incorrectly accesses
-    // fileName, toolName, etc. which don't exist on CheckpointInfo, resulting in 'Unknown'.
-    expect(response.data).toContain('- **Unknown**: Unknown (Status: Unknown)');
+    expect(response.data).toContain('- **cp1** (Message ID: id1)');
+    expect(response.data).toContain('- **cp2** (Message ID: id2)');
   });
 
   it('handles empty checkpoint info list', async () => {

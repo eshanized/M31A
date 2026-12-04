@@ -44,7 +44,14 @@ export class RestoreCommand implements Command {
         : `${argsStr}.json`;
 
       const checkpointDir = config.storage.getProjectTempCheckpointsDir();
-      const filePath = path.join(checkpointDir, selectedFile);
+      const resolvedCheckpointDir = path.resolve(checkpointDir);
+      const filePath = path.resolve(checkpointDir, selectedFile);
+      if (!filePath.startsWith(resolvedCheckpointDir + path.sep)) {
+        return {
+          name: this.name,
+          data: `Invalid checkpoint path: ${selectedFile}`,
+        };
+      }
 
       let data: string;
       try {
@@ -82,16 +89,24 @@ export class RestoreCommand implements Command {
       }
 
       // Format the result nicely since Zed just dumps data
-      const formattedResult = restoreResult
-        .map((r) => {
-          if (r.type === 'message') {
-            return `[${r.messageType.toUpperCase()}] ${r.content}`;
-          } else if (r.type === 'load_history') {
-            return `Loaded history with ${r.clientHistory.length} messages.`;
+      const formattedResults: string[] = [];
+      for (const r of restoreResult) {
+        if (r.type === 'message') {
+          formattedResults.push(
+            `[${r.messageType.toUpperCase()}] ${r.content}`,
+          );
+        } else if (r.type === 'load_history') {
+          if (r.clientHistory) {
+            context.agentContext.m31aClient?.setHistory(r.clientHistory);
           }
-          return `Restored: ${JSON.stringify(r)}`;
-        })
-        .join('\n');
+          formattedResults.push(
+            `Loaded history with ${r.clientHistory.length} messages.`,
+          );
+        } else {
+          formattedResults.push(`Restored: ${JSON.stringify(r)}`);
+        }
+      }
+      const formattedResult = formattedResults.join('\n');
 
       return {
         name: this.name,
@@ -145,18 +160,9 @@ export class ListCheckpointsCommand implements Command {
       const checkpointInfoList = getCheckpointInfoList(checkpointFiles);
 
       const formatted = checkpointInfoList
-        .map((info) => {
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          const i = info as Record<string, any>;
-          const fileName = String(i['fileName'] || 'Unknown');
-          const toolName = String(i['toolName'] || 'Unknown');
-          const status = String(i['status'] || 'Unknown');
-          const timestamp = new Date(
-            Number(i['timestamp']) || 0,
-          ).toLocaleString();
-
-          return `- **${fileName}**: ${toolName} (Status: ${status}) [${timestamp}]`;
-        })
+        .map(
+          (info) => `- **${info.checkpoint}** (Message ID: ${info.messageId})`,
+        )
         .join('\n');
 
       return {

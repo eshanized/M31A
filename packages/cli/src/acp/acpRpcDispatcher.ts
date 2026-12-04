@@ -74,16 +74,25 @@ export class M31aAgent {
 
   async authenticate(req: acp.AuthenticateRequest): Promise<void> {
     const { methodId } = req;
-    const method = z.nativeEnum(AuthType).parse(methodId);
     // Check for api-key in _meta
     const meta = hasMeta(req) ? req._meta : undefined;
     const apiKey =
       typeof meta?.['api-key'] === 'string' ? meta['api-key'] : undefined;
 
+    let method: AuthType;
     // Refresh auth with the requested method
     // This will reuse existing credentials if they're valid,
     // or perform new authentication if needed
     try {
+      const parsedMethod = z.nativeEnum(AuthType).safeParse(methodId);
+      if (!parsedMethod.success) {
+        throw new acp.RequestError(
+          -32602,
+          `Invalid authentication method "${methodId}": ${parsedMethod.error.message}`,
+        );
+      }
+      method = parsedMethod.data;
+
       if (apiKey) {
         this.apiKey = apiKey;
       }
@@ -120,6 +129,9 @@ export class M31aAgent {
         headers,
       );
     } catch (e) {
+      if (e instanceof acp.RequestError) {
+        throw e;
+      }
       throw new acp.RequestError(-32000, getAcpErrorMessage(e));
     }
     this.settings.setValue(

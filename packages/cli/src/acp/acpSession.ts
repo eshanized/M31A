@@ -333,316 +333,340 @@ export class Session {
     const pendingSend = new AbortController();
     this.pendingPrompt = pendingSend;
 
-    await this.context.config.waitForMcpInit();
-
-    const promptId = Math.random().toString(16).slice(2);
-
-    const parts = await this.#resolvePrompt(params.prompt, pendingSend.signal);
-
-    // Command interception
-    let commandText = '';
-
-    for (const part of parts) {
-      if (typeof part === 'object' && part !== null) {
-        if (isTextPart(part)) {
-          // It is a text part
-          const text = part.text;
-          commandText += text;
-        } else {
-          // Non-text part (image, embedded resource)
-          // Stop looking for command
-          break;
-        }
-      }
-    }
-
-    commandText = commandText.trim();
-
-    if (
-      commandText &&
-      (commandText.startsWith('/') || commandText.startsWith('$'))
-    ) {
-      // If we found a command, pass it to handleCommand
-      // Note: handleCommand currently expects `commandText` to be the command string
-      // It uses `parts` argument but effectively ignores it in current implementation
-      const handled = await this.handleCommand(commandText, parts);
-      if (handled) {
-        return {
-          stopReason: 'end_turn',
-          usage: {
-            inputTokens: 0,
-            outputTokens: 0,
-            totalTokens: 0,
-          },
-          _meta: {
-            quota: {
-              token_count: { input_tokens: 0, output_tokens: 0 },
-              model_usage: [],
-            },
-          },
-        };
-      }
-    }
-
-    let totalInputTokens = 0;
-    let totalOutputTokens = 0;
-    let totalCachedTokens = 0;
-    let totalThoughtTokens = 0;
-    const modelUsageMap = new Map<string, { input: number; output: number }>();
-
-    const buildPromptResponse = (
-      stopReason: acp.StopReason,
-    ): acp.PromptResponse => ({
-      stopReason,
-      usage: {
-        inputTokens: totalInputTokens,
-        outputTokens: totalOutputTokens,
-        cachedReadTokens: totalCachedTokens || undefined,
-        thoughtTokens: totalThoughtTokens || undefined,
-        totalTokens: totalInputTokens + totalOutputTokens,
-      },
-      _meta: {
-        quota: {
-          token_count: {
-            input_tokens: totalInputTokens,
-            output_tokens: totalOutputTokens,
-          },
-          model_usage: Array.from(modelUsageMap.entries()).map(
-            ([modelName, counts]) => ({
-              model: modelName,
-              token_count: {
-                input_tokens: counts.input,
-                output_tokens: counts.output,
-              },
-            }),
-          ),
-        },
-      },
-    });
-
-    let currentParts: Part[] = parts;
-    let turnCount = 0;
-    const maxTurns = this.context.config.getMaxSessionTurns();
-    let isFirstChunkAfterRetry = false;
-
-    while (true) {
-      turnCount++;
-      if (maxTurns >= 0 && turnCount > maxTurns) {
-        return buildPromptResponse('max_turn_requests');
-      }
-
+    try {
+      await this.context.config.waitForMcpInit();
       if (pendingSend.signal.aborted) {
         return { stopReason: 'cancelled' };
       }
 
-      const toolCallRequests: ToolCallRequestInfo[] = [];
-      let stopReason: acp.StopReason = 'end_turn';
-      let turnModelId = this.context.config.getModel();
-      let turnInputTokens = 0;
-      let turnOutputTokens = 0;
-      let turnCachedTokens = 0;
-      let turnThoughtTokens = 0;
+      const promptId = Math.random().toString(16).slice(2);
 
-      try {
-        const responseStream = this.context.m31aClient.sendMessageStream(
-          currentParts,
-          pendingSend.signal,
-          promptId,
-        );
+      const parts = await this.#resolvePrompt(
+        params.prompt,
+        pendingSend.signal,
+      );
 
-        for await (const event of responseStream) {
-          if (pendingSend.signal.aborted) {
-            return { stopReason: 'cancelled' };
+      // Command interception
+      let commandText = '';
+
+      for (const part of parts) {
+        if (typeof part === 'object' && part !== null) {
+          if (isTextPart(part)) {
+            // It is a text part
+            const text = part.text;
+            commandText += text;
+          } else {
+            // Non-text part (image, embedded resource)
+            // Stop looking for command
+            break;
           }
+        }
+      }
 
-          switch (event.type) {
-            case M31aEventType.Content: {
-              const content: acp.ContentBlock = {
-                type: 'text',
-                text: event.value,
-              };
+      commandText = commandText.trim();
 
-              const update: acp.SessionUpdate = {
-                sessionUpdate: 'agent_message_chunk',
-                content,
-                ...(isFirstChunkAfterRetry
-                  ? { _meta: { retry: true, reset: true } }
-                  : {}),
-              };
-              isFirstChunkAfterRetry = false;
+      if (
+        commandText &&
+        (commandText.startsWith('/') || commandText.startsWith('$'))
+      ) {
+        // If we found a command, pass it to handleCommand
+        // Note: handleCommand currently expects `commandText` to be the command string
+        // It uses `parts` argument but effectively ignores it in current implementation
+        const handled = await this.handleCommand(commandText, parts);
+        if (handled) {
+          return {
+            stopReason: 'end_turn',
+            usage: {
+              inputTokens: 0,
+              outputTokens: 0,
+              totalTokens: 0,
+            },
+            _meta: {
+              quota: {
+                token_count: { input_tokens: 0, output_tokens: 0 },
+                model_usage: [],
+              },
+            },
+          };
+        }
+      }
 
-              await this.sendUpdate(update);
-              break;
-            }
+      let totalInputTokens = 0;
+      let totalOutputTokens = 0;
+      let totalCachedTokens = 0;
+      let totalThoughtTokens = 0;
+      const modelUsageMap = new Map<
+        string,
+        { input: number; output: number }
+      >();
 
-            case M31aEventType.Thought: {
-              const thoughtText = `**${event.value.subject}**\n${event.value.description}`;
-              await this.sendUpdate({
-                sessionUpdate: 'agent_thought_chunk',
-                content: { type: 'text', text: thoughtText },
-              });
-              break;
-            }
-
-            case M31aEventType.Retry: {
-              toolCallRequests.length = 0;
-              debugLogger.warn(
-                'Model stream interrupted mid-response; retrying prompt...',
-              );
-              await this.sendUpdate({
-                sessionUpdate: 'agent_thought_chunk',
-                content: {
-                  type: 'text',
-                  text: '_[Stream interrupted. Retrying response...]_',
+      const buildPromptResponse = (
+        stopReason: acp.StopReason,
+      ): acp.PromptResponse => ({
+        stopReason,
+        usage: {
+          inputTokens: totalInputTokens,
+          outputTokens: totalOutputTokens,
+          cachedReadTokens: totalCachedTokens || undefined,
+          thoughtTokens: totalThoughtTokens || undefined,
+          totalTokens: totalInputTokens + totalOutputTokens,
+        },
+        _meta: {
+          quota: {
+            token_count: {
+              input_tokens: totalInputTokens,
+              output_tokens: totalOutputTokens,
+            },
+            model_usage: Array.from(modelUsageMap.entries()).map(
+              ([modelName, counts]) => ({
+                model: modelName,
+                token_count: {
+                  input_tokens: counts.input,
+                  output_tokens: counts.output,
                 },
-                _meta: { retry: true },
-              });
-              isFirstChunkAfterRetry = true;
-              break;
-            }
+              }),
+            ),
+          },
+        },
+      });
 
-            case M31aEventType.ToolCallRequest:
-              toolCallRequests.push(event.value);
-              break;
+      let currentParts: Part[] = parts;
+      let turnCount = 0;
+      const maxTurns = this.context.config.getMaxSessionTurns();
+      let isFirstChunkAfterRetry = false;
 
-            case M31aEventType.Finished: {
-              const usage = event.value.usageMetadata;
-              if (usage) {
-                turnInputTokens = usage.promptTokenCount ?? turnInputTokens;
-                turnOutputTokens =
-                  usage.candidatesTokenCount ?? turnOutputTokens;
-                turnCachedTokens =
-                  usage.cachedContentTokenCount ?? turnCachedTokens;
-                turnThoughtTokens =
-                  usage.thoughtsTokenCount ?? turnThoughtTokens;
-
-                await this.sendUpdate({
-                  sessionUpdate: 'usage_update',
-                  used: turnInputTokens + turnOutputTokens,
-                  size: tokenLimit(
-                    turnModelId || this.context.config.getModel(),
-                  ),
-                });
-              }
-              break;
-            }
-
-            case M31aEventType.ModelInfo:
-              turnModelId = event.value;
-              break;
-
-            case M31aEventType.MaxSessionTurns:
-              stopReason = 'max_turn_requests';
-              break;
-
-            case M31aEventType.LoopDetected:
-              stopReason = 'max_turn_requests';
-              break;
-
-            case M31aEventType.ContextWindowWillOverflow:
-              stopReason = 'max_tokens';
-              break;
-
-            case M31aEventType.Error: {
-              const parseResult = StructuredErrorSchema.safeParse(
-                event.value.error,
-              );
-              const errData = parseResult.success ? parseResult.data : {};
-
-              throw new acp.RequestError(
-                errData.status ?? 500,
-                errData.message ?? 'Unknown stream execution error.',
-              );
-            }
-
-            default:
-              break;
-          }
-        }
-      } catch (error) {
-        if (getErrorStatus(error) === 429) {
-          throw new acp.RequestError(
-            429,
-            'Rate limit exceeded. Try again later.',
-          );
+      while (true) {
+        turnCount++;
+        if (maxTurns >= 0 && turnCount > maxTurns) {
+          return buildPromptResponse('max_turn_requests');
         }
 
-        if (
-          pendingSend.signal.aborted ||
-          (error instanceof Error && error.name === 'AbortError')
-        ) {
+        if (pendingSend.signal.aborted) {
           return { stopReason: 'cancelled' };
         }
 
-        if (error instanceof acp.RequestError) {
-          throw error;
+        const toolCallRequests: ToolCallRequestInfo[] = [];
+        let stopReason: acp.StopReason = 'end_turn';
+        let turnModelId = this.context.config.getModel();
+        let turnInputTokens = 0;
+        let turnOutputTokens = 0;
+        let turnCachedTokens = 0;
+        let turnThoughtTokens = 0;
+
+        try {
+          const responseStream = this.context.m31aClient.sendMessageStream(
+            currentParts,
+            pendingSend.signal,
+            promptId,
+          );
+
+          for await (const event of responseStream) {
+            if (pendingSend.signal.aborted) {
+              return { stopReason: 'cancelled' };
+            }
+
+            switch (event.type) {
+              case M31aEventType.Content: {
+                const content: acp.ContentBlock = {
+                  type: 'text',
+                  text: event.value,
+                };
+
+                const update: acp.SessionUpdate = {
+                  sessionUpdate: 'agent_message_chunk',
+                  content,
+                  ...(isFirstChunkAfterRetry
+                    ? { _meta: { retry: true, reset: true } }
+                    : {}),
+                };
+                isFirstChunkAfterRetry = false;
+
+                await this.sendUpdate(update);
+                break;
+              }
+
+              case M31aEventType.Thought: {
+                const thoughtText = `**${event.value.subject}**\n${event.value.description}`;
+                await this.sendUpdate({
+                  sessionUpdate: 'agent_thought_chunk',
+                  content: { type: 'text', text: thoughtText },
+                });
+                break;
+              }
+
+              case M31aEventType.Retry: {
+                toolCallRequests.length = 0;
+                debugLogger.warn(
+                  'Model stream interrupted mid-response; retrying prompt...',
+                );
+                await this.sendUpdate({
+                  sessionUpdate: 'agent_thought_chunk',
+                  content: {
+                    type: 'text',
+                    text: '_[Stream interrupted. Retrying response...]_',
+                  },
+                  _meta: { retry: true },
+                });
+                isFirstChunkAfterRetry = true;
+                break;
+              }
+
+              case M31aEventType.ToolCallRequest:
+                toolCallRequests.push(event.value);
+                break;
+
+              case M31aEventType.Finished: {
+                const usage = event.value.usageMetadata;
+                if (usage) {
+                  turnInputTokens = usage.promptTokenCount ?? turnInputTokens;
+                  turnOutputTokens =
+                    usage.candidatesTokenCount ?? turnOutputTokens;
+                  turnCachedTokens =
+                    usage.cachedContentTokenCount ?? turnCachedTokens;
+                  turnThoughtTokens =
+                    usage.thoughtsTokenCount ?? turnThoughtTokens;
+
+                  await this.sendUpdate({
+                    sessionUpdate: 'usage_update',
+                    used: turnInputTokens + turnOutputTokens,
+                    size: tokenLimit(
+                      turnModelId || this.context.config.getModel(),
+                    ),
+                  });
+                }
+                break;
+              }
+
+              case M31aEventType.ModelInfo:
+                turnModelId = event.value;
+                break;
+
+              case M31aEventType.MaxSessionTurns:
+                stopReason = 'max_turn_requests';
+                break;
+
+              case M31aEventType.LoopDetected:
+                stopReason = 'max_turn_requests';
+                break;
+
+              case M31aEventType.ContextWindowWillOverflow:
+                stopReason = 'max_tokens';
+                break;
+
+              case M31aEventType.InvalidStream:
+              case M31aEventType.AgentExecutionStopped:
+                toolCallRequests.length = 0;
+                stopReason = 'end_turn';
+                break;
+
+              case M31aEventType.Error: {
+                const parseResult = StructuredErrorSchema.safeParse(
+                  event.value.error,
+                );
+                const errData = parseResult.success ? parseResult.data : {};
+
+                throw new acp.RequestError(
+                  errData.status ?? 500,
+                  errData.message ?? 'Unknown stream execution error.',
+                );
+              }
+
+              default:
+                break;
+            }
+          }
+        } catch (error) {
+          if (getErrorStatus(error) === 429) {
+            throw new acp.RequestError(
+              429,
+              'Rate limit exceeded. Try again later.',
+            );
+          }
+
+          if (
+            pendingSend.signal.aborted ||
+            (error instanceof Error && error.name === 'AbortError')
+          ) {
+            return { stopReason: 'cancelled' };
+          }
+
+          if (error instanceof acp.RequestError) {
+            throw error;
+          }
+
+          if (
+            error instanceof InvalidStreamError ||
+            (error &&
+              typeof error === 'object' &&
+              'type' in error &&
+              (error.type === 'NO_RESPONSE_TEXT' ||
+                error.type === 'NO_FINISH_REASON' ||
+                error.type === 'MALFORMED_FUNCTION_CALL' ||
+                error.type === 'UNEXPECTED_TOOL_CALL' ||
+                error.type === 'MAX_TOKENS_EXCEEDED' ||
+                error.type === 'SAFETY_BLOCKED' ||
+                error.type === 'RECITATION_BLOCKED' ||
+                error.type === 'OTHER_BLOCKED' ||
+                error.type === 'THINKING_ONLY_RESPONSE'))
+          ) {
+            // The stream ended with an empty response or malformed tool call.
+            // Treat this as a graceful end to the model's turn rather than a crash.
+            return buildPromptResponse('end_turn');
+          }
+
+          throw new acp.RequestError(
+            getErrorStatus(error) || 500,
+            getAcpErrorMessage(error),
+          );
         }
 
-        if (
-          error instanceof InvalidStreamError ||
-          (error &&
-            typeof error === 'object' &&
-            'type' in error &&
-            (error.type === 'NO_RESPONSE_TEXT' ||
-              error.type === 'NO_FINISH_REASON' ||
-              error.type === 'MALFORMED_FUNCTION_CALL' ||
-              error.type === 'UNEXPECTED_TOOL_CALL' ||
-              error.type === 'MAX_TOKENS_EXCEEDED' ||
-              error.type === 'SAFETY_BLOCKED' ||
-              error.type === 'RECITATION_BLOCKED' ||
-              error.type === 'OTHER_BLOCKED' ||
-              error.type === 'THINKING_ONLY_RESPONSE'))
-        ) {
-          // The stream ended with an empty response or malformed tool call.
-          // Treat this as a graceful end to the model's turn rather than a crash.
-          return buildPromptResponse('end_turn');
+        totalInputTokens += turnInputTokens;
+        totalOutputTokens += turnOutputTokens;
+        totalCachedTokens += turnCachedTokens;
+        totalThoughtTokens += turnThoughtTokens;
+
+        if (turnInputTokens > 0 || turnOutputTokens > 0) {
+          const existing = modelUsageMap.get(turnModelId) ?? {
+            input: 0,
+            output: 0,
+          };
+          existing.input += turnInputTokens;
+          existing.output += turnOutputTokens;
+          modelUsageMap.set(turnModelId, existing);
         }
 
-        throw new acp.RequestError(
-          getErrorStatus(error) || 500,
-          getAcpErrorMessage(error),
-        );
+        if (stopReason !== 'end_turn') {
+          return buildPromptResponse(stopReason);
+        }
+
+        if (toolCallRequests.length === 0) {
+          break;
+        }
+
+        const toolResponseParts: Part[] = [];
+        for (const tReq of toolCallRequests) {
+          if (pendingSend.signal.aborted) {
+            return buildPromptResponse('cancelled');
+          }
+          const fc: FunctionCall = {
+            id: tReq.callId,
+            name: tReq.name,
+            args: tReq.args,
+          };
+
+          const response = await this.runTool(pendingSend.signal, promptId, fc);
+          toolResponseParts.push(...response);
+        }
+
+        currentParts = toolResponseParts;
       }
 
-      totalInputTokens += turnInputTokens;
-      totalOutputTokens += turnOutputTokens;
-      totalCachedTokens += turnCachedTokens;
-      totalThoughtTokens += turnThoughtTokens;
-
-      if (turnInputTokens > 0 || turnOutputTokens > 0) {
-        const existing = modelUsageMap.get(turnModelId) ?? {
-          input: 0,
-          output: 0,
-        };
-        existing.input += turnInputTokens;
-        existing.output += turnOutputTokens;
-        modelUsageMap.set(turnModelId, existing);
+      return buildPromptResponse('end_turn');
+    } finally {
+      if (this.pendingPrompt === pendingSend) {
+        this.pendingPrompt = null;
       }
-
-      if (stopReason !== 'end_turn') {
-        return buildPromptResponse(stopReason);
-      }
-
-      if (toolCallRequests.length === 0) {
-        break;
-      }
-
-      const toolResponseParts: Part[] = [];
-      for (const tReq of toolCallRequests) {
-        const fc: FunctionCall = {
-          id: tReq.callId,
-          name: tReq.name,
-          args: tReq.args,
-        };
-
-        const response = await this.runTool(pendingSend.signal, promptId, fc);
-        toolResponseParts.push(...response);
-      }
-
-      currentParts = toolResponseParts;
     }
-
-    return buildPromptResponse('end_turn');
   }
 
   private async handleCommand(

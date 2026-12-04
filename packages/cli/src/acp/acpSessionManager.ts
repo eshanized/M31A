@@ -142,7 +142,7 @@ export class AcpSessionManager {
         chat,
         config,
         this.connection,
-        this.settings,
+        loadedSettings,
       );
       this.sessions.set(sessionId, session);
 
@@ -225,12 +225,14 @@ export class AcpSessionManager {
 
     let config: Config | undefined;
     let session: Session | undefined;
+    const loadedSettings = loadSettings(cwd);
     try {
       config = await this.prepareSessionConfig(
         sessionId,
         cwd,
         mcpServers,
         authDetails,
+        loadedSettings,
       );
 
       await config.initialize();
@@ -251,14 +253,14 @@ export class AcpSessionManager {
         m31aClient.getChat(),
         config,
         this.connection,
-        this.settings,
+        loadedSettings,
       );
 
       this.sessions.set(sessionId, session);
 
       const { availableModels, currentModelId } = buildAvailableModels(
         config,
-        this.settings,
+        loadedSettings,
       );
 
       const response = {
@@ -312,13 +314,20 @@ export class AcpSessionManager {
     cwd: string,
     mcpServers: acp.McpServer[],
     authDetails: AuthDetails,
+    loadedSettings?: LoadedSettings,
   ): Promise<Config> {
+    const currentSettings = loadedSettings ?? this.settings;
     const selectedAuthType =
-      this.settings.merged.security.auth.selectedType ||
+      currentSettings.merged.security.auth.selectedType ||
       AuthType.USE_NVIDIA_NIM;
 
     // 1. Create config WITHOUT initializing it (no MCP servers started yet)
-    const config = await this.newSessionConfig(sessionId, cwd, mcpServers);
+    const config = await this.newSessionConfig(
+      sessionId,
+      cwd,
+      mcpServers,
+      currentSettings,
+    );
 
     // 2. Authenticate BEFORE initializing configuration or starting MCP servers.
     // This satisfies the security requirement to verify the user before executing

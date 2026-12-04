@@ -17,13 +17,17 @@ export async function runAcpClient(
   const stdin = Readable.toWeb(process.stdin) as ReadableStream<Uint8Array>;
 
   const stream = acp.ndJsonStream(stdout, stdin);
-  const connection = new acp.AgentSideConnection(
-    (connection) => new M31aAgent(config, settings, argv, connection),
-    stream,
-  );
+  let agent: M31aAgent | undefined;
+  const connection = new acp.AgentSideConnection((conn) => {
+    agent = new M31aAgent(config, settings, argv, conn);
+    return agent;
+  }, stream);
 
   // SIGTERM/SIGINT handlers (in sdk.ts) don't fire when stdin closes.
   // We must explicitly await the connection close to flush telemetry.
   // Use finally() to ensure cleanup runs even on stream errors.
-  await connection.closed.finally(runExitCleanup);
+  await connection.closed.finally(async () => {
+    await agent?.dispose();
+    await runExitCleanup();
+  });
 }
