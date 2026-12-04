@@ -166,6 +166,8 @@ async function parseSessionFileForIndex(
   sessionId: string;
   summary: string;
   content: string;
+  userContent: string;
+  assistantContent: string;
   updatedAt?: string;
 } | null> {
   if (fileName.endsWith('.jsonl')) {
