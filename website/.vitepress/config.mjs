@@ -296,7 +296,7 @@ export default defineConfig({
         lastUpdatedText: 'শেষ আপডেট',
         footer: {
           message: 'VitePress দিয়ে তৈরি। NVIDIA NIM দ্বারা চালিত।',
-          copyright: 'কপিরাইট © ২০২৬ এশান রায় · MIT লাইসেন্স',
+          copyright: 'কপিরাইট © ২০২৬ ঈশান রায় · MIT লাইসেন্স',
           links: [
             {text: 'npm', link: 'https://www.npmjs.com/package/m31a'},
             {text: 'সমস্যা', link: `${repo}/issues`},

@@ -5,7 +5,7 @@ description: M31A ব্যবহায়, কনফিগারেশন, এব�
 
 ## কি M31A ফ্রি ও ওপেন সোর্স?
 
-হ্যাঁ। M31A MIT লাইসেন্সড, কপিরাইট ২০২৬ এশান রায়। সোর্স কোড [github.com/eshanized/M31A](https://github.com/eshanized/M31A)-এ।
+হ্যাঁ। M31A MIT লাইসেন্সড, কপিরাইট ২০২৬ ঈশান রায়। সোর্স কোড [github.com/eshanized/M31A](https://github.com/eshanized/M31A)-এ।
 
 ## M31A কোন মডেল ব্যবহার করে?
 
