@@ -317,6 +317,11 @@ describe('SessionSearchIndex (node:sqlite FTS5)', () => {
         expect(userHit?.snippet).toContain('[userneedle]');
         expect(assistantHit?.role).toBe('assistant');
         expect(assistantHit?.snippet).toContain('[assistantneedle]');
+
+        const mixedHit = index.search('userneedle assistantneedle', {
+          projectRoot: '/repo/migrate',
+        })[0];
+        expect(mixedHit?.role).toBe('mixed');
       } finally {
         index.close();
       }
