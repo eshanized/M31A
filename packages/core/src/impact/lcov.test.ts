@@ -9,6 +9,7 @@ import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import {
+  getLcovReadErrorCode,
   parseLcov,
   readWorkspaceLcovReports,
   summarizeLcovCoverage,
@@ -83,6 +84,24 @@ describe('parseLcov', () => {
     );
   });
 
+  it('flushes a pending source record when a new SF record begins', () => {
+    const parsed = parseLcov(
+      [
+        'SF:src/first.ts',
+        'DA:1,1',
+        'SF:src/second.ts',
+        'DA:2,2',
+        'end_of_record',
+      ].join('\\n'),
+    );
+
+    expect(parsed.files).toEqual([
+      { sourceFile: 'src/first.ts', lineHits: { 1: 1 } },
+      { sourceFile: 'src/second.ts', lineHits: { 2: 2 } },
+    ]);
+    expect(parsed.diagnostics).toEqual([]);
+  });
+
   it('flushes a final record at EOF and ignores unknown metadata and blank lines', () => {
     const parsed = parseLcov('\nTN:name\nSF:src/final.ts\nFN:1,fn\nDA:5,1\n');
     expect(parsed.files).toEqual([
@@ -93,6 +112,17 @@ describe('parseLcov', () => {
 
   it('handles an empty report', () => {
     expect(parseLcov(' \n\n')).toEqual({ files: [], diagnostics: [] });
+  });
+});
+
+describe('getLcovReadErrorCode', () => {
+  it('extracts error codes and handles non-error values safely', () => {
+    expect(getLcovReadErrorCode({ code: 'EACCES' })).toBe('EACCES');
+    expect(getLcovReadErrorCode({ code: 7 })).toBe('7');
+    expect(getLcovReadErrorCode({ message: 'no code' })).toBe('');
+    expect(getLcovReadErrorCode('plain failure')).toBe('');
+    expect(getLcovReadErrorCode(null)).toBe('');
+    expect(getLcovReadErrorCode(undefined)).toBe('');
   });
 });
 
@@ -184,6 +214,12 @@ describe('summarizeLcovCoverage', () => {
           startLine: 1,
           endLine: 3,
         },
+        {
+          qualifiedName: 'math.subtract',
+          filePath: mathFile,
+          startLine: 3,
+          endLine: 3,
+        },
       ],
     );
 
@@ -212,6 +248,14 @@ describe('summarizeLcovCoverage', () => {
         coveredLines: 1,
         missedLines: [2],
         coveragePercent: 50,
+      },
+      {
+        filePath: mathFile,
+        qualifiedName: 'math.subtract',
+        executableLines: 1,
+        coveredLines: 1,
+        missedLines: [],
+        coveragePercent: 100,
       },
     ]);
     expect(summary.totals).toEqual({

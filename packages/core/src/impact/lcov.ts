@@ -181,10 +181,7 @@ export async function readWorkspaceLcovReports(
       try {
         content = await fs.readFile(reportPath, 'utf8');
       } catch (error) {
-        const code =
-          typeof error === 'object' && error !== null && 'code' in error
-            ? String(error.code)
-            : '';
+        const code = getLcovReadErrorCode(error);
         if (code !== 'ENOENT') {
           diagnostics.push(
             'Could not read LCOV report ' +
