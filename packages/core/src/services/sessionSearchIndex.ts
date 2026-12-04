@@ -11,6 +11,9 @@ export interface SessionIndexDocument {
   projectRoot: string;
   summary: string;
   content: string;
+  /** Author-specific text keeps FTS attribution accurate. */
+  userContent?: string;
+  assistantContent?: string;
   updatedAt: string;
   filePath?: string;
   mtimeMs?: number;
@@ -21,6 +24,7 @@ export interface SessionSearchHit {
   projectRoot: string;
   summary: string;
   snippet: string;
+  role: 'user' | 'assistant' | 'summary';
   updatedAt: string;
   score: number;
 }
@@ -63,11 +67,16 @@ const TableInfoRowSchema = z.object({
   name: z.string(),
 });
 
+const FtsTableInfoRowSchema = z.object({
+  name: z.string(),
+});
+
 const SearchRowSchema = z.object({
   session_id: z.string(),
   project_root: z.string(),
   summary: z.string(),
   snippet: z.string(),
+  role: z.enum(['user', 'assistant', 'summary']),
   updated_at: z.string(),
   score: z.number(),
 });
@@ -162,9 +171,15 @@ async function parseSessionFileForIndex(
   if (fileName.endsWith('.jsonl')) {
     const loaded = await loadConversationRecord(fullPath);
     if (loaded) {
-      const messageTexts = loaded.messages
-        .map((m) => extractTextFromMessageContent(m.content))
+      const userTexts = loaded.messages
+        .filter((message) => message.type === 'user')
+        .map((message) => extractTextFromMessageContent(message.content))
         .filter((text) => text.trim().length > 0);
+      const assistantTexts = loaded.messages
+        .filter((message) => message.type !== 'user')
+        .map((message) => extractTextFromMessageContent(message.content))
+        .filter((text) => text.trim().length > 0);
+      const messageTexts = [...userTexts, ...assistantTexts];
       const sessionId = loaded.sessionId || fallbackId;
       const summary =
         loaded.summary?.trim() || messageTexts[0]?.slice(0, 120) || sessionId;
@@ -172,6 +187,8 @@ async function parseSessionFileForIndex(
         sessionId,
         summary,
         content: messageTexts.join('\n'),
+        userContent: userTexts.join('\n'),
+        assistantContent: assistantTexts.join('\n'),
         updatedAt: loaded.lastUpdated ?? loaded.startTime,
       };
     }
@@ -181,7 +198,8 @@ async function parseSessionFileForIndex(
     let sessionId = fallbackId;
     let summary: string | undefined;
     let updatedAt: string | undefined;
-    const messageTexts: string[] = [];
+    const userTexts: string[] = [];
+    const assistantTexts: string[] = [];
     for (const line of raw.split('\n')) {
       const trimmed = line.trim();
       if (!trimmed) continue;
@@ -218,10 +236,15 @@ async function parseSessionFileForIndex(
       ) {
         const text = extractTextFromMessageContent(parsedLine['content']);
         if (text.trim().length > 0) {
-          messageTexts.push(text);
+          if (getStringProp(parsedLine, 'type') === 'user') {
+            userTexts.push(text);
+          } else {
+            assistantTexts.push(text);
+          }
         }
       }
     }
+    const messageTexts = [...userTexts, ...assistantTexts];
     if (messageTexts.length === 0 && !summary) {
       return null;
     }
@@ -229,6 +252,8 @@ async function parseSessionFileForIndex(
       sessionId,
       summary: summary?.trim() || messageTexts[0]?.slice(0, 120) || sessionId,
       content: messageTexts.join('\n'),
+      userContent: userTexts.join('\n'),
+      assistantContent: assistantTexts.join('\n'),
       updatedAt,
     };
   }
@@ -241,15 +266,23 @@ async function parseSessionFileForIndex(
   }
   const record = parsed.data;
   const sessionId = record.sessionId ?? fallbackId;
-  const messageTexts = (record.messages ?? [])
-    .map((m) => extractTextFromMessageContent(m.content))
+  const userTexts = (record.messages ?? [])
+    .filter((message) => message.type === 'user')
+    .map((message) => extractTextFromMessageContent(message.content))
     .filter((text) => text.trim().length > 0);
+  const assistantTexts = (record.messages ?? [])
+    .filter((message) => message.type !== 'user')
+    .map((message) => extractTextFromMessageContent(message.content))
+    .filter((text) => text.trim().length > 0);
+  const messageTexts = [...userTexts, ...assistantTexts];
   const summary =
     record.summary?.trim() || messageTexts[0]?.slice(0, 120) || sessionId;
   return {
     sessionId,
     summary,
     content: messageTexts.join('\n'),
+    userContent: userTexts.join('\n'),
+    assistantContent: assistantTexts.join('\n'),
     updatedAt: record.lastUpdated ?? record.startTime,
   };
 }
@@ -291,7 +324,8 @@ export class SessionSearchIndex {
         session_id UNINDEXED,
         project_root,
         summary,
-        content,
+        user_content,
+        assistant_content,
         tokenize='porter unicode61'
       );
     `);
@@ -330,6 +364,33 @@ export class SessionSearchIndex {
           session_id, project_root, summary, updated_at, file_path, mtime_ms
         FROM sessions_meta_legacy;
         DROP TABLE sessions_meta_legacy;
+        COMMIT;
+      `);
+    }
+
+    // Upgrade the old combined-content FTS table. It is a rebuildable
+    // projection, so invalidate cached mtimes and repopulate from session files.
+    const ftsTableInfo = this.db.prepare('PRAGMA table_info(sessions_fts)').all();
+    const ftsColumnNames = ftsTableInfo.flatMap((row) => {
+      const parsed = FtsTableInfoRowSchema.safeParse(row);
+      return parsed.success ? [parsed.data.name] : [];
+    });
+    if (
+      !ftsColumnNames.includes('user_content') ||
+      !ftsColumnNames.includes('assistant_content')
+    ) {
+      this.db.exec(`
+        BEGIN IMMEDIATE;
+        DROP TABLE sessions_fts;
+        CREATE VIRTUAL TABLE sessions_fts USING fts5(
+          session_id UNINDEXED,
+          project_root,
+          summary,
+          user_content,
+          assistant_content,
+          tokenize='porter unicode61'
+        );
+        UPDATE sessions_meta SET mtime_ms = 0;
         COMMIT;
       `);
     }
@@ -410,10 +471,17 @@ export class SessionSearchIndex {
         );
       this.db
         .prepare(
-          `INSERT INTO sessions_fts (session_id, project_root, summary, content)
-           VALUES (?, ?, ?, ?)`,
+          `INSERT INTO sessions_fts (
+             session_id, project_root, summary, user_content, assistant_content
+           ) VALUES (?, ?, ?, ?, ?)`,
         )
-        .run(doc.sessionId, doc.projectRoot, doc.summary, doc.content);
+        .run(
+          doc.sessionId,
+          doc.projectRoot,
+          doc.summary,
+          doc.userContent ?? '',
+          doc.assistantContent ?? doc.content,
+        );
       this.db.exec('COMMIT');
     } catch (error) {
       this.db.exec('ROLLBACK');
@@ -587,26 +655,33 @@ export class SessionSearchIndex {
     }
     const limit = Math.max(1, Math.min(50, options?.limit ?? 15));
     const hasProjectFilter = Boolean(options?.projectRoot?.trim());
+    const userMatch = `instr(highlight(sessions_fts, 3, '[', ']'), '[') > 0`;
+    const assistantMatch = `instr(highlight(sessions_fts, 4, '[', ']'), '[') > 0`;
+    const selectFields = `
+      f.session_id AS session_id,
+      m.project_root AS project_root,
+      m.summary AS summary,
+      CASE
+        WHEN ${userMatch} THEN snippet(sessions_fts, 3, '[', ']', '...', 18)
+        WHEN ${assistantMatch} THEN snippet(sessions_fts, 4, '[', ']', '...', 18)
+        ELSE snippet(sessions_fts, 2, '[', ']', '...', 18)
+      END AS snippet,
+      CASE
+        WHEN ${userMatch} THEN 'user'
+        WHEN ${assistantMatch} THEN 'assistant'
+        ELSE 'summary'
+      END AS role,
+      m.updated_at AS updated_at,
+      bm25(sessions_fts) AS score
+    `;
     const sql = hasProjectFilter
-      ? `SELECT
-           f.session_id AS session_id,
-           m.project_root AS project_root,
-           m.summary AS summary,
-           snippet(sessions_fts, 3, '[', ']', '...', 18) AS snippet,
-           m.updated_at AS updated_at,
-           bm25(sessions_fts) AS score
+      ? `SELECT ${selectFields}
          FROM sessions_fts f
          JOIN sessions_meta m ON m.session_id = f.session_id AND m.project_root = f.project_root
          WHERE sessions_fts MATCH ? AND m.project_root = ?
          ORDER BY bm25(sessions_fts) ASC
          LIMIT ?`
-      : `SELECT
-           f.session_id AS session_id,
-           m.project_root AS project_root,
-           m.summary AS summary,
-           snippet(sessions_fts, 3, '[', ']', '...', 18) AS snippet,
-           m.updated_at AS updated_at,
-           bm25(sessions_fts) AS score
+      : `SELECT ${selectFields}
          FROM sessions_fts f
          JOIN sessions_meta m ON m.session_id = f.session_id AND m.project_root = f.project_root
          WHERE sessions_fts MATCH ?
@@ -628,6 +703,7 @@ export class SessionSearchIndex {
           projectRoot: parsed.data.project_root,
           summary: parsed.data.summary,
           snippet: parsed.data.snippet,
+          role: parsed.data.role,
           updatedAt: parsed.data.updated_at,
           score: parsed.data.score,
         });
