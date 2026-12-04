@@ -205,6 +205,60 @@ describe('sessionOperations', () => {
       await expect(fs.stat(branchFile)).resolves.toBeTruthy();
     });
 
+    it('protects root sessions referenced by legacy pretty-printed JSON branches', async () => {
+      const rootSessionId = '12345678-1234-4234-8234-123456789abc';
+      const branchSessionId = '87654321-1234-4234-8234-123456789abc';
+      const rootFile = path.join(
+        chatsDir,
+        'session-20261204-1200-12345678.jsonl',
+      );
+      const branchFile = path.join(
+        chatsDir,
+        'session-20261204-1201-87654321.json',
+      );
+      await fs.mkdir(chatsDir, { recursive: true });
+      await fs.writeFile(
+        rootFile,
+        JSON.stringify({
+          sessionId: rootSessionId,
+          projectHash: 'project-hash',
+        }) + '\n',
+        'utf8',
+      );
+      await fs.writeFile(
+        branchFile,
+        JSON.stringify(
+          {
+            sessionId: branchSessionId,
+            projectHash: 'project-hash',
+            history: {
+              branch: {
+                version: 2,
+                conversationId: rootSessionId,
+                branchId: branchSessionId,
+                name: 'Legacy alternative',
+                parentBranchId: rootSessionId,
+                forkedFromMessageId: 'legacy-message',
+              },
+            },
+          },
+          null,
+          2,
+        ),
+        'utf8',
+      );
+
+      const config = {
+        storage: { getProjectTempDir: () => tempDir },
+      } as unknown as import('../config/config.js').Config;
+
+      await expect(deleteStoredSession(config, rootSessionId)).rejects.toThrow(
+        'Delete dependent branches first',
+      );
+      await expect(fs.stat(rootFile)).resolves.toBeTruthy();
+      await expect(fs.stat(branchFile)).resolves.toBeTruthy();
+    });
+
     it('allows deleting a leaf branch with no dependents', async () => {
       const branchSessionId = '87654321-1234-4234-8234-123456789abc';
       const branchFile = path.join(
