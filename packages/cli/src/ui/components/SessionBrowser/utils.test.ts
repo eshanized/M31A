@@ -87,7 +87,7 @@ describe('reconcileSessionSelectionAfterUpdate', () => {
       makeSession('selected', '2026-12-03T12:00:00.000Z'),
       makeSession('oldest', '2026-12-02T12:00:00.000Z'),
     ];
-    sessions[1] = { ...sessions[1]!, history: { pinned: true } };
+    sessions[1] = { ...sessions[1], history: { pinned: true } };
 
     expect(
       reconcileSessionSelectionAfterUpdate({
