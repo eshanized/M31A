@@ -158,7 +158,9 @@ describe('proactivePermissions', () => {
       );
     });
 
-    it('should request read-only configuration for common external coding CLIs', async () => {
+    it(
+      'should request read-only configuration for common external coding CLIs',
+      async () => {
       vi.mocked(fs.promises.access).mockResolvedValue(undefined);
 
       const gh = await getProactiveToolSuggestions('gh');
@@ -242,7 +244,10 @@ describe('proactivePermissions', () => {
       const gh = await getProactiveToolSuggestions('gh', environment);
       expect(gh?.fileSystem?.read).toContain('/data/github-cli');
 
-      const opencode = await getProactiveToolSuggestions('opencode', environment);
+      const opencode = await getProactiveToolSuggestions(
+        'opencode',
+        environment,
+      );
       expect(opencode?.fileSystem?.read).toContain(
         '/data/xdg-config/opencode',
       );
