@@ -39,6 +39,12 @@ describe('proactivePermissions', () => {
       expect(isNetworkReliantCommand('ssh')).toBe(true);
       expect(isNetworkReliantCommand('git')).toBe(true);
       expect(isNetworkReliantCommand('curl')).toBe(true);
+      expect(isNetworkReliantCommand('gh')).toBe(true);
+      expect(isNetworkReliantCommand('claude')).toBe(true);
+      expect(isNetworkReliantCommand('codex')).toBe(true);
+      expect(isNetworkReliantCommand('gemini')).toBe(true);
+      expect(isNetworkReliantCommand('opencode')).toBe(true);
+      expect(isNetworkReliantCommand('aider')).toBe(true);
     });
 
     it('should return true for network-heavy node subcommands', () => {
@@ -140,6 +146,49 @@ describe('proactivePermissions', () => {
       );
       expect(permissions?.fileSystem?.read).toContain(
         path.join(homeDir, '.gitconfig'),
+      );
+      expect(permissions?.fileSystem?.read).toContain(
+        path.join(homeDir, '.git-credentials'),
+      );
+      expect(permissions?.fileSystem?.read).toContain(
+        path.join(homeDir, '.config', 'gh'),
+      );
+      expect(permissions?.fileSystem?.write).not.toContain(
+        path.join(homeDir, '.git-credentials'),
+      );
+    });
+
+    it('should request read-only configuration for common external coding CLIs', async () => {
+      vi.mocked(fs.promises.access).mockResolvedValue(undefined);
+
+      const gh = await getProactiveToolSuggestions('gh');
+      expect(gh?.fileSystem?.read).toContain(
+        path.join(homeDir, '.config', 'gh'),
+      );
+      expect(gh?.fileSystem?.write).not.toContain(
+        path.join(homeDir, '.config', 'gh'),
+      );
+
+      const claude = await getProactiveToolSuggestions('claude');
+      expect(claude?.fileSystem?.read).toContain(path.join(homeDir, '.claude'));
+
+      const codex = await getProactiveToolSuggestions('codex');
+      expect(codex?.fileSystem?.read).toContain(path.join(homeDir, '.codex'));
+
+      const gemini = await getProactiveToolSuggestions('gemini');
+      expect(gemini?.fileSystem?.read).toContain(path.join(homeDir, '.gemini'));
+
+      const opencode = await getProactiveToolSuggestions('opencode');
+      expect(opencode?.fileSystem?.read).toContain(
+        path.join(homeDir, '.config', 'opencode'),
+      );
+      expect(opencode?.fileSystem?.read).toContain(
+        path.join(homeDir, '.local', 'share', 'opencode'),
+      );
+
+      const aider = await getProactiveToolSuggestions('aider');
+      expect(aider?.fileSystem?.read).toContain(
+        path.join(homeDir, '.aider.conf.yml'),
       );
     });
 
