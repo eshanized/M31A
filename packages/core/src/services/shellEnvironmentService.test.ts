@@ -4,6 +4,7 @@ import type { ChildProcess, SpawnOptions } from 'node:child_process';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createShellEnvironmentResolver,
+  mergeShellExecutionEnvironment,
   mergePathEntries,
   parseLoginShellPath,
   type LoginShellSpawn,
@@ -42,6 +43,34 @@ function createResolver(
 
 afterEach(() => {
   vi.useRealTimers();
+});
+
+describe('mergeShellExecutionEnvironment', () => {
+  it('merges explicit overrides over the inherited host environment', () => {
+    const inherited = {
+      PATH: '/usr/bin',
+      SHELL: '/bin/zsh',
+      SSH_AUTH_SOCK: '/run/user/1000/ssh-agent.sock',
+    };
+    expect(
+      mergeShellExecutionEnvironment(inherited, {
+        PATH: '/custom/bin',
+        GH_TOKEN: 'explicit-token',
+      }),
+    ).toEqual({
+      PATH: '/custom/bin',
+      SHELL: '/bin/zsh',
+      SSH_AUTH_SOCK: '/run/user/1000/ssh-agent.sock',
+      GH_TOKEN: 'explicit-token',
+    });
+  });
+
+  it('returns a fresh environment when no overrides are provided', () => {
+    const inherited = { PATH: '/usr/bin' };
+    const result = mergeShellExecutionEnvironment(inherited);
+    expect(result).toEqual(inherited);
+    expect(result).not.toBe(inherited);
+  });
 });
 
 describe('mergePathEntries', () => {
