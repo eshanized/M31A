@@ -266,8 +266,8 @@ describe('createShellEnvironmentResolver', () => {
       await expect(promise).resolves.toMatchObject({
         PATH: '/usr/local/bin:/usr/bin',
       });
-      },
-    );
+    },
+  );
 
   it('defaults to zsh on macOS when SHELL is empty', async () => {
     const child = createChild();
@@ -351,8 +351,8 @@ describe('createShellEnvironmentResolver', () => {
       expect(result).not.toHaveProperty('PATH');
       await expect(resolver(env)).resolves.not.toHaveProperty('PATH');
       expect(spawn).toHaveBeenCalledOnce();
-      },
-    );
+    },
+  );
 
   it('falls back when stdout is unavailable', async () => {
     const child = createChild(false);
@@ -486,8 +486,8 @@ describe('createShellEnvironmentResolver', () => {
       const copiedEnvironment = await resolver({ ...env });
       expect(copiedEnvironment['GH_TOKEN']).toBe('fresh-token');
       expect(spawn).toHaveBeenCalledTimes(2);
-      },
-    );
+    },
+  );
 
   it('refreshes cache when PATH changes', async () => {
     const children = [createChild(), createChild()];
