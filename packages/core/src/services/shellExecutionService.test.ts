@@ -415,7 +415,11 @@ describe('ShellExecutionService', () => {
           (pty) => {
             pty.onExit.mock.calls[0][0]({ exitCode: 0, signal: null });
           },
-          { ...shellExecutionConfig, env: hostEnv, discoverLoginShellPath: true },
+          {
+            ...shellExecutionConfig,
+            env: hostEnv,
+            discoverLoginShellPath: true,
+          },
         );
 
         expect(mockResolveShellEnvironment).toHaveBeenCalledWith(hostEnv);
