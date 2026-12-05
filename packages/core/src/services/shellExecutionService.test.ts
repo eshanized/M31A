@@ -701,6 +701,16 @@ describe('ShellExecutionService', () => {
         PATH: '/test/path',
         HOME: '/home/tester',
       };
+      const childProcess = new EventEmitter() as EventEmitter &
+        Partial<ChildProcess>;
+      childProcess.stdout = new EventEmitter() as Readable;
+      childProcess.stderr = new EventEmitter() as Readable;
+      childProcess.kill = vi.fn();
+      Object.defineProperty(childProcess, 'pid', {
+        value: 67890,
+        configurable: true,
+      });
+      mockCpSpawn.mockReturnValueOnce(childProcess);
       const abortController = new AbortController();
       const handle = await ShellExecutionService.execute(
         'git push',
@@ -726,8 +736,8 @@ describe('ShellExecutionService', () => {
       expect(env['GIT_TERMINAL_PROMPT']).toBe('0');
       expect(env['GCM_INTERACTIVE']).toBe('never');
       expect(env['GH_PROMPT_DISABLED']).toBe('1');
-      mockChildProcess.emit('exit', 0, null);
-      mockChildProcess.emit('close', 0, null);
+      childProcess.emit('exit', 0, null);
+      childProcess.emit('close', 0, null);
       await handle.result;
     });
   });
