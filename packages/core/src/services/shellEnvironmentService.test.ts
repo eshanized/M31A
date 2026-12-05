@@ -270,31 +270,30 @@ describe('createShellEnvironmentResolver', () => {
   );
 
   it('defaults to zsh on macOS when SHELL is empty', async () => {
-      const child = createChild();
-      const spawn = vi.fn(
-        (_file: string, _args: string[], _options: SpawnOptions) => child,
-      );
-      const resolver = createResolver(spawn as unknown as LoginShellSpawn, {
-        platform: 'darwin',
-        getUserShell: () => undefined,
-      });
-      const promise = resolver({ SHELL: '  ', PATH: '/usr/bin' });
+    const child = createChild();
+    const spawn = vi.fn(
+      (_file: string, _args: string[], _options: SpawnOptions) => child,
+    );
+    const resolver = createResolver(spawn as unknown as LoginShellSpawn, {
+      platform: 'darwin',
+      getUserShell: () => undefined,
+    });
+    const promise = resolver({ SHELL: '  ', PATH: '/usr/bin' });
 
-      expect(spawn).toHaveBeenCalledWith(
-        '/bin/zsh',
-        expect.any(Array),
-        expect.any(Object),
-      );
-      child.stdout?.emit(
-        'data',
-        Buffer.from(`${MARKER}/opt/homebrew/bin:/usr/bin\n`),
-      );
-      child.emit('close', 0, null);
-      await expect(promise).resolves.toMatchObject({
-        PATH: '/opt/homebrew/bin:/usr/bin',
-      });
-    },
-  );
+    expect(spawn).toHaveBeenCalledWith(
+      '/bin/zsh',
+      expect.any(Array),
+      expect.any(Object),
+    );
+    child.stdout?.emit(
+      'data',
+      Buffer.from(`${MARKER}/opt/homebrew/bin:/usr/bin\n`),
+    );
+    child.emit('close', 0, null);
+    await expect(promise).resolves.toMatchObject({
+      PATH: '/opt/homebrew/bin:/usr/bin',
+    });
+  });
 
   it('does not probe on Windows', async () => {
     const spawn = vi.fn();
@@ -356,17 +355,16 @@ describe('createShellEnvironmentResolver', () => {
   );
 
   it('falls back when stdout is unavailable', async () => {
-      const child = createChild(false);
-      const spawn = vi.fn(
-        (_file: string, _args: string[], _options: SpawnOptions) => child,
-      );
-      const resolver = createResolver(spawn as unknown as LoginShellSpawn);
-      const promise = resolver({ SHELL: '/bin/bash', PATH: '/app/bin' });
+    const child = createChild(false);
+    const spawn = vi.fn(
+      (_file: string, _args: string[], _options: SpawnOptions) => child,
+    );
+    const resolver = createResolver(spawn as unknown as LoginShellSpawn);
+    const promise = resolver({ SHELL: '/bin/bash', PATH: '/app/bin' });
 
-      child.emit('close', 0, null);
-      await expect(promise).resolves.toMatchObject({ PATH: '/app/bin' });
-    },
-  );
+    child.emit('close', 0, null);
+    await expect(promise).resolves.toMatchObject({ PATH: '/app/bin' });
+  });
 
   it('falls back when spawning the shell throws synchronously', async () => {
     const spawn = vi.fn(() => {
@@ -492,39 +490,38 @@ describe('createShellEnvironmentResolver', () => {
   );
 
   it('refreshes cache when PATH changes', async () => {
-      const children = [createChild(), createChild()];
-      const spawn = vi.fn(() => children.shift()!);
-      const resolver = createResolver(spawn as unknown as LoginShellSpawn);
-      const env: NodeJS.ProcessEnv = { SHELL: '/bin/bash', PATH: '/app/bin' };
+    const children = [createChild(), createChild()];
+    const spawn = vi.fn(() => children.shift()!);
+    const resolver = createResolver(spawn as unknown as LoginShellSpawn);
+    const env: NodeJS.ProcessEnv = { SHELL: '/bin/bash', PATH: '/app/bin' };
 
-      const firstPromise = resolver(env);
-      const firstChild = spawn.mock.results[0]?.value as ReturnType<
-        typeof createChild
-      >;
-      firstChild.stdout?.emit(
-        'data',
-        Buffer.from(`${MARKER}/login/bin:/app/bin\n`),
-      );
-      firstChild.emit('close', 0, null);
-      await firstPromise;
+    const firstPromise = resolver(env);
+    const firstChild = spawn.mock.results[0]?.value as ReturnType<
+      typeof createChild
+    >;
+    firstChild.stdout?.emit(
+      'data',
+      Buffer.from(`${MARKER}/login/bin:/app/bin\n`),
+    );
+    firstChild.emit('close', 0, null);
+    await firstPromise;
 
-      env['PATH'] = '/app/bin:/new/bin';
-      const secondPromise = resolver(env);
-      const secondChild = spawn.mock.results[1]?.value as ReturnType<
-        typeof createChild
-      >;
-      secondChild.stdout?.emit(
-        'data',
-        Buffer.from(`${MARKER}/new-login/bin:/app/bin:/new/bin\n`),
-      );
-      secondChild.emit('close', 0, null);
+    env['PATH'] = '/app/bin:/new/bin';
+    const secondPromise = resolver(env);
+    const secondChild = spawn.mock.results[1]?.value as ReturnType<
+      typeof createChild
+    >;
+    secondChild.stdout?.emit(
+      'data',
+      Buffer.from(`${MARKER}/new-login/bin:/app/bin:/new/bin\n`),
+    );
+    secondChild.emit('close', 0, null);
 
-      await expect(secondPromise).resolves.toMatchObject({
-        PATH: '/new-login/bin:/app/bin:/new/bin',
-      });
-      expect(spawn).toHaveBeenCalledTimes(2);
-    },
-  );
+    await expect(secondPromise).resolves.toMatchObject({
+      PATH: '/new-login/bin:/app/bin:/new/bin',
+    });
+    expect(spawn).toHaveBeenCalledTimes(2);
+  });
 
   it('refreshes the cache when a PATH manager setting changes', async () => {
     const children = [createChild(), createChild()];
