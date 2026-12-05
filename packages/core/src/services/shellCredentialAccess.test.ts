@@ -218,6 +218,37 @@ describe('resolveShellCredentialAccess', () => {
     ).toBe(true);
   });
 
+  it('accepts an approved SSH agent socket without a .ssh directory grant', () => {
+    expect(
+      resolveShellCredentialAccess({
+        commandRoots: ['ssh'],
+        permissionSources: [grants([SSH_SOCKET])],
+        sandboxEnabled: true,
+        homeDirectory: HOME,
+        sshAuthSocket: SSH_SOCKET,
+      }),
+    ).toEqual({
+      allowGitCredentialHelpers: false,
+      allowSshCredentials: true,
+      allowSshAgent: true,
+    });
+  });
+
+  it('handles absent permission sources without granting credential access', () => {
+    expect(
+      resolveShellCredentialAccess({
+        commandRoots: ['git'],
+        permissionSources: [undefined],
+        sandboxEnabled: true,
+        homeDirectory: HOME,
+      }),
+    ).toEqual({
+      allowGitCredentialHelpers: false,
+      allowSshCredentials: false,
+      allowSshAgent: false,
+    });
+  });
+
   it('does not forward an SSH agent outside the granted SSH directory', () => {
     expect(
       resolveShellCredentialAccess({
