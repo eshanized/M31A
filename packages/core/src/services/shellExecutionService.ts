@@ -935,8 +935,8 @@ export class ShellExecutionService {
         }
       };
 
-      child.stdout.on('data', (data) => handleOutput(data, 'stdout'));
-      child.stderr.on('data', (data) => handleOutput(data, 'stderr'));
+      child.stdout?.on('data', (data) => handleOutput(data, 'stdout'));
+      child.stderr?.on('data', (data) => handleOutput(data, 'stderr'));
       child.on('error', (err) => {
         error = err;
         handleExit(1, null);
