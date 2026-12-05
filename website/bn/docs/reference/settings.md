@@ -53,7 +53,7 @@ description: কী, ডিফল্ট, এবং আচরণসহ প্র�
 | `terminalBackgroundPollingInterval` | `60` | সেকেন্ডে পোল ইন্টারভাল। |
 | `customThemes` | `{}` | কাস্টম থিম ডেফিনিশন। |
 | `hideWindowTitle` | `false` | উইন্ডো টাইটেল লুকান। |
-| `inlineThinkingMode` | `off` | ইনলাইন থিংকিং ডিসপ্লে। |
+| `inlineThinkingMode` | `full` | ইনলাইন থিংকিং ডিসপ্লে। |
 | `dynamicWindowTitle` | `true` | উইন্ডো টাইটেলে স্ট্যাটাস আইকন। |
 | `showHomeDirectoryWarning` | `true` | হোম ডিরেক্টরিতে চালালে ওয়ার্ন করুন। |
 | `showCompatibilityWarnings` | `true` | টার্মিনাল কম্প্যাটিবিলিটি ওয়ার্নিং। |
