@@ -337,7 +337,7 @@ describe('createShellEnvironmentResolver', () => {
       (_file: string, _args: string[], _options: SpawnOptions) => child,
     );
     const resolver = createResolver(spawn as unknown as LoginShellSpawn);
-    const env = { SHELL: '/bin/bash', PATH: '/app/bin' };
+    const env: NodeJS.ProcessEnv = { SHELL: '/bin/bash', PATH: '/app/bin' };
 
     const firstPromise = resolver(env);
     const concurrentPromise = resolver(env);
