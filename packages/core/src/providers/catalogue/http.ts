@@ -1,0 +1,247 @@
+/**
+ * Safe HTTP JSON fetcher for provider model discovery endpoints.
+ */
+
+import {
+  ProviderDiscoveryError,
+  classifyHttpDiscoveryError,
+  classifyNetworkDiscoveryError,
+} from '../errors.js';
+
+export const DEFAULT_DISCOVERY_TIMEOUT_MS = 10_000;
+export const MAX_DISCOVERY_RESPONSE_BYTES = 10 * 1024 * 1024; // 10 MiB
+
+export interface FetchDiscoveryJsonOptions {
+  providerId: string;
+  url: string;
+  apiKey?: string;
+  headers?: Record<string, string>;
+  etag?: string;
+  timeoutMs?: number;
+  maxBytes?: number;
+  signal?: AbortSignal;
+  fetchImpl?: typeof fetch;
+}
+
+export interface FetchDiscoveryJsonResult {
+  notModified: boolean;
+  etag?: string;
+  payload?: Record<string, unknown>;
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+async function readResponseTextBounded(
+  res: Response,
+  maxBytes: number,
+  providerId: string,
+): Promise<string> {
+  const contentLengthHeader = res.headers.get('content-length');
+  if (contentLengthHeader) {
+    const declaredBytes = Number(contentLengthHeader);
+    if (Number.isFinite(declaredBytes) && declaredBytes > maxBytes) {
+      throw new ProviderDiscoveryError({
+        providerId,
+        code: 'invalid_response',
+        retryable: false,
+        message: `Discovery response from "${providerId}" exceeded size limit (${declaredBytes} bytes > ${maxBytes} bytes)`,
+      });
+    }
+  }
+
+  if (!res.body) {
+    const text = await res.text();
+    if (Buffer.byteLength(text, 'utf8') > maxBytes) {
+      throw new ProviderDiscoveryError({
+        providerId,
+        code: 'invalid_response',
+        retryable: false,
+        message: `Discovery response from "${providerId}" exceeded size limit (${maxBytes} bytes)`,
+      });
+    }
+    return text;
+  }
+
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    if (value) {
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw new ProviderDiscoveryError({
+          providerId,
+          code: 'invalid_response',
+          retryable: false,
+          message: `Discovery response from "${providerId}" exceeded size limit (${maxBytes} bytes)`,
+        });
+      }
+      chunks.push(value);
+    }
+  }
+
+  const merged = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(merged);
+}
+
+export async function fetchDiscoveryJson(
+  options: FetchDiscoveryJsonOptions,
+): Promise<FetchDiscoveryJsonResult> {
+  const {
+    providerId,
+    url,
+    apiKey,
+    headers,
+    etag,
+    timeoutMs = DEFAULT_DISCOVERY_TIMEOUT_MS,
+    maxBytes = MAX_DISCOVERY_RESPONSE_BYTES,
+    signal,
+    fetchImpl = fetch,
+  } = options;
+
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(url);
+  } catch {
+    throw new ProviderDiscoveryError({
+      providerId,
+      code: 'invalid_response',
+      retryable: false,
+      message: `Invalid discovery URL for "${providerId}"`,
+    });
+  }
+  if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+    throw new ProviderDiscoveryError({
+      providerId,
+      code: 'invalid_response',
+      retryable: false,
+      message: `Unsupported discovery URL protocol for "${providerId}": ${parsedUrl.protocol}`,
+    });
+  }
+
+  const requestHeaders: Record<string, string> = {
+    Accept: 'application/json',
+    ...headers,
+    ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+    ...(etag ? { 'If-None-Match': etag } : {}),
+  };
+
+  const controller = new AbortController();
+  let timedOut = false;
+  const timeoutHandle =
+    timeoutMs > 0
+      ? setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+        }, timeoutMs)
+      : undefined;
+
+  const onCallerAbort = () => {
+    controller.abort();
+  };
+  if (signal) {
+    if (signal.aborted) {
+      if (timeoutHandle) clearTimeout(timeoutHandle);
+      throw new ProviderDiscoveryError({
+        providerId,
+        code: 'network_timeout',
+        retryable: true,
+        message: `Discovery request cancelled for "${providerId}"`,
+      });
+    }
+    signal.addEventListener('abort', onCallerAbort, { once: true });
+  }
+
+  try {
+    const res = await fetchImpl(url, {
+      method: 'GET',
+      headers: requestHeaders,
+      signal: controller.signal,
+    });
+
+    const responseEtag = res.headers.get('etag')?.trim() || etag;
+
+    if (res.status === 304) {
+      return {
+        notModified: true,
+        etag: responseEtag,
+      };
+    }
+
+    if (!res.ok) {
+      const errText = await readResponseTextBounded(
+        res,
+        Math.min(maxBytes, 64 * 1024),
+        providerId,
+      ).catch(() => '');
+      throw classifyHttpDiscoveryError(
+        providerId,
+        res.status,
+        errText,
+        res.headers,
+        apiKey,
+      );
+    }
+
+    const rawText = await readResponseTextBounded(res, maxBytes, providerId);
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(rawText);
+    } catch (error) {
+      throw new ProviderDiscoveryError({
+        providerId,
+        code: 'invalid_json',
+        retryable: false,
+        cause: error,
+        message: `Provider "${providerId}" returned invalid JSON from discovery endpoint`,
+      });
+    }
+
+    if (!isPlainRecord(parsed) || !Array.isArray(parsed['data'])) {
+      throw new ProviderDiscoveryError({
+        providerId,
+        code: 'invalid_response',
+        retryable: false,
+        message: `Provider "${providerId}" returned an invalid discovery response structure (expected { data: [...] })`,
+      });
+    }
+
+    return {
+      notModified: false,
+      etag: res.headers.get('etag')?.trim() || undefined,
+      payload: parsed,
+    };
+  } catch (error) {
+    if (error instanceof ProviderDiscoveryError) {
+      throw error;
+    }
+    if (timedOut) {
+      throw new ProviderDiscoveryError({
+        providerId,
+        code: 'network_timeout',
+        retryable: true,
+        cause: error,
+        message: `Model discovery timed out after ${timeoutMs}ms for "${providerId}"`,
+      });
+    }
+    throw classifyNetworkDiscoveryError(providerId, error, apiKey);
+  } finally {
+    if (timeoutHandle) {
+      clearTimeout(timeoutHandle);
+    }
+    signal?.removeEventListener('abort', onCallerAbort);
+  }
+}

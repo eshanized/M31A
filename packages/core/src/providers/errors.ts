@@ -1,0 +1,252 @@
+/**
+ * Provider-specific discovery and runtime errors.
+ *
+ * Never includes credentials or raw Authorization headers in messages or metadata.
+ */
+
+import { redactSecret } from '../core/apiKeyCredentialStorage.js';
+
+export type ProviderErrorCode =
+  | 'missing_api_key'
+  | 'invalid_credentials'
+  | 'insufficient_permissions'
+  | 'unsupported_discovery_endpoint'
+  | 'rate_limited'
+  | 'provider_unavailable'
+  | 'network_timeout'
+  | 'network_error'
+  | 'invalid_json'
+  | 'invalid_response'
+  | 'empty_catalogue'
+  | 'malformed_model_entry'
+  | 'deprecated_model'
+  | 'model_unavailable';
+
+export interface ProviderDiscoveryErrorOptions {
+  providerId: string;
+  code: ProviderErrorCode;
+  message: string;
+  status?: number;
+  retryAfterMs?: number;
+  retryable?: boolean;
+  cause?: unknown;
+}
+
+export class ProviderDiscoveryError extends Error {
+  readonly providerId: string;
+  readonly code: ProviderErrorCode;
+  readonly status?: number;
+  readonly retryAfterMs?: number;
+  readonly retryable: boolean;
+
+  constructor(options: ProviderDiscoveryErrorOptions) {
+    super(redactSecret(options.message), { cause: options.cause });
+    this.name = 'ProviderDiscoveryError';
+    this.providerId = options.providerId;
+    this.code = options.code;
+    this.status = options.status;
+    this.retryAfterMs = options.retryAfterMs;
+    this.retryable =
+      options.retryable ?? isTransientProviderErrorCode(options.code);
+  }
+}
+
+export function isTransientProviderErrorCode(code: ProviderErrorCode): boolean {
+  switch (code) {
+    case 'rate_limited':
+    case 'provider_unavailable':
+    case 'network_timeout':
+    case 'network_error':
+      return true;
+    case 'missing_api_key':
+    case 'invalid_credentials':
+    case 'insufficient_permissions':
+    case 'unsupported_discovery_endpoint':
+    case 'invalid_json':
+    case 'invalid_response':
+    case 'empty_catalogue':
+    case 'malformed_model_entry':
+    case 'deprecated_model':
+    case 'model_unavailable':
+    default:
+      return false;
+  }
+}
+
+/**
+ * Parses HTTP `Retry-After` (delta-seconds or HTTP-date) into milliseconds.
+ */
+export function parseRetryAfterMs(
+  headers?: Headers | null,
+): number | undefined {
+  if (!headers) {
+    return undefined;
+  }
+  const raw = headers.get('retry-after')?.trim();
+  if (!raw) {
+    return undefined;
+  }
+  const seconds = Number(raw);
+  if (Number.isFinite(seconds) && seconds >= 0) {
+    return Math.round(seconds * 1000);
+  }
+  const parsedDate = Date.parse(raw);
+  if (Number.isFinite(parsedDate)) {
+    const delta = parsedDate - Date.now();
+    return delta > 0 ? delta : 0;
+  }
+  return undefined;
+}
+
+interface ErrorPayloadShape {
+  error?: unknown;
+  message?: unknown;
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function extractSafeErrorDetail(bodyText: string, secret?: string): string {
+  const trimmed = bodyText.trim();
+  if (!trimmed) {
+    return '';
+  }
+  let detail = trimmed;
+  try {
+    const parsed: unknown = JSON.parse(trimmed);
+    if (isPlainRecord(parsed)) {
+      const record: ErrorPayloadShape = parsed;
+      const err = record.error;
+      if (isPlainRecord(err)) {
+        const nested: ErrorPayloadShape = err;
+        if (typeof nested.message === 'string') {
+          detail = nested.message;
+        }
+      } else if (typeof record.message === 'string') {
+        detail = record.message;
+      }
+    }
+  } catch {
+    // Keep raw text snippet when response is not JSON.
+  }
+  const redacted = redactSecret(detail, secret);
+  return redacted.length > 300 ? `${redacted.slice(0, 297)}...` : redacted;
+}
+
+export function classifyHttpDiscoveryError(
+  providerId: string,
+  status: number,
+  bodyText: string,
+  headers?: Headers | null,
+  apiKey?: string,
+): ProviderDiscoveryError {
+  const detail = extractSafeErrorDetail(bodyText, apiKey);
+  const suffix = detail ? `: ${detail}` : '';
+  const retryAfterMs = parseRetryAfterMs(headers);
+
+  if (status === 400) {
+    return new ProviderDiscoveryError({
+      providerId,
+      code: 'invalid_response',
+      status,
+      retryable: false,
+      message: `Provider "${providerId}" rejected the discovery request (HTTP 400)${suffix}`,
+    });
+  }
+  if (status === 401) {
+    return new ProviderDiscoveryError({
+      providerId,
+      code: 'invalid_credentials',
+      status,
+      retryable: false,
+      message: `Authentication failed for "${providerId}" (HTTP 401)${suffix}`,
+    });
+  }
+  if (status === 403) {
+    return new ProviderDiscoveryError({
+      providerId,
+      code: 'insufficient_permissions',
+      status,
+      retryable: false,
+      message: `Insufficient permissions for "${providerId}" (HTTP 403)${suffix}`,
+    });
+  }
+  if (status === 404) {
+    return new ProviderDiscoveryError({
+      providerId,
+      code: 'unsupported_discovery_endpoint',
+      status,
+      retryable: false,
+      message: `Discovery endpoint not found for "${providerId}" (HTTP 404)${suffix}`,
+    });
+  }
+  if (status === 408) {
+    return new ProviderDiscoveryError({
+      providerId,
+      code: 'network_timeout',
+      status,
+      retryable: true,
+      message: `Request timed out for "${providerId}" (HTTP 408)${suffix}`,
+    });
+  }
+  if (status === 429) {
+    return new ProviderDiscoveryError({
+      providerId,
+      code: 'rate_limited',
+      status,
+      retryAfterMs,
+      retryable: true,
+      message: `Rate limit exceeded for "${providerId}" (HTTP 429)${
+        retryAfterMs !== undefined
+          ? `; retry after ${Math.ceil(retryAfterMs / 1000)}s`
+          : ''
+      }${suffix}`,
+    });
+  }
+  if (status >= 500 && status <= 599) {
+    return new ProviderDiscoveryError({
+      providerId,
+      code: 'provider_unavailable',
+      status,
+      retryAfterMs,
+      retryable: true,
+      message: `Provider "${providerId}" is temporarily unavailable (HTTP ${status})${suffix}`,
+    });
+  }
+
+  return new ProviderDiscoveryError({
+    providerId,
+    code: 'provider_unavailable',
+    status,
+    retryAfterMs,
+    retryable: false,
+    message: `Provider "${providerId}" returned HTTP ${status}${suffix}`,
+  });
+}
+
+export function classifyNetworkDiscoveryError(
+  providerId: string,
+  error: unknown,
+  apiKey?: string,
+): ProviderDiscoveryError {
+  if (error instanceof ProviderDiscoveryError) {
+    return error;
+  }
+  const rawMessage = error instanceof Error ? error.message : String(error);
+  const safeMessage = redactSecret(rawMessage, apiKey);
+  const isTimeout =
+    (error instanceof Error &&
+      (error.name === 'AbortError' || error.name === 'TimeoutError')) ||
+    /timeout|timed out|ETIMEDOUT/i.test(safeMessage);
+
+  return new ProviderDiscoveryError({
+    providerId,
+    code: isTimeout ? 'network_timeout' : 'network_error',
+    retryable: true,
+    cause: error,
+    message: isTimeout
+      ? `Model discovery timed out for "${providerId}": ${safeMessage}`
+      : `Network error discovering models for "${providerId}": ${safeMessage}`,
+  });
+}

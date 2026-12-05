@@ -6,28 +6,45 @@
  *   2. saved provider configuration (settings)
  *   3. the NVIDIA NIM default
  *
- * The registry itself is protocol-agnostic: it only stores connection details.
- * Turning those details into a `ContentGenerator` is handled by
- * `openaiCompatible.ts`, which delegates to the existing NIM generator so the
- * OpenAI-compatible request/stream mapping is not duplicated.
+ * Built-in providers (`nvidia-nim`, `groq`, `openrouter`) each maintain
+ * isolated defaults so non-NIM providers never inherit NVIDIA endpoints or
+ * model identifiers.
  */
 
 import {
+  BUILT_IN_PROVIDER_IDS,
+  DEFAULT_PROVIDER_ID,
+  GROQ_API_KEY_ENV,
+  GROQ_BASE_URL_ENV,
+  GROQ_DEFAULT_BASE_URL,
+  GROQ_MODEL_ENV,
   NVIDIA_NIM_API_KEY_ENV,
   NVIDIA_NIM_BASE_URL_ENV,
   NVIDIA_NIM_DEFAULT_BASE_URL,
   NVIDIA_NIM_DEFAULT_MODEL,
   NVIDIA_NIM_MODEL_ENV,
-} from '../core/nvidiaNimContentGenerator.js';
-import {
-  DEFAULT_PROVIDER_ID,
   NVIDIA_NIM_PROVIDER_ID,
+  OPENROUTER_API_KEY_ENV,
+  OPENROUTER_BASE_URL_ENV,
+  OPENROUTER_DEFAULT_BASE_URL,
+  OPENROUTER_MODEL_ENV,
+  GROQ_PROVIDER_ID,
+  OPENROUTER_PROVIDER_ID,
+  getProviderMetadata,
+  isBuiltInProviderId,
+  normalizeProviderId,
+  type BuiltInProviderId,
   type OpenAICompatibleProviderConfig,
   type ProviderConfigInput,
+  type ProviderMetadata,
   type ProviderResolution,
 } from './types.js';
 
 type Env = Record<string, string | undefined>;
+
+function trimTrailingSlashes(value: string): string {
+  return value.replace(/\/+$/, '');
+}
 
 /** Builds the built-in NVIDIA NIM provider config from the environment. */
 export function createDefaultNimProvider(
@@ -36,11 +53,44 @@ export function createDefaultNimProvider(
   return {
     id: NVIDIA_NIM_PROVIDER_ID,
     baseUrl: trimTrailingSlashes(
-      env[NVIDIA_NIM_BASE_URL_ENV] || NVIDIA_NIM_DEFAULT_BASE_URL,
+      env[NVIDIA_NIM_BASE_URL_ENV]?.trim() || NVIDIA_NIM_DEFAULT_BASE_URL,
     ),
     apiKey: env[NVIDIA_NIM_API_KEY_ENV] || '',
-    model: env[NVIDIA_NIM_MODEL_ENV] || NVIDIA_NIM_DEFAULT_MODEL,
+    model: env[NVIDIA_NIM_MODEL_ENV]?.trim() || NVIDIA_NIM_DEFAULT_MODEL,
   };
+}
+
+/** Builds a built-in provider config from its isolated provider defaults and env. */
+export function createBuiltInProvider(
+  providerId: BuiltInProviderId,
+  env: Env = process.env,
+): OpenAICompatibleProviderConfig {
+  switch (providerId) {
+    case NVIDIA_NIM_PROVIDER_ID:
+      return createDefaultNimProvider(env);
+    case GROQ_PROVIDER_ID:
+      return {
+        id: GROQ_PROVIDER_ID,
+        baseUrl: trimTrailingSlashes(
+          env[GROQ_BASE_URL_ENV]?.trim() || GROQ_DEFAULT_BASE_URL,
+        ),
+        apiKey: env[GROQ_API_KEY_ENV] || '',
+        model: env[GROQ_MODEL_ENV]?.trim() || '',
+      };
+    case OPENROUTER_PROVIDER_ID:
+      return {
+        id: OPENROUTER_PROVIDER_ID,
+        baseUrl: trimTrailingSlashes(
+          env[OPENROUTER_BASE_URL_ENV]?.trim() || OPENROUTER_DEFAULT_BASE_URL,
+        ),
+        apiKey: env[OPENROUTER_API_KEY_ENV] || '',
+        model: env[OPENROUTER_MODEL_ENV]?.trim() || '',
+      };
+    default: {
+      const unreachable: never = providerId;
+      throw new Error(`Unsupported built-in provider: ${String(unreachable)}`);
+    }
+  }
 }
 
 export interface ProviderRegistryOptions {
@@ -48,7 +98,7 @@ export interface ProviderRegistryOptions {
   providers?:
     | Record<string, ProviderConfigInput>
     | Iterable<ProviderConfigInput>;
-  /** Environment used for the built-in NIM defaults. */
+  /** Environment used for built-in provider defaults. */
   env?: Env;
 }
 
@@ -57,10 +107,6 @@ export interface ResolveProviderOptions {
   explicitProviderId?: string;
   /** Saved selection from settings; either an id or a full definition. */
   savedProvider?: string | ProviderConfigInput;
-}
-
-function normalizeId(id: string): string {
-  return id.trim().toLowerCase();
 }
 
 function isProviderConfigInput(
@@ -79,34 +125,55 @@ function isProviderIterable(
   return isRecordLike(value) && Symbol.iterator in value;
 }
 
-function trimTrailingSlashes(value: string): string {
-  return value.replace(/\/+$/, '');
+function validateBaseUrl(rawUrl: string, originalInput?: string): string {
+  const cleaned = trimTrailingSlashes(rawUrl.trim());
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(cleaned);
+  } catch {
+    throw new Error(`Invalid provider baseUrl: ${originalInput ?? rawUrl}`);
+  }
+  if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+    throw new Error(`Invalid provider baseUrl: ${originalInput ?? rawUrl}`);
+  }
+  return cleaned;
 }
 
 function normalizeProvider(
   input: ProviderConfigInput,
+  env: Env = process.env,
 ): OpenAICompatibleProviderConfig {
-  const id = normalizeId(input.id);
+  const id = normalizeProviderId(input.id);
   if (!id) {
     throw new Error('Provider id must not be empty');
   }
-  const baseUrl = trimTrailingSlashes(
-    (input.baseUrl ?? '').trim() || NVIDIA_NIM_DEFAULT_BASE_URL,
-  );
-  let parsedUrl: URL;
-  try {
-    parsedUrl = new URL(baseUrl);
-  } catch {
-    throw new Error(`Invalid provider baseUrl: ${input.baseUrl}`);
+
+  const builtInDefaults = isBuiltInProviderId(id)
+    ? createBuiltInProvider(id, env)
+    : undefined;
+
+  const rawBaseUrl = (input.baseUrl ?? '').trim();
+  let baseUrl: string;
+  if (rawBaseUrl) {
+    baseUrl = validateBaseUrl(rawBaseUrl, input.baseUrl);
+  } else if (builtInDefaults) {
+    baseUrl = validateBaseUrl(builtInDefaults.baseUrl, builtInDefaults.baseUrl);
+  } else {
+    throw new Error(`Provider "${id}" requires a non-empty baseUrl`);
   }
-  if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
-    throw new Error(`Invalid provider baseUrl: ${input.baseUrl}`);
-  }
+
+  const resolvedModel = input.model?.trim() || builtInDefaults?.model || '';
+  const resolvedApiKey =
+    input.apiKey !== undefined && input.apiKey !== ''
+      ? input.apiKey
+      : (builtInDefaults?.apiKey ?? input.apiKey ?? '');
+
   return {
     id,
+    ...(input.displayName ? { displayName: input.displayName } : {}),
     baseUrl,
-    apiKey: input.apiKey ?? '',
-    model: input.model?.trim() || NVIDIA_NIM_DEFAULT_MODEL,
+    apiKey: resolvedApiKey,
+    model: resolvedModel,
     ...(input.protocol ? { protocol: input.protocol } : {}),
     ...(input.headers ? { headers: { ...input.headers } } : {}),
     ...(input.retryPolicy ? { retryPolicy: { ...input.retryPolicy } } : {}),
@@ -122,7 +189,9 @@ export class ProviderRegistry {
 
   constructor(options: ProviderRegistryOptions = {}) {
     this.env = options.env ?? process.env;
-    this.registerProvider(createDefaultNimProvider(this.env));
+    for (const id of BUILT_IN_PROVIDER_IDS) {
+      this.registerProvider(createBuiltInProvider(id, this.env));
+    }
 
     const saved: unknown = options.providers;
     if (!saved) return;
@@ -141,17 +210,49 @@ export class ProviderRegistry {
 
   /** Registers (or replaces) a provider definition. Returns `this` for chaining. */
   registerProvider(input: ProviderConfigInput): this {
-    const provider = normalizeProvider(input);
+    const provider = normalizeProvider(input, this.env);
     this.providers.set(provider.id, provider);
     return this;
   }
 
   getProvider(id: string): OpenAICompatibleProviderConfig | undefined {
-    return this.providers.get(normalizeId(id));
+    return this.providers.get(normalizeProviderId(id));
+  }
+
+  getProviderMetadata(id: string): ProviderMetadata | undefined {
+    const normalized = normalizeProviderId(id);
+    const builtIn = getProviderMetadata(normalized);
+    if (builtIn) {
+      return builtIn;
+    }
+    const custom = this.providers.get(normalized);
+    if (!custom) {
+      return undefined;
+    }
+    return {
+      id: custom.id,
+      displayName: custom.displayName || custom.id,
+      description: `Custom provider (${custom.baseUrl})`,
+      defaultBaseUrl: custom.baseUrl,
+      supportedProtocols: [custom.protocol ?? 'openai-chat'],
+      defaultProtocol: custom.protocol ?? 'openai-chat',
+      requiresApiKey: false,
+      supportsLiveDiscovery:
+        (custom.protocol ?? 'openai-chat') === 'openai-chat',
+      supportsAutoAlias: false,
+      supportsNimThinkingControls: false,
+      isBuiltIn: false,
+    };
   }
 
   listProviders(): string[] {
     return [...this.providers.keys()].sort();
+  }
+
+  listProviderMetadata(): ProviderMetadata[] {
+    return this.listProviders()
+      .map((id) => this.getProviderMetadata(id))
+      .filter((meta): meta is ProviderMetadata => meta !== undefined);
   }
 
   /**
@@ -165,7 +266,7 @@ export class ProviderRegistry {
       const saved = options.savedProvider;
       if (
         isProviderConfigInput(saved) &&
-        normalizeId(saved.id) === normalizeId(explicitId)
+        normalizeProviderId(saved.id) === normalizeProviderId(explicitId)
       ) {
         this.registerProvider(saved);
       }

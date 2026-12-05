@@ -38,6 +38,7 @@ export * from './core/prompts.js';
 export * from './core/tokenLimits.js';
 export * from './core/nvidiaNimProtocolHelpers.js';
 export * from './core/nvidiaNimContentGenerator.js';
+export * from './providers/index.js';
 export * from './core/turn.js';
 export * from './core/m31aRequest.js';
 export * from './scheduler/scheduler.js';
