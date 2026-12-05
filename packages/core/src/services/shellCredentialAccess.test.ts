@@ -144,6 +144,64 @@ describe('resolveShellCredentialAccess', () => {
     });
   });
 
+  it('allows credentials when a parent directory grant contains the config', () => {
+    expect(
+      resolveShellCredentialAccess({
+        commandRoots: ['gh'],
+        permissionSources: [grants([`${HOME}/.config`])],
+        sandboxEnabled: true,
+        homeDirectory: HOME,
+      }).allowGitCredentialHelpers,
+    ).toBe(true);
+  });
+
+  it('does not treat an unrelated sibling directory as a credential grant', () => {
+    expect(
+      resolveShellCredentialAccess({
+        commandRoots: ['git'],
+        permissionSources: [grants([`${HOME}/.config-old`])],
+        sandboxEnabled: true,
+        homeDirectory: HOME,
+      }).allowGitCredentialHelpers,
+    ).toBe(false);
+  });
+
+  it('compares Windows drive paths with Windows path semantics', () => {
+    const home = 'C:\\Users\\tester';
+    expect(
+      resolveShellCredentialAccess({
+        commandRoots: ['git'],
+        permissionSources: [
+          grants(['D:\\Users\\tester\\.gitconfig']),
+        ],
+        sandboxEnabled: true,
+        homeDirectory: home,
+      }).allowGitCredentialHelpers,
+    ).toBe(false);
+    expect(
+      resolveShellCredentialAccess({
+        commandRoots: ['git'],
+        permissionSources: [
+          grants(['C:\\Users\\tester\\.gitconfig']),
+        ],
+        sandboxEnabled: true,
+        homeDirectory: home,
+      }).allowGitCredentialHelpers,
+    ).toBe(true);
+  });
+
+  it('recognizes UNC-style home paths', () => {
+    const home = '\\\\server\\share\\tester';
+    expect(
+      resolveShellCredentialAccess({
+        commandRoots: ['git'],
+        permissionSources: [grants([`${home}\\.gitconfig`])],
+        sandboxEnabled: true,
+        homeDirectory: home,
+      }).allowGitCredentialHelpers,
+    ).toBe(true);
+  });
+
   it('allows SSH-agent forwarding in an unsandboxed session with an absolute socket', () => {
     expect(
       resolveShellCredentialAccess({
