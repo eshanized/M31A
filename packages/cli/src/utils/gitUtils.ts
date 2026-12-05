@@ -4,13 +4,15 @@ import { ProxyAgent } from 'undici';
 
 /**
  * Checks if a directory is within a git repository hosted on GitHub.
+ * @param cwd Optional working directory to run git in.
  * @returns true if the directory is in a git repository with a github.com remote, false otherwise
  */
-export const isGitHubRepository = (): boolean => {
+export const isGitHubRepository = (cwd?: string): boolean => {
   try {
     const remotes = (
       execSync('git remote -v', {
         encoding: 'utf-8',
+        ...(cwd ? { cwd } : {}),
       }) || ''
     ).trim();
 
@@ -26,13 +28,15 @@ export const isGitHubRepository = (): boolean => {
 
 /**
  * getGitRepoRoot returns the root directory of the git repository.
+ * @param cwd Optional working directory to run git in.
  * @returns the path to the root of the git repo.
  * @throws error if the exec command fails.
  */
-export const getGitRepoRoot = (): string => {
+export const getGitRepoRoot = (cwd?: string): string => {
   const gitRepoRoot = (
     execSync('git rev-parse --show-toplevel', {
       encoding: 'utf-8',
+      ...(cwd ? { cwd } : {}),
     }) || ''
   ).trim();
 
@@ -90,16 +94,10 @@ export const getLatestGitHubRelease = async (
   }
 };
 
-/**
- * getGitHubRepoInfo returns the owner and repository for a GitHub repo.
- * @returns the owner and repository of the github repo.
- * @throws error if the exec command fails.
- */
-export function getGitHubRepoInfo(): { owner: string; repo: string } {
-  const remoteUrl = execSync('git remote get-url origin', {
-    encoding: 'utf-8',
-  }).trim();
-
+function parseGitHubRemoteUrl(remoteUrl: string): {
+  owner: string;
+  repo: string;
+} {
   // Handle SCP-style SSH URLs (git@github.com:owner/repo.git)
   let urlToParse = remoteUrl;
   if (remoteUrl.startsWith('git@github.com:')) {
@@ -134,4 +132,45 @@ export function getGitHubRepoInfo(): { owner: string; repo: string } {
   }
 
   return { owner: parts[0], repo: parts[1].replace(/\.git$/, '') };
+}
+
+/**
+ * getGitHubRepoInfo returns the owner and repository for a GitHub repo.
+ * @param cwd Optional working directory to run git in.
+ * @returns the owner and repository of the github repo.
+ * @throws error if the exec command fails.
+ */
+export function getGitHubRepoInfo(cwd?: string): {
+  owner: string;
+  repo: string;
+} {
+  const execOpts = {
+    encoding: 'utf-8' as const,
+    ...(cwd ? { cwd } : {}),
+  };
+
+  try {
+    const remoteUrl = execSync('git remote get-url origin', execOpts).trim();
+    return parseGitHubRemoteUrl(remoteUrl);
+  } catch (originError) {
+    // Fall back to checking all configured remotes if origin is missing or non-GitHub
+    try {
+      const remotes = execSync('git remote -v', execOpts).trim();
+      for (const line of remotes.split(/\r?\n/)) {
+        const match = line.trim().match(/^\S+\s+(\S+)\s+\((?:fetch|push)\)$/);
+        const candidateUrl = match?.[1];
+        if (!candidateUrl || !/github\.com/i.test(candidateUrl)) {
+          continue;
+        }
+        try {
+          return parseGitHubRemoteUrl(candidateUrl);
+        } catch {
+          // Try next remote
+        }
+      }
+    } catch {
+      // Ignore fallback failure and rethrow original error
+    }
+    throw originError;
+  }
 }

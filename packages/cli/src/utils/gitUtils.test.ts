@@ -169,6 +169,18 @@ describe('getGitHubRepoInfo', async () => {
       repo: 'my.git.repo',
     });
   });
+
+  it('falls back to non-origin github.com remote when origin is not GitHub', async () => {
+    vi.mocked(child_process.execSync)
+      .mockReturnValueOnce('https://gitlab.com/owner/repo.git')
+      .mockReturnValueOnce(
+        'origin\thttps://gitlab.com/owner/repo.git (fetch)\nupstream\thttps://github.com/upstream-owner/upstream-repo.git (fetch)\n',
+      );
+    expect(getGitHubRepoInfo('/custom/dir')).toEqual({
+      owner: 'upstream-owner',
+      repo: 'upstream-repo',
+    });
+  });
 });
 
 describe('getGitRepoRoot', async () => {

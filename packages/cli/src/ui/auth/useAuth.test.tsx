@@ -19,13 +19,14 @@ vi.mock('@m31a/core', async (importOriginal) => {
 });
 
 vi.mock('../../config/auth.js', () => ({
-  validateAuthMethod: (authType: AuthType) => mockValidateAuthMethod(authType),
+  validateAuthMethod: (authType: AuthType, config?: Config) =>
+    mockValidateAuthMethod(authType, config),
 }));
 
 describe('useAuth', () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    delete process.env['NVIDIA_API_KEY'];
+    mockValidateAuthMethod.mockResolvedValue(null);
     delete process.env['NVIDIA_API_KEY'];
     delete process.env['M31A_DEFAULT_AUTH_TYPE'];
   });
@@ -85,6 +86,10 @@ describe('useAuth', () => {
         settings,
       );
       expect(error).toBeNull();
+      expect(mockValidateAuthMethod).toHaveBeenCalledWith(
+        AuthType.USE_NVIDIA_NIM,
+        undefined,
+      );
     });
 
     it('should call validateAuthMethod for other auth types', async () => {
@@ -102,7 +107,10 @@ describe('useAuth', () => {
         settings,
       );
       expect(error).toBe('Validation Error');
-      expect(mockValidateAuthMethod).toHaveBeenCalledWith('other-auth-type');
+      expect(mockValidateAuthMethod).toHaveBeenCalledWith(
+        'other-auth-type',
+        undefined,
+      );
     });
   });
 
@@ -137,10 +145,28 @@ describe('useAuth', () => {
       );
     });
 
+    async function renderUseAuthHook(
+      selectedType?: AuthType,
+      config: Config = mockConfig,
+    ) {
+      let hook!: Awaited<
+        ReturnType<
+          typeof renderHook<ReturnType<typeof useAuthCommand>, unknown>
+        >
+      >;
+      await act(async () => {
+        hook = await renderHook(() =>
+          useAuthCommand(createSettings(selectedType), config),
+        );
+        await Promise.resolve();
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+      return hook;
+    }
+
     it('should initialize with Unauthenticated state', async () => {
-      const { result } = await renderHook(() =>
-        useAuthCommand(createSettings(AuthType.USE_NVIDIA_NIM), mockConfig),
-      );
+      const { result } = await renderUseAuthHook(AuthType.USE_NVIDIA_NIM);
       // Because we defer refreshAuth, the initial state is safely caught here
       expect(result.current.authState).toBe(AuthState.Unauthenticated);
 
@@ -152,9 +178,7 @@ describe('useAuth', () => {
     });
 
     it('should authenticate directly with stored key when no selectedType is set', async () => {
-      const { result } = await renderHook(() =>
-        useAuthCommand(createSettings(undefined), mockConfig),
-      );
+      const { result } = await renderUseAuthHook(undefined);
 
       await act(async () => {
         deferredRefreshAuth.resolve();
@@ -169,9 +193,7 @@ describe('useAuth', () => {
 
     it('should authenticate directly when NVIDIA_API_KEY env var is set and no selectedType is set', async () => {
       process.env['NVIDIA_API_KEY'] = 'env-key';
-      const { result } = await renderHook(() =>
-        useAuthCommand(createSettings(undefined), mockConfig),
-      );
+      const { result } = await renderUseAuthHook(undefined);
 
       await act(async () => {
         deferredRefreshAuth.resolve();
@@ -193,9 +215,7 @@ describe('useAuth', () => {
           }),
       );
 
-      const { result } = await renderHook(() =>
-        useAuthCommand(createSettings(undefined), mockConfig),
-      );
+      const { result } = await renderUseAuthHook(undefined);
 
       await act(async () => {
         deferredLoadKey.resolve(null);
@@ -213,9 +233,7 @@ describe('useAuth', () => {
           }),
       );
 
-      const { result } = await renderHook(() =>
-        useAuthCommand(createSettings(AuthType.USE_NVIDIA_NIM), mockConfig),
-      );
+      const { result } = await renderUseAuthHook(AuthType.USE_NVIDIA_NIM);
 
       await act(async () => {
         deferredLoadKey.resolve(null);
@@ -233,9 +251,7 @@ describe('useAuth', () => {
           }),
       );
 
-      const { result } = await renderHook(() =>
-        useAuthCommand(createSettings(AuthType.USE_NVIDIA_NIM), mockConfig),
-      );
+      const { result } = await renderUseAuthHook(AuthType.USE_NVIDIA_NIM);
 
       await act(async () => {
         deferredLoadKey.resolve('stored-key');
@@ -255,9 +271,7 @@ describe('useAuth', () => {
     it('should authenticate if USE_NVIDIA_NIM and env key is found', async () => {
       process.env['NVIDIA_API_KEY'] = 'env-key';
 
-      const { result } = await renderHook(() =>
-        useAuthCommand(createSettings(AuthType.USE_NVIDIA_NIM), mockConfig),
-      );
+      const { result } = await renderUseAuthHook(AuthType.USE_NVIDIA_NIM);
 
       await act(async () => {
         deferredRefreshAuth.resolve();
@@ -273,9 +287,7 @@ describe('useAuth', () => {
     it('should prioritize env key over stored key when both are present', async () => {
       process.env['NVIDIA_API_KEY'] = 'env-key';
 
-      const { result } = await renderHook(() =>
-        useAuthCommand(createSettings(AuthType.USE_NVIDIA_NIM), mockConfig),
-      );
+      const { result } = await renderUseAuthHook(AuthType.USE_NVIDIA_NIM);
 
       await act(async () => {
         deferredRefreshAuth.resolve();
@@ -290,21 +302,14 @@ describe('useAuth', () => {
 
     it('should set error if validation fails', async () => {
       mockValidateAuthMethod.mockResolvedValue('Validation Failed');
-      const { result } = await renderHook(() =>
-        useAuthCommand(
-          createSettings('other-auth-type' as AuthType),
-          mockConfig,
-        ),
-      );
+      const { result } = await renderUseAuthHook('other-auth-type' as AuthType);
 
       expect(result.current.authError).toBe('Validation Failed');
       expect(result.current.authState).toBe(AuthState.AwaitingApiKeyInput);
     });
 
     it('should authenticate successfully for valid auth type', async () => {
-      const { result } = await renderHook(() =>
-        useAuthCommand(createSettings(AuthType.USE_NVIDIA_NIM), mockConfig),
-      );
+      const { result } = await renderUseAuthHook(AuthType.USE_NVIDIA_NIM);
 
       await act(async () => {
         deferredRefreshAuth.resolve();
@@ -318,9 +323,7 @@ describe('useAuth', () => {
     });
 
     it('should handle refreshAuth failure', async () => {
-      const { result } = await renderHook(() =>
-        useAuthCommand(createSettings(AuthType.USE_NVIDIA_NIM), mockConfig),
-      );
+      const { result } = await renderUseAuthHook(AuthType.USE_NVIDIA_NIM);
 
       await act(async () => {
         deferredRefreshAuth.reject(new Error('Auth Failed'));
@@ -332,9 +335,7 @@ describe('useAuth', () => {
 
     it('should transition to AwaitingApiKeyInput without setting authError on ChangeAuthRequestedError', async () => {
       const { ChangeAuthRequestedError } = await import('@m31a/core');
-      const { result } = await renderHook(() =>
-        useAuthCommand(createSettings(AuthType.USE_NVIDIA_NIM), mockConfig),
-      );
+      const { result } = await renderUseAuthHook(AuthType.USE_NVIDIA_NIM);
 
       await act(async () => {
         deferredRefreshAuth.reject(new ChangeAuthRequestedError());

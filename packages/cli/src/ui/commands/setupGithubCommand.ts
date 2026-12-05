@@ -1,61 +1,51 @@
 import path from 'node:path';
 import * as fs from 'node:fs';
-import { Writable } from 'node:stream';
-import { ProxyAgent } from 'undici';
+import open from 'open';
 
 import type { CommandContext } from '../../ui/commands/types.js';
 import {
   getGitRepoRoot,
-  getLatestGitHubRelease,
   isGitHubRepository,
   getGitHubRepoInfo,
 } from '../../utils/gitUtils.js';
-
 import {
   CommandKind,
   type SlashCommand,
   type SlashCommandActionReturn,
 } from './types.js';
-import { getUrlOpenCommand } from '../../ui/utils/commandUtils.js';
 import { debugLogger } from '@m31a/core';
+import {
+  COMMAND_TEMPLATES,
+  GITHUB_COMMANDS_PATHS,
+  GITHUB_WORKFLOW_PATHS,
+  WORKFLOW_TEMPLATES,
+} from './setupGithubTemplates.js';
 
-export const GITHUB_WORKFLOW_PATHS = [
-  'm31a-dispatch/m31a-dispatch.yml',
-  'm31a-assistant/m31a-invoke.yml',
-  'm31a-assistant/m31a-plan-execute.yml',
-  'issue-triage/m31a-triage.yml',
-  'issue-triage/m31a-scheduled-triage.yml',
-  'pr-review/m31a-review.yml',
-];
+export { GITHUB_WORKFLOW_PATHS, GITHUB_COMMANDS_PATHS };
 
-export const GITHUB_COMMANDS_PATHS = [
-  'm31a-assistant/m31a-invoke.toml',
-  'm31a-assistant/m31a-plan-execute.toml',
-  'issue-triage/m31a-scheduled-triage.toml',
-  'issue-triage/m31a-triage.toml',
-  'pr-review/m31a-review.toml',
-];
+const GITHUB_SETUP_DOCS_URL =
+  'https://m31a.tonmoyinfrastructure.org/docs/tutorials/headless-ci/';
 
-const REPO_DOWNLOAD_URL = 'https://raw.githubusercontent.com/eshanized/M31A';
-const SOURCE_DIR = 'examples/workflows';
-// Generate OS-specific commands to open the GitHub pages needed for setup.
-function getOpenUrlsCommands(readmeUrl: string): string[] {
-  // Determine the OS-specific command to open URLs, ex: 'open', 'xdg-open', etc
-  const openCmd = getUrlOpenCommand();
-
-  // Build a list of URLs to open
-  const urlsToOpen = [readmeUrl];
-
-  const repoInfo = getGitHubRepoInfo();
-  if (repoInfo) {
-    urlsToOpen.push(
-      `https://github.com/${repoInfo.owner}/${repoInfo.repo}/settings/secrets/actions`,
-    );
+function canOpenBrowser(): boolean {
+  if (process.env['VITEST'] || process.env['NODE_ENV'] === 'test') {
+    return false;
   }
-
-  // Create and join the individual commands
-  const commands = urlsToOpen.map((url) => `${openCmd} "${url}"`);
-  return commands;
+  if (
+    (process.env['SANDBOX'] && process.env['SANDBOX'] !== 'sandbox-exec') ||
+    process.env['CI'] ||
+    process.env['SSH_TTY'] ||
+    process.env['SSH_CONNECTION']
+  ) {
+    return false;
+  }
+  if (
+    process.platform === 'linux' &&
+    !process.env['DISPLAY'] &&
+    !process.env['WAYLAND_DISPLAY']
+  ) {
+    return false;
+  }
+  return true;
 }
 
 // Add M31A specific entries to .gitignore file
@@ -88,7 +78,11 @@ export async function updateGitignore(gitRepoRoot: string): Promise<void> {
       );
 
       if (missingEntries.length > 0) {
-        const contentToAdd = '\n' + missingEntries.join('\n') + '\n';
+        const prefix =
+          existingContent.length > 0 && !existingContent.endsWith('\n')
+            ? '\n'
+            : '';
+        const contentToAdd = `${prefix}\n${missingEntries.join('\n')}\n`;
         await fs.promises.appendFile(gitignorePath, contentToAdd);
       }
     }
@@ -96,69 +90,6 @@ export async function updateGitignore(gitRepoRoot: string): Promise<void> {
     debugLogger.debug('Failed to update .gitignore:', error);
     // Continue without failing the whole command
   }
-}
-
-async function downloadFiles({
-  paths,
-  releaseTag,
-  targetDir,
-  proxy,
-  abortController,
-}: {
-  paths: string[];
-  releaseTag: string;
-  targetDir: string;
-  proxy: string | undefined;
-  abortController: AbortController;
-}): Promise<void> {
-  const downloads = [];
-  for (const fileBasename of paths) {
-    downloads.push(
-      (async () => {
-        const endpoint = `${REPO_DOWNLOAD_URL}/refs/tags/${releaseTag}/${SOURCE_DIR}/${fileBasename}`;
-        const response = await fetch(endpoint, {
-          method: 'GET',
-          dispatcher: proxy ? new ProxyAgent(proxy) : undefined,
-          /* eslint-disable @typescript-eslint/no-unsafe-type-assertion */
-          signal: (
-            AbortSignal as unknown as {
-              any: (signals: AbortSignal[]) => AbortSignal;
-            }
-          ).any([AbortSignal.timeout(30_000), abortController.signal]),
-          /* eslint-enable @typescript-eslint/no-unsafe-type-assertion */
-        } as RequestInit);
-
-        if (!response.ok) {
-          throw new Error(
-            `Invalid response code downloading ${endpoint}: ${response.status} - ${response.statusText}`,
-          );
-        }
-        const body = response.body;
-        if (!body) {
-          throw new Error(
-            `Empty body while downloading ${endpoint}: ${response.status} - ${response.statusText}`,
-          );
-        }
-
-        const destination = path.resolve(
-          targetDir,
-          path.basename(fileBasename),
-        );
-
-        const fileStream = fs.createWriteStream(destination, {
-          mode: 0o644, // -rw-r--r--, user(rw), group(r), other(r)
-          flags: 'w', // write and overwrite
-          flush: true,
-        });
-
-        await body.pipeTo(Writable.toWeb(fileStream));
-      })(),
-    );
-  }
-
-  await Promise.all(downloads).finally(() => {
-    abortController.abort();
-  });
 }
 
 async function createDirectory(dirPath: string): Promise<void> {
@@ -172,32 +103,42 @@ async function createDirectory(dirPath: string): Promise<void> {
   }
 }
 
-async function downloadSetupFiles({
-  configs,
-  releaseTag,
-  proxy,
-}: {
-  configs: Array<{ paths: string[]; targetDir: string }>;
-  releaseTag: string;
-  proxy: string | undefined;
-}): Promise<void> {
-  try {
-    await Promise.all(
-      configs.map(({ paths, targetDir }) => {
-        const abortController = new AbortController();
-        return downloadFiles({
-          paths,
-          releaseTag,
-          targetDir,
-          proxy,
-          abortController,
-        });
-      }),
-    );
-  } catch (error) {
-    debugLogger.debug('Failed to download required setup files: ', error);
-    throw error;
+async function writeSetupFiles(
+  configs: Array<{
+    paths: readonly string[];
+    templates: Record<string, string>;
+    targetDir: string;
+  }>,
+): Promise<void> {
+  const plannedWrites: Array<{ destination: string; content: string }> = [];
+
+  for (const { paths, templates, targetDir } of configs) {
+    for (const templatePath of paths) {
+      const content = templates[templatePath];
+      if (!content) {
+        throw new Error(
+          `Missing built-in GitHub setup template for ${templatePath}`,
+        );
+      }
+      plannedWrites.push({
+        destination: path.resolve(targetDir, path.basename(templatePath)),
+        content,
+      });
+    }
   }
+
+  for (const { targetDir } of configs) {
+    await createDirectory(targetDir);
+  }
+
+  await Promise.all(
+    plannedWrites.map(({ destination, content }) =>
+      fs.promises.writeFile(destination, content, {
+        encoding: 'utf8',
+        mode: 0o644,
+      }),
+    ),
+  );
 }
 
 export const setupGithubCommand: SlashCommand = {
@@ -208,7 +149,9 @@ export const setupGithubCommand: SlashCommand = {
   action: async (
     context: CommandContext,
   ): Promise<SlashCommandActionReturn> => {
-    if (!isGitHubRepository()) {
+    const targetDir = context?.services?.agentContext?.config?.getTargetDir?.();
+
+    if (!isGitHubRepository(targetDir)) {
       throw new Error(
         'Unable to determine the GitHub repository. /setup-github must be run from a git repository.',
       );
@@ -217,7 +160,7 @@ export const setupGithubCommand: SlashCommand = {
     // Find the root directory of the repo
     let gitRepoRoot: string;
     try {
-      gitRepoRoot = getGitRepoRoot();
+      gitRepoRoot = getGitRepoRoot(targetDir);
     } catch (error) {
       debugLogger.debug(`Failed to get git repo root:`, error);
       throw new Error(
@@ -225,50 +168,61 @@ export const setupGithubCommand: SlashCommand = {
       );
     }
 
-    // Get the latest release tag from GitHub
-    const proxy = context?.services?.agentContext?.config.getProxy();
-    const releaseTag = await getLatestGitHubRelease(proxy);
-    const readmeUrl = `https://github.com/eshanized/M31A/blob/${releaseTag}/README.md`;
-
-    // Create workflows directory
     const workflowsDir = path.join(gitRepoRoot, '.github', 'workflows');
-    await createDirectory(workflowsDir);
-
-    // Create commands directory
     const commandsDir = path.join(gitRepoRoot, '.github', 'commands');
-    await createDirectory(commandsDir);
 
-    await downloadSetupFiles({
-      configs: [
-        { paths: GITHUB_WORKFLOW_PATHS, targetDir: workflowsDir },
-        { paths: GITHUB_COMMANDS_PATHS, targetDir: commandsDir },
-      ],
-      releaseTag,
-      proxy,
-    });
+    await writeSetupFiles([
+      {
+        paths: GITHUB_WORKFLOW_PATHS,
+        templates: WORKFLOW_TEMPLATES,
+        targetDir: workflowsDir,
+      },
+      {
+        paths: GITHUB_COMMANDS_PATHS,
+        templates: COMMAND_TEMPLATES,
+        targetDir: commandsDir,
+      },
+    ]);
 
     // Add entries to .gitignore file
     await updateGitignore(gitRepoRoot);
 
-    // Print out a message
-    const commands = [];
-    if (process.platform !== 'win32') {
-      commands.push('set -eEuo pipefail');
+    let secretsUrl: string | undefined;
+    try {
+      const repoInfo = getGitHubRepoInfo(targetDir);
+      secretsUrl = `https://github.com/${repoInfo.owner}/${repoInfo.repo}/settings/secrets/actions`;
+    } catch (error) {
+      debugLogger.debug('Failed to resolve GitHub repository info:', error);
     }
-    commands.push(
-      `echo "Successfully downloaded ${GITHUB_WORKFLOW_PATHS.length} workflows , ${GITHUB_COMMANDS_PATHS.length} commands and updated .gitignore. Follow the steps in ${readmeUrl} (skipping the /setup-github step) to complete setup."`,
-    );
-    commands.push(...getOpenUrlsCommands(readmeUrl));
 
-    const command = `(${commands.join(' && ')})`;
+    if (canOpenBrowser()) {
+      const urlsToOpen = [GITHUB_SETUP_DOCS_URL];
+      if (secretsUrl) {
+        urlsToOpen.push(secretsUrl);
+      }
+      for (const url of urlsToOpen) {
+        try {
+          await open(url);
+        } catch (error) {
+          debugLogger.debug(`Failed to open browser URL ${url}:`, error);
+        }
+      }
+    }
+
+    const nextSteps = [
+      `Set up ${GITHUB_WORKFLOW_PATHS.length} workflows in ${workflowsDir}, ${GITHUB_COMMANDS_PATHS.length} commands in ${commandsDir}, and updated .gitignore.`,
+      '',
+      'Next steps:',
+      secretsUrl
+        ? `1. Add your \`NVIDIA_API_KEY\` repository secret at: ${secretsUrl}`
+        : '1. Add your `NVIDIA_API_KEY` secret in your GitHub repository Actions secrets.',
+      `2. Review the headless CI guide: ${GITHUB_SETUP_DOCS_URL}`,
+    ];
+
     return {
-      type: 'tool',
-      toolName: 'run_shell_command',
-      toolArgs: {
-        description:
-          'Setting up GitHub Actions to triage issues and review PRs with M31A.',
-        command,
-      },
+      type: 'message',
+      messageType: 'info',
+      content: nextSteps.join('\n'),
     };
   },
 };

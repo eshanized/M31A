@@ -164,11 +164,15 @@ describe('<ModelDialog />', () => {
       model: settingsModelOverride,
     });
     const config = createMockConfig(configOverride);
-    const result = await renderWithProviders(
-      <ModelDialog onClose={mockOnClose} />,
-      { config, settings },
-    );
-    await result.waitUntilReady();
+    let result!: Awaited<ReturnType<typeof renderWithProviders>>;
+    await act(async () => {
+      result = await renderWithProviders(
+        <ModelDialog onClose={mockOnClose} />,
+        { config, settings },
+      );
+      await result.waitUntilReady();
+      await Promise.resolve();
+    });
     return { ...result, settings, config };
   }
 
@@ -309,8 +313,11 @@ describe('<ModelDialog />', () => {
 
     await act(async () => {
       stdin.write('\u0012');
+      await Promise.resolve();
     });
-    await waitUntilReady();
+    await act(async () => {
+      await waitUntilReady();
+    });
 
     await waitFor(() => {
       expect(mockGetAllProviderModels).toHaveBeenCalledWith({

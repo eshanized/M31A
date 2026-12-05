@@ -41,7 +41,7 @@ if (process.stdout) {
 
 import './src/test-utils/customMatchers.js';
 
-let consoleErrorSpy: vi.SpyInstance;
+let originalConsoleError: typeof console.error | undefined;
 let actWarnings: Array<{ message: string; stack: string }> = [];
 
 let logSpy: vi.SpyInstance;
@@ -67,7 +67,10 @@ beforeEach(() => {
   debugSpy = vi.spyOn(debugLogger, 'debug').mockImplementation(() => {});
 
   actWarnings = [];
-  consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation((...args) => {
+  originalConsoleError = console.error;
+  // Wrap console.error directly so per-test vi.resetAllMocks() / vi.restoreAllMocks()
+  // cannot silently disable act(...) warning detection.
+  console.error = (...args: unknown[]) => {
     const firstArg = args[0];
     if (
       typeof firstArg === 'string' &&
@@ -103,11 +106,14 @@ beforeEach(() => {
         stack: relevantStack,
       });
     }
-  });
+  };
 });
 
 afterEach(() => {
-  consoleErrorSpy.mockRestore();
+  if (originalConsoleError) {
+    console.error = originalConsoleError;
+    originalConsoleError = undefined;
+  }
 
   logSpy?.mockRestore();
   warnSpy?.mockRestore();

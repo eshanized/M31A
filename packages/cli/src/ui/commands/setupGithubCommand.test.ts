@@ -1,6 +1,7 @@
 import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs/promises';
+import toml from '@iarna/toml';
 
 import { vi, describe, expect, it, afterEach, beforeEach } from 'vitest';
 import * as gitUtils from '../../utils/gitUtils.js';
@@ -8,15 +9,10 @@ import {
   setupGithubCommand,
   updateGitignore,
   GITHUB_WORKFLOW_PATHS,
+  GITHUB_COMMANDS_PATHS,
 } from './setupGithubCommand.js';
 import type { CommandContext } from './types.js';
-import * as commandUtils from '../utils/commandUtils.js';
-import { debugLogger, type ToolActionReturn } from '@m31a/core';
-
-vi.mock('child_process');
-
-// Mock fetch globally
-global.fetch = vi.fn();
+import { debugLogger, type MessageActionReturn } from '@m31a/core';
 
 vi.mock('../../utils/gitUtils.js', () => ({
   isGitHubRepository: vi.fn(),
@@ -25,11 +21,7 @@ vi.mock('../../utils/gitUtils.js', () => ({
   getGitHubRepoInfo: vi.fn(),
 }));
 
-vi.mock('../utils/commandUtils.js', () => ({
-  getUrlOpenCommand: vi.fn(),
-}));
-
-describe('setupGithubCommand', async () => {
+describe('setupGithubCommand', () => {
   let scratchDir = '';
 
   beforeEach(async () => {
@@ -41,174 +33,134 @@ describe('setupGithubCommand', async () => {
 
   afterEach(async () => {
     vi.restoreAllMocks();
-    if (scratchDir) await fs.rm(scratchDir, { recursive: true });
+    if (scratchDir) await fs.rm(scratchDir, { recursive: true, force: true });
   });
 
-  it('downloads workflows, updates gitignore, and includes pipefail on non-windows', async () => {
-    vi.spyOn(process, 'platform', 'get').mockReturnValue('linux');
-    const fakeRepoOwner = 'fake';
-    const fakeRepoName = 'repo';
-    const fakeRepoRoot = scratchDir;
-    const fakeReleaseVersion = 'v1.2.3';
-
+  it('writes all workflows and commands, updates gitignore, and returns setup instructions', async () => {
     const workflows = GITHUB_WORKFLOW_PATHS.map((p) => path.basename(p));
-
-    vi.mocked(global.fetch).mockImplementation(async (url) => {
-      const filename = path.basename(url.toString());
-      return new Response(filename, {
-        status: 200,
-        statusText: 'OK',
-        headers: { 'Content-Type': 'text/plain' },
-      });
-    });
+    const commands = GITHUB_COMMANDS_PATHS.map((p) => path.basename(p));
 
     vi.mocked(gitUtils.isGitHubRepository).mockReturnValueOnce(true);
-    vi.mocked(gitUtils.getGitRepoRoot).mockReturnValueOnce(fakeRepoRoot);
-    vi.mocked(gitUtils.getLatestGitHubRelease).mockResolvedValueOnce(
-      fakeReleaseVersion,
-    );
-    vi.mocked(gitUtils.getGitHubRepoInfo).mockReturnValue({
-      owner: fakeRepoOwner,
-      repo: fakeRepoName,
-    });
-    vi.mocked(commandUtils.getUrlOpenCommand).mockReturnValueOnce(
-      'fakeOpenCommand',
-    );
-
-    const result = (await setupGithubCommand.action?.(
-      {} as CommandContext,
-      '',
-    )) as ToolActionReturn;
-
-    const { command } = result.toolArgs;
-
-    // Check for pipefail
-    expect(command).toContain('set -eEuo pipefail');
-
-    // Check that the other commands are still present
-    expect(command).toContain('fakeOpenCommand');
-
-    // Verify that the workflows were downloaded
-    for (const workflow of workflows) {
-      const workflowFile = path.join(
-        scratchDir,
-        '.github',
-        'workflows',
-        workflow,
-      );
-      const contents = await fs.readFile(workflowFile, 'utf8');
-      expect(contents).toContain(workflow);
-    }
-
-    // Verify that .gitignore was created with the expected entries
-    const gitignorePath = path.join(scratchDir, '.gitignore');
-    const gitignoreExists = await fs
-      .access(gitignorePath)
-      .then(() => true)
-      .catch(() => false);
-    expect(gitignoreExists).toBe(true);
-
-    if (gitignoreExists) {
-      const gitignoreContent = await fs.readFile(gitignorePath, 'utf8');
-      expect(gitignoreContent).toContain('.m31a/');
-      expect(gitignoreContent).toContain('gha-creds-*.json');
-    }
-  });
-
-  it('downloads workflows, updates gitignore, and does not include pipefail on windows', async () => {
-    vi.spyOn(process, 'platform', 'get').mockReturnValue('win32');
-    const fakeRepoOwner = 'fake';
-    const fakeRepoName = 'repo';
-    const fakeRepoRoot = scratchDir;
-    const fakeReleaseVersion = 'v1.2.3';
-
-    const workflows = GITHUB_WORKFLOW_PATHS.map((p) => path.basename(p));
-    vi.mocked(global.fetch).mockImplementation(async (url) => {
-      const filename = path.basename(url.toString());
-      return new Response(filename, {
-        status: 200,
-        statusText: 'OK',
-        headers: { 'Content-Type': 'text/plain' },
-      });
-    });
-
-    vi.mocked(gitUtils.isGitHubRepository).mockReturnValueOnce(true);
-    vi.mocked(gitUtils.getGitRepoRoot).mockReturnValueOnce(fakeRepoRoot);
-    vi.mocked(gitUtils.getLatestGitHubRelease).mockResolvedValueOnce(
-      fakeReleaseVersion,
-    );
-    vi.mocked(gitUtils.getGitHubRepoInfo).mockReturnValue({
-      owner: fakeRepoOwner,
-      repo: fakeRepoName,
-    });
-    vi.mocked(commandUtils.getUrlOpenCommand).mockReturnValueOnce(
-      'fakeOpenCommand',
-    );
-
-    const result = (await setupGithubCommand.action?.(
-      {} as CommandContext,
-      '',
-    )) as ToolActionReturn;
-
-    const { command } = result.toolArgs;
-
-    // Check for pipefail
-    expect(command).not.toContain('set -eEuo pipefail');
-
-    // Check that the other commands are still present
-    expect(command).toContain('fakeOpenCommand');
-
-    // Verify that the workflows were downloaded
-    for (const workflow of workflows) {
-      const workflowFile = path.join(
-        scratchDir,
-        '.github',
-        'workflows',
-        workflow,
-      );
-      const contents = await fs.readFile(workflowFile, 'utf8');
-      expect(contents).toContain(workflow);
-    }
-
-    // Verify that .gitignore was created with the expected entries
-    const gitignorePath = path.join(scratchDir, '.gitignore');
-    const gitignoreExists = await fs
-      .access(gitignorePath)
-      .then(() => true)
-      .catch(() => false);
-    expect(gitignoreExists).toBe(true);
-
-    if (gitignoreExists) {
-      const gitignoreContent = await fs.readFile(gitignorePath, 'utf8');
-      expect(gitignoreContent).toContain('.m31a/');
-      expect(gitignoreContent).toContain('gha-creds-*.json');
-    }
-  });
-
-  it('throws an error when download fails', async () => {
-    const fakeRepoRoot = scratchDir;
-    const fakeReleaseVersion = 'v1.2.3';
-
-    vi.mocked(global.fetch).mockResolvedValue(
-      new Response('Not Found', {
-        status: 404,
-        statusText: 'Not Found',
-      }),
-    );
-
-    vi.mocked(gitUtils.isGitHubRepository).mockReturnValueOnce(true);
-    vi.mocked(gitUtils.getGitRepoRoot).mockReturnValueOnce(fakeRepoRoot);
-    vi.mocked(gitUtils.getLatestGitHubRelease).mockResolvedValueOnce(
-      fakeReleaseVersion,
-    );
-    vi.mocked(gitUtils.getGitHubRepoInfo).mockReturnValue({
+    vi.mocked(gitUtils.getGitRepoRoot).mockReturnValueOnce(scratchDir);
+    vi.mocked(gitUtils.getGitHubRepoInfo).mockReturnValueOnce({
       owner: 'fake',
       repo: 'repo',
     });
 
+    const result = (await setupGithubCommand.action?.(
+      {} as CommandContext,
+      '',
+    )) as MessageActionReturn;
+
+    expect(result.type).toBe('message');
+    expect(result.messageType).toBe('info');
+    expect(result.content).toContain(
+      'https://github.com/fake/repo/settings/secrets/actions',
+    );
+    expect(result.content).toContain('NVIDIA_API_KEY');
+    expect(result.content).toContain(
+      'https://m31a.tonmoyinfrastructure.org/docs/tutorials/headless-ci/',
+    );
+
+    for (const workflow of workflows) {
+      const workflowFile = path.join(
+        scratchDir,
+        '.github',
+        'workflows',
+        workflow,
+      );
+      const contents = await fs.readFile(workflowFile, 'utf8');
+      expect(contents.length).toBeGreaterThan(0);
+      expect(contents).toContain('jobs:');
+    }
+
+    for (const commandFile of commands) {
+      const fullPath = path.join(
+        scratchDir,
+        '.github',
+        'commands',
+        commandFile,
+      );
+      const contents = await fs.readFile(fullPath, 'utf8');
+      const parsed = toml.parse(contents) as {
+        description?: string;
+        prompt?: string;
+      };
+      expect(typeof parsed.description).toBe('string');
+      expect(typeof parsed.prompt).toBe('string');
+      expect(parsed.prompt).toContain('{{args}}');
+    }
+
+    const gitignorePath = path.join(scratchDir, '.gitignore');
+    const gitignoreContent = await fs.readFile(gitignorePath, 'utf8');
+    expect(gitignoreContent).toContain('.m31a/');
+    expect(gitignoreContent).toContain('gha-creds-*.json');
+  });
+
+  it('passes agentContext targetDir to gitUtils helpers', async () => {
+    vi.mocked(gitUtils.isGitHubRepository).mockReturnValueOnce(true);
+    vi.mocked(gitUtils.getGitRepoRoot).mockReturnValueOnce(scratchDir);
+    vi.mocked(gitUtils.getGitHubRepoInfo).mockReturnValueOnce({
+      owner: 'fake',
+      repo: 'repo',
+    });
+
+    const context = {
+      services: {
+        agentContext: {
+          config: {
+            getTargetDir: () => scratchDir,
+          },
+        },
+      },
+    } as unknown as CommandContext;
+
+    await setupGithubCommand.action?.(context, '');
+
+    expect(gitUtils.isGitHubRepository).toHaveBeenCalledWith(scratchDir);
+    expect(gitUtils.getGitRepoRoot).toHaveBeenCalledWith(scratchDir);
+    expect(gitUtils.getGitHubRepoInfo).toHaveBeenCalledWith(scratchDir);
+  });
+
+  it('succeeds even when getGitHubRepoInfo cannot resolve origin', async () => {
+    vi.mocked(gitUtils.isGitHubRepository).mockReturnValueOnce(true);
+    vi.mocked(gitUtils.getGitRepoRoot).mockReturnValueOnce(scratchDir);
+    vi.mocked(gitUtils.getGitHubRepoInfo).mockImplementationOnce(() => {
+      throw new Error('No origin remote');
+    });
+
+    const result = (await setupGithubCommand.action?.(
+      {} as CommandContext,
+      '',
+    )) as MessageActionReturn;
+
+    expect(result.type).toBe('message');
+    expect(result.messageType).toBe('info');
+    expect(result.content).toContain('NVIDIA_API_KEY');
+    expect(result.content).not.toContain('undefined');
+  });
+
+  it('throws an error when not in a GitHub repository', async () => {
+    vi.mocked(gitUtils.isGitHubRepository).mockReturnValueOnce(false);
+
     await expect(
       setupGithubCommand.action?.({} as CommandContext, ''),
-    ).rejects.toThrow(/Invalid response code downloading.*404 - Not Found/);
+    ).rejects.toThrow(
+      /Unable to determine the GitHub repository\. \/setup-github must be run from a git repository\./,
+    );
+  });
+
+  it('throws an error when git repo root cannot be resolved', async () => {
+    vi.mocked(gitUtils.isGitHubRepository).mockReturnValueOnce(true);
+    vi.mocked(gitUtils.getGitRepoRoot).mockImplementationOnce(() => {
+      throw new Error('git failed');
+    });
+
+    await expect(
+      setupGithubCommand.action?.({} as CommandContext, ''),
+    ).rejects.toThrow(
+      /Unable to determine the GitHub repository\. \/setup-github must be run from a git repository\./,
+    );
   });
 });
 
@@ -220,7 +172,7 @@ describe('updateGitignore', () => {
   });
 
   afterEach(async () => {
-    if (scratchDir) await fs.rm(scratchDir, { recursive: true });
+    if (scratchDir) await fs.rm(scratchDir, { recursive: true, force: true });
   });
 
   it('creates a new .gitignore file when none exists', async () => {
@@ -244,6 +196,17 @@ describe('updateGitignore', () => {
     expect(content).toBe(
       '# Existing content\nnode_modules/\n\n.m31a/\ngha-creds-*.json\n',
     );
+  });
+
+  it('appends cleanly when existing .gitignore lacks trailing newline', async () => {
+    const gitignorePath = path.join(scratchDir, '.gitignore');
+    await fs.writeFile(gitignorePath, 'node_modules/');
+
+    await updateGitignore(scratchDir);
+
+    const content = await fs.readFile(gitignorePath, 'utf8');
+
+    expect(content).toBe('node_modules/\n\n.m31a/\ngha-creds-*.json\n');
   });
 
   it('does not add duplicate entries', async () => {

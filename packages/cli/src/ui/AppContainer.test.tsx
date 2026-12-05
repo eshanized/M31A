@@ -606,7 +606,10 @@ describe('AppContainer State Management', () => {
       );
 
       await waitFor(() => {
-        expect(validateAuthMethod).toHaveBeenCalledWith('oauth-personal');
+        expect(validateAuthMethod).toHaveBeenCalledWith(
+          'oauth-personal',
+          expect.anything(),
+        );
         expect(mockOnAuthError).toHaveBeenCalledWith('Validation Failed');
       });
 
