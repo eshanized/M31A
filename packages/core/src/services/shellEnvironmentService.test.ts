@@ -57,11 +57,11 @@ describe('mergePathEntries', () => {
     ).toBe('C:\\Tools;C:\\Windows;D:\\Apps');
   });
 
-  it('preserves case-sensitive entries when case-insensitive comparison is disabled', () => {
+  it('keeps case-sensitive path entries', () => {
     expect(mergePathEntries('/Bin:/bin', undefined, ':')).toBe('/Bin:/bin');
   });
 
-  it('drops empty entries and returns undefined when no usable entries remain', () => {
+  it('drops empty path entries', () => {
     expect(mergePathEntries('::', ':', ':')).toBeUndefined();
     expect(mergePathEntries(undefined, undefined, ':')).toBeUndefined();
   });
@@ -74,7 +74,7 @@ describe('parseLoginShellPath', () => {
     ).toBe('/usr/local/bin:/usr/bin');
   });
 
-  it('uses the last marker when startup output contains an earlier marker', () => {
+  it('uses the last marker', () => {
     expect(
       parseLoginShellPath(
         `${MARKER}/wrong/bin\n${MARKER}/right/bin\n`,
@@ -82,14 +82,14 @@ describe('parseLoginShellPath', () => {
     ).toBe('/right/bin');
   });
 
-  it('returns undefined when the marker is missing or the PATH is empty', () => {
+  it('returns undefined without a valid marker', () => {
     expect(parseLoginShellPath('ordinary shell output')).toBeUndefined();
     expect(parseLoginShellPath(`${MARKER}\n`)).toBeUndefined();
   });
 });
 
 describe('createShellEnvironmentResolver', () => {
-  it('probes bash as an interactive login shell and imports only PATH', async () => {
+  it('probes bash and imports only PATH', async () => {
     const child = createChild();
     const spawn = vi.fn(
       (_file: string, _args: string[], _options: SpawnOptions) => child,
@@ -109,7 +109,10 @@ describe('createShellEnvironmentResolver', () => {
     );
     expect(spawn.mock.calls[0]?.[1]?.[3]).toContain('"$PATH"');
 
-    child.stdout?.emit('data', Buffer.from(`${MARKER}/opt/homebrew/bin:/usr/bin:/app/bin\n`));
+    child.stdout?.emit(
+      'data',
+      Buffer.from(`${MARKER}/opt/homebrew/bin:/usr/bin:/app/bin\n`),
+    );
     child.emit('close', 0, null);
     const result = await resultPromise;
 
@@ -125,7 +128,10 @@ describe('createShellEnvironmentResolver', () => {
       (_file: string, _args: string[], _options: SpawnOptions) => child,
     );
     const resolver = createResolver(spawn as unknown as LoginShellSpawn);
-    const promise = resolver({ SHELL: '/usr/local/bin/fish', PATH: '/usr/bin' });
+    const promise = resolver({
+      SHELL: '/usr/local/bin/fish',
+      PATH: '/usr/bin',
+    });
 
     expect(spawn.mock.calls[0]?.[1]?.[3]).toContain('string join');
     child.stdout?.emit('data', `${MARKER}/home/user/.local/bin:/usr/bin\n`);
@@ -144,7 +150,10 @@ describe('createShellEnvironmentResolver', () => {
     const promise = resolver({ SHELL: '/bin/zsh', PATH: '/usr/bin' });
 
     expect(spawn.mock.calls[0]?.[1]?.slice(0, 3)).toEqual(['-i', '-l', '-c']);
-    child.stdout?.emit('data', Buffer.from(`${MARKER}/login/zsh/bin:/usr/bin\n`));
+    child.stdout?.emit(
+      'data',
+      Buffer.from(`${MARKER}/login/zsh/bin:/usr/bin\n`),
+    );
     child.emit('close', 0, null);
     await expect(promise).resolves.toMatchObject({
       PATH: '/login/zsh/bin:/usr/bin',
@@ -186,7 +195,10 @@ describe('createShellEnvironmentResolver', () => {
       expect.any(Array),
       expect.any(Object),
     );
-    child.stdout?.emit('data', Buffer.from(`${MARKER}/opt/homebrew/bin:/usr/bin\n`));
+    child.stdout?.emit(
+      'data',
+      Buffer.from(`${MARKER}/opt/homebrew/bin:/usr/bin\n`),
+    );
     child.emit('close', 0, null);
     await expect(promise).resolves.toMatchObject({
       PATH: '/opt/homebrew/bin:/usr/bin',
@@ -217,7 +229,7 @@ describe('createShellEnvironmentResolver', () => {
     expect(spawn).not.toHaveBeenCalled();
   });
 
-  it('falls back to the inherited PATH when the probe emits no marker', async () => {
+  it('falls back when the marker is missing', async () => {
     const child = createChild();
     const spawn = vi.fn(
       (_file: string, _args: string[], _options: SpawnOptions) => child,
@@ -230,7 +242,7 @@ describe('createShellEnvironmentResolver', () => {
     await expect(promise).resolves.toMatchObject({ PATH: '/app/bin' });
   });
 
-  it('keeps PATH absent when neither the probe nor the parent provides one', async () => {
+  it('keeps PATH absent when neither source has one', async () => {
     const child = createChild();
     const spawn = vi.fn(
       (_file: string, _args: string[], _options: SpawnOptions) => child,
@@ -277,7 +289,7 @@ describe('createShellEnvironmentResolver', () => {
     await expect(promise).resolves.toMatchObject({ PATH: '/app/bin' });
   });
 
-  it('ignores child error events after the close event has already settled', async () => {
+  it('ignores errors after close', async () => {
     const child = createChild();
     const spawn = vi.fn(
       (_file: string, _args: string[], _options: SpawnOptions) => child,
@@ -311,7 +323,7 @@ describe('createShellEnvironmentResolver', () => {
     expect(child.kill).toHaveBeenCalledWith('SIGTERM');
   });
 
-  it('still resolves the fallback if terminating a timed-out shell throws', async () => {
+  it('resolves fallback if timeout kill throws', async () => {
     vi.useFakeTimers();
     const child = createChild();
     child.kill.mockImplementation(() => {
@@ -331,7 +343,7 @@ describe('createShellEnvironmentResolver', () => {
     await expect(promise).resolves.toMatchObject({ PATH: '/app/bin' });
   });
 
-  it('memoizes concurrent and repeated lookups but returns fresh objects', async () => {
+  it('memoizes concurrent and repeated lookups', async () => {
     const child = createChild();
     const spawn = vi.fn(
       (_file: string, _args: string[], _options: SpawnOptions) => child,
@@ -356,22 +368,32 @@ describe('createShellEnvironmentResolver', () => {
     expect(spawn).toHaveBeenCalledTimes(1);
   });
 
-  it('refreshes the memoized result when the environment PATH changes', async () => {
+  it('refreshes cache when PATH changes', async () => {
     const children = [createChild(), createChild()];
     const spawn = vi.fn(() => children.shift()!);
     const resolver = createResolver(spawn as unknown as LoginShellSpawn);
     const env: NodeJS.ProcessEnv = { SHELL: '/bin/bash', PATH: '/app/bin' };
 
     const firstPromise = resolver(env);
-    const firstChild = spawn.mock.results[0]?.value as ReturnType<typeof createChild>;
-    firstChild.stdout?.emit('data', Buffer.from(`${MARKER}/login/bin:/app/bin\n`));
+    const firstChild = spawn.mock.results[0]?.value as ReturnType<
+      typeof createChild
+    >;
+    firstChild.stdout?.emit(
+      'data',
+      Buffer.from(`${MARKER}/login/bin:/app/bin\n`),
+    );
     firstChild.emit('close', 0, null);
     await firstPromise;
 
     env['PATH'] = '/app/bin:/new/bin';
     const secondPromise = resolver(env);
-    const secondChild = spawn.mock.results[1]?.value as ReturnType<typeof createChild>;
-    secondChild.stdout?.emit('data', Buffer.from(`${MARKER}/new-login/bin:/app/bin:/new/bin\n`));
+    const secondChild = spawn.mock.results[1]?.value as ReturnType<
+      typeof createChild
+    >;
+    secondChild.stdout?.emit(
+      'data',
+      Buffer.from(`${MARKER}/new-login/bin:/app/bin:/new/bin\n`),
+    );
     secondChild.emit('close', 0, null);
 
     await expect(secondPromise).resolves.toMatchObject({
