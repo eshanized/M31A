@@ -196,13 +196,7 @@ describe('<ModelDialog />', () => {
 
     const initialCallCount = mockGetAllProviderModels.mock.calls.length;
 
-    // Enter search mode with `/`
-    await act(async () => {
-      stdin.write('/');
-    });
-    await waitUntilReady();
-
-    // Filter to Groq's Llama 3.3 70B Versatile without triggering HTTP calls
+    // Live type-to-filter is active immediately on open without pressing `/`
     await act(async () => {
       stdin.write('llama-3.3-70b-versatile');
     });
@@ -304,7 +298,7 @@ describe('<ModelDialog />', () => {
     unmount();
   });
 
-  it('refreshes catalogues when pressing `r`', async () => {
+  it('refreshes catalogues when pressing Ctrl+R', async () => {
     const { stdin, waitUntilReady, unmount } = await renderDialog();
 
     await waitFor(() => {
@@ -314,7 +308,7 @@ describe('<ModelDialog />', () => {
     });
 
     await act(async () => {
-      stdin.write('r');
+      stdin.write('\u0012');
     });
     await waitUntilReady();
 
@@ -326,8 +320,20 @@ describe('<ModelDialog />', () => {
     unmount();
   });
 
-  it('closes dialog on Escape from browse view', async () => {
-    const { stdin, waitUntilReady, unmount } = await renderDialog();
+  it('clears search on first Escape and closes dialog on Escape when search is empty', async () => {
+    const { lastFrame, stdin, waitUntilReady, unmount } = await renderDialog();
+
+    await act(async () => {
+      stdin.write('groq');
+    });
+    await waitUntilReady();
+    expect(lastFrame()).toContain('groq');
+
+    await act(async () => {
+      stdin.write('\u001B');
+    });
+    await waitUntilReady();
+    expect(mockOnClose).not.toHaveBeenCalled();
 
     await act(async () => {
       stdin.write('\u001B');
@@ -341,11 +347,7 @@ describe('<ModelDialog />', () => {
   it('renders custom model entry subview and submits non-NVIDIA custom model IDs', async () => {
     const { lastFrame, stdin, waitUntilReady, unmount } = await renderDialog();
 
-    // Search for Groq custom model action
-    await act(async () => {
-      stdin.write('/');
-    });
-    await waitUntilReady();
+    // Type immediately to filter to Groq custom model action
     await act(async () => {
       stdin.write('Custom Groq');
     });
@@ -393,11 +395,7 @@ describe('<ModelDialog />', () => {
       setThinkingEffort: mockSetThinkingEffort,
     });
 
-    // Search for Thinking effort action
-    await act(async () => {
-      stdin.write('/');
-    });
-    await waitUntilReady();
+    // Filter directly to Thinking effort action
     await act(async () => {
       stdin.write('Thinking effort');
     });
