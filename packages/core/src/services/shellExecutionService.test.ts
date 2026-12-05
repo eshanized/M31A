@@ -348,7 +348,7 @@ describe('ShellExecutionService', () => {
         (pty) => {
           pty.onExit.mock.calls[0][0]({ exitCode: 0, signal: null });
         },
-        { ...shellExecutionConfig, useHostShellEnvironment: true },
+        { ...shellExecutionConfig, discoverLoginShellPath: true },
       );
 
       expect(mockResolveShellEnvironment).toHaveBeenCalledWith(process.env);
@@ -407,7 +407,7 @@ describe('ShellExecutionService', () => {
         (pty) => {
           pty.onExit.mock.calls[0][0]({ exitCode: 0, signal: null });
         },
-        { ...shellExecutionConfig, env: hostEnv, useHostShellEnvironment: true },
+        { ...shellExecutionConfig, env: hostEnv, discoverLoginShellPath: true },
       );
 
       expect(mockResolveShellEnvironment).toHaveBeenCalledWith(hostEnv);
@@ -418,7 +418,13 @@ describe('ShellExecutionService', () => {
       expect(spawnOptions.env?.['CUSTOM_FLAG']).toBe('present');
     });
 
-    it('should not import the host login PATH into sandboxed execution', async () => {
+    it('should discover login PATH for sandboxed commands without importing other shell variables', async () => {
+      mockResolveShellEnvironment.mockImplementation(
+        async (env: NodeJS.ProcessEnv) => ({
+          ...env,
+          PATH: `/login/bin${path.delimiter}${env['PATH'] ?? ''}`,
+        }),
+      );
       await simulateExecution(
         'inside-sandbox --version',
         (pty) => {
@@ -426,14 +432,20 @@ describe('ShellExecutionService', () => {
         },
         {
           ...shellExecutionConfig,
-          useHostShellEnvironment: true,
+          discoverLoginShellPath: true,
           sandboxConfig: { enabled: true } as NonNullable<
             ShellExecutionConfig['sandboxConfig']
           >,
         },
       );
 
-      expect(mockResolveShellEnvironment).not.toHaveBeenCalled();
+      expect(mockResolveShellEnvironment).toHaveBeenCalledWith(process.env);
+      const spawnOptions = mockPtySpawn.mock.calls[0]?.[2] as {
+        env?: NodeJS.ProcessEnv;
+      };
+      expect(spawnOptions.env?.['PATH']).toBe(
+        `/login/bin${path.delimiter}/test/path`,
+      );
     });
 
     it('should strip ANSI color codes from output', async () => {
