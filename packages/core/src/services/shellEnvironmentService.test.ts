@@ -270,6 +270,7 @@ describe('createShellEnvironmentResolver', () => {
     );
     const resolver = createResolver(spawn as unknown as LoginShellSpawn, {
       platform: 'darwin',
+      getUserShell: () => undefined,
     });
     const promise = resolver({ SHELL: '  ', PATH: '/usr/bin' });
 
@@ -290,13 +291,16 @@ describe('createShellEnvironmentResolver', () => {
 
   it('does not probe on Windows', async () => {
     const spawn = vi.fn();
+    const getUserShell = vi.fn(() => '/bin/zsh');
     const resolver = createResolver(spawn as unknown as LoginShellSpawn, {
       platform: 'win32',
+      getUserShell,
     });
     const env = { PATH: 'C:\\Windows\\System32' };
 
     await expect(resolver(env)).resolves.toEqual(env);
     expect(spawn).not.toHaveBeenCalled();
+    expect(getUserShell).not.toHaveBeenCalled();
   });
 
   it('supports opting out of login-shell PATH discovery', async () => {
@@ -325,17 +329,20 @@ describe('createShellEnvironmentResolver', () => {
     await expect(promise).resolves.toMatchObject({ PATH: '/app/bin' });
   });
 
-  it('keeps PATH absent when neither source has one', async () => {
+  it('keeps PATH absent when neither source has one and memoizes that result', async () => {
     const child = createChild();
     const spawn = vi.fn(
       (_file: string, _args: string[], _options: SpawnOptions) => child,
     );
     const resolver = createResolver(spawn as unknown as LoginShellSpawn);
-    const promise = resolver({ SHELL: '/bin/bash' });
+    const env: NodeJS.ProcessEnv = { SHELL: '/bin/bash' };
+    const promise = resolver(env);
 
     child.emit('close', 0, null);
     const result = await promise;
     expect(result).not.toHaveProperty('PATH');
+    await expect(resolver(env)).resolves.not.toHaveProperty('PATH');
+    expect(spawn).toHaveBeenCalledOnce();
   });
 
   it('falls back when stdout is unavailable', async () => {
