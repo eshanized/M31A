@@ -11,6 +11,12 @@ const NETWORK_RELIANT_TOOLS = new Set([
   'pnpm',
   'bun',
   'git',
+  'gh',
+  'claude',
+  'codex',
+  'gemini',
+  'opencode',
+  'aider',
   'ssh',
   'scp',
   'sftp',
@@ -110,13 +116,39 @@ export async function getProactiveToolSuggestions(
   } else if (normalizedCommand === 'git') {
     readOnlyPaths.push(path.join(home, '.ssh'));
     readOnlyPaths.push(path.join(home, '.gitconfig'));
+    readOnlyPaths.push(path.join(home, '.git-credentials'));
+    readOnlyPaths.push(path.join(home, '.config', 'gh'));
+    readOnlyPaths.push(path.join(home, '.config', 'git'));
+    if (process.env['SSH_AUTH_SOCK'] && path.isAbsolute(process.env['SSH_AUTH_SOCK'])) {
+      readOnlyPaths.push(process.env['SSH_AUTH_SOCK']);
+    }
     optionalCachePaths.push(path.join(home, '.cache'));
+  } else if (normalizedCommand === 'gh') {
+    readOnlyPaths.push(path.join(home, '.config', 'gh'));
+    readOnlyPaths.push(path.join(home, '.config', 'git'));
+    optionalCachePaths.push(path.join(home, '.cache'));
+  } else if (normalizedCommand === 'claude') {
+    readOnlyPaths.push(path.join(home, '.claude'));
+  } else if (normalizedCommand === 'codex') {
+    readOnlyPaths.push(path.join(home, '.codex'));
+  } else if (normalizedCommand === 'gemini') {
+    readOnlyPaths.push(path.join(home, '.gemini'));
+  } else if (normalizedCommand === 'opencode') {
+    readOnlyPaths.push(path.join(home, '.config', 'opencode'));
+    readOnlyPaths.push(path.join(home, '.local', 'share', 'opencode'));
+  } else if (normalizedCommand === 'aider') {
+    readOnlyPaths.push(path.join(home, '.aider.conf.yml'));
+    readOnlyPaths.push(path.join(home, '.aider.model.settings.yml'));
+    readOnlyPaths.push(path.join(home, '.config', 'aider'));
   } else if (
     normalizedCommand === 'ssh' ||
     normalizedCommand === 'scp' ||
     normalizedCommand === 'sftp'
   ) {
     readOnlyPaths.push(path.join(home, '.ssh'));
+    if (process.env['SSH_AUTH_SOCK'] && path.isAbsolute(process.env['SSH_AUTH_SOCK'])) {
+      readOnlyPaths.push(process.env['SSH_AUTH_SOCK']);
+    }
   }
 
   // Windows specific paths
@@ -131,6 +163,8 @@ export async function getProactiveToolSuggestions(
       if (localAppData) {
         optionalCachePaths.push(path.join(localAppData, 'npm-cache'));
       }
+    } else if (normalizedCommand === 'gh' && appData) {
+      readOnlyPaths.push(path.join(appData, 'GitHub CLI'));
     }
   }
 
