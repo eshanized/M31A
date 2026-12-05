@@ -21,7 +21,7 @@ export interface ShellCredentialAccess {
 }
 
 function isWindowsPath(value: string): boolean {
-  return /^[a-z]:[\\/]/i.test(value) || value.startsWith('\\\\\\\\');
+  return /^[a-z]:[\\/]/i.test(value) || value.startsWith('\\\\');
 }
 
 function getPathApi(...values: string[]): typeof path {
