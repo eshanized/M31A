@@ -132,6 +132,7 @@ describe('createShellEnvironmentResolver', () => {
       SHELL: '/bin/bash',
       PATH: '/app/bin:/usr/bin',
       API_TOKEN: 'existing-process-value',
+      UNSET_PROFILE_INPUT: undefined,
     };
     const resolver = createResolver(spawn as unknown as LoginShellSpawn);
 
@@ -154,6 +155,7 @@ describe('createShellEnvironmentResolver', () => {
     expect(result['API_TOKEN']).toBe(env['API_TOKEN']);
     expect(env['PATH']).toBe('/app/bin:/usr/bin');
     expect(Object.keys(result)).toEqual(Object.keys(env));
+    expect(result['UNSET_PROFILE_INPUT']).toBeUndefined();
   });
 
   it('uses fish-specific PATH syntax', async () => {
