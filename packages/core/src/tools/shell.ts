@@ -26,6 +26,7 @@ import {
   ShellExecutionService,
   type ShellOutputEvent,
 } from '../services/shellExecutionService.js';
+import { resolveShellCredentialAccess } from '../services/shellCredentialAccess.js';
 import { formatBytes } from '../utils/formatters.js';
 import type { AnsiOutput } from '../utils/terminalSerializer.js';
 import {
@@ -806,6 +807,21 @@ export class ShellToolInvocation extends BaseToolInvocation<
     let isBackgrounded = false;
 
     const timeoutMs = this.context.config.getShellToolInactivityTimeout();
+    const credentialCommandRoots = getCommandRoots(strippedCommand);
+    const credentialPermissionSources = [
+      this.params[PARAM_ADDITIONAL_PERMISSIONS],
+      this.proactivePermissionsConfirmed,
+      ...credentialCommandRoots.map((root) =>
+        this.context.config.sandboxPolicyManager.getCommandPermissions(root),
+      ),
+    ];
+    const credentialAccess = resolveShellCredentialAccess({
+      commandRoots: credentialCommandRoots,
+      permissionSources: credentialPermissionSources,
+      sandboxEnabled: this.context.config.getSandboxEnabled(),
+      homeDirectory: os.homedir(),
+      sshAuthSocket: this.context.config.env?.['SSH_AUTH_SOCK'],
+    });
     const timeoutController = new AbortController();
     let timeoutTimer: NodeJS.Timeout | undefined;
     let trailingFlushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -974,6 +990,11 @@ export class ShellToolInvocation extends BaseToolInvocation<
           {
             ...shellExecutionConfig,
             env: this.context.config.env,
+            useHostShellEnvironment: !this.context.config.getSandboxEnabled(),
+            allowGitCredentialHelpers:
+              credentialAccess.allowGitCredentialHelpers,
+            allowSshCredentials: credentialAccess.allowSshCredentials,
+            allowSshAgent: credentialAccess.allowSshAgent,
             sessionId: this.context.config?.getSessionId?.() ?? 'default',
             pager: 'cat',
             sanitizationConfig:
