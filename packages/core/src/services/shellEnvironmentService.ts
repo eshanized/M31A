@@ -43,6 +43,19 @@ export function mergePathEntries(
   return entries.length > 0 ? entries.join(delimiter) : undefined;
 }
 
+
+/**
+ * Config.env is an override set, not a complete process environment. Compose
+ * it over the inherited host environment before resolving PATH or execution
+ * permissions so partial overrides do not hide SHELL, PATH or agent sockets.
+ */
+export function mergeShellExecutionEnvironment(
+  inherited: NodeJS.ProcessEnv,
+  overrides?: Record<string, string | undefined>,
+): NodeJS.ProcessEnv {
+  return { ...inherited, ...overrides };
+}
+
 /** Extract only the PATH value printed by the login-shell probe. */
 export function parseLoginShellPath(output: string): string | undefined {
   const markerIndex = output.lastIndexOf(LOGIN_SHELL_PATH_MARKER);
