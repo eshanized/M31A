@@ -709,6 +709,10 @@ export class ShellExecutionService {
       // Forward only after the command's sandbox permission explicitly grants
       // this socket path.
       baseEnv['SSH_AUTH_SOCK'] = sshAuthSocket;
+    } else {
+      // The sanitizer may be configured to preserve the complete host
+      // environment. Never let that bypass the credential approval decision.
+      delete baseEnv['SSH_AUTH_SOCK'];
     }
 
     // 3. Prepare Sandboxed Command
