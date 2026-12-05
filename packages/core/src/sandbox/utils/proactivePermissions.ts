@@ -144,7 +144,7 @@ export async function getProactiveToolSuggestions(
   } else if (normalizedCommand === 'git') {
     readOnlyPaths.push(path.join(home, '.ssh'));
     readOnlyPaths.push(path.join(home, '.gitconfig'));
-    readOnlyPaths.push(path.join(home, '.git-credentials'));
+    primaryCachePaths.push(path.join(home, '.git-credentials'));
     readOnlyPaths.push(path.join(xdgConfigHome, 'gh'));
     readOnlyPaths.push(path.join(xdgConfigHome, 'git'));
     const globalGitConfig = environment['GIT_CONFIG_GLOBAL'];
@@ -162,7 +162,7 @@ export async function getProactiveToolSuggestions(
       'GH_CONFIG_DIR',
       path.join(xdgConfigHome, 'gh'),
     );
-    readOnlyPaths.push(ghConfig);
+    primaryCachePaths.push(ghConfig);
     readOnlyPaths.push(path.join(xdgConfigHome, 'git'));
     optionalCachePaths.push(path.join(home, '.cache'));
   } else if (normalizedCommand === 'claude') {
@@ -206,7 +206,7 @@ export async function getProactiveToolSuggestions(
     );
     const geminiConfig = path.join(geminiHome, '.gemini');
     readOnlyPaths.push(path.join(geminiConfig, 'settings.json'));
-    readOnlyPaths.push(path.join(geminiConfig, 'oauth_creds.json'));
+    primaryCachePaths.push(path.join(geminiConfig, 'oauth_creds.json'));
     for (const directory of ['history', 'tmp', 'extensions', 'skills']) {
       primaryCachePaths.push(path.join(geminiConfig, directory));
     }
@@ -259,7 +259,7 @@ export async function getProactiveToolSuggestions(
         optionalCachePaths.push(path.join(localAppData, 'npm-cache'));
       }
     } else if (normalizedCommand === 'gh' && appData) {
-      readOnlyPaths.push(path.join(appData, 'GitHub CLI'));
+      primaryCachePaths.push(path.join(appData, 'GitHub CLI'));
     }
   }
 
