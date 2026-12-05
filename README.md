@@ -151,10 +151,15 @@ npm install --global m31a
 
 ### Authenticate
 
-Set an NVIDIA NIM API key in your environment and launch M31A:
+Set an API key for NVIDIA NIM (default provider), Groq, or OpenRouter and launch
+M31A:
 
 ```bash
 export NVIDIA_API_KEY="nvapi-..."
+
+# Optional additional built-in providers:
+# export GROQ_API_KEY="gsk_..."
+# export OPENROUTER_API_KEY="sk-or-..."
 
 # Optional: enable source-backed web search with Exa
 export EXA_API_KEY="exa-..."
@@ -165,7 +170,9 @@ export M31A_WEB_FETCH_MAX_BYTES=10485760
 m31a
 ```
 
-M31A also supports interactive credential setup via `/auth`. See the
+M31A also supports interactive credential setup via `/auth` or `/model` (with
+provider-grouped model browsing, fuzzy search, favorites, and runtime provider
+switching), plus `m31a models providers` and `m31a models list --all`. See the
 [authentication guide](./website/docs/getting-started/authentication.md) for all
 supported configuration options.
 

@@ -33,7 +33,7 @@ settings or feature flags.
 | `/init` | Initialize project context files. |
 | `/mcp` | Manage MCP servers, tools, resources, and prompts. |
 | `/memory` | Show, reload, list, or inspect memory. |
-| `/model` | Show, set, or manage the active model. |
+| `/model` | Open the provider-grouped model browser (`/` search, `*` favorite, `r` refresh, `Tab` persist), or set model/provider. |
 | `/palette` | Open the fuzzy command palette. |
 | `/permissions` | Trust the current folder. |
 | `/plan` | Copy or manage a plan. |
@@ -73,7 +73,7 @@ Several commands accept a second keyword:
 | `/hooks` | `panel` (`list`, `show`), `enable`, `disable`, `enable-all`, `disable-all` |
 | `/mcp` | `auth`, `list` (`ls`), `desc` (`description`), `schema`, `reload`, `enable`, `disable` |
 | `/memory` | `show`, `reload`, `list`, `inbox` |
-| `/model` | `set`, `manage` |
+| `/model` | `set <model> [--provider <id>] [--persist]`, `manage` |
 | `/permissions` | `trust` |
 | `/plan` | `copy` |
 | `/policies` | `list` |

@@ -3,45 +3,64 @@ title: Authentication
 description: Configure NVIDIA NIM credentials, custom providers, and interactive authentication.
 ---
 
-M31A uses **NVIDIA NIM** as its model backend. Authentication uses an NVIDIA API
-key sent as a bearer token to the OpenAI-compatible NIM endpoint.
+M31A uses **NVIDIA NIM** as its default model backend, with built-in support
+for **Groq** and **OpenRouter** alongside custom OpenAI-compatible providers.
+Authentication uses a provider API key sent as a bearer token to the configured
+provider endpoint.
 
 ## Set an API key
 
+Set the environment variable for the provider you want to use:
+
 ```bash
+# NVIDIA NIM (default provider)
 export NVIDIA_API_KEY="nvapi-..."
+
+# Optional additional built-in providers
+export GROQ_API_KEY="gsk_..."
+export OPENROUTER_API_KEY="sk-or-..."
+
 m31a
 ```
 
-You can also authenticate interactively inside the app with the `/auth` slash
-command. Keys entered through `/auth` are stored in the per-user M31A
-configuration directory rather than in your shell profile.
+You can also configure API keys interactively inside the app with the `/auth`
+slash command or directly inside the `/model` browser (`Configure <Provider>
+API key...`). Keys entered interactively are stored in the per-user credential
+store (`default-api-key` for NVIDIA NIM, and `provider-api-key:<providerId>` for
+Groq, OpenRouter, and other named providers) rather than in plaintext workspace
+files.
 
-## Authentication types and precedence
+## Provider selection and credential precedence
 
-The runtime detects NVIDIA NIM when `NVIDIA_API_KEY` is present. The effective
-key is resolved in this order:
+For each built-in provider, the effective API key is resolved in this order:
 
-1. the `NVIDIA_API_KEY` environment variable,
-2. a key saved by `/auth` in local storage,
-3. an explicitly configured provider key, when using a custom
-   OpenAI-compatible provider.
+1. the provider's environment variable (`NVIDIA_API_KEY`, `GROQ_API_KEY`, or
+   `OPENROUTER_API_KEY`),
+2. a saved key in per-user credential storage,
+3. an explicitly configured key on the provider entry (custom providers).
 
-Related settings live under `security.auth` in your settings file:
+Related settings live under `security.auth` and `model` in your settings file:
 
-- `selectedType` — the currently selected authentication type,
-- `enforcedType` — a required type; a mismatch prompts you to switch,
-- `useExternal` — whether to use an external authentication flow.
+- `security.auth.selectedType` — the currently selected authentication type,
+- `security.auth.enforcedType` — a required type; a mismatch prompts you to switch,
+- `security.auth.useExternal` — whether to use an external authentication flow,
+- `model.provider` — persisted active provider ID (`nvidia-nim`, `groq`, `openrouter`, or custom).
 
-## List available models
+## List and refresh available models
 
 ```bash
 m31a --list-models
-m31a models list
+m31a models providers
+m31a models list --all
+m31a models list --provider groq --refresh
+m31a models refresh --all
 ```
 
-Inside the TUI, use `/model list` or `/model set <name>` to inspect and change
-the active model. The default model is `nvidia/nemotron-3-ultra-550b-a55b`.
+Inside the TUI, run `/model` to open the provider-grouped model browser with
+fuzzy search (`/`), favorites (`*`), recently used models, and provider/pricing
+metadata, or run `/model set <name> [--provider <id>] [--persist]` to switch
+models directly. The default NVIDIA NIM model is
+`nvidia/nemotron-3-ultra-550b-a55b`.
 
 ## Custom OpenAI-compatible providers
 

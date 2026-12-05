@@ -11,11 +11,14 @@ Main source files:
 
 | File | Responsibility |
 | --- | --- |
+| `packages/core/src/providers/registry.ts` | Built-in (`nvidia-nim`, `groq`, `openrouter`) and custom provider definitions. |
+| `packages/core/src/providers/catalogue/` | Per-provider discovery adapters, normalization, disk caching, and `ModelCatalogueService`. |
+| `packages/core/src/providers/openaiChatGenerator.ts` | Generic OpenAI chat-completions generator (used for Groq, OpenRouter, custom endpoints). |
 | `packages/core/src/services/modelConfigService.ts` | Alias chains, overrides, ID resolution, chains. |
 | `packages/core/src/config/defaultModelConfigs.ts` | Built-in aliases, definitions, resolutions, chains. |
 | `packages/core/src/config/models.ts` | Short aliases and the default NIM model. |
 | `packages/core/src/availability/policyHelpers.ts` | Fallback chain selection and slicing. |
-| `packages/core/src/core/nvidiaNimProtocolHelpers.ts` | Thinking effort to provider-specific fields. |
+| `packages/core/src/core/nvidiaNimProtocolHelpers.ts` | NIM thinking effort to provider-specific fields. |
 
 ## 1. Two kinds of aliases
 
@@ -141,33 +144,38 @@ Built-in chains:
 `experimental.dynamicModelConfiguration` is off by default, so the legacy
 hard-coded chain selection is used unless you opt in.
 
-## 6. Thinking effort
+## 6. Provider-qualified selection & thinking effort
 
-`model.thinkingEffort` accepts `default`, `off`, `minimal`, `low`, `medium`, and
-`high`. For the main model role, `M31aChat` converts a non-default value into a
-`thinkingConfig`:
+Models are uniquely qualified by `{ providerId, modelId }`. When the active
+provider is `nvidia-nim`, aliases (`auto`, `pro`, `flash`, `flash-lite`) resolve
+through `modelIdResolutions`, and `resolveNimThinkingBodyPatch()` maps
+`model.thinkingEffort` (`default`, `off`, `minimal`, `low`, `medium`, `high`) to
+NIM-specific fields (`reasoning_effort`, `reasoning_budget`,
+`chat_template_kwargs`).
 
-- `off` sets `includeThoughts: false` and a zero budget.
-- `minimal`, `low`, `medium`, and `high` map to thinking levels and, for model
-  families with a reasoning budget, budgets of 4096, 4096, at most 16384, and
-  the family maximum respectively (32768 for Nemotron Ultra models).
-
-`resolveNimThinkingBodyPatch()` then translates that config into provider fields
-per model family: `reasoning_effort`, `reasoning_budget`, or
-`chat_template_kwargs` such as `thinking: true` for DeepSeek and Kimi. The NIM
-generator adds these to the request body alongside `max_tokens`.
+For non-NIM built-in providers (`groq`, `openrouter`) and generic `openai-chat`
+custom providers, selected model IDs are sent verbatim to the active provider's
+endpoint via `OpenAICompatibleChatGenerator` without inheriting NIM-only body
+extensions (`top_k`, `chat_template_kwargs`, `reasoning_budget`, empty
+`tools: []`). Atomic runtime switching is performed by `Config.selectModel()`.
 
 ## 7. Verifying resolution
 
 ```bash
 m31a --list-models
-m31a models list --output-format json
+m31a models providers
+m31a models list --all
+m31a models list --provider groq --output-format json
+m31a models refresh --all
 m31a -p "Reply with one word" --model nvidia/nemotron-3-ultra-550b-a55b -o json
 ```
 
-In the TUI, `/model list` and `/model set <name>` inspect and change the active
-model. `M31A_MODEL` and `NVIDIA_NIM_MODEL` can override the model for some
-internal paths; `--model` is the user-facing flag. For a custom endpoint, see
+In the TUI, `/model` opens the provider-grouped model browser (with fuzzy search
+`/`, favorites `*`, recent selections, pricing/capability metadata, and `Tab`
+persistence), while `/model set <name> [--provider <id>] [--persist]` applies a
+direct selection. `GROQ_MODEL`, `OPENROUTER_MODEL`, `NVIDIA_NIM_MODEL`, and
+`M31A_MODEL` override the starting model for their respective provider scopes;
+`--model` takes precedence. For custom gateways, see
 [Custom provider](../tutorials/custom-provider.md).
 
 ## Next steps

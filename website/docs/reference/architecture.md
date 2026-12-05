@@ -31,8 +31,11 @@ than relative paths across workspaces.
 4. **Runtime construction** — `Config` in `@m31a/core` wires up models, tools,
    hooks, MCP clients, skills, and services.
 5. **Agent loop** — prompts are constructed with workspace context (`M31A.md`,
-   include directories), sent to the OpenAI-compatible NVIDIA NIM endpoint, and
-   streamed back into the Ink UI or headless output.
+   include directories), sent through the active provider generator (`nvidia-nim`
+   via `NvidiaNimContentGenerator`, or `groq` / `openrouter` / custom
+   OpenAI-compatible providers via `OpenAICompatibleChatGenerator`), and
+   streamed back into the Ink UI or headless output. Active provider and model
+   selection can switch atomically at runtime via `Config.selectModel()`.
 6. **Tool execution** — tool calls pass through policy and approval checks,
    hooks, and optional sandboxing before execution.
 7. **Persistence** — session records, checkpoints, and a SQLite session search
@@ -40,8 +43,15 @@ than relative paths across workspaces.
 
 ## Key subsystems
 
-- **NIM client** — `packages/core/src/core/nvidiaNimContentGenerator.ts`; uses
-  `NVIDIA_API_KEY` and an OpenAI-compatible protocol mapping.
+- **Provider registry & model catalogue** —
+  `packages/core/src/providers/registry.ts` and
+  `packages/core/src/providers/catalogue/` manage built-in (`nvidia-nim`,
+  `groq`, `openrouter`) and custom providers, per-provider discovery adapters,
+  normalized model metadata/pricing, and persistent catalogue caching.
+- **Content generators** —
+  `packages/core/src/providers/openaiChatGenerator.ts` (generic OpenAI chat
+  completions) and `packages/core/src/core/nvidiaNimContentGenerator.ts`
+  (NVIDIA NIM extensions).
 - **Tool system** — `packages/core/src/tools/`; see
   [Built-in tools](../guides/tools.md).
 - **Policy engine** — `packages/core/src/policy/`; see

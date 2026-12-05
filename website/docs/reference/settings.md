@@ -105,7 +105,11 @@ Selected keys (the full object contains 35 entries):
 
 | Key | Default | Purpose |
 | --- | --- | --- |
-| `name` | unset | NVIDIA NIM model slug. |
+| `provider` | unset | Active provider ID (`nvidia-nim`, `groq`, `openrouter`, or custom). |
+| `name` | unset | Model identifier for the active provider. |
+| `favorites` | `[]` | Provider-qualified favorite models (`{ providerId, modelId }`). |
+| `recent` | `[]` | Recently selected provider-qualified models. |
+| `recentLimit` | `10` | Maximum recent model entries retained. |
 | `thinkingEffort` | `default` | Reasoning budget. |
 | `contextWindow` | unset | Token limit override. |
 | `requestTimeoutMs` | unset | Request start timeout. |

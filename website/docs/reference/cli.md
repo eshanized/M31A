@@ -30,7 +30,7 @@ execution.
 | Option | Alias | Description |
 | --- | --- | --- |
 | `--model <name>` | `-m` | Select a model slug, alias, or configured model. |
-| `--provider <id>` | — | Select a provider (defaults to `nvidia-nim`). |
+| `--provider <id>` | — | Select a provider (`nvidia-nim`, `groq`, `openrouter`, or configured custom provider; defaults to `nvidia-nim`). |
 | `--list-models` | — | List available models and exit. |
 
 ## Execution mode
@@ -145,7 +145,9 @@ m31a hooks migrate
 
 ```text
 m31a models
-m31a models list
+m31a models providers [-o text|json]
+m31a models list [--provider <id>] [--all] [--refresh] [-o text|json]
+m31a models refresh [--provider <id>] [--all] [-o text|json]
 ```
 
 ### `m31a hub`

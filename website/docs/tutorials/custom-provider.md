@@ -3,10 +3,11 @@ title: Configure a custom provider
 description: Point M31A at an OpenAI-compatible endpoint with environment variables and flags, then verify the models and a real request.
 ---
 
-M31A talks to NVIDIA NIM through an OpenAI-compatible HTTP API. The same
-generator can target any compatible endpoint, including a local vLLM server or
-a corporate gateway. This tutorial configures one without changing source
-code.
+M31A ships three built-in first-class providers (`nvidia-nim`, `groq`, and
+`openrouter`) and also supports any custom OpenAI-compatible endpoint, including
+a local vLLM server or a corporate gateway. Built-in and custom providers never
+silently inherit NVIDIA NIM URLs or model IDs when custom fields are omitted.
+This tutorial configures a custom provider without changing source code.
 
 ## Prerequisites
 
@@ -61,9 +62,10 @@ m31a --provider local -p "Say hello" -o json
 ```
 
 `--provider` overrides any saved selection for one invocation. If you prefer a
-persistent selection, the resolver reads `provider` or `model.provider` from
-settings and a `providers` map, but those keys are additive and not part of the
-generated settings schema. Environment variables are the most portable option.
+persistent selection, the resolver reads `model.provider` (or legacy `provider`)
+and `model.name` from settings, or you can toggle persistence in `/model` with
+`Tab` / pass `--persist` to `/model set`. Custom provider definitions in
+`providers` continue to work alongside environment overrides.
 
 ## 4. NIM-specific overrides
 

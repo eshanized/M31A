@@ -12,17 +12,25 @@ internal and test-only variables exist. Project `.env` files can be ignored with
 
 | Variable | Purpose |
 | --- | --- |
-| `NVIDIA_API_KEY` | NVIDIA NIM API key. Required for default authentication. |
+| `NVIDIA_API_KEY` | NVIDIA NIM API key. Required for default `nvidia-nim` authentication. |
+| `NVIDIA_NIM_BASE_URL` | Override base URL for the `nvidia-nim` provider. |
+| `NVIDIA_NIM_MODEL` | Override default model for `nvidia-nim`. |
+| `GROQ_API_KEY` | Groq API key when using the `groq` provider. |
+| `GROQ_BASE_URL` | Override base URL for the `groq` provider. |
+| `GROQ_MODEL` | Override default model when `--provider groq` is selected. |
+| `OPENROUTER_API_KEY` | OpenRouter API key when using the `openrouter` provider. |
+| `OPENROUTER_BASE_URL` | Override base URL for the `openrouter` provider. |
+| `OPENROUTER_MODEL` | Override default model when `--provider openrouter` is selected. |
 | `M31A_AUTH_OVERRIDE` | Internal auth-type handoff used during relaunch. |
 | `M31A_DEFAULT_AUTH_TYPE` | Default authentication type. |
-| `M31A_PROVIDER` | Provider id override. |
+| `M31A_PROVIDER` | Active provider ID override (`nvidia-nim`, `groq`, `openrouter`, or custom). |
 | `M31A_PROVIDER_API_KEY` | API key for a custom provider. |
 | `M31A_PROVIDER_BASE_URL` | Base URL for a custom provider. |
 | `M31A_PROVIDER_HEADERS` | Extra headers for a custom provider. |
 | `M31A_PROVIDER_MODEL` | Model id for a custom provider. |
 | `M31A_CUSTOM_HEADERS` | JSON-encoded custom request headers. |
 | `M31A_API_HEADERS_TIMEOUT_MS` | Header timeout for API requests. |
-| `M31A_MODEL` | Model override used by some internal paths. |
+| `M31A_MODEL` | Model override used when `--model` / provider-specific model overrides are not set. |
 
 ## Sandboxing
 
