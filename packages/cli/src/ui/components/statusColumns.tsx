@@ -8,6 +8,8 @@ import {
   getDisplayString,
   checkExhaustive,
   AuthType,
+  NVIDIA_NIM_PROVIDER_ID,
+  getProviderMetadata,
   type Config,
 } from '@m31a/core';
 import { theme } from '../semantic-colors.js';
@@ -32,12 +34,29 @@ import { formatCompactTokenCount } from '../utils/formatters.js';
 const HOSTNAME = os.hostname();
 
 /**
+ * Checks whether an API key is configured for the active provider without ever exposing the key value.
+ */
+export function hasActiveProviderKey(config: Config): boolean {
+  const activeProvider =
+    config.getActiveProvider?.() ??
+    config.getProvider?.() ??
+    NVIDIA_NIM_PROVIDER_ID;
+  const meta = getProviderMetadata(activeProvider);
+  const envKey = meta?.apiKeyEnvVar
+    ? process.env[meta.apiKeyEnvVar]
+    : undefined;
+  return Boolean(
+    envKey ||
+      config.getContentGeneratorConfig()?.apiKey ||
+      config.getProviderConfig?.()?.apiKey,
+  );
+}
+
+/**
  * Checks whether an NVIDIA NIM API key is configured without ever exposing the key value.
  */
 export function hasNvidiaNimKey(config: Config): boolean {
-  return Boolean(
-    process.env['NVIDIA_API_KEY'] || config.getContentGeneratorConfig()?.apiKey,
-  );
+  return hasActiveProviderKey(config);
 }
 
 export interface StatusColumnItem {

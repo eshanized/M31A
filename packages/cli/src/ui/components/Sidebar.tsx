@@ -1,9 +1,13 @@
 import React from 'react';
 import { Box, Text, useIsScreenReaderEnabled } from 'ink';
-import { getDisplayString } from '@m31a/core';
+import {
+  NVIDIA_NIM_PROVIDER_ID,
+  getDisplayString,
+  getProviderMetadata,
+} from '@m31a/core';
 import { theme } from '../semantic-colors.js';
 import { HorizontalLine } from './shared/HorizontalLine.js';
-import { useStatusColumnItems, hasNvidiaNimKey } from './statusColumns.js';
+import { useStatusColumnItems, hasActiveProviderKey } from './statusColumns.js';
 import { useUIState } from '../contexts/UIStateContext.js';
 import { useInputState } from '../contexts/InputContext.js';
 import { useConfig } from '../contexts/ConfigContext.js';
@@ -46,8 +50,18 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
   const visibleColumns = compact ? columns.slice(0, maxCompactItems) : columns;
   const visibleIds = new Set(visibleColumns.map((col) => col.id));
 
-  const isNimConfigured = Boolean(config.getContentGeneratorConfig()?.authType);
-  const nimKeyPresent = hasNvidiaNimKey(config);
+  const isProviderConfigured = Boolean(
+    config.getContentGeneratorConfig()?.authType,
+  );
+  const activeProvider =
+    config.getContentGeneratorConfig()?.provider ??
+    config.getActiveProvider?.() ??
+    NVIDIA_NIM_PROVIDER_ID;
+  const providerBadge =
+    activeProvider === NVIDIA_NIM_PROVIDER_ID
+      ? 'NIM'
+      : (getProviderMetadata(activeProvider)?.displayName ?? activeProvider);
+  const keyPresent = hasActiveProviderKey(config);
   const reducedMotion = isReducedMotionEnabled();
   const model = uiState.currentModel || config.getModel();
   const sessionId = (
@@ -87,18 +101,18 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
           </Text>
           <Text
             color={
-              !isNimConfigured
+              !isProviderConfigured
                 ? theme.text.secondary
-                : nimKeyPresent
+                : keyPresent
                   ? theme.status.success
                   : theme.status.warning
             }
           >
-            {!isNimConfigured
+            {!isProviderConfigured
               ? 'SETUP'
-              : nimKeyPresent
-                ? 'NIM · key ✓'
-                : 'NIM · no key'}
+              : keyPresent
+                ? `${providerBadge} · key ✓`
+                : `${providerBadge} · no key`}
           </Text>
         </Box>
 

@@ -5,7 +5,15 @@ import { theme } from '../semantic-colors.js';
 import { TextInput } from '../components/shared/TextInput.js';
 import { useTextBuffer } from '../components/shared/text-buffer.js';
 import { useUIState } from '../contexts/UIStateContext.js';
-import { clearApiKey, debugLogger, getApiKeyStorageType } from '@m31a/core';
+import {
+  NVIDIA_NIM_PROVIDER_ID,
+  clearApiKey,
+  clearProviderApiKey,
+  debugLogger,
+  getApiKeyStorageType,
+  getProviderMetadata,
+  normalizeProviderId,
+} from '@m31a/core';
 import { useKeypress } from '../hooks/useKeypress.js';
 import { Command } from '../key/keyMatchers.js';
 import { useKeyMatchers } from '../hooks/useKeyMatchers.js';
@@ -15,6 +23,7 @@ interface ApiAuthDialogProps {
   onCancel: () => void;
   error?: string | null;
   defaultValue?: string;
+  providerId?: string;
 }
 
 export function ApiAuthDialog({
@@ -22,7 +31,15 @@ export function ApiAuthDialog({
   onCancel,
   error,
   defaultValue = '',
+  providerId = NVIDIA_NIM_PROVIDER_ID,
 }: ApiAuthDialogProps): React.JSX.Element {
+  const normalizedProviderId =
+    normalizeProviderId(providerId) || NVIDIA_NIM_PROVIDER_ID;
+  const providerMeta = getProviderMetadata(normalizedProviderId);
+  const displayName = providerMeta?.displayName ?? normalizedProviderId;
+  const envVarName = providerMeta?.apiKeyEnvVar;
+  const docsUrl = providerMeta?.apiKeyDocsUrl;
+
   const keyMatchers = useKeyMatchers();
   const { mainAreaWidth, terminalWidth } = useUIState();
   const [isApiKeyVisible, setIsApiKeyVisible] = useState(false);
@@ -64,10 +81,14 @@ export function ApiAuthDialog({
     pendingPromise.current?.cancel();
 
     let isCancelled = false;
+    const clearPromise =
+      normalizedProviderId === NVIDIA_NIM_PROVIDER_ID
+        ? clearApiKey()
+        : clearProviderApiKey(normalizedProviderId);
     const wrappedPromise = new Promise<void>((resolve, reject) => {
-      clearApiKey().then(
+      clearPromise.then(
         () => !isCancelled && resolve(),
-        (error) => !isCancelled && reject(error),
+        (err) => !isCancelled && reject(err),
       );
     });
 
@@ -124,12 +145,13 @@ export function ApiAuthDialog({
       width="100%"
     >
       <Text bold color={theme.text.primary}>
-        Enter NVIDIA NIM API Key
+        Enter {displayName} API Key
       </Text>
       <Box marginTop={1} flexDirection="column">
         <Text color={theme.text.primary}>
-          Enter your NVIDIA NIM API key (NVIDIA_API_KEY). The key is masked
-          while you type.
+          Enter your {displayName} API key
+          {envVarName ? ` (${envVarName})` : ''}. The key is masked while you
+          type.
         </Text>
         <Text color={theme.text.secondary}>
           Credential storage:{' '}
@@ -143,10 +165,12 @@ export function ApiAuthDialog({
                   ? 'Press Ctrl+I to inspect'
                   : 'backend unavailable; storage will be checked when saving'}
         </Text>
-        <Text color={theme.text.secondary}>
-          You can get an API key from{' '}
-          <Text color={theme.text.link}>https://build.nvidia.com/</Text>
-        </Text>
+        {docsUrl && (
+          <Text color={theme.text.secondary}>
+            You can get an API key from{' '}
+            <Text color={theme.text.link}>{docsUrl}</Text>
+          </Text>
+        )}
       </Box>
       <Box marginTop={1} flexDirection="row">
         <Box

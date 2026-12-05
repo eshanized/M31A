@@ -3,7 +3,10 @@ import type { LoadedSettings } from '../../config/settings.js';
 import {
   AuthType,
   type Config,
+  NVIDIA_NIM_PROVIDER_ID,
+  getProviderMetadata,
   loadApiKey,
+  loadProviderApiKey,
   debugLogger,
   ChangeAuthRequestedError,
 } from '@m31a/core';
@@ -55,6 +58,11 @@ export const useAuthCommand = (
   );
 
   const reloadApiKey = useCallback(async () => {
+    const activeProvider =
+      config.getActiveProvider?.() ??
+      config.getProvider?.() ??
+      NVIDIA_NIM_PROVIDER_ID;
+
     // Registered OpenAI-compatible providers may carry their own key.
     const providerKey = config.getProviderConfig?.()?.apiKey;
     if (providerKey) {
@@ -62,13 +70,18 @@ export const useAuthCommand = (
       return providerKey;
     }
 
-    const envKey = process.env['NVIDIA_API_KEY'];
+    const meta = getProviderMetadata(activeProvider);
+    const envVar = meta?.apiKeyEnvVar ?? 'NVIDIA_API_KEY';
+    const envKey = process.env[envVar];
     if (envKey !== undefined) {
       setApiKeyDefaultValue(envKey);
       return envKey;
     }
 
-    const storedKey = (await loadApiKey()) ?? '';
+    const storedKey =
+      (activeProvider === NVIDIA_NIM_PROVIDER_ID
+        ? await loadApiKey()
+        : await loadProviderApiKey(activeProvider)) ?? '';
     setApiKeyDefaultValue(storedKey);
     return storedKey;
   }, [config]);

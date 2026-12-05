@@ -53,6 +53,8 @@ import {
   recordExitFail,
   ShellExecutionService,
   saveApiKey,
+  saveProviderApiKey,
+  NVIDIA_NIM_PROVIDER_ID,
   debugLogger,
   isValidEditorType,
   coreEvents,
@@ -1024,7 +1026,18 @@ const AppContainerImpl = ({
           return;
         }
 
-        await saveApiKey(apiKey);
+        const activeProvider =
+          config.getActiveProvider?.() ??
+          config.getProvider?.() ??
+          NVIDIA_NIM_PROVIDER_ID;
+        if (activeProvider === NVIDIA_NIM_PROVIDER_ID) {
+          await saveApiKey(apiKey);
+        } else {
+          await saveProviderApiKey(activeProvider, apiKey);
+        }
+        await config
+          .getModelCatalogueService?.()
+          .invalidateCache(activeProvider);
         await reloadApiKey();
         await config.refreshAuth(AuthType.USE_NVIDIA_NIM);
         setAuthState(AuthState.Authenticated);

@@ -1,9 +1,15 @@
 import type React from 'react';
+import { useContext } from 'react';
 import { Box, Text } from 'ink';
 import { theme } from '../semantic-colors.js';
 import { GIT_COMMIT_INFO } from '../../generated/git-commit.js';
+import { ConfigContext } from '../contexts/ConfigContext.js';
 import { useSettings } from '../contexts/SettingsContext.js';
-import { getDisplayString } from '@m31a/core';
+import {
+  NVIDIA_NIM_PROVIDER_ID,
+  getDisplayString,
+  getProviderMetadata,
+} from '@m31a/core';
 
 interface AboutBoxProps {
   cliVersion: string;
@@ -21,7 +27,34 @@ export const AboutBox: React.FC<AboutBoxProps> = ({
   selectedAuthType,
 }) => {
   const settings = useSettings();
+  const config = useContext(ConfigContext);
   const showUserIdentity = settings.merged.ui.showUserIdentity;
+
+  const activeProviderId = config?.getActiveProvider?.();
+  const effectiveProviderId =
+    activeProviderId &&
+    (activeProviderId !== NVIDIA_NIM_PROVIDER_ID ||
+      selectedAuthType === NVIDIA_NIM_PROVIDER_ID)
+      ? activeProviderId
+      : selectedAuthType;
+  const providerMeta = getProviderMetadata(effectiveProviderId);
+  const providerDisplay = providerMeta
+    ? `${providerMeta.displayName} (${effectiveProviderId})`
+    : effectiveProviderId;
+
+  const providerConfig = config?.getProviders?.()?.[effectiveProviderId];
+  const endpointDisplay =
+    providerConfig?.baseUrl ??
+    (effectiveProviderId === 'groq'
+      ? process.env['GROQ_BASE_URL']
+      : effectiveProviderId === 'openrouter'
+        ? process.env['OPENROUTER_BASE_URL']
+        : effectiveProviderId === 'nvidia-nim'
+          ? process.env['NVIDIA_NIM_BASE_URL']
+          : undefined) ??
+    providerMeta?.defaultBaseUrl ??
+    process.env['NVIDIA_NIM_BASE_URL'] ??
+    'https://integrate.api.nvidia.com/v1';
 
   return (
     <Box
@@ -99,11 +132,7 @@ export const AboutBox: React.FC<AboutBoxProps> = ({
             </Text>
           </Box>
           <Box>
-            <Text color={theme.text.primary}>
-              {selectedAuthType === 'nvidia-nim'
-                ? 'NVIDIA NIM (nvidia-nim)'
-                : selectedAuthType}
-            </Text>
+            <Text color={theme.text.primary}>{providerDisplay}</Text>
           </Box>
         </Box>
       )}
@@ -115,10 +144,7 @@ export const AboutBox: React.FC<AboutBoxProps> = ({
             </Text>
           </Box>
           <Box>
-            <Text color={theme.text.primary}>
-              {process.env['NVIDIA_NIM_BASE_URL'] ||
-                'https://integrate.api.nvidia.com/v1'}
-            </Text>
+            <Text color={theme.text.primary}>{endpointDisplay}</Text>
           </Box>
         </Box>
       )}
