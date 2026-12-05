@@ -190,6 +190,34 @@ describe('resolveShellCredentialAccess', () => {
     ).toBe(true);
   });
 
+  it('honors custom Git and GitHub credential paths', () => {
+    const environment = {
+      HOME: HOME,
+      XDG_CONFIG_HOME: '/custom/config',
+      GH_CONFIG_DIR: '/custom/gh',
+      GIT_CONFIG_GLOBAL: '/custom/gitconfig',
+    };
+    expect(
+      resolveShellCredentialAccess({
+        commandRoots: ['gh'],
+        permissionSources: [grants(['/custom/gh'])],
+        sandboxEnabled: true,
+        homeDirectory: HOME,
+        environment,
+      }).allowGitCredentialHelpers,
+    ).toBe(true);
+
+    expect(
+      resolveShellCredentialAccess({
+        commandRoots: ['git'],
+        permissionSources: [grants(['/custom/gitconfig'])],
+        sandboxEnabled: true,
+        homeDirectory: HOME,
+        environment,
+      }).allowGitCredentialHelpers,
+    ).toBe(true);
+  });
+
   it('does not forward an SSH agent outside the granted SSH directory', () => {
     expect(
       resolveShellCredentialAccess({
