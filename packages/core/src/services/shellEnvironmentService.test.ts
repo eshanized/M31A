@@ -269,7 +269,7 @@ describe('createShellEnvironmentResolver', () => {
     },
   );
 
-    it('defaults to zsh on macOS when SHELL is empty', async () => {
+  it('defaults to zsh on macOS when SHELL is empty', async () => {
       const child = createChild();
       const spawn = vi.fn(
         (_file: string, _args: string[], _options: SpawnOptions) => child,
@@ -355,7 +355,7 @@ describe('createShellEnvironmentResolver', () => {
     },
   );
 
-    it('falls back when stdout is unavailable', async () => {
+  it('falls back when stdout is unavailable', async () => {
       const child = createChild(false);
       const spawn = vi.fn(
         (_file: string, _args: string[], _options: SpawnOptions) => child,
@@ -491,7 +491,7 @@ describe('createShellEnvironmentResolver', () => {
     },
   );
 
-    it('refreshes cache when PATH changes', async () => {
+  it('refreshes cache when PATH changes', async () => {
       const children = [createChild(), createChild()];
       const spawn = vi.fn(() => children.shift()!);
       const resolver = createResolver(spawn as unknown as LoginShellSpawn);
