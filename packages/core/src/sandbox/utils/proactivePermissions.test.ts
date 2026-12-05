@@ -214,7 +214,9 @@ describe('proactivePermissions', () => {
       );
     });
 
-    it('should honor custom environment paths for external CLI state', async () => {
+    it(
+      'should honor custom environment paths for external CLI state',
+      async () => {
       vi.mocked(fs.promises.access).mockResolvedValue(undefined);
       const environment: NodeJS.ProcessEnv = {
         HOME: '/custom/home',
