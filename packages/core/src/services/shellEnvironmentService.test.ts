@@ -26,12 +26,17 @@ function createChild(withStdout = true) {
 
 function createResolver(
   spawn: LoginShellSpawn,
-  options: { platform?: NodeJS.Platform; timeoutMs?: number } = {},
+  options: {
+    platform?: NodeJS.Platform;
+    timeoutMs?: number;
+    getUserShell?: () => string | undefined;
+  } = {},
 ) {
   return createShellEnvironmentResolver({
     platform: options.platform ?? 'linux',
     spawn,
     timeoutMs: options.timeoutMs ?? 100,
+    getUserShell: options.getUserShell,
   });
 }
 
@@ -177,6 +182,55 @@ describe('createShellEnvironmentResolver', () => {
     child.emit('close', 0, null);
     await expect(promise).resolves.toMatchObject({
       PATH: '/custom/bin:/usr/bin',
+    });
+  });
+
+  it('uses the account login shell when SHELL is missing', async () => {
+    const child = createChild();
+    const spawn = vi.fn(
+      (_file: string, _args: string[], _options: SpawnOptions) => child,
+    );
+    const getUserShell = vi.fn(() => '/usr/bin/zsh');
+    const resolver = createResolver(spawn as unknown as LoginShellSpawn, {
+      getUserShell,
+    });
+    const promise = resolver({ PATH: '/usr/bin' });
+
+    expect(getUserShell).toHaveBeenCalledOnce();
+    expect(spawn).toHaveBeenCalledWith(
+      '/usr/bin/zsh',
+      expect.arrayContaining(['-i', '-l', '-c']),
+      expect.any(Object),
+    );
+    child.stdout?.emit('data', Buffer.from(`${MARKER}/login/zsh:/usr/bin\n`));
+    child.emit('close', 0, null);
+    await expect(promise).resolves.toMatchObject({
+      PATH: '/login/zsh:/usr/bin',
+    });
+  });
+
+  it('uses the platform fallback when the account login shell lookup throws', async () => {
+    const child = createChild();
+    const spawn = vi.fn(
+      (_file: string, _args: string[], _options: SpawnOptions) => child,
+    );
+    const getUserShell = vi.fn(() => {
+      throw new Error('account lookup failed');
+    });
+    const resolver = createResolver(spawn as unknown as LoginShellSpawn, {
+      getUserShell,
+    });
+    const promise = resolver({ PATH: '/usr/bin' });
+
+    expect(spawn).toHaveBeenCalledWith(
+      '/bin/bash',
+      expect.any(Array),
+      expect.any(Object),
+    );
+    child.stdout?.emit('data', Buffer.from(`${MARKER}/usr/local/bin:/usr/bin\n`));
+    child.emit('close', 0, null);
+    await expect(promise).resolves.toMatchObject({
+      PATH: '/usr/local/bin:/usr/bin',
     });
   });
 
