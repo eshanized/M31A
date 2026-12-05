@@ -1,0 +1,175 @@
+import { spawn as nodeSpawn, type ChildProcess } from 'node:child_process';
+import path from 'node:path';
+
+const LOGIN_SHELL_PATH_MARKER = '__M31A_LOGIN_SHELL_PATH__=';
+const DEFAULT_PROBE_TIMEOUT_MS = 5_000;
+const MAX_PROBE_OUTPUT_LENGTH = 64 * 1024;
+
+export type LoginShellSpawn = typeof nodeSpawn;
+
+export interface ShellEnvironmentResolverOptions {
+  platform?: NodeJS.Platform;
+  spawn?: LoginShellSpawn;
+  timeoutMs?: number;
+}
+
+/**
+ * Put login-shell PATH entries first, then retain the application PATH.
+ * Empty entries are omitted because POSIX treats them as the current directory.
+ */
+export function mergePathEntries(
+  preferredPath: string | undefined,
+  fallbackPath: string | undefined,
+  delimiter: string,
+  caseInsensitive = false,
+): string | undefined {
+  const seen = new Set<string>();
+  const entries: string[] = [];
+
+  for (const value of [preferredPath, fallbackPath]) {
+    if (!value) continue;
+    for (const entry of value.split(delimiter)) {
+      if (!entry) continue;
+      const key = caseInsensitive ? entry.toLowerCase() : entry;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      entries.push(entry);
+    }
+  }
+
+  return entries.length > 0 ? entries.join(delimiter) : undefined;
+}
+
+/** Extract only the PATH value printed by the login-shell probe. */
+export function parseLoginShellPath(output: string): string | undefined {
+  const markerIndex = output.lastIndexOf(LOGIN_SHELL_PATH_MARKER);
+  if (markerIndex < 0) return undefined;
+
+  const value = output
+    .slice(markerIndex + LOGIN_SHELL_PATH_MARKER.length)
+    .split(/\r?\n/, 1)[0]
+    ?.trim();
+
+  return value || undefined;
+}
+
+function getLoginShellCommand(shellPath: string): string {
+  const shellName = path.basename(shellPath).toLowerCase();
+  if (shellName === 'fish') {
+    return `printf '\\n${LOGIN_SHELL_PATH_MARKER}%s\\n' (string join ':' $PATH)`;
+  }
+  return `printf '\\n${LOGIN_SHELL_PATH_MARKER}%s\\n' "$PATH"`;
+}
+
+function getLoginShellArgs(shellPath: string): string[] {
+  const shellName = path.basename(shellPath).toLowerCase();
+  if (shellName === 'bash' || shellName === 'zsh' || shellName === 'fish') {
+    return ['-i', '-l', '-c', getLoginShellCommand(shellPath)];
+  }
+  return ['-l', '-c', getLoginShellCommand(shellPath)];
+}
+
+function probeLoginShellPath(
+  shellPath: string,
+  env: NodeJS.ProcessEnv,
+  spawnShell: LoginShellSpawn,
+  timeoutMs: number,
+): Promise<string | undefined> {
+  return new Promise((resolve) => {
+    let settled = false;
+    let output = '';
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+
+    const finish = (value?: string) => {
+      if (settled) return;
+      settled = true;
+      if (timeout) clearTimeout(timeout);
+      resolve(value);
+    };
+
+    let child: ChildProcess;
+    try {
+      child = spawnShell(shellPath, getLoginShellArgs(shellPath), {
+        env,
+        stdio: ['ignore', 'pipe', 'ignore'],
+        windowsHide: true,
+      });
+    } catch {
+      finish();
+      return;
+    }
+
+    child.stdout?.on('data', (chunk: Buffer | string) => {
+      const text = typeof chunk === 'string' ? chunk : chunk.toString('utf8');
+      output = (output + text).slice(-MAX_PROBE_OUTPUT_LENGTH);
+    });
+
+    child.once('error', () => finish());
+    child.once('close', () => finish(parseLoginShellPath(output)));
+
+    timeout = setTimeout(() => {
+      try {
+        child.kill('SIGTERM');
+      } catch {
+        // The child may already have exited while the timeout callback queued.
+      }
+      finish();
+    }, timeoutMs);
+  });
+}
+
+/**
+ * Resolves a GUI-launched process's login-shell PATH without importing shell
+ * startup credentials or arbitrary environment variables. Results are cached
+ * per environment snapshot and refreshed when SHELL or PATH changes.
+ */
+export function createShellEnvironmentResolver(
+  options: ShellEnvironmentResolverOptions = {},
+): (env?: NodeJS.ProcessEnv) => Promise<NodeJS.ProcessEnv> {
+  const cache = new WeakMap<
+    NodeJS.ProcessEnv,
+    { key: string; result: Promise<NodeJS.ProcessEnv> }
+  >();
+
+  return async (env: NodeJS.ProcessEnv = process.env) => {
+    const platform = options.platform ?? process.platform;
+    const shellPath =
+      env['SHELL']?.trim() ||
+      (platform === 'darwin' ? '/bin/zsh' : '/bin/bash');
+    const cacheKey = `${platform}\0${shellPath}\0${env['PATH'] ?? ''}\0${env['M31A_SKIP_LOGIN_SHELL_PATH'] ?? ''}`;
+    const cached = cache.get(env);
+    if (cached?.key === cacheKey) {
+      return { ...(await cached.result) };
+    }
+
+    const spawnShell = options.spawn ?? nodeSpawn;
+    const timeoutMs = options.timeoutMs ?? DEFAULT_PROBE_TIMEOUT_MS;
+    const result = (async (): Promise<NodeJS.ProcessEnv> => {
+      if (
+        platform === 'win32' ||
+        env['M31A_SKIP_LOGIN_SHELL_PATH'] === '1'
+      ) {
+        return { ...env };
+      }
+
+      const discoveredPath = await probeLoginShellPath(
+        shellPath,
+        env,
+        spawnShell,
+        timeoutMs,
+      );
+      const mergedPath = mergePathEntries(
+        discoveredPath,
+        env['PATH'],
+        path.delimiter,
+      );
+
+      return mergedPath ? { ...env, PATH: mergedPath } : { ...env };
+    })();
+
+    cache.set(env, { key: cacheKey, result });
+    return { ...(await result) };
+  };
+}
+
+export const resolveShellEnvironment = createShellEnvironmentResolver();
