@@ -150,11 +150,11 @@ describe('proactivePermissions', () => {
       expect(permissions?.fileSystem?.read).toContain(
         path.join(homeDir, '.git-credentials'),
       );
+      expect(permissions?.fileSystem?.write).toContain(
+        path.join(homeDir, '.git-credentials'),
+      );
       expect(permissions?.fileSystem?.read).toContain(
         path.join(homeDir, '.config', 'gh'),
-      );
-      expect(permissions?.fileSystem?.write).not.toContain(
-        path.join(homeDir, '.git-credentials'),
       );
     });
 
@@ -165,7 +165,7 @@ describe('proactivePermissions', () => {
       expect(gh?.fileSystem?.read).toContain(
         path.join(homeDir, '.config', 'gh'),
       );
-      expect(gh?.fileSystem?.write).not.toContain(
+      expect(gh?.fileSystem?.write).toContain(
         path.join(homeDir, '.config', 'gh'),
       );
 
@@ -187,6 +187,12 @@ describe('proactivePermissions', () => {
       const gemini = await getProactiveToolSuggestions('gemini');
       expect(gemini?.fileSystem?.read).toContain(
         path.join(homeDir, '.gemini', 'settings.json'),
+      );
+      expect(gemini?.fileSystem?.read).toContain(
+        path.join(homeDir, '.gemini', 'oauth_creds.json'),
+      );
+      expect(gemini?.fileSystem?.write).toContain(
+        path.join(homeDir, '.gemini', 'oauth_creds.json'),
       );
       expect(gemini?.fileSystem?.write).toContain(
         path.join(homeDir, '.gemini', 'tmp'),
