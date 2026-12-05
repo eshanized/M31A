@@ -126,18 +126,26 @@ describe('proactivePermissions', () => {
     });
 
     it('should suggest .ssh and .gitconfig only for git', async () => {
+      const xdgConfigHome =
+        process.env['XDG_CONFIG_HOME'] &&
+        path.isAbsolute(process.env['XDG_CONFIG_HOME'])
+          ? process.env['XDG_CONFIG_HOME']
+          : path.join(homeDir, '.config');
+      const ghConfig = path.join(xdgConfigHome, 'gh');
+
       vi.mocked(fs.promises.access).mockImplementation(
         (p: fs.PathLike, _mode?: number) => {
           const pathStr = p.toString();
           if (
             pathStr === path.join(homeDir, '.ssh') ||
-            pathStr === path.join(homeDir, '.gitconfig')
+            pathStr === path.join(homeDir, '.gitconfig') ||
+            pathStr === ghConfig
           ) {
             return Promise.resolve();
           }
           return Promise.reject(new Error('ENOENT'));
-      },
-    );
+        },
+      );
 
       const permissions = await getProactiveToolSuggestions('git');
       expect(permissions?.network).toBe(true);
@@ -153,14 +161,7 @@ describe('proactivePermissions', () => {
       expect(permissions?.fileSystem?.write).toContain(
         path.join(homeDir, '.git-credentials'),
       );
-      const xdgConfigHome =
-        process.env['XDG_CONFIG_HOME'] &&
-        path.isAbsolute(process.env['XDG_CONFIG_HOME'])
-          ? process.env['XDG_CONFIG_HOME']
-          : path.join(homeDir, '.config');
-      expect(permissions?.fileSystem?.read).toContain(
-        path.join(xdgConfigHome, 'gh'),
-      );
+      expect(permissions?.fileSystem?.read).toContain(ghConfig);
     });
 
     it(
@@ -209,7 +210,7 @@ describe('proactivePermissions', () => {
 
         const opencode = await getProactiveToolSuggestions('opencode');
         expect(opencode?.fileSystem?.read).toContain(
-          path.join(homeDir, '.config', 'opencode'),
+          path.join(xdgConfigHome, 'opencode'),
         );
         expect(opencode?.fileSystem?.write).toContain(
           path.join(homeDir, '.local', 'share', 'opencode'),
