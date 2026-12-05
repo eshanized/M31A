@@ -742,13 +742,18 @@ export function buildBrowserModelIndex(
   rows.push(refreshAction);
   searchableEntries.push(refreshAction);
 
-  const fzfInstance = new Fzf(searchableEntries, {
-    selector: (item: ModelBrowserModelRow | ModelBrowserActionRow) =>
-      item.searchText,
-    casing: 'case-insensitive',
-  });
+  let fzfInstance: Fzf<
+    ReadonlyArray<ModelBrowserModelRow | ModelBrowserActionRow>
+  > | null = null;
   const fzf: ModelBrowserSearchEngine = {
     find: (query: string): readonly ModelBrowserSearchMatch[] => {
+      if (!fzfInstance) {
+        fzfInstance = new Fzf(searchableEntries, {
+          selector: (item: ModelBrowserModelRow | ModelBrowserActionRow) =>
+            item.searchText,
+          casing: 'case-insensitive',
+        });
+      }
       const rawMatches: unknown = fzfInstance.find(query);
       if (!Array.isArray(rawMatches)) {
         return [];

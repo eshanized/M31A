@@ -77,7 +77,6 @@ import {
 } from '../utils/sessionUtils.js';
 import { BINARY_INJECTION_KEY } from '../utils/generateContentResponseUtilities.js';
 import type { ModelConfigKey } from '../services/modelConfigService.js';
-import { estimateTokenCountSync } from '../utils/tokenCalculation.js';
 import {
   applyModelSelection,
   createAvailabilityContextProvider,
@@ -475,6 +474,16 @@ export class M31aChat {
   private lastPromptId?: string;
   private promptOriginalHistoryLength?: number;
   private promptOriginalTokenCount?: number;
+  private curatedTurnsCache?: {
+    version: number;
+    contextManagementEnabled: boolean;
+    turns: HistoryTurn[];
+  };
+  private comprehensiveTurnsCache?: {
+    version: number;
+    contextManagementEnabled: boolean;
+    turns: HistoryTurn[];
+  };
 
   constructor(
     readonly context: AgentLoopContext,
@@ -509,9 +518,7 @@ export class M31aChat {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
     ensureStableToolIds(this.agentHistory.get() as HistoryTurn[]);
     this.chatRecordingService = new ChatRecordingService(context);
-    this.lastPromptTokenCount = estimateTokenCountSync(
-      this.agentHistory.flatMap((c) => c.content.parts || []),
-    );
+    this.lastPromptTokenCount = this.agentHistory.getEstimatedTokenCount();
   }
 
   get loopContext(): AgentLoopContext {
@@ -1455,15 +1462,39 @@ export class M31aChat {
    * Returns the chat history as HistoryTurns.
    */
   getHistoryTurns(curated: boolean = false): HistoryTurn[] {
+    const version = this.agentHistory.getVersion();
+    const contextManagementEnabled =
+      this.context.config.isContextManagementEnabled();
+    const cache = curated
+      ? this.curatedTurnsCache
+      : this.comprehensiveTurnsCache;
+    if (
+      cache &&
+      cache.version === version &&
+      cache.contextManagementEnabled === contextManagementEnabled
+    ) {
+      return [...cache.turns];
+    }
+
     const history = curated
       ? extractCuratedHistory(this.agentHistory.get())
       : [...this.agentHistory.get()];
 
-    if (this.context.config.isContextManagementEnabled()) {
-      return scrubHistory(history);
-    }
+    const computed = contextManagementEnabled
+      ? scrubHistory(history)
+      : coalesceConsecutiveRoles(stripThoughts(history));
 
-    return coalesceConsecutiveRoles(stripThoughts(history));
+    const cacheEntry = {
+      version,
+      contextManagementEnabled,
+      turns: computed,
+    };
+    if (curated) {
+      this.curatedTurnsCache = cacheEntry;
+    } else {
+      this.comprehensiveTurnsCache = cacheEntry;
+    }
+    return [...computed];
   }
 
   /**
@@ -1497,6 +1528,7 @@ export class M31aChat {
     }
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
     ensureStableToolIds(this.agentHistory.get() as HistoryTurn[]);
+    this.agentHistory.invalidateCache();
   }
 
   /**
@@ -1517,9 +1549,7 @@ export class M31aChat {
       return false;
     }
     this.agentHistory.rollback(turns.length - 1);
-    this.lastPromptTokenCount = estimateTokenCountSync(
-      this.agentHistory.flatMap((c) => c.content.parts || []),
-    );
+    this.lastPromptTokenCount = this.agentHistory.getEstimatedTokenCount();
     this.chatRecordingService.updateMessagesFromHistory(
       this.agentHistory.get(),
     );
@@ -1539,9 +1569,7 @@ export class M31aChat {
     });
     ensureStableToolIds(wrappedHistory);
     this.agentHistory.set(wrappedHistory);
-    this.lastPromptTokenCount = estimateTokenCountSync(
-      this.agentHistory.flatMap((c) => c.content.parts || []),
-    );
+    this.lastPromptTokenCount = this.agentHistory.getEstimatedTokenCount();
     this.chatRecordingService.updateMessagesFromHistory(
       this.agentHistory.get(),
     );

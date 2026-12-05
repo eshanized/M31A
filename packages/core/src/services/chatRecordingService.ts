@@ -652,6 +652,38 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
   return { processLine, finalize };
 }
 
+function parseJsonlContentWithAccumulator(
+  content: string,
+  options?: LoadConversationOptions,
+): LoadedConversationResult | null {
+  const accumulator = createJsonlRecordAccumulator(options);
+  let start = 0;
+  while (start < content.length) {
+    const nl = content.indexOf('\n', start);
+    const line = nl === -1 ? content.slice(start) : content.slice(start, nl);
+    accumulator.processLine(line);
+    if (nl === -1) break;
+    start = nl + 1;
+  }
+  return accumulator.finalize();
+}
+
+function isLikelyPrettyJsonPrefix(text: string): boolean {
+  let i = 0;
+  while (i < text.length && text.charCodeAt(i) <= 32) {
+    i++;
+  }
+  if (i >= text.length || text.charCodeAt(i) !== 123 /* { */) {
+    return false;
+  }
+  const nl = text.indexOf('\n', i);
+  if (nl === -1) {
+    return false;
+  }
+  const firstLine = text.slice(i, nl).trim();
+  return firstLine === '{' || !firstLine.endsWith('}');
+}
+
 function loadConversationRecordSync(
   filePath: string,
   options?: LoadConversationOptions,
@@ -662,17 +694,15 @@ function loadConversationRecordSync(
 
   try {
     const content = fs.readFileSync(filePath, 'utf8');
-    const accumulator = createJsonlRecordAccumulator(options);
-    let start = 0;
-    while (start < content.length) {
-      const nl = content.indexOf('\n', start);
-      const line = nl === -1 ? content.slice(start) : content.slice(start, nl);
-      accumulator.processLine(line);
-      if (nl === -1) break;
-      start = nl + 1;
+    if (filePath.endsWith('.json') || isLikelyPrettyJsonPrefix(content)) {
+      const legacy = parseLegacyContentFallback(content, options);
+      if (legacy) {
+        return legacy;
+      }
+      return parseJsonlContentWithAccumulator(content, options);
     }
 
-    const result = accumulator.finalize();
+    const result = parseJsonlContentWithAccumulator(content, options);
     if (result) {
       return result;
     }
@@ -695,6 +725,15 @@ export async function loadConversationRecord(
   }
 
   try {
+    if (filePath.endsWith('.json')) {
+      const fileContent = await fs.promises.readFile(filePath, 'utf8');
+      const legacy = parseLegacyContentFallback(fileContent, options);
+      if (legacy) {
+        return legacy;
+      }
+      return parseJsonlContentWithAccumulator(fileContent, options);
+    }
+
     const fileStream = fs.createReadStream(filePath);
     const rl = readline.createInterface({
       input: fileStream,
@@ -702,8 +741,30 @@ export async function loadConversationRecord(
     });
 
     const accumulator = createJsonlRecordAccumulator(options);
+    let sawNonEmptyLine = false;
+    let shouldFallbackToLegacy = false;
     for await (const line of rl) {
+      if (!sawNonEmptyLine) {
+        const trimmed = line.trim();
+        if (!trimmed) {
+          continue;
+        }
+        sawNonEmptyLine = true;
+        if (
+          trimmed === '{' ||
+          (trimmed.startsWith('{') && !trimmed.endsWith('}'))
+        ) {
+          shouldFallbackToLegacy = true;
+          break;
+        }
+      }
       accumulator.processLine(line);
+    }
+
+    if (shouldFallbackToLegacy) {
+      rl.close();
+      fileStream.destroy();
+      return await parseLegacyRecordFallback(filePath, options);
     }
 
     const result = accumulator.finalize();
@@ -1988,42 +2049,53 @@ function parseLegacyContentFallback(
       const validHistoryEvents = Array.isArray(legacyRecord.historyEvents)
         ? filterValidHistoryEvents(legacyRecord.historyEvents)
         : undefined;
-      if (options?.metadataOnly) {
-        let fallbackFirstUserMessageStr: string | undefined;
-        const firstUserMessage = legacyRecord.messages?.find(
-          (m) => m.type === 'user' && isResumableMessageRecord(m),
-        );
-        if (firstUserMessage) {
-          const rawContent = firstUserMessage.content;
-          if (Array.isArray(rawContent)) {
-            fallbackFirstUserMessageStr = rawContent
-              .map((p: unknown) => (isTextPart(p) ? p['text'] : ''))
-              .join('');
-          } else if (typeof rawContent === 'string') {
-            fallbackFirstUserMessageStr = rawContent;
+      const messages = legacyRecord.messages;
+      let userMessageCount = 0;
+      let hasResumableContent = false;
+      let firstUserMessageStr: string | undefined;
+
+      if (messages) {
+        for (let i = 0; i < messages.length; i++) {
+          const m = messages[i];
+          if (m.type === 'user') {
+            userMessageCount++;
+          }
+          const needFirstUser =
+            options?.metadataOnly && !firstUserMessageStr && m.type === 'user';
+          if (!hasResumableContent || needFirstUser) {
+            if (isResumableMessageRecord(m)) {
+              hasResumableContent = true;
+              if (needFirstUser) {
+                const rawContent = m.content;
+                if (Array.isArray(rawContent)) {
+                  firstUserMessageStr = rawContent
+                    .map((p: unknown) => (isTextPart(p) ? p['text'] : ''))
+                    .join('');
+                } else if (typeof rawContent === 'string') {
+                  firstUserMessageStr = rawContent;
+                }
+              }
+            }
           }
         }
+      }
+
+      if (options?.metadataOnly) {
         return {
           ...legacyRecord,
           historyEvents: validHistoryEvents,
           messages: [],
-          messageCount: legacyRecord.messages?.length || 0,
-          userMessageCount:
-            legacyRecord.messages?.filter((m) => m.type === 'user').length || 0,
-          firstUserMessage: fallbackFirstUserMessageStr,
-          hasResumableContent:
-            legacyRecord.messages?.some((m) => isResumableMessageRecord(m)) ||
-            false,
+          messageCount: messages?.length || 0,
+          userMessageCount,
+          firstUserMessage: firstUserMessageStr,
+          hasResumableContent,
         };
       }
       return {
         ...legacyRecord,
         historyEvents: validHistoryEvents,
-        userMessageCount:
-          legacyRecord.messages?.filter((m) => m.type === 'user').length || 0,
-        hasResumableContent:
-          legacyRecord.messages?.some((m) => isResumableMessageRecord(m)) ||
-          false,
+        userMessageCount,
+        hasResumableContent,
       };
     }
   } catch {

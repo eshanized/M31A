@@ -43,6 +43,65 @@ function getThinkingGroupTokenCount(
 const MemoizedHistoryItemDisplay = memo(HistoryItemDisplay);
 const MemoizedAppHeader = memo(AppHeader);
 
+interface PendingHistoryItemProps {
+  item: HistoryItemWithoutId;
+  pendingId: number;
+  terminalWidth: number;
+  availableTerminalHeight?: number;
+  isFirstThinking: boolean;
+  isFirstAfterThinking: boolean;
+  isToolGroupBoundary: boolean;
+  thinkingTokenCount?: number;
+}
+
+const PendingHistoryItemBase = ({
+  item,
+  pendingId,
+  terminalWidth,
+  availableTerminalHeight,
+  isFirstThinking,
+  isFirstAfterThinking,
+  isToolGroupBoundary,
+  thinkingTokenCount,
+}: PendingHistoryItemProps) => {
+  const itemWithId = useMemo(
+    () => ({ ...item, id: pendingId }) as HistoryItem,
+    [item, pendingId],
+  );
+
+  return (
+    <MemoizedHistoryItemDisplay
+      availableTerminalHeight={availableTerminalHeight}
+      terminalWidth={terminalWidth}
+      item={itemWithId}
+      isPending={true}
+      isExpandable={true}
+      isFirstThinking={isFirstThinking}
+      isFirstAfterThinking={isFirstAfterThinking}
+      isToolGroupBoundary={isToolGroupBoundary}
+      thinkingTokenCount={thinkingTokenCount}
+    />
+  );
+};
+
+const PendingHistoryItem = memo(PendingHistoryItemBase);
+PendingHistoryItem.displayName = 'PendingHistoryItem';
+
+interface AugmentedHistoryEntry {
+  item: HistoryItem;
+  isExpandable: boolean;
+  isFirstThinking: boolean;
+  isFirstAfterThinking: boolean;
+  isToolGroupBoundary: boolean;
+  thinkingTokenCount?: number;
+}
+
+const EMPTY_VIRTUALIZED_DATA: Array<
+  | { type: 'header' }
+  | { type: 'history'; item: HistoryItem; element: React.ReactElement }
+  | { type: 'pending' }
+> = [];
+
 const ToolConfirmationQueueWithBudget = ({
   confirmingTool,
   budget,
@@ -158,72 +217,115 @@ export const MainContent = () => {
     return -1;
   }, [uiState.history]);
 
-  const augmentedHistory = useMemo(
-    () =>
-      uiState.history.map((item, i) => {
-        const prevType = i > 0 ? uiState.history[i - 1]?.type : undefined;
-        const isFirstThinking =
-          item.type === 'thinking' && prevType !== 'thinking';
-        const isFirstAfterThinking =
-          item.type !== 'thinking' && prevType === 'thinking';
-        const isToolGroupBoundary =
-          (item.type !== 'tool_group' && prevType === 'tool_group') ||
-          (item.type === 'tool_group' && prevType !== 'tool_group');
-        const thinkingTokenCount = isFirstThinking
-          ? getThinkingGroupTokenCount(uiState.history, i)
-          : undefined;
+  const committedCacheRef = useRef<{
+    augmented: AugmentedHistoryEntry[];
+    elements: React.ReactElement[];
+    terminalWidth: number;
+    staticAreaMaxItemHeight: number;
+    commands: typeof uiState.slashCommands;
+    constrainHeight: boolean;
+  }>({
+    augmented: [],
+    elements: [],
+    terminalWidth: -1,
+    staticAreaMaxItemHeight: -1,
+    commands: undefined,
+    constrainHeight: false,
+  });
 
-        return {
-          item,
-          isExpandable: i > lastUserPromptIndex,
-          isFirstThinking,
-          isFirstAfterThinking,
-          isToolGroupBoundary,
-          thinkingTokenCount,
-        };
-      }),
-    [uiState.history, lastUserPromptIndex],
-  );
+  const { augmentedHistory, historyItems } = useMemo(() => {
+    const prev = committedCacheRef.current;
+    const canReuseElementProps =
+      prev.terminalWidth === mainAreaWidth &&
+      prev.staticAreaMaxItemHeight === staticAreaMaxItemHeight &&
+      prev.commands === uiState.slashCommands &&
+      prev.constrainHeight === uiState.constrainHeight;
 
-  const historyItems = useMemo(
-    () =>
-      augmentedHistory.map(
-        ({
+    const len = uiState.history.length;
+    const nextAugmented = new Array<AugmentedHistoryEntry>(len);
+    const nextElements = new Array<React.ReactElement>(len);
+
+    for (let i = 0; i < len; i++) {
+      const item = uiState.history[i];
+      const prevType = i > 0 ? uiState.history[i - 1]?.type : undefined;
+      const isFirstThinking =
+        item.type === 'thinking' && prevType !== 'thinking';
+      const isFirstAfterThinking =
+        item.type !== 'thinking' && prevType === 'thinking';
+      const isToolGroupBoundary =
+        (item.type !== 'tool_group' && prevType === 'tool_group') ||
+        (item.type === 'tool_group' && prevType !== 'tool_group');
+      const thinkingTokenCount = isFirstThinking
+        ? getThinkingGroupTokenCount(uiState.history, i)
+        : undefined;
+      const isExpandable = i > lastUserPromptIndex;
+
+      const prevEntry = prev.augmented[i];
+      if (
+        prevEntry &&
+        prevEntry.item === item &&
+        prevEntry.isExpandable === isExpandable &&
+        prevEntry.isFirstThinking === isFirstThinking &&
+        prevEntry.isFirstAfterThinking === isFirstAfterThinking &&
+        prevEntry.isToolGroupBoundary === isToolGroupBoundary &&
+        prevEntry.thinkingTokenCount === thinkingTokenCount
+      ) {
+        nextAugmented[i] = prevEntry;
+        if (canReuseElementProps && prev.elements[i]) {
+          nextElements[i] = prev.elements[i];
+          continue;
+        }
+      } else {
+        nextAugmented[i] = {
           item,
           isExpandable,
           isFirstThinking,
           isFirstAfterThinking,
           isToolGroupBoundary,
           thinkingTokenCount,
-        }) => (
-          <MemoizedHistoryItemDisplay
-            terminalWidth={mainAreaWidth}
-            availableTerminalHeight={
-              uiState.constrainHeight || !isExpandable
-                ? staticAreaMaxItemHeight
-                : undefined
-            }
-            availableTerminalHeightM31a={MAX_M31A_MESSAGE_LINES}
-            key={item.id}
-            item={item}
-            isPending={false}
-            commands={uiState.slashCommands}
-            isExpandable={isExpandable}
-            isFirstThinking={isFirstThinking}
-            isFirstAfterThinking={isFirstAfterThinking}
-            isToolGroupBoundary={isToolGroupBoundary}
-            thinkingTokenCount={thinkingTokenCount}
-          />
-        ),
-      ),
-    [
-      augmentedHistory,
-      mainAreaWidth,
+        };
+      }
+
+      nextElements[i] = (
+        <MemoizedHistoryItemDisplay
+          terminalWidth={mainAreaWidth}
+          availableTerminalHeight={
+            uiState.constrainHeight || !isExpandable
+              ? staticAreaMaxItemHeight
+              : undefined
+          }
+          availableTerminalHeightM31a={MAX_M31A_MESSAGE_LINES}
+          key={item.id}
+          item={item}
+          isPending={false}
+          commands={uiState.slashCommands}
+          isExpandable={isExpandable}
+          isFirstThinking={isFirstThinking}
+          isFirstAfterThinking={isFirstAfterThinking}
+          isToolGroupBoundary={isToolGroupBoundary}
+          thinkingTokenCount={thinkingTokenCount}
+        />
+      );
+    }
+
+    committedCacheRef.current = {
+      augmented: nextAugmented,
+      elements: nextElements,
+      terminalWidth: mainAreaWidth,
       staticAreaMaxItemHeight,
-      uiState.slashCommands,
-      uiState.constrainHeight,
-    ],
-  );
+      commands: uiState.slashCommands,
+      constrainHeight: uiState.constrainHeight,
+    };
+
+    return { augmentedHistory: nextAugmented, historyItems: nextElements };
+  }, [
+    uiState.history,
+    lastUserPromptIndex,
+    mainAreaWidth,
+    staticAreaMaxItemHeight,
+    uiState.slashCommands,
+    uiState.constrainHeight,
+  ]);
 
   const staticHistoryStartIndex = useStaticHistoryStartIndex({
     history: uiState.history,
@@ -319,15 +421,14 @@ export const MainContent = () => {
             : undefined;
 
           return (
-            <HistoryItemDisplay
+            <PendingHistoryItem
               key={`pending-${i}`}
               availableTerminalHeight={
                 uiState.constrainHeight ? perPendingItemHeight : undefined
               }
               terminalWidth={mainAreaWidth}
-              item={{ ...item, id: -(i + 1) }}
-              isPending={true}
-              isExpandable={true}
+              item={item}
+              pendingId={-(i + 1)}
               isFirstThinking={isFirstThinking}
               isFirstAfterThinking={isFirstAfterThinking}
               isToolGroupBoundary={isToolGroupBoundary}
@@ -355,16 +456,19 @@ export const MainContent = () => {
   ]);
 
   const virtualizedData = useMemo(
-    () => [
-      { type: 'header' as const },
-      ...augmentedHistory.map((data, index) => ({
-        type: 'history' as const,
-        item: data.item,
-        element: historyItems[index],
-      })),
-      { type: 'pending' as const },
-    ],
-    [augmentedHistory, historyItems],
+    () =>
+      isAlternateBufferOrTerminalBuffer
+        ? [
+            { type: 'header' as const },
+            ...augmentedHistory.map((data, index) => ({
+              type: 'history' as const,
+              item: data.item,
+              element: historyItems[index],
+            })),
+            { type: 'pending' as const },
+          ]
+        : EMPTY_VIRTUALIZED_DATA,
+    [isAlternateBufferOrTerminalBuffer, augmentedHistory, historyItems],
   );
 
   const renderItem = useCallback(

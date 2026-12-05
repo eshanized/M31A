@@ -14,8 +14,29 @@ import { estimateTokenCountSync } from '../utils/tokenCalculation.js';
 import type { Config } from '../config/config.js';
 import type { Content, Part } from '@m31a/genai';
 
+const { mockEstimateTokenCountSync } = vi.hoisted(() => ({
+  mockEstimateTokenCountSync: vi.fn(),
+}));
+
 vi.mock('../utils/tokenCalculation.js', () => ({
-  estimateTokenCountSync: vi.fn(),
+  estimateTokenCountSync: mockEstimateTokenCountSync,
+  measureFunctionResponsePart: (part: Part) => {
+    const response = part.functionResponse?.response;
+    const serialized =
+      typeof response === 'string'
+        ? response
+        : response !== undefined
+          ? JSON.stringify(response)
+          : undefined;
+    return {
+      tokensFloat: mockEstimateTokenCountSync([part]),
+      serializedResponse: serialized,
+      responseByteLength: serialized
+        ? Buffer.byteLength(serialized, 'utf8')
+        : 0,
+      nestedByteLength: 0,
+    };
+  },
 }));
 
 describe('ToolOutputMaskingService', () => {

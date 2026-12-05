@@ -454,7 +454,9 @@ export class SessionSelector {
     for (const fileName of candidateFiles) {
       try {
         const sessionPath = path.join(chatsDir, fileName);
-        const sessionData = await loadConversationRecord(sessionPath);
+        const sessionData = await loadConversationRecord(sessionPath, {
+          metadataOnly: true,
+        });
         if (sessionData && sessionData.sessionId === id) {
           return true;
         }

@@ -89,7 +89,6 @@ import { createPolicyUpdater } from './config/policy.js';
 
 import { setupTerminalAndTheme } from './utils/terminalTheme.js';
 import { runDeferredCommand } from './deferred.js';
-import { handleList as handleListModels } from './commands/models/list.js';
 import { cleanupBackgroundLogs } from './utils/logCleanup.js';
 import { SlashCommandConflictHandler } from './services/SlashCommandConflictHandler.js';
 import { formatCliError } from './utils/formatError.js';
@@ -647,6 +646,9 @@ export async function main() {
   if (argv.listModels) {
     const outputFormat = argv.outputFormat === 'json' ? 'json' : 'text';
     try {
+      const { handleList: handleListModels } = await import(
+        './commands/models/list.js'
+      );
       await handleListModels({ outputFormat, loadedSettings: settings, argv });
       await runExitCleanup();
       process.exit(ExitCodes.SUCCESS);

@@ -1,5 +1,12 @@
 import type React from 'react';
-import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Box, Text } from 'ink';
 import {
   BUILT_IN_PROVIDER_IDS,
@@ -176,6 +183,14 @@ export function ModelDialog({ onClose }: ModelDialogProps): React.JSX.Element {
     singleLine: true,
   });
 
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
   const loadCatalogue = useCallback(
     async (forceRefresh: boolean = false) => {
       const catalogueService = config?.getModelCatalogueService?.();
@@ -183,12 +198,14 @@ export function ModelDialog({ onClose }: ModelDialogProps): React.JSX.Element {
         return;
       }
       setIsLoadingCatalogue(true);
+      let cachedSnapshots: ProviderCatalogueSnapshot[] | null = null;
       try {
         if (!forceRefresh) {
-          const cached = await catalogueService.getAllProviderModels({
+          cachedSnapshots = await catalogueService.getAllProviderModels({
             cacheOnly: true,
           });
-          setSnapshots(cached);
+          if (!isMountedRef.current) return;
+          setSnapshots(cachedSnapshots);
         }
         // Avoid unsolicited live network requests in unit tests unless explicitly refreshed.
         if (process.env['VITEST'] && !forceRefresh) {
@@ -197,11 +214,31 @@ export function ModelDialog({ onClose }: ModelDialogProps): React.JSX.Element {
         const live = await catalogueService.getAllProviderModels({
           forceRefresh,
         });
-        setSnapshots(live);
+        if (!isMountedRef.current) return;
+        const isUnchanged =
+          cachedSnapshots !== null &&
+          cachedSnapshots.length === live.length &&
+          cachedSnapshots.every(
+            (snap, idx) =>
+              snap.providerId === live[idx]?.providerId &&
+              snap.status === live[idx]?.status &&
+              snap.isStale === live[idx]?.isStale &&
+              snap.fromCache === live[idx]?.fromCache &&
+              snap.fetchedAt === live[idx]?.fetchedAt &&
+              snap.models.length === live[idx]?.models.length &&
+              snap.error?.code === live[idx]?.error?.code &&
+              snap.error?.message === live[idx]?.error?.message,
+          );
+        if (!isUnchanged) {
+          setSnapshots(live);
+        }
       } catch (err) {
+        if (!isMountedRef.current) return;
         setStatusError(err instanceof Error ? err.message : String(err));
       } finally {
-        setIsLoadingCatalogue(false);
+        if (isMountedRef.current) {
+          setIsLoadingCatalogue(false);
+        }
       }
     },
     [config],

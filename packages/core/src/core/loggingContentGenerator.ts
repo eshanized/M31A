@@ -9,6 +9,7 @@ import type {
   GenerateContentParameters,
   GenerateContentResponseUsageMetadata,
   GenerateContentResponse,
+  Part,
 } from '@m31a/genai';
 import {
   ApiRequestEvent,
@@ -47,12 +48,83 @@ interface StructuredError {
   status: number;
 }
 
+const funcJsonLengthCache = new WeakMap<object, number>();
+const JSON_EMPTY_FUNC_DECLS_WRAPPER_LEN = '{"functionDeclarations":[]}'.length;
+
+function getObjectJsonLengthCached(obj: object): number {
+  let len = funcJsonLengthCache.get(obj);
+  if (len === undefined) {
+    len = JSON.stringify(obj).length;
+    funcJsonLengthCache.set(obj, len);
+  }
+  return len;
+}
+
 /**
  * Rough token estimate for non-Part config objects (tool definitions, etc.)
  * where estimateTokenCountSync cannot be used directly.
  */
 function estimateConfigTokens(value: unknown): number {
   return Math.floor(JSON.stringify(value).length / 4);
+}
+
+function estimateSingleToolTokens(tool: unknown): {
+  toolTokens: number;
+  mcpTokens: number;
+} {
+  if (
+    tool &&
+    typeof tool === 'object' &&
+    'functionDeclarations' in tool &&
+    Array.isArray(tool.functionDeclarations)
+  ) {
+    const funcs = tool.functionDeclarations;
+    // Fast path when tool only contains functionDeclarations (standard wrapper)
+    const keys = Object.keys(tool);
+    if (keys.length === 1) {
+      let totalChars = JSON_EMPTY_FUNC_DECLS_WRAPPER_LEN;
+      let mcpTokens = 0;
+      for (let i = 0; i < funcs.length; i++) {
+        const rawFunc: unknown = funcs[i];
+        if (!rawFunc || typeof rawFunc !== 'object') {
+          return {
+            toolTokens: estimateConfigTokens(tool),
+            mcpTokens: 0,
+          };
+        }
+        const funcLen = getObjectJsonLengthCached(rawFunc);
+        totalChars += funcLen + (i > 0 ? 1 : 0);
+        if (
+          'name' in rawFunc &&
+          typeof rawFunc.name === 'string' &&
+          rawFunc.name &&
+          isMcpToolName(rawFunc.name)
+        ) {
+          mcpTokens += Math.floor(funcLen / 4);
+        }
+      }
+      return {
+        toolTokens: Math.floor(totalChars / 4),
+        mcpTokens,
+      };
+    }
+
+    const toolTokens = estimateConfigTokens(tool);
+    let mcpTokens = 0;
+    for (const func of funcs) {
+      if (
+        func &&
+        typeof func === 'object' &&
+        func.name &&
+        isMcpToolName(func.name)
+      ) {
+        mcpTokens += Math.floor(getObjectJsonLengthCached(func) / 4);
+      }
+    }
+    return { toolTokens, mcpTokens };
+  }
+
+  return { toolTokens: estimateConfigTokens(tool), mcpTokens: 0 };
 }
 
 /**
@@ -79,37 +151,30 @@ export function estimateContextBreakdown(
   const toolCalls: Record<string, number> = {};
 
   if (config?.systemInstruction) {
-    systemInstructions += estimateConfigTokens(config.systemInstruction);
+    systemInstructions +=
+      typeof config.systemInstruction === 'object'
+        ? Math.floor(getObjectJsonLengthCached(config.systemInstruction) / 4)
+        : estimateConfigTokens(config.systemInstruction);
   }
 
   if (config?.tools) {
     for (const tool of config.tools) {
-      const toolTokens = estimateConfigTokens(tool);
-      if (
-        tool &&
-        typeof tool === 'object' &&
-        'functionDeclarations' in tool &&
-        tool.functionDeclarations
-      ) {
-        let mcpTokensInTool = 0;
-        for (const func of tool.functionDeclarations) {
-          if (func.name && isMcpToolName(func.name)) {
-            mcpTokensInTool += estimateConfigTokens(func);
-          }
-        }
-        mcpServers += mcpTokensInTool;
-        toolDefinitions += toolTokens - mcpTokensInTool;
-      } else {
-        toolDefinitions += toolTokens;
-      }
+      const { toolTokens, mcpTokens } = estimateSingleToolTokens(tool);
+      mcpServers += mcpTokens;
+      toolDefinitions += toolTokens - mcpTokens;
     }
   }
 
+  const singlePart: [Part] = [{}];
   for (const content of contents) {
-    for (const part of content.parts || []) {
+    const parts = content.parts;
+    if (!parts) continue;
+    for (let j = 0; j < parts.length; j++) {
+      const part = parts[j];
+      singlePart[0] = part;
+      const tokens = estimateTokenCountSync(singlePart);
       if (part.functionCall) {
         const name = part.functionCall.name || 'unknown';
-        const tokens = estimateTokenCountSync([part]);
         if (isMcpToolName(name)) {
           mcpServers += tokens;
         } else {
@@ -117,14 +182,13 @@ export function estimateContextBreakdown(
         }
       } else if (part.functionResponse) {
         const name = part.functionResponse.name || 'unknown';
-        const tokens = estimateTokenCountSync([part]);
         if (isMcpToolName(name)) {
           mcpServers += tokens;
         } else {
           toolCalls[name] = (toolCalls[name] || 0) + tokens;
         }
       } else {
-        history += estimateTokenCountSync([part]);
+        history += tokens;
       }
     }
   }

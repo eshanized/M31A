@@ -1,7 +1,7 @@
 import type { Content, Part } from '@m31a/genai';
 import path from 'node:path';
 import * as fsPromises from 'node:fs/promises';
-import { estimateTokenCountSync } from '../utils/tokenCalculation.js';
+import { measureFunctionResponsePart } from '../utils/tokenCalculation.js';
 import { debugLogger } from '../utils/debugLogger.js';
 import { sanitizeFilenamePart } from '../utils/fileUtils.js';
 import type { Config } from '../config/config.js';
@@ -40,6 +40,33 @@ export interface MaskingResult {
   tokensSaved: number;
 }
 
+export interface MaskingWithMeasurementResult extends MaskingResult {
+  historyByteSize: number;
+}
+
+const MASKING_INDICATOR_OPEN = `<${MASKING_INDICATOR_TAG}`;
+
+function countLinesFast(str: string): number {
+  let count = 1;
+  let idx = str.indexOf('\n');
+  while (idx !== -1) {
+    count++;
+    idx = str.indexOf('\n', idx + 1);
+  }
+  return count;
+}
+
+function measureNonFunctionResponsePartBytes(part: Part): number {
+  let bytes = 0;
+  if (part.text) {
+    bytes += Buffer.byteLength(part.text, 'utf8');
+  }
+  if (part.inlineData?.data) {
+    bytes += Buffer.byteLength(part.inlineData.data, 'utf8');
+  }
+  return bytes;
+}
+
 /**
  * Service to manage context window efficiency by masking bulky tool outputs (Tool Output Masking).
  *
@@ -63,8 +90,37 @@ export class ToolOutputMaskingService {
     history: readonly Content[],
     config: Config,
   ): Promise<MaskingResult> {
+    const { newHistory, maskedCount, tokensSaved } = await this.maskInternal(
+      history,
+      config,
+      false,
+    );
+    return { newHistory, maskedCount, tokensSaved };
+  }
+
+  /**
+   * Performs masking and computes the resulting history byte size in a single
+   * pass so callers avoid re-serializing function responses.
+   */
+  async maskAndMeasure(
+    history: readonly Content[],
+    config: Config,
+  ): Promise<MaskingWithMeasurementResult> {
+    return this.maskInternal(history, config, true);
+  }
+
+  private async maskInternal(
+    history: readonly Content[],
+    config: Config,
+    measureTotalBytes: boolean,
+  ): Promise<MaskingWithMeasurementResult> {
     if (history.length === 0) {
-      return { newHistory: history, maskedCount: 0, tokensSaved: 0 };
+      return {
+        newHistory: history,
+        maskedCount: 0,
+        tokensSaved: 0,
+        historyByteSize: 0,
+      };
     }
 
     const maskingConfig = await config.getToolOutputMaskingConfig();
@@ -72,13 +128,14 @@ export class ToolOutputMaskingService {
     let protectionBoundaryReached = false;
     let totalPrunableTokens = 0;
     let maskedCount = 0;
+    let totalHistoryBytes = 0;
 
     const prunableParts: Array<{
       contentIndex: number;
       partIndex: number;
       tokens: number;
-      content: string;
       originalPart: Part;
+      originalPartBytes: number;
     }> = [];
 
     // Decide where to start scanning.
@@ -86,6 +143,22 @@ export class ToolOutputMaskingService {
     const scanStartIdx = maskingConfig.protectLatestTurn
       ? history.length - 2
       : history.length - 1;
+
+    // If measuring total history bytes, include turns skipped by protectLatestTurn.
+    if (measureTotalBytes) {
+      for (let i = history.length - 1; i > scanStartIdx; i--) {
+        const parts = history[i].parts;
+        if (!parts) continue;
+        for (let j = 0; j < parts.length; j++) {
+          const part = parts[j];
+          totalHistoryBytes += measureNonFunctionResponsePartBytes(part);
+          if (part.functionResponse) {
+            const m = measureFunctionResponsePart(part);
+            totalHistoryBytes += m.responseByteLength + m.nestedByteLength;
+          }
+        }
+      }
+    }
 
     // Backward scan to identify prunable tool outputs
     for (let i = scanStartIdx; i >= 0; i--) {
@@ -95,6 +168,10 @@ export class ToolOutputMaskingService {
       for (let j = parts.length - 1; j >= 0; j--) {
         const part = parts[j];
 
+        if (measureTotalBytes) {
+          totalHistoryBytes += measureNonFunctionResponsePartBytes(part);
+        }
+
         // Tool outputs (functionResponse) are the primary targets for pruning because
         // they often contain voluminous data (e.g., shell logs, file content) that
         // can exceed context limits. We preserve other parts—such as user text,
@@ -103,16 +180,54 @@ export class ToolOutputMaskingService {
         if (!part.functionResponse) continue;
 
         const toolName = part.functionResponse.name;
-        if (toolName && EXEMPT_TOOLS.has(toolName)) {
+        const isExempt = Boolean(toolName && EXEMPT_TOOLS.has(toolName));
+        const response = part.functionResponse.response as unknown;
+
+        if (isExempt || !response) {
+          if (measureTotalBytes && response) {
+            const m = measureFunctionResponsePart(part);
+            totalHistoryBytes += m.responseByteLength + m.nestedByteLength;
+          } else if (measureTotalBytes && part.functionResponse.parts) {
+            const m = measureFunctionResponsePart(part);
+            totalHistoryBytes += m.nestedByteLength;
+          }
           continue;
         }
 
-        const toolOutputContent = this.getToolOutputContent(part);
-        if (!toolOutputContent || this.isAlreadyMasked(toolOutputContent)) {
+        // Fast-path check for already-masked responses with standard { output: string } shape
+        const fastOutput =
+          typeof response === 'object' && 'output' in response
+            ? (response as { output?: unknown }).output
+            : undefined;
+        if (
+          typeof fastOutput === 'string' &&
+          fastOutput.includes(MASKING_INDICATOR_OPEN)
+        ) {
+          if (measureTotalBytes) {
+            const m = measureFunctionResponsePart(part);
+            totalHistoryBytes += m.responseByteLength + m.nestedByteLength;
+          }
           continue;
         }
 
-        const partTokens = estimateTokenCountSync([part]);
+        // Measure once (compact JSON.stringify at most once) for both masking check,
+        // token count, and byte size. Avoid pretty-printing unless actually masked.
+        const measurement = measureFunctionResponsePart(part);
+        const partBytes =
+          measurement.responseByteLength + measurement.nestedByteLength;
+        if (measureTotalBytes) {
+          totalHistoryBytes += partBytes;
+        }
+
+        const rawTextForMaskCheck =
+          typeof response === 'string'
+            ? response
+            : measurement.serializedResponse;
+        if (!rawTextForMaskCheck || this.isAlreadyMasked(rawTextForMaskCheck)) {
+          continue;
+        }
+
+        const partTokens = Math.floor(measurement.tokensFloat);
 
         if (!protectionBoundaryReached) {
           cumulativeToolTokens += partTokens;
@@ -124,8 +239,8 @@ export class ToolOutputMaskingService {
               contentIndex: i,
               partIndex: j,
               tokens: partTokens,
-              content: toolOutputContent,
               originalPart: part,
+              originalPartBytes: partBytes,
             });
           }
         } else {
@@ -134,8 +249,8 @@ export class ToolOutputMaskingService {
             contentIndex: i,
             partIndex: j,
             tokens: partTokens,
-            content: toolOutputContent,
             originalPart: part,
+            originalPartBytes: partBytes,
           });
         }
       }
@@ -144,7 +259,12 @@ export class ToolOutputMaskingService {
     // Trigger pruning only if we have accumulated enough savings to justify the
     // overhead of masking and file I/O (batch pruning threshold).
     if (totalPrunableTokens < maskingConfig.minPrunableThresholdTokens) {
-      return { newHistory: history, maskedCount: 0, tokensSaved: 0 };
+      return {
+        newHistory: history,
+        maskedCount: 0,
+        tokensSaved: 0,
+        historyByteSize: totalHistoryBytes,
+      };
     }
 
     debugLogger.debug(
@@ -166,11 +286,14 @@ export class ToolOutputMaskingService {
     await fsPromises.mkdir(toolOutputsDir, { recursive: true });
 
     for (const item of prunableParts) {
-      const { contentIndex, partIndex, content, tokens } = item;
+      const { contentIndex, partIndex, tokens, originalPartBytes } = item;
       const contentRecord = newHistory[contentIndex];
       const part = contentRecord.parts![partIndex];
 
       if (!part.functionResponse) continue;
+
+      const content = this.getToolOutputContent(part);
+      if (!content) continue;
 
       const toolName = part.functionResponse.name || 'unknown_tool';
       const callId = part.functionResponse.id || Date.now().toString();
@@ -187,7 +310,7 @@ export class ToolOutputMaskingService {
         // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
         (part.functionResponse.response as Record<string, unknown>) || {};
 
-      const totalLines = content.split('\n').length;
+      const totalLines = countLinesFast(content);
       const nestedBytes =
         part.functionResponse.parts?.reduce(
           (sum, p) =>
@@ -233,7 +356,8 @@ export class ToolOutputMaskingService {
         },
       };
 
-      const newTaskTokens = estimateTokenCountSync([maskedPart]);
+      const maskedMeasure = measureFunctionResponsePart(maskedPart);
+      const newTaskTokens = Math.floor(maskedMeasure.tokensFloat);
       const savings = tokens - newTaskTokens;
 
       if (savings > 0) {
@@ -242,6 +366,13 @@ export class ToolOutputMaskingService {
         newHistory[contentIndex] = { ...contentRecord, parts: newParts };
         actualTokensSaved += savings;
         maskedCount++;
+        if (measureTotalBytes) {
+          totalHistoryBytes =
+            totalHistoryBytes -
+            originalPartBytes +
+            maskedMeasure.responseByteLength +
+            maskedMeasure.nestedByteLength;
+        }
       }
     }
 
@@ -249,10 +380,11 @@ export class ToolOutputMaskingService {
       `[ToolOutputMasking] Masked ${maskedCount} tool outputs. Saved ~${actualTokensSaved.toLocaleString()} tokens.`,
     );
 
-    const result = {
+    const result: MaskingWithMeasurementResult = {
       newHistory,
       maskedCount,
       tokensSaved: actualTokensSaved,
+      historyByteSize: totalHistoryBytes,
     };
 
     if (actualTokensSaved <= 0) {

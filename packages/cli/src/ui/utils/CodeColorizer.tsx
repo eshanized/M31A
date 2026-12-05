@@ -18,8 +18,14 @@ import {
 import { debugLogger } from '@m31a/core';
 import type { LoadedSettings } from '../../config/settings.js';
 
-// Configure theming and parsing utilities.
-const lowlight = createLowlight(common);
+// Lazily initialize highlight.js grammars only when syntax highlighting is needed.
+let lowlightInstance: ReturnType<typeof createLowlight> | null = null;
+function getLowlight(): ReturnType<typeof createLowlight> {
+  if (!lowlightInstance) {
+    lowlightInstance = createLowlight(common);
+  }
+  return lowlightInstance;
+}
 
 function renderHastNode(
   node: Root | Element | HastText | RootContent,
@@ -94,6 +100,7 @@ function highlightAndRenderLine(
 ): React.ReactNode {
   try {
     const strippedLine = stripAnsi(line);
+    const lowlight = getLowlight();
     const getHighlightedLine = () =>
       !language || !lowlight.registered(language)
         ? lowlight.highlightAuto(strippedLine)

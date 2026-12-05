@@ -174,28 +174,73 @@ export function getStableId(
   return id;
 }
 
+interface CachedTurnNodes {
+  turnId: string;
+  contentRef: HistoryTurn['content'];
+  partsRef: Part[];
+  partsLen: number;
+  isTurnZero: boolean;
+  toolIdsSig: string;
+  nodes: ConcreteNode[];
+}
+
+function getToolIdsSignature(parts: readonly Part[]): string {
+  let sig = '';
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i];
+    if (part.functionCall) {
+      sig += `c${i}:${part.functionCall.id ?? ''};`;
+    } else if (part.functionResponse) {
+      sig += `r${i}:${part.functionResponse.id ?? ''};`;
+    }
+  }
+  return sig;
+}
+
 /**
  * Builds a 1:1 Mirror Graph from Chat History.
  * Every Part in history is mapped to exactly one ConcreteNode.
  */
 export class ContextGraphBuilder {
+  private readonly turnNodeCache = new WeakMap<HistoryTurn, CachedTurnNodes>();
+
   constructor(private readonly idService: NodeIdService) {}
 
   processHistory(history: readonly HistoryTurn[]): ConcreteNode[] {
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
     ensureStableToolIds(history as HistoryTurn[]);
     const nodes: ConcreteNode[] = [];
+    const now = Date.now();
 
     for (let turnIdx = 0; turnIdx < history.length; turnIdx++) {
       const turn = history[turnIdx];
       const msg = turn.content;
       if (!msg.parts) continue;
 
-      const hasEnvHeader = msg.parts?.some(
+      const isTurnZero = turnIdx === 0;
+      const toolIdsSig = getToolIdsSignature(msg.parts);
+      const cached = this.turnNodeCache.get(turn);
+      if (
+        cached &&
+        cached.turnId === turn.id &&
+        cached.contentRef === msg &&
+        cached.partsRef === msg.parts &&
+        cached.partsLen === msg.parts.length &&
+        cached.isTurnZero === isTurnZero &&
+        cached.toolIdsSig === toolIdsSig
+      ) {
+        for (let k = 0; k < cached.nodes.length; k++) {
+          nodes.push(cached.nodes[k]);
+        }
+        continue;
+      }
+
+      const turnNodes: ConcreteNode[] = [];
+      const hasEnvHeader = msg.parts.some(
         (p) => isTextPart(p) && p.text.trim().startsWith('<session_context>'),
       );
       const turnSalt =
-        hasEnvHeader && turnIdx === 0
+        hasEnvHeader && isTurnZero
           ? deriveStableId(['environment-context'])
           : turn.id;
       const turnId = turnSalt.startsWith('turn_')
@@ -224,7 +269,7 @@ export class ContextGraphBuilder {
 
           const node: ConcreteNode = {
             id,
-            timestamp: Date.now(),
+            timestamp: now,
             type: isFunctionResponsePart(part)
               ? NodeType.TOOL_EXECUTION
               : isSnapshot
@@ -234,6 +279,7 @@ export class ContextGraphBuilder {
             payload: part,
             turnId,
           };
+          turnNodes.push(node);
           nodes.push(node);
         }
       } else if (msg.role === 'model') {
@@ -244,7 +290,7 @@ export class ContextGraphBuilder {
 
           const node: ConcreteNode = {
             id,
-            timestamp: Date.now(),
+            timestamp: now,
             type: isFunctionCallPart(part)
               ? NodeType.TOOL_EXECUTION
               : NodeType.AGENT_THOUGHT,
@@ -252,9 +298,20 @@ export class ContextGraphBuilder {
             payload: part,
             turnId,
           };
+          turnNodes.push(node);
           nodes.push(node);
         }
       }
+
+      this.turnNodeCache.set(turn, {
+        turnId: turn.id,
+        contentRef: msg,
+        partsRef: msg.parts,
+        partsLen: msg.parts.length,
+        isTurnZero,
+        toolIdsSig,
+        nodes: turnNodes,
+      });
     }
 
     debugLogger.log(

@@ -197,10 +197,24 @@ export class ModelCatalogueCache {
         return null;
       }
 
-      const validModels = record.models
-        .filter(isValidCachedModel)
-        .slice(0, this.maxModelsPerProvider)
-        .map(sanitizeModelForCache);
+      const maxCount = Math.min(
+        record.models.length,
+        this.maxModelsPerProvider,
+      );
+      const validModels: DiscoveredModel[] = [];
+      for (
+        let i = 0;
+        i < record.models.length && validModels.length < maxCount;
+        i++
+      ) {
+        const rawModel: unknown = record.models[i];
+        if (!isValidCachedModel(rawModel)) continue;
+        const normalizedProvider = normalizeProviderId(rawModel.providerId);
+        if (rawModel.providerId !== normalizedProvider) {
+          rawModel.providerId = normalizedProvider;
+        }
+        validModels.push(rawModel);
+      }
 
       const etag = record.etag;
       const entry: CachedProviderCatalogue = {
@@ -242,11 +256,7 @@ export class ModelCatalogueCache {
 
     await fs.promises.mkdir(this.cacheDir, { recursive: true });
     try {
-      await fs.promises.writeFile(
-        tmpPath,
-        JSON.stringify(entry, null, 2),
-        'utf8',
-      );
+      await fs.promises.writeFile(tmpPath, JSON.stringify(entry), 'utf8');
       await fs.promises.rename(tmpPath, filePath);
       this.memoryCache.set(normalizedId, entry);
     } catch (error) {

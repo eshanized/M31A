@@ -17,6 +17,8 @@ type PlotFn = (series: number[], config?: PlotConfig) => string;
 export interface PerfBaseline {
   wallClockMs: number;
   cpuTotalUs: number;
+  memoryRssBytes?: number;
+  eventLoopDelayP95Ms?: number;
   timestamp: string;
 }
 
@@ -45,6 +47,17 @@ export interface PerfSnapshot {
   childEventLoopDelayP50Ms?: number;
   childEventLoopDelayP95Ms?: number;
   childEventLoopDelayMaxMs?: number;
+  memoryRssBytes?: number;
+  memoryHeapUsedBytes?: number;
+  memoryExternalBytes?: number;
+}
+
+export interface PerfDistribution {
+  minMs: number;
+  p50Ms: number;
+  p95Ms: number;
+  maxMs: number;
+  meanMs: number;
 }
 
 /**
@@ -55,10 +68,12 @@ export interface PerfTestResult {
   samples: PerfSnapshot[];
   filteredSamples: PerfSnapshot[];
   median: PerfSnapshot;
+  distribution: PerfDistribution;
   baseline: PerfBaseline | undefined;
   withinTolerance: boolean;
   deltaPercent: number;
   cpuDeltaPercent: number;
+  memoryDeltaPercent?: number;
 }
 
 /**
@@ -71,6 +86,14 @@ export interface PerfTestHarnessOptions {
   defaultTolerancePercent?: number;
   /** Default CPU tolerance percentage (0-100). Optional */
   defaultCpuTolerancePercent?: number;
+  /** Default RSS memory tolerance percentage (0-100). Optional */
+  defaultMemoryTolerancePercent?: number;
+  /** Optional upper bound on median event loop P95 delay (ms) */
+  maxEventLoopDelayP95Ms?: number;
+  /** Optional upper bound on median event loop max delay (ms) */
+  maxEventLoopDelayMaxMs?: number;
+  /** Require a baseline entry for every scenario instead of silently warning. */
+  requireBaselines?: boolean;
   /** Number of samples per scenario. Default: 5 */
   sampleCount?: number;
   /** Number of warmup runs to discard. Default: 1 */
@@ -105,6 +128,10 @@ export class PerfTestHarness {
   private readonly baselinesPath: string;
   private readonly defaultTolerancePercent: number;
   private readonly defaultCpuTolerancePercent?: number;
+  private readonly defaultMemoryTolerancePercent?: number;
+  private readonly maxEventLoopDelayP95Ms?: number;
+  private readonly maxEventLoopDelayMaxMs?: number;
+  private readonly requireBaselines: boolean;
   private readonly sampleCount: number;
   private readonly warmupCount: number;
   private readonly samplePauseMs: number;
@@ -115,6 +142,10 @@ export class PerfTestHarness {
     this.baselinesPath = options.baselinesPath;
     this.defaultTolerancePercent = options.defaultTolerancePercent ?? 15;
     this.defaultCpuTolerancePercent = options.defaultCpuTolerancePercent;
+    this.defaultMemoryTolerancePercent = options.defaultMemoryTolerancePercent;
+    this.maxEventLoopDelayP95Ms = options.maxEventLoopDelayP95Ms;
+    this.maxEventLoopDelayMaxMs = options.maxEventLoopDelayMaxMs;
+    this.requireBaselines = options.requireBaselines ?? false;
     this.sampleCount = options.sampleCount ?? 5;
     this.warmupCount = options.warmupCount ?? 1;
     this.samplePauseMs = options.samplePauseMs ?? 100;
@@ -145,6 +176,7 @@ export class PerfTestHarness {
     const wallClockMs =
       Math.round((performance.now() - timer.startTime) * 10) / 10;
     const cpuDelta = process.cpuUsage(timer.startCpuUsage);
+    const mem = process.memoryUsage();
     this.activeTimers.delete(label);
 
     return {
@@ -157,6 +189,9 @@ export class PerfTestHarness {
       eventLoopDelayP50Ms: 0,
       eventLoopDelayP95Ms: 0,
       eventLoopDelayMaxMs: 0,
+      memoryRssBytes: mem.rss,
+      memoryHeapUsedBytes: mem.heapUsed,
+      memoryExternalBytes: mem.external,
     };
   }
 
@@ -232,9 +267,10 @@ export class PerfTestHarness {
     // Apply IQR outlier filtering on wall-clock time
     const filteredSnapshots = this.filterOutliers(allSnapshots, 'wallClockMs');
 
-    // Get median of filtered samples
+    // Get median and sample distribution
     const median = this.getMedianSnapshot(filteredSnapshots);
     median.label = 'median';
+    const distribution = this.computeDistribution(filteredSnapshots);
 
     // Get baseline
     const baseline = this.baselines.scenarios[name];
@@ -242,6 +278,7 @@ export class PerfTestHarness {
     // Determine if within tolerance
     let deltaPercent = 0;
     let cpuDeltaPercent = 0;
+    let memoryDeltaPercent: number | undefined;
     let withinTolerance = true;
 
     if (baseline) {
@@ -249,8 +286,38 @@ export class PerfTestHarness {
         ((median.wallClockMs - baseline.wallClockMs) / baseline.wallClockMs) *
         100;
       cpuDeltaPercent =
-        ((median.cpuTotalUs - baseline.cpuTotalUs) / baseline.cpuTotalUs) * 100;
+        baseline.cpuTotalUs > 0
+          ? ((median.cpuTotalUs - baseline.cpuTotalUs) / baseline.cpuTotalUs) *
+            100
+          : 0;
+      if (
+        baseline.memoryRssBytes &&
+        baseline.memoryRssBytes > 0 &&
+        median.memoryRssBytes !== undefined
+      ) {
+        memoryDeltaPercent =
+          ((median.memoryRssBytes - baseline.memoryRssBytes) /
+            baseline.memoryRssBytes) *
+          100;
+      }
       withinTolerance = deltaPercent <= tolerance;
+      if (
+        withinTolerance &&
+        this.defaultCpuTolerancePercent !== undefined &&
+        cpuDeltaPercent > this.defaultCpuTolerancePercent
+      ) {
+        withinTolerance = false;
+      }
+      if (
+        withinTolerance &&
+        this.defaultMemoryTolerancePercent !== undefined &&
+        memoryDeltaPercent !== undefined &&
+        memoryDeltaPercent > this.defaultMemoryTolerancePercent
+      ) {
+        withinTolerance = false;
+      }
+    } else if (this.requireBaselines) {
+      withinTolerance = false;
     }
 
     const result: PerfTestResult = {
@@ -258,10 +325,12 @@ export class PerfTestHarness {
       samples: allSnapshots,
       filteredSamples: filteredSnapshots,
       median,
+      distribution,
       baseline,
       withinTolerance,
       deltaPercent,
       cpuDeltaPercent,
+      memoryDeltaPercent,
     };
 
     this.allResults.push(result);
@@ -275,16 +344,22 @@ export class PerfTestHarness {
     result: PerfTestResult,
     tolerancePercent?: number,
     cpuTolerancePercent?: number,
+    memoryTolerancePercent?: number,
   ): void {
     const tolerance = tolerancePercent ?? this.defaultTolerancePercent;
     const cpuTolerance = cpuTolerancePercent ?? this.defaultCpuTolerancePercent;
+    const memoryTolerance =
+      memoryTolerancePercent ?? this.defaultMemoryTolerancePercent;
 
     if (!result.baseline) {
-      console.warn(
-        `⚠ No baseline found for "${result.scenarioName}". ` +
-          `Run with UPDATE_PERF_BASELINES=true to create one. ` +
-          `Measured: ${result.median.wallClockMs.toFixed(1)} ms wall-clock.`,
-      );
+      const msg =
+        `No baseline found for "${result.scenarioName}". ` +
+        `Run with UPDATE_PERF_BASELINES=true to create one. ` +
+        `Measured: ${result.median.wallClockMs.toFixed(1)} ms wall-clock.`;
+      if (this.requireBaselines) {
+        throw new Error(msg);
+      }
+      console.warn(`⚠ ${msg}`);
       return;
     }
 
@@ -300,6 +375,7 @@ export class PerfTestHarness {
           `  Baseline:    ${result.baseline.wallClockMs.toFixed(1)} ms wall-clock\n` +
           `  Delta:       ${deltaPercent.toFixed(1)}% (tolerance: ${tolerance}%)\n` +
           `  CPU total:   ${formatUs(result.median.cpuTotalUs)}\n` +
+          `  Dist (ms):   min=${result.distribution.minMs.toFixed(1)} p50=${result.distribution.p50Ms.toFixed(1)} p95=${result.distribution.p95Ms.toFixed(1)} max=${result.distribution.maxMs.toFixed(1)}\n` +
           `  Samples:     ${result.samples.length} (${result.filteredSamples.length} after IQR filter)`,
       );
     }
@@ -313,6 +389,43 @@ export class PerfTestHarness {
           `  Wall-clock:  ${result.median.wallClockMs.toFixed(1)} ms`,
       );
     }
+
+    if (
+      memoryTolerance !== undefined &&
+      result.memoryDeltaPercent !== undefined &&
+      result.memoryDeltaPercent > memoryTolerance
+    ) {
+      throw new Error(
+        `Memory RSS regression detected for "${result.scenarioName}"!\n` +
+          `  Measured:    ${formatBytes(result.median.memoryRssBytes ?? 0)}\n` +
+          `  Baseline:    ${formatBytes(result.baseline.memoryRssBytes ?? 0)}\n` +
+          `  Delta:       ${result.memoryDeltaPercent.toFixed(1)}% (tolerance: ${memoryTolerance}%)`,
+      );
+    }
+
+    const observedElP95 =
+      result.median.childEventLoopDelayP95Ms ??
+      result.median.eventLoopDelayP95Ms;
+    if (
+      this.maxEventLoopDelayP95Ms !== undefined &&
+      observedElP95 > this.maxEventLoopDelayP95Ms
+    ) {
+      throw new Error(
+        `Event loop P95 delay exceeded threshold for "${result.scenarioName}": ${observedElP95.toFixed(1)}ms > ${this.maxEventLoopDelayP95Ms}ms`,
+      );
+    }
+
+    const observedElMax =
+      result.median.childEventLoopDelayMaxMs ??
+      result.median.eventLoopDelayMaxMs;
+    if (
+      this.maxEventLoopDelayMaxMs !== undefined &&
+      observedElMax > this.maxEventLoopDelayMaxMs
+    ) {
+      throw new Error(
+        `Event loop max delay exceeded threshold for "${result.scenarioName}": ${observedElMax.toFixed(1)}ms > ${this.maxEventLoopDelayMaxMs}ms`,
+      );
+    }
   }
 
   /**
@@ -322,6 +435,17 @@ export class PerfTestHarness {
     updatePerfBaseline(this.baselinesPath, result.scenarioName, {
       wallClockMs: result.median.wallClockMs,
       cpuTotalUs: result.median.cpuTotalUs,
+      ...(result.median.memoryRssBytes !== undefined
+        ? { memoryRssBytes: result.median.memoryRssBytes }
+        : {}),
+      ...(result.median.childEventLoopDelayP95Ms !== undefined ||
+      result.median.eventLoopDelayP95Ms > 0
+        ? {
+            eventLoopDelayP95Ms:
+              result.median.childEventLoopDelayP95Ms ??
+              result.median.eventLoopDelayP95Ms,
+          }
+        : {}),
     });
     // Reload baselines after update
     this.baselines = loadPerfBaselines(this.baselinesPath);
@@ -363,8 +487,21 @@ export class PerfTestHarness {
 
       // Show CPU breakdown
       const cpuMs = `${(result.median.cpuTotalUs / 1000).toFixed(1)} ms`;
+      const cpuDeltaStr = result.baseline
+        ? ` (${result.cpuDeltaPercent >= 0 ? '+' : ''}${result.cpuDeltaPercent.toFixed(1)}%)`
+        : '';
       lines.push(
-        `  CPU: ${cpuMs} (user: ${formatUs(result.median.cpuUserUs)}, system: ${formatUs(result.median.cpuSystemUs)})`,
+        `  CPU: ${cpuMs}${cpuDeltaStr} (user: ${formatUs(result.median.cpuUserUs)}, system: ${formatUs(result.median.cpuSystemUs)})`,
+      );
+
+      if (result.median.memoryRssBytes !== undefined) {
+        lines.push(
+          `  Memory: rss=${formatBytes(result.median.memoryRssBytes)} heapUsed=${formatBytes(result.median.memoryHeapUsedBytes ?? 0)}`,
+        );
+      }
+
+      lines.push(
+        `  Dist (ms): min=${result.distribution.minMs.toFixed(1)} p50=${result.distribution.p50Ms.toFixed(1)} p95=${result.distribution.p95Ms.toFixed(1)} max=${result.distribution.maxMs.toFixed(1)}`,
       );
 
       if (result.median.eventLoopDelayMaxMs > 0) {
@@ -466,6 +603,24 @@ export class PerfTestHarness {
     });
   }
 
+  private computeDistribution(snapshots: PerfSnapshot[]): PerfDistribution {
+    if (snapshots.length === 0) {
+      return { minMs: 0, p50Ms: 0, p95Ms: 0, maxMs: 0, meanMs: 0 };
+    }
+    const sorted = snapshots.map((s) => s.wallClockMs).sort((a, b) => a - b);
+    const n = sorted.length;
+    const sum = sorted.reduce((acc, v) => acc + v, 0);
+    const p50Idx = Math.floor(n * 0.5);
+    const p95Idx = Math.min(n - 1, Math.floor(n * 0.95));
+    return {
+      minMs: sorted[0]!,
+      p50Ms: sorted[p50Idx]!,
+      p95Ms: sorted[p95Idx]!,
+      maxMs: sorted[n - 1]!,
+      meanMs: Math.round((sum / n) * 10) / 10,
+    };
+  }
+
   /**
    * Get the median snapshot by wall-clock time from a sorted list.
    */
@@ -518,18 +673,39 @@ export function updatePerfBaseline(
   measured: {
     wallClockMs: number;
     cpuTotalUs: number;
+    memoryRssBytes?: number;
+    eventLoopDelayP95Ms?: number;
   },
 ): void {
   const baselines = loadPerfBaselines(path);
   baselines.scenarios[scenarioName] = {
     wallClockMs: measured.wallClockMs,
     cpuTotalUs: measured.cpuTotalUs,
+    ...(measured.memoryRssBytes !== undefined
+      ? { memoryRssBytes: measured.memoryRssBytes }
+      : {}),
+    ...(measured.eventLoopDelayP95Ms !== undefined
+      ? { eventLoopDelayP95Ms: measured.eventLoopDelayP95Ms }
+      : {}),
     timestamp: new Date().toISOString(),
   };
   savePerfBaselines(path, baselines);
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────
+
+function formatBytes(bytes: number): string {
+  if (bytes >= 1024 * 1024 * 1024) {
+    return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GiB`;
+  }
+  if (bytes >= 1024 * 1024) {
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MiB`;
+  }
+  if (bytes >= 1024) {
+    return `${(bytes / 1024).toFixed(1)} KiB`;
+  }
+  return `${bytes} B`;
+}
 
 /**
  * Format microseconds as a human-readable string.

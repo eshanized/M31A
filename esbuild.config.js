@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, readdirSync, rmSync } from 'node:fs';
 import { wasmLoader } from 'esbuild-plugin-wasm';
 
 let esbuild;
@@ -132,6 +132,24 @@ const workerConfig = {
   plugins: createWasmPlugins(),
   alias: commonAliases,
 };
+
+function cleanStaleBundleArtifacts() {
+  const bundleDir = path.resolve(__dirname, 'bundle');
+  try {
+    for (const entry of readdirSync(bundleDir, { withFileTypes: true })) {
+      if (
+        entry.isFile() &&
+        (entry.name.endsWith('.js') || entry.name.endsWith('.js.map'))
+      ) {
+        rmSync(path.join(bundleDir, entry.name), { force: true });
+      }
+    }
+  } catch {
+    // bundle dir may not exist yet
+  }
+}
+
+cleanStaleBundleArtifacts();
 
 Promise.allSettled([
   esbuild.build(cliConfig).then(({ metafile }) => {

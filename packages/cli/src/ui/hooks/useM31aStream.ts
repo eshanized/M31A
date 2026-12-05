@@ -46,8 +46,7 @@ import {
   OTHER_BLOCKED_MESSAGE,
   TRUE_EMPTY_RESPONSE_MESSAGE,
   LlmRole,
-  appendThoughtSummary,
-  allocateThoughtTokenCounts,
+  ThoughtStreamAccumulator,
 } from '@m31a/core';
 import type {
   CompletedToolCall,
@@ -276,7 +275,15 @@ export const useM31aStream = (
     useStateAndRef<boolean>(false);
   const [thought, thoughtRef, setThought] =
     useStateAndRef<ThoughtSummary | null>(null);
-  const pendingThoughtEntriesRef = useRef<ThoughtSummary[]>([]);
+  const thoughtAccumulatorRef = useRef<ThoughtStreamAccumulator>(
+    new ThoughtStreamAccumulator(),
+  );
+  const prevPendingThoughtItemsRef = useRef<
+    Array<Omit<HistoryItemThinking, 'id'>>
+  >([]);
+  const thoughtSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
   const latestThoughtsTokenCountRef = useRef<number | undefined>(undefined);
   const [pendingThoughtItems, setPendingThoughtItems] = useState<
     Array<Omit<HistoryItemThinking, 'id'>>
@@ -284,34 +291,65 @@ export const useM31aStream = (
   const [pendingHistoryItem, pendingHistoryItemRef, setPendingHistoryItem] =
     useStateAndRef<HistoryItemWithoutId | null>(null);
 
+  const clearThoughtSyncTimer = useCallback(() => {
+    if (thoughtSyncTimerRef.current !== null) {
+      clearTimeout(thoughtSyncTimerRef.current);
+      thoughtSyncTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => clearThoughtSyncTimer, [clearThoughtSyncTimer]);
+
   const syncPendingThoughtItems = useCallback(() => {
-    const entries = pendingThoughtEntriesRef.current;
-    if (entries.length === 0) {
-      setPendingThoughtItems([]);
+    const acc = thoughtAccumulatorRef.current;
+    if (acc.length === 0) {
+      if (prevPendingThoughtItemsRef.current.length > 0) {
+        prevPendingThoughtItemsRef.current = [];
+        setPendingThoughtItems([]);
+      }
       return;
     }
-    const tokenCounts = allocateThoughtTokenCounts(
-      entries,
-      latestThoughtsTokenCountRef.current,
+    const entries = acc.getEntries();
+    const tokenCounts = acc.getTokenCounts(latestThoughtsTokenCountRef.current);
+    const prev = prevPendingThoughtItemsRef.current;
+    let changed = prev.length !== entries.length;
+    const nextItems = new Array<Omit<HistoryItemThinking, 'id'>>(
+      entries.length,
     );
-    setPendingThoughtItems(
-      entries.map((entry, idx) => ({
-        type: 'thinking' as const,
-        thought: entry,
-        ...(tokenCounts[idx] > 0 ? { tokenCount: tokenCounts[idx] } : {}),
-      })),
-    );
+    for (let i = 0; i < entries.length; i++) {
+      const entry = entries[i];
+      const count = tokenCounts[i];
+      const prevItem = prev[i];
+      const prevCount = prevItem?.tokenCount ?? 0;
+      if (prevItem && prevItem.thought === entry && prevCount === count) {
+        nextItems[i] = prevItem;
+      } else {
+        changed = true;
+        nextItems[i] = {
+          type: 'thinking' as const,
+          thought: entry,
+          ...(count > 0 ? { tokenCount: count } : {}),
+        };
+      }
+    }
+    if (!changed) {
+      return;
+    }
+    prevPendingThoughtItemsRef.current = nextItems;
+    setPendingThoughtItems(nextItems);
   }, []);
 
   const flushPendingThoughts = useCallback(
     (thoughtsTokenCount?: number) => {
-      const entries = pendingThoughtEntriesRef.current;
-      if (entries.length === 0) {
+      clearThoughtSyncTimer();
+      const acc = thoughtAccumulatorRef.current;
+      if (acc.length === 0) {
         return;
       }
+      const entries = acc.getEntries();
       const resolvedTokens =
         thoughtsTokenCount ?? latestThoughtsTokenCountRef.current;
-      const tokenCounts = allocateThoughtTokenCounts(entries, resolvedTokens);
+      const tokenCounts = acc.getTokenCounts(resolvedTokens);
       for (let i = 0; i < entries.length; i++) {
         const tokenCount = tokenCounts[i];
         addItem({
@@ -320,11 +358,12 @@ export const useM31aStream = (
           ...(tokenCount !== undefined && tokenCount > 0 ? { tokenCount } : {}),
         } as HistoryItemThinking);
       }
-      pendingThoughtEntriesRef.current = [];
+      acc.clear();
       latestThoughtsTokenCountRef.current = undefined;
+      prevPendingThoughtItemsRef.current = [];
       setPendingThoughtItems([]);
     },
-    [addItem],
+    [addItem, clearThoughtSyncTimer],
   );
 
   const [lastM31aActivityTime, setLastM31aActivityTime] = useState<number>(0);
@@ -1349,14 +1388,29 @@ export const useM31aStream = (
   const handleThoughtEvent = useCallback(
     (eventValue: ThoughtSummary, _userMessageTimestamp: number) => {
       setRetryStatus(null);
-      setThought(eventValue);
-      pendingThoughtEntriesRef.current = appendThoughtSummary(
-        pendingThoughtEntriesRef.current,
-        eventValue,
-      );
-      syncPendingThoughtItems();
+      const acc = thoughtAccumulatorRef.current;
+      const wasEmpty = acc.length === 0;
+      acc.append(eventValue);
+
+      if (
+        thoughtRef.current === null ||
+        (eventValue.subject !== '' &&
+          thoughtRef.current.subject !== eventValue.subject)
+      ) {
+        setThought(acc.getLatestEntry() ?? eventValue);
+      }
+
+      if (wasEmpty) {
+        clearThoughtSyncTimer();
+        syncPendingThoughtItems();
+      } else if (thoughtSyncTimerRef.current === null) {
+        thoughtSyncTimerRef.current = setTimeout(() => {
+          thoughtSyncTimerRef.current = null;
+          syncPendingThoughtItems();
+        }, 50);
+      }
     },
-    [setThought, syncPendingThoughtItems],
+    [clearThoughtSyncTimer, setThought, syncPendingThoughtItems, thoughtRef],
   );
 
   const handleUserCancelledEvent = useCallback(
@@ -2023,7 +2077,9 @@ export const useM31aStream = (
               }
               startNewPrompt();
               setThought(null); // Reset thought when starting a new prompt
-              pendingThoughtEntriesRef.current = [];
+              clearThoughtSyncTimer();
+              thoughtAccumulatorRef.current.clear();
+              prevPendingThoughtItemsRef.current = [];
               latestThoughtsTokenCountRef.current = undefined;
               setPendingThoughtItems([]);
             }
@@ -2144,6 +2200,7 @@ export const useM31aStream = (
       maybeAddLowVerbosityFailureNote,
       isRespondingRef,
       setIsResponding,
+      clearThoughtSyncTimer,
     ],
   );
   submitQueryRef.current = submitQuery;

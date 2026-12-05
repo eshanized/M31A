@@ -12,7 +12,7 @@ import {
   isSeaEnvironment,
   setupSignalForwarding,
   handleChildProcessClose,
-} from './src/utils/processUtils.js';
+} from './src/utils/supervisorUtils.js';
 
 // --- Global Entry Point ---
 
@@ -50,6 +50,16 @@ async function getMemoryNodeArgs(): Promise<string[]> {
 }
 
 async function run() {
+  const scriptArgs = getScriptArgs();
+  if (
+    scriptArgs.length === 1 &&
+    (scriptArgs[0] === '--version' || scriptArgs[0] === '-v') &&
+    process.env['CLI_VERSION']
+  ) {
+    process.stdout.write(`${process.env['CLI_VERSION']}\n`);
+    return;
+  }
+
   if (!process.env['M31A_NO_RELAUNCH'] && !process.env['SANDBOX']) {
     // --- Lightweight Parent Process / Daemon ---
     // We avoid importing heavy dependencies here to save ~1.5s of startup time.
@@ -62,7 +72,6 @@ async function run() {
       process.argv[1] = resolve(process.argv[1]);
     }
 
-    const scriptArgs = getScriptArgs();
     const memoryArgs = await getMemoryNodeArgs();
     const { spawnArgs, env: newEnv } = getSpawnConfig(memoryArgs, scriptArgs);
 

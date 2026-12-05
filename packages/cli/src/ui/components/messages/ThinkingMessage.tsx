@@ -1,5 +1,5 @@
 import type React from 'react';
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { Box, Text } from 'ink';
 import type { ThoughtSummary } from '@m31a/core';
 import { theme } from '../../semantic-colors.js';
@@ -22,27 +22,37 @@ function formatThinkingTokenLabel(tokenCount?: number): string | undefined {
   return `${tokenCount.toLocaleString()} ${tokenCount === 1 ? 'token' : 'tokens'}`;
 }
 
+function isNoiseLine(trimmed: string): boolean {
+  if (!trimmed) {
+    return true;
+  }
+  return trimmed.charCodeAt(0) === 46 /* . */ && /^\.+$/.test(trimmed);
+}
+
 function normalizeThoughtLines(thought: ThoughtSummary): string[] {
   const subject = normalizeEscapedNewlines(thought.subject).trim();
   const description = normalizeEscapedNewlines(thought.description).trim();
 
-  const isNoise = (text: string) => {
-    const trimmed = text.trim();
-    return !trimmed || /^\.+$/.test(trimmed);
-  };
-
   const lines: string[] = [];
 
-  if (subject && !isNoise(subject)) {
+  if (subject && !isNoiseLine(subject)) {
     lines.push(subject);
   }
 
   if (description) {
-    const descriptionLines = description
-      .split('\n')
-      .map((line) => line.trim())
-      .filter((line) => !isNoise(line));
-    lines.push(...descriptionLines);
+    let start = 0;
+    while (start <= description.length) {
+      const nl = description.indexOf('\n', start);
+      const end = nl === -1 ? description.length : nl;
+      const trimmed = description.slice(start, end).trim();
+      if (!isNoiseLine(trimmed)) {
+        lines.push(trimmed);
+      }
+      if (nl === -1) {
+        break;
+      }
+      start = nl + 1;
+    }
   }
 
   return lines;
@@ -52,14 +62,17 @@ function normalizeThoughtLines(thought: ThoughtSummary): string[] {
  * Renders a model's thought as a distinct bubble.
  * Leverages Ink layout for wrapping and borders.
  */
-export const ThinkingMessage: React.FC<ThinkingMessageProps> = ({
+const ThinkingMessageImpl: React.FC<ThinkingMessageProps> = ({
   thought,
   terminalWidth,
   isFirstThinking,
   tokenCount,
   compact = false,
 }) => {
-  const fullLines = useMemo(() => normalizeThoughtLines(thought), [thought]);
+  const fullLines = useMemo(
+    () => (compact && !isFirstThinking ? [] : normalizeThoughtLines(thought)),
+    [thought, compact, isFirstThinking],
+  );
   const tokenLabel = formatThinkingTokenLabel(tokenCount);
 
   if (compact) {
@@ -87,6 +100,9 @@ export const ThinkingMessage: React.FC<ThinkingMessageProps> = ({
   if (fullLines.length === 0) {
     return null;
   }
+
+  const bodyText =
+    fullLines.length > 1 ? fullLines.slice(1).join('\n') : undefined;
 
   return (
     <Box width={terminalWidth} flexDirection="column">
@@ -120,12 +136,14 @@ export const ThinkingMessage: React.FC<ThinkingMessageProps> = ({
             {fullLines[0]}
           </Text>
         )}
-        {fullLines.slice(1).map((line, index) => (
-          <Text key={`body-line-${index}`} color={theme.text.secondary} italic>
-            {line}
+        {bodyText !== undefined && (
+          <Text color={theme.text.secondary} italic>
+            {bodyText}
           </Text>
-        ))}
+        )}
       </Box>
     </Box>
   );
 };
+
+export const ThinkingMessage = memo(ThinkingMessageImpl);

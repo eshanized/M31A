@@ -21,7 +21,10 @@ import {
   toFriendlyError,
 } from '../utils/errors.js';
 import { InvalidStreamError, type M31aChat } from './m31aChat.js';
-import { parseThought, type ThoughtSummary } from '../utils/thoughtUtils.js';
+import {
+  IncrementalThoughtParser,
+  type ThoughtSummary,
+} from '../utils/thoughtUtils.js';
 import type { ModelConfigKey } from '../services/modelConfigService.js';
 import { getCitations } from '../utils/generateContentResponseUtilities.js';
 import { LlmRole } from '../telemetry/types.js';
@@ -272,6 +275,7 @@ export class Turn {
     } = {},
   ): AsyncGenerator<ServerM31aStreamEvent> {
     const { displayContent, role = LlmRole.MAIN, apiHistoryOverride } = options;
+    const thoughtParser = new IncrementalThoughtParser();
     try {
       // Note: This assumes `sendMessageStream` yields events like
       // { type: StreamEventType.RETRY } or { type: StreamEventType.CHUNK, value: GenerateContentResponse }
@@ -299,6 +303,7 @@ export class Turn {
           this.pendingCitations.clear();
           this.finishReason = undefined;
           this.hasLoggedRagTrace = false;
+          thoughtParser.reset();
           yield { type: M31aEventType.Retry };
           continue; // Skip to the next event in the stream
         }
@@ -363,22 +368,36 @@ export class Turn {
         const parts = resp.candidates?.[0]?.content?.parts ?? [];
         for (const part of parts) {
           if (part.thought) {
-            const thought = parseThought(part.text ?? '');
+            const parsedThoughts = thoughtParser.push(part.text ?? '');
+            for (const thought of parsedThoughts) {
+              yield {
+                type: M31aEventType.Thought,
+                value: thought,
+                traceId,
+              };
+            }
+          }
+        }
+
+        const text = getResponseText(resp);
+        const functionCalls = resp.functionCalls ?? [];
+        const finishReason = resp.candidates?.[0]?.finishReason;
+        if (text || functionCalls.length > 0 || finishReason) {
+          const flushedThought = thoughtParser.flush();
+          if (flushedThought) {
             yield {
               type: M31aEventType.Thought,
-              value: thought,
+              value: flushedThought,
               traceId,
             };
           }
         }
 
-        const text = getResponseText(resp);
         if (text) {
           yield { type: M31aEventType.Content, value: text, traceId };
         }
 
         // Handle function calls (requesting tool execution)
-        const functionCalls = resp.functionCalls ?? [];
         for (const fnCall of functionCalls) {
           const event = this.handlePendingFunctionCall(fnCall, traceId);
           if (event) {
@@ -389,9 +408,6 @@ export class Turn {
         for (const citation of getCitations(resp)) {
           this.pendingCitations.add(citation);
         }
-
-        // Check if response was truncated or stopped for various reasons
-        const finishReason = resp.candidates?.[0]?.finishReason;
 
         // This is the key change: Only yield 'Finished' if there is a finishReason.
         if (finishReason) {
@@ -412,6 +428,13 @@ export class Turn {
             },
           };
         }
+      }
+      const trailingThought = thoughtParser.flush();
+      if (trailingThought) {
+        yield {
+          type: M31aEventType.Thought,
+          value: trailingThought,
+        };
       }
     } catch (e) {
       if (signal.aborted) {

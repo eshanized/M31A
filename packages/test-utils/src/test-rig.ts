@@ -1609,7 +1609,12 @@ export class TestRig {
     const { command, initialArgs } = this._getCommandAndArgs([
       `--approval-mode=${approvalMode}`,
     ]);
-    const commandArgs = [...initialArgs];
+    const extraArgs = options?.args
+      ? Array.isArray(options.args)
+        ? options.args
+        : [options.args]
+      : [];
+    const commandArgs = [...initialArgs, ...extraArgs];
 
     const envVars = this._getCleanEnv(options?.env);
 
@@ -1646,7 +1651,7 @@ export class TestRig {
     const run = new InteractiveRun(ptyProcess);
     this._interactiveRuns.push(run);
     // Wait for the app to be ready
-    await run.expectText('  Type your message or @path/to/file', 30000);
+    await run.expectText('Type your message', 30000);
     return run;
   }
 

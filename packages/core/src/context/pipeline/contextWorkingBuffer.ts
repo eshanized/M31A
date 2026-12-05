@@ -178,6 +178,54 @@ export class ContextWorkingBufferImpl implements ContextWorkingBuffer {
   syncPristineHistory(
     authoritativePristineNodes: readonly ConcreteNode[],
   ): ContextWorkingBufferImpl {
+    // Fast-path: when no mutations have modified the graph yet and the existing
+    // active nodes form an exact prefix of authoritativePristineNodes, avoid
+    // rebuilding provenance/pristine maps and sorting.
+    if (
+      this.history.length === 0 &&
+      this.nodes.length === this.pristineNodesMap.size &&
+      authoritativePristineNodes.length >= this.nodes.length
+    ) {
+      let prefixMatches = true;
+      for (let i = 0; i < this.nodes.length; i++) {
+        if (authoritativePristineNodes[i] !== this.nodes[i]) {
+          prefixMatches = false;
+          break;
+        }
+      }
+      if (prefixMatches) {
+        if (authoritativePristineNodes.length === this.nodes.length) {
+          return this;
+        }
+        const newPristineMap = new Map<string, ConcreteNode>(
+          this.pristineNodesMap,
+        );
+        const newProvenanceMap = new Map(this.provenanceMap);
+        let hasCollision = false;
+        for (
+          let i = this.nodes.length;
+          i < authoritativePristineNodes.length;
+          i++
+        ) {
+          const node = authoritativePristineNodes[i];
+          if (newPristineMap.has(node.id)) {
+            hasCollision = true;
+            break;
+          }
+          newPristineMap.set(node.id, node);
+          newProvenanceMap.set(node.id, new Set([node.id]));
+        }
+        if (!hasCollision) {
+          return new ContextWorkingBufferImpl(
+            authoritativePristineNodes,
+            newPristineMap,
+            newProvenanceMap,
+            this.history,
+          );
+        }
+      }
+    }
+
     const newPristineMap = new Map<string, ConcreteNode>(this.pristineNodesMap);
     const newProvenanceMap = new Map(this.provenanceMap);
 

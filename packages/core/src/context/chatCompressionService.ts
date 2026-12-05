@@ -15,6 +15,7 @@ import { debugLogger } from '../utils/debugLogger.js';
 import { getInitialChatHistory } from '../utils/environmentContext.js';
 import {
   calculateRequestTokenCount,
+  estimateTokenCountFloatSync,
   estimateTokenCountSync,
 } from '../utils/tokenCalculation.js';
 import { DEFAULT_M31A_MODEL } from '../config/models.js';
@@ -220,7 +221,14 @@ export function collapseOlderFunctionResponses(
     }
 
     const previewBytes = maxBytesPerOldResponse;
-    let preview = '';
+    // Fast-path pure ASCII: byte offset equals character offset (O(1) slice)
+    if (totalBytes === str.length) {
+      const preview = str.slice(0, previewBytes);
+      const omittedBytes = totalBytes - preview.length;
+      return `${preview}\n... [Tool output collapsed from previous turn: ${omittedBytes} bytes omitted to conserve memory] ...`;
+    }
+
+    const previewParts: string[] = [];
     let currentBytes = 0;
 
     for (const { segment } of segmenter.segment(str)) {
@@ -228,12 +236,12 @@ export function collapseOlderFunctionResponses(
       if (currentBytes + segmentBytes > previewBytes) {
         break;
       }
-      preview += segment;
+      previewParts.push(segment);
       currentBytes += segmentBytes;
     }
 
     const omittedBytes = totalBytes - currentBytes;
-    return `${preview}\n... [Tool output collapsed from previous turn: ${omittedBytes} bytes omitted to conserve memory] ...`;
+    return `${previewParts.join('')}\n... [Tool output collapsed from previous turn: ${omittedBytes} bytes omitted to conserve memory] ...`;
   };
 
   const collapseValue = (val: unknown): unknown => {
@@ -608,10 +616,16 @@ export class ChatCompressionService {
     await config.getHookSystem()?.firePreCompressEvent(trigger);
 
     const lastPromptTokenCount = chat.getLastPromptTokenCount();
-    const originalTokenCount =
-      lastPromptTokenCount > 0
-        ? lastPromptTokenCount
-        : estimateTokenCountSync(curatedHistory.flatMap((c) => c.parts || []));
+    let originalTokenCount = lastPromptTokenCount;
+    if (originalTokenCount <= 0) {
+      let floatSum = 0;
+      for (const c of curatedHistory) {
+        if (c.parts) {
+          floatSum += estimateTokenCountFloatSync(c.parts);
+        }
+      }
+      originalTokenCount = Math.floor(floatSum);
+    }
 
     // Don't compress if not forced and we are under the limit.
     if (!force) {

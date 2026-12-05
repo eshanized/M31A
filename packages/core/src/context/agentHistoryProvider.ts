@@ -33,12 +33,34 @@ export class AgentHistoryProvider {
       return history;
     }
 
-    // Step 1: Normalize newest messages.
-    const normalizedHistory = this.enforceMessageSizeLimits(history);
+    // Step 1: Normalize newest messages and capture per-message token counts.
+    const {
+      history: normalizedHistory,
+      perMessageTokens,
+      allMessagesMeasured,
+    } = this.enforceMessageSizeLimitsWithCounts(history);
 
-    const totalTokens = estimateTokenCountSync(
-      normalizedHistory.flatMap((c) => c.parts || []),
-    );
+    let totalTokens: number | undefined;
+    if (allMessagesMeasured) {
+      let sum = 0;
+      for (let i = 0; i < perMessageTokens.length; i++) {
+        sum += perMessageTokens[i] ?? 0;
+      }
+      // Because each message count was floored independently, exact flattened
+      // floor(sum) can exceed sum(floor) by less than normalizedHistory.length.
+      if (sum + normalizedHistory.length <= this.providerConfig.maxTokens) {
+        return normalizedHistory;
+      }
+      if (sum > this.providerConfig.maxTokens) {
+        totalTokens = sum;
+      }
+    }
+
+    if (totalTokens === undefined) {
+      totalTokens = estimateTokenCountSync(
+        normalizedHistory.flatMap((c) => c.parts || []),
+      );
+    }
 
     // Step 2: Check if truncation is needed based on the token threshold (High Watermark)
     if (totalTokens <= this.providerConfig.maxTokens) {
@@ -73,18 +95,23 @@ export class AgentHistoryProvider {
    * - Older messages (already processed) are restricted to the NORMAL limit
    *   once they exit the grace period.
    */
-  private enforceMessageSizeLimits(
-    history: readonly Content[],
-  ): readonly Content[] {
-    if (history.length === 0) return history;
+  private enforceMessageSizeLimitsWithCounts(history: readonly Content[]): {
+    history: readonly Content[];
+    perMessageTokens: Array<number | undefined>;
+    allMessagesMeasured: boolean;
+  } {
+    const perMessageTokens = new Array<number | undefined>(history.length);
+    if (history.length === 0) {
+      return { history, perMessageTokens, allMessagesMeasured: true };
+    }
 
-    let hasChanges = false;
     let accumulatedTokens = 0;
 
     // Scan backwards to find the index where the token budget is exhausted
     let graceStartIndex = 0;
     for (let i = history.length - 1; i >= 0; i--) {
       const msgTokens = estimateTokenCountSync(history[i].parts || []);
+      perMessageTokens[i] = msgTokens;
       accumulatedTokens += msgTokens;
       if (accumulatedTokens > this.providerConfig.retainedTokens) {
         graceStartIndex = i + 1;
@@ -92,28 +119,50 @@ export class AgentHistoryProvider {
       }
     }
 
-    const newHistory = history.map((msg, i) => {
+    let newHistory: Content[] | null = null;
+    for (let i = 0; i < history.length; i++) {
+      const msg = history[i];
       const targetTokens =
         i < graceStartIndex
           ? this.providerConfig.normalMessageTokens
           : this.providerConfig.maximumMessageTokens;
 
-      const normalizedMsg = this.normalizeMessage(msg, targetTokens);
-      if (normalizedMsg !== msg) {
-        hasChanges = true;
-      }
-      return normalizedMsg;
-    });
+      const currentTokens =
+        perMessageTokens[i] ?? estimateTokenCountSync(msg.parts || []);
+      perMessageTokens[i] = currentTokens;
 
-    return hasChanges ? newHistory : history;
+      const normalizedMsg =
+        currentTokens <= targetTokens
+          ? msg
+          : this.normalizeMessage(msg, targetTokens, currentTokens);
+
+      if (normalizedMsg !== msg) {
+        if (newHistory === null) {
+          newHistory = history.slice();
+        }
+        newHistory[i] = normalizedMsg;
+        perMessageTokens[i] = estimateTokenCountSync(normalizedMsg.parts || []);
+      }
+    }
+
+    return {
+      history: newHistory ?? history,
+      perMessageTokens,
+      allMessagesMeasured: true,
+    };
   }
 
   /**
    * Normalizes a message by proportionally masking its text or function response
    * if its total token count exceeds the target token limit.
    */
-  private normalizeMessage(msg: Content, targetTokens: number): Content {
-    const currentTokens = estimateTokenCountSync(msg.parts || []);
+  private normalizeMessage(
+    msg: Content,
+    targetTokens: number,
+    precomputedTokens?: number,
+  ): Content {
+    const currentTokens =
+      precomputedTokens ?? estimateTokenCountSync(msg.parts || []);
     if (currentTokens <= targetTokens) {
       return msg;
     }

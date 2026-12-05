@@ -40,7 +40,6 @@ import type { ContentGenerator } from './contentGenerator.js';
 import { LoopDetectionService } from '../services/loopDetectionService.js';
 import {
   ChatCompressionService,
-  calculateHistoryByteSize,
   COLLAPSE_HISTORY_BYTE_THRESHOLD,
   collapseOlderFunctionResponses,
 } from '../context/chatCompressionService.js';
@@ -1123,16 +1122,13 @@ export class M31aClient {
    */
   private async tryMaskToolOutputs(history: readonly Content[]): Promise<void> {
     const chat = this.getChat();
-    const result = await this.toolOutputMaskingService.mask(
+    const result = await this.toolOutputMaskingService.maskAndMeasure(
       history,
       this.config,
     );
     let updatedHistory: readonly Content[] =
       result.maskedCount > 0 ? result.newHistory : history;
-    if (
-      calculateHistoryByteSize(updatedHistory) >=
-      COLLAPSE_HISTORY_BYTE_THRESHOLD
-    ) {
+    if (result.historyByteSize >= COLLAPSE_HISTORY_BYTE_THRESHOLD) {
       const collapsedHistory = collapseOlderFunctionResponses(updatedHistory);
       if (collapsedHistory !== updatedHistory) {
         updatedHistory = collapsedHistory;

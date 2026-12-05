@@ -478,8 +478,8 @@ describe('CPU Performance Tests', () => {
 
           // Scroll to the very top
           await run.sendKeys('\u001b[H'); // Home
-          // Verify top line of chat is visible.
-          await run.expectText('Authenticated with');
+          // Verify top line of chat header is visible.
+          await run.expectText('◈ M31A');
 
           for (let i = 0; i < 5; i++) {
             await run.sendKeys('\u001b[6~'); // PageDown
@@ -579,8 +579,8 @@ describe('CPU Performance Tests', () => {
 
           // Scroll to the very top
           await run.sendKeys('\u001b[H'); // Home
-          // Verify top line of chat is visible.
-          await run.expectText('Authenticated with');
+          // Verify top line of chat header is visible.
+          await run.expectText('◈ M31A');
 
           for (let i = 0; i < 5; i++) {
             await run.sendKeys('\u001b[6~'); // PageDown
