@@ -192,7 +192,9 @@ describe('proactivePermissions', () => {
 
         const codex = await getProactiveToolSuggestions('codex');
         expect(codex?.fileSystem?.read).toContain(path.join(homeDir, '.codex'));
-        expect(codex?.fileSystem?.write).toContain(path.join(homeDir, '.codex'));
+        expect(codex?.fileSystem?.write).toContain(
+          path.join(homeDir, '.codex'),
+        );
 
         const gemini = await getProactiveToolSuggestions('gemini');
         expect(gemini?.fileSystem?.read).toContain(
@@ -250,7 +252,9 @@ describe('proactivePermissions', () => {
         expect(claude?.fileSystem?.read).toContain(
           '/data/claude-profile/settings.json',
         );
-        expect(claude?.fileSystem?.write).toContain('/custom/home/.claude.json');
+        expect(claude?.fileSystem?.write).toContain(
+          '/custom/home/.claude.json',
+        );
 
         const gemini = await getProactiveToolSuggestions('gemini', environment);
         expect(gemini?.fileSystem?.read).toContain(
