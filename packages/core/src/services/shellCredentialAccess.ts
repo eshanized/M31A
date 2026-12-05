@@ -71,7 +71,9 @@ export function resolveShellCredentialAccess(
 
   const networkAllowed =
     !input.sandboxEnabled ||
-    input.permissionSources.some((permissions) => permissions?.network === true);
+    input.permissionSources.some(
+      (permissions) => permissions?.network === true,
+    );
 
   if (!networkAllowed) {
     return {
