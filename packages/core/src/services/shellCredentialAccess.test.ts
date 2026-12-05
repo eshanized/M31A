@@ -273,6 +273,59 @@ describe('resolveShellCredentialAccess', () => {
     });
   });
 
+  it('denies SSH credentials without an approved key, config or socket path', () => {
+    expect(
+      resolveShellCredentialAccess({
+        commandRoots: ['ssh'],
+        permissionSources: [grants()],
+        sandboxEnabled: true,
+        homeDirectory: HOME,
+        sshAuthSocket: SSH_SOCKET,
+      }),
+    ).toEqual({
+      allowGitCredentialHelpers: false,
+      allowSshCredentials: false,
+      allowSshAgent: false,
+    });
+  });
+
+  it('does not treat a private-key file grant as a grant for the SSH directory', () => {
+    expect(
+      resolveShellCredentialAccess({
+        commandRoots: ['ssh'],
+        permissionSources: [grants([`${SSH_CONFIG}/id_ed25519`])],
+        sandboxEnabled: true,
+        homeDirectory: HOME,
+      }).allowSshCredentials,
+    ).toBe(false);
+  });
+
+  it('ignores relative XDG and credential config overrides', () => {
+    const environment = {
+      XDG_CONFIG_HOME: 'relative/config',
+      GH_CONFIG_DIR: 'relative/gh',
+      GIT_CONFIG_GLOBAL: 'relative/gitconfig',
+    };
+    expect(
+      resolveShellCredentialAccess({
+        commandRoots: ['gh'],
+        permissionSources: [grants([GH_CONFIG])],
+        sandboxEnabled: true,
+        homeDirectory: HOME,
+        environment,
+      }).allowGitCredentialHelpers,
+    ).toBe(true);
+    expect(
+      resolveShellCredentialAccess({
+        commandRoots: ['git'],
+        permissionSources: [grants(['relative/gitconfig'])],
+        sandboxEnabled: true,
+        homeDirectory: HOME,
+        environment,
+      }).allowGitCredentialHelpers,
+    ).toBe(false);
+  });
+
   it('does not forward an SSH agent outside the granted SSH directory', () => {
     expect(
       resolveShellCredentialAccess({
