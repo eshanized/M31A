@@ -167,7 +167,7 @@ export function createShellEnvironmentResolver(
       try {
         accountShell = options.getUserShell
           ? options.getUserShell()
-          : userInfo().shell;
+          : (userInfo().shell ?? undefined);
       } catch {
         accountShell = undefined;
       }
