@@ -158,11 +158,17 @@ export interface ShellExecutionConfig {
   originalCommand?: string;
   sessionId?: string;
   env?: Record<string, string | undefined>;
-  /** Discover PATH from the user's login shell; no other shell variables are imported. */
+  /**
+   * Discover PATH from the user's login shell; no other shell variables are imported.
+   */
   discoverLoginShellPath?: boolean;
-  /** Preserve user Git credential helpers after their access has been approved. */
+  /**
+   * Preserve user Git credential helpers after their access has been approved.
+   */
   allowGitCredentialHelpers?: boolean;
-  /** Preserve custom SSH configuration and askpass after its access has been approved. */
+  /**
+   * Preserve custom SSH configuration and askpass after its access has been approved.
+   */
   allowSshCredentials?: boolean;
   /** Forward SSH_AUTH_SOCK only when its socket path is approved. */
   allowSshAgent?: boolean;
