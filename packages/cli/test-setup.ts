@@ -105,7 +105,10 @@ beforeEach(() => {
         message: format(...args),
         stack: relevantStack,
       });
+      return;
     }
+
+    originalConsoleError?.(...args);
   };
 });
 
