@@ -27,6 +27,7 @@ import {
   type ShellOutputEvent,
 } from '../services/shellExecutionService.js';
 import { resolveShellCredentialAccess } from '../services/shellCredentialAccess.js';
+import { mergeShellExecutionEnvironment } from '../services/shellEnvironmentService.js';
 import { formatBytes } from '../utils/formatters.js';
 import type { AnsiOutput } from '../utils/terminalSerializer.js';
 import {
@@ -426,6 +427,10 @@ export class ShellToolInvocation extends BaseToolInvocation<
   ): Promise<ToolCallConfirmationDetails | false> {
     return this.runInCommandParseCache(async () => {
       await this.prepareCommandParseCache(abortSignal);
+      const executionEnvironment = mergeShellExecutionEnvironment(
+        process.env,
+        this.context.config.env,
+      );
       const strippedForInteractiveCheck = stripShellWrapper(
         this.params.command,
       );
@@ -472,7 +477,7 @@ export class ShellToolInvocation extends BaseToolInvocation<
           const rootCommand = normalizeCommand(rawRootCommand);
           const proactive = await getProactiveToolSuggestions(
             rootCommand,
-            this.context.config.env,
+            executionEnvironment,
           );
           if (proactive) {
             const mode = this.context.config.getApprovalMode();
@@ -810,6 +815,10 @@ export class ShellToolInvocation extends BaseToolInvocation<
     let isBackgrounded = false;
 
     const timeoutMs = this.context.config.getShellToolInactivityTimeout();
+    const executionEnvironment = mergeShellExecutionEnvironment(
+      process.env,
+      this.context.config.env,
+    );
     let credentialCommandRoots: string[] = [];
     try {
       credentialCommandRoots = [
@@ -834,11 +843,11 @@ export class ShellToolInvocation extends BaseToolInvocation<
       permissionSources: credentialPermissionSources,
       sandboxEnabled: this.context.config.getSandboxEnabled(),
       homeDirectory:
-        this.context.config.env?.['HOME'] ||
-        this.context.config.env?.['USERPROFILE'] ||
+        executionEnvironment['HOME'] ||
+        executionEnvironment['USERPROFILE'] ||
         os.homedir(),
-      environment: this.context.config.env,
-      sshAuthSocket: this.context.config.env?.['SSH_AUTH_SOCK'],
+      environment: executionEnvironment,
+      sshAuthSocket: executionEnvironment['SSH_AUTH_SOCK'],
     });
     const timeoutController = new AbortController();
     let timeoutTimer: NodeJS.Timeout | undefined;
@@ -1007,7 +1016,7 @@ export class ShellToolInvocation extends BaseToolInvocation<
           this.context.config.isInteractiveShellEnabled(),
           {
             ...shellExecutionConfig,
-            env: this.context.config.env,
+            env: executionEnvironment,
             discoverLoginShellPath: true,
             allowGitCredentialHelpers:
               credentialAccess.allowGitCredentialHelpers,
@@ -1285,7 +1294,7 @@ export class ShellToolInvocation extends BaseToolInvocation<
           if (this.context.config.getSandboxEnabled()) {
             const proactive = await getProactiveToolSuggestions(
               rootCommandDisplay,
-              this.context.config.env,
+              executionEnvironment,
             );
             if (proactive) {
               if (proactive.network) {
