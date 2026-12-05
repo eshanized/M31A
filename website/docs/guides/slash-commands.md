@@ -33,7 +33,7 @@ settings or feature flags.
 | `/init` | Initialize project context files. |
 | `/mcp` | Manage MCP servers, tools, resources, and prompts. |
 | `/memory` | Show, reload, list, or inspect memory. |
-| `/model` | Open the provider-grouped model browser (`/` search, `*` favorite, `r` refresh, `Tab` persist), or set model/provider. |
+| `/model` | Open the provider-grouped model browser (type-to-filter, `*` / `Ctrl+F` favorite, `Ctrl+R` refresh, `Tab` persist), or set model/provider. |
 | `/palette` | Open the fuzzy command palette. |
 | `/permissions` | Trust the current folder. |
 | `/plan` | Copy or manage a plan. |

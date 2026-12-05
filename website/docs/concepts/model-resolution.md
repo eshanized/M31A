@@ -170,10 +170,10 @@ m31a models refresh --all
 m31a -p "Reply with one word" --model nvidia/nemotron-3-ultra-550b-a55b -o json
 ```
 
-In the TUI, `/model` opens the provider-grouped model browser (with fuzzy search
-`/`, favorites `*`, recent selections, pricing/capability metadata, and `Tab`
-persistence), while `/model set <name> [--provider <id>] [--persist]` applies a
-direct selection. `GROQ_MODEL`, `OPENROUTER_MODEL`, `NVIDIA_NIM_MODEL`, and
+In the TUI, `/model` opens the provider-grouped model browser (with live
+type-to-filter fuzzy search, `*` / `Ctrl+F` favorites, recent selections,
+pricing/capability metadata, `Ctrl+R` refresh, and `Tab` persistence), while
+`/model set <name> [--provider <id>] [--persist]` applies a direct selection. `GROQ_MODEL`, `OPENROUTER_MODEL`, `NVIDIA_NIM_MODEL`, and
 `M31A_MODEL` override the starting model for their respective provider scopes;
 `--model` takes precedence. For custom gateways, see
 [Custom provider](../tutorials/custom-provider.md).
