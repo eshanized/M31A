@@ -56,7 +56,8 @@ export function parseLoginShellPath(output: string): string | undefined {
 function getLoginShellCommand(shellPath: string): string {
   const shellName = path.basename(shellPath).toLowerCase();
   if (shellName === 'fish') {
-    return `printf '\\n${LOGIN_SHELL_PATH_MARKER}%s\\n' (string join ':' $PATH)`;
+    const marker = LOGIN_SHELL_PATH_MARKER;
+    return `printf '\\n${marker}%s\\n' (string join ':' $PATH)`;
   }
   return `printf '\\n${LOGIN_SHELL_PATH_MARKER}%s\\n' "$PATH"`;
 }
