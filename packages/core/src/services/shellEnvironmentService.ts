@@ -136,7 +136,12 @@ export function createShellEnvironmentResolver(
     const shellPath =
       env['SHELL']?.trim() ||
       (platform === 'darwin' ? '/bin/zsh' : '/bin/bash');
-    const cacheKey = `${platform}\0${shellPath}\0${env['PATH'] ?? ''}\0${env['M31A_SKIP_LOGIN_SHELL_PATH'] ?? ''}`;
+    const cacheKey = [
+      platform,
+      shellPath,
+      env['PATH'] ?? '',
+      env['M31A_SKIP_LOGIN_SHELL_PATH'] ?? '',
+    ].join('\0');
     const cached = cache.get(env);
     if (cached?.key === cacheKey) {
       return { ...(await cached.result) };
