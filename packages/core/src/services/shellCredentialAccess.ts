@@ -10,6 +10,7 @@ export interface ShellCredentialAccessInput {
   permissionSources: Array<SandboxPermissions | undefined>;
   sandboxEnabled: boolean;
   homeDirectory: string;
+  environment?: NodeJS.ProcessEnv;
   sshAuthSocket?: string;
 }
 
@@ -93,12 +94,26 @@ export function resolveShellCredentialAccess(
   const pathApi = getPathApi(input.homeDirectory);
   const home = pathApi.resolve(input.homeDirectory);
 
+  const environment = input.environment ?? {};
+  const xdgConfigHome =
+    environment['XDG_CONFIG_HOME'] &&
+    pathApi.isAbsolute(environment['XDG_CONFIG_HOME'])
+      ? pathApi.resolve(environment['XDG_CONFIG_HOME'])
+      : pathApi.join(home, '.config');
   const gitCredentialPaths = [
     pathApi.join(home, '.gitconfig'),
     pathApi.join(home, '.git-credentials'),
-    pathApi.join(home, '.config', 'gh'),
-    pathApi.join(home, '.config', 'git'),
+    pathApi.join(xdgConfigHome, 'gh'),
+    pathApi.join(xdgConfigHome, 'git'),
   ];
+  const customGitConfig = environment['GIT_CONFIG_GLOBAL'];
+  if (customGitConfig && pathApi.isAbsolute(customGitConfig)) {
+    gitCredentialPaths.push(pathApi.resolve(customGitConfig));
+  }
+  const customGhConfig = environment['GH_CONFIG_DIR'];
+  if (customGhConfig && pathApi.isAbsolute(customGhConfig)) {
+    gitCredentialPaths.push(pathApi.resolve(customGhConfig));
+  }
   const sshConfigPath = pathApi.join(home, '.ssh');
   const allowGitCredentialHelpers =
     usesGitCredentials &&
