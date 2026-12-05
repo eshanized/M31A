@@ -160,6 +160,38 @@ export function getCuratedNimCatalogModels(
   }));
 }
 
+const NIM_NON_CHAT_MODEL_PATTERNS: readonly RegExp[] = [
+  /embed/i,
+  /rerank/i,
+  /retriever/i,
+  /nemoguard/i,
+  /safety-guard/i,
+  /content-safety/i,
+  /-ocr$/i,
+  /-parse$/i,
+  /deplot/i,
+  /\bneva\b/i,
+  /kosmos/i,
+  /parakeet/i,
+  /canary/i,
+  /fastconformer/i,
+  /\briva\b/i,
+  /diffusion/i,
+  /\bflux\b/i,
+  /\bsdxl\b/i,
+  /bionemo/i,
+  /esmfold/i,
+  /diffdock/i,
+  /\bvista\b/i,
+];
+
+function isNimChatCompatibleModel(id: string): boolean {
+  if (getNimCatalogEntry(id)) {
+    return true;
+  }
+  return !NIM_NON_CHAT_MODEL_PATTERNS.some((pattern) => pattern.test(id));
+}
+
 export class NvidiaNimDiscoveryAdapter implements ProviderDiscoveryAdapter {
   readonly providerId = NVIDIA_NIM_PROVIDER_ID;
 
@@ -213,6 +245,9 @@ export class NvidiaNimDiscoveryAdapter implements ProviderDiscoveryAdapter {
       seenIds.add(id);
 
       const curated = getNimCatalogEntry(id);
+      if (!isNimChatCompatibleModel(id)) {
+        continue;
+      }
       const tokenLimits = getNimModelTokenLimits(id);
       const ownedBy = asNonEmptyString(item['owned_by']);
       const contextLength =
