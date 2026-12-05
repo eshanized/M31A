@@ -128,7 +128,7 @@ export function createShellEnvironmentResolver(
 ): (env?: NodeJS.ProcessEnv) => Promise<NodeJS.ProcessEnv> {
   const cache = new WeakMap<
     NodeJS.ProcessEnv,
-    { key: string; result: Promise<NodeJS.ProcessEnv> }
+    { key: string; result: Promise<string | undefined> }
   >();
 
   return async (env: NodeJS.ProcessEnv = process.env) => {
@@ -144,17 +144,18 @@ export function createShellEnvironmentResolver(
     ].join('\0');
     const cached = cache.get(env);
     if (cached?.key === cacheKey) {
-      return { ...(await cached.result) };
+      const resolvedPath = await cached.result;
+      return resolvedPath ? { ...env, PATH: resolvedPath } : { ...env };
     }
 
     const spawnShell = options.spawn ?? nodeSpawn;
     const timeoutMs = options.timeoutMs ?? DEFAULT_PROBE_TIMEOUT_MS;
-    const result = (async (): Promise<NodeJS.ProcessEnv> => {
+    const result = (async (): Promise<string | undefined> => {
       if (
         platform === 'win32' ||
         env['M31A_SKIP_LOGIN_SHELL_PATH'] === '1'
       ) {
-        return { ...env };
+        return env['PATH'];
       }
 
       const discoveredPath = await probeLoginShellPath(
@@ -163,17 +164,12 @@ export function createShellEnvironmentResolver(
         spawnShell,
         timeoutMs,
       );
-      const mergedPath = mergePathEntries(
-        discoveredPath,
-        env['PATH'],
-        path.delimiter,
-      );
-
-      return mergedPath ? { ...env, PATH: mergedPath } : { ...env };
+      return mergePathEntries(discoveredPath, env['PATH'], path.delimiter);
     })();
 
     cache.set(env, { key: cacheKey, result });
-    return { ...(await result) };
+    const resolvedPath = await result;
+    return resolvedPath ? { ...env, PATH: resolvedPath } : { ...env };
   };
 }
 
