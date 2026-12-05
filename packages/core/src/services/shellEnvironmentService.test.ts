@@ -455,6 +455,8 @@ describe('createShellEnvironmentResolver', () => {
     env['GH_TOKEN'] = 'fresh-token';
     const afterEnvironmentUpdate = await resolver(env);
     expect(afterEnvironmentUpdate['GH_TOKEN']).toBe('fresh-token');
+    const copiedEnvironment = await resolver({ ...env });
+    expect(copiedEnvironment['GH_TOKEN']).toBe('fresh-token');
     expect(spawn).toHaveBeenCalledTimes(1);
   });
 
@@ -490,6 +492,87 @@ describe('createShellEnvironmentResolver', () => {
       PATH: '/new-login/bin:/app/bin:/new/bin',
     });
     expect(spawn).toHaveBeenCalledTimes(2);
+  });
+
+  it('refreshes the cache when a PATH manager setting changes', async () => {
+    const children = [createChild(), createChild()];
+    const spawn = vi.fn(
+      (_file: string, _args: string[], _options: SpawnOptions) =>
+        children.shift()!,
+    );
+    const resolver = createResolver(spawn as unknown as LoginShellSpawn);
+    const env: NodeJS.ProcessEnv = {
+      SHELL: '/bin/bash',
+      PATH: '/app/bin',
+      NVM_DIR: '/home/tester/.nvm',
+    };
+
+    const firstPromise = resolver(env);
+    const firstChild = spawn.mock.results[0]?.value as ReturnType<
+      typeof createChild
+    >;
+    firstChild.stdout?.emit(
+      'data',
+      Buffer.from(`${MARKER}/nvm/bin:/app/bin\n`),
+    );
+    firstChild.emit('close', 0, null);
+    await firstPromise;
+
+    env['NVM_DIR'] = '/opt/nvm';
+    const secondPromise = resolver(env);
+    const secondChild = spawn.mock.results[1]?.value as ReturnType<
+      typeof createChild
+    >;
+    secondChild.stdout?.emit(
+      'data',
+      Buffer.from(`${MARKER}/opt/nvm/bin:/app/bin\n`),
+    );
+    secondChild.emit('close', 0, null);
+
+    await expect(secondPromise).resolves.toMatchObject({
+      PATH: '/opt/nvm/bin:/app/bin',
+    });
+    expect(spawn).toHaveBeenCalledTimes(2);
+  });
+
+  it('evicts the least recently used environment snapshot', async () => {
+    const children = Array.from({ length: 18 }, () => createChild());
+    const spawn = vi.fn(
+      (_file: string, _args: string[], _options: SpawnOptions) =>
+        children.shift()!,
+    );
+    const resolver = createResolver(spawn as unknown as LoginShellSpawn);
+    const environments = Array.from({ length: 17 }, (_, index) => ({
+      SHELL: '/bin/bash',
+      PATH: `/app/bin/${index}`,
+    }));
+
+    for (const [index, env] of environments.entries()) {
+      const promise = resolver(env);
+      const child = spawn.mock.results[index]?.value as ReturnType<
+        typeof createChild
+      >;
+      child.stdout?.emit(
+        'data',
+        Buffer.from(`${MARKER}/login/${index}:/app/bin/${index}\n`),
+      );
+      child.emit('close', 0, null);
+      await promise;
+    }
+
+    const evictedEnvironment = { ...environments[0] };
+    const evictedPromise = resolver(evictedEnvironment);
+    const evictedChild = spawn.mock.results[17]?.value as ReturnType<
+      typeof createChild
+    >;
+    evictedChild.stdout?.emit(
+      'data',
+      Buffer.from(`${MARKER}/login/0:/app/bin/0\n`),
+    );
+    evictedChild.emit('close', 0, null);
+    await evictedPromise;
+
+    expect(spawn).toHaveBeenCalledTimes(18);
   });
 
   it('uses default resolver options and process.env', async () => {
