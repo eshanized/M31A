@@ -19,17 +19,26 @@ export interface ShellCredentialAccess {
   allowSshAgent: boolean;
 }
 
+function isWindowsPath(value: string): boolean {
+  return /^[a-z]:[\\/]/i.test(value) || value.startsWith('\\\\\\\\');
+}
+
+function getPathApi(...values: string[]): typeof path {
+  return values.some(isWindowsPath) ? path.win32 : path;
+}
+
 function isPathGranted(grantedPath: string, requestedPath: string): boolean {
-  const relativePath = path.relative(
-    path.resolve(grantedPath),
-    path.resolve(requestedPath),
+  const pathApi = getPathApi(grantedPath, requestedPath);
+  const relativePath = pathApi.relative(
+    pathApi.resolve(grantedPath),
+    pathApi.resolve(requestedPath),
   );
 
   return (
     relativePath === '' ||
-    (relativePath !== '..' &&
-      !relativePath.startsWith(`..${path.sep}`) &&
-      !path.isAbsolute(relativePath))
+    (!relativePath.startsWith(`..${pathApi.sep}`) &&
+      relativePath !== '..' &&
+      !pathApi.isAbsolute(relativePath))
   );
 }
 
@@ -79,15 +88,16 @@ export function resolveShellCredentialAccess(
     readPaths.some((grantedPath) =>
       isPathGranted(grantedPath, requestedPath),
     );
-  const home = path.resolve(input.homeDirectory);
+  const pathApi = getPathApi(input.homeDirectory);
+  const home = pathApi.resolve(input.homeDirectory);
 
   const gitCredentialPaths = [
-    path.join(home, '.gitconfig'),
-    path.join(home, '.git-credentials'),
-    path.join(home, '.config', 'gh'),
-    path.join(home, '.config', 'git'),
+    pathApi.join(home, '.gitconfig'),
+    pathApi.join(home, '.git-credentials'),
+    pathApi.join(home, '.config', 'gh'),
+    pathApi.join(home, '.config', 'git'),
   ];
-  const sshConfigPath = path.join(home, '.ssh');
+  const sshConfigPath = pathApi.join(home, '.ssh');
   const allowGitCredentialHelpers =
     usesGitCredentials &&
     (!input.sandboxEnabled || gitCredentialPaths.some(isGranted));
