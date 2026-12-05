@@ -2,12 +2,18 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
-    include: ['src/services/shellEnvironmentService.test.ts'],
+    include: [
+      'src/services/shellEnvironmentService.test.ts',
+      'src/services/shellCredentialAccess.test.ts',
+    ],
     testTimeout: 60_000,
     coverage: {
       enabled: true,
       provider: 'v8',
-      include: ['src/services/shellEnvironmentService.ts'],
+      include: [
+        'src/services/shellEnvironmentService.ts',
+        'src/services/shellCredentialAccess.ts',
+      ],
       reporter: ['text'],
       thresholds: {
         statements: 100,
