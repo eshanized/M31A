@@ -234,8 +234,8 @@ describe('resolveShellCredentialAccess', () => {
         allowSshCredentials: true,
         allowSshAgent: true,
       });
-      },
-    );
+    },
+  );
 
   it(
     'handles absent permission sources without granting credential access',
@@ -252,8 +252,8 @@ describe('resolveShellCredentialAccess', () => {
         allowSshCredentials: false,
         allowSshAgent: false,
       });
-      },
-    );
+    },
+  );
 
   it('accepts explicit write grants for credential configuration', () => {
     expect(
@@ -295,8 +295,8 @@ describe('resolveShellCredentialAccess', () => {
         allowSshCredentials: false,
         allowSshAgent: false,
       });
-      },
-    );
+    },
+  );
 
   it(
     'does not treat a private-key file grant as a grant for the SSH directory',
@@ -309,8 +309,8 @@ describe('resolveShellCredentialAccess', () => {
           homeDirectory: HOME,
         }).allowSshCredentials,
       ).toBe(false);
-      },
-    );
+    },
+  );
 
   it('ignores relative XDG and credential config overrides', () => {
     const environment = {
