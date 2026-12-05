@@ -2259,6 +2259,63 @@ export function saveModelChange(
   }
 }
 
+export function saveModelSelectionChange(
+  loadedSettings: LoadedSettings,
+  selection: { providerId: string; modelId: string },
+): boolean {
+  try {
+    const userFile = loadedSettings.forScope(SettingScope.User);
+    const prevModel = isRecord(userFile.settings.model)
+      ? userFile.settings.model
+      : {};
+    const prevOriginalModel = isRecord(userFile.originalSettings.model)
+      ? userFile.originalSettings.model
+      : {};
+
+    const nextModel = {
+      ...prevModel,
+      name: selection.modelId,
+      provider: selection.providerId,
+    };
+    const nextOriginalModel = {
+      ...prevOriginalModel,
+      name: selection.modelId,
+      provider: selection.providerId,
+    };
+
+    loadedSettings.setValue(
+      SettingScope.User,
+      'model',
+      nextModel,
+      nextOriginalModel,
+    );
+
+    const savedModel = isRecord(userFile.settings.model)
+      ? userFile.settings.model
+      : undefined;
+    if (
+      userFile.path &&
+      (savedModel?.['name'] !== selection.modelId ||
+        savedModel?.['provider'] !== selection.providerId)
+    ) {
+      coreEvents.emitFeedback(
+        'error',
+        `Failed to save model selection (${selection.providerId}: ${selection.modelId}).`,
+      );
+      return false;
+    }
+    return true;
+  } catch (error) {
+    const detailedErrorMessage = getFsErrorMessage(error);
+    coreEvents.emitFeedback(
+      'error',
+      `Failed to save model selection: ${detailedErrorMessage}`,
+      error,
+    );
+    return false;
+  }
+}
+
 export function saveThinkingEffortChange(
   loadedSettings: LoadedSettings,
   effort: string,

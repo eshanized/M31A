@@ -627,11 +627,46 @@
       "default": {},
       "type": "object",
       "properties": {
+        "provider": {
+          "title": "Provider",
+          "description": "Active LLM provider ID (e.g. \"nvidia-nim\", \"groq\", \"openrouter\", or a configured custom provider).",
+          "markdownDescription": "Active LLM provider ID (e.g. \"nvidia-nim\", \"groq\", \"openrouter\", or a configured custom provider).\n\n- Category: `Model`\n- Requires restart: `no`",
+          "type": "string"
+        },
         "name": {
           "title": "Model",
-          "description": "The NVIDIA NIM model slug to use for conversations.",
-          "markdownDescription": "The NVIDIA NIM model slug to use for conversations.\n\n- Category: `Model`\n- Requires restart: `no`",
+          "description": "The model ID to use for conversations.",
+          "markdownDescription": "The model ID to use for conversations.\n\n- Category: `Model`\n- Requires restart: `no`",
           "type": "string"
+        },
+        "favorites": {
+          "title": "Favorite Models",
+          "description": "Provider-qualified favorite models pinned in the model browser.",
+          "markdownDescription": "Provider-qualified favorite models pinned in the model browser.\n\n- Category: `Model`\n- Requires restart: `no`\n- Default: `[]`",
+          "default": [],
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ModelSelectionEntry"
+          }
+        },
+        "recent": {
+          "title": "Recent Models",
+          "description": "Bounded history of recently used provider-qualified models.",
+          "markdownDescription": "Bounded history of recently used provider-qualified models.\n\n- Category: `Model`\n- Requires restart: `no`\n- Default: `[]`",
+          "default": [],
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/RecentModelSelectionEntry"
+          }
+        },
+        "recentLimit": {
+          "title": "Recent Models Limit",
+          "description": "Maximum number of recently used models retained in history.",
+          "markdownDescription": "Maximum number of recently used models retained in history.\n\n- Category: `Model`\n- Requires restart: `no`\n- Default: `10`",
+          "default": 10,
+          "type": "number",
+          "minimum": 1,
+          "maximum": 50
         },
         "thinkingEffort": {
           "title": "Thinking Effort",
@@ -3351,6 +3386,37 @@
         }
       },
       "required": ["model"]
+    },
+    "ModelSelectionEntry": {
+      "type": "object",
+      "description": "Provider-qualified model selection.",
+      "additionalProperties": false,
+      "properties": {
+        "providerId": {
+          "type": "string"
+        },
+        "modelId": {
+          "type": "string"
+        }
+      },
+      "required": ["providerId", "modelId"]
+    },
+    "RecentModelSelectionEntry": {
+      "type": "object",
+      "description": "Recently used provider-qualified model selection.",
+      "additionalProperties": false,
+      "properties": {
+        "providerId": {
+          "type": "string"
+        },
+        "modelId": {
+          "type": "string"
+        },
+        "lastUsedAt": {
+          "type": "number"
+        }
+      },
+      "required": ["providerId", "modelId"]
     }
   }
 }

@@ -58,6 +58,22 @@ const StructuredErrorSchema = z.object({
   message: z.string().optional(),
 });
 
+interface ProviderMetaWithId {
+  providerId?: string;
+}
+
+function getExplicitProviderId(
+  meta: Record<string, unknown> | null | undefined,
+): string | undefined {
+  if (!meta) {
+    return undefined;
+  }
+  const candidate: unknown = meta['providerId'];
+  return typeof candidate === 'string'
+    ? (candidate as ProviderMetaWithId['providerId'])
+    : undefined;
+}
+
 export class Session {
   private pendingPrompt: AbortController | null = null;
   private commandHandler = new CommandHandler();
@@ -253,8 +269,48 @@ export class Session {
     });
   }
 
-  setModel(modelId: acp.ModelId): acp.SetSessionModelResponse {
-    this.context.config.setModel(modelId);
+  async setModel(
+    modelId: acp.ModelId,
+    meta?: Record<string, unknown> | null,
+  ): Promise<acp.SetSessionModelResponse> {
+    const config = this.context.config;
+    if (typeof config.selectModel === 'function') {
+      const explicitProvider = getExplicitProviderId(meta);
+      const activeProvider = config.getActiveProvider?.() ?? 'nvidia-nim';
+      let targetProvider = explicitProvider;
+
+      if (!targetProvider) {
+        const catalogue = config.getModelCatalogueService?.();
+        if (catalogue) {
+          const activeSnap = catalogue.getSnapshotSync(activeProvider);
+          if (activeSnap?.models.some((m) => m.id === modelId)) {
+            targetProvider = activeProvider;
+          } else {
+            for (const providerId of catalogue.listKnownProviderIds()) {
+              const snap = catalogue.getSnapshotSync(providerId);
+              if (snap?.models.some((m) => m.id === modelId)) {
+                targetProvider = providerId;
+                break;
+              }
+            }
+          }
+        }
+      }
+
+      targetProvider = targetProvider ?? activeProvider;
+      if (
+        targetProvider !== activeProvider ||
+        activeProvider !== 'nvidia-nim'
+      ) {
+        await config.selectModel(
+          { providerId: targetProvider, modelId },
+          { isTemporary: true },
+        );
+        return {};
+      }
+    }
+
+    config.setModel(modelId);
     return {};
   }
 

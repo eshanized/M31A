@@ -6,7 +6,10 @@ import {
   Kind,
   ApprovalMode,
   DEFAULT_M31A_MODEL,
+  NVIDIA_NIM_PROVIDER_ID,
+  filterActiveChatModels,
   getDisplayString,
+  getProviderMetadata,
   ToolConfirmationOutcome,
 } from '@m31a/core';
 import type * as acp from '@agentclientprotocol/sdk';
@@ -279,18 +282,88 @@ export function buildAvailableModes(isPlanEnabled: boolean): acp.SessionMode[] {
   return modes;
 }
 
+export interface AcpAvailableModelInfo {
+  modelId: string;
+  name: string;
+  description?: string;
+  _meta?: Record<string, unknown>;
+}
+
 export function buildAvailableModels(
   config: Config,
   _settings: LoadedSettings,
 ): {
-  availableModels: Array<{
-    modelId: string;
-    name: string;
-    description?: string;
-  }>;
+  availableModels: AcpAvailableModelInfo[];
   currentModelId: string;
 } {
   const preferredModel = config.getModel() || DEFAULT_M31A_MODEL;
+  const activeProvider =
+    config.getActiveProvider?.() ??
+    config.getProvider?.() ??
+    NVIDIA_NIM_PROVIDER_ID;
+
+  // Include cached/discovered provider-aware models when catalogue snapshots are loaded.
+  const catalogue = config.getModelCatalogueService?.();
+  if (catalogue) {
+    const providerIds = catalogue.listKnownProviderIds();
+    const discoveredModels: AcpAvailableModelInfo[] = [];
+    for (const providerId of providerIds) {
+      const snap = catalogue.getSnapshotSync(providerId);
+      if (!snap || snap.models.length === 0) {
+        continue;
+      }
+      const activeModels = filterActiveChatModels(snap.models);
+      for (const m of activeModels) {
+        discoveredModels.push({
+          modelId: m.id,
+          name:
+            m.name && m.name !== m.id
+              ? `${m.name} (${snap.displayName})`
+              : `${m.id} (${snap.displayName})`,
+          description:
+            m.description ??
+            `${snap.displayName} model${
+              m.contextLength
+                ? ` · ${m.contextLength.toLocaleString()} ctx`
+                : ''
+            }`,
+          _meta: {
+            providerId: m.providerId,
+            providerDisplayName: snap.displayName,
+            modelId: m.id,
+            availability: m.availability ?? 'live',
+          },
+        });
+      }
+    }
+    if (discoveredModels.length > 0) {
+      if (
+        preferredModel &&
+        !discoveredModels.some(
+          (item) =>
+            item.modelId === preferredModel &&
+            item._meta?.['providerId'] === activeProvider,
+        )
+      ) {
+        const providerDisplay =
+          getProviderMetadata(activeProvider)?.displayName ?? activeProvider;
+        discoveredModels.unshift({
+          modelId: preferredModel,
+          name: `${getDisplayString(preferredModel)} (${providerDisplay})`,
+          description: `${providerDisplay} active model`,
+          _meta: {
+            providerId: activeProvider,
+            providerDisplayName: providerDisplay,
+            modelId: preferredModel,
+          },
+        });
+      }
+      return {
+        availableModels: discoveredModels,
+        currentModelId: preferredModel,
+      };
+    }
+  }
 
   // --- DYNAMIC PATH ---
   if (
@@ -300,12 +373,38 @@ export function buildAvailableModels(
     const options = config.getModelConfigService().getAvailableModelOptions({});
 
     return {
-      availableModels: options,
+      availableModels: options.map((opt) => ({
+        ...opt,
+        _meta: {
+          providerId: activeProvider,
+          modelId: opt.modelId,
+        },
+      })),
       currentModelId: preferredModel,
     };
   }
 
   // --- DEFAULT PATH ---
+  if (activeProvider !== NVIDIA_NIM_PROVIDER_ID && preferredModel) {
+    const providerDisplay =
+      getProviderMetadata(activeProvider)?.displayName ?? activeProvider;
+    return {
+      availableModels: [
+        {
+          modelId: preferredModel,
+          name: `${preferredModel} (${providerDisplay})`,
+          description: `${providerDisplay} active model`,
+          _meta: {
+            providerId: activeProvider,
+            providerDisplayName: providerDisplay,
+            modelId: preferredModel,
+          },
+        },
+      ],
+      currentModelId: preferredModel,
+    };
+  }
+
   return {
     availableModels: [
       {
@@ -316,4 +415,20 @@ export function buildAvailableModels(
     ],
     currentModelId: preferredModel,
   };
+}
+
+export async function buildAvailableModelsAsync(
+  config: Config,
+  settings: LoadedSettings,
+): Promise<{
+  availableModels: AcpAvailableModelInfo[];
+  currentModelId: string;
+}> {
+  const catalogue = config.getModelCatalogueService?.();
+  if (catalogue) {
+    await catalogue
+      .getAllProviderModels({ cacheOnly: true })
+      .catch(() => undefined);
+  }
+  return buildAvailableModels(config, settings);
 }

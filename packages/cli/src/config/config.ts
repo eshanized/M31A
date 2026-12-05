@@ -54,6 +54,7 @@ import {
   type Settings,
   type MergedSettings,
   saveModelChange,
+  saveModelSelectionChange,
   saveThinkingEffortChange,
   saveContextWindowChange,
   loadSettings,
@@ -975,11 +976,29 @@ export async function loadCliConfig(
     interactive,
   );
 
-  const defaultModel = DEFAULT_M31A_MODEL;
+  const providerSelection = resolveProviderSelection(settings, argv);
+  const activeProviderId = providerSelection.provider?.trim().toLowerCase();
+  const isDefaultNimProvider =
+    !activeProviderId || activeProviderId === 'nvidia-nim';
+
+  const defaultModel = isDefaultNimProvider ? DEFAULT_M31A_MODEL : '';
+  const providerEnvModel =
+    activeProviderId === 'groq'
+      ? process.env['GROQ_MODEL']
+      : activeProviderId === 'openrouter'
+        ? process.env['OPENROUTER_MODEL']
+        : isDefaultNimProvider
+          ? process.env['NVIDIA_NIM_MODEL']
+          : process.env['M31A_PROVIDER_MODEL'];
+  const providerConfiguredModel = activeProviderId
+    ? providerSelection.providers?.[activeProviderId]?.model
+    : undefined;
+
   const rawModel =
     argv.model ||
-    process.env['NVIDIA_NIM_MODEL'] ||
+    providerEnvModel ||
     process.env['M31A_MODEL'] ||
+    providerConfiguredModel ||
     settings.model?.name;
 
   // Ensure specifiedModel is a string (e.g. if yargs parsed multiple --model as an array)
@@ -990,7 +1009,7 @@ export async function loadCliConfig(
       : String(rawModel ?? '').trim() || '';
 
   const resolvedModel =
-    specifiedModel === M31A_MODEL_ALIAS_AUTO
+    isDefaultNimProvider && specifiedModel === M31A_MODEL_ALIAS_AUTO
       ? defaultModel
       : specifiedModel || defaultModel;
   const sandboxConfig = await loadSandboxConfig(settings, argv);
@@ -1175,7 +1194,7 @@ export async function loadCliConfig(
     fileDiscoveryService: fileService,
     bugCommand: settings.advanced?.bugCommand,
     model: resolvedModel,
-    ...resolveProviderSelection(settings, argv),
+    ...providerSelection,
     thinkingEffort: settings.model?.thinkingEffort,
     contextWindow: settings.model?.contextWindow,
     maxSessionTurns: settings.model?.maxSessionTurns,
@@ -1257,6 +1276,11 @@ export async function loadCliConfig(
     projectHooks: projectHooks || {},
     onModelChange: (model: string) =>
       saveModelChange(options?.loadedSettings ?? loadSettings(cwd), model),
+    onModelSelectionChange: (selection) =>
+      saveModelSelectionChange(
+        options?.loadedSettings ?? loadSettings(cwd),
+        selection,
+      ),
     onThinkingEffortChange: (effort: string) =>
       saveThinkingEffortChange(
         options?.loadedSettings ?? loadSettings(cwd),

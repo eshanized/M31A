@@ -1,10 +1,15 @@
 import type { CommandModule } from 'yargs';
 import {
   type Config,
+  type DiscoveredModel,
+  type ProviderCatalogueSnapshot,
+  NVIDIA_NIM_PROVIDER_ID,
   tokenLimit,
   outputTokenLimit,
   DEFAULT_TOKEN_LIMIT,
+  filterActiveChatModels,
   getAuthTypeFromEnv,
+  normalizeProviderId,
   debugLogger,
 } from '@m31a/core';
 import chalk from 'chalk';
@@ -18,6 +23,8 @@ import { initializeOutputListenersAndFlush } from '../../m31a.js';
 export interface ModelListing {
   modelId: string;
   id: string;
+  providerId?: string;
+  providerDisplayName?: string;
   name: string;
   displayName: string;
   description: string;
@@ -30,6 +37,9 @@ export interface ModelListing {
 
 export interface HandleListModelsOptions {
   outputFormat?: 'text' | 'json';
+  provider?: string;
+  all?: boolean;
+  refresh?: boolean;
   loadedSettings?: LoadedSettings;
   argv?: Partial<CliArgs>;
 }
@@ -89,6 +99,88 @@ export function getModelListings(
   });
 }
 
+function serializeProviderModel(model: DiscoveredModel) {
+  return {
+    id: model.id,
+    modelId: model.id,
+    providerId: model.providerId,
+    name: model.name ?? model.id,
+    ...(model.description ? { description: model.description } : {}),
+    ...(model.family ? { family: model.family } : {}),
+    ...(model.contextLength !== undefined
+      ? { contextLength: model.contextLength }
+      : {}),
+    ...(model.maxOutputTokens !== undefined
+      ? { maxOutputTokens: model.maxOutputTokens }
+      : {}),
+    ...(model.inputModalities
+      ? { inputModalities: model.inputModalities }
+      : {}),
+    ...(model.outputModalities
+      ? { outputModalities: model.outputModalities }
+      : {}),
+    capabilities: model.capabilities,
+    ...(model.pricing ? { pricing: model.pricing } : {}),
+    status: model.status ?? 'unknown',
+    availability: model.availability ?? 'live',
+  };
+}
+
+function serializeProviderSnapshot(snapshot: ProviderCatalogueSnapshot) {
+  const activeModels = filterActiveChatModels(snapshot.models);
+  return {
+    providerId: snapshot.providerId,
+    providerDisplayName: snapshot.displayName,
+    status: snapshot.status,
+    fetchedAt: snapshot.fetchedAt ?? null,
+    isStale: snapshot.isStale,
+    fromCache: snapshot.fromCache,
+    ...(snapshot.error ? { error: snapshot.error } : {}),
+    models: activeModels.map(serializeProviderModel),
+  };
+}
+
+function writeSnapshotsText(snapshots: ProviderCatalogueSnapshot[]): void {
+  for (const snapshot of snapshots) {
+    const activeModels = filterActiveChatModels(snapshot.models);
+    const freshness = snapshot.fetchedAt
+      ? new Date(snapshot.fetchedAt).toISOString()
+      : 'never';
+    process.stdout.write(
+      `${chalk.bold(snapshot.displayName)} (${snapshot.providerId}) · status: ${snapshot.status}${
+        snapshot.isStale ? ' (stale cache)' : ''
+      } · refreshed: ${freshness} · ${activeModels.length} models\n`,
+    );
+    if (snapshot.error) {
+      process.stdout.write(`  Note: ${snapshot.error.message}\n`);
+    }
+    for (const model of activeModels) {
+      const displayName =
+        model.name && model.name !== model.id
+          ? `${model.id} (${model.name})`
+          : model.id;
+      const ctxText =
+        model.contextLength !== undefined
+          ? `${model.contextLength.toLocaleString()} ctx`
+          : 'ctx unknown';
+      const outText =
+        model.maxOutputTokens !== undefined
+          ? ` / ${model.maxOutputTokens.toLocaleString()} out`
+          : '';
+      const priceText = model.pricing?.isFree
+        ? ' · Free'
+        : model.pricing?.inputPerMillion !== undefined &&
+            model.pricing?.outputPerMillion !== undefined
+          ? ` · $${model.pricing.inputPerMillion}/$${model.pricing.outputPerMillion} per 1M`
+          : '';
+      process.stdout.write(
+        `  - ${chalk.bold(displayName)} [${ctxText}${outText}${priceText}]\n`,
+      );
+    }
+    process.stdout.write('\n');
+  }
+}
+
 export async function handleList(
   options?: HandleListModelsOptions,
 ): Promise<void> {
@@ -97,6 +189,7 @@ export async function handleList(
   const argv: CliArgs = {
     ...DEFAULT_CLI_ARGS,
     ...options?.argv,
+    ...(options?.provider ? { provider: options.provider } : {}),
     isCommand: true,
   };
 
@@ -115,60 +208,184 @@ export async function handleList(
 
   await config.storage.initialize();
 
-  const authConfig = settings.merged.security?.auth;
-  const authType = authConfig?.selectedType || getAuthTypeFromEnv();
-  const enforcedType = authConfig?.enforcedType;
-  if (enforcedType && authType !== enforcedType) {
-    const message = authType
-      ? `The enforced authentication type is '${enforcedType}', but the current type is '${authType}'. Please re-authenticate with the correct type.`
-      : `The auth type '${enforcedType}' is enforced, but no authentication is configured.`;
-    throw new Error(message);
-  }
+  const useProviderCatalogue =
+    Boolean(options?.all) ||
+    Boolean(options?.provider) ||
+    Boolean(options?.refresh) ||
+    typeof config.getModelCatalogueService === 'function';
 
-  if (authType && !authConfig?.useExternal) {
-    try {
-      const authError = await validateAuthMethod(authType);
-      if (authError) {
-        throw new Error(authError);
+  if (
+    !options?.all &&
+    !options?.provider &&
+    typeof config.getModelCatalogueService !== 'function'
+  ) {
+    const authConfig = settings.merged.security?.auth;
+    const authType = authConfig?.selectedType || getAuthTypeFromEnv();
+    const enforcedType = authConfig?.enforcedType;
+    if (enforcedType && authType !== enforcedType) {
+      const message = authType
+        ? `The enforced authentication type is '${enforcedType}', but the current type is '${authType}'. Please re-authenticate with the correct type.`
+        : `The auth type '${enforcedType}' is enforced, but no authentication is configured.`;
+      throw new Error(message);
+    }
+
+    if (authType && !authConfig?.useExternal) {
+      try {
+        const authError = await validateAuthMethod(authType);
+        if (authError) {
+          throw new Error(authError);
+        }
+        config.isBrowserLaunchSuppressed = () => true;
+        await config.refreshAuth(authType);
+      } catch (e) {
+        if (enforcedType) {
+          throw e;
+        }
+        debugLogger.debug(
+          'Failed to refresh auth for models list, falling back to default catalog:',
+          e,
+        );
       }
-      config.isBrowserLaunchSuppressed = () => true;
-      await config.refreshAuth(authType);
-    } catch (e) {
-      if (enforcedType) {
-        throw e;
+    }
+
+    const models = getModelListings(config, settings);
+
+    if (options?.outputFormat === 'json') {
+      process.stdout.write(JSON.stringify(models, null, 2) + '\n');
+      return;
+    }
+
+    process.stdout.write(chalk.bold('Available Models:') + '\n\n');
+    for (const model of models) {
+      process.stdout.write(`${chalk.bold(model.modelId)} (${model.name})\n`);
+      if (model.description) {
+        process.stdout.write(`  Description:   ${model.description}\n`);
       }
-      debugLogger.debug(
-        'Failed to refresh auth for models list, falling back to default catalog:',
-        e,
+      const outputLimitText =
+        model.contextLimits.outputTokens !== undefined
+          ? ` / ${model.contextLimits.outputTokens.toLocaleString()} output tokens`
+          : '';
+      process.stdout.write(
+        `  Context limit: ${model.contextLimits.inputTokens.toLocaleString()} input tokens${outputLimitText}\n\n`,
       );
     }
-  }
-
-  const models = getModelListings(config, settings);
-
-  if (options?.outputFormat === 'json') {
-    process.stdout.write(JSON.stringify(models, null, 2) + '\n');
     return;
   }
 
-  process.stdout.write(chalk.bold('Available Models:') + '\n\n');
-  for (const model of models) {
-    process.stdout.write(`${chalk.bold(model.modelId)} (${model.name})\n`);
-    if (model.description) {
-      process.stdout.write(`  Description:   ${model.description}\n`);
+  if (useProviderCatalogue) {
+    const catalogue = config.getModelCatalogueService();
+    const forceRefresh = options?.refresh === true;
+
+    const requestedProvider = options?.provider;
+    if (options?.all || requestedProvider) {
+      const snapshots = options?.all
+        ? await catalogue.getAllProviderModels({ forceRefresh })
+        : [
+            await catalogue.getProviderModels(
+              normalizeProviderId(requestedProvider ?? NVIDIA_NIM_PROVIDER_ID),
+              { forceRefresh },
+            ),
+          ];
+
+      if (options?.outputFormat === 'json') {
+        process.stdout.write(
+          JSON.stringify(
+            {
+              providers: snapshots.map(serializeProviderSnapshot),
+            },
+            null,
+            2,
+          ) + '\n',
+        );
+        return;
+      }
+
+      process.stdout.write(chalk.bold('Available Models:') + '\n\n');
+      writeSnapshotsText(snapshots);
+      return;
     }
-    const outputLimitText =
-      model.contextLimits.outputTokens !== undefined
-        ? ` / ${model.contextLimits.outputTokens.toLocaleString()} output tokens`
-        : '';
-    process.stdout.write(
-      `  Context limit: ${model.contextLimits.inputTokens.toLocaleString()} input tokens${outputLimitText}\n\n`,
-    );
+
+    // Active provider path when ModelCatalogueService is available
+    const activeProvider =
+      config.getActiveProvider?.() ??
+      config.getProvider?.() ??
+      NVIDIA_NIM_PROVIDER_ID;
+    const snapshot = await catalogue.getProviderModels(activeProvider, {
+      forceRefresh,
+    });
+    const activeModels = filterActiveChatModels(snapshot.models);
+
+    if (options?.outputFormat === 'json') {
+      if (activeModels.length > 0) {
+        const listings = activeModels.map((m) => ({
+          modelId: m.id,
+          id: m.id,
+          providerId: snapshot.providerId,
+          providerDisplayName: snapshot.displayName,
+          name: m.name ?? m.id,
+          displayName: m.name ?? m.id,
+          description: m.description ?? '',
+          contextLimits: {
+            inputTokens: m.contextLength ?? tokenLimit(m.id),
+            ...(m.maxOutputTokens !== undefined
+              ? { outputTokens: m.maxOutputTokens }
+              : {}),
+          },
+          capabilities: m.capabilities,
+          ...(m.pricing ? { pricing: m.pricing } : {}),
+          availability: m.availability ?? 'live',
+          discoveryStatus: snapshot.status,
+          isStale: snapshot.isStale,
+        }));
+        process.stdout.write(JSON.stringify(listings, null, 2) + '\n');
+        return;
+      }
+      if (activeProvider === NVIDIA_NIM_PROVIDER_ID) {
+        const fallbackListings = getModelListings(config, settings);
+        process.stdout.write(JSON.stringify(fallbackListings, null, 2) + '\n');
+        return;
+      }
+      process.stdout.write(
+        JSON.stringify([serializeProviderSnapshot(snapshot)], null, 2) + '\n',
+      );
+      return;
+    }
+
+    process.stdout.write(chalk.bold('Available Models:') + '\n\n');
+    if (activeModels.length > 0 || activeProvider !== NVIDIA_NIM_PROVIDER_ID) {
+      writeSnapshotsText([snapshot]);
+      return;
+    }
+
+    const fallbackModels = getModelListings(config, settings);
+    if (snapshot.error) {
+      process.stdout.write(
+        chalk.yellow(
+          `Discovery status (${snapshot.displayName}): ${snapshot.error.message}\n\n`,
+        ),
+      );
+    }
+    for (const model of fallbackModels) {
+      process.stdout.write(`${chalk.bold(model.modelId)} (${model.name})\n`);
+      if (model.description) {
+        process.stdout.write(`  Description:   ${model.description}\n`);
+      }
+      const outputLimitText =
+        model.contextLimits.outputTokens !== undefined
+          ? ` / ${model.contextLimits.outputTokens.toLocaleString()} output tokens`
+          : '';
+      process.stdout.write(
+        `  Context limit: ${model.contextLimits.inputTokens.toLocaleString()} input tokens${outputLimitText}\n\n`,
+      );
+    }
   }
 }
 
 interface ListArgs extends Partial<CliArgs> {
   'output-format'?: string;
+  provider?: string;
+  all?: boolean;
+  refresh?: boolean;
   loadedSettings?: LoadedSettings;
 }
 
@@ -176,19 +393,40 @@ export const listCommand: CommandModule<object, ListArgs> = {
   command: ['$0', 'list'],
   describe: 'Lists available models.',
   builder: (yargs) =>
-    yargs.option('output-format', {
-      alias: 'o',
-      type: 'string',
-      describe: 'The format of the CLI output.',
-      choices: ['text', 'json'],
-      default: 'text',
-    }),
+    yargs
+      .option('output-format', {
+        alias: 'o',
+        type: 'string',
+        describe: 'The format of the CLI output.',
+        choices: ['text', 'json'],
+        default: 'text',
+      })
+      .option('provider', {
+        alias: 'p',
+        type: 'string',
+        describe:
+          'List models for a specific provider (nvidia-nim, groq, openrouter, or custom).',
+      })
+      .option('all', {
+        alias: 'a',
+        type: 'boolean',
+        describe: 'List models across all built-in and configured providers.',
+        default: false,
+      })
+      .option('refresh', {
+        type: 'boolean',
+        describe: 'Force a live refresh of the provider catalogue.',
+        default: false,
+      }),
   handler: async (argv) => {
     const outputFormat = argv['output-format'] === 'json' ? 'json' : 'text';
     let exitCode: number | undefined;
     try {
       await handleList({
         outputFormat,
+        provider: argv.provider,
+        all: argv.all,
+        refresh: argv.refresh,
         loadedSettings: argv.loadedSettings,
         argv,
       });

@@ -978,14 +978,68 @@ const SETTINGS_SCHEMA = {
     description: 'Settings related to the generative model.',
     showInDialog: false,
     properties: {
+      provider: {
+        type: 'string',
+        label: 'Provider',
+        category: 'Model',
+        requiresRestart: false,
+        default: undefined as string | undefined,
+        description:
+          'Active LLM provider ID (e.g. "nvidia-nim", "groq", "openrouter", or a configured custom provider).',
+        showInDialog: true,
+      },
       name: {
         type: 'string',
         label: 'Model',
         category: 'Model',
         requiresRestart: false,
         default: undefined as string | undefined,
-        description: 'The NVIDIA NIM model slug to use for conversations.',
+        description: 'The model ID to use for conversations.',
         showInDialog: true,
+      },
+      favorites: {
+        type: 'array',
+        label: 'Favorite Models',
+        category: 'Model',
+        requiresRestart: false,
+        default: [] as Array<{ providerId: string; modelId: string }>,
+        description:
+          'Provider-qualified favorite models pinned in the model browser.',
+        showInDialog: false,
+        items: {
+          type: 'object',
+          ref: 'ModelSelectionEntry',
+        },
+      },
+      recent: {
+        type: 'array',
+        label: 'Recent Models',
+        category: 'Model',
+        requiresRestart: false,
+        default: [] as Array<{
+          providerId: string;
+          modelId: string;
+          lastUsedAt?: number;
+        }>,
+        description:
+          'Bounded history of recently used provider-qualified models.',
+        showInDialog: false,
+        items: {
+          type: 'object',
+          ref: 'RecentModelSelectionEntry',
+        },
+      },
+      recentLimit: {
+        type: 'number',
+        label: 'Recent Models Limit',
+        category: 'Model',
+        requiresRestart: false,
+        default: 10,
+        minimum: 1,
+        maximum: 50,
+        description:
+          'Maximum number of recently used models retained in history.',
+        showInDialog: false,
       },
       thinkingEffort: {
         type: 'enum',
@@ -3590,6 +3644,27 @@ export const SETTINGS_SCHEMA_DEFINITIONS: Record<
       },
     },
     required: ['model'],
+  },
+  ModelSelectionEntry: {
+    type: 'object',
+    description: 'Provider-qualified model selection.',
+    additionalProperties: false,
+    properties: {
+      providerId: { type: 'string' },
+      modelId: { type: 'string' },
+    },
+    required: ['providerId', 'modelId'],
+  },
+  RecentModelSelectionEntry: {
+    type: 'object',
+    description: 'Recently used provider-qualified model selection.',
+    additionalProperties: false,
+    properties: {
+      providerId: { type: 'string' },
+      modelId: { type: 'string' },
+      lastUsedAt: { type: 'number' },
+    },
+    required: ['providerId', 'modelId'],
   },
 };
 

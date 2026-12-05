@@ -206,6 +206,11 @@ export class M31aAgent {
         `Session not found: ${params.sessionId}`,
       );
     }
-    return session.setModel(params.modelId);
+    return params._meta
+      ? session.setModel(
+          params.modelId,
+          params._meta as Record<string, unknown>,
+        )
+      : session.setModel(params.modelId);
   }
 }

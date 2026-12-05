@@ -4,10 +4,12 @@ import {
   ExitCodes,
   getAuthTypeFromEnv,
   AuthType,
+  NVIDIA_NIM_PROVIDER_ID,
+  isBuiltInProviderId,
   type Config,
 } from '@m31a/core';
 import { type LoadedSettings } from './config/settings.js';
-import { validateAuthMethod } from './config/auth.js';
+import { validateAuthMethod, validateProviderAuth } from './config/auth.js';
 import { handleError } from './utils/errors.js';
 import { runExitCleanup } from './utils/cleanup.js';
 
@@ -31,13 +33,28 @@ export async function validateNonInteractiveAuth(
     const authType: AuthType = effectiveAuthType;
 
     const providerId = nonInteractiveConfig.getProvider?.();
+    const isBuiltInNonNim = Boolean(
+      providerId &&
+        providerId.toLowerCase() !== NVIDIA_NIM_PROVIDER_ID &&
+        isBuiltInProviderId(providerId),
+    );
     const hasCustomProvider =
-      Boolean(providerId && providerId !== 'nvidia-nim') ||
-      Boolean(nonInteractiveConfig.getProviderConfig?.()) ||
+      Boolean(
+        providerId &&
+          providerId.toLowerCase() !== NVIDIA_NIM_PROVIDER_ID &&
+          !isBuiltInNonNim,
+      ) ||
+      Boolean(nonInteractiveConfig.getProviderConfig?.() && !isBuiltInNonNim) ||
       Boolean(process.env['M31A_PROVIDER_BASE_URL']);
 
     if (!useExternalAuth && !hasCustomProvider) {
-      const err = await validateAuthMethod(String(authType));
+      const err =
+        isBuiltInNonNim && providerId
+          ? await validateProviderAuth(
+              providerId,
+              nonInteractiveConfig.getProviderConfig?.()?.apiKey,
+            )
+          : await validateAuthMethod(String(authType));
       if (err != null) {
         throw new Error(err);
       }

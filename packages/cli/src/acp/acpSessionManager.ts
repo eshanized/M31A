@@ -15,7 +15,7 @@ import { SessionSelector } from '../utils/sessionUtils.js';
 import { Session } from './acpSession.js';
 import { AcpFileSystemService } from './acpFileSystemService.js';
 import { getAcpErrorMessage } from './acpErrors.js';
-import { buildAvailableModels, buildAvailableModes } from './acpUtils.js';
+import { buildAvailableModelsAsync, buildAvailableModes } from './acpUtils.js';
 import { loadCliConfig, type CliArgs } from '../config/config.js';
 import { startAutoMemoryIfEnabled } from '../utils/autoMemory.js';
 
@@ -146,10 +146,8 @@ export class AcpSessionManager {
       );
       this.sessions.set(sessionId, session);
 
-      const { availableModels, currentModelId } = buildAvailableModels(
-        config,
-        loadedSettings,
-      );
+      const { availableModels, currentModelId } =
+        await buildAvailableModelsAsync(config, loadedSettings);
 
       const response = {
         sessionId,
@@ -258,10 +256,8 @@ export class AcpSessionManager {
 
       this.sessions.set(sessionId, session);
 
-      const { availableModels, currentModelId } = buildAvailableModels(
-        config,
-        loadedSettings,
-      );
+      const { availableModels, currentModelId } =
+        await buildAvailableModelsAsync(config, loadedSettings);
 
       const response = {
         modes: {
