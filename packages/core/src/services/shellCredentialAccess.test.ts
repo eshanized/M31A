@@ -249,6 +249,30 @@ describe('resolveShellCredentialAccess', () => {
     });
   });
 
+  it('accepts explicit write grants for credential configuration', () => {
+    expect(
+      resolveShellCredentialAccess({
+        commandRoots: ['git'],
+        permissionSources: [
+          {
+            network: true,
+            fileSystem: {
+              read: [],
+              write: [GIT_CONFIG, SSH_CONFIG, SSH_SOCKET],
+            },
+          },
+        ],
+        sandboxEnabled: true,
+        homeDirectory: HOME,
+        sshAuthSocket: SSH_SOCKET,
+      }),
+    ).toEqual({
+      allowGitCredentialHelpers: true,
+      allowSshCredentials: true,
+      allowSshAgent: true,
+    });
+  });
+
   it('does not forward an SSH agent outside the granted SSH directory', () => {
     expect(
       resolveShellCredentialAccess({
