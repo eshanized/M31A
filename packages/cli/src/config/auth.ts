@@ -5,6 +5,7 @@ import {
   loadApiKey,
   loadProviderApiKey,
   normalizeProviderId,
+  type Config,
 } from '@m31a/core';
 import { loadEnvironment, loadSettings } from './settings.js';
 
@@ -37,21 +38,44 @@ export async function validateProviderAuth(
   return null;
 }
 
+/**
+ * Validates credentials for the active provider using the Config object.
+ * Falls back to AuthType-based validation for backward compatibility with external auth.
+ */
 export async function validateAuthMethod(
   authMethod: string,
+  config?: Config,
 ): Promise<string | null> {
-  loadEnvironment(loadSettings().merged, process.cwd());
+  const settings = loadSettings();
+  loadEnvironment(settings.merged, process.cwd());
 
+  // If a Config object is provided, use the active provider for validation
+  if (config) {
+    const activeProvider = config.getActiveProvider?.();
+    if (activeProvider) {
+      return validateProviderAuth(
+        activeProvider,
+        config.getProviderConfig?.()?.apiKey,
+      );
+    }
+    // If no active provider, fall through to legacy validation
+  }
+
+  // Legacy path for external auth or when config is not available
   if (authMethod === AuthType.USE_NVIDIA_NIM) {
     const key = process.env['NVIDIA_API_KEY'] || (await loadApiKey());
     if (!key) {
       return (
-        'When using NVIDIA NIM, you must specify the NVIDIA_API_KEY environment variable.\n' +
+        'When using NVIDIA NIM, you must specify the NVIDIA_API_KEY environment variable.\\n' +
         'Update your environment and try again (no reload needed if using .env)!'
       );
     }
     return null;
   }
 
-  return 'Invalid auth method selected. M31A uses NVIDIA NIM only (NVIDIA_API_KEY).';
+  if (settings.merged.security.auth.useExternal) {
+    return null;
+  }
+
+  return 'Invalid auth method selected. M31A supports NVIDIA NIM, Groq, and OpenRouter. Configure the appropriate API key for your selected provider.';
 }

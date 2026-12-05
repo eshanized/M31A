@@ -17,6 +17,7 @@ import { validateAuthMethod } from '../../config/auth.js';
 export async function validateAuthMethodWithSettings(
   authType: AuthType,
   settings: LoadedSettings,
+  config?: Config,
 ): Promise<string | null> {
   const enforcedType = settings.merged.security.auth.enforcedType;
   if (enforcedType && enforcedType !== authType) {
@@ -25,10 +26,8 @@ export async function validateAuthMethodWithSettings(
   if (settings.merged.security.auth.useExternal) {
     return null;
   }
-  if (authType === AuthType.USE_NVIDIA_NIM) {
-    return null;
-  }
-  return validateAuthMethod(authType);
+  // Use provider-aware validation via config if available
+  return validateAuthMethod(authType, config);
 }
 
 export const useAuthCommand = (
@@ -103,20 +102,17 @@ export const useAuthCommand = (
       const authType =
         settings.merged.security.auth.selectedType || AuthType.USE_NVIDIA_NIM;
 
-      if (
-        authType === AuthType.USE_NVIDIA_NIM &&
-        !settings.merged.security.auth.useExternal
-      ) {
-        const key = await reloadApiKey();
-        if (!key) {
-          setAuthState(AuthState.AwaitingApiKeyInput);
-          return;
-        }
+      // Check active provider credentials
+      const hasKey = await reloadApiKey();
+      if (!hasKey && !settings.merged.security.auth.useExternal) {
+        setAuthState(AuthState.AwaitingApiKeyInput);
+        return;
       }
 
       const error = await validateAuthMethodWithSettings(
         authType,
         settings,
+        config,
       ).catch((e: unknown) => getErrorMessage(e));
 
       if (error) {

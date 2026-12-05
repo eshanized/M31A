@@ -1069,19 +1069,12 @@ const AppContainerImpl = ({
       settings.merged.security.auth.selectedType &&
       !settings.merged.security.auth.useExternal
     ) {
-      // We skip validation for NVIDIA NIM API key here because it might be stored
-      // in the keychain, which we can't check synchronously.
-      // The useAuth hook handles validation for this case.
-      if (
-        settings.merged.security.auth.selectedType === AuthType.USE_NVIDIA_NIM
-      ) {
-        return;
-      }
-
+      // Use provider-aware validation via the config object
+      // The validateAuthMethod will use the active provider from config
       const authMethod = settings.merged.security.auth.selectedType;
       void (async () => {
         try {
-          const error = await validateAuthMethod(authMethod);
+          const error = await validateAuthMethod(authMethod, config);
           if (
             error &&
             authMethod === settings.merged.security.auth.selectedType
@@ -1100,6 +1093,7 @@ const AppContainerImpl = ({
     settings.merged.security.auth.enforcedType,
     settings.merged.security.auth.useExternal,
     onAuthError,
+    config,
   ]);
 
   const { isModelDialogOpen, openModelDialog, closeModelDialog } =

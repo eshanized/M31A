@@ -25,6 +25,8 @@ describe('authCommand', () => {
 
   it('should have the correct name and description', () => {
     expect(authCommand.name).toBe('auth');
-    expect(authCommand.description).toBe('Configure NVIDIA NIM API key');
+    expect(authCommand.description).toBe(
+      'Configure API key for active provider',
+    );
   });
 });

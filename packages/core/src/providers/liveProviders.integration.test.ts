@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { Type } from '@m31a/genai';
+import { Type, FunctionCallingConfigMode } from '@m31a/genai';
 import {
   GROQ_DEFAULT_BASE_URL,
   GROQ_PROVIDER_ID,
@@ -113,12 +113,21 @@ describe('Live Provider Integration Tests (opt-in)', () => {
                 ],
               },
             ],
+            toolConfig: {
+              functionCallingConfig: { mode: FunctionCallingConfigMode.ANY },
+            },
           },
         },
         'live-groq',
         LlmRole.MAIN,
       );
-      expect(Boolean(resp.text || resp.functionCalls?.length)).toBe(true);
+
+      // Must have a function call, not just text
+      expect(resp.functionCalls).toBeDefined();
+      expect(resp.functionCalls!.length).toBeGreaterThan(0);
+      const functionCall = resp.functionCalls![0];
+      expect(functionCall.name).toBe('echo');
+      expect(functionCall.args).toEqual({ msg: 'hi' });
     }, 30_000);
   });
 

@@ -426,9 +426,28 @@ export async function buildAvailableModelsAsync(
 }> {
   const catalogue = config.getModelCatalogueService?.();
   if (catalogue) {
-    await catalogue
-      .getAllProviderModels({ cacheOnly: true })
-      .catch(() => undefined);
+    // First check if we have any cached snapshots
+    const providerIds = catalogue.listKnownProviderIds();
+    let hasCachedData = false;
+    for (const providerId of providerIds) {
+      const snap = catalogue.getSnapshotSync(providerId);
+      if (snap && snap.models.length > 0) {
+        hasCachedData = true;
+        break;
+      }
+    }
+
+    if (!hasCachedData) {
+      // No cached data - fetch fresh data from providers
+      await catalogue
+        .getAllProviderModels({ cacheOnly: false })
+        .catch(() => undefined);
+    } else {
+      // Have cached data - use it but also refresh in background (stale-while-revalidate)
+      catalogue
+        .getAllProviderModels({ cacheOnly: false })
+        .catch(() => undefined);
+    }
   }
   return buildAvailableModels(config, settings);
 }

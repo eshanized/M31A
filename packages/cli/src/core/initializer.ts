@@ -1,6 +1,9 @@
 import {
   AuthType,
   loadApiKey,
+  loadProviderApiKey,
+  getProviderMetadata,
+  NVIDIA_NIM_PROVIDER_ID,
   type Config,
   StartSessionEvent,
   logCliConfiguration,
@@ -18,6 +21,39 @@ export interface InitializationResult {
 }
 
 /**
+ * Checks if the active provider has valid credentials configured.
+ * Uses the same precedence as validateProviderAuth: env var, secure storage, provider config.
+ */
+async function hasValidProviderCredentials(config: Config): Promise<boolean> {
+  const activeProvider = config.getActiveProvider?.() ?? NVIDIA_NIM_PROVIDER_ID;
+  const meta = getProviderMetadata(activeProvider);
+  if (meta && !meta.requiresApiKey) {
+    return true;
+  }
+
+  const envVar = meta?.apiKeyEnvVar;
+  const envKey = envVar ? process.env[envVar]?.trim() : undefined;
+  if (envKey) {
+    return true;
+  }
+
+  const storedKey =
+    activeProvider === NVIDIA_NIM_PROVIDER_ID
+      ? await loadApiKey()
+      : await loadProviderApiKey(activeProvider);
+  if (storedKey?.trim()) {
+    return true;
+  }
+
+  const providerConfigKey = config.getProviderConfig?.()?.apiKey?.trim();
+  if (providerConfigKey) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
  * Orchestrates the application's startup initialization.
  * This runs BEFORE the React UI is rendered.
  * @param config The application config.
@@ -30,9 +66,7 @@ export async function initializeApp(
 ): Promise<InitializationResult> {
   const authHandle = startupProfiler.start('authenticate');
   const configuredAuthType = settings.merged.security.auth.selectedType;
-  const hasApiKey = Boolean(
-    process.env['NVIDIA_API_KEY'] || (await loadApiKey()),
-  );
+  const hasApiKey = await hasValidProviderCredentials(config);
   const authTypeToUse =
     configuredAuthType || (hasApiKey ? AuthType.USE_NVIDIA_NIM : undefined);
   const { authError } = await performInitialAuth(config, authTypeToUse);

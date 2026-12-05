@@ -793,8 +793,9 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
       }
     } else if (
       this.behavior.thinkingStyle === 'openai-effort' &&
-      this.behavior.modelCapabilities?.reasoning !== false
+      this.behavior.modelCapabilities?.reasoning === true
     ) {
+      // Only send reasoning_effort when reasoning is explicitly confirmed supported
       const effort = mapThinkingLevelToStandardEffort(
         cfg.thinkingConfig?.thinkingLevel,
       );
@@ -803,14 +804,15 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
       }
     } else if (
       this.behavior.thinkingStyle === 'openrouter-reasoning' &&
-      this.behavior.modelCapabilities?.reasoning !== false
+      this.behavior.modelCapabilities?.reasoning === true
     ) {
+      // Only send reasoning when explicitly supported AND the model supports the parameter
       const supportedParams =
         this.behavior.modelCapabilities?.supportedParameters;
       const supportsReasoningParam =
-        !supportedParams ||
-        supportedParams.includes('reasoning') ||
-        supportedParams.includes('include_reasoning');
+        Array.isArray(supportedParams) &&
+        (supportedParams.includes('reasoning') ||
+          supportedParams.includes('include_reasoning'));
       const effort = mapThinkingLevelToStandardEffort(
         cfg.thinkingConfig?.thinkingLevel,
       );

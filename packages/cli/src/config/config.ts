@@ -994,12 +994,22 @@ export async function loadCliConfig(
     ? providerSelection.providers?.[activeProviderId]?.model
     : undefined;
 
+  // Only reuse saved model if its provider matches the active provider.
+  // Legacy settings without model.provider default to NVIDIA NIM interpretation.
+  const savedModelMatchesProvider =
+    settings.model?.provider &&
+    settings.model.provider.toLowerCase() === activeProviderId;
+  const legacyModelWithoutProvider =
+    !settings.model?.provider && settings.model?.name && isDefaultNimProvider;
+
   const rawModel =
     argv.model ||
     providerEnvModel ||
     process.env['M31A_MODEL'] ||
     providerConfiguredModel ||
-    settings.model?.name;
+    (savedModelMatchesProvider || legacyModelWithoutProvider
+      ? settings.model?.name
+      : undefined);
 
   // Ensure specifiedModel is a string (e.g. if yargs parsed multiple --model as an array)
   const specifiedModel = Array.isArray(rawModel)
