@@ -26,8 +26,12 @@ import {
   ShellExecutionService,
   type ShellOutputEvent,
 } from '../services/shellExecutionService.js';
-import { resolveShellCredentialAccess } from '../services/shellCredentialAccess.js';
-import { mergeShellExecutionEnvironment } from '../services/shellEnvironmentService.js';
+import {
+  resolveShellCredentialAccess,
+} from '../services/shellCredentialAccess.js';
+import {
+  mergeShellExecutionEnvironment,
+} from '../services/shellEnvironmentService.js';
 import { formatBytes } from '../utils/formatters.js';
 import type { AnsiOutput } from '../utils/terminalSerializer.js';
 import {
