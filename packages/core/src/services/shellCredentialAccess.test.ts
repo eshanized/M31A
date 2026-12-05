@@ -19,6 +19,37 @@ function grants(
 }
 
 describe('resolveShellCredentialAccess', () => {
+  it('handles grants with no filesystem section', () => {
+    expect(
+      resolveShellCredentialAccess({
+        commandRoots: ['git'],
+        permissionSources: [{ network: true } as SandboxPermissions],
+        sandboxEnabled: true,
+        homeDirectory: HOME,
+      }),
+    ).toEqual({
+      allowGitCredentialHelpers: false,
+      allowSshCredentials: false,
+      allowSshAgent: false,
+    });
+  });
+
+  it('handles read-only filesystem grants without a write list', () => {
+    expect(
+      resolveShellCredentialAccess({
+        commandRoots: ['git'],
+        permissionSources: [
+          {
+            network: true,
+            fileSystem: { read: [GIT_CONFIG] },
+          } as SandboxPermissions,
+        ],
+        sandboxEnabled: true,
+        homeDirectory: HOME,
+      }).allowGitCredentialHelpers,
+    ).toBe(true);
+  });
+
   it('does not enable credential access for unrelated commands', () => {
     expect(
       resolveShellCredentialAccess({
