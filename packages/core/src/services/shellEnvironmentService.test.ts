@@ -433,31 +433,48 @@ describe('createShellEnvironmentResolver', () => {
     await expect(promise).resolves.toMatchObject({ PATH: '/app/bin' });
   });
 
-  it('memoizes concurrent and repeated lookups', async () => {
-    const child = createChild();
-    const spawn = vi.fn(
-      (_file: string, _args: string[], _options: SpawnOptions) => child,
-    );
+  it('reuses equivalent snapshots and refreshes after environment changes', async () => {
+    const children = [createChild(), createChild()];
+    const spawn = vi.fn(() => children.shift()!);
     const resolver = createResolver(spawn as unknown as LoginShellSpawn);
     const env: NodeJS.ProcessEnv = { SHELL: '/bin/bash', PATH: '/app/bin' };
 
     const firstPromise = resolver(env);
     const concurrentPromise = resolver(env);
     expect(spawn).toHaveBeenCalledTimes(1);
-    child.stdout?.emit('data', Buffer.from(`${MARKER}/login/bin:/app/bin\n`));
-    child.emit('close', 0, null);
+    const firstChild = spawn.mock.results[0]?.value as ReturnType<
+      typeof createChild
+    >;
+    firstChild.stdout?.emit(
+      'data',
+      Buffer.from(`${MARKER}/login/bin:/app/bin\n`),
+    );
+    firstChild.emit('close', 0, null);
 
     const first = await firstPromise;
     const concurrent = await concurrentPromise;
     expect(first).toEqual(concurrent);
     expect(first).not.toBe(concurrent);
-    await resolver(env);
+    const copiedBeforeUpdate = await resolver({ ...env });
+    expect(copiedBeforeUpdate).toEqual(first);
+    expect(spawn).toHaveBeenCalledTimes(1);
+
     env['GH_TOKEN'] = 'fresh-token';
-    const afterEnvironmentUpdate = await resolver(env);
+    const updatedPromise = resolver(env);
+    expect(spawn).toHaveBeenCalledTimes(2);
+    const updatedChild = spawn.mock.results[1]?.value as ReturnType<
+      typeof createChild
+    >;
+    updatedChild.stdout?.emit(
+      'data',
+      Buffer.from(`${MARKER}/login/bin:/app/bin\n`),
+    );
+    updatedChild.emit('close', 0, null);
+    const afterEnvironmentUpdate = await updatedPromise;
     expect(afterEnvironmentUpdate['GH_TOKEN']).toBe('fresh-token');
     const copiedEnvironment = await resolver({ ...env });
     expect(copiedEnvironment['GH_TOKEN']).toBe('fresh-token');
-    expect(spawn).toHaveBeenCalledTimes(1);
+    expect(spawn).toHaveBeenCalledTimes(2);
   });
 
   it('refreshes cache when PATH changes', async () => {
