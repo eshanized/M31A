@@ -4,7 +4,14 @@ import {
   createProviderRegistry,
   resolveProvider,
 } from './registry.js';
-import { DEFAULT_PROVIDER_ID, NVIDIA_NIM_PROVIDER_ID } from './types.js';
+import {
+  DEFAULT_PROVIDER_ID,
+  GROQ_DEFAULT_BASE_URL,
+  GROQ_PROVIDER_ID,
+  NVIDIA_NIM_PROVIDER_ID,
+  OPENROUTER_DEFAULT_BASE_URL,
+  OPENROUTER_PROVIDER_ID,
+} from './types.js';
 import {
   NVIDIA_NIM_DEFAULT_BASE_URL,
   NVIDIA_NIM_DEFAULT_MODEL,
@@ -141,5 +148,45 @@ describe('provider registry', () => {
         model: 'm',
       }),
     ).toThrow('Invalid provider baseUrl');
+  });
+
+  it('registers Groq and OpenRouter with isolated defaults and never falls back to NVIDIA NIM', () => {
+    const registry = createProviderRegistry({
+      env: {
+        GROQ_API_KEY: 'gsk-env',
+        OPENROUTER_API_KEY: 'sk-or-env',
+      },
+    });
+
+    expect(registry.listProviders()).toEqual([
+      GROQ_PROVIDER_ID,
+      NVIDIA_NIM_PROVIDER_ID,
+      OPENROUTER_PROVIDER_ID,
+    ]);
+
+    const groq = registry.resolve({ explicitProviderId: GROQ_PROVIDER_ID });
+    expect(groq.provider).toEqual({
+      id: GROQ_PROVIDER_ID,
+      baseUrl: GROQ_DEFAULT_BASE_URL,
+      apiKey: 'gsk-env',
+      model: '',
+    });
+    expect(groq.provider.baseUrl).not.toBe(NVIDIA_NIM_DEFAULT_BASE_URL);
+    expect(groq.provider.model).not.toBe(NVIDIA_NIM_DEFAULT_MODEL);
+
+    const openrouter = registry.resolve({
+      explicitProviderId: OPENROUTER_PROVIDER_ID,
+    });
+    expect(openrouter.provider).toEqual({
+      id: OPENROUTER_PROVIDER_ID,
+      baseUrl: OPENROUTER_DEFAULT_BASE_URL,
+      apiKey: 'sk-or-env',
+      model: '',
+    });
+
+    // Custom provider without baseUrl must fail rather than falling back to NIM endpoint
+    expect(() =>
+      registry.registerProvider({ id: 'missing-url-custom' }),
+    ).toThrow('requires a non-empty baseUrl');
   });
 });

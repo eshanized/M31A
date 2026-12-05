@@ -1,0 +1,409 @@
+import { describe, it, expect, vi } from 'vitest';
+import {
+  DEFAULT_M31A_MODEL,
+  GROQ_PROVIDER_ID,
+  M31A_MODEL_ALIAS_AUTO,
+  NVIDIA_NIM_PROVIDER_ID,
+  OPENROUTER_PROVIDER_ID,
+  type DiscoveredModel,
+  type ProviderCatalogueSnapshot,
+} from '@m31a/core';
+import { createMockSettings } from '../../test-utils/settings.js';
+import {
+  buildBrowserModelIndex,
+  filterBrowserRows,
+  formatCapabilityValue,
+  formatModelBadgeSuffix,
+  formatPricingLabel,
+  getProviderStatusBadge,
+  readFavorites,
+  readRecentModels,
+  recordRecentModelPreference,
+  toggleFavoritePreference,
+} from './modelBrowserState.js';
+
+function makeModel(
+  providerId: string,
+  id: string,
+  overrides: Partial<DiscoveredModel> = {},
+): DiscoveredModel {
+  return {
+    id,
+    providerId,
+    name: overrides.name ?? id,
+    capabilities: { ...overrides.capabilities },
+    status: 'active',
+    availability: 'live',
+    discoveredAt: 1700000000000,
+    ...overrides,
+  };
+}
+
+function makeSnapshot(
+  providerId: string,
+  displayName: string,
+  models: DiscoveredModel[],
+  overrides: Partial<ProviderCatalogueSnapshot> = {},
+): ProviderCatalogueSnapshot {
+  return {
+    providerId,
+    displayName,
+    models,
+    status: 'connected',
+    fromCache: false,
+    isStale: false,
+    fetchedAt: Date.now(),
+    ...overrides,
+  };
+}
+
+describe('modelBrowserState', () => {
+  describe('favorites and recent preferences', () => {
+    it('toggles, deduplicates, and persists favorites with provider qualification', () => {
+      const settings = createMockSettings({
+        model: {
+          favorites: [
+            { providerId: 'groq', modelId: 'llama-3.3-70b-versatile' },
+            { providerId: 'groq', modelId: 'llama-3.3-70b-versatile' },
+          ],
+        },
+      });
+      const setSpy = vi.spyOn(settings, 'setValue');
+
+      expect(readFavorites(settings)).toEqual([
+        { providerId: GROQ_PROVIDER_ID, modelId: 'llama-3.3-70b-versatile' },
+      ]);
+
+      // Adding OpenRouter model preserves Groq favorite
+      const afterAdd = toggleFavoritePreference(settings, {
+        providerId: OPENROUTER_PROVIDER_ID,
+        modelId: 'anthropic/claude-3.5-sonnet',
+      });
+      expect(afterAdd).toEqual([
+        { providerId: GROQ_PROVIDER_ID, modelId: 'llama-3.3-70b-versatile' },
+        {
+          providerId: OPENROUTER_PROVIDER_ID,
+          modelId: 'anthropic/claude-3.5-sonnet',
+        },
+      ]);
+      expect(setSpy).toHaveBeenCalledWith(
+        expect.anything(),
+        'model.favorites',
+        afterAdd,
+      );
+
+      // Toggling existing favorite removes it
+      const afterRemove = toggleFavoritePreference(settings, {
+        providerId: GROQ_PROVIDER_ID,
+        modelId: 'llama-3.3-70b-versatile',
+      });
+      expect(afterRemove).toEqual([
+        {
+          providerId: OPENROUTER_PROVIDER_ID,
+          modelId: 'anthropic/claude-3.5-sonnet',
+        },
+      ]);
+    });
+
+    it('records recent models newest-first, deduplicates, and honors recentLimit', () => {
+      const settings = createMockSettings({
+        model: {
+          recentLimit: 3,
+        },
+      });
+
+      recordRecentModelPreference(
+        settings,
+        { providerId: NVIDIA_NIM_PROVIDER_ID, modelId: DEFAULT_M31A_MODEL },
+        100,
+      );
+      recordRecentModelPreference(
+        settings,
+        { providerId: GROQ_PROVIDER_ID, modelId: 'llama-3.3-70b-versatile' },
+        200,
+      );
+      recordRecentModelPreference(
+        settings,
+        { providerId: OPENROUTER_PROVIDER_ID, modelId: 'openai/gpt-4o' },
+        300,
+      );
+      recordRecentModelPreference(
+        settings,
+        { providerId: GROQ_PROVIDER_ID, modelId: 'qwen-qwq-32b' },
+        400,
+      );
+      // Re-selecting existing recent item moves it to the top without duplicating
+      recordRecentModelPreference(
+        settings,
+        { providerId: GROQ_PROVIDER_ID, modelId: 'llama-3.3-70b-versatile' },
+        500,
+      );
+
+      const recent = readRecentModels(settings);
+      expect(recent).toHaveLength(3);
+      expect(recent.map((r) => `${r.providerId}:${r.modelId}`)).toEqual([
+        `${GROQ_PROVIDER_ID}:llama-3.3-70b-versatile`,
+        `${GROQ_PROVIDER_ID}:qwen-qwq-32b`,
+        `${OPENROUTER_PROVIDER_ID}:openai/gpt-4o`,
+      ]);
+    });
+  });
+
+  describe('formatting helpers', () => {
+    it('formats pricing strictly from pricing metadata and capability flags defensively', () => {
+      const freeModel = makeModel(
+        OPENROUTER_PROVIDER_ID,
+        'meta-llama/llama-3.3-70b-instruct:free',
+        {
+          pricing: {
+            inputPerMillion: 0,
+            outputPerMillion: 0,
+            currency: 'USD',
+            isFree: true,
+          },
+          capabilities: { toolCalling: true, reasoning: false },
+        },
+      );
+      const misleadingFreeIdModel = makeModel(
+        OPENROUTER_PROVIDER_ID,
+        'vendor/model:free',
+        {
+          pricing: {
+            inputPerMillion: 1.5,
+            outputPerMillion: 2.25,
+            currency: 'USD',
+            isFree: false,
+          },
+        },
+      );
+      const unknownModel = makeModel(GROQ_PROVIDER_ID, 'llama-3.3-70b');
+
+      expect(formatPricingLabel(freeModel)).toBe(
+        'Free ($0 / $0 per 1M tokens)',
+      );
+      expect(formatModelBadgeSuffix(freeModel)).toContain('Free');
+      expect(formatPricingLabel(misleadingFreeIdModel)).toBe(
+        '$1.50 in / $2.25 out per 1M',
+      );
+      expect(formatModelBadgeSuffix(misleadingFreeIdModel)).not.toContain(
+        'Free',
+      );
+      expect(formatPricingLabel(unknownModel)).toBe('Pricing: unknown');
+      expect(formatCapabilityValue(true)).toBe('yes');
+      expect(formatCapabilityValue(false)).toBe('no');
+      expect(formatCapabilityValue(undefined)).toBe('unknown');
+    });
+
+    it('renders provider status badges accurately', () => {
+      expect(
+        getProviderStatusBadge(
+          makeSnapshot(GROQ_PROVIDER_ID, 'Groq', [], { status: 'connected' }),
+        ).label,
+      ).toBe('Connected');
+      expect(
+        getProviderStatusBadge(
+          makeSnapshot(GROQ_PROVIDER_ID, 'Groq', [], {
+            status: 'not_configured',
+          }),
+        ).label,
+      ).toBe('Not configured');
+      expect(
+        getProviderStatusBadge(
+          makeSnapshot(GROQ_PROVIDER_ID, 'Groq', [], { status: 'auth_failed' }),
+        ).label,
+      ).toBe('Auth failed');
+      expect(
+        getProviderStatusBadge(
+          makeSnapshot(GROQ_PROVIDER_ID, 'Groq', [], {
+            status: 'stale',
+            isStale: true,
+          }),
+        ).label,
+      ).toBe('Stale (cached)');
+    });
+  });
+
+  describe('buildBrowserModelIndex & filterBrowserRows', () => {
+    const snapshots: ProviderCatalogueSnapshot[] = [
+      makeSnapshot(NVIDIA_NIM_PROVIDER_ID, 'NVIDIA NIM', [
+        makeModel(NVIDIA_NIM_PROVIDER_ID, DEFAULT_M31A_MODEL, {
+          name: 'Nemotron 3 Ultra',
+          contextLength: 262144,
+        }),
+        makeModel(NVIDIA_NIM_PROVIDER_ID, 'nvidia/deprecated-model', {
+          name: 'Old NIM',
+          status: 'deprecated',
+        }),
+      ]),
+      makeSnapshot(GROQ_PROVIDER_ID, 'Groq', [
+        makeModel(GROQ_PROVIDER_ID, 'llama-3.3-70b-versatile', {
+          name: 'Llama 3.3 70B Versatile',
+          contextLength: 131072,
+          capabilities: { toolCalling: true, reasoning: false },
+        }),
+        makeModel(GROQ_PROVIDER_ID, 'llama-deprecated-active', {
+          name: 'Deprecated Active Model',
+          status: 'deprecated',
+        }),
+      ]),
+      makeSnapshot(OPENROUTER_PROVIDER_ID, 'OpenRouter', [
+        makeModel(OPENROUTER_PROVIDER_ID, 'anthropic/claude-3.5-sonnet', {
+          name: 'Claude 3.5 Sonnet',
+          contextLength: 200000,
+          capabilities: { toolCalling: true, vision: true },
+          pricing: {
+            inputPerMillion: 3,
+            outputPerMillion: 15,
+            currency: 'USD',
+            isFree: false,
+          },
+        }),
+        makeModel(OPENROUTER_PROVIDER_ID, 'qwen/qwen-free:free', {
+          name: 'Qwen Free',
+          pricing: {
+            inputPerMillion: 0,
+            outputPerMillion: 0,
+            currency: 'USD',
+            isFree: true,
+          },
+        }),
+      ]),
+    ];
+
+    it('groups recent, favorites, all three providers, filters deprecated except active, and preserves unavailable active selections', () => {
+      const index = buildBrowserModelIndex({
+        snapshots,
+        favorites: [
+          {
+            providerId: OPENROUTER_PROVIDER_ID,
+            modelId: 'anthropic/claude-3.5-sonnet',
+          },
+        ],
+        recent: [
+          {
+            providerId: GROQ_PROVIDER_ID,
+            modelId: 'llama-3.3-70b-versatile',
+          },
+        ],
+        activeSelection: {
+          providerId: OPENROUTER_PROVIDER_ID,
+          modelId: 'custom/private-model',
+        },
+      });
+
+      const headerTitles = index.rows
+        .filter((r) => r.kind === 'header')
+        .map((r) => r.title);
+      expect(headerTitles).toEqual([
+        'RECENTLY USED',
+        'FAVORITES',
+        'NVIDIA NIM',
+        'GROQ',
+        'OPENROUTER',
+        'MODEL OPTIONS',
+      ]);
+
+      // Deprecated inactive NIM model is filtered out
+      expect(
+        index.rows.some(
+          (r) => r.kind === 'model' && r.model.id === 'nvidia/deprecated-model',
+        ),
+      ).toBe(false);
+
+      // Unavailable active OpenRouter model is preserved and marked unavailable + active
+      const unavailableRow = index.rows.find(
+        (r) =>
+          r.kind === 'model' &&
+          r.model.id === 'custom/private-model' &&
+          r.section === 'provider',
+      );
+      expect(unavailableRow?.kind).toBe('model');
+      if (unavailableRow?.kind === 'model') {
+        expect(unavailableRow.isActive).toBe(true);
+        expect(unavailableRow.isUnavailable).toBe(true);
+      }
+    });
+
+    it('performs Fzf fuzzy search across model names, IDs, providers, and pricing without network calls', () => {
+      const index = buildBrowserModelIndex({
+        snapshots,
+        favorites: [],
+        recent: [],
+        activeSelection: {
+          providerId: NVIDIA_NIM_PROVIDER_ID,
+          modelId: M31A_MODEL_ALIAS_AUTO,
+        },
+      });
+
+      // Empty query preserves grouped headers
+      const emptyResult = filterBrowserRows(index, '   ');
+      expect(emptyResult).toHaveLength(index.rows.length);
+
+      // Search by provider name
+      const groqResults = filterBrowserRows(index, 'groq');
+      expect(
+        groqResults.some(
+          (r) =>
+            r.kind === 'model' &&
+            r.selection.providerId === GROQ_PROVIDER_ID &&
+            r.model.id === 'llama-3.3-70b-versatile',
+        ),
+      ).toBe(true);
+
+      // Search by fuzzy model fragment
+      const claudeResults = filterBrowserRows(index, 'cldsnt');
+      expect(
+        claudeResults.some(
+          (r) =>
+            r.kind === 'model' && r.model.id === 'anthropic/claude-3.5-sonnet',
+        ),
+      ).toBe(true);
+
+      // Search for free models
+      const freeResults = filterBrowserRows(index, 'free');
+      expect(
+        freeResults.some(
+          (r) => r.kind === 'model' && r.model.id === 'qwen/qwen-free:free',
+        ),
+      ).toBe(true);
+    });
+
+    it('handles large multi-provider catalogues (300+ models) deterministically', () => {
+      const manyOpenRouterModels = Array.from({ length: 320 }, (_, i) =>
+        makeModel(OPENROUTER_PROVIDER_ID, `vendor/model-${i}`, {
+          name: `Vendor Model ${i}`,
+          contextLength: 128000,
+        }),
+      );
+      const index = buildBrowserModelIndex({
+        snapshots: [
+          makeSnapshot(
+            OPENROUTER_PROVIDER_ID,
+            'OpenRouter',
+            manyOpenRouterModels,
+          ),
+        ],
+        favorites: [],
+        recent: [],
+        activeSelection: {
+          providerId: NVIDIA_NIM_PROVIDER_ID,
+          modelId: M31A_MODEL_ALIAS_AUTO,
+        },
+      });
+
+      const openRouterModelRows = index.rows.filter(
+        (r) =>
+          r.kind === 'model' &&
+          r.selection.providerId === OPENROUTER_PROVIDER_ID,
+      );
+      expect(openRouterModelRows).toHaveLength(320);
+
+      const filtered = filterBrowserRows(index, 'model-299');
+      expect(
+        filtered.some(
+          (r) => r.kind === 'model' && r.model.id === 'vendor/model-299',
+        ),
+      ).toBe(true);
+    });
+  });
+});

@@ -1,0 +1,267 @@
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from 'vitest';
+import stripAnsi from 'strip-ansi';
+import {
+  GROQ_PROVIDER_ID,
+  NVIDIA_NIM_PROVIDER_ID,
+  OPENROUTER_PROVIDER_ID,
+  type Config,
+  type ProviderCatalogueSnapshot,
+} from '@m31a/core';
+import { loadSettings, type LoadedSettings } from '../../config/settings.js';
+import { loadCliConfig } from '../../config/config.js';
+import { handleProviders } from './providers.js';
+import { handleRefresh } from './refresh.js';
+import { handleList } from './list.js';
+import { buildAvailableModels } from '../../acp/acpUtils.js';
+
+vi.mock('../../config/settings.js');
+vi.mock('../../config/config.js');
+vi.mock('../../acp/acpUtils.js');
+vi.mock('../../m31a.js', () => ({
+  initializeOutputListenersAndFlush: vi.fn(),
+}));
+
+describe('models providers / refresh / provider-filtered list commands', () => {
+  const mockLoadSettings = vi.mocked(loadSettings);
+  const mockLoadCliConfig = vi.mocked(loadCliConfig);
+  const mockBuildAvailableModels = vi.mocked(buildAvailableModels);
+  let stdoutSpy: MockInstance<typeof process.stdout.write>;
+  let capturedStdout = '';
+
+  const nimSnapshot: ProviderCatalogueSnapshot = {
+    providerId: NVIDIA_NIM_PROVIDER_ID,
+    displayName: 'NVIDIA NIM',
+    status: 'connected',
+    fromCache: false,
+    isStale: false,
+    fetchedAt: 1700000000000,
+    models: [
+      {
+        id: 'nvidia/nemotron-3-ultra-550b-a55b',
+        providerId: NVIDIA_NIM_PROVIDER_ID,
+        name: 'Nemotron 3 Ultra',
+        contextLength: 262144,
+        capabilities: { toolCalling: true, reasoning: true },
+        status: 'active',
+        availability: 'live',
+        discoveredAt: 1700000000000,
+      },
+    ],
+  };
+
+  const groqSnapshot: ProviderCatalogueSnapshot = {
+    providerId: GROQ_PROVIDER_ID,
+    displayName: 'Groq',
+    status: 'auth_failed',
+    fromCache: false,
+    isStale: false,
+    error: {
+      code: 'invalid_credentials',
+      message: 'Groq authentication failed (401)',
+      status: 401,
+    },
+    models: [],
+  };
+
+  const openRouterSnapshot: ProviderCatalogueSnapshot = {
+    providerId: OPENROUTER_PROVIDER_ID,
+    displayName: 'OpenRouter',
+    status: 'connected',
+    fromCache: false,
+    isStale: false,
+    fetchedAt: 1700000000000,
+    models: [
+      {
+        id: 'meta-llama/llama-3.3-70b-instruct:free',
+        providerId: OPENROUTER_PROVIDER_ID,
+        name: 'Llama 3.3 70B Free',
+        contextLength: 131072,
+        pricing: {
+          inputPerMillion: 0,
+          outputPerMillion: 0,
+          currency: 'USD',
+          isFree: true,
+        },
+        capabilities: { toolCalling: true, reasoning: false },
+        status: 'active',
+        availability: 'live',
+        discoveredAt: 1700000000000,
+      },
+    ],
+  };
+
+  const mockRefreshProvider = vi.fn();
+  const mockRefreshAll = vi.fn();
+  const mockGetProviderModels = vi.fn();
+  const mockGetAllProviderModels = vi.fn();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    capturedStdout = '';
+    vi.stubEnv('NVIDIA_API_KEY', 'nvapi-test');
+    vi.stubEnv('GROQ_API_KEY', '');
+    vi.stubEnv('OPENROUTER_API_KEY', 'sk-or-test');
+
+    stdoutSpy = vi
+      .spyOn(process.stdout, 'write')
+      .mockImplementation((chunk) => {
+        capturedStdout += typeof chunk === 'string' ? chunk : chunk.toString();
+        return true;
+      });
+
+    mockLoadSettings.mockReturnValue({
+      merged: { security: { auth: { selectedType: 'nvidia-nim' } } },
+    } as unknown as LoadedSettings);
+
+    mockRefreshProvider.mockResolvedValue(openRouterSnapshot);
+    mockRefreshAll.mockResolvedValue([
+      nimSnapshot,
+      groqSnapshot,
+      openRouterSnapshot,
+    ]);
+    mockGetProviderModels.mockResolvedValue(openRouterSnapshot);
+    mockGetAllProviderModels.mockResolvedValue([
+      nimSnapshot,
+      groqSnapshot,
+      openRouterSnapshot,
+    ]);
+
+    mockLoadCliConfig.mockResolvedValue({
+      getActiveProvider: () => NVIDIA_NIM_PROVIDER_ID,
+      getProvider: () => NVIDIA_NIM_PROVIDER_ID,
+      getProviders: () => ({}),
+      env: {},
+      storage: { initialize: vi.fn().mockResolvedValue(undefined) },
+      getModelCatalogueService: () => ({
+        refreshProvider: mockRefreshProvider,
+        refreshAll: mockRefreshAll,
+        getProviderModels: mockGetProviderModels,
+        getAllProviderModels: mockGetAllProviderModels,
+      }),
+    } as unknown as Config);
+
+    mockBuildAvailableModels.mockReturnValue({
+      availableModels: [],
+      currentModelId: 'auto',
+    });
+  });
+
+  afterEach(() => {
+    stdoutSpy.mockRestore();
+    vi.unstubAllEnvs();
+  });
+
+  it('lists all three built-in providers and custom providers in JSON and text formats', async () => {
+    await handleProviders({ outputFormat: 'json' });
+    const parsed = JSON.parse(capturedStdout) as {
+      providers: Array<{ id: string; active: boolean; configured: boolean }>;
+    };
+    expect(parsed.providers.map((p) => p.id)).toEqual([
+      NVIDIA_NIM_PROVIDER_ID,
+      GROQ_PROVIDER_ID,
+      OPENROUTER_PROVIDER_ID,
+    ]);
+    expect(parsed.providers[0]).toMatchObject({
+      id: NVIDIA_NIM_PROVIDER_ID,
+      active: true,
+      configured: true,
+    });
+    expect(parsed.providers[1]).toMatchObject({
+      id: GROQ_PROVIDER_ID,
+      active: false,
+      configured: false,
+    });
+    expect(parsed.providers[2]).toMatchObject({
+      id: OPENROUTER_PROVIDER_ID,
+      active: false,
+      configured: true,
+    });
+
+    capturedStdout = '';
+    await handleProviders({ outputFormat: 'text' });
+    const text = stripAnsi(capturedStdout);
+    expect(text).toContain('NVIDIA NIM');
+    expect(text).toContain('Groq');
+    expect(text).toContain('OpenRouter');
+  });
+
+  it('refreshes single provider or --all providers with isolated per-provider error reporting', async () => {
+    await handleRefresh({
+      provider: OPENROUTER_PROVIDER_ID,
+      outputFormat: 'json',
+    });
+    expect(mockRefreshProvider).toHaveBeenCalledWith(OPENROUTER_PROVIDER_ID);
+    const singleJson = JSON.parse(capturedStdout) as {
+      providers: Array<{
+        providerId: string;
+        status: string;
+        modelCount: number;
+      }>;
+    };
+    expect(singleJson.providers).toEqual([
+      expect.objectContaining({
+        providerId: OPENROUTER_PROVIDER_ID,
+        status: 'connected',
+        modelCount: 1,
+      }),
+    ]);
+
+    capturedStdout = '';
+    await handleRefresh({ all: true, outputFormat: 'json' });
+    expect(mockRefreshAll).toHaveBeenCalledTimes(1);
+    const allJson = JSON.parse(capturedStdout) as {
+      providers: Array<{
+        providerId: string;
+        status: string;
+        modelCount: number;
+      }>;
+    };
+    expect(allJson.providers).toHaveLength(3);
+    expect(allJson.providers[1]).toMatchObject({
+      providerId: GROQ_PROVIDER_ID,
+      status: 'auth_failed',
+      modelCount: 0,
+    });
+    expect(allJson.providers[2]).toMatchObject({
+      providerId: OPENROUTER_PROVIDER_ID,
+      status: 'connected',
+      modelCount: 1,
+    });
+  });
+
+  it('lists models filtered by --provider or across --all providers in structured JSON', async () => {
+    await handleList({
+      provider: OPENROUTER_PROVIDER_ID,
+      outputFormat: 'json',
+      refresh: true,
+    });
+    expect(mockGetProviderModels).toHaveBeenCalledWith(OPENROUTER_PROVIDER_ID, {
+      forceRefresh: true,
+    });
+    const singleList = JSON.parse(capturedStdout) as {
+      providers: ProviderCatalogueSnapshot[];
+    };
+    expect(singleList.providers).toHaveLength(1);
+    const firstProvider = singleList.providers[0];
+    expect(firstProvider?.models[0]?.pricing?.isFree).toBe(true);
+
+    capturedStdout = '';
+    await handleList({
+      all: true,
+      outputFormat: 'text',
+    });
+    const multiText = stripAnsi(capturedStdout);
+    expect(multiText).toContain('NVIDIA NIM (nvidia-nim)');
+    expect(multiText).toContain('Groq (groq)');
+    expect(multiText).toContain('OpenRouter (openrouter)');
+    expect(multiText).toContain('meta-llama/llama-3.3-70b-instruct:free');
+  });
+});

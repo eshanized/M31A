@@ -3,9 +3,20 @@ import {
   loadApiKey,
   saveApiKey,
   clearApiKey,
+  loadProviderApiKey,
+  saveProviderApiKey,
+  clearProviderApiKey,
+  resolveProviderApiKey,
+  redactSecret,
+  getProviderCredentialEntryName,
   getApiKeyStorageType,
   resetApiKeyCacheForTesting,
 } from './apiKeyCredentialStorage.js';
+import {
+  GROQ_PROVIDER_ID,
+  NVIDIA_NIM_PROVIDER_ID,
+  OPENROUTER_PROVIDER_ID,
+} from '../providers/types.js';
 
 const getCredentialsMock = vi.hoisted(() => vi.fn());
 const setCredentialsMock = vi.hoisted(() => vi.fn());
@@ -141,5 +152,71 @@ describe('ApiKeyCredentialStorage', () => {
     deleteCredentialsMock.mockRejectedValueOnce(new Error('Failed to delete'));
     await expect(clearApiKey()).resolves.not.toThrow();
     expect(deleteCredentialsMock).toHaveBeenCalledWith('default-api-key');
+  });
+
+  it('stores and resolves provider-scoped credentials with env precedence and redaction', async () => {
+    expect(getProviderCredentialEntryName(NVIDIA_NIM_PROVIDER_ID)).toBe(
+      'default-api-key',
+    );
+    expect(getProviderCredentialEntryName(GROQ_PROVIDER_ID)).toBe(
+      'provider-api-key:groq',
+    );
+    expect(getProviderCredentialEntryName(OPENROUTER_PROVIDER_ID)).toBe(
+      'provider-api-key:openrouter',
+    );
+
+    await saveProviderApiKey(GROQ_PROVIDER_ID, 'gsk-stored-key');
+    expect(setCredentialsMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        serverName: 'provider-api-key:groq',
+        token: expect.objectContaining({
+          accessToken: 'gsk-stored-key',
+        }),
+      }),
+    );
+
+    getCredentialsMock.mockResolvedValueOnce({
+      serverName: 'provider-api-key:groq',
+      token: { accessToken: 'gsk-stored-key', tokenType: 'ApiKey' },
+      updatedAt: Date.now(),
+    });
+    expect(await loadProviderApiKey(GROQ_PROVIDER_ID)).toBe('gsk-stored-key');
+
+    // Env variable takes precedence over stored credential
+    getCredentialsMock.mockResolvedValueOnce({
+      serverName: 'provider-api-key:openrouter',
+      token: { accessToken: 'sk-or-stored', tokenType: 'ApiKey' },
+      updatedAt: Date.now(),
+    });
+    const envWins = await resolveProviderApiKey(OPENROUTER_PROVIDER_ID, {
+      env: { OPENROUTER_API_KEY: 'sk-or-env' },
+    });
+    expect(envWins).toEqual({
+      apiKey: 'sk-or-env',
+      source: 'env',
+      envVar: 'OPENROUTER_API_KEY',
+    });
+
+    // Storage fallback when env is absent
+    const storageFallback = await resolveProviderApiKey(
+      OPENROUTER_PROVIDER_ID,
+      { env: {} },
+    );
+    expect(storageFallback).toEqual({
+      apiKey: 'sk-or-stored',
+      source: 'storage',
+      envVar: 'OPENROUTER_API_KEY',
+    });
+
+    await clearProviderApiKey(GROQ_PROVIDER_ID);
+    expect(deleteCredentialsMock).toHaveBeenCalledWith('provider-api-key:groq');
+
+    // Redaction strips Bearer tokens and exact secrets
+    expect(
+      redactSecret(
+        'HTTP 401 Authorization: Bearer gsk-secret-123 failed for gsk-secret-123',
+        'gsk-secret-123',
+      ),
+    ).toBe('HTTP 401 Authorization: Bearer [REDACTED] failed for [REDACTED]');
   });
 });

@@ -226,6 +226,48 @@ describe('modelCommand', () => {
       expect(mockSetModel).toHaveBeenCalledWith('my-custom-alias', true);
     });
 
+    it('should support --provider and --persist via config.selectModel', async () => {
+      const setCommand = modelCommand.subCommands?.find(
+        (c) => c.name === 'set',
+      );
+      const mockSelectModel = vi.fn().mockResolvedValue(undefined);
+      mockContext.services.agentContext = {
+        selectModel: mockSelectModel,
+        setModel: vi.fn(),
+        getActiveProvider: vi.fn().mockReturnValue('nvidia-nim'),
+        getUserId: vi.fn().mockReturnValue('test-user'),
+        getUsageStatisticsEnabled: vi.fn().mockReturnValue(true),
+        getSessionId: vi.fn().mockReturnValue('test-session'),
+        getContentGeneratorConfig: vi
+          .fn()
+          .mockReturnValue({ authType: 'nvidia-nim' }),
+        isInteractive: vi.fn().mockReturnValue(true),
+        getExperiments: vi.fn().mockReturnValue({ experimentIds: [] }),
+        getPolicyEngine: vi.fn().mockReturnValue({
+          getApprovalMode: vi.fn().mockReturnValue('auto'),
+        }),
+        get config() {
+          return this;
+        },
+      } as unknown as Config;
+
+      await setCommand?.action?.(
+        mockContext,
+        'llama-3.3-70b-versatile --provider groq --persist',
+      );
+
+      expect(mockSelectModel).toHaveBeenCalledWith(
+        { providerId: 'groq', modelId: 'llama-3.3-70b-versatile' },
+        expect.objectContaining({ isTemporary: false }),
+      );
+      expect(mockContext.ui.addItem).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: MessageType.INFO,
+          text: expect.stringContaining('groq'),
+        }),
+      );
+    });
+
     it('should provide completion suggestions matching partial model names', async () => {
       const setCommand = modelCommand.subCommands?.find(
         (c) => c.name === 'set',

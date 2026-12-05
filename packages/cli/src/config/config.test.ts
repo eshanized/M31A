@@ -4100,4 +4100,69 @@ describe('loadCliConfig settings persistence callbacks', () => {
       131072,
     );
   });
+
+  it('uses GROQ_MODEL and OPENROUTER_MODEL when selected and ignores NVIDIA_NIM_MODEL', async () => {
+    vi.stubEnv('NVIDIA_NIM_MODEL', 'nvidia/should-not-leak');
+    vi.stubEnv('GROQ_API_KEY', 'gsk-test-key');
+    vi.stubEnv('GROQ_MODEL', 'llama-3.3-70b-versatile');
+    vi.stubEnv('OPENROUTER_API_KEY', 'sk-or-test-key');
+    vi.stubEnv('OPENROUTER_MODEL', 'anthropic/claude-3.5-sonnet');
+
+    process.argv = ['node', 'script.js', '--provider', 'groq'];
+    const groqArgv = await parseArguments(createTestMergedSettings());
+    const groqSettings = createMockSettings();
+    const groqConfig = await loadCliConfig(
+      groqSettings.merged,
+      'groq-session',
+      groqArgv,
+      { loadedSettings: groqSettings },
+    );
+    expect(groqConfig.getActiveProvider()).toBe('groq');
+    expect(groqConfig.getModel()).toBe('llama-3.3-70b-versatile');
+
+    process.argv = ['node', 'script.js', '--provider', 'openrouter'];
+    const orArgv = await parseArguments(createTestMergedSettings());
+    const orSettings = createMockSettings();
+    const orConfig = await loadCliConfig(
+      orSettings.merged,
+      'openrouter-session',
+      orArgv,
+      { loadedSettings: orSettings },
+    );
+    expect(orConfig.getActiveProvider()).toBe('openrouter');
+    expect(orConfig.getModel()).toBe('anthropic/claude-3.5-sonnet');
+  });
+
+  it('persists provider and model atomically on selectModel without mutating settings on failed switch', async () => {
+    vi.stubEnv('GROQ_API_KEY', '');
+    process.argv = ['node', 'script.js'];
+    const argv = await parseArguments(createTestMergedSettings());
+    const loadedSettings = createMockSettings();
+    const setValueSpy = vi.spyOn(loadedSettings, 'setValue');
+
+    const config = await loadCliConfig(
+      loadedSettings.merged,
+      'atomic-switch-session',
+      argv,
+      { loadedSettings },
+    );
+
+    // Missing GROQ_API_KEY must fail selectModel cleanly with zero settings mutations
+    await expect(
+      config.selectModel(
+        { providerId: 'groq', modelId: 'llama-3.3-70b-versatile' },
+        { isTemporary: false },
+      ),
+    ).rejects.toThrow(/Missing API key for Groq/i);
+    expect(setValueSpy).not.toHaveBeenCalled();
+
+    // Valid switch with persistence writes atomic model selection
+    vi.stubEnv('OPENROUTER_API_KEY', 'sk-or-test-key');
+    await config.selectModel(
+      { providerId: 'openrouter', modelId: 'openai/gpt-4o' },
+      { isTemporary: false },
+    );
+    expect(loadedSettings.merged.model?.provider).toBe('openrouter');
+    expect(loadedSettings.merged.model?.name).toBe('openai/gpt-4o');
+  });
 });

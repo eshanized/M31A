@@ -1,19 +1,22 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act } from 'react';
+import {
+  DEFAULT_M31A_MODEL,
+  GROQ_PROVIDER_ID,
+  M31A_MODEL_ALIAS_AUTO,
+  NVIDIA_NIM_PROVIDER_ID,
+  OPENROUTER_PROVIDER_ID,
+  AuthType,
+  type Config,
+  type ModelSelection,
+  type ModelSlashCommandEvent,
+  type ProviderCatalogueSnapshot,
+} from '@m31a/core';
 import { ModelDialog } from './ModelDialog.js';
 import { renderWithProviders } from '../../test-utils/render.js';
 import { waitFor } from '../../test-utils/async.js';
 import { createMockSettings } from '../../test-utils/settings.js';
-import {
-  DEFAULT_M31A_MODEL,
-  M31A_MODEL_ALIAS_AUTO,
-  AuthType,
-  ModelConfigService,
-  DEFAULT_MODEL_CONFIGS,
-} from '@m31a/core';
-import type { Config, ModelSlashCommandEvent } from '@m31a/core';
 
-// Mock dependencies
 const mockGetDisplayString = vi.fn();
 const mockLogModelSlashCommand = vi.fn();
 const mockModelSlashCommandEvent = vi.fn();
@@ -35,162 +38,207 @@ vi.mock('@m31a/core', async (importOriginal) => {
   };
 });
 
+function createSampleSnapshots(): ProviderCatalogueSnapshot[] {
+  const now = Date.now();
+  return [
+    {
+      providerId: NVIDIA_NIM_PROVIDER_ID,
+      displayName: 'NVIDIA NIM',
+      status: 'connected',
+      fromCache: true,
+      isStale: false,
+      fetchedAt: now,
+      models: [
+        {
+          id: DEFAULT_M31A_MODEL,
+          providerId: NVIDIA_NIM_PROVIDER_ID,
+          name: 'Nemotron 3 Ultra',
+          contextLength: 262144,
+          capabilities: { reasoning: true, toolCalling: true },
+          status: 'active',
+          availability: 'live',
+          discoveredAt: now,
+        },
+      ],
+    },
+    {
+      providerId: GROQ_PROVIDER_ID,
+      displayName: 'Groq',
+      status: 'connected',
+      fromCache: true,
+      isStale: false,
+      fetchedAt: now,
+      models: [
+        {
+          id: 'llama-3.3-70b-versatile',
+          providerId: GROQ_PROVIDER_ID,
+          name: 'Llama 3.3 70B Versatile',
+          contextLength: 131072,
+          capabilities: { reasoning: false, toolCalling: true },
+          status: 'active',
+          availability: 'live',
+          discoveredAt: now,
+        },
+      ],
+    },
+    {
+      providerId: OPENROUTER_PROVIDER_ID,
+      displayName: 'OpenRouter',
+      status: 'not_configured',
+      fromCache: false,
+      isStale: false,
+      error: {
+        code: 'missing_api_key',
+        message: 'OpenRouter API key not configured',
+      },
+      models: [
+        {
+          id: 'meta-llama/llama-3.3-70b-instruct:free',
+          providerId: OPENROUTER_PROVIDER_ID,
+          name: 'Llama 3.3 Free',
+          contextLength: 131072,
+          pricing: {
+            inputPerMillion: 0,
+            outputPerMillion: 0,
+            currency: 'USD',
+            isFree: true,
+          },
+          capabilities: { reasoning: false, toolCalling: true },
+          status: 'active',
+          availability: 'live',
+          discoveredAt: now,
+        },
+      ],
+    },
+  ];
+}
+
 describe('<ModelDialog />', () => {
+  const mockSelectModel = vi.fn();
   const mockSetModel = vi.fn();
   const mockGetModel = vi.fn();
   const mockOnClose = vi.fn();
-
-  interface MockConfig extends Partial<Config> {
-    setModel: (model: string, isTemporary?: boolean) => void;
-    getModel: () => string;
-  }
-
-  const mockConfig: MockConfig = {
-    setModel: mockSetModel,
-    getModel: mockGetModel,
-    getSessionId: () => 'test-session-id',
-  };
+  const mockGetAllProviderModels = vi.fn();
 
   beforeEach(() => {
     vi.resetAllMocks();
     mockGetModel.mockReturnValue(M31A_MODEL_ALIAS_AUTO);
-
-    // Default implementation for getDisplayString
-    mockGetDisplayString.mockImplementation((val: string) => {
-      if (val === 'auto') return 'Auto';
-      return val;
-    });
+    mockSelectModel.mockResolvedValue(undefined);
+    mockGetAllProviderModels.mockResolvedValue(createSampleSnapshots());
+    mockGetDisplayString.mockImplementation((val: string) =>
+      val === 'auto' ? 'Auto' : val,
+    );
   });
 
-  const renderComponent = async (
-    configValue = mockConfig as Config,
-    authType = AuthType.USE_NVIDIA_NIM,
-  ) => {
+  function createMockConfig(overrides: Partial<Config> = {}): Config {
+    return {
+      selectModel: mockSelectModel,
+      setModel: mockSetModel,
+      getModel: mockGetModel,
+      getActiveProvider: () => NVIDIA_NIM_PROVIDER_ID,
+      getProvider: () => NVIDIA_NIM_PROVIDER_ID,
+      getProviders: () => ({}),
+      getThinkingEffort: () => 'default',
+      setThinkingEffort: vi.fn(),
+      getContextWindowOverride: () => undefined,
+      setContextWindowOverride: vi.fn(),
+      getSessionId: () => 'test-session-id',
+      getModelCatalogueService: () =>
+        ({
+          getAllProviderModels: mockGetAllProviderModels,
+        }) as unknown as ReturnType<Config['getModelCatalogueService']>,
+      ...overrides,
+    } as unknown as Config;
+  }
+
+  async function renderDialog(
+    configOverride: Partial<Config> = {},
+    settingsModelOverride: Record<string, unknown> = {},
+  ) {
     const settings = createMockSettings({
       security: {
         auth: {
-          selectedType: authType,
+          selectedType: AuthType.USE_NVIDIA_NIM,
         },
       },
+      model: settingsModelOverride,
     });
-
+    const config = createMockConfig(configOverride);
     const result = await renderWithProviders(
       <ModelDialog onClose={mockOnClose} />,
-      {
-        config: configValue,
-        settings,
-      },
+      { config, settings },
     );
-    return result;
-  };
+    await result.waitUntilReady();
+    return { ...result, settings, config };
+  }
 
-  it('renders the initial "main" view correctly', async () => {
-    const { lastFrame, unmount } = await renderComponent();
-    expect(lastFrame()).toContain('Select NVIDIA NIM Model');
-    expect(lastFrame()).toContain('Remember model for future sessions: false');
-    expect(lastFrame()).toContain('Auto');
-    expect(lastFrame()).toContain('Manual');
-    expect(lastFrame()).toContain('Custom NVIDIA NIM model ID');
-    unmount();
-  });
+  it('renders provider groups, active summary, and loads cached catalogues without network calls on open', async () => {
+    const { lastFrame, unmount } = await renderDialog();
 
-  it('shows Auto and Manual when dynamicModelConfiguration is enabled', async () => {
-    const modelConfigService = new ModelConfigService(DEFAULT_MODEL_CONFIGS);
-    const dynamicConfig = {
-      ...mockConfig,
-      getExperimentalDynamicModelConfiguration: () => true,
-      getModelConfigService: () => modelConfigService,
-    } as unknown as Config;
-
-    const { lastFrame, unmount } = await renderComponent(dynamicConfig);
-    expect(lastFrame()).toContain('Select NVIDIA NIM Model');
-    expect(lastFrame()).toContain('Auto');
-    expect(lastFrame()).toContain('Manual');
-    unmount();
-  });
-
-  it('switches to "manual" view when "Manual" is selected and uses getDisplayString for models', async () => {
-    mockGetDisplayString.mockImplementation((val: string) => {
-      if (val === DEFAULT_M31A_MODEL) return 'Formatted NIM Model';
-      return val;
-    });
-
-    const { lastFrame, stdin, waitUntilReady, unmount } =
-      await renderComponent();
-
-    // Select "Manual" (index 1)
-    // Press down arrow to move to "Manual"
-    await act(async () => {
-      stdin.write('\u001B[B'); // Arrow Down
-    });
-    await waitUntilReady();
-
-    // Press enter to select
-    await act(async () => {
-      stdin.write('\r');
-    });
-    await waitUntilReady();
-
-    // Should now show manual options
     await waitFor(() => {
       const output = lastFrame();
-      expect(output).toContain('Formatted NIM Model');
+      expect(output).toContain('Select Model');
+      expect(output).toContain('Remember model for future sessions: false');
+      expect(output).toContain('NVIDIA NIM');
+      expect(output).toContain('Nemotron 3 Ultra');
     });
+    expect(mockGetAllProviderModels).toHaveBeenCalledWith({ cacheOnly: true });
     unmount();
   });
 
-  it('sets model and closes when a model is selected in "main" view', async () => {
-    const { stdin, waitUntilReady, unmount } = await renderComponent();
+  it('supports fuzzy search across providers and selects a Groq model via selectModel', async () => {
+    const { lastFrame, stdin, waitUntilReady, unmount } = await renderDialog();
 
-    // Select "Auto" (index 0)
+    // Wait for initial snapshots to settle
+    await waitFor(() => {
+      expect(lastFrame()).toContain('Nemotron 3 Ultra');
+    });
+
+    const initialCallCount = mockGetAllProviderModels.mock.calls.length;
+
+    // Enter search mode with `/`
+    await act(async () => {
+      stdin.write('/');
+    });
+    await waitUntilReady();
+
+    // Filter to Groq's Llama 3.3 70B Versatile without triggering HTTP calls
+    await act(async () => {
+      stdin.write('llama-3.3-70b-versatile');
+    });
+    await waitUntilReady();
+
+    await waitFor(() => {
+      expect(lastFrame()).toContain('Llama 3.3 70B Versatile');
+    });
+    expect(mockGetAllProviderModels.mock.calls.length).toBe(initialCallCount);
+
+    // Submit filtered selection
     await act(async () => {
       stdin.write('\r');
     });
     await waitUntilReady();
 
     await waitFor(() => {
-      expect(mockSetModel).toHaveBeenCalledWith(
-        M31A_MODEL_ALIAS_AUTO,
-        true, // Session only by default
+      expect(mockSelectModel).toHaveBeenCalledWith(
+        {
+          providerId: GROQ_PROVIDER_ID,
+          modelId: 'llama-3.3-70b-versatile',
+        } satisfies ModelSelection,
+        expect.objectContaining({
+          isTemporary: true,
+        }),
       );
       expect(mockOnClose).toHaveBeenCalled();
     });
     unmount();
   });
 
-  it('sets model and closes when a model is selected in "manual" view', async () => {
-    const { stdin, waitUntilReady, unmount } = await renderComponent();
-
-    // Navigate to Manual (index 1) and select
-    await act(async () => {
-      stdin.write('\u001B[B');
-    });
-    await waitUntilReady();
-    await act(async () => {
-      stdin.write('\r');
-    });
-    await waitUntilReady();
-
-    // Now in manual view. Default selection is first item (DEFAULT_M31A_MODEL)
-    await act(async () => {
-      stdin.write('\r');
-    });
-    await waitUntilReady();
-
-    await waitFor(() => {
-      expect(mockSetModel).toHaveBeenCalledWith(DEFAULT_M31A_MODEL, true);
-      expect(mockOnClose).toHaveBeenCalled();
-    });
-    unmount();
-  });
-
-  it('toggles persist mode with Tab key', async () => {
-    const { lastFrame, stdin, waitUntilReady, unmount } =
-      await renderComponent();
+  it('toggles persist mode with Tab and persists selection when enabled', async () => {
+    const { lastFrame, stdin, waitUntilReady, unmount } = await renderDialog();
 
     expect(lastFrame()).toContain('Remember model for future sessions: false');
 
-    // Press Tab to toggle persist mode
     await act(async () => {
       stdin.write('\t');
     });
@@ -200,162 +248,185 @@ describe('<ModelDialog />', () => {
       expect(lastFrame()).toContain('Remember model for future sessions: true');
     });
 
-    // Select "Auto" (index 0)
+    // Initial selection is `Auto` on NVIDIA NIM; pressing Enter confirms
     await act(async () => {
       stdin.write('\r');
     });
     await waitUntilReady();
 
     await waitFor(() => {
-      expect(mockSetModel).toHaveBeenCalledWith(
-        M31A_MODEL_ALIAS_AUTO,
-        false, // Persist enabled
+      expect(mockSelectModel).toHaveBeenCalledWith(
+        {
+          providerId: NVIDIA_NIM_PROVIDER_ID,
+          modelId: M31A_MODEL_ALIAS_AUTO,
+        },
+        expect.objectContaining({
+          isTemporary: false,
+        }),
       );
       expect(mockOnClose).toHaveBeenCalled();
     });
     unmount();
   });
 
-  it('closes dialog on escape in "main" view', async () => {
-    const { stdin, waitUntilReady, unmount } = await renderComponent();
-
-    await act(async () => {
-      stdin.write('\u001B'); // Escape
-    });
-    // Escape key has a 50ms timeout in KeypressContext, so we need to wrap waitUntilReady in act
-    await act(async () => {
-      await waitUntilReady();
-    });
+  it('toggles favorites with `*` and shows favorites section', async () => {
+    const { lastFrame, stdin, waitUntilReady, settings, unmount } =
+      await renderDialog();
 
     await waitFor(() => {
+      expect(lastFrame()).toContain('Nemotron 3 Ultra');
+    });
+
+    // Move down from Auto to Nemotron 3 Ultra
+    await act(async () => {
+      stdin.write('\u001B[B');
+    });
+    await waitUntilReady();
+
+    // Press `*` to star highlighted model
+    await act(async () => {
+      stdin.write('*');
+    });
+    await waitUntilReady();
+
+    await waitFor(() => {
+      expect(lastFrame()).toContain('FAVORITES');
+      const favs = (
+        settings.merged.model as { favorites?: ModelSelection[] } | undefined
+      )?.favorites;
+      expect(favs).toEqual([
+        {
+          providerId: NVIDIA_NIM_PROVIDER_ID,
+          modelId: DEFAULT_M31A_MODEL,
+        },
+      ]);
+    });
+    unmount();
+  });
+
+  it('refreshes catalogues when pressing `r`', async () => {
+    const { stdin, waitUntilReady, unmount } = await renderDialog();
+
+    await waitFor(() => {
+      expect(mockGetAllProviderModels).toHaveBeenCalledWith({
+        cacheOnly: true,
+      });
+    });
+
+    await act(async () => {
+      stdin.write('r');
+    });
+    await waitUntilReady();
+
+    await waitFor(() => {
+      expect(mockGetAllProviderModels).toHaveBeenCalledWith({
+        forceRefresh: true,
+      });
+    });
+    unmount();
+  });
+
+  it('closes dialog on Escape from browse view', async () => {
+    const { stdin, waitUntilReady, unmount } = await renderDialog();
+
+    await act(async () => {
+      stdin.write('\u001B');
+    });
+    await waitUntilReady();
+
+    expect(mockOnClose).toHaveBeenCalled();
+    unmount();
+  });
+
+  it('renders custom model entry subview and submits non-NVIDIA custom model IDs', async () => {
+    const { lastFrame, stdin, waitUntilReady, unmount } = await renderDialog();
+
+    // Search for Groq custom model action
+    await act(async () => {
+      stdin.write('/');
+    });
+    await waitUntilReady();
+    await act(async () => {
+      stdin.write('Custom Groq');
+    });
+    await waitUntilReady();
+
+    await waitFor(() => {
+      expect(lastFrame()).toContain('Custom Groq model ID');
+    });
+
+    await act(async () => {
+      stdin.write('\r');
+    });
+    await waitUntilReady();
+
+    await waitFor(() => {
+      expect(lastFrame()).toContain('Enter Groq model identifier');
+    });
+
+    await act(async () => {
+      stdin.write('deepseek-r1-distill-llama-70b');
+    });
+    await waitUntilReady();
+
+    await act(async () => {
+      stdin.write('\r');
+    });
+    await waitUntilReady();
+
+    await waitFor(() => {
+      expect(mockSelectModel).toHaveBeenCalledWith(
+        {
+          providerId: GROQ_PROVIDER_ID,
+          modelId: 'deepseek-r1-distill-llama-70b',
+        },
+        expect.objectContaining({ isTemporary: true }),
+      );
       expect(mockOnClose).toHaveBeenCalled();
     });
     unmount();
   });
 
-  it('goes back to "main" view on escape in "manual" view', async () => {
-    const { lastFrame, stdin, waitUntilReady, unmount } =
-      await renderComponent();
+  it('renders thinking effort and context window subviews', async () => {
+    const mockSetThinkingEffort = vi.fn();
+    const { lastFrame, stdin, waitUntilReady, unmount } = await renderDialog({
+      setThinkingEffort: mockSetThinkingEffort,
+    });
 
-    // Go to manual view
+    // Search for Thinking effort action
     await act(async () => {
-      stdin.write('\u001B[B');
+      stdin.write('/');
     });
     await waitUntilReady();
+    await act(async () => {
+      stdin.write('Thinking effort');
+    });
+    await waitUntilReady();
+
+    await waitFor(() => {
+      expect(lastFrame()).toContain('Thinking effort');
+    });
+
     await act(async () => {
       stdin.write('\r');
     });
     await waitUntilReady();
 
     await waitFor(() => {
-      expect(lastFrame()).toContain(DEFAULT_M31A_MODEL);
-    });
-
-    // Press Escape
-    await act(async () => {
-      stdin.write('\u001B');
-    });
-    await act(async () => {
-      await waitUntilReady();
-    });
-
-    await waitFor(() => {
-      expect(mockOnClose).not.toHaveBeenCalled();
-      // Should be back to main view (Manual option visible)
-      expect(lastFrame()).toContain('Manual');
-    });
-    unmount();
-  });
-
-  it('supports entering a custom NVIDIA NIM model ID', async () => {
-    const { lastFrame, stdin, waitUntilReady, unmount } =
-      await renderComponent();
-
-    // Navigate to "Custom NVIDIA NIM model ID" (index 2)
-    await act(async () => {
-      stdin.write('\u001B[B');
-      stdin.write('\u001B[B');
-    });
-    await waitUntilReady();
-    await act(async () => {
-      stdin.write('\r');
-    });
-    await waitUntilReady();
-
-    await waitFor(() => {
-      expect(lastFrame()).toContain('Enter NVIDIA NIM model identifier:');
-    });
-    unmount();
-  });
-
-  it('shows the preferred manual model in the main view option using getDisplayString', async () => {
-    mockGetModel.mockReturnValue(DEFAULT_M31A_MODEL);
-    mockGetDisplayString.mockImplementation((val: string) => {
-      if (val === DEFAULT_M31A_MODEL) return 'My Custom Model Display';
-      if (val === 'auto') return 'Auto';
-      return val;
-    });
-    const { lastFrame, unmount } = await renderComponent();
-
-    expect(lastFrame()).toContain('Manual (My Custom Model Display)');
-    unmount();
-  });
-
-  it('lists NIM catalog models in manual view and supports thinking effort & context window subviews', async () => {
-    const setThinkingEffort = vi.fn();
-    const setContextWindowOverride = vi.fn();
-    const richConfig = {
-      ...mockConfig,
-      getThinkingEffort: () => 'default',
-      setThinkingEffort,
-      getContextWindowOverride: () => undefined,
-      setContextWindowOverride,
-    } as unknown as Config;
-
-    const { lastFrame, stdin, waitUntilReady, unmount } =
-      await renderComponent(richConfig);
-
-    // Open Manual (index 1) -> check curated catalog models
-    await act(async () => {
-      stdin.write('\u001B[B');
-    });
-    await waitUntilReady();
-    await act(async () => {
-      stdin.write('\r');
-    });
-    await waitUntilReady();
-
-    await waitFor(() => {
-      const frame = lastFrame();
-      expect(frame).toContain('NVIDIA NIM Models Catalog');
-      expect(frame).toContain('deepseek-ai/deepseek-v4.1-flash');
-      expect(frame).toContain('z-ai/glm-5.3-flash');
-    });
-
-    // Escape back to main -> navigate to Thinking effort (index 3: Down x3 from index 0)
-    await act(async () => {
-      stdin.write('\u001B');
-    });
-    await act(async () => {
-      await waitUntilReady();
-    });
-
-    await act(async () => {
-      stdin.write('\u001B[B');
-      stdin.write('\u001B[B');
-      stdin.write('\u001B[B');
-    });
-    await waitUntilReady();
-    await act(async () => {
-      stdin.write('\r');
-    });
-    await waitUntilReady();
-
-    await waitFor(() => {
-      expect(lastFrame()).toContain('Select Thinking Effort');
+      expect(lastFrame()).toContain('Thinking Effort');
       expect(lastFrame()).toContain('high');
     });
 
+    // Escape goes back to browse view without closing dialog
+    await act(async () => {
+      stdin.write('\u001B');
+    });
+    await waitUntilReady();
+
+    await waitFor(() => {
+      expect(lastFrame()).toContain('Select Model');
+    });
+    expect(mockOnClose).not.toHaveBeenCalled();
     unmount();
   });
 });

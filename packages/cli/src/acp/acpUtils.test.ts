@@ -7,9 +7,15 @@ import {
   type ToolResult,
   type ToolResultDisplay,
   AuthType,
+  GROQ_PROVIDER_ID,
+  OPENROUTER_PROVIDER_ID,
 } from '@m31a/core';
 import type { LoadedSettings } from '../config/settings.js';
-import { toToolCallContent, buildAvailableModels } from './acpUtils.js';
+import {
+  toToolCallContent,
+  buildAvailableModels,
+  buildAvailableModelsAsync,
+} from './acpUtils.js';
 
 function createToken(
   text: string,
@@ -186,6 +192,84 @@ describe('buildAvailableModels', () => {
 
     expect(availableModels.map((m) => m.modelId)).toEqual([
       'nvidia/nemotron-3-ultra-550b-a55b',
+    ]);
+  });
+
+  it('includes cached multi-provider models with provider _meta without mutating modelId', async () => {
+    const snapshots = [
+      {
+        providerId: GROQ_PROVIDER_ID,
+        displayName: 'Groq',
+        status: 'connected',
+        fromCache: true,
+        isStale: false,
+        models: [
+          {
+            id: 'llama-3.3-70b-versatile',
+            providerId: GROQ_PROVIDER_ID,
+            name: 'Llama 3.3 70B',
+            capabilities: { toolCalling: true },
+            status: 'active',
+            availability: 'live',
+          },
+        ],
+      },
+      {
+        providerId: OPENROUTER_PROVIDER_ID,
+        displayName: 'OpenRouter',
+        status: 'connected',
+        fromCache: true,
+        isStale: false,
+        models: [
+          {
+            id: 'anthropic/claude-3.5-sonnet',
+            providerId: OPENROUTER_PROVIDER_ID,
+            name: 'Claude 3.5 Sonnet',
+            capabilities: { toolCalling: true },
+            status: 'active',
+            availability: 'live',
+          },
+        ],
+      },
+    ];
+
+    const mockConfig = {
+      getModel: () => 'llama-3.3-70b-versatile',
+      getActiveProvider: () => GROQ_PROVIDER_ID,
+      getExperimentalDynamicModelConfiguration: () => false,
+      getModelCatalogueService: () => ({
+        getAllProviderModels: async () => snapshots,
+        listKnownProviderIds: () => [GROQ_PROVIDER_ID, OPENROUTER_PROVIDER_ID],
+        getSnapshotSync: (id: string) =>
+          snapshots.find((s) => s.providerId === id),
+      }),
+    } as unknown as Config;
+
+    const settings = { merged: {} } as unknown as LoadedSettings;
+
+    const { availableModels, currentModelId } = await buildAvailableModelsAsync(
+      mockConfig,
+      settings,
+    );
+
+    expect(currentModelId).toBe('llama-3.3-70b-versatile');
+    expect(availableModels).toEqual([
+      expect.objectContaining({
+        modelId: 'llama-3.3-70b-versatile',
+        _meta: expect.objectContaining({
+          providerId: GROQ_PROVIDER_ID,
+          providerDisplayName: 'Groq',
+          modelId: 'llama-3.3-70b-versatile',
+        }),
+      }),
+      expect.objectContaining({
+        modelId: 'anthropic/claude-3.5-sonnet',
+        _meta: expect.objectContaining({
+          providerId: OPENROUTER_PROVIDER_ID,
+          providerDisplayName: 'OpenRouter',
+          modelId: 'anthropic/claude-3.5-sonnet',
+        }),
+      }),
     ]);
   });
 });
