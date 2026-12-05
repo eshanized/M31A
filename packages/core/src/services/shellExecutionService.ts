@@ -158,8 +158,8 @@ export interface ShellExecutionConfig {
   originalCommand?: string;
   sessionId?: string;
   env?: Record<string, string | undefined>;
-  /** Discover the host login-shell PATH for a normal, unsandboxed ShellTool call. */
-  useHostShellEnvironment?: boolean;
+  /** Discover PATH from the user's login shell; no other shell variables are imported. */
+  discoverLoginShellPath?: boolean;
   /** Preserve user Git credential helpers after their access has been approved. */
   allowGitCredentialHelpers?: boolean;
   /** Preserve custom SSH configuration and askpass after its access has been approved. */
@@ -573,11 +573,9 @@ export class ShellExecutionService {
     }
 
     const configuredEnv = shellExecutionConfig.env ?? process.env;
-    const sourceEnv =
-      shellExecutionConfig.useHostShellEnvironment &&
-      !shellExecutionConfig.sandboxConfig?.enabled
-        ? await resolveShellEnvironment(configuredEnv)
-        : configuredEnv;
+    const sourceEnv = shellExecutionConfig.discoverLoginShellPath
+      ? await resolveShellEnvironment(configuredEnv)
+      : configuredEnv;
     const resolvedExecutable =
       resolveExecutable(executable, sourceEnv['PATH']) ?? executable;
 
