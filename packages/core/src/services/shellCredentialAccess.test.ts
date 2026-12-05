@@ -218,7 +218,9 @@ describe('resolveShellCredentialAccess', () => {
     ).toBe(true);
   });
 
-  it('accepts an approved SSH agent socket without a .ssh directory grant', () => {
+  it(
+    'accepts an approved SSH agent socket without a .ssh directory grant',
+    () => {
     expect(
       resolveShellCredentialAccess({
         commandRoots: ['ssh'],
@@ -234,7 +236,9 @@ describe('resolveShellCredentialAccess', () => {
     });
   });
 
-  it('handles absent permission sources without granting credential access', () => {
+  it(
+    'handles absent permission sources without granting credential access',
+    () => {
     expect(
       resolveShellCredentialAccess({
         commandRoots: ['git'],
@@ -273,7 +277,9 @@ describe('resolveShellCredentialAccess', () => {
     });
   });
 
-  it('denies SSH credentials without an approved key, config or socket path', () => {
+  it(
+    'denies SSH credentials without an approved key, config or socket path',
+    () => {
     expect(
       resolveShellCredentialAccess({
         commandRoots: ['ssh'],
@@ -289,7 +295,9 @@ describe('resolveShellCredentialAccess', () => {
     });
   });
 
-  it('does not treat a private-key file grant as a grant for the SSH directory', () => {
+  it(
+    'does not treat a private-key file grant as a grant for the SSH directory',
+    () => {
     expect(
       resolveShellCredentialAccess({
         commandRoots: ['ssh'],
