@@ -84,9 +84,12 @@ export function resolveShellCredentialAccess(
     };
   }
 
-  const readPaths = input.permissionSources.flatMap(
-    (permissions) => permissions?.fileSystem?.read ?? [],
-  );
+  // A write grant is mounted read/write by the sandbox and therefore also
+  // permits reading the same path for credential helpers.
+  const readPaths = input.permissionSources.flatMap((permissions) => [
+    ...(permissions?.fileSystem?.read ?? []),
+    ...(permissions?.fileSystem?.write ?? []),
+  ]);
   const isGranted = (requestedPath: string): boolean =>
     readPaths.some((grantedPath) =>
       isPathGranted(grantedPath, requestedPath),
