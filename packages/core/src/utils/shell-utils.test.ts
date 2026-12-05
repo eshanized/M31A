@@ -839,7 +839,9 @@ describe('resolveExecutable', () => {
     expect(resolveExecutable('ls')).toBe(targetPath);
   });
 
-  it('should resolve executables against an explicit PATH without reading process.env', () => {
+  it(
+    'should resolve executables against an explicit PATH without reading process.env',
+    () => {
     const loginBin = path.resolve('/login/bin');
     const inheritedBin = path.resolve('/app/bin');
     mockPlatform.mockReturnValue('linux');
