@@ -221,37 +221,39 @@ describe('resolveShellCredentialAccess', () => {
   it(
     'accepts an approved SSH agent socket without a .ssh directory grant',
     () => {
-    expect(
-      resolveShellCredentialAccess({
-        commandRoots: ['ssh'],
-        permissionSources: [grants([SSH_SOCKET])],
-        sandboxEnabled: true,
-        homeDirectory: HOME,
-        sshAuthSocket: SSH_SOCKET,
-      }),
-    ).toEqual({
-      allowGitCredentialHelpers: false,
-      allowSshCredentials: true,
-      allowSshAgent: true,
-    });
-  });
+      expect(
+        resolveShellCredentialAccess({
+          commandRoots: ['ssh'],
+          permissionSources: [grants([SSH_SOCKET])],
+          sandboxEnabled: true,
+          homeDirectory: HOME,
+          sshAuthSocket: SSH_SOCKET,
+        }),
+      ).toEqual({
+        allowGitCredentialHelpers: false,
+        allowSshCredentials: true,
+        allowSshAgent: true,
+      });
+      },
+    );
 
   it(
     'handles absent permission sources without granting credential access',
     () => {
-    expect(
-      resolveShellCredentialAccess({
-        commandRoots: ['git'],
-        permissionSources: [undefined],
-        sandboxEnabled: true,
-        homeDirectory: HOME,
-      }),
-    ).toEqual({
-      allowGitCredentialHelpers: false,
-      allowSshCredentials: false,
-      allowSshAgent: false,
-    });
-  });
+      expect(
+        resolveShellCredentialAccess({
+          commandRoots: ['git'],
+          permissionSources: [undefined],
+          sandboxEnabled: true,
+          homeDirectory: HOME,
+        }),
+      ).toEqual({
+        allowGitCredentialHelpers: false,
+        allowSshCredentials: false,
+        allowSshAgent: false,
+      });
+      },
+    );
 
   it('accepts explicit write grants for credential configuration', () => {
     expect(
@@ -280,33 +282,35 @@ describe('resolveShellCredentialAccess', () => {
   it(
     'denies SSH credentials without an approved key, config or socket path',
     () => {
-    expect(
-      resolveShellCredentialAccess({
-        commandRoots: ['ssh'],
-        permissionSources: [grants()],
-        sandboxEnabled: true,
-        homeDirectory: HOME,
-        sshAuthSocket: SSH_SOCKET,
-      }),
-    ).toEqual({
-      allowGitCredentialHelpers: false,
-      allowSshCredentials: false,
-      allowSshAgent: false,
-    });
-  });
+      expect(
+        resolveShellCredentialAccess({
+          commandRoots: ['ssh'],
+          permissionSources: [grants()],
+          sandboxEnabled: true,
+          homeDirectory: HOME,
+          sshAuthSocket: SSH_SOCKET,
+        }),
+      ).toEqual({
+        allowGitCredentialHelpers: false,
+        allowSshCredentials: false,
+        allowSshAgent: false,
+      });
+      },
+    );
 
   it(
     'does not treat a private-key file grant as a grant for the SSH directory',
     () => {
-    expect(
-      resolveShellCredentialAccess({
-        commandRoots: ['ssh'],
-        permissionSources: [grants([`${SSH_CONFIG}/id_ed25519`])],
-        sandboxEnabled: true,
-        homeDirectory: HOME,
-      }).allowSshCredentials,
-    ).toBe(false);
-  });
+      expect(
+        resolveShellCredentialAccess({
+          commandRoots: ['ssh'],
+          permissionSources: [grants([`${SSH_CONFIG}/id_ed25519`])],
+          sandboxEnabled: true,
+          homeDirectory: HOME,
+        }).allowSshCredentials,
+      ).toBe(false);
+      },
+    );
 
   it('ignores relative XDG and credential config overrides', () => {
     const environment = {
