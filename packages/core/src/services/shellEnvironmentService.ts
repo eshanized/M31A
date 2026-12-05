@@ -1,4 +1,5 @@
 import { spawn as nodeSpawn, type ChildProcess } from 'node:child_process';
+import { userInfo } from 'node:os';
 import path from 'node:path';
 
 const LOGIN_SHELL_PATH_MARKER = '__M31A_LOGIN_SHELL_PATH__=';
@@ -11,6 +12,8 @@ export interface ShellEnvironmentResolverOptions {
   platform?: NodeJS.Platform;
   spawn?: LoginShellSpawn;
   timeoutMs?: number;
+  /** Account login shell override, primarily for deterministic tests. */
+  getUserShell?: () => string | undefined;
 }
 
 /**
@@ -134,8 +137,19 @@ export function createShellEnvironmentResolver(
 
   return async (env: NodeJS.ProcessEnv = process.env) => {
     const platform = options.platform ?? process.platform;
+    let accountShell: string | undefined;
+    if (platform !== 'win32') {
+      try {
+        accountShell = options.getUserShell
+          ? options.getUserShell()
+          : userInfo().shell;
+      } catch {
+        accountShell = undefined;
+      }
+    }
     const shellPath =
       env['SHELL']?.trim() ||
+      accountShell?.trim() ||
       (platform === 'darwin' ? '/bin/zsh' : '/bin/bash');
     const cacheKey = [
       platform,
