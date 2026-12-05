@@ -828,7 +828,11 @@ export class ShellToolInvocation extends BaseToolInvocation<
       commandRoots: credentialCommandRoots,
       permissionSources: credentialPermissionSources,
       sandboxEnabled: this.context.config.getSandboxEnabled(),
-      homeDirectory: os.homedir(),
+      homeDirectory:
+        this.context.config.env?.['HOME'] ||
+        this.context.config.env?.['USERPROFILE'] ||
+        os.homedir(),
+      environment: this.context.config.env,
       sshAuthSocket: this.context.config.env?.['SSH_AUTH_SOCK'],
     });
     const timeoutController = new AbortController();
