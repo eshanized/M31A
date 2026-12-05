@@ -238,10 +238,7 @@ describe('ShellExecutionService', () => {
     mockPlatform.mockReturnValue('linux');
     mockResolveExecutable.mockImplementation((exe: string) => exe);
     mockResolveShellEnvironment.mockImplementation(
-      async (env: NodeJS.ProcessEnv) => ({
-        ...env,
-        PATH: `/login/bin${path.delimiter}${env['PATH'] ?? ''}`,
-      }),
+      async (env: NodeJS.ProcessEnv) => ({ ...env }),
     );
     process.env['PATH'] = '/test/path';
     mockGetPty.mockResolvedValue({
@@ -340,6 +337,12 @@ describe('ShellExecutionService', () => {
     });
 
     it('should use the discovered login PATH to resolve and execute host CLIs', async () => {
+      mockResolveShellEnvironment.mockImplementation(
+        async (env: NodeJS.ProcessEnv) => ({
+          ...env,
+          PATH: `/login/bin${path.delimiter}${env['PATH'] ?? ''}`,
+        }),
+      );
       await simulateExecution('gh --version', (pty) => {
         pty.onExit.mock.calls[0][0]({ exitCode: 0, signal: null });
       });
@@ -2917,7 +2920,10 @@ describe('ShellExecutionService environment variables', () => {
       configWithSandbox,
     );
 
-    expect(mockResolveExecutable).toHaveBeenCalledWith(expect.any(String));
+    expect(mockResolveExecutable).toHaveBeenCalledWith(
+      expect.any(String),
+      '/test/path',
+    );
     expect(mockSandboxManager.prepareCommand).toHaveBeenCalledWith(
       expect.objectContaining({
         command: '/bin/bash/resolved',
