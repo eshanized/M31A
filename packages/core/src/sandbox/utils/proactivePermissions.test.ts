@@ -81,8 +81,8 @@ describe('proactivePermissions', () => {
             return Promise.resolve();
           }
           return Promise.reject(new Error('ENOENT'));
-        },
-      );
+      },
+    );
 
       const permissions = await getProactiveToolSuggestions('npm');
       expect(permissions).toBeDefined();
@@ -136,8 +136,8 @@ describe('proactivePermissions', () => {
             return Promise.resolve();
           }
           return Promise.reject(new Error('ENOENT'));
-        },
-      );
+      },
+    );
 
       const permissions = await getProactiveToolSuggestions('git');
       expect(permissions?.network).toBe(true);
@@ -219,8 +219,8 @@ describe('proactivePermissions', () => {
         expect(aider?.fileSystem?.read).toContain(
           path.join(homeDir, '.aider.conf.yml'),
         );
-        },
-      );
+      },
+    );
 
     it(
       'should honor custom environment paths for external CLI state',
@@ -269,8 +269,8 @@ describe('proactivePermissions', () => {
         expect(git?.fileSystem?.read).toContain(
           '/run/custom/ssh-agent.sock',
         );
-        },
-      );
+      },
+    );
 
     it('should suggest .ssh but NOT .gitconfig for ssh', async () => {
       vi.mocked(fs.promises.access).mockImplementation(
@@ -280,8 +280,8 @@ describe('proactivePermissions', () => {
             return Promise.resolve();
           }
           return Promise.reject(new Error('ENOENT'));
-        },
-      );
+      },
+    );
 
       const permissions = await getProactiveToolSuggestions('ssh');
       expect(permissions?.network).toBe(true);
@@ -305,8 +305,8 @@ describe('proactivePermissions', () => {
             return Promise.resolve();
           }
           return Promise.reject(new Error('ENOENT'));
-        },
-      );
+      },
+    );
 
       const permissions = await getProactiveToolSuggestions('npm.exe');
       expect(permissions).toBeDefined();
