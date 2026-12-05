@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { spawn as nodeSpawn, type ChildProcess } from 'node:child_process';
 import { userInfo } from 'node:os';
 import path from 'node:path';
@@ -5,6 +6,7 @@ import path from 'node:path';
 const LOGIN_SHELL_PATH_MARKER = '__M31A_LOGIN_SHELL_PATH__=';
 const DEFAULT_PROBE_TIMEOUT_MS = 5_000;
 const MAX_PROBE_OUTPUT_LENGTH = 64 * 1024;
+const MAX_ENVIRONMENT_CACHE_ENTRIES = 16;
 
 export type LoginShellSpawn = typeof nodeSpawn;
 
@@ -67,6 +69,19 @@ export function parseLoginShellPath(output: string): string | undefined {
     ?.trim();
 
   return value || undefined;
+}
+
+function createEnvironmentSnapshotKey(
+  platform: NodeJS.Platform,
+  shellPath: string,
+  env: NodeJS.ProcessEnv,
+): string {
+  const snapshot = Object.keys(env)
+    .sort()
+    .map((name) => [name, env[name] ?? null]);
+  return createHash('sha256')
+    .update(JSON.stringify([platform, shellPath, snapshot]))
+    .digest('hex');
 }
 
 function getLoginShellCommand(shellPath: string): string {
@@ -143,10 +158,7 @@ function probeLoginShellPath(
 export function createShellEnvironmentResolver(
   options: ShellEnvironmentResolverOptions = {},
 ): (env?: NodeJS.ProcessEnv) => Promise<NodeJS.ProcessEnv> {
-  const cache = new WeakMap<
-    NodeJS.ProcessEnv,
-    { key: string; result: Promise<string | undefined> }
-  >();
+  const cache = new Map<string, Promise<string | undefined>>();
 
   return async (env: NodeJS.ProcessEnv = process.env) => {
     const platform = options.platform ?? process.platform;
@@ -164,15 +176,13 @@ export function createShellEnvironmentResolver(
       env['SHELL']?.trim() ||
       accountShell?.trim() ||
       (platform === 'darwin' ? '/bin/zsh' : '/bin/bash');
-    const cacheKey = [
-      platform,
-      shellPath,
-      env['PATH'] ?? '',
-      env['M31A_SKIP_LOGIN_SHELL_PATH'] ?? '',
-    ].join('\0');
-    const cached = cache.get(env);
-    if (cached?.key === cacheKey) {
-      const resolvedPath = await cached.result;
+    const cacheKey = createEnvironmentSnapshotKey(platform, shellPath, env);
+    const cached = cache.get(cacheKey);
+    if (cached) {
+      // Refresh insertion order to keep the small cache least-recently-used.
+      cache.delete(cacheKey);
+      cache.set(cacheKey, cached);
+      const resolvedPath = await cached;
       return resolvedPath ? { ...env, PATH: resolvedPath } : { ...env };
     }
 
@@ -195,7 +205,13 @@ export function createShellEnvironmentResolver(
       return mergePathEntries(discoveredPath, env['PATH'], path.delimiter);
     })();
 
-    cache.set(env, { key: cacheKey, result });
+    cache.set(cacheKey, result);
+    if (cache.size > MAX_ENVIRONMENT_CACHE_ENTRIES) {
+      const oldestKey = cache.keys().next().value;
+      if (oldestKey !== undefined) {
+        cache.delete(oldestKey);
+      }
+    }
     const resolvedPath = await result;
     return resolvedPath ? { ...env, PATH: resolvedPath } : { ...env };
   };
