@@ -350,6 +350,9 @@ describe('createShellEnvironmentResolver', () => {
     expect(first).toEqual(concurrent);
     expect(first).not.toBe(concurrent);
     await resolver(env);
+    env['GH_TOKEN'] = 'fresh-token';
+    const afterEnvironmentUpdate = await resolver(env);
+    expect(afterEnvironmentUpdate['GH_TOKEN']).toBe('fresh-token');
     expect(spawn).toHaveBeenCalledTimes(1);
   });
 
