@@ -170,25 +170,83 @@ describe('proactivePermissions', () => {
       );
 
       const claude = await getProactiveToolSuggestions('claude');
-      expect(claude?.fileSystem?.read).toContain(path.join(homeDir, '.claude'));
+      expect(claude?.fileSystem?.read).toContain(
+        path.join(homeDir, '.claude', 'settings.json'),
+      );
+      expect(claude?.fileSystem?.write).toContain(
+        path.join(homeDir, '.claude.json'),
+      );
+      expect(claude?.fileSystem?.write).toContain(
+        path.join(homeDir, '.claude', 'projects'),
+      );
 
       const codex = await getProactiveToolSuggestions('codex');
       expect(codex?.fileSystem?.read).toContain(path.join(homeDir, '.codex'));
+      expect(codex?.fileSystem?.write).toContain(path.join(homeDir, '.codex'));
 
       const gemini = await getProactiveToolSuggestions('gemini');
-      expect(gemini?.fileSystem?.read).toContain(path.join(homeDir, '.gemini'));
+      expect(gemini?.fileSystem?.read).toContain(
+        path.join(homeDir, '.gemini', 'settings.json'),
+      );
+      expect(gemini?.fileSystem?.write).toContain(
+        path.join(homeDir, '.gemini', 'tmp'),
+      );
 
       const opencode = await getProactiveToolSuggestions('opencode');
       expect(opencode?.fileSystem?.read).toContain(
         path.join(homeDir, '.config', 'opencode'),
       );
-      expect(opencode?.fileSystem?.read).toContain(
+      expect(opencode?.fileSystem?.write).toContain(
         path.join(homeDir, '.local', 'share', 'opencode'),
       );
 
       const aider = await getProactiveToolSuggestions('aider');
       expect(aider?.fileSystem?.read).toContain(
         path.join(homeDir, '.aider.conf.yml'),
+      );
+    });
+
+    it('should honor custom environment paths for external CLI state', async () => {
+      vi.mocked(fs.promises.access).mockResolvedValue(undefined);
+      const environment: NodeJS.ProcessEnv = {
+        HOME: '/custom/home',
+        CODEX_HOME: '/data/codex-profile',
+        CLAUDE_CONFIG_DIR: '/data/claude-profile',
+        GEMINI_CLI_HOME: '/data/gemini-home',
+        GH_CONFIG_DIR: '/data/github-cli',
+        XDG_CONFIG_HOME: '/data/xdg-config',
+        XDG_DATA_HOME: '/data/xdg-data',
+        SSH_AUTH_SOCK: '/run/custom/ssh-agent.sock',
+      };
+
+      const codex = await getProactiveToolSuggestions('codex', environment);
+      expect(codex?.fileSystem?.write).toContain('/data/codex-profile');
+
+      const claude = await getProactiveToolSuggestions('claude', environment);
+      expect(claude?.fileSystem?.read).toContain(
+        '/data/claude-profile/settings.json',
+      );
+      expect(claude?.fileSystem?.write).toContain('/custom/home/.claude.json');
+
+      const gemini = await getProactiveToolSuggestions('gemini', environment);
+      expect(gemini?.fileSystem?.read).toContain(
+        '/data/gemini-home/.gemini/settings.json',
+      );
+
+      const gh = await getProactiveToolSuggestions('gh', environment);
+      expect(gh?.fileSystem?.read).toContain('/data/github-cli');
+
+      const opencode = await getProactiveToolSuggestions('opencode', environment);
+      expect(opencode?.fileSystem?.read).toContain(
+        '/data/xdg-config/opencode',
+      );
+      expect(opencode?.fileSystem?.write).toContain(
+        '/data/xdg-data/opencode',
+      );
+
+      const git = await getProactiveToolSuggestions('git', environment);
+      expect(git?.fileSystem?.read).toContain(
+        '/run/custom/ssh-agent.sock',
       );
     });
 
