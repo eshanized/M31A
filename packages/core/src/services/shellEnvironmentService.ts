@@ -161,12 +161,12 @@ export function createShellEnvironmentResolver(
 
   return async (env: NodeJS.ProcessEnv = process.env) => {
     const platform = options.platform ?? process.platform;
-    let accountShell: string | undefined;
+    let accountShell: string | null | undefined;
     if (platform !== 'win32') {
       try {
         accountShell = options.getUserShell
           ? options.getUserShell()
-          : (userInfo().shell ?? undefined);
+          : userInfo().shell;
       } catch {
         accountShell = undefined;
       }
