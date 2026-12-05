@@ -377,7 +377,7 @@ describe('createShellEnvironmentResolver', () => {
     expect(spawn).toHaveBeenCalledTimes(2);
   });
 
-  it('uses process defaults and the process environment when resolver options are omitted', async () => {
+  it('uses default resolver options and process.env', async () => {
     const previousSkip = process.env['M31A_SKIP_LOGIN_SHELL_PATH'];
     process.env['M31A_SKIP_LOGIN_SHELL_PATH'] = '1';
     try {
