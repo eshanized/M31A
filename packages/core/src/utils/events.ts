@@ -46,6 +46,10 @@ export interface ModelChangedPayload {
    * The new model that was set.
    */
   model: string;
+  /**
+   * The active provider ID associated with the model, if known.
+   */
+  providerId?: string;
 }
 
 /**
@@ -327,8 +331,10 @@ export class CoreEventEmitter extends EventEmitter<CoreEvents> {
   /**
    * Notifies subscribers that the model has changed.
    */
-  emitModelChanged(model: string): void {
-    const payload: ModelChangedPayload = { model };
+  emitModelChanged(model: string, providerId?: string): void {
+    const payload: ModelChangedPayload = providerId
+      ? { model, providerId }
+      : { model };
     this.emit(CoreEvent.ModelChanged, payload);
   }
 

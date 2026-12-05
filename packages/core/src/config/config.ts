@@ -12,13 +12,28 @@ import type {
 } from '../context/types.js';
 export type { ConversationRecord };
 import {
+  AuthType,
   createContentGenerator,
   createContentGeneratorConfig,
-  type AuthType,
   type ContentGenerator,
   type ContentGeneratorConfig,
 } from '../core/contentGenerator.js';
-import type { ProviderConfigInput } from '../providers/types.js';
+import { resolveProviderApiKey } from '../core/apiKeyCredentialStorage.js';
+import {
+  registerRuntimeModelTokenLimits,
+  tokenLimit,
+} from '../core/tokenLimits.js';
+import {
+  DEFAULT_PROVIDER_ID,
+  NVIDIA_NIM_PROVIDER_ID,
+  normalizeProviderId,
+  type ModelSelection,
+  type ProviderConfigInput,
+} from '../providers/types.js';
+import { ProviderRegistry } from '../providers/registry.js';
+import { ProviderDiscoveryError } from '../providers/errors.js';
+import type { OpenAIChatProviderBehavior } from '../providers/openaiChatGenerator.js';
+import { ModelCatalogueService } from '../providers/catalogue/service.js';
 import { PromptRegistry } from '../prompts/prompt-registry.js';
 import { ResourceRegistry } from '../resources/resource-registry.js';
 import { ToolRegistry } from '../tools/tool-registry.js';
@@ -79,8 +94,11 @@ import {
   type TelemetryTarget,
 } from '../telemetry/index.js';
 import { coreEvents, CoreEvent } from '../utils/events.js';
-import { tokenLimit } from '../core/tokenLimits.js';
-import { DEFAULT_M31A_EMBEDDING_MODEL, isM31a3Model } from './models.js';
+import {
+  DEFAULT_M31A_EMBEDDING_MODEL,
+  M31A_MODEL_ALIAS_AUTO,
+  isM31a3Model,
+} from './models.js';
 import { shouldAttemptBrowserLaunch } from '../utils/browser.js';
 import type { MCPOAuthConfig } from '../mcp/oauth-provider.js';
 import { checkPathTrust } from '../utils/trust.js';
@@ -559,6 +577,19 @@ export interface McpEnablementCallbacks {
   isFileEnabled: (serverId: string) => Promise<boolean>;
 }
 
+export interface SelectModelOptions {
+  isTemporary?: boolean;
+  apiKey?: string;
+  baseUrl?: string;
+  customHeaders?: Record<string, string>;
+  fetchImpl?: typeof fetch;
+  modelCapabilities?: OpenAIChatProviderBehavior['modelCapabilities'];
+  contextLength?: number;
+  maxOutputTokens?: number;
+  /** When true, rejects models not found in the provider's cached/live catalogue. */
+  requireKnownModel?: boolean;
+}
+
 export interface PolicyUpdateConfirmationRequest {
   scope: string;
   identifier: string;
@@ -721,6 +752,7 @@ export interface ConfigParameters {
   worktreeSettings?: WorktreeSettings;
   modelSteering?: boolean;
   onModelChange?: (model: string) => void;
+  onModelSelectionChange?: (selection: ModelSelection) => void;
   thinkingEffort?: NimThinkingEffort;
   onThinkingEffortChange?: (effort: NimThinkingEffort) => void;
   contextWindow?: number;
@@ -845,13 +877,15 @@ export class Config implements McpContext, AgentLoopContext {
   private gitService: GitService | undefined = undefined;
   private readonly checkpointing: boolean;
   private readonly proxy: string | undefined;
-  private readonly provider: string | undefined;
-  private readonly providers: Record<string, ProviderConfigInput>;
+  private provider: string | undefined;
+  private providers: Record<string, ProviderConfigInput>;
+  private modelCatalogueService?: ModelCatalogueService;
   private readonly cwd: string;
   private readonly bugCommand: BugCommandSettings | undefined;
   private model: string;
   private thinkingEffort: NimThinkingEffort;
   private contextWindowOverride: number | undefined;
+  private readonly onModelSelectionChange?: (selection: ModelSelection) => void;
   private readonly onThinkingEffortChange?: (effort: NimThinkingEffort) => void;
   private readonly onContextWindowChange?: (tokens: number | undefined) => void;
   private readonly disableLoopDetection: boolean;
@@ -1384,6 +1418,7 @@ export class Config implements McpContext, AgentLoopContext {
 
     this.experiments = params.experiments;
     this.onModelChange = params.onModelChange;
+    this.onModelSelectionChange = params.onModelSelectionChange;
     this.onReload = params.onReload;
 
     if (params.contextFileName) {
@@ -1862,6 +1897,211 @@ export class Config implements McpContext, AgentLoopContext {
       this.onModelChange(newModel);
     }
     this.modelAvailabilityService.reset();
+  }
+
+  /**
+   * Atomically switches the active provider and model at runtime.
+   *
+   * Validates provider, credentials, and model compatibility, builds the
+   * candidate `ContentGenerator` before mutating runtime state, and rolls back
+   * cleanly (preserving previous provider, model, generator, session history,
+   * and tools) if initialization fails.
+   */
+  async selectModel(
+    selection: ModelSelection,
+    options: SelectModelOptions = {},
+  ): Promise<ModelSelection> {
+    const rawProviderId = selection.providerId?.trim();
+    const modelId = selection.modelId?.trim();
+    if (!rawProviderId) {
+      throw new Error('Provider id must not be empty');
+    }
+    if (!modelId) {
+      throw new Error('Model id must not be empty');
+    }
+
+    const providerId = normalizeProviderId(rawProviderId);
+    const env = { ...process.env, ...(this.env ?? {}) };
+    const registry = new ProviderRegistry({
+      providers: this.providers,
+      env,
+    });
+
+    if (options.baseUrl && !registry.getProvider(providerId)) {
+      registry.registerProvider({
+        id: providerId,
+        baseUrl: options.baseUrl,
+        apiKey: options.apiKey,
+        model: modelId,
+        ...(options.customHeaders ? { headers: options.customHeaders } : {}),
+      });
+    }
+
+    const resolution = registry.resolve({
+      explicitProviderId: providerId,
+    });
+    const metadata = registry.getProviderMetadata(providerId);
+
+    if (
+      providerId !== NVIDIA_NIM_PROVIDER_ID &&
+      modelId === M31A_MODEL_ALIAS_AUTO
+    ) {
+      throw new Error(
+        `The "auto" model alias is only supported for NVIDIA NIM. Select a specific model for "${providerId}".`,
+      );
+    }
+
+    const catalogueSnapshot =
+      this.modelCatalogueService?.getSnapshotSync(providerId);
+    const discoveredModel = catalogueSnapshot?.models.find(
+      (m) => m.id === modelId,
+    );
+
+    if (discoveredModel?.status === 'deprecated') {
+      throw new ProviderDiscoveryError({
+        providerId,
+        code: 'deprecated_model',
+        retryable: false,
+        message: `Model "${modelId}" on provider "${providerId}" is deprecated.`,
+      });
+    }
+
+    if (
+      options.requireKnownModel &&
+      catalogueSnapshot &&
+      catalogueSnapshot.models.length > 0 &&
+      !discoveredModel
+    ) {
+      throw new ProviderDiscoveryError({
+        providerId,
+        code: 'model_unavailable',
+        retryable: false,
+        message: `Model "${modelId}" was not found in "${providerId}" catalogue.`,
+      });
+    }
+
+    const usesFakeResponses = Boolean(
+      this.fakeResponses || this.fakeResponsesNonStrict,
+    );
+    const keyResolution = await resolveProviderApiKey(providerId, {
+      explicitApiKey: options.apiKey,
+      env,
+      providerConfigApiKey: resolution.provider.apiKey,
+    });
+
+    if (
+      !usesFakeResponses &&
+      metadata?.requiresApiKey &&
+      !keyResolution.apiKey
+    ) {
+      throw new ProviderDiscoveryError({
+        providerId,
+        code: 'missing_api_key',
+        retryable: false,
+        message: `Missing API key for ${metadata.displayName}. Set ${
+          metadata.apiKeyEnvVar ?? 'credentials'
+        } or configure it first.`,
+      });
+    }
+
+    const candidateProviderConfig: ProviderConfigInput = {
+      ...resolution.provider,
+      ...(options.baseUrl ? { baseUrl: options.baseUrl } : {}),
+      ...(keyResolution.apiKey ? { apiKey: keyResolution.apiKey } : {}),
+      model: modelId,
+      ...(options.customHeaders
+        ? {
+            headers: {
+              ...(resolution.provider.headers ?? {}),
+              ...options.customHeaders,
+            },
+          }
+        : {}),
+    };
+
+    const resolvedCapabilities =
+      options.modelCapabilities ??
+      (discoveredModel
+        ? {
+            reasoning: discoveredModel.capabilities.reasoning,
+            toolCalling: discoveredModel.capabilities.toolCalling,
+            supportedParameters: discoveredModel.supportedParameters,
+          }
+        : undefined);
+
+    const candidateGeneratorConfig: ContentGeneratorConfig = {
+      authType:
+        this.contentGeneratorConfig?.authType ?? AuthType.USE_NVIDIA_NIM,
+      proxy: this.getProxy(),
+      provider: providerId,
+      providerConfig: candidateProviderConfig,
+      apiKey: keyResolution.apiKey,
+      baseUrl: options.baseUrl || resolution.provider.baseUrl,
+      customHeaders:
+        options.customHeaders ?? this.contentGeneratorConfig?.customHeaders,
+      model: modelId,
+      ...(resolvedCapabilities
+        ? { modelCapabilities: resolvedCapabilities }
+        : {}),
+      ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+    };
+
+    const candidateGenerator = await createContentGenerator(
+      candidateGeneratorConfig,
+      this,
+      this.getSessionId(),
+    );
+
+    // Commit only after candidate generator succeeds.
+    this.provider = providerId;
+    if (options.baseUrl && !this.providers[providerId]) {
+      this.providers = {
+        ...this.providers,
+        [providerId]: candidateProviderConfig,
+      };
+    }
+    this.contentGeneratorConfig = candidateGeneratorConfig;
+    this.contentGenerator = candidateGenerator;
+    this.baseLlmClient = new BaseLlmClient(candidateGenerator, this);
+
+    const contextLength =
+      options.contextLength ?? discoveredModel?.contextLength;
+    const maxOutputTokens =
+      options.maxOutputTokens ?? discoveredModel?.maxOutputTokens;
+    if (contextLength !== undefined || maxOutputTokens !== undefined) {
+      registerRuntimeModelTokenLimits(providerId, modelId, {
+        ...(contextLength !== undefined ? { context: contextLength } : {}),
+        ...(maxOutputTokens !== undefined ? { output: maxOutputTokens } : {}),
+      });
+    }
+
+    const previousModel = this.model;
+    const previousActiveModel = this._activeModel;
+    this.model = modelId;
+    this._activeModel = modelId;
+    this.modelAvailabilityService.reset();
+    this.fallbackOverrides.clear();
+    this.modelConfigService.clearRuntimeOverrides();
+    this.modelCatalogueService?.updateRegistry(this.providers, env);
+
+    if (
+      previousModel !== modelId ||
+      previousActiveModel !== modelId ||
+      candidateGeneratorConfig.provider === providerId
+    ) {
+      coreEvents.emitModelChanged(modelId, providerId);
+    }
+
+    const isTemporary = options.isTemporary ?? true;
+    if (!isTemporary) {
+      if (this.onModelSelectionChange) {
+        this.onModelSelectionChange({ providerId, modelId });
+      } else if (this.onModelChange) {
+        this.onModelChange(modelId);
+      }
+    }
+
+    return { providerId, modelId };
   }
 
   activateFallbackMode(model: string, failedModel?: string): void {
@@ -2667,6 +2907,39 @@ export class Config implements McpContext, AgentLoopContext {
   /** Explicit provider id (if any). `undefined` means resolve from settings/default. */
   getProvider(): string | undefined {
     return this.provider;
+  }
+
+  /** Active resolved provider id (defaults to `nvidia-nim`). */
+  getActiveProvider(): string {
+    if (this.contentGeneratorConfig?.provider) {
+      return normalizeProviderId(this.contentGeneratorConfig.provider);
+    }
+    if (this.provider) {
+      return normalizeProviderId(this.provider);
+    }
+    return DEFAULT_PROVIDER_ID;
+  }
+
+  /** Canonical provider-qualified active model selection. */
+  getModelSelection(): ModelSelection {
+    return {
+      providerId: this.getActiveProvider(),
+      modelId: this.getModel(),
+    };
+  }
+
+  getModelCatalogueService(): ModelCatalogueService {
+    if (!this.modelCatalogueService) {
+      this.modelCatalogueService = new ModelCatalogueService({
+        providers: this.providers,
+        env: { ...process.env, ...(this.env ?? {}) },
+      });
+    }
+    return this.modelCatalogueService;
+  }
+
+  setModelCatalogueService(service: ModelCatalogueService): void {
+    this.modelCatalogueService = service;
   }
 
   getProviders(): Record<string, ProviderConfigInput> {

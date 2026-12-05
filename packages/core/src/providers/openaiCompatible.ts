@@ -1,27 +1,41 @@
 /**
- * Adapter from a generic OpenAI-compatible provider definition to a
- * `ContentGenerator`.
+ * Adapter from a provider definition to a `ContentGenerator`.
  *
- * The NIM generator already implements the full OpenAI-compatible chat
- * protocol mapping (system/user/tool messages, reasoning parts, tool-call
- * delta reconstruction, usage metadata and SSE streaming). Rather than
- * duplicating that stack, generic providers reuse it with their own
- * connection details.
+ * - `nvidia-nim` uses `NvidiaNimContentGenerator` with NIM compatibility
+ *   extensions enabled.
+ * - `groq` and `openrouter` use `OpenAICompatibleChatGenerator` with
+ *   provider-specific OpenAI-compatible behavior and no NIM quirks.
+ * - Custom `openai-chat` providers reuse `NvidiaNimContentGenerator` with
+ *   NIM-specific extensions disabled (`enableNimExtensions: false`).
+ * - `anthropic` and `openai-responses` dispatch to their protocol generators.
  */
 
 import type { ContentGenerator } from '../core/contentGenerator.js';
 import { NvidiaNimContentGenerator } from '../core/nvidiaNimContentGenerator.js';
 import {
+  OpenAICompatibleChatGenerator,
+  resolveBehaviorForProvider,
+  type OpenAIChatProviderBehavior,
+} from './openaiChatGenerator.js';
+import {
   AnthropicContentGenerator,
   OpenAIResponsesContentGenerator,
 } from './protocolGenerators.js';
-import type { OpenAICompatibleProviderConfig } from './types.js';
+import {
+  GROQ_PROVIDER_ID,
+  NVIDIA_NIM_PROVIDER_ID,
+  OPENROUTER_PROVIDER_ID,
+  normalizeProviderId,
+  type OpenAICompatibleProviderConfig,
+} from './types.js';
 
 export interface OpenAICompatibleGeneratorOptions
   extends OpenAICompatibleProviderConfig {
   proxy?: string;
   /** Injected fetch for testing. */
   fetchImpl?: typeof fetch;
+  /** Optional model capability metadata from discovery. */
+  modelCapabilities?: OpenAIChatProviderBehavior['modelCapabilities'];
 }
 
 export function createOpenAICompatibleContentGenerator(
@@ -47,12 +61,33 @@ export function createOpenAICompatibleContentGenerator(
       fetchImpl: options.fetchImpl,
     });
   }
+
+  const normalizedId = normalizeProviderId(options.id);
+  if (
+    normalizedId === GROQ_PROVIDER_ID ||
+    normalizedId === OPENROUTER_PROVIDER_ID
+  ) {
+    return new OpenAICompatibleChatGenerator({
+      apiKey: options.apiKey,
+      baseUrl: options.baseUrl,
+      model: options.model,
+      customHeaders: options.headers,
+      proxy: options.proxy,
+      fetchImpl: options.fetchImpl,
+      behavior: resolveBehaviorForProvider(
+        normalizedId,
+        options.modelCapabilities,
+      ),
+    });
+  }
+
   return new NvidiaNimContentGenerator({
     apiKey: options.apiKey,
     baseUrl: options.baseUrl,
     model: options.model,
     customHeaders: options.headers,
     proxy: options.proxy,
+    enableNimExtensions: normalizedId === NVIDIA_NIM_PROVIDER_ID,
     ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
   });
 }

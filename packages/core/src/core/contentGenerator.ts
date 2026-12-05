@@ -9,7 +9,7 @@ import {
 import * as os from 'node:os';
 import { isCloudShell } from '../ide/detect-ide.js';
 import type { Config } from '../config/config.js';
-import { loadApiKey } from './apiKeyCredentialStorage.js';
+import { loadApiKey, loadProviderApiKey } from './apiKeyCredentialStorage.js';
 
 import { LoggingContentGenerator } from './loggingContentGenerator.js';
 import { FakeContentGenerator } from './fakeContentGenerator.js';
@@ -27,9 +27,11 @@ import {
   NVIDIA_NIM_MODEL_ENV,
 } from './nvidiaNimContentGenerator.js';
 import { createOpenAICompatibleContentGenerator } from '../providers/openaiCompatible.js';
+import type { OpenAIChatProviderBehavior } from '../providers/openaiChatGenerator.js';
 import { createProviderRegistry } from '../providers/registry.js';
 import {
   NVIDIA_NIM_PROVIDER_ID,
+  getProviderMetadata,
   type ProviderConfigInput,
 } from '../providers/types.js';
 
@@ -57,16 +59,14 @@ export interface ContentGenerator {
 export enum AuthType {
   /**
    * Bearer API-key authentication. NVIDIA NIM is the default provider
-   * (key from `NVIDIA_API_KEY`), and additional OpenAI-compatible providers
-   * registered in the provider registry use the same auth mechanism.
+   * (key from `NVIDIA_API_KEY`), and additional built-in/custom providers
+   * registered in the provider registry use provider-scoped credentials.
    */
   USE_NVIDIA_NIM = 'nvidia-nim',
 }
 
 /**
  * Detects the best authentication type based on environment variables.
- *
- * M31A uses NVIDIA NIM only (`NVIDIA_API_KEY`).
  */
 export function getAuthTypeFromEnv(): AuthType | undefined {
   if (process.env[NVIDIA_NIM_API_KEY_ENV]) {
@@ -85,6 +85,12 @@ export type ContentGeneratorConfig = {
   provider?: string;
   /** Resolved/saved provider definition used for non-NIM providers. */
   providerConfig?: ProviderConfigInput;
+  /** Target model ID when creating/switching generators explicitly. */
+  model?: string;
+  /** Optional capability hints from the discovered catalogue. */
+  modelCapabilities?: OpenAIChatProviderBehavior['modelCapabilities'];
+  /** Optional fetch implementation override (e.g. for testing). */
+  fetchImpl?: typeof fetch;
 };
 
 function validateBaseUrl(baseUrl: string): void {
@@ -102,12 +108,14 @@ export async function createContentGeneratorConfig(
   baseUrl?: string,
   customHeaders?: Record<string, string>,
   providerId?: string,
+  modelId?: string,
 ): Promise<ContentGeneratorConfig> {
   const contentGeneratorConfig: ContentGeneratorConfig = {
     authType,
     proxy: config?.getProxy(),
     baseUrl,
     customHeaders,
+    ...(modelId ? { model: modelId } : {}),
   };
 
   const getEnv = (key: string) => {
@@ -135,7 +143,7 @@ export async function createContentGeneratorConfig(
       id: explicitProviderId,
       baseUrl,
       apiKey,
-      model: config?.getModel?.(),
+      model: modelId ?? config?.getModel?.(),
       ...(customHeaders ? { headers: customHeaders } : {}),
     });
   }
@@ -147,9 +155,17 @@ export async function createContentGeneratorConfig(
   contentGeneratorConfig.provider = resolution.provider.id;
   contentGeneratorConfig.providerConfig = resolution.provider;
 
-  // Generic OpenAI-compatible providers carry their own connection details.
+  // Built-in non-NIM and custom OpenAI-compatible providers carry their own
+  // connection details and provider-scoped credentials.
   if (resolution.provider.id !== NVIDIA_NIM_PROVIDER_ID) {
-    contentGeneratorConfig.apiKey = apiKey || resolution.provider.apiKey;
+    const meta = getProviderMetadata(resolution.provider.id);
+    const envKey = meta?.apiKeyEnvVar ? getEnv(meta.apiKeyEnvVar) : undefined;
+    const storedKey =
+      !apiKey && !envKey && typeof loadProviderApiKey === 'function'
+        ? await loadProviderApiKey(resolution.provider.id)
+        : null;
+    contentGeneratorConfig.apiKey =
+      apiKey || envKey || storedKey || resolution.provider.apiKey || '';
     contentGeneratorConfig.baseUrl = baseUrl || resolution.provider.baseUrl;
     return contentGeneratorConfig;
   }
@@ -187,7 +203,8 @@ export async function createContentGenerator(
       return new LoggingContentGenerator(fakeGenerator, gcConfig);
     }
     const version = await getVersion();
-    const model = resolveModel(gcConfig.getModel(), gcConfig);
+    const rawTargetModel = config.model?.trim() || gcConfig.getModel();
+    const model = resolveModel(rawTargetModel, gcConfig);
     const customHeadersEnv = process.env['M31A_CUSTOM_HEADERS'] || undefined;
     const clientName = gcConfig.getClientName();
     const surface = determineSurface();
@@ -232,23 +249,29 @@ export async function createContentGenerator(
       savedProvider: config.providerConfig ?? gcConfig.getProviderConfig?.(),
     });
 
-    // Additional OpenAI-compatible providers reuse the NIM protocol/streaming
-    // stack with their own connection details.
     if (resolution.provider.id !== NVIDIA_NIM_PROVIDER_ID) {
-      validateBaseUrl(resolution.provider.baseUrl);
+      const targetBaseUrl = config.baseUrl || resolution.provider.baseUrl;
+      validateBaseUrl(targetBaseUrl);
       const providerHeaders: Record<string, string> = {
         ...baseHeaders,
         ...(resolution.provider.headers ?? {}),
         ...(config.customHeaders ?? {}),
       };
       delete providerHeaders['x-goog-api-key'];
+      const effectiveModel =
+        config.model?.trim() ||
+        resolution.provider.model?.trim() ||
+        gcConfig.getModel?.()?.trim() ||
+        '';
       const generator = createOpenAICompatibleContentGenerator({
         ...resolution.provider,
         apiKey: config.apiKey || resolution.provider.apiKey,
-        baseUrl: config.baseUrl || resolution.provider.baseUrl,
-        model: resolution.provider.model,
+        baseUrl: targetBaseUrl,
+        model: effectiveModel,
         headers: providerHeaders,
         proxy: config.proxy,
+        fetchImpl: config.fetchImpl,
+        modelCapabilities: config.modelCapabilities,
       });
       return new LoggingContentGenerator(generator, gcConfig);
     }
@@ -265,7 +288,7 @@ export async function createContentGenerator(
         ...(config.customHeaders ?? {}),
       };
       delete nimCustomHeaders['x-goog-api-key'];
-      const configuredModel = gcConfig.getModel().trim();
+      const configuredModel = rawTargetModel.trim();
       const isVirtualAlias =
         !configuredModel ||
         configuredModel === 'auto' ||
@@ -280,6 +303,7 @@ export async function createContentGenerator(
           (isVirtualAlias ? NVIDIA_NIM_DEFAULT_MODEL : configuredModel),
         customHeaders: nimCustomHeaders,
         proxy: config.proxy,
+        fetchImpl: config.fetchImpl,
       });
       return new LoggingContentGenerator(nim, gcConfig);
     }

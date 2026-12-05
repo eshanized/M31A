@@ -1,0 +1,1220 @@
+/**
+ * Provider-independent OpenAI Chat Completions (`POST /chat/completions`) generator.
+ *
+ * Implements standard OpenAI-compatible message mapping, tool-call handling,
+ * SSE streaming delta reconstruction, usage mapping, and proxy/abort support
+ * without injecting NVIDIA NIM-specific parameters (`chat_template_kwargs`,
+ * `reasoning_budget`, `top_k`, or NIM model-family quirks).
+ *
+ * Provider-specific differences are controlled explicitly via
+ * `OpenAIChatProviderBehavior`.
+ */
+
+import {
+  ApiError,
+  EmbedContentResponse,
+  type FinishReason,
+  FunctionCallingConfigMode,
+  GenerateContentResponse,
+  ThinkingLevel,
+  Type,
+  type CallableTool,
+  type Content,
+  type ContentUnion,
+  type CountTokensParameters,
+  type CountTokensResponse,
+  type EmbedContentParameters,
+  type FunctionCall,
+  type GenerateContentParameters,
+  type GenerateContentResponseUsageMetadata,
+  type Part,
+  type Schema,
+  type Tool,
+  type ToolConfig,
+} from '@m31a/genai';
+import { ProxyAgent } from 'undici';
+import type { ContentGenerator } from '../core/contentGenerator.js';
+import { redactSecret } from '../core/apiKeyCredentialStorage.js';
+import {
+  extractNimReasoningText,
+  getNimModelCompatibility,
+  mapNimFinishReason,
+  mapNimUsageMetadata,
+  normalizeNimToolCallId,
+  resolveNimThinkingBodyPatch,
+  type NimModelCompatibility,
+} from '../core/nvidiaNimProtocolHelpers.js';
+import type { LlmRole } from '../telemetry/llmRole.js';
+import { extractSafeRateLimitHeaders } from '../utils/retryPolicy.js';
+import {
+  GROQ_PROVIDER_ID,
+  NVIDIA_NIM_PROVIDER_ID,
+  OPENROUTER_PROVIDER_ID,
+} from './types.js';
+
+export type OpenAIContentPart =
+  | { type: 'text'; text: string }
+  | { type: 'image_url'; image_url: { url: string } };
+
+export interface OpenAIToolCall {
+  id: string;
+  type: 'function';
+  function: { name: string; arguments: string };
+}
+
+export type OpenAIMessage =
+  | { role: 'system'; content: string }
+  | { role: 'user'; content: string | OpenAIContentPart[] }
+  | {
+      role: 'assistant';
+      content: string | null;
+      tool_calls?: OpenAIToolCall[];
+      reasoning_content?: string;
+      reasoning?: string;
+      reasoning_text?: string;
+    }
+  | { role: 'tool'; tool_call_id: string; content: string };
+
+export interface OpenAITool {
+  type: 'function';
+  function: {
+    name: string;
+    description?: string;
+    parameters?: Record<string, unknown>;
+  };
+}
+
+export interface OpenAIChatProviderBehavior {
+  providerId: string;
+  providerLabel: string;
+  supportsTopK: boolean;
+  thinkingStyle: 'nim' | 'openai-effort' | 'openrouter-reasoning' | 'none';
+  maxTokensField: 'max_tokens' | 'max_completion_tokens';
+  wrapInlineSystemAsUserReminder: boolean;
+  enableNimModelQuirks: boolean;
+  includeEmptyToolsOnHistory: boolean;
+  modelCapabilities?: {
+    reasoning?: boolean;
+    toolCalling?: boolean;
+    supportedParameters?: readonly string[];
+  };
+}
+
+export interface OpenAICompatibleChatGeneratorConfig {
+  apiKey?: string;
+  baseUrl: string;
+  model: string;
+  embedModel?: string;
+  customHeaders?: Record<string, string>;
+  proxy?: string;
+  fetchImpl?: typeof fetch;
+  behavior?: Partial<OpenAIChatProviderBehavior>;
+}
+
+const VIRTUAL_MODEL_ALIASES = new Set([
+  'auto',
+  'pro',
+  'flash',
+  'flash-lite',
+  'classifier',
+  'summarizer-default',
+  'web-search',
+  'web-fetch',
+  'web-fetch-fallback',
+  'loop-detection',
+  'loop-detection-double-check',
+  'chat-compression-3-pro',
+  'chat-compression-3-flash',
+]);
+
+export function resolveBehaviorForProvider(
+  providerId: string,
+  modelCapabilities?: OpenAIChatProviderBehavior['modelCapabilities'],
+): OpenAIChatProviderBehavior {
+  const normalized = providerId.trim().toLowerCase();
+  if (normalized === NVIDIA_NIM_PROVIDER_ID) {
+    return {
+      providerId: NVIDIA_NIM_PROVIDER_ID,
+      providerLabel: 'NVIDIA NIM',
+      supportsTopK: true,
+      thinkingStyle: 'nim',
+      maxTokensField: 'max_tokens',
+      wrapInlineSystemAsUserReminder: true,
+      enableNimModelQuirks: true,
+      includeEmptyToolsOnHistory: true,
+      modelCapabilities,
+    };
+  }
+  if (normalized === GROQ_PROVIDER_ID) {
+    return {
+      providerId: GROQ_PROVIDER_ID,
+      providerLabel: 'Groq',
+      supportsTopK: false,
+      thinkingStyle: 'openai-effort',
+      maxTokensField: 'max_completion_tokens',
+      wrapInlineSystemAsUserReminder: false,
+      enableNimModelQuirks: false,
+      includeEmptyToolsOnHistory: false,
+      modelCapabilities,
+    };
+  }
+  if (normalized === OPENROUTER_PROVIDER_ID) {
+    const supportedParams = modelCapabilities?.supportedParameters;
+    return {
+      providerId: OPENROUTER_PROVIDER_ID,
+      providerLabel: 'OpenRouter',
+      supportsTopK: Boolean(supportedParams?.includes('top_k')),
+      thinkingStyle: 'openrouter-reasoning',
+      maxTokensField: 'max_tokens',
+      wrapInlineSystemAsUserReminder: false,
+      enableNimModelQuirks: false,
+      includeEmptyToolsOnHistory: false,
+      modelCapabilities,
+    };
+  }
+  return {
+    providerId: normalized || 'custom',
+    providerLabel: providerId || 'OpenAI-Compatible',
+    supportsTopK: false,
+    thinkingStyle: 'none',
+    maxTokensField: 'max_tokens',
+    wrapInlineSystemAsUserReminder: false,
+    enableNimModelQuirks: false,
+    includeEmptyToolsOnHistory: false,
+    modelCapabilities,
+  };
+}
+
+function isContent(item: unknown): item is Content {
+  return typeof item === 'object' && item !== null && 'parts' in item;
+}
+
+function isPart(item: unknown): item is Part {
+  return typeof item === 'object' && item !== null && !('parts' in item);
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function asString(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
+
+function asNumber(value: unknown): number | undefined {
+  return typeof value === 'number' ? value : undefined;
+}
+
+function isOpenAIToolCall(value: unknown): value is OpenAIToolCall {
+  if (!isPlainRecord(value)) return false;
+  if (!asString(value['id']) || value['type'] !== 'function') {
+    return false;
+  }
+  const fn = value['function'];
+  return (
+    isPlainRecord(fn) &&
+    asString(fn['name']) !== undefined &&
+    asString(fn['arguments']) !== undefined
+  );
+}
+
+export function contentUnionToContents(
+  union: ContentUnion | Content[] | undefined,
+): Content[] {
+  if (!union) return [];
+  if (typeof union === 'string') {
+    return [{ role: 'user', parts: [{ text: union }] }];
+  }
+  if (Array.isArray(union)) {
+    const contents: Content[] = [];
+    const looseParts: Part[] = [];
+    for (const item of union) {
+      if (typeof item === 'string') {
+        looseParts.push({ text: item });
+      } else if (isContent(item)) {
+        contents.push(item);
+      } else if (isPart(item)) {
+        looseParts.push(item);
+      }
+    }
+    if (looseParts.length > 0) {
+      contents.push({ role: 'user', parts: looseParts });
+    }
+    return contents;
+  }
+  if (isContent(union)) return [union];
+  if (isPart(union)) return [{ role: 'user', parts: [union] }];
+  return [];
+}
+
+function normalizeSchemaType(type: unknown): string | undefined {
+  if (!type) return undefined;
+  const t = String(type).toLowerCase();
+  switch (t) {
+    case 'object':
+    case 'array':
+    case 'string':
+    case 'number':
+    case 'integer':
+    case 'boolean':
+    case 'null':
+      return t;
+    default:
+      return undefined;
+  }
+}
+
+export function m31aSchemaToJsonSchema(
+  schema: Schema | undefined,
+): Record<string, unknown> | undefined {
+  if (!schema) return undefined;
+  const out: Record<string, unknown> = {};
+  const rawType = 'type' in schema ? schema.type : undefined;
+  const jsonType = normalizeSchemaType(rawType ?? Type.OBJECT);
+  const isNullable = Boolean('nullable' in schema && schema.nullable);
+
+  if (jsonType) {
+    out['type'] =
+      isNullable && jsonType !== 'null' ? [jsonType, 'null'] : jsonType;
+  }
+  if (schema.description) out['description'] = schema.description;
+  if (schema.enum) out['enum'] = schema.enum;
+  if (schema.required) out['required'] = schema.required;
+  if (schema.format) out['format'] = schema.format;
+  if (schema.minimum !== undefined) out['minimum'] = schema.minimum;
+  if (schema.maximum !== undefined) out['maximum'] = schema.maximum;
+  if (schema.items) out['items'] = m31aSchemaToJsonSchema(schema.items) ?? {};
+  if (schema.properties) {
+    const props: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(schema.properties)) {
+      props[k] = m31aSchemaToJsonSchema(v) ?? {};
+    }
+    out['properties'] = props;
+  }
+  if (schema.anyOf) {
+    out['anyOf'] = schema.anyOf.map((s) => m31aSchemaToJsonSchema(s) ?? {});
+  }
+  return out;
+}
+
+function sanitizeJsonSchema(
+  schema: Record<string, unknown>,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(schema)) {
+    if (key === 'propertyOrdering') continue;
+    if (key === 'type' && typeof value === 'string') {
+      const normalized = normalizeSchemaType(value);
+      out['type'] = normalized ?? value;
+    } else if (key === 'properties' && isPlainRecord(value)) {
+      const props: Record<string, unknown> = {};
+      for (const [propKey, propVal] of Object.entries(value)) {
+        props[propKey] = isPlainRecord(propVal)
+          ? sanitizeJsonSchema(propVal)
+          : propVal;
+      }
+      out['properties'] = props;
+    } else if (key === 'items' && isPlainRecord(value)) {
+      out['items'] = sanitizeJsonSchema(value);
+    } else if (
+      (key === 'anyOf' || key === 'oneOf' || key === 'allOf') &&
+      Array.isArray(value)
+    ) {
+      out[key] = (value as unknown[]).map((item) =>
+        isPlainRecord(item) ? sanitizeJsonSchema(item) : item,
+      );
+    } else {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
+function m31aToolsToOpenAI(
+  tools: Array<Tool | CallableTool> | undefined,
+): OpenAITool[] | undefined {
+  if (!tools || tools.length === 0) return undefined;
+  const out: OpenAITool[] = [];
+  for (const tool of tools) {
+    if (!('functionDeclarations' in tool)) continue;
+    for (const fn of tool.functionDeclarations ?? []) {
+      const rawJsonSchema =
+        'parametersJsonSchema' in fn && isPlainRecord(fn.parametersJsonSchema)
+          ? sanitizeJsonSchema(fn.parametersJsonSchema)
+          : undefined;
+      out.push({
+        type: 'function',
+        function: {
+          name: fn.name ?? '',
+          description: fn.description,
+          parameters: m31aSchemaToJsonSchema(fn.parameters) ??
+            rawJsonSchema ?? {
+              type: 'object',
+              properties: {},
+            },
+        },
+      });
+    }
+  }
+  return out.length ? out : undefined;
+}
+
+function partToOpenAIContent(part: Part): OpenAIContentPart | null {
+  if (typeof part === 'string') return { type: 'text', text: part };
+  if ('text' in part && part.text != null)
+    return { type: 'text', text: part.text };
+  if ('inlineData' in part && part.inlineData?.data) {
+    const mime = part.inlineData.mimeType ?? 'image/png';
+    return {
+      type: 'image_url',
+      image_url: { url: `data:${mime};base64,${part.inlineData.data}` },
+    };
+  }
+  if ('fileData' in part && part.fileData?.fileUri) {
+    return { type: 'image_url', image_url: { url: part.fileData.fileUri } };
+  }
+  return null;
+}
+
+function hasToolHistory(messages: readonly OpenAIMessage[]): boolean {
+  return messages.some(
+    (msg) =>
+      msg.role === 'tool' ||
+      (msg.role === 'assistant' &&
+        Array.isArray(msg.tool_calls) &&
+        msg.tool_calls.length > 0),
+  );
+}
+
+function parseToolArguments(raw: string): Record<string, unknown> {
+  if (!raw) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (isPlainRecord(parsed)) {
+      return Object.fromEntries(Object.entries(parsed));
+    }
+    return { _raw: raw };
+  } catch {
+    return { _raw: raw };
+  }
+}
+
+function mapToolChoice(
+  toolConfig: ToolConfig | undefined,
+): string | { type: 'function'; function: { name: string } } {
+  const fc = toolConfig?.functionCallingConfig;
+  if (!fc?.mode) {
+    return 'auto';
+  }
+  switch (fc.mode) {
+    case FunctionCallingConfigMode.NONE:
+      return 'none';
+    case FunctionCallingConfigMode.ANY:
+    case FunctionCallingConfigMode.VALIDATED:
+      if (fc.allowedFunctionNames?.length === 1) {
+        return {
+          type: 'function',
+          function: { name: fc.allowedFunctionNames[0] },
+        };
+      }
+      return 'required';
+    case FunctionCallingConfigMode.AUTO:
+    case FunctionCallingConfigMode.MODE_UNSPECIFIED:
+    default:
+      return 'auto';
+  }
+}
+
+function extractReasoningDetailsText(
+  record: Record<string, unknown>,
+): string | undefined {
+  const details = record['reasoning_details'];
+  if (!Array.isArray(details)) {
+    return undefined;
+  }
+  const chunks: string[] = [];
+  for (const item of details) {
+    if (!isPlainRecord(item)) continue;
+    const text = asString(item['text']) ?? asString(item['summary']);
+    if (text) {
+      chunks.push(text);
+    }
+  }
+  return chunks.length > 0 ? chunks.join('') : undefined;
+}
+
+function mapThinkingLevelToStandardEffort(
+  level: ThinkingLevel | undefined,
+): 'low' | 'medium' | 'high' | undefined {
+  switch (level) {
+    case ThinkingLevel.MINIMAL:
+    case ThinkingLevel.LOW:
+      return 'low';
+    case ThinkingLevel.MEDIUM:
+      return 'medium';
+    case ThinkingLevel.HIGH:
+      return 'high';
+    default:
+      return undefined;
+  }
+}
+
+const DEFAULT_NEUTRAL_COMPAT: NimModelCompatibility = {
+  reasoningField: undefined,
+  requireReasoning: false,
+  toolCallIdFormat: 'default',
+  requireAssistantAfterTool: false,
+  supportsClearThinkingFalse: false,
+};
+
+let toolCallCounter = 0;
+
+function openAIMessageToM31aResponse(
+  message: {
+    content?: string | null;
+    reasoningText?: string;
+    tool_calls?: OpenAIToolCall[];
+  },
+  finishReason: string | null | undefined,
+  usageMetadata?: GenerateContentResponseUsageMetadata,
+): GenerateContentResponse {
+  const parts: Part[] = [];
+  if (message.reasoningText) {
+    parts.push({ text: message.reasoningText, thought: true });
+  }
+  if (message.content) {
+    parts.push({ text: message.content });
+  }
+  const functionCalls: FunctionCall[] = [];
+  for (const tc of message.tool_calls ?? []) {
+    const args = parseToolArguments(tc.function.arguments);
+    const fc: FunctionCall = { id: tc.id, name: tc.function.name, args };
+    functionCalls.push(fc);
+    parts.push({ functionCall: fc });
+  }
+  if (parts.length === 0) {
+    parts.push({ text: '' });
+  }
+
+  const mappedFinishReason: FinishReason | undefined = finishReason
+    ? mapNimFinishReason(finishReason)
+    : undefined;
+
+  const response = new GenerateContentResponse();
+  response.candidates = [
+    {
+      content: { role: 'model', parts },
+      ...(mappedFinishReason ? { finishReason: mappedFinishReason } : {}),
+      index: 0,
+    },
+  ];
+  response.functionCalls = functionCalls.length ? functionCalls : undefined;
+  response.text = message.content ?? '';
+  response.usageMetadata = usageMetadata;
+  return response;
+}
+
+export class OpenAICompatibleChatGenerator implements ContentGenerator {
+  protected readonly apiKey: string;
+  protected readonly baseUrl: string;
+  protected readonly model: string;
+  protected readonly embedModel: string;
+  protected readonly customHeaders: Record<string, string>;
+  protected readonly fetchImpl: typeof fetch;
+  protected readonly dispatcher?: ProxyAgent;
+  protected readonly behavior: OpenAIChatProviderBehavior;
+
+  constructor(config: OpenAICompatibleChatGeneratorConfig) {
+    this.apiKey = config.apiKey ?? '';
+    this.baseUrl = config.baseUrl.replace(/\/+$/, '');
+    this.model = config.model;
+    this.embedModel = config.embedModel ?? '';
+    this.customHeaders = config.customHeaders ?? {};
+    this.fetchImpl = config.fetchImpl ?? fetch;
+    if (config.proxy && !config.fetchImpl) {
+      this.dispatcher = new ProxyAgent(config.proxy);
+    }
+    const baseBehavior = resolveBehaviorForProvider(
+      config.behavior?.providerId ?? 'custom',
+      config.behavior?.modelCapabilities,
+    );
+    this.behavior = {
+      ...baseBehavior,
+      ...config.behavior,
+    };
+  }
+
+  protected headers(): Record<string, string> {
+    return {
+      'Content-Type': 'application/json',
+      ...(this.apiKey ? { Authorization: `Bearer ${this.apiKey}` } : {}),
+      ...this.customHeaders,
+    };
+  }
+
+  protected buildFetchInit(
+    method: 'GET' | 'POST',
+    headers: Record<string, string>,
+    body?: string,
+    signal?: AbortSignal,
+  ): RequestInit {
+    const init: RequestInit & { dispatcher?: ProxyAgent } = {
+      method,
+      headers,
+      ...(body !== undefined ? { body } : {}),
+      ...(signal ? { signal } : {}),
+      ...(this.dispatcher ? { dispatcher: this.dispatcher } : {}),
+    };
+    return init;
+  }
+
+  protected resolveEffectiveModel(requestModel: string | undefined): string {
+    if (!requestModel) {
+      return this.model;
+    }
+    const trimmed = requestModel.trim();
+    if (
+      !trimmed ||
+      VIRTUAL_MODEL_ALIASES.has(trimmed) ||
+      trimmed.endsWith('-config')
+    ) {
+      return this.model;
+    }
+    return trimmed;
+  }
+
+  protected async throwHttpError(
+    res: Response,
+    prefix: string,
+  ): Promise<never> {
+    const detail = await res.text().catch(() => '');
+    let messageDetail = detail;
+    try {
+      const parsed: unknown = JSON.parse(detail);
+      if (isPlainRecord(parsed) && isPlainRecord(parsed['error'])) {
+        const errMsg = asString(parsed['error']['message']);
+        if (errMsg) {
+          messageDetail = errMsg;
+        }
+      }
+    } catch {
+      // Keep raw text body when error response is not JSON.
+    }
+    const safeDetail = redactSecret(messageDetail, this.apiKey);
+    const safeHeaders = extractSafeRateLimitHeaders(res.headers);
+    throw new ApiError({
+      message: `${prefix} ${res.status}: ${safeDetail}`,
+      status: res.status,
+      ...(safeHeaders ? { headers: safeHeaders } : {}),
+    });
+  }
+
+  private contentsToOpenAIMessages(
+    contents: Content[],
+    compat: NimModelCompatibility,
+  ): OpenAIMessage[] {
+    const messages: OpenAIMessage[] = [];
+    const bridgeMistralTools = () => {
+      if (
+        compat.requireAssistantAfterTool &&
+        messages[messages.length - 1]?.role === 'tool'
+      ) {
+        messages.push({ role: 'assistant', content: 'Done.' });
+      }
+    };
+
+    for (const content of contents) {
+      if (content.role === 'system') {
+        const sysText = (content.parts ?? [])
+          .map((p) =>
+            typeof p === 'string' ? p : 'text' in p ? (p.text ?? '') : '',
+          )
+          .filter(Boolean)
+          .join('\n');
+        if (sysText) {
+          if (this.behavior.wrapInlineSystemAsUserReminder) {
+            bridgeMistralTools();
+            const wrappedText = `<system-reminder>\n${sysText}\n</system-reminder>`;
+            const prev = messages[messages.length - 1];
+            if (prev?.role === 'user' && typeof prev.content === 'string') {
+              messages[messages.length - 1] = {
+                role: 'user',
+                content: `${prev.content}\n${wrappedText}`,
+              };
+            } else if (prev?.role === 'user' && Array.isArray(prev.content)) {
+              messages[messages.length - 1] = {
+                role: 'user',
+                content: [...prev.content, { type: 'text', text: wrappedText }],
+              };
+            } else {
+              messages.push({ role: 'user', content: wrappedText });
+            }
+          } else {
+            messages.push({ role: 'system', content: sysText });
+          }
+        }
+        continue;
+      }
+
+      const role = content.role === 'model' ? 'assistant' : 'user';
+      const parts = content.parts ?? [];
+      const textParts: OpenAIContentPart[] = [];
+      const reasoningParts: string[] = [];
+      const toolCalls: OpenAIToolCall[] = [];
+      const toolResults: OpenAIMessage[] = [];
+
+      for (const part of parts) {
+        if (typeof part === 'string') {
+          textParts.push({ type: 'text', text: part });
+          continue;
+        }
+        if ('thought' in part && part.thought) {
+          if ('text' in part && typeof part.text === 'string' && part.text) {
+            reasoningParts.push(part.text);
+          }
+          continue;
+        }
+        if ('functionCall' in part && part.functionCall) {
+          const fc: FunctionCall = part.functionCall;
+          const rawId = fc.id ?? `call_${++toolCallCounter}`;
+          toolCalls.push({
+            id:
+              compat.toolCallIdFormat !== 'default'
+                ? normalizeNimToolCallId(rawId, compat.toolCallIdFormat)
+                : rawId,
+            type: 'function',
+            function: {
+              name: fc.name ?? '',
+              arguments: JSON.stringify(fc.args ?? {}),
+            },
+          });
+          continue;
+        }
+        if ('functionResponse' in part && part.functionResponse) {
+          const fr = part.functionResponse;
+          const rawId = fr.id ?? fr.name ?? `call_${toolCallCounter}`;
+          toolResults.push({
+            role: 'tool',
+            tool_call_id:
+              compat.toolCallIdFormat !== 'default'
+                ? normalizeNimToolCallId(rawId, compat.toolCallIdFormat)
+                : rawId,
+            content: JSON.stringify(fr.response ?? {}),
+          });
+          continue;
+        }
+        const c = partToOpenAIContent(part);
+        if (c) textParts.push(c);
+      }
+
+      if (role === 'assistant') {
+        const text = textParts
+          .filter((p): p is { type: 'text'; text: string } => p.type === 'text')
+          .map((p) => p.text)
+          .join('');
+        const reasoningText = reasoningParts.join('');
+        const hasVisibleText = text.trim().length > 0;
+        const hasTools = toolCalls.length > 0;
+        const hasReasoning = reasoningText.length > 0;
+
+        if (hasVisibleText || hasTools || hasReasoning) {
+          const assistantMsg: OpenAIMessage = {
+            role: 'assistant',
+            content: text.length > 0 ? text : hasTools ? null : '',
+            ...(hasTools ? { tool_calls: toolCalls } : {}),
+          };
+          const replayField = compat.reasoningField ?? 'reasoning_content';
+          if (hasReasoning) {
+            assistantMsg[replayField] = reasoningText;
+          } else if (compat.requireReasoning && hasTools) {
+            assistantMsg[replayField] = '';
+          }
+          messages.push(assistantMsg);
+        }
+      } else if (textParts.length) {
+        bridgeMistralTools();
+        const firstPart = textParts[0];
+        messages.push({
+          role: 'user',
+          content:
+            textParts.length === 1 && firstPart?.type === 'text'
+              ? firstPart.text
+              : textParts,
+        });
+      }
+      messages.push(...toolResults);
+    }
+    return messages;
+  }
+
+  protected buildBody(request: GenerateContentParameters, stream: boolean) {
+    const effectiveModel = this.resolveEffectiveModel(request.model);
+    const compat = this.behavior.enableNimModelQuirks
+      ? getNimModelCompatibility(effectiveModel)
+      : DEFAULT_NEUTRAL_COMPAT;
+
+    const contents = contentUnionToContents(request.contents);
+    const messages: OpenAIMessage[] = [];
+    const sys = request.config?.systemInstruction;
+    if (sys) {
+      const sysContents = contentUnionToContents(sys);
+      const sysText = sysContents
+        .flatMap((c) => c.parts ?? [])
+        .map((p) =>
+          typeof p === 'string' ? p : 'text' in p ? (p.text ?? '') : '',
+        )
+        .join('\n');
+      if (sysText) messages.push({ role: 'system', content: sysText });
+    }
+    messages.push(...this.contentsToOpenAIMessages(contents, compat));
+
+    const cfg = request.config ?? {};
+    const tools = m31aToolsToOpenAI(cfg.tools);
+    const includeEmptyTools =
+      this.behavior.includeEmptyToolsOnHistory &&
+      !tools &&
+      hasToolHistory(messages);
+
+    const thinkingFields: Record<string, unknown> = {};
+    if (this.behavior.thinkingStyle === 'nim') {
+      const thinkingPatch = resolveNimThinkingBodyPatch(
+        effectiveModel,
+        cfg.thinkingConfig,
+      );
+      if (thinkingPatch?.reasoningEffort !== undefined) {
+        thinkingFields['reasoning_effort'] = thinkingPatch.reasoningEffort;
+      }
+      if (thinkingPatch?.reasoningBudget !== undefined) {
+        thinkingFields['reasoning_budget'] = thinkingPatch.reasoningBudget;
+      }
+      if (thinkingPatch?.chatTemplateKwargs) {
+        thinkingFields['chat_template_kwargs'] =
+          thinkingPatch.chatTemplateKwargs;
+      }
+    } else if (
+      this.behavior.thinkingStyle === 'openai-effort' &&
+      this.behavior.modelCapabilities?.reasoning !== false
+    ) {
+      const effort = mapThinkingLevelToStandardEffort(
+        cfg.thinkingConfig?.thinkingLevel,
+      );
+      if (effort) {
+        thinkingFields['reasoning_effort'] = effort;
+      }
+    } else if (
+      this.behavior.thinkingStyle === 'openrouter-reasoning' &&
+      this.behavior.modelCapabilities?.reasoning !== false
+    ) {
+      const supportedParams =
+        this.behavior.modelCapabilities?.supportedParameters;
+      const supportsReasoningParam =
+        !supportedParams ||
+        supportedParams.includes('reasoning') ||
+        supportedParams.includes('include_reasoning');
+      const effort = mapThinkingLevelToStandardEffort(
+        cfg.thinkingConfig?.thinkingLevel,
+      );
+      if (supportsReasoningParam && effort) {
+        thinkingFields['reasoning'] = { effort };
+      }
+    }
+
+    const body: Record<string, unknown> = {
+      model: effectiveModel,
+      messages,
+      stream,
+      ...(stream ? { stream_options: { include_usage: true } } : {}),
+      ...(cfg.temperature != null ? { temperature: cfg.temperature } : {}),
+      ...(cfg.topP != null ? { top_p: cfg.topP } : {}),
+      ...(this.behavior.supportsTopK && cfg.topK != null
+        ? { top_k: cfg.topK }
+        : {}),
+      ...(cfg.maxOutputTokens != null
+        ? { [this.behavior.maxTokensField]: cfg.maxOutputTokens }
+        : {}),
+      ...(cfg.stopSequences?.length ? { stop: cfg.stopSequences } : {}),
+      ...(cfg.seed != null ? { seed: cfg.seed } : {}),
+      ...(tools
+        ? { tools, tool_choice: mapToolChoice(cfg.toolConfig) }
+        : includeEmptyTools
+          ? { tools: [] }
+          : {}),
+      ...thinkingFields,
+    };
+
+    const jsonSchema = isPlainRecord(cfg.responseJsonSchema)
+      ? cfg.responseJsonSchema
+      : isPlainRecord(cfg.responseSchema)
+        ? m31aSchemaToJsonSchema(cfg.responseSchema)
+        : undefined;
+    if (jsonSchema) {
+      body['response_format'] = {
+        type: 'json_schema',
+        json_schema: {
+          name: 'response',
+          schema: jsonSchema,
+        },
+      };
+    } else if (cfg.responseMimeType === 'application/json') {
+      body['response_format'] = { type: 'json_object' };
+    }
+    return { body, compat };
+  }
+
+  async generateContent(
+    request: GenerateContentParameters,
+    _userPromptId: string,
+    _role: LlmRole,
+  ): Promise<GenerateContentResponse> {
+    const { body, compat } = this.buildBody(request, false);
+    const label = this.behavior.providerLabel;
+    const res = await this.fetchImpl(
+      `${this.baseUrl}/chat/completions`,
+      this.buildFetchInit(
+        'POST',
+        this.headers(),
+        JSON.stringify(body),
+        request.config?.abortSignal,
+      ),
+    );
+    if (!res.ok) {
+      await this.throwHttpError(res, `${label} error`);
+    }
+    const raw: unknown = await res.json();
+    const json = isPlainRecord(raw) ? raw : {};
+    if (isPlainRecord(json['error'])) {
+      const msg =
+        asString(json['error']['message']) ?? JSON.stringify(json['error']);
+      const errStatus = asNumber(json['error']['code']) ?? 500;
+      throw new ApiError({
+        message: `${label} error: ${redactSecret(msg, this.apiKey)}`,
+        status: errStatus,
+      });
+    }
+    const choices = Array.isArray(json['choices']) ? json['choices'] : [];
+    const first = isPlainRecord(choices[0]) ? choices[0] : {};
+    const rawMsg = isPlainRecord(first['message']) ? first['message'] : {};
+    const rawToolCalls = Array.isArray(rawMsg['tool_calls'])
+      ? rawMsg['tool_calls'].filter(isOpenAIToolCall)
+      : undefined;
+    const reasoning =
+      extractNimReasoningText(rawMsg, compat.reasoningField) ??
+      (() => {
+        const detailText = extractReasoningDetailsText(rawMsg);
+        return detailText
+          ? { field: 'reasoning_details', text: detailText }
+          : undefined;
+      })();
+    const message = {
+      content: asString(rawMsg['content']) ?? null,
+      reasoningText: reasoning?.text,
+      tool_calls: rawToolCalls,
+    };
+    const finishReason =
+      asString(first['finish_reason']) ??
+      (rawToolCalls?.length ? 'tool_calls' : 'stop');
+    const rawUsage = isPlainRecord(json['usage'])
+      ? json['usage']
+      : isPlainRecord(first['usage'])
+        ? first['usage']
+        : undefined;
+    const usage = mapNimUsageMetadata(rawUsage);
+    return openAIMessageToM31aResponse(message, finishReason, usage);
+  }
+
+  async generateContentStream(
+    request: GenerateContentParameters,
+    _userPromptId: string,
+    _role: LlmRole,
+  ): Promise<AsyncGenerator<GenerateContentResponse>> {
+    const url = `${this.baseUrl}/chat/completions`;
+    const abortSignal = request.config?.abortSignal;
+    const { body, compat } = this.buildBody(request, true);
+    const label = this.behavior.providerLabel;
+    const apiKeyForRedaction = this.apiKey;
+    const init = this.buildFetchInit(
+      'POST',
+      this.headers(),
+      JSON.stringify(body),
+      abortSignal,
+    );
+    const res = await this.fetchImpl(url, init);
+    if (!res.ok) {
+      await this.throwHttpError(res, `${label} stream error`);
+    }
+    if (!res.body) {
+      const safeHeaders = extractSafeRateLimitHeaders(res.headers);
+      throw new ApiError({
+        message: `${label} stream error ${res.status}: empty response body`,
+        status: res.status,
+        ...(safeHeaders ? { headers: safeHeaders } : {}),
+      });
+    }
+    const responseBody = res.body;
+
+    async function* gen(): AsyncGenerator<GenerateContentResponse> {
+      const reader = responseBody.getReader();
+      const onAbort = () => {
+        void reader.cancel();
+      };
+      abortSignal?.addEventListener('abort', onAbort, { once: true });
+      const decoder = new TextDecoder();
+      let buffer = '';
+      const toolAcc = new Map<
+        number,
+        { id: string; name: string; args: string }
+      >();
+      let latestToolIndex: number | undefined;
+      let nextToolIndex = 0;
+      let finishReason: string | null = null;
+      let latestUsage: GenerateContentResponseUsageMetadata | undefined;
+      let observedReasoningField: string | undefined = compat.reasoningField;
+
+      const findToolIndexById = (
+        id: string | undefined,
+      ): number | undefined => {
+        if (!id) return undefined;
+        for (const [slot, entry] of toolAcc.entries()) {
+          if (entry.id === id) return slot;
+        }
+        return undefined;
+      };
+
+      const processLine = function* (
+        rawLine: string,
+      ): Generator<GenerateContentResponse> {
+        const line = rawLine.trim();
+        if (!line || !line.startsWith('data:')) return;
+        const data = line.slice(5).trim();
+        if (data === '[DONE]') return;
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(data);
+        } catch {
+          return;
+        }
+        if (!isPlainRecord(parsed)) return;
+        if (isPlainRecord(parsed['error'])) {
+          const errMsg =
+            asString(parsed['error']['message']) ??
+            JSON.stringify(parsed['error']);
+          const errStatus = asNumber(parsed['error']['code']) ?? 500;
+          throw new ApiError({
+            message: `${label} stream error: ${redactSecret(errMsg, apiKeyForRedaction)}`,
+            status: errStatus,
+          });
+        }
+        const choices = Array.isArray(parsed['choices'])
+          ? parsed['choices']
+          : [];
+        const choice = isPlainRecord(choices[0]) ? choices[0] : undefined;
+        const rawUsage = isPlainRecord(parsed['usage'])
+          ? parsed['usage']
+          : choice && isPlainRecord(choice['usage'])
+            ? choice['usage']
+            : undefined;
+        if (rawUsage) {
+          latestUsage = mapNimUsageMetadata(rawUsage) ?? latestUsage;
+        }
+        if (!choice) return;
+
+        const choiceFinishReason = asString(choice['finish_reason']);
+        if (choiceFinishReason) {
+          finishReason = choiceFinishReason;
+        }
+
+        const delta = isPlainRecord(choice['delta']) ? choice['delta'] : {};
+        const reasoning =
+          extractNimReasoningText(delta, observedReasoningField) ??
+          (() => {
+            const detailText = extractReasoningDetailsText(delta);
+            return detailText
+              ? { field: 'reasoning_details', text: detailText }
+              : undefined;
+          })();
+        if (reasoning) {
+          observedReasoningField = reasoning.field;
+          yield openAIMessageToM31aResponse(
+            { reasoningText: reasoning.text },
+            null,
+          );
+        }
+
+        const deltaContent = asString(delta['content']);
+        if (deltaContent) {
+          yield openAIMessageToM31aResponse({ content: deltaContent }, null);
+        }
+
+        const deltaToolCalls = Array.isArray(delta['tool_calls'])
+          ? delta['tool_calls']
+          : [];
+        for (const [position, rawTc] of deltaToolCalls.entries()) {
+          if (!isPlainRecord(rawTc)) continue;
+          const tcId = asString(rawTc['id']);
+          const matchedById = findToolIndexById(tcId);
+          const explicitIndex = asNumber(rawTc['index']);
+          const fallback =
+            deltaToolCalls.length > 1
+              ? position
+              : (latestToolIndex ?? position);
+          const existingFallback = toolAcc.get(fallback);
+          const slot =
+            explicitIndex ??
+            matchedById ??
+            (tcId && existingFallback?.id && existingFallback.id !== tcId
+              ? nextToolIndex
+              : fallback);
+
+          const cur = toolAcc.get(slot) ?? { id: '', name: '', args: '' };
+          if (tcId) {
+            cur.id = tcId;
+          }
+          const fn = isPlainRecord(rawTc['function'])
+            ? rawTc['function']
+            : undefined;
+          const fnName = fn ? asString(fn['name']) : undefined;
+          if (fnName) {
+            cur.name = fnName;
+          }
+          const fnArgs = fn ? asString(fn['arguments']) : undefined;
+          if (fnArgs) {
+            cur.args += fnArgs;
+          }
+          toolAcc.set(slot, cur);
+          latestToolIndex = slot;
+          nextToolIndex = Math.max(nextToolIndex, slot + 1);
+        }
+      };
+
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          let idx: number;
+          while ((idx = buffer.indexOf('\n')) >= 0) {
+            const line = buffer.slice(0, idx);
+            buffer = buffer.slice(idx + 1);
+            yield* processLine(line);
+          }
+        }
+        if (buffer.trim()) {
+          yield* processLine(buffer);
+        }
+      } finally {
+        abortSignal?.removeEventListener('abort', onAbort);
+      }
+
+      if (toolAcc.size > 0) {
+        const toolCalls: OpenAIToolCall[] = [...toolAcc.entries()]
+          .sort((a, b) => a[0] - b[0])
+          .map(([, v]) => ({
+            id: v.id || `call_${++toolCallCounter}`,
+            type: 'function',
+            function: { name: v.name, arguments: v.args || '{}' },
+          }));
+        yield openAIMessageToM31aResponse(
+          { content: null, tool_calls: toolCalls },
+          finishReason ?? 'tool_calls',
+          latestUsage,
+        );
+      } else {
+        yield openAIMessageToM31aResponse(
+          { content: null },
+          finishReason ?? 'stop',
+          latestUsage,
+        );
+      }
+    }
+    return gen();
+  }
+
+  async countTokens(
+    request: CountTokensParameters,
+  ): Promise<CountTokensResponse> {
+    const contents = contentUnionToContents(request.contents);
+    const text = contents
+      .flatMap((c) => c.parts ?? [])
+      .map((p) =>
+        typeof p === 'string'
+          ? p
+          : 'text' in p
+            ? (p.text ?? '')
+            : JSON.stringify(p),
+      )
+      .join(' ');
+    const totalTokens = Math.ceil(text.length / 4);
+    return { totalTokens };
+  }
+
+  async embedContent(
+    request: EmbedContentParameters,
+  ): Promise<EmbedContentResponse> {
+    const contents = contentUnionToContents(request.contents);
+    const input = contents
+      .flatMap((c) => c.parts ?? [])
+      .map((p) =>
+        typeof p === 'string' ? p : 'text' in p ? (p.text ?? '') : '',
+      )
+      .join('\n');
+    const cfg = request.config;
+    const outputDimensionality = cfg
+      ? asNumber(cfg['outputDimensionality'])
+      : undefined;
+    const inputType = cfg
+      ? asString(cfg['inputType'] ?? cfg['input_type'])
+      : undefined;
+    const truncate = cfg ? asString(cfg['truncate']) : undefined;
+    const encodingFormat = cfg
+      ? asString(cfg['encodingFormat'] ?? cfg['encoding_format'])
+      : undefined;
+    const embedSignal =
+      cfg?.['abortSignal'] instanceof AbortSignal
+        ? cfg['abortSignal']
+        : undefined;
+    const targetModel =
+      this.resolveEffectiveModel(request.model) === this.model && !request.model
+        ? this.embedModel
+        : (request.model ?? this.embedModel);
+
+    if (!targetModel) {
+      throw new ApiError({
+        message: `${this.behavior.providerLabel} embeddings error: no embedding model configured.`,
+        status: 400,
+      });
+    }
+
+    const res = await this.fetchImpl(
+      `${this.baseUrl}/embeddings`,
+      this.buildFetchInit(
+        'POST',
+        this.headers(),
+        JSON.stringify({
+          model: targetModel,
+          input,
+          ...(outputDimensionality ? { dimensions: outputDimensionality } : {}),
+          ...(inputType ? { input_type: inputType } : {}),
+          ...(truncate ? { truncate } : {}),
+          ...(encodingFormat ? { encoding_format: encodingFormat } : {}),
+        }),
+        embedSignal,
+      ),
+    );
+    if (!res.ok) {
+      await this.throwHttpError(
+        res,
+        `${this.behavior.providerLabel} embeddings error`,
+      );
+    }
+    const raw: unknown = await res.json();
+    const json = isPlainRecord(raw) ? raw : {};
+    const data = Array.isArray(json['data']) ? json['data'] : [];
+    const first = isPlainRecord(data[0]) ? data[0] : {};
+    const values = Array.isArray(first['embedding'])
+      ? first['embedding'].filter((v): v is number => typeof v === 'number')
+      : [];
+    const resp = new EmbedContentResponse();
+    resp.embeddings = [{ values }];
+    return resp;
+  }
+}

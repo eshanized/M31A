@@ -126,6 +126,10 @@ export class BaseLlmClient {
     private readonly authType?: AuthType,
   ) {}
 
+  private getActiveContentGenerator(): ContentGenerator {
+    return this.config.getContentGenerator?.() ?? this.contentGenerator;
+  }
+
   async generateJson(
     options: GenerateJsonOptions,
   ): Promise<Record<string, unknown>> {
@@ -197,7 +201,7 @@ export class BaseLlmClient {
     };
 
     const embedContentResponse =
-      await this.contentGenerator.embedContent(embedModelParams);
+      await this.getActiveContentGenerator().embedContent(embedModelParams);
     if (
       !embedContentResponse.embeddings ||
       embedContentResponse.embeddings.length === 0
@@ -242,7 +246,7 @@ export class BaseLlmClient {
       ? this.config.modelConfigService.getResolvedConfig(options.modelConfigKey)
           .model
       : this.config.getActiveModel();
-    const result = await this.contentGenerator.countTokens({
+    const result = await this.getActiveContentGenerator().countTokens({
       model,
       contents: options.contents,
       config: options.abortSignal
@@ -368,7 +372,7 @@ export class BaseLlmClient {
           config: finalConfig,
           contents,
         };
-        return this.contentGenerator.generateContent(
+        return this.getActiveContentGenerator().generateContent(
           requestParams,
           requestPromptId,
           requestRole,
