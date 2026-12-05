@@ -339,126 +339,122 @@ describe('ShellExecutionService', () => {
     it(
       'should use the discovered login PATH to resolve and execute host CLIs',
       async () => {
-        mockResolveShellEnvironment.mockImplementation(
-          async (env: NodeJS.ProcessEnv) => ({
-            ...env,
-            PATH: `/login/bin${path.delimiter}${env['PATH'] ?? ''}`,
-          }),
-        );
-        await simulateExecution(
-          'gh --version',
-          (pty) => {
-            pty.onExit.mock.calls[0][0]({ exitCode: 0, signal: null });
-          },
+      mockResolveShellEnvironment.mockImplementation(
+        async (env: NodeJS.ProcessEnv) => ({
+          ...env,
+          PATH: `/login/bin${path.delimiter}${env['PATH'] ?? ''}`,
+        }),
+      );
+      await simulateExecution(
+        'gh --version',
+        (pty) => {
+          pty.onExit.mock.calls[0][0]({ exitCode: 0, signal: null });
         },
+        { ...shellExecutionConfig, discoverLoginShellPath: true },
       );
 
-        expect(mockResolveShellEnvironment).toHaveBeenCalledWith(process.env);
-        expect(mockResolveExecutable).toHaveBeenCalledWith(
-          'bash',
-          `/login/bin${path.delimiter}/test/path`,
-        );
-        const spawnOptions = mockPtySpawn.mock.calls[0]?.[2] as {
-          env?: NodeJS.ProcessEnv;
-        };
-        expect(spawnOptions.env?.['PATH']).toBe(
-          `/login/bin${path.delimiter}/test/path`,
-        );
-      },
-    );
+      expect(mockResolveShellEnvironment).toHaveBeenCalledWith(process.env);
+      expect(mockResolveExecutable).toHaveBeenCalledWith(
+        'bash',
+        `/login/bin${path.delimiter}/test/path`,
+      );
+      const spawnOptions = mockPtySpawn.mock.calls[0]?.[2] as {
+        env?: NodeJS.ProcessEnv;
+      };
+      expect(spawnOptions.env?.['PATH']).toBe(
+        `/login/bin${path.delimiter}/test/path`,
+      );
+    });
 
     it(
       'should not import the host login PATH into an explicitly supplied environment',
       async () => {
-        const customEnv = {
-          PATH: '/workspace/bin',
-          SAFE_MARKER: 'preserved',
-        };
-        await simulateExecution(
-          'custom-cli --version',
-          (pty) => {
-            pty.onExit.mock.calls[0][0]({ exitCode: 0, signal: null });
-          },
+      const customEnv = {
+        PATH: '/workspace/bin',
+        SAFE_MARKER: 'preserved',
+      };
+      await simulateExecution(
+        'custom-cli --version',
+        (pty) => {
+          pty.onExit.mock.calls[0][0]({ exitCode: 0, signal: null });
         },
+        { ...shellExecutionConfig, env: customEnv },
       );
 
-        expect(mockResolveShellEnvironment).not.toHaveBeenCalled();
-        expect(mockResolveExecutable).toHaveBeenCalledWith(
-          'bash',
-          '/workspace/bin',
-        );
-        const spawnOptions = mockPtySpawn.mock.calls[0]?.[2] as {
-          env?: NodeJS.ProcessEnv;
-        };
-        expect(spawnOptions.env?.['PATH']).toBe('/workspace/bin');
-        expect(spawnOptions.env?.['SAFE_MARKER']).toBe('preserved');
-      },
-    );
+      expect(mockResolveShellEnvironment).not.toHaveBeenCalled();
+      expect(mockResolveExecutable).toHaveBeenCalledWith(
+        'bash',
+        '/workspace/bin',
+      );
+      const spawnOptions = mockPtySpawn.mock.calls[0]?.[2] as {
+        env?: NodeJS.ProcessEnv;
+      };
+      expect(spawnOptions.env?.['PATH']).toBe('/workspace/bin');
+      expect(spawnOptions.env?.['SAFE_MARKER']).toBe('preserved');
+    });
 
     it(
       'should resolve login PATH from the explicitly selected host environment',
       async () => {
-        const hostEnv = {
-          SHELL: '/bin/bash',
-          PATH: '/app/bin',
-          CUSTOM_FLAG: 'present',
-        };
-        mockResolveShellEnvironment.mockImplementation(
-          async (env: NodeJS.ProcessEnv) => ({
-            ...env,
-            PATH: `/login/bin${path.delimiter}${env['PATH'] ?? ''}`,
-          }),
-        );
-
-        await simulateExecution(
-          'gh --version',
-          (pty) => {
-            pty.onExit.mock.calls[0][0]({ exitCode: 0, signal: null });
-          },
-        },
+      const hostEnv = {
+        SHELL: '/bin/bash',
+        PATH: '/app/bin',
+        CUSTOM_FLAG: 'present',
+      };
+      mockResolveShellEnvironment.mockImplementation(
+        async (env: NodeJS.ProcessEnv) => ({
+          ...env,
+          PATH: `/login/bin${path.delimiter}${env['PATH'] ?? ''}`,
+        }),
       );
 
-        expect(mockResolveShellEnvironment).toHaveBeenCalledWith(hostEnv);
-        const spawnOptions = mockPtySpawn.mock.calls[0]?.[2] as {
-          env?: NodeJS.ProcessEnv;
-        };
-        expect(spawnOptions.env?.['PATH']).toBe('/login/bin:/app/bin');
-        expect(spawnOptions.env?.['CUSTOM_FLAG']).toBe('present');
-      },
-    );
+      await simulateExecution(
+        'gh --version',
+        (pty) => {
+          pty.onExit.mock.calls[0][0]({ exitCode: 0, signal: null });
+        },
+        { ...shellExecutionConfig, env: hostEnv, discoverLoginShellPath: true },
+      );
+
+      expect(mockResolveShellEnvironment).toHaveBeenCalledWith(hostEnv);
+      const spawnOptions = mockPtySpawn.mock.calls[0]?.[2] as {
+        env?: NodeJS.ProcessEnv;
+      };
+      expect(spawnOptions.env?.['PATH']).toBe('/login/bin:/app/bin');
+      expect(spawnOptions.env?.['CUSTOM_FLAG']).toBe('present');
+    });
 
     it(
       'should discover login PATH for sandboxed commands without importing other shell variables',
       async () => {
-        mockResolveShellEnvironment.mockImplementation(
-          async (env: NodeJS.ProcessEnv) => ({
-            ...env,
-            PATH: `/login/bin${path.delimiter}${env['PATH'] ?? ''}`,
-          }),
-        );
-        await simulateExecution(
-          'inside-sandbox --version',
-          (pty) => {
-            pty.onExit.mock.calls[0][0]({ exitCode: 0, signal: null });
-          },
-          {
-            ...shellExecutionConfig,
-            discoverLoginShellPath: true,
-            sandboxConfig: { enabled: true } as NonNullable<
-              ShellExecutionConfig['sandboxConfig']
-            >,
+      mockResolveShellEnvironment.mockImplementation(
+        async (env: NodeJS.ProcessEnv) => ({
+          ...env,
+          PATH: `/login/bin${path.delimiter}${env['PATH'] ?? ''}`,
+        }),
+      );
+      await simulateExecution(
+        'inside-sandbox --version',
+        (pty) => {
+          pty.onExit.mock.calls[0][0]({ exitCode: 0, signal: null });
+        },
+        {
+          ...shellExecutionConfig,
+          discoverLoginShellPath: true,
+          sandboxConfig: { enabled: true } as NonNullable<
+            ShellExecutionConfig['sandboxConfig']
+          >,
         },
       );
 
-        expect(mockResolveShellEnvironment).toHaveBeenCalledWith(process.env);
-        const spawnOptions = mockPtySpawn.mock.calls[0]?.[2] as {
-          env?: NodeJS.ProcessEnv;
-        };
-        expect(spawnOptions.env?.['PATH']).toBe(
-          `/login/bin${path.delimiter}/test/path`,
-        );
-      },
-    );
+      expect(mockResolveShellEnvironment).toHaveBeenCalledWith(process.env);
+      const spawnOptions = mockPtySpawn.mock.calls[0]?.[2] as {
+        env?: NodeJS.ProcessEnv;
+      };
+      expect(spawnOptions.env?.['PATH']).toBe(
+        `/login/bin${path.delimiter}/test/path`,
+      );
+    });
 
     it('should strip ANSI color codes from output', async () => {
       mockSerializeTerminalToObject.mockReturnValue(
@@ -520,8 +516,8 @@ describe('ShellExecutionService', () => {
           }
           pty.onExit.mock.calls[0][0]({ exitCode: 0, signal: null });
         },
-      },
-    );
+        { ...shellExecutionConfig, maxSerializedLines: 100 },
+      );
 
       expect(result.exitCode).toBe(0);
       // The terminal buffer output includes trailing spaces for each line (up to terminal width).
@@ -579,8 +575,8 @@ describe('ShellExecutionService', () => {
           pty.onData.mock.calls[0][0](chunk);
           pty.onExit.mock.calls[0][0]({ exitCode: 0, signal: null });
         },
-      },
-    );
+        { ...shellExecutionConfig, scrollback: scrollbackLimit },
+      );
 
       expect(result.exitCode).toBe(0);
 
@@ -654,8 +650,8 @@ describe('ShellExecutionService', () => {
         (pty) => {
           pty.onExit.mock.calls[0][0]({ exitCode: 0, signal: null });
         },
-      },
-    );
+        { ...shellExecutionConfig, env: hostEnv },
+      );
 
       const env = (mockPtySpawn.mock.calls[0]?.[2] as {
         env?: NodeJS.ProcessEnv;
@@ -674,90 +670,88 @@ describe('ShellExecutionService', () => {
     it(
       'preserves approved Git credential helpers and SSH agent for interactive commands',
       async () => {
-        const hostEnv = {
-          PATH: '/test/path',
-          HOME: '/home/tester',
-          GIT_ASKPASS: '/usr/bin/git-askpass',
-          SSH_ASKPASS: '/usr/bin/ssh-askpass',
-          SSH_AUTH_SOCK: '/run/user/1000/ssh-agent.sock',
-        };
+      const hostEnv = {
+        PATH: '/test/path',
+        HOME: '/home/tester',
+        GIT_ASKPASS: '/usr/bin/git-askpass',
+        SSH_ASKPASS: '/usr/bin/ssh-askpass',
+        SSH_AUTH_SOCK: '/run/user/1000/ssh-agent.sock',
+      };
 
-        await simulateExecution(
-          'git push',
-          (pty) => {
-            pty.onExit.mock.calls[0][0]({ exitCode: 0, signal: null });
-          },
-          {
-            ...shellExecutionConfig,
-            env: hostEnv,
-            allowGitCredentialHelpers: true,
-            allowSshCredentials: true,
-            allowSshAgent: true,
+      await simulateExecution(
+        'git push',
+        (pty) => {
+          pty.onExit.mock.calls[0][0]({ exitCode: 0, signal: null });
+        },
+        {
+          ...shellExecutionConfig,
+          env: hostEnv,
+          allowGitCredentialHelpers: true,
+          allowSshCredentials: true,
+          allowSshAgent: true,
         },
       );
 
-        const env = (mockPtySpawn.mock.calls[0]?.[2] as {
-          env?: NodeJS.ProcessEnv;
-        }).env!;
-        const overrides = readGitConfigOverrides(env);
-        expect(overrides).not.toContainEqual(['credential.helper', '']);
-        expect(overrides).not.toContainEqual(['core.sshCommand', '']);
-        expect(env['GIT_TERMINAL_PROMPT']).toBe('1');
-        expect(env['GCM_INTERACTIVE']).toBe('always');
-        expect(env['GH_PROMPT_DISABLED']).toBeUndefined();
-        expect(env['GIT_ASKPASS']).toBe('/usr/bin/git-askpass');
-        expect(env['SSH_ASKPASS']).toBe('/usr/bin/ssh-askpass');
-        expect(env['SSH_AUTH_SOCK']).toBe('/run/user/1000/ssh-agent.sock');
-      },
-    );
+      const env = (mockPtySpawn.mock.calls[0]?.[2] as {
+        env?: NodeJS.ProcessEnv;
+      }).env!;
+      const overrides = readGitConfigOverrides(env);
+      expect(overrides).not.toContainEqual(['credential.helper', '']);
+      expect(overrides).not.toContainEqual(['core.sshCommand', '']);
+      expect(env['GIT_TERMINAL_PROMPT']).toBe('1');
+      expect(env['GCM_INTERACTIVE']).toBe('always');
+      expect(env['GH_PROMPT_DISABLED']).toBeUndefined();
+      expect(env['GIT_ASKPASS']).toBe('/usr/bin/git-askpass');
+      expect(env['SSH_ASKPASS']).toBe('/usr/bin/ssh-askpass');
+      expect(env['SSH_AUTH_SOCK']).toBe('/run/user/1000/ssh-agent.sock');
+    });
 
     it(
       'keeps credential helpers available without enabling prompts for non-interactive execution',
       async () => {
-        const hostEnv = {
-          PATH: '/test/path',
-          HOME: '/home/tester',
-        };
-        const childProcess = new EventEmitter() as EventEmitter &
-          Partial<ChildProcess>;
-        childProcess.stdout = new EventEmitter() as Readable;
-        childProcess.stderr = new EventEmitter() as Readable;
-        childProcess.kill = vi.fn();
-        Object.defineProperty(childProcess, 'pid', {
-          value: 67890,
-          configurable: true,
-        });
-        mockCpSpawn.mockReturnValueOnce(childProcess);
-        const abortController = new AbortController();
-        const handle = await ShellExecutionService.execute(
-          'git push',
-          '/test/dir',
-          onOutputEventMock,
-          abortController.signal,
-          false,
-          {
-            ...shellExecutionConfig,
-            env: hostEnv,
-            allowGitCredentialHelpers: true,
-            allowSshCredentials: true,
+      const hostEnv = {
+        PATH: '/test/path',
+        HOME: '/home/tester',
+      };
+      const childProcess = new EventEmitter() as EventEmitter &
+        Partial<ChildProcess>;
+      childProcess.stdout = new EventEmitter() as Readable;
+      childProcess.stderr = new EventEmitter() as Readable;
+      childProcess.kill = vi.fn();
+      Object.defineProperty(childProcess, 'pid', {
+        value: 67890,
+        configurable: true,
+      });
+      mockCpSpawn.mockReturnValueOnce(childProcess);
+      const abortController = new AbortController();
+      const handle = await ShellExecutionService.execute(
+        'git push',
+        '/test/dir',
+        onOutputEventMock,
+        abortController.signal,
+        false,
+        {
+          ...shellExecutionConfig,
+          env: hostEnv,
+          allowGitCredentialHelpers: true,
+          allowSshCredentials: true,
         },
       );
 
-        const env = (mockCpSpawn.mock.calls[0]?.[2] as {
-          env?: NodeJS.ProcessEnv;
-        }).env!;
-        expect(readGitConfigOverrides(env)).not.toContainEqual([
-          'credential.helper',
-          '',
-        ]);
-        expect(env['GIT_TERMINAL_PROMPT']).toBe('0');
-        expect(env['GCM_INTERACTIVE']).toBe('never');
-        expect(env['GH_PROMPT_DISABLED']).toBe('1');
-        childProcess.emit('exit', 0, null);
-        childProcess.emit('close', 0, null);
-        await handle.result;
-      },
-    );
+      const env = (mockCpSpawn.mock.calls[0]?.[2] as {
+        env?: NodeJS.ProcessEnv;
+      }).env!;
+      expect(readGitConfigOverrides(env)).not.toContainEqual([
+        'credential.helper',
+        '',
+      ]);
+      expect(env['GIT_TERMINAL_PROMPT']).toBe('0');
+      expect(env['GCM_INTERACTIVE']).toBe('never');
+      expect(env['GH_PROMPT_DISABLED']).toBe('1');
+      childProcess.emit('exit', 0, null);
+      childProcess.emit('close', 0, null);
+      await handle.result;
+    });
   });
 
   describe('pty interaction', () => {
@@ -922,8 +916,8 @@ describe('ShellExecutionService', () => {
             allowedEnvironmentVariables: [],
             blockedEnvironmentVariables: [],
           },
-      },
-    );
+        },
+      );
       const result = await handle.result;
 
       expect(result.error).toBeInstanceOf(Error);
@@ -944,8 +938,8 @@ describe('ShellExecutionService', () => {
         (pty, abortController) => {
           abortController.abort();
           pty.onExit.mock.calls[0][0]({ exitCode: 1, signal: null });
-      },
-    );
+        },
+      );
 
       expect(result.aborted).toBe(true);
       // The process kill is mocked, so we just check that the flag is set.
@@ -967,8 +961,8 @@ describe('ShellExecutionService', () => {
           abortController.abort();
           await sigkillPromise; // Wait for SIGKILL to be sent before exiting.
           pty.onExit.mock.calls[0][0]({ exitCode: 0, signal: 9 });
-      },
-    );
+        },
+      );
 
       expect(result.aborted).toBe(true);
 
@@ -998,8 +992,8 @@ describe('ShellExecutionService', () => {
           }
           abortController.abort();
           pty.onExit.mock.calls[0][0]({ exitCode: 1, signal: null });
-      },
-    );
+        },
+      );
 
       // The main assertion here is implicit: the `await` for the result above
       // should complete without timing out. This proves that the resolution
@@ -1089,8 +1083,8 @@ describe('ShellExecutionService', () => {
 
       expect(mockMkdirSync).toHaveBeenCalledWith(
         expect.stringContaining('background-processes'),
-      },
-    );
+        { recursive: true, mode: 0o700 },
+      );
 
       // Verify initial output was written
       expect(
@@ -1203,8 +1197,8 @@ describe('ShellExecutionService', () => {
           // Simulate exit
           pty.onExit.mock.calls[0][0]({ exitCode: 0, signal: null });
         },
-      },
-    );
+        { ...shellExecutionConfig, originalCommand: 'history-test-cmd' },
+      );
 
       const history = ShellExecutionService.listBackgroundProcesses('default');
       expect(history[0]).toEqual(
@@ -1477,8 +1471,8 @@ describe('ShellExecutionService', () => {
           ...shellExecutionConfig,
           showColor: false,
           disableDynamicLineTrimming: true,
-      },
-    );
+        },
+      );
 
       const expected = createExpectedAnsiOutput('aredword');
 
@@ -1510,8 +1504,8 @@ describe('ShellExecutionService', () => {
           ...shellExecutionConfig,
           showColor: false,
           disableDynamicLineTrimming: true,
-      },
-    );
+        },
+      );
 
       const expected = createExpectedAnsiOutput(['line 1', 'line 2', 'line 3']);
 
@@ -2474,8 +2468,8 @@ describe('ShellExecutionService child_process fallback', () => {
                 cp.emit('exit', expectedExit.code, null);
                 cp.emit('close', expectedExit.code, null);
               }
-          },
-        );
+            },
+          );
 
           expect(result.aborted).toBe(true);
 
@@ -2495,8 +2489,8 @@ describe('ShellExecutionService child_process fallback', () => {
             ]);
           }
         });
-    },
-  );
+      },
+    );
 
     it('should gracefully attempt SIGKILL on linux if SIGTERM fails', async () => {
       mockPlatform.mockReturnValue('linux');
@@ -2518,8 +2512,8 @@ describe('ShellExecutionService child_process fallback', () => {
             allowedEnvironmentVariables: [],
             blockedEnvironmentVariables: [],
           },
-      },
-    );
+        },
+      );
 
       abortController.abort();
       await vi.advanceTimersByTimeAsync(0);
@@ -2754,8 +2748,8 @@ describe('ShellExecutionService execution method selection', () => {
           allowedEnvironmentVariables: [],
           blockedEnvironmentVariables: [],
         },
-    },
-  );
+      },
+    );
 
     // Simulate exit to allow promise to resolve
     mockChildProcess.emit('exit', 0, null);
@@ -2808,8 +2802,8 @@ describe('ShellExecutionService execution method selection', () => {
           Object.assign(mockChildProcess, { signalCode: 'SIGTERM' });
         }
         return true;
-    },
-  );
+      },
+    );
 
     const abortController1 = new AbortController();
     void ShellExecutionService.execute(
@@ -2954,8 +2948,8 @@ describe('ShellExecutionService environment variables', () => {
           allowedEnvironmentVariables: [],
           blockedEnvironmentVariables: [],
         },
-    },
-  );
+      },
+    );
 
     const cpEnv = mockCpSpawn.mock.calls[0][2].env;
     expect(cpEnv).not.toHaveProperty('MY_SENSITIVE_VAR');
@@ -3014,8 +3008,8 @@ describe('ShellExecutionService environment variables', () => {
           allowedEnvironmentVariables: [],
           blockedEnvironmentVariables: [],
         },
-    },
-  );
+      },
+    );
 
     const cpEnv = mockCpSpawn.mock.calls[0][2].env;
     expect(cpEnv).not.toHaveProperty('MY_SENSITIVE_VAR');
