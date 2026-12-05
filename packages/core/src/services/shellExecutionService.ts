@@ -158,6 +158,14 @@ export interface ShellExecutionConfig {
   originalCommand?: string;
   sessionId?: string;
   env?: Record<string, string | undefined>;
+  /** Discover the host login-shell PATH for a normal, unsandboxed ShellTool call. */
+  useHostShellEnvironment?: boolean;
+  /** Preserve user Git credential helpers after their access has been approved. */
+  allowGitCredentialHelpers?: boolean;
+  /** Preserve custom SSH configuration and askpass after its access has been approved. */
+  allowSshCredentials?: boolean;
+  /** Forward SSH_AUTH_SOCK only when its socket path is approved. */
+  allowSshAgent?: boolean;
   tempDir?: string;
 }
 
@@ -564,11 +572,12 @@ export class ShellExecutionService {
       executable = 'cmd.exe';
     }
 
+    const configuredEnv = shellExecutionConfig.env ?? process.env;
     const sourceEnv =
-      shellExecutionConfig.env ??
-      (!shellExecutionConfig.sandboxConfig?.enabled
-        ? await resolveShellEnvironment(process.env)
-        : process.env);
+      shellExecutionConfig.useHostShellEnvironment &&
+      !shellExecutionConfig.sandboxConfig?.enabled
+        ? await resolveShellEnvironment(configuredEnv)
+        : configuredEnv;
     const resolvedExecutable =
       resolveExecutable(executable, sourceEnv['PATH']) ?? executable;
 
@@ -631,10 +640,14 @@ export class ShellExecutionService {
     );
 
     const defaultGitOverrides: Array<[string, string]> = [
-      ['credential.helper', ''],
+      ...(!shellExecutionConfig.allowGitCredentialHelpers
+        ? [['credential.helper', ''] as [string, string]]
+        : []),
       ['core.fsmonitor', ''],
       ['core.hooksPath', ''],
-      ['core.sshCommand', ''],
+      ...(!shellExecutionConfig.allowSshCredentials
+        ? [['core.sshCommand', ''] as [string, string]]
+        : []),
       ['core.pager', 'cat'],
       ['core.editor', ''],
       ['sequence.editor', ''],
@@ -651,15 +664,54 @@ export class ShellExecutionService {
 
     baseEnv['GIT_CONFIG_COUNT'] = gitConfigCount.toString();
 
+    const canPromptForCredentials =
+      isInteractive &&
+      (shellExecutionConfig.allowGitCredentialHelpers ||
+        shellExecutionConfig.allowSshCredentials);
+
     Object.assign(baseEnv, {
-      GIT_TERMINAL_PROMPT: '0',
-      GIT_ASKPASS: '',
-      SSH_ASKPASS: '',
-      GH_PROMPT_DISABLED: '1',
-      GCM_INTERACTIVE: 'never',
+      GIT_TERMINAL_PROMPT: canPromptForCredentials ? '1' : '0',
+      GCM_INTERACTIVE: canPromptForCredentials ? 'always' : 'never',
       DISPLAY: '',
       DBUS_SESSION_BUS_ADDRESS: '',
     });
+
+    if (
+      canPromptForCredentials &&
+      shellExecutionConfig.allowGitCredentialHelpers
+    ) {
+      delete baseEnv['GH_PROMPT_DISABLED'];
+    } else {
+      baseEnv['GH_PROMPT_DISABLED'] = '1';
+    }
+
+    if (shellExecutionConfig.allowGitCredentialHelpers) {
+      if (sourceEnv['GIT_ASKPASS']) {
+        baseEnv['GIT_ASKPASS'] = sourceEnv['GIT_ASKPASS'];
+      }
+    } else {
+      baseEnv['GIT_ASKPASS'] = '';
+    }
+
+    if (shellExecutionConfig.allowSshCredentials) {
+      if (sourceEnv['SSH_ASKPASS']) {
+        baseEnv['SSH_ASKPASS'] = sourceEnv['SSH_ASKPASS'];
+      }
+    } else {
+      baseEnv['SSH_ASKPASS'] = '';
+    }
+
+    const sshAuthSocket = sourceEnv['SSH_AUTH_SOCK'];
+    if (
+      shellExecutionConfig.allowSshAgent &&
+      sshAuthSocket &&
+      path.isAbsolute(sshAuthSocket)
+    ) {
+      // SSH_AUTH_SOCK is normally redacted by the environment sanitizer.
+      // Forward only after the command's sandbox permission explicitly grants
+      // this socket path.
+      baseEnv['SSH_AUTH_SOCK'] = sshAuthSocket;
+    }
 
     // 3. Prepare Sandboxed Command
     const sandboxedCommand = await sandboxManager.prepareCommand({
