@@ -190,6 +190,18 @@ describe('resolveShellCredentialAccess', () => {
     ).toBe(true);
   });
 
+  it('does not forward an SSH agent outside the granted SSH directory', () => {
+    expect(
+      resolveShellCredentialAccess({
+        commandRoots: ['ssh'],
+        permissionSources: [grants([`${SSH_CONFIG}`])],
+        sandboxEnabled: true,
+        homeDirectory: HOME,
+        sshAuthSocket: HOME,
+      }).allowSshAgent,
+    ).toBe(false);
+  });
+
   it('recognizes UNC-style home paths', () => {
     const home = '\\\\server\\share\\tester';
     expect(
