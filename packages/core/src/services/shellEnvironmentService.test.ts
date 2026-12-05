@@ -113,9 +113,9 @@ describe('createShellEnvironmentResolver', () => {
     child.emit('close', 0, null);
     const result = await resultPromise;
 
-    expect(result.PATH).toBe('/opt/homebrew/bin:/usr/bin:/app/bin');
-    expect(result.API_TOKEN).toBe(env.API_TOKEN);
-    expect(env.PATH).toBe('/app/bin:/usr/bin');
+    expect(result['PATH']).toBe('/opt/homebrew/bin:/usr/bin:/app/bin');
+    expect(result['API_TOKEN']).toBe(env['API_TOKEN']);
+    expect(env['PATH']).toBe('/app/bin:/usr/bin');
     expect(Object.keys(result)).toEqual(Object.keys(env));
   });
 
@@ -365,7 +365,7 @@ describe('createShellEnvironmentResolver', () => {
     firstChild.emit('close', 0, null);
     await firstPromise;
 
-    env.PATH = '/app/bin:/new/bin';
+    env['PATH'] = '/app/bin:/new/bin';
     const secondPromise = resolver(env);
     const secondChild = spawn.mock.results[1]?.value as ReturnType<typeof createChild>;
     secondChild.stdout?.emit('data', Buffer.from(`${MARKER}/new-login/bin:/app/bin:/new/bin\n`));
@@ -383,7 +383,7 @@ describe('createShellEnvironmentResolver', () => {
     try {
       const resolver = createShellEnvironmentResolver();
       const result = await resolver();
-      expect(result.PATH).toBe(process.env['PATH']);
+      expect(result['PATH']).toBe(process.env['PATH']);
     } finally {
       if (previousSkip === undefined) {
         delete process.env['M31A_SKIP_LOGIN_SHELL_PATH'];
