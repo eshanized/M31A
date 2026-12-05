@@ -167,6 +167,11 @@ describe('proactivePermissions', () => {
       'should request read-only configuration for common external coding CLIs',
       async () => {
       vi.mocked(fs.promises.access).mockResolvedValue(undefined);
+      const xdgConfigHome =
+        process.env['XDG_CONFIG_HOME'] &&
+        path.isAbsolute(process.env['XDG_CONFIG_HOME'])
+          ? process.env['XDG_CONFIG_HOME']
+          : path.join(homeDir, '.config');
 
       const gh = await getProactiveToolSuggestions('gh');
       const ghConfig = path.join(xdgConfigHome, 'gh');
