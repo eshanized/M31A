@@ -1003,7 +1003,7 @@ export class ShellToolInvocation extends BaseToolInvocation<
           {
             ...shellExecutionConfig,
             env: this.context.config.env,
-            useHostShellEnvironment: !this.context.config.getSandboxEnabled(),
+            discoverLoginShellPath: true,
             allowGitCredentialHelpers:
               credentialAccess.allowGitCredentialHelpers,
             allowSshCredentials: credentialAccess.allowSshCredentials,
