@@ -238,7 +238,9 @@ describe('createShellEnvironmentResolver', () => {
     });
   });
 
-  it('uses the platform fallback when the account login shell lookup throws', async () => {
+  it(
+    'uses the platform fallback when the account login shell lookup throws',
+    async () => {
     const child = createChild();
     const spawn = vi.fn(
       (_file: string, _args: string[], _options: SpawnOptions) => child,
@@ -256,7 +258,10 @@ describe('createShellEnvironmentResolver', () => {
       expect.any(Array),
       expect.any(Object),
     );
-    child.stdout?.emit('data', Buffer.from(`${MARKER}/usr/local/bin:/usr/bin\n`));
+    child.stdout?.emit(
+      'data',
+      Buffer.from(`${MARKER}/usr/local/bin:/usr/bin\n`),
+    );
     child.emit('close', 0, null);
     await expect(promise).resolves.toMatchObject({
       PATH: '/usr/local/bin:/usr/bin',
@@ -329,7 +334,9 @@ describe('createShellEnvironmentResolver', () => {
     await expect(promise).resolves.toMatchObject({ PATH: '/app/bin' });
   });
 
-  it('keeps PATH absent when neither source has one and memoizes that result', async () => {
+  it(
+    'keeps PATH absent when neither source has one and memoizes that result',
+    async () => {
     const child = createChild();
     const spawn = vi.fn(
       (_file: string, _args: string[], _options: SpawnOptions) => child,
@@ -433,7 +440,9 @@ describe('createShellEnvironmentResolver', () => {
     await expect(promise).resolves.toMatchObject({ PATH: '/app/bin' });
   });
 
-  it('reuses equivalent snapshots and refreshes after environment changes', async () => {
+  it(
+    'reuses equivalent snapshots and refreshes after environment changes',
+    async () => {
     const children = [createChild(), createChild()];
     const spawn = vi.fn(() => children.shift()!);
     const resolver = createResolver(spawn as unknown as LoginShellSpawn);
