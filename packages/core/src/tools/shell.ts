@@ -470,7 +470,7 @@ export class ShellToolInvocation extends BaseToolInvocation<
 
         if (rawRootCommand) {
           const rootCommand = normalizeCommand(rawRootCommand);
-          const proactive = await getProactiveToolSuggestions(rootCommand);
+          const proactive = await getProactiveToolSuggestions(rootCommand, this.context.config.env);
           if (proactive) {
             const mode = this.context.config.getApprovalMode();
             const modeConfig =
@@ -1275,7 +1275,7 @@ export class ShellToolInvocation extends BaseToolInvocation<
           // Proactive permission suggestions for Node ecosystem tools
           if (this.context.config.getSandboxEnabled()) {
             const proactive =
-              await getProactiveToolSuggestions(rootCommandDisplay);
+              await getProactiveToolSuggestions(rootCommandDisplay, this.context.config.env);
             if (proactive) {
               if (proactive.network) {
                 sandboxDenial.network = true;
