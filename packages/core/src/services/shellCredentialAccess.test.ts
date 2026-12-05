@@ -51,7 +51,7 @@ describe('resolveShellCredentialAccess', () => {
     });
   });
 
-  it('requires network permission before granting credentials in a sandbox', () => {
+  it('requires network permission in a sandbox', () => {
     expect(
       resolveShellCredentialAccess({
         commandRoots: ['git'],
@@ -67,7 +67,7 @@ describe('resolveShellCredentialAccess', () => {
     });
   });
 
-  it('enables Git credential helpers only after a read grant for Git credentials', () => {
+  it('enables Git helpers after a read grant', () => {
     expect(
       resolveShellCredentialAccess({
         commandRoots: ['git'],
@@ -82,7 +82,7 @@ describe('resolveShellCredentialAccess', () => {
     });
   });
 
-  it('recognizes a parent directory read grant for GitHub CLI credentials', () => {
+  it('recognizes a parent config-directory grant', () => {
     expect(
       resolveShellCredentialAccess({
         commandRoots: ['gh'],
@@ -112,7 +112,7 @@ describe('resolveShellCredentialAccess', () => {
     });
   });
 
-  it('forwards the SSH agent only when its socket path is explicitly granted', () => {
+  it('forwards SSH agent only for an approved socket', () => {
     expect(
       resolveShellCredentialAccess({
         commandRoots: ['git'],
@@ -144,7 +144,7 @@ describe('resolveShellCredentialAccess', () => {
     });
   });
 
-  it('allows credentials when a parent directory grant contains the config', () => {
+  it('allows a parent-directory credential grant', () => {
     expect(
       resolveShellCredentialAccess({
         commandRoots: ['gh'],
@@ -155,7 +155,7 @@ describe('resolveShellCredentialAccess', () => {
     ).toBe(true);
   });
 
-  it('does not treat an unrelated sibling directory as a credential grant', () => {
+  it('rejects unrelated sibling path grants', () => {
     expect(
       resolveShellCredentialAccess({
         commandRoots: ['git'],
@@ -214,7 +214,7 @@ describe('resolveShellCredentialAccess', () => {
     ).toBe(true);
   });
 
-  it('allows SSH-agent forwarding in an unsandboxed session with an absolute socket', () => {
+  it('allows host SSH-agent forwarding', () => {
     expect(
       resolveShellCredentialAccess({
         commandRoots: ['scp'],
