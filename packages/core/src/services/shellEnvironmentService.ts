@@ -45,7 +45,6 @@ export function mergePathEntries(
   return entries.length > 0 ? entries.join(delimiter) : undefined;
 }
 
-
 /**
  * Config.env is an override set, not a complete process environment. Compose
  * it over the inherited host environment before resolving PATH or execution
@@ -153,7 +152,7 @@ function probeLoginShellPath(
 /**
  * Resolves a GUI-launched process's login-shell PATH without importing shell
  * startup credentials or arbitrary environment variables. Results are cached
- * per environment snapshot and refreshed when SHELL or PATH changes.
+ * per environment snapshot so any shell profile input change refreshes it.
  */
 export function createShellEnvironmentResolver(
   options: ShellEnvironmentResolverOptions = {},
