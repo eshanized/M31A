@@ -153,8 +153,13 @@ describe('proactivePermissions', () => {
       expect(permissions?.fileSystem?.write).toContain(
         path.join(homeDir, '.git-credentials'),
       );
+      const xdgConfigHome =
+        process.env['XDG_CONFIG_HOME'] &&
+        path.isAbsolute(process.env['XDG_CONFIG_HOME'])
+          ? process.env['XDG_CONFIG_HOME']
+          : path.join(homeDir, '.config');
       expect(permissions?.fileSystem?.read).toContain(
-        path.join(homeDir, '.config', 'gh'),
+        path.join(xdgConfigHome, 'gh'),
       );
     });
 
@@ -164,12 +169,9 @@ describe('proactivePermissions', () => {
       vi.mocked(fs.promises.access).mockResolvedValue(undefined);
 
       const gh = await getProactiveToolSuggestions('gh');
-      expect(gh?.fileSystem?.read).toContain(
-        path.join(homeDir, '.config', 'gh'),
-      );
-      expect(gh?.fileSystem?.write).toContain(
-        path.join(homeDir, '.config', 'gh'),
-      );
+      const ghConfig = path.join(xdgConfigHome, 'gh');
+      expect(gh?.fileSystem?.read).toContain(ghConfig);
+      expect(gh?.fileSystem?.write).toContain(ghConfig);
 
       const claude = await getProactiveToolSuggestions('claude');
       expect(claude?.fileSystem?.read).toContain(
