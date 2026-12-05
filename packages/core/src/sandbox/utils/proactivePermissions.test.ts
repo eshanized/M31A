@@ -212,8 +212,13 @@ describe('proactivePermissions', () => {
         expect(opencode?.fileSystem?.read).toContain(
           path.join(xdgConfigHome, 'opencode'),
         );
+        const xdgDataHome =
+          process.env['XDG_DATA_HOME'] &&
+          path.isAbsolute(process.env['XDG_DATA_HOME'])
+            ? process.env['XDG_DATA_HOME']
+            : path.join(homeDir, '.local', 'share');
         expect(opencode?.fileSystem?.write).toContain(
-          path.join(homeDir, '.local', 'share', 'opencode'),
+          path.join(xdgDataHome, 'opencode'),
         );
 
         const aider = await getProactiveToolSuggestions('aider');
