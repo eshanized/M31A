@@ -119,8 +119,9 @@ export async function getProactiveToolSuggestions(
     readOnlyPaths.push(path.join(home, '.git-credentials'));
     readOnlyPaths.push(path.join(home, '.config', 'gh'));
     readOnlyPaths.push(path.join(home, '.config', 'git'));
-    if (process.env['SSH_AUTH_SOCK'] && path.isAbsolute(process.env['SSH_AUTH_SOCK'])) {
-      readOnlyPaths.push(process.env['SSH_AUTH_SOCK']);
+    const sshAuthSocket = process.env['SSH_AUTH_SOCK'];
+    if (sshAuthSocket && path.isAbsolute(sshAuthSocket)) {
+      readOnlyPaths.push(sshAuthSocket);
     }
     optionalCachePaths.push(path.join(home, '.cache'));
   } else if (normalizedCommand === 'gh') {
@@ -146,8 +147,9 @@ export async function getProactiveToolSuggestions(
     normalizedCommand === 'sftp'
   ) {
     readOnlyPaths.push(path.join(home, '.ssh'));
-    if (process.env['SSH_AUTH_SOCK'] && path.isAbsolute(process.env['SSH_AUTH_SOCK'])) {
-      readOnlyPaths.push(process.env['SSH_AUTH_SOCK']);
+    const sshAuthSocket = process.env['SSH_AUTH_SOCK'];
+    if (sshAuthSocket && path.isAbsolute(sshAuthSocket)) {
+      readOnlyPaths.push(sshAuthSocket);
     }
   }
 
