@@ -115,7 +115,7 @@ describe('ShellTool Proactive Expansion', () => {
 
     expect(
       proactivePermissions.getProactiveToolSuggestions,
-    ).toHaveBeenCalledWith('npm');
+    ).toHaveBeenCalledWith('npm', expect.any(Object));
   });
 
   it('should normalize command names (lowercase and strip .exe) when sandboxing is enabled', async () => {
@@ -136,7 +136,7 @@ describe('ShellTool Proactive Expansion', () => {
 
     expect(
       proactivePermissions.getProactiveToolSuggestions,
-    ).toHaveBeenCalledWith('npm');
+    ).toHaveBeenCalledWith('npm', expect.any(Object));
   });
 
   it('should NOT request expansion if paths are already approved (case-insensitive subpath)', async () => {
