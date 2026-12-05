@@ -772,19 +772,63 @@ export function buildBrowserModelIndex(
   };
 }
 
+function matchesProviderFilter(
+  row: ModelBrowserModelRow | ModelBrowserActionRow,
+  providerFilter?: string,
+): boolean {
+  if (!providerFilter || providerFilter === 'all') {
+    return true;
+  }
+  if (row.kind === 'model') {
+    return row.selection.providerId === providerFilter;
+  }
+  if (row.providerId) {
+    return row.providerId === providerFilter;
+  }
+  return (
+    row.action === 'thinking_effort' ||
+    row.action === 'context_window' ||
+    row.action === 'refresh'
+  );
+}
+
 export function filterBrowserRows(
   index: ModelBrowserIndex,
   query: string,
+  providerFilter?: string,
 ): ModelBrowserRow[] {
+  const normalizedFilter =
+    providerFilter && providerFilter !== 'all'
+      ? normalizeProviderId(providerFilter)
+      : 'all';
   const trimmed = query.trim();
   if (!trimmed) {
-    return index.rows;
+    if (normalizedFilter === 'all') {
+      return index.rows;
+    }
+    const filtered: ModelBrowserRow[] = [];
+    let pendingHeader: ModelBrowserHeaderRow | null = null;
+    for (const row of index.rows) {
+      if (row.kind === 'header') {
+        pendingHeader = row;
+        continue;
+      }
+      if (!matchesProviderFilter(row, normalizedFilter)) {
+        continue;
+      }
+      if (pendingHeader) {
+        filtered.push(pendingHeader);
+        pendingHeader = null;
+      }
+      filtered.push(row);
+    }
+    return filtered;
   }
 
   const terms = trimmed.split(/\s+/).filter(Boolean);
   const firstTerm = terms[0];
   if (!firstTerm) {
-    return index.rows;
+    return filterBrowserRows(index, '', normalizedFilter);
   }
   let results: readonly ModelBrowserSearchMatch[] = index.fzf.find(firstTerm);
   for (let i = 1; i < terms.length; i++) {
@@ -794,6 +838,11 @@ export function filterBrowserRows(
     }
     const matchedKeys = new Set(index.fzf.find(term).map((r) => r.item.key));
     results = results.filter((r) => matchedKeys.has(r.item.key));
+  }
+  if (normalizedFilter !== 'all') {
+    results = results.filter((r) =>
+      matchesProviderFilter(r.item, normalizedFilter),
+    );
   }
   if (results.length === 0) {
     return [];
