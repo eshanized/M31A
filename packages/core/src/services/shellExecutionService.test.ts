@@ -36,6 +36,7 @@ const mockCloseSync = vi.hoisted(() => vi.fn());
 const mockGetPty = vi.hoisted(() => vi.fn());
 const mockSerializeTerminalToObject = vi.hoisted(() => vi.fn());
 const mockResolveExecutable = vi.hoisted(() => vi.fn());
+const mockResolveShellEnvironment = vi.hoisted(() => vi.fn());
 const mockDebugLogger = vi.hoisted(() => ({
   log: vi.fn(),
   warn: vi.fn(),
@@ -90,6 +91,9 @@ vi.mock('node:child_process', async (importOriginal) => {
     spawn: mockCpSpawn,
   };
 });
+vi.mock('./shellEnvironmentService.js', () => ({
+  resolveShellEnvironment: mockResolveShellEnvironment,
+}));
 vi.mock('../utils/textUtils.js', () => ({
   isBinary: mockIsBinary,
 }));
@@ -233,6 +237,9 @@ describe('ShellExecutionService', () => {
     mockIsBinary.mockReturnValue(false);
     mockPlatform.mockReturnValue('linux');
     mockResolveExecutable.mockImplementation((exe: string) => exe);
+    mockResolveShellEnvironment.mockImplementation(
+      async (env: NodeJS.ProcessEnv) => ({ ...env }),
+    );
     process.env['PATH'] = '/test/path';
     mockGetPty.mockResolvedValue({
       module: { spawn: mockPtySpawn },
@@ -327,6 +334,72 @@ describe('ShellExecutionService', () => {
         type: 'data',
         chunk: createExpectedAnsiOutput('file1.txt'),
       });
+    });
+
+    it('should use the discovered login PATH to resolve and execute host CLIs', async () => {
+      mockResolveShellEnvironment.mockImplementation(
+        async (env: NodeJS.ProcessEnv) => ({
+          ...env,
+          PATH: `/login/bin${path.delimiter}${env['PATH'] ?? ''}`,
+        }),
+      );
+      await simulateExecution('gh --version', (pty) => {
+        pty.onExit.mock.calls[0][0]({ exitCode: 0, signal: null });
+      });
+
+      expect(mockResolveShellEnvironment).toHaveBeenCalledWith(process.env);
+      expect(mockResolveExecutable).toHaveBeenCalledWith(
+        'bash',
+        `/login/bin${path.delimiter}/test/path`,
+      );
+      const spawnOptions = mockPtySpawn.mock.calls[0]?.[2] as {
+        env?: NodeJS.ProcessEnv;
+      };
+      expect(spawnOptions.env?.['PATH']).toBe(
+        `/login/bin${path.delimiter}/test/path`,
+      );
+    });
+
+    it('should not import the host login PATH into an explicitly supplied environment', async () => {
+      const customEnv = {
+        PATH: '/workspace/bin',
+        SAFE_MARKER: 'preserved',
+      };
+      await simulateExecution(
+        'custom-cli --version',
+        (pty) => {
+          pty.onExit.mock.calls[0][0]({ exitCode: 0, signal: null });
+        },
+        { ...shellExecutionConfig, env: customEnv },
+      );
+
+      expect(mockResolveShellEnvironment).not.toHaveBeenCalled();
+      expect(mockResolveExecutable).toHaveBeenCalledWith(
+        'bash',
+        '/workspace/bin',
+      );
+      const spawnOptions = mockPtySpawn.mock.calls[0]?.[2] as {
+        env?: NodeJS.ProcessEnv;
+      };
+      expect(spawnOptions.env?.['PATH']).toBe('/workspace/bin');
+      expect(spawnOptions.env?.['SAFE_MARKER']).toBe('preserved');
+    });
+
+    it('should not import the host login PATH into sandboxed execution', async () => {
+      await simulateExecution(
+        'inside-sandbox --version',
+        (pty) => {
+          pty.onExit.mock.calls[0][0]({ exitCode: 0, signal: null });
+        },
+        {
+          ...shellExecutionConfig,
+          sandboxConfig: { enabled: true } as NonNullable<
+            ShellExecutionConfig['sandboxConfig']
+          >,
+        },
+      );
+
+      expect(mockResolveShellEnvironment).not.toHaveBeenCalled();
     });
 
     it('should strip ANSI color codes from output', async () => {
@@ -664,6 +737,9 @@ describe('ShellExecutionService', () => {
 
       expect(result.error).toBeInstanceOf(Error);
       expect(result.error?.message).toContain('Simulated PTY spawn error');
+      expect(mockCpSpawn.mock.calls[0]?.[2]).toEqual(
+        expect.objectContaining({ stdio: ['pipe', 'pipe', 'pipe'] }),
+      );
       expect(result.exitCode).toBe(1);
       expect(result.output).toBe('');
       expect(handle.pid).toBeUndefined();
@@ -2844,7 +2920,10 @@ describe('ShellExecutionService environment variables', () => {
       configWithSandbox,
     );
 
-    expect(mockResolveExecutable).toHaveBeenCalledWith(expect.any(String));
+    expect(mockResolveExecutable).toHaveBeenCalledWith(
+      expect.any(String),
+      '/test/path',
+    );
     expect(mockSandboxManager.prepareCommand).toHaveBeenCalledWith(
       expect.objectContaining({
         command: '/bin/bash/resolved',

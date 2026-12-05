@@ -15,6 +15,7 @@ import {
   M31A_IN_SHELL_ENV_VAR_VALUE,
   type ShellType,
 } from '../utils/shell-utils.js';
+import { resolveShellEnvironment } from './shellEnvironmentService.js';
 import { isBinary, truncateString } from '../utils/textUtils.js';
 import pkg from '@xterm/headless';
 import { debugLogger } from '../utils/debugLogger.js';
@@ -563,7 +564,13 @@ export class ShellExecutionService {
       executable = 'cmd.exe';
     }
 
-    const resolvedExecutable = resolveExecutable(executable) ?? executable;
+    const sourceEnv =
+      shellExecutionConfig.env ??
+      (!shellExecutionConfig.sandboxConfig?.enabled
+        ? await resolveShellEnvironment(process.env)
+        : process.env);
+    const resolvedExecutable =
+      resolveExecutable(executable, sourceEnv['PATH']) ?? executable;
 
     const guardedCommand = ensurePromptvarsDisabled(commandToExecute, shell);
     const finalCommand = injectUtf8CodepageForPty(
@@ -575,7 +582,6 @@ export class ShellExecutionService {
     const spawnArgs = [...argsPrefix, finalCommand];
 
     // 2. Prepare Environment
-    const sourceEnv = shellExecutionConfig.env ?? process.env;
     const gitConfigKeys: string[] = [];
     for (const key in sourceEnv) {
       if (key.startsWith('GIT_CONFIG_')) {
@@ -714,7 +720,7 @@ export class ShellExecutionService {
       const isBun = 'bun' in process.versions;
       const child = cpSpawn(finalExecutable, finalArgs, {
         cwd: finalCwd,
-        stdio: ['ignore', 'pipe', 'pipe'],
+        stdio: [isInteractive ? 'pipe' : 'ignore', 'pipe', 'pipe'],
         windowsVerbatimArguments: isWindows ? false : undefined,
         shell: false,
         detached: !isWindows && !isBun,
@@ -929,8 +935,8 @@ export class ShellExecutionService {
         }
       };
 
-      child.stdout.on('data', (data) => handleOutput(data, 'stdout'));
-      child.stderr.on('data', (data) => handleOutput(data, 'stderr'));
+      child.stdout?.on('data', (data) => handleOutput(data, 'stdout'));
+      child.stderr?.on('data', (data) => handleOutput(data, 'stderr'));
       child.on('error', (err) => {
         error = err;
         handleExit(1, null);
