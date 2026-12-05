@@ -7,6 +7,28 @@ const LOGIN_SHELL_PATH_MARKER = '__M31A_LOGIN_SHELL_PATH__=';
 const DEFAULT_PROBE_TIMEOUT_MS = 5_000;
 const MAX_PROBE_OUTPUT_LENGTH = 64 * 1024;
 const MAX_ENVIRONMENT_CACHE_ENTRIES = 16;
+const PATH_AFFECTING_ENVIRONMENT_KEYS = [
+  'PATH',
+  'SHELL',
+  'HOME',
+  'USERPROFILE',
+  'ZDOTDIR',
+  'XDG_CONFIG_HOME',
+  'M31A_SKIP_LOGIN_SHELL_PATH',
+  'BASH_ENV',
+  'ENV',
+  'NVM_DIR',
+  'NVM_BIN',
+  'FNM_DIR',
+  'FNM_MULTISHELL_PATH',
+  'VOLTA_HOME',
+  'ASDF_DATA_DIR',
+  'MISE_DATA_DIR',
+  'BUN_INSTALL',
+  'CARGO_HOME',
+  'GOPATH',
+  'HOMEBREW_PREFIX',
+] as const;
 
 export type LoginShellSpawn = typeof nodeSpawn;
 
@@ -76,9 +98,10 @@ function createEnvironmentSnapshotKey(
   shellPath: string,
   env: NodeJS.ProcessEnv,
 ): string {
-  const snapshot = Object.keys(env)
-    .sort()
-    .map((name) => [name, env[name] ?? null]);
+  const snapshot = PATH_AFFECTING_ENVIRONMENT_KEYS.map((name) => [
+    name,
+    env[name] ?? null,
+  ]);
   return createHash('sha256')
     .update(JSON.stringify([platform, shellPath, snapshot]))
     .digest('hex');
@@ -208,9 +231,7 @@ export function createShellEnvironmentResolver(
     cache.set(cacheKey, result);
     if (cache.size > MAX_ENVIRONMENT_CACHE_ENTRIES) {
       const oldestKey = cache.keys().next().value;
-      if (oldestKey !== undefined) {
-        cache.delete(oldestKey);
-      }
+      cache.delete(oldestKey!);
     }
     const resolvedPath = await result;
     return resolvedPath ? { ...env, PATH: resolvedPath } : { ...env };
