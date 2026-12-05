@@ -336,7 +336,9 @@ describe('ShellExecutionService', () => {
       });
     });
 
-    it('should use the discovered login PATH to resolve and execute host CLIs', async () => {
+    it(
+      'should use the discovered login PATH to resolve and execute host CLIs',
+      async () => {
       mockResolveShellEnvironment.mockImplementation(
         async (env: NodeJS.ProcessEnv) => ({
           ...env,
@@ -364,7 +366,9 @@ describe('ShellExecutionService', () => {
       );
     });
 
-    it('should not import the host login PATH into an explicitly supplied environment', async () => {
+    it(
+      'should not import the host login PATH into an explicitly supplied environment',
+      async () => {
       const customEnv = {
         PATH: '/workspace/bin',
         SAFE_MARKER: 'preserved',
@@ -389,7 +393,9 @@ describe('ShellExecutionService', () => {
       expect(spawnOptions.env?.['SAFE_MARKER']).toBe('preserved');
     });
 
-    it('should resolve login PATH from the explicitly selected host environment', async () => {
+    it(
+      'should resolve login PATH from the explicitly selected host environment',
+      async () => {
       const hostEnv = {
         SHELL: '/bin/bash',
         PATH: '/app/bin',
@@ -418,7 +424,9 @@ describe('ShellExecutionService', () => {
       expect(spawnOptions.env?.['CUSTOM_FLAG']).toBe('present');
     });
 
-    it('should discover login PATH for sandboxed commands without importing other shell variables', async () => {
+    it(
+      'should discover login PATH for sandboxed commands without importing other shell variables',
+      async () => {
       mockResolveShellEnvironment.mockImplementation(
         async (env: NodeJS.ProcessEnv) => ({
           ...env,
@@ -659,7 +667,9 @@ describe('ShellExecutionService', () => {
       expect(env['SSH_AUTH_SOCK']).toBeUndefined();
     });
 
-    it('preserves approved Git credential helpers and SSH agent for interactive commands', async () => {
+    it(
+      'preserves approved Git credential helpers and SSH agent for interactive commands',
+      async () => {
       const hostEnv = {
         PATH: '/test/path',
         HOME: '/home/tester',
@@ -696,7 +706,9 @@ describe('ShellExecutionService', () => {
       expect(env['SSH_AUTH_SOCK']).toBe('/run/user/1000/ssh-agent.sock');
     });
 
-    it('keeps credential helpers available without enabling prompts for non-interactive execution', async () => {
+    it(
+      'keeps credential helpers available without enabling prompts for non-interactive execution',
+      async () => {
       const hostEnv = {
         PATH: '/test/path',
         HOME: '/home/tester',
