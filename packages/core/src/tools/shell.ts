@@ -26,12 +26,8 @@ import {
   ShellExecutionService,
   type ShellOutputEvent,
 } from '../services/shellExecutionService.js';
-import {
-  resolveShellCredentialAccess,
-} from '../services/shellCredentialAccess.js';
-import {
-  mergeShellExecutionEnvironment,
-} from '../services/shellEnvironmentService.js';
+import { resolveShellCredentialAccess } from '../services/shellCredentialAccess.js';
+import { mergeShellExecutionEnvironment } from '../services/shellEnvironmentService.js';
 import { formatBytes } from '../utils/formatters.js';
 import type { AnsiOutput } from '../utils/terminalSerializer.js';
 import {
@@ -830,9 +826,7 @@ export class ShellToolInvocation extends BaseToolInvocation<
       ];
     } catch {
       credentialCommandRoots = [
-        normalizeCommand(
-          strippedCommand.trim().split(/\s+/)[0] || 'shell',
-        ),
+        normalizeCommand(strippedCommand.trim().split(/\s+/)[0] || 'shell'),
       ];
     }
     const credentialPermissionSources = [

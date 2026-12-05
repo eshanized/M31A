@@ -103,9 +103,7 @@ export async function getProactiveToolSuggestions(
   const home =
     environment === process.env
       ? os.homedir()
-      : environment['HOME'] ||
-        environment['USERPROFILE'] ||
-        os.homedir();
+      : environment['HOME'] || environment['USERPROFILE'] || os.homedir();
   const xdgConfigHome = getAbsoluteOverride(
     environment,
     'XDG_CONFIG_HOME',

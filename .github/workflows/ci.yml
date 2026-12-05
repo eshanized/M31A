@@ -43,33 +43,6 @@ jobs:
       - name: 'Install dependencies'
         run: 'npm ci'
 
-      - name: 'Format shell feature snapshot'
-        run: |
-          FILES=(
-            packages/core/package.json
-            packages/core/vitest.shell-environment.config.ts
-            packages/core/src/sandbox/utils/proactivePermissions.ts
-            packages/core/src/sandbox/utils/proactivePermissions.test.ts
-            packages/core/src/services/shellCredentialAccess.ts
-            packages/core/src/services/shellCredentialAccess.test.ts
-            packages/core/src/services/shellEnvironmentService.ts
-            packages/core/src/services/shellEnvironmentService.test.ts
-            packages/core/src/services/shellExecutionService.ts
-            packages/core/src/services/shellExecutionService.test.ts
-            packages/core/src/tools/shell.ts
-            packages/core/src/utils/shell-utils.ts
-            packages/core/src/utils/shell-utils.test.ts
-          )
-          npx prettier --write "${FILES[@]}"
-          mkdir -p "${RUNNER_TEMP}/m31a-formatted"
-          cp --parents "${FILES[@]}" "${RUNNER_TEMP}/m31a-formatted"
-
-      - name: 'Upload formatted shell feature snapshot'
-        uses: 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9' # ratchet:actions/upload-artifact@v7.0.2
-        with:
-          name: 'formatted-shell-feature'
-          path: '${{ runner.temp }}/m31a-formatted/'
-
       - name: 'Check lockfile'
         run: 'npm run check:lockfile'
 

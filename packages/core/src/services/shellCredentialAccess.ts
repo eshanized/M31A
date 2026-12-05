@@ -91,9 +91,7 @@ export function resolveShellCredentialAccess(
     ...(permissions?.fileSystem?.write ?? []),
   ]);
   const isGranted = (requestedPath: string): boolean =>
-    readPaths.some((grantedPath) =>
-      isPathGranted(grantedPath, requestedPath),
-    );
+    readPaths.some((grantedPath) => isPathGranted(grantedPath, requestedPath));
   const pathApi = getPathApi(input.homeDirectory);
   const home = pathApi.resolve(input.homeDirectory);
 

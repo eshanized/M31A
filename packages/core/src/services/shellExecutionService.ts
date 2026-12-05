@@ -2,7 +2,6 @@ import stripAnsi from 'strip-ansi';
 import { getPty, type PtyImplementation } from '../utils/getPty.js';
 import { spawn as cpSpawn, type ChildProcess } from 'node:child_process';
 import { TextDecoder } from 'node:util';
-import type { Writable } from 'node:stream';
 import os from 'node:os';
 import fs, { mkdirSync } from 'node:fs';
 import fsPromises from 'node:fs/promises';
@@ -810,7 +809,7 @@ export class ShellExecutionService {
             getBackgroundOutput: () => state.output,
             getSubscriptionSnapshot: () => state.output || undefined,
             writeInput: (input) => {
-              const stdin = child.stdin as Writable | null;
+              const stdin = child.stdin;
               if (stdin) {
                 stdin.write(input);
               }
@@ -1071,7 +1070,7 @@ export class ShellExecutionService {
             // Ignore errors during stream destruction
           }
         }
-        const stdin = child.stdin as Writable | null;
+        const stdin = child.stdin;
         if (stdin) {
           stdin.removeAllListeners();
           try {

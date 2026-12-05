@@ -107,17 +107,6 @@ function probeLoginShellPath(
   timeoutMs: number,
 ): Promise<string | undefined> {
   return new Promise((resolve) => {
-    let settled = false;
-    let output = '';
-    let timeout: ReturnType<typeof setTimeout> | undefined;
-
-    const finish = (value?: string) => {
-      if (settled) return;
-      settled = true;
-      if (timeout) clearTimeout(timeout);
-      resolve(value);
-    };
-
     let child: ChildProcess;
     try {
       child = spawnShell(shellPath, getLoginShellArgs(shellPath), {
@@ -126,9 +115,27 @@ function probeLoginShellPath(
         windowsHide: true,
       });
     } catch {
-      finish();
+      resolve(undefined);
       return;
     }
+
+    let settled = false;
+    let output = '';
+    const timeout = setTimeout(() => {
+      try {
+        child.kill('SIGTERM');
+      } catch {
+        // The child may already have exited while the timeout callback queued.
+      }
+      finish();
+    }, timeoutMs);
+
+    const finish = (value?: string) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      resolve(value);
+    };
 
     child.stdout?.on('data', (chunk: Buffer | string) => {
       const text = typeof chunk === 'string' ? chunk : chunk.toString('utf8');
@@ -137,15 +144,6 @@ function probeLoginShellPath(
 
     child.once('error', () => finish());
     child.once('close', () => finish(parseLoginShellPath(output)));
-
-    timeout = setTimeout(() => {
-      try {
-        child.kill('SIGTERM');
-      } catch {
-        // The child may already have exited while the timeout callback queued.
-      }
-      finish();
-    }, timeoutMs);
   });
 }
 
@@ -188,10 +186,7 @@ export function createShellEnvironmentResolver(
     const spawnShell = options.spawn ?? nodeSpawn;
     const timeoutMs = options.timeoutMs ?? DEFAULT_PROBE_TIMEOUT_MS;
     const result = (async (): Promise<string | undefined> => {
-      if (
-        platform === 'win32' ||
-        env['M31A_SKIP_LOGIN_SHELL_PATH'] === '1'
-      ) {
+      if (platform === 'win32' || env['M31A_SKIP_LOGIN_SHELL_PATH'] === '1') {
         return env['PATH'];
       }
 
