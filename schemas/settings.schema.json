@@ -324,8 +324,8 @@
         "inlineThinkingMode": {
           "title": "Inline Thinking",
           "description": "Display model thinking inline: off or full.",
-          "markdownDescription": "Display model thinking inline: off or full.\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `off`",
-          "default": "off",
+          "markdownDescription": "Display model thinking inline: off or full.\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `full`",
+          "default": "full",
           "type": "string",
           "enum": ["off", "full"]
         },

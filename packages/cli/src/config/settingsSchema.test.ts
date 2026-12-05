@@ -98,6 +98,16 @@ describe('SettingsSchema', () => {
       expect(definition?.options?.map((o) => o.value)).toEqual(['low', 'full']);
     });
 
+    it('should default inlineThinkingMode to full while retaining the opt-out', () => {
+      const definition = getSettingsSchema().ui?.properties?.inlineThinkingMode;
+      expect(definition?.type).toBe('enum');
+      expect(definition?.default).toBe('full');
+      expect(definition?.options?.map((option) => option.value)).toEqual([
+        'off',
+        'full',
+      ]);
+    });
+
     it('should have checkpointing nested properties', () => {
       expect(
         getSettingsSchema().general?.properties?.checkpointing.properties

@@ -53,7 +53,7 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 | `terminalBackgroundPollingInterval` | `60` | सेकंड्स में पोल अंतराल। |
 | `customThemes` | `{}` | कस्टम थीम परिभाषाएं। |
 | `hideWindowTitle` | `false` | विंडो टाइटल छुपाएं। |
-| `inlineThinkingMode` | `off` | इंलाइन थिंकिंग डिस्प्ले। |
+| `inlineThinkingMode` | `full` | इंलाइन थिंकिंग डिस्प्ले। |
 | `dynamicWindowTitle` | `true` | विंडो टाइटल में स्टेटस आइकन्स। |
 | `showHomeDirectoryWarning` | `true` | होम डायरेक्टरी में चलने पर चेतावनी दें। |
 | `showCompatibilityWarnings` | `true` | टर्मिनल कम्पैटिबिलिटी चेतावनी। |

@@ -59,7 +59,7 @@ Selected keys (the full object contains 35 entries):
 | `terminalBackgroundPollingInterval` | `60` | Poll interval in seconds. |
 | `customThemes` | `{}` | Custom theme definitions. |
 | `hideWindowTitle` | `false` | Hide window title. |
-| `inlineThinkingMode` | `off` | Inline thinking display. |
+| `inlineThinkingMode` | `full` | Inline thinking display. |
 | `dynamicWindowTitle` | `true` | Status icons in window title. |
 | `showHomeDirectoryWarning` | `true` | Warn when running in the home directory. |
 | `showCompatibilityWarnings` | `true` | Terminal compatibility warnings. |
