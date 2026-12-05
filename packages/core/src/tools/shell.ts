@@ -807,7 +807,16 @@ export class ShellToolInvocation extends BaseToolInvocation<
     let isBackgrounded = false;
 
     const timeoutMs = this.context.config.getShellToolInactivityTimeout();
-    const credentialCommandRoots = getCommandRoots(strippedCommand);
+    let credentialCommandRoots: string[] = [];
+    try {
+      credentialCommandRoots = [
+        ...new Set(getCommandRoots(strippedCommand).map(normalizeCommand)),
+      ];
+    } catch {
+      credentialCommandRoots = [
+        normalizeCommand(strippedCommand.trim().split(/\\s+/)[0] || 'shell'),
+      ];
+    }
     const credentialPermissionSources = [
       this.params[PARAM_ADDITIONAL_PERMISSIONS],
       this.proactivePermissionsConfirmed,
