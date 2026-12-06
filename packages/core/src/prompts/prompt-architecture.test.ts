@@ -33,15 +33,25 @@ describe('canonical core prompt architecture', () => {
       expect(prompt).toContain('general-purpose CLI agent');
       expect(prompt).toContain('# Universal Operating Standard');
       expect(prompt).toContain('- **Creation:** produce requested artifacts');
-      expect(prompt).toContain('- **Transformation:** revise, translate, summarize, reformat, or consolidate existing material');
-      expect(prompt).toContain('- **Analysis:** examine supplied code, documents, datasets, or other artifacts');
-      expect(prompt).toContain('Preserve the existing architecture, language, framework, dependencies, conventions, and design system');
-      expect(prompt).toContain('Do not impose a default stack, framework, library, or styling strategy');
-      expect(prompt).toContain('Never claim a check passed or an action occurred unless it was actually completed');
+      expect(prompt).toContain(
+        '- **Transformation:** revise, translate, summarize, reformat, or consolidate existing material',
+      );
+      expect(prompt).toContain(
+        '- **Analysis:** examine supplied code, documents, datasets, or other artifacts',
+      );
+      expect(prompt).toContain(
+        'Preserve the existing architecture, language, framework, dependencies, conventions, and design system',
+      );
+      expect(prompt).toContain(
+        'Do not impose a default stack, framework, library, or styling strategy',
+      );
+      expect(prompt).toContain(
+        'Never claim a check passed or an action occurred unless it was actually completed',
+      );
     }
   });
 
-  it('keeps operational guidance general-purpose rather than software-engineering-only', () => {
+  it('keeps operational guidance general-purpose', () => {
     const guidelines = renderOperationalGuidelines({
       interactive: true,
       interactiveShellEnabled: false,
@@ -53,7 +63,8 @@ describe('canonical core prompt architecture', () => {
     expect(guidelines).not.toContain('senior software engineer');
     expect(guidelines).not.toContain('technical rationale');
   });
-  it('chooses new-application technologies from project context instead of hard-coded defaults', () => {
+
+  it('chooses new-application stacks from project context', () => {
     const prompt = renderPrimaryWorkflows({
       interactive: true,
       enableCodebaseInvestigator: false,
@@ -65,11 +76,14 @@ describe('canonical core prompt architecture', () => {
     });
 
     expect(prompt).toContain('For an existing project, preserve its detected stack');
-    expect(prompt).toContain('For a greenfield project, choose a stack that fits the requirements');
+    expect(prompt).toContain(
+      'For a greenfield project, choose a stack that fits the requirements',
+    );
     expect(prompt).not.toContain('Default Tech Stack');
     expect(prompt).not.toContain('React (TypeScript) or Angular');
     expect(prompt).not.toContain('Prefer Vanilla CSS');
   });
+
   it('keeps mandatory contracts outside a custom operator extension', () => {
     const prompt = composeCustomPrompt(
       '# Core Agent Contract\nMandatory runtime invariants',
