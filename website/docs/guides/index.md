@@ -28,6 +28,7 @@ This section explains how to operate M31A beyond the initial setup. Start with t
 - [Retries and rate limits](./retry-and-rate-limits.md)
 - [M31A DevTools](./devtools.md)
 - [Impact Analysis](./impact-analysis.md)
+- [Native LSP](./lsp.md)
 
 ## Extend and connect
 

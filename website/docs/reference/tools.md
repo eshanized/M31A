@@ -17,6 +17,8 @@ Tool names below come from
 | `grep_search` | Search file contents with ripgrep or the fallback matcher. | Yes |
 | `read_file` | Read a file, optionally by line range. | Yes |
 | `read_many_files` | Read several files in one call. | No |
+| `impact_analysis` | Analyze static code dependencies, blast radius, and affected tests. | Yes |
+| `lsp` | Query native Language Server Protocol (LSP) semantic intelligence. | Yes |
 
 ## Editing
 
@@ -108,6 +110,38 @@ descriptions are in `definitions/model-family-sets/default.ts`.
 | `web_fetch` | `prompt` |
 | `web_search` | `query` |
 | `write_todos` | `todos` with `description` and `status` |
+| `impact_analysis` | `mode`, `target`, `file_path`, `explain_target`, `staged`, `base_ref`, `target_ref`, `max_depth`, `max_results`, `include_indirect`, `refresh` |
+| `lsp` | `operation`, `file_path`, `line`, `character`, `end_line`, `end_character`, `query`, `include_declaration`, `new_name`, `max_results`, `language` |
+
+## Native LSP (`lsp`)
+
+The `lsp` tool communicates directly with configured stdio language servers over framed JSON-RPC (`vscode-languageserver-protocol/node`) without requiring an IDE or external MCP bridge.
+
+### Supported operations
+
+| Operation | Protocol request | Required parameters | Notes |
+| --- | --- | --- | --- |
+| `definition` | `textDocument/definition` | `file_path`, `line`, `character` | Resolves symbol definition locations. |
+| `references` | `textDocument/references` | `file_path`, `line`, `character` | Supports `include_declaration` (default `true`). |
+| `hover` | `textDocument/hover` | `file_path`, `line`, `character` | Returns symbol types and normalized markdown docs. |
+| `document_symbols` | `textDocument/documentSymbol` | `file_path` | Preserves hierarchical class/function/method outlines when supplied. |
+| `workspace_symbols` | `workspace/symbol` | `query` | Searches symbols across the active workspace (`language` optional). |
+| `implementation` | `textDocument/implementation` | `file_path`, `line`, `character` | Finds implementations of interfaces and abstract methods. |
+| `type_definition` | `textDocument/typeDefinition` | `file_path`, `line`, `character` | Resolves symbol type definitions. |
+| `prepare_call_hierarchy` | `textDocument/prepareCallHierarchy` | `file_path`, `line`, `character` | Prepares call-hierarchy items for a symbol. |
+| `incoming_calls` | `callHierarchy/incomingCalls` | `file_path`, `line`, `character` | Lists callers invoking the target symbol. |
+| `outgoing_calls` | `callHierarchy/outgoingCalls` | `file_path`, `line`, `character` | Lists callees invoked by the target symbol. |
+| `diagnostics` | `textDocument/diagnostic` / `workspace/diagnostic` / `textDocument/publishDiagnostics` | Optional `file_path` | Returns current file or workspace diagnostics (stale versions filtered). |
+| `completion` | `textDocument/completion` | `file_path`, `line`, `character` | Returns bounded `CompletionItem` suggestions with truncated docs. |
+| `code_actions` | `textDocument/codeAction` | `file_path`, `line`, `character` | Returns available action metadata and edit previews only; never runs commands. |
+| `rename_preview` | `textDocument/prepareRename` + `textDocument/rename` | `file_path`, `line`, `character`, `new_name` | Preview-only `WorkspaceEdit`; never modifies files on disk. |
+
+### Position conventions, result formats, and limits
+
+- **Positions:** `line`, `character`, `end_line`, and `end_character` are **1-based** and translated at the LSP boundary according to the negotiated `positionEncoding` (`utf-16`, `utf-8`, or `utf-32`).
+- **Results:** Returns structured Markdown plus a JSON payload containing workspace-relative paths, 1-based ranges, `serverId`, truncation flags (`max_results`, default `100`, max `500`), and `redactedExternalCount` if any server-returned URI pointed outside authorized workspace roots.
+- **Capabilities:** If an initialized server does not advertise a capability (statically or via `client/registerCapability`), `lsp` fails cleanly with `CAPABILITY_UNSUPPORTED` rather than fabricating results.
+- **Plan Mode & security:** Registered as `Kind.Search` and permitted in Plan Mode (`PLAN_MODE_TOOLS` and `read-only.toml`). Does not auto-install servers, never executes shells, enforces `WorkspaceContext` and symlink boundaries, redacts external paths, and never applies edits or runs server commands. See [Native LSP guide](../guides/lsp.md).
 
 ## Restricting tools
 

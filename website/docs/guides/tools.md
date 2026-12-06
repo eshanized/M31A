@@ -20,6 +20,16 @@ Built-in tool names are declared in
 | `write_file` | Create or overwrite a file. |
 | `replace` | Replace text in a file. |
 | `apply_patch` | Apply structured multi-file patches. |
+| `impact_analysis` | Analyze static dependencies, blast radius, and affected tests. |
+| `lsp` | Query configured native Language Server Protocol (LSP) servers. |
+
+## Native LSP
+
+The built-in `lsp` tool gives the agent direct access to semantic code intelligence from installed stdio language servers (definitions, references, hover types, symbols, implementations, type definitions, call hierarchies, diagnostics, completions, code-action previews, and rename previews) without requiring an IDE or external MCP server.
+
+- Native LSP complements [Impact Analysis](./impact-analysis.md): use `lsp` for live compiler/type-checker semantics and `impact_analysis` for deterministic static dependency graphs, blast radius, and test associations.
+- Language servers start lazily on first use, share a single-flight initialization per `(serverId, workspaceRoot)`, synchronize edits made by M31A file tools automatically, and shut down cleanly on session disposal.
+- M31A never auto-installs or bundles language servers; see [Native LSP](./lsp.md) for prerequisites, configuration, and security boundaries.
 
 ## Shell and background processes
 
