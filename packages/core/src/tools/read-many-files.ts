@@ -239,9 +239,10 @@ ${finalExclusionPatternsForDescription
       const allEntries = new Set<string>();
       const workspaceDirs = this.config.getWorkspaceContext().getDirectories();
 
+      const relativeIncludes = include.filter((pattern) => !path.isAbsolute(pattern));
       for (const dir of workspaceDirs) {
         const processedPatterns = [];
-        for (const p of include) {
+        for (const p of relativeIncludes) {
           const normalizedP = p.replace(/\\/g, '/');
           const fullPath = path.join(dir, normalizedP);
           let exists = false;
@@ -273,8 +274,67 @@ ${finalExclusionPatternsForDescription
           allEntries.add(entry);
         }
       }
-      const relativeEntries = Array.from(allEntries).map((p) =>
-        path.relative(this.config.getTargetDir(), p),
+
+      // Absolute file and directory references are explicit read requests, not
+      // patterns to be joined to each workspace root.
+      for (const includePath of include) {
+        if (!path.isAbsolute(includePath)) {
+          continue;
+        }
+
+        const absoluteInclude = path.resolve(includePath);
+        let stats: Awaited<ReturnType<typeof fsPromises.stat>> | undefined;
+        try {
+          stats = await fsPromises.stat(absoluteInclude);
+        } catch {
+          // Absolute glob patterns are handled below when the path itself
+          // does not exist.
+        }
+
+        if (stats?.isFile()) {
+          allEntries.add(absoluteInclude);
+          continue;
+        }
+
+        if (stats?.isDirectory()) {
+          const entriesInDir = await glob('**/*', {
+            cwd: absoluteInclude,
+            ignore: effectiveExcludes,
+            nodir: true,
+            dot: true,
+            absolute: true,
+            nocase: true,
+            signal,
+          });
+          for (const entry of entriesInDir) {
+            allEntries.add(entry);
+          }
+          continue;
+        }
+
+        const absoluteMatches = await glob(absoluteInclude, {
+          ignore: effectiveExcludes,
+          nodir: true,
+          dot: true,
+          absolute: true,
+          nocase: true,
+          signal,
+        });
+        for (const entry of absoluteMatches) {
+          allEntries.add(entry);
+        }
+      }
+
+      const workspaceContext = this.config.getWorkspaceContext();
+      const allEntryPaths = Array.from(allEntries);
+      const workspaceEntries = allEntryPaths.filter((entry) =>
+        workspaceContext.isPathWithinWorkspace(entry),
+      );
+      const externalEntries = allEntryPaths.filter(
+        (entry) => !workspaceContext.isPathWithinWorkspace(entry),
+      );
+      const relativeEntries = workspaceEntries.map((entry) =>
+        path.relative(this.config.getTargetDir(), entry),
       );
 
       const fileDiscovery = this.config.getFileService();
@@ -292,10 +352,7 @@ ${finalExclusionPatternsForDescription
         });
 
       for (const relativePath of filteredPaths) {
-        // Security check: ensure the glob library didn't return something outside the workspace.
-
         const fullPath = path.resolve(this.config.getTargetDir(), relativePath);
-
         const validationError = this.config.validatePathAccess(
           fullPath,
           'read',
@@ -303,7 +360,25 @@ ${finalExclusionPatternsForDescription
         if (validationError) {
           skippedFiles.push({
             path: fullPath,
-            reason: 'Security: Path not in workspace',
+            reason: validationError,
+          });
+          continue;
+        }
+        filesToConsider.add(fullPath);
+      }
+
+      // External roots are intentionally not converted to workspace-relative
+      // paths or filtered using the active project's .gitignore/.m31aignore.
+      // The explicit absolute request and central read validator govern them.
+      for (const fullPath of externalEntries) {
+        const validationError = this.config.validatePathAccess(
+          fullPath,
+          'read',
+        );
+        if (validationError) {
+          skippedFiles.push({
+            path: fullPath,
+            reason: validationError,
           });
           continue;
         }

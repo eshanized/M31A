@@ -15,7 +15,11 @@ import {
 import { LRUCache } from 'mnemonist';
 import { FileDiscoveryService } from '../services/fileDiscoveryService.js';
 import path from 'node:path';
-import { isSubpath, resolveToRealPath } from '../utils/paths.js';
+import {
+  hasBlockedPathSegment,
+  isSubpath,
+  resolveToRealPath,
+} from '../utils/paths.js';
 import fs from 'node:fs'; // Actual fs for setup
 import os from 'node:os';
 import type { Config } from '../config/config.js';
@@ -121,7 +125,21 @@ describe('ReadManyFilesTool', () => {
         const projectTempDir = this.storage.getProjectTempDir();
         return isSubpath(path.resolve(projectTempDir), absolutePath);
       },
-      validatePathAccess(this: Config, absolutePath: string): string | null {
+      validatePathAccess(
+        this: Config,
+        absolutePath: string,
+        checkType: 'read' | 'write' = 'write',
+      ): string | null {
+        if (checkType === 'read') {
+          const resolvedPath = resolveToRealPath(absolutePath);
+          const filesystemRoot = path.parse(resolvedPath).root;
+          return hasBlockedPathSegment(
+            path.relative(filesystemRoot, resolvedPath),
+          )
+            ? `Access to sensitive path "${absolutePath}" is blocked.`
+            : null;
+        }
+
         if (this.isPathAllowed(absolutePath)) {
           return null;
         }
@@ -307,6 +325,41 @@ describe('ReadManyFilesTool', () => {
       expect((result.returnDisplay as ReadManyFilesResult).summary).toContain(
         'Successfully read and concatenated content from **2 file(s)**',
       );
+    });
+
+    it('should read an explicit absolute file outside the workspace', async () => {
+      const externalFile = path.join(tempDirOutsideRoot, 'absolute.txt');
+      fs.writeFileSync(externalFile, 'external file content');
+
+      const invocation = tool.build({ include: [externalFile] });
+      const result = await invocation.execute({
+        abortSignal: new AbortController().signal,
+      });
+
+      expect((result.llmContent as string[]).join('')).toContain(
+        'external file content',
+      );
+      expect((result.llmContent as string[]).join('')).toContain(externalFile);
+    });
+
+    it('should recursively read an explicit absolute directory outside the workspace', async () => {
+      const externalFile = path.join(
+        tempDirOutsideRoot,
+        'nested',
+        'external.txt',
+      );
+      fs.mkdirSync(path.dirname(externalFile), { recursive: true });
+      fs.writeFileSync(externalFile, 'external directory content');
+
+      const invocation = tool.build({ include: [tempDirOutsideRoot] });
+      const result = await invocation.execute({
+        abortSignal: new AbortController().signal,
+      });
+
+      expect((result.llmContent as string[]).join('')).toContain(
+        'external directory content',
+      );
+      expect((result.llmContent as string[]).join('')).toContain(externalFile);
     });
 
     it('should handle glob patterns', async () => {
