@@ -112,9 +112,7 @@ const createMockConfig = (
         // Resolve non-existent read targets lexically.
       }
       const filesystemRoot = path.parse(resolvedPath).root;
-      return hasBlockedPathSegment(
-        path.relative(filesystemRoot, resolvedPath),
-      )
+      return hasBlockedPathSegment(path.relative(filesystemRoot, resolvedPath))
         ? `Access to sensitive path "${absolutePath}" is blocked.`
         : null;
     },
@@ -561,48 +559,42 @@ describe('readPathFromWorkspace', () => {
     ).rejects.toThrow('Path not found or not readable: not-found.txt');
   });
 
-  it(
-    'should read relative paths that resolve outside the workspace',
-    async () => {
-      mock({
-        [CWD]: {},
-        [OUTSIDE_DIR]: {
-          'secret.txt': 'secrets',
-        },
-      });
-      const mockFileService = {
-        filterFiles: vi.fn((files) => files),
-      } as unknown as FileDiscoveryService;
-      const config = createMockConfig(CWD, [], mockFileService);
-      const relativePath = path.join('..', 'outside', 'secret.txt');
-      await expect(
-        readPathFromWorkspace(relativePath, config),
-      ).resolves.toEqual(['secrets']);
-    },
-  );
+  it('should read relative paths that resolve outside the workspace', async () => {
+    mock({
+      [CWD]: {},
+      [OUTSIDE_DIR]: {
+        'secret.txt': 'secrets',
+      },
+    });
+    const mockFileService = {
+      filterFiles: vi.fn((files) => files),
+    } as unknown as FileDiscoveryService;
+    const config = createMockConfig(CWD, [], mockFileService);
+    const relativePath = path.join('..', 'outside', 'secret.txt');
+    await expect(readPathFromWorkspace(relativePath, config)).resolves.toEqual([
+      'secrets',
+    ]);
+  });
 
-  it(
-    'should follow a workspace symlink to an external readable file',
-    async () => {
-      mock({
-        [CWD]: {
-          'external-link': mock.symlink({
-            path: path.join(OUTSIDE_DIR, 'secret.txt'),
-          }),
-        },
-        [OUTSIDE_DIR]: {
-          'secret.txt': 'secrets',
-        },
-      });
-      const mockFileService = {
-        filterFiles: vi.fn((files) => files),
-      } as unknown as FileDiscoveryService;
-      const config = createMockConfig(CWD, [], mockFileService);
-      await expect(
-        readPathFromWorkspace('external-link', config),
-      ).resolves.toEqual(['secrets']);
-    },
-  );
+  it('should follow a workspace symlink to an external readable file', async () => {
+    mock({
+      [CWD]: {
+        'external-link': mock.symlink({
+          path: path.join(OUTSIDE_DIR, 'secret.txt'),
+        }),
+      },
+      [OUTSIDE_DIR]: {
+        'secret.txt': 'secrets',
+      },
+    });
+    const mockFileService = {
+      filterFiles: vi.fn((files) => files),
+    } as unknown as FileDiscoveryService;
+    const config = createMockConfig(CWD, [], mockFileService);
+    await expect(
+      readPathFromWorkspace('external-link', config),
+    ).resolves.toEqual(['secrets']);
+  });
 
   it('should block symlink escape inside a directory expansion (defense-in-depth)', async () => {
     mock({

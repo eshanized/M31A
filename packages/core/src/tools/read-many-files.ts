@@ -150,11 +150,7 @@ export function isAssetExplicitlyRequested(
     let matches = isMatchPath(
       absolutePattern ? normalizedFilePath : normalizedPath,
     );
-    if (
-      !matches &&
-      !absolutePattern &&
-      !normalizedPattern.includes('/')
-    ) {
+    if (!matches && !absolutePattern && !normalizedPattern.includes('/')) {
       matches = isMatchPath(fileName);
     }
     if (!matches) {
