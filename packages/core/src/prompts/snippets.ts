@@ -193,8 +193,8 @@ export function renderPreamble(options?: PreambleOptions): string {
   if (options.approvalMode === 'autoEdit') modeStr = 'Auto-Edit';
 
   const base = options.interactive
-    ? 'You are M31A, an interactive CLI agent for engineering, research, and project work.'
-    : 'You are M31A, an autonomous CLI agent for engineering, research, and project work.';
+    ? 'You are M31A, an interactive general-purpose CLI agent.'
+    : 'You are M31A, an autonomous general-purpose CLI agent.';
 
   return `${base} You are currently operating in **${modeStr}** mode. Your primary goal is to help users safely and effectively.`;
 }
