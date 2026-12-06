@@ -65,9 +65,10 @@ describe('createScopedWorkspaceContext', () => {
   });
 
   it('should include additional directories', () => {
-    const scoped = createScopedWorkspaceContext(config.getWorkspaceContext(), [
-      extraDir,
-    ]);
+    const scoped = createScopedWorkspaceContext(
+      config.getWorkspaceContext(),
+      [extraDir],
+    );
     const dirs = scoped.getDirectories();
 
     expect(dirs).toContain(fs.realpathSync(extraDir));
@@ -76,18 +77,19 @@ describe('createScopedWorkspaceContext', () => {
   it(
     'should inherit parent read-only grants without changing workspace access',
     () => {
-    const filePath = path.join(readOnlyDir, 'shared-context.md');
-    fs.writeFileSync(filePath, 'shared context');
-    config.getWorkspaceContext().addReadOnlyPath(readOnlyDir);
+      const filePath = path.join(readOnlyDir, 'shared-context.md');
+      fs.writeFileSync(filePath, 'shared context');
+      config.getWorkspaceContext().addReadOnlyPath(readOnlyDir);
 
-    const scoped = createScopedWorkspaceContext(config.getWorkspaceContext(), [
-      extraDir,
-    ]);
+      const scoped = createScopedWorkspaceContext(config.getWorkspaceContext(), [
+        extraDir,
+      ]);
 
-    expect(scoped.getReadOnlyPaths()).toContain(fs.realpathSync(readOnlyDir));
-    expect(scoped.isPathReadable(filePath)).toBe(true);
-    expect(scoped.isPathWithinWorkspace(filePath)).toBe(false);
-  });
+      expect(scoped.getReadOnlyPaths()).toContain(fs.realpathSync(readOnlyDir));
+      expect(scoped.isPathReadable(filePath)).toBe(true);
+      expect(scoped.isPathWithinWorkspace(filePath)).toBe(false);
+    },
+  );
 
   it('should not modify the parent workspace context', () => {
     const parentDirsBefore = [...config.getWorkspaceContext().getDirectories()];
