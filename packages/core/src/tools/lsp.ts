@@ -417,7 +417,20 @@ class LspToolInvocation extends BaseToolInvocation<LspToolParams, ToolResult> {
       resolved = path.resolve(targetDir, sanitized);
     }
     const accessError = this.config.validatePathAccess(resolved, 'read');
-    return { resolvedPath: resolved, accessError };
+    if (accessError) {
+      return { resolvedPath: resolved, accessError };
+    }
+
+    // Native LSP queries are scoped to authorized workspace roots even when the
+    // global read policy allows reading external host files.
+    if (!this.config.getWorkspaceContext().isPathReadable(resolved)) {
+      return {
+        resolvedPath: resolved,
+        accessError: `Path "${rawPath}" resolves outside authorized workspace directories.`,
+      };
+    }
+
+    return { resolvedPath: resolved, accessError: null };
   }
 
   async execute({ abortSignal }: ExecuteOptions): Promise<ToolResult> {
