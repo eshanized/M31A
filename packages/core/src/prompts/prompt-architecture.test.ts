@@ -6,7 +6,10 @@ import {
   validateCustomPrompt,
 } from './prompt-validation.js';
 import { renderPromptContextSection } from './prompt-context.js';
-import { renderPrimaryWorkflows } from './snippets.js';
+import {
+  renderOperationalGuidelines,
+  renderPrimaryWorkflows,
+} from './snippets.js';
 
 describe('canonical core prompt architecture', () => {
   it('composes all five core layers and preserves legacy runtime sections', () => {
@@ -38,6 +41,18 @@ describe('canonical core prompt architecture', () => {
     }
   });
 
+  it('keeps operational guidance general-purpose rather than software-engineering-only', () => {
+    const guidelines = renderOperationalGuidelines({
+      interactive: true,
+      interactiveShellEnabled: false,
+      topicUpdateNarration: false,
+    });
+
+    expect(guidelines).toContain('A general-purpose, evidence-driven agent');
+    expect(guidelines).toContain('relevant rationale for the task');
+    expect(guidelines).not.toContain('senior software engineer');
+    expect(guidelines).not.toContain('technical rationale');
+  });
   it('chooses new-application technologies from project context instead of hard-coded defaults', () => {
     const prompt = renderPrimaryWorkflows({
       interactive: true,
