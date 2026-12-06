@@ -26,6 +26,8 @@ import {
   ShellExecutionService,
   type ShellOutputEvent,
 } from '../services/shellExecutionService.js';
+import { resolveShellCredentialAccess } from '../services/shellCredentialAccess.js';
+import { mergeShellExecutionEnvironment } from '../services/shellEnvironmentService.js';
 import { formatBytes } from '../utils/formatters.js';
 import type { AnsiOutput } from '../utils/terminalSerializer.js';
 import {
@@ -425,6 +427,10 @@ export class ShellToolInvocation extends BaseToolInvocation<
   ): Promise<ToolCallConfirmationDetails | false> {
     return this.runInCommandParseCache(async () => {
       await this.prepareCommandParseCache(abortSignal);
+      const executionEnvironment = mergeShellExecutionEnvironment(
+        process.env,
+        this.context.config.env,
+      );
       const strippedForInteractiveCheck = stripShellWrapper(
         this.params.command,
       );
@@ -469,7 +475,10 @@ export class ShellToolInvocation extends BaseToolInvocation<
 
         if (rawRootCommand) {
           const rootCommand = normalizeCommand(rawRootCommand);
-          const proactive = await getProactiveToolSuggestions(rootCommand);
+          const proactive = await getProactiveToolSuggestions(
+            rootCommand,
+            executionEnvironment,
+          );
           if (proactive) {
             const mode = this.context.config.getApprovalMode();
             const modeConfig =
@@ -806,6 +815,38 @@ export class ShellToolInvocation extends BaseToolInvocation<
     let isBackgrounded = false;
 
     const timeoutMs = this.context.config.getShellToolInactivityTimeout();
+    const executionEnvironment = mergeShellExecutionEnvironment(
+      process.env,
+      this.context.config.env,
+    );
+    let credentialCommandRoots: string[] = [];
+    try {
+      credentialCommandRoots = [
+        ...new Set(getCommandRoots(strippedCommand).map(normalizeCommand)),
+      ];
+    } catch {
+      credentialCommandRoots = [
+        normalizeCommand(strippedCommand.trim().split(/\s+/)[0] || 'shell'),
+      ];
+    }
+    const credentialPermissionSources = [
+      this.params[PARAM_ADDITIONAL_PERMISSIONS],
+      this.proactivePermissionsConfirmed,
+      ...credentialCommandRoots.map((root) =>
+        this.context.config.sandboxPolicyManager.getCommandPermissions(root),
+      ),
+    ];
+    const credentialAccess = resolveShellCredentialAccess({
+      commandRoots: credentialCommandRoots,
+      permissionSources: credentialPermissionSources,
+      sandboxEnabled: this.context.config.getSandboxEnabled(),
+      homeDirectory:
+        executionEnvironment['HOME'] ||
+        executionEnvironment['USERPROFILE'] ||
+        os.homedir(),
+      environment: executionEnvironment,
+      sshAuthSocket: executionEnvironment['SSH_AUTH_SOCK'],
+    });
     const timeoutController = new AbortController();
     let timeoutTimer: NodeJS.Timeout | undefined;
     let trailingFlushTimer: ReturnType<typeof setTimeout> | null = null;
@@ -973,7 +1014,12 @@ export class ShellToolInvocation extends BaseToolInvocation<
           this.context.config.isInteractiveShellEnabled(),
           {
             ...shellExecutionConfig,
-            env: this.context.config.env,
+            env: executionEnvironment,
+            discoverLoginShellPath: true,
+            allowGitCredentialHelpers:
+              credentialAccess.allowGitCredentialHelpers,
+            allowSshCredentials: credentialAccess.allowSshCredentials,
+            allowSshAgent: credentialAccess.allowSshAgent,
             sessionId: this.context.config?.getSessionId?.() ?? 'default',
             pager: 'cat',
             sanitizationConfig:
@@ -1244,8 +1290,10 @@ export class ShellToolInvocation extends BaseToolInvocation<
 
           // Proactive permission suggestions for Node ecosystem tools
           if (this.context.config.getSandboxEnabled()) {
-            const proactive =
-              await getProactiveToolSuggestions(rootCommandDisplay);
+            const proactive = await getProactiveToolSuggestions(
+              rootCommandDisplay,
+              executionEnvironment,
+            );
             if (proactive) {
               if (proactive.network) {
                 sandboxDenial.network = true;

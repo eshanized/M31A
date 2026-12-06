@@ -105,8 +105,10 @@ describe('ShellTool', () => {
   let resolveExecutionPromise: (result: ShellExecutionResult) => void;
   let tempRootDir: string;
   let extractedTmpFile: string;
+  let originalHome: string | undefined;
 
   beforeEach(() => {
+    originalHome = process.env['HOME'];
     vi.clearAllMocks();
 
     tempRootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'shell-test-'));
@@ -261,6 +263,11 @@ describe('ShellTool', () => {
       process.env['ComSpec'] = originalComSpec;
     }
     resetModifiedBuildFiles(mockConfig);
+    if (originalHome === undefined) {
+      delete process.env['HOME'];
+    } else {
+      process.env['HOME'] = originalHome;
+    }
   });
 
   describe('build', () => {
@@ -1603,6 +1610,7 @@ EOF`;
     it('should suggest proactive permissions for npm commands', async () => {
       const homeDir = path.join(tempRootDir, 'home');
       fs.mkdirSync(homeDir);
+      process.env['HOME'] = homeDir;
       fs.mkdirSync(path.join(homeDir, '.npm'));
       fs.mkdirSync(path.join(homeDir, '.cache'));
 
