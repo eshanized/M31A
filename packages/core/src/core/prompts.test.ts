@@ -142,7 +142,9 @@ describe('Core System Prompt (prompts.ts)', () => {
     expect(prompt).toContain('# Specialist Inheritance Interface');
     expect(prompt).toContain('general-purpose CLI agent');
     expect(prompt).toContain('Runtime authorization');
-    expect(prompt).toContain('Never claim a check passed or an action occurred');
+    expect(prompt).toContain(
+      'Never claim a check passed or an action occurred',
+    );
   }
 
   it('should include available_skills with updated verbiage for preview models', () => {
