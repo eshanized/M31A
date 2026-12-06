@@ -3387,7 +3387,7 @@ export class Config implements McpContext, AgentLoopContext {
         ) {
           return null;
         }
-        return 'Access to the auto-memory inbox is restricted.';
+        return 'Path not in workspace: Access to the auto-memory inbox is restricted.';
       }
 
       // Preserve the narrow global-memory exception: the agent may read the
@@ -3397,6 +3397,15 @@ export class Config implements McpContext, AgentLoopContext {
       const globalMemoryFilePath = resolveToRealPath(
         path.join(Storage.getGlobalM31aDir(), getCurrentM31aMdFilename()),
       );
+      // An explicitly added workspace root takes precedence over the
+      // default private-global-config restriction. Sensitive path segments
+      // were rejected above, and isPathWithinWorkspace also applies its
+      // canonical-path boundary checks.
+      const workspaceContext = this.getWorkspaceContext();
+      if (workspaceContext.isPathWithinWorkspace(resolvedPath)) {
+        return null;
+      }
+
       if (
         isSubpath(globalM31aDir, resolvedPath) &&
         resolvedPath !== globalMemoryFilePath
@@ -3405,7 +3414,7 @@ export class Config implements McpContext, AgentLoopContext {
       }
 
       if (
-        this.getWorkspaceContext().isPathReadable(resolvedPath) ||
+        workspaceContext.isPathReadable(resolvedPath) ||
         this.isPathAllowed(resolvedPath)
       ) {
         return null;
