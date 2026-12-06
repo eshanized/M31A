@@ -3252,31 +3252,6 @@ describe('Settings Loading and Merging', () => {
       );
     });
 
-    it('removes the retired ui.hideTips preference from user settings', () => {
-      const userSettingsContent = {
-        ui: {
-          theme: 'M31A',
-          hideTips: true,
-        },
-      };
-
-      vi.mocked(fs.existsSync).mockReturnValue(true);
-      (fs.readFileSync as Mock).mockImplementation(
-        (p: fs.PathOrFileDescriptor) => {
-          if (normalizePath(p) === normalizePath(USER_SETTINGS_PATH)) {
-            return JSON.stringify(userSettingsContent);
-          }
-          return '{}';
-        },
-      );
-
-      const settings = loadSettings(MOCK_WORKSPACE_DIR);
-
-      expect(settings.user.settings.ui).not.toHaveProperty('hideTips');
-      expect(settings.user.originalSettings.ui).not.toHaveProperty('hideTips');
-      expect(settings.errors).toEqual([]);
-    });
-
     it('should migrate experimental agent settings to agents overrides', () => {
       const userSettingsContent = {
         experimental: {
@@ -3321,10 +3296,10 @@ describe('Settings Loading and Merging', () => {
             },
           },
         },
+        cli_help: {
+          enabled: false,
+        },
       });
-      expect(settings.user.settings.experimental).not.toHaveProperty(
-        'cliHelpAgentSettings',
-      );
     });
 
     it('should preserve ${VAR} placeholders in ui and ui.accessibility during migration while keeping runtime settings expanded', () => {
@@ -3585,6 +3560,9 @@ describe('Settings Loading and Merging', () => {
             model: 'm31a-2.5-pro',
           },
         },
+        cli_help: {
+          enabled: false,
+        },
       });
       expect(settings.user.settings.experimental).toEqual({
         autoMemory: true,
@@ -3614,6 +3592,9 @@ describe('Settings Loading and Merging', () => {
               modelConfig: {
                 model: '${TEST_CI_MODEL:-m31a-1.5-pro}',
               },
+            },
+            cli_help: {
+              enabled: false,
             },
           },
         },

@@ -30,7 +30,7 @@ describe('PersistentState Recovery & Atomic Persist', () => {
   it('recovers state from .bak file when state.json is truncated mid-write', () => {
     const backupData = {
       terminalSetupPromptShown: true,
-      hasSeenScreenReaderNudge: true,
+      tipsShown: 8,
       startupWarningCounts: { 'home-directory': 2 },
     };
     fs.writeFileSync(
@@ -42,7 +42,7 @@ describe('PersistentState Recovery & Atomic Persist', () => {
     // Simulate truncated file from interrupted/crash write
     fs.writeFileSync(
       stateFilePath,
-      '{\n  "terminalSetupPromptShown": true,\n  "hasSeenScreenReaderNudge',
+      '{\n  "terminalSetupPromptShown": true,\n  "tips',
       'utf-8',
     );
 
@@ -50,7 +50,7 @@ describe('PersistentState Recovery & Atomic Persist', () => {
 
     // Must recover terminalSetupPromptShown: true from backup instead of returning undefined
     expect(persistentState.get('terminalSetupPromptShown')).toBe(true);
-    expect(persistentState.get('hasSeenScreenReaderNudge')).toBe(true);
+    expect(persistentState.get('tipsShown')).toBe(8);
   });
 
   it('preserves corrupt state.json as .corrupt when JSON parsing fails', () => {
@@ -61,7 +61,7 @@ describe('PersistentState Recovery & Atomic Persist', () => {
     );
 
     const persistentState = new PersistentState();
-    persistentState.get('hasSeenScreenReaderNudge');
+    persistentState.get('tipsShown');
 
     // Corrupt copy must be preserved for debugging/recovery rather than silently dropped
     expect(fs.existsSync(corruptFilePath)).toBe(true);
@@ -80,14 +80,14 @@ describe('PersistentState Recovery & Atomic Persist', () => {
     fs.writeFileSync(stateFilePath, '{\n  "corrupt', 'utf-8');
 
     const persistentState = new PersistentState();
-    persistentState.set('hasSeenScreenReaderNudge', false);
+    persistentState.set('tipsShown', 1);
 
     // Prior values from backup should be preserved in state.json, not obliterated
     const savedContent = JSON.parse(fs.readFileSync(stateFilePath, 'utf-8'));
     expect(savedContent).toMatchObject({
       terminalSetupPromptShown: true,
       defaultBannerShownCount: { 'banner-v1': 3 },
-      hasSeenScreenReaderNudge: false,
+      tipsShown: 1,
     });
   });
 
@@ -96,7 +96,7 @@ describe('PersistentState Recovery & Atomic Persist', () => {
     fs.writeFileSync(corruptFilePath, 'old-corrupt-data', 'utf-8');
 
     const backupData = {
-      hasSeenScreenReaderNudge: true,
+      tipsShown: 7,
       terminalSetupPromptShown: true,
     };
     fs.writeFileSync(
@@ -106,14 +106,14 @@ describe('PersistentState Recovery & Atomic Persist', () => {
     );
 
     // Newly corrupted state.json
-    fs.writeFileSync(stateFilePath, '{"hasSeenScreenReaderNudge": true, "invalid', 'utf-8');
+    fs.writeFileSync(stateFilePath, '{"tipsShown": 8, "invalid', 'utf-8');
 
     const persistentState = new PersistentState();
-    const seenNudge = persistentState.get('hasSeenScreenReaderNudge');
+    const tips = persistentState.get('tipsShown');
 
-    expect(seenNudge).toBe(true);
+    expect(tips).toBe(7);
     expect(fs.readFileSync(corruptFilePath, 'utf-8')).toBe(
-      '{"hasSeenScreenReaderNudge": true, "invalid',
+      '{"tipsShown": 8, "invalid',
     );
   });
 });

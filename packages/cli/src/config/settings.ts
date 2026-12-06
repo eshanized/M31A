@@ -2026,21 +2026,6 @@ export function migrateDeprecatedSettings(
       const newUi = { ...uiSettings };
       const originalUi = asRecord(originalSettings.ui);
       const newOriginalUi = { ...originalUi };
-
-      // The generic startup tips panel was removed. Drop its obsolete setting
-      // from existing user/workspace configuration files.
-      if (newUi['hideTips'] !== undefined) {
-        foundDeprecated.push('ui.hideTips');
-        if (removeDeprecated) {
-          delete newUi['hideTips'];
-          delete newOriginalUi['hideTips'];
-          loadedSettings.setValue(scope, 'ui', newUi, newOriginalUi);
-          if (!settingsFile.readOnly) {
-            anyModified = true;
-          }
-        }
-      }
-
       const accessibilitySettings = asRecord(newUi['accessibility']);
 
       if (accessibilitySettings) {
@@ -2474,9 +2459,22 @@ function migrateExperimentalSettings(
       agentsModified = true;
     });
 
-    // Discard the retired CLI help agent's legacy settings while still
-    // removing the deprecated key from persisted configuration.
-    migrateExperimental('cliHelpAgentSettings', () => {});
+    // Migrate cliHelpAgentSettings -> agents.overrides.cli_help
+    migrateExperimental('cliHelpAgentSettings', (old, rawOldValue) => {
+      const oldObj = asRecord(old);
+      if (!oldObj) return;
+      const rawOld = asRecord(rawOldValue);
+
+      const override = { ...asRecord(agentsOverrides['cli_help']) };
+      const origOverride = { ...asRecord(originalAgentsOverrides['cli_help']) };
+      if (oldObj['enabled'] !== undefined) {
+        override['enabled'] = oldObj['enabled'];
+        origOverride['enabled'] = rawOld?.['enabled'] ?? oldObj['enabled'];
+      }
+      agentsOverrides['cli_help'] = override;
+      originalAgentsOverrides['cli_help'] = origOverride;
+      agentsModified = true;
+    });
 
     // Migrate experimental.plan -> general.plan.enabled
     migrateExperimental<boolean>('plan', (planValue, rawPlanValue) => {

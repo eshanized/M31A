@@ -39,6 +39,7 @@ toolName = [
   "lsp",
   "web_search",
   "codebase_investigator",
+  "cli_help",
   "get_internal_docs",
   # Tracker tools for task management (safe as they only modify internal state)
   "tracker_create_task",

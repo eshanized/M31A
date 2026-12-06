@@ -9,7 +9,7 @@ export const INFORMATIVE_TIPS = [
   'Personalize your CLI with a new color theme (/settings)…',
   'Create and use your own custom themes (settings.json)…',
   'Hide window title for a more minimal UI (/settings)…',
-  "Choose which loading phrases appear while M31A is working in /settings…",
+  "Don't like these tips? You can hide them (/settings)…",
   'Hide the startup banner for a cleaner launch (/settings)…',
   'Hide the context summary above the input (/settings)…',
   'Reclaim vertical space by hiding the sidebar (/settings)…',

@@ -379,6 +379,7 @@ export const PLAN_MODE_TOOLS = [
   GET_INTERNAL_DOCS_TOOL_NAME,
   UPDATE_TOPIC_TOOL_NAME,
   'codebase_investigator',
+  'cli_help',
   READ_MCP_RESOURCE_TOOL_NAME,
   LIST_MCP_RESOURCES_TOOL_NAME,
 ] as const;

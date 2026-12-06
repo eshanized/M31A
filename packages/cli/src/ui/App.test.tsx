@@ -167,7 +167,7 @@ describe('App', () => {
     });
 
     expect(lastFrame()).toContain('Notifications');
-    expect(lastFrame()).not.toContain('Tips for getting started');
+    expect(lastFrame()).toContain('Tips for getting started');
     expect(lastFrame()).toContain('Composer');
     unmount();
   });
@@ -231,29 +231,32 @@ describe('App', () => {
       settings: createMockSettings({ ui: { useAlternateBuffer: true } }),
     });
 
-    expect(lastFrame()).not.toContain('Tips for getting started');
+    expect(lastFrame()).toContain('Tips for getting started');
     expect(lastFrame()).toContain('Notifications');
     expect(lastFrame()).toContain('Action Required'); // From ToolConfirmationQueue
     expect(lastFrame()).toContain('Composer');
+    expect(lastFrame()).toMatchSnapshot();
     unmount();
   });
 
   describe('Snapshots', () => {
     it('renders default layout correctly', async () => {
       (useIsScreenReaderEnabled as Mock).mockReturnValue(false);
-      const { unmount } = await renderWithProviders(<App />, {
+      const { lastFrame, unmount } = await renderWithProviders(<App />, {
         uiState: mockUIState,
         settings: createMockSettings({ ui: { useAlternateBuffer: true } }),
       });
+      expect(lastFrame()).toMatchSnapshot();
       unmount();
     });
 
     it('renders screen reader layout correctly', async () => {
       (useIsScreenReaderEnabled as Mock).mockReturnValue(true);
-      const { unmount } = await renderWithProviders(<App />, {
+      const { lastFrame, unmount } = await renderWithProviders(<App />, {
         uiState: mockUIState,
         settings: createMockSettings({ ui: { useAlternateBuffer: true } }),
       });
+      expect(lastFrame()).toMatchSnapshot();
       unmount();
     });
 
@@ -262,10 +265,11 @@ describe('App', () => {
         ...mockUIState,
         dialogsVisible: true,
       } as UIState;
-      const { unmount } = await renderWithProviders(<App />, {
+      const { lastFrame, unmount } = await renderWithProviders(<App />, {
         uiState: dialogUIState,
         settings: createMockSettings({ ui: { useAlternateBuffer: true } }),
       });
+      expect(lastFrame()).toMatchSnapshot();
       unmount();
     });
   });

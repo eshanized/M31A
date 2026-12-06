@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildCodebaseInvestigatorPrompt } from './specialists/codebase-investigator.js';
+import { buildCliHelpPrompt } from './specialists/cli-help.js';
 import { buildBrowserSpecialistContract } from './specialists/browser.js';
 import { buildSkillExtractionPrompt } from './specialists/skill-extraction.js';
 import { renderTaskRoutingPrompt } from './utilities/task-routing.js';
@@ -19,6 +20,18 @@ describe('Phase D specialist and utility prompt architecture', () => {
     expect(prompt).toContain('Allowed mutations: none');
     expect(prompt).not.toContain('<scratchpad>');
     expect(prompt).not.toContain('Thinking on Paper');
+  });
+
+  it('composes CLI Help with runtime evidence and structured output', () => {
+    const prompt = buildCliHelpPrompt();
+
+    expect(prompt).toContain('# Specialist Contract: CLI Help');
+    expect(prompt).toContain('${cliVersion}');
+    expect(prompt).toContain('${activeModel}');
+    expect(prompt).toContain('${today}');
+    expect(prompt).toContain(
+      'Cite only documentation files actually consulted',
+    );
   });
 
   it('preserves Browser domain and external-data boundaries', () => {

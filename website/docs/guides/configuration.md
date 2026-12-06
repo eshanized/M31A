@@ -49,6 +49,7 @@ the JSON file directly. A minimal user settings file:
   },
   "ui": {
     "theme": "M31A",
+    "hideTips": true
   },
   "tools": {
     "allowed": ["read_file", "glob", "grep_search"]

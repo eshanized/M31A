@@ -1,10 +1,12 @@
 import { Box, Text } from 'ink';
 import { UserIdentity } from './UserIdentity.js';
+import { Tips } from './Tips.js';
 import { useSettings } from '../contexts/SettingsContext.js';
 import { useConfig } from '../contexts/ConfigContext.js';
 import { useUIState } from '../contexts/UIStateContext.js';
 import { Banner } from './Banner.js';
 import { useBanner } from '../hooks/useBanner.js';
+import { useTips } from '../hooks/useTips.js';
 import { theme } from '../semantic-colors.js';
 import { ThemedGradient } from './ThemedGradient.js';
 import { CliSpinner } from './CliSpinner.js';
@@ -38,6 +40,7 @@ export const AppHeader = ({ version, showDetails = true }: AppHeaderProps) => {
   const contentWidth = mainAreaWidth || terminalWidth;
 
   const { bannerText } = useBanner(bannerData);
+  const { showTips } = useTips();
 
   const authType = config.getContentGeneratorConfig()?.authType;
   const loggedOut = isConfigInitialized && !authType;
@@ -134,6 +137,8 @@ export const AppHeader = ({ version, showDetails = true }: AppHeaderProps) => {
         />
       )}
 
+      {!(settings.merged.ui.hideTips || config.getScreenReader()) &&
+        showTips && <Tips config={config} />}
     </Box>
   );
 };

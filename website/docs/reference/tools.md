@@ -82,9 +82,8 @@ Tools contributed by MCP servers are named with a server prefix. Use
 
 ## Additional Plan Mode tools
 
-Plan Mode can delegate repository discovery to `codebase_investigator` when enabled.
-For M31A documentation and configuration questions, the primary agent uses
-`get_internal_docs` directly; a separate CLI-help subagent is unnecessary.
+The Plan Mode prompt also includes the agent-side tools `codebase_investigator`
+and `cli_help`, filtered by what is enabled in the current configuration.
 
 ## Key parameters
 

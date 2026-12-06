@@ -357,6 +357,13 @@
           "default": true,
           "type": "boolean"
         },
+        "hideTips": {
+          "title": "Hide Tips",
+          "description": "Hide helpful tips in the UI",
+          "markdownDescription": "Hide helpful tips in the UI\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `false`",
+          "default": false,
+          "type": "boolean"
+        },
         "escapePastedAtSymbols": {
           "title": "Escape Pasted @ Symbols",
           "description": "When enabled, @ symbols in pasted text are escaped to prevent unintended @path expansion.",
