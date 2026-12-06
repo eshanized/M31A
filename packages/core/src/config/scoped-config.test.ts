@@ -81,9 +81,10 @@ describe('createScopedWorkspaceContext', () => {
       fs.writeFileSync(filePath, 'shared context');
       config.getWorkspaceContext().addReadOnlyPath(readOnlyDir);
 
-      const scoped = createScopedWorkspaceContext(config.getWorkspaceContext(), [
-        extraDir,
-      ]);
+      const scoped = createScopedWorkspaceContext(
+        config.getWorkspaceContext(),
+        [extraDir],
+      );
 
       expect(scoped.getReadOnlyPaths()).toContain(fs.realpathSync(readOnlyDir));
       expect(scoped.isPathReadable(filePath)).toBe(true);
