@@ -342,7 +342,30 @@ describe('ReadManyFilesTool', () => {
       expect((result.llmContent as string[]).join('')).toContain(externalFile);
     });
 
-    it('should recursively read an explicit absolute directory outside the workspace', async () => {
+    it('should recognize external absolute asset requests as explicit', async () => {
+      const externalImage = path.join(tempDirOutsideRoot, 'context.png');
+      fs.writeFileSync(
+        externalImage,
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      );
+
+      const invocation = tool.build({ include: [externalImage] });
+      const result = await invocation.execute({
+        abortSignal: new AbortController().signal,
+      });
+
+      expect(result.error).toBeUndefined();
+      expect(
+        (result.llmContent as Array<{ inlineData?: unknown }>).some(
+          (part) =>
+            typeof part === 'object' &&
+            part !== null &&
+            'inlineData' in part,
+        ),
+      ).toBe(true);
+    });
+
+    it('should recursively read an explicit absolute directory outside the workspace', async () =>
       const externalFile = path.join(
         tempDirOutsideRoot,
         'nested',

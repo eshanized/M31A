@@ -146,8 +146,15 @@ export function isAssetExplicitlyRequested(
       matcherCache?.set(normalizedPattern, isMatchPath);
     }
 
-    let matches = isMatchPath(normalizedPath);
-    if (!matches && !normalizedPattern.includes('/')) {
+    const absolutePattern = path.isAbsolute(normalizedPattern);
+    let matches = isMatchPath(
+      absolutePattern ? normalizedFilePath : normalizedPath,
+    );
+    if (
+      !matches &&
+      !absolutePattern &&
+      !normalizedPattern.includes('/')
+    ) {
       matches = isMatchPath(fileName);
     }
     if (!matches) {
@@ -410,9 +417,13 @@ ${finalExclusionPatternsForDescription
     const fileProcessingPromises = sortedFiles.map(
       async (filePath): Promise<FileProcessingResult> => {
         try {
-          const relativePathForDisplay = path
-            .relative(this.config.getTargetDir(), filePath)
-            .replace(/\\/g, '/');
+          const relativePathForDisplay = this.config
+            .getWorkspaceContext()
+            .isPathWithinWorkspace(filePath)
+            ? path
+                .relative(this.config.getTargetDir(), filePath)
+                .replace(/\\/g, '/')
+            : filePath.replace(/\\/g, '/');
 
           const fileType = await detectFileType(filePath);
 
