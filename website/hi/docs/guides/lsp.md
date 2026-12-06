@@ -116,7 +116,7 @@ Executable न मिलने पर `lsp` एक उपयोगी `EXECUTABL
 | `go` | `gopls serve` | `.go` | `go.mod`, `go.work` | `gopls` |
 | `cpp` | `clangd` | `.c`, `.cc`, `.cpp`, `.cxx`, `.h`, `.hh`, `.hpp`, `.hxx` | `compile_commands.json`, `CMakeLists.txt`, `meson.build` | `clangd` |
 
-`lsp.servers` में user-defined entries custom fields को overwrite किए बिना merge होती हैं। ``"enabled": false` करके किसी भी preset को बंद किया जा सकता है।
+`lsp.servers` में user-defined entries custom fields को overwrite किए बिना merge होती हैं। `"enabled": false` करके किसी भी preset को बंद किया जा सकता है।
 
 ## 6. Tool operation के उदाहरण
 
