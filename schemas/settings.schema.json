@@ -2589,6 +2589,67 @@
       },
       "additionalProperties": false
     },
+    "lsp": {
+      "title": "LSP",
+      "description": "Settings for native Language Server Protocol (LSP) semantic code intelligence.",
+      "markdownDescription": "Settings for native Language Server Protocol (LSP) semantic code intelligence.\n\n- Category: `Tools`\n- Requires restart: `yes`\n- Default: `{}`",
+      "default": {},
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "title": "LSP Enabled",
+          "description": "Enable native Language Server Protocol (LSP) integration.",
+          "markdownDescription": "Enable native Language Server Protocol (LSP) integration.\n\n- Category: `Tools`\n- Requires restart: `yes`\n- Default: `true`",
+          "default": true,
+          "type": "boolean"
+        },
+        "requestTimeoutMs": {
+          "title": "LSP Request Timeout (ms)",
+          "description": "Timeout in milliseconds for individual LSP requests (1000 to 120000 ms).",
+          "markdownDescription": "Timeout in milliseconds for individual LSP requests (1000 to 120000 ms).\n\n- Category: `Tools`\n- Requires restart: `yes`\n- Default: `15000`",
+          "default": 15000,
+          "type": "number",
+          "minimum": 1000,
+          "maximum": 120000
+        },
+        "startupTimeoutMs": {
+          "title": "LSP Startup Timeout (ms)",
+          "description": "Timeout in milliseconds for language server startup and initialization (1000 to 180000 ms).",
+          "markdownDescription": "Timeout in milliseconds for language server startup and initialization (1000 to 180000 ms).\n\n- Category: `Tools`\n- Requires restart: `yes`\n- Default: `30000`",
+          "default": 30000,
+          "type": "number",
+          "minimum": 1000,
+          "maximum": 180000
+        },
+        "maxConcurrentServers": {
+          "title": "Max Concurrent LSP Servers",
+          "description": "Maximum number of active language server processes per session (1 to 16).",
+          "markdownDescription": "Maximum number of active language server processes per session (1 to 16).\n\n- Category: `Tools`\n- Requires restart: `yes`\n- Default: `4`",
+          "default": 4,
+          "type": "number",
+          "minimum": 1,
+          "maximum": 16
+        },
+        "usePresets": {
+          "title": "Use Built-in LSP Presets",
+          "description": "Include built-in launch presets for common language servers (TypeScript, Rust, Python, Go, C/C++). Presets are never auto-installed.",
+          "markdownDescription": "Include built-in launch presets for common language servers (TypeScript, Rust, Python, Go, C/C++). Presets are never auto-installed.\n\n- Category: `Tools`\n- Requires restart: `yes`\n- Default: `true`",
+          "default": true,
+          "type": "boolean"
+        },
+        "servers": {
+          "title": "LSP Servers",
+          "description": "Per-language LSP server configurations and overrides keyed by server ID.",
+          "markdownDescription": "Per-language LSP server configurations and overrides keyed by server ID.\n\n- Category: `Tools`\n- Requires restart: `yes`\n- Default: `{}`",
+          "default": {},
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/LspServerConfig"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
     "admin": {
       "title": "Admin",
       "description": "Settings configured remotely by enterprise admins.",
@@ -3417,6 +3478,70 @@
         }
       },
       "required": ["providerId", "modelId"]
+    },
+    "LspServerConfig": {
+      "type": "object",
+      "description": "Configuration for a native Language Server Protocol (LSP) stdio server.",
+      "additionalProperties": false,
+      "properties": {
+        "command": {
+          "type": "string",
+          "description": "Executable name or path for the language server."
+        },
+        "args": {
+          "type": "array",
+          "description": "Command-line arguments passed to the language server.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "extensions": {
+          "type": "array",
+          "description": "File extensions handled by this server (e.g. [\".ts\", \".tsx\"]).",
+          "items": {
+            "type": "string"
+          }
+        },
+        "rootMarkers": {
+          "type": "array",
+          "description": "Filenames or directory names used to detect workspace/project root boundaries.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "languageIds": {
+          "type": "object",
+          "description": "Optional mapping from file extension to LSP languageId.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "env": {
+          "type": "object",
+          "description": "Optional non-sensitive environment variables passed to the server process.",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "cwd": {
+          "type": "string",
+          "description": "Optional working directory override for the server process."
+        },
+        "initializationOptions": {
+          "type": "object",
+          "description": "LSP initialize.initializationOptions payload.",
+          "additionalProperties": true
+        },
+        "settings": {
+          "type": "object",
+          "description": "Server settings returned for workspace/configuration and didChangeConfiguration.",
+          "additionalProperties": true
+        },
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether this language server is enabled (default true)."
+        }
+      }
     }
   }
 }

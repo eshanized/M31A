@@ -14,8 +14,18 @@ import {
   MAX_LIGHTPANDA_TIMEOUT_MS,
   MIN_LIGHTPANDA_MAX_OUTPUT_BYTES,
   MIN_LIGHTPANDA_TIMEOUT_MS,
+  DEFAULT_LSP_REQUEST_TIMEOUT_MS,
+  MIN_LSP_REQUEST_TIMEOUT_MS,
+  MAX_LSP_REQUEST_TIMEOUT_MS,
+  DEFAULT_LSP_STARTUP_TIMEOUT_MS,
+  MIN_LSP_STARTUP_TIMEOUT_MS,
+  MAX_LSP_STARTUP_TIMEOUT_MS,
+  DEFAULT_LSP_MAX_CONCURRENT_SERVERS,
+  MIN_LSP_MAX_CONCURRENT_SERVERS,
+  MAX_LSP_MAX_CONCURRENT_SERVERS,
   EDITOR_OPTIONS,
   AuthProviderType,
+  type LspServerConfigInput,
   type MCPServerConfig,
   type RequiredMcpServerConfig,
   type BugCommandSettings,
@@ -2932,6 +2942,96 @@ const SETTINGS_SCHEMA = {
     },
   },
 
+  lsp: {
+    type: 'object',
+    label: 'LSP',
+    category: 'Tools',
+    requiresRestart: true,
+    default: {},
+    description:
+      'Settings for native Language Server Protocol (LSP) semantic code intelligence.',
+    showInDialog: false,
+    properties: {
+      enabled: {
+        type: 'boolean',
+        label: 'LSP Enabled',
+        category: 'Tools',
+        requiresRestart: true,
+        default: true,
+        description:
+          'Enable native Language Server Protocol (LSP) integration.',
+        showInDialog: false,
+      },
+      requestTimeoutMs: {
+        type: 'number',
+        label: 'LSP Request Timeout (ms)',
+        category: 'Tools',
+        requiresRestart: true,
+        default: DEFAULT_LSP_REQUEST_TIMEOUT_MS as number,
+        minimum: MIN_LSP_REQUEST_TIMEOUT_MS,
+        maximum: MAX_LSP_REQUEST_TIMEOUT_MS,
+        description: oneLine`
+          Timeout in milliseconds for individual LSP requests
+          (${MIN_LSP_REQUEST_TIMEOUT_MS} to ${MAX_LSP_REQUEST_TIMEOUT_MS} ms).
+        `,
+        showInDialog: false,
+      },
+      startupTimeoutMs: {
+        type: 'number',
+        label: 'LSP Startup Timeout (ms)',
+        category: 'Tools',
+        requiresRestart: true,
+        default: DEFAULT_LSP_STARTUP_TIMEOUT_MS as number,
+        minimum: MIN_LSP_STARTUP_TIMEOUT_MS,
+        maximum: MAX_LSP_STARTUP_TIMEOUT_MS,
+        description: oneLine`
+          Timeout in milliseconds for language server startup and initialization
+          (${MIN_LSP_STARTUP_TIMEOUT_MS} to ${MAX_LSP_STARTUP_TIMEOUT_MS} ms).
+        `,
+        showInDialog: false,
+      },
+      maxConcurrentServers: {
+        type: 'number',
+        label: 'Max Concurrent LSP Servers',
+        category: 'Tools',
+        requiresRestart: true,
+        default: DEFAULT_LSP_MAX_CONCURRENT_SERVERS as number,
+        minimum: MIN_LSP_MAX_CONCURRENT_SERVERS,
+        maximum: MAX_LSP_MAX_CONCURRENT_SERVERS,
+        description: oneLine`
+          Maximum number of active language server processes per session
+          (${MIN_LSP_MAX_CONCURRENT_SERVERS} to ${MAX_LSP_MAX_CONCURRENT_SERVERS}).
+        `,
+        showInDialog: false,
+      },
+      usePresets: {
+        type: 'boolean',
+        label: 'Use Built-in LSP Presets',
+        category: 'Tools',
+        requiresRestart: true,
+        default: true,
+        description:
+          'Include built-in launch presets for common language servers (TypeScript, Rust, Python, Go, C/C++). Presets are never auto-installed.',
+        showInDialog: false,
+      },
+      servers: {
+        type: 'object',
+        label: 'LSP Servers',
+        category: 'Tools',
+        requiresRestart: true,
+        default: {} as Record<string, LspServerConfigInput>,
+        description:
+          'Per-language LSP server configurations and overrides keyed by server ID.',
+        showInDialog: false,
+        mergeStrategy: MergeStrategy.SHALLOW_MERGE,
+        additionalProperties: {
+          type: 'object',
+          ref: 'LspServerConfig',
+        },
+      },
+    },
+  },
+
   admin: {
     type: 'object',
     label: 'Admin',
@@ -3665,6 +3765,66 @@ export const SETTINGS_SCHEMA_DEFINITIONS: Record<
       lastUsedAt: { type: 'number' },
     },
     required: ['providerId', 'modelId'],
+  },
+  LspServerConfig: {
+    type: 'object',
+    description:
+      'Configuration for a native Language Server Protocol (LSP) stdio server.',
+    additionalProperties: false,
+    properties: {
+      command: {
+        type: 'string',
+        description: 'Executable name or path for the language server.',
+      },
+      args: {
+        type: 'array',
+        description: 'Command-line arguments passed to the language server.',
+        items: { type: 'string' },
+      },
+      extensions: {
+        type: 'array',
+        description:
+          'File extensions handled by this server (e.g. [".ts", ".tsx"]).',
+        items: { type: 'string' },
+      },
+      rootMarkers: {
+        type: 'array',
+        description:
+          'Filenames or directory names used to detect workspace/project root boundaries.',
+        items: { type: 'string' },
+      },
+      languageIds: {
+        type: 'object',
+        description: 'Optional mapping from file extension to LSP languageId.',
+        additionalProperties: { type: 'string' },
+      },
+      env: {
+        type: 'object',
+        description:
+          'Optional non-sensitive environment variables passed to the server process.',
+        additionalProperties: { type: 'string' },
+      },
+      cwd: {
+        type: 'string',
+        description:
+          'Optional working directory override for the server process.',
+      },
+      initializationOptions: {
+        type: 'object',
+        description: 'LSP initialize.initializationOptions payload.',
+        additionalProperties: true,
+      },
+      settings: {
+        type: 'object',
+        description:
+          'Server settings returned for workspace/configuration and didChangeConfiguration.',
+        additionalProperties: true,
+      },
+      enabled: {
+        type: 'boolean',
+        description: 'Whether this language server is enabled (default true).',
+      },
+    },
   },
 };
 

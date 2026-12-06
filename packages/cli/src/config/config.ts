@@ -48,6 +48,8 @@ import {
   type HookDefinition,
   type HookEventName,
   type OutputFormat,
+  type LspConfigInput,
+  type LspServerConfigInput,
   detectIdeFromEnv,
 } from '@m31a/core';
 import {
@@ -1224,6 +1226,7 @@ export async function loadCliConfig(
     useAgentTeams: settings.experimental?.agentTeams ?? false,
     directWebFetch: settings.experimental?.directWebFetch,
     web: settings.web,
+    lsp: buildCliLspConfig(settings, loadedSettings),
     planSettings: settings.general?.plan?.directory
       ? settings.general.plan
       : (extensionPlanSettings ?? settings.general?.plan),
@@ -1310,6 +1313,38 @@ export async function loadCliConfig(
     },
     enableConseca: settings.security?.enableConseca,
   });
+}
+
+function buildCliLspConfig(
+  settings: MergedSettings,
+  loadedSettings?: LoadedSettings,
+): LspConfigInput {
+  const lspSettings = settings.lsp;
+  const workspaceServers = loadedSettings?.workspace?.settings?.lsp?.servers;
+  const systemServers = loadedSettings?.system?.settings?.lsp?.servers;
+  const servers: Record<string, LspServerConfigInput> = {};
+
+  for (const [id, raw] of Object.entries(lspSettings?.servers ?? {})) {
+    if (!raw || typeof raw !== 'object') {
+      continue;
+    }
+    const isFromWorkspace =
+      Boolean(workspaceServers && id in workspaceServers) &&
+      !(systemServers && id in systemServers);
+    servers[id] = {
+      ...raw,
+      source: isFromWorkspace ? 'workspace' : 'user',
+    };
+  }
+
+  return {
+    enabled: lspSettings?.enabled,
+    requestTimeoutMs: lspSettings?.requestTimeoutMs,
+    startupTimeoutMs: lspSettings?.startupTimeoutMs,
+    maxConcurrentServers: lspSettings?.maxConcurrentServers,
+    usePresets: lspSettings?.usePresets,
+    servers,
+  };
 }
 
 function mergeExcludeTools(
