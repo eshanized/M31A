@@ -58,7 +58,7 @@ TUI-তে, `/skills list|link|disable|enable|reload` ব্যবহার ক�
 
 ## বিল্ট-ইন স্কিলস
 
-কোর প্যাকেজ `packages/core/src/skills/builtin/`-এর অধীনে বিল্ট-ইন স্কিল শিপ করে, যার মধ্যে `skill-creator` এবং `antigravity-support` আছে। উদাহরণ স্কিলগুলোও `bundle/examples/skills/`-এর অধীনে বান্ডেলড।
+কোর প্যাকেজ `packages/core/src/skills/builtin/`-এর অধীনে বিল্ট-ইন স্কিল শিপ করে, যার মধ্যে `skill-creator` আছে। উদাহরণ স্কিলগুলোও `bundle/examples/skills/`-এর অধীনে বান্ডেলড।
 
 ## সেরা অনুশীলন
 
