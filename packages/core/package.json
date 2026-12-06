@@ -89,6 +89,8 @@
     "tree-sitter-bash": "0.25.0",
     "undici": "7.30.1",
     "uuid": "13.0.0",
+    "vscode-jsonrpc": "^10.0.2",
+    "vscode-languageserver-protocol": "^3.18.7",
     "web-tree-sitter": "0.25.10",
     "zod": "3.25.76",
     "zod-to-json-schema": "3.25.1"
