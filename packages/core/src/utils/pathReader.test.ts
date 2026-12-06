@@ -558,7 +558,7 @@ describe('readPathFromWorkspace', () => {
     const config = createMockConfig(CWD, [OTHER_DIR]);
     await expect(
       readPathFromWorkspace('not-found.txt', config),
-    ).rejects.toThrow('Path not found in workspace: not-found.txt');
+    ).rejects.toThrow('Path not found or not readable: not-found.txt');
   });
 
   it('should read relative paths that resolve outside the workspace', async () => {
