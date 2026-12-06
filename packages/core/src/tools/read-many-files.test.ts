@@ -327,7 +327,9 @@ describe('ReadManyFilesTool', () => {
       );
     });
 
-    it('should read an explicit absolute file outside the workspace', async () => {
+    it(
+      'should read an explicit absolute file outside the workspace',
+      async () => {
       const externalFile = path.join(tempDirOutsideRoot, 'absolute.txt');
       fs.writeFileSync(externalFile, 'external file content');
 
@@ -340,9 +342,12 @@ describe('ReadManyFilesTool', () => {
         'external file content',
       );
       expect((result.llmContent as string[]).join('')).toContain(externalFile);
-    });
+      },
+    );
 
-    it('should recognize external absolute asset requests as explicit', async () => {
+    it(
+      'should recognize external absolute asset requests as explicit',
+      async () => {
       const externalImage = path.join(tempDirOutsideRoot, 'context.png');
       fs.writeFileSync(
         externalImage,
@@ -363,9 +368,12 @@ describe('ReadManyFilesTool', () => {
             'inlineData' in part,
         ),
       ).toBe(true);
-    });
+      },
+    );
 
-    it('should recursively read an explicit absolute directory outside the workspace', async () => {
+    it(
+      'should recursively read an explicit absolute directory outside the workspace',
+      async () => {
       const externalFile = path.join(
         tempDirOutsideRoot,
         'nested',
@@ -383,7 +391,8 @@ describe('ReadManyFilesTool', () => {
         'external directory content',
       );
       expect((result.llmContent as string[]).join('')).toContain(externalFile);
-    });
+      },
+    );
 
     it('should handle glob patterns', async () => {
       createFile('file.txt', 'Text file');
