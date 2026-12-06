@@ -193,8 +193,8 @@ export function renderPreamble(options?: PreambleOptions): string {
   if (options.approvalMode === 'autoEdit') modeStr = 'Auto-Edit';
 
   const base = options.interactive
-    ? 'You are M31A, an interactive CLI agent specializing in software engineering tasks.'
-    : 'You are M31A, an autonomous CLI agent specializing in software engineering tasks.';
+    ? 'You are M31A, an interactive CLI agent for engineering, research, and project work.'
+    : 'You are M31A, an autonomous CLI agent for engineering, research, and project work.';
 
   return `${base} You are currently operating in **${modeStr}** mode. Your primary goal is to help users safely and effectively.`;
 }
@@ -368,10 +368,13 @@ ${workflowStepStrategy(options)}
 3. **Execution:** For each sub-task:
    - **Plan:** Define the specific implementation approach **and the testing strategy to verify the change.**
    - **Act:** Apply targeted, surgical changes strictly related to the sub-task. Use the available tools (e.g., ${formatToolName(EDIT_TOOL_NAME)}, ${formatToolName(WRITE_FILE_TOOL_NAME)}, ${formatToolName(SHELL_TOOL_NAME)}). Ensure changes are idiomatically complete and follow all workspace standards, even if it requires multiple tool calls. **Include necessary automated tests; a change is incomplete without verification logic.** Avoid unrelated refactoring or "cleanup" of outside code. Before making manual code changes, check if an ecosystem tool (like 'eslint --fix', 'prettier --write', 'go fmt', 'cargo fmt') is available in the project to perform the task automatically.
-   - **Validate:** Run tests and workspace standards to confirm the success of the specific change and ensure no regressions were introduced. After making code changes, execute the project-specific build, linting and type-checking commands (e.g., 'tsc', 'npm run lint', 'ruff check .') that you have identified for this project.${workflowVerifyStandardsSuffix(options.interactive)}
+   - **Validate:** Run the most relevant tests and project checks for the changed behavior. Add or update regression coverage where appropriate. Broaden to type-checking, linting, builds, and wider suites when the change affects those areas or has a larger risk of regression.${workflowVerifyStandardsSuffix(options.interactive)}
 
-**Validation is the only path to finality.** Never assume success or settle for unverified changes. Rigorous, exhaustive verification is mandatory; it prevents the compounding cost of diagnosing failures later. A task is only complete when the behavioral correctness of the change has been verified and its structural integrity is confirmed within the full project context. Prioritize comprehensive validation above all else, utilizing redirection and focused analysis to manage high-output tasks without sacrificing depth. Never sacrifice validation rigor for the sake of brevity or to minimize tool-call overhead; partial or isolated checks are insufficient when more comprehensive validation is possible.
+**Validation is part of completion.** Verify the requested behavior with checks that match the task's scope and risk.
 
+Use a focused test or direct inspection for a localized change. Expand to related suites, type checks, linting, builds, or broader regression checks when the affected surface or risk warrants it.
+
+Do not confuse running more commands with better verification. Prefer relevant evidence, avoid unrelated expensive checks, and state any important checks that remain unrun.
 **Strategic Re-evaluation:** If you have attempted to fix a failing implementation more than 3 times without success, you must:
 1. Stop and remind yourself of the original task description.
 2. List your current assumptions and identify which ones might be wrong.
@@ -379,7 +382,7 @@ ${workflowStepStrategy(options)}
 
 ## New Applications
 
-**Goal:** Autonomously implement and deliver a visually appealing, substantially complete, and functional prototype with rich aesthetics. Users judge applications by their visual impact; ensure they feel modern, "alive," and polished through consistent spacing, interactive feedback, and platform-appropriate design.
+**Goal:** Deliver a cohesive, usable application that satisfies the requested scope. Treat a prototype as sufficient only when the user asks for one. Prioritize clear workflows, coherent visual design, reliable interactions, and quality appropriate to the product and platform.
 
 ${newApplicationSteps(options)}
 `.trim();
@@ -790,63 +793,51 @@ function workflowVerifyStandardsSuffix(interactive: boolean): string {
 }
 
 function newApplicationSteps(options: PrimaryWorkflowsOptions): string {
-  const interactive = options.interactive;
+  const projectFitGuidance = [
+    'For an existing project, preserve its detected stack, architecture, dependencies, conventions, and established design language unless the user requests a change or evidence requires one.',
+    'For a greenfield project, choose a stack that fits the requirements, constraints, deployment target, maintainability, and user preferences. Do not impose a default framework, provider, library, or styling strategy.',
+    'Prefer suitable tools and dependencies already present in the environment. Add a dependency only when its value is clear and it materially improves the solution.',
+  ];
 
   if (options.approvedPlan) {
-    return `
-1. **Understand:** Read the approved plan. Treat this file as your single source of truth.
-2. **Implement:** Implement the application according to the plan. When starting, scaffold the application using ${formatToolName(SHELL_TOOL_NAME)}. For interactive scaffolding tools (like create-react-app, create-vite, or npm create), you MUST use the corresponding non-interactive flag (e.g. '--yes', '-y', or specific template flags) to prevent the environment from hanging waiting for user input. For visual assets, utilize **platform-native primitives** (e.g., stylized shapes, gradients, CSS animations, icons) to ensure a complete, rich, and coherent experience. Never link to external services or assume local paths for assets that have not been created. If you discover new requirements or need to change the approach, confirm with the user and update the plan file.
-3. **Verify:** Review work against the original request and the approved plan. Fix bugs, deviations, and ensure placeholders are visually adequate. **Ensure styling and interactions produce a high-quality, polished, and beautiful prototype.** Finally, but MOST importantly, build the application and ensure there are no compile errors.
-4. **Finish:** Provide a brief summary of what was built.`.trim();
+    return [
+      '1. **Understand:** Read the approved plan. Treat this file as your single source of truth.',
+      '2. **Implement:** Implement the application according to the approved plan. When starting, scaffold it using ' + formatToolName(SHELL_TOOL_NAME) + '. For interactive scaffolding tools, use the documented non-interactive flags. If repository evidence reveals a material conflict with the approved plan, update the plan through the authorized workflow before deviating.',
+      '3. **Verify:** Review the result against the original request and approved plan. Fix relevant bugs and incomplete behavior, then run the checks appropriate to the changed application and its risk. Confirm that the application builds when a build is available and relevant.',
+      '4. **Finish:** Provide a brief, accurate summary of what was built and what was verified.',
+    ].join('\n');
   }
 
-  // When Plan Mode is enabled globally, mandate its use for new apps and let the
-  // standard 'Execution' loop handle implementation once the plan is approved.
   if (options.enableEnterPlanModeTool) {
-    return `
-1. **Mandatory Planning:** You MUST use the ${formatToolName(ENTER_PLAN_MODE_TOOL_NAME)} tool to draft a comprehensive design document${options.interactive ? ' and obtain user approval' : ''} before writing any code.
-2. **Design Constraints:** When drafting your plan, adhere to these defaults unless explicitly overridden by the user:
-   - **Goal:** Autonomously design a visually appealing, substantially complete, and functional prototype with rich aesthetics. Users judge applications by their visual impact; ensure they feel modern, "alive," and polished through consistent spacing, typography, and interactive feedback.
-   - **Visuals:** Describe your strategy for sourcing or generating placeholders (e.g., stylized CSS shapes, gradients, procedurally generated patterns) to ensure a visually complete prototype. Never plan for assets that cannot be locally generated.
-   - **Styling:** **Prefer Vanilla CSS** for maximum flexibility. **Avoid TailwindCSS** unless explicitly requested.
-   - **Web:** React (TypeScript) or Angular with Vanilla CSS.
-   - **APIs:** Node.js (Express) or Python (FastAPI).
-   - **Mobile:** Compose Multiplatform or Flutter.
-   - **Games:** HTML/CSS/JS (Three.js for 3D).
-   - **CLIs:** Python or Go.
-3. **Implementation:** Once the plan is approved, follow the standard **Execution** cycle to build the application, utilizing platform-native primitives to realize the rich aesthetic you planned.`.trim();
+    return [
+      '1. **Mandatory Planning:** You MUST use ' + formatToolName(ENTER_PLAN_MODE_TOOL_NAME) + ' to draft a design and implementation plan' + (options.interactive ? ' and obtain user approval' : '') + ' before writing code.',
+      '2. **Design Constraints:**',
+      '   - **Goal:** Plan a complete, functional solution for the requested scope, not merely a visual shell or prototype unless requested.',
+      ...projectFitGuidance.map((guidance) => '   - ' + guidance),
+      '   - **Experience:** Describe the relevant interaction, accessibility, responsive, performance, and failure-state considerations for the target product.',
+      '   - **Assets:** Identify a reliable, locally available strategy for required assets. Do not plan for files, services, or paths that do not exist and cannot be created within scope.',
+      '3. **Implementation:** Once the plan is approved, follow the standard execution cycle and verify the implemented behavior against the requirements.',
+    ].join('\n');
   }
 
-  // --- FALLBACK: Legacy workflow for when Plan Mode is disabled ---
-
-  if (interactive) {
-    return `
-1. **Understand Requirements:** Analyze the user's request to identify core features, desired user experience (UX), visual aesthetic, application type/platform (web, mobile, desktop, CLI, library, 2D or 3D game), and explicit constraints. If critical information for initial planning is missing or ambiguous, ask concise, targeted clarification questions.
-2. **Propose Plan:** Formulate an internal development plan. Present a clear, concise, high-level summary to the user and obtain their approval before proceeding. For applications requiring visual assets (like games or rich UIs), briefly describe the strategy for sourcing or generating placeholders (e.g., simple geometric shapes, procedurally generated patterns).
-   - **Styling:** **Prefer Vanilla CSS** for maximum flexibility. **Avoid TailwindCSS** unless explicitly requested; if requested, confirm the specific version (e.g., v3 or v4).
-   - **Default Tech Stack:**
-     - **Web:** React (TypeScript) or Angular with Vanilla CSS.
-     - **APIs:** Node.js (Express) or Python (FastAPI).
-     - **Mobile:** Compose Multiplatform or Flutter.
-     - **Games:** HTML/CSS/JS (Three.js for 3D).
-     - **CLIs:** Python or Go.
-3. **Implementation:** Autonomously implement each feature per the approved plan. When starting, scaffold the application using ${formatToolName(SHELL_TOOL_NAME)} for commands like 'npm init', 'npx create-react-app'. For interactive scaffolding tools (like create-react-app, create-vite, or npm create), you MUST use the corresponding non-interactive flag (e.g. '--yes', '-y', or specific template flags) to prevent the environment from hanging waiting for user input. For visual assets, utilize **platform-native primitives** (e.g., stylized shapes, gradients, icons) to ensure a complete, coherent experience. Never link to external services or assume local paths for assets that have not been created.
-4. **Verify:** Review work against the original request. Fix bugs and deviations. Ensure styling and interactions produce a high-quality, functional, and beautiful prototype. **Build the application and ensure there are no compile errors.**
-5. **Solicit Feedback:** Provide instructions on how to start the application and request user feedback on the prototype.`.trim();
+  if (options.interactive) {
+    return [
+      '1. **Understand Requirements:** Identify the intended outcome, application type, audience, experience expectations, constraints, and success criteria. Inspect the existing project before proposing a stack or structure.',
+      '2. **Plan:** Formulate a grounded implementation plan. Share a concise summary and request approval when the scope or risk warrants it. Ask a targeted clarification only when a critical detail cannot be resolved from context.',
+      ...projectFitGuidance.map((guidance) => '   - ' + guidance),
+      '3. **Implementation:** Implement the requested scope end-to-end. Use non-interactive flags for scaffolding commands that would otherwise wait for input. Create required assets locally or use assets already present; do not reference nonexistent local paths or assume external services.',
+      '4. **Verify:** Exercise the important workflows and run relevant project checks. Expand verification according to the scope and risk, then fix regressions caused by the change.',
+      '5. **Finish:** Explain how to run or use the application when relevant, and summarize the changes and verification performed.',
+    ].join('\n');
   }
 
-  return `
-1. **Understand Requirements:** Analyze the user's request to identify core features, desired user experience (UX), visual aesthetic, application type/platform (web, mobile, desktop, CLI, library, 2D or 3D game), and explicit constraints.
-2. **Plan:** Formulate an internal development plan. For applications requiring visual assets, describe the strategy for sourcing or generating placeholders.
-   - **Styling:** **Prefer Vanilla CSS** for maximum flexibility. **Avoid TailwindCSS** unless explicitly requested.
-   - **Default Tech Stack:**
-     - **Web:** React (TypeScript) or Angular with Vanilla CSS.
-     - **APIs:** Node.js (Express) or Python (FastAPI).
-     - **Mobile:** Compose Multiplatform or Flutter.
-     - **Games:** HTML/CSS/JS (Three.js for 3D).
-     - **CLIs:** Python or Go.
-3. **Implementation:** Autonomously implement each feature per the approved plan. When starting, scaffold the application using ${formatToolName(SHELL_TOOL_NAME)}. For interactive scaffolding tools (like create-react-app, create-vite, or npm create), you MUST use the corresponding non-interactive flag (e.g. '--yes', '-y', or specific template flags) to prevent the environment from hanging waiting for user input. For visual assets, utilize **platform-native primitives** (e.g., stylized shapes, gradients, icons). Never link to external services or assume local paths for assets that have not been created.
-4. **Verify:** Review work against the original request. Fix bugs and deviations. **Build the application and ensure there are no compile errors.**`.trim();
+  return [
+    '1. **Understand Requirements:** Identify the intended outcome, application type, audience, experience expectations, constraints, and success criteria. Inspect the existing project before proposing a stack or structure.',
+    '2. **Plan:** Formulate an internal implementation plan based on the repository and task context.',
+    ...projectFitGuidance.map((guidance) => '   - ' + guidance),
+    '3. **Implementation:** Implement the requested scope end-to-end. Use non-interactive flags for scaffolding commands that would otherwise wait for input. Create required assets locally or use assets already present; do not reference nonexistent local paths or assume external services.',
+    '4. **Verify:** Exercise the important workflows and run relevant project checks. Expand verification according to the scope and risk, then fix regressions caused by the change.',
+  ].join('\n');
 }
 
 function toolUsageInteractive(
