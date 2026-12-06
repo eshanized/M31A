@@ -358,7 +358,21 @@ class ImpactAnalysisInvocation extends BaseToolInvocation<
       resolved = path.resolve(targetDir, sanitized);
     }
     const accessError = this.config.validatePathAccess(resolved, 'read');
-    return { resolvedPath: resolved, accessError };
+    if (accessError) {
+      return { resolvedPath: resolved, accessError };
+    }
+
+    // Impact analysis is intentionally scoped to indexed workspace roots. The
+    // global read policy permits agents to inspect external context files, but
+    // that must not expand the code-indexing boundary.
+    if (!this.config.getWorkspaceContext().isPathWithinWorkspace(resolved)) {
+      return {
+        resolvedPath: resolved,
+        accessError: 'Path not in workspace',
+      };
+    }
+
+    return { resolvedPath: resolved, accessError: null };
   }
 
   async execute({ abortSignal }: ExecuteOptions): Promise<ToolResult> {
