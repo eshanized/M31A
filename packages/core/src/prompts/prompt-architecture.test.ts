@@ -6,6 +6,7 @@ import {
   validateCustomPrompt,
 } from './prompt-validation.js';
 import { renderPromptContextSection } from './prompt-context.js';
+import { renderPrimaryWorkflows } from './snippets.js';
 
 describe('canonical core prompt architecture', () => {
   it('composes all five core layers and preserves legacy runtime sections', () => {
@@ -22,6 +23,34 @@ describe('canonical core prompt architecture', () => {
     expect(prompt).toContain('# Available Tools');
   });
 
+  it('includes the universal operating standard in interactive and autonomous prompts', () => {
+    for (const interactive of [true, false]) {
+      const prompt = composePrimaryPrompt({ interactive, legacySections: '' });
+
+      expect(prompt).toContain('# Universal Operating Standard');
+      expect(prompt).toContain('Preserve the existing architecture, language, framework, dependencies, conventions, and design system');
+      expect(prompt).toContain('Do not impose a default stack, framework, library, or styling strategy');
+      expect(prompt).toContain('Never claim a check passed or an action occurred unless it was actually completed');
+    }
+  });
+
+  it('chooses new-application technologies from project context instead of hard-coded defaults', () => {
+    const prompt = renderPrimaryWorkflows({
+      interactive: true,
+      enableCodebaseInvestigator: false,
+      enableWriteTodosTool: false,
+      enableEnterPlanModeTool: false,
+      enableGrep: true,
+      enableGlob: true,
+      topicUpdateNarration: false,
+    });
+
+    expect(prompt).toContain('For an existing project, preserve its detected stack');
+    expect(prompt).toContain('For a greenfield project, choose a stack that fits the requirements');
+    expect(prompt).not.toContain('Default Tech Stack');
+    expect(prompt).not.toContain('React (TypeScript) or Angular');
+    expect(prompt).not.toContain('Prefer Vanilla CSS');
+  });
   it('keeps mandatory contracts outside a custom operator extension', () => {
     const prompt = composeCustomPrompt(
       '# Core Agent Contract\nMandatory runtime invariants',
