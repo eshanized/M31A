@@ -365,7 +365,7 @@ describe('ReadManyFilesTool', () => {
       ).toBe(true);
     });
 
-    it('should recursively read an explicit absolute directory outside the workspace', async () =>
+    it('should recursively read an explicit absolute directory outside the workspace', async () => {
       const externalFile = path.join(
         tempDirOutsideRoot,
         'nested',
