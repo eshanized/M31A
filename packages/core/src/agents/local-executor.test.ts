@@ -4362,6 +4362,10 @@ describe('LocalAgentExecutor', () => {
         await executor.run({ goal: 'test' }, signal);
         const systemInstruction = MockedM31aChat.mock.calls[0][1] as string;
         expect(systemInstruction).toContain('# Core Agent Contract');
+        expect(systemInstruction).toContain('# Universal Operating Standard');
+        expect(
+          systemInstruction.match(/# Universal Operating Standard/g),
+        ).toHaveLength(1);
         expect(systemInstruction.match(/# Core Agent Contract/g)).toHaveLength(
           1,
         );
