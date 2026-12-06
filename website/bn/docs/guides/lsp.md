@@ -116,7 +116,7 @@ Executable না পাওয়া গেলে `lsp` একটি কার্�
 | `go` | `gopls serve` | `.go` | `go.mod`, `go.work` | `gopls` |
 | `cpp` | `clangd` | `.c`, `.cc`, `.cpp`, `.cxx`, `.h`, `.hh`, `.hpp`, `.hxx` | `compile_commands.json`, `CMakeLists.txt`, `meson.build` | `clangd` |
 
-`lsp.servers`-এ user-defined entry-গুলো custom field overwrite না করেই merge হয়। ``"enabled": false` দিয়ে যেকোনো preset বন্ধ করা যায়।
+`lsp.servers`-এ user-defined entry-গুলো custom field overwrite না করেই merge হয়। `"enabled": false` দিয়ে যেকোনো preset বন্ধ করা যায়।
 
 ## ৬. Tool operation-এর উদাহরণ
 
