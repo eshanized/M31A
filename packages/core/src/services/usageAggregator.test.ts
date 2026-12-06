@@ -298,13 +298,25 @@ describe('usageAggregator', () => {
         ]),
         message('msg-1', '2026-11-01T12:00:00.000Z', [
           call('edit-1', 'replace', 'success'),
+          call('edit-failed', 'replace', 'error'),
           call('shell-1', 'run_shell_command', 'error'),
           call('patch-1', 'apply_patch', 'cancelled'),
-          call('write-1', 'write_file', 'success'),
+          {
+            id: 'write-1',
+            name: 'write_file',
+            args: {},
+            timestamp: '2026-11-01T12:00:00.000Z',
+            status: { status: 'success' },
+          },
           call('pending-1', 'read_file', 'executing'),
         ]),
         message('msg-2', '2026-10-01T12:00:00.000Z', [
-          call('outside-window', 'replace', 'success', '2026-10-01T12:00:00.000Z'),
+          call(
+            'outside-window',
+            'replace',
+            'success',
+            '2026-10-01T12:00:00.000Z',
+          ),
         ]),
       ];
 
@@ -318,17 +330,17 @@ describe('usageAggregator', () => {
 
       const daily = result.dailyUsage.get('2026-11-01');
       expect(daily).toMatchObject({
-        toolCalls: 4,
+        toolCalls: 5,
         successfulToolCalls: 2,
-        failedToolCalls: 1,
+        failedToolCalls: 2,
         cancelledToolCalls: 1,
         fileEdits: 2,
         shellCommands: 1,
         sessions: 1,
       });
-      expect(result.totalWindowToolCalls).toBe(4);
+      expect(result.totalWindowToolCalls).toBe(5);
       expect(result.totalWindowSuccessfulToolCalls).toBe(2);
-      expect(result.totalWindowFailedToolCalls).toBe(1);
+      expect(result.totalWindowFailedToolCalls).toBe(2);
       expect(result.totalWindowCancelledToolCalls).toBe(1);
       expect(result.totalWindowFileEdits).toBe(2);
       expect(result.totalWindowShellCommands).toBe(1);

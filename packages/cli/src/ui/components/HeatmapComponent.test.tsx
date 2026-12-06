@@ -83,11 +83,26 @@ describe('<HeatmapComponent />', () => {
 
   it('renders a 28-week engineering activity grid and outcome summary', async () => {
     const dailyUsage = new Map<string, DailyUsageSummary>([
-      ['2026-06-15', makeSummary('2026-06-15', { totalTokens: 500, toolCalls: 1 })],
-      ['2026-08-20', makeSummary('2026-08-20', { totalTokens: 2500, toolCalls: 2 })],
-      ['2026-11-01', makeSummary('2026-11-01', { totalTokens: 5000, toolCalls: 3 })],
-      ['2026-11-02', makeSummary('2026-11-02', { totalTokens: 8500, toolCalls: 4 })],
-      ['2026-11-03', makeSummary('2026-11-03', { totalTokens: 12500, toolCalls: 5 })],
+      [
+        '2026-06-15',
+        makeSummary('2026-06-15', { totalTokens: 500, toolCalls: 1 }),
+      ],
+      [
+        '2026-08-20',
+        makeSummary('2026-08-20', { totalTokens: 2500, toolCalls: 2 }),
+      ],
+      [
+        '2026-11-01',
+        makeSummary('2026-11-01', { totalTokens: 5000, toolCalls: 3 }),
+      ],
+      [
+        '2026-11-02',
+        makeSummary('2026-11-02', { totalTokens: 8500, toolCalls: 4 }),
+      ],
+      [
+        '2026-11-03',
+        makeSummary('2026-11-03', { totalTokens: 12500, toolCalls: 5 }),
+      ],
     ]);
     const dataset: HeatmapDataset = {
       dailyUsage,
@@ -200,7 +215,9 @@ describe('<HeatmapComponent />', () => {
 
     const frame = renderResult.lastFrame();
     expect(frame).toContain('Activity for 2026-11-03');
-    expect(frame).toContain('Actions: 7 · Completed: 5 · Failed: 1 · Cancelled: 1');
+    expect(frame).toContain(
+      'Actions: 7 · Completed: 5 · Failed: 1 · Cancelled: 1',
+    );
     expect(frame).toContain('File edits: 2 · Shell commands: 1');
     expect(frame).toContain('Total Tokens: 12,500');
     expect(frame).toContain(

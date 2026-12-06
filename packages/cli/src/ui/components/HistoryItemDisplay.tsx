@@ -172,9 +172,12 @@ export const HistoryItemDisplay: React.FC<HistoryItemDisplayProps> = ({
             totalWindowSessions: itemForDisplay.totalWindowSessions,
             totalWindowTurns: itemForDisplay.totalWindowTurns,
             totalWindowToolCalls: itemForDisplay.totalWindowToolCalls,
-            totalWindowSuccessfulToolCalls: itemForDisplay.totalWindowSuccessfulToolCalls,
-            totalWindowFailedToolCalls: itemForDisplay.totalWindowFailedToolCalls,
-            totalWindowCancelledToolCalls: itemForDisplay.totalWindowCancelledToolCalls,
+            totalWindowSuccessfulToolCalls:
+              itemForDisplay.totalWindowSuccessfulToolCalls,
+            totalWindowFailedToolCalls:
+              itemForDisplay.totalWindowFailedToolCalls,
+            totalWindowCancelledToolCalls:
+              itemForDisplay.totalWindowCancelledToolCalls,
             totalWindowFileEdits: itemForDisplay.totalWindowFileEdits,
             totalWindowShellCommands: itemForDisplay.totalWindowShellCommands,
           }}

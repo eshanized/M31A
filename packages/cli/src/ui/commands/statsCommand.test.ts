@@ -128,12 +128,14 @@ describe('statsCommand', () => {
             timestamp: '2025-07-13T18:00:00.000Z',
             tokens: { input: 200, output: 100, cached: 50, total: 300 },
             model: 'm31a-2.5-pro',
-            toolCalls: [{
-              id: 'edit-1',
-              name: 'replace',
-              timestamp: '2025-07-13T18:05:00.000Z',
-              status: { status: 'success' },
-            }],
+            toolCalls: [
+              {
+                id: 'edit-1',
+                name: 'replace',
+                timestamp: '2025-07-13T18:05:00.000Z',
+                status: { status: 'success' },
+              },
+            ],
           }),
           JSON.stringify({
             id: 'turn-2',
@@ -141,12 +143,14 @@ describe('statsCommand', () => {
             timestamp: '2025-07-14T09:00:00.000Z',
             tokens: { input: 400, output: 200, cached: 100, total: 600 },
             model: 'm31a-2.5-flash',
-            toolCalls: [{
-              id: 'shell-1',
-              name: 'run_shell_command',
-              timestamp: '2025-07-14T09:05:00.000Z',
-              status: { status: 'success' },
-            }],
+            toolCalls: [
+              {
+                id: 'shell-1',
+                name: 'run_shell_command',
+                timestamp: '2025-07-14T09:05:00.000Z',
+                status: { status: 'success' },
+              },
+            ],
           }),
         ].join('\n') + '\n',
       );

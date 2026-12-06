@@ -28,6 +28,7 @@ description: कॉन्फ़िगरेशन, agent workflows, browser auto
 - [Retries और rate limits](./retry-and-rate-limits.md)
 - [M31A DevTools](./devtools.md)
 - [Impact Analysis](./impact-analysis.md)
+- [Native LSP](./lsp.md)
 
 ## Extend और connect
 

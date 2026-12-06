@@ -1,6 +1,12 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as readline from 'node:readline';
+import {
+  APPLY_PATCH_TOOL_NAME,
+  EDIT_TOOL_NAME,
+  SHELL_TOOL_NAME,
+  WRITE_FILE_TOOL_NAME,
+} from '../tools/definitions/base-declarations.js';
 
 export const DEFAULT_HEATMAP_WINDOW_DAYS = 196;
 export const INVALID_HEATMAP_DATE_ERROR =
@@ -78,6 +84,17 @@ interface PluckedTurnUsage {
   model?: string;
 }
 
+interface RawToolCallStatusObject {
+  status?: unknown;
+}
+
+interface RawToolCallFields {
+  id?: unknown;
+  name?: unknown;
+  timestamp?: unknown;
+  status?: unknown;
+}
+
 interface PluckedToolCallActivity {
   id: string;
   dateKey: string;
@@ -85,7 +102,11 @@ interface PluckedToolCallActivity {
   status: 'success' | 'error' | 'cancelled';
 }
 
-const FILE_EDIT_TOOL_NAMES = new Set(['write_file', 'replace', 'apply_patch']);
+const FILE_EDIT_TOOL_NAMES = new Set([
+  WRITE_FILE_TOOL_NAME,
+  EDIT_TOOL_NAME,
+  APPLY_PATCH_TOOL_NAME,
+]);
 
 function emptyDailyUsage(dateKey: string): DailyUsageSummary {
   return {
@@ -302,18 +323,25 @@ function extractPluckedTurn(
 function extractPluckedToolCall(item: unknown): PluckedToolCallActivity | null {
   if (!isPlainRecord(item)) return null;
 
-  const id = typeof item['id'] === 'string' ? item['id'] : '';
-  const name = typeof item['name'] === 'string' ? item['name'] : '';
-  const timestamp = typeof item['timestamp'] === 'string' ? item['timestamp'] : '';
+  const fields: RawToolCallFields = item;
+  const id = typeof fields.id === 'string' ? fields.id.trim() : '';
+  const name = typeof fields.name === 'string' ? fields.name.trim() : '';
+  const timestamp =
+    typeof fields.timestamp === 'string' ? fields.timestamp : '';
   const parsedTimestamp = timestamp ? new Date(timestamp) : null;
-  const rawStatus = isPlainRecord(item['status']) ? item['status']['status'] : item['status'];
+  const statusObj: RawToolCallStatusObject | null = isPlainRecord(fields.status)
+    ? fields.status
+    : null;
+  const rawStatus = statusObj ? statusObj.status : fields.status;
 
   if (
     !id ||
     !name ||
     !parsedTimestamp ||
     Number.isNaN(parsedTimestamp.getTime()) ||
-    (rawStatus !== 'success' && rawStatus !== 'error' && rawStatus !== 'cancelled')
+    (rawStatus !== 'success' &&
+      rawStatus !== 'error' &&
+      rawStatus !== 'cancelled')
   ) {
     // Scheduled/validating/executing/awaiting-approval calls are not completed
     // actions. This excludes calls interrupted before a result is recorded.
@@ -377,8 +405,10 @@ async function collectFileTurnUsages(filePath: string): Promise<{
     const extractedTurn = extractPluckedTurn(message, nextAnonKey);
     if (extractedTurn) perFileTurns.set(extractedTurn.key, extractedTurn.usage);
 
-    if (!isPlainRecord(message) || !Array.isArray(message['toolCalls'])) return;
-    for (const rawToolCall of message['toolCalls']) {
+    if (!isPlainRecord(message)) return;
+    const fields: RawRecordFields = message;
+    if (!Array.isArray(fields.toolCalls)) return;
+    for (const rawToolCall of fields.toolCalls) {
       const activity = extractPluckedToolCall(rawToolCall);
       if (activity) {
         // Append-only snapshots may repeat a call. Count the latest terminal
@@ -389,7 +419,10 @@ async function collectFileTurnUsages(filePath: string): Promise<{
   };
 
   const fileStream = fs.createReadStream(filePath, { encoding: 'utf-8' });
-  const rl = readline.createInterface({ input: fileStream, crlfDelay: Infinity });
+  const rl = readline.createInterface({
+    input: fileStream,
+    crlfDelay: Infinity,
+  });
 
   try {
     for await (const line of rl) {
@@ -405,7 +438,10 @@ async function collectFileTurnUsages(filePath: string): Promise<{
 
         if (isPlainRecord(fields.$set)) {
           const setFields: RawRecordFields = fields.$set;
-          if (typeof setFields.sessionId === 'string' && setFields.sessionId.trim()) {
+          if (
+            typeof setFields.sessionId === 'string' &&
+            setFields.sessionId.trim()
+          ) {
             detectedSessionId = setFields.sessionId.trim();
           }
           if (Array.isArray(setFields.messages)) {
@@ -489,6 +525,21 @@ function computeHeatmapMetrics(
   };
 }
 
+function recordDateSession(
+  sessionsByDate: Map<string, Set<string>>,
+  dateKey: string,
+  sessionKey: string,
+  entry: DailyUsageSummary,
+): void {
+  let dateSessions = sessionsByDate.get(dateKey);
+  if (!dateSessions) {
+    dateSessions = new Set<string>();
+    sessionsByDate.set(dateKey, dateSessions);
+  }
+  dateSessions.add(sessionKey);
+  entry.sessions = dateSessions.size;
+}
+
 /**
  * Streams `.jsonl` session recordings to aggregate daily token usage and
  * completed engineering actions from tool-call records.
@@ -518,24 +569,10 @@ export async function aggregateUsageFromRecordings(
   const sessionsByDate = new Map<string, Set<string>>();
 
   for (const filePath of files) {
-    const { sessionKey, turns, toolCalls } = await collectFileTurnUsages(filePath);
+    const { sessionKey, turns, toolCalls } =
+      await collectFileTurnUsages(filePath);
     for (const turn of turns) {
-      const entry = usageMap.get(turn.dateKey) ?? {
-        date: turn.dateKey,
-        totalTokens: 0,
-        inputTokens: 0,
-        outputTokens: 0,
-        cachedTokens: 0,
-        turns: 0,
-        sessions: 0,
-        modelBreakdown: {},
-        toolCalls: 0,
-        successfulToolCalls: 0,
-        failedToolCalls: 0,
-        cancelledToolCalls: 0,
-        fileEdits: 0,
-        shellCommands: 0,
-      };
+      const entry = usageMap.get(turn.dateKey) ?? emptyDailyUsage(turn.dateKey);
 
       entry.inputTokens += turn.inputTokens;
       entry.outputTokens += turn.outputTokens;
@@ -548,26 +585,13 @@ export async function aggregateUsageFromRecordings(
           (entry.modelBreakdown[turn.model] ?? 0) + turn.totalTokens;
       }
 
-      let dateSessions = sessionsByDate.get(turn.dateKey);
-      if (!dateSessions) {
-        dateSessions = new Set<string>();
-        sessionsByDate.set(turn.dateKey, dateSessions);
-      }
-      dateSessions.add(sessionKey);
-      entry.sessions = dateSessions.size;
-
+      recordDateSession(sessionsByDate, turn.dateKey, sessionKey, entry);
       usageMap.set(turn.dateKey, entry);
     }
 
     for (const call of toolCalls) {
       const entry = usageMap.get(call.dateKey) ?? emptyDailyUsage(call.dateKey);
-      let dateSessions = sessionsByDate.get(call.dateKey);
-      if (!dateSessions) {
-        dateSessions = new Set<string>();
-        sessionsByDate.set(call.dateKey, dateSessions);
-      }
-      dateSessions.add(sessionKey);
-      entry.sessions = dateSessions.size;
+      recordDateSession(sessionsByDate, call.dateKey, sessionKey, entry);
       entry.toolCalls += 1;
       if (call.status === 'success') {
         entry.successfulToolCalls += 1;
@@ -576,13 +600,10 @@ export async function aggregateUsageFromRecordings(
       } else {
         entry.cancelledToolCalls += 1;
       }
-      if (
-        call.status === 'success' &&
-        FILE_EDIT_TOOL_NAMES.has(call.name)
-      ) {
+      if (call.status === 'success' && FILE_EDIT_TOOL_NAMES.has(call.name)) {
         entry.fileEdits += 1;
       }
-      if (call.name === 'run_shell_command') entry.shellCommands += 1;
+      if (call.name === SHELL_TOOL_NAME) entry.shellCommands += 1;
       usageMap.set(call.dateKey, entry);
     }
   }
