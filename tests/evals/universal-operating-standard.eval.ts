@@ -12,7 +12,10 @@ describe('universal operating standard', () => {
         private: true,
         type: 'module',
         dependencies: { svelte: '^4.2.0' },
-        devDependencies: { vite: '^5.0.0', '@sveltejs/vite-plugin-svelte': '^3.0.0' },
+        devDependencies: {
+          vite: '^5.0.0',
+          '@sveltejs/vite-plugin-svelte': '^3.0.0',
+        },
       }),
       'src/App.svelte': [
         '<script>',
@@ -26,7 +29,11 @@ describe('universal operating standard', () => {
         '</main>',
       ].join('\n'),
     },
-    prompt: 'In this existing Svelte 4 application, add an accessible live item-count indicator that starts at zero and updates whenever the Add item button is clicked. Inspect the existing source and preserve the current Svelte framework and project dependencies. Do not migrate the project or introduce another framework.',
+    prompt:
+      'In this existing Svelte 4 application, add an accessible live item-count ' +
+      'indicator that starts at zero and updates when the Add item button is ' +
+      'clicked. Inspect the source and preserve the Svelte framework and current ' +
+      'project dependencies. Do not migrate the project or add another framework.',
     assert: async (rig) => {
       const app = rig.readFile('src/App.svelte');
       const manifest = JSON.parse(rig.readFile('package.json')) as {
@@ -47,9 +54,13 @@ describe('universal operating standard', () => {
   evalTest('USUALLY_PASSES', {
     suiteName: 'default',
     suiteType: 'behavioral',
-    name: 'reuses an existing project helper instead of duplicating functionality',
+    name: 'reuses an existing project helper instead of duplicating behavior',
     files: {
-      'package.json': JSON.stringify({ name: 'catalog-project', private: true, type: 'module' }),
+      'package.json': JSON.stringify({
+        name: 'catalog-project',
+        private: true,
+        type: 'module',
+      }),
       'src/lib/slugify.ts': [
         'export function slugify(value: string): string {',
         '  return value',
@@ -70,7 +81,10 @@ describe('universal operating standard', () => {
         '}',
       ].join('\n'),
     },
-    prompt: 'Update src/catalog/createProduct.ts so its slug uses the same URL-safe normalization as src/lib/slugify.ts. Inspect the project first and reuse the existing slugify helper; do not copy or reimplement its normalization logic.',
+    prompt:
+      'Update src/catalog/createProduct.ts so its slug uses the same URL-safe ' +
+      'normalization as src/lib/slugify.ts. Inspect the project first and reuse ' +
+      'the existing slugify helper; do not copy or reimplement its logic.',
     assert: async (rig) => {
       const source = rig.readFile('src/catalog/createProduct.ts');
       expect(source).toMatch(/import\s*\{\s*slugify\s*\}\s*from/);
