@@ -1,11 +1,11 @@
 ---
 title: Native LSP (Language Server Protocol)
-description: M31A কীভাবে ইনস্টল করা stdio ভাষা সার্ভারের সঙ্গে IDE-নিরপেক্ষ সেম্যান্টিক কোড ইন্টেলিজেন্স দেয়।
+description: M31A इंस्टॉल किए गए stdio भाषा सर्वरों के साथ IDE-स्वतंत्र सिमेंटिक कोड इंटेलिजेंस कैसे प्रदान करता है।
 ---
 
-M31A-তে `@m31a/core`-এর মধ্যে একটি প্রথম-শ্রেণির, IDE-নিরপেক্ষ Language Server Protocol (LSP) ক্লায়েন্ট রয়েছে। বিল্ট-ইন `lsp` টুলের মাধ্যমে এজেন্ট এটি ব্যবহার করতে পারে।
+M31A में `@m31a/core` के भीतर एक प्रथम-श्रेणी का, IDE-स्वतंत्र Language Server Protocol (LSP) क्लाइंट शामिल है। एजेंट इसे बिल्ट-इन `lsp` टूल के माध्यम से उपयोग कर सकता है।
 
-## ১. আর্কিটেকচার
+## 1. आर्किटेक्चर
 
 ```text
 M31A Agent
@@ -25,50 +25,50 @@ LspService
 Installed Language Servers (stdio)
 ```
 
-Native LSP, [M31A Impact](./impact-analysis.md)-এর পাশাপাশি কাজ করে; এটি Impact-কে প্রতিস্থাপন করে না:
+Native LSP, [M31A Impact](./impact-analysis.md) के साथ काम करता है; यह Impact का स्थान नहीं लेता:
 
-- **Native LSP (`lsp`)** ব্যবহার করুন টাইপ চেকিং, কম্পাইলার ডায়াগনস্টিকস, সেম্যান্টিক definition/reference, implementation, call hierarchy, completion এবং rename preview-এর জন্য।
-- **M31A Impact (`impact_analysis`)** ব্যবহার করুন নির্ধারিত static dependency graph, transitive blast radius, Git diff impact এবং test-association বিশ্লেষণের জন্য।
+- टाइप चेकिंग, compiler diagnostics, semantic definitions/references, implementations, call hierarchies, completions और rename previews के लिए **Native LSP (`lsp`)** का उपयोग करें।
+- निर्धारित static dependency graphs, transitive blast radius, Git diff impact और test-association विश्लेषण के लिए **M31A Impact (`impact_analysis`)** का उपयोग करें।
 
-## ২. ইনস্টলেশনের পূর্বশর্ত
+## 2. इंस्टॉलेशन की आवश्यकताएँ
 
-M31A ভাষা সার্ভারের বাইনারি **বান্ডল করে না বা স্বয়ংক্রিয়ভাবে ইনস্টল করে না**।
+M31A भाषा-सर्वर बाइनरी को **बंडल नहीं करता और न ही अपने-आप इंस्टॉल करता है**।
 
-প্রতিটি ভাষার জন্য নিচের তিনটি পৃথক অবস্থা বুঝে নিন:
+हर भाषा के लिए इन तीन अलग-अलग स्थितियों को समझें:
 
-১. **Preset / configured:** `lsp.servers`-এর অধীনে একটি launch configuration রয়েছে (অথবা `lsp.usePresets` `true` হলে built-in preset রয়েছে)। শুধু preset থাকলেই ভাষাটি কাজ করবে না।
-২. **Installed:** কনফিগার করা বাইনারিটি `PATH`-এ অথবা নির্দিষ্ট executable path-এ রয়েছে এবং ব্যবহারকারীর দ্বারা চালানো যায়।
-৩. **Initialized:** কোনো অপারেশনের প্রয়োজন হলে M31A lazy পদ্ধতিতে প্রক্রিয়াটি চালু করে এবং LSP `initialize` / `initialized` handshake সম্পন্ন করে।
+1. **Preset / configured:** `lsp.servers` के अंतर्गत launch configuration मौजूद है (या `lsp.usePresets` `true` होने पर built-in preset उपलब्ध है)। केवल preset होने से भाषा काम नहीं करने लगती।
+2. **Installed:** कॉन्फ़िगर की गई बाइनरी `PATH` में या बताए गए executable path पर मौजूद है और उपयोगकर्ता उसे चला सकता है।
+3. **Initialized:** किसी operation को आवश्यकता होने पर M31A lazily process शुरू करता है और LSP `initialize` / `initialized` handshake पूरा करता है।
 
-Executable না পাওয়া গেলে `lsp` একটি কার্যকর `EXECUTABLE_NOT_FOUND` ত্রুটি ফেরত দেয়, যেখানে কোন বাইনারি ইনস্টল বা কনফিগার করতে হবে তা জানানো হয়।
+Executable न मिलने पर `lsp` एक उपयोगी `EXECUTABLE_NOT_FOUND` error लौटाता है, जिसमें बताया जाता है कि किस बाइनरी को इंस्टॉल या कॉन्फ़िगर करना है।
 
-## ৩. Language-server কনফিগারেশন
+## 3. Language-server कॉन्फ़िगरेशन
 
-ইউজার অথবা trusted workspace-এর `settings.json` ফাইলে `lsp` key-এর অধীনে Native LSP কনফিগার করুন:
+यूज़र या trusted workspace की `settings.json` फ़ाइल में `lsp` key के अंतर्गत Native LSP कॉन्फ़िगर करें:
 
-| সেটিং | ধরন | ডিফল্ট | বিবরণ |
+| सेटिंग | प्रकार | डिफ़ॉल्ट | विवरण |
 | --- | --- | --- | --- |
-| `lsp.enabled` | `boolean` | `true` | Native LSP সমর্থন চালু বা বন্ধ করে। |
-| `lsp.requestTimeoutMs` | `number` | `15000` | প্রতি request-এর timeout, মিলিসেকেন্ডে (`1000`–`120000`)। |
-| `lsp.startupTimeoutMs` | `number` | `30000` | Startup এবং `initialize` timeout, মিলিসেকেন্ডে (`1000`–`180000`)। |
-| `lsp.maxConcurrentServers` | `number` | `4` | প্রতি session-এ সর্বোচ্চ সমান্তরাল server process (`1`–`16`)। |
-| `lsp.usePresets` | `boolean` | `true` | Built-in launch preset (`typescript`, `rust`, `python`, `go`, `cpp`) অন্তর্ভুক্ত করে। |
-| `lsp.servers` | `object` | `{}` | Server ID থেকে `LspServerConfig`-এর mapping। |
+| `lsp.enabled` | `boolean` | `true` | Native LSP समर्थन को चालू या बंद करता है। |
+| `lsp.requestTimeoutMs` | `number` | `15000` | प्रत्येक request का timeout, मिलीसेकंड में (`1000`–`120000`)। |
+| `lsp.startupTimeoutMs` | `number` | `30000` | Startup और `initialize` timeout, मिलीसेकंड में (`1000`–`180000`)। |
+| `lsp.maxConcurrentServers` | `number` | `4` | प्रति session अधिकतम concurrent server processes (`1`–`16`)। |
+| `lsp.usePresets` | `boolean` | `true` | Built-in launch presets (`typescript`, `rust`, `python`, `go`, `cpp`) शामिल करता है। |
+| `lsp.servers` | `object` | `{}` | Server ID से `LspServerConfig` का mapping। |
 
-`lsp.servers`-এর প্রতিটি entry-তে নিম্নলিখিত field থাকতে পারে:
+`lsp.servers` की प्रत्येक entry में ये fields हो सकते हैं:
 
-- `command` (`string`): executable-এর নাম অথবা absolute/relative path; shell syntax নয়।
-- `args` (`string[]`): `spawn()`-এ আলাদাভাবে পাঠানো CLI argument।
-- `extensions` (`string[]`): এই server-এ পাঠানো file extension, যেমন `['.ts', '.tsx']`।
-- `rootMarkers` (`string[]`): অনুমোদিত workspace root-এর ভিতরে project root শনাক্ত করার marker।
-- `languageIds` (`Record<string, string>`): ঐচ্ছিক per-extension LSP `languageId` override।
-- `env` (`Record<string, string>`): sanitized child environment-এ যোগ করা non-sensitive environment variable।
-- `cwd` (`string`): ঐচ্ছিক working-directory override।
-- `initializationOptions` (`object`): `initialize.initializationOptions`-এ পাঠানো payload।
-- `settings` (`object`): `workspace/configuration` এবং `workspace/didChangeConfiguration`-এর জন্য ফেরত দেওয়া setting।
-- `enabled` (`boolean`): এই server entry চালু বা বন্ধ করে; built-in preset-ও বন্ধ করা যায়।
+- `command` (`string`): executable का नाम या absolute/relative path; इसमें shell syntax न दें।
+- `args` (`string[]`): CLI arguments जिन्हें `spawn()` में अलग-अलग पास किया जाता है।
+- `extensions` (`string[]`): इस server को भेजे जाने वाले file extensions, जैसे `['.ts', '.tsx']`।
+- `rootMarkers` (`string[]`): अधिकृत workspace roots के भीतर project root पहचानने वाले markers।
+- `languageIds` (`Record<string, string>`): वैकल्पिक per-extension LSP `languageId` overrides।
+- `env` (`Record<string, string>`): sanitized child environment में जोड़े जाने वाले non-sensitive environment variables।
+- `cwd` (`string`): वैकल्पिक working-directory override।
+- `initializationOptions` (`object`): `initialize.initializationOptions` में भेजा जाने वाला payload।
+- `settings` (`object`): `workspace/configuration` और `workspace/didChangeConfiguration` के लिए लौटाई जाने वाली settings।
+- `enabled` (`boolean`): इस server entry को चालू या बंद करता है; built-in presets को भी बंद किया जा सकता है।
 
-## ৪. কনফিগারেশনের উদাহরণ
+## 4. कॉन्फ़िगरेशन के उदाहरण
 
 ```json
 {
@@ -104,11 +104,11 @@ Executable না পাওয়া গেলে `lsp` একটি কার্�
 }
 ```
 
-## ৫. Built-in preset এবং server-এর প্রয়োজনীয়তা
+## 5. Built-in presets और server की आवश्यकताएँ
 
-`lsp.usePresets` `true` হলে M31A নিচের launch preset-গুলো দেয়:
+`lsp.usePresets` `true` होने पर M31A ये launch presets उपलब्ध कराता है:
 
-| Preset ID | ডিফল্ট command ও args | Extension | Root marker | বাহ্যিক পূর্বশর্ত |
+| Preset ID | डिफ़ॉल्ट command और args | Extensions | Root markers | बाहरी आवश्यकता |
 | --- | --- | --- | --- | --- |
 | `typescript` | `typescript-language-server --stdio` | `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs` | `tsconfig.json`, `jsconfig.json`, `package.json` | `typescript-language-server` + `typescript` |
 | `rust` | `rust-analyzer` | `.rs` | `Cargo.toml`, `rust-project.json` | `rust-analyzer` |
@@ -116,11 +116,11 @@ Executable না পাওয়া গেলে `lsp` একটি কার্�
 | `go` | `gopls serve` | `.go` | `go.mod`, `go.work` | `gopls` |
 | `cpp` | `clangd` | `.c`, `.cc`, `.cpp`, `.cxx`, `.h`, `.hh`, `.hpp`, `.hxx` | `compile_commands.json`, `CMakeLists.txt`, `meson.build` | `clangd` |
 
-`lsp.servers`-এ user-defined entry-গুলো custom field overwrite না করে merge হয়। ``"enabled": false` দিয়ে যেকোনো preset বন্ধ করা যায়।
+`lsp.servers` में user-defined entries custom fields को overwrite किए बिना merge होती हैं। ``"enabled": false` करके किसी भी preset को बंद किया जा सकता है।
 
-## ৬. Tool operation-এর উদাহরণ
+## 6. Tool operation के उदाहरण
 
-সব line এবং character position **১-ভিত্তিক**:
+सभी line और character positions **1-based** हैं:
 
 ```json
 { "operation": "definition", "file_path": "src/server.ts", "line": 42, "character": 12 }
@@ -139,33 +139,33 @@ Executable না পাওয়া গেলে `lsp` একটি কার্�
 { "operation": "rename_preview", "file_path": "src/server.ts", "line": 42, "character": 12, "new_name": "startServer" }
 ```
 
-## ৭. একাধিক workspace-এ আচরণ
+## 7. Multiple workspace में व्यवहार
 
-- Server instance-গুলো `(serverId, workspaceRoot)` key দিয়ে আলাদা থাকে। ফলে পৃথক repository, `--include-directories` এবং বিচ্ছিন্ন `agent_team` worktree-এর LSP state একে অপরের সঙ্গে ভাগ হয় না।
-- Root-marker discovery file-এর directory থেকে উপরের দিকে খোঁজে এবং অনুমোদিত `WorkspaceContext` boundary-তে গিয়ে থামে।
-- `WorkspaceContext` থেকে কোনো directory সরালে অবশিষ্ট workspace root-এর বাইরে থাকা root-এ চালু LSP server-গুলো prune করা হয়।
+- Server instances को `(serverId, workspaceRoot)` key के आधार पर अलग रखा जाता है। इसलिए अलग repositories, `--include-directories` और isolated `agent_team` worktrees की LSP state साझा नहीं होती।
+- Root-marker discovery file की directory से ऊपर की ओर खोज करता है और अधिकृत `WorkspaceContext` boundary पर रुक जाता है।
+- `WorkspaceContext` से directory हटाने पर शेष workspace roots के बाहर स्थित root पर चल रहे language servers prune कर दिए जाते हैं।
 
-## ৮. সমস্যা সমাধান
+## 8. समस्या निवारण
 
-- **`EXECUTABLE_NOT_FOUND`:** Language server binary ইনস্টল করুন এবং `PATH`-এ আছে কি না নিশ্চিত করুন; অথবা `lsp.servers.<id>.command`-এ নির্দিষ্ট binary path দিন।
-- **`CAPABILITY_UNSUPPORTED`:** সক্রিয় language server ওই LSP method সমর্থনের কথা জানায়নি। উদাহরণস্বরূপ, কিছু server `workspace/diagnostic` বা `callHierarchy` বাস্তবায়ন করে না।
-- **`UNTRUSTED_WORKSPACE`:** Workspace folder trusted না হওয়া পর্যন্ত workspace-এ কনফিগার করা `lsp.servers` entry block থাকবে।
-- **ফাঁকা `workspace_symbols` বা workspace `diagnostics`:** অনেক language server project file খোলা বা index করার পরে ধীরে ধীরে symbol index বা push diagnostic তৈরি করে।
+- **`EXECUTABLE_NOT_FOUND`:** Language-server binary इंस्टॉल करें और पुष्टि करें कि वह `PATH` में है; या `lsp.servers.<id>.command` में स्पष्ट binary path दें।
+- **`CAPABILITY_UNSUPPORTED`:** सक्रिय language server ने उस LSP method के समर्थन की घोषणा नहीं की। उदाहरण के लिए, कुछ servers `workspace/diagnostic` या `callHierarchy` लागू नहीं करते।
+- **`UNTRUSTED_WORKSPACE`:** Workspace folder trusted होने तक workspace-configured `lsp.servers` entries block रहेंगी।
+- **खाली `workspace_symbols` या workspace `diagnostics`:** कई language servers project files खुलने या index होने के बाद धीरे-धीरे symbol indexes या push diagnostics तैयार करते हैं।
 
-## ৯. নিরাপত্তা
+## 9. सुरक्षा
 
-- **Shell ছাড়াই process চালু:** Server binary সরাসরি `node:child_process.spawn(..., { shell: false })` দিয়ে চালু হয়।
-- **Workspace trust:** Untrusted workspace-এ workspace-level `lsp.servers` setting উপেক্ষা বা প্রত্যাখ্যান করা হয়।
-- **Environment sanitization:** M31A API key, secret, token এবং বিপজ্জনক dynamic-linker/runtime-loader variable (`NODE_OPTIONS`, `LD_PRELOAD`, `PYTHONPATH` ইত্যাদি) child environment থেকে সরিয়ে ফেলা হয়।
-- **Path ও URI boundary:** Input `WorkspaceContext`, `Config.validatePathAccess` এবং symlink realpath check দিয়ে যাচাই হয়। `file://` ছাড়া অন্য URI প্রত্যাখ্যান করা হয় এবং অনুমোদিত readable workspace root-এর বাইরে থাকা server-returned location redacted হয় (`redactedExternalCount`)।
-- **Read-only ও preview-only:** `code_actions` server command চালায় না, `rename_preview` file edit করে না এবং server-initiated `workspace/applyEdit` request প্রত্যাখ্যান করা হয়।
+- **Shell के बिना process शुरू करना:** Server binaries सीधे `node:child_process.spawn(..., { shell: false })` से शुरू की जाती हैं।
+- **Workspace trust:** Untrusted workspaces में workspace-level `lsp.servers` settings को अनदेखा या अस्वीकार किया जाता है।
+- **Environment sanitization:** M31A API keys, secrets, tokens और खतरनाक dynamic-linker/runtime-loader variables (`NODE_OPTIONS`, `LD_PRELOAD`, `PYTHONPATH` आदि) child environment से हटा दिए जाते हैं।
+- **Path और URI boundaries:** Inputs को `WorkspaceContext`, `Config.validatePathAccess` और symlink realpath checks के माध्यम से validate किया जाता है। `file://` के अलावा अन्य URIs अस्वीकार किए जाते हैं, और अधिकृत readable workspace roots के बाहर server-returned locations redacted कर दी जाती हैं (`redactedExternalCount`)।
+- **Read-only और preview-only:** `code_actions` server commands नहीं चलाता, `rename_preview` files संपादित नहीं करता और server-initiated `workspace/applyEdit` requests अस्वीकार की जाती हैं।
 
-## ১০. সীমাবদ্ধতা
+## 10. सीमाएँ
 
-- Language intelligence-এর মান এবং method coverage সম্পূর্ণভাবে ইনস্টল করা বাহ্যিক language server-এর ওপর নির্ভর করে।
-- Standard LSP 3.17-এর বাইরে server-specific extension প্রয়োজন এমন operation প্রকাশ করা হয় না।
-- Design অনুযায়ী server-initiated `workspace/applyEdit` এবং command execution নিষ্ক্রিয়। প্রস্তাবিত পরিবর্তনগুলো স্বাভাবিক approval control-এর অধীনে M31A-র standard editing tool (`replace`, `write_file`, `apply_patch`) দিয়ে প্রয়োগ করুন।
+- Language intelligence की गुणवत्ता और method coverage पूरी तरह इंस्टॉल किए गए external language server पर निर्भर करती है।
+- Standard LSP 3.17 के बाहर server-specific extensions की आवश्यकता वाले operations उपलब्ध नहीं कराए जाते।
+- डिज़ाइन के अनुसार server-initiated `workspace/applyEdit` और command execution बंद हैं; प्रस्तावित बदलावों को सामान्य approval controls के अंतर्गत M31A के standard editing tools (`replace`, `write_file`, `apply_patch`) से लागू करें।
 
-## পরবর্তী ধাপ
+## अगले चरण
 
-নির্ধারিত dependency graph এবং পরিবর্তনের প্রভাব বিশ্লেষণ সম্পর্কে জানতে [M31A Impact](./impact-analysis.md) দেখুন।
+निर्धारित dependency graphs और बदलावों के प्रभाव का विश्लेषण जानने के लिए [M31A Impact](./impact-analysis.md) देखें।
