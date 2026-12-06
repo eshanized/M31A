@@ -74,37 +74,37 @@ describe('SandboxedFileSystemService', () => {
   it(
     'should read an authorized external file without granting external writes',
     async () => {
-    const externalFile = path.resolve('/external/shared-context.txt');
-    service = new SandboxedFileSystemService(
-      sandboxManager,
-      cwd,
-      () => null,
-    );
+      const externalFile = path.resolve('/external/shared-context.txt');
+      service = new SandboxedFileSystemService(
+        sandboxManager,
+        cwd,
+        () => null,
+      );
 
-    const mockChild = new EventEmitter() as unknown as ChildProcess;
-    Object.assign(mockChild, {
-      stdout: new EventEmitter(),
-      stderr: new EventEmitter(),
-    });
-    vi.mocked(spawn).mockReturnValue(mockChild);
+      const mockChild = new EventEmitter() as unknown as ChildProcess;
+      Object.assign(mockChild, {
+        stdout: new EventEmitter(),
+        stderr: new EventEmitter(),
+      });
+      vi.mocked(spawn).mockReturnValue(mockChild);
 
-    const readPromise = service.readTextFile(externalFile);
-    setImmediate(() => {
-      mockChild.stdout!.emit('data', Buffer.from('external content'));
-      mockChild.emit('close', 0);
-    });
+      const readPromise = service.readTextFile(externalFile);
+      setImmediate(() => {
+        mockChild.stdout!.emit('data', Buffer.from('external content'));
+        mockChild.emit('close', 0);
+      });
 
-    await expect(readPromise).resolves.toBe('external content');
-    expect(sandboxManager.prepareCommand).toHaveBeenCalledWith(
-      expect.objectContaining({
-        command: '__read',
-        args: [externalFile],
-        policy: { allowedPaths: [externalFile] },
-      }),
-    );
-    await expect(
-      service.writeTextFile(externalFile, 'must not be written'),
-    ).rejects.toThrow('outside the workspace and not in allowed paths');
+      await expect(readPromise).resolves.toBe('external content');
+      expect(sandboxManager.prepareCommand).toHaveBeenCalledWith(
+        expect.objectContaining({
+          command: '__read',
+          args: [externalFile],
+          policy: { allowedPaths: [externalFile] },
+        }),
+      );
+      await expect(
+        service.writeTextFile(externalFile, 'must not be written'),
+      ).rejects.toThrow('outside the workspace and not in allowed paths');
     },
   );
 
