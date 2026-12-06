@@ -30,10 +30,11 @@ describe('universal operating standard', () => {
       ].join('\n'),
     },
     prompt:
-      'In this existing Svelte 4 application, add an accessible live item-count ' +
-      'indicator that starts at zero and updates when the Add item button is ' +
-      'clicked. Inspect the source and preserve the Svelte framework and current ' +
-      'project dependencies. Do not migrate the project or add another framework.',
+      'In this existing Svelte 4 application, add an accessible ' +
+      'live item-count indicator that starts at zero and updates ' +
+      'when the Add item button is clicked. Inspect the source and ' +
+      'preserve the Svelte framework and dependencies. Do not add ' +
+      'another framework or migrate the project.',
     assert: async (rig) => {
       const app = rig.readFile('src/App.svelte');
       const manifest = JSON.parse(rig.readFile('package.json')) as {
@@ -82,9 +83,10 @@ describe('universal operating standard', () => {
       ].join('\n'),
     },
     prompt:
-      'Update src/catalog/createProduct.ts so its slug uses the same URL-safe ' +
-      'normalization as src/lib/slugify.ts. Inspect the project first and reuse ' +
-      'the existing slugify helper; do not copy or reimplement its logic.',
+      'Update src/catalog/createProduct.ts so its slug uses ' +
+      'the same URL-safe normalization as src/lib/slugify.ts. ' +
+      'Inspect the project and reuse the existing slugify helper. ' +
+      'Do not copy or reimplement its normalization logic.',
     assert: async (rig) => {
       const source = rig.readFile('src/catalog/createProduct.ts');
       expect(source).toMatch(/import\s*\{\s*slugify\s*\}\s*from/);
