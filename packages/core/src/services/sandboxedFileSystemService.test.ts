@@ -71,7 +71,9 @@ describe('SandboxedFileSystemService', () => {
     vi.restoreAllMocks();
   });
 
-  it('should read an authorized external file without granting external writes', async () => {
+  it(
+    'should read an authorized external file without granting external writes',
+    async () => {
     const externalFile = path.resolve('/external/shared-context.txt');
     service = new SandboxedFileSystemService(
       sandboxManager,
@@ -103,7 +105,8 @@ describe('SandboxedFileSystemService', () => {
     await expect(
       service.writeTextFile(externalFile, 'must not be written'),
     ).rejects.toThrow('outside the workspace and not in allowed paths');
-  });
+    },
+  );
 
   it('should read a file through the sandbox', async () => {
     const mockChild = new EventEmitter() as unknown as ChildProcess;
