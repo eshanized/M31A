@@ -89,7 +89,7 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
       flexShrink={0}
       flexGrow={0}
       borderStyle="bold"
-      borderColor={theme.text.accent}
+      borderColor={theme.border.default}
       paddingX={1}
       justifyContent="space-between"
       overflow="hidden"

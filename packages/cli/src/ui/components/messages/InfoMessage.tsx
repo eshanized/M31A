@@ -21,7 +21,8 @@ export const InfoMessage: React.FC<InfoMessageProps> = ({
   color,
   marginBottom,
 }) => {
-  color ??= theme.status.warning;
+  const prefixColor = color ?? theme.text.link;
+  const textColor = color ?? theme.text.primary;
   const prefix = icon ?? 'ℹ ';
   const lines = text.split('\n');
 
@@ -29,14 +30,14 @@ export const InfoMessage: React.FC<InfoMessageProps> = ({
     <MessageFrame
       prefix={prefix}
       prefixWidth={prefix.length}
-      prefixColor={color}
+      prefixColor={prefixColor}
       ariaLabel="Info: "
       marginTop={1}
       marginBottom={marginBottom ?? 0}
     >
       {lines.map((line, index) => (
         <Text wrap="wrap" key={index}>
-          <RenderInline text={line} defaultColor={color} />
+          <RenderInline text={line} defaultColor={textColor} />
           {index === lines.length - 1 && secondaryText && (
             <Text color={theme.text.secondary}> {secondaryText}</Text>
           )}

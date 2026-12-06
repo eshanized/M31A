@@ -369,7 +369,7 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
       marginTop={sideBySidePreview ? 0 : 1}
       flexShrink={0}
       borderStyle="bold"
-      borderColor={theme.text.accent}
+      borderColor={theme.border.default}
       paddingX={1}
       overflow="hidden"
     >

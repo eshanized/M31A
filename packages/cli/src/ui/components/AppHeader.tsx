@@ -118,7 +118,7 @@ export const AppHeader = ({ version, showDetails = true }: AppHeaderProps) => {
           marginBottom={1}
           paddingX={1}
           borderStyle="bold"
-          borderColor={theme.text.accent}
+          borderColor={theme.border.default}
         >
           {renderLogo()}
           {useColumnLayout ? (
