@@ -15,8 +15,9 @@
     "build": "node ../../scripts/build_package.js",
     "lint": "eslint . --ext .ts,.tsx",
     "format": "prettier --write .",
-    "test": "vitest run",
+    "test": "vitest run && vitest run --config vitest.shell-environment.config.ts",
     "test:ci": "vitest run",
+    "test:shell-environment:coverage": "vitest run --config vitest.shell-environment.config.ts",
     "test:proof-graph:coverage": "vitest run --config vitest.proof-graph.config.ts",
     "posttest": "npm run build",
     "typecheck": "tsc --noEmit"

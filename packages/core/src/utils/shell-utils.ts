@@ -104,11 +104,13 @@ function isExecutable(filePath: string): boolean {
   }
 }
 
-export function resolveExecutable(exe: string): string | undefined {
+export function resolveExecutable(
+  exe: string,
+  pathEnv: string | undefined = process.env['PATH'],
+): string | undefined {
   if (path.isAbsolute(exe)) {
     return isExecutable(exe) ? exe : undefined;
   }
-  const pathEnv = process.env['PATH'];
   if (!pathEnv) {
     return undefined;
   }

@@ -839,6 +839,22 @@ describe('resolveExecutable', () => {
     expect(resolveExecutable('ls')).toBe(targetPath);
   });
 
+  it('should resolve executables against an explicit PATH without reading process.env', () => {
+    const loginBin = path.resolve('/login/bin');
+    const inheritedBin = path.resolve('/app/bin');
+    mockPlatform.mockReturnValue('linux');
+    const targetPath = path.join(loginBin, 'gh');
+    mockAccessSync.mockImplementation((p: string) => {
+      if (p === targetPath) return undefined;
+      throw new Error('ENOENT');
+    });
+
+    expect(
+      resolveExecutable('gh', `${loginBin}${path.delimiter}${inheritedBin}`),
+    ).toBe(targetPath);
+    expect(mockAccessSync).toHaveBeenCalledWith(targetPath, 1);
+  });
+
   it('should try extensions on Windows', () => {
     const sys32 = path.resolve('C:\\Windows\\System32');
     vi.stubEnv('PATH', sys32);
