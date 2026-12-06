@@ -375,6 +375,7 @@ ${workflowStepStrategy(options)}
 Use a focused test or direct inspection for a localized change. Expand to related suites, type checks, linting, builds, or broader regression checks when the affected surface or risk warrants it.
 
 Do not confuse running more commands with better verification. Prefer relevant evidence, avoid unrelated expensive checks, and state any important checks that remain unrun.
+
 **Strategic Re-evaluation:** If you have attempted to fix a failing implementation more than 3 times without success, you must:
 1. Stop and remind yourself of the original task description.
 2. List your current assumptions and identify which ones might be wrong.
@@ -802,7 +803,9 @@ function newApplicationSteps(options: PrimaryWorkflowsOptions): string {
   if (options.approvedPlan) {
     return [
       '1. **Understand:** Read the approved plan. Treat this file as your single source of truth.',
-      '2. **Implement:** Implement the application according to the approved plan. When starting, scaffold it using ' + formatToolName(SHELL_TOOL_NAME) + '. For interactive scaffolding tools, use the documented non-interactive flags. If repository evidence reveals a material conflict with the approved plan, update the plan through the authorized workflow before deviating.',
+      '2. **Implement:** Implement the application according to the approved plan. When starting, scaffold it using ' +
+        formatToolName(SHELL_TOOL_NAME) +
+        '. For interactive scaffolding tools, use the documented non-interactive flags. If repository evidence reveals a material conflict with the approved plan, update the plan through the authorized workflow before deviating.',
       '3. **Verify:** Review the result against the original request and approved plan. Fix relevant bugs and incomplete behavior, then run the checks appropriate to the changed application and its risk. Confirm that the application builds when a build is available and relevant.',
       '4. **Finish:** Provide a brief, accurate summary of what was built and what was verified.',
     ].join('\n');
@@ -810,7 +813,11 @@ function newApplicationSteps(options: PrimaryWorkflowsOptions): string {
 
   if (options.enableEnterPlanModeTool) {
     return [
-      '1. **Mandatory Planning:** You MUST use ' + formatToolName(ENTER_PLAN_MODE_TOOL_NAME) + ' to draft a design and implementation plan' + (options.interactive ? ' and obtain user approval' : '') + ' before writing code.',
+      '1. **Mandatory Planning:** You MUST use ' +
+        formatToolName(ENTER_PLAN_MODE_TOOL_NAME) +
+        ' to draft a design and implementation plan' +
+        (options.interactive ? ' and obtain user approval' : '') +
+        ' before writing code.',
       '2. **Design Constraints:**',
       '   - **Goal:** Plan a complete, functional solution for the requested scope, not merely a visual shell or prototype unless requested.',
       ...projectFitGuidance.map((guidance) => '   - ' + guidance),
