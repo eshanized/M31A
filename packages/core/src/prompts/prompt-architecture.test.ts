@@ -26,7 +26,9 @@ describe('canonical core prompt architecture', () => {
     expect(prompt).toContain('# Available Tools');
   });
 
-  it('includes the universal operating standard in interactive and autonomous prompts', () => {
+  it(
+    'includes the universal operating standard in interactive and autonomous prompts',
+    () => {
     for (const interactive of [true, false]) {
       const prompt = composePrimaryPrompt({ interactive, legacySections: '' });
 
@@ -75,7 +77,9 @@ describe('canonical core prompt architecture', () => {
       topicUpdateNarration: false,
     });
 
-    expect(prompt).toContain('For an existing project, preserve its detected stack');
+    expect(prompt).toContain(
+      'For an existing project, preserve its detected stack',
+    );
     expect(prompt).toContain(
       'For a greenfield project, choose a stack that fits the requirements',
     );
