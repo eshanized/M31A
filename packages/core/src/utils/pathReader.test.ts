@@ -564,43 +564,43 @@ describe('readPathFromWorkspace', () => {
   it(
     'should read relative paths that resolve outside the workspace',
     async () => {
-    mock({
-      [CWD]: {},
-      [OUTSIDE_DIR]: {
-        'secret.txt': 'secrets',
-      },
-    });
-    const mockFileService = {
-      filterFiles: vi.fn((files) => files),
-    } as unknown as FileDiscoveryService;
-    const config = createMockConfig(CWD, [], mockFileService);
-    const relativePath = path.join('..', 'outside', 'secret.txt');
-    await expect(
-      readPathFromWorkspace(relativePath, config),
-    ).resolves.toEqual(['secrets']);
+      mock({
+        [CWD]: {},
+        [OUTSIDE_DIR]: {
+          'secret.txt': 'secrets',
+        },
+      });
+      const mockFileService = {
+        filterFiles: vi.fn((files) => files),
+      } as unknown as FileDiscoveryService;
+      const config = createMockConfig(CWD, [], mockFileService);
+      const relativePath = path.join('..', 'outside', 'secret.txt');
+      await expect(
+        readPathFromWorkspace(relativePath, config),
+      ).resolves.toEqual(['secrets']);
     },
   );
 
   it(
     'should follow a workspace symlink to an external readable file',
     async () => {
-    mock({
-      [CWD]: {
-        'external-link': mock.symlink({
-          path: path.join(OUTSIDE_DIR, 'secret.txt'),
-        }),
-      },
-      [OUTSIDE_DIR]: {
-        'secret.txt': 'secrets',
-      },
-    });
-    const mockFileService = {
-      filterFiles: vi.fn((files) => files),
-    } as unknown as FileDiscoveryService;
-    const config = createMockConfig(CWD, [], mockFileService);
-    await expect(
-      readPathFromWorkspace('external-link', config),
-    ).resolves.toEqual(['secrets']);
+      mock({
+        [CWD]: {
+          'external-link': mock.symlink({
+            path: path.join(OUTSIDE_DIR, 'secret.txt'),
+          }),
+        },
+        [OUTSIDE_DIR]: {
+          'secret.txt': 'secrets',
+        },
+      });
+      const mockFileService = {
+        filterFiles: vi.fn((files) => files),
+      } as unknown as FileDiscoveryService;
+      const config = createMockConfig(CWD, [], mockFileService);
+      await expect(
+        readPathFromWorkspace('external-link', config),
+      ).resolves.toEqual(['secrets']);
     },
   );
 
