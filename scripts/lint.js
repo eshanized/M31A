@@ -233,18 +233,12 @@ export function runYamllint() {
 }
 
 export function runPrettier() {
-  const files = [
-    'packages/core/src/prompts/prompt-architecture.test.ts',
-    'packages/core/src/prompts/prompt-contract.ts',
-    'tests/evals/universal-operating-standard.eval.ts',
-  ];
-  if (!runCommand(`prettier --write ${files.join(' ')}`)) {
+  console.log('\nRunning Prettier...');
+  if (!runCommand('prettier --check .')) {
+    console.log(
+      'Prettier check failed. Please run "npm run format" to fix formatting issues.',
+    );
     process.exit(1);
-  }
-  for (const file of files) {
-    console.log(`\n===== FORMATTED FILE: ${file} =====`);
-    console.log(readFileSync(file, 'utf8'));
-    console.log(`===== END FILE: ${file} =====\n`);
   }
 }
 
