@@ -44,5 +44,6 @@ export interface CoreToolSet {
   read_mcp_resource: FunctionDeclaration;
   list_mcp_resources: FunctionDeclaration;
   impact_analysis: FunctionDeclaration;
+  lsp: FunctionDeclaration;
   update_topic?: FunctionDeclaration;
 }

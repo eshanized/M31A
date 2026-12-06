@@ -314,3 +314,5 @@ export * from './tools/session-search.js';
 export * from './tools/codemode-execute.js';
 export * from './impact/index.js';
 export * from './tools/impact-analysis.js';
+export * from './lsp/index.js';
+export * from './tools/lsp.js';

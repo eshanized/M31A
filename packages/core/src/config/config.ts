@@ -142,6 +142,13 @@ import { MemoryContextManager } from '../context/memoryContextManager.js';
 import { TrackerService } from '../services/trackerService.js';
 import { ImpactService } from '../impact/service.js';
 import { ImpactAnalysisTool } from '../tools/impact-analysis.js';
+import {
+  LspService,
+  normalizeLspConfig,
+  type LspConfig,
+  type LspConfigInput,
+} from '../lsp/index.js';
+import { LspTool } from '../tools/lsp.js';
 import type { GenerateContentParameters } from '@m31a/genai';
 
 // Re-export OAuth config type
@@ -704,6 +711,7 @@ export interface ConfigParameters {
   policyEngineConfig?: PolicyEngineConfig;
   directWebFetch?: boolean;
   web?: WebConfigInput;
+  lsp?: LspConfigInput;
   policyUpdateConfirmationRequest?: PolicyUpdateConfirmationRequest;
   output?: OutputSettings;
   adk?: ADKSettings;
@@ -820,6 +828,9 @@ export class Config implements McpContext, AgentLoopContext {
     WorkspaceContext,
     ImpactService
   >();
+  private readonly lspConfig: LspConfig;
+  private lspService?: LspService;
+  private readonly scopedLspServices = new Map<WorkspaceContext, LspService>();
   readonly topicState = new TopicState();
   private contentGeneratorConfig!: ContentGeneratorConfig;
   private contentGenerator!: ContentGenerator;
@@ -1300,6 +1311,7 @@ export class Config implements McpContext, AgentLoopContext {
     this.trustedFolder = params.trustedFolder;
     this.directWebFetch = params.directWebFetch ?? false;
     this.webConfig = normalizeWebConfig(params.web);
+    this.lspConfig = normalizeLspConfig(params.lsp);
     this.useRipgrep = params.useRipgrep ?? true;
     this.useBackgroundColor = params.useBackgroundColor ?? true;
     this.useAlternateBuffer = params.useAlternateBuffer ?? false;
@@ -3005,6 +3017,49 @@ export class Config implements McpContext, AgentLoopContext {
     return service;
   }
 
+  getLspConfig(): LspConfig {
+    return this.lspConfig;
+  }
+
+  private createLspService(workspaceContext: WorkspaceContext): LspService {
+    return new LspService({
+      workspaceContext,
+      lspConfig: this.lspConfig,
+      isTrustedWorkspace: () => this.isTrustedFolder(),
+      validatePathAccess: (absolutePath, checkType) =>
+        this.validatePathAccess(absolutePath, checkType),
+      sanitizationConfig: this.sanitizationConfig,
+      fileSystemService: this.fileSystemService,
+      clientVersion: this._clientVersion,
+    });
+  }
+
+  getLspService(): LspService {
+    const workspaceContext = this.getWorkspaceContext();
+    if (workspaceContext === this.workspaceContext) {
+      this.lspService ??= this.createLspService(workspaceContext);
+      return this.lspService;
+    }
+
+    let service = this.scopedLspServices.get(workspaceContext);
+    if (!service) {
+      service = this.createLspService(workspaceContext);
+      this.scopedLspServices.set(workspaceContext, service);
+    }
+    return service;
+  }
+
+  async notifyLspFileChanged(filePath: string): Promise<void> {
+    const workspaceContext = this.getWorkspaceContext();
+    const targetService =
+      workspaceContext === this.workspaceContext
+        ? this.lspService
+        : this.scopedLspServices.get(workspaceContext);
+    if (targetService) {
+      await targetService.notifyFileChanged(filePath);
+    }
+  }
+
   getFileService(): FileDiscoveryService {
     if (!this.fileDiscoveryService) {
       this.fileDiscoveryService = new FileDiscoveryService(this.targetDir, {
@@ -3935,6 +3990,9 @@ export class Config implements McpContext, AgentLoopContext {
     maybeRegister(ImpactAnalysisTool, () =>
       registry.registerTool(new ImpactAnalysisTool(this, this.messageBus)),
     );
+    maybeRegister(LspTool, () =>
+      registry.registerTool(new LspTool(this, this.messageBus)),
+    );
     maybeRegister(WebSearchTool, () =>
       registry.registerTool(new WebSearchTool(this, this.messageBus)),
     );
@@ -4115,6 +4173,13 @@ export class Config implements McpContext, AgentLoopContext {
       ),
     );
     this.scopedImpactServices.clear();
+    await this.lspService?.dispose();
+    await Promise.all(
+      Array.from(this.scopedLspServices.values(), (service) =>
+        service.dispose(),
+      ),
+    );
+    this.scopedLspServices.clear();
     this.m31aClient?.dispose();
     if (this.mcpClientManager) {
       await this.mcpClientManager.stop();

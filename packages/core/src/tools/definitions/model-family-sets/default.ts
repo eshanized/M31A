@@ -84,6 +84,17 @@ import {
   IMPACT_PARAM_MAX_RESULTS,
   IMPACT_PARAM_INCLUDE_INDIRECT,
   IMPACT_PARAM_REFRESH,
+  LSP_TOOL_NAME,
+  LSP_PARAM_OPERATION,
+  LSP_PARAM_LINE,
+  LSP_PARAM_CHARACTER,
+  LSP_PARAM_END_LINE,
+  LSP_PARAM_END_CHARACTER,
+  LSP_PARAM_QUERY,
+  LSP_PARAM_INCLUDE_DECLARATION,
+  LSP_PARAM_NEW_NAME,
+  LSP_PARAM_MAX_RESULTS,
+  LSP_PARAM_LANGUAGE,
 } from '../base-declarations.js';
 import {
   getShellDeclaration,
@@ -875,6 +886,90 @@ The agent did not use the todo list because this task could be completed by a ti
         },
       },
       required: [IMPACT_PARAM_MODE],
+    },
+  },
+
+  lsp: {
+    name: LSP_TOOL_NAME,
+    description:
+      'Queries configured native Language Server Protocol (LSP) servers for semantic code intelligence: symbol definitions, references, hover types/docs, document/workspace symbols, implementations, type definitions, call hierarchies, live diagnostics, completions, code-action metadata, and preview-only rename edits. Uses 1-based line and character positions. Does not modify files or execute server commands.',
+    parametersJsonSchema: {
+      type: 'object',
+      properties: {
+        [LSP_PARAM_OPERATION]: {
+          type: 'string',
+          enum: [
+            'definition',
+            'references',
+            'hover',
+            'document_symbols',
+            'workspace_symbols',
+            'implementation',
+            'type_definition',
+            'prepare_call_hierarchy',
+            'incoming_calls',
+            'outgoing_calls',
+            'diagnostics',
+            'completion',
+            'code_actions',
+            'rename_preview',
+          ],
+          description: 'LSP operation to execute.',
+        },
+        [PARAM_FILE_PATH]: {
+          type: 'string',
+          description:
+            'Workspace file path (required for file-scoped and position-scoped operations; optional for diagnostics and workspace_symbols).',
+        },
+        [LSP_PARAM_LINE]: {
+          type: 'integer',
+          minimum: 1,
+          description: '1-based line number for position-based operations.',
+        },
+        [LSP_PARAM_CHARACTER]: {
+          type: 'integer',
+          minimum: 1,
+          description:
+            '1-based character column for position-based operations.',
+        },
+        [LSP_PARAM_END_LINE]: {
+          type: 'integer',
+          minimum: 1,
+          description:
+            'Optional 1-based end line for range-based operations such as code_actions.',
+        },
+        [LSP_PARAM_END_CHARACTER]: {
+          type: 'integer',
+          minimum: 1,
+          description:
+            'Optional 1-based end character column for range-based operations such as code_actions.',
+        },
+        [LSP_PARAM_QUERY]: {
+          type: 'string',
+          description: 'Search query string for workspace_symbols.',
+        },
+        [LSP_PARAM_INCLUDE_DECLARATION]: {
+          type: 'boolean',
+          description:
+            'For references, whether to include the symbol declaration itself (default true).',
+        },
+        [LSP_PARAM_NEW_NAME]: {
+          type: 'string',
+          description: 'Target identifier name for rename_preview.',
+        },
+        [LSP_PARAM_MAX_RESULTS]: {
+          type: 'integer',
+          minimum: 1,
+          maximum: 500,
+          description: 'Maximum results to return (default 100, max 500).',
+        },
+        [LSP_PARAM_LANGUAGE]: {
+          type: 'string',
+          description:
+            'Optional language or server identifier hint (e.g. "typescript", "rust", "python", "go", "cpp") for workspace-wide operations or disambiguation.',
+        },
+      },
+      required: [LSP_PARAM_OPERATION],
     },
   },
 };

@@ -446,6 +446,7 @@ class WriteFileToolInvocation extends BaseToolInvocation<
         .getFileSystemService()
         .writeTextFile(this.resolvedPath, finalContent);
       await formatEditedFile(this.resolvedPath, this.config.getTargetDir());
+      void this.config.notifyLspFileChanged?.(this.resolvedPath);
 
       if (isBuildFile(this.resolvedPath)) {
         recordModifiedBuildFile(this.resolvedPath, this.config);

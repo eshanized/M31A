@@ -816,6 +816,7 @@ class ApplyPatchToolInvocation extends BaseToolInvocation<
             await this.config
               .getFileSystemService()
               .writeTextFile(op.targetPath, written);
+            void this.config.notifyLspFileChanged?.(op.targetPath);
 
             if (op.type === 'update' && op.sourcePath !== op.targetPath) {
               try {

@@ -156,3 +156,17 @@ export const IMPACT_PARAM_MAX_DEPTH = 'max_depth';
 export const IMPACT_PARAM_MAX_RESULTS = 'max_results';
 export const IMPACT_PARAM_INCLUDE_INDIRECT = 'include_indirect';
 export const IMPACT_PARAM_REFRESH = 'refresh';
+
+// -- lsp --
+export const LSP_TOOL_NAME = 'lsp';
+export const LSP_DISPLAY_NAME = 'LSP';
+export const LSP_PARAM_OPERATION = 'operation';
+export const LSP_PARAM_LINE = 'line';
+export const LSP_PARAM_CHARACTER = 'character';
+export const LSP_PARAM_END_LINE = 'end_line';
+export const LSP_PARAM_END_CHARACTER = 'end_character';
+export const LSP_PARAM_QUERY = 'query';
+export const LSP_PARAM_INCLUDE_DECLARATION = 'include_declaration';
+export const LSP_PARAM_NEW_NAME = 'new_name';
+export const LSP_PARAM_MAX_RESULTS = 'max_results';
+export const LSP_PARAM_LANGUAGE = 'language';

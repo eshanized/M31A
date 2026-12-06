@@ -40,6 +40,7 @@ const TOOL_CATEGORIES: Record<
   git_status: 'file-system',
   git_diff: 'file-system',
   impact_analysis: 'file-system',
+  lsp: 'file-system',
   execute: 'shell',
   run_shell_command: 'shell',
   list_background_processes: 'shell',
