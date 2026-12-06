@@ -1,25 +1,25 @@
 import { type ColorsTheme, Theme } from '../../theme.js';
 
-// M31A signature obsidian & violet palette aligned with M31A.svg
+// M31A obsidian graphite & refined violet/cobalt palette aligned with M31A.svg
 const palette = {
-  bg: '#0f0d1a',
-  bgAlt: '#171329',
-  bgHighlight: '#1d1733',
-  bgFocus: '#241c42',
-  bgGutter: '#3b305c',
-  fg: '#e7e3f5',
-  fgMuted: '#a89ec9',
-  comment: '#6f688a',
-  violet: '#9a68ff',
-  lavender: '#bd85ff',
-  indigo: '#6636ca',
-  blue: '#8ea6ff',
-  cyan: '#5eead4',
-  green: '#6ee7b7',
-  yellow: '#fbbf24',
-  red: '#f87171',
-  diffAdd: '#162e29',
-  diffDelete: '#351828',
+  bg: '#111216',
+  bgAlt: '#181a20',
+  bgHighlight: '#16181e',
+  bgFocus: '#212530',
+  bgGutter: '#383e4d',
+  fg: '#eceef4',
+  fgMuted: '#8d95a8',
+  comment: '#757e93',
+  violet: '#a78bfa',
+  lavender: '#c4b5fd',
+  indigo: '#7c5cff',
+  blue: '#7aa2f7',
+  cyan: '#5fd4c8',
+  green: '#4cc38a',
+  yellow: '#e5a93c',
+  red: '#e55d67',
+  diffAdd: '#132a22',
+  diffDelete: '#32171d',
 };
 
 const m31aDarkColors: ColorsTheme = {
@@ -41,8 +41,8 @@ const m31aDarkColors: ColorsTheme = {
   InputBackground: palette.bgAlt,
   MessageBackground: palette.bgHighlight,
   FocusBackground: palette.bgFocus,
-  FocusColor: palette.violet,
-  GradientColors: [palette.violet, palette.lavender, palette.indigo],
+  FocusColor: palette.blue,
+  GradientColors: [palette.lavender, palette.violet, palette.indigo],
 };
 
 export const M31aDark: Theme = new Theme(

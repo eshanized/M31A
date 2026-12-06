@@ -1,20 +1,20 @@
 import { type ColorsTheme, Theme } from '../../theme.js';
 
-// M31A light surface paired with violet/indigo brand accents from M31A.svg
+// M31A studio paper & slate surface paired with accessible violet/cobalt accents
 const palette = {
-  bg: '#f7f5ff',
-  bgAlt: '#ece7ff',
-  bgHighlight: '#f0ecff',
-  bgFocus: '#e4dcff',
-  bgGutter: '#cfc6f0',
-  fg: '#1c1630',
-  fgMuted: '#5b527a',
-  comment: '#756a99',
-  violet: '#7c3aed',
-  lavender: '#9a68ff',
-  indigo: '#6636ca',
-  blue: '#4f46e5',
-  cyan: '#0d9488',
+  bg: '#f8f9fb',
+  bgAlt: '#eef0f5',
+  bgHighlight: '#f1f3f8',
+  bgFocus: '#e6e9f2',
+  bgGutter: '#c5ccd9',
+  fg: '#16181f',
+  fgMuted: '#525a6e',
+  comment: '#646c80',
+  violet: '#5b37e6',
+  lavender: '#7c5cff',
+  indigo: '#4c2cc7',
+  blue: '#1d4ed8',
+  cyan: '#0f766e',
   green: '#15803d',
   yellow: '#b45309',
   red: '#dc2626',
@@ -41,7 +41,7 @@ const m31aLightColors: ColorsTheme = {
   InputBackground: palette.bgAlt,
   MessageBackground: palette.bgHighlight,
   FocusBackground: palette.bgFocus,
-  FocusColor: palette.violet,
+  FocusColor: palette.blue,
   GradientColors: [palette.indigo, palette.lavender, palette.violet],
 };
 
