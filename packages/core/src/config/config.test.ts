@@ -2959,7 +2959,9 @@ describe('Config Quota & Preview Model Access', () => {
       );
     });
 
-    it('should allow valid absolute paths outside the workspace for reading only', () => {
+    it(
+      'should allow valid absolute paths outside the workspace for reading only',
+      () => {
       const config = new Config(baseParams);
       const externalFile = path.resolve(
         baseParams.targetDir,
@@ -2972,9 +2974,12 @@ describe('Config Quota & Preview Model Access', () => {
       expect(config.validatePathAccess(externalFile, 'write')).toContain(
         'Path not in workspace',
       );
-    });
+      },
+    );
 
-    it('should continue to reject sensitive files outside the workspace', () => {
+    it(
+      'should continue to reject sensitive files outside the workspace',
+      () => {
       const config = new Config(baseParams);
       const externalEnvFile = path.resolve(
         baseParams.targetDir,
