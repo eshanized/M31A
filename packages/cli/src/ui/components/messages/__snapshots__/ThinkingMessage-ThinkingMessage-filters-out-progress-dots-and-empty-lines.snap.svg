@@ -4,11 +4,11 @@
   </style>
   <rect width="920" height="88" fill="#000000" />
   <g transform="translate(10, 10)">
-    <text x="0" y="2" fill="#e7e3f5" textLength="117" lengthAdjust="spacingAndGlyphs" font-style="italic"> Thinking... </text>
-    <text x="9" y="19" fill="#a89ec9" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="9" y="36" fill="#a89ec9" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="27" y="36" fill="#e7e3f5" textLength="72" lengthAdjust="spacingAndGlyphs" font-weight="bold" font-style="italic">Thinking</text>
-    <text x="9" y="53" fill="#a89ec9" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="27" y="53" fill="#a89ec9" textLength="36" lengthAdjust="spacingAndGlyphs" font-style="italic">Done</text>
+    <text x="0" y="2" fill="#eceef4" textLength="117" lengthAdjust="spacingAndGlyphs" font-style="italic"> Thinking... </text>
+    <text x="9" y="19" fill="#8d95a8" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="9" y="36" fill="#8d95a8" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="27" y="36" fill="#eceef4" textLength="72" lengthAdjust="spacingAndGlyphs" font-weight="bold" font-style="italic">Thinking</text>
+    <text x="9" y="53" fill="#8d95a8" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="27" y="53" fill="#8d95a8" textLength="36" lengthAdjust="spacingAndGlyphs" font-style="italic">Done</text>
   </g>
 </svg>
