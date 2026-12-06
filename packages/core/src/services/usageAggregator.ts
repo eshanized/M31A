@@ -302,11 +302,11 @@ function extractPluckedTurn(
 function extractPluckedToolCall(item: unknown): PluckedToolCallActivity | null {
   if (!isPlainRecord(item)) return null;
 
-  const id = typeof item.id === 'string' ? item.id : '';
-  const name = typeof item.name === 'string' ? item.name : '';
-  const timestamp = typeof item.timestamp === 'string' ? item.timestamp : '';
+  const id = typeof item['id'] === 'string' ? item['id'] : '';
+  const name = typeof item['name'] === 'string' ? item['name'] : '';
+  const timestamp = typeof item['timestamp'] === 'string' ? item['timestamp'] : '';
   const parsedTimestamp = timestamp ? new Date(timestamp) : null;
-  const rawStatus = isPlainRecord(item.status) ? item.status.status : item.status;
+  const rawStatus = isPlainRecord(item['status']) ? item['status']['status'] : item['status'];
 
   if (
     !id ||
@@ -377,8 +377,8 @@ async function collectFileTurnUsages(filePath: string): Promise<{
     const extractedTurn = extractPluckedTurn(message, nextAnonKey);
     if (extractedTurn) perFileTurns.set(extractedTurn.key, extractedTurn.usage);
 
-    if (!isPlainRecord(message) || !Array.isArray(message.toolCalls)) return;
-    for (const rawToolCall of message.toolCalls) {
+    if (!isPlainRecord(message) || !Array.isArray(message['toolCalls'])) return;
+    for (const rawToolCall of message['toolCalls']) {
       const activity = extractPluckedToolCall(rawToolCall);
       if (activity) {
         // Append-only snapshots may repeat a call. Count the latest terminal
