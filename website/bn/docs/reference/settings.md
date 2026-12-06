@@ -57,7 +57,6 @@ description: কী, ডিফল্ট, এবং আচরণসহ প্র�
 | `dynamicWindowTitle` | `true` | উইন্ডো টাইটেলে স্ট্যাটাস আইকন। |
 | `showHomeDirectoryWarning` | `true` | হোম ডিরেক্টরিতে চালালে ওয়ার্ন করুন। |
 | `showCompatibilityWarnings` | `true` | টার্মিনাল কম্প্যাটিবিলিটি ওয়ার্নিং। |
-| `hideTips` | `false` | টিপস লুকান। |
 | `escapePastedAtSymbols` | `false` | পেস্ট করা `@` সিম্বল এস্কেপ করুন। |
 | `showShortcutsHint` | `true` | শর্টকাট হিন্ট দেখান। |
 | `compactToolOutput` | `true` | স্ট্রাকচার্ড কম্প্যাক্ট টুল আউটপুট। |

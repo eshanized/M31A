@@ -63,7 +63,6 @@ Selected keys (the full object contains 35 entries):
 | `dynamicWindowTitle` | `true` | Status icons in window title. |
 | `showHomeDirectoryWarning` | `true` | Warn when running in the home directory. |
 | `showCompatibilityWarnings` | `true` | Terminal compatibility warnings. |
-| `hideTips` | `false` | Hide tips. |
 | `escapePastedAtSymbols` | `false` | Escape pasted `@` symbols. |
 | `showShortcutsHint` | `true` | Show shortcut hint. |
 | `compactToolOutput` | `true` | Structured compact tool output. |

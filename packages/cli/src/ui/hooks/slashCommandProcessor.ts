@@ -176,8 +176,12 @@ export const useSlashCommandProcessor = (
           totalWindowTokens: 0,
           totalWindowSessions: 0,
           totalWindowTurns: 0,
-          currentStreak: 0,
-          longestStreak: 0,
+          totalWindowToolCalls: 0,
+          totalWindowSuccessfulToolCalls: 0,
+          totalWindowFailedToolCalls: 0,
+          totalWindowCancelledToolCalls: 0,
+          totalWindowFileEdits: 0,
+          totalWindowShellCommands: 0,
           today: formatLocalDateKey(message.timestamp),
         };
       } else if (message.type === MessageType.QUIT) {

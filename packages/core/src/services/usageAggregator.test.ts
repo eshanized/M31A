@@ -97,8 +97,12 @@ describe('usageAggregator', () => {
       expect(missingResult.totalWindowTokens).toBe(0);
       expect(missingResult.totalWindowSessions).toBe(0);
       expect(missingResult.totalWindowTurns).toBe(0);
-      expect(missingResult.currentStreak).toBe(0);
-      expect(missingResult.longestStreak).toBe(0);
+      expect(missingResult.totalWindowToolCalls).toBe(0);
+      expect(missingResult.totalWindowSuccessfulToolCalls).toBe(0);
+      expect(missingResult.totalWindowFailedToolCalls).toBe(0);
+      expect(missingResult.totalWindowCancelledToolCalls).toBe(0);
+      expect(missingResult.totalWindowFileEdits).toBe(0);
+      expect(missingResult.totalWindowShellCommands).toBe(0);
 
       const notesFilePath = path.join(tempDir, 'notes.txt');
       await fs.writeFile(notesFilePath, 'ignored');
@@ -224,6 +228,12 @@ describe('usageAggregator', () => {
           'm31a-2.5-pro': 200,
           'm31a-2.5-flash': 300,
         },
+        toolCalls: 0,
+        successfulToolCalls: 0,
+        failedToolCalls: 0,
+        cancelledToolCalls: 0,
+        fileEdits: 0,
+        shellCommands: 0,
       });
 
       const nov2 = result.dailyUsage.get('2026-11-02');
@@ -239,57 +249,90 @@ describe('usageAggregator', () => {
           'm31a-2.5-pro': 500,
           'm31a-2.5-flash': 75,
         },
+        toolCalls: 0,
+        successfulToolCalls: 0,
+        failedToolCalls: 0,
+        cancelledToolCalls: 0,
+        fileEdits: 0,
+        shellCommands: 0,
       });
 
-      // Today (2026-11-03) has 0 usage, but yesterday (2026-11-02) + 2026-11-01 had usage -> streak = 2
-      expect(result.currentStreak).toBe(2);
-      expect(result.longestStreak).toBe(2);
+      // Daily token totals remain unchanged by the engineering-activity view.
       expect(result.totalWindowTokens).toBe(1075);
       // sess-a, sess-b (shared across both days), and sub-1 -> 3 unique sessions, 5 turns
       expect(result.totalWindowSessions).toBe(3);
       expect(result.totalWindowTurns).toBe(5);
     });
 
-    it('calculates longest historical streak separately from current streak and excludes out-of-window tokens', async () => {
-      const logPath = path.join(tempDir, 'history.jsonl');
-      const records = [
-        // 4-day historical streak outside 10-day window
-        '2026-01-10T12:00:00.000Z',
-        '2026-01-11T12:00:00.000Z',
-        '2026-01-12T12:00:00.000Z',
-        '2026-01-13T12:00:00.000Z',
-        // Current 2-day streak ending today
-        '2026-11-02T12:00:00.000Z',
-        '2026-11-03T12:00:00.000Z',
-      ].map((timestamp, idx) =>
+    it('aggregates deduplicated terminal tool activity and excludes pending or out-of-window calls', async () => {
+      const logPath = path.join(tempDir, 'activity.jsonl');
+      const message = (id: string, timestamp: string, toolCalls: unknown[]) =>
         JSON.stringify({
-          id: `turn-${idx}`,
+          id,
           type: 'm31a',
           timestamp,
-          tokens: { input: 80, output: 20, cached: 0, total: 100 },
-        }),
-      );
+          toolCalls,
+        });
+      const call = (
+        id: string,
+        name: string,
+        status: string,
+        timestamp = '2026-11-01T12:00:00.000Z',
+      ) => ({
+        id,
+        name,
+        args: {},
+        timestamp,
+        status,
+      });
 
-      // Zero-token record between streaks must NOT bridge or extend streaks
-      records.push(
-        JSON.stringify({
-          id: 'zero-turn',
-          type: 'm31a',
-          timestamp: '2026-11-01T12:00:00.000Z',
-          tokens: { input: 0, output: 0, cached: 0, total: 0 },
-        }),
-      );
+      const records = [
+        JSON.stringify({ sessionId: 'activity-session', projectHash: 'hash' }),
+        message('msg-1', '2026-11-01T12:00:00.000Z', [
+          call('edit-1', 'replace', 'executing'),
+        ]),
+        // Repeated full snapshots for one call are counted once, after it
+        // transitions from executing to a terminal success state.
+        message('msg-1', '2026-11-01T12:00:00.000Z', [
+          call('edit-1', 'replace', 'success'),
+        ]),
+        message('msg-1', '2026-11-01T12:00:00.000Z', [
+          call('edit-1', 'replace', 'success'),
+          call('shell-1', 'run_shell_command', 'error'),
+          call('patch-1', 'apply_patch', 'cancelled'),
+          call('write-1', 'write_file', 'success'),
+          call('pending-1', 'read_file', 'executing'),
+        ]),
+        message('msg-2', '2026-10-01T12:00:00.000Z', [
+          call('outside-window', 'replace', 'success', '2026-10-01T12:00:00.000Z'),
+        ]),
+      ];
 
       await fs.writeFile(logPath, records.join('\n') + '\n');
 
-      const refDate = new Date('2026-11-03T20:00:00.000Z');
-      const result = await aggregateUsageFromRecordings(tempDir, 10, refDate);
+      const result = await aggregateUsageFromRecordings(
+        tempDir,
+        10,
+        new Date('2026-11-03T20:00:00.000Z'),
+      );
 
-      expect(result.longestStreak).toBe(4);
-      expect(result.currentStreak).toBe(2);
-      expect(result.totalWindowTokens).toBe(200);
+      const daily = result.dailyUsage.get('2026-11-01');
+      expect(daily).toMatchObject({
+        toolCalls: 4,
+        successfulToolCalls: 2,
+        failedToolCalls: 1,
+        cancelledToolCalls: 1,
+        fileEdits: 2,
+        shellCommands: 1,
+        sessions: 1,
+      });
+      expect(result.totalWindowToolCalls).toBe(4);
+      expect(result.totalWindowSuccessfulToolCalls).toBe(2);
+      expect(result.totalWindowFailedToolCalls).toBe(1);
+      expect(result.totalWindowCancelledToolCalls).toBe(1);
+      expect(result.totalWindowFileEdits).toBe(2);
+      expect(result.totalWindowShellCommands).toBe(1);
       expect(result.totalWindowSessions).toBe(1);
-      expect(result.totalWindowTurns).toBe(3);
     });
   });
 });

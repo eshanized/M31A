@@ -350,7 +350,7 @@ describe('Policy Engine Integration Tests', () => {
             undefined,
           )
         ).decision,
-      ).toBe(PolicyDecision.ALLOW);
+      ).toBe(PolicyDecision.DENY);
 
       // codebase_investigator should be allowed in Plan mode
       expect(

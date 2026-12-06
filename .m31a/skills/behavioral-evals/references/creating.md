@@ -142,7 +142,7 @@ Check if a tool is called _early_ using index checks:
 assert: async (rig) => {
   const toolLogs = rig.readToolLogs();
   const toolCallIndex = toolLogs.findIndex(
-    (log) => log.toolRequest.name === 'cli_help',
+    (log) => log.toolRequest.name === 'get_internal_docs',
   );
 
   expect(toolCallIndex).toBeGreaterThan(-1);

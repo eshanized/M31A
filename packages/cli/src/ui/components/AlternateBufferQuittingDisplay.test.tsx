@@ -1,6 +1,5 @@
 import {
   renderWithProviders,
-  persistentStateMock,
 } from '../../test-utils/render.js';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { AlternateBufferQuittingDisplay } from './AlternateBufferQuittingDisplay.js';
@@ -100,7 +99,6 @@ describe('AlternateBufferQuittingDisplay', () => {
   };
 
   it('renders with active and pending tool messages', async () => {
-    persistentStateMock.setData({ tipsShown: 0 });
     const { lastFrame, unmount } = await renderWithProviders(
       <AlternateBufferQuittingDisplay />,
       {
@@ -116,7 +114,6 @@ describe('AlternateBufferQuittingDisplay', () => {
   });
 
   it('renders with empty history and no pending items', async () => {
-    persistentStateMock.setData({ tipsShown: 0 });
     const { lastFrame, unmount } = await renderWithProviders(
       <AlternateBufferQuittingDisplay />,
       {
@@ -132,7 +129,6 @@ describe('AlternateBufferQuittingDisplay', () => {
   });
 
   it('renders with history but no pending items', async () => {
-    persistentStateMock.setData({ tipsShown: 0 });
     const { lastFrame, unmount } = await renderWithProviders(
       <AlternateBufferQuittingDisplay />,
       {
@@ -148,7 +144,6 @@ describe('AlternateBufferQuittingDisplay', () => {
   });
 
   it('renders with pending items but no history', async () => {
-    persistentStateMock.setData({ tipsShown: 0 });
     const { lastFrame, unmount } = await renderWithProviders(
       <AlternateBufferQuittingDisplay />,
       {
@@ -164,7 +159,6 @@ describe('AlternateBufferQuittingDisplay', () => {
   });
 
   it('renders with a tool awaiting confirmation', async () => {
-    persistentStateMock.setData({ tipsShown: 0 });
     const pendingHistoryItems: HistoryItemWithoutId[] = [
       {
         type: 'tool_group',
@@ -203,7 +197,6 @@ describe('AlternateBufferQuittingDisplay', () => {
   });
 
   it('renders with user and m31a messages', async () => {
-    persistentStateMock.setData({ tipsShown: 0 });
     const history: HistoryItem[] = [
       { id: 1, type: 'user', text: 'Hello M31A' },
       { id: 2, type: 'm31a', text: 'Hello User!' },

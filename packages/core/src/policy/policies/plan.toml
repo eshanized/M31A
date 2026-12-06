@@ -107,7 +107,7 @@ interactive = true
 [[rule]]
 name = "Allow specific subagents in Plan mode"
 toolName = "invoke_agent"
-argsPattern = "\"agent_name\":\\s*\"(codebase_investigator|cli_help)\""
+argsPattern = "\"agent_name\":\\s*\"(codebase_investigator)\""
 decision = "allow"
 priority = 50
 modes = ["plan"]

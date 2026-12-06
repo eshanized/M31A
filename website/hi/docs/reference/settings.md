@@ -57,7 +57,6 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 | `dynamicWindowTitle` | `true` | विंडो टाइटल में स्टेटस आइकन्स। |
 | `showHomeDirectoryWarning` | `true` | होम डायरेक्टरी में चलने पर चेतावनी दें। |
 | `showCompatibilityWarnings` | `true` | टर्मिनल कम्पैटिबिलिटी चेतावनी। |
-| `hideTips` | `false` | टिप्स छुपाएं। |
 | `escapePastedAtSymbols` | `false` | पेस्टेड `@` सिंबल्स एस्केप करें। |
 | `showShortcutsHint` | `true` | शॉर्टकट हिंट दिखाएं। |
 | `compactToolOutput` | `true` | संरचित कॉम्पैक्ट टूल आउटपुट। |

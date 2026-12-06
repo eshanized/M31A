@@ -45,7 +45,6 @@ M31A सेटिंग्स JSON फाइलें हैं जो एक �
   },
   "ui": {
     "theme": "M31A",
-    "hideTips": true
   },
   "tools": {
     "allowed": ["read_file", "glob", "grep_search"]

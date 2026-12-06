@@ -245,7 +245,7 @@ describe('SafeRegExp', () => {
         'src/index.ts',
         '',
       ];
-      const agentNames = ['codebase_investigator', 'cli_help', 'cli_helper'];
+      const agentNames = ['codebase_investigator', 'generalist', 'cli_helper'];
       const corpus = [
         ...filePaths.flatMap((file_path) => [
           stableStringify({ file_path, content: 'text' }),

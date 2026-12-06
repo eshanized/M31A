@@ -2459,22 +2459,9 @@ function migrateExperimentalSettings(
       agentsModified = true;
     });
 
-    // Migrate cliHelpAgentSettings -> agents.overrides.cli_help
-    migrateExperimental('cliHelpAgentSettings', (old, rawOldValue) => {
-      const oldObj = asRecord(old);
-      if (!oldObj) return;
-      const rawOld = asRecord(rawOldValue);
-
-      const override = { ...asRecord(agentsOverrides['cli_help']) };
-      const origOverride = { ...asRecord(originalAgentsOverrides['cli_help']) };
-      if (oldObj['enabled'] !== undefined) {
-        override['enabled'] = oldObj['enabled'];
-        origOverride['enabled'] = rawOld?.['enabled'] ?? oldObj['enabled'];
-      }
-      agentsOverrides['cli_help'] = override;
-      originalAgentsOverrides['cli_help'] = origOverride;
-      agentsModified = true;
-    });
+    // Discard the retired CLI help agent's legacy settings while still
+    // removing the deprecated key from persisted configuration.
+    migrateExperimental('cliHelpAgentSettings', () => {});
 
     // Migrate experimental.plan -> general.plan.enabled
     migrateExperimental<boolean>('plan', (planValue, rawPlanValue) => {

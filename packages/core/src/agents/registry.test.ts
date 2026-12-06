@@ -384,7 +384,6 @@ describe('AgentRegistry', () => {
         agents: {
           overrides: {
             codebase_investigator: { enabled: false },
-            cli_help: { enabled: false },
             generalist: { enabled: false },
           },
         },
@@ -410,30 +409,6 @@ describe('AgentRegistry', () => {
       expect(disabledRegistry.getAllDefinitions()).toHaveLength(0);
     });
 
-    it('should register CLI help agent by default', async () => {
-      const config = makeMockedConfig();
-      const registry = new TestableAgentRegistry(config);
-
-      await registry.initialize();
-
-      expect(registry.getDefinition('cli_help')).toBeDefined();
-    });
-
-    it('should NOT register CLI help agent if disabled', async () => {
-      const config = makeMockedConfig({
-        agents: {
-          overrides: {
-            cli_help: { enabled: false },
-          },
-        },
-      });
-      const registry = new TestableAgentRegistry(config);
-
-      await registry.initialize();
-
-      expect(registry.getDefinition('cli_help')).toBeUndefined();
-    });
-
     it('should register generalist agent by default', async () => {
       const config = makeMockedConfig();
       const registry = new TestableAgentRegistry(config);
@@ -456,22 +431,6 @@ describe('AgentRegistry', () => {
       await registry.initialize();
 
       expect(registry.getDefinition('generalist')).toBeDefined();
-    });
-
-    it('should NOT register a non-experimental agent if enabled is false', async () => {
-      // CLI help is NOT experimental, but we explicitly disable it via enabled: false
-      const config = makeMockedConfig({
-        agents: {
-          overrides: {
-            cli_help: { enabled: false },
-          },
-        },
-      });
-      const registry = new TestableAgentRegistry(config);
-
-      await registry.initialize();
-
-      expect(registry.getDefinition('cli_help')).toBeUndefined();
     });
 
     it('should respect disabled override over enabled override', async () => {

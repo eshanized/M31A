@@ -1340,8 +1340,8 @@ priority = 100
         );
         expect(
           cliHelpResult.decision,
-          'cli_help should be ALLOWED in Plan Mode',
-        ).toBe(PolicyDecision.ALLOW);
+          'cli_help should be blocked in Plan Mode',
+        ).toBe(PolicyDecision.DENY);
 
         // 7. Verify MCP resource tools are ALLOWED
         const listMcpResult = await engine.check(

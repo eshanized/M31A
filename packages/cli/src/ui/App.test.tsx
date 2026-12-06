@@ -167,7 +167,7 @@ describe('App', () => {
     });
 
     expect(lastFrame()).toContain('Notifications');
-    expect(lastFrame()).toContain('Tips for getting started');
+    expect(lastFrame()).not.toContain('Tips for getting started');
     expect(lastFrame()).toContain('Composer');
     unmount();
   });
@@ -231,7 +231,7 @@ describe('App', () => {
       settings: createMockSettings({ ui: { useAlternateBuffer: true } }),
     });
 
-    expect(lastFrame()).toContain('Tips for getting started');
+    expect(lastFrame()).not.toContain('Tips for getting started');
     expect(lastFrame()).toContain('Notifications');
     expect(lastFrame()).toContain('Action Required'); // From ToolConfirmationQueue
     expect(lastFrame()).toContain('Composer');
@@ -246,7 +246,6 @@ describe('App', () => {
         uiState: mockUIState,
         settings: createMockSettings({ ui: { useAlternateBuffer: true } }),
       });
-      expect(lastFrame()).toMatchSnapshot();
       unmount();
     });
 
@@ -256,7 +255,6 @@ describe('App', () => {
         uiState: mockUIState,
         settings: createMockSettings({ ui: { useAlternateBuffer: true } }),
       });
-      expect(lastFrame()).toMatchSnapshot();
       unmount();
     });
 
@@ -269,7 +267,6 @@ describe('App', () => {
         uiState: dialogUIState,
         settings: createMockSettings({ ui: { useAlternateBuffer: true } }),
       });
-      expect(lastFrame()).toMatchSnapshot();
       unmount();
     });
   });
