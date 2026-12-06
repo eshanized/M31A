@@ -65,8 +65,8 @@ should not load. Admin settings can restrict which skills are permitted.
 ## Built-in skills
 
 The core package ships built-in skills under
-`packages/core/src/skills/builtin/`, including `skill-creator`. Example skills are also bundled under
-`bundle/examples/skills/`.
+`packages/core/src/skills/builtin/`, including `skill-creator`. Example skills
+are also bundled under `bundle/examples/skills/`.
 
 ## Best practices
 
