@@ -133,17 +133,17 @@ describe('Core System Prompt (prompts.ts)', () => {
     vi.unstubAllGlobals();
   });
 
-function expectUniversalCoreContract(prompt: string): void {
-  expect(prompt).toContain('# Core Agent Contract');
-  expect(prompt).toContain('# Instruction Precedence and Context Trust');
-  expect(prompt).toContain('# Universal Operating Standard');
-  expect(prompt).toContain('# Task Intelligence');
-  expect(prompt).toContain('# Execution Strategy');
-  expect(prompt).toContain('# Specialist Inheritance Interface');
-  expect(prompt).toContain('general-purpose CLI agent');
-  expect(prompt).toContain('Runtime authorization');
-  expect(prompt).toContain('Never claim a check passed or an action occurred');
-}
+  function expectUniversalCoreContract(prompt: string): void {
+    expect(prompt).toContain('# Core Agent Contract');
+    expect(prompt).toContain('# Instruction Precedence and Context Trust');
+    expect(prompt).toContain('# Universal Operating Standard');
+    expect(prompt).toContain('# Task Intelligence');
+    expect(prompt).toContain('# Execution Strategy');
+    expect(prompt).toContain('# Specialist Inheritance Interface');
+    expect(prompt).toContain('general-purpose CLI agent');
+    expect(prompt).toContain('Runtime authorization');
+    expect(prompt).toContain('Never claim a check passed or an action occurred');
+  }
 
   it('should include available_skills with updated verbiage for preview models', () => {
     vi.mocked(mockConfig.getActiveModel).mockReturnValue(DEFAULT_M31A_MODEL);
@@ -245,7 +245,10 @@ function expectUniversalCoreContract(prompt: string): void {
   it('should use chatty system prompt for preview model', () => {
     vi.mocked(mockConfig.getActiveModel).mockReturnValue(DEFAULT_M31A_MODEL);
     const prompt = getCoreSystemPrompt(mockConfig);
-    expect(prompt).toContain('You are M31A, an interactive general-purpose CLI agent'); // Check for core content
+    // Check for core content.
+    expect(prompt).toContain(
+      'You are M31A, an interactive general-purpose CLI agent',
+    );
     expect(prompt).toContain('- **User Hints:**');
     expect(prompt).toContain('No Chitchat:');
     expectUniversalCoreContract(prompt);
@@ -254,7 +257,10 @@ function expectUniversalCoreContract(prompt: string): void {
   it('should use chatty system prompt for preview flash model', () => {
     vi.mocked(mockConfig.getActiveModel).mockReturnValue(DEFAULT_M31A_MODEL);
     const prompt = getCoreSystemPrompt(mockConfig);
-    expect(prompt).toContain('You are M31A, an interactive general-purpose CLI agent'); // Check for core content
+    // Check for core content.
+    expect(prompt).toContain(
+      'You are M31A, an interactive general-purpose CLI agent',
+    );
     expect(prompt).toContain('No Chitchat:');
     expectUniversalCoreContract(prompt);
   });
@@ -279,7 +285,10 @@ function expectUniversalCoreContract(prompt: string): void {
     vi.mocked(mockConfig.getActiveModel).mockReturnValue(DEFAULT_M31A_MODEL);
     const prompt = getCoreSystemPrompt(mockConfig, userMemory);
     expect(prompt).not.toContain('---\n\n'); // Separator should not be present
-    expect(prompt).toContain('You are M31A, an interactive general-purpose CLI agent'); // Check for core content
+    // Check for core content.
+    expect(prompt).toContain(
+      'You are M31A, an interactive general-purpose CLI agent',
+    );
     expect(prompt).toContain('No Chitchat:');
     expectUniversalCoreContract(prompt);
   });
@@ -293,7 +302,10 @@ function expectUniversalCoreContract(prompt: string): void {
     expect(prompt).toContain('# Contextual Instructions (M31A.md)');
     expect(prompt).toContain('<loaded_context>');
     expect(prompt).toContain(memory);
-    expect(prompt).toContain('You are M31A, an interactive general-purpose CLI agent'); // Ensure base prompt follows
+    // Ensure the base prompt follows the memory context.
+    expect(prompt).toContain(
+      'You are M31A, an interactive general-purpose CLI agent',
+    );
     expectUniversalCoreContract(prompt);
   });
 
