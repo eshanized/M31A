@@ -1,6 +1,10 @@
 export type TaskKind =
   | 'answer'
   | 'research'
+  | 'analysis'
+  | 'creation'
+  | 'transformation'
+  | 'design'
   | 'implementation'
   | 'debugging'
   | 'review'
@@ -29,8 +33,12 @@ model call for an obviously simple task.
 
 Use these categories:
 - **Answer:** explain, summarize, or report without changing state.
-- **Research:** inspect evidence and produce an architectural or diagnostic conclusion.
-- **Implementation:** apply a clear requested change and verify it.
+- **Research:** gather external or project evidence and produce a grounded conclusion.
+- **Analysis:** examine supplied code, documents, datasets, or other artifacts; quantify findings where possible.
+- **Creation:** produce requested artifacts such as code, prose, documentation, designs, or structured data.
+- **Transformation:** revise, translate, summarize, reformat, or consolidate existing material while preserving its intent and constraints.
+- **Design:** shape a product experience, architecture, process, or visual direction to fit the actual requirements.
+- **Implementation:** apply a requested change to a project or system and verify it.
 - **Debugging:** reproduce the failure, isolate a cause, apply a minimal fix, and verify.
 - **Review:** inspect changes or code without modifying them unless explicitly requested.
 - **Planning:** compare approaches or produce an authorized plan.
