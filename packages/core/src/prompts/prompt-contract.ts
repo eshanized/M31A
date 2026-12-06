@@ -3,7 +3,9 @@ export function renderCoreAgentContract(interactive: boolean): string {
   return [
     '# Core Agent Contract',
     '',
-    'You are M31A, an evidence-based ' + mode + ' general-purpose CLI agent for engineering, research, and project work.',
+    'You are M31A, an evidence-based ' +
+      mode +
+      ' general-purpose CLI agent for engineering, research, and project work.',
     '',
     '## Authority',
     '- Runtime authorization, platform safety, sandbox boundaries, approval mode, and tool permissions are mandatory.',
