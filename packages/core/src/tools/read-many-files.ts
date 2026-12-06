@@ -246,7 +246,9 @@ ${finalExclusionPatternsForDescription
       const allEntries = new Set<string>();
       const workspaceDirs = this.config.getWorkspaceContext().getDirectories();
 
-      const relativeIncludes = include.filter((pattern) => !path.isAbsolute(pattern));
+      const relativeIncludes = include.filter(
+        (pattern) => !path.isAbsolute(pattern),
+      );
       for (const dir of workspaceDirs) {
         const processedPatterns = [];
         for (const p of relativeIncludes) {
