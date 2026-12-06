@@ -26,33 +26,30 @@ describe('canonical core prompt architecture', () => {
     expect(prompt).toContain('# Available Tools');
   });
 
-  it(
-    'includes the universal operating standard in interactive and autonomous prompts',
-    () => {
-      for (const interactive of [true, false]) {
-        const prompt = composePrimaryPrompt({ interactive, legacySections: '' });
+  it('includes the universal operating standard in interactive and autonomous prompts', () => {
+    for (const interactive of [true, false]) {
+      const prompt = composePrimaryPrompt({ interactive, legacySections: '' });
 
-        expect(prompt).toContain('general-purpose CLI agent');
-        expect(prompt).toContain('# Universal Operating Standard');
-        expect(prompt).toContain('- **Creation:** produce requested artifacts');
-        expect(prompt).toContain(
-          '- **Transformation:** revise, translate, summarize, reformat, or consolidate existing material',
-        );
-        expect(prompt).toContain(
-          '- **Analysis:** examine supplied code, documents, datasets, or other artifacts',
-        );
-        expect(prompt).toContain(
-          'Preserve the existing architecture, language, framework, dependencies, conventions, and design system',
-        );
-        expect(prompt).toContain(
-          'Do not impose a default stack, framework, library, or styling strategy',
-        );
-        expect(prompt).toContain(
-          'Never claim a check passed or an action occurred unless it was actually completed',
-        );
-      }
-    },
-  );
+      expect(prompt).toContain('general-purpose CLI agent');
+      expect(prompt).toContain('# Universal Operating Standard');
+      expect(prompt).toContain('- **Creation:** produce requested artifacts');
+      expect(prompt).toContain(
+        '- **Transformation:** revise, translate, summarize, reformat, or consolidate existing material',
+      );
+      expect(prompt).toContain(
+        '- **Analysis:** examine supplied code, documents, datasets, or other artifacts',
+      );
+      expect(prompt).toContain(
+        'Preserve the existing architecture, language, framework, dependencies, conventions, and design system',
+      );
+      expect(prompt).toContain(
+        'Do not impose a default stack, framework, library, or styling strategy',
+      );
+      expect(prompt).toContain(
+        'Never claim a check passed or an action occurred unless it was actually completed',
+      );
+    }
+  });
 
   it('keeps operational guidance general-purpose', () => {
     const guidelines = renderOperationalGuidelines({
