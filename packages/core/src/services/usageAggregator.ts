@@ -576,7 +576,12 @@ export async function aggregateUsageFromRecordings(
       } else {
         entry.cancelledToolCalls += 1;
       }
-      if (FILE_EDIT_TOOL_NAMES.has(call.name)) entry.fileEdits += 1;
+      if (
+        call.status === 'success' &&
+        FILE_EDIT_TOOL_NAMES.has(call.name)
+      ) {
+        entry.fileEdits += 1;
+      }
       if (call.name === 'run_shell_command') entry.shellCommands += 1;
       usageMap.set(call.dateKey, entry);
     }
