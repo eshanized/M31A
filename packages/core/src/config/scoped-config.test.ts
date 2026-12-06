@@ -29,11 +29,15 @@ vi.mock('../utils/paths.js', async (importOriginal) => {
 describe('createScopedWorkspaceContext', () => {
   let tempDir: string;
   let extraDir: string;
+  let readOnlyDir: string;
   let config: Config;
 
   beforeEach(() => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'scoped-config-'));
     extraDir = fs.mkdtempSync(path.join(os.tmpdir(), 'scoped-extra-'));
+    readOnlyDir = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'scoped-read-only-'),
+    );
 
     config = new Config({
       targetDir: tempDir,
@@ -47,6 +51,7 @@ describe('createScopedWorkspaceContext', () => {
   afterEach(() => {
     fs.rmSync(tempDir, { recursive: true, force: true });
     fs.rmSync(extraDir, { recursive: true, force: true });
+    fs.rmSync(readOnlyDir, { recursive: true, force: true });
   });
 
   it('should include parent workspace directories', () => {
@@ -65,6 +70,20 @@ describe('createScopedWorkspaceContext', () => {
     const dirs = scoped.getDirectories();
 
     expect(dirs).toContain(fs.realpathSync(extraDir));
+  });
+
+  it('should inherit parent read-only grants without changing workspace access', () => {
+    const filePath = path.join(readOnlyDir, 'shared-context.md');
+    fs.writeFileSync(filePath, 'shared context');
+    config.getWorkspaceContext().addReadOnlyPath(readOnlyDir);
+
+    const scoped = createScopedWorkspaceContext(config.getWorkspaceContext(), [
+      extraDir,
+    ]);
+
+    expect(scoped.getReadOnlyPaths()).toContain(fs.realpathSync(readOnlyDir));
+    expect(scoped.isPathReadable(filePath)).toBe(true);
+    expect(scoped.isPathWithinWorkspace(filePath)).toBe(false);
   });
 
   it('should not modify the parent workspace context', () => {

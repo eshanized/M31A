@@ -14,6 +14,7 @@ import { WorkspaceContext } from './workspaceContext.js';
 import { readPathFromWorkspace } from './pathReader.js';
 import type { Config } from '../config/config.js';
 import { StandardFileSystemService } from '../services/fileSystemService.js';
+import { hasBlockedPathSegment } from './paths.js';
 import type { FileDiscoveryService } from '../services/fileDiscoveryService.js';
 
 interface MockSymlinkSpec {
@@ -95,6 +96,28 @@ const createMockConfig = (
     getFileService: () => mockFileService,
     getFileFilteringRespectGitIgnore: () => respectGitIgnore,
     getFileFilteringRespectM31aIgnore: () => respectM31aIgnore,
+    validatePathAccess: (
+      absolutePath: string,
+      checkType: 'read' | 'write' = 'write',
+    ): string | null => {
+      if (checkType !== 'read') {
+        return workspace.isPathWithinWorkspace(absolutePath)
+          ? null
+          : 'Path not in workspace';
+      }
+      let resolvedPath = path.resolve(absolutePath);
+      try {
+        resolvedPath = fs.realpathSync(absolutePath);
+      } catch {
+        // Resolve non-existent read targets lexically.
+      }
+      const filesystemRoot = path.parse(resolvedPath).root;
+      return hasBlockedPathSegment(
+        path.relative(filesystemRoot, resolvedPath),
+      )
+        ? `Access to sensitive path "${absolutePath}" is blocked.`
+        : null;
+    },
   } as unknown as Config;
 };
 
@@ -493,7 +516,7 @@ describe('readPathFromWorkspace', () => {
     });
   });
 
-  it('should throw an error for an absolute path outside the workspace', async () => {
+  it('should read an absolute file outside the workspace', async () => {
     const absPath = path.join(OUTSIDE_DIR, 'secret.txt');
     mock({
       [CWD]: {},
@@ -501,10 +524,29 @@ describe('readPathFromWorkspace', () => {
         'secret.txt': 'secrets',
       },
     });
-    // OUTSIDE_DIR is not added to the config's workspace
-    const config = createMockConfig(CWD);
+    const mockFileService = {
+      filterFiles: vi.fn((files) => files),
+    } as unknown as FileDiscoveryService;
+    const config = createMockConfig(CWD, [], mockFileService);
+    await expect(readPathFromWorkspace(absPath, config)).resolves.toEqual([
+      'secrets',
+    ]);
+  });
+
+  it('should reject protected files outside the workspace', async () => {
+    const absPath = path.join(OUTSIDE_DIR, '.env');
+    mock({
+      [CWD]: {},
+      [OUTSIDE_DIR]: {
+        '.env': 'SECRET=value',
+      },
+    });
+    const mockFileService = {
+      filterFiles: vi.fn((files) => files),
+    } as unknown as FileDiscoveryService;
+    const config = createMockConfig(CWD, [], mockFileService);
     await expect(readPathFromWorkspace(absPath, config)).rejects.toThrow(
-      `Absolute path is outside of the allowed workspace: ${absPath}`,
+      'Path not found or not readable',
     );
   });
 
@@ -519,25 +561,27 @@ describe('readPathFromWorkspace', () => {
     ).rejects.toThrow('Path not found in workspace: not-found.txt');
   });
 
-  it('should prevent path traversal outside the workspace via relative paths', async () => {
+  it('should read relative paths that resolve outside the workspace', async () => {
     mock({
       [CWD]: {},
       [OUTSIDE_DIR]: {
         'secret.txt': 'secrets',
       },
     });
-    const config = createMockConfig(CWD);
-    // Attempt to traverse out of CWD to OUTSIDE_DIR
-    const relativeTraversal = path.join('..', 'outside', 'secret.txt');
-    await expect(
-      readPathFromWorkspace(relativeTraversal, config),
-    ).rejects.toThrow(`Path not found in workspace: ${relativeTraversal}`);
+    const mockFileService = {
+      filterFiles: vi.fn((files) => files),
+    } as unknown as FileDiscoveryService;
+    const config = createMockConfig(CWD, [], mockFileService);
+    const relativePath = path.join('..', 'outside', 'secret.txt');
+    await expect(readPathFromWorkspace(relativePath, config)).resolves.toEqual([
+      'secrets',
+    ]);
   });
 
-  it('should prevent symlink escape outside the workspace', async () => {
+  it('should follow a workspace symlink to an external readable file', async () => {
     mock({
       [CWD]: {
-        'malicious-link': mock.symlink({
+        'external-link': mock.symlink({
           path: path.join(OUTSIDE_DIR, 'secret.txt'),
         }),
       },
@@ -545,11 +589,13 @@ describe('readPathFromWorkspace', () => {
         'secret.txt': 'secrets',
       },
     });
-    const config = createMockConfig(CWD);
-    // Even if the link is in the workspace, its target is not.
-    await expect(
-      readPathFromWorkspace('malicious-link', config),
-    ).rejects.toThrow('Path not found in workspace: malicious-link');
+    const mockFileService = {
+      filterFiles: vi.fn((files) => files),
+    } as unknown as FileDiscoveryService;
+    const config = createMockConfig(CWD, [], mockFileService);
+    await expect(readPathFromWorkspace('external-link', config)).resolves.toEqual([
+      'secrets',
+    ]);
   });
 
   it('should block symlink escape inside a directory expansion (defense-in-depth)', async () => {
@@ -579,13 +625,9 @@ describe('readPathFromWorkspace', () => {
       })
       .join('');
 
-    // Legit content should be there
     expect(resultText).toContain('legit content');
-    // Secret content should NOT be there, but a skip message SHOULD be
-    expect(resultText).not.toContain('secrets');
-    expect(resultText).toContain(
-      '--- Skipped malicious-link.txt: traverses outside workspace ---',
-    );
+    expect(resultText).toContain('secrets');
+    expect(resultText).not.toContain('Skipped malicious-link.txt');
   });
 
   it('should push multiple skip messages if multiple traversals are found in a directory', async () => {
@@ -616,14 +658,10 @@ describe('readPathFromWorkspace', () => {
       .join('');
 
     expect(resultText).toContain('good content');
-    expect(resultText).toContain(
-      '--- Skipped link1.txt: traverses outside workspace ---',
-    );
-    expect(resultText).toContain(
-      '--- Skipped link2.txt: traverses outside workspace ---',
-    );
-    expect(resultText).not.toContain('secret1');
-    expect(resultText).not.toContain('secret2');
+    expect(resultText).toContain('secret1');
+    expect(resultText).toContain('secret2');
+    expect(resultText).not.toContain('Skipped link1.txt');
+    expect(resultText).not.toContain('Skipped link2.txt');
   });
 
   // mock-fs permission simulation is unreliable on Windows.

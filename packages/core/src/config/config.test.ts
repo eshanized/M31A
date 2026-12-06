@@ -2959,6 +2959,34 @@ describe('Config Quota & Preview Model Access', () => {
       );
     });
 
+    it('should allow valid absolute paths outside the workspace for reading only', () => {
+      const config = new Config(baseParams);
+      const externalFile = path.resolve(
+        baseParams.targetDir,
+        '..',
+        'shared-context',
+        'context.md',
+      );
+
+      expect(config.validatePathAccess(externalFile, 'read')).toBeNull();
+      expect(config.validatePathAccess(externalFile, 'write')).toContain(
+        'Path not in workspace',
+      );
+    });
+
+    it('should continue to reject sensitive files outside the workspace', () => {
+      const config = new Config(baseParams);
+      const externalEnvFile = path.resolve(
+        baseParams.targetDir,
+        '..',
+        '.env',
+      );
+
+      expect(config.validatePathAccess(externalEnvFile, 'read')).toContain(
+        'Access to sensitive path',
+      );
+    });
+
     it('should allow normal paths', () => {
       const config = new Config(baseParams);
       const normalPath = path.resolve(baseParams.targetDir, 'src/index.ts');
