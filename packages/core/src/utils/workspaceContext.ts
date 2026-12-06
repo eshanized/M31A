@@ -155,6 +155,11 @@ export class WorkspaceContext {
     return Array.from(this.initialDirectories);
   }
 
+  /** Returns a copy of explicitly granted read-only paths. */
+  getReadOnlyPaths(): readonly string[] {
+    return Array.from(this.readOnlyPaths);
+  }
+
   setDirectories(directories: readonly string[]): void {
     const newDirectories = new Set<string>();
     for (const dir of directories) {
@@ -206,6 +211,12 @@ export class WorkspaceContext {
     }
     try {
       const fullyResolvedPath = this.fullyResolvedPath(pathToCheck);
+      const filesystemRoot = path.parse(fullyResolvedPath).root;
+      if (
+        hasBlockedPathSegment(path.relative(filesystemRoot, fullyResolvedPath))
+      ) {
+        return false;
+      }
 
       for (const allowedPath of this.readOnlyPaths) {
         // Allow exact matches or subpaths (if allowedPath is a directory)
