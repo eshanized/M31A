@@ -3252,6 +3252,31 @@ describe('Settings Loading and Merging', () => {
       );
     });
 
+    it('removes the retired ui.hideTips preference from user settings', () => {
+      const userSettingsContent = {
+        ui: {
+          theme: 'M31A',
+          hideTips: true,
+        },
+      };
+
+      vi.mocked(fs.existsSync).mockReturnValue(true);
+      (fs.readFileSync as Mock).mockImplementation(
+        (p: fs.PathOrFileDescriptor) => {
+          if (normalizePath(p) === normalizePath(USER_SETTINGS_PATH)) {
+            return JSON.stringify(userSettingsContent);
+          }
+          return '{}';
+        },
+      );
+
+      const settings = loadSettings(MOCK_WORKSPACE_DIR);
+
+      expect(settings.user.settings.ui).not.toHaveProperty('hideTips');
+      expect(settings.user.originalSettings.ui).not.toHaveProperty('hideTips');
+      expect(settings.errors).toEqual([]);
+    });
+
     it('should migrate experimental agent settings to agents overrides', () => {
       const userSettingsContent = {
         experimental: {

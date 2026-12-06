@@ -2026,6 +2026,21 @@ export function migrateDeprecatedSettings(
       const newUi = { ...uiSettings };
       const originalUi = asRecord(originalSettings.ui);
       const newOriginalUi = { ...originalUi };
+
+      // The generic startup tips panel was removed. Drop its obsolete setting
+      // from existing user/workspace configuration files.
+      if (newUi['hideTips'] !== undefined) {
+        foundDeprecated.push('ui.hideTips');
+        if (removeDeprecated) {
+          delete newUi['hideTips'];
+          delete newOriginalUi['hideTips'];
+          loadedSettings.setValue(scope, 'ui', newUi, newOriginalUi);
+          if (!settingsFile.readOnly) {
+            anyModified = true;
+          }
+        }
+      }
+
       const accessibilitySettings = asRecord(newUi['accessibility']);
 
       if (accessibilitySettings) {
