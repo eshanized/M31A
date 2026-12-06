@@ -8,6 +8,7 @@ import {
   parseDiffWithLineNumbers,
 } from './DiffRenderer.js';
 import * as CodeColorizer from '../../utils/CodeColorizer.js';
+import { M31aLight } from '../../themes/builtin/light/m31a-light.js';
 import { vi } from 'vitest';
 
 describe('<OverflowProvider><DiffRenderer /></OverflowProvider>', () => {
@@ -492,6 +493,38 @@ diff --git a/test.txt b/test.txt
           expect(out).toContain('newVal');
           expect(out).toContain('│');
         });
+        unmount();
+      });
+
+      it('passes explicit theme prop to colorizeLine for modified files', async () => {
+        const colorizeLineSpy = vi.spyOn(CodeColorizer, 'colorizeLine');
+        const diff = `diff --git a/util.py b/util.py
+--- a/util.py
++++ b/util.py
+@@ -1,1 +1,1 @@
+-print("old")
++print("new")
+`;
+        const { unmount } = await renderWithProviders(
+          <OverflowProvider>
+            <DiffRenderer
+              diffContent={diff}
+              filename="util.py"
+              terminalWidth={80}
+              theme={M31aLight}
+            />
+          </OverflowProvider>,
+        );
+
+        await waitFor(() => {
+          expect(colorizeLineSpy).toHaveBeenCalledWith(
+            expect.any(String),
+            'python',
+            M31aLight,
+            false,
+          );
+        });
+        colorizeLineSpy.mockRestore();
         unmount();
       });
     },

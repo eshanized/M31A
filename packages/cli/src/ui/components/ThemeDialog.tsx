@@ -340,6 +340,7 @@ export function ThemeDialog({
             <Box
               borderStyle="single"
               borderColor={theme.border.default}
+              backgroundColor={previewTheme.colors.Background || undefined}
               paddingTop={includePadding ? 1 : 0}
               paddingBottom={includePadding ? 1 : 0}
               paddingLeft={1}
@@ -357,6 +358,7 @@ def fibonacci(n):
                 availableHeight:
                   isAlternateBuffer === false ? codeBlockHeight : undefined,
                 maxWidth: colorizeCodeWidth,
+                theme: previewTheme,
                 settings,
               })}
               <Box marginTop={1} />

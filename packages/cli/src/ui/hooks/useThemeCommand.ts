@@ -69,6 +69,19 @@ export const useThemeCommand = (
 
   const handleThemeHighlight = useCallback(
     (themeName: string | undefined) => {
+      if (themeName) {
+        const candidate = themeManager.getTheme(themeName);
+        const terminalBg = themeManager.getTerminalBackground();
+        if (
+          candidate &&
+          terminalBg &&
+          !themeManager.isThemeCompatible(candidate, terminalBg)
+        ) {
+          // Keep the surrounding UI legible when hovering an incompatible theme;
+          // ThemeDialog renders its own isolated preview box for that theme.
+          return;
+        }
+      }
       applyTheme(themeName);
     },
     [applyTheme],

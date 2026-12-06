@@ -20,6 +20,7 @@ vi.mock('../../utils/installationInfo.js', async (importOriginal) => {
 
 import { createMockSettings } from '../../test-utils/settings.js';
 import { DEFAULT_THEME, themeManager } from '../themes/theme-manager.js';
+import * as CodeColorizer from '../utils/CodeColorizer.js';
 import { act } from 'react';
 
 describe('ThemeDialog Snapshots', () => {
@@ -199,7 +200,7 @@ describe('Hint Visibility', () => {
       <ThemeDialog {...baseProps} settings={settings} />,
       {
         settings,
-        uiState: { terminalBackgroundColor: '#0f0d1a' },
+        uiState: { terminalBackgroundColor: '#111216' },
       },
     );
 
@@ -218,6 +219,25 @@ describe('Hint Visibility', () => {
     );
 
     expect(lastFrame()).not.toContain('(Matches terminal)');
+    unmount();
+  });
+
+  it('passes previewTheme to colorizeCode when previewing a light theme on a dark terminal', async () => {
+    const colorizeSpy = vi.spyOn(CodeColorizer, 'colorizeCode');
+    const settings = createMockSettings({ ui: { theme: 'M31A Light' } });
+    const { unmount } = await renderWithProviders(
+      <ThemeDialog {...baseProps} settings={settings} />,
+      {
+        settings,
+        uiState: { terminalBackgroundColor: '#111216' },
+      },
+    );
+
+    expect(colorizeSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        theme: expect.objectContaining({ name: 'M31A Light' }),
+      }),
+    );
     unmount();
   });
 });

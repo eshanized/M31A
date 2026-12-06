@@ -313,6 +313,7 @@ const DiffRendererInner: React.FC<DiffRendererProps> = ({
                 filename,
                 tabWidth,
                 terminalWidth: safeTerminalWidth,
+                theme,
                 disableColor,
               })
             : renderDiffLines({
@@ -320,6 +321,7 @@ const DiffRendererInner: React.FC<DiffRendererProps> = ({
                 filename,
                 tabWidth,
                 terminalWidth: safeTerminalWidth,
+                theme,
                 disableColor,
               })}
         </MaxSizedBox>
@@ -410,6 +412,7 @@ export interface RenderDiffLinesOptions {
   filename?: string;
   tabWidth?: number;
   terminalWidth: number;
+  theme?: Theme;
   disableColor?: boolean;
 }
 
@@ -418,8 +421,10 @@ export const renderDiffLines = ({
   filename,
   tabWidth = DEFAULT_TAB_WIDTH,
   terminalWidth,
+  theme,
   disableColor = false,
 }: RenderDiffLinesOptions): React.ReactNode[] => {
+  const activeSemanticTheme = theme?.semanticColors ?? semanticTheme;
   const safeTabWidth = Math.max(0, Math.floor(tabWidth || 0));
   const safeTerminalWidth = Math.max(0, Math.floor(terminalWidth || 0));
 
@@ -437,7 +442,9 @@ export const renderDiffLines = ({
   if (displayableLines.length === 0) {
     return [
       <Box key="no-changes" padding={1}>
-        <Text color={semanticTheme.text.secondary}>No changes detected.</Text>
+        <Text color={activeSemanticTheme.text.secondary}>
+          No changes detected.
+        </Text>
       </Box>,
     ];
   }
@@ -497,7 +504,7 @@ export const renderDiffLines = ({
               borderRight={false}
               borderBottom={false}
               width={safeTerminalWidth > 0 ? safeTerminalWidth : undefined}
-              borderColor={semanticTheme.text.secondary}
+              borderColor={activeSemanticTheme.text.secondary}
             ></Box>
           </Box>,
         );
@@ -537,21 +544,21 @@ export const renderDiffLines = ({
       const backgroundColor = disableColor
         ? undefined
         : line.type === 'add'
-          ? semanticTheme.background.diff.added
+          ? activeSemanticTheme.background.diff.added
           : line.type === 'del'
-            ? semanticTheme.background.diff.removed
+            ? activeSemanticTheme.background.diff.removed
             : undefined;
 
       const gutterColor = disableColor
         ? undefined
-        : semanticTheme.text.secondary;
+        : activeSemanticTheme.text.secondary;
 
       const symbolColor = disableColor
         ? undefined
         : line.type === 'add'
-          ? semanticTheme.status.success
+          ? activeSemanticTheme.status.success
           : line.type === 'del'
-            ? semanticTheme.status.error
+            ? activeSemanticTheme.status.error
             : undefined;
 
       acc.push(
@@ -569,18 +576,13 @@ export const renderDiffLines = ({
             <>
               <Text>{prefixSymbol} </Text>
               <Text wrap="wrap">
-                {colorizeLine(
-                  displayContent,
-                  language,
-                  undefined,
-                  disableColor,
-                )}
+                {colorizeLine(displayContent, language, theme, disableColor)}
               </Text>
             </>
           ) : (
             <Text backgroundColor={backgroundColor} wrap="wrap">
               <Text color={symbolColor}>{prefixSymbol}</Text>{' '}
-              {colorizeLine(displayContent, language, undefined, disableColor)}
+              {colorizeLine(displayContent, language, theme, disableColor)}
             </Text>
           )}
         </Box>,
@@ -601,8 +603,10 @@ export const renderSplitDiffLines = ({
   filename,
   tabWidth = DEFAULT_TAB_WIDTH,
   terminalWidth,
+  theme,
   disableColor = false,
 }: RenderDiffLinesOptions): React.ReactNode[] => {
+  const activeSemanticTheme = theme?.semanticColors ?? semanticTheme;
   const safeTabWidth = Math.max(0, Math.floor(tabWidth || 0));
   const safeTerminalWidth = Math.max(20, Math.floor(terminalWidth || 0));
   const normalizedLines = parsedLines.map((line) => ({
@@ -613,7 +617,9 @@ export const renderSplitDiffLines = ({
   if (rows.length === 0) {
     return [
       <Box key="no-changes-split" padding={1}>
-        <Text color={semanticTheme.text.secondary}>No changes detected.</Text>
+        <Text color={activeSemanticTheme.text.secondary}>
+          No changes detected.
+        </Text>
       </Box>,
     ];
   }
@@ -641,7 +647,7 @@ export const renderSplitDiffLines = ({
             borderRight={false}
             borderBottom={false}
             width={safeTerminalWidth}
-            borderColor={semanticTheme.text.secondary}
+            borderColor={activeSemanticTheme.text.secondary}
           />
         </Box>
       );
@@ -650,12 +656,12 @@ export const renderSplitDiffLines = ({
     const leftBg = disableColor
       ? undefined
       : row.leftType === 'del'
-        ? semanticTheme.background.diff.removed
+        ? activeSemanticTheme.background.diff.removed
         : undefined;
     const rightBg = disableColor
       ? undefined
       : row.rightType === 'add'
-        ? semanticTheme.background.diff.added
+        ? activeSemanticTheme.background.diff.added
         : undefined;
     const leftSymbol = row.leftType === 'del' ? '-' : ' ';
     const rightSymbol = row.rightType === 'add' ? '+' : ' ';
@@ -675,7 +681,9 @@ export const renderSplitDiffLines = ({
             justifyContent="flex-end"
           >
             <Text
-              color={disableColor ? undefined : semanticTheme.text.secondary}
+              color={
+                disableColor ? undefined : activeSemanticTheme.text.secondary
+              }
             >
               {row.oldLine ?? ''}
             </Text>
@@ -685,17 +693,17 @@ export const renderSplitDiffLines = ({
               disableColor
                 ? undefined
                 : row.leftType === 'del'
-                  ? semanticTheme.status.error
+                  ? activeSemanticTheme.status.error
                   : undefined
             }
           >
             {leftSymbol}{' '}
           </Text>
           <Text wrap="truncate">
-            {colorizeLine(leftText, language, undefined, disableColor)}
+            {colorizeLine(leftText, language, theme, disableColor)}
           </Text>
         </Box>
-        <Text color={semanticTheme.text.secondary}> │ </Text>
+        <Text color={activeSemanticTheme.text.secondary}> │ </Text>
         <Box width={colWidth} flexDirection="row" backgroundColor={rightBg}>
           <Box
             width={gutterWidth + 1}
@@ -703,7 +711,9 @@ export const renderSplitDiffLines = ({
             justifyContent="flex-end"
           >
             <Text
-              color={disableColor ? undefined : semanticTheme.text.secondary}
+              color={
+                disableColor ? undefined : activeSemanticTheme.text.secondary
+              }
             >
               {row.newLine ?? ''}
             </Text>
@@ -713,14 +723,14 @@ export const renderSplitDiffLines = ({
               disableColor
                 ? undefined
                 : row.rightType === 'add'
-                  ? semanticTheme.status.success
+                  ? activeSemanticTheme.status.success
                   : undefined
             }
           >
             {rightSymbol}{' '}
           </Text>
           <Text wrap="truncate">
-            {colorizeLine(rightText, language, undefined, disableColor)}
+            {colorizeLine(rightText, language, theme, disableColor)}
           </Text>
         </Box>
       </Box>
