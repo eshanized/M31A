@@ -2,90 +2,92 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { glob } from 'glob';
 import type { PartUnion } from '@m31a/genai';
+import { FileDiscoveryService } from '../services/fileDiscoveryService.js';
 import { processSingleFileContent } from './fileUtils.js';
 import type { Config } from '../config/config.js';
 
 /**
- * Reads the content of a file or recursively expands a directory from
- * within the workspace, returning content suitable for LLM input.
+ * Reads a file or recursively expands a directory, including paths outside
+ * the active workspace. Config.validatePathAccess is the single read-policy
+ * boundary; it preserves protected-path and scoped-memory exceptions.
  *
- * @param pathStr The path to read (can be absolute or relative).
- * @param config The application configuration, providing workspace context and services.
- * @returns A promise that resolves to an array of PartUnion (string | Part).
- * @throws An error if the path is not found or is outside the workspace.
+ * @param pathStr The path to read (absolute or relative to a workspace root).
+ * @param config The application configuration and filesystem services.
+ * @returns Content suitable for LLM input.
+ * @throws If the path is invalid, protected, or cannot be found.
  */
 export async function readPathFromWorkspace(
   pathStr: string,
   config: Config,
 ): Promise<PartUnion[]> {
   const workspace = config.getWorkspaceContext();
-  const fileService = config.getFileService();
   let absolutePath: string | null = null;
 
-  if (path.isAbsolute(pathStr)) {
-    if (!workspace.isPathWithinWorkspace(pathStr)) {
-      throw new Error(
-        `Absolute path is outside of the allowed workspace: ${pathStr}`,
-      );
+  const candidatePaths = path.isAbsolute(pathStr)
+    ? [pathStr]
+    : [
+        ...workspace.getDirectories().map((dir) => path.resolve(dir, pathStr)),
+        path.resolve(config.getTargetDir(), pathStr),
+      ];
+
+  for (const candidate of new Set(candidatePaths)) {
+    if (config.validatePathAccess(candidate, 'read')) {
+      continue;
     }
-    absolutePath = pathStr;
-  } else {
-    // Prioritized search for relative paths.
-    const searchDirs = workspace.getDirectories();
-    for (const dir of searchDirs) {
-      const potentialPath = path.resolve(dir, pathStr);
-
-      // Security check: ensure the resolved path is actually within the workspace.
-      if (!workspace.isPathWithinWorkspace(potentialPath)) {
-        continue;
-      }
-
-      try {
-        await fs.access(potentialPath);
-        absolutePath = potentialPath;
-        break; // Found the first match.
-      } catch {
-        // Not found, continue to the next directory.
-      }
+    try {
+      await fs.access(candidate);
+      // Resolve symlinks before deciding which discovery root and ignore rules
+      // apply. A workspace symlink may intentionally point to an external file.
+      absolutePath = await fs.realpath(candidate);
+      break;
+    } catch {
+      // Try the next workspace root or the path relative to the active root.
     }
   }
 
   if (!absolutePath) {
-    throw new Error(`Path not found in workspace: ${pathStr}`);
+    throw new Error(`Path not found or not readable: ${pathStr}`);
   }
 
   const stats = await fs.stat(absolutePath);
-  if (stats.isDirectory()) {
-    const allParts: PartUnion[] = [];
-    allParts.push({
-      text: `--- Start of content for directory: ${pathStr} ---\n`,
-    });
+  const isWorkspacePath = workspace.isPathWithinWorkspace(absolutePath);
+  const filteringRoot = isWorkspacePath
+    ? config.getTargetDir()
+    : stats.isDirectory()
+      ? absolutePath
+      : path.dirname(absolutePath);
+  const fileService = isWorkspacePath
+    ? config.getFileService()
+    : new FileDiscoveryService(filteringRoot);
 
-    // Use glob to recursively find all files within the directory.
+  if (stats.isDirectory()) {
+    const allParts: PartUnion[] = [
+      { text: `--- Start of content for directory: ${pathStr} ---\n` },
+    ];
+
     const files = await glob('**/*', {
       cwd: absolutePath,
-      nodir: true, // We only want files
-      dot: true, // Include dotfiles
+      nodir: true,
+      dot: true,
       absolute: true,
     });
-
-    const relativeFiles = files.map((p) =>
-      path.relative(config.getTargetDir(), p),
+    const relativeFiles = files.map((filePath) =>
+      path.relative(filteringRoot, filePath),
     );
     const filteredFiles = fileService.filterFiles(relativeFiles, {
       respectGitIgnore: config.getFileFilteringRespectGitIgnore(),
       respectM31aIgnore: config.getFileFilteringRespectM31aIgnore(),
     });
-    const finalFiles = filteredFiles.map((p) =>
-      path.resolve(config.getTargetDir(), p),
+    const finalFiles = filteredFiles.map((relativePath) =>
+      path.resolve(filteringRoot, relativePath),
     );
 
     for (const filePath of finalFiles) {
-      // Defense in depth: validate each file found within the directory.
-      if (!workspace.isPathWithinWorkspace(filePath)) {
+      const validationError = config.validatePathAccess(filePath, 'read');
+      if (validationError) {
         const relativePathForDisplay = path.relative(absolutePath, filePath);
         allParts.push({
-          text: `--- Skipped ${relativePathForDisplay}: traverses outside workspace ---\n\n`,
+          text: `--- Skipped ${relativePathForDisplay}: ${validationError} ---\n\n`,
         });
         continue;
       }
@@ -98,30 +100,26 @@ export async function readPathFromWorkspace(
         config.getFileSystemService(),
       );
       allParts.push(result.llmContent);
-      allParts.push({ text: '\n' }); // Add a newline for separation
+      allParts.push({ text: '\n' });
     }
 
     allParts.push({ text: `--- End of content for directory: ${pathStr} ---` });
     return allParts;
-  } else {
-    // It's a single file, check if it's ignored.
-    const relativePath = path.relative(config.getTargetDir(), absolutePath);
-    const filtered = fileService.filterFiles([relativePath], {
-      respectGitIgnore: config.getFileFilteringRespectGitIgnore(),
-      respectM31aIgnore: config.getFileFilteringRespectM31aIgnore(),
-    });
-
-    if (filtered.length === 0) {
-      // File is ignored, return empty array to silently skip.
-      return [];
-    }
-
-    // It's a single file, process it directly.
-    const result = await processSingleFileContent(
-      absolutePath,
-      config.getTargetDir(),
-      config.getFileSystemService(),
-    );
-    return [result.llmContent];
   }
+
+  const relativePath = path.relative(filteringRoot, absolutePath);
+  const filtered = fileService.filterFiles([relativePath], {
+    respectGitIgnore: config.getFileFilteringRespectGitIgnore(),
+    respectM31aIgnore: config.getFileFilteringRespectM31aIgnore(),
+  });
+  if (filtered.length === 0) {
+    return [];
+  }
+
+  const result = await processSingleFileContent(
+    absolutePath,
+    config.getTargetDir(),
+    config.getFileSystemService(),
+  );
+  return [result.llmContent];
 }

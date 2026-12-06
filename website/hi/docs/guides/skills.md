@@ -58,7 +58,7 @@ TUI में, `/skills list|link|disable|enable|reload` उपयोग कर�
 
 ## बिल्ट-इन स्किल्स
 
-कोर पैकेज `packages/core/src/skills/builtin/` के तहत बिल्ट-इन स्किल्स शिप करता है, जिसमें `skill-creator` और `antigravity-support` शामिल हैं। उदाहरण स्किल्स `bundle/examples/skills/` के तहत भी बंडल्ड हैं।
+कोर पैकेज `packages/core/src/skills/builtin/` के तहत बिल्ट-इन स्किल्स शिप करता है, जिसमें `skill-creator` शामिल है। उदाहरण स्किल्स `bundle/examples/skills/` के तहत भी बंडल्ड हैं।
 
 ## सर्वोत्तम प्रथाएं
 

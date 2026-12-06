@@ -189,7 +189,11 @@ import { ragLogger } from '../utils/ragLogger.js';
 import { SkillManager, type SkillDefinition } from '../skills/skillManager.js';
 import { startupProfiler } from '../telemetry/startupProfiler.js';
 import type { AgentDefinition } from '../agents/types.js';
-import { isSubpath, resolveToRealPath } from '../utils/paths.js';
+import {
+  hasBlockedPathSegment,
+  isSubpath,
+  resolveToRealPath,
+} from '../utils/paths.js';
 import { validatePath } from '../utils/path-validator.js';
 import { InjectionService } from './injectionService.js';
 import { ExecutionLifecycleService } from '../services/executionLifecycleService.js';
@@ -1090,6 +1094,7 @@ export class Config implements McpContext, AgentLoopContext {
       this.fileSystemService = new SandboxedFileSystemService(
         this.sandboxManager,
         params.targetDir,
+        (absolutePath) => this.validatePathAccess(absolutePath, 'read'),
       );
     } else {
       this.fileSystemService = new StandardFileSystemService();
@@ -3404,37 +3409,77 @@ export class Config implements McpContext, AgentLoopContext {
       return `Auto-memory extraction write denied: Attempted path "${absolutePath}" is outside the extraction write allowlist. Extraction may only write extracted skills under ${this.storage.getProjectSkillsMemoryDir()} and canonical inbox patches under ${path.join(this.storage.getProjectMemoryTempDir(), '.inbox', '{private,global}', 'extraction.patch')}.`;
     }
 
-    // For read operations, check read-only paths first
     if (checkType === 'read') {
-      if (this.getWorkspaceContext().isPathReadable(absolutePath)) {
-        return null;
+      const resolvedPath = resolveToRealPath(path.resolve(absolutePath));
+      const filesystemRoot = path.parse(resolvedPath).root;
+      const relativeToRoot = path.relative(filesystemRoot, resolvedPath);
+
+      // Keep the existing sensitive-path protections even though ordinary
+      // reads are no longer limited to the active workspace.
+      if (hasBlockedPathSegment(relativeToRoot)) {
+        return `Access to sensitive path "${absolutePath}" is blocked.`;
       }
 
-      // The memory inbox is carved out of the standard temp-dir allowlist by
-      // `isPathAllowed`. The extraction agent is granted a scoped read
-      // exception so it can enumerate prior patches (including non-canonical
-      // filenames) before consolidating them into the canonical
-      // extraction.patch. Writes remain restricted to canonical paths.
-      if (hasScopedMemoryInboxAccess()) {
-        const inboxRoot = path.join(
-          this.storage.getProjectMemoryTempDir(),
-          '.inbox',
-        );
+      // The memory inbox is carved out of the standard temp-dir allowlist.
+      // Only the extraction agent receives a scoped exception to inspect it.
+      const inboxRoot = path.join(
+        this.storage.getProjectMemoryTempDir(),
+        '.inbox',
+      );
+      const resolvedInboxRoot = resolveToRealPath(inboxRoot);
+      if (
+        resolvedPath === resolvedInboxRoot ||
+        isSubpath(resolvedInboxRoot, resolvedPath)
+      ) {
         if (
+          hasScopedMemoryInboxAccess() &&
           this.isScopedMemoryInboxPatchPathAllowed(
             absolutePath,
-            resolveToRealPath(absolutePath),
+            resolvedPath,
             inboxRoot,
             'read',
           )
         ) {
           return null;
         }
+        return 'Path not in workspace: Access to the auto-memory inbox is restricted.';
       }
+
+      // Preserve the narrow global-memory exception: the agent may read the
+      // personal M31A.md file, but not the rest of ~/.m31a (settings, tokens,
+      // credentials, and other private application state).
+      const globalM31aDir = resolveToRealPath(Storage.getGlobalM31aDir());
+      const globalMemoryFilePath = resolveToRealPath(
+        path.join(Storage.getGlobalM31aDir(), getCurrentM31aMdFilename()),
+      );
+      // An explicitly added workspace root takes precedence over the
+      // default private-global-config restriction. Sensitive path segments
+      // were rejected above, and isPathWithinWorkspace also applies its
+      // canonical-path boundary checks.
+      const workspaceContext = this.getWorkspaceContext();
+      if (workspaceContext.isPathWithinWorkspace(resolvedPath)) {
+        return null;
+      }
+
+      if (
+        isSubpath(globalM31aDir, resolvedPath) &&
+        resolvedPath !== globalMemoryFilePath
+      ) {
+        return 'Access to private global M31A configuration is restricted.';
+      }
+
+      if (
+        workspaceContext.isPathReadable(resolvedPath) ||
+        this.isPathAllowed(resolvedPath)
+      ) {
+        return null;
+      }
+
+      // Reading host files outside the workspace is allowed. Write access
+      // remains governed by isPathAllowed below and is never implied by this.
+      return null;
     }
 
-    // Then check standard allowed paths (Workspace + Temp)
-    // This covers 'write' checks and acts as a fallback/temp-dir check for 'read'
     if (this.isPathAllowed(absolutePath)) {
       return null;
     }
