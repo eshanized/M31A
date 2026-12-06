@@ -16,6 +16,7 @@ describe('Phase D specialist and utility prompt architecture', () => {
   it('composes the Codebase Investigator without scratchpad or private-reasoning requirements', () => {
     const prompt = buildCodebaseInvestigatorPrompt('`ls -R`');
 
+    expect(prompt).toContain('# Universal Operating Standard');
     expect(prompt).toContain('# Specialist Contract: Codebase Investigator');
     expect(prompt).toContain('Allowed mutations: none');
     expect(prompt).not.toContain('<scratchpad>');
@@ -25,6 +26,7 @@ describe('Phase D specialist and utility prompt architecture', () => {
   it('composes CLI Help with runtime evidence and structured output', () => {
     const prompt = buildCliHelpPrompt();
 
+    expect(prompt).toContain('# Universal Operating Standard');
     expect(prompt).toContain('# Specialist Contract: CLI Help');
     expect(prompt).toContain('${cliVersion}');
     expect(prompt).toContain('${activeModel}');
@@ -46,6 +48,7 @@ describe('Phase D specialist and utility prompt architecture', () => {
   it('preserves Skill Extraction inbox and no-op safeguards', () => {
     const prompt = buildSkillExtractionPrompt('/tmp/skills', '/tmp/memory');
 
+    expect(prompt).toContain('# Universal Operating Standard');
     expect(prompt).toContain('extraction.patch');
     expect(prompt).toContain('~/.m31a/M31A.md');
     expect(prompt).toContain('Default to no-op');
