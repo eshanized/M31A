@@ -35,7 +35,7 @@ describe('universal operating standard', () => {
       };
       expect(app).toContain('aria-live="polite"');
       expect(app).toContain('itemCount');
-      expect(app).toMatch(/\\{\\s*itemCount\\s*\\}/);
+      expect(app).toMatch(/\{\s*itemCount\s*\}/);
       expect(app).toContain('Add item');
       expect(manifest.dependencies.svelte).toBe('^4.2.0');
       expect(manifest.dependencies).not.toHaveProperty('react');
