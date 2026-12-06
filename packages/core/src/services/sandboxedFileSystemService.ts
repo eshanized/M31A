@@ -12,10 +12,25 @@ export class SandboxedFileSystemService implements FileSystemService {
   constructor(
     private sandboxManager: SandboxManager,
     private cwd: string,
+    private validateReadPath?: (absolutePath: string) => string | null,
   ) {}
 
-  private sanitizeAndValidatePath(filePath: string): string {
+  private sanitizeAndValidatePath(
+    filePath: string,
+    access: 'read' | 'write',
+  ): string {
     const resolvedPath = resolveToRealPath(filePath);
+
+    // A read has already passed Config's central read policy. The exact file
+    // is then granted to the sandbox for this __read invocation only.
+    if (access === 'read' && this.validateReadPath) {
+      const validationError = this.validateReadPath(resolvedPath);
+      if (validationError) {
+        throw new Error(validationError);
+      }
+      return resolvedPath;
+    }
+
     const workspace = resolveToRealPath(this.sandboxManager.getWorkspace());
 
     if (isSubpath(workspace, resolvedPath) || workspace === resolvedPath) {
@@ -42,7 +57,7 @@ export class SandboxedFileSystemService implements FileSystemService {
   }
 
   async readTextFile(filePath: string): Promise<string> {
-    const safePath = this.sanitizeAndValidatePath(filePath);
+    const safePath = this.sanitizeAndValidatePath(filePath, 'read');
     const prepared = await this.sandboxManager.prepareCommand({
       command: '__read',
       args: [safePath],
@@ -106,7 +121,7 @@ export class SandboxedFileSystemService implements FileSystemService {
   }
 
   async writeTextFile(filePath: string, content: string): Promise<void> {
-    const safePath = this.sanitizeAndValidatePath(filePath);
+    const safePath = this.sanitizeAndValidatePath(filePath, 'write');
     const prepared = await this.sandboxManager.prepareCommand({
       command: '__write',
       args: [safePath],

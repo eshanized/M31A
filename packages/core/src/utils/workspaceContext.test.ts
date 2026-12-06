@@ -96,6 +96,26 @@ describe('WorkspaceContext with real filesystem', () => {
     );
   });
 
+  describe('read-only path grants', () => {
+    it('should preserve grants while rejecting protected descendants', () => {
+      const readOnlyDir = path.join(tempDir, 'external-read-only');
+      fs.mkdirSync(readOnlyDir, { recursive: true });
+      const normalFile = path.join(readOnlyDir, 'context.md');
+      const envFile = path.join(readOnlyDir, '.env');
+      fs.writeFileSync(normalFile, 'context');
+      fs.writeFileSync(envFile, 'SECRET=value');
+
+      const workspaceContext = new WorkspaceContext(cwd);
+      workspaceContext.addReadOnlyPath(readOnlyDir);
+
+      expect(workspaceContext.getReadOnlyPaths()).toContain(
+        resolveToRealPath(readOnlyDir),
+      );
+      expect(workspaceContext.isPathReadable(normalFile)).toBe(true);
+      expect(workspaceContext.isPathReadable(envFile)).toBe(false);
+    });
+  });
+
   describe('path validation', () => {
     it('should accept paths within workspace directories', () => {
       const workspaceContext = new WorkspaceContext(cwd, [otherDir]);
