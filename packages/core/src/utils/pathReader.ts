@@ -36,7 +36,9 @@ export async function readPathFromWorkspace(
     }
     try {
       await fs.access(candidate);
-      absolutePath = candidate;
+      // Resolve symlinks before deciding which discovery root and ignore rules
+      // apply. A workspace symlink may intentionally point to an external file.
+      absolutePath = await fs.realpath(candidate);
       break;
     } catch {
       // Try the next workspace root or the path relative to the active root.
