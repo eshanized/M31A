@@ -60,7 +60,7 @@ export async function readPathFromWorkspace(
 
   if (stats.isDirectory()) {
     const allParts: PartUnion[] = [
-      { text: `--- Start of content for directory: ${pathStr} ---\\n` },
+      { text: `--- Start of content for directory: ${pathStr} ---\n` },
     ];
 
     const files = await glob('**/*', {
@@ -85,20 +85,20 @@ export async function readPathFromWorkspace(
       if (validationError) {
         const relativePathForDisplay = path.relative(absolutePath, filePath);
         allParts.push({
-          text: `--- Skipped ${relativePathForDisplay}: ${validationError} ---\\n\\n`,
+          text: `--- Skipped ${relativePathForDisplay}: ${validationError} ---\n\n`,
         });
         continue;
       }
 
       const relativePathForDisplay = path.relative(absolutePath, filePath);
-      allParts.push({ text: `--- ${relativePathForDisplay} ---\\n` });
+      allParts.push({ text: `--- ${relativePathForDisplay} ---\n` });
       const result = await processSingleFileContent(
         filePath,
         config.getTargetDir(),
         config.getFileSystemService(),
       );
       allParts.push(result.llmContent);
-      allParts.push({ text: '\\n' });
+      allParts.push({ text: '\n' });
     }
 
     allParts.push({ text: `--- End of content for directory: ${pathStr} ---` });
