@@ -2202,6 +2202,37 @@ describe('loadCliConfig web rendering settings', () => {
       },
     });
   });
+
+  it('passes configured lsp settings through loadCliConfig', async () => {
+    process.argv = ['node', 'script.js'];
+    const argv = await parseArguments(createTestMergedSettings());
+    const settings = createTestMergedSettings({
+      lsp: {
+        enabled: true,
+        requestTimeoutMs: 20_000,
+        startupTimeoutMs: 40_000,
+        maxConcurrentServers: 2,
+        servers: {
+          customTs: {
+            command: '/usr/local/bin/custom-ts-ls',
+            args: ['--stdio'],
+            extensions: ['.ts'],
+            rootMarkers: ['tsconfig.json'],
+            enabled: true,
+          },
+        },
+      },
+    });
+    const config = await loadCliConfig(settings, 'test-session', argv);
+    const lspConfig = config.getLspConfig();
+    expect(lspConfig.enabled).toBe(true);
+    expect(lspConfig.requestTimeoutMs).toBe(20_000);
+    expect(lspConfig.startupTimeoutMs).toBe(40_000);
+    expect(lspConfig.maxConcurrentServers).toBe(2);
+    expect(lspConfig.servers['customTs'].command).toBe(
+      '/usr/local/bin/custom-ts-ls',
+    );
+  });
 });
 
 describe('loadCliConfig context management', () => {

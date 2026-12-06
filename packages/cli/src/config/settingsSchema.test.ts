@@ -517,6 +517,20 @@ describe('SettingsSchema', () => {
         10 * 1024 * 1024,
       );
     });
+
+    it('should have lsp settings in schema', () => {
+      const lsp = getSettingsSchema().lsp;
+      expect(lsp).toBeDefined();
+      expect(lsp.type).toBe('object');
+      expect(lsp.properties.enabled.default).toBe(true);
+      expect(lsp.properties.requestTimeoutMs.default).toBe(15_000);
+      expect(lsp.properties.startupTimeoutMs.default).toBe(30_000);
+      expect(lsp.properties.maxConcurrentServers.default).toBe(4);
+      expect(lsp.properties.usePresets.default).toBe(true);
+      expect(lsp.properties.servers.additionalProperties?.ref).toBe(
+        'LspServerConfig',
+      );
+    });
   });
 
   it('has JSON schema definitions for every referenced ref', () => {

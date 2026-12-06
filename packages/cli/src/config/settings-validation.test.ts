@@ -646,5 +646,40 @@ describe('settings-validation', () => {
         }).success,
       ).toBe(false);
     });
+
+    it('should validate lsp settings and numeric bounds', () => {
+      expect(
+        validateSettings({
+          lsp: {
+            enabled: true,
+            requestTimeoutMs: 15000,
+            startupTimeoutMs: 30000,
+            maxConcurrentServers: 4,
+            servers: {
+              typescript: {
+                command: 'typescript-language-server',
+                args: ['--stdio'],
+                extensions: ['.ts', '.tsx'],
+                rootMarkers: ['package.json', 'tsconfig.json'],
+                enabled: true,
+              },
+              rust: {
+                enabled: false,
+              },
+            },
+          },
+        }).success,
+      ).toBe(true);
+
+      expect(validateSettings({ lsp: { requestTimeoutMs: 100 } }).success).toBe(
+        false,
+      );
+      expect(
+        validateSettings({ lsp: { startupTimeoutMs: 999_999 } }).success,
+      ).toBe(false);
+      expect(
+        validateSettings({ lsp: { maxConcurrentServers: 0 } }).success,
+      ).toBe(false);
+    });
   });
 });
