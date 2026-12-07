@@ -47,6 +47,8 @@ export default tseslint.config(
       'eslint.config.js',
       '**/coverage/**',
       'packages/**/dist/**',
+      'integrations/telegram-serverless/node_modules/**',
+      'integrations/remote-cloud/node_modules/**',
         'bundle/**',
       'package/bundle/**',
       '.integration-tests/**',
@@ -343,6 +345,51 @@ export default tseslint.config(
         ...globals.node,
         fetch: 'readonly',
       },
+    },
+  },
+  // Telegram Serverless runs in isolated V8 and imports platform sdk/sdk/db modules
+  {
+    files: ['integrations/telegram-serverless/**/*.{js,mjs}'],
+    languageOptions: {
+      globals: {
+        ...globals.es2022,
+        fetch: 'readonly',
+        AbortController: 'readonly',
+        URL: 'readonly',
+        setTimeout: 'readonly',
+        clearTimeout: 'readonly',
+      },
+    },
+    rules: {
+      'import/enforce-node-protocol-usage': 'off',
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        {
+          argsIgnorePattern: '^_',
+          varsIgnorePattern: '^_',
+          caughtErrors: 'all',
+        },
+      ],
+    },
+  },
+  // M31A Remote Cloud hosted bot & WebSocket tunnel relay
+  {
+    files: ['integrations/remote-cloud/**/*.{js,mjs}'],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+        ...globals.es2022,
+      },
+    },
+    rules: {
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        {
+          argsIgnorePattern: '^_',
+          varsIgnorePattern: '^_',
+          caughtErrors: 'all',
+        },
+      ],
     },
   },
   // Prettier config must be last

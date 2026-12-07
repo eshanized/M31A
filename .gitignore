@@ -78,3 +78,11 @@ conductor/
 .vscode-test/
 .agents
 skills-lock.json
+
+# Telegram Serverless & Remote Cloud local runtime/dependencies/secrets
+integrations/telegram-serverless/tgcloud/lib/config.js
+integrations/telegram-serverless/node_modules/
+integrations/remote-cloud/.env
+integrations/remote-cloud/data/
+integrations/remote-cloud/node_modules/
+integrations/remote-cloud/coverage/
