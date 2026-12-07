@@ -26,6 +26,11 @@ export TOKENROUTER_API_KEY="tr-..."
 m31a
 ```
 
+M31A currently uses TokenRouter's OpenAI-compatible **Chat Completions**
+interface. Models that require the Responses API, Anthropic Messages, or
+separate image/video-generation endpoints are not supported through this
+provider integration.
+
 You can also configure API keys interactively inside the app with the `/auth`
 slash command or directly inside the `/model` browser (`Configure <Provider>
 API key...`). Keys entered interactively are stored in the per-user credential

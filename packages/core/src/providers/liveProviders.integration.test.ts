@@ -148,7 +148,10 @@ describe('Live Provider Integration Tests (opt-in)', () => {
       expect(discovery.models.length).toBeGreaterThan(0);
 
       const targetModel =
-        process.env['TOKENROUTER_MODEL']?.trim() || discovery.models[0].id;
+        process.env['TOKENROUTER_MODEL']?.trim() || 'z-ai/glm-5.2';
+      expect(discovery.models.some((model) => model.id === targetModel)).toBe(
+        true,
+      );
       const generator = createOpenAICompatibleContentGenerator({
         id: TOKENROUTER_PROVIDER_ID,
         baseUrl,
