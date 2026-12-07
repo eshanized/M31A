@@ -190,23 +190,34 @@ describe('<HistoryItemDisplay />', () => {
           turns: 2,
           sessions: 1,
           modelBreakdown: { 'm31a-2.5-pro': 450 },
+          toolCalls: 4,
+          successfulToolCalls: 3,
+          failedToolCalls: 1,
+          cancelledToolCalls: 0,
+          fileEdits: 2,
+          shellCommands: 1,
         },
       },
       totalWindowTokens: 450,
       totalWindowSessions: 1,
       totalWindowTurns: 2,
-      currentStreak: 1,
-      longestStreak: 1,
+      totalWindowToolCalls: 4,
+      totalWindowSuccessfulToolCalls: 3,
+      totalWindowFailedToolCalls: 1,
+      totalWindowCancelledToolCalls: 0,
+      totalWindowFileEdits: 2,
+      totalWindowShellCommands: 1,
       today: '2026-11-03',
       selectedDate: '2026-11-03',
     };
     const { lastFrame, unmount } = await renderWithProviders(
       <HistoryItemDisplay {...baseItem} item={item} />,
     );
-    expect(lastFrame()).toContain('Token Usage Heatmap');
+    expect(lastFrame()).toContain('Engineering Activity Heatmap');
     expect(lastFrame()).toContain('Summary (last 28 weeks / 196 days)');
-    expect(lastFrame()).toContain('Total Tokens: 450 · 1 session · 2 turns');
-    expect(lastFrame()).toContain('Breakdown for 2026-11-03');
+    expect(lastFrame()).toContain('Actions: 4 actions');
+    expect(lastFrame()).toContain('Completed: 3 · Failed: 1 · Cancelled: 0');
+    expect(lastFrame()).toContain('Activity for 2026-11-03');
     unmount();
   });
 

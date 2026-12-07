@@ -171,8 +171,15 @@ export const HistoryItemDisplay: React.FC<HistoryItemDisplayProps> = ({
             totalWindowTokens: itemForDisplay.totalWindowTokens,
             totalWindowSessions: itemForDisplay.totalWindowSessions,
             totalWindowTurns: itemForDisplay.totalWindowTurns,
-            currentStreak: itemForDisplay.currentStreak,
-            longestStreak: itemForDisplay.longestStreak,
+            totalWindowToolCalls: itemForDisplay.totalWindowToolCalls,
+            totalWindowSuccessfulToolCalls:
+              itemForDisplay.totalWindowSuccessfulToolCalls,
+            totalWindowFailedToolCalls:
+              itemForDisplay.totalWindowFailedToolCalls,
+            totalWindowCancelledToolCalls:
+              itemForDisplay.totalWindowCancelledToolCalls,
+            totalWindowFileEdits: itemForDisplay.totalWindowFileEdits,
+            totalWindowShellCommands: itemForDisplay.totalWindowShellCommands,
           }}
           today={itemForDisplay.today}
           selectedDate={itemForDisplay.selectedDate}

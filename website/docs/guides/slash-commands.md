@@ -49,7 +49,7 @@ settings or feature flags.
 | `/sidebar` | Toggle or configure the status sidebar (alias: `/statusline`). |
 | `/skills` | List, link, enable, disable, or reload agent skills. |
 | `/setup-github` | Configure GitHub integration. |
-| `/stats` | Show usage statistics (alias: `/usage`). |
+| `/stats` | Show session, model, and tool statistics, plus the 196-day engineering activity heatmap (alias: `/usage`). |
 | `/stash` | List, save, pop, or clear stashed changes. |
 | `/terminal-setup` | Configure terminal integrations. |
 | `/theme` | Change the UI theme. |

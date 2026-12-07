@@ -47,8 +47,12 @@ export interface HeatmapDatasetInput {
   totalWindowTokens: number;
   totalWindowSessions?: number;
   totalWindowTurns?: number;
-  currentStreak: number;
-  longestStreak: number;
+  totalWindowToolCalls?: number;
+  totalWindowSuccessfulToolCalls?: number;
+  totalWindowFailedToolCalls?: number;
+  totalWindowCancelledToolCalls?: number;
+  totalWindowFileEdits?: number;
+  totalWindowShellCommands?: number;
 }
 
 export interface HeatmapComponentProps {
@@ -60,7 +64,7 @@ export interface HeatmapComponentProps {
 
 interface GridCell {
   dateKey: string;
-  tokens: number;
+  actions: number;
   isFuture: boolean;
 }
 
@@ -116,9 +120,18 @@ function interpolateQuartile(sortedAsc: readonly number[], p: number): number {
   );
 }
 
+function resolveWindowCount(
+  value: number | undefined,
+  fallback: number,
+): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.max(0, value)
+    : fallback;
+}
+
 export function createIntensityClassifier(
   nonZeroValues: readonly number[],
-): (tokens: number) => HeatmapIntensityLevel {
+): (actions: number) => HeatmapIntensityLevel {
   if (nonZeroValues.length === 0) {
     return () => 0;
   }
@@ -128,24 +141,24 @@ export function createIntensityClassifier(
   const maxVal = sorted[sorted.length - 1];
 
   if (minVal === maxVal) {
-    return (tokens: number) => (tokens > 0 ? 4 : 0);
+    return (actions: number) => (actions > 0 ? 4 : 0);
   }
 
   const q1 = interpolateQuartile(sorted, 0.25);
   const q2 = interpolateQuartile(sorted, 0.5);
   const q3 = interpolateQuartile(sorted, 0.75);
 
-  return (tokens: number): HeatmapIntensityLevel => {
-    if (tokens <= 0) {
+  return (actions: number): HeatmapIntensityLevel => {
+    if (actions <= 0) {
       return 0;
     }
-    if (tokens > q3) {
+    if (actions > q3) {
       return 4;
     }
-    if (tokens > q2) {
+    if (actions > q2) {
       return 3;
     }
-    if (tokens > q1) {
+    if (actions > q1) {
       return 2;
     }
     return 1;
@@ -249,8 +262,12 @@ const HeatmapComponentInner: React.FC<HeatmapComponentProps> = ({
     windowTokens,
     windowSessions,
     windowTurns,
-    currentStreak,
-    longestStreak,
+    windowActions,
+    windowCompletedActions,
+    windowFailedActions,
+    windowCancelledActions,
+    windowFileEdits,
+    windowShellCommands,
     selectedDaySummary,
     selectedTotalTokens,
     sortedModels,
@@ -271,6 +288,12 @@ const HeatmapComponentInner: React.FC<HeatmapComponentProps> = ({
     const nonZeroValues: number[] = [];
     let fallbackWindowSessions = 0;
     let fallbackWindowTurns = 0;
+    let fallbackWindowActions = 0;
+    let fallbackWindowCompleted = 0;
+    let fallbackWindowFailed = 0;
+    let fallbackWindowCancelled = 0;
+    let fallbackWindowFileEdits = 0;
+    let fallbackWindowShellCommands = 0;
 
     for (let w = 0; w < visibleWeeks; w++) {
       const weekCells: GridCell[] = [];
@@ -280,32 +303,62 @@ const HeatmapComponentInner: React.FC<HeatmapComponentProps> = ({
         const daySummary = isFuture
           ? undefined
           : getUsageForDate(dataset.dailyUsage, dateKey);
-        const tokens = toSafeCount(daySummary?.totalTokens);
+        const actions = toSafeCount(daySummary?.toolCalls);
         if (!isFuture) {
           fallbackWindowSessions += toSafeCount(daySummary?.sessions);
           fallbackWindowTurns += toSafeCount(daySummary?.turns);
-          if (tokens > 0) {
-            nonZeroValues.push(tokens);
+          fallbackWindowActions += actions;
+          fallbackWindowCompleted += toSafeCount(
+            daySummary?.successfulToolCalls,
+          );
+          fallbackWindowFailed += toSafeCount(daySummary?.failedToolCalls);
+          fallbackWindowCancelled += toSafeCount(
+            daySummary?.cancelledToolCalls,
+          );
+          fallbackWindowFileEdits += toSafeCount(daySummary?.fileEdits);
+          fallbackWindowShellCommands += toSafeCount(daySummary?.shellCommands);
+          if (actions > 0) {
+            nonZeroValues.push(actions);
           }
         }
-        weekCells.push({ dateKey, tokens, isFuture });
+        weekCells.push({ dateKey, actions, isFuture });
       }
       gridWeeks.push(weekCells);
     }
 
     const totalTokens = toSafeCount(dataset.totalWindowTokens);
-    const totalSessions =
-      typeof dataset.totalWindowSessions === 'number' &&
-      Number.isFinite(dataset.totalWindowSessions)
-        ? Math.max(0, dataset.totalWindowSessions)
-        : fallbackWindowSessions;
-    const totalTurns =
-      typeof dataset.totalWindowTurns === 'number' &&
-      Number.isFinite(dataset.totalWindowTurns)
-        ? Math.max(0, dataset.totalWindowTurns)
-        : fallbackWindowTurns;
-    const curStreak = toSafeCount(dataset.currentStreak);
-    const maxStreak = toSafeCount(dataset.longestStreak);
+    const totalSessions = resolveWindowCount(
+      dataset.totalWindowSessions,
+      fallbackWindowSessions,
+    );
+    const totalTurns = resolveWindowCount(
+      dataset.totalWindowTurns,
+      fallbackWindowTurns,
+    );
+    const totalActions = resolveWindowCount(
+      dataset.totalWindowToolCalls,
+      fallbackWindowActions,
+    );
+    const completedActions = resolveWindowCount(
+      dataset.totalWindowSuccessfulToolCalls,
+      fallbackWindowCompleted,
+    );
+    const failedActions = resolveWindowCount(
+      dataset.totalWindowFailedToolCalls,
+      fallbackWindowFailed,
+    );
+    const cancelledActions = resolveWindowCount(
+      dataset.totalWindowCancelledToolCalls,
+      fallbackWindowCancelled,
+    );
+    const fileEdits = resolveWindowCount(
+      dataset.totalWindowFileEdits,
+      fallbackWindowFileEdits,
+    );
+    const shellCommands = resolveWindowCount(
+      dataset.totalWindowShellCommands,
+      fallbackWindowShellCommands,
+    );
 
     const classifier = createIntensityClassifier(nonZeroValues);
     const headerLine = buildMonthHeaderLine(gridWeeks);
@@ -327,8 +380,12 @@ const HeatmapComponentInner: React.FC<HeatmapComponentProps> = ({
       windowTokens: totalTokens,
       windowSessions: totalSessions,
       windowTurns: totalTurns,
-      currentStreak: curStreak,
-      longestStreak: maxStreak,
+      windowActions: totalActions,
+      windowCompletedActions: completedActions,
+      windowFailedActions: failedActions,
+      windowCancelledActions: cancelledActions,
+      windowFileEdits: fileEdits,
+      windowShellCommands: shellCommands,
       selectedDaySummary: selectedSummary,
       selectedTotalTokens: selectedTokens,
       sortedModels: modelsSorted,
@@ -344,7 +401,7 @@ const HeatmapComponentInner: React.FC<HeatmapComponentProps> = ({
       paddingX={2}
     >
       <Text bold color={theme.text.accent}>
-        Token Usage Heatmap
+        Engineering Activity Heatmap
       </Text>
       <Box height={1} />
 
@@ -361,7 +418,7 @@ const HeatmapComponentInner: React.FC<HeatmapComponentProps> = ({
             if (cell.isFuture) {
               return <Text key={cell.dateKey}>{' ' + spacer}</Text>;
             }
-            const level = classifyIntensity(cell.tokens);
+            const level = classifyIntensity(cell.actions);
             return (
               <Text key={cell.dateKey}>
                 <Text color={getHeatmapLevelColor(level)}>■</Text>
@@ -385,7 +442,7 @@ const HeatmapComponentInner: React.FC<HeatmapComponentProps> = ({
         </Text>
       </Box>
 
-      {/* Window total & streak summary */}
+      {/* Engineering outcomes and token usage */}
       <Box marginTop={1} flexDirection="column">
         <Text>
           <Text bold color={theme.text.primary}>
@@ -397,9 +454,42 @@ const HeatmapComponentInner: React.FC<HeatmapComponentProps> = ({
           </Text>
         </Text>
         <Text>
-          <Text color={theme.text.link}>Total Tokens: </Text>
+          <Text color={theme.text.link}>Actions: </Text>
           <Text color={theme.text.primary}>
-            {windowTokens.toLocaleString()}
+            {formatCountWithNoun(windowActions, 'action', 'actions')}
+          </Text>
+        </Text>
+        <Text>
+          <Text color={theme.text.link}>Completed: </Text>
+          <Text color={theme.text.primary}>
+            {windowCompletedActions.toLocaleString()}
+          </Text>
+          <Text color={theme.text.secondary}> · </Text>
+          <Text color={theme.text.link}>Failed: </Text>
+          <Text color={theme.text.primary}>
+            {windowFailedActions.toLocaleString()}
+          </Text>
+          <Text color={theme.text.secondary}> · </Text>
+          <Text color={theme.text.link}>Cancelled: </Text>
+          <Text color={theme.text.primary}>
+            {windowCancelledActions.toLocaleString()}
+          </Text>
+        </Text>
+        <Text>
+          <Text color={theme.text.link}>File edits: </Text>
+          <Text color={theme.text.primary}>
+            {windowFileEdits.toLocaleString()}
+          </Text>
+          <Text color={theme.text.secondary}> · </Text>
+          <Text color={theme.text.link}>Shell commands: </Text>
+          <Text color={theme.text.primary}>
+            {windowShellCommands.toLocaleString()}
+          </Text>
+        </Text>
+        <Text>
+          <Text color={theme.text.link}>Usage: </Text>
+          <Text color={theme.text.primary}>
+            {windowTokens.toLocaleString()} tokens
           </Text>
           <Text color={theme.text.secondary}> · </Text>
           <Text color={theme.text.primary}>
@@ -408,17 +498,6 @@ const HeatmapComponentInner: React.FC<HeatmapComponentProps> = ({
           <Text color={theme.text.secondary}> · </Text>
           <Text color={theme.text.primary}>
             {formatCountWithNoun(windowTurns, 'turn', 'turns')}
-          </Text>
-        </Text>
-        <Text>
-          <Text color={theme.text.link}>Current streak: </Text>
-          <Text color={theme.text.primary}>
-            {formatCountWithNoun(currentStreak, 'day', 'days')}
-          </Text>
-          <Text color={theme.text.secondary}> · </Text>
-          <Text color={theme.text.link}>Longest streak: </Text>
-          <Text color={theme.text.primary}>
-            {formatCountWithNoun(longestStreak, 'day', 'days')}
           </Text>
         </Text>
       </Box>
@@ -435,14 +514,56 @@ const HeatmapComponentInner: React.FC<HeatmapComponentProps> = ({
             borderColor={theme.border.default}
             marginBottom={1}
           />
-          {!selectedDaySummary || selectedTotalTokens === 0 ? (
+          {!selectedDaySummary ||
+          (selectedTotalTokens === 0 &&
+            toSafeCount(selectedDaySummary.toolCalls) === 0) ? (
             <Text color={theme.text.secondary}>
-              No token usage recorded for {selectedDate}
+              No usage or completed tool activity recorded for {selectedDate}
             </Text>
           ) : (
             <Box flexDirection="column">
               <Text bold color={theme.text.primary}>
-                Breakdown for {selectedDate}
+                Activity for {selectedDate}
+              </Text>
+              <Text>
+                <Text color={theme.text.link}>Actions: </Text>
+                <Text color={theme.text.primary}>
+                  {toSafeCount(selectedDaySummary.toolCalls).toLocaleString()}
+                </Text>
+                <Text color={theme.text.secondary}> · </Text>
+                <Text color={theme.text.link}>Completed: </Text>
+                <Text color={theme.text.primary}>
+                  {toSafeCount(
+                    selectedDaySummary.successfulToolCalls,
+                  ).toLocaleString()}
+                </Text>
+                <Text color={theme.text.secondary}> · </Text>
+                <Text color={theme.text.link}>Failed: </Text>
+                <Text color={theme.text.primary}>
+                  {toSafeCount(
+                    selectedDaySummary.failedToolCalls,
+                  ).toLocaleString()}
+                </Text>
+                <Text color={theme.text.secondary}> · </Text>
+                <Text color={theme.text.link}>Cancelled: </Text>
+                <Text color={theme.text.primary}>
+                  {toSafeCount(
+                    selectedDaySummary.cancelledToolCalls,
+                  ).toLocaleString()}
+                </Text>
+              </Text>
+              <Text>
+                <Text color={theme.text.link}>File edits: </Text>
+                <Text color={theme.text.primary}>
+                  {toSafeCount(selectedDaySummary.fileEdits).toLocaleString()}
+                </Text>
+                <Text color={theme.text.secondary}> · </Text>
+                <Text color={theme.text.link}>Shell commands: </Text>
+                <Text color={theme.text.primary}>
+                  {toSafeCount(
+                    selectedDaySummary.shellCommands,
+                  ).toLocaleString()}
+                </Text>
               </Text>
               <Text>
                 <Text color={theme.text.link}>Total Tokens: </Text>

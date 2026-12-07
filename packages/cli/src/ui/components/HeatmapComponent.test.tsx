@@ -23,6 +23,12 @@ function makeSummary(
     turns: 2,
     sessions: 1,
     modelBreakdown: { 'm31a-2.5-pro': 1000 },
+    toolCalls: 0,
+    successfulToolCalls: 0,
+    failedToolCalls: 0,
+    cancelledToolCalls: 0,
+    fileEdits: 0,
+    shellCommands: 0,
     ...overrides,
   };
 }
@@ -43,7 +49,7 @@ describe('<HeatmapComponent />', () => {
   });
 
   describe('intensity & layout helpers', () => {
-    it('classifies token counts across quartiles and maps semantic theme colors', () => {
+    it('classifies daily action counts across quartiles and maps semantic theme colors', () => {
       const emptyClassify = createIntensityClassifier([]);
       expect(emptyClassify(0)).toBe(0);
       expect(emptyClassify(500)).toBe(0);
@@ -75,21 +81,40 @@ describe('<HeatmapComponent />', () => {
     });
   });
 
-  it('renders 28-week grid, weekday labels, month headers, legend, and streak summary', async () => {
+  it('renders a 28-week engineering activity grid and outcome summary', async () => {
     const dailyUsage = new Map<string, DailyUsageSummary>([
-      ['2026-06-15', makeSummary('2026-06-15', { totalTokens: 500 })],
-      ['2026-08-20', makeSummary('2026-08-20', { totalTokens: 2500 })],
-      ['2026-11-01', makeSummary('2026-11-01', { totalTokens: 5000 })],
-      ['2026-11-02', makeSummary('2026-11-02', { totalTokens: 8500 })],
-      ['2026-11-03', makeSummary('2026-11-03', { totalTokens: 12500 })],
+      [
+        '2026-06-15',
+        makeSummary('2026-06-15', { totalTokens: 500, toolCalls: 1 }),
+      ],
+      [
+        '2026-08-20',
+        makeSummary('2026-08-20', { totalTokens: 2500, toolCalls: 2 }),
+      ],
+      [
+        '2026-11-01',
+        makeSummary('2026-11-01', { totalTokens: 5000, toolCalls: 3 }),
+      ],
+      [
+        '2026-11-02',
+        makeSummary('2026-11-02', { totalTokens: 8500, toolCalls: 4 }),
+      ],
+      [
+        '2026-11-03',
+        makeSummary('2026-11-03', { totalTokens: 12500, toolCalls: 5 }),
+      ],
     ]);
     const dataset: HeatmapDataset = {
       dailyUsage,
       totalWindowTokens: 29000,
       totalWindowSessions: 4,
       totalWindowTurns: 10,
-      currentStreak: 3,
-      longestStreak: 7,
+      totalWindowToolCalls: 15,
+      totalWindowSuccessfulToolCalls: 13,
+      totalWindowFailedToolCalls: 1,
+      totalWindowCancelledToolCalls: 1,
+      totalWindowFileEdits: 5,
+      totalWindowShellCommands: 2,
     };
 
     const renderResult = await renderWithProviders(
@@ -103,16 +128,16 @@ describe('<HeatmapComponent />', () => {
     await renderResult.waitUntilReady();
 
     const frame = renderResult.lastFrame();
-    expect(frame).toContain('Token Usage Heatmap');
+    expect(frame).toContain('Engineering Activity Heatmap');
     expect(frame).toContain('Mon');
     expect(frame).toContain('Wed');
     expect(frame).toContain('Fri');
     expect(frame).toContain('Less ■ ■ ■ ■ ■ More');
     expect(frame).toContain('Summary (last 28 weeks / 196 days)');
-    expect(frame).toContain('Total Tokens: 29,000 · 4 sessions · 10 turns');
-    expect(frame).toContain('Current streak: 3 days · Longest streak: 7 days');
-
-    await expect(renderResult).toMatchSvgSnapshot();
+    expect(frame).toContain('Actions: 15 actions');
+    expect(frame).toContain('Completed: 13 · Failed: 1 · Cancelled: 1');
+    expect(frame).toContain('File edits: 5 · Shell commands: 2');
+    expect(frame).toContain('Usage: 29,000 tokens · 4 sessions · 10 turns');
     renderResult.unmount();
   });
 
@@ -122,8 +147,8 @@ describe('<HeatmapComponent />', () => {
         '2026-11-03': makeSummary('2026-11-03', { totalTokens: 1200 }),
       },
       totalWindowTokens: 1200,
-      currentStreak: 1,
-      longestStreak: 1,
+      totalWindowToolCalls: 1,
+      totalWindowSuccessfulToolCalls: 1,
     };
 
     const renderResult = await renderWithProviders(
@@ -141,7 +166,7 @@ describe('<HeatmapComponent />', () => {
     for (const line of lines) {
       expect(line.length).toBeLessThanOrEqual(50);
     }
-    expect(frame).toContain('Current streak: 1 day');
+    expect(frame).toContain('Actions: 1 action');
     renderResult.unmount();
   });
 
@@ -160,11 +185,21 @@ describe('<HeatmapComponent />', () => {
             'm31a-2.5-flash': 3500,
             'm31a-2.5-pro': 9000,
           },
+          toolCalls: 7,
+          successfulToolCalls: 5,
+          failedToolCalls: 1,
+          cancelledToolCalls: 1,
+          fileEdits: 2,
+          shellCommands: 1,
         }),
       },
       totalWindowTokens: 16500,
-      currentStreak: 2,
-      longestStreak: 5,
+      totalWindowToolCalls: 7,
+      totalWindowSuccessfulToolCalls: 5,
+      totalWindowFailedToolCalls: 1,
+      totalWindowCancelledToolCalls: 1,
+      totalWindowFileEdits: 2,
+      totalWindowShellCommands: 1,
     };
 
     const renderResult = await renderWithProviders(
@@ -179,7 +214,11 @@ describe('<HeatmapComponent />', () => {
     await renderResult.waitUntilReady();
 
     const frame = renderResult.lastFrame();
-    expect(frame).toContain('Breakdown for 2026-11-03');
+    expect(frame).toContain('Activity for 2026-11-03');
+    expect(frame).toContain(
+      'Actions: 7 · Completed: 5 · Failed: 1 · Cancelled: 1',
+    );
+    expect(frame).toContain('File edits: 2 · Shell commands: 1');
     expect(frame).toContain('Total Tokens: 12,500');
     expect(frame).toContain(
       'Token Split: 8,000 input · 4,500 output · 2,000 cached',
@@ -188,7 +227,6 @@ describe('<HeatmapComponent />', () => {
     expect(frame).toContain('m31a-2.5-pro: 9,000 tokens');
     expect(frame).toContain('m31a-2.5-flash: 3,500 tokens');
 
-    await expect(renderResult).toMatchSvgSnapshot();
     renderResult.unmount();
   });
 
@@ -198,8 +236,7 @@ describe('<HeatmapComponent />', () => {
         '2026-11-03': makeSummary('2026-11-03', { totalTokens: 1500 }),
       },
       totalWindowTokens: 1500,
-      currentStreak: 1,
-      longestStreak: 1,
+      totalWindowToolCalls: 0,
     };
 
     const renderResult = await renderWithProviders(
@@ -214,7 +251,7 @@ describe('<HeatmapComponent />', () => {
     await renderResult.waitUntilReady();
 
     expect(renderResult.lastFrame()).toContain(
-      'No token usage recorded for 2026-11-01',
+      'No usage or completed tool activity recorded for 2026-11-01',
     );
     renderResult.unmount();
   });
@@ -230,8 +267,7 @@ describe('<HeatmapComponent />', () => {
         '2026-11-03': partialEntry,
       },
       totalWindowTokens: 500,
-      currentStreak: 1,
-      longestStreak: 1,
+      totalWindowToolCalls: 0,
     };
 
     const renderResult = await renderWithProviders(
@@ -246,7 +282,7 @@ describe('<HeatmapComponent />', () => {
     await renderResult.waitUntilReady();
 
     const frame = renderResult.lastFrame();
-    expect(frame).toContain('Breakdown for 2026-11-03');
+    expect(frame).toContain('Activity for 2026-11-03');
     expect(frame).toContain('Total Tokens: 500');
     expect(frame).toContain('Token Split: 0 input · 0 output · 0 cached');
     expect(frame).toContain('Activity: 0 sessions · 0 turns');

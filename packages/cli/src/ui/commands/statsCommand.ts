@@ -82,8 +82,12 @@ async function heatmapView(context: CommandContext, rawArgs: string) {
     totalWindowTokens: dataset.totalWindowTokens,
     totalWindowSessions: dataset.totalWindowSessions,
     totalWindowTurns: dataset.totalWindowTurns,
-    currentStreak: dataset.currentStreak,
-    longestStreak: dataset.longestStreak,
+    totalWindowToolCalls: dataset.totalWindowToolCalls,
+    totalWindowSuccessfulToolCalls: dataset.totalWindowSuccessfulToolCalls,
+    totalWindowFailedToolCalls: dataset.totalWindowFailedToolCalls,
+    totalWindowCancelledToolCalls: dataset.totalWindowCancelledToolCalls,
+    totalWindowFileEdits: dataset.totalWindowFileEdits,
+    totalWindowShellCommands: dataset.totalWindowShellCommands,
     today: formatLocalDateKey(now),
     selectedDate: parsedDate.date,
   };
@@ -95,7 +99,7 @@ export const statsCommand: SlashCommand = {
   name: 'stats',
   altNames: ['usage'],
   description:
-    'Check session stats. Usage: /stats [session|model|tools|heatmap]',
+    'Check session stats and engineering activity. Usage: /stats [session|model|tools|heatmap]',
   kind: CommandKind.BUILT_IN,
   autoExecute: false,
   isSafeConcurrent: true,
@@ -164,7 +168,7 @@ export const statsCommand: SlashCommand = {
     {
       name: 'heatmap',
       description:
-        'Show calendar heatmap of daily token usage. Usage: /stats heatmap [today|yesterday|YYYY-MM-DD]',
+        'Show daily engineering activity and tool outcomes. Usage: /stats heatmap [today|yesterday|YYYY-MM-DD]',
       kind: CommandKind.BUILT_IN,
       autoExecute: true,
       isSafeConcurrent: true,

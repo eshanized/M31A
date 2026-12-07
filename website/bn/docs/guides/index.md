@@ -28,6 +28,7 @@ description: কনফিগারেশন, agent workflow, browser automation,
 - [Retry ও rate limit](./retry-and-rate-limits.md)
 - [M31A DevTools](./devtools.md)
 - [Impact Analysis](./impact-analysis.md)
+- [Native LSP](./lsp.md)
 
 ## Extend ও connect
 

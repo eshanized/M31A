@@ -228,8 +228,12 @@ export type HistoryItemHeatmapStats = HistoryItemBase & {
   totalWindowTokens: number;
   totalWindowSessions: number;
   totalWindowTurns: number;
-  currentStreak: number;
-  longestStreak: number;
+  totalWindowToolCalls: number;
+  totalWindowSuccessfulToolCalls: number;
+  totalWindowFailedToolCalls: number;
+  totalWindowCancelledToolCalls: number;
+  totalWindowFileEdits: number;
+  totalWindowShellCommands: number;
   today: string;
   selectedDate?: string;
 };
