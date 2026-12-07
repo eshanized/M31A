@@ -12,14 +12,20 @@ param(
   [string]$PreviousExpectedVersion = "",
 
   [Parameter(Mandatory = $false)]
-  [string]$PortableZipPath = ""
+  [string]$PortableZipPath = "",
+
+  [Parameter(Mandatory = $false)]
+  [string]$ExpectedUpgradeCode = '{A9C4E12B-7B4F-4E91-8A54-3B2E9D6F1C80}'
 )
 
 $ErrorActionPreference = 'Stop'
 
 $MsiAbs = (Resolve-Path $MsiPath).Path
 $InstallDir = 'C:\Program Files\M31A'
-$ExpectedUpgradeCode = '{8F4C7A2E-9D1B-4B73-A6E2-1F5B8C4D9E3A}'
+if ($ExpectedUpgradeCode -notmatch '^\{.*\}$') {
+  $ExpectedUpgradeCode = "{$ExpectedUpgradeCode}"
+}
+$ExpectedUpgradeCode = $ExpectedUpgradeCode.ToUpperInvariant()
 $PrePath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
 $SentinelDir = Join-Path $env:USERPROFILE '.m31a'
 $SentinelFile = Join-Path $SentinelDir 'settings.json'
