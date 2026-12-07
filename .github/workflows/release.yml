@@ -617,7 +617,7 @@ jobs:
           ls -lh release-assets
 
       - name: 'Create GitHub Release'
-        if: "${{ github.event_name == 'push' || github.event.inputs.dry_run != true }}"
+        if: "${{ github.event_name == 'push' || !inputs.dry_run }}"
         env:
           GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
           RELEASE_TAG: '${{ needs.prepare.outputs.tag }}'
@@ -640,7 +640,7 @@ jobs:
       # new unscoped package must not block the GitHub release assets.
       - name: 'Publish package to npm'
         id: 'npm_publish'
-        if: "${{ github.event_name == 'push' || github.event.inputs.dry_run != true }}"
+        if: "${{ github.event_name == 'push' || !inputs.dry_run }}"
         continue-on-error: true
         env:
           NODE_AUTH_TOKEN: '${{ secrets.NPM_TOKEN }}'
@@ -671,7 +671,7 @@ jobs:
   docker:
     name: 'Publish Sandbox Image'
     needs: 'prepare'
-    if: "${{ github.event_name == 'push' || github.event.inputs.dry_run != true }}"
+    if: "${{ github.event_name == 'push' || !inputs.dry_run }}"
     uses: './.github/workflows/docker.yml'
     with:
       tag: '${{ needs.prepare.outputs.version }}'
