@@ -1,0 +1,6 @@
+{
+  // Telegram Serverless configuration for M31A Remote Assistant.
+  // Mini App frontend hosting is intentionally omitted for this release.
+  "handlers": "tgcloud/handlers",
+  "schema": "tgcloud/schema.js",
+}

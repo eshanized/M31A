@@ -1,0 +1,15 @@
+{
+  "name": "m31a-telegram-serverless",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Independently deployable Telegram Serverless backend for M31A Remote Assistant.",
+  "scripts": {
+    "push": "npx tgcloud push",
+    "migrate": "npx tgcloud migrate",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.4"
+  }
+}
