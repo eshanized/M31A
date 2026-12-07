@@ -35,23 +35,47 @@ New-Item -ItemType Directory -Force -Path $SentinelDir | Out-Null
 
 function Get-MsiProperties {
   param([string]$DbPath)
-  $installer = New-Object -ComObject WindowsInstaller.Installer
-  $db = $installer.GetType().InvokeMember(
-    'OpenDatabase', 'InvokeMethod', $null, $installer, @($DbPath, 0)
+  # Run COM WindowsInstaller inspection in a short-lived child process so the
+  # Database file handle is guaranteed closed before msiexec opens the MSI.
+  $script = @'
+param([string]$TargetPath)
+$ErrorActionPreference = 'Stop'
+$installer = New-Object -ComObject WindowsInstaller.Installer
+$db = $installer.GetType().InvokeMember(
+  'OpenDatabase', 'InvokeMethod', $null, $installer, @($TargetPath, 0)
+)
+$props = @{}
+foreach ($propName in @('ProductVersion', 'ProductCode', 'UpgradeCode', 'ProductName')) {
+  $view = $db.GetType().InvokeMember(
+    'OpenView', 'InvokeMethod', $null, $db, @("SELECT `Value` FROM `Property` WHERE `Property` = '$propName'")
   )
-  $props = @{}
-  foreach ($propName in @('ProductVersion', 'ProductCode', 'UpgradeCode', 'ProductName')) {
-    $view = $db.GetType().InvokeMember(
-      'OpenView', 'InvokeMethod', $null, $db, @("SELECT `Value` FROM `Property` WHERE `Property` = '$propName'")
-    )
-    $view.GetType().InvokeMember('Execute', 'InvokeMethod', $null, $view, $null) | Out-Null
-    $record = $view.GetType().InvokeMember('Fetch', 'InvokeMethod', $null, $view, $null)
-    if ($record) {
-      $props[$propName] = $record.GetType().InvokeMember('StringData', 'GetProperty', $null, $record, @(1))
-    }
-    $view.GetType().InvokeMember('Close', 'InvokeMethod', $null, $view, $null) | Out-Null
+  $view.GetType().InvokeMember('Execute', 'InvokeMethod', $null, $view, $null) | Out-Null
+  $record = $view.GetType().InvokeMember('Fetch', 'InvokeMethod', $null, $view, $null)
+  if ($record) {
+    $props[$propName] = $record.GetType().InvokeMember('StringData', 'GetProperty', $null, $record, @(1))
+    [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($record)
   }
-  return $props
+  $view.GetType().InvokeMember('Close', 'InvokeMethod', $null, $view, $null) | Out-Null
+  [void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($view)
+}
+[void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($db)
+[void][System.Runtime.InteropServices.Marshal]::FinalReleaseComObject($installer)
+[GC]::Collect()
+[GC]::WaitForPendingFinalizers()
+$props | ConvertTo-Json -Compress
+'@
+  $encoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($script))
+  $jsonOut = & pwsh -NoProfile -EncodedCommand $encoded $DbPath
+  if ($LASTEXITCODE -ne 0 -or -not $jsonOut) {
+    throw "Failed to read MSI properties from $DbPath"
+  }
+  $parsed = $jsonOut | ConvertFrom-Json
+  return @{
+    ProductVersion = [string]$parsed.ProductVersion
+    ProductCode    = [string]$parsed.ProductCode
+    UpgradeCode    = [string]$parsed.UpgradeCode
+    ProductName    = [string]$parsed.ProductName
+  }
 }
 
 function Assert-MsiMetadata {
@@ -72,13 +96,53 @@ function Assert-MsiMetadata {
 
 function Invoke-MsiExec {
   param([string]$Args, [string]$LogFile)
-  $proc = Start-Process -FilePath 'msiexec.exe' -ArgumentList "$Args /l*v `"$LogFile`"" -Wait -PassThru -NoNewWindow
+  Write-Host "Running: msiexec.exe $Args"
+  $proc = Start-Process -FilePath 'msiexec.exe' -ArgumentList "$Args /l*v `"$LogFile`"" -PassThru -NoNewWindow
+  if (-not $proc.WaitForExit(180000)) {
+    Write-Host "=== msiexec timed out after 180s ($Args): tail of $LogFile ==="
+    if (Test-Path $LogFile) {
+      Get-Content $LogFile -Tail 80 | Write-Host
+    }
+    try { $proc.Kill($true) } catch {}
+    throw "msiexec timed out: $Args"
+  }
   if ($proc.ExitCode -ne 0) {
     Write-Host "=== msiexec failed (exit $($proc.ExitCode)): tail of $LogFile ==="
     if (Test-Path $LogFile) {
       Get-Content $LogFile -Tail 80 | Write-Host
     }
     throw "msiexec failed with exit code $($proc.ExitCode)"
+  }
+}
+
+function Invoke-CliChecked {
+  param(
+    [string]$Executable,
+    [string]$Arguments,
+    [string]$WorkingDirectory = 'C:\Windows\Temp',
+    [int]$TimeoutMs = 30000
+  )
+  $psi = New-Object System.Diagnostics.ProcessStartInfo
+  $psi.FileName = $Executable
+  $psi.Arguments = $Arguments
+  $psi.WorkingDirectory = $WorkingDirectory
+  $psi.UseShellExecute = $false
+  $psi.RedirectStandardInput = $true
+  $psi.RedirectStandardOutput = $true
+  $psi.RedirectStandardError = $true
+  $proc = [System.Diagnostics.Process]::Start($psi)
+  $proc.StandardInput.Close()
+  $stdoutTask = $proc.StandardOutput.ReadToEndAsync()
+  $stderrTask = $proc.StandardError.ReadToEndAsync()
+  if (-not $proc.WaitForExit($TimeoutMs)) {
+    try { $proc.Kill($true) } catch {}
+    throw "Command timed out after ${TimeoutMs}ms: $Executable $Arguments"
+  }
+  $proc.WaitForExit()
+  return @{
+    ExitCode = $proc.ExitCode
+    Stdout   = $stdoutTask.GetAwaiter().GetResult()
+    Stderr   = $stderrTask.GetAwaiter().GetResult()
   }
 }
 
@@ -129,17 +193,17 @@ function Assert-InstalledM31A {
   $savedPath = $env:PATH
   $env:PATH = ($combined -join ';')
 
-  Push-Location 'C:\Windows\Temp'
   try {
-    $verOut = & m31a --version 2>&1 | Out-String
-    if ($LASTEXITCODE -ne 0 -or $verOut -notmatch [regex]::Escape($VersionToVerify)) {
-      throw "m31a --version failed outside install dir: exit=$LASTEXITCODE out=$verOut"
+    $m31aCmd = (Get-Command 'm31a' -ErrorAction Stop).Source
+    $verRes = Invoke-CliChecked -Executable $m31aCmd -Arguments '--version'
+    if ($verRes.ExitCode -ne 0 -or $verRes.Stdout -notmatch [regex]::Escape($VersionToVerify)) {
+      throw "m31a --version failed outside install dir: exit=$($verRes.ExitCode) out=$($verRes.Stdout) err=$($verRes.Stderr)"
     }
-    Write-Host "m31a --version => $($verOut.Trim())"
+    Write-Host "m31a --version => $($verRes.Stdout.Trim())"
 
-    $helpOut = & m31a --help 2>&1 | Out-String
-    if ($LASTEXITCODE -ne 0 -or $helpOut -notmatch 'Usage: m31a') {
-      throw "m31a --help failed outside install dir: exit=$LASTEXITCODE"
+    $helpRes = Invoke-CliChecked -Executable $m31aCmd -Arguments '--help'
+    if ($helpRes.ExitCode -ne 0 -or $helpRes.Stdout -notmatch 'Usage: m31a') {
+      throw "m31a --help failed outside install dir: exit=$($helpRes.ExitCode) err=$($helpRes.Stderr)"
     }
 
     $localM31ADir = Join-Path $env:LOCALAPPDATA 'M31A'
@@ -158,19 +222,18 @@ function Assert-InstalledM31A {
 
       # Simulate corrupted runtime cache and verify automatic re-extraction recovery
       'corrupt' | Set-Content -Path (Join-Path $runtimeDir.FullName 'm31a.mjs') -Encoding UTF8
-      $recoveredOut = & m31a --version 2>&1 | Out-String
-      if ($LASTEXITCODE -ne 0 -or $recoveredOut -notmatch [regex]::Escape($VersionToVerify)) {
-        throw "Corrupted SEA runtime failed to recover: exit=$LASTEXITCODE out=$recoveredOut"
+      $recoveredRes = Invoke-CliChecked -Executable $m31aCmd -Arguments '--version'
+      if ($recoveredRes.ExitCode -ne 0 -or $recoveredRes.Stdout -notmatch [regex]::Escape($VersionToVerify)) {
+        throw "Corrupted SEA runtime failed to recover: exit=$($recoveredRes.ExitCode) out=$($recoveredRes.Stdout) err=$($recoveredRes.Stderr)"
       }
     }
 
     $rgExe = Get-ChildItem -Path $runtimeDir.FullName -Recurse -Filter 'rg-win32-x64.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($rgExe) {
-      $rgVer = & $rgExe.FullName --version 2>&1 | Out-String
-      Write-Host "Verified bundled ripgrep: $($rgVer.Split([Environment]::NewLine)[0])"
+      $rgRes = Invoke-CliChecked -Executable $rgExe.FullName -Arguments '--version'
+      Write-Host "Verified bundled ripgrep: $($rgRes.Stdout.Split([Environment]::NewLine)[0])"
     }
   } finally {
-    Pop-Location
     $env:PATH = $savedPath
   }
 }
@@ -246,18 +309,13 @@ try {
       if (-not (Test-Path $zipExe) -or -not (Test-Path (Join-Path $zipExtractDir 'worker\worker-entry.js'))) {
         throw "Portable ZIP archive missing m31a.exe or worker\worker-entry.js in $zipExtractDir"
       }
-      Push-Location 'C:\Windows\Temp'
-      try {
-        $zipVer = & $zipExe --version 2>&1 | Out-String
-        if ($LASTEXITCODE -ne 0 -or $zipVer -notmatch [regex]::Escape($ExpectedVersion)) {
-          throw "Portable ZIP m31a.exe --version failed: exit=$LASTEXITCODE out=$zipVer"
-        }
-        $zipHelp = & $zipExe --help 2>&1 | Out-String
-        if ($LASTEXITCODE -ne 0 -or $zipHelp -notmatch 'Usage: m31a') {
-          throw "Portable ZIP m31a.exe --help failed: exit=$LASTEXITCODE"
-        }
-      } finally {
-        Pop-Location
+      $zipVer = Invoke-CliChecked -Executable $zipExe -Arguments '--version'
+      if ($zipVer.ExitCode -ne 0 -or $zipVer.Stdout -notmatch [regex]::Escape($ExpectedVersion)) {
+        throw "Portable ZIP m31a.exe --version failed: exit=$($zipVer.ExitCode) out=$($zipVer.Stdout) err=$($zipVer.Stderr)"
+      }
+      $zipHelp = Invoke-CliChecked -Executable $zipExe -Arguments '--help'
+      if ($zipHelp.ExitCode -ne 0 -or $zipHelp.Stdout -notmatch 'Usage: m31a') {
+        throw "Portable ZIP m31a.exe --help failed: exit=$($zipHelp.ExitCode) err=$($zipHelp.Stderr)"
       }
       Write-Host "Verified portable ZIP extraction and execution in path with spaces ($zipExtractDir)."
     } finally {
