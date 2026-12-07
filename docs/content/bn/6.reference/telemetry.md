@@ -13,14 +13,13 @@ description: টেলিমেট্রি সেটিংস, এনভায়�
 | --- | --- |
 | `enabled` | মাস্টার সুইচ। |
 | `traces` | ট্রেস এক্সপোর্ট এনাবল করুন। |
-| `target` | `local` বা `gcp`। |
+| `target` | `local`। |
 | `otlpEndpoint` | কালেক্টর এন্ডপয়েন্ট; ডিফল্ট `http://localhost:4317`। |
 | `otlpProtocol` | `grpc` বা `http`। |
 | `otlpHeaders` | কালেক্টরের জন্য হেডার। |
 | `logPrompts` | টেলিমেট্রিতে প্রম্পট টেক্সট এবং টুল আর্গুমেন্ট অন্তর্ভুক্ত করুন। |
 | `outfile` | টেলিমেট্রি JSON হিসেবে লোকাল ফাইলে অ্যেনড করুন। |
 | `useCollector` | কালেক্টর পাইপলাইন ব্যবহার করুন। |
-| `useCliAuth` | টেলিমেট্রি অথের জন্য CLI ক্রেডেনশিয়াল ব্যবহার করুন। |
 
 ```json
 {
@@ -46,7 +45,6 @@ description: টেলিমেট্রি সেটিংস, এনভায়�
 - `M31A_TELEMETRY_LOG_PROMPTS`
 - `M31A_TELEMETRY_OUTFILE`
 - `M31A_TELEMETRY_USE_COLLECTOR`
-- `M31A_TELEMETRY_USE_CLI_AUTH`
 - `OTEL_EXPORTER_OTLP_ENDPOINT`
 - `OTEL_EXPORTER_OTLP_HEADERS`
 
@@ -54,7 +52,7 @@ description: টেলিমেট্রি সেটিংস, এনভায়�
 
 ## প্রেসিডেন্স
 
-উচ্চতম থেকে নিম্নতম: **CLI আর্গুমেন্ট → এনভায়রনমেন্ট → সেটিংস**। এক্সেপশন: `traces`, `useCollector`, এবং `useCliAuth`-এর কোনো CLI-আর্গুমেন্ট ওভাররাইড নেই। হেডার সেটিংস, `OTEL_EXPORTER_OTLP_HEADERS`, `M31A_TELEMETRY_OTLP_HEADERS`, এবং CLI আর্গুমেন্ট থেকে মার্জ হয়।
+উচ্চতম থেকে নিম্নতম: **CLI আর্গুমেন্ট → এনভায়রনমেন্ট → সেটিংস**। এক্সেপশন: `traces` এবং `useCollector`-এর কোনো CLI-আর্গুমেন্ট ওভাররাইড নেই। হেডার সেটিংস, `OTEL_EXPORTER_OTLP_HEADERS`, `M31A_TELEMETRY_OTLP_HEADERS`, এবং CLI আর্গুমেন্ট থেকে মার্জ হয়।
 
 ## এক্সপোর্টার
 

@@ -192,20 +192,6 @@ describe('proactivePermissions', () => {
       expect(codex?.fileSystem?.read).toContain(path.join(homeDir, '.codex'));
       expect(codex?.fileSystem?.write).toContain(path.join(homeDir, '.codex'));
 
-      const gemini = await getProactiveToolSuggestions('gemini');
-      expect(gemini?.fileSystem?.read).toContain(
-        path.join(homeDir, '.gemini', 'settings.json'),
-      );
-      expect(gemini?.fileSystem?.read).toContain(
-        path.join(homeDir, '.gemini', 'oauth_creds.json'),
-      );
-      expect(gemini?.fileSystem?.write).toContain(
-        path.join(homeDir, '.gemini', 'oauth_creds.json'),
-      );
-      expect(gemini?.fileSystem?.write).toContain(
-        path.join(homeDir, '.gemini', 'tmp'),
-      );
-
       const opencode = await getProactiveToolSuggestions('opencode');
       expect(opencode?.fileSystem?.read).toContain(
         path.join(xdgConfigHome, 'opencode'),
@@ -231,7 +217,6 @@ describe('proactivePermissions', () => {
         HOME: '/custom/home',
         CODEX_HOME: '/data/codex-profile',
         CLAUDE_CONFIG_DIR: '/data/claude-profile',
-        GEMINI_CLI_HOME: '/data/gemini-home',
         GH_CONFIG_DIR: '/data/github-cli',
         XDG_CONFIG_HOME: '/data/xdg-config',
         XDG_DATA_HOME: '/data/xdg-data',
@@ -246,11 +231,6 @@ describe('proactivePermissions', () => {
         '/data/claude-profile/settings.json',
       );
       expect(claude?.fileSystem?.write).toContain('/custom/home/.claude.json');
-
-      const gemini = await getProactiveToolSuggestions('gemini', environment);
-      expect(gemini?.fileSystem?.read).toContain(
-        '/data/gemini-home/.gemini/settings.json',
-      );
 
       const gh = await getProactiveToolSuggestions('gh', environment);
       expect(gh?.fileSystem?.read).toContain('/data/github-cli');

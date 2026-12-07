@@ -13,14 +13,13 @@ description: टेलीमेट्री सेटिंग्स, एनव�
 | --- | --- |
 | `enabled` | मास्टर स्विच। |
 | `traces` | ट्रेस एक्सपोर्ट सक्षम करें। |
-| `target` | `local` या `gcp`। |
+| `target` | `local`। |
 | `otlpEndpoint` | कलेक्टर एंडपॉइंट; डिफॉल्ट `http://localhost:4317`। |
 | `otlpProtocol` | `grpc` या `http`। |
 | `otlpHeaders` | कलेक्टर के लिए हेडर्स। |
 | `logPrompts` | टेलीमेट्री में प्रॉम्प्ट टेक्स्ट और टूल आर्ग्युमेंट्स शामिल करें। |
 | `outfile` | टेलीमेट्री को JSON के रूप में लोकल फाइल में जोड़ें। |
 | `useCollector` | कलेक्टर पाइपलाइन उपयोग करें। |
-| `useCliAuth` | टेलीमेट्री ऑथ के लिए CLI क्रेडेंशियल्स उपयोग करें। |
 
 ```json
 {
@@ -46,7 +45,6 @@ description: टेलीमेट्री सेटिंग्स, एनव�
 - `M31A_TELEMETRY_LOG_PROMPTS`
 - `M31A_TELEMETRY_OUTFILE`
 - `M31A_TELEMETRY_USE_COLLECTOR`
-- `M31A_TELEMETRY_USE_CLI_AUTH`
 - `OTEL_EXPORTER_OTLP_ENDPOINT`
 - `OTEL_EXPORTER_OTLP_HEADERS`
 
@@ -54,7 +52,7 @@ description: टेलीमेट्री सेटिंग्स, एनव�
 
 ## प्रीसिडेंस
 
-उच्चतम से निम्नतम: **CLI आर्ग्युमेंट्स → एनवायरनमेंट → सेटिंग्स**। अपवाद: `traces`, `useCollector`, और `useCliAuth` का कोई CLI-आर्ग्युमेंट ओवरराइड नहीं है। हेडर्स सेटिंग्स, `OTEL_EXPORTER_OTLP_HEADERS`, `M31A_TELEMETRY_OTLP_HEADERS`, और CLI आर्ग्युमेंट्स से मर्ज होते हैं।
+उच्चतम से निम्नतम: **CLI आर्ग्युमेंट्स → एनवायरनमेंट → सेटिंग्स**। अपवाद: `traces` और `useCollector` का कोई CLI-आर्ग्युमेंट ओवरराइड नहीं है। हेडर्स सेटिंग्स, `OTEL_EXPORTER_OTLP_HEADERS`, `M31A_TELEMETRY_OTLP_HEADERS`, और CLI आर्ग्युमेंट्स से मर्ज होते हैं।
 
 ## एक्सपोर्टर्स
 

@@ -56,11 +56,7 @@ const mockConfig = {
 describe('getAuthTypeFromEnv', () => {
   beforeEach(() => {
     vi.stubEnv('NVIDIA_API_KEY', '');
-    vi.stubEnv('LEGACY_USE_GCA', '');
-    vi.stubEnv('LEGACY_USE_VERTEXAI', '');
     vi.stubEnv('NVIDIA_NIM_BASE_URL', '');
-    vi.stubEnv('CLOUD_SHELL', '');
-    vi.stubEnv('M31A_USE_COMPUTE_ADC', '');
   });
 
   afterEach(() => {
@@ -75,16 +71,6 @@ describe('getAuthTypeFromEnv', () => {
   it('should prefer USE_NVIDIA_NIM even if other env vars are also set', () => {
     vi.stubEnv('NVIDIA_API_KEY', 'nvapi-test-key');
     vi.stubEnv('NVIDIA_NIM_BASE_URL', 'https://gateway.example.com');
-    expect(getAuthTypeFromEnv()).toBe(AuthType.USE_NVIDIA_NIM);
-  });
-
-  it('should return USE_NVIDIA_NIM regardless of legacy env vars', () => {
-    vi.stubEnv('LEGACY_USE_GCA', 'true');
-    vi.stubEnv('LEGACY_USE_VERTEXAI', 'true');
-    vi.stubEnv('NVIDIA_NIM_BASE_URL', 'https://gateway.example.com');
-    vi.stubEnv('NVIDIA_API_KEY', 'fake-key');
-    vi.stubEnv('CLOUD_SHELL', 'true');
-    // Unrelated env vars never select a legacy auth type; NIM is selected when NVIDIA_API_KEY is present.
     expect(getAuthTypeFromEnv()).toBe(AuthType.USE_NVIDIA_NIM);
   });
 
@@ -297,13 +283,7 @@ describe('createContentGenerator', () => {
     ).rejects.toThrow('Invalid custom base URL: not-a-url');
   });
 
-  it.each([
-    'oauth-personal',
-    'm31a-api-key',
-    'vertex-ai',
-    'cloud-shell',
-    'compute-default-credentials',
-  ] as unknown as AuthType[])(
+  it.each(['unsupported-auth', 'legacy-oauth'] as unknown as AuthType[])(
     'should reject unsupported authType %s (NIM only)',
     async (authType) => {
       await expect(

@@ -52,7 +52,6 @@ describe('Telemetry SDK', () => {
       getTelemetryOutfile: () => undefined,
       getDebugMode: () => false,
       getSessionId: () => 'test-session',
-      getTelemetryUseCliAuth: () => false,
       isInteractive: () => false,
       getExperiments: () => undefined,
       getExperimentsAsync: async () => undefined,
@@ -217,9 +216,9 @@ describe('Telemetry SDK', () => {
     );
   });
 
-  it('should initialize when target is gcp, project ID is not required, and useCollector is false', async () => {
+  it('should initialize when target is local, useCollector is false, and endpoint is empty', async () => {
     vi.spyOn(mockConfig, 'getTelemetryTarget').mockReturnValue(
-      TelemetryTarget.GCP,
+      TelemetryTarget.LOCAL,
     );
     vi.spyOn(mockConfig, 'getTelemetryUseCollector').mockReturnValue(false);
     vi.spyOn(mockConfig, 'getTelemetryOtlpEndpoint').mockReturnValue('');
@@ -228,9 +227,9 @@ describe('Telemetry SDK', () => {
     expect(NodeSDK.prototype.start).toHaveBeenCalled();
   });
 
-  it('should use OTLP exporters when target is gcp but useCollector is true', async () => {
+  it('should use OTLP exporters when target is local and useCollector is true', async () => {
     vi.spyOn(mockConfig, 'getTelemetryTarget').mockReturnValue(
-      TelemetryTarget.GCP,
+      TelemetryTarget.LOCAL,
     );
     vi.spyOn(mockConfig, 'getTelemetryUseCollector').mockReturnValue(true);
 
@@ -248,17 +247,6 @@ describe('Telemetry SDK', () => {
       url: 'http://localhost:4317',
       compression: 'gzip',
     });
-  });
-
-  it('should use GCP exporters even when project ID environment variable is not set', async () => {
-    vi.spyOn(mockConfig, 'getTelemetryTarget').mockReturnValue(
-      TelemetryTarget.GCP,
-    );
-    vi.spyOn(mockConfig, 'getTelemetryUseCollector').mockReturnValue(false);
-    vi.spyOn(mockConfig, 'getTelemetryOtlpEndpoint').mockReturnValue('');
-
-    await initializeTelemetry(mockConfig);
-    expect(NodeSDK.prototype.start).toHaveBeenCalled();
   });
 
   it('should not use OTLP exporters when telemetryOutfile is set', async () => {

@@ -1418,8 +1418,8 @@ describe('m31a.tsx main function exit codes', () => {
     }
   });
 
-  it('does not dump raw GaxiosError via debugLogger.error during pre-sandbox auth failure', async () => {
-    const gaxiosError = Object.assign(
+  it('does not dump raw HTTP response error via debugLogger.error during pre-sandbox auth failure', async () => {
+    const httpError = Object.assign(
       new Error('Request failed with status code 403'),
       {
         config: {
@@ -1454,7 +1454,7 @@ describe('m31a.tsx main function exit codes', () => {
     );
     vi.mocked(loadCliConfig).mockResolvedValue(
       createMockConfig({
-        refreshAuth: vi.fn().mockRejectedValue(gaxiosError),
+        refreshAuth: vi.fn().mockRejectedValue(httpError),
         getRemoteAdminSettings: vi.fn().mockReturnValue(undefined),
         isInteractive: vi.fn().mockReturnValue(false),
       }),
@@ -1488,7 +1488,7 @@ describe('m31a.tsx main function exit codes', () => {
     vi.mocked(loadSandboxConfig).mockResolvedValue(undefined);
     vi.mocked(loadCliConfig).mockResolvedValue(
       createMockConfig({
-        refreshAuth: vi.fn().mockRejectedValue(gaxiosError),
+        refreshAuth: vi.fn().mockRejectedValue(httpError),
         getRemoteAdminSettings: vi.fn().mockReturnValue(undefined),
         isInteractive: vi.fn().mockReturnValue(false),
         getQuestion: vi.fn().mockReturnValue('ping'),
@@ -1496,7 +1496,7 @@ describe('m31a.tsx main function exit codes', () => {
       }),
     );
 
-    await expect(main()).rejects.toBe(gaxiosError);
+    await expect(main()).rejects.toBe(httpError);
     expect(debugErrorSpy).not.toHaveBeenCalledWith(
       'Error authenticating:',
       expect.anything(),

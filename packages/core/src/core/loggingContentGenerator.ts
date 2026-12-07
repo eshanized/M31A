@@ -316,43 +316,6 @@ export class LoggingContentGenerator implements ContentGenerator {
     logApiResponse(this.config, event);
   }
 
-  private _fixGaxiosErrorData(error: unknown): void {
-    // Fix for raw buffer data appearing in Gaxios errors.
-    // Gaxios may return the response body as a Uint8Array, a Buffer, or
-    // a string of comma-separated byte values (e.g. "72,101,108,108,111").
-    // All three forms need to be decoded as UTF-8.
-    if (
-      typeof error === 'object' &&
-      error !== null &&
-      'response' in error &&
-      typeof error.response === 'object' &&
-      error.response !== null &&
-      'data' in error.response
-    ) {
-      const response = error.response as { data: unknown };
-      const data = response.data;
-
-      if (data instanceof Uint8Array) {
-        // Gaxios returned raw bytes directly
-        response.data = new TextDecoder().decode(data);
-      } else if (typeof data === 'string' && data.includes(',')) {
-        // Gaxios returned bytes as a comma-separated string
-        try {
-          const byteValues = data.split(',').map(Number);
-          if (
-            byteValues.every((b) => Number.isInteger(b) && b >= 0 && b <= 255)
-          ) {
-            response.data = new TextDecoder().decode(
-              new Uint8Array(byteValues),
-            );
-          }
-        } catch {
-          // If parsing fails, just leave it alone
-        }
-      }
-    }
-  }
-
   private _logApiError(
     durationMs: number,
     error: unknown,
@@ -466,8 +429,6 @@ export class LoggingContentGenerator implements ContentGenerator {
           spanMetadata.error = error;
           const durationMs = Date.now() - startTime;
 
-          this._fixGaxiosErrorData(error);
-
           this._logApiError(
             durationMs,
             error,
@@ -537,8 +498,6 @@ export class LoggingContentGenerator implements ContentGenerator {
           );
         } catch (error) {
           const durationMs = Date.now() - startTime;
-
-          this._fixGaxiosErrorData(error);
 
           this._logApiError(
             durationMs,

@@ -324,7 +324,6 @@ describe('useM31aStream', () => {
     userMemory: '',
     m31aMdFileCount: 0,
     alwaysSkipModificationConfirmation: false,
-    vertexai: false,
     showMemoryUsage: false,
     contextFileName: undefined,
     storage: {
@@ -349,7 +348,6 @@ describe('useM31aStream', () => {
     getContentGeneratorConfig: vi.fn(() => ({
       model: 'test-model',
       apiKey: 'test-key',
-      vertexai: false,
       authType: AuthType.USE_NVIDIA_NIM,
     })),
     getContentGenerator: vi.fn(),

@@ -788,7 +788,7 @@ describe('Server Config (config.ts)', () => {
         }
       });
 
-      it('should apply requestTimeoutMs to the global fetch timeouts on refreshAuth (including Vertex AI)', async () => {
+      it('should apply requestTimeoutMs to the global fetch timeouts on refreshAuth', async () => {
         const config = new Config({
           ...baseParams,
           requestTimeoutMs: 300000,

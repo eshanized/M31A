@@ -181,7 +181,7 @@ export function parseStructuredApiError(
   }
 
   let currentError: ErrorShape | undefined =
-    fromGaxiosError(errorObj) ??
+    fromHttpResponseError(errorObj) ??
     fromApiError(errorObj) ??
     fromCauseError(errorObj);
 
@@ -271,8 +271,8 @@ function isErrorShape(obj: unknown): obj is ErrorShape {
   );
 }
 
-function fromGaxiosError(errorObj: object): ErrorShape | undefined {
-  const gaxiosError = errorObj as {
+function fromHttpResponseError(errorObj: object): ErrorShape | undefined {
+  const httpError = errorObj as {
     response?: {
       status?: number;
       data?:
@@ -286,8 +286,8 @@ function fromGaxiosError(errorObj: object): ErrorShape | undefined {
   };
 
   let outerError: ErrorShape | undefined;
-  if (gaxiosError.response?.data) {
-    let data = gaxiosError.response.data;
+  if (httpError.response?.data) {
+    let data = httpError.response.data;
 
     if (typeof data === 'string') {
       try {
@@ -315,9 +315,9 @@ function fromGaxiosError(errorObj: object): ErrorShape | undefined {
   }
 
   if (!outerError) {
-    // If the gaxios structure isn't there, check for a top-level `error` property.
-    if (gaxiosError.error) {
-      outerError = gaxiosError.error;
+    // If the response envelope isn't there, check for a top-level `error` property.
+    if (httpError.error) {
+      outerError = httpError.error;
     } else {
       return undefined;
     }

@@ -2,13 +2,13 @@ import { describe, it, expect } from 'vitest';
 import { parseStructuredApiError, type QuotaFailure } from './apiErrors.js';
 
 describe('parseStructuredApiError', () => {
-  it('should return null for non-gaxios errors', () => {
+  it('should return null for non-HTTP response errors', () => {
     expect(parseStructuredApiError(new Error('vanilla error'))).toBeNull();
     expect(parseStructuredApiError(null)).toBeNull();
     expect(parseStructuredApiError({})).toBeNull();
   });
 
-  it('should parse a standard gaxios error', () => {
+  it('should parse a standard HTTP response error', () => {
     const mockError = {
       response: {
         status: 429,
@@ -258,7 +258,7 @@ describe('parseStructuredApiError', () => {
     expect(parsed?.message).toBe('Quota exceeded');
   });
 
-  it('should parse a gaxios error where data is an array', () => {
+  it('should parse an HTTP response error where data is an array', () => {
     const mockError = {
       response: {
         status: 429,
@@ -285,7 +285,7 @@ describe('parseStructuredApiError', () => {
     expect(parsed?.message).toBe('Quota exceeded');
   });
 
-  it('should parse a gaxios error where data is a stringified array', () => {
+  it('should parse an HTTP response error where data is a stringified array', () => {
     const mockError = {
       response: {
         status: 429,
@@ -336,7 +336,7 @@ describe('parseStructuredApiError', () => {
     expect(parsed?.details.some((d) => d['@type'] === 'RetryInfo')).toBe(true);
   });
 
-  it('should parse a gaxios error with SSE-corrupted JSON containing stray commas', () => {
+  it('should parse an HTTP response error with SSE-corrupted JSON containing stray commas', () => {
     // This reproduces the exact corruption pattern observed in production where
     // SSE serialization injects a stray comma on a newline before "metadata".
     const corruptedJson = JSON.stringify([
@@ -382,7 +382,7 @@ describe('parseStructuredApiError', () => {
     expect(parsed?.details.some((d) => d['@type'] === 'ErrorInfo')).toBe(true);
   });
 
-  it('should parse a gaxios error with SSE-corrupted JSON in response.data', () => {
+  it('should parse an HTTP response error with SSE-corrupted JSON in response.data', () => {
     const corruptedJson = JSON.stringify([
       {
         error: {
@@ -416,7 +416,7 @@ describe('parseStructuredApiError', () => {
     expect(parsed?.message).toBe('Quota exceeded');
   });
 
-  it('should parse an error wrapped inside cause.message by gaxios', () => {
+  it('should parse an error wrapped inside cause.message', () => {
     const mockError = {
       code: 429,
       status: 429,

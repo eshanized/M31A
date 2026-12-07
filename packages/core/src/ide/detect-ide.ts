@@ -2,9 +2,7 @@ export const IDE_DEFINITIONS = {
   devin: { name: 'devin', displayName: 'Devin' },
   replit: { name: 'replit', displayName: 'Replit' },
   cursor: { name: 'cursor', displayName: 'Cursor' },
-  cloudshell: { name: 'cloudshell', displayName: 'Cloud Shell' },
   codespaces: { name: 'codespaces', displayName: 'GitHub Codespaces' },
-  firebasestudio: { name: 'firebasestudio', displayName: 'Firebase Studio' },
   trae: { name: 'trae', displayName: 'Trae' },
   vscode: { name: 'vscode', displayName: 'VS Code' },
   vscodefork: { name: 'vscodefork', displayName: 'IDE' },
@@ -30,10 +28,6 @@ export interface IdeInfo {
   displayName: string;
 }
 
-export function isCloudShell(): boolean {
-  return !!(process.env['EDITOR_IN_CLOUD_SHELL'] || process.env['CLOUD_SHELL']);
-}
-
 function isJetBrains(): boolean {
   return !!process.env['TERMINAL_EMULATOR']
     ?.toLowerCase()
@@ -56,14 +50,8 @@ export function detectIdeFromEnv(): IdeInfo {
   if (process.env['CODESPACES']) {
     return IDE_DEFINITIONS.codespaces;
   }
-  if (isCloudShell()) {
-    return IDE_DEFINITIONS.cloudshell;
-  }
   if (process.env['TERM_PRODUCT'] === 'Trae') {
     return IDE_DEFINITIONS.trae;
-  }
-  if (process.env['MONOSPACE_ENV']) {
-    return IDE_DEFINITIONS.firebasestudio;
   }
   if (process.env['POSITRON'] === '1') {
     return IDE_DEFINITIONS.positron;

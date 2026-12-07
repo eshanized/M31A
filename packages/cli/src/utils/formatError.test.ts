@@ -8,7 +8,7 @@ describe('formatCliError', () => {
     );
   });
 
-  it('formats top-level critical quota and Gaxios 403 errors without [object Object] or Gaxios config keys', () => {
+  it('formats top-level critical quota and HTTP 403 errors without [object Object] or transport config keys', () => {
     const quotaFormatted = formatCliError(
       { message: 'Quota exceeded', status: 429 },
       { prefix: 'An unexpected critical error occurred: ' },
@@ -20,7 +20,7 @@ describe('formatCliError', () => {
 
     const licenseMessage =
       "Permission 'service.licenses.selfAssign' denied on resource '//api.example.com/projects/test-invalid-project' (or it may not exist). Remediate access with this Troubleshooter URL or share it with your administrator - https://console.example.com/iam-admin/troubleshooter/summary;errorId=abc";
-    const gaxiosError = Object.assign(
+    const httpError = Object.assign(
       new Error('Request failed with status code 403'),
       {
         config: {
@@ -42,20 +42,20 @@ describe('formatCliError', () => {
       },
     );
 
-    const formattedGaxios = formatCliError(gaxiosError, {
+    const formattedHttp = formatCliError(httpError, {
       prefix: 'An unexpected critical error occurred: ',
     });
-    expect(formattedGaxios).toBe(
+    expect(formattedHttp).toBe(
       `An unexpected critical error occurred: ${licenseMessage} (Status: 403)`,
     );
-    expect(formattedGaxios).not.toContain('[object Object]');
-    expect(formattedGaxios).not.toContain('errorRedactor');
-    expect(formattedGaxios).not.toContain('retryConfig');
-    expect(formattedGaxios).not.toContain('secret-token');
+    expect(formattedHttp).not.toContain('[object Object]');
+    expect(formattedHttp).not.toContain('errorRedactor');
+    expect(formattedHttp).not.toContain('retryConfig');
+    expect(formattedHttp).not.toContain('secret-token');
   });
 
-  it('formats Gaxios 403 error into a single actionable line without transport internals', () => {
-    const gaxiosError = Object.assign(
+  it('formats HTTP 403 error into a single actionable line without transport internals', () => {
+    const httpError = Object.assign(
       new Error('Request failed with status code 403'),
       {
         config: {
@@ -75,7 +75,7 @@ describe('formatCliError', () => {
       },
     );
 
-    const formatted = formatCliError(gaxiosError);
+    const formatted = formatCliError(httpError);
     expect(formatted).toBe(
       'Error: Permission denied on resource project demo. (Status: 403)',
     );
@@ -147,7 +147,7 @@ describe('formatCliError', () => {
   });
 
   it('outputs full stack trace and redacted details when debug is enabled', () => {
-    const gaxiosError = Object.assign(
+    const httpError = Object.assign(
       new Error('Request failed with status code 403'),
       {
         response: {
@@ -168,14 +168,14 @@ describe('formatCliError', () => {
         },
       },
     );
-    gaxiosError.stack =
-      'Error: Request failed with status code 403\n    at Gaxios._request (gaxios.js:142:23)';
+    httpError.stack =
+      'Error: Request failed with status code 403\n    at HttpClient._request (http.js:142:23)';
 
-    const debugOutput = formatCliError(gaxiosError, { debug: true });
+    const debugOutput = formatCliError(httpError, { debug: true });
     expect(debugOutput).toContain(
       'Error: Permission denied on resource project demo. (Status: 403)',
     );
-    expect(debugOutput).toContain('at Gaxios._request');
+    expect(debugOutput).toContain('at HttpClient._request');
     expect(debugOutput).toContain('IAM_PERMISSION_DENIED');
   });
 

@@ -22,9 +22,6 @@ export function parseTelemetryTargetValue(
   if (value === TelemetryTarget.LOCAL || value === 'local') {
     return TelemetryTarget.LOCAL;
   }
-  if (value === TelemetryTarget.GCP || value === 'gcp') {
-    return TelemetryTarget.GCP;
-  }
   return undefined;
 }
 
@@ -82,7 +79,6 @@ const ALLOWED_TELEMETRY_ENV_KEYS = new Set([
   'M31A_TELEMETRY_LOG_PROMPTS',
   'M31A_TELEMETRY_OUTFILE',
   'M31A_TELEMETRY_USE_COLLECTOR',
-  'M31A_TELEMETRY_USE_CLI_AUTH',
 ]);
 
 function setHeaderCaseInsensitive(
@@ -248,9 +244,7 @@ export async function resolveTelemetrySettings(options: {
   const target = parseTelemetryTargetValue(rawTarget);
   if (rawTarget !== undefined && target === undefined) {
     throw new FatalConfigError(
-      `Invalid telemetry target: ${String(
-        rawTarget,
-      )}. Valid values are: local, gcp`,
+      `Invalid telemetry target: ${String(rawTarget)}. Valid value is: local`,
     );
   }
 
@@ -351,8 +345,5 @@ export async function resolveTelemetrySettings(options: {
     logPrompts,
     outfile,
     useCollector,
-    useCliAuth:
-      parseBooleanEnvFlag(sanitizedEnv['M31A_TELEMETRY_USE_CLI_AUTH']) ??
-      settings.useCliAuth,
   };
 }

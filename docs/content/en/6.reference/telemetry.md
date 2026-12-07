@@ -15,14 +15,13 @@ The `telemetry` settings object accepts:
 | --- | --- |
 | `enabled` | Master switch. |
 | `traces` | Enable trace export. |
-| `target` | `local` or `gcp`. |
+| `target` | `local`. |
 | `otlpEndpoint` | Collector endpoint; defaults to `http://localhost:4317`. |
 | `otlpProtocol` | `grpc` or `http`. |
 | `otlpHeaders` | Headers for the collector. |
 | `logPrompts` | Include prompt text and tool arguments in telemetry. |
 | `outfile` | Append telemetry as JSON to a local file. |
 | `useCollector` | Use a collector pipeline. |
-| `useCliAuth` | Use CLI credentials for telemetry auth. |
 
 ```json
 {
@@ -48,7 +47,6 @@ The telemetry config uses an allow-list of variables:
 - `M31A_TELEMETRY_LOG_PROMPTS`
 - `M31A_TELEMETRY_OUTFILE`
 - `M31A_TELEMETRY_USE_COLLECTOR`
-- `M31A_TELEMETRY_USE_CLI_AUTH`
 - `OTEL_EXPORTER_OTLP_ENDPOINT`
 - `OTEL_EXPORTER_OTLP_HEADERS`
 
@@ -60,7 +58,7 @@ values are configuration errors. Related variables include
 ## Precedence
 
 Highest to lowest: **CLI arguments → environment → settings**. Exceptions:
-`traces`, `useCollector`, and `useCliAuth` have no CLI-argument override.
+`traces` and `useCollector` have no CLI-argument override.
 Headers are merged from settings, `OTEL_EXPORTER_OTLP_HEADERS`,
 `M31A_TELEMETRY_OTLP_HEADERS`, and CLI arguments.
 

@@ -367,8 +367,7 @@ export async function parseArguments(
         .option('yolo', {
           alias: 'y',
           type: 'boolean',
-          description:
-            'Automatically accept all actions (aka YOLO mode, see https://www.youtube.com/watch?v=xvFZjo5PgG0 for more details)?',
+          description: 'Automatically accept all actions (aka YOLO mode)?',
           default: false,
         })
         .option('approval-mode', {

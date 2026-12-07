@@ -714,7 +714,7 @@ describe('Telemetry Metrics', () => {
       it('should not record metrics when not initialized', () => {
         recordGenAiClientTokenUsageModule(mockConfig, 100, {
           'gen_ai.operation.name': 'generate_content',
-          'gen_ai.provider.name': 'gcp.gen_ai',
+          'gen_ai.provider.name': 'nvidia_nim',
           'gen_ai.token.type': 'input',
         });
 
@@ -727,7 +727,7 @@ describe('Telemetry Metrics', () => {
 
         recordGenAiClientTokenUsageModule(mockConfig, 150, {
           'gen_ai.operation.name': 'generate_content',
-          'gen_ai.provider.name': 'gcp.gen_ai',
+          'gen_ai.provider.name': 'nvidia_nim',
           'gen_ai.token.type': 'input',
           'gen_ai.request.model': 'm31a-2.0-flash',
           'gen_ai.response.model': 'm31a-2.0-flash',
@@ -738,7 +738,7 @@ describe('Telemetry Metrics', () => {
           'installation.id': 'test-installation-id',
           'user.email': 'test@example.com',
           'gen_ai.operation.name': 'generate_content',
-          'gen_ai.provider.name': 'gcp.gen_ai',
+          'gen_ai.provider.name': 'nvidia_nim',
           'gen_ai.token.type': 'input',
           'gen_ai.request.model': 'm31a-2.0-flash',
           'gen_ai.response.model': 'm31a-2.0-flash',
@@ -751,7 +751,7 @@ describe('Telemetry Metrics', () => {
 
         recordGenAiClientTokenUsageModule(mockConfig, 75, {
           'gen_ai.operation.name': 'generate_content',
-          'gen_ai.provider.name': 'gcp.vertex_ai',
+          'gen_ai.provider.name': 'nvidia_nim',
           'gen_ai.token.type': 'output',
           'gen_ai.request.model': 'm31a-pro',
         });
@@ -761,7 +761,7 @@ describe('Telemetry Metrics', () => {
           'installation.id': 'test-installation-id',
           'user.email': 'test@example.com',
           'gen_ai.operation.name': 'generate_content',
-          'gen_ai.provider.name': 'gcp.vertex_ai',
+          'gen_ai.provider.name': 'nvidia_nim',
           'gen_ai.token.type': 'output',
           'gen_ai.request.model': 'm31a-pro',
         });
@@ -773,7 +773,7 @@ describe('Telemetry Metrics', () => {
 
         recordGenAiClientTokenUsageModule(mockConfig, 200, {
           'gen_ai.operation.name': 'generate_content',
-          'gen_ai.provider.name': 'gcp.vertex_ai',
+          'gen_ai.provider.name': 'nvidia_nim',
           'gen_ai.token.type': 'input',
           'gen_ai.request.model': 'text-embedding-004',
           'server.address': 'api.example.com',
@@ -785,7 +785,7 @@ describe('Telemetry Metrics', () => {
           'installation.id': 'test-installation-id',
           'user.email': 'test@example.com',
           'gen_ai.operation.name': 'generate_content',
-          'gen_ai.provider.name': 'gcp.vertex_ai',
+          'gen_ai.provider.name': 'nvidia_nim',
           'gen_ai.token.type': 'input',
           'gen_ai.request.model': 'text-embedding-004',
           'server.address': 'api.example.com',
@@ -798,7 +798,7 @@ describe('Telemetry Metrics', () => {
       it('should not record metrics when not initialized', () => {
         recordGenAiClientOperationDurationModule(mockConfig, 2.5, {
           'gen_ai.operation.name': 'generate_content',
-          'gen_ai.provider.name': 'gcp.gen_ai',
+          'gen_ai.provider.name': 'nvidia_nim',
         });
 
         expect(mockHistogramRecordFn).not.toHaveBeenCalled();
@@ -810,7 +810,7 @@ describe('Telemetry Metrics', () => {
 
         recordGenAiClientOperationDurationModule(mockConfig, 1.25, {
           'gen_ai.operation.name': 'generate_content',
-          'gen_ai.provider.name': 'gcp.gen_ai',
+          'gen_ai.provider.name': 'nvidia_nim',
           'gen_ai.request.model': 'm31a-2.0-flash',
           'gen_ai.response.model': 'm31a-2.0-flash',
         });
@@ -820,7 +820,7 @@ describe('Telemetry Metrics', () => {
           'installation.id': 'test-installation-id',
           'user.email': 'test@example.com',
           'gen_ai.operation.name': 'generate_content',
-          'gen_ai.provider.name': 'gcp.gen_ai',
+          'gen_ai.provider.name': 'nvidia_nim',
           'gen_ai.request.model': 'm31a-2.0-flash',
           'gen_ai.response.model': 'm31a-2.0-flash',
         });
@@ -832,7 +832,7 @@ describe('Telemetry Metrics', () => {
 
         recordGenAiClientOperationDurationModule(mockConfig, 3.75, {
           'gen_ai.operation.name': 'generate_content',
-          'gen_ai.provider.name': 'gcp.vertex_ai',
+          'gen_ai.provider.name': 'nvidia_nim',
           'gen_ai.request.model': 'm31a-pro',
           'error.type': 'quota_exceeded',
         });
@@ -842,7 +842,7 @@ describe('Telemetry Metrics', () => {
           'installation.id': 'test-installation-id',
           'user.email': 'test@example.com',
           'gen_ai.operation.name': 'generate_content',
-          'gen_ai.provider.name': 'gcp.vertex_ai',
+          'gen_ai.provider.name': 'nvidia_nim',
           'gen_ai.request.model': 'm31a-pro',
           'error.type': 'quota_exceeded',
         });
@@ -854,7 +854,7 @@ describe('Telemetry Metrics', () => {
 
         recordGenAiClientOperationDurationModule(mockConfig, 0.95, {
           'gen_ai.operation.name': 'generate_content',
-          'gen_ai.provider.name': 'gcp.vertex_ai',
+          'gen_ai.provider.name': 'nvidia_nim',
           'gen_ai.request.model': 'm31a-1.5-pro',
           'gen_ai.response.model': 'm31a-1.5-pro-001',
           'server.address': 'us-central1.example.com',
@@ -866,7 +866,7 @@ describe('Telemetry Metrics', () => {
           'installation.id': 'test-installation-id',
           'user.email': 'test@example.com',
           'gen_ai.operation.name': 'generate_content',
-          'gen_ai.provider.name': 'gcp.vertex_ai',
+          'gen_ai.provider.name': 'nvidia_nim',
           'gen_ai.request.model': 'm31a-1.5-pro',
           'gen_ai.response.model': 'm31a-1.5-pro-001',
           'server.address': 'us-central1.example.com',
@@ -880,7 +880,7 @@ describe('Telemetry Metrics', () => {
 
         recordGenAiClientOperationDurationModule(mockConfig, 2.1, {
           'gen_ai.operation.name': 'generate_content',
-          'gen_ai.provider.name': 'gcp.gen_ai',
+          'gen_ai.provider.name': 'nvidia_nim',
         });
 
         expect(mockHistogramRecordFn).toHaveBeenCalledWith(2.1, {
@@ -888,7 +888,7 @@ describe('Telemetry Metrics', () => {
           'installation.id': 'test-installation-id',
           'user.email': 'test@example.com',
           'gen_ai.operation.name': 'generate_content',
-          'gen_ai.provider.name': 'gcp.gen_ai',
+          'gen_ai.provider.name': 'nvidia_nim',
         });
       });
     });

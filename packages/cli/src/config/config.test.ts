@@ -3268,14 +3268,14 @@ describe('Telemetry configuration via environment variables', () => {
   });
 
   it('should prioritize M31A_TELEMETRY_TARGET over settings', async () => {
-    vi.stubEnv('M31A_TELEMETRY_TARGET', 'gcp');
+    vi.stubEnv('M31A_TELEMETRY_TARGET', 'local');
     process.argv = ['node', 'script.js'];
     const argv = await parseArguments(createTestMergedSettings());
     const settings = createTestMergedSettings({
       telemetry: { target: ServerConfig.TelemetryTarget.LOCAL },
     });
     const config = await loadCliConfig(settings, 'test-session', argv);
-    expect(config.getTelemetryTarget()).toBe('gcp');
+    expect(config.getTelemetryTarget()).toBe('local');
   });
 
   it('should throw when M31A_TELEMETRY_TARGET is invalid', async () => {
@@ -3283,7 +3283,7 @@ describe('Telemetry configuration via environment variables', () => {
     process.argv = ['node', 'script.js'];
     const argv = await parseArguments(createTestMergedSettings());
     const settings = createTestMergedSettings({
-      telemetry: { target: ServerConfig.TelemetryTarget.GCP },
+      telemetry: { target: ServerConfig.TelemetryTarget.LOCAL },
     });
     await expect(loadCliConfig(settings, 'test-session', argv)).rejects.toThrow(
       /Invalid telemetry configuration: .*Invalid telemetry target/i,

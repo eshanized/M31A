@@ -577,8 +577,6 @@ export enum GenAiOperationName {
 
 export enum GenAiProviderName {
   NVIDIA_NIM = 'nvidia_nim',
-  GCP_GEN_AI = 'gcp.gen_ai',
-  GCP_VERTEX_AI = 'gcp.vertex_ai',
 }
 
 export enum GenAiTokenType {
@@ -903,8 +901,7 @@ export function recordModelRoutingMetrics(
   };
 
   if (event.reasoning) {
-    // GCP metric labels have a maximum string size of 1024 characters.
-    // Apply strict truncation only in CI workflows to avoid masking data for normal users.
+    // Apply strict 1024-char truncation only in CI workflows to avoid masking data for normal users.
     const isStrictTelemetry =
       process.env['M31A_STRICT_TELEMETRY_LIMITS'] === 'true';
     attributes['routing.reasoning'] =

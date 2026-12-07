@@ -149,7 +149,7 @@ describe('loggers', () => {
       vi.spyOn(metrics, 'recordChatCompressionMetrics');
     });
 
-    it('logs the chat compression event to Clearcut', () => {
+    it('logs the chat compression event to telemetry', () => {
       const mockConfig = makeFakeConfig();
 
       const event = makeChatCompressionEvent({

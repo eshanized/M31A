@@ -86,7 +86,7 @@ describe('isAuthenticationError', () => {
     expect(isAuthenticationError({ statusCode: '404' })).toBe(false);
   });
 
-  it('should detect error with nested response.status or response.statusCode: 401 (gaxios/axios style)', () => {
+  it('should detect error with nested response.status or response.statusCode: 401 (axios-style)', () => {
     expect(isAuthenticationError({ response: { status: 401 } })).toBe(true);
     expect(isAuthenticationError({ response: { statusCode: 401 } })).toBe(true);
     expect(isAuthenticationError({ response: { status: '401' } })).toBe(true);
@@ -106,7 +106,7 @@ describe('isAuthenticationError', () => {
   });
 
   it('should detect structured API errors that map to UnauthorizedError via toFriendlyError', () => {
-    const gaxiosError = {
+    const httpError = {
       response: {
         data: {
           error: {
@@ -116,9 +116,9 @@ describe('isAuthenticationError', () => {
         },
       },
     };
-    expect(isAuthenticationError(gaxiosError)).toBe(true);
+    expect(isAuthenticationError(httpError)).toBe(true);
 
-    const badRequestGaxiosError = {
+    const badRequestHttpError = {
       response: {
         data: {
           error: {
@@ -128,7 +128,7 @@ describe('isAuthenticationError', () => {
         },
       },
     };
-    expect(isAuthenticationError(badRequestGaxiosError)).toBe(false);
+    expect(isAuthenticationError(badRequestHttpError)).toBe(false);
   });
 
   it('should detect UnauthorizedError instance', () => {
@@ -395,7 +395,7 @@ describe('toFriendlyError', () => {
     expect(toFriendlyError(error)).toBe(error);
   });
 
-  it('should return original error if not a Gaxios error object', () => {
+  it('should return original error if not an HTTP response error object', () => {
     const error = new Error('Regular Error');
     expect(toFriendlyError(error)).toBe(error);
   });
@@ -442,13 +442,13 @@ describe('getErrorType', () => {
   });
 
   it('should use explicitly set error names', () => {
-    class _GaxiosError extends Error {
+    class _HttpClientError extends Error {
       constructor(message: string) {
         super(message);
-        this.name = 'GaxiosError';
+        this.name = 'HttpClientError';
       }
     }
-    expect(getErrorType(new _GaxiosError('test'))).toBe('GaxiosError');
+    expect(getErrorType(new _HttpClientError('test'))).toBe('HttpClientError');
 
     class BadRequestError3 extends Error {
       constructor(message: string) {
@@ -510,8 +510,8 @@ describe('normalizeError', () => {
     });
   });
 
-  it('extracts clean message, status, code, and details from Gaxios / structured API errors', () => {
-    const gaxiosError = Object.assign(
+  it('extracts clean message, status, code, and details from HTTP / structured API errors', () => {
+    const httpError = Object.assign(
       new Error('Request failed with status code 403'),
       {
         code: '403',
@@ -538,7 +538,7 @@ describe('normalizeError', () => {
       },
     );
 
-    const normalized = normalizeError(gaxiosError);
+    const normalized = normalizeError(httpError);
     expect(normalized.message).toBe(
       'Permission denied on resource project my-project.',
     );
@@ -550,7 +550,7 @@ describe('normalizeError', () => {
         reason: 'IAM_PERMISSION_DENIED',
       },
     ]);
-    expect(normalized.originalError).toBe(gaxiosError);
+    expect(normalized.originalError).toBe(httpError);
   });
 
   it('extracts OAuth2 error_description envelopes from HTTP responses', () => {

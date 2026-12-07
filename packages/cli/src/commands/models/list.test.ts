@@ -465,8 +465,6 @@ describe('models list command', () => {
     it('should throw when enforcedType is set and no authentication is configured', async () => {
       vi.stubEnv('NVIDIA_API_KEY', '');
       vi.stubEnv('NVIDIA_NIM_BASE_URL', '');
-      vi.stubEnv('CLOUD_SHELL', '');
-      vi.stubEnv('M31A_USE_COMPUTE_ADC', '');
 
       const mockRefreshAuth = vi.fn().mockResolvedValue(undefined);
       mockLoadCliConfig.mockResolvedValueOnce({

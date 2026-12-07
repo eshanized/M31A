@@ -555,7 +555,7 @@ describe('retryWithBackoff', () => {
       expect(mockFn).toHaveBeenCalledTimes(2);
     });
 
-    it('should retry on gaxios-style SSL error with code property', async () => {
+    it('should retry on HTTP-client SSL error with code property', async () => {
       // This matches the exact structure from issue #17318
       const error = new Error(
         'request to https://api.example.com/v1/streamGenerateContent failed',

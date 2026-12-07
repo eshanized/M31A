@@ -153,11 +153,7 @@ export * from './skills/skillManager.js';
 export * from './skills/skillLoader.js';
 
 // Export IDE detection helpers
-export {
-  IDE_DEFINITIONS,
-  type IdeInfo,
-  isCloudShell,
-} from './ide/detect-ide.js';
+export { IDE_DEFINITIONS, type IdeInfo } from './ide/detect-ide.js';
 
 // Export Shell Execution Service
 export * from './services/shellExecutionService.js';

@@ -473,7 +473,7 @@ function enforceRoleConstraints(
 
 /**
  * Deep-scrubs the history to remove any non-standard properties from Content and Part objects.
- * This ensures compatibility with strict APIs (like Vertex AI) that reject unknown fields.
+ * This ensures compatibility with strict APIs that reject unknown fields.
  */
 export function scrubHistory(history: HistoryTurn[]): HistoryTurn[] {
   const result: HistoryTurn[] = [];

@@ -1,12 +1,12 @@
 import { parseStructuredApiError } from './apiErrors.js';
 
-interface GaxiosError {
+interface HttpResponseError {
   response?: {
     data?: unknown;
   };
 }
 
-function isGaxiosError(error: unknown): error is GaxiosError {
+function isHttpResponseError(error: unknown): error is HttpResponseError {
   return (
     typeof error === 'object' &&
     error !== null &&
@@ -194,8 +194,8 @@ function isResponseData(data: unknown): data is ResponseData {
 }
 
 export function toFriendlyError(error: unknown): unknown {
-  // Parse generic Gaxios HTTP errors into typed error classes.
-  if (isGaxiosError(error)) {
+  // Parse generic HTTP response errors into typed error classes.
+  if (isHttpResponseError(error)) {
     const data = parseResponseData(error);
     if (data && data.error && data.error.message && data.error.code) {
       switch (data.error.code) {
@@ -212,9 +212,8 @@ export function toFriendlyError(error: unknown): unknown {
   return error;
 }
 
-function parseResponseData(error: GaxiosError): ResponseData | undefined {
+function parseResponseData(error: HttpResponseError): ResponseData | undefined {
   let data = error.response?.data;
-  // Inexplicably, Gaxios sometimes doesn't JSONify the response data.
   if (typeof data === 'string') {
     try {
       data = JSON.parse(data);
@@ -405,7 +404,7 @@ export interface NormalizedErrorInfo {
 
 /**
  * Extracts normalized diagnostic information (message, status, code, details)
- * defensively from arbitrary error shapes (HTTP / Gaxios errors,
+ * defensively from arbitrary error shapes (HTTP response errors,
  * OAuth2 / JSON-RPC payloads, StructuredError, standard Error + cause,
  * primitives, circular objects, and empty values).
  */

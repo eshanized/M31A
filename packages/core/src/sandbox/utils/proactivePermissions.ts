@@ -196,18 +196,6 @@ export async function getProactiveToolSuggestions(
     // Codex stores config, auth, sessions, logs and SQLite-backed state under
     // CODEX_HOME. The user explicitly approves this directory as mutable state.
     primaryCachePaths.push(codexHome);
-  } else if (normalizedCommand === 'gemini') {
-    const geminiHome = getAbsoluteOverride(
-      environment,
-      'GEMINI_CLI_HOME',
-      home,
-    );
-    const geminiConfig = path.join(geminiHome, '.gemini');
-    readOnlyPaths.push(path.join(geminiConfig, 'settings.json'));
-    primaryCachePaths.push(path.join(geminiConfig, 'oauth_creds.json'));
-    for (const directory of ['history', 'tmp', 'extensions', 'skills']) {
-      primaryCachePaths.push(path.join(geminiConfig, directory));
-    }
   } else if (normalizedCommand === 'opencode') {
     const opencodeConfig = getAbsoluteOverride(
       environment,

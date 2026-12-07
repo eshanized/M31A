@@ -30,15 +30,11 @@ describe('telemetry/config helpers', () => {
   describe('parseTelemetryTargetValue', () => {
     it('parses string values', () => {
       expect(parseTelemetryTargetValue('local')).toBe(TelemetryTarget.LOCAL);
-      expect(parseTelemetryTargetValue('gcp')).toBe(TelemetryTarget.GCP);
     });
 
     it('accepts enum values', () => {
       expect(parseTelemetryTargetValue(TelemetryTarget.LOCAL)).toBe(
         TelemetryTarget.LOCAL,
-      );
-      expect(parseTelemetryTargetValue(TelemetryTarget.GCP)).toBe(
-        TelemetryTarget.GCP,
       );
     });
 
@@ -191,7 +187,7 @@ describe('telemetry/config helpers', () => {
       };
       const env = {
         M31A_TELEMETRY_ENABLED: '1',
-        M31A_TELEMETRY_TARGET: 'gcp',
+        M31A_TELEMETRY_TARGET: 'local',
         M31A_TELEMETRY_OTLP_ENDPOINT: 'http://env:4317',
         M31A_TELEMETRY_OTLP_PROTOCOL: 'http',
         M31A_TELEMETRY_LOG_PROMPTS: 'true',
@@ -210,7 +206,7 @@ describe('telemetry/config helpers', () => {
       const resolvedEnv = await resolveTelemetrySettings({ env, settings });
       expect(resolvedEnv).toEqual({
         enabled: true,
-        target: TelemetryTarget.GCP,
+        target: TelemetryTarget.LOCAL,
         otlpEndpoint: 'http://env:4317',
         otlpProtocol: 'http',
         logPrompts: true,
@@ -231,35 +227,7 @@ describe('telemetry/config helpers', () => {
         logPrompts: false,
         outfile: 'argv.log',
         useCollector: true, // from env as no argv option
-        useCliAuth: undefined,
       });
-    });
-
-    it('resolves useCliAuth from settings', async () => {
-      const settings = {
-        useCliAuth: true,
-      };
-      const resolved = await resolveTelemetrySettings({ settings });
-      expect(resolved.useCliAuth).toBe(true);
-    });
-
-    it('resolves useCliAuth from env', async () => {
-      const env = {
-        M31A_TELEMETRY_USE_CLI_AUTH: 'true',
-      };
-      const resolved = await resolveTelemetrySettings({ env });
-      expect(resolved.useCliAuth).toBe(true);
-    });
-
-    it('env overrides settings for useCliAuth', async () => {
-      const settings = {
-        useCliAuth: false,
-      };
-      const env = {
-        M31A_TELEMETRY_USE_CLI_AUTH: 'true',
-      };
-      const resolved = await resolveTelemetrySettings({ env, settings });
-      expect(resolved.useCliAuth).toBe(true);
     });
 
     it('falls back to OTEL_EXPORTER_OTLP_ENDPOINT when M31A var is missing', async () => {

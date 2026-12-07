@@ -149,7 +149,7 @@ describe('bugCommand', () => {
           config: {
             getModel: () => 'm31a-pro',
             getBugCommand: () => undefined,
-            getContentGeneratorConfig: () => ({ authType: 'vertex-ai' }),
+            getContentGeneratorConfig: () => ({ authType: 'nvidia-nim' }),
             storage: {
               getProjectTempDir: () => '/tmp/m31a',
             },
@@ -197,7 +197,7 @@ describe('bugCommand', () => {
           config: {
             getModel: () => 'm31a-pro',
             getBugCommand: () => ({ urlTemplate: customTemplate }),
-            getContentGeneratorConfig: () => ({ authType: 'vertex-ai' }),
+            getContentGeneratorConfig: () => ({ authType: 'nvidia-nim' }),
             getSessionId: vi.fn().mockReturnValue('test-session-id'),
           } as unknown as Config,
           m31aClient: {
@@ -219,7 +219,7 @@ describe('bugCommand', () => {
 * **Operating System:** test-platform v20.0.0
 * **Sandbox Environment:** test
 * **Model Version:** m31a-pro
-* **Auth Type:** vertex-ai
+* **Auth Type:** nvidia-nim
 * **Memory Usage:** 100 MB
 * **Terminal Name:** Test Terminal
 * **Terminal Background:** #000000
