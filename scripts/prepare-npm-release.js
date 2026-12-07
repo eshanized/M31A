@@ -24,10 +24,43 @@ fs.cpSync(sourceBundleDir, path.join(releaseDir, 'bundle'), {
 });
 fs.rmSync(path.join(releaseDir, 'bundle/esbuild.json'), { force: true });
 
+const WEBSITE_BASE = 'https://eshanized.is-a.dev/M31A';
+const GITHUB_BLOB_BASE = 'https://github.com/eshanized/M31A/blob/master';
+const GITHUB_RAW_BASE =
+  'https://raw.githubusercontent.com/eshanized/M31A/master';
+
+/**
+ * Rewrites repository-relative Markdown/HTML links so that `README.md` renders
+ * cleanly with working images and docs links on npmjs.com.
+ * @param {string} readmeText
+ */
+function transformReadmeForNpm(readmeText) {
+  return readmeText
+    .replaceAll('src="./M31A.svg"', `src="${GITHUB_RAW_BASE}/M31A.svg"`)
+    .replaceAll('src="./.screenshots/', `src="${GITHUB_RAW_BASE}/.screenshots/`)
+    .replace(
+      /\]\(\.\/website\/docs\/([^)#\s]+)\.md(#[^)\s]+)?\)/g,
+      (_match, docPath, hash = '') =>
+        `](${WEBSITE_BASE}/docs/${docPath}${hash})`,
+    )
+    .replace(
+      /(href="|]\()\.\//g,
+      (_match, prefix) => `${prefix}${GITHUB_BLOB_BASE}/`,
+    );
+}
+
 for (const file of ['README.md', 'LICENSE']) {
   const src = path.resolve(rootDir, file);
   if (fs.existsSync(src)) {
-    fs.copyFileSync(src, path.join(releaseDir, file));
+    if (file === 'README.md') {
+      const content = fs.readFileSync(src, 'utf-8');
+      fs.writeFileSync(
+        path.join(releaseDir, file),
+        transformReadmeForNpm(content),
+      );
+    } else {
+      fs.copyFileSync(src, path.join(releaseDir, file));
+    }
   }
 }
 
@@ -39,8 +72,21 @@ const publishPkg = {
   name: rootPkg.name || 'm31a',
   version: rootPkg.version,
   description:
-    'M31A — open-source agentic coding terminal powered by NVIDIA NIM',
-  keywords: ['ai', 'cli', 'coding-agent', 'nvidia-nim', 'm31a', 'terminal'],
+    'M31A — open-source terminal AI coding agent powered by NVIDIA NIM, Groq, OpenRouter, TokenRouter, and MCP',
+  keywords: [
+    'ai',
+    'cli',
+    'coding-agent',
+    'nvidia-nim',
+    'groq',
+    'openrouter',
+    'tokenrouter',
+    'mcp',
+    'telegram',
+    'impact-analysis',
+    'm31a',
+    'terminal',
+  ],
   author: rootPkg.author,
   license: rootPkg.license,
   engines: rootPkg.engines,
