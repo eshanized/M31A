@@ -1,0 +1,21 @@
+{
+  "name": "m31a-remote-cloud",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Hosted Telegram Bot + Multi-Tenant WebSocket Tunnel Relay for M31A Remote Assistant.",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
+  },
+  "dependencies": {
+    "ws": "8.22.0"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.4"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
