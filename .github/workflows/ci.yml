@@ -239,12 +239,53 @@ jobs:
             tests/perf-tests/baselines.json
           if-no-files-found: 'ignore'
 
+  integrations:
+    name: 'Integrations (${{ matrix.node-version }})'
+    runs-on: 'ubuntu-latest'
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version:
+          - '20.x'
+          - '22.x'
+    steps:
+      - name: 'Checkout'
+        uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' # ratchet:actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: 'Set up Node.js ${{ matrix.node-version }}'
+        uses: 'actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1' # ratchet:actions/setup-node@v7.1.0
+        with:
+          node-version: '${{ matrix.node-version }}'
+          cache: 'npm'
+          cache-dependency-path: 'integrations/*/package-lock.json'
+
+      - name: 'Validate & test telegram-serverless'
+        working-directory: 'integrations/telegram-serverless'
+        env:
+          NO_COLOR: 'true'
+        run: |
+          npm ci
+          npm run validate
+          npm run test:ci
+
+      - name: 'Validate & test remote-cloud'
+        working-directory: 'integrations/remote-cloud'
+        env:
+          NO_COLOR: 'true'
+        run: |
+          npm ci
+          npm run validate
+          npm run test:ci
+
   ci:
     name: 'CI Gate'
     if: '${{ always() }}'
     needs:
       - 'lint'
       - 'test'
+      - 'integrations'
       - 'perf-regression'
       - 'test_macos'
     runs-on: 'ubuntu-latest'
@@ -253,10 +294,11 @@ jobs:
         env:
           LINT_RESULT: '${{ needs.lint.result }}'
           TEST_RESULT: '${{ needs.test.result }}'
+          INTEGRATIONS_RESULT: '${{ needs.integrations.result }}'
           PERF_RESULT: '${{ needs.perf-regression.result }}'
         run: |
-          if [[ "${LINT_RESULT}" != "success" || "${TEST_RESULT}" != "success" || "${PERF_RESULT}" != "success" ]]; then
-            echo "Required CI jobs failed (lint=${LINT_RESULT}, test=${TEST_RESULT}, perf-regression=${PERF_RESULT})."
+          if [[ "${LINT_RESULT}" != "success" || "${TEST_RESULT}" != "success" || "${INTEGRATIONS_RESULT}" != "success" || "${PERF_RESULT}" != "success" ]]; then
+            echo "Required CI jobs failed (lint=${LINT_RESULT}, test=${TEST_RESULT}, integrations=${INTEGRATIONS_RESULT}, perf-regression=${PERF_RESULT})."
             exit 1
           fi
           echo "All required CI jobs passed."
