@@ -11,17 +11,11 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  cpSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, cpSync } from 'node:fs';
 import { dirname, join, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { glob } from 'glob';
+import { copyDocsToTarget } from './utils/docus-docs.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = join(__dirname, '..');
@@ -55,23 +49,13 @@ for (const file of policyFiles) {
 
 console.log(`Copied ${policyFiles.length} policy files to bundle/policies/`);
 
-// 3. Copy Documentation (docs/ or fallback website/docs/) into bundle/docs/
-const docsSrc = join(root, 'docs');
-const websiteDocsSrc = join(root, 'website', 'docs');
+// 3. Copy Documentation (docs/content/en/ or legacy docs/) into bundle/docs/
 const docsDest = join(bundleDir, 'docs');
-if (existsSync(docsDest)) {
-  rmSync(docsDest, { recursive: true, force: true });
-}
-if (existsSync(docsSrc)) {
-  cpSync(docsSrc, docsDest, { recursive: true, dereference: true });
+const copiedKind = copyDocsToTarget(root, docsDest);
+if (copiedKind === 'docus') {
+  console.log('Copied docs/content/en to bundle/docs/');
+} else if (copiedKind === 'legacy') {
   console.log('Copied docs to bundle/docs/');
-} else if (existsSync(websiteDocsSrc)) {
-  cpSync(websiteDocsSrc, docsDest, { recursive: true, dereference: true });
-  const sidebarMarker = join(docsDest, 'sidebar.json');
-  if (!existsSync(sidebarMarker)) {
-    writeFileSync(sidebarMarker, '{}\n', 'utf8');
-  }
-  console.log('Copied website/docs to bundle/docs/');
 }
 
 // 4. Copy Built-in Skills (packages/core/src/skills/builtin)

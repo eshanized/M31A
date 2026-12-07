@@ -12,8 +12,9 @@
 // limitations under the License.
 
 import { execSync } from 'node:child_process';
-import { writeFileSync, existsSync, cpSync, rmSync } from 'node:fs';
+import { writeFileSync, existsSync } from 'node:fs';
 import { join, basename } from 'node:path';
+import { copyDocsToTarget } from './utils/docus-docs.js';
 
 if (!process.cwd().includes('packages')) {
   console.error('must be invoked from a package directory');
@@ -39,13 +40,10 @@ execSync('node ../../scripts/copy_files.js', { stdio: 'inherit' });
 
 // Copy documentation for the core package if present; clean stale dist/docs otherwise
 if (packageName === 'core') {
-  const docsSource = join(process.cwd(), '..', '..', 'docs');
+  const repoRoot = join(process.cwd(), '..', '..');
   const docsTarget = join(process.cwd(), 'dist', 'docs');
-  if (existsSync(docsTarget)) {
-    rmSync(docsTarget, { recursive: true, force: true });
-  }
-  if (existsSync(docsSource)) {
-    cpSync(docsSource, docsTarget, { recursive: true, dereference: true });
+  const copiedKind = copyDocsToTarget(repoRoot, docsTarget);
+  if (copiedKind) {
     console.log('Copied documentation to dist/docs');
   }
 }

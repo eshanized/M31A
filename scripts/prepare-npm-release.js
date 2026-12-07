@@ -39,9 +39,19 @@ function transformReadmeForNpm(readmeText) {
     .replaceAll('src="./M31A.svg"', `src="${GITHUB_RAW_BASE}/M31A.svg"`)
     .replaceAll('src="./.screenshots/', `src="${GITHUB_RAW_BASE}/.screenshots/`)
     .replace(
-      /\]\(\.\/website\/docs\/([^)#\s]+)\.md(#[^)\s]+)?\)/g,
-      (_match, docPath, hash = '') =>
-        `](${WEBSITE_BASE}/docs/${docPath}${hash})`,
+      /\]\(\.\/docs\/content\/(en|bn|hi)\/([^)#\s]+)\.md(#[^)\s]+)?\)/g,
+      (_match, locale, docPath, hash = '') => {
+        const cleanPath = docPath
+          .split('/')
+          .map((segment) => segment.replace(/^\d+\./, ''))
+          .join('/')
+          .replace(/\/index$/, '');
+        return `](${WEBSITE_BASE}/${locale}/${cleanPath}${hash})`;
+      },
+    )
+    .replace(
+      /\]\(\.\/(?:website|docs)\/docs\/([^)#\s]+)\.md(#[^)\s]+)?\)/g,
+      (_match, docPath, hash = '') => `](${WEBSITE_BASE}/en/${docPath}${hash})`,
     )
     .replace(
       /(href="|]\()\.\//g,
