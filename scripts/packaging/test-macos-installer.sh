@@ -95,7 +95,9 @@ assert_macos_runtime() {
   test -d /usr/local/lib/m31a/examples
   test -f /usr/local/lib/m31a/worker/worker-entry.js
 
-  rm -rf "/tmp/m31a-runtime-${expected_ver}-"* || true
+  local runtime_root="${TMPDIR:-/tmp}"
+  runtime_root="${runtime_root%/}"
+  rm -rf "${runtime_root}/m31a-runtime-${expected_ver}-"* "/tmp/m31a-runtime-${expected_ver}-"* || true
 
   # Verify SEA binary works from an unrelated directory without Node on PATH
   local ver_out help_out
@@ -113,9 +115,9 @@ assert_macos_runtime() {
   fi
 
   local runtime_dir
-  runtime_dir="$(find /tmp -maxdepth 1 -type d -name "m31a-runtime-${expected_ver}-*" 2>/dev/null | head -n 1 || true)"
+  runtime_dir="$(find "${runtime_root}" /tmp -maxdepth 1 -type d -name "m31a-runtime-${expected_ver}-*" 2>/dev/null | head -n 1 || true)"
   if [[ -z "${runtime_dir}" ]]; then
-    echo "Expected extracted SEA runtime directory matching /tmp/m31a-runtime-${expected_ver}-*" >&2
+    echo "Expected extracted SEA runtime directory matching ${runtime_root}/m31a-runtime-${expected_ver}-*" >&2
     exit 1
   fi
 

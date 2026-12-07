@@ -371,7 +371,7 @@ jobs:
             --formats arch \
             --out-dir dist/prev/arch \
             --payload-out-dir dist/prev-payload/linux-x64 \
-            --no-build-installers
+            --skip-build
 
       - name: 'Build & integration test Arch package (fresh & cross-version upgrade) in Arch Linux container'
         env:

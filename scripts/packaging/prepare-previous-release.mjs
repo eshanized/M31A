@@ -227,12 +227,13 @@ async function main() {
         default: process.env['GITHUB_REPOSITORY'] || 'eshanized/M31A',
       },
       'build-installers': { type: 'boolean', default: true },
+      'skip-build': { type: 'boolean', default: false },
     },
   });
 
   if (!values['current-version'] || !values.target || !values['out-dir']) {
     throw new Error(
-      'Usage: prepare-previous-release.mjs --current-version <ver> --target <target> --out-dir <dir> [--formats deb,rpm|arch|msi|pkg] [--payload-out-dir <dir>] [--repo owner/name] [--no-build-installers]',
+      'Usage: prepare-previous-release.mjs --current-version <ver> --target <target> --out-dir <dir> [--formats deb,rpm|arch|msi|pkg] [--payload-out-dir <dir>] [--repo owner/name] [--skip-build]',
     );
   }
 
@@ -321,7 +322,9 @@ async function main() {
     );
     extractArchive(archivePath, target, payloadOutDir);
 
-    if (values['build-installers']) {
+    const shouldBuildInstallers =
+      values['build-installers'] && !values['skip-build'];
+    if (shouldBuildInstallers) {
       if (target.startsWith('linux-')) {
         const linuxFmts = formats.filter((f) =>
           ['deb', 'rpm', 'arch'].includes(f),
@@ -370,8 +373,10 @@ async function main() {
     }
   }
 
+  const shouldBuildInstallers =
+    values['build-installers'] && !values['skip-build'];
   for (const fmt of formats) {
-    if (!values['build-installers']) continue;
+    if (!shouldBuildInstallers) continue;
     const p = prevArtifacts[formatToKey[fmt]];
     if (!p || !existsSync(p)) {
       throw new Error(`Expected previous release artifact missing: ${p}`);

@@ -89,22 +89,47 @@ function verifyInkWorkerIpc(executablePath, cwd) {
     });
     let stderr = '';
     let settled = false;
+    let shuttingDown = false;
     let pollTimer;
     let timeoutTimer;
-    const finish = (err) => {
+    const resolveAfterExit = (err) => {
       if (settled) return;
       settled = true;
       if (pollTimer) clearInterval(pollTimer);
       if (timeoutTimer) clearTimeout(timeoutTimer);
-      try {
-        child.kill();
-      } catch {
-        // Ignore kill failures if process already exited
-      }
       if (err) {
         rejectPromise(err);
       } else {
         resolvePromise();
+      }
+    };
+    const finish = (err) => {
+      if (shuttingDown || settled) return;
+      shuttingDown = true;
+      if (pollTimer) clearInterval(pollTimer);
+      if (timeoutTimer) clearTimeout(timeoutTimer);
+      const killTimer = setTimeout(() => {
+        try {
+          child.kill('SIGKILL');
+        } catch {
+          // Ignore if process already exited
+        }
+        resolveAfterExit(err);
+      }, 3000);
+      child.once('close', () => {
+        clearTimeout(killTimer);
+        resolveAfterExit(err);
+      });
+      try {
+        if (child.exitCode !== null || child.signalCode !== null) {
+          clearTimeout(killTimer);
+          resolveAfterExit(err);
+        } else {
+          child.kill();
+        }
+      } catch {
+        clearTimeout(killTimer);
+        resolveAfterExit(err);
       }
     };
     timeoutTimer = setTimeout(() => {
@@ -120,11 +145,13 @@ function verifyInkWorkerIpc(executablePath, cwd) {
     });
     child.on('error', (err) => finish(err));
     child.on('exit', (code, signal) => {
-      finish(
-        new Error(
-          `Ink worker exited unexpectedly (code=${code}, signal=${signal}): ${stderr}`,
-        ),
-      );
+      if (!shuttingDown) {
+        finish(
+          new Error(
+            `Ink worker exited unexpectedly (code=${code}, signal=${signal}): ${stderr}`,
+          ),
+        );
+      }
     });
     child.on('message', (msg) => {
       if (msg && msg.type === 'clearDone') {
@@ -220,8 +247,18 @@ async function verifySoloPortableExecutable(exePath, expectedVersion) {
       `Verified standalone m31a.exe executes independently (CLI + Ink worker IPC + extracted assets) (${verRes.stdout.trim()}).`,
     );
   } finally {
-    rmSync(soloDir, { recursive: true, force: true });
-    rmSync(testCwd, { recursive: true, force: true });
+    rmSync(soloDir, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
+    rmSync(testCwd, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   }
 }
 
