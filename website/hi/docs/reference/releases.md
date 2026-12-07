@@ -3,12 +3,13 @@ title: रिलीज
 description: पब्लिश्ड M31A वर्जन और आधिकारिक रिलीज नोट्स और आर्टिफैक्ट्स के लिंक्स।
 ---
 
-M31A [GitHub Releases](https://github.com/eshanized/M31A/releases) के माध्यम से रिलीज होता है। प्रत्येक रिलीज सोर्स आर्काइव्स, बंडल आर्काइव्स, क्रॉस-प्लेटफॉर्म स्टैंडअलोन बाइनरी, और एक `SHA256SUMS` फाइल पब्लिश करता है।
+M31A [GitHub Releases](https://github.com/eshanized/M31A/releases) के माध्यम से रिलीज होता है। प्रत्येक रिलीज सोर्स आर्काइव्स, बंडल आर्काइव्स, OS-नेटिव इंस्टॉलर (`.msi`, `.pkg`, `.dmg`, `.deb`, `.rpm`, `.pkg.tar.zst`), क्रॉस-प्लेटफॉर्म स्टैंडअलोन SEA बाइनरी, और एक `SHA256SUMS.txt` फाइल पब्लिश करता है।
 
 ## हाल के वर्जन
 
 | वर्जन | पब्लिश्ड | रिलीज नोट्स |
 | --- | --- | --- |
+| `v0.2.4` | 2026-12-07 | [Changelog](https://github.com/eshanized/M31A/blob/master/CHANGELOG.md) |
 | `v0.2.3` | 2026-12-05 | [नोट्स](https://github.com/eshanized/M31A/releases/tag/v0.2.3) |
 | `v0.2.2` | 2026-12-03 | [नोट्स](https://github.com/eshanized/M31A/releases/tag/v0.2.2) |
 | `v0.2.1` | 2026-12-02 | [नोट्स](https://github.com/eshanized/M31A/releases/tag/v0.2.1) |
@@ -23,22 +24,22 @@ M31A [GitHub Releases](https://github.com/eshanized/M31A/releases) के मा
 | `v0.1.8` | 2026-10-13 | [नोट्स](https://github.com/eshanized/M31A/releases/tag/v0.1.8) |
 | `v0.1.7` | 2026-10-11 | [नोट्स](https://github.com/eshanized/M31A/releases/tag/v0.1.7) |
 
-यहां डॉक्यूमेंटेड npm पैकेज वर्जन `0.2.3` है। किसी दिए गए टैग के लिए निर्णायक चेंज लिस्ट के लिए हमेशा आधिकारिक रिलीज नोट्स देखें।
+यहां डॉक्यूमेंटेड npm पैकेज वर्जन `0.2.4` है। किसी दिए गए टैग के लिए निर्णायक चेंज लिस्ट के लिए हमेशा आधिकारिक रिलीज नोट्स देखें।
 
 ## आर्टिफैक्ट प्रकार
 
 - **npm पैकेज** — `m31a`, `npm install -g m31a` या `npx m31a` से इंस्टॉल।
+- **नेटिव OS इंस्टॉलर** — `.msi` (Windows x64), `.pkg` और `.dmg` (macOS Intel/Apple Silicon), `.deb` और `.rpm` (Linux x86_64/ARM64), और Arch `.pkg.tar.zst` (पहले से Node.js की आवश्यकता नहीं)।
 - **सोर्स टारबॉल्स** — रिपॉजिटरी टैग्स से जनरेटेड।
 - **बंडल आर्काइव्स** — esbuild-बंडल्ड CLI प्लस एसेट्स।
 - **SEA बाइनरी** — Linux (x64/arm64), macOS (arm64/x64), और Windows (x64) के लिए सिंगल-एक्सीक्यूटेबल एप्लिकेशन्स।
-- **सैंडबॉक्स इमेज** — `ghcr.io/eshanized/m31a-sandbox:0.2.3`।
+- **सैंडबॉक्स इमेज** — `ghcr.io/eshanized/m31a-sandbox:0.2.4`।
 
 ## डाउनलोड वेरिफाई करना
 
 ```bash
-sha256sum -c SHA256SUMS --ignore-missing
-chmod +x m31a-linux-x64
-sudo mv m31a-linux-x64 /usr/local/bin/m31a
+sha256sum -c SHA256SUMS.txt --ignore-missing
+sudo apt install ./m31a_0.2.4_amd64.deb
 m31a --version
 ```
 

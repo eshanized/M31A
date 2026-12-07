@@ -6,6 +6,41 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v0.2.4] - 2026-12-07
+
+### Added
+
+- **Cross-platform OS-native installers (`packaging/`, `scripts/packaging/`):**
+  Added `.msi` + verified solo portable `.exe` (`win32-x64` via WiX Toolset
+  `6.0.2`), `.pkg` + `.dmg` (`darwin-x64` & `darwin-arm64`), `.deb` + `.rpm`
+  (`linux-x64` & `linux-arm64` via pinned nFPM `v2.49.0`), and Arch Linux
+  `.pkg.tar.zst` (`linux-x64` via `makepkg`), integrated into
+  `.github/workflows/release.yml` with real container/runner
+  install-upgrade-uninstall verification and `SHA256SUMS.txt`.
+- **M31A Remote Assistant (`@m31a/cli`, `integrations/`):** Added local
+  ACP-backed `m31a remote` gateway (`setup`, `start`, `connect`, `stop`,
+  `status`, `pair`, `workspaces`, `config`, `doctor`) plus **Telegram Serverless
+  (`integrations/telegram-serverless`)** and **Self-Hosted Cloud Relay
+  (`integrations/remote-cloud`)** backends with OS keychain secret isolation and
+  interactive Telegram tool approval buttons.
+- **TokenRouter built-in provider (`@m31a/core`, `@m31a/cli`):** Added
+  first-class `TokenRouter` provider support (`TOKENROUTER_API_KEY`,
+  `TOKENROUTER_MODEL`, `TOKENROUTER_BASE_URL`), live model catalogue discovery,
+  and ACP selection (`#148`).
+
+### Changed & Fixed
+
+- **Documentation & npm package presentation:** Updated `README.md` (and
+  localized `README.hi.md` / `README.bn-BD.md`), website guides (`intro.md`,
+  `installation.md`, `releases.md`, `sandboxing.md`, `build-system.md`), removed
+  stale VS Code companion references, and updated
+  `scripts/prepare-npm-release.js` so relative links and screenshots rewrite to
+  canonical GitHub/docs URLs for `npmjs.com`.
+- **CI, ESLint & link hygiene:** Replaced direct property `typeof` checks in
+  `packages/core/src/providers/catalogue/adapters.ts` with `getBooleanProp`,
+  fixed broken Markdown links flagged by `lychee`, and enforced strict
+  `yamllint` formatting in `packaging/linux/nfpm.yaml.tmpl`.
+
 ## [v0.2.3] - 2026-12-05
 
 ### Added

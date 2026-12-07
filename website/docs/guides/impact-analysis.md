@@ -40,7 +40,6 @@ Every relationship carries `resolutionStatus` (`statically_resolved`, `partially
 - Dynamic `import(expr)`, non-literal `require(expr)`, `eval()`, `new Function()`, and dynamic Python `importlib`/`getattr` calls are disclosed in `unresolvedReferences` rather than guessed.
 - Absent LCOV reports or files with no matching executable lines are reported as unavailable/unmeasured rather than `0%` coverage; malformed `DA:` records emit diagnostics rather than synthetic hits.
 - Risk calculations use the complete discovered impact set; `max_results` limits returned entries only and does not change the score.
-- When connected to the VS Code companion extension, M31A Impact enriches reports with live LSP diagnostics (`getDiagnostics`). The companion does not currently expose definition, reference, or call-hierarchy RPCs; Impact operates fully without an IDE connection.
 
 ## Usage
 

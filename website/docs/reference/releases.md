@@ -5,13 +5,15 @@ description: Published M31A versions and links to official release notes and art
 
 M31A is released through
 [GitHub Releases](https://github.com/eshanized/M31A/releases). Each release
-publishes source archives, bundle archives, cross-platform standalone binaries,
-and a `SHA256SUMS` file.
+publishes source archives, bundle archives, OS-native installers (`.msi`, `.pkg`,
+`.dmg`, `.deb`, `.rpm`, `.pkg.tar.zst`), cross-platform standalone SEA binaries,
+and a `SHA256SUMS.txt` checksum file.
 
 ## Recent versions
 
 | Version | Published | Release notes |
 | --- | --- | --- |
+| `v0.2.4` | 2026-12-07 | [Changelog](https://github.com/eshanized/M31A/blob/master/CHANGELOG.md) |
 | `v0.2.3` | 2026-12-05 | [Notes](https://github.com/eshanized/M31A/releases/tag/v0.2.3) |
 | `v0.2.2` | 2026-12-03 | [Notes](https://github.com/eshanized/M31A/releases/tag/v0.2.2) |
 | `v0.2.1` | 2026-12-02 | [Notes](https://github.com/eshanized/M31A/releases/tag/v0.2.1) |
@@ -26,24 +28,26 @@ and a `SHA256SUMS` file.
 | `v0.1.8` | 2026-10-13 | [Notes](https://github.com/eshanized/M31A/releases/tag/v0.1.8) |
 | `v0.1.7` | 2026-10-11 | [Notes](https://github.com/eshanized/M31A/releases/tag/v0.1.7) |
 
-The npm package version currently documented here is `0.2.3`. Always prefer the
+The npm package version currently documented here is `0.2.4`. Always prefer the
 official release notes for the definitive change list of a given tag.
 
 ## Artifact types
 
 - **npm package** — `m31a`, installed with `npm install -g m31a` or `npx m31a`.
+- **Native OS installers** — `.msi` (Windows x64), `.pkg` & `.dmg` (macOS
+  Apple Silicon & Intel), `.deb` & `.rpm` (Linux x86_64 & ARM64), and Arch Linux
+  `.pkg.tar.zst` (x86_64), requiring no preinstalled Node.js.
 - **Source tarballs** — generated from repository tags.
 - **Bundle archives** — the esbuild-bundled CLI plus assets.
-- **SEA binaries** — single-executable applications for Linux (x64/arm64),
-  macOS (arm64/x64), and Windows (x64).
-- **Sandbox image** — `ghcr.io/eshanized/m31a-sandbox:0.2.3`.
+- **SEA archives** — standalone single-executable archives for Linux
+  (`x64`/`arm64`), macOS (`arm64`/`x64`), and Windows (`x64`).
+- **Sandbox image** — `ghcr.io/eshanized/m31a-sandbox:0.2.4`.
 
 ## Verifying downloads
 
 ```bash
-sha256sum -c SHA256SUMS --ignore-missing
-chmod +x m31a-linux-x64
-sudo mv m31a-linux-x64 /usr/local/bin/m31a
+sha256sum -c SHA256SUMS.txt --ignore-missing
+sudo apt install ./m31a_0.2.4_amd64.deb
 m31a --version
 ```
 

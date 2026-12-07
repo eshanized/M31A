@@ -5,7 +5,7 @@
 <h1 align="center">M31A — ওপেন-সোর্স টার্মিনাল AI কোডিং এজেন্ট</h1>
 
 <p align="center">
-  <strong>NVIDIA NIM, MCP এবং VS Code ইন্টিগ্রেশন-চালিত টার্মিনালকেন্দ্রিক AI কোডিং এজেন্ট ও স্ট্যাটিক কোড-ইন্টেলিজেন্স CLI।</strong>
+  <strong>NVIDIA NIM, Groq, OpenRouter, TokenRouter, MCP এবং Telegram Remote Assistant দ্বারা চালিত টার্মিনালকেন্দ্রিক AI কোডিং এজেন্ট CLI।</strong>
 </p>
 
 <p align="center">
@@ -20,17 +20,18 @@
   <a href="https://github.com/eshanized/M31A/releases"><img src="https://img.shields.io/github/v/release/eshanized/M31A" alt="সর্বশেষ GitHub রিলিজ" /></a>
   <a href="https://github.com/eshanized/M31A/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/eshanized/M31A/ci.yml?branch=master&label=CI" alt="CI বিল্ডের অবস্থা" /></a>
   <a href="https://github.com/eshanized/M31A"><img src="https://img.shields.io/github/stars/eshanized/M31A?style=flat" alt="GitHub স্টার" /></a>
+  <a href="https://m31a.tonmoyinfrastructure.org/"><img src="https://img.shields.io/badge/Website-M31A-ff5a4a" alt="অফিশিয়াল M31A ওয়েবসাইট" /></a>
   <a href="https://eshanized.is-a.dev/M31A/"><img src="https://img.shields.io/badge/Docs-VitePress-646CFF" alt="M31A VitePress ডকুমেন্টেশন" /></a>
   <a href="https://build.nvidia.com/"><img src="https://img.shields.io/badge/Powered_by-NVIDIA_NIM-76B900" alt="NVIDIA NIM দ্বারা চালিত" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="MIT লাইসেন্স" /></a>
 </p>
 
 <p align="center">
+  <a href="https://m31a.tonmoyinfrastructure.org/">অফিশিয়াল ওয়েবসাইট</a> |
   <a href="#quick-start">দ্রুত শুরু</a> |
   <a href="#installation">ইনস্টলেশন</a> |
   <a href="#key-features">প্রধান বৈশিষ্ট্য</a> |
   <a href="#m31a-impact-static-dependency-analysis">M31A Impact</a> |
-  <a href="#vs-code-integration">VS Code ইন্টিগ্রেশন</a> |
   <a href="#documentation">ডকুমেন্টেশন</a> |
   <a href="#faq">প্রায়শই জিজ্ঞাসিত প্রশ্ন</a>
 </p>
@@ -47,8 +48,9 @@
 ইঞ্জিনিয়ারদের জন্য এটি তৈরি। **NVIDIA NIM**-চালিত (এবং কাস্টম মডেল
 এন্ডপয়েন্টের সঙ্গেও সামঞ্জস্যপূর্ণ) M31A সরাসরি আপনার শেলে চলে। এতে রয়েছে
 ইন্টার‌্যাকটিভ TypeScript/Ink টার্মিনাল UI, **Model Context Protocol (MCP)** টুল
-ইন্টিগ্রেশন, **Agent Skills**, **লাইফসাইকেল হুক**, স্যান্ডবক্সে কমান্ড চালানো
-এবং ঐচ্ছিক **VS Code companion extension** (**M31A Agent Bridge for VS Code**)।
+ইন্টিগ্রেশন, **Agent Skills**, **লাইফসাইকেল হুক**, **Telegram Remote Assistant
+(`m31a remote`)** এবং স্যান্ডবক্সে কমান্ড চালানোর সুবিধা। **NVIDIA NIM**,
+**Groq**, **OpenRouter**, ও **TokenRouter** বিল্ট-ইন প্রোভাইডার হিসেবে সমর্থিত।
 
 <p align="center">
   <img src="./.screenshots/start-screen.png" alt="M31A টার্মিনাল ইন্টারফেসে ওয়ার্কস্পেস প্রসঙ্গ, diff টুল এবং এজেন্ট নিয়ন্ত্রণ" width="900" />
@@ -72,9 +74,8 @@
 - **ডিফল্টভাবেই নিরাপদ:** `default`, `auto_edit`, `yolo`, `plan`-এর মতো সূক্ষ্ম
   অনুমোদন মোড, policy rule, secret/API key sanitization এবং container-ভিত্তিক বা
   OS-স্তরের sandboxing।
-- **প্রয়োজন হলে IDE-তে যুক্ত করুন:** সক্রিয় ফাইলের লাইভ প্রসঙ্গ সিঙ্ক,
-  পাশাপাশি inline diff পর্যালোচনা এবং LSP diagnostics-এর জন্য **M31A Agent
-  Bridge for VS Code** ব্যবহার করুন।
+- **Telegram রিমোট কন্ট্রোল (`m31a remote`):** Telegram Serverless অথবা
+  সেলফ-হোস্টেড রিলে দিয়ে নিরাপদে লোকাল এজেন্ট নিয়ন্ত্রণ করুন।
 
 ---
 
@@ -84,10 +85,11 @@
 
 ### প্রয়োজনীয়তা
 
-- **Node.js 20** বা পরবর্তী সংস্করণ (`>=20.0.0`)
-- NVIDIA NIM authentication-এর জন্য একটি
-  **[NVIDIA API key](https://build.nvidia.com/)**
-- **npm** বা **npx** (অথবা GitHub Release থেকে standalone archive)
+- **নেটিভ OS ইনস্টলার / SEA বাইনারি:** পূর্বে Node.js ইনস্টল থাকার প্রয়োজন নেই
+  (Linux-এ `glibc >= 2.28`)
+- **npm / npx / সোর্স:** **Node.js 20** বা পরবর্তী সংস্করণ (`>=20.0.0`)
+- অথেনটিকেশনের জন্য **[NVIDIA API key](https://build.nvidia.com/)** (অথবা Groq /
+  OpenRouter / TokenRouter)
 
 ### npm দিয়ে চালান
 
@@ -343,7 +345,8 @@ npm run preflight
 
 ## ডকুমেন্টেশন
 
-- [M31A ডকুমেন্টেশন সাইট](https://eshanized.is-a.dev/M31A/)
+- [অফিশিয়াল M31A ওয়েবসাইট](https://m31a.tonmoyinfrastructure.org/)
+- [M31A ডকুমেন্টেশন সাইট (VitePress)](https://eshanized.is-a.dev/M31A/)
 - [ইনস্টলেশন গাইড](./website/docs/getting-started/installation.md)
 - [দ্রুত শুরুর টিউটোরিয়াল](./website/docs/getting-started/quickstart.md)
 - [CLI reference](./website/docs/reference/cli.md)

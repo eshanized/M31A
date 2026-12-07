@@ -65,7 +65,7 @@ Get-FileHash .\m31a-vX.Y.Z-win32-x64.msi -Algorithm SHA256
 **Debian / Ubuntu (`.deb`)**
 
 ```bash
-sudo apt install ./m31a_0.2.3_amd64.deb
+sudo apt install ./m31a_0.2.4_amd64.deb
 m31a --version
 sudo apt remove m31a
 ```
@@ -73,7 +73,7 @@ sudo apt remove m31a
 **Fedora / RHEL / Rocky Linux (`.rpm`)**
 
 ```bash
-sudo dnf install ./m31a-0.2.3.x86_64.rpm
+sudo dnf install ./m31a-0.2.4.x86_64.rpm
 m31a --version
 sudo dnf remove m31a
 ```
@@ -81,7 +81,7 @@ sudo dnf remove m31a
 **Arch Linux (`.pkg.tar.zst`)**
 
 ```bash
-sudo pacman -U ./m31a-0.2.3-x86_64.pkg.tar.zst
+sudo pacman -U ./m31a-0.2.4-x86_64.pkg.tar.zst
 m31a --version
 sudo pacman -Rns m31a
 ```
@@ -93,20 +93,20 @@ Run the `.pkg` installer interactively or from Terminal (installs under
 launch `Install M31A.command`:
 
 ```bash
-sudo installer -pkg m31a-v0.2.3-darwin-arm64.pkg -target /
+sudo installer -pkg m31a-v0.2.4-darwin-arm64.pkg -target /
 m31a --version
 ```
 
 **Windows (`.msi`)**
 
-Run `m31a-v0.2.3-win32-x64.msi` interactively or quietly from an elevated shell
+Run `m31a-v0.2.4-win32-x64.msi` interactively or quietly from an elevated shell
 (installs under `C:\Program Files\M31A` and updates the system `PATH`; open a
 new terminal session to pick up `PATH`):
 
 ```powershell
-msiexec /i m31a-v0.2.3-win32-x64.msi /qn
+msiexec /i m31a-v0.2.4-win32-x64.msi /qn
 m31a --version
-msiexec /x m31a-v0.2.3-win32-x64.msi /qn
+msiexec /x m31a-v0.2.4-win32-x64.msi /qn
 ```
 
 Release workflows automatically sign Windows binaries/MSIs and sign + notarize
@@ -138,7 +138,7 @@ If you plan to use container-based sandboxing, build the sandbox image too:
 npm run build:all
 ```
 
-The image tag is `ghcr.io/eshanized/m31a-sandbox:0.2.3`. Default builds
+The image tag is `ghcr.io/eshanized/m31a-sandbox:0.2.4`. Default builds
 (`npm run build`) do not rebuild it.
 
 ## Verify the installation

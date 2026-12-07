@@ -42,18 +42,18 @@ m31a --version
 sha256sum -c SHA256SUMS.txt --ignore-missing
 
 # Debian / Ubuntu
-sudo apt install ./m31a_0.2.3_amd64.deb
+sudo apt install ./m31a_0.2.4_amd64.deb
 
 # Fedora / RHEL / Rocky
-sudo dnf install ./m31a-0.2.3.x86_64.rpm
+sudo dnf install ./m31a-0.2.4.x86_64.rpm
 
 # Arch Linux
-sudo pacman -U ./m31a-0.2.3-x86_64.pkg.tar.zst
+sudo pacman -U ./m31a-0.2.4-x86_64.pkg.tar.zst
 ```
 
 ```powershell
 # Windows (.msi इंस्टॉल और अनइंस्टॉल)
-msiexec /i m31a-v0.2.3-win32-x64.msi /qn
+msiexec /i m31a-v0.2.4-win32-x64.msi /qn
 ```
 
 ## सोर्स से बिल्ड करें
@@ -78,7 +78,7 @@ npm start
 npm run build:all
 ```
 
-इमेज टैग `ghcr.io/eshanized/m31a-sandbox:0.2.3` है। डिफॉल्ट बिल्ड (`npm run build`) इसे रीबिल्ड नहीं करते।
+इमेज टैग `ghcr.io/eshanized/m31a-sandbox:0.2.4` है। डिफॉल्ट बिल्ड (`npm run build`) इसे रीबिल्ड नहीं करते।
 
 ## इंस्टॉलेशन वेरिफाई करें
 

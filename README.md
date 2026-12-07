@@ -54,7 +54,8 @@ Available from
 OpenAI-compatible endpoints inside an interactive TypeScript/Ink terminal UI,
 with **Model Context Protocol (MCP)** tools, **Agent Skills**, **lifecycle
 hooks**, **Telegram Remote Assistant (`m31a remote`)**, sandboxed execution, and
-an optional **VS Code companion extension** (**M31A Agent Bridge for VS Code**).
+an **agentic execution runtime** featuring **M31A Impact**, **Telegram Remote
+Assistant (`m31a remote`)**, and **native cross-platform installers**.
 
 <p align="center">
   <img src="./.screenshots/start-screen.png" alt="M31A terminal AI coding agent interface displaying workspace context, diff tools, and agent controls" width="900" />
@@ -82,9 +83,9 @@ an optional **VS Code companion extension** (**M31A Agent Bridge for VS Code**).
 - **Safe by default:** Granular approval modes (`default`, `auto_edit`, `yolo`,
   `plan`), policy rules, OS keychain secret isolation, and container or OS-level
   sandboxing.
-- **IDE-ready when you want it:** Pair with **M31A Agent Bridge for VS Code**
-  for live active-file context sync, side-by-side inline diff review, and LSP
-  diagnostics.
+- **Extensible tooling & headless CI/CD:** Layer Model Context Protocol (MCP)
+  servers, Agent Skills, lifecycle hooks, subagents, or structured `json` /
+  `stream-json` automation onto the core runtime.
 
 ---
 
