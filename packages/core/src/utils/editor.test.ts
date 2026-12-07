@@ -1073,7 +1073,6 @@ describe('editor utils', () => {
         'windsurf',
         'cursor',
         'zed',
-        'antigravity',
         'lapce',
         'nova',
         'bbedit',

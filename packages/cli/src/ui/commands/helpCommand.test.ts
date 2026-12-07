@@ -20,8 +20,6 @@ describe('helpCommand', () => {
     } as unknown as CommandContext);
   });
 
-
-
   it('should add a help message to the UI history by default', async () => {
     await action(mockContext, '');
 
@@ -38,6 +36,5 @@ describe('helpCommand', () => {
     expect(helpCommand.kind).toBe(CommandKind.BUILT_IN);
     expect(helpCommand.description).toBe('For help on m31a');
   });
-
 
 });

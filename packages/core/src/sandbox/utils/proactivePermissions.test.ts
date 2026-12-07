@@ -234,8 +234,14 @@ describe('proactivePermissions', () => {
       expect(yarn?.fileSystem?.read).toContain(path.join(homeDir, '.yarn'));
     });
     it('returns network-only permissions for generic network commands', async () => {
-      expect(await getProactiveToolSuggestions('curl')).toEqual({ fileSystem: undefined, network: true });
-      expect(await getProactiveToolSuggestions('wget')).toEqual({ fileSystem: undefined, network: true });
+      expect(await getProactiveToolSuggestions('curl')).toEqual({
+        fileSystem: undefined,
+        network: true,
+      });
+      expect(await getProactiveToolSuggestions('wget')).toEqual({
+        fileSystem: undefined,
+        network: true,
+      });
     });
 
     it('suggests SSH paths for scp and sftp without Git configuration', async () => {
@@ -243,8 +249,12 @@ describe('proactivePermissions', () => {
       for (const command of ['scp', 'sftp']) {
         const permissions = await getProactiveToolSuggestions(command);
         expect(permissions?.network).toBe(true);
-        expect(permissions?.fileSystem?.read).toContain(path.join(homeDir, '.ssh'));
-        expect(permissions?.fileSystem?.read).not.toContain(path.join(homeDir, '.gitconfig'));
+        expect(permissions?.fileSystem?.read).toContain(
+          path.join(homeDir, '.ssh'),
+        );
+        expect(permissions?.fileSystem?.read).not.toContain(
+          path.join(homeDir, '.gitconfig'),
+        );
       }
     });
 
@@ -252,26 +262,51 @@ describe('proactivePermissions', () => {
       vi.mocked(os.platform).mockReturnValue('win32');
       const appData = 'C:\\Users\\testuser\\AppData\\Roaming';
       const localAppData = 'C:\\Users\\testuser\\AppData\\Local';
-      const environment: NodeJS.ProcessEnv = { HOME: homeDir, AppData: appData, LocalAppData: localAppData };
+      const environment: NodeJS.ProcessEnv = {
+        HOME: homeDir,
+        AppData: appData,
+        LocalAppData: localAppData,
+      };
       vi.mocked(fs.promises.access).mockResolvedValue(undefined);
       const npm = await getProactiveToolSuggestions('npx.exe', environment);
-      expect(npm?.fileSystem?.write).toContain(path.join(appData, 'npm'));
-      expect(npm?.fileSystem?.write).toContain(path.join(appData, 'npm-cache'));
-      expect(npm?.fileSystem?.write).toContain(path.join(localAppData, 'npm-cache'));
+      expect(npm?.fileSystem?.write).toContain(
+        path.join(appData, 'npm'),
+      );
+      expect(npm?.fileSystem?.write).toContain(
+        path.join(appData, 'npm-cache'),
+      );
+      expect(npm?.fileSystem?.write).toContain(
+        path.join(localAppData, 'npm-cache'),
+      );
       const gh = await getProactiveToolSuggestions('gh.exe', environment);
       expect(gh?.fileSystem?.write).toContain(path.join(appData, 'GitHub CLI'));
     });
 
     it('uses USERPROFILE and ignores relative config overrides', async () => {
       vi.mocked(fs.promises.access).mockResolvedValue(undefined);
-      const environment: NodeJS.ProcessEnv = { USERPROFILE: homeDir, XDG_CONFIG_HOME: 'relative/config', GH_CONFIG_DIR: 'relative/gh' };
+      const environment: NodeJS.ProcessEnv = {
+        USERPROFILE: homeDir,
+        XDG_CONFIG_HOME: 'relative/config',
+        GH_CONFIG_DIR: 'relative/gh',
+      };
       const gh = await getProactiveToolSuggestions('gh', environment);
-      expect(gh?.fileSystem?.read).toContain(path.join(homeDir, '.config', 'git'));
-      expect(gh?.fileSystem?.write).toContain(path.join(homeDir, '.config', 'gh'));
+      expect(gh?.fileSystem?.read).toContain(
+        path.join(homeDir, '.config', 'git'),
+      );
+      expect(gh?.fileSystem?.write).toContain(
+        path.join(homeDir, '.config', 'gh'),
+      );
     });
 
     it('does not create special permission profiles for AI coding CLIs', async () => {
-      for (const command of ['claude', 'codex', 'gemini', 'opencode', 'aider', 'agy']) {
+      for (const command of [
+        'claude',
+        'codex',
+        'gemini',
+        'opencode',
+        'aider',
+        'agy',
+      ]) {
         expect(isNetworkReliantCommand(command)).toBe(false);
         expect(await getProactiveToolSuggestions(command)).toBeUndefined();
       }

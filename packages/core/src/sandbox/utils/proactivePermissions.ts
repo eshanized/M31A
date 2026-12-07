@@ -105,7 +105,6 @@ export async function getProactiveToolSuggestions(
     path.join(home, '.config'),
   );
 
-
   const readOnlyPaths: string[] = [];
   const primaryCachePaths: string[] = [];
   const optionalCachePaths: string[] = [];

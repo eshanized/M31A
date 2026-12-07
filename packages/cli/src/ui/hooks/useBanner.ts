@@ -41,8 +41,6 @@ export function useBanner(bannerData: BannerData) {
   const rawBannerText = showBanner ? activeText : '';
   let bannerText = normalizeEscapedNewlines(rawBannerText);
 
-
-
   useEffect(() => {
     if (showBanner && activeText) {
       if (!sessionIncrementedBanners.has(activeText)) {
