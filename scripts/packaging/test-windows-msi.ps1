@@ -38,8 +38,8 @@ function Get-MsiProperties {
   # Run COM WindowsInstaller inspection in a short-lived child process so the
   # Database file handle is guaranteed closed before msiexec opens the MSI.
   $script = @'
-param([string]$TargetPath)
 $ErrorActionPreference = 'Stop'
+$TargetPath = $env:MSI_INSPECT_PATH
 $installer = New-Object -ComObject WindowsInstaller.Installer
 $db = $installer.GetType().InvokeMember(
   'OpenDatabase', 'InvokeMethod', $null, $installer, @($TargetPath, 0)
@@ -65,7 +65,13 @@ foreach ($propName in @('ProductVersion', 'ProductCode', 'UpgradeCode', 'Product
 $props | ConvertTo-Json -Compress
 '@
   $encoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($script))
-  $jsonOut = & pwsh -NoProfile -EncodedCommand $encoded $DbPath
+  $prevInspectPath = $env:MSI_INSPECT_PATH
+  $env:MSI_INSPECT_PATH = $DbPath
+  try {
+    $jsonOut = & pwsh -NoProfile -EncodedCommand $encoded
+  } finally {
+    $env:MSI_INSPECT_PATH = $prevInspectPath
+  }
   if ($LASTEXITCODE -ne 0 -or -not $jsonOut) {
     throw "Failed to read MSI properties from $DbPath"
   }
