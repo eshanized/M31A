@@ -58,8 +58,15 @@ function makeMockedConfig(params?: Partial<ConfigParameters>): Config {
   return config;
 }
 
+const createdRegistries = new Set<AgentRegistry>();
+
 // A test-only subclass to expose the protected `registerAgent` method.
 class TestableAgentRegistry extends AgentRegistry {
+  constructor(config: Config) {
+    super(config);
+    createdRegistries.add(this);
+  }
+
   async testRegisterAgent(definition: AgentDefinition): Promise<void> {
     await this.registerAgent(definition);
   }
@@ -106,6 +113,10 @@ describe('AgentRegistry', () => {
   });
 
   afterEach(() => {
+    for (const instance of createdRegistries) {
+      instance.dispose();
+    }
+    createdRegistries.clear();
     vi.restoreAllMocks(); // Restore spies after each test
   });
 

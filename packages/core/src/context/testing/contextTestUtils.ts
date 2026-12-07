@@ -262,6 +262,7 @@ export function createMockContextConfig(
         generateContent: vi.fn().mockResolvedValue({
           text: '<mocked_snapshot>Synthesized state</mocked_snapshot>',
         }),
+        countTokens: vi.fn().mockResolvedValue({ totalTokens: 100 }),
       },
     ),
     getUsageStatisticsEnabled: vi.fn().mockReturnValue(false),

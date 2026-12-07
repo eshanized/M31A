@@ -530,6 +530,7 @@ describe('AppContainer State Management', () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+    mockConfig?.getM31aClient?.()?.dispose?.();
   });
 
   describe('Basic Rendering', () => {

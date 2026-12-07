@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { renderWithProviders } from '../../../test-utils/render.js';
+import { describe, it, expect, afterEach } from 'vitest';
+import { cleanup, renderWithProviders } from '../../../test-utils/render.js';
 import { createMockSettings } from '../../../test-utils/settings.js';
 import { waitFor } from '../../../test-utils/async.js';
 import { DenseToolMessage } from './DenseToolMessage.js';
@@ -18,6 +18,10 @@ import type {
 } from '../../types.js';
 
 describe('DenseToolMessage', () => {
+  afterEach(() => {
+    cleanup();
+  });
+
   const defaultProps = {
     callId: 'call-1',
     name: 'test-tool',

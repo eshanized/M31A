@@ -5,11 +5,12 @@ import {
   expect,
   vi,
   beforeEach,
+  afterEach,
   type Mock,
   type MockInstance,
 } from 'vitest';
 import { act } from 'react';
-import { renderHookWithProviders } from '../../test-utils/render.js';
+import { cleanup, renderHookWithProviders } from '../../test-utils/render.js';
 import { waitFor } from '../../test-utils/async.js';
 import { useM31aStream } from './useM31aStream.js';
 import { useKeypress } from './useKeypress.js';
@@ -402,6 +403,10 @@ describe('useM31aStream', () => {
       .mockReturnValue((async function* () {})());
     handleAtCommandSpy = vi.spyOn(atCommandProcessor, 'handleAtCommand');
     vi.spyOn(coreEvents, 'emitFeedback');
+  });
+
+  afterEach(() => {
+    cleanup();
   });
 
   const mockLoadedSettings: LoadedSettings = {

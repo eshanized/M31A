@@ -90,6 +90,11 @@ export const createMockConfig = (overrides: Partial<Config> = {}): Config =>
     getTelemetryUseCollector: vi.fn().mockReturnValue(false),
     getM31aClient: vi.fn().mockReturnValue({
       isInitialized: vi.fn().mockReturnValue(true),
+      getChatRecordingService: vi.fn().mockReturnValue({
+        deleteCurrentSessionIfNotResumableAsync: vi
+          .fn()
+          .mockResolvedValue(undefined),
+      }),
     }),
     updateSystemInstructionIfInitialized: vi.fn().mockResolvedValue(undefined),
     getModelRouterService: vi.fn().mockReturnValue({}),

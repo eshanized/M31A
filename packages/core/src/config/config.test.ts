@@ -97,9 +97,13 @@ vi.mock('../utils/paths.js', async (importOriginal) => {
   };
 });
 
-vi.mock('../utils/fileUtils.js', () => ({
-  fileExists: vi.fn(),
-}));
+vi.mock('../utils/fileUtils.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../utils/fileUtils.js')>();
+  return {
+    ...actual,
+    fileExists: vi.fn(),
+  };
+});
 
 vi.mock('../utils/shell-utils.js', () => ({
   resolveExecutable: vi.fn(),

@@ -24,7 +24,9 @@ describe('Retry Utility Fallback Integration', () => {
   let mockApiError: StructuredApiError;
 
   beforeEach(() => {
-    vi.mocked(fs.existsSync).mockReturnValue(true);
+    vi.mocked(fs.existsSync).mockImplementation(
+      (targetPath) => !String(targetPath).endsWith('sandbox.toml'),
+    );
     vi.mocked(fs.statSync).mockReturnValue({
       isDirectory: () => true,
     } as fs.Stats);

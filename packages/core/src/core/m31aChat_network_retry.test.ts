@@ -112,6 +112,7 @@ describe('M31aChat Network Retries', () => {
       setActiveModel: vi.fn(),
       getQuotaErrorOccurred: vi.fn().mockReturnValue(false),
       getProjectRoot: vi.fn().mockReturnValue('/test/project/root'),
+      getWorkingDir: vi.fn().mockReturnValue('/test/project/root'),
       storage: {
         getProjectTempDir: vi.fn().mockReturnValue('/test/temp'),
       },

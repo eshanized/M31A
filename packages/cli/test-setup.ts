@@ -43,6 +43,8 @@ import './src/test-utils/customMatchers.js';
 
 let originalConsoleError: typeof console.error | undefined;
 let actWarnings: Array<{ message: string; stack: string }> = [];
+let vitestMockErrors: string[] = [];
+const VITEST_MISSING_EXPORT_RE = /\[vitest\] No ".*" export is defined/;
 
 let logSpy: vi.SpyInstance;
 let warnSpy: vi.SpyInstance;
@@ -67,10 +69,20 @@ beforeEach(() => {
   debugSpy = vi.spyOn(debugLogger, 'debug').mockImplementation(() => {});
 
   actWarnings = [];
+  vitestMockErrors = [];
   originalConsoleError = console.error;
   // Wrap console.error directly so per-test vi.resetAllMocks() / vi.restoreAllMocks()
-  // cannot silently disable act(...) warning detection.
+  // cannot silently disable act(...) or Vitest mock export error detection.
   console.error = (...args: unknown[]) => {
+    if (
+      args.some((arg) =>
+        arg instanceof Error
+          ? VITEST_MISSING_EXPORT_RE.test(arg.message)
+          : typeof arg === 'string' && VITEST_MISSING_EXPORT_RE.test(arg),
+      )
+    ) {
+      vitestMockErrors.push(format(...args));
+    }
     const firstArg = args[0];
     if (
       typeof firstArg === 'string' &&
@@ -129,5 +141,10 @@ afterEach(() => {
       .map(({ message, stack }) => `${message}\n${stack}`)
       .join('\n\n');
     throw new Error(`Failing test due to "act(...)" warnings:\n${messages}`);
+  }
+  if (vitestMockErrors.length > 0) {
+    throw new Error(
+      `Failing test due to Vitest mock export errors:\n${vitestMockErrors[0]}`,
+    );
   }
 });

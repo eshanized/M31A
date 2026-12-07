@@ -275,6 +275,26 @@ vi.mock('./config/auth.js', () => ({
   validateAuthMethod: vi.fn().mockResolvedValue(null),
 }));
 
+let topLevelInitialMessageListeners: Array<(...args: unknown[]) => void> = [];
+
+beforeEach(() => {
+  topLevelInitialMessageListeners = process.listeners('message') as Array<
+    (...args: unknown[]) => void
+  >;
+});
+
+afterEach(() => {
+  for (const listener of process.listeners('message')) {
+    if (
+      !topLevelInitialMessageListeners.includes(
+        listener as (...args: unknown[]) => void,
+      )
+    ) {
+      process.removeListener('message', listener);
+    }
+  }
+});
+
 describe('m31a.tsx main function', () => {
   let originalIsTTY: boolean | undefined;
   let initialUnhandledRejectionListeners: NodeJS.UnhandledRejectionListener[] =
@@ -478,11 +498,15 @@ describe('m31a.tsx main function kitty protocol', () => {
   let originalEnvNoRelaunch: string | undefined;
   let originalIsTTY: boolean | undefined;
   let originalIsRaw: boolean | undefined;
+  let initialExitListeners: Array<(...args: unknown[]) => void> = [];
   let setRawModeSpy: MockInstance<
     (mode: boolean) => NodeJS.ReadStream & { fd: 0 }
   >;
 
   beforeEach(() => {
+    initialExitListeners = process.listeners('exit') as Array<
+      (...args: unknown[]) => void
+    >;
     // Set no relaunch in tests since process spawning causing issues in tests
     originalEnvNoRelaunch = process.env['M31A_NO_RELAUNCH'];
     process.env['M31A_NO_RELAUNCH'] = 'true';
@@ -504,6 +528,14 @@ describe('m31a.tsx main function kitty protocol', () => {
   });
 
   afterEach(() => {
+    for (const listener of process.listeners('exit')) {
+      if (
+        !initialExitListeners.includes(listener as (...args: unknown[]) => void)
+      ) {
+        process.removeListener('exit', listener);
+      }
+    }
+
     // Restore original env variables
     if (originalEnvNoRelaunch !== undefined) {
       process.env['M31A_NO_RELAUNCH'] = originalEnvNoRelaunch;

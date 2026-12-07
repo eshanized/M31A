@@ -81,7 +81,7 @@ export async function startInteractiveUI(
   });
 
   const version = await getVersion();
-  setWindowTitle(basename(workspaceRoot), settings);
+  const cleanupWindowTitle = setWindowTitle(basename(workspaceRoot), settings);
 
   const consolePatcher = new ConsolePatcher({
     onNewMessage: (msg) => {
@@ -255,10 +255,15 @@ export async function startInteractiveUI(
         debugLogger.error('Error restoring line wrapping:', e);
       }
     }
+
+    cleanupWindowTitle?.();
   }
 }
 
-function setWindowTitle(title: string, settings: LoadedSettings) {
+function setWindowTitle(
+  title: string,
+  settings: LoadedSettings,
+): (() => void) | undefined {
   if (!settings.merged.ui.hideWindowTitle) {
     // Initial state before React loop starts
     const windowTitle = computeTerminalTitle({
@@ -271,8 +276,13 @@ function setWindowTitle(title: string, settings: LoadedSettings) {
     });
     writeToStdout(`\x1b]0;${windowTitle}\x07`);
 
-    process.on('exit', () => {
+    const resetWindowTitle = () => {
       writeToStdout(`\x1b]0;\x07`);
-    });
+    };
+    process.on('exit', resetWindowTitle);
+    return () => {
+      process.off('exit', resetWindowTitle);
+    };
   }
+  return undefined;
 }

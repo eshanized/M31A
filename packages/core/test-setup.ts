@@ -4,7 +4,8 @@ if (process.env.NO_COLOR !== undefined) {
 }
 
 import { setSimulate429 } from './src/utils/testUtils.js';
-import { vi, afterEach } from 'vitest';
+import { vi, beforeEach, afterEach } from 'vitest';
+import { format } from 'node:util';
 import { coreEvents } from './src/utils/events.js';
 
 // Increase max listeners to avoid warnings in large test suites
@@ -13,8 +14,75 @@ coreEvents.setMaxListeners(100);
 // Disable 429 simulation globally for all tests
 setSimulate429(false);
 
+const VITEST_MISSING_EXPORT_RE = /\[vitest\] No ".*" export is defined/;
+let vitestMockErrors: string[] = [];
+let originalConsoleError: typeof console.error | undefined;
+let originalConsoleWarn: typeof console.warn | undefined;
+let originalConsoleLog: typeof console.log | undefined;
+let originalConsoleDebug: typeof console.debug | undefined;
+
+function recordVitestMockError(args: unknown[]): void {
+  const hasVitestMockError = args.some((arg) => {
+    if (arg instanceof Error) {
+      return VITEST_MISSING_EXPORT_RE.test(arg.message);
+    }
+    return typeof arg === 'string' && VITEST_MISSING_EXPORT_RE.test(arg);
+  });
+  if (hasVitestMockError) {
+    vitestMockErrors.push(format(...args));
+  }
+}
+
+beforeEach(() => {
+  vitestMockErrors = [];
+  originalConsoleError = console.error;
+  originalConsoleWarn = console.warn;
+  originalConsoleLog = console.log;
+  originalConsoleDebug = console.debug;
+
+  console.error = (...args: unknown[]) => {
+    recordVitestMockError(args);
+    originalConsoleError?.(...args);
+  };
+  console.warn = (...args: unknown[]) => {
+    recordVitestMockError(args);
+    originalConsoleWarn?.(...args);
+  };
+  console.log = (...args: unknown[]) => {
+    recordVitestMockError(args);
+    originalConsoleLog?.(...args);
+  };
+  console.debug = (...args: unknown[]) => {
+    recordVitestMockError(args);
+    originalConsoleDebug?.(...args);
+  };
+});
+
 afterEach(() => {
+  if (originalConsoleError) {
+    console.error = originalConsoleError;
+    originalConsoleError = undefined;
+  }
+  if (originalConsoleWarn) {
+    console.warn = originalConsoleWarn;
+    originalConsoleWarn = undefined;
+  }
+  if (originalConsoleLog) {
+    console.log = originalConsoleLog;
+    originalConsoleLog = undefined;
+  }
+  if (originalConsoleDebug) {
+    console.debug = originalConsoleDebug;
+    originalConsoleDebug = undefined;
+  }
+
   vi.unstubAllEnvs();
+
+  if (vitestMockErrors.length > 0) {
+    throw new Error(
+      `Failing test due to Vitest mock export errors:\n${vitestMockErrors[0]}`,
+    );
+  }
 });
 
 // Default mocks for Storage and ProjectRegistry to prevent disk access in most tests.

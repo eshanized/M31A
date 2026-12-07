@@ -387,6 +387,7 @@ describe('McpClientManager', () => {
             connect: vi.fn(),
             discoverInto: vi.fn(),
             disconnect: vi.fn(),
+            getStatus: vi.fn().mockReturnValue(MCPServerStatus.DISCONNECTED),
             getServerConfig: vi.fn().mockReturnValue(config),
             getServerName: vi.fn().mockReturnValue(name),
             getInstructions: vi
