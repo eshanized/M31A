@@ -20,10 +20,8 @@ import {
   parseVersion,
   renderTemplate,
   REQUIRED_COMPANION_DIRS,
-  requireMsiVersion,
   resolveArtifactPaths,
   validatePayloadDir,
-  WINDOWS_UPGRADE_CODE,
 } from '../packaging/metadata.mjs';
 
 const REPO_ROOT = resolve(import.meta.dirname, '../..');
@@ -61,29 +59,15 @@ describe('packaging metadata and templates', () => {
     expect(() => parseVersion('latest')).toThrow();
   });
 
-  it('normalizes OS versions cleanly across pre-releases and MSI limits', () => {
+  it('normalizes OS versions cleanly across pre-releases and releases', () => {
     const pre = formatTargetVersions('v0.2.3-nightly.1');
     const rel = formatTargetVersions('0.2.3');
-    const nextRel = formatTargetVersions('0.2.4');
 
     expect(pre.deb).toBe('0.2.3~nightly.1');
     expect(rel.deb).toBe('0.2.3');
     expect(pre.rpmVersion).toBe('0.2.3~nightly.1');
     expect(pre.archPkgver).toBe('0.2.3nightly1');
-    expect(pre.msiVersion).toBeNull();
-    expect(pre.msiSupported).toBe(false);
-    expect(rel.msiVersion).toBe('0.2.3');
-    expect(rel.msiSupported).toBe(true);
-    expect(nextRel.msiVersion).toBe('0.2.4');
-    expect(requireMsiVersion('0.2.4')).toBe('0.2.4');
-    expect(() => requireMsiVersion('0.2.4-rc.1')).toThrow(/prerelease/i);
-    expect(() => requireMsiVersion('0.2.4-alpha.1')).toThrow(
-      /3 numeric fields/i,
-    );
-
-    expect(() => formatTargetVersions('256.0.0')).toThrow(/limits/);
-    expect(() => formatTargetVersions('0.256.0')).toThrow(/limits/);
-    expect(() => formatTargetVersions('0.2.65536')).toThrow(/limits/);
+    expect(rel.pkgVersion).toBe('0.2.3');
   });
 
   it('resolves deterministic release filenames per platform and arch', () => {
@@ -128,7 +112,6 @@ describe('packaging metadata and templates', () => {
         outDir: '/out',
       }),
     ).toEqual({
-      msi: '/out/m31a-v0.2.3-win32-x64.msi',
       exe: '/out/m31a-v0.2.3-win32-x64.exe',
     });
 
@@ -198,16 +181,6 @@ describe('packaging metadata and templates', () => {
     expect(macRendered).toContain('hostArchitectures="arm64"');
     expect(macRendered).toContain('org.tonmoyinfrastructure.m31a.cli');
 
-    const wxs = readFileSync(
-      join(REPO_ROOT, 'packaging/windows/m31a.wxs'),
-      'utf8',
-    );
-    expect(wxs).toContain('ProgramFiles64Folder');
-    expect(wxs).toContain('AllowSameVersionUpgrades="yes"');
-    expect(wxs).toContain('Part="last"');
-    expect(wxs).toContain('Permanent="no"');
-    expect(wxs).toContain('System="yes"');
-    expect(WINDOWS_UPGRADE_CODE).toMatch(/^[0-9A-F-]{36}$/);
     expect(existsSync(join(REPO_ROOT, 'packaging/README.md'))).toBe(true);
     expect(() => renderTemplate('hello __NOPE__', {})).toThrow(/__NOPE__/);
   });

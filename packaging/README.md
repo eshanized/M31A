@@ -55,13 +55,13 @@ M31A builds standalone executables via
 
 ## 2. Selected Tools & Pinned Versions
 
-| Deliverable                                          | Tooling                                                                          | Pinned Version                             | Notes                                                                                                  |
-| ---------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
-| Debian `.deb` (`amd64`, `arm64`)                     | `nfpm`                                                                           | `v2.49.0`                                  | Verified by pinned SHA-256 (`Linux_x86_64`: `2afaa5ffb...`, `Linux_arm64`: `d4eee7183...`).            |
-| RPM `.rpm` (`x86_64`, `aarch64`)                     | `nfpm`                                                                           | `v2.49.0`                                  | Shares [`packaging/linux/nfpm.yaml.tmpl`](./linux/nfpm.yaml.tmpl) with format-specific overrides.      |
-| Arch `.pkg.tar.zst` (`x86_64`)                       | Native `makepkg` + `pacman`                                                      | System `makepkg` in `archlinux:base-devel` | Built from [`packaging/arch/PKGBUILD.tmpl`](./arch/PKGBUILD.tmpl); validated with `pacman` + `namcap`. |
-| Windows `.msi` (`win32-x64`)                         | WiX Toolset CLI                                                                  | `6.0.2` (`dotnet tool`)                    | Native MSI `<Environment>` `PATH` append/remove, `<MajorUpgrade>`, per-machine x64 install.            |
-| macOS `.pkg` & `.dmg` (`darwin-x64`, `darwin-arm64`) | Apple `pkgbuild`, `productbuild`, `hdiutil`, `codesign`, `notarytool`, `stapler` | Xcode CLT on GitHub macOS runners          | Component + distribution PKG installing `/usr/local/lib/m31a/` + `/usr/local/bin/m31a` symlink.        |
+| Deliverable                                          | Tooling                                                                          | Pinned Version                                         | Notes                                                                                                  |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| Debian `.deb` (`amd64`, `arm64`)                     | `nfpm`                                                                           | `v2.49.0`                                              | Verified by pinned SHA-256 (`Linux_x86_64`: `2afaa5ffb...`, `Linux_arm64`: `d4eee7183...`).            |
+| RPM `.rpm` (`x86_64`, `aarch64`)                     | `nfpm`                                                                           | `v2.49.0`                                              | Shares [`packaging/linux/nfpm.yaml.tmpl`](./linux/nfpm.yaml.tmpl) with format-specific overrides.      |
+| Arch `.pkg.tar.zst` (`x86_64`)                       | Native `makepkg` + `pacman`                                                      | System `makepkg` in `archlinux:base-devel`             | Built from [`packaging/arch/PKGBUILD.tmpl`](./arch/PKGBUILD.tmpl); validated with `pacman` + `namcap`. |
+| **Windows x64** (`win32-x64`)                        | Portable `.exe` & `.zip`                                                         | Windows SDK `signtool` (optional Authenticode signing) | Verified standalone `m31a-vX.Y.Z-win32-x64.exe` (with embedded Ink worker & assets) + full `.zip`.     |
+| macOS `.pkg` & `.dmg` (`darwin-x64`, `darwin-arm64`) | Apple `pkgbuild`, `productbuild`, `hdiutil`, `codesign`, `notarytool`, `stapler` | Xcode CLT on GitHub macOS runners                      | Component + distribution PKG installing `/usr/local/lib/m31a/` + `/usr/local/bin/m31a` symlink.        |
 
 ---
 
@@ -69,7 +69,7 @@ M31A builds standalone executables via
 
 | OS / Arch                                | Release Artifacts                                                                                                            | Installed Layout                                                                                                              |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| **Windows x64** (`win32-x64`)            | `m31a-vX.Y.Z-win32-x64.msi`<br>`m31a-vX.Y.Z-win32-x64.zip`<br>`m31a-vX.Y.Z-win32-x64.exe` _(verified standalone)_            | `C:\Program Files\M31A\m31a.exe` + payload subdirs; appends `C:\Program Files\M31A` to system `PATH`.                         |
+| **Windows x64** (`win32-x64`)            | `m31a-vX.Y.Z-win32-x64.exe` _(verified standalone)_<br>`m31a-vX.Y.Z-win32-x64.zip`                                           | Self-extracting SEA binary (`%LOCALAPPDATA%\M31A\m31a-runtime-...`) or extracted `.zip` payload folder.                       |
 | **macOS Intel** (`darwin-x64`)           | `m31a-vX.Y.Z-darwin-x64.pkg`<br>`m31a-vX.Y.Z-darwin-x64.dmg`<br>`m31a-vX.Y.Z-darwin-x64.tar.gz`                              | `/usr/local/lib/m31a/{m31a,...}` + symlink `/usr/local/bin/m31a` -> `/usr/local/lib/m31a/m31a`.                               |
 | **macOS Apple Silicon** (`darwin-arm64`) | `m31a-vX.Y.Z-darwin-arm64.pkg`<br>`m31a-vX.Y.Z-darwin-arm64.dmg`<br>`m31a-vX.Y.Z-darwin-arm64.tar.gz`                        | `/usr/local/lib/m31a/{m31a,...}` + symlink `/usr/local/bin/m31a` -> `/usr/local/lib/m31a/m31a`.                               |
 | **Linux x86_64** (`linux-x64`)           | `m31a_VERSION_amd64.deb`<br>`m31a-VERSION.x86_64.rpm`<br>`m31a-VERSION-x86_64.pkg.tar.zst`<br>`m31a-vX.Y.Z-linux-x64.tar.gz` | `/usr/lib/m31a/{m31a,...}` + symlink `/usr/bin/m31a` -> `/usr/lib/m31a/m31a` + license in `/usr/share/licenses/m31a/LICENSE`. |
@@ -126,10 +126,10 @@ Inspected directly against the released Node 22 SEA binary (`readelf -d`,
     are omitted, an explicitly unsigned build is produced and reported.
 - **Windows (`scripts/packaging/build-windows-installer.mjs`):**
   - When `WINDOWS_PFX_BASE64` and `WINDOWS_PFX_PASSWORD` are configured, decodes
-    the temporary `.pfx` securely outside the repo, signs `m31a.exe` and `.msi`
-    via `signtool` (SHA-256 + RFC3161 timestamp), and shreds/removes the
-    temporary certificate file in a `finally` block. Without secrets, produces
-    an unsigned build (SmartScreen warning applies).
+    the temporary `.pfx` securely outside the repo, signs `m31a.exe` via
+    `signtool` (SHA-256 + RFC3161 timestamp), and shreds/removes the temporary
+    certificate file in a `finally` block. Without secrets, produces an unsigned
+    build (SmartScreen warning applies).
 - **Linux packages:** Verified via release-wide `SHA256SUMS.txt`. Per-repo
   APT/DNF GPG signing (`dpkg-sig` / `rpmsign`) is not configured until an
   official hosted APT/RPM repo keypair is provisioned.
@@ -140,9 +140,8 @@ Inspected directly against the released Node 22 SEA binary (`readelf -d`,
 
 1. **Unit tests (`scripts/tests/packaging.test.ts`):** Validates version
    normalization (`~` pre-release precedence vs final releases for
-   `deb`/`rpm`/`arch`, strict 3-field numeric MSI `ProductVersion` policy and
-   prerelease rejection), architecture mapping, payload checks, and
-   deterministic filenames across all targets.
+   `deb`/`rpm`/`arch`), architecture mapping, payload checks, previous-release
+   selection, and deterministic filenames across all targets.
 2. **Real container/runner install suites:**
    - **Debian (`.deb`):** `dpkg -I`, `dpkg -c`, `apt-get install -y`,
      `m31a --version`, `m31a --help` from `/tmp`, version upgrade,
@@ -154,11 +153,11 @@ Inspected directly against the released Node 22 SEA binary (`readelf -d`,
    - **Arch (`.pkg.tar.zst`):** Build via `makepkg`, `namcap`,
      `pacman -U --noconfirm`, `m31a --version`, `m31a --help`, upgrade,
      `pacman -Rns --noconfirm`, cleanup verification.
-   - **Windows (`.msi` + `.exe`):** `msiexec /i ... /qn /l*v`, check
-     `C:\Program Files\M31A\`, verify `PATH` append without clobbering existing
-     entries, run `m31a --version` & `--help` from `C:\Windows\Temp`, test solo
-     `m31a.exe`, upgrade, `msiexec /x ... /qn /l*v`, verify files + `PATH`
-     removed while existing `PATH` entries remain intact.
+   - **Windows (`.exe` + `.zip`):** Verify solo `m31a.exe` in a path with spaces
+     (CLI `--version`, `--help`, Ink worker IPC, extracted SEA runtime assets +
+     self-healing recovery), test in-place upgrade from the previous release
+     `.exe`, and verify extracted `.zip` execution with Node.js stripped from
+     `PATH`.
    - **macOS (`.pkg` + `.dmg`):** Verify `hdiutil attach`, check `.pkg` inside
      mounted volume, `installer -pkg ... -target /`, verify `m31a --version` &
      `--help` from `/tmp`, check

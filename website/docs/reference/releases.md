@@ -5,9 +5,9 @@ description: Published M31A versions and links to official release notes and art
 
 M31A is released through
 [GitHub Releases](https://github.com/eshanized/M31A/releases). Each release
-publishes source archives, bundle archives, OS-native installers (`.msi`, `.pkg`,
-`.dmg`, `.deb`, `.rpm`, `.pkg.tar.zst`), cross-platform standalone SEA binaries,
-and a `SHA256SUMS.txt` checksum file.
+publishes source archives, bundle archives, OS-native installers (`.pkg`,
+`.dmg`, `.deb`, `.rpm`, `.pkg.tar.zst`), cross-platform standalone SEA binaries
+(including portable Windows `.exe`), and a `SHA256SUMS.txt` checksum file.
 
 ## Recent versions
 
@@ -34,9 +34,10 @@ official release notes for the definitive change list of a given tag.
 ## Artifact types
 
 - **npm package** — `m31a`, installed with `npm install -g m31a` or `npx m31a`.
-- **Native OS installers** — `.msi` (Windows x64), `.pkg` & `.dmg` (macOS
-  Apple Silicon & Intel), `.deb` & `.rpm` (Linux x86_64 & ARM64), and Arch Linux
-  `.pkg.tar.zst` (x86_64), requiring no preinstalled Node.js.
+- **Native OS installers & executables** — standalone portable `.exe`
+  (Windows x64), `.pkg` & `.dmg` (macOS Apple Silicon & Intel), `.deb` & `.rpm`
+  (Linux x86_64 & ARM64), and Arch Linux `.pkg.tar.zst` (x86_64), requiring no
+  preinstalled Node.js.
 - **Source tarballs** — generated from repository tags.
 - **Bundle archives** — the esbuild-bundled CLI plus assets.
 - **SEA archives** — standalone single-executable archives for Linux

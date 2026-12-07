@@ -418,7 +418,7 @@ jobs:
           path: 'dist/installers/arch/*.pkg.tar.zst'
 
   package_windows:
-    name: 'Package & Test Windows MSI & Portable EXE (win32-x64)'
+    name: 'Package & Test Windows Portable EXE & ZIP (win32-x64)'
     needs:
       - 'prepare'
       - 'build_binaries'
@@ -434,12 +434,6 @@ jobs:
         with:
           node-version: '22'
 
-      - name: 'Install pinned WiX Toolset (6.0.2)'
-        shell: 'pwsh'
-        run: |
-          dotnet tool install --global wix --version 6.0.2
-          "$env:USERPROFILE\.dotnet\tools" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-
       - name: 'Download win32-x64 binary archive'
         uses: 'actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333' # ratchet:actions/download-artifact@v8.0.2
         with:
@@ -454,7 +448,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path 'dist\win32-x64' | Out-Null
           Expand-Archive -Path "staged-archive\m31a-${env:RELEASE_TAG}-win32-x64.zip" -DestinationPath 'dist\win32-x64' -Force
 
-      - name: 'Prepare compatible previous release Windows MSI'
+      - name: 'Prepare compatible previous release Windows EXE'
         id: 'prev_win'
         shell: 'pwsh'
         env:
@@ -464,10 +458,10 @@ jobs:
           node scripts/packaging/prepare-previous-release.mjs `
             --current-version "${env:RELEASE_VERSION}" `
             --target win32-x64 `
-            --formats msi `
+            --formats exe `
             --out-dir 'dist\prev\win32-x64'
 
-      - name: 'Build Windows MSI & verify portable EXE'
+      - name: 'Sign & verify standalone portable EXE'
         shell: 'pwsh'
         env:
           RELEASE_VERSION: '${{ needs.prepare.outputs.version }}'
@@ -479,25 +473,25 @@ jobs:
             --out-dir 'dist\installers\win32-x64' `
             --version "${env:RELEASE_VERSION}"
 
-      - name: 'Integration test Windows MSI, cross-version upgrade, and portable ZIP'
+      - name: 'Integration test Windows portable EXE, in-place upgrade, and ZIP'
         shell: 'pwsh'
         env:
           RELEASE_VERSION: '${{ needs.prepare.outputs.version }}'
           RELEASE_TAG: '${{ needs.prepare.outputs.tag }}'
-          PREV_MSI_PATH: '${{ steps.prev_win.outputs.prev_msi }}'
+          PREV_EXE_PATH: '${{ steps.prev_win.outputs.prev_exe }}'
           PREV_BASE_VERSION: '${{ steps.prev_win.outputs.prev_base }}'
         run: |
           $baseVer = node -e "import('./scripts/packaging/metadata.mjs').then((m) => console.log(m.formatTargetVersions(process.env.RELEASE_VERSION).base))"
-          $msiPath = "dist\installers\win32-x64\m31a-${env:RELEASE_TAG}-win32-x64.msi"
+          $exePath = "dist\installers\win32-x64\m31a-${env:RELEASE_TAG}-win32-x64.exe"
           $zipPath = "staged-archive\m31a-${env:RELEASE_TAG}-win32-x64.zip"
-          pwsh -File scripts/packaging/test-windows-msi.ps1 `
-            -MsiPath $msiPath `
+          pwsh -File scripts/packaging/test-windows-exe.ps1 `
+            -ExePath $exePath `
             -ExpectedVersion $baseVer `
-            -PreviousMsiPath "${env:PREV_MSI_PATH}" `
+            -PreviousExePath "${env:PREV_EXE_PATH}" `
             -PreviousExpectedVersion "${env:PREV_BASE_VERSION}" `
             -PortableZipPath $zipPath
 
-      - name: 'Upload Windows installers'
+      - name: 'Upload Windows portable executable'
         uses: 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9' # ratchet:actions/upload-artifact@v7.0.2
         with:
           name: 'release-installer-win32-x64'
@@ -690,7 +684,7 @@ jobs:
                 ...Object.values(m.resolveArtifactPaths({ rawVersion: v.semver, target: "linux-arm64", outDir: "." })),
                 ...Object.values(m.resolveArtifactPaths({ rawVersion: v.semver, target: "darwin-x64", outDir: "." })),
                 ...Object.values(m.resolveArtifactPaths({ rawVersion: v.semver, target: "darwin-arm64", outDir: "." })),
-                ...Object.values(m.resolveArtifactPaths({ rawVersion: v.semver, target: "win32-x64", outDir: "." })).filter((p) => v.msiSupported || !p.endsWith(".msi")),
+                ...Object.values(m.resolveArtifactPaths({ rawVersion: v.semver, target: "win32-x64", outDir: "." })),
               ];
               for (const rel of expected) {
                 const full = path.join("release-assets", path.basename(rel));

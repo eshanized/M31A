@@ -10,10 +10,10 @@ and this project adheres to
 
 ### Added
 
-- **Cross-platform OS-native installers (`packaging/`, `scripts/packaging/`):**
-  Added `.msi` + verified solo portable `.exe` (`win32-x64` via WiX Toolset
-  `6.0.2`), `.pkg` + `.dmg` (`darwin-x64` & `darwin-arm64`), `.deb` + `.rpm`
-  (`linux-x64` & `linux-arm64` via pinned nFPM `v2.49.0`), and Arch Linux
+- **Cross-platform OS-native installers & binaries (`packaging/`,
+  `scripts/packaging/`):** Added verified standalone portable `.exe`
+  (`win32-x64`), `.pkg` + `.dmg` (`darwin-x64` & `darwin-arm64`), `.deb` +
+  `.rpm` (`linux-x64` & `linux-arm64` via pinned nFPM `v2.49.0`), and Arch Linux
   `.pkg.tar.zst` (`linux-x64` via `makepkg`), integrated into
   `.github/workflows/release.yml` with real container/runner
   install-upgrade-uninstall verification and `SHA256SUMS.txt`.

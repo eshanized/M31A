@@ -7,8 +7,6 @@ export const NFPM_SHA256 = {
   arm64: 'd4eee71839e92c68cbd3b101640bad32d2856fc551acae0635be9118e48c9d9c',
 };
 
-export const WIX_VERSION = '6.0.2';
-export const WINDOWS_UPGRADE_CODE = 'A9C4E12B-7B4F-4E91-8A54-3B2E9D6F1C80';
 export const MACOS_PKG_IDENTIFIER = 'org.tonmoyinfrastructure.m31a.cli';
 
 const TARGET_INFO = {
@@ -98,12 +96,6 @@ export function formatTargetVersions(raw) {
   const parsed = parseVersion(raw);
   const base = `${parsed.major}.${parsed.minor}.${parsed.patch}`;
 
-  if (parsed.major > 255 || parsed.minor > 255 || parsed.patch > 65535) {
-    throw new Error(
-      `Version ${base} exceeds Windows Installer numeric limits (255.255.65535).`,
-    );
-  }
-
   const deb = parsed.prerelease
     ? `${base}~${parsed.prerelease.replace(/[^0-9A-Za-z.+~]/g, '.')}`
     : base;
@@ -123,31 +115,8 @@ export function formatTargetVersions(raw) {
     rpmRelease: '1',
     archPkgver,
     archPkgrel: '1',
-    // Windows Installer compares only the first 3 fields (Major.Minor.Build)
-    // and ignores any 4th field. Keep stable releases as canonical 3-field
-    // Major.Minor.Patch and disallow ambiguous prerelease MSI builds.
-    msiVersion: parsed.prerelease ? null : base,
-    msiSupported: parsed.prerelease === '',
     pkgVersion: base,
   };
-}
-
-/**
- * Resolve a collision-free 3-field MSI ProductVersion (Major.Minor.Build).
- * Throws on prereleases because Windows Installer ignores the 4th field and
- * cannot order prereleases cleanly beneath Major.Minor.Patch.
- */
-export function requireMsiVersion(rawOrVersions) {
-  const versions =
-    typeof rawOrVersions === 'string'
-      ? formatTargetVersions(rawOrVersions)
-      : rawOrVersions;
-  if (!versions?.msiVersion || versions.prerelease) {
-    throw new Error(
-      `Cannot build Windows MSI for prerelease version "${versions?.semver || ''}". Windows Installer compares only Major.Minor.Build (3 numeric fields); release a stable X.Y.Z version for .msi packages.`,
-    );
-  }
-  return versions.msiVersion;
 }
 
 export function getTargetInfo(target) {
@@ -191,7 +160,6 @@ export function resolveArtifactPaths({ rawVersion, target, outDir }) {
       };
     case 'win32-x64':
       return {
-        msi: join(outDir, `m31a-${versions.tag}-${target}.msi`),
         exe: join(outDir, `m31a-${versions.tag}-${target}.exe`),
       };
     default:

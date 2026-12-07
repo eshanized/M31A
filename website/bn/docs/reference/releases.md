@@ -3,7 +3,7 @@ title: রিলিজ
 description: পাবলিশড M31A ভার্সন এবং অফিশিয়াল রিলিজ নোটস ও আর্টিফ্যাক্টের লিংক।
 ---
 
-M31A [GitHub Releases](https://github.com/eshanized/M31A/releases) এর মাধ্যমে রিলিজ হয়। প্রতিটি রিলিজ সোর্স আর্কাইভ, বান্ডেল আর্কাইভ, OS-নেটিভ ইনস্টলার (`.msi`, `.pkg`, `.dmg`, `.deb`, `.rpm`, `.pkg.tar.zst`), ক্রস-প্ল্যাটফর্ম স্ট্যান্ডআলোন SEA বাইনারি, এবং একটি `SHA256SUMS.txt` ফাইল পাবলিশ করে।
+M31A [GitHub Releases](https://github.com/eshanized/M31A/releases) এর মাধ্যমে রিলিজ হয়। প্রতিটি রিলিজ সোর্স আর্কাইভ, বান্ডেল আর্কাইভ, OS-নেটিভ ইনস্টলার (`.pkg`, `.dmg`, `.deb`, `.rpm`, `.pkg.tar.zst`), ক্রস-প্ল্যাটফর্ম স্ট্যান্ডআলোন SEA বাইনারি (পোর্টেবল Windows `.exe` সহ), এবং একটি `SHA256SUMS.txt` ফাইল পাবলিশ করে।
 
 ## সাম্প্রতিক ভার্সন
 
@@ -29,7 +29,7 @@ M31A [GitHub Releases](https://github.com/eshanized/M31A/releases) এর মা
 ## আর্টিফ্যাক্ট টাইপ
 
 - **npm প্যাকেজ** — `m31a`, `npm install -g m31a` বা `npx m31a` দিয়ে ইনস্টল।
-- **নেটিভ OS ইনস্টলার** — `.msi` (Windows x64), `.pkg` ও `.dmg` (macOS Intel/Apple Silicon), `.deb` ও `.rpm` (Linux x86_64/ARM64), এবং Arch `.pkg.tar.zst` (আগে থেকে Node.js প্রয়োজন নেই)।
+- **নেটিভ OS ইনস্টলার ও বাইনারি** — পোর্টেবল `.exe` (Windows x64), `.pkg` ও `.dmg` (macOS Intel/Apple Silicon), `.deb` ও `.rpm` (Linux x86_64/ARM64), এবং Arch `.pkg.tar.zst` (আগে থেকে Node.js প্রয়োজন নেই)।
 - **সোর্স টারবল** — রিপোজিটরি ট্যাগ থেকে জেনারেটেড।
 - **বান্ডেল আর্কাইভ** — esbuild-বান্ডেলড CLI প্লাস অ্যাসেট।
 - **SEA বাইনারি** — Linux (x64/arm64), macOS (arm64/x64), এবং Windows (x64)-এর জন্য সিঙ্গল-এক্সিকিউটেবল অ্যাপ্লিকেশন।

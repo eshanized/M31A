@@ -17,31 +17,12 @@ import process from 'node:process';
 import { parseArgs } from 'node:util';
 import {
   formatTargetVersions,
-  requireMsiVersion,
   resolveArtifactPaths,
   validatePayloadDir,
-  WINDOWS_UPGRADE_CODE,
 } from './metadata.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(__dirname, '../..');
-
-function run(cmd, args, opts = {}) {
-  const result = spawnSync(cmd, args, {
-    stdio: 'inherit',
-    cwd: repoRoot,
-    shell: false,
-    ...opts,
-  });
-  if (result.status !== 0) {
-    if (result.error) {
-      throw result.error;
-    }
-    throw new Error(
-      `Command failed (${result.status}): ${cmd} ${args.join(' ')}`,
-    );
-  }
-}
 
 function redactSecret(text, secret) {
   if (!secret) return text;
@@ -272,7 +253,6 @@ async function main() {
       'payload-dir': { type: 'string' },
       'out-dir': { type: 'string' },
       version: { type: 'string' },
-      wix: { type: 'string', default: 'wix' },
       'skip-solo-exe-check': { type: 'boolean', default: false },
     },
   });
@@ -283,7 +263,6 @@ async function main() {
   );
   const rawVersion = values.version || rootPkg.version;
   const versions = formatTargetVersions(rawVersion);
-  const msiVersion = requireMsiVersion(versions);
   const payloadDir = resolve(
     repoRoot,
     values['payload-dir'] || join('dist', target),
@@ -297,7 +276,7 @@ async function main() {
   mkdirSync(outDir, { recursive: true });
   const artifacts = resolveArtifactPaths({ rawVersion, target, outDir });
 
-  // Work on a clean copy of the payload so signing/MSI staging never mutates dist/{target}.
+  // Work on a clean copy of the payload so signing/verification never mutates dist/{target}.
   const stageDir = join(tmpdir(), `m31a-win-stage-${process.pid}`);
   const payloadStage = join(stageDir, 'payload');
   rmSync(stageDir, { recursive: true, force: true });
@@ -324,7 +303,7 @@ async function main() {
       console.log('Signed staged m31a.exe with Authenticode.');
     } else {
       console.log(
-        'Note: WINDOWS_PFX_BASE64/WINDOWS_PFX_PASSWORD not set; building unsigned Windows installers.',
+        'Note: WINDOWS_PFX_BASE64/WINDOWS_PFX_PASSWORD not set; producing unsigned Windows portable executable.',
       );
     }
 
@@ -334,35 +313,18 @@ async function main() {
     copyFileSync(stagedExe, artifacts.exe);
     console.log(`Prepared portable executable: ${artifacts.exe}`);
 
-    const wxsPath = join(repoRoot, 'packaging/windows/m31a.wxs');
-    run(values.wix, [
-      'build',
-      wxsPath,
-      '-arch',
-      'x64',
-      '-d',
-      `MsiVersion=${msiVersion}`,
-      '-d',
-      `UpgradeCode=${WINDOWS_UPGRADE_CODE}`,
-      '-d',
-      `PayloadDir=${payloadStage}`,
-      '-o',
-      artifacts.msi,
-    ]);
-    console.log(`Built MSI installer: ${artifacts.msi}`);
-
-    if (tempPfxPath) {
-      signWindowsArtifact(artifacts.msi, tempPfxPath, pfxPassword);
-      console.log('Signed MSI installer with Authenticode.');
-    }
-
-    if (!existsSync(artifacts.msi) || !existsSync(binPath)) {
+    if (!existsSync(artifacts.exe) || !existsSync(binPath)) {
       throw new Error(
-        'Windows packaging failed to produce expected MSI output.',
+        'Windows packaging failed to produce expected portable executable output.',
       );
     }
   } finally {
-    rmSync(stageDir, { recursive: true, force: true });
+    rmSync(stageDir, {
+      recursive: true,
+      force: true,
+      maxRetries: 10,
+      retryDelay: 100,
+    });
   }
 }
 

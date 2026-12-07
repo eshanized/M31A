@@ -233,7 +233,7 @@ async function main() {
 
   if (!values['current-version'] || !values.target || !values['out-dir']) {
     throw new Error(
-      'Usage: prepare-previous-release.mjs --current-version <ver> --target <target> --out-dir <dir> [--formats deb,rpm|arch|msi|pkg] [--payload-out-dir <dir>] [--repo owner/name] [--skip-build]',
+      'Usage: prepare-previous-release.mjs --current-version <ver> --target <target> --out-dir <dir> [--formats deb,rpm|arch|exe|pkg] [--payload-out-dir <dir>] [--repo owner/name] [--skip-build]',
     );
   }
 
@@ -274,7 +274,7 @@ async function main() {
     deb: 'deb',
     rpm: 'rpm',
     arch: 'arch',
-    msi: 'msi',
+    exe: 'exe',
     pkg: 'pkg',
   };
 
@@ -344,7 +344,7 @@ async function main() {
             linuxFmts.join(','),
           ]);
         }
-      } else if (target === 'win32-x64' && formats.includes('msi')) {
+      } else if (target === 'win32-x64' && formats.includes('exe')) {
         run(process.execPath, [
           join(repoRoot, 'scripts/packaging/build-windows-installer.mjs'),
           '--payload-dir',

@@ -29,7 +29,7 @@ m31a --version
 
 | প্ল্যাটফর্ম | নেটিভ ইনস্টলার | আর্কাইভ |
 | --- | --- | --- |
-| Windows x64 | `m31a-vX.Y.Z-win32-x64.msi`, পোর্টেবল `.exe` (ভেরিফায়েড হলে) | `m31a-vX.Y.Z-win32-x64.zip` |
+| Windows x64 | `m31a-vX.Y.Z-win32-x64.exe` (পোর্টেবল স্ট্যান্ডআলোন) | `m31a-vX.Y.Z-win32-x64.zip` |
 | macOS Apple Silicon | `m31a-vX.Y.Z-darwin-arm64.pkg`, `m31a-vX.Y.Z-darwin-arm64.dmg` | `m31a-vX.Y.Z-darwin-arm64.tar.gz` |
 | macOS Intel x64 | `m31a-vX.Y.Z-darwin-x64.pkg`, `m31a-vX.Y.Z-darwin-x64.dmg` | `m31a-vX.Y.Z-darwin-x64.tar.gz` |
 | Linux x86_64 | `m31a_<ver>_amd64.deb`, `m31a-<ver>.x86_64.rpm`, `m31a-<ver>-x86_64.pkg.tar.zst` | `m31a-vX.Y.Z-linux-x64.tar.gz` |
@@ -52,8 +52,8 @@ sudo pacman -U ./m31a-0.2.4-x86_64.pkg.tar.zst
 ```
 
 ```powershell
-# Windows (.msi ইনস্টল ও আনইনস্টল)
-msiexec /i m31a-v0.2.4-win32-x64.msi /qn
+# Windows (পোর্টেবল .exe চালান)
+.\m31a-v0.2.4-win32-x64.exe --version
 ```
 
 ## সোর্স থেকে বিল্ড করুন

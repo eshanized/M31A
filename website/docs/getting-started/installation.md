@@ -37,7 +37,7 @@ OS-native installers, Node.js Single Executable Application (SEA) archives, and
 
 | Platform | Native Installers | Standalone Archive |
 | --- | --- | --- |
-| Windows x64 | `m31a-vX.Y.Z-win32-x64.msi`, portable `.exe` (when solo execution is verified) | `m31a-vX.Y.Z-win32-x64.zip` |
+| Windows x64 | `m31a-vX.Y.Z-win32-x64.exe` (verified standalone executable) | `m31a-vX.Y.Z-win32-x64.zip` |
 | macOS Apple Silicon | `m31a-vX.Y.Z-darwin-arm64.pkg`, `m31a-vX.Y.Z-darwin-arm64.dmg` | `m31a-vX.Y.Z-darwin-arm64.tar.gz` |
 | macOS Intel x64 | `m31a-vX.Y.Z-darwin-x64.pkg`, `m31a-vX.Y.Z-darwin-x64.dmg` | `m31a-vX.Y.Z-darwin-x64.tar.gz` |
 | Linux x86_64 | `m31a_<ver>_amd64.deb`, `m31a-<ver>.x86_64.rpm`, `m31a-<ver>-x86_64.pkg.tar.zst` | `m31a-vX.Y.Z-linux-x64.tar.gz` |
@@ -57,7 +57,7 @@ shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 
 ```powershell
 # Windows (PowerShell)
-Get-FileHash .\m31a-vX.Y.Z-win32-x64.msi -Algorithm SHA256
+Get-FileHash .\m31a-vX.Y.Z-win32-x64.exe -Algorithm SHA256
 ```
 
 ### Install, upgrade, and uninstall
@@ -97,22 +97,19 @@ sudo installer -pkg m31a-v0.2.4-darwin-arm64.pkg -target /
 m31a --version
 ```
 
-**Windows (`.msi`)**
+**Windows (`.exe` / `.zip`)**
 
-Run `m31a-v0.2.4-win32-x64.msi` interactively or quietly from an elevated shell
-(installs under `C:\Program Files\M31A` and updates the system `PATH`; open a
-new terminal session to pick up `PATH`):
+Download the standalone `m31a-v0.2.4-win32-x64.exe` (or extract
+`m31a-v0.2.4-win32-x64.zip`), place it in a directory on your `PATH`, and run:
 
 ```powershell
-msiexec /i m31a-v0.2.4-win32-x64.msi /qn
-m31a --version
-msiexec /x m31a-v0.2.4-win32-x64.msi /qn
+.\m31a-v0.2.4-win32-x64.exe --version
 ```
 
-Release workflows automatically sign Windows binaries/MSIs and sign + notarize
-macOS binaries/PKGs/DMGs when repository signing secrets are configured. When
-installing an unsigned build, follow your OS Gatekeeper or SmartScreen approval
-prompt after verifying `SHA256SUMS.txt`.
+Release workflows automatically sign Windows `.exe` binaries and sign +
+notarize macOS binaries/PKGs/DMGs when repository signing secrets are
+configured. When installing an unsigned build, follow your OS Gatekeeper or
+SmartScreen approval prompt after verifying `SHA256SUMS.txt`.
 
 ## Build from source
 
