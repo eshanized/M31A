@@ -5,6 +5,7 @@
  *   - `nvidia-nim` (default)
  *   - `groq`
  *   - `openrouter`
+ *   - `tokenrouter`
  *
  * Additional custom OpenAI-compatible, OpenAI Responses, and Anthropic
  * endpoints remain supported via user-defined provider configurations.
@@ -15,17 +16,20 @@ import type { ProviderRetryPolicyConfig } from '../utils/retryPolicy.js';
 export const NVIDIA_NIM_PROVIDER_ID = 'nvidia-nim';
 export const GROQ_PROVIDER_ID = 'groq';
 export const OPENROUTER_PROVIDER_ID = 'openrouter';
+export const TOKENROUTER_PROVIDER_ID = 'tokenrouter';
 export const DEFAULT_PROVIDER_ID = NVIDIA_NIM_PROVIDER_ID;
 
 export type BuiltInProviderId =
   | typeof NVIDIA_NIM_PROVIDER_ID
   | typeof GROQ_PROVIDER_ID
-  | typeof OPENROUTER_PROVIDER_ID;
+  | typeof OPENROUTER_PROVIDER_ID
+  | typeof TOKENROUTER_PROVIDER_ID;
 
 export const BUILT_IN_PROVIDER_IDS: readonly BuiltInProviderId[] = [
   NVIDIA_NIM_PROVIDER_ID,
   GROQ_PROVIDER_ID,
   OPENROUTER_PROVIDER_ID,
+  TOKENROUTER_PROVIDER_ID,
 ] as const;
 
 export const NVIDIA_NIM_DEFAULT_BASE_URL =
@@ -44,6 +48,11 @@ export const OPENROUTER_DEFAULT_BASE_URL = 'https://openrouter.ai/api/v1';
 export const OPENROUTER_API_KEY_ENV = 'OPENROUTER_API_KEY';
 export const OPENROUTER_BASE_URL_ENV = 'OPENROUTER_BASE_URL';
 export const OPENROUTER_MODEL_ENV = 'OPENROUTER_MODEL';
+
+export const TOKENROUTER_DEFAULT_BASE_URL = 'https://api.tokenrouter.com/v1';
+export const TOKENROUTER_API_KEY_ENV = 'TOKENROUTER_API_KEY';
+export const TOKENROUTER_BASE_URL_ENV = 'TOKENROUTER_BASE_URL';
+export const TOKENROUTER_MODEL_ENV = 'TOKENROUTER_MODEL';
 
 /** Wire protocol spoken by a configured provider endpoint. */
 export type ProviderProtocol = 'openai-chat' | 'openai-responses' | 'anthropic';
@@ -128,6 +137,24 @@ export const BUILT_IN_PROVIDER_METADATA: Readonly<
     apiKeyDocsUrl: 'https://openrouter.ai/keys',
     isBuiltIn: true,
   },
+  [TOKENROUTER_PROVIDER_ID]: {
+    id: TOKENROUTER_PROVIDER_ID,
+    displayName: 'TokenRouter',
+    description: 'TokenRouter OpenAI-compatible model routing API',
+    defaultBaseUrl: TOKENROUTER_DEFAULT_BASE_URL,
+    apiKeyEnvVar: TOKENROUTER_API_KEY_ENV,
+    baseUrlEnvVar: TOKENROUTER_BASE_URL_ENV,
+    modelEnvVar: TOKENROUTER_MODEL_ENV,
+    supportedProtocols: ['openai-chat'],
+    defaultProtocol: 'openai-chat',
+    requiresApiKey: true,
+    supportsLiveDiscovery: true,
+    supportsAutoAlias: false,
+    supportsNimThinkingControls: false,
+    apiKeyDocsUrl:
+      'https://www.tokenrouter.com/docs/setup-tokenrouter-in-codex-chatgpt/',
+    isBuiltIn: true,
+  },
 };
 
 export function normalizeProviderId(id: string): string {
@@ -139,7 +166,8 @@ export function isBuiltInProviderId(id: string): id is BuiltInProviderId {
   return (
     normalized === NVIDIA_NIM_PROVIDER_ID ||
     normalized === GROQ_PROVIDER_ID ||
-    normalized === OPENROUTER_PROVIDER_ID
+    normalized === OPENROUTER_PROVIDER_ID ||
+    normalized === TOKENROUTER_PROVIDER_ID
   );
 }
 

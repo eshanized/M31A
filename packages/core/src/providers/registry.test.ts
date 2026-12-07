@@ -11,6 +11,8 @@ import {
   NVIDIA_NIM_PROVIDER_ID,
   OPENROUTER_DEFAULT_BASE_URL,
   OPENROUTER_PROVIDER_ID,
+  TOKENROUTER_DEFAULT_BASE_URL,
+  TOKENROUTER_PROVIDER_ID,
 } from './types.js';
 import {
   NVIDIA_NIM_DEFAULT_BASE_URL,
@@ -150,11 +152,14 @@ describe('provider registry', () => {
     ).toThrow('Invalid provider baseUrl');
   });
 
-  it('registers Groq and OpenRouter with isolated defaults and never falls back to NVIDIA NIM', () => {
+  it('registers provider defaults without NIM fallback', () => {
     const registry = createProviderRegistry({
       env: {
         GROQ_API_KEY: 'gsk-env',
         OPENROUTER_API_KEY: 'sk-or-env',
+        TOKENROUTER_API_KEY: 'tr-env',
+        TOKENROUTER_BASE_URL: 'https://tokenrouter.example/v1/',
+        TOKENROUTER_MODEL: 'z-ai/glm-5.2',
       },
     });
 
@@ -162,6 +167,7 @@ describe('provider registry', () => {
       GROQ_PROVIDER_ID,
       NVIDIA_NIM_PROVIDER_ID,
       OPENROUTER_PROVIDER_ID,
+      TOKENROUTER_PROVIDER_ID,
     ]);
 
     const groq = registry.resolve({ explicitProviderId: GROQ_PROVIDER_ID });
@@ -184,7 +190,29 @@ describe('provider registry', () => {
       model: '',
     });
 
-    // Custom provider without baseUrl must fail rather than falling back to NIM endpoint
+    const tokenrouter = registry.resolve({
+      explicitProviderId: TOKENROUTER_PROVIDER_ID,
+    });
+    expect(tokenrouter.provider).toEqual({
+      id: TOKENROUTER_PROVIDER_ID,
+      baseUrl: 'https://tokenrouter.example/v1',
+      apiKey: 'tr-env',
+      model: 'z-ai/glm-5.2',
+    });
+    expect(tokenrouter.provider.baseUrl).not.toBe(
+      NVIDIA_NIM_DEFAULT_BASE_URL,
+    );
+    expect(tokenrouter.provider.model).not.toBe(NVIDIA_NIM_DEFAULT_MODEL);
+
+    const defaultTokenrouter = createProviderRegistry({ env: {} }).resolve({
+      explicitProviderId: TOKENROUTER_PROVIDER_ID,
+    });
+    expect(defaultTokenrouter.provider.baseUrl).toBe(
+      TOKENROUTER_DEFAULT_BASE_URL,
+    );
+    expect(defaultTokenrouter.provider.apiKey).toBe('');
+
+    // Custom providers without base URLs must not fall back to NVIDIA NIM.
     expect(() =>
       registry.registerProvider({ id: 'missing-url-custom' }),
     ).toThrow('requires a non-empty baseUrl');

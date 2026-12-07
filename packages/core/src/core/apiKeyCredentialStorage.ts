@@ -180,7 +180,7 @@ export interface ResolvedProviderApiKey {
 /**
  * Resolves credentials by provider ID with precedence:
  *   1. Explicit API key argument
- *   2. Provider-specific environment variable (e.g. NVIDIA_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY)
+ *   2. Provider-specific environment variable (e.g. NVIDIA_API_KEY, GROQ_API_KEY, OPENROUTER_API_KEY, TOKENROUTER_API_KEY)
  *   3. Secure keychain / encrypted storage entry for that provider
  *   4. Custom provider config apiKey
  */

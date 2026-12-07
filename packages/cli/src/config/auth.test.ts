@@ -3,6 +3,7 @@ import {
   NVIDIA_NIM_PROVIDER_ID,
   GROQ_PROVIDER_ID,
   OPENROUTER_PROVIDER_ID,
+  TOKENROUTER_PROVIDER_ID,
   type Config,
 } from '@m31a/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -37,6 +38,13 @@ vi.mock('@m31a/core', async (importOriginal) => {
           requiresApiKey: true,
         };
       }
+      if (normalized === TOKENROUTER_PROVIDER_ID) {
+        return {
+          apiKeyEnvVar: 'TOKENROUTER_API_KEY',
+          displayName: 'TokenRouter',
+          requiresApiKey: true,
+        };
+      }
       return undefined;
     }),
   };
@@ -61,6 +69,7 @@ describe('validateProviderAuth', () => {
     vi.stubEnv('NVIDIA_API_KEY', undefined);
     vi.stubEnv('GROQ_API_KEY', undefined);
     vi.stubEnv('OPENROUTER_API_KEY', undefined);
+    vi.stubEnv('TOKENROUTER_API_KEY', undefined);
   });
 
   afterEach(() => {
@@ -99,6 +108,17 @@ describe('validateProviderAuth', () => {
     expect(error).toContain('OpenRouter');
     expect(error).toContain('OPENROUTER_API_KEY');
   });
+
+  it('should validate TokenRouter from its provider-specific environment variable', async () => {
+    vi.stubEnv('TOKENROUTER_API_KEY', 'tr-test-key');
+    expect(await validateProviderAuth(TOKENROUTER_PROVIDER_ID)).toBeNull();
+  });
+
+  it('should return a TokenRouter-specific error when no API key is available', async () => {
+    const error = await validateProviderAuth(TOKENROUTER_PROVIDER_ID);
+    expect(error).toContain('TokenRouter');
+    expect(error).toContain('TOKENROUTER_API_KEY');
+  });
 });
 
 describe('validateAuthMethod (legacy path without config)', () => {
@@ -128,29 +148,39 @@ describe('validateAuthMethod (legacy path without config)', () => {
 
   it('should reject legacy oauth-personal auth type with updated message', async () => {
     const error = await validateAuthMethod('oauth-personal' as AuthType);
-    expect(error).toContain('M31A supports NVIDIA NIM, Groq, and OpenRouter');
+    expect(error).toContain(
+      'M31A supports NVIDIA NIM, Groq, OpenRouter, and TokenRouter',
+    );
   });
 
   it('should reject COMPUTE_ADC with updated message', async () => {
     const error = await validateAuthMethod(
       'compute-default-credentials' as AuthType,
     );
-    expect(error).toContain('M31A supports NVIDIA NIM, Groq, and OpenRouter');
+    expect(error).toContain(
+      'M31A supports NVIDIA NIM, Groq, OpenRouter, and TokenRouter',
+    );
   });
 
   it('should reject USE_M31A with updated message', async () => {
     const error = await validateAuthMethod('m31a-api-key' as AuthType);
-    expect(error).toContain('M31A supports NVIDIA NIM, Groq, and OpenRouter');
+    expect(error).toContain(
+      'M31A supports NVIDIA NIM, Groq, OpenRouter, and TokenRouter',
+    );
   });
 
   it('should reject USE_VERTEX_AI with updated message', async () => {
     const error = await validateAuthMethod('vertex-ai' as AuthType);
-    expect(error).toContain('M31A supports NVIDIA NIM, Groq, and OpenRouter');
+    expect(error).toContain(
+      'M31A supports NVIDIA NIM, Groq, OpenRouter, and TokenRouter',
+    );
   });
 
   it('should reject an invalid auth method with updated message', async () => {
     const error = await validateAuthMethod('invalid-method' as AuthType);
-    expect(error).toContain('M31A supports NVIDIA NIM, Groq, and OpenRouter');
+    expect(error).toContain(
+      'M31A supports NVIDIA NIM, Groq, OpenRouter, and TokenRouter',
+    );
   });
 });
 
@@ -159,6 +189,7 @@ describe('validateAuthMethod (with config for provider-aware validation)', () =>
     vi.stubEnv('NVIDIA_API_KEY', undefined);
     vi.stubEnv('GROQ_API_KEY', undefined);
     vi.stubEnv('OPENROUTER_API_KEY', undefined);
+    vi.stubEnv('TOKENROUTER_API_KEY', undefined);
   });
 
   afterEach(() => {
@@ -193,6 +224,17 @@ describe('validateAuthMethod (with config for provider-aware validation)', () =>
       getProviderConfig: vi.fn().mockReturnValue(undefined),
     };
     vi.stubEnv('OPENROUTER_API_KEY', 'sk-or-test-key');
+    expect(
+      await validateAuthMethod(AuthType.USE_NVIDIA_NIM, mockConfig as Config),
+    ).toBeNull();
+  });
+
+  it('should validate active provider TokenRouter from config', async () => {
+    const mockConfig: Partial<Config> = {
+      getActiveProvider: vi.fn().mockReturnValue(TOKENROUTER_PROVIDER_ID),
+      getProviderConfig: vi.fn().mockReturnValue(undefined),
+    };
+    vi.stubEnv('TOKENROUTER_API_KEY', 'tr-test-key');
     expect(
       await validateAuthMethod(AuthType.USE_NVIDIA_NIM, mockConfig as Config),
     ).toBeNull();

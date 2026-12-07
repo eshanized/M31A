@@ -3,6 +3,8 @@ import {
   GroqDiscoveryAdapter,
   NvidiaNimDiscoveryAdapter,
   OpenRouterDiscoveryAdapter,
+  TokenRouterDiscoveryAdapter,
+  createDiscoveryAdapter,
   getCuratedNimCatalogModels,
 } from './adapters.js';
 import { ProviderDiscoveryError } from '../errors.js';
@@ -10,6 +12,7 @@ import {
   GROQ_PROVIDER_ID,
   NVIDIA_NIM_PROVIDER_ID,
   OPENROUTER_PROVIDER_ID,
+  TOKENROUTER_PROVIDER_ID,
 } from '../types.js';
 
 describe('Provider Discovery Adapters', () => {
@@ -325,6 +328,96 @@ describe('Provider Discovery Adapters', () => {
       expect((timeoutErr as ProviderDiscoveryError).code).toBe(
         'network_timeout',
       );
+    });
+  });
+
+  describe('TokenRouterDiscoveryAdapter', () => {
+    const adapter = new TokenRouterDiscoveryAdapter();
+
+    it('uses TokenRouter Chat Completions discovery and filters explicitly unsupported API formats', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: 'z-ai/glm-5.2',
+                owned_by: 'z-ai',
+                api_formats: ['OpenAI', 'openai-response'],
+                capabilities: ['Text'],
+              },
+              {
+                id: 'openai/responses-only',
+                api_formats: ['openai-response'],
+                capabilities: ['text'],
+              },
+              {
+                id: 'anthropic/claude',
+                api_formats: ['anthropic'],
+                capabilities: ['text'],
+              },
+              {
+                id: 'images/generate',
+                api_formats: ['image-generation'],
+                capabilities: ['image'],
+              },
+              // Preserve standard OpenAI /models entries with no format metadata.
+              { id: 'vendor/metadata-unavailable' },
+              {
+                id: 'vendor/duplicate',
+                api_formats: ['anthropic'],
+                capabilities: ['Text'],
+              },
+              {
+                id: 'vendor/duplicate',
+                api_formats: ['OpenAI'],
+                capabilities: 'Text, Image',
+                input_modalities: ['text', 'image'],
+                output_modalities: ['text'],
+                supported_parameters: ['tools', 'temperature'],
+              },
+            ],
+          }),
+          { status: 200, headers: { etag: '"tokenrouter-v1"' } },
+        ),
+      );
+
+      expect(createDiscoveryAdapter('TOKENROUTER')).toBeInstanceOf(
+        TokenRouterDiscoveryAdapter,
+      );
+
+      const result = await adapter.discover({
+        providerId: TOKENROUTER_PROVIDER_ID,
+        baseUrl: 'https://api.tokenrouter.com/v1/',
+        apiKey: 'tr-test-key',
+        fetchImpl: fetchMock as unknown as typeof fetch,
+        now: 1700000000000,
+      });
+
+      const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe('https://api.tokenrouter.com/v1/models');
+      expect((init.headers as Record<string, string>)['Authorization']).toBe(
+        'Bearer tr-test-key',
+      );
+      expect(result.etag).toBe('"tokenrouter-v1"');
+      expect(result.models.map((model) => model.id)).toEqual([
+        'vendor/duplicate',
+        'vendor/metadata-unavailable',
+        'z-ai/glm-5.2',
+      ]);
+      expect(result.models[0]).toMatchObject({
+        id: 'vendor/duplicate',
+        providerId: TOKENROUTER_PROVIDER_ID,
+        inputModalities: ['text', 'image'],
+        outputModalities: ['text'],
+        supportedParameters: ['tools', 'temperature'],
+        capabilities: { vision: true, toolCalling: true },
+      });
+      expect(result.models[2]).toMatchObject({
+        id: 'z-ai/glm-5.2',
+        providerId: TOKENROUTER_PROVIDER_ID,
+        ownedBy: 'z-ai',
+        availability: 'live',
+      });
     });
   });
 

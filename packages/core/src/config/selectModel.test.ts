@@ -9,6 +9,7 @@ import {
   GROQ_PROVIDER_ID,
   NVIDIA_NIM_PROVIDER_ID,
   OPENROUTER_PROVIDER_ID,
+  TOKENROUTER_PROVIDER_ID,
   type ModelSelection,
 } from '../providers/types.js';
 import { LlmRole } from '../telemetry/llmRole.js';
@@ -29,6 +30,7 @@ describe('Config.selectModel runtime provider switching', () => {
     vi.stubEnv('NVIDIA_API_KEY', 'nvapi-test-key');
     vi.stubEnv('GROQ_API_KEY', 'gsk-test-key');
     vi.stubEnv('OPENROUTER_API_KEY', 'sk-or-test-key');
+    vi.stubEnv('TOKENROUTER_API_KEY', 'tr-test-key');
   });
 
   afterEach(() => {
@@ -169,6 +171,48 @@ describe('Config.selectModel runtime provider switching', () => {
     } finally {
       coreEvents.off(CoreEvent.ModelChanged, listener);
     }
+  });
+
+  it('switches to TokenRouter with the selected model', async () => {
+    const config = createTestConfig();
+    await config.refreshAuth(AuthType.USE_NVIDIA_NIM);
+
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          choices: [
+            { message: { content: 'from-tokenrouter' }, finish_reason: 'stop' },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+
+    await config.selectModel(
+      { providerId: TOKENROUTER_PROVIDER_ID, modelId: 'z-ai/glm-5.2' },
+      { isTemporary: false, fetchImpl: fetchMock as unknown as typeof fetch },
+    );
+
+    expect(config.getActiveProvider()).toBe(TOKENROUTER_PROVIDER_ID);
+    expect(config.getModel()).toBe('z-ai/glm-5.2');
+    const response = await config.getContentGenerator().generateContent(
+      {
+        model: 'z-ai/glm-5.2',
+        contents: [{ role: 'user', parts: [{ text: 'hello' }] }],
+      },
+      'tokenrouter-select-model',
+      LlmRole.MAIN,
+    );
+    expect(response.text).toBe('from-tokenrouter');
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://api.tokenrouter.com/v1/chat/completions');
+    expect((init.headers as Record<string, string>)['Authorization']).toBe(
+      'Bearer tr-test-key',
+    );
+    expect(
+      (JSON.parse(String(init.body)) as Record<string, unknown>)['model'],
+    ).toBe('z-ai/glm-5.2');
   });
 
   it('rolls back atomically and preserves previous provider, model, generator, and session state on failure', async () => {

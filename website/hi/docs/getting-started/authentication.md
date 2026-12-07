@@ -12,6 +12,21 @@ export NVIDIA_API_KEY="nvapi-..."
 m31a
 ```
 
+## TokenRouter प्रोवाइडर
+
+TokenRouter को बिल्ट-इन प्रोवाइडर के रूप में चुनने के लिए उसकी API की सेट करें। डिफॉल्ट API बेस URL `https://api.tokenrouter.com/v1` है। `TOKENROUTER_MODEL` वैकल्पिक रूप से शुरुआती मॉडल चुनता है।
+
+```bash
+export TOKENROUTER_API_KEY="tr-..."
+export TOKENROUTER_MODEL="z-ai/glm-5.2"
+m31a --provider tokenrouter
+```
+
+M31A में TokenRouter इंटीग्रेशन फिलहाल OpenAI-compatible **Chat Completions**
+इंटरफ़ेस का उपयोग करता है। Responses API, Anthropic Messages, या अलग
+image/video-generation endpoints की आवश्यकता वाले मॉडल इस इंटीग्रेशन में
+समर्थित नहीं हैं।
+
 आप `/auth` स्लैश कमांड के साथ ऐप के अंदर इंटरैक्टिव रूप से भी प्रमाणित कर सकते हैं। `/auth` के माध्यम से दर्ज की गई कीज़ आपके शेल प्रोफाइल के बजाय प्रति-यूजर M31A कॉन्फिगरेशन डायरेक्टरी में स्टोर होती हैं।
 
 ## प्रमाणीकरण प्रकार और प्राथमिकता

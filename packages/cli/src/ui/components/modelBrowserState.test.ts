@@ -5,6 +5,7 @@ import {
   M31A_MODEL_ALIAS_AUTO,
   NVIDIA_NIM_PROVIDER_ID,
   OPENROUTER_PROVIDER_ID,
+  TOKENROUTER_PROVIDER_ID,
   type DiscoveredModel,
   type ProviderCatalogueSnapshot,
 } from '@m31a/core';
@@ -268,9 +269,15 @@ describe('modelBrowserState', () => {
           },
         }),
       ]),
+      makeSnapshot(TOKENROUTER_PROVIDER_ID, 'TokenRouter', [
+        makeModel(TOKENROUTER_PROVIDER_ID, 'z-ai/glm-5.2', {
+          name: 'GLM 5.2',
+          capabilities: { toolCalling: true, reasoning: true },
+        }),
+      ]),
     ];
 
-    it('groups recent, favorites, all three providers, filters deprecated except active, and preserves unavailable active selections', () => {
+    it('groups recent, favorites, all four providers, filters deprecated except active, and preserves unavailable active selections', () => {
       const index = buildBrowserModelIndex({
         snapshots,
         favorites: [
@@ -300,8 +307,19 @@ describe('modelBrowserState', () => {
         'NVIDIA NIM',
         'GROQ',
         'OPENROUTER',
+        'TOKENROUTER',
         'MODEL OPTIONS',
       ]);
+
+      const tokenRouterModel = index.rows.find(
+        (row) => row.kind === 'model' && row.model.id === 'z-ai/glm-5.2',
+      );
+      expect(tokenRouterModel?.kind).toBe('model');
+      if (tokenRouterModel?.kind === 'model') {
+        expect(tokenRouterModel.selection.providerId).toBe(
+          TOKENROUTER_PROVIDER_ID,
+        );
+      }
 
       // Deprecated inactive NIM model is filtered out
       expect(

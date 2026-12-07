@@ -2,8 +2,8 @@
  * Opt-in live provider smoke/integration tests.
  *
  * Skipped unless `M31A_RUN_LIVE_PROVIDER_TESTS=1` AND the corresponding
- * provider API key (`NVIDIA_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`)
- * are present in the environment. Never uses mocked HTTP responses.
+ * provider API key (`NVIDIA_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`,
+ * `TOKENROUTER_API_KEY`) are present in the environment. Never uses mocked HTTP responses.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -15,11 +15,14 @@ import {
   NVIDIA_NIM_PROVIDER_ID,
   OPENROUTER_DEFAULT_BASE_URL,
   OPENROUTER_PROVIDER_ID,
+  TOKENROUTER_DEFAULT_BASE_URL,
+  TOKENROUTER_PROVIDER_ID,
 } from './types.js';
 import {
   GroqDiscoveryAdapter,
   NvidiaNimDiscoveryAdapter,
   OpenRouterDiscoveryAdapter,
+  TokenRouterDiscoveryAdapter,
 } from './catalogue/adapters.js';
 import { createOpenAICompatibleContentGenerator } from './openaiCompatible.js';
 import { LlmRole } from '../telemetry/llmRole.js';
@@ -29,6 +32,7 @@ const RUN_LIVE = process.env['M31A_RUN_LIVE_PROVIDER_TESTS'] === '1';
 const NIM_KEY = process.env['NVIDIA_API_KEY']?.trim();
 const GROQ_KEY = process.env['GROQ_API_KEY']?.trim();
 const OPENROUTER_KEY = process.env['OPENROUTER_API_KEY']?.trim();
+const TOKENROUTER_KEY = process.env['TOKENROUTER_API_KEY']?.trim();
 
 describe('Live Provider Integration Tests (opt-in)', () => {
   describe.skipIf(!RUN_LIVE || !NIM_KEY)('NVIDIA NIM live API', () => {
@@ -128,6 +132,46 @@ describe('Live Provider Integration Tests (opt-in)', () => {
       const functionCall = resp.functionCalls![0];
       expect(functionCall.name).toBe('echo');
       expect(functionCall.args).toEqual({ msg: 'hi' });
+    }, 30_000);
+  });
+
+  describe.skipIf(!RUN_LIVE || !TOKENROUTER_KEY)('TokenRouter live API', () => {
+    it('discovers live models and runs a streaming Chat Completions request', async () => {
+      const adapter = new TokenRouterDiscoveryAdapter();
+      const baseUrl =
+        process.env['TOKENROUTER_BASE_URL'] || TOKENROUTER_DEFAULT_BASE_URL;
+      const discovery = await adapter.discover({
+        providerId: TOKENROUTER_PROVIDER_ID,
+        baseUrl,
+        apiKey: TOKENROUTER_KEY!,
+      });
+      expect(discovery.models.length).toBeGreaterThan(0);
+
+      const targetModel =
+        process.env['TOKENROUTER_MODEL']?.trim() || 'z-ai/glm-5.2';
+      expect(discovery.models.some((model) => model.id === targetModel)).toBe(
+        true,
+      );
+      const generator = createOpenAICompatibleContentGenerator({
+        id: TOKENROUTER_PROVIDER_ID,
+        baseUrl,
+        apiKey: TOKENROUTER_KEY!,
+        model: targetModel,
+      });
+      const stream = await generator.generateContentStream(
+        {
+          model: targetModel,
+          contents: [{ role: 'user', parts: [{ text: 'Reply with OK.' }] }],
+          config: { maxOutputTokens: 32 },
+        },
+        'live-tokenrouter',
+        LlmRole.MAIN,
+      );
+      let text = '';
+      for await (const chunk of stream) {
+        text += chunk.text ?? '';
+      }
+      expect(text.trim().length).toBeGreaterThan(0);
     }, 30_000);
   });
 

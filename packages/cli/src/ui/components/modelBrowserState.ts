@@ -422,7 +422,7 @@ export function buildBrowserModelIndex(
     snapshotByProvider.set(normalizeProviderId(snap.providerId), snap);
   }
 
-  // Ensure all 3 built-in providers always exist in deterministic order.
+  // Ensure every built-in provider always exists in deterministic order.
   const orderedProviderIds: string[] = [...BUILT_IN_PROVIDER_IDS];
   for (const snap of snapshots) {
     const normalized = normalizeProviderId(snap.providerId);

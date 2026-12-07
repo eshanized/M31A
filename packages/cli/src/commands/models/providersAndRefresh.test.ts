@@ -12,6 +12,7 @@ import {
   GROQ_PROVIDER_ID,
   NVIDIA_NIM_PROVIDER_ID,
   OPENROUTER_PROVIDER_ID,
+  TOKENROUTER_PROVIDER_ID,
   type Config,
   type ProviderCatalogueSnapshot,
 } from '@m31a/core';
@@ -71,6 +72,15 @@ describe('models providers / refresh / provider-filtered list commands', () => {
     models: [],
   };
 
+  const tokenRouterSnapshot: ProviderCatalogueSnapshot = {
+    providerId: TOKENROUTER_PROVIDER_ID,
+    displayName: 'TokenRouter',
+    status: 'not_configured',
+    fromCache: false,
+    isStale: false,
+    models: [],
+  };
+
   const openRouterSnapshot: ProviderCatalogueSnapshot = {
     providerId: OPENROUTER_PROVIDER_ID,
     displayName: 'OpenRouter',
@@ -109,6 +119,7 @@ describe('models providers / refresh / provider-filtered list commands', () => {
     vi.stubEnv('NVIDIA_API_KEY', 'nvapi-test');
     vi.stubEnv('GROQ_API_KEY', '');
     vi.stubEnv('OPENROUTER_API_KEY', 'sk-or-test');
+    vi.stubEnv('TOKENROUTER_API_KEY', '');
 
     stdoutSpy = vi
       .spyOn(process.stdout, 'write')
@@ -126,12 +137,14 @@ describe('models providers / refresh / provider-filtered list commands', () => {
       nimSnapshot,
       groqSnapshot,
       openRouterSnapshot,
+      tokenRouterSnapshot,
     ]);
     mockGetProviderModels.mockResolvedValue(openRouterSnapshot);
     mockGetAllProviderModels.mockResolvedValue([
       nimSnapshot,
       groqSnapshot,
       openRouterSnapshot,
+      tokenRouterSnapshot,
     ]);
 
     mockLoadCliConfig.mockResolvedValue({
@@ -159,7 +172,7 @@ describe('models providers / refresh / provider-filtered list commands', () => {
     vi.unstubAllEnvs();
   });
 
-  it('lists all three built-in providers and custom providers in JSON and text formats', async () => {
+  it('lists all four built-in providers and custom providers in JSON and text formats', async () => {
     await handleProviders({ outputFormat: 'json' });
     const parsed = JSON.parse(capturedStdout) as {
       providers: Array<{ id: string; active: boolean; configured: boolean }>;
@@ -168,6 +181,7 @@ describe('models providers / refresh / provider-filtered list commands', () => {
       NVIDIA_NIM_PROVIDER_ID,
       GROQ_PROVIDER_ID,
       OPENROUTER_PROVIDER_ID,
+      TOKENROUTER_PROVIDER_ID,
     ]);
     expect(parsed.providers[0]).toMatchObject({
       id: NVIDIA_NIM_PROVIDER_ID,
@@ -184,6 +198,11 @@ describe('models providers / refresh / provider-filtered list commands', () => {
       active: false,
       configured: true,
     });
+    expect(parsed.providers[3]).toMatchObject({
+      id: TOKENROUTER_PROVIDER_ID,
+      active: false,
+      configured: false,
+    });
 
     capturedStdout = '';
     await handleProviders({ outputFormat: 'text' });
@@ -191,6 +210,7 @@ describe('models providers / refresh / provider-filtered list commands', () => {
     expect(text).toContain('NVIDIA NIM');
     expect(text).toContain('Groq');
     expect(text).toContain('OpenRouter');
+    expect(text).toContain('TokenRouter');
   });
 
   it('refreshes single provider or --all providers with isolated per-provider error reporting', async () => {
@@ -224,7 +244,7 @@ describe('models providers / refresh / provider-filtered list commands', () => {
         modelCount: number;
       }>;
     };
-    expect(allJson.providers).toHaveLength(3);
+    expect(allJson.providers).toHaveLength(4);
     expect(allJson.providers[1]).toMatchObject({
       providerId: GROQ_PROVIDER_ID,
       status: 'auth_failed',
@@ -234,6 +254,11 @@ describe('models providers / refresh / provider-filtered list commands', () => {
       providerId: OPENROUTER_PROVIDER_ID,
       status: 'connected',
       modelCount: 1,
+    });
+    expect(allJson.providers[3]).toMatchObject({
+      providerId: TOKENROUTER_PROVIDER_ID,
+      status: 'not_configured',
+      modelCount: 0,
     });
   });
 
@@ -262,6 +287,7 @@ describe('models providers / refresh / provider-filtered list commands', () => {
     expect(multiText).toContain('NVIDIA NIM (nvidia-nim)');
     expect(multiText).toContain('Groq (groq)');
     expect(multiText).toContain('OpenRouter (openrouter)');
+    expect(multiText).toContain('TokenRouter (tokenrouter)');
     expect(multiText).toContain('meta-llama/llama-3.3-70b-instruct:free');
   });
 });

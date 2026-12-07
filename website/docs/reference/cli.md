@@ -30,7 +30,7 @@ execution.
 | Option | Alias | Description |
 | --- | --- | --- |
 | `--model <name>` | `-m` | Select a model slug, alias, or configured model. |
-| `--provider <id>` | — | Select a provider (`nvidia-nim`, `groq`, `openrouter`, or configured custom provider; defaults to `nvidia-nim`). |
+| `--provider <id>` | — | Select a provider (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, or configured custom provider; defaults to `nvidia-nim`). |
 | `--list-models` | — | List available models and exit. |
 
 ## Execution mode

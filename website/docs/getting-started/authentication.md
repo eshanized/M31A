@@ -4,7 +4,7 @@ description: Configure NVIDIA NIM credentials, custom providers, and interactive
 ---
 
 M31A uses **NVIDIA NIM** as its default model backend, with built-in support
-for **Groq** and **OpenRouter** alongside custom OpenAI-compatible providers.
+for **Groq**, **OpenRouter**, and **TokenRouter** alongside custom OpenAI-compatible providers.
 Authentication uses a provider API key sent as a bearer token to the configured
 provider endpoint.
 
@@ -19,23 +19,31 @@ export NVIDIA_API_KEY="nvapi-..."
 # Optional additional built-in providers
 export GROQ_API_KEY="gsk_..."
 export OPENROUTER_API_KEY="sk-or-..."
+export TOKENROUTER_API_KEY="tr-..."
+# TokenRouter defaults to https://api.tokenrouter.com/v1
+# Optional: export TOKENROUTER_MODEL="z-ai/glm-5.2"
 
 m31a
 ```
+
+M31A currently uses TokenRouter's OpenAI-compatible **Chat Completions**
+interface. Models that require the Responses API, Anthropic Messages, or
+separate image/video-generation endpoints are not supported through this
+provider integration.
 
 You can also configure API keys interactively inside the app with the `/auth`
 slash command or directly inside the `/model` browser (`Configure <Provider>
 API key...`). Keys entered interactively are stored in the per-user credential
 store (`default-api-key` for NVIDIA NIM, and `provider-api-key:<providerId>` for
-Groq, OpenRouter, and other named providers) rather than in plaintext workspace
+Groq, OpenRouter, TokenRouter, and other named providers) rather than in plaintext workspace
 files.
 
 ## Provider selection and credential precedence
 
 For each built-in provider, the effective API key is resolved in this order:
 
-1. the provider's environment variable (`NVIDIA_API_KEY`, `GROQ_API_KEY`, or
-   `OPENROUTER_API_KEY`),
+1. the provider's environment variable (`NVIDIA_API_KEY`, `GROQ_API_KEY`,
+   `OPENROUTER_API_KEY`, or `TOKENROUTER_API_KEY`),
 2. a saved key in per-user credential storage,
 3. an explicitly configured key on the provider entry (custom providers).
 
@@ -44,7 +52,7 @@ Related settings live under `security.auth` and `model` in your settings file:
 - `security.auth.selectedType` — the currently selected authentication type,
 - `security.auth.enforcedType` — a required type; a mismatch prompts you to switch,
 - `security.auth.useExternal` — whether to use an external authentication flow,
-- `model.provider` — persisted active provider ID (`nvidia-nim`, `groq`, `openrouter`, or custom).
+- `model.provider` — persisted active provider ID (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, or custom).
 
 ## List and refresh available models
 

@@ -12,6 +12,20 @@ export NVIDIA_API_KEY="nvapi-..."
 m31a
 ```
 
+## TokenRouter প্রোভাইডার
+
+TokenRouter-কে বিল্ট-ইন প্রোভাইডার হিসেবে ব্যবহার করতে এর API কী সেট করুন। ডিফল্ট API বেস URL হলো `https://api.tokenrouter.com/v1`। `TOKENROUTER_MODEL` ঐচ্ছিকভাবে প্রাথমিক মডেল নির্বাচন করে।
+
+```bash
+export TOKENROUTER_API_KEY="tr-..."
+export TOKENROUTER_MODEL="z-ai/glm-5.2"
+m31a --provider tokenrouter
+```
+
+M31A-তে TokenRouter ইন্টিগ্রেশন বর্তমানে OpenAI-সামঞ্জস্যপূর্ণ **Chat Completions**
+ইন্টারফেস ব্যবহার করে। Responses API, Anthropic Messages, অথবা আলাদা
+image/video-generation endpoint প্রয়োজন এমন মডেল এই ইন্টিগ্রেশনে সমর্থিত নয়।
+
 আপনি `/auth` স্ল্যাশ কমান্ড দিয়ে অ্যাপের ভিতরে ইন্টারঅ্যাক্টিভভাবে প্রমাণীকরণ করতে পারেন। `/auth` এর মাধ্যমে প্রবেশ করা কীগুলি আপনার শেল প্রোফাইলের পরিবর্তে প্রতি-ইউজার M31A কনফিগারেশন ডিরেক্টরিতে সংরক্ষিত হয়।
 
 ## প্রমাণীকরণের প্রকার এবং অগ্রাধিকার

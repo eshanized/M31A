@@ -986,7 +986,9 @@ export function ModelDialog({ onClose }: ModelDialogProps): React.JSX.Element {
                   ? DEFAULT_M31A_MODEL
                   : targetProviderId === 'groq'
                     ? 'llama-3.3-70b-versatile'
-                    : 'provider/model-name'
+                    : targetProviderId === 'tokenrouter'
+                      ? 'z-ai/glm-5.2'
+                      : 'provider/model-name'
               }
             />
           </Box>

@@ -15,6 +15,7 @@ import {
   GROQ_PROVIDER_ID,
   NVIDIA_NIM_PROVIDER_ID,
   OPENROUTER_PROVIDER_ID,
+  TOKENROUTER_PROVIDER_ID,
 } from '../types.js';
 import { ProviderDiscoveryError } from '../errors.js';
 import { fetchDiscoveryJson } from './http.js';
@@ -689,8 +690,61 @@ export class OpenRouterDiscoveryAdapter implements ProviderDiscoveryAdapter {
   }
 }
 
+function normalizeTokenRouterList(value: unknown): string[] {
+  const values = Array.isArray(value)
+    ? value
+    : typeof value === 'string'
+      ? value.split(',')
+      : [];
+  return values
+    .filter((entry): entry is string => typeof entry === 'string')
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+function isTokenRouterChatCompatibleModel(
+  raw: Record<string, unknown>,
+): boolean {
+  // Filter only when TokenRouter exposes its per-model API formats. Plain
+  // OpenAI-compatible /models responses do not include this metadata, so keep
+  // unknown models discoverable rather than hiding potentially valid models.
+  const apiFormats = normalizeTokenRouterList(
+    raw['api_formats'] ??
+      raw['supported_api_formats'] ??
+      raw['apiFormats'] ??
+      raw['supportedApiFormats'],
+  );
+  if (
+    apiFormats.length &&
+    !apiFormats.some((format) =>
+      ['openai', 'openai-chat', 'chat-completions'].includes(format),
+    )
+  ) {
+    return false;
+  }
+
+  const capabilities = normalizeTokenRouterList(raw['capabilities']);
+  if (capabilities.length && !capabilities.includes('text')) {
+    return false;
+  }
+
+  const outputModalities = normalizeTokenRouterList(
+    raw['output_modalities'] ?? raw['outputModalities'],
+  );
+  if (outputModalities.length && !outputModalities.includes('text')) {
+    return false;
+  }
+
+  return true;
+}
+
 export class GenericOpenAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
-  constructor(readonly providerId: string) {}
+  constructor(
+    readonly providerId: string,
+    private readonly modelFilter: (
+      model: Record<string, unknown>,
+    ) => boolean = () => true,
+  ) {}
 
   async discover(
     context: DiscoveryAdapterContext,
@@ -730,6 +784,9 @@ export class GenericOpenAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
       if (seenIds.has(id)) {
         continue;
       }
+      if (!this.modelFilter(item)) {
+        continue;
+      }
       seenIds.add(id);
 
       const contextLength =
@@ -739,16 +796,75 @@ export class GenericOpenAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
         asPositiveInt(item['max_output_tokens']) ??
         asPositiveInt(item['max_completion_tokens']);
       const ownedBy = asNonEmptyString(item['owned_by']);
+      const rawCapabilities = normalizeTokenRouterList(item['capabilities']);
+      const supportedParameters = normalizeTokenRouterList(
+        item['supported_parameters'] ?? item['supportedParameters'],
+      );
+      const toolCalling =
+        typeof item['tool_calling'] === 'boolean'
+          ? item['tool_calling']
+          : rawCapabilities.some((value) =>
+              ['tool-calling', 'tool_calling', 'function-calling'].includes(
+                value,
+              ),
+            ) || supportedParameters.includes('tools');
+      const reasoning =
+        typeof item['reasoning'] === 'boolean'
+          ? item['reasoning']
+          : rawCapabilities.includes('reasoning');
+      const vision =
+        typeof item['vision'] === 'boolean'
+          ? item['vision']
+          : rawCapabilities.some((value) =>
+              ['image', 'vision'].includes(value),
+            );
+      const streaming =
+        typeof item['streaming'] === 'boolean' ? item['streaming'] : undefined;
+      const modelCapabilities: DiscoveredModelCapabilities = {
+        ...(typeof item['tool_calling'] === 'boolean' ||
+        rawCapabilities.some((value) =>
+          ['tool-calling', 'tool_calling', 'function-calling'].includes(value),
+        ) ||
+        supportedParameters.includes('tools')
+          ? { toolCalling }
+          : {}),
+        ...(streaming !== undefined ? { streaming } : {}),
+        ...(typeof item['reasoning'] === 'boolean' ||
+        rawCapabilities.includes('reasoning')
+          ? { reasoning }
+          : {}),
+        ...(typeof item['vision'] === 'boolean' ||
+        rawCapabilities.some((value) => ['image', 'vision'].includes(value))
+          ? { vision }
+          : {}),
+      };
+      const inputModalities = normalizeTokenRouterList(
+        item['input_modalities'] ?? item['inputModalities'],
+      );
+      const discoveredOutputModalities = normalizeTokenRouterList(
+        item['output_modalities'] ?? item['outputModalities'],
+      );
 
       models.push({
         id,
         providerId: this.providerId,
         name: asNonEmptyString(item['name']) ?? id,
         ...(ownedBy ? { ownedBy } : {}),
+        ...(asNonEmptyString(item['description'])
+          ? { description: asNonEmptyString(item['description']) }
+          : {}),
         ...(contextLength !== undefined ? { contextLength } : {}),
         ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
-        capabilities: {},
-        status: item['active'] === false ? 'deprecated' : 'unknown',
+        ...(inputModalities.length ? { inputModalities } : {}),
+        ...(discoveredOutputModalities.length
+          ? { outputModalities: discoveredOutputModalities }
+          : {}),
+        ...(supportedParameters.length ? { supportedParameters } : {}),
+        capabilities: modelCapabilities,
+        status:
+          item['active'] === false || item['deprecated'] === true
+            ? 'deprecated'
+            : 'unknown',
         availability: 'live',
         discoveredAt: now,
       });
@@ -768,6 +884,12 @@ export class GenericOpenAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
   }
 }
 
+export class TokenRouterDiscoveryAdapter extends GenericOpenAIDiscoveryAdapter {
+  constructor() {
+    super(TOKENROUTER_PROVIDER_ID, isTokenRouterChatCompatibleModel);
+  }
+}
+
 export function createDiscoveryAdapter(
   providerId: string,
 ): ProviderDiscoveryAdapter {
@@ -779,6 +901,8 @@ export function createDiscoveryAdapter(
       return new GroqDiscoveryAdapter();
     case OPENROUTER_PROVIDER_ID:
       return new OpenRouterDiscoveryAdapter();
+    case TOKENROUTER_PROVIDER_ID:
+      return new TokenRouterDiscoveryAdapter();
     default:
       return new GenericOpenAIDiscoveryAdapter(normalized);
   }

@@ -9,6 +9,7 @@ import {
   AuthType,
   GROQ_PROVIDER_ID,
   OPENROUTER_PROVIDER_ID,
+  TOKENROUTER_PROVIDER_ID,
 } from '@m31a/core';
 import type { LoadedSettings } from '../config/settings.js';
 import {
@@ -215,6 +216,23 @@ describe('buildAvailableModels', () => {
         ],
       },
       {
+        providerId: TOKENROUTER_PROVIDER_ID,
+        displayName: 'TokenRouter',
+        status: 'connected',
+        fromCache: true,
+        isStale: false,
+        models: [
+          {
+            id: 'z-ai/glm-5.2',
+            providerId: TOKENROUTER_PROVIDER_ID,
+            name: 'GLM 5.2',
+            capabilities: { toolCalling: true, reasoning: true },
+            status: 'active',
+            availability: 'live',
+          },
+        ],
+      },
+      {
         providerId: OPENROUTER_PROVIDER_ID,
         displayName: 'OpenRouter',
         status: 'connected',
@@ -239,7 +257,11 @@ describe('buildAvailableModels', () => {
       getExperimentalDynamicModelConfiguration: () => false,
       getModelCatalogueService: () => ({
         getAllProviderModels: async () => snapshots,
-        listKnownProviderIds: () => [GROQ_PROVIDER_ID, OPENROUTER_PROVIDER_ID],
+        listKnownProviderIds: () => [
+          GROQ_PROVIDER_ID,
+          OPENROUTER_PROVIDER_ID,
+          TOKENROUTER_PROVIDER_ID,
+        ],
         getSnapshotSync: (id: string) =>
           snapshots.find((s) => s.providerId === id),
       }),
@@ -268,6 +290,14 @@ describe('buildAvailableModels', () => {
           providerId: OPENROUTER_PROVIDER_ID,
           providerDisplayName: 'OpenRouter',
           modelId: 'anthropic/claude-3.5-sonnet',
+        }),
+      }),
+      expect.objectContaining({
+        modelId: 'z-ai/glm-5.2',
+        _meta: expect.objectContaining({
+          providerId: TOKENROUTER_PROVIDER_ID,
+          providerDisplayName: 'TokenRouter',
+          modelId: 'z-ai/glm-5.2',
         }),
       }),
     ]);
