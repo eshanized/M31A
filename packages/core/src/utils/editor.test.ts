@@ -81,11 +81,6 @@ describe('editor utils', () => {
       { editor: 'neovim', commands: ['nvim'], win32Commands: ['nvim'] },
       { editor: 'zed', commands: ['zed', 'zeditor'], win32Commands: ['zed'] },
       { editor: 'emacs', commands: ['emacs'], win32Commands: ['emacs.exe'] },
-      {
-        editor: 'antigravity',
-        commands: ['agy', 'antigravity'],
-        win32Commands: ['agy.cmd', 'antigravity.cmd', 'antigravity'],
-      },
       { editor: 'hx', commands: ['hx'], win32Commands: ['hx'] },
       {
         editor: 'sublimetext',
@@ -200,11 +195,6 @@ describe('editor utils', () => {
       },
       { editor: 'cursor', commands: ['cursor'], win32Commands: ['cursor'] },
       { editor: 'zed', commands: ['zed', 'zeditor'], win32Commands: ['zed'] },
-      {
-        editor: 'antigravity',
-        commands: ['agy', 'antigravity'],
-        win32Commands: ['agy.cmd', 'antigravity.cmd', 'antigravity'],
-      },
       { editor: 'bbedit', commands: ['bbedit'], win32Commands: ['bbedit'] },
     ];
 

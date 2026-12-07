@@ -11,7 +11,6 @@ const GUI_EDITORS = [
   'windsurf',
   'cursor',
   'zed',
-  'antigravity',
   'sublimetext',
   'lapce',
   'nova',
@@ -62,7 +61,6 @@ export const EDITOR_DISPLAY_NAMES: Record<EditorType, string> = {
   zed: 'Zed',
   emacs: 'Emacs',
   emacsclient: 'Emacs Client',
-  antigravity: 'Antigravity',
   hx: 'Helix',
   sublimetext: 'Sublime Text',
   lapce: 'Lapce',
@@ -140,10 +138,6 @@ const editorCommands: Record<
   zed: { win32: ['zed'], default: ['zed', 'zeditor'] },
   emacs: { win32: ['emacs.exe'], default: ['emacs'] },
   emacsclient: { win32: ['emacsclient'], default: ['emacsclient'] },
-  antigravity: {
-    win32: ['agy.cmd', 'antigravity.cmd', 'antigravity'],
-    default: ['agy', 'antigravity'],
-  },
   hx: { win32: ['hx'], default: ['hx'] },
   sublimetext: { win32: ['subl'], default: ['subl'] },
   lapce: { win32: ['lapce'], default: ['lapce'] },
@@ -235,7 +229,6 @@ const NEW_WINDOW_EDITORS = new Set<EditorType>([
   'vscodium',
   'cursor',
   'windsurf',
-  'antigravity',
 ]);
 
 /**
@@ -333,7 +326,6 @@ export function getDiffCommand(
     case 'windsurf':
     case 'cursor':
     case 'zed':
-    case 'antigravity':
       return { command, args: ['--wait', '--diff', oldPath, newPath] };
     case 'vim':
     case 'neovim':

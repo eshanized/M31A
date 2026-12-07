@@ -97,7 +97,6 @@ describe('createContentGenerator', () => {
   beforeEach(() => {
     resetVersionCache();
     vi.clearAllMocks();
-    vi.stubEnv('ANTIGRAVITY_CLI_ALIAS', '');
     vi.stubEnv('NVIDIA_API_KEY', '');
     vi.stubEnv('NVIDIA_NIM_BASE_URL', '');
     vi.stubEnv('NVIDIA_NIM_MODEL', '');
