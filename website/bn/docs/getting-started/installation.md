@@ -3,7 +3,8 @@ title: ইনস্টলেশন
 description: M31A-কে npm, GitHub Releases, স্ট্যান্ডআলোন বাইনারি, বা সোর্স থেকে ইনস্টল করুন।
 ---
 
-M31A-র জন্য **Node.js `>=20.0.0`** প্রয়োজন। `node --version` দিয়ে আপনার ভার্সন চেক করুন; রিপোজিটরি `.nvmrc`-তে Node `20` পিন করে।
+- **নেটিভ OS ইনস্টলার ও SEA বাইনারি**: পূর্বে Node.js ইনস্টল করা থাকার প্রয়োজন নেই। লিনাক্সে `glibc >= 2.28` প্রয়োজন (Debian 11+, Ubuntu 20.04+, RHEL/Rocky 9+, Arch Linux; Alpine/musl সমর্থিত নয়)।
+- **npm / `npx` / সোর্স ইনস্টল**: **Node.js `>=20.0.0`** প্রয়োজন। `node --version` দিয়ে আপনার ভার্সন চেক করুন; রিপোজিটরি `.nvmrc`-তে Node `20` পিন করে।
 
 ## ইনস্টল ছাড়াই চালান
 
@@ -11,7 +12,7 @@ M31A-র জন্য **Node.js `>=20.0.0`** প্রয়োজন। `node --ve
 npx m31a
 ```
 
-এটি npm ক্যাশে লেটেস্ট পাবলিশড প্যাকেজ ডাউনলোড করে এবং ইন্টারঅ্যাক্টিভ টার্মিনাল UI লঞ্চ করে। আপনি যদি অটোমেশনে वन-টাইম ইনস্টল প্রম্পট এড়াতে চান তবে `npx` ইনভোকেশনে `--yes` যোগ করুন।
+এটি npm ক্যাশে লেটেস্ট পাবলিশড প্যাকেজ ডাউনলোড করে এবং ইন্টারঅ্যাক্টিভ টার্মিনাল UI লঞ্চ করে। আপনি যদি অটোমেশনে ওয়ান-টাইম ইনস্টল প্রম্পট এড়াতে চান তবে `npx` ইনভোকেশনে `--yes` যোগ করুন।
 
 ## গ্লোবালি ইনস্টল করুন
 
@@ -22,20 +23,37 @@ m31a --version
 
 `m31a` এক্সিকিউটেবল বান্ডেলড এন্ট্রি পয়েন্ট `bundle/m31a.js` দ্বারা প্রদান করা হয়। পাবলিশড npm প্যাকেজে শুধু `bundle/`, `README.md`, এবং `LICENSE` থাকে।
 
-## GitHub Releases
+## নেটিভ ইনস্টলার ও GitHub Releases
 
-[GitHub Releases](https://github.com/eshanized/M31A/releases) পাবলিশ করে:
+[GitHub Releases](https://github.com/eshanized/M31A/releases) OS-নেটিভ ইনস্টলার, ক্রস-প্ল্যাটফর্ম SEA আর্কাইভ এবং `SHA256SUMS.txt` পাবলিশ করে (আগে থেকে Node.js প্রয়োজন নেই):
 
-- ভার্সন করা সোর্স টারবল,
-- স্ট্যান্ডআলোন বান্ডেল আর্কাইভ,
-- `linux-x64`, `linux-arm64`, `darwin-arm64`, `darwin-x64`, এবং `win32-x64`-এর জন্য ক্রস-প্ল্যাটফর্ম **সিঙ্গল-এক্সিকিউটেবল অ্যাপ্লিকেশন (SEA)** বাইনারি, প্লাস একটি `SHA256SUMS` ফাইল।
+| প্ল্যাটফর্ম | নেটিভ ইনস্টলার | আর্কাইভ |
+| --- | --- | --- |
+| Windows x64 | `m31a-vX.Y.Z-win32-x64.msi`, পোর্টেবল `.exe` (ভেরিফায়েড হলে) | `m31a-vX.Y.Z-win32-x64.zip` |
+| macOS Apple Silicon | `m31a-vX.Y.Z-darwin-arm64.pkg`, `m31a-vX.Y.Z-darwin-arm64.dmg` | `m31a-vX.Y.Z-darwin-arm64.tar.gz` |
+| macOS Intel x64 | `m31a-vX.Y.Z-darwin-x64.pkg`, `m31a-vX.Y.Z-darwin-x64.dmg` | `m31a-vX.Y.Z-darwin-x64.tar.gz` |
+| Linux x86_64 | `m31a_<ver>_amd64.deb`, `m31a-<ver>.x86_64.rpm`, `m31a-<ver>-x86_64.pkg.tar.zst` | `m31a-vX.Y.Z-linux-x64.tar.gz` |
+| Linux ARM64 | `m31a_<ver>_arm64.deb`, `m31a-<ver>.aarch64.rpm` | `m31a-vX.Y.Z-linux-arm64.tar.gz` |
 
-আপনার প্ল্যাটফর্মের জন্য এসেট ডাউনলোড করুন, চেকসম ভেরিফাই করুন, তারপর বাইনারি আপনার `PATH`-এ রাখুন। উদাহরণস্বরূপ, লিনাক্সে:
+চেকসম যাচাই করে আপনার OS-এর স্ট্যান্ডার্ড প্যাকেজ ম্যানেজার দিয়ে ইনস্টল করুন:
 
 ```bash
-sha256sum -c SHA256SUMS --ignore-missing
-chmod +x m31a-linux-x64
-sudo mv m31a-linux-x64 /usr/local/bin/m31a
+# চেকসম যাচাই (Linux)
+sha256sum -c SHA256SUMS.txt --ignore-missing
+
+# Debian / Ubuntu
+sudo apt install ./m31a_0.2.3_amd64.deb
+
+# Fedora / RHEL / Rocky
+sudo dnf install ./m31a-0.2.3.x86_64.rpm
+
+# Arch Linux
+sudo pacman -U ./m31a-0.2.3-x86_64.pkg.tar.zst
+```
+
+```powershell
+# Windows (.msi ইনস্টল ও আনইনস্টল)
+msiexec /i m31a-v0.2.3-win32-x64.msi /qn
 ```
 
 ## সোর্স থেকে বিল্ড করুন

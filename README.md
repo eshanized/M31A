@@ -131,10 +131,13 @@ These are detailed in [ROADMAP.md](./ROADMAP.md).
 
 ### Requirements
 
-- **Node.js 20** or newer (`>=20.0.0`)
+- **Native installers & GitHub Release binaries**: No preinstalled Node.js
+  required (Node.js is embedded via Node.js SEA). On Linux, `glibc >= 2.28` is
+  required (Debian 11+, Ubuntu 20.04+, RHEL/Rocky 9+, Arch Linux; Alpine/musl is
+  not supported).
+- **npm / npx / source installs**: **Node.js 20** or newer (`>=20.0.0`)
 - An **[NVIDIA API key](https://build.nvidia.com/)** for NVIDIA NIM
-  authentication
-- **npm** or **npx** (or a standalone GitHub Release archive)
+  authentication (or Groq / OpenRouter)
 
 ### Run from npm
 
@@ -242,12 +245,26 @@ is third-party software licensed under
 
 Choose the installation method that fits your workflow:
 
-| Method             | Command / Source                                                                                            | Best For                                   |
-| ------------------ | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| Run with npx       | `npx m31a`                                                                                                  | Trying M31A without a global install       |
-| Global npm install | `npm install --global m31a`                                                                                 | Everyday terminal development              |
-| GitHub Release     | Download a tarball or standalone archive from [GitHub Releases](https://github.com/eshanized/M31A/releases) | Air-gapped or prebuilt binary environments |
-| Local source build | `git clone https://github.com/eshanized/M31A.git && npm install && npm run bundle`                          | Contributors and custom builds             |
+| Method             | Command / Source                                                                                                                     | Best For                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- |
+| Run with npx       | `npx m31a`                                                                                                                           | Trying M31A without a global install      |
+| Global npm install | `npm install --global m31a`                                                                                                          | Everyday Node.js developer setups         |
+| Native OS package  | Download `.msi`, `.pkg`/`.dmg`, `.deb`, `.rpm`, or `.pkg.tar.zst` from [GitHub Releases](https://github.com/eshanized/M31A/releases) | Standard OS install without Node.js       |
+| Standalone archive | Download `.tar.gz` or `.zip` from [GitHub Releases](https://github.com/eshanized/M31A/releases)                                      | Portable / air-gapped binary environments |
+| Local source build | `git clone https://github.com/eshanized/M31A.git && npm install && npm run bundle`                                                   | Contributors and custom builds            |
+
+#### Native installers & archives (`GitHub Releases`)
+
+Every tagged release publishes OS-native packages alongside existing SEA
+archives and `SHA256SUMS.txt`:
+
+| Platform            | Installers & Packages                                                                              | Archive / Notes                                  |
+| ------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Windows x64         | `m31a-vX.Y.Z-win32-x64.msi` (adds `Program Files\M31A` to `PATH`), portable `.exe` (when verified) | `m31a-vX.Y.Z-win32-x64.zip`                      |
+| macOS Apple Silicon | `m31a-vX.Y.Z-darwin-arm64.pkg`, `m31a-vX.Y.Z-darwin-arm64.dmg`                                     | `m31a-vX.Y.Z-darwin-arm64.tar.gz`                |
+| macOS Intel x64     | `m31a-vX.Y.Z-darwin-x64.pkg`, `m31a-vX.Y.Z-darwin-x64.dmg`                                         | `m31a-vX.Y.Z-darwin-x64.tar.gz`                  |
+| Linux x86_64        | `m31a_<ver>_amd64.deb`, `m31a-<ver>.x86_64.rpm`, `m31a-<ver>-x86_64.pkg.tar.zst` (Arch)            | `m31a-vX.Y.Z-linux-x64.tar.gz` (`glibc>=2.28`)   |
+| Linux ARM64         | `m31a_<ver>_arm64.deb`, `m31a-<ver>.aarch64.rpm`                                                   | `m31a-vX.Y.Z-linux-arm64.tar.gz` (`glibc>=2.28`) |
 
 Launch M31A from any project root:
 

@@ -3,7 +3,8 @@ title: इंस्टॉलेशन
 description: M31A को npm, GitHub Releases, स्टैंडअलोन बाइनरी, या सोर्स से इंस्टॉल करें।
 ---
 
-M31A को **Node.js `>=20.0.0`** की आवश्यकता है। `node --version` से अपना वर्जन जांचें; रिपॉजिटरी `.nvmrc` में Node `20` पिन करता है।
+- **नेटिव OS इंस्टॉलर और SEA बाइनरी**: पहले से Node.js इंस्टॉल होना आवश्यक नहीं है। Linux पर `glibc >= 2.28` आवश्यक है (Debian 11+, Ubuntu 20.04+, RHEL/Rocky 9+, Arch Linux; Alpine/musl समर्थित नहीं है)।
+- **npm / `npx` / सोर्स इंस्टॉल**: **Node.js `>=20.0.0`** आवश्यक है। `node --version` से अपना वर्जन जांचें; रिपॉजिटरी `.nvmrc` में Node `20` पिन करता है।
 
 ## इंस्टॉल किए बिना चलाएं
 
@@ -22,20 +23,37 @@ m31a --version
 
 `m31a` एक्जीक्यूटेबल बंडल्ड एंट्री पॉइंट `bundle/m31a.js` द्वारा प्रदान किया जाता है। पब्लिश्ड npm पैकेज में केवल `bundle/`, `README.md`, और `LICENSE` होता है।
 
-## GitHub Releases
+## नेटिव इंस्टॉलर और GitHub Releases
 
-[GitHub Releases](https://github.com/eshanized/M31A/releases) पब्लिश करता है:
+[GitHub Releases](https://github.com/eshanized/M31A/releases) OS-नेटिव इंस्टॉलर, क्रॉस-प्लेटफॉर्म SEA आर्काइव और `SHA256SUMS.txt` पब्लिश करता है (Node.js प्री-इंस्टॉल की आवश्यकता नहीं):
 
-- वर्जन्ड सोर्स टारबॉल,
-- स्टैंडअलोन बंडल आर्काइव,
-- क्रॉस-प्लेटफॉर्म **सिंगल-एक्सीक्यूटेबल एप्लिकेशन (SEA)** बाइनरी `linux-x64`, `linux-arm64`, `darwin-arm64`, `darwin-x64`, और `win32-x64` के लिए, साथ ही एक `SHA256SUMS` फाइल।
+| प्लेटफॉर्म | नेटिव इंस्टॉलर | आर्काइव |
+| --- | --- | --- |
+| Windows x64 | `m31a-vX.Y.Z-win32-x64.msi`, पोर्टेबल `.exe` (सत्यापित होने पर) | `m31a-vX.Y.Z-win32-x64.zip` |
+| macOS Apple Silicon | `m31a-vX.Y.Z-darwin-arm64.pkg`, `m31a-vX.Y.Z-darwin-arm64.dmg` | `m31a-vX.Y.Z-darwin-arm64.tar.gz` |
+| macOS Intel x64 | `m31a-vX.Y.Z-darwin-x64.pkg`, `m31a-vX.Y.Z-darwin-x64.dmg` | `m31a-vX.Y.Z-darwin-x64.tar.gz` |
+| Linux x86_64 | `m31a_<ver>_amd64.deb`, `m31a-<ver>.x86_64.rpm`, `m31a-<ver>-x86_64.pkg.tar.zst` | `m31a-vX.Y.Z-linux-x64.tar.gz` |
+| Linux ARM64 | `m31a_<ver>_arm64.deb`, `m31a-<ver>.aarch64.rpm` | `m31a-vX.Y.Z-linux-arm64.tar.gz` |
 
-अपने प्लेटफॉर्म के लिए एसेट डाउनलोड करें, चेकसम वेरिफाई करें, फिर बाइनरी को अपने `PATH` पर रखें। उदाहरण के लिए, Linux पर:
+चेकसम सत्यापित करके अपने OS पैकेज मैनेजर से इंस्टॉल करें:
 
 ```bash
-sha256sum -c SHA256SUMS --ignore-missing
-chmod +x m31a-linux-x64
-sudo mv m31a-linux-x64 /usr/local/bin/m31a
+# चेकसम सत्यापन (Linux)
+sha256sum -c SHA256SUMS.txt --ignore-missing
+
+# Debian / Ubuntu
+sudo apt install ./m31a_0.2.3_amd64.deb
+
+# Fedora / RHEL / Rocky
+sudo dnf install ./m31a-0.2.3.x86_64.rpm
+
+# Arch Linux
+sudo pacman -U ./m31a-0.2.3-x86_64.pkg.tar.zst
+```
+
+```powershell
+# Windows (.msi इंस्टॉल और अनइंस्टॉल)
+msiexec /i m31a-v0.2.3-win32-x64.msi /qn
 ```
 
 ## सोर्स से बिल्ड करें

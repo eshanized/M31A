@@ -13,7 +13,7 @@ Telegram acts purely as a thin, authenticated remote UI—never as another agent
 
 ## Deployment tracks compared
 
-M31A ships two independent backends under [`integrations/`](https://github.com/eshanized/M31A/tree/main/integrations) backed by the same local M31A Remote Gateway:
+M31A ships two independent backends under [`integrations/`](https://github.com/eshanized/M31A/tree/master/integrations) backed by the same local M31A Remote Gateway:
 
 | Capability | Track A: Telegram Serverless (`integrations/telegram-serverless`) | Track B: Self-Hosted Cloud Relay (`integrations/remote-cloud`) |
 | --- | --- | --- |

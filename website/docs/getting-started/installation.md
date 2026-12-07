@@ -3,8 +3,11 @@ title: Installation
 description: Install M31A from npm, GitHub Releases, standalone binaries, or source.
 ---
 
-M31A requires **Node.js `>=20.0.0`**. Check your version with `node --version`;
-the repository pins Node `20` in `.nvmrc`.
+- **Native OS installers & SEA binaries**: No preinstalled Node.js required.
+  On Linux, GNU `glibc >= 2.28` is required (Debian 11+, Ubuntu 20.04+,
+  RHEL/Rocky 9+, Arch Linux; Alpine/musl is not supported).
+- **npm / `npx` / source installs**: **Node.js `>=20.0.0`**. Check your version
+  with `node --version`; the repository pins Node `20` in `.nvmrc`.
 
 ## Run without installing
 
@@ -16,7 +19,7 @@ This downloads the latest published package into the npm cache and launches the
 interactive terminal UI. Add `--yes` to the `npx` invocation if you want to skip
 the one-time install prompt in automation.
 
-## Install globally
+## Install globally via npm
 
 ```bash
 npm install -g m31a
@@ -26,24 +29,90 @@ m31a --version
 The `m31a` executable is provided by the bundled entry point `bundle/m31a.js`.
 The published npm package contains only `bundle/`, `README.md`, and `LICENSE`.
 
-## GitHub Releases
+## Native installers & GitHub Releases
 
-[GitHub Releases](https://github.com/eshanized/M31A/releases) publishes:
+[GitHub Releases](https://github.com/eshanized/M31A/releases) publishes
+OS-native installers, Node.js Single Executable Application (SEA) archives, and
+`SHA256SUMS.txt` (no preinstalled Node.js runtime required):
 
-- versioned source tarballs,
-- standalone bundle archives,
-- cross-platform **single-executable application (SEA)** binaries for
-  `linux-x64`, `linux-arm64`, `darwin-arm64`, `darwin-x64`, and `win32-x64`,
-  plus a `SHA256SUMS` file.
+| Platform | Native Installers | Standalone Archive |
+| --- | --- | --- |
+| Windows x64 | `m31a-vX.Y.Z-win32-x64.msi`, portable `.exe` (when solo execution is verified) | `m31a-vX.Y.Z-win32-x64.zip` |
+| macOS Apple Silicon | `m31a-vX.Y.Z-darwin-arm64.pkg`, `m31a-vX.Y.Z-darwin-arm64.dmg` | `m31a-vX.Y.Z-darwin-arm64.tar.gz` |
+| macOS Intel x64 | `m31a-vX.Y.Z-darwin-x64.pkg`, `m31a-vX.Y.Z-darwin-x64.dmg` | `m31a-vX.Y.Z-darwin-x64.tar.gz` |
+| Linux x86_64 | `m31a_<ver>_amd64.deb`, `m31a-<ver>.x86_64.rpm`, `m31a-<ver>-x86_64.pkg.tar.zst` | `m31a-vX.Y.Z-linux-x64.tar.gz` |
+| Linux ARM64 | `m31a_<ver>_arm64.deb`, `m31a-<ver>.aarch64.rpm` | `m31a-vX.Y.Z-linux-arm64.tar.gz` |
 
-Download the asset for your platform, verify the checksum, then place the
-binary on your `PATH`. For example, on Linux:
+### Verify checksums
+
+Download the installer along with `SHA256SUMS.txt`:
 
 ```bash
-sha256sum -c SHA256SUMS --ignore-missing
-chmod +x m31a-linux-x64
-sudo mv m31a-linux-x64 /usr/local/bin/m31a
+# Linux
+sha256sum -c SHA256SUMS.txt --ignore-missing
+
+# macOS
+shasum -a 256 -c SHA256SUMS.txt --ignore-missing
 ```
+
+```powershell
+# Windows (PowerShell)
+Get-FileHash .\m31a-vX.Y.Z-win32-x64.msi -Algorithm SHA256
+```
+
+### Install, upgrade, and uninstall
+
+**Debian / Ubuntu (`.deb`)**
+
+```bash
+sudo apt install ./m31a_0.2.3_amd64.deb
+m31a --version
+sudo apt remove m31a
+```
+
+**Fedora / RHEL / Rocky Linux (`.rpm`)**
+
+```bash
+sudo dnf install ./m31a-0.2.3.x86_64.rpm
+m31a --version
+sudo dnf remove m31a
+```
+
+**Arch Linux (`.pkg.tar.zst`)**
+
+```bash
+sudo pacman -U ./m31a-0.2.3-x86_64.pkg.tar.zst
+m31a --version
+sudo pacman -Rns m31a
+```
+
+**macOS (`.pkg` / `.dmg`)**
+
+Run the `.pkg` installer interactively or from Terminal (installs under
+`/usr/local/lib/m31a` and links `/usr/local/bin/m31a`), or open the `.dmg` and
+launch `Install M31A.command`:
+
+```bash
+sudo installer -pkg m31a-v0.2.3-darwin-arm64.pkg -target /
+m31a --version
+```
+
+**Windows (`.msi`)**
+
+Run `m31a-v0.2.3-win32-x64.msi` interactively or quietly from an elevated shell
+(installs under `C:\Program Files\M31A` and updates the system `PATH`; open a
+new terminal session to pick up `PATH`):
+
+```powershell
+msiexec /i m31a-v0.2.3-win32-x64.msi /qn
+m31a --version
+msiexec /x m31a-v0.2.3-win32-x64.msi /qn
+```
+
+Release workflows automatically sign Windows binaries/MSIs and sign + notarize
+macOS binaries/PKGs/DMGs when repository signing secrets are configured. When
+installing an unsigned build, follow your OS Gatekeeper or SmartScreen approval
+prompt after verifying `SHA256SUMS.txt`.
 
 ## Build from source
 
