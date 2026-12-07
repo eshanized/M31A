@@ -24,6 +24,6 @@ Thumbs.db
 **/SKILL.md
 packages/sdk/test-data/*.json
 *.mdx
-website/**
+docs/**
 packages/vscode-ide-companion/NOTICES.txt
 *.wxs

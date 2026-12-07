@@ -59,8 +59,10 @@ packages/cli/download-ripgrep*/
 gha-creds-*.json
 
 # Documentation site build artifacts
-website/.vitepress/dist/
-website/.vitepress/cache/
+docs/.nuxt/
+docs/.output/
+docs/.data/
+docs/dist/
 
 # Log files
 patch_output.log

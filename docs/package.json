@@ -1,0 +1,18 @@
+{
+  "name": "m31a-docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev --extends docus",
+    "build": "nuxt build --extends docus",
+    "generate": "nuxt generate --extends docus",
+    "preview": "nuxt preview --extends docus",
+    "check:docs": "node scripts/check-docs.mjs"
+  },
+  "dependencies": {
+    "@nuxtjs/i18n": "^10.2.1",
+    "better-sqlite3": "^12.5.0",
+    "docus": "latest",
+    "nuxt": "^4.2.2"
+  }
+}

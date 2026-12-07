@@ -193,8 +193,8 @@ m31a
 M31A also supports interactive credential setup via `/auth` or `/model` (with
 provider-grouped model browsing, fuzzy search, favorites, and runtime provider
 switching), plus `m31a models providers` and `m31a models list --all`. See the
-[authentication guide](./website/docs/getting-started/authentication.md) for all
-supported configuration options.
+[authentication guide](./docs/content/en/1.getting-started/4.authentication.md)
+for all supported configuration options.
 
 Web search currently uses the Exa adapter and requires `EXA_API_KEY`. Without
 that key, M31A and direct `web_fetch` continue to work; only web search returns
@@ -287,8 +287,8 @@ m31a
 ```
 
 For full setup instructions, read the
-[installation guide](./website/docs/getting-started/installation.md) and
-[quickstart tutorial](./website/docs/getting-started/quickstart.md).
+[installation guide](./docs/content/en/1.getting-started/3.installation.md) and
+[quickstart tutorial](./docs/content/en/1.getting-started/5.quickstart.md).
 
 ---
 
@@ -345,7 +345,7 @@ m31a --prompt "Run tests" --output-format json
 m31a --prompt "Run tests" --output-format stream-json
 ```
 
-See the [CLI reference](./website/docs/reference/cli.md) for all flags,
+See the [CLI reference](./docs/content/en/6.reference/cli.md) for all flags,
 including `--worktree` and `--sandbox` platform requirements.
 
 ### CLI subcommands
@@ -426,7 +426,8 @@ extraction:
   unmeasured targets distinct from `0%`), and checks static dependencies in both
   directions before starting parallel `agent_team` tasks.
 
-Learn more in the [M31A Impact guide](./website/docs/guides/impact-analysis.md).
+Learn more in the
+[M31A Impact guide](./docs/content/en/4.guides/impact-analysis.md).
 
 ---
 
@@ -450,9 +451,9 @@ keys remain strictly on your workstation:
   inline buttons (`/pair`, `/new`, `/status`, `/cancel`, `/model`).
 
 Read the
-[Telegram Remote Assistant reference](./website/docs/integrations/telegram-remote-assistant.md)
+[Telegram Remote Assistant reference](./docs/content/en/5.integrations/telegram-remote-assistant.md)
 or follow the
-[step-by-step Telegram tutorial](./website/docs/tutorials/telegram-remote-assistant.md).
+[step-by-step Telegram tutorial](./docs/content/en/3.tutorials/telegram-remote-assistant.md).
 
 ---
 
@@ -467,11 +468,11 @@ files, and boundaries that apply to every agent session:
 
 - Use npm workspaces; do not edit generated files under `dist/`.
 - Run `npm run preflight` before declaring work complete.
-- Keep documentation changes consistent with existing VitePress content.
+- Keep documentation changes consistent with existing Docus content.
 ```
 
 For user and workspace settings, see the
-[configuration guide](./website/docs/guides/configuration.md).
+[configuration guide](./docs/content/en/4.guides/configuration.md).
 
 ---
 
@@ -517,22 +518,22 @@ npm run preflight
 
 Before contributing code or documentation, read
 [CONTRIBUTING.md](./CONTRIBUTING.md) and the
-[development guide](./website/docs/contributing/development.md).
+[development guide](./docs/content/en/7.contributing/development.md).
 
 ---
 
 ## Documentation
 
 - [Official M31A website](https://m31a.tonmoyinfrastructure.org/)
-- [M31A documentation site (VitePress)](https://eshanized.is-a.dev/M31A/)
-- [Installation guide](./website/docs/getting-started/installation.md)
-- [Quickstart tutorial](./website/docs/getting-started/quickstart.md)
-- [CLI reference](./website/docs/reference/cli.md)
-- [M31A Impact analysis](./website/docs/guides/impact-analysis.md)
-- [Telegram Remote Assistant](./website/docs/integrations/telegram-remote-assistant.md)
-- [Tools and MCP](./website/docs/guides/tools.md)
-- [Sandboxing](./website/docs/guides/sandboxing.md)
-- [Session and context management](./website/docs/guides/sessions-and-context.md)
+- [M31A documentation site (Docus)](https://eshanized.is-a.dev/M31A/)
+- [Installation guide](./docs/content/en/1.getting-started/3.installation.md)
+- [Quickstart tutorial](./docs/content/en/1.getting-started/5.quickstart.md)
+- [CLI reference](./docs/content/en/6.reference/cli.md)
+- [M31A Impact analysis](./docs/content/en/4.guides/impact-analysis.md)
+- [Telegram Remote Assistant](./docs/content/en/5.integrations/telegram-remote-assistant.md)
+- [Tools and MCP](./docs/content/en/4.guides/tools.md)
+- [Sandboxing](./docs/content/en/4.guides/sandboxing.md)
+- [Session and context management](./docs/content/en/4.guides/sessions-and-context.md)
 - [Native installer & packaging architecture](./packaging/README.md)
 - [Changelog](./CHANGELOG.md)
 - [GitHub repository](https://github.com/eshanized/M31A)

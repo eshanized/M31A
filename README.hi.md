@@ -116,7 +116,8 @@ m31a
 
 M31A `/auth` के ज़रिए इंटरैक्टिव क्रेडेंशियल सेटअप भी देता है। सभी समर्थित
 विकल्पों के लिए
-[प्रमाणीकरण गाइड](./website/docs/getting-started/authentication.md) देखें।
+[प्रमाणीकरण गाइड](./docs/content/hi/1.getting-started/4.authentication.md)
+देखें।
 
 ---
 
@@ -141,8 +142,9 @@ m31a
 ```
 
 पूरी जानकारी के लिए
-[इंस्टॉलेशन गाइड](./website/docs/getting-started/installation.md) और
-[त्वरित शुरुआत ट्यूटोरियल](./website/docs/getting-started/quickstart.md) पढ़ें।
+[इंस्टॉलेशन गाइड](./docs/content/hi/1.getting-started/3.installation.md) और
+[त्वरित शुरुआत ट्यूटोरियल](./docs/content/hi/1.getting-started/5.quickstart.md)
+पढ़ें।
 
 ---
 
@@ -200,7 +202,7 @@ m31a --prompt "Run tests" --output-format stream-json
 ```
 
 `--worktree` और `--sandbox` की platform आवश्यकताओं सहित सभी flags के लिए
-[CLI संदर्भ](./website/docs/reference/cli.md) देखें।
+[CLI संदर्भ](./docs/content/hi/6.reference/cli.md) देखें।
 
 ### CLI subcommands
 
@@ -270,7 +272,7 @@ checksum-verified local dependency graph (`SemanticDependencyGraph`) बना�
   (अनमेज़र्ड टार्गेट्स को `0%` से अलग रखते हुए), और समानांतर `agent_team` कार्य
   शुरू करने से पहले दोनों दिशाओं की static dependencies जांचता है।
 
-[M31A Impact गाइड](./website/docs/guides/impact-analysis.md) में और जानें।
+[M31A Impact गाइड](./docs/content/hi/4.guides/impact-analysis.md) में और जानें।
 
 ---
 
@@ -285,11 +287,11 @@ session पर लागू सीमाएँ लिखें:
 
 - Use npm workspaces; do not edit generated files under `dist/`.
 - Run `npm run preflight` before declaring work complete.
-- Keep documentation changes consistent with existing VitePress content.
+- Keep documentation changes consistent with existing Docus content.
 ```
 
 User और workspace settings के लिए
-[कॉन्फ़िगरेशन गाइड](./website/docs/guides/configuration.md) देखें।
+[कॉन्फ़िगरेशन गाइड](./docs/content/hi/4.guides/configuration.md) देखें।
 
 ---
 
@@ -334,7 +336,7 @@ npm run preflight
 ```
 
 कोड या दस्तावेज़ में योगदान देने से पहले [CONTRIBUTING.md](./CONTRIBUTING.md) और
-[development गाइड](./website/docs/contributing/development.md) पढ़ें।
+[development गाइड](./docs/content/hi/7.contributing/development.md) पढ़ें।
 
 ---
 
@@ -343,14 +345,14 @@ npm run preflight
 ## दस्तावेज़
 
 - [आधिकारिक M31A वेबसाइट](https://m31a.tonmoyinfrastructure.org/)
-- [M31A दस्तावेज़ साइट (VitePress)](https://eshanized.is-a.dev/M31A/)
-- [इंस्टॉलेशन गाइड](./website/docs/getting-started/installation.md)
-- [त्वरित शुरुआत ट्यूटोरियल](./website/docs/getting-started/quickstart.md)
-- [CLI संदर्भ](./website/docs/reference/cli.md)
-- [M31A Impact विश्लेषण](./website/docs/guides/impact-analysis.md)
-- [Tools और MCP](./website/docs/guides/tools.md)
-- [सैंडबॉक्सिंग](./website/docs/guides/sandboxing.md)
-- [Session और context प्रबंधन](./website/docs/guides/sessions-and-context.md)
+- [M31A दस्तावेज़ साइट (Docus)](https://eshanized.is-a.dev/M31A/)
+- [इंस्टॉलेशन गाइड](./docs/content/hi/1.getting-started/3.installation.md)
+- [त्वरित शुरुआत ट्यूटोरियल](./docs/content/hi/1.getting-started/5.quickstart.md)
+- [CLI संदर्भ](./docs/content/hi/6.reference/cli.md)
+- [M31A Impact विश्लेषण](./docs/content/hi/4.guides/impact-analysis.md)
+- [Tools और MCP](./docs/content/hi/4.guides/tools.md)
+- [सैंडबॉक्सिंग](./docs/content/hi/4.guides/sandboxing.md)
+- [Session और context प्रबंधन](./docs/content/hi/4.guides/sessions-and-context.md)
 - [बदलावों की सूची](./CHANGELOG.md)
 - [GitHub repository](https://github.com/eshanized/M31A)
 - [npm पैकेज (`m31a`)](https://www.npmjs.com/package/m31a)

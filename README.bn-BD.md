@@ -116,7 +116,8 @@ m31a
 
 M31A-তে `/auth` দিয়ে ইন্টার‌্যাকটিভভাবে credential সেটআপও করা যায়। সব সমর্থিত
 কনফিগারেশন জানতে
-[authentication guide](./website/docs/getting-started/authentication.md) দেখুন।
+[authentication guide](./docs/content/bn/1.getting-started/4.authentication.md)
+দেখুন।
 
 ---
 
@@ -141,8 +142,9 @@ m31a
 ```
 
 বিস্তারিত নির্দেশনার জন্য
-[ইনস্টলেশন গাইড](./website/docs/getting-started/installation.md) এবং
-[দ্রুত শুরুর টিউটোরিয়াল](./website/docs/getting-started/quickstart.md) পড়ুন।
+[ইনস্টলেশন গাইড](./docs/content/bn/1.getting-started/3.installation.md) এবং
+[দ্রুত শুরুর টিউটোরিয়াল](./docs/content/bn/1.getting-started/5.quickstart.md)
+পড়ুন।
 
 ---
 
@@ -201,7 +203,7 @@ m31a --prompt "Run tests" --output-format stream-json
 ```
 
 `--worktree` এবং `--sandbox`-এর platform-সংক্রান্ত প্রয়োজনীয়তাসহ সব flag জানতে
-[CLI reference](./website/docs/reference/cli.md) দেখুন।
+[CLI reference](./docs/content/bn/6.reference/cli.md) দেখুন।
 
 ### CLI subcommand
 
@@ -273,7 +275,7 @@ TypeScript AST analysis, JSON manifest parsing এবং Python lexical extracti
   টার্গেটকে `0%` থেকে আলাদা রেখে), এবং সমান্তরাল `agent_team` কাজ শুরু করার আগে
   উভয় দিকের static dependency যাচাই করে।
 
-[M31A Impact গাইডে](./website/docs/guides/impact-analysis.md) আরও জানুন।
+[M31A Impact গাইডে](./docs/content/bn/4.guides/impact-analysis.md) আরও জানুন।
 
 ---
 
@@ -288,11 +290,11 @@ session-এর জন্য প্রযোজ্য সীমা লিখু�
 
 - Use npm workspaces; do not edit generated files under `dist/`.
 - Run `npm run preflight` before declaring work complete.
-- Keep documentation changes consistent with existing VitePress content.
+- Keep documentation changes consistent with existing Docus content.
 ```
 
 User ও workspace setting-এর জন্য
-[configuration guide](./website/docs/guides/configuration.md) দেখুন।
+[configuration guide](./docs/content/bn/4.guides/configuration.md) দেখুন।
 
 ---
 
@@ -337,7 +339,7 @@ npm run preflight
 ```
 
 কোড বা ডকুমেন্টেশনে অবদান রাখার আগে [CONTRIBUTING.md](./CONTRIBUTING.md) এবং
-[development guide](./website/docs/contributing/development.md) পড়ুন।
+[development guide](./docs/content/bn/7.contributing/development.md) পড়ুন।
 
 ---
 
@@ -346,14 +348,14 @@ npm run preflight
 ## ডকুমেন্টেশন
 
 - [অফিশিয়াল M31A ওয়েবসাইট](https://m31a.tonmoyinfrastructure.org/)
-- [M31A ডকুমেন্টেশন সাইট (VitePress)](https://eshanized.is-a.dev/M31A/)
-- [ইনস্টলেশন গাইড](./website/docs/getting-started/installation.md)
-- [দ্রুত শুরুর টিউটোরিয়াল](./website/docs/getting-started/quickstart.md)
-- [CLI reference](./website/docs/reference/cli.md)
-- [M31A Impact analysis](./website/docs/guides/impact-analysis.md)
-- [Tool ও MCP](./website/docs/guides/tools.md)
-- [Sandboxing](./website/docs/guides/sandboxing.md)
-- [Session ও context ব্যবস্থাপনা](./website/docs/guides/sessions-and-context.md)
+- [M31A ডকুমেন্টেশন সাইট (Docus)](https://eshanized.is-a.dev/M31A/)
+- [ইনস্টলেশন গাইড](./docs/content/bn/1.getting-started/3.installation.md)
+- [দ্রুত শুরুর টিউটোরিয়াল](./docs/content/bn/1.getting-started/5.quickstart.md)
+- [CLI reference](./docs/content/bn/6.reference/cli.md)
+- [M31A Impact analysis](./docs/content/bn/4.guides/impact-analysis.md)
+- [Tool ও MCP](./docs/content/bn/4.guides/tools.md)
+- [Sandboxing](./docs/content/bn/4.guides/sandboxing.md)
+- [Session ও context ব্যবস্থাপনা](./docs/content/bn/4.guides/sessions-and-context.md)
 - [পরিবর্তনের তালিকা](./CHANGELOG.md)
 - [GitHub repository](https://github.com/eshanized/M31A)
 - [npm package (`m31a`)](https://www.npmjs.com/package/m31a)
