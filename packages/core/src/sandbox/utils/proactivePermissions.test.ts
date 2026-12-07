@@ -243,6 +243,7 @@ describe('proactivePermissions', () => {
         path.join(homeDir, '.config', 'pnpm'),
       );
     });
+
     it('returns network-only permissions for generic network commands', async () => {
       expect(await getProactiveToolSuggestions('curl')).toEqual({
         fileSystem: undefined,
