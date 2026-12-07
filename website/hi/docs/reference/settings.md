@@ -99,7 +99,8 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 
 | कुंजी | डिफॉल्ट | उद्देश्य |
 | --- | --- | --- |
-| `name` | अनसेट | NVIDIA NIM मॉडल स्लग। |
+| `provider` | अनसेट | सक्रिय प्रोवाइडर ID (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, या कस्टम)। |
+| `name` | अनसेट | सक्रिय प्रोवाइडर का मॉडल ID। |
 | `thinkingEffort` | `default` | रीजनिंग बजट। |
 | `contextWindow` | अनसेट | टोकन लिमिट ओवरराइड। |
 | `requestTimeoutMs` | अनसेट | रिक्वेस्ट स्टार्ट टाइमआउट। |

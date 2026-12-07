@@ -5,6 +5,7 @@
  *   - `nvidia-nim` (default)
  *   - `groq`
  *   - `openrouter`
+ *   - `tokenrouter`
  *
  * Additional custom OpenAI-compatible, OpenAI Responses, and Anthropic
  * endpoints remain supported via user-defined provider configurations.
@@ -150,7 +151,7 @@ export const BUILT_IN_PROVIDER_METADATA: Readonly<
     supportsLiveDiscovery: true,
     supportsAutoAlias: false,
     supportsNimThinkingControls: false,
-    apiKeyDocsUrl: 'https://www.tokenrouter.com/',
+    apiKeyDocsUrl: 'https://www.tokenrouter.com/docs/setup-tokenrouter-in-codex-chatgpt/',
     isBuiltIn: true,
   },
 };

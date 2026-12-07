@@ -10,6 +10,9 @@ M31A এনভায়রনমেন্ট ভেরিয়েবল সরাস�
 | ভেরিয়েবল | উদ্দেশ্য |
 | --- | --- |
 | `NVIDIA_API_KEY` | NVIDIA NIM API কী। ডিফল্ট প্রমাণীকরণের জন্য আবশ্যক। |
+| `TOKENROUTER_API_KEY` | TokenRouter API কী। |
+| `TOKENROUTER_BASE_URL` | TokenRouter বেস URL; ডিফল্ট `https://api.tokenrouter.com/v1`। |
+| `TOKENROUTER_MODEL` | TokenRouter-এর প্রাথমিক মডেল আইডি। |
 | `M31A_AUTH_OVERRIDE` | রিলঞ্চের সময় ব্যবহৃত ইন্টারন্যাল অথ-টাইপ হ্যান্ডঅফ। |
 | `M31A_DEFAULT_AUTH_TYPE` | ডিফল্ট প্রমাণীকরণ টাইপ। |
 | `M31A_PROVIDER` | প্রোভাইডার আইডি ওভাররাইড। |

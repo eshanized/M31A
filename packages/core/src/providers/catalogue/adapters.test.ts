@@ -4,6 +4,7 @@ import {
   NvidiaNimDiscoveryAdapter,
   OpenRouterDiscoveryAdapter,
   TokenRouterDiscoveryAdapter,
+  createDiscoveryAdapter,
   getCuratedNimCatalogModels,
 } from './adapters.js';
 import { ProviderDiscoveryError } from '../errors.js';
@@ -341,8 +342,8 @@ describe('Provider Discovery Adapters', () => {
               {
                 id: 'z-ai/glm-5.2',
                 owned_by: 'z-ai',
-                api_formats: ['openai', 'openai-response'],
-                capabilities: ['text'],
+                api_formats: ['OpenAI', 'openai-response'],
+                capabilities: ['Text'],
               },
               {
                 id: 'openai/responses-only',
@@ -361,10 +362,27 @@ describe('Provider Discovery Adapters', () => {
               },
               // Preserve standard OpenAI /models entries with no format metadata.
               { id: 'vendor/metadata-unavailable' },
+              {
+                id: 'vendor/duplicate',
+                api_formats: ['anthropic'],
+                capabilities: ['Text'],
+              },
+              {
+                id: 'vendor/duplicate',
+                api_formats: ['OpenAI'],
+                capabilities: 'Text, Image',
+                input_modalities: ['text', 'image'],
+                output_modalities: ['text'],
+                supported_parameters: ['tools', 'temperature'],
+              },
             ],
           }),
           { status: 200, headers: { etag: '"tokenrouter-v1"' } },
         ),
+      );
+
+      expect(createDiscoveryAdapter('TOKENROUTER')).toBeInstanceOf(
+        TokenRouterDiscoveryAdapter,
       );
 
       const result = await adapter.discover({
@@ -382,10 +400,19 @@ describe('Provider Discovery Adapters', () => {
       );
       expect(result.etag).toBe('"tokenrouter-v1"');
       expect(result.models.map((model) => model.id)).toEqual([
+        'vendor/duplicate',
         'vendor/metadata-unavailable',
         'z-ai/glm-5.2',
       ]);
-      expect(result.models[1]).toMatchObject({
+      expect(result.models[0]).toMatchObject({
+        id: 'vendor/duplicate',
+        providerId: TOKENROUTER_PROVIDER_ID,
+        inputModalities: ['text', 'image'],
+        outputModalities: ['text'],
+        supportedParameters: ['tools', 'temperature'],
+        capabilities: { vision: true, toolCalling: true },
+      });
+      expect(result.models[2]).toMatchObject({
         id: 'z-ai/glm-5.2',
         providerId: TOKENROUTER_PROVIDER_ID,
         ownedBy: 'z-ai',

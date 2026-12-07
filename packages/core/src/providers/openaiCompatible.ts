@@ -3,7 +3,7 @@
  *
  * - `nvidia-nim` uses `NvidiaNimContentGenerator` with NIM compatibility
  *   extensions enabled.
- * - `groq` and `openrouter` use `OpenAICompatibleChatGenerator` with
+ * - `groq`, `openrouter`, and `tokenrouter` use `OpenAICompatibleChatGenerator` with
  *   provider-specific OpenAI-compatible behavior and no NIM quirks.
  * - Custom `openai-chat` providers reuse `NvidiaNimContentGenerator` with
  *   NIM-specific extensions disabled (`enableNimExtensions: false`).

@@ -79,6 +79,109 @@ describe('OpenAICompatibleChatGenerator (Groq, OpenRouter & TokenRouter separati
     expect(body).not.toHaveProperty('reasoning_budget');
   });
 
+  it('streams TokenRouter tool calls through Chat Completions', async () => {
+    const toolCallEvent = {
+      choices: [
+        {
+          index: 0,
+          delta: {
+            tool_calls: [
+              {
+                index: 0,
+                id: 'call_tokenrouter_1',
+                type: 'function',
+                function: {
+                  name: 'echo',
+                  arguments: JSON.stringify({ message: 'hello' }),
+                },
+              },
+            ],
+          },
+          finish_reason: 'tool_calls',
+        },
+      ],
+    };
+    const usageEvent = {
+      choices: [],
+      usage: { prompt_tokens: 10, completion_tokens: 4, total_tokens: 14 },
+    };
+    const sse = createSseStream([
+      'data: ' + JSON.stringify(toolCallEvent) + '\n\n',
+      'data: ' + JSON.stringify(usageEvent) + '\n\n',
+      'data: [DONE]\n\n',
+    ]);
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(sse, { status: 200 }));
+
+    const generator = createOpenAICompatibleContentGenerator({
+      id: TOKENROUTER_PROVIDER_ID,
+      baseUrl: TOKENROUTER_DEFAULT_BASE_URL,
+      apiKey: 'tr-test-key',
+      model: 'z-ai/glm-5.2',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    const stream = await generator.generateContentStream(
+      {
+        model: 'z-ai/glm-5.2',
+        contents: [{ role: 'user', parts: [{ text: 'Use the echo tool.' }] }],
+        config: {
+          maxOutputTokens: 64,
+          tools: [
+            {
+              functionDeclarations: [
+                {
+                  name: 'echo',
+                  description: 'Echo a message',
+                  parameters: {
+                    type: Type.OBJECT,
+                    properties: { message: { type: Type.STRING } },
+                    required: ['message'],
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      },
+      'p-tokenrouter-tools',
+      LlmRole.MAIN,
+    );
+
+    const chunks = [];
+    for await (const chunk of stream) {
+      chunks.push(chunk);
+    }
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://api.tokenrouter.com/v1/chat/completions');
+    expect((init.headers as Record<string, string>)['Authorization']).toBe(
+      'Bearer tr-test-key',
+    );
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+    expect(body).toMatchObject({
+      model: 'z-ai/glm-5.2',
+      max_tokens: 64,
+      stream: true,
+      stream_options: { include_usage: true },
+    });
+    expect(body).toHaveProperty('tools');
+
+    const finalChunk = chunks.at(-1)!;
+    expect(finalChunk.functionCalls).toEqual([
+      {
+        id: 'call_tokenrouter_1',
+        name: 'echo',
+        args: { message: 'hello' },
+      },
+    ]);
+    expect(finalChunk.usageMetadata).toEqual({
+      promptTokenCount: 10,
+      candidatesTokenCount: 4,
+      totalTokenCount: 14,
+    });
+  });
+
   it('omits NIM-specific fields (chat_template_kwargs, reasoning_budget, top_k, empty tools:[]) for Groq', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(

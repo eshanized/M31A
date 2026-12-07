@@ -195,6 +195,22 @@ describe('ApiKeyCredentialStorage', () => {
     });
     expect(await loadProviderApiKey(GROQ_PROVIDER_ID)).toBe('gsk-stored-key');
 
+    await saveProviderApiKey(TOKENROUTER_PROVIDER_ID, 'tr-stored-key');
+    expect(setCredentialsMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        serverName: 'provider-api-key:tokenrouter',
+        token: expect.objectContaining({ accessToken: 'tr-stored-key' }),
+      }),
+    );
+    getCredentialsMock.mockResolvedValueOnce({
+      serverName: 'provider-api-key:tokenrouter',
+      token: { accessToken: 'tr-stored-key', tokenType: 'ApiKey' },
+      updatedAt: Date.now(),
+    });
+    expect(await loadProviderApiKey(TOKENROUTER_PROVIDER_ID)).toBe(
+      'tr-stored-key',
+    );
+
     // Env variable takes precedence over stored credential
     getCredentialsMock.mockResolvedValueOnce({
       serverName: 'provider-api-key:openrouter',
@@ -223,6 +239,21 @@ describe('ApiKeyCredentialStorage', () => {
 
     await clearProviderApiKey(GROQ_PROVIDER_ID);
     expect(deleteCredentialsMock).toHaveBeenCalledWith('provider-api-key:groq');
+
+    getCredentialsMock.mockResolvedValueOnce({
+      serverName: 'provider-api-key:tokenrouter',
+      token: { accessToken: 'tr-stored-key', tokenType: 'ApiKey' },
+      updatedAt: Date.now(),
+    });
+    const tokenRouterStorageFallback = await resolveProviderApiKey(
+      TOKENROUTER_PROVIDER_ID,
+      { env: {} },
+    );
+    expect(tokenRouterStorageFallback).toEqual({
+      apiKey: 'tr-stored-key',
+      source: 'storage',
+      envVar: 'TOKENROUTER_API_KEY',
+    });
 
     // Redaction strips Bearer tokens and exact secrets
     expect(

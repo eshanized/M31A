@@ -99,7 +99,8 @@ description: কী, ডিফল্ট, এবং আচরণসহ প্র�
 
 | কী | ডিফল্ট | উদ্দেশ্য |
 | --- | --- | --- |
-| `name` | আনসেট | NVIDIA NIM মডেল স্লাগ। |
+| `provider` | আনসেট | সক্রিয় প্রোভাইডার আইডি (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, বা কাস্টম)। |
+| `name` | আনসেট | সক্রিয় প্রোভাইডারের মডেল আইডি। |
 | `thinkingEffort` | `default` | রিজনিং বাজেট। |
 | `contextWindow` | আনসেট | টোকেন লিমিট ওভাররাইড। |
 | `requestTimeoutMs` | আনসেট | রিকোয়েস্ট স্টার্ট টাইমআউট। |

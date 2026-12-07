@@ -148,29 +148,39 @@ describe('validateAuthMethod (legacy path without config)', () => {
 
   it('should reject legacy oauth-personal auth type with updated message', async () => {
     const error = await validateAuthMethod('oauth-personal' as AuthType);
-    expect(error).toContain('M31A supports NVIDIA NIM, Groq, OpenRouter, and TokenRouter');
+    expect(error).toContain(
+      'M31A supports NVIDIA NIM, Groq, OpenRouter, and TokenRouter',
+    );
   });
 
   it('should reject COMPUTE_ADC with updated message', async () => {
     const error = await validateAuthMethod(
       'compute-default-credentials' as AuthType,
     );
-    expect(error).toContain('M31A supports NVIDIA NIM, Groq, OpenRouter, and TokenRouter');
+    expect(error).toContain(
+      'M31A supports NVIDIA NIM, Groq, OpenRouter, and TokenRouter',
+    );
   });
 
   it('should reject USE_M31A with updated message', async () => {
     const error = await validateAuthMethod('m31a-api-key' as AuthType);
-    expect(error).toContain('M31A supports NVIDIA NIM, Groq, OpenRouter, and TokenRouter');
+    expect(error).toContain(
+      'M31A supports NVIDIA NIM, Groq, OpenRouter, and TokenRouter',
+    );
   });
 
   it('should reject USE_VERTEX_AI with updated message', async () => {
     const error = await validateAuthMethod('vertex-ai' as AuthType);
-    expect(error).toContain('M31A supports NVIDIA NIM, Groq, OpenRouter, and TokenRouter');
+    expect(error).toContain(
+      'M31A supports NVIDIA NIM, Groq, OpenRouter, and TokenRouter',
+    );
   });
 
   it('should reject an invalid auth method with updated message', async () => {
     const error = await validateAuthMethod('invalid-method' as AuthType);
-    expect(error).toContain('M31A supports NVIDIA NIM, Groq, OpenRouter, and TokenRouter');
+    expect(error).toContain(
+      'M31A supports NVIDIA NIM, Groq, OpenRouter, and TokenRouter',
+    );
   });
 });
 

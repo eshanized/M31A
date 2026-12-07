@@ -52,8 +52,8 @@ export const AboutBox: React.FC<AboutBoxProps> = ({
         : effectiveProviderId === 'tokenrouter'
           ? process.env['TOKENROUTER_BASE_URL']
           : effectiveProviderId === 'nvidia-nim'
-          ? process.env['NVIDIA_NIM_BASE_URL']
-          : undefined) ??
+            ? process.env['NVIDIA_NIM_BASE_URL']
+            : undefined) ??
     providerMeta?.defaultBaseUrl ??
     process.env['NVIDIA_NIM_BASE_URL'] ??
     'https://integrate.api.nvidia.com/v1';
