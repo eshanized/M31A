@@ -220,6 +220,7 @@ export interface ManifestMetadata {
   exportsMap?: Record<string, string>;
   baseUrl?: string;
   paths?: Record<string, string[]>;
+  extends?: string[];
   dependencies?: string[];
 }
 

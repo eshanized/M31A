@@ -305,6 +305,43 @@ export function run(): number { return localAlias(); }
     indexer.dispose();
   });
 
+  it('inherits tsconfig baseUrl and path aliases from a workspace-relative extends chain', async () => {
+    await fs.writeFile(
+      path.join(repoDir, 'tsconfig.base.json'),
+      JSON.stringify({
+        compilerOptions: {
+          baseUrl: '.',
+          paths: { '@shared/*': ['src/shared/*'] },
+        },
+      }),
+    );
+    await fs.writeFile(
+      path.join(repoDir, 'tsconfig.json'),
+      JSON.stringify({
+        extends: './tsconfig.base.json',
+        compilerOptions: { strict: true },
+      }),
+    );
+    await fs.mkdir(path.join(repoDir, 'src/shared'), { recursive: true });
+    await fs.writeFile(
+      path.join(repoDir, 'src/shared/value.ts'),
+      'export const inherited = 1;\n',
+    );
+    const mainPath = path.join(repoDir, 'src/main.ts');
+    await fs.writeFile(
+      mainPath,
+      'import { inherited } from "@shared/value"; export const result = inherited;\n',
+    );
+
+    const indexer = new ImpactIndexer({
+      workspaceContext: new WorkspaceContext(repoDir),
+      indexFilePath: indexFile,
+    });
+    await indexer.ensureIndexed();
+    const importFact = indexer.getGraph().getFileFacts(mainPath)?.imports[0];
+    expect(importFact?.resolvedFilePath?.endsWith('/src/shared/value.ts')).toBe(true);
+    indexer.dispose();
+  });
   it('invalidates cached resolution when tsconfig.json changes and supports multi-root workspaces', async () => {
     await fs.writeFile(
       path.join(repoDir, 'tsconfig.json'),
@@ -403,6 +440,53 @@ export function run(): number { return localAlias(); }
     );
     expect(indexer.getGraph().getAllFileFacts()).toHaveLength(1);
 
+    indexer.dispose();
+  });
+
+  it('detects same-size content changes when mtime is preserved', async () => {
+    const sourcePath = path.join(repoDir, 'src/value.ts');
+    await fs.writeFile(sourcePath, 'export const alpha = 1;\n');
+    const indexer = new ImpactIndexer({
+      workspaceContext: new WorkspaceContext(repoDir),
+      indexFilePath: indexFile,
+    });
+    await indexer.ensureIndexed();
+    const originalStat = await fs.stat(sourcePath);
+    await fs.writeFile(sourcePath, 'export const bravo = 1;\n');
+    await fs.utimes(sourcePath, originalStat.atime, originalStat.mtime);
+    const stats = await indexer.ensureIndexed();
+    expect(stats.parsedFiles).toBe(1);
+    expect(indexer.getGraph().findSymbolsByName('alpha')).toHaveLength(0);
+    expect(indexer.getGraph().findSymbolsByName('bravo')).toHaveLength(1);
+    indexer.dispose();
+  });
+
+  it('re-resolves imports when a new higher-priority candidate is added', async () => {
+    await fs.mkdir(path.join(repoDir, 'src/deep'), { recursive: true });
+    const indexPath = path.join(repoDir, 'src/deep/index.ts');
+    const consumerPath = path.join(repoDir, 'src/consumer.ts');
+    const preferredPath = path.join(repoDir, 'src/deep.ts');
+    await fs.writeFile(
+      indexPath,
+      'export function selected() { return "index"; }\n',
+    );
+    await fs.writeFile(
+      consumerPath,
+      'import { selected } from "./deep.js"; export const result = selected();\n',
+    );
+    const indexer = new ImpactIndexer({
+      workspaceContext: new WorkspaceContext(repoDir),
+      indexFilePath: indexFile,
+    });
+    await indexer.ensureIndexed();
+    expect(
+      indexer.getGraph().getFileFacts(consumerPath)?.imports[0]?.resolvedFilePath,
+    ).toBe(indexPath);
+    await fs.writeFile(preferredPath, 'export function selected() { return "file"; }\n');
+    await indexer.ensureIndexed();
+    expect(
+      indexer.getGraph().getFileFacts(consumerPath)?.imports[0]?.resolvedFilePath,
+    ).toBe(preferredPath);
     indexer.dispose();
   });
 });

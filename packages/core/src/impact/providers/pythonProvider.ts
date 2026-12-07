@@ -8,6 +8,7 @@ import * as path from 'node:path';
 import type {
   ExtractedCall,
   ExtractedImport,
+  ImportedSymbolBinding,
   ExtractedReference,
   ExtractedSymbol,
   ExtractedTestCase,
@@ -99,7 +100,7 @@ function makeLineLoc(
  */
 export class PythonLanguageProvider implements LanguageProvider {
   readonly id = 'python-lexical';
-  readonly version = '1.0.0';
+  readonly version = '1.2.0';
   readonly language = 'python';
   readonly supportedExtensions = PYTHON_EXTENSIONS;
 
@@ -132,21 +133,24 @@ export class PythonLanguageProvider implements LanguageProvider {
       buffer: string;
     } | null = null;
 
-    const recordImport = (
+    const recordResolvedImport = (
       moduleSpec: string,
       importedNames: string[],
       lineNo: number,
       rawLine: string,
+      importedBindings?: ImportedSymbolBinding[],
+      namespaceAlias?: string,
+      resolvedOverride?: string | null,
     ) => {
       const loc = makeLineLoc(normalizedFilePath, lineNo, rawLine);
-      const resolved = this.resolvePythonModule(
-        moduleSpec,
-        normalizedFilePath,
-        ctx,
-      );
+      const resolved =
+        resolvedOverride ??
+        this.resolvePythonModule(moduleSpec, normalizedFilePath, ctx);
       imports.push({
         specifier: moduleSpec,
         importedNames,
+        importedBindings,
+        namespaceAlias,
         isTypeOnly: false,
         isDynamic: false,
         isSideEffectOnly: importedNames.length === 0,
@@ -164,10 +168,65 @@ export class PythonLanguageProvider implements LanguageProvider {
             : 'external_package',
           location: loc,
           detail: moduleSpec.startsWith('.')
-            ? `Relative Python import "${moduleSpec}" could not be matched to an indexed file.`
-            : `Python module "${moduleSpec}" could not be matched to a workspace file (likely external or stdlib).`,
+            ? 'Relative Python import "' + moduleSpec + '" could not be matched to an indexed file.'
+            : 'Python module "' + moduleSpec + '" could not be matched to a workspace file (likely external or stdlib).',
         });
       }
+    };
+
+    const recordImport = (
+      moduleSpec: string,
+      importedNames: string[],
+      lineNo: number,
+      rawLine: string,
+      importedBindings?: ImportedSymbolBinding[],
+      namespaceAlias?: string,
+    ) => {
+      // A package-relative import may name a submodule rather than an attribute
+      // exported from the package initializer. Prefer an indexed submodule.
+      if (
+        /^\.+$/.test(moduleSpec) &&
+        importedBindings?.length &&
+        !importedNames.includes('*')
+      ) {
+        for (const binding of importedBindings) {
+          const submoduleSpecifier = moduleSpec + binding.importedName;
+          const submodulePath = this.resolvePythonModule(
+            submoduleSpecifier,
+            normalizedFilePath,
+            ctx,
+          );
+          if (submodulePath) {
+            recordResolvedImport(
+              submoduleSpecifier,
+              ['*'],
+              lineNo,
+              rawLine,
+              [{ importedName: '*', localName: binding.localName }],
+              binding.localName,
+              submodulePath,
+            );
+          } else {
+            recordResolvedImport(
+              moduleSpec,
+              [binding.importedName],
+              lineNo,
+              rawLine,
+              [binding],
+            );
+          }
+        }
+        return;
+      }
+
+      recordResolvedImport(
+        moduleSpec,
+        importedNames,
+        lineNo,
+        rawLine,
+        importedBindings,
+        namespaceAlias,
+      );
     };
 
     for (let idx = 0; idx < lines.length; idx++) {
@@ -203,20 +262,24 @@ export class PythonLanguageProvider implements LanguageProvider {
         pendingFromImport.buffer += ` ${trimmed}`;
         if (trimmed.includes(')')) {
           const inner = pendingFromImport.buffer.replace(/[()]/g, '');
-          const names = inner
+          const bindings = inner
             .split(',')
-            .map((s) =>
-              s
-                .trim()
-                .split(/\s+as\s+/)[0]
-                ?.trim(),
-            )
-            .filter((s): s is string => Boolean(s));
+            .map((item) => {
+              const [importedName, localName] = item.trim().split(/\s+as\s+/);
+              return {
+                importedName: importedName?.trim() ?? '',
+                localName: localName?.trim() || importedName?.trim() || '',
+              };
+            })
+            .filter(
+              (binding) => Boolean(binding.importedName && binding.localName),
+            );
           recordImport(
             pendingFromImport.moduleSpec,
-            names,
+            bindings.map((binding) => binding.importedName),
             pendingFromImport.startLine,
             rawLine,
+            bindings,
           );
           pendingFromImport = null;
         }
@@ -256,17 +319,26 @@ export class PythonLanguageProvider implements LanguageProvider {
           };
           continue;
         }
-        const names = rhs
+        const bindings = rhs
           .replace(/[()]/g, '')
           .split(',')
-          .map((s) =>
-            s
-              .trim()
-              .split(/\s+as\s+/)[0]
-              ?.trim(),
-          )
-          .filter((s): s is string => Boolean(s));
-        recordImport(moduleSpec, names, lineNo, rawLine);
+          .map((item) => {
+            const [importedName, localName] = item.trim().split(/\s+as\s+/);
+            return {
+              importedName: importedName?.trim() ?? '',
+              localName: localName?.trim() || importedName?.trim() || '',
+            };
+          })
+          .filter(
+            (binding) => Boolean(binding.importedName && binding.localName),
+          );
+        recordImport(
+          moduleSpec,
+          bindings.map((binding) => binding.importedName),
+          lineNo,
+          rawLine,
+          bindings,
+        );
         continue;
       }
 
@@ -275,12 +347,19 @@ export class PythonLanguageProvider implements LanguageProvider {
       if (importMatch) {
         const items = importMatch[1].split(',');
         for (const item of items) {
-          const modName = item
-            .trim()
-            .split(/\s+as\s+/)[0]
-            ?.trim();
+          const [moduleName, explicitAlias] = item.trim().split(/\s+as\s+/);
+          const modName = moduleName?.trim();
           if (modName) {
-            recordImport(modName, ['*'], lineNo, rawLine);
+            const localName =
+              explicitAlias?.trim() || modName.split('.')[0] || modName;
+            recordImport(
+              modName,
+              ['*'],
+              lineNo,
+              rawLine,
+              [{ importedName: '*', localName }],
+              localName,
+            );
           }
         }
         continue;
@@ -372,10 +451,11 @@ export class PythonLanguageProvider implements LanguageProvider {
 
       // Extract calls in expressions
       const loc = makeLineLoc(normalizedFilePath, lineNo, rawLine);
-      const callRegex = /(?:([A-Za-z_]\w*)\.)?([A-Za-z_]\w*)\s*\(/g;
+      const callRegex = /((?:[A-Za-z_]\w*\.)*)([A-Za-z_]\w*)\s*\(/g;
       let match: RegExpExecArray | null;
       while ((match = callRegex.exec(trimmed)) !== null) {
-        const qualifier = match[1];
+        const qualifierChain = match[1].split('.').filter(Boolean);
+        const qualifier = qualifierChain[0];
         const callee = match[2];
         if (!PYTHON_KEYWORDS.has(callee)) {
           calls.push({

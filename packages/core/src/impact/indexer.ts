@@ -301,21 +301,25 @@ export class ImpactIndexer {
       }
       throwIfAborted(signal);
       const existing = this.records.get(filePath);
-      if (
-        !options?.forceRebuild &&
-        existing &&
-        existing.mtimeMs === file.mtimeMs &&
-        existing.size === file.size
-      ) {
-        manifestHashes[filePath] = existing.contentHash;
-        parsedManifests.set(filePath, existing);
-        continue;
-      }
+      // Verify content even when mtime and size are unchanged: a caller can
+      // rewrite a file and restore its timestamp.
       const readRes = await this.discovery.readSourceText(filePath, file.size);
       if (!readRes.ok) {
         continue;
       }
       manifestHashes[filePath] = readRes.contentHash;
+      if (
+        !options?.forceRebuild &&
+        existing &&
+        existing.contentHash === readRes.contentHash
+      ) {
+        parsedManifests.set(filePath, {
+          ...existing,
+          mtimeMs: file.mtimeMs,
+          size: file.size,
+        });
+        continue;
+      }
       const facts = manifestProvider.parseFile({
         filePath,
         workspaceRoot: file.workspaceRoot,
@@ -384,6 +388,10 @@ export class ImpactIndexer {
     const shouldReparseForLinkChanges = (
       existing: IndexedFileRecord,
     ): boolean => {
+      // New files can change the preferred target of an already-resolved import.
+      if (addedPaths.size > 0) {
+        return true;
+      }
       if (deletedPaths.size > 0) {
         const referencesDeleted =
           existing.facts.imports.some(
@@ -395,14 +403,6 @@ export class ImpactIndexer {
               deletedPaths.has(e.resolvedTargetFilePath),
           );
         if (referencesDeleted) {
-          return true;
-        }
-      }
-      if (addedPaths.size > 0) {
-        const hasMissingTarget = existing.facts.unresolved.some(
-          (u) => u.reason === 'missing_target',
-        );
-        if (hasMissingTarget) {
           return true;
         }
       }
@@ -439,29 +439,13 @@ export class ImpactIndexer {
       const needsRelinkParse = existing
         ? shouldReparseForLinkChanges(existing)
         : false;
-      if (
-        !rebuiltFromScratch &&
-        !needsRelinkParse &&
-        existing &&
-        existing.configFingerprint === nextConfigFingerprint &&
-        existing.mtimeMs === file.mtimeMs &&
-        existing.size === file.size
-      ) {
-        nextRecords.set(filePath, existing);
-        reusedCachedFiles++;
-        if (existing.facts.providerId === 'unsupported') {
-          unsupportedFiles++;
-        }
-        continue;
-      }
-
       const readRes = await this.discovery.readSourceText(filePath, file.size);
       if (!readRes.ok) {
         skippedBinaryOrOversized++;
         continue;
       }
 
-      // If mtime changed but content hash & config match (and no link invalidation), reuse parsed AST facts!
+      // Reuse parsed facts only after verifying the content hash.
       if (
         !rebuiltFromScratch &&
         !needsRelinkParse &&
@@ -688,10 +672,10 @@ export class ImpactIndexer {
                 e.resolvedTargetFilePath &&
                 deletedSet.has(e.resolvedTargetFilePath),
             ));
-        const hasMissing =
-          hasNewFiles &&
-          rec.facts.unresolved.some((u) => u.reason === 'missing_target');
-        if (referencesDeleted || hasMissing) {
+        // Any newly added source file can change resolution precedence, so
+        // refresh existing importers instead of only known-missing references.
+        const resolutionMayChange = hasNewFiles;
+        if (referencesDeleted || resolutionMayChange) {
           targetPathSet.add(existingPath);
           resolvedTargets.push({
             filePath: existingPath,
@@ -892,7 +876,7 @@ export class ImpactIndexer {
     tsconfigMappings: TsConfigPathMapping[];
   } {
     const workspacePackages = new Map<string, WorkspacePackageEntry>();
-    const tsconfigMappings: TsConfigPathMapping[] = [];
+    const tsconfigRecords = new Map<string, IndexedFileRecord>();
 
     for (const rec of records) {
       const manifest = rec.facts.manifest;
@@ -908,13 +892,95 @@ export class ImpactIndexer {
           exportsMap: manifest.exportsMap,
         });
       } else if (manifest.kind === 'tsconfig-json') {
-        tsconfigMappings.push({
-          tsconfigDir: toPosix(path.posix.dirname(rec.filePath)),
-          baseUrl: manifest.baseUrl,
-          paths: manifest.paths,
-        });
+        tsconfigRecords.set(toPosix(rec.filePath), rec);
       }
     }
+
+    const mappingCache = new Map<string, TsConfigPathMapping>();
+    const resolveExtendedConfigPath = (
+      configPath: string,
+      extendsSpecifier: string,
+    ): string | undefined => {
+      // Only resolve workspace-relative extends within the indexed boundary.
+      // Package-based extends remain unresolved rather than reading node_modules.
+      if (
+        !extendsSpecifier.startsWith('.') &&
+        !path.posix.isAbsolute(extendsSpecifier)
+      ) {
+        return undefined;
+      }
+      const base = toPosix(
+        path.posix.resolve(path.posix.dirname(configPath), extendsSpecifier),
+      );
+      const candidates = path.posix.extname(base)
+        ? [base]
+        : [base, `${base}.json`, path.posix.join(base, 'tsconfig.json')];
+      return candidates.find((candidate) => tsconfigRecords.has(candidate));
+    };
+
+    const resolveTsConfigMapping = (
+      configPath: string,
+      visiting: ReadonlySet<string>,
+    ): TsConfigPathMapping => {
+      const cached = mappingCache.get(configPath);
+      if (cached) {
+        return cached;
+      }
+      const configDir = toPosix(path.posix.dirname(configPath));
+      if (visiting.has(configPath)) {
+        return { tsconfigDir: configDir, paths: {} };
+      }
+
+      const record = tsconfigRecords.get(configPath);
+      const manifest = record?.facts.manifest;
+      if (!manifest || manifest.kind !== 'tsconfig-json') {
+        return { tsconfigDir: configDir, paths: {} };
+      }
+
+      const nextVisiting = new Set(visiting);
+      nextVisiting.add(configPath);
+      let inheritedBaseUrl: string | undefined;
+      const mergedPaths: Record<string, string[]> = {};
+
+      for (const extendsSpecifier of manifest.extends ?? []) {
+        const parentPath = resolveExtendedConfigPath(
+          configPath,
+          extendsSpecifier,
+        );
+        if (!parentPath) {
+          continue;
+        }
+        const parent = resolveTsConfigMapping(parentPath, nextVisiting);
+        if (parent.baseUrl) {
+          inheritedBaseUrl = parent.baseUrl;
+        }
+        Object.assign(mergedPaths, parent.paths ?? {});
+      }
+
+      const baseUrl = manifest.baseUrl
+        ? toPosix(path.posix.resolve(configDir, manifest.baseUrl))
+        : inheritedBaseUrl;
+      const pathsBase = baseUrl ?? configDir;
+      // Flatten inherited paths to absolute targets where they are declared so
+      // a child config does not accidentally rebase its parent's mappings.
+      for (const [alias, targets] of Object.entries(manifest.paths ?? {})) {
+        mergedPaths[alias] = targets.map((target) =>
+          toPosix(path.posix.resolve(pathsBase, target)),
+        );
+      }
+
+      const mapping: TsConfigPathMapping = {
+        tsconfigDir: configDir,
+        ...(baseUrl ? { baseUrl } : {}),
+        paths: mergedPaths,
+      };
+      mappingCache.set(configPath, mapping);
+      return mapping;
+    };
+
+    const tsconfigMappings = Array.from(tsconfigRecords.keys())
+      .sort((left, right) => left.localeCompare(right))
+      .map((configPath) => resolveTsConfigMapping(configPath, new Set()));
 
     return { workspacePackages, tsconfigMappings };
   }

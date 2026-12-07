@@ -13,6 +13,29 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function findConditionalExportTarget(value: unknown): string | undefined {
+  if (typeof value === 'string') {
+    return value;
+  }
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  for (const condition of [
+    'import',
+    'node',
+    'browser',
+    'default',
+    'require',
+    'types',
+  ]) {
+    const target = findConditionalExportTarget(value[condition]);
+    if (target) {
+      return target;
+    }
+  }
+  return undefined;
+}
+
 function extractExportsMap(
   rawExports: unknown,
 ): Record<string, string> | undefined {
@@ -22,19 +45,19 @@ function extractExportsMap(
   if (!isRecord(rawExports)) {
     return undefined;
   }
+
+  const entries = Object.entries(rawExports);
+  const isSubpathMap = entries.some(([key]) => key.startsWith('.'));
+  if (!isSubpathMap) {
+    const rootTarget = findConditionalExportTarget(rawExports);
+    return rootTarget ? { '.': rootTarget } : undefined;
+  }
+
   const map: Record<string, string> = {};
-  for (const [subpath, target] of Object.entries(rawExports)) {
-    if (typeof target === 'string') {
-      map[subpath] = target;
-    } else if (isRecord(target)) {
-      const candidate =
-        target['types'] ??
-        target['import'] ??
-        target['default'] ??
-        target['require'];
-      if (typeof candidate === 'string') {
-        map[subpath] = candidate;
-      }
+  for (const [subpath, target] of entries) {
+    const resolvedTarget = findConditionalExportTarget(target);
+    if (resolvedTarget) {
+      map[subpath] = resolvedTarget;
     }
   }
   return Object.keys(map).length > 0 ? map : undefined;
@@ -42,7 +65,7 @@ function extractExportsMap(
 
 export class JsonManifestProvider implements LanguageProvider {
   readonly id = 'json-manifest';
-  readonly version = '1.0.0';
+  readonly version = '1.2.0';
   readonly language = 'json-manifest';
   readonly supportedExtensions = ['.json'] as const;
 
@@ -104,6 +127,53 @@ export class JsonManifestProvider implements LanguageProvider {
           };
         } else {
           const compilerOptions = parsed['compilerOptions'];
+          const rawExtends = parsed['extends'];
+          const extendsConfigs =
+            typeof rawExtends === 'string'
+              ? [rawExtends]
+              : Array.isArray(rawExtends)
+                ? rawExtends.filter(
+                    (value): value is string => typeof value === 'string',
+                  )
+                : undefined;
+
+          for (const extendsSpecifier of extendsConfigs ?? []) {
+            if (
+              !extendsSpecifier.startsWith('.') &&
+              !path.isAbsolute(extendsSpecifier)
+            ) {
+              unresolved.push({
+                sourceFile: ctx.filePath,
+                specifierOrName: extendsSpecifier,
+                reason: 'external_package',
+                detail:
+                  'Package-based tsconfig extends is outside the indexed workspace resolution boundary.',
+              });
+              continue;
+            }
+
+            const base = path.resolve(
+              path.dirname(ctx.filePath),
+              extendsSpecifier,
+            );
+            const candidates = path.extname(base)
+              ? [base]
+              : [base, `${base}.json`, path.join(base, 'tsconfig.json')];
+            if (
+              !candidates.some((candidate) =>
+                ctx.knownFiles.has(candidate.split(path.sep).join('/')),
+              )
+            ) {
+              unresolved.push({
+                sourceFile: ctx.filePath,
+                specifierOrName: extendsSpecifier,
+                reason: 'missing_target',
+                detail:
+                  `Workspace tsconfig extends target "${extendsSpecifier}" could not be found in indexed files.`,
+              });
+            }
+          }
+
           let baseUrl: string | undefined;
           let paths: Record<string, string[]> | undefined;
           if (isRecord(compilerOptions)) {
@@ -134,6 +204,7 @@ export class JsonManifestProvider implements LanguageProvider {
             kind: 'tsconfig-json',
             baseUrl,
             paths,
+            extends: extendsConfigs,
           };
         }
       }

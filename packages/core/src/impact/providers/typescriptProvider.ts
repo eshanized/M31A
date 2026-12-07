@@ -264,7 +264,7 @@ interface ModuleResolutionOutcome {
 
 export class TypeScriptLanguageProvider implements LanguageProvider {
   readonly id = 'typescript-ast';
-  readonly version = '1.2.0';
+  readonly version = '1.3.0';
   readonly language = 'typescript';
   readonly supportedExtensions = TS_EXTENSIONS;
 
@@ -358,11 +358,121 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
       return Array.from(names);
     };
 
+    const addBindingNames = (
+      bindingName: ts.BindingName,
+      names: Set<string>,
+    ): void => {
+      if (ts.isIdentifier(bindingName)) {
+        names.add(bindingName.text);
+        return;
+      }
+      for (const element of bindingName.elements) {
+        if (ts.isBindingElement(element)) {
+          addBindingNames(element.name, names);
+        }
+      }
+    };
+
+    const collectVarNames = (root: ts.Node): Set<string> => {
+      const names = new Set<string>();
+      const walk = (node: ts.Node) => {
+        if (
+          node !== root &&
+          (ts.isFunctionLike(node) || ts.isClassLike(node))
+        ) {
+          return;
+        }
+        if (
+          ts.isVariableDeclarationList(node) &&
+          (node.flags & ts.NodeFlags.BlockScoped) === 0
+        ) {
+          for (const declaration of node.declarations) {
+            addBindingNames(declaration.name, names);
+          }
+          return;
+        }
+        ts.forEachChild(node, walk);
+      };
+      walk(root);
+      return names;
+    };
+
+    const collectBlockScopedNames = (block: ts.Block): Set<string> => {
+      const names = new Set<string>();
+      const walk = (node: ts.Node) => {
+        if (
+          node !== block &&
+          (ts.isBlock(node) ||
+            ts.isFunctionLike(node) ||
+            ts.isClassLike(node))
+        ) {
+          return;
+        }
+        if (ts.isVariableStatement(node)) {
+          if (
+            (node.declarationList.flags & ts.NodeFlags.BlockScoped) !==
+            0
+          ) {
+            for (const declaration of node.declarationList.declarations) {
+              addBindingNames(declaration.name, names);
+            }
+          }
+          return;
+        }
+        if (ts.isFunctionDeclaration(node) && node.name) {
+          names.add(node.name.text);
+          return;
+        }
+        if (ts.isClassDeclaration(node) && node.name) {
+          names.add(node.name.text);
+          return;
+        }
+        ts.forEachChild(node, walk);
+      };
+      for (const statement of block.statements) {
+        walk(statement);
+      }
+      return names;
+    };
+
     const visit = (
       node: ts.Node,
       containerName?: string,
       callerName?: string,
+      shadowedNames: ReadonlySet<string> = new Set(),
     ) => {
+      // Parameter bindings stay attached to their lexical scope. This prevents
+      // a shadowing parameter from being mistaken for an imported identifier.
+      const currentShadowedNames = new Set(shadowedNames);
+      if (ts.isFunctionLike(node)) {
+        for (const parameter of node.parameters) {
+          addBindingNames(parameter.name, currentShadowedNames);
+        }
+        if (node.body) {
+          for (const name of collectVarNames(node.body)) {
+            currentShadowedNames.add(name);
+          }
+        }
+      }
+      if (ts.isBlock(node)) {
+        for (const name of collectBlockScopedNames(node)) {
+          currentShadowedNames.add(name);
+        }
+      }
+      if (ts.isCatchClause(node) && node.variableDeclaration) {
+        addBindingNames(node.variableDeclaration.name, currentShadowedNames);
+      }
+      if (
+        (ts.isForStatement(node) ||
+          ts.isForInStatement(node) ||
+          ts.isForOfStatement(node)) &&
+        ts.isVariableDeclarationList(node.initializer)
+      ) {
+        for (const declaration of node.initializer.declarations) {
+          addBindingNames(declaration.name, currentShadowedNames);
+        }
+      }
+
       // 1. Imports
       if (ts.isImportDeclaration(node)) {
         if (ts.isStringLiteral(node.moduleSpecifier)) {
@@ -549,7 +659,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
           }
         }
         ts.forEachChild(node, (child) =>
-          visit(child, containerName, callerName),
+          visit(child, containerName, callerName, currentShadowedNames),
         );
         return;
       }
@@ -583,7 +693,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
           });
         }
         ts.forEachChild(node, (child) =>
-          visit(child, containerName, qualifiedName),
+          visit(child, containerName, qualifiedName, currentShadowedNames),
         );
         return;
       }
@@ -613,7 +723,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
             provenance: 'typescript-ast',
           });
         }
-        ts.forEachChild(node, (child) => visit(child, name, name));
+        ts.forEachChild(node, (child) => visit(child, name, name, currentShadowedNames));
         return;
       }
 
@@ -635,7 +745,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
           location: getLocation(sourceFile, node),
         });
         ts.forEachChild(node, (child) =>
-          visit(child, containerName, qualifiedName),
+          visit(child, containerName, qualifiedName, currentShadowedNames),
         );
         return;
       }
@@ -664,7 +774,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
             provenance: 'typescript-ast',
           });
         }
-        ts.forEachChild(node, (child) => visit(child, name, name));
+        ts.forEachChild(node, (child) => visit(child, name, name, currentShadowedNames));
         return;
       }
 
@@ -692,7 +802,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
             provenance: 'typescript-ast',
           });
         }
-        ts.forEachChild(node, (child) => visit(child, containerName, name));
+        ts.forEachChild(node, (child) => visit(child, containerName, name, currentShadowedNames));
         return;
       }
 
@@ -734,7 +844,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
           isDefaultExport: false,
           location: getLocation(sourceFile, node),
         });
-        ts.forEachChild(node, (child) => visit(child, name, name));
+        ts.forEachChild(node, (child) => visit(child, name, name, currentShadowedNames));
         return;
       }
 
@@ -774,11 +884,16 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
               });
             }
             if (decl.initializer) {
-              visit(decl.initializer, containerName, qualifiedName);
+              visit(
+                decl.initializer,
+                containerName,
+                qualifiedName,
+                currentShadowedNames,
+              );
             }
           } else {
             ts.forEachChild(decl, (child) =>
-              visit(child, containerName, callerName),
+              visit(child, containerName, callerName, currentShadowedNames),
             );
           }
         }
@@ -828,13 +943,19 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
             });
           }
           ts.forEachChild(node, (child) =>
-            visit(child, containerName, callerName),
+            visit(child, containerName, callerName, currentShadowedNames),
           );
           return;
         }
 
         const calleeInfo = getCalleeInfo(node.expression);
-        if (calleeInfo) {
+        const isShadowedUnqualifiedCall = Boolean(
+          calleeInfo &&
+            !calleeInfo.isMemberCall &&
+            !calleeInfo.qualifier &&
+            currentShadowedNames.has(calleeInfo.calleeName),
+        );
+        if (calleeInfo && !isShadowedUnqualifiedCall) {
           // require(...)
           if (calleeInfo.calleeName === 'require' && !calleeInfo.isMemberCall) {
             const arg = node.arguments[0];
@@ -925,7 +1046,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
             isTypeReference: false,
             location,
           });
-        } else {
+        } else if (!calleeInfo) {
           calls.push({
             calleeName: '<dynamic>',
             callerSymbolName: callerName,
@@ -935,7 +1056,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
         }
 
         ts.forEachChild(node, (child) =>
-          visit(child, containerName, callerName),
+          visit(child, containerName, callerName, currentShadowedNames),
         );
         return;
       }
@@ -974,7 +1095,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
           });
         }
         ts.forEachChild(node, (child) =>
-          visit(child, containerName, callerName),
+          visit(child, containerName, callerName, currentShadowedNames),
         );
         return;
       }
@@ -1000,7 +1121,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
           });
         }
         ts.forEachChild(node, (child) =>
-          visit(child, containerName, callerName),
+          visit(child, containerName, callerName, currentShadowedNames),
         );
         return;
       }
@@ -1016,7 +1137,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
           location: getLocation(sourceFile, node.typeName),
         });
         ts.forEachChild(node, (child) =>
-          visit(child, containerName, callerName),
+          visit(child, containerName, callerName, currentShadowedNames),
         );
         return;
       }
@@ -1033,7 +1154,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
           });
         }
         ts.forEachChild(node, (child) =>
-          visit(child, containerName, callerName),
+          visit(child, containerName, callerName, currentShadowedNames),
         );
         return;
       }
@@ -1055,7 +1176,11 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
             (ts.isPropertyAssignment(parent) && parent.name === node) ||
             (ts.isPropertyAccessExpression(parent) && parent.name === node));
 
-        if (!isDeclarationName && !TEST_RUNNER_CALLEES.has(node.text)) {
+        if (
+          !isDeclarationName &&
+          !TEST_RUNNER_CALLEES.has(node.text) &&
+          !currentShadowedNames.has(node.text)
+        ) {
           references.push({
             symbolName: node.text,
             referrerSymbolName: callerName,
@@ -1066,7 +1191,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
         return;
       }
 
-      ts.forEachChild(node, (child) => visit(child, containerName, callerName));
+      ts.forEachChild(node, (child) => visit(child, containerName, callerName, currentShadowedNames));
     };
 
     visit(sourceFile);
@@ -1112,7 +1237,9 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
       if (!isRelevant) {
         continue;
       }
-      const key = `${ref.referrerSymbolName ?? ''}|${ref.symbolName}|${ref.qualifier ?? ''}|${ref.isTypeReference ? '1' : '0'}`;
+      const key =
+        [ref.referrerSymbolName ?? '', ref.symbolName, ref.qualifier ?? '', ref.isTypeReference ? '1' : '0'].join('|') +
+        '@' + ref.location.startLine + ':' + ref.location.startColumn;
       if (!seenRefs.has(key)) {
         seenRefs.add(key);
         dedupedRefs.push(ref);
@@ -1122,7 +1249,9 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
     const dedupedCalls: ExtractedCall[] = [];
     const seenCalls = new Set<string>();
     for (const call of calls) {
-      const key = `${call.callerSymbolName ?? ''}|${call.calleeName}|${call.qualifier ?? ''}|${call.isDynamic ? '1' : '0'}`;
+      const key =
+        [call.callerSymbolName ?? '', call.calleeName, call.qualifier ?? '', call.isDynamic ? '1' : '0'].join('|') +
+        '@' + call.location.startLine + ':' + call.location.startColumn;
       if (!seenCalls.has(key)) {
         seenCalls.add(key);
         dedupedCalls.push(call);
@@ -1346,7 +1475,33 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
 
       if (specifier.startsWith(`${pkgName}/`)) {
         const sub = specifier.slice(pkgName.length + 1);
-        const mapped = entry.exportsMap?.[`./${sub}`] ?? sub;
+        let mapped = entry.exportsMap?.[`./${sub}`];
+        if (!mapped && entry.exportsMap) {
+          for (const [exportKey, exportTarget] of Object.entries(
+            entry.exportsMap,
+          )) {
+            const wildcardAt = exportKey.indexOf('*');
+            if (wildcardAt < 0) {
+              continue;
+            }
+            const requestedSubpath = './' + sub;
+            const prefix = exportKey.slice(0, wildcardAt);
+            const suffix = exportKey.slice(wildcardAt + 1);
+            if (
+              requestedSubpath.startsWith(prefix) &&
+              requestedSubpath.endsWith(suffix) &&
+              requestedSubpath.length >= prefix.length + suffix.length
+            ) {
+              const capture = requestedSubpath.slice(
+                prefix.length,
+                requestedSubpath.length - suffix.length,
+              );
+              mapped = exportTarget.replace(/\*/g, capture);
+              break;
+            }
+          }
+        }
+        mapped ??= sub;
         const resolved = this.resolvePackageEntry(
           entry.packageDir,
           mapped,
