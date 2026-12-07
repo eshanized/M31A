@@ -1,76 +1,76 @@
-name: "m31a"
-arch: "__NFPM_ARCH__"
-platform: "linux"
-version: "__PKG_VERSION__"
-version_schema: "none"
-release: "1"
-section: "devel"
-priority: "optional"
-maintainer: "Eshan Roy <eshanized@proton.me>"
-vendor: "M31A"
-homepage: "https://m31a.tonmoyinfrastructure.org/"
+name: 'm31a'
+arch: '__NFPM_ARCH__'
+platform: 'linux'
+version: '__PKG_VERSION__'
+version_schema: 'none'
+release: '1'
+section: 'devel'
+priority: 'optional'
+maintainer: 'Eshan Roy <eshanized@proton.me>'
+vendor: 'M31A'
+homepage: 'https://m31a.tonmoyinfrastructure.org/'
 description: |
   M31A — open-source terminal AI coding agent powered by NVIDIA NIM.
   Self-contained Node.js Single Executable Application with bundled native
   modules, ripgrep, policies, and built-in skills.
-license: "MIT"
+license: 'MIT'
 
 contents:
-  - dst: "/usr/lib/m31a"
-    type: "dir"
+  - dst: '/usr/lib/m31a'
+    type: 'dir'
     file_info:
-      mode: 0755
-  - src: "__PAYLOAD_DIR__/builtin"
-    dst: "/usr/lib/m31a/builtin"
-    type: "tree"
-  - src: "__PAYLOAD_DIR__/bundled"
-    dst: "/usr/lib/m31a/bundled"
-    type: "tree"
-  - src: "__PAYLOAD_DIR__/docs"
-    dst: "/usr/lib/m31a/docs"
-    type: "tree"
-  - src: "__PAYLOAD_DIR__/examples"
-    dst: "/usr/lib/m31a/examples"
-    type: "tree"
-  - src: "__PAYLOAD_DIR__/vendor"
-    dst: "/usr/lib/m31a/vendor"
-    type: "tree"
-  - src: "__PAYLOAD_DIR__/worker"
-    dst: "/usr/lib/m31a/worker"
-    type: "tree"
-  - src: "__PAYLOAD_DIR__/m31a"
-    dst: "/usr/lib/m31a/m31a"
+      mode: 0o755
+  - src: '__PAYLOAD_DIR__/builtin'
+    dst: '/usr/lib/m31a/builtin'
+    type: 'tree'
+  - src: '__PAYLOAD_DIR__/bundled'
+    dst: '/usr/lib/m31a/bundled'
+    type: 'tree'
+  - src: '__PAYLOAD_DIR__/docs'
+    dst: '/usr/lib/m31a/docs'
+    type: 'tree'
+  - src: '__PAYLOAD_DIR__/examples'
+    dst: '/usr/lib/m31a/examples'
+    type: 'tree'
+  - src: '__PAYLOAD_DIR__/vendor'
+    dst: '/usr/lib/m31a/vendor'
+    type: 'tree'
+  - src: '__PAYLOAD_DIR__/worker'
+    dst: '/usr/lib/m31a/worker'
+    type: 'tree'
+  - src: '__PAYLOAD_DIR__/m31a'
+    dst: '/usr/lib/m31a/m31a'
     file_info:
-      mode: 0755
-  - src: "__LICENSE_PATH__"
-    dst: "/usr/share/licenses/m31a/LICENSE"
+      mode: 0o755
+  - src: '__LICENSE_PATH__'
+    dst: '/usr/share/licenses/m31a/LICENSE'
     file_info:
-      mode: 0644
-  - src: "/usr/lib/m31a/m31a"
-    dst: "/usr/bin/m31a"
-    type: symlink
+      mode: 0o644
+  - src: '/usr/lib/m31a/m31a'
+    dst: '/usr/bin/m31a'
+    type: 'symlink'
 
 overrides:
   deb:
     depends:
-      - "libc6 (>= 2.28)"
-      - "libstdc++6"
+      - 'libc6 (>= 2.28)'
+      - 'libstdc++6'
     recommends:
-      - "git"
-      - "libsecret-1-0"
+      - 'git'
+      - 'libsecret-1-0'
     suggests:
-      - "docker.io | podman"
+      - 'docker.io | podman'
   rpm:
     depends:
-      - "glibc >= 2.28"
-      - "libstdc++"
+      - 'glibc >= 2.28'
+      - 'libstdc++'
     recommends:
-      - "git"
-      - "libsecret"
+      - 'git'
+      - 'libsecret'
     suggests:
-      - "docker"
-      - "podman"
+      - 'docker'
+      - 'podman'
 
 rpm:
-  group: "Development/Tools"
-  compression: "zstd"
+  group: 'Development/Tools'
+  compression: 'zstd'
