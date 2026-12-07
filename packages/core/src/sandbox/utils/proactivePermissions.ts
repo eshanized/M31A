@@ -12,11 +12,6 @@ const NETWORK_RELIANT_TOOLS = new Set([
   'bun',
   'git',
   'gh',
-  'claude',
-  'codex',
-  'gemini',
-  'opencode',
-  'aider',
   'ssh',
   'scp',
   'sftp',
@@ -68,7 +63,7 @@ export function isNetworkReliantCommand(
     );
   }
 
-  // Other tools (ssh, git, curl, coding assistants, etc.) use the network.
+  // Other network-capable developer tools use the network.
   return true;
 }
 
@@ -109,11 +104,7 @@ export async function getProactiveToolSuggestions(
     'XDG_CONFIG_HOME',
     path.join(home, '.config'),
   );
-  const xdgDataHome = getAbsoluteOverride(
-    environment,
-    'XDG_DATA_HOME',
-    path.join(home, '.local', 'share'),
-  );
+
 
   const readOnlyPaths: string[] = [];
   const primaryCachePaths: string[] = [];
@@ -163,76 +154,8 @@ export async function getProactiveToolSuggestions(
     primaryCachePaths.push(ghConfig);
     readOnlyPaths.push(path.join(xdgConfigHome, 'git'));
     optionalCachePaths.push(path.join(home, '.cache'));
-  } else if (normalizedCommand === 'claude') {
-    const claudeConfig = getAbsoluteOverride(
-      environment,
-      'CLAUDE_CONFIG_DIR',
-      path.join(home, '.claude'),
-    );
-    readOnlyPaths.push(path.join(claudeConfig, 'settings.json'));
-    readOnlyPaths.push(path.join(claudeConfig, 'settings.local.json'));
-    // Claude Code stores account and per-project state in this home file.
-    primaryCachePaths.push(path.join(home, '.claude.json'));
-    for (const directory of [
-      'projects',
-      'file-history',
-      'todos',
-      'plans',
-      'tasks',
-      'shell-snapshots',
-      'debug',
-      'statsig',
-      'plugins',
-      'backups',
-    ]) {
-      primaryCachePaths.push(path.join(claudeConfig, directory));
-    }
-  } else if (normalizedCommand === 'codex') {
-    const codexHome = getAbsoluteOverride(
-      environment,
-      'CODEX_HOME',
-      path.join(home, '.codex'),
-    );
-    // Codex stores config, auth, sessions, logs and SQLite-backed state under
-    // CODEX_HOME. The user explicitly approves this directory as mutable state.
-    primaryCachePaths.push(codexHome);
-  } else if (normalizedCommand === 'gemini') {
-    const geminiHome = getAbsoluteOverride(
-      environment,
-      'GEMINI_CLI_HOME',
-      home,
-    );
-    const geminiConfig = path.join(geminiHome, '.gemini');
-    readOnlyPaths.push(path.join(geminiConfig, 'settings.json'));
-    primaryCachePaths.push(path.join(geminiConfig, 'oauth_creds.json'));
-    for (const directory of ['history', 'tmp', 'extensions', 'skills']) {
-      primaryCachePaths.push(path.join(geminiConfig, directory));
-    }
-  } else if (normalizedCommand === 'opencode') {
-    const opencodeConfig = getAbsoluteOverride(
-      environment,
-      'OPENCODE_CONFIG_DIR',
-      path.join(xdgConfigHome, 'opencode'),
-    );
-    const opencodeData = getAbsoluteOverride(
-      environment,
-      'OPENCODE_DATA_DIR',
-      path.join(xdgDataHome, 'opencode'),
-    );
-    readOnlyPaths.push(opencodeConfig);
-    // OpenCode stores auth.json, its database, logs and snapshots in this
-    // directory, so the CLI needs write access after explicit approval.
-    primaryCachePaths.push(opencodeData);
-  } else if (normalizedCommand === 'aider') {
-    readOnlyPaths.push(path.join(home, '.aider.conf.yml'));
-    readOnlyPaths.push(path.join(home, '.aider.model.settings.yml'));
-    readOnlyPaths.push(path.join(xdgConfigHome, 'aider'));
-    const aiderConfig = environment['AIDER_CONFIG_FILE'];
-    if (aiderConfig && path.isAbsolute(aiderConfig)) {
-      readOnlyPaths.push(path.resolve(aiderConfig));
-    }
-    optionalCachePaths.push(path.join(home, '.cache', 'aider'));
   } else if (
+    normalizedCommand === 'ssh' ||  } else if (
     normalizedCommand === 'ssh' ||
     normalizedCommand === 'scp' ||
     normalizedCommand === 'sftp'

@@ -5,6 +5,7 @@ export default defineConfig({
     include: [
       'src/services/shellEnvironmentService.test.ts',
       'src/services/shellCredentialAccess.test.ts',
+      'src/sandbox/utils/proactivePermissions.test.ts',
     ],
     testTimeout: 60_000,
     coverage: {
@@ -13,6 +14,7 @@ export default defineConfig({
       include: [
         'src/services/shellEnvironmentService.ts',
         'src/services/shellCredentialAccess.ts',
+        'src/sandbox/utils/proactivePermissions.ts',
       ],
       reporter: ['text'],
       thresholds: {
