@@ -152,7 +152,7 @@ describe('provider registry', () => {
     ).toThrow('Invalid provider baseUrl');
   });
 
-  it('registers all providers with isolated defaults and no NIM fallback', () => {
+  it('registers provider defaults without NIM fallback', () => {
     const registry = createProviderRegistry({
       env: {
         GROQ_API_KEY: 'gsk-env',
