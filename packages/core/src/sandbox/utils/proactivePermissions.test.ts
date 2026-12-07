@@ -234,6 +234,14 @@ describe('proactivePermissions', () => {
 
       const yarn = await getProactiveToolSuggestions('yarn');
       expect(yarn?.fileSystem?.read).toContain(path.join(homeDir, '.yarn'));
+
+      const pnpm = await getProactiveToolSuggestions('pnpm');
+      expect(pnpm?.fileSystem?.read).toContain(
+        path.join(homeDir, '.pnpm-store'),
+      );
+      expect(pnpm?.fileSystem?.read).toContain(
+        path.join(homeDir, '.config', 'pnpm'),
+      );
     });
     it('returns network-only permissions for generic network commands', async () => {
       expect(await getProactiveToolSuggestions('curl')).toEqual({
