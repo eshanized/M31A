@@ -64,7 +64,7 @@ describe('useBanner', () => {
     expect(result.current.bannerText).toBe('Critical Error');
   });
 
-  it('should hide banner if show count exceeds max limit (Legacy format)', async () => {
+  it('should hide banner if show count exceeds max limit', async () => {
     mockedPersistentStateGet.mockReturnValue({
       [crypto
         .createHash('sha256')
@@ -75,6 +75,7 @@ describe('useBanner', () => {
     const { result } = await renderHook(() => useBanner(defaultBannerData));
 
     expect(result.current.bannerText).toBe('');
+    expect(mockedPersistentStateSet).not.toHaveBeenCalled();
   });
 
   it('should increment the persistent count when banner is shown', async () => {

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { helpCommand } from './helpCommand.js';
 import { CommandKind, type CommandContext } from './types.js';
 import { createMockCommandContext } from '../../test-utils/mockCommandContext.js';
@@ -18,10 +18,6 @@ describe('helpCommand', () => {
         addItem: vi.fn(),
       },
     } as unknown as CommandContext);
-  });
-
-  afterEach(() => {
-    vi.clearAllMocks();
   });
 
   it('should add a help message to the UI history by default', async () => {

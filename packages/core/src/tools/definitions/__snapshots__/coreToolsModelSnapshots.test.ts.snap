@@ -528,6 +528,12 @@ exports[`coreTools snapshots for specific models > Model: default > snapshot for
 {
   "description": "This tool executes a given shell command as \`bash -c <command>\`. To run a command in the background, set the \`is_background\` parameter to true. Do NOT use \`&\` to background commands. Command is executed as a subprocess that leads its own process group. Command process group can be terminated as \`kill -- -PGID\` or signaled as \`kill -s SIGNAL -- -PGID\`.
 
+      External CLI execution:
+      - Any executable available on the effective PATH can be invoked; there is no vendor-specific CLI allowlist.
+      - Use \`command -v\` or \`where.exe\` to check whether an executable is installed.
+      - Finding an executable does not grant network, filesystem, daemon/socket, or credential access.
+      - In sandboxed mode, request only the specific additional permissions needed for the operation. Do not request broad home-directory or credential access.
+
       Efficiency Guidelines:
       - Quiet Flags: Always prefer silent or quiet flags (e.g., \`npm install --silent\`, \`git --no-pager\`) to reduce output volume while still capturing necessary information.
       - Pagination: Always disable terminal pagination to ensure commands terminate (e.g., use \`git --no-pager\`, \`systemctl --no-pager\`, or set \`PAGER=cat\`).

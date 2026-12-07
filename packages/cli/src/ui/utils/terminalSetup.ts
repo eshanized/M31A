@@ -8,7 +8,6 @@
  * - VS Code: Configures keybindings.json to send \\\r\n
  * - Cursor: Configures keybindings.json to send \\\r\n (VS Code fork)
  * - Windsurf: Configures keybindings.json to send \\\r\n (VS Code fork)
- * - Antigravity: Configures keybindings.json to send \\\r\n (VS Code fork)
  *
  * For VS Code and its forks:
  * - Shift+Enter: Sends \\\r\n (backslash followed by CRLF)
@@ -53,7 +52,7 @@ export interface TerminalSetupResult {
   requiresRestart?: boolean;
 }
 
-type SupportedTerminal = 'vscode' | 'cursor' | 'windsurf' | 'antigravity';
+type SupportedTerminal = 'vscode' | 'cursor' | 'windsurf';
 
 /**
  * Terminal metadata used for configuration.
@@ -66,7 +65,6 @@ const TERMINAL_DATA: Record<SupportedTerminal, TerminalData> = {
   vscode: { terminalName: 'VS Code', appName: 'Code' },
   cursor: { terminalName: 'Cursor', appName: 'Cursor' },
   windsurf: { terminalName: 'Windsurf', appName: 'Windsurf' },
-  antigravity: { terminalName: 'Antigravity', appName: 'Antigravity' },
 };
 
 /**
@@ -122,14 +120,6 @@ export function getTerminalProgram(): SupportedTerminal | null {
   ) {
     return 'windsurf';
   }
-  // Check for Antigravity-specific indicators
-  if (
-    process.env['VSCODE_GIT_ASKPASS_MAIN']
-      ?.toLowerCase()
-      .includes('antigravity')
-  ) {
-    return 'antigravity';
-  }
   // Check VS Code last since forks may also set VSCODE env vars
   if (termProgram === 'vscode' || process.env['VSCODE_GIT_IPC_HANDLE']) {
     return 'vscode';
@@ -153,11 +143,6 @@ async function detectTerminal(): Promise<SupportedTerminal | null> {
       // Check forks before VS Code to avoid false positives
       if (parentName.includes('windsurf') || parentName.includes('Windsurf'))
         return 'windsurf';
-      if (
-        parentName.includes('antigravity') ||
-        parentName.includes('Antigravity')
-      )
-        return 'antigravity';
       if (parentName.includes('cursor') || parentName.includes('Cursor'))
         return 'cursor';
       if (parentName.includes('code') || parentName.includes('Code'))
@@ -367,7 +352,7 @@ async function configureVSCodeStyle(
  *
  * Returns true when:
  * - Kitty/modifyOtherKeys keyboard protocol is not already enabled, and
- * - We're running inside a supported terminal (VS Code, Cursor, Windsurf, Antigravity), and
+ * - We're running inside a supported terminal (VS Code, Cursor, or Windsurf), and
  * - The keybindings file either does not exist or does not already contain both
  *   of our Shift+Enter and Ctrl+Enter bindings.
  */
@@ -449,7 +434,7 @@ export async function terminalSetup(): Promise<TerminalSetupResult> {
     return {
       success: false,
       message:
-        'Could not detect terminal type. Supported terminals: VS Code, Cursor, Windsurf, and Antigravity.',
+        'Could not detect terminal type. Supported terminals: VS Code, Cursor, and Windsurf.',
     };
   }
 
