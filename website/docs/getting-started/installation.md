@@ -89,8 +89,8 @@ sudo pacman -Rns m31a
 **macOS (`.pkg` / `.dmg`)**
 
 Run the `.pkg` installer interactively or from Terminal (installs under
-`/usr/local/lib/m31a` and links `/usr/local/bin/m31a`), or open the `.dmg` and
-launch `Install M31A.command`:
+`/usr/local/lib/m31a` and links `/usr/local/bin/m31a`), or mount the `.dmg` and
+open `M31A-v0.2.4-darwin-<arch>.pkg`:
 
 ```bash
 sudo installer -pkg m31a-v0.2.4-darwin-arm64.pkg -target /

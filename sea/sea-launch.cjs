@@ -217,6 +217,29 @@ function prepareRuntime(manifest, getAssetFn, deps = {}) {
   return runtimeDir;
 }
 
+/**
+ * Resolve which entrypoint inside the integrity-verified runtime directory
+ * should be imported. Ink spawns its terminal buffer renderer via child_process.fork
+ * with INK_WORKER=true, which launches process.execPath inside a SEA binary.
+ */
+function resolveEntryTarget(
+  runtimeDir,
+  env = process.env,
+  fsMod = fs,
+  pathMod = path,
+) {
+  if (env && env.INK_WORKER === 'true') {
+    const workerPath = pathMod.join(runtimeDir, 'worker', 'worker-entry.js');
+    if (!fsMod.existsSync(workerPath)) {
+      throw new Error(
+        `Missing verified Ink worker entrypoint at ${workerPath}. Please reinstall.`,
+      );
+    }
+    return workerPath;
+  }
+  return pathMod.join(runtimeDir, 'm31a.mjs');
+}
+
 // --- Main Execution ---
 
 async function main(getAssetFn = getAsset) {
@@ -246,13 +269,13 @@ async function main(getAssetFn = getAsset) {
     crypto,
   });
 
-  const mainPath = path.join(runtimeDir, 'm31a.mjs');
   const bootPath = path.join(runtimeDir, 'sea-boot.cjs');
 
   // Inside a Node SEA embedder entry point, direct import() only resolves built-in
   // modules (ERR_UNKNOWN_BUILTIN_MODULE for file:// URLs). Evaluating import() from
   // an on-disk CommonJS trampoline delegates through Node's standard ESM loader.
   try {
+    const entryPath = resolveEntryTarget(runtimeDir, process.env, fs, path);
     if (!fs.existsSync(bootPath)) {
       fs.writeFileSync(
         bootPath,
@@ -261,7 +284,7 @@ async function main(getAssetFn = getAsset) {
       );
     }
     const importFromDisk = nodeModule.createRequire(bootPath)(bootPath);
-    await importFromDisk(pathToFileURL(mainPath).href);
+    await importFromDisk(pathToFileURL(entryPath).href);
   } catch (err) {
     console.error('Fatal Error: Failed to launch. Please reinstall.', err);
     console.error(err);
@@ -283,5 +306,6 @@ module.exports = {
   getSafeName,
   verifyIntegrity,
   prepareRuntime,
+  resolveEntryTarget,
   main,
 };

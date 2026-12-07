@@ -141,6 +141,8 @@ function main() {
       'payload-dir': { type: 'string' },
       'out-dir': { type: 'string' },
       version: { type: 'string' },
+      'skip-dmg': { type: 'boolean', default: false },
+      'skip-notarize': { type: 'boolean', default: false },
     },
   });
 
@@ -254,39 +256,44 @@ function main() {
     run('productbuild', productArgs);
     console.log(`Built macOS PKG: ${artifacts.pkg}`);
 
-    if (signing.notarizeEnabled) {
+    if (signing.notarizeEnabled && !values['skip-notarize']) {
       notarizeAndStaple(artifacts.pkg, signing.authArgs);
     }
 
-    mkdirSync(dmgStage, { recursive: true });
-    cpSync(artifacts.pkg, join(dmgStage, `M31A-${versions.tag}-${target}.pkg`));
-    cpSync(join(repoRoot, 'LICENSE'), join(dmgStage, 'LICENSE.txt'));
+    if (!values['skip-dmg']) {
+      mkdirSync(dmgStage, { recursive: true });
+      cpSync(
+        artifacts.pkg,
+        join(dmgStage, `M31A-${versions.tag}-${target}.pkg`),
+      );
+      cpSync(join(repoRoot, 'LICENSE'), join(dmgStage, 'LICENSE.txt'));
 
-    run('hdiutil', [
-      'create',
-      '-volname',
-      `M31A ${versions.tag}`,
-      '-srcfolder',
-      dmgStage,
-      '-ov',
-      '-format',
-      'UDZO',
-      artifacts.dmg,
-    ]);
-
-    if (signing.signEnabled) {
-      run('codesign', [
-        '--sign',
-        signing.appIdentity,
-        '--force',
-        '--timestamp',
+      run('hdiutil', [
+        'create',
+        '-volname',
+        `M31A ${versions.tag}`,
+        '-srcfolder',
+        dmgStage,
+        '-ov',
+        '-format',
+        'UDZO',
         artifacts.dmg,
       ]);
-      if (signing.notarizeEnabled) {
-        notarizeAndStaple(artifacts.dmg, signing.authArgs);
+
+      if (signing.signEnabled) {
+        run('codesign', [
+          '--sign',
+          signing.appIdentity,
+          '--force',
+          '--timestamp',
+          artifacts.dmg,
+        ]);
+        if (signing.notarizeEnabled && !values['skip-notarize']) {
+          notarizeAndStaple(artifacts.dmg, signing.authArgs);
+        }
       }
+      console.log(`Built macOS DMG: ${artifacts.dmg}`);
     }
-    console.log(`Built macOS DMG: ${artifacts.dmg}`);
   } finally {
     rmSync(workDir, { recursive: true, force: true });
   }

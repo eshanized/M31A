@@ -6,19 +6,63 @@ param(
   [string]$ExpectedVersion,
 
   [Parameter(Mandatory = $false)]
-  [string]$UpgradeMsiPath = ""
+  [string]$PreviousMsiPath = "",
+
+  [Parameter(Mandatory = $false)]
+  [string]$PreviousExpectedVersion = "",
+
+  [Parameter(Mandatory = $false)]
+  [string]$PortableZipPath = ""
 )
 
 $ErrorActionPreference = 'Stop'
 
 $MsiAbs = (Resolve-Path $MsiPath).Path
 $InstallDir = 'C:\Program Files\M31A'
+$ExpectedUpgradeCode = '{8F4C7A2E-9D1B-4B73-A6E2-1F5B8C4D9E3A}'
 $PrePath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
 $SentinelDir = Join-Path $env:USERPROFILE '.m31a'
 $SentinelFile = Join-Path $SentinelDir 'settings.json'
 
 New-Item -ItemType Directory -Force -Path $SentinelDir | Out-Null
 '{"sentinel":true}' | Set-Content -Path $SentinelFile -Encoding UTF8
+
+function Get-MsiProperties {
+  param([string]$DbPath)
+  $installer = New-Object -ComObject WindowsInstaller.Installer
+  $db = $installer.GetType().InvokeMember(
+    'OpenDatabase', 'InvokeMethod', $null, $installer, @($DbPath, 0)
+  )
+  $props = @{}
+  foreach ($propName in @('ProductVersion', 'ProductCode', 'UpgradeCode', 'ProductName')) {
+    $view = $db.GetType().InvokeMember(
+      'OpenView', 'InvokeMethod', $null, $db, @("SELECT `Value` FROM `Property` WHERE `Property` = '$propName'")
+    )
+    $view.GetType().InvokeMember('Execute', 'InvokeMethod', $null, $view, $null) | Out-Null
+    $record = $view.GetType().InvokeMember('Fetch', 'InvokeMethod', $null, $view, $null)
+    if ($record) {
+      $props[$propName] = $record.GetType().InvokeMember('StringData', 'GetProperty', $null, $record, @(1))
+    }
+    $view.GetType().InvokeMember('Close', 'InvokeMethod', $null, $view, $null) | Out-Null
+  }
+  return $props
+}
+
+function Assert-MsiMetadata {
+  param([string]$DbPath, [string]$ExpectedVer)
+  $props = Get-MsiProperties -DbPath $DbPath
+  Write-Host "MSI metadata ($DbPath): ProductName=$($props['ProductName']) ProductVersion=$($props['ProductVersion']) ProductCode=$($props['ProductCode']) UpgradeCode=$($props['UpgradeCode'])"
+  if ($props['ProductVersion'] -notmatch '^\d+\.\d+\.\d+$') {
+    throw "MSI ProductVersion must use canonical 3-field Major.Minor.Build format, got '$($props['ProductVersion'])'"
+  }
+  if ($props['ProductVersion'] -ne $ExpectedVer) {
+    throw "MSI ProductVersion mismatch: expected '$ExpectedVer', got '$($props['ProductVersion'])'"
+  }
+  if ($props['UpgradeCode'].ToUpperInvariant() -ne $ExpectedUpgradeCode) {
+    throw "MSI UpgradeCode mismatch: expected '$ExpectedUpgradeCode', got '$($props['UpgradeCode'])'"
+  }
+  return $props
+}
 
 function Invoke-MsiExec {
   param([string]$Args, [string]$LogFile)
@@ -32,7 +76,20 @@ function Invoke-MsiExec {
   }
 }
 
+function Get-M31AUninstallEntries {
+  $paths = @(
+    'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
+    'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*'
+  )
+  return Get-ItemProperty $paths -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName -eq 'M31A' }
+}
+
 function Assert-InstalledM31A {
+  param(
+    [string]$VersionToVerify,
+    [bool]$CheckWorker = $true
+  )
+
   foreach ($rel in @('m31a.exe', 'builtin', 'bundled', 'docs\sidebar.json', 'examples', 'worker\worker-entry.js')) {
     $full = Join-Path $InstallDir $rel
     if (-not (Test-Path $full)) {
@@ -51,16 +108,25 @@ function Assert-InstalledM31A {
     }
   }
 
+  $arpEntries = @(Get-M31AUninstallEntries)
+  if ($arpEntries.Count -ne 1) {
+    throw "Expected exactly 1 M31A Add/Remove Programs entry, found $($arpEntries.Count)"
+  }
+  if ($arpEntries[0].DisplayVersion -ne $VersionToVerify) {
+    throw "Expected ARP DisplayVersion '$VersionToVerify', got '$($arpEntries[0].DisplayVersion)'"
+  }
+
   # Strip any Node.js directory from child PATH to prove SEA runs without Node.js installed.
   $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
   $combined = ($machinePath, $userPath -join ';') -split ';' |
     Where-Object { $_ -ne '' -and $_ -notmatch '\\nodejs(\\|$)' }
+  $savedPath = $env:PATH
   $env:PATH = ($combined -join ';')
 
   Push-Location 'C:\Windows\Temp'
   try {
     $verOut = & m31a --version 2>&1 | Out-String
-    if ($LASTEXITCODE -ne 0 -or $verOut -notmatch [regex]::Escape($ExpectedVersion)) {
+    if ($LASTEXITCODE -ne 0 -or $verOut -notmatch [regex]::Escape($VersionToVerify)) {
       throw "m31a --version failed outside install dir: exit=$LASTEXITCODE out=$verOut"
     }
     Write-Host "m31a --version => $($verOut.Trim())"
@@ -69,14 +135,37 @@ function Assert-InstalledM31A {
     if ($LASTEXITCODE -ne 0 -or $helpOut -notmatch 'Usage: m31a') {
       throw "m31a --help failed outside install dir: exit=$LASTEXITCODE"
     }
+
+    $localM31ADir = Join-Path $env:LOCALAPPDATA 'M31A'
+    $runtimeDir = Get-ChildItem -Path $localM31ADir -Directory -Filter "m31a-runtime-$VersionToVerify-*" -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $runtimeDir) {
+      throw "Expected SEA extracted runtime dir matching m31a-runtime-$VersionToVerify-* in $localM31ADir"
+    }
+
+    if ($CheckWorker) {
+      foreach ($runtimeRel in @('m31a.mjs', 'worker\worker-entry.js', 'builtin', 'docs\sidebar.json', 'bundled\chrome-devtools-mcp.mjs')) {
+        $rf = Join-Path $runtimeDir.FullName $runtimeRel
+        if (-not (Test-Path $rf)) {
+          throw "Extracted SEA runtime missing required asset: $rf"
+        }
+      }
+
+      # Simulate corrupted runtime cache and verify automatic re-extraction recovery
+      'corrupt' | Set-Content -Path (Join-Path $runtimeDir.FullName 'm31a.mjs') -Encoding UTF8
+      $recoveredOut = & m31a --version 2>&1 | Out-String
+      if ($LASTEXITCODE -ne 0 -or $recoveredOut -notmatch [regex]::Escape($VersionToVerify)) {
+        throw "Corrupted SEA runtime failed to recover: exit=$LASTEXITCODE out=$recoveredOut"
+      }
+    }
+
+    $rgExe = Get-ChildItem -Path $runtimeDir.FullName -Recurse -Filter 'rg-win32-x64.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($rgExe) {
+      $rgVer = & $rgExe.FullName --version 2>&1 | Out-String
+      Write-Host "Verified bundled ripgrep: $($rgVer.Split([Environment]::NewLine)[0])"
+    }
   } finally {
     Pop-Location
-  }
-
-  $rgExe = Get-ChildItem -Path (Join-Path $env:LOCALAPPDATA 'M31A') -Recurse -Filter 'rg-win32-x64.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
-  if ($rgExe) {
-    $rgVer = & $rgExe.FullName --version 2>&1 | Out-String
-    Write-Host "Verified bundled ripgrep: $($rgVer.Split([Environment]::NewLine)[0])"
+    $env:PATH = $savedPath
   }
 }
 
@@ -84,19 +173,36 @@ $WorkLogDir = Join-Path ([System.IO.Path]::GetTempPath()) "m31a-msi-logs-$PID"
 New-Item -ItemType Directory -Force -Path $WorkLogDir | Out-Null
 
 try {
-  Write-Host "Installing $MsiAbs silently..."
-  Invoke-MsiExec -Args "/i `"$MsiAbs`" /qn" -LogFile (Join-Path $WorkLogDir 'install.log')
-  Assert-InstalledM31A
+  $currentProps = Assert-MsiMetadata -DbPath $MsiAbs -ExpectedVer $ExpectedVersion
 
-  if ($UpgradeMsiPath -and (Test-Path $UpgradeMsiPath)) {
-    $UpgradeAbs = (Resolve-Path $UpgradeMsiPath).Path
-    Write-Host "Upgrading via $UpgradeAbs silently..."
-    Invoke-MsiExec -Args "/i `"$UpgradeAbs`" /qn" -LogFile (Join-Path $WorkLogDir 'upgrade.log')
-    Assert-InstalledM31A
+  if ($PreviousMsiPath) {
+    if (-not (Test-Path $PreviousMsiPath)) {
+      throw "Previous MSI not found: $PreviousMsiPath"
+    }
+    if (-not $PreviousExpectedVersion) {
+      throw 'PreviousExpectedVersion is required when PreviousMsiPath is provided.'
+    }
+    $prevAbs = (Resolve-Path $PreviousMsiPath).Path
+    $prevProps = Assert-MsiMetadata -DbPath $prevAbs -ExpectedVer $PreviousExpectedVersion
+    if ($prevProps['ProductCode'] -eq $currentProps['ProductCode']) {
+      throw "Previous and target MSIs share ProductCode ($($currentProps['ProductCode']))"
+    }
+
+    Write-Host "Installing previous MSI ($prevAbs, version $PreviousExpectedVersion) silently..."
+    Invoke-MsiExec -Args "/i `"$prevAbs`" /qn" -LogFile (Join-Path $WorkLogDir 'install-prev.log')
+    Assert-InstalledM31A -VersionToVerify $PreviousExpectedVersion -CheckWorker $false
+
+    Write-Host "Upgrading silently via target MSI ($MsiAbs, version $ExpectedVersion)..."
+    Invoke-MsiExec -Args "/i `"$MsiAbs`" /qn" -LogFile (Join-Path $WorkLogDir 'upgrade.log')
+    Assert-InstalledM31A -VersionToVerify $ExpectedVersion -CheckWorker $true
   } else {
+    Write-Host "Installing $MsiAbs silently..."
+    Invoke-MsiExec -Args "/i `"$MsiAbs`" /qn" -LogFile (Join-Path $WorkLogDir 'install.log')
+    Assert-InstalledM31A -VersionToVerify $ExpectedVersion -CheckWorker $true
+
     Write-Host "Reinstalling same MSI to verify idempotency..."
     Invoke-MsiExec -Args "/i `"$MsiAbs`" /qn" -LogFile (Join-Path $WorkLogDir 'reinstall.log')
-    Assert-InstalledM31A
+    Assert-InstalledM31A -VersionToVerify $ExpectedVersion -CheckWorker $true
   }
 
   Write-Host "Uninstalling $MsiAbs silently..."
@@ -104,6 +210,10 @@ try {
 
   if (Test-Path (Join-Path $InstallDir 'm31a.exe')) {
     throw "Uninstallation failed: $InstallDir\m31a.exe still exists."
+  }
+  $remainingArp = @(Get-M31AUninstallEntries)
+  if ($remainingArp.Count -ne 0) {
+    throw "Uninstall left behind $($remainingArp.Count) Add/Remove Programs entries."
   }
 
   $postPath = [Environment]::GetEnvironmentVariable('Path', 'Machine')
@@ -119,7 +229,37 @@ try {
   if (-not (Test-Path $SentinelFile)) {
     throw "User config sentinel $SentinelFile was deleted during uninstall."
   }
-  Write-Host 'Verified Windows MSI install, execution without Node.js, PATH cleanup, and user config preservation.'
+
+  if ($PortableZipPath) {
+    $zipAbs = (Resolve-Path $PortableZipPath).Path
+    $zipExtractDir = Join-Path ([System.IO.Path]::GetTempPath()) "m31a zip test-$PID"
+    New-Item -ItemType Directory -Force -Path $zipExtractDir | Out-Null
+    try {
+      Expand-Archive -LiteralPath $zipAbs -DestinationPath $zipExtractDir -Force
+      $zipExe = Join-Path $zipExtractDir 'm31a.exe'
+      if (-not (Test-Path $zipExe) -or -not (Test-Path (Join-Path $zipExtractDir 'worker\worker-entry.js'))) {
+        throw "Portable ZIP archive missing m31a.exe or worker\worker-entry.js in $zipExtractDir"
+      }
+      Push-Location 'C:\Windows\Temp'
+      try {
+        $zipVer = & $zipExe --version 2>&1 | Out-String
+        if ($LASTEXITCODE -ne 0 -or $zipVer -notmatch [regex]::Escape($ExpectedVersion)) {
+          throw "Portable ZIP m31a.exe --version failed: exit=$LASTEXITCODE out=$zipVer"
+        }
+        $zipHelp = & $zipExe --help 2>&1 | Out-String
+        if ($LASTEXITCODE -ne 0 -or $zipHelp -notmatch 'Usage: m31a') {
+          throw "Portable ZIP m31a.exe --help failed: exit=$LASTEXITCODE"
+        }
+      } finally {
+        Pop-Location
+      }
+      Write-Host "Verified portable ZIP extraction and execution in path with spaces ($zipExtractDir)."
+    } finally {
+      Remove-Item -Recurse -Force -Path $zipExtractDir -ErrorAction SilentlyContinue
+    }
+  }
+
+  Write-Host 'Verified Windows MSI metadata, cross-version upgrade, execution without Node.js, PATH cleanup, portable ZIP, and user config preservation.'
 } finally {
   Remove-Item -Recurse -Force -Path $WorkLogDir -ErrorAction SilentlyContinue
 }

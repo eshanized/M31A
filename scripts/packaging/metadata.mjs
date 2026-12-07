@@ -123,9 +123,31 @@ export function formatTargetVersions(raw) {
     rpmRelease: '1',
     archPkgver,
     archPkgrel: '1',
-    msiVersion: parsed.prerelease ? `${base}.0` : `${base}.1`,
+    // Windows Installer compares only the first 3 fields (Major.Minor.Build)
+    // and ignores any 4th field. Keep stable releases as canonical 3-field
+    // Major.Minor.Patch and disallow ambiguous prerelease MSI builds.
+    msiVersion: parsed.prerelease ? null : base,
+    msiSupported: parsed.prerelease === '',
     pkgVersion: base,
   };
+}
+
+/**
+ * Resolve a collision-free 3-field MSI ProductVersion (Major.Minor.Build).
+ * Throws on prereleases because Windows Installer ignores the 4th field and
+ * cannot order prereleases cleanly beneath Major.Minor.Patch.
+ */
+export function requireMsiVersion(rawOrVersions) {
+  const versions =
+    typeof rawOrVersions === 'string'
+      ? formatTargetVersions(rawOrVersions)
+      : rawOrVersions;
+  if (!versions?.msiVersion || versions.prerelease) {
+    throw new Error(
+      `Cannot build Windows MSI for prerelease version "${versions?.semver || ''}". Windows Installer compares only Major.Minor.Build (3 numeric fields); release a stable X.Y.Z version for .msi packages.`,
+    );
+  }
+  return versions.msiVersion;
 }
 
 export function getTargetInfo(target) {

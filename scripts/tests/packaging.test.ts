@@ -10,11 +10,17 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
+  compareSemver,
+  parseSha256Sums,
+  selectPreviousRelease,
+} from '../packaging/prepare-previous-release.mjs';
+import {
   formatTargetVersions,
   getTargetInfo,
   parseVersion,
   renderTemplate,
   REQUIRED_COMPANION_DIRS,
+  requireMsiVersion,
   resolveArtifactPaths,
   validatePayloadDir,
   WINDOWS_UPGRADE_CODE,
@@ -58,15 +64,26 @@ describe('packaging metadata and templates', () => {
   it('normalizes OS versions cleanly across pre-releases and MSI limits', () => {
     const pre = formatTargetVersions('v0.2.3-nightly.1');
     const rel = formatTargetVersions('0.2.3');
+    const nextRel = formatTargetVersions('0.2.4');
 
     expect(pre.deb).toBe('0.2.3~nightly.1');
     expect(rel.deb).toBe('0.2.3');
     expect(pre.rpmVersion).toBe('0.2.3~nightly.1');
     expect(pre.archPkgver).toBe('0.2.3nightly1');
-    expect(pre.msiVersion).toBe('0.2.3.0');
-    expect(rel.msiVersion).toBe('0.2.3.1');
+    expect(pre.msiVersion).toBeNull();
+    expect(pre.msiSupported).toBe(false);
+    expect(rel.msiVersion).toBe('0.2.3');
+    expect(rel.msiSupported).toBe(true);
+    expect(nextRel.msiVersion).toBe('0.2.4');
+    expect(requireMsiVersion('0.2.4')).toBe('0.2.4');
+    expect(() => requireMsiVersion('0.2.4-rc.1')).toThrow(/prerelease/i);
+    expect(() => requireMsiVersion('0.2.4-alpha.1')).toThrow(
+      /3 numeric fields/i,
+    );
 
     expect(() => formatTargetVersions('256.0.0')).toThrow(/limits/);
+    expect(() => formatTargetVersions('0.256.0')).toThrow(/limits/);
+    expect(() => formatTargetVersions('0.2.65536')).toThrow(/limits/);
   });
 
   it('resolves deterministic release filenames per platform and arch', () => {
@@ -193,5 +210,30 @@ describe('packaging metadata and templates', () => {
     expect(WINDOWS_UPGRADE_CODE).toMatch(/^[0-9A-F-]{36}$/);
     expect(existsSync(join(REPO_ROOT, 'packaging/README.md'))).toBe(true);
     expect(() => renderTemplate('hello __NOPE__', {})).toThrow(/__NOPE__/);
+  });
+
+  it('orders semver versions, selects compatible prior releases, and parses SHA256SUMS', () => {
+    expect(compareSemver('0.2.3', '0.2.4')).toBeLessThan(0);
+    expect(compareSemver('0.2.4-rc.1', '0.2.4')).toBeLessThan(0);
+    expect(compareSemver('0.2.4-alpha.2', '0.2.4-alpha.10')).toBeLessThan(0);
+    expect(compareSemver('v0.2.4', '0.2.4')).toBe(0);
+
+    const selected = selectPreviousRelease(
+      [
+        { tag_name: 'v0.2.5-rc.1', draft: false, prerelease: true },
+        { tag_name: 'v0.2.4', draft: false, prerelease: false },
+        { tag_name: 'v0.2.3', draft: false, prerelease: false },
+        { tag_name: 'v0.2.2', draft: true, prerelease: false },
+      ],
+      '0.2.4',
+    );
+    expect(selected.versions.tag).toBe('v0.2.3');
+    expect(selected.versions.base).toBe('0.2.3');
+
+    const hashes = parseSha256Sums(
+      'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  ./m31a-v0.2.3-linux-x64.tar.gz\nbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb *m31a-v0.2.3-win32-x64.zip\n',
+    );
+    expect(hashes.get('m31a-v0.2.3-linux-x64.tar.gz')).toBe('a'.repeat(64));
+    expect(hashes.get('m31a-v0.2.3-win32-x64.zip')).toBe('b'.repeat(64));
   });
 });

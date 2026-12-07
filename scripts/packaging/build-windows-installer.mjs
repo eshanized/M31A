@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import {
   copyFileSync,
   cpSync,
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -16,6 +17,7 @@ import process from 'node:process';
 import { parseArgs } from 'node:util';
 import {
   formatTargetVersions,
+  requireMsiVersion,
   resolveArtifactPaths,
   validatePayloadDir,
   WINDOWS_UPGRADE_CODE,
@@ -28,7 +30,7 @@ function run(cmd, args, opts = {}) {
   const result = spawnSync(cmd, args, {
     stdio: 'inherit',
     cwd: repoRoot,
-    shell: process.platform === 'win32',
+    shell: false,
     ...opts,
   });
   if (result.status !== 0) {
@@ -39,6 +41,11 @@ function run(cmd, args, opts = {}) {
       `Command failed (${result.status}): ${cmd} ${args.join(' ')}`,
     );
   }
+}
+
+function redactSecret(text, secret) {
+  if (!secret) return text;
+  return text.replaceAll(secret, '******');
 }
 
 function signWindowsArtifact(filePath, pfxPath, pfxPassword) {
@@ -58,20 +65,92 @@ function signWindowsArtifact(filePath, pfxPath, pfxPassword) {
       'http://timestamp.digicert.com',
       filePath,
     ],
-    { encoding: 'utf8', shell: true },
+    { encoding: 'utf8', shell: false },
   );
   if (result.status !== 0) {
-    const cleanErr = (result.stderr || result.stdout || '').replaceAll(
+    const cleanErr = redactSecret(
+      result.stderr ||
+        result.stdout ||
+        result.error?.message ||
+        'unknown error',
       pfxPassword,
-      '******',
     );
     throw new Error(`Authenticode signing failed for ${filePath}: ${cleanErr}`);
   }
 }
 
-function verifySoloPortableExecutable(exePath, expectedVersion) {
-  const soloDir = join(tmpdir(), `m31a-solo-win-${process.pid}`);
-  const testCwd = join(tmpdir(), `m31a-solo-cwd-${process.pid}`);
+function verifyInkWorkerIpc(executablePath, cwd) {
+  return new Promise((resolvePromise, rejectPromise) => {
+    const child = spawn(executablePath, [], {
+      cwd,
+      env: { ...process.env, INK_WORKER: 'true' },
+      stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+      shell: false,
+    });
+    let stderr = '';
+    let settled = false;
+    let pollTimer;
+    let timeoutTimer;
+    const finish = (err) => {
+      if (settled) return;
+      settled = true;
+      if (pollTimer) clearInterval(pollTimer);
+      if (timeoutTimer) clearTimeout(timeoutTimer);
+      try {
+        child.kill();
+      } catch {
+        // Ignore kill failures if process already exited
+      }
+      if (err) {
+        rejectPromise(err);
+      } else {
+        resolvePromise();
+      }
+    };
+    timeoutTimer = setTimeout(() => {
+      finish(
+        new Error(
+          `Timed out waiting for Ink worker IPC handshake from ${executablePath}. stderr=${stderr}`,
+        ),
+      );
+    }, 15000);
+
+    child.stderr?.on('data', (chunk) => {
+      stderr += chunk.toString();
+    });
+    child.on('error', (err) => finish(err));
+    child.on('exit', (code, signal) => {
+      finish(
+        new Error(
+          `Ink worker exited unexpectedly (code=${code}, signal=${signal}): ${stderr}`,
+        ),
+      );
+    });
+    child.on('message', (msg) => {
+      if (msg && msg.type === 'clearDone') {
+        finish(null);
+      }
+    });
+
+    const probe = () => {
+      if (settled || !child.connected) return;
+      child.send({
+        type: 'init',
+        columns: 80,
+        rows: 24,
+        debugRainbowEnabled: false,
+        isAlternateBufferEnabled: false,
+      });
+      child.send({ type: 'clear' });
+    };
+    pollTimer = setInterval(probe, 250);
+    probe();
+  });
+}
+
+async function verifySoloPortableExecutable(exePath, expectedVersion) {
+  const soloDir = join(tmpdir(), `m31a solo win-${process.pid}`);
+  const testCwd = join(tmpdir(), `m31a solo cwd-${process.pid}`);
   rmSync(soloDir, { recursive: true, force: true });
   rmSync(testCwd, { recursive: true, force: true });
   mkdirSync(soloDir, { recursive: true });
@@ -84,6 +163,7 @@ function verifySoloPortableExecutable(exePath, expectedVersion) {
     const verRes = spawnSync(isolatedExe, ['--version'], {
       cwd: testCwd,
       encoding: 'utf8',
+      shell: false,
     });
     if (verRes.status !== 0 || !verRes.stdout.includes(expectedVersion)) {
       throw new Error(
@@ -94,14 +174,50 @@ function verifySoloPortableExecutable(exePath, expectedVersion) {
     const helpRes = spawnSync(isolatedExe, ['--help'], {
       cwd: testCwd,
       encoding: 'utf8',
+      shell: false,
     });
     if (helpRes.status !== 0 || !helpRes.stdout.includes('Usage: m31a')) {
       throw new Error(
         `Standalone m31a.exe --help failed (status=${helpRes.status}): ${helpRes.stderr}`,
       );
     }
+
+    await verifyInkWorkerIpc(isolatedExe, testCwd);
+
+    const localAppData = process.env['LOCALAPPDATA'];
+    if (localAppData) {
+      const m31aLocalDir = join(localAppData, 'M31A');
+      if (existsSync(m31aLocalDir)) {
+        const runtimePrefix = `m31a-runtime-${expectedVersion}-`;
+        const runtimeDirName = readdirSync(m31aLocalDir).find((name) =>
+          name.startsWith(runtimePrefix),
+        );
+        if (!runtimeDirName) {
+          throw new Error(
+            `Expected extracted SEA runtime matching "${runtimePrefix}*" in ${m31aLocalDir}`,
+          );
+        }
+        const extractedRoot = join(m31aLocalDir, runtimeDirName);
+        for (const requiredRel of [
+          'm31a.mjs',
+          join('worker', 'worker-entry.js'),
+          join('vendor', 'ripgrep', 'rg-win32-x64.exe'),
+          'builtin',
+          'docs',
+          'examples',
+          join('bundled', 'chrome-devtools-mcp.mjs'),
+        ]) {
+          if (!existsSync(join(extractedRoot, requiredRel))) {
+            throw new Error(
+              `Solo executable runtime missing extracted asset: ${requiredRel}`,
+            );
+          }
+        }
+      }
+    }
+
     console.log(
-      `Verified standalone m31a.exe executes independently outside build directory (${verRes.stdout.trim()}).`,
+      `Verified standalone m31a.exe executes independently (CLI + Ink worker IPC + extracted assets) (${verRes.stdout.trim()}).`,
     );
   } finally {
     rmSync(soloDir, { recursive: true, force: true });
@@ -109,7 +225,7 @@ function verifySoloPortableExecutable(exePath, expectedVersion) {
   }
 }
 
-function main() {
+async function main() {
   if (process.platform !== 'win32') {
     throw new Error('Windows MSI packaging must run on a Windows host.');
   }
@@ -130,6 +246,7 @@ function main() {
   );
   const rawVersion = values.version || rootPkg.version;
   const versions = formatTargetVersions(rawVersion);
+  const msiVersion = requireMsiVersion(versions);
   const payloadDir = resolve(
     repoRoot,
     values['payload-dir'] || join('dist', target),
@@ -175,7 +292,7 @@ function main() {
     }
 
     if (!values['skip-solo-exe-check']) {
-      verifySoloPortableExecutable(stagedExe, versions.base);
+      await verifySoloPortableExecutable(stagedExe, versions.base);
     }
     copyFileSync(stagedExe, artifacts.exe);
     console.log(`Prepared portable executable: ${artifacts.exe}`);
@@ -187,7 +304,7 @@ function main() {
       '-arch',
       'x64',
       '-d',
-      `MsiVersion=${versions.msiVersion}`,
+      `MsiVersion=${msiVersion}`,
       '-d',
       `UpgradeCode=${WINDOWS_UPGRADE_CODE}`,
       '-d',
@@ -212,9 +329,7 @@ function main() {
   }
 }
 
-try {
-  main();
-} catch (err) {
+main().catch((err) => {
   console.error(err instanceof Error ? err.message : String(err));
   process.exit(1);
-}
+});

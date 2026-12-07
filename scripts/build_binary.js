@@ -368,6 +368,7 @@ addBundleSubdirAssets('builtin', 'builtin');
 addBundleSubdirAssets('examples', 'examples');
 addBundleSubdirAssets('docs', 'docs');
 addBundleSubdirAssets('bundled', 'bundled');
+addBundleSubdirAssets('worker', 'worker');
 
 // Add ripgrep binary (copied in step 2b). Must be registered here so that
 // sea-launch.cjs extracts it to runtimeDir/vendor/ripgrep/ on startup; the

@@ -7,6 +7,7 @@ import {
   getSafeName,
   verifyIntegrity,
   prepareRuntime,
+  resolveEntryTarget,
   main,
 } from './sea-launch.cjs';
 
@@ -788,6 +789,45 @@ describe('sea-launch', () => {
         value: originalPlatform,
         configurable: true,
       });
+    });
+  });
+
+  describe('resolveEntryTarget', () => {
+    it('returns m31a.mjs by default', () => {
+      const target = resolveEntryTarget(
+        '/tmp/runtime',
+        {},
+        {
+          existsSync: vi.fn(),
+        },
+      );
+      expect(target).toBe(path.join('/tmp/runtime', 'm31a.mjs'));
+    });
+
+    it('returns worker/worker-entry.js when INK_WORKER is true and worker exists', () => {
+      const existsSync = vi.fn(() => true);
+      const target = resolveEntryTarget(
+        '/tmp/runtime',
+        { INK_WORKER: 'true' },
+        { existsSync },
+      );
+      expect(target).toBe(
+        path.join('/tmp/runtime', 'worker', 'worker-entry.js'),
+      );
+      expect(existsSync).toHaveBeenCalledWith(
+        path.join('/tmp/runtime', 'worker', 'worker-entry.js'),
+      );
+    });
+
+    it('throws a clear error when INK_WORKER is true and worker-entry.js is missing', () => {
+      const existsSync = vi.fn(() => false);
+      expect(() =>
+        resolveEntryTarget(
+          '/tmp/runtime',
+          { INK_WORKER: 'true' },
+          { existsSync },
+        ),
+      ).toThrow(/Missing verified Ink worker entrypoint/);
     });
   });
 });

@@ -3,8 +3,9 @@ set -euo pipefail
 
 FORMAT=""
 PACKAGE=""
-UPGRADE_PACKAGE=""
 EXPECTED_VERSION=""
+PREVIOUS_PACKAGE=""
+PREVIOUS_EXPECTED_VERSION=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -16,12 +17,16 @@ while [[ $# -gt 0 ]]; do
       PACKAGE="$2"
       shift 2
       ;;
-    --upgrade-package)
-      UPGRADE_PACKAGE="$2"
-      shift 2
-      ;;
     --expected-version)
       EXPECTED_VERSION="$2"
+      shift 2
+      ;;
+    --previous-package)
+      PREVIOUS_PACKAGE="$2"
+      shift 2
+      ;;
+    --previous-expected-version)
+      PREVIOUS_EXPECTED_VERSION="$2"
       shift 2
       ;;
     *)
@@ -32,12 +37,17 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ -z "${FORMAT}" || -z "${PACKAGE}" ]]; then
-  echo "Usage: $0 --format <deb|rpm|arch> --package <file> [--upgrade-package <file>] [--expected-version <ver>]" >&2
+  echo "Usage: $0 --format <deb|rpm|arch> --package <file> [--expected-version <ver>] [--previous-package <old_file> --previous-expected-version <old_ver>]" >&2
   exit 1
 fi
 
 if [[ ! -f "${PACKAGE}" ]]; then
   echo "Package not found: ${PACKAGE}" >&2
+  exit 1
+fi
+
+if [[ -n "${PREVIOUS_PACKAGE}" && ! -f "${PREVIOUS_PACKAGE}" ]]; then
+  echo "Previous package not found: ${PREVIOUS_PACKAGE}" >&2
   exit 1
 fi
 
@@ -50,6 +60,7 @@ echo '{"sentinel":true}' > "${SENTINEL}"
 
 assert_runtime_works() {
   local expected_ver="$1"
+  local check_worker="${2:-true}"
   local bin_path resolved_bin
   bin_path="$(command -v m31a)"
   test -L /usr/bin/m31a
@@ -61,6 +72,8 @@ assert_runtime_works() {
   if command -v node >/dev/null 2>&1; then
     echo "Warning: node is present on PATH; expected isolated test container without Node.js." >&2
   fi
+
+  rm -rf "/tmp/m31a-runtime-${expected_ver}-"* || true
 
   local ver_out help_out
   ver_out="$(cd /tmp && m31a --version)"
@@ -76,8 +89,31 @@ assert_runtime_works() {
     exit 1
   fi
 
+  local runtime_dir
+  runtime_dir="$(find /tmp -maxdepth 1 -type d -name "m31a-runtime-${expected_ver}-*" 2>/dev/null | head -n 1 || true)"
+  if [[ -z "${runtime_dir}" ]]; then
+    echo "Expected extracted SEA runtime directory matching /tmp/m31a-runtime-${expected_ver}-*" >&2
+    exit 1
+  fi
+
+  if [[ "${check_worker}" == "true" ]]; then
+    test -f "${runtime_dir}/worker/worker-entry.js"
+    test -d "${runtime_dir}/builtin"
+    test -f "${runtime_dir}/docs/sidebar.json"
+    test -f "${runtime_dir}/bundled/chrome-devtools-mcp.mjs"
+
+    # Simulate corrupted SEA runtime cache and verify automatic self-healing
+    echo 'corrupt' > "${runtime_dir}/m31a.mjs"
+    local recovered_ver
+    recovered_ver="$(cd /tmp && m31a --version)"
+    if [[ -n "${expected_ver}" && "${recovered_ver}" != *"${expected_ver}"* ]]; then
+      echo "Corrupted SEA runtime failed to recover (${recovered_ver})" >&2
+      exit 1
+    fi
+  fi
+
   local rg_bin
-  rg_bin="$(find /tmp/m31a-runtime-* -type f -name 'rg-linux-*' 2>/dev/null | head -n 1 || true)"
+  rg_bin="$(find "${runtime_dir}" -type f -name 'rg-linux-*' 2>/dev/null | head -n 1 || true)"
   if [[ -n "${rg_bin}" ]]; then
     local rg_ver
     rg_ver="$("${rg_bin}" --version)"
@@ -116,13 +152,16 @@ case "${FORMAT}" in
     fi
 
     apt-get update -qq
-    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${PACKAGE}"
-    assert_runtime_works "${EXPECTED_VERSION}"
-
-    if [[ -n "${UPGRADE_PACKAGE}" ]]; then
-      echo "=== Testing .deb upgrade ==="
-      DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${UPGRADE_PACKAGE}"
-      assert_runtime_works "${EXPECTED_VERSION}"
+    if [[ -n "${PREVIOUS_PACKAGE}" ]]; then
+      echo "=== Installing previous .deb (${PREVIOUS_EXPECTED_VERSION:-unknown}) for cross-version upgrade test ==="
+      DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${PREVIOUS_PACKAGE}"
+      assert_runtime_works "${PREVIOUS_EXPECTED_VERSION}" "false"
+      echo "=== Upgrading .deb to target (${EXPECTED_VERSION:-current}) ==="
+      DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${PACKAGE}"
+      assert_runtime_works "${EXPECTED_VERSION}" "true"
+    else
+      DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "${PACKAGE}"
+      assert_runtime_works "${EXPECTED_VERSION}" "true"
     fi
 
     echo "=== Testing .deb removal & purge ==="
@@ -140,13 +179,16 @@ case "${FORMAT}" in
       exit 1
     fi
 
-    dnf install -y -q "${PACKAGE}"
-    assert_runtime_works "${EXPECTED_VERSION}"
-
-    if [[ -n "${UPGRADE_PACKAGE}" ]]; then
-      echo "=== Testing .rpm upgrade ==="
-      dnf install -y -q "${UPGRADE_PACKAGE}"
-      assert_runtime_works "${EXPECTED_VERSION}"
+    if [[ -n "${PREVIOUS_PACKAGE}" ]]; then
+      echo "=== Installing previous .rpm (${PREVIOUS_EXPECTED_VERSION:-unknown}) for cross-version upgrade test ==="
+      dnf install -y -q "${PREVIOUS_PACKAGE}"
+      assert_runtime_works "${PREVIOUS_EXPECTED_VERSION}" "false"
+      echo "=== Upgrading .rpm to target (${EXPECTED_VERSION:-current}) ==="
+      dnf upgrade -y -q "${PACKAGE}"
+      assert_runtime_works "${EXPECTED_VERSION}" "true"
+    else
+      dnf install -y -q "${PACKAGE}"
+      assert_runtime_works "${EXPECTED_VERSION}" "true"
     fi
 
     echo "=== Testing .rpm removal ==="
@@ -165,13 +207,16 @@ case "${FORMAT}" in
       exit 1
     fi
 
-    pacman -U --noconfirm "${PACKAGE}"
-    assert_runtime_works "${EXPECTED_VERSION}"
-
-    if [[ -n "${UPGRADE_PACKAGE}" ]]; then
-      echo "=== Testing Arch package upgrade ==="
-      pacman -U --noconfirm "${UPGRADE_PACKAGE}"
-      assert_runtime_works "${EXPECTED_VERSION}"
+    if [[ -n "${PREVIOUS_PACKAGE}" ]]; then
+      echo "=== Installing previous Arch package (${PREVIOUS_EXPECTED_VERSION:-unknown}) for cross-version upgrade test ==="
+      pacman -U --noconfirm "${PREVIOUS_PACKAGE}"
+      assert_runtime_works "${PREVIOUS_EXPECTED_VERSION}" "false"
+      echo "=== Upgrading Arch package to target (${EXPECTED_VERSION:-current}) ==="
+      pacman -U --noconfirm "${PACKAGE}"
+      assert_runtime_works "${EXPECTED_VERSION}" "true"
+    else
+      pacman -U --noconfirm "${PACKAGE}"
+      assert_runtime_works "${EXPECTED_VERSION}" "true"
     fi
 
     echo "=== Testing Arch package removal ==="

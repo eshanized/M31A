@@ -140,8 +140,9 @@ Inspected directly against the released Node 22 SEA binary (`readelf -d`,
 
 1. **Unit tests (`scripts/tests/packaging.test.ts`):** Validates version
    normalization (`~` pre-release precedence vs final releases for
-   `deb`/`rpm`/`arch`, 3/4-part numeric MSI mapping), architecture mapping,
-   payload checks, and deterministic filenames across all targets.
+   `deb`/`rpm`/`arch`, strict 3-field numeric MSI `ProductVersion` policy and
+   prerelease rejection), architecture mapping, payload checks, and
+   deterministic filenames across all targets.
 2. **Real container/runner install suites:**
    - **Debian (`.deb`):** `dpkg -I`, `dpkg -c`, `apt-get install -y`,
      `m31a --version`, `m31a --help` from `/tmp`, version upgrade,
