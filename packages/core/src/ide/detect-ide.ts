@@ -9,7 +9,6 @@ export const IDE_DEFINITIONS = {
   vscode: { name: 'vscode', displayName: 'VS Code' },
   vscodefork: { name: 'vscodefork', displayName: 'IDE' },
   positron: { name: 'positron', displayName: 'Positron' },
-  antigravity: { name: 'antigravity', displayName: 'Antigravity' },
   sublimetext: { name: 'sublimetext', displayName: 'Sublime Text' },
   jetbrains: { name: 'jetbrains', displayName: 'JetBrains IDE' },
   intellijidea: { name: 'intellijidea', displayName: 'IntelliJ IDEA' },
@@ -41,9 +40,6 @@ function isJetBrains(): boolean {
 }
 
 export function detectIdeFromEnv(): IdeInfo {
-  if (process.env['ANTIGRAVITY_CLI_ALIAS']) {
-    return IDE_DEFINITIONS.antigravity;
-  }
   if (process.env['__COG_BASHRC_SOURCED']) {
     return IDE_DEFINITIONS.devin;
   }

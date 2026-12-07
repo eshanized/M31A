@@ -1,10 +1,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { detectIde, IDE_DEFINITIONS } from './detect-ide.js';
 
-beforeEach(() => {
-  // Ensure Antigravity detection doesn't interfere with other tests
-  vi.stubEnv('ANTIGRAVITY_CLI_ALIAS', '');
-});
+beforeEach(() => {});
 
 describe('detectIde', () => {
   const ideProcessInfo = { pid: 123, command: 'some/path/to/code' };
@@ -12,7 +9,6 @@ describe('detectIde', () => {
 
   beforeEach(() => {
     // Ensure these env vars don't leak from the host environment
-    vi.stubEnv('ANTIGRAVITY_CLI_ALIAS', '');
     vi.stubEnv('TERM_PROGRAM', '');
     vi.stubEnv('CURSOR_TRACE_ID', '');
     vi.stubEnv('CODESPACES', '');
@@ -115,23 +111,9 @@ describe('detectIde', () => {
     expect(detectIde(ideProcessInfoNoCode)).toBe(IDE_DEFINITIONS.positron);
   });
 
-  it('should detect AntiGravity', () => {
-    vi.stubEnv('TERM_PROGRAM', 'vscode');
-    vi.stubEnv('POSITRON', '');
-    vi.stubEnv('ANTIGRAVITY_CLI_ALIAS', 'agy');
-    expect(detectIde(ideProcessInfo)).toBe(IDE_DEFINITIONS.antigravity);
-  });
-
   it('should detect Sublime Text', () => {
     vi.stubEnv('TERM_PROGRAM', 'sublime');
-    vi.stubEnv('ANTIGRAVITY_CLI_ALIAS', '');
     expect(detectIde(ideProcessInfo)).toBe(IDE_DEFINITIONS.sublimetext);
-  });
-
-  it('should prioritize Antigravity over Sublime Text', () => {
-    vi.stubEnv('TERM_PROGRAM', 'sublime');
-    vi.stubEnv('ANTIGRAVITY_CLI_ALIAS', 'agy');
-    expect(detectIde(ideProcessInfo)).toBe(IDE_DEFINITIONS.antigravity);
   });
 
   it('should detect Zed via ZED_SESSION_ID', () => {
@@ -207,7 +189,6 @@ describe('detectIde with ideInfoFromFile', () => {
   });
 
   beforeEach(() => {
-    vi.stubEnv('ANTIGRAVITY_CLI_ALIAS', '');
     vi.stubEnv('TERM_PROGRAM', '');
     vi.stubEnv('CURSOR_TRACE_ID', '');
     vi.stubEnv('CODESPACES', '');
