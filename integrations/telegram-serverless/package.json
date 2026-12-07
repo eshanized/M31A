@@ -7,7 +7,12 @@
   "scripts": {
     "push": "npx tgcloud push",
     "migrate": "npx tgcloud migrate",
-    "test": "vitest run"
+    "validate": "node ./scripts/validate.mjs",
+    "test": "vitest run",
+    "test:ci": "vitest run --coverage.enabled=false"
+  },
+  "engines": {
+    "node": ">=20.0.0"
   },
   "devDependencies": {
     "vitest": "^3.2.4"

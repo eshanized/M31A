@@ -125,7 +125,7 @@ export function formatWorkspaceList(workspaces, selectedId) {
 }
 
 export function parseApprovalCallbackData(data) {
-  if (typeof data !== 'string' || data.length > 64) {
+  if (typeof data !== 'string' || data.length === 0 || data.length > 64) {
     return null;
   }
   const match = /^ap:(a|r):([a-zA-Z0-9_-]{4,48})$/.exec(data);
@@ -135,5 +135,36 @@ export function parseApprovalCallbackData(data) {
   return {
     decision: match[1] === 'a' ? 'allow_once' : 'reject',
     approvalId: match[2],
+  };
+}
+
+const EXACT_UI_ACTIONS = new Set([
+  'ui:status',
+  'ui:new',
+  'ui:sessions',
+  'ui:workspaces',
+  'ui:help',
+  'ui:pair_help',
+]);
+
+export function parseUiCallbackData(data) {
+  if (typeof data !== 'string' || data.length === 0 || data.length > 64) {
+    return null;
+  }
+  if (EXACT_UI_ACTIONS.has(data)) {
+    return { action: data.slice(3) };
+  }
+  const match =
+    /^ui:(st|can|out|sum|res|ws):([a-zA-Z0-9][a-zA-Z0-9._-]{0,55})$/.exec(data);
+  if (!match) {
+    return null;
+  }
+  const target = match[2];
+  if (target.includes('..')) {
+    return null;
+  }
+  return {
+    action: match[1],
+    target,
   };
 }

@@ -6,7 +6,9 @@
   "description": "Hosted Telegram Bot + Multi-Tenant WebSocket Tunnel Relay for M31A Remote Assistant.",
   "scripts": {
     "start": "node src/index.js",
+    "validate": "node ./scripts/validate.mjs",
     "test": "vitest run",
+    "test:ci": "vitest run --coverage.enabled=false",
     "test:coverage": "vitest run --coverage"
   },
   "dependencies": {

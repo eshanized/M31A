@@ -10,10 +10,19 @@ Independently deployable
   `/help`, `/pair`, `/workspaces`, `/use`, `/task`, `/new`, `/sessions`,
   `/resume`, `/status`, `/summary`, `/result`, `/cancel`, `/disconnect`, plus
   plain text prompts).
-- `tgcloud/handlers/callback_query.js` — Inline keyboard approval handler
-  (`Allow once` / `Reject`).
+- `tgcloud/handlers/callback_query.js` — Inline keyboard callback router for
+  tool approvals (`ap:a:<id>`, `ap:r:<id>`) and notifier/UI controls
+  (`ui:st:<task>`, `ui:can:<task>`, `ui:out:<task>`, `ui:sum:<task>`,
+  `ui:status`, `ui:new`, `ui:res:<session>`, `ui:sessions`, `ui:workspaces`,
+  `ui:ws:<id>`, `ui:help`, `ui:pair_help`), bound to paired private-chat users
+  and owned task references.
+- `tgcloud/lib/updates.js` — Atomic SQLite update claims (`onConflictDoNothing`
+  - optimistic CAS recovery for stale/failed claims) and bounded retention
+    cleanup.
+- `tgcloud/lib/actions.js` — Shared authenticated gateway actions for commands
+  and callbacks.
 - `tgcloud/schema.js` — SQLite schema (`paired_users`, `processed_updates`,
-  `task_refs`).
+  `task_refs`) with retention indexes.
 - `tgcloud/lib/gateway.js` — Authenticated HTTPS client calling your local M31A
   Remote Gateway (`GATEWAY_URL`, `GATEWAY_SECRET`).
 - `tgcloud/lib/config.example.js` — Template for `tgcloud/lib/config.js`
@@ -64,15 +73,41 @@ npx tgcloud migrate --dry-run
 npx tgcloud migrate
 ```
 
-## Local Handler Testing
+> **Schema migration note:** Upgrading from an earlier release adds `status`,
+> `claim_token`, `result_text`, `updated_at`, `expires_at`, and retention
+> indexes to `processed_updates` and `task_refs` with safe column defaults.
+> Always run `npx tgcloud migrate` after pushing updated code.
 
-Run the local Vitest suite (uses in-memory `sdk`/`sdk/db` test doubles):
+## Bot Token & Retention Policy
+
+- **Bot token required locally:** Telegram Serverless handles inbound bot
+  updates, while your local M31A Remote Gateway needs your `@BotFather` token in
+  keychain (`m31a remote config set-bot-token` or
+  `m31a remote setup --mode serverless`) to send outbound progress updates,
+  completion cards, and interactive ACP approval buttons. Without a token,
+  approvals fail closed.
+- **Update deduplication & retention:** Incoming `update_id` claims are written
+  atomically with `status = 'processing'` before side effects run. Active
+  `processing` claims are protected from cleanup (stale claims past `60s` can be
+  reclaimed on retry); completed/failed `processed_updates` expire after **24
+  hours**. Active/pending `task_refs` and references tied to an active session
+  are preserved; terminal `task_refs` expire after **7 days**. Cleanup runs in
+  bounded batches (`50` rows max per table).
+
+## Local Validation & Testing
+
+Run static validation (V8 import constraints, `tgcloud.jsonc`, syntax) and the
+local Vitest suite (in-memory `sdk`/`sdk/db` doubles plus real `node:sqlite`
+concurrency/retention tests on Node 22+):
 
 ```bash
+npm run validate
 npm test
 ```
 
-You can also exercise handlers with `npx tgcloud run`:
+> Note: Local tests do not require live Telegram credentials and do not verify a
+> live `tgcloud` deployment. You can also exercise handlers locally with
+> `npx tgcloud run`:
 
 ```bash
 npx tgcloud run handlers/message '{"chat":{"id":1001,"type":"private"},"from":{"id":1001,"is_bot":false},"text":"/help"}'
