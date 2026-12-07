@@ -1464,4 +1464,425 @@ describe('RemoteGatewayServer', () => {
     expect(discoverRemoteGateway({ dataDir })).toBeUndefined();
     await badCloudServer.stop();
   });
+
+  it('acquires lock before task recovery, preserves active tasks under contention, cleans up lock on startup failures, and prevents concurrent owners', async () => {
+    const harness = createMockAcpHarness();
+    harness.mode = 'hang_until_cancel';
+
+    server = new RemoteGatewayServer({
+      dataDir,
+      port: 0,
+      gatewaySecret,
+      secretStore,
+      acpTransportFactory: harness.transportFactory,
+      fetchImpl: vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ ok: true, result: { message_id: 1 } }),
+      }),
+    });
+    const runtime1 = await server.start();
+
+    server.store.upsertPairedUser({
+      telegramUserId: 7001,
+      chatId: 7001,
+      pairedAt: Date.now(),
+    });
+
+    // Seed tasks in all non-terminal in-flight states owned by Gateway 1
+    const storeReader = new RemoteStateStore(dataDir);
+    for (const [idx, status] of (
+      ['accepted', 'queued', 'running', 'waiting_approval'] as const
+    ).entries()) {
+      storeReader.upsertTask({
+        taskId: `task_active_${status}`,
+        telegramUserId: 7001,
+        chatId: 7001,
+        workspaceId: 'm31a',
+        sessionId: `sess_${idx}`,
+        prompt: `Work ${status}`,
+        status,
+        createdAt: Date.now() - idx * 100,
+        lastActivityAt: Date.now(),
+        toolEvents: [],
+      });
+    }
+
+    // Competing gateway B fails to acquire lock AND must NOT mark any of Gateway A's tasks interrupted
+    const competing = new RemoteGatewayServer({
+      dataDir,
+      port: 0,
+      gatewaySecret,
+      secretStore,
+      acpTransportFactory: harness.transportFactory,
+    });
+    const initSpy = vi.spyOn(competing.taskManager, 'initialize');
+    await expect(competing.start()).rejects.toThrow(/already running/);
+    expect(initSpy).not.toHaveBeenCalled();
+
+    for (const status of [
+      'accepted',
+      'queued',
+      'running',
+      'waiting_approval',
+    ] as const) {
+      expect(storeReader.getTask(`task_active_${status}`)?.status).toBe(status);
+    }
+    // Lock still belongs to Gateway 1
+    expect(discoverRemoteGateway({ dataDir })?.port).toBe(runtime1.port);
+
+    // Shutdown Gateway 1, then verify a subsequent gateway CAN start and recovers interrupted tasks
+    await server.stop();
+    server = undefined;
+    expect(discoverRemoteGateway({ dataDir })).toBeUndefined();
+
+    // Failed initialization releases lock cleanly
+    const failInitGw = new RemoteGatewayServer({
+      dataDir,
+      port: 0,
+      gatewaySecret,
+      secretStore,
+      acpTransportFactory: harness.transportFactory,
+    });
+    vi.spyOn(failInitGw.taskManager, 'initialize').mockImplementationOnce(
+      () => {
+        throw new Error('simulated recovery failure');
+      },
+    );
+    await expect(failInitGw.start()).rejects.toThrow(
+      /simulated recovery failure/,
+    );
+    expect(discoverRemoteGateway({ dataDir })).toBeUndefined();
+    await failInitGw.stop();
+
+    // Failed listener startup (port already in use) releases lock cleanly
+    const blocker = new Server();
+    await new Promise<void>((resolve) => {
+      blocker.listen(0, '127.0.0.1', () => resolve());
+    });
+    const occupiedPort = (blocker.address() as { port: number }).port;
+    try {
+      const failListenGw = new RemoteGatewayServer({
+        dataDir,
+        port: occupiedPort,
+        gatewaySecret,
+        secretStore,
+        acpTransportFactory: harness.transportFactory,
+      });
+      await expect(failListenGw.start()).rejects.toThrow();
+      expect(discoverRemoteGateway({ dataDir })).toBeUndefined();
+      await failListenGw.stop();
+    } finally {
+      await new Promise<void>((resolve) => blocker.close(() => resolve()));
+    }
+
+    // Concurrent startup attempts cannot both become owners
+    const gwA = new RemoteGatewayServer({
+      dataDir,
+      port: 0,
+      gatewaySecret,
+      secretStore,
+      acpTransportFactory: harness.transportFactory,
+    });
+    const gwB = new RemoteGatewayServer({
+      dataDir,
+      port: 0,
+      gatewaySecret,
+      secretStore,
+      acpTransportFactory: harness.transportFactory,
+    });
+    const gwC = new RemoteGatewayServer({
+      dataDir,
+      port: 0,
+      gatewaySecret,
+      secretStore,
+      acpTransportFactory: harness.transportFactory,
+    });
+
+    const results = await Promise.allSettled([
+      gwA.start(),
+      gwB.start(),
+      gwC.start(),
+    ]);
+    const fulfilled = results.filter((r) => r.status === 'fulfilled');
+    const rejected = results.filter((r) => r.status === 'rejected');
+    expect(fulfilled).toHaveLength(1);
+    expect(rejected).toHaveLength(2);
+
+    // Recovered tasks from the crashed/stopped run are marked interrupted by the single winner
+    for (const status of [
+      'accepted',
+      'queued',
+      'running',
+      'waiting_approval',
+    ] as const) {
+      expect(storeReader.getTask(`task_active_${status}`)?.status).toBe(
+        'interrupted',
+      );
+    }
+
+    await Promise.all([gwA.stop(), gwB.stop(), gwC.stop()]);
+    expect(discoverRemoteGateway({ dataDir })).toBeUndefined();
+  });
+
+  it('enforces atomic concurrent task submission idempotency, failure retry, user isolation, and direct taskManager deduplication', async () => {
+    const baseHarness = createMockAcpHarness();
+    let releaseNewSession: (() => void) | undefined;
+    let gateNewSession = true;
+    let failNextNewSession = false;
+
+    const gatedTransportFactory = async () => {
+      const base = await baseHarness.transportFactory();
+      const origStream = base.stream;
+      void origStream;
+      return base;
+    };
+
+    server = new RemoteGatewayServer({
+      dataDir,
+      port: 0,
+      gatewaySecret,
+      secretStore,
+      acpTransportFactory: gatedTransportFactory,
+      fetchImpl: vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ ok: true, result: { message_id: 1 } }),
+      }),
+    });
+
+    const origNewSession = server.acpClient.newSession.bind(server.acpClient);
+    vi.spyOn(server.acpClient, 'newSession').mockImplementation(
+      async (wsPath: string) => {
+        if (failNextNewSession) {
+          failNextNewSession = false;
+          throw new Error('transient ACP startup failure');
+        }
+        if (gateNewSession) {
+          gateNewSession = false;
+          await new Promise<void>((resolve) => {
+            releaseNewSession = resolve;
+          });
+        }
+        return origNewSession(wsPath);
+      },
+    );
+
+    const runtime = await server.start();
+    server.store.upsertPairedUser({
+      telegramUserId: 8001,
+      chatId: 8001,
+      pairedAt: Date.now(),
+    });
+    server.store.upsertPairedUser({
+      telegramUserId: 8002,
+      chatId: 8002,
+      pairedAt: Date.now(),
+    });
+
+    const headers = {
+      Authorization: `Bearer ${gatewaySecret}`,
+      'content-type': 'application/json',
+      'X-Idempotency-Key': 'concurrent-key-1',
+    };
+
+    // Fire two simultaneous POST /v1/tasks requests with the same idempotency key
+    const p1 = fetch(`${runtime.endpoint}/${REMOTE_API_VERSION}/tasks`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        telegramUserId: 8001,
+        chatId: 8001,
+        workspaceId: 'm31a',
+        prompt: 'Concurrent prompt',
+      }),
+    });
+    const gateRelease = await waitFor(async () => releaseNewSession);
+    const p2 = fetch(`${runtime.endpoint}/${REMOTE_API_VERSION}/tasks`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        telegramUserId: 8001,
+        chatId: 8001,
+        workspaceId: 'm31a',
+        prompt: 'Concurrent prompt',
+      }),
+    });
+
+    const res2 = await p2;
+    expect(res2.status).toBe(409);
+    const body2 = (await res2.json()) as {
+      ok: boolean;
+      inProgress?: boolean;
+      status?: string;
+    };
+    expect(body2.ok).toBe(false);
+    expect(body2.inProgress).toBe(true);
+    expect(body2.status).toBe('in_progress');
+
+    gateRelease();
+    const res1 = await p1;
+    expect(res1.status).toBe(202);
+    const body1 = (await res1.json()) as {
+      task: { taskId: string; sessionId: string };
+    };
+
+    // Wait for prompt execution to settle
+    await waitFor(async () => {
+      const t = server!.store.getTask(body1.task.taskId);
+      return t?.status === 'succeeded' ? t : undefined;
+    });
+
+    expect(baseHarness.newSessionCount).toBe(1);
+    expect(baseHarness.prompts).toHaveLength(1);
+    expect(server.store.listTasks({ telegramUserId: 8001 })).toHaveLength(1);
+
+    // Retry after completion returns original 202 response without creating a second task
+    const resRetry = await fetch(
+      `${runtime.endpoint}/${REMOTE_API_VERSION}/tasks`,
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          telegramUserId: 8001,
+          chatId: 8001,
+          workspaceId: 'm31a',
+          prompt: 'Concurrent prompt',
+        }),
+      },
+    );
+    expect(resRetry.status).toBe(202);
+    const bodyRetry = (await resRetry.json()) as {
+      task: { taskId: string; sessionId: string };
+    };
+    expect(bodyRetry.task.taskId).toBe(body1.task.taskId);
+    expect(bodyRetry.task.sessionId).toBe(body1.task.sessionId);
+    expect(server.store.listTasks({ telegramUserId: 8001 })).toHaveLength(1);
+
+    // Different user with the SAME X-Idempotency-Key gets an isolated execution and cannot see user 8001's task
+    const otherUserRes = await fetch(
+      `${runtime.endpoint}/${REMOTE_API_VERSION}/tasks`,
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          telegramUserId: 8002,
+          chatId: 8002,
+          workspaceId: 'm31a',
+          prompt: 'Concurrent prompt',
+        }),
+      },
+    );
+    expect(otherUserRes.status).toBe(202);
+    const otherBody = (await otherUserRes.json()) as {
+      task: { taskId: string };
+    };
+    expect(otherBody.task.taskId).not.toBe(body1.task.taskId);
+
+    // Same user reusing key with different payload gets 409 conflict
+    const mismatchRes = await fetch(
+      `${runtime.endpoint}/${REMOTE_API_VERSION}/tasks`,
+      {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          telegramUserId: 8001,
+          chatId: 8001,
+          workspaceId: 'm31a',
+          prompt: 'Different prompt on same key',
+        }),
+      },
+    );
+    expect(mismatchRes.status).toBe(409);
+
+    // Failed submission releases claim so retry succeeds
+    failNextNewSession = true;
+    const failHeaders = {
+      Authorization: `Bearer ${gatewaySecret}`,
+      'content-type': 'application/json',
+      'X-Idempotency-Key': 'retry-after-fail-key',
+    };
+    const failedSubmit = await fetch(
+      `${runtime.endpoint}/${REMOTE_API_VERSION}/tasks`,
+      {
+        method: 'POST',
+        headers: failHeaders,
+        body: JSON.stringify({
+          telegramUserId: 8001,
+          chatId: 8001,
+          workspaceId: 'm31a',
+          prompt: 'Retryable prompt',
+        }),
+      },
+    );
+    expect(failedSubmit.status).toBe(500);
+
+    const recoveredSubmit = await fetch(
+      `${runtime.endpoint}/${REMOTE_API_VERSION}/tasks`,
+      {
+        method: 'POST',
+        headers: failHeaders,
+        body: JSON.stringify({
+          telegramUserId: 8001,
+          chatId: 8001,
+          workspaceId: 'm31a',
+          prompt: 'Retryable prompt',
+        }),
+      },
+    );
+    expect(recoveredSubmit.status).toBe(202);
+
+    // Direct concurrent taskManager.submitTask calls with same idempotencyKey produce 1 task
+    const ws = server.store.getConfig().workspaces[0];
+    const [tmA, tmB] = await Promise.all([
+      server.taskManager.submitTask({
+        telegramUserId: 8001,
+        chatId: 8001,
+        workspace: ws,
+        prompt: 'Direct TM concurrent',
+        idempotencyKey: 'direct-tm-idem-1',
+      }),
+      server.taskManager.submitTask({
+        telegramUserId: 8001,
+        chatId: 8001,
+        workspace: ws,
+        prompt: 'Direct TM concurrent',
+        idempotencyKey: 'direct-tm-idem-1',
+      }),
+    ]);
+    expect(tmA.task.taskId).toBe(tmB.task.taskId);
+    expect(tmA.session.sessionId).toBe(tmB.session.sessionId);
+  });
+
+  it('reports degraded notification capability on startup and health when no outbound transport is configured', async () => {
+    const noTokenStore = new MemoryRemoteSecretStore();
+    const logs: string[] = [];
+    const degradedGw = new RemoteGatewayServer({
+      dataDir,
+      port: 0,
+      gatewaySecret,
+      secretStore: noTokenStore,
+      logger: (m) => logs.push(m),
+    });
+    const rt = await degradedGw.start();
+    try {
+      expect(degradedGw.getStatus().outboundNotificationsReady).toBe(false);
+      expect(degradedGw.getStatus().notificationTransport).toBe('none');
+      expect(
+        logs.some((l) =>
+          l.includes('no outbound Telegram transport configured'),
+        ),
+      ).toBe(true);
+
+      const healthRes = await fetch(
+        `${rt.endpoint}/${REMOTE_API_VERSION}/health`,
+      );
+      expect(healthRes.status).toBe(200);
+      const healthBody = (await healthRes.json()) as Record<string, unknown>;
+      expect(healthBody['outboundNotificationsReady']).toBe(false);
+      expect(healthBody['notificationTransport']).toBe('none');
+    } finally {
+      await degradedGw.stop();
+    }
+  });
 });

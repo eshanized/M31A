@@ -91,10 +91,20 @@ describe('remote gateway lock', () => {
     const acq2 = tryAcquireRemoteLock(lockFile, info2);
     expect(acq2.acquired).toBe(false);
 
-    // Mismatched claimId cannot release
+    // Mismatched claimId cannot release or update
     expect(releaseRemoteLock(lockFile, 'wrong-claim')).toBe(false);
     expect(releaseRemoteLock(lockFile, info1.claimId)).toBe(true);
     expect(releaseRemoteLock(lockFile, info1.claimId)).toBe(false);
+
+    // Concurrent acquisitions on same lock path allow exactly one owner
+    const claims = Array.from({ length: 6 }, (_, i) =>
+      tryAcquireRemoteLock(lockFile, createRemoteLockInfo({ port: 5000 + i })),
+    );
+    const winners = claims.filter((c) => c.acquired);
+    expect(winners).toHaveLength(1);
+    if (winners[0]?.acquired) {
+      expect(releaseRemoteLock(lockFile, winners[0].info.claimId)).toBe(true);
+    }
 
     // Reclaim dead-PID lock
     const deadInfo = createRemoteLockInfo({ pid: 99999999, port: 4444 });

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import http from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -45,6 +46,7 @@ import {
   REMOTE_API_VERSION,
   ResumeSessionRequestSchema,
   SubmitTaskRequestSchema,
+  type NotificationTransportKind,
   type RemoteGatewayStatusInfo,
 } from '../types/index.js';
 import {
@@ -53,6 +55,7 @@ import {
   remoteLockPath,
   resolveRemoteDataDir,
   tryAcquireRemoteLock,
+  updateRemoteLock,
   type RemoteLockInfo,
 } from './lock.js';
 
@@ -115,9 +118,12 @@ export class RemoteGatewayServer {
   private readonly rateLimiter: SlidingWindowRateLimiter;
   private httpServer?: http.Server;
   private runtime?: RemoteGatewayRuntime;
+  private startPromise?: Promise<RemoteGatewayRuntime>;
+  private ownedLockClaimId?: string;
   private gatewaySecret?: string;
   private tunnelClient?: RelayTunnelClient;
   private tunnelBotUsername?: string;
+  private hasConfiguredBotToken = false;
   private startedAt = 0;
 
   constructor(private readonly options: RemoteGatewayServerOptions = {}) {
@@ -141,6 +147,7 @@ export class RemoteGatewayServer {
         this.tunnelClient
           ? this.tunnelClient.callTelegramApi(method, payload)
           : Promise.resolve(undefined),
+      isRelayAvailable: () => Boolean(this.tunnelClient?.isConnected),
       enabled: config.notificationsEnabled,
       notificationIntervalMs: config.notificationIntervalMs,
       fetchImpl: options.fetchImpl,
@@ -198,10 +205,28 @@ export class RemoteGatewayServer {
     return gatewayId;
   }
 
+  private getNotificationCapabilitySync(): {
+    ready: boolean;
+    transport: NotificationTransportKind;
+  } {
+    const cfg = this.store.getConfig();
+    if (!cfg.notificationsEnabled) {
+      return { ready: false, transport: 'disabled' };
+    }
+    if (this.hasConfiguredBotToken) {
+      return { ready: true, transport: 'bot_api' };
+    }
+    if (this.tunnelClient?.isConnected) {
+      return { ready: true, transport: 'relay' };
+    }
+    return { ready: false, transport: 'none' };
+  }
+
   getStatus(): RemoteGatewayStatusInfo {
     const cfg = this.store.getConfig();
     const pairedUsers = this.store.listPairedUsers();
     const sessions = this.store.listSessions();
+    const notif = this.getNotificationCapabilitySync();
     const botUsername =
       this.tunnelClient?.getBotUsername() ??
       this.tunnelBotUsername ??
@@ -219,6 +244,8 @@ export class RemoteGatewayServer {
         ? { tunnelConnected: this.tunnelClient.isConnected }
         : {}),
       ...(botUsername ? { botUsername } : {}),
+      outboundNotificationsReady: notif.ready,
+      notificationTransport: notif.transport,
       pid: this.runtime?.lockInfo.pid,
       uptimeMs: this.runtime ? Date.now() - this.startedAt : undefined,
       acpConnected: this.acpClient.isConnected,
@@ -235,7 +262,16 @@ export class RemoteGatewayServer {
     if (this.runtime) {
       return this.runtime;
     }
+    if (this.startPromise) {
+      return this.startPromise;
+    }
+    this.startPromise = this.startInternal().finally(() => {
+      this.startPromise = undefined;
+    });
+    return this.startPromise;
+  }
 
+  private async startInternal(): Promise<RemoteGatewayRuntime> {
     if (!this.gatewaySecret) {
       const stored = await this.secretStore.getSecret(
         GATEWAY_AUTH_SECRET_ACCOUNT,
@@ -248,110 +284,151 @@ export class RemoteGatewayServer {
       this.gatewaySecret = stored;
     }
 
-    // Mark any leftover active tasks from a prior crashed gateway as interrupted.
-    const interrupted = this.taskManager.initialize();
-    if (interrupted.length > 0) {
-      this.log(
-        `marked ${interrupted.length} incomplete task(s) from prior run as interrupted`,
-      );
-    }
-
-    const server = http.createServer((req, res) => {
-      void this.handleRequest(req, res);
-    });
-    server.requestTimeout = 30_000;
-    server.headersTimeout = 10_000;
-    this.httpServer = server;
-
-    const boundAddress = await new Promise<AddressInfo>((resolve, reject) => {
-      server.once('error', reject);
-      server.listen(this.port, this.host, () => {
-        server.off('error', reject);
-        const addr = server.address();
-        if (!addr || typeof addr === 'string') {
-          reject(new Error('Remote gateway failed to bind a TCP address.'));
-          return;
-        }
-        resolve(addr);
-      });
-    });
-
-    const lockInfo = createRemoteLockInfo({
+    // Acquire the exclusive gateway lock BEFORE any shared-state recovery or
+    // config mutation so a competing process never mutates an active gateway's state.
+    const initialLockInfo = createRemoteLockInfo({
       host: this.host,
-      port: boundAddress.port,
+      port: this.port,
     });
-    const claim = tryAcquireRemoteLock(this.lockPath, lockInfo);
+    const claim = tryAcquireRemoteLock(this.lockPath, initialLockInfo);
     if (!claim.acquired) {
-      await this.closeHttpServer();
       throw new Error(
         `M31A remote gateway is already running at ${claim.holder.host}:${claim.holder.port} (pid ${claim.holder.pid})`,
       );
     }
+    this.ownedLockClaimId = claim.info.claimId;
 
-    this.startedAt = Date.now();
-    const endpoint = `http://${this.host}:${boundAddress.port}`;
-    const cloudUrl = this.options.cloudUrl ?? this.store.getConfig().cloudUrl;
-    const shouldConnectCloud = Boolean(
-      (this.options.connectToCloud || this.options.cloudUrl) && cloudUrl,
-    );
-
-    let gatewayId = this.store.getConfig().gatewayId;
-    let botUsername: string | undefined;
-
-    if (shouldConnectCloud && cloudUrl) {
-      gatewayId = this.ensureGatewayId();
-      let tunnelSecret =
-        this.options.tunnelSecret ??
-        (await this.secretStore.getSecret(RELAY_TUNNEL_SECRET_ACCOUNT));
-      if (!tunnelSecret) {
-        tunnelSecret = generateTunnelSecret();
-        await this.secretStore.setSecret(
-          RELAY_TUNNEL_SECRET_ACCOUNT,
-          tunnelSecret,
+    let finalLockInfo = claim.info;
+    try {
+      // Recover leftover active tasks from a prior crashed gateway only after lock ownership.
+      const interrupted = this.taskManager.initialize();
+      if (interrupted.length > 0) {
+        this.log(
+          `marked ${interrupted.length} incomplete task(s) from prior run as interrupted`,
         );
       }
+      this.store.clearAbandonedIdempotencyClaims(claim.info.claimId);
 
-      const client = new RelayTunnelClient({
-        cloudUrl,
-        gatewayId,
-        tunnelSecret,
-        localEndpoint: endpoint,
-        localGatewaySecret: this.gatewaySecret,
-        onLog: (msg) => this.log(msg),
-        onStateChange: (s) => {
-          this.tunnelBotUsername = s.botUsername;
-        },
+      const server = http.createServer((req, res) => {
+        void this.handleRequest(req, res);
       });
-      this.tunnelClient = client;
+      server.requestTimeout = 30_000;
+      server.headersTimeout = 10_000;
+      this.httpServer = server;
 
-      try {
+      const boundAddress = await new Promise<AddressInfo>((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(this.port, this.host, () => {
+          server.off('error', reject);
+          const addr = server.address();
+          if (!addr || typeof addr === 'string') {
+            reject(new Error('Remote gateway failed to bind a TCP address.'));
+            return;
+          }
+          resolve(addr);
+        });
+      });
+
+      if (boundAddress.port !== claim.info.port) {
+        const updated = updateRemoteLock(this.lockPath, claim.info.claimId, {
+          port: boundAddress.port,
+        });
+        if (!updated) {
+          throw new Error(
+            'Lost remote gateway lock ownership while binding HTTP listener.',
+          );
+        }
+        finalLockInfo = updated;
+      }
+
+      this.startedAt = Date.now();
+      const endpoint = `http://${this.host}:${boundAddress.port}`;
+      const cloudUrl = this.options.cloudUrl ?? this.store.getConfig().cloudUrl;
+      const shouldConnectCloud = Boolean(
+        (this.options.connectToCloud || this.options.cloudUrl) && cloudUrl,
+      );
+
+      let gatewayId = this.store.getConfig().gatewayId;
+      let botUsername: string | undefined;
+
+      if (shouldConnectCloud && cloudUrl) {
+        gatewayId = this.ensureGatewayId();
+        let tunnelSecret =
+          this.options.tunnelSecret ??
+          (await this.secretStore.getSecret(RELAY_TUNNEL_SECRET_ACCOUNT));
+        if (!tunnelSecret) {
+          tunnelSecret = generateTunnelSecret();
+          await this.secretStore.setSecret(
+            RELAY_TUNNEL_SECRET_ACCOUNT,
+            tunnelSecret,
+          );
+        }
+
+        const client = new RelayTunnelClient({
+          cloudUrl,
+          gatewayId,
+          tunnelSecret,
+          localEndpoint: endpoint,
+          localGatewaySecret: this.gatewaySecret,
+          onLog: (msg) => this.log(msg),
+          onStateChange: (s) => {
+            this.tunnelBotUsername = s.botUsername;
+          },
+        });
+        this.tunnelClient = client;
+
         const res = await client.connect();
         botUsername = res.botUsername;
         this.tunnelBotUsername = botUsername;
-      } catch (error: unknown) {
-        this.tunnelClient = undefined;
-        await client.close().catch(() => undefined);
-        await this.closeHttpServer();
-        releaseRemoteLock(this.lockPath, claim.info.claimId);
-        throw error;
       }
-    }
 
-    this.runtime = {
-      ...(gatewayId ? { gatewayId } : {}),
-      host: this.host,
-      port: boundAddress.port,
-      endpoint,
-      ...(shouldConnectCloud && cloudUrl ? { cloudUrl } : {}),
-      ...(botUsername ? { botUsername } : {}),
-      lockPath: this.lockPath,
-      lockInfo: claim.info,
-    };
-    this.log(`listening on ${this.runtime.endpoint}`);
-    return this.runtime;
+      const storedToken = await this.secretStore
+        .getSecret(TELEGRAM_BOT_TOKEN_ACCOUNT)
+        .catch(() => null);
+      this.hasConfiguredBotToken = Boolean(storedToken);
+      const capability = await this.notifier.getOutboundCapability();
+      if (!capability.ready) {
+        if (capability.transport === 'disabled') {
+          this.log(
+            'warning: outbound Telegram notifications are disabled (notificationsEnabled=false); interactive ACP approval prompts will fail closed.',
+          );
+        } else {
+          this.log(
+            'warning: no outbound Telegram transport configured (missing telegram-bot-token and no active cloud relay). Inbound commands will work, but task updates and interactive ACP approvals cannot be delivered and approvals will fail closed.',
+          );
+        }
+      }
+
+      this.runtime = {
+        ...(gatewayId ? { gatewayId } : {}),
+        host: this.host,
+        port: boundAddress.port,
+        endpoint,
+        ...(shouldConnectCloud && cloudUrl ? { cloudUrl } : {}),
+        ...(botUsername ? { botUsername } : {}),
+        lockPath: this.lockPath,
+        lockInfo: finalLockInfo,
+      };
+      this.log(`listening on ${this.runtime.endpoint}`);
+      return this.runtime;
+    } catch (error: unknown) {
+      if (this.tunnelClient) {
+        await this.tunnelClient.close().catch(() => undefined);
+        this.tunnelClient = undefined;
+      }
+      await this.closeHttpServer().catch(() => undefined);
+      if (this.ownedLockClaimId === claim.info.claimId) {
+        releaseRemoteLock(this.lockPath, claim.info.claimId);
+        this.ownedLockClaimId = undefined;
+      }
+      throw error;
+    }
   }
 
   async stop(): Promise<void> {
+    if (this.startPromise) {
+      await this.startPromise.catch(() => undefined);
+    }
     if (this.tunnelClient) {
       await this.tunnelClient.close().catch(() => undefined);
       this.tunnelClient = undefined;
@@ -359,8 +436,12 @@ export class RemoteGatewayServer {
     await this.taskManager.shutdown();
     await this.acpClient.dispose();
     await this.closeHttpServer();
+    const claimId = this.runtime?.lockInfo.claimId ?? this.ownedLockClaimId;
+    if (claimId) {
+      releaseRemoteLock(this.lockPath, claimId);
+      this.ownedLockClaimId = undefined;
+    }
     if (this.runtime) {
-      releaseRemoteLock(this.lockPath, this.runtime.lockInfo.claimId);
       this.runtime = undefined;
       this.log('stopped');
     }
@@ -423,6 +504,7 @@ export class RemoteGatewayServer {
     req: IncomingMessage,
     method: string,
     pathname: string,
+    telegramUserId?: number,
     bodyUpdateId?: number,
   ): string | undefined {
     const headerVal = req.headers['x-idempotency-key'];
@@ -433,7 +515,102 @@ export class RemoteGatewayServer {
     if (!rawKey) {
       return undefined;
     }
-    return `${method}:${pathname}:${rawKey}`;
+    return `${method}:${pathname}:u:${telegramUserId ?? 'anon'}:${rawKey}`;
+  }
+
+  private hashIdempotencyPayload(payload: unknown): string {
+    return createHash('sha256')
+      .update(JSON.stringify(payload), 'utf8')
+      .digest('hex');
+  }
+
+  private async runIdempotentOperation(
+    req: IncomingMessage,
+    res: ServerResponse,
+    params: {
+      method: string;
+      pathname: string;
+      telegramUserId?: number;
+      updateId?: number;
+      requestPayload: unknown;
+      shouldPersist?: (statusCode: number) => boolean;
+      execute: (idemKey?: string) => Promise<{
+        statusCode: number;
+        body: unknown;
+      }>;
+    },
+  ): Promise<void> {
+    const idemKey = this.resolveIdempotencyKey(
+      req,
+      params.method,
+      params.pathname,
+      params.telegramUserId,
+      params.updateId,
+    );
+    if (!idemKey) {
+      const result = await params.execute(undefined);
+      this.writeJson(res, result.statusCode, result.body);
+      return;
+    }
+
+    const requestHash = this.hashIdempotencyPayload(params.requestPayload);
+    const claim = this.store.claimIdempotencyRecord({
+      key: idemKey,
+      method: params.method,
+      path: params.pathname,
+      telegramUserId: params.telegramUserId,
+      requestHash,
+      gatewayClaimId: this.ownedLockClaimId,
+    });
+
+    if (claim.outcome === 'completed') {
+      this.writeJson(res, claim.record.statusCode, claim.record.body);
+      return;
+    }
+    if (claim.outcome === 'in_progress') {
+      res.setHeader('retry-after', '1');
+      this.writeJson(res, 409, {
+        ok: false,
+        inProgress: true,
+        status: 'in_progress',
+        error:
+          'Request with this idempotency key is already in progress. Retry shortly to retrieve the result.',
+      });
+      return;
+    }
+    if (claim.outcome === 'conflict') {
+      this.writeJson(res, 409, {
+        ok: false,
+        error: claim.reason,
+      });
+      return;
+    }
+
+    try {
+      const result = await params.execute(idemKey);
+      const shouldPersist = params.shouldPersist
+        ? params.shouldPersist(result.statusCode)
+        : result.statusCode >= 200 && result.statusCode < 300;
+      if (shouldPersist) {
+        this.store.completeIdempotencyRecord({
+          key: idemKey,
+          claimToken: claim.claimToken,
+          method: params.method,
+          path: params.pathname,
+          telegramUserId: params.telegramUserId,
+          requestHash,
+          gatewayClaimId: this.ownedLockClaimId,
+          statusCode: result.statusCode,
+          body: result.body,
+        });
+      } else {
+        this.store.releaseIdempotencyClaim(idemKey, claim.claimToken);
+      }
+      this.writeJson(res, result.statusCode, result.body);
+    } catch (error: unknown) {
+      this.store.releaseIdempotencyClaim(idemKey, claim.claimToken);
+      throw error;
+    }
   }
 
   private requirePairedUser(telegramUserId: number): void {
@@ -443,6 +620,20 @@ export class RemoteGatewayServer {
         'Telegram user is not paired. Run "m31a remote pair" locally and use /pair <code>.',
       );
     }
+  }
+
+  private requireAuthorizedWorkspace(workspaceId: string) {
+    const workspace = resolveAuthorizedWorkspace(
+      this.store.getConfig().workspaces,
+      workspaceId,
+    );
+    if (!workspace) {
+      throw new HttpRequestError(
+        403,
+        `Workspace "${workspaceId}" is not configured or authorized.`,
+      );
+    }
+    return workspace;
   }
 
   private async handleRequest(
@@ -464,6 +655,7 @@ export class RemoteGatewayServer {
     try {
       // Unauthenticated health probe (non-sensitive operational metadata only).
       if (method === 'GET' && pathname === `/${REMOTE_API_VERSION}/health`) {
+        const notif = this.getNotificationCapabilitySync();
         this.writeJson(res, 200, {
           ok: true,
           status: 'ok',
@@ -472,6 +664,8 @@ export class RemoteGatewayServer {
           acpConnected: this.acpClient.isConnected,
           activeTasks: this.taskManager.getRunningCount(),
           queuedTasks: this.taskManager.getQueuedCount(),
+          outboundNotificationsReady: notif.ready,
+          notificationTransport: notif.transport,
         });
         return;
       }
@@ -487,53 +681,44 @@ export class RemoteGatewayServer {
       // POST /v1/pair
       if (method === 'POST' && pathname === `/${REMOTE_API_VERSION}/pair`) {
         const body = await this.readJsonBody(req, PairRequestSchema);
-        const idemKey = this.resolveIdempotencyKey(
-          req,
+        await this.runIdempotentOperation(req, res, {
           method,
           pathname,
-          body.updateId,
-        );
-        if (idemKey) {
-          const cached = this.store.getIdempotencyRecord(idemKey);
-          if (cached) {
-            this.writeJson(res, cached.statusCode, cached.body);
-            return;
-          }
-        }
-
-        const authState = this.store.getAuthState();
-        const verification = verifyPairingCode(
-          body.code,
-          authState.pendingPairing,
-        );
-        if (!verification.ok) {
-          this.writeJson(res, 403, { error: verification.reason });
-          return;
-        }
-
-        const now = Date.now();
-        this.store.consumePendingPairing(now);
-        const paired = this.store.upsertPairedUser({
           telegramUserId: body.telegramUserId,
-          chatId: body.chatId,
-          pairedAt: now,
-          ...(body.label ? { label: body.label } : {}),
+          updateId: body.updateId,
+          requestPayload: {
+            telegramUserId: body.telegramUserId,
+            chatId: body.chatId,
+            code: body.code,
+          },
+          execute: async () => {
+            const authState = this.store.getAuthState();
+            const verification = verifyPairingCode(
+              body.code,
+              authState.pendingPairing,
+            );
+            if (!verification.ok) {
+              return { statusCode: 403, body: { error: verification.reason } };
+            }
+
+            const now = Date.now();
+            this.store.consumePendingPairing(now);
+            const paired = this.store.upsertPairedUser({
+              telegramUserId: body.telegramUserId,
+              chatId: body.chatId,
+              pairedAt: now,
+              ...(body.label ? { label: body.label } : {}),
+            });
+            return {
+              statusCode: 200,
+              body: {
+                ok: true,
+                pairedUser: paired,
+                workspacesCount: this.store.getConfig().workspaces.length,
+              },
+            };
+          },
         });
-        const responseBody = {
-          ok: true,
-          pairedUser: paired,
-          workspacesCount: this.store.getConfig().workspaces.length,
-        };
-        if (idemKey) {
-          this.store.saveIdempotencyRecord({
-            key: idemKey,
-            method,
-            path: pathname,
-            statusCode: 200,
-            body: responseBody,
-          });
-        }
-        this.writeJson(res, 200, responseBody);
         return;
       }
 
@@ -597,48 +782,28 @@ export class RemoteGatewayServer {
       if (method === 'POST' && pathname === `/${REMOTE_API_VERSION}/sessions`) {
         const body = await this.readJsonBody(req, CreateSessionRequestSchema);
         this.requirePairedUser(body.telegramUserId);
-        const idemKey = this.resolveIdempotencyKey(
-          req,
+        const workspace = this.requireAuthorizedWorkspace(body.workspaceId);
+
+        await this.runIdempotentOperation(req, res, {
           method,
           pathname,
-          body.updateId,
-        );
-        if (idemKey) {
-          const cached = this.store.getIdempotencyRecord(idemKey);
-          if (cached) {
-            this.writeJson(res, cached.statusCode, cached.body);
-            return;
-          }
-        }
-
-        const workspace = resolveAuthorizedWorkspace(
-          this.store.getConfig().workspaces,
-          body.workspaceId,
-        );
-        if (!workspace) {
-          throw new HttpRequestError(
-            403,
-            `Workspace "${body.workspaceId}" is not configured or authorized.`,
-          );
-        }
-
-        const session = await this.taskManager.createSession({
           telegramUserId: body.telegramUserId,
-          chatId: body.chatId,
-          workspace,
-          title: body.title,
+          updateId: body.updateId,
+          requestPayload: {
+            telegramUserId: body.telegramUserId,
+            chatId: body.chatId,
+            workspaceId: workspace.id,
+          },
+          execute: async () => {
+            const session = await this.taskManager.createSession({
+              telegramUserId: body.telegramUserId,
+              chatId: body.chatId,
+              workspace,
+              title: body.title,
+            });
+            return { statusCode: 201, body: { ok: true, session } };
+          },
         });
-        const responseBody = { ok: true, session };
-        if (idemKey) {
-          this.store.saveIdempotencyRecord({
-            key: idemKey,
-            method,
-            path: pathname,
-            statusCode: 201,
-            body: responseBody,
-          });
-        }
-        this.writeJson(res, 201, responseBody);
         return;
       }
 
@@ -704,6 +869,7 @@ export class RemoteGatewayServer {
         if (session.telegramUserId !== telegramUserId) {
           throw new HttpRequestError(403, 'Unauthorized access to session.');
         }
+        this.requireAuthorizedWorkspace(session.workspaceId);
         const tasks = this.store.listTasks({
           telegramUserId,
           sessionId,
@@ -717,61 +883,45 @@ export class RemoteGatewayServer {
       if (method === 'POST' && pathname === `/${REMOTE_API_VERSION}/tasks`) {
         const body = await this.readJsonBody(req, SubmitTaskRequestSchema);
         this.requirePairedUser(body.telegramUserId);
-        const idemKey = this.resolveIdempotencyKey(
-          req,
+        const workspace = this.requireAuthorizedWorkspace(body.workspaceId);
+
+        await this.runIdempotentOperation(req, res, {
           method,
           pathname,
-          body.updateId,
-        );
-        if (idemKey) {
-          const cached = this.store.getIdempotencyRecord(idemKey);
-          if (cached) {
-            this.writeJson(res, cached.statusCode, cached.body);
-            return;
-          }
-        }
-
-        const workspace = resolveAuthorizedWorkspace(
-          this.store.getConfig().workspaces,
-          body.workspaceId,
-        );
-        if (!workspace) {
-          throw new HttpRequestError(
-            403,
-            `Workspace "${body.workspaceId}" is not configured or authorized.`,
-          );
-        }
-
-        const submitted = await this.taskManager.submitTask({
           telegramUserId: body.telegramUserId,
-          chatId: body.chatId,
-          workspace,
-          sessionId: body.sessionId,
-          prompt: body.prompt,
-          idempotencyKey: idemKey,
-        });
-
-        const responseBody = {
-          ok: true,
-          task: {
-            taskId: submitted.task.taskId,
-            status: submitted.task.status,
-            workspaceId: submitted.task.workspaceId,
-            sessionId: submitted.task.sessionId,
-            createdAt: submitted.task.createdAt,
+          updateId: body.updateId,
+          requestPayload: {
+            telegramUserId: body.telegramUserId,
+            chatId: body.chatId,
+            workspaceId: workspace.id,
+            sessionId: body.sessionId ?? null,
+            prompt: body.prompt,
           },
-          session: submitted.session,
-        };
-        if (idemKey) {
-          this.store.saveIdempotencyRecord({
-            key: idemKey,
-            method,
-            path: pathname,
-            statusCode: 202,
-            body: responseBody,
-          });
-        }
-        this.writeJson(res, 202, responseBody);
+          execute: async (idemKey) => {
+            const submitted = await this.taskManager.submitTask({
+              telegramUserId: body.telegramUserId,
+              chatId: body.chatId,
+              workspace,
+              sessionId: body.sessionId,
+              prompt: body.prompt,
+              idempotencyKey: idemKey,
+            });
+            return {
+              statusCode: 202,
+              body: {
+                ok: true,
+                task: {
+                  taskId: submitted.task.taskId,
+                  status: submitted.task.status,
+                  workspaceId: submitted.task.workspaceId,
+                  sessionId: submitted.task.sessionId,
+                  createdAt: submitted.task.createdAt,
+                },
+                session: submitted.session,
+              },
+            };
+          },
+        });
         return;
       }
 
@@ -814,6 +964,15 @@ export class RemoteGatewayServer {
         const taskId = decodeURIComponent(cancelMatch[1]);
         const body = await this.readJsonBody(req, CancelTaskRequestSchema);
         this.requirePairedUser(body.telegramUserId);
+        if (taskId !== 'active') {
+          const existingTask = this.store.getTask(taskId);
+          if (
+            existingTask &&
+            existingTask.telegramUserId === body.telegramUserId
+          ) {
+            this.requireAuthorizedWorkspace(existingTask.workspaceId);
+          }
+        }
         const result = await this.taskManager.cancelTask({
           taskId,
           telegramUserId: body.telegramUserId,
@@ -852,6 +1011,7 @@ export class RemoteGatewayServer {
         if (task.telegramUserId !== telegramUserId) {
           throw new HttpRequestError(403, 'Unauthorized access to task.');
         }
+        this.requireAuthorizedWorkspace(task.workspaceId);
         this.writeJson(res, 200, {
           ok: true,
           taskId: task.taskId,
@@ -890,6 +1050,7 @@ export class RemoteGatewayServer {
         if (task.telegramUserId !== telegramUserId) {
           throw new HttpRequestError(403, 'Unauthorized access to task.');
         }
+        this.requireAuthorizedWorkspace(task.workspaceId);
         this.writeJson(res, 200, {
           ok: true,
           taskId: task.taskId,
@@ -930,6 +1091,7 @@ export class RemoteGatewayServer {
         if (task.telegramUserId !== telegramUserId) {
           throw new HttpRequestError(403, 'Unauthorized access to task.');
         }
+        this.requireAuthorizedWorkspace(task.workspaceId);
         this.writeJson(res, 200, { ok: true, task });
         return;
       }
@@ -945,42 +1107,37 @@ export class RemoteGatewayServer {
           ApprovalDecisionRequestSchema,
         );
         this.requirePairedUser(body.telegramUserId);
-        const idemKey = this.resolveIdempotencyKey(
-          req,
+        await this.runIdempotentOperation(req, res, {
           method,
           pathname,
-          body.updateId,
-        );
-        if (idemKey) {
-          const cached = this.store.getIdempotencyRecord(idemKey);
-          if (cached) {
-            this.writeJson(res, cached.statusCode, cached.body);
-            return;
-          }
-        }
-
-        const resolved = await this.approvalManager.resolveDecision({
-          approvalId,
           telegramUserId: body.telegramUserId,
-          chatId: body.chatId,
-          decision: body.decision,
+          updateId: body.updateId,
+          requestPayload: {
+            telegramUserId: body.telegramUserId,
+            chatId: body.chatId,
+            approvalId,
+            decision: body.decision,
+          },
+          shouldPersist: (statusCode) =>
+            statusCode === 200 || statusCode === 409,
+          execute: async () => {
+            const resolved = await this.approvalManager.resolveDecision({
+              approvalId,
+              telegramUserId: body.telegramUserId,
+              chatId: body.chatId,
+              decision: body.decision,
+            });
+            return {
+              statusCode: resolved.statusCode,
+              body: {
+                ok: resolved.ok,
+                status: resolved.status,
+                message: resolved.message,
+                ...(resolved.approval ? { approval: resolved.approval } : {}),
+              },
+            };
+          },
         });
-        const responseBody = {
-          ok: resolved.ok,
-          status: resolved.status,
-          message: resolved.message,
-          ...(resolved.approval ? { approval: resolved.approval } : {}),
-        };
-        if (idemKey && (resolved.ok || resolved.statusCode === 409)) {
-          this.store.saveIdempotencyRecord({
-            key: idemKey,
-            method,
-            path: pathname,
-            statusCode: resolved.statusCode,
-            body: responseBody,
-          });
-        }
-        this.writeJson(res, resolved.statusCode, responseBody);
         return;
       }
 

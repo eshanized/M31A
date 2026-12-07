@@ -59,6 +59,7 @@ export interface TelegramNotifierOptions {
     method: 'sendMessage' | 'editMessageText',
     payload: TelegramSendMessageParams | TelegramEditMessageParams,
   ) => Promise<TelegramApiResponse | undefined>;
+  isRelayAvailable?: () => boolean;
   enabled?: boolean;
   notificationIntervalMs?: number;
   fetchImpl?: FetchLike;
@@ -158,6 +159,23 @@ export class TelegramNotifier {
     this.fetchImpl = options.fetchImpl ?? fetch;
   }
 
+  async getOutboundCapability(): Promise<{
+    ready: boolean;
+    transport: 'bot_api' | 'relay' | 'none' | 'disabled';
+  }> {
+    if (!this.enabled) {
+      return { ready: false, transport: 'disabled' };
+    }
+    const token = await this.options.getBotToken().catch(() => null);
+    if (token) {
+      return { ready: true, transport: 'bot_api' };
+    }
+    if (this.options.isRelayAvailable?.()) {
+      return { ready: true, transport: 'relay' };
+    }
+    return { ready: false, transport: 'none' };
+  }
+
   private reportError(error: unknown, botToken?: string | null): void {
     const raw = error instanceof Error ? error.message : String(error);
     const safe = redactRemoteSecrets(raw, botToken ? [botToken] : []);
@@ -174,6 +192,9 @@ export class TelegramNotifier {
     }
     const token = await this.options.getBotToken().catch(() => null);
     if (!token && !this.options.callRelayApi) {
+      this.reportError(
+        `Telegram ${method} skipped: no bot token configured and no relay transport available.`,
+      );
       return undefined;
     }
 
@@ -201,6 +222,9 @@ export class TelegramNotifier {
       } else {
         const relayResp = await this.options.callRelayApi!(method, payload);
         if (!relayResp) {
+          this.reportError(
+            `Telegram ${method} skipped: no bot token configured and no active cloud relay tunnel.`,
+          );
           return undefined;
         }
         parsed = relayResp;

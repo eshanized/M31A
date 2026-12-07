@@ -52,27 +52,39 @@ function buildDiffPreview(
   return truncateSanitized(preview, MAX_DIFF_PREVIEW_CHARS);
 }
 
-function selectApprovalOptionIds(options: readonly acp.PermissionOption[]): {
-  allowOptionId: string;
-  rejectOptionId: string;
-} {
+export interface SelectedApprovalOptionIds {
+  allowOnceOptionId?: string;
+  allowAlwaysOptionId?: string;
+  rejectOptionId?: string;
+}
+
+/**
+ * Maps ACP permission options to explicit remote actions without ever
+ * elevating a one-time approval (`allow_once`) to a persistent `allow_always`.
+ */
+export function selectApprovalOptionIds(
+  options: readonly acp.PermissionOption[],
+): SelectedApprovalOptionIds {
   const allowOnce =
     options.find(
       (opt) =>
-        opt.kind === 'allow_once' ||
+        opt.kind === 'allow_once' &&
         opt.optionId === ToolConfirmationOutcome.ProceedOnce,
-    ) ?? options.find((opt) => opt.kind === 'allow_always');
+    ) ?? options.find((opt) => opt.kind === 'allow_once');
+
+  const allowAlways = options.find((opt) => opt.kind === 'allow_always');
 
   const rejectOnce =
     options.find(
       (opt) =>
-        opt.kind === 'reject_once' ||
+        opt.kind === 'reject_once' &&
         opt.optionId === ToolConfirmationOutcome.Cancel,
-    ) ?? options.find((opt) => opt.kind === 'reject_always');
+    ) ?? options.find((opt) => opt.kind === 'reject_once');
 
   return {
-    allowOptionId: allowOnce?.optionId ?? ToolConfirmationOutcome.ProceedOnce,
-    rejectOptionId: rejectOnce?.optionId ?? ToolConfirmationOutcome.Cancel,
+    ...(allowOnce ? { allowOnceOptionId: allowOnce.optionId } : {}),
+    ...(allowAlways ? { allowAlwaysOptionId: allowAlways.optionId } : {}),
+    ...(rejectOnce ? { rejectOptionId: rejectOnce.optionId } : {}),
   };
 }
 
@@ -175,10 +187,35 @@ export class ApprovalManager {
   ): Promise<acp.RequestPermissionResponse> {
     const approvalId = `apr_${randomBytes(6).toString('hex')}`;
     const now = Date.now();
-    const { allowOptionId, rejectOptionId } = selectApprovalOptionIds(
+    const { allowOnceOptionId, rejectOptionId } = selectApprovalOptionIds(
       ctx.request.options,
     );
     const details = describePermissionRequest(ctx.request);
+
+    // Fail closed if ACP did not supply an explicit allow_once option;
+    // never substitute allow_always or fabricate a permission option ID.
+    if (!allowOnceOptionId) {
+      const deniedSnapshot: PendingApprovalSnapshot = {
+        approvalId,
+        taskId: ctx.taskId,
+        sessionId: ctx.sessionId,
+        workspaceId: ctx.workspaceId,
+        telegramUserId: ctx.telegramUserId,
+        chatId: ctx.chatId,
+        operation: details.operation,
+        ...(details.target ? { target: details.target } : {}),
+        description: details.description,
+        ...(details.diffPreview ? { diffPreview: details.diffPreview } : {}),
+        ...(rejectOptionId ? { rejectOptionId } : {}),
+        createdAt: now,
+        expiresAt: now,
+        status: 'rejected',
+        resolvedAt: now,
+      };
+      this.recordHistory(deniedSnapshot);
+      this.options.onApprovalStateChanged?.(deniedSnapshot);
+      return { outcome: { outcome: 'cancelled' } };
+    }
 
     const snapshot: PendingApprovalSnapshot = {
       approvalId,
@@ -191,8 +228,8 @@ export class ApprovalManager {
       ...(details.target ? { target: details.target } : {}),
       description: details.description,
       ...(details.diffPreview ? { diffPreview: details.diffPreview } : {}),
-      allowOptionId,
-      rejectOptionId,
+      allowOptionId: allowOnceOptionId,
+      ...(rejectOptionId ? { rejectOptionId } : {}),
       createdAt: now,
       expiresAt: now + this.options.approvalTimeoutMs,
       status: 'pending',
@@ -216,9 +253,20 @@ export class ApprovalManager {
     this.options.onApprovalStateChanged?.({ ...snapshot });
 
     if (this.options.notifier) {
-      const msgId = await this.options.notifier.sendPermissionRequest(snapshot);
+      let msgId: number | undefined;
+      try {
+        msgId = await this.options.notifier.sendPermissionRequest(snapshot);
+      } catch {
+        msgId = undefined;
+      }
+      if (msgId === undefined) {
+        // Outbound approval prompt could not be delivered; fail closed immediately
+        // instead of hanging until approvalTimeoutMs expires.
+        await this.cancelApproval(approvalId);
+        return responsePromise;
+      }
       const current = this.pending.get(approvalId);
-      if (current && msgId !== undefined) {
+      if (current) {
         current.snapshot.notificationMessageId = msgId;
       }
     }
@@ -284,10 +332,31 @@ export class ApprovalManager {
       };
     }
 
+    const isApproved = params.decision === 'allow_once';
+    if (isApproved && !entry.snapshot.allowOptionId) {
+      clearTimeout(entry.timer);
+      this.pending.delete(params.approvalId);
+      const denied: PendingApprovalSnapshot = {
+        ...entry.snapshot,
+        status: 'rejected',
+        resolvedAt: now,
+      };
+      this.recordHistory(denied);
+      this.options.onApprovalStateChanged?.(denied);
+      entry.resolve({ outcome: { outcome: 'cancelled' } });
+      return {
+        ok: false,
+        statusCode: 409,
+        status: 'unavailable',
+        message:
+          'One-time approval option is unavailable for this request; operation rejected.',
+        approval: denied,
+      };
+    }
+
     clearTimeout(entry.timer);
     this.pending.delete(params.approvalId);
 
-    const isApproved = params.decision === 'allow_once';
     const finalized: PendingApprovalSnapshot = {
       ...entry.snapshot,
       status: isApproved ? 'approved' : 'rejected',
@@ -296,14 +365,25 @@ export class ApprovalManager {
     this.recordHistory(finalized);
     this.options.onApprovalStateChanged?.(finalized);
 
-    entry.resolve({
-      outcome: {
-        outcome: 'selected',
-        optionId: isApproved
-          ? finalized.allowOptionId
-          : finalized.rejectOptionId,
-      },
-    });
+    if (isApproved) {
+      entry.resolve({
+        outcome: {
+          outcome: 'selected',
+          optionId: finalized.allowOptionId!,
+        },
+      });
+    } else if (finalized.rejectOptionId) {
+      entry.resolve({
+        outcome: {
+          outcome: 'selected',
+          optionId: finalized.rejectOptionId,
+        },
+      });
+    } else {
+      entry.resolve({
+        outcome: { outcome: 'cancelled' },
+      });
+    }
 
     if (this.options.notifier) {
       await this.options.notifier.updatePermissionResolved(

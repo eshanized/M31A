@@ -23,6 +23,7 @@ import {
   isValidTelegramBotTokenFormat,
   KeychainRemoteSecretStore,
   readRemoteLock,
+  redactRemoteSecrets,
   REMOTE_API_VERSION,
   RemoteGatewayServer,
   remoteLockPath,
@@ -155,6 +156,75 @@ async function promptText(
   return typeof val === 'string' && val.trim() ? val.trim() : undefined;
 }
 
+async function verifyBotTokenLive(
+  token: string,
+  fetchFn: typeof fetch,
+): Promise<
+  | { ok: true; username?: string }
+  | { ok: false; fatal: boolean; reason: string }
+> {
+  try {
+    const resp = await fetchFn(
+      `https://api.telegram.org/bot${token.trim()}/getMe`,
+      {
+        method: 'GET',
+        signal: AbortSignal.timeout(3000),
+      },
+    );
+    const data: unknown = await resp.json().catch(() => undefined);
+    if (resp.ok && isRecord(data) && data['ok'] === true) {
+      const result = data['result'];
+      const rawUsername = isRecord(result) ? result['username'] : undefined;
+      const username =
+        typeof rawUsername === 'string' ? rawUsername : undefined;
+      return { ok: true, ...(username ? { username } : {}) };
+    }
+    const rawDesc = isRecord(data) ? data['description'] : undefined;
+    const desc = typeof rawDesc === 'string' ? rawDesc : `HTTP ${resp.status}`;
+    const fatal = resp.status === 401 || resp.status === 404;
+    return {
+      ok: false,
+      fatal,
+      reason: redactRemoteSecrets(desc, [token]),
+    };
+  } catch (error: unknown) {
+    return {
+      ok: false,
+      fatal: false,
+      reason: redactRemoteSecrets(
+        error instanceof Error ? error.message : String(error),
+        [token],
+      ),
+    };
+  }
+}
+
+async function verifyRelayHealthLive(
+  cloudUrl: string,
+  fetchFn: typeof fetch,
+): Promise<{ ok: true } | { ok: false; reason: string }> {
+  try {
+    const resp = await fetchFn(`${cloudUrl.replace(/\/+$/, '')}/health`, {
+      method: 'GET',
+      signal: AbortSignal.timeout(3000),
+    });
+    const data: unknown = await resp.json().catch(() => undefined);
+    if (resp.ok && (!isRecord(data) || data['ok'] !== false)) {
+      return { ok: true };
+    }
+    return { ok: false, reason: `HTTP ${resp.status}` };
+  } catch (error: unknown) {
+    return {
+      ok: false,
+      reason: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
+function shouldRunLiveNetworkProbe(options: RemoteCommandOptions): boolean {
+  return Boolean(options.fetchImpl) || process.env['VITEST'] === undefined;
+}
+
 async function ensureGatewaySecret(
   secretStore: RemoteSecretStore,
 ): Promise<{ secret: string; generated: boolean }> {
@@ -249,6 +319,9 @@ export async function runRemoteCommand(
 
       if (mode === 'serverless') {
         io.writeln('[3/4] Configuring Telegram Serverless (tgcloud) mode...');
+        io.writeln(
+          '      Note: Telegram Serverless handles inbound bot commands, while your local gateway needs the Bot API token to send task updates and interactive ACP approval requests.',
+        );
         let botToken =
           options.botToken ??
           (await secretStore.getSecret(TELEGRAM_BOT_TOKEN_ACCOUNT)) ??
@@ -258,20 +331,48 @@ export async function runRemoteCommand(
             '      Create your bot in Telegram via @BotFather (/newbot) and copy the Bot API token.',
           );
           botToken = await promptText(
-            'Enter your Telegram Bot API token (leave blank to configure later):',
+            'Enter your Telegram Bot API token (required for outbound notifications and ACP approvals):',
             { type: 'password' },
           );
         }
-        if (botToken) {
-          if (!isValidTelegramBotTokenFormat(botToken)) {
-            io.writeErr(
-              'Invalid Telegram Bot API token format. Expected <digits>:<secret>.',
-            );
-            return 1;
-          }
-          await secretStore.setSecret(TELEGRAM_BOT_TOKEN_ACCOUNT, botToken);
-          io.writeln('      Saved Telegram Bot API token to secure storage.');
+        if (!botToken) {
+          io.writeErr(
+            'Telegram Serverless mode requires a Telegram Bot API token for outbound task notifications and interactive ACP approvals. Pass --bot-token "<digits>:<secret>" or run "m31a remote config set-bot-token", or use "--mode relay" with a self-hosted relay.',
+          );
+          return 1;
         }
+        if (!isValidTelegramBotTokenFormat(botToken)) {
+          io.writeErr(
+            'Invalid Telegram Bot API token format. Expected <digits>:<secret>.',
+          );
+          return 1;
+        }
+        if (shouldRunLiveNetworkProbe(options)) {
+          const check = await verifyBotTokenLive(
+            botToken,
+            options.fetchImpl ?? fetch,
+          );
+          if (!check.ok) {
+            if (check.fatal) {
+              io.writeErr(
+                `Telegram Bot API token was rejected by Telegram (${check.reason}). Please verify your @BotFather token.`,
+              );
+              return 1;
+            }
+            io.writeln(
+              `      [warn] Could not reach api.telegram.org to verify bot token (${check.reason}).`,
+            );
+          } else {
+            io.writeln(
+              `      Verified Telegram Bot API token${check.username ? ` (@${check.username})` : ''}.`,
+            );
+          }
+        }
+        await secretStore.setSecret(
+          TELEGRAM_BOT_TOKEN_ACCOUNT,
+          botToken.trim(),
+        );
+        io.writeln('      Saved Telegram Bot API token to secure storage.');
 
         const tunnelBin = detectTunnelTool();
         let publicUrl = options.publicUrl ?? cfg.publicUrl;
@@ -357,6 +458,9 @@ export async function runRemoteCommand(
 
       // Mode === 'relay'
       io.writeln('[3/4] Configuring Self-Hosted Cloud Relay mode...');
+      io.writeln(
+        '      In Relay mode, integrations/remote-cloud holds TELEGRAM_BOT_TOKEN and relays outbound notifications and ACP approvals over /ws/tunnel.',
+      );
       let cloudUrl = options.cloudUrl ?? cfg.cloudUrl;
       if (!cloudUrl && process.stdin.isTTY && !options.yes) {
         io.writeln(
@@ -366,17 +470,31 @@ export async function runRemoteCommand(
           'Enter your self-hosted relay URL (e.g. https://relay.yourdomain.com):',
         );
       }
-      if (cloudUrl) {
-        if (
-          !cloudUrl.startsWith('https://') &&
-          !cloudUrl.startsWith('http://')
-        ) {
-          io.writeErr('Cloud relay URL must use https:// or http://.');
-          return 1;
-        }
-        store.updateConfig((cur) => ({ ...cur, cloudUrl }));
-        io.writeln(`      Saved cloudUrl: ${cloudUrl}`);
+      if (!cloudUrl) {
+        io.writeErr(
+          'Self-Hosted Cloud Relay mode requires a relay URL (--cloud-url https://your-relay.example.com) so outbound notifications and ACP approvals can be delivered.',
+        );
+        return 1;
       }
+      if (!cloudUrl.startsWith('https://') && !cloudUrl.startsWith('http://')) {
+        io.writeErr('Cloud relay URL must use https:// or http://.');
+        return 1;
+      }
+      if (shouldRunLiveNetworkProbe(options)) {
+        const relayCheck = await verifyRelayHealthLive(
+          cloudUrl,
+          options.fetchImpl ?? fetch,
+        );
+        if (!relayCheck.ok) {
+          io.writeln(
+            `      [warn] Cloud relay health check at ${cloudUrl} did not succeed yet (${relayCheck.reason}). Ensure it is running before running "m31a remote connect".`,
+          );
+        } else {
+          io.writeln(`      Verified cloud relay health at ${cloudUrl}.`);
+        }
+      }
+      store.updateConfig((cur) => ({ ...cur, cloudUrl }));
+      io.writeln(`      Saved cloudUrl: ${cloudUrl}`);
 
       const relayChallenge = createPairingChallenge(DEFAULT_PAIRING_TTL_MS);
       store.setPendingPairing(relayChallenge.record);
@@ -647,6 +765,11 @@ export async function runRemoteCommand(
         io.writeln(
           `acp connected: ${String(health['acpConnected'] ?? false)}, active tasks: ${String(health['activeTasks'] ?? 0)}, queued: ${String(health['queuedTasks'] ?? 0)}`,
         );
+        if ('outboundNotificationsReady' in health) {
+          io.writeln(
+            `outbound notifications: ${health['outboundNotificationsReady'] ? 'ready' : 'DEGRADED'} (transport: ${String(health['notificationTransport'] ?? 'none')})`,
+          );
+        }
       }
       return 0;
     }
@@ -932,16 +1055,83 @@ export async function runRemoteCommand(
         );
       }
 
-      if (botToken && isValidTelegramBotTokenFormat(botToken)) {
-        io.writeln('[ok] Telegram Bot API token is configured.');
-      } else if (cfg.cloudUrl) {
-        io.writeln(
-          `[ok] Using M31A Cloud Relay (${cfg.cloudUrl}); local Bot API token optional.`,
-        );
-      } else {
+      const fetchFn = options.fetchImpl ?? fetch;
+      const runLiveProbe = shouldRunLiveNetworkProbe(options);
+
+      if (!cfg.notificationsEnabled) {
         issues += 1;
         io.writeln(
-          '[warn] Telegram Bot API token missing or invalid. Run: m31a remote config set-bot-token (or use m31a remote connect)',
+          '[fail] Outbound Telegram notifications are disabled (notificationsEnabled=false). Inbound commands work, but task updates and ACP approval prompts cannot be delivered (degraded mode).',
+        );
+      }
+
+      const hasValidBotToken = Boolean(
+        botToken && isValidTelegramBotTokenFormat(botToken),
+      );
+      if (botToken && !hasValidBotToken) {
+        issues += 1;
+        io.writeln(
+          '[fail] Stored Telegram Bot API token has invalid format. Run: m31a remote config set-bot-token',
+        );
+      } else if (botToken && hasValidBotToken) {
+        if (runLiveProbe) {
+          const check = await verifyBotTokenLive(botToken, fetchFn);
+          if (check.ok) {
+            io.writeln(
+              `[ok] Telegram Bot API token is configured and verified${check.username ? ` (@${check.username})` : ''}.`,
+            );
+          } else if (check.fatal) {
+            issues += 1;
+            io.writeln(
+              `[fail] Telegram Bot API token was rejected by Telegram (${check.reason}). Run: m31a remote config set-bot-token`,
+            );
+          } else {
+            issues += 1;
+            io.writeln(
+              `[warn] Telegram Bot API token configured, but verification failed (${check.reason}).`,
+            );
+          }
+        } else {
+          io.writeln('[ok] Telegram Bot API token is configured.');
+        }
+      }
+
+      if (cfg.cloudUrl) {
+        if (runLiveProbe) {
+          const relayCheck = await verifyRelayHealthLive(cfg.cloudUrl, fetchFn);
+          if (relayCheck.ok) {
+            io.writeln(
+              `[ok] Using M31A Cloud Relay (${cfg.cloudUrl}; verified reachable).`,
+            );
+          } else {
+            issues += 1;
+            io.writeln(
+              `[warn] Using M31A Cloud Relay (${cfg.cloudUrl}), but health check failed (${relayCheck.reason}).`,
+            );
+          }
+        } else if (!hasValidBotToken) {
+          io.writeln(
+            `[ok] Using M31A Cloud Relay (${cfg.cloudUrl}); local Bot API token optional.`,
+          );
+        }
+      } else if (!hasValidBotToken) {
+        issues += 1;
+        io.writeln(
+          '[warn] Telegram Bot API token missing or invalid, and no Cloud Relay URL is configured.',
+        );
+        io.writeln(
+          '[warn] Degraded mode: inbound commands may work, but outbound notifications and interactive ACP approvals CANNOT be delivered (approvals will fail closed).',
+        );
+        io.writeln(
+          '       Fix: run "m31a remote config set-bot-token" (Serverless) or "m31a remote setup --mode relay --cloud-url <url>" (Relay).',
+        );
+      }
+
+      if (cfg.publicUrl && !hasValidBotToken) {
+        io.writeln(
+          cfg.cloudUrl
+            ? '[warn] Public HTTPS URL is set without a local Bot API token. Starting without "--cloud" (Serverless mode) will run in degraded notification mode.'
+            : '[warn] Public HTTPS URL is set without a local Bot API token; Serverless outbound notifications and ACP approvals will fail closed.',
         );
       }
 
@@ -997,11 +1187,34 @@ export async function runRemoteCommand(
       );
 
       const running = discoverRemoteGateway({ dataDir });
-      io.writeln(
-        running
-          ? `[ok] Gateway daemon running at ${running.httpEndpoint} (pid ${running.info.pid})`
-          : '[info] Gateway daemon is currently stopped.',
-      );
+      if (running) {
+        io.writeln(
+          `[ok] Gateway daemon running at ${running.httpEndpoint} (pid ${running.info.pid})`,
+        );
+        if (options.fetchImpl || process.env['VITEST'] === undefined) {
+          try {
+            const hResp = await fetchFn(
+              `${running.httpEndpoint}/${REMOTE_API_VERSION}/health`,
+              { signal: AbortSignal.timeout(2000) },
+            );
+            const hData: unknown = await hResp.json().catch(() => undefined);
+            if (
+              hResp.ok &&
+              isRecord(hData) &&
+              hData['outboundNotificationsReady'] === false
+            ) {
+              issues += 1;
+              io.writeln(
+                `[fail] Running gateway reports degraded outbound notifications (transport=${String(hData['notificationTransport'] ?? 'none')}); ACP approval prompts cannot be delivered.`,
+              );
+            }
+          } catch {
+            // Gateway may have just stopped
+          }
+        }
+      } else {
+        io.writeln('[info] Gateway daemon is currently stopped.');
+      }
 
       return issues > 0 ? 1 : 0;
     }

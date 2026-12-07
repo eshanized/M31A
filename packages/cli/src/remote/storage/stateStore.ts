@@ -34,6 +34,13 @@ import { resolveRemoteDataDir } from '../gateway/lock.js';
 const MAX_TASK_RECORDS = 500;
 const MAX_IDEMPOTENCY_RECORDS = 1000;
 const DEFAULT_IDEMPOTENCY_TTL_MS = 24 * 60 * 60 * 1000;
+const DEFAULT_IDEMPOTENCY_CLAIM_TIMEOUT_MS = 120 * 1000;
+
+export type ClaimIdempotencyResult =
+  | { outcome: 'claimed'; claimToken: string }
+  | { outcome: 'completed'; record: IdempotencyRecord }
+  | { outcome: 'in_progress'; record: IdempotencyRecord }
+  | { outcome: 'conflict'; reason: string };
 
 const SessionsFileSchema = z.object({
   version: z.literal(1),
@@ -108,6 +115,7 @@ export class RemoteStateStore {
   readonly sessionsPath: string;
   readonly tasksPath: string;
   readonly idempotencyPath: string;
+  private readonly activeIdempotencyClaims = new Set<string>();
 
   constructor(dataDir?: string) {
     this.dataDir = resolve(resolveRemoteDataDir(dataDir));
@@ -368,6 +376,15 @@ export class RemoteStateStore {
     return this.listTasks().find((t) => t.taskId === taskId);
   }
 
+  findTaskByIdempotencyKey(
+    idempotencyKey: string,
+    telegramUserId?: number,
+  ): RemoteTaskRecord | undefined {
+    return this.listTasks(
+      telegramUserId !== undefined ? { telegramUserId } : undefined,
+    ).find((t) => t.idempotencyKey === idempotencyKey);
+  }
+
   upsertTask(task: RemoteTaskRecord): RemoteTaskRecord {
     const validated = RemoteTaskRecordSchema.parse(task);
     const data = readJsonValidated<z.infer<typeof TasksFileSchema>>(
@@ -475,31 +492,158 @@ export class RemoteStateStore {
       IdempotencyFileSchema,
       () => ({ version: 1, records: [] }),
     );
-    return data.records.find((r) => r.key === key && r.expiresAt > now);
+    return data.records.find(
+      (r) => r.key === key && r.expiresAt > now && r.status !== 'in_progress',
+    );
   }
 
-  saveIdempotencyRecord(
-    record: Omit<IdempotencyRecord, 'createdAt' | 'expiresAt'> & {
-      ttlMs?: number;
-      now?: number;
-    },
-  ): IdempotencyRecord {
-    const now = record.now ?? Date.now();
-    const ttlMs = record.ttlMs ?? DEFAULT_IDEMPOTENCY_TTL_MS;
-    const entry: IdempotencyRecord = {
-      key: record.key,
-      method: record.method,
-      path: record.path,
-      statusCode: record.statusCode,
-      body: record.body,
-      createdAt: now,
-      expiresAt: now + ttlMs,
-    };
+  claimIdempotencyRecord(params: {
+    key: string;
+    method: string;
+    path: string;
+    telegramUserId?: number;
+    requestHash?: string;
+    gatewayClaimId?: string;
+    claimTimeoutMs?: number;
+    ttlMs?: number;
+    now?: number;
+  }): ClaimIdempotencyResult {
+    const now = params.now ?? Date.now();
+    const ttlMs = params.ttlMs ?? DEFAULT_IDEMPOTENCY_TTL_MS;
+    const claimTimeoutMs =
+      params.claimTimeoutMs ?? DEFAULT_IDEMPOTENCY_CLAIM_TIMEOUT_MS;
+
     const data = readJsonValidated<z.infer<typeof IdempotencyFileSchema>>(
       this.idempotencyPath,
       IdempotencyFileSchema,
       () => ({ version: 1, records: [] }),
     );
+    const active = data.records.filter((r) => r.expiresAt > now);
+    const existing = active.find((r) => r.key === params.key);
+
+    if (existing) {
+      if (
+        existing.telegramUserId !== undefined &&
+        params.telegramUserId !== undefined &&
+        existing.telegramUserId !== params.telegramUserId
+      ) {
+        return {
+          outcome: 'conflict',
+          reason: 'Idempotency key belongs to another user.',
+        };
+      }
+      if (
+        existing.requestHash &&
+        params.requestHash &&
+        existing.requestHash !== params.requestHash
+      ) {
+        return {
+          outcome: 'conflict',
+          reason:
+            'Idempotency key was already used with different request parameters.',
+        };
+      }
+      if (existing.status !== 'in_progress') {
+        return { outcome: 'completed', record: existing };
+      }
+
+      const isActiveInThisProcess = Boolean(
+        existing.claimToken &&
+          this.activeIdempotencyClaims.has(existing.claimToken),
+      );
+      const lastUpdate = existing.updatedAt ?? existing.createdAt;
+      const sameGatewayProcess =
+        Boolean(params.gatewayClaimId) &&
+        existing.gatewayClaimId === params.gatewayClaimId;
+      const isAbandoned =
+        !isActiveInThisProcess &&
+        ((Boolean(existing.gatewayClaimId) &&
+          Boolean(params.gatewayClaimId) &&
+          !sameGatewayProcess) ||
+          now - lastUpdate > claimTimeoutMs);
+
+      if (!isAbandoned) {
+        return { outcome: 'in_progress', record: existing };
+      }
+    }
+
+    const claimToken = randomUUID();
+    this.activeIdempotencyClaims.add(claimToken);
+
+    const entry: IdempotencyRecord = {
+      key: params.key,
+      method: params.method,
+      path: params.path,
+      status: 'in_progress',
+      ...(params.telegramUserId !== undefined
+        ? { telegramUserId: params.telegramUserId }
+        : {}),
+      ...(params.requestHash ? { requestHash: params.requestHash } : {}),
+      claimToken,
+      ...(params.gatewayClaimId
+        ? { gatewayClaimId: params.gatewayClaimId }
+        : {}),
+      statusCode: 409,
+      body: { ok: false, status: 'in_progress' },
+      createdAt: now,
+      updatedAt: now,
+      expiresAt: now + ttlMs,
+    };
+
+    const next = active
+      .filter((r) => r.key !== params.key)
+      .slice(-(MAX_IDEMPOTENCY_RECORDS - 1));
+    next.push(entry);
+    writeJsonAtomic(this.idempotencyPath, {
+      version: 1,
+      records: next,
+    });
+    return { outcome: 'claimed', claimToken };
+  }
+
+  completeIdempotencyRecord(
+    record: Omit<IdempotencyRecord, 'createdAt' | 'expiresAt' | 'status'> & {
+      status?: 'completed';
+      ttlMs?: number;
+      now?: number;
+    },
+  ): IdempotencyRecord {
+    if (record.claimToken) {
+      this.activeIdempotencyClaims.delete(record.claimToken);
+    }
+    const now = record.now ?? Date.now();
+    const ttlMs = record.ttlMs ?? DEFAULT_IDEMPOTENCY_TTL_MS;
+    const data = readJsonValidated<z.infer<typeof IdempotencyFileSchema>>(
+      this.idempotencyPath,
+      IdempotencyFileSchema,
+      () => ({ version: 1, records: [] }),
+    );
+    const existing = data.records.find((r) => r.key === record.key);
+    const entry: IdempotencyRecord = {
+      key: record.key,
+      method: record.method,
+      path: record.path,
+      status: 'completed',
+      ...(record.telegramUserId !== undefined
+        ? { telegramUserId: record.telegramUserId }
+        : existing?.telegramUserId !== undefined
+          ? { telegramUserId: existing.telegramUserId }
+          : {}),
+      ...(record.requestHash
+        ? { requestHash: record.requestHash }
+        : existing?.requestHash
+          ? { requestHash: existing.requestHash }
+          : {}),
+      ...(record.claimToken ? { claimToken: record.claimToken } : {}),
+      ...(record.gatewayClaimId
+        ? { gatewayClaimId: record.gatewayClaimId }
+        : {}),
+      statusCode: record.statusCode,
+      body: record.body,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+      expiresAt: now + ttlMs,
+    };
     const active = data.records
       .filter((r) => r.expiresAt > now && r.key !== entry.key)
       .slice(-(MAX_IDEMPOTENCY_RECORDS - 1));
@@ -509,5 +653,79 @@ export class RemoteStateStore {
       records: active,
     });
     return entry;
+  }
+
+  releaseIdempotencyClaim(
+    key: string,
+    claimToken: string,
+    now = Date.now(),
+  ): boolean {
+    this.activeIdempotencyClaims.delete(claimToken);
+    const data = readJsonValidated<z.infer<typeof IdempotencyFileSchema>>(
+      this.idempotencyPath,
+      IdempotencyFileSchema,
+      () => ({ version: 1, records: [] }),
+    );
+    const target = data.records.find(
+      (r) =>
+        r.key === key &&
+        r.status === 'in_progress' &&
+        r.claimToken === claimToken,
+    );
+    if (!target) {
+      return false;
+    }
+    const remaining = data.records.filter(
+      (r) => r.expiresAt > now && r.key !== key,
+    );
+    writeJsonAtomic(this.idempotencyPath, {
+      version: 1,
+      records: remaining,
+    });
+    return true;
+  }
+
+  clearAbandonedIdempotencyClaims(
+    currentGatewayClaimId?: string,
+    now = Date.now(),
+  ): number {
+    const data = readJsonValidated<z.infer<typeof IdempotencyFileSchema>>(
+      this.idempotencyPath,
+      IdempotencyFileSchema,
+      () => ({ version: 1, records: [] }),
+    );
+    const kept = data.records.filter((r) => {
+      if (r.expiresAt <= now) {
+        return false;
+      }
+      if (r.status !== 'in_progress') {
+        return true;
+      }
+      if (r.claimToken && this.activeIdempotencyClaims.has(r.claimToken)) {
+        return true;
+      }
+      if (currentGatewayClaimId && r.gatewayClaimId === currentGatewayClaimId) {
+        return true;
+      }
+      return false;
+    });
+    const removed = data.records.length - kept.length;
+    if (removed > 0) {
+      writeJsonAtomic(this.idempotencyPath, {
+        version: 1,
+        records: kept,
+      });
+    }
+    return removed;
+  }
+
+  saveIdempotencyRecord(
+    record: Omit<IdempotencyRecord, 'createdAt' | 'expiresAt' | 'status'> & {
+      status?: 'completed';
+      ttlMs?: number;
+      now?: number;
+    },
+  ): IdempotencyRecord {
+    return this.completeIdempotencyRecord(record);
   }
 }

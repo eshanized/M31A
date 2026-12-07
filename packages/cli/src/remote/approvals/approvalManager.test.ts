@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ApprovalManager } from './approvalManager.js';
+import { ApprovalManager, selectApprovalOptionIds } from './approvalManager.js';
 import { TelegramNotifier } from '../notifications/telegramNotifier.js';
 import type { RemoteTaskRecord } from '../types/index.js';
 
@@ -25,7 +25,7 @@ describe('ApprovalManager & TelegramNotifier', () => {
     vi.restoreAllMocks();
   });
 
-  it('covers approval expiry, cancellation by session/task/all, allow_always/reject_always fallbacks, and error paths', async () => {
+  it('covers approval expiry, cancellation by session/task/all, explicit option selection, and error paths', async () => {
     const mockNotifier = {
       sendPermissionRequest: vi.fn().mockResolvedValue(42),
       updatePermissionResolved: vi.fn().mockResolvedValue(undefined),
@@ -45,8 +45,9 @@ describe('ApprovalManager & TelegramNotifier', () => {
       request: {
         sessionId: 'sess_1',
         options: [
+          { optionId: 'proceed_once', name: 'Allow once', kind: 'allow_once' },
           { optionId: 'proceed_always', name: 'Always', kind: 'allow_always' },
-          { optionId: 'reject_always', name: 'Never', kind: 'reject_always' },
+          { optionId: 'cancel', name: 'Reject', kind: 'reject_once' },
         ],
         toolCall: {
           toolCallId: 'tc_1',
@@ -124,7 +125,10 @@ describe('ApprovalManager & TelegramNotifier', () => {
       chatId: 10,
       request: {
         sessionId: 'sess_2',
-        options: [],
+        options: [
+          { optionId: 'proceed_once', name: 'Allow once', kind: 'allow_once' },
+          { optionId: 'cancel', name: 'Reject', kind: 'reject_once' },
+        ],
         toolCall: {
           toolCallId: 'tc_2',
           title: '',
@@ -152,7 +156,9 @@ describe('ApprovalManager & TelegramNotifier', () => {
       chatId: 10,
       request: {
         sessionId: 'sess_3',
-        options: [],
+        options: [
+          { optionId: 'proceed_once', name: 'Allow once', kind: 'allow_once' },
+        ],
         toolCall: { toolCallId: 'tc_3', title: 'T3', status: 'pending' },
       },
     });
@@ -167,7 +173,9 @@ describe('ApprovalManager & TelegramNotifier', () => {
       chatId: 10,
       request: {
         sessionId: 'sess_4',
-        options: [],
+        options: [
+          { optionId: 'proceed_once', name: 'Allow once', kind: 'allow_once' },
+        ],
         toolCall: { toolCallId: 'tc_4', title: 'T4', status: 'pending' },
       },
     });
@@ -183,7 +191,9 @@ describe('ApprovalManager & TelegramNotifier', () => {
       chatId: 10,
       request: {
         sessionId: 'sess_5',
-        options: [],
+        options: [
+          { optionId: 'proceed_once', name: 'Allow once', kind: 'allow_once' },
+        ],
         toolCall: { toolCallId: 'tc_5', title: 'T5', status: 'pending' },
       },
     });
@@ -518,5 +528,136 @@ describe('ApprovalManager & TelegramNotifier', () => {
     const relayPromise = relayNotifier.sendMessage(55, 'ok via relay');
     await vi.advanceTimersByTimeAsync(1500);
     expect(await relayPromise).toBe(77);
+  });
+
+  it('fails closed when allow_once is unavailable or notification delivery fails, never substituting allow_always', async () => {
+    // 1. selectApprovalOptionIds option mapping cases
+    expect(
+      selectApprovalOptionIds([
+        { optionId: 'custom_once', name: 'Once', kind: 'allow_once' },
+      ]),
+    ).toEqual({ allowOnceOptionId: 'custom_once' });
+
+    expect(
+      selectApprovalOptionIds([
+        { optionId: 'proceed_always', name: 'Always', kind: 'allow_always' },
+        { optionId: 'proceed_once', name: 'Once', kind: 'allow_once' },
+        { optionId: 'cancel', name: 'Cancel', kind: 'reject_once' },
+      ]),
+    ).toEqual({
+      allowOnceOptionId: 'proceed_once',
+      allowAlwaysOptionId: 'proceed_always',
+      rejectOptionId: 'cancel',
+    });
+
+    // Never substitutes allow_always for allow_once
+    expect(
+      selectApprovalOptionIds([
+        { optionId: 'proceed_always', name: 'Always', kind: 'allow_always' },
+        { optionId: 'reject_always', name: 'Never', kind: 'reject_always' },
+      ]),
+    ).toEqual({
+      allowAlwaysOptionId: 'proceed_always',
+    });
+
+    // Empty / unrecognized options produce no allowOnceOptionId
+    expect(selectApprovalOptionIds([])).toEqual({});
+
+    // 2. ApprovalManager fails closed immediately when ACP supplies only allow_always
+    const sendPermSpy = vi.fn().mockResolvedValue(99);
+    const updatePermSpy = vi.fn().mockResolvedValue(undefined);
+    const mgr = new ApprovalManager({
+      approvalTimeoutMs: 5000,
+      notifier: {
+        sendPermissionRequest: sendPermSpy,
+        updatePermissionResolved: updatePermSpy,
+      } as unknown as TelegramNotifier,
+    });
+
+    const onlyAlwaysOutcome = await mgr.requestPermission({
+      taskId: 't_only_always',
+      sessionId: 's_1',
+      workspaceId: 'm31a',
+      telegramUserId: 10,
+      chatId: 10,
+      request: {
+        sessionId: 's_1',
+        options: [
+          { optionId: 'proceed_always', name: 'Always', kind: 'allow_always' },
+        ],
+        toolCall: { toolCallId: 'tc_aa', title: 'Edit', status: 'pending' },
+      },
+    });
+    expect(onlyAlwaysOutcome).toEqual({ outcome: { outcome: 'cancelled' } });
+    expect(mgr.listPending()).toHaveLength(0);
+    expect(sendPermSpy).not.toHaveBeenCalled();
+
+    // 3. Fails closed when ACP supplies no recognized permission options
+    const noOptionsOutcome = await mgr.requestPermission({
+      taskId: 't_no_opts',
+      sessionId: 's_1',
+      workspaceId: 'm31a',
+      telegramUserId: 10,
+      chatId: 10,
+      request: {
+        sessionId: 's_1',
+        options: [],
+        toolCall: { toolCallId: 'tc_none', title: 'Edit', status: 'pending' },
+      },
+    });
+    expect(noOptionsOutcome).toEqual({ outcome: { outcome: 'cancelled' } });
+    expect(sendPermSpy).not.toHaveBeenCalled();
+
+    // 4. Rejecting a request with only allow_once (no reject_once) resolves cancelled
+    const allowOnlyPromise = mgr.requestPermission({
+      taskId: 't_allow_only',
+      sessionId: 's_1',
+      workspaceId: 'm31a',
+      telegramUserId: 10,
+      chatId: 10,
+      request: {
+        sessionId: 's_1',
+        options: [
+          { optionId: 'proceed_once', name: 'Allow once', kind: 'allow_once' },
+        ],
+        toolCall: { toolCallId: 'tc_ao', title: 'Edit', status: 'pending' },
+      },
+    });
+    const [aoPending] = mgr.listPending({ taskId: 't_allow_only' });
+    const rejectRes = await mgr.resolveDecision({
+      approvalId: aoPending.approvalId,
+      telegramUserId: 10,
+      chatId: 10,
+      decision: 'reject',
+    });
+    expect(rejectRes.ok).toBe(true);
+    expect(await allowOnlyPromise).toEqual({
+      outcome: { outcome: 'cancelled' },
+    });
+
+    // 5. Fails closed immediately when notification delivery fails (returns undefined or throws)
+    const failingMgr = new ApprovalManager({
+      approvalTimeoutMs: 60_000,
+      notifier: {
+        sendPermissionRequest: vi.fn().mockResolvedValue(undefined),
+        updatePermissionResolved: vi.fn().mockResolvedValue(undefined),
+      } as unknown as TelegramNotifier,
+    });
+    const undeliveredOutcome = await failingMgr.requestPermission({
+      taskId: 't_undelivered',
+      sessionId: 's_1',
+      workspaceId: 'm31a',
+      telegramUserId: 10,
+      chatId: 10,
+      request: {
+        sessionId: 's_1',
+        options: [
+          { optionId: 'proceed_once', name: 'Allow once', kind: 'allow_once' },
+        ],
+        toolCall: { toolCallId: 'tc_uf', title: 'Edit', status: 'pending' },
+      },
+    });
+    expect(undeliveredOutcome).toEqual({ outcome: { outcome: 'cancelled' } });
+    expect(failingMgr.listPending()).toHaveLength(0);
   });
 });

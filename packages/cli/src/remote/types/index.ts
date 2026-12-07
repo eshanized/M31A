@@ -186,8 +186,8 @@ export const PendingApprovalSnapshotSchema = z.object({
   target: z.string().optional(),
   description: z.string(),
   diffPreview: z.string().optional(),
-  allowOptionId: z.string().min(1),
-  rejectOptionId: z.string().min(1),
+  allowOptionId: z.string().min(1).optional(),
+  rejectOptionId: z.string().min(1).optional(),
   createdAt: z.number().int().nonnegative(),
   expiresAt: z.number().int().nonnegative(),
   status: z.enum(['pending', 'approved', 'rejected', 'expired', 'cancelled']),
@@ -203,9 +203,15 @@ export const IdempotencyRecordSchema = z.object({
   key: z.string().min(1),
   method: z.string().min(1),
   path: z.string().min(1),
+  status: z.enum(['in_progress', 'completed']).default('completed'),
+  telegramUserId: z.number().int().positive().optional(),
+  requestHash: z.string().min(1).optional(),
+  claimToken: z.string().min(1).optional(),
+  gatewayClaimId: z.string().min(1).optional(),
   statusCode: z.number().int(),
   body: z.unknown(),
   createdAt: z.number().int().nonnegative(),
+  updatedAt: z.number().int().nonnegative().optional(),
   expiresAt: z.number().int().nonnegative(),
 });
 
@@ -283,6 +289,12 @@ export interface PublicWorkspaceInfo {
   displayPath: string;
 }
 
+export type NotificationTransportKind =
+  | 'bot_api'
+  | 'relay'
+  | 'none'
+  | 'disabled';
+
 export interface RemoteGatewayStatusInfo {
   running: boolean;
   gatewayId?: string;
@@ -292,6 +304,8 @@ export interface RemoteGatewayStatusInfo {
   cloudUrl?: string;
   tunnelConnected?: boolean;
   botUsername?: string;
+  outboundNotificationsReady?: boolean;
+  notificationTransport?: NotificationTransportKind;
   pid?: number;
   uptimeMs?: number;
   acpConnected?: boolean;

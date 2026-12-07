@@ -130,7 +130,7 @@ describe('RemoteStateStore', () => {
     expect(store.getSession('s1')?.currentTaskId).toBeUndefined();
     expect(store.markInFlightTasksInterrupted(1000)).toEqual([]);
 
-    // Idempotency store expiration
+    // Idempotency store expiration, atomic claim, conflict, failure release, and crash cleanup
     store.saveIdempotencyRecord({
       key: 'k-expired',
       method: 'POST',
@@ -151,5 +151,110 @@ describe('RemoteStateStore', () => {
       ttlMs: 500,
     });
     expect(store.getIdempotencyRecord('k-valid', 200)?.statusCode).toBe(202);
+
+    const claim1 = store.claimIdempotencyRecord({
+      key: 'k-atomic',
+      method: 'POST',
+      path: '/v1/tasks',
+      telegramUserId: 10,
+      requestHash: 'hash-a',
+      gatewayClaimId: 'gw-1',
+      now: 1000,
+    });
+    expect(claim1.outcome).toBe('claimed');
+    if (claim1.outcome !== 'claimed') {
+      throw new Error('expected claimed');
+    }
+
+    // Concurrent claim while active in-process returns in_progress
+    expect(
+      store.claimIdempotencyRecord({
+        key: 'k-atomic',
+        method: 'POST',
+        path: '/v1/tasks',
+        telegramUserId: 10,
+        requestHash: 'hash-a',
+        gatewayClaimId: 'gw-1',
+        now: 1001,
+      }).outcome,
+    ).toBe('in_progress');
+
+    // Different user or different payload returns conflict
+    expect(
+      store.claimIdempotencyRecord({
+        key: 'k-atomic',
+        method: 'POST',
+        path: '/v1/tasks',
+        telegramUserId: 20,
+        requestHash: 'hash-a',
+        gatewayClaimId: 'gw-1',
+        now: 1001,
+      }).outcome,
+    ).toBe('conflict');
+    expect(
+      store.claimIdempotencyRecord({
+        key: 'k-atomic',
+        method: 'POST',
+        path: '/v1/tasks',
+        telegramUserId: 10,
+        requestHash: 'hash-b',
+        gatewayClaimId: 'gw-1',
+        now: 1001,
+      }).outcome,
+    ).toBe('conflict');
+
+    // Release on failure lets retry claim cleanly
+    expect(
+      store.releaseIdempotencyClaim('k-atomic', claim1.claimToken, 1002),
+    ).toBe(true);
+    const claim2 = store.claimIdempotencyRecord({
+      key: 'k-atomic',
+      method: 'POST',
+      path: '/v1/tasks',
+      telegramUserId: 10,
+      requestHash: 'hash-a',
+      gatewayClaimId: 'gw-1',
+      now: 1003,
+    });
+    expect(claim2.outcome).toBe('claimed');
+    if (claim2.outcome !== 'claimed') {
+      throw new Error('expected claimed');
+    }
+
+    store.completeIdempotencyRecord({
+      key: 'k-atomic',
+      claimToken: claim2.claimToken,
+      method: 'POST',
+      path: '/v1/tasks',
+      telegramUserId: 10,
+      requestHash: 'hash-a',
+      gatewayClaimId: 'gw-1',
+      statusCode: 202,
+      body: { ok: true, taskId: 't_1' },
+      now: 1004,
+    });
+    const completed = store.claimIdempotencyRecord({
+      key: 'k-atomic',
+      method: 'POST',
+      path: '/v1/tasks',
+      telegramUserId: 10,
+      requestHash: 'hash-a',
+      gatewayClaimId: 'gw-1',
+      now: 1005,
+    });
+    expect(completed.outcome).toBe('completed');
+
+    // Abandoned in_progress record from a crashed prior gateway is cleared on restart
+    const store2 = new RemoteStateStore(dataDir);
+    store2.claimIdempotencyRecord({
+      key: 'k-abandoned',
+      method: 'POST',
+      path: '/v1/tasks',
+      telegramUserId: 10,
+      requestHash: 'hash-z',
+      gatewayClaimId: 'dead-gw',
+      now: 1010,
+    });
+    expect(store.clearAbandonedIdempotencyClaims('gw-2', 1020)).toBe(1);
   });
 });

@@ -70,6 +70,10 @@ export class RemoteTaskManager {
   private readonly activeBySession = new Map<string, ActiveExecutionContext>();
   private readonly activeByTask = new Map<string, ActiveExecutionContext>();
   private readonly cancellationRequested = new Set<string>();
+  private readonly pendingSubmissions = new Map<
+    string,
+    Promise<SubmitTaskResult>
+  >();
   private disposed = false;
 
   constructor(
@@ -188,6 +192,41 @@ export class RemoteTaskManager {
   }
 
   async submitTask(input: SubmitTaskInput): Promise<SubmitTaskResult> {
+    if (this.disposed) {
+      throw new Error('Remote task manager is shutting down.');
+    }
+
+    if (input.idempotencyKey) {
+      const existing = this.options.store.findTaskByIdempotencyKey(
+        input.idempotencyKey,
+        input.telegramUserId,
+      );
+      if (existing) {
+        const existingSession = this.options.store.getSession(
+          existing.sessionId,
+        );
+        if (existingSession) {
+          return { task: existing, session: existingSession };
+        }
+      }
+      const scopeKey = `${input.telegramUserId}:${input.idempotencyKey}`;
+      const inflight = this.pendingSubmissions.get(scopeKey);
+      if (inflight) {
+        return inflight;
+      }
+      const submissionPromise = this.submitTaskInternal(input).finally(() => {
+        this.pendingSubmissions.delete(scopeKey);
+      });
+      this.pendingSubmissions.set(scopeKey, submissionPromise);
+      return submissionPromise;
+    }
+
+    return this.submitTaskInternal(input);
+  }
+
+  private async submitTaskInternal(
+    input: SubmitTaskInput,
+  ): Promise<SubmitTaskResult> {
     if (this.disposed) {
       throw new Error('Remote task manager is shutting down.');
     }

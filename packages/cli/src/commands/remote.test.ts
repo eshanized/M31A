@@ -9,6 +9,7 @@ import {
   RemoteGatewayServer,
   RemoteStateStore,
   TELEGRAM_BOT_TOKEN_ACCOUNT,
+  buildWorkspaceEntry,
   createRemoteLockInfo,
   remoteLockPath,
   tryAcquireRemoteLock,
@@ -506,5 +507,181 @@ describe('m31a remote CLI command', () => {
       dataDir,
       '--json',
     ]);
+  });
+
+  it('requires bot token in serverless mode, verifies outbound transports in setup/doctor, and never leaks credentials', async () => {
+    const testDir = mkdtempSync(join(TEST_ROOT, 'm31a-setup-notif-'));
+    try {
+      // 1. Serverless setup without bot token must fail (no outbound notification transport)
+      const missingTokIo = createBufferIo();
+      expect(
+        await runRemoteCommand(['setup'], missingTokIo.io, {
+          dataDir: testDir,
+          secretStore: new MemoryRemoteSecretStore(),
+          mode: 'serverless',
+          publicUrl: 'https://my-tunnel.trycloudflare.com',
+          yes: true,
+        }),
+      ).toBe(1);
+      expect(missingTokIo.err.join('\n')).toContain(
+        'requires a Telegram Bot API token',
+      );
+
+      // 2. Relay setup without cloudUrl must fail
+      const missingRelayIo = createBufferIo();
+      expect(
+        await runRemoteCommand(['setup'], missingRelayIo.io, {
+          dataDir: testDir,
+          secretStore: new MemoryRemoteSecretStore(),
+          mode: 'relay',
+          yes: true,
+        }),
+      ).toBe(1);
+      expect(missingRelayIo.err.join('\n')).toContain('requires a relay URL');
+
+      // 3. Serverless setup with rejected (401) bot token fails without leaking token
+      const badSecretTok = '123456:INVALID_SECRET_TOKEN_XYZ_987654';
+      const rejectedTokIo = createBufferIo();
+      expect(
+        await runRemoteCommand(['setup'], rejectedTokIo.io, {
+          dataDir: testDir,
+          secretStore: new MemoryRemoteSecretStore(),
+          mode: 'serverless',
+          botToken: badSecretTok,
+          publicUrl: 'https://my-tunnel.trycloudflare.com',
+          yes: true,
+          fetchImpl: vi.fn().mockResolvedValue({
+            ok: false,
+            status: 401,
+            json: async () => ({
+              ok: false,
+              description: `Unauthorized /bot${badSecretTok}/getMe`,
+            }),
+          }) as unknown as typeof fetch,
+        }),
+      ).toBe(1);
+      expect(rejectedTokIo.err.join('\n')).toContain('rejected by Telegram');
+      expect(rejectedTokIo.err.join('\n')).not.toContain(badSecretTok);
+
+      // 4. Serverless setup with verified bot token succeeds and prints bot username
+      const validTok = '123456:VALID_SECRET_TOKEN_ABC_123456';
+      const secStore = new MemoryRemoteSecretStore();
+      const okServerlessIo = createBufferIo();
+      expect(
+        await runRemoteCommand(['setup'], okServerlessIo.io, {
+          dataDir: testDir,
+          secretStore: secStore,
+          mode: 'serverless',
+          botToken: validTok,
+          publicUrl: 'https://my-tunnel.trycloudflare.com',
+          yes: true,
+          fetchImpl: vi.fn().mockResolvedValue({
+            ok: true,
+            status: 200,
+            json: async () => ({
+              ok: true,
+              result: { username: 'M31AVerifiedBot' },
+            }),
+          }) as unknown as typeof fetch,
+        }),
+      ).toBe(0);
+      expect(okServerlessIo.out.join('\n')).toContain('@M31AVerifiedBot');
+      expect(okServerlessIo.out.join('\n')).not.toContain(validTok);
+
+      // 5. Doctor diagnostics across configurations
+      const store = new RemoteStateStore(testDir);
+      store.upsertWorkspace(buildWorkspaceEntry({ path: workspaceDir }));
+
+      // 5a. Valid live bot token
+      const docOkIo = createBufferIo();
+      await runRemoteCommand(['doctor'], docOkIo.io, {
+        dataDir: testDir,
+        secretStore: secStore,
+        fetchImpl: vi.fn().mockResolvedValue({
+          ok: true,
+          status: 200,
+          json: async () => ({
+            ok: true,
+            result: { username: 'M31AVerifiedBot' },
+          }),
+        }) as unknown as typeof fetch,
+      });
+      expect(docOkIo.out.join('\n')).toContain(
+        'configured and verified (@M31AVerifiedBot)',
+      );
+
+      // 5b. Expired / invalid (401) bot token detected without leaking token
+      const doc401Io = createBufferIo();
+      expect(
+        await runRemoteCommand(['doctor'], doc401Io.io, {
+          dataDir: testDir,
+          secretStore: secStore,
+          fetchImpl: vi.fn().mockResolvedValue({
+            ok: false,
+            status: 401,
+            json: async () => ({ ok: false, description: 'Unauthorized' }),
+          }) as unknown as typeof fetch,
+        }),
+      ).toBe(1);
+      expect(doc401Io.out.join('\n')).toContain('rejected by Telegram');
+      expect(doc401Io.out.join('\n')).not.toContain(validTok);
+
+      // 5c. Degraded: no bot token & no cloudUrl
+      await secStore.deleteSecret(TELEGRAM_BOT_TOKEN_ACCOUNT);
+      const docDegradedIo = createBufferIo();
+      expect(
+        await runRemoteCommand(['doctor'], docDegradedIo.io, {
+          dataDir: testDir,
+          secretStore: secStore,
+        }),
+      ).toBe(1);
+      expect(docDegradedIo.out.join('\n')).toContain('Degraded mode');
+
+      // 5d. Relay mode: reachable vs unreachable relay health check
+      store.updateConfig((c) => ({
+        ...c,
+        cloudUrl: 'https://relay.example.test',
+      }));
+      const docRelayUpIo = createBufferIo();
+      await runRemoteCommand(['doctor'], docRelayUpIo.io, {
+        dataDir: testDir,
+        secretStore: secStore,
+        fetchImpl: vi.fn().mockResolvedValue({
+          ok: true,
+          status: 200,
+          json: async () => ({ ok: true }),
+        }) as unknown as typeof fetch,
+      });
+      expect(docRelayUpIo.out.join('\n')).toContain('verified reachable');
+
+      const docRelayDownIo = createBufferIo();
+      expect(
+        await runRemoteCommand(['doctor'], docRelayDownIo.io, {
+          dataDir: testDir,
+          secretStore: secStore,
+          fetchImpl: vi
+            .fn()
+            .mockRejectedValue(
+              new Error('ECONNREFUSED'),
+            ) as unknown as typeof fetch,
+        }),
+      ).toBe(1);
+      expect(docRelayDownIo.out.join('\n')).toContain('health check failed');
+
+      // 5e. Notifications disabled reports degraded state
+      store.updateConfig((c) => ({ ...c, notificationsEnabled: false }));
+      const docDisabledIo = createBufferIo();
+      expect(
+        await runRemoteCommand(['doctor'], docDisabledIo.io, {
+          dataDir: testDir,
+          secretStore: secStore,
+        }),
+      ).toBe(1);
+      expect(docDisabledIo.out.join('\n')).toContain(
+        'notifications are disabled',
+      );
+    } finally {
+      rmSync(testDir, { recursive: true, force: true });
+    }
   });
 });
