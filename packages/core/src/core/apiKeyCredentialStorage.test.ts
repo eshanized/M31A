@@ -16,6 +16,7 @@ import {
   GROQ_PROVIDER_ID,
   NVIDIA_NIM_PROVIDER_ID,
   OPENROUTER_PROVIDER_ID,
+  TOKENROUTER_PROVIDER_ID,
 } from '../providers/types.js';
 
 const getCredentialsMock = vi.hoisted(() => vi.fn());
@@ -164,6 +165,18 @@ describe('ApiKeyCredentialStorage', () => {
     expect(getProviderCredentialEntryName(OPENROUTER_PROVIDER_ID)).toBe(
       'provider-api-key:openrouter',
     );
+    expect(getProviderCredentialEntryName(TOKENROUTER_PROVIDER_ID)).toBe(
+      'provider-api-key:tokenrouter',
+    );
+    expect(
+      await resolveProviderApiKey(TOKENROUTER_PROVIDER_ID, {
+        env: { TOKENROUTER_API_KEY: 'tr-env-key' },
+      }),
+    ).toEqual({
+      apiKey: 'tr-env-key',
+      source: 'env',
+      envVar: 'TOKENROUTER_API_KEY',
+    });
 
     await saveProviderApiKey(GROQ_PROVIDER_ID, 'gsk-stored-key');
     expect(setCredentialsMock).toHaveBeenCalledWith(

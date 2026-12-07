@@ -989,7 +989,9 @@ export async function loadCliConfig(
       ? process.env['GROQ_MODEL']
       : activeProviderId === 'openrouter'
         ? process.env['OPENROUTER_MODEL']
-        : isDefaultNimProvider
+        : activeProviderId === 'tokenrouter'
+          ? process.env['TOKENROUTER_MODEL']
+          : isDefaultNimProvider
           ? process.env['NVIDIA_NIM_MODEL']
           : process.env['M31A_PROVIDER_MODEL'];
   const providerConfiguredModel = activeProviderId

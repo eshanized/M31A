@@ -995,7 +995,7 @@ const SETTINGS_SCHEMA = {
         requiresRestart: false,
         default: undefined as string | undefined,
         description:
-          'Active LLM provider ID (e.g. "nvidia-nim", "groq", "openrouter", or a configured custom provider).',
+          'Active LLM provider ID (e.g. "nvidia-nim", "groq", "openrouter", "tokenrouter", or a configured custom provider).',
         showInDialog: true,
       },
       name: {

@@ -6,7 +6,7 @@
  *   2. saved provider configuration (settings)
  *   3. the NVIDIA NIM default
  *
- * Built-in providers (`nvidia-nim`, `groq`, `openrouter`) each maintain
+ * Built-in providers (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`) each maintain
  * isolated defaults so non-NIM providers never inherit NVIDIA endpoints or
  * model identifiers.
  */
@@ -28,8 +28,13 @@ import {
   OPENROUTER_BASE_URL_ENV,
   OPENROUTER_DEFAULT_BASE_URL,
   OPENROUTER_MODEL_ENV,
+  TOKENROUTER_API_KEY_ENV,
+  TOKENROUTER_BASE_URL_ENV,
+  TOKENROUTER_DEFAULT_BASE_URL,
+  TOKENROUTER_MODEL_ENV,
   GROQ_PROVIDER_ID,
   OPENROUTER_PROVIDER_ID,
+  TOKENROUTER_PROVIDER_ID,
   getProviderMetadata,
   isBuiltInProviderId,
   normalizeProviderId,
@@ -85,6 +90,15 @@ export function createBuiltInProvider(
         ),
         apiKey: env[OPENROUTER_API_KEY_ENV] || '',
         model: env[OPENROUTER_MODEL_ENV]?.trim() || '',
+      };
+    case TOKENROUTER_PROVIDER_ID:
+      return {
+        id: TOKENROUTER_PROVIDER_ID,
+        baseUrl: trimTrailingSlashes(
+          env[TOKENROUTER_BASE_URL_ENV]?.trim() || TOKENROUTER_DEFAULT_BASE_URL,
+        ),
+        apiKey: env[TOKENROUTER_API_KEY_ENV] || '',
+        model: env[TOKENROUTER_MODEL_ENV]?.trim() || '',
       };
     default: {
       const unreachable: never = providerId;

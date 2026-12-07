@@ -300,6 +300,7 @@ describe('modelBrowserState', () => {
         'NVIDIA NIM',
         'GROQ',
         'OPENROUTER',
+        'TOKENROUTER',
         'MODEL OPTIONS',
       ]);
 

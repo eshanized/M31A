@@ -32,8 +32,8 @@ than relative paths across workspaces.
    hooks, MCP clients, skills, and services.
 5. **Agent loop** — prompts are constructed with workspace context (`M31A.md`,
    include directories), sent through the active provider generator (`nvidia-nim`
-   via `NvidiaNimContentGenerator`, or `groq` / `openrouter` / custom
-   OpenAI-compatible providers via `OpenAICompatibleChatGenerator`), and
+   via `NvidiaNimContentGenerator`, or `groq` / `openrouter` / `tokenrouter` /
+   custom OpenAI-compatible providers via `OpenAICompatibleChatGenerator`), and
    streamed back into the Ink UI or headless output. Active provider and model
    selection can switch atomically at runtime via `Config.selectModel()`.
 6. **Tool execution** — tool calls pass through policy and approval checks,
@@ -46,7 +46,7 @@ than relative paths across workspaces.
 - **Provider registry & model catalogue** —
   `packages/core/src/providers/registry.ts` and
   `packages/core/src/providers/catalogue/` manage built-in (`nvidia-nim`,
-  `groq`, `openrouter`) and custom providers, per-provider discovery adapters,
+  `groq`, `openrouter`, `tokenrouter`) and custom providers, per-provider discovery adapters,
   normalized model metadata/pricing, and persistent catalogue caching.
 - **Content generators** —
   `packages/core/src/providers/openaiChatGenerator.ts` (generic OpenAI chat

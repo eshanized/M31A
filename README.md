@@ -152,8 +152,8 @@ npm install --global m31a
 
 ### Authenticate
 
-Set an API key for NVIDIA NIM (default provider), Groq, or OpenRouter and launch
-M31A:
+Set an API key for NVIDIA NIM (default provider), Groq, OpenRouter, or TokenRouter
+and launch M31A:
 
 ```bash
 export NVIDIA_API_KEY="nvapi-..."
@@ -161,6 +161,7 @@ export NVIDIA_API_KEY="nvapi-..."
 # Optional additional built-in providers:
 # export GROQ_API_KEY="gsk_..."
 # export OPENROUTER_API_KEY="sk-or-..."
+# export TOKENROUTER_API_KEY="tr-..."
 
 # Optional: enable source-backed web search with Exa
 export EXA_API_KEY="exa-..."

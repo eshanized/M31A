@@ -50,6 +50,7 @@ import {
   GROQ_PROVIDER_ID,
   NVIDIA_NIM_PROVIDER_ID,
   OPENROUTER_PROVIDER_ID,
+  TOKENROUTER_PROVIDER_ID,
 } from './types.js';
 
 export type OpenAIContentPart =
@@ -165,6 +166,20 @@ export function resolveBehaviorForProvider(
       providerLabel: 'OpenRouter',
       supportsTopK: Boolean(supportedParams?.includes('top_k')),
       thinkingStyle: 'openrouter-reasoning',
+      maxTokensField: 'max_tokens',
+      wrapInlineSystemAsUserReminder: false,
+      enableNimModelQuirks: false,
+      includeEmptyToolsOnHistory: false,
+      modelCapabilities,
+    };
+  }
+  if (normalized === TOKENROUTER_PROVIDER_ID) {
+    const supportedParams = modelCapabilities?.supportedParameters;
+    return {
+      providerId: TOKENROUTER_PROVIDER_ID,
+      providerLabel: 'TokenRouter',
+      supportsTopK: Boolean(supportedParams?.includes('top_k')),
+      thinkingStyle: 'openai-effort',
       maxTokensField: 'max_tokens',
       wrapInlineSystemAsUserReminder: false,
       enableNimModelQuirks: false,

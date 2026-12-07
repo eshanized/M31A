@@ -105,7 +105,7 @@ Selected keys (the full object contains 35 entries):
 
 | Key | Default | Purpose |
 | --- | --- | --- |
-| `provider` | unset | Active provider ID (`nvidia-nim`, `groq`, `openrouter`, or custom). |
+| `provider` | unset | Active provider ID (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, or custom). |
 | `name` | unset | Model identifier for the active provider. |
 | `favorites` | `[]` | Provider-qualified favorite models (`{ providerId, modelId }`). |
 | `recent` | `[]` | Recently selected provider-qualified models. |

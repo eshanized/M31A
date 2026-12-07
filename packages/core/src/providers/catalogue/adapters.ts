@@ -15,6 +15,7 @@ import {
   GROQ_PROVIDER_ID,
   NVIDIA_NIM_PROVIDER_ID,
   OPENROUTER_PROVIDER_ID,
+  TOKENROUTER_PROVIDER_ID,
 } from '../types.js';
 import { ProviderDiscoveryError } from '../errors.js';
 import { fetchDiscoveryJson } from './http.js';
@@ -689,8 +690,45 @@ export class OpenRouterDiscoveryAdapter implements ProviderDiscoveryAdapter {
   }
 }
 
+function isTokenRouterChatCompatibleModel(
+  raw: Record<string, unknown>,
+): boolean {
+  // Filter only when TokenRouter exposes its per-model API formats. Plain
+  // OpenAI-compatible /models responses do not include this metadata, so keep
+  // unknown models discoverable rather than hiding potentially valid models.
+  const apiFormats = asStringArray(
+    raw['api_formats'] ??
+      raw['supported_api_formats'] ??
+      raw['apiFormats'] ??
+      raw['supportedApiFormats'],
+  );
+  if (
+    apiFormats?.length &&
+    !apiFormats.some((format) =>
+      ['openai', 'openai-chat', 'chat-completions'].includes(format),
+    )
+  ) {
+    return false;
+  }
+
+  const capabilities = asStringArray(raw['capabilities']);
+  if (capabilities?.length && !capabilities.includes('text')) {
+    return false;
+  }
+
+  const outputModalities = asStringArray(raw['output_modalities']);
+  if (outputModalities?.length && !outputModalities.includes('text')) {
+    return false;
+  }
+
+  return true;
+}
+
 export class GenericOpenAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
-  constructor(readonly providerId: string) {}
+  constructor(
+    readonly providerId: string,
+    private readonly modelFilter: (model: Record<string, unknown>) => boolean = () => true,
+  ) {}
 
   async discover(
     context: DiscoveryAdapterContext,
@@ -731,6 +769,9 @@ export class GenericOpenAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
         continue;
       }
       seenIds.add(id);
+      if (!this.modelFilter(item)) {
+        continue;
+      }
 
       const contextLength =
         asPositiveInt(item['context_length']) ??
@@ -768,6 +809,12 @@ export class GenericOpenAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
   }
 }
 
+export class TokenRouterDiscoveryAdapter extends GenericOpenAIDiscoveryAdapter {
+  constructor() {
+    super(TOKENROUTER_PROVIDER_ID, isTokenRouterChatCompatibleModel);
+  }
+}
+
 export function createDiscoveryAdapter(
   providerId: string,
 ): ProviderDiscoveryAdapter {
@@ -779,6 +826,8 @@ export function createDiscoveryAdapter(
       return new GroqDiscoveryAdapter();
     case OPENROUTER_PROVIDER_ID:
       return new OpenRouterDiscoveryAdapter();
+    case TOKENROUTER_PROVIDER_ID:
+      return new TokenRouterDiscoveryAdapter();
     default:
       return new GenericOpenAIDiscoveryAdapter(normalized);
   }

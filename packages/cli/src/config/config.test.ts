@@ -4138,6 +4138,8 @@ describe('loadCliConfig settings persistence callbacks', () => {
     vi.stubEnv('GROQ_MODEL', 'llama-3.3-70b-versatile');
     vi.stubEnv('OPENROUTER_API_KEY', 'sk-or-test-key');
     vi.stubEnv('OPENROUTER_MODEL', 'anthropic/claude-3.5-sonnet');
+    vi.stubEnv('TOKENROUTER_API_KEY', 'tr-test-key');
+    vi.stubEnv('TOKENROUTER_MODEL', 'z-ai/glm-5.2');
 
     process.argv = ['node', 'script.js', '--provider', 'groq'];
     const groqArgv = await parseArguments(createTestMergedSettings());
@@ -4162,6 +4164,18 @@ describe('loadCliConfig settings persistence callbacks', () => {
     );
     expect(orConfig.getActiveProvider()).toBe('openrouter');
     expect(orConfig.getModel()).toBe('anthropic/claude-3.5-sonnet');
+
+    process.argv = ['node', 'script.js', '--provider', 'tokenrouter'];
+    const tokenrouterArgv = await parseArguments(createTestMergedSettings());
+    const tokenrouterSettings = createMockSettings();
+    const tokenrouterConfig = await loadCliConfig(
+      tokenrouterSettings.merged,
+      'tokenrouter-session',
+      tokenrouterArgv,
+      { loadedSettings: tokenrouterSettings },
+    );
+    expect(tokenrouterConfig.getActiveProvider()).toBe('tokenrouter');
+    expect(tokenrouterConfig.getModel()).toBe('z-ai/glm-5.2');
   });
 
   it('persists provider and model atomically on selectModel without mutating settings on failed switch', async () => {

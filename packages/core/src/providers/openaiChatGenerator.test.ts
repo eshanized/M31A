@@ -14,6 +14,8 @@ import {
   GROQ_PROVIDER_ID,
   OPENROUTER_DEFAULT_BASE_URL,
   OPENROUTER_PROVIDER_ID,
+  TOKENROUTER_DEFAULT_BASE_URL,
+  TOKENROUTER_PROVIDER_ID,
 } from './types.js';
 
 function createSseStream(events: string[]): ReadableStream<Uint8Array> {
@@ -28,7 +30,55 @@ function createSseStream(events: string[]): ReadableStream<Uint8Array> {
   });
 }
 
-describe('OpenAICompatibleChatGenerator (Groq & OpenRouter separation from NIM)', () => {
+describe('OpenAICompatibleChatGenerator (Groq, OpenRouter & TokenRouter separation from NIM)', () => {
+  it('dispatches TokenRouter through OpenAI-compatible Chat Completions', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: 'TokenRouter OK' }, finish_reason: 'stop' }],
+          usage: { prompt_tokens: 8, completion_tokens: 3, total_tokens: 11 },
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const generator = createOpenAICompatibleContentGenerator({
+      id: TOKENROUTER_PROVIDER_ID,
+      baseUrl: TOKENROUTER_DEFAULT_BASE_URL,
+      apiKey: 'tr-test-key',
+      model: 'z-ai/glm-5.2',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    expect(generator).toBeInstanceOf(OpenAICompatibleChatGenerator);
+
+    const response = await generator.generateContent(
+      {
+        model: 'z-ai/glm-5.2',
+        contents: [{ role: 'user', parts: [{ text: 'Reply with OK.' }] }],
+        config: { maxOutputTokens: 64, topK: 32 },
+      },
+      'p-tokenrouter',
+      LlmRole.MAIN,
+    );
+    expect(response.text).toBe('TokenRouter OK');
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://api.tokenrouter.com/v1/chat/completions');
+    expect((init.headers as Record<string, string>)['Authorization']).toBe(
+      'Bearer tr-test-key',
+    );
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+    expect(body).toMatchObject({
+      model: 'z-ai/glm-5.2',
+      max_tokens: 64,
+      stream: false,
+    });
+    expect(body).not.toHaveProperty('max_completion_tokens');
+    expect(body).not.toHaveProperty('top_k');
+    expect(body).not.toHaveProperty('chat_template_kwargs');
+    expect(body).not.toHaveProperty('reasoning_budget');
+  });
+
   it('omits NIM-specific fields (chat_template_kwargs, reasoning_budget, top_k, empty tools:[]) for Groq', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(

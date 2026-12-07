@@ -11,9 +11,9 @@ Main source files:
 
 | File | Responsibility |
 | --- | --- |
-| `packages/core/src/providers/registry.ts` | Built-in (`nvidia-nim`, `groq`, `openrouter`) and custom provider definitions. |
+| `packages/core/src/providers/registry.ts` | Built-in (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`) and custom provider definitions. |
 | `packages/core/src/providers/catalogue/` | Per-provider discovery adapters, normalization, disk caching, and `ModelCatalogueService`. |
-| `packages/core/src/providers/openaiChatGenerator.ts` | Generic OpenAI chat-completions generator (used for Groq, OpenRouter, custom endpoints). |
+| `packages/core/src/providers/openaiChatGenerator.ts` | Generic OpenAI chat-completions generator (used for Groq, OpenRouter, TokenRouter, and custom endpoints). |
 | `packages/core/src/services/modelConfigService.ts` | Alias chains, overrides, ID resolution, chains. |
 | `packages/core/src/config/defaultModelConfigs.ts` | Built-in aliases, definitions, resolutions, chains. |
 | `packages/core/src/config/models.ts` | Short aliases and the default NIM model. |
@@ -153,7 +153,7 @@ through `modelIdResolutions`, and `resolveNimThinkingBodyPatch()` maps
 NIM-specific fields (`reasoning_effort`, `reasoning_budget`,
 `chat_template_kwargs`).
 
-For non-NIM built-in providers (`groq`, `openrouter`) and generic `openai-chat`
+For non-NIM built-in providers (`groq`, `openrouter`, `tokenrouter`) and generic `openai-chat`
 custom providers, selected model IDs are sent verbatim to the active provider's
 endpoint via `OpenAICompatibleChatGenerator` without inheriting NIM-only body
 extensions (`top_k`, `chat_template_kwargs`, `reasoning_budget`, empty
@@ -173,7 +173,7 @@ m31a -p "Reply with one word" --model nvidia/nemotron-3-ultra-550b-a55b -o json
 In the TUI, `/model` opens the provider-grouped model browser (with live
 type-to-filter fuzzy search, `*` / `Ctrl+F` favorites, recent selections,
 pricing/capability metadata, `Ctrl+R` refresh, and `Tab` persistence), while
-`/model set <name> [--provider <id>] [--persist]` applies a direct selection. `GROQ_MODEL`, `OPENROUTER_MODEL`, `NVIDIA_NIM_MODEL`, and
+`/model set <name> [--provider <id>] [--persist]` applies a direct selection. `GROQ_MODEL`, `OPENROUTER_MODEL`, `TOKENROUTER_MODEL`, `NVIDIA_NIM_MODEL`, and
 `M31A_MODEL` override the starting model for their respective provider scopes;
 `--model` takes precedence. For custom gateways, see
 [Custom provider](../tutorials/custom-provider.md).

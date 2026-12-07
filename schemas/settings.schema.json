@@ -629,8 +629,8 @@
       "properties": {
         "provider": {
           "title": "Provider",
-          "description": "Active LLM provider ID (e.g. \"nvidia-nim\", \"groq\", \"openrouter\", or a configured custom provider).",
-          "markdownDescription": "Active LLM provider ID (e.g. \"nvidia-nim\", \"groq\", \"openrouter\", or a configured custom provider).\n\n- Category: `Model`\n- Requires restart: `no`",
+          "description": "Active LLM provider ID (e.g. \"nvidia-nim\", \"groq\", \"openrouter\", \"tokenrouter\", or a configured custom provider).",
+          "markdownDescription": "Active LLM provider ID (e.g. \"nvidia-nim\", \"groq\", \"openrouter\", \"tokenrouter\", or a configured custom provider).\n\n- Category: `Model`\n- Requires restart: `no`",
           "type": "string"
         },
         "name": {
