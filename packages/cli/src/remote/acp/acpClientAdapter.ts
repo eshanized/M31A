@@ -5,6 +5,7 @@ import { Readable, Writable } from 'node:stream';
 import * as acp from '@agentclientprotocol/sdk';
 import { z } from 'zod';
 import { AuthType } from '@m31a/core';
+import { CLI_VERSION } from '../../generated/git-commit.js';
 import { isSeaEnvironment } from '../../utils/processUtils.js';
 import { redactRemoteSecrets } from '../security/secrets.js';
 import { resolveRemoteDataDir } from '../gateway/lock.js';
@@ -278,7 +279,7 @@ export class AcpClientAdapter {
       clientInfo: {
         name: 'm31a-remote-gateway',
         title: 'M31A Remote Gateway',
-        version: '0.2.3',
+        version: CLI_VERSION,
       },
     });
     const initResponse = AcpInitializeResponseSchema.parse(rawInit);
