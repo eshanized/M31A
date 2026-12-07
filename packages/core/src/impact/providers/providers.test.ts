@@ -27,7 +27,6 @@ function makeRegistry(): LanguageProviderRegistry {
 }
 
 describe('Language Intelligence Providers', () => {
-
   it('extracts symbols, imports, re-exports, calls, JSX, and unresolved constructs from TypeScript/TSX', () => {
     const registry = makeRegistry();
     const provider = registry.getProvider('/repo/src/app.tsx');
@@ -139,7 +138,6 @@ export function dangerousEval(src: string) {
     expect(reasons).toContain('reflection_or_eval');
   });
 
-
   it('does not link imports shadowed by local variables but still links outer-scope calls', () => {
     const provider = new TypeScriptLanguageProvider();
     const code = `import { execute } from './commands.js';
@@ -171,7 +169,8 @@ export function blockShadow(): void {
   });
   it('does not link a parameter-shadowed import as a call to the imported symbol', () => {
     const provider = new TypeScriptLanguageProvider();
-    const code = "import { execute } from './commands.js';\nexport function run(execute: () => void): void {\n  execute();\n}";
+    const code =
+      "import { execute } from './commands.js';\nexport function run(execute: () => void): void {\n  execute();\n}";
     const facts = provider.parseFile({
       filePath: '/repo/src/consumer.ts',
       workspaceRoot: '/repo',
@@ -183,9 +182,49 @@ export function blockShadow(): void {
       tsconfigMappings: [],
     });
     expect(facts.imports[0]?.importedNames).toContain('execute');
-    expect(facts.calls.some((call) => call.calleeName === 'execute')).toBe(false);
+    expect(facts.calls.some((call) => call.calleeName === 'execute')).toBe(
+      false,
+    );
     expect(facts.calls.some((call) => call.isDynamic)).toBe(false);
-    expect(facts.references.some((ref) => ref.symbolName === 'execute')).toBe(false);
+    expect(facts.references.some((ref) => ref.symbolName === 'execute')).toBe(
+      false,
+    );
+  });
+
+  it('handles shadowed constructors/JSX, type signatures without bodies, and for-loops without initializers', () => {
+    const provider = new TypeScriptLanguageProvider();
+    const code = `import { Widget, Box } from './ui.js';
+export type Factory = new (Widget: string) => void;
+export function render(
+  Widget: new () => unknown,
+  Box: (props: Record<string, never>) => null,
+) {
+  for (; false;) {
+    break;
+  }
+  const instance = new Widget();
+  return <Box />;
+}`;
+    const facts = provider.parseFile({
+      filePath: '/repo/src/consumer.tsx',
+      workspaceRoot: '/repo',
+      relativePath: 'src/consumer.tsx',
+      content: code,
+      contentHash: makeHash(code),
+      knownFiles: new Set(['/repo/src/consumer.tsx', '/repo/src/ui.ts']),
+      workspacePackages: new Map(),
+      tsconfigMappings: [],
+    });
+    expect(facts.calls.some((call) => call.calleeName === 'Widget')).toBe(
+      false,
+    );
+    expect(facts.calls.some((call) => call.calleeName === 'Box')).toBe(false);
+    expect(facts.references.some((ref) => ref.symbolName === 'Widget')).toBe(
+      false,
+    );
+    expect(facts.references.some((ref) => ref.symbolName === 'Box')).toBe(
+      false,
+    );
   });
 
   it('retains import aliases and marks local exports declared in any order', () => {
@@ -224,7 +263,6 @@ function original(): number { return 1; }
     ]);
   });
 
-
   it('resolves wildcard workspace package export subpaths', () => {
     const provider = new TypeScriptLanguageProvider();
     const code = "import { render } from '@acme/shared/features/card';";
@@ -239,12 +277,15 @@ function original(): number { return 1; }
         '/repo/packages/shared/src/features/card.ts',
       ]),
       workspacePackages: new Map([
-        ['@acme/shared', {
-          packageName: '@acme/shared',
-          packageDir: '/repo/packages/shared',
-          manifestPath: '/repo/packages/shared/package.json',
-          exportsMap: { './features/*': './src/features/*.ts' },
-        }],
+        [
+          '@acme/shared',
+          {
+            packageName: '@acme/shared',
+            packageDir: '/repo/packages/shared',
+            manifestPath: '/repo/packages/shared/package.json',
+            exportsMap: { './features/*': './src/features/*.ts' },
+          },
+        ],
       ]),
       tsconfigMappings: [],
     });
@@ -311,7 +352,6 @@ function original(): number { return 1; }
     );
     expect(coreImport?.resolutionStatus).toBe('partially_resolved');
   });
-
 
   it('discloses unresolved package-based and missing tsconfig extends targets', () => {
     const provider = new JsonManifestProvider();
@@ -421,10 +461,10 @@ def load_plugin(name):
     );
   });
 
-
   it('preserves Python import aliases and resolves relative package submodules', () => {
     const provider = new PythonLanguageProvider();
-    const code = "from .calculator import add as sum_values\nfrom . import helpers as helper_mod\nimport external_pkg as ep\n\ndef calculate():\n    return sum_values(1, 2)\n\ndef invoke_helper():\n    return helper_mod.submodule.run()\n";
+    const code =
+      'from .calculator import add as sum_values\nfrom . import helpers as helper_mod\nimport external_pkg as ep\n\ndef calculate():\n    return sum_values(1, 2)\n\ndef invoke_helper():\n    return helper_mod.submodule.run()\n';
     const facts = provider.parseFile({
       filePath: '/repo/pkg/test_calc.py',
       workspaceRoot: '/repo',
@@ -440,16 +480,22 @@ def load_plugin(name):
       workspacePackages: new Map(),
       tsconfigMappings: [],
     });
-    const calculatorImport = facts.imports.find((item) => item.specifier === '.calculator');
+    const calculatorImport = facts.imports.find(
+      (item) => item.specifier === '.calculator',
+    );
     expect(calculatorImport?.importedBindings).toEqual([
       { importedName: 'add', localName: 'sum_values' },
     ]);
     expect(calculatorImport?.resolvedFilePath).toBe('/repo/pkg/calculator.py');
-    const helperImport = facts.imports.find((item) => item.specifier === '.helpers');
+    const helperImport = facts.imports.find(
+      (item) => item.specifier === '.helpers',
+    );
     expect(helperImport?.importedNames).toEqual(['*']);
     expect(helperImport?.namespaceAlias).toBe('helper_mod');
     expect(helperImport?.resolvedFilePath).toBe('/repo/pkg/helpers.py');
-    const externalImport = facts.imports.find((item) => item.specifier === 'external_pkg');
+    const externalImport = facts.imports.find(
+      (item) => item.specifier === 'external_pkg',
+    );
     expect(externalImport?.importedBindings).toEqual([
       { importedName: '*', localName: 'ep' },
     ]);
@@ -485,7 +531,6 @@ def load_plugin(name):
     expect(facts.unsupportedSyntax.length).toBeGreaterThan(0);
   });
 
-
   it('does not misclassify regex/member .test(), .eval(), or .require() calls as test files or global eval/require', () => {
     const provider = new TypeScriptLanguageProvider();
     const code = `
@@ -517,7 +562,6 @@ export function validateId(id: string, helper: { nested: { test(s: string): bool
       ),
     ).toBe(false);
   });
-
 
   it('discloses unsupported file types transparently', () => {
     const registry = makeRegistry();

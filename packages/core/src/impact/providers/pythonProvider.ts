@@ -168,8 +168,12 @@ export class PythonLanguageProvider implements LanguageProvider {
             : 'external_package',
           location: loc,
           detail: moduleSpec.startsWith('.')
-            ? 'Relative Python import "' + moduleSpec + '" could not be matched to an indexed file.'
-            : 'Python module "' + moduleSpec + '" could not be matched to a workspace file (likely external or stdlib).',
+            ? 'Relative Python import "' +
+              moduleSpec +
+              '" could not be matched to an indexed file.'
+            : 'Python module "' +
+              moduleSpec +
+              '" could not be matched to a workspace file (likely external or stdlib).',
         });
       }
     };
@@ -271,8 +275,8 @@ export class PythonLanguageProvider implements LanguageProvider {
                 localName: localName?.trim() || importedName?.trim() || '',
               };
             })
-            .filter(
-              (binding) => Boolean(binding.importedName && binding.localName),
+            .filter((binding) =>
+              Boolean(binding.importedName && binding.localName),
             );
           recordImport(
             pendingFromImport.moduleSpec,
@@ -329,8 +333,8 @@ export class PythonLanguageProvider implements LanguageProvider {
               localName: localName?.trim() || importedName?.trim() || '',
             };
           })
-          .filter(
-            (binding) => Boolean(binding.importedName && binding.localName),
+          .filter((binding) =>
+            Boolean(binding.importedName && binding.localName),
           );
         recordImport(
           moduleSpec,

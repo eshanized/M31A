@@ -501,6 +501,18 @@ describe('TeamTool', () => {
       })
       .execute({ abortSignal: signal });
 
+    await expect(
+      tool
+        .build({
+          action: 'task_add',
+          title: 'Own B',
+          taskDescription: 'Work on B',
+          agentId: 'bob',
+          ownedPaths: ['src/b.ts'],
+        })
+        .execute({ abortSignal: signal }),
+    ).rejects.toThrow(/Cannot verify parallel task independence/);
+
     const second = await tool
       .build({
         action: 'task_add',
@@ -508,6 +520,7 @@ describe('TeamTool', () => {
         taskDescription: 'Work on B',
         agentId: 'bob',
         ownedPaths: ['src/b.ts'],
+        allowUnverifiedParallel: true,
       })
       .execute({ abortSignal: signal });
     const result = JSON.parse(String(second.llmContent)) as {
@@ -518,7 +531,7 @@ describe('TeamTool', () => {
       checked: true,
       unresolvedPairs: 1,
     });
-    expect(explainDependency).toHaveBeenCalledTimes(2);
+    expect(explainDependency).toHaveBeenCalledTimes(4);
   });
 
   it('allows dependent tasks via dependsOn, checks semantic conflicts on task_claim, and serializes concurrent task mutations', async () => {

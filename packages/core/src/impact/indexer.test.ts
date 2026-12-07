@@ -339,7 +339,9 @@ export function run(): number { return localAlias(); }
     });
     await indexer.ensureIndexed();
     const importFact = indexer.getGraph().getFileFacts(mainPath)?.imports[0];
-    expect(importFact?.resolvedFilePath?.endsWith('/src/shared/value.ts')).toBe(true);
+    expect(importFact?.resolvedFilePath?.endsWith('/src/shared/value.ts')).toBe(
+      true,
+    );
     indexer.dispose();
   });
   it('invalidates cached resolution when tsconfig.json changes and supports multi-root workspaces', async () => {
@@ -472,7 +474,7 @@ export function run(): number { return localAlias(); }
     );
     await fs.writeFile(
       consumerPath,
-      'import { selected } from "./deep.js"; export const result = selected();\n',
+      'import { selected } from "./deep"; export const result = selected();\n',
     );
     const indexer = new ImpactIndexer({
       workspaceContext: new WorkspaceContext(repoDir),
@@ -480,13 +482,18 @@ export function run(): number { return localAlias(); }
     });
     await indexer.ensureIndexed();
     expect(
-      indexer.getGraph().getFileFacts(consumerPath)?.imports[0]?.resolvedFilePath,
-    ).toBe(indexPath);
-    await fs.writeFile(preferredPath, 'export function selected() { return "file"; }\n');
+      indexer.getGraph().getFileFacts(consumerPath)?.imports[0]
+        ?.resolvedFilePath,
+    ).toBe(indexPath.replace(/\\/g, '/'));
+    await fs.writeFile(
+      preferredPath,
+      'export function selected() { return "file"; }\n',
+    );
     await indexer.ensureIndexed();
     expect(
-      indexer.getGraph().getFileFacts(consumerPath)?.imports[0]?.resolvedFilePath,
-    ).toBe(preferredPath);
+      indexer.getGraph().getFileFacts(consumerPath)?.imports[0]
+        ?.resolvedFilePath,
+    ).toBe(preferredPath.replace(/\\/g, '/'));
     indexer.dispose();
   });
 });

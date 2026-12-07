@@ -168,8 +168,7 @@ export class JsonManifestProvider implements LanguageProvider {
                 sourceFile: ctx.filePath,
                 specifierOrName: extendsSpecifier,
                 reason: 'missing_target',
-                detail:
-                  `Workspace tsconfig extends target "${extendsSpecifier}" could not be found in indexed files.`,
+                detail: `Workspace tsconfig extends target "${extendsSpecifier}" could not be found in indexed files.`,
               });
             }
           }

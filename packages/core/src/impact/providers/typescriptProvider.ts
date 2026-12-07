@@ -402,17 +402,12 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
       const walk = (node: ts.Node) => {
         if (
           node !== block &&
-          (ts.isBlock(node) ||
-            ts.isFunctionLike(node) ||
-            ts.isClassLike(node))
+          (ts.isBlock(node) || ts.isFunctionLike(node) || ts.isClassLike(node))
         ) {
           return;
         }
         if (ts.isVariableStatement(node)) {
-          if (
-            (node.declarationList.flags & ts.NodeFlags.BlockScoped) !==
-            0
-          ) {
+          if ((node.declarationList.flags & ts.NodeFlags.BlockScoped) !== 0) {
             for (const declaration of node.declarationList.declarations) {
               addBindingNames(declaration.name, names);
             }
@@ -448,7 +443,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
         for (const parameter of node.parameters) {
           addBindingNames(parameter.name, currentShadowedNames);
         }
-        if (node.body) {
+        if ('body' in node && node.body) {
           for (const name of collectVarNames(node.body)) {
             currentShadowedNames.add(name);
           }
@@ -466,6 +461,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
         (ts.isForStatement(node) ||
           ts.isForInStatement(node) ||
           ts.isForOfStatement(node)) &&
+        node.initializer &&
         ts.isVariableDeclarationList(node.initializer)
       ) {
         for (const declaration of node.initializer.declarations) {
@@ -723,7 +719,9 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
             provenance: 'typescript-ast',
           });
         }
-        ts.forEachChild(node, (child) => visit(child, name, name, currentShadowedNames));
+        ts.forEachChild(node, (child) =>
+          visit(child, name, name, currentShadowedNames),
+        );
         return;
       }
 
@@ -774,7 +772,9 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
             provenance: 'typescript-ast',
           });
         }
-        ts.forEachChild(node, (child) => visit(child, name, name, currentShadowedNames));
+        ts.forEachChild(node, (child) =>
+          visit(child, name, name, currentShadowedNames),
+        );
         return;
       }
 
@@ -802,7 +802,9 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
             provenance: 'typescript-ast',
           });
         }
-        ts.forEachChild(node, (child) => visit(child, containerName, name, currentShadowedNames));
+        ts.forEachChild(node, (child) =>
+          visit(child, containerName, name, currentShadowedNames),
+        );
         return;
       }
 
@@ -844,7 +846,9 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
           isDefaultExport: false,
           location: getLocation(sourceFile, node),
         });
-        ts.forEachChild(node, (child) => visit(child, name, name, currentShadowedNames));
+        ts.forEachChild(node, (child) =>
+          visit(child, name, name, currentShadowedNames),
+        );
         return;
       }
 
@@ -1078,7 +1082,13 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
           });
         }
         const calleeInfo = getCalleeInfo(node.expression);
-        if (calleeInfo) {
+        const isShadowedUnqualifiedNew = Boolean(
+          calleeInfo &&
+            !calleeInfo.isMemberCall &&
+            !calleeInfo.qualifier &&
+            currentShadowedNames.has(calleeInfo.calleeName),
+        );
+        if (calleeInfo && !isShadowedUnqualifiedNew) {
           calls.push({
             calleeName: calleeInfo.calleeName,
             qualifier: calleeInfo.qualifier,
@@ -1103,7 +1113,12 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
       // 6. JSX Component references
       if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
         const tagInfo = getJsxTagInfo(node.tagName);
-        if (tagInfo) {
+        const isShadowedUnqualifiedTag = Boolean(
+          tagInfo &&
+            !tagInfo.qualifier &&
+            currentShadowedNames.has(tagInfo.symbolName),
+        );
+        if (tagInfo && !isShadowedUnqualifiedTag) {
           const location = getLocation(sourceFile, node.tagName);
           references.push({
             symbolName: tagInfo.symbolName,
@@ -1191,7 +1206,9 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
         return;
       }
 
-      ts.forEachChild(node, (child) => visit(child, containerName, callerName, currentShadowedNames));
+      ts.forEachChild(node, (child) =>
+        visit(child, containerName, callerName, currentShadowedNames),
+      );
     };
 
     visit(sourceFile);
@@ -1238,8 +1255,16 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
         continue;
       }
       const key =
-        [ref.referrerSymbolName ?? '', ref.symbolName, ref.qualifier ?? '', ref.isTypeReference ? '1' : '0'].join('|') +
-        '@' + ref.location.startLine + ':' + ref.location.startColumn;
+        [
+          ref.referrerSymbolName ?? '',
+          ref.symbolName,
+          ref.qualifier ?? '',
+          ref.isTypeReference ? '1' : '0',
+        ].join('|') +
+        '@' +
+        ref.location.startLine +
+        ':' +
+        ref.location.startColumn;
       if (!seenRefs.has(key)) {
         seenRefs.add(key);
         dedupedRefs.push(ref);
@@ -1250,8 +1275,16 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
     const seenCalls = new Set<string>();
     for (const call of calls) {
       const key =
-        [call.callerSymbolName ?? '', call.calleeName, call.qualifier ?? '', call.isDynamic ? '1' : '0'].join('|') +
-        '@' + call.location.startLine + ':' + call.location.startColumn;
+        [
+          call.callerSymbolName ?? '',
+          call.calleeName,
+          call.qualifier ?? '',
+          call.isDynamic ? '1' : '0',
+        ].join('|') +
+        '@' +
+        call.location.startLine +
+        ':' +
+        call.location.startColumn;
       if (!seenCalls.has(key)) {
         seenCalls.add(key);
         dedupedCalls.push(call);

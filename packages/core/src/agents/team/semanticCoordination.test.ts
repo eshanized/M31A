@@ -78,7 +78,6 @@ afterEach(async () => {
 });
 
 describe('inspectSemanticTaskOwnership', () => {
-
   it('returns unchecked when no paths or no active tasks are supplied', async () => {
     const root = await makeRoot();
     const impactService = makeImpactService();
@@ -246,7 +245,9 @@ describe('inspectSemanticTaskOwnership', () => {
         requireCertainAnalysis: true,
         getImpactService: () => impactService,
       }),
-    ).rejects.toThrow(/Cannot verify parallel task independence.*unresolved relationship/);
+    ).rejects.toThrow(
+      /Cannot verify parallel task independence.*unresolved relationship/,
+    );
     expect(impactService.explainDependency).toHaveBeenCalledTimes(2);
   });
 
@@ -292,6 +293,50 @@ describe('inspectSemanticTaskOwnership', () => {
         getImpactService: () => makeImpactService(),
       }),
     ).rejects.toThrow(/proposed task has no ownedPaths/);
+  });
+
+  it('fails closed in strict mode when ownedPaths resolve to no indexed source files', async () => {
+    const root = await makeRoot();
+    await writeSource(root, 'src/active.ts');
+    await expect(
+      inspectSemanticTaskOwnership({
+        workspaceRoot: root,
+        tasks: [activeTask()],
+        ownedPaths: ['README.md'],
+        requireCertainAnalysis: true,
+        getImpactService: () => makeImpactService(),
+      }),
+    ).rejects.toThrow(/did not resolve to indexed source files/);
+  });
+
+  it('fails closed in strict mode when file expansion is truncated without unresolved pairs', async () => {
+    const root = await makeRoot();
+    await writeSource(root, 'src/shared/a.ts');
+    await writeSource(root, 'src/shared/b.ts');
+    await expect(
+      inspectSemanticTaskOwnership({
+        workspaceRoot: root,
+        tasks: [activeTask(['src/shared'])],
+        ownedPaths: ['src/shared'],
+        maxFiles: 1,
+        requireCertainAnalysis: true,
+        getImpactService: () => makeImpactService(),
+      }),
+    ).rejects.toThrow(/and was truncated/);
+  });
+
+  it('fails closed in strict mode when unresolved ownership paths remain alongside valid paths', async () => {
+    const root = await makeRoot();
+    await writeSource(root, 'src/active.ts');
+    await expect(
+      inspectSemanticTaskOwnership({
+        workspaceRoot: root,
+        tasks: [activeTask()],
+        ownedPaths: ['src/active.ts', 'src/missing.ts'],
+        requireCertainAnalysis: true,
+        getImpactService: () => makeImpactService(),
+      }),
+    ).rejects.toThrow(/1 unresolved ownership path\(s\)/);
   });
 
   it('rejects a statically resolved dependency between active task boundaries', async () => {
