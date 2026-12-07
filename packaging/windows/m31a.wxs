@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package
+    Name="M31A"
+    Manufacturer="Eshan Roy"
+    Version="$(var.MsiVersion)"
+    UpgradeCode="$(var.UpgradeCode)"
+    Scope="perMachine"
+    InstallerVersion="500">
+
+    <SummaryInformation
+      Description="M31A CLI — Open-source terminal AI coding agent"
+      Manufacturer="Eshan Roy" />
+
+    <MajorUpgrade
+      AllowSameVersionUpgrades="yes"
+      DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="M31A" />
+    </StandardDirectory>
+
+    <Feature Id="ProductFeature" Title="M31A CLI" Level="1">
+      <ComponentGroupRef Id="PayloadFiles" />
+      <ComponentRef Id="PathEnvironment" />
+    </Feature>
+
+    <ComponentGroup Id="PayloadFiles" Directory="INSTALLFOLDER">
+      <Files Include="$(var.PayloadDir)\**" />
+    </ComponentGroup>
+
+    <Component
+      Id="PathEnvironment"
+      Directory="INSTALLFOLDER"
+      Guid="7C3F6B48-51E2-4B79-91F0-2D84A5E63011">
+      <CreateFolder />
+      <Environment
+        Id="M31APathEntry"
+        Name="PATH"
+        Value="[INSTALLFOLDER]"
+        Permanent="no"
+        Part="last"
+        Action="set"
+        System="yes" />
+    </Component>
+  </Package>
+</Wix>

@@ -1,0 +1,31 @@
+# Maintainer: Eshan Roy <eshanized@proton.me>
+pkgname=m31a
+pkgver=__ARCH_PKGVER__
+pkgrel=__ARCH_PKGREL__
+pkgdesc="Open-source terminal AI coding agent powered by NVIDIA NIM"
+arch=('x86_64')
+url="https://m31a.tonmoyinfrastructure.org/"
+license=('MIT')
+depends=('glibc' 'gcc-libs')
+optdepends=(
+  'git: git worktree and repository status integration'
+  'libsecret: system keyring credential storage'
+  'docker: container-based sandboxing'
+  'podman: rootless container sandboxing'
+)
+options=('!strip' '!debug')
+source=('m31a-payload.tar.gz' 'LICENSE')
+sha256sums=('__PAYLOAD_SHA256__' '__LICENSE_SHA256__')
+
+package() {
+  install -dm755 "${pkgdir}/usr/lib/m31a" "${pkgdir}/usr/bin"
+  cp -a "${srcdir}/payload/." "${pkgdir}/usr/lib/m31a/"
+  chmod 755 "${pkgdir}/usr/lib/m31a/m31a"
+
+  if [[ -d "${pkgdir}/usr/lib/m31a/vendor/ripgrep" ]]; then
+    find "${pkgdir}/usr/lib/m31a/vendor/ripgrep" -type f -exec chmod 755 {} +
+  fi
+
+  ln -s /usr/lib/m31a/m31a "${pkgdir}/usr/bin/m31a"
+  install -Dm644 "${srcdir}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+}

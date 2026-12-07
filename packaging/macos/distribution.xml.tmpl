@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+  <title>M31A __DISPLAY_VERSION__</title>
+  <organization>__IDENTIFIER__</organization>
+  <options customize="never" require-scripts="false" hostArchitectures="__HOST_ARCH__" />
+  <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true" />
+  <license file="LICENSE" />
+  <choices-outline>
+    <line choice="default">
+      <line choice="__IDENTIFIER__" />
+    </line>
+  </choices-outline>
+  <choice id="default" />
+  <choice id="__IDENTIFIER__" visible="false">
+    <pkg-ref id="__IDENTIFIER__" />
+  </choice>
+  <pkg-ref id="__IDENTIFIER__" version="__PKG_VERSION__" onConclusion="none">m31a-component.pkg</pkg-ref>
+</installer-gui-script>

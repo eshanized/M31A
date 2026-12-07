@@ -1,0 +1,230 @@
+import { existsSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+
+export const NFPM_VERSION = '2.49.0';
+export const NFPM_SHA256 = {
+  x64: '2afaa5ffb5e3493402e31e7c67a5a1fb42133e3f66fc315ca0051934125561c7',
+  arm64: 'd4eee71839e92c68cbd3b101640bad32d2856fc551acae0635be9118e48c9d9c',
+};
+
+export const WIX_VERSION = '6.0.2';
+export const WINDOWS_UPGRADE_CODE = 'A9C4E12B-7B4F-4E91-8A54-3B2E9D6F1C80';
+export const MACOS_PKG_IDENTIFIER = 'org.tonmoyinfrastructure.m31a.cli';
+
+const TARGET_INFO = {
+  'linux-x64': {
+    os: 'linux',
+    arch: 'x64',
+    binaryName: 'm31a',
+    nfpmArch: 'amd64',
+    debArch: 'amd64',
+    rpmArch: 'x86_64',
+    archLinuxArch: 'x86_64',
+  },
+  'linux-arm64': {
+    os: 'linux',
+    arch: 'arm64',
+    binaryName: 'm31a',
+    nfpmArch: 'arm64',
+    debArch: 'arm64',
+    rpmArch: 'aarch64',
+    archLinuxArch: null,
+  },
+  'darwin-x64': {
+    os: 'darwin',
+    arch: 'x64',
+    binaryName: 'm31a',
+    hostArch: 'x86_64',
+  },
+  'darwin-arm64': {
+    os: 'darwin',
+    arch: 'arm64',
+    binaryName: 'm31a',
+    hostArch: 'arm64',
+  },
+  'win32-x64': {
+    os: 'win32',
+    arch: 'x64',
+    binaryName: 'm31a.exe',
+  },
+};
+
+export const REQUIRED_COMPANION_DIRS = [
+  'builtin',
+  'bundled',
+  'docs',
+  'examples',
+  'worker',
+];
+
+/**
+ * Parses a release version or git tag (with or without leading `v`).
+ * @param {string} raw
+ */
+export function parseVersion(raw) {
+  if (typeof raw !== 'string' || !raw.trim()) {
+    throw new Error('Release version must be a non-empty string.');
+  }
+  const clean = raw.trim().replace(/^v/, '');
+  const match =
+    /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?(?:\+([0-9A-Za-z.-]+))?$/.exec(
+      clean,
+    );
+  if (!match) {
+    throw new Error(`Invalid semantic version: "${raw}"`);
+  }
+  const major = Number(match[1]);
+  const minor = Number(match[2]);
+  const patch = Number(match[3]);
+  const prerelease = match[4] || '';
+  return {
+    semver: prerelease
+      ? `${major}.${minor}.${patch}-${prerelease}`
+      : `${major}.${minor}.${patch}`,
+    major,
+    minor,
+    patch,
+    prerelease,
+    tag: `v${prerelease ? `${major}.${minor}.${patch}-${prerelease}` : `${major}.${minor}.${patch}`}`,
+  };
+}
+
+/**
+ * Converts a semantic version into OS packager-compatible versions where
+ * pre-releases always sort older than the corresponding final release.
+ * @param {string} raw
+ */
+export function formatTargetVersions(raw) {
+  const parsed = parseVersion(raw);
+  const base = `${parsed.major}.${parsed.minor}.${parsed.patch}`;
+
+  if (parsed.major > 255 || parsed.minor > 255 || parsed.patch > 65535) {
+    throw new Error(
+      `Version ${base} exceeds Windows Installer numeric limits (255.255.65535).`,
+    );
+  }
+
+  const deb = parsed.prerelease
+    ? `${base}~${parsed.prerelease.replace(/[^0-9A-Za-z.+~]/g, '.')}`
+    : base;
+  const rpmVersion = parsed.prerelease
+    ? `${base}~${parsed.prerelease.replace(/[^0-9A-Za-z._~]/g, '.')}`
+    : base;
+  // In Arch vercmp, `<patch><alpha...>` (no separating dot) sorts before `<patch>`.
+  const archPkgver = parsed.prerelease
+    ? `${base}${parsed.prerelease.replace(/[^0-9A-Za-z]/g, '').toLowerCase()}`
+    : base;
+
+  return {
+    ...parsed,
+    base,
+    deb,
+    rpmVersion,
+    rpmRelease: '1',
+    archPkgver,
+    archPkgrel: '1',
+    msiVersion: parsed.prerelease ? `${base}.0` : `${base}.1`,
+    pkgVersion: base,
+  };
+}
+
+export function getTargetInfo(target) {
+  const info = TARGET_INFO[target];
+  if (!info) {
+    throw new Error(
+      `Unsupported target "${target}". Expected one of: ${Object.keys(TARGET_INFO).join(', ')}`,
+    );
+  }
+  return info;
+}
+
+/**
+ * Computes deterministic output artifact filenames and paths.
+ * @param {{ rawVersion: string; target: string; outDir: string }} opts
+ */
+export function resolveArtifactPaths({ rawVersion, target, outDir }) {
+  const info = getTargetInfo(target);
+  const versions = formatTargetVersions(rawVersion);
+
+  switch (target) {
+    case 'linux-x64':
+      return {
+        deb: join(outDir, `m31a_${versions.deb}_${info.debArch}.deb`),
+        rpm: join(outDir, `m31a-${versions.rpmVersion}.${info.rpmArch}.rpm`),
+        arch: join(
+          outDir,
+          `m31a-${versions.archPkgver}-${info.archLinuxArch}.pkg.tar.zst`,
+        ),
+      };
+    case 'linux-arm64':
+      return {
+        deb: join(outDir, `m31a_${versions.deb}_${info.debArch}.deb`),
+        rpm: join(outDir, `m31a-${versions.rpmVersion}.${info.rpmArch}.rpm`),
+      };
+    case 'darwin-x64':
+    case 'darwin-arm64':
+      return {
+        pkg: join(outDir, `m31a-${versions.tag}-${target}.pkg`),
+        dmg: join(outDir, `m31a-${versions.tag}-${target}.dmg`),
+      };
+    case 'win32-x64':
+      return {
+        msi: join(outDir, `m31a-${versions.tag}-${target}.msi`),
+        exe: join(outDir, `m31a-${versions.tag}-${target}.exe`),
+      };
+    default:
+      throw new Error(`No artifacts defined for target ${target}`);
+  }
+}
+
+/**
+ * Validates that a staged `dist/{target}` directory contains the SEA binary
+ * and its companion bundle resources before building installers.
+ * @param {string} payloadDir
+ * @param {string} target
+ */
+export function validatePayloadDir(payloadDir, target) {
+  const info = getTargetInfo(target);
+  if (!existsSync(payloadDir) || !statSync(payloadDir).isDirectory()) {
+    throw new Error(`Payload directory not found: ${payloadDir}`);
+  }
+
+  const binPath = join(payloadDir, info.binaryName);
+  if (!existsSync(binPath)) {
+    throw new Error(`Expected SEA executable missing: ${binPath}`);
+  }
+  const binStat = statSync(binPath);
+  if (!binStat.isFile() || binStat.size === 0) {
+    throw new Error(`SEA executable is empty or invalid: ${binPath}`);
+  }
+
+  for (const relDir of REQUIRED_COMPANION_DIRS) {
+    const dirPath = join(payloadDir, relDir);
+    if (!existsSync(dirPath) || !statSync(dirPath).isDirectory()) {
+      throw new Error(
+        `Required companion resource directory "${relDir}" missing in ${payloadDir}`,
+      );
+    }
+  }
+
+  return { binPath, info };
+}
+
+/**
+ * Renders `packaging/linux/nfpm.yaml.tmpl` placeholders without touching env secrets.
+ * @param {string} templateText
+ * @param {Record<string, string>} vars
+ */
+export function renderTemplate(templateText, vars) {
+  let output = templateText;
+  for (const [key, value] of Object.entries(vars)) {
+    output = output.replaceAll(`__${key}__`, String(value));
+  }
+  const unresolved = output.match(/__[A-Z0-9_]+__/g);
+  if (unresolved) {
+    throw new Error(
+      `Unresolved template placeholders: ${[...new Set(unresolved)].join(', ')}`,
+    );
+  }
+  return output;
+}
