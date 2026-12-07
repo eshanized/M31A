@@ -152,9 +152,7 @@ describe('provider registry', () => {
     ).toThrow('Invalid provider baseUrl');
   });
 
-  it(
-    'registers Groq, OpenRouter, and TokenRouter with isolated defaults and never falls back to NVIDIA NIM',
-    () => {
+  it('registers all providers with isolated defaults and no NIM fallback', () => {
     const registry = createProviderRegistry({
       env: {
         GROQ_API_KEY: 'gsk-env',
@@ -218,6 +216,5 @@ describe('provider registry', () => {
     expect(() =>
       registry.registerProvider({ id: 'missing-url-custom' }),
     ).toThrow('requires a non-empty baseUrl');
-    },
-  );
+  });
 });

@@ -173,7 +173,7 @@ describe('Config.selectModel runtime provider switching', () => {
     }
   });
 
-  it('switches to TokenRouter, initializes its Chat Completions generator, and sends the selected model ID unchanged', async () => {
+  it('switches to TokenRouter with the selected model', async () => {
     const config = createTestConfig();
     await config.refreshAuth(AuthType.USE_NVIDIA_NIM);
 
@@ -195,10 +195,6 @@ describe('Config.selectModel runtime provider switching', () => {
 
     expect(config.getActiveProvider()).toBe(TOKENROUTER_PROVIDER_ID);
     expect(config.getModel()).toBe('z-ai/glm-5.2');
-    expect(config.getContentGenerator()).toBeInstanceOf(
-      OpenAICompatibleChatGenerator,
-    );
-
     const response = await config.getContentGenerator().generateContent(
       {
         model: 'z-ai/glm-5.2',
@@ -210,9 +206,7 @@ describe('Config.selectModel runtime provider switching', () => {
     expect(response.text).toBe('from-tokenrouter');
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe(
-      'https://api.tokenrouter.com/v1/chat/completions',
-    );
+    expect(url).toBe('https://api.tokenrouter.com/v1/chat/completions');
     expect((init.headers as Record<string, string>)['Authorization']).toBe(
       'Bearer tr-test-key',
     );

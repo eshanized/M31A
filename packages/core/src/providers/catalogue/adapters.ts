@@ -715,7 +715,7 @@ function isTokenRouterChatCompatibleModel(
       raw['supportedApiFormats'],
   );
   if (
-    apiFormats?.length &&
+    apiFormats.length &&
     !apiFormats.some((format) =>
       ['openai', 'openai-chat', 'chat-completions'].includes(format),
     )
@@ -804,10 +804,10 @@ export class GenericOpenAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
         typeof item['tool_calling'] === 'boolean'
           ? item['tool_calling']
           : rawCapabilities.some((value) =>
-                ['tool-calling', 'tool_calling', 'function-calling'].includes(
-                  value,
-                ),
-              ) || supportedParameters.includes('tools');
+              ['tool-calling', 'tool_calling', 'function-calling'].includes(
+                value,
+              ),
+            ) || supportedParameters.includes('tools');
       const reasoning =
         typeof item['reasoning'] === 'boolean'
           ? item['reasoning']
@@ -815,7 +815,9 @@ export class GenericOpenAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
       const vision =
         typeof item['vision'] === 'boolean'
           ? item['vision']
-          : rawCapabilities.some((value) => ['image', 'vision'].includes(value));
+          : rawCapabilities.some((value) =>
+              ['image', 'vision'].includes(value),
+            );
       const streaming =
         typeof item['streaming'] === 'boolean' ? item['streaming'] : undefined;
       const modelCapabilities: DiscoveredModelCapabilities = {

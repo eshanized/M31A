@@ -30,12 +30,17 @@ function createSseStream(events: string[]): ReadableStream<Uint8Array> {
   });
 }
 
-describe('OpenAICompatibleChatGenerator (Groq, OpenRouter & TokenRouter separation from NIM)', () => {
-  it('dispatches TokenRouter through OpenAI-compatible Chat Completions', async () => {
+describe('OpenAI-compatible provider separation from NIM', () => {
+  it('uses TokenRouter Chat Completions for non-streaming requests', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
-          choices: [{ message: { content: 'TokenRouter OK' }, finish_reason: 'stop' }],
+          choices: [
+            {
+              message: { content: 'TokenRouter OK' },
+              finish_reason: 'stop',
+            },
+          ],
           usage: { prompt_tokens: 8, completion_tokens: 3, total_tokens: 11 },
         }),
         { status: 200 },
