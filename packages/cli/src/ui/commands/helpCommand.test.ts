@@ -36,5 +36,4 @@ describe('helpCommand', () => {
     expect(helpCommand.kind).toBe(CommandKind.BUILT_IN);
     expect(helpCommand.description).toBe('For help on m31a');
   });
-
 });

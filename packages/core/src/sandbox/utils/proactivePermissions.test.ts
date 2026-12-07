@@ -269,6 +269,28 @@ describe('proactivePermissions', () => {
       }
     });
 
+    it('includes absolute SSH_AUTH_SOCK for ssh commands and ignores relative values', async () => {
+      vi.mocked(fs.promises.access).mockResolvedValue(undefined);
+      const absoluteSock = '/tmp/ssh-agent.sock';
+      const sshWithSock = await getProactiveToolSuggestions('ssh', {
+        HOME: homeDir,
+        SSH_AUTH_SOCK: absoluteSock,
+      });
+      expect(sshWithSock?.network).toBe(true);
+      expect(sshWithSock?.fileSystem?.read).toContain(
+        path.join(homeDir, '.ssh'),
+      );
+      expect(sshWithSock?.fileSystem?.read).toContain(absoluteSock);
+
+      const sshWithRelativeSock = await getProactiveToolSuggestions('ssh', {
+        HOME: homeDir,
+        SSH_AUTH_SOCK: 'relative/ssh-agent.sock',
+      });
+      expect(sshWithRelativeSock?.fileSystem?.read).not.toContain(
+        'relative/ssh-agent.sock',
+      );
+    });
+
     it('supports Windows package-manager and GitHub CLI paths', async () => {
       vi.mocked(os.platform).mockReturnValue('win32');
       const appData = 'C:\\Users\\testuser\\AppData\\Roaming';
@@ -280,12 +302,8 @@ describe('proactivePermissions', () => {
       };
       vi.mocked(fs.promises.access).mockResolvedValue(undefined);
       const npm = await getProactiveToolSuggestions('npx.exe', environment);
-      expect(npm?.fileSystem?.write).toContain(
-        path.join(appData, 'npm'),
-      );
-      expect(npm?.fileSystem?.write).toContain(
-        path.join(appData, 'npm-cache'),
-      );
+      expect(npm?.fileSystem?.write).toContain(path.join(appData, 'npm'));
+      expect(npm?.fileSystem?.write).toContain(path.join(appData, 'npm-cache'));
       expect(npm?.fileSystem?.write).toContain(
         path.join(localAppData, 'npm-cache'),
       );
@@ -355,6 +373,5 @@ describe('proactivePermissions', () => {
         path.join(homeDir, 'AppData', 'Roaming', 'GitHub CLI'),
       );
     });
-
   });
 });

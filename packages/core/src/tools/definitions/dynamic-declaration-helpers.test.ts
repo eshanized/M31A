@@ -7,9 +7,7 @@ describe('getShellToolDescription', () => {
     expect(description).toContain(
       'Any executable available on the effective PATH can be invoked',
     );
-    expect(description).toContain(
-      'there is no vendor-specific CLI allowlist',
-    );
+    expect(description).toContain('there is no vendor-specific CLI allowlist');
     expect(description).toContain(
       'Finding an executable does not grant network, filesystem, daemon/socket, or credential access',
     );

@@ -39,7 +39,7 @@ export function useBanner(bannerData: BannerData) {
     activeText !== '' && currentBannerCount < DEFAULT_MAX_BANNER_SHOWN_COUNT;
 
   const rawBannerText = showBanner ? activeText : '';
-  let bannerText = normalizeEscapedNewlines(rawBannerText);
+  const bannerText = normalizeEscapedNewlines(rawBannerText);
 
   useEffect(() => {
     if (showBanner && activeText) {
