@@ -4,11 +4,11 @@
   </style>
   <rect width="920" height="71" fill="#000000" />
   <g transform="translate(10, 10)">
-    <text x="0" y="2" fill="#7aa2f7" textLength="900" lengthAdjust="spacingAndGlyphs">━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</text>
-    <text x="9" y="19" fill="#a78bfa" textLength="18" lengthAdjust="spacingAndGlyphs" font-weight="bold">❯ </text>
-    <text x="27" y="19" fill="#eceef4" textLength="9" lengthAdjust="spacingAndGlyphs">👍</text>
-    <rect x="36" y="17" width="9" height="17" fill="#eceef4" />
+    <text x="0" y="2" fill="#6cb4eb" textLength="900" lengthAdjust="spacingAndGlyphs">━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</text>
+    <text x="9" y="19" fill="#8ccf7e" textLength="18" lengthAdjust="spacingAndGlyphs" font-weight="bold">❯ </text>
+    <text x="27" y="19" fill="#edf2ee" textLength="9" lengthAdjust="spacingAndGlyphs">👍</text>
+    <rect x="36" y="17" width="9" height="17" fill="#edf2ee" />
     <text x="36" y="19" fill="#000000" textLength="9" lengthAdjust="spacingAndGlyphs">A</text>
-    <text x="0" y="36" fill="#7aa2f7" textLength="900" lengthAdjust="spacingAndGlyphs">━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</text>
+    <text x="0" y="36" fill="#6cb4eb" textLength="900" lengthAdjust="spacingAndGlyphs">━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</text>
   </g>
 </svg>

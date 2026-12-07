@@ -200,7 +200,7 @@ describe('Hint Visibility', () => {
       <ThemeDialog {...baseProps} settings={settings} />,
       {
         settings,
-        uiState: { terminalBackgroundColor: '#111216' },
+        uiState: { terminalBackgroundColor: DEFAULT_THEME.colors.Background },
       },
     );
 
@@ -229,7 +229,7 @@ describe('Hint Visibility', () => {
       <ThemeDialog {...baseProps} settings={settings} />,
       {
         settings,
-        uiState: { terminalBackgroundColor: '#111216' },
+        uiState: { terminalBackgroundColor: DEFAULT_THEME.colors.Background },
       },
     );
 

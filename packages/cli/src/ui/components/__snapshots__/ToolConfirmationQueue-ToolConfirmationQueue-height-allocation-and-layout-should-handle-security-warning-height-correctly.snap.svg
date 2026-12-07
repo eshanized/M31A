@@ -4,110 +4,110 @@
   </style>
   <rect width="740" height="428" fill="#000000" />
   <g transform="translate(10, 10)">
-    <text x="0" y="2" fill="#383c43" textLength="720" lengthAdjust="spacingAndGlyphs">╭──────────────────────────────────────────────────────────────────────────────╮</text>
-    <text x="0" y="19" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="19" fill="#e5a93c" textLength="81" lengthAdjust="spacingAndGlyphs" font-weight="bold">? Shell  </text>
-    <text x="99" y="19" fill="#eceef4" textLength="396" lengthAdjust="spacingAndGlyphs">Executes a bash command with a deceptive URL</text>
-    <text x="648" y="19" fill="#8d95a8" textLength="54" lengthAdjust="spacingAndGlyphs">3 of 3</text>
-    <text x="711" y="19" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="36" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="36" fill="#8d95a8" textLength="225" lengthAdjust="spacingAndGlyphs">... 6 hidden (Ctrl+O) ...</text>
-    <text x="711" y="36" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="53" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="53" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="36" y="53" fill="#5fd4c8" textLength="36" lengthAdjust="spacingAndGlyphs">echo</text>
-    <text x="81" y="53" fill="#4cc38a" textLength="81" lengthAdjust="spacingAndGlyphs">&quot;Line 44&quot;</text>
-    <text x="693" y="53" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="711" y="53" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="70" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="70" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="36" y="70" fill="#5fd4c8" textLength="36" lengthAdjust="spacingAndGlyphs">echo</text>
-    <text x="81" y="70" fill="#4cc38a" textLength="81" lengthAdjust="spacingAndGlyphs">&quot;Line 45&quot;</text>
-    <text x="693" y="70" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="711" y="70" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="87" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="87" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="36" y="87" fill="#5fd4c8" textLength="36" lengthAdjust="spacingAndGlyphs">echo</text>
-    <text x="81" y="87" fill="#4cc38a" textLength="81" lengthAdjust="spacingAndGlyphs">&quot;Line 46&quot;</text>
-    <text x="693" y="87" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="711" y="87" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="104" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="104" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="36" y="104" fill="#5fd4c8" textLength="36" lengthAdjust="spacingAndGlyphs">echo</text>
-    <text x="81" y="104" fill="#4cc38a" textLength="81" lengthAdjust="spacingAndGlyphs">&quot;Line 47&quot;</text>
-    <text x="693" y="104" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="711" y="104" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="121" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="121" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="36" y="121" fill="#5fd4c8" textLength="36" lengthAdjust="spacingAndGlyphs">echo</text>
-    <text x="81" y="121" fill="#4cc38a" textLength="81" lengthAdjust="spacingAndGlyphs">&quot;Line 48&quot;</text>
-    <text x="693" y="121" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="711" y="121" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="138" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="138" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="36" y="138" fill="#5fd4c8" textLength="36" lengthAdjust="spacingAndGlyphs">echo</text>
-    <text x="81" y="138" fill="#4cc38a" textLength="81" lengthAdjust="spacingAndGlyphs">&quot;Line 49&quot;</text>
-    <text x="693" y="138" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="711" y="138" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="155" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="155" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="36" y="155" fill="#5fd4c8" textLength="36" lengthAdjust="spacingAndGlyphs">echo</text>
-    <text x="81" y="155" fill="#4cc38a" textLength="81" lengthAdjust="spacingAndGlyphs">&quot;Line 50&quot;</text>
-    <text x="693" y="155" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="711" y="155" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="172" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="172" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="36" y="172" fill="#eceef4" textLength="189" lengthAdjust="spacingAndGlyphs">curl https://täst.com</text>
-    <text x="693" y="172" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="711" y="172" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="189" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="189" fill="#383c43" textLength="684" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────────────────────────╯</text>
-    <text x="711" y="189" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="206" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="711" y="206" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="223" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="223" fill="#e5a93c" textLength="18" lengthAdjust="spacingAndGlyphs">⚠ </text>
-    <text x="45" y="223" fill="#e5a93c" textLength="72" lengthAdjust="spacingAndGlyphs" font-weight="bold">Warning:</text>
-    <text x="117" y="223" fill="#e5a93c" textLength="243" lengthAdjust="spacingAndGlyphs"> Deceptive URL(s) detected:</text>
-    <text x="711" y="223" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="240" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="711" y="240" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="257" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="72" y="257" fill="#e5a93c" textLength="81" lengthAdjust="spacingAndGlyphs" font-weight="bold">Original:</text>
-    <text x="162" y="257" fill="#7aa2f7" textLength="153" lengthAdjust="spacingAndGlyphs">https://täst.com/</text>
-    <text x="711" y="257" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="274" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="72" y="274" fill="#e5a93c" textLength="207" lengthAdjust="spacingAndGlyphs" font-weight="bold">Actual Host (Punycode):</text>
-    <text x="288" y="274" fill="#7aa2f7" textLength="216" lengthAdjust="spacingAndGlyphs">https://xn--tst-qla.com/</text>
-    <text x="711" y="274" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="291" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="711" y="291" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="308" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="2" fill="#383d3b" textLength="720" lengthAdjust="spacingAndGlyphs">╭──────────────────────────────────────────────────────────────────────────────╮</text>
+    <text x="0" y="19" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="19" fill="#e6c373" textLength="81" lengthAdjust="spacingAndGlyphs" font-weight="bold">? Shell  </text>
+    <text x="99" y="19" fill="#edf2ee" textLength="396" lengthAdjust="spacingAndGlyphs">Executes a bash command with a deceptive URL</text>
+    <text x="648" y="19" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">3 of 3</text>
+    <text x="711" y="19" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="36" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="36" fill="#8d9893" textLength="225" lengthAdjust="spacingAndGlyphs">... 6 hidden (Ctrl+O) ...</text>
+    <text x="711" y="36" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="53" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="53" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="36" y="53" fill="#63d2c3" textLength="36" lengthAdjust="spacingAndGlyphs">echo</text>
+    <text x="81" y="53" fill="#5ec488" textLength="81" lengthAdjust="spacingAndGlyphs">&quot;Line 44&quot;</text>
+    <text x="693" y="53" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="711" y="53" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="70" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="70" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="36" y="70" fill="#63d2c3" textLength="36" lengthAdjust="spacingAndGlyphs">echo</text>
+    <text x="81" y="70" fill="#5ec488" textLength="81" lengthAdjust="spacingAndGlyphs">&quot;Line 45&quot;</text>
+    <text x="693" y="70" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="711" y="70" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="87" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="87" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="36" y="87" fill="#63d2c3" textLength="36" lengthAdjust="spacingAndGlyphs">echo</text>
+    <text x="81" y="87" fill="#5ec488" textLength="81" lengthAdjust="spacingAndGlyphs">&quot;Line 46&quot;</text>
+    <text x="693" y="87" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="711" y="87" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="104" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="104" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="36" y="104" fill="#63d2c3" textLength="36" lengthAdjust="spacingAndGlyphs">echo</text>
+    <text x="81" y="104" fill="#5ec488" textLength="81" lengthAdjust="spacingAndGlyphs">&quot;Line 47&quot;</text>
+    <text x="693" y="104" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="711" y="104" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="121" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="121" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="36" y="121" fill="#63d2c3" textLength="36" lengthAdjust="spacingAndGlyphs">echo</text>
+    <text x="81" y="121" fill="#5ec488" textLength="81" lengthAdjust="spacingAndGlyphs">&quot;Line 48&quot;</text>
+    <text x="693" y="121" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="711" y="121" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="138" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="138" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="36" y="138" fill="#63d2c3" textLength="36" lengthAdjust="spacingAndGlyphs">echo</text>
+    <text x="81" y="138" fill="#5ec488" textLength="81" lengthAdjust="spacingAndGlyphs">&quot;Line 49&quot;</text>
+    <text x="693" y="138" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="711" y="138" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="155" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="155" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="36" y="155" fill="#63d2c3" textLength="36" lengthAdjust="spacingAndGlyphs">echo</text>
+    <text x="81" y="155" fill="#5ec488" textLength="81" lengthAdjust="spacingAndGlyphs">&quot;Line 50&quot;</text>
+    <text x="693" y="155" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="711" y="155" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="172" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="172" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="36" y="172" fill="#edf2ee" textLength="189" lengthAdjust="spacingAndGlyphs">curl https://täst.com</text>
+    <text x="693" y="172" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="711" y="172" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="189" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="189" fill="#383d3b" textLength="684" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────────────────────────╯</text>
+    <text x="711" y="189" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="206" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="711" y="206" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="223" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="223" fill="#e6c373" textLength="18" lengthAdjust="spacingAndGlyphs">⚠ </text>
+    <text x="45" y="223" fill="#e6c373" textLength="72" lengthAdjust="spacingAndGlyphs" font-weight="bold">Warning:</text>
+    <text x="117" y="223" fill="#e6c373" textLength="243" lengthAdjust="spacingAndGlyphs"> Deceptive URL(s) detected:</text>
+    <text x="711" y="223" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="240" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="711" y="240" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="257" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="72" y="257" fill="#e6c373" textLength="81" lengthAdjust="spacingAndGlyphs" font-weight="bold">Original:</text>
+    <text x="162" y="257" fill="#6cb4eb" textLength="153" lengthAdjust="spacingAndGlyphs">https://täst.com/</text>
+    <text x="711" y="257" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="274" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="72" y="274" fill="#e6c373" textLength="207" lengthAdjust="spacingAndGlyphs" font-weight="bold">Actual Host (Punycode):</text>
+    <text x="288" y="274" fill="#6cb4eb" textLength="216" lengthAdjust="spacingAndGlyphs">https://xn--tst-qla.com/</text>
+    <text x="711" y="274" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="291" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="711" y="291" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="308" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="9" y="308" fill="#ffffff" textLength="180" lengthAdjust="spacingAndGlyphs"> Allow execution of </text>
-    <text x="189" y="308" fill="#e5a93c" textLength="63" lengthAdjust="spacingAndGlyphs" font-weight="bold">[Shell]</text>
+    <text x="189" y="308" fill="#e6c373" textLength="63" lengthAdjust="spacingAndGlyphs" font-weight="bold">[Shell]</text>
     <text x="252" y="308" fill="#ffffff" textLength="459" lengthAdjust="spacingAndGlyphs">?                                                  </text>
-    <text x="711" y="308" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="325" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="711" y="325" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="342" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <rect x="18" y="340" width="9" height="17" fill="#182031" />
-    <text x="18" y="342" fill="#7aa2f7" textLength="9" lengthAdjust="spacingAndGlyphs">●</text>
-    <rect x="27" y="340" width="9" height="17" fill="#182031" />
-    <rect x="36" y="340" width="18" height="17" fill="#182031" />
-    <text x="36" y="342" fill="#7aa2f7" textLength="18" lengthAdjust="spacingAndGlyphs">1.</text>
-    <rect x="54" y="340" width="9" height="17" fill="#182031" />
-    <rect x="63" y="340" width="90" height="17" fill="#182031" />
-    <text x="63" y="342" fill="#7aa2f7" textLength="90" lengthAdjust="spacingAndGlyphs">Allow once</text>
-    <rect x="153" y="340" width="135" height="17" fill="#182031" />
-    <text x="711" y="342" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="359" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="36" y="359" fill="#eceef4" textLength="18" lengthAdjust="spacingAndGlyphs">2.</text>
-    <text x="63" y="359" fill="#eceef4" textLength="198" lengthAdjust="spacingAndGlyphs">Allow for this session</text>
-    <text x="711" y="359" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="376" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="36" y="376" fill="#eceef4" textLength="18" lengthAdjust="spacingAndGlyphs">3.</text>
-    <text x="63" y="376" fill="#eceef4" textLength="225" lengthAdjust="spacingAndGlyphs">No, suggest changes (esc)</text>
-    <text x="711" y="376" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="393" fill="#383c43" textLength="720" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────────────────────────────╯</text>
+    <text x="711" y="308" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="325" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="711" y="325" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="342" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <rect x="18" y="340" width="9" height="17" fill="#16242f" />
+    <text x="18" y="342" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">●</text>
+    <rect x="27" y="340" width="9" height="17" fill="#16242f" />
+    <rect x="36" y="340" width="18" height="17" fill="#16242f" />
+    <text x="36" y="342" fill="#6cb4eb" textLength="18" lengthAdjust="spacingAndGlyphs">1.</text>
+    <rect x="54" y="340" width="9" height="17" fill="#16242f" />
+    <rect x="63" y="340" width="90" height="17" fill="#16242f" />
+    <text x="63" y="342" fill="#6cb4eb" textLength="90" lengthAdjust="spacingAndGlyphs">Allow once</text>
+    <rect x="153" y="340" width="135" height="17" fill="#16242f" />
+    <text x="711" y="342" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="359" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="36" y="359" fill="#edf2ee" textLength="18" lengthAdjust="spacingAndGlyphs">2.</text>
+    <text x="63" y="359" fill="#edf2ee" textLength="198" lengthAdjust="spacingAndGlyphs">Allow for this session</text>
+    <text x="711" y="359" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="376" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="36" y="376" fill="#edf2ee" textLength="18" lengthAdjust="spacingAndGlyphs">3.</text>
+    <text x="63" y="376" fill="#edf2ee" textLength="225" lengthAdjust="spacingAndGlyphs">No, suggest changes (esc)</text>
+    <text x="711" y="376" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="393" fill="#383d3b" textLength="720" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────────────────────────────╯</text>
   </g>
 </svg>

@@ -2,41 +2,41 @@
   --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  --color-violet-50: #f6f2ff;
-  --color-violet-100: #eee5ff;
-  --color-violet-200: #deceff;
-  --color-violet-300: #c8a8ff;
-  --color-violet-400: #b180ff;
-  --color-violet-500: #8650ed;
-  --color-violet-600: #7339df;
-  --color-violet-700: #6028c4;
-  --color-violet-800: #4f229f;
-  --color-violet-900: #411d80;
-  --color-violet-950: #260f56;
+  --color-green-50: #f3fbf1;
+  --color-green-100: #e2f6dd;
+  --color-green-200: #c7ecbf;
+  --color-green-300: #a5df99;
+  --color-green-400: #8ccf7e;
+  --color-green-500: #55ab56;
+  --color-green-600: #3d8e44;
+  --color-green-700: #2d7a3e;
+  --color-green-800: #235b32;
+  --color-green-900: #1b4728;
+  --color-green-950: #0e2816;
 }
 
 :root {
-  --m31-brand: #8650ed;
-  --m31-brand-2: #9a6cf1;
-  --m31-brand-soft: rgba(134, 80, 237, 0.14);
-  --m31-ink: #1a1230;
-  --m31-muted: #6d6580;
+  --m31-brand: #2d7a3e;
+  --m31-brand-2: #4da87d;
+  --m31-brand-soft: rgba(45, 122, 62, 0.12);
+  --m31-ink: #161b18;
+  --m31-muted: #5a6860;
   --m31-surface: #ffffff;
-  --m31-surface-alt: #f7f4fd;
-  --m31-line: rgba(28, 18, 52, 0.11);
-  --m31-glow: rgba(134, 80, 237, 0.2);
+  --m31-surface-alt: #f4f8f5;
+  --m31-line: rgba(22, 27, 24, 0.11);
+  --m31-glow: rgba(140, 207, 126, 0.28);
 }
 
 html.dark {
-  --m31-brand: #b180ff;
-  --m31-brand-2: #9a61ff;
-  --m31-brand-soft: rgba(177, 128, 255, 0.2);
-  --m31-ink: #f2ecff;
-  --m31-muted: #aaa0c0;
-  --m31-surface: #161023;
-  --m31-surface-alt: #1b142b;
-  --m31-line: rgba(226, 210, 255, 0.13);
-  --m31-glow: rgba(177, 128, 255, 0.26);
+  --m31-brand: #8ccf7e;
+  --m31-brand-2: #6cb4eb;
+  --m31-brand-soft: rgba(140, 207, 126, 0.18);
+  --m31-ink: #edf2ee;
+  --m31-muted: #9aa8a0;
+  --m31-surface: #111315;
+  --m31-surface-alt: #171a1e;
+  --m31-line: rgba(237, 242, 238, 0.12);
+  --m31-glow: rgba(140, 207, 126, 0.24);
 }
 
 html {
@@ -244,14 +244,14 @@ html[lang^='hi'] :is(h1, h2, h3, .m31-kicker, .m31-doc-card-tag) {
 
 .m31-band {
   background:
-    radial-gradient(700px 360px at 85% 10%, rgba(134, 80, 237, 0.24), transparent 62%),
-    linear-gradient(150deg, #171029, #0d0918 70%);
-  color: #f4eeff;
+    radial-gradient(700px 360px at 85% 10%, rgba(140, 207, 126, 0.2), transparent 62%),
+    linear-gradient(150deg, #121b16, #0b100d 70%);
+  color: #edf2ee;
 }
 
-.m31-band .m31-kicker { color: #c4a0ff; }
-.m31-band .m31-section-head h2 { color: #f6f0ff; }
-.m31-band .m31-section-head p { color: #c2b5da; }
+.m31-band .m31-kicker { color: #b9eab0; }
+.m31-band .m31-section-head h2 { color: #edf2ee; }
+.m31-band .m31-section-head p { color: #b2c2b9; }
 
 .m31-steps {
   display: grid;
@@ -260,12 +260,12 @@ html[lang^='hi'] :is(h1, h2, h3, .m31-kicker, .m31-doc-card-tag) {
 }
 
 .m31-step {
-  border-top: 2px solid rgba(177, 128, 255, 0.4);
+  border-top: 2px solid rgba(140, 207, 126, 0.42);
   padding-top: 1.1rem;
 }
 
 .m31-step-number {
-  color: #c4a0ff;
+  color: #8ccf7e;
   font-family: var(--font-mono);
   font-size: 0.8rem;
 }
@@ -278,7 +278,7 @@ html[lang^='hi'] :is(h1, h2, h3, .m31-kicker, .m31-doc-card-tag) {
 
 .m31-step p {
   margin: 0;
-  color: #bcb0d2;
+  color: #aebdb5;
   font-size: 0.9rem;
   line-height: 1.55;
 }
@@ -404,13 +404,13 @@ html[lang^='hi'] :is(h1, h2, h3, .m31-kicker, .m31-doc-card-tag) {
 
 .m31-cta {
   background:
-    radial-gradient(600px 300px at 20% 120%, rgba(134, 80, 237, 0.3), transparent 65%),
-    linear-gradient(120deg, #1c1132, #120b21);
-  color: #f5efff;
+    radial-gradient(600px 300px at 20% 120%, rgba(140, 207, 126, 0.24), transparent 65%),
+    linear-gradient(120deg, #14211a, #0c120f);
+  color: #edf2ee;
 }
 
-.m31-cta h2 { color: #f5efff; margin: 0 0 0.35rem; font-size: 1.9rem; font-weight: 800; }
-.m31-cta p { color: #c3b6dc; }
+.m31-cta h2 { color: #edf2ee; margin: 0 0 0.35rem; font-size: 1.9rem; font-weight: 800; }
+.m31-cta p { color: #b4c4bc; }
 
 @media (max-width: 900px) {
   .m31-bento,

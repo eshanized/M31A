@@ -4,177 +4,177 @@
   </style>
   <rect width="1100" height="632" fill="#000000" />
   <g transform="translate(10, 10)">
-    <text x="0" y="2" fill="#383c43" textLength="1080" lengthAdjust="spacingAndGlyphs">╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮</text>
-    <text x="0" y="19" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="1071" y="19" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="36" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="2" fill="#383d3b" textLength="1080" lengthAdjust="spacingAndGlyphs">╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮</text>
+    <text x="0" y="19" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="1071" y="19" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="36" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="27" y="36" fill="#ffffff" textLength="153" lengthAdjust="spacingAndGlyphs" font-weight="bold">Configure Sidebar</text>
-    <text x="1071" y="36" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="53" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="1071" y="53" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="70" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="27" y="70" fill="#8d95a8" textLength="405" lengthAdjust="spacingAndGlyphs">Select which items to display in the sidebar.</text>
-    <text x="1071" y="70" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="87" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="1071" y="87" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="104" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="104" fill="#4cc38a" textLength="27" lengthAdjust="spacingAndGlyphs">[✓]</text>
-    <text x="72" y="104" fill="#eceef4" textLength="90" lengthAdjust="spacingAndGlyphs"> workspace</text>
-    <text x="765" y="104" fill="#383c43" textLength="288" lengthAdjust="spacingAndGlyphs">┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓</text>
-    <text x="1071" y="104" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="121" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="121" fill="#8d95a8" textLength="234" lengthAdjust="spacingAndGlyphs"> Current working directory</text>
-    <text x="765" y="121" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="783" y="121" fill="#a78bfa" textLength="54" lengthAdjust="spacingAndGlyphs" font-weight="bold">◈ M31A</text>
-    <text x="963" y="121" fill="#8d95a8" textLength="72" lengthAdjust="spacingAndGlyphs">Preview:</text>
-    <text x="1044" y="121" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="1071" y="121" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="138" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="138" fill="#4cc38a" textLength="27" lengthAdjust="spacingAndGlyphs">[✓]</text>
-    <text x="72" y="138" fill="#eceef4" textLength="99" lengthAdjust="spacingAndGlyphs"> git-branch</text>
-    <text x="765" y="138" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="783" y="138" fill="#383c43" textLength="252" lengthAdjust="spacingAndGlyphs">────────────────────────────</text>
-    <text x="1044" y="138" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="1071" y="138" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="155" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="155" fill="#8d95a8" textLength="477" lengthAdjust="spacingAndGlyphs"> Current git branch name (not shown when unavailable)</text>
-    <text x="765" y="155" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="783" y="155" fill="#8d95a8" textLength="198" lengthAdjust="spacingAndGlyphs">workspace (/directory)</text>
-    <text x="1044" y="155" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="1071" y="155" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="172" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="172" fill="#4cc38a" textLength="27" lengthAdjust="spacingAndGlyphs">[✓]</text>
-    <text x="72" y="172" fill="#eceef4" textLength="72" lengthAdjust="spacingAndGlyphs"> sandbox</text>
-    <text x="765" y="172" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="783" y="172" fill="#eceef4" textLength="126" lengthAdjust="spacingAndGlyphs">~/project/path</text>
-    <text x="1044" y="172" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="1071" y="172" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="189" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="189" fill="#8d95a8" textLength="297" lengthAdjust="spacingAndGlyphs"> Sandbox type and trust indicator</text>
-    <text x="765" y="189" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="1044" y="189" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="1071" y="189" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="206" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="206" fill="#4cc38a" textLength="27" lengthAdjust="spacingAndGlyphs">[✓]</text>
-    <text x="72" y="206" fill="#eceef4" textLength="99" lengthAdjust="spacingAndGlyphs"> model-name</text>
-    <text x="765" y="206" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="783" y="206" fill="#8d95a8" textLength="54" lengthAdjust="spacingAndGlyphs">branch</text>
-    <text x="1044" y="206" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="1071" y="206" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="223" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="223" fill="#8d95a8" textLength="225" lengthAdjust="spacingAndGlyphs"> Current model identifier</text>
-    <text x="765" y="223" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="783" y="223" fill="#eceef4" textLength="54" lengthAdjust="spacingAndGlyphs">master</text>
-    <text x="1044" y="223" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="1071" y="223" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="240" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="240" fill="#8d95a8" textLength="27" lengthAdjust="spacingAndGlyphs">[ ]</text>
-    <text x="72" y="240" fill="#eceef4" textLength="117" lengthAdjust="spacingAndGlyphs"> context-used</text>
-    <text x="765" y="240" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="1044" y="240" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="1071" y="240" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="257" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="257" fill="#8d95a8" textLength="306" lengthAdjust="spacingAndGlyphs"> Percentage of context window used</text>
-    <text x="765" y="257" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="783" y="257" fill="#8d95a8" textLength="63" lengthAdjust="spacingAndGlyphs">sandbox</text>
-    <text x="1044" y="257" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="1071" y="257" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="274" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="274" fill="#8d95a8" textLength="27" lengthAdjust="spacingAndGlyphs">[ ]</text>
-    <text x="72" y="274" fill="#eceef4" textLength="117" lengthAdjust="spacingAndGlyphs"> memory-usage</text>
-    <text x="765" y="274" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="783" y="274" fill="#4cc38a" textLength="54" lengthAdjust="spacingAndGlyphs">docker</text>
-    <text x="1044" y="274" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="1071" y="274" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="291" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="291" fill="#8d95a8" textLength="279" lengthAdjust="spacingAndGlyphs"> Memory used by the application</text>
-    <text x="765" y="291" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="1044" y="291" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="1071" y="291" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="308" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="308" fill="#8d95a8" textLength="27" lengthAdjust="spacingAndGlyphs">[ ]</text>
-    <text x="72" y="308" fill="#eceef4" textLength="99" lengthAdjust="spacingAndGlyphs"> session-id</text>
-    <text x="765" y="308" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="783" y="308" fill="#8d95a8" textLength="54" lengthAdjust="spacingAndGlyphs">/model</text>
-    <text x="1044" y="308" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="1071" y="308" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="325" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="325" fill="#8d95a8" textLength="378" lengthAdjust="spacingAndGlyphs"> Unique identifier for the current session</text>
-    <text x="765" y="325" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="783" y="325" fill="#eceef4" textLength="252" lengthAdjust="spacingAndGlyphs">nvidia/nemotron-3-ultra-550…</text>
-    <text x="1044" y="325" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="1071" y="325" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="342" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="342" fill="#8d95a8" textLength="27" lengthAdjust="spacingAndGlyphs">[ ]</text>
-    <text x="72" y="342" fill="#eceef4" textLength="81" lengthAdjust="spacingAndGlyphs"> hostname</text>
-    <text x="765" y="342" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="1044" y="342" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="1071" y="342" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="359" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="359" fill="#8d95a8" textLength="225" lengthAdjust="spacingAndGlyphs"> Current machine hostname</text>
-    <text x="765" y="359" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <rect x="783" y="357" width="36" height="17" fill="#182031" />
-    <text x="783" y="359" fill="#eceef4" textLength="36" lengthAdjust="spacingAndGlyphs" font-weight="bold">diff</text>
-    <rect x="819" y="357" width="216" height="17" fill="#182031" />
-    <text x="1044" y="359" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="1071" y="359" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="376" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="376" fill="#8d95a8" textLength="27" lengthAdjust="spacingAndGlyphs">[ ]</text>
-    <text x="72" y="376" fill="#eceef4" textLength="45" lengthAdjust="spacingAndGlyphs"> auth</text>
-    <text x="765" y="376" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <rect x="783" y="374" width="27" height="17" fill="#182031" />
-    <text x="783" y="376" fill="#4cc38a" textLength="27" lengthAdjust="spacingAndGlyphs">+12</text>
-    <rect x="810" y="374" width="9" height="17" fill="#182031" />
-    <rect x="819" y="374" width="18" height="17" fill="#182031" />
-    <text x="819" y="376" fill="#e55d67" textLength="18" lengthAdjust="spacingAndGlyphs">-4</text>
-    <rect x="837" y="374" width="198" height="17" fill="#182031" />
-    <text x="1044" y="376" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="1071" y="376" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="393" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="393" fill="#8d95a8" textLength="252" lengthAdjust="spacingAndGlyphs"> Current authentication info</text>
-    <text x="765" y="393" fill="#383c43" textLength="288" lengthAdjust="spacingAndGlyphs">┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛</text>
-    <text x="1071" y="393" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="410" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <rect x="27" y="408" width="9" height="17" fill="#182031" />
-    <text x="27" y="410" fill="#7aa2f7" textLength="9" lengthAdjust="spacingAndGlyphs">&gt;</text>
-    <rect x="36" y="408" width="9" height="17" fill="#182031" />
-    <rect x="45" y="408" width="27" height="17" fill="#182031" />
-    <text x="45" y="410" fill="#4cc38a" textLength="27" lengthAdjust="spacingAndGlyphs">[✓]</text>
-    <rect x="72" y="408" width="117" height="17" fill="#182031" />
-    <text x="72" y="410" fill="#7aa2f7" textLength="117" lengthAdjust="spacingAndGlyphs"> code-changes</text>
-    <rect x="189" y="408" width="558" height="17" fill="#182031" />
-    <text x="1071" y="410" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="427" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <rect x="27" y="425" width="18" height="17" fill="#182031" />
-    <rect x="45" y="425" width="513" height="17" fill="#182031" />
-    <text x="45" y="427" fill="#8d95a8" textLength="513" lengthAdjust="spacingAndGlyphs"> Lines added/removed in the session (not shown when zero)</text>
-    <rect x="558" y="425" width="189" height="17" fill="#182031" />
-    <text x="1071" y="427" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="444" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="444" fill="#8d95a8" textLength="27" lengthAdjust="spacingAndGlyphs">[ ]</text>
-    <text x="72" y="444" fill="#eceef4" textLength="108" lengthAdjust="spacingAndGlyphs"> token-count</text>
-    <text x="1071" y="444" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="461" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="461" fill="#8d95a8" textLength="495" lengthAdjust="spacingAndGlyphs"> Total tokens used in the session (not shown when zero)</text>
-    <text x="1071" y="461" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="478" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="478" fill="#4cc38a" textLength="27" lengthAdjust="spacingAndGlyphs">[✓]</text>
-    <text x="72" y="478" fill="#eceef4" textLength="180" lengthAdjust="spacingAndGlyphs"> Show sidebar labels</text>
-    <text x="1071" y="478" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="495" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="1071" y="495" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="512" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="512" fill="#eceef4" textLength="216" lengthAdjust="spacingAndGlyphs">Reset to default sidebar</text>
-    <text x="1071" y="512" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="529" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="1071" y="529" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="546" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="1071" y="546" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="563" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="27" y="563" fill="#8d95a8" textLength="585" lengthAdjust="spacingAndGlyphs">Enter to select · ↑/↓ to navigate · ←/→ to reorder · Esc to close</text>
-    <text x="1071" y="563" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="580" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="1071" y="580" fill="#383c43" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="597" fill="#383c43" textLength="1080" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯</text>
+    <text x="1071" y="36" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="53" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="1071" y="53" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="70" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="27" y="70" fill="#8d9893" textLength="405" lengthAdjust="spacingAndGlyphs">Select which items to display in the sidebar.</text>
+    <text x="1071" y="70" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="87" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="1071" y="87" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="104" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="104" fill="#5ec488" textLength="27" lengthAdjust="spacingAndGlyphs">[✓]</text>
+    <text x="72" y="104" fill="#edf2ee" textLength="90" lengthAdjust="spacingAndGlyphs"> workspace</text>
+    <text x="765" y="104" fill="#383d3b" textLength="288" lengthAdjust="spacingAndGlyphs">┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓</text>
+    <text x="1071" y="104" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="121" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="121" fill="#8d9893" textLength="234" lengthAdjust="spacingAndGlyphs"> Current working directory</text>
+    <text x="765" y="121" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="783" y="121" fill="#8ccf7e" textLength="54" lengthAdjust="spacingAndGlyphs" font-weight="bold">◈ M31A</text>
+    <text x="963" y="121" fill="#8d9893" textLength="72" lengthAdjust="spacingAndGlyphs">Preview:</text>
+    <text x="1044" y="121" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="1071" y="121" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="138" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="138" fill="#5ec488" textLength="27" lengthAdjust="spacingAndGlyphs">[✓]</text>
+    <text x="72" y="138" fill="#edf2ee" textLength="99" lengthAdjust="spacingAndGlyphs"> git-branch</text>
+    <text x="765" y="138" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="783" y="138" fill="#383d3b" textLength="252" lengthAdjust="spacingAndGlyphs">────────────────────────────</text>
+    <text x="1044" y="138" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="1071" y="138" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="155" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="155" fill="#8d9893" textLength="477" lengthAdjust="spacingAndGlyphs"> Current git branch name (not shown when unavailable)</text>
+    <text x="765" y="155" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="783" y="155" fill="#8d9893" textLength="198" lengthAdjust="spacingAndGlyphs">workspace (/directory)</text>
+    <text x="1044" y="155" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="1071" y="155" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="172" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="172" fill="#5ec488" textLength="27" lengthAdjust="spacingAndGlyphs">[✓]</text>
+    <text x="72" y="172" fill="#edf2ee" textLength="72" lengthAdjust="spacingAndGlyphs"> sandbox</text>
+    <text x="765" y="172" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="783" y="172" fill="#edf2ee" textLength="126" lengthAdjust="spacingAndGlyphs">~/project/path</text>
+    <text x="1044" y="172" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="1071" y="172" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="189" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="189" fill="#8d9893" textLength="297" lengthAdjust="spacingAndGlyphs"> Sandbox type and trust indicator</text>
+    <text x="765" y="189" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="1044" y="189" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="1071" y="189" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="206" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="206" fill="#5ec488" textLength="27" lengthAdjust="spacingAndGlyphs">[✓]</text>
+    <text x="72" y="206" fill="#edf2ee" textLength="99" lengthAdjust="spacingAndGlyphs"> model-name</text>
+    <text x="765" y="206" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="783" y="206" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">branch</text>
+    <text x="1044" y="206" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="1071" y="206" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="223" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="223" fill="#8d9893" textLength="225" lengthAdjust="spacingAndGlyphs"> Current model identifier</text>
+    <text x="765" y="223" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="783" y="223" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">master</text>
+    <text x="1044" y="223" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="1071" y="223" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="240" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="240" fill="#8d9893" textLength="27" lengthAdjust="spacingAndGlyphs">[ ]</text>
+    <text x="72" y="240" fill="#edf2ee" textLength="117" lengthAdjust="spacingAndGlyphs"> context-used</text>
+    <text x="765" y="240" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="1044" y="240" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="1071" y="240" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="257" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="257" fill="#8d9893" textLength="306" lengthAdjust="spacingAndGlyphs"> Percentage of context window used</text>
+    <text x="765" y="257" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="783" y="257" fill="#8d9893" textLength="63" lengthAdjust="spacingAndGlyphs">sandbox</text>
+    <text x="1044" y="257" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="1071" y="257" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="274" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="274" fill="#8d9893" textLength="27" lengthAdjust="spacingAndGlyphs">[ ]</text>
+    <text x="72" y="274" fill="#edf2ee" textLength="117" lengthAdjust="spacingAndGlyphs"> memory-usage</text>
+    <text x="765" y="274" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="783" y="274" fill="#5ec488" textLength="54" lengthAdjust="spacingAndGlyphs">docker</text>
+    <text x="1044" y="274" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="1071" y="274" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="291" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="291" fill="#8d9893" textLength="279" lengthAdjust="spacingAndGlyphs"> Memory used by the application</text>
+    <text x="765" y="291" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="1044" y="291" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="1071" y="291" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="308" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="308" fill="#8d9893" textLength="27" lengthAdjust="spacingAndGlyphs">[ ]</text>
+    <text x="72" y="308" fill="#edf2ee" textLength="99" lengthAdjust="spacingAndGlyphs"> session-id</text>
+    <text x="765" y="308" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="783" y="308" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">/model</text>
+    <text x="1044" y="308" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="1071" y="308" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="325" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="325" fill="#8d9893" textLength="378" lengthAdjust="spacingAndGlyphs"> Unique identifier for the current session</text>
+    <text x="765" y="325" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="783" y="325" fill="#edf2ee" textLength="252" lengthAdjust="spacingAndGlyphs">nvidia/nemotron-3-ultra-550…</text>
+    <text x="1044" y="325" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="1071" y="325" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="342" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="342" fill="#8d9893" textLength="27" lengthAdjust="spacingAndGlyphs">[ ]</text>
+    <text x="72" y="342" fill="#edf2ee" textLength="81" lengthAdjust="spacingAndGlyphs"> hostname</text>
+    <text x="765" y="342" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="1044" y="342" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="1071" y="342" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="359" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="359" fill="#8d9893" textLength="225" lengthAdjust="spacingAndGlyphs"> Current machine hostname</text>
+    <text x="765" y="359" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <rect x="783" y="357" width="36" height="17" fill="#16242f" />
+    <text x="783" y="359" fill="#edf2ee" textLength="36" lengthAdjust="spacingAndGlyphs" font-weight="bold">diff</text>
+    <rect x="819" y="357" width="216" height="17" fill="#16242f" />
+    <text x="1044" y="359" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="1071" y="359" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="376" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="376" fill="#8d9893" textLength="27" lengthAdjust="spacingAndGlyphs">[ ]</text>
+    <text x="72" y="376" fill="#edf2ee" textLength="45" lengthAdjust="spacingAndGlyphs"> auth</text>
+    <text x="765" y="376" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <rect x="783" y="374" width="27" height="17" fill="#16242f" />
+    <text x="783" y="376" fill="#5ec488" textLength="27" lengthAdjust="spacingAndGlyphs">+12</text>
+    <rect x="810" y="374" width="9" height="17" fill="#16242f" />
+    <rect x="819" y="374" width="18" height="17" fill="#16242f" />
+    <text x="819" y="376" fill="#e57474" textLength="18" lengthAdjust="spacingAndGlyphs">-4</text>
+    <rect x="837" y="374" width="198" height="17" fill="#16242f" />
+    <text x="1044" y="376" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
+    <text x="1071" y="376" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="393" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="393" fill="#8d9893" textLength="252" lengthAdjust="spacingAndGlyphs"> Current authentication info</text>
+    <text x="765" y="393" fill="#383d3b" textLength="288" lengthAdjust="spacingAndGlyphs">┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛</text>
+    <text x="1071" y="393" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="410" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <rect x="27" y="408" width="9" height="17" fill="#16242f" />
+    <text x="27" y="410" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">&gt;</text>
+    <rect x="36" y="408" width="9" height="17" fill="#16242f" />
+    <rect x="45" y="408" width="27" height="17" fill="#16242f" />
+    <text x="45" y="410" fill="#5ec488" textLength="27" lengthAdjust="spacingAndGlyphs">[✓]</text>
+    <rect x="72" y="408" width="117" height="17" fill="#16242f" />
+    <text x="72" y="410" fill="#6cb4eb" textLength="117" lengthAdjust="spacingAndGlyphs"> code-changes</text>
+    <rect x="189" y="408" width="558" height="17" fill="#16242f" />
+    <text x="1071" y="410" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="427" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <rect x="27" y="425" width="18" height="17" fill="#16242f" />
+    <rect x="45" y="425" width="513" height="17" fill="#16242f" />
+    <text x="45" y="427" fill="#8d9893" textLength="513" lengthAdjust="spacingAndGlyphs"> Lines added/removed in the session (not shown when zero)</text>
+    <rect x="558" y="425" width="189" height="17" fill="#16242f" />
+    <text x="1071" y="427" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="444" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="444" fill="#8d9893" textLength="27" lengthAdjust="spacingAndGlyphs">[ ]</text>
+    <text x="72" y="444" fill="#edf2ee" textLength="108" lengthAdjust="spacingAndGlyphs"> token-count</text>
+    <text x="1071" y="444" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="461" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="461" fill="#8d9893" textLength="495" lengthAdjust="spacingAndGlyphs"> Total tokens used in the session (not shown when zero)</text>
+    <text x="1071" y="461" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="478" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="478" fill="#5ec488" textLength="27" lengthAdjust="spacingAndGlyphs">[✓]</text>
+    <text x="72" y="478" fill="#edf2ee" textLength="180" lengthAdjust="spacingAndGlyphs"> Show sidebar labels</text>
+    <text x="1071" y="478" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="495" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="1071" y="495" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="512" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="512" fill="#edf2ee" textLength="216" lengthAdjust="spacingAndGlyphs">Reset to default sidebar</text>
+    <text x="1071" y="512" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="529" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="1071" y="529" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="546" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="1071" y="546" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="563" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="27" y="563" fill="#8d9893" textLength="585" lengthAdjust="spacingAndGlyphs">Enter to select · ↑/↓ to navigate · ←/→ to reorder · Esc to close</text>
+    <text x="1071" y="563" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="580" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="1071" y="580" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="597" fill="#383d3b" textLength="1080" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯</text>
   </g>
 </svg>

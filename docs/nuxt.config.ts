@@ -12,7 +12,7 @@ export default defineNuxtConfig({
     baseURL: '/M31A/',
     head: {
       meta: [
-        { name: 'theme-color', content: '#8650ed' },
+        { name: 'theme-color', content: '#8ccf7e' },
       ],
       link: [
         { rel: 'icon', type: 'image/svg+xml', href: '/M31A/img/favicon.svg' },

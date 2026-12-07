@@ -142,53 +142,53 @@ exports[`ThemeDialog Snapshots > should render correctly in theme selection mode
 │                                              │   to your terminal app's palette.               │ │
 │                                              │                                                 │ │
 │                                              │  Value     Name                                 │ │
-│                                              │   #1112…  backgroun Main terminal background    │ │
+│                                              │   #1113…  backgroun Main terminal background    │ │
 │                                              │           d.primary color                       │ │
-│                                              │   #161…  backgroun  Subtle background for       │ │
+│                                              │   #141…  backgroun  Subtle background for       │ │
 │                                              │          d.message  message blocks              │ │
-│                                              │   #181…   backgroun Background for the input    │ │
+│                                              │   #171…   backgroun Background for the input    │ │
 │                                              │           d.input   prompt                      │ │
-│                                              │   #21…   background. Background highlight for   │ │
+│                                              │   #1a…   background. Background highlight for   │ │
 │                                              │          focus       selected/focused items     │ │
 │                                              │   #132…  backgrou Background for added lines    │ │
 │                                              │          nd.diff. in diffs                      │ │
 │                                              │          added                                  │ │
-│                                              │   #321…  backgroun Background for removed       │ │
+│                                              │   #301…  backgroun Background for removed       │ │
 │                                              │          d.diff.re lines in diffs               │ │
 │                                              │          moved                                  │ │
-│                                              │  #eceef text.prim  Primary text color (uses     │ │
-│                                              │  4      ary        terminal default if blank)   │ │
-│                                              │  #8d95a8  text.secon Secondary/dimmed text      │ │
+│                                              │  #edf2e text.prim  Primary text color (uses     │ │
+│                                              │  e      ary        terminal default if blank)   │ │
+│                                              │  #8d9893  text.secon Secondary/dimmed text      │ │
 │                                              │           dary       color                      │ │
-│                                              │  #7aa2f7 text.link Hyperlink and highlighting   │ │
+│                                              │  #6cb4eb text.link Hyperlink and highlighting   │ │
 │                                              │                    color                        │ │
-│                                              │  #a78bfa  text.accen Accent color for           │ │
+│                                              │  #8ccf7e  text.accen Accent color for           │ │
 │                                              │           t          emphasis                   │ │
-│                                              │  #eceef4 text.res  Color for model response     │ │
+│                                              │  #edf2ee text.res  Color for model response     │ │
 │                                              │          ponse     text (uses terminal default  │ │
 │                                              │                    if blank)                    │ │
-│                                              │  #383e4d   border.def Standard border color     │ │
+│                                              │  #2e353b   border.def Standard border color     │ │
 │                                              │            ault                                 │ │
-│                                              │  #8d95a8ui.comme  Color for code comments and   │ │
+│                                              │  #8d9893ui.comme  Color for code comments and   │ │
 │                                              │         nt        metadata                      │ │
-│                                              │  #5fd4c ui.symbol Color for technical symbols   │ │
-│                                              │  8                and UI icons                  │ │
-│                                              │  #7aa2f ui.active Border color for active or    │ │
-│                                              │  7                running elements              │ │
-│                                              │  #383e4 ui.dark    Deeply dimmed color for      │ │
-│                                              │  d                 subtle UI elements           │ │
-│                                              │  #7aa2f ui.focus   Color for focused elements   │ │
-│                                              │  7                 (e.g. selected menu items,   │ │
+│                                              │  #63d2c ui.symbol Color for technical symbols   │ │
+│                                              │  3                and UI icons                  │ │
+│                                              │  #6cb4e ui.active Border color for active or    │ │
+│                                              │  b                running elements              │ │
+│                                              │  #2e353 ui.dark    Deeply dimmed color for      │ │
+│                                              │  b                 subtle UI elements           │ │
+│                                              │  #6cb4e ui.focus   Color for focused elements   │ │
+│                                              │  b                 (e.g. selected menu items,   │ │
 │                                              │                    focused borders)             │ │
-│                                              │  #e55d67status.err Color for error messages     │ │
+│                                              │  #e57474status.err Color for error messages     │ │
 │                                              │         or         and critical status          │ │
-│                                              │  #4cc38astatus.suc Color for success messages   │ │
+│                                              │  #5ec488status.suc Color for success messages   │ │
 │                                              │         cess       and positive status          │ │
-│                                              │  #e5a93 status.wa Color for warnings and        │ │
-│                                              │  c      rning     cautionary status             │ │
-│                                              │  #c4b5fd   ui.gradien                           │ │
-│                                              │  #a78bfa   t                                    │ │
-│                                              │  #7c5cff                                        │ │
+│                                              │  #e6c37 status.wa Color for warnings and        │ │
+│                                              │  3      rning     cautionary status             │ │
+│                                              │  #b9eab0   ui.gradien                           │ │
+│                                              │  #8ccf7e   t                                    │ │
+│                                              │  #4da87d                                        │ │
 │                                              ╰─────────────────────────────────────────────────╯ │
 │                                                                                                  │
 │ (Use Enter to select, Tab to configure scope, Esc to close)                                      │

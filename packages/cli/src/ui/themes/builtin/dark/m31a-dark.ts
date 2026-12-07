@@ -1,34 +1,35 @@
 import { type ColorsTheme, Theme } from '../../theme.js';
 
-// M31A obsidian graphite & refined violet/cobalt palette aligned with M31A.svg
+// M31A obsidian charcoal & botanical sage (#8ccf7e) palette aligned with M31A.svg
 const palette = {
-  bg: '#111216',
-  bgAlt: '#181a20',
-  bgHighlight: '#16181e',
-  bgFocus: '#212530',
-  bgGutter: '#383e4d',
-  fg: '#eceef4',
-  fgMuted: '#8d95a8',
-  comment: '#757e93',
-  violet: '#a78bfa',
-  lavender: '#c4b5fd',
-  indigo: '#7c5cff',
-  blue: '#7aa2f7',
-  cyan: '#5fd4c8',
-  green: '#4cc38a',
-  yellow: '#e5a93c',
-  red: '#e55d67',
-  diffAdd: '#132a22',
-  diffDelete: '#32171d',
+  bg: '#111315',
+  bgAlt: '#171a1e',
+  bgHighlight: '#14171a',
+  bgFocus: '#1a2521',
+  bgGutter: '#2e353b',
+  fg: '#edf2ee',
+  fgMuted: '#8d9893',
+  comment: '#68736e',
+  sage: '#8ccf7e',
+  mint: '#b9eab0',
+  jade: '#4da87d',
+  sky: '#99d1f7',
+  blue: '#6cb4eb',
+  cyan: '#63d2c3',
+  green: '#5ec488',
+  yellow: '#e6c373',
+  red: '#e57474',
+  diffAdd: '#13291e',
+  diffDelete: '#30181d',
 };
 
 const m31aDarkColors: ColorsTheme = {
   type: 'dark',
   Background: palette.bg,
   Foreground: palette.fg,
-  LightBlue: palette.lavender,
+  LightBlue: palette.sky,
   AccentBlue: palette.blue,
-  AccentPurple: palette.violet,
+  AccentPurple: palette.sage,
   AccentCyan: palette.cyan,
   AccentGreen: palette.green,
   AccentYellow: palette.yellow,
@@ -42,7 +43,7 @@ const m31aDarkColors: ColorsTheme = {
   MessageBackground: palette.bgHighlight,
   FocusBackground: palette.bgFocus,
   FocusColor: palette.blue,
-  GradientColors: [palette.lavender, palette.violet, palette.indigo],
+  GradientColors: [palette.mint, palette.sage, palette.jade],
 };
 
 export const M31aDark: Theme = new Theme(
@@ -57,10 +58,10 @@ export const M31aDark: Theme = new Theme(
       color: palette.fg,
     },
     'hljs-keyword': {
-      color: palette.violet,
+      color: palette.sage,
     },
     'hljs-literal': {
-      color: palette.lavender,
+      color: palette.sky,
     },
     'hljs-symbol': {
       color: palette.cyan,
@@ -79,7 +80,7 @@ export const M31aDark: Theme = new Theme(
       color: palette.yellow,
     },
     'hljs-number': {
-      color: palette.lavender,
+      color: palette.sky,
     },
     'hljs-class': {
       color: palette.yellow,
@@ -94,7 +95,7 @@ export const M31aDark: Theme = new Theme(
       color: palette.cyan,
     },
     'hljs-template-tag': {
-      color: palette.violet,
+      color: palette.sage,
     },
     'hljs-subst': {
       color: palette.fg,
@@ -126,7 +127,7 @@ export const M31aDark: Theme = new Theme(
       color: palette.fgMuted,
     },
     'hljs-meta-keyword': {
-      color: palette.violet,
+      color: palette.sage,
     },
     'hljs-tag': {
       color: palette.red,
@@ -172,7 +173,7 @@ export const M31aDark: Theme = new Theme(
       color: palette.cyan,
     },
     'hljs-selector-pseudo': {
-      color: palette.lavender,
+      color: palette.sky,
     },
     'hljs-addition': {
       backgroundColor: palette.diffAdd,

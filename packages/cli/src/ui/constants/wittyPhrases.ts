@@ -73,7 +73,7 @@ export const WITTY_LOADING_PHRASES = [
   'Distracting you with this witty phrase',
   'Almost there… probably',
   'Our hamsters are working as fast as they can',
-  'aligning violet gradients',
+  'aligning sage gradients',
   'Petting the cat',
   'Rickrolling my boss',
   'Slapping the bass',

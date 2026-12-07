@@ -30,7 +30,7 @@ describe('useThemeCommand', () => {
   });
 
   it('does not globally apply an incompatible theme during highlight preview', async () => {
-    themeManager.setTerminalBackground('#111216');
+    themeManager.setTerminalBackground(DEFAULT_THEME.colors.Background);
     const settings = createMockSettings({ ui: { theme: 'M31A' } });
     const setThemeError = vi.fn();
     const addItem = vi.fn();
@@ -56,7 +56,7 @@ describe('useThemeCommand', () => {
   });
 
   it('still applies a chosen theme on handleThemeSelect', async () => {
-    themeManager.setTerminalBackground('#111216');
+    themeManager.setTerminalBackground(DEFAULT_THEME.colors.Background);
     const settings = createMockSettings({ ui: { theme: 'M31A' } });
     const setThemeError = vi.fn();
     const addItem = vi.fn();

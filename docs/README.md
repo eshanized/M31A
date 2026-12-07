@@ -34,7 +34,7 @@ docs/
 ├── nuxt.config.ts            # Nuxt / Docus / @nuxtjs/i18n / baseURL config
 ├── app/
 │   ├── app.config.ts         # header, GitHub links, TOC, theme palette
-│   ├── app.css               # violet tokens, Indic script fonts, custom classes
+│   ├── app.css               # sage green tokens, Indic script fonts, custom classes
 │   └── components/content/   # DocCards.vue, TerminalShowcase.vue
 ├── content/
 │   ├── en/                   # English landing + docs (/en/...)

@@ -1,23 +1,24 @@
 import { type ColorsTheme, Theme } from '../../theme.js';
 
-// M31A studio paper & slate surface paired with accessible violet/cobalt accents
+// M31A studio paper & botanical sage/forest surface paired with crisp cobalt accents
 const palette = {
-  bg: '#f8f9fb',
-  bgAlt: '#eef0f5',
-  bgHighlight: '#f1f3f8',
-  bgFocus: '#e6e9f2',
-  bgGutter: '#c5ccd9',
-  fg: '#16181f',
-  fgMuted: '#525a6e',
-  comment: '#646c80',
-  violet: '#5b37e6',
-  lavender: '#7c5cff',
-  indigo: '#4c2cc7',
-  blue: '#1d4ed8',
+  bg: '#f7f9f8',
+  bgAlt: '#edf2ef',
+  bgHighlight: '#f1f5f3',
+  bgFocus: '#e2efe6',
+  bgGutter: '#c5d1ca',
+  fg: '#161b18',
+  fgMuted: '#515e57',
+  comment: '#64726a',
+  sage: '#2d7a3e',
+  mint: '#4ea662',
+  forest: '#1f6344',
+  sky: '#0369a1',
+  blue: '#1d5fa7',
   cyan: '#0f766e',
   green: '#15803d',
   yellow: '#b45309',
-  red: '#dc2626',
+  red: '#c9343a',
   diffAdd: '#dcfce7',
   diffDelete: '#fee2e2',
 };
@@ -26,9 +27,9 @@ const m31aLightColors: ColorsTheme = {
   type: 'light',
   Background: palette.bg,
   Foreground: palette.fg,
-  LightBlue: palette.indigo,
+  LightBlue: palette.sky,
   AccentBlue: palette.blue,
-  AccentPurple: palette.violet,
+  AccentPurple: palette.sage,
   AccentCyan: palette.cyan,
   AccentGreen: palette.green,
   AccentYellow: palette.yellow,
@@ -42,7 +43,7 @@ const m31aLightColors: ColorsTheme = {
   MessageBackground: palette.bgHighlight,
   FocusBackground: palette.bgFocus,
   FocusColor: palette.blue,
-  GradientColors: [palette.indigo, palette.lavender, palette.violet],
+  GradientColors: [palette.forest, palette.mint, palette.sage],
 };
 
 export const M31aLight: Theme = new Theme(
@@ -57,10 +58,10 @@ export const M31aLight: Theme = new Theme(
       color: palette.fg,
     },
     'hljs-keyword': {
-      color: palette.violet,
+      color: palette.sage,
     },
     'hljs-literal': {
-      color: palette.indigo,
+      color: palette.sky,
     },
     'hljs-symbol': {
       color: palette.cyan,
@@ -79,7 +80,7 @@ export const M31aLight: Theme = new Theme(
       color: palette.yellow,
     },
     'hljs-number': {
-      color: palette.indigo,
+      color: palette.sky,
     },
     'hljs-class': {
       color: palette.yellow,
@@ -94,7 +95,7 @@ export const M31aLight: Theme = new Theme(
       color: palette.cyan,
     },
     'hljs-template-tag': {
-      color: palette.violet,
+      color: palette.sage,
     },
     'hljs-subst': {
       color: palette.fg,
@@ -126,7 +127,7 @@ export const M31aLight: Theme = new Theme(
       color: palette.fgMuted,
     },
     'hljs-meta-keyword': {
-      color: palette.violet,
+      color: palette.sage,
     },
     'hljs-tag': {
       color: palette.red,
@@ -172,7 +173,7 @@ export const M31aLight: Theme = new Theme(
       color: palette.cyan,
     },
     'hljs-selector-pseudo': {
-      color: palette.indigo,
+      color: palette.sky,
     },
     'hljs-addition': {
       backgroundColor: palette.diffAdd,
