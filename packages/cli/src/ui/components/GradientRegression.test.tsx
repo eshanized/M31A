@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { act } from 'react';
 import { renderWithProviders } from '../../test-utils/render.js';
 import * as SessionContext from '../contexts/SessionContext.js';
 import { type SessionStatsState } from '../contexts/SessionContext.js';
@@ -76,14 +77,20 @@ describe('Gradient Crash Regression Tests', () => {
   });
 
   it('<ModelDialog /> should not crash when theme.ui.gradient is empty', async () => {
-    const { lastFrame, unmount } = await renderWithProviders(
-      <ModelDialog onClose={async () => {}} />,
-      {
-        width: 120,
-      },
-    );
-    expect(lastFrame()).toBeDefined();
-    unmount();
+    let result!: Awaited<ReturnType<typeof renderWithProviders>>;
+    await act(async () => {
+      result = await renderWithProviders(
+        <ModelDialog onClose={async () => {}} />,
+        {
+          width: 120,
+        },
+      );
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    });
+    expect(result.lastFrame()).toBeDefined();
+    await act(async () => {
+      result.unmount();
+    });
   });
 
   it('<Banner /> should not crash when theme.ui.gradient is empty', async () => {
