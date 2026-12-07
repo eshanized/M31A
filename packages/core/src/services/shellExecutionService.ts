@@ -454,9 +454,6 @@ export class ShellExecutionService {
   private static async cleanupLogStream(pid: number): Promise<void> {
     const tempDir = this.backgroundTempDirs.get(pid);
     this.backgroundTempDirs.delete(pid);
-    const rmPromise = tempDir
-      ? fsPromises.rm(tempDir, { recursive: true, force: true }).catch(() => {})
-      : Promise.resolve();
 
     const stream = this.backgroundLogStreams.get(pid);
     if (stream) {
@@ -467,7 +464,15 @@ export class ShellExecutionService {
     }
 
     this.backgroundLogPids.delete(pid);
-    await rmPromise;
+
+    // Clean up tempDir synchronously to avoid race conditions with tests
+    if (tempDir) {
+      try {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+      } catch {
+        // Ignore errors - tempDir may have been cleaned up already
+      }
+    }
   }
 
   /**
