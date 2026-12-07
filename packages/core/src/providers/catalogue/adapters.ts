@@ -800,43 +800,30 @@ export class GenericOpenAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
       const supportedParameters = normalizeTokenRouterList(
         item['supported_parameters'] ?? item['supportedParameters'],
       );
-      const toolCalling =
-        typeof item['tool_calling'] === 'boolean'
-          ? item['tool_calling']
-          : rawCapabilities.some((value) =>
-              ['tool-calling', 'tool_calling', 'function-calling'].includes(
-                value,
-              ),
-            ) || supportedParameters.includes('tools');
-      const reasoning =
-        typeof item['reasoning'] === 'boolean'
-          ? item['reasoning']
-          : rawCapabilities.includes('reasoning');
-      const vision =
-        typeof item['vision'] === 'boolean'
-          ? item['vision']
-          : rawCapabilities.some((value) =>
-              ['image', 'vision'].includes(value),
-            );
-      const streaming =
-        typeof item['streaming'] === 'boolean' ? item['streaming'] : undefined;
-      const modelCapabilities: DiscoveredModelCapabilities = {
-        ...(typeof item['tool_calling'] === 'boolean' ||
+      const explicitToolCalling = getBooleanProp(item, 'tool_calling');
+      const explicitReasoning = getBooleanProp(item, 'reasoning');
+      const explicitVision = getBooleanProp(item, 'vision');
+      const streaming = getBooleanProp(item, 'streaming');
+      const inferredToolCalling =
         rawCapabilities.some((value) =>
           ['tool-calling', 'tool_calling', 'function-calling'].includes(value),
-        ) ||
-        supportedParameters.includes('tools')
+        ) || supportedParameters.includes('tools');
+      const inferredReasoning = rawCapabilities.includes('reasoning');
+      const inferredVision = rawCapabilities.some((value) =>
+        ['image', 'vision'].includes(value),
+      );
+      const toolCalling = explicitToolCalling ?? inferredToolCalling;
+      const reasoning = explicitReasoning ?? inferredReasoning;
+      const vision = explicitVision ?? inferredVision;
+      const modelCapabilities: DiscoveredModelCapabilities = {
+        ...(explicitToolCalling !== undefined || inferredToolCalling
           ? { toolCalling }
           : {}),
         ...(streaming !== undefined ? { streaming } : {}),
-        ...(typeof item['reasoning'] === 'boolean' ||
-        rawCapabilities.includes('reasoning')
+        ...(explicitReasoning !== undefined || inferredReasoning
           ? { reasoning }
           : {}),
-        ...(typeof item['vision'] === 'boolean' ||
-        rawCapabilities.some((value) => ['image', 'vision'].includes(value))
-          ? { vision }
-          : {}),
+        ...(explicitVision !== undefined || inferredVision ? { vision } : {}),
       };
       const inputModalities = normalizeTokenRouterList(
         item['input_modalities'] ?? item['inputModalities'],

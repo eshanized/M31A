@@ -199,9 +199,7 @@ describe('provider registry', () => {
       apiKey: 'tr-env',
       model: 'z-ai/glm-5.2',
     });
-    expect(tokenrouter.provider.baseUrl).not.toBe(
-      NVIDIA_NIM_DEFAULT_BASE_URL,
-    );
+    expect(tokenrouter.provider.baseUrl).not.toBe(NVIDIA_NIM_DEFAULT_BASE_URL);
     expect(tokenrouter.provider.model).not.toBe(NVIDIA_NIM_DEFAULT_MODEL);
 
     const defaultTokenrouter = createProviderRegistry({ env: {} }).resolve({
