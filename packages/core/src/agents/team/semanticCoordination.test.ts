@@ -114,7 +114,6 @@ describe('inspectSemanticTaskOwnership', () => {
     expect(impactService.syncIndex).not.toHaveBeenCalled();
   });
 
-
   it('returns unresolved paths when the proposed boundary has no source files', async () => {
     const root = await makeRoot();
     await writeSource(root, 'src/active.ts');
@@ -132,7 +131,6 @@ describe('inspectSemanticTaskOwnership', () => {
     });
   });
 
-
   it('returns unresolved paths when active task boundaries contain no source files', async () => {
     const root = await makeRoot();
     await writeSource(root, 'src/proposed.ts');
@@ -149,7 +147,6 @@ describe('inspectSemanticTaskOwnership', () => {
       comparisons: 0,
     });
   });
-
 
   it('keeps missing index results unknown and reports comparison truncation', async () => {
     const root = await makeRoot();
@@ -173,7 +170,6 @@ describe('inspectSemanticTaskOwnership', () => {
     expect(impactService.explainDependency).not.toHaveBeenCalled();
   });
 
-
   it('keeps an absent bounded dependency path unresolved rather than independent', async () => {
     const root = await makeRoot();
     await writeSource(root, 'src/active.ts');
@@ -194,7 +190,6 @@ describe('inspectSemanticTaskOwnership', () => {
     });
     expect(impactService.explainDependency).toHaveBeenCalledTimes(2);
   });
-
 
   it('does not treat inferred or pathless dependency hops as proven conflicts', async () => {
     const root = await makeRoot();
@@ -218,7 +213,6 @@ describe('inspectSemanticTaskOwnership', () => {
     expect(result.unresolvedPairs).toBe(1);
   });
 
-
   it('turns dependency query errors into unresolved relationships', async () => {
     const root = await makeRoot();
     await writeSource(root, 'src/active.ts');
@@ -239,7 +233,6 @@ describe('inspectSemanticTaskOwnership', () => {
     expect(impactService.explainDependency).toHaveBeenCalledTimes(2);
   });
 
-
   it('fails closed for unknown dependency relationships in strict mode', async () => {
     const root = await makeRoot();
     await writeSource(root, 'src/active.ts');
@@ -256,7 +249,6 @@ describe('inspectSemanticTaskOwnership', () => {
     ).rejects.toThrow(/Cannot verify parallel task independence.*unresolved relationship/);
     expect(impactService.explainDependency).toHaveBeenCalledTimes(2);
   });
-
 
   it('fails closed when strict analysis is truncated', async () => {
     const root = await makeRoot();
@@ -276,7 +268,6 @@ describe('inspectSemanticTaskOwnership', () => {
     ).rejects.toThrow(/Cannot verify parallel task independence/);
   });
 
-
   it('fails closed when an already-active task has no ownedPaths', async () => {
     const root = await makeRoot();
     await writeSource(root, 'src/proposed.ts');
@@ -288,7 +279,7 @@ describe('inspectSemanticTaskOwnership', () => {
         requireCertainAnalysis: true,
         getImpactService: () => makeImpactService(),
       }),
-    ).rejects.toThrow(/active task\\(s\\) have no ownedPaths/);
+    ).rejects.toThrow(/active task\(s\) have no ownedPaths/);
   });
   it('requires ownedPaths before strict parallel analysis', async () => {
     const root = await makeRoot();
@@ -325,7 +316,6 @@ describe('inspectSemanticTaskOwnership', () => {
     ).rejects.toThrow(/Static dependency conflict/);
   });
 
-
   it('propagates truncation when proposed or existing owned directories exceed the file cap', async () => {
     const root = await makeRoot();
     await writeSource(root, 'src/active/a.ts');
@@ -352,7 +342,6 @@ describe('inspectSemanticTaskOwnership', () => {
     expect(existingTruncated.truncated).toBe(true);
   });
 
-
   it('includes blocked tasks in the semantic boundary set', async () => {
     const root = await makeRoot();
     await writeSource(root, 'src/blocked.ts');
@@ -374,7 +363,6 @@ describe('inspectSemanticTaskOwnership', () => {
     expect(result.checked).toBe(true);
     expect(result.comparisons).toBe(2);
   });
-
 
   it('excludes explicit dependencies and ignored task IDs from active boundaries', async () => {
     const root = await makeRoot();
