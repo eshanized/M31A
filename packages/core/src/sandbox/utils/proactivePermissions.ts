@@ -154,7 +154,6 @@ export async function getProactiveToolSuggestions(
     readOnlyPaths.push(path.join(xdgConfigHome, 'git'));
     optionalCachePaths.push(path.join(home, '.cache'));
   } else if (
-    normalizedCommand === 'ssh' ||  } else if (
     normalizedCommand === 'ssh' ||
     normalizedCommand === 'scp' ||
     normalizedCommand === 'sftp'

@@ -47,6 +47,8 @@ describe('proactivePermissions', () => {
       expect(isNetworkReliantCommand('yarn', 'add')).toBe(true);
       expect(isNetworkReliantCommand('bun', '')).toBe(true);
       expect(isNetworkReliantCommand('pnpm', '')).toBe(true);
+      expect(isNetworkReliantCommand('yarn', '')).toBe(true);
+      expect(isNetworkReliantCommand('npm')).toBe(false);
     });
 
     it('should return false for local node subcommands', () => {
@@ -310,6 +312,39 @@ describe('proactivePermissions', () => {
         expect(isNetworkReliantCommand(command)).toBe(false);
         expect(await getProactiveToolSuggestions(command)).toBeUndefined();
       }
+    });
+
+    it('falls back to the OS home for environment snapshots without a home value', async () => {
+      vi.mocked(fs.promises.access).mockResolvedValue(undefined);
+      const environment: NodeJS.ProcessEnv = {
+        GIT_CONFIG_GLOBAL: 'relative/gitconfig',
+        SSH_AUTH_SOCK: 'relative/ssh-agent.sock',
+      };
+
+      const permissions = await getProactiveToolSuggestions('git', environment);
+      expect(permissions?.fileSystem?.read).toContain(
+        path.join(homeDir, '.gitconfig'),
+      );
+      expect(permissions?.fileSystem?.read).not.toContain('relative/gitconfig');
+      expect(permissions?.fileSystem?.read).not.toContain(
+        'relative/ssh-agent.sock',
+      );
+    });
+
+    it('does not assume Windows optional application-data paths exist', async () => {
+      vi.mocked(os.platform).mockReturnValue('win32');
+      vi.mocked(fs.promises.access).mockResolvedValue(undefined);
+      const environment: NodeJS.ProcessEnv = { HOME: homeDir };
+
+      const npm = await getProactiveToolSuggestions('npm', environment);
+      const gh = await getProactiveToolSuggestions('gh', environment);
+
+      expect(npm?.fileSystem?.write).not.toContain(
+        path.join(homeDir, 'AppData', 'Roaming', 'npm'),
+      );
+      expect(gh?.fileSystem?.write).not.toContain(
+        path.join(homeDir, 'AppData', 'Roaming', 'GitHub CLI'),
+      );
     });
 
   });
