@@ -181,6 +181,22 @@ m31a connect send <connector> <channel> <text...>
 
 Default action: `list`.
 
+### `m31a remote`
+
+```text
+m31a remote setup [--mode serverless|relay] [--public-url <url>] [--cloud-url <url>] [--bot-token <tok>] [--tgcloud-dir <dir>] [--yes]
+m31a remote start [--foreground] [--host <addr>] [--port <port>] [--cloud] [--cloud-url <url>]
+m31a remote connect [--cloud-url <url>] [--ttl <sec>] [--host <addr>] [--port <port>]
+m31a remote stop
+m31a remote status [--json]
+m31a remote pair [--ttl <sec>] [--list] [--revoke [userId|all]]
+m31a remote workspaces [list|add [id] <path> [--name <name>]|remove <id>]
+m31a remote config [show|set ...|set-bot-token [--bot-token <tok>]|clear-bot-token|rotate-secret|show-secret]
+m31a remote doctor
+```
+
+Default action: `status`. See [Telegram Remote Assistant](../integrations/telegram-remote-assistant.md).
+
 ## Examples
 
 ```bash

@@ -24,6 +24,7 @@ If you have not installed M31A yet, start with
 | [Parallel worktrees](./parallel-worktrees.md) | Two isolated sessions whose results are merged. | 15 min |
 | [Custom provider](./custom-provider.md) | An OpenAI-compatible provider configured by environment and flags. | 15 min |
 | [Sandbox hardening](./sandbox-hardening.md) | Layered trust, policies, containers, and proxy networking. | 25 min |
+| [Remote Control M31A via Telegram](./telegram-remote-assistant.md) | Connect a `@BotFather` bot, run remote tasks, approve tools inline, and resume sessions. | 10 min |
 
 ## Choose by goal
 
@@ -50,6 +51,11 @@ If you have not installed M31A yet, start with
 
 - [Custom provider](./custom-provider.md) and
   [Model resolution](../concepts/model-resolution.md).
+
+**Control M31A remotely**
+
+- [Remote Control M31A via Telegram](./telegram-remote-assistant.md) and
+  [Telegram Remote Assistant Reference](../integrations/telegram-remote-assistant.md).
 
 ## Conventions used here
 

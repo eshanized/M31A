@@ -52,4 +52,5 @@ stderr or a file. Stdout is reserved for protocol messages.
 
 ## Next steps
 
-See [Headless mode](./headless-mode.md) for the simpler one-shot script path.
+- [Headless mode](./headless-mode.md) for the simpler one-shot script path.
+- [Telegram Remote Assistant](../integrations/telegram-remote-assistant.md) for controlling M31A's ACP runtime remotely via Telegram Serverless.

@@ -39,6 +39,7 @@ This section explains how to operate M31A beyond the initial setup. Start with t
 - [ACP](./acp.md)
 - [Hub and scheduling](./hub-and-scheduling.md)
 - [Connectors](./connectors.md)
+- [Telegram Remote Assistant](../integrations/telegram-remote-assistant.md)
 
 ## Security and recovery
 

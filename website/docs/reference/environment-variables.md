@@ -59,11 +59,13 @@ internal and test-only variables exist. Project `.env` files can be ignored with
 | `M31A_PLANS_DIR` | Directory used for plan artifacts in hooks. |
 | `M31A_AUTO_FORMAT` | Disable automatic formatting when set to `false`. |
 
-## Hub and extensions
+## Hub, remote gateway, and extensions
 
 | Variable | Purpose |
 | --- | --- |
 | `M31A_HUB_DATA_DIR` | Data directory for the hub daemon and schedules. |
+| `M31A_REMOTE_DATA_DIR` | Data directory for M31A Remote Gateway state (`config.json`, `auth.json`, `sessions.json`, `tasks.json`). |
+| `M31A_REMOTE_CLOUD_URL` | Default self-hosted M31A Remote Cloud relay URL for `m31a remote connect` / `m31a remote start --cloud`. |
 | `M31A_EXTENSION_REGISTRY_URI` | Override the extension registry URI. |
 
 ## Telemetry and observability
