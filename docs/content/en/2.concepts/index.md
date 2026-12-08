@@ -22,6 +22,7 @@ persistence.
 | [Session storage](/en/concepts/session-storage) | Where are conversations and checkpoints written, and how are they found? | `packages/core/src/services/chatRecordingService.ts`, `packages/core/src/services/sessionSearchIndex.ts` |
 | [Extension model](/en/concepts/extension-model) | What is the difference between an extension, a skill, an MCP server, a hook, and a command? | `packages/cli/src/config/extension-manager.ts`, `packages/core/src/utils/extensionLoader.ts` |
 | [Model resolution](/en/concepts/model-resolution) | How does an alias become a concrete NIM model ID, with what config and fallback? | `packages/core/src/services/modelConfigService.ts` |
+| [Engineering lifecycle](/en/concepts/engineering-lifecycle) | How does `.m31a/.space/` separate specs from runtime state, fingerprint validation, and gate human acceptance? | `packages/core/src/engineering/` |
 
 ## How the concepts fit together
 
@@ -57,6 +58,8 @@ tool registry and policy engine.
 4. [Session storage](/en/concepts/session-storage) — what survives after the run.
 5. [Extension model](/en/concepts/extension-model) and
    [Model resolution](/en/concepts/model-resolution) — how the runtime is customized.
+6. [Engineering lifecycle](/en/concepts/engineering-lifecycle) — how persistent
+   specs, verification fingerprints, and acceptance gates govern delivery.
 
 ## When you need the guides instead
 

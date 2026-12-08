@@ -21,14 +21,15 @@ description: কনফিগারেশন, agent workflow, browser automation,
 
 ## নতুন সক্ষমতা
 
+- [Engineering Workspace](/bn/guides/engineering-workspace)
+- [Impact Analysis](/bn/guides/impact-analysis)
+- [Native LSP](/bn/guides/lsp)
 - [Agents ও teams](/bn/guides/agents-and-teams)
 - [Task tracker](/bn/guides/task-tracker)
 - [Browser Agent](/bn/guides/browser-agent)
 - [ভয়েস মোড](/bn/guides/voice-mode)
 - [Retry ও rate limit](/bn/guides/retry-and-rate-limits)
 - [M31A DevTools](/bn/guides/devtools)
-- [Impact Analysis](/bn/guides/impact-analysis)
-- [Native LSP](/bn/guides/lsp)
 
 ## Extend ও connect
 
@@ -39,6 +40,7 @@ description: কনফিগারেশন, agent workflow, browser automation,
 - [ACP](/bn/guides/acp)
 - [Hub ও scheduling](/bn/guides/hub-and-scheduling)
 - [Connectors](/bn/guides/connectors)
+- [Telegram Remote Assistant](/bn/integrations/telegram-remote-assistant)
 
 ## নিরাপত্তা ও recovery
 

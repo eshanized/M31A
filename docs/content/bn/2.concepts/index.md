@@ -18,6 +18,7 @@ description: এজেন্ট লুপ থেকে মডেল রেজো
 | [সেশন স্টোরেজ](/bn/concepts/session-storage) | কনভারসেশন এবং চেকপয়েন্ট কোথায় লেখা হয়, এবং কীভাবে খুঁজে পাওয়া যায়? | `packages/core/src/services/chatRecordingService.ts`, `packages/core/src/services/sessionSearchIndex.ts` |
 | [এক্সটেনশন মডেল](/bn/concepts/extension-model) | এক্সটেনশন, স্কিল, MCP সার্ভার, হুক, এবং কমান্ডের মধ্যে পার্থক্য কী? | `packages/cli/src/config/extension-manager.ts`, `packages/core/src/utils/extensionLoader.ts` |
 | [মডেল রেজোলিউশন](/bn/concepts/model-resolution) | কনফিগারেশন ও ফলব্যাকের ভিত্তিতে একটি অ্যালিয়াস কীভাবে নির্দিষ্ট NIM মডেল আইডিতে রূপান্তরিত হয়? | `packages/core/src/services/modelConfigService.ts` |
+| [ইঞ্জিনিয়ারিং লাইফসাইকেল](/bn/concepts/engineering-lifecycle) | `.m31a/.space/` কীভাবে স্পেক ও রানটাইম স্টেট আলাদা রাখে, ভ্যালিডেশন ফিঙ্গারপ্রিন্ট করে এবং মানুষের অনুমোদনে ডেলিভারি নিয়ন্ত্রণ করে? | `packages/core/src/engineering/` |
 
 ## কনসেপ্টগুলো কীভাবে একসাথে ফিট হয়
 
@@ -48,6 +49,7 @@ user prompt
 ৩. [টুল এক্সিকিউশন](/bn/concepts/tool-execution) এবং [পলিসি ইভ্যালুয়েশন](/bn/concepts/policy-evaluation) — কল কীভাবে অনুমোদিত হয়।
 ৪. [সেশন স্টোরেজ](/bn/concepts/session-storage) — রান শেষে কী থাকে।
 ৫. [এক্সটেনশন মডেল](/bn/concepts/extension-model) এবং [মডেল রেজোলিউশন](/bn/concepts/model-resolution) — রানটাইম কীভাবে কাস্টোমাইজ হয়।
+৬. [ইঞ্জিনিয়ারিং লাইফসাইকেল](/bn/concepts/engineering-lifecycle) — স্থায়ী স্পেক, ভেরিফিকেশন ফিঙ্গারপ্রিন্ট ও অনুমোদন গেট কীভাবে ডেলিভারি নিয়ন্ত্রণ করে।
 
 ## যখন আপনাকে গাইডের প্রয়োজন
 

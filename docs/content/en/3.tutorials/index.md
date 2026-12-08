@@ -16,6 +16,8 @@ If you have not installed M31A yet, start with
 | Tutorial | What you build | Time |
 | --- | --- | --- |
 | [Review a diff](/en/tutorials/code-review) | A read-only, Plan Mode review workflow with a written report. | 10 min |
+| [Code intelligence with Impact & Native LSP](/en/tutorials/code-intelligence) | Measure blast radius, check diagnostics, and preview renames safely before editing. | 15 min |
+| [Engineering Workspace workflow](/en/tutorials/engineering-workspace) | Initialize `.m31a/.space/`, check consistency, verify with fingerprints, and record acceptance. | 20 min |
 | [Custom MCP server](/en/tutorials/custom-mcp-server) | A minimal stdio MCP server exposing one tool. | 20 min |
 | [Custom skill](/en/tutorials/custom-skill) | A `SKILL.md` that the model activates on demand. | 15 min |
 | [Custom hook](/en/tutorials/custom-hook) | A `BeforeTool` hook that logs and validates calls. | 20 min |
@@ -28,10 +30,14 @@ If you have not installed M31A yet, start with
 
 ## Choose by goal
 
-**Understand the agent first**
+**Understand and plan before editing**
 
 1. [Review a diff](/en/tutorials/code-review) — no configuration required.
-2. Read [The agent loop](/en/concepts/agent-loop) to connect what you saw to
+2. [Code intelligence with Impact & Native LSP](/en/tutorials/code-intelligence) —
+   trace dependencies and preview refactors safely.
+3. [Engineering Workspace workflow](/en/tutorials/engineering-workspace) —
+   manage specs, ADRs, fingerprinted checks, and human acceptance.
+4. Read [The agent loop](/en/concepts/agent-loop) to connect what you saw to
    the implementation.
 
 **Extend M31A**

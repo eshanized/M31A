@@ -21,14 +21,15 @@ This section explains how to operate M31A beyond the initial setup. Start with t
 
 ## Newer capabilities
 
+- [Engineering Workspace](/en/guides/engineering-workspace)
+- [Impact Analysis](/en/guides/impact-analysis)
+- [Native LSP](/en/guides/lsp)
 - [Agents and teams](/en/guides/agents-and-teams)
 - [Task tracker](/en/guides/task-tracker)
 - [Browser Agent](/en/guides/browser-agent)
 - [Voice mode](/en/guides/voice-mode)
 - [Retries and rate limits](/en/guides/retry-and-rate-limits)
 - [M31A DevTools](/en/guides/devtools)
-- [Impact Analysis](/en/guides/impact-analysis)
-- [Native LSP](/en/guides/lsp)
 
 ## Extend and connect
 

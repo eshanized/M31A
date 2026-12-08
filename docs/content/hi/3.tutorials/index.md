@@ -12,6 +12,8 @@ description: कोड रिव्यू करने, M31A को बढ़ा
 | ट्यूटोरियल | आप क्या बनाते हैं | समय |
 | --- | --- | --- |
 | [डिफ रिव्यू करें](/hi/tutorials/code-review) | एक रीड-ओनली, प्लान मोड रिव्यू वर्कफ्लो एक लिखित रिपोर्ट के साथ। | 10 मिनट |
+| [Impact और Native LSP के साथ कोड इंटेलिजेंस](/hi/tutorials/code-intelligence) | संपादन से पहले ब्लास्ट रेडियस मापें, डायग्नोस्टिक्स जांचें और सुरक्षित रीनेम प्रीव्यू करें। | 15 मिनट |
+| [Engineering Workspace वर्कफ़्लो](/hi/tutorials/engineering-workspace) | `.m31a/.space/` इनिशियलाइज़ करें, कंसिस्टेंसी जांचें, फिंगरप्रिंट से सत्यापित करें और स्वीकृति दर्ज करें। | 20 मिनट |
 | [कस्टम MCP सर्वर](/hi/tutorials/custom-mcp-server) | एक मिनिमल stdio MCP सर्वर जो एक टूल एक्सपोज़ करता है। | 20 मिनट |
 | [कस्टम स्किल](/hi/tutorials/custom-skill) | एक `SKILL.md` जिसे मॉडल मांग पर सक्रिय करता है। | 15 मिनट |
 | [कस्टम हुक](/hi/tutorials/custom-hook) | एक `BeforeTool` हुक जो कॉल्स को लॉग और वैलिडेट करता है। | 20 मिनट |
@@ -20,13 +22,16 @@ description: कोड रिव्यू करने, M31A को बढ़ा
 | [पैरेलल वर्कट्रीज](/hi/tutorials/parallel-worktrees) | दो आइसोलेटेड सेशन जिनके परिणाम मर्ज होते हैं। | 15 मिनट |
 | [कस्टम प्रोवाइडर](/hi/tutorials/custom-provider) | एक एनवायरनमेंट और फ्लैग्स द्वारा कॉन्फिगर किया गया OpenAI-कम्पैटिबल प्रोवाइडर। | 15 मिनट |
 | [सैंडबॉक्स हार्डनिंग](/hi/tutorials/sandbox-hardening) | लेयर्ड ट्रस्ट, पॉलिसीज, कंटेनर, और प्रॉक्सी नेटवर्किंग। | 25 मिनट |
+| [Telegram से M31A रिमोट कंट्रोल](/hi/tutorials/telegram-remote-assistant) | `@BotFather` बॉट जोड़ें, रिमोट टास्क चलाएं, इनलाइन टूल अप्रूव करें और सेशन रिज्यूम करें। | 10 मिनट |
 
 ## लक्ष्य के अनुसार चुनें
 
-**पहले एजेंट को समझें**
+**संपादन से पहले समझें और योजना बनाएं**
 
 1. [डिफ रिव्यू करें](/hi/tutorials/code-review) — किसी कॉन्फिगरेशन की आवश्यकता नहीं।
-2. [एजेंट लूप](/hi/concepts/agent-loop) पढ़ें जो आपने देखा उसे कार्यान्वयन से जोड़ने के लिए।
+2. [Impact और Native LSP के साथ कोड इंटेलिजेंस](/hi/tutorials/code-intelligence) — डिपेंडेंसी ट्रेस और सुरक्षित रिफैक्टर प्रीव्यू करें।
+3. [Engineering Workspace वर्कफ़्लो](/hi/tutorials/engineering-workspace) — स्पेक्स, ADRs, फिंगरप्रिंटेड जांच और मानवीय स्वीकृति प्रबंधित करें।
+4. [एजेंट लूप](/hi/concepts/agent-loop) पढ़ें जो आपने देखा उसे कार्यान्वयन से जोड़ने के लिए।
 
 **M31A बढ़ाएं**
 
@@ -44,6 +49,10 @@ description: कोड रिव्यू करने, M31A को बढ़ा
 **मॉडल बैकएंड बदलें**
 
 - [कस्टम प्रोवाइडर](/hi/tutorials/custom-provider) और [मॉडल रिज़ॉल्यूशन](/hi/concepts/model-resolution)।
+
+**M31A को दूर से नियंत्रित करें**
+
+- [Telegram से M31A रिमोट कंट्रोल](/hi/tutorials/telegram-remote-assistant) और [Telegram Remote Assistant रेफरेंस](/hi/integrations/telegram-remote-assistant)।
 
 ## यहां उपयोग किए गए कन्वेंशन
 

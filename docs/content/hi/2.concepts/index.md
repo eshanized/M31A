@@ -18,6 +18,7 @@ description: एजेंट लूप से मॉडल रिज़ॉल्
 | [सेशन स्टोरेज](/hi/concepts/session-storage) | बातचीत और चेकपॉइंट कहां लिखे जाते हैं, और कैसे मिलते हैं? | `packages/core/src/services/chatRecordingService.ts`, `packages/core/src/services/sessionSearchIndex.ts` |
 | [एक्सटेंशन मॉडल](/hi/concepts/extension-model) | एक्सटेंशन, स्किल, MCP सर्वर, हुक, और कमांड में क्या अंतर है? | `packages/cli/src/config/extension-manager.ts`, `packages/core/src/utils/extensionLoader.ts` |
 | [मॉडल रिज़ॉल्यूशन](/hi/concepts/model-resolution) | एक एलायस कैसे एक ठोस NIM मॉडल ID बनता है, किस कॉन्फिग और फॉलबैक के साथ? | `packages/core/src/services/modelConfigService.ts` |
+| [इंजीनियरिंग लाइफसाइकिल](/hi/concepts/engineering-lifecycle) | `.m31a/.space/` स्पेक्स को रनटाइम स्टेट से अलग कैसे रखता है, वैलिडेशन फिंगरप्रिंट कैसे करता है और मानवीय स्वीकृति पर गेट कैसे लगाता है? | `packages/core/src/engineering/` |
 
 ## अवधारणाएं कैसे एक साथ फिट होती हैं
 
@@ -48,6 +49,7 @@ user prompt
 3. [टूल एक्जीक्यूशन](/hi/concepts/tool-execution) और [पॉलिसी मूल्यांकन](/hi/concepts/policy-evaluation) — कॉल कैसे अधिकृत होते हैं।
 4. [सेशन स्टोरेज](/hi/concepts/session-storage) — रन के बाद क्या बचता है।
 5. [एक्सटेंशन मॉडल](/hi/concepts/extension-model) और [मॉडल रिज़ॉल्यूशन](/hi/concepts/model-resolution) — रनटाइम कैसे कस्टमाइज़ होता है।
+6. [इंजीनियरिंग लाइफसाइकिल](/hi/concepts/engineering-lifecycle) — स्थायी स्पेक्स, सत्यापन फिंगरप्रिंट और स्वीकृति गेट्स डिलीवरी को कैसे नियंत्रित करते हैं।
 
 ## जब आपको गाइड की आवश्यकता हो
 

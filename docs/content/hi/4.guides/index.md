@@ -21,14 +21,15 @@ description: कॉन्फ़िगरेशन, agent workflows, browser auto
 
 ## नई क्षमताएं
 
+- [Engineering Workspace](/hi/guides/engineering-workspace)
+- [Impact Analysis](/hi/guides/impact-analysis)
+- [Native LSP](/hi/guides/lsp)
 - [Agents और teams](/hi/guides/agents-and-teams)
 - [Task tracker](/hi/guides/task-tracker)
 - [Browser Agent](/hi/guides/browser-agent)
 - [वॉइस मोड](/hi/guides/voice-mode)
 - [Retries और rate limits](/hi/guides/retry-and-rate-limits)
 - [M31A DevTools](/hi/guides/devtools)
-- [Impact Analysis](/hi/guides/impact-analysis)
-- [Native LSP](/hi/guides/lsp)
 
 ## Extend और connect
 
@@ -39,6 +40,7 @@ description: कॉन्फ़िगरेशन, agent workflows, browser auto
 - [ACP](/hi/guides/acp)
 - [Hub और scheduling](/hi/guides/hub-and-scheduling)
 - [Connectors](/hi/guides/connectors)
+- [Telegram Remote Assistant](/hi/integrations/telegram-remote-assistant)
 
 ## सुरक्षा और recovery
 
