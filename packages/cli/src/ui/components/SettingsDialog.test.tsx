@@ -17,8 +17,11 @@
 import { renderWithProviders } from '../../test-utils/render.js';
 import { waitFor } from '../../test-utils/async.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import { SettingsDialog } from './SettingsDialog.js';
-import { SettingScope } from '../../config/settings.js';
+import { LoadedSettings, SettingScope } from '../../config/settings.js';
 import {
   createMockSettings,
   type MockSettingsFile,
@@ -36,6 +39,7 @@ import { terminalCapabilityManager } from '../utils/terminalCapabilityManager.js
 enum TerminalKeys {
   ENTER = '\u000D',
   TAB = '\t',
+  SHIFT_TAB = '\u001B[Z',
   UP_ARROW = '\u001B[A',
   DOWN_ARROW = '\u001B[B',
   LEFT_ARROW = '\u001B[D',
@@ -44,6 +48,8 @@ enum TerminalKeys {
   BACKSPACE = '\u0008',
   CTRL_P = '\u0010',
   CTRL_N = '\u000E',
+  CTRL_L = '\u000C',
+  CTRL_U = '\u0015',
 }
 
 vi.mock('../../config/settingsSchema.js', async (importOriginal) => {
@@ -232,6 +238,7 @@ const renderDialog = async (
   options?: {
     onRestartRequest?: ReturnType<typeof vi.fn>;
     availableTerminalHeight?: number;
+    width?: number;
   },
 ) =>
   renderWithProviders(
@@ -243,6 +250,7 @@ const renderDialog = async (
     {
       settings,
       config: makeFakeConfig(),
+      width: options?.width,
       uiState: { terminalBackgroundColor: undefined },
     },
   );
@@ -281,10 +289,13 @@ describe('SettingsDialog', () => {
       const { lastFrame, unmount } = await renderDialog(settings, onSelect);
 
       const output = lastFrame();
-      expect(output).toContain('Settings');
-      expect(output).toContain('Apply To');
+      expect(output).toContain('M31A Settings');
+      expect(output).toContain('Apply to:');
+      expect(output).toContain('General');
+      expect(output).toContain('Appearance');
+      expect(output).toContain('Models');
       // Use regex for more flexible help text matching
-      expect(output).toMatch(/Enter.*select.*Esc.*close/);
+      expect(output).toMatch(/Enter.*Esc.*Close/);
       unmount();
     });
 
@@ -298,9 +309,9 @@ describe('SettingsDialog', () => {
 
       const output = lastFrame();
       // Should still render properly with the height prop
-      expect(output).toContain('Settings');
+      expect(output).toContain('M31A Settings');
       // Use regex for more flexible help text matching
-      expect(output).toMatch(/Enter.*select.*Esc.*close/);
+      expect(output).toMatch(/Enter.*Esc.*Close/);
       unmount();
     });
 
@@ -329,7 +340,7 @@ describe('SettingsDialog', () => {
         expect(output).toBeDefined();
         const lines = output.trim().split('\n');
 
-        expect(lines.length).toBeGreaterThanOrEqual(24);
+        expect(lines.length).toBeGreaterThanOrEqual(20);
         expect(lines.length).toBeLessThanOrEqual(25);
       });
       unmount();
@@ -378,7 +389,7 @@ describe('SettingsDialog', () => {
       expect(output).toContain('Vim Mode');
       expect(output).toContain('Enable Vim keybindings');
       // 'general.enableAutoUpdate' has description 'Enable automatic updates.'
-      expect(output).toContain('Enable Auto Update');
+      expect(output).toContain('Automatic updates');
       expect(output).toContain('Enable automatic updates.');
       unmount();
     });
@@ -415,7 +426,7 @@ describe('SettingsDialog', () => {
       await waitUntilReady();
 
       await waitFor(() => {
-        expect(lastFrame()).toContain('Enable Auto Update');
+        expect(lastFrame()).toContain('● Default Approval Mode');
       });
 
       // Navigate up
@@ -425,7 +436,7 @@ describe('SettingsDialog', () => {
       await waitUntilReady();
 
       await waitFor(() => {
-        expect(lastFrame()).toContain('Vim Mode');
+        expect(lastFrame()).toContain('● Vim Mode');
       });
 
       unmount();
@@ -439,7 +450,9 @@ describe('SettingsDialog', () => {
         onSelect,
       );
 
-      // Enter 'j' and 'k' in search
+      // Focus search with '/' then enter 'j' and 'k'
+      await act(async () => stdin.write('/'));
+      await waitUntilReady();
       await act(async () => stdin.write('j'));
       await waitUntilReady();
       await act(async () => stdin.write('k'));
@@ -449,9 +462,8 @@ describe('SettingsDialog', () => {
         const frame = lastFrame();
         // The search box should contain 'jk'
         expect(frame).toContain('jk');
-        // Search now also includes setting keys/descriptions; typing must not
-        // activate the j/k navigation keys while the search field is focused.
-        expect(frame).toContain('● Auto Memory');
+        // Typing j/k in search must not move list focus or trigger navigation
+        expect(frame).not.toContain('● Auto Memory');
       });
       unmount();
     });
@@ -465,15 +477,15 @@ describe('SettingsDialog', () => {
         onSelect,
       );
 
-      // Try to go up from first item
+      // Try to go up from first item in General
       await act(async () => {
         stdin.write(TerminalKeys.UP_ARROW);
       });
       await waitUntilReady();
 
       await waitFor(() => {
-        // Should wrap to last setting (without relying on exact bullet character)
-        expect(lastFrame()).toContain('Hook Notifications');
+        // Should wrap to last setting in General
+        expect(lastFrame()).toContain('● Tool Output Truncation Threshold');
       });
 
       unmount();
@@ -544,12 +556,7 @@ describe('SettingsDialog', () => {
         );
 
         await act(async () => {
-          stdin.write(TerminalKeys.DOWN_ARROW as string);
-        });
-        await waitUntilReady();
-
-        await act(async () => {
-          stdin.write(TerminalKeys.ENTER as string);
+          stdin.write(TerminalKeys.RIGHT_ARROW as string);
         });
         await waitUntilReady();
 
@@ -618,12 +625,9 @@ describe('SettingsDialog', () => {
         expect(lastFrame()).toContain('Vim Mode');
       });
 
-      // The UI should show the settings section is active and scope section is inactive
+      // The UI should show the settings section is active and scope section is in header
       expect(lastFrame()).toContain('Vim Mode'); // Settings section active
-      expect(lastFrame()).toContain('Apply To'); // Scope section (don't rely on exact spacing)
-
-      // This test validates the initial state - scope selection behavior
-      // is complex due to keypress handling, so we focus on state validation
+      expect(lastFrame()).toContain('Apply to:'); // Scope section
 
       unmount();
     });
@@ -637,7 +641,7 @@ describe('SettingsDialog', () => {
       const { lastFrame, unmount } = await renderDialog(settings, onSelect);
 
       await waitFor(() => {
-        expect(lastFrame()).toContain('Apply To');
+        expect(lastFrame()).toContain('Apply to:');
       });
 
       const output = lastFrame();
@@ -805,8 +809,8 @@ describe('SettingsDialog', () => {
       });
 
       // Verify the dialog is rendered properly
-      expect(lastFrame()).toContain('Settings');
-      expect(lastFrame()).toContain('Apply To');
+      expect(lastFrame()).toContain('M31A Settings');
+      expect(lastFrame()).toContain('Apply to:');
 
       // This test validates rendering - escape key behavior depends on complex
       // keypress handling that's difficult to test reliably in this environment
@@ -1178,9 +1182,9 @@ describe('SettingsDialog', () => {
         expect(lastFrame()).toContain('Vim Mode');
       });
 
-      // Verify initial state: settings section active, scope section inactive
-      expect(lastFrame()).toContain('Vim Mode'); // Settings section active
-      expect(lastFrame()).toContain('Apply To'); // Scope section (don't rely on exact spacing)
+      // Verify initial state: settings section active, scope section in header
+      expect(lastFrame()).toContain('Vim Mode');
+      expect(lastFrame()).toContain('Apply to:');
 
       // This test validates the rendered UI structure for tab navigation
       // Actual tab behavior testing is complex due to keypress handling
@@ -1233,12 +1237,12 @@ describe('SettingsDialog', () => {
       });
 
       // Verify the complete UI is rendered with all necessary sections
-      expect(lastFrame()).toContain('Settings'); // Title
+      expect(lastFrame()).toContain('M31A Settings'); // Title
       expect(lastFrame()).toContain('Vim Mode'); // Active setting
-      expect(lastFrame()).toContain('Apply To'); // Scope section
-      expect(lastFrame()).toContain('User Settings'); // Scope options (no numbers when settings focused)
+      expect(lastFrame()).toContain('Apply to:'); // Scope section
+      expect(lastFrame()).toContain('User Settings'); // Scope options
       // Use regex for more flexible help text matching
-      expect(lastFrame()).toMatch(/Enter.*select.*Tab.*focus.*Esc.*close/);
+      expect(lastFrame()).toMatch(/Enter.*Tab.*Esc.*Close/);
 
       // This test validates the complete UI structure is available for user workflow
       // Individual interactions are tested in focused unit tests
@@ -1377,9 +1381,7 @@ describe('SettingsDialog', () => {
       await waitUntilReady();
 
       await waitFor(() => {
-        expect(lastFrame()).toContain(
-          'Changes that require a restart have been modified',
-        );
+        expect(lastFrame()).toContain('Restart required');
       });
 
       // Press 'r' - it should call onRestartRequest, NOT be handled by search
@@ -1395,7 +1397,7 @@ describe('SettingsDialog', () => {
       unmount();
     });
 
-    it('should hide search box when showRestartPrompt is true', async () => {
+    it('should keep search box and category navigation available when showRestartPrompt is true', async () => {
       vi.mocked(getSettingsSchema).mockReturnValue(TOOLS_SHELL_FAKE_SCHEMA);
       const settings = createMockSettings();
 
@@ -1404,8 +1406,8 @@ describe('SettingsDialog', () => {
         vi.fn(),
       );
 
-      // Search box should be visible initially (searchPlaceholder)
-      expect(lastFrame()).toContain('Search to filter');
+      // Search box should be visible initially
+      expect(lastFrame()).toContain('Search settings, descriptions, keys');
 
       // Navigate to "Enable Interactive Shell" and toggle it
       await act(async () => {
@@ -1423,13 +1425,12 @@ describe('SettingsDialog', () => {
       await waitUntilReady();
 
       await waitFor(() => {
-        expect(lastFrame()).toContain(
-          'Changes that require a restart have been modified',
-        );
+        expect(lastFrame()).toContain('Restart required');
       });
 
-      // Search box should now be hidden
-      expect(lastFrame()).not.toContain('Search to filter');
+      // Search box and category navigation remain available
+      expect(lastFrame()).toContain('Search settings, descriptions, keys');
+      expect(lastFrame()).toContain('Tools');
 
       unmount();
     });
@@ -1442,16 +1443,25 @@ describe('SettingsDialog', () => {
       });
       const onSelect = vi.fn();
 
-      const { stdin, unmount, waitUntilReady } = await renderWithProviders(
-        <SettingsDialog onSelect={onSelect} />,
-        { settings, config: makeFakeConfig() },
-      );
+      const { stdin, lastFrame, unmount, waitUntilReady } =
+        await renderWithProviders(<SettingsDialog onSelect={onSelect} />, {
+          settings,
+          config: makeFakeConfig(),
+        });
 
-      // Search for 'chat history' to filter the list
+      // Focus search and filter for 'chat history'
+      await act(async () => {
+        stdin.write('/');
+      });
+      await waitUntilReady();
       await act(async () => {
         stdin.write('chat history');
       });
       await waitUntilReady();
+
+      await waitFor(() => {
+        expect(lastFrame()).toContain('Chat history retention');
+      });
 
       // Press Down Arrow to focus the list
       await act(async () => {
@@ -1473,21 +1483,19 @@ describe('SettingsDialog', () => {
       });
       await waitUntilReady();
 
-      // Simulate the settings file being updated on disk
-      await act(async () => {
-        settings.setValue(
-          SettingScope.User,
-          'general.sessionCleanup.maxAge',
-          'new value',
-        );
-      });
-      await waitUntilReady();
-
-      // Press Escape to exit
+      // Clear search first with Escape, then close with Escape
       await act(async () => {
         stdin.write('\u001B');
       });
-      await waitUntilReady();
+      await act(async () => {
+        await waitUntilReady();
+      });
+      await act(async () => {
+        stdin.write('\u001B');
+      });
+      await act(async () => {
+        await waitUntilReady();
+      });
 
       await waitFor(() => {
         expect(onSelect).toHaveBeenCalledWith(undefined, 'User');
@@ -1509,55 +1517,117 @@ describe('SettingsDialog', () => {
       }
     };
 
-    it('should parse comma-separated input as string arrays', async () => {
+    it('should add entries to string arrays via the list editor', async () => {
       vi.mocked(getSettingsSchema).mockReturnValue(ARRAY_FAKE_SCHEMA);
       const settings = createMockSettings();
       const setValueSpy = vi.spyOn(settings, 'setValue');
 
-      const { stdin, unmount } = await renderDialog(settings, vi.fn());
+      const { stdin, lastFrame, waitUntilReady, unmount } = await renderDialog(
+        settings,
+        vi.fn(),
+      );
 
+      // Open list editor for first array setting
       await act(async () => {
-        stdin.write(TerminalKeys.ENTER as string); // Start editing first array setting
+        stdin.write(TerminalKeys.ENTER as string);
       });
-      await typeInput(stdin, 'first/path, second/path,third/path');
+      await waitUntilReady();
+      await waitFor(() => {
+        expect(lastFrame()).toContain('+ Add entry');
+      });
+
+      // Press 'a' to add entry, type text, and Enter to save
       await act(async () => {
-        stdin.write(TerminalKeys.ENTER as string); // Commit
+        stdin.write('a');
       });
+      await waitUntilReady();
+      await typeInput(stdin, 'first/path');
+      await act(async () => {
+        stdin.write(TerminalKeys.ENTER as string);
+      });
+      await waitUntilReady();
 
       await waitFor(() => {
         expect(setValueSpy).toHaveBeenCalledWith(
           SettingScope.User,
           'context.fileFiltering.customIgnoreFilePaths',
-          ['first/path', 'second/path', 'third/path'],
+          ['first/path'],
         );
       });
 
       unmount();
     });
 
-    it('should parse JSON array input for allowedExtensions', async () => {
+    it('should add, edit, and remove entries in allowedExtensions via the list editor', async () => {
       vi.mocked(getSettingsSchema).mockReturnValue(ARRAY_FAKE_SCHEMA);
-      const settings = createMockSettings();
+      const settings = createMockSettings({
+        security: { allowedExtensions: ['^github\\.com/.*$'] },
+      });
       const setValueSpy = vi.spyOn(settings, 'setValue');
 
-      const { stdin, unmount } = await renderDialog(settings, vi.fn());
+      const { stdin, lastFrame, waitUntilReady, unmount } = await renderDialog(
+        settings,
+        vi.fn(),
+      );
 
+      // Switch to Security category via Shift+Tab -> Down -> Enter
       await act(async () => {
-        stdin.write(TerminalKeys.DOWN_ARROW as string); // Move to second array setting
+        stdin.write(TerminalKeys.SHIFT_TAB as string);
       });
+      await waitUntilReady();
       await act(async () => {
-        stdin.write(TerminalKeys.ENTER as string); // Start editing
+        stdin.write(TerminalKeys.DOWN_ARROW as string);
       });
-      await typeInput(stdin, '["^github\\\\.com/.*$", "^gitlab\\\\.com/.*$"]');
+      await waitUntilReady();
       await act(async () => {
-        stdin.write(TerminalKeys.ENTER as string); // Commit
+        stdin.write(TerminalKeys.ENTER as string);
       });
+      await waitUntilReady();
+
+      await waitFor(() => {
+        expect(lastFrame()).toContain('Extension Source Regex Allowlist');
+      });
+
+      // Open list editor
+      await act(async () => {
+        stdin.write(TerminalKeys.ENTER as string);
+      });
+      await waitUntilReady();
+
+      await waitFor(() => {
+        expect(lastFrame()).toContain('1. ^github\\.com/.*$');
+      });
+
+      // Remove existing entry with 'd'
+      await act(async () => {
+        stdin.write('d');
+      });
+      await waitUntilReady();
 
       await waitFor(() => {
         expect(setValueSpy).toHaveBeenCalledWith(
           SettingScope.User,
           'security.allowedExtensions',
-          ['^github\\.com/.*$', '^gitlab\\.com/.*$'],
+          [],
+        );
+      });
+
+      // Add a new regex entry
+      await act(async () => {
+        stdin.write('a');
+      });
+      await waitUntilReady();
+      await typeInput(stdin, '^gitlab\\.com/.*$');
+      await act(async () => {
+        stdin.write(TerminalKeys.ENTER as string);
+      });
+      await waitUntilReady();
+
+      await waitFor(() => {
+        expect(setValueSpy).toHaveBeenCalledWith(
+          SettingScope.User,
+          'security.allowedExtensions',
+          ['^gitlab\\.com/.*$'],
         );
       });
 
@@ -1575,27 +1645,26 @@ describe('SettingsDialog', () => {
         onSelect,
       );
 
-      // Wait for initial render and verify that search is not active
-      await waitFor(() => {
-        expect(lastFrame()).not.toContain('> Search:');
-      });
-      expect(lastFrame()).toContain('Search to filter');
+      expect(lastFrame()).toContain('Search settings, descriptions, keys');
 
-      // Press '/' to enter search mode
+      // Press '/' to focus search mode and type query
       await act(async () => {
         stdin.write('/');
       });
       await waitUntilReady();
+      await act(async () => {
+        stdin.write('vim');
+      });
+      await waitUntilReady();
 
       await waitFor(() => {
-        expect(lastFrame()).toContain('/');
-        expect(lastFrame()).not.toContain('Search to filter');
+        expect(lastFrame()).toContain('vim');
       });
 
       unmount();
     });
 
-    it('should show search query and filter settings as user types', async () => {
+    it('should show search query and filter settings across categories as user types', async () => {
       const settings = createMockSettings();
       const onSelect = vi.fn();
 
@@ -1605,6 +1674,10 @@ describe('SettingsDialog', () => {
       );
 
       await act(async () => {
+        stdin.write('/');
+      });
+      await waitUntilReady();
+      await act(async () => {
         stdin.write('yolo');
       });
       await waitUntilReady();
@@ -1612,6 +1685,7 @@ describe('SettingsDialog', () => {
       await waitFor(() => {
         expect(lastFrame()).toContain('yolo');
         expect(lastFrame()).toContain('Disable YOLO Mode');
+        expect(lastFrame()).toContain('[Security]');
       });
 
       unmount();
@@ -1627,6 +1701,10 @@ describe('SettingsDialog', () => {
       );
 
       await act(async () => {
+        stdin.write('/');
+      });
+      await waitUntilReady();
+      await act(async () => {
         stdin.write('general.vimMode');
       });
       await waitUntilReady();
@@ -1639,7 +1717,7 @@ describe('SettingsDialog', () => {
       unmount();
     });
 
-    it('should exit search settings when Escape is pressed', async () => {
+    it('should clear search on first Escape and close dialog on second Escape', async () => {
       const settings = createMockSettings();
       const onSelect = vi.fn();
 
@@ -1649,6 +1727,10 @@ describe('SettingsDialog', () => {
       );
 
       await act(async () => {
+        stdin.write('/');
+      });
+      await waitUntilReady();
+      await act(async () => {
         stdin.write('vim');
       });
       await waitUntilReady();
@@ -1656,15 +1738,28 @@ describe('SettingsDialog', () => {
         expect(lastFrame()).toContain('vim');
       });
 
-      // Press Escape
+      // First Escape clears search and returns to category browsing
       await act(async () => {
         stdin.write(TerminalKeys.ESCAPE);
       });
-      await waitUntilReady();
+      await act(async () => {
+        await waitUntilReady();
+      });
 
       await waitFor(() => {
-        // onSelect is called with (settingName, scope).
-        // undefined settingName means "close dialog"
+        expect(lastFrame()).toContain('General (17)');
+      });
+      expect(onSelect).not.toHaveBeenCalled();
+
+      // Second Escape closes dialog
+      await act(async () => {
+        stdin.write(TerminalKeys.ESCAPE);
+      });
+      await act(async () => {
+        await waitUntilReady();
+      });
+
+      await waitFor(() => {
         expect(onSelect).toHaveBeenCalledWith(undefined, expect.anything());
       });
 
@@ -1680,6 +1775,10 @@ describe('SettingsDialog', () => {
         onSelect,
       );
 
+      await act(async () => {
+        stdin.write('/');
+      });
+      await waitUntilReady();
       await act(async () => {
         stdin.write('vimm');
       });
@@ -1697,13 +1796,13 @@ describe('SettingsDialog', () => {
       await waitFor(() => {
         expect(lastFrame()).toContain('vim');
         expect(lastFrame()).toContain('Vim Mode');
-        expect(lastFrame()).not.toContain('Hook Notifications');
+        expect(lastFrame()).not.toContain('Disable YOLO Mode');
       });
 
       unmount();
     });
 
-    it('should display nothing when search yields no results', async () => {
+    it('should display empty search state when search yields no results', async () => {
       const settings = createMockSettings();
       const onSelect = vi.fn();
 
@@ -1714,14 +1813,17 @@ describe('SettingsDialog', () => {
 
       // Type a search query that won't match any settings
       await act(async () => {
-        stdin.write('nonexistentsetting');
+        stdin.write('/');
+      });
+      await waitUntilReady();
+      await act(async () => {
+        stdin.write('zzzzqqqq9999');
       });
       await waitUntilReady();
 
       await waitFor(() => {
-        expect(lastFrame()).toContain('nonexistentsetting');
-        expect(lastFrame()).not.toContain('Vim Mode'); // Should not contain any settings
-        expect(lastFrame()).not.toContain('Enable Auto Update'); // Should not contain any settings
+        expect(lastFrame()).toContain('No settings match "zzzzqqqq9999"');
+        expect(lastFrame()).not.toContain('Vim Mode');
       });
 
       unmount();
@@ -1971,5 +2073,656 @@ describe('SettingsDialog', () => {
         renderResult.unmount();
       },
     );
+  });
+
+  describe('Category Navigation & Empty Categories', () => {
+    it('switches categories and displays schema-derived counts', async () => {
+      const settings = createMockSettings();
+      const { lastFrame, stdin, waitUntilReady, unmount } = await renderDialog(
+        settings,
+        vi.fn(),
+      );
+
+      expect(lastFrame()).toContain('General (17)');
+      expect(lastFrame()).toContain('Appearance');
+      expect(lastFrame()).toContain('34');
+
+      // Focus categories via Shift+Tab, move down to Appearance, open with Enter
+      await act(async () => {
+        stdin.write(TerminalKeys.SHIFT_TAB);
+      });
+      await waitUntilReady();
+      await act(async () => {
+        stdin.write(TerminalKeys.DOWN_ARROW);
+      });
+      await waitUntilReady();
+
+      await waitFor(() => {
+        expect(lastFrame()).toContain('Appearance (34)');
+      });
+
+      await act(async () => {
+        stdin.write(TerminalKeys.ENTER);
+      });
+      await waitUntilReady();
+
+      await waitFor(() => {
+        expect(lastFrame()).toContain('Auto Theme Switching');
+      });
+
+      unmount();
+    });
+
+    it('preserves category selection across search and scope changes', async () => {
+      const settings = createMockSettings();
+      const { lastFrame, stdin, waitUntilReady, unmount } = await renderDialog(
+        settings,
+        vi.fn(),
+      );
+
+      // Select Appearance category
+      await act(async () => {
+        stdin.write(TerminalKeys.SHIFT_TAB);
+      });
+      await waitUntilReady();
+      await act(async () => {
+        stdin.write(TerminalKeys.DOWN_ARROW);
+      });
+      await waitUntilReady();
+      await act(async () => {
+        stdin.write(TerminalKeys.ENTER);
+      });
+      await waitUntilReady();
+
+      await waitFor(() => {
+        expect(lastFrame()).toContain('Appearance (34)');
+      });
+
+      // Search globally then clear with Escape -> returns to Appearance
+      await act(async () => {
+        stdin.write('/');
+      });
+      await waitUntilReady();
+      await act(async () => {
+        stdin.write('vim');
+      });
+      await waitUntilReady();
+      await waitFor(() => {
+        expect(lastFrame()).toContain('Search results for "vim"');
+      });
+
+      await act(async () => {
+        stdin.write(TerminalKeys.ESCAPE);
+      });
+      await act(async () => {
+        await waitUntilReady();
+      });
+
+      await waitFor(() => {
+        expect(lastFrame()).toContain('Appearance (34)');
+      });
+
+      // Switch scope via Tab -> Right -> Enter -> Appearance stays selected
+      await act(async () => {
+        stdin.write(TerminalKeys.TAB);
+      });
+      await waitUntilReady();
+      await act(async () => {
+        stdin.write(TerminalKeys.RIGHT_ARROW);
+      });
+      await waitUntilReady();
+      await act(async () => {
+        stdin.write(TerminalKeys.ENTER);
+      });
+      await waitUntilReady();
+
+      await waitFor(() => {
+        expect(lastFrame()).toContain('[Workspace Settings]');
+        expect(lastFrame()).toContain('Appearance (34)');
+      });
+
+      unmount();
+    });
+
+    it('handles empty visible schema gracefully', async () => {
+      vi.mocked(getSettingsSchema).mockReturnValue(
+        MINIMAL_GENERAL_SCHEMA as unknown as SettingsSchemaType,
+      );
+      const settings = createMockSettings();
+      const { lastFrame, unmount } = await renderDialog(settings, vi.fn());
+
+      expect(lastFrame()).toContain('No categories');
+      expect(lastFrame()).toContain('No settings in this category.');
+      unmount();
+    });
+  });
+
+  describe('Type-Specific Controls & Validation', () => {
+    it('toggles boolean setting with Space key', async () => {
+      const settings = createMockSettings();
+      const setValueSpy = vi.spyOn(settings, 'setValue');
+      const { stdin, waitUntilReady, unmount } = await renderDialog(
+        settings,
+        vi.fn(),
+      );
+
+      await act(async () => {
+        stdin.write(' ');
+      });
+      await waitUntilReady();
+
+      await waitFor(() => {
+        expect(setValueSpy).toHaveBeenCalledWith(
+          SettingScope.User,
+          'general.vimMode',
+          true,
+        );
+      });
+
+      unmount();
+    });
+
+    it('opens enum option picker on Enter, confirms selection, and supports Escape cancellation', async () => {
+      vi.mocked(getSettingsSchema).mockReturnValue(ENUM_FAKE_SCHEMA);
+      const settings = createMockSettings();
+      const setValueSpy = vi.spyOn(settings, 'setValue');
+
+      const { lastFrame, stdin, waitUntilReady, unmount } = await renderDialog(
+        settings,
+        vi.fn(),
+      );
+
+      // Open enum picker with Enter
+      await act(async () => {
+        stdin.write(TerminalKeys.ENTER);
+      });
+      await waitUntilReady();
+
+      await waitFor(() => {
+        expect(lastFrame()).toContain('Bar (current)');
+        expect(lastFrame()).toContain('Foo');
+        expect(lastFrame()).toContain('Baz');
+      });
+
+      // Cancel with Escape without mutating
+      await act(async () => {
+        stdin.write(TerminalKeys.ESCAPE);
+      });
+      await act(async () => {
+        await waitUntilReady();
+      });
+
+      expect(setValueSpy).not.toHaveBeenCalled();
+
+      // Re-open, navigate down to Baz, confirm with Enter
+      await act(async () => {
+        stdin.write(TerminalKeys.ENTER);
+      });
+      await waitUntilReady();
+      await act(async () => {
+        stdin.write(TerminalKeys.DOWN_ARROW);
+      });
+      await waitUntilReady();
+      await act(async () => {
+        stdin.write(TerminalKeys.ENTER);
+      });
+      await waitUntilReady();
+
+      await waitFor(() => {
+        expect(setValueSpy).toHaveBeenCalledWith(
+          SettingScope.User,
+          'ui.theme',
+          StringEnum.BAZ,
+        );
+      });
+
+      unmount();
+    });
+
+    it('validates numeric minimum and maximum constraints and cancels cleanly on Escape', async () => {
+      const BOUNDED_NUMBER_SCHEMA: SettingsSchemaType = {
+        ...MINIMAL_GENERAL_SCHEMA,
+        model: {
+          type: 'object',
+          label: 'Model',
+          category: 'Model',
+          requiresRestart: false,
+          default: {},
+          showInDialog: false,
+          properties: {
+            contextWindow: {
+              type: 'number',
+              label: 'Context Window Override',
+              category: 'Model',
+              requiresRestart: false,
+              default: 4096,
+              minimum: 1024,
+              maximum: 100000,
+              description: 'Token limit override.',
+              showInDialog: true,
+            },
+          },
+        },
+      } as unknown as SettingsSchemaType;
+
+      vi.mocked(getSettingsSchema).mockReturnValue(BOUNDED_NUMBER_SCHEMA);
+      const settings = createMockSettings();
+      const setValueSpy = vi.spyOn(settings, 'setValue');
+
+      const { lastFrame, stdin, waitUntilReady, unmount } = await renderDialog(
+        settings,
+        vi.fn(),
+      );
+
+      // Open number editor
+      await act(async () => {
+        stdin.write(TerminalKeys.ENTER);
+      });
+      await waitUntilReady();
+
+      await waitFor(() => {
+        expect(lastFrame()).toContain('Range: 1024..100000');
+      });
+
+      // Clear buffer ('4096') and enter below-minimum value '500'
+      await act(async () => {
+        for (let i = 0; i < 4; i++) {
+          stdin.write(TerminalKeys.BACKSPACE);
+        }
+        stdin.write('500');
+      });
+      await waitUntilReady();
+      await act(async () => {
+        stdin.write(TerminalKeys.ENTER);
+      });
+      await waitUntilReady();
+
+      await waitFor(() => {
+        expect(lastFrame()).toContain('Value must be at least 1024.');
+      });
+      expect(setValueSpy).not.toHaveBeenCalled();
+
+      // Enter above-maximum value '200000'
+      await act(async () => {
+        for (let i = 0; i < 3; i++) {
+          stdin.write(TerminalKeys.BACKSPACE);
+        }
+        stdin.write('200000');
+      });
+      await waitUntilReady();
+      await act(async () => {
+        stdin.write(TerminalKeys.ENTER);
+      });
+      await waitUntilReady();
+
+      await waitFor(() => {
+        expect(lastFrame()).toContain('Value must be at most 100000.');
+      });
+      expect(setValueSpy).not.toHaveBeenCalled();
+
+      // Cancel with Escape without mutating
+      await act(async () => {
+        stdin.write(TerminalKeys.ESCAPE);
+      });
+      await act(async () => {
+        await waitUntilReady();
+      });
+      expect(setValueSpy).not.toHaveBeenCalled();
+
+      // Re-open and save valid value '8192'
+      await act(async () => {
+        stdin.write(TerminalKeys.ENTER);
+      });
+      await waitUntilReady();
+      await act(async () => {
+        for (let i = 0; i < 4; i++) {
+          stdin.write(TerminalKeys.BACKSPACE);
+        }
+        stdin.write('8192');
+      });
+      await waitUntilReady();
+      await act(async () => {
+        stdin.write(TerminalKeys.ENTER);
+      });
+      await waitUntilReady();
+
+      await waitFor(() => {
+        expect(setValueSpy).toHaveBeenCalledWith(
+          SettingScope.User,
+          'model.contextWindow',
+          8192,
+        );
+      });
+
+      unmount();
+    });
+
+    it('edits an existing string array entry and resets with Ctrl+L', async () => {
+      vi.mocked(getSettingsSchema).mockReturnValue(ARRAY_FAKE_SCHEMA);
+      const settings = createMockSettings({
+        context: { fileFiltering: { customIgnoreFilePaths: ['old/path'] } },
+      });
+      const setValueSpy = vi.spyOn(settings, 'setValue');
+
+      const { lastFrame, stdin, waitUntilReady, unmount } = await renderDialog(
+        settings,
+        vi.fn(),
+      );
+
+      // Open array editor
+      await act(async () => {
+        stdin.write(TerminalKeys.ENTER);
+      });
+      await waitUntilReady();
+
+      // Edit first entry
+      await act(async () => {
+        stdin.write('e');
+      });
+      await waitUntilReady();
+      await act(async () => {
+        for (let i = 0; i < 'old/path'.length; i++) {
+          stdin.write(TerminalKeys.BACKSPACE);
+        }
+        stdin.write('updated/path');
+      });
+      await waitUntilReady();
+      await act(async () => {
+        stdin.write(TerminalKeys.ENTER);
+      });
+      await waitUntilReady();
+
+      await waitFor(() => {
+        expect(setValueSpy).toHaveBeenCalledWith(
+          SettingScope.User,
+          'context.fileFiltering.customIgnoreFilePaths',
+          ['updated/path'],
+        );
+      });
+
+      // Exit array editor with Escape, then reset with Ctrl+L
+      await act(async () => {
+        stdin.write(TerminalKeys.ESCAPE);
+      });
+      await act(async () => {
+        await waitUntilReady();
+      });
+      await act(async () => {
+        stdin.write(TerminalKeys.CTRL_L);
+      });
+      await waitUntilReady();
+
+      await waitFor(() => {
+        expect(setValueSpy).toHaveBeenCalledWith(
+          SettingScope.User,
+          'context.fileFiltering.customIgnoreFilePaths',
+          undefined,
+        );
+        expect(lastFrame()).toContain('Reset Custom Ignore File Paths');
+      });
+
+      unmount();
+    });
+  });
+
+  describe('Inherited, Overridden, Untrusted, and Model Guidance', () => {
+    it('distinguishes inherited and overridden values across scopes', async () => {
+      const settings = createMockSettings({
+        user: createSettingsFile('/mock/user.json', {
+          general: { vimMode: true },
+        }),
+        workspace: createSettingsFile('/mock/workspace.json', {
+          general: { vimMode: false },
+        }),
+      });
+
+      const { lastFrame, stdin, waitUntilReady, unmount } = await renderDialog(
+        settings,
+        vi.fn(),
+      );
+
+      // In User scope, vimMode is set in User (ON) but overridden by Workspace (OFF)
+      await waitFor(() => {
+        const frame = lastFrame();
+        expect(frame).toContain('Set in User · Overridden by Workspace (OFF)');
+      });
+
+      // Switch to Workspace scope: shows Set in Workspace · Also in User
+      await act(async () => {
+        stdin.write(TerminalKeys.TAB);
+      });
+      await waitUntilReady();
+      await act(async () => {
+        stdin.write(TerminalKeys.RIGHT_ARROW);
+      });
+      await waitUntilReady();
+
+      await waitFor(() => {
+        const frame = lastFrame();
+        expect(frame).toContain('Set in Workspace · Also in User');
+      });
+
+      unmount();
+    });
+
+    it('marks untrusted workspace as read-only and blocks edits to workspace scope', async () => {
+      const settings = createMockSettings({
+        user: createSettingsFile('/mock/user.json', {}),
+        workspace: createSettingsFile('/mock/ws.json', {}, true),
+        isTrusted: false,
+      });
+
+      const { lastFrame, unmount } = await renderDialog(settings, vi.fn());
+
+      expect(lastFrame()).toContain('Workspace untrusted (read-only)');
+      expect(lastFrame()).not.toContain('Workspace Settings');
+      unmount();
+    });
+
+    it('guides users to /model for model.provider and model.name instead of opening raw text editor', async () => {
+      const settings = createMockSettings();
+      const { lastFrame, stdin, waitUntilReady, unmount } = await renderDialog(
+        settings,
+        vi.fn(),
+      );
+
+      // Switch to Models category (index 2: General -> Appearance -> Models)
+      await act(async () => {
+        stdin.write(TerminalKeys.SHIFT_TAB);
+      });
+      await waitUntilReady();
+      await act(async () => {
+        stdin.write(TerminalKeys.DOWN_ARROW);
+      });
+      await waitUntilReady();
+      await act(async () => {
+        stdin.write(TerminalKeys.DOWN_ARROW);
+      });
+      await waitUntilReady();
+      await act(async () => {
+        stdin.write(TerminalKeys.ENTER);
+      });
+      await waitUntilReady();
+
+      await waitFor(() => {
+        expect(lastFrame()).toContain('Use /model to browse models');
+        expect(lastFrame()).toContain('/model ]');
+      });
+
+      // Pressing Enter on Provider guides to /model rather than opening text editor
+      await act(async () => {
+        stdin.write(TerminalKeys.ENTER);
+      });
+      await waitUntilReady();
+
+      await waitFor(() => {
+        expect(lastFrame()).toContain(
+          'Use /model to select models and providers',
+        );
+      });
+
+      unmount();
+    });
+  });
+
+  describe('Real File Persistence, Failures, and Restart Reverting', () => {
+    it('persists changes immediately to a real temporary settings file and surfaces write failures', async () => {
+      const tempDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), 'm31a-settings-ui-test-'),
+      );
+      try {
+        const userPath = path.join(tempDir, 'user-settings.json');
+        fs.writeFileSync(userPath, JSON.stringify({ general: {} }, null, 2));
+
+        const realSettings = new LoadedSettings(
+          { path: '', settings: {}, originalSettings: {}, readOnly: true },
+          { path: '', settings: {}, originalSettings: {}, readOnly: true },
+          { path: userPath, settings: {}, originalSettings: {} },
+          { path: '', settings: {}, originalSettings: {}, readOnly: true },
+          true,
+        );
+
+        const { lastFrame, stdin, waitUntilReady, unmount } =
+          await renderDialog(realSettings, vi.fn());
+
+        // Toggle Vim Mode -> writes to real user-settings.json
+        await act(async () => {
+          stdin.write(TerminalKeys.ENTER);
+        });
+        await waitUntilReady();
+
+        await waitFor(() => {
+          expect(lastFrame()).toContain('Changes saved');
+          const disk = JSON.parse(fs.readFileSync(userPath, 'utf-8')) as {
+            general?: { vimMode?: boolean };
+          };
+          expect(disk.general?.vimMode).toBe(true);
+        });
+
+        // Now make disk file invalid JSON / unwritable by simulating setValue throwing
+        const setSpy = vi
+          .spyOn(realSettings, 'setValue')
+          .mockImplementationOnce(() => {
+            throw new Error('Disk write permission denied');
+          });
+
+        await act(async () => {
+          stdin.write(TerminalKeys.ENTER);
+        });
+        await waitUntilReady();
+
+        await waitFor(() => {
+          const frame = lastFrame();
+          expect(frame).toContain(
+            'Unable to save: Disk write permission denied',
+          );
+          expect(frame).not.toContain('Changes saved');
+        });
+
+        setSpy.mockRestore();
+        unmount();
+      } finally {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+      }
+    });
+
+    it('clears pending restart indicator when restart-required setting is reverted', async () => {
+      vi.mocked(getSettingsSchema).mockReturnValue(TOOLS_SHELL_FAKE_SCHEMA);
+      const settings = createMockSettings();
+
+      const { lastFrame, stdin, waitUntilReady, unmount } = await renderDialog(
+        settings,
+        vi.fn(),
+      );
+
+      // Navigate to Enable Interactive Shell (requiresRestart: true) and toggle off
+      await act(async () => {
+        stdin.write(TerminalKeys.DOWN_ARROW);
+      });
+      await waitUntilReady();
+      await act(async () => {
+        stdin.write(TerminalKeys.ENTER);
+      });
+      await waitUntilReady();
+
+      await waitFor(() => {
+        expect(lastFrame()).toContain('Restart required');
+      });
+
+      // Reset back to original state with Ctrl+L -> restart warning disappears
+      await act(async () => {
+        stdin.write(TerminalKeys.CTRL_L);
+      });
+      await waitUntilReady();
+
+      await waitFor(() => {
+        expect(lastFrame()).not.toContain('Restart required for');
+      });
+
+      unmount();
+    });
+  });
+
+  describe('Responsive Terminal Dimensions', () => {
+    it('switches to single-pane layout on narrow terminal widths without losing controls', async () => {
+      const settings = createMockSettings();
+      const { lastFrame, stdin, waitUntilReady, unmount } = await renderDialog(
+        settings,
+        vi.fn(),
+        { width: 60 },
+      );
+
+      const narrowFrame = lastFrame();
+      expect(narrowFrame).toContain('Tab: Categories');
+      expect(narrowFrame).toContain('Vim Mode');
+      expect(narrowFrame).toContain('[ OFF ]');
+
+      // Shift+Tab opens category list in narrow mode
+      await act(async () => {
+        stdin.write(TerminalKeys.SHIFT_TAB);
+      });
+      await waitUntilReady();
+
+      await waitFor(() => {
+        expect(lastFrame()).toContain('Categories (Enter: Open)');
+      });
+
+      unmount();
+    });
+
+    it('truncates long values cleanly without overflowing narrow or wide frames', async () => {
+      const longValue = '/very/long/path/'.repeat(12);
+      const settings = createMockSettings({
+        general: { plan: { directory: longValue } },
+      });
+
+      const { lastFrame, stdin, waitUntilReady, unmount } = await renderDialog(
+        settings,
+        vi.fn(),
+        { width: 80 },
+      );
+
+      // Search for Plan Directory
+      await act(async () => {
+        stdin.write('/');
+      });
+      await waitUntilReady();
+      await act(async () => {
+        stdin.write('Plan Directory');
+      });
+      await waitUntilReady();
+
+      await waitFor(() => {
+        const frame = lastFrame();
+        expect(frame).toContain('Plan Directory');
+        expect(frame).toContain('…');
+        const lines = frame.trim().split('\n');
+        for (const line of lines) {
+          expect(line.length).toBeLessThanOrEqual(80);
+        }
+      });
+
+      unmount();
+    });
   });
 });

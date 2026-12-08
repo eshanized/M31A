@@ -3,11 +3,12 @@
 import { describe, it, expect } from 'vitest';
 import {
   validateSettings,
+  validateSettingValue,
   formatValidationError,
   settingsZodSchema,
 } from './settings-validation.js';
 import { z } from 'zod';
-import { type Settings } from './settingsSchema.js';
+import { type SettingDefinition, type Settings } from './settingsSchema.js';
 
 describe('settings-validation', () => {
   describe('validateSettings', () => {
@@ -689,6 +690,81 @@ describe('settings-validation', () => {
       expect(
         validateSettings({ lsp: { maxConcurrentServers: 0 } }).success,
       ).toBe(false);
+    });
+  });
+
+  describe('validateSettingValue', () => {
+    const numberDef: SettingDefinition = {
+      type: 'number',
+      label: 'Bounded Number',
+      category: 'General',
+      requiresRestart: false,
+      default: 10,
+      minimum: 5,
+      maximum: 20,
+    };
+
+    const enumDef: SettingDefinition = {
+      type: 'enum',
+      label: 'Mode',
+      category: 'General',
+      requiresRestart: false,
+      default: 'a',
+      options: [
+        { value: 'a', label: 'A' },
+        { value: 'b', label: 'B' },
+      ],
+    };
+
+    const arrayDef: SettingDefinition = {
+      type: 'array',
+      label: 'Paths',
+      category: 'Context',
+      requiresRestart: false,
+      default: [],
+      items: { type: 'string' },
+    };
+
+    it('accepts undefined to clear/reset a setting', () => {
+      expect(validateSettingValue(numberDef, undefined)).toEqual({
+        valid: true,
+        value: undefined,
+      });
+    });
+
+    it('enforces finite numbers and minimum/maximum bounds', () => {
+      expect(validateSettingValue(numberDef, 10)).toEqual({
+        valid: true,
+        value: 10,
+      });
+      expect(
+        validateSettingValue(numberDef, Number.POSITIVE_INFINITY).valid,
+      ).toBe(false);
+      expect(validateSettingValue(numberDef, Number.NaN).valid).toBe(false);
+      expect(validateSettingValue(numberDef, 4)).toEqual({
+        valid: false,
+        error: 'Value must be at least 5.',
+      });
+      expect(validateSettingValue(numberDef, 21)).toEqual({
+        valid: false,
+        error: 'Value must be at most 20.',
+      });
+    });
+
+    it('validates enum options', () => {
+      expect(validateSettingValue(enumDef, 'b')).toEqual({
+        valid: true,
+        value: 'b',
+      });
+      expect(validateSettingValue(enumDef, 'c').valid).toBe(false);
+    });
+
+    it('validates string arrays', () => {
+      expect(validateSettingValue(arrayDef, ['foo', 'bar'])).toEqual({
+        valid: true,
+        value: ['foo', 'bar'],
+      });
+      expect(validateSettingValue(arrayDef, [123]).valid).toBe(false);
     });
   });
 });

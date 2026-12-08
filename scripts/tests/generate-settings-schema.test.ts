@@ -34,7 +34,7 @@ describe('generate-settings-schema', () => {
       description:
         'The URL of the JSON schema for this settings file. Used by editors for validation and autocompletion.',
       default:
-        'https://raw.githubusercontent.com/m31a/M31A/main/schemas/settings.schema.json',
+        'https://raw.githubusercontent.com/m31a/M31A/master/schemas/settings.schema.json',
     });
   });
 });

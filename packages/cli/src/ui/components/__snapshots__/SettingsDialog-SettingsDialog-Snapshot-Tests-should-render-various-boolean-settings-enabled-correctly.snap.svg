@@ -1,145 +1,173 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="920" height="751" viewBox="0 0 920 751">
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="666" viewBox="0 0 920 666">
   <style>
     text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
   </style>
-  <rect width="920" height="751" fill="#000000" />
+  <rect width="920" height="666" fill="#000000" />
   <g transform="translate(10, 10)">
     <text x="0" y="2" fill="#2e353b" textLength="900" lengthAdjust="spacingAndGlyphs">╭──────────────────────────────────────────────────────────────────────────────────────────────────╮</text>
     <text x="0" y="19" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="891" y="19" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="36" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="27" y="36" fill="#ffffff" textLength="99" lengthAdjust="spacingAndGlyphs" font-weight="bold">&gt; Settings </text>
+    <text x="18" y="36" fill="#edf2ee" textLength="117" lengthAdjust="spacingAndGlyphs" font-weight="bold">M31A Settings</text>
+    <text x="324" y="36" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">Apply to: </text>
+    <text x="414" y="36" fill="#edf2ee" textLength="135" lengthAdjust="spacingAndGlyphs" font-weight="bold">[User Settings]</text>
+    <text x="549" y="36" fill="#8d9893" textLength="333" lengthAdjust="spacingAndGlyphs">  Workspace Settings  System Settings</text>
     <text x="891" y="36" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="53" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="53" fill="#8d9893" textLength="279" lengthAdjust="spacingAndGlyphs">Configure your M31A environment</text>
+    <text x="630" y="53" fill="#8d9893" textLength="252" lengthAdjust="spacingAndGlyphs">● Changes save automatically</text>
     <text x="891" y="53" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="70" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="70" fill="#6cb4eb" textLength="864" lengthAdjust="spacingAndGlyphs">╭──────────────────────────────────────────────────────────────────────────────────────────────╮</text>
+    <text x="18" y="70" fill="#2e353b" textLength="864" lengthAdjust="spacingAndGlyphs">╭──────────────────────────────────────────────────────────────────────────────────────────────╮</text>
     <text x="891" y="70" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="87" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="87" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <rect x="36" y="85" width="9" height="17" fill="#ffffff" />
-    <text x="36" y="87" fill="#000000" textLength="9" lengthAdjust="spacingAndGlyphs">S</text>
-    <text x="45" y="87" fill="#8d9893" textLength="135" lengthAdjust="spacingAndGlyphs">earch to filter</text>
-    <text x="873" y="87" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="87" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="36" y="87" fill="#8d9893" textLength="441" lengthAdjust="spacingAndGlyphs">Search settings, descriptions, keys (/ to search)</text>
+    <text x="873" y="87" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="891" y="87" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="104" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="104" fill="#6cb4eb" textLength="864" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────────────────────────────────────────────╯</text>
+    <text x="18" y="104" fill="#2e353b" textLength="864" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────────────────────────────────────────────╯</text>
     <text x="891" y="104" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="121" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="121" fill="#2e353b" textLength="864" lengthAdjust="spacingAndGlyphs">────────────────────────────────────────────────────────────────────────────────────────────────</text>
     <text x="891" y="121" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="138" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="27" y="138" fill="#8d9893" textLength="9" lengthAdjust="spacingAndGlyphs">▲</text>
+    <text x="18" y="138" fill="#edf2ee" textLength="81" lengthAdjust="spacingAndGlyphs" font-weight="bold">&gt; General</text>
+    <text x="180" y="138" fill="#8d9893" textLength="18" lengthAdjust="spacingAndGlyphs">17</text>
+    <text x="207" y="138" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="225" y="138" fill="#edf2ee" textLength="108" lengthAdjust="spacingAndGlyphs" font-weight="bold">General (17)</text>
     <text x="891" y="138" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="155" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <rect x="27" y="153" width="9" height="17" fill="#1a2521" />
-    <text x="27" y="155" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">●</text>
-    <rect x="36" y="153" width="9" height="17" fill="#1a2521" />
-    <rect x="45" y="153" width="72" height="17" fill="#1a2521" />
-    <text x="45" y="155" fill="#6cb4eb" textLength="72" lengthAdjust="spacingAndGlyphs">Vim Mode</text>
-    <rect x="117" y="153" width="711" height="17" fill="#1a2521" />
-    <rect x="828" y="153" width="45" height="17" fill="#1a2521" />
-    <text x="828" y="155" fill="#6cb4eb" textLength="45" lengthAdjust="spacingAndGlyphs">true*</text>
+    <text x="18" y="155" fill="#8d9893" textLength="108" lengthAdjust="spacingAndGlyphs">  Appearance</text>
+    <text x="180" y="155" fill="#8d9893" textLength="18" lengthAdjust="spacingAndGlyphs">34</text>
+    <text x="207" y="155" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="891" y="155" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="172" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <rect x="27" y="170" width="18" height="17" fill="#1a2521" />
-    <rect x="45" y="170" width="198" height="17" fill="#1a2521" />
-    <text x="45" y="172" fill="#8d9893" textLength="198" lengthAdjust="spacingAndGlyphs">Enable Vim keybindings</text>
-    <rect x="243" y="170" width="630" height="17" fill="#1a2521" />
+    <text x="18" y="172" fill="#8d9893" textLength="72" lengthAdjust="spacingAndGlyphs">  Models</text>
+    <text x="189" y="172" fill="#8d9893" textLength="9" lengthAdjust="spacingAndGlyphs">8</text>
+    <text x="207" y="172" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <rect x="225" y="170" width="90" height="17" fill="#1a2521" />
+    <text x="225" y="172" fill="#6cb4eb" textLength="90" lengthAdjust="spacingAndGlyphs" font-weight="bold">● Vim Mode</text>
+    <rect x="315" y="170" width="513" height="17" fill="#1a2521" />
+    <rect x="828" y="170" width="54" height="17" fill="#1a2521" />
+    <text x="828" y="172" fill="#5ec488" textLength="54" lengthAdjust="spacingAndGlyphs" font-weight="bold">[ ON ]</text>
     <text x="891" y="172" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="189" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="189" fill="#8d9893" textLength="81" lengthAdjust="spacingAndGlyphs">  Context</text>
+    <text x="189" y="189" fill="#8d9893" textLength="9" lengthAdjust="spacingAndGlyphs">8</text>
+    <text x="207" y="189" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <rect x="225" y="187" width="18" height="17" fill="#1a2521" />
+    <rect x="243" y="187" width="198" height="17" fill="#1a2521" />
+    <text x="243" y="189" fill="#8d9893" textLength="198" lengthAdjust="spacingAndGlyphs">Enable Vim keybindings</text>
+    <rect x="441" y="187" width="441" height="17" fill="#1a2521" />
     <text x="891" y="189" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="206" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="206" fill="#edf2ee" textLength="189" lengthAdjust="spacingAndGlyphs">Default Approval Mode</text>
-    <text x="810" y="206" fill="#8d9893" textLength="63" lengthAdjust="spacingAndGlyphs">Default</text>
+    <text x="18" y="206" fill="#8d9893" textLength="63" lengthAdjust="spacingAndGlyphs">  Tools</text>
+    <text x="189" y="206" fill="#8d9893" textLength="9" lengthAdjust="spacingAndGlyphs">8</text>
+    <text x="207" y="206" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <rect x="225" y="204" width="18" height="17" fill="#1a2521" />
+    <rect x="243" y="204" width="99" height="17" fill="#1a2521" />
+    <text x="243" y="206" fill="#6cb4eb" textLength="99" lengthAdjust="spacingAndGlyphs">Set in User</text>
+    <rect x="342" y="204" width="540" height="17" fill="#1a2521" />
     <text x="891" y="206" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="223" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="223" fill="#8d9893" textLength="738" lengthAdjust="spacingAndGlyphs">The default approval mode for tool execution. &apos;default&apos; prompts for approval, &apos;au…</text>
+    <text x="18" y="223" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">  Security</text>
+    <text x="180" y="223" fill="#8d9893" textLength="18" lengthAdjust="spacingAndGlyphs">10</text>
+    <text x="207" y="223" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="891" y="223" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="240" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="240" fill="#8d9893" textLength="126" lengthAdjust="spacingAndGlyphs">  Experimental</text>
+    <text x="180" y="240" fill="#8d9893" textLength="18" lengthAdjust="spacingAndGlyphs">14</text>
+    <text x="207" y="240" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="225" y="240" fill="#edf2ee" textLength="207" lengthAdjust="spacingAndGlyphs">  Default Approval Mode</text>
+    <text x="765" y="240" fill="#8d9893" textLength="117" lengthAdjust="spacingAndGlyphs">[ Default ▾ ]</text>
     <text x="891" y="240" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="257" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="257" fill="#edf2ee" textLength="162" lengthAdjust="spacingAndGlyphs">Enable Auto Update</text>
-    <text x="819" y="257" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">false*</text>
+    <text x="18" y="257" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">  Advanced</text>
+    <text x="189" y="257" fill="#8d9893" textLength="9" lengthAdjust="spacingAndGlyphs">7</text>
+    <text x="207" y="257" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="243" y="257" fill="#8d9893" textLength="639" lengthAdjust="spacingAndGlyphs">The default approval mode for tool execution. &apos;default&apos; prompts for ap…</text>
     <text x="891" y="257" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="274" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="274" fill="#8d9893" textLength="225" lengthAdjust="spacingAndGlyphs">Enable automatic updates.</text>
+    <text x="207" y="274" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="243" y="274" fill="#8d9893" textLength="63" lengthAdjust="spacingAndGlyphs">Default</text>
     <text x="891" y="274" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="291" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="207" y="291" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="891" y="291" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="308" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="308" fill="#edf2ee" textLength="261" lengthAdjust="spacingAndGlyphs">Enable Terminal Notifications</text>
-    <text x="828" y="308" fill="#8d9893" textLength="45" lengthAdjust="spacingAndGlyphs">false</text>
+    <text x="207" y="308" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="225" y="308" fill="#edf2ee" textLength="171" lengthAdjust="spacingAndGlyphs">  Automatic updates</text>
+    <text x="819" y="308" fill="#8d9893" textLength="63" lengthAdjust="spacingAndGlyphs">[ OFF ]</text>
     <text x="891" y="308" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="325" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="325" fill="#8d9893" textLength="756" lengthAdjust="spacingAndGlyphs">Enable terminal run-event notifications for action-required prompts and session com…</text>
+    <text x="207" y="325" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="243" y="325" fill="#8d9893" textLength="225" lengthAdjust="spacingAndGlyphs">Enable automatic updates.</text>
     <text x="891" y="325" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="342" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="207" y="342" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="243" y="342" fill="#6cb4eb" textLength="99" lengthAdjust="spacingAndGlyphs">Set in User</text>
     <text x="891" y="342" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="359" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="359" fill="#edf2ee" textLength="252" lengthAdjust="spacingAndGlyphs">Terminal Notification Method</text>
-    <text x="837" y="359" fill="#8d9893" textLength="36" lengthAdjust="spacingAndGlyphs">Auto</text>
+    <text x="207" y="359" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="891" y="359" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="376" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="376" fill="#8d9893" textLength="315" lengthAdjust="spacingAndGlyphs">How to send terminal notifications.</text>
+    <text x="207" y="376" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="225" y="376" fill="#edf2ee" textLength="216" lengthAdjust="spacingAndGlyphs">  Terminal notifications</text>
+    <text x="819" y="376" fill="#8d9893" textLength="63" lengthAdjust="spacingAndGlyphs">[ OFF ]</text>
     <text x="891" y="376" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="393" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="207" y="393" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="243" y="393" fill="#8d9893" textLength="639" lengthAdjust="spacingAndGlyphs">Enable terminal run-event notifications for action-required prompts an…</text>
     <text x="891" y="393" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="410" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="410" fill="#edf2ee" textLength="144" lengthAdjust="spacingAndGlyphs">Enable Plan Mode</text>
-    <text x="837" y="410" fill="#8d9893" textLength="36" lengthAdjust="spacingAndGlyphs">true</text>
+    <text x="207" y="410" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="243" y="410" fill="#8d9893" textLength="63" lengthAdjust="spacingAndGlyphs">Default</text>
     <text x="891" y="410" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="427" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="427" fill="#8d9893" textLength="486" lengthAdjust="spacingAndGlyphs">Enable Plan Mode for read-only safety during planning.</text>
+    <text x="207" y="427" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="891" y="427" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="444" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="207" y="444" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="225" y="444" fill="#edf2ee" textLength="270" lengthAdjust="spacingAndGlyphs">  Terminal Notification Method</text>
+    <text x="792" y="444" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">[ Auto ▾ ]</text>
     <text x="891" y="444" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="461" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="461" fill="#edf2ee" textLength="126" lengthAdjust="spacingAndGlyphs">Plan Directory</text>
-    <text x="792" y="461" fill="#8d9893" textLength="81" lengthAdjust="spacingAndGlyphs">undefined</text>
+    <text x="207" y="461" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="243" y="461" fill="#8d9893" textLength="315" lengthAdjust="spacingAndGlyphs">How to send terminal notifications.</text>
     <text x="891" y="461" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="478" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="478" fill="#8d9893" textLength="720" lengthAdjust="spacingAndGlyphs">The directory where planning artifacts are stored. If not specified, defaults t…</text>
+    <text x="207" y="478" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="243" y="478" fill="#8d9893" textLength="63" lengthAdjust="spacingAndGlyphs">Default</text>
     <text x="891" y="478" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="495" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="207" y="495" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="891" y="495" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="512" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="512" fill="#edf2ee" textLength="162" lengthAdjust="spacingAndGlyphs">Plan Model Routing</text>
-    <text x="837" y="512" fill="#8d9893" textLength="36" lengthAdjust="spacingAndGlyphs">true</text>
+    <text x="207" y="512" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="225" y="512" fill="#edf2ee" textLength="99" lengthAdjust="spacingAndGlyphs">  Plan mode</text>
+    <text x="828" y="512" fill="#5ec488" textLength="54" lengthAdjust="spacingAndGlyphs">[ ON ]</text>
     <text x="891" y="512" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="529" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="529" fill="#8d9893" textLength="765" lengthAdjust="spacingAndGlyphs">Automatically switch between Pro and Flash models based on Plan Mode status. Uses Pr…</text>
+    <text x="207" y="529" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="243" y="529" fill="#8d9893" textLength="486" lengthAdjust="spacingAndGlyphs">Enable Plan Mode for read-only safety during planning.</text>
     <text x="891" y="529" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="546" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="207" y="546" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="243" y="546" fill="#8d9893" textLength="234" lengthAdjust="spacingAndGlyphs">Default · Requires restart</text>
     <text x="891" y="546" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="563" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="27" y="563" fill="#8d9893" textLength="9" lengthAdjust="spacingAndGlyphs">▼</text>
+    <text x="207" y="563" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="225" y="563" fill="#edf2ee" textLength="108" lengthAdjust="spacingAndGlyphs">▼ More below</text>
     <text x="891" y="563" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="580" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="580" fill="#2e353b" textLength="864" lengthAdjust="spacingAndGlyphs">────────────────────────────────────────────────────────────────────────────────────────────────</text>
     <text x="891" y="580" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="597" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="9" y="597" fill="#ffffff" textLength="882" lengthAdjust="spacingAndGlyphs">    Apply To                                                                                      </text>
+    <text x="18" y="597" fill="#8d9893" textLength="792" lengthAdjust="spacingAndGlyphs">Enter: Edit/Select · Space: Toggle · /: Search · Ctrl+L: Reset · Tab: Focus · Esc: Close</text>
     <text x="891" y="597" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="614" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <rect x="27" y="612" width="9" height="17" fill="#1a2521" />
-    <text x="27" y="614" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">●</text>
-    <rect x="36" y="612" width="9" height="17" fill="#1a2521" />
-    <rect x="45" y="612" width="117" height="17" fill="#1a2521" />
-    <text x="45" y="614" fill="#6cb4eb" textLength="117" lengthAdjust="spacingAndGlyphs">User Settings</text>
-    <rect x="162" y="612" width="711" height="17" fill="#1a2521" />
     <text x="891" y="614" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="631" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="631" fill="#edf2ee" textLength="162" lengthAdjust="spacingAndGlyphs">Workspace Settings</text>
-    <text x="891" y="631" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="648" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="648" fill="#edf2ee" textLength="135" lengthAdjust="spacingAndGlyphs">System Settings</text>
-    <text x="891" y="648" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="665" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="891" y="665" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="682" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="27" y="682" fill="#8d9893" textLength="657" lengthAdjust="spacingAndGlyphs">(Use Enter to select, Ctrl+L to reset, Tab to change focus, Esc to close)</text>
-    <text x="891" y="682" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="699" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="891" y="699" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="716" fill="#2e353b" textLength="900" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────────────────────────────────────────────────╯</text>
+    <text x="0" y="631" fill="#2e353b" textLength="900" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────────────────────────────────────────────────╯</text>
   </g>
 </svg>

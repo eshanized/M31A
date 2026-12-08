@@ -1,4 +1,8 @@
-import type { Settings } from '../config/settings.js';
+import type {
+  LoadableSettingScope,
+  Settings,
+  SettingsFile,
+} from '../config/settings.js';
 import {
   getSettingsSchema,
   type SettingDefinition,
@@ -239,6 +243,63 @@ export function getDialogSettingsByCategory(): Record<
   return categories;
 }
 
+export const SETTINGS_CATEGORY_ORDER: ReadonlyArray<{
+  schemaCategory: string;
+  label: string;
+}> = [
+  { schemaCategory: 'General', label: 'General' },
+  { schemaCategory: 'UI', label: 'Appearance' },
+  { schemaCategory: 'Model', label: 'Models' },
+  { schemaCategory: 'Context', label: 'Context' },
+  { schemaCategory: 'Tools', label: 'Tools' },
+  { schemaCategory: 'Security', label: 'Security' },
+  { schemaCategory: 'Experimental', label: 'Experimental' },
+  { schemaCategory: 'Advanced', label: 'Advanced' },
+];
+
+export interface DialogCategoryGroup {
+  schemaCategory: string;
+  label: string;
+  settings: Array<SettingDefinition & { key: string }>;
+}
+
+const CATEGORY_LABEL_MAP = new Map<string, string>(
+  SETTINGS_CATEGORY_ORDER.map((entry) => [entry.schemaCategory, entry.label]),
+);
+
+export function getCategoryDisplayLabel(schemaCategory: string): string {
+  return CATEGORY_LABEL_MAP.get(schemaCategory) ?? schemaCategory;
+}
+
+/**
+ * Returns visible dialog categories in presentation order, omitting empty categories.
+ */
+export function getDialogCategories(): DialogCategoryGroup[] {
+  const byCategory = getDialogSettingsByCategory();
+  const seen = new Set<string>();
+  const groups: DialogCategoryGroup[] = [];
+
+  for (const { schemaCategory, label } of SETTINGS_CATEGORY_ORDER) {
+    const entries = byCategory[schemaCategory];
+    if (entries && entries.length > 0) {
+      groups.push({ schemaCategory, label, settings: entries });
+      seen.add(schemaCategory);
+    }
+  }
+
+  for (const [schemaCategory, entries] of Object.entries(byCategory)) {
+    if (!seen.has(schemaCategory) && entries.length > 0) {
+      groups.push({
+        schemaCategory,
+        label: getCategoryDisplayLabel(schemaCategory),
+        settings: entries,
+      });
+    }
+  }
+
+  return groups;
+}
+
 export function getDialogSettingsByType(
   type: SettingsType,
 ): Array<SettingDefinition & { key: string }> {
@@ -258,42 +319,224 @@ export function isInSettingsScope(
 }
 
 /**
- * Appends a star (*) to settings that exist in the scope
+ * Formats a setting value for display (with units and human-readable labels).
+ */
+export function formatSettingValue(
+  key: string,
+  value: SettingsValue,
+  options?: { booleanStyle?: 'onoff' | 'boolean' },
+): string {
+  const definition = getSettingDefinition(key);
+  const booleanStyle = options?.booleanStyle ?? 'boolean';
+
+  if (value === undefined) {
+    return 'Unset';
+  }
+
+  if (definition?.type === 'boolean' && typeof value === 'boolean') {
+    if (booleanStyle === 'onoff') {
+      return value ? 'ON' : 'OFF';
+    }
+    return String(value);
+  }
+
+  if (
+    definition?.type === 'object' &&
+    value !== null &&
+    typeof value === 'object'
+  ) {
+    return JSON.stringify(value);
+  }
+
+  if (definition?.type === 'array' && Array.isArray(value)) {
+    return value.length === 0 ? '[]' : value.join(', ');
+  }
+
+  if (definition?.type === 'enum' && definition.options) {
+    const option = definition.options.find((opt) =>
+      optionMatches(opt.value, value),
+    );
+    const label = option?.label ?? `${value}`;
+    if (definition.unit) {
+      return `${label}${definition.unit}`;
+    }
+    return label;
+  }
+
+  const valueString = String(value);
+  if (definition?.unit === '%' && typeof value === 'number') {
+    return `${value} (${Math.round(value * 100)}%)`;
+  }
+  if (definition?.unit) {
+    return `${valueString}${definition.unit}`;
+  }
+  return valueString;
+}
+
+function optionMatches(
+  optionValue: string | number,
+  value: SettingsValue,
+): boolean {
+  return optionValue === value;
+}
+
+export type SettingScopeSource =
+  | 'User'
+  | 'Workspace'
+  | 'System'
+  | 'SystemDefaults'
+  | 'Default';
+
+export type SettingScopeStatusKind =
+  | 'default'
+  | 'configured'
+  | 'inherited'
+  | 'overridden';
+
+export interface SettingScopeStatus {
+  existsInSelectedScope: boolean;
+  scopeValue: SettingsValue;
+  effectiveValue: SettingsValue;
+  effectiveSource: SettingScopeSource;
+  kind: SettingScopeStatusKind;
+  alsoModifiedIn: Array<'User' | 'Workspace' | 'System'>;
+  summaryText: string;
+}
+
+const SCOPE_SHORT_NAMES: Record<SettingScopeSource, string> = {
+  User: 'User',
+  Workspace: 'Workspace',
+  System: 'System',
+  SystemDefaults: 'System Defaults',
+  Default: 'Default',
+};
+
+export function getScopeShortName(source: SettingScopeSource): string {
+  return SCOPE_SHORT_NAMES[source];
+}
+
+/**
+ * Resolves the selected-scope value, merged effective value, and inheritance/override origin.
+ */
+export function getSettingScopeStatus(
+  key: string,
+  selectedScope: LoadableSettingScope,
+  settings: {
+    user: SettingsFile;
+    workspace: SettingsFile;
+    system: SettingsFile;
+    systemDefaults: SettingsFile;
+    merged: Settings;
+    isTrusted: boolean;
+    forScope: (scope: LoadableSettingScope) => SettingsFile;
+  },
+): SettingScopeStatus {
+  const path = key.split('.');
+  const selectedScopeSettings = settings.forScope(selectedScope).settings;
+  const existsInSelectedScope = isInSettingsScope(key, selectedScopeSettings);
+  const rawScopeVal = existsInSelectedScope
+    ? getNestedValue(selectedScopeSettings, path)
+    : undefined;
+  const scopeValue = isSettingsValue(rawScopeVal) ? rawScopeVal : undefined;
+
+  const rawMergedVal = getNestedValue(settings.merged, path);
+  const effectiveValue =
+    rawMergedVal !== undefined && isSettingsValue(rawMergedVal)
+      ? rawMergedVal
+      : getDefaultValue(key);
+
+  let effectiveSource: SettingScopeSource = 'Default';
+  if (isInSettingsScope(key, settings.system.settings)) {
+    effectiveSource = 'System';
+  } else if (
+    settings.isTrusted &&
+    isInSettingsScope(key, settings.workspace.settings)
+  ) {
+    effectiveSource = 'Workspace';
+  } else if (isInSettingsScope(key, settings.user.settings)) {
+    effectiveSource = 'User';
+  } else if (isInSettingsScope(key, settings.systemDefaults.settings)) {
+    effectiveSource = 'SystemDefaults';
+  }
+
+  const scopeFiles: Array<{
+    name: 'User' | 'Workspace' | 'System';
+    file: SettingsFile;
+  }> = [
+    { name: 'User', file: settings.user },
+    { name: 'Workspace', file: settings.workspace },
+    { name: 'System', file: settings.system },
+  ];
+
+  const selectedScopeName: SettingScopeSource = selectedScope;
+  const alsoModifiedIn = scopeFiles
+    .filter(
+      ({ name, file }) =>
+        name !== selectedScopeName &&
+        (name !== 'Workspace' || settings.isTrusted) &&
+        isInSettingsScope(key, file.settings),
+    )
+    .map(({ name }) => name);
+
+  const selectedLabel = getScopeShortName(selectedScopeName);
+  const sourceLabel = getScopeShortName(effectiveSource);
+
+  let kind: SettingScopeStatusKind;
+  let summaryText: string;
+
+  if (existsInSelectedScope) {
+    if (effectiveSource !== selectedScopeName) {
+      kind = 'overridden';
+      summaryText = `Set in ${selectedLabel} · Overridden by ${sourceLabel} (${formatSettingValue(key, effectiveValue, { booleanStyle: 'onoff' })})`;
+    } else {
+      kind = 'configured';
+      summaryText =
+        alsoModifiedIn.length > 0
+          ? `Set in ${selectedLabel} · Also in ${alsoModifiedIn.map(getScopeShortName).join(', ')}`
+          : `Set in ${selectedLabel}`;
+    }
+  } else if (effectiveSource !== 'Default') {
+    kind = 'inherited';
+    summaryText = `Inherited from ${sourceLabel}`;
+  } else {
+    kind = 'default';
+    summaryText = 'Default';
+  }
+
+  return {
+    existsInSelectedScope,
+    scopeValue,
+    effectiveValue,
+    effectiveSource,
+    kind,
+    alsoModifiedIn,
+    summaryText,
+  };
+}
+
+/**
+ * Appends a star (*) to settings that exist in the scope.
+ * When not explicitly set in scopeSettings, resolves the effective merged value before falling back to schema default.
  */
 export function getDisplayValue(
   key: string,
   scopeSettings: Settings,
-  _mergedSettings: Settings,
+  mergedSettings: Settings,
 ): string {
-  const definition = getSettingDefinition(key);
   const existsInScope = isInSettingsScope(key, scopeSettings);
 
   let value: SettingsValue;
   if (existsInScope) {
     value = getEffectiveValue(key, scopeSettings);
   } else {
-    value = getDefaultValue(key);
+    const mergedValue = getNestedValue(mergedSettings, key.split('.'));
+    value =
+      mergedValue !== undefined && isSettingsValue(mergedValue)
+        ? mergedValue
+        : getDefaultValue(key);
   }
 
-  let valueString = String(value);
-
-  // Handle object types by stringifying them
-  if (
-    definition?.type === 'object' &&
-    value !== null &&
-    typeof value === 'object'
-  ) {
-    valueString = JSON.stringify(value);
-  } else if (definition?.type === 'enum' && definition.options) {
-    const option = definition.options?.find((option) => option.value === value);
-    valueString = option?.label ?? `${value}`;
-  }
-
-  if (definition?.unit === '%' && typeof value === 'number') {
-    valueString = `${value} (${Math.round(value * 100)}%)`;
-  } else if (definition?.unit) {
-    valueString = `${valueString}${definition.unit}`;
-  }
+  const valueString = formatSettingValue(key, value);
   if (existsInScope) {
     return `${valueString}*`;
   }

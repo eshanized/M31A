@@ -21,7 +21,12 @@ import {
   isInSettingsScope,
   getDisplayValue,
   parseEditedValue,
+  formatSettingValue,
+  getCategoryDisplayLabel,
+  getDialogCategories,
+  getSettingScopeStatus,
 } from './settingsUtils.js';
+import type { SettingScope } from '../config/settings.js';
 import {
   getSettingsSchema,
   type SettingDefinition,
@@ -716,7 +721,7 @@ describe('SettingsUtils', () => {
         expect(result).toBe('false*');
       });
 
-      it('should show schema default (not inherited merged value) when key is not in scope', () => {
+      it('should show effective merged value when key is not in scope', () => {
         const settings = makeMockSettings({}); // no setting in current scope
         const mergedSettings = makeMockSettings({
           ui: { requiresRestart: true },
@@ -726,6 +731,15 @@ describe('SettingsUtils', () => {
           'ui.requiresRestart',
           settings,
           mergedSettings,
+        );
+        expect(result).toBe('true');
+      });
+
+      it('should fall back to schema default when key is in neither scope nor merged settings', () => {
+        const result = getDisplayValue(
+          'ui.requiresRestart',
+          makeMockSettings({}),
+          makeMockSettings({}),
         );
         expect(result).toBe('false');
       });
@@ -859,6 +873,152 @@ describe('SettingsUtils', () => {
 
       it('should not apply numeric validation to string settings', () => {
         expect(parseEditedValue('string', 'Infinity')).toBe('Infinity');
+      });
+    });
+
+    describe('getCategoryDisplayLabel & getDialogCategories', () => {
+      it('maps UI to Appearance and Model to Models and omits empty categories', () => {
+        expect(getCategoryDisplayLabel('UI')).toBe('Appearance');
+        expect(getCategoryDisplayLabel('Model')).toBe('Models');
+        expect(getCategoryDisplayLabel('General')).toBe('General');
+
+        const categories = getDialogCategories();
+        const labels = categories.map((c) => c.label);
+        expect(labels).toContain('Appearance');
+        expect(labels).not.toContain('Model'); // no Model settings in mock schema
+        expect(categories.every((c) => c.settings.length > 0)).toBe(true);
+      });
+    });
+
+    describe('formatSettingValue', () => {
+      it('formats booleans as ON/OFF when booleanStyle is onoff', () => {
+        expect(
+          formatSettingValue('ui.requiresRestart', true, {
+            booleanStyle: 'onoff',
+          }),
+        ).toBe('ON');
+        expect(
+          formatSettingValue('ui.requiresRestart', false, {
+            booleanStyle: 'onoff',
+          }),
+        ).toBe('OFF');
+      });
+    });
+
+    describe('getSettingScopeStatus', () => {
+      const makeStoreSnapshot = (opts: {
+        user?: Settings;
+        workspace?: Settings;
+        system?: Settings;
+        systemDefaults?: Settings;
+        merged?: Settings;
+        isTrusted?: boolean;
+      }) => {
+        const userFile = {
+          path: '/u',
+          settings: opts.user ?? {},
+          originalSettings: opts.user ?? {},
+        };
+        const workspaceFile = {
+          path: '/w',
+          settings: opts.workspace ?? {},
+          originalSettings: opts.workspace ?? {},
+        };
+        const systemFile = {
+          path: '/s',
+          settings: opts.system ?? {},
+          originalSettings: opts.system ?? {},
+        };
+        const systemDefaultsFile = {
+          path: '/sd',
+          settings: opts.systemDefaults ?? {},
+          originalSettings: opts.systemDefaults ?? {},
+        };
+        return {
+          user: userFile,
+          workspace: workspaceFile,
+          system: systemFile,
+          systemDefaults: systemDefaultsFile,
+          merged: opts.merged ?? {},
+          isTrusted: opts.isTrusted ?? true,
+          forScope: (scope: SettingScope) => {
+            if (scope === ('User' as SettingScope)) return userFile;
+            if (scope === ('Workspace' as SettingScope)) return workspaceFile;
+            if (scope === ('System' as SettingScope)) return systemFile;
+            return systemDefaultsFile;
+          },
+        };
+      };
+
+      it('identifies default values', () => {
+        const status = getSettingScopeStatus(
+          'ui.requiresRestart',
+          'User' as SettingScope.User,
+          makeStoreSnapshot({}),
+        );
+        expect(status.kind).toBe('default');
+        expect(status.summaryText).toBe('Default');
+        expect(status.effectiveValue).toBe(false);
+      });
+
+      it('identifies explicitly configured values in selected scope', () => {
+        const status = getSettingScopeStatus(
+          'ui.requiresRestart',
+          'User' as SettingScope.User,
+          makeStoreSnapshot({
+            user: makeMockSettings({ ui: { requiresRestart: true } }),
+            merged: makeMockSettings({ ui: { requiresRestart: true } }),
+          }),
+        );
+        expect(status.kind).toBe('configured');
+        expect(status.summaryText).toBe('Set in User');
+        expect(status.scopeValue).toBe(true);
+      });
+
+      it('identifies inherited values from another scope', () => {
+        const status = getSettingScopeStatus(
+          'ui.requiresRestart',
+          'Workspace' as SettingScope.Workspace,
+          makeStoreSnapshot({
+            user: makeMockSettings({ ui: { requiresRestart: true } }),
+            merged: makeMockSettings({ ui: { requiresRestart: true } }),
+          }),
+        );
+        expect(status.kind).toBe('inherited');
+        expect(status.summaryText).toBe('Inherited from User');
+        expect(status.effectiveValue).toBe(true);
+      });
+
+      it('identifies overridden values when a higher-precedence scope overrides', () => {
+        const status = getSettingScopeStatus(
+          'ui.requiresRestart',
+          'User' as SettingScope.User,
+          makeStoreSnapshot({
+            user: makeMockSettings({ ui: { requiresRestart: true } }),
+            workspace: makeMockSettings({ ui: { requiresRestart: false } }),
+            merged: makeMockSettings({ ui: { requiresRestart: false } }),
+          }),
+        );
+        expect(status.kind).toBe('overridden');
+        expect(status.scopeValue).toBe(true);
+        expect(status.effectiveValue).toBe(false);
+        expect(status.summaryText).toContain('Set in User');
+        expect(status.summaryText).toContain('Overridden by Workspace');
+      });
+
+      it('ignores untrusted workspace overrides when determining effective source', () => {
+        const status = getSettingScopeStatus(
+          'ui.requiresRestart',
+          'User' as SettingScope.User,
+          makeStoreSnapshot({
+            user: makeMockSettings({ ui: { requiresRestart: true } }),
+            workspace: makeMockSettings({ ui: { requiresRestart: false } }),
+            merged: makeMockSettings({ ui: { requiresRestart: true } }),
+            isTrusted: false,
+          }),
+        );
+        expect(status.kind).toBe('configured');
+        expect(status.effectiveSource).toBe('User');
       });
     });
   });

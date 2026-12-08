@@ -19,7 +19,7 @@ import {
 
 const OUTPUT_RELATIVE_PATH = ['schemas', 'settings.schema.json'];
 const SCHEMA_ID =
-  'https://raw.githubusercontent.com/m31a/M31A/main/schemas/settings.schema.json';
+  'https://raw.githubusercontent.com/m31a/M31A/master/schemas/settings.schema.json';
 
 type JsonPrimitive = string | number | boolean | null;
 type JsonValue = JsonPrimitive | JsonValue[] | { [key: string]: JsonValue };

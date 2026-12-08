@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/m31a/M31A/main/schemas/settings.schema.json",
+  "$id": "https://raw.githubusercontent.com/m31a/M31A/master/schemas/settings.schema.json",
   "title": "M31A Settings",
   "description": "Configuration file schema for M31A settings. This schema enables IDE completion for `settings.json`.",
   "type": "object",
@@ -10,7 +10,7 @@
       "title": "Schema",
       "description": "The URL of the JSON schema for this settings file. Used by editors for validation and autocompletion.",
       "type": "string",
-      "default": "https://raw.githubusercontent.com/m31a/M31A/main/schemas/settings.schema.json"
+      "default": "https://raw.githubusercontent.com/m31a/M31A/master/schemas/settings.schema.json"
     },
     "mcpServers": {
       "title": "MCP Servers",
@@ -102,7 +102,7 @@
           "type": "boolean"
         },
         "enableAutoUpdate": {
-          "title": "Enable Auto Update",
+          "title": "Automatic updates",
           "description": "Enable automatic updates.",
           "markdownDescription": "Enable automatic updates.\n\n- Category: `General`\n- Requires restart: `no`\n- Default: `true`",
           "default": true,
@@ -116,7 +116,7 @@
           "type": "boolean"
         },
         "enableNotifications": {
-          "title": "Enable Terminal Notifications",
+          "title": "Terminal notifications",
           "description": "Enable terminal run-event notifications for action-required prompts and session completion.",
           "markdownDescription": "Enable terminal run-event notifications for action-required prompts and session completion.\n\n- Category: `General`\n- Requires restart: `no`\n- Default: `false`",
           "default": false,
@@ -155,7 +155,7 @@
           "type": "object",
           "properties": {
             "enabled": {
-              "title": "Enable Plan Mode",
+              "title": "Plan mode",
               "description": "Enable Plan Mode for read-only safety during planning.",
               "markdownDescription": "Enable Plan Mode for read-only safety during planning.\n\n- Category: `General`\n- Requires restart: `yes`\n- Default: `true`",
               "default": true,
@@ -205,14 +205,14 @@
           "type": "object",
           "properties": {
             "enabled": {
-              "title": "Enable Session Cleanup",
+              "title": "Session cleanup",
               "description": "Enable automatic session cleanup",
               "markdownDescription": "Enable automatic session cleanup\n\n- Category: `General`\n- Requires restart: `no`\n- Default: `true`",
               "default": true,
               "type": "boolean"
             },
             "maxAge": {
-              "title": "Keep chat history",
+              "title": "Chat history retention",
               "description": "Automatically delete chats older than this time period (e.g., \"30d\", \"7d\", \"24h\", \"1w\")",
               "markdownDescription": "Automatically delete chats older than this time period (e.g., \"30d\", \"7d\", \"24h\", \"1w\")\n\n- Category: `General`\n- Requires restart: `no`\n- Default: `30d`",
               "default": "30d",
@@ -329,7 +329,7 @@
           "enum": ["off", "full"]
         },
         "showStatusInTitle": {
-          "title": "Show Thoughts in Title",
+          "title": "Thoughts in window title",
           "description": "Show M31A model thoughts in the terminal window title during the working phase",
           "markdownDescription": "Show M31A model thoughts in the terminal window title during the working phase\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `false`",
           "default": false,
@@ -343,14 +343,14 @@
           "type": "boolean"
         },
         "showHomeDirectoryWarning": {
-          "title": "Show Home Directory Warning",
+          "title": "Home directory warning",
           "description": "Show a warning when running M31A in the home directory.",
           "markdownDescription": "Show a warning when running M31A in the home directory.\n\n- Category: `UI`\n- Requires restart: `yes`\n- Default: `true`",
           "default": true,
           "type": "boolean"
         },
         "showCompatibilityWarnings": {
-          "title": "Show Compatibility Warnings",
+          "title": "Compatibility warnings",
           "description": "Show warnings about terminal or OS compatibility issues.",
           "markdownDescription": "Show warnings about terminal or OS compatibility issues.\n\n- Category: `UI`\n- Requires restart: `yes`\n- Default: `true`",
           "default": true,
@@ -371,7 +371,7 @@
           "type": "boolean"
         },
         "showShortcutsHint": {
-          "title": "Show Shortcuts Hint",
+          "title": "Shortcuts hint",
           "description": "Show the \"? for shortcuts\" hint above the input.",
           "markdownDescription": "Show the \"? for shortcuts\" hint above the input.\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `true`",
           "default": true,
@@ -467,42 +467,42 @@
           "type": "boolean"
         },
         "showMemoryUsage": {
-          "title": "Show Memory Usage",
+          "title": "Memory usage",
           "description": "Display memory usage information in the UI",
           "markdownDescription": "Display memory usage information in the UI\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `false`",
           "default": false,
           "type": "boolean"
         },
         "showLineNumbers": {
-          "title": "Show Line Numbers",
+          "title": "Line numbers",
           "description": "Show line numbers in the chat.",
           "markdownDescription": "Show line numbers in the chat.\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `true`",
           "default": true,
           "type": "boolean"
         },
         "showCitations": {
-          "title": "Show Citations",
+          "title": "Citations",
           "description": "Show citations for generated text in the chat.",
           "markdownDescription": "Show citations for generated text in the chat.\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `false`",
           "default": false,
           "type": "boolean"
         },
         "showModelInfoInChat": {
-          "title": "Show Model Info In Chat",
+          "title": "Model info in chat",
           "description": "Show the model name in the chat for each model turn.",
           "markdownDescription": "Show the model name in the chat for each model turn.\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `false`",
           "default": false,
           "type": "boolean"
         },
         "showUserIdentity": {
-          "title": "Show User Identity",
+          "title": "User identity",
           "description": "Show the signed-in user's identity (e.g. email) in the UI.",
           "markdownDescription": "Show the signed-in user's identity (e.g. email) in the UI.\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `true`",
           "default": true,
           "type": "boolean"
         },
         "useAlternateBuffer": {
-          "title": "Use Alternate Screen Buffer",
+          "title": "Alternate screen buffer",
           "description": "Use an alternate screen buffer for the UI, preserving shell history.",
           "markdownDescription": "Use an alternate screen buffer for the UI, preserving shell history.\n\n- Category: `UI`\n- Requires restart: `yes`\n- Default: `true`",
           "default": true,
@@ -523,7 +523,7 @@
           "type": "boolean"
         },
         "useBackgroundColor": {
-          "title": "Use Background Color",
+          "title": "Background color",
           "description": "Whether to use background colors in the UI.",
           "markdownDescription": "Whether to use background colors in the UI.\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `true`",
           "default": true,
@@ -537,7 +537,7 @@
           "type": "boolean"
         },
         "showSpinner": {
-          "title": "Show Spinner",
+          "title": "Loading spinner",
           "description": "Show the spinner during operations.",
           "markdownDescription": "Show the spinner during operations.\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `true`",
           "default": true,
@@ -1569,14 +1569,14 @@
               "type": "boolean"
             },
             "enableRecursiveFileSearch": {
-              "title": "Enable Recursive File Search",
+              "title": "Recursive file search",
               "description": "Enable recursive file search functionality when completing @ references in the prompt.",
               "markdownDescription": "Enable recursive file search functionality when completing @ references in the prompt.\n\n- Category: `Context`\n- Requires restart: `yes`\n- Default: `true`",
               "default": true,
               "type": "boolean"
             },
             "enableFuzzySearch": {
-              "title": "Enable Fuzzy Search",
+              "title": "Fuzzy file search",
               "description": "Enable fuzzy search when searching for files.",
               "markdownDescription": "Enable fuzzy search when searching for files.\n\n- Category: `Context`\n- Requires restart: `yes`\n- Default: `true`",
               "default": true,
@@ -1646,7 +1646,7 @@
           "type": "object",
           "properties": {
             "enableInteractiveShell": {
-              "title": "Enable Interactive Shell",
+              "title": "Interactive shell",
               "description": "Use node-pty for an interactive shell experience. Fallback to child_process still applies.",
               "markdownDescription": "Use node-pty for an interactive shell experience. Fallback to child_process still applies.\n\n- Category: `Tools`\n- Requires restart: `yes`\n- Default: `true`",
               "default": true,
@@ -1668,7 +1668,7 @@
               "type": "string"
             },
             "showColor": {
-              "title": "Show Color",
+              "title": "Shell output color",
               "description": "Show color in shell output.",
               "markdownDescription": "Show color in shell output.\n\n- Category: `Tools`\n- Requires restart: `no`\n- Default: `true`",
               "default": true,
@@ -1740,7 +1740,7 @@
           "type": "string"
         },
         "useRipgrep": {
-          "title": "Use Ripgrep",
+          "title": "Ripgrep search",
           "description": "Use ripgrep for file content search instead of the fallback implementation. Provides faster search performance.",
           "markdownDescription": "Use ripgrep for file content search instead of the fallback implementation. Provides faster search performance.\n\n- Category: `Tools`\n- Requires restart: `no`\n- Default: `true`",
           "default": true,
@@ -1833,7 +1833,7 @@
           "type": "boolean"
         },
         "enablePermanentToolApproval": {
-          "title": "Allow Permanent Tool Approval",
+          "title": "Permanent tool approval",
           "description": "Enable the \"Allow for all future sessions\" option in tool confirmation dialogs.",
           "markdownDescription": "Enable the \"Allow for all future sessions\" option in tool confirmation dialogs.\n\n- Category: `Security`\n- Requires restart: `no`\n- Default: `false`",
           "default": false,
@@ -1847,7 +1847,7 @@
           "type": "boolean"
         },
         "blockGitExtensions": {
-          "title": "Blocks extensions from Git",
+          "title": "Block Git extensions",
           "description": "Blocks installing and loading extensions from Git.",
           "markdownDescription": "Blocks installing and loading extensions from Git.\n\n- Category: `Security`\n- Requires restart: `yes`\n- Default: `false`",
           "default": false,
@@ -1908,7 +1908,7 @@
               }
             },
             "enabled": {
-              "title": "Enable Environment Variable Redaction",
+              "title": "Environment variable redaction",
               "description": "Enable redaction of environment variables that may contain secrets.",
               "markdownDescription": "Enable redaction of environment variables that may contain secrets.\n\n- Category: `Security`\n- Requires restart: `yes`\n- Default: `false`",
               "default": false,
@@ -1946,7 +1946,7 @@
           "additionalProperties": false
         },
         "enableConseca": {
-          "title": "Enable Context-Aware Security",
+          "title": "Context-aware security",
           "description": "Enable the context-aware security checker. This feature uses an LLM to dynamically generate and enforce security policies for tool use based on your prompt, providing an additional layer of protection against unintended actions.",
           "markdownDescription": "Enable the context-aware security checker. This feature uses an LLM to dynamically generate and enforce security policies for tool use based on your prompt, providing an additional layer of protection against unintended actions.\n\n- Category: `Security`\n- Requires restart: `yes`\n- Default: `false`",
           "default": false,
@@ -2107,7 +2107,7 @@
           "type": "boolean"
         },
         "worktrees": {
-          "title": "Enable Git Worktrees",
+          "title": "Git worktrees",
           "description": "Enable automated Git worktree management for parallel work.",
           "markdownDescription": "Enable automated Git worktree management for parallel work.\n\n- Category: `Experimental`\n- Requires restart: `yes`\n- Default: `false`",
           "default": false,
@@ -2149,14 +2149,14 @@
           "type": "boolean"
         },
         "useOSC52Paste": {
-          "title": "Use OSC 52 Paste",
+          "title": "OSC 52 paste",
           "description": "Use OSC 52 for pasting. This may be more robust than the default system when using remote terminal sessions (if your terminal is configured to allow it).",
           "markdownDescription": "Use OSC 52 for pasting. This may be more robust than the default system when using remote terminal sessions (if your terminal is configured to allow it).\n\n- Category: `Experimental`\n- Requires restart: `no`\n- Default: `false`",
           "default": false,
           "type": "boolean"
         },
         "useOSC52Copy": {
-          "title": "Use OSC 52 Copy",
+          "title": "OSC 52 copy",
           "description": "Use OSC 52 for copying. This may be more robust than the default system when using remote terminal sessions (if your terminal is configured to allow it).",
           "markdownDescription": "Use OSC 52 for copying. This may be more robust than the default system when using remote terminal sessions (if your terminal is configured to allow it).\n\n- Category: `Experimental`\n- Requires restart: `no`\n- Default: `false`",
           "default": false,
@@ -2205,7 +2205,7 @@
           "type": "boolean"
         },
         "generalistProfile": {
-          "title": "Use the generalist profile to manage agent contexts.",
+          "title": "Generalist profile",
           "description": "Suitable for general coding and software development tasks.",
           "markdownDescription": "Suitable for general coding and software development tasks.\n\n- Category: `Experimental`\n- Requires restart: `yes`\n- Default: `false`",
           "default": false,
@@ -2219,7 +2219,7 @@
           "type": "boolean"
         },
         "contextManagement": {
-          "title": "Enable Context Management",
+          "title": "Context management",
           "description": "Enable logic for context management.",
           "markdownDescription": "Enable logic for context management.\n\n- Category: `Experimental`\n- Requires restart: `yes`\n- Default: `false`",
           "default": false,
@@ -2273,7 +2273,7 @@
       "type": "object",
       "properties": {
         "enabled": {
-          "title": "Enable Agent Skills",
+          "title": "Agent skills",
           "description": "Enable Agent Skills.",
           "markdownDescription": "Enable Agent Skills.\n\n- Category: `Advanced`\n- Requires restart: `yes`\n- Default: `true`",
           "default": true,
@@ -2300,7 +2300,7 @@
       "type": "object",
       "properties": {
         "enabled": {
-          "title": "Enable Hooks",
+          "title": "Hooks",
           "description": "Canonical toggle for the hooks system. When disabled, no hooks will be executed.",
           "markdownDescription": "Canonical toggle for the hooks system. When disabled, no hooks will be executed.\n\n- Category: `Advanced`\n- Requires restart: `yes`\n- Default: `true`",
           "default": true,

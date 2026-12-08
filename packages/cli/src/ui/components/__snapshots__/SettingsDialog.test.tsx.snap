@@ -3,109 +3,99 @@
 exports[`SettingsDialog > Initial Rendering > should render settings list with visual indicators 1`] = `
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │                                                                                                  │
-│  > Settings                                                                                      │
-│                                                                                                  │
+│ M31A Settings                     Apply to: [User Settings]  Workspace Settings  System Settings │
+│ Configure your M31A environment                                     ● Changes save automatically │
 │ ╭──────────────────────────────────────────────────────────────────────────────────────────────╮ │
-│ │ Search to filter                                                                             │ │
+│ │ Search settings, descriptions, keys (/ to search)                                            │ │
 │ ╰──────────────────────────────────────────────────────────────────────────────────────────────╯ │
-│                                                                                                  │
-│  ▲                                                                                               │
-│  ● Vim Mode                                                                               false  │
-│    Enable Vim keybindings                                                                        │
-│                                                                                                  │
-│    Default Approval Mode                                                                Default  │
-│    The default approval mode for tool execution. 'default' prompts for approval, 'au…            │
-│                                                                                                  │
-│    Enable Auto Update                                                                      true  │
-│    Enable automatic updates.                                                                     │
-│                                                                                                  │
-│    Enable Terminal Notifications                                                          false  │
-│    Enable terminal run-event notifications for action-required prompts and session com…          │
-│                                                                                                  │
-│    Terminal Notification Method                                                            Auto  │
-│    How to send terminal notifications.                                                           │
-│                                                                                                  │
-│    Enable Plan Mode                                                                        true  │
-│    Enable Plan Mode for read-only safety during planning.                                        │
-│                                                                                                  │
-│    Plan Directory                                                                     undefined  │
-│    The directory where planning artifacts are stored. If not specified, defaults t…              │
-│                                                                                                  │
-│    Plan Model Routing                                                                      true  │
-│    Automatically switch between Pro and Flash models based on Plan Mode status. Uses Pr…         │
-│                                                                                                  │
-│  ▼                                                                                               │
-│                                                                                                  │
-│    Apply To                                                                                      │
-│  ● User Settings                                                                                 │
-│    Workspace Settings                                                                            │
-│    System Settings                                                                               │
-│                                                                                                  │
-│  (Use Enter to select, Ctrl+L to reset, Tab to change focus, Esc to close)                       │
+│ ──────────────────────────────────────────────────────────────────────────────────────────────── │
+│ > General         17 │ General (17)                                                              │
+│   Appearance      34 │                                                                           │
+│   Models           8 │ ● Vim Mode                                                        [ OFF ] │
+│   Context          8 │   Enable Vim keybindings                                                  │
+│   Tools            8 │   Default                                                                 │
+│   Security        10 │                                                                           │
+│   Experimental    14 │   Default Approval Mode                                     [ Default ▾ ] │
+│   Advanced         7 │   The default approval mode for tool execution. 'default' prompts for ap… │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Automatic updates                                                [ ON ] │
+│                      │   Enable automatic updates.                                               │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Terminal notifications                                          [ OFF ] │
+│                      │   Enable terminal run-event notifications for action-required prompts an… │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Terminal Notification Method                                 [ Auto ▾ ] │
+│                      │   How to send terminal notifications.                                     │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Plan mode                                                        [ ON ] │
+│                      │   Enable Plan Mode for read-only safety during planning.                  │
+│                      │   Default · Requires restart                                              │
+│                      │ ▼ More below                                                              │
+│ ──────────────────────────────────────────────────────────────────────────────────────────────── │
+│ Enter: Edit/Select · Space: Toggle · /: Search · Ctrl+L: Reset · Tab: Focus · Esc: Close         │
 │                                                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯"
 `;
 
 exports[`SettingsDialog > Initial Rendering > should render the bottom border correctly when height is constrained 1`] = `
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│                                                                                                  │
-│  > Settings                                                                                      │
-│                                                                                                  │
-│ ╭──────────────────────────────────────────────────────────────────────────────────────────────╮ │
-│ ╰─Search to filter─────────────────────────────────────────────────────────────────────────────╯ │
-│  ▲                                                                                               │
-│  ● Vim Mode                                                                               false  │
-│  ▼ Enable Vim keybindings                                                                        │
-│                                                                                                  │
-│    Apply To                                                                                      │
-│  ● User Settings                                                                                 │
-│  (Use Enter to select, Ctrl+L to reset, Tab to change focus, Esc to close)                       │
-│                                                                                                  │
+│ M31A Settings                     Apply to: [User Settings]  Workspace Settings  System Settings │
+│ Search: Search settings, descriptions, keys (/ to search)                                        │
+│ ──────────────────────────────────────────────────────────────────────────────────────────────── │
+│ > General         17 │ General (17)                                                              │
+│   Appearance      34 │                                                                           │
+│   Models           8 │ ● Vim Mode                                                        [ OFF ] │
+│   Context          8 │   Default                                                                 │
+│   Tools            8 │   Default Approval Mode                                     [ Default ▾ ] │
+│   Security        10 │   Automatic updates                                                [ ON ] │
+│   Experimental    14 │ ▼ More below                                                              │
+│   Advanced         7 │                                                                           │
+│ ──────────────────────────────────────────────────────────────────────────────────────────────── │
+│ Enter: Edit/Select · Space: Toggle · /: Search · Ctrl+L: Reset · Tab: Focus · Esc: Close         │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯"
 `;
 
 exports[`SettingsDialog > Snapshot Tests > should render 'accessibility settings enabled' correctly 1`] = `
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │                                                                                                  │
-│  > Settings                                                                                      │
-│                                                                                                  │
+│ M31A Settings                     Apply to: [User Settings]  Workspace Settings  System Settings │
+│ Configure your M31A environment                                     ● Changes save automatically │
 │ ╭──────────────────────────────────────────────────────────────────────────────────────────────╮ │
-│ │ Search to filter                                                                             │ │
+│ │ Search settings, descriptions, keys (/ to search)                                            │ │
 │ ╰──────────────────────────────────────────────────────────────────────────────────────────────╯ │
-│                                                                                                  │
-│  ▲                                                                                               │
-│  ● Vim Mode                                                                               true*  │
-│    Enable Vim keybindings                                                                        │
-│                                                                                                  │
-│    Default Approval Mode                                                                Default  │
-│    The default approval mode for tool execution. 'default' prompts for approval, 'au…            │
-│                                                                                                  │
-│    Enable Auto Update                                                                      true  │
-│    Enable automatic updates.                                                                     │
-│                                                                                                  │
-│    Enable Terminal Notifications                                                          false  │
-│    Enable terminal run-event notifications for action-required prompts and session com…          │
-│                                                                                                  │
-│    Terminal Notification Method                                                            Auto  │
-│    How to send terminal notifications.                                                           │
-│                                                                                                  │
-│    Enable Plan Mode                                                                        true  │
-│    Enable Plan Mode for read-only safety during planning.                                        │
-│                                                                                                  │
-│    Plan Directory                                                                     undefined  │
-│    The directory where planning artifacts are stored. If not specified, defaults t…              │
-│                                                                                                  │
-│    Plan Model Routing                                                                      true  │
-│    Automatically switch between Pro and Flash models based on Plan Mode status. Uses Pr…         │
-│                                                                                                  │
-│  ▼                                                                                               │
-│                                                                                                  │
-│    Apply To                                                                                      │
-│  ● User Settings                                                                                 │
-│    Workspace Settings                                                                            │
-│    System Settings                                                                               │
-│                                                                                                  │
-│  (Use Enter to select, Ctrl+L to reset, Tab to change focus, Esc to close)                       │
+│ ──────────────────────────────────────────────────────────────────────────────────────────────── │
+│ > General         17 │ General (17)                                                              │
+│   Appearance      34 │                                                                           │
+│   Models           8 │ ● Vim Mode                                                         [ ON ] │
+│   Context          8 │   Enable Vim keybindings                                                  │
+│   Tools            8 │   Set in User                                                             │
+│   Security        10 │                                                                           │
+│   Experimental    14 │   Default Approval Mode                                     [ Default ▾ ] │
+│   Advanced         7 │   The default approval mode for tool execution. 'default' prompts for ap… │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Automatic updates                                                [ ON ] │
+│                      │   Enable automatic updates.                                               │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Terminal notifications                                          [ OFF ] │
+│                      │   Enable terminal run-event notifications for action-required prompts an… │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Terminal Notification Method                                 [ Auto ▾ ] │
+│                      │   How to send terminal notifications.                                     │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Plan mode                                                        [ ON ] │
+│                      │   Enable Plan Mode for read-only safety during planning.                  │
+│                      │   Default · Requires restart                                              │
+│                      │ ▼ More below                                                              │
+│ ──────────────────────────────────────────────────────────────────────────────────────────────── │
+│ Enter: Edit/Select · Space: Toggle · /: Search · Ctrl+L: Reset · Tab: Focus · Esc: Close         │
 │                                                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯"
 `;
@@ -113,45 +103,40 @@ exports[`SettingsDialog > Snapshot Tests > should render 'accessibility settings
 exports[`SettingsDialog > Snapshot Tests > should render 'all boolean settings disabled' correctly 1`] = `
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │                                                                                                  │
-│  > Settings                                                                                      │
-│                                                                                                  │
+│ M31A Settings                     Apply to: [User Settings]  Workspace Settings  System Settings │
+│ Configure your M31A environment                                     ● Changes save automatically │
 │ ╭──────────────────────────────────────────────────────────────────────────────────────────────╮ │
-│ │ Search to filter                                                                             │ │
+│ │ Search settings, descriptions, keys (/ to search)                                            │ │
 │ ╰──────────────────────────────────────────────────────────────────────────────────────────────╯ │
-│                                                                                                  │
-│  ▲                                                                                               │
-│  ● Vim Mode                                                                              false*  │
-│    Enable Vim keybindings                                                                        │
-│                                                                                                  │
-│    Default Approval Mode                                                                Default  │
-│    The default approval mode for tool execution. 'default' prompts for approval, 'au…            │
-│                                                                                                  │
-│    Enable Auto Update                                                                     true*  │
-│    Enable automatic updates.                                                                     │
-│                                                                                                  │
-│    Enable Terminal Notifications                                                          false  │
-│    Enable terminal run-event notifications for action-required prompts and session com…          │
-│                                                                                                  │
-│    Terminal Notification Method                                                            Auto  │
-│    How to send terminal notifications.                                                           │
-│                                                                                                  │
-│    Enable Plan Mode                                                                        true  │
-│    Enable Plan Mode for read-only safety during planning.                                        │
-│                                                                                                  │
-│    Plan Directory                                                                     undefined  │
-│    The directory where planning artifacts are stored. If not specified, defaults t…              │
-│                                                                                                  │
-│    Plan Model Routing                                                                      true  │
-│    Automatically switch between Pro and Flash models based on Plan Mode status. Uses Pr…         │
-│                                                                                                  │
-│  ▼                                                                                               │
-│                                                                                                  │
-│    Apply To                                                                                      │
-│  ● User Settings                                                                                 │
-│    Workspace Settings                                                                            │
-│    System Settings                                                                               │
-│                                                                                                  │
-│  (Use Enter to select, Ctrl+L to reset, Tab to change focus, Esc to close)                       │
+│ ──────────────────────────────────────────────────────────────────────────────────────────────── │
+│ > General         17 │ General (17)                                                              │
+│   Appearance      34 │                                                                           │
+│   Models           8 │ ● Vim Mode                                                        [ OFF ] │
+│   Context          8 │   Enable Vim keybindings                                                  │
+│   Tools            8 │   Set in User                                                             │
+│   Security        10 │                                                                           │
+│   Experimental    14 │   Default Approval Mode                                     [ Default ▾ ] │
+│   Advanced         7 │   The default approval mode for tool execution. 'default' prompts for ap… │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Automatic updates                                                [ ON ] │
+│                      │   Enable automatic updates.                                               │
+│                      │   Set in User                                                             │
+│                      │                                                                           │
+│                      │   Terminal notifications                                          [ OFF ] │
+│                      │   Enable terminal run-event notifications for action-required prompts an… │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Terminal Notification Method                                 [ Auto ▾ ] │
+│                      │   How to send terminal notifications.                                     │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Plan mode                                                        [ ON ] │
+│                      │   Enable Plan Mode for read-only safety during planning.                  │
+│                      │   Default · Requires restart                                              │
+│                      │ ▼ More below                                                              │
+│ ──────────────────────────────────────────────────────────────────────────────────────────────── │
+│ Enter: Edit/Select · Space: Toggle · /: Search · Ctrl+L: Reset · Tab: Focus · Esc: Close         │
 │                                                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯"
 `;
@@ -159,45 +144,40 @@ exports[`SettingsDialog > Snapshot Tests > should render 'all boolean settings d
 exports[`SettingsDialog > Snapshot Tests > should render 'default state' correctly 1`] = `
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │                                                                                                  │
-│  > Settings                                                                                      │
-│                                                                                                  │
+│ M31A Settings                     Apply to: [User Settings]  Workspace Settings  System Settings │
+│ Configure your M31A environment                                     ● Changes save automatically │
 │ ╭──────────────────────────────────────────────────────────────────────────────────────────────╮ │
-│ │ Search to filter                                                                             │ │
+│ │ Search settings, descriptions, keys (/ to search)                                            │ │
 │ ╰──────────────────────────────────────────────────────────────────────────────────────────────╯ │
-│                                                                                                  │
-│  ▲                                                                                               │
-│  ● Vim Mode                                                                               false  │
-│    Enable Vim keybindings                                                                        │
-│                                                                                                  │
-│    Default Approval Mode                                                                Default  │
-│    The default approval mode for tool execution. 'default' prompts for approval, 'au…            │
-│                                                                                                  │
-│    Enable Auto Update                                                                      true  │
-│    Enable automatic updates.                                                                     │
-│                                                                                                  │
-│    Enable Terminal Notifications                                                          false  │
-│    Enable terminal run-event notifications for action-required prompts and session com…          │
-│                                                                                                  │
-│    Terminal Notification Method                                                            Auto  │
-│    How to send terminal notifications.                                                           │
-│                                                                                                  │
-│    Enable Plan Mode                                                                        true  │
-│    Enable Plan Mode for read-only safety during planning.                                        │
-│                                                                                                  │
-│    Plan Directory                                                                     undefined  │
-│    The directory where planning artifacts are stored. If not specified, defaults t…              │
-│                                                                                                  │
-│    Plan Model Routing                                                                      true  │
-│    Automatically switch between Pro and Flash models based on Plan Mode status. Uses Pr…         │
-│                                                                                                  │
-│  ▼                                                                                               │
-│                                                                                                  │
-│    Apply To                                                                                      │
-│  ● User Settings                                                                                 │
-│    Workspace Settings                                                                            │
-│    System Settings                                                                               │
-│                                                                                                  │
-│  (Use Enter to select, Ctrl+L to reset, Tab to change focus, Esc to close)                       │
+│ ──────────────────────────────────────────────────────────────────────────────────────────────── │
+│ > General         17 │ General (17)                                                              │
+│   Appearance      34 │                                                                           │
+│   Models           8 │ ● Vim Mode                                                        [ OFF ] │
+│   Context          8 │   Enable Vim keybindings                                                  │
+│   Tools            8 │   Default                                                                 │
+│   Security        10 │                                                                           │
+│   Experimental    14 │   Default Approval Mode                                     [ Default ▾ ] │
+│   Advanced         7 │   The default approval mode for tool execution. 'default' prompts for ap… │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Automatic updates                                                [ ON ] │
+│                      │   Enable automatic updates.                                               │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Terminal notifications                                          [ OFF ] │
+│                      │   Enable terminal run-event notifications for action-required prompts an… │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Terminal Notification Method                                 [ Auto ▾ ] │
+│                      │   How to send terminal notifications.                                     │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Plan mode                                                        [ ON ] │
+│                      │   Enable Plan Mode for read-only safety during planning.                  │
+│                      │   Default · Requires restart                                              │
+│                      │ ▼ More below                                                              │
+│ ──────────────────────────────────────────────────────────────────────────────────────────────── │
+│ Enter: Edit/Select · Space: Toggle · /: Search · Ctrl+L: Reset · Tab: Focus · Esc: Close         │
 │                                                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯"
 `;
@@ -205,45 +185,40 @@ exports[`SettingsDialog > Snapshot Tests > should render 'default state' correct
 exports[`SettingsDialog > Snapshot Tests > should render 'file filtering settings configured' correctly 1`] = `
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │                                                                                                  │
-│  > Settings                                                                                      │
-│                                                                                                  │
+│ M31A Settings                     Apply to: [User Settings]  Workspace Settings  System Settings │
+│ Configure your M31A environment                                     ● Changes save automatically │
 │ ╭──────────────────────────────────────────────────────────────────────────────────────────────╮ │
-│ │ Search to filter                                                                             │ │
+│ │ Search settings, descriptions, keys (/ to search)                                            │ │
 │ ╰──────────────────────────────────────────────────────────────────────────────────────────────╯ │
-│                                                                                                  │
-│  ▲                                                                                               │
-│  ● Vim Mode                                                                               false  │
-│    Enable Vim keybindings                                                                        │
-│                                                                                                  │
-│    Default Approval Mode                                                                Default  │
-│    The default approval mode for tool execution. 'default' prompts for approval, 'au…            │
-│                                                                                                  │
-│    Enable Auto Update                                                                      true  │
-│    Enable automatic updates.                                                                     │
-│                                                                                                  │
-│    Enable Terminal Notifications                                                          false  │
-│    Enable terminal run-event notifications for action-required prompts and session com…          │
-│                                                                                                  │
-│    Terminal Notification Method                                                            Auto  │
-│    How to send terminal notifications.                                                           │
-│                                                                                                  │
-│    Enable Plan Mode                                                                        true  │
-│    Enable Plan Mode for read-only safety during planning.                                        │
-│                                                                                                  │
-│    Plan Directory                                                                     undefined  │
-│    The directory where planning artifacts are stored. If not specified, defaults t…              │
-│                                                                                                  │
-│    Plan Model Routing                                                                      true  │
-│    Automatically switch between Pro and Flash models based on Plan Mode status. Uses Pr…         │
-│                                                                                                  │
-│  ▼                                                                                               │
-│                                                                                                  │
-│    Apply To                                                                                      │
-│  ● User Settings                                                                                 │
-│    Workspace Settings                                                                            │
-│    System Settings                                                                               │
-│                                                                                                  │
-│  (Use Enter to select, Ctrl+L to reset, Tab to change focus, Esc to close)                       │
+│ ──────────────────────────────────────────────────────────────────────────────────────────────── │
+│ > General         17 │ General (17)                                                              │
+│   Appearance      34 │                                                                           │
+│   Models           8 │ ● Vim Mode                                                        [ OFF ] │
+│   Context          8 │   Enable Vim keybindings                                                  │
+│   Tools            8 │   Default                                                                 │
+│   Security        10 │                                                                           │
+│   Experimental    14 │   Default Approval Mode                                     [ Default ▾ ] │
+│   Advanced         7 │   The default approval mode for tool execution. 'default' prompts for ap… │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Automatic updates                                                [ ON ] │
+│                      │   Enable automatic updates.                                               │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Terminal notifications                                          [ OFF ] │
+│                      │   Enable terminal run-event notifications for action-required prompts an… │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Terminal Notification Method                                 [ Auto ▾ ] │
+│                      │   How to send terminal notifications.                                     │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Plan mode                                                        [ ON ] │
+│                      │   Enable Plan Mode for read-only safety during planning.                  │
+│                      │   Default · Requires restart                                              │
+│                      │ ▼ More below                                                              │
+│ ──────────────────────────────────────────────────────────────────────────────────────────────── │
+│ Enter: Edit/Select · Space: Toggle · /: Search · Ctrl+L: Reset · Tab: Focus · Esc: Close         │
 │                                                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯"
 `;
@@ -251,45 +226,40 @@ exports[`SettingsDialog > Snapshot Tests > should render 'file filtering setting
 exports[`SettingsDialog > Snapshot Tests > should render 'focused on scope selector' correctly 1`] = `
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │                                                                                                  │
-│    Settings                                                                                      │
-│                                                                                                  │
+│ M31A Settings                     > Apply   [User Settings]  Workspace Settings  System Settings │
+│ Configure your M31A environment   to:                               ● Changes save automatically │
 │ ╭──────────────────────────────────────────────────────────────────────────────────────────────╮ │
-│ │ Search to filter                                                                             │ │
+│ │ Search settings, descriptions, keys (/ to search)                                            │ │
 │ ╰──────────────────────────────────────────────────────────────────────────────────────────────╯ │
-│                                                                                                  │
-│  ▲                                                                                               │
-│    Vim Mode                                                                               false  │
-│    Enable Vim keybindings                                                                        │
-│                                                                                                  │
-│    Default Approval Mode                                                                Default  │
-│    The default approval mode for tool execution. 'default' prompts for approval, 'au…            │
-│                                                                                                  │
-│    Enable Auto Update                                                                      true  │
-│    Enable automatic updates.                                                                     │
-│                                                                                                  │
-│    Enable Terminal Notifications                                                          false  │
-│    Enable terminal run-event notifications for action-required prompts and session com…          │
-│                                                                                                  │
-│    Terminal Notification Method                                                            Auto  │
-│    How to send terminal notifications.                                                           │
-│                                                                                                  │
-│    Enable Plan Mode                                                                        true  │
-│    Enable Plan Mode for read-only safety during planning.                                        │
-│                                                                                                  │
-│    Plan Directory                                                                     undefined  │
-│    The directory where planning artifacts are stored. If not specified, defaults t…              │
-│                                                                                                  │
-│    Plan Model Routing                                                                      true  │
-│    Automatically switch between Pro and Flash models based on Plan Mode status. Uses Pr…         │
-│                                                                                                  │
-│  ▼                                                                                               │
-│                                                                                                  │
-│  > Apply To                                                                                      │
-│  ● 1. User Settings                                                                              │
-│    2. Workspace Settings                                                                         │
-│    3. System Settings                                                                            │
-│                                                                                                  │
-│  (Use Enter to select, Ctrl+L to reset, Tab to change focus, Esc to close)                       │
+│ ──────────────────────────────────────────────────────────────────────────────────────────────── │
+│ > General         17 │ General (17)                                                              │
+│   Appearance      34 │                                                                           │
+│   Models           8 │   Vim Mode                                                        [ OFF ] │
+│   Context          8 │   Enable Vim keybindings                                                  │
+│   Tools            8 │   Default                                                                 │
+│   Security        10 │                                                                           │
+│   Experimental    14 │   Default Approval Mode                                     [ Default ▾ ] │
+│   Advanced         7 │   The default approval mode for tool execution. 'default' prompts for ap… │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Automatic updates                                                [ ON ] │
+│                      │   Enable automatic updates.                                               │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Terminal notifications                                          [ OFF ] │
+│                      │   Enable terminal run-event notifications for action-required prompts an… │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Terminal Notification Method                                 [ Auto ▾ ] │
+│                      │   How to send terminal notifications.                                     │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Plan mode                                                        [ ON ] │
+│                      │   Enable Plan Mode for read-only safety during planning.                  │
+│                      │   Default · Requires restart                                              │
+│                      │ ▼ More below                                                              │
+│ ──────────────────────────────────────────────────────────────────────────────────────────────── │
+│ Enter: Edit/Select · Space: Toggle · /: Search · Ctrl+L: Reset · Tab: Focus · Esc: Close         │
 │                                                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯"
 `;
@@ -297,45 +267,40 @@ exports[`SettingsDialog > Snapshot Tests > should render 'focused on scope selec
 exports[`SettingsDialog > Snapshot Tests > should render 'mixed boolean and number settings' correctly 1`] = `
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │                                                                                                  │
-│  > Settings                                                                                      │
-│                                                                                                  │
+│ M31A Settings                     Apply to: [User Settings]  Workspace Settings  System Settings │
+│ Configure your M31A environment                                     ● Changes save automatically │
 │ ╭──────────────────────────────────────────────────────────────────────────────────────────────╮ │
-│ │ Search to filter                                                                             │ │
+│ │ Search settings, descriptions, keys (/ to search)                                            │ │
 │ ╰──────────────────────────────────────────────────────────────────────────────────────────────╯ │
-│                                                                                                  │
-│  ▲                                                                                               │
-│  ● Vim Mode                                                                              false*  │
-│    Enable Vim keybindings                                                                        │
-│                                                                                                  │
-│    Default Approval Mode                                                                Default  │
-│    The default approval mode for tool execution. 'default' prompts for approval, 'au…            │
-│                                                                                                  │
-│    Enable Auto Update                                                                    false*  │
-│    Enable automatic updates.                                                                     │
-│                                                                                                  │
-│    Enable Terminal Notifications                                                          false  │
-│    Enable terminal run-event notifications for action-required prompts and session com…          │
-│                                                                                                  │
-│    Terminal Notification Method                                                            Auto  │
-│    How to send terminal notifications.                                                           │
-│                                                                                                  │
-│    Enable Plan Mode                                                                        true  │
-│    Enable Plan Mode for read-only safety during planning.                                        │
-│                                                                                                  │
-│    Plan Directory                                                                     undefined  │
-│    The directory where planning artifacts are stored. If not specified, defaults t…              │
-│                                                                                                  │
-│    Plan Model Routing                                                                      true  │
-│    Automatically switch between Pro and Flash models based on Plan Mode status. Uses Pr…         │
-│                                                                                                  │
-│  ▼                                                                                               │
-│                                                                                                  │
-│    Apply To                                                                                      │
-│  ● User Settings                                                                                 │
-│    Workspace Settings                                                                            │
-│    System Settings                                                                               │
-│                                                                                                  │
-│  (Use Enter to select, Ctrl+L to reset, Tab to change focus, Esc to close)                       │
+│ ──────────────────────────────────────────────────────────────────────────────────────────────── │
+│ > General         17 │ General (17)                                                              │
+│   Appearance      34 │                                                                           │
+│   Models           8 │ ● Vim Mode                                                        [ OFF ] │
+│   Context          8 │   Enable Vim keybindings                                                  │
+│   Tools            8 │   Set in User                                                             │
+│   Security        10 │                                                                           │
+│   Experimental    14 │   Default Approval Mode                                     [ Default ▾ ] │
+│   Advanced         7 │   The default approval mode for tool execution. 'default' prompts for ap… │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Automatic updates                                               [ OFF ] │
+│                      │   Enable automatic updates.                                               │
+│                      │   Set in User                                                             │
+│                      │                                                                           │
+│                      │   Terminal notifications                                          [ OFF ] │
+│                      │   Enable terminal run-event notifications for action-required prompts an… │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Terminal Notification Method                                 [ Auto ▾ ] │
+│                      │   How to send terminal notifications.                                     │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Plan mode                                                        [ ON ] │
+│                      │   Enable Plan Mode for read-only safety during planning.                  │
+│                      │   Default · Requires restart                                              │
+│                      │ ▼ More below                                                              │
+│ ──────────────────────────────────────────────────────────────────────────────────────────────── │
+│ Enter: Edit/Select · Space: Toggle · /: Search · Ctrl+L: Reset · Tab: Focus · Esc: Close         │
 │                                                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯"
 `;
@@ -343,45 +308,40 @@ exports[`SettingsDialog > Snapshot Tests > should render 'mixed boolean and numb
 exports[`SettingsDialog > Snapshot Tests > should render 'tools and security settings' correctly 1`] = `
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │                                                                                                  │
-│  > Settings                                                                                      │
-│                                                                                                  │
+│ M31A Settings                     Apply to: [User Settings]  Workspace Settings  System Settings │
+│ Configure your M31A environment                                     ● Changes save automatically │
 │ ╭──────────────────────────────────────────────────────────────────────────────────────────────╮ │
-│ │ Search to filter                                                                             │ │
+│ │ Search settings, descriptions, keys (/ to search)                                            │ │
 │ ╰──────────────────────────────────────────────────────────────────────────────────────────────╯ │
-│                                                                                                  │
-│  ▲                                                                                               │
-│  ● Vim Mode                                                                               false  │
-│    Enable Vim keybindings                                                                        │
-│                                                                                                  │
-│    Default Approval Mode                                                                Default  │
-│    The default approval mode for tool execution. 'default' prompts for approval, 'au…            │
-│                                                                                                  │
-│    Enable Auto Update                                                                      true  │
-│    Enable automatic updates.                                                                     │
-│                                                                                                  │
-│    Enable Terminal Notifications                                                          false  │
-│    Enable terminal run-event notifications for action-required prompts and session com…          │
-│                                                                                                  │
-│    Terminal Notification Method                                                            Auto  │
-│    How to send terminal notifications.                                                           │
-│                                                                                                  │
-│    Enable Plan Mode                                                                        true  │
-│    Enable Plan Mode for read-only safety during planning.                                        │
-│                                                                                                  │
-│    Plan Directory                                                                     undefined  │
-│    The directory where planning artifacts are stored. If not specified, defaults t…              │
-│                                                                                                  │
-│    Plan Model Routing                                                                      true  │
-│    Automatically switch between Pro and Flash models based on Plan Mode status. Uses Pr…         │
-│                                                                                                  │
-│  ▼                                                                                               │
-│                                                                                                  │
-│    Apply To                                                                                      │
-│  ● User Settings                                                                                 │
-│    Workspace Settings                                                                            │
-│    System Settings                                                                               │
-│                                                                                                  │
-│  (Use Enter to select, Ctrl+L to reset, Tab to change focus, Esc to close)                       │
+│ ──────────────────────────────────────────────────────────────────────────────────────────────── │
+│ > General         17 │ General (17)                                                              │
+│   Appearance      34 │                                                                           │
+│   Models           8 │ ● Vim Mode                                                        [ OFF ] │
+│   Context          8 │   Enable Vim keybindings                                                  │
+│   Tools            8 │   Default                                                                 │
+│   Security        10 │                                                                           │
+│   Experimental    14 │   Default Approval Mode                                     [ Default ▾ ] │
+│   Advanced         7 │   The default approval mode for tool execution. 'default' prompts for ap… │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Automatic updates                                                [ ON ] │
+│                      │   Enable automatic updates.                                               │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Terminal notifications                                          [ OFF ] │
+│                      │   Enable terminal run-event notifications for action-required prompts an… │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Terminal Notification Method                                 [ Auto ▾ ] │
+│                      │   How to send terminal notifications.                                     │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Plan mode                                                        [ ON ] │
+│                      │   Enable Plan Mode for read-only safety during planning.                  │
+│                      │   Default · Requires restart                                              │
+│                      │ ▼ More below                                                              │
+│ ──────────────────────────────────────────────────────────────────────────────────────────────── │
+│ Enter: Edit/Select · Space: Toggle · /: Search · Ctrl+L: Reset · Tab: Focus · Esc: Close         │
 │                                                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯"
 `;
@@ -389,45 +349,40 @@ exports[`SettingsDialog > Snapshot Tests > should render 'tools and security set
 exports[`SettingsDialog > Snapshot Tests > should render 'various boolean settings enabled' correctly 1`] = `
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │                                                                                                  │
-│  > Settings                                                                                      │
-│                                                                                                  │
+│ M31A Settings                     Apply to: [User Settings]  Workspace Settings  System Settings │
+│ Configure your M31A environment                                     ● Changes save automatically │
 │ ╭──────────────────────────────────────────────────────────────────────────────────────────────╮ │
-│ │ Search to filter                                                                             │ │
+│ │ Search settings, descriptions, keys (/ to search)                                            │ │
 │ ╰──────────────────────────────────────────────────────────────────────────────────────────────╯ │
-│                                                                                                  │
-│  ▲                                                                                               │
-│  ● Vim Mode                                                                               true*  │
-│    Enable Vim keybindings                                                                        │
-│                                                                                                  │
-│    Default Approval Mode                                                                Default  │
-│    The default approval mode for tool execution. 'default' prompts for approval, 'au…            │
-│                                                                                                  │
-│    Enable Auto Update                                                                    false*  │
-│    Enable automatic updates.                                                                     │
-│                                                                                                  │
-│    Enable Terminal Notifications                                                          false  │
-│    Enable terminal run-event notifications for action-required prompts and session com…          │
-│                                                                                                  │
-│    Terminal Notification Method                                                            Auto  │
-│    How to send terminal notifications.                                                           │
-│                                                                                                  │
-│    Enable Plan Mode                                                                        true  │
-│    Enable Plan Mode for read-only safety during planning.                                        │
-│                                                                                                  │
-│    Plan Directory                                                                     undefined  │
-│    The directory where planning artifacts are stored. If not specified, defaults t…              │
-│                                                                                                  │
-│    Plan Model Routing                                                                      true  │
-│    Automatically switch between Pro and Flash models based on Plan Mode status. Uses Pr…         │
-│                                                                                                  │
-│  ▼                                                                                               │
-│                                                                                                  │
-│    Apply To                                                                                      │
-│  ● User Settings                                                                                 │
-│    Workspace Settings                                                                            │
-│    System Settings                                                                               │
-│                                                                                                  │
-│  (Use Enter to select, Ctrl+L to reset, Tab to change focus, Esc to close)                       │
+│ ──────────────────────────────────────────────────────────────────────────────────────────────── │
+│ > General         17 │ General (17)                                                              │
+│   Appearance      34 │                                                                           │
+│   Models           8 │ ● Vim Mode                                                         [ ON ] │
+│   Context          8 │   Enable Vim keybindings                                                  │
+│   Tools            8 │   Set in User                                                             │
+│   Security        10 │                                                                           │
+│   Experimental    14 │   Default Approval Mode                                     [ Default ▾ ] │
+│   Advanced         7 │   The default approval mode for tool execution. 'default' prompts for ap… │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Automatic updates                                               [ OFF ] │
+│                      │   Enable automatic updates.                                               │
+│                      │   Set in User                                                             │
+│                      │                                                                           │
+│                      │   Terminal notifications                                          [ OFF ] │
+│                      │   Enable terminal run-event notifications for action-required prompts an… │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Terminal Notification Method                                 [ Auto ▾ ] │
+│                      │   How to send terminal notifications.                                     │
+│                      │   Default                                                                 │
+│                      │                                                                           │
+│                      │   Plan mode                                                        [ ON ] │
+│                      │   Enable Plan Mode for read-only safety during planning.                  │
+│                      │   Default · Requires restart                                              │
+│                      │ ▼ More below                                                              │
+│ ──────────────────────────────────────────────────────────────────────────────────────────────── │
+│ Enter: Edit/Select · Space: Toggle · /: Search · Ctrl+L: Reset · Tab: Focus · Esc: Close         │
 │                                                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯"
 `;

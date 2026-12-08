@@ -274,7 +274,7 @@ const SETTINGS_SCHEMA = {
       },
       enableAutoUpdate: {
         type: 'boolean',
-        label: 'Enable Auto Update',
+        label: 'Automatic updates',
         category: 'General',
         requiresRestart: false,
         default: true,
@@ -292,7 +292,7 @@ const SETTINGS_SCHEMA = {
       },
       enableNotifications: {
         type: 'boolean',
-        label: 'Enable Terminal Notifications',
+        label: 'Terminal notifications',
         category: 'General',
         requiresRestart: false,
         default: false,
@@ -346,7 +346,7 @@ const SETTINGS_SCHEMA = {
         properties: {
           enabled: {
             type: 'boolean',
-            label: 'Enable Plan Mode',
+            label: 'Plan mode',
             category: 'General',
             requiresRestart: true,
             default: true,
@@ -415,7 +415,7 @@ const SETTINGS_SCHEMA = {
         properties: {
           enabled: {
             type: 'boolean',
-            label: 'Enable Session Cleanup',
+            label: 'Session cleanup',
             category: 'General',
             requiresRestart: false,
             default: true as boolean,
@@ -424,7 +424,7 @@ const SETTINGS_SCHEMA = {
           },
           maxAge: {
             type: 'string',
-            label: 'Keep chat history',
+            label: 'Chat history retention',
             category: 'General',
             requiresRestart: false,
             default: '30d' as string,
@@ -587,7 +587,7 @@ const SETTINGS_SCHEMA = {
       },
       showStatusInTitle: {
         type: 'boolean',
-        label: 'Show Thoughts in Title',
+        label: 'Thoughts in window title',
         category: 'UI',
         requiresRestart: false,
         default: false,
@@ -607,7 +607,7 @@ const SETTINGS_SCHEMA = {
       },
       showHomeDirectoryWarning: {
         type: 'boolean',
-        label: 'Show Home Directory Warning',
+        label: 'Home directory warning',
         category: 'UI',
         requiresRestart: true,
         default: true,
@@ -616,7 +616,7 @@ const SETTINGS_SCHEMA = {
       },
       showCompatibilityWarnings: {
         type: 'boolean',
-        label: 'Show Compatibility Warnings',
+        label: 'Compatibility warnings',
         category: 'UI',
         requiresRestart: true,
         default: true,
@@ -644,7 +644,7 @@ const SETTINGS_SCHEMA = {
       },
       showShortcutsHint: {
         type: 'boolean',
-        label: 'Show Shortcuts Hint',
+        label: 'Shortcuts hint',
         category: 'UI',
         requiresRestart: false,
         default: true,
@@ -770,7 +770,7 @@ const SETTINGS_SCHEMA = {
       },
       showMemoryUsage: {
         type: 'boolean',
-        label: 'Show Memory Usage',
+        label: 'Memory usage',
         category: 'UI',
         requiresRestart: false,
         default: false,
@@ -779,7 +779,7 @@ const SETTINGS_SCHEMA = {
       },
       showLineNumbers: {
         type: 'boolean',
-        label: 'Show Line Numbers',
+        label: 'Line numbers',
         category: 'UI',
         requiresRestart: false,
         default: true,
@@ -788,7 +788,7 @@ const SETTINGS_SCHEMA = {
       },
       showCitations: {
         type: 'boolean',
-        label: 'Show Citations',
+        label: 'Citations',
         category: 'UI',
         requiresRestart: false,
         default: false,
@@ -797,7 +797,7 @@ const SETTINGS_SCHEMA = {
       },
       showModelInfoInChat: {
         type: 'boolean',
-        label: 'Show Model Info In Chat',
+        label: 'Model info in chat',
         category: 'UI',
         requiresRestart: false,
         default: false,
@@ -806,7 +806,7 @@ const SETTINGS_SCHEMA = {
       },
       showUserIdentity: {
         type: 'boolean',
-        label: 'Show User Identity',
+        label: 'User identity',
         category: 'UI',
         requiresRestart: false,
         default: true,
@@ -816,7 +816,7 @@ const SETTINGS_SCHEMA = {
       },
       useAlternateBuffer: {
         type: 'boolean',
-        label: 'Use Alternate Screen Buffer',
+        label: 'Alternate screen buffer',
         category: 'UI',
         requiresRestart: true,
         default: true,
@@ -844,7 +844,7 @@ const SETTINGS_SCHEMA = {
       },
       useBackgroundColor: {
         type: 'boolean',
-        label: 'Use Background Color',
+        label: 'Background color',
         category: 'UI',
         requiresRestart: false,
         default: true,
@@ -863,7 +863,7 @@ const SETTINGS_SCHEMA = {
       },
       showSpinner: {
         type: 'boolean',
-        label: 'Show Spinner',
+        label: 'Loading spinner',
         category: 'UI',
         requiresRestart: false,
         default: true,
@@ -1542,7 +1542,7 @@ const SETTINGS_SCHEMA = {
           },
           enableRecursiveFileSearch: {
             type: 'boolean',
-            label: 'Enable Recursive File Search',
+            label: 'Recursive file search',
             category: 'Context',
             requiresRestart: true,
             default: true,
@@ -1553,7 +1553,7 @@ const SETTINGS_SCHEMA = {
           },
           enableFuzzySearch: {
             type: 'boolean',
-            label: 'Enable Fuzzy Search',
+            label: 'Fuzzy file search',
             category: 'Context',
             requiresRestart: true,
             default: true,
@@ -1643,7 +1643,7 @@ const SETTINGS_SCHEMA = {
         properties: {
           enableInteractiveShell: {
             type: 'boolean',
-            label: 'Enable Interactive Shell',
+            label: 'Interactive shell',
             category: 'Tools',
             requiresRestart: true,
             default: true,
@@ -1680,7 +1680,7 @@ const SETTINGS_SCHEMA = {
           },
           showColor: {
             type: 'boolean',
-            label: 'Show Color',
+            label: 'Shell output color',
             category: 'Tools',
             requiresRestart: false,
             default: true,
@@ -1784,7 +1784,7 @@ const SETTINGS_SCHEMA = {
       },
       useRipgrep: {
         type: 'boolean',
-        label: 'Use Ripgrep',
+        label: 'Ripgrep search',
         category: 'Tools',
         requiresRestart: false,
         default: true,
@@ -1907,7 +1907,7 @@ const SETTINGS_SCHEMA = {
       },
       enablePermanentToolApproval: {
         type: 'boolean',
-        label: 'Allow Permanent Tool Approval',
+        label: 'Permanent tool approval',
         category: 'Security',
         requiresRestart: false,
         default: false,
@@ -1929,7 +1929,7 @@ const SETTINGS_SCHEMA = {
       },
       blockGitExtensions: {
         type: 'boolean',
-        label: 'Blocks extensions from Git',
+        label: 'Block Git extensions',
         category: 'Security',
         requiresRestart: true,
         default: false,
@@ -1999,7 +1999,7 @@ const SETTINGS_SCHEMA = {
           },
           enabled: {
             type: 'boolean',
-            label: 'Enable Environment Variable Redaction',
+            label: 'Environment variable redaction',
             category: 'Security',
             requiresRestart: true,
             default: false,
@@ -2050,7 +2050,7 @@ const SETTINGS_SCHEMA = {
       },
       enableConseca: {
         type: 'boolean',
-        label: 'Enable Context-Aware Security',
+        label: 'Context-aware security',
         category: 'Security',
         requiresRestart: true,
         default: false,
@@ -2272,7 +2272,7 @@ const SETTINGS_SCHEMA = {
       },
       worktrees: {
         type: 'boolean',
-        label: 'Enable Git Worktrees',
+        label: 'Git worktrees',
         category: 'Experimental',
         requiresRestart: true,
         default: false,
@@ -2329,7 +2329,7 @@ const SETTINGS_SCHEMA = {
       },
       useOSC52Paste: {
         type: 'boolean',
-        label: 'Use OSC 52 Paste',
+        label: 'OSC 52 paste',
         category: 'Experimental',
         requiresRestart: false,
         default: false,
@@ -2339,7 +2339,7 @@ const SETTINGS_SCHEMA = {
       },
       useOSC52Copy: {
         type: 'boolean',
-        label: 'Use OSC 52 Copy',
+        label: 'OSC 52 copy',
         category: 'Experimental',
         requiresRestart: false,
         default: false,
@@ -2409,7 +2409,7 @@ const SETTINGS_SCHEMA = {
       },
       generalistProfile: {
         type: 'boolean',
-        label: 'Use the generalist profile to manage agent contexts.',
+        label: 'Generalist profile',
         category: 'Experimental',
         requiresRestart: true,
         default: false,
@@ -2428,7 +2428,7 @@ const SETTINGS_SCHEMA = {
       },
       contextManagement: {
         type: 'boolean',
-        label: 'Enable Context Management',
+        label: 'Context management',
         category: 'Experimental',
         requiresRestart: true,
         default: false,
@@ -2492,7 +2492,7 @@ const SETTINGS_SCHEMA = {
     properties: {
       enabled: {
         type: 'boolean',
-        label: 'Enable Agent Skills',
+        label: 'Agent skills',
         category: 'Advanced',
         requiresRestart: true,
         default: true,
@@ -2525,7 +2525,7 @@ const SETTINGS_SCHEMA = {
     properties: {
       enabled: {
         type: 'boolean',
-        label: 'Enable Hooks',
+        label: 'Hooks',
         category: 'Advanced',
         requiresRestart: true,
         default: true,

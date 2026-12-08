@@ -307,6 +307,72 @@ export function validateSettings(data: unknown): {
   return result;
 }
 
+export type SettingValueValidationResult =
+  | { valid: true; value: unknown }
+  | { valid: false; error: string };
+
+/**
+ * Validates a single setting value against its SettingDefinition and Zod schema.
+ */
+export function validateSettingValue(
+  definition: SettingDefinition,
+  value: unknown,
+): SettingValueValidationResult {
+  if (value === undefined) {
+    return { valid: true, value: undefined };
+  }
+
+  if (definition.type === 'number') {
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      return { valid: false, error: 'Enter a valid finite number.' };
+    }
+    if (definition.minimum !== undefined && value < definition.minimum) {
+      return {
+        valid: false,
+        error: `Value must be at least ${definition.minimum}.`,
+      };
+    }
+    if (definition.maximum !== undefined && value > definition.maximum) {
+      return {
+        valid: false,
+        error: `Value must be at most ${definition.maximum}.`,
+      };
+    }
+  }
+
+  if (definition.type === 'enum' && definition.options) {
+    const matchesOption = definition.options.some((opt) => opt.value === value);
+    if (!matchesOption) {
+      return {
+        valid: false,
+        error: 'Select one of the available options.',
+      };
+    }
+  }
+
+  if (
+    definition.type === 'array' &&
+    definition.items?.type === 'string' &&
+    (!Array.isArray(value) || value.some((item) => typeof item !== 'string'))
+  ) {
+    return {
+      valid: false,
+      error: 'Entries must be text strings.',
+    };
+  }
+
+  const schema = buildZodSchemaFromDefinition(definition);
+  const parsed = schema.safeParse(value);
+  if (!parsed.success) {
+    return {
+      valid: false,
+      error: parsed.error.issues[0]?.message ?? 'Invalid value.',
+    };
+  }
+
+  return { valid: true, value: parsed.data };
+}
+
 /**
  * Format a Zod error into a helpful error message
  */

@@ -1,8 +1,13 @@
 import type React from 'react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { Box, Text } from 'ink';
 import { theme } from '../../semantic-colors.js';
 import type { SettingEnumOption } from '../../../config/settingsSchema.js';
+import { RadioButtonSelect } from './RadioButtonSelect.js';
+import { useKeypress, type Key } from '../../hooks/useKeypress.js';
+import { KeypressPriority } from '../../contexts/KeypressContext.js';
+import { useKeyMatchers } from '../../hooks/useKeyMatchers.js';
+import { Command } from '../../key/keyMatchers.js';
 
 interface EnumSelectorProps {
   options: readonly SettingEnumOption[];
@@ -87,3 +92,98 @@ export function EnumSelector({
 
 // Export the interface for external use
 export type { EnumSelectorProps };
+
+export interface EnumOptionPickerProps {
+  label: string;
+  description?: string;
+  options: readonly SettingEnumOption[];
+  currentValue: string | number | undefined;
+  isFocused?: boolean;
+  maxItemsToShow?: number;
+  onSelect: (value: string | number) => void;
+  onCancel: () => void;
+}
+
+/**
+ * Interactive option list for selecting an enum setting value.
+ * Reuses RadioButtonSelect with Escape cancellation.
+ */
+export function EnumOptionPicker({
+  label,
+  description,
+  options,
+  currentValue,
+  isFocused = true,
+  maxItemsToShow = 6,
+  onSelect,
+  onCancel,
+}: EnumOptionPickerProps): React.JSX.Element {
+  const keyMatchers = useKeyMatchers();
+
+  const items = useMemo(
+    () =>
+      options.map((opt) => ({
+        key: String(opt.value),
+        value: opt.value,
+        label:
+          opt.value === currentValue ? `${opt.label} (current)` : opt.label,
+      })),
+    [options, currentValue],
+  );
+
+  const initialIndex = useMemo(() => {
+    const idx = options.findIndex((opt) => opt.value === currentValue);
+    return idx >= 0 ? idx : 0;
+  }, [options, currentValue]);
+
+  const handleEscape = useCallback(
+    (key: Key) => {
+      if (keyMatchers[Command.ESCAPE](key)) {
+        onCancel();
+        return true;
+      }
+      return false;
+    },
+    [keyMatchers, onCancel],
+  );
+
+  useKeypress(handleEscape, {
+    isActive: isFocused,
+    priority: KeypressPriority.Critical,
+  });
+
+  return (
+    <Box
+      flexDirection="column"
+      borderStyle="round"
+      borderColor={theme.ui.focus}
+      paddingX={1}
+    >
+      <Text bold color={theme.ui.focus} wrap="truncate">
+        {label}
+      </Text>
+      {description && (
+        <Text color={theme.text.secondary} wrap="truncate">
+          {description}
+        </Text>
+      )}
+      <Box marginTop={1}>
+        <RadioButtonSelect
+          items={items}
+          initialIndex={initialIndex}
+          onSelect={onSelect}
+          isFocused={isFocused}
+          showNumbers={true}
+          showScrollArrows={items.length > maxItemsToShow}
+          maxItemsToShow={maxItemsToShow}
+          priority={true}
+        />
+      </Box>
+      <Box marginTop={1}>
+        <Text color={theme.text.secondary} wrap="truncate">
+          Up/Down: Choose · Enter: Confirm · Esc: Cancel
+        </Text>
+      </Box>
+    </Box>
+  );
+}
