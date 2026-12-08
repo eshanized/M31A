@@ -81,7 +81,10 @@ describe('ImpactService lifecycle and workspace ownership', () => {
   it('checks static dependencies and reports complete independent closures', async () => {
     const independentPath = path.join(repoDir, 'src/c.ts');
     await fs.writeFile(independentPath, 'export const c = 3;\n');
-    await fs.writeFile(path.join(repoDir, 'README.md'), 'unrelated unsupported documentation');
+    await fs.writeFile(
+      path.join(repoDir, 'README.md'),
+      'unrelated unsupported documentation',
+    );
     const service = createService();
     const dependent = await service.checkDependency({
       source: path.join(repoDir, 'src/b.ts'),
@@ -136,6 +139,10 @@ describe('ImpactService lifecycle and workspace ownership', () => {
   });
 
   it('does not claim independence when the nearest TypeScript config has unresolved package inheritance', async () => {
+    await fs.writeFile(
+      path.join(repoDir, 'src/c.ts'),
+      'export const c = 3;\\n',
+    );
     await fs.writeFile(
       path.join(repoDir, 'tsconfig.json'),
       JSON.stringify({ extends: '@tsconfig/node20/tsconfig.json' }),

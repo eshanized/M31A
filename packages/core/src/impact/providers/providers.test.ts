@@ -371,6 +371,36 @@ function original(): number { return 1; }
     expect(privateImport.imports[0]?.resolutionStatus).toBe('unresolved');
   });
 
+  it('does not fall back to a generic src/index when an explicit export target is missing', () => {
+    const provider = new TypeScriptLanguageProvider();
+    const code = "import { value } from '@acme/shared';";
+    const facts = provider.parseFile({
+      filePath: '/repo/packages/app/src/main.ts',
+      workspaceRoot: '/repo',
+      relativePath: 'packages/app/src/main.ts',
+      content: code,
+      contentHash: makeHash(code),
+      knownFiles: new Set([
+        '/repo/packages/app/src/main.ts',
+        '/repo/packages/shared/src/index.ts',
+      ]),
+      workspacePackages: new Map([
+        [
+          '@acme/shared',
+          {
+            packageName: '@acme/shared',
+            packageDir: '/repo/packages/shared',
+            manifestPath: '/repo/packages/shared/package.json',
+            exportsMap: { '.': './lib/missing.js' },
+          },
+        ],
+      ]),
+      tsconfigMappings: [],
+    });
+    expect(facts.imports[0]?.resolvedFilePath).toBeUndefined();
+    expect(facts.imports[0]?.resolutionStatus).toBe('unresolved');
+  });
+
   it('resolves wildcard workspace package export subpaths', () => {
     const provider = new TypeScriptLanguageProvider();
     const code = "import { render } from '@acme/shared/features/card';";
