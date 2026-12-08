@@ -1208,6 +1208,143 @@ describe('Provider Discovery Adapters', () => {
       expect(requestPriced.pricing?.isFree).toBeUndefined();
     });
 
+    it('classifies a model as free only when token prices and request fee are all zero', async () => {
+      const priceEntry = (id: string, pricing: unknown) => ({
+        id,
+        object: 'model',
+        owned_by: 'vendor',
+        supported_endpoint_types: ['openai'],
+        endpoint_capabilities: ['chat_completions'],
+        pricing,
+      });
+      const fetchMock = vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            data: [
+              priceEntry('vendor/free-no-fee', {
+                prompt_per_million: '0.000000',
+                completion_per_million: '0.000000',
+              }),
+              priceEntry('vendor/free-zero-fee', {
+                prompt_per_million: '0.000000',
+                completion_per_million: '0.000000',
+                request: '0',
+              }),
+              priceEntry('vendor/fee-charged', {
+                prompt_per_million: '0.000000',
+                completion_per_million: '0.000000',
+                request: '0.24',
+              }),
+              priceEntry('vendor/per-token-fee-charged', {
+                prompt: '0.0000000000',
+                completion: '0.0000000000',
+                request: '0.01',
+              }),
+              priceEntry('vendor/paid-input', {
+                prompt_per_million: '0.100000',
+                completion_per_million: '0.000000',
+                request: '0',
+              }),
+              priceEntry('vendor/no-pricing', undefined),
+              priceEntry('vendor/malformed-pricing', 'not-an-object'),
+            ],
+          }),
+          { status: 200 },
+        ),
+      );
+
+      const result = await adapter.discover({
+        providerId: ORCAROUTER_PROVIDER_ID,
+        baseUrl: ORCAROUTER_DEFAULT_BASE_URL,
+        apiKey: 'sk-orca-test-key',
+        fetchImpl: fetchMock as unknown as typeof fetch,
+      });
+
+      const pricing = (id: string) =>
+        result.models.find((model) => model.id === id)?.pricing;
+      expect(pricing('vendor/free-no-fee')?.isFree).toBe(true);
+      expect(pricing('vendor/free-zero-fee')).toEqual({
+        inputPerMillion: 0,
+        outputPerMillion: 0,
+        requestFee: 0,
+        currency: 'USD',
+        isFree: true,
+      });
+      expect(pricing('vendor/fee-charged')).toEqual({
+        inputPerMillion: 0,
+        outputPerMillion: 0,
+        requestFee: 0.24,
+        currency: 'USD',
+      });
+      expect(pricing('vendor/fee-charged')?.isFree).toBeUndefined();
+      expect(pricing('vendor/per-token-fee-charged')).toEqual({
+        inputPerMillion: 0,
+        outputPerMillion: 0,
+        requestFee: 0.01,
+        currency: 'USD',
+      });
+      expect(pricing('vendor/per-token-fee-charged')?.isFree).toBeUndefined();
+      expect(pricing('vendor/paid-input')?.isFree).toBeUndefined();
+      expect(pricing('vendor/no-pricing')).toBeUndefined();
+      expect(pricing('vendor/malformed-pricing')).toBeUndefined();
+    });
+
+    it('preserves documented catalogue entries when optional metadata is absent or malformed', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            object: 'list',
+            data: [
+              {
+                id: 'vendor/documented-only',
+                object: 'model',
+                created: 0,
+                owned_by: 'vendor',
+                supported_endpoint_types: ['openai'],
+                context_length: null,
+                max_completion_tokens: null,
+                architecture: null,
+              },
+              {
+                id: 'vendor/malformed-optional',
+                supported_endpoint_types: ['openai'],
+                endpoint_capabilities: null,
+                architecture: {
+                  input_modalities: 'text',
+                  output_modalities: 'text',
+                },
+                supported_parameters: {},
+                pricing: 42,
+                top_provider: 'unexpected',
+              },
+            ],
+          }),
+          { status: 200 },
+        ),
+      );
+
+      const result = await adapter.discover({
+        providerId: ORCAROUTER_PROVIDER_ID,
+        baseUrl: ORCAROUTER_DEFAULT_BASE_URL,
+        apiKey: 'sk-orca-test-key',
+        fetchImpl: fetchMock as unknown as typeof fetch,
+      });
+
+      expect(result.models.map((model) => model.id)).toEqual([
+        'vendor/documented-only',
+        'vendor/malformed-optional',
+      ]);
+      for (const model of result.models) {
+        expect(model.capabilities).toEqual({});
+        expect(model.pricing).toBeUndefined();
+        expect(model.contextLength).toBeUndefined();
+        expect(model.maxOutputTokens).toBeUndefined();
+        expect(model.inputModalities).toBeUndefined();
+        expect(model.outputModalities).toBeUndefined();
+        expect(model.supportedParameters).toBeUndefined();
+      }
+    });
+
     it('derives modalities from the architecture modality string when arrays are absent', async () => {
       const fetchMock = vi.fn().mockResolvedValue(
         new Response(

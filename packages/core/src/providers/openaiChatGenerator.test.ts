@@ -12,6 +12,7 @@ import {
   OpenAICompatibleChatGenerator,
   resolveBehaviorForProvider,
 } from './openaiChatGenerator.js';
+import { OrcaRouterDiscoveryAdapter } from './catalogue/adapters.js';
 import {
   GROQ_DEFAULT_BASE_URL,
   GROQ_PROVIDER_ID,
@@ -685,6 +686,168 @@ describe('OpenAI-compatible provider separation from NIM', () => {
         candidatesTokenCount: 4,
         totalTokenCount: 14,
       });
+    });
+
+    async function discoveredCapabilities(supportedParameters: string[]) {
+      const discoveryFetch = vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: 'openai/gpt-4o-mini',
+                object: 'model',
+                owned_by: 'OpenAI',
+                supported_endpoint_types: ['openai'],
+                endpoint_capabilities: ['chat_completions'],
+                supported_parameters: supportedParameters,
+              },
+            ],
+          }),
+          { status: 200 },
+        ),
+      );
+      const discovered = await new OrcaRouterDiscoveryAdapter().discover({
+        providerId: ORCAROUTER_PROVIDER_ID,
+        baseUrl: ORCAROUTER_DEFAULT_BASE_URL,
+        apiKey: 'sk-orca-test-key',
+        fetchImpl: discoveryFetch as unknown as typeof fetch,
+      });
+      const model = discovered.models[0];
+      return {
+        reasoning: model.capabilities.reasoning,
+        toolCalling: model.capabilities.toolCalling,
+        supportedParameters: model.supportedParameters,
+      };
+    }
+
+    const reasoningCases = [
+      {
+        name: 'explicit reasoning_effort',
+        params: ['reasoning_effort', 'reasoning', 'tools'],
+        expectsEffort: true,
+        tokenField: 'max_completion_tokens',
+      },
+      {
+        name: 'only thinking',
+        params: ['thinking', 'reasoning', 'tools'],
+        expectsEffort: false,
+        tokenField: 'max_tokens',
+      },
+      {
+        name: 'only include_reasoning',
+        params: ['include_reasoning', 'reasoning', 'tools'],
+        expectsEffort: false,
+        tokenField: 'max_tokens',
+      },
+      {
+        name: 'only generic reasoning',
+        params: ['reasoning', 'tools'],
+        expectsEffort: false,
+        tokenField: 'max_tokens',
+      },
+      {
+        name: 'no reasoning support',
+        params: ['temperature', 'max_tokens'],
+        expectsEffort: false,
+        tokenField: 'max_tokens',
+      },
+      {
+        name: 'max_completion_tokens without effort',
+        params: ['max_completion_tokens', 'tools'],
+        expectsEffort: false,
+        tokenField: 'max_completion_tokens',
+      },
+    ];
+
+    for (const testCase of reasoningCases) {
+      it(`sends reasoning_effort only for ${testCase.name}, with the compatible output-token field`, async () => {
+        const fetchMock = vi.fn().mockResolvedValue(
+          new Response(
+            JSON.stringify({
+              choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }],
+            }),
+            { status: 200 },
+          ),
+        );
+        const generator = createOpenAICompatibleContentGenerator({
+          id: ORCAROUTER_PROVIDER_ID,
+          baseUrl: ORCAROUTER_DEFAULT_BASE_URL,
+          apiKey: 'sk-orca-test-key',
+          model: 'openai/gpt-4o-mini',
+          modelCapabilities: await discoveredCapabilities(testCase.params),
+          fetchImpl: fetchMock as unknown as typeof fetch,
+        });
+
+        await generator.generateContent(
+          {
+            model: 'openai/gpt-4o-mini',
+            contents: [{ role: 'user', parts: [{ text: 'hi' }] }],
+            config: {
+              maxOutputTokens: 128,
+              thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH },
+            },
+          },
+          `p-orca-${testCase.name.replaceAll(' ', '-')}`,
+          LlmRole.MAIN,
+        );
+
+        const body = JSON.parse(
+          String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body),
+        ) as Record<string, unknown>;
+        expect(body[testCase.tokenField]).toBe(128);
+        expect(body).not.toHaveProperty(
+          testCase.tokenField === 'max_tokens'
+            ? 'max_completion_tokens'
+            : 'max_tokens',
+        );
+        if (testCase.expectsEffort) {
+          expect(body['reasoning_effort']).toBe('high');
+        } else {
+          expect(body).not.toHaveProperty('reasoning_effort');
+        }
+        expect(body).not.toHaveProperty('reasoning');
+        expect(body).not.toHaveProperty('chat_template_kwargs');
+        expect(body).not.toHaveProperty('reasoning_budget');
+      });
+    }
+
+    it('preserves generic reasoning behavior for TokenRouter', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }],
+          }),
+          { status: 200 },
+        ),
+      );
+      const generator = createOpenAICompatibleContentGenerator({
+        id: TOKENROUTER_PROVIDER_ID,
+        baseUrl: TOKENROUTER_DEFAULT_BASE_URL,
+        apiKey: 'tr-test-key',
+        model: 'z-ai/glm-5.2',
+        modelCapabilities: {
+          reasoning: true,
+          supportedParameters: ['reasoning', 'tools'],
+        },
+        fetchImpl: fetchMock as unknown as typeof fetch,
+      });
+      await generator.generateContent(
+        {
+          model: 'z-ai/glm-5.2',
+          contents: [{ role: 'user', parts: [{ text: 'hi' }] }],
+          config: {
+            maxOutputTokens: 64,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH },
+          },
+        },
+        'p-tokenrouter-reasoning',
+        LlmRole.MAIN,
+      );
+      const body = JSON.parse(
+        String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body),
+      ) as Record<string, unknown>;
+      expect(body['reasoning_effort']).toBe('high');
+      expect(body['max_tokens']).toBe(64);
     });
   });
 });

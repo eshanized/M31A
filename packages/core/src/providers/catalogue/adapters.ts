@@ -801,11 +801,14 @@ export class OpenRouterDiscoveryAdapter implements ProviderDiscoveryAdapter {
 /**
  * OrcaRouter discovery.
  *
- * The live `/v1/models` response is OpenAI-shaped (`{ object: 'list', data: [...] }`)
- * and carries OrcaRouter-specific `supported_endpoint_types`,
- * `endpoint_capabilities`, `architecture`, `top_provider`, `pricing`, and
- * `supported_parameters` metadata. Only fields actually present are mapped;
- * unknown capabilities stay `undefined` and prices are never inferred.
+ * The documented `/v1/models` schema is OpenAI-shaped
+ * (`{ object: 'list', data: [...] }`) with `id`, `owned_by`,
+ * `supported_endpoint_types`, `context_length`, `max_completion_tokens`, and
+ * `architecture` input/output modalities. The live response additionally
+ * carries optional, undocumented metadata (`endpoint_capabilities`,
+ * `supported_parameters`, `top_provider`, `pricing`, `architecture.modality`).
+ * Every optional field is read defensively: absent/null metadata never becomes
+ * an asserted capability or an invented price.
  */
 const ORCAROUTER_CHAT_CAPABILITIES = new Set([
   'chat_completions',
@@ -949,8 +952,14 @@ function parseOrcaRouterPricing(
     return undefined;
   }
 
+  // A nonzero per-request fee makes the model non-free even when both token
+  // prices are zero. Absent token prices are never treated as free.
   const isFree =
-    inputPerMillion === 0 && outputPerMillion === 0 ? true : undefined;
+    inputPerMillion === 0 &&
+    outputPerMillion === 0 &&
+    (requestFee === undefined || requestFee === 0)
+      ? true
+      : undefined;
   return {
     ...(inputPerMillion !== undefined ? { inputPerMillion } : {}),
     ...(outputPerMillion !== undefined ? { outputPerMillion } : {}),

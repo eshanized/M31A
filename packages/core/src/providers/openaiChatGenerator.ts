@@ -92,6 +92,8 @@ export interface OpenAIChatProviderBehavior {
   supportsTopK: boolean;
   thinkingStyle: 'nim' | 'openai-effort' | 'openrouter-reasoning' | 'none';
   maxTokensField: 'max_tokens' | 'max_completion_tokens';
+  /** Send `reasoning_effort` only when the model explicitly advertises that parameter. */
+  requireExplicitReasoningEffortSupport?: boolean;
   wrapInlineSystemAsUserReminder: boolean;
   enableNimModelQuirks: boolean;
   includeEmptyToolsOnHistory: boolean;
@@ -189,16 +191,26 @@ export function resolveBehaviorForProvider(
     };
   }
   if (normalized === ORCAROUTER_PROVIDER_ID) {
-    // OrcaRouter exposes OpenAI Chat Completions natively. Its unified
-    // reasoning control is `reasoning_effort` (gated on discovered model
-    // support); NIM thinking extensions are never sent.
+    // OrcaRouter speaks OpenAI Chat Completions natively. `reasoning_effort`
+    // is only sent to models that explicitly advertise that parameter;
+    // generic `reasoning`, `thinking`, or `include_reasoning` metadata is not
+    // equivalent. Its docs prefer `max_completion_tokens` for reasoning
+    // models; otherwise `max_tokens` remains the documented default.
     const supportedParams = modelCapabilities?.supportedParameters;
+    const supportsReasoningEffort = Boolean(
+      supportedParams?.includes('reasoning_effort'),
+    );
     return {
       providerId: ORCAROUTER_PROVIDER_ID,
       providerLabel: 'OrcaRouter',
       supportsTopK: Boolean(supportedParams?.includes('top_k')),
       thinkingStyle: 'openai-effort',
-      maxTokensField: 'max_tokens',
+      maxTokensField:
+        supportsReasoningEffort ||
+        Boolean(supportedParams?.includes('max_completion_tokens'))
+          ? 'max_completion_tokens'
+          : 'max_tokens',
+      requireExplicitReasoningEffortSupport: true,
       wrapInlineSystemAsUserReminder: false,
       enableNimModelQuirks: false,
       includeEmptyToolsOnHistory: false,
@@ -826,9 +838,15 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
       }
     } else if (
       this.behavior.thinkingStyle === 'openai-effort' &&
-      this.behavior.modelCapabilities?.reasoning === true
+      this.behavior.modelCapabilities?.reasoning === true &&
+      (!this.behavior.requireExplicitReasoningEffortSupport ||
+        this.behavior.modelCapabilities?.supportedParameters?.includes(
+          'reasoning_effort',
+        ))
     ) {
-      // Only send reasoning_effort when reasoning is explicitly confirmed supported
+      // Only send reasoning_effort when the model advertises that exact
+      // parameter. Generic reasoning metadata does not imply OpenAI-style
+      // effort support for providers that require the explicit declaration.
       const effort = mapThinkingLevelToStandardEffort(
         cfg.thinkingConfig?.thinkingLevel,
       );
