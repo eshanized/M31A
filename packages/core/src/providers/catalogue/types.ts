@@ -90,6 +90,8 @@ export interface DiscoveryAdapterContext {
   timeoutMs?: number;
   signal?: AbortSignal;
   fetchImpl?: typeof fetch;
+  /** Optional override for external metadata catalog fetches (e.g. models.dev) in tests. */
+  enrichmentFetchImpl?: typeof fetch;
   now?: number;
 }
 

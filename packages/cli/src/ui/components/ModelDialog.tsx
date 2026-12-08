@@ -42,6 +42,7 @@ import { DescriptiveRadioButtonSelect } from './shared/DescriptiveRadioButtonSel
 import { TextInput } from './shared/TextInput.js';
 import { useTextBuffer } from './shared/text-buffer.js';
 import {
+  MODEL_BROWSER_FREE_TAB,
   buildBrowserModelIndex,
   filterBrowserRows,
   formatCapabilityValue,
@@ -287,7 +288,11 @@ export function ModelDialog({ onClose }: ModelDialogProps): React.JSX.Element {
   );
 
   const providerTabs = useMemo(() => {
-    const ids: string[] = ['all', ...BUILT_IN_PROVIDER_IDS];
+    const ids: string[] = [
+      'all',
+      MODEL_BROWSER_FREE_TAB,
+      ...BUILT_IN_PROVIDER_IDS,
+    ];
     for (const snap of snapshots) {
       const normalized = normalizeProviderId(snap.providerId);
       if (!ids.includes(normalized)) {
@@ -802,7 +807,14 @@ export function ModelDialog({ onClose }: ModelDialogProps): React.JSX.Element {
           </Text>
         </Box>
         <Box marginLeft={1} flexShrink={0}>
-          <Text color={theme.text.secondary} wrap="truncate-end">
+          <Text
+            color={
+              row.model.pricing?.isFree
+                ? theme.status.success
+                : theme.text.secondary
+            }
+            wrap="truncate-end"
+          >
             {badgeSuffix}
             {providerTag}
             {staleTag}
@@ -867,13 +879,15 @@ export function ModelDialog({ onClose }: ModelDialogProps): React.JSX.Element {
             </Box>
           </Box>
 
-          <Box marginTop={1} flexDirection="row" gap={1}>
+          <Box marginTop={1} flexDirection="row" gap={1} flexWrap="wrap">
             {providerTabs.map((tabId) => {
               const isTabActive = providerFilter === tabId;
               const label =
                 tabId === 'all'
                   ? 'All'
-                  : (getProviderMetadata(tabId)?.displayName ?? tabId);
+                  : tabId === MODEL_BROWSER_FREE_TAB
+                    ? 'Free'
+                    : (getProviderMetadata(tabId)?.displayName ?? tabId);
               return (
                 <Text
                   key={tabId}
@@ -895,8 +909,11 @@ export function ModelDialog({ onClose }: ModelDialogProps): React.JSX.Element {
             )}
             {visibleRows.length === 0 ? (
               <Text color={theme.text.secondary}>
-                No models matching &quot;{searchQuery}&quot;. Press Esc to clear
-                search.
+                {searchQuery.trim()
+                  ? `No models matching "${searchQuery}". Press Esc to clear search.`
+                  : providerFilter === MODEL_BROWSER_FREE_TAB
+                    ? 'No free models found in loaded catalogues. Press Ctrl+R to refresh.'
+                    : 'No models available.'}
               </Text>
             ) : (
               slicedRows.map((row, offset) => (

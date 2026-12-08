@@ -11,6 +11,7 @@ import {
 } from '@m31a/core';
 import { createMockSettings } from '../../test-utils/settings.js';
 import {
+  MODEL_BROWSER_FREE_TAB,
   buildBrowserModelIndex,
   filterBrowserRows,
   formatCapabilityValue,
@@ -420,6 +421,115 @@ describe('modelBrowserState', () => {
       expect(
         filtered.some(
           (r) => r.kind === 'model' && r.model.id === 'vendor/model-299',
+        ),
+      ).toBe(true);
+    });
+
+    it('sorts TokenRouter free models first, shows free count, and filters the Free category tab', () => {
+      const trFree = makeModel(
+        TOKENROUTER_PROVIDER_ID,
+        'deepseek/deepseek-v4.1-flash-1017',
+        {
+          name: 'DeepSeek V4.1 Flash',
+          contextLength: 1048576,
+          capabilities: { toolCalling: true, reasoning: true, vision: false },
+          pricing: {
+            inputPerMillion: 0,
+            outputPerMillion: 0,
+            currency: 'USD',
+            isFree: true,
+          },
+        },
+      );
+      const trPaid = makeModel(TOKENROUTER_PROVIDER_ID, 'z-ai/glm-5.3', {
+        name: 'GLM 5.3',
+        contextLength: 1000000,
+        capabilities: { toolCalling: true, reasoning: true },
+        pricing: {
+          inputPerMillion: 0.77,
+          outputPerMillion: 2.42,
+          currency: 'USD',
+          isFree: false,
+        },
+      });
+      const orFree = makeModel(OPENROUTER_PROVIDER_ID, 'qwen/qwen-free:free', {
+        name: 'Qwen Free',
+        pricing: {
+          inputPerMillion: 0,
+          outputPerMillion: 0,
+          currency: 'USD',
+          isFree: true,
+        },
+      });
+
+      const index = buildBrowserModelIndex({
+        snapshots: [
+          makeSnapshot(OPENROUTER_PROVIDER_ID, 'OpenRouter', [orFree]),
+          makeSnapshot(TOKENROUTER_PROVIDER_ID, 'TokenRouter', [
+            trPaid,
+            trFree,
+          ]),
+        ],
+        favorites: [
+          {
+            providerId: TOKENROUTER_PROVIDER_ID,
+            modelId: trFree.id,
+          },
+        ],
+        recent: [],
+        activeSelection: {
+          providerId: TOKENROUTER_PROVIDER_ID,
+          modelId: trPaid.id,
+        },
+      });
+
+      const trHeader = index.rows.find(
+        (r) => r.kind === 'header' && r.key === 'header:provider:tokenrouter',
+      );
+      expect(trHeader?.kind).toBe('header');
+      if (trHeader?.kind === 'header') {
+        expect(trHeader.statusBadge).toContain('2 models · 1 free');
+      }
+
+      const trRows = index.rows.filter(
+        (r) =>
+          r.kind === 'model' &&
+          r.section === 'provider' &&
+          r.selection.providerId === TOKENROUTER_PROVIDER_ID,
+      );
+      expect(trRows.map((r) => (r.kind === 'model' ? r.model.id : ''))).toEqual(
+        ['deepseek/deepseek-v4.1-flash-1017', 'z-ai/glm-5.3'],
+      );
+
+      // Free tab shows only free models from provider sections (no paid models or duplicates)
+      const freeTabRows = filterBrowserRows(index, '', MODEL_BROWSER_FREE_TAB);
+      const freeTabModels = freeTabRows.filter((r) => r.kind === 'model');
+      const freeTabKeys = freeTabModels.map((r) =>
+        r.kind === 'model' ? `${r.selection.providerId}:${r.model.id}` : '',
+      );
+      expect(freeTabKeys).toContain(
+        `${NVIDIA_NIM_PROVIDER_ID}:nvidia/nemotron-3-ultra-550b-a55b`,
+      );
+      expect(freeTabKeys).toContain(
+        `${OPENROUTER_PROVIDER_ID}:qwen/qwen-free:free`,
+      );
+      expect(freeTabKeys).toContain(
+        `${TOKENROUTER_PROVIDER_ID}:deepseek/deepseek-v4.1-flash-1017`,
+      );
+      expect(freeTabKeys).toHaveLength(12);
+      expect(
+        freeTabRows.some(
+          (r) => r.kind === 'model' && r.model.id === 'z-ai/glm-5.3',
+        ),
+      ).toBe(false);
+
+      // Searching "free" matches free models even when "free" is not in the model ID or name
+      const searchFree = filterBrowserRows(index, 'free');
+      expect(
+        searchFree.some(
+          (r) =>
+            r.kind === 'model' &&
+            r.model.id === 'deepseek/deepseek-v4.1-flash-1017',
         ),
       ).toBe(true);
     });

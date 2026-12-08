@@ -289,5 +289,15 @@ describe('models providers / refresh / provider-filtered list commands', () => {
     expect(multiText).toContain('OpenRouter (openrouter)');
     expect(multiText).toContain('TokenRouter (tokenrouter)');
     expect(multiText).toContain('meta-llama/llama-3.3-70b-instruct:free');
+
+    capturedStdout = '';
+    await handleList({
+      all: true,
+      free: true,
+      outputFormat: 'text',
+    });
+    const freeOnlyText = stripAnsi(capturedStdout);
+    expect(freeOnlyText).toContain('meta-llama/llama-3.3-70b-instruct:free');
+    expect(freeOnlyText).not.toContain('z-ai/glm-5.2');
   });
 });

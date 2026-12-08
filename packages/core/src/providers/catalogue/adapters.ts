@@ -18,7 +18,7 @@ import {
   TOKENROUTER_PROVIDER_ID,
 } from '../types.js';
 import { ProviderDiscoveryError } from '../errors.js';
-import { fetchDiscoveryJson } from './http.js';
+import { MAX_DISCOVERY_RESPONSE_BYTES, fetchDiscoveryJson } from './http.js';
 import type {
   DiscoveredModel,
   DiscoveredModelCapabilities,
@@ -155,6 +155,12 @@ export function getCuratedNimCatalogModels(
       reasoning: entry.thinkingMode !== 'none',
       vision: entry.modalities.includes('image'),
     },
+    pricing: {
+      inputPerMillion: 0,
+      outputPerMillion: 0,
+      currency: 'USD',
+      isFree: true,
+    },
     status: entry.id.includes('-preview') ? 'preview' : 'active',
     availability: 'catalog_only',
     discoveredAt: now,
@@ -184,9 +190,40 @@ const NIM_NON_CHAT_MODEL_PATTERNS: readonly RegExp[] = [
   /esmfold/i,
   /diffdock/i,
   /\bvista\b/i,
+  /synthetic-video-detector/i,
+  /gliner/i,
+  /nvclip/i,
+  /studiovoice/i,
+  /active-speaker-detection/i,
+  /qwen-image/i,
+  /magpie-tts/i,
+  /sparsedrive/i,
+  /bevformer/i,
+  /streampetr/i,
 ];
 
-function isNimChatCompatibleModel(id: string): boolean {
+function isHostedNvidiaNimBaseUrl(baseUrl: string): boolean {
+  try {
+    const parsed = new URL(baseUrl);
+    return parsed.hostname.toLowerCase() === 'integrate.api.nvidia.com';
+  } catch {
+    return false;
+  }
+}
+
+function isNimChatCompatibleModel(
+  id: string,
+  raw?: Record<string, unknown>,
+): boolean {
+  if (raw) {
+    const endpoints = normalizeTokenRouterList(raw['supported_endpoints']);
+    if (
+      endpoints.length > 0 &&
+      !endpoints.some((ep) => ep.includes('/chat/completions') || ep === 'chat')
+    ) {
+      return false;
+    }
+  }
   if (getNimCatalogEntry(id)) {
     return true;
   }
@@ -229,6 +266,7 @@ export class NvidiaNimDiscoveryAdapter implements ProviderDiscoveryAdapter {
     const seenIds = new Set<string>();
     const models: DiscoveredModel[] = [];
     let malformedCount = 0;
+    const hostedNim = isHostedNvidiaNimBaseUrl(context.baseUrl);
 
     for (const item of rawData) {
       if (!isPlainRecord(item)) {
@@ -246,7 +284,7 @@ export class NvidiaNimDiscoveryAdapter implements ProviderDiscoveryAdapter {
       seenIds.add(id);
 
       const curated = getNimCatalogEntry(id);
-      if (!isNimChatCompatibleModel(id)) {
+      if (!isNimChatCompatibleModel(id, item)) {
         continue;
       }
       const tokenLimits = getNimModelTokenLimits(id);
@@ -262,14 +300,58 @@ export class NvidiaNimDiscoveryAdapter implements ProviderDiscoveryAdapter {
         curated?.maxOutputTokens ??
         tokenLimits?.output;
 
+      const inlineTools =
+        getBooleanProp(item, 'supports_tools') ??
+        getBooleanProp(item, 'tool_calling');
+      const inlineReasoning =
+        getBooleanProp(item, 'supports_thinking') ??
+        getBooleanProp(item, 'reasoning');
+      const modelType = asNonEmptyString(item['model_type'])?.toLowerCase();
+      const inlineVision =
+        getBooleanProp(item, 'vision') ??
+        (modelType === 'vlm' ? true : undefined);
+      const inlineStreaming = getBooleanProp(item, 'streaming');
+
       const capabilities: DiscoveredModelCapabilities = curated
         ? {
-            toolCalling: curated.supportsTools,
-            streaming: true,
-            reasoning: curated.thinkingMode !== 'none',
-            vision: curated.modalities.includes('image'),
+            toolCalling: inlineTools ?? curated.supportsTools,
+            streaming: inlineStreaming ?? true,
+            reasoning: inlineReasoning ?? curated.thinkingMode !== 'none',
+            vision: inlineVision ?? curated.modalities.includes('image'),
           }
-        : {};
+        : {
+            ...(inlineTools !== undefined ? { toolCalling: inlineTools } : {}),
+            ...(inlineStreaming !== undefined
+              ? { streaming: inlineStreaming }
+              : {}),
+            ...(inlineReasoning !== undefined
+              ? { reasoning: inlineReasoning }
+              : {}),
+            ...(inlineVision !== undefined ? { vision: inlineVision } : {}),
+          };
+
+      const inputModalities = curated
+        ? [...curated.modalities]
+        : modelType === 'vlm'
+          ? ['text', 'image']
+          : undefined;
+      const outputModalities = curated
+        ? ['text']
+        : modelType === 'vlm'
+          ? ['text']
+          : undefined;
+
+      const inlinePricing = parseGenericModelPricing(item);
+      const pricing =
+        inlinePricing ??
+        (curated && hostedNim
+          ? {
+              inputPerMillion: 0,
+              outputPerMillion: 0,
+              currency: 'USD',
+              isFree: true,
+            }
+          : undefined);
 
       const status: ModelLifecycleStatus = id.toLowerCase().includes('-preview')
         ? 'preview'
@@ -282,9 +364,10 @@ export class NvidiaNimDiscoveryAdapter implements ProviderDiscoveryAdapter {
         ...(curated?.family ? { family: curated.family } : {}),
         ...(contextLength !== undefined ? { contextLength } : {}),
         ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
-        ...(curated ? { inputModalities: [...curated.modalities] } : {}),
-        ...(curated ? { outputModalities: ['text'] } : {}),
+        ...(inputModalities ? { inputModalities } : {}),
+        ...(outputModalities ? { outputModalities } : {}),
         capabilities,
+        ...(pricing ? { pricing } : {}),
         status,
         availability: 'live',
         ...(ownedBy ? { ownedBy } : {}),
@@ -292,10 +375,34 @@ export class NvidiaNimDiscoveryAdapter implements ProviderDiscoveryAdapter {
       });
     }
 
-    models.sort((a, b) => a.id.localeCompare(b.id));
+    let finalModels = models;
+    const needsEnrichment =
+      finalModels.length > 0 &&
+      finalModels.some(
+        (model) =>
+          model.contextLength === undefined ||
+          model.maxOutputTokens === undefined ||
+          model.capabilities.toolCalling === undefined ||
+          model.capabilities.reasoning === undefined ||
+          model.capabilities.vision === undefined ||
+          (hostedNim && model.pricing === undefined),
+      );
+
+    if (needsEnrichment) {
+      const modelsDevIndex = await fetchModelsDevIndex(context, false);
+      if (modelsDevIndex) {
+        finalModels = applyModelsDevEnrichment(finalModels, modelsDevIndex, {
+          providerId: NVIDIA_NIM_PROVIDER_ID,
+          applyZeroCostFree: hostedNim,
+          filterNonTextFromProvider: true,
+        });
+      }
+    }
+
+    finalModels.sort((a, b) => a.id.localeCompare(b.id));
     const validated = validateNonEmptyArrayOrEmpty(
       rawData,
-      models,
+      finalModels,
       malformedCount,
       this.providerId,
     );
@@ -690,6 +797,642 @@ export class OpenRouterDiscoveryAdapter implements ProviderDiscoveryAdapter {
   }
 }
 
+const TOKENROUTER_NON_CHAT_ENDPOINT_TYPES = new Set([
+  'video-generation',
+  'video-fetch',
+  'image-generation',
+  'image-edit',
+  'embeddings',
+]);
+
+const MODELS_DEV_API_URL = 'https://models.dev/api.json';
+const MODELS_DEV_CACHE_TTL_MS = 60 * 60 * 1000; // 1 hour
+const TOKENROUTER_AUX_TIMEOUT_MS = 5_000;
+
+interface TokenRouterPricingEntry {
+  pricing?: DiscoveredModelPricing;
+  tags: string[];
+  supportedEndpointTypes: string[];
+  ownedBy?: string;
+}
+
+interface TokenRouterPricingCatalog {
+  byModelId: Map<string, TokenRouterPricingEntry>;
+}
+
+interface ModelsDevModelMeta {
+  name?: string;
+  description?: string;
+  family?: string;
+  contextLength?: number;
+  maxInputTokens?: number;
+  maxOutputTokens?: number;
+  inputModalities?: string[];
+  outputModalities?: string[];
+  toolCalling?: boolean;
+  reasoning?: boolean;
+  vision?: boolean;
+  isFree?: boolean;
+}
+
+interface ModelsDevIndex {
+  byNvidiaId: Map<string, ModelsDevModelMeta>;
+  byTokenRouterId: Map<string, ModelsDevModelMeta>;
+  byExactId: Map<string, ModelsDevModelMeta>;
+  byVendorAndName: Map<string, ModelsDevModelMeta>;
+}
+
+let cachedModelsDev: { index: ModelsDevIndex; fetchedAt: number } | undefined;
+let inFlightModelsDev: Promise<ModelsDevIndex | undefined> | undefined;
+
+function roundPerMillionUsd(value: number): number {
+  return Math.round(value * 1_000_000) / 1_000_000;
+}
+
+function normalizeVendorAlias(vendor: string): string {
+  switch (vendor.trim().toLowerCase()) {
+    case 'zhipuai':
+    case 'zai':
+    case 'z-ai':
+      return 'z-ai';
+    case 'mistral':
+    case 'mistralai':
+      return 'mistralai';
+    case 'alibaba':
+    case 'qwen':
+      return 'qwen';
+    case 'moonshot':
+    case 'moonshotai':
+      return 'moonshotai';
+    case 'xai':
+    case 'x-ai':
+      return 'x-ai';
+    case 'meta-llama':
+    case 'meta':
+      return 'meta';
+    default:
+      return vendor.trim().toLowerCase();
+  }
+}
+
+function parseTokenRouterRatioPricing(
+  raw: Record<string, unknown>,
+): DiscoveredModelPricing | undefined {
+  const quotaType = parseNonNegativeNumber(raw['quota_type']) ?? 0;
+  const modelRatio = parseNonNegativeNumber(raw['model_ratio']);
+  const completionRatio = parseNonNegativeNumber(raw['completion_ratio']) ?? 1;
+  const modelPrice = parseNonNegativeNumber(raw['model_price']);
+
+  if (quotaType === 1) {
+    if (modelPrice === undefined) {
+      return undefined;
+    }
+    const isFree =
+      modelPrice === 0 && (modelRatio === undefined || modelRatio === 0);
+    return {
+      ...(modelPrice > 0 ? { requestFee: modelPrice } : {}),
+      currency: 'USD',
+      isFree,
+    };
+  }
+
+  if (modelRatio === undefined) {
+    return undefined;
+  }
+
+  // New-API / TokenRouter base rate: model_ratio = 1 => $0.002 / 1K => $2 / 1M input tokens.
+  const inputPerMillion = roundPerMillionUsd(modelRatio * 2);
+  const outputPerMillion = roundPerMillionUsd(modelRatio * 2 * completionRatio);
+  const isFree =
+    inputPerMillion === 0 &&
+    outputPerMillion === 0 &&
+    (modelPrice === undefined || modelPrice === 0);
+
+  return {
+    inputPerMillion,
+    outputPerMillion,
+    ...(modelPrice !== undefined && modelPrice > 0
+      ? { requestFee: modelPrice }
+      : {}),
+    currency: 'USD',
+    isFree,
+  };
+}
+
+function parseGenericModelPricing(
+  raw: Record<string, unknown>,
+): DiscoveredModelPricing | undefined {
+  const rawPricing = isPlainRecord(raw['pricing']) ? raw['pricing'] : undefined;
+  if (rawPricing) {
+    const openRouterStyle = parseOpenRouterPricing(rawPricing);
+    if (openRouterStyle) {
+      return openRouterStyle;
+    }
+    const inputZero = parseNonNegativeNumber(rawPricing['input']);
+    const outputZero = parseNonNegativeNumber(rawPricing['output']);
+    const requestZero = parseNonNegativeNumber(rawPricing['request']);
+    if (
+      inputZero === 0 &&
+      outputZero === 0 &&
+      (requestZero === undefined || requestZero === 0)
+    ) {
+      return {
+        inputPerMillion: 0,
+        outputPerMillion: 0,
+        currency: 'USD',
+        isFree: true,
+      };
+    }
+  }
+  return parseTokenRouterRatioPricing(raw);
+}
+
+function isTokenRouterNonChatByPricingMeta(
+  tags: string[],
+  endpointTypes: string[],
+): boolean {
+  if (tags.length > 0 && !tags.includes('text')) {
+    return true;
+  }
+  if (
+    endpointTypes.length > 0 &&
+    endpointTypes.every((ep) => TOKENROUTER_NON_CHAT_ENDPOINT_TYPES.has(ep))
+  ) {
+    return true;
+  }
+  return false;
+}
+
+async function fetchAuxiliaryJson(
+  url: string,
+  context: DiscoveryAdapterContext,
+  headers: Record<string, string> = { Accept: 'application/json' },
+): Promise<unknown> {
+  const fetchFn = context.fetchImpl ?? fetch;
+  const timeoutMs = Math.min(
+    context.timeoutMs ?? TOKENROUTER_AUX_TIMEOUT_MS,
+    TOKENROUTER_AUX_TIMEOUT_MS,
+  );
+  const controller = new AbortController();
+  const timeoutHandle =
+    timeoutMs > 0 ? setTimeout(() => controller.abort(), timeoutMs) : undefined;
+  const onCallerAbort = () => controller.abort();
+  if (context.signal) {
+    if (context.signal.aborted) {
+      if (timeoutHandle) clearTimeout(timeoutHandle);
+      return undefined;
+    }
+    context.signal.addEventListener('abort', onCallerAbort, { once: true });
+  }
+
+  try {
+    const res = await fetchFn(url, {
+      method: 'GET',
+      headers,
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      return undefined;
+    }
+    const contentLengthHeader = res.headers.get('content-length');
+    if (contentLengthHeader) {
+      const declaredBytes = Number(contentLengthHeader);
+      if (
+        Number.isFinite(declaredBytes) &&
+        declaredBytes > MAX_DISCOVERY_RESPONSE_BYTES
+      ) {
+        return undefined;
+      }
+    }
+    const text = await res.text();
+    if (Buffer.byteLength(text, 'utf8') > MAX_DISCOVERY_RESPONSE_BYTES) {
+      return undefined;
+    }
+    return JSON.parse(text) as unknown;
+  } catch {
+    return undefined;
+  } finally {
+    if (timeoutHandle) clearTimeout(timeoutHandle);
+    context.signal?.removeEventListener('abort', onCallerAbort);
+  }
+}
+
+async function fetchTokenRouterPricing(
+  context: DiscoveryAdapterContext,
+): Promise<TokenRouterPricingCatalog | undefined> {
+  let pricingUrl: string;
+  try {
+    const parsed = new URL(context.baseUrl);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return undefined;
+    }
+    pricingUrl = `${parsed.origin}/api/pricing`;
+  } catch {
+    return undefined;
+  }
+
+  const payload = await fetchAuxiliaryJson(pricingUrl, context);
+  if (!isPlainRecord(payload) || !Array.isArray(payload['data'])) {
+    return undefined;
+  }
+
+  const vendorById = new Map<number, string>();
+  if (Array.isArray(payload['vendors'])) {
+    for (const vendor of payload['vendors']) {
+      if (!isPlainRecord(vendor)) continue;
+      const id = vendor['id'];
+      const name = asNonEmptyString(vendor['name']);
+      if (typeof id === 'number' && Number.isFinite(id) && name) {
+        vendorById.set(id, name);
+      }
+    }
+  }
+
+  const byModelId = new Map<string, TokenRouterPricingEntry>();
+  for (const item of payload['data']) {
+    if (!isPlainRecord(item)) continue;
+    const modelName = asNonEmptyString(item['model_name']);
+    if (!modelName) continue;
+    const tags = normalizeTokenRouterList(item['tags']);
+    const supportedEndpointTypes = normalizeTokenRouterList(
+      item['supported_endpoint_types'],
+    );
+    const pricing = parseTokenRouterRatioPricing(item);
+    const vendorId = item['vendor_id'];
+    const vendorName =
+      typeof vendorId === 'number' ? vendorById.get(vendorId) : undefined;
+    const ownedBy = asNonEmptyString(item['owner_by']) ?? vendorName;
+    byModelId.set(modelName, {
+      ...(pricing ? { pricing } : {}),
+      tags,
+      supportedEndpointTypes,
+      ...(ownedBy ? { ownedBy } : {}),
+    });
+  }
+
+  return byModelId.size > 0 ? { byModelId } : undefined;
+}
+
+function scoreModelsDevMeta(meta: ModelsDevModelMeta): number {
+  let score = 0;
+  if (meta.contextLength !== undefined) score += 2;
+  if (meta.maxOutputTokens !== undefined) score += 1;
+  if (meta.toolCalling !== undefined) score += 2;
+  if (meta.reasoning !== undefined) score += 1;
+  if (meta.vision !== undefined) score += 1;
+  return score;
+}
+
+function extractModelsDevMeta(
+  raw: Record<string, unknown>,
+): ModelsDevModelMeta | undefined {
+  const limit = isPlainRecord(raw['limit']) ? raw['limit'] : undefined;
+  const modalities = isPlainRecord(raw['modalities'])
+    ? raw['modalities']
+    : undefined;
+  const inputModalities = modalities
+    ? asStringArray(modalities['input'])
+    : undefined;
+  const outputModalities = modalities
+    ? asStringArray(modalities['output'])
+    : undefined;
+  const toolCalling = getBooleanProp(raw, 'tool_call');
+  const reasoning = getBooleanProp(raw, 'reasoning');
+  const vision = inputModalities
+    ? inputModalities.includes('image')
+    : undefined;
+  const contextLength = limit ? asPositiveInt(limit['context']) : undefined;
+  const maxInputTokens = limit ? asPositiveInt(limit['input']) : undefined;
+  const maxOutputTokens = limit ? asPositiveInt(limit['output']) : undefined;
+  const name = asNonEmptyString(raw['name']);
+  const description = asNonEmptyString(raw['description']);
+  const family = asNonEmptyString(raw['family']);
+  const cost = isPlainRecord(raw['cost']) ? raw['cost'] : undefined;
+  const costInput = cost ? parseNonNegativeNumber(cost['input']) : undefined;
+  const costOutput = cost ? parseNonNegativeNumber(cost['output']) : undefined;
+  const isFree = costInput === 0 && costOutput === 0 ? true : undefined;
+
+  if (
+    contextLength === undefined &&
+    maxOutputTokens === undefined &&
+    toolCalling === undefined &&
+    reasoning === undefined &&
+    vision === undefined &&
+    !inputModalities?.length &&
+    !outputModalities?.length
+  ) {
+    return undefined;
+  }
+
+  return {
+    ...(name ? { name } : {}),
+    ...(description ? { description } : {}),
+    ...(family ? { family } : {}),
+    ...(contextLength !== undefined ? { contextLength } : {}),
+    ...(maxInputTokens !== undefined ? { maxInputTokens } : {}),
+    ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
+    ...(inputModalities?.length ? { inputModalities } : {}),
+    ...(outputModalities?.length ? { outputModalities } : {}),
+    ...(toolCalling !== undefined ? { toolCalling } : {}),
+    ...(reasoning !== undefined ? { reasoning } : {}),
+    ...(vision !== undefined ? { vision } : {}),
+    ...(isFree !== undefined ? { isFree } : {}),
+  };
+}
+
+function parseModelsDevIndex(payload: unknown): ModelsDevIndex | undefined {
+  if (!isPlainRecord(payload)) {
+    return undefined;
+  }
+
+  const byNvidiaId = new Map<string, ModelsDevModelMeta>();
+  const byTokenRouterId = new Map<string, ModelsDevModelMeta>();
+  const byExactId = new Map<string, ModelsDevModelMeta>();
+  const byVendorAndName = new Map<string, ModelsDevModelMeta>();
+
+  const setIfBetter = (
+    target: Map<string, ModelsDevModelMeta>,
+    key: string,
+    meta: ModelsDevModelMeta,
+  ) => {
+    const existing = target.get(key);
+    if (!existing || scoreModelsDevMeta(meta) > scoreModelsDevMeta(existing)) {
+      target.set(key, meta);
+    }
+  };
+
+  for (const [providerKey, providerRaw] of Object.entries(payload)) {
+    if (!isPlainRecord(providerRaw) || !isPlainRecord(providerRaw['models'])) {
+      continue;
+    }
+    const normProvider = normalizeVendorAlias(providerKey);
+    for (const [modelKey, modelRaw] of Object.entries(providerRaw['models'])) {
+      if (!isPlainRecord(modelRaw)) continue;
+      const meta = extractModelsDevMeta(modelRaw);
+      if (!meta) continue;
+
+      if (providerKey === 'nvidia') {
+        setIfBetter(byNvidiaId, modelKey, meta);
+      } else if (providerKey === TOKENROUTER_PROVIDER_ID) {
+        setIfBetter(byTokenRouterId, modelKey, meta);
+      } else {
+        setIfBetter(byExactId, modelKey, meta);
+      }
+
+      const canonicalId = asNonEmptyString(modelRaw['canonical_model_id']);
+      if (canonicalId) {
+        setIfBetter(byExactId, canonicalId, meta);
+      }
+
+      if (!modelKey.includes('/')) {
+        setIfBetter(
+          byVendorAndName,
+          `${normProvider}/${modelKey.toLowerCase()}`,
+          meta,
+        );
+      }
+    }
+  }
+
+  if (
+    byNvidiaId.size === 0 &&
+    byTokenRouterId.size === 0 &&
+    byExactId.size === 0 &&
+    byVendorAndName.size === 0
+  ) {
+    return undefined;
+  }
+  return { byNvidiaId, byTokenRouterId, byExactId, byVendorAndName };
+}
+
+async function fetchModelsDevIndex(
+  context: DiscoveryAdapterContext,
+  allowProviderFetchImpl: boolean = true,
+): Promise<ModelsDevIndex | undefined> {
+  const overrideFetch =
+    context.enrichmentFetchImpl ??
+    (allowProviderFetchImpl ? context.fetchImpl : undefined);
+
+  // Avoid unsolicited live external network calls in unit tests unless mocked or live tests opted in.
+  if (
+    !overrideFetch &&
+    ((process.env['VITEST'] &&
+      process.env['M31A_RUN_LIVE_PROVIDER_TESTS'] !== '1') ||
+      (context.fetchImpl && !allowProviderFetchImpl))
+  ) {
+    return undefined;
+  }
+
+  const now = Date.now();
+  if (
+    !overrideFetch &&
+    cachedModelsDev &&
+    now - cachedModelsDev.fetchedAt < MODELS_DEV_CACHE_TTL_MS
+  ) {
+    return cachedModelsDev.index;
+  }
+
+  const load = async (): Promise<ModelsDevIndex | undefined> => {
+    const fetchContext = overrideFetch
+      ? { ...context, fetchImpl: overrideFetch }
+      : context;
+    const payload = await fetchAuxiliaryJson(MODELS_DEV_API_URL, fetchContext, {
+      Accept: 'application/json',
+      'User-Agent': 'm31a-cli/1.0',
+    });
+    const index = parseModelsDevIndex(payload);
+    if (index && !overrideFetch) {
+      cachedModelsDev = { index, fetchedAt: Date.now() };
+    }
+    return index;
+  };
+
+  if (overrideFetch) {
+    return load();
+  }
+
+  if (!inFlightModelsDev) {
+    inFlightModelsDev = load().finally(() => {
+      inFlightModelsDev = undefined;
+    });
+  }
+  return inFlightModelsDev;
+}
+
+function stripFreeSuffix(modelId: string): string {
+  if (modelId.endsWith(':free') || modelId.endsWith('-free')) {
+    return modelId.slice(0, -5);
+  }
+  return modelId;
+}
+
+function lookupModelsDevMeta(
+  index: ModelsDevIndex,
+  modelId: string,
+  providerId?: string,
+): { meta: ModelsDevModelMeta; fromProviderSection: boolean } | undefined {
+  if (providerId === NVIDIA_NIM_PROVIDER_ID) {
+    const nvidiaDirect = index.byNvidiaId.get(modelId);
+    if (nvidiaDirect) {
+      return { meta: nvidiaDirect, fromProviderSection: true };
+    }
+  }
+
+  const baseId = stripFreeSuffix(modelId);
+  const direct =
+    index.byTokenRouterId.get(modelId) ??
+    index.byExactId.get(modelId) ??
+    index.byTokenRouterId.get(baseId) ??
+    index.byExactId.get(baseId);
+  if (direct) {
+    return { meta: direct, fromProviderSection: false };
+  }
+
+  const slashIdx = modelId.indexOf('/');
+  if (slashIdx > 0) {
+    const vendor = normalizeVendorAlias(modelId.slice(0, slashIdx));
+    const name = modelId.slice(slashIdx + 1).toLowerCase();
+    const baseName = stripFreeSuffix(name);
+    const vendorHit =
+      index.byVendorAndName.get(`${vendor}/${name}`) ??
+      index.byVendorAndName.get(`${vendor}/${baseName}`);
+    if (vendorHit) {
+      return { meta: vendorHit, fromProviderSection: false };
+    }
+  }
+
+  return undefined;
+}
+
+function applyTokenRouterPricing(
+  models: DiscoveredModel[],
+  catalog: TokenRouterPricingCatalog,
+): DiscoveredModel[] {
+  const result: DiscoveredModel[] = [];
+  for (const model of models) {
+    const entry = catalog.byModelId.get(model.id);
+    if (!entry) {
+      result.push(model);
+      continue;
+    }
+    if (
+      isTokenRouterNonChatByPricingMeta(
+        entry.tags,
+        entry.supportedEndpointTypes,
+      )
+    ) {
+      continue;
+    }
+    result.push({
+      ...model,
+      ...(model.pricing === undefined && entry.pricing
+        ? { pricing: entry.pricing }
+        : {}),
+      ...(model.ownedBy === undefined && entry.ownedBy
+        ? { ownedBy: entry.ownedBy }
+        : {}),
+    });
+  }
+  return result;
+}
+
+function applyModelsDevEnrichment(
+  models: DiscoveredModel[],
+  index: ModelsDevIndex,
+  options: {
+    providerId?: string;
+    applyZeroCostFree?: boolean;
+    filterNonTextFromProvider?: boolean;
+  } = {},
+): DiscoveredModel[] {
+  const out: DiscoveredModel[] = [];
+  for (const model of models) {
+    const hit = lookupModelsDevMeta(index, model.id, options.providerId);
+    if (!hit) {
+      out.push(model);
+      continue;
+    }
+    const { meta, fromProviderSection } = hit;
+    if (
+      options.filterNonTextFromProvider &&
+      fromProviderSection &&
+      !getNimCatalogEntry(model.id) &&
+      ((meta.outputModalities?.length &&
+        !meta.outputModalities.includes('text')) ||
+        (meta.inputModalities?.length &&
+          !meta.inputModalities.includes('text')))
+    ) {
+      continue;
+    }
+    const outputModalities = model.outputModalities?.length
+      ? model.outputModalities
+      : meta.outputModalities;
+    const capabilities: DiscoveredModelCapabilities = {
+      ...model.capabilities,
+      ...(model.capabilities.toolCalling === undefined &&
+      meta.toolCalling !== undefined
+        ? { toolCalling: meta.toolCalling }
+        : {}),
+      ...(model.capabilities.reasoning === undefined &&
+      meta.reasoning !== undefined
+        ? { reasoning: meta.reasoning }
+        : {}),
+      ...(model.capabilities.vision === undefined && meta.vision !== undefined
+        ? { vision: meta.vision }
+        : {}),
+      ...(model.capabilities.streaming === undefined &&
+      outputModalities?.includes('text')
+        ? { streaming: true }
+        : {}),
+    };
+    const pricing =
+      model.pricing === undefined &&
+      options.applyZeroCostFree &&
+      fromProviderSection &&
+      meta.isFree === true
+        ? {
+            inputPerMillion: 0,
+            outputPerMillion: 0,
+            currency: 'USD',
+            isFree: true,
+          }
+        : model.pricing;
+
+    out.push({
+      ...model,
+      ...((model.name === undefined || model.name === model.id) && meta.name
+        ? { name: meta.name }
+        : {}),
+      ...(model.description === undefined && meta.description
+        ? { description: meta.description }
+        : {}),
+      ...(model.family === undefined && meta.family
+        ? { family: meta.family }
+        : {}),
+      ...(model.contextLength === undefined && meta.contextLength !== undefined
+        ? { contextLength: meta.contextLength }
+        : {}),
+      ...(model.maxInputTokens === undefined &&
+      meta.maxInputTokens !== undefined
+        ? { maxInputTokens: meta.maxInputTokens }
+        : {}),
+      ...(model.maxOutputTokens === undefined &&
+      meta.maxOutputTokens !== undefined
+        ? { maxOutputTokens: meta.maxOutputTokens }
+        : {}),
+      ...(!model.inputModalities?.length && meta.inputModalities?.length
+        ? { inputModalities: meta.inputModalities }
+        : {}),
+      ...(!model.outputModalities?.length && meta.outputModalities?.length
+        ? { outputModalities: meta.outputModalities }
+        : {}),
+      ...(pricing ? { pricing } : {}),
+      capabilities,
+    });
+  }
+  return out;
+}
+
 function normalizeTokenRouterList(value: unknown): string[] {
   const values = Array.isArray(value)
     ? value
@@ -720,6 +1463,14 @@ function isTokenRouterChatCompatibleModel(
       ['openai', 'openai-chat', 'chat-completions'].includes(format),
     )
   ) {
+    return false;
+  }
+
+  const endpointTypes = normalizeTokenRouterList(
+    raw['supported_endpoint_types'],
+  );
+  const tags = normalizeTokenRouterList(raw['tags']);
+  if (isTokenRouterNonChatByPricingMeta(tags, endpointTypes)) {
     return false;
   }
 
@@ -831,6 +1582,7 @@ export class GenericOpenAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
       const discoveredOutputModalities = normalizeTokenRouterList(
         item['output_modalities'] ?? item['outputModalities'],
       );
+      const pricing = parseGenericModelPricing(item);
 
       models.push({
         id,
@@ -848,6 +1600,7 @@ export class GenericOpenAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
           : {}),
         ...(supportedParameters.length ? { supportedParameters } : {}),
         capabilities: modelCapabilities,
+        ...(pricing ? { pricing } : {}),
         status:
           item['active'] === false || item['deprecated'] === true
             ? 'deprecated'
@@ -874,6 +1627,42 @@ export class GenericOpenAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
 export class TokenRouterDiscoveryAdapter extends GenericOpenAIDiscoveryAdapter {
   constructor() {
     super(TOKENROUTER_PROVIDER_ID, isTokenRouterChatCompatibleModel);
+  }
+
+  override async discover(
+    context: DiscoveryAdapterContext,
+  ): Promise<DiscoveryAdapterResult> {
+    const result = await super.discover(context);
+    if (result.notModified || result.models.length === 0) {
+      return result;
+    }
+
+    let models = result.models;
+    const pricingCatalog = await fetchTokenRouterPricing(context);
+    if (pricingCatalog) {
+      models = applyTokenRouterPricing(models, pricingCatalog);
+    }
+
+    const needsSpecEnrichment = models.some(
+      (model) =>
+        model.contextLength === undefined ||
+        model.maxOutputTokens === undefined ||
+        model.capabilities.toolCalling === undefined ||
+        model.capabilities.reasoning === undefined ||
+        model.capabilities.vision === undefined,
+    );
+    if (needsSpecEnrichment && models.length > 0) {
+      const modelsDevIndex = await fetchModelsDevIndex(context);
+      if (modelsDevIndex) {
+        models = applyModelsDevEnrichment(models, modelsDevIndex);
+      }
+    }
+
+    return {
+      ...result,
+      models,
+      emptyCatalogue: models.length === 0,
+    };
   }
 }
 

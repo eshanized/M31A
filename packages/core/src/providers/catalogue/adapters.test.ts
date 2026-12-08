@@ -83,12 +83,166 @@ describe('Provider Discovery Adapters', () => {
       expect(unlisted?.contextLength).toBeUndefined();
     });
 
-    it('marks curated fallback NIM entries as catalog_only rather than live', () => {
+    it('marks curated fallback NIM entries as catalog_only and free rather than live', () => {
       const curated = getCuratedNimCatalogModels(1234);
       expect(curated.length).toBeGreaterThan(0);
       expect(curated.every((m) => m.availability === 'catalog_only')).toBe(
         true,
       );
+      expect(curated.every((m) => m.pricing?.isFree === true)).toBe(true);
+    });
+
+    it('parses inline NIM /v1/models capability fields, filters non-chat endpoints, and enriches from models.dev', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: 'moonshotai/kimi-k3.1-pro',
+                owned_by: 'moonshotai',
+                context_window: 1048576,
+                model_type: 'vlm',
+                supports_thinking: true,
+                supports_tools: true,
+              },
+              {
+                id: 'mistralai/mistral-large-4-1t-a52b',
+                owned_by: 'mistralai',
+              },
+              {
+                id: 'google/gemma-3-12b-it',
+                owned_by: 'google',
+              },
+              {
+                // Non-chat endpoint must be filtered out
+                id: 'perplexity-ai/pplx-decider-v1.3',
+                supported_endpoints: ['/v1/decisions', '/v1/systemone'],
+              },
+              {
+                // Image-generation model identified via models.dev nvidia modalities -> filtered out
+                id: 'qwen/qwen-image',
+                owned_by: 'qwen',
+              },
+            ],
+          }),
+          { status: 200 },
+        ),
+      );
+
+      const enrichmentFetchMock = vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            nvidia: {
+              models: {
+                'moonshotai/kimi-k3.1-pro': {
+                  name: 'Kimi K3.1 Pro',
+                  tool_call: true,
+                  reasoning: true,
+                  modalities: {
+                    input: ['text', 'image', 'video'],
+                    output: ['text'],
+                  },
+                  limit: { context: 1048576, output: 65536 },
+                  cost: { input: 0, output: 0 },
+                },
+                'mistralai/mistral-large-4-1t-a52b': {
+                  name: 'Mistral Large 4',
+                  tool_call: true,
+                  reasoning: true,
+                  modalities: { input: ['text', 'image'], output: ['text'] },
+                  limit: { context: 262144, output: 262144 },
+                  cost: { input: 0, output: 0 },
+                },
+                'qwen/qwen-image': {
+                  tool_call: false,
+                  reasoning: false,
+                  modalities: { input: ['text'], output: ['image'] },
+                  limit: { context: 0, output: 0 },
+                  cost: { input: 0, output: 0 },
+                },
+              },
+            },
+            openrouter: {
+              models: {
+                'google/gemma-3-12b-it': {
+                  name: 'Gemma 3 12B IT',
+                  tool_call: false,
+                  reasoning: false,
+                  modalities: { input: ['text', 'image'], output: ['text'] },
+                  limit: { context: 131072, output: 8192 },
+                  cost: { input: 0.04, output: 0.13 },
+                },
+              },
+            },
+          }),
+          { status: 200 },
+        ),
+      );
+
+      const result = await adapter.discover({
+        providerId: NVIDIA_NIM_PROVIDER_ID,
+        baseUrl: 'https://integrate.api.nvidia.com/v1',
+        apiKey: 'nvapi-secret',
+        fetchImpl: fetchMock as unknown as typeof fetch,
+        enrichmentFetchImpl: enrichmentFetchMock as unknown as typeof fetch,
+      });
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(enrichmentFetchMock).toHaveBeenCalledTimes(1);
+      expect(result.models.map((m) => m.id)).toEqual([
+        'google/gemma-3-12b-it',
+        'mistralai/mistral-large-4-1t-a52b',
+        'moonshotai/kimi-k3.1-pro',
+      ]);
+
+      const kimi = result.models.find(
+        (m) => m.id === 'moonshotai/kimi-k3.1-pro',
+      )!;
+      expect(kimi.contextLength).toBe(1048576);
+      expect(kimi.maxOutputTokens).toBe(65536);
+      expect(kimi.capabilities).toEqual({
+        toolCalling: true,
+        reasoning: true,
+        vision: true,
+        streaming: true,
+      });
+      expect(kimi.pricing).toEqual({
+        inputPerMillion: 0,
+        outputPerMillion: 0,
+        currency: 'USD',
+        isFree: true,
+      });
+
+      const mistral = result.models.find(
+        (m) => m.id === 'mistralai/mistral-large-4-1t-a52b',
+      )!;
+      expect(mistral.contextLength).toBe(262144);
+      expect(mistral.maxOutputTokens).toBe(262144);
+      expect(mistral.capabilities).toEqual({
+        toolCalling: true,
+        reasoning: true,
+        vision: true,
+        streaming: true,
+      });
+      expect(mistral.pricing).toEqual({
+        inputPerMillion: 0,
+        outputPerMillion: 0,
+        currency: 'USD',
+        isFree: true,
+      });
+
+      // Fallback from openrouter section enriches technical specs without copying OpenRouter pricing
+      const gemma = result.models.find(
+        (m) => m.id === 'google/gemma-3-12b-it',
+      )!;
+      expect(gemma.contextLength).toBe(131072);
+      expect(gemma.capabilities).toEqual({
+        toolCalling: false,
+        reasoning: false,
+        vision: true,
+        streaming: true,
+      });
+      expect(gemma.pricing).toBeUndefined();
     });
 
     it('throws missing_api_key without issuing HTTP request when API key is missing', async () => {
@@ -418,6 +572,203 @@ describe('Provider Discovery Adapters', () => {
         ownedBy: 'z-ai',
         availability: 'live',
       });
+    });
+
+    it('enriches TokenRouter pricing from /api/pricing and missing technical specs from models.dev without fabricating free status', async () => {
+      const fetchMock = vi.fn(async (input: string | URL | Request) => {
+        const url = typeof input === 'string' ? input : input.toString();
+        if (url === 'https://api.tokenrouter.com/v1/models') {
+          return new Response(
+            JSON.stringify({
+              data: [
+                {
+                  id: 'deepseek/deepseek-v4.1-flash-1017-free',
+                  owned_by: 'deepseek',
+                },
+                {
+                  id: 'z-ai/glm-5.3-flash',
+                  owned_by: 'z-ai',
+                },
+                {
+                  // Has `:free` in ID, but /api/pricing has non-zero ratio -> MUST NOT be marked free
+                  id: 'vendor/misleading-model:free',
+                  owned_by: 'vendor',
+                },
+                {
+                  // Non-chat image/video models identified by /api/pricing tags -> filtered out
+                  id: 'microsoft/mai-image-2.7',
+                  owned_by: 'microsoft',
+                },
+                {
+                  id: 'wan3.0-video',
+                },
+                {
+                  // Explicit context_length from /v1/models must not be overwritten by models.dev
+                  id: 'google/gemini-3.8-flash',
+                  context_length: 512000,
+                },
+              ],
+            }),
+            { status: 200 },
+          );
+        }
+        if (url === 'https://api.tokenrouter.com/api/pricing') {
+          return new Response(
+            JSON.stringify({
+              data: [
+                {
+                  model_name: 'deepseek/deepseek-v4.1-flash-1017-free',
+                  tags: 'Text',
+                  quota_type: 0,
+                  model_ratio: 0,
+                  completion_ratio: 1,
+                  model_price: 0,
+                  supported_endpoint_types: ['openai', 'openai-response'],
+                },
+                {
+                  model_name: 'z-ai/glm-5.3-flash',
+                  tags: 'Text',
+                  quota_type: 0,
+                  model_ratio: 0.0375,
+                  completion_ratio: 3.3333333333333335,
+                  model_price: 0,
+                  supported_endpoint_types: ['openai'],
+                },
+                {
+                  model_name: 'vendor/misleading-model:free',
+                  tags: 'Text',
+                  quota_type: 0,
+                  model_ratio: 0.5,
+                  completion_ratio: 2,
+                  model_price: 0,
+                },
+                {
+                  model_name: 'microsoft/mai-image-2.7',
+                  tags: 'Image',
+                  quota_type: 0,
+                  model_ratio: 2.5,
+                  completion_ratio: 1,
+                  supported_endpoint_types: ['openai'],
+                },
+                {
+                  model_name: 'wan3.0-video',
+                  tags: 'Video',
+                  quota_type: 1,
+                  model_ratio: 0,
+                  model_price: 0.11,
+                  supported_endpoint_types: ['video-generation'],
+                },
+              ],
+            }),
+            { status: 200 },
+          );
+        }
+        if (url === 'https://models.dev/api.json') {
+          return new Response(
+            JSON.stringify({
+              openrouter: {
+                models: {
+                  'deepseek/deepseek-v4.1-flash-1017': {
+                    name: 'DeepSeek V4.1 Flash 1017',
+                    tool_call: true,
+                    reasoning: true,
+                    modalities: { input: ['text'], output: ['text'] },
+                    limit: { context: 1048576, output: 384000 },
+                    cost: { input: 0.045, output: 0.25 },
+                  },
+                  'z-ai/glm-5.3-flash': {
+                    name: 'GLM 5.3 Flash',
+                    tool_call: true,
+                    reasoning: true,
+                    modalities: { input: ['text', 'image'], output: ['text'] },
+                    limit: { context: 1000000, input: 850000, output: 50000 },
+                  },
+                },
+              },
+              google: {
+                models: {
+                  'gemini-3.8-flash': {
+                    name: 'Gemini 3.8 Flash',
+                    tool_call: true,
+                    reasoning: false,
+                    modalities: { input: ['text', 'image'], output: ['text'] },
+                    limit: { context: 1048576, output: 65536 },
+                  },
+                },
+              },
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response('Not found', { status: 404 });
+      });
+
+      const result = await adapter.discover({
+        providerId: TOKENROUTER_PROVIDER_ID,
+        baseUrl: 'https://api.tokenrouter.com/v1',
+        apiKey: 'tr-test-key',
+        fetchImpl: fetchMock as unknown as typeof fetch,
+      });
+
+      expect(result.models.map((m) => m.id)).toEqual([
+        'deepseek/deepseek-v4.1-flash-1017-free',
+        'google/gemini-3.8-flash',
+        'vendor/misleading-model:free',
+        'z-ai/glm-5.3-flash',
+      ]);
+
+      const freeModel = result.models.find(
+        (m) => m.id === 'deepseek/deepseek-v4.1-flash-1017-free',
+      )!;
+      expect(freeModel.pricing).toEqual({
+        inputPerMillion: 0,
+        outputPerMillion: 0,
+        currency: 'USD',
+        isFree: true,
+      });
+      expect(freeModel.contextLength).toBe(1048576);
+      expect(freeModel.maxOutputTokens).toBe(384000);
+      expect(freeModel.capabilities).toEqual({
+        toolCalling: true,
+        reasoning: true,
+        vision: false,
+        streaming: true,
+      });
+
+      const paidGlm = result.models.find((m) => m.id === 'z-ai/glm-5.3-flash')!;
+      expect(paidGlm.pricing).toEqual({
+        inputPerMillion: 0.075,
+        outputPerMillion: 0.25,
+        currency: 'USD',
+        isFree: false,
+      });
+      expect(paidGlm.contextLength).toBe(1000000);
+      expect(paidGlm.maxInputTokens).toBe(850000);
+      expect(paidGlm.maxOutputTokens).toBe(50000);
+      expect(paidGlm.capabilities).toEqual({
+        toolCalling: true,
+        reasoning: true,
+        vision: true,
+        streaming: true,
+      });
+
+      const misleading = result.models.find(
+        (m) => m.id === 'vendor/misleading-model:free',
+      )!;
+      expect(misleading.pricing).toEqual({
+        inputPerMillion: 1,
+        outputPerMillion: 2,
+        currency: 'USD',
+        isFree: false,
+      });
+
+      const explicitCtx = result.models.find(
+        (m) => m.id === 'google/gemini-3.8-flash',
+      )!;
+      // Preserves explicit /v1/models context_length rather than overwriting from models.dev
+      expect(explicitCtx.contextLength).toBe(512000);
+      expect(explicitCtx.capabilities.toolCalling).toBe(true);
+      expect(explicitCtx.capabilities.vision).toBe(true);
     });
   });
 

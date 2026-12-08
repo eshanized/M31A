@@ -6,6 +6,7 @@ import {
   M31A_MODEL_ALIAS_AUTO,
   NVIDIA_NIM_PROVIDER_ID,
   OPENROUTER_PROVIDER_ID,
+  TOKENROUTER_PROVIDER_ID,
   AuthType,
   type Config,
   type ModelSelection,
@@ -104,6 +105,48 @@ function createSampleSnapshots(): ProviderCatalogueSnapshot[] {
             isFree: true,
           },
           capabilities: { reasoning: false, toolCalling: true },
+          status: 'active',
+          availability: 'live',
+          discoveredAt: now,
+        },
+      ],
+    },
+    {
+      providerId: TOKENROUTER_PROVIDER_ID,
+      displayName: 'TokenRouter',
+      status: 'connected',
+      fromCache: true,
+      isStale: false,
+      fetchedAt: now,
+      models: [
+        {
+          id: 'z-ai/glm-5.3',
+          providerId: TOKENROUTER_PROVIDER_ID,
+          name: 'GLM 5.3',
+          contextLength: 1000000,
+          pricing: {
+            inputPerMillion: 0.77,
+            outputPerMillion: 2.42,
+            currency: 'USD',
+            isFree: false,
+          },
+          capabilities: { reasoning: true, toolCalling: true, vision: false },
+          status: 'active',
+          availability: 'live',
+          discoveredAt: now,
+        },
+        {
+          id: 'deepseek/deepseek-v4.1-flash-1017-free',
+          providerId: TOKENROUTER_PROVIDER_ID,
+          name: 'DeepSeek V4.1 Flash 1017',
+          contextLength: 1048576,
+          pricing: {
+            inputPerMillion: 0,
+            outputPerMillion: 0,
+            currency: 'USD',
+            isFree: true,
+          },
+          capabilities: { reasoning: true, toolCalling: true, vision: false },
           status: 'active',
           availability: 'live',
           discoveredAt: now,
@@ -354,6 +397,10 @@ describe('<ModelDialog />', () => {
   it('renders custom model entry subview and submits non-NVIDIA custom model IDs', async () => {
     const { lastFrame, stdin, waitUntilReady, unmount } = await renderDialog();
 
+    await waitFor(() => {
+      expect(lastFrame()).toContain('Nemotron 3 Ultra');
+    });
+
     // Type immediately to filter to Groq custom model action
     await act(async () => {
       stdin.write('Custom Groq');
@@ -394,12 +441,16 @@ describe('<ModelDialog />', () => {
       expect(mockOnClose).toHaveBeenCalled();
     });
     unmount();
-  });
+  }, 15_000);
 
   it('renders thinking effort and context window subviews', async () => {
     const mockSetThinkingEffort = vi.fn();
     const { lastFrame, stdin, waitUntilReady, unmount } = await renderDialog({
       setThinkingEffort: mockSetThinkingEffort,
+    });
+
+    await waitFor(() => {
+      expect(lastFrame()).toContain('Nemotron 3 Ultra');
     });
 
     // Filter directly to Thinking effort action
@@ -433,5 +484,31 @@ describe('<ModelDialog />', () => {
     });
     expect(mockOnClose).not.toHaveBeenCalled();
     unmount();
-  });
+  }, 15_000);
+
+  it('switches to the Free category tab with Right arrow and shows free TokenRouter models with metadata', async () => {
+    const { lastFrame, stdin, waitUntilReady, unmount } = await renderDialog();
+
+    await waitFor(() => {
+      const output = lastFrame();
+      expect(output).toContain('Free');
+      expect(output).toContain('Nemotron 3 Ultra');
+    });
+
+    // Switch from All tab to Free tab
+    await act(async () => {
+      stdin.write('\u001B[C');
+    });
+    await waitUntilReady();
+
+    await waitFor(() => {
+      const output = lastFrame();
+      expect(output).toContain('[Free]');
+      expect(output).toContain('DeepSeek V4.1 Flash 1017');
+      expect(output).toContain('Llama 3.3 Free');
+      expect(output).not.toContain('GLM 5.3');
+      expect(output).not.toContain('Nemotron 3 Ultra');
+    });
+    unmount();
+  }, 15_000);
 });

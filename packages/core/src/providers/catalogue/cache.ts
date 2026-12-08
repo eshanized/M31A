@@ -13,7 +13,7 @@ import type { DiscoveredModel } from './types.js';
 
 export const DEFAULT_CATALOGUE_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
 export const MAX_CACHED_MODELS_PER_PROVIDER = 5_000;
-const CACHE_SCHEMA_VERSION = 1;
+const CACHE_SCHEMA_VERSION = 3;
 
 export interface CachedProviderCatalogue {
   version: number;

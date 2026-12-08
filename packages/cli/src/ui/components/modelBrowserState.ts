@@ -25,6 +25,7 @@ import {
 import { SettingScope, type LoadedSettings } from '../../config/settings.js';
 
 export const DEFAULT_RECENT_MODELS_LIMIT = 10;
+export const MODEL_BROWSER_FREE_TAB = 'free';
 
 export interface RecentModelEntry extends ModelSelection {
   lastUsedAt?: number;
@@ -374,6 +375,7 @@ function buildSearchText(
     model.providerId,
     model.family ?? '',
     model.description ?? '',
+    model.pricing?.isFree === true ? 'free' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -581,7 +583,10 @@ export function buildBrowserModelIndex(
       providerModels.some((m) => m.id === activeSelection.modelId);
 
     const orderedModels = [...providerModels];
-    if (providerId === OPENROUTER_PROVIDER_ID) {
+    const freeCount = orderedModels.filter(
+      (m) => m.pricing?.isFree === true,
+    ).length;
+    if (providerId === OPENROUTER_PROVIDER_ID || freeCount > 0) {
       orderedModels.sort((a, b) => {
         const aFree = a.pricing?.isFree === true ? 0 : 1;
         const bFree = b.pricing?.isFree === true ? 0 : 1;
@@ -592,9 +597,13 @@ export function buildBrowserModelIndex(
 
     const countText =
       activeModels.length > 0
-        ? `${activeModels.length} model${activeModels.length === 1 ? '' : 's'}`
+        ? `${activeModels.length} model${activeModels.length === 1 ? '' : 's'}${
+            freeCount > 0 ? ` · ${freeCount} free` : ''
+          }`
         : providerId === NVIDIA_NIM_PROVIDER_ID
-          ? `${providerModels.length} curated`
+          ? `${providerModels.length} curated${
+              freeCount > 0 ? ` · ${freeCount} free` : ''
+            }`
           : undefined;
 
     rows.push({
@@ -784,6 +793,13 @@ function matchesProviderFilter(
   if (!providerFilter || providerFilter === 'all') {
     return true;
   }
+  if (providerFilter === MODEL_BROWSER_FREE_TAB) {
+    return (
+      row.kind === 'model' &&
+      row.section === 'provider' &&
+      row.model.pricing?.isFree === true
+    );
+  }
   if (row.kind === 'model') {
     return row.selection.providerId === providerFilter;
   }
@@ -803,9 +819,11 @@ export function filterBrowserRows(
   providerFilter?: string,
 ): ModelBrowserRow[] {
   const normalizedFilter =
-    providerFilter && providerFilter !== 'all'
-      ? normalizeProviderId(providerFilter)
-      : 'all';
+    providerFilter === MODEL_BROWSER_FREE_TAB
+      ? MODEL_BROWSER_FREE_TAB
+      : providerFilter && providerFilter !== 'all'
+        ? normalizeProviderId(providerFilter)
+        : 'all';
   const trimmed = query.trim();
   if (!trimmed) {
     if (normalizedFilter === 'all') {
@@ -813,20 +831,43 @@ export function filterBrowserRows(
     }
     const filtered: ModelBrowserRow[] = [];
     let pendingHeader: ModelBrowserHeaderRow | null = null;
+    let groupRows: Array<ModelBrowserModelRow | ModelBrowserActionRow> = [];
+    const flushGroup = () => {
+      if (pendingHeader && groupRows.length > 0) {
+        if (normalizedFilter === MODEL_BROWSER_FREE_TAB) {
+          const providerId =
+            groupRows[0]?.kind === 'model'
+              ? groupRows[0].selection.providerId
+              : undefined;
+          const snap = providerId
+            ? index.snapshotByProvider.get(providerId)
+            : undefined;
+          const badge = snap ? getProviderStatusBadge(snap) : undefined;
+          const freeBadge = `${groupRows.length} free`;
+          filtered.push({
+            ...pendingHeader,
+            statusBadge: badge ? `${badge.label} · ${freeBadge}` : freeBadge,
+          });
+        } else {
+          filtered.push(pendingHeader);
+        }
+        filtered.push(...groupRows);
+      }
+      pendingHeader = null;
+      groupRows = [];
+    };
     for (const row of index.rows) {
       if (row.kind === 'header') {
+        flushGroup();
         pendingHeader = row;
         continue;
       }
       if (!matchesProviderFilter(row, normalizedFilter)) {
         continue;
       }
-      if (pendingHeader) {
-        filtered.push(pendingHeader);
-        pendingHeader = null;
-      }
-      filtered.push(row);
+      groupRows.push(row);
     }
+    flushGroup();
     return filtered;
   }
 

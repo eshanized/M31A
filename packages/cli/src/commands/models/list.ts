@@ -39,6 +39,7 @@ export interface HandleListModelsOptions {
   outputFormat?: 'text' | 'json';
   provider?: string;
   all?: boolean;
+  free?: boolean;
   refresh?: boolean;
   loadedSettings?: LoadedSettings;
   argv?: Partial<CliArgs>;
@@ -126,8 +127,31 @@ function serializeProviderModel(model: DiscoveredModel) {
   };
 }
 
-function serializeProviderSnapshot(snapshot: ProviderCatalogueSnapshot) {
+function getSnapshotDisplayModels(
+  snapshot: ProviderCatalogueSnapshot,
+  freeOnly: boolean = false,
+): DiscoveredModel[] {
   const activeModels = filterActiveChatModels(snapshot.models);
+  const filtered = freeOnly
+    ? activeModels.filter((m) => m.pricing?.isFree === true)
+    : activeModels;
+  const hasFree = filtered.some((m) => m.pricing?.isFree === true);
+  if (!hasFree) {
+    return filtered;
+  }
+  return [...filtered].sort((a, b) => {
+    const aFree = a.pricing?.isFree === true ? 0 : 1;
+    const bFree = b.pricing?.isFree === true ? 0 : 1;
+    if (aFree !== bFree) return aFree - bFree;
+    return (a.name ?? a.id).localeCompare(b.name ?? b.id);
+  });
+}
+
+function serializeProviderSnapshot(
+  snapshot: ProviderCatalogueSnapshot,
+  freeOnly: boolean = false,
+) {
+  const activeModels = getSnapshotDisplayModels(snapshot, freeOnly);
   return {
     providerId: snapshot.providerId,
     providerDisplayName: snapshot.displayName,
@@ -140,16 +164,25 @@ function serializeProviderSnapshot(snapshot: ProviderCatalogueSnapshot) {
   };
 }
 
-function writeSnapshotsText(snapshots: ProviderCatalogueSnapshot[]): void {
+function writeSnapshotsText(
+  snapshots: ProviderCatalogueSnapshot[],
+  freeOnly: boolean = false,
+): void {
   for (const snapshot of snapshots) {
-    const activeModels = filterActiveChatModels(snapshot.models);
+    const activeModels = getSnapshotDisplayModels(snapshot, freeOnly);
+    const freeCount = activeModels.filter(
+      (m) => m.pricing?.isFree === true,
+    ).length;
     const freshness = snapshot.fetchedAt
       ? new Date(snapshot.fetchedAt).toISOString()
       : 'never';
+    const countLabel = freeOnly
+      ? `${activeModels.length} free models`
+      : `${activeModels.length} models${freeCount > 0 ? ` (${freeCount} free)` : ''}`;
     process.stdout.write(
       `${chalk.bold(snapshot.displayName)} (${snapshot.providerId}) · status: ${snapshot.status}${
         snapshot.isStale ? ' (stale cache)' : ''
-      } · refreshed: ${freshness} · ${activeModels.length} models\n`,
+      } · refreshed: ${freshness} · ${countLabel}\n`,
     );
     if (snapshot.error) {
       process.stdout.write(`  Note: ${snapshot.error.message}\n`);
@@ -291,7 +324,9 @@ export async function handleList(
         process.stdout.write(
           JSON.stringify(
             {
-              providers: snapshots.map(serializeProviderSnapshot),
+              providers: snapshots.map((snapshot) =>
+                serializeProviderSnapshot(snapshot, options?.free === true),
+              ),
             },
             null,
             2,
@@ -301,7 +336,7 @@ export async function handleList(
       }
 
       process.stdout.write(chalk.bold('Available Models:') + '\n\n');
-      writeSnapshotsText(snapshots);
+      writeSnapshotsText(snapshots, options?.free === true);
       return;
     }
 
@@ -313,7 +348,10 @@ export async function handleList(
     const snapshot = await catalogue.getProviderModels(activeProvider, {
       forceRefresh,
     });
-    const activeModels = filterActiveChatModels(snapshot.models);
+    const activeModels = getSnapshotDisplayModels(
+      snapshot,
+      options?.free === true,
+    );
 
     if (options?.outputFormat === 'json') {
       if (activeModels.length > 0) {
@@ -340,20 +378,28 @@ export async function handleList(
         process.stdout.write(JSON.stringify(listings, null, 2) + '\n');
         return;
       }
-      if (activeProvider === NVIDIA_NIM_PROVIDER_ID) {
+      if (activeProvider === NVIDIA_NIM_PROVIDER_ID && !options?.free) {
         const fallbackListings = getModelListings(config, settings);
         process.stdout.write(JSON.stringify(fallbackListings, null, 2) + '\n');
         return;
       }
       process.stdout.write(
-        JSON.stringify([serializeProviderSnapshot(snapshot)], null, 2) + '\n',
+        JSON.stringify(
+          [serializeProviderSnapshot(snapshot, options?.free === true)],
+          null,
+          2,
+        ) + '\n',
       );
       return;
     }
 
     process.stdout.write(chalk.bold('Available Models:') + '\n\n');
-    if (activeModels.length > 0 || activeProvider !== NVIDIA_NIM_PROVIDER_ID) {
-      writeSnapshotsText([snapshot]);
+    if (
+      activeModels.length > 0 ||
+      activeProvider !== NVIDIA_NIM_PROVIDER_ID ||
+      options?.free
+    ) {
+      writeSnapshotsText([snapshot], options?.free === true);
       return;
     }
 
@@ -385,6 +431,7 @@ interface ListArgs extends Partial<CliArgs> {
   'output-format'?: string;
   provider?: string;
   all?: boolean;
+  free?: boolean;
   refresh?: boolean;
   loadedSettings?: LoadedSettings;
 }
@@ -413,6 +460,11 @@ export const listCommand: CommandModule<object, ListArgs> = {
         describe: 'List models across all built-in and configured providers.',
         default: false,
       })
+      .option('free', {
+        type: 'boolean',
+        describe: 'Show only free models when provider pricing is available.',
+        default: false,
+      })
       .option('refresh', {
         type: 'boolean',
         describe: 'Force a live refresh of the provider catalogue.',
@@ -426,6 +478,7 @@ export const listCommand: CommandModule<object, ListArgs> = {
         outputFormat,
         provider: argv.provider,
         all: argv.all,
+        free: argv.free,
         refresh: argv.refresh,
         loadedSettings: argv.loadedSettings,
         argv,
