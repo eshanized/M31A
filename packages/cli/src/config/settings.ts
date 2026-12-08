@@ -187,6 +187,21 @@ export interface SessionRetentionSettings {
   minRetention?: string;
 }
 
+export interface OpenCodeExternalSessionSettings {
+  /** Enable automatic discovery of OpenCode sessions (default: true) */
+  enabled?: boolean;
+
+  /** Custom path to the OpenCode CLI executable */
+  executablePath?: string;
+
+  /** Optional local OpenCode HTTP server URL */
+  serverUrl?: string;
+}
+
+export interface ExternalSessionsSettings {
+  opencode?: OpenCodeExternalSessionSettings;
+}
+
 export interface SettingsError {
   message: string;
   path: string;

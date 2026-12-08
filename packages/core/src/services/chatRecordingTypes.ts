@@ -90,6 +90,28 @@ export interface BaseMessageRecord {
 }
 
 /**
+ * Versioned external-session provenance attached to conversations imported from
+ * supported external coding agents (e.g. OpenCode).
+ */
+export interface ExternalSessionProvenance {
+  version: 1;
+  provider: 'opencode';
+  externalSessionId: string;
+  sourceInstance?: string;
+  projectDirectory?: string;
+  projectId?: string;
+  parentSessionId?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  importedAt: string;
+  providerVersion?: string;
+  parserVersion: string;
+  sourceFingerprint: string;
+  continuedInM31a?: boolean;
+  continuationAssessmentId?: string;
+}
+
+/**
  * Record of a tool call execution within a conversation.
  */
 export interface ToolCallRecord {
@@ -100,6 +122,8 @@ export interface ToolCallRecord {
   status: Status;
   timestamp: string;
   agentId?: string;
+  /** Defense-in-depth flag: external read-only records must never become executable function calls. */
+  isExternalReadOnly?: boolean;
   // UI-specific fields for display purposes
   displayName?: string;
   description?: string;
@@ -148,6 +172,8 @@ export interface ConversationRecord {
   history?: HistorySessionMetadata;
   /** Append-only History V2 lifecycle and organization events. */
   historyEvents?: HistoryEvent[];
+  /** Provenance metadata when this session was imported from an external agent. */
+  externalSource?: ExternalSessionProvenance;
 }
 
 /**
@@ -210,4 +236,5 @@ export interface PartialMetadataRecord {
   directories?: string[];
   kind?: 'main' | 'subagent';
   history?: HistorySessionMetadata;
+  externalSource?: ExternalSessionProvenance;
 }

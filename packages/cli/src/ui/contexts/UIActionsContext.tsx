@@ -1,7 +1,11 @@
 import { createContext, useContext } from 'react';
 import { type Key } from '../hooks/useKeypress.js';
 import { type FolderTrustChoice } from '../components/FolderTrustDialog.js';
-import { type EditorType, type AgentDefinition } from '@m31a/core';
+import {
+  type EditorType,
+  type AgentDefinition,
+  type ExternalSessionSummary,
+} from '@m31a/core';
 import { type LoadableSettingScope } from '../../config/settings.js';
 import type { AuthState } from '../types.js';
 import { type PermissionsDialogProps } from '../components/PermissionsModifyTrustDialog.js';
@@ -47,6 +51,10 @@ export interface UIActions {
   openSessionBrowser: () => void;
   closeSessionBrowser: () => void;
   handleResumeSession: (session: SessionInfo) => Promise<void>;
+  handleContinueExternalSession?: (
+    session: ExternalSessionSummary,
+    targetProjectDirectory?: string,
+  ) => Promise<void>;
   handleDeleteSession: (session: SessionInfo) => Promise<void>;
   setQueueErrorMessage: (message: string | null) => void;
   addMessage: (message: string) => void;

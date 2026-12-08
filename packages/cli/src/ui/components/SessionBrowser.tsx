@@ -4,14 +4,18 @@ import { Box, Text } from 'ink';
 import { theme } from '../semantic-colors.js';
 import { useTerminalSize } from '../hooks/useTerminalSize.js';
 import { useKeypress } from '../hooks/useKeypress.js';
+import * as fs from 'node:fs';
 import path from 'node:path';
 import {
   isFtsAvailable,
   loadConversationRecord,
   partListUnionToString,
   updateStoredSessionHistoryMetadata,
+  ExternalImportRegistry,
   type Config,
+  type ExternalSessionSummary,
   type HistorySessionMetadata,
+  type OpenCodeDiscoverySnapshot,
 } from '@m31a/core';
 import type { SessionInfo } from '../../utils/sessionUtils.js';
 import {
@@ -27,6 +31,11 @@ export interface SessionBrowserProps {
   config: Config;
   /** Callback when user selects a session to resume */
   onResumeSession: (session: SessionInfo) => void;
+  /** Callback when user selects an external OpenCode session to continue in M31A */
+  onContinueExternalSession?: (
+    session: ExternalSessionSummary,
+    targetProjectDirectory?: string,
+  ) => Promise<void>;
   /** Callback when user deletes a session */
   onDeleteSession: (session: SessionInfo) => Promise<void>;
   /** Callback when user exits the session browser */
@@ -129,6 +138,59 @@ export interface SessionBrowserState {
   >;
   setDeleteError: React.Dispatch<React.SetStateAction<string | null>>;
   setLoadRetryCount: React.Dispatch<React.SetStateAction<number>>;
+
+  // External OpenCode session discovery state
+  externalDiscoverySupported?: boolean;
+  viewMode?: 'native' | 'external';
+  setViewMode?: React.Dispatch<React.SetStateAction<'native' | 'external'>>;
+  externalSnapshot?: OpenCodeDiscoverySnapshot | null;
+  setExternalSnapshot?: React.Dispatch<
+    React.SetStateAction<OpenCodeDiscoverySnapshot | null>
+  >;
+  externalSessions?: ExternalSessionSummary[];
+  setExternalSessions?: React.Dispatch<
+    React.SetStateAction<ExternalSessionSummary[]>
+  >;
+  externalActiveIndex?: number;
+  setExternalActiveIndex?: React.Dispatch<React.SetStateAction<number>>;
+  externalScrollOffset?: number;
+  setExternalScrollOffset?: React.Dispatch<React.SetStateAction<number>>;
+  externalPreviewSession?: ExternalSessionSummary | null;
+  setExternalPreviewSession?: React.Dispatch<
+    React.SetStateAction<ExternalSessionSummary | null>
+  >;
+  externalPreviewText?: string;
+  setExternalPreviewText?: React.Dispatch<React.SetStateAction<string>>;
+  externalPreviewLoading?: boolean;
+  setExternalPreviewLoading?: React.Dispatch<React.SetStateAction<boolean>>;
+  externalDetailsSession?: ExternalSessionSummary | null;
+  setExternalDetailsSession?: React.Dispatch<
+    React.SetStateAction<ExternalSessionSummary | null>
+  >;
+  externalContinuing?: boolean;
+  setExternalContinuing?: React.Dispatch<React.SetStateAction<boolean>>;
+  externalContinueError?: string | null;
+  setExternalContinueError?: React.Dispatch<
+    React.SetStateAction<string | null>
+  >;
+  externalProjectPrompt?: {
+    session: ExternalSessionSummary;
+    input: string;
+    reason: string;
+  } | null;
+  setExternalProjectPrompt?: React.Dispatch<
+    React.SetStateAction<{
+      session: ExternalSessionSummary;
+      input: string;
+      reason: string;
+    } | null>
+  >;
+  onRefreshExternal?: () => void;
+  onPreviewExternal?: (session: ExternalSessionSummary) => void;
+  onTriggerContinueExternal?: (
+    session: ExternalSessionSummary,
+    targetDir?: string,
+  ) => void;
 }
 
 const SESSIONS_PER_PAGE = 20;
@@ -146,6 +208,7 @@ import { SessionListHeader } from './SessionBrowser/SessionListHeader.js';
 import { SessionBrowserLoading } from './SessionBrowser/SessionBrowserLoading.js';
 import { SessionBrowserError } from './SessionBrowser/SessionBrowserError.js';
 import { SessionBrowserEmpty } from './SessionBrowser/SessionBrowserEmpty.js';
+import { ExternalSessionsPanel } from './SessionBrowser/ExternalSessionsPanel.js';
 import {
   sortSessions,
   filterSessions,
@@ -443,6 +506,29 @@ export const useSessionBrowserState = (
   );
   const [previewText, setPreviewText] = useState('');
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [viewMode, setViewMode] = useState<'native' | 'external'>('native');
+  const [externalSnapshot, setExternalSnapshot] =
+    useState<OpenCodeDiscoverySnapshot | null>(null);
+  const [externalSessions, setExternalSessions] = useState<
+    ExternalSessionSummary[]
+  >([]);
+  const [externalActiveIndex, setExternalActiveIndex] = useState(0);
+  const [externalScrollOffset, setExternalScrollOffset] = useState(0);
+  const [externalPreviewSession, setExternalPreviewSession] =
+    useState<ExternalSessionSummary | null>(null);
+  const [externalPreviewText, setExternalPreviewText] = useState('');
+  const [externalPreviewLoading, setExternalPreviewLoading] = useState(false);
+  const [externalDetailsSession, setExternalDetailsSession] =
+    useState<ExternalSessionSummary | null>(null);
+  const [externalContinuing, setExternalContinuing] = useState(false);
+  const [externalContinueError, setExternalContinueError] = useState<
+    string | null
+  >(null);
+  const [externalProjectPrompt, setExternalProjectPrompt] = useState<{
+    session: ExternalSessionSummary;
+    input: string;
+    reason: string;
+  } | null>(null);
 
   const filteredAndSortedSessions = useMemo(() => {
     const archiveFiltered = sessions.filter(
@@ -513,6 +599,30 @@ export const useSessionBrowserState = (
     startIndex,
     endIndex,
     visibleSessions,
+    viewMode,
+    setViewMode,
+    externalSnapshot,
+    setExternalSnapshot,
+    externalSessions,
+    setExternalSessions,
+    externalActiveIndex,
+    setExternalActiveIndex,
+    externalScrollOffset,
+    setExternalScrollOffset,
+    externalPreviewSession,
+    setExternalPreviewSession,
+    externalPreviewText,
+    setExternalPreviewText,
+    externalPreviewLoading,
+    setExternalPreviewLoading,
+    externalDetailsSession,
+    setExternalDetailsSession,
+    externalContinuing,
+    setExternalContinuing,
+    externalContinueError,
+    setExternalContinueError,
+    externalProjectPrompt,
+    setExternalProjectPrompt,
   };
 
   return state;
@@ -732,6 +842,135 @@ export const useSessionBrowserInput = (
 
   useKeypress(
     (key) => {
+      // External project directory confirmation/selection prompt takes input precedence
+      if (state.viewMode === 'external' && state.externalProjectPrompt) {
+        if (key.name === 'escape') {
+          state.setExternalProjectPrompt?.(null);
+          return true;
+        }
+        if (key.name === 'enter') {
+          const prompt = state.externalProjectPrompt;
+          const targetDir = prompt.input.trim();
+          state.setExternalProjectPrompt?.(null);
+          if (targetDir) {
+            state.onTriggerContinueExternal?.(prompt.session, targetDir);
+          }
+          return true;
+        }
+        if (key.name === 'backspace') {
+          state.setExternalProjectPrompt?.((prev) =>
+            prev ? { ...prev, input: prev.input.slice(0, -1) } : null,
+          );
+          return true;
+        }
+        if (
+          key.sequence &&
+          key.sequence.length === 1 &&
+          !key.alt &&
+          !key.ctrl &&
+          !key.cmd
+        ) {
+          state.setExternalProjectPrompt?.((prev) =>
+            prev ? { ...prev, input: prev.input + key.sequence } : null,
+          );
+          return true;
+        }
+        return true;
+      }
+
+      // External OpenCode sessions view input handling
+      if (state.viewMode === 'external') {
+        const extSessions = state.externalSessions ?? [];
+        const extIdx = state.externalActiveIndex ?? 0;
+        const extScroll = state.externalScrollOffset ?? 0;
+        const moveExt = (delta: number) => {
+          const next = Math.max(
+            0,
+            Math.min(extSessions.length - 1, extIdx + delta),
+          );
+          state.setExternalActiveIndex?.(next);
+          if (next < extScroll) {
+            state.setExternalScrollOffset?.(next);
+          } else if (next >= extScroll + 15) {
+            state.setExternalScrollOffset?.(next - 14);
+          }
+        };
+
+        if (key.sequence === 'e' || key.name === 'tab') {
+          state.setViewMode?.('native');
+          return true;
+        }
+        if (key.sequence === 'q' || key.sequence === 'Q') {
+          onExit();
+          return true;
+        }
+        if (key.name === 'escape') {
+          if (state.externalPreviewSession) {
+            state.setExternalPreviewSession?.(null);
+          } else if (state.externalDetailsSession) {
+            state.setExternalDetailsSession?.(null);
+          } else {
+            onExit();
+          }
+          return true;
+        }
+        if (key.name === 'up') {
+          moveExt(-1);
+          return true;
+        }
+        if (key.name === 'down') {
+          moveExt(1);
+          return true;
+        }
+        if (key.name === 'pageup') {
+          moveExt(-15);
+          return true;
+        }
+        if (key.name === 'pagedown') {
+          moveExt(15);
+          return true;
+        }
+        if (key.sequence === 'R' || (key.ctrl && key.name === 'r')) {
+          state.onRefreshExternal?.();
+          return true;
+        }
+        const selectedExt = extSessions[extIdx];
+        if (!selectedExt) {
+          return true;
+        }
+        if (key.sequence === 'i') {
+          state.onPreviewExternal?.(selectedExt);
+          return true;
+        }
+        if (key.sequence === 'D') {
+          state.setExternalDetailsSession?.((cur) =>
+            cur?.externalSessionId === selectedExt.externalSessionId
+              ? null
+              : selectedExt,
+          );
+          return true;
+        }
+        if (key.name === 'enter' || key.sequence === 'c') {
+          if (!state.externalContinuing) {
+            state.onTriggerContinueExternal?.(selectedExt);
+          }
+          return true;
+        }
+        return true;
+      }
+
+      // Toggle from native view to external OpenCode sessions view
+      if (
+        state.externalDiscoverySupported &&
+        !state.isSearchMode &&
+        !state.pendingDeleteSession &&
+        !state.error &&
+        (key.sequence === 'e' || key.name === 'tab')
+      ) {
+        state.setViewMode?.('external');
+        return true;
+      }
+
       // Initial list failures have a dedicated retry/exit path.
       if (state.error) {
         if (key.sequence === 'r' || key.sequence === 'R') {
@@ -964,6 +1203,15 @@ export function SessionBrowserView({
 }: {
   state: SessionBrowserState;
 }): React.JSX.Element {
+  if (state.viewMode === 'external' && state.externalDiscoverySupported) {
+    return (
+      <ExternalSessionsPanel
+        state={state}
+        formatRelativeTime={formatRelativeTime}
+      />
+    );
+  }
+
   if (state.loading) {
     return <SessionBrowserLoading />;
   }
@@ -973,11 +1221,32 @@ export function SessionBrowserView({
   }
 
   if (state.sessions.length === 0) {
+    if (state.externalDiscoverySupported) {
+      const extCount = state.externalSessions?.length ?? 0;
+      return (
+        <Box flexDirection="column" paddingX={1}>
+          <SessionBrowserEmpty />
+          <Text color={theme.text.accent}>
+            OpenCode External Sessions: {extCount} discovered · Press e or Tab
+            to browse & continue in M31A
+          </Text>
+        </Box>
+      );
+    }
     return <SessionBrowserEmpty />;
   }
   return (
     <Box flexDirection="column" paddingX={1}>
       <SessionListHeader state={state} />
+      {state.externalDiscoverySupported && !state.isSearchMode && (
+        <Text color={theme.text.secondary}>
+          Source: Native M31A │ OpenCode External Sessions:{' '}
+          <Text bold color={theme.text.accent}>
+            {state.externalSessions?.length ?? 0} discovered
+          </Text>{' '}
+          (press <Text bold>e</Text> or <Text bold>Tab</Text> to view)
+        </Text>
+      )}
 
       {state.pendingDeleteSession && (
         <Box
@@ -1075,11 +1344,18 @@ export function SessionBrowserView({
 export function SessionBrowser({
   config,
   onResumeSession,
+  onContinueExternalSession,
   onDeleteSession,
   onExit,
 }: SessionBrowserProps): React.JSX.Element {
   // Use all our custom hooks
   const state = useSessionBrowserState();
+  const discoveryService =
+    typeof config.getOpenCodeDiscoveryService === 'function'
+      ? config.getOpenCodeDiscoveryService()
+      : undefined;
+  state.externalDiscoverySupported = Boolean(discoveryService);
+
   useLoadSessions(config, state);
   const moveSelection = useMoveSelection(state);
   const cycleSortOrder = useCycleSortOrder(state);
@@ -1090,8 +1366,225 @@ export function SessionBrowser({
   const previewSession = state.previewSession;
   const setActiveIndex = state.setActiveIndex;
   const setScrollOffset = state.setScrollOffset;
+  const setExternalSnapshot = state.setExternalSnapshot;
+  const setExternalSessions = state.setExternalSessions;
+  const setExternalPreviewSession = state.setExternalPreviewSession;
+  const setExternalPreviewText = state.setExternalPreviewText;
+  const setExternalPreviewLoading = state.setExternalPreviewLoading;
+  const externalPreviewSession = state.externalPreviewSession;
+  const setExternalContinuing = state.setExternalContinuing;
+  const setExternalContinueError = state.setExternalContinueError;
+  const setExternalProjectPrompt = state.setExternalProjectPrompt;
   const latestStateRef = useRef(state);
   latestStateRef.current = state;
+
+  // Enrich discovered OpenCode sessions with native import status without blocking UI
+  const applyExternalSnapshot = useCallback(
+    async (snap: OpenCodeDiscoverySnapshot) => {
+      setExternalSnapshot?.(snap);
+      try {
+        const registry = new ExternalImportRegistry();
+        const records = await registry.listAll();
+        const byKey = new Map(
+          records.map((r) => [
+            `${r.sourceInstance}::${r.externalSessionId}`,
+            r,
+          ]),
+        );
+        const enriched = snap.sessions.map((s) => {
+          const rec = byKey.get(`${s.sourceInstance}::${s.externalSessionId}`);
+          if (!rec) {
+            return { ...s, importStatus: 'not_imported' as const };
+          }
+          const importStatus =
+            rec.sourceFingerprint !== s.sourceFingerprint
+              ? ('source_updated' as const)
+              : rec.continuedInM31a
+                ? ('continued' as const)
+                : ('imported' as const);
+          return {
+            ...s,
+            importStatus,
+            importedNativeSessionId: rec.nativeSessionId,
+          };
+        });
+        setExternalSessions?.(enriched);
+      } catch {
+        setExternalSessions?.(snap.sessions);
+      }
+    },
+    [setExternalSnapshot, setExternalSessions],
+  );
+
+  useEffect(() => {
+    if (!discoveryService) {
+      return;
+    }
+    let cancelled = false;
+    const handleUpdate = (snap: OpenCodeDiscoverySnapshot) => {
+      if (!cancelled) {
+        void applyExternalSnapshot(snap);
+      }
+    };
+    discoveryService.on('updated', handleUpdate);
+
+    void discoveryService.loadCachedMetadata().then((cached) => {
+      if (!cancelled) {
+        void applyExternalSnapshot(cached);
+      }
+    });
+    void discoveryService.refreshInBackground('session_browser_open');
+
+    return () => {
+      cancelled = true;
+      discoveryService.off('updated', handleUpdate);
+    };
+  }, [discoveryService, applyExternalSnapshot]);
+
+  state.onRefreshExternal = useCallback(() => {
+    if (!discoveryService) return;
+    setExternalContinueError?.(null);
+    void discoveryService.discoverSessions({ force: true, trigger: 'manual' });
+  }, [discoveryService, setExternalContinueError]);
+
+  state.onPreviewExternal = useCallback(
+    (session: ExternalSessionSummary) => {
+      setExternalPreviewSession?.((cur) =>
+        cur?.externalSessionId === session.externalSessionId ? null : session,
+      );
+      setExternalPreviewText?.('');
+    },
+    [setExternalPreviewSession, setExternalPreviewText],
+  );
+
+  useEffect(() => {
+    if (!discoveryService || !externalPreviewSession) {
+      setExternalPreviewLoading?.(false);
+      setExternalPreviewText?.('');
+      return;
+    }
+    let cancelled = false;
+    setExternalPreviewLoading?.(true);
+    void discoveryService
+      .fetchNormalizedTranscript(externalPreviewSession.externalSessionId)
+      .then((transcript) => {
+        if (cancelled) return;
+        const lines: string[] = [];
+        for (const msg of transcript.messages.slice(-10)) {
+          if (msg.kind === 'user' && msg.text) {
+            lines.push(
+              `You: ${msg.text.length > 260 ? `${msg.text.slice(0, 257)}…` : msg.text}`,
+            );
+          } else if (msg.kind === 'assistant') {
+            if (msg.text) {
+              lines.push(
+                `OpenCode: ${msg.text.length > 260 ? `${msg.text.slice(0, 257)}…` : msg.text}`,
+              );
+            }
+            if (msg.toolActivities.length > 0) {
+              const toolsDesc = msg.toolActivities
+                .map((t) => `${t.name}[${t.state}]`)
+                .join(', ');
+              lines.push(`  [Tools (read-only): ${toolsDesc}]`);
+            }
+            if (msg.isIncomplete || msg.error) {
+              lines.push(
+                `  [INTERRUPTED: ${msg.error?.message ?? 'incomplete turn'}]`,
+              );
+            }
+          } else if (msg.kind === 'shell' && msg.shellCommand) {
+            lines.push(
+              `  [Shell (read-only): ${msg.shellCommand}${msg.shellExitCode !== undefined ? ` exit=${msg.shellExitCode}` : ''}]`,
+            );
+          }
+        }
+        setExternalPreviewText?.(lines.join('\n\n'));
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setExternalPreviewText?.(
+            err instanceof Error
+              ? `Preview unavailable: ${err.message}`
+              : 'Preview unavailable.',
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setExternalPreviewLoading?.(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    discoveryService,
+    externalPreviewSession,
+    setExternalPreviewLoading,
+    setExternalPreviewText,
+  ]);
+
+  state.onTriggerContinueExternal = useCallback(
+    (session: ExternalSessionSummary, confirmedTargetDir?: string) => {
+      if (!onContinueExternalSession) {
+        setExternalContinueError?.(
+          'External session continuation handler is not configured.',
+        );
+        return;
+      }
+
+      if (!confirmedTargetDir) {
+        const sourceDir = session.projectDirectory?.trim();
+        const currentRoot = config.getProjectRoot?.() ?? process.cwd();
+        let sourceDirExists = false;
+        if (sourceDir) {
+          try {
+            sourceDirExists = fs.statSync(sourceDir).isDirectory();
+          } catch {
+            sourceDirExists = false;
+          }
+        }
+
+        if (!sourceDir || !sourceDirExists) {
+          setExternalProjectPrompt?.({
+            session,
+            input: currentRoot,
+            reason: sourceDir
+              ? `Original OpenCode project directory "${sourceDir}" does not exist or is inaccessible. Enter an existing directory to associate:`
+              : 'OpenCode session has no project directory metadata. Enter a project directory explicitly:',
+          });
+          return;
+        }
+
+        if (path.resolve(sourceDir) !== path.resolve(currentRoot)) {
+          setExternalProjectPrompt?.({
+            session,
+            input: sourceDir,
+            reason: `Session directory (${sourceDir}) differs from current workspace (${currentRoot}). Confirm target directory:`,
+          });
+          return;
+        }
+      }
+
+      const targetDir = confirmedTargetDir ?? session.projectDirectory;
+      setExternalContinueError?.(null);
+      setExternalContinuing?.(true);
+      void onContinueExternalSession(session, targetDir)
+        .catch((err: unknown) => {
+          setExternalContinueError?.(
+            err instanceof Error ? err.message : String(err),
+          );
+        })
+        .finally(() => {
+          setExternalContinuing?.(false);
+        });
+    },
+    [
+      config,
+      onContinueExternalSession,
+      setExternalContinueError,
+      setExternalContinuing,
+      setExternalProjectPrompt,
+    ],
+  );
 
   const updateMetadata = useCallback(
     async (

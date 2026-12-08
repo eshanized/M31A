@@ -197,9 +197,12 @@ export function convertSessionToClientHistory(
         // 2. Add content (usually just text in legacy)
         modelParts.push(...contentParts);
 
-        // 3. Add tool calls from metadata
-        if (msg.toolCalls && msg.toolCalls.length > 0) {
-          for (const toolCall of msg.toolCalls) {
+        // 3. Add tool calls from metadata (excluding external read-only records)
+        const executableToolCalls = (msg.toolCalls ?? []).filter(
+          (tc) => !tc.isExternalReadOnly,
+        );
+        if (executableToolCalls.length > 0) {
+          for (const toolCall of executableToolCalls) {
             modelParts.push({
               functionCall: {
                 id: toolCall.id,
@@ -221,7 +224,10 @@ export function convertSessionToClientHistory(
         });
 
         // 4. Generate tool response turns
-        if (msg.toolCalls && msg.toolCalls.length > 0) {
+        const executableToolCalls = (msg.toolCalls ?? []).filter(
+          (tc) => !tc.isExternalReadOnly,
+        );
+        if (executableToolCalls.length > 0) {
           const recordedResponseIds = new Set<string>();
           let hasUntrackedFunctionResponse = false;
           let targetUserMsgId: string | undefined;
@@ -245,7 +251,7 @@ export function convertSessionToClientHistory(
           }
 
           const functionResponseParts: Part[] = [];
-          for (const toolCall of msg.toolCalls) {
+          for (const toolCall of executableToolCalls) {
             const isAlreadyRecorded = toolCall.id
               ? recordedResponseIds.has(toolCall.id)
               : hasUntrackedFunctionResponse;

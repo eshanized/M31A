@@ -230,6 +230,7 @@ export const DialogManager = ({
       <SessionBrowser
         config={config}
         onResumeSession={uiActions.handleResumeSession}
+        onContinueExternalSession={uiActions.handleContinueExternalSession}
         onDeleteSession={uiActions.handleDeleteSession}
         onExit={uiActions.closeSessionBrowser}
       />

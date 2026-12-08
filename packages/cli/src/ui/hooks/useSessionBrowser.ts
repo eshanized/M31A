@@ -6,8 +6,13 @@ import {
   convertSessionToClientHistory,
   uiTelemetryService,
   loadConversationRecord,
+  importOpenCodeSession,
+  ExternalImportRegistry,
+  type ExternalSessionSummary,
+  type HistoryTurn,
+  type Config,
+  type ResumedSessionData,
 } from '@m31a/core';
-import type { HistoryTurn, Config, ResumedSessionData } from '@m31a/core';
 import {
   convertSessionToHistoryFormats,
   type SessionInfo,
@@ -26,6 +31,7 @@ export const useSessionBrowser = (
     >,
     resumedSessionData: ResumedSessionData,
   ) => Promise<void>,
+  onTriggerContinuation?: (prompt: string) => void,
 ) => {
   const [isSessionBrowserOpen, setIsSessionBrowserOpen] = useState(false);
 
@@ -91,6 +97,79 @@ export const useSessionBrowser = (
         }
       },
       [config, onLoadHistory],
+    ),
+
+    /**
+     * Fetches the full OpenCode transcript, builds a continuation assessment,
+     * imports it into a native M31A session, restores it, and starts continuation.
+     */
+    handleContinueExternalSession: useCallback(
+      async (
+        session: ExternalSessionSummary,
+        targetProjectDirectory?: string,
+      ) => {
+        const discoveryService = config.getOpenCodeDiscoveryService?.();
+        if (!discoveryService) {
+          throw new Error('OpenCode discovery service is unavailable.');
+        }
+
+        const transcript = await discoveryService.fetchNormalizedTranscript(
+          session.externalSessionId,
+        );
+        const importResult = await importOpenCodeSession(transcript, {
+          targetProjectDirectory:
+            targetProjectDirectory ?? session.projectDirectory,
+        });
+
+        const {
+          resumedSessionData,
+          activeClientHistory,
+          assessmentError,
+          readyForContinuation,
+          continuationPrompt,
+          projectDirectory,
+        } = importResult;
+
+        config.setSessionId(resumedSessionData.conversation.sessionId);
+        uiTelemetryService.hydrate(resumedSessionData.conversation);
+
+        if (projectDirectory) {
+          config.getWorkspaceContext?.().addDirectories([projectDirectory]);
+        }
+
+        const historyData = convertSessionToHistoryFormats(
+          resumedSessionData.conversation.messages,
+        );
+        await onLoadHistory(
+          historyData.uiHistory,
+          activeClientHistory,
+          resumedSessionData,
+        );
+
+        const registry = new ExternalImportRegistry();
+        if (readyForContinuation) {
+          await registry.markContinued(
+            'opencode',
+            transcript.session.sourceInstance,
+            transcript.session.externalSessionId,
+          );
+        }
+
+        setIsSessionBrowserOpen(false);
+
+        if (!readyForContinuation) {
+          coreEvents.emitFeedback(
+            'warning',
+            `Imported OpenCode session "${transcript.session.title}", but continuation assessment failed (${assessmentError ?? 'unknown error'}). Review the recovered history before continuing.`,
+          );
+          return;
+        }
+
+        if (onTriggerContinuation) {
+          onTriggerContinuation(continuationPrompt);
+        }
+      },
+      [config, onLoadHistory, onTriggerContinuation],
     ),
 
     /**

@@ -59,8 +59,12 @@ Writes are append-only, one JSON object plus a newline per line.
 
 Optional `memoryScratchpad` has `version: 1` and may contain
 `workflowSummary`, `toolSequence`, `touchedPaths`, and `validationStatus` of
-`passed`, `failed`, or `unknown`. Sessions created before History V2 omit the
-`history` field and continue to load as standalone root conversations.
+`passed`, `failed`, or `unknown`. Sessions imported from OpenCode also include
+an `externalSource` object (`version: 1`, `provider: "opencode"`,
+`externalSessionId`, `sourceInstance`, `projectDirectory`, `importedAt`,
+`parserVersion`, `sourceFingerprint`, and `continuedInM31a`). Sessions created
+before History V2 omit the `history` field and continue to load as standalone
+root conversations.
 
 ## Message records
 

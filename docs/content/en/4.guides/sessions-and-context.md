@@ -114,5 +114,6 @@ skipped, and `context.loadMemoryFromIncludeDirectories` controls whether their
 
 ## Next steps
 
+- Read [External session continuation](/en/guides/external-session-continuation) to continue unfinished OpenCode sessions in M31A.
 - Read [Worktrees](/en/guides/worktrees) for isolated sessions.
 - Read [Headless mode](/en/guides/headless-mode) for scripted session usage.

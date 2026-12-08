@@ -632,6 +632,9 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
       directories: metadata.directories,
       kind: metadata.kind,
       history: metadata.history,
+      ...(metadata.externalSource
+        ? { externalSource: metadata.externalSource }
+        : {}),
       historyEvents: [
         ...filterValidHistoryEvents(metadata.historyEvents),
         ...historyEvents,
@@ -855,6 +858,9 @@ export class ChatRecordingService {
               activeSkills: this.cachedConversation.activeSkills,
               summary: this.cachedConversation.summary,
               history: this.cachedConversation.history,
+              ...(this.cachedConversation.externalSource
+                ? { externalSource: this.cachedConversation.externalSource }
+                : {}),
             };
             const migratedEvents = filterValidHistoryEvents(
               this.cachedConversation.historyEvents,

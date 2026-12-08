@@ -12,6 +12,7 @@ import {
   type ConversationRecord,
   type MessageRecord,
   CoreToolCallStatus,
+  importOpenCodeSession,
   loadConversationRecord,
 } from '@m31a/core';
 import {
@@ -40,6 +41,10 @@ vi.mock('@m31a/core', async (importOriginal) => {
       hydrate: vi.fn(),
     },
     loadConversationRecord: vi.fn(),
+    importOpenCodeSession: vi.fn(
+      (...args: Parameters<typeof actual.importOpenCodeSession>) =>
+        actual.importOpenCodeSession(...args),
+    ),
   };
 });
 
@@ -159,6 +164,253 @@ describe('useSessionBrowser', () => {
       expect.any(Error),
     );
     expect(result.current.isSessionBrowserOpen).toBe(false);
+  });
+
+  it('should continue an external OpenCode session, hydrate telemetry, load history, and trigger continuation', async () => {
+    const os = await import('node:os');
+    const fs = await import('node:fs');
+    const realNodePath =
+      await vi.importActual<typeof import('node:path')>('node:path');
+    const tmpProject = fs.mkdtempSync(
+      realNodePath.join(os.tmpdir(), 'm31a-hook-ext-'),
+    );
+    const tmpChatsParent = realNodePath.join(tmpProject, '.m31a-tmp');
+    fs.mkdirSync(tmpChatsParent, { recursive: true });
+
+    const mockTranscript = {
+      provider: 'opencode' as const,
+      parserVersion: '1.0.0',
+      providerVersion: '2.4.6',
+      session: {
+        provider: 'opencode' as const,
+        externalSessionId: 'ses_hook_ext_1',
+        sourceInstance: 'cli:/usr/bin/opencode',
+        title: 'Continue hook test',
+        projectDirectory: tmpProject,
+        createdAt: '2026-12-08T10:00:00.000Z',
+        updatedAt: '2026-12-08T10:05:00.000Z',
+        discoveryScope: 'global' as const,
+        sourceFingerprint: 'fp-hook-1',
+      },
+      messages: [
+        {
+          id: 'm1',
+          kind: 'user' as const,
+          timestamp: '2026-12-08T10:00:01.000Z',
+          text: 'Finish feature X',
+          toolActivities: [],
+          fileReferences: [],
+        },
+      ],
+      snapshotTakenAt: '2026-12-08T10:06:00.000Z',
+      snapshotIsActive: false,
+      hasInterruptedTurn: true,
+      sourceFingerprint: 'fp-hook-1',
+      warnings: [],
+    };
+
+    const addDirectories = vi.fn();
+    const extConfig = {
+      storage: {
+        getProjectTempDir: vi.fn().mockReturnValue(tmpChatsParent),
+      },
+      setSessionId: vi.fn(),
+      getSessionId: vi.fn().mockReturnValue(MOCKED_CURRENT_SESSION_ID),
+      getWorkspaceContext: vi.fn().mockReturnValue({ addDirectories }),
+      getOpenCodeDiscoveryService: vi.fn().mockReturnValue({
+        fetchNormalizedTranscript: vi.fn().mockResolvedValue(mockTranscript),
+      }),
+      getM31aClient: vi.fn().mockReturnValue({
+        getChatRecordingService: vi.fn(),
+      }),
+    } as unknown as Config;
+
+    const onTriggerContinuation = vi.fn();
+    mockedPath.join.mockImplementation((...args) => realNodePath.join(...args));
+    mockedPath.dirname.mockImplementation((p) => realNodePath.dirname(p));
+    mockedPath.basename.mockImplementation((p, ext) =>
+      realNodePath.basename(p, ext),
+    );
+    mockedPath.resolve.mockImplementation((...args) =>
+      realNodePath.resolve(...args),
+    );
+    mockedPath.relative.mockImplementation((from, to) =>
+      realNodePath.relative(from, to),
+    );
+
+    try {
+      const { result } = await renderHook(() =>
+        useSessionBrowser(extConfig, mockOnLoadHistory, onTriggerContinuation),
+      );
+
+      await act(async () => {
+        result.current.openSessionBrowser();
+      });
+      expect(result.current.isSessionBrowserOpen).toBe(true);
+
+      await act(async () => {
+        await result.current.handleContinueExternalSession(
+          mockTranscript.session,
+          tmpProject,
+        );
+      });
+
+      expect(extConfig.setSessionId).toHaveBeenCalled();
+      expect(uiTelemetryService.hydrate).toHaveBeenCalled();
+      expect(addDirectories).toHaveBeenCalledWith([tmpProject]);
+      expect(mockOnLoadHistory).toHaveBeenCalled();
+      expect(onTriggerContinuation).toHaveBeenCalledWith(
+        expect.stringContaining('Continue the unfinished engineering task'),
+      );
+      expect(result.current.isSessionBrowserOpen).toBe(false);
+    } finally {
+      fs.rmSync(tmpProject, { recursive: true, force: true });
+    }
+  });
+
+  it('closes session browser, handles deleteSession success/error, and covers external continuation fallback branches', async () => {
+    const deleteSession = vi.fn().mockResolvedValue(undefined);
+    const localConfig = {
+      storage: mockConfig.storage,
+      setSessionId: mockConfig.setSessionId,
+      getSessionId: mockConfig.getSessionId,
+      getM31aClient: vi.fn().mockReturnValue({
+        getChatRecordingService: vi.fn().mockReturnValue({
+          deleteSession,
+        }),
+      }),
+      getOpenCodeDiscoveryService: vi.fn().mockReturnValue(undefined),
+    } as unknown as Config;
+
+    const { result } = await renderHook(() =>
+      useSessionBrowser(localConfig, mockOnLoadHistory),
+    );
+
+    await act(async () => {
+      result.current.openSessionBrowser();
+    });
+    expect(result.current.isSessionBrowserOpen).toBe(true);
+    await act(async () => {
+      result.current.closeSessionBrowser();
+    });
+    expect(result.current.isSessionBrowserOpen).toBe(false);
+
+    // handleDeleteSession success
+    await act(async () => {
+      await result.current.handleDeleteSession({
+        id: 's1',
+        file: 's1.jsonl',
+        fileName: 's1.jsonl',
+      } as SessionInfo);
+    });
+    expect(deleteSession).toHaveBeenCalledWith('s1.jsonl');
+
+    // handleDeleteSession error emits feedback and rethrows
+    deleteSession.mockRejectedValueOnce(new Error('delete boom'));
+    await expect(
+      act(async () => {
+        await result.current.handleDeleteSession({
+          id: 's2',
+          file: 's2.jsonl',
+          fileName: 's2.jsonl',
+        } as SessionInfo);
+      }),
+    ).rejects.toThrow('delete boom');
+    expect(coreEvents.emitFeedback).toHaveBeenCalledWith(
+      'error',
+      'Error deleting session:',
+      expect.any(Error),
+    );
+
+    // handleContinueExternalSession throws when discovery service unavailable
+    await expect(
+      result.current.handleContinueExternalSession({
+        provider: 'opencode',
+        externalSessionId: 'ses_missing_svc',
+        sourceInstance: 'cli',
+        title: 'Missing Svc',
+        createdAt: '2026-12-08T10:00:00.000Z',
+        updatedAt: '2026-12-08T10:00:00.000Z',
+        archived: false,
+        isActive: false,
+        discoveryScope: 'global',
+        sourceFingerprint: 'fp',
+      }),
+    ).rejects.toThrow('OpenCode discovery service is unavailable.');
+
+    // handleContinueExternalSession when readyForContinuation=false & omitted targetProjectDirectory
+    const warnTranscript = {
+      provider: 'opencode' as const,
+      parserVersion: '1.0.0',
+      session: {
+        provider: 'opencode' as const,
+        externalSessionId: 'ses_warn',
+        sourceInstance: 'cli',
+        title: 'Warn session',
+        projectDirectory: '/tmp/proj',
+        createdAt: '2026-12-08T10:00:00.000Z',
+        updatedAt: '2026-12-08T10:00:00.000Z',
+        archived: false,
+        isActive: false,
+        discoveryScope: 'global' as const,
+        sourceFingerprint: 'fp-w',
+      },
+      messages: [],
+      snapshotTakenAt: '2026-12-08T10:00:00.000Z',
+      snapshotIsActive: false,
+      hasInterruptedTurn: false,
+      sourceFingerprint: 'fp-w',
+      warnings: [],
+    };
+    const onTriggerContinuation = vi.fn();
+    const warnConfig = {
+      storage: {
+        getProjectTempDir: vi.fn().mockReturnValue(MOCKED_PROJECT_TEMP_DIR),
+      },
+      setSessionId: vi.fn(),
+      getSessionId: vi.fn().mockReturnValue('cur'),
+      getM31aClient: vi.fn().mockReturnValue({
+        getChatRecordingService: vi.fn(),
+        initializeChat: vi.fn().mockResolvedValue(undefined),
+      }),
+      getOpenCodeDiscoveryService: vi.fn().mockReturnValue({
+        fetchNormalizedTranscript: vi.fn().mockResolvedValue(warnTranscript),
+      }),
+      getWorkspaceContext: vi.fn().mockReturnValue({ addDirectories: vi.fn() }),
+    } as unknown as Config;
+
+    vi.mocked(importOpenCodeSession).mockResolvedValueOnce({
+      action: 'created',
+      resumedSessionData: {
+        conversation: {
+          sessionId: 'nat-w1',
+          projectHash: 'h',
+          startTime: '2026-12-08T10:00:00.000Z',
+          lastUpdated: '2026-12-08T10:00:00.000Z',
+          messages: [],
+        },
+        filePath: '/tmp/nat-w1.jsonl',
+      },
+      assessmentError: undefined,
+      readyForContinuation: false,
+      activeClientHistory: [],
+      continuationPrompt: '',
+      projectDirectory: '/tmp/proj',
+    });
+
+    const { result: warnResult } = await renderHook(() =>
+      useSessionBrowser(warnConfig, mockOnLoadHistory, onTriggerContinuation),
+    );
+    await act(async () => {
+      await warnResult.current.handleContinueExternalSession(
+        warnTranscript.session,
+      );
+    });
+    expect(coreEvents.emitFeedback).toHaveBeenCalledWith(
+      'warning',
+      expect.stringContaining('unknown error'),
+    );
+    expect(onTriggerContinuation).not.toHaveBeenCalled();
   });
 });
 

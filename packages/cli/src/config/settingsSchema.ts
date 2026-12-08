@@ -35,7 +35,10 @@ import {
   type CustomTheme,
   type SandboxConfig,
 } from '@m31a/core';
-import type { SessionRetentionSettings } from './settings.js';
+import type {
+  SessionRetentionSettings,
+  ExternalSessionsSettings,
+} from './settings.js';
 import { DEFAULT_MIN_RETENTION } from '../utils/sessionCleanup.js';
 
 export type SettingsType =
@@ -473,6 +476,61 @@ const SETTINGS_SCHEMA = {
         description:
           'Log full Code Customization (RAG) retrieved snippets to a local file for debugging.',
         showInDialog: true,
+      },
+      externalSessions: {
+        type: 'object',
+        label: 'External Session Continuation',
+        category: 'General',
+        requiresRestart: false,
+        default: undefined as ExternalSessionsSettings | undefined,
+        description:
+          'Settings for automatic discovery and continuation of external coding-agent sessions.',
+        showInDialog: false,
+        properties: {
+          opencode: {
+            type: 'object',
+            label: 'OpenCode Integration',
+            category: 'General',
+            requiresRestart: false,
+            default: undefined as
+              | ExternalSessionsSettings['opencode']
+              | undefined,
+            description: 'OpenCode session discovery and import settings.',
+            showInDialog: false,
+            properties: {
+              enabled: {
+                type: 'boolean',
+                label: 'Enable OpenCode Discovery',
+                category: 'General',
+                requiresRestart: false,
+                default: true,
+                description:
+                  'Automatically discover OpenCode sessions on startup and in the Session Browser.',
+                showInDialog: true,
+              },
+              executablePath: {
+                type: 'string',
+                label: 'OpenCode Executable Path',
+                category: 'General',
+                requiresRestart: false,
+                default: undefined as string | undefined,
+                description:
+                  'Optional custom path to the OpenCode CLI executable.',
+                showInDialog: true,
+              },
+              serverUrl: {
+                type: 'string',
+                label: 'OpenCode Server URL',
+                category: 'General',
+                requiresRestart: false,
+                default: undefined as string | undefined,
+                description:
+                  'Optional local OpenCode HTTP server URL (for example http://127.0.0.1:4096).',
+                showInDialog: true,
+              },
+            },
+          },
+        },
       },
     },
   },

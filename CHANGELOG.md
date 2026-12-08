@@ -10,6 +10,18 @@ and this project adheres to
 
 ### Added
 
+- **OpenCode External Session Continuation (`@m31a/core`, `@m31a/cli`,
+  `docs/`):** Added automatic non-blocking OpenCode discovery
+  (`OpenCodeDiscoveryService` via local OpenCode HTTP API and executable/CLI
+  fallback), secret-redacting transcript retrieval and incomplete-turn
+  preservation (`normalizeOpenCodeTranscript`), read-only repository/Git and
+  `.m31a/.space/` Engineering Workspace continuation assessment
+  (`buildContinuationAssessment`), idempotent native JSONL session import with
+  read-only external tool activity preservation (`importOpenCodeSession`,
+  `ExternalImportRegistry`), `general.externalSessions.opencode` settings, and
+  an interactive **Continue in M31A** Session Browser workflow
+  (`ExternalSessionsPanel`, `useSessionBrowser`) with unit, UI, and integration
+  tests plus guide and reference documentation.
 - **OrcaRouter built-in provider (`@m31a/core`, `@m31a/cli`):** Added
   first-class `orcarouter` provider with isolated `ORCAROUTER_API_KEY`,
   `ORCAROUTER_BASE_URL`, and `ORCAROUTER_MODEL` configuration (default model

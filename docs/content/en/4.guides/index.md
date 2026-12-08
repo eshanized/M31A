@@ -15,6 +15,7 @@ This section explains how to operate M31A beyond the initial setup. Start with t
 - [Approval modes](/en/guides/approval-modes)
 - [Built-in tools](/en/guides/tools)
 - [Sessions and context](/en/guides/sessions-and-context)
+- [External session continuation](/en/guides/external-session-continuation)
 - [Git worktrees](/en/guides/worktrees)
 - [Headless mode](/en/guides/headless-mode)
 - [Best practices](/en/guides/best-practices)

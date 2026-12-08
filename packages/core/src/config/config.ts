@@ -143,6 +143,10 @@ import { ImpactService } from '../impact/service.js';
 import { ImpactAnalysisTool } from '../tools/impact-analysis.js';
 import { EngineeringLifecycleService } from '../engineering/service.js';
 import {
+  OpenCodeDiscoveryService,
+  type ExternalSessionConfig,
+} from '../external/index.js';
+import {
   SpaceManageTool,
   SpaceQueryTool,
   SpaceValidateTool,
@@ -784,6 +788,13 @@ export interface ConfigParameters {
   }>;
   enableConseca?: boolean;
   logRagSnippets?: boolean;
+  externalSessions?: Partial<{
+    opencode: Partial<{
+      enabled: boolean;
+      executablePath: string;
+      serverUrl: string;
+    }>;
+  }>;
 }
 
 /**
@@ -834,6 +845,8 @@ export class Config implements McpContext, AgentLoopContext {
   private trackerService?: TrackerService;
   private impactService?: ImpactService;
   private engineeringService?: EngineeringLifecycleService;
+  private readonly externalSessionConfig: ExternalSessionConfig;
+  private openCodeDiscoveryService?: OpenCodeDiscoveryService;
   private readonly scopedImpactServices = new Map<
     WorkspaceContext,
     ImpactService
@@ -1308,6 +1321,13 @@ export class Config implements McpContext, AgentLoopContext {
       params.extensionLoader ?? new SimpleExtensionLoader([]);
     this._enabledExtensions = params.enabledExtensions ?? [];
     this.noBrowser = params.noBrowser ?? false;
+    this.externalSessionConfig = {
+      opencode: {
+        enabled: params.externalSessions?.opencode?.enabled ?? true,
+        executablePath: params.externalSessions?.opencode?.executablePath,
+        serverUrl: params.externalSessions?.opencode?.serverUrl,
+      },
+    };
     this.summarizeToolOutput = params.summarizeToolOutput;
     this.folderTrust = params.folderTrust ?? false;
     this.includeDirectoryTree = params.includeDirectoryTree ?? true;
@@ -1606,6 +1626,18 @@ export class Config implements McpContext, AgentLoopContext {
 
     await this.m31aClient.initialize();
     this.initialized = true;
+
+    if (
+      this.externalSessionConfig.opencode.enabled &&
+      process.env['NODE_ENV'] !== 'test' &&
+      !process.env['VITEST']
+    ) {
+      const discovery = this.getOpenCodeDiscoveryService();
+      void discovery.refreshInBackground('startup');
+      this.workspaceContext.onDirectoriesChanged(() => {
+        discovery.setWorkspaceDirectory(this.targetDir);
+      });
+    }
   }
 
   getContentGenerator(): ContentGenerator {
@@ -3032,6 +3064,22 @@ export class Config implements McpContext, AgentLoopContext {
       });
     }
     return this.engineeringService;
+  }
+
+  getExternalSessionConfig(): ExternalSessionConfig {
+    return {
+      opencode: { ...this.externalSessionConfig.opencode },
+    };
+  }
+
+  getOpenCodeDiscoveryService(): OpenCodeDiscoveryService {
+    if (!this.openCodeDiscoveryService) {
+      this.openCodeDiscoveryService = new OpenCodeDiscoveryService({
+        config: this.externalSessionConfig.opencode,
+        cwd: this.targetDir,
+      });
+    }
+    return this.openCodeDiscoveryService;
   }
 
   getLspConfig(): LspConfig {

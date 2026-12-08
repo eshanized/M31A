@@ -313,3 +313,4 @@ export * from './lsp/index.js';
 export * from './tools/lsp.js';
 export * from './engineering/index.js';
 export * from './tools/engineeringSpaceTools.js';
+export * from './external/index.js';

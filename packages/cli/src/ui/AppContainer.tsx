@@ -993,6 +993,15 @@ const AppContainerImpl = ({
 
   // Session browser and resume functionality
   const isM31aClientInitialized = config.getM31aClient()?.isInitialized();
+  const submitQueryRef = useRef<
+    ((query: Array<{ text: string }>) => Promise<void>) | null
+  >(null);
+
+  const triggerExternalContinuation = useCallback((prompt: string) => {
+    setTimeout(() => {
+      void submitQueryRef.current?.([{ text: prompt }]);
+    }, 0);
+  }, []);
 
   const { loadHistoryForResume, isResuming } = useSessionResume({
     config,
@@ -1007,8 +1016,28 @@ const AppContainerImpl = ({
     openSessionBrowser,
     closeSessionBrowser,
     handleResumeSession,
+    handleContinueExternalSession,
     handleDeleteSession: handleDeleteSessionSync,
-  } = useSessionBrowser(config, loadHistoryForResume);
+  } = useSessionBrowser(
+    config,
+    loadHistoryForResume,
+    triggerExternalContinuation,
+  );
+
+  useEffect(() => {
+    if (process.platform === 'win32') {
+      return;
+    }
+    const handleSigCont = () => {
+      void config
+        .getOpenCodeDiscoveryService?.()
+        .refreshInBackground('resume_background');
+    };
+    process.on('SIGCONT', handleSigCont);
+    return () => {
+      process.off('SIGCONT', handleSigCont);
+    };
+  }, [config]);
   // Wrap handleDeleteSession to return a Promise for UIActions interface
   const handleDeleteSession = useCallback(
     async (session: SessionInfo): Promise<void> => {
@@ -1531,6 +1560,7 @@ const AppContainerImpl = ({
   toggleBackgroundTasksRef.current = toggleBackgroundTasks;
   isBackgroundTaskVisibleRef.current = isBackgroundTaskVisible;
   backgroundTasksRef.current = backgroundTasks;
+  submitQueryRef.current = submitQuery;
 
   const {
     activeBackgroundTaskPid,
@@ -3058,6 +3088,7 @@ const AppContainerImpl = ({
       openSessionBrowser,
       closeSessionBrowser,
       handleResumeSession,
+      handleContinueExternalSession,
       handleDeleteSession,
       setQueueErrorMessage,
       addMessage,
@@ -3140,6 +3171,7 @@ const AppContainerImpl = ({
       openSessionBrowser,
       closeSessionBrowser,
       handleResumeSession,
+      handleContinueExternalSession,
       handleDeleteSession,
       setQueueErrorMessage,
       addMessage,
