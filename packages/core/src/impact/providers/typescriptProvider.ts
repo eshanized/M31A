@@ -1502,16 +1502,48 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
     return { target: this.substituteExportPattern(exportsMap[match.key], capture) };
   }
 
-  private resolvePackageExportTargets(packageDir: string, targets: readonly string[], knownFiles: ReadonlySet<string>): { filePath: string; fromDistFallback: boolean } | null {
+  private resolvePackageExportTargets(
+    packageDir: string,
+    targets: readonly string[],
+    knownFiles: ReadonlySet<string>,
+  ): { filePath: string; fromDistFallback: boolean } | null {
     const normalizedPackageDir = toPosix(path.resolve(packageDir));
     for (const target of targets) {
       // Export targets must be package-relative and must not escape the package.
-      if (!target.startsWith('./')) continue;
+      if (!target.startsWith('./')) {
+        continue;
+      }
       const candidate = toPosix(path.resolve(packageDir, target));
       const relative = path.posix.relative(normalizedPackageDir, candidate);
-      if (relative === '..' || relative.startsWith('../') || path.posix.isAbsolute(relative)) continue;
-      const resolved = this.resolvePackageEntry(packageDir, target, knownFiles);
-      if (resolved) return resolved;
+      if (
+        relative === '..' ||
+        relative.startsWith('../') ||
+        path.posix.isAbsolute(relative)
+      ) {
+        continue;
+      }
+
+      const direct = this.probeSourceFile(candidate, knownFiles);
+      if (direct) {
+        return { filePath: direct, fromDistFallback: false };
+      }
+
+      // Keep the monorepo dist-to-src convention only when the export target
+      // explicitly refers to a generated output directory.
+      const normalizedTarget = target.replace(/^\.\//, '');
+      if (/^(dist|build|out)\//.test(normalizedTarget)) {
+        const sourceTarget = normalizedTarget.replace(
+          /^(dist|build|out)\//,
+          'src/',
+        );
+        const source = this.probeSourceFile(
+          toPosix(path.resolve(packageDir, sourceTarget)),
+          knownFiles,
+        );
+        if (source) {
+          return { filePath: source, fromDistFallback: true };
+        }
+      }
     }
     return null;
   }

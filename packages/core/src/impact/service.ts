@@ -165,7 +165,9 @@ export class ImpactService {
   ): Promise<DependencyCheckResult> {
     const { indexer } = await this.ensureReady(query.signal);
     return this.withSignal(query.signal, async (signal) => {
-      if (query.refresh !== false) await indexer.ensureIndexed({ signal });
+      if (query.refresh !== false) {
+        await indexer.ensureIndexed({ signal });
+      }
 
       const maxDepth = query.maxDepth ?? 64;
       const maxFiles = query.maxFiles ?? 10_000;
@@ -178,43 +180,118 @@ export class ImpactService {
 
       const sourcePath = normalizeFilePath(query.source);
       const targetPath = normalizeFilePath(query.target);
-      if (sourcePath === targetPath) return { relation: 'dependent', visitedFiles: 1 };
+      if (sourcePath === targetPath) {
+        return { relation: 'dependent', visitedFiles: 1 };
+      }
 
       const graph = indexer.getGraph();
       const sourceNode = graph.getFileNode(sourcePath);
       const targetNode = graph.getFileNode(targetPath);
       if (!sourceNode || !targetNode) {
-        return { relation: 'unknown', visitedFiles: 0, reason: 'One or both files are not present in the Impact index.' };
-      }
-      if (indexer.getCoverageSnapshot().truncated) {
-        return { relation: 'unknown', visitedFiles: 0, reason: 'The workspace index was truncated during source discovery.' };
-      }
-
-      const unresolvedConfig = graph.getAllFileFacts().find(
-        (facts) => facts.manifest?.kind === 'tsconfig-json' && facts.unresolved.length > 0,
-      );
-      if (unresolvedConfig) {
         return {
           relation: 'unknown',
           visitedFiles: 0,
-          reason: `TypeScript configuration ${unresolvedConfig.relativePath} has unresolved inheritance.`,
+          reason: 'One or both files are not present in the Impact index.',
+        };
+      }
+      if (indexer.getCoverageSnapshot().truncated) {
+        return {
+          relation: 'unknown',
+          visitedFiles: 0,
+          reason: 'The workspace index was truncated during source discovery.',
         };
       }
 
-      const traversableKinds = new Set(['imports', 're_exports', 'calls', 'references', 'depends_on']);
-      const queue: Array<{ filePath: string; depth: number; certain: boolean }> = [
-        { filePath: sourcePath, depth: 0, certain: true },
-      ];
+      const configFacts = graph
+        .getAllFileFacts()
+        .filter((facts) => facts.manifest?.kind === 'tsconfig-json');
+      const configsByPath = new Map(
+        configFacts.map((facts) => [normalizeFilePath(facts.filePath), facts]),
+      );
+      const nearestConfig = (filePath: string) => {
+        let nearest: (typeof configFacts)[number] | undefined;
+        let nearestLength = -1;
+        for (const facts of configFacts) {
+          const configDir = path.posix.dirname(normalizeFilePath(facts.filePath));
+          const relative = path.posix.relative(configDir, filePath);
+          const isInside =
+            relative === '' ||
+            (relative !== '..' &&
+              !relative.startsWith('../') &&
+              !path.posix.isAbsolute(relative));
+          if (isInside && configDir.length > nearestLength) {
+            nearest = facts;
+            nearestLength = configDir.length;
+          }
+        }
+        return nearest;
+      };
+      const hasUnresolvedConfigAncestor = (
+        config: (typeof configFacts)[number],
+        visiting: ReadonlySet<string>,
+      ): boolean => {
+        const configPath = normalizeFilePath(config.filePath);
+        if (visiting.has(configPath) || config.unresolved.length > 0) {
+          return true;
+        }
+        const manifest = config.manifest;
+        if (manifest?.kind !== 'tsconfig-json') {
+          return true;
+        }
+        const nextVisiting = new Set(visiting);
+        nextVisiting.add(configPath);
+        for (const extendsSpecifier of manifest.extends ?? []) {
+          if (
+            !extendsSpecifier.startsWith('.') &&
+            !path.posix.isAbsolute(extendsSpecifier)
+          ) {
+            return true;
+          }
+          const base = normalizeFilePath(
+            path.posix.resolve(path.posix.dirname(configPath), extendsSpecifier),
+          );
+          const candidates = path.posix.extname(base)
+            ? [base]
+            : [base, `${base}.json`, path.posix.join(base, 'tsconfig.json')];
+          const parentConfig = candidates
+            .map((candidate) => configsByPath.get(candidate))
+            .find((candidate) => candidate !== undefined);
+          if (
+            !parentConfig ||
+            hasUnresolvedConfigAncestor(parentConfig, nextVisiting)
+          ) {
+            return true;
+          }
+        }
+        return false;
+      };
+
+      const traversableKinds = new Set([
+        'imports',
+        're_exports',
+        'calls',
+        'references',
+        'depends_on',
+      ]);
+      const queue: Array<{
+        filePath: string;
+        depth: number;
+        certain: boolean;
+      }> = [{ filePath: sourcePath, depth: 0, certain: true }];
       const visitedStates = new Set<string>();
       const visitedFiles = new Set<string>();
       let uncertain = false;
       let uncertaintyReason: string | undefined;
 
       while (queue.length > 0) {
-        if (signal.aborted) throw new Error('Impact analysis aborted.');
+        if (signal.aborted) {
+          throw new Error('Impact analysis aborted.');
+        }
         const current = queue.shift()!;
         const stateKey = `${current.filePath}|${current.certain ? 'certain' : 'uncertain'}`;
-        if (visitedStates.has(stateKey)) continue;
+        if (visitedStates.has(stateKey)) {
+          continue;
+        }
         visitedStates.add(stateKey);
         visitedFiles.add(current.filePath);
 
@@ -231,11 +308,19 @@ export class ImpactService {
             uncertain = true;
             uncertaintyReason ??= `Unsupported syntax was detected in ${current.filePath}.`;
           }
-          const unresolved = facts.unresolved.find((item) => item.reason !== 'external_package');
+          const unresolved = facts.unresolved.find(
+            (item) => item.reason !== 'external_package',
+          );
           if (unresolved) {
             uncertain = true;
             uncertaintyReason ??= `Unresolved source construct in ${current.filePath}: ${unresolved.specifierOrName}.`;
           }
+        }
+
+        const config = nearestConfig(current.filePath);
+        if (config && hasUnresolvedConfigAncestor(config, new Set())) {
+          uncertain = true;
+          uncertaintyReason ??= `The TypeScript configuration chain for ${current.filePath} is unresolved.`;
         }
 
         const fileNode = graph.getFileNode(current.filePath);
@@ -245,8 +330,12 @@ export class ImpactService {
           continue;
         }
         const ownerNodes = [fileNode, ...graph.getSymbolsInFile(current.filePath)];
-        const edges = ownerNodes.flatMap((node) => graph.getOutgoingEdges(node.id));
-        const relevantEdges = edges.filter((edge) => traversableKinds.has(edge.kind));
+        const edges = ownerNodes.flatMap((node) =>
+          graph.getOutgoingEdges(node.id),
+        );
+        const relevantEdges = edges.filter((edge) =>
+          traversableKinds.has(edge.kind),
+        );
         if (current.depth >= maxDepth && relevantEdges.length > 0) {
           uncertain = true;
           uncertaintyReason ??= `Dependency traversal reached maxDepth (${maxDepth}).`;
@@ -261,26 +350,48 @@ export class ImpactService {
             continue;
           }
           const nextPath = normalizeFilePath(nextNode.filePath);
-          if (nextPath === current.filePath) continue;
-          const nextCertain = current.certain && edge.resolutionStatus === 'statically_resolved';
+          if (nextPath === current.filePath) {
+            continue;
+          }
+          const nextCertain =
+            current.certain && edge.resolutionStatus === 'statically_resolved';
           if (!nextCertain) {
             uncertain = true;
-            uncertaintyReason ??= 'The dependency closure contains a partially resolved or inferred edge.';
+            uncertaintyReason ??=
+              'The dependency closure contains a partially resolved or inferred edge.';
           }
           if (nextPath === targetPath) {
-            if (nextCertain) return { relation: 'dependent', visitedFiles: visitedFiles.size };
+            if (nextCertain) {
+              return {
+                relation: 'dependent',
+                visitedFiles: visitedFiles.size,
+              };
+            }
             continue;
           }
           if (!visitedFiles.has(nextPath) && visitedFiles.size >= maxFiles) {
-            return { relation: 'unknown', visitedFiles: visitedFiles.size, reason: `Dependency traversal reached maxFiles (${maxFiles}).` };
+            return {
+              relation: 'unknown',
+              visitedFiles: visitedFiles.size,
+              reason: `Dependency traversal reached maxFiles (${maxFiles}).`,
+            };
           }
-          queue.push({ filePath: nextPath, depth: current.depth + 1, certain: nextCertain });
+          queue.push({
+            filePath: nextPath,
+            depth: current.depth + 1,
+            certain: nextCertain,
+          });
         }
       }
 
-      return uncertain
-        ? { relation: 'unknown', visitedFiles: visitedFiles.size, reason: uncertaintyReason ?? 'The dependency closure is incomplete.' }
-        : { relation: 'independent', visitedFiles: visitedFiles.size };
+      if (uncertain) {
+        return {
+          relation: 'unknown',
+          visitedFiles: visitedFiles.size,
+          reason: uncertaintyReason ?? 'The dependency closure is incomplete.',
+        };
+      }
+      return { relation: 'independent', visitedFiles: visitedFiles.size };
     });
   }
 

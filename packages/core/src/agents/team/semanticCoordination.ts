@@ -153,7 +153,8 @@ export async function inspectSemanticTaskOwnership(
         return result.relation;
       } catch {
         return 'unknown';
-      }    },
+      }
+    },
     input.maxComparisons ?? 200,
   );
 

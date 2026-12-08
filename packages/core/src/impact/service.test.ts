@@ -80,7 +80,7 @@ describe('ImpactService lifecycle and workspace ownership', () => {
 
   it('checks static dependencies and reports complete independent closures', async () => {
     const independentPath = path.join(repoDir, 'src/c.ts');
-    await fs.writeFile(independentPath, 'export const c = 3;\\n');
+    await fs.writeFile(independentPath, 'export const c = 3;\n');
     await fs.writeFile(path.join(repoDir, 'README.md'), 'unrelated unsupported documentation');
     const service = createService();
     const dependent = await service.checkDependency({
@@ -92,27 +92,61 @@ describe('ImpactService lifecycle and workspace ownership', () => {
       target: path.join(repoDir, 'src/a.ts'),
     });
     expect(dependent.relation).toBe('dependent');
-    expect(independent).toMatchObject({ relation: 'independent', visitedFiles: 1 });
+    expect(independent).toMatchObject({
+      relation: 'independent',
+      visitedFiles: 1,
+    });
     await service.dispose();
   });
 
   it('returns unknown for dynamic, lexical, missing, or bounded dependency analysis', async () => {
     await fs.writeFile(
       path.join(repoDir, 'src/dynamic.ts'),
-      "export async function load(name: string) { return import(name); }\\n",
+      "export async function load(name: string) { return import(name); }\n",
     );
-    await fs.writeFile(path.join(repoDir, 'src/transitive.ts'), "import { b } from './b.js'; export const value = b;\\n");
-    await fs.writeFile(path.join(repoDir, 'src/worker.py'), 'def run():\\n    return 1\\n');
+    await fs.writeFile(
+      path.join(repoDir, 'src/transitive.ts'),
+      "import { b } from './b.js'; export const value = b;\n",
+    );
+    await fs.writeFile(path.join(repoDir, 'src/worker.py'), 'def run():\n    return 1\n');
     const service = createService();
     const target = path.join(repoDir, 'src/a.ts');
-    const dynamic = await service.checkDependency({ source: path.join(repoDir, 'src/dynamic.ts'), target });
-    const lexical = await service.checkDependency({ source: path.join(repoDir, 'src/worker.py'), target });
-    const missing = await service.checkDependency({ source: path.join(repoDir, 'src/missing.ts'), target });
-    const bounded = await service.checkDependency({ source: path.join(repoDir, 'src/transitive.ts'), target, maxDepth: 1 });
+    const dynamic = await service.checkDependency({
+      source: path.join(repoDir, 'src/dynamic.ts'),
+      target,
+    });
+    const lexical = await service.checkDependency({
+      source: path.join(repoDir, 'src/worker.py'),
+      target,
+    });
+    const missing = await service.checkDependency({
+      source: path.join(repoDir, 'src/missing.ts'),
+      target,
+    });
+    const bounded = await service.checkDependency({
+      source: path.join(repoDir, 'src/transitive.ts'),
+      target,
+      maxDepth: 1,
+    });
     expect(dynamic.relation).toBe('unknown');
     expect(lexical.relation).toBe('unknown');
     expect(missing.relation).toBe('unknown');
     expect(bounded.relation).toBe('unknown');
+    await service.dispose();
+  });
+
+  it('does not claim independence when the nearest TypeScript config has unresolved package inheritance', async () => {
+    await fs.writeFile(
+      path.join(repoDir, 'tsconfig.json'),
+      JSON.stringify({ extends: '@tsconfig/node20/tsconfig.json' }),
+    );
+    const service = createService();
+    const result = await service.checkDependency({
+      source: path.join(repoDir, 'src/a.ts'),
+      target: path.join(repoDir, 'src/c.ts'),
+    });
+    expect(result.relation).toBe('unknown');
+    expect(result.reason).toContain('configuration chain');
     await service.dispose();
   });
 
