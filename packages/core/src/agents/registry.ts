@@ -641,6 +641,27 @@ export class AgentRegistry {
       get promptConfig() {
         return definition.promptConfig;
       },
+      get promptInheritance() {
+        return definition.promptInheritance;
+      },
+      get allowSubagents() {
+        return definition.allowSubagents;
+      },
+      get workspaceDirectories() {
+        return definition.workspaceDirectories;
+      },
+      get memoryInboxAccess() {
+        return definition.memoryInboxAccess;
+      },
+      get autoMemoryExtractionWriteAccess() {
+        return definition.autoMemoryExtractionWriteAccess;
+      },
+      get includeExtensionContext() {
+        return definition.includeExtensionContext;
+      },
+      get onBeforeTurn() {
+        return definition.onBeforeTurn;
+      },
       get toolConfig() {
         return definition.toolConfig;
       },

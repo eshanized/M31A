@@ -39,6 +39,8 @@ Apply the smallest justified lifecycle:
 
 ## Verification
 - Scale verification to blast radius: targeted test, affected suite/typecheck/lint, then broader regression or preflight.
+- Reject stale validation evidence after subsequent changes and re-run affected checks.
+- Never report skipped, unavailable, inconclusive, or unexecuted checks as passed.
 - A task is not complete while a required success criterion remains unverified.
 `.trim();
 }

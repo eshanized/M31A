@@ -143,6 +143,30 @@ narrowly enables tracking workspace documents while keeping `.m31a/worktrees/`,
 - **Built-in Specialist Agents:** `engineering_researcher` (read-only codebase
   and workspace research), `engineering_plan_reviewer` (independent plan review),
   and `engineering_verifier` (independent diff inspection and check execution).
+- **Prompt Integration (Engineering Workspace Protocol):**
+  - **Primary Agent:** `PromptProvider` and `composePrimaryPrompt()` inject the
+    `Engineering Workspace Protocol` (`packages/core/src/prompts/engineering-workspace.ts`)
+    using lightweight initialization detection (`detectEngineeringWorkspaceState()`)
+    and exact tool-registry / Plan Mode checks—without scanning the repository or
+    instantiating services during prompt construction.
+  - **Task-Aware Consultation:** Simple questions and small localized fixes avoid
+    unnecessary Workspace operations or Work Package creation; research, bug
+    investigation, multi-file implementation, architectural modifications, code
+    reviews, and verification scale consultation proportionally (`Understand -> Consult -> Assess -> Plan -> Execute -> Validate -> Independently Verify -> Accept`). Uninitialized workspaces are never auto-initialized.
+  - **Task-Management Precedence:** When `.m31a/.space/` is initialized and
+    Workspace task tools are available, substantial work prefers canonical
+    Engineering Workspace tasks and Work Packages rather than duplicating tasks
+    in `tracker_*` or `write_todos`. When uninitialized, existing lightweight
+    tracking is preserved.
+  - **Subagent Inheritance:** `LocalAgentExecutor.buildSystemPrompt()` injects the
+    concise `Shared Engineering Workspace Contract` into repository/workspace-capable
+    `shared-core` subagents (strictly filtered to each subagent's registered
+    tools), while `generalist` (`full-primary`) receives the primary protocol.
+  - **Evidence & Acceptance Boundaries:** Prompts enforce provenance preservation
+    (`user_confirmed`, `repository_observed`, `agent_proposed`, `assumed`,
+    `unresolved`), respect for `accepted` vs `superseded` ADRs, rejection of
+    stale/skipped/unavailable validations, and explicit human acceptance
+    (never fabricating reviewers or approvals).
 - **CLI (`m31a space`):** `status`, `init`, `discover`, `consistency`, `stale`,
   `plan-review`, `verify`, `accept` (all support `--json`). See
   [CLI reference](/en/reference/cli#m31a-space).

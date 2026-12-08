@@ -29,18 +29,24 @@ import {
   TRACKER_LIST_TASKS_TOOL_NAME,
   TRACKER_UPDATE_TASK_TOOL_NAME,
   AGENT_TOOL_NAME,
+  SPACE_QUERY_TOOL_NAME,
+  SPACE_MANAGE_TOOL_NAME,
+  SPACE_VALIDATE_TOOL_NAME,
+  IMPACT_ANALYSIS_TOOL_NAME,
 } from '../tools/tool-names.js';
 import type { HierarchicalMemory } from '../config/memory.js';
 import { DEFAULT_CONTEXT_FILENAME } from '../tools/memoryTool.js';
 import type { ApprovalMode } from '../policy/types.js';
 import { composePrimaryPrompt } from './prompt-composer.js';
 import type { PromptContextSection } from './prompt-context.js';
+import type { EngineeringWorkspacePromptOptions } from './engineering-workspace.js';
 import { renderCompressionUtilityPrompt } from './utilities/context-maintenance.js';
 
 // --- Options Structs ---
 
 export interface SystemPromptOptions {
   runtimeContext?: PromptContextSection[];
+  engineeringWorkspace?: EngineeringWorkspacePromptOptions;
   preamble?: PreambleOptions;
   coreMandates?: CoreMandatesOptions;
   subAgents?: SubAgentOptions[];
@@ -78,6 +84,7 @@ export interface PrimaryWorkflowsOptions {
   approvedPlan?: { path: string };
   taskTracker?: string;
   topicUpdateNarration: boolean;
+  engineeringWorkspace?: EngineeringWorkspacePromptOptions;
 }
 
 export interface OperationalGuidelinesOptions {
@@ -115,6 +122,7 @@ export interface PlanningWorkflowOptions {
   planModeToolsList: string;
   plansDir: string;
   approvedPlanPath?: string;
+  engineeringWorkspace?: EngineeringWorkspacePromptOptions;
 }
 
 export interface AgentSkillOptions {
@@ -152,7 +160,7 @@ ${
     : renderPrimaryWorkflows(options.primaryWorkflows)
 }
 
-${options.taskTracker ? renderTaskTracker(options.taskTracker) : ''}
+${options.taskTracker ? renderTaskTracker(options.taskTracker, options.engineeringWorkspace) : ''}
 
 ${renderOperationalGuidelines(options.operationalGuidelines)}
 
@@ -167,6 +175,7 @@ ${renderGitRepo(options.gitRepo)}
     interactive: options.preamble?.interactive ?? true,
     legacySections,
     runtimeContext: options.runtimeContext,
+    engineeringWorkspace: options.engineeringWorkspace,
   });
 }
 
@@ -371,7 +380,12 @@ ${workflowStepStrategy(options)}
 3. **Execution:** For each sub-task:
    - **Plan:** Define the specific implementation approach **and the testing strategy to verify the change.**
    - **Act:** Apply targeted, surgical changes strictly related to the sub-task. Use the available tools (e.g., ${formatToolName(EDIT_TOOL_NAME)}, ${formatToolName(WRITE_FILE_TOOL_NAME)}, ${formatToolName(SHELL_TOOL_NAME)}). Ensure changes are idiomatically complete and follow all workspace standards, even if it requires multiple tool calls. **Include necessary automated tests; a change is incomplete without verification logic.** Avoid unrelated refactoring or "cleanup" of outside code. Before making manual code changes, check if an ecosystem tool (like 'eslint --fix', 'prettier --write', 'go fmt', 'cargo fmt') is available in the project to perform the task automatically.
-   - **Validate:** Run tests and workspace standards to confirm the success of the specific change and ensure no regressions were introduced. After making code changes, execute the project-specific build, linting and type-checking commands (e.g., 'tsc', 'npm run lint', 'ruff check .') that you have identified for this project.${workflowVerifyStandardsSuffix(options.interactive)}
+   - **Validate:** Run tests and workspace standards to confirm the success of the specific change and ensure no regressions were introduced. After making code changes, execute the project-specific build, linting and type-checking commands (e.g., 'tsc', 'npm run lint', 'ruff check .') that you have identified for this project.${workflowVerifyStandardsSuffix(options.interactive)}${
+     options.engineeringWorkspace?.workspaceInitialized &&
+     options.engineeringWorkspace.tools.spaceValidate
+       ? ` Record fingerprinted validation evidence with ${formatToolName(SPACE_VALIDATE_TOOL_NAME)} for substantial work and never self-certify independent verification.`
+       : ''
+   }
 
 **Validation is the only path to finality.** Never assume success or settle for unverified changes. Rigorous, exhaustive verification is mandatory; it prevents the compounding cost of diagnosing failures later. A task is only complete when the behavioral correctness of the change has been verified and its structural integrity is confirmed within the full project context. Prioritize comprehensive validation above all else, utilizing redirection and focused analysis to manage high-output tasks without sacrificing depth. Never sacrifice validation rigor for the sake of brevity or to minimize tool-call overhead; partial or isolated checks are insufficient when more comprehensive validation is possible.
 
@@ -591,17 +605,48 @@ ${sections.join('\n')}
 </loaded_context>`;
 }
 
-export function renderTaskTracker(trackerDir: string): string {
+export function renderTaskTracker(
+  trackerDir: string,
+  engineeringWorkspace?: EngineeringWorkspacePromptOptions,
+): string {
   const trackerCreate = formatToolName(TRACKER_CREATE_TASK_TOOL_NAME);
   const trackerList = formatToolName(TRACKER_LIST_TASKS_TOOL_NAME);
   const trackerUpdate = formatToolName(TRACKER_UPDATE_TASK_TOOL_NAME);
+
+  const canonicalActive = Boolean(
+    engineeringWorkspace?.workspaceInitialized &&
+      (engineeringWorkspace.tools.spaceManage ||
+        engineeringWorkspace.tools.spaceQuery),
+  );
+
+  if (canonicalActive) {
+    const canonicalTools = [
+      engineeringWorkspace?.tools.spaceQuery
+        ? formatToolName(SPACE_QUERY_TOOL_NAME)
+        : '',
+      engineeringWorkspace?.tools.spaceManage
+        ? formatToolName(SPACE_MANAGE_TOOL_NAME)
+        : '',
+    ]
+      .filter(Boolean)
+      .join(' and ');
+
+    return `
+# TASK MANAGEMENT PROTOCOL
+You have access to a legacy file-based task tracker at \`${trackerDir}\`, alongside an initialized Engineering Workspace (\`.m31a/.space/\`). Follow this precedence:
+
+1.  **CANONICAL TASK PRECEDENCE**: For substantial engineering tasks in this initialized Engineering Workspace, prefer canonical Engineering Workspace tasks and existing Work Packages (${canonicalTools}). Reuse existing Work Packages and dependency relationships rather than duplicating tasks into ${trackerCreate} or \`write_todos\`.
+2.  **NO DUPLICATE TRACKING**: Do not maintain duplicate task graphs across both canonical Engineering Workspace tasks and the legacy tracker for the same work.${engineeringWorkspace?.tools.spaceManage ? ` Use ${formatToolName(SPACE_MANAGE_TOOL_NAME)} (\`sync_tracker\`) only when synchronizing existing tracker entries is genuinely needed.` : ''}
+3.  **SIMPLE ATOMIC TASKS**: Do not create persistent canonical tasks or tracker entries for single atomic fixes or simple inquiries.
+4.  **NON-WORKSPACE TRACKING**: Only when lightweight session-local tracking outside Engineering Workspace is explicitly needed, use (${trackerCreate}, ${trackerList}, ${trackerUpdate}) rather than mental lists, and always verify work before closing any task.`.trim();
+  }
 
   return `
 # TASK MANAGEMENT PROTOCOL
 You are operating with a persistent file-based task tracking system located at \`${trackerDir}\`. You must adhere to the following rules:
 
 1.  **NO IN-MEMORY LISTS**: Do not maintain a mental list of tasks or write markdown checkboxes in the chat. Use the provided tools (${trackerCreate}, ${trackerList}, ${trackerUpdate}) for all state management.
-2.  **IMMEDIATE DECOMPOSITION**: Upon receiving a task, evaluate its functional complexity and scope. If the request involves more than a single atomic modification, or necessitates research before execution, you MUST immediately decompose it into discrete entries using ${trackerCreate}.
+2.  **IMMEDIATE DECOMPOSITION**: Upon receiving a task, evaluate its functional complexity and scope. If the request involves more than a single atomic modification, or necessitates research before execution, you MUST immediately decompose it into discrete entries using ${trackerCreate}. Avoid creating persistent tasks for simple atomic modifications, and do not automatically initialize \`.m31a/.space/\`.
 3.  **IGNORE FORMATTING BIAS**: Trigger the protocol based on the **objective complexity** of the goal, regardless of whether the user provided a structured list or a single block of text/paragraph. "Paragraph-style" goals that imply multiple actions are multi-step projects and MUST be tracked.
 4.  **PLAN MODE INTEGRATION**: If an approved plan exists, you MUST use the ${trackerCreate} tool to decompose it into discrete tasks before writing any code. Maintain a bidirectional understanding between the plan document and the task graph.
 5.  **VERIFICATION**: Before marking a task as complete, verify the work is actually done (e.g., run the test, check the file existence).
@@ -660,7 +705,21 @@ ${options.planModeToolsList}
 Plan Mode uses an adaptive planning workflow where the research depth, plan structure, and consultation level are proportional to the task's complexity.
 
 ### 1. Explore & Analyze
-Analyze requirements and use search/read tools to explore the codebase. Systematically map affected modules, trace data flow, and identify dependencies.
+Analyze requirements and use search/read tools to explore the codebase. Systematically map affected modules, trace data flow, and identify dependencies.${
+    options.engineeringWorkspace?.workspaceInitialized
+      ? ` Consult relevant \`.m31a/.space/\` specifications, accepted ADRs, and existing Work Packages${
+          options.engineeringWorkspace.tools.spaceQuery
+            ? ` via ${formatToolName(SPACE_QUERY_TOOL_NAME)}`
+            : options.engineeringWorkspace.tools.readFile
+              ? ` via ${formatToolName(READ_FILE_TOOL_NAME)}`
+              : ''
+        }${
+          options.engineeringWorkspace.tools.impactAnalysis
+            ? ` and inspect structural dependencies with ${formatToolName(IMPACT_ANALYSIS_TOOL_NAME)}`
+            : ''
+        }.`
+      : ''
+  }
 
 ${consultSection}
 
@@ -668,7 +727,11 @@ ${consultSection}
 Write the implementation plan to \`${options.plansDir}/\`. The plan's structure adapts to the task:
 - **Simple Tasks:** Include a bulleted list of specific **Changes** and **Verification** steps.
 - **Standard Tasks:** Include an **Objective**, **Key Files & Context**, **Implementation Steps**, and **Verification & Testing**.
-- **Complex Tasks:** Include **Background & Motivation**, **Scope & Impact**, **Proposed Solution**, **Alternatives Considered**, a phased **Implementation Plan**, **Verification**, and **Migration & Rollback** strategies.${options.interactive ? '\n- **Alignment Check:** After drafting the plan, you MUST present it to the user in the chat (adhering to Rule 7 for presenting plans) to ensure alignment on the specific details. Ask for feedback or confirmation, and proceed to Step 4 (Review & Approval) once the user agrees with the detailed plan.' : ''}
+- **Complex Tasks:** Include **Background & Motivation**, **Scope & Impact**, **Proposed Solution**, **Alternatives Considered**, a phased **Implementation Plan**, **Verification**, and **Migration & Rollback** strategies.${
+    options.engineeringWorkspace?.workspaceInitialized
+      ? '\n- **Engineering Workspace Traceability:** When `.m31a/.space/` is initialized, cite relevant PRD/TRD requirement IDs, active ADRs (never superseded ones), target Work Package/owned paths if applicable, and concrete verification checks because `exit_plan_mode` runs bounded independent plan review (max 3 attempts).'
+      : ''
+  }${options.interactive ? '\n- **Alignment Check:** After drafting the plan, you MUST present it to the user in the chat (adhering to Rule 7 for presenting plans) to ensure alignment on the specific details. Ask for feedback or confirmation, and proceed to Step 4 (Review & Approval) once the user agrees with the detailed plan.' : ''}
 
 ### 4. Review & Approval
 ${reviewAndApprovalSection}
@@ -742,6 +805,19 @@ function workflowStepResearch(options: PrimaryWorkflowsOptions): string {
     suggestion = ` If the request is ambiguous, broad in scope, or involves architectural decisions or cross-cutting changes, use the ${formatToolName(ENTER_PLAN_MODE_TOOL_NAME)} tool to safely research and design your strategy. Do NOT use Plan Mode for straightforward bug fixes, answering questions, or simple inquiries.`;
   }
 
+  let workspaceConsultNote = '';
+  if (options.engineeringWorkspace?.workspaceInitialized) {
+    if (options.engineeringWorkspace.tools.spaceQuery) {
+      workspaceConsultNote = ` When project-level context is relevant, consult \`.m31a/.space/\` specifications, accepted ADRs, and existing Work Packages progressively via ${formatToolName(SPACE_QUERY_TOOL_NAME)}${
+        options.engineeringWorkspace.tools.impactAnalysis
+          ? ` and structural dependencies via ${formatToolName(IMPACT_ANALYSIS_TOOL_NAME)}`
+          : ''
+      }.`;
+    } else if (options.engineeringWorkspace.tools.readFile) {
+      workspaceConsultNote = ` When project-level context is relevant, inspect the needed \`.m31a/.space/\` specifications and ADRs via ${formatToolName(READ_FILE_TOOL_NAME)}.`;
+    }
+  }
+
   const searchTools: string[] = [];
   if (options.enableGrep) searchTools.push(formatToolName(GREP_TOOL_NAME));
   if (options.enableGlob) searchTools.push(formatToolName(GLOB_TOOL_NAME));
@@ -761,13 +837,32 @@ function workflowStepResearch(options: PrimaryWorkflowsOptions): string {
       subAgentSearch = ` For **simple, targeted searches** (like finding a specific function name, file path, or variable declaration), use ${toolsStr} directly in parallel.`;
     }
 
-    return `1. **Research:** Systematically map the codebase and validate assumptions. Utilize specialized sub-agents (e.g., \`codebase_investigator\`) as the primary mechanism for initial discovery when the task involves **complex refactoring, codebase exploration or system-wide analysis**.${subAgentSearch} Use ${formatToolName(READ_FILE_TOOL_NAME)} to validate all assumptions. **Prioritize empirical reproduction of reported issues to confirm the failure state.**${suggestion}`;
+    return `1. **Research:** Systematically map the codebase and validate assumptions. Utilize specialized sub-agents (e.g., \`codebase_investigator\`) as the primary mechanism for initial discovery when the task involves **complex refactoring, codebase exploration or system-wide analysis**.${subAgentSearch} Use ${formatToolName(READ_FILE_TOOL_NAME)} to validate all assumptions.${workspaceConsultNote} **Prioritize empirical reproduction of reported issues to confirm the failure state.**${suggestion}`;
   }
 
-  return `1. **Research:** Systematically map the codebase and validate assumptions.${searchSentence} Use ${formatToolName(READ_FILE_TOOL_NAME)} to validate all assumptions. **Prioritize empirical reproduction of reported issues to confirm the failure state.**${suggestion}`;
+  return `1. **Research:** Systematically map the codebase and validate assumptions.${searchSentence} Use ${formatToolName(READ_FILE_TOOL_NAME)} to validate all assumptions.${workspaceConsultNote} **Prioritize empirical reproduction of reported issues to confirm the failure state.**${suggestion}`;
 }
 
 function workflowStepStrategy(options: PrimaryWorkflowsOptions): string {
+  const ew = options.engineeringWorkspace;
+  const canonicalWorkspaceActive = Boolean(
+    ew?.workspaceInitialized && (ew.tools.spaceQuery || ew.tools.spaceManage),
+  );
+
+  if (canonicalWorkspaceActive) {
+    const canonicalGuidance = ew?.tools.spaceManage
+      ? `Reuse existing canonical Work Packages and tasks${ew.tools.spaceQuery ? ` via ${formatToolName(SPACE_QUERY_TOOL_NAME)}` : ''}, creating new canonical tasks via ${formatToolName(SPACE_MANAGE_TOOL_NAME)} only when genuinely needed for substantial multi-step work; do not duplicate tasks in \`write_todos\` or the legacy tracker, and skip persistent task creation for small atomic fixes.`
+      : `Consult existing Work Packages and canonical tasks${ew?.tools.spaceQuery ? ` via ${formatToolName(SPACE_QUERY_TOOL_NAME)}` : ''} to align with declared ownership and dependencies.`;
+
+    if (options.approvedPlan) {
+      return `2. **Strategy:** An approved plan is available for this task. Treat this file as your single source of truth. You MUST read this file before proceeding. ${canonicalGuidance} If you discover new requirements or conflicts with approved specifications, surface them before mutating code. Once all implementation and verification steps are finished, provide a **final summary** of the work completed against the plan and offer clear **next steps** to the user (e.g., 'Open a pull request').`;
+    }
+
+    return `2. **Strategy:** Formulate a grounded plan based on your research.${
+      options.interactive ? ' Share a concise summary of your strategy.' : ''
+    } ${canonicalGuidance}`;
+  }
+
   if (options.approvedPlan && options.taskTracker) {
     return `2. **Strategy:** An approved plan is available for this task. Treat this file as your single source of truth and invoke the task tracker tool to create tasks for this plan. You MUST read this file before proceeding. If you discover new requirements or need to change the approach, confirm with the user and update this plan file to reflect the updated design decisions or discovered requirements. Make sure to update the tracker task list based on this updated plan. Once all implementation and verification steps are finished, provide a **final summary** of the work completed against the plan and offer clear **next steps** to the user (e.g., 'Open a pull request').`;
   }

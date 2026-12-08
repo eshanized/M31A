@@ -30,6 +30,11 @@ import {
 import type { AgentLoopContext } from '../config/agent-loop-context.js';
 import { composeCustomPrompt } from './prompt-validation.js';
 import type { PromptContextSection } from './prompt-context.js';
+import {
+  buildWorkspaceToolAvailabilityFromRegistry,
+  detectEngineeringWorkspaceState,
+  type EngineeringWorkspacePromptOptions,
+} from './engineering-workspace.js';
 
 /**
  * Orchestrates prompt generation by gathering context and building options.
@@ -97,8 +102,41 @@ export class PromptProvider {
         !!userMemory.project?.trim() ||
         !!userMemory.userProjectMemory?.trim());
 
+    const agentRegistry = context.config.getAgentRegistry();
+    const workspaceState = detectEngineeringWorkspaceState(context.config);
+    const baseWorkspaceTools = buildWorkspaceToolAvailabilityFromRegistry(
+      (name) => enabledToolNames.has(name),
+      { isPlanMode },
+    );
+    const engineeringWorkspace: EngineeringWorkspacePromptOptions = {
+      workspaceInitialized: workspaceState.initialized,
+      role: 'primary',
+      isPlanMode,
+      approvedPlanPath,
+      trackerEnabled: Boolean(trackerDir),
+      writeTodosEnabled: enabledToolNames.has(WRITE_TODOS_TOOL_NAME),
+      tools: {
+        ...baseWorkspaceTools,
+        hasEngineeringResearcher:
+          baseWorkspaceTools.invokeAgent &&
+          agentRegistry.getDefinition('engineering_researcher') !== undefined,
+        hasEngineeringPlanReviewer:
+          baseWorkspaceTools.invokeAgent &&
+          agentRegistry.getDefinition('engineering_plan_reviewer') !==
+            undefined,
+        hasEngineeringVerifier:
+          baseWorkspaceTools.invokeAgent &&
+          !isPlanMode &&
+          agentRegistry.getDefinition('engineering_verifier') !== undefined,
+      },
+    };
+
     const options: snippets.SystemPromptOptions = {
       runtimeContext: this.buildRuntimeContext(userMemory),
+      engineeringWorkspace: this.withSection(
+        'engineeringWorkspace',
+        () => engineeringWorkspace,
+      ),
       preamble: this.withSection('preamble', () => ({
         interactive: interactiveMode,
         approvalMode,
@@ -136,26 +174,24 @@ export class PromptProvider {
       hookContext: isSectionEnabled('hookContext') || undefined,
       primaryWorkflows: this.withSection(
         'primaryWorkflows',
-        () => {
-          const agentRegistry = context.config.getAgentRegistry();
-          return {
-            interactive: interactiveMode,
-            enableCodebaseInvestigator:
-              agentRegistry.getDefinition(CodebaseInvestigatorAgent.name) !==
-              undefined,
-            enableWriteTodosTool: enabledToolNames.has(WRITE_TODOS_TOOL_NAME),
-            enableEnterPlanModeTool: enabledToolNames.has(
-              ENTER_PLAN_MODE_TOOL_NAME,
-            ),
-            enableGrep: enabledToolNames.has(GREP_TOOL_NAME),
-            enableGlob: enabledToolNames.has(GLOB_TOOL_NAME),
-            approvedPlan: approvedPlanPath
-              ? { path: approvedPlanPath }
-              : undefined,
-            taskTracker: trackerDir,
-            topicUpdateNarration: isTopicUpdateNarrationEnabled,
-          };
-        },
+        () => ({
+          interactive: interactiveMode,
+          enableCodebaseInvestigator:
+            agentRegistry.getDefinition(CodebaseInvestigatorAgent.name) !==
+            undefined,
+          enableWriteTodosTool: enabledToolNames.has(WRITE_TODOS_TOOL_NAME),
+          enableEnterPlanModeTool: enabledToolNames.has(
+            ENTER_PLAN_MODE_TOOL_NAME,
+          ),
+          enableGrep: enabledToolNames.has(GREP_TOOL_NAME),
+          enableGlob: enabledToolNames.has(GLOB_TOOL_NAME),
+          approvedPlan: approvedPlanPath
+            ? { path: approvedPlanPath }
+            : undefined,
+          taskTracker: trackerDir,
+          topicUpdateNarration: isTopicUpdateNarrationEnabled,
+          engineeringWorkspace,
+        }),
         !isPlanMode,
       ),
       planningWorkflow: this.withSection(
@@ -176,6 +212,7 @@ export class PromptProvider {
                 ).replaceAll('\\', '/')
               : undefined;
           })(),
+          engineeringWorkspace,
         }),
         isPlanMode,
       ),

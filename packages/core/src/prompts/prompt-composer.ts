@@ -2,6 +2,10 @@ import { renderCoreAgentContract } from './prompt-contract.js';
 import { renderTaskIntelligence } from './task-intelligence.js';
 import { renderExecutionStrategy } from './execution-strategy.js';
 import {
+  renderEngineeringWorkspaceProtocol,
+  type EngineeringWorkspacePromptOptions,
+} from './engineering-workspace.js';
+import {
   renderPromptContextSection,
   renderRuntimePrecedence,
   type PromptContextSection,
@@ -12,12 +16,14 @@ export interface PrimaryPromptSections {
   interactive: boolean;
   legacySections: string;
   runtimeContext?: PromptContextSection[];
+  engineeringWorkspace?: EngineeringWorkspacePromptOptions;
 }
 
 export function composePrimaryPrompt({
   interactive,
   legacySections,
   runtimeContext = [],
+  engineeringWorkspace,
 }: PrimaryPromptSections): string {
   const context = runtimeContext
     .filter((section) => section.content.trim().length > 0)
@@ -29,6 +35,7 @@ export function composePrimaryPrompt({
     renderRuntimePrecedence(),
     renderTaskIntelligence(),
     renderExecutionStrategy(),
+    renderEngineeringWorkspaceProtocol(engineeringWorkspace),
     renderSpecialistInterface(),
     context,
     legacySections,

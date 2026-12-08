@@ -83,6 +83,12 @@ import { getToolCallContext } from '../utils/toolCallContext.js';
 import { AGENT_TOOL_NAME } from '../tools/tool-names.js';
 import { scheduleAgentTools } from './agent-scheduler.js';
 import { renderCoreAgentContract } from '../prompts/prompt-contract.js';
+import {
+  buildWorkspaceToolAvailabilityFromRegistry,
+  detectEngineeringWorkspaceState,
+  hasEngineeringRelevantTools,
+  renderSharedEngineeringWorkspaceContract,
+} from '../prompts/engineering-workspace.js';
 import { DeadlineTimer } from '../utils/deadlineTimer.js';
 import {
   formatUserHintsForModel,
@@ -118,6 +124,15 @@ type AgentTurnResult =
       terminateReason: AgentTerminateMode;
       finalResult: string | null;
     };
+
+function readStringInput(inputs: AgentInputs, key: string): string | undefined {
+  const value = inputs[key];
+  if (typeof value !== 'string') {
+    return undefined;
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
 
 export function createUnauthorizedToolError(toolName: string): string {
   return `Unauthorized tool call: '${toolName}' is not available to this agent.`;
@@ -1495,6 +1510,38 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
       finalPrompt = `${renderCoreAgentContract(this.context.config.isInteractive())}\n\n${finalPrompt}`;
     }
 
+    const approvalMode = this.context.config.getApprovalMode();
+    const isPlanMode = approvalMode === ApprovalMode.PLAN;
+    const registeredToolNames = this.toolRegistry.getAllToolNames();
+    if (
+      inheritance === 'shared-core' &&
+      hasEngineeringRelevantTools(registeredToolNames) &&
+      !finalPrompt.includes('# Shared Engineering Workspace Contract') &&
+      !finalPrompt.includes('# Engineering Workspace Protocol')
+    ) {
+      const workspaceState = detectEngineeringWorkspaceState(
+        this.context.config,
+      );
+      const workspaceTools = buildWorkspaceToolAvailabilityFromRegistry(
+        (name) => this.toolRegistry.getTool(name) !== undefined,
+        { isPlanMode },
+      );
+      const activeTaskId = readStringInput(inputs, 'taskId');
+      const activeWorkPackageId = readStringInput(inputs, 'workPackageId');
+      const sharedWorkspaceContract = renderSharedEngineeringWorkspaceContract({
+        workspaceInitialized: workspaceState.initialized,
+        role: 'specialist',
+        isPlanMode,
+        approvedPlanPath: this.context.config.getApprovedPlanPath?.(),
+        activeTaskId,
+        activeWorkPackageId,
+        tools: workspaceTools,
+      });
+      finalPrompt = finalPrompt.trim()
+        ? `${finalPrompt.trim()}\n\n${sharedWorkspaceContract}`
+        : sharedWorkspaceContract;
+    }
+
     // Inject skill SI if ACTIVATE_SKILL_TOOL_NAME is available to this agent.
     if (this.toolRegistry.getTool(ACTIVATE_SKILL_TOOL_NAME) !== undefined) {
       const skills = this.context.config.getSkillManager().getSkills();
@@ -1520,7 +1567,6 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
     const dirContext = await getDirectoryContextString(this.context.config);
     finalPrompt += `\n\n# Environment Context\n${dirContext}`;
 
-    const approvalMode = this.context.config.getApprovalMode();
     if (approvalMode === ApprovalMode.PLAN) {
       const plansDir = this.context.config.storage.getPlansDir();
       finalPrompt += `\n\n# Execution Constraints\nYou are currently operating in Plan Mode. Your write tools are globally restricted to only modifying plan (.md) files in the plans directory: ${plansDir}/. Do not attempt to modify source code directly.`;

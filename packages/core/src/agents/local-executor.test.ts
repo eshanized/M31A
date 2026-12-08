@@ -56,8 +56,11 @@ import {
   AGENT_TEAM_TOOL_NAME,
   AGENT_TOOL_NAME,
   COMPLETE_TASK_TOOL_NAME,
+  GET_INTERNAL_DOCS_TOOL_NAME,
   LS_TOOL_NAME,
   READ_FILE_TOOL_NAME,
+  SPACE_QUERY_TOOL_NAME,
+  SPACE_VALIDATE_TOOL_NAME,
 } from '../tools/tool-names.js';
 import {
   M31aChat,
@@ -4391,6 +4394,93 @@ describe('LocalAgentExecutor', () => {
         expect(systemInstruction.match(/# Core Agent Contract/g)).toHaveLength(
           1,
         );
+        expect(systemInstruction).not.toContain(
+          '# Shared Engineering Workspace Contract',
+        );
+      });
+
+      it('should inject Shared Engineering Workspace Contract for repo/workspace subagents strictly matching registered tools', async () => {
+        parentToolRegistry.registerTool(
+          new MockTool({ name: READ_FILE_TOOL_NAME }),
+        );
+        parentToolRegistry.registerTool(
+          new MockTool({ name: SPACE_QUERY_TOOL_NAME }),
+        );
+        parentToolRegistry.registerTool(
+          new MockTool({ name: SPACE_VALIDATE_TOOL_NAME }),
+        );
+
+        const defWithSpaceQuery = createTestDefinition([
+          READ_FILE_TOOL_NAME,
+          SPACE_QUERY_TOOL_NAME,
+        ]);
+        defWithSpaceQuery.promptInheritance = 'shared-core';
+
+        const exec1 = await LocalAgentExecutor.create(
+          defWithSpaceQuery,
+          mockConfig,
+          onActivity,
+        );
+        mockModelResponse([
+          {
+            name: COMPLETE_TASK_TOOL_NAME,
+            args: { finalResult: 'done' },
+            id: 'call1',
+          },
+        ]);
+        await exec1.run({ goal: 'test', taskId: 'TASK-0001' }, signal);
+        const sys1 = MockedM31aChat.mock.calls[0][1] as string;
+        expect(sys1).toContain('# Shared Engineering Workspace Contract');
+        expect(sys1).toContain('`space_query`');
+        expect(sys1).toContain('`TASK-0001`');
+        expect(sys1).not.toContain('`space_validate`');
+        expect(sys1).not.toContain('`space_manage`');
+
+        // Subagent with only read_file and NO Workspace tools
+        const defWithoutSpaceTools = createTestDefinition([
+          READ_FILE_TOOL_NAME,
+        ]);
+        defWithoutSpaceTools.promptInheritance = 'shared-core';
+        const exec2 = await LocalAgentExecutor.create(
+          defWithoutSpaceTools,
+          mockConfig,
+          onActivity,
+        );
+        mockModelResponse([
+          {
+            name: COMPLETE_TASK_TOOL_NAME,
+            args: { finalResult: 'done' },
+            id: 'call2',
+          },
+        ]);
+        await exec2.run({ goal: 'test' }, signal);
+        const sys2 = MockedM31aChat.mock.calls[1][1] as string;
+        expect(sys2).toContain('# Shared Engineering Workspace Contract');
+        expect(sys2).not.toContain('space_query');
+        expect(sys2).not.toContain('space_manage');
+        expect(sys2).not.toContain('space_validate');
+
+        // Non-engineering subagent (e.g. get_internal_docs only) should stay lean
+        parentToolRegistry.registerTool(
+          new MockTool({ name: GET_INTERNAL_DOCS_TOOL_NAME }),
+        );
+        const defDocsOnly = createTestDefinition([GET_INTERNAL_DOCS_TOOL_NAME]);
+        defDocsOnly.promptInheritance = 'shared-core';
+        const exec3 = await LocalAgentExecutor.create(
+          defDocsOnly,
+          mockConfig,
+          onActivity,
+        );
+        mockModelResponse([
+          {
+            name: COMPLETE_TASK_TOOL_NAME,
+            args: { finalResult: 'done' },
+            id: 'call3',
+          },
+        ]);
+        await exec3.run({ goal: 'test' }, signal);
+        const sys3 = MockedM31aChat.mock.calls[2][1] as string;
+        expect(sys3).not.toContain('# Shared Engineering Workspace Contract');
       });
     });
 

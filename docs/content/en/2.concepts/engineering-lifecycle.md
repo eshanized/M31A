@@ -105,6 +105,14 @@ from human sign-off:
    `not_applicable`. Unmet criteria automatically generate traceable
    gap-closure Work Packages (`isGapClosure: true`).
 
+## Prompt protocol and subagent inheritance
+
+The **Engineering Workspace Protocol** (`packages/core/src/prompts/engineering-workspace.ts`) connects primary and specialist prompts to the lifecycle above:
+
+- **Primary & custom prompts:** `composePrimaryPrompt()` places the protocol outside replaceable `M31A_SYSTEM_MD` extensions, scaling consultation by task complexity, avoiding auto-initialization when `.m31a/.space/` is absent, and preferring canonical tasks over duplicate `tracker_*` or `write_todos` lists on substantial work.
+- **Specialist inheritance:** `LocalAgentExecutor.buildSystemPrompt()` appends a tool-filtered `Shared Engineering Workspace Contract` to repository- and workspace-capable `shared-core` subagents, while `engineering_researcher`, `engineering_plan_reviewer`, and `engineering_verifier` enforce role-specific provenance, ADR, diff-inspection, and validation-freshness contracts.
+- **Authorization & non-fabrication:** Prompts never expand runtime tool permissions, never treat `agent_proposed` or `assumed` claims as approved specs, and never fabricate verification records or human acceptance.
+
 ## Next steps
 
 - Read the [Engineering Workspace guide](/en/guides/engineering-workspace) for
