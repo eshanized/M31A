@@ -1,7 +1,10 @@
+import { promisify } from 'node:util';
+import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import * as prettier from 'prettier';
 
+const run = promisify(execFile);
 const files = [
   'packages/core/src/agents/team/semanticCoordination.test.ts',
   'packages/core/src/agents/team/team-tool.test.ts',
@@ -19,7 +22,16 @@ for (const file of files) {
     ...config,
     filepath: file,
   });
-  const outputPath = path.join('temp-prettier-output', file);
-  await fs.mkdir(path.dirname(outputPath), { recursive: true });
-  await fs.writeFile(outputPath, formatted, 'utf8');
+  await fs.writeFile(file, formatted, 'utf8');
 }
+
+await run('git', ['config', 'user.name', 'github-actions[bot]']);
+await run('git', [
+  'config',
+  'user.email',
+  '41898282+github-actions[bot]@users.noreply.github.com',
+]);
+await run('git', ['rm', '.github/workflows/temp-prettier-artifact.yml', 'scripts/temp-prettier-artifact.mjs']);
+await run('git', ['add', ...files]);
+await run('git', ['commit', '-m', 'style(impact): apply repository Prettier formatting']);
+await run('git', ['push', 'origin', 'HEAD:fix/impact-correctness-phase-1']);
