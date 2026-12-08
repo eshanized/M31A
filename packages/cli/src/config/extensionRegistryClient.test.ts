@@ -104,11 +104,48 @@ describe('ExtensionRegistryClient', () => {
     vi.restoreAllMocks();
   });
 
-  it('should return empty list when no registry URI is configured', async () => {
+  it('should default to the official M31A registry URL when no URI is provided', async () => {
+    expect(ExtensionRegistryClient.DEFAULT_REGISTRY_URL).toBe(
+      'https://m31a.tonmoyinfrastructure.org/extensions/registry.json',
+    );
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => [],
+    });
+
     const defaultClient = new ExtensionRegistryClient();
     const result = await defaultClient.getExtensions();
     expect(result).toEqual({ extensions: [], total: 0 });
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://m31a.tonmoyinfrastructure.org/extensions/registry.json',
+      10000,
+    );
+  });
+
+  it('should safely ignore optional website metadata and handle extended capability flags', async () => {
+    fetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => [
+        {
+          ...mockExtensions[0],
+          slug: 'extension-one',
+          author: 'Test Author',
+          tags: ['mcp', 'devtools'],
+          categories: ['Developer Tools'],
+          featured: true,
+          hasAgents: true,
+          hasPolicies: true,
+          hasThemes: false,
+        },
+      ],
+    });
+
+    const result = await client.getExtensions();
+    expect(result.total).toBe(1);
+    expect(result.extensions[0].id).toBe('ext1');
+    expect(result.extensions[0].hasAgents).toBe(true);
+    expect(result.extensions[0].hasPolicies).toBe(true);
+    expect(result.extensions[0].hasThemes).toBe(false);
   });
 
   it('should fetch and return extensions with pagination (default ranking)', async () => {

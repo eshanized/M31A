@@ -210,6 +210,18 @@ export function ExtensionDetails({
             label: 'Commands',
             color: theme.text.primary,
           },
+          extension.hasAgents && {
+            label: 'Agents',
+            color: theme.text.primary,
+          },
+          extension.hasPolicies && {
+            label: 'Policies',
+            color: theme.status.warning,
+          },
+          extension.hasThemes && {
+            label: 'Themes',
+            color: theme.text.primary,
+          },
         ]
           .filter((f): f is { label: string; color: string } => !!f)
           .map((feature, index, array) => (

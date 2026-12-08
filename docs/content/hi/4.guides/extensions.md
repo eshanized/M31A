@@ -28,7 +28,7 @@ TUI में, `/extensions` `list`, `update`, `disable`, `enable`, `install`, `
 
 - Git रिपॉजिटरीज़, क्लोन की गई और एक्सटेंशन लॉकफाइल में ट्रैक की गई।
 - `link` के माध्यम से लोकल डायरेक्टरीज़, डेवलपमेंट के दौरान उपयोगी।
-- रजिस्ट्री एंट्रीज़ जब `experimental.extensionRegistry` सक्षम हो।
+- आधिकारिक कैटलॉग (`https://m31a.tonmoyinfrastructure.org/extensions/registry.json`) से रजिस्ट्री एंट्रीज़, जब `experimental.extensionRegistry` सक्षम हो (`/extensions explore` के माध्यम से ब्राउज़ करने योग्य, या `experimental.extensionRegistryURI` / `M31A_EXTENSION_REGISTRY_URI` द्वारा कस्टमाइज़ करने योग्य)।
 
 `security.blockGitExtensions` Git-आधारित इंस्टॉलेशन को पूरी तरह से ब्लॉक करता है, और `security.allowedExtensions` नियमित अभिव्यक्ति द्वारा स्रोतों को प्रतिबंधित करता है।
 
@@ -54,7 +54,7 @@ TUI में, `/extensions` `list`, `update`, `disable`, `enable`, `install`, `
   "experimental": {
     "extensionManagement": true,
     "extensionConfig": true,
-    "extensionRegistry": false,
+    "extensionRegistry": true,
     "extensionReloading": false
   },
   "admin": {"extensions": {}}

@@ -20,10 +20,14 @@ export interface RegistryExtension {
   hasSkills: boolean;
   hasCustomCommands: boolean;
   licenseKey: string;
+  hasAgents?: boolean;
+  hasPolicies?: boolean;
+  hasThemes?: boolean;
 }
 
 export class ExtensionRegistryClient {
-  static readonly DEFAULT_REGISTRY_URL = '';
+  static readonly DEFAULT_REGISTRY_URL =
+    'https://m31a.tonmoyinfrastructure.org/extensions/registry.json';
   private static readonly FETCH_TIMEOUT_MS = 10000; // 10 seconds
 
   private static fetchCache = new Map<string, Promise<RegistryExtension[]>>();

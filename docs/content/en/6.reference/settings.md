@@ -235,8 +235,8 @@ Selected keys:
 | `voiceMode` | `false` | Voice dictation. |
 | `extensionManagement` | `true` | Extension management. |
 | `extensionConfig` | `true` | Extension settings requests. |
-| `extensionRegistry` | `false` | Registry explore UI. |
-| `extensionRegistryURI` | `""` | Registry URI. |
+| `extensionRegistry` | `true` | Registry explore UI. |
+| `extensionRegistryURI` | `""` | Custom registry URI (defaults to the official M31A registry). |
 | `extensionReloading` | `false` | Hot reload extensions. |
 | `useOSC52Paste` / `useOSC52Copy` | `false` | OSC 52 clipboard. |
 | `taskTracker` | `false` | Task tracker tools. |

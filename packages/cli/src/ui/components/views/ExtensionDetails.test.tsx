@@ -200,4 +200,27 @@ describe('ExtensionDetails', () => {
       expect(lastFrame()).not.toContain('Already Installed');
     });
   });
+
+  it('should render optional Agents, Policies, and Themes capabilities when present', async () => {
+    const extendedExtension: RegistryExtension = {
+      ...mockExtension,
+      hasAgents: true,
+      hasPolicies: true,
+      hasThemes: true,
+    };
+    const { lastFrame } = await renderWithProviders(
+      <ExtensionDetails
+        extension={extendedExtension}
+        onBack={mockOnBack}
+        onInstall={mockOnInstall}
+        onLink={mockOnLink}
+        isInstalled={false}
+      />,
+    );
+    await waitFor(() => {
+      expect(lastFrame()).toContain('Agents');
+      expect(lastFrame()).toContain('Policies');
+      expect(lastFrame()).toContain('Themes');
+    });
+  });
 });

@@ -295,7 +295,7 @@ async function exploreAction(
     }
   }
 
-  const extensionsUrl = 'https://github.com/eshanized/M31A#extensions';
+  const extensionsUrl = 'https://m31a.tonmoyinfrastructure.org/extensions';
 
   // Only check for NODE_ENV for explicit test mode, not for unit test framework
   if (process.env['NODE_ENV'] === 'test') {

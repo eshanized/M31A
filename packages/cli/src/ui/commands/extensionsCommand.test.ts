@@ -429,6 +429,20 @@ describe('extensionsCommand', () => {
       throw new Error('Explore action not found');
     }
 
+    it('should return ExtensionRegistryView custom dialog by default', async () => {
+      const result = await exploreAction(mockContext, '');
+
+      expect(result).toBeDefined();
+      if (result?.type !== 'custom_dialog') {
+        throw new Error('Expected custom_dialog');
+      }
+
+      const component =
+        result.component as ReactElement<ExtensionRegistryViewProps>;
+      expect(component.type).toBe(ExtensionRegistryView);
+      expect(component.props.extensionManager).toBe(mockExtensionLoader);
+    });
+
     it('should return ExtensionRegistryView custom dialog when experimental.extensionRegistry is true', async () => {
       mockContext.services.settings.merged.experimental.extensionRegistry =
         true;
@@ -492,12 +506,14 @@ describe('extensionsCommand', () => {
 
     it("should add an info message and call 'open' in a non-sandbox environment", async () => {
       // Ensure no special environment variables that would affect behavior
+      mockContext.services.settings.merged.experimental.extensionRegistry =
+        false;
       vi.stubEnv('NODE_ENV', '');
       vi.stubEnv('SANDBOX', '');
 
       await exploreAction(mockContext, '');
 
-      const extensionsUrl = 'https://github.com/eshanized/M31A#extensions';
+      const extensionsUrl = 'https://m31a.tonmoyinfrastructure.org/extensions';
       expect(mockContext.ui.addItem).toHaveBeenCalledWith({
         type: MessageType.INFO,
         text: `Opening extensions page in your browser: ${extensionsUrl}`,
@@ -508,9 +524,11 @@ describe('extensionsCommand', () => {
 
     it('should only add an info message in a sandbox environment', async () => {
       // Simulate a sandbox environment
+      mockContext.services.settings.merged.experimental.extensionRegistry =
+        false;
       vi.stubEnv('NODE_ENV', '');
       vi.stubEnv('SANDBOX', 'm31a-sandbox');
-      const extensionsUrl = 'https://github.com/eshanized/M31A#extensions';
+      const extensionsUrl = 'https://m31a.tonmoyinfrastructure.org/extensions';
 
       await exploreAction(mockContext, '');
 
@@ -524,9 +542,11 @@ describe('extensionsCommand', () => {
     });
 
     it('should add an info message and not call open in NODE_ENV test environment', async () => {
+      mockContext.services.settings.merged.experimental.extensionRegistry =
+        false;
       vi.stubEnv('NODE_ENV', 'test');
       vi.stubEnv('SANDBOX', '');
-      const extensionsUrl = 'https://github.com/eshanized/M31A#extensions';
+      const extensionsUrl = 'https://m31a.tonmoyinfrastructure.org/extensions';
 
       await exploreAction(mockContext, '');
 
@@ -540,8 +560,10 @@ describe('extensionsCommand', () => {
     });
 
     it('should handle errors when opening the browser', async () => {
+      mockContext.services.settings.merged.experimental.extensionRegistry =
+        false;
       vi.stubEnv('NODE_ENV', '');
-      const extensionsUrl = 'https://github.com/eshanized/M31A#extensions';
+      const extensionsUrl = 'https://m31a.tonmoyinfrastructure.org/extensions';
       const errorMessage = 'Failed to open browser';
       vi.mocked(open).mockRejectedValue(new Error(errorMessage));
 

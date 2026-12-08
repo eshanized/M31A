@@ -33,7 +33,7 @@ In the TUI, `/extensions` supports `list`, `update`, `disable`, `enable`,
 
 - Git repositories, cloned and tracked in an extension lockfile.
 - Local directories via `link`, useful during development.
-- Registry entries when `experimental.extensionRegistry` is enabled.
+- Registry entries from the official catalogue (`https://m31a.tonmoyinfrastructure.org/extensions/registry.json`, browsable via `/extensions explore` when `experimental.extensionRegistry` is enabled, or customized via `experimental.extensionRegistryURI` / `M31A_EXTENSION_REGISTRY_URI`).
 
 `security.blockGitExtensions` blocks Git-based installation entirely, and
 `security.allowedExtensions` restricts sources by regular expression.
@@ -61,7 +61,7 @@ The repository includes example extensions under
   "experimental": {
     "extensionManagement": true,
     "extensionConfig": true,
-    "extensionRegistry": false,
+    "extensionRegistry": true,
     "extensionReloading": false
   },
   "admin": {"extensions": {}}

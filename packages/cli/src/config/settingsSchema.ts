@@ -2288,7 +2288,7 @@ const SETTINGS_SCHEMA = {
         label: 'Extension Registry Explore UI',
         category: 'Experimental',
         requiresRestart: true,
-        default: false,
+        default: true,
         description: 'Enable extension registry explore UI.',
         showInDialog: false,
       },

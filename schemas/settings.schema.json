@@ -2123,8 +2123,8 @@
         "extensionRegistry": {
           "title": "Extension Registry Explore UI",
           "description": "Enable extension registry explore UI.",
-          "markdownDescription": "Enable extension registry explore UI.\n\n- Category: `Experimental`\n- Requires restart: `yes`\n- Default: `false`",
-          "default": false,
+          "markdownDescription": "Enable extension registry explore UI.\n\n- Category: `Experimental`\n- Requires restart: `yes`\n- Default: `true`",
+          "default": true,
           "type": "boolean"
         },
         "extensionRegistryURI": {

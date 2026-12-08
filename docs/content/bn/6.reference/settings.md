@@ -222,8 +222,8 @@ description: কী, ডিফল্ট, এবং আচরণসহ প্র�
 | `voiceMode` | `false` | ভয়েস ডিক্টেশন। |
 | `extensionManagement` | `true` | এক্সটেনশন ম্যানেজমেন্ট। |
 | `extensionConfig` | `true` | এক্সটেনশন সেটিংস রিকোয়েস্ট। |
-| `extensionRegistry` | `false` | রেজিস্ট্রি এক্সপ্লোর UI। |
-| `extensionRegistryURI` | `""` | রেজিস্ট্রি URI। |
+| `extensionRegistry` | `true` | রেজিস্ট্রি এক্সপ্লোর UI। |
+| `extensionRegistryURI` | `""` | কাস্টম রেজিস্ট্রি URI (ডিফল্টভাবে অফিসিয়াল M31A রেজিস্ট্রি)। |
 | `extensionReloading` | `false` | হট রিলোড এক্সটেনশন। |
 | `useOSC52Paste` / `useOSC52Copy` | `false` | OSC 52 ক্লিপবোর্ড। |
 | `taskTracker` | `false` | টাস্ক ট্র্যাকার টুলস। |
