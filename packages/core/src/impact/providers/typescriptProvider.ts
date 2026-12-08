@@ -254,7 +254,7 @@ interface ModuleResolutionOutcome {
 
 export class TypeScriptLanguageProvider implements LanguageProvider {
   readonly id = 'typescript-ast';
-  readonly version = '1.4.0';
+  readonly version = '1.5.0';
   readonly language = 'typescript';
   readonly supportedExtensions = TS_EXTENSIONS;
 
@@ -1215,6 +1215,9 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
             (ts.isTypeAliasDeclaration(parent) && parent.name === node) ||
             (ts.isEnumDeclaration(parent) && parent.name === node) ||
             (ts.isParameter(parent) && parent.name === node) ||
+            (ts.isTypeParameterDeclaration(parent) && parent.name === node) ||
+            (ts.isMethodSignature(parent) && parent.name === node) ||
+            (ts.isPropertySignature(parent) && parent.name === node) ||
             (ts.isVariableDeclaration(parent) && parent.name === node) ||
             (ts.isPropertyDeclaration(parent) && parent.name === node) ||
             (ts.isMethodDeclaration(parent) && parent.name === node) ||
