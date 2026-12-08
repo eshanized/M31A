@@ -15,7 +15,21 @@ Agent support `experimental.enableAgents` দ্বারা নিয়ন্�
 /agents disable <agent-name>
 ```
 
-`/agents list` বর্তমান session-এর registered agent definition দেখায়। Registered name দিয়ে agent enable/disable করুন। Disabled বা unregistered name invoke করা যায় না। M31A-তে experimental `browser_agent`-ও আছে; [Browser Agent guide](/bn/guides/browser-agent) দেখুন।
+`/agents list` বর্তমান session-এর registered agent definition দেখায়। Registered name দিয়ে agent enable/disable করুন। Disabled বা unregistered name invoke করা যায় না।
+
+### বিল্ট-ইন বিশেষজ্ঞ এজেন্ট
+
+`AgentRegistry` (`packages/core/src/agents/registry.ts`) নিচের বিল্ট-ইন লোকাল এজেন্টগুলো রেজিস্টার করে:
+
+| এজেন্টের নাম | ভূমিকা |
+| --- | --- |
+| `codebase_investigator` | রিড-ওনলি কোডবেস অন্বেষণ এবং আর্কিটেকচার ম্যাপিং। |
+| `cli_help` | M31A CLI ব্যবহার, ফ্ল্যাগ এবং কনফিগারেশন সম্পর্কে প্রশ্নের উত্তর দেয়। |
+| `generalist` | নেস্টেড ডেলিগেশনসহ (`allow_subagents: true`) সাধারণ টাস্ক সম্পাদন। |
+| `engineering_researcher` | কাঠামোবদ্ধ প্রমাণ প্রতিবেদনসহ রিড-ওনলি রিপোজিটরি এবং `.m31a/.space/` গবেষণা। |
+| `engineering_plan_reviewer` | PRD/TRD/ADR এবং টেস্ট কৌশলের বিপরীতে স্বাধীন প্ল্যান যাচাই। |
+| `engineering_verifier` | `space_validate`-এর মাধ্যমে স্বাধীন ডিফ পরিদর্শন ও চেক এক্সিকিউশন। |
+| `browser_agent` | পরীক্ষামূলক Chrome ব্রাউজার অটোমেশন (`agents.browser.enabled` চালু থাকলে); [Browser Agent গাইড](/bn/guides/browser-agent) দেখুন। |
 
 ## Delegation boundary
 
@@ -61,6 +75,10 @@ Durable team পরীক্ষামূলক ও default-এ বন্ধ। `
 
 `@m31a/core`-এ `AgentBehaviorGraph` এবং `buildAgentBehaviorGraph` স্পষ্ট কনফিগারেশন থেকে agent, tool, MCP server, skill, policy ও evaluation-এর মধ্যে deterministic সম্পর্ক মডেল করে এবং অজানা রেফারেন্স অনুমান না করে unresolved হিসেবে সংরক্ষণ করে।
 
+## রিমোট A2A এজেন্ট প্রমাণীকরণ
+
+রিমোট Agent-to-Agent (A2A) ডেফিনিশনগুলো রিমোট `AgentCard` সিকিউরিটি স্কিম অনুযায়ী OAuth 2.0, OpenID Connect (`.well-known/openid-configuration` ডিসকভারি এবং PKCE কলব্যাক প্রমাণীকরণসহ `OpenIdConnectAuthProvider`-এর মাধ্যমে `openIdConnect`), HTTP auth এবং `header`, `query` বা `cookie` অবস্থানে API কী সমর্থন করে।
+
 ## Concurrency ও recovery
 
 Default team concurrency দুইটি active run। একই teammate-এর run ধারাবাহিকভাবে চলে; আলাদা teammate parallel চলতে পারে। Team state mutation ও settled run-এর পর সংরক্ষিত হয় এবং explicit save/load সমর্থন করে। Restart-এর পর interrupted run recover করে queue করা যায়; এতে task সম্পন্ন হয়েছে এমন বোঝায় না।
@@ -74,4 +92,4 @@ Default team concurrency দুইটি active run। একই teammate-এর
 - Changed file, test result ও বাকি ঝুঁকির report চান।
 - Integrated change review করে repository verification চালান।
 
-সম্পর্কিত: [Built-in tools](/bn/guides/tools), [Git worktrees](/bn/guides/worktrees), [Sandboxing](/bn/guides/sandboxing), [Browser Agent](/bn/guides/browser-agent)।
+সম্পর্কিত: [Built-in tools](/bn/guides/tools), [Engineering Workspace](/bn/guides/engineering-workspace), [Git worktrees](/bn/guides/worktrees), [Sandboxing](/bn/guides/sandboxing), [Browser Agent](/bn/guides/browser-agent)।

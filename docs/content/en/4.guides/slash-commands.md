@@ -30,6 +30,7 @@ settings or feature flags.
 | `/extensions` | Manage extensions and explore the registry. |
 | `/help` | Show in-app help. |
 | `/hooks` | Manage and inspect hooks. |
+| `/impact` | Run native code-intelligence and dependency impact analysis (`status`, `index`, `file`, `symbol`, `diff`, `explain`). |
 | `/init` | Initialize project context files. |
 | `/mcp` | Manage MCP servers, tools, resources, and prompts. |
 | `/memory` | Show, reload, list, or inspect memory. |
@@ -48,6 +49,7 @@ settings or feature flags.
 | `/shortcuts` | Show keyboard shortcuts. |
 | `/sidebar` | Toggle or configure the status sidebar (alias: `/statusline`). |
 | `/skills` | List, link, enable, disable, or reload agent skills. |
+| `/space` | Open the 4-tab Engineering Workspace dialog or manage `.m31a/.space/` (`view`, `status`, `init`, `consistency`, `stale`). |
 | `/setup-github` | Configure GitHub integration. |
 | `/stats` | Show session, model, and tool statistics, plus the 196-day engineering activity heatmap (alias: `/usage`). |
 | `/stash` | List, save, pop, or clear stashed changes. |
@@ -71,6 +73,7 @@ Several commands accept a second keyword:
 | `/directory` | `add`, `show` |
 | `/extensions` | `list`, `update`, `disable`, `enable`, `install`, `link`, `uninstall`, `explore`, `reload`, `config` |
 | `/hooks` | `panel` (`list`, `show`), `enable`, `disable`, `enable-all`, `disable-all` |
+| `/impact` | `status`, `index [--rebuild]`, `file <path>`, `symbol <name> [file]`, `diff [--staged]`, `explain <source> <target>` (supports `--compact`, `--max-results <n>`, `--json`) |
 | `/mcp` | `auth`, `list` (`ls`), `desc` (`description`), `schema`, `reload`, `enable`, `disable` |
 | `/memory` | `show`, `reload`, `list`, `inbox` |
 | `/model` | `set <model> [--provider <id>] [--persist]`, `manage` |
@@ -81,6 +84,7 @@ Several commands accept a second keyword:
 | `/stats` | `session`, `model`, `tools`, `heatmap` |
 | `/tools` | `list`, `desc` |
 | `/skills` | `list`, `link`, `disable`, `enable`, `reload` |
+| `/space` | `view`, `status`, `init [lightweight|standard|comprehensive]`, `consistency`, `stale` |
 | `/thinking` | `default`, `off`, `minimal`, `low`, `medium`, `high` |
 | `/voice` | `model` |
 
@@ -106,5 +110,7 @@ requires skills support and `/agents` requires `experimental.enableAgents`.
 ## Next steps
 
 - See [Keybindings](/en/guides/keybindings) for the accelerator keys.
-- See [MCP](/en/guides/mcp), [Skills](/en/guides/skills), and [Hooks](/en/guides/hooks) for
+- See [MCP](/en/guides/mcp), [Skills](/en/guides/skills), [Hooks](/en/guides/hooks),
+  [Impact Analysis](/en/guides/impact-analysis), and
+  [Engineering Workspace](/en/guides/engineering-workspace) for
   command-specific guides.

@@ -22,6 +22,8 @@ Built-in tool names are declared in
 | `apply_patch` | Apply structured multi-file patches. |
 | `impact_analysis` | Analyze static dependencies, blast radius, and affected tests. |
 | `lsp` | Query configured native Language Server Protocol (LSP) servers. |
+| `git_status` | Inspect concise `git status --short --branch` output for the workspace. |
+| `git_diff` | Inspect working tree or staged `git diff` (optionally `--stat` or scoped to a path). |
 
 ## Native LSP
 
@@ -38,7 +40,8 @@ The built-in `lsp` tool gives the agent direct access to semantic code intellige
 | `run_shell_command` | Execute a shell command. |
 | `list_background_processes` | Enumerate running background shells. |
 | `read_background_output` | Read output from a background shell. |
-| `execute` | Codemode execution tool for composite operations. |
+| `kill_background_process` | Terminate a running background shell belonging to the current session. |
+| `execute` | Run a read-only JavaScript inspection script in a sandboxed V8 VM (`readFile`, `listDir`, `glob`, `grep` helpers, 5s timeout). |
 
 Shell behavior is configurable through `tools.shell`:
 `enableInteractiveShell` (node-pty), `pager`, `showColor`,
@@ -94,9 +97,13 @@ separately licensed under
 | `write_todos` | Maintain a structured task list (`useWriteTodos`). |
 | `update_topic` | Narrate topic and update progress. |
 | `complete_task` | Mark a delegated task complete. |
+| `submit_and_exit` | Submit the final answer and end a run when the completion contract is enabled. |
 | `ask_user` | Ask the user a clarifying question. |
 | `invoke_agent` | Invoke a subagent. |
 | `agent_team` | Coordinate durable teammates (`experimental.agentTeams`). Each teammate runs in a dedicated Git worktree. |
+| `space_query` | Query `.m31a/.space/` specs, discovery, consistency, tasks, and acceptance history (read-only, allowed in Plan Mode). |
+| `space_manage` | Manage `.m31a/.space/` specs, requirements, research, ADRs, milestones, Work Packages, tasks, and acceptance. |
+| `space_validate` | Run fingerprinted validation checks (`run_check`), verify tasks (`verify_task`), and check staleness (`check_staleness`). |
 
 ## Custom-agent delegation
 

@@ -17,7 +17,21 @@ Agent support is controlled by `experimental.enableAgents` (enabled by default).
 /agents disable <agent-name>
 ```
 
-`/agents list` displays definitions registered in the current session. Enable or disable a known agent by its registered name. A disabled or unregistered name cannot be invoked. M31A also includes specialized agents such as the experimental `browser_agent`; see the [Browser Agent guide](/en/guides/browser-agent).
+`/agents list` displays definitions registered in the current session. Enable or disable a known agent by its registered name. A disabled or unregistered name cannot be invoked.
+
+### Built-in specialist agents
+
+`AgentRegistry` (`packages/core/src/agents/registry.ts`) registers these built-in local agents:
+
+| Agent name | Role |
+| --- | --- |
+| `codebase_investigator` | Read-only codebase exploration and architecture mapping. |
+| `cli_help` | Answers questions about M31A CLI usage, flags, and configuration. |
+| `generalist` | General task execution with nested delegation (`allow_subagents: true`). |
+| `engineering_researcher` | Read-only repository and `.m31a/.space/` research with structured evidence reports. |
+| `engineering_plan_reviewer` | Independent plan verification against PRD/TRD/ADRs and test strategies. |
+| `engineering_verifier` | Independent diff inspection and check execution via `space_validate`. |
+| `browser_agent` | Experimental Chrome browser automation (enabled when `agents.browser.enabled` is set); see [Browser Agent](/en/guides/browser-agent). |
 
 ## Delegation boundaries
 
@@ -67,6 +81,10 @@ When a task becomes active via `task_add` or `task_claim`, M31A Impact checks bo
 
 `@m31a/core` provides `AgentBehaviorGraph` and `buildAgentBehaviorGraph` to model deterministic relationships across agents, tools, MCP servers, skills, policies, and evaluations from explicit configuration. Unresolved references (such as unknown tools, agents, or evaluation targets) are preserved explicitly rather than guessed.
 
+## Remote A2A agent authentication
+
+Remote Agent-to-Agent (A2A) definitions support OAuth 2.0, OpenID Connect (`openIdConnect` via `OpenIdConnectAuthProvider` with `.well-known/openid-configuration` discovery and PKCE callback authentication), HTTP auth, and API keys placed in `header`, `query`, or `cookie` locations according to the remote `AgentCard` security scheme.
+
 ## Concurrency and recovery
 
 The default team concurrency limit is two active runs. Runs for the same teammate are serialized, while different teammates may run concurrently. Team state is persisted across mutations and settled runs and supports explicit save/load. Interrupted runs can be recovered and queued after restart; recovery does not mean that the task has completed.
@@ -80,4 +98,4 @@ The default team concurrency limit is two active runs. Runs for the same teammat
 - Ask teammates to report changed files, tests run, and unresolved risks.
 - Review integrated work and run normal repository verification.
 
-Related: [Built-in tools](/en/guides/tools), [Git worktrees](/en/guides/worktrees), [Sandboxing](/en/guides/sandboxing), [Browser Agent](/en/guides/browser-agent).
+Related: [Built-in tools](/en/guides/tools), [Engineering Workspace](/en/guides/engineering-workspace), [Git worktrees](/en/guides/worktrees), [Sandboxing](/en/guides/sandboxing), [Browser Agent](/en/guides/browser-agent).

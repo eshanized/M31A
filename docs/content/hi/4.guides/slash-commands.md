@@ -27,10 +27,11 @@ description: बिल्ट-इन M31A स्लैश कमांड्स, 
 | `/extensions` | एक्सटेंशन मैनेज करें और रजिस्ट्री एक्सप्लोर करें। |
 | `/help` | इन-ऐप मदद दिखाएं। |
 | `/hooks` | हुक्स मैनेज और इंस्पेक्ट करें। |
+| `/impact` | नेटिव कोड-इंटेलिजेंस और डिपेंडेंसी इम्पैक्ट विश्लेषण चलाएं (`status`, `index`, `file`, `symbol`, `diff`, `explain`)। |
 | `/init` | प्रोजेक्ट कॉन्टेक्स्ट फाइल्स इनिशियलाइज़ करें। |
 | `/mcp` | MCP सर्वर्स, टूल्स, रिसोर्सेज, और प्रॉम्प्ट्स मैनेज करें। |
 | `/memory` | मेमोरी दिखाएं, रीलोड करें, लिस्ट करें, या इंस्पेक्ट करें। |
-| `/model` | सक्रिय मॉडल दिखाएं, सेट करें, या मैनेज करें। |
+| `/model` | प्रोवाइडर-समूहित मॉडल ब्राउज़र खोलें (टाइप-टू-फ़िल्टर, `*` / `Ctrl+F` फेवरेट, `Ctrl+R` रिफ्रेश, `Tab` पर्सिस्ट), या मॉडल/प्रोवाइडर सेट करें। |
 | `/palette` | फजी कमांड पैलेट खोलें। |
 | `/permissions` | वर्तमान फोल्डर पर भरोसा करें। |
 | `/plan` | प्लान कॉपी या मैनेज करें। |
@@ -45,6 +46,7 @@ description: बिल्ट-इन M31A स्लैश कमांड्स, 
 | `/shortcuts` | कीबोर्ड शॉर्टकट्स दिखाएं। |
 | `/sidebar` | स्टेटस साइडबार टॉगल या कॉन्फिगर करें (एलायस: `/statusline`)। |
 | `/skills` | एजेंट स्किल्स लिस्ट, लिंक, इनेबल, डिसेबल, या रीलोड करें। |
+| `/space` | 4-टैब वाला Engineering Workspace डायलॉग खोलें या `.m31a/.space/` प्रबंधित करें (`view`, `status`, `init`, `consistency`, `stale`)। |
 | `/setup-github` | GitHub इंटीग्रेशन कॉन्फिगर करें। |
 | `/stats` | सेशन, मॉडल और टूल आँकड़े तथा 196-दिन का इंजीनियरिंग गतिविधि हीटमैप दिखाएं (एलायस: `/usage`)। |
 | `/stash` | स्टैश्ड बदलाव लिस्ट, सेव, पॉप, या क्लियर करें। |
@@ -68,9 +70,10 @@ description: बिल्ट-इन M31A स्लैश कमांड्स, 
 | `/directory` | `add`, `show` |
 | `/extensions` | `list`, `update`, `disable`, `enable`, `install`, `link`, `uninstall`, `explore`, `reload`, `config` |
 | `/hooks` | `panel` (`list`, `show`), `enable`, `disable`, `enable-all`, `disable-all` |
+| `/impact` | `status`, `index [--rebuild]`, `file <path>`, `symbol <name> [file]`, `diff [--staged]`, `explain <source> <target>` (`--compact`, `--max-results <n>`, `--json` समर्थित) |
 | `/mcp` | `auth`, `list` (`ls`), `desc` (`description`), `schema`, `reload`, `enable`, `disable` |
 | `/memory` | `show`, `reload`, `list`, `inbox` |
-| `/model` | `set`, `manage` |
+| `/model` | `set <model> [--provider <id>] [--persist]`, `manage` |
 | `/permissions` | `trust` |
 | `/plan` | `copy` |
 | `/policies` | `list` |
@@ -78,6 +81,7 @@ description: बिल्ट-इन M31A स्लैश कमांड्स, 
 | `/stats` | `session`, `model`, `tools`, `heatmap` |
 | `/tools` | `list`, `desc` |
 | `/skills` | `list`, `link`, `disable`, `enable`, `reload` |
+| `/space` | `view`, `status`, `init [lightweight|standard|comprehensive]`, `consistency`, `stale` |
 | `/thinking` | `default`, `off`, `minimal`, `low`, `medium`, `high` |
 | `/voice` | `model` |
 
@@ -98,4 +102,4 @@ description: बिल्ट-इन M31A स्लैश कमांड्स, 
 ## अगले चरण
 
 - एक्सेलेरेटर कीज़ के लिए [कीबाइंडिंग्स](/hi/guides/keybindings) देखें।
-- कमांड-विशिष्ट गाइड्स के लिए [MCP](/hi/guides/mcp), [स्किल्स](/hi/guides/skills), और [हुक्स](/hi/guides/hooks) देखें।
+- कमांड-विशिष्ट गाइड्स के लिए [MCP](/hi/guides/mcp), [स्किल्स](/hi/guides/skills), [हुक्स](/hi/guides/hooks), [Impact Analysis](/hi/guides/impact-analysis), और [Engineering Workspace](/hi/guides/engineering-workspace) देखें।

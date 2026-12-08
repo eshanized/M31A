@@ -15,7 +15,21 @@ Agent support `experimental.enableAgents` से नियंत्रित ह
 /agents disable <agent-name>
 ```
 
-`/agents list` वर्तमान session की registered agent definitions दिखाता है। Registered name से agent enable/disable करें। Disabled या unregistered name invoke नहीं हो सकता। M31A में experimental `browser_agent` भी है; [Browser Agent guide](/hi/guides/browser-agent) देखें।
+`/agents list` वर्तमान session की registered agent definitions दिखाता है। Registered name से agent enable/disable करें। Disabled या unregistered name invoke नहीं हो सकता।
+
+### बिल्ट-इन विशेषज्ञ एजेंट्स
+
+`AgentRegistry` (`packages/core/src/agents/registry.ts`) इन बिल्ट-इन लोकल एजेंट्स को पंजीकृत करता है:
+
+| एजेंट नाम | भूमिका |
+| --- | --- |
+| `codebase_investigator` | रीड-ओनली कोडबेस एक्सप्लोरेशन और आर्किटेक्चर मैपिंग। |
+| `cli_help` | M31A CLI उपयोग, फ्लैग्स और कॉन्फ़िगरेशन के बारे में प्रश्नों के उत्तर देता है। |
+| `generalist` | नेस्टेड डेलीगेशन (`allow_subagents: true`) के साथ सामान्य कार्य निष्पादन। |
+| `engineering_researcher` | संरचित साक्ष्य रिपोर्ट के साथ रीड-ओनली रिपॉजिटरी और `.m31a/.space/` रिसर्च। |
+| `engineering_plan_reviewer` | PRD/TRD/ADRs और टेस्ट रणनीतियों के विरुद्ध स्वतंत्र प्लान सत्यापन। |
+| `engineering_verifier` | `space_validate` के माध्यम से स्वतंत्र डिफ निरीक्षण और जांच निष्पादन। |
+| `browser_agent` | एक्सपेरिमेंटल Chrome ब्राउज़र ऑटोमेशन (`agents.browser.enabled` सेट होने पर); [Browser Agent गाइड](/hi/guides/browser-agent) देखें। |
 
 ## Delegation boundaries
 
@@ -61,6 +75,10 @@ Durable teams experimental हैं और default रूप से बंद �
 
 `@m31a/core` में `AgentBehaviorGraph` और `buildAgentBehaviorGraph` स्पष्ट कॉन्फ़िगरेशन से agents, tools, MCP servers, skills, policies और evaluations के बीच deterministic संबंध मॉडल करते हैं और अज्ञात संदर्भों को अनुमान के बजाय अनरिज़ॉल्व्ड रखते हैं।
 
+## रिमोट A2A एजेंट प्रमाणीकरण
+
+रिमोट Agent-to-Agent (A2A) परिभाषाएं रिमोट `AgentCard` सुरक्षा योजना के अनुसार OAuth 2.0, OpenID Connect (`.well-known/openid-configuration` डिस्कवरी और PKCE कॉलबैक प्रमाणीकरण के साथ `OpenIdConnectAuthProvider` के माध्यम से `openIdConnect`), HTTP auth और `header`, `query`, या `cookie` स्थानों में API कीज़ का समर्थन करती हैं।
+
 ## Concurrency और recovery
 
 Default team concurrency दो active runs है। एक teammate के runs क्रम से चलते हैं; अलग teammates parallel चल सकते हैं। Team state mutations और settled runs के बाद सुरक्षित रहती है और explicit save/load सपोर्ट करती है। Restart के बाद interrupted runs recover करके queue किए जा सकते हैं; इसका अर्थ task पूरा होना नहीं है।
@@ -74,4 +92,4 @@ Default team concurrency दो active runs है। एक teammate के run
 - Changed files, test results और शेष जोखिमों की report लें।
 - Integrated changes review करें और repository verification चलाएं।
 
-संबंधित: [Built-in tools](/hi/guides/tools), [Git worktrees](/hi/guides/worktrees), [Sandboxing](/hi/guides/sandboxing), [Browser Agent](/hi/guides/browser-agent)।
+संबंधित: [Built-in tools](/hi/guides/tools), [Engineering Workspace](/hi/guides/engineering-workspace), [Git worktrees](/hi/guides/worktrees), [Sandboxing](/hi/guides/sandboxing), [Browser Agent](/hi/guides/browser-agent)।
