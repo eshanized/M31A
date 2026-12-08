@@ -11,6 +11,7 @@ import type {
   ExtractedExport,
   ExtractedImport,
   ImportedSymbolBinding,
+  PackageExportTarget,
   ExtractedReference,
   ExtractedSymbol,
   ExtractedTestCase,
@@ -1160,6 +1161,10 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
       // 8. Identifier references in value positions
       if (ts.isIdentifier(node)) {
         const parent = node.parent;
+        const isTypeParameterReference =
+          parent &&
+          ts.isTypeReferenceNode(parent) &&
+          hasTypeParameterInScope(parent, node.text);
         const isDeclarationName =
           parent &&
           ((ts.isFunctionDeclaration(parent) && parent.name === node) ||
@@ -1176,6 +1181,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
 
         if (
           !isDeclarationName &&
+          !isTypeParameterReference &&
           !TEST_RUNNER_CALLEES.has(node.text) &&
           !currentShadowedNames.has(node.text)
         ) {
