@@ -147,7 +147,7 @@ export const refreshCommand: CommandModule<object, RefreshArgs> = {
         alias: 'p',
         type: 'string',
         describe:
-          'Provider ID to refresh (nvidia-nim, groq, openrouter, tokenrouter).',
+          'Provider ID to refresh (nvidia-nim, groq, openrouter, tokenrouter, orcarouter).',
       })
       .option('all', {
         alias: 'a',

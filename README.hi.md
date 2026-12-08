@@ -5,7 +5,7 @@
 <h1 align="center">M31A — ओपन-सोर्स टर्मिनल AI कोडिंग एजेंट</h1>
 
 <p align="center">
-  <strong>NVIDIA NIM, Groq, OpenRouter, TokenRouter, MCP और Telegram Remote Assistant द्वारा संचालित टर्मिनल-आधारित AI कोडिंग एजेंट CLI।</strong>
+  <strong>NVIDIA NIM, Groq, OpenRouter, TokenRouter, OrcaRouter, MCP और Telegram Remote Assistant द्वारा संचालित टर्मिनल-आधारित AI कोडिंग एजेंट CLI।</strong>
 </p>
 
 <p align="center">
@@ -50,7 +50,7 @@
 **Model Context Protocol (MCP)** टूल इंटीग्रेशन, **Agent Skills**, **लाइफ़साइकल
 हुक**, **Telegram Remote Assistant (`m31a remote`)** और सैंडबॉक्स में कमांड
 चलाने की सुविधा के साथ काम करता है। **NVIDIA NIM**, **Groq**, **OpenRouter**, और
-**TokenRouter** अंतर्निहित प्रदाता के रूप में समर्थित हैं।
+**TokenRouter**, और **OrcaRouter** अंतर्निहित प्रदाता के रूप में समर्थित हैं।
 
 <p align="center">
   <img src="./.screenshots/start-screen.png" alt="M31A टर्मिनल इंटरफ़ेस में वर्कस्पेस संदर्भ, diff टूल और एजेंट नियंत्रण" width="900" />
@@ -89,7 +89,7 @@
   (Linux पर `glibc >= 2.28`)
 - **npm / npx / सोर्स:** **Node.js 20** या नया (`>=20.0.0`)
 - प्रमाणीकरण के लिए **[NVIDIA API key](https://build.nvidia.com/)** (या Groq /
-  OpenRouter / TokenRouter)
+  OpenRouter / TokenRouter / OrcaRouter)
 
 ### npm से चलाएँ
 

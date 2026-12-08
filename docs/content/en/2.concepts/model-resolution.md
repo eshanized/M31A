@@ -11,9 +11,9 @@ Main source files:
 
 | File | Responsibility |
 | --- | --- |
-| `packages/core/src/providers/registry.ts` | Built-in (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`) and custom provider definitions. |
+| `packages/core/src/providers/registry.ts` | Built-in (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, `orcarouter`) and custom provider definitions. |
 | `packages/core/src/providers/catalogue/` | Per-provider discovery adapters, normalization, disk caching, and `ModelCatalogueService`. |
-| `packages/core/src/providers/openaiChatGenerator.ts` | Generic OpenAI chat-completions generator (used for Groq, OpenRouter, TokenRouter, and custom endpoints). |
+| `packages/core/src/providers/openaiChatGenerator.ts` | Generic OpenAI chat-completions generator (used for Groq, OpenRouter, TokenRouter, OrcaRouter, and custom endpoints). |
 | `packages/core/src/services/modelConfigService.ts` | Alias chains, overrides, ID resolution, chains. |
 | `packages/core/src/config/defaultModelConfigs.ts` | Built-in aliases, definitions, resolutions, chains. |
 | `packages/core/src/config/models.ts` | Short aliases and the default NIM model. |
@@ -30,6 +30,12 @@ There are two layers that both call something an alias:
 string to that same default, and passes through any model ID containing a slash.
 With `experimental.dynamicModelConfiguration` enabled, `resolveModel()` delegates
 to `modelConfigService.resolveModelId()` instead.
+
+Provider defaults are isolated: choosing `--provider orcarouter` without
+`--model` selects `orcarouter/auto`, OrcaRouter's documented automatic-routing
+model. That identifier is provider-qualified and is **not** M31A's NIM `auto`
+alias. The NIM alias and NIM thinking extensions are never rewritten into
+OrcaRouter requests, and `ORCAROUTER_MODEL` overrides only OrcaRouter's default.
 
 **Configuration aliases** in `modelConfigs.aliases` are named presets that can
 inherit from a parent through `extends`. `ModelConfigService` builds the chain
@@ -173,7 +179,7 @@ m31a -p "Reply with one word" --model nvidia/nemotron-3-ultra-550b-a55b -o json
 In the TUI, `/model` opens the provider-grouped model browser (with live
 type-to-filter fuzzy search, `*` / `Ctrl+F` favorites, recent selections,
 pricing/capability metadata, `Ctrl+R` refresh, and `Tab` persistence), while
-`/model set <name> [--provider <id>] [--persist]` applies a direct selection. `GROQ_MODEL`, `OPENROUTER_MODEL`, `TOKENROUTER_MODEL`, `NVIDIA_NIM_MODEL`, and
+`/model set <name> [--provider <id>] [--persist]` applies a direct selection. `GROQ_MODEL`, `OPENROUTER_MODEL`, `TOKENROUTER_MODEL`, `ORCAROUTER_MODEL`, `NVIDIA_NIM_MODEL`, and
 `M31A_MODEL` override the starting model for their respective provider scopes;
 `--model` takes precedence. For custom gateways, see
 [Custom provider](/en/tutorials/custom-provider).

@@ -5,7 +5,7 @@
 <h1 align="center">M31A — Open-Source Terminal AI Coding Agent</h1>
 
 <p align="center">
-  <strong>Terminal-first AI coding agent, static dependency analyzer, and Telegram-controllable CLI powered by NVIDIA NIM, Groq, OpenRouter, TokenRouter, and MCP.</strong>
+  <strong>Terminal-first AI coding agent, static dependency analyzer, and Telegram-controllable CLI powered by NVIDIA NIM, Groq, OpenRouter, TokenRouter, OrcaRouter, and MCP.</strong>
 </p>
 
 <p align="center">
@@ -50,9 +50,9 @@ Available from
 [m31a.tonmoyinfrastructure.org](https://m31a.tonmoyinfrastructure.org/),
 [npm (`m31a`)](https://www.npmjs.com/package/m31a), and OS-native installers on
 [GitHub Releases](https://github.com/eshanized/M31A/releases), M31A supports
-**NVIDIA NIM**, **Groq**, **OpenRouter**, **TokenRouter**, and custom
-OpenAI-compatible endpoints inside an interactive TypeScript/Ink terminal UI,
-with **Model Context Protocol (MCP)** tools, **Agent Skills**, **lifecycle
+**NVIDIA NIM**, **Groq**, **OpenRouter**, **TokenRouter**, **OrcaRouter**, and
+custom OpenAI-compatible endpoints inside an interactive TypeScript/Ink terminal
+UI, with **Model Context Protocol (MCP)** tools, **Agent Skills**, **lifecycle
 hooks**, **Telegram Remote Assistant (`m31a remote`)**, sandboxed execution, and
 an **agentic execution runtime** featuring **M31A Impact**, **Telegram Remote
 Assistant (`m31a remote`)**, and **native cross-platform installers**.
@@ -69,10 +69,11 @@ Assistant (`m31a remote`)**, and **native cross-platform installers**.
   install globally via `npm i -g m31a`, or download OS-native installers
   (`.pkg`/`.dmg`, `.deb`, `.rpm`, Arch `.pkg.tar.zst`, portable Windows `.exe`)
   with bundled Node.js SEA runtimes requiring zero preinstalled Node.js.
-- **Multi-provider routing (`NIM`, `Groq`, `OpenRouter`, `TokenRouter`):**
-  Connect directly to NVIDIA NIM (including Nemotron, DeepSeek, Llama, and Qwen
-  coding models), Groq, OpenRouter, TokenRouter, or custom OpenAI-compatible
-  endpoints with live catalogue search and model switching via `/model`.
+- **Multi-provider routing (`NIM`, `Groq`, `OpenRouter`, `TokenRouter`,
+  `OrcaRouter`):** Connect directly to NVIDIA NIM (including Nemotron, DeepSeek,
+  Llama, and Qwen coding models), Groq, OpenRouter, TokenRouter, OrcaRouter, or
+  custom OpenAI-compatible endpoints with live catalogue search and model
+  switching via `/model`.
 - **Static Impact Analysis (`M31A Impact`):** Built-in dependency graph indexer
   for TypeScript, JavaScript, JSON manifests, and Python so both you and the
   agent know what a change affects before editing.
@@ -150,7 +151,7 @@ These are detailed in [ROADMAP.md](./ROADMAP.md).
   not supported).
 - **npm / npx / source installs**: **Node.js 20** or newer (`>=20.0.0`)
 - An **[NVIDIA API key](https://build.nvidia.com/)** for NVIDIA NIM
-  authentication (or Groq / OpenRouter / TokenRouter)
+  authentication (or Groq / OpenRouter / TokenRouter / OrcaRouter)
 
 ### Run from npm
 
@@ -168,8 +169,8 @@ npm install --global m31a
 
 ### Authenticate
 
-Set an API key for NVIDIA NIM (default provider), Groq, OpenRouter, or
-TokenRouter and launch M31A:
+Set an API key for NVIDIA NIM (default provider), Groq, OpenRouter, TokenRouter,
+or OrcaRouter and launch M31A:
 
 ```bash
 export NVIDIA_API_KEY="nvapi-..."
@@ -180,6 +181,10 @@ export NVIDIA_API_KEY="nvapi-..."
 # export TOKENROUTER_API_KEY="tr-..."
 # export TOKENROUTER_MODEL="z-ai/glm-5.2"
 # Optional: export TOKENROUTER_BASE_URL="https://api.tokenrouter.com/v1"
+# export ORCAROUTER_API_KEY="your-api-key"
+# OrcaRouter defaults to orcarouter/auto (its automatic-routing model):
+# export ORCAROUTER_MODEL="openai/gpt-4o-mini"
+# export ORCAROUTER_BASE_URL="https://api.orcarouter.ai/v1"
 
 # Optional: enable source-backed web search with Exa
 export EXA_API_KEY="exa-..."
@@ -377,9 +382,10 @@ including `--worktree` and `--sandbox` platform requirements.
 
 - **Codebase-aware agent workflows:** Explore files, search code with ripgrep,
   edit through patches, execute shell commands, and review git diffs.
-- **Multi-provider intelligence (`NIM`, `Groq`, `OpenRouter`, `TokenRouter`):**
-  Configure built-in or custom OpenAI-compatible endpoints, search live model
-  catalogues in `/model`, and switch providers without restarting sessions.
+- **Multi-provider intelligence (`NIM`, `Groq`, `OpenRouter`, `TokenRouter`,
+  `OrcaRouter`):** Configure built-in or custom OpenAI-compatible endpoints,
+  search live model catalogues in `/model`, and switch providers without
+  restarting sessions.
 - **OS-native installers & standalone SEA binaries:** Distribute and install
   directly on Windows (standalone `.exe` / `.zip`), macOS Intel/Apple Silicon
   (`.pkg`, `.dmg`), and Linux x86_64/ARM64 (`.deb`, `.rpm`, Arch `.pkg.tar.zst`)
@@ -549,9 +555,9 @@ Before contributing code or documentation, read
 M31A ([m31a.tonmoyinfrastructure.org](https://m31a.tonmoyinfrastructure.org/))
 is an open-source, terminal-first AI coding agent CLI written in TypeScript with
 built-in support for **NVIDIA NIM**, **Groq**, **OpenRouter**, **TokenRouter**,
-and **MCP**. It helps developers inspect codebases, analyze dependency impact,
-apply reviewed edits, run tests, control sessions remotely from Telegram, and
-automate CI/CD workflows.
+**OrcaRouter**, and **MCP**. It helps developers inspect codebases, analyze
+dependency impact, apply reviewed edits, run tests, control sessions remotely
+from Telegram, and automate CI/CD workflows.
 
 ### How do I install M31A?
 

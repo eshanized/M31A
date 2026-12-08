@@ -121,7 +121,7 @@ m31a models list --provider tokenrouter --output-format json
 m31a -p "Reply with one word" --model nvidia/nemotron-3-ultra-550b-a55b -o json
 ```
 
-TUI-তে, `/model list` এবং `/model set <name>` এক্টিভ মডেল ইনস্পেক্ট ও পরিবর্তন করে। `TOKENROUTER_MODEL` TokenRouter-এর প্রাথমিক মডেল নির্বাচন করে; `M31A_MODEL` এবং `NVIDIA_NIM_MODEL` অন্য ইন্টারন্যাল পথে ওভাররাইড করতে পারে। প্রোভাইডার বেছে নিতে `--provider tokenrouter` এবং মডেল বেছে নিতে `--model` ব্যবহার করুন। কাস্টম এন্ডপয়েন্টের জন্য, [কাস্টম প্রোভাইডার](/bn/tutorials/custom-provider) দেখুন।
+TUI-তে, `/model list` এবং `/model set <name>` এক্টিভ মডেল ইনস্পেক্ট ও পরিবর্তন করে। `TOKENROUTER_MODEL` TokenRouter-এর এবং `ORCAROUTER_MODEL` OrcaRouter-এর প্রাথমিক মডেল নির্বাচন করে (ডিফল্ট `orcarouter/auto`, যা NIM `auto` এলিয়াস নয়); `M31A_MODEL` এবং `NVIDIA_NIM_MODEL` অন্য ইন্টারন্যাল পথে ওভাররাইড করতে পারে। প্রোভাইডার বেছে নিতে `--provider tokenrouter` এবং মডেল বেছে নিতে `--model` ব্যবহার করুন। কাস্টম এন্ডপয়েন্টের জন্য, [কাস্টম প্রোভাইডার](/bn/tutorials/custom-provider) দেখুন।
 
 ## পরবর্তী ধাপ
 

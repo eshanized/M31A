@@ -6,9 +6,9 @@
  *   2. saved provider configuration (settings)
  *   3. the NVIDIA NIM default
  *
- * Built-in providers (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`) each maintain
- * isolated defaults so non-NIM providers never inherit NVIDIA endpoints or
- * model identifiers.
+ * Built-in providers (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`,
+ * `orcarouter`) each maintain isolated defaults so non-NIM providers never
+ * inherit NVIDIA endpoints or model identifiers.
  */
 
 import {
@@ -28,6 +28,12 @@ import {
   OPENROUTER_BASE_URL_ENV,
   OPENROUTER_DEFAULT_BASE_URL,
   OPENROUTER_MODEL_ENV,
+  ORCAROUTER_API_KEY_ENV,
+  ORCAROUTER_BASE_URL_ENV,
+  ORCAROUTER_DEFAULT_BASE_URL,
+  ORCAROUTER_DEFAULT_MODEL,
+  ORCAROUTER_MODEL_ENV,
+  ORCAROUTER_PROVIDER_ID,
   TOKENROUTER_API_KEY_ENV,
   TOKENROUTER_BASE_URL_ENV,
   TOKENROUTER_DEFAULT_BASE_URL,
@@ -99,6 +105,15 @@ export function createBuiltInProvider(
         ),
         apiKey: env[TOKENROUTER_API_KEY_ENV] || '',
         model: env[TOKENROUTER_MODEL_ENV]?.trim() || '',
+      };
+    case ORCAROUTER_PROVIDER_ID:
+      return {
+        id: ORCAROUTER_PROVIDER_ID,
+        baseUrl: trimTrailingSlashes(
+          env[ORCAROUTER_BASE_URL_ENV]?.trim() || ORCAROUTER_DEFAULT_BASE_URL,
+        ),
+        apiKey: env[ORCAROUTER_API_KEY_ENV] || '',
+        model: env[ORCAROUTER_MODEL_ENV]?.trim() || ORCAROUTER_DEFAULT_MODEL,
       };
     default: {
       const unreachable: never = providerId;

@@ -452,7 +452,7 @@ export const listCommand: CommandModule<object, ListArgs> = {
         alias: 'p',
         type: 'string',
         describe:
-          'List models for a specific provider (nvidia-nim, groq, openrouter, tokenrouter, or custom).',
+          'List models for a specific provider (nvidia-nim, groq, openrouter, tokenrouter, orcarouter, or custom).',
       })
       .option('all', {
         alias: 'a',

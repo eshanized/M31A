@@ -21,6 +21,9 @@ M31A এনভায়রনমেন্ট ভেরিয়েবল সরাস�
 | `TOKENROUTER_API_KEY` | TokenRouter API কী। |
 | `TOKENROUTER_BASE_URL` | TokenRouter বেস URL; ডিফল্ট `https://api.tokenrouter.com/v1`। |
 | `TOKENROUTER_MODEL` | TokenRouter-এর প্রাথমিক মডেল আইডি। |
+| `ORCAROUTER_API_KEY` | `orcarouter` প্রোভাইডারের জন্য OrcaRouter API কী। |
+| `ORCAROUTER_BASE_URL` | OrcaRouter বেস URL ওভাররাইড (ডিফল্ট `https://api.orcarouter.ai/v1`)। |
+| `ORCAROUTER_MODEL` | OrcaRouter ডিফল্ট মডেল ওভাররাইড (ডিফল্ট `orcarouter/auto`)। |
 | `M31A_AUTH_OVERRIDE` | রিলঞ্চের সময় ব্যবহৃত ইন্টারন্যাল অথ-টাইপ হ্যান্ডঅফ। |
 | `M31A_DEFAULT_AUTH_TYPE` | ডিফল্ট প্রমাণীকরণ টাইপ। |
 | `M31A_PROVIDER` | প্রোভাইডার আইডি ওভাররাইড। |

@@ -12,6 +12,7 @@ import {
   GROQ_PROVIDER_ID,
   NVIDIA_NIM_PROVIDER_ID,
   OPENROUTER_PROVIDER_ID,
+  ORCAROUTER_PROVIDER_ID,
   TOKENROUTER_PROVIDER_ID,
   type Config,
   type ProviderCatalogueSnapshot,
@@ -108,6 +109,27 @@ describe('models providers / refresh / provider-filtered list commands', () => {
     ],
   };
 
+  const orcaRouterSnapshot: ProviderCatalogueSnapshot = {
+    providerId: ORCAROUTER_PROVIDER_ID,
+    displayName: 'OrcaRouter',
+    status: 'connected',
+    fromCache: false,
+    isStale: false,
+    fetchedAt: 1700000000000,
+    models: [
+      {
+        id: 'orcarouter/auto',
+        providerId: ORCAROUTER_PROVIDER_ID,
+        name: 'OrcaRouter Auto',
+        contextLength: 1000000,
+        capabilities: { toolCalling: true, reasoning: true },
+        status: 'active',
+        availability: 'live',
+        discoveredAt: 1700000000000,
+      },
+    ],
+  };
+
   const mockRefreshProvider = vi.fn();
   const mockRefreshAll = vi.fn();
   const mockGetProviderModels = vi.fn();
@@ -119,7 +141,8 @@ describe('models providers / refresh / provider-filtered list commands', () => {
     vi.stubEnv('NVIDIA_API_KEY', 'nvapi-test');
     vi.stubEnv('GROQ_API_KEY', '');
     vi.stubEnv('OPENROUTER_API_KEY', 'sk-or-test');
-    vi.stubEnv('TOKENROUTER_API_KEY', '');
+    vi.stubEnv('TOKENROUTER_API_KEY', 'tr-test');
+    vi.stubEnv('ORCAROUTER_API_KEY', 'sk-orca-test');
 
     stdoutSpy = vi
       .spyOn(process.stdout, 'write')
@@ -137,6 +160,7 @@ describe('models providers / refresh / provider-filtered list commands', () => {
       nimSnapshot,
       groqSnapshot,
       openRouterSnapshot,
+      orcaRouterSnapshot,
       tokenRouterSnapshot,
     ]);
     mockGetProviderModels.mockResolvedValue(openRouterSnapshot);
@@ -144,6 +168,7 @@ describe('models providers / refresh / provider-filtered list commands', () => {
       nimSnapshot,
       groqSnapshot,
       openRouterSnapshot,
+      orcaRouterSnapshot,
       tokenRouterSnapshot,
     ]);
 
@@ -172,7 +197,7 @@ describe('models providers / refresh / provider-filtered list commands', () => {
     vi.unstubAllEnvs();
   });
 
-  it('lists all four built-in providers and custom providers in JSON and text formats', async () => {
+  it('lists all five built-in providers and custom providers in JSON and text formats', async () => {
     await handleProviders({ outputFormat: 'json' });
     const parsed = JSON.parse(capturedStdout) as {
       providers: Array<{ id: string; active: boolean; configured: boolean }>;
@@ -182,6 +207,7 @@ describe('models providers / refresh / provider-filtered list commands', () => {
       GROQ_PROVIDER_ID,
       OPENROUTER_PROVIDER_ID,
       TOKENROUTER_PROVIDER_ID,
+      ORCAROUTER_PROVIDER_ID,
     ]);
     expect(parsed.providers[0]).toMatchObject({
       id: NVIDIA_NIM_PROVIDER_ID,
@@ -201,7 +227,14 @@ describe('models providers / refresh / provider-filtered list commands', () => {
     expect(parsed.providers[3]).toMatchObject({
       id: TOKENROUTER_PROVIDER_ID,
       active: false,
-      configured: false,
+      configured: true,
+      credentialSource: 'env',
+    });
+    expect(parsed.providers[4]).toMatchObject({
+      id: ORCAROUTER_PROVIDER_ID,
+      active: false,
+      configured: true,
+      credentialSource: 'env',
     });
 
     capturedStdout = '';
@@ -211,6 +244,8 @@ describe('models providers / refresh / provider-filtered list commands', () => {
     expect(text).toContain('Groq');
     expect(text).toContain('OpenRouter');
     expect(text).toContain('TokenRouter');
+    expect(text).toContain('OrcaRouter');
+    expect(text).toContain('ORCAROUTER_API_KEY');
   });
 
   it('refreshes single provider or --all providers with isolated per-provider error reporting', async () => {
@@ -244,7 +279,7 @@ describe('models providers / refresh / provider-filtered list commands', () => {
         modelCount: number;
       }>;
     };
-    expect(allJson.providers).toHaveLength(4);
+    expect(allJson.providers).toHaveLength(5);
     expect(allJson.providers[1]).toMatchObject({
       providerId: GROQ_PROVIDER_ID,
       status: 'auth_failed',
@@ -256,6 +291,11 @@ describe('models providers / refresh / provider-filtered list commands', () => {
       modelCount: 1,
     });
     expect(allJson.providers[3]).toMatchObject({
+      providerId: ORCAROUTER_PROVIDER_ID,
+      status: 'connected',
+      modelCount: 1,
+    });
+    expect(allJson.providers[4]).toMatchObject({
       providerId: TOKENROUTER_PROVIDER_ID,
       status: 'not_configured',
       modelCount: 0,
@@ -288,6 +328,7 @@ describe('models providers / refresh / provider-filtered list commands', () => {
     expect(multiText).toContain('Groq (groq)');
     expect(multiText).toContain('OpenRouter (openrouter)');
     expect(multiText).toContain('TokenRouter (tokenrouter)');
+    expect(multiText).toContain('OrcaRouter (orcarouter)');
     expect(multiText).toContain('meta-llama/llama-3.3-70b-instruct:free');
 
     capturedStdout = '';

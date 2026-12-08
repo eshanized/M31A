@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **OrcaRouter built-in provider (`@m31a/core`, `@m31a/cli`):** Added
+  first-class `orcarouter` provider with isolated `ORCAROUTER_API_KEY`,
+  `ORCAROUTER_BASE_URL`, and `ORCAROUTER_MODEL` configuration (default model
+  `orcarouter/auto`), live `/v1/models` discovery with chat-compatibility
+  filtering, OpenAI Chat Completions transport (streaming, tool calling, usage
+  metadata), credential storage via `/auth` and `/model`, and model browser,
+  CLI, and documentation coverage. M31A's NIM `auto` alias and thinking
+  extensions are never sent to OrcaRouter.
+
 ## [v0.2.4] - 2026-12-07
 
 ### Added

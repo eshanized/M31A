@@ -3,6 +3,7 @@ import {
   NVIDIA_NIM_PROVIDER_ID,
   GROQ_PROVIDER_ID,
   OPENROUTER_PROVIDER_ID,
+  ORCAROUTER_PROVIDER_ID,
   TOKENROUTER_PROVIDER_ID,
   type Config,
 } from '@m31a/core';
@@ -45,6 +46,13 @@ vi.mock('@m31a/core', async (importOriginal) => {
           requiresApiKey: true,
         };
       }
+      if (normalized === ORCAROUTER_PROVIDER_ID) {
+        return {
+          apiKeyEnvVar: 'ORCAROUTER_API_KEY',
+          displayName: 'OrcaRouter',
+          requiresApiKey: true,
+        };
+      }
       return undefined;
     }),
   };
@@ -70,6 +78,7 @@ describe('validateProviderAuth', () => {
     vi.stubEnv('GROQ_API_KEY', undefined);
     vi.stubEnv('OPENROUTER_API_KEY', undefined);
     vi.stubEnv('TOKENROUTER_API_KEY', undefined);
+    vi.stubEnv('ORCAROUTER_API_KEY', undefined);
   });
 
   afterEach(() => {
@@ -118,6 +127,17 @@ describe('validateProviderAuth', () => {
     const error = await validateProviderAuth(TOKENROUTER_PROVIDER_ID);
     expect(error).toContain('TokenRouter');
     expect(error).toContain('TOKENROUTER_API_KEY');
+  });
+
+  it('should validate OrcaRouter from ORCAROUTER_API_KEY', async () => {
+    vi.stubEnv('ORCAROUTER_API_KEY', 'sk-orca-test-key');
+    expect(await validateProviderAuth(ORCAROUTER_PROVIDER_ID)).toBeNull();
+  });
+
+  it('should return an OrcaRouter-specific error when no API key is available', async () => {
+    const error = await validateProviderAuth(ORCAROUTER_PROVIDER_ID);
+    expect(error).toContain('OrcaRouter');
+    expect(error).toContain('ORCAROUTER_API_KEY');
   });
 });
 

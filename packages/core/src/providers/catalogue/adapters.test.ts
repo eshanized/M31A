@@ -3,6 +3,7 @@ import {
   GroqDiscoveryAdapter,
   NvidiaNimDiscoveryAdapter,
   OpenRouterDiscoveryAdapter,
+  OrcaRouterDiscoveryAdapter,
   TokenRouterDiscoveryAdapter,
   createDiscoveryAdapter,
   getCuratedNimCatalogModels,
@@ -12,6 +13,8 @@ import {
   GROQ_PROVIDER_ID,
   NVIDIA_NIM_PROVIDER_ID,
   OPENROUTER_PROVIDER_ID,
+  ORCAROUTER_DEFAULT_BASE_URL,
+  ORCAROUTER_PROVIDER_ID,
   TOKENROUTER_PROVIDER_ID,
 } from '../types.js';
 
@@ -933,6 +936,421 @@ describe('Provider Discovery Adapters', () => {
       const autoRouter = result.models.find((m) => m.id === 'openrouter/auto')!;
       expect(autoRouter.pricing).toBeUndefined();
       expect(autoRouter.capabilities.toolCalling).toBeUndefined();
+    });
+  });
+
+  describe('OrcaRouterDiscoveryAdapter', () => {
+    const adapter = new OrcaRouterDiscoveryAdapter();
+
+    const ergo = {
+      id: 'amazon/ergo-1.0',
+      object: 'model',
+      created: 1626777600,
+      owned_by: 'custom',
+      supported_endpoint_types: ['openai'],
+      endpoint_capabilities: ['chat_completions'],
+      name: 'Amazon Ergo 1.0',
+      description: 'Agentic reasoning model for software engineering.',
+      context_length: 1048576,
+      max_completion_tokens: 131072,
+      architecture: {
+        modality: 'text->text',
+        input_modalities: ['text'],
+        output_modalities: ['text'],
+      },
+      top_provider: {
+        context_length: 1048576,
+        max_completion_tokens: 131072,
+      },
+      pricing: {
+        prompt: '0.0000010000',
+        completion: '0.0000030000',
+        prompt_per_million: '1.000000',
+        completion_per_million: '3.000000',
+        input_cache_read: '0.0000000300',
+      },
+      supported_parameters: [
+        'max_tokens',
+        'reasoning',
+        'response_format',
+        'stream',
+        'stream_options',
+        'tool_choice',
+        'tools',
+        'top_k',
+      ],
+    };
+
+    const claude = {
+      id: 'anthropic/claude-sonnet-5-preview',
+      object: 'model',
+      owned_by: 'Anthropic',
+      supported_endpoint_types: ['openai', 'anthropic'],
+      endpoint_capabilities: ['chat_completions', 'anthropic_messages'],
+      name: 'Anthropic: Claude Sonnet 5 Preview',
+      description: 'Frontier coding and agentic model.',
+      context_length: 1000000,
+      max_completion_tokens: 128000,
+      architecture: {
+        modality: 'text+image+file->text',
+        input_modalities: ['text', 'image', 'file'],
+        output_modalities: ['text'],
+      },
+      top_provider: { context_length: 1000000, max_completion_tokens: 128000 },
+      pricing: {
+        prompt_per_million: '2.000000',
+        completion_per_million: '10.000000',
+      },
+      supported_parameters: [
+        'include_reasoning',
+        'max_tokens',
+        'reasoning',
+        'response_format',
+        'structured_outputs',
+        'tool_choice',
+        'tools',
+      ],
+    };
+
+    const freeModel = {
+      id: 'deepseek/deepseek-v4.1-flash-free',
+      object: 'model',
+      owned_by: 'DeepSeek',
+      supported_endpoint_types: ['openai'],
+      endpoint_capabilities: ['chat_completions'],
+      pricing: {
+        prompt_per_million: '0.000000',
+        completion_per_million: '0.000000',
+      },
+    };
+
+    const nullOutputModalities = {
+      id: 'deepseek/deepseek-reasoner',
+      object: 'model',
+      owned_by: 'DeepSeek',
+      supported_endpoint_types: ['openai'],
+      endpoint_capabilities: ['chat_completions'],
+      architecture: { input_modalities: ['text'], output_modalities: null },
+      pricing: { prompt: '0.0000002420', completion: '0.0000007260' },
+      supported_parameters: ['max_tokens', 'response_format', 'stream'],
+    };
+
+    const routerAlias = {
+      id: 'orcarouter/pod',
+      object: 'model',
+      created: 0,
+      owned_by: 'orcarouter',
+      supported_endpoint_types: [
+        'openai',
+        'openai-response',
+        'anthropic',
+        'gemini',
+      ],
+    };
+
+    const requestOnlyPricing = {
+      id: 'vendor/request-priced',
+      object: 'model',
+      supported_endpoint_types: ['openai'],
+      endpoint_capabilities: ['chat_completions'],
+      pricing: { request: '0.240000' },
+    };
+
+    const nonChat = [
+      {
+        id: 'google/gemini-2.5-flash-image',
+        supported_endpoint_types: ['gemini'],
+        endpoint_capabilities: ['gemini_generate'],
+        architecture: {
+          modality: 'text+image->text+image',
+          input_modalities: ['image', 'text'],
+          output_modalities: ['image', 'text'],
+        },
+      },
+      {
+        id: 'google/gemini-2.5-flash-preview-tts',
+        supported_endpoint_types: ['openai'],
+        endpoint_capabilities: ['audio_speech'],
+        architecture: { input_modalities: ['text'], output_modalities: null },
+      },
+      { id: 'codex-auto-review', supported_endpoint_types: [], pricing: {} },
+      {
+        id: 'vendor/embedding-only',
+        supported_endpoint_types: ['embeddings'],
+        endpoint_capabilities: ['embedding'],
+      },
+    ];
+
+    it('fetches /models with Bearer auth, normalizes metadata, and filters non-chat entries', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            object: 'list',
+            data: [
+              ergo,
+              claude,
+              freeModel,
+              nullOutputModalities,
+              routerAlias,
+              requestOnlyPricing,
+              ...nonChat,
+              { ...ergo },
+              null,
+              { object: 'model' },
+            ],
+          }),
+          { status: 200, headers: { etag: '"orca-catalog-v1"' } },
+        ),
+      );
+
+      const result = await adapter.discover({
+        providerId: ORCAROUTER_PROVIDER_ID,
+        baseUrl: 'https://api.orcarouter.ai/v1/',
+        apiKey: 'sk-orca-test-key',
+        fetchImpl: fetchMock as unknown as typeof fetch,
+        now: 1700000000000,
+      });
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe('https://api.orcarouter.ai/v1/models');
+      expect((init.headers as Record<string, string>)['Authorization']).toBe(
+        'Bearer sk-orca-test-key',
+      );
+      expect(result.etag).toBe('"orca-catalog-v1"');
+      expect(result.malformedEntriesSkipped).toBe(2);
+
+      const ids = result.models.map((model) => model.id);
+      expect(ids).toEqual([
+        'amazon/ergo-1.0',
+        'anthropic/claude-sonnet-5-preview',
+        'deepseek/deepseek-reasoner',
+        'deepseek/deepseek-v4.1-flash-free',
+        'orcarouter/pod',
+        'vendor/request-priced',
+      ]);
+      for (const model of nonChat) {
+        expect(ids).not.toContain(model.id);
+      }
+
+      const ergoModel = result.models.find((m) => m.id === 'amazon/ergo-1.0')!;
+      expect(ergoModel).toMatchObject({
+        providerId: ORCAROUTER_PROVIDER_ID,
+        name: 'Amazon Ergo 1.0',
+        description: 'Agentic reasoning model for software engineering.',
+        family: 'amazon',
+        ownedBy: 'custom',
+        contextLength: 1048576,
+        maxOutputTokens: 131072,
+        inputModalities: ['text'],
+        outputModalities: ['text'],
+        status: 'active',
+        availability: 'live',
+        discoveredAt: 1700000000000,
+      });
+      expect(ergoModel.capabilities).toEqual({
+        toolCalling: true,
+        reasoning: true,
+        streaming: true,
+        vision: false,
+      });
+      expect(ergoModel.pricing).toEqual({
+        inputPerMillion: 1,
+        outputPerMillion: 3,
+        currency: 'USD',
+      });
+      expect(ergoModel.pricing?.isFree).toBeUndefined();
+      expect(ergoModel.supportedParameters).toContain('top_k');
+
+      const preview = result.models.find(
+        (m) => m.id === 'anthropic/claude-sonnet-5-preview',
+      )!;
+      expect(preview.status).toBe('preview');
+      expect(preview.inputModalities).toEqual(['text', 'image', 'file']);
+      expect(preview.pricing).toEqual({
+        inputPerMillion: 2,
+        outputPerMillion: 10,
+        currency: 'USD',
+      });
+
+      const free = result.models.find(
+        (m) => m.id === 'deepseek/deepseek-v4.1-flash-free',
+      )!;
+      expect(free.pricing).toEqual({
+        inputPerMillion: 0,
+        outputPerMillion: 0,
+        currency: 'USD',
+        isFree: true,
+      });
+      expect(free.capabilities).toEqual({});
+
+      const nullModalities = result.models.find(
+        (m) => m.id === 'deepseek/deepseek-reasoner',
+      )!;
+      expect(nullModalities.outputModalities).toBeUndefined();
+      expect(nullModalities.pricing).toEqual({
+        inputPerMillion: 0.242,
+        outputPerMillion: 0.726,
+        currency: 'USD',
+      });
+
+      const alias = result.models.find((m) => m.id === 'orcarouter/pod')!;
+      expect(alias.capabilities).toEqual({});
+      expect(alias.pricing).toBeUndefined();
+
+      const requestPriced = result.models.find(
+        (m) => m.id === 'vendor/request-priced',
+      )!;
+      expect(requestPriced.pricing).toEqual({
+        requestFee: 0.24,
+        currency: 'USD',
+      });
+      expect(requestPriced.pricing?.isFree).toBeUndefined();
+    });
+
+    it('derives modalities from the architecture modality string when arrays are absent', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: 'vendor/string-modalities',
+                supported_endpoint_types: ['openai'],
+                architecture: { modality: 'text+image->text' },
+              },
+            ],
+          }),
+          { status: 200 },
+        ),
+      );
+
+      const result = await adapter.discover({
+        providerId: ORCAROUTER_PROVIDER_ID,
+        baseUrl: ORCAROUTER_DEFAULT_BASE_URL,
+        apiKey: 'sk-orca-test-key',
+        fetchImpl: fetchMock as unknown as typeof fetch,
+      });
+
+      expect(result.models).toHaveLength(1);
+      expect(result.models[0]?.inputModalities).toEqual(['text', 'image']);
+      expect(result.models[0]?.outputModalities).toEqual(['text']);
+      expect(result.models[0]?.capabilities.vision).toBe(true);
+    });
+
+    it('requires an API key and classifies auth, rate limit, and timeout failures', async () => {
+      await expect(
+        adapter.discover({
+          providerId: ORCAROUTER_PROVIDER_ID,
+          baseUrl: ORCAROUTER_DEFAULT_BASE_URL,
+          apiKey: '',
+        }),
+      ).rejects.toMatchObject({
+        code: 'missing_api_key',
+        message: expect.stringContaining('ORCAROUTER_API_KEY'),
+      });
+
+      const context = {
+        providerId: ORCAROUTER_PROVIDER_ID,
+        baseUrl: ORCAROUTER_DEFAULT_BASE_URL,
+        apiKey: 'sk-orca-test-key',
+      };
+
+      const unauthorizedFetch = vi
+        .fn()
+        .mockResolvedValue(new Response('invalid key', { status: 401 }));
+      await expect(
+        adapter.discover({
+          ...context,
+          fetchImpl: unauthorizedFetch as unknown as typeof fetch,
+        }),
+      ).rejects.toMatchObject({ code: 'invalid_credentials', status: 401 });
+
+      const rateLimitedFetch = vi.fn().mockResolvedValue(
+        new Response('slow down', {
+          status: 429,
+          headers: { 'Retry-After': '12' },
+        }),
+      );
+      await expect(
+        adapter.discover({
+          ...context,
+          fetchImpl: rateLimitedFetch as unknown as typeof fetch,
+        }),
+      ).rejects.toMatchObject({
+        code: 'rate_limited',
+        retryAfterMs: 12000,
+      });
+
+      const timeoutFetch = vi
+        .fn()
+        .mockRejectedValue(
+          Object.assign(new Error('aborted'), { name: 'TimeoutError' }),
+        );
+      await expect(
+        adapter.discover({
+          ...context,
+          fetchImpl: timeoutFetch as unknown as typeof fetch,
+        }),
+      ).rejects.toMatchObject({ code: 'network_timeout', retryable: true });
+    });
+
+    it('handles empty, malformed, and conditional discovery responses', async () => {
+      const context = {
+        providerId: ORCAROUTER_PROVIDER_ID,
+        baseUrl: ORCAROUTER_DEFAULT_BASE_URL,
+        apiKey: 'sk-orca-test-key',
+      };
+
+      const emptyFetch = vi
+        .fn()
+        .mockResolvedValue(new Response(JSON.stringify({ data: [] })));
+      await expect(
+        adapter.discover({
+          ...context,
+          fetchImpl: emptyFetch as unknown as typeof fetch,
+        }),
+      ).resolves.toMatchObject({ emptyCatalogue: true, models: [] });
+
+      const invalidJsonFetch = vi
+        .fn()
+        .mockResolvedValue(new Response('not json'));
+      await expect(
+        adapter.discover({
+          ...context,
+          fetchImpl: invalidJsonFetch as unknown as typeof fetch,
+        }),
+      ).rejects.toMatchObject({ code: 'invalid_json' });
+
+      const malformedFetch = vi
+        .fn()
+        .mockResolvedValue(
+          new Response(JSON.stringify({ data: [null, {}, 42] })),
+        );
+      await expect(
+        adapter.discover({
+          ...context,
+          fetchImpl: malformedFetch as unknown as typeof fetch,
+        }),
+      ).rejects.toMatchObject({ code: 'malformed_model_entry' });
+
+      const notModifiedFetch = vi
+        .fn()
+        .mockResolvedValue(
+          new Response(null, { status: 304, headers: { etag: '"orca-etag"' } }),
+        );
+      await expect(
+        adapter.discover({
+          ...context,
+          etag: '"orca-etag"',
+          fetchImpl: notModifiedFetch as unknown as typeof fetch,
+        }),
+      ).resolves.toMatchObject({ notModified: true, etag: '"orca-etag"' });
+    });
+
+    it('is registered through createDiscoveryAdapter', () => {
+      expect(createDiscoveryAdapter(ORCAROUTER_PROVIDER_ID)).toBeInstanceOf(
+        OrcaRouterDiscoveryAdapter,
+      );
     });
   });
 });

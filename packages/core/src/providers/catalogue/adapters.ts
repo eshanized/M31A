@@ -15,6 +15,7 @@ import {
   GROQ_PROVIDER_ID,
   NVIDIA_NIM_PROVIDER_ID,
   OPENROUTER_PROVIDER_ID,
+  ORCAROUTER_PROVIDER_ID,
   TOKENROUTER_PROVIDER_ID,
 } from '../types.js';
 import { ProviderDiscoveryError } from '../errors.js';
@@ -779,6 +780,338 @@ export class OpenRouterDiscoveryAdapter implements ProviderDiscoveryAdapter {
         status,
         availability: 'live',
         ...(supportedParameters ? { supportedParameters } : {}),
+        discoveredAt: now,
+      });
+    }
+
+    models.sort((a, b) => a.id.localeCompare(b.id));
+    const validated = validateNonEmptyArrayOrEmpty(
+      rawData,
+      models,
+      malformedCount,
+      this.providerId,
+    );
+    return {
+      ...validated,
+      etag: response.etag,
+    };
+  }
+}
+
+/**
+ * OrcaRouter discovery.
+ *
+ * The live `/v1/models` response is OpenAI-shaped (`{ object: 'list', data: [...] }`)
+ * and carries OrcaRouter-specific `supported_endpoint_types`,
+ * `endpoint_capabilities`, `architecture`, `top_provider`, `pricing`, and
+ * `supported_parameters` metadata. Only fields actually present are mapped;
+ * unknown capabilities stay `undefined` and prices are never inferred.
+ */
+const ORCAROUTER_CHAT_CAPABILITIES = new Set([
+  'chat_completions',
+  'chat-completions',
+  'chat',
+]);
+
+const ORCAROUTER_NON_CHAT_ENDPOINT_TYPES = new Set([
+  'embeddings',
+  'embedding',
+  'image-generation',
+  'image_generation',
+  'image-edit',
+  'image_edit',
+  'openai-video',
+  'video',
+  'video-generation',
+  'video_generation',
+  'audio',
+  'audio_speech',
+  'audio-generation',
+  'text-to-speech',
+  'tts',
+  'systemone',
+  'system-one',
+  'moderation',
+]);
+
+function isOrcaRouterChatCompatibleModel(
+  raw: Record<string, unknown>,
+): boolean {
+  const capabilities = normalizeTokenRouterList(raw['endpoint_capabilities']);
+  if (capabilities.length > 0) {
+    return capabilities.some((cap) => ORCAROUTER_CHAT_CAPABILITIES.has(cap));
+  }
+
+  const declaredTypes = raw['supported_endpoint_types'];
+  const endpointTypes = normalizeTokenRouterList(declaredTypes);
+  if (Array.isArray(declaredTypes) && endpointTypes.length === 0) {
+    // An explicitly empty endpoint list means the entry is not chat-capable.
+    return false;
+  }
+  if (endpointTypes.length > 0) {
+    if (
+      endpointTypes.every((type) =>
+        ORCAROUTER_NON_CHAT_ENDPOINT_TYPES.has(type),
+      )
+    ) {
+      return false;
+    }
+    return (
+      endpointTypes.includes('openai') ||
+      endpointTypes.includes('openai-chat') ||
+      endpointTypes.includes('chat')
+    );
+  }
+
+  // Without endpoint metadata, fall back to architecture output modalities.
+  const architecture = isPlainRecord(raw['architecture'])
+    ? raw['architecture']
+    : undefined;
+  const outputModalities = architecture
+    ? asStringArray(architecture['output_modalities'])
+    : undefined;
+  if (
+    outputModalities &&
+    outputModalities.length > 0 &&
+    !outputModalities.includes('text')
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function parseOrcaRouterModalities(
+  architecture: Record<string, unknown> | undefined,
+): { inputModalities?: string[]; outputModalities?: string[] } {
+  if (!architecture) {
+    return {};
+  }
+  const inputModalities = asStringArray(architecture['input_modalities']);
+  const outputModalities = asStringArray(architecture['output_modalities']);
+  const modality = asNonEmptyString(architecture['modality'])?.toLowerCase();
+  if (modality?.includes('->')) {
+    const [inputSide, outputSide] = modality.split('->');
+    const fromModalityInput = inputSide
+      .split('+')
+      .map((part) => part.trim())
+      .filter(Boolean);
+    const fromModalityOutput = outputSide
+      .split('+')
+      .map((part) => part.trim())
+      .filter(Boolean);
+    return {
+      ...(inputModalities?.length
+        ? { inputModalities }
+        : fromModalityInput.length > 0
+          ? { inputModalities: fromModalityInput }
+          : {}),
+      ...(outputModalities?.length
+        ? { outputModalities }
+        : fromModalityOutput.length > 0
+          ? { outputModalities: fromModalityOutput }
+          : {}),
+    };
+  }
+  return {
+    ...(inputModalities?.length ? { inputModalities } : {}),
+    ...(outputModalities?.length ? { outputModalities } : {}),
+  };
+}
+
+function parseOrcaRouterPricing(
+  raw: Record<string, unknown>,
+): DiscoveredModelPricing | undefined {
+  const pricing = isPlainRecord(raw['pricing']) ? raw['pricing'] : undefined;
+  if (!pricing) {
+    return undefined;
+  }
+  const perMillionInput = parseNonNegativeNumber(pricing['prompt_per_million']);
+  const perMillionOutput = parseNonNegativeNumber(
+    pricing['completion_per_million'],
+  );
+  const perTokenInput = parseNonNegativeNumber(pricing['prompt']);
+  const perTokenOutput = parseNonNegativeNumber(pricing['completion']);
+  const inputPerMillion =
+    perMillionInput ??
+    (perTokenInput !== undefined ? toPerMillionUsd(perTokenInput) : undefined);
+  const outputPerMillion =
+    perMillionOutput ??
+    (perTokenOutput !== undefined
+      ? toPerMillionUsd(perTokenOutput)
+      : undefined);
+  const requestFee = parseNonNegativeNumber(pricing['request']);
+
+  if (
+    inputPerMillion === undefined &&
+    outputPerMillion === undefined &&
+    requestFee === undefined
+  ) {
+    return undefined;
+  }
+
+  const isFree =
+    inputPerMillion === 0 && outputPerMillion === 0 ? true : undefined;
+  return {
+    ...(inputPerMillion !== undefined ? { inputPerMillion } : {}),
+    ...(outputPerMillion !== undefined ? { outputPerMillion } : {}),
+    ...(requestFee !== undefined ? { requestFee } : {}),
+    currency: 'USD',
+    ...(isFree !== undefined ? { isFree } : {}),
+  };
+}
+
+function resolveOrcaRouterStatus(
+  raw: Record<string, unknown>,
+  id: string,
+): ModelLifecycleStatus {
+  const rawStatus = asNonEmptyString(raw['status'])?.toLowerCase();
+  if (raw['deprecated'] === true || rawStatus === 'deprecated') {
+    return 'deprecated';
+  }
+  if (rawStatus === 'preview' || id.toLowerCase().includes('-preview')) {
+    return 'preview';
+  }
+  if (rawStatus === 'active') {
+    return 'active';
+  }
+  if (rawStatus === 'unknown') {
+    return 'unknown';
+  }
+  return 'active';
+}
+
+export class OrcaRouterDiscoveryAdapter implements ProviderDiscoveryAdapter {
+  readonly providerId = ORCAROUTER_PROVIDER_ID;
+
+  async discover(
+    context: DiscoveryAdapterContext,
+  ): Promise<DiscoveryAdapterResult> {
+    if (!context.apiKey.trim()) {
+      throw new ProviderDiscoveryError({
+        providerId: this.providerId,
+        code: 'missing_api_key',
+        retryable: false,
+        message:
+          'OrcaRouter API key is not configured (set ORCAROUTER_API_KEY).',
+      });
+    }
+
+    const url = `${trimTrailingSlashes(context.baseUrl)}/models`;
+    const response = await fetchDiscoveryJson({
+      providerId: this.providerId,
+      url,
+      apiKey: context.apiKey,
+      headers: context.headers,
+      etag: context.etag,
+      timeoutMs: context.timeoutMs,
+      signal: context.signal,
+      fetchImpl: context.fetchImpl,
+    });
+
+    if (response.notModified) {
+      return { models: [], etag: response.etag, notModified: true };
+    }
+
+    const rawData = getPayloadDataArray(response.payload);
+    const now = context.now ?? Date.now();
+    const seenIds = new Set<string>();
+    const models: DiscoveredModel[] = [];
+    let malformedCount = 0;
+
+    for (const item of rawData) {
+      if (!isPlainRecord(item)) {
+        malformedCount++;
+        continue;
+      }
+      const id = asNonEmptyString(item['id']);
+      if (!id) {
+        malformedCount++;
+        continue;
+      }
+      if (seenIds.has(id)) {
+        continue;
+      }
+      seenIds.add(id);
+
+      if (!isOrcaRouterChatCompatibleModel(item)) {
+        continue;
+      }
+
+      const architecture = isPlainRecord(item['architecture'])
+        ? item['architecture']
+        : undefined;
+      const { inputModalities, outputModalities } =
+        parseOrcaRouterModalities(architecture);
+      const topProvider = isPlainRecord(item['top_provider'])
+        ? item['top_provider']
+        : undefined;
+      const contextLength =
+        asPositiveInt(item['context_length']) ??
+        (topProvider
+          ? asPositiveInt(topProvider['context_length'])
+          : undefined);
+      const maxOutputTokens =
+        asPositiveInt(item['max_completion_tokens']) ??
+        (topProvider
+          ? asPositiveInt(topProvider['max_completion_tokens'])
+          : undefined);
+      const supportedParameters = asStringArray(item['supported_parameters']);
+      const hasSupportedParameters = Boolean(supportedParameters?.length);
+
+      const capabilities: DiscoveredModelCapabilities = {
+        ...(hasSupportedParameters
+          ? {
+              toolCalling: Boolean(
+                supportedParameters?.some(
+                  (param) => param === 'tools' || param === 'tool_choice',
+                ),
+              ),
+              reasoning: Boolean(
+                supportedParameters?.some((param) =>
+                  [
+                    'reasoning',
+                    'reasoning_effort',
+                    'include_reasoning',
+                    'thinking',
+                  ].includes(param),
+                ),
+              ),
+            }
+          : {}),
+        ...(inputModalities
+          ? { vision: inputModalities.includes('image') }
+          : {}),
+        ...(hasSupportedParameters &&
+        supportedParameters?.some(
+          (param) => param === 'stream' || param === 'stream_options',
+        )
+          ? { streaming: true }
+          : {}),
+      };
+
+      const ownedBy = asNonEmptyString(item['owned_by']);
+      const slashIdx = id.indexOf('/');
+      const family = slashIdx > 0 ? id.slice(0, slashIdx) : undefined;
+      const pricing = parseOrcaRouterPricing(item);
+
+      models.push({
+        id,
+        providerId: this.providerId,
+        name: asNonEmptyString(item['name']) ?? id,
+        ...(asNonEmptyString(item['description'])
+          ? { description: asNonEmptyString(item['description']) }
+          : {}),
+        ...(family ? { family } : {}),
+        ...(contextLength !== undefined ? { contextLength } : {}),
+        ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
+        ...(inputModalities?.length ? { inputModalities } : {}),
+        ...(outputModalities?.length ? { outputModalities } : {}),
+        capabilities,
+        ...(pricing ? { pricing } : {}),
+        status: resolveOrcaRouterStatus(item, id),
+        availability: 'live',
+        ...(ownedBy ? { ownedBy } : {}),
+        ...(supportedParameters?.length ? { supportedParameters } : {}),
         discoveredAt: now,
       });
     }
@@ -1677,6 +2010,8 @@ export function createDiscoveryAdapter(
       return new GroqDiscoveryAdapter();
     case OPENROUTER_PROVIDER_ID:
       return new OpenRouterDiscoveryAdapter();
+    case ORCAROUTER_PROVIDER_ID:
+      return new OrcaRouterDiscoveryAdapter();
     case TOKENROUTER_PROVIDER_ID:
       return new TokenRouterDiscoveryAdapter();
     default:

@@ -5,6 +5,7 @@ import {
   M31A_MODEL_ALIAS_AUTO,
   NVIDIA_NIM_PROVIDER_ID,
   OPENROUTER_PROVIDER_ID,
+  ORCAROUTER_PROVIDER_ID,
   TOKENROUTER_PROVIDER_ID,
   type DiscoveredModel,
   type ProviderCatalogueSnapshot,
@@ -278,7 +279,7 @@ describe('modelBrowserState', () => {
       ]),
     ];
 
-    it('groups recent, favorites, all four providers, filters deprecated except active, and preserves unavailable active selections', () => {
+    it('groups recent, favorites, all five providers, filters deprecated except active, and preserves unavailable active selections', () => {
       const index = buildBrowserModelIndex({
         snapshots,
         favorites: [
@@ -309,6 +310,7 @@ describe('modelBrowserState', () => {
         'GROQ',
         'OPENROUTER',
         'TOKENROUTER',
+        'ORCAROUTER',
         'MODEL OPTIONS',
       ]);
 
@@ -341,6 +343,62 @@ describe('modelBrowserState', () => {
         expect(unavailableRow.isActive).toBe(true);
         expect(unavailableRow.isUnavailable).toBe(true);
       }
+    });
+
+    it('shows OrcaRouter models in the browser with pricing, capability, and connection information', () => {
+      const orcaSnapshots = [
+        makeSnapshot(ORCAROUTER_PROVIDER_ID, 'OrcaRouter', [
+          makeModel(ORCAROUTER_PROVIDER_ID, 'openai/gpt-4o-mini', {
+            name: 'GPT-4o mini',
+            contextLength: 128000,
+            capabilities: { toolCalling: true, vision: true, reasoning: false },
+            pricing: {
+              inputPerMillion: 0.15,
+              outputPerMillion: 0.6,
+              currency: 'USD',
+              isFree: false,
+            },
+          }),
+        ]),
+      ];
+      const index = buildBrowserModelIndex({
+        snapshots: orcaSnapshots,
+        favorites: [
+          { providerId: ORCAROUTER_PROVIDER_ID, modelId: 'openai/gpt-4o-mini' },
+        ],
+        recent: [
+          { providerId: ORCAROUTER_PROVIDER_ID, modelId: 'openai/gpt-4o-mini' },
+        ],
+        activeSelection: {
+          providerId: ORCAROUTER_PROVIDER_ID,
+          modelId: ORCAROUTER_PROVIDER_ID + '/auto',
+        },
+      });
+
+      expect(
+        index.rows
+          .filter((row) => row.kind === 'header')
+          .map((row) => row.title),
+      ).toEqual([
+        'RECENTLY USED',
+        'FAVORITES',
+        'NVIDIA NIM',
+        'GROQ',
+        'OPENROUTER',
+        'TOKENROUTER',
+        'ORCAROUTER',
+        'MODEL OPTIONS',
+      ]);
+      const orcaRows = filterBrowserRows(index, 'orcarouter');
+      expect(
+        orcaRows.some(
+          (row) =>
+            row.kind === 'model' &&
+            row.selection.providerId === ORCAROUTER_PROVIDER_ID &&
+            row.model.id === 'openai/gpt-4o-mini',
+        ),
+      ).toBe(true);
+      expect(getProviderStatusBadge(orcaSnapshots[0]).label).toBeTruthy();
     });
 
     it('performs Fzf fuzzy search across model names, IDs, providers, and pricing without network calls', () => {

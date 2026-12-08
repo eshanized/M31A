@@ -8,12 +8,18 @@ import {
 } from '@m31a/genai';
 import { LlmRole } from '../telemetry/llmRole.js';
 import { createOpenAICompatibleContentGenerator } from './openaiCompatible.js';
-import { OpenAICompatibleChatGenerator } from './openaiChatGenerator.js';
+import {
+  OpenAICompatibleChatGenerator,
+  resolveBehaviorForProvider,
+} from './openaiChatGenerator.js';
 import {
   GROQ_DEFAULT_BASE_URL,
   GROQ_PROVIDER_ID,
   OPENROUTER_DEFAULT_BASE_URL,
   OPENROUTER_PROVIDER_ID,
+  ORCAROUTER_DEFAULT_BASE_URL,
+  ORCAROUTER_DEFAULT_MODEL,
+  ORCAROUTER_PROVIDER_ID,
   TOKENROUTER_DEFAULT_BASE_URL,
   TOKENROUTER_PROVIDER_ID,
 } from './types.js';
@@ -391,5 +397,294 @@ describe('OpenAI-compatible provider separation from NIM', () => {
 
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(init.signal).toBe(controller.signal);
+  });
+
+  describe('OrcaRouter OpenAI-compatible behavior', () => {
+    const jsonResponse = () =>
+      new Response(
+        JSON.stringify({
+          choices: [
+            { message: { content: '{"ok":true}' }, finish_reason: 'stop' },
+          ],
+        }),
+        { status: 200 },
+      );
+
+    it('uses Chat Completions with bearer auth, provider-qualified model, max_tokens, and no NIM quirks', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(jsonResponse());
+      const generator = createOpenAICompatibleContentGenerator({
+        id: ORCAROUTER_PROVIDER_ID,
+        baseUrl: ORCAROUTER_DEFAULT_BASE_URL,
+        apiKey: 'sk-orca-test-key',
+        model: ORCAROUTER_DEFAULT_MODEL,
+        fetchImpl: fetchMock as unknown as typeof fetch,
+      });
+      expect(generator).toBeInstanceOf(OpenAICompatibleChatGenerator);
+
+      const response = await generator.generateContent(
+        {
+          model: 'auto',
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                { text: 'Describe this image as JSON.' },
+                {
+                  inlineData: {
+                    mimeType: 'image/png',
+                    data: Buffer.from('image').toString('base64'),
+                  },
+                },
+              ],
+            },
+          ],
+          config: {
+            maxOutputTokens: 256,
+            topK: 40,
+            responseMimeType: 'application/json',
+            thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH },
+          },
+        },
+        'p-orca-basic',
+        LlmRole.MAIN,
+      );
+      expect(response.text).toBe('{"ok":true}');
+
+      const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe('https://api.orcarouter.ai/v1/chat/completions');
+      expect((init.headers as Record<string, string>)['Authorization']).toBe(
+        'Bearer sk-orca-test-key',
+      );
+      const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+      expect(body['model']).toBe('orcarouter/auto');
+      expect(body['max_tokens']).toBe(256);
+      expect(body['response_format']).toEqual({ type: 'json_object' });
+      expect(body).not.toHaveProperty('max_completion_tokens');
+      expect(body).not.toHaveProperty('top_k');
+      expect(body).not.toHaveProperty('reasoning_effort');
+      expect(body).not.toHaveProperty('reasoning');
+      expect(body).not.toHaveProperty('chat_template_kwargs');
+      expect(body).not.toHaveProperty('reasoning_budget');
+
+      const messages = body['messages'] as Array<{
+        role: string;
+        content: Array<{
+          type: string;
+          text?: string;
+          image_url?: { url: string };
+        }>;
+      }>;
+      expect(messages[0]?.content).toEqual([
+        { type: 'text', text: 'Describe this image as JSON.' },
+        {
+          type: 'image_url',
+          image_url: { url: 'data:image/png;base64,aW1hZ2U=' },
+        },
+      ]);
+    });
+
+    it('gates reasoning_effort and top_k on discovered model support', async () => {
+      expect(resolveBehaviorForProvider(ORCAROUTER_PROVIDER_ID)).toMatchObject({
+        providerId: ORCAROUTER_PROVIDER_ID,
+        providerLabel: 'OrcaRouter',
+        thinkingStyle: 'openai-effort',
+        maxTokensField: 'max_tokens',
+        supportsTopK: false,
+        enableNimModelQuirks: false,
+      });
+
+      const supportsReasoningFetch = vi.fn().mockResolvedValue(jsonResponse());
+      const capable = createOpenAICompatibleContentGenerator({
+        id: ORCAROUTER_PROVIDER_ID,
+        baseUrl: ORCAROUTER_DEFAULT_BASE_URL,
+        apiKey: 'sk-orca-test-key',
+        model: 'anthropic/claude-sonnet-5',
+        modelCapabilities: {
+          reasoning: true,
+          toolCalling: true,
+          supportedParameters: [
+            'reasoning',
+            'reasoning_effort',
+            'tools',
+            'top_k',
+          ],
+        },
+        fetchImpl: supportsReasoningFetch as unknown as typeof fetch,
+      });
+      await capable.generateContent(
+        {
+          model: 'anthropic/claude-sonnet-5',
+          contents: [{ role: 'user', parts: [{ text: 'Think hard.' }] }],
+          config: {
+            topK: 17,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH },
+            tools: [
+              {
+                functionDeclarations: [
+                  {
+                    name: 'echo',
+                    parameters: {
+                      type: Type.OBJECT,
+                      properties: { msg: { type: Type.STRING } },
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        },
+        'p-orca-reasoning',
+        LlmRole.MAIN,
+      );
+      const capableBody = JSON.parse(
+        String(
+          (supportsReasoningFetch.mock.calls[0] as [string, RequestInit])[1]
+            .body,
+        ),
+      ) as Record<string, unknown>;
+      expect(capableBody['reasoning_effort']).toBe('high');
+      expect(capableBody['top_k']).toBe(17);
+      expect(capableBody['tools']).toBeDefined();
+      expect(capableBody).not.toHaveProperty('reasoning');
+      expect(capableBody).not.toHaveProperty('chat_template_kwargs');
+
+      const unsupportedFetch = vi.fn().mockResolvedValue(jsonResponse());
+      const unsupported = createOpenAICompatibleContentGenerator({
+        id: ORCAROUTER_PROVIDER_ID,
+        baseUrl: ORCAROUTER_DEFAULT_BASE_URL,
+        apiKey: 'sk-orca-test-key',
+        model: 'openai/gpt-4o-mini',
+        modelCapabilities: {
+          reasoning: false,
+          supportedParameters: ['temperature', 'max_tokens'],
+        },
+        fetchImpl: unsupportedFetch as unknown as typeof fetch,
+      });
+      await unsupported.generateContent(
+        {
+          model: 'openai/gpt-4o-mini',
+          contents: [{ role: 'user', parts: [{ text: 'hi' }] }],
+          config: {
+            topK: 17,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.HIGH },
+          },
+        },
+        'p-orca-no-reasoning',
+        LlmRole.MAIN,
+      );
+      const unsupportedBody = JSON.parse(
+        String(
+          (unsupportedFetch.mock.calls[0] as [string, RequestInit])[1].body,
+        ),
+      ) as Record<string, unknown>;
+      expect(unsupportedBody).not.toHaveProperty('reasoning_effort');
+      expect(unsupportedBody).not.toHaveProperty('top_k');
+    });
+
+    it('streams Chat Completions with usage metadata and tool-call deltas', async () => {
+      const sse = createSseStream([
+        'data: ' +
+          JSON.stringify({
+            choices: [
+              {
+                delta: { content: 'Working' },
+                finish_reason: null,
+              },
+            ],
+          }) +
+          '\n\n',
+        'data: ' +
+          JSON.stringify({
+            choices: [
+              {
+                delta: {
+                  tool_calls: [
+                    {
+                      index: 0,
+                      id: 'call_orca_1',
+                      type: 'function',
+                      function: {
+                        name: 'echo',
+                        arguments: JSON.stringify({ msg: 'hello' }),
+                      },
+                    },
+                  ],
+                },
+                finish_reason: 'tool_calls',
+              },
+            ],
+          }) +
+          '\n\n',
+        'data: ' +
+          JSON.stringify({
+            choices: [],
+            usage: {
+              prompt_tokens: 10,
+              completion_tokens: 4,
+              total_tokens: 14,
+            },
+          }) +
+          '\n\n',
+        'data: [DONE]\n\n',
+      ]);
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValue(new Response(sse, { status: 200 }));
+      const generator = createOpenAICompatibleContentGenerator({
+        id: ORCAROUTER_PROVIDER_ID,
+        baseUrl: ORCAROUTER_DEFAULT_BASE_URL,
+        apiKey: 'sk-orca-test-key',
+        model: 'openai/gpt-4o-mini',
+        fetchImpl: fetchMock as unknown as typeof fetch,
+      });
+
+      const stream = await generator.generateContentStream(
+        {
+          model: 'openai/gpt-4o-mini',
+          contents: [{ role: 'user', parts: [{ text: 'Use echo.' }] }],
+          config: {
+            tools: [
+              {
+                functionDeclarations: [
+                  {
+                    name: 'echo',
+                    description: 'Echo a message',
+                    parameters: {
+                      type: Type.OBJECT,
+                      properties: { msg: { type: Type.STRING } },
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        },
+        'p-orca-stream',
+        LlmRole.MAIN,
+      );
+      const chunks = [];
+      for await (const chunk of stream) {
+        chunks.push(chunk);
+      }
+
+      const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe('https://api.orcarouter.ai/v1/chat/completions');
+      const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+      expect(body['stream']).toBe(true);
+      expect(body['stream_options']).toEqual({ include_usage: true });
+      expect(body['tools']).toBeDefined();
+      expect(chunks.some((chunk) => chunk.text?.includes('Working'))).toBe(
+        true,
+      );
+      const finalChunk = chunks.at(-1)!;
+      expect(finalChunk.functionCalls).toEqual([
+        { id: 'call_orca_1', name: 'echo', args: { msg: 'hello' } },
+      ]);
+      expect(finalChunk.usageMetadata).toEqual({
+        promptTokenCount: 10,
+        candidatesTokenCount: 4,
+        totalTokenCount: 14,
+      });
+    });
   });
 });

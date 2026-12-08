@@ -15,6 +15,8 @@ import {
   NIM_CONTEXT_WINDOW_PRESETS,
   NIM_THINKING_EFFORT_OPTIONS,
   NVIDIA_NIM_PROVIDER_ID,
+  ORCAROUTER_DEFAULT_MODEL,
+  ORCAROUTER_PROVIDER_ID,
   ModelSlashCommandEvent,
   formatTokenCountShort,
   getDisplayString,
@@ -1005,7 +1007,9 @@ export function ModelDialog({ onClose }: ModelDialogProps): React.JSX.Element {
                     ? 'llama-3.3-70b-versatile'
                     : targetProviderId === 'tokenrouter'
                       ? 'z-ai/glm-5.2'
-                      : 'provider/model-name'
+                      : targetProviderId === ORCAROUTER_PROVIDER_ID
+                        ? ORCAROUTER_DEFAULT_MODEL
+                        : 'provider/model-name'
               }
             />
           </Box>

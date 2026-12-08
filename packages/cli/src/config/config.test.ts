@@ -4130,6 +4130,36 @@ describe('loadCliConfig settings persistence callbacks', () => {
     );
   });
 
+  it('resolves OrcaRouter default model without --model and honors ORCAROUTER_MODEL', async () => {
+    vi.stubEnv('NVIDIA_NIM_MODEL', 'nvidia/should-not-leak');
+    vi.stubEnv('ORCAROUTER_API_KEY', 'sk-orca-test-key');
+    vi.stubEnv('ORCAROUTER_MODEL', undefined);
+
+    process.argv = ['node', 'script.js', '--provider', 'orcarouter'];
+    const defaultArgv = await parseArguments(createTestMergedSettings());
+    const defaultSettings = createMockSettings();
+    const defaultConfig = await loadCliConfig(
+      defaultSettings.merged,
+      'orcarouter-default-session',
+      defaultArgv,
+      { loadedSettings: defaultSettings },
+    );
+    expect(defaultConfig.getActiveProvider()).toBe('orcarouter');
+    expect(defaultConfig.getModel()).toBe('orcarouter/auto');
+
+    vi.stubEnv('ORCAROUTER_MODEL', 'openai/gpt-4o-mini');
+    process.argv = ['node', 'script.js', '--provider', 'orcarouter'];
+    const overrideArgv = await parseArguments(createTestMergedSettings());
+    const overrideSettings = createMockSettings();
+    const overrideConfig = await loadCliConfig(
+      overrideSettings.merged,
+      'orcarouter-override-session',
+      overrideArgv,
+      { loadedSettings: overrideSettings },
+    );
+    expect(overrideConfig.getModel()).toBe('openai/gpt-4o-mini');
+  });
+
   it('uses GROQ_MODEL and OPENROUTER_MODEL when selected and ignores NVIDIA_NIM_MODEL', async () => {
     vi.stubEnv('NVIDIA_NIM_MODEL', 'nvidia/should-not-leak');
     vi.stubEnv('GROQ_API_KEY', 'gsk-test-key');

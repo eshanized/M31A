@@ -365,11 +365,12 @@ describe('<Sidebar />', () => {
     );
 
     const frame = lastFrame();
-    expect(frame).toContain('api keys (3/5)');
+    expect(frame).toContain('api keys (3/6)');
     expect(frame).toContain('NVIDIA NIM');
     expect(frame).toContain('Groq');
     expect(frame).toContain('OpenRouter');
     expect(frame).toContain('TokenRouter');
+    expect(frame).toContain('OrcaRouter');
     expect(frame).toContain('Local vLLM');
     expect(frame).toContain('key ✓');
     expect(frame).toContain('no key');

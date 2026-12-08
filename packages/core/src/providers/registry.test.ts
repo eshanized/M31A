@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  createBuiltInProvider,
   createDefaultNimProvider,
   createProviderRegistry,
   resolveProvider,
@@ -11,8 +12,17 @@ import {
   NVIDIA_NIM_PROVIDER_ID,
   OPENROUTER_DEFAULT_BASE_URL,
   OPENROUTER_PROVIDER_ID,
+  ORCAROUTER_API_KEY_ENV,
+  ORCAROUTER_BASE_URL_ENV,
+  ORCAROUTER_DEFAULT_BASE_URL,
+  ORCAROUTER_DEFAULT_MODEL,
+  ORCAROUTER_MODEL_ENV,
+  ORCAROUTER_PROVIDER_ID,
   TOKENROUTER_DEFAULT_BASE_URL,
   TOKENROUTER_PROVIDER_ID,
+  getProviderMetadata,
+  isBuiltInProviderId,
+  listBuiltInProviderMetadata,
 } from './types.js';
 import {
   NVIDIA_NIM_DEFAULT_BASE_URL,
@@ -157,6 +167,9 @@ describe('provider registry', () => {
       env: {
         GROQ_API_KEY: 'gsk-env',
         OPENROUTER_API_KEY: 'sk-or-env',
+        ORCAROUTER_API_KEY: 'sk-orca-env',
+        ORCAROUTER_BASE_URL: 'https://orcarouter.example/v1/',
+        ORCAROUTER_MODEL: 'openai/gpt-4o-mini',
         TOKENROUTER_API_KEY: 'tr-env',
         TOKENROUTER_BASE_URL: 'https://tokenrouter.example/v1/',
         TOKENROUTER_MODEL: 'z-ai/glm-5.2',
@@ -167,6 +180,7 @@ describe('provider registry', () => {
       GROQ_PROVIDER_ID,
       NVIDIA_NIM_PROVIDER_ID,
       OPENROUTER_PROVIDER_ID,
+      ORCAROUTER_PROVIDER_ID,
       TOKENROUTER_PROVIDER_ID,
     ]);
 
@@ -202,6 +216,18 @@ describe('provider registry', () => {
     expect(tokenrouter.provider.baseUrl).not.toBe(NVIDIA_NIM_DEFAULT_BASE_URL);
     expect(tokenrouter.provider.model).not.toBe(NVIDIA_NIM_DEFAULT_MODEL);
 
+    const orcaRouter = registry.resolve({
+      explicitProviderId: ORCAROUTER_PROVIDER_ID,
+    });
+    expect(orcaRouter.provider).toEqual({
+      id: ORCAROUTER_PROVIDER_ID,
+      baseUrl: 'https://orcarouter.example/v1',
+      apiKey: 'sk-orca-env',
+      model: 'openai/gpt-4o-mini',
+    });
+    expect(orcaRouter.provider.baseUrl).not.toBe(NVIDIA_NIM_DEFAULT_BASE_URL);
+    expect(orcaRouter.provider.model).not.toBe(NVIDIA_NIM_DEFAULT_MODEL);
+
     const defaultTokenrouter = createProviderRegistry({ env: {} }).resolve({
       explicitProviderId: TOKENROUTER_PROVIDER_ID,
     });
@@ -214,5 +240,102 @@ describe('provider registry', () => {
     expect(() =>
       registry.registerProvider({ id: 'missing-url-custom' }),
     ).toThrow('requires a non-empty baseUrl');
+  });
+
+  it('registers OrcaRouter as a built-in with isolated defaults and metadata', () => {
+    expect(isBuiltInProviderId(ORCAROUTER_PROVIDER_ID)).toBe(true);
+    expect(listBuiltInProviderMetadata().map((meta) => meta.id)).toContain(
+      ORCAROUTER_PROVIDER_ID,
+    );
+    expect(getProviderMetadata(ORCAROUTER_PROVIDER_ID)).toMatchObject({
+      id: ORCAROUTER_PROVIDER_ID,
+      displayName: 'OrcaRouter',
+      apiKeyEnvVar: ORCAROUTER_API_KEY_ENV,
+      baseUrlEnvVar: ORCAROUTER_BASE_URL_ENV,
+      modelEnvVar: ORCAROUTER_MODEL_ENV,
+      defaultBaseUrl: ORCAROUTER_DEFAULT_BASE_URL,
+      defaultProtocol: 'openai-chat',
+      requiresApiKey: true,
+      supportsLiveDiscovery: true,
+      supportsAutoAlias: false,
+      supportsNimThinkingControls: false,
+      isBuiltIn: true,
+    });
+
+    const env = {
+      NVIDIA_API_KEY: 'nvapi-env',
+      NVIDIA_NIM_MODEL: 'nvidia/nemotron-3-ultra-550b-a55b',
+    };
+    const provider = createBuiltInProvider(ORCAROUTER_PROVIDER_ID, env);
+    expect(provider).toEqual({
+      id: ORCAROUTER_PROVIDER_ID,
+      baseUrl: ORCAROUTER_DEFAULT_BASE_URL,
+      apiKey: '',
+      model: ORCAROUTER_DEFAULT_MODEL,
+    });
+    expect(provider.model).toBe('orcarouter/auto');
+    expect(provider.baseUrl).not.toBe(
+      createBuiltInProvider(NVIDIA_NIM_PROVIDER_ID, env).baseUrl,
+    );
+  });
+
+  it('keeps OrcaRouter environment overrides independent of other providers', () => {
+    const registry = createProviderRegistry({
+      env: {
+        NVIDIA_API_KEY: 'nvapi-env',
+        NVIDIA_NIM_BASE_URL: 'https://nim.example/v1',
+        NVIDIA_NIM_MODEL: 'nvidia/custom',
+        GROQ_API_KEY: 'gsk-env',
+        ORCAROUTER_API_KEY: 'sk-orca-env',
+        ORCAROUTER_BASE_URL: 'https://orca.example/v1///',
+        ORCAROUTER_MODEL: 'anthropic/claude-sonnet-4.6',
+      },
+    });
+
+    const resolution = registry.resolve({
+      explicitProviderId: ORCAROUTER_PROVIDER_ID,
+    });
+    expect(resolution.source).toBe('explicit');
+    expect(resolution.provider).toEqual({
+      id: ORCAROUTER_PROVIDER_ID,
+      baseUrl: 'https://orca.example/v1',
+      apiKey: 'sk-orca-env',
+      model: 'anthropic/claude-sonnet-4.6',
+    });
+    expect(registry.getProvider(NVIDIA_NIM_PROVIDER_ID)?.apiKey).toBe(
+      'nvapi-env',
+    );
+    expect(registry.getProvider(GROQ_PROVIDER_ID)?.apiKey).toBe('gsk-env');
+  });
+
+  it('preserves explicit > saved > default precedence for OrcaRouter', () => {
+    const registry = createProviderRegistry({
+      env: {
+        ORCAROUTER_API_KEY: 'sk-orca-env',
+        ORCAROUTER_MODEL: ORCAROUTER_DEFAULT_MODEL,
+      },
+      providers: {
+        'saved-orca': {
+          id: 'saved-orca',
+          baseUrl: 'https://saved.example/v1',
+          apiKey: 'saved-key',
+          model: 'saved-model',
+        },
+      },
+    });
+
+    expect(
+      registry.resolve({
+        explicitProviderId: ORCAROUTER_PROVIDER_ID,
+        savedProvider: 'saved-orca',
+      }),
+    ).toMatchObject({
+      source: 'explicit',
+      provider: { id: ORCAROUTER_PROVIDER_ID, apiKey: 'sk-orca-env' },
+    });
+    expect(
+      registry.resolve({ savedProvider: ORCAROUTER_PROVIDER_ID }).provider.id,
+    ).toBe(ORCAROUTER_PROVIDER_ID);
+    expect(registry.resolve({}).provider.id).toBe(DEFAULT_PROVIDER_ID);
   });
 });

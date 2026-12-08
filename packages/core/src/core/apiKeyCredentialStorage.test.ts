@@ -16,6 +16,7 @@ import {
   GROQ_PROVIDER_ID,
   NVIDIA_NIM_PROVIDER_ID,
   OPENROUTER_PROVIDER_ID,
+  ORCAROUTER_PROVIDER_ID,
   TOKENROUTER_PROVIDER_ID,
 } from '../providers/types.js';
 
@@ -168,6 +169,9 @@ describe('ApiKeyCredentialStorage', () => {
     expect(getProviderCredentialEntryName(TOKENROUTER_PROVIDER_ID)).toBe(
       'provider-api-key:tokenrouter',
     );
+    expect(getProviderCredentialEntryName(ORCAROUTER_PROVIDER_ID)).toBe(
+      'provider-api-key:orcarouter',
+    );
     expect(
       await resolveProviderApiKey(TOKENROUTER_PROVIDER_ID, {
         env: { TOKENROUTER_API_KEY: 'tr-env-key' },
@@ -176,6 +180,18 @@ describe('ApiKeyCredentialStorage', () => {
       apiKey: 'tr-env-key',
       source: 'env',
       envVar: 'TOKENROUTER_API_KEY',
+    });
+    expect(
+      await resolveProviderApiKey(ORCAROUTER_PROVIDER_ID, {
+        env: {
+          ORCAROUTER_API_KEY: 'sk-orca-env-key',
+          NVIDIA_API_KEY: 'nvapi-env',
+        },
+      }),
+    ).toEqual({
+      apiKey: 'sk-orca-env-key',
+      source: 'env',
+      envVar: 'ORCAROUTER_API_KEY',
     });
 
     await saveProviderApiKey(GROQ_PROVIDER_ID, 'gsk-stored-key');
@@ -211,6 +227,22 @@ describe('ApiKeyCredentialStorage', () => {
       'tr-stored-key',
     );
 
+    await saveProviderApiKey(ORCAROUTER_PROVIDER_ID, 'sk-orca-stored-key');
+    expect(setCredentialsMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        serverName: 'provider-api-key:orcarouter',
+        token: expect.objectContaining({ accessToken: 'sk-orca-stored-key' }),
+      }),
+    );
+    getCredentialsMock.mockResolvedValueOnce({
+      serverName: 'provider-api-key:orcarouter',
+      token: { accessToken: 'sk-orca-stored-key', tokenType: 'ApiKey' },
+      updatedAt: Date.now(),
+    });
+    expect(await loadProviderApiKey(ORCAROUTER_PROVIDER_ID)).toBe(
+      'sk-orca-stored-key',
+    );
+
     // Env variable takes precedence over stored credential
     getCredentialsMock.mockResolvedValueOnce({
       serverName: 'provider-api-key:openrouter',
@@ -239,6 +271,10 @@ describe('ApiKeyCredentialStorage', () => {
 
     await clearProviderApiKey(GROQ_PROVIDER_ID);
     expect(deleteCredentialsMock).toHaveBeenCalledWith('provider-api-key:groq');
+    await clearProviderApiKey(ORCAROUTER_PROVIDER_ID);
+    expect(deleteCredentialsMock).toHaveBeenCalledWith(
+      'provider-api-key:orcarouter',
+    );
 
     getCredentialsMock.mockResolvedValueOnce({
       serverName: 'provider-api-key:tokenrouter',

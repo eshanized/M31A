@@ -3,7 +3,8 @@
  *
  * Skipped unless `M31A_RUN_LIVE_PROVIDER_TESTS=1` AND the corresponding
  * provider API key (`NVIDIA_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY`,
- * `TOKENROUTER_API_KEY`) are present in the environment. Never uses mocked HTTP responses.
+ * `TOKENROUTER_API_KEY`, `ORCAROUTER_API_KEY`) are present in the environment.
+ * Never uses mocked HTTP responses.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -15,6 +16,8 @@ import {
   NVIDIA_NIM_PROVIDER_ID,
   OPENROUTER_DEFAULT_BASE_URL,
   OPENROUTER_PROVIDER_ID,
+  ORCAROUTER_DEFAULT_BASE_URL,
+  ORCAROUTER_PROVIDER_ID,
   TOKENROUTER_DEFAULT_BASE_URL,
   TOKENROUTER_PROVIDER_ID,
 } from './types.js';
@@ -22,6 +25,7 @@ import {
   GroqDiscoveryAdapter,
   NvidiaNimDiscoveryAdapter,
   OpenRouterDiscoveryAdapter,
+  OrcaRouterDiscoveryAdapter,
   TokenRouterDiscoveryAdapter,
 } from './catalogue/adapters.js';
 import { createOpenAICompatibleContentGenerator } from './openaiCompatible.js';
@@ -33,6 +37,7 @@ const NIM_KEY = process.env['NVIDIA_API_KEY']?.trim();
 const GROQ_KEY = process.env['GROQ_API_KEY']?.trim();
 const OPENROUTER_KEY = process.env['OPENROUTER_API_KEY']?.trim();
 const TOKENROUTER_KEY = process.env['TOKENROUTER_API_KEY']?.trim();
+const ORCAROUTER_KEY = process.env['ORCAROUTER_API_KEY']?.trim();
 
 describe('Live Provider Integration Tests (opt-in)', () => {
   describe.skipIf(!RUN_LIVE || !NIM_KEY)('NVIDIA NIM live API', () => {
@@ -213,5 +218,94 @@ describe('Live Provider Integration Tests (opt-in)', () => {
       }
       expect(text.trim().length).toBeGreaterThan(0);
     }, 30_000);
+  });
+
+  describe.skipIf(!RUN_LIVE || !ORCAROUTER_KEY)('OrcaRouter live API', () => {
+    it('discovers live models, runs a streaming completion, and exercises tool calling on a compatible model', async () => {
+      const baseUrl =
+        process.env['ORCAROUTER_BASE_URL'] || ORCAROUTER_DEFAULT_BASE_URL;
+      const adapter = new OrcaRouterDiscoveryAdapter();
+      const discovery = await adapter.discover({
+        providerId: ORCAROUTER_PROVIDER_ID,
+        baseUrl,
+        apiKey: ORCAROUTER_KEY!,
+      });
+      expect(discovery.models.length).toBeGreaterThan(0);
+
+      const configuredModel = process.env['ORCAROUTER_MODEL']?.trim();
+      const preferredModel =
+        discovery.models.find((model) => model.id === configuredModel) ??
+        discovery.models.find((model) => model.id === 'openai/gpt-4o-mini') ??
+        discovery.models.find((model) => model.capabilities.toolCalling) ??
+        discovery.models[0];
+      const targetModel = configuredModel || preferredModel.id;
+      expect(
+        discovery.models.some((model) => model.id === targetModel) ||
+          targetModel === 'orcarouter/auto',
+      ).toBe(true);
+
+      const generator = createOpenAICompatibleContentGenerator({
+        id: ORCAROUTER_PROVIDER_ID,
+        baseUrl,
+        apiKey: ORCAROUTER_KEY!,
+        model: targetModel,
+        modelCapabilities: {
+          reasoning: preferredModel.capabilities.reasoning,
+          toolCalling: preferredModel.capabilities.toolCalling,
+          supportedParameters: preferredModel.supportedParameters,
+        },
+      });
+
+      const stream = await generator.generateContentStream(
+        {
+          model: targetModel,
+          contents: [{ role: 'user', parts: [{ text: 'Reply with OK.' }] }],
+          config: { maxOutputTokens: 32 },
+        },
+        'live-orcarouter',
+        LlmRole.MAIN,
+      );
+      let text = '';
+      for await (const chunk of stream) {
+        text += chunk.text ?? '';
+      }
+      expect(text.trim().length).toBeGreaterThan(0);
+
+      if (preferredModel.capabilities.toolCalling === true) {
+        const toolResponse = await generator.generateContent(
+          {
+            model: targetModel,
+            contents: [
+              { role: 'user', parts: [{ text: 'Call echo with msg="hi".' }] },
+            ],
+            config: {
+              maxOutputTokens: 96,
+              tools: [
+                {
+                  functionDeclarations: [
+                    {
+                      name: 'echo',
+                      description: 'Echoes a message',
+                      parameters: {
+                        type: Type.OBJECT,
+                        properties: { msg: { type: Type.STRING } },
+                        required: ['msg'],
+                      },
+                    },
+                  ],
+                },
+              ],
+              toolConfig: {
+                functionCallingConfig: { mode: FunctionCallingConfigMode.ANY },
+              },
+            },
+          },
+          'live-orcarouter-tools',
+          LlmRole.MAIN,
+        );
+        expect(toolResponse.functionCalls?.length).toBeGreaterThan(0);
+        expect(toolResponse.functionCalls?.[0]?.name).toBe('echo');
+      }
+    }, 60_000);
   });
 });

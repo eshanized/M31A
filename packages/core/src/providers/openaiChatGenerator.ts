@@ -50,6 +50,7 @@ import {
   GROQ_PROVIDER_ID,
   NVIDIA_NIM_PROVIDER_ID,
   OPENROUTER_PROVIDER_ID,
+  ORCAROUTER_PROVIDER_ID,
   TOKENROUTER_PROVIDER_ID,
 } from './types.js';
 
@@ -178,6 +179,23 @@ export function resolveBehaviorForProvider(
     return {
       providerId: TOKENROUTER_PROVIDER_ID,
       providerLabel: 'TokenRouter',
+      supportsTopK: Boolean(supportedParams?.includes('top_k')),
+      thinkingStyle: 'openai-effort',
+      maxTokensField: 'max_tokens',
+      wrapInlineSystemAsUserReminder: false,
+      enableNimModelQuirks: false,
+      includeEmptyToolsOnHistory: false,
+      modelCapabilities,
+    };
+  }
+  if (normalized === ORCAROUTER_PROVIDER_ID) {
+    // OrcaRouter exposes OpenAI Chat Completions natively. Its unified
+    // reasoning control is `reasoning_effort` (gated on discovered model
+    // support); NIM thinking extensions are never sent.
+    const supportedParams = modelCapabilities?.supportedParameters;
+    return {
+      providerId: ORCAROUTER_PROVIDER_ID,
+      providerLabel: 'OrcaRouter',
       supportsTopK: Boolean(supportedParams?.includes('top_k')),
       thinkingStyle: 'openai-effort',
       maxTokensField: 'max_tokens',

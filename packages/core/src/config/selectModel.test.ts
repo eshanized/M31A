@@ -9,6 +9,8 @@ import {
   GROQ_PROVIDER_ID,
   NVIDIA_NIM_PROVIDER_ID,
   OPENROUTER_PROVIDER_ID,
+  ORCAROUTER_DEFAULT_MODEL,
+  ORCAROUTER_PROVIDER_ID,
   TOKENROUTER_PROVIDER_ID,
   type ModelSelection,
 } from '../providers/types.js';
@@ -31,6 +33,7 @@ describe('Config.selectModel runtime provider switching', () => {
     vi.stubEnv('GROQ_API_KEY', 'gsk-test-key');
     vi.stubEnv('OPENROUTER_API_KEY', 'sk-or-test-key');
     vi.stubEnv('TOKENROUTER_API_KEY', 'tr-test-key');
+    vi.stubEnv('ORCAROUTER_API_KEY', 'sk-orca-test-key');
   });
 
   afterEach(() => {
@@ -263,6 +266,182 @@ describe('Config.selectModel runtime provider switching', () => {
 
     expect(config.getActiveProvider()).toBe(NVIDIA_NIM_PROVIDER_ID);
     expect(config.getContentGenerator()).toBe(prevGenerator);
+  });
+
+  it('switches NIM -> OrcaRouter -> OpenRouter -> Groq with isolated credentials and generator endpoints', async () => {
+    const persistedSelections: ModelSelection[] = [];
+    const config = createTestConfig((sel) => persistedSelections.push(sel));
+    await config.refreshAuth(AuthType.USE_NVIDIA_NIM);
+
+    const orcaFetch = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          choices: [
+            { message: { content: 'from-orcarouter' }, finish_reason: 'stop' },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+    await config.selectModel(
+      {
+        providerId: ORCAROUTER_PROVIDER_ID,
+        modelId: 'openai/gpt-4o-mini',
+      },
+      { isTemporary: false, fetchImpl: orcaFetch as unknown as typeof fetch },
+    );
+    expect(config.getActiveProvider()).toBe(ORCAROUTER_PROVIDER_ID);
+    expect(config.getModel()).toBe('openai/gpt-4o-mini');
+    expect(persistedSelections).toEqual([
+      { providerId: ORCAROUTER_PROVIDER_ID, modelId: 'openai/gpt-4o-mini' },
+    ]);
+
+    const resp = await config.getContentGenerator().generateContent(
+      {
+        model: 'openai/gpt-4o-mini',
+        contents: [{ role: 'user', parts: [{ text: 'hi' }] }],
+      },
+      'orca-switch',
+      LlmRole.MAIN,
+    );
+    expect(resp.text).toBe('from-orcarouter');
+    const [orcaUrl, orcaInit] = orcaFetch.mock.calls[0] as [
+      string,
+      RequestInit,
+    ];
+    expect(orcaUrl).toBe('https://api.orcarouter.ai/v1/chat/completions');
+    expect((orcaInit.headers as Record<string, string>)['Authorization']).toBe(
+      'Bearer sk-orca-test-key',
+    );
+    expect(
+      (JSON.parse(String(orcaInit.body)) as Record<string, unknown>)['model'],
+    ).toBe('openai/gpt-4o-mini');
+
+    const openRouterFetch = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: 'from-or' }, finish_reason: 'stop' }],
+        }),
+        { status: 200 },
+      ),
+    );
+    await config.selectModel(
+      {
+        providerId: OPENROUTER_PROVIDER_ID,
+        modelId: 'anthropic/claude-sonnet-4.6',
+      },
+      {
+        isTemporary: true,
+        fetchImpl: openRouterFetch as unknown as typeof fetch,
+      },
+    );
+    expect(config.getActiveProvider()).toBe(OPENROUTER_PROVIDER_ID);
+    await config.getContentGenerator().generateContent(
+      {
+        model: 'anthropic/claude-sonnet-4.6',
+        contents: [{ role: 'user', parts: [{ text: 'hi' }] }],
+      },
+      'orca-to-or',
+      LlmRole.MAIN,
+    );
+    expect(
+      (openRouterFetch.mock.calls[0] as [string, RequestInit])[1].headers,
+    ).toMatchObject({ Authorization: 'Bearer sk-or-test-key' });
+
+    const groqFetch = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          choices: [
+            { message: { content: 'from-groq' }, finish_reason: 'stop' },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+    await config.selectModel(
+      { providerId: GROQ_PROVIDER_ID, modelId: 'llama-3.3-70b-versatile' },
+      { isTemporary: true, fetchImpl: groqFetch as unknown as typeof fetch },
+    );
+    expect(config.getActiveProvider()).toBe(GROQ_PROVIDER_ID);
+    await config.getContentGenerator().generateContent(
+      {
+        model: 'llama-3.3-70b-versatile',
+        contents: [{ role: 'user', parts: [{ text: 'hi' }] }],
+      },
+      'or-to-groq',
+      LlmRole.MAIN,
+    );
+    expect(
+      (groqFetch.mock.calls[0] as [string, RequestInit])[1].headers,
+    ).toMatchObject({ Authorization: 'Bearer gsk-test-key' });
+    expect(persistedSelections).toHaveLength(1);
+  });
+
+  it('accepts OrcaRouter provider-qualified auto model but rejects M31A auto alias', async () => {
+    const config = createTestConfig();
+    await config.refreshAuth(AuthType.USE_NVIDIA_NIM);
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }],
+        }),
+        { status: 200 },
+      ),
+    );
+
+    await config.selectModel(
+      {
+        providerId: ORCAROUTER_PROVIDER_ID,
+        modelId: ORCAROUTER_DEFAULT_MODEL,
+      },
+      { isTemporary: true, fetchImpl: fetchMock as unknown as typeof fetch },
+    );
+    expect(config.getModel()).toBe('orcarouter/auto');
+    await config.getContentGenerator().generateContent(
+      {
+        model: ORCAROUTER_DEFAULT_MODEL,
+        contents: [{ role: 'user', parts: [{ text: 'hi' }] }],
+      },
+      'orca-auto',
+      LlmRole.MAIN,
+    );
+    expect(
+      (
+        JSON.parse(
+          String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body),
+        ) as Record<string, unknown>
+      )['model'],
+    ).toBe('orcarouter/auto');
+
+    await expect(
+      config.selectModel({
+        providerId: ORCAROUTER_PROVIDER_ID,
+        modelId: 'auto',
+      }),
+    ).rejects.toThrow('only supported for NVIDIA NIM');
+    expect(config.getActiveProvider()).toBe(ORCAROUTER_PROVIDER_ID);
+    expect(config.getModel()).toBe(ORCAROUTER_DEFAULT_MODEL);
+  });
+
+  it('rolls back a failed OrcaRouter switch without mutating runtime state', async () => {
+    const persistedSelections: ModelSelection[] = [];
+    const config = createTestConfig((sel) => persistedSelections.push(sel));
+    await config.refreshAuth(AuthType.USE_NVIDIA_NIM);
+    const prevGenerator = config.getContentGenerator();
+
+    vi.stubEnv('ORCAROUTER_API_KEY', '');
+    await expect(
+      config.selectModel(
+        { providerId: ORCAROUTER_PROVIDER_ID, modelId: 'openai/gpt-4o-mini' },
+        { isTemporary: false },
+      ),
+    ).rejects.toSatisfy(
+      (err: unknown) =>
+        err instanceof ProviderDiscoveryError && err.code === 'missing_api_key',
+    );
+    expect(config.getActiveProvider()).toBe(NVIDIA_NIM_PROVIDER_ID);
+    expect(config.getContentGenerator()).toBe(prevGenerator);
+    expect(persistedSelections).toHaveLength(0);
   });
 
   it('preserves M31aClient chat history across runtime provider switches', async () => {
