@@ -6,7 +6,11 @@
 
 import * as path from 'node:path';
 import stripJsonComments from 'strip-json-comments';
-import type { ManifestMetadata, ParsedFileFacts } from '../types.js';
+import type {
+  ManifestMetadata,
+  PackageExportTarget,
+  ParsedFileFacts,
+} from '../types.js';
 import type { LanguageProvider, LanguageProviderContext } from './provider.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
