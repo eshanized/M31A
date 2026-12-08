@@ -100,7 +100,7 @@ function makeLineLoc(
  */
 export class PythonLanguageProvider implements LanguageProvider {
   readonly id = 'python-lexical';
-  readonly version = '1.2.0';
+  readonly version = '1.3.0';
   readonly language = 'python';
   readonly supportedExtensions = PYTHON_EXTENSIONS;
 
@@ -186,15 +186,23 @@ export class PythonLanguageProvider implements LanguageProvider {
       importedBindings?: ImportedSymbolBinding[],
       namespaceAlias?: string,
     ) => {
-      // A package-relative import may name a submodule rather than an attribute
-      // exported from the package initializer. Prefer an indexed submodule.
+      // `from package import name` may refer to an indexed submodule. Only
+      // prefer that interpretation when the package initializer is indexed;
+      // otherwise preserve named-export handling for ordinary modules.
+      const importedPackagePath = this.resolvePythonModule(
+        moduleSpec,
+        normalizedFilePath,
+        ctx,
+      );
       if (
-        /^\.+$/.test(moduleSpec) &&
         importedBindings?.length &&
-        !importedNames.includes('*')
+        !importedNames.includes('*') &&
+        importedPackagePath?.endsWith('/__init__.py')
       ) {
         for (const binding of importedBindings) {
-          const submoduleSpecifier = moduleSpec + binding.importedName;
+          const submoduleSpecifier = /^\.+$/.test(moduleSpec)
+            ? moduleSpec + binding.importedName
+            : `${moduleSpec}.${binding.importedName}`;
           const submodulePath = this.resolvePythonModule(
             submoduleSpecifier,
             normalizedFilePath,
@@ -222,7 +230,6 @@ export class PythonLanguageProvider implements LanguageProvider {
         }
         return;
       }
-
       recordResolvedImport(
         moduleSpec,
         importedNames,
