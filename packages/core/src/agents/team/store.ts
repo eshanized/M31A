@@ -183,6 +183,14 @@ function parseMember(value: unknown, field: string): TeamMember {
 
 function parseTask(value: unknown, field: string): TeamTask {
   const raw = asObject(value, field);
+  const canonicalTaskId = asOptionalString(
+    raw['canonicalTaskId'],
+    `${field}.canonicalTaskId`,
+  );
+  const workPackageId = asOptionalString(
+    raw['workPackageId'],
+    `${field}.workPackageId`,
+  );
   return {
     id: asString(raw['id'], `${field}.id`),
     title: asString(raw['title'], `${field}.title`),
@@ -200,6 +208,8 @@ function parseTask(value: unknown, field: string): TeamTask {
             asStringArray(raw['ownedPaths'], `${field}.ownedPaths`),
           ),
     summary: asOptionalString(raw['summary'], `${field}.summary`),
+    ...(canonicalTaskId !== undefined ? { canonicalTaskId } : {}),
+    ...(workPackageId !== undefined ? { workPackageId } : {}),
   };
 }
 

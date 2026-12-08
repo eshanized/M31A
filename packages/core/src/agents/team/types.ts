@@ -48,6 +48,10 @@ export interface TeamTask {
    */
   ownedPaths?: string[];
   summary?: string;
+  /** Optional link to canonical engineering task ID in M31A runtime store. */
+  canonicalTaskId?: string;
+  /** Optional link to Work Package ID in `.m31a/.space/`. */
+  workPackageId?: string;
 }
 
 /** A task decorated with dependency state for display on the task board. */

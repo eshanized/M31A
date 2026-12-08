@@ -12,6 +12,11 @@ import { loadAgentsFromDirectory } from './agentLoader.js';
 import { CodebaseInvestigatorAgent } from './codebase-investigator.js';
 import { CliHelpAgent } from './cli-help-agent.js';
 import { GeneralistAgent } from './generalist-agent.js';
+import {
+  EngineeringPlanReviewerAgent,
+  EngineeringResearcherAgent,
+  EngineeringVerifierAgent,
+} from './engineering-agents.js';
 import { BrowserAgentDefinition } from './browser/browserAgentDefinition.js';
 import { AgentTool } from './agent-tool.js';
 import { A2AAuthProviderFactory } from './auth-provider/factory.js';
@@ -284,6 +289,9 @@ export class AgentRegistry {
     this.registerLocalAgent(CodebaseInvestigatorAgent(this.config));
     this.registerLocalAgent(CliHelpAgent(this.config));
     this.registerLocalAgent(GeneralistAgent(this.config));
+    this.registerLocalAgent(EngineeringResearcherAgent(this.config));
+    this.registerLocalAgent(EngineeringPlanReviewerAgent(this.config));
+    this.registerLocalAgent(EngineeringVerifierAgent(this.config));
 
     // Register the browser agent if enabled in settings.
     // Tools are configured dynamically at invocation time via browserAgentFactory.

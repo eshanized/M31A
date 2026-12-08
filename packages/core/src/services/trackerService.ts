@@ -9,6 +9,7 @@ import {
   type TrackerTask,
 } from './trackerTypes.js';
 import { type z } from 'zod';
+import { writeFileAtomic } from '../engineering/io.js';
 
 export class TrackerService {
   private readonly tasksDir: string;
@@ -173,7 +174,7 @@ export class TrackerService {
    */
   private async saveTask(task: TrackerTask): Promise<void> {
     const taskPath = path.join(this.tasksDir, `${task.id}.json`);
-    await fs.writeFile(taskPath, JSON.stringify(task, null, 2), 'utf8');
+    await writeFileAtomic(taskPath, JSON.stringify(task, null, 2), 0o600);
   }
 
   /**

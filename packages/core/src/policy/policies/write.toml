@@ -114,6 +114,24 @@ decision = "ask_user"
 priority = 10
 interactive = true
 
+[[rule]]
+toolName = "space_manage"
+decision = "ask_user"
+priority = 10
+interactive = true
+
+[[rule]]
+toolName = "space_manage"
+decision = "allow"
+priority = 15
+modes = ["autoEdit"]
+
+[[rule]]
+toolName = "space_validate"
+decision = "ask_user"
+priority = 10
+interactive = true
+
 # Headless Denial Rule (Priority 10)
 # Ensures that tools that normally default to ASK_USER are denied in non-interactive mode.
 [[rule]]
@@ -123,7 +141,9 @@ toolName = [
   "write_file",
   "apply_patch",
   "activate_skill",
-  "web_fetch"
+  "web_fetch",
+  "space_manage",
+  "space_validate"
 ]
 decision = "deny"
 priority = 10

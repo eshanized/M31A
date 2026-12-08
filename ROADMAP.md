@@ -89,6 +89,17 @@ current task, impact analysis, execution progress, changes, and verification
 evidence. Conversation remains available, but should not be the only way to
 understand what the system is doing.
 
+> **Delivered Foundation (`.m31a/.space/`):** The project-local Engineering
+> Workspace (`packages/core/src/engineering/`), separated runtime store,
+> proportional discovery, PRD/TRD/ADR/Work Package lifecycle, bounded plan
+> review (`exit_plan_mode`), canonical task unification across `TrackerService`
+> and `TeamService`, `ValidationService` with deterministic fingerprinting,
+> explicit human acceptance with gap-closure Work Packages, `space_*` tools,
+> `m31a space` CLI, `/space` TUI dialog, and ACP support are now implemented.
+> Remaining long-term enhancements (such as richer interactive task/diff editing
+> panels or dedicated desktop GUIs outside the terminal Ink UI) remain
+> incremental.
+
 ## Roadmap and Estimates
 
 Estimates below assume one experienced engineer working primarily on M31A, with

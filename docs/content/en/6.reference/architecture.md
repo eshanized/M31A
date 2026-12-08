@@ -58,6 +58,11 @@ than relative paths across workspaces.
   [Approval modes](/en/guides/approval-modes).
 - **Context compression** — `packages/core/src/context/`; see
   [Sessions and context](/en/guides/sessions-and-context).
+- **Engineering Workspace & Lifecycle** — `packages/core/src/engineering/`
+  manages `.m31a/.space/` project specifications, ADRs, research, Work Packages,
+  canonical tasks, independent plan review, fingerprinted validation evidence,
+  and human acceptance; see
+  [Engineering Workspace](/en/guides/engineering-workspace).
 - **MCP** — `packages/core/src/tools/mcp-client-manager.ts` and
   `packages/core/src/mcp/`.
 - **Hooks** — `packages/core/src/hooks/`.

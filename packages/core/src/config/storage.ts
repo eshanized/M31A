@@ -26,6 +26,7 @@ export class Storage {
   private projectIdentifier: string | undefined;
   private initPromise: Promise<void> | undefined;
   private customPlansDir: string | undefined;
+  private customEngineeringSpaceDir: string | undefined;
 
   constructor(targetDir: string, sessionId?: string) {
     this.targetDir = targetDir;
@@ -34,6 +35,10 @@ export class Storage {
 
   setCustomPlansDir(dir: string | undefined): void {
     this.customPlansDir = dir;
+  }
+
+  setCustomEngineeringSpaceDir(dir: string | undefined): void {
+    this.customEngineeringSpaceDir = dir;
   }
 
   setSessionId(sessionId: string | undefined): void {
@@ -191,6 +196,54 @@ export class Storage {
 
   getM31aDir(): string {
     return path.join(this.targetDir, M31A_DIR);
+  }
+
+  /**
+   * Returns the canonical project-local Engineering Workspace directory
+   * (`<project-root>/.m31a/.space/`), enforcing containment within the project root.
+   */
+  getEngineeringSpaceDir(): string {
+    const projectRoot = this.getProjectRoot();
+    const realProjectRoot = resolveToRealPath(projectRoot);
+    const defaultDir = path.join(this.getM31aDir(), '.space');
+
+    if (this.customEngineeringSpaceDir) {
+      const resolvedPath = path.resolve(
+        projectRoot,
+        this.customEngineeringSpaceDir,
+      );
+      const realResolvedPath = resolveToRealPath(resolvedPath);
+      if (!isSubpath(realProjectRoot, realResolvedPath)) {
+        throw new Error(
+          `Custom engineering space directory '${this.customEngineeringSpaceDir}' resolves to '${realResolvedPath}', which is outside the project root '${realProjectRoot}'.`,
+        );
+      }
+      return resolvedPath;
+    }
+
+    const realM31aDir = resolveToRealPath(this.getM31aDir());
+    if (!isSubpath(realProjectRoot, realM31aDir)) {
+      throw new Error(
+        `Project .m31a directory '${realM31aDir}' resolves outside the project root '${realProjectRoot}'.`,
+      );
+    }
+    const realDefaultDir = resolveToRealPath(defaultDir);
+    if (!isSubpath(realM31aDir, realDefaultDir)) {
+      throw new Error(
+        `Engineering workspace directory '${realDefaultDir}' resolves outside '${realM31aDir}'.`,
+      );
+    }
+    return defaultDir;
+  }
+
+  /**
+   * Returns the project-scoped operational runtime directory for the
+   * Engineering Lifecycle (`<globalRuntimeDir>/tmp/<projectIdentifier>/engineering`).
+   * Intentionally project-scoped (not session-scoped) so engineering state survives
+   * session restarts.
+   */
+  getProjectRuntimeEngineeringDir(): string {
+    return path.join(this.getProjectTempDir(), 'engineering');
   }
 
   /**

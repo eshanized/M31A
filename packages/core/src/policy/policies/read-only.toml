@@ -37,9 +37,12 @@ toolName = [
   "git_diff",
   "impact_analysis",
   "lsp",
+  "space_query",
   "web_search",
   "codebase_investigator",
   "cli_help",
+  "engineering_researcher",
+  "engineering_plan_reviewer",
   "get_internal_docs",
   # Tracker tools for task management (safe as they only modify internal state)
   "tracker_create_task",
