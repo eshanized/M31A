@@ -19,7 +19,7 @@ for (const file of files) {
     ...config,
     filepath: file,
   });
-  const outputPath = path.join('.temp-prettier-output', file);
+  const outputPath = path.join('temp-prettier-output', file);
   await fs.mkdir(path.dirname(outputPath), { recursive: true });
   await fs.writeFile(outputPath, formatted, 'utf8');
 }
