@@ -78,6 +78,44 @@ describe('ImpactService lifecycle and workspace ownership', () => {
     await service.dispose();
   });
 
+  it('checks static dependencies and reports complete independent closures', async () => {
+    const independentPath = path.join(repoDir, 'src/c.ts');
+    await fs.writeFile(independentPath, 'export const c = 3;\\n');
+    await fs.writeFile(path.join(repoDir, 'README.md'), 'unrelated unsupported documentation');
+    const service = createService();
+    const dependent = await service.checkDependency({
+      source: path.join(repoDir, 'src/b.ts'),
+      target: path.join(repoDir, 'src/a.ts'),
+    });
+    const independent = await service.checkDependency({
+      source: independentPath,
+      target: path.join(repoDir, 'src/a.ts'),
+    });
+    expect(dependent.relation).toBe('dependent');
+    expect(independent).toMatchObject({ relation: 'independent', visitedFiles: 1 });
+    await service.dispose();
+  });
+
+  it('returns unknown for dynamic, lexical, missing, or bounded dependency analysis', async () => {
+    await fs.writeFile(
+      path.join(repoDir, 'src/dynamic.ts'),
+      "export async function load(name: string) { return import(name); }\\n",
+    );
+    await fs.writeFile(path.join(repoDir, 'src/transitive.ts'), "import { b } from './b.js'; export const value = b;\\n");
+    await fs.writeFile(path.join(repoDir, 'src/worker.py'), 'def run():\\n    return 1\\n');
+    const service = createService();
+    const target = path.join(repoDir, 'src/a.ts');
+    const dynamic = await service.checkDependency({ source: path.join(repoDir, 'src/dynamic.ts'), target });
+    const lexical = await service.checkDependency({ source: path.join(repoDir, 'src/worker.py'), target });
+    const missing = await service.checkDependency({ source: path.join(repoDir, 'src/missing.ts'), target });
+    const bounded = await service.checkDependency({ source: path.join(repoDir, 'src/transitive.ts'), target, maxDepth: 1 });
+    expect(dynamic.relation).toBe('unknown');
+    expect(lexical.relation).toBe('unknown');
+    expect(missing.relation).toBe('unknown');
+    expect(bounded.relation).toBe('unknown');
+    await service.dispose();
+  });
+
   it('aborts and awaits active work during idempotent disposal', async () => {
     const service = createService();
     await service.syncIndex();

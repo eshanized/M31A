@@ -47,27 +47,25 @@ function activeTask(
 function makeImpactService(
   options: {
     syncError?: boolean;
-    explain?: (source: string, target: string) => Promise<unknown>;
+    check?: (source: string, target: string) => Promise<'dependent' | 'independent' | 'unknown'>;
   } = {},
-): Pick<ImpactService, 'syncIndex' | 'explainDependency'> {
+): Pick<ImpactService, 'syncIndex' | 'checkDependency'> {
   const syncIndex = vi.fn(async () => {
     if (options.syncError) {
       throw new Error('index unavailable');
     }
     return undefined;
   });
-  const explainDependency = vi.fn(
-    async (query: { source: string; target: string }) => {
-      if (options.explain) {
-        return options.explain(query.source, query.target);
-      }
-      return { dependencyPaths: [] };
-    },
+  const checkDependency = vi.fn(
+    async (query: { source: string; target: string }) => ({
+      relation: options.check ? await options.check(query.source, query.target) : 'unknown' as const,
+      visitedFiles: 2,
+    }),
   );
   return {
     syncIndex,
-    explainDependency,
-  } as unknown as Pick<ImpactService, 'syncIndex' | 'explainDependency'>;
+    checkDependency,
+  } as unknown as Pick<ImpactService, 'syncIndex' | 'checkDependency'>;
 }
 
 afterEach(async () => {
@@ -166,7 +164,7 @@ describe('inspectSemanticTaskOwnership', () => {
       unresolvedPairs: 1,
       truncated: true,
     });
-    expect(impactService.explainDependency).not.toHaveBeenCalled();
+    expect(impactService.checkDependency).not.toHaveBeenCalled();
   });
 
   it('keeps an absent bounded dependency path unresolved rather than independent', async () => {
@@ -187,21 +185,14 @@ describe('inspectSemanticTaskOwnership', () => {
       unresolvedPairs: 1,
       truncated: false,
     });
-    expect(impactService.explainDependency).toHaveBeenCalledTimes(2);
+    expect(impactService.checkDependency).toHaveBeenCalledTimes(2);
   });
 
   it('does not treat inferred or pathless dependency hops as proven conflicts', async () => {
     const root = await makeRoot();
     await writeSource(root, 'src/active.ts');
     await writeSource(root, 'src/proposed.ts');
-    const impactService = makeImpactService({
-      explain: async () => ({
-        dependencyPaths: [
-          { hops: [] },
-          { hops: [{ resolutionStatus: 'inferred' }] },
-        ],
-      }),
-    });
+    const impactService = makeImpactService({ check: async () => 'unknown' });
     const result = await inspectSemanticTaskOwnership({
       workspaceRoot: root,
       tasks: [activeTask()],
@@ -216,11 +207,7 @@ describe('inspectSemanticTaskOwnership', () => {
     const root = await makeRoot();
     await writeSource(root, 'src/active.ts');
     await writeSource(root, 'src/proposed.ts');
-    const impactService = makeImpactService({
-      explain: async () => {
-        throw new Error('Impact query failed');
-      },
-    });
+    const impactService = makeImpactService({ check: async () => { throw new Error('Impact query failed'); } });
     const result = await inspectSemanticTaskOwnership({
       workspaceRoot: root,
       tasks: [activeTask()],
@@ -229,7 +216,7 @@ describe('inspectSemanticTaskOwnership', () => {
     });
 
     expect(result.unresolvedPairs).toBe(1);
-    expect(impactService.explainDependency).toHaveBeenCalledTimes(2);
+    expect(impactService.checkDependency).toHaveBeenCalledTimes(2);
   });
 
   it('fails closed for unknown dependency relationships in strict mode', async () => {
@@ -248,7 +235,7 @@ describe('inspectSemanticTaskOwnership', () => {
     ).rejects.toThrow(
       /Cannot verify parallel task independence.*unresolved relationship/,
     );
-    expect(impactService.explainDependency).toHaveBeenCalledTimes(2);
+    expect(impactService.checkDependency).toHaveBeenCalledTimes(2);
   });
 
   it('fails closed when strict analysis is truncated', async () => {
@@ -343,13 +330,7 @@ describe('inspectSemanticTaskOwnership', () => {
     const root = await makeRoot();
     await writeSource(root, 'src/active.ts');
     await writeSource(root, 'src/proposed.ts');
-    const impactService = makeImpactService({
-      explain: async () => ({
-        dependencyPaths: [
-          { hops: [{ resolutionStatus: 'statically_resolved' }] },
-        ],
-      }),
-    });
+    const impactService = makeImpactService({ check: async () => 'dependent' });
 
     await expect(
       inspectSemanticTaskOwnership({
@@ -387,6 +368,22 @@ describe('inspectSemanticTaskOwnership', () => {
     expect(existingTruncated.truncated).toBe(true);
   });
 
+  it('allows parallel ownership when Impact verifies a complete independent closure', async () => {
+    const root = await makeRoot();
+    await writeSource(root, 'src/active.ts');
+    await writeSource(root, 'src/proposed.ts');
+    const impactService = makeImpactService({ check: async () => 'independent' });
+    const result = await inspectSemanticTaskOwnership({
+      workspaceRoot: root,
+      tasks: [activeTask()],
+      ownedPaths: ['src/proposed.ts'],
+      requireCertainAnalysis: true,
+      getImpactService: () => impactService,
+    });
+    expect(result).toMatchObject({ checked: true, comparisons: 2, unresolvedPairs: 0, unresolvedPaths: 0, truncated: false });
+    expect(impactService.checkDependency).toHaveBeenCalledTimes(2);
+  });
+
   it('includes blocked tasks in the semantic boundary set', async () => {
     const root = await makeRoot();
     await writeSource(root, 'src/blocked.ts');
@@ -413,13 +410,7 @@ describe('inspectSemanticTaskOwnership', () => {
     const root = await makeRoot();
     await writeSource(root, 'src/active.ts');
     await writeSource(root, 'src/proposed.ts');
-    const impactService = makeImpactService({
-      explain: async () => ({
-        dependencyPaths: [
-          { hops: [{ resolutionStatus: 'statically_resolved' }] },
-        ],
-      }),
-    });
+    const impactService = makeImpactService({ check: async () => 'dependent' });
 
     const excludedByDep = await inspectSemanticTaskOwnership({
       workspaceRoot: root,
@@ -438,6 +429,6 @@ describe('inspectSemanticTaskOwnership', () => {
 
     expect(excludedByDep.checked).toBe(false);
     expect(excludedBySelf.checked).toBe(false);
-    expect(impactService.explainDependency).not.toHaveBeenCalled();
+    expect(impactService.checkDependency).not.toHaveBeenCalled();
   });
 });

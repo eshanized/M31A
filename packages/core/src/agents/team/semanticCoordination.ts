@@ -26,10 +26,7 @@ export interface SemanticCoordinationInput {
   ownedPaths?: readonly string[];
   dependsOn?: readonly string[];
   ignoredTaskId?: string;
-  getImpactService: () => Pick<
-    ImpactService,
-    'syncIndex' | 'explainDependency'
-  >;
+  getImpactService: () => Pick<ImpactService, 'syncIndex' | 'checkDependency'>;
   maxFiles?: number;
   maxComparisons?: number;
   /** Reject parallel assignment unless dependency analysis is complete and conclusive. */
@@ -146,30 +143,17 @@ export async function inspectSemanticTaskOwnership(
     proposed.files,
     expandedTasks,
     async (sourceFile, targetFile) => {
-      if (!indexReady) {
-        return 'unknown';
-      }
+      if (!indexReady) return 'unknown';
       try {
-        const report = await impactService.explainDependency({
+        const result = await impactService.checkDependency({
           source: path.resolve(input.workspaceRoot, sourceFile),
           target: path.resolve(input.workspaceRoot, targetFile),
           refresh: false,
         });
-        const staticallyResolved = report.dependencyPaths.some(
-          (dependency) =>
-            dependency.hops.length > 0 &&
-            dependency.hops.every(
-              (hop) => hop.resolutionStatus === 'statically_resolved',
-            ),
-        );
-        if (staticallyResolved) {
-          return 'dependent';
-        }
-        return 'unknown';
+        return result.relation;
       } catch {
         return 'unknown';
-      }
-    },
+      }    },
     input.maxComparisons ?? 200,
   );
 
