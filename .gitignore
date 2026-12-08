@@ -14,6 +14,11 @@
 !.m31a/skills/
 !.m31a/settings.json
 !.m31a/audits/
+!.m31a/.space/
+.m31a/.space/**/.env
+.m31a/.space/**/.env.*
+.m31a/.space/**/*.secret
+.m31a/.space/**/*.tmp
 
 # Note: .m31apboard/ is NOT in gitignore so M31A can access pasted images
 
