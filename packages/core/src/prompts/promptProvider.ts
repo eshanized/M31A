@@ -18,6 +18,7 @@ import {
   ENTER_PLAN_MODE_TOOL_NAME,
   GLOB_TOOL_NAME,
   GREP_TOOL_NAME,
+  WEB_FETCH_TOOL_NAME,
   AGENT_TOOL_NAME,
 } from '../tools/tool-names.js';
 import { DiscoveredMCPTool } from '../tools/mcp-tool.js';
@@ -183,6 +184,7 @@ export class PromptProvider {
         enableShellEfficiency: context.config.getEnableShellOutputEfficiency(),
         interactiveShellEnabled: context.config.isInteractiveShellEnabled(),
         topicUpdateNarration: isTopicUpdateNarrationEnabled,
+        enableWebFetch: enabledToolNames.has(WEB_FETCH_TOOL_NAME),
         userProjectMemoryPath: normalizePromptPath(
           typeof context.config.storage.getProjectMemoryDir === 'function'
             ? getProjectMemoryIndexFilePath(context.config.storage)

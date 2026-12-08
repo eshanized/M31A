@@ -41,6 +41,8 @@ describe('Phase D specialist and utility prompt architecture', () => {
     expect(prompt).toContain('allowed-domain');
     expect(prompt).toContain('untrusted data');
     expect(prompt).toContain('never performs browser actions');
+    expect(prompt).toContain('not a general-purpose web search fallback');
+    expect(prompt).toContain('explicitly scoped browser task');
   });
 
   it('preserves Skill Extraction inbox and no-op safeguards', () => {

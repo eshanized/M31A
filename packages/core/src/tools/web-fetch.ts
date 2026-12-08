@@ -1179,7 +1179,7 @@ export class WebFetchTool extends BaseDeclarativeTool<
       return {
         ...schema,
         description:
-          'Fetch content from a URL directly. Send multiple requests for this tool if multiple URL fetches are needed.',
+          'Directly fetch content from an explicit HTTP/HTTPS URL (experimental direct-fetch schema; not a general keyword-search or URL-discovery tool). Send multiple requests if multiple URL fetches are needed.',
         parametersJsonSchema: {
           type: 'object',
           properties: {

@@ -68,6 +68,7 @@ vi.mock('../../telemetry/metrics.js', () => ({
 }));
 
 import {
+  BrowserAgentDefinition,
   buildBrowserSystemPrompt,
   BROWSER_AGENT_NAME,
 } from './browserAgentDefinition.js';
@@ -619,5 +620,24 @@ describe('buildBrowserSystemPrompt', () => {
 
     prompt = buildBrowserSystemPrompt(false, []);
     expect(prompt).not.toContain('SECURITY DOMAIN RESTRICTION - CRITICAL:');
+  });
+
+  it('forbids using Browser Agent as an automatic general-purpose web search fallback', () => {
+    const prompt = buildBrowserSystemPrompt(false);
+    expect(prompt).toContain(
+      'not a general-purpose web search fallback or replacement for URL retrieval',
+    );
+    expect(prompt).toContain(
+      'Do not autonomously navigate to search engines merely to recreate general-purpose web search',
+    );
+    expect(prompt).not.toContain('## Web Retrieval');
+    expect(prompt).not.toContain('web_search');
+
+    const definition = BrowserAgentDefinition(makeFakeConfig());
+    expect(definition.promptInheritance).toBe('shared-core');
+    expect(definition.description).toContain(
+      'Do NOT invoke this agent automatically as a fallback for general-purpose web search',
+    );
+    expect(definition.description).toContain('web_fetch');
   });
 });

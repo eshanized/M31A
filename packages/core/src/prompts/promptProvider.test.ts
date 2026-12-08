@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { PromptProvider } from './promptProvider.js';
 import type { Config } from '../config/config.js';
@@ -10,7 +13,14 @@ import { DEFAULT_M31A_MODEL } from '../config/models.js';
 import { ApprovalMode } from '../policy/types.js';
 import { DiscoveredMCPTool } from '../tools/mcp-tool.js';
 import { MockTool } from '../test-utils/mock-tool.js';
-import { UPDATE_TOPIC_TOOL_NAME } from '../tools/tool-names.js';
+import {
+  GREP_TOOL_NAME,
+  LSP_TOOL_NAME,
+  SESSION_SEARCH_TOOL_NAME,
+  UPDATE_TOPIC_TOOL_NAME,
+  WEB_FETCH_TOOL_NAME,
+} from '../tools/tool-names.js';
+import { DEFAULT_TOOL_SET } from '../tools/definitions/coreTools.js';
 import { TopicState } from '../config/topicState.js';
 import type { CallableTool } from '@m31a/genai';
 import type { MessageBus } from '../confirmation-bus/message-bus.js';
@@ -407,6 +417,139 @@ describe('PromptProvider', () => {
       expect(prompt).toContain(UPDATE_TOPIC_TOOL_NAME);
       expect(prompt).toContain('No Chitchat');
       expect(prompt).toContain('Topic Model');
+    });
+  });
+
+  describe('Web Retrieval prompt contract', () => {
+    it('includes Web Retrieval guidelines when web_fetch is registered', () => {
+      vi.mocked(mockConfig.getApprovalMode).mockReturnValue(
+        ApprovalMode.DEFAULT,
+      );
+      (mockConfig.getToolRegistry as ReturnType<typeof vi.fn>).mockReturnValue({
+        getAllToolNames: vi
+          .fn()
+          .mockReturnValue([
+            GREP_TOOL_NAME,
+            SESSION_SEARCH_TOOL_NAME,
+            LSP_TOOL_NAME,
+            WEB_FETCH_TOOL_NAME,
+          ]),
+        getAllTools: vi.fn().mockReturnValue([]),
+      });
+
+      const prompt = new PromptProvider().getCoreSystemPrompt(mockConfig);
+
+      expect(prompt).toContain('## Web Retrieval');
+      expect(prompt).toContain('requires explicit URLs');
+      expect(prompt).toContain(
+        'Does NOT perform arbitrary keyword-based web searches',
+      );
+      expect(prompt).toContain(
+        'Never invent URLs, fabricate search results, or pass a topic',
+      );
+      expect(prompt).toContain('experimental.directWebFetch');
+      expect(prompt).toContain(
+        'Never assume the direct-fetch schema is active',
+      );
+      expect(prompt).not.toContain('web_search');
+      expect(prompt).not.toContain('EXA_API_KEY');
+    });
+
+    it('omits Web Retrieval guidelines when web_fetch is excluded', () => {
+      vi.mocked(mockConfig.getApprovalMode).mockReturnValue(
+        ApprovalMode.DEFAULT,
+      );
+      (mockConfig.getToolRegistry as ReturnType<typeof vi.fn>).mockReturnValue({
+        getAllToolNames: vi
+          .fn()
+          .mockReturnValue([GREP_TOOL_NAME, SESSION_SEARCH_TOOL_NAME]),
+        getAllTools: vi.fn().mockReturnValue([]),
+      });
+
+      const prompt = new PromptProvider().getCoreSystemPrompt(mockConfig);
+
+      expect(prompt).not.toContain('## Web Retrieval');
+      expect(prompt).not.toContain('web_fetch');
+      expect(prompt).not.toContain('experimental.directWebFetch');
+    });
+
+    it('gates Web Retrieval guidelines on web_fetch availability in Plan Mode', () => {
+      vi.mocked(mockConfig.getApprovalMode).mockReturnValue(ApprovalMode.PLAN);
+      const webFetchMockTool = new MockTool({
+        name: WEB_FETCH_TOOL_NAME,
+        displayName: 'WebFetch',
+      });
+      (mockConfig.getToolRegistry as ReturnType<typeof vi.fn>).mockReturnValue({
+        getAllToolNames: vi
+          .fn()
+          .mockReturnValue([GREP_TOOL_NAME, WEB_FETCH_TOOL_NAME]),
+        getAllTools: vi.fn().mockReturnValue([webFetchMockTool]),
+      });
+
+      const withWebFetch = new PromptProvider().getCoreSystemPrompt(mockConfig);
+      expect(withWebFetch).toContain('# Active Approval Mode: Plan');
+      expect(withWebFetch).toContain('## Web Retrieval');
+
+      (mockConfig.getToolRegistry as ReturnType<typeof vi.fn>).mockReturnValue({
+        getAllToolNames: vi.fn().mockReturnValue([GREP_TOOL_NAME]),
+        getAllTools: vi.fn().mockReturnValue([]),
+      });
+
+      const withoutWebFetch = new PromptProvider().getCoreSystemPrompt(
+        mockConfig,
+      );
+      expect(withoutWebFetch).toContain('# Active Approval Mode: Plan');
+      expect(withoutWebFetch).not.toContain('## Web Retrieval');
+    });
+
+    it('retains mandatory Web Retrieval guidelines when composed with M31A_SYSTEM_MD', () => {
+      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'm31a-prompt-'));
+      const customPromptPath = path.join(tmpDir, 'system.md');
+      fs.writeFileSync(
+        customPromptPath,
+        'Custom operator guidance for this workspace.',
+        'utf8',
+      );
+      vi.stubEnv('M31A_SYSTEM_MD', customPromptPath);
+
+      try {
+        (
+          mockConfig.getToolRegistry as ReturnType<typeof vi.fn>
+        ).mockReturnValue({
+          getAllToolNames: vi.fn().mockReturnValue([WEB_FETCH_TOOL_NAME]),
+          getAllTools: vi.fn().mockReturnValue([]),
+        });
+
+        const prompt = new PromptProvider().getCoreSystemPrompt(mockConfig);
+        expect(prompt).toContain('## Web Retrieval');
+        expect(prompt).toContain('# Operator Prompt Extension');
+        expect(prompt).toContain(
+          'Custom operator guidance for this workspace.',
+        );
+        expect(prompt.indexOf('## Web Retrieval')).toBeLessThan(
+          prompt.indexOf('# Operator Prompt Extension'),
+        );
+      } finally {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      }
+    });
+
+    it('preserves descriptions for grep_search, session_search, and LSP workspace symbols', () => {
+      expect(DEFAULT_TOOL_SET.grep_search.description).toContain(
+        'regular expression pattern within file contents',
+      );
+      expect(DEFAULT_TOOL_SET.session_search.description).toContain(
+        'past M31A conversation transcripts',
+      );
+      expect(DEFAULT_TOOL_SET.lsp.description).toContain(
+        'document/workspace symbols',
+      );
+      expect(DEFAULT_TOOL_SET.web_fetch.description).toContain(
+        'explicit HTTP/HTTPS URLs',
+      );
+      expect(DEFAULT_TOOL_SET.web_fetch.description).toContain(
+        'Not a general keyword-search or URL-discovery tool',
+      );
     });
   });
 });
