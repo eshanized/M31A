@@ -22,9 +22,9 @@ function parsePackageExportTarget(
 ): PackageExportTarget | undefined {
   if (typeof value === 'string' || value === null) return value;
   if (Array.isArray(value)) {
-    const targets = value.map(parsePackageExportTarget).filter(
-      (target): target is PackageExportTarget => target !== undefined,
-    );
+    const targets = value
+      .map(parsePackageExportTarget)
+      .filter((target): target is PackageExportTarget => target !== undefined);
     return targets.length > 0 ? targets : undefined;
   }
   if (!isRecord(value)) return undefined;

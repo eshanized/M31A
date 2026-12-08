@@ -105,13 +105,16 @@ describe('ImpactService lifecycle and workspace ownership', () => {
   it('returns unknown for dynamic, lexical, missing, or bounded dependency analysis', async () => {
     await fs.writeFile(
       path.join(repoDir, 'src/dynamic.ts'),
-      "export async function load(name: string) { return import(name); }\n",
+      'export async function load(name: string) { return import(name); }\n',
     );
     await fs.writeFile(
       path.join(repoDir, 'src/transitive.ts'),
       "import { b } from './b.js'; export const value = b;\n",
     );
-    await fs.writeFile(path.join(repoDir, 'src/worker.py'), 'def run():\n    return 1\n');
+    await fs.writeFile(
+      path.join(repoDir, 'src/worker.py'),
+      'def run():\n    return 1\n',
+    );
     const service = createService();
     const target = path.join(repoDir, 'src/a.ts');
     const dynamic = await service.checkDependency({

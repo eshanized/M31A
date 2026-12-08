@@ -410,8 +410,15 @@ describe('TeamTool', () => {
       path.join(dir, 'src', 'b.ts'),
       "import { a } from './a.js'; export const b = a;",
     );
-    const checkDependency = vi.fn(async () => ({ relation: 'dependent' as const, visitedFiles: 2 }));
-    config.getImpactService = () => ({ syncIndex: vi.fn(async () => ({})), checkDependency }) as unknown as ReturnType<typeof config.getImpactService>;
+    const checkDependency = vi.fn(async () => ({
+      relation: 'dependent' as const,
+      visitedFiles: 2,
+    }));
+    config.getImpactService = () =>
+      ({
+        syncIndex: vi.fn(async () => ({})),
+        checkDependency,
+      }) as unknown as ReturnType<typeof config.getImpactService>;
 
     const signal = new AbortController().signal;
     await tool
@@ -458,8 +465,16 @@ describe('TeamTool', () => {
       path.join(dir, 'src', 'b.ts'),
       'export const b = 2;',
     );
-    const checkDependency = vi.fn(async () => ({ relation: 'unknown' as const, visitedFiles: 2, reason: 'Static dependency closure was incomplete.' }));
-    config.getImpactService = () => ({ syncIndex: vi.fn(async () => ({})), checkDependency }) as unknown as ReturnType<typeof config.getImpactService>;
+    const checkDependency = vi.fn(async () => ({
+      relation: 'unknown' as const,
+      visitedFiles: 2,
+      reason: 'Static dependency closure was incomplete.',
+    }));
+    config.getImpactService = () =>
+      ({
+        syncIndex: vi.fn(async () => ({})),
+        checkDependency,
+      }) as unknown as ReturnType<typeof config.getImpactService>;
 
     const signal = new AbortController().signal;
     await tool
@@ -513,16 +528,51 @@ describe('TeamTool', () => {
 
   it('allows parallel task assignment when Impact proves the source closures independent', async () => {
     await fs.promises.mkdir(path.join(dir, 'src'), { recursive: true });
-    await fs.promises.writeFile(path.join(dir, 'src', 'a.ts'), 'export const a = 1;');
-    await fs.promises.writeFile(path.join(dir, 'src', 'b.ts'), 'export const b = 2;');
-    const checkDependency = vi.fn(async () => ({ relation: 'independent' as const, visitedFiles: 1 }));
-    config.getImpactService = () => ({ syncIndex: vi.fn(async () => ({})), checkDependency }) as unknown as ReturnType<typeof config.getImpactService>;
+    await fs.promises.writeFile(
+      path.join(dir, 'src', 'a.ts'),
+      'export const a = 1;',
+    );
+    await fs.promises.writeFile(
+      path.join(dir, 'src', 'b.ts'),
+      'export const b = 2;',
+    );
+    const checkDependency = vi.fn(async () => ({
+      relation: 'independent' as const,
+      visitedFiles: 1,
+    }));
+    config.getImpactService = () =>
+      ({
+        syncIndex: vi.fn(async () => ({})),
+        checkDependency,
+      }) as unknown as ReturnType<typeof config.getImpactService>;
     const signal = new AbortController().signal;
-    await tool.build({ action: 'spawn', agentId: 'alice' }).execute({ abortSignal: signal });
-    await tool.build({ action: 'spawn', agentId: 'bob' }).execute({ abortSignal: signal });
-    await tool.build({ action: 'task_add', title: 'Own A', taskDescription: 'Work on A', agentId: 'alice', ownedPaths: ['src/a.ts'] }).execute({ abortSignal: signal });
-    const second = await tool.build({ action: 'task_add', title: 'Own B', taskDescription: 'Work on B', agentId: 'bob', ownedPaths: ['src/b.ts'] }).execute({ abortSignal: signal });
-    expect(JSON.parse(String(second.llmContent)).semanticAnalysis).toMatchObject({ checked: true, unresolvedPairs: 0, truncated: false });
+    await tool
+      .build({ action: 'spawn', agentId: 'alice' })
+      .execute({ abortSignal: signal });
+    await tool
+      .build({ action: 'spawn', agentId: 'bob' })
+      .execute({ abortSignal: signal });
+    await tool
+      .build({
+        action: 'task_add',
+        title: 'Own A',
+        taskDescription: 'Work on A',
+        agentId: 'alice',
+        ownedPaths: ['src/a.ts'],
+      })
+      .execute({ abortSignal: signal });
+    const second = await tool
+      .build({
+        action: 'task_add',
+        title: 'Own B',
+        taskDescription: 'Work on B',
+        agentId: 'bob',
+        ownedPaths: ['src/b.ts'],
+      })
+      .execute({ abortSignal: signal });
+    expect(
+      JSON.parse(String(second.llmContent)).semanticAnalysis,
+    ).toMatchObject({ checked: true, unresolvedPairs: 0, truncated: false });
     expect(checkDependency).toHaveBeenCalledTimes(2);
   });
 
@@ -543,11 +593,17 @@ describe('TeamTool', () => {
     let releaseDelay: (() => void) | undefined;
     const checkDependency = vi.fn(async (query: { source: string }) => {
       if (query.source.endsWith('b.ts') && !releaseDelay) {
-        await new Promise<void>((resolve) => { releaseDelay = resolve; });
+        await new Promise<void>((resolve) => {
+          releaseDelay = resolve;
+        });
       }
       return { relation: 'dependent' as const, visitedFiles: 2 };
     });
-    config.getImpactService = () => ({ syncIndex: vi.fn(async () => ({})), checkDependency }) as unknown as ReturnType<typeof config.getImpactService>;
+    config.getImpactService = () =>
+      ({
+        syncIndex: vi.fn(async () => ({})),
+        checkDependency,
+      }) as unknown as ReturnType<typeof config.getImpactService>;
 
     const signal = new AbortController().signal;
     await tool

@@ -212,7 +212,9 @@ export class ImpactService {
         let nearest: (typeof configFacts)[number] | undefined;
         let nearestLength = -1;
         for (const facts of configFacts) {
-          const configDir = path.posix.dirname(normalizeFilePath(facts.filePath));
+          const configDir = path.posix.dirname(
+            normalizeFilePath(facts.filePath),
+          );
           const relative = path.posix.relative(configDir, filePath);
           const isInside =
             relative === '' ||
@@ -248,7 +250,10 @@ export class ImpactService {
             return true;
           }
           const base = normalizeFilePath(
-            path.posix.resolve(path.posix.dirname(configPath), extendsSpecifier),
+            path.posix.resolve(
+              path.posix.dirname(configPath),
+              extendsSpecifier,
+            ),
           );
           const candidates = path.posix.extname(base)
             ? [base]
@@ -329,7 +334,10 @@ export class ImpactService {
           uncertaintyReason ??= `The file node for ${current.filePath} is missing.`;
           continue;
         }
-        const ownerNodes = [fileNode, ...graph.getSymbolsInFile(current.filePath)];
+        const ownerNodes = [
+          fileNode,
+          ...graph.getSymbolsInFile(current.filePath),
+        ];
         const edges = ownerNodes.flatMap((node) =>
           graph.getOutgoingEdges(node.id),
         );
@@ -346,7 +354,8 @@ export class ImpactService {
           const nextNode = graph.getNode(edge.to);
           if (!nextNode) {
             uncertain = true;
-            uncertaintyReason ??= 'A dependency edge points to a missing graph node.';
+            uncertaintyReason ??=
+              'A dependency edge points to a missing graph node.';
             continue;
           }
           const nextPath = normalizeFilePath(nextNode.filePath);

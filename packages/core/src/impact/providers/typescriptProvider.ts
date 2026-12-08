@@ -195,13 +195,15 @@ function getCalleeInfo(expr: ts.Expression): {
   qualifier?: string;
   isMemberCall: boolean;
 } | null {
-  if (ts.isIdentifier(expr)) return { calleeName: expr.text, isMemberCall: false };
+  if (ts.isIdentifier(expr))
+    return { calleeName: expr.text, isMemberCall: false };
   if (ts.isPropertyAccessExpression(expr)) {
     return {
       calleeName: expr.name.text,
-      qualifier: expr.expression.kind === ts.SyntaxKind.ThisKeyword
-        ? 'this'
-        : getRootIdentifier(expr.expression),
+      qualifier:
+        expr.expression.kind === ts.SyntaxKind.ThisKeyword
+          ? 'this'
+          : getRootIdentifier(expr.expression),
       isMemberCall: true,
     };
   }
@@ -331,7 +333,13 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
       location: SourceLocation,
       resolutionMode: 'import' | 'require' = 'import',
     ): ModuleResolutionOutcome =>
-      this.resolveModuleSpecifier(specifier, normalizedFilePath, ctx, location, resolutionMode);
+      this.resolveModuleSpecifier(
+        specifier,
+        normalizedFilePath,
+        ctx,
+        location,
+        resolutionMode,
+      );
 
     const collectIdentifiersInSubtree = (root: ts.Node): string[] => {
       const names = new Set<string>();
@@ -386,30 +394,56 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
       return names;
     };
 
-    const collectBlockScopedNames = (block: ts.Block | ts.CaseBlock): Set<string> => {
+    const collectBlockScopedNames = (
+      block: ts.Block | ts.CaseBlock,
+    ): Set<string> => {
       const names = new Set<string>();
       const walk = (node: ts.Node) => {
-        if (node !== block && (ts.isBlock(node) || ts.isCaseBlock(node) || ts.isFunctionLike(node) || ts.isClassLike(node))) return;
+        if (
+          node !== block &&
+          (ts.isBlock(node) ||
+            ts.isCaseBlock(node) ||
+            ts.isFunctionLike(node) ||
+            ts.isClassLike(node))
+        )
+          return;
         if (ts.isVariableStatement(node)) {
           if ((node.declarationList.flags & ts.NodeFlags.BlockScoped) !== 0) {
-            for (const declaration of node.declarationList.declarations) addBindingNames(declaration.name, names);
+            for (const declaration of node.declarationList.declarations)
+              addBindingNames(declaration.name, names);
           }
           return;
         }
-        if (ts.isFunctionDeclaration(node) && node.name) { names.add(node.name.text); return; }
-        if (ts.isClassDeclaration(node) && node.name) { names.add(node.name.text); return; }
+        if (ts.isFunctionDeclaration(node) && node.name) {
+          names.add(node.name.text);
+          return;
+        }
+        if (ts.isClassDeclaration(node) && node.name) {
+          names.add(node.name.text);
+          return;
+        }
         ts.forEachChild(node, walk);
       };
-      const statementLists = ts.isBlock(block) ? [block.statements] : block.clauses.map((clause) => clause.statements);
-      for (const statements of statementLists) for (const statement of statements) walk(statement);
+      const statementLists = ts.isBlock(block)
+        ? [block.statements]
+        : block.clauses.map((clause) => clause.statements);
+      for (const statements of statementLists)
+        for (const statement of statements) walk(statement);
       return names;
     };
 
     const hasTypeParameterInScope = (node: ts.Node, name: string): boolean => {
       let current: ts.Node | undefined = node.parent;
       while (current && current !== sourceFile) {
-        const genericNode = current as ts.Node & { typeParameters?: ts.NodeArray<ts.TypeParameterDeclaration> };
-        if (genericNode.typeParameters?.some((parameter) => parameter.name.text === name)) return true;
+        const genericNode = current as ts.Node & {
+          typeParameters?: ts.NodeArray<ts.TypeParameterDeclaration>;
+        };
+        if (
+          genericNode.typeParameters?.some(
+            (parameter) => parameter.name.text === name,
+          )
+        )
+          return true;
         current = current.parent;
       }
       return false;
@@ -435,7 +469,8 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
         }
       }
       if (ts.isBlock(node) || ts.isCaseBlock(node)) {
-        for (const name of collectBlockScopedNames(node)) currentShadowedNames.add(name);
+        for (const name of collectBlockScopedNames(node))
+          currentShadowedNames.add(name);
       }
       if (ts.isCatchClause(node) && node.variableDeclaration) {
         addBindingNames(node.variableDeclaration.name, currentShadowedNames);
@@ -938,8 +973,10 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
         const calleeInfo = getCalleeInfo(node.expression);
         const isShadowedUnqualifiedCall = Boolean(
           calleeInfo &&
-            ((!calleeInfo.qualifier && currentShadowedNames.has(calleeInfo.calleeName)) ||
-              (calleeInfo.qualifier && currentShadowedNames.has(calleeInfo.qualifier))),
+            ((!calleeInfo.qualifier &&
+              currentShadowedNames.has(calleeInfo.calleeName)) ||
+              (calleeInfo.qualifier &&
+                currentShadowedNames.has(calleeInfo.qualifier))),
         );
         if (calleeInfo && !isShadowedUnqualifiedCall) {
           // require(...)
@@ -1066,8 +1103,10 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
         const calleeInfo = getCalleeInfo(node.expression);
         const isShadowedUnqualifiedNew = Boolean(
           calleeInfo &&
-            ((!calleeInfo.qualifier && currentShadowedNames.has(calleeInfo.calleeName)) ||
-              (calleeInfo.qualifier && currentShadowedNames.has(calleeInfo.qualifier))),
+            ((!calleeInfo.qualifier &&
+              currentShadowedNames.has(calleeInfo.calleeName)) ||
+              (calleeInfo.qualifier &&
+                currentShadowedNames.has(calleeInfo.qualifier))),
         );
         if (calleeInfo && !isShadowedUnqualifiedNew) {
           calls.push({
@@ -1096,8 +1135,10 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
         const tagInfo = getJsxTagInfo(node.tagName);
         const isShadowedUnqualifiedTag = Boolean(
           tagInfo &&
-            ((!tagInfo.qualifier && currentShadowedNames.has(tagInfo.symbolName)) ||
-              (tagInfo.qualifier && currentShadowedNames.has(tagInfo.qualifier))),
+            ((!tagInfo.qualifier &&
+              currentShadowedNames.has(tagInfo.symbolName)) ||
+              (tagInfo.qualifier &&
+                currentShadowedNames.has(tagInfo.qualifier))),
         );
         if (tagInfo && !isShadowedUnqualifiedTag) {
           const location = getLocation(sourceFile, node.tagName);
@@ -1125,7 +1166,8 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
       // 7. Type references and heritage clauses (extends / implements)
       if (ts.isTypeReferenceNode(node)) {
         const info = getEntityNameInfo(node.typeName);
-        const isShadowedTypeParameter = !info.qualifier && hasTypeParameterInScope(node, info.symbolName);
+        const isShadowedTypeParameter =
+          !info.qualifier && hasTypeParameterInScope(node, info.symbolName);
         if (!isShadowedTypeParameter) {
           references.push({
             symbolName: info.symbolName,
@@ -1468,38 +1510,76 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
     return best;
   }
 
-  private selectConditionalExportTargets(target: PackageExportTarget, resolutionMode: 'import' | 'require'): string[] {
+  private selectConditionalExportTargets(
+    target: PackageExportTarget,
+    resolutionMode: 'import' | 'require',
+  ): string[] {
     if (typeof target === 'string') return [target];
     if (target === null) return [];
-    if (Array.isArray(target)) return target.flatMap((item) => this.selectConditionalExportTargets(item, resolutionMode));
+    if (Array.isArray(target))
+      return target.flatMap((item) =>
+        this.selectConditionalExportTargets(item, resolutionMode),
+      );
     const activeConditions = new Set(['node', resolutionMode, 'default']);
     // Condition objects are ordered; the first matching branch wins.
     for (const [condition, nested] of Object.entries(target)) {
-      if (condition === 'default' || activeConditions.has(condition)) return this.selectConditionalExportTargets(nested, resolutionMode);
+      if (condition === 'default' || activeConditions.has(condition))
+        return this.selectConditionalExportTargets(nested, resolutionMode);
     }
     return [];
   }
 
-  private substituteExportPattern(target: PackageExportTarget, capture: string): PackageExportTarget {
+  private substituteExportPattern(
+    target: PackageExportTarget,
+    capture: string,
+  ): PackageExportTarget {
     if (typeof target === 'string') return target.replace(/\*/g, capture);
     if (target === null) return null;
-    if (Array.isArray(target)) return target.map((item) => this.substituteExportPattern(item, capture));
+    if (Array.isArray(target))
+      return target.map((item) => this.substituteExportPattern(item, capture));
     const conditions: Record<string, PackageExportTarget> = {};
-    for (const [condition, nested] of Object.entries(target)) conditions[condition] = this.substituteExportPattern(nested, capture);
+    for (const [condition, nested] of Object.entries(target))
+      conditions[condition] = this.substituteExportPattern(nested, capture);
     return conditions;
   }
 
-  private matchPackageExport(exportsMap: Record<string, PackageExportTarget>, requestedSubpath: string): { target: PackageExportTarget } | null {
+  private matchPackageExport(
+    exportsMap: Record<string, PackageExportTarget>,
+    requestedSubpath: string,
+  ): { target: PackageExportTarget } | null {
     const exact = exportsMap[requestedSubpath];
     if (exact !== undefined) return { target: exact };
-    const patterns = Object.keys(exportsMap).filter((key) => key.includes('*')).map((key) => {
-      const wildcardAt = key.indexOf('*');
-      return { key, prefix: key.slice(0, wildcardAt), suffix: key.slice(wildcardAt + 1) };
-    }).filter(({ prefix, suffix }) => requestedSubpath.startsWith(prefix) && requestedSubpath.endsWith(suffix) && requestedSubpath.length >= prefix.length + suffix.length).sort((left, right) => right.prefix.length - left.prefix.length || right.suffix.length - left.suffix.length || right.key.length - left.key.length);
+    const patterns = Object.keys(exportsMap)
+      .filter((key) => key.includes('*'))
+      .map((key) => {
+        const wildcardAt = key.indexOf('*');
+        return {
+          key,
+          prefix: key.slice(0, wildcardAt),
+          suffix: key.slice(wildcardAt + 1),
+        };
+      })
+      .filter(
+        ({ prefix, suffix }) =>
+          requestedSubpath.startsWith(prefix) &&
+          requestedSubpath.endsWith(suffix) &&
+          requestedSubpath.length >= prefix.length + suffix.length,
+      )
+      .sort(
+        (left, right) =>
+          right.prefix.length - left.prefix.length ||
+          right.suffix.length - left.suffix.length ||
+          right.key.length - left.key.length,
+      );
     const match = patterns[0];
     if (!match) return null;
-    const capture = requestedSubpath.slice(match.prefix.length, requestedSubpath.length - match.suffix.length);
-    return { target: this.substituteExportPattern(exportsMap[match.key], capture) };
+    const capture = requestedSubpath.slice(
+      match.prefix.length,
+      requestedSubpath.length - match.suffix.length,
+    );
+    return {
+      target: this.substituteExportPattern(exportsMap[match.key], capture),
+    };
   }
 
   private resolvePackageExportTargets(
@@ -1548,26 +1628,95 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
     return null;
   }
 
-  private resolveWorkspacePackage(specifier: string, workspacePackages: ReadonlyMap<string, WorkspacePackageEntry>, knownFiles: ReadonlySet<string>, resolutionMode: 'import' | 'require'): ModuleResolutionOutcome | null {
+  private resolveWorkspacePackage(
+    specifier: string,
+    workspacePackages: ReadonlyMap<string, WorkspacePackageEntry>,
+    knownFiles: ReadonlySet<string>,
+    resolutionMode: 'import' | 'require',
+  ): ModuleResolutionOutcome | null {
     for (const [pkgName, entry] of workspacePackages.entries()) {
       if (specifier === pkgName) {
         const hasExports = entry.exportsMap !== undefined;
-        const rootExport = hasExports ? this.matchPackageExport(entry.exportsMap!, '.') : null;
-        if (hasExports && !rootExport) return { resolutionStatus: 'unresolved', reason: 'missing_target', detail: `Workspace package "${pkgName}" does not export its root entry.` };
-        const targets = hasExports ? this.selectConditionalExportTargets(rootExport!.target, resolutionMode) : [entry.mainEntry ?? 'src/index.ts'];
-        const resolved = hasExports ? this.resolvePackageExportTargets(entry.packageDir, targets, knownFiles) : targets.map((target) => this.resolvePackageEntry(entry.packageDir, target, knownFiles)).find((item) => item !== null);
-        if (resolved) return { resolvedFilePath: resolved.filePath, resolutionStatus: resolved.fromDistFallback ? 'partially_resolved' : 'statically_resolved' };
-        return { resolutionStatus: 'unresolved', reason: 'missing_target', detail: `Workspace package "${pkgName}" root export could not be resolved for the "${resolutionMode}" condition.` };
+        const rootExport = hasExports
+          ? this.matchPackageExport(entry.exportsMap!, '.')
+          : null;
+        if (hasExports && !rootExport)
+          return {
+            resolutionStatus: 'unresolved',
+            reason: 'missing_target',
+            detail: `Workspace package "${pkgName}" does not export its root entry.`,
+          };
+        const targets = hasExports
+          ? this.selectConditionalExportTargets(
+              rootExport!.target,
+              resolutionMode,
+            )
+          : [entry.mainEntry ?? 'src/index.ts'];
+        const resolved = hasExports
+          ? this.resolvePackageExportTargets(
+              entry.packageDir,
+              targets,
+              knownFiles,
+            )
+          : targets
+              .map((target) =>
+                this.resolvePackageEntry(entry.packageDir, target, knownFiles),
+              )
+              .find((item) => item !== null);
+        if (resolved)
+          return {
+            resolvedFilePath: resolved.filePath,
+            resolutionStatus: resolved.fromDistFallback
+              ? 'partially_resolved'
+              : 'statically_resolved',
+          };
+        return {
+          resolutionStatus: 'unresolved',
+          reason: 'missing_target',
+          detail: `Workspace package "${pkgName}" root export could not be resolved for the "${resolutionMode}" condition.`,
+        };
       }
       if (specifier.startsWith(`${pkgName}/`)) {
         const requestedSubpath = './' + specifier.slice(pkgName.length + 1);
         const hasExports = entry.exportsMap !== undefined;
-        const matchedExport = hasExports ? this.matchPackageExport(entry.exportsMap!, requestedSubpath) : null;
-        if (hasExports && !matchedExport) return { resolutionStatus: 'unresolved', reason: 'missing_target', detail: `Workspace package "${pkgName}" does not export subpath "${requestedSubpath}".` };
-        const targets = hasExports ? this.selectConditionalExportTargets(matchedExport!.target, resolutionMode) : [requestedSubpath];
-        const resolved = hasExports ? this.resolvePackageExportTargets(entry.packageDir, targets, knownFiles) : targets.map((target) => this.resolvePackageEntry(entry.packageDir, target, knownFiles)).find((item) => item !== null);
-        if (resolved) return { resolvedFilePath: resolved.filePath, resolutionStatus: resolved.fromDistFallback ? 'partially_resolved' : 'statically_resolved' };
-        return { resolutionStatus: 'unresolved', reason: 'missing_target', detail: `Workspace subpath "${requestedSubpath}" in "${pkgName}" could not be resolved for the "${resolutionMode}" condition.` };
+        const matchedExport = hasExports
+          ? this.matchPackageExport(entry.exportsMap!, requestedSubpath)
+          : null;
+        if (hasExports && !matchedExport)
+          return {
+            resolutionStatus: 'unresolved',
+            reason: 'missing_target',
+            detail: `Workspace package "${pkgName}" does not export subpath "${requestedSubpath}".`,
+          };
+        const targets = hasExports
+          ? this.selectConditionalExportTargets(
+              matchedExport!.target,
+              resolutionMode,
+            )
+          : [requestedSubpath];
+        const resolved = hasExports
+          ? this.resolvePackageExportTargets(
+              entry.packageDir,
+              targets,
+              knownFiles,
+            )
+          : targets
+              .map((target) =>
+                this.resolvePackageEntry(entry.packageDir, target, knownFiles),
+              )
+              .find((item) => item !== null);
+        if (resolved)
+          return {
+            resolvedFilePath: resolved.filePath,
+            resolutionStatus: resolved.fromDistFallback
+              ? 'partially_resolved'
+              : 'statically_resolved',
+          };
+        return {
+          resolutionStatus: 'unresolved',
+          reason: 'missing_target',
+          detail: `Workspace subpath "${requestedSubpath}" in "${pkgName}" could not be resolved for the "${resolutionMode}" condition.`,
+        };
       }
     }
     return null;

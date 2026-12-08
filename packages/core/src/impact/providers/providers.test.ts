@@ -184,10 +184,18 @@ export function run(tools: { execute(): void; Button: (props: object) => null })
       workspacePackages: new Map(),
       tsconfigMappings: [],
     });
-    expect(facts.calls.some((call) => call.calleeName === 'execute')).toBe(false);
-    expect(facts.calls.some((call) => call.calleeName === 'Button')).toBe(false);
-    expect(facts.references.some((ref) => ref.symbolName === 'execute')).toBe(false);
-    expect(facts.references.some((ref) => ref.symbolName === 'Button')).toBe(false);
+    expect(facts.calls.some((call) => call.calleeName === 'execute')).toBe(
+      false,
+    );
+    expect(facts.calls.some((call) => call.calleeName === 'Button')).toBe(
+      false,
+    );
+    expect(facts.references.some((ref) => ref.symbolName === 'execute')).toBe(
+      false,
+    );
+    expect(facts.references.some((ref) => ref.symbolName === 'Button')).toBe(
+      false,
+    );
   });
 
   it('does not link a parameter-shadowed import as a call to the imported symbol', () => {
@@ -243,8 +251,12 @@ export function switchScope(): void {
       workspacePackages: new Map(),
       tsconfigMappings: [],
     });
-    expect(facts.references.some((ref) => ref.symbolName === 'Result')).toBe(false);
-    expect(facts.calls.filter((call) => call.calleeName === 'execute')).toHaveLength(2);
+    expect(facts.references.some((ref) => ref.symbolName === 'Result')).toBe(
+      false,
+    );
+    expect(
+      facts.calls.filter((call) => call.calleeName === 'execute'),
+    ).toHaveLength(2);
   });
 
   it('handles shadowed constructors/JSX, type signatures without bodies, and for-loops without initializers', () => {
@@ -360,13 +372,17 @@ function original(): number { return 1; }
         tsconfigMappings: [],
       });
 
-    expect(parse("import { value } from '@acme/shared';").imports[0]?.resolvedFilePath).toBe(
-      '/repo/packages/shared/esm/index.js',
+    expect(
+      parse("import { value } from '@acme/shared';").imports[0]
+        ?.resolvedFilePath,
+    ).toBe('/repo/packages/shared/esm/index.js');
+    expect(
+      parse("const value = require('@acme/shared');").imports[0]
+        ?.resolvedFilePath,
+    ).toBe('/repo/packages/shared/cjs/index.cjs');
+    const privateImport = parse(
+      "import { value } from '@acme/shared/private';",
     );
-    expect(parse("const value = require('@acme/shared');").imports[0]?.resolvedFilePath).toBe(
-      '/repo/packages/shared/cjs/index.cjs',
-    );
-    const privateImport = parse("import { value } from '@acme/shared/private';");
     expect(privateImport.imports[0]?.resolvedFilePath).toBeUndefined();
     expect(privateImport.imports[0]?.resolutionStatus).toBe('unresolved');
   });
@@ -646,7 +662,8 @@ def load_plugin(name):
     expect(absoluteHelperImport?.resolvedFilePath).toBe('/repo/pkg/helpers.py');
     expect(
       facts.calls.some(
-        (call) => call.calleeName === 'run' && call.qualifier === 'absolute_helper',
+        (call) =>
+          call.calleeName === 'run' && call.qualifier === 'absolute_helper',
       ),
     ).toBe(true);
     const externalImport = facts.imports.find(

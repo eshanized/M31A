@@ -47,7 +47,10 @@ function activeTask(
 function makeImpactService(
   options: {
     syncError?: boolean;
-    check?: (source: string, target: string) => Promise<'dependent' | 'independent' | 'unknown'>;
+    check?: (
+      source: string,
+      target: string,
+    ) => Promise<'dependent' | 'independent' | 'unknown'>;
   } = {},
 ): Pick<ImpactService, 'syncIndex' | 'checkDependency'> {
   const syncIndex = vi.fn(async () => {
@@ -58,7 +61,9 @@ function makeImpactService(
   });
   const checkDependency = vi.fn(
     async (query: { source: string; target: string }) => ({
-      relation: options.check ? await options.check(query.source, query.target) : 'unknown' as const,
+      relation: options.check
+        ? await options.check(query.source, query.target)
+        : ('unknown' as const),
       visitedFiles: 2,
     }),
   );
@@ -207,7 +212,11 @@ describe('inspectSemanticTaskOwnership', () => {
     const root = await makeRoot();
     await writeSource(root, 'src/active.ts');
     await writeSource(root, 'src/proposed.ts');
-    const impactService = makeImpactService({ check: async () => { throw new Error('Impact query failed'); } });
+    const impactService = makeImpactService({
+      check: async () => {
+        throw new Error('Impact query failed');
+      },
+    });
     const result = await inspectSemanticTaskOwnership({
       workspaceRoot: root,
       tasks: [activeTask()],
@@ -372,7 +381,9 @@ describe('inspectSemanticTaskOwnership', () => {
     const root = await makeRoot();
     await writeSource(root, 'src/active.ts');
     await writeSource(root, 'src/proposed.ts');
-    const impactService = makeImpactService({ check: async () => 'independent' });
+    const impactService = makeImpactService({
+      check: async () => 'independent',
+    });
     const result = await inspectSemanticTaskOwnership({
       workspaceRoot: root,
       tasks: [activeTask()],
@@ -380,7 +391,13 @@ describe('inspectSemanticTaskOwnership', () => {
       requireCertainAnalysis: true,
       getImpactService: () => impactService,
     });
-    expect(result).toMatchObject({ checked: true, comparisons: 2, unresolvedPairs: 0, unresolvedPaths: 0, truncated: false });
+    expect(result).toMatchObject({
+      checked: true,
+      comparisons: 2,
+      unresolvedPairs: 0,
+      unresolvedPaths: 0,
+      truncated: false,
+    });
     expect(impactService.checkDependency).toHaveBeenCalledTimes(2);
   });
 
