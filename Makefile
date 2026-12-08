@@ -4,6 +4,22 @@
 
 SKIP_INSTALL ?= true
 
+# `sudo make install-arch` runs every recipe as root, which breaks Arch
+# packaging (makepkg refuses root) and leaves root-owned build artifacts that
+# later non-root builds cannot overwrite. Run build steps as the user who
+# invoked sudo; only the pacman install step needs root.
+ifeq ($(shell id -u),0)
+ifneq ($(strip $(SUDO_USER)),)
+RUN_AS_USER := runuser -u $(SUDO_USER) -- env HOME=$(shell getent passwd $(SUDO_USER) | cut -d: -f6)
+else
+RUN_AS_USER :=
+endif
+SUDO :=
+else
+RUN_AS_USER :=
+SUDO ?= sudo
+endif
+
 help:
 	@echo "Makefile for m31a"
 	@echo ""
@@ -28,56 +44,61 @@ help:
 	@echo "  make uninstall-local  - Remove the locally installed CLI"
 
 install:
-	npm install
+	$(RUN_AS_USER) npm install
+
+# build_binary.js skips its own clean/install when SKIP_INSTALL=true, so make
+# sure dependencies exist first (and are owned by the invoking user).
+node_modules:
+	$(RUN_AS_USER) npm install
 
 build:
-	npm run build
+	$(RUN_AS_USER) npm run build
 
 
 build-all:
-	npm run build:all
+	$(RUN_AS_USER) npm run build:all
 
 test:
-	npm run test
+	$(RUN_AS_USER) npm run test
 
 lint:
-	npm run lint
+	$(RUN_AS_USER) npm run lint
 
 format:
-	npm run format
+	$(RUN_AS_USER) npm run format
 
 preflight:
-	npm run preflight
+	$(RUN_AS_USER) npm run preflight
 
 clean:
-	npm run clean
+	$(RUN_AS_USER) npm run clean
 
 start:
-	npm run start
+	$(RUN_AS_USER) npm run start
 
 debug:
-	npm run debug
+	$(RUN_AS_USER) npm run debug
 
 
 run-npx:
-	npx https://github.com/eshanized/M31A
+	$(RUN_AS_USER) npx https://github.com/eshanized/M31A
 
 create-alias:
-	scripts/create_alias.sh
+	$(RUN_AS_USER) scripts/create_alias.sh
 
 install-local:
-	npm run build && npm config set prefix ~/.npm-global && export PATH=~/.npm-global/bin:$$PATH && npm link
+	$(RUN_AS_USER) npm run build && npm config set prefix ~/.npm-global && export PATH=~/.npm-global/bin:$$PATH && npm link
 
 uninstall-local:
-	npm config set prefix ~/.npm-global && export PATH=~/.npm-global/bin:$$PATH && npm unlink m31a
+	$(RUN_AS_USER) npm config set prefix ~/.npm-global && export PATH=~/.npm-global/bin:$$PATH && npm unlink m31a
 
-build-binary:
-	SKIP_INSTALL=$(SKIP_INSTALL) npm run build:binary
+build-binary: node_modules
+	$(RUN_AS_USER) env SKIP_INSTALL=$(SKIP_INSTALL) npm run build:binary
 
 package-arch: build-binary
-	node scripts/packaging/build-linux-packages.mjs --formats arch
+	$(RUN_AS_USER) node scripts/packaging/build-linux-packages.mjs --formats arch
 
 install-arch: package-arch
 	@pkg=$$(node -e "import { readFileSync } from 'node:fs'; import { resolveArtifactPaths } from './scripts/packaging/metadata.mjs'; const v = JSON.parse(readFileSync('package.json', 'utf8')).version; console.log(resolveArtifactPaths({ rawVersion: v, target: 'linux-x64', outDir: 'dist/installers/linux-x64' }).arch);"); \
 	echo "Installing $$pkg..."; \
-	sudo pacman -U --noconfirm "$$pkg"
+	$(SUDO) pacman -U --noconfirm "$$pkg"
