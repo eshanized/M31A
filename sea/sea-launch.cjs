@@ -10,16 +10,37 @@ const crypto = require('node:crypto');
 // --- Helper Functions ---
 
 /**
- * Strips the "ghost" argument that Node SEA sometimes injects (argv[2] == argv[0]).
+ * Strips the "ghost" argument that Node SEA sometimes injects (argv[2] == argv[0]),
+ * including when argv[2] is a symlink pointing to execPath.
  * @param {string[]} argv
  * @param {string} execPath
  * @param {function} resolveFn
+ * @param {function} realpathFn
  * @returns {boolean} True if an argument was removed.
  */
-function sanitizeArgv(argv, execPath, resolveFn = path.resolve) {
+function sanitizeArgv(
+  argv,
+  execPath,
+  resolveFn = path.resolve,
+  realpathFn = resolveFn === path.resolve ? fs.realpathSync : undefined,
+) {
   if (argv.length > 2) {
-    const binaryAbs = execPath;
-    const arg2Abs = resolveFn(argv[2]);
+    let binaryAbs = resolveFn(execPath);
+    if (typeof realpathFn === 'function') {
+      try {
+        binaryAbs = realpathFn(binaryAbs);
+      } catch {
+        // Keep resolved path when execPath does not exist (e.g. mocked tests).
+      }
+    }
+    let arg2Abs = resolveFn(argv[2]);
+    if (typeof realpathFn === 'function') {
+      try {
+        arg2Abs = realpathFn(arg2Abs);
+      } catch {
+        // Keep resolved path when argv[2] is a non-path argument.
+      }
+    }
     if (binaryAbs === arg2Abs) {
       argv.splice(2, 1);
       return true;

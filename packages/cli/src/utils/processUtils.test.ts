@@ -138,38 +138,38 @@ describe('SEA handling utilities', () => {
   });
 
   describe('isStandardSea', () => {
-    it('returns false if argv[0] === argv[1]', () => {
+    it('returns false across SEA and standard Node invocations (args always start at index 2)', () => {
       process.argv = ['/bin/m31a', '/bin/m31a', 'my-command'];
       vi.stubEnv('IS_BINARY', 'true');
       expect(isStandardSea()).toBe(false);
-    });
 
-    it('returns true if IS_BINARY is true and argv[0] !== argv[1]', () => {
-      process.argv = ['/bin/m31a', 'my-command'];
-      vi.stubEnv('IS_BINARY', 'true');
-      expect(isStandardSea()).toBe(true);
-    });
+      process.argv = ['/usr/lib/m31a/m31a', 'm31a'];
+      expect(isStandardSea()).toBe(false);
 
-    it('returns true if process.isSea() is true and argv[0] !== argv[1]', () => {
-      process.argv = ['/bin/m31a', 'my-command'];
       (process as ProcessWithSea).isSea = () => true;
-      expect(isStandardSea()).toBe(true);
-    });
+      expect(isStandardSea()).toBe(false);
 
-    it('returns false in standard node environment', () => {
+      vi.unstubAllEnvs();
+      delete (process as ProcessWithSea).isSea;
       process.argv = ['/bin/node', '/path/to/script.js', 'my-command'];
       expect(isStandardSea()).toBe(false);
     });
   });
 
   describe('getScriptArgs', () => {
-    it('slices from index 1 if isStandardSea is true', () => {
-      process.argv = ['/bin/m31a', 'my-command', '--flag'];
+    it('does not treat PATH command name or symlink argv[1] as a positional query in SEA mode', () => {
       vi.stubEnv('IS_BINARY', 'true');
+      process.argv = ['/usr/lib/m31a/m31a', 'm31a'];
+      expect(getScriptArgs()).toEqual([]);
+
+      process.argv = ['/usr/lib/m31a/m31a', '/usr/bin/m31a'];
+      expect(getScriptArgs()).toEqual([]);
+
+      process.argv = ['/usr/lib/m31a/m31a', 'm31a', 'my-command', '--flag'];
       expect(getScriptArgs()).toEqual(['my-command', '--flag']);
     });
 
-    it('slices from index 2 if isStandardSea is false (relaunch SEA or standard node)', () => {
+    it('slices from index 2 for relaunch SEA and standard node', () => {
       // Relaunch SEA
       process.argv = ['/bin/m31a', '/bin/m31a', 'my-command', '--flag'];
       vi.stubEnv('IS_BINARY', 'true');

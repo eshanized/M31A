@@ -92,23 +92,23 @@ export interface ProcessWithSea extends NodeJS.Process {
 /**
  * Determines whether the current process is a "standard" SEA (Single Executable Application)
  * where the user arguments start at index 1 instead of index 2.
- * A relaunched SEA child will have process.argv[0] === process.argv[1] (because we inject execPath),
- * so it will return false here and correctly slice from index 2.
+ *
+ * In Node.js SEA (v20+), `process.argv` is `[execPath, invokedArgv0, ...userArgs]`
+ * (for example `['/usr/lib/m31a/m31a', 'm31a']` when invoked via PATH, or
+ * `['/usr/lib/m31a/m31a', '/usr/bin/m31a']` when invoked via symlink), so user
+ * arguments start at index 2—matching `yargs/helpers` `hideBin(process.argv)`.
  */
 export function isStandardSea(): boolean {
-  return (
-    process.argv[0] !== process.argv[1] &&
-    (process.env['IS_BINARY'] === 'true' ||
-      (process as ProcessWithSea).isSea?.() === true)
-  );
+  return false;
 }
 
 /**
- * Extracts the user-provided script arguments from process.argv,
- * accounting for the differences in SEA execution modes.
+ * Extracts the user-provided script arguments from process.argv.
+ * Always slices from index 2 so invoked command names or symlink paths in
+ * `process.argv[1]` are never forwarded as positional query prompts on relaunch.
  */
 export function getScriptArgs(): string[] {
-  return process.argv.slice(isStandardSea() ? 1 : 2);
+  return process.argv.slice(2);
 }
 
 /**

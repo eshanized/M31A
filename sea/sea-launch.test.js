@@ -123,6 +123,21 @@ describe('sea-launch', () => {
       const removed = sanitizeArgv(argv, execPath, resolveFn);
       expect(removed).toBe(true);
     });
+
+    it('removes ghost argument when argv[2] is a symlink pointing to execPath', () => {
+      const execPath = '/usr/lib/m31a/m31a';
+      const argv = [
+        '/usr/lib/m31a/m31a',
+        '/usr/bin/m31a',
+        '/usr/bin/m31a',
+        'arg1',
+      ];
+      const realpathFn = (p) =>
+        p === '/usr/bin/m31a' ? '/usr/lib/m31a/m31a' : p;
+      const removed = sanitizeArgv(argv, execPath, path.resolve, realpathFn);
+      expect(removed).toBe(true);
+      expect(argv).toEqual(['/usr/lib/m31a/m31a', '/usr/bin/m31a', 'arg1']);
+    });
   });
 
   describe('getSafeName', () => {
