@@ -23,7 +23,15 @@ to. See [Sessions and context](/en/guides/sessions-and-context).
 **Context compression** — Automatic reduction of conversation history as the
 context window fills. See [Context lifecycle](/en/concepts/context-lifecycle).
 
+**Conseca** — Experimental context-aware safety checker enabled via
+`security.enableConseca` that generates and enforces per-turn policies.
+
 ## E
+
+**Engineering Workspace (`.m31a/.space/`)** — Project-local directory storing
+specifications, research, ADRs, milestone maps, and Work Packages, paired with
+machine-readable lifecycle state. See
+[Engineering Workspace](/en/guides/engineering-workspace).
 
 **Extension** — A packaged bundle of commands, skills, agents, MCP servers,
 hooks, policies, and themes. See [Extensions](/en/guides/extensions).
@@ -32,6 +40,18 @@ hooks, policies, and themes. See [Extensions](/en/guides/extensions).
 
 **Hook** — A command executed at a defined lifecycle event, receiving JSON on
 stdin and returning JSON on stdout. See [Hooks](/en/guides/hooks).
+
+## I
+
+**Impact Analysis (M31A Impact)** — Native static dependency, Git diff blast
+radius, and LCOV test-coverage engine exposed via `impact_analysis` and
+`/impact`. See [Impact Analysis](/en/guides/impact-analysis).
+
+## L
+
+**LSP (Native LSP)** — Built-in stdio Language Server Protocol client used by
+the `lsp` tool for live definitions, references, diagnostics, and rename
+previews. See [Native LSP](/en/guides/lsp).
 
 ## M
 
@@ -67,6 +87,12 @@ history. See [Session storage](/en/concepts/session-storage).
 
 **Trust** — The workspace gate that must be satisfied before file and shell
 tools act freely.
+
+## W
+
+**Work Package** — A scoped unit of delivery under
+`.m31a/.space/delivery/work-packages/` linking requirements, ownership, and
+acceptance criteria. See [Engineering lifecycle](/en/concepts/engineering-lifecycle).
 
 ## Next steps
 

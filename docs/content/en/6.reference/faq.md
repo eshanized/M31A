@@ -108,8 +108,9 @@ provider registry in `@m31a/core`. See
 ## Which tools are available in Plan Mode?
 
 Read-only tools such as `glob`, `grep_search`, `read_file`, `list_directory`,
-web search, `ask_user`, `activate_skill`, and MCP resource tools. See the
-[Tool reference](/en/reference/tools).
+`git_status`, `git_diff`, `impact_analysis`, `lsp`, `space_query`, `web_search`,
+`ask_user`, `activate_skill`, `get_internal_docs`, `update_topic`, and MCP
+resource tools. See the [Tool reference](/en/reference/tools).
 
 ## How do I keep secrets out of tool output?
 
@@ -133,6 +134,28 @@ redaction are documented in
 
 Create `~/.m31a/keybindings.json`. Entries merge over defaults and can negate
 existing bindings. See [Keybindings](/en/guides/keybindings).
+
+## What is `.m31a/.space/` (Engineering Workspace)?
+
+A version-controllable directory for project specifications, ADRs, research,
+milestones, and Work Packages, backed by fingerprinted verification and human
+acceptance in runtime state. Manage it with `m31a space`, `/space`, or the
+`space_*` tools. See [Engineering Workspace](/en/guides/engineering-workspace).
+
+## How do Impact Analysis and Native LSP differ?
+
+**M31A Impact** builds deterministic static dependency graphs, traces Git diff
+blast radius, and maps LCOV coverage across files. **Native LSP** queries live
+installed stdio language servers for compiler-accurate definitions, references,
+diagnostics, and rename previews. See [Impact Analysis](/en/guides/impact-analysis)
+and [Native LSP](/en/guides/lsp).
+
+## Can I control M31A remotely from Telegram?
+
+Yes. Run `m31a remote setup` to connect your local ACP runtime to Telegram using
+either **Telegram Serverless (`tgcloud`)** or the **Self-Hosted Cloud Relay**
+(`integrations/remote-cloud`). See
+[Telegram Remote Assistant](/en/integrations/telegram-remote-assistant).
 
 ## Next steps
 

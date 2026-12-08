@@ -7,7 +7,7 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 
 ## यह रेफरेंस कैसे पढ़ें
 
-सेटिंग्स 26 टॉप-लेवल कुंजियों में समूहित हैं। `default` के रूप में दिखाया गया मान स्कीमा डिफॉल्ट है जब इसे छोड़ा जाता है। स्कीमा में "restart" के रूप में चिह्नित कुंजियां केवल M31A को रीस्टार्ट करने के बाद प्रभावी होती हैं। स्कोप कैसे मर्ज होते हैं, इसके लिए [कॉन्फिगरेशन](/hi/guides/configuration) देखें।
+सेटिंग्स 27 टॉप-लेवल कुंजियों में समूहित हैं। `default` के रूप में दिखाया गया मान स्कीमा डिफॉल्ट है जब इसे छोड़ा जाता है। स्कीमा में "restart" के रूप में चिह्नित कुंजियां केवल M31A को रीस्टार्ट करने के बाद प्रभावी होती हैं। स्कोप कैसे मर्ज होते हैं, इसके लिए [कॉन्फिगरेशन](/hi/guides/configuration) देखें।
 
 ## General
 
@@ -128,6 +128,7 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 | `fileFiltering.enableRecursiveFileSearch` | `true` | रिकर्सिव `@` सर्च। |
 | `fileFiltering.enableFuzzySearch` | `true` | फजी फाइल सर्च। |
 | `fileFiltering.customIgnoreFilePaths` | `[]` | अतिरिक्त इग्नोर फाइलें। |
+| `fileFiltering.customExcludes` | `[]` | फाइल डिस्कवरी और Impact इंडेक्सिंग से बाहर किए जाने वाले इनलाइन ग्लोब पैटर्न। |
 
 ## Tools
 
@@ -179,6 +180,26 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 | `environmentVariableRedaction.blocked` | `[]` | इन्हें हमेशा रिडैक्ट करें। |
 | `auth` | अनसेट | प्रमाणीकरण प्रकार सेटिंग्स। |
 | `enableConseca` | `false` | एक्सपेरिमेंटल सिक्योरिटी चेकर। |
+
+## Web
+
+| कुंजी | डिफॉल्ट | उद्देश्य |
+| --- | --- | --- |
+| `renderer` | `auto` | WebFetch के लिए HTML रेंडरिंग बैकएंड (`auto`, `http`, या `lightpanda`)। |
+| `lightpanda.executable` | `lightpanda` | `PATH` पर एक्ज़ीक्यूटेबल नाम या Lightpanda बाइनरी का पूर्ण पथ। |
+| `lightpanda.timeoutMs` | `20000` | ms में वॉल-क्लॉक प्रोसेस टाइमआउट (`1000`–`120000`)। |
+| `lightpanda.maxOutputBytes` | `250000` | अधिकतम निकाले गए मार्कडाउन आउटपुट बाइट्स (`1024`–`10485760`)। |
+
+## LSP
+
+| कुंजी | डिफॉल्ट | उद्देश्य |
+| --- | --- | --- |
+| `enabled` | `true` | नेटिव Language Server Protocol (LSP) इंटीग्रेशन सक्षम करें। |
+| `requestTimeoutMs` | `15000` | व्यक्तिगत LSP अनुरोधों के लिए टाइमआउट ms में (`1000`–`120000`)। |
+| `startupTimeoutMs` | `30000` | सर्वर स्टार्टअप और इनिशियलाइज़ेशन टाइमआउट ms में (`1000`–`180000`)। |
+| `maxConcurrentServers` | `4` | प्रति सेशन अधिकतम सक्रिय लैंग्वेज सर्वर प्रोसेस (`1`–`16`)। |
+| `usePresets` | `true` | बिल्ट-इन लॉन्च प्रीसेट शामिल करें (TypeScript, Rust, Python, Go, C/C++)। |
+| `servers` | `{}` | सर्वर ID द्वारा कुंजीबद्ध कॉन्फ़िग (`command`, `args`, `extensions`, `rootMarkers`, `languageIds`, `env`, `cwd`, `initializationOptions`, `settings`, `enabled`)। |
 
 ## Advanced
 

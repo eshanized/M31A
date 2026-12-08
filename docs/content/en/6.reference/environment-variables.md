@@ -47,6 +47,8 @@ internal and test-only variables exist. Project `.env` files can be ignored with
 | `SANDBOX_MOUNTS` | Additional container mounts. |
 | `SANDBOX_PORTS` | Additional exposed ports. |
 | `SANDBOX_ENV` | Additional environment variables for the container. |
+| `SANDBOX_FLAGS` | Extra CLI flags passed to the container runtime. |
+| `SANDBOX_SET_UID_GID` | Map container user/group IDs to the host user (`true`/`false`). |
 | `BUILD_SANDBOX` | Set to `1` to rebuild a custom sandbox. |
 | `BUILD_SANDBOX_FLAGS` | Extra flags for the sandbox build. |
 
@@ -61,6 +63,20 @@ internal and test-only variables exist. Project `.env` files can be ignored with
 | `M31A_WRITE_SYSTEM_MD` | Controls writing system context to disk. |
 | `M31A_PLANS_DIR` | Directory used for plan artifacts in hooks. |
 | `M31A_AUTO_FORMAT` | Disable automatic formatting when set to `false`. |
+| `M31A_FORCE_FILE_STORAGE` | Force file-backed secret storage instead of OS keychain. |
+| `M31A_SYSTEM_DEFAULTS_PATH` | Override the system defaults JSON file path. |
+| `M31A_SYSTEM_SETTINGS_PATH` | Override the system settings JSON file path. |
+| `M31A_TRUSTED_FOLDERS_PATH` | Override the trusted folders JSON file path. |
+
+## Web, search, and DevTools
+
+| Variable | Purpose |
+| --- | --- |
+| `EXA_API_KEY` | API key for Exa-backed `web_search`. |
+| `M31A_WEB_FETCH_MAX_BYTES` | Maximum decoded response body size for `web_fetch` (default `10485760`, range 1 KiB–50 MiB). |
+| `M31A_LIGHTPANDA_BINARY` | Override the Lightpanda executable path for JS-rendered `web_fetch`. |
+| `M31A_DEVTOOLS_PORT` | Override the `@m31a/devtools` inspector port. |
+| `M31A_DEVTOOLS_INCLUDE_LOCALHOST` | Allow localhost traffic capture in `@m31a/devtools`. |
 
 ## Hub, remote gateway, and extensions
 
@@ -95,6 +111,7 @@ internal and test-only variables exist. Project `.env` files can be ignored with
 | `NO_COLOR` | Disable color output. |
 | `FORCE_COLOR` | Force color output. |
 | `TERM` / `COLORTERM` | Terminal capability detection. |
+| `M31A_REDUCED_MOTION` | Reduce UI spinner/animation updates when set. |
 | `DEBUG` | General debug flag; excluded from project context by default. |
 | `CI` / `GITHUB_ACTIONS` | CI environment detection. |
 

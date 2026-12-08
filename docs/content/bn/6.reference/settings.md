@@ -7,7 +7,7 @@ description: কী, ডিফল্ট, এবং আচরণসহ প্র�
 
 ## এই রেফারেন্স কীভাবে পড়বেন
 
-সেটিংস ২৬টি টপ-লেভেল কীতে গ্রুপ করা হয়েছে। `default` হিসেবে দেখানো মান স্কিমা ডিফল্ট যখন छोড়া হয়। স্কিমায় "restart" হিসেবে চিহ্নিত কীগুলো শুধু M31A-র রিস্টার্ট করার পরই কার্যকর হয়। স্কোপ কীভাবে মার্জ হয় সেটি জানতে [কনফিগারেশন](/bn/guides/configuration) দেখুন।
+সেটিংস ২৭টি টপ-লেভেল কীতে গ্রুপ করা হয়েছে। `default` হিসেবে দেখানো মান স্কিমা ডিফল্ট যখন উল্লেখ না থাকে। স্কিমায় "restart" হিসেবে চিহ্নিত কীগুলো শুধু M31A-র রিস্টার্ট করার পরই কার্যকর হয়। স্কোপ কীভাবে মার্জ হয় সেটি জানতে [কনফিগারেশন](/bn/guides/configuration) দেখুন।
 
 ## General
 
@@ -128,6 +128,7 @@ description: কী, ডিফল্ট, এবং আচরণসহ প্র�
 | `fileFiltering.enableRecursiveFileSearch` | `true` | রিকারসিভ `@` সার্চ। |
 | `fileFiltering.enableFuzzySearch` | `true` | ফজি ফাইল সার্চ। |
 | `fileFiltering.customIgnoreFilePaths` | `[]` | অতিরিক্ত ইগ্নোর ফাইল। |
+| `fileFiltering.customExcludes` | `[]` | ফাইল ডিসকভারি ও Impact ইনডেক্সিং থেকে বাদ দেওয়া ইনলাইন গ্লোব প্যাটার্ন। |
 
 ## Tools
 
@@ -179,6 +180,26 @@ description: কী, ডিফল্ট, এবং আচরণসহ প্র�
 | `environmentVariableRedaction.blocked` | `[]` | এই সবসময় রিড্যাক্ট করুন। |
 | `auth` | আনসেট | প্রমাণীকরণ টাইপ সেটিংস। |
 | `enableConseca` | `false` | এক্সপেরিমেন্টাল সিকিউরিটি চেকার। |
+
+## Web
+
+| কী | ডিফল্ট | উদ্দেশ্য |
+| --- | --- | --- |
+| `renderer` | `auto` | WebFetch-এর জন্য HTML রেন্ডারিং ব্যাকএন্ড (`auto`, `http`, বা `lightpanda`)। |
+| `lightpanda.executable` | `lightpanda` | `PATH`-এ থাকা এক্সিকিউটেবল নাম বা Lightpanda বাইনারির পূর্ণ পাথ। |
+| `lightpanda.timeoutMs` | `20000` | ms-এ ওয়াল-ক্লক প্রসেস টাইমআউট (`1000`–`120000`)। |
+| `lightpanda.maxOutputBytes` | `250000` | সর্বোচ্চ এক্সট্র্যাক্ট করা মার্কডাউন আউটপুট বাইট (`1024`–`10485760`)। |
+
+## LSP
+
+| কী | ডিফল্ট | উদ্দেশ্য |
+| --- | --- | --- |
+| `enabled` | `true` | নেটিভ Language Server Protocol (LSP) ইন্টিগ্রেশন চালু করুন। |
+| `requestTimeoutMs` | `15000` | প্রতিটি LSP রিকোয়েস্টের টাইমআউট ms-এ (`1000`–`120000`)। |
+| `startupTimeoutMs` | `30000` | সার্ভার স্টার্টআপ ও ইনিশিয়ালাইজেশনের টাইমআউট ms-এ (`1000`–`180000`)। |
+| `maxConcurrentServers` | `4` | প্রতি সেশনে সর্বোচ্চ সক্রিয় ল্যাঙ্গুয়েজ সার্ভার প্রসেস (`1`–`16`)। |
+| `usePresets` | `true` | বিল্ট-ইন লঞ্চ প্রিসেট অন্তর্ভুক্ত করুন (TypeScript, Rust, Python, Go, C/C++)। |
+| `servers` | `{}` | সার্ভার আইডি অনুযায়ী কনফিগ (`command`, `args`, `extensions`, `rootMarkers`, `languageIds`, `env`, `cwd`, `initializationOptions`, `settings`, `enabled`)। |
 
 ## Advanced
 

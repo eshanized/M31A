@@ -1,6 +1,6 @@
 ---
 title: FAQ
-description: M31A ব্যবহায়, কনফিগারেশন, এবং নিরাপত্তা সম্পর্কেäufig প্রশ্ন।
+description: M31A ব্যবহার, কনফিগারেশন, এবং নিরাপত্তা সম্পর্কে সাধারণ প্রশ্নোত্তর।
 ---
 
 ## কি M31A ফ্রি ও ওপেন সোর্স?
@@ -77,7 +77,7 @@ OpenAI-সামঞ্জস্যপূর্ণ রানটাইমের �
 
 ## প্ল্যান মোডে কোন টুলস উপলব্ধ?
 
-`glob`, `grep_search`, `read_file`, `list_directory`, ওয়েব সার্চ, `ask_user`, `activate_skill`, এবং MCP রিসোর্স টুলস যেন রিড-ওনলি টুলস। [টুল রেফারেন্স](/bn/reference/tools) দেখুন।
+`glob`, `grep_search`, `read_file`, `list_directory`, `git_status`, `git_diff`, `impact_analysis`, `lsp`, `space_query`, `web_search`, `ask_user`, `activate_skill`, `get_internal_docs`, `update_topic` এবং MCP রিসোর্স টুলসের মতো রিড-ওনলি টুলস। [টুল রেফারেন্স](/bn/reference/tools) দেখুন।
 
 ## আমি টুল আউটপুট থেকে সিক্রেট কীভাবে বাদ রাখব?
 
@@ -94,6 +94,18 @@ OpenAI-সামঞ্জস্যপূর্ণ রানটাইমের �
 ## আমি কীবাইন্ডিং কীভাবে কাস্টোমাইজ করব?
 
 `~/.m31a/keybindings.json` তৈরি করুন। এন্ট্রি ডিফল্টের ওপর মার্জ হয় এবং বিদ্যমান বাইন্ডিংকে নেগেট করতে পারে। [কীবাইন্ডিং](/bn/guides/keybindings) দেখুন।
+
+## `.m31a/.space/` (Engineering Workspace) কী?
+
+প্রজেক্ট স্পেসিফিকেশন, ADR, গবেষণা, মাইলস্টোন ও Work Package রাখার একটি ভার্সন-নিয়ন্ত্রণযোগ্য ডিরেক্টরি, যা রানটাইম স্টেটে ফিঙ্গারপ্রিন্টযুক্ত ভেরিফিকেশন ও মানুষের অনুমোদন দ্বারা সমর্থিত। এটি `m31a space`, `/space`, বা `space_*` টুলস দিয়ে পরিচালনা করুন। দেখুন [Engineering Workspace](/bn/guides/engineering-workspace)।
+
+## Impact Analysis ও Native LSP কীভাবে ভিন্ন?
+
+**M31A Impact** ডিটারমিনিস্টিক স্ট্যাটিক ডিপেন্ডেন্সি গ্রাফ তৈরি করে, Git ডিফ ব্লাস্ট রেডিয়াস ট্রেস করে এবং ফাইলগুলোতে LCOV কভারেজ ম্যাপ করে। **Native LSP** কম্পাইলার-নির্ভুল ডেফিনিশন, রেফারেন্স, ডায়াগনস্টিকস ও রিনেম প্রিভিউয়ের জন্য ইনস্টল করা লাইভ stdio ল্যাঙ্গুয়েজ সার্ভার কোয়েরি করে। দেখুন [Impact Analysis](/bn/guides/impact-analysis) এবং [Native LSP](/bn/guides/lsp)।
+
+## আমি কি Telegram থেকে দূরবর্তীভাবে M31A নিয়ন্ত্রণ করতে পারি?
+
+হ্যাঁ। **Telegram Serverless (`tgcloud`)** অথবা **Self-Hosted Cloud Relay** (`integrations/remote-cloud`)-এর মাধ্যমে আপনার লোকাল ACP রানটাইমকে Telegram-এ যুক্ত করতে `m31a remote setup` চালান। দেখুন [Telegram Remote Assistant](/bn/integrations/telegram-remote-assistant)।
 
 ## পরবর্তী ধাপ
 

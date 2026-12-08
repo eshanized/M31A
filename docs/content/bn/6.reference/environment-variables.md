@@ -9,7 +9,15 @@ M31A এনভায়রনমেন্ট ভেরিয়েবল সরাস�
 
 | ভেরিয়েবল | উদ্দেশ্য |
 | --- | --- |
-| `NVIDIA_API_KEY` | NVIDIA NIM API কী। ডিফল্ট প্রমাণীকরণের জন্য আবশ্যক। |
+| `NVIDIA_API_KEY` | NVIDIA NIM API কী। ডিফল্ট `nvidia-nim` প্রমাণীকরণের জন্য আবশ্যক। |
+| `NVIDIA_NIM_BASE_URL` | `nvidia-nim` প্রোভাইডারের বেস URL ওভাররাইড করুন। |
+| `NVIDIA_NIM_MODEL` | `nvidia-nim`-এর ডিফল্ট মডেল ওভাররাইড করুন। |
+| `GROQ_API_KEY` | `groq` প্রোভাইডারের জন্য Groq API কী। |
+| `GROQ_BASE_URL` | `groq` প্রোভাইডারের বেস URL ওভাররাইড করুন। |
+| `GROQ_MODEL` | `--provider groq` নির্বাচিত হলে ডিফল্ট মডেল ওভাররাইড করুন। |
+| `OPENROUTER_API_KEY` | `openrouter` প্রোভাইডারের জন্য OpenRouter API কী। |
+| `OPENROUTER_BASE_URL` | `openrouter` প্রোভাইডারের বেস URL ওভাররাইড করুন। |
+| `OPENROUTER_MODEL` | `--provider openrouter` নির্বাচিত হলে ডিফল্ট মডেল ওভাররাইড করুন। |
 | `TOKENROUTER_API_KEY` | TokenRouter API কী। |
 | `TOKENROUTER_BASE_URL` | TokenRouter বেস URL; ডিফল্ট `https://api.tokenrouter.com/v1`। |
 | `TOKENROUTER_MODEL` | TokenRouter-এর প্রাথমিক মডেল আইডি। |
@@ -36,6 +44,8 @@ M31A এনভায়রনমেন্ট ভেরিয়েবল সরাস�
 | `SANDBOX_MOUNTS` | অতিরিক্ত কনটেইনার মাউন্ট। |
 | `SANDBOX_PORTS` | অতিরিক্ত এক্সপোজড পোর্ট। |
 | `SANDBOX_ENV` | কনটেইনারের জন্য অতিরিক্ত এনভায়রনমেন্ট ভেরিয়েবল। |
+| `SANDBOX_FLAGS` | কনটেইনার রানটাইমে পাঠানো অতিরিক্ত CLI ফ্ল্যাগ। |
+| `SANDBOX_SET_UID_GID` | কনটেইনার ইউজার/গ্রুপ আইডি হোস্ট ইউজারের সাথে ম্যাপ করুন (`true`/`false`)। |
 | `BUILD_SANDBOX` | কাস্টম স্যান্ডবক্স রি-বিল্ড করতে `1` সেট করুন। |
 | `BUILD_SANDBOX_FLAGS` | স্যান্ডবক্স বিল্ডের জন্য এক্সট্রা ফ্ল্যাগ। |
 
@@ -50,13 +60,29 @@ M31A এনভায়রনমেন্ট ভেরিয়েবল সরাস�
 | `M31A_WRITE_SYSTEM_MD` | ডিস্কে সিস্টেম কনটেক্স্ট লেখাকে কন্ট্রোল করে। |
 | `M31A_PLANS_DIR` | হুকসে প্ল্যান আর্টিফ্যাক্টের জন্য ব্যবহৃত ডিরেক্টরি। |
 | `M31A_AUTO_FORMAT` | `false` সেট থাকলে অটোমেটিক ফরম্যাটিং ডিজেবল করুন। |
+| `M31A_FORCE_FILE_STORAGE` | OS কীচেইনের বদলে ফাইল-ভিত্তিক সিক্রেট স্টোরেজ বাধ্য করুন। |
+| `M31A_SYSTEM_DEFAULTS_PATH` | সিস্টেম ডিফল্টস JSON ফাইলের পাথ ওভাররাইড করুন। |
+| `M31A_SYSTEM_SETTINGS_PATH` | সিস্টেম সেটিংস JSON ফাইলের পাথ ওভাররাইড করুন। |
+| `M31A_TRUSTED_FOLDERS_PATH` | ট্রাস্টেড ফোল্ডারস JSON ফাইলের পাথ ওভাররাইড করুন। |
 
-## হাব এবং এক্সটেনশন
+## হাব, রিমোট গেটওয়ে এবং এক্সটেনশন
 
 | ভেরিয়েবল | উদ্দেশ্য |
 | --- | --- |
 | `M31A_HUB_DATA_DIR` | হাব ডেমন এবং শিডিউলের জন্য ডেটা ডিরেক্টরি। |
+| `M31A_REMOTE_DATA_DIR` | M31A Remote Gateway স্টেটের (`config.json`, `auth.json`, `sessions.json`, `tasks.json`) ডেটা ডিরেক্টরি। |
+| `M31A_REMOTE_CLOUD_URL` | `m31a remote connect` / `m31a remote start --cloud`-এর ডিফল্ট সেলফ-হোস্টেড M31A Remote Cloud রিলে URL। |
 | `M31A_EXTENSION_REGISTRY_URI` | এক্সটেনশন রেজিস্ট্রি URI ওভাররাইড করুন। |
+
+## ওয়েব, সার্চ ও DevTools
+
+| ভেরিয়েবল | উদ্দেশ্য |
+| --- | --- |
+| `EXA_API_KEY` | Exa-ভিত্তিক `web_search`-এর জন্য API কী। |
+| `M31A_WEB_FETCH_MAX_BYTES` | `web_fetch`-এর ডিকোডেড রেসপন্স বডির সর্বোচ্চ আকার (ডিফল্ট `10485760`, সীমা 1 KiB–50 MiB)। |
+| `M31A_LIGHTPANDA_BINARY` | JS-রেন্ডারড `web_fetch`-এর জন্য Lightpanda এক্সিকিউটেবল পাথ ওভাররাইড করুন। |
+| `M31A_DEVTOOLS_PORT` | `@m31a/devtools` ইনস্পেক্টর পোর্ট ওভাররাইড করুন। |
+| `M31A_DEVTOOLS_INCLUDE_LOCALHOST` | `@m31a/devtools`-এ localhost ট্র্যাফিক ক্যাপচার অনুমোদন করুন। |
 
 ## টেলিমেট্রি এবং অবজারভেবিলিটি
 
@@ -81,7 +107,8 @@ M31A এনভায়রনমেন্ট ভেরিয়েবল সরাস�
 | --- | --- |
 | `NO_COLOR` | কালার আউটপুট ডিজেবল করুন। |
 | `FORCE_COLOR` | কালার আউটপুট বাধ্য করুন। |
-| `TERM` / `COLORTERM` | টার্মিনেল ক্যাপাবিলিটি ডিটেকশন। |
+| `TERM` / `COLORTERM` | টার্মিনাল ক্যাপাবিলিটি ডিটেকশন। |
+| `M31A_REDUCED_MOTION` | সেট থাকলে UI স্পিনার/অ্যানিমেশন আপডেট কমায়। |
 | `DEBUG` | জেনারেল ডিবাগ ফ্ল্যাগ; ডিফল্টে প্রজেক্ট কনটেক্স্ট থেকে বাদ। |
 | `CI` / `GITHUB_ACTIONS` | CI এনভায়রনমেন্ট ডিটেকশন। |
 

@@ -77,7 +77,7 @@ OpenAI-कम्पैटिबल रनटाइम के माध्यम 
 
 ## प्लान मोड में कौन से टूल्स उपलब्ध हैं?
 
-`glob`, `grep_search`, `read_file`, `list_directory`, वेब सर्च, `ask_user`, `activate_skill`, और MCP रिसोर्स टूल्स जैसे रीड-ओनली टूल्स। [टूल रेफरेंस](/hi/reference/tools) देखें।
+`glob`, `grep_search`, `read_file`, `list_directory`, `git_status`, `git_diff`, `impact_analysis`, `lsp`, `space_query`, वेब सर्च, `ask_user`, `activate_skill`, `get_internal_docs`, `update_topic` और MCP रिसोर्स टूल्स जैसे रीड-ओनली टूल्स। [टूल रेफरेंस](/hi/reference/tools) देखें।
 
 ## मैं टूल आउटपुट से सीक्रेट्स कैसे बाहर रखूं?
 
@@ -94,6 +94,18 @@ OpenAI-कम्पैटिबल रनटाइम के माध्यम 
 ## मैं कीबाइंडिंग्स कैसे कस्टमाइज़ करूं?
 
 `~/.m31a/keybindings.json` बनाएं। एंट्रीज़ डिफॉल्ट्स पर मर्ज होती हैं और मौजूदा बाइंडिंग्स को नेगेट कर सकती हैं। [कीबाइंडिंग्स](/hi/guides/keybindings) देखें।
+
+## `.m31a/.space/` (Engineering Workspace) क्या है?
+
+प्रोजेक्ट विनिर्देशों, ADRs, रिसर्च, माइलस्टोन और Work Packages के लिए एक वर्जन-नियंत्रण योग्य डायरेक्टरी, जिसे रनटाइम स्टेट में फिंगरप्रिंटेड सत्यापन और मानवीय स्वीकृति का समर्थन प्राप्त है। इसे `m31a space`, `/space`, या `space_*` टूल्स से प्रबंधित करें। [Engineering Workspace](/hi/guides/engineering-workspace) देखें।
+
+## Impact Analysis और Native LSP कैसे भिन्न हैं?
+
+**M31A Impact** नियतात्मक स्टैटिक डिपेंडेंसी ग्राफ़ बनाता है, Git डिफ ब्लास्ट रेडियस ट्रेस करता है और फाइलों पर LCOV कवरेज मैप करता है। **Native LSP** कंपाइलर-सटीक डेफ़िनिशन, रेफरेंस, डायग्नोस्टिक्स और रीनेम प्रीव्यू के लिए इंस्टॉल किए गए लाइव stdio लैंग्वेज सर्वर क्वेरी करता है। [Impact Analysis](/hi/guides/impact-analysis) और [Native LSP](/hi/guides/lsp) देखें।
+
+## क्या मैं Telegram से M31A को दूर से नियंत्रित कर सकता हूँ?
+
+हाँ। अपने लोकल ACP रनटाइम को **Telegram Serverless (`tgcloud`)** या **Self-Hosted Cloud Relay** (`integrations/remote-cloud`) के माध्यम से Telegram से जोड़ने के लिए `m31a remote setup` चलाएं। [Telegram Remote Assistant](/hi/integrations/telegram-remote-assistant) देखें।
 
 ## अगले चरण
 

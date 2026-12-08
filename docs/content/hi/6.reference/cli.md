@@ -140,8 +140,27 @@ m31a hooks migrate
 
 ```text
 m31a models
-m31a models list
+m31a models providers [-o text|json]
+m31a models list [--provider <id>] [--all] [--refresh] [-o text|json]
+m31a models refresh [--provider <id>] [--all] [-o text|json]
 ```
+
+### `m31a space`
+
+M31A Engineering Workspace (`.m31a/.space/`) और लाइफसाइकिल स्टेट प्रबंधित करें:
+
+```text
+m31a space status [--json]
+m31a space init [--depth lightweight|standard|comprehensive] [--goal <text>] [--json]
+m31a space discover [--depth lightweight|standard|comprehensive] [--json]
+m31a space consistency [--json]
+m31a space stale [--json]
+m31a space plan-review <planPath> [--wp <id>] [--json]
+m31a space verify [--name <label>] [--task <id>] [--wp <id>] [--milestone <id>] [--json] -- <command> [args...]
+m31a space accept <milestone|work_package|task> <targetId> <accepted|rejected|changes_requested|partially_accepted|not_applicable> --reviewer <name> --rationale <text> [--unmet <criterion>...] [--json]
+```
+
+[Engineering Workspace](/hi/guides/engineering-workspace) देखें।
 
 ### `m31a hub`
 
@@ -173,6 +192,22 @@ m31a connect send <connector> <channel> <text...>
 ```
 
 डिफॉल्ट एक्शन: `list`।
+
+### `m31a remote`
+
+```text
+m31a remote setup [--mode serverless|relay] [--public-url <url>] [--cloud-url <url>] [--bot-token <tok>] [--tgcloud-dir <dir>] [--yes]
+m31a remote start [--foreground] [--host <addr>] [--port <port>] [--cloud] [--cloud-url <url>]
+m31a remote connect [--cloud-url <url>] [--ttl <sec>] [--host <addr>] [--port <port>]
+m31a remote stop
+m31a remote status [--json]
+m31a remote pair [--ttl <sec>] [--list] [--revoke [userId|all]]
+m31a remote workspaces [list|add [id] <path> [--name <name>]|remove <id>]
+m31a remote config [show|set ...|set-bot-token [--bot-token <tok>]|clear-bot-token|rotate-secret|show-secret]
+m31a remote doctor
+```
+
+डिफॉल्ट एक्शन: `status`। [Telegram Remote Assistant](/hi/integrations/telegram-remote-assistant) देखें।
 
 ## उदाहरण
 

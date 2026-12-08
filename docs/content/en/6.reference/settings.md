@@ -140,6 +140,7 @@ aliases, and availability fallback chains.
 | `fileFiltering.enableRecursiveFileSearch` | `true` | Recursive `@` search. |
 | `fileFiltering.enableFuzzySearch` | `true` | Fuzzy file search. |
 | `fileFiltering.customIgnoreFilePaths` | `[]` | Additional ignore files. |
+| `fileFiltering.customExcludes` | `[]` | Inline glob patterns excluded from file discovery and Impact indexing. |
 
 ## Tools
 
@@ -200,6 +201,17 @@ aliases, and availability fallback chains.
 | `lightpanda.executable` | `lightpanda` | Executable name on `PATH` or absolute path to the Lightpanda binary. |
 | `lightpanda.timeoutMs` | `20000` | Wall-clock process timeout in ms (`1000`–`120000`). |
 | `lightpanda.maxOutputBytes` | `250000` | Maximum extracted Markdown output bytes (`1024`–`10485760`). |
+
+## LSP
+
+| Key | Default | Purpose |
+| --- | --- | --- |
+| `enabled` | `true` | Enable native Language Server Protocol (LSP) integration. |
+| `requestTimeoutMs` | `15000` | Timeout in ms for individual LSP requests (`1000`–`120000`). |
+| `startupTimeoutMs` | `30000` | Timeout in ms for server startup and initialization (`1000`–`180000`). |
+| `maxConcurrentServers` | `4` | Maximum active language server processes per session (`1`–`16`). |
+| `usePresets` | `true` | Include built-in launch presets (TypeScript, Rust, Python, Go, C/C++). |
+| `servers` | `{}` | Server configs keyed by ID (`command`, `args`, `extensions`, `rootMarkers`, `languageIds`, `env`, `cwd`, `initializationOptions`, `settings`, `enabled`). |
 
 ## Advanced
 

@@ -14,6 +14,10 @@ description: সঠিক বিল্ট-ইন টুল নাম, তাদ�
 | `grep_search` | ripgrep বা ফলব্যাক ম্যাচার দিয়ে ফাইল কনটেন্ট সার্চ করুন। | হ্যাঁ |
 | `read_file` | একটি ফাইল পড়ুন, অপশনালি লাইন রেঞ্জ দিয়ে। | হ্যাঁ |
 | `read_many_files` | এক কলেই একাধিক ফাইল পড়ুন। | না |
+| `impact_analysis` | স্ট্যাটিক কোড ডিপেন্ডেন্সি, ব্লাস্ট রেডিয়াস ও প্রভাবিত টেস্ট বিশ্লেষণ করুন। | হ্যাঁ |
+| `lsp` | নেটিভ Language Server Protocol (LSP) সেমান্টিক ইন্টেলিজেন্স কোয়েরি করুন। | হ্যাঁ |
+| `git_status` | ওয়ার্কস্পেসের সংক্ষিপ্ত `git status --short --branch` আউটপুট ফেরত দেয়। | হ্যাঁ |
+| `git_diff` | ওয়ার্কিং ট্রি বা স্টেজড `git diff` ফেরত দেয় (`--stat` বা পাথ-স্কোপড সমর্থিত)। | হ্যাঁ |
 
 ## এডিটিং
 
@@ -28,9 +32,10 @@ description: সঠিক বিল্ট-ইন টুল নাম, তাদ�
 | নাম | উদ্দেশ্য | প্ল্যান মোড |
 | --- | --- | --- |
 | `run_shell_command` | একটি শেল কমান্ড এক্সিকিউট করুন। | না |
-| `execute` | কোডমোড কম্পোজিট এক্সিকিউশন টুল। | না |
+| `execute` | স্যান্ডবক্সড V8 VM-এ রিড-ওনলি JavaScript ইন্সপেকশন স্ক্রিপ্ট চালান। | না |
 | `list_background_processes` | চলমান ব্যাকগ্রাউন্ড শেল লিস্ট করুন। | না |
 | `read_background_output` | ব্যাকগ্রাউন্ড শেল থেকে আউটপুট পড়ুন। | না |
+| `kill_background_process` | বর্তমান সেশনের একটি চলমান ব্যাকগ্রাউন্ড শেল বন্ধ করুন। | না |
 
 ## প্লানিং, টাস্ক, এবং কো-অর্ডিনেশন
 
@@ -40,8 +45,13 @@ description: সঠিক বিল্ট-ইন টুল নাম, তাদ�
 | `write_todos` | একটি স্ট্রাকচার্ড টাস্ক লিস্ট মেইন্টেইন করুন। | না |
 | `update_topic` | টপিক এবং প্রগ্রেস আপডেট ন্যারেট করুন। | হ্যাঁ |
 | `complete_task` | একটি ডেলিগেটেড টাস্ককে কম্প্লিট মার্ক করুন। | না |
+| `submit_and_exit` | স্পষ্ট কমপ্লিশন কন্ট্র্যাক্ট সক্রিয় থাকলে চূড়ান্ত উত্তর জমা দিয়ে রান শেষ করুন। | না |
 | `ask_user` | একটি স্পষ্টকরণ প্রশ্ন করুন। | হ্যাঁ |
 | `invoke_agent` | একটি সাবএজেন্ট ইনভোক করুন। | না |
+| `agent_team` | স্থায়ী টিমমেট, টাস্ক, ফাইল মালিকানা ও আলাদা ওয়ার্কট্রি সমন্বয় করুন (`experimental.agentTeams` চালু থাকলে)। | না |
+| `space_query` | `.m31a/.space/` স্পেক, ডিসকভারি, কনসিস্টেন্সি, টাস্ক, রেডি ওয়ার্ক ও অনুমোদনের ইতিহাস কোয়েরি করুন। | হ্যাঁ |
+| `space_manage` | `.m31a/.space/` ইনিশিয়ালাইজেশন, স্পেক, রিকোয়ারমেন্ট, গবেষণা, ADR, টাস্ক, প্ল্যান রিভিউ ও অনুমোদন পরিচালনা করুন। | না |
+| `space_validate` | ফিঙ্গারপ্রিন্টযুক্ত ভ্যালিডেশন চেক চালান, স্বাধীনভাবে টাস্ক যাচাই করুন এবং স্টেলনেস পরীক্ষা করুন। | না |
 
 ## টাস্ক ট্র্যাকার টুলস
 
@@ -100,6 +110,15 @@ MCP সার্ভার দ্বারা অবদানকৃত টুল�
 | `web_fetch` | `prompt` |
 | `web_search` | `query` |
 | `write_todos` | `todos` সহ `description` এবং `status` |
+| `impact_analysis` | `mode`, `target`, `file_path`, `explain_target`, `staged`, `base_ref`, `target_ref`, `max_depth`, `max_results`, `include_indirect`, `refresh` |
+| `lsp` | `operation`, `file_path`, `line`, `character`, `end_line`, `end_character`, `query`, `include_declaration`, `new_name`, `max_results`, `language` |
+| `git_status` | `dir_path` |
+| `git_diff` | `staged`, `stat`, `path`, `dir_path` |
+| `kill_background_process` | `pid` |
+| `submit_and_exit` | `final_answer`, `verified` |
+| `space_query` | `action`, `path`, `depth`, `milestone_id`, `work_package_id`, `target_id` |
+| `space_manage` | `action`, `payload` |
+| `space_validate` | `action`, `check_name`, `command`, `args`, `method`, `task_id`, `work_package_id`, `milestone_id`, `verifier_id`, `input_paths`, `skip_reason` |
 
 ## টুলস সীমাবদ্ধ করা
 

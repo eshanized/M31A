@@ -19,6 +19,8 @@ Tool names below come from
 | `read_many_files` | Read several files in one call. | No |
 | `impact_analysis` | Analyze static code dependencies, blast radius, and affected tests. | Yes |
 | `lsp` | Query native Language Server Protocol (LSP) semantic intelligence. | Yes |
+| `git_status` | Return concise `git status --short --branch` output for the workspace. | Yes |
+| `git_diff` | Return working tree or staged `git diff` (optionally `--stat` or path-scoped). | Yes |
 
 ## Editing
 
@@ -33,9 +35,10 @@ Tool names below come from
 | Name | Purpose | Plan Mode |
 | --- | --- | --- |
 | `run_shell_command` | Execute a shell command. | No |
-| `execute` | Codemode composite execution tool. | No |
+| `execute` | Run a read-only JavaScript inspection script inside a sandboxed V8 VM. | No |
 | `list_background_processes` | List running background shells. | No |
 | `read_background_output` | Read output from a background shell. | No |
+| `kill_background_process` | Terminate a running background shell in the current session. | No |
 
 ## Planning, tasks, and coordination
 
@@ -45,9 +48,13 @@ Tool names below come from
 | `write_todos` | Maintain a structured task list. | No |
 | `update_topic` | Narrate topic and progress updates. | Yes |
 | `complete_task` | Mark a delegated task complete. | No |
+| `submit_and_exit` | Submit the final answer and complete the run when the explicit completion contract is enabled. | No |
 | `ask_user` | Ask a clarifying question. | Yes |
 | `invoke_agent` | Invoke a subagent. | No |
 | `agent_team` | Coordinate durable teammates, tasks, file ownership and isolated worktrees (when `experimental.agentTeams` is enabled). | No |
+| `space_query` | Query `.m31a/.space/` specs, discovery, consistency, tasks, ready work, and acceptance history. | Yes |
+| `space_manage` | Manage `.m31a/.space/` initialization, specs, requirements, research, ADRs, tasks, plan review, and acceptance. | No |
+| `space_validate` | Run fingerprinted validation checks, verify tasks independently, and check validation staleness. | No |
 
 ## Task tracker tools
 
@@ -112,6 +119,13 @@ descriptions are in `definitions/model-family-sets/default.ts`.
 | `write_todos` | `todos` with `description` and `status` |
 | `impact_analysis` | `mode`, `target`, `file_path`, `explain_target`, `staged`, `base_ref`, `target_ref`, `max_depth`, `max_results`, `include_indirect`, `refresh` |
 | `lsp` | `operation`, `file_path`, `line`, `character`, `end_line`, `end_character`, `query`, `include_declaration`, `new_name`, `max_results`, `language` |
+| `git_status` | `dir_path` |
+| `git_diff` | `staged`, `stat`, `path`, `dir_path` |
+| `kill_background_process` | `pid` |
+| `submit_and_exit` | `final_answer`, `verified` |
+| `space_query` | `action`, `path`, `depth`, `milestone_id`, `work_package_id`, `target_id` |
+| `space_manage` | `action`, `payload` |
+| `space_validate` | `action`, `check_name`, `command`, `args`, `method`, `task_id`, `work_package_id`, `milestone_id`, `verifier_id`, `input_paths`, `skip_reason` |
 
 ## Native LSP (`lsp`)
 

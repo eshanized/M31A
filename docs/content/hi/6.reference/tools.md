@@ -14,6 +14,10 @@ description: सटीक बिल्ट-इन टूल नाम, उनक�
 | `grep_search` | ripgrep या फॉलबैक मैचर से फाइल कंटेंट सर्च करें। | हाँ |
 | `read_file` | एक फाइल पढ़ें, वैकल्पिक रूप से लाइन रेंज द्वारा। | हाँ |
 | `read_many_files` | एक कॉल में कई फाइलें पढ़ें। | नहीं |
+| `impact_analysis` | स्टैटिक कोड डिपेंडेंसी, ब्लास्ट रेडियस और प्रभावित टेस्ट का विश्लेषण करें। | हाँ |
+| `lsp` | नेटिव Language Server Protocol (LSP) सेमैंटिक इंटेलिजेंस क्वेरी करें। | हाँ |
+| `git_status` | वर्कस्पेस के लिए संक्षिप्त `git status --short --branch` आउटपुट लौटाएं। | हाँ |
+| `git_diff` | वर्किंग ट्री या स्टेज्ड `git diff` लौटाएं (`--stat` या पथ-स्कोप्ड समर्थित)। | हाँ |
 
 ## एडिटिंग
 
@@ -28,9 +32,10 @@ description: सटीक बिल्ट-इन टूल नाम, उनक�
 | नाम | उद्देश्य | प्लान मोड |
 | --- | --- | --- |
 | `run_shell_command` | एक शेल कमांड एक्जीक्यूट करें। | नहीं |
-| `execute` | कोडमोड कम्पोजिट एक्जीक्यूशन टूल। | नहीं |
+| `execute` | सैंडबॉक्स्ड V8 VM के अंदर रीड-ओनली JavaScript निरीक्षण स्क्रिप्ट चलाएं। | नहीं |
 | `list_background_processes` | चल रहे बैकग्राउंड शेल्स लिस्ट करें। | नहीं |
 | `read_background_output` | बैकग्राउंड शेल से आउटपुट पढ़ें। | नहीं |
+| `kill_background_process` | वर्तमान सेशन के चल रहे बैकग्राउंड शेल को समाप्त करें। | नहीं |
 
 ## प्लानिंग, टास्क, और कोऑर्डिनेशन
 
@@ -40,8 +45,13 @@ description: सटीक बिल्ट-इन टूल नाम, उनक�
 | `write_todos` | एक संरचित टास्क लिस्ट मेंटेन करें। | नहीं |
 | `update_topic` | टॉपिक और प्रोग्रेस अपडेट नैरेट करें। | हाँ |
 | `complete_task` | एक डेलीगेटेड टास्क को पूरा मार्क करें। | नहीं |
+| `submit_and_exit` | स्पष्ट कम्प्लीशन कॉन्ट्रैक्ट सक्षम होने पर अंतिम उत्तर सबमिट करें और रन पूरा करें। | नहीं |
 | `ask_user` | एक स्पष्टीकरण प्रश्न पूछें। | हाँ |
 | `invoke_agent` | एक सबएजेंट इनवोक करें। | नहीं |
+| `agent_team` | टिकाऊ टीममेट्स, टास्क, फाइल स्वामित्व और अलग वर्कट्रीज समन्वित करें (`experimental.agentTeams` सक्षम होने पर)। | नहीं |
+| `space_query` | `.m31a/.space/` स्पेक्स, डिस्कवरी, कंसिस्टेंसी, टास्क, रेडी वर्क और स्वीकृति इतिहास क्वेरी करें। | हाँ |
+| `space_manage` | `.m31a/.space/` इनिशियलाइज़ेशन, स्पेक्स, आवश्यकताएं, रिसर्च, ADRs, टास्क, प्लान समीक्षा और स्वीकृति प्रबंधित करें। | नहीं |
+| `space_validate` | फिंगरप्रिंटेड वैलिडेशन जांच चलाएं, स्वतंत्र रूप से टास्क सत्यापित करें और स्टेलनेस जांचें। | नहीं |
 
 ## टास्क ट्रैकर टूल्स
 
@@ -100,6 +110,15 @@ MCP सर्वर्स द्वारा योगदान किए गए
 | `web_fetch` | `prompt` |
 | `web_search` | `query` |
 | `write_todos` | `todos` साथ `description` और `status` |
+| `impact_analysis` | `mode`, `target`, `file_path`, `explain_target`, `staged`, `base_ref`, `target_ref`, `max_depth`, `max_results`, `include_indirect`, `refresh` |
+| `lsp` | `operation`, `file_path`, `line`, `character`, `end_line`, `end_character`, `query`, `include_declaration`, `new_name`, `max_results`, `language` |
+| `git_status` | `dir_path` |
+| `git_diff` | `staged`, `stat`, `path`, `dir_path` |
+| `kill_background_process` | `pid` |
+| `submit_and_exit` | `final_answer`, `verified` |
+| `space_query` | `action`, `path`, `depth`, `milestone_id`, `work_package_id`, `target_id` |
+| `space_manage` | `action`, `payload` |
+| `space_validate` | `action`, `check_name`, `command`, `args`, `method`, `task_id`, `work_package_id`, `milestone_id`, `verifier_id`, `input_paths`, `skip_reason` |
 
 ## टूल्स प्रतिबंधित करना
 
