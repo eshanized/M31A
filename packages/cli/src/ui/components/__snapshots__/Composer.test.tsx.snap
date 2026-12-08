@@ -1,10 +1,7 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`Composer > Snapshots > matches snapshot in idle state 1`] = `
-"
-                                                                                    ? for shortcuts
-────────────────────────────────────────────────────────────────────────────────────────────────────
- ApprovalModeIndicator: default                                                        StatusDisplay
+" ApprovalModeIndicator: default                                       StatusDisplay ? for shortcuts
 InputPrompt:   Type your message to M31A or @path/to/file
 "
 `;
@@ -22,20 +19,16 @@ InputPrompt:   Type your message to M31A or @path/to/file
 `;
 
 exports[`Composer > Snapshots > matches snapshot in narrow view 1`] = `
-"
-                        ? for shortcuts
-────────────────────────────────────────
- ApprovalModeIndicator:     StatusDispl
- default                    ay
+" ApprovalModeIndicator: default
+
+ StatusDisplay
 InputPrompt:   Type your message to M31A
 or @path/to/file
 "
 `;
 
 exports[`Composer > Snapshots > matches snapshot while streaming 1`] = `
-"
- LoadingIndicator: Thinking                                                         ? for shortcuts
-────────────────────────────────────────────────────────────────────────────────────────────────────
+" LoadingIndicator: Thinking                                                         ? for shortcuts
  ApprovalModeIndicator: default                                                        StatusDisplay
 InputPrompt:   Type your message to M31A or @path/to/file
 "

@@ -32,10 +32,10 @@ describe('ui-sizing', () => {
       expect(calculateSidebarWidth(120, false)).toBe(0);
     });
 
-    it('allocates clamped sidebar width on wide terminals', () => {
-      expect(calculateSidebarWidth(100, true)).toBe(26);
+    it('allocates 25% sidebar width and ~75% main area on wide terminals', () => {
+      expect(calculateSidebarWidth(100, true)).toBe(25);
       expect(calculateSidebarWidth(120, true)).toBe(30);
-      expect(calculateSidebarWidth(180, true)).toBe(34);
+      expect(calculateSidebarWidth(180, true)).toBe(45);
     });
 
     it('subtracts sidebar and divider gap from content area width', () => {

@@ -50,13 +50,13 @@ describe('<StartScreen />', () => {
     );
 
     const frame = lastFrame();
-    expect(frame).toContain('▟██▖▗██▙');
+    expect(frame).toContain('◈ M31A v1.2.3');
+    expect(frame).not.toContain('▟██▖▗██▙');
     expect(frame).not.toContain('▄█▙▖▗▟█▄');
-    expect(frame).toContain('M31A v1.2.3');
     expect(frame).toContain('What can I help you build today?');
-    expect(frame).toContain('[● Act]');
-    expect(frame).toContain('Auto-Edit');
-    expect(frame).toContain('Plan');
+    expect(frame).toContain('● Act');
+    expect(frame).toContain('○ Auto-Edit');
+    expect(frame).toContain('○ Plan');
     expect(frame).toContain('Workspace');
     expect(frame).toContain('feat/start-screen');
     expect(frame).toContain('2 M31A.md · 2 MCP · 1 skills');
@@ -65,15 +65,15 @@ describe('<StartScreen />', () => {
     expect(frame).toContain('NVIDIA NIM (key ✓)');
     expect(frame).toContain('sandbox');
     expect(frame).toContain('Quick start');
-    expect(frame).toContain('[Alt+1] Explore codebase');
-    expect(frame).toContain('[Alt+4] Find & fix a bug');
+    expect(frame).toContain('Alt+1 Explore codebase');
+    expect(frame).toContain('Alt+4 Find & fix a bug');
     unmount();
   });
 
   it.each([
-    { mode: ApprovalMode.PLAN, expected: '[● Plan]' },
-    { mode: ApprovalMode.AUTO_EDIT, expected: '[● Auto-Edit]' },
-    { mode: ApprovalMode.YOLO, expected: '[● ⚡ YOLO]' },
+    { mode: ApprovalMode.PLAN, expected: '● Plan' },
+    { mode: ApprovalMode.AUTO_EDIT, expected: '● Auto-Edit' },
+    { mode: ApprovalMode.YOLO, expected: '● ⚡ YOLO' },
   ])('highlights active approval mode $mode', async ({ mode, expected }) => {
     const { lastFrame, unmount } = await renderWithProviders(
       <StartScreen version="1.2.3" />,
@@ -167,7 +167,7 @@ describe('<StartScreen />', () => {
     const frame = lastFrame();
     expect(frame).not.toContain('M31A v1.2.3');
     expect(frame).not.toContain('Quick start');
-    expect(frame).toContain('[● Act]');
+    expect(frame).toContain('● Act');
     unmount();
   });
 
@@ -184,28 +184,53 @@ describe('<StartScreen />', () => {
     );
 
     const frame = lastFrame();
-    expect(frame).toContain('▟██▖▗██▙');
+    expect(frame).toContain('◈ M31A v1.2.3');
+    expect(frame).not.toContain('▟██▖▗██▙');
     expect(frame).not.toContain('▄█▙▖▗▟█▄');
-    expect(frame).toContain('M31A v1.2.3');
     expect(frame).toContain('What can I help you build today?');
-    expect(frame).toContain('[Alt+1] Explore codebase');
+    expect(frame).toContain('Alt+1 Explore codebase');
     expect(frame).not.toContain('Summarize architecture and key entry points');
     unmount();
   });
 
-  it('falls back to mascot icon without wordmark on narrow widths', async () => {
+  it('avoids repeating sidebar workspace and session cards when sidebar is visible', async () => {
     const { lastFrame, unmount } = await renderWithProviders(
       <StartScreen version="1.2.3" />,
       {
         uiState: {
-          terminalWidth: 30,
-          mainAreaWidth: 30,
+          terminalWidth: 120,
+          mainAreaWidth: 92,
+          sidebarWidth: 26,
+          branchName: 'master',
+          m31aMdFileCount: 1,
         } as Partial<UIState>,
       },
     );
 
     const frame = lastFrame();
-    expect(frame).toContain('▄█▙▖▗▟█▄');
+    expect(frame).toContain('◈ M31A v1.2.3');
+    expect(frame).toContain('Quick start');
+    expect(frame).not.toContain('▸ Workspace');
+    expect(frame).not.toContain('▸ Session');
+    expect(frame).toContain('1 M31A.md');
+    unmount();
+  });
+
+  it('renders cleanly on narrow widths and short terminal heights without ASCII banners', async () => {
+    const { lastFrame, unmount } = await renderWithProviders(
+      <StartScreen version="1.2.3" centered />,
+      {
+        uiState: {
+          terminalWidth: 30,
+          mainAreaWidth: 30,
+          terminalHeight: 16,
+        } as Partial<UIState>,
+      },
+    );
+
+    const frame = lastFrame();
+    expect(frame).toContain('◈ M31A v1.2.3');
+    expect(frame).not.toContain('▄█▙▖▗▟█▄');
     expect(frame).not.toContain('▟██▖▗██▙');
     unmount();
   });

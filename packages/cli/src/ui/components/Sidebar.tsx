@@ -1,16 +1,16 @@
 import React from 'react';
 import { Box, Text, useIsScreenReaderEnabled } from 'ink';
-import {
-  NVIDIA_NIM_PROVIDER_ID,
-  getDisplayString,
-  getProviderMetadata,
-} from '@m31a/core';
+import { getDisplayString, loadProviderApiKey } from '@m31a/core';
 import { theme } from '../semantic-colors.js';
 import { HorizontalLine } from './shared/HorizontalLine.js';
-import { useStatusColumnItems, hasActiveProviderKey } from './statusColumns.js';
+import {
+  useStatusColumnItems,
+  getProviderKeyStatuses,
+} from './statusColumns.js';
 import { useUIState } from '../contexts/UIStateContext.js';
 import { useInputState } from '../contexts/InputContext.js';
 import { useConfig } from '../contexts/ConfigContext.js';
+import { useSettings } from '../contexts/SettingsContext.js';
 import { TodoTray } from './messages/Todo.js';
 import { StatusDisplay } from './StatusDisplay.js';
 import { ContextUsageDisplay } from './ContextUsageDisplay.js';
@@ -25,6 +25,45 @@ interface SidebarProps {
 
 const COMPACT_MAX_ITEMS = 5;
 
+const ENV_GROUP_IDS = new Set([
+  'workspace',
+  'git-branch',
+  'sandbox',
+  'hostname',
+]);
+
+const INLINE_VALUE_IDS = new Set([
+  'git-branch',
+  'sandbox',
+  'context-used',
+  'memory-usage',
+  'session-id',
+  'hostname',
+  'code-changes',
+  'token-count',
+]);
+
+function getSidebarGroup(id: string): 'meta' | 'env' | 'session' {
+  if (
+    id === 'debug' ||
+    id === 'vim' ||
+    id === 'shell-mode' ||
+    id === 'copy-mode' ||
+    id === 'reduced-motion' ||
+    id === 'error-count'
+  ) {
+    return 'meta';
+  }
+  return ENV_GROUP_IDS.has(id) ? 'env' : 'session';
+}
+
+function getRestrainedLabel(id: string, header: string): string {
+  if (id === 'workspace') {
+    return 'workspace';
+  }
+  return header;
+}
+
 /**
  * Right-hand workspace sidebar displaying M31A branding and vertical telemetry sections.
  */
@@ -33,19 +72,74 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
   const uiState = useUIState();
   const { copyModeEnabled, shellModeActive } = useInputState();
   const config = useConfig();
-  const innerWidth = Math.max(10, width - 4);
-  const { columns, showLabels } = useStatusColumnItems(innerWidth);
+  const settings = useSettings();
+  const innerWidth = Math.max(10, width - 3);
+  const [storedProviderKeys, setStoredProviderKeys] = React.useState<
+    Record<string, boolean>
+  >({});
+
+  React.useEffect(() => {
+    if (
+      process.env['VITEST'] === 'true' ||
+      typeof loadProviderApiKey !== 'function'
+    ) {
+      return;
+    }
+    let cancelled = false;
+    const providerIds = getProviderKeyStatuses(config).map((p) => p.id);
+    void Promise.all(
+      providerIds.map(async (id) => {
+        try {
+          const stored = await loadProviderApiKey(id);
+          return [id, Boolean(stored?.trim())] as const;
+        } catch {
+          return [id, false] as const;
+        }
+      }),
+    ).then((entries) => {
+      if (cancelled) return;
+      const next: Record<string, boolean> = {};
+      for (const [id, present] of entries) {
+        if (present) {
+          next[id] = true;
+        }
+      }
+      setStoredProviderKeys((prev) => {
+        const prevKeys = Object.keys(prev);
+        const nextKeys = Object.keys(next);
+        if (
+          prevKeys.length === nextKeys.length &&
+          nextKeys.every((k) => prev[k] === next[k])
+        ) {
+          return prev;
+        }
+        return next;
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    config,
+    uiState.dialogsVisible,
+    uiState.settingsNonce,
+    uiState.currentModel,
+  ]);
+
+  const { columns, showLabels } = useStatusColumnItems(
+    innerWidth,
+    storedProviderKeys,
+  );
 
   if (isScreenReaderEnabled) {
     return null;
   }
 
+  const terminalHeight = uiState.terminalHeight ?? 24;
+  const isShortTerminal = terminalHeight < 22;
+
   const maxCompactItems =
-    (uiState.terminalHeight ?? 24) < 18
-      ? 3
-      : width < 28
-        ? 4
-        : COMPACT_MAX_ITEMS;
+    terminalHeight < 18 ? 3 : width < 28 ? 4 : COMPACT_MAX_ITEMS;
 
   const visibleColumns = compact ? columns.slice(0, maxCompactItems) : columns;
   const visibleIds = new Set(visibleColumns.map((col) => col.id));
@@ -53,15 +147,13 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
   const isProviderConfigured = Boolean(
     config.getContentGeneratorConfig()?.authType,
   );
-  const activeProvider =
-    config.getContentGeneratorConfig()?.provider ??
-    config.getActiveProvider?.() ??
-    NVIDIA_NIM_PROVIDER_ID;
-  const providerBadge =
-    activeProvider === NVIDIA_NIM_PROVIDER_ID
-      ? 'NIM'
-      : (getProviderMetadata(activeProvider)?.displayName ?? activeProvider);
-  const keyPresent = hasActiveProviderKey(config);
+  const providerStatuses = getProviderKeyStatuses(config, storedProviderKeys);
+  const activeStatus =
+    providerStatuses.find((entry) => entry.active) ?? providerStatuses[0];
+  const providerBadge = activeStatus?.badge ?? 'NIM';
+  const keyPresent = activeStatus?.configured ?? false;
+  const showUserIdentity = settings.merged.ui.showUserIdentity !== false;
+  const configuredKeys = providerStatuses.filter((entry) => entry.configured);
   const reducedMotion = isReducedMotionEnabled();
   const model = uiState.currentModel || config.getModel();
   const sessionId = (
@@ -81,6 +173,11 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
     thoughtTokens > 0 ? formatCompactTokenCount(thoughtTokens) : undefined;
   const sectionCount = uiState.history.length;
 
+  const lastGroup =
+    visibleColumns.length > 0
+      ? getSidebarGroup(visibleColumns[visibleColumns.length - 1].id)
+      : undefined;
+
   return (
     <Box
       flexDirection="column"
@@ -88,16 +185,25 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
       height={compact ? undefined : '100%'}
       flexShrink={0}
       flexGrow={0}
-      borderStyle="bold"
+      borderStyle="single"
+      borderLeft
+      borderRight={false}
+      borderTop={false}
+      borderBottom={false}
       borderColor={theme.border.default}
-      paddingX={1}
+      borderDimColor
+      paddingLeft={1}
+      paddingRight={1}
       justifyContent="space-between"
       overflow="hidden"
     >
       <Box flexDirection="column" width="100%">
         <Box flexDirection="row" justifyContent="space-between" width="100%">
-          <Text bold color={theme.text.accent}>
-            ◈ M31A
+          <Text>
+            <Text color={theme.text.accent}>◈ </Text>
+            <Text bold color={theme.text.primary}>
+              M31A
+            </Text>
           </Text>
           <Text
             color={
@@ -107,6 +213,7 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
                   ? theme.status.success
                   : theme.status.warning
             }
+            wrap="truncate-end"
           >
             {!isProviderConfigured
               ? 'SETUP'
@@ -119,34 +226,63 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
         <HorizontalLine dim />
 
         <Box flexDirection="column" width="100%">
-          {visibleColumns.map((col, idx) => (
-            <Box
-              key={col.id}
-              flexDirection={compact ? 'row' : 'column'}
-              justifyContent={compact ? 'space-between' : 'flex-start'}
-              marginTop={compact ? 0 : idx > 0 ? 1 : 0}
-              width="100%"
-            >
-              {showLabels && col.header && (
-                <Text color={theme.ui.comment} wrap="truncate-end">
-                  {compact ? `${col.header.split(' ')[0]}:` : col.header}
-                </Text>
-              )}
+          {visibleColumns.map((col, idx) => {
+            const label = getRestrainedLabel(col.id, col.header);
+            const currentGroup = getSidebarGroup(col.id);
+            const prevGroup =
+              idx > 0 ? getSidebarGroup(visibleColumns[idx - 1].id) : undefined;
+            const isGroupStart =
+              !compact &&
+              !isShortTerminal &&
+              idx > 0 &&
+              currentGroup !== prevGroup;
+            const useInlineRow =
+              compact ||
+              (showLabels &&
+                Boolean(label) &&
+                INLINE_VALUE_IDS.has(col.id) &&
+                innerWidth >= 18);
+
+            return (
               <Box
-                flexShrink={1}
-                marginLeft={compact && showLabels && col.header ? 1 : 0}
-                overflow="hidden"
+                key={col.id}
+                flexDirection={useInlineRow ? 'row' : 'column'}
+                justifyContent={useInlineRow ? 'space-between' : 'flex-start'}
+                marginTop={isGroupStart ? 1 : 0}
+                width="100%"
               >
-                {col.element(innerWidth)}
+                {showLabels && label && (
+                  <Text color={theme.ui.comment} wrap="truncate-end">
+                    {compact ? `${label.split(' ')[0]}:` : label}
+                  </Text>
+                )}
+                <Box
+                  flexShrink={1}
+                  marginLeft={useInlineRow && showLabels && label ? 1 : 0}
+                  overflow="hidden"
+                >
+                  {col.element(
+                    useInlineRow && showLabels && label
+                      ? Math.max(6, innerWidth - label.length - 1)
+                      : innerWidth,
+                  )}
+                </Box>
               </Box>
-            </Box>
-          ))}
+            );
+          })}
 
           {!visibleIds.has('model-name') && model && (
             <Box
               flexDirection={compact ? 'row' : 'column'}
               justifyContent={compact ? 'space-between' : 'flex-start'}
-              marginTop={compact ? 0 : visibleColumns.length > 0 ? 1 : 0}
+              marginTop={
+                !compact &&
+                !isShortTerminal &&
+                lastGroup !== undefined &&
+                lastGroup !== 'session'
+                  ? 1
+                  : 0
+              }
               width="100%"
             >
               {showLabels && (
@@ -162,9 +298,14 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
 
           {!visibleIds.has('context-used') && (
             <Box
-              flexDirection={compact ? 'row' : 'column'}
-              justifyContent={compact ? 'space-between' : 'flex-start'}
-              marginTop={compact ? 0 : 1}
+              flexDirection={
+                compact || (showLabels && innerWidth >= 18) ? 'row' : 'column'
+              }
+              justifyContent={
+                compact || (showLabels && innerWidth >= 18)
+                  ? 'space-between'
+                  : 'flex-start'
+              }
               width="100%"
             >
               {showLabels && (
@@ -213,10 +354,96 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
               </Text>
             </Box>
           )}
+
+          {showUserIdentity &&
+            providerStatuses.length > 0 &&
+            (compact || terminalHeight < 18 ? (
+              <Box
+                flexDirection="row"
+                justifyContent="space-between"
+                width="100%"
+              >
+                {showLabels && (
+                  <Text color={theme.ui.comment} wrap="truncate-end">
+                    keys:
+                  </Text>
+                )}
+                <Box
+                  flexShrink={1}
+                  marginLeft={showLabels ? 1 : 0}
+                  overflow="hidden"
+                >
+                  <Text
+                    color={
+                      configuredKeys.length > 0
+                        ? theme.status.success
+                        : theme.ui.comment
+                    }
+                    wrap="truncate-end"
+                  >
+                    {configuredKeys.length > 0
+                      ? configuredKeys.map((p) => `${p.badge} ✓`).join(' · ')
+                      : `0/${providerStatuses.length} keys`}
+                  </Text>
+                </Box>
+              </Box>
+            ) : (
+              <Box
+                flexDirection="column"
+                width="100%"
+                marginTop={isShortTerminal ? 0 : 1}
+              >
+                {showLabels && (
+                  <Text color={theme.ui.comment} wrap="truncate-end">
+                    api keys ({configuredKeys.length}/{providerStatuses.length})
+                  </Text>
+                )}
+                {providerStatuses.map((provider) => {
+                  const statusLabel = provider.configured
+                    ? 'key ✓'
+                    : provider.requiresApiKey
+                      ? 'no key'
+                      : 'optional';
+                  const statusColor = provider.configured
+                    ? theme.status.success
+                    : provider.active && provider.requiresApiKey
+                      ? theme.status.warning
+                      : theme.ui.comment;
+                  return (
+                    <Box
+                      key={provider.id}
+                      flexDirection="row"
+                      justifyContent="space-between"
+                      width="100%"
+                    >
+                      <Text
+                        color={
+                          provider.active
+                            ? theme.text.primary
+                            : theme.text.secondary
+                        }
+                        wrap="truncate-end"
+                      >
+                        {provider.active
+                          ? `• ${provider.displayName}`
+                          : provider.displayName}
+                      </Text>
+                      <Box flexShrink={0} marginLeft={1}>
+                        <Text color={statusColor}>{statusLabel}</Text>
+                      </Box>
+                    </Box>
+                  );
+                })}
+              </Box>
+            ))}
         </Box>
 
         {!compact && (
-          <Box flexDirection="column" width="100%" marginTop={1}>
+          <Box
+            flexDirection="column"
+            width="100%"
+            marginTop={isShortTerminal ? 0 : 1}
+          >
             <StatusDisplay hideContextSummary={false} />
             <TodoTray />
           </Box>
@@ -224,7 +451,11 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
       </Box>
 
       {!compact && (
-        <Box flexDirection="column" width="100%" marginTop={1}>
+        <Box
+          flexDirection="column"
+          width="100%"
+          marginTop={isShortTerminal ? 0 : 1}
+        >
           <HorizontalLine dim />
           <Box flexDirection="row" flexWrap="wrap" columnGap={1}>
             {uiState.showApprovalModeIndicator && (
@@ -267,11 +498,8 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
           )}
           <Box justifyContent="space-between" width="100%">
             <Text color={theme.text.secondary}>turns: {sectionCount}</Text>
-            <Text color={theme.text.secondary}>Alt+S hide</Text>
+            <Text color={theme.ui.comment}>Alt+S hide</Text>
           </Box>
-          <Text color={theme.ui.comment} wrap="truncate-end">
-            /model · /settings · /sidebar
-          </Text>
         </Box>
       )}
     </Box>

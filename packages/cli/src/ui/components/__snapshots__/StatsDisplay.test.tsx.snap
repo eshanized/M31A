@@ -2,320 +2,277 @@
 
 exports[`<StatsDisplay /> > Code Changes Display > displays Code Changes when line counts are present 1`] = `
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│  ◈ Session Stats                                                                 1s · 5 prompts  │
+│  ──────────────────────────────────────────────────────────────────────────────────────────────  │
+│  Interaction Summary                             Performance                                     │
+│  Session ID:     test-session-id                 Wall Time:      1s                              │
+│  Prompts:        5                               Agent Active:   100ms                           │
+│  Tool Calls:     1 (✓ 1 ✗ 0)                     Time Split:     ░░░░░░░░░░ 0% API / 100%        │
+│  Success Rate:   100.0%                            » API Time:   0s (0.0%)                       │
+│  Code Changes:   +42 -18 (+24 net)                 » Tool Time:  100ms (100.0%)                  │
 │                                                                                                  │
-│  Session Stats                                                                                   │
-│                                                                                                  │
-│  Interaction Summary                                                                             │
-│  Session ID:                 test-session-id                                                     │
-│  Tool Calls:                 1 ( ✓ 1 x 0 )                                                       │
-│  Success Rate:               100.0%                                                              │
-│  Code Changes:               +42 -18                                                             │
-│                                                                                                  │
-│  Performance                                                                                     │
-│  Wall Time:                  1s                                                                  │
-│  Agent Active:               100ms                                                               │
-│    » API Time:               0s (0.0%)                                                           │
-│    » Tool Time:              100ms (100.0%)                                                      │
-│                                                                                                  │
+│  Views: /stats model · /stats tools · /stats heatmap                                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 "
 `;
 
 exports[`<StatsDisplay /> > Code Changes Display > hides Code Changes when no lines are added or removed 1`] = `
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│  ◈ Session Stats                                                                 1s · 5 prompts  │
+│  ──────────────────────────────────────────────────────────────────────────────────────────────  │
+│  Interaction Summary                             Performance                                     │
+│  Session ID:     test-session-id                 Wall Time:      1s                              │
+│  Prompts:        5                               Agent Active:   100ms                           │
+│  Tool Calls:     1 (✓ 1 ✗ 0)                     Time Split:     ░░░░░░░░░░ 0% API / 100%        │
+│  Success Rate:   100.0%                            » API Time:   0s (0.0%)                       │
+│                                                    » Tool Time:  100ms (100.0%)                  │
 │                                                                                                  │
-│  Session Stats                                                                                   │
-│                                                                                                  │
-│  Interaction Summary                                                                             │
-│  Session ID:                 test-session-id                                                     │
-│  Tool Calls:                 1 ( ✓ 1 x 0 )                                                       │
-│  Success Rate:               100.0%                                                              │
-│                                                                                                  │
-│  Performance                                                                                     │
-│  Wall Time:                  1s                                                                  │
-│  Agent Active:               100ms                                                               │
-│    » API Time:               0s (0.0%)                                                           │
-│    » Tool Time:              100ms (100.0%)                                                      │
-│                                                                                                  │
+│  Views: /stats model · /stats tools · /stats heatmap                                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 "
 `;
 
 exports[`<StatsDisplay /> > Conditional Color Tests > renders success rate in green for high values 1`] = `
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│  ◈ Session Stats                                                                 1s · 5 prompts  │
+│  ──────────────────────────────────────────────────────────────────────────────────────────────  │
+│  Interaction Summary                             Performance                                     │
+│  Session ID:     test-session-id                 Wall Time:      1s                              │
+│  Prompts:        5                               Agent Active:   0s                              │
+│  Tool Calls:     10 (✓ 10 ✗ 0)                     » API Time:   0s (0.0%)                       │
+│  Success Rate:   100.0%                            » Tool Time:  0s (0.0%)                       │
 │                                                                                                  │
-│  Session Stats                                                                                   │
-│                                                                                                  │
-│  Interaction Summary                                                                             │
-│  Session ID:                 test-session-id                                                     │
-│  Tool Calls:                 10 ( ✓ 10 x 0 )                                                     │
-│  Success Rate:               100.0%                                                              │
-│                                                                                                  │
-│  Performance                                                                                     │
-│  Wall Time:                  1s                                                                  │
-│  Agent Active:               0s                                                                  │
-│    » API Time:               0s (0.0%)                                                           │
-│    » Tool Time:              0s (0.0%)                                                           │
-│                                                                                                  │
+│  Views: /stats model · /stats tools · /stats heatmap                                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 "
 `;
 
 exports[`<StatsDisplay /> > Conditional Color Tests > renders success rate in red for low values 1`] = `
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│  ◈ Session Stats                                                                 1s · 5 prompts  │
+│  ──────────────────────────────────────────────────────────────────────────────────────────────  │
+│  Interaction Summary                             Performance                                     │
+│  Session ID:     test-session-id                 Wall Time:      1s                              │
+│  Prompts:        5                               Agent Active:   0s                              │
+│  Tool Calls:     10 (✓ 5 ✗ 5)                      » API Time:   0s (0.0%)                       │
+│  Success Rate:   50.0%                             » Tool Time:  0s (0.0%)                       │
 │                                                                                                  │
-│  Session Stats                                                                                   │
-│                                                                                                  │
-│  Interaction Summary                                                                             │
-│  Session ID:                 test-session-id                                                     │
-│  Tool Calls:                 10 ( ✓ 5 x 5 )                                                      │
-│  Success Rate:               50.0%                                                               │
-│                                                                                                  │
-│  Performance                                                                                     │
-│  Wall Time:                  1s                                                                  │
-│  Agent Active:               0s                                                                  │
-│    » API Time:               0s (0.0%)                                                           │
-│    » Tool Time:              0s (0.0%)                                                           │
-│                                                                                                  │
+│  Views: /stats model · /stats tools · /stats heatmap                                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 "
 `;
 
 exports[`<StatsDisplay /> > Conditional Color Tests > renders success rate in yellow for medium values 1`] = `
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│  ◈ Session Stats                                                                 1s · 5 prompts  │
+│  ──────────────────────────────────────────────────────────────────────────────────────────────  │
+│  Interaction Summary                             Performance                                     │
+│  Session ID:     test-session-id                 Wall Time:      1s                              │
+│  Prompts:        5                               Agent Active:   0s                              │
+│  Tool Calls:     10 (✓ 9 ✗ 1)                      » API Time:   0s (0.0%)                       │
+│  Success Rate:   90.0%                             » Tool Time:  0s (0.0%)                       │
 │                                                                                                  │
-│  Session Stats                                                                                   │
-│                                                                                                  │
-│  Interaction Summary                                                                             │
-│  Session ID:                 test-session-id                                                     │
-│  Tool Calls:                 10 ( ✓ 9 x 1 )                                                      │
-│  Success Rate:               90.0%                                                               │
-│                                                                                                  │
-│  Performance                                                                                     │
-│  Wall Time:                  1s                                                                  │
-│  Agent Active:               0s                                                                  │
-│    » API Time:               0s (0.0%)                                                           │
-│    » Tool Time:              0s (0.0%)                                                           │
-│                                                                                                  │
+│  Views: /stats model · /stats tools · /stats heatmap                                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 "
 `;
 
 exports[`<StatsDisplay /> > Conditional Rendering Tests > hides Efficiency section when cache is not used 1`] = `
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│                                                                                                  │
-│  Session Stats                                                                                   │
-│                                                                                                  │
-│  Interaction Summary                                                                             │
-│  Session ID:                 test-session-id                                                     │
-│  Tool Calls:                 0 ( ✓ 0 x 0 )                                                       │
-│  Success Rate:               0.0%                                                                │
-│                                                                                                  │
-│  Performance                                                                                     │
-│  Wall Time:                  1s                                                                  │
-│  Agent Active:               100ms                                                               │
-│    » API Time:               100ms (100.0%)                                                      │
-│    » Tool Time:              0s (0.0%)                                                           │
-│                                                                                                  │
-│                                                                                                  │
-│  Model Usage                                                                                     │
-│  Use /model to switch NVIDIA NIM models                                                          │
-│                                                                                                  │
-│  Model                           Reqs  Input Tokens   Cache Reads Output Tokens                  │
+│  ◈ Session Stats                                                                 1s · 5 prompts  │
 │  ──────────────────────────────────────────────────────────────────────────────────────────────  │
-│  m31a-2.5-pro                       1           100             0           100                  │
+│  Interaction Summary                             Performance                                     │
+│  Session ID:     test-session-id                 Wall Time:      1s                              │
+│  Prompts:        5                               Agent Active:   100ms                           │
+│  Tool Calls:     0 (✓ 0 ✗ 0)                     Time Split:     ██████████ 100% API / 0%        │
+│  Success Rate:   0.0%                              » API Time:   100ms (100.0%)                  │
+│                                                    » Tool Time:  0s (0.0%)                       │
+│                                                  API Requests:   1 · avg 100ms                   │
+│                                                  Total Tokens:   200                             │
+│                                                    » In / Out:   100 / 100                       │
+│                                                                                                  │
+│  Model Usage                                                 /model to switch model or provider  │
+│  Model                                   Reqs     Avg  Input Tokens  Cache Reads  Output Tokens  │
+│  ──────────────────────────────────────────────────────────────────────────────────────────────  │
+│  m31a-2.5-pro                               1   100ms           100            0            100  │
+│                                                                                                  │
+│  Views: /stats model · /stats tools · /stats heatmap                                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 "
 `;
 
 exports[`<StatsDisplay /> > Conditional Rendering Tests > hides User Agreement when no decisions are made 1`] = `
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│  ◈ Session Stats                                                                 1s · 5 prompts  │
+│  ──────────────────────────────────────────────────────────────────────────────────────────────  │
+│  Interaction Summary                             Performance                                     │
+│  Session ID:     test-session-id                 Wall Time:      1s                              │
+│  Prompts:        5                               Agent Active:   123ms                           │
+│  Tool Calls:     2 (✓ 1 ✗ 1)                     Time Split:     ░░░░░░░░░░ 0% API / 100%        │
+│  Success Rate:   50.0%                             » API Time:   0s (0.0%)                       │
+│                                                    » Tool Time:  123ms (100.0%)                  │
 │                                                                                                  │
-│  Session Stats                                                                                   │
+│  Top Tools                                                                        1 active tool  │
+│  Tool                                                          Calls  Success      Avg    Total  │
+│  ──────────────────────────────────────────────────────────────────────────────────────────────  │
+│  test-tool                                                         2      50%     62ms    123ms  │
 │                                                                                                  │
-│  Interaction Summary                                                                             │
-│  Session ID:                 test-session-id                                                     │
-│  Tool Calls:                 2 ( ✓ 1 x 1 )                                                       │
-│  Success Rate:               50.0%                                                               │
-│                                                                                                  │
-│  Performance                                                                                     │
-│  Wall Time:                  1s                                                                  │
-│  Agent Active:               123ms                                                               │
-│    » API Time:               0s (0.0%)                                                           │
-│    » Tool Time:              123ms (100.0%)                                                      │
-│                                                                                                  │
+│  Views: /stats model · /stats tools · /stats heatmap                                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 "
 `;
 
 exports[`<StatsDisplay /> > Title Rendering > renders the custom title when a title prop is provided 1`] = `
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│  Agent powering down. Goodbye!                                                   1s · 5 prompts  │
+│  ──────────────────────────────────────────────────────────────────────────────────────────────  │
+│  Interaction Summary                             Performance                                     │
+│  Session ID:     test-session-id                 Wall Time:      1s                              │
+│  Prompts:        5                               Agent Active:   0s                              │
+│  Tool Calls:     0 (✓ 0 ✗ 0)                       » API Time:   0s (0.0%)                       │
+│  Success Rate:   0.0%                              » Tool Time:  0s (0.0%)                       │
 │                                                                                                  │
-│  Agent powering down. Goodbye!                                                                   │
-│                                                                                                  │
-│  Interaction Summary                                                                             │
-│  Session ID:                 test-session-id                                                     │
-│  Tool Calls:                 0 ( ✓ 0 x 0 )                                                       │
-│  Success Rate:               0.0%                                                                │
-│                                                                                                  │
-│  Performance                                                                                     │
-│  Wall Time:                  1s                                                                  │
-│  Agent Active:               0s                                                                  │
-│    » API Time:               0s (0.0%)                                                           │
-│    » Tool Time:              0s (0.0%)                                                           │
-│                                                                                                  │
+│  Views: /stats model · /stats tools · /stats heatmap                                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 "
 `;
 
 exports[`<StatsDisplay /> > Title Rendering > renders the default title when no title prop is provided 1`] = `
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│  ◈ Session Stats                                                                 1s · 5 prompts  │
+│  ──────────────────────────────────────────────────────────────────────────────────────────────  │
+│  Interaction Summary                             Performance                                     │
+│  Session ID:     test-session-id                 Wall Time:      1s                              │
+│  Prompts:        5                               Agent Active:   0s                              │
+│  Tool Calls:     0 (✓ 0 ✗ 0)                       » API Time:   0s (0.0%)                       │
+│  Success Rate:   0.0%                              » Tool Time:  0s (0.0%)                       │
 │                                                                                                  │
-│  Session Stats                                                                                   │
-│                                                                                                  │
-│  Interaction Summary                                                                             │
-│  Session ID:                 test-session-id                                                     │
-│  Tool Calls:                 0 ( ✓ 0 x 0 )                                                       │
-│  Success Rate:               0.0%                                                                │
-│                                                                                                  │
-│  Performance                                                                                     │
-│  Wall Time:                  1s                                                                  │
-│  Agent Active:               0s                                                                  │
-│    » API Time:               0s (0.0%)                                                           │
-│    » Tool Time:              0s (0.0%)                                                           │
-│                                                                                                  │
+│  Views: /stats model · /stats tools · /stats heatmap                                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 "
 `;
 
 exports[`<StatsDisplay /> > renders a table with two models correctly 1`] = `
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│                                                                                                  │
-│  Session Stats                                                                                   │
-│                                                                                                  │
-│  Interaction Summary                                                                             │
-│  Session ID:                 test-session-id                                                     │
-│  Tool Calls:                 0 ( ✓ 0 x 0 )                                                       │
-│  Success Rate:               0.0%                                                                │
-│                                                                                                  │
-│  Performance                                                                                     │
-│  Wall Time:                  1s                                                                  │
-│  Agent Active:               19.5s                                                               │
-│    » API Time:               19.5s (100.0%)                                                      │
-│    » Tool Time:              0s (0.0%)                                                           │
-│                                                                                                  │
-│                                                                                                  │
-│  Model Usage                                                                                     │
-│  Use /model to switch NVIDIA NIM models                                                          │
-│                                                                                                  │
-│  Model                           Reqs  Input Tokens   Cache Reads Output Tokens                  │
+│  ◈ Session Stats                                                                 1s · 5 prompts  │
 │  ──────────────────────────────────────────────────────────────────────────────────────────────  │
-│  m31a-2.5-pro                       3         1,000           500         2,000                  │
-│  m31a-2.5-flash                     5        25,000        10,000        15,000                  │
+│  Interaction Summary                             Performance                                     │
+│  Session ID:     test-session-id                 Wall Time:      1s                              │
+│  Prompts:        5                               Agent Active:   19.5s                           │
+│  Tool Calls:     0 (✓ 0 ✗ 0)                     Time Split:     ██████████ 100% API / 0%        │
+│  Success Rate:   0.0%                              » API Time:   19.5s (100.0%)                  │
+│                                                    » Tool Time:  0s (0.0%)                       │
+│                                                  API Requests:   8 (1 err) · avg 2.4s            │
+│                                                  Total Tokens:   150,043,234                     │
+│                                                    » In / Out:   26,000 / 17,000                 │
+│                                                    » Extra:      think 2,100 · tool 1,050        │
+│                                                  Cache Hit Rate: 40.4% (10,500 cached)           │
+│                                                                                                  │
+│  Model Usage                                                 /model to switch model or provider  │
+│  Model                                   Reqs     Avg  Input Tokens  Cache Reads  Output Tokens  │
+│  ──────────────────────────────────────────────────────────────────────────────────────────────  │
+│  m31a-2.5-pro                               3    5.0s         1,000          500          2,000  │
+│  m31a-2.5-flash                          5/1!   900ms        25,000       10,000         15,000  │
+│                                                                                                  │
+│  Views: /stats model · /stats tools · /stats heatmap                                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 "
 `;
 
 exports[`<StatsDisplay /> > renders all sections when all data is present 1`] = `
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│                                                                                                  │
-│  Session Stats                                                                                   │
-│                                                                                                  │
-│  Interaction Summary                                                                             │
-│  Session ID:                 test-session-id                                                     │
-│  Tool Calls:                 2 ( ✓ 1 x 1 )                                                       │
-│  Success Rate:               50.0%                                                               │
-│  User Agreement:             100.0% (1 reviewed)                                                 │
-│                                                                                                  │
-│  Performance                                                                                     │
-│  Wall Time:                  1s                                                                  │
-│  Agent Active:               223ms                                                               │
-│    » API Time:               100ms (44.8%)                                                       │
-│    » Tool Time:              123ms (55.2%)                                                       │
-│                                                                                                  │
-│                                                                                                  │
-│  Model Usage                                                                                     │
-│  Use /model to switch NVIDIA NIM models                                                          │
-│                                                                                                  │
-│  Model                           Reqs  Input Tokens   Cache Reads Output Tokens                  │
+│  ◈ Session Stats                                                                 1s · 5 prompts  │
 │  ──────────────────────────────────────────────────────────────────────────────────────────────  │
-│  m31a-2.5-pro                       1           100            50           100                  │
+│  Interaction Summary                             Performance                                     │
+│  Session ID:     test-session-id                 Wall Time:      1s                              │
+│  Prompts:        5                               Agent Active:   223ms                           │
+│  Tool Calls:     2 (✓ 1 ✗ 1)                     Time Split:     ████░░░░░░ 45% API / 55%        │
+│  Success Rate:   50.0%                             » API Time:   100ms (44.8%)                   │
+│  User Agreement: 100.0% (1 reviewed)               » Tool Time:  123ms (55.2%)                   │
+│                                                  API Requests:   1 · avg 100ms                   │
+│                                                  Total Tokens:   250                             │
+│                                                    » In / Out:   100 / 100                       │
+│                                                  Cache Hit Rate: 50.0% (50 cached)               │
+│                                                                                                  │
+│  Model Usage                                                 /model to switch model or provider  │
+│  Model                                   Reqs     Avg  Input Tokens  Cache Reads  Output Tokens  │
+│  ──────────────────────────────────────────────────────────────────────────────────────────────  │
+│  m31a-2.5-pro                               1   100ms           100           50            100  │
+│                                                                                                  │
+│  Top Tools                                                                        1 active tool  │
+│  Tool                                                          Calls  Success      Avg    Total  │
+│  ──────────────────────────────────────────────────────────────────────────────────────────────  │
+│  test-tool                                                         2      50%     62ms    123ms  │
+│                                                                                                  │
+│  Views: /stats model · /stats tools · /stats heatmap                                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 "
 `;
 
 exports[`<StatsDisplay /> > renders only the Performance section in its zero state 1`] = `
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
+│  ◈ Session Stats                                                                 1s · 5 prompts  │
+│  ──────────────────────────────────────────────────────────────────────────────────────────────  │
+│  Interaction Summary                             Performance                                     │
+│  Session ID:     test-session-id                 Wall Time:      1s                              │
+│  Prompts:        5                               Agent Active:   0s                              │
+│  Tool Calls:     0 (✓ 0 ✗ 0)                       » API Time:   0s (0.0%)                       │
+│  Success Rate:   0.0%                              » Tool Time:  0s (0.0%)                       │
 │                                                                                                  │
-│  Session Stats                                                                                   │
-│                                                                                                  │
-│  Interaction Summary                                                                             │
-│  Session ID:                 test-session-id                                                     │
-│  Tool Calls:                 0 ( ✓ 0 x 0 )                                                       │
-│  Success Rate:               0.0%                                                                │
-│                                                                                                  │
-│  Performance                                                                                     │
-│  Wall Time:                  1s                                                                  │
-│  Agent Active:               0s                                                                  │
-│    » API Time:               0s (0.0%)                                                           │
-│    » Tool Time:              0s (0.0%)                                                           │
-│                                                                                                  │
+│  Views: /stats model · /stats tools · /stats heatmap                                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 "
 `;
 
 exports[`<StatsDisplay /> > renders role breakdown correctly under models 1`] = `
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│                                                                                                  │
-│  Session Stats                                                                                   │
-│                                                                                                  │
-│  Interaction Summary                                                                             │
-│  Session ID:                 test-session-id                                                     │
-│  Tool Calls:                 0 ( ✓ 0 x 0 )                                                       │
-│  Success Rate:               0.0%                                                                │
-│                                                                                                  │
-│  Performance                                                                                     │
-│  Wall Time:                  1s                                                                  │
-│  Agent Active:               10.0s                                                               │
-│    » API Time:               10.0s (100.0%)                                                      │
-│    » Tool Time:              0s (0.0%)                                                           │
-│                                                                                                  │
-│                                                                                                  │
-│  Model Usage                                                                                     │
-│  Use /model to switch NVIDIA NIM models                                                          │
-│                                                                                                  │
-│  Model                           Reqs  Input Tokens   Cache Reads Output Tokens                  │
+│  ◈ Session Stats                                                                 1s · 5 prompts  │
 │  ──────────────────────────────────────────────────────────────────────────────────────────────  │
-│  m31a-2.5-flash                    10         1,200           200         2,000                  │
-│    ↳ main                           7           900           100         1,500                  │
-│    ↳ utility_tool                   3           300           100           500                  │
+│  Interaction Summary                             Performance                                     │
+│  Session ID:     test-session-id                 Wall Time:      1s                              │
+│  Prompts:        5                               Agent Active:   10.0s                           │
+│  Tool Calls:     0 (✓ 0 ✗ 0)                     Time Split:     ██████████ 100% API / 0%        │
+│  Success Rate:   0.0%                              » API Time:   10.0s (100.0%)                  │
+│                                                    » Tool Time:  0s (0.0%)                       │
+│                                                  API Requests:   10 · avg 1.0s                   │
+│                                                  Total Tokens:   3,200                           │
+│                                                    » In / Out:   1,200 / 2,000                   │
+│                                                  Cache Hit Rate: 16.7% (200 cached)              │
+│                                                                                                  │
+│  Model Usage                                                 /model to switch model or provider  │
+│  Model                                   Reqs     Avg  Input Tokens  Cache Reads  Output Tokens  │
+│  ──────────────────────────────────────────────────────────────────────────────────────────────  │
+│  m31a-2.5-flash                            10    1.0s         1,200          200          2,000  │
+│    ↳ main                                   7    1.0s           900          100          1,500  │
+│    ↳ utility_tool                           3    1.0s           300          100            500  │
+│                                                                                                  │
+│  Views: /stats model · /stats tools · /stats heatmap                                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 "
 `;
 
 exports[`<StatsDisplay /> > resolves pro alias to DEFAULT_M31A_MODEL in the model usage table 1`] = `
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│                                                                                                  │
-│  Session Stats                                                                                   │
-│                                                                                                  │
-│  Interaction Summary                                                                             │
-│  Session ID:                 test-session-id                                                     │
-│  Tool Calls:                 0 ( ✓ 0 x 0 )                                                       │
-│  Success Rate:               0.0%                                                                │
-│                                                                                                  │
-│  Performance                                                                                     │
-│  Wall Time:                  1s                                                                  │
-│  Agent Active:               3.0s                                                                │
-│    » API Time:               3.0s (100.0%)                                                       │
-│    » Tool Time:              0s (0.0%)                                                           │
-│                                                                                                  │
-│                                                                                                  │
-│  Model Usage                                                                                     │
-│  Use /model to switch NVIDIA NIM models                                                          │
-│                                                                                                  │
-│  Model                           Reqs  Input Tokens   Cache Reads Output Tokens                  │
+│  ◈ Session Stats                                                                 1s · 5 prompts  │
 │  ──────────────────────────────────────────────────────────────────────────────────────────────  │
-│  nvidia/nemotron-3-ultra-550…       5         2,000           500         3,000                  │
+│  Interaction Summary                             Performance                                     │
+│  Session ID:     test-session-id                 Wall Time:      1s                              │
+│  Prompts:        5                               Agent Active:   3.0s                            │
+│  Tool Calls:     0 (✓ 0 ✗ 0)                     Time Split:     ██████████ 100% API / 0%        │
+│  Success Rate:   0.0%                              » API Time:   3.0s (100.0%)                   │
+│                                                    » Tool Time:  0s (0.0%)                       │
+│                                                  API Requests:   5 · avg 600ms                   │
+│                                                  Total Tokens:   5,000                           │
+│                                                    » In / Out:   2,000 / 3,000                   │
+│                                                    » Extra:      think 100 · tool 50             │
+│                                                  Cache Hit Rate: 25.0% (500 cached)              │
+│                                                                                                  │
+│  Model Usage                                                 /model to switch model or provider  │
+│  Model                                   Reqs     Avg  Input Tokens  Cache Reads  Output Tokens  │
+│  ──────────────────────────────────────────────────────────────────────────────────────────────  │
+│  nvidia/nemotron-3-ultra-550b-a55b          5   600ms         2,000          500          3,000  │
+│                                                                                                  │
+│  Views: /stats model · /stats tools · /stats heatmap                                             │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 "
 `;

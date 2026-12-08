@@ -12,7 +12,6 @@ import { INTERACTIVE_SHELL_WAITING_PHRASE } from '../hooks/usePhraseCycler.js';
 import { LoadingIndicator } from './LoadingIndicator.js';
 import { StatusDisplay } from './StatusDisplay.js';
 import { ContextUsageDisplay } from './ContextUsageDisplay.js';
-import { HorizontalLine } from './shared/HorizontalLine.js';
 import { ApprovalModeIndicator } from './ApprovalModeIndicator.js';
 import { ShellModeIndicator } from './ShellModeIndicator.js';
 import { RawMarkdownIndicator } from './RawMarkdownIndicator.js';
@@ -260,6 +259,15 @@ export const StatusRow: React.FC<StatusRowProps> = React.memo(
         !isNarrow,
     );
 
+    const hasProactiveTip = Boolean(
+      showTips &&
+        uiState.currentTip &&
+        !(
+          isInteractiveShellWaiting &&
+          uiState.currentTip === INTERACTIVE_SHELL_WAITING_PHRASE
+        ),
+    );
+
     const showRow1Minimal =
       showLoadingIndicator ||
       uiState.activeHooks.length > 0 ||
@@ -269,8 +277,12 @@ export const StatusRow: React.FC<StatusRowProps> = React.memo(
       (Boolean(modeContentObj) && !hideUiDetailsForSuggestions) ||
       showMinimalContext;
 
-    const showRow1 = showUiDetails || showRow1Minimal;
     const showRow2 = showUiDetails || showRow2Minimal;
+    const hasRow1ContentForFullUi =
+      hasStatus || isInteractiveShellWaiting || hasProactiveTip;
+    const showRow1 = showUiDetails ? hasRow1ContentForFullUi : showRow1Minimal;
+    const inlineIdleShortcutHint =
+      showUiDetails && showRow2 && !showRow1 && showTipLine;
 
     const onStatusResize = useCallback((width: number) => {
       if (width > 0) setStatusWidth(width);
@@ -391,15 +403,6 @@ export const StatusRow: React.FC<StatusRowProps> = React.memo(
           </Box>
         )}
 
-        {/* Internal Separator */}
-        {showRow1 &&
-          showRow2 &&
-          (showUiDetails || (showRow1Minimal && showRow2Minimal)) && (
-            <Box width="100%">
-              <HorizontalLine dim />
-            </Box>
-          )}
-
         {/* Row 2: Modes & Context */}
         {showRow2 && (
           <Box
@@ -482,6 +485,14 @@ export const StatusRow: React.FC<StatusRowProps> = React.memo(
                     }
                     terminalWidth={terminalWidth}
                   />
+                </Box>
+              )}
+              {inlineIdleShortcutHint && (
+                <Box
+                  marginLeft={LAYOUT.INDICATOR_LEFT_MARGIN}
+                  marginRight={LAYOUT.TIP_RIGHT_MARGIN_WIDE}
+                >
+                  {renderTipNode()}
                 </Box>
               )}
             </Box>

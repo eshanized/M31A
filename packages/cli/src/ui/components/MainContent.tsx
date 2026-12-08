@@ -574,20 +574,39 @@ export const MainContent = () => {
     return null;
   }
 
+  const isStartupOnlyHistory =
+    uiState.history.length > 0 &&
+    uiState.history.every((item) => item.type === 'warning');
+
   const showStartScreen =
     !isScreenReaderEnabled &&
     !confirmingTool &&
-    uiState.history.length === 0 &&
-    uiState.pendingHistoryItems.length === 0;
+    uiState.pendingHistoryItems.length === 0 &&
+    (uiState.history.length === 0 || isStartupOnlyHistory);
 
   if (showStartScreen) {
-    return (
+    const startScreenNode = (
       <StartScreen
         version={version}
         showDetails={showHeaderDetails}
         centered={isAlternateBufferOrTerminalBuffer}
       />
     );
+
+    if (isStartupOnlyHistory && historyItems.length > 0) {
+      return (
+        <Box
+          flexDirection="column"
+          width="100%"
+          flexGrow={isAlternateBufferOrTerminalBuffer ? 1 : undefined}
+        >
+          {historyItems}
+          {startScreenNode}
+        </Box>
+      );
+    }
+
+    return startScreenNode;
   }
 
   if (isAlternateBufferOrTerminalBuffer) {

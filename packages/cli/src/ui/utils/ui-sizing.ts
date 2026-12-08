@@ -21,7 +21,7 @@ export const calculateSidebarWidth = (
   if (!showSidebar || terminalWidth < SIDEBAR_MIN_TERMINAL_WIDTH) {
     return 0;
   }
-  return Math.min(34, Math.max(26, Math.floor(terminalWidth * 0.25)));
+  return Math.max(24, Math.floor((terminalWidth * 25) / 100));
 };
 
 export const calculateContentAreaWidth = (

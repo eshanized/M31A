@@ -38,23 +38,23 @@ export const ApprovalModeIndicator: React.FC<ApprovalModeIndicatorProps> = ({
   switch (approvalMode) {
     case ApprovalMode.AUTO_EDIT:
       textColor = theme.status.warning;
-      textContent = `[◈ ${formatApprovalModeLabel(approvalMode)}]`;
+      textContent = `◈ ${formatApprovalModeLabel(approvalMode)}`;
       subText = allowPlanMode ? `${cycleHint} to plan` : `${cycleHint} to act`;
       break;
     case ApprovalMode.PLAN:
       textColor = theme.status.success;
-      textContent = `[◈ ${formatApprovalModeLabel(approvalMode)}]`;
+      textContent = `◈ ${formatApprovalModeLabel(approvalMode)}`;
       subText = `${cycleHint} to act`;
       break;
     case ApprovalMode.YOLO:
       textColor = theme.status.error;
-      textContent = `[${formatApprovalModeLabel(approvalMode)}]`;
+      textContent = `${formatApprovalModeLabel(approvalMode)}`;
       subText = yoloHint;
       break;
     case ApprovalMode.DEFAULT:
     default:
       textColor = theme.text.accent;
-      textContent = `[◈ ${formatApprovalModeLabel(approvalMode)}]`;
+      textContent = `◈ ${formatApprovalModeLabel(approvalMode)}`;
       subText = `${cycleHint} to accept edits`;
       break;
   }

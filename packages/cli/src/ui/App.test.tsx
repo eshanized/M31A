@@ -273,4 +273,73 @@ describe('App', () => {
       unmount();
     });
   });
+
+  describe('Responsive and warning layout verification', () => {
+    it('renders StartScreen alongside Sidebar on wide terminals without duplicating workspace/session cards', async () => {
+      (useIsScreenReaderEnabled as Mock).mockReturnValue(false);
+      const { lastFrame, unmount } = await renderWithProviders(<App />, {
+        width: 120,
+        uiState: {
+          ...mockUIState,
+          terminalWidth: 120,
+          terminalHeight: 30,
+          sidebarWidth: 26,
+          mainAreaWidth: 92,
+          branchName: 'main',
+          currentModel: 'nvidia/nemotron-3-ultra-550b-a55b',
+        },
+        settings: createMockSettings({ ui: { useAlternateBuffer: true } }),
+      });
+
+      const frame = lastFrame();
+      expect(frame).toContain('◈ M31A');
+      expect(frame).toContain('Quick start');
+      expect(frame).toContain('workspace');
+      expect(frame).not.toContain('▸ Workspace');
+      expect(frame).not.toContain('▸ Session');
+      unmount();
+    });
+
+    it('renders cleanly in narrow and short terminal dimensions', async () => {
+      (useIsScreenReaderEnabled as Mock).mockReturnValue(false);
+      const { lastFrame, unmount } = await renderWithProviders(<App />, {
+        width: 60,
+        uiState: {
+          ...mockUIState,
+          terminalWidth: 60,
+          terminalHeight: 16,
+          sidebarWidth: 0,
+          mainAreaWidth: 60,
+        },
+        settings: createMockSettings({ ui: { useAlternateBuffer: false } }),
+      });
+
+      const frame = lastFrame();
+      expect(frame).toContain('◈ M31A');
+      expect(frame).toContain('What can I help you build today?');
+      expect(frame).toContain('Alt+1 Explore codebase');
+      expect(frame).not.toContain('Alt+S hide');
+      unmount();
+    });
+
+    it('preserves StartScreen and startup warnings together on initial screen', async () => {
+      (useIsScreenReaderEnabled as Mock).mockReturnValue(false);
+      const { lastFrame, unmount } = await renderWithProviders(<App />, {
+        width: 100,
+        uiState: {
+          ...mockUIState,
+          terminalWidth: 100,
+          terminalHeight: 24,
+          history: [{ id: 1, type: 'warning', text: 'Startup warning notice' }],
+        },
+        settings: createMockSettings({ ui: { useAlternateBuffer: true } }),
+      });
+
+      const frame = lastFrame();
+      expect(frame).toContain('HistoryItemDisplay');
+      expect(frame).toContain('What can I help you build today?');
+      expect(frame).toContain('Quick start');
+      unmount();
+    });
+  });
 });

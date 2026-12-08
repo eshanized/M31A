@@ -1,6 +1,8 @@
 # Makefile for m31a
 
-.PHONY: help install build build-sandbox build-all test lint format preflight clean start debug release run-npx create-alias install-local uninstall-local
+.PHONY: help install build build-sandbox build-all build-binary package-arch install-arch test lint format preflight clean start debug release run-npx create-alias install-local uninstall-local
+
+SKIP_INSTALL ?= true
 
 help:
 	@echo "Makefile for m31a"
@@ -9,6 +11,9 @@ help:
 	@echo "  make install          - Install npm dependencies"
 	@echo "  make build            - Build the main project"
 	@echo "  make build-all        - Build the main project and sandbox"
+	@echo "  make build-binary     - Build the standalone SEA binary (SKIP_INSTALL=$(SKIP_INSTALL))"
+	@echo "  make package-arch     - Build the SEA binary and Arch Linux package"
+	@echo "  make install-arch     - Build and install the Arch Linux package via pacman"
 	@echo "  make test             - Run the test suite"
 	@echo "  make lint             - Lint the code"
 	@echo "  make format           - Format the code"
@@ -65,3 +70,14 @@ install-local:
 
 uninstall-local:
 	npm config set prefix ~/.npm-global && export PATH=~/.npm-global/bin:$$PATH && npm unlink m31a
+
+build-binary:
+	SKIP_INSTALL=$(SKIP_INSTALL) npm run build:binary
+
+package-arch: build-binary
+	node scripts/packaging/build-linux-packages.mjs --formats arch
+
+install-arch: package-arch
+	@pkg=$$(node -e "import { readFileSync } from 'node:fs'; import { resolveArtifactPaths } from './scripts/packaging/metadata.mjs'; const v = JSON.parse(readFileSync('package.json', 'utf8')).version; console.log(resolveArtifactPaths({ rawVersion: v, target: 'linux-x64', outDir: 'dist/installers/linux-x64' }).arch);"); \
+	echo "Installing $$pkg..."; \
+	sudo pacman -U --noconfirm "$$pkg"

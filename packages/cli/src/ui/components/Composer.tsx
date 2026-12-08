@@ -33,7 +33,7 @@ export const Composer = ({ isFocused = true }: { isFocused?: boolean }) => {
   const contentWidth = hasSidebar
     ? uiState.mainAreaWidth || uiState.terminalWidth || terminalWidth
     : uiState.terminalWidth || terminalWidth;
-  const isNarrow = isNarrowWidth(hasSidebar ? contentWidth : terminalWidth);
+  const isNarrow = isNarrowWidth(contentWidth);
   const debugConsoleMaxHeight = Math.floor(Math.max(terminalHeight * 0.2, 5));
   const [suggestionsVisible, setSuggestionsVisible] = useState(false);
 
@@ -110,7 +110,7 @@ export const Composer = ({ isFocused = true }: { isFocused?: boolean }) => {
 
       {showShortcutsHelp && <ShortcutsHelp />}
 
-      {(showUiDetails || showMinimalToast) && (
+      {showMinimalToast && (
         <Box minHeight={1} marginLeft={isNarrow ? 0 : 1}>
           <ToastDisplay />
         </Box>

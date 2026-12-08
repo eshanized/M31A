@@ -155,6 +155,8 @@ export const HistoryItemDisplay: React.FC<HistoryItemDisplayProps> = ({
         <StatsDisplay
           duration={itemForDisplay.duration}
           selectedAuthType={itemForDisplay.selectedAuthType}
+          currentModel={itemForDisplay.currentModel}
+          terminalWidth={terminalWidth}
         />
       )}
       {itemForDisplay.type === 'model_stats' && (

@@ -1612,5 +1612,90 @@ describe('MainContent', () => {
 
       unmount();
     });
+
+    it('keeps StartScreen and startup warnings visible when history only has warnings, then transitions on first user item', async () => {
+      vi.mocked(useAlternateBuffer).mockReturnValue(false);
+
+      let applyLayout: ((layout: Partial<UIState>) => void) | undefined;
+      const TransitionHarness = () => {
+        const outerState = useUIState();
+        const [layout, setLayout] = useState<Partial<UIState>>({});
+        applyLayout = (next) => setLayout((prev) => ({ ...prev, ...next }));
+        return (
+          <UIStateContext.Provider value={{ ...outerState, ...layout }}>
+            <MainContent />
+          </UIStateContext.Provider>
+        );
+      };
+
+      const startupWarning: HistoryItem = {
+        id: 1,
+        type: 'warning',
+        text: 'Deprecated setting detected',
+      };
+
+      const { lastFrame, unmount } = await renderWithProviders(
+        <TransitionHarness />,
+        {
+          uiState: {
+            ...defaultMockUiState,
+            history: [startupWarning],
+            pendingHistoryItems: [],
+            terminalWidth: 100,
+            mainAreaWidth: 100,
+          } as Partial<UIState>,
+          config: makeFakeConfig({ useAlternateBuffer: false }),
+        },
+      );
+
+      const initialFrame = lastFrame();
+      expect(initialFrame).toContain('Deprecated setting detected');
+      expect(initialFrame).toContain('What can I help you build today?');
+      expect(initialFrame).toContain('Quick start');
+      expect(initialFrame).not.toContain('AppHeader(full)');
+
+      act(() => {
+        applyLayout?.({
+          history: [
+            startupWarning,
+            { id: 2, type: 'user', text: 'First prompt' },
+          ],
+        });
+      });
+
+      await waitFor(() => {
+        const frame = lastFrame();
+        expect(frame).toContain('AppHeader(full)');
+        expect(frame).toContain('Deprecated setting detected');
+        expect(frame).toContain('First prompt');
+        expect(frame).not.toContain('Quick start');
+      });
+
+      unmount();
+    });
+
+    it('does not show StartScreen when history contains non-warning items like info', async () => {
+      vi.mocked(useAlternateBuffer).mockReturnValue(true);
+
+      const { lastFrame, unmount } = await renderWithProviders(
+        <MainContent />,
+        {
+          uiState: {
+            ...defaultMockUiState,
+            history: [{ id: 1, type: 'info', text: 'System notice' }],
+            pendingHistoryItems: [],
+            terminalWidth: 100,
+            mainAreaWidth: 100,
+          } as Partial<UIState>,
+          config: makeFakeConfig({ useAlternateBuffer: true }),
+        },
+      );
+
+      const frame = lastFrame();
+      expect(frame).toContain('AppHeader(full)');
+      expect(frame).toContain('System notice');
+      expect(frame).not.toContain('Quick start');
+      unmount();
+    });
   });
 });

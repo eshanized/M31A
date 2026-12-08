@@ -10,7 +10,10 @@ import {
   AuthType,
   NVIDIA_NIM_PROVIDER_ID,
   getProviderMetadata,
+  listBuiltInProviderMetadata,
+  normalizeProviderId,
   type Config,
+  type ProviderConfigInput,
 } from '@m31a/core';
 import { theme } from '../semantic-colors.js';
 import { ConsoleSummaryDisplay } from './ConsoleSummaryDisplay.js';
@@ -33,23 +36,161 @@ import { formatCompactTokenCount } from '../utils/formatters.js';
 
 const HOSTNAME = os.hostname();
 
+export interface ProviderKeyStatus {
+  id: string;
+  displayName: string;
+  badge: string;
+  configured: boolean;
+  active: boolean;
+  requiresApiKey: boolean;
+}
+
 /**
- * Checks whether an API key is configured for the active provider without ever exposing the key value.
+ * Resolves the normalized active provider ID from config, defaulting to NVIDIA NIM.
  */
-export function hasActiveProviderKey(config: Config): boolean {
-  const activeProvider =
+export function getActiveProviderId(config: Config): string {
+  const raw =
+    config.getContentGeneratorConfig?.()?.provider ??
     config.getActiveProvider?.() ??
     config.getProvider?.() ??
     NVIDIA_NIM_PROVIDER_ID;
-  const meta = getProviderMetadata(activeProvider);
-  const envKey = meta?.apiKeyEnvVar
-    ? process.env[meta.apiKeyEnvVar]
-    : undefined;
-  return Boolean(
-    envKey ||
-      config.getContentGeneratorConfig()?.apiKey ||
-      config.getProviderConfig?.()?.apiKey,
+  const normalized =
+    typeof normalizeProviderId === 'function'
+      ? normalizeProviderId(raw)
+      : raw.trim().toLowerCase();
+  return normalized || NVIDIA_NIM_PROVIDER_ID;
+}
+
+/**
+ * Collects API key configuration status across all built-in and custom providers
+ * without ever exposing secret values.
+ */
+export function getProviderKeyStatuses(
+  config: Config,
+  storedProviderKeys: Record<string, boolean> = {},
+): ProviderKeyStatus[] {
+  const activeProvider = getActiveProviderId(config);
+  const contentGenConfig = config.getContentGeneratorConfig?.();
+  const activeProviderConfigKey = config.getProviderConfig?.()?.apiKey?.trim();
+  const rawCustomProviders = config.getProviders?.() ?? {};
+  const configEnv = (config as { env?: Record<string, string | undefined> })
+    .env;
+  const catalogueService = config.getModelCatalogueService?.();
+
+  const normalize = (id: string) =>
+    typeof normalizeProviderId === 'function'
+      ? normalizeProviderId(id)
+      : id.trim().toLowerCase();
+
+  const customProviders = new Map<string, ProviderConfigInput>();
+  for (const [key, value] of Object.entries(rawCustomProviders)) {
+    if (value) {
+      customProviders.set(normalize(value.id || key), value);
+    }
+  }
+
+  const builtIns =
+    typeof listBuiltInProviderMetadata === 'function'
+      ? listBuiltInProviderMetadata()
+      : [];
+  const statuses: ProviderKeyStatus[] = [];
+  const seen = new Set<string>();
+
+  const checkConfigured = (
+    id: string,
+    envVar: string | undefined,
+    customCfgKey: string | undefined,
+  ): boolean => {
+    const envVal = envVar
+      ? process.env[envVar]?.trim() || configEnv?.[envVar]?.trim()
+      : undefined;
+    const activeKey =
+      id === activeProvider
+        ? contentGenConfig?.apiKey?.trim() || activeProviderConfigKey
+        : undefined;
+    const snapshot = catalogueService?.getSnapshotSync?.(id);
+    const snapshotConfigured = Boolean(
+      snapshot && snapshot.status !== 'not_configured',
+    );
+    return Boolean(
+      envVal ||
+        customCfgKey ||
+        activeKey ||
+        storedProviderKeys[id] ||
+        snapshotConfigured,
+    );
+  };
+
+  for (const meta of builtIns) {
+    const id = normalize(meta.id);
+    seen.add(id);
+    const customCfg = customProviders.get(id);
+    statuses.push({
+      id,
+      displayName: meta.displayName,
+      badge: id === NVIDIA_NIM_PROVIDER_ID ? 'NIM' : meta.displayName,
+      configured: checkConfigured(id, meta.apiKeyEnvVar, customCfg?.apiKey),
+      active: id === activeProvider,
+      requiresApiKey: meta.requiresApiKey,
+    });
+  }
+
+  for (const [id, customCfg] of customProviders.entries()) {
+    if (seen.has(id)) {
+      continue;
+    }
+    seen.add(id);
+    const displayName = customCfg.displayName?.trim() || customCfg.id || id;
+    statuses.push({
+      id,
+      displayName,
+      badge: displayName,
+      configured: checkConfigured(id, undefined, customCfg.apiKey),
+      active: id === activeProvider,
+      requiresApiKey: false,
+    });
+  }
+
+  // Fallback for mocked tests where listBuiltInProviderMetadata is stubbed out.
+  if (statuses.length === 0) {
+    const meta =
+      typeof getProviderMetadata === 'function'
+        ? getProviderMetadata(activeProvider)
+        : undefined;
+    const envVar = meta?.apiKeyEnvVar ?? 'NVIDIA_API_KEY';
+    const displayName =
+      meta?.displayName ??
+      (activeProvider === NVIDIA_NIM_PROVIDER_ID
+        ? 'NVIDIA NIM'
+        : activeProvider);
+    statuses.push({
+      id: activeProvider,
+      displayName,
+      badge: activeProvider === NVIDIA_NIM_PROVIDER_ID ? 'NIM' : displayName,
+      configured: checkConfigured(
+        activeProvider,
+        envVar,
+        customProviders.get(activeProvider)?.apiKey,
+      ),
+      active: true,
+      requiresApiKey: meta?.requiresApiKey ?? true,
+    });
+  }
+
+  return statuses;
+}
+
+/**
+ * Checks whether an API key is configured for the active provider without ever exposing the key value.
+ */
+export function hasActiveProviderKey(
+  config: Config,
+  storedProviderKeys: Record<string, boolean> = {},
+): boolean {
+  const active = getProviderKeyStatuses(config, storedProviderKeys).find(
+    (entry) => entry.active,
   );
+  return active?.configured ?? false;
 }
 
 /**
@@ -105,14 +246,14 @@ export const SandboxIndicator: React.FC<{
 
   const sandbox = process.env['SANDBOX'];
   if (sandbox) {
-    return <Text color={theme.status.warning}>current process</Text>;
+    return <Text color={theme.status.success}>current process</Text>;
   }
 
   if (sandboxEnabled) {
-    return <Text color={theme.status.warning}>all tools</Text>;
+    return <Text color={theme.status.success}>all tools</Text>;
   }
 
-  return <Text color={theme.status.error}>no sandbox</Text>;
+  return <Text color={theme.text.secondary}>no sandbox</Text>;
 };
 
 function isSidebarItemId(id: string): id is SidebarItemId {
@@ -122,7 +263,10 @@ function isSidebarItemId(id: string): id is SidebarItemId {
 /**
  * Collects ordered workspace telemetry items shared by the Sidebar.
  */
-export function useStatusColumnItems(widthForContext: number): {
+export function useStatusColumnItems(
+  widthForContext: number,
+  storedProviderKeys: Record<string, boolean> = {},
+): {
   columns: StatusColumnItem[];
   showLabels: boolean;
 } {
@@ -342,10 +486,17 @@ export function useStatusColumnItems(widthForContext: number): {
       case 'auth': {
         if (!settings.merged.ui.showUserIdentity) break;
         if (!authType) break;
-        const displayStr =
-          authType === AuthType.USE_NVIDIA_NIM
-            ? `${authType} (${hasNvidiaNimKey(config) ? 'key ✓' : 'no key'})`
+        const statuses = getProviderKeyStatuses(config, storedProviderKeys);
+        const configuredCount = statuses.filter((s) => s.configured).length;
+        const activeEntry = statuses.find((s) => s.active);
+        const baseAuth =
+          authType === AuthType.USE_NVIDIA_NIM && activeEntry
+            ? `${activeEntry.badge} (${activeEntry.configured ? 'key ✓' : 'no key'})`
             : authType;
+        const displayStr =
+          statuses.length > 1
+            ? `${baseAuth} · ${configuredCount}/${statuses.length} keys`
+            : baseAuth;
         addCol(
           id,
           header,

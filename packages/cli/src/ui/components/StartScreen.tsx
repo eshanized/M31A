@@ -15,8 +15,7 @@ import { ThemedGradient } from './ThemedGradient.js';
 import { CliSpinner } from './CliSpinner.js';
 import { Banner } from './Banner.js';
 import { getProviderSummary } from './UserIdentity.js';
-import { getMascotIcon, longAsciiLogoCompactText } from './AsciiArt.js';
-import { getAsciiArtWidth } from '../utils/textUtils.js';
+import { HorizontalLine } from './shared/HorizontalLine.js';
 import { isCompactWidth } from '../utils/isNarrowWidth.js';
 import { formatCommand } from '../key/keybindingUtils.js';
 import { Command } from '../key/keyBindings.js';
@@ -85,8 +84,10 @@ export const StartScreen: React.FC<StartScreenProps> = ({
   const { bannerText } = useBanner(uiState.bannerData);
 
   const contentWidth = uiState.mainAreaWidth || uiState.terminalWidth || 80;
-  const cardWidth = Math.max(24, Math.min(contentWidth, 88));
+  const hasSidebar = (uiState.sidebarWidth ?? 0) > 0;
+  const cardWidth = Math.max(24, Math.min(contentWidth, 84));
   const isNarrow = isCompactWidth(cardWidth);
+  const isShortTerminal = (uiState.terminalHeight ?? 24) < 20;
 
   const approvalMode =
     uiState.showApprovalModeIndicator ??
@@ -117,13 +118,6 @@ export const StartScreen: React.FC<StartScreenProps> = ({
   const showBannerHero = !(
     settings.merged.ui.hideBanner || config.getScreenReader()
   );
-
-  const mascotIcon = getMascotIcon();
-  const compactWordmark = useMemo(() => {
-    const wordmark = longAsciiLogoCompactText.trim();
-    const minHeroWidth = getAsciiArtWidth(wordmark) + 12;
-    return contentWidth >= minHeroWidth ? wordmark : '';
-  }, [contentWidth]);
 
   const modeDescriptors = useMemo<ModeDescriptor[]>(() => {
     const items: ModeDescriptor[] = [
@@ -193,20 +187,20 @@ export const StartScreen: React.FC<StartScreenProps> = ({
     <Box
       flexDirection="column"
       alignItems="center"
-      justifyContent={centered ? 'center' : 'flex-start'}
+      justifyContent={centered && !isShortTerminal ? 'center' : 'flex-start'}
       flexGrow={centered ? 1 : undefined}
       width="100%"
-      paddingY={1}
+      paddingY={isShortTerminal ? 0 : 1}
     >
+      {/* Compact M31A Identity & Welcome */}
       {showBannerHero && (
-        <Box flexDirection="column" alignItems="center" marginBottom={1}>
+        <Box
+          width={cardWidth}
+          flexDirection="column"
+          marginBottom={1}
+          paddingX={1}
+        >
           <Box flexDirection="row" alignItems="center">
-            <ThemedGradient>
-              <Text>{compactWordmark || mascotIcon}</Text>
-            </ThemedGradient>
-          </Box>
-
-          <Box marginTop={1} flexDirection="row" alignItems="center">
             {uiState.updateInfo?.isUpdating ? (
               <>
                 <CliSpinner />
@@ -214,9 +208,8 @@ export const StartScreen: React.FC<StartScreenProps> = ({
               </>
             ) : (
               <Text>
-                <Text bold color={theme.text.accent}>
-                  ◈ M31A v{version}
-                </Text>
+                <ThemedGradient bold>◈ M31A</ThemedGradient>
+                <Text color={theme.text.secondary}> v{version}</Text>
                 {!isNarrow && (
                   <Text color={theme.text.secondary}>
                     {'  ·  What can I help you build today?'}
@@ -233,14 +226,13 @@ export const StartScreen: React.FC<StartScreenProps> = ({
         </Box>
       )}
 
-      {/* Plan / Act Mode Toggle Bar */}
+      {/* Mode Selector Strip */}
       <Box
         width={cardWidth}
         flexDirection={isNarrow ? 'column' : 'row'}
         justifyContent="space-between"
         alignItems={isNarrow ? 'flex-start' : 'center'}
         paddingX={1}
-        marginBottom={showDetails ? 1 : 0}
       >
         <Box flexDirection="row" flexWrap="wrap">
           {modeDescriptors.map((item, idx) => {
@@ -254,137 +246,163 @@ export const StartScreen: React.FC<StartScreenProps> = ({
                   bold={isActive}
                   color={isActive ? item.activeColor : theme.text.secondary}
                 >
-                  {isActive ? `[● ${item.label}]` : `[  ${item.label} ]`}
+                  {isActive ? `● ${item.label}` : `○ ${item.label}`}
                 </Text>
               </Box>
             );
           })}
         </Box>
-        <Text color={theme.text.secondary}>{cycleHint} switch mode</Text>
+        {!isNarrow && <Text color={theme.ui.comment}>{cycleHint} switch</Text>}
       </Box>
 
-      {/* Structured Workspace & Quick-Start Card */}
       {showDetails && (
-        <Box
-          width={cardWidth}
-          flexDirection="column"
-          borderStyle="bold"
-          borderColor={theme.border.default}
-          paddingX={1}
-        >
-          <Box flexDirection={isNarrow ? 'column' : 'row'} width="100%">
+        <Box width={cardWidth} flexDirection="column" paddingX={1}>
+          <HorizontalLine dim />
+
+          {/* Show workspace & session metadata only when sidebar is hidden to avoid duplication */}
+          {!hasSidebar ? (
             <Box
-              flexDirection="column"
-              width={isNarrow ? '100%' : '52%'}
-              paddingRight={isNarrow ? 0 : 1}
+              flexDirection={isNarrow ? 'column' : 'row'}
+              width="100%"
+              marginTop={1}
             >
-              <Text bold color={theme.text.primary}>
-                <Text color={theme.text.accent}>▸</Text> Workspace
-              </Text>
-              <Box>
-                <Text color={theme.text.secondary}>Dir: </Text>
-                <Text color={theme.text.primary} wrap="truncate-end">
-                  {dirDisplay}
+              <Box
+                flexDirection="column"
+                width={isNarrow ? '100%' : '46%'}
+                paddingRight={isNarrow ? 0 : 1}
+              >
+                <Text bold color={theme.text.primary}>
+                  <Text color={theme.text.accent}>▸</Text> Workspace
                 </Text>
-              </Box>
-              {uiState.branchName ? (
                 <Box>
-                  <Text color={theme.text.secondary}>Branch: </Text>
-                  <Text color={theme.text.link} wrap="truncate-end">
-                    {uiState.branchName}
+                  <Text color={theme.ui.comment}>Dir: </Text>
+                  <Text color={theme.text.primary} wrap="truncate-end">
+                    {dirDisplay}
                   </Text>
                 </Box>
-              ) : null}
-              <Box>
-                <Text color={theme.text.secondary}>Context: </Text>
-                <Text color={theme.text.primary} wrap="truncate-end">
-                  {contextDisplay}
+                {uiState.branchName ? (
+                  <Box>
+                    <Text color={theme.ui.comment}>Branch: </Text>
+                    <Text color={theme.text.link} wrap="truncate-end">
+                      {uiState.branchName}
+                    </Text>
+                  </Box>
+                ) : null}
+                <Box>
+                  <Text color={theme.ui.comment}>Context: </Text>
+                  <Text color={theme.text.primary} wrap="truncate-end">
+                    {contextDisplay}
+                  </Text>
+                </Box>
+              </Box>
+
+              <Box
+                flexDirection="column"
+                width={isNarrow ? '100%' : '54%'}
+                marginTop={isNarrow ? 1 : 0}
+              >
+                <Text bold color={theme.text.primary}>
+                  <Text color={theme.text.accent}>▸</Text> Session
                 </Text>
+                <Box>
+                  <Box flexShrink={0}>
+                    <Text color={theme.ui.comment}>Model: </Text>
+                  </Box>
+                  <Text color={theme.text.primary} wrap="truncate-end">
+                    {activeModel}
+                  </Text>
+                </Box>
+                {thinkingEffort && thinkingEffort !== 'default' ? (
+                  <Box>
+                    <Text color={theme.ui.comment}>Thinking: </Text>
+                    <Text color={theme.text.primary} wrap="truncate-end">
+                      {thinkingEffort}
+                    </Text>
+                  </Box>
+                ) : null}
+                <Box>
+                  <Text color={theme.ui.comment}>Auth: </Text>
+                  <Text
+                    color={
+                      !providerSummary || providerSummary.isWarning
+                        ? theme.status.warning
+                        : theme.status.success
+                    }
+                    wrap="truncate-end"
+                  >
+                    {providerSummary ? providerSummary.label : 'Not configured'}
+                  </Text>
+                </Box>
+                {sandboxEnabled && (
+                  <Box>
+                    <Text color={theme.ui.comment}>Env: </Text>
+                    <Text color={theme.text.primary} wrap="truncate-end">
+                      sandbox
+                    </Text>
+                  </Box>
+                )}
               </Box>
             </Box>
-
-            <Box
-              flexDirection="column"
-              width={isNarrow ? '100%' : '48%'}
-              marginTop={isNarrow ? 1 : 0}
-            >
-              <Text bold color={theme.text.primary}>
-                <Text color={theme.text.accent}>▸</Text> Session
+          ) : (thinkingEffort && thinkingEffort !== 'default') ||
+            contextParts.length > 0 ? (
+            <Box marginTop={1}>
+              <Text color={theme.ui.comment} wrap="truncate-end">
+                {contextParts.length > 0 ? contextDisplay : ''}
+                {contextParts.length > 0 &&
+                thinkingEffort &&
+                thinkingEffort !== 'default'
+                  ? '  ·  '
+                  : ''}
+                {thinkingEffort && thinkingEffort !== 'default'
+                  ? `Thinking: ${thinkingEffort}`
+                  : ''}
               </Text>
-              <Box>
-                <Text color={theme.text.secondary}>Model: </Text>
-                <Text color={theme.text.primary} wrap="truncate-end">
-                  {activeModel}
-                </Text>
-              </Box>
-              {thinkingEffort && thinkingEffort !== 'default' ? (
-                <Box>
-                  <Text color={theme.text.secondary}>Thinking: </Text>
-                  <Text color={theme.text.primary} wrap="truncate-end">
-                    {thinkingEffort}
-                  </Text>
-                </Box>
-              ) : null}
-              <Box>
-                <Text color={theme.text.secondary}>Auth: </Text>
-                <Text
-                  color={
-                    !providerSummary || providerSummary.isWarning
-                      ? theme.status.warning
-                      : theme.status.success
-                  }
-                  wrap="truncate-end"
-                >
-                  {providerSummary ? providerSummary.label : 'Not configured'}
-                </Text>
-              </Box>
-              {sandboxEnabled && (
-                <Box>
-                  <Text color={theme.text.secondary}>Env: </Text>
-                  <Text color={theme.text.primary} wrap="truncate-end">
-                    sandbox
-                  </Text>
-                </Box>
-              )}
             </Box>
-          </Box>
+          ) : null}
 
+          {/* Quick-Start Actions */}
           <Box
             flexDirection="column"
             marginTop={1}
-            borderTop
-            borderBottom={false}
-            borderLeft={false}
-            borderRight={false}
             borderStyle="single"
+            borderLeft
+            borderRight={false}
+            borderTop={false}
+            borderBottom={false}
             borderColor={theme.border.default}
-            paddingTop={1}
+            borderDimColor
+            paddingLeft={1}
           >
             <Text bold color={theme.text.primary}>
               <Text color={theme.text.accent}>▸</Text> Quick start
             </Text>
             {STARTER_ACTIONS.map((action) => (
               <Box key={action.key} flexDirection="row">
-                <Text color={theme.text.link} bold>
-                  [Alt+{action.key}]{' '}
-                </Text>
-                <Text color={theme.text.primary} bold>
-                  {action.label}
-                </Text>
-                {!isNarrow && (
-                  <Text color={theme.text.secondary} wrap="truncate-end">
-                    {' — '}
-                    {action.description}
+                <Box flexShrink={0}>
+                  <Text color={theme.text.accent} bold>
+                    Alt+{action.key}{' '}
                   </Text>
+                </Box>
+                <Box flexShrink={0}>
+                  <Text color={theme.text.primary} bold>
+                    {action.label}
+                  </Text>
+                </Box>
+                {!isNarrow && (
+                  <Box flexShrink={1}>
+                    <Text color={theme.text.secondary} wrap="truncate-end">
+                      {' — '}
+                      {action.description}
+                    </Text>
+                  </Box>
                 )}
               </Box>
             ))}
           </Box>
 
           <Box marginTop={1}>
-            <Text color={theme.text.secondary} wrap="truncate-end">
-              @file attach · /commands · !shell · {cycleHint} mode · Alt+1..4
-              start · ? help
+            <Text color={theme.ui.comment} wrap="truncate-end">
+              @file attach · /commands · !shell · {cycleHint} mode · ? help
             </Text>
           </Box>
         </Box>

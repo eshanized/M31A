@@ -390,4 +390,37 @@ describe('<StatusRow />', () => {
     const output = lastFrame();
     expect(output).toContain('Trying to reach m31a-2.5-flash (Attempt 2/5)');
   });
+
+  it('renders mode and shortcut hint on a single line without horizontal divider when idle', async () => {
+    (useComposerStatus as Mock).mockReturnValue({
+      isInteractiveShellWaiting: false,
+      showLoadingIndicator: false,
+      showTips: false,
+      showWit: false,
+      modeContentObj: null,
+      showMinimalContext: false,
+    });
+
+    const { lastFrame, waitUntilReady } = await renderWithProviders(
+      <StatusRow
+        showUiDetails={true}
+        isNarrow={false}
+        terminalWidth={100}
+        hideContextSummary={false}
+        hideUiDetailsForSuggestions={false}
+        hasPendingActionRequired={false}
+      />,
+      {
+        width: 100,
+        uiState: defaultUiState,
+      },
+    );
+
+    await waitUntilReady();
+    const output = lastFrame();
+    expect(output).toContain('◈ act');
+    expect(output).toContain('? for shortcuts');
+    expect(output).not.toContain('────');
+    expect(output.trim().split('\n')).toHaveLength(1);
+  });
 });

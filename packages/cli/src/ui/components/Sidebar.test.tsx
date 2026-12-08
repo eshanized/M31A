@@ -1,7 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useIsScreenReaderEnabled } from 'ink';
 import { renderWithProviders } from '../../test-utils/render.js';
 import { Sidebar } from './Sidebar.js';
+import { getProviderKeyStatuses } from './statusColumns.js';
 import { createMockSettings } from '../../test-utils/settings.js';
 import { ApprovalMode, AuthType, type Config } from '@m31a/core';
 
@@ -13,20 +14,29 @@ vi.mock('ink', async (importOriginal) => {
   };
 });
 
-const mockConfig = {
-  getTargetDir: () => '/home/user/workspace/M31A',
-  getDebugMode: () => false,
-  getModel: () => 'nvidia/nemotron-3-ultra-550b-a55b',
-  isTrustedFolder: () => true,
-  getExtensionRegistryURI: () => undefined,
-  getContentGeneratorConfig: () => ({ authType: AuthType.USE_NVIDIA_NIM }),
-  getSandboxEnabled: () => false,
-  getSessionId: () => '12345678-abcd-ef00',
-} as unknown as Config;
+function createMockConfig(overrides: Record<string, unknown> = {}): Config {
+  return {
+    getTargetDir: () => '/home/user/workspace/M31A',
+    getDebugMode: () => false,
+    getModel: () => 'nvidia/nemotron-3-ultra-550b-a55b',
+    isTrustedFolder: () => true,
+    getExtensionRegistryURI: () => undefined,
+    getContentGeneratorConfig: () => ({ authType: AuthType.USE_NVIDIA_NIM }),
+    getSandboxEnabled: () => false,
+    getSessionId: () => '12345678-abcd-ef00',
+    ...overrides,
+  } as unknown as Config;
+}
+
+const mockConfig = createMockConfig();
 
 describe('<Sidebar />', () => {
   beforeEach(() => {
     vi.mocked(useIsScreenReaderEnabled).mockReturnValue(false);
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it('renders full-height vertical M31A sidebar with workspace telemetry', async () => {
@@ -73,6 +83,7 @@ describe('<Sidebar />', () => {
     expect(frame).toContain('turns: 1');
     expect(frame).toContain('Alt+S hide');
     expect(frame).toContain('/model');
+    expect(frame).not.toContain('/settings · /sidebar');
     unmount();
   });
 
@@ -300,5 +311,128 @@ describe('<Sidebar />', () => {
     expect(autoEditRender.lastFrame()).toContain('[auto-edit]');
     expect(autoEditRender.lastFrame()).not.toContain('[autoEdit]');
     autoEditRender.unmount();
+  });
+
+  it('uses restrained workspace label and quiet left divider without 4-sided box', async () => {
+    const { lastFrame, unmount } = await renderWithProviders(
+      <Sidebar width={26} />,
+      {
+        config: mockConfig,
+        settings: createMockSettings({}),
+        uiState: {
+          currentModel: 'nvidia/nemotron-3-ultra-550b-a55b',
+          branchName: 'master',
+          history: [],
+        },
+      },
+    );
+
+    const frame = lastFrame();
+    expect(frame).toContain('workspace');
+    expect(frame).not.toContain('workspace (/directory)');
+    expect(frame).not.toContain('┏');
+    expect(frame).not.toContain('┗');
+    expect(frame).toContain('│');
+    unmount();
+  });
+
+  it('displays key configuration status for all available built-in and custom providers', async () => {
+    vi.stubEnv('NVIDIA_API_KEY', 'nvapi-secret-key');
+    vi.stubEnv('OPENROUTER_API_KEY', 'sk-or-secret-key');
+
+    const configWithCustom = createMockConfig({
+      getProviders: () => ({
+        'local-vllm': {
+          id: 'local-vllm',
+          displayName: 'Local vLLM',
+          baseUrl: 'http://localhost:8000/v1',
+          apiKey: 'local-secret',
+        },
+      }),
+    });
+
+    const { lastFrame, unmount } = await renderWithProviders(
+      <Sidebar width={34} />,
+      {
+        config: configWithCustom,
+        settings: createMockSettings({}),
+        uiState: {
+          currentModel: 'nvidia/nemotron-3-ultra-550b-a55b',
+          terminalHeight: 32,
+          history: [],
+        },
+      },
+    );
+
+    const frame = lastFrame();
+    expect(frame).toContain('api keys (3/5)');
+    expect(frame).toContain('NVIDIA NIM');
+    expect(frame).toContain('Groq');
+    expect(frame).toContain('OpenRouter');
+    expect(frame).toContain('TokenRouter');
+    expect(frame).toContain('Local vLLM');
+    expect(frame).toContain('key ✓');
+    expect(frame).toContain('no key');
+    expect(frame).not.toContain('nvapi-secret-key');
+    expect(frame).not.toContain('sk-or-secret-key');
+    expect(frame).not.toContain('local-secret');
+    unmount();
+  });
+
+  it('shows compact summary of configured keys in compact mode and hides api keys when showUserIdentity is false', async () => {
+    vi.stubEnv('NVIDIA_API_KEY', 'nvapi-secret-key');
+    vi.stubEnv('GROQ_API_KEY', 'gsk-secret-key');
+
+    const compactRender = await renderWithProviders(
+      <Sidebar width={32} compact />,
+      {
+        config: mockConfig,
+        settings: createMockSettings({}),
+        uiState: {
+          currentModel: 'nvidia/nemotron-3-ultra-550b-a55b',
+          history: [],
+        },
+      },
+    );
+    const compactFrame = compactRender.lastFrame();
+    expect(compactFrame).toContain('keys:');
+    expect(compactFrame).toContain('NIM ✓ · Groq ✓');
+    compactRender.unmount();
+
+    const hiddenIdentityRender = await renderWithProviders(
+      <Sidebar width={32} />,
+      {
+        config: mockConfig,
+        settings: createMockSettings({ ui: { showUserIdentity: false } }),
+        uiState: {
+          currentModel: 'nvidia/nemotron-3-ultra-550b-a55b',
+          terminalHeight: 30,
+          history: [],
+        },
+      },
+    );
+    expect(hiddenIdentityRender.lastFrame()).not.toContain('api keys');
+    hiddenIdentityRender.unmount();
+  });
+
+  it('recognizes stored keychain keys and catalogue snapshots in getProviderKeyStatuses', () => {
+    const cfg = createMockConfig({
+      getActiveProvider: () => 'groq',
+      getModelCatalogueService: () => ({
+        getSnapshotSync: (id: string) =>
+          id === 'tokenrouter' ? { status: 'connected' } : undefined,
+      }),
+    });
+
+    const statuses = getProviderKeyStatuses(cfg, {
+      'nvidia-nim': true,
+    });
+    const byId = new Map(statuses.map((s) => [s.id, s]));
+
+    expect(byId.get('nvidia-nim')?.configured).toBe(true);
+    expect(byId.get('groq')?.active).toBe(true);
+    expect(byId.get('groq')?.configured).toBe(false);
+    expect(byId.get('openrouter')?.configured).toBe(false);
+    expect(byId.get('tokenrouter')?.configured).toBe(true);
   });
 });

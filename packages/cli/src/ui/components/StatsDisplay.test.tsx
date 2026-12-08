@@ -540,4 +540,106 @@ describe('<StatsDisplay />', () => {
       expect(output).not.toContain('Tier:');
     });
   });
+
+  describe('Redesigned Telemetry & Responsive Layout', () => {
+    it('shows Top Tools breakdown sorted by call count with overflow hint', async () => {
+      const byName: Record<string, SessionMetrics['tools']['byName'][string]> =
+        {};
+      for (const [idx, name] of [
+        'read_file',
+        'run_command',
+        'edit_file',
+        'grep_search',
+        'list_dir',
+        'web_search',
+      ].entries()) {
+        byName[name] = {
+          count: 10 - idx,
+          success: 10 - idx,
+          fail: 0,
+          durationMs: (10 - idx) * 100,
+          decisions: {
+            accept: 0,
+            reject: 0,
+            modify: 0,
+            [ToolCallDecision.AUTO_ACCEPT]: 0,
+          },
+        };
+      }
+      const metrics = createTestMetrics({
+        tools: {
+          totalCalls: 45,
+          totalSuccess: 45,
+          totalFail: 0,
+          totalDurationMs: 4500,
+          totalDecisions: {
+            accept: 0,
+            reject: 0,
+            modify: 0,
+            [ToolCallDecision.AUTO_ACCEPT]: 0,
+          },
+          byName,
+        },
+      });
+
+      const { lastFrame } = await renderWithMockedStats(metrics);
+      const output = lastFrame();
+
+      expect(output).toContain('Top Tools');
+      expect(output).toContain('6 active tools');
+      expect(output).toContain('read_file');
+      expect(output).not.toContain('web_search');
+      expect(output).toContain('+1 more — run /stats tools for full breakdown');
+    });
+
+    it('adapts cleanly to narrow terminal widths and renders currentModel and footer', async () => {
+      const metrics = createTestMetrics({
+        models: {
+          'groq/llama-3.3-70b-versatile': {
+            api: { totalRequests: 4, totalErrors: 1, totalLatencyMs: 2400 },
+            tokens: {
+              input: 400,
+              prompt: 800,
+              candidates: 600,
+              total: 1500,
+              cached: 200,
+              thoughts: 100,
+              tool: 0,
+            },
+            roles: {},
+          },
+        },
+      });
+      useSessionStatsMock.mockReturnValue({
+        stats: {
+          sessionId: 'test-session-id',
+          sessionStartTime: new Date(),
+          metrics,
+          lastPromptTokenCount: 0,
+          promptCount: 2,
+        },
+        getPromptCount: () => 2,
+        startNewPrompt: vi.fn(),
+      });
+
+      const { lastFrame } = await renderWithProviders(
+        <StatsDisplay
+          duration="12s"
+          currentModel="groq/llama-3.3-70b-versatile"
+          footer="Session saved"
+          terminalWidth={70}
+        />,
+        { width: 70 },
+      );
+      const output = lastFrame();
+
+      expect(output).toContain('Active Model:');
+      expect(output).toContain('API Requests:');
+      expect(output).toContain('1 err');
+      expect(output).toContain('In Tokens');
+      expect(output).toContain('Out Tokens');
+      expect(output).toContain('Cache Hit Rate:');
+      expect(output).toContain('Session saved');
+    });
+  });
 });

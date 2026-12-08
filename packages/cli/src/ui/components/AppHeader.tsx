@@ -1,5 +1,5 @@
 import { Box, Text } from 'ink';
-import { UserIdentity } from './UserIdentity.js';
+import { getProviderSummary } from './UserIdentity.js';
 import { Tips } from './Tips.js';
 import { useSettings } from '../contexts/SettingsContext.js';
 import { useConfig } from '../contexts/ConfigContext.js';
@@ -10,9 +10,7 @@ import { useTips } from '../hooks/useTips.js';
 import { theme } from '../semantic-colors.js';
 import { ThemedGradient } from './ThemedGradient.js';
 import { CliSpinner } from './CliSpinner.js';
-
-import { getMascotIcon, longAsciiLogoCompactText } from './AsciiArt.js';
-import { getAsciiArtWidth } from '../utils/textUtils.js';
+import { HorizontalLine } from './shared/HorizontalLine.js';
 import { isCompactWidth } from '../utils/isNarrowWidth.js';
 
 interface AppHeaderProps {
@@ -20,112 +18,91 @@ interface AppHeaderProps {
   showDetails?: boolean;
 }
 
-/**
- * The horizontal padding (in columns) required for metadata (version, identity, etc.)
- * when rendered alongside the ASCII logo.
- */
-const LOGO_METADATA_PADDING = 20;
-
 export const AppHeader = ({ version, showDetails = true }: AppHeaderProps) => {
   const settings = useSettings();
   const config = useConfig();
   const {
     terminalWidth,
     mainAreaWidth,
+    sidebarWidth,
     bannerData,
     bannerVisible,
     updateInfo,
     isConfigInitialized,
   } = useUIState();
-  const contentWidth = mainAreaWidth || terminalWidth;
+  const contentWidth = mainAreaWidth || terminalWidth || 80;
+  const hasSidebar = (sidebarWidth ?? 0) > 0;
 
   const { bannerText } = useBanner(bannerData);
   const { showTips } = useTips();
 
   const authType = config.getContentGeneratorConfig()?.authType;
   const loggedOut = isConfigInitialized && !authType;
+  const providerSummary = getProviderSummary(config);
 
   const showHeader = !(
     settings.merged.ui.hideBanner || config.getScreenReader()
   );
 
-  const ICON = getMascotIcon();
-
-  let logoTextArt = '';
-  if (loggedOut) {
-    const widthOfLongLogo =
-      getAsciiArtWidth(longAsciiLogoCompactText) + LOGO_METADATA_PADDING;
-
-    if (contentWidth >= widthOfLongLogo) {
-      logoTextArt = longAsciiLogoCompactText.trim();
-    }
-  }
-
-  // If the pane is too narrow to fit the icon and metadata side-by-side,
-  // switch to column mode to prevent wrapping.
   const isNarrow = isCompactWidth(contentWidth);
 
-  const renderLogo = () => (
-    <Box flexDirection="row">
-      {logoTextArt ? (
-        <Box flexShrink={0}>
-          <ThemedGradient>{logoTextArt}</ThemedGradient>
-        </Box>
-      ) : (
-        <Box flexShrink={0}>
-          <ThemedGradient>{ICON}</ThemedGradient>
-        </Box>
-      )}
-    </Box>
-  );
+  const shouldShowProviderStatus =
+    showDetails &&
+    settings.merged.ui.showUserIdentity !== false &&
+    (!hasSidebar || loggedOut || Boolean(providerSummary?.isWarning));
 
-  const renderMetadata = (isBelow = false) => (
-    <Box marginLeft={isBelow ? 0 : 2} flexDirection="column">
-      {/* Line 1: M31A vVersion [Updating] */}
-      <Box>
-        <Text bold color={theme.text.accent}>
-          ◈ M31A
-        </Text>
-        <Text color={theme.text.secondary}> v{version}</Text>
-        {updateInfo?.isUpdating && (
-          <Box marginLeft={2}>
-            <Text color={theme.text.secondary}>
-              <CliSpinner altText="Updating" /> Updating
-            </Text>
-          </Box>
-        )}
-      </Box>
+  const statusNode = shouldShowProviderStatus ? (
+    providerSummary ? (
+      <Text
+        color={
+          providerSummary.isWarning
+            ? theme.status.warning
+            : theme.status.success
+        }
+        wrap="truncate-end"
+      >
+        {providerSummary.isWarning ? '⚠ ' : '● '}
+        {providerSummary.label}
+      </Text>
+    ) : loggedOut ? (
+      <Text color={theme.status.warning} wrap="truncate-end">
+        ○ Not configured
+      </Text>
+    ) : null
+  ) : null;
 
-      {showDetails && (
-        <>
-          <Box height={1} />
-          {settings.merged.ui.showUserIdentity !== false && (
-            <UserIdentity config={config} />
-          )}
-        </>
-      )}
-    </Box>
-  );
-
-  const useColumnLayout = !!logoTextArt || isNarrow;
+  const hasTipsBelow =
+    !(settings.merged.ui.hideTips || config.getScreenReader()) && showTips;
+  const hasBannerBelow = Boolean(bannerVisible && bannerText);
 
   return (
     <Box flexDirection="column" width="100%">
       {showHeader && (
         <Box
-          flexDirection={useColumnLayout ? 'column' : 'row'}
-          marginTop={1}
-          marginBottom={1}
-          paddingX={1}
-          borderStyle="bold"
-          borderColor={theme.border.default}
+          flexDirection="column"
+          width="100%"
+          marginBottom={showDetails && !hasTipsBelow && !hasBannerBelow ? 1 : 0}
         >
-          {renderLogo()}
-          {useColumnLayout ? (
-            <Box marginTop={1}>{renderMetadata(true)}</Box>
-          ) : (
-            renderMetadata(false)
-          )}
+          <Box
+            flexDirection={isNarrow ? 'column' : 'row'}
+            justifyContent="space-between"
+            alignItems={isNarrow ? 'flex-start' : 'center'}
+            width="100%"
+          >
+            <Box flexDirection="row" alignItems="center">
+              <ThemedGradient bold>◈ M31A</ThemedGradient>
+              <Text color={theme.text.secondary}> v{version}</Text>
+              {updateInfo?.isUpdating && (
+                <Box marginLeft={2}>
+                  <Text color={theme.text.secondary}>
+                    <CliSpinner altText="Updating" /> Updating
+                  </Text>
+                </Box>
+              )}
+            </Box>
+            {statusNode}
+          </Box>
+          {showDetails && <HorizontalLine dim />}
         </Box>
       )}
 

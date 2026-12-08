@@ -242,7 +242,7 @@ describe('<AppHeader />', () => {
     session2.unmount();
   });
 
-  it('should render the full logo when logged out', async () => {
+  it('should render the compact identity and setup status when logged out', async () => {
     const mockConfig = makeFakeConfig();
     vi.spyOn(mockConfig, 'getContentGeneratorConfig').mockReturnValue({
       authType: undefined,
@@ -254,14 +254,43 @@ describe('<AppHeader />', () => {
         config: mockConfig,
         uiState: {
           terminalWidth: 120,
+          isConfigInitialized: true,
         },
       },
     );
     await waitUntilReady();
 
-    // Check for block characters from the M31A compact logo
-    expect(lastFrame()).toContain('▟██▖▗██▙');
-    expect(lastFrame()).toMatchSnapshot();
+    const frame = lastFrame();
+    expect(frame).toContain('◈ M31A v1.0.0');
+    expect(frame).toContain('Not configured');
+    expect(frame).not.toContain('▟██▖▗██▙');
+    expect(frame).toMatchSnapshot();
+    unmount();
+  });
+
+  it('should omit healthy provider status when sidebar is visible to avoid duplication', async () => {
+    const mockConfig = makeFakeConfig();
+    vi.spyOn(mockConfig, 'getContentGeneratorConfig').mockReturnValue({
+      authType: 'nvidia-nim',
+      apiKey: 'nvapi-test-key',
+    } as any); // eslint-disable-line @typescript-eslint/no-explicit-any
+
+    const { lastFrame, waitUntilReady, unmount } = await renderWithProviders(
+      <AppHeader version="1.0.0" />,
+      {
+        config: mockConfig,
+        uiState: {
+          terminalWidth: 120,
+          sidebarWidth: 26,
+          isConfigInitialized: true,
+        },
+      },
+    );
+    await waitUntilReady();
+
+    const frame = lastFrame();
+    expect(frame).toContain('◈ M31A v1.0.0');
+    expect(frame).not.toContain('NVIDIA NIM');
     unmount();
   });
 

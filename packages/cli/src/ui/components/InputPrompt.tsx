@@ -643,6 +643,12 @@ export const InputPrompt: React.FC<InputPromptProps> = ({
         ? (statusColor ?? theme.text.accent)
         : theme.border.default;
 
+  const leftAccentColor = focus
+    ? (statusColor ?? theme.text.accent)
+    : theme.border.default;
+
+  const showLeftAccent = useBackgroundColor && !useLineFallback;
+
   return (
     <>
       {suggestionsPosition === 'above' && suggestionsNode}
@@ -666,7 +672,17 @@ export const InputPrompt: React.FC<InputPromptProps> = ({
         useBackgroundColor={useBackgroundColor}
         width={promptContainerWidth}
       >
-        <Box flexGrow={1} flexDirection="row" paddingX={1}>
+        <Box
+          flexGrow={1}
+          flexDirection="row"
+          paddingX={1}
+          borderStyle={showLeftAccent ? 'bold' : undefined}
+          borderLeft={showLeftAccent}
+          borderRight={false}
+          borderTop={false}
+          borderBottom={false}
+          borderColor={showLeftAccent ? leftAccentColor : undefined}
+        >
           {isVoiceModeEnabled &&
             (isRecording ? (
               <ListeningIndicator color={theme.text.accent} />
