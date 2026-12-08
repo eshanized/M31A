@@ -13,59 +13,47 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function findConditionalExportTarget(value: unknown): string | undefined {
-  if (typeof value === 'string') {
-    return value;
+function parsePackageExportTarget(
+  value: unknown,
+): PackageExportTarget | undefined {
+  if (typeof value === 'string' || value === null) return value;
+  if (Array.isArray(value)) {
+    const targets = value.map(parsePackageExportTarget).filter(
+      (target): target is PackageExportTarget => target !== undefined,
+    );
+    return targets.length > 0 ? targets : undefined;
   }
-  if (!isRecord(value)) {
-    return undefined;
+  if (!isRecord(value)) return undefined;
+  const conditions: Record<string, PackageExportTarget> = {};
+  for (const [condition, child] of Object.entries(value)) {
+    const target = parsePackageExportTarget(child);
+    if (target !== undefined) conditions[condition] = target;
   }
-  for (const condition of [
-    'import',
-    'node',
-    'browser',
-    'default',
-    'require',
-    'types',
-  ]) {
-    const target = findConditionalExportTarget(value[condition]);
-    if (target) {
-      return target;
-    }
-  }
-  return undefined;
+  return Object.keys(conditions).length > 0 ? conditions : undefined;
 }
 
 function extractExportsMap(
   rawExports: unknown,
-): Record<string, string> | undefined {
-  if (typeof rawExports === 'string') {
-    return { '.': rawExports };
-  }
-  if (!isRecord(rawExports)) {
-    return undefined;
-  }
-
+): Record<string, PackageExportTarget> | undefined {
+  if (typeof rawExports === 'string') return { '.': rawExports };
+  if (!isRecord(rawExports)) return undefined;
   const entries = Object.entries(rawExports);
   const isSubpathMap = entries.some(([key]) => key.startsWith('.'));
   if (!isSubpathMap) {
-    const rootTarget = findConditionalExportTarget(rawExports);
-    return rootTarget ? { '.': rootTarget } : undefined;
+    const rootTarget = parsePackageExportTarget(rawExports);
+    return rootTarget === undefined ? undefined : { '.': rootTarget };
   }
-
-  const map: Record<string, string> = {};
+  const map: Record<string, PackageExportTarget> = {};
   for (const [subpath, target] of entries) {
-    const resolvedTarget = findConditionalExportTarget(target);
-    if (resolvedTarget) {
-      map[subpath] = resolvedTarget;
-    }
+    const parsedTarget = parsePackageExportTarget(target);
+    if (parsedTarget !== undefined) map[subpath] = parsedTarget;
   }
   return Object.keys(map).length > 0 ? map : undefined;
 }
 
 export class JsonManifestProvider implements LanguageProvider {
   readonly id = 'json-manifest';
-  readonly version = '1.2.0';
+  readonly version = '1.3.0';
   readonly language = 'json-manifest';
   readonly supportedExtensions = ['.json'] as const;
 

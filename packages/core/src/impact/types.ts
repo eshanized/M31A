@@ -212,12 +212,18 @@ export interface ExtractedTestCase {
   referencedIdentifiers: string[];
 }
 
+export type PackageExportTarget =
+  | string
+  | null
+  | PackageExportTarget[]
+  | { [condition: string]: PackageExportTarget };
+
 export interface ManifestMetadata {
   kind: 'package-json' | 'tsconfig-json';
   packageName?: string;
   workspaces?: string[];
   mainEntry?: string;
-  exportsMap?: Record<string, string>;
+  exportsMap?: Record<string, PackageExportTarget>;
   baseUrl?: string;
   paths?: Record<string, string[]>;
   extends?: string[];

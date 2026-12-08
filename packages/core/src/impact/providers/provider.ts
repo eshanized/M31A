@@ -5,14 +5,18 @@
  */
 
 import * as path from 'node:path';
-import type { ManifestMetadata, ParsedFileFacts } from '../types.js';
+import type {
+  ManifestMetadata,
+  PackageExportTarget,
+  ParsedFileFacts,
+} from '../types.js';
 
 export interface WorkspacePackageEntry {
   packageName: string;
   packageDir: string;
   manifestPath: string;
   mainEntry?: string;
-  exportsMap?: Record<string, string>;
+  exportsMap?: Record<string, PackageExportTarget>;
 }
 
 export interface TsConfigPathMapping {
