@@ -29,16 +29,26 @@ export class AboutCommand implements Command {
       context.settings.merged?.security?.auth?.selectedType ?? '';
 
     const info = [
-      `- Version: ${cliVersion}`,
-      `- OS: ${osVersion}`,
-      `- Sandbox: ${sandboxEnv}`,
-      `- Model: ${modelVersion}`,
-      `- Auth Type: ${selectedAuthType}`,
+      `M31A v${cliVersion}`,
+      'About M31A — open-source terminal coding agent powered by NVIDIA NIM',
+      '',
+      'Build',
+      `  Version:  ${cliVersion}`,
+      '',
+      'Runtime',
+      `  OS:       ${osVersion}`,
+      `  Sandbox:  ${sandboxEnv}`,
+      `  Model:    ${modelVersion}`,
+      '',
+      'Connection',
+      `  Auth Type: ${selectedAuthType || 'not configured'}`,
+      '',
+      'github.com/eshanized/M31A · /bug to report an issue',
     ].join('\n');
 
     return {
       name: this.name,
-      data: `M31A Info:\n${info}`,
+      data: info,
     };
   }
 }

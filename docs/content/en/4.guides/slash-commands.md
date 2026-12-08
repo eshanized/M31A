@@ -12,7 +12,7 @@ settings or feature flags.
 
 | Command | Purpose |
 | --- | --- |
-| `/about` | Show version and build information. |
+| `/about` | Show a branded card with version, build, and runtime information. |
 | `/agents` | List, enable, disable, configure, or reload subagents. |
 | `/auth` | Configure authentication and API credentials. |
 | `/bug` | File a bug report using the configured bug command. |
@@ -60,6 +60,15 @@ settings or feature flags.
 | `/tasks` | Manage background tasks (aliases: `/bg`, `/background`). |
 | `/vim` | Toggle Vim input mode. |
 | `/voice` | Manage voice mode (experimental). |
+
+## About panel
+
+`/about` opens a branded card with the M31A wordmark and version, followed by
+three groups: **Build** (CLI version and git commit), **Runtime** (model,
+sandbox, and OS), and **Connection** (provider and endpoint). The Connection
+group is hidden when `ui.showUserIdentity` is disabled, so the card is safe to
+paste into bug reports. ACP clients receive the same information as plain text.
+On narrow terminals the wordmark falls back to the compact M31A mascot.
 
 ## Subcommands
 

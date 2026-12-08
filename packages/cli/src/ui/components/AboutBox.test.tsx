@@ -1,4 +1,5 @@
 import { renderWithProviders } from '../../test-utils/render.js';
+import { createMockSettings } from '../../test-utils/settings.js';
 import { AboutBox } from './AboutBox.js';
 import { describe, it, expect, vi } from 'vitest';
 
@@ -31,6 +32,19 @@ describe('AboutBox', () => {
     unmount();
   });
 
+  it('renders the branded hero and grouped sections', async () => {
+    const { lastFrame, unmount } = await renderWithProviders(
+      <AboutBox {...defaultProps} />,
+    );
+    const output = lastFrame();
+    expect(output).toContain('▟██▖'); // long M31A wordmark
+    expect(output).toContain('◈ M31A v1.0.0');
+    expect(output).toContain('Build');
+    expect(output).toContain('Runtime');
+    expect(output).toContain('Connection');
+    unmount();
+  });
+
   it('renders Provider and Endpoint correctly', async () => {
     const props = { ...defaultProps, selectedAuthType: 'api-key' };
     const { lastFrame, unmount } = await renderWithProviders(
@@ -40,6 +54,32 @@ describe('AboutBox', () => {
     expect(output).toContain('Provider');
     expect(output).toContain('api-key');
     expect(output).toContain('Endpoint');
+    unmount();
+  });
+
+  it('hides connection details when user identity is hidden', async () => {
+    const settings = createMockSettings({
+      merged: { ui: { showUserIdentity: false } },
+    });
+    const { lastFrame, unmount } = await renderWithProviders(
+      <AboutBox {...defaultProps} />,
+      { settings },
+    );
+    const output = lastFrame();
+    expect(output).not.toContain('Connection');
+    expect(output).not.toContain('Endpoint');
+    expect(output).toContain('Runtime');
+    unmount();
+  });
+
+  it('falls back to the mascot on narrow terminals', async () => {
+    const { lastFrame, unmount } = await renderWithProviders(
+      <AboutBox {...defaultProps} />,
+      { width: 40 },
+    );
+    const output = lastFrame();
+    expect(output).not.toContain('▟██▖');
+    expect(output).toContain('◈ M31A v1.0.0');
     unmount();
   });
 });
