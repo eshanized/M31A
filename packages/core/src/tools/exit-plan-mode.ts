@@ -96,6 +96,7 @@ export class ExitPlanModeInvocation extends BaseToolInvocation<
   private confirmationOutcome: ToolConfirmationOutcome | null = null;
   private approvalPayload: ToolExitPlanModeConfirmationPayload | null = null;
   private planValidationError: string | null = null;
+  private planReviewSummary: string | null = null;
 
   constructor(
     params: ExitPlanModeParams,
@@ -126,6 +127,25 @@ export class ExitPlanModeInvocation extends BaseToolInvocation<
     if (contentError) {
       this.planValidationError = contentError;
       return false;
+    }
+
+    // When an Engineering Workspace (.m31a/.space/) is initialized, run
+    // independent bounded plan review before presenting exit_plan_mode approval.
+    if (
+      this.config.storage?.isInitialized?.() &&
+      typeof this.config.getEngineeringService === 'function'
+    ) {
+      const eng = this.config.getEngineeringService();
+      if (eng.isWorkspaceInitialized()) {
+        const review = await eng.planReview.reviewPlan({
+          planPath: resolvedPlanPath,
+        });
+        if (!review.passed) {
+          this.planValidationError = review.reportMarkdown;
+          return false;
+        }
+        this.planReviewSummary = review.attempt.summary;
+      }
     }
 
     const decision = await this.getMessageBusDecision(abortSignal);
@@ -218,12 +238,15 @@ export class ExitPlanModeInvocation extends BaseToolInvocation<
       logPlanExecution(this.config, new PlanExecutionEvent(newMode));
 
       const exitMessage = getPlanModeExitMessage(newMode);
+      const reviewNote = this.planReviewSummary
+        ? `\n\nIndependent Plan Review: ${this.planReviewSummary}`
+        : '';
 
       return {
         llmContent: `${exitMessage}
 
 The approved implementation plan is stored at: ${resolvedPlanPath}
-Read and follow the plan strictly during implementation.`,
+Read and follow the plan strictly during implementation.${reviewNote}`,
         returnDisplay: `Plan approved: ${resolvedPlanPath}`,
       };
     } else {

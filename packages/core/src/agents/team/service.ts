@@ -62,6 +62,8 @@ export interface AddTaskInput {
   assignee?: string;
   dependsOn?: string[];
   ownedPaths?: string[];
+  canonicalTaskId?: string;
+  workPackageId?: string;
 }
 
 export interface AppendMissionLogInput {
@@ -339,6 +341,12 @@ export class TeamService {
       assignee: input.assignee,
       dependsOn,
       ownedPaths,
+      ...(input.canonicalTaskId !== undefined
+        ? { canonicalTaskId: input.canonicalTaskId }
+        : {}),
+      ...(input.workPackageId !== undefined
+        ? { workPackageId: input.workPackageId }
+        : {}),
     };
     this.tasks.set(task.id, task);
     this.emit({ type: 'task_created', task: copyTask(task) });
