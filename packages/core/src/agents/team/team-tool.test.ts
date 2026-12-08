@@ -410,19 +410,14 @@ describe('TeamTool', () => {
       path.join(dir, 'src', 'b.ts'),
       "import { a } from './a.js'; export const b = a;",
     );
-    const report = {
-      dependencyPaths: [
-        { hops: [{ resolutionStatus: 'statically_resolved' }] },
-      ],
-      unresolvedReferences: [],
-      knownLimitations: [],
-      analysisCoverage: { unsupportedFiles: 0 },
-    };
-    const explainDependency = vi.fn(async () => report);
+    const checkDependency = vi.fn(async () => ({
+      relation: 'dependent' as const,
+      visitedFiles: 2,
+    }));
     config.getImpactService = () =>
       ({
         syncIndex: vi.fn(async () => ({})),
-        explainDependency,
+        checkDependency,
       }) as unknown as ReturnType<typeof config.getImpactService>;
 
     const signal = new AbortController().signal;
@@ -457,7 +452,7 @@ describe('TeamTool', () => {
         })
         .execute({ abortSignal: signal }),
     ).rejects.toThrow(/Static dependency conflict/);
-    expect(explainDependency).toHaveBeenCalled();
+    expect(checkDependency).toHaveBeenCalled();
   });
 
   it('does not treat a bounded no-path Impact result as proof of independence', async () => {
@@ -470,18 +465,15 @@ describe('TeamTool', () => {
       path.join(dir, 'src', 'b.ts'),
       'export const b = 2;',
     );
-    const explainDependency = vi.fn(async () => ({
-      dependencyPaths: [],
-      unresolvedReferences: [],
-      knownLimitations: [
-        'No static dependency path found from a.ts to b.ts within depth 8.',
-      ],
-      analysisCoverage: { unsupportedFiles: 0 },
+    const checkDependency = vi.fn(async () => ({
+      relation: 'unknown' as const,
+      visitedFiles: 2,
+      reason: 'Static dependency closure was incomplete.',
     }));
     config.getImpactService = () =>
       ({
         syncIndex: vi.fn(async () => ({})),
-        explainDependency,
+        checkDependency,
       }) as unknown as ReturnType<typeof config.getImpactService>;
 
     const signal = new AbortController().signal;
@@ -501,6 +493,18 @@ describe('TeamTool', () => {
       })
       .execute({ abortSignal: signal });
 
+    await expect(
+      tool
+        .build({
+          action: 'task_add',
+          title: 'Own B',
+          taskDescription: 'Work on B',
+          agentId: 'bob',
+          ownedPaths: ['src/b.ts'],
+        })
+        .execute({ abortSignal: signal }),
+    ).rejects.toThrow(/Cannot verify parallel task independence/);
+
     const second = await tool
       .build({
         action: 'task_add',
@@ -508,6 +512,7 @@ describe('TeamTool', () => {
         taskDescription: 'Work on B',
         agentId: 'bob',
         ownedPaths: ['src/b.ts'],
+        allowUnverifiedParallel: true,
       })
       .execute({ abortSignal: signal });
     const result = JSON.parse(String(second.llmContent)) as {
@@ -518,7 +523,57 @@ describe('TeamTool', () => {
       checked: true,
       unresolvedPairs: 1,
     });
-    expect(explainDependency).toHaveBeenCalledTimes(2);
+    expect(checkDependency).toHaveBeenCalledTimes(4);
+  });
+
+  it('allows parallel task assignment when Impact proves the source closures independent', async () => {
+    await fs.promises.mkdir(path.join(dir, 'src'), { recursive: true });
+    await fs.promises.writeFile(
+      path.join(dir, 'src', 'a.ts'),
+      'export const a = 1;',
+    );
+    await fs.promises.writeFile(
+      path.join(dir, 'src', 'b.ts'),
+      'export const b = 2;',
+    );
+    const checkDependency = vi.fn(async () => ({
+      relation: 'independent' as const,
+      visitedFiles: 1,
+    }));
+    config.getImpactService = () =>
+      ({
+        syncIndex: vi.fn(async () => ({})),
+        checkDependency,
+      }) as unknown as ReturnType<typeof config.getImpactService>;
+    const signal = new AbortController().signal;
+    await tool
+      .build({ action: 'spawn', agentId: 'alice' })
+      .execute({ abortSignal: signal });
+    await tool
+      .build({ action: 'spawn', agentId: 'bob' })
+      .execute({ abortSignal: signal });
+    await tool
+      .build({
+        action: 'task_add',
+        title: 'Own A',
+        taskDescription: 'Work on A',
+        agentId: 'alice',
+        ownedPaths: ['src/a.ts'],
+      })
+      .execute({ abortSignal: signal });
+    const second = await tool
+      .build({
+        action: 'task_add',
+        title: 'Own B',
+        taskDescription: 'Work on B',
+        agentId: 'bob',
+        ownedPaths: ['src/b.ts'],
+      })
+      .execute({ abortSignal: signal });
+    expect(
+      JSON.parse(String(second.llmContent)).semanticAnalysis,
+    ).toMatchObject({ checked: true, unresolvedPairs: 0, truncated: false });
+    expect(checkDependency).toHaveBeenCalledTimes(2);
   });
 
   it('allows dependent tasks via dependsOn, checks semantic conflicts on task_claim, and serializes concurrent task mutations', async () => {
@@ -536,25 +591,18 @@ describe('TeamTool', () => {
       "import { a } from './a.js'; export const c = a;",
     );
     let releaseDelay: (() => void) | undefined;
-    const explainDependency = vi.fn(async (query: { source: string }) => {
+    const checkDependency = vi.fn(async (query: { source: string }) => {
       if (query.source.endsWith('b.ts') && !releaseDelay) {
         await new Promise<void>((resolve) => {
           releaseDelay = resolve;
         });
       }
-      return {
-        dependencyPaths: [
-          { hops: [{ resolutionStatus: 'statically_resolved' }] },
-        ],
-        unresolvedReferences: [],
-        knownLimitations: [],
-        analysisCoverage: { unsupportedFiles: 0 },
-      };
+      return { relation: 'dependent' as const, visitedFiles: 2 };
     });
     config.getImpactService = () =>
       ({
         syncIndex: vi.fn(async () => ({})),
-        explainDependency,
+        checkDependency,
       }) as unknown as ReturnType<typeof config.getImpactService>;
 
     const signal = new AbortController().signal;

@@ -123,6 +123,7 @@ export interface TeamToolParams {
   priority?: number;
   dependsOn?: string[];
   ownedPaths?: string[];
+  allowUnverifiedParallel?: boolean;
   summary?: string;
   to?: string;
   subject?: string;
@@ -220,6 +221,11 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
               'Workspace-relative files/directories exclusively owned by this task;',
               'overlapping active ownership is rejected.',
             ].join(' '),
+          },
+          allowUnverifiedParallel: {
+            type: 'boolean',
+            description:
+              'Explicitly allow parallel assignment when static dependency analysis is unknown, incomplete, or truncated. Defaults to false.',
           },
           summary: { type: 'string', description: 'Completion summary.' },
           to: { type: 'string', description: 'Mailbox recipient.' },
@@ -534,6 +540,7 @@ class TeamToolInvocation extends BaseToolInvocation<
                 tasks: team.listTasks(),
                 ownedPaths: p.ownedPaths,
                 dependsOn,
+                requireCertainAnalysis: !p.allowUnverifiedParallel,
                 getImpactService: () => this.config.getImpactService(),
               })
             : {
@@ -573,6 +580,7 @@ class TeamToolInvocation extends BaseToolInvocation<
                 ownedPaths: existing.ownedPaths,
                 dependsOn: existing.dependsOn,
                 ignoredTaskId: existing.id,
+                requireCertainAnalysis: !p.allowUnverifiedParallel,
                 getImpactService: () => this.config.getImpactService(),
               })
             : undefined;

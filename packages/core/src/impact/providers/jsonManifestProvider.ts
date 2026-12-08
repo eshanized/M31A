@@ -6,43 +6,58 @@
 
 import * as path from 'node:path';
 import stripJsonComments from 'strip-json-comments';
-import type { ManifestMetadata, ParsedFileFacts } from '../types.js';
+import type {
+  ManifestMetadata,
+  PackageExportTarget,
+  ParsedFileFacts,
+} from '../types.js';
 import type { LanguageProvider, LanguageProviderContext } from './provider.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+function parsePackageExportTarget(
+  value: unknown,
+): PackageExportTarget | undefined {
+  if (typeof value === 'string' || value === null) return value;
+  if (Array.isArray(value)) {
+    const targets = value
+      .map(parsePackageExportTarget)
+      .filter((target): target is PackageExportTarget => target !== undefined);
+    return targets.length > 0 ? targets : undefined;
+  }
+  if (!isRecord(value)) return undefined;
+  const conditions: Record<string, PackageExportTarget> = {};
+  for (const [condition, child] of Object.entries(value)) {
+    const target = parsePackageExportTarget(child);
+    if (target !== undefined) conditions[condition] = target;
+  }
+  return Object.keys(conditions).length > 0 ? conditions : undefined;
+}
+
 function extractExportsMap(
   rawExports: unknown,
-): Record<string, string> | undefined {
-  if (typeof rawExports === 'string') {
-    return { '.': rawExports };
+): Record<string, PackageExportTarget> | undefined {
+  if (typeof rawExports === 'string') return { '.': rawExports };
+  if (!isRecord(rawExports)) return undefined;
+  const entries = Object.entries(rawExports);
+  const isSubpathMap = entries.some(([key]) => key.startsWith('.'));
+  if (!isSubpathMap) {
+    const rootTarget = parsePackageExportTarget(rawExports);
+    return rootTarget === undefined ? undefined : { '.': rootTarget };
   }
-  if (!isRecord(rawExports)) {
-    return undefined;
-  }
-  const map: Record<string, string> = {};
-  for (const [subpath, target] of Object.entries(rawExports)) {
-    if (typeof target === 'string') {
-      map[subpath] = target;
-    } else if (isRecord(target)) {
-      const candidate =
-        target['types'] ??
-        target['import'] ??
-        target['default'] ??
-        target['require'];
-      if (typeof candidate === 'string') {
-        map[subpath] = candidate;
-      }
-    }
+  const map: Record<string, PackageExportTarget> = {};
+  for (const [subpath, target] of entries) {
+    const parsedTarget = parsePackageExportTarget(target);
+    if (parsedTarget !== undefined) map[subpath] = parsedTarget;
   }
   return Object.keys(map).length > 0 ? map : undefined;
 }
 
 export class JsonManifestProvider implements LanguageProvider {
   readonly id = 'json-manifest';
-  readonly version = '1.0.0';
+  readonly version = '1.3.0';
   readonly language = 'json-manifest';
   readonly supportedExtensions = ['.json'] as const;
 
@@ -104,6 +119,52 @@ export class JsonManifestProvider implements LanguageProvider {
           };
         } else {
           const compilerOptions = parsed['compilerOptions'];
+          const rawExtends = parsed['extends'];
+          const extendsConfigs =
+            typeof rawExtends === 'string'
+              ? [rawExtends]
+              : Array.isArray(rawExtends)
+                ? rawExtends.filter(
+                    (value): value is string => typeof value === 'string',
+                  )
+                : undefined;
+
+          for (const extendsSpecifier of extendsConfigs ?? []) {
+            if (
+              !extendsSpecifier.startsWith('.') &&
+              !path.isAbsolute(extendsSpecifier)
+            ) {
+              unresolved.push({
+                sourceFile: ctx.filePath,
+                specifierOrName: extendsSpecifier,
+                reason: 'external_package',
+                detail:
+                  'Package-based tsconfig extends is outside the indexed workspace resolution boundary.',
+              });
+              continue;
+            }
+
+            const base = path.resolve(
+              path.dirname(ctx.filePath),
+              extendsSpecifier,
+            );
+            const candidates = path.extname(base)
+              ? [base]
+              : [base, `${base}.json`, path.join(base, 'tsconfig.json')];
+            if (
+              !candidates.some((candidate) =>
+                ctx.knownFiles.has(candidate.split(path.sep).join('/')),
+              )
+            ) {
+              unresolved.push({
+                sourceFile: ctx.filePath,
+                specifierOrName: extendsSpecifier,
+                reason: 'missing_target',
+                detail: `Workspace tsconfig extends target "${extendsSpecifier}" could not be found in indexed files.`,
+              });
+            }
+          }
+
           let baseUrl: string | undefined;
           let paths: Record<string, string[]> | undefined;
           if (isRecord(compilerOptions)) {
@@ -134,6 +195,7 @@ export class JsonManifestProvider implements LanguageProvider {
             kind: 'tsconfig-json',
             baseUrl,
             paths,
+            extends: extendsConfigs,
           };
         }
       }

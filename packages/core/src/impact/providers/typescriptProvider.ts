@@ -11,6 +11,7 @@ import type {
   ExtractedExport,
   ExtractedImport,
   ImportedSymbolBinding,
+  PackageExportTarget,
   ExtractedReference,
   ExtractedSymbol,
   ExtractedTestCase,
@@ -183,35 +184,26 @@ function hasModifier(node: ts.Node, kind: ts.SyntaxKind): boolean {
   return mods?.some((m) => m.kind === kind) ?? false;
 }
 
+function getRootIdentifier(expr: ts.Expression): string | undefined {
+  let current = expr;
+  while (ts.isPropertyAccessExpression(current)) current = current.expression;
+  return ts.isIdentifier(current) ? current.text : undefined;
+}
+
 function getCalleeInfo(expr: ts.Expression): {
   calleeName: string;
   qualifier?: string;
   isMemberCall: boolean;
 } | null {
-  if (ts.isIdentifier(expr)) {
+  if (ts.isIdentifier(expr))
     return { calleeName: expr.text, isMemberCall: false };
-  }
   if (ts.isPropertyAccessExpression(expr)) {
-    const methodName = expr.name.text;
-    if (ts.isIdentifier(expr.expression)) {
-      return {
-        calleeName: methodName,
-        qualifier: expr.expression.text,
-        isMemberCall: true,
-      };
-    }
-    if (expr.expression.kind === ts.SyntaxKind.ThisKeyword) {
-      return {
-        calleeName: methodName,
-        qualifier: 'this',
-        isMemberCall: true,
-      };
-    }
     return {
-      calleeName: methodName,
-      qualifier: ts.isPropertyAccessExpression(expr.expression)
-        ? expr.expression.name.text
-        : undefined,
+      calleeName: expr.name.text,
+      qualifier:
+        expr.expression.kind === ts.SyntaxKind.ThisKeyword
+          ? 'this'
+          : getRootIdentifier(expr.expression),
       isMemberCall: true,
     };
   }
@@ -247,9 +239,7 @@ function getJsxTagInfo(tagName: ts.JsxTagNameExpression): {
   if (ts.isPropertyAccessExpression(tagName)) {
     return {
       symbolName: tagName.name.text,
-      qualifier: ts.isIdentifier(tagName.expression)
-        ? tagName.expression.text
-        : undefined,
+      qualifier: getRootIdentifier(tagName.expression),
     };
   }
   return null;
@@ -264,7 +254,7 @@ interface ModuleResolutionOutcome {
 
 export class TypeScriptLanguageProvider implements LanguageProvider {
   readonly id = 'typescript-ast';
-  readonly version = '1.2.0';
+  readonly version = '1.5.0';
   readonly language = 'typescript';
   readonly supportedExtensions = TS_EXTENSIONS;
 
@@ -341,8 +331,15 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
     const resolveSpecifier = (
       specifier: string,
       location: SourceLocation,
+      resolutionMode: 'import' | 'require' = 'import',
     ): ModuleResolutionOutcome =>
-      this.resolveModuleSpecifier(specifier, normalizedFilePath, ctx, location);
+      this.resolveModuleSpecifier(
+        specifier,
+        normalizedFilePath,
+        ctx,
+        location,
+        resolutionMode,
+      );
 
     const collectIdentifiersInSubtree = (root: ts.Node): string[] => {
       const names = new Set<string>();
@@ -358,11 +355,138 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
       return Array.from(names);
     };
 
+    const addBindingNames = (
+      bindingName: ts.BindingName,
+      names: Set<string>,
+    ): void => {
+      if (ts.isIdentifier(bindingName)) {
+        names.add(bindingName.text);
+        return;
+      }
+      for (const element of bindingName.elements) {
+        if (ts.isBindingElement(element)) {
+          addBindingNames(element.name, names);
+        }
+      }
+    };
+
+    const collectVarNames = (root: ts.Node): Set<string> => {
+      const names = new Set<string>();
+      const walk = (node: ts.Node) => {
+        if (
+          node !== root &&
+          (ts.isFunctionLike(node) || ts.isClassLike(node))
+        ) {
+          return;
+        }
+        if (
+          ts.isVariableDeclarationList(node) &&
+          (node.flags & ts.NodeFlags.BlockScoped) === 0
+        ) {
+          for (const declaration of node.declarations) {
+            addBindingNames(declaration.name, names);
+          }
+          return;
+        }
+        ts.forEachChild(node, walk);
+      };
+      walk(root);
+      return names;
+    };
+
+    const collectBlockScopedNames = (
+      block: ts.Block | ts.CaseBlock,
+    ): Set<string> => {
+      const names = new Set<string>();
+      const walk = (node: ts.Node) => {
+        if (
+          node !== block &&
+          (ts.isBlock(node) ||
+            ts.isCaseBlock(node) ||
+            ts.isFunctionLike(node) ||
+            ts.isClassLike(node))
+        )
+          return;
+        if (ts.isVariableStatement(node)) {
+          if ((node.declarationList.flags & ts.NodeFlags.BlockScoped) !== 0) {
+            for (const declaration of node.declarationList.declarations)
+              addBindingNames(declaration.name, names);
+          }
+          return;
+        }
+        if (ts.isFunctionDeclaration(node) && node.name) {
+          names.add(node.name.text);
+          return;
+        }
+        if (ts.isClassDeclaration(node) && node.name) {
+          names.add(node.name.text);
+          return;
+        }
+        ts.forEachChild(node, walk);
+      };
+      const statementLists = ts.isBlock(block)
+        ? [block.statements]
+        : block.clauses.map((clause) => clause.statements);
+      for (const statements of statementLists)
+        for (const statement of statements) walk(statement);
+      return names;
+    };
+
+    const hasTypeParameterInScope = (node: ts.Node, name: string): boolean => {
+      let current: ts.Node | undefined = node.parent;
+      while (current && current !== sourceFile) {
+        const genericNode = current as ts.Node & {
+          typeParameters?: ts.NodeArray<ts.TypeParameterDeclaration>;
+        };
+        if (
+          genericNode.typeParameters?.some(
+            (parameter) => parameter.name.text === name,
+          )
+        )
+          return true;
+        current = current.parent;
+      }
+      return false;
+    };
+
     const visit = (
       node: ts.Node,
       containerName?: string,
       callerName?: string,
+      shadowedNames: ReadonlySet<string> = new Set(),
     ) => {
+      // Parameter bindings stay attached to their lexical scope. This prevents
+      // a shadowing parameter from being mistaken for an imported identifier.
+      const currentShadowedNames = new Set(shadowedNames);
+      if (ts.isFunctionLike(node)) {
+        for (const parameter of node.parameters) {
+          addBindingNames(parameter.name, currentShadowedNames);
+        }
+        if ('body' in node && node.body) {
+          for (const name of collectVarNames(node.body)) {
+            currentShadowedNames.add(name);
+          }
+        }
+      }
+      if (ts.isBlock(node) || ts.isCaseBlock(node)) {
+        for (const name of collectBlockScopedNames(node))
+          currentShadowedNames.add(name);
+      }
+      if (ts.isCatchClause(node) && node.variableDeclaration) {
+        addBindingNames(node.variableDeclaration.name, currentShadowedNames);
+      }
+      if (
+        (ts.isForStatement(node) ||
+          ts.isForInStatement(node) ||
+          ts.isForOfStatement(node)) &&
+        node.initializer &&
+        ts.isVariableDeclarationList(node.initializer)
+      ) {
+        for (const declaration of node.initializer.declarations) {
+          addBindingNames(declaration.name, currentShadowedNames);
+        }
+      }
+
       // 1. Imports
       if (ts.isImportDeclaration(node)) {
         if (ts.isStringLiteral(node.moduleSpecifier)) {
@@ -549,7 +673,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
           }
         }
         ts.forEachChild(node, (child) =>
-          visit(child, containerName, callerName),
+          visit(child, containerName, callerName, currentShadowedNames),
         );
         return;
       }
@@ -583,7 +707,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
           });
         }
         ts.forEachChild(node, (child) =>
-          visit(child, containerName, qualifiedName),
+          visit(child, containerName, qualifiedName, currentShadowedNames),
         );
         return;
       }
@@ -613,7 +737,9 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
             provenance: 'typescript-ast',
           });
         }
-        ts.forEachChild(node, (child) => visit(child, name, name));
+        ts.forEachChild(node, (child) =>
+          visit(child, name, name, currentShadowedNames),
+        );
         return;
       }
 
@@ -635,7 +761,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
           location: getLocation(sourceFile, node),
         });
         ts.forEachChild(node, (child) =>
-          visit(child, containerName, qualifiedName),
+          visit(child, containerName, qualifiedName, currentShadowedNames),
         );
         return;
       }
@@ -664,7 +790,9 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
             provenance: 'typescript-ast',
           });
         }
-        ts.forEachChild(node, (child) => visit(child, name, name));
+        ts.forEachChild(node, (child) =>
+          visit(child, name, name, currentShadowedNames),
+        );
         return;
       }
 
@@ -692,7 +820,9 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
             provenance: 'typescript-ast',
           });
         }
-        ts.forEachChild(node, (child) => visit(child, containerName, name));
+        ts.forEachChild(node, (child) =>
+          visit(child, containerName, name, currentShadowedNames),
+        );
         return;
       }
 
@@ -734,7 +864,9 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
           isDefaultExport: false,
           location: getLocation(sourceFile, node),
         });
-        ts.forEachChild(node, (child) => visit(child, name, name));
+        ts.forEachChild(node, (child) =>
+          visit(child, name, name, currentShadowedNames),
+        );
         return;
       }
 
@@ -774,11 +906,16 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
               });
             }
             if (decl.initializer) {
-              visit(decl.initializer, containerName, qualifiedName);
+              visit(
+                decl.initializer,
+                containerName,
+                qualifiedName,
+                currentShadowedNames,
+              );
             }
           } else {
             ts.forEachChild(decl, (child) =>
-              visit(child, containerName, callerName),
+              visit(child, containerName, callerName, currentShadowedNames),
             );
           }
         }
@@ -828,19 +965,26 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
             });
           }
           ts.forEachChild(node, (child) =>
-            visit(child, containerName, callerName),
+            visit(child, containerName, callerName, currentShadowedNames),
           );
           return;
         }
 
         const calleeInfo = getCalleeInfo(node.expression);
-        if (calleeInfo) {
+        const isShadowedUnqualifiedCall = Boolean(
+          calleeInfo &&
+            ((!calleeInfo.qualifier &&
+              currentShadowedNames.has(calleeInfo.calleeName)) ||
+              (calleeInfo.qualifier &&
+                currentShadowedNames.has(calleeInfo.qualifier))),
+        );
+        if (calleeInfo && !isShadowedUnqualifiedCall) {
           // require(...)
           if (calleeInfo.calleeName === 'require' && !calleeInfo.isMemberCall) {
             const arg = node.arguments[0];
             if (arg && ts.isStringLiteralLike(arg)) {
               const specifier = arg.text;
-              const outcome = resolveSpecifier(specifier, location);
+              const outcome = resolveSpecifier(specifier, location, 'require');
               imports.push({
                 specifier,
                 importedNames: ['*'],
@@ -925,7 +1069,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
             isTypeReference: false,
             location,
           });
-        } else {
+        } else if (!calleeInfo) {
           calls.push({
             calleeName: '<dynamic>',
             callerSymbolName: callerName,
@@ -935,7 +1079,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
         }
 
         ts.forEachChild(node, (child) =>
-          visit(child, containerName, callerName),
+          visit(child, containerName, callerName, currentShadowedNames),
         );
         return;
       }
@@ -957,7 +1101,14 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
           });
         }
         const calleeInfo = getCalleeInfo(node.expression);
-        if (calleeInfo) {
+        const isShadowedUnqualifiedNew = Boolean(
+          calleeInfo &&
+            ((!calleeInfo.qualifier &&
+              currentShadowedNames.has(calleeInfo.calleeName)) ||
+              (calleeInfo.qualifier &&
+                currentShadowedNames.has(calleeInfo.qualifier))),
+        );
+        if (calleeInfo && !isShadowedUnqualifiedNew) {
           calls.push({
             calleeName: calleeInfo.calleeName,
             qualifier: calleeInfo.qualifier,
@@ -974,7 +1125,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
           });
         }
         ts.forEachChild(node, (child) =>
-          visit(child, containerName, callerName),
+          visit(child, containerName, callerName, currentShadowedNames),
         );
         return;
       }
@@ -982,7 +1133,14 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
       // 6. JSX Component references
       if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
         const tagInfo = getJsxTagInfo(node.tagName);
-        if (tagInfo) {
+        const isShadowedUnqualifiedTag = Boolean(
+          tagInfo &&
+            ((!tagInfo.qualifier &&
+              currentShadowedNames.has(tagInfo.symbolName)) ||
+              (tagInfo.qualifier &&
+                currentShadowedNames.has(tagInfo.qualifier))),
+        );
+        if (tagInfo && !isShadowedUnqualifiedTag) {
           const location = getLocation(sourceFile, node.tagName);
           references.push({
             symbolName: tagInfo.symbolName,
@@ -1000,7 +1158,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
           });
         }
         ts.forEachChild(node, (child) =>
-          visit(child, containerName, callerName),
+          visit(child, containerName, callerName, currentShadowedNames),
         );
         return;
       }
@@ -1008,15 +1166,19 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
       // 7. Type references and heritage clauses (extends / implements)
       if (ts.isTypeReferenceNode(node)) {
         const info = getEntityNameInfo(node.typeName);
-        references.push({
-          symbolName: info.symbolName,
-          qualifier: info.qualifier,
-          referrerSymbolName: callerName,
-          isTypeReference: true,
-          location: getLocation(sourceFile, node.typeName),
-        });
+        const isShadowedTypeParameter =
+          !info.qualifier && hasTypeParameterInScope(node, info.symbolName);
+        if (!isShadowedTypeParameter) {
+          references.push({
+            symbolName: info.symbolName,
+            qualifier: info.qualifier,
+            referrerSymbolName: callerName,
+            isTypeReference: true,
+            location: getLocation(sourceFile, node.typeName),
+          });
+        }
         ts.forEachChild(node, (child) =>
-          visit(child, containerName, callerName),
+          visit(child, containerName, callerName, currentShadowedNames),
         );
         return;
       }
@@ -1033,7 +1195,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
           });
         }
         ts.forEachChild(node, (child) =>
-          visit(child, containerName, callerName),
+          visit(child, containerName, callerName, currentShadowedNames),
         );
         return;
       }
@@ -1041,6 +1203,10 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
       // 8. Identifier references in value positions
       if (ts.isIdentifier(node)) {
         const parent = node.parent;
+        const isTypeParameterReference =
+          parent &&
+          ts.isTypeReferenceNode(parent) &&
+          hasTypeParameterInScope(parent, node.text);
         const isDeclarationName =
           parent &&
           ((ts.isFunctionDeclaration(parent) && parent.name === node) ||
@@ -1049,13 +1215,21 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
             (ts.isTypeAliasDeclaration(parent) && parent.name === node) ||
             (ts.isEnumDeclaration(parent) && parent.name === node) ||
             (ts.isParameter(parent) && parent.name === node) ||
+            (ts.isTypeParameterDeclaration(parent) && parent.name === node) ||
+            (ts.isMethodSignature(parent) && parent.name === node) ||
+            (ts.isPropertySignature(parent) && parent.name === node) ||
             (ts.isVariableDeclaration(parent) && parent.name === node) ||
             (ts.isPropertyDeclaration(parent) && parent.name === node) ||
             (ts.isMethodDeclaration(parent) && parent.name === node) ||
             (ts.isPropertyAssignment(parent) && parent.name === node) ||
             (ts.isPropertyAccessExpression(parent) && parent.name === node));
 
-        if (!isDeclarationName && !TEST_RUNNER_CALLEES.has(node.text)) {
+        if (
+          !isDeclarationName &&
+          !isTypeParameterReference &&
+          !TEST_RUNNER_CALLEES.has(node.text) &&
+          !currentShadowedNames.has(node.text)
+        ) {
           references.push({
             symbolName: node.text,
             referrerSymbolName: callerName,
@@ -1066,7 +1240,9 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
         return;
       }
 
-      ts.forEachChild(node, (child) => visit(child, containerName, callerName));
+      ts.forEachChild(node, (child) =>
+        visit(child, containerName, callerName, currentShadowedNames),
+      );
     };
 
     visit(sourceFile);
@@ -1112,7 +1288,17 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
       if (!isRelevant) {
         continue;
       }
-      const key = `${ref.referrerSymbolName ?? ''}|${ref.symbolName}|${ref.qualifier ?? ''}|${ref.isTypeReference ? '1' : '0'}`;
+      const key =
+        [
+          ref.referrerSymbolName ?? '',
+          ref.symbolName,
+          ref.qualifier ?? '',
+          ref.isTypeReference ? '1' : '0',
+        ].join('|') +
+        '@' +
+        ref.location.startLine +
+        ':' +
+        ref.location.startColumn;
       if (!seenRefs.has(key)) {
         seenRefs.add(key);
         dedupedRefs.push(ref);
@@ -1122,7 +1308,17 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
     const dedupedCalls: ExtractedCall[] = [];
     const seenCalls = new Set<string>();
     for (const call of calls) {
-      const key = `${call.callerSymbolName ?? ''}|${call.calleeName}|${call.qualifier ?? ''}|${call.isDynamic ? '1' : '0'}`;
+      const key =
+        [
+          call.callerSymbolName ?? '',
+          call.calleeName,
+          call.qualifier ?? '',
+          call.isDynamic ? '1' : '0',
+        ].join('|') +
+        '@' +
+        call.location.startLine +
+        ':' +
+        call.location.startColumn;
       if (!seenCalls.has(key)) {
         seenCalls.add(key);
         dedupedCalls.push(call);
@@ -1185,6 +1381,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
     containingFile: string,
     ctx: LanguageProviderContext,
     _location: SourceLocation,
+    resolutionMode: 'import' | 'require' = 'import',
   ): ModuleResolutionOutcome {
     if (specifier.startsWith('node:')) {
       return {
@@ -1199,6 +1396,7 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
       specifier,
       ctx.workspacePackages,
       ctx.knownFiles,
+      resolutionMode,
     );
     if (workspaceResolution) {
       return workspaceResolution;
@@ -1315,61 +1513,217 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
     return best;
   }
 
-  private resolveWorkspacePackage(
-    specifier: string,
-    workspacePackages: ReadonlyMap<string, WorkspacePackageEntry>,
-    knownFiles: ReadonlySet<string>,
-  ): ModuleResolutionOutcome | null {
-    for (const [pkgName, entry] of workspacePackages.entries()) {
-      if (specifier === pkgName) {
-        const target =
-          entry.exportsMap?.['.'] ?? entry.mainEntry ?? 'src/index.ts';
-        const resolved = this.resolvePackageEntry(
-          entry.packageDir,
-          target,
-          knownFiles,
-        );
-        if (resolved) {
-          return {
-            resolvedFilePath: resolved.filePath,
-            resolutionStatus: resolved.fromDistFallback
-              ? 'partially_resolved'
-              : 'statically_resolved',
-          };
-        }
+  private selectConditionalExportTargets(
+    target: PackageExportTarget,
+    resolutionMode: 'import' | 'require',
+  ): string[] {
+    if (typeof target === 'string') return [target];
+    if (target === null) return [];
+    if (Array.isArray(target))
+      return target.flatMap((item) =>
+        this.selectConditionalExportTargets(item, resolutionMode),
+      );
+    const activeConditions = new Set(['node', resolutionMode, 'default']);
+    // Condition objects are ordered; the first matching branch wins.
+    for (const [condition, nested] of Object.entries(target)) {
+      if (condition === 'default' || activeConditions.has(condition))
+        return this.selectConditionalExportTargets(nested, resolutionMode);
+    }
+    return [];
+  }
+
+  private substituteExportPattern(
+    target: PackageExportTarget,
+    capture: string,
+  ): PackageExportTarget {
+    if (typeof target === 'string') return target.replace(/\*/g, capture);
+    if (target === null) return null;
+    if (Array.isArray(target))
+      return target.map((item) => this.substituteExportPattern(item, capture));
+    const conditions: Record<string, PackageExportTarget> = {};
+    for (const [condition, nested] of Object.entries(target))
+      conditions[condition] = this.substituteExportPattern(nested, capture);
+    return conditions;
+  }
+
+  private matchPackageExport(
+    exportsMap: Record<string, PackageExportTarget>,
+    requestedSubpath: string,
+  ): { target: PackageExportTarget } | null {
+    const exact = exportsMap[requestedSubpath];
+    if (exact !== undefined) return { target: exact };
+    const patterns = Object.keys(exportsMap)
+      .filter((key) => key.includes('*'))
+      .map((key) => {
+        const wildcardAt = key.indexOf('*');
         return {
-          resolutionStatus: 'unresolved',
-          reason: 'missing_target',
-          detail: `Workspace package "${pkgName}" entrypoint "${target}" not found in source tree.`,
+          key,
+          prefix: key.slice(0, wildcardAt),
+          suffix: key.slice(wildcardAt + 1),
         };
+      })
+      .filter(
+        ({ prefix, suffix }) =>
+          requestedSubpath.startsWith(prefix) &&
+          requestedSubpath.endsWith(suffix) &&
+          requestedSubpath.length >= prefix.length + suffix.length,
+      )
+      .sort(
+        (left, right) =>
+          right.prefix.length - left.prefix.length ||
+          right.suffix.length - left.suffix.length ||
+          right.key.length - left.key.length,
+      );
+    const match = patterns[0];
+    if (!match) return null;
+    const capture = requestedSubpath.slice(
+      match.prefix.length,
+      requestedSubpath.length - match.suffix.length,
+    );
+    return {
+      target: this.substituteExportPattern(exportsMap[match.key], capture),
+    };
+  }
+
+  private resolvePackageExportTargets(
+    packageDir: string,
+    targets: readonly string[],
+    knownFiles: ReadonlySet<string>,
+  ): { filePath: string; fromDistFallback: boolean } | null {
+    const normalizedPackageDir = toPosix(path.resolve(packageDir));
+    for (const target of targets) {
+      // Export targets must be package-relative and must not escape the package.
+      if (!target.startsWith('./')) {
+        continue;
+      }
+      const candidate = toPosix(path.resolve(packageDir, target));
+      const relative = path.posix.relative(normalizedPackageDir, candidate);
+      if (
+        relative === '..' ||
+        relative.startsWith('../') ||
+        path.posix.isAbsolute(relative)
+      ) {
+        continue;
       }
 
-      if (specifier.startsWith(`${pkgName}/`)) {
-        const sub = specifier.slice(pkgName.length + 1);
-        const mapped = entry.exportsMap?.[`./${sub}`] ?? sub;
-        const resolved = this.resolvePackageEntry(
-          entry.packageDir,
-          mapped,
+      const direct = this.probeSourceFile(candidate, knownFiles);
+      if (direct) {
+        return { filePath: direct, fromDistFallback: false };
+      }
+
+      // Keep the monorepo dist-to-src convention only when the export target
+      // explicitly refers to a generated output directory.
+      const normalizedTarget = target.replace(/^\.\//, '');
+      if (/^(dist|build|out)\//.test(normalizedTarget)) {
+        const sourceTarget = normalizedTarget.replace(
+          /^(dist|build|out)\//,
+          'src/',
+        );
+        const source = this.probeSourceFile(
+          toPosix(path.resolve(packageDir, sourceTarget)),
           knownFiles,
         );
-        if (resolved) {
-          return {
-            resolvedFilePath: resolved.filePath,
-            resolutionStatus: resolved.fromDistFallback
-              ? 'partially_resolved'
-              : 'statically_resolved',
-          };
+        if (source) {
+          return { filePath: source, fromDistFallback: true };
         }
-        return {
-          resolutionStatus: 'unresolved',
-          reason: 'missing_target',
-          detail: `Workspace subpath "${specifier}" not found in "${pkgName}".`,
-        };
       }
     }
     return null;
   }
 
+  private resolveWorkspacePackage(
+    specifier: string,
+    workspacePackages: ReadonlyMap<string, WorkspacePackageEntry>,
+    knownFiles: ReadonlySet<string>,
+    resolutionMode: 'import' | 'require',
+  ): ModuleResolutionOutcome | null {
+    for (const [pkgName, entry] of workspacePackages.entries()) {
+      if (specifier === pkgName) {
+        const hasExports = entry.exportsMap !== undefined;
+        const rootExport = hasExports
+          ? this.matchPackageExport(entry.exportsMap!, '.')
+          : null;
+        if (hasExports && !rootExport)
+          return {
+            resolutionStatus: 'unresolved',
+            reason: 'missing_target',
+            detail: `Workspace package "${pkgName}" does not export its root entry.`,
+          };
+        const targets = hasExports
+          ? this.selectConditionalExportTargets(
+              rootExport!.target,
+              resolutionMode,
+            )
+          : [entry.mainEntry ?? 'src/index.ts'];
+        const resolved = hasExports
+          ? this.resolvePackageExportTargets(
+              entry.packageDir,
+              targets,
+              knownFiles,
+            )
+          : targets
+              .map((target) =>
+                this.resolvePackageEntry(entry.packageDir, target, knownFiles),
+              )
+              .find((item) => item !== null);
+        if (resolved)
+          return {
+            resolvedFilePath: resolved.filePath,
+            resolutionStatus: resolved.fromDistFallback
+              ? 'partially_resolved'
+              : 'statically_resolved',
+          };
+        return {
+          resolutionStatus: 'unresolved',
+          reason: 'missing_target',
+          detail: `Workspace package "${pkgName}" root export could not be resolved for the "${resolutionMode}" condition.`,
+        };
+      }
+      if (specifier.startsWith(`${pkgName}/`)) {
+        const requestedSubpath = './' + specifier.slice(pkgName.length + 1);
+        const hasExports = entry.exportsMap !== undefined;
+        const matchedExport = hasExports
+          ? this.matchPackageExport(entry.exportsMap!, requestedSubpath)
+          : null;
+        if (hasExports && !matchedExport)
+          return {
+            resolutionStatus: 'unresolved',
+            reason: 'missing_target',
+            detail: `Workspace package "${pkgName}" does not export subpath "${requestedSubpath}".`,
+          };
+        const targets = hasExports
+          ? this.selectConditionalExportTargets(
+              matchedExport!.target,
+              resolutionMode,
+            )
+          : [requestedSubpath];
+        const resolved = hasExports
+          ? this.resolvePackageExportTargets(
+              entry.packageDir,
+              targets,
+              knownFiles,
+            )
+          : targets
+              .map((target) =>
+                this.resolvePackageEntry(entry.packageDir, target, knownFiles),
+              )
+              .find((item) => item !== null);
+        if (resolved)
+          return {
+            resolvedFilePath: resolved.filePath,
+            resolutionStatus: resolved.fromDistFallback
+              ? 'partially_resolved'
+              : 'statically_resolved',
+          };
+        return {
+          resolutionStatus: 'unresolved',
+          reason: 'missing_target',
+          detail: `Workspace subpath "${requestedSubpath}" in "${pkgName}" could not be resolved for the "${resolutionMode}" condition.`,
+        };
+      }
+    }
+    return null;
+  }
   private resolvePackageEntry(
     packageDir: string,
     entryTarget: string,

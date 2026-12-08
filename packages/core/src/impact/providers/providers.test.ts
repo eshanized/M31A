@@ -138,6 +138,163 @@ export function dangerousEval(src: string) {
     expect(reasons).toContain('reflection_or_eval');
   });
 
+  it('does not link imports shadowed by local variables but still links outer-scope calls', () => {
+    const provider = new TypeScriptLanguageProvider();
+    const code = `import { execute } from './commands.js';
+export function localShadow(): void {
+  const execute = () => undefined;
+  execute();
+}
+export function blockShadow(): void {
+  if (true) {
+    const execute = () => undefined;
+    execute();
+  }
+  execute();
+}`;
+    const facts = provider.parseFile({
+      filePath: '/repo/src/consumer.ts',
+      workspaceRoot: '/repo',
+      relativePath: 'src/consumer.ts',
+      content: code,
+      contentHash: makeHash(code),
+      knownFiles: new Set(['/repo/src/consumer.ts', '/repo/src/commands.ts']),
+      workspacePackages: new Map(),
+      tsconfigMappings: [],
+    });
+    expect(
+      facts.calls.filter((call) => call.calleeName === 'execute'),
+    ).toHaveLength(1);
+    expect(facts.calls.some((call) => call.isDynamic)).toBe(false);
+  });
+  it('does not link shadowed namespace roots to imported calls or JSX members', () => {
+    const provider = new TypeScriptLanguageProvider();
+    const code = `import * as tools from './tools.js';
+export function run(tools: { execute(): void; Button: (props: object) => null }) {
+  tools.execute();
+  return <tools.Button />;
+}`;
+    const facts = provider.parseFile({
+      filePath: '/repo/src/consumer.tsx',
+      workspaceRoot: '/repo',
+      relativePath: 'src/consumer.tsx',
+      content: code,
+      contentHash: makeHash(code),
+      knownFiles: new Set(['/repo/src/consumer.tsx', '/repo/src/tools.ts']),
+      workspacePackages: new Map(),
+      tsconfigMappings: [],
+    });
+    expect(facts.calls.some((call) => call.calleeName === 'execute')).toBe(
+      false,
+    );
+    expect(facts.calls.some((call) => call.calleeName === 'Button')).toBe(
+      false,
+    );
+    expect(facts.references.some((ref) => ref.symbolName === 'execute')).toBe(
+      false,
+    );
+    expect(facts.references.some((ref) => ref.symbolName === 'Button')).toBe(
+      false,
+    );
+  });
+
+  it('does not link a parameter-shadowed import as a call to the imported symbol', () => {
+    const provider = new TypeScriptLanguageProvider();
+    const code =
+      "import { execute } from './commands.js';\nexport function run(execute: () => void): void {\n  execute();\n}";
+    const facts = provider.parseFile({
+      filePath: '/repo/src/consumer.ts',
+      workspaceRoot: '/repo',
+      relativePath: 'src/consumer.ts',
+      content: code,
+      contentHash: makeHash(code),
+      knownFiles: new Set(['/repo/src/consumer.ts', '/repo/src/commands.ts']),
+      workspacePackages: new Map(),
+      tsconfigMappings: [],
+    });
+    expect(facts.imports[0]?.importedNames).toContain('execute');
+    expect(facts.calls.some((call) => call.calleeName === 'execute')).toBe(
+      false,
+    );
+    expect(facts.calls.some((call) => call.isDynamic)).toBe(false);
+    expect(facts.references.some((ref) => ref.symbolName === 'execute')).toBe(
+      false,
+    );
+  });
+
+  it('keeps generic type parameters and switch-case lexical bindings out of imported edges', () => {
+    const provider = new TypeScriptLanguageProvider();
+    const code = `import type { Result } from './types.js';
+import { execute } from './commands.js';
+type Wrapper<Result> = Result;
+export function outside(): void { execute(); }
+export function switchScope(): void {
+  switch (1) {
+    case 1:
+      const execute = () => undefined;
+      execute();
+      break;
+  }
+  execute();
+}`;
+    const facts = provider.parseFile({
+      filePath: '/repo/src/consumer.ts',
+      workspaceRoot: '/repo',
+      relativePath: 'src/consumer.ts',
+      content: code,
+      contentHash: makeHash(code),
+      knownFiles: new Set([
+        '/repo/src/consumer.ts',
+        '/repo/src/types.ts',
+        '/repo/src/commands.ts',
+      ]),
+      workspacePackages: new Map(),
+      tsconfigMappings: [],
+    });
+    expect(facts.references.some((ref) => ref.symbolName === 'Result')).toBe(
+      false,
+    );
+    expect(
+      facts.calls.filter((call) => call.calleeName === 'execute'),
+    ).toHaveLength(2);
+  });
+
+  it('handles shadowed constructors/JSX, type signatures without bodies, and for-loops without initializers', () => {
+    const provider = new TypeScriptLanguageProvider();
+    const code = `import { Widget, Box } from './ui.js';
+export type Factory = new (Widget: string) => void;
+export function render(
+  Widget: new () => unknown,
+  Box: (props: Record<string, never>) => null,
+) {
+  for (; false;) {
+    break;
+  }
+  const instance = new Widget();
+  return <Box />;
+}`;
+    const facts = provider.parseFile({
+      filePath: '/repo/src/consumer.tsx',
+      workspaceRoot: '/repo',
+      relativePath: 'src/consumer.tsx',
+      content: code,
+      contentHash: makeHash(code),
+      knownFiles: new Set(['/repo/src/consumer.tsx', '/repo/src/ui.ts']),
+      workspacePackages: new Map(),
+      tsconfigMappings: [],
+    });
+    expect(facts.calls.some((call) => call.calleeName === 'Widget')).toBe(
+      false,
+    );
+    expect(facts.calls.some((call) => call.calleeName === 'Box')).toBe(false);
+    expect(facts.references.some((ref) => ref.symbolName === 'Widget')).toBe(
+      false,
+    );
+    expect(facts.references.some((ref) => ref.symbolName === 'Box')).toBe(
+      false,
+    );
+  });
+
   it('retains import aliases and marks local exports declared in any order', () => {
     const provider = new TypeScriptLanguageProvider();
     const code = `
@@ -172,6 +329,123 @@ function original(): number { return 1; }
     expect(importFacts.imports[0]?.importedBindings).toEqual([
       { importedName: 'renamed', localName: 'localAlias' },
     ]);
+  });
+
+  it('selects separate import/require export conditions and enforces package export boundaries', () => {
+    const provider = new TypeScriptLanguageProvider();
+    const workspacePackages = new Map([
+      [
+        '@acme/shared',
+        {
+          packageName: '@acme/shared',
+          packageDir: '/repo/packages/shared',
+          manifestPath: '/repo/packages/shared/package.json',
+          exportsMap: {
+            '.': {
+              node: {
+                import: './esm/index.js',
+                require: './cjs/index.cjs',
+              },
+              default: './fallback/index.js',
+            },
+            './public/*': './src/public/*.js',
+          },
+        },
+      ],
+    ]);
+    const knownFiles = new Set([
+      '/repo/packages/app/src/main.ts',
+      '/repo/packages/shared/esm/index.js',
+      '/repo/packages/shared/cjs/index.cjs',
+      '/repo/packages/shared/fallback/index.js',
+      '/repo/packages/shared/src/private.js',
+    ]);
+    const parse = (content: string) =>
+      provider.parseFile({
+        filePath: '/repo/packages/app/src/main.ts',
+        workspaceRoot: '/repo',
+        relativePath: 'packages/app/src/main.ts',
+        content,
+        contentHash: makeHash(content),
+        knownFiles,
+        workspacePackages,
+        tsconfigMappings: [],
+      });
+
+    expect(
+      parse("import { value } from '@acme/shared';").imports[0]
+        ?.resolvedFilePath,
+    ).toBe('/repo/packages/shared/esm/index.js');
+    expect(
+      parse("const value = require('@acme/shared');").imports[0]
+        ?.resolvedFilePath,
+    ).toBe('/repo/packages/shared/cjs/index.cjs');
+    const privateImport = parse(
+      "import { value } from '@acme/shared/private';",
+    );
+    expect(privateImport.imports[0]?.resolvedFilePath).toBeUndefined();
+    expect(privateImport.imports[0]?.resolutionStatus).toBe('unresolved');
+  });
+
+  it('does not fall back to a generic src/index when an explicit export target is missing', () => {
+    const provider = new TypeScriptLanguageProvider();
+    const code = "import { value } from '@acme/shared';";
+    const facts = provider.parseFile({
+      filePath: '/repo/packages/app/src/main.ts',
+      workspaceRoot: '/repo',
+      relativePath: 'packages/app/src/main.ts',
+      content: code,
+      contentHash: makeHash(code),
+      knownFiles: new Set([
+        '/repo/packages/app/src/main.ts',
+        '/repo/packages/shared/src/index.ts',
+      ]),
+      workspacePackages: new Map([
+        [
+          '@acme/shared',
+          {
+            packageName: '@acme/shared',
+            packageDir: '/repo/packages/shared',
+            manifestPath: '/repo/packages/shared/package.json',
+            exportsMap: { '.': './lib/missing.js' },
+          },
+        ],
+      ]),
+      tsconfigMappings: [],
+    });
+    expect(facts.imports[0]?.resolvedFilePath).toBeUndefined();
+    expect(facts.imports[0]?.resolutionStatus).toBe('unresolved');
+  });
+
+  it('resolves wildcard workspace package export subpaths', () => {
+    const provider = new TypeScriptLanguageProvider();
+    const code = "import { render } from '@acme/shared/features/card';";
+    const facts = provider.parseFile({
+      filePath: '/repo/packages/app/src/main.ts',
+      workspaceRoot: '/repo',
+      relativePath: 'packages/app/src/main.ts',
+      content: code,
+      contentHash: makeHash(code),
+      knownFiles: new Set([
+        '/repo/packages/app/src/main.ts',
+        '/repo/packages/shared/src/features/card.ts',
+      ]),
+      workspacePackages: new Map([
+        [
+          '@acme/shared',
+          {
+            packageName: '@acme/shared',
+            packageDir: '/repo/packages/shared',
+            manifestPath: '/repo/packages/shared/package.json',
+            exportsMap: { './features/*': './src/features/*.ts' },
+          },
+        ],
+      ]),
+      tsconfigMappings: [],
+    });
+    expect(facts.imports[0]?.resolvedFilePath).toBe(
+      '/repo/packages/shared/src/features/card.ts',
+    );
   });
 
   it('resolves monorepo workspace package imports via JsonManifestProvider', () => {
@@ -233,6 +507,74 @@ function original(): number { return 1; }
     expect(coreImport?.resolutionStatus).toBe('partially_resolved');
   });
 
+  it('discloses unresolved package-based and missing tsconfig extends targets', () => {
+    const provider = new JsonManifestProvider();
+    const code = JSON.stringify({
+      extends: ['@tsconfig/node20/tsconfig.json', './missing.base.json'],
+      compilerOptions: {},
+    });
+    const facts = provider.parseFile({
+      filePath: '/repo/tsconfig.json',
+      workspaceRoot: '/repo',
+      relativePath: 'tsconfig.json',
+      content: code,
+      contentHash: makeHash(code),
+      knownFiles: new Set(['/repo/tsconfig.json']),
+      workspacePackages: new Map(),
+      tsconfigMappings: [],
+    });
+    expect(facts.unresolved).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          specifierOrName: '@tsconfig/node20/tsconfig.json',
+          reason: 'external_package',
+        }),
+        expect.objectContaining({
+          specifierOrName: './missing.base.json',
+          reason: 'missing_target',
+        }),
+      ]),
+    );
+  });
+  it('extracts nested conditional package export targets', () => {
+    const provider = new JsonManifestProvider();
+    const code = JSON.stringify({
+      name: '@acme/shared',
+      exports: {
+        './features/*': {
+          node: {
+            import: {
+              types: './types/features/*.d.ts',
+              default: './src/features/*.js',
+            },
+          },
+          default: './src/features/*.js',
+        },
+      },
+    });
+    const facts = provider.parseFile({
+      filePath: '/repo/packages/shared/package.json',
+      workspaceRoot: '/repo',
+      relativePath: 'packages/shared/package.json',
+      content: code,
+      contentHash: makeHash(code),
+      knownFiles: new Set(),
+      workspacePackages: new Map(),
+      tsconfigMappings: [],
+    });
+    expect(facts.manifest?.exportsMap).toEqual({
+      './features/*': {
+        node: {
+          import: {
+            types: './types/features/*.d.ts',
+            default: './src/features/*.js',
+          },
+        },
+        default: './src/features/*.js',
+      },
+    });
+  });
+
   it('extracts Python symbols, imports, calls, tests, and flags dynamic constructs', () => {
     const registry = makeRegistry();
     const provider = registry.getProvider('/repo/tests/test_calc.py');
@@ -279,6 +621,63 @@ def load_plugin(name):
     expect(facts.unresolved.some((u) => u.reason === 'dynamic_import')).toBe(
       true,
     );
+  });
+
+  it('preserves Python import aliases and resolves relative package submodules', () => {
+    const provider = new PythonLanguageProvider();
+    const code =
+      'from .calculator import add as sum_values\nfrom . import helpers as helper_mod\nfrom pkg import helpers as absolute_helper\nimport external_pkg as ep\n\ndef calculate():\n    return sum_values(1, 2)\n\ndef invoke_helper():\n    return helper_mod.submodule.run()\n\ndef invoke_absolute():\n    return absolute_helper.submodule.run()\n';
+    const facts = provider.parseFile({
+      filePath: '/repo/pkg/test_calc.py',
+      workspaceRoot: '/repo',
+      relativePath: 'pkg/test_calc.py',
+      content: code,
+      contentHash: makeHash(code),
+      knownFiles: new Set([
+        '/repo/pkg/test_calc.py',
+        '/repo/pkg/__init__.py',
+        '/repo/pkg/calculator.py',
+        '/repo/pkg/helpers.py',
+      ]),
+      workspacePackages: new Map(),
+      tsconfigMappings: [],
+    });
+    const calculatorImport = facts.imports.find(
+      (item) => item.specifier === '.calculator',
+    );
+    expect(calculatorImport?.importedBindings).toEqual([
+      { importedName: 'add', localName: 'sum_values' },
+    ]);
+    expect(calculatorImport?.resolvedFilePath).toBe('/repo/pkg/calculator.py');
+    const helperImport = facts.imports.find(
+      (item) => item.specifier === '.helpers',
+    );
+    expect(helperImport?.importedNames).toEqual(['*']);
+    expect(helperImport?.namespaceAlias).toBe('helper_mod');
+    expect(helperImport?.resolvedFilePath).toBe('/repo/pkg/helpers.py');
+    const absoluteHelperImport = facts.imports.find(
+      (item) => item.specifier === 'pkg.helpers',
+    );
+    expect(absoluteHelperImport?.namespaceAlias).toBe('absolute_helper');
+    expect(absoluteHelperImport?.resolvedFilePath).toBe('/repo/pkg/helpers.py');
+    expect(
+      facts.calls.some(
+        (call) =>
+          call.calleeName === 'run' && call.qualifier === 'absolute_helper',
+      ),
+    ).toBe(true);
+    const externalImport = facts.imports.find(
+      (item) => item.specifier === 'external_pkg',
+    );
+    expect(externalImport?.importedBindings).toEqual([
+      { importedName: '*', localName: 'ep' },
+    ]);
+    expect(externalImport?.namespaceAlias).toBe('ep');
+    expect(
+      facts.calls.some(
+        (call) => call.calleeName === 'run' && call.qualifier === 'helper_mod',
+      ),
+    ).toBe(true);
   });
 
   it('records TypeScript parser diagnostics with source locations', () => {
