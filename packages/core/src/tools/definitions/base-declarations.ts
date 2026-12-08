@@ -68,15 +68,12 @@ export const APPLY_PATCH_PARAM_PATCH_TEXT = 'patch_text';
 
 // -- session_search --
 export const SESSION_SEARCH_TOOL_NAME = 'session_search';
+export const SESSION_SEARCH_PARAM_QUERY = 'query';
 export const SESSION_SEARCH_PARAM_LIMIT = 'limit';
 
 // -- execute (codemode sandboxed batch JS) --
 export const EXECUTE_TOOL_NAME = 'execute';
 export const EXECUTE_PARAM_CODE = 'code';
-
-// -- web_search --
-export const WEB_SEARCH_TOOL_NAME = 'web_search';
-export const WEB_SEARCH_PARAM_QUERY = 'query';
 
 // -- write_todos --
 export const WRITE_TODOS_TOOL_NAME = 'write_todos';

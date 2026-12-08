@@ -3580,12 +3580,6 @@ describe('PolicyEngine', () => {
             modes: [ApprovalMode.PLAN],
           },
           {
-            toolName: 'web_search',
-            decision: PolicyDecision.ALLOW,
-            priority: 70,
-            modes: [ApprovalMode.PLAN],
-          },
-          {
             toolName: 'activate_skill',
             decision: PolicyDecision.ALLOW,
             priority: 70,
@@ -3631,7 +3625,6 @@ describe('PolicyEngine', () => {
         'grep_search',
         'read_file',
         'list_directory',
-        'web_search',
         'activate_skill',
         'ask_user',
         'exit_plan_mode',
@@ -3671,7 +3664,6 @@ describe('PolicyEngine', () => {
       expect(excluded.has('grep_search')).toBe(false);
       expect(excluded.has('read_file')).toBe(false);
       expect(excluded.has('list_directory')).toBe(false);
-      expect(excluded.has('web_search')).toBe(false);
       expect(excluded.has('activate_skill')).toBe(false);
       expect(excluded.has('web_fetch')).toBe(false);
       expect(excluded.has('ask_user')).toBe(false);

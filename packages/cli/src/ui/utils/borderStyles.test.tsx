@@ -23,7 +23,7 @@ describe('getToolGroupBorderAppearance', () => {
       type: 'tool_group' as const,
       tools: [
         {
-          name: 'web_search',
+          name: 'web_fetch',
           status: CoreToolCallStatus.Executing,
           resultDisplay: '',
           callId: 'call-1',
@@ -40,7 +40,7 @@ describe('getToolGroupBorderAppearance', () => {
       type: 'tool_group' as const,
       tools: [
         {
-          name: 'web_search',
+          name: 'web_fetch',
           status: CoreToolCallStatus.Executing,
           resultDisplay: '',
           callId: 'call-1',
@@ -103,7 +103,7 @@ describe('getToolGroupBorderAppearance', () => {
 });
 
 describe('MainContent tool group border SVG snapshots', () => {
-  it('should render SVG snapshot for a pending search dialog (web_search)', async () => {
+  it('should render SVG snapshot for a pending tool dialog (web_fetch)', async () => {
     const renderResult = await renderWithProviders(<MainContent />, {
       ...altBufferOptions,
       uiState: {
@@ -113,9 +113,9 @@ describe('MainContent tool group border SVG snapshots', () => {
             type: 'tool_group',
             tools: [
               {
-                name: 'web_search',
+                name: 'web_fetch',
                 status: CoreToolCallStatus.Executing,
-                resultDisplay: 'Searching...',
+                resultDisplay: 'Fetching...',
                 callId: 'call-1',
               } as unknown as IndividualToolCallDisplay,
             ],
@@ -138,7 +138,7 @@ describe('MainContent tool group border SVG snapshots', () => {
             type: 'tool_group',
             tools: [
               {
-                name: 'web_search',
+                name: 'grep_search',
                 status: CoreToolCallStatus.Executing,
                 resultDisplay: 'Searching...',
                 callId: 'call-1',

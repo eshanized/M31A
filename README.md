@@ -186,9 +186,6 @@ export NVIDIA_API_KEY="nvapi-..."
 # export ORCAROUTER_MODEL="openai/gpt-4o-mini"
 # export ORCAROUTER_BASE_URL="https://api.orcarouter.ai/v1"
 
-# Optional: enable source-backed web search with Exa
-export EXA_API_KEY="exa-..."
-
 # Optional: maximum decoded WebFetch response size (default: 10 MiB)
 export M31A_WEB_FETCH_MAX_BYTES=10485760
 
@@ -201,12 +198,11 @@ switching), plus `m31a models providers` and `m31a models list --all`. See the
 [authentication guide](./docs/content/en/1.getting-started/4.authentication.md)
 for all supported configuration options.
 
-Web search currently uses the Exa adapter and requires `EXA_API_KEY`. Without
-that key, M31A and direct `web_fetch` continue to work; only web search returns
-an actionable configuration error. The search-provider interface is
-provider-neutral so alternative or self-hosted adapters can be added without
-changing the agent-facing tool contract. No anonymous search fallback is
-configured by default.
+`web_fetch` is M31A's built-in web retrieval tool. It accepts explicit
+HTTP/HTTPS URLs and extraction instructions (supporting up to 20 URLs in
+standard mode, or direct single-URL retrieval when `experimental.directWebFetch`
+is enabled) using HTTP fetching and optional Lightpanda rendering; it does not
+provide arbitrary keyword-based web discovery.
 
 `M31A_WEB_FETCH_MAX_BYTES` sets the maximum decoded response body size for
 WebFetch. It defaults to 10 MiB and accepts integer byte values from 1 KiB to 50
@@ -217,9 +213,9 @@ used.
 
 `web_fetch` supports [Lightpanda](https://github.com/lightpanda-io/browser) as
 an optional, separately installed headless browser-rendering backend for
-JavaScript-rendered HTML pages. This rendering integration is separate from
-`web_search` (which uses `ExaSearchProvider` and requires `EXA_API_KEY`) and
-from the interactive Chrome Browser Agent (`agents.browser`).
+JavaScript-rendered HTML pages. This rendering integration is scoped to
+`web_fetch` and is separate from the interactive Chrome Browser Agent
+(`agents.browser`).
 
 Configure rendering in `settings.json` under `web`:
 

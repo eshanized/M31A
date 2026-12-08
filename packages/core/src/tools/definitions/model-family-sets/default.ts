@@ -11,7 +11,6 @@ import {
   READ_FILE_TOOL_NAME,
   WRITE_FILE_TOOL_NAME,
   EDIT_TOOL_NAME,
-  WEB_SEARCH_TOOL_NAME,
   WRITE_TODOS_TOOL_NAME,
   WEB_FETCH_TOOL_NAME,
   READ_MANY_FILES_TOOL_NAME,
@@ -49,11 +48,11 @@ import {
   APPLY_PATCH_TOOL_NAME,
   APPLY_PATCH_PARAM_PATCH_TEXT,
   SESSION_SEARCH_TOOL_NAME,
+  SESSION_SEARCH_PARAM_QUERY,
   SESSION_SEARCH_PARAM_LIMIT,
   EXECUTE_TOOL_NAME,
   EXECUTE_PARAM_CODE,
   LS_PARAM_IGNORE,
-  WEB_SEARCH_PARAM_QUERY,
   WEB_FETCH_PARAM_PROMPT,
   READ_MANY_PARAM_INCLUDE,
   READ_MANY_PARAM_EXCLUDE,
@@ -439,7 +438,7 @@ The user has the ability to modify the \`new_string\` content. If modified, this
     parametersJsonSchema: {
       type: 'object',
       properties: {
-        [WEB_SEARCH_PARAM_QUERY]: {
+        [SESSION_SEARCH_PARAM_QUERY]: {
           type: 'string',
           description: 'Full-text search query across past session messages.',
         },
@@ -448,7 +447,7 @@ The user has the ability to modify the \`new_string\` content. If modified, this
           description: 'Maximum number of matching sessions to return (1-50).',
         },
       },
-      required: [WEB_SEARCH_PARAM_QUERY],
+      required: [SESSION_SEARCH_PARAM_QUERY],
     },
   },
 
@@ -466,22 +465,6 @@ The user has the ability to modify the \`new_string\` content. If modified, this
         },
       },
       required: [EXECUTE_PARAM_CODE],
-    },
-  },
-
-  web_search: {
-    name: WEB_SEARCH_TOOL_NAME,
-    description: `Searches the public web using Exa and returns ranked results with source URLs and relevant excerpts. Use this when you need to discover sources and do not already have a URL. Follow up by using '${WEB_FETCH_TOOL_NAME}' to retrieve and analyze a result.`,
-    parametersJsonSchema: {
-      type: 'object',
-      properties: {
-        [WEB_SEARCH_PARAM_QUERY]: {
-          type: 'string',
-          description:
-            "The search query. Supports natural language questions (e.g., 'Latest breaking changes in React 19') or specific technical queries.",
-        },
-      },
-      required: [WEB_SEARCH_PARAM_QUERY],
     },
   },
 

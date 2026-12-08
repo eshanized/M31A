@@ -68,8 +68,7 @@ description: সঠিক বিল্ট-ইন টুল নাম, তাদ�
 
 | নাম | উদ্দেশ্য | প্ল্যান মোড |
 | --- | --- | --- |
-| `web_search` | ওয়েব সার্চ করুন। | হ্যাঁ |
-| `web_fetch` | একটি URL ফেচ ও সারামারি করুন। | না |
+| `web_fetch` | প্রদত্ত URL থেকে কনটেন্ট সংগ্রহ, এক্সট্র্যাক্ট ও সারামারি করুন (HTTP + ঐচ্ছিক Lightpanda; কীওয়ার্ড ওয়েব সার্চ নয়)। | না |
 | `session_search` | পূর্ববর্তী লোকাল সেশন সার্চ করুন। | না |
 | `get_internal_docs` | ডকস রুট পাওয়া গেলে বান্ডেলড ডকুমেন্টেশন পড়ুন। | হ্যাঁ |
 | `activate_skill` | স্কিলের পুরো ইনস্ট্রাকশন লোড করুন। | হ্যাঁ |
@@ -107,8 +106,7 @@ MCP সার্ভার দ্বারা অবদানকৃত টুল�
 | `enter_plan_mode` | `reason` |
 | `exit_plan_mode` | `plan_filename` |
 | `update_topic` | `title`, `summary`, `strategic_intent` |
-| `web_fetch` | `prompt` |
-| `web_search` | `query` |
+| `web_fetch` | `prompt` (অথবা `experimental.directWebFetch`-এ `url`) |
 | `write_todos` | `todos` সহ `description` এবং `status` |
 | `impact_analysis` | `mode`, `target`, `file_path`, `explain_target`, `staged`, `base_ref`, `target_ref`, `max_depth`, `max_results`, `include_indirect`, `refresh` |
 | `lsp` | `operation`, `file_path`, `line`, `character`, `end_line`, `end_character`, `query`, `include_declaration`, `new_name`, `max_results`, `language` |
@@ -127,7 +125,7 @@ MCP সার্ভার দ্বারা অবদানকৃত টুল�
   "tools": {
     "allowed": ["read_file", "glob", "grep_search"],
     "confirmationRequired": ["run_shell_command", "apply_patch"],
-    "exclude": ["web_search"],
+    "exclude": ["web_fetch"],
     "core": ["list_directory", "glob", "grep_search", "read_file"]
   }
 }

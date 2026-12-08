@@ -77,7 +77,7 @@ OpenAI-সামঞ্জস্যপূর্ণ রানটাইমের �
 
 ## প্ল্যান মোডে কোন টুলস উপলব্ধ?
 
-`glob`, `grep_search`, `read_file`, `list_directory`, `git_status`, `git_diff`, `impact_analysis`, `lsp`, `space_query`, `web_search`, `ask_user`, `activate_skill`, `get_internal_docs`, `update_topic` এবং MCP রিসোর্স টুলসের মতো রিড-ওনলি টুলস। [টুল রেফারেন্স](/bn/reference/tools) দেখুন।
+`glob`, `grep_search`, `read_file`, `list_directory`, `git_status`, `git_diff`, `impact_analysis`, `lsp`, `space_query`, `ask_user`, `activate_skill`, `get_internal_docs`, `update_topic` এবং MCP রিসোর্স টুলসের মতো রিড-ওনলি টুলস। [টুল রেফারেন্স](/bn/reference/tools) দেখুন।
 
 ## আমি টুল আউটপুট থেকে সিক্রেট কীভাবে বাদ রাখব?
 

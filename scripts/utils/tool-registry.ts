@@ -46,7 +46,6 @@ const TOOL_CATEGORIES: Record<
   list_background_processes: 'shell',
   read_background_output: 'shell',
   kill_background_process: 'shell',
-  web_search: 'web',
   web_fetch: 'web',
   enter_plan_mode: 'planning',
   exit_plan_mode: 'planning',

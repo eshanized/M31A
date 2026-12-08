@@ -208,8 +208,8 @@ describe('ToolExecutor', () => {
 
   it('should return cancelled result when executeToolWithHooks rejects with AbortError', async () => {
     const mockTool = new MockTool({
-      name: 'webSearchTool',
-      description: 'Mock web search',
+      name: 'webFetchTool',
+      description: 'Mock web fetch',
     });
     const invocation = mockTool.build({});
 
@@ -223,7 +223,7 @@ describe('ToolExecutor', () => {
       status: CoreToolCallStatus.Scheduled,
       request: {
         callId: 'call-abort',
-        name: 'webSearchTool',
+        name: 'webFetchTool',
         args: {},
         isClientInitiated: false,
         prompt_id: 'prompt-abort',

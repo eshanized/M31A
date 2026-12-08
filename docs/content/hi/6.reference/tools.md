@@ -68,8 +68,7 @@ description: सटीक बिल्ट-इन टूल नाम, उनक�
 
 | नाम | उद्देश्य | प्लान मोड |
 | --- | --- | --- |
-| `web_search` | वेब सर्च करें। | हाँ |
-| `web_fetch` | एक URL फेच और सारांशित करें। | नहीं |
+| `web_fetch` | दिए गए URL से कंटेंट प्राप्त, एक्सट्रैक्ट और सारांशित करें (HTTP + वैकल्पिक Lightpanda; कीवर्ड वेब सर्च नहीं)। | नहीं |
 | `session_search` | पिछले लोकल सेशन्स सर्च करें। | नहीं |
 | `get_internal_docs` | जब डॉक्स रूट मिले तो बंडल्ड डॉक्यूमेंटेशन पढ़ें। | हाँ |
 | `activate_skill` | स्किल के पूरे निर्देश लोड करें। | हाँ |
@@ -107,8 +106,7 @@ MCP सर्वर्स द्वारा योगदान किए गए
 | `enter_plan_mode` | `reason` |
 | `exit_plan_mode` | `plan_filename` |
 | `update_topic` | `title`, `summary`, `strategic_intent` |
-| `web_fetch` | `prompt` |
-| `web_search` | `query` |
+| `web_fetch` | `prompt` (या `experimental.directWebFetch` में `url`) |
 | `write_todos` | `todos` साथ `description` और `status` |
 | `impact_analysis` | `mode`, `target`, `file_path`, `explain_target`, `staged`, `base_ref`, `target_ref`, `max_depth`, `max_results`, `include_indirect`, `refresh` |
 | `lsp` | `operation`, `file_path`, `line`, `character`, `end_line`, `end_character`, `query`, `include_declaration`, `new_name`, `max_results`, `language` |
@@ -127,7 +125,7 @@ MCP सर्वर्स द्वारा योगदान किए गए
   "tools": {
     "allowed": ["read_file", "glob", "grep_search"],
     "confirmationRequired": ["run_shell_command", "apply_patch"],
-    "exclude": ["web_search"],
+    "exclude": ["web_fetch"],
     "core": ["list_directory", "glob", "grep_search", "read_file"]
   }
 }

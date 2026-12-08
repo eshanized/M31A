@@ -626,25 +626,6 @@ exports[`coreTools snapshots for specific models > Model: default > snapshot for
 }
 `;
 
-exports[`coreTools snapshots for specific models > Model: default > snapshot for tool: web_search 1`] = `
-{
-  "description": "Searches the public web using Exa and returns ranked results with source URLs and relevant excerpts. Use this when you need to discover sources and do not already have a URL. Follow up by using 'web_fetch' to retrieve and analyze a result.",
-  "name": "web_search",
-  "parametersJsonSchema": {
-    "properties": {
-      "query": {
-        "description": "The search query. Supports natural language questions (e.g., 'Latest breaking changes in React 19') or specific technical queries.",
-        "type": "string",
-      },
-    },
-    "required": [
-      "query",
-    ],
-    "type": "object",
-  },
-}
-`;
-
 exports[`coreTools snapshots for specific models > Model: default > snapshot for tool: write_file 1`] = `
 {
   "description": "Writes the complete content to a file, automatically creating missing parent directories. Overwrites existing files. The user has the ability to modify 'content' before it is saved. Best for new or small files; use 'replace' for targeted edits to large files to minimize token usage and simplify reviews.",

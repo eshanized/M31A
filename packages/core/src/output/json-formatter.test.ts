@@ -105,7 +105,7 @@ describe('JsonFormatter', () => {
           auto_accept: 1,
         },
         byName: {
-          web_search: {
+          web_fetch: {
             count: 1,
             success: 1,
             fail: 0,

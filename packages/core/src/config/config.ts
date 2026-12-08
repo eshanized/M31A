@@ -60,7 +60,6 @@ import {
   setM31aMdFilename,
   getCurrentM31aMdFilename,
 } from '../tools/memoryTool.js';
-import { WebSearchTool } from '../tools/web-search.js';
 import { AskUserTool } from '../tools/ask-user.js';
 import { SubmitAndExitTool } from '../tools/submit-and-exit.js';
 import { TeamTool } from '../agents/team/team-tool.js';
@@ -4059,9 +4058,6 @@ export class Config implements McpContext, AgentLoopContext {
     );
     maybeRegister(LspTool, () =>
       registry.registerTool(new LspTool(this, this.messageBus)),
-    );
-    maybeRegister(WebSearchTool, () =>
-      registry.registerTool(new WebSearchTool(this, this.messageBus)),
     );
     maybeRegister(AskUserTool, () =>
       registry.registerTool(new AskUserTool(this.messageBus)),

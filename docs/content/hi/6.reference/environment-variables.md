@@ -77,11 +77,10 @@ M31A एनवायरनमेंट वेरिएबल्स को सी
 | `M31A_REMOTE_CLOUD_URL` | `m31a remote connect` / `m31a remote start --cloud` के लिए डिफॉल्ट सेल्फ-होस्टेड M31A Remote Cloud रिले URL। |
 | `M31A_EXTENSION_REGISTRY_URI` | एक्सटेंशन रजिस्ट्री URI ओवरराइड करें। |
 
-## वेब, सर्च और DevTools
+## वेब और DevTools
 
 | वेरिएबल | उद्देश्य |
 | --- | --- |
-| `EXA_API_KEY` | Exa-समर्थित `web_search` के लिए API की। |
 | `M31A_WEB_FETCH_MAX_BYTES` | `web_fetch` के लिए अधिकतम डिकोडेड रिस्पॉन्स बॉडी आकार (डिफॉल्ट `10485760`, सीमा 1 KiB–50 MiB)। |
 | `M31A_LIGHTPANDA_BINARY` | JS-रेंडर्ड `web_fetch` के लिए Lightpanda एक्ज़ीक्यूटेबल पथ ओवरराइड करें। |
 | `M31A_DEVTOOLS_PORT` | `@m31a/devtools` इंस्पेक्टर पोर्ट ओवरराइड करें। |

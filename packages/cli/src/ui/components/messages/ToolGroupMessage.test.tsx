@@ -1237,5 +1237,32 @@ describe('<ToolGroupMessage />', () => {
       expect(frame).toContain('Write b.ts');
       unmount();
     });
+
+    it('renders historical WebSearch calls gracefully in standard and compact modes', async () => {
+      const toolCalls = [
+        createToolCall({
+          callId: 'legacy-web-search',
+          name: 'WebSearch',
+          toolName: 'web_search',
+          description: 'Searching the web for: "M31A"',
+          status: CoreToolCallStatus.Success,
+          resultDisplay: 'Found 2 web search results.',
+        }),
+      ];
+      const item = createItem(toolCalls);
+      const compactSettings = createMockSettings({
+        ui: { compactToolOutput: true },
+      });
+
+      const { lastFrame, unmount } = await renderWithProviders(
+        <ToolGroupMessage {...baseProps} item={item} toolCalls={toolCalls} />,
+        { config: baseMockConfig, settings: compactSettings },
+      );
+
+      const frame = lastFrame();
+      expect(frame).toContain('WebSearch');
+      expect(frame).toContain('Found 2 web search results.');
+      unmount();
+    });
   });
 });

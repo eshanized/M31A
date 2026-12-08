@@ -77,11 +77,10 @@ M31A এনভায়রনমেন্ট ভেরিয়েবল সরাস�
 | `M31A_REMOTE_CLOUD_URL` | `m31a remote connect` / `m31a remote start --cloud`-এর ডিফল্ট সেলফ-হোস্টেড M31A Remote Cloud রিলে URL। |
 | `M31A_EXTENSION_REGISTRY_URI` | এক্সটেনশন রেজিস্ট্রি URI ওভাররাইড করুন। |
 
-## ওয়েব, সার্চ ও DevTools
+## ওয়েব ও DevTools
 
 | ভেরিয়েবল | উদ্দেশ্য |
 | --- | --- |
-| `EXA_API_KEY` | Exa-ভিত্তিক `web_search`-এর জন্য API কী। |
 | `M31A_WEB_FETCH_MAX_BYTES` | `web_fetch`-এর ডিকোডেড রেসপন্স বডির সর্বোচ্চ আকার (ডিফল্ট `10485760`, সীমা 1 KiB–50 MiB)। |
 | `M31A_LIGHTPANDA_BINARY` | JS-রেন্ডারড `web_fetch`-এর জন্য Lightpanda এক্সিকিউটেবল পাথ ওভাররাইড করুন। |
 | `M31A_DEVTOOLS_PORT` | `@m31a/devtools` ইনস্পেক্টর পোর্ট ওভাররাইড করুন। |

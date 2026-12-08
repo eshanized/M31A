@@ -71,8 +71,7 @@ Available when the tracker feature is enabled:
 
 | Name | Purpose | Plan Mode |
 | --- | --- | --- |
-| `web_search` | Search the web. | Yes |
-| `web_fetch` | Fetch and summarize a URL. | No |
+| `web_fetch` | Retrieve, extract, and summarize content from explicit URLs (HTTP + optional Lightpanda; no keyword web search). | No |
 | `session_search` | Search prior local sessions. | No |
 | `get_internal_docs` | Read bundled documentation when a docs root is found. | Yes |
 | `activate_skill` | Load a skill's full instructions. | Yes |
@@ -114,8 +113,7 @@ descriptions are in `definitions/model-family-sets/default.ts`.
 | `enter_plan_mode` | `reason` |
 | `exit_plan_mode` | `plan_filename` |
 | `update_topic` | `title`, `summary`, `strategic_intent` |
-| `web_fetch` | `prompt` |
-| `web_search` | `query` |
+| `web_fetch` | `prompt` (or `url` with `experimental.directWebFetch`) |
 | `write_todos` | `todos` with `description` and `status` |
 | `impact_analysis` | `mode`, `target`, `file_path`, `explain_target`, `staged`, `base_ref`, `target_ref`, `max_depth`, `max_results`, `include_indirect`, `refresh` |
 | `lsp` | `operation`, `file_path`, `line`, `character`, `end_line`, `end_character`, `query`, `include_declaration`, `new_name`, `max_results`, `language` |
@@ -164,7 +162,7 @@ The `lsp` tool communicates directly with configured stdio language servers over
   "tools": {
     "allowed": ["read_file", "glob", "grep_search"],
     "confirmationRequired": ["run_shell_command", "apply_patch"],
-    "exclude": ["web_search"],
+    "exclude": ["web_fetch"],
     "core": ["list_directory", "glob", "grep_search", "read_file"]
   }
 }

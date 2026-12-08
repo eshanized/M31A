@@ -71,11 +71,10 @@ internal and test-only variables exist. Project `.env` files can be ignored with
 | `M31A_SYSTEM_SETTINGS_PATH` | Override the system settings JSON file path. |
 | `M31A_TRUSTED_FOLDERS_PATH` | Override the trusted folders JSON file path. |
 
-## Web, search, and DevTools
+## Web and DevTools
 
 | Variable | Purpose |
 | --- | --- |
-| `EXA_API_KEY` | API key for Exa-backed `web_search`. |
 | `M31A_WEB_FETCH_MAX_BYTES` | Maximum decoded response body size for `web_fetch` (default `10485760`, range 1 KiB–50 MiB). |
 | `M31A_LIGHTPANDA_BINARY` | Override the Lightpanda executable path for JS-rendered `web_fetch`. |
 | `M31A_DEVTOOLS_PORT` | Override the `@m31a/devtools` inspector port. |

@@ -551,7 +551,7 @@ describe('<StatsDisplay />', () => {
         'edit_file',
         'grep_search',
         'list_dir',
-        'web_search',
+        'web_fetch',
       ].entries()) {
         byName[name] = {
           count: 10 - idx,
@@ -588,7 +588,7 @@ describe('<StatsDisplay />', () => {
       expect(output).toContain('Top Tools');
       expect(output).toContain('6 active tools');
       expect(output).toContain('read_file');
-      expect(output).not.toContain('web_search');
+      expect(output).not.toContain('web_fetch');
       expect(output).toContain('+1 more — run /stats tools for full breakdown');
     });
 

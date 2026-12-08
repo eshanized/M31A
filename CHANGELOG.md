@@ -19,6 +19,15 @@ and this project adheres to
   CLI, and documentation coverage. M31A's NIM `auto` alias and thinking
   extensions are never sent to OrcaRouter.
 
+### Removed
+
+- **Standalone `web_search` / Exa integration (`@m31a/core`, `@m31a/cli`):**
+  Removed the standalone Exa-backed `web_search` tool (`WebSearchTool`,
+  `ExaSearchProvider`, `WebSearchProvider`), `WEB_SEARCH_*` declarations and
+  tool-error constants, `EXA_API_KEY` configuration requirements, and associated
+  UI/policy/documentation references, consolidating built-in web retrieval on
+  `web_fetch`.
+
 ## [v0.2.4] - 2026-12-07
 
 ### Added

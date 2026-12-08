@@ -22,12 +22,12 @@
     <text x="0" y="138" fill="#e6c373" textLength="864" lengthAdjust="spacingAndGlyphs">╭──────────────────────────────────────────────────────────────────────────────────────────────╮</text>
     <text x="0" y="155" fill="#e6c373" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="155" fill="#e6c373" textLength="9" lengthAdjust="spacingAndGlyphs">⊶</text>
-    <text x="45" y="155" fill="#edf2ee" textLength="90" lengthAdjust="spacingAndGlyphs" font-weight="bold">web_search</text>
+    <text x="45" y="155" fill="#edf2ee" textLength="81" lengthAdjust="spacingAndGlyphs" font-weight="bold">web_fetch</text>
     <text x="855" y="155" fill="#e6c373" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="172" fill="#e6c373" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="855" y="172" fill="#e6c373" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="189" fill="#e6c373" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="18" y="189" fill="#edf2ee" textLength="108" lengthAdjust="spacingAndGlyphs">Searching...</text>
+    <text x="18" y="189" fill="#edf2ee" textLength="99" lengthAdjust="spacingAndGlyphs">Fetching...</text>
     <text x="855" y="189" fill="#e6c373" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="206" fill="#e6c373" textLength="864" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────────────────────────────────────────────╯</text>
   </g>

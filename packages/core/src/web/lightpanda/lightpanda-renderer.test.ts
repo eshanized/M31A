@@ -96,7 +96,7 @@ describe('buildLightpandaEnv', () => {
       SSL_CERT_FILE: '/etc/ssl/certs/ca.pem',
       HTTPS_PROXY: 'http://proxy.example:8080',
       NVIDIA_API_KEY: 'nvapi-secret',
-      EXA_API_KEY: 'exa-secret',
+      PROVIDER_API_KEY: 'provider-secret',
       OPENAI_API_KEY: 'sk-secret',
       M31A_CUSTOM_SECRET: 'hidden',
     });
@@ -107,7 +107,7 @@ describe('buildLightpandaEnv', () => {
     expect(env['SSL_CERT_FILE']).toBe('/etc/ssl/certs/ca.pem');
     expect(env['HTTPS_PROXY']).toBe('http://proxy.example:8080');
     expect(env['NVIDIA_API_KEY']).toBeUndefined();
-    expect(env['EXA_API_KEY']).toBeUndefined();
+    expect(env['PROVIDER_API_KEY']).toBeUndefined();
     expect(env['OPENAI_API_KEY']).toBeUndefined();
     expect(env['M31A_CUSTOM_SECRET']).toBeUndefined();
   });

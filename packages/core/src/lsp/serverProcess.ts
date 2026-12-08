@@ -19,7 +19,8 @@ export const DEFAULT_GRACEFUL_KILL_WAIT_MS = 1_500;
 
 const SENSITIVE_M31A_ENV_PATTERNS = [
   /^NVIDIA_/i,
-  /^EXA_/i,
+  /^GROQ_/i,
+  /^OPENROUTER_/i,
   /^OPENAI_/i,
   /^ANTHROPIC_/i,
   /^GEMINI_/i,

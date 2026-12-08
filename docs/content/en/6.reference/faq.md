@@ -108,7 +108,7 @@ provider registry in `@m31a/core`. See
 ## Which tools are available in Plan Mode?
 
 Read-only tools such as `glob`, `grep_search`, `read_file`, `list_directory`,
-`git_status`, `git_diff`, `impact_analysis`, `lsp`, `space_query`, `web_search`,
+`git_status`, `git_diff`, `impact_analysis`, `lsp`, `space_query`,
 `ask_user`, `activate_skill`, `get_internal_docs`, `update_topic`, and MCP
 resource tools. See the [Tool reference](/en/reference/tools).
 

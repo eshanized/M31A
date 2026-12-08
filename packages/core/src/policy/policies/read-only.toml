@@ -38,7 +38,6 @@ toolName = [
   "impact_analysis",
   "lsp",
   "space_query",
-  "web_search",
   "codebase_investigator",
   "cli_help",
   "engineering_researcher",

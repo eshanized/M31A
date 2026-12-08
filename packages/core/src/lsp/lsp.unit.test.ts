@@ -297,7 +297,7 @@ describe('LSP unit tests', () => {
         {
           PATH: '/usr/bin',
           NVIDIA_API_KEY: 'nvapi-secret',
-          EXA_API_KEY: 'exa-secret',
+          PROVIDER_API_KEY: 'provider-secret',
           M31A_API_KEY: 'secret-token',
           NODE_OPTIONS: '--require=/tmp/evil.js',
           SAFE_VAR: 'hello',
@@ -312,7 +312,7 @@ describe('LSP unit tests', () => {
       expect(env['SAFE_VAR']).toBe('hello');
       expect(env['CUSTOM_LSP_FLAG']).toBe('1');
       expect(env['NVIDIA_API_KEY']).toBeUndefined();
-      expect(env['EXA_API_KEY']).toBeUndefined();
+      expect(env['PROVIDER_API_KEY']).toBeUndefined();
       expect(env['M31A_API_KEY']).toBeUndefined();
       expect(env['NODE_OPTIONS']).toBeUndefined();
       expect(env['LD_PRELOAD']).toBeUndefined();

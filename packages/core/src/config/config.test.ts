@@ -54,13 +54,19 @@ import { AgentTool } from '../agents/agent-tool.js';
 import { ReadFileTool } from '../tools/read-file.js';
 import { GrepTool } from '../tools/grep.js';
 import { RipGrepTool, resolveRipgrepPath } from '../tools/ripGrep.js';
+import { WebFetchTool } from '../tools/web-fetch.js';
 import {
   logRipgrepFallback,
   logApprovalModeDuration,
 } from '../telemetry/loggers.js';
 import { RipgrepFallbackEvent } from '../telemetry/types.js';
 import { ToolRegistry } from '../tools/tool-registry.js';
-import { ACTIVATE_SKILL_TOOL_NAME } from '../tools/tool-names.js';
+import {
+  ACTIVATE_SKILL_TOOL_NAME,
+  ALL_BUILTIN_TOOL_NAMES,
+  PLAN_MODE_TOOLS,
+  WEB_FETCH_TOOL_NAME,
+} from '../tools/tool-names.js';
 import type { SkillDefinition } from '../skills/skillLoader.js';
 import type { McpClientManager } from '../tools/mcp-client-manager.js';
 import { DEFAULT_MODEL_CONFIGS } from './defaultModelConfigs.js';
@@ -2260,6 +2266,32 @@ describe('setApprovalMode with folder trust', () => {
       expect(wasGrepRegistered).toBe(true);
       expect(resolveRipgrepPath).not.toHaveBeenCalled();
       expect(logRipgrepFallback).not.toHaveBeenCalled();
+    });
+
+    it('registers WebFetchTool and omits web_search without requiring Exa credentials', async () => {
+      vi.stubEnv('EXA_API_KEY', '');
+      try {
+        const config = new Config({ ...baseParams, useRipgrep: false });
+        await config.initialize();
+
+        const registeredTools = vi
+          .mocked(ToolRegistry.prototype.registerTool)
+          .mock.calls.map((call) => call[0]);
+        const wasWebFetchRegistered = registeredTools.some(
+          (tool) => tool instanceof vi.mocked(WebFetchTool),
+        );
+
+        expect(wasWebFetchRegistered).toBe(true);
+        expect(ALL_BUILTIN_TOOL_NAMES).toContain(WEB_FETCH_TOOL_NAME);
+        expect(ALL_BUILTIN_TOOL_NAMES as readonly string[]).not.toContain(
+          'web_search',
+        );
+        expect(PLAN_MODE_TOOLS as readonly string[]).not.toContain(
+          'web_search',
+        );
+      } finally {
+        vi.unstubAllEnvs();
+      }
     });
   });
 });

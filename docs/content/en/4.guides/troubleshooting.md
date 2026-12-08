@@ -72,8 +72,6 @@ description: Diagnose common M31A installation, authentication, tool, and UI iss
 - **Bot challenges, `robots.txt`, or private-network blocks** — M31A always runs
   Lightpanda with `--obey-robots` and `--block-private-networks` and does not
   bypass bot challenges or CAPTCHAs.
-- **Web search still requires `EXA_API_KEY`** — Lightpanda only renders pages
-  for `web_fetch`; `web_search` remains separate and requires `EXA_API_KEY`.
 
 ## Still stuck
 

@@ -77,7 +77,7 @@ OpenAI-कम्पैटिबल रनटाइम के माध्यम 
 
 ## प्लान मोड में कौन से टूल्स उपलब्ध हैं?
 
-`glob`, `grep_search`, `read_file`, `list_directory`, `git_status`, `git_diff`, `impact_analysis`, `lsp`, `space_query`, वेब सर्च, `ask_user`, `activate_skill`, `get_internal_docs`, `update_topic` और MCP रिसोर्स टूल्स जैसे रीड-ओनली टूल्स। [टूल रेफरेंस](/hi/reference/tools) देखें।
+`glob`, `grep_search`, `read_file`, `list_directory`, `git_status`, `git_diff`, `impact_analysis`, `lsp`, `space_query`, `ask_user`, `activate_skill`, `get_internal_docs`, `update_topic` और MCP रिसोर्स टूल्स जैसे रीड-ओनली टूल्स। [टूल रेफरेंस](/hi/reference/tools) देखें।
 
 ## मैं टूल आउटपुट से सीक्रेट्स कैसे बाहर रखूं?
 

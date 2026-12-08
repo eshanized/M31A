@@ -1,6 +1,6 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
-exports[`MainContent tool group border SVG snapshots > should render SVG snapshot for a pending search dialog (web_search) 1`] = `
+exports[`MainContent tool group border SVG snapshots > should render SVG snapshot for a pending tool dialog (web_fetch) 1`] = `
 "◈ M31A v1.2.3
 
 Tips for getting started:
@@ -10,9 +10,9 @@ Tips for getting started:
 4. Be specific for the best results
 
 ╭──────────────────────────────────────────────────────────────────────────────────────────────╮
-│ ⊶  web_search                                                                                │
+│ ⊶  web_fetch                                                                                 │
 │                                                                                              │
-│ Searching...                                                                                 │
+│ Fetching...                                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────╯"
 `;
 
@@ -42,7 +42,7 @@ Tips for getting started:
 4. Be specific for the best results
 
 ╭──────────────────────────────────────────────────────────────────────────────────────────────╮
-│ ⊶  web_search                                                                                │
+│ ⊶  grep_search                                                                               │
 │                                                                                              │
 │ Searching...                                                                                 │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────╯"
