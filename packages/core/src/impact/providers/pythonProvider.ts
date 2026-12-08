@@ -198,7 +198,7 @@ export class PythonLanguageProvider implements LanguageProvider {
         importedBindings?.length &&
         !importedNames.includes('*') &&
         importedPackagePath !== null &&
-        /\\/__init__\\.pyi?$/.test(importedPackagePath)
+        /\/__init__\.pyi?$/.test(importedPackagePath)
       ) {
         for (const binding of importedBindings) {
           const submoduleSpecifier = /^\.+$/.test(moduleSpec)
