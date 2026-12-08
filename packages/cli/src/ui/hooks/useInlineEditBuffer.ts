@@ -1,5 +1,6 @@
 import { useReducer, useCallback, useEffect, useState } from 'react';
 import { cpSlice, cpLen, stripUnsafeCharacters } from '../utils/textUtils.js';
+import { useReducedMotion } from './useReducedMotion.js';
 
 export interface EditBufferState {
   editingKey: string | null;
@@ -112,9 +113,11 @@ export interface UseEditBufferProps {
 export function useInlineEditBuffer({ onCommit }: UseEditBufferProps) {
   const [state, dispatch] = useReducer(editBufferReducer, initialState);
   const [cursorVisible, setCursorVisible] = useState(true);
+  const reducedMotion = useReducedMotion();
 
   useEffect(() => {
-    if (!state.editingKey) {
+    if (!state.editingKey || reducedMotion) {
+      // Static cursor when idle or when motion reduction is requested.
       setCursorVisible(true);
       return;
     }
@@ -123,7 +126,7 @@ export function useInlineEditBuffer({ onCommit }: UseEditBufferProps) {
       setCursorVisible((v) => !v);
     }, 500);
     return () => clearInterval(interval);
-  }, [state.editingKey, state.buffer, state.cursorPos]);
+  }, [state.editingKey, state.buffer, state.cursorPos, reducedMotion]);
 
   const startEditing = useCallback((key: string, initialValue: string) => {
     dispatch({ type: 'START_EDIT', key, initialValue });

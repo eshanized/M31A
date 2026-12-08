@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React, { act } from 'react';
-import { render } from '../../test-utils/render.js';
+import { render, renderWithProviders } from '../../test-utils/render.js';
+import { createMockSettings } from '../../test-utils/settings.js';
 import { Text } from 'ink';
 import {
   usePhraseCycler,
@@ -130,6 +131,34 @@ describe('usePhraseCycler', () => {
     await waitUntilReady();
 
     expect(lastFrame({ allowEmpty: true }).trim()).toBe(initialPhrase);
+    unmount();
+  });
+
+  it('should not cycle phrases when ui.reducedMotion is enabled', async () => {
+    const randomValues = [0.1, 0.2, 0.8, 0.9, 0.3, 0.4];
+    vi.spyOn(Math, 'random').mockImplementation(
+      () => randomValues.shift() ?? 0.9,
+    );
+    const settings = createMockSettings({ ui: { reducedMotion: true } });
+
+    const { lastFrame, waitUntilReady, unmount } = await renderWithProviders(
+      <TestComponent
+        isActive={true}
+        isWaiting={false}
+        showTips={true}
+        showWit={true}
+      />,
+      { settings },
+    );
+    await waitUntilReady();
+    const initialPhrase = lastFrame().trim();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(PHRASE_CHANGE_INTERVAL_MS * 2);
+    });
+    await waitUntilReady();
+
+    expect(lastFrame().trim()).toBe(initialPhrase);
     unmount();
   });
 

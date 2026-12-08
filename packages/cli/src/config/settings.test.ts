@@ -3978,6 +3978,21 @@ describe('Settings Loading and Merging', () => {
 
       expect(mockCoreEvents.emitSettingsChanged).toHaveBeenCalled();
     });
+
+    it('should persist ui.reducedMotion and apply it to merged settings immediately', () => {
+      expect(loadedSettings.merged.ui?.reducedMotion).toBe(false);
+
+      loadedSettings.setValue(SettingScope.User, 'ui.reducedMotion', true);
+
+      expect(loadedSettings.getSnapshot().user.settings.ui?.reducedMotion).toBe(
+        true,
+      );
+      expect(loadedSettings.merged.ui?.reducedMotion).toBe(true);
+      expect(mockCoreEvents.emitSettingsChanged).toHaveBeenCalled();
+
+      loadedSettings.setValue(SettingScope.User, 'ui.reducedMotion', undefined);
+      expect(loadedSettings.merged.ui?.reducedMotion).toBe(false);
+    });
   });
 
   describe('Security and Sandbox', () => {

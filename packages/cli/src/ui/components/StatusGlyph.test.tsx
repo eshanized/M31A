@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Text, useIsScreenReaderEnabled } from 'ink';
 import { renderWithProviders } from '../../test-utils/render.js';
+import { createMockSettings } from '../../test-utils/settings.js';
 import { StatusGlyph } from './StatusGlyph.js';
 
 vi.mock('ink', async (importOriginal) => {
@@ -76,6 +77,25 @@ describe('<StatusGlyph />', () => {
       <StatusGlyph active={true} variant="gradient" />,
     );
     expect(lastFrame()).toContain('CliSpinner(reduced=true)');
+    unmount();
+  });
+
+  it('honors the ui.reducedMotion setting on gradient variant', async () => {
+    const settings = createMockSettings({ ui: { reducedMotion: true } });
+    const { lastFrame, unmount } = await renderWithProviders(
+      <StatusGlyph active={true} variant="gradient" />,
+      { settings },
+    );
+    expect(lastFrame()).toContain('CliSpinner(reduced=true)');
+    unmount();
+  });
+
+  it('screen reader takes precedence over an explicit reducedMotion=false', async () => {
+    mockScreenReader.mockReturnValue(true);
+    const { lastFrame, unmount } = await renderWithProviders(
+      <StatusGlyph active={true} altText="responding" reducedMotion={false} />,
+    );
+    expect(lastFrame()).toContain('responding');
     unmount();
   });
 });

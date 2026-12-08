@@ -20,7 +20,7 @@ import { ConsoleSummaryDisplay } from './ConsoleSummaryDisplay.js';
 import { MemoryUsageDisplay } from './MemoryUsageDisplay.js';
 import { ContextUsageDisplay } from './ContextUsageDisplay.js';
 import { DebugProfiler } from './DebugProfiler.js';
-import { isReducedMotionEnabled } from './StatusGlyph.js';
+import { useReducedMotion } from '../hooks/useReducedMotion.js';
 import { useUIState } from '../contexts/UIStateContext.js';
 import { useConfig } from '../contexts/ConfigContext.js';
 import { useSettings } from '../contexts/SettingsContext.js';
@@ -275,6 +275,7 @@ export function useStatusColumnItems(
   const config = useConfig();
   const settings = useSettings();
   const { vimEnabled, vimMode } = useVimMode();
+  const reducedMotion = useReducedMotion();
 
   const authType = config.getContentGeneratorConfig()?.authType;
   const model = uiState.currentModel;
@@ -349,7 +350,7 @@ export function useStatusColumnItems(
       true,
     );
   }
-  if (isReducedMotionEnabled()) {
+  if (reducedMotion) {
     addCol(
       'reduced-motion',
       '',

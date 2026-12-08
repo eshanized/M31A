@@ -5,7 +5,7 @@ import { StatusGlyph } from './StatusGlyph.js';
 interface M31aSpinnerProps {
   spinnerType?: SpinnerName;
   altText?: string;
-  /** Override motion reduction; defaults to M31A_REDUCED_MOTION / screen-reader. */
+  /** Force reduced motion; central preference (screen reader, env, setting) still wins. */
   reducedMotion?: boolean;
 }
 

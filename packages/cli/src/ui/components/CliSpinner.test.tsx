@@ -2,6 +2,7 @@ import React, { act } from 'react';
 import { Box, Text } from 'ink';
 import { renderWithProviders } from '../../test-utils/render.js';
 import { createMockSettings } from '../../test-utils/settings.js';
+import cliSpinners from 'cli-spinners';
 import { CliSpinner, TMUX_SPINNER_INTERVAL_MS } from './CliSpinner.js';
 import { debugState } from '../debug.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -31,6 +32,16 @@ describe('<CliSpinner />', () => {
       settings,
     });
     expect(lastFrame({ allowEmpty: true })).toBe('');
+    unmount();
+  });
+
+  it('renders a static frame and schedules no animation when ui.reducedMotion is on', async () => {
+    const settings = createMockSettings({ ui: { reducedMotion: true } });
+    const { lastFrame, unmount } = await renderWithProviders(<CliSpinner />, {
+      settings,
+    });
+    expect(lastFrame().trim()).toBe(cliSpinners.dots.frames[0]);
+    expect(debugState.debugNumAnimatedComponents).toBe(0);
     unmount();
   });
 

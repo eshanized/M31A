@@ -6,14 +6,11 @@ import tinygradient from 'tinygradient';
 import { CliSpinner, TMUX_SPINNER_INTERVAL_MS } from './CliSpinner.js';
 import { theme } from '../semantic-colors.js';
 import { SCREEN_READER_LOADING } from '../textConstants.js';
+import { useReducedMotion } from '../hooks/useReducedMotion.js';
 
-const COLOR_CYCLE_DURATION_MS = 4000;
+const COLOR_CYCLE_DURATION_MS = 6000;
 const DEFAULT_COLOR_CYCLE_INTERVAL_MS = 120;
-
-export function isReducedMotionEnabled(): boolean {
-  const v = (process.env['M31A_REDUCED_MOTION'] ?? '').toLowerCase();
-  return v === '1' || v === 'true' || v === 'yes';
-}
+const MAX_GRADIENT_STOPS = 3;
 
 export interface StatusGlyphProps {
   /** Whether the active spinner state is shown. Defaults to true. */
@@ -30,7 +27,7 @@ export interface StatusGlyphProps {
   altText?: string;
   /** Screen-reader text when `nonRespondingDisplay` is shown. */
   nonRespondingAltText?: string;
-  /** Override motion reduction; defaults to M31A_REDUCED_MOTION / screen-reader. */
+  /** Force reduced motion. Central preference (screen reader, env, setting) still wins. */
   reducedMotion?: boolean;
 }
 
@@ -50,10 +47,12 @@ export const StatusGlyph: React.FC<StatusGlyphProps> = React.memo(
     reducedMotion,
   }: StatusGlyphProps) => {
     const isScreenReaderEnabled = useIsScreenReaderEnabled();
+    const prefersReducedMotion = useReducedMotion();
     const [time, setTime] = useState(0);
 
-    const isReducedMotion =
-      reducedMotion ?? (isScreenReaderEnabled || isReducedMotionEnabled());
+    // An explicit true forces static rendering, but never overrides the
+    // centrally resolved preference (accessibility and env override win).
+    const isReducedMotion = reducedMotion === true || prefersReducedMotion;
     const intervalMs = isTmux()
       ? TMUX_SPINNER_INTERVAL_MS
       : DEFAULT_COLOR_CYCLE_INTERVAL_MS;
@@ -111,7 +110,11 @@ export const StatusGlyph: React.FC<StatusGlyphProps> = React.memo(
             theme.text.primary,
           ];
     const clean = colors.filter((c): c is string => !!c);
-    const palette = clean.length > 0 ? clean : [theme.text.primary];
+    // Keep the gradient restrained: a few theme stops, slowly cycled.
+    const palette = (clean.length > 0 ? clean : [theme.text.primary]).slice(
+      0,
+      MAX_GRADIENT_STOPS,
+    );
     const gradient = tinygradient([...palette, palette[0]]);
     const progress = (time % COLOR_CYCLE_DURATION_MS) / COLOR_CYCLE_DURATION_MS;
     const currentColor = gradient.rgbAt(progress).toHexString();

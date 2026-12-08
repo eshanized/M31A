@@ -1,12 +1,20 @@
-import { useState, useLayoutEffect, useRef, useCallback } from 'react';
+import {
+  useState,
+  useLayoutEffect,
+  useEffect,
+  useRef,
+  useCallback,
+} from 'react';
 import { theme } from '../semantic-colors.js';
 import { interpolateColor } from '../themes/color-utils.js';
 import { debugState } from '../debug.js';
+import { useReducedMotion } from './useReducedMotion.js';
 
 export function useAnimatedScrollbar(
   isFocused: boolean,
   scrollBy: (delta: number) => void,
 ) {
+  const reducedMotion = useReducedMotion();
   const [scrollbarColor, setScrollbarColor] = useState(theme.ui.dark);
   const colorRef = useRef(scrollbarColor);
   colorRef.current = scrollbarColor;
@@ -32,6 +40,11 @@ export function useAnimatedScrollbar(
 
   const flashScrollbar = useCallback(() => {
     cleanup();
+    if (reducedMotion) {
+      // Static highlight: no fade timers, no repeated state updates.
+      setScrollbarColor(theme.text.secondary ?? theme.ui.dark);
+      return;
+    }
     debugState.debugNumAnimatedComponents++;
     isAnimatingRef.current = true;
 
@@ -98,7 +111,7 @@ export function useAnimatedScrollbar(
     };
 
     animationFrame.current = setInterval(animateFadeIn, 33);
-  }, [cleanup]);
+  }, [cleanup, reducedMotion]);
 
   const wasFocused = useRef(isFocused);
   useLayoutEffect(() => {
@@ -111,6 +124,15 @@ export function useAnimatedScrollbar(
     wasFocused.current = isFocused;
     return cleanup;
   }, [isFocused, flashScrollbar, cleanup]);
+
+  // If motion reduction is turned on mid-animation, settle on a static color.
+  useEffect(() => {
+    if (!reducedMotion) return;
+    cleanup();
+    setScrollbarColor(
+      isFocused ? (theme.text.secondary ?? theme.ui.dark) : theme.ui.dark,
+    );
+  }, [reducedMotion, isFocused, cleanup]);
 
   const scrollByWithAnimation = useCallback(
     (delta: number) => {

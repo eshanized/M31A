@@ -1,5 +1,6 @@
 import { act } from 'react';
-import { render } from '../../test-utils/render.js';
+import { render, renderWithProviders } from '../../test-utils/render.js';
+import { createMockSettings } from '../../test-utils/settings.js';
 import { useAnimatedScrollbar } from './useAnimatedScrollbar.js';
 import { debugState } from '../debug.js';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -41,6 +42,21 @@ describe('useAnimatedScrollbar', () => {
     rerender(<TestComponent isFocused={true} />);
     expect(debugState.debugNumAnimatedComponents).toBe(1);
     rerender(<TestComponent isFocused={false} />);
+    expect(debugState.debugNumAnimatedComponents).toBe(0);
+  });
+
+  it('should not animate when ui.reducedMotion is enabled', async () => {
+    const settings = createMockSettings({ ui: { reducedMotion: true } });
+    const { rerender } = await renderWithProviders(
+      <TestComponent isFocused={false} />,
+      { settings },
+    );
+    rerender(<TestComponent isFocused={true} />);
+    expect(debugState.debugNumAnimatedComponents).toBe(0);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+    });
     expect(debugState.debugNumAnimatedComponents).toBe(0);
   });
 

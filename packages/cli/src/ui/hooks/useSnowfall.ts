@@ -4,6 +4,7 @@ import { debugState } from '../debug.js';
 import { themeManager } from '../themes/theme-manager.js';
 import { useUIState } from '../contexts/UIStateContext.js';
 import { useTerminalSize } from './useTerminalSize.js';
+import { useReducedMotion } from './useReducedMotion.js';
 import { shortAsciiLogo } from '../components/AsciiArt.js';
 
 interface Snowflake {
@@ -57,6 +58,7 @@ export const useSnowfall = (displayTitle: string): string => {
   const currentTheme = themeManager.getActiveTheme();
   const { columns: terminalWidth } = useTerminalSize();
   const { history, historyRemountKey } = useUIState();
+  const reducedMotion = useReducedMotion();
 
   const hasStartedChat = history.some(
     (item) => item.type === 'user' && item.text !== '/theme',
@@ -66,19 +68,24 @@ export const useSnowfall = (displayTitle: string): string => {
   const [showSnow, setShowSnow] = useState(true);
 
   useEffect(() => {
+    if (reducedMotion) {
+      setShowSnow(false);
+      return;
+    }
     setShowSnow(true);
     const timer = setTimeout(() => {
       setShowSnow(false);
     }, 15000);
     return () => clearTimeout(timer);
-  }, [historyRemountKey]);
+  }, [historyRemountKey, reducedMotion]);
 
   const showAnimation =
     isHolidaySeason &&
     currentTheme.name === 'Holiday' &&
     terminalWidth >= widthOfShortLogo &&
     !hasStartedChat &&
-    showSnow;
+    showSnow &&
+    !reducedMotion;
 
   const displayArt = useMemo(() => {
     if (showAnimation) {

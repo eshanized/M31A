@@ -10,6 +10,7 @@ import React, {
 import { isTmux } from '@m31a/core';
 import { debugState } from '../debug.js';
 import { SettingsContext } from '../contexts/SettingsContext.js';
+import { useReducedMotion } from '../hooks/useReducedMotion.js';
 
 export type SpinnerProps = ComponentProps<typeof Spinner> & {
   altText?: string;
@@ -17,11 +18,6 @@ export type SpinnerProps = ComponentProps<typeof Spinner> & {
 };
 
 export const TMUX_SPINNER_INTERVAL_MS = 120;
-
-function envReducedMotion(): boolean {
-  const v = (process.env['M31A_REDUCED_MOTION'] ?? '').toLowerCase();
-  return v === '1' || v === 'true' || v === 'yes';
-}
 
 const TmuxSpinner: React.FC<{ type?: SpinnerName }> = React.memo(
   ({ type = 'dots' }: { type?: SpinnerName }) => {
@@ -50,20 +46,23 @@ export const CliSpinner: React.FC<SpinnerProps> = React.memo(
   ({ altText, reducedMotion, ...props }: SpinnerProps) => {
     const settings = useContext(SettingsContext);
     const isScreenReaderEnabled = useIsScreenReaderEnabled();
+    const prefersReducedMotion = useReducedMotion();
     const shouldShow = settings?.merged.ui?.showSpinner !== false;
     const inTmux = isTmux();
+    // Screen reader, env override and ui.reducedMotion are resolved centrally;
+    // an explicit prop can only force reduction, never re-enable animation.
     const isReduced =
-      reducedMotion ?? (isScreenReaderEnabled || envReducedMotion());
+      isScreenReaderEnabled || Boolean(reducedMotion) || prefersReducedMotion;
 
     useEffect(() => {
-      if (shouldShow && !isReduced && !isScreenReaderEnabled) {
+      if (shouldShow && !isReduced) {
         debugState.debugNumAnimatedComponents++;
         return () => {
           debugState.debugNumAnimatedComponents--;
         };
       }
       return undefined;
-    }, [shouldShow, isReduced, isScreenReaderEnabled]);
+    }, [shouldShow, isReduced]);
 
     if (!shouldShow) {
       return null;

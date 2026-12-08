@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Text, useIsScreenReaderEnabled } from 'ink';
+import { Text } from 'ink';
 import { isTmux } from '@m31a/core';
-import { isReducedMotionEnabled } from './StatusGlyph.js';
+import { useReducedMotion } from '../hooks/useReducedMotion.js';
 import { TMUX_SPINNER_INTERVAL_MS } from './CliSpinner.js';
 
 const WAVE_CHARS = [' ', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
@@ -17,8 +17,7 @@ export interface ListeningIndicatorProps {
 export const ListeningIndicator: React.FC<ListeningIndicatorProps> = React.memo(
   ({ color }: ListeningIndicatorProps) => {
     const [tick, setTick] = useState(0);
-    const isScreenReaderEnabled = useIsScreenReaderEnabled();
-    const isReducedMotion = isScreenReaderEnabled || isReducedMotionEnabled();
+    const isReducedMotion = useReducedMotion();
     const intervalMs = isTmux()
       ? Math.max(FRAME_INTERVAL_MS, TMUX_SPINNER_INTERVAL_MS)
       : FRAME_INTERVAL_MS;

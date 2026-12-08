@@ -870,6 +870,21 @@ const SETTINGS_SCHEMA = {
         description: 'Show the spinner during operations.',
         showInDialog: true,
       },
+      reducedMotion: {
+        type: 'boolean',
+        label: 'Reduced Motion',
+        category: 'UI',
+        requiresRestart: false,
+        default: false,
+        description: oneLine`
+          Disable nonessential animations (spinner and gradient cycling,
+          listening waveform, snowfall, phrase cycling, blinking cursors and
+          scrollbar fades) and use static alternatives instead. Screen reader
+          mode and the M31A_REDUCED_MOTION environment variable always take
+          precedence over this setting.
+        `,
+        showInDialog: true,
+      },
       loadingPhrases: {
         type: 'enum',
         label: 'Loading Phrases',

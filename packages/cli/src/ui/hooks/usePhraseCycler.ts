@@ -1,8 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
-import { useIsScreenReaderEnabled } from 'ink';
 import { INFORMATIVE_TIPS } from '../constants/tips.js';
 import { WITTY_LOADING_PHRASES } from '../constants/wittyPhrases.js';
-import { isReducedMotionEnabled } from '../components/StatusGlyph.js';
+import { useReducedMotion } from './useReducedMotion.js';
 
 export const PHRASE_CHANGE_INTERVAL_MS = 10000;
 export const WITTY_PHRASE_CHANGE_INTERVAL_MS = 5000;
@@ -29,8 +28,7 @@ export const usePhraseCycler = (
   customPhrases?: string[],
   maxLength?: number,
 ) => {
-  const isScreenReaderEnabled = useIsScreenReaderEnabled();
-  const isCalmMode = isScreenReaderEnabled || isReducedMotionEnabled();
+  const isCalmMode = useReducedMotion();
   const [currentTipState, setCurrentTipState] = useState<string | undefined>(
     undefined,
   );

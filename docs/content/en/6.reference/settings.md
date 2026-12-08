@@ -50,7 +50,7 @@ effect after restarting M31A. For how scopes merge, see
 
 ## UI
 
-Selected keys (the full object contains 35 entries):
+Selected keys (the full object contains 36 entries):
 
 | Key | Default | Purpose |
 | --- | --- | --- |
@@ -88,6 +88,7 @@ Selected keys (the full object contains 35 entries):
 | `useBackgroundColor` | `true` | Background colors. |
 | `incrementalRendering` | `true` | Reduce flicker. |
 | `showSpinner` | `true` | Working spinner. |
+| `reducedMotion` | `false` | Disable nonessential animations and use static alternatives. Screen reader mode and `M31A_REDUCED_MOTION` always take precedence. |
 | `loadingPhrases` | `off` | `tips`, `witty`, `all`, or `off`. |
 | `errorVerbosity` | `low` | `low` or `full`. |
 | `customWittyPhrases` | `[]` | Custom loading phrases. |

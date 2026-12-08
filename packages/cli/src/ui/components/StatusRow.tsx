@@ -15,7 +15,7 @@ import { ContextUsageDisplay } from './ContextUsageDisplay.js';
 import { ApprovalModeIndicator } from './ApprovalModeIndicator.js';
 import { ShellModeIndicator } from './ShellModeIndicator.js';
 import { RawMarkdownIndicator } from './RawMarkdownIndicator.js';
-import { isReducedMotionEnabled } from './StatusGlyph.js';
+import { useReducedMotion } from '../hooks/useReducedMotion.js';
 import { useComposerStatus } from '../hooks/useComposerStatus.js';
 
 /**
@@ -172,6 +172,7 @@ export const StatusRow: React.FC<StatusRowProps> = React.memo(
     const statusPhrase = propStatusPhrase ?? uiState.statusPhrase;
     const inputState = useInputState();
     const settings = useSettings();
+    const reducedMotion = useReducedMotion();
     const {
       isInteractiveShellWaiting,
       showLoadingIndicator,
@@ -442,7 +443,7 @@ export const StatusRow: React.FC<StatusRowProps> = React.memo(
                       </Text>
                     </Box>
                   )}
-                  {isReducedMotionEnabled() && (
+                  {reducedMotion && (
                     <Box marginLeft={LAYOUT.INDICATOR_LEFT_MARGIN}>
                       <Text color={theme.text.secondary}>[reduced-motion]</Text>
                     </Box>

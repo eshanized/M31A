@@ -109,7 +109,7 @@ export const LoadingIndicator: React.FC<LoadingIndicatorProps> = React.memo(
 
     if (inline) {
       return (
-        <Box>
+        <Box alignItems="center">
           {statusGlyphNode}
           {primaryText && (
             <Box flexShrink={1}>

@@ -543,6 +543,13 @@
           "default": true,
           "type": "boolean"
         },
+        "reducedMotion": {
+          "title": "Reduced Motion",
+          "description": "Disable nonessential animations (spinner and gradient cycling, listening waveform, snowfall, phrase cycling, blinking cursors and scrollbar fades) and use static alternatives instead. Screen reader mode and the M31A_REDUCED_MOTION environment variable always take precedence over this setting.",
+          "markdownDescription": "Disable nonessential animations (spinner and gradient cycling, listening waveform, snowfall, phrase cycling, blinking cursors and scrollbar fades) and use static alternatives instead. Screen reader mode and the M31A_REDUCED_MOTION environment variable always take precedence over this setting.\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `false`",
+          "default": false,
+          "type": "boolean"
+        },
         "loadingPhrases": {
           "title": "Loading Phrases",
           "description": "What to show while the model is working: tips, witty comments, all, or off.",

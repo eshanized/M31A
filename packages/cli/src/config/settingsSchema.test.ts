@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { getDialogSettingKeys } from '../utils/settingsUtils.js';
 import {
   getSettingsSchema,
   SETTINGS_SCHEMA_DEFINITIONS,
@@ -88,6 +89,17 @@ describe('SettingsSchema', () => {
         'all',
         'off',
       ]);
+    });
+
+    it('should have a reducedMotion boolean property that needs no restart', () => {
+      const definition = getSettingsSchema().ui?.properties?.reducedMotion;
+      expect(definition).toBeDefined();
+      expect(definition?.type).toBe('boolean');
+      expect(definition?.default).toBe(false);
+      expect(definition?.requiresRestart).toBe(false);
+      expect(definition?.showInDialog).toBe(true);
+      expect(definition?.description).toContain('M31A_REDUCED_MOTION');
+      expect(getDialogSettingKeys()).toContain('ui.reducedMotion');
     });
 
     it('should have errorVerbosity enum property', () => {

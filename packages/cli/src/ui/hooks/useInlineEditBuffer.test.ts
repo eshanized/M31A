@@ -1,4 +1,8 @@
-import { renderHook } from '../../test-utils/render.js';
+import {
+  renderHook,
+  renderHookWithProviders,
+} from '../../test-utils/render.js';
+import { createMockSettings } from '../../test-utils/settings.js';
 import { act } from 'react';
 import {
   describe,
@@ -161,5 +165,21 @@ describe('useEditBuffer', () => {
       }),
     );
     expect(result.current.editState.buffer).toBe('12.'); // Unchanged
+  });
+
+  it('keeps the cursor static when ui.reducedMotion is enabled', async () => {
+    const settings = createMockSettings({ ui: { reducedMotion: true } });
+    const { result, unmount } = await renderHookWithProviders(
+      () => useInlineEditBuffer({ onCommit: mockOnCommit }),
+      { settings },
+    );
+    act(() => result.current.startEditing('key', 'ab'));
+
+    expect(result.current.cursorVisible).toBe(true);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1500);
+    });
+    expect(result.current.cursorVisible).toBe(true);
+    unmount();
   });
 });

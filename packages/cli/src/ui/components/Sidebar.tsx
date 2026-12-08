@@ -14,7 +14,7 @@ import { useSettings } from '../contexts/SettingsContext.js';
 import { TodoTray } from './messages/Todo.js';
 import { StatusDisplay } from './StatusDisplay.js';
 import { ContextUsageDisplay } from './ContextUsageDisplay.js';
-import { isReducedMotionEnabled } from './StatusGlyph.js';
+import { useReducedMotion } from '../hooks/useReducedMotion.js';
 import { formatCompactTokenCount } from '../utils/formatters.js';
 import { formatApprovalModeLabel } from './ApprovalModeIndicator.js';
 
@@ -130,6 +130,7 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
     innerWidth,
     storedProviderKeys,
   );
+  const reducedMotion = useReducedMotion();
 
   if (isScreenReaderEnabled) {
     return null;
@@ -154,7 +155,6 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
   const keyPresent = activeStatus?.configured ?? false;
   const showUserIdentity = settings.merged.ui.showUserIdentity !== false;
   const configuredKeys = providerStatuses.filter((entry) => entry.configured);
-  const reducedMotion = isReducedMotionEnabled();
   const model = uiState.currentModel || config.getModel();
   const sessionId = (
     uiState.sessionStats?.sessionId ||

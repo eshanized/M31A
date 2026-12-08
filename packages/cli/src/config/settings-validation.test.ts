@@ -26,6 +26,15 @@ describe('settings-validation', () => {
       expect(result.success).toBe(true);
     });
 
+    it('should validate ui.reducedMotion as a boolean', () => {
+      expect(validateSettings({ ui: { reducedMotion: true } }).success).toBe(
+        true,
+      );
+      const invalid = validateSettings({ ui: { reducedMotion: 'yes' } });
+      expect(invalid.success).toBe(false);
+      expect(invalid.error?.issues[0]?.path).toEqual(['ui', 'reducedMotion']);
+    });
+
     it('should reject model.name as object instead of string', () => {
       const invalidSettings = {
         model: {
