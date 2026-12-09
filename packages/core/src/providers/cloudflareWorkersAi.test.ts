@@ -60,7 +60,7 @@ describe('Cloudflare Workers AI provider configuration', () => {
     );
   });
 
-  it('uses the default model and keeps a missing Account ID unconfigured', () => {
+  it('uses default model and requires Account ID', () => {
     const provider = createBuiltInProvider(
       CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
       {},
@@ -81,7 +81,7 @@ describe('Cloudflare Workers AI provider configuration', () => {
 describe('Cloudflare Workers AI model discovery', () => {
   const adapter = new CloudflareWorkersAIDiscoveryAdapter();
 
-  it('parses Cloudflare model search results and filters non-chat models', async () => {
+  it('parses Cloudflare models and filters non-chat models', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -265,7 +265,7 @@ describe('Cloudflare Workers AI inference', () => {
     },
   ];
 
-  it('uses the account-scoped Chat Completions endpoint and bearer token', async () => {
+  it('uses the account-scoped endpoint and bearer token', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
