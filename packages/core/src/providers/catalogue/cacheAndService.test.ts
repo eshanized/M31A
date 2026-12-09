@@ -22,8 +22,7 @@ describe('ModelCatalogueCache & ModelCatalogueService', () => {
     await fs.promises.rm(tmpDir, { recursive: true, force: true });
   });
 
-
-  it('reports Cloudflare as not configured when its Account ID is missing and does not fetch', async () => {
+  it('marks Cloudflare unconfigured when Account ID is missing', async () => {
     const fetchMock = vi.fn();
     const cache = new ModelCatalogueCache({
       cacheDir: tmpDir,
@@ -48,7 +47,7 @@ describe('ModelCatalogueCache & ModelCatalogueService', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('rejects malformed Cloudflare Account IDs before model discovery', async () => {
+  it('rejects malformed Cloudflare Account IDs before discovery', async () => {
     const fetchMock = vi.fn();
     const service = new ModelCatalogueService({
       env: {
