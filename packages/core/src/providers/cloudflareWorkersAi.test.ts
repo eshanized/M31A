@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Type } from '@google/genai';
+import { Type } from '@m31a/genai';
 import { LlmRole } from '../telemetry/llmRole.js';
 import {
   CLOUDFLARE_API_TOKEN_ENV,
@@ -117,7 +117,7 @@ describe('Cloudflare Workers AI model discovery', () => {
     expect(url.searchParams.get('task')).toBe('Text Generation');
     expect(url.searchParams.get('page')).toBe('1');
     expect(url.searchParams.get('per_page')).toBe('100');
-    expect((init.headers as Record<string, string>).Authorization).toBe(
+    expect((init.headers as Record<string, string>)['Authorization']).toBe(
       'Bearer cf-test-token',
     );
     expect(result.etag).toBe('"cf-models-v1"');
@@ -283,7 +283,7 @@ describe('Cloudflare Workers AI inference', () => {
     expect(response.text).toBe('Cloudflare OK');
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe(`${INFERENCE_BASE_URL}/chat/completions`);
-    expect((init.headers as Record<string, string>).Authorization).toBe(
+    expect((init.headers as Record<string, string>)['Authorization']).toBe(
       'Bearer cf-test-token',
     );
   });
@@ -322,7 +322,7 @@ describe('Cloudflare Workers AI inference', () => {
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toBe(`${INFERENCE_BASE_URL}/chat/completions`);
-    expect((init.headers as Record<string, string>).Authorization).toBe(
+    expect((init.headers as Record<string, string>)['Authorization']).toBe(
       'Bearer cf-test-token',
     );
     expect(JSON.parse(String(init.body))).toMatchObject({
