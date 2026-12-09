@@ -1747,7 +1747,7 @@ describe('SettingsDialog', () => {
       });
 
       await waitFor(() => {
-        expect(lastFrame()).toContain('General (17)');
+        expect(lastFrame()).toContain('General (20)');
       });
       expect(onSelect).not.toHaveBeenCalled();
 
@@ -2083,7 +2083,7 @@ describe('SettingsDialog', () => {
         vi.fn(),
       );
 
-      expect(lastFrame()).toContain('General (17)');
+      expect(lastFrame()).toContain('General (20)');
       expect(lastFrame()).toContain('Appearance');
       expect(lastFrame()).toContain('34');
 
