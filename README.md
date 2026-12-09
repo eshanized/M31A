@@ -119,8 +119,8 @@ npm install --global m31a
 
 ### Authenticate
 
-Set an API key for NVIDIA NIM (default provider), Groq, OpenRouter,
-TokenRouter, OrcaRouter, or Cloudflare Workers AI and launch M31A:
+Set an API key for NVIDIA NIM (default provider), Groq, OpenRouter, TokenRouter,
+OrcaRouter, or Cloudflare Workers AI and launch M31A:
 
 ```bash
 export NVIDIA_API_KEY="nvapi-..."
