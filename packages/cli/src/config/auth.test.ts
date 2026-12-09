@@ -201,7 +201,7 @@ describe('validateAuthMethod (legacy path without config)', () => {
   it('should reject an invalid auth method with updated message', async () => {
     const error = await validateAuthMethod('invalid-method' as AuthType);
     expect(error).toContain(
-      'M31A supports NVIDIA NIM, Groq, OpenRouter, TokenRouter, and OrcaRouter',
+      'M31A supports NVIDIA NIM, Groq, OpenRouter, TokenRouter, OrcaRouter, and Cloudflare Workers AI',
     );
   });
 });

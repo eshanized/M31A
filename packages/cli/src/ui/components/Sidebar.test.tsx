@@ -365,7 +365,7 @@ describe('<Sidebar />', () => {
     );
 
     const frame = lastFrame();
-    expect(frame).toContain('api keys (3/6)');
+    expect(frame).toContain('api keys (3/7)');
     expect(frame).toContain('NVIDIA NIM');
     expect(frame).toContain('Groq');
     expect(frame).toContain('OpenRouter');

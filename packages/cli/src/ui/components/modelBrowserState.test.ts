@@ -16,6 +16,7 @@ import {
   buildBrowserModelIndex,
   filterBrowserRows,
   formatCapabilityValue,
+  formatFreshnessLabel,
   formatModelBadgeSuffix,
   formatPricingLabel,
   getProviderStatusBadge,
@@ -197,6 +198,20 @@ describe('modelBrowserState', () => {
       expect(formatCapabilityValue(undefined)).toBe('unknown');
     });
 
+    it('surfaces the Cloudflare missing-account message as the freshness label', () => {
+      const message =
+        'Cloudflare Account ID is not configured (set CLOUDFLARE_ACCOUNT_ID).';
+      expect(
+        formatFreshnessLabel(
+          makeSnapshot('cloudflare-workers-ai', 'Cloudflare Workers AI', [], {
+            status: 'not_configured',
+            fetchedAt: undefined,
+            error: { code: 'missing_account_id', message },
+          }),
+        ),
+      ).toBe(message);
+    });
+
     it('renders provider status badges accurately', () => {
       expect(
         getProviderStatusBadge(
@@ -279,7 +294,7 @@ describe('modelBrowserState', () => {
       ]),
     ];
 
-    it('groups recent, favorites, all five providers, filters deprecated except active, and preserves unavailable active selections', () => {
+    it('groups recent, favorites, all six providers, filters deprecated except active, and preserves unavailable active selections', () => {
       const index = buildBrowserModelIndex({
         snapshots,
         favorites: [
@@ -311,6 +326,7 @@ describe('modelBrowserState', () => {
         'OPENROUTER',
         'TOKENROUTER',
         'ORCAROUTER',
+        'CLOUDFLARE WORKERS AI',
         'MODEL OPTIONS',
       ]);
 
@@ -387,6 +403,7 @@ describe('modelBrowserState', () => {
         'OPENROUTER',
         'TOKENROUTER',
         'ORCAROUTER',
+        'CLOUDFLARE WORKERS AI',
         'MODEL OPTIONS',
       ]);
       const orcaRows = filterBrowserRows(index, 'orcarouter');
