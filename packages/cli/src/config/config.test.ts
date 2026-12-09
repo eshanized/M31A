@@ -4211,10 +4211,13 @@ describe('loadCliConfig settings persistence callbacks', () => {
       '0123456789abcdef0123456789abcdef',
     );
     vi.stubEnv('CLOUDFLARE_MODEL', '');
-    process.argv = ['node', 'script.js', '--provider', 'cloudflare-workers-ai'];
-    const cloudflareArgv = await parseArguments(
-      createTestMergedSettings(),
-    );
+    process.argv = [
+      'node',
+      'script.js',
+      '--provider',
+      'cloudflare-workers-ai',
+    ];
+    const cloudflareArgv = await parseArguments(createTestMergedSettings());
     const cloudflareSettings = createMockSettings();
     const cloudflareConfig = await loadCliConfig(
       cloudflareSettings.merged,
@@ -4226,7 +4229,12 @@ describe('loadCliConfig settings persistence callbacks', () => {
     expect(cloudflareConfig.getModel()).toBe('@cf/zai-org/glm-4.7-flash');
 
     vi.stubEnv('CLOUDFLARE_MODEL', '@cf/meta/custom-model');
-    process.argv = ['node', 'script.js', '--provider', 'cloudflare-workers-ai'];
+    process.argv = [
+      'node',
+      'script.js',
+      '--provider',
+      'cloudflare-workers-ai',
+    ];
     const overrideCloudflareArgv = await parseArguments(
       createTestMergedSettings(),
     );
