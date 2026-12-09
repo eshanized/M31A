@@ -18,7 +18,6 @@ jobs:
   windows-lint:
     machine:
       image: windows-default
-    resource_class: windows.medium
     steps:
       - checkout
       - run:
@@ -66,7 +65,6 @@ jobs:
   windows-cli:
     machine:
       image: windows-default
-    resource_class: windows.medium
     environment:
       NO_COLOR: 'true'
       M31A_TRUST_WORKSPACE: 'true'
@@ -121,7 +119,6 @@ jobs:
   windows-others:
     machine:
       image: windows-default
-    resource_class: windows.medium
     environment:
       NO_COLOR: 'true'
       M31A_TRUST_WORKSPACE: 'true'
@@ -189,7 +186,6 @@ jobs:
   windows-integrations:
     machine:
       image: windows-default
-    resource_class: windows.medium
     environment:
       NO_COLOR: 'true'
     steps:
@@ -226,7 +222,6 @@ jobs:
   windows-sandbox:
     machine:
       image: windows-default
-    resource_class: windows.medium
     steps:
       - checkout
       - run:
