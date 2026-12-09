@@ -17,7 +17,8 @@ version: 2.1
 jobs:
   windows-lint:
     machine:
-      image: windows-default
+      image: windows-server-2022-gui:current
+    resource_class: windows.medium
     steps:
       - checkout
       - run:
@@ -64,7 +65,8 @@ jobs:
 
   windows-cli:
     machine:
-      image: windows-default
+      image: windows-server-2022-gui:current
+    resource_class: windows.medium
     environment:
       NO_COLOR: 'true'
       M31A_TRUST_WORKSPACE: 'true'
@@ -118,7 +120,8 @@ jobs:
 
   windows-others:
     machine:
-      image: windows-default
+      image: windows-server-2022-gui:current
+    resource_class: windows.medium
     environment:
       NO_COLOR: 'true'
       M31A_TRUST_WORKSPACE: 'true'
@@ -185,7 +188,8 @@ jobs:
 
   windows-integrations:
     machine:
-      image: windows-default
+      image: windows-server-2022-gui:current
+    resource_class: windows.medium
     environment:
       NO_COLOR: 'true'
     steps:
@@ -221,7 +225,8 @@ jobs:
 
   windows-sandbox:
     machine:
-      image: windows-default
+      image: windows-server-2022-gui:current
+    resource_class: windows.medium
     steps:
       - checkout
       - run:
