@@ -1851,6 +1851,16 @@ function getCloudflareModelProperty(
   return undefined;
 }
 
+function getCloudflarePositiveInt(value: unknown): number | undefined {
+  const parsed =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string'
+        ? Number(value.trim())
+        : Number.NaN;
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : undefined;
+}
+
 function getCloudflareStringArray(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return (value as unknown[]).filter(
@@ -2052,10 +2062,14 @@ export class CloudflareWorkersAIDiscoveryAdapter
           raw['output_modalities'],
         );
         const contextLength =
-          asPositiveInt(raw['context_length']) ??
-          asPositiveInt(raw['context_window']) ??
-          asPositiveInt(getCloudflareModelProperty(raw, 'context_window'));
-        const maxOutputTokens = asPositiveInt(raw['max_output_tokens']);
+          getCloudflarePositiveInt(raw['context_length']) ??
+          getCloudflarePositiveInt(raw['context_window']) ??
+          getCloudflarePositiveInt(
+            getCloudflareModelProperty(raw, 'context_window'),
+          );
+        const maxOutputTokens = getCloudflarePositiveInt(
+          raw['max_output_tokens'],
+        );
         const owner =
           asNonEmptyString(raw['provider']) ?? asNonEmptyString(raw['author']);
         const description = asNonEmptyString(raw['description']);
