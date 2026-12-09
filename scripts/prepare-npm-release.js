@@ -109,6 +109,10 @@ const publishPkg = {
   },
   ...(rootPkg.config ? { config: rootPkg.config } : {}),
   files: ['bundle/', 'README.md', 'LICENSE'],
+  // Runtime libraries are bundled into bundle/m31a.js by esbuild, but list
+  // them as dependencies so the published registry metadata reflects what
+  // ships (npm shows 0 dependencies when this field is omitted).
+  dependencies: { ...(rootPkg.dependencies || {}) },
   optionalDependencies,
 };
 
