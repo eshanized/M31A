@@ -119,7 +119,8 @@ export function createBuiltInProvider(
         id: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
         baseUrl: `https://api.cloudflare.com/client/v4/accounts/${configuredAccountId}/ai/v1`,
         apiKey: env[CLOUDFLARE_API_TOKEN_ENV] || '',
-        model: env[CLOUDFLARE_MODEL_ENV]?.trim() || CLOUDFLARE_DEFAULT_MODEL,
+        model:
+          env[CLOUDFLARE_MODEL_ENV]?.trim() || CLOUDFLARE_DEFAULT_MODEL,
       };
     }
     case ORCAROUTER_PROVIDER_ID:
