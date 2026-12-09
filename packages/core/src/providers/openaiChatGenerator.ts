@@ -197,7 +197,9 @@ export function resolveBehaviorForProvider(
     return {
       providerId: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
       providerLabel: 'Cloudflare Workers AI',
-      supportsTopK: Boolean(modelCapabilities?.supportedParameters?.includes('top_k')),
+      supportsTopK: Boolean(
+        modelCapabilities?.supportedParameters?.includes('top_k'),
+      ),
       thinkingStyle: 'none',
       maxTokensField: 'max_completion_tokens',
       requireExplicitToolCallingSupport: true,
