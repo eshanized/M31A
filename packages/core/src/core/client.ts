@@ -335,7 +335,35 @@ export class M31aClient {
     this.getChat().setTools(tools);
   }
 
+  /**
+   * Best-effort flush of the current chat's pending assistant output
+   * before the chat is discarded or the client is disposed. Returns
+   * false (and warns) when buffered output could not be persisted.
+   */
+  private flushPendingAssistantOutput(context: string): boolean {
+    if (!this.isInitialized()) {
+      return true;
+    }
+    try {
+      const flushed = this.getChat().flushAssistantTurn();
+      if (!flushed) {
+        debugLogger.warn(
+          `Pending assistant output could not be fully persisted (${context}); ` +
+            'the affected text remains only in memory and may be lost.',
+        );
+      }
+      return flushed;
+    } catch (error) {
+      debugLogger.warn(
+        `Failed to flush pending assistant output (${context}).`,
+        error,
+      );
+      return false;
+    }
+  }
+
   async resetChat(): Promise<void> {
+    this.flushPendingAssistantOutput('chat reset');
     this.chat = await this.startChat();
     this.updateTelemetryTokenCount();
     // Reset JIT context loaded paths so subdirectory context can be
@@ -344,6 +372,7 @@ export class M31aClient {
   }
 
   dispose() {
+    this.flushPendingAssistantOutput('client dispose');
     coreEvents.off(CoreEvent.ModelChanged, this.handleModelChanged);
     coreEvents.off(CoreEvent.MemoryChanged, this.handleMemoryChanged);
     coreEvents.off(
@@ -363,6 +392,9 @@ export class M31aClient {
         previousRecordingService.getConversationFilePath?.() !==
           resumedSessionData.filePath
       ) {
+        // Flush before the resumability check below so pending assistant
+        // output counts toward preserving the previous session.
+        this.flushPendingAssistantOutput('session resume');
         try {
           await previousRecordingService.deleteCurrentSessionIfNotResumableAsync?.();
         } catch {

@@ -439,6 +439,13 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
     string,
     { attemptId: string; attemptIndex: number }
   >();
+  /**
+   * Canonical text established by a $patch content write. A delta that
+   * arrives after the patch (late flush of a retained buffer) must not
+   * append again when its accumulated attempt text is already covered
+   * by the patch; attempt records still accumulate it normally.
+   */
+  const patchContentByMessage = new Map<string, string>();
 
   const upsertAttemptFromMessage = (record: MessageRecord): void => {
     if (record.type !== 'm31a' || !isStringProperty(record, 'attemptId')) {
@@ -517,6 +524,7 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
     }
     for (const messageId of removed) {
       canonicalAttemptByMessage.delete(messageId);
+      patchContentByMessage.delete(messageId);
     }
   };
 
@@ -560,10 +568,24 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
     if (!options?.metadataOnly && isCanonical && delta.text) {
       const existing = messagesMap.get(delta.id);
       if (existing) {
-        existing.content = appendVisibleTextToContent(
-          existing.content ?? '',
-          delta.text,
-        );
+        const patchText = patchContentByMessage.get(delta.id);
+        if (patchText !== undefined) {
+          if (
+            attempt.content === patchText ||
+            patchText.startsWith(attempt.content)
+          ) {
+            // Late delta already covered by the patch: canonical content
+            // is already correct; appending would duplicate the text.
+          } else if (attempt.content.startsWith(patchText)) {
+            existing.content = attempt.content;
+          }
+          // Divergent attempt text: the patch remains canonical.
+        } else {
+          existing.content = appendVisibleTextToContent(
+            existing.content ?? '',
+            delta.text,
+          );
+        }
       }
     }
     if (options?.metadataOnly && isCanonical && delta.text) {
@@ -638,6 +660,7 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
         const existing = messagesMap.get(turn.id);
         if (existing) {
           existing.content = '';
+          patchContentByMessage.delete(turn.id);
         }
       }
     }
@@ -687,6 +710,10 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
 
     if ('content' in patch && patch.content !== undefined) {
       existing.content = patch.content;
+      patchContentByMessage.set(
+        patch.id,
+        partListUnionToString(patch.content ?? ''),
+      );
     }
     if (existing.type === 'm31a') {
       if ('thoughts' in patch && patch.thoughts !== undefined) {
@@ -765,6 +792,7 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
             messageKinds.clear();
             attemptsMap.clear();
             canonicalAttemptByMessage.clear();
+            patchContentByMessage.clear();
           }
         } else {
           let found = false;
@@ -782,6 +810,7 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
             messagesMap.clear();
             attemptsMap.clear();
             canonicalAttemptByMessage.clear();
+            patchContentByMessage.clear();
           }
         }
       } else if (isMessagePatchRecord(record)) {
@@ -895,6 +924,7 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
 
         upsertAttemptFromMessage(record);
         if (!options?.metadataOnly) {
+          patchContentByMessage.delete(id);
           const canonical = canonicalAttemptByMessage.get(id);
           const canonicalAttempt = canonical
             ? attemptsMap.get(canonical.attemptId)
@@ -928,6 +958,7 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
           messagesMap.clear();
           attemptsMap.clear();
           canonicalAttemptByMessage.clear();
+          patchContentByMessage.clear();
           if (options?.metadataOnly) {
             messageIds.length = 0;
             messageKinds.clear();
@@ -1235,7 +1266,14 @@ export class ChatRecordingService {
   private attemptSeqMap = new Map<string, number>();
   private canonicalAttemptByMessage = new Map<string, string>();
   private activeAssistantTurn: AssistantTurnHandle | null = null;
-  private pendingDeltaText = '';
+  /**
+   * Unflushed visible text keyed by attempt ID. Per-attempt ownership means
+   * a failed flush for attempt A can never be discarded or merged into
+   * attempt B when a retry starts; entries flush in attempt-start order.
+   */
+  private pendingDeltasByAttempt = new Map<string, string>();
+  /** Set when the journal's last line lacks a trailing newline (torn write). */
+  private journalTailNeedsNewline = false;
   private deltaFlushTimer: ReturnType<typeof setTimeout> | null = null;
   private preservedMessageIds = new Set<string>();
   private persistenceError: PersistenceErrorInfo | null = null;
@@ -1334,6 +1372,9 @@ export class ChatRecordingService {
 
           this.rebuildIndexAndWindow(this.cachedConversation.messages);
           this.hydrateAttemptsFromConversation(this.cachedConversation);
+          this.journalTailNeedsNewline = this.detectJournalTailWithoutNewline(
+            this.conversationFile,
+          );
           this.recoverInterruptedAssistantTurns();
 
           // Update the session ID in the existing file
@@ -1453,6 +1494,9 @@ export class ChatRecordingService {
         } else {
           this.rebuildIndexAndWindow(this.cachedConversation.messages);
           this.hydrateAttemptsFromConversation(this.cachedConversation);
+          this.journalTailNeedsNewline = this.detectJournalTailWithoutNewline(
+            this.conversationFile,
+          );
           this.recoverInterruptedAssistantTurns();
         }
       }
@@ -1513,6 +1557,7 @@ export class ChatRecordingService {
       if (!messageIdSet.has(attempt.messageId)) {
         this.attemptsMap.delete(attemptId);
         this.attemptSeqMap.delete(attemptId);
+        this.pendingDeltasByAttempt.delete(attemptId);
       }
     }
     for (const messageId of this.canonicalAttemptByMessage.keys()) {
@@ -1537,12 +1582,35 @@ export class ChatRecordingService {
     }
   }
 
+  private detectJournalTailWithoutNewline(filePath: string): boolean {
+    try {
+      const stat = fs.statSync(filePath);
+      if (!stat.isFile() || stat.size === 0) return false;
+      const fd = fs.openSync(filePath, 'r');
+      try {
+        const buf = Buffer.alloc(1);
+        fs.readSync(fd, buf, 0, 1, stat.size - 1);
+        return buf[0] !== 0x0a;
+      } finally {
+        fs.closeSync(fd);
+      }
+    } catch {
+      return false;
+    }
+  }
+
   private appendRecord(record: unknown): void {
     if (!this.conversationFile) return;
     this.isCacheDirty = true;
     this.fullConversationCache = null;
     try {
-      const line = JSON.stringify(record) + '\n';
+      // If a previous process died mid-append, the journal may end with a
+      // torn line and no newline; terminate it first so this record starts
+      // on its own line (the loader skips the malformed tail line).
+      const line =
+        (this.journalTailNeedsNewline ? '\n' : '') +
+        JSON.stringify(record) +
+        '\n';
       const dir = path.dirname(this.conversationFile);
       if (this.ensuredConversationDir !== dir) {
         fs.mkdirSync(dir, { recursive: true });
@@ -1559,6 +1627,7 @@ export class ChatRecordingService {
           throw writeError;
         }
       }
+      this.journalTailNeedsNewline = false;
     } catch (error) {
       if (isNodeError(error) && error.code === 'ENOSPC') {
         this.conversationFile = null;
@@ -1883,6 +1952,7 @@ export class ChatRecordingService {
       if (removed.has(attempt.messageId)) {
         this.attemptsMap.delete(attemptId);
         this.attemptSeqMap.delete(attemptId);
+        this.pendingDeltasByAttempt.delete(attemptId);
       }
     }
     if (removed.size > 0) {
@@ -1907,6 +1977,7 @@ export class ChatRecordingService {
     this.attemptsMap.clear();
     this.attemptSeqMap.clear();
     this.canonicalAttemptByMessage.clear();
+    this.pendingDeltasByAttempt.clear();
     for (const source of conversation.assistantAttempts ?? []) {
       const attempt: AssistantAttemptRecord = { ...source };
       this.attemptsMap.set(attempt.attemptId, attempt);
@@ -2057,7 +2128,7 @@ export class ChatRecordingService {
       attemptIndex: 0,
     };
     this.activeAssistantTurn = handle;
-    this.pendingDeltaText = '';
+    this.pendingDeltasByAttempt.set(attemptId, '');
     if (this.conversationFile && this.cachedConversation) {
       const msg: MessageRecord = {
         id: turnId,
@@ -2086,11 +2157,43 @@ export class ChatRecordingService {
     }
   }
 
+  private hasPendingDeltas(): boolean {
+    for (const text of this.pendingDeltasByAttempt.values()) {
+      if (text) return true;
+    }
+    return false;
+  }
+
+  /** Attempt IDs with pending text, in attempt-start (journal) order. */
+  private pendingAttemptIdsInOrder(): string[] {
+    const ordered: string[] = [];
+    const sorted = Array.from(this.attemptsMap.values()).sort(compareAttempts);
+    for (const attempt of sorted) {
+      if (this.pendingDeltasByAttempt.get(attempt.attemptId)) {
+        ordered.push(attempt.attemptId);
+      }
+    }
+    // Defensive: pending entries whose attempt record is gone (should not
+    // happen; cleanup paths delete pending entries with their attempts).
+    for (const attemptId of this.pendingDeltasByAttempt.keys()) {
+      if (
+        this.pendingDeltasByAttempt.get(attemptId) &&
+        !ordered.includes(attemptId)
+      ) {
+        ordered.push(attemptId);
+      }
+    }
+    return ordered;
+  }
+
   private scheduleDeltaFlush(): void {
-    if (this.deltaFlushTimer !== null || !this.pendingDeltaText) return;
+    if (this.deltaFlushTimer !== null || !this.hasPendingDeltas()) return;
     const timer = setTimeout(() => {
       this.deltaFlushTimer = null;
-      this.flushAssistantTurn();
+      // Timer-triggered flushes do not re-arm on failure (no spin loop
+      // against a failing disk); the next delta, lifecycle transition,
+      // or shutdown flush re-arms the retry.
+      this.flushAllPendingDeltas(true);
     }, this.assistantDeltaFlushMs);
     this.deltaFlushTimer = timer;
     if (typeof timer === 'object' && timer !== null) {
@@ -2099,9 +2202,10 @@ export class ChatRecordingService {
   }
 
   /**
-   * Buffers one visible-text chunk for the active attempt. In-memory state
-   * (attempt + canonical cache) is updated immediately; the journal append
-   * is batched by byte/time thresholds and flushed at lifecycle boundaries.
+   * Buffers one visible-text chunk for its originating attempt. In-memory
+   * state (attempt + canonical cache) is updated immediately; the journal
+   * append is batched by byte/time thresholds and flushed at lifecycle
+   * boundaries.
    */
   recordAssistantDelta(handle: AssistantTurnHandle, text: string): void {
     if (!text) return;
@@ -2119,40 +2223,37 @@ export class ChatRecordingService {
         msg.content = appendVisibleTextToContent(msg.content ?? '', text);
       }
     }
-    this.pendingDeltaText += text;
-    if (
-      Buffer.byteLength(this.pendingDeltaText, 'utf8') >=
-      this.assistantDeltaFlushBytes
-    ) {
-      this.flushAssistantTurn();
+    const pending =
+      (this.pendingDeltasByAttempt.get(handle.attemptId) ?? '') + text;
+    this.pendingDeltasByAttempt.set(handle.attemptId, pending);
+    if (Buffer.byteLength(pending, 'utf8') >= this.assistantDeltaFlushBytes) {
+      this.flushAssistantTurn(handle);
     } else {
       this.scheduleDeltaFlush();
     }
   }
 
   /**
-   * Flushes buffered deltas for the active turn to the journal in order.
-   * On write failure the buffer is retained for the next flush attempt and
-   * the failure is recorded; it is never silently reported as persisted.
-   * Returns true only when the buffered text reached the journal.
+   * Flushes one attempt's buffered deltas. On success only that attempt's
+   * pending entry is removed; on failure the exact payload is retained
+   * under its attempt ID for a later retry and the failure is recorded.
+   * Returns true only when the text reached the journal.
    */
-  flushAssistantTurn(): boolean {
-    if (!this.pendingDeltaText || !this.activeAssistantTurn) return true;
-    if (!this.conversationFile) return false;
-    const handle = this.activeAssistantTurn;
-    const attempt = this.attemptsMap.get(handle.attemptId);
+  private flushAssistantAttempt(attemptId: string): boolean {
+    const text = this.pendingDeltasByAttempt.get(attemptId) ?? '';
+    if (!text) return true;
+    const attempt = this.attemptsMap.get(attemptId);
     if (!attempt) {
-      this.pendingDeltaText = '';
-      this.clearDeltaFlushTimer();
+      this.pendingDeltasByAttempt.delete(attemptId);
       return true;
     }
-    const seq = (this.attemptSeqMap.get(handle.attemptId) ?? 0) + 1;
-    const text = this.pendingDeltaText;
+    if (!this.conversationFile) return false;
+    const seq = (this.attemptSeqMap.get(attemptId) ?? 0) + 1;
     try {
       this.appendRecord({
         $assistantDelta: {
-          id: handle.messageId,
-          attemptId: handle.attemptId,
+          id: attempt.messageId,
+          attemptId,
           seq,
           text,
           timestamp: new Date().toISOString(),
@@ -2174,11 +2275,61 @@ export class ChatRecordingService {
       // did not reach the journal, so keep it buffered in memory.
       return false;
     }
-    this.attemptSeqMap.set(handle.attemptId, seq);
-    this.pendingDeltaText = '';
-    this.clearDeltaFlushTimer();
+    this.attemptSeqMap.set(attemptId, seq);
+    this.pendingDeltasByAttempt.delete(attemptId);
     this.persistenceErrorNotifiedCode = null;
     return true;
+  }
+
+  /**
+   * Flushes every attempt's pending deltas in attempt-start order, stopping
+   * at the first failure so journal order is never violated. Returns true
+   * only when all pending text reached the journal.
+   */
+  private flushAllPendingDeltas(fromTimer: boolean): boolean {
+    let allFlushed = true;
+    for (const attemptId of this.pendingAttemptIdsInOrder()) {
+      if (!this.flushAssistantAttempt(attemptId)) {
+        allFlushed = false;
+        break;
+      }
+    }
+    if (!allFlushed && !fromTimer) {
+      this.scheduleDeltaFlush();
+    }
+    if (allFlushed && !this.hasPendingDeltas()) {
+      this.clearDeltaFlushTimer();
+    }
+    return allFlushed;
+  }
+
+  /**
+   * Flushes buffered deltas to the journal. With a handle, only that
+   * attempt is flushed; without one, all attempts flush in start order
+   * (the shutdown semantic). On write failure pending text stays
+   * associated with its originating attempt for a later retry; it is
+   * never silently reported as persisted.
+   */
+  flushAssistantTurn(handle?: AssistantTurnHandle): boolean {
+    if (handle) {
+      const flushed = this.flushAssistantAttempt(handle.attemptId);
+      if (!flushed) {
+        this.scheduleDeltaFlush();
+      } else if (!this.hasPendingDeltas()) {
+        this.clearDeltaFlushTimer();
+      }
+      return flushed;
+    }
+    return this.flushAllPendingDeltas(false);
+  }
+
+  /**
+   * Flushes all pending assistant deltas across every attempt, in journal
+   * order. Used by shutdown owners; returns false when any pending text
+   * could not be persisted (e.g. recording disabled after ENOSPC).
+   */
+  flushAllAssistantTurns(): boolean {
+    return this.flushAllPendingDeltas(false);
   }
 
   private appendAssistantLifecycle(
@@ -2216,7 +2367,13 @@ export class ChatRecordingService {
   ): void {
     const attempt = this.attemptsMap.get(handle.attemptId);
     if (!attempt || attempt.status !== 'streaming') return;
-    this.flushAssistantTurn();
+    // Flush all pending deltas (in attempt order) before the lifecycle
+    // record. If a write still fails, this attempt's pending text stays
+    // associated with it in pendingDeltasByAttempt for the next flush;
+    // replay appends late deltas to the attempt record even when they
+    // land after its lifecycle record, so history remains correct and
+    // the retry that follows can never merge or discard the buffer.
+    this.flushAllPendingDeltas(false);
     const now = new Date().toISOString();
     attempt.status = status;
     attempt.updatedAt = now;
@@ -2237,7 +2394,12 @@ export class ChatRecordingService {
     }
     if (this.activeAssistantTurn?.attemptId === handle.attemptId) {
       this.activeAssistantTurn = null;
+    }
+    if (!this.hasPendingDeltas()) {
       this.clearDeltaFlushTimer();
+    } else {
+      // Retained pending text (failed flush) keeps a retry armed.
+      this.scheduleDeltaFlush();
     }
     this.syncAttemptsToCache();
   }
@@ -2316,7 +2478,7 @@ export class ChatRecordingService {
       attemptIndex,
     };
     this.activeAssistantTurn = handle;
-    this.pendingDeltaText = '';
+    this.pendingDeltasByAttempt.set(attemptId, '');
     this.syncAttemptsToCache();
     return { ...handle };
   }
@@ -2331,7 +2493,9 @@ export class ChatRecordingService {
     handle: AssistantTurnHandle,
     options: { content: PartListUnion; model?: string },
   ): string {
-    const flushed = this.flushAssistantTurn();
+    // Flush in attempt order (earlier retained attempts first) so the
+    // final patch/lifecycle never leapfrogs uncommitted prior output.
+    const flushed = this.flushAllPendingDeltas(false);
     const attempt = this.attemptsMap.get(handle.attemptId);
     const now = new Date().toISOString();
     const msg = this.cachedConversation?.messages.find(
@@ -2384,7 +2548,11 @@ export class ChatRecordingService {
     }
     if (this.activeAssistantTurn?.attemptId === handle.attemptId) {
       this.activeAssistantTurn = null;
+    }
+    if (!this.hasPendingDeltas()) {
       this.clearDeltaFlushTimer();
+    } else {
+      this.scheduleDeltaFlush();
     }
     this.syncAttemptsToCache();
     return handle.messageId;

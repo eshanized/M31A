@@ -387,6 +387,71 @@ describe('M31A Client (client.ts)', () => {
     });
   });
 
+  describe('pending assistant output flushing on lifecycle transitions', () => {
+    it('flushes pending assistant output on dispose', () => {
+      const chat = client.getChat();
+      const flushSpy = vi
+        .spyOn(chat, 'flushAssistantTurn')
+        .mockReturnValue(true);
+      client.dispose();
+      expect(flushSpy).toHaveBeenCalledTimes(1);
+      flushSpy.mockRestore();
+    });
+
+    it('flushes the old chat before resetChat replaces it', async () => {
+      const initialChat = client.getChat();
+      const flushSpy = vi
+        .spyOn(initialChat, 'flushAssistantTurn')
+        .mockReturnValue(true);
+      await client.resetChat();
+      expect(flushSpy).toHaveBeenCalledTimes(1);
+      expect(client.getChat()).not.toBe(initialChat);
+      flushSpy.mockRestore();
+    });
+
+    it('flushes the previous chat before resumeChat switches sessions', async () => {
+      const initialChat = client.getChat();
+      const flushSpy = vi
+        .spyOn(initialChat, 'flushAssistantTurn')
+        .mockReturnValue(true);
+      // This harness's fs mock cannot reload/rewrite session files; stub
+      // those two seams while keeping the flush itself real.
+      const deleteSpy = vi
+        .spyOn(
+          initialChat.getChatRecordingService(),
+          'deleteCurrentSessionIfNotResumableAsync',
+        )
+        .mockResolvedValue(undefined);
+      const initSpy = vi
+        .spyOn(M31aChat.prototype, 'initialize')
+        .mockResolvedValue(undefined);
+      const history: Content[] = [
+        { role: 'user', parts: [{ text: 'resumed message' }] },
+      ];
+      await client.resumeChat(history, {
+        conversation: {
+          sessionId: 'resumed-session',
+          projectHash: 'hash',
+          startTime: new Date().toISOString(),
+          lastUpdated: new Date().toISOString(),
+          messages: [],
+        },
+        filePath: '/tmp/other-session/session-other.jsonl',
+      });
+      expect(flushSpy).toHaveBeenCalledTimes(1);
+      flushSpy.mockRestore();
+      deleteSpy.mockRestore();
+      initSpy.mockRestore();
+    });
+
+    it('does not throw on dispose when the chat is not initialized', () => {
+      const uninitializedClient = new M31aClient(
+        mockConfig as unknown as AgentLoopContext,
+      );
+      expect(() => uninitializedClient.dispose()).not.toThrow();
+    });
+  });
+
   describe('resumeChat', () => {
     it('should update telemetry token count when a chat is resumed', async () => {
       const history: Content[] = [

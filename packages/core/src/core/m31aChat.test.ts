@@ -7903,7 +7903,7 @@ describe('M31aChat', () => {
     it('delegates orderly-shutdown flush to the recording service', async () => {
       await chat.initialize();
       const service = chat.getChatRecordingService();
-      const flushSpy = vi.spyOn(service, 'flushAssistantTurn');
+      const flushSpy = vi.spyOn(service, 'flushAllAssistantTurns');
       expect(chat.flushAssistantTurn()).toBe(true);
       expect(flushSpy).toHaveBeenCalledTimes(1);
       flushSpy.mockRestore();

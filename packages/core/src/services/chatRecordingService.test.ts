@@ -3338,5 +3338,288 @@ describe('ChatRecordingService', () => {
         true,
       );
     });
+
+    /** Arms a one-shot append failure consumed by the next journal append. */
+    function failNextAppend(code: string): void {
+      vi.mocked(fs.appendFileSync).mockImplementationOnce(() => {
+        throw Object.assign(
+          new Error(
+            code === 'ENOSPC' ? 'No space left on device' : 'Permission denied',
+          ),
+          { code },
+        );
+      });
+    }
+
+    function journalDeltaSeqsByAttempt(
+      filePath: string,
+    ): Map<string, number[]> {
+      const byAttempt = new Map<string, number[]>();
+      for (const line of fs.readFileSync(filePath, 'utf8').split('\n')) {
+        if (!line.includes('$assistantDelta')) continue;
+        const parsed = JSON.parse(line) as {
+          $assistantDelta: { attemptId: string; seq: number };
+        };
+        const seqs = byAttempt.get(parsed.$assistantDelta.attemptId) ?? [];
+        seqs.push(parsed.$assistantDelta.seq);
+        byAttempt.set(parsed.$assistantDelta.attemptId, seqs);
+      }
+      return byAttempt;
+    }
+
+    it('preserves attempt A pending output across a transient flush failure during retry', async () => {
+      await initializeWithUserPrompt();
+      const service = chatRecordingService;
+      const attemptA = service.beginAssistantTurn({ model: 'm31a-pro' });
+      service.recordAssistantDelta(attemptA, 'first-attempt-partial-output');
+
+      // Transient failure hits the flush inside the retry transition:
+      // markAssistantAttemptTerminal (via beginAssistantAttempt) tries to
+      // flush A first, the append fails, and A's buffer must be retained
+      // under A's attempt ID rather than discarded or merged into B.
+      failNextAppend('EACCES');
+      const attemptB = service.beginAssistantAttempt(attemptA.turnId);
+
+      const inMemoryAttempts = service.getAssistantAttempts(attemptA.messageId);
+      expect(inMemoryAttempts.map((a) => a.status)).toEqual([
+        'superseded',
+        'streaming',
+      ]);
+      expect(inMemoryAttempts[0].content).toBe('first-attempt-partial-output');
+
+      service.recordAssistantDelta(
+        attemptB,
+        'second-attempt-successful-output',
+      );
+      service.completeAssistantTurn(attemptB, {
+        model: 'm31a-pro',
+        content: 'second-attempt-successful-output',
+      });
+
+      const filePath = service.getConversationFilePath()!;
+      // Per-attempt sequences stayed correct despite the failed append:
+      // exactly one delta (seq 1) per attempt, no duplicates.
+      const seqs = journalDeltaSeqsByAttempt(filePath);
+      expect(seqs.get(attemptA.attemptId)).toEqual([1]);
+      expect(seqs.get(attemptB.attemptId)).toEqual([1]);
+
+      // Lifecycle order in the journal: A superseded before B streaming.
+      const journalLines = fs
+        .readFileSync(filePath, 'utf8')
+        .split('\n')
+        .filter(Boolean);
+      const supersededIdx = journalLines.findIndex(
+        (l) => l.includes('$assistantTurn') && l.includes('"superseded"'),
+      );
+      const bStreamingIdx = journalLines.findIndex(
+        (l) =>
+          l.includes('$assistantTurn') &&
+          l.includes(attemptB.attemptId) &&
+          l.includes('"streaming"'),
+      );
+      expect(supersededIdx).toBeGreaterThanOrEqual(0);
+      expect(bStreamingIdx).toBeGreaterThan(supersededIdx);
+
+      // Fresh service reload: both attempts intact, canonical is B only.
+      const loaded = await loadConversationRecord(filePath);
+      const resumed = new ChatRecordingService(mockConfig);
+      await resumed.initialize({ conversation: loaded!, filePath });
+      const recovered = resumed.getConversation();
+      expect(recovered?.assistantAttempts?.map((a) => a.status)).toEqual([
+        'superseded',
+        'completed',
+      ]);
+      expect(recovered?.assistantAttempts?.[0].content).toBe(
+        'first-attempt-partial-output',
+      );
+      expect(recovered?.assistantAttempts?.[1].content).toBe(
+        'second-attempt-successful-output',
+      );
+      const modelMsg = recovered?.messages.find(
+        (m) => m.id === attemptA.messageId,
+      );
+      if (modelMsg?.type === 'm31a') {
+        expect(modelMsg.content).toBe('second-attempt-successful-output');
+        expect(modelMsg.turnStatus).toBe('completed');
+      } else {
+        throw new Error('expected canonical m31a message after retry recovery');
+      }
+      expect(recovered?.messages.some((m) => m.type === 'user')).toBe(true);
+    });
+
+    it('recovers both attempts after multiple consecutive flush failures', async () => {
+      await initializeWithUserPrompt();
+      const service = chatRecordingService;
+      const attemptA = service.beginAssistantTurn({ model: 'm31a-pro' });
+      service.recordAssistantDelta(attemptA, 'attempt A survives failures');
+
+      failNextAppend('EACCES');
+      const attemptB = service.beginAssistantAttempt(attemptA.turnId);
+      service.recordAssistantDelta(attemptB, 'attempt B final output');
+
+      // Second failure hits the flush-all at B's completion boundary.
+      failNextAppend('EACCES');
+      service.completeAssistantTurn(attemptB, {
+        model: 'm31a-pro',
+        content: 'attempt B final output',
+      });
+      // Both attempts still hold their pending text in memory.
+      expect(
+        service.getAssistantAttempts(attemptA.messageId).map((a) => a.content),
+      ).toEqual(['attempt A survives failures', 'attempt B final output']);
+
+      // A later successful flush persists both, in order, with intact seqs.
+      expect(service.flushAssistantTurn()).toBe(true);
+      const filePath = service.getConversationFilePath()!;
+      const seqs = journalDeltaSeqsByAttempt(filePath);
+      expect(seqs.get(attemptA.attemptId)).toEqual([1]);
+      expect(seqs.get(attemptB.attemptId)).toEqual([1]);
+
+      const loaded = await loadConversationRecord(filePath);
+      expect(loaded?.assistantAttempts?.map((a) => a.status)).toEqual([
+        'superseded',
+        'completed',
+      ]);
+      expect(loaded?.assistantAttempts?.[0].content).toBe(
+        'attempt A survives failures',
+      );
+      const modelMsg = loaded?.messages.find(
+        (m) => m.id === attemptA.messageId,
+      );
+      if (modelMsg?.type === 'm31a') {
+        expect(modelMsg.content).toBe('attempt B final output');
+      } else {
+        throw new Error(
+          'expected canonical m31a message after multi-failure recovery',
+        );
+      }
+    });
+
+    it('keeps two attempts pending simultaneously without cross-contamination', async () => {
+      await initializeWithUserPrompt();
+      const service = chatRecordingService;
+      const attemptA = service.beginAssistantTurn({ model: 'm31a-pro' });
+      service.recordAssistantDelta(attemptA, 'A-pending-text');
+
+      failNextAppend('EACCES');
+      const attemptB = service.beginAssistantAttempt(attemptA.turnId);
+      service.recordAssistantDelta(attemptB, 'B-pending-text');
+
+      // Neither attempt flushed yet; in-memory attempt contents are distinct.
+      expect(
+        service.getAssistantAttempts(attemptA.messageId).map((a) => a.content),
+      ).toEqual(['A-pending-text', 'B-pending-text']);
+
+      expect(service.flushAllAssistantTurns()).toBe(true);
+      const loaded = await loadConversationRecord(
+        service.getConversationFilePath()!,
+      );
+      expect(loaded?.assistantAttempts?.map((a) => a.content)).toEqual([
+        'A-pending-text',
+        'B-pending-text',
+      ]);
+      expect(loaded?.assistantAttempts?.map((a) => a.status)).toEqual([
+        'superseded',
+        'streaming',
+      ]);
+    });
+
+    it('preserves pending output when a flush fails at cancellation, then recovers', async () => {
+      await initializeWithUserPrompt();
+      const service = chatRecordingService;
+      const attempt = service.beginAssistantTurn({ model: 'm31a-pro' });
+      service.recordAssistantDelta(attempt, 'cancelled but retained');
+
+      failNextAppend('EACCES');
+      service.markAssistantAttemptTerminal(attempt, 'cancelled');
+      expect(service.getAssistantAttempts(attempt.messageId)[0].content).toBe(
+        'cancelled but retained',
+      );
+
+      expect(service.flushAssistantTurn()).toBe(true);
+      const loaded = await loadConversationRecord(
+        service.getConversationFilePath()!,
+      );
+      expect(loaded?.assistantAttempts?.[0]).toMatchObject({
+        status: 'cancelled',
+        content: 'cancelled but retained',
+      });
+      const modelMsg = loaded?.messages.find((m) => m.id === attempt.messageId);
+      if (modelMsg?.type === 'm31a') {
+        expect(modelMsg.content).toBe('cancelled but retained');
+        expect(modelMsg.turnStatus).toBe('cancelled');
+      } else {
+        throw new Error('expected cancelled m31a message with retained text');
+      }
+    });
+
+    it('retains pending output in memory (without false durability) when ENOSPC disables recording mid-retry', async () => {
+      await initializeWithUserPrompt();
+      const service = chatRecordingService;
+      const attemptA = service.beginAssistantTurn({ model: 'm31a-pro' });
+      service.recordAssistantDelta(attemptA, 'enospc-attempt-A');
+
+      failNextAppend('ENOSPC');
+      const attemptB = service.beginAssistantAttempt(attemptA.turnId);
+      service.recordAssistantDelta(attemptB, 'enospc-attempt-B');
+
+      expect(service.isPersistenceDisabled()).toBe(true);
+      expect(service.getPersistenceError()?.code).toBe('ENOSPC');
+      // In-memory attempt history still holds both attempts' text...
+      expect(
+        service.getAssistantAttempts(attemptA.messageId).map((a) => a.content),
+      ).toEqual(['enospc-attempt-A', 'enospc-attempt-B']);
+      expect(service.flushAssistantTurn()).toBe(false);
+      // ...but nothing was falsely persisted: the on-disk journal shell
+      // for A has no delta content.
+      const files = fs.readdirSync(path.join(testTempDir, 'chats'));
+      const filePath = path.join(testTempDir, 'chats', files[0]);
+      const loaded = await loadConversationRecord(filePath);
+      const modelMsg = loaded?.messages.find(
+        (m) => m.id === attemptA.messageId,
+      );
+      if (modelMsg?.type === 'm31a') {
+        expect(modelMsg.content).toBe('');
+      }
+    });
+
+    it('repairs a torn final journal line before appending new records', async () => {
+      await initializeWithUserPrompt();
+      const service = chatRecordingService;
+      const first = service.beginAssistantTurn({ model: 'm31a-pro' });
+      service.recordAssistantDelta(first, 'before torn tail');
+      service.flushAssistantTurn();
+      const filePath = service.getConversationFilePath()!;
+      // Simulate a crash mid-append: truncated line, no trailing newline.
+      fs.appendFileSync(filePath, '{"$assistantDelta":{"attemptId":"x","se');
+
+      const loaded = await loadConversationRecord(filePath);
+      const resumed = new ChatRecordingService(mockConfig);
+      await resumed.initialize({ conversation: loaded!, filePath });
+      const second = resumed.beginAssistantTurn({ model: 'm31a-pro' });
+      resumed.recordAssistantDelta(second, 'after torn tail');
+      resumed.completeAssistantTurn(second, {
+        model: 'm31a-pro',
+        content: 'after torn tail',
+      });
+
+      const reloaded = await loadConversationRecord(filePath);
+      const firstMsg = reloaded?.messages.find((m) => m.id === first.messageId);
+      if (firstMsg?.type === 'm31a') {
+        expect(firstMsg.content).toBe('before torn tail');
+        expect(firstMsg.turnStatus).toBe('interrupted');
+      } else {
+        throw new Error('expected first m31a message intact after torn tail');
+      }
+      const secondMsg = reloaded?.messages.find(
+        (m) => m.id === second.messageId,
+      );
+      if (secondMsg?.type === 'm31a') {
+        expect(secondMsg.content).toBe('after torn tail');
+        expect(secondMsg.turnStatus).toBe('completed');
+      } else {
+        throw new Error('expected second m31a message after torn-tail repair');
+      }
+    });
   });
 });

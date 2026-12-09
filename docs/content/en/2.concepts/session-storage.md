@@ -97,6 +97,13 @@ successfully committed journal data. Interrupted tool calls keep their last
 journaled status (`scheduled`/`executing`/`awaiting_approval` with no
 result); their outcome is unknown and they are never automatically re-run.
 
+Pending output is flushed during orderly shutdown as well: the CLI cleanup
+path that handles signals and normal termination flushes all attempts'
+buffered deltas before disposing the runtime, and chat replacement
+(reset/resume) flushes the outgoing chat first. A failed flush keeps its
+buffer associated with the original attempt for the next retry opportunity
+and is reported as a persistence warning rather than silent success.
+
 ## 3. Listing, resuming, exporting
 
 ```bash

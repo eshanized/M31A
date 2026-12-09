@@ -2144,11 +2144,13 @@ export class M31aChat {
   }
 
   /**
-   * Flushes any buffered streaming deltas for the active assistant turn.
-   * Callers use this on orderly shutdown; lifecycle transitions also flush.
+   * Flushes buffered streaming deltas for every assistant attempt, in
+   * journal order. Shutdown owners call this during orderly termination;
+   * lifecycle transitions also flush. Returns false when any pending
+   * output could not be persisted.
    */
   flushAssistantTurn(): boolean {
-    return this.chatRecordingService.flushAssistantTurn();
+    return this.chatRecordingService.flushAllAssistantTurns();
   }
 
   /**

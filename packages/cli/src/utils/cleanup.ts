@@ -7,6 +7,8 @@ import {
   ExitCodes,
   resetBrowserSession,
   ShellExecutionService,
+  coreEvents,
+  debugLogger,
 } from '@m31a/core';
 import type { Config } from '@m31a/core';
 
@@ -98,6 +100,37 @@ export async function runExitCleanup(): Promise<void> {
       }
 
       runSyncCleanup();
+
+      // Flush pending incremental assistant output before any other
+      // cleanup runs (notably the non-resumable-session cleanup, whose
+      // resumability check must see flushed journal content) and before
+      // config disposal. Synchronous appends; failure is surfaced
+      // honestly instead of implying the output is durable.
+      if (configForTelemetry) {
+        try {
+          const client = configForTelemetry.getM31aClient?.();
+          const flushed =
+            client?.isInitialized() === true
+              ? client.getChat().flushAssistantTurn()
+              : true;
+          if (!flushed) {
+            debugLogger?.warn(
+              'Pending assistant output could not be fully persisted during shutdown; ' +
+                'the affected text may be lost.',
+            );
+            coreEvents?.emitFeedback(
+              'warning',
+              'Some pending assistant output could not be saved to the session journal during shutdown and may be lost.',
+            );
+          }
+        } catch (error) {
+          debugLogger?.warn(
+            'Failed to flush pending assistant output during shutdown.',
+            error,
+          );
+        }
+      }
+
       for (const fn of cleanupFunctions) {
         try {
           await fn();

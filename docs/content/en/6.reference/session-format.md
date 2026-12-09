@@ -143,6 +143,9 @@ and branch IDs, and a timestamp. Current event types are `branch.created` and
   idempotent. Interrupted tools are never re-run automatically: their
   journaled status (`scheduled`, `executing`, `awaiting_approval`, … with no
   result) means the outcome is unknown and may have had side effects.
+- If a previous write was torn (final line without a trailing newline), the
+  next append first terminates that line so new records stay readable; the
+  malformed tail line itself is skipped on load.
 
 ## Working with sessions
 

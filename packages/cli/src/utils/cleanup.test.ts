@@ -13,6 +13,14 @@ vi.mock('@m31a/core', () => ({
   ShellExecutionService: {
     cleanupAllActiveProcesses: vi.fn().mockResolvedValue(undefined),
   },
+  resetBrowserSession: vi.fn().mockResolvedValue(undefined),
+  coreEvents: {
+    emitFeedback: vi.fn(),
+  },
+  debugLogger: {
+    warn: vi.fn(),
+    error: vi.fn(),
+  },
 }));
 
 vi.mock('node:fs', () => ({
@@ -30,8 +38,9 @@ import {
   resetCleanupForTesting,
   setupSignalHandlers,
   setupTtyCheck,
+  registerTelemetryConfig,
 } from './cleanup.js';
-import { ShellExecutionService } from '@m31a/core';
+import { ShellExecutionService, coreEvents } from '@m31a/core';
 
 describe('cleanup', () => {
   beforeEach(async () => {
@@ -349,6 +358,73 @@ describe('signal and TTY handling', () => {
       cleanup();
       vi.advanceTimersByTime(10000);
       expect(process.exit).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('pending assistant output flush', () => {
+    function registerMockConfig(flushAssistantTurn: () => boolean) {
+      const order: string[] = [];
+      const dispose = vi.fn().mockImplementation(async () => {
+        order.push('dispose');
+      });
+      registerTelemetryConfig({
+        getM31aClient: () => ({
+          isInitialized: () => true,
+          getChat: () => ({ flushAssistantTurn }),
+        }),
+        dispose,
+      } as never);
+      return { order, dispose };
+    }
+
+    it('flushes pending assistant output before config disposal', async () => {
+      const order: string[] = [];
+      const flushAssistantTurn = vi.fn().mockImplementation(() => {
+        order.push('flush');
+        return true;
+      });
+      const dispose = vi.fn().mockImplementation(async () => {
+        order.push('dispose');
+      });
+      registerTelemetryConfig({
+        getM31aClient: () => ({
+          isInitialized: () => true,
+          getChat: () => ({ flushAssistantTurn }),
+        }),
+        dispose,
+      } as never);
+
+      await runExitCleanup();
+
+      expect(flushAssistantTurn).toHaveBeenCalledTimes(1);
+      expect(order).toEqual(['flush', 'dispose']);
+      expect(coreEvents.emitFeedback).not.toHaveBeenCalled();
+    });
+
+    it('warns via feedback when the shutdown flush fails', async () => {
+      const flushAssistantTurn = vi.fn().mockReturnValue(false);
+      registerMockConfig(flushAssistantTurn);
+
+      await runExitCleanup();
+
+      expect(flushAssistantTurn).toHaveBeenCalledTimes(1);
+      expect(coreEvents.emitFeedback).toHaveBeenCalledWith(
+        'warning',
+        expect.stringContaining('could not be saved'),
+      );
+    });
+
+    it('still completes shutdown when no client/chat is available', async () => {
+      const dispose = vi.fn().mockResolvedValue(undefined);
+      registerTelemetryConfig({
+        getM31aClient: () => undefined,
+        dispose,
+      } as never);
+
+      await runExitCleanup();
+
+      expect(dispose).toHaveBeenCalledTimes(1);
+      expect(coreEvents.emitFeedback).not.toHaveBeenCalled();
     });
   });
 });
