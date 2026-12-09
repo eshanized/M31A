@@ -153,6 +153,13 @@ export function ApiAuthDialog({
           {envVarName ? ` (${envVarName})` : ''}. The key is masked while you
           type.
         </Text>
+        {providerMeta?.accountIdEnvVar && (
+          <Text color={theme.text.secondary}>
+            Also set {providerMeta.accountIdEnvVar} in your shell environment
+            to your Cloudflare Account ID before starting M31A. This value is
+            not stored as an API key.
+          </Text>
+        )}
         <Text color={theme.text.secondary}>
           Credential storage:{' '}
           {storageType === 'keychain'
