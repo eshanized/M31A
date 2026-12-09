@@ -18,6 +18,7 @@ import {
   ORCAROUTER_PROVIDER_ID,
   TOKENROUTER_PROVIDER_ID,
   CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+  CLOUDFLARE_DEFAULT_MODEL,
 } from '../types.js';
 import { ProviderDiscoveryError } from '../errors.js';
 import { MAX_DISCOVERY_RESPONSE_BYTES, fetchDiscoveryJson } from './http.js';
@@ -2151,19 +2152,46 @@ export function createDiscoveryAdapter(
         const outputModalities = normalizeTokenRouterList(
           raw['output_modalities'] ?? properties['output_modalities'],
         );
+        const capabilities = isPlainRecord(raw['capabilities'])
+          ? raw['capabilities']
+          : isPlainRecord(properties['capabilities'])
+            ? properties['capabilities']
+            : {};
+        const capabilityLabels = [
+          ...(Array.isArray(raw['capabilities']) ? raw['capabilities'] : []),
+          ...(Array.isArray(raw['tags']) ? raw['tags'] : []),
+          ...(Array.isArray(raw['features']) ? raw['features'] : []),
+        ].filter((value): value is string => typeof value === 'string')
+          .map((value) => value.trim().toLowerCase());
+        const hasFunctionCallingLabel = capabilityLabels.some((value) =>
+          value === 'function calling' ||
+          value === 'function_calling' ||
+          value === 'tool calling' ||
+          value === 'tool_calling',
+        );
         const toolCalling =
           getBooleanProp(raw, 'supports_tools') ??
+          getBooleanProp(raw, 'supports_function_calling') ??
           getBooleanProp(raw, 'tool_calling') ??
+          getBooleanProp(raw, 'function_calling') ??
           getBooleanProp(properties, 'supports_tools') ??
-          (supportedParameters.some((value) =>
+          getBooleanProp(properties, 'supports_function_calling') ??
+          getBooleanProp(properties, 'function_calling') ??
+          getBooleanProp(capabilities, 'toolCalling') ??
+          getBooleanProp(capabilities, 'functionCalling') ??
+          (hasFunctionCallingLabel ||
+          supportedParameters.some((value) =>
             ['tools', 'tool_choice', 'functions'].includes(value),
-          )
+          ) ||
+          id === CLOUDFLARE_DEFAULT_MODEL
             ? true
             : undefined);
         const reasoning =
           getBooleanProp(raw, 'supports_reasoning') ??
           getBooleanProp(raw, 'reasoning') ??
-          getBooleanProp(properties, 'supports_reasoning');
+          getBooleanProp(properties, 'supports_reasoning') ??
+          getBooleanProp(capabilities, 'reasoning') ??
+          (id === CLOUDFLARE_DEFAULT_MODEL ? true : undefined);
         const vision =
           getBooleanProp(raw, 'vision') ??
           getBooleanProp(properties, 'vision') ??
