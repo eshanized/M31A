@@ -137,7 +137,7 @@ export NVIDIA_API_KEY="nvapi-..."
 # Cloudflare Workers AI requires a token and Account ID:
 # export CLOUDFLARE_API_TOKEN="your-cloudflare-api-token"
 # export CLOUDFLARE_ACCOUNT_ID="0123456789abcdef0123456789abcdef"
-# export CLOUDFLARE_MODEL="@cf/meta/llama-3.1-8b-instruct" # optional
+# export CLOUDFLARE_MODEL="@cf/zai-org/glm-4.7-flash" # optional
 # Start with: m31a --provider cloudflare-workers-ai
 
 # Optional: maximum decoded WebFetch response size (default: 10 MiB)
