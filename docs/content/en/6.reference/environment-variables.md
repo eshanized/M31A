@@ -29,7 +29,7 @@ internal and test-only variables exist. Project `.env` files can be ignored with
 | `ORCAROUTER_MODEL` | Override the default OrcaRouter model (defaults to `orcarouter/auto`). |
 | `CLOUDFLARE_API_TOKEN` | Cloudflare API token used for Workers AI inference and model discovery. |
 | `CLOUDFLARE_ACCOUNT_ID` | 32-character hexadecimal Cloudflare account ID used to build the account-scoped Workers AI endpoint. |
-| `CLOUDFLARE_MODEL` | Override the default Cloudflare Workers AI model (defaults to `@cf/meta/llama-3.1-8b-instruct`). |
+| `CLOUDFLARE_MODEL` | Override the default Cloudflare Workers AI model (defaults to `@cf/zai-org/glm-4.7-flash`). |
 | `M31A_AUTH_OVERRIDE` | Internal auth-type handoff used during relaunch. |
 | `M31A_DEFAULT_AUTH_TYPE` | Default authentication type. |
 | `M31A_PROVIDER` | Active provider ID override (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `cloudflare-workers-ai`, or custom). |
