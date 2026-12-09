@@ -213,10 +213,7 @@ export async function fetchDiscoveryJson(
       });
     }
 
-    if (
-      !isPlainRecord(parsed) ||
-      !Array.isArray(parsed[responseArrayKey])
-    ) {
+    if (!isPlainRecord(parsed) || !Array.isArray(parsed[responseArrayKey])) {
       throw new ProviderDiscoveryError({
         providerId,
         code: 'invalid_response',
