@@ -89,11 +89,15 @@ describe('Cloudflare Workers AI model discovery', () => {
             {
               name: '@cf/meta/llama-3.1-8b-instruct',
               description: 'Llama text generation model',
-              task: 'Text Generation',
+              task: {
+                name: 'Text Generation',
+                description: 'Text-generation model task',
+              },
               provider: 'Meta',
-              properties: { context_length: 8192 },
-              supports_tools: true,
-              supported_parameters: ['tools'],
+              properties: [
+                { property_id: 'context_window', value: '8192' },
+                { property_id: 'function_calling', value: 'true' },
+              ],
             },
             {
               name: '@cf/black-forest-labs/flux-1-schnell',
