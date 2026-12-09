@@ -17,6 +17,7 @@ import {
   OPENROUTER_PROVIDER_ID,
   ORCAROUTER_PROVIDER_ID,
   TOKENROUTER_PROVIDER_ID,
+  CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
 } from '../types.js';
 import { ProviderDiscoveryError } from '../errors.js';
 import { MAX_DISCOVERY_RESPONSE_BYTES, fetchDiscoveryJson } from './http.js';
@@ -1831,6 +1832,403 @@ function isTokenRouterChatCompatibleModel(
   return true;
 }
 
+
+const CLOUDFLARE_MODELS_PER_PAGE = 100;
+const CLOUDFLARE_MAX_DISCOVERY_PAGES = 50;
+
+function isCloudflareTextGenerationTask(task: string | undefined): boolean {
+  if (!task) return true;
+  return /text[ _-]?generation|chat[ _-]?completion/i.test(task);
+}
+
+/** Cloudflare uses the V4 API `result` envelope rather than OpenAI's `data`. */
+export class CloudflareWorkersAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
+  readonly providerId = CLOUDFLARE_WORKERS_AI_PROVIDER_ID;
+
+  async discover(context: DiscoveryAdapterContext): Promise<DiscoveryAdapterResult> {
+    if (!context.apiKey.trim()) {
+      throw new ProviderDiscoveryError({
+        providerId: this.providerId,
+        code: 'missing_api_key',
+        retryable: false,
+        message: 'Cloudflare Workers AI API token is not configured (set CLOUDFLARE_API_TOKEN).',
+      });
+    }
+
+    let base: URL;
+    try {
+      base = new URL(context.baseUrl);
+    } catch {
+      throw new ProviderDiscoveryError({
+        providerId: this.providerId,
+        code: 'invalid_response',
+        retryable: false,
+        message: 'Invalid Cloudflare Workers AI endpoint configuration.',
+      });
+    }
+    const accountMatch = base.pathname.match(
+      new RegExp('^/client/v4/accounts/([^/]+)/ai/v1/?
+  constructor(
+    readonly providerId: string,
+    private readonly modelFilter: (
+      model: Record<string, unknown>,
+    ) => boolean = () => true,
+  ) {}
+
+  async discover(
+    context: DiscoveryAdapterContext,
+  ): Promise<DiscoveryAdapterResult> {
+    const url = `${trimTrailingSlashes(context.baseUrl)}/models`;
+    const response = await fetchDiscoveryJson({
+      providerId: this.providerId,
+      url,
+      apiKey: context.apiKey,
+      headers: context.headers,
+      etag: context.etag,
+      timeoutMs: context.timeoutMs,
+      signal: context.signal,
+      fetchImpl: context.fetchImpl,
+    });
+
+    if (response.notModified) {
+      return { models: [], etag: response.etag, notModified: true };
+    }
+
+    const rawData = getPayloadDataArray(response.payload);
+    const now = context.now ?? Date.now();
+    const seenIds = new Set<string>();
+    const models: DiscoveredModel[] = [];
+    let malformedCount = 0;
+
+    for (const item of rawData) {
+      if (!isPlainRecord(item)) {
+        malformedCount++;
+        continue;
+      }
+      const id = asNonEmptyString(item['id']);
+      if (!id) {
+        malformedCount++;
+        continue;
+      }
+      if (seenIds.has(id)) {
+        continue;
+      }
+      if (!this.modelFilter(item)) {
+        continue;
+      }
+      seenIds.add(id);
+
+      const contextLength =
+        asPositiveInt(item['context_length']) ??
+        asPositiveInt(item['context_window']);
+      const maxOutputTokens =
+        asPositiveInt(item['max_output_tokens']) ??
+        asPositiveInt(item['max_completion_tokens']);
+      const ownedBy = asNonEmptyString(item['owned_by']);
+      const rawCapabilities = normalizeTokenRouterList(item['capabilities']);
+      const supportedParameters = normalizeTokenRouterList(
+        item['supported_parameters'] ?? item['supportedParameters'],
+      );
+      const explicitToolCalling = getBooleanProp(item, 'tool_calling');
+      const explicitReasoning = getBooleanProp(item, 'reasoning');
+      const explicitVision = getBooleanProp(item, 'vision');
+      const streaming = getBooleanProp(item, 'streaming');
+      const inferredToolCalling =
+        rawCapabilities.some((value) =>
+          ['tool-calling', 'tool_calling', 'function-calling'].includes(value),
+        ) || supportedParameters.includes('tools');
+      const inferredReasoning = rawCapabilities.includes('reasoning');
+      const inferredVision = rawCapabilities.some((value) =>
+        ['image', 'vision'].includes(value),
+      );
+      const toolCalling = explicitToolCalling ?? inferredToolCalling;
+      const reasoning = explicitReasoning ?? inferredReasoning;
+      const vision = explicitVision ?? inferredVision;
+      const modelCapabilities: DiscoveredModelCapabilities = {
+        ...(explicitToolCalling !== undefined || inferredToolCalling
+          ? { toolCalling }
+          : {}),
+        ...(streaming !== undefined ? { streaming } : {}),
+        ...(explicitReasoning !== undefined || inferredReasoning
+          ? { reasoning }
+          : {}),
+        ...(explicitVision !== undefined || inferredVision ? { vision } : {}),
+      };
+      const inputModalities = normalizeTokenRouterList(
+        item['input_modalities'] ?? item['inputModalities'],
+      );
+      const discoveredOutputModalities = normalizeTokenRouterList(
+        item['output_modalities'] ?? item['outputModalities'],
+      );
+      const pricing = parseGenericModelPricing(item);
+
+      models.push({
+        id,
+        providerId: this.providerId,
+        name: asNonEmptyString(item['name']) ?? id,
+        ...(ownedBy ? { ownedBy } : {}),
+        ...(asNonEmptyString(item['description'])
+          ? { description: asNonEmptyString(item['description']) }
+          : {}),
+        ...(contextLength !== undefined ? { contextLength } : {}),
+        ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
+        ...(inputModalities.length ? { inputModalities } : {}),
+        ...(discoveredOutputModalities.length
+          ? { outputModalities: discoveredOutputModalities }
+          : {}),
+        ...(supportedParameters.length ? { supportedParameters } : {}),
+        capabilities: modelCapabilities,
+        ...(pricing ? { pricing } : {}),
+        status:
+          item['active'] === false || item['deprecated'] === true
+            ? 'deprecated'
+            : 'unknown',
+        availability: 'live',
+        discoveredAt: now,
+      });
+    }
+
+    models.sort((a, b) => a.id.localeCompare(b.id));
+    const validated = validateNonEmptyArrayOrEmpty(
+      rawData,
+      models,
+      malformedCount,
+      this.providerId,
+    );
+    return {
+      ...validated,
+      etag: response.etag,
+    };
+  }
+}
+
+export class TokenRouterDiscoveryAdapter extends GenericOpenAIDiscoveryAdapter {
+  constructor() {
+    super(TOKENROUTER_PROVIDER_ID, isTokenRouterChatCompatibleModel);
+  }
+
+  override async discover(
+    context: DiscoveryAdapterContext,
+  ): Promise<DiscoveryAdapterResult> {
+    const result = await super.discover(context);
+    if (result.notModified || result.models.length === 0) {
+      return result;
+    }
+
+    let models = result.models;
+    const pricingCatalog = await fetchTokenRouterPricing(context);
+    if (pricingCatalog) {
+      models = applyTokenRouterPricing(models, pricingCatalog);
+    }
+
+    const needsSpecEnrichment = models.some(
+      (model) =>
+        model.contextLength === undefined ||
+        model.maxOutputTokens === undefined ||
+        model.capabilities.toolCalling === undefined ||
+        model.capabilities.reasoning === undefined ||
+        model.capabilities.vision === undefined,
+    );
+    if (needsSpecEnrichment && models.length > 0) {
+      const modelsDevIndex = await fetchModelsDevIndex(context);
+      if (modelsDevIndex) {
+        models = applyModelsDevEnrichment(models, modelsDevIndex);
+      }
+    }
+
+    return {
+      ...result,
+      models,
+      emptyCatalogue: models.length === 0,
+    };
+  }
+}
+
+export function createDiscoveryAdapter(
+  providerId: string,
+): ProviderDiscoveryAdapter {
+  const normalized = providerId.trim().toLowerCase();
+  switch (normalized) {
+    case NVIDIA_NIM_PROVIDER_ID:
+      return new NvidiaNimDiscoveryAdapter();
+    case GROQ_PROVIDER_ID:
+      return new GroqDiscoveryAdapter();
+    case OPENROUTER_PROVIDER_ID:
+      return new OpenRouterDiscoveryAdapter();
+    case ORCAROUTER_PROVIDER_ID:
+      return new OrcaRouterDiscoveryAdapter();
+    case TOKENROUTER_PROVIDER_ID:
+      return new TokenRouterDiscoveryAdapter();
+    default:
+      return new GenericOpenAIDiscoveryAdapter(normalized);
+  }
+}
+),
+    );
+    const accountId = accountMatch?.[1];
+    if (!accountId || accountId === '{account_id}') {
+      throw new ProviderDiscoveryError({
+        providerId: this.providerId,
+        code: 'missing_account_id',
+        retryable: false,
+        message: 'Cloudflare Account ID is not configured (set CLOUDFLARE_ACCOUNT_ID).',
+      });
+    }
+
+    const searchUrl = new URL(
+      `/client/v4/accounts/${encodeURIComponent(accountId)}/ai/models/search`,
+      base.origin,
+    );
+    const now = context.now ?? Date.now();
+    const seenIds = new Set<string>();
+    const models: DiscoveredModel[] = [];
+    let malformedCount = 0;
+    let responseEtag: string | undefined;
+
+    for (let page = 1; page <= CLOUDFLARE_MAX_DISCOVERY_PAGES; page++) {
+      const pageUrl = new URL(searchUrl);
+      pageUrl.searchParams.set('task', 'Text Generation');
+      pageUrl.searchParams.set('hide_experimental', 'true');
+      pageUrl.searchParams.set('page', String(page));
+      pageUrl.searchParams.set('per_page', String(CLOUDFLARE_MODELS_PER_PAGE));
+
+      const response = await fetchDiscoveryJson({
+        providerId: this.providerId,
+        url: pageUrl.toString(),
+        apiKey: context.apiKey,
+        headers: context.headers,
+        etag: page === 1 ? context.etag : undefined,
+        timeoutMs: context.timeoutMs,
+        signal: context.signal,
+        fetchImpl: context.fetchImpl,
+      });
+      if (response.notModified) {
+        return { models: [], etag: response.etag, notModified: true };
+      }
+      if (page === 1) responseEtag = response.etag;
+
+      const payload = response.payload;
+      if (!payload || payload['success'] === false || !Array.isArray(payload['result'])) {
+        throw new ProviderDiscoveryError({
+          providerId: this.providerId,
+          code: 'invalid_response',
+          retryable: false,
+          message: 'Cloudflare Workers AI returned an invalid model catalogue response.',
+        });
+      }
+
+      const rawModels = payload['result'];
+      for (const raw of rawModels) {
+        if (!isPlainRecord(raw)) {
+          malformedCount++;
+          continue;
+        }
+        const id =
+          asNonEmptyString(raw['name']) ??
+          asNonEmptyString(raw['model_id']) ??
+          asNonEmptyString(raw['id']);
+        if (!id) {
+          malformedCount++;
+          continue;
+        }
+        if (seenIds.has(id)) continue;
+
+        const task = asNonEmptyString(raw['task']);
+        if (!isCloudflareTextGenerationTask(task)) continue;
+        seenIds.add(id);
+
+        const properties = isPlainRecord(raw['properties']) ? raw['properties'] : {};
+        const supportedParameters = normalizeTokenRouterList(
+          raw['supported_parameters'] ??
+            raw['supportedParameters'] ??
+            properties['supported_parameters'],
+        );
+        const inputModalities = normalizeTokenRouterList(
+          raw['input_modalities'] ?? properties['input_modalities'],
+        );
+        const outputModalities = normalizeTokenRouterList(
+          raw['output_modalities'] ?? properties['output_modalities'],
+        );
+        const toolCalling =
+          getBooleanProp(raw, 'supports_tools') ??
+          getBooleanProp(raw, 'tool_calling') ??
+          getBooleanProp(properties, 'supports_tools') ??
+          (supportedParameters.some((value) =>
+            ['tools', 'tool_choice', 'functions'].includes(value),
+          )
+            ? true
+            : undefined);
+        const reasoning =
+          getBooleanProp(raw, 'supports_reasoning') ??
+          getBooleanProp(raw, 'reasoning') ??
+          getBooleanProp(properties, 'supports_reasoning');
+        const vision =
+          getBooleanProp(raw, 'vision') ??
+          getBooleanProp(properties, 'vision') ??
+          (inputModalities.includes('image') ? true : undefined);
+        const contextLength =
+          asPositiveInt(raw['context_length']) ??
+          asPositiveInt(properties['context_length']);
+        const maxOutputTokens =
+          asPositiveInt(raw['max_output_tokens']) ??
+          asPositiveInt(properties['max_output_tokens']);
+        const description = asNonEmptyString(raw['description']);
+        const owner =
+          asNonEmptyString(raw['provider']) ?? asNonEmptyString(raw['author']);
+
+        models.push({
+          id,
+          providerId: this.providerId,
+          ...(description ? { description } : {}),
+          ...(task ? { family: task } : {}),
+          ...(contextLength ? { contextLength } : {}),
+          ...(maxOutputTokens ? { maxOutputTokens } : {}),
+          ...(inputModalities.length ? { inputModalities } : {}),
+          ...(outputModalities.length ? { outputModalities } : {}),
+          capabilities: {
+            ...(toolCalling !== undefined ? { toolCalling } : {}),
+            ...(reasoning !== undefined ? { reasoning } : {}),
+            ...(vision !== undefined ? { vision } : {}),
+          },
+          ...(supportedParameters.length ? { supportedParameters } : {}),
+          ...(owner ? { ownedBy: owner } : {}),
+          status: getBooleanProp(raw, 'deprecated') === true ? 'deprecated' : 'active',
+          availability: 'live',
+          discoveredAt: now,
+        });
+      }
+
+      const resultInfo = isPlainRecord(payload['result_info']) ? payload['result_info'] : {};
+      const totalPages = asPositiveInt(resultInfo['total_pages']);
+      const totalCount = asPositiveInt(resultInfo['total_count']);
+      const perPage =
+        asPositiveInt(resultInfo['per_page']) ?? CLOUDFLARE_MODELS_PER_PAGE;
+      const hasNextPage = totalPages
+        ? page < totalPages
+        : totalCount
+          ? page * perPage < totalCount
+          : rawModels.length >= CLOUDFLARE_MODELS_PER_PAGE;
+      if (!hasNextPage || rawModels.length === 0) break;
+    }
+
+    if (models.length === 0 && malformedCount > 0) {
+      throw new ProviderDiscoveryError({
+        providerId: this.providerId,
+        code: 'malformed_model_entry',
+        retryable: false,
+        message: `All ${malformedCount} Cloudflare Workers AI model entries were malformed.`,
+      });
+    }
+
+    return {
+      models,
+      ...(responseEtag ? { etag: responseEtag } : {}),
+      emptyCatalogue: models.length === 0,
+      malformedEntriesSkipped: malformedCount,
+    };
+  }
+}
+
 export class GenericOpenAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
   constructor(
     readonly providerId: string,
@@ -2023,6 +2421,8 @@ export function createDiscoveryAdapter(
       return new OrcaRouterDiscoveryAdapter();
     case TOKENROUTER_PROVIDER_ID:
       return new TokenRouterDiscoveryAdapter();
+    case CLOUDFLARE_WORKERS_AI_PROVIDER_ID:
+      return new CloudflareWorkersAIDiscoveryAdapter();
     default:
       return new GenericOpenAIDiscoveryAdapter(normalized);
   }
