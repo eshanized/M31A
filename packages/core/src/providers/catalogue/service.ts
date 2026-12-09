@@ -175,6 +175,29 @@ export class ModelCatalogueService {
     const metadata = this.getProviderMetadata(normalizedId);
     const displayName = metadata?.displayName ?? normalizedId;
 
+    if (metadata?.accountIdEnvVar) {
+      const accountId = this.env[metadata.accountIdEnvVar]?.trim() ?? '';
+      if (!/^[a-f0-9]{32}$/i.test(accountId)) {
+        const message = accountId
+          ? 'Cloudflare Account ID must be a 32-character hexadecimal ID.'
+          : `Cloudflare Account ID is not configured (set ${metadata.accountIdEnvVar}).`;
+        const snapshot: ProviderCatalogueSnapshot = {
+          providerId: normalizedId,
+          displayName,
+          status: 'not_configured',
+          models: [],
+          isStale: false,
+          fromCache: false,
+          error: {
+            code: 'missing_account_id',
+            message,
+          },
+        };
+        this.snapshots.set(normalizedId, snapshot);
+        return snapshot;
+      }
+    }
+
     if (!providerConfig) {
       const snapshot: ProviderCatalogueSnapshot = {
         providerId: normalizedId,
