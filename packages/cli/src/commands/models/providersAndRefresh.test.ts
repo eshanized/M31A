@@ -9,6 +9,7 @@ import {
 } from 'vitest';
 import stripAnsi from 'strip-ansi';
 import {
+  CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
   GROQ_PROVIDER_ID,
   NVIDIA_NIM_PROVIDER_ID,
   OPENROUTER_PROVIDER_ID,
@@ -197,7 +198,7 @@ describe('models providers / refresh / provider-filtered list commands', () => {
     vi.unstubAllEnvs();
   });
 
-  it('lists all five built-in providers and custom providers in JSON and text formats', async () => {
+  it('lists all six built-in providers and custom providers in JSON and text formats', async () => {
     await handleProviders({ outputFormat: 'json' });
     const parsed = JSON.parse(capturedStdout) as {
       providers: Array<{ id: string; active: boolean; configured: boolean }>;
@@ -208,6 +209,7 @@ describe('models providers / refresh / provider-filtered list commands', () => {
       OPENROUTER_PROVIDER_ID,
       TOKENROUTER_PROVIDER_ID,
       ORCAROUTER_PROVIDER_ID,
+      CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
     ]);
     expect(parsed.providers[0]).toMatchObject({
       id: NVIDIA_NIM_PROVIDER_ID,
@@ -236,6 +238,12 @@ describe('models providers / refresh / provider-filtered list commands', () => {
       configured: true,
       credentialSource: 'env',
     });
+    // No Cloudflare token/account stubbed in this suite: not configured.
+    expect(parsed.providers[5]).toMatchObject({
+      id: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+      active: false,
+      configured: false,
+    });
 
     capturedStdout = '';
     await handleProviders({ outputFormat: 'text' });
@@ -245,7 +253,31 @@ describe('models providers / refresh / provider-filtered list commands', () => {
     expect(text).toContain('OpenRouter');
     expect(text).toContain('TokenRouter');
     expect(text).toContain('OrcaRouter');
+    expect(text).toContain('Cloudflare Workers AI');
     expect(text).toContain('ORCAROUTER_API_KEY');
+  });
+
+  it('marks Cloudflare configured only when both token and a valid Account ID are set', async () => {
+    const readCloudflareConfigured = async (): Promise<boolean> => {
+      capturedStdout = '';
+      await handleProviders({ outputFormat: 'json' });
+      const parsed = JSON.parse(capturedStdout) as {
+        providers: Array<{ id: string; configured: boolean }>;
+      };
+      return (
+        parsed.providers.find((p) => p.id === CLOUDFLARE_WORKERS_AI_PROVIDER_ID)
+          ?.configured ?? false
+      );
+    };
+
+    vi.stubEnv('CLOUDFLARE_API_TOKEN', 'cf-test-token');
+    expect(await readCloudflareConfigured()).toBe(false);
+
+    vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', 'not-valid');
+    expect(await readCloudflareConfigured()).toBe(false);
+
+    vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', '0123456789abcdef0123456789abcdef');
+    expect(await readCloudflareConfigured()).toBe(true);
   });
 
   it('refreshes single provider or --all providers with isolated per-provider error reporting', async () => {

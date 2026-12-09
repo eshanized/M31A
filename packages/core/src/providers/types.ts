@@ -19,6 +19,7 @@ export const GROQ_PROVIDER_ID = 'groq';
 export const OPENROUTER_PROVIDER_ID = 'openrouter';
 export const TOKENROUTER_PROVIDER_ID = 'tokenrouter';
 export const ORCAROUTER_PROVIDER_ID = 'orcarouter';
+export const CLOUDFLARE_WORKERS_AI_PROVIDER_ID = 'cloudflare-workers-ai';
 export const DEFAULT_PROVIDER_ID = NVIDIA_NIM_PROVIDER_ID;
 
 export type BuiltInProviderId =
@@ -26,7 +27,8 @@ export type BuiltInProviderId =
   | typeof GROQ_PROVIDER_ID
   | typeof OPENROUTER_PROVIDER_ID
   | typeof TOKENROUTER_PROVIDER_ID
-  | typeof ORCAROUTER_PROVIDER_ID;
+  | typeof ORCAROUTER_PROVIDER_ID
+  | typeof CLOUDFLARE_WORKERS_AI_PROVIDER_ID;
 
 export const BUILT_IN_PROVIDER_IDS: readonly BuiltInProviderId[] = [
   NVIDIA_NIM_PROVIDER_ID,
@@ -34,6 +36,7 @@ export const BUILT_IN_PROVIDER_IDS: readonly BuiltInProviderId[] = [
   OPENROUTER_PROVIDER_ID,
   TOKENROUTER_PROVIDER_ID,
   ORCAROUTER_PROVIDER_ID,
+  CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
 ] as const;
 
 export const NVIDIA_NIM_DEFAULT_BASE_URL =
@@ -65,6 +68,22 @@ export const ORCAROUTER_API_KEY_ENV = 'ORCAROUTER_API_KEY';
 export const ORCAROUTER_BASE_URL_ENV = 'ORCAROUTER_BASE_URL';
 export const ORCAROUTER_MODEL_ENV = 'ORCAROUTER_MODEL';
 
+export const CLOUDFLARE_API_TOKEN_ENV = 'CLOUDFLARE_API_TOKEN';
+export const CLOUDFLARE_ACCOUNT_ID_ENV = 'CLOUDFLARE_ACCOUNT_ID';
+export const CLOUDFLARE_MODEL_ENV = 'CLOUDFLARE_MODEL';
+export const CLOUDFLARE_DEFAULT_MODEL = '@cf/zai-org/glm-4.7-flash';
+export const CLOUDFLARE_DEFAULT_BASE_URL =
+  'https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1';
+
+/**
+ * Cloudflare account IDs are 32 hexadecimal characters. The ID is ordinary
+ * configuration (not a secret); validating it before interpolation keeps
+ * malformed values out of account-scoped URLs.
+ */
+export function isValidCloudflareAccountId(value: string): boolean {
+  return /^[a-f0-9]{32}$/i.test(value.trim());
+}
+
 /** Wire protocol spoken by a configured provider endpoint. */
 export type ProviderProtocol = 'openai-chat' | 'openai-responses' | 'anthropic';
 
@@ -81,6 +100,8 @@ export interface ProviderMetadata {
   readonly description: string;
   readonly defaultBaseUrl: string;
   readonly apiKeyEnvVar?: string;
+  /** Additional non-secret environment configuration required by this provider. */
+  readonly accountIdEnvVar?: string;
   readonly baseUrlEnvVar?: string;
   readonly modelEnvVar?: string;
   readonly supportedProtocols: readonly ProviderProtocol[];
@@ -166,6 +187,23 @@ export const BUILT_IN_PROVIDER_METADATA: Readonly<
       'https://www.tokenrouter.com/docs/setup-tokenrouter-in-codex-chatgpt/',
     isBuiltIn: true,
   },
+  [CLOUDFLARE_WORKERS_AI_PROVIDER_ID]: {
+    id: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+    displayName: 'Cloudflare Workers AI',
+    description: 'Cloudflare Workers AI OpenAI-compatible Chat Completions API',
+    defaultBaseUrl: CLOUDFLARE_DEFAULT_BASE_URL,
+    apiKeyEnvVar: CLOUDFLARE_API_TOKEN_ENV,
+    accountIdEnvVar: CLOUDFLARE_ACCOUNT_ID_ENV,
+    modelEnvVar: CLOUDFLARE_MODEL_ENV,
+    supportedProtocols: ['openai-chat'],
+    defaultProtocol: 'openai-chat',
+    requiresApiKey: true,
+    supportsLiveDiscovery: true,
+    supportsAutoAlias: false,
+    supportsNimThinkingControls: false,
+    apiKeyDocsUrl: 'https://dash.cloudflare.com/profile/api-tokens',
+    isBuiltIn: true,
+  },
   [ORCAROUTER_PROVIDER_ID]: {
     id: ORCAROUTER_PROVIDER_ID,
     displayName: 'OrcaRouter',
@@ -196,7 +234,8 @@ export function isBuiltInProviderId(id: string): id is BuiltInProviderId {
     normalized === GROQ_PROVIDER_ID ||
     normalized === OPENROUTER_PROVIDER_ID ||
     normalized === TOKENROUTER_PROVIDER_ID ||
-    normalized === ORCAROUTER_PROVIDER_ID
+    normalized === ORCAROUTER_PROVIDER_ID ||
+    normalized === CLOUDFLARE_WORKERS_AI_PROVIDER_ID
   );
 }
 

@@ -30,6 +30,7 @@ import { createProviderRegistry } from '../providers/registry.js';
 import {
   NVIDIA_NIM_PROVIDER_ID,
   getProviderMetadata,
+  isValidCloudflareAccountId,
   type ProviderConfigInput,
 } from '../providers/types.js';
 
@@ -157,6 +158,16 @@ export async function createContentGeneratorConfig(
   // connection details and provider-scoped credentials.
   if (resolution.provider.id !== NVIDIA_NIM_PROVIDER_ID) {
     const meta = getProviderMetadata(resolution.provider.id);
+    if (meta?.accountIdEnvVar) {
+      const accountId = getEnv(meta.accountIdEnvVar)?.trim() ?? '';
+      if (!isValidCloudflareAccountId(accountId)) {
+        throw new Error(
+          accountId
+            ? `${meta.displayName} requires a 32-character hexadecimal ${meta.accountIdEnvVar}.`
+            : `${meta.displayName} requires the ${meta.accountIdEnvVar} environment variable.`,
+        );
+      }
+    }
     const envKey = meta?.apiKeyEnvVar ? getEnv(meta.apiKeyEnvVar) : undefined;
     const storedKey =
       !apiKey && !envKey && typeof loadProviderApiKey === 'function'

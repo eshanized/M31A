@@ -339,6 +339,8 @@ describe('<Sidebar />', () => {
   it('displays key configuration status for all available built-in and custom providers', async () => {
     vi.stubEnv('NVIDIA_API_KEY', 'nvapi-secret-key');
     vi.stubEnv('OPENROUTER_API_KEY', 'sk-or-secret-key');
+    vi.stubEnv('CLOUDFLARE_API_TOKEN', 'cf-secret-token');
+    vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', '0123456789abcdef0123456789abcdef');
 
     const configWithCustom = createMockConfig({
       getProviders: () => ({
@@ -365,12 +367,13 @@ describe('<Sidebar />', () => {
     );
 
     const frame = lastFrame();
-    expect(frame).toContain('api keys (3/6)');
+    expect(frame).toContain('api keys (4/7)');
     expect(frame).toContain('NVIDIA NIM');
     expect(frame).toContain('Groq');
     expect(frame).toContain('OpenRouter');
     expect(frame).toContain('TokenRouter');
     expect(frame).toContain('OrcaRouter');
+    expect(frame).toContain('Cloudflare Workers AI');
     expect(frame).toContain('Local vLLM');
     expect(frame).toContain('key ✓');
     expect(frame).toContain('no key');
@@ -378,6 +381,43 @@ describe('<Sidebar />', () => {
     expect(frame).not.toContain('sk-or-secret-key');
     expect(frame).not.toContain('local-secret');
     unmount();
+  });
+
+  it('counts Cloudflare configured via config-env Account ID when process env lacks it', () => {
+    vi.stubEnv('CLOUDFLARE_API_TOKEN', 'cf-secret-token');
+    vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', undefined);
+    const cfg = createMockConfig({
+      env: { CLOUDFLARE_ACCOUNT_ID: '0123456789abcdef0123456789abcdef' },
+    });
+    const statuses = getProviderKeyStatuses(cfg, {});
+    expect(
+      statuses.find((s) => s.id === 'cloudflare-workers-ai')?.configured,
+    ).toBe(true);
+
+    // Neither process env nor config env provides the Account ID: the
+    // fallback empty string is not a valid account ID.
+    const withoutAccount = getProviderKeyStatuses(createMockConfig(), {});
+    expect(
+      withoutAccount.find((s) => s.id === 'cloudflare-workers-ai')?.configured,
+    ).toBe(false);
+
+    // A provider-config entry for the builtin supplies its API key via
+    // customCfg (defined-side of the optional chain).
+    const withCustomCfg = createMockConfig({
+      env: { CLOUDFLARE_ACCOUNT_ID: '0123456789abcdef0123456789abcdef' },
+      getProviders: () => ({
+        'cloudflare-workers-ai': {
+          id: 'cloudflare-workers-ai',
+          displayName: 'Cloudflare Workers AI',
+          baseUrl: 'https://example.invalid/v1',
+          apiKey: 'cf-custom-key',
+        },
+      }),
+    });
+    const withCustom = getProviderKeyStatuses(withCustomCfg, {});
+    expect(
+      withCustom.find((s) => s.id === 'cloudflare-workers-ai')?.configured,
+    ).toBe(true);
   });
 
   it('shows compact summary of configured keys in compact mode and hides api keys when showUserIdentity is false', async () => {

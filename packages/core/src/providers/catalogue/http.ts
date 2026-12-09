@@ -19,6 +19,8 @@ export interface FetchDiscoveryJsonOptions {
   etag?: string;
   timeoutMs?: number;
   maxBytes?: number;
+  /** Top-level array key expected in the provider's discovery response. */
+  responseArrayKey?: string;
   signal?: AbortSignal;
   fetchImpl?: typeof fetch;
 }
@@ -108,6 +110,7 @@ export async function fetchDiscoveryJson(
     etag,
     timeoutMs = DEFAULT_DISCOVERY_TIMEOUT_MS,
     maxBytes = MAX_DISCOVERY_RESPONSE_BYTES,
+    responseArrayKey = 'data',
     signal,
     fetchImpl = fetch,
   } = options;
@@ -210,12 +213,12 @@ export async function fetchDiscoveryJson(
       });
     }
 
-    if (!isPlainRecord(parsed) || !Array.isArray(parsed['data'])) {
+    if (!isPlainRecord(parsed) || !Array.isArray(parsed[responseArrayKey])) {
       throw new ProviderDiscoveryError({
         providerId,
         code: 'invalid_response',
         retryable: false,
-        message: `Provider "${providerId}" returned an invalid discovery response structure (expected { data: [...] })`,
+        message: `Provider "${providerId}" returned an invalid discovery response structure (expected { ${responseArrayKey}: [...] })`,
       });
     }
 

@@ -17,6 +17,9 @@ import {
   OPENROUTER_PROVIDER_ID,
   ORCAROUTER_PROVIDER_ID,
   TOKENROUTER_PROVIDER_ID,
+  CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+  CLOUDFLARE_DEFAULT_MODEL,
+  isValidCloudflareAccountId,
 } from '../types.js';
 import { ProviderDiscoveryError } from '../errors.js';
 import { MAX_DISCOVERY_RESPONSE_BYTES, fetchDiscoveryJson } from './http.js';
@@ -1831,6 +1834,314 @@ function isTokenRouterChatCompatibleModel(
   return true;
 }
 
+function getCloudflareModelProperty(
+  raw: Record<string, unknown>,
+  propertyId: string,
+): unknown {
+  const properties = raw['properties'];
+  if (Array.isArray(properties)) {
+    const property = (properties as unknown[]).find(
+      (entry: unknown) =>
+        isPlainRecord(entry) && entry['property_id'] === propertyId,
+    );
+    return isPlainRecord(property) ? property['value'] : undefined;
+  }
+  if (isPlainRecord(properties)) {
+    return properties[propertyId];
+  }
+  return undefined;
+}
+
+function getCloudflarePositiveInt(value: unknown): number | undefined {
+  const parsed =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string'
+        ? Number(value.trim())
+        : Number.NaN;
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+function getCloudflareStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return (value as unknown[]).filter(
+    (entry: unknown): entry is string => typeof entry === 'string',
+  );
+}
+
+function getCloudflareTaskName(value: unknown): string | undefined {
+  if (typeof value === 'string') return asNonEmptyString(value);
+  if (isPlainRecord(value)) return asNonEmptyString(value['name']);
+  return undefined;
+}
+
+function getCloudflareBoolean(value: unknown): boolean | undefined {
+  if (typeof value === 'boolean') return value;
+  if (typeof value !== 'string') return undefined;
+  const normalized = value.trim().toLowerCase();
+  if (normalized === 'true') return true;
+  if (normalized === 'false') return false;
+  return undefined;
+}
+
+const CLOUDFLARE_MODELS_PER_PAGE = 100;
+// Upper bound on discovery work (5,000 entries); the live catalogue is far
+// smaller, so hitting the cap simply returns the models gathered so far.
+const CLOUDFLARE_MAX_DISCOVERY_PAGES = 50;
+
+/** Cloudflare Workers AI model search uses the V4 "result" envelope. */
+export class CloudflareWorkersAIDiscoveryAdapter
+  implements ProviderDiscoveryAdapter
+{
+  readonly providerId = CLOUDFLARE_WORKERS_AI_PROVIDER_ID;
+
+  async discover(
+    context: DiscoveryAdapterContext,
+  ): Promise<DiscoveryAdapterResult> {
+    if (!context.apiKey.trim()) {
+      throw new ProviderDiscoveryError({
+        providerId: this.providerId,
+        code: 'missing_api_key',
+        retryable: false,
+        message: 'Missing Cloudflare API token (CLOUDFLARE_API_TOKEN).',
+      });
+    }
+
+    let base: URL;
+    try {
+      base = new URL(context.baseUrl);
+    } catch {
+      throw new ProviderDiscoveryError({
+        providerId: this.providerId,
+        code: 'invalid_response',
+        retryable: false,
+        message: 'Invalid Cloudflare Workers AI endpoint configuration.',
+      });
+    }
+
+    const accountMatch = base.pathname.match(
+      /^\/client\/v4\/accounts\/([^/]+)\/ai\/v1\/?$/,
+    );
+    let accountId: string | undefined;
+    try {
+      accountId = accountMatch?.[1]
+        ? decodeURIComponent(accountMatch[1])
+        : undefined;
+    } catch {
+      accountId = undefined;
+    }
+    if (!accountId || !isValidCloudflareAccountId(accountId)) {
+      throw new ProviderDiscoveryError({
+        providerId: this.providerId,
+        code: 'missing_account_id',
+        retryable: false,
+        message: 'Invalid CLOUDFLARE_ACCOUNT_ID (expected 32 hex characters).',
+      });
+    }
+
+    const searchUrl = new URL(
+      '/client/v4/accounts/' +
+        encodeURIComponent(accountId) +
+        '/ai/models/search',
+      base.origin,
+    );
+    const now = context.now ?? Date.now();
+    const seenIds = new Set<string>();
+    const models: DiscoveredModel[] = [];
+    let malformedCount = 0;
+    let responseEtag: string | undefined;
+
+    for (let page = 1; page <= CLOUDFLARE_MAX_DISCOVERY_PAGES; page++) {
+      const pageUrl = new URL(searchUrl);
+      pageUrl.searchParams.set('task', 'Text Generation');
+      pageUrl.searchParams.set('hide_experimental', 'true');
+      pageUrl.searchParams.set('page', String(page));
+      pageUrl.searchParams.set('per_page', String(CLOUDFLARE_MODELS_PER_PAGE));
+
+      const response = await fetchDiscoveryJson({
+        providerId: this.providerId,
+        url: pageUrl.toString(),
+        responseArrayKey: 'result',
+        apiKey: context.apiKey,
+        headers: context.headers,
+        etag: page === 1 ? context.etag : undefined,
+        timeoutMs: context.timeoutMs,
+        signal: context.signal,
+        fetchImpl: context.fetchImpl,
+      });
+
+      if (response.notModified) {
+        return { models: [], etag: response.etag, notModified: true };
+      }
+      if (page === 1) responseEtag = response.etag;
+
+      const payload = response.payload;
+      if (
+        !payload ||
+        payload['success'] === false ||
+        !Array.isArray(payload['result'])
+      ) {
+        throw new ProviderDiscoveryError({
+          providerId: this.providerId,
+          code: 'invalid_response',
+          retryable: false,
+          message: 'Invalid Cloudflare Workers AI model catalogue response.',
+        });
+      }
+
+      const rawModels = payload['result'];
+      for (const raw of rawModels) {
+        if (!isPlainRecord(raw)) {
+          malformedCount++;
+          continue;
+        }
+
+        const id =
+          asNonEmptyString(raw['name']) ??
+          asNonEmptyString(raw['model_id']) ??
+          asNonEmptyString(raw['id']);
+        if (!id) {
+          malformedCount++;
+          continue;
+        }
+        if (seenIds.has(id)) continue;
+
+        const task = getCloudflareTaskName(raw['task']);
+        if (task && !/text[ _-]?generation|chat[ _-]?completion/i.test(task)) {
+          continue;
+        }
+        seenIds.add(id);
+
+        const capabilities = isPlainRecord(raw['capabilities'])
+          ? raw['capabilities']
+          : {};
+        const supportedParameters = normalizeTokenRouterList(
+          raw['supported_parameters'] ??
+            raw['supportedParameters'] ??
+            getCloudflareModelProperty(raw, 'supported_parameters'),
+        );
+        const labels = [
+          ...getCloudflareStringArray(raw['capabilities']),
+          ...getCloudflareStringArray(raw['tags']),
+          ...getCloudflareStringArray(raw['features']),
+        ].map((value) => value.trim().toLowerCase());
+
+        // The default model advertises function calling and reasoning on
+        // Cloudflare's model page (developers.cloudflare.com/workers-ai/
+        // models/glm-4.7-flash); catalogue entries that omit explicit
+        // capability properties inherit support only for that model.
+        const toolCalling =
+          getBooleanProp(raw, 'supports_tools') ??
+          getBooleanProp(raw, 'supports_function_calling') ??
+          getBooleanProp(raw, 'tool_calling') ??
+          getBooleanProp(raw, 'function_calling') ??
+          getBooleanProp(capabilities, 'toolCalling') ??
+          getBooleanProp(capabilities, 'functionCalling') ??
+          getCloudflareBoolean(
+            getCloudflareModelProperty(raw, 'function_calling'),
+          ) ??
+          (labels.some((value) =>
+            [
+              'function calling',
+              'function_calling',
+              'tool calling',
+              'tool_calling',
+            ].includes(value),
+          ) ||
+          supportedParameters.some((value) =>
+            ['tools', 'tool_choice', 'functions'].includes(value),
+          ) ||
+          id === CLOUDFLARE_DEFAULT_MODEL
+            ? true
+            : undefined);
+
+        const reasoning =
+          getBooleanProp(raw, 'supports_reasoning') ??
+          getBooleanProp(raw, 'reasoning') ??
+          getBooleanProp(capabilities, 'reasoning') ??
+          getCloudflareBoolean(getCloudflareModelProperty(raw, 'reasoning')) ??
+          (id === CLOUDFLARE_DEFAULT_MODEL ? true : undefined);
+
+        const inputModalities = normalizeTokenRouterList(
+          raw['input_modalities'],
+        );
+        const outputModalities = normalizeTokenRouterList(
+          raw['output_modalities'],
+        );
+        const contextLength =
+          getCloudflarePositiveInt(raw['context_length']) ??
+          getCloudflarePositiveInt(raw['context_window']) ??
+          getCloudflarePositiveInt(
+            getCloudflareModelProperty(raw, 'context_window'),
+          );
+        const maxOutputTokens = getCloudflarePositiveInt(
+          raw['max_output_tokens'],
+        );
+        const owner =
+          asNonEmptyString(raw['provider']) ?? asNonEmptyString(raw['author']);
+        const description = asNonEmptyString(raw['description']);
+
+        models.push({
+          id,
+          providerId: this.providerId,
+          ...(description ? { description } : {}),
+          ...(task ? { family: task } : {}),
+          ...(contextLength ? { contextLength } : {}),
+          ...(maxOutputTokens ? { maxOutputTokens } : {}),
+          ...(inputModalities.length ? { inputModalities } : {}),
+          ...(outputModalities.length ? { outputModalities } : {}),
+          ...(supportedParameters.length ? { supportedParameters } : {}),
+          ...(owner ? { ownedBy: owner } : {}),
+          capabilities: {
+            ...(toolCalling !== undefined ? { toolCalling } : {}),
+            ...(reasoning !== undefined ? { reasoning } : {}),
+            ...(inputModalities.includes('image') ? { vision: true } : {}),
+          },
+          status:
+            getBooleanProp(raw, 'deprecated') === true
+              ? 'deprecated'
+              : 'unknown',
+          availability: 'live',
+          discoveredAt: now,
+        });
+      }
+
+      const resultInfo = isPlainRecord(payload['result_info'])
+        ? payload['result_info']
+        : {};
+      const totalPages = asPositiveInt(resultInfo['total_pages']);
+      const totalCount = asPositiveInt(resultInfo['total_count']);
+      const perPage =
+        asPositiveInt(resultInfo['per_page']) ?? CLOUDFLARE_MODELS_PER_PAGE;
+      const hasNextPage = totalPages
+        ? page < totalPages
+        : totalCount
+          ? page * perPage < totalCount
+          : rawModels.length >= CLOUDFLARE_MODELS_PER_PAGE;
+      if (!hasNextPage || rawModels.length === 0) break;
+    }
+
+    if (models.length === 0 && malformedCount > 0) {
+      throw new ProviderDiscoveryError({
+        providerId: this.providerId,
+        code: 'malformed_model_entry',
+        retryable: false,
+        message:
+          'All ' +
+          malformedCount +
+          ' Cloudflare Workers AI model entries were malformed.',
+      });
+    }
+
+    return {
+      models,
+      ...(responseEtag ? { etag: responseEtag } : {}),
+      emptyCatalogue: models.length === 0,
+      malformedEntriesSkipped: malformedCount,
+    };
+  }
+}
+
 export class GenericOpenAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
   constructor(
     readonly providerId: string,
@@ -2023,6 +2334,8 @@ export function createDiscoveryAdapter(
       return new OrcaRouterDiscoveryAdapter();
     case TOKENROUTER_PROVIDER_ID:
       return new TokenRouterDiscoveryAdapter();
+    case CLOUDFLARE_WORKERS_AI_PROVIDER_ID:
+      return new CloudflareWorkersAIDiscoveryAdapter();
     default:
       return new GenericOpenAIDiscoveryAdapter(normalized);
   }

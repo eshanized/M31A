@@ -5,6 +5,7 @@ import {
   OPENROUTER_PROVIDER_ID,
   ORCAROUTER_PROVIDER_ID,
   TOKENROUTER_PROVIDER_ID,
+  CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
   type Config,
 } from '@m31a/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -53,6 +54,14 @@ vi.mock('@m31a/core', async (importOriginal) => {
           requiresApiKey: true,
         };
       }
+      if (normalized === CLOUDFLARE_WORKERS_AI_PROVIDER_ID) {
+        return {
+          apiKeyEnvVar: 'CLOUDFLARE_API_TOKEN',
+          accountIdEnvVar: 'CLOUDFLARE_ACCOUNT_ID',
+          displayName: 'Cloudflare Workers AI',
+          requiresApiKey: true,
+        };
+      }
       return undefined;
     }),
   };
@@ -79,10 +88,33 @@ describe('validateProviderAuth', () => {
     vi.stubEnv('OPENROUTER_API_KEY', undefined);
     vi.stubEnv('TOKENROUTER_API_KEY', undefined);
     vi.stubEnv('ORCAROUTER_API_KEY', undefined);
+    vi.stubEnv('CLOUDFLARE_API_TOKEN', undefined);
+    vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', undefined);
   });
 
   afterEach(() => {
     vi.unstubAllEnvs();
+  });
+
+  it('requires a Cloudflare Account ID independently of the API token', async () => {
+    vi.stubEnv('CLOUDFLARE_API_TOKEN', 'cf-test-token');
+    const error = await validateProviderAuth(CLOUDFLARE_WORKERS_AI_PROVIDER_ID);
+    expect(error).toContain('CLOUDFLARE_ACCOUNT_ID');
+  });
+
+  it('accepts Cloudflare auth when both the Account ID and API token are configured', async () => {
+    vi.stubEnv('CLOUDFLARE_API_TOKEN', 'cf-test-token');
+    vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', '0123456789abcdef0123456789abcdef');
+    expect(
+      await validateProviderAuth(CLOUDFLARE_WORKERS_AI_PROVIDER_ID),
+    ).toBeNull();
+  });
+
+  it('rejects malformed Cloudflare Account IDs', async () => {
+    vi.stubEnv('CLOUDFLARE_API_TOKEN', 'cf-test-token');
+    vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', 'bad-account-id');
+    const error = await validateProviderAuth(CLOUDFLARE_WORKERS_AI_PROVIDER_ID);
+    expect(error).toContain('32-character hexadecimal');
   });
 
   it('should return null for NVIDIA NIM when NVIDIA_API_KEY is set', async () => {
@@ -169,7 +201,7 @@ describe('validateAuthMethod (legacy path without config)', () => {
   it('should reject an invalid auth method with updated message', async () => {
     const error = await validateAuthMethod('invalid-method' as AuthType);
     expect(error).toContain(
-      'M31A supports NVIDIA NIM, Groq, OpenRouter, TokenRouter, and OrcaRouter',
+      'M31A supports NVIDIA NIM, Groq, OpenRouter, TokenRouter, OrcaRouter, and Cloudflare Workers AI',
     );
   });
 });

@@ -8,6 +8,7 @@ import {
   GROQ_PROVIDER_ID,
   NVIDIA_NIM_PROVIDER_ID,
   OPENROUTER_PROVIDER_ID,
+  CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
 } from '../types.js';
 
 describe('ModelCatalogueCache & ModelCatalogueService', () => {
@@ -19,6 +20,52 @@ describe('ModelCatalogueCache & ModelCatalogueService', () => {
 
   afterEach(async () => {
     await fs.promises.rm(tmpDir, { recursive: true, force: true });
+  });
+
+  it('marks Cloudflare unconfigured when Account ID is missing', async () => {
+    const fetchMock = vi.fn();
+    const cache = new ModelCatalogueCache({
+      cacheDir: tmpDir,
+      ttlMs: 300_000,
+    });
+    const service = new ModelCatalogueService({
+      env: { CLOUDFLARE_API_TOKEN: 'cf-test-token' },
+      cache,
+      fetchImpl: fetchMock as unknown as typeof fetch,
+      skipCredentialStorage: true,
+    });
+
+    const snapshot = await service.getProviderModels(
+      CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+    );
+
+    expect(snapshot.status).toBe('not_configured');
+    expect(snapshot.error).toMatchObject({
+      code: 'missing_account_id',
+      message: expect.stringContaining('CLOUDFLARE_ACCOUNT_ID'),
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects malformed Cloudflare Account IDs before discovery', async () => {
+    const fetchMock = vi.fn();
+    const service = new ModelCatalogueService({
+      env: {
+        CLOUDFLARE_API_TOKEN: 'cf-test-token',
+        CLOUDFLARE_ACCOUNT_ID: 'not-valid',
+      },
+      cacheDir: tmpDir,
+      fetchImpl: fetchMock as unknown as typeof fetch,
+      skipCredentialStorage: true,
+    });
+
+    const snapshot = await service.getProviderModels(
+      CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+    );
+
+    expect(snapshot.status).toBe('not_configured');
+    expect(snapshot.error?.message).toContain('32-character hexadecimal');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('caches provider catalogues independently without storing secrets and respects TTL + force refresh', async () => {

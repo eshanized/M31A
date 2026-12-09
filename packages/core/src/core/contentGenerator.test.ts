@@ -9,6 +9,7 @@ import {
 import type { Config } from '../config/config.js';
 import { LoggingContentGenerator } from './loggingContentGenerator.js';
 import { loadApiKey } from './apiKeyCredentialStorage.js';
+import { CLOUDFLARE_WORKERS_AI_PROVIDER_ID } from '../providers/types.js';
 import { FakeContentGenerator } from './fakeContentGenerator.js';
 import { RecordingContentGenerator } from './recordingContentGenerator.js';
 import { resetVersionCache } from '../utils/version.js';
@@ -310,6 +311,69 @@ describe('createContentGeneratorConfig', () => {
 
   afterEach(() => {
     vi.unstubAllEnvs();
+  });
+
+  it('requires a valid Cloudflare Account ID before resolving its content generator config', async () => {
+    vi.stubEnv('CLOUDFLARE_API_TOKEN', 'cf-test-token');
+    vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', '');
+    await expect(
+      createContentGeneratorConfig(
+        mockCfg,
+        AuthType.USE_NVIDIA_NIM,
+        'cf-test-token',
+        undefined,
+        undefined,
+        CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+      ),
+    ).rejects.toThrow('CLOUDFLARE_ACCOUNT_ID');
+  });
+
+  it('rejects a missing Cloudflare Account ID env var before resolving its content generator config', async () => {
+    vi.stubEnv('CLOUDFLARE_API_TOKEN', 'cf-test-token');
+    vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', undefined);
+    await expect(
+      createContentGeneratorConfig(
+        mockCfg,
+        AuthType.USE_NVIDIA_NIM,
+        'cf-test-token',
+        undefined,
+        undefined,
+        CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+      ),
+    ).rejects.toThrow('CLOUDFLARE_ACCOUNT_ID environment variable');
+  });
+
+  it('rejects a malformed Cloudflare Account ID before resolving its content generator config', async () => {
+    vi.stubEnv('CLOUDFLARE_API_TOKEN', 'cf-test-token');
+    vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', 'bad-account-id');
+    await expect(
+      createContentGeneratorConfig(
+        mockCfg,
+        AuthType.USE_NVIDIA_NIM,
+        'cf-test-token',
+        undefined,
+        undefined,
+        CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+      ),
+    ).rejects.toThrow('32-character hexadecimal');
+  });
+
+  it('builds the Cloudflare account-scoped inference URL from the Account ID', async () => {
+    vi.stubEnv('CLOUDFLARE_API_TOKEN', 'cf-test-token');
+    vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', '0123456789abcdef0123456789abcdef');
+    const config = await createContentGeneratorConfig(
+      mockCfg,
+      AuthType.USE_NVIDIA_NIM,
+      'cf-test-token',
+      undefined,
+      undefined,
+      CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+    );
+    expect(config.provider).toBe(CLOUDFLARE_WORKERS_AI_PROVIDER_ID);
+    expect(config.apiKey).toBe('cf-test-token');
+    expect(config.baseUrl).toBe(
+      'https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/ai/v1',
+    );
   });
 
   it('should configure for NVIDIA NIM using NVIDIA_API_KEY and default base URL', async () => {

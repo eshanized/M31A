@@ -34,6 +34,12 @@ import {
   ORCAROUTER_DEFAULT_MODEL,
   ORCAROUTER_MODEL_ENV,
   ORCAROUTER_PROVIDER_ID,
+  CLOUDFLARE_API_TOKEN_ENV,
+  CLOUDFLARE_ACCOUNT_ID_ENV,
+  CLOUDFLARE_MODEL_ENV,
+  CLOUDFLARE_DEFAULT_MODEL,
+  CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+  isValidCloudflareAccountId,
   TOKENROUTER_API_KEY_ENV,
   TOKENROUTER_BASE_URL_ENV,
   TOKENROUTER_DEFAULT_BASE_URL,
@@ -106,6 +112,18 @@ export function createBuiltInProvider(
         apiKey: env[TOKENROUTER_API_KEY_ENV] || '',
         model: env[TOKENROUTER_MODEL_ENV]?.trim() || '',
       };
+    case CLOUDFLARE_WORKERS_AI_PROVIDER_ID: {
+      const accountId = env[CLOUDFLARE_ACCOUNT_ID_ENV]?.trim() || '';
+      const configuredAccountId = isValidCloudflareAccountId(accountId)
+        ? accountId
+        : '{account_id}';
+      return {
+        id: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+        baseUrl: `https://api.cloudflare.com/client/v4/accounts/${configuredAccountId}/ai/v1`,
+        apiKey: env[CLOUDFLARE_API_TOKEN_ENV] || '',
+        model: env[CLOUDFLARE_MODEL_ENV]?.trim() || CLOUDFLARE_DEFAULT_MODEL,
+      };
+    }
     case ORCAROUTER_PROVIDER_ID:
       return {
         id: ORCAROUTER_PROVIDER_ID,

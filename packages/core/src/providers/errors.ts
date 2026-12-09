@@ -8,6 +8,7 @@ import { redactSecret } from '../core/apiKeyCredentialStorage.js';
 
 export type ProviderErrorCode =
   | 'missing_api_key'
+  | 'missing_account_id'
   | 'invalid_credentials'
   | 'insufficient_permissions'
   | 'unsupported_discovery_endpoint'
@@ -59,6 +60,7 @@ export function isTransientProviderErrorCode(code: ProviderErrorCode): boolean {
     case 'network_error':
       return true;
     case 'missing_api_key':
+    case 'missing_account_id':
     case 'invalid_credentials':
     case 'insufficient_permissions':
     case 'unsupported_discovery_endpoint':

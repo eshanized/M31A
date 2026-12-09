@@ -4204,6 +4204,67 @@ describe('loadCliConfig settings persistence callbacks', () => {
     );
     expect(tokenrouterConfig.getActiveProvider()).toBe('tokenrouter');
     expect(tokenrouterConfig.getModel()).toBe('z-ai/glm-5.2');
+
+    vi.stubEnv('CLOUDFLARE_API_TOKEN', 'cf-test-token');
+    vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', '0123456789abcdef0123456789abcdef');
+    vi.stubEnv('CLOUDFLARE_MODEL', '');
+    process.argv = ['node', 'script.js', '--provider', 'cloudflare-workers-ai'];
+    const cloudflareArgv = await parseArguments(createTestMergedSettings());
+    const cloudflareSettings = createMockSettings();
+    const cloudflareConfig = await loadCliConfig(
+      cloudflareSettings.merged,
+      'cloudflare-session',
+      cloudflareArgv,
+      { loadedSettings: cloudflareSettings },
+    );
+    expect(cloudflareConfig.getActiveProvider()).toBe('cloudflare-workers-ai');
+    expect(cloudflareConfig.getModel()).toBe('@cf/zai-org/glm-4.7-flash');
+
+    vi.stubEnv('CLOUDFLARE_MODEL', '@cf/meta/custom-model');
+    process.argv = ['node', 'script.js', '--provider', 'cloudflare-workers-ai'];
+    const overrideCloudflareArgv = await parseArguments(
+      createTestMergedSettings(),
+    );
+    const overrideCloudflareSettings = createMockSettings();
+    const overrideCloudflareConfig = await loadCliConfig(
+      overrideCloudflareSettings.merged,
+      'cloudflare-override-session',
+      overrideCloudflareArgv,
+      { loadedSettings: overrideCloudflareSettings },
+    );
+    expect(overrideCloudflareConfig.getModel()).toBe('@cf/meta/custom-model');
+
+    // Default-provider path (no --provider): NVIDIA_NIM_MODEL env is used.
+    vi.stubEnv('CLOUDFLARE_API_TOKEN', undefined);
+    vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', undefined);
+    vi.stubEnv('NVIDIA_NIM_MODEL', 'nvidia/test-model-from-env');
+    process.argv = ['node', 'script.js'];
+    const nimArgv = await parseArguments(createTestMergedSettings());
+    const nimSettings = createMockSettings();
+    const nimConfig = await loadCliConfig(
+      nimSettings.merged,
+      'nim-env-session',
+      nimArgv,
+      { loadedSettings: nimSettings },
+    );
+    expect(nimConfig.getModel()).toBe('nvidia/test-model-from-env');
+
+    // Custom-provider path (no --provider builtin): M31A_PROVIDER_MODEL env.
+    vi.stubEnv('M31A_PROVIDER', 'env-llm');
+    vi.stubEnv('M31A_PROVIDER_BASE_URL', 'https://env.example.com/v1');
+    vi.stubEnv('M31A_PROVIDER_API_KEY', 'env-key');
+    vi.stubEnv('M31A_PROVIDER_MODEL', 'env-model');
+    process.argv = ['node', 'script.js', '--provider', 'env-llm'];
+    const customArgv = await parseArguments(createTestMergedSettings());
+    const customSettings = createMockSettings();
+    const customConfig = await loadCliConfig(
+      customSettings.merged,
+      'custom-env-session',
+      customArgv,
+      { loadedSettings: customSettings },
+    );
+    expect(customConfig.getActiveProvider()).toBe('env-llm');
+    expect(customConfig.getModel()).toBe('env-model');
   });
 
   it('persists provider and model atomically on selectModel without mutating settings on failed switch', async () => {

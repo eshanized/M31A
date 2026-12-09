@@ -100,7 +100,8 @@ Assistant (`m31a remote`)**, and **native cross-platform installers**.
   not supported).
 - **npm / npx / source installs**: **Node.js 20** or newer (`>=20.0.0`)
 - An **[NVIDIA API key](https://build.nvidia.com/)** for NVIDIA NIM
-  authentication (or Groq / OpenRouter / TokenRouter / OrcaRouter)
+  authentication (or Groq / OpenRouter / TokenRouter / OrcaRouter / Cloudflare
+  Workers AI)
 
 ### Run from npm
 
@@ -119,7 +120,7 @@ npm install --global m31a
 ### Authenticate
 
 Set an API key for NVIDIA NIM (default provider), Groq, OpenRouter, TokenRouter,
-or OrcaRouter and launch M31A:
+OrcaRouter, or Cloudflare Workers AI and launch M31A:
 
 ```bash
 export NVIDIA_API_KEY="nvapi-..."
@@ -134,6 +135,11 @@ export NVIDIA_API_KEY="nvapi-..."
 # OrcaRouter defaults to orcarouter/auto (its automatic-routing model):
 # export ORCAROUTER_MODEL="openai/gpt-4o-mini"
 # export ORCAROUTER_BASE_URL="https://api.orcarouter.ai/v1"
+# Cloudflare Workers AI requires a token and Account ID:
+# export CLOUDFLARE_API_TOKEN="your-cloudflare-api-token"
+# export CLOUDFLARE_ACCOUNT_ID="0123456789abcdef0123456789abcdef"
+# export CLOUDFLARE_MODEL="@cf/zai-org/glm-4.7-flash" # optional
+# Start with: m31a --provider cloudflare-workers-ai
 
 # Optional: maximum decoded WebFetch response size (default: 10 MiB)
 export M31A_WEB_FETCH_MAX_BYTES=10485760

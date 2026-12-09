@@ -18,6 +18,7 @@ import { ProviderRegistry } from '../registry.js';
 import {
   BUILT_IN_PROVIDER_IDS,
   getProviderMetadata,
+  isValidCloudflareAccountId,
   normalizeProviderId,
   type ModelSelection,
   type OpenAICompatibleProviderConfig,
@@ -174,6 +175,29 @@ export class ModelCatalogueService {
     const providerConfig = this.registry.getProvider(normalizedId);
     const metadata = this.getProviderMetadata(normalizedId);
     const displayName = metadata?.displayName ?? normalizedId;
+
+    if (metadata?.accountIdEnvVar) {
+      const accountId = this.env[metadata.accountIdEnvVar]?.trim() ?? '';
+      if (!isValidCloudflareAccountId(accountId)) {
+        const message = accountId
+          ? 'Cloudflare Account ID must be a 32-character hexadecimal ID.'
+          : `Cloudflare Account ID is not configured (set ${metadata.accountIdEnvVar}).`;
+        const snapshot: ProviderCatalogueSnapshot = {
+          providerId: normalizedId,
+          displayName,
+          status: 'not_configured',
+          models: [],
+          isStale: false,
+          fromCache: false,
+          error: {
+            code: 'missing_account_id',
+            message,
+          },
+        };
+        this.snapshots.set(normalizedId, snapshot);
+        return snapshot;
+      }
+    }
 
     if (!providerConfig) {
       const snapshot: ProviderCatalogueSnapshot = {

@@ -2,6 +2,7 @@ import type { CommandModule } from 'yargs';
 import {
   NVIDIA_NIM_PROVIDER_ID,
   ProviderRegistry,
+  isValidCloudflareAccountId,
   listBuiltInProviderMetadata,
   resolveProviderApiKey,
   type Config,
@@ -18,6 +19,7 @@ export interface ProviderSummaryOutput {
   description: string;
   defaultBaseUrl: string;
   apiKeyEnvVar?: string;
+  accountIdEnvVar?: string;
   isBuiltIn: boolean;
   active: boolean;
   configured: boolean;
@@ -90,9 +92,19 @@ export async function getProviderListings(
       description: meta.description,
       defaultBaseUrl: providerCfg?.baseUrl ?? meta.defaultBaseUrl,
       ...(meta.apiKeyEnvVar ? { apiKeyEnvVar: meta.apiKeyEnvVar } : {}),
+      ...(meta.accountIdEnvVar
+        ? { accountIdEnvVar: meta.accountIdEnvVar }
+        : {}),
       isBuiltIn: true,
       active: activeProvider === meta.id,
-      configured: Boolean(keyRes.apiKey),
+      configured:
+        Boolean(keyRes.apiKey) &&
+        (!meta.accountIdEnvVar ||
+          isValidCloudflareAccountId(
+            process.env[meta.accountIdEnvVar] ??
+              config.env?.[meta.accountIdEnvVar] ??
+              '',
+          )),
       credentialSource: keyRes.source,
     });
   }

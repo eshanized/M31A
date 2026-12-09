@@ -18,6 +18,7 @@ import {
   ORCAROUTER_DEFAULT_MODEL,
   ORCAROUTER_MODEL_ENV,
   ORCAROUTER_PROVIDER_ID,
+  CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
   TOKENROUTER_DEFAULT_BASE_URL,
   TOKENROUTER_PROVIDER_ID,
   getProviderMetadata,
@@ -177,6 +178,7 @@ describe('provider registry', () => {
     });
 
     expect(registry.listProviders()).toEqual([
+      CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
       GROQ_PROVIDER_ID,
       NVIDIA_NIM_PROVIDER_ID,
       OPENROUTER_PROVIDER_ID,

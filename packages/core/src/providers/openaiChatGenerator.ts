@@ -52,6 +52,7 @@ import {
   OPENROUTER_PROVIDER_ID,
   ORCAROUTER_PROVIDER_ID,
   TOKENROUTER_PROVIDER_ID,
+  CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
 } from './types.js';
 
 export type OpenAIContentPart =
@@ -94,6 +95,8 @@ export interface OpenAIChatProviderBehavior {
   maxTokensField: 'max_tokens' | 'max_completion_tokens';
   /** Send `reasoning_effort` only when the model explicitly advertises that parameter. */
   requireExplicitReasoningEffortSupport?: boolean;
+  /** Omit tool declarations unless the selected model explicitly supports them. */
+  requireExplicitToolCallingSupport?: boolean;
   wrapInlineSystemAsUserReminder: boolean;
   enableNimModelQuirks: boolean;
   includeEmptyToolsOnHistory: boolean;
@@ -184,6 +187,22 @@ export function resolveBehaviorForProvider(
       supportsTopK: Boolean(supportedParams?.includes('top_k')),
       thinkingStyle: 'openai-effort',
       maxTokensField: 'max_tokens',
+      wrapInlineSystemAsUserReminder: false,
+      enableNimModelQuirks: false,
+      includeEmptyToolsOnHistory: false,
+      modelCapabilities,
+    };
+  }
+  if (normalized === CLOUDFLARE_WORKERS_AI_PROVIDER_ID) {
+    return {
+      providerId: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+      providerLabel: 'Cloudflare Workers AI',
+      supportsTopK: Boolean(
+        modelCapabilities?.supportedParameters?.includes('top_k'),
+      ),
+      thinkingStyle: 'none',
+      maxTokensField: 'max_completion_tokens',
+      requireExplicitToolCallingSupport: true,
       wrapInlineSystemAsUserReminder: false,
       enableNimModelQuirks: false,
       includeEmptyToolsOnHistory: false,
@@ -814,7 +833,11 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
     messages.push(...this.contentsToOpenAIMessages(contents, compat));
 
     const cfg = request.config ?? {};
-    const tools = m31aToolsToOpenAI(cfg.tools);
+    const tools =
+      this.behavior.requireExplicitToolCallingSupport &&
+      this.behavior.modelCapabilities?.toolCalling !== true
+        ? undefined
+        : m31aToolsToOpenAI(cfg.tools);
     const includeEmptyTools =
       this.behavior.includeEmptyToolsOnHistory &&
       !tools &&

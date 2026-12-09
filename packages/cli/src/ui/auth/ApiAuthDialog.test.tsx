@@ -102,6 +102,23 @@ describe('ApiAuthDialog', () => {
     unmount();
   });
 
+  it('explains the separate Cloudflare Account ID for the Cloudflare provider', async () => {
+    const { lastFrame, unmount } = await renderWithProviders(
+      <ApiAuthDialog
+        onSubmit={onSubmit}
+        onCancel={onCancel}
+        providerId="cloudflare-workers-ai"
+      />,
+    );
+
+    expect(lastFrame()).toContain('Cloudflare Workers AI');
+    expect(lastFrame()).toContain(
+      'Also set CLOUDFLARE_ACCOUNT_ID in your shell environment',
+    );
+    expect(lastFrame()).toContain('stored as an API key');
+    unmount();
+  });
+
   it('reveals and hides the API key with Ctrl+R', async () => {
     mockBuffer.text = 'secret-key';
     mockBuffer.viewportVisualLines = ['secret-key'];

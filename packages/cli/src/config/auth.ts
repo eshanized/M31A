@@ -2,6 +2,7 @@ import {
   AuthType,
   NVIDIA_NIM_PROVIDER_ID,
   getProviderMetadata,
+  isValidCloudflareAccountId,
   loadApiKey,
   loadProviderApiKey,
   normalizeProviderId,
@@ -18,6 +19,15 @@ export async function validateProviderAuth(
   const meta = getProviderMetadata(normalized);
   if (meta && !meta.requiresApiKey) {
     return null;
+  }
+
+  if (meta?.accountIdEnvVar) {
+    const accountId = process.env[meta.accountIdEnvVar]?.trim() ?? '';
+    if (!isValidCloudflareAccountId(accountId)) {
+      return accountId
+        ? `When using ${meta.displayName}, ${meta.accountIdEnvVar} must be a 32-character hexadecimal Cloudflare Account ID.`
+        : `When using ${meta.displayName}, you must specify the ${meta.accountIdEnvVar} environment variable.`;
+    }
   }
 
   const envVar = meta?.apiKeyEnvVar;
@@ -77,5 +87,5 @@ export async function validateAuthMethod(
     return null;
   }
 
-  return 'Invalid auth method selected. M31A supports NVIDIA NIM, Groq, OpenRouter, TokenRouter, and OrcaRouter. Configure the appropriate API key for your selected provider.';
+  return 'Invalid auth method selected. M31A supports NVIDIA NIM, Groq, OpenRouter, TokenRouter, OrcaRouter, and Cloudflare Workers AI. Configure the appropriate API key for your selected provider.';
 }
