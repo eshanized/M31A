@@ -71,7 +71,7 @@ export const ORCAROUTER_MODEL_ENV = 'ORCAROUTER_MODEL';
 export const CLOUDFLARE_API_TOKEN_ENV = 'CLOUDFLARE_API_TOKEN';
 export const CLOUDFLARE_ACCOUNT_ID_ENV = 'CLOUDFLARE_ACCOUNT_ID';
 export const CLOUDFLARE_MODEL_ENV = 'CLOUDFLARE_MODEL';
-export const CLOUDFLARE_DEFAULT_MODEL = '@cf/meta/llama-3.1-8b-instruct';
+export const CLOUDFLARE_DEFAULT_MODEL = '@cf/zai-org/glm-4.7-flash';
 export const CLOUDFLARE_DEFAULT_BASE_URL =
   'https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1';
 
