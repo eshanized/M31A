@@ -113,14 +113,11 @@ export function createBuiltInProvider(
       };
     case CLOUDFLARE_WORKERS_AI_PROVIDER_ID: {
       const accountId = env[CLOUDFLARE_ACCOUNT_ID_ENV]?.trim() || '';
-      if (accountId && !/^[a-f0-9]{32}$/i.test(accountId)) {
-        throw new Error(
-          'Invalid Cloudflare Account ID: expected a 32-character hexadecimal ID.',
-        );
-      }
+      const configuredAccountId =
+        /^[a-f0-9]{32}$/i.test(accountId) ? accountId : '{account_id}';
       return {
         id: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
-        baseUrl: `https://api.cloudflare.com/client/v4/accounts/${accountId || '{account_id}'}/ai/v1`,
+        baseUrl: `https://api.cloudflare.com/client/v4/accounts/${configuredAccountId}/ai/v1`,
         apiKey: env[CLOUDFLARE_API_TOKEN_ENV] || '',
         model: env[CLOUDFLARE_MODEL_ENV]?.trim() || CLOUDFLARE_DEFAULT_MODEL,
       };
