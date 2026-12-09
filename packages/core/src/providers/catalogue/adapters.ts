@@ -1833,6 +1833,39 @@ function isTokenRouterChatCompatibleModel(
   return true;
 }
 
+function getCloudflareModelProperty(
+  raw: Record<string, unknown>,
+  propertyId: string,
+): unknown {
+  const properties = raw['properties'];
+  if (Array.isArray(properties)) {
+    const property = properties.find(
+      (entry) =>
+        isPlainRecord(entry) && entry['property_id'] === propertyId,
+    );
+    return isPlainRecord(property) ? property['value'] : undefined;
+  }
+  if (isPlainRecord(properties)) {
+    return properties[propertyId];
+  }
+  return undefined;
+}
+
+function getCloudflareTaskName(value: unknown): string | undefined {
+  if (typeof value === 'string') return asNonEmptyString(value);
+  if (isPlainRecord(value)) return asNonEmptyString(value['name']);
+  return undefined;
+}
+
+function getCloudflareBoolean(value: unknown): boolean | undefined {
+  if (typeof value === 'boolean') return value;
+  if (typeof value !== 'string') return undefined;
+  const normalized = value.trim().toLowerCase();
+  if (normalized === 'true') return true;
+  if (normalized === 'false') return false;
+  return undefined;
+}
+
 const CLOUDFLARE_MODELS_PER_PAGE = 100;
 const CLOUDFLARE_MAX_DISCOVERY_PAGES = 50;
 
@@ -1953,20 +1986,18 @@ export class CloudflareWorkersAIDiscoveryAdapter
         }
         if (seenIds.has(id)) continue;
 
-        const task = asNonEmptyString(raw['task']);
-        if (task && !/text[ _-]?generation|chat[ _-]?completion/i.test(task)) {
+        const task = getCloudflareTaskName(raw['task']);
+        if (
+          task &&
+          !/text[ _-]?generation|chat[ _-]?completion/i.test(task)
+        ) {
           continue;
         }
         seenIds.add(id);
 
-        const properties = isPlainRecord(raw['properties'])
-          ? raw['properties']
-          : {};
         const capabilities = isPlainRecord(raw['capabilities'])
           ? raw['capabilities']
-          : isPlainRecord(properties['capabilities'])
-            ? properties['capabilities']
-            : {};
+          : {};
         const supportedParameters = normalizeTokenRouterList(
           raw['supported_parameters'] ??
             raw['supportedParameters'] ??
@@ -1985,10 +2016,11 @@ export class CloudflareWorkersAIDiscoveryAdapter
           getBooleanProp(raw, 'supports_function_calling') ??
           getBooleanProp(raw, 'tool_calling') ??
           getBooleanProp(raw, 'function_calling') ??
-          getBooleanProp(properties, 'supports_tools') ??
-          getBooleanProp(properties, 'supports_function_calling') ??
           getBooleanProp(capabilities, 'toolCalling') ??
           getBooleanProp(capabilities, 'functionCalling') ??
+          getCloudflareBoolean(
+            getCloudflareModelProperty(raw, 'function_calling'),
+          ) ??
           (labels.some((value) =>
             [
               'function calling',
@@ -2007,22 +2039,25 @@ export class CloudflareWorkersAIDiscoveryAdapter
         const reasoning =
           getBooleanProp(raw, 'supports_reasoning') ??
           getBooleanProp(raw, 'reasoning') ??
-          getBooleanProp(properties, 'supports_reasoning') ??
           getBooleanProp(capabilities, 'reasoning') ??
+          getCloudflareBoolean(
+            getCloudflareModelProperty(raw, 'reasoning'),
+          ) ??
           (id === CLOUDFLARE_DEFAULT_MODEL ? true : undefined);
 
         const inputModalities = normalizeTokenRouterList(
-          raw['input_modalities'] ?? properties['input_modalities'],
+          raw['input_modalities'],
         );
         const outputModalities = normalizeTokenRouterList(
-          raw['output_modalities'] ?? properties['output_modalities'],
+          raw['output_modalities'],
         );
         const contextLength =
           asPositiveInt(raw['context_length']) ??
-          asPositiveInt(properties['context_length']);
-        const maxOutputTokens =
-          asPositiveInt(raw['max_output_tokens']) ??
-          asPositiveInt(properties['max_output_tokens']);
+          asPositiveInt(raw['context_window']) ??
+          asPositiveInt(
+            getCloudflareModelProperty(raw, 'context_window'),
+          );
+        const maxOutputTokens = asPositiveInt(raw['max_output_tokens']);
         const owner =
           asNonEmptyString(raw['provider']) ?? asNonEmptyString(raw['author']);
         const description = asNonEmptyString(raw['description']);
