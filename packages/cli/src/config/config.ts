@@ -1015,8 +1015,8 @@ export async function loadCliConfig(
             : isCloudflareWorkersAIProvider
               ? process.env[CLOUDFLARE_MODEL_ENV]
               : isDefaultNimProvider
-              ? process.env['NVIDIA_NIM_MODEL']
-              : process.env['M31A_PROVIDER_MODEL'];
+                ? process.env['NVIDIA_NIM_MODEL']
+                : process.env['M31A_PROVIDER_MODEL'];
   const providerConfiguredModel = activeProviderId
     ? providerSelection.providers?.[activeProviderId]?.model
     : undefined;
