@@ -17,7 +17,7 @@ exports[`App > Snapshots > renders default layout correctly 1`] = `
          ──────────────────────────────────────────────────────────────────────────────────
 
          ▸ Workspace                           ▸ Session
-         Dir: <dir>                                Model: nvidia/nemotron-3-ultra-550b-a55b
+         Dir: <dir>                            Model: nvidia/nemotron-3-ultra-550b-a55b
          Context: No context files             Auth: Not configured
 
          │ ▸ Quick start
@@ -74,7 +74,7 @@ exports[`App > Snapshots > renders with dialogs visible 1`] = `
          ──────────────────────────────────────────────────────────────────────────────────
 
          ▸ Workspace                           ▸ Session
-         Dir: <dir>                                Model: nvidia/nemotron-3-ultra-550b-a55b
+         Dir: <dir>                            Model: nvidia/nemotron-3-ultra-550b-a55b
          Context: No context files             Auth: Not configured
 
          │ ▸ Quick start

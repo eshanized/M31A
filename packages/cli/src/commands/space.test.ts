@@ -55,15 +55,21 @@ describe('M31A Engineering Workspace CLI, TUI & ACP Integration', () => {
   afterEach(async () => {
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
-    // Windows keeps files locked while child processes exit; retry briefly
-    // instead of failing teardown with EBUSY.
-    for (let attempt = 0; attempt < 10; attempt++) {
+    // Windows keeps files locked while child processes and AV scanners
+    // release handles; retry for several seconds (with rm's own internal
+    // Windows busy-retry) instead of failing teardown with EBUSY.
+    for (let attempt = 0; attempt < 15; attempt++) {
       try {
-        await fs.promises.rm(tempRoot, { recursive: true, force: true });
+        await fs.promises.rm(tempRoot, {
+          recursive: true,
+          force: true,
+          maxRetries: 5,
+          retryDelay: 200,
+        });
         break;
       } catch (err) {
-        if (attempt === 9) throw err;
-        await new Promise((resolve) => setTimeout(resolve, 100));
+        if (attempt === 14) throw err;
+        await new Promise((resolve) => setTimeout(resolve, 200));
       }
     }
   });

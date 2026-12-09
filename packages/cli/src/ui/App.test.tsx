@@ -246,9 +246,16 @@ describe('App', () => {
         uiState: mockUIState,
         settings: createMockSettings({ ui: { useAlternateBuffer: true } }),
       });
-      // Dir: shows the OS filesystem root ('/' POSIX, 'C:\' Windows);
-      // normalize it so the snapshot is platform-stable.
-      expect(lastFrame().replace(/Dir: \S+/, 'Dir: <dir>')).toMatchSnapshot();
+      // Dir: shows the OS filesystem root ('/' POSIX, 'C:\' Windows) and
+      // the following column is padded by its width; normalize value +
+      // padding together so the snapshot is platform-stable.
+      expect(
+        lastFrame().replace(
+          /Dir: (\S+)( +)/,
+          (_m: string, dir: string, spaces: string) =>
+            `Dir: <dir>${' '.repeat(dir.length + spaces.length - '<dir>'.length)}`,
+        ),
+      ).toMatchSnapshot();
       unmount();
     });
 
@@ -271,9 +278,16 @@ describe('App', () => {
         uiState: dialogUIState,
         settings: createMockSettings({ ui: { useAlternateBuffer: true } }),
       });
-      // Dir: shows the OS filesystem root ('/' POSIX, 'C:\' Windows);
-      // normalize it so the snapshot is platform-stable.
-      expect(lastFrame().replace(/Dir: \S+/, 'Dir: <dir>')).toMatchSnapshot();
+      // Dir: shows the OS filesystem root ('/' POSIX, 'C:\' Windows) and
+      // the following column is padded by its width; normalize value +
+      // padding together so the snapshot is platform-stable.
+      expect(
+        lastFrame().replace(
+          /Dir: (\S+)( +)/,
+          (_m: string, dir: string, spaces: string) =>
+            `Dir: <dir>${' '.repeat(dir.length + spaces.length - '<dir>'.length)}`,
+        ),
+      ).toMatchSnapshot();
       unmount();
     });
   });
