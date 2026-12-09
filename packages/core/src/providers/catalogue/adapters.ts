@@ -1837,10 +1837,13 @@ const CLOUDFLARE_MODELS_PER_PAGE = 100;
 const CLOUDFLARE_MAX_DISCOVERY_PAGES = 50;
 
 /** Cloudflare Workers AI model search uses the V4 "result" envelope. */
-export class CloudflareWorkersAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
+export class CloudflareWorkersAIDiscoveryAdapter
+  implements ProviderDiscoveryAdapter {
   readonly providerId = CLOUDFLARE_WORKERS_AI_PROVIDER_ID;
 
-  async discover(context: DiscoveryAdapterContext): Promise<DiscoveryAdapterResult> {
+  async discover(
+    context: DiscoveryAdapterContext,
+  ): Promise<DiscoveryAdapterResult> {
     if (!context.apiKey.trim()) {
       throw new ProviderDiscoveryError({
         providerId: this.providerId,
@@ -1867,7 +1870,9 @@ export class CloudflareWorkersAIDiscoveryAdapter implements ProviderDiscoveryAda
     );
     let accountId: string | undefined;
     try {
-      accountId = accountMatch?.[1] ? decodeURIComponent(accountMatch[1]) : undefined;
+      accountId = accountMatch?.[1]
+        ? decodeURIComponent(accountMatch[1])
+        : undefined;
     } catch {
       accountId = undefined;
     }
@@ -1882,7 +1887,9 @@ export class CloudflareWorkersAIDiscoveryAdapter implements ProviderDiscoveryAda
     }
 
     const searchUrl = new URL(
-      '/client/v4/accounts/' + encodeURIComponent(accountId) + '/ai/models/search',
+      '/client/v4/accounts/' +
+        encodeURIComponent(accountId) +
+        '/ai/models/search',
       base.origin,
     );
     const now = context.now ?? Date.now();
@@ -1916,7 +1923,11 @@ export class CloudflareWorkersAIDiscoveryAdapter implements ProviderDiscoveryAda
       if (page === 1) responseEtag = response.etag;
 
       const payload = response.payload;
-      if (!payload || payload['success'] === false || !Array.isArray(payload['result'])) {
+      if (
+        !payload ||
+        payload['success'] === false ||
+        !Array.isArray(payload['result'])
+      ) {
         throw new ProviderDiscoveryError({
           providerId: this.providerId,
           code: 'invalid_response',
@@ -1948,7 +1959,9 @@ export class CloudflareWorkersAIDiscoveryAdapter implements ProviderDiscoveryAda
         }
         seenIds.add(id);
 
-        const properties = isPlainRecord(raw['properties']) ? raw['properties'] : {};
+        const properties = isPlainRecord(raw['properties'])
+          ? raw['properties']
+          : {};
         const capabilities = isPlainRecord(raw['capabilities'])
           ? raw['capabilities']
           : isPlainRecord(properties['capabilities'])
@@ -1977,7 +1990,12 @@ export class CloudflareWorkersAIDiscoveryAdapter implements ProviderDiscoveryAda
           getBooleanProp(capabilities, 'toolCalling') ??
           getBooleanProp(capabilities, 'functionCalling') ??
           (labels.some((value) =>
-            ['function calling', 'function_calling', 'tool calling', 'tool_calling'].includes(value),
+            [
+              'function calling',
+              'function_calling',
+              'tool calling',
+              'tool_calling',
+            ].includes(value),
           ) ||
           supportedParameters.some((value) =>
             ['tools', 'tool_choice', 'functions'].includes(value),
@@ -2025,16 +2043,20 @@ export class CloudflareWorkersAIDiscoveryAdapter implements ProviderDiscoveryAda
             ...(reasoning !== undefined ? { reasoning } : {}),
             ...(inputModalities.includes('image') ? { vision: true } : {}),
           },
-          status: getBooleanProp(raw, 'deprecated') === true ? 'deprecated' : 'unknown',
+          status:
+            getBooleanProp(raw, 'deprecated') === true ? 'deprecated' : 'unknown',
           availability: 'live',
           discoveredAt: now,
         });
       }
 
-      const resultInfo = isPlainRecord(payload['result_info']) ? payload['result_info'] : {};
+      const resultInfo = isPlainRecord(payload['result_info'])
+        ? payload['result_info']
+        : {};
       const totalPages = asPositiveInt(resultInfo['total_pages']);
       const totalCount = asPositiveInt(resultInfo['total_count']);
-      const perPage = asPositiveInt(resultInfo['per_page']) ?? CLOUDFLARE_MODELS_PER_PAGE;
+      const perPage =
+        asPositiveInt(resultInfo['per_page']) ?? CLOUDFLARE_MODELS_PER_PAGE;
       const hasNextPage = totalPages
         ? page < totalPages
         : totalCount
@@ -2048,7 +2070,10 @@ export class CloudflareWorkersAIDiscoveryAdapter implements ProviderDiscoveryAda
         providerId: this.providerId,
         code: 'malformed_model_entry',
         retryable: false,
-        message: 'All ' + malformedCount + ' Cloudflare Workers AI model entries were malformed.',
+        message:
+          'All ' +
+          malformedCount +
+          ' Cloudflare Workers AI model entries were malformed.',
       });
     }
 
