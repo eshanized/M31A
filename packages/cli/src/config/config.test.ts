@@ -4218,7 +4218,7 @@ describe('loadCliConfig settings persistence callbacks', () => {
       { loadedSettings: cloudflareSettings },
     );
     expect(cloudflareConfig.getActiveProvider()).toBe('cloudflare-workers-ai');
-    expect(cloudflareConfig.getModel()).toBe('@cf/meta/llama-3.1-8b-instruct');
+    expect(cloudflareConfig.getModel()).toBe('@cf/zai-org/glm-4.7-flash');
 
     vi.stubEnv('CLOUDFLARE_MODEL', '@cf/meta/custom-model');
     process.argv = ['node', 'script.js', '--provider', 'cloudflare-workers-ai'];
