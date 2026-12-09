@@ -395,10 +395,12 @@ describe('ShellExecutionService', () => {
         PATH: '/app/bin',
         CUSTOM_FLAG: 'present',
       };
+      // The mocked resolver returns a POSIX login-shell PATH, which is
+      // ':'-separated by definition on every host OS.
       mockResolveShellEnvironment.mockImplementation(
         async (env: NodeJS.ProcessEnv) => ({
           ...env,
-          PATH: `/login/bin${path.delimiter}${env['PATH'] ?? ''}`,
+          PATH: `/login/bin:${env['PATH'] ?? ''}`,
         }),
       );
 

@@ -1952,7 +1952,8 @@ describe('External continuation comprehensive coverage', () => {
     const chatsDirPath = path.join(tmpChatsParent, 'chats');
     fs.chmodSync(chatsDirPath, 0o555);
     try {
-      if (process.getuid?.() !== 0) {
+      // Directory mode bits do not deny the owner on Windows.
+      if (process.getuid?.() !== 0 && process.platform !== 'win32') {
         await expect(
           importOpenCodeSession(
             {
