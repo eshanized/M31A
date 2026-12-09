@@ -18,6 +18,7 @@ export interface ProviderSummaryOutput {
   description: string;
   defaultBaseUrl: string;
   apiKeyEnvVar?: string;
+  accountIdEnvVar?: string;
   isBuiltIn: boolean;
   active: boolean;
   configured: boolean;
@@ -90,9 +91,15 @@ export async function getProviderListings(
       description: meta.description,
       defaultBaseUrl: providerCfg?.baseUrl ?? meta.defaultBaseUrl,
       ...(meta.apiKeyEnvVar ? { apiKeyEnvVar: meta.apiKeyEnvVar } : {}),
+      ...(meta.accountIdEnvVar ? { accountIdEnvVar: meta.accountIdEnvVar } : {}),
       isBuiltIn: true,
       active: activeProvider === meta.id,
-      configured: Boolean(keyRes.apiKey),
+      configured:
+        Boolean(keyRes.apiKey) &&
+        (!meta.accountIdEnvVar ||
+          /^[a-f0-9]{32}$/i.test(
+            (process.env[meta.accountIdEnvVar] ?? config.env?.[meta.accountIdEnvVar] ?? '').trim(),
+          )),
       credentialSource: keyRes.source,
     });
   }
