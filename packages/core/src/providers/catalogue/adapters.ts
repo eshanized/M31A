@@ -1849,7 +1849,7 @@ export class CloudflareWorkersAIDiscoveryAdapter
         providerId: this.providerId,
         code: 'missing_api_key',
         retryable: false,
-        message: 'Cloudflare Workers AI API token is not configured (set CLOUDFLARE_API_TOKEN).',
+        message: 'Missing Cloudflare API token (CLOUDFLARE_API_TOKEN).',
       });
     }
 
@@ -1882,7 +1882,7 @@ export class CloudflareWorkersAIDiscoveryAdapter
         code: 'missing_account_id',
         retryable: false,
         message:
-          'Cloudflare Account ID is missing or invalid (set CLOUDFLARE_ACCOUNT_ID to a 32-character hexadecimal ID).',
+          'Invalid or missing CLOUDFLARE_ACCOUNT_ID (expected 32 hex characters).',
       });
     }
 
@@ -1932,7 +1932,7 @@ export class CloudflareWorkersAIDiscoveryAdapter
           providerId: this.providerId,
           code: 'invalid_response',
           retryable: false,
-          message: 'Cloudflare Workers AI returned an invalid model catalogue response.',
+          message: 'Invalid Cloudflare Workers AI model catalogue response.',
         });
       }
 
@@ -2044,7 +2044,9 @@ export class CloudflareWorkersAIDiscoveryAdapter
             ...(inputModalities.includes('image') ? { vision: true } : {}),
           },
           status:
-            getBooleanProp(raw, 'deprecated') === true ? 'deprecated' : 'unknown',
+            getBooleanProp(raw, 'deprecated') === true
+              ? 'deprecated'
+              : 'unknown',
           availability: 'live',
           discoveredAt: now,
         });
