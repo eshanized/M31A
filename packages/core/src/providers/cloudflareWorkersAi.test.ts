@@ -235,17 +235,15 @@ describe('Cloudflare Workers AI model discovery', () => {
   });
 
   it('preserves Cloudflare HTTP permission errors', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            success: false,
-            errors: [{ message: 'Forbidden' }],
-          }),
-          { status: 403 },
-        ),
-      );
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          success: false,
+          errors: [{ message: 'Forbidden' }],
+        }),
+        { status: 403 },
+      ),
+    );
     await expect(
       adapter.discover({
         providerId: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
