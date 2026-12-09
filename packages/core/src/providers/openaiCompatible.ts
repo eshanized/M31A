@@ -28,6 +28,7 @@ import {
   OPENROUTER_PROVIDER_ID,
   ORCAROUTER_PROVIDER_ID,
   TOKENROUTER_PROVIDER_ID,
+  CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
   normalizeProviderId,
   type OpenAICompatibleProviderConfig,
 } from './types.js';
@@ -70,7 +71,8 @@ export function createOpenAICompatibleContentGenerator(
     normalizedId === GROQ_PROVIDER_ID ||
     normalizedId === OPENROUTER_PROVIDER_ID ||
     normalizedId === TOKENROUTER_PROVIDER_ID ||
-    normalizedId === ORCAROUTER_PROVIDER_ID
+    normalizedId === ORCAROUTER_PROVIDER_ID ||
+    normalizedId === CLOUDFLARE_WORKERS_AI_PROVIDER_ID
   ) {
     return new OpenAICompatibleChatGenerator({
       apiKey: options.apiKey,
