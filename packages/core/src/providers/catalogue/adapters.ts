@@ -1882,7 +1882,7 @@ export class CloudflareWorkersAIDiscoveryAdapter
         code: 'missing_account_id',
         retryable: false,
         message:
-          'Invalid or missing CLOUDFLARE_ACCOUNT_ID (expected 32 hex characters).',
+          'Invalid CLOUDFLARE_ACCOUNT_ID (expected 32 hex characters).',
       });
     }
 
