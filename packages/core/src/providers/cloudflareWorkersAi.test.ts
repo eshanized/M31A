@@ -13,7 +13,10 @@ import {
 import { createBuiltInProvider, createProviderRegistry } from './registry.js';
 import { createOpenAICompatibleContentGenerator } from './openaiCompatible.js';
 import { OpenAICompatibleChatGenerator } from './openaiChatGenerator.js';
-import { CloudflareWorkersAIDiscoveryAdapter } from './catalogue/adapters.js';
+import {
+  CloudflareWorkersAIDiscoveryAdapter,
+  createDiscoveryAdapter,
+} from './catalogue/adapters.js';
 
 const ACCOUNT_ID = '0123456789abcdef0123456789abcdef';
 const INFERENCE_BASE_URL =
@@ -30,6 +33,9 @@ describe('Cloudflare Workers AI provider configuration', () => {
     const registry = createProviderRegistry({ env });
 
     expect(isBuiltInProviderId(CLOUDFLARE_WORKERS_AI_PROVIDER_ID)).toBe(true);
+    expect(createDiscoveryAdapter(CLOUDFLARE_WORKERS_AI_PROVIDER_ID)).toBeInstanceOf(
+      CloudflareWorkersAIDiscoveryAdapter,
+    );
     expect(getProviderMetadata(CLOUDFLARE_WORKERS_AI_PROVIDER_ID)).toMatchObject({
       displayName: 'Cloudflare Workers AI',
       apiKeyEnvVar: CLOUDFLARE_API_TOKEN_ENV,
