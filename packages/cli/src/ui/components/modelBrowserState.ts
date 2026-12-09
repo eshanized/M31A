@@ -286,6 +286,9 @@ export function formatFreshnessLabel(
   now: number = Date.now(),
 ): string {
   if (snapshot.status === 'not_configured') {
+    if (snapshot.error?.code === 'missing_account_id') {
+      return snapshot.error.message;
+    }
     const envVar = getProviderMetadata(snapshot.providerId)?.apiKeyEnvVar;
     return envVar ? `Set ${envVar} or press Enter to configure` : 'No API key';
   }
