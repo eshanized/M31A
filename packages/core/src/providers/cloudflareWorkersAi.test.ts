@@ -19,8 +19,7 @@ import {
 } from './catalogue/adapters.js';
 
 const ACCOUNT_ID = '0123456789abcdef0123456789abcdef';
-const INFERENCE_BASE_URL =
-  `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT_ID}/ai/v1`;
+const INFERENCE_BASE_URL = `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT_ID}/ai/v1`;
 
 describe('Cloudflare Workers AI provider configuration', () => {
   it('registers Cloudflare and separates Account ID from API token', () => {
@@ -61,7 +60,10 @@ describe('Cloudflare Workers AI provider configuration', () => {
   });
 
   it('uses default model and requires Account ID', () => {
-    const provider = createBuiltInProvider(CLOUDFLARE_WORKERS_AI_PROVIDER_ID, {});
+    const provider = createBuiltInProvider(
+      CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+      {},
+    );
     expect(provider.model).toBe(CLOUDFLARE_DEFAULT_MODEL);
     expect(provider.baseUrl).toContain('/accounts/{account_id}/ai/v1');
   });
@@ -229,12 +231,17 @@ describe('Cloudflare Workers AI model discovery', () => {
   });
 
   it('preserves Cloudflare HTTP permission errors', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({ success: false, errors: [{ message: 'Forbidden' }] }),
-        { status: 403 },
-      ),
-    );
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            success: false,
+            errors: [{ message: 'Forbidden' }],
+          }),
+          { status: 403 },
+        ),
+      );
     await expect(
       adapter.discover({
         providerId: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
