@@ -91,14 +91,20 @@ export async function getProviderListings(
       description: meta.description,
       defaultBaseUrl: providerCfg?.baseUrl ?? meta.defaultBaseUrl,
       ...(meta.apiKeyEnvVar ? { apiKeyEnvVar: meta.apiKeyEnvVar } : {}),
-      ...(meta.accountIdEnvVar ? { accountIdEnvVar: meta.accountIdEnvVar } : {}),
+      ...(meta.accountIdEnvVar
+        ? { accountIdEnvVar: meta.accountIdEnvVar }
+        : {}),
       isBuiltIn: true,
       active: activeProvider === meta.id,
       configured:
         Boolean(keyRes.apiKey) &&
         (!meta.accountIdEnvVar ||
           /^[a-f0-9]{32}$/i.test(
-            (process.env[meta.accountIdEnvVar] ?? config.env?.[meta.accountIdEnvVar] ?? '').trim(),
+            (
+              process.env[meta.accountIdEnvVar] ??
+              config.env?.[meta.accountIdEnvVar] ??
+              ''
+            ).trim(),
           )),
       credentialSource: keyRes.source,
     });
