@@ -20,6 +20,15 @@ export async function validateProviderAuth(
     return null;
   }
 
+  if (meta?.accountIdEnvVar) {
+    const accountId = process.env[meta.accountIdEnvVar]?.trim() ?? '';
+    if (!/^[a-f0-9]{32}$/i.test(accountId)) {
+      return accountId
+        ? `When using ${meta.displayName}, ${meta.accountIdEnvVar} must be a 32-character hexadecimal Cloudflare Account ID.`
+        : `When using ${meta.displayName}, you must specify the ${meta.accountIdEnvVar} environment variable.`;
+    }
+  }
+
   const envVar = meta?.apiKeyEnvVar;
   const envKey = envVar ? process.env[envVar]?.trim() : undefined;
   const storedKey =
@@ -77,5 +86,5 @@ export async function validateAuthMethod(
     return null;
   }
 
-  return 'Invalid auth method selected. M31A supports NVIDIA NIM, Groq, OpenRouter, TokenRouter, and OrcaRouter. Configure the appropriate API key for your selected provider.';
+  return 'Invalid auth method selected. M31A supports NVIDIA NIM, Groq, OpenRouter, TokenRouter, OrcaRouter, and Cloudflare Workers AI. Configure the appropriate API key for your selected provider.';
 }
