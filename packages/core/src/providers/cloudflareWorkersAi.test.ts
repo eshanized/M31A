@@ -288,6 +288,62 @@ describe('Cloudflare Workers AI inference', () => {
     );
   });
 
+  it('streams through the Cloudflare Chat Completions endpoint and preserves usage metadata', async () => {
+    const sse = [
+      'data: {"choices":[{"index":0,"delta":{"content":"Cloudflare "},"finish_reason":null}]}',
+      'data: {"choices":[{"index":0,"delta":{"content":"stream"},"finish_reason":"stop"}],"usage":{"prompt_tokens":4,"completion_tokens":2,"total_tokens":6}}',
+      'data: [DONE]',
+      '',
+    ].join('\n\n');
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(sse, {
+        status: 200,
+        headers: { 'content-type': 'text/event-stream' },
+      }),
+    );
+    const generator = createOpenAICompatibleContentGenerator({
+      id: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+      baseUrl: INFERENCE_BASE_URL,
+      apiKey: 'cf-test-token',
+      model: CLOUDFLARE_DEFAULT_MODEL,
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    const stream = await generator.generateContentStream(
+      {
+        model: CLOUDFLARE_DEFAULT_MODEL,
+        contents: [{ role: 'user', parts: [{ text: 'Stream a reply.' }] }],
+      },
+      'cf-stream-prompt',
+      LlmRole.MAIN,
+    );
+    const chunks = [];
+    for await (const chunk of stream) chunks.push(chunk);
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${INFERENCE_BASE_URL}/chat/completions`);
+    expect((init.headers as Record<string, string>).Authorization).toBe(
+      'Bearer cf-test-token',
+    );
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      model: CLOUDFLARE_DEFAULT_MODEL,
+      stream: true,
+      stream_options: { include_usage: true },
+    });
+    expect(
+      chunks
+        .flatMap((chunk) => chunk.candidates ?? [])
+        .flatMap((candidate) => candidate.content?.parts ?? [])
+        .map((part) => part.text)
+        .join(''),
+    ).toBe('Cloudflare stream');
+    expect(chunks.at(-1)?.usageMetadata).toMatchObject({
+      promptTokenCount: 4,
+      candidatesTokenCount: 2,
+      totalTokenCount: 6,
+    });
+  });
+
   it('omits tool declarations when discovery has not confirmed tool support', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
