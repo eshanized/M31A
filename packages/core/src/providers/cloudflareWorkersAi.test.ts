@@ -138,6 +138,35 @@ describe('Cloudflare Workers AI model discovery', () => {
     expect(result.malformedEntriesSkipped).toBe(1);
   });
 
+  it('marks the documented default model as supporting tools and reasoning', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          success: true,
+          result: [
+            {
+              name: CLOUDFLARE_DEFAULT_MODEL,
+              task: 'Text Generation',
+            },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const result = await adapter.discover({
+      providerId: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+      baseUrl: INFERENCE_BASE_URL,
+      apiKey: 'cf-test-token',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(result.models[0]?.capabilities).toMatchObject({
+      toolCalling: true,
+      reasoning: true,
+    });
+  });
+
   it('follows result_info pagination and merges model IDs without duplicates', async () => {
     const firstPage = Array.from({ length: 100 }, (_, index) => ({
       name: `@cf/test/model-${index}`,
