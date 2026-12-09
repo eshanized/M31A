@@ -1,0 +1,320 @@
+import { describe, expect, it, vi } from 'vitest';
+import { Type } from '@google/genai';
+import { LlmRole } from '../telemetry/llmRole.js';
+import {
+  CLOUDFLARE_API_TOKEN_ENV,
+  CLOUDFLARE_ACCOUNT_ID_ENV,
+  CLOUDFLARE_DEFAULT_MODEL,
+  CLOUDFLARE_MODEL_ENV,
+  CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+  getProviderMetadata,
+  isBuiltInProviderId,
+} from './types.js';
+import { createBuiltInProvider, createProviderRegistry } from './registry.js';
+import { createOpenAICompatibleContentGenerator } from './openaiCompatible.js';
+import { OpenAICompatibleChatGenerator } from './openaiChatGenerator.js';
+import { CloudflareWorkersAIDiscoveryAdapter } from './catalogue/adapters.js';
+
+const ACCOUNT_ID = '0123456789abcdef0123456789abcdef';
+const INFERENCE_BASE_URL =
+  `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT_ID}/ai/v1`;
+
+describe('Cloudflare Workers AI provider configuration', () => {
+  it('registers Cloudflare as a built-in provider with separate account and token configuration', () => {
+    const env = {
+      [CLOUDFLARE_API_TOKEN_ENV]: 'cf-test-token',
+      [CLOUDFLARE_ACCOUNT_ID_ENV]: ACCOUNT_ID,
+      [CLOUDFLARE_MODEL_ENV]: '@cf/meta/custom-model',
+    };
+    const provider = createBuiltInProvider(CLOUDFLARE_WORKERS_AI_PROVIDER_ID, env);
+    const registry = createProviderRegistry({ env });
+
+    expect(isBuiltInProviderId(CLOUDFLARE_WORKERS_AI_PROVIDER_ID)).toBe(true);
+    expect(getProviderMetadata(CLOUDFLARE_WORKERS_AI_PROVIDER_ID)).toMatchObject({
+      displayName: 'Cloudflare Workers AI',
+      apiKeyEnvVar: CLOUDFLARE_API_TOKEN_ENV,
+      accountIdEnvVar: CLOUDFLARE_ACCOUNT_ID_ENV,
+      modelEnvVar: CLOUDFLARE_MODEL_ENV,
+      requiresApiKey: true,
+      supportsLiveDiscovery: true,
+    });
+    expect(provider).toEqual({
+      id: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+      baseUrl: INFERENCE_BASE_URL,
+      apiKey: 'cf-test-token',
+      model: '@cf/meta/custom-model',
+    });
+    expect(registry.getProvider(CLOUDFLARE_WORKERS_AI_PROVIDER_ID)).toEqual(
+      provider,
+    );
+  });
+
+  it('uses a documented default chat model and keeps a missing account ID visibly unconfigured', () => {
+    const provider = createBuiltInProvider(CLOUDFLARE_WORKERS_AI_PROVIDER_ID, {});
+    expect(provider.model).toBe(CLOUDFLARE_DEFAULT_MODEL);
+    expect(provider.baseUrl).toContain('/accounts/{account_id}/ai/v1');
+  });
+
+  it('does not interpolate malformed account IDs into the request URL', () => {
+    const provider = createBuiltInProvider(CLOUDFLARE_WORKERS_AI_PROVIDER_ID, {
+      CLOUDFLARE_ACCOUNT_ID: 'not-an-account-id/attacker-path',
+    });
+    expect(provider.baseUrl).toContain('/accounts/{account_id}/ai/v1');
+    expect(provider.baseUrl).not.toContain('attacker-path');
+  });
+});
+
+describe('Cloudflare Workers AI model discovery', () => {
+  const adapter = new CloudflareWorkersAIDiscoveryAdapter();
+
+  it('uses Cloudflare model search and parses the V4 result envelope conservatively', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          success: true,
+          result: [
+            {
+              name: '@cf/meta/llama-3.1-8b-instruct',
+              description: 'Llama text generation model',
+              task: 'Text Generation',
+              provider: 'Meta',
+              properties: { context_length: 8192 },
+              supports_tools: true,
+              supported_parameters: ['tools'],
+            },
+            {
+              name: '@cf/black-forest-labs/flux-1-schnell',
+              task: 'Text To Image',
+            },
+            {},
+          ],
+          result_info: { count: 3, total_count: 3, page: 1, per_page: 100 },
+        }),
+        { status: 200, headers: { etag: '"cf-models-v1"' } },
+      ),
+    );
+
+    const result = await adapter.discover({
+      providerId: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+      baseUrl: INFERENCE_BASE_URL,
+      apiKey: 'cf-test-token',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+      now: 1234,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [rawUrl, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const url = new URL(rawUrl);
+    expect(url.pathname).toBe(
+      `/client/v4/accounts/${ACCOUNT_ID}/ai/models/search`,
+    );
+    expect(url.searchParams.get('task')).toBe('Text Generation');
+    expect(url.searchParams.get('page')).toBe('1');
+    expect(url.searchParams.get('per_page')).toBe('100');
+    expect((init.headers as Record<string, string>).Authorization).toBe(
+      'Bearer cf-test-token',
+    );
+    expect(result.etag).toBe('"cf-models-v1"');
+    expect(result.models).toHaveLength(1);
+    expect(result.models[0]).toMatchObject({
+      id: '@cf/meta/llama-3.1-8b-instruct',
+      providerId: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+      description: 'Llama text generation model',
+      family: 'Text Generation',
+      contextLength: 8192,
+      ownedBy: 'Meta',
+      capabilities: { toolCalling: true },
+      availability: 'live',
+      discoveredAt: 1234,
+    });
+    expect(result.models[0]?.capabilities.reasoning).toBeUndefined();
+    expect(result.models[0]?.pricing).toBeUndefined();
+    expect(result.malformedEntriesSkipped).toBe(1);
+  });
+
+  it('follows result_info pagination and merges model IDs without duplicates', async () => {
+    const firstPage = Array.from({ length: 100 }, (_, index) => ({
+      name: `@cf/test/model-${index}`,
+      task: 'Text Generation',
+    }));
+    const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL) => {
+      const page = Number(new URL(String(input)).searchParams.get('page'));
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            success: true,
+            result:
+              page === 1
+                ? firstPage
+                : [
+                    { name: '@cf/test/model-99', task: 'Text Generation' },
+                    { name: '@cf/test/model-100', task: 'Text Generation' },
+                  ],
+            result_info: { page, per_page: 100, total_pages: 2, total_count: 102 },
+          }),
+          { status: 200 },
+        ),
+      );
+    });
+
+    const result = await adapter.discover({
+      providerId: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+      baseUrl: INFERENCE_BASE_URL,
+      apiKey: 'cf-test-token',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(result.models).toHaveLength(101);
+    expect(result.models.at(-1)?.id).toBe('@cf/test/model-100');
+  });
+
+  it('rejects a missing Account ID before making an HTTP request', async () => {
+    const fetchMock = vi.fn();
+    await expect(
+      adapter.discover({
+        providerId: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+        baseUrl:
+          'https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1',
+        apiKey: 'cf-test-token',
+        fetchImpl: fetchMock as unknown as typeof fetch,
+      }),
+    ).rejects.toMatchObject({ code: 'missing_account_id' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('preserves actionable HTTP permission errors from Cloudflare', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({ success: false, errors: [{ message: 'Forbidden' }] }),
+        { status: 403 },
+      ),
+    );
+    await expect(
+      adapter.discover({
+        providerId: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+        baseUrl: INFERENCE_BASE_URL,
+        apiKey: 'cf-test-token',
+        fetchImpl: fetchMock as unknown as typeof fetch,
+      }),
+    ).rejects.toMatchObject({ code: 'insufficient_permissions', status: 403 });
+  });
+});
+
+describe('Cloudflare Workers AI inference', () => {
+  const tools = [
+    {
+      functionDeclarations: [
+        {
+          name: 'lookup',
+          description: 'Look something up',
+          parameters: {
+            type: Type.OBJECT,
+            properties: { query: { type: Type.STRING } },
+          },
+        },
+      ],
+    },
+  ];
+
+  it('uses the account-scoped OpenAI Chat Completions endpoint and bearer token', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: 'Cloudflare OK' }, finish_reason: 'stop' }],
+          usage: { prompt_tokens: 5, completion_tokens: 2, total_tokens: 7 },
+        }),
+        { status: 200 },
+      ),
+    );
+    const generator = createOpenAICompatibleContentGenerator({
+      id: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+      baseUrl: INFERENCE_BASE_URL,
+      apiKey: 'cf-test-token',
+      model: CLOUDFLARE_DEFAULT_MODEL,
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    expect(generator).toBeInstanceOf(OpenAICompatibleChatGenerator);
+
+    const response = await generator.generateContent(
+      {
+        model: CLOUDFLARE_DEFAULT_MODEL,
+        contents: [{ role: 'user', parts: [{ text: 'Reply with OK.' }] }],
+      },
+      'cf-prompt',
+      LlmRole.MAIN,
+    );
+
+    expect(response.text).toBe('Cloudflare OK');
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(`${INFERENCE_BASE_URL}/chat/completions`);
+    expect((init.headers as Record<string, string>).Authorization).toBe(
+      'Bearer cf-test-token',
+    );
+  });
+
+  it('omits tool declarations when discovery has not confirmed tool support', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: 'No tools needed' }, finish_reason: 'stop' }],
+        }),
+        { status: 200 },
+      ),
+    );
+    const generator = createOpenAICompatibleContentGenerator({
+      id: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+      baseUrl: INFERENCE_BASE_URL,
+      apiKey: 'cf-test-token',
+      model: CLOUDFLARE_DEFAULT_MODEL,
+      modelCapabilities: {},
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    await generator.generateContent(
+      {
+        model: CLOUDFLARE_DEFAULT_MODEL,
+        contents: [{ role: 'user', parts: [{ text: 'hello' }] }],
+        config: { tools },
+      },
+      'cf-no-tools',
+      LlmRole.MAIN,
+    );
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+    expect(body).not.toHaveProperty('tools');
+    expect(body).not.toHaveProperty('tool_choice');
+    expect(body).not.toHaveProperty('reasoning_effort');
+  });
+
+  it('sends tool declarations only when discovery explicitly confirms support', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: 'Ready' }, finish_reason: 'stop' }],
+        }),
+        { status: 200 },
+      ),
+    );
+    const generator = createOpenAICompatibleContentGenerator({
+      id: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+      baseUrl: INFERENCE_BASE_URL,
+      apiKey: 'cf-test-token',
+      model: CLOUDFLARE_DEFAULT_MODEL,
+      modelCapabilities: { toolCalling: true },
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    await generator.generateContent(
+      {
+        model: CLOUDFLARE_DEFAULT_MODEL,
+        contents: [{ role: 'user', parts: [{ text: 'use a tool' }] }],
+        config: { tools },
+      },
+      'cf-tools',
+      LlmRole.MAIN,
+    );
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+    expect(body).toHaveProperty('tools');
+    expect(body).toHaveProperty('tool_choice');
+  });
+});
