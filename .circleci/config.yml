@@ -1,25 +1,245 @@
-# CircleCI config — Windows sandbox testing only.
-# Independent of GitHub Actions (.github/workflows/ci.yml); the GitHub
-# "Windows Sandbox" job remains the required gate. This pipeline provides a
-# second Windows environment (Server 2022 vs GitHub's Server 2025) and a
-# faster, windows-only iteration loop for the native sandbox helper.
+# CircleCI config — complete Windows test suite (mirrors the Linux GitHub
+# Actions jobs in .github/workflows/ci.yml).
+#
+# Purpose: verify that M31A works completely on Windows. This is independent
+# of GitHub Actions; the GitHub "Windows Sandbox" job remains the required
+# gate there. Jobs run on master pushes only to bound Windows VM credits.
+#
+# Parity notes vs .github/workflows/ci.yml:
+#   - Single Node version (20, per .nvmrc) instead of the 20.x/22.x matrix.
+#     The dimension under test here is the OS, not the Node minor.
+#   - actionlint/yamllint steps are omitted on Windows (tooling setup in
+#     scripts/lint.js targets POSIX); those checks still run on Linux.
+#   - The GitHub "Windows Sandbox" job retains its own copy of the sandbox
+#     steps; the windows-sandbox job below is the same suite on Server 2022.
 version: 2.1
 
 jobs:
-  windows-sandbox:
+  windows-lint:
     machine:
-      image: windows-server-2022-gui:current
+      image: windows-default
     resource_class: windows.medium
     steps:
       - checkout
       - run:
           name: Show toolchain versions
           command: |
+            Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
             node --version
             npm --version
       - run:
           name: Install dependencies
-          command: npm ci
+          command: |
+            Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+            npm ci
+      - run:
+          name: Check lockfile
+          command: |
+            Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+            npm run check:lockfile
+      - run:
+          name: Build packages
+          command: |
+            Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+            npm run build
+      - run:
+          name: Typecheck
+          command: |
+            Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+            npm run typecheck
+      - run:
+          name: Check formatting
+          command: |
+            Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+            node scripts/lint.js --prettier
+      - run:
+          name: Check GitHub Actions pinning
+          command: |
+            Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+            node scripts/lint.js --check-github-actions-pinning
+      - run:
+          name: Run ESLint
+          command: |
+            Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+            node scripts/lint.js --eslint
+
+  windows-cli:
+    machine:
+      image: windows-default
+    resource_class: windows.medium
+    environment:
+      NO_COLOR: 'true'
+      M31A_TRUST_WORKSPACE: 'true'
+    steps:
+      - checkout
+      - run:
+          name: Show toolchain versions
+          command: |
+            Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+            node --version
+            npm --version
+      - run:
+          name: Install dependencies
+          command: |
+            Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+            npm ci
+      - run:
+          name: Build packages
+          command: |
+            Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+            npm run build
+      - run:
+          name: Run CLI tests
+          command: |
+            Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+            npm run test:ci --workspace '@m31a/cli' -- --coverage.enabled=false
+      - run:
+          name: Bundle CLI
+          command: |
+            Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+            npm run bundle
+      - run:
+          name: Smoke test bundle
+          command: node ./bundle/m31a.js --version
+      - run:
+          name: Smoke test npx tarball
+          command: |
+            Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+            $tarball = (npm pack | Select-Object -Last 1).Trim()
+            $smokeDir = Join-Path $env:TEMP 'm31a-smoke-test'
+            New-Item -ItemType Directory -Force $smokeDir | Out-Null
+            Move-Item $tarball $smokeDir -Force
+            Push-Location $smokeDir
+            npm init -y | Out-Null
+            npm install --no-audit --no-fund --ignore-scripts "./$tarball"
+            if ($LASTEXITCODE -ne 0) { throw "tarball install failed" }
+            & .\node_modules\.bin\m31a.cmd --version
+            if ($LASTEXITCODE -ne 0) { throw "tarball smoke test failed" }
+      - store_test_results:
+          path: packages/cli
+
+  windows-others:
+    machine:
+      image: windows-default
+    resource_class: windows.medium
+    environment:
+      NO_COLOR: 'true'
+      M31A_TRUST_WORKSPACE: 'true'
+    steps:
+      - checkout
+      - run:
+          name: Show toolchain versions
+          command: |
+            Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+            node --version
+            npm --version
+      - run:
+          name: Install dependencies
+          command: |
+            Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+            npm ci
+      - run:
+          name: Build packages
+          command: |
+            Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+            npm run build
+      - run:
+          name: Run core/genai/devtools/test-utils tests
+          command: |
+            Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+            npm run test:ci --workspace '@m31a/core' --workspace '@m31a/genai' --workspace '@m31a/devtools' --workspace '@m31a/test-utils' --if-present -- --coverage.enabled=false
+            if ($LASTEXITCODE -ne 0) { throw "package tests failed" }
+            npm run test:proof-graph:coverage --workspace '@m31a/core'
+            if ($LASTEXITCODE -ne 0) { throw "proof-graph coverage tests failed" }
+            npm run test:shell-environment:coverage --workspace '@m31a/core'
+            if ($LASTEXITCODE -ne 0) { throw "shell-environment coverage tests failed" }
+      - run:
+          name: Run script and SEA launcher tests
+          command: |
+            Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+            npm run test:scripts
+            if ($LASTEXITCODE -ne 0) { throw "script tests failed" }
+            npm run test:sea-launch
+            if ($LASTEXITCODE -ne 0) { throw "sea-launch tests failed" }
+      - run:
+          name: Bundle CLI
+          command: |
+            Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+            npm run bundle
+      - run:
+          name: Smoke test bundle
+          command: node ./bundle/m31a.js --version
+      - run:
+          name: Smoke test npx tarball
+          command: |
+            Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+            $tarball = (npm pack | Select-Object -Last 1).Trim()
+            $smokeDir = Join-Path $env:TEMP 'm31a-smoke-test'
+            New-Item -ItemType Directory -Force $smokeDir | Out-Null
+            Move-Item $tarball $smokeDir -Force
+            Push-Location $smokeDir
+            npm init -y | Out-Null
+            npm install --no-audit --no-fund --ignore-scripts "./$tarball"
+            if ($LASTEXITCODE -ne 0) { throw "tarball install failed" }
+            & .\node_modules\.bin\m31a.cmd --version
+            if ($LASTEXITCODE -ne 0) { throw "tarball smoke test failed" }
+      - store_test_results:
+          path: packages/core
+
+  windows-integrations:
+    machine:
+      image: windows-default
+    resource_class: windows.medium
+    environment:
+      NO_COLOR: 'true'
+    steps:
+      - checkout
+      - run:
+          name: Show toolchain versions
+          command: |
+            Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+            node --version
+            npm --version
+      - run:
+          name: Validate and test telegram-serverless
+          command: |
+            Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+            Push-Location integrations/telegram-serverless
+            npm ci
+            if ($LASTEXITCODE -ne 0) { throw "telegram-serverless npm ci failed" }
+            npm run validate
+            if ($LASTEXITCODE -ne 0) { throw "telegram-serverless validate failed" }
+            npm run test:ci
+            if ($LASTEXITCODE -ne 0) { throw "telegram-serverless tests failed" }
+      - run:
+          name: Validate and test remote-cloud
+          command: |
+            Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+            Push-Location integrations/remote-cloud
+            npm ci
+            if ($LASTEXITCODE -ne 0) { throw "remote-cloud npm ci failed" }
+            npm run validate
+            if ($LASTEXITCODE -ne 0) { throw "remote-cloud validate failed" }
+            npm run test:ci
+            if ($LASTEXITCODE -ne 0) { throw "remote-cloud tests failed" }
+
+  windows-sandbox:
+    machine:
+      image: windows-default
+    resource_class: windows.medium
+    steps:
+      - checkout
+      - run:
+          name: Show toolchain versions
+          command: |
+            Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+            node --version
+            npm --version
+      - run:
+          name: Install dependencies
+          command: |
+            Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+            npm ci
       - run:
           name: Compile Windows sandbox helper
           command: |
@@ -36,7 +256,10 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "M31aSandbox.cs compilation failed with exit code $LASTEXITCODE" }
       - run:
           name: Run Windows sandbox tests
+          environment:
+            M31A_TRUST_WORKSPACE: 'true'
           command: |
+            Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
             $env:M31A_TRUST_WORKSPACE = 'true'
             npm run test:ci --workspace '@m31a/core' -- --coverage.enabled=false src/sandbox/windows/WindowsSandboxManager.test.ts src/services/sandboxManager.integration.test.ts
       - store_test_results:
@@ -45,6 +268,22 @@ jobs:
 workflows:
   test:
     jobs:
+      - windows-lint:
+          filters:
+            branches:
+              only: master
+      - windows-cli:
+          filters:
+            branches:
+              only: master
+      - windows-others:
+          filters:
+            branches:
+              only: master
+      - windows-integrations:
+          filters:
+            branches:
+              only: master
       - windows-sandbox:
           filters:
             branches:
