@@ -80,9 +80,24 @@ A `m31a` message may add `toolCalls`, `thoughts`, `tokens`, and `model`.
 `tokens` has `input`, `output`, `cached`, `total`, and optional `thoughts` and
 `tool` counts.
 
+Assistant messages created by the incremental recorder also carry a durable
+turn lifecycle (all additive; absent on legacy records):
+
+| Field | Meaning |
+| --- | --- |
+| `turnStatus` | `streaming`, `completed`, `interrupted`, `cancelled`, `failed`, or `superseded`. |
+| `turnId` | Logical assistant turn ID (equal to the message `id`). |
+| `attemptId` / `attemptIndex` | Latest model execution attempt reflected by this message. |
+| `promptId` / `userMessageId` | Initiating request and preceding user message, when known. |
+| `startedAt` / `completedAt` | Turn start and terminal-transition timestamps. |
+
 A tool call record contains `id`, `name`, `args`, `result`, `status`,
 `timestamp`, and optional `agentId`, `displayName`, `description`,
-`resultDisplay`, and `renderOutputAsMarkdown`.
+`resultDisplay`, `renderOutputAsMarkdown`, `executionStartedAt`, and
+`completedAt`. `status` moves `scheduled` → `validating`/`awaiting_approval`
+→ `executing` → `success`/`error`/`cancelled`; non-terminal transitions are
+journaled as `$patch` tool-call patches so a crash mid-execution is
+distinguishable from a tool that never ran.
 
 ## Control records
 
@@ -92,7 +107,18 @@ A tool call record contains `id`, `name`, `args`, `result`, `status`,
 | `{ "$patch": { ... } }` | Apply content, tool-call, ordering, or removal patches. |
 | `{ "$set": { ... } }` | Update metadata. Also used by legacy full-history checkpoints. |
 | `{ "$historyEvent": { ... } }` | Append a typed History V2 lifecycle or metadata event. |
+| `{ "$assistantDelta": { ... } }` | Append batched visible text (`id`, `attemptId`, monotonic `seq`, `text`, `timestamp`) to an in-flight assistant turn. |
+| `{ "$assistantTurn": { ... } }` | Record an assistant-turn attempt lifecycle transition (status, attempt index, model, prompt, timestamps, optional error). |
 | A record with `sessionId` and `projectHash` | Partial metadata update. |
+
+On load, `$assistantDelta`/`$assistantTurn` records are replayed into the
+canonical message plus a per-attempt list (`assistantAttempts` on the loaded
+`ConversationRecord`: attempt ID/index, status, model, prompt, timestamps,
+accumulated visible text, and error). Only the latest attempt's text is the
+canonical message content; earlier attempts that were superseded by a retry
+or failed remain inspectable in `assistantAttempts` without becoming model
+history. Replay is idempotent (`seq` ordering, terminal-status guards), and
+unknown record types are ignored, so older readers tolerate new journals.
 
 `$patch` may specify `id`, `content`, `toolCalls`, `updates`, `removeIds`, and
 `orderIds`. New `/rewind` operations create a separate branch instead of
@@ -110,6 +136,13 @@ and branch IDs, and a timestamp. Current event types are `branch.created` and
 - Tool output is capped at 50 KiB per record.
 - Recovery rewrites files atomically through a `.tmp-<pid>` file and rename.
   Unreadable files are preserved as `.unreadable-<timestamp>`.
+- Invalid or truncated individual lines (for example a partially written
+  final delta) are skipped; all valid preceding records are preserved.
+- Opening a session whose journal ends with an attempt still in `streaming`
+  status marks that attempt `interrupted` exactly once. Reopening is
+  idempotent. Interrupted tools are never re-run automatically: their
+  journaled status (`scheduled`, `executing`, `awaiting_approval`, … with no
+  result) means the outcome is unknown and may have had side effects.
 
 ## Working with sessions
 

@@ -104,6 +104,7 @@ export function useSessionResume({
       hasLoadedResumedSession.current = true;
       const historyData = convertSessionToHistoryFormats(
         resumedSessionData.conversation.messages,
+        resumedSessionData.conversation.assistantAttempts,
       );
       void loadHistoryForResume(
         historyData.uiHistory,

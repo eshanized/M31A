@@ -699,15 +699,55 @@ export class SessionSelector {
   }
 }
 
+const INTERRUPTED_TOOL_RESULT_DISPLAY =
+  'Tool execution was interrupted or cancelled before completion. It may have executed partially or completed — check system state before running again.';
+
+function assistantAttemptStatusLabel(
+  status: string | undefined,
+): string | undefined {
+  switch (status) {
+    case 'interrupted':
+    case 'streaming':
+      return 'Response interrupted before completion. Partial text recovered from the previous session.';
+    case 'cancelled':
+      return 'Response cancelled. Partial text recovered from the previous session.';
+    case 'failed':
+      return 'Response failed before completion. Partial text recovered from the previous session.';
+    case 'superseded':
+      return 'Earlier attempt superseded by a retry.';
+    default:
+      return undefined;
+  }
+}
+
 /**
  * Converts session/conversation data into UI history format.
+ *
+ * Assistant turns restored from the journal carry their durable lifecycle:
+ * non-completed text is shown with a subtle status line (never presented as
+ * a finished answer), and superseded/failed earlier attempts for the same
+ * turn are emitted as separate historical items before the canonical text
+ * when `assistantAttempts` (reconstructed on load) are supplied.
  */
 export function convertSessionToHistoryFormats(
   messages: ConversationRecord['messages'],
+  assistantAttempts?: ConversationRecord['assistantAttempts'],
 ): {
   uiHistory: HistoryItemWithoutId[];
 } {
   const uiHistory: HistoryItemWithoutId[] = [];
+  const attemptsByMessage = new Map<
+    string,
+    NonNullable<typeof assistantAttempts>
+  >();
+  for (const attempt of assistantAttempts ?? []) {
+    const list = attemptsByMessage.get(attempt.messageId) ?? [];
+    list.push(attempt);
+    attemptsByMessage.set(attempt.messageId, list);
+  }
+  for (const list of attemptsByMessage.values()) {
+    list.sort((a, b) => a.attemptIndex - b.attemptIndex);
+  }
 
   for (const msg of messages) {
     // Add thoughts if present
@@ -749,6 +789,25 @@ export function convertSessionToHistoryFormats(
       continue;
     }
 
+    // Earlier (superseded/failed) attempts for this turn are inspectable
+    // history: show their recovered text separately before the canonical
+    // response, clearly marked as not the completed answer.
+    if (msg.type === 'm31a') {
+      const attempts = attemptsByMessage.get(msg.id) ?? [];
+      const canonicalAttemptId = msg.attemptId ?? attempts.at(-1)?.attemptId;
+      for (const attempt of attempts) {
+        if (attempt.attemptId === canonicalAttemptId) continue;
+        if (!attempt.content.trim()) continue;
+        uiHistory.push({ type: MessageType.M31A, text: attempt.content });
+        uiHistory.push({
+          type: MessageType.INFO,
+          text:
+            assistantAttemptStatusLabel(attempt.status) ??
+            'Earlier attempt did not complete.',
+        });
+      }
+    }
+
     if (trimmedText) {
       let messageType: MessageType;
       switch (msg.type) {
@@ -779,6 +838,15 @@ export function convertSessionToHistoryFormats(
       });
     }
 
+    // Non-completed assistant turns are restored with their partial text
+    // but never presented as finished answers.
+    if (msg.type === 'm31a') {
+      const statusLabel = assistantAttemptStatusLabel(msg.turnStatus);
+      if (statusLabel) {
+        uiHistory.push({ type: MessageType.INFO, text: statusLabel });
+      }
+    }
+
     // Add tool calls if present
     if (
       msg.type !== 'user' &&
@@ -788,19 +856,35 @@ export function convertSessionToHistoryFormats(
     ) {
       uiHistory.push({
         type: 'tool_group',
-        tools: msg.toolCalls.map((tool) => ({
-          callId: tool.id,
-          name: tool.displayName || tool.name,
-          args: tool.args,
-          description: tool.description || '',
-          renderOutputAsMarkdown: tool.renderOutputAsMarkdown ?? true,
-          status:
-            tool.status === 'success'
-              ? CoreToolCallStatus.Success
-              : CoreToolCallStatus.Error,
-          resultDisplay: tool.resultDisplay,
-          confirmationDetails: undefined,
-        })),
+        tools: msg.toolCalls.map((tool) => {
+          const isNonTerminal =
+            tool.status !== 'success' &&
+            tool.status !== 'error' &&
+            tool.status !== 'cancelled';
+          return {
+            callId: tool.id,
+            name: tool.displayName || tool.name,
+            args: tool.args,
+            description: tool.description || '',
+            renderOutputAsMarkdown: tool.renderOutputAsMarkdown ?? true,
+            status:
+              tool.status === 'success'
+                ? CoreToolCallStatus.Success
+                : tool.status === 'cancelled'
+                  ? CoreToolCallStatus.Cancelled
+                  : CoreToolCallStatus.Error,
+            // A tool left scheduled/executing/awaiting approval by an
+            // interrupted session has an unknown outcome: it is shown as
+            // interrupted (never silently re-run) with its journaled
+            // execution state preserved on the record itself.
+            resultDisplay:
+              tool.resultDisplay ??
+              (isNonTerminal && !tool.result
+                ? INTERRUPTED_TOOL_RESULT_DISPLAY
+                : undefined),
+            confirmationDetails: undefined,
+          };
+        }),
       });
     }
   }

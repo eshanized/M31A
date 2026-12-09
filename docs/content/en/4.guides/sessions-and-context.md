@@ -23,6 +23,16 @@ m31a --delete-session 3
 `--resume`, `--session-id`, and `--session-file` are mutually exclusive.
 `--prompt-interactive` executes a prompt and then stays in the interactive UI.
 
+If a previous run ended mid-response (crash, closed terminal, cancelled
+request), resuming the session restores the partial assistant text that had
+already been received, marked with a short status line such as "Response
+interrupted before completion" — it is not presented as a finished answer,
+and earlier superseded retry attempts are shown separately. Tool calls that
+were still running keep their last recorded state; because they may have
+partially executed, check the workspace before asking M31A to continue, and
+expect the next prompt to start a fresh response rather than replaying the
+interrupted one.
+
 In-app, use:
 
 - `/chat` to browse history, preview transcripts, and switch between branches;

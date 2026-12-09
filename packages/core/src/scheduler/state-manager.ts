@@ -47,6 +47,7 @@ export class SchedulerStateManager {
     private readonly messageBus: MessageBus,
     private readonly schedulerId: string = ROOT_SCHEDULER_ID,
     private readonly onTerminalCall?: TerminalCallHandler,
+    private readonly onNonTerminalStatus?: (call: ToolCall) => void,
   ) {}
 
   getToolCall(callId: string): ToolCall | undefined {
@@ -138,6 +139,23 @@ export class SchedulerStateManager {
 
     const updatedCall = this.transitionCall(call, status, auxiliaryData);
     this.activeCalls.set(callId, updatedCall);
+
+    // Durable execution-state journaling: executing/awaiting-approval (and
+    // validating) transitions are recorded so a crash mid-tool is
+    // distinguishable from a tool that only reached `scheduled`. Scheduled
+    // is already journaled before execution begins; terminal outcomes are
+    // journaled with results by the completion path.
+    if (
+      status === CoreToolCallStatus.Executing ||
+      status === CoreToolCallStatus.AwaitingApproval ||
+      status === CoreToolCallStatus.Validating
+    ) {
+      try {
+        this.onNonTerminalStatus?.(updatedCall);
+      } catch {
+        // Journaling must never break tool execution.
+      }
+    }
 
     this.emitUpdate();
   }

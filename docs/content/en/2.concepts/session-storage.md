@@ -68,6 +68,35 @@ as a tool result arriving after a scheduled call are represented as patches.
 This keeps a durable trail and allows recovery from an interrupted process.
 Scheduled tool calls are recorded before execution for exactly that reason.
 
+### Incremental assistant-turn persistence and crash recovery
+
+Assistant responses are journaled *while they stream*, not only when they
+finish. Before model execution starts, the core recording service persists
+an assistant-turn shell (`streaming`) with a stable message/turn ID. As
+visible (non-thought) text arrives, it is appended as batched
+`$assistantDelta` records — flushed after roughly 1 KiB of buffered text, on
+a short idle timer, and always at lifecycle boundaries (completion,
+cancellation, failure, retry, tool scheduling). Write order is serialized
+through the existing append path; a failed flush keeps its buffer for the
+next attempt and records a persistence error instead of claiming success.
+
+Lifecycle transitions are appended as `$assistantTurn` records:
+`streaming` → `completed`, `cancelled`, `failed`, or `superseded` (a failed
+attempt replaced by a retry). Each attempt's received text is preserved
+separately (`assistantAttempts` on load); only the latest attempt becomes
+canonical conversation history, so a failed attempt is inspectable without
+being submitted to the model as a finished answer.
+
+If the process dies mid-stream, the next session open finds the attempt
+still `streaming`, marks it `interrupted` exactly once, and restores the
+last durably journaled text next to the original prompt. Truncated trailing
+lines from a torn write are skipped without losing earlier records. Text
+that never reached the journal (in the bounded batching window, or never
+delivered by the provider) cannot be recovered — the guarantee covers
+successfully committed journal data. Interrupted tool calls keep their last
+journaled status (`scheduled`/`executing`/`awaiting_approval` with no
+result); their outcome is unknown and they are never automatically re-run.
+
 ## 3. Listing, resuming, exporting
 
 ```bash

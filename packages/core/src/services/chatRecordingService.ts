@@ -36,7 +36,13 @@ import {
   type MessagePatchRecord,
   type MetadataUpdateRecord,
   type PartialMetadataRecord,
+  type AssistantAttemptRecord,
+  type AssistantDelta,
+  type AssistantTurnLifecycle,
+  type AssistantTurnStatus,
 } from './chatRecordingTypes.js';
+import { CoreToolCallStatus } from '../scheduler/types.js';
+import { coreEvents } from '../utils/events.js';
 export * from './chatRecordingTypes.js';
 
 /**
@@ -134,6 +140,126 @@ function isTextPart(part: unknown): part is { text: string } {
   return isStringProperty(part, 'text');
 }
 
+const ASSISTANT_TURN_STATUSES: ReadonlySet<string> = new Set([
+  'streaming',
+  'completed',
+  'interrupted',
+  'cancelled',
+  'failed',
+  'superseded',
+]);
+
+function isAssistantTurnStatus(value: unknown): value is AssistantTurnStatus {
+  return typeof value === 'string' && ASSISTANT_TURN_STATUSES.has(value);
+}
+
+function isNumberProperty<T extends string>(
+  obj: unknown,
+  prop: T,
+): obj is { [key in T]: number } {
+  return hasProperty(obj, prop) && typeof obj[prop] === 'number';
+}
+
+function isAssistantDelta(value: unknown): value is AssistantDelta {
+  return (
+    isRecordObject(value) &&
+    isStringProperty(value, 'id') &&
+    isStringProperty(value, 'attemptId') &&
+    isNumberProperty(value, 'seq') &&
+    isStringProperty(value, 'text') &&
+    isStringProperty(value, 'timestamp')
+  );
+}
+
+function isAssistantTurnLifecycle(
+  value: unknown,
+): value is AssistantTurnLifecycle {
+  return (
+    isRecordObject(value) &&
+    isAssistantTurnStatus(value['status']) &&
+    isStringProperty(value, 'id') &&
+    isStringProperty(value, 'attemptId') &&
+    isStringProperty(value, 'timestamp')
+  );
+}
+
+function isAssistantDeltaRecord(
+  record: unknown,
+): record is { $assistantDelta: AssistantDelta } {
+  return (
+    isObjectProperty(record, '$assistantDelta') &&
+    isAssistantDelta(record.$assistantDelta)
+  );
+}
+
+function isAssistantTurnRecord(
+  record: unknown,
+): record is { $assistantTurn: AssistantTurnLifecycle } {
+  return (
+    isObjectProperty(record, '$assistantTurn') &&
+    isAssistantTurnLifecycle(record.$assistantTurn)
+  );
+}
+
+/**
+ * Appends visible text to a message content value in place where possible.
+ * Streaming turns keep content as a plain string, so this is normally a
+ * string concatenation; part-array content merges into a trailing text part.
+ */
+function appendVisibleTextToContent(
+  content: PartListUnion,
+  text: string,
+): PartListUnion {
+  if (typeof content === 'string') {
+    return content + text;
+  }
+  if (Array.isArray(content)) {
+    const last = content.at(-1);
+    if (
+      last &&
+      isRecordObject(last) &&
+      isStringProperty(last, 'text') &&
+      !('functionCall' in last) &&
+      !('functionResponse' in last)
+    ) {
+      return [...content.slice(0, -1), { ...last, text: last.text + text }];
+    }
+    return [...content, { text }];
+  }
+  if (content && isRecordObject(content) && isStringProperty(content, 'text')) {
+    return { ...content, text: content.text + text };
+  }
+  return text;
+}
+
+interface AssistantAttemptAccum extends AssistantAttemptRecord {
+  /** Highest delta seq applied (replay idempotency). */
+  seqMax: number;
+  hasText: boolean;
+}
+
+function compareAttempts(
+  a: AssistantAttemptRecord,
+  b: AssistantAttemptRecord,
+): number {
+  if (a.startedAt !== b.startedAt) return a.startedAt < b.startedAt ? -1 : 1;
+  if (a.attemptIndex !== b.attemptIndex) return a.attemptIndex - b.attemptIndex;
+  return a.attemptId < b.attemptId ? -1 : a.attemptId > b.attemptId ? 1 : 0;
+}
+
+export interface AssistantTurnHandle {
+  turnId: string;
+  messageId: string;
+  attemptId: string;
+  attemptIndex: number;
+}
+
+export interface PersistenceErrorInfo {
+  code: string;
+  message: string;
+  timestamp: string;
+}
+
 function isRecordObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -147,6 +273,7 @@ interface MessageMeta {
   type: MessageRecord['type'];
   isResumable: boolean;
   contentFp: ContentFingerprint;
+  turnStatus?: AssistantTurnStatus;
 }
 
 interface ToolCallMeta {
@@ -307,6 +434,237 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
   let isTrackingMemoryScratchpadFreshness = false;
   let memoryScratchpadIsStale = false;
   let firstUserMessageStr: string | undefined;
+  const attemptsMap = new Map<string, AssistantAttemptAccum>();
+  const canonicalAttemptByMessage = new Map<
+    string,
+    { attemptId: string; attemptIndex: number }
+  >();
+
+  const upsertAttemptFromMessage = (record: MessageRecord): void => {
+    if (record.type !== 'm31a' || !isStringProperty(record, 'attemptId')) {
+      return;
+    }
+    const attemptId = record.attemptId;
+    const attemptIndex =
+      typeof record.attemptIndex === 'number' ? record.attemptIndex : 0;
+    const timestamp =
+      typeof record.timestamp === 'string'
+        ? record.timestamp
+        : new Date().toISOString();
+    let attempt = attemptsMap.get(attemptId);
+    if (!attempt) {
+      const initialText = options?.metadataOnly
+        ? ''
+        : partListUnionToString(record.content ?? '').trim()
+          ? partListUnionToString(record.content ?? '')
+          : '';
+      attempt = {
+        attemptId,
+        turnId:
+          typeof record.turnId === 'string' && record.turnId
+            ? record.turnId
+            : record.id,
+        messageId: record.id,
+        attemptIndex,
+        status: isAssistantTurnStatus(record.turnStatus)
+          ? record.turnStatus
+          : 'streaming',
+        model: record.model,
+        promptId: record.promptId,
+        userMessageId: record.userMessageId,
+        startedAt: record.startedAt ?? timestamp,
+        updatedAt: timestamp,
+        completedAt: record.completedAt,
+        content: initialText,
+        seqMax: 0,
+        hasText: initialText.length > 0,
+      };
+      attemptsMap.set(attemptId, attempt);
+    } else {
+      if (isAssistantTurnStatus(record.turnStatus)) {
+        attempt.status = record.turnStatus;
+      }
+      attempt.updatedAt = timestamp;
+      if (record.model) attempt.model = record.model;
+      if (record.promptId) attempt.promptId = record.promptId;
+      if (record.userMessageId) attempt.userMessageId = record.userMessageId;
+      if (record.completedAt) attempt.completedAt = record.completedAt;
+      if (!attempt.hasText && !options?.metadataOnly) {
+        const text = partListUnionToString(record.content ?? '');
+        if (text) {
+          attempt.content = text;
+          attempt.hasText = true;
+        }
+      }
+    }
+    const canonical = canonicalAttemptByMessage.get(record.id);
+    if (
+      !canonical ||
+      attemptIndex >= canonical.attemptIndex ||
+      canonical.attemptId === attemptId
+    ) {
+      canonicalAttemptByMessage.set(record.id, { attemptId, attemptIndex });
+    }
+  };
+
+  const deleteAttemptsForMessages = (messageIds: Iterable<string>): void => {
+    const removed = new Set(messageIds);
+    if (removed.size === 0) return;
+    for (const [attemptId, attempt] of attemptsMap) {
+      if (removed.has(attempt.messageId)) {
+        attemptsMap.delete(attemptId);
+      }
+    }
+    for (const messageId of removed) {
+      canonicalAttemptByMessage.delete(messageId);
+    }
+  };
+
+  const applyAssistantDelta = (delta: AssistantDelta): void => {
+    let attempt = attemptsMap.get(delta.attemptId);
+    if (!attempt) {
+      attempt = {
+        attemptId: delta.attemptId,
+        turnId: delta.id,
+        messageId: delta.id,
+        attemptIndex: 0,
+        status: 'streaming',
+        startedAt: delta.timestamp,
+        updatedAt: delta.timestamp,
+        content: '',
+        seqMax: 0,
+        hasText: false,
+      };
+      attemptsMap.set(delta.attemptId, attempt);
+    }
+    if (delta.seq <= attempt.seqMax) {
+      return; // Duplicate replay of an already-applied delta.
+    }
+    attempt.seqMax = delta.seq;
+    attempt.updatedAt = delta.timestamp;
+    if (delta.text) {
+      attempt.hasText = true;
+      if (!options?.metadataOnly) {
+        attempt.content += delta.text;
+      }
+    }
+    const canonical = canonicalAttemptByMessage.get(delta.id);
+    if (!canonical) {
+      canonicalAttemptByMessage.set(delta.id, {
+        attemptId: delta.attemptId,
+        attemptIndex: attempt.attemptIndex,
+      });
+    }
+    const isCanonical =
+      canonicalAttemptByMessage.get(delta.id)?.attemptId === delta.attemptId;
+    if (!options?.metadataOnly && isCanonical && delta.text) {
+      const existing = messagesMap.get(delta.id);
+      if (existing) {
+        existing.content = appendVisibleTextToContent(
+          existing.content ?? '',
+          delta.text,
+        );
+      }
+    }
+    if (options?.metadataOnly && isCanonical && delta.text) {
+      const kind = messageKinds.get(delta.id);
+      if (kind && !kind.isUser) {
+        kind.isResumable = true;
+      }
+    }
+  };
+
+  const applyAssistantTurn = (turn: AssistantTurnLifecycle): void => {
+    let attempt = attemptsMap.get(turn.attemptId);
+    const isTerminal = (status: AssistantTurnStatus): boolean =>
+      status !== 'streaming';
+    if (!attempt) {
+      attempt = {
+        attemptId: turn.attemptId,
+        turnId: turn.turnId || turn.id,
+        messageId: turn.id,
+        attemptIndex:
+          typeof turn.attemptIndex === 'number' ? turn.attemptIndex : 0,
+        status: turn.status,
+        model: turn.model,
+        promptId: turn.promptId,
+        userMessageId: turn.userMessageId,
+        startedAt: turn.startedAt ?? turn.timestamp,
+        updatedAt: turn.timestamp,
+        completedAt: turn.completedAt,
+        content: '',
+        seqMax: 0,
+        hasText: false,
+      };
+      attemptsMap.set(turn.attemptId, attempt);
+    } else {
+      // Never downgrade a terminal attempt (e.g. a redundant recovery pass
+      // must not turn a completed attempt into an interrupted one). A failed
+      // attempt may still be superseded by a later retry.
+      const downgrade =
+        isTerminal(attempt.status) &&
+        (turn.status === 'streaming' || turn.status === 'interrupted');
+      const completedOverwrite =
+        attempt.status === 'completed' && turn.status !== 'completed';
+      if (!downgrade && !completedOverwrite) {
+        attempt.status = turn.status;
+      }
+      attempt.updatedAt = turn.timestamp;
+      if (turn.model) attempt.model = turn.model;
+      if (turn.promptId) attempt.promptId = turn.promptId;
+      if (turn.userMessageId) attempt.userMessageId = turn.userMessageId;
+      if (turn.startedAt) attempt.startedAt = turn.startedAt;
+      if (turn.completedAt) attempt.completedAt = turn.completedAt;
+      if (turn.error) attempt.error = turn.error;
+      else if (turn.status === 'streaming') attempt.error = undefined;
+    }
+    const canonical = canonicalAttemptByMessage.get(turn.id);
+    const isNewerAttempt =
+      !canonical || attempt.attemptIndex >= canonical.attemptIndex;
+    if (isNewerAttempt) {
+      const previousCanonicalId = canonical?.attemptId;
+      canonicalAttemptByMessage.set(turn.id, {
+        attemptId: turn.attemptId,
+        attemptIndex: attempt.attemptIndex,
+      });
+      if (
+        turn.status === 'streaming' &&
+        previousCanonicalId &&
+        previousCanonicalId !== turn.attemptId &&
+        !options?.metadataOnly
+      ) {
+        // A fresh attempt restarts the canonical content; the previous
+        // attempt's text remains available in its own attempt record.
+        const existing = messagesMap.get(turn.id);
+        if (existing) {
+          existing.content = '';
+        }
+      }
+    }
+    if (!options?.metadataOnly) {
+      const existing = messagesMap.get(turn.id);
+      const isCanonical =
+        canonicalAttemptByMessage.get(turn.id)?.attemptId === turn.attemptId;
+      if (existing && existing.type === 'm31a' && isCanonical) {
+        existing.turnStatus = attempt.status;
+        existing.attemptId = attempt.attemptId;
+        existing.attemptIndex = attempt.attemptIndex;
+        existing.turnId = attempt.turnId;
+        if (attempt.model) existing.model = attempt.model;
+        if (attempt.promptId) existing.promptId = attempt.promptId;
+        if (attempt.userMessageId)
+          existing.userMessageId = attempt.userMessageId;
+        if (attempt.completedAt) existing.completedAt = attempt.completedAt;
+      }
+    } else if (
+      canonicalAttemptByMessage.get(turn.id)?.attemptId === turn.attemptId
+    ) {
+      const kind = messageKinds.get(turn.id);
+      if (kind && !kind.isUser && attempt.hasText) {
+        kind.isResumable = true;
+      }
+    }
+  };
 
   const applySinglePatch = (patch: MessagePatch) => {
     if (options?.metadataOnly) {
@@ -330,6 +688,23 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
     if ('content' in patch && patch.content !== undefined) {
       existing.content = patch.content;
     }
+    if (existing.type === 'm31a') {
+      if ('thoughts' in patch && patch.thoughts !== undefined) {
+        existing.thoughts = patch.thoughts;
+      }
+      if ('tokens' in patch && patch.tokens !== undefined) {
+        existing.tokens = patch.tokens;
+      }
+      if ('model' in patch && patch.model !== undefined) {
+        existing.model = patch.model;
+      }
+      if ('turnStatus' in patch && isAssistantTurnStatus(patch.turnStatus)) {
+        existing.turnStatus = patch.turnStatus;
+      }
+      if ('completedAt' in patch && patch.completedAt !== undefined) {
+        existing.completedAt = patch.completedAt;
+      }
+    }
     if (
       Array.isArray(patch.toolCalls) &&
       existing.type === 'm31a' &&
@@ -337,8 +712,26 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
     ) {
       for (const tcPatch of patch.toolCalls) {
         const tc = existing.toolCalls.find((t) => t.id === tcPatch.id);
-        if (tc && 'result' in tcPatch) {
+        if (!tc) continue;
+        if ('result' in tcPatch) {
           tc.result = tcPatch.result;
+        }
+        if (tcPatch.status) {
+          tc.status = tcPatch.status;
+          if (
+            tcPatch.status === CoreToolCallStatus.Executing &&
+            !tc.executionStartedAt
+          ) {
+            tc.executionStartedAt = tcPatch.statusTimestamp;
+          }
+          if (
+            (tcPatch.status === CoreToolCallStatus.Success ||
+              tcPatch.status === CoreToolCallStatus.Error ||
+              tcPatch.status === CoreToolCallStatus.Cancelled) &&
+            tcPatch.statusTimestamp
+          ) {
+            tc.completedAt = tcPatch.statusTimestamp;
+          }
         }
       }
     }
@@ -350,6 +743,10 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
       const record = JSON.parse(line) as unknown;
       if (isHistoryEventRecord(record)) {
         historyEvents.push(record.$historyEvent);
+      } else if (isAssistantDeltaRecord(record)) {
+        applyAssistantDelta(record.$assistantDelta);
+      } else if (isAssistantTurnRecord(record)) {
+        applyAssistantTurn(record.$assistantTurn);
       } else if (isRewindRecord(record)) {
         if (isTrackingMemoryScratchpadFreshness) {
           memoryScratchpadIsStale = true;
@@ -362,9 +759,12 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
             for (const removedId of removedIds) {
               messageKinds.delete(removedId);
             }
+            deleteAttemptsForMessages(removedIds);
           } else {
             messageIds.length = 0;
             messageKinds.clear();
+            attemptsMap.clear();
+            canonicalAttemptByMessage.clear();
           }
         } else {
           let found = false;
@@ -377,8 +777,11 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
             for (const id of idsToDelete) {
               messagesMap.delete(id);
             }
+            deleteAttemptsForMessages(idsToDelete);
           } else {
             messagesMap.clear();
+            attemptsMap.clear();
+            canonicalAttemptByMessage.clear();
           }
         }
       } else if (isMessagePatchRecord(record)) {
@@ -414,6 +817,7 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
             } else {
               messagesMap.delete(remId);
             }
+            deleteAttemptsForMessages([remId]);
           }
         }
         if (
@@ -489,7 +893,21 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
           }
         }
 
+        upsertAttemptFromMessage(record);
         if (!options?.metadataOnly) {
+          const canonical = canonicalAttemptByMessage.get(id);
+          const canonicalAttempt = canonical
+            ? attemptsMap.get(canonical.attemptId)
+            : undefined;
+          if (
+            canonicalAttempt &&
+            canonicalAttempt.hasText &&
+            !partListUnionToString(record.content ?? '')
+          ) {
+            // Attempt lines replayed before this message (rewritten files):
+            // restore the accumulated delta text onto the canonical message.
+            record.content = canonicalAttempt.content;
+          }
           messagesMap.set(id, record);
           if (options?.maxMessages && messagesMap.size > options.maxMessages) {
             const firstKey = messagesMap.keys().next().value;
@@ -508,6 +926,8 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
           Array.isArray(record.$set.messages)
         ) {
           messagesMap.clear();
+          attemptsMap.clear();
+          canonicalAttemptByMessage.clear();
           if (options?.metadataOnly) {
             messageIds.length = 0;
             messageKinds.clear();
@@ -527,6 +947,7 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
               } else {
                 messagesMap.set(id, msg);
               }
+              upsertAttemptFromMessage(msg);
 
               if (
                 !firstUserMessageStr &&
@@ -568,6 +989,7 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
               } else {
                 messagesMap.set(id, msg);
               }
+              upsertAttemptFromMessage(msg);
 
               if (
                 !firstUserMessageStr &&
@@ -622,6 +1044,15 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
       ? Array.from(messageKinds.values()).some((m) => m.isResumable)
       : hasResumableConversationContent(loadedMessages);
 
+    const assistantAttempts =
+      attemptsMap.size > 0
+        ? Array.from(attemptsMap.values())
+            .sort(compareAttempts)
+            .map(
+              ({ seqMax: _seqMax, hasText: _hasText, ...attempt }) => attempt,
+            )
+        : undefined;
+
     return {
       sessionId: metadata.sessionId,
       projectHash: metadata.projectHash,
@@ -632,6 +1063,7 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
       directories: metadata.directories,
       kind: metadata.kind,
       history: metadata.history,
+      ...(assistantAttempts ? { assistantAttempts } : {}),
       ...(metadata.externalSource
         ? { externalSource: metadata.externalSource }
         : {}),
@@ -799,6 +1231,19 @@ export class ChatRecordingService {
   private fullConversationCache: WeakRef<ConversationRecord> | null = null;
   private isCacheDirty = true;
   private ensuredConversationDir: string | null = null;
+  private attemptsMap = new Map<string, AssistantAttemptRecord>();
+  private attemptSeqMap = new Map<string, number>();
+  private canonicalAttemptByMessage = new Map<string, string>();
+  private activeAssistantTurn: AssistantTurnHandle | null = null;
+  private pendingDeltaText = '';
+  private deltaFlushTimer: ReturnType<typeof setTimeout> | null = null;
+  private preservedMessageIds = new Set<string>();
+  private persistenceError: PersistenceErrorInfo | null = null;
+  private persistenceErrorNotifiedCode: string | null = null;
+  /** Minimum accumulated visible bytes before a delta flush (bounded batching). */
+  assistantDeltaFlushBytes = 1024;
+  /** Idle milliseconds after which buffered deltas are flushed. */
+  assistantDeltaFlushMs = 150;
 
   constructor(context: AgentLoopContext) {
     this.context = context;
@@ -888,6 +1333,8 @@ export class ChatRecordingService {
           }
 
           this.rebuildIndexAndWindow(this.cachedConversation.messages);
+          this.hydrateAttemptsFromConversation(this.cachedConversation);
+          this.recoverInterruptedAssistantTurns();
 
           // Update the session ID in the existing file
           this.updateMetadata({ sessionId: this.sessionId });
@@ -904,8 +1351,10 @@ export class ChatRecordingService {
             messages: [...(resumedSessionData.conversation.messages ?? [])],
           };
           this.projectHash = this.cachedConversation.projectHash;
+          this.hydrateAttemptsFromConversation(this.cachedConversation);
           this.rewriteConversationFile(this.cachedConversation);
           this.rebuildIndexAndWindow(this.cachedConversation.messages);
+          this.recoverInterruptedAssistantTurns();
         }
       } else {
         // Create new session
@@ -1003,6 +1452,8 @@ export class ChatRecordingService {
           this.rebuildIndexAndWindow([]);
         } else {
           this.rebuildIndexAndWindow(this.cachedConversation.messages);
+          this.hydrateAttemptsFromConversation(this.cachedConversation);
+          this.recoverInterruptedAssistantTurns();
         }
       }
 
@@ -1028,6 +1479,7 @@ export class ChatRecordingService {
       type: msg.type,
       isResumable: isResumableMessageRecord(msg),
       contentFp: createFingerprint(msg.content),
+      turnStatus: msg.type === 'm31a' ? msg.turnStatus : undefined,
     });
     if (msg.type === 'm31a' && msg.toolCalls) {
       for (const tc of msg.toolCalls) {
@@ -1055,6 +1507,19 @@ export class ChatRecordingService {
     this.messageOrder = [];
     this.messageMetaMap.clear();
     this.toolCallMetaMap.clear();
+    this.preservedMessageIds.clear();
+    const messageIdSet = new Set(safeMessages.map((m) => m.id));
+    for (const [attemptId, attempt] of this.attemptsMap) {
+      if (!messageIdSet.has(attempt.messageId)) {
+        this.attemptsMap.delete(attemptId);
+        this.attemptSeqMap.delete(attemptId);
+      }
+    }
+    for (const messageId of this.canonicalAttemptByMessage.keys()) {
+      if (!messageIdSet.has(messageId)) {
+        this.canonicalAttemptByMessage.delete(messageId);
+      }
+    }
 
     for (const msg of safeMessages) {
       this.indexMessage(msg);
@@ -1097,11 +1562,42 @@ export class ChatRecordingService {
     } catch (error) {
       if (isNodeError(error) && error.code === 'ENOSPC') {
         this.conversationFile = null;
+        this.notePersistenceFailure(error, ENOSPC_WARNING_MESSAGE);
         debugLogger.warn(ENOSPC_WARNING_MESSAGE);
       } else {
         throw error;
       }
     }
+  }
+
+  private notePersistenceFailure(error: unknown, message: string): void {
+    const code =
+      isNodeError(error) && typeof error.code === 'string'
+        ? error.code
+        : 'UNKNOWN';
+    this.persistenceError = {
+      code,
+      message,
+      timestamp: new Date().toISOString(),
+    };
+    if (this.persistenceErrorNotifiedCode !== code) {
+      this.persistenceErrorNotifiedCode = code;
+      try {
+        coreEvents.emitFeedback('warning', message, error);
+      } catch {
+        // Feedback emission must never break recording paths.
+      }
+    }
+  }
+
+  /** Most recent persistence failure, or null when recording is healthy. */
+  getPersistenceError(): PersistenceErrorInfo | null {
+    return this.persistenceError;
+  }
+
+  /** True when journaling is unavailable (e.g. disabled after ENOSPC). */
+  isPersistenceDisabled(): boolean {
+    return this.persistenceError !== null && !this.conversationFile;
   }
 
   /**
@@ -1119,9 +1615,53 @@ export class ChatRecordingService {
       this.conversationFile = this.conversationFile + 'l';
     }
 
-    const { messages, memoryScratchpad, historyEvents, ...metadata } =
-      conversation;
+    const {
+      messages,
+      memoryScratchpad,
+      historyEvents,
+      assistantAttempts,
+      ...metadata
+    } = conversation;
     const lines: string[] = [JSON.stringify(metadata)];
+    // Attempt lifecycle/delta lines precede message lines: replay buffers
+    // delta text per attempt and the canonical message line then carries
+    // the latest attempt's final content without duplication.
+    const attemptsToWrite = (
+      assistantAttempts ?? Array.from(this.attemptsMap.values())
+    ).sort(compareAttempts);
+    for (const attempt of attemptsToWrite) {
+      lines.push(
+        JSON.stringify({
+          $assistantTurn: {
+            id: attempt.messageId,
+            turnId: attempt.turnId,
+            attemptId: attempt.attemptId,
+            attemptIndex: attempt.attemptIndex,
+            status: attempt.status,
+            model: attempt.model,
+            promptId: attempt.promptId,
+            userMessageId: attempt.userMessageId,
+            startedAt: attempt.startedAt,
+            completedAt: attempt.completedAt,
+            timestamp: attempt.completedAt ?? attempt.updatedAt,
+            error: attempt.error,
+          },
+        }),
+      );
+      if (attempt.content) {
+        lines.push(
+          JSON.stringify({
+            $assistantDelta: {
+              id: attempt.messageId,
+              attemptId: attempt.attemptId,
+              seq: 1,
+              text: attempt.content,
+              timestamp: attempt.updatedAt,
+            },
+          }),
+        );
+      }
+    }
     for (const msg of messages) {
       lines.push(JSON.stringify(msg));
     }
@@ -1335,6 +1875,571 @@ export class ChatRecordingService {
       );
       throw error;
     }
+  }
+
+  private deleteAttemptsForMessages(messageIds: Iterable<string>): void {
+    const removed = new Set(messageIds);
+    for (const [attemptId, attempt] of this.attemptsMap) {
+      if (removed.has(attempt.messageId)) {
+        this.attemptsMap.delete(attemptId);
+        this.attemptSeqMap.delete(attemptId);
+      }
+    }
+    if (removed.size > 0) {
+      this.syncAttemptsToCache();
+    }
+  }
+
+  private syncAttemptsToCache(): void {
+    if (!this.cachedConversation) return;
+    if (this.attemptsMap.size === 0) {
+      delete this.cachedConversation.assistantAttempts;
+      return;
+    }
+    this.cachedConversation.assistantAttempts = Array.from(
+      this.attemptsMap.values(),
+    ).sort(compareAttempts);
+  }
+
+  private hydrateAttemptsFromConversation(
+    conversation: ConversationRecord,
+  ): void {
+    this.attemptsMap.clear();
+    this.attemptSeqMap.clear();
+    this.canonicalAttemptByMessage.clear();
+    for (const source of conversation.assistantAttempts ?? []) {
+      const attempt: AssistantAttemptRecord = { ...source };
+      this.attemptsMap.set(attempt.attemptId, attempt);
+      this.attemptSeqMap.set(attempt.attemptId, 0);
+      const canonicalMessageId = attempt.messageId;
+      const current = this.attemptsMap.get(
+        this.canonicalAttemptByMessage.get(canonicalMessageId) ?? '',
+      );
+      if (!current || attempt.attemptIndex >= current.attemptIndex) {
+        this.canonicalAttemptByMessage.set(
+          canonicalMessageId,
+          attempt.attemptId,
+        );
+      }
+    }
+    // Derive attempt stubs for canonical messages that carry lifecycle
+    // fields but have no attempt record (partial journals).
+    for (const msg of conversation.messages ?? []) {
+      if (
+        msg.type !== 'm31a' ||
+        typeof msg.attemptId !== 'string' ||
+        this.attemptsMap.has(msg.attemptId)
+      ) {
+        continue;
+      }
+      const attempt: AssistantAttemptRecord = {
+        attemptId: msg.attemptId,
+        turnId: msg.turnId ?? msg.id,
+        messageId: msg.id,
+        attemptIndex:
+          typeof msg.attemptIndex === 'number' ? msg.attemptIndex : 0,
+        status: isAssistantTurnStatus(msg.turnStatus)
+          ? msg.turnStatus
+          : 'streaming',
+        model: msg.model,
+        promptId: msg.promptId,
+        userMessageId: msg.userMessageId,
+        startedAt: msg.startedAt ?? msg.timestamp,
+        updatedAt: msg.timestamp,
+        completedAt: msg.completedAt,
+        content: partListUnionToString(msg.content ?? ''),
+      };
+      this.attemptsMap.set(attempt.attemptId, attempt);
+      this.attemptSeqMap.set(attempt.attemptId, 0);
+      this.canonicalAttemptByMessage.set(msg.id, attempt.attemptId);
+    }
+    this.syncAttemptsToCache();
+  }
+
+  /** Current status of an attempt, or undefined when unknown. */
+  getAssistantAttemptStatus(
+    attemptId: string,
+  ): AssistantTurnStatus | undefined {
+    return this.attemptsMap.get(attemptId)?.status;
+  }
+
+  /** All reconstructed attempts for a canonical message, oldest first. */
+  getAssistantAttempts(messageId: string): AssistantAttemptRecord[] {
+    return Array.from(this.attemptsMap.values())
+      .filter((a) => a.messageId === messageId)
+      .sort(compareAttempts);
+  }
+
+  /**
+   * Marks every still-streaming attempt as interrupted. Called on session
+   * load: a `streaming` attempt found in a journal being opened belongs to a
+   * process that is no longer running it. Idempotent — the appended terminal
+   * lifecycle record means the next open finds no streaming attempts.
+   */
+  recoverInterruptedAssistantTurns(): AssistantAttemptRecord[] {
+    const recovered: AssistantAttemptRecord[] = [];
+    const now = new Date().toISOString();
+    for (const attempt of this.attemptsMap.values()) {
+      if (attempt.status !== 'streaming') continue;
+      attempt.status = 'interrupted';
+      attempt.updatedAt = now;
+      attempt.completedAt = now;
+      attempt.error ??= 'Session ended before the assistant turn completed.';
+      this.appendRecord({
+        $assistantTurn: {
+          id: attempt.messageId,
+          turnId: attempt.turnId,
+          attemptId: attempt.attemptId,
+          attemptIndex: attempt.attemptIndex,
+          status: 'interrupted',
+          model: attempt.model,
+          promptId: attempt.promptId,
+          userMessageId: attempt.userMessageId,
+          startedAt: attempt.startedAt,
+          completedAt: now,
+          timestamp: now,
+          error: attempt.error,
+        },
+      });
+      if (
+        this.canonicalAttemptByMessage.get(attempt.messageId) ===
+        attempt.attemptId
+      ) {
+        const msg = this.cachedConversation?.messages.find(
+          (m) => m.id === attempt.messageId,
+        );
+        if (msg && msg.type === 'm31a') {
+          msg.turnStatus = 'interrupted';
+          msg.completedAt = now;
+        }
+      }
+      recovered.push(attempt);
+    }
+    if (recovered.length > 0) {
+      this.syncAttemptsToCache();
+    }
+    return recovered;
+  }
+
+  /**
+   * Persists the start of a logical assistant turn before model execution.
+   * The canonical message (id = turnId) exists in the journal from this
+   * point, so a crash before completion still recovers the turn shell.
+   */
+  beginAssistantTurn(options: {
+    model?: string;
+    promptId?: string;
+    userMessageId?: string;
+  }): AssistantTurnHandle {
+    const turnId = randomUUID();
+    const attemptId = randomUUID();
+    const now = new Date().toISOString();
+    const attempt: AssistantAttemptRecord = {
+      attemptId,
+      turnId,
+      messageId: turnId,
+      attemptIndex: 0,
+      status: 'streaming',
+      model: options.model,
+      promptId: options.promptId,
+      userMessageId: options.userMessageId,
+      startedAt: now,
+      updatedAt: now,
+      content: '',
+    };
+    this.attemptsMap.set(attemptId, attempt);
+    this.attemptSeqMap.set(attemptId, 0);
+    this.canonicalAttemptByMessage.set(turnId, attemptId);
+    const handle: AssistantTurnHandle = {
+      turnId,
+      messageId: turnId,
+      attemptId,
+      attemptIndex: 0,
+    };
+    this.activeAssistantTurn = handle;
+    this.pendingDeltaText = '';
+    if (this.conversationFile && this.cachedConversation) {
+      const msg: MessageRecord = {
+        id: turnId,
+        timestamp: now,
+        type: 'm31a',
+        content: '',
+        model: options.model,
+        turnStatus: 'streaming',
+        turnId,
+        attemptId,
+        attemptIndex: 0,
+        promptId: options.promptId,
+        userMessageId: options.userMessageId,
+        startedAt: now,
+      };
+      this.pushMessage(msg);
+    }
+    this.syncAttemptsToCache();
+    return { ...handle };
+  }
+
+  private clearDeltaFlushTimer(): void {
+    if (this.deltaFlushTimer !== null) {
+      clearTimeout(this.deltaFlushTimer);
+      this.deltaFlushTimer = null;
+    }
+  }
+
+  private scheduleDeltaFlush(): void {
+    if (this.deltaFlushTimer !== null || !this.pendingDeltaText) return;
+    const timer = setTimeout(() => {
+      this.deltaFlushTimer = null;
+      this.flushAssistantTurn();
+    }, this.assistantDeltaFlushMs);
+    this.deltaFlushTimer = timer;
+    if (typeof timer === 'object' && timer !== null) {
+      timer.unref();
+    }
+  }
+
+  /**
+   * Buffers one visible-text chunk for the active attempt. In-memory state
+   * (attempt + canonical cache) is updated immediately; the journal append
+   * is batched by byte/time thresholds and flushed at lifecycle boundaries.
+   */
+  recordAssistantDelta(handle: AssistantTurnHandle, text: string): void {
+    if (!text) return;
+    const attempt = this.attemptsMap.get(handle.attemptId);
+    if (!attempt || attempt.status !== 'streaming') return;
+    attempt.content += text;
+    attempt.updatedAt = new Date().toISOString();
+    if (
+      this.canonicalAttemptByMessage.get(handle.messageId) === handle.attemptId
+    ) {
+      const msg = this.cachedConversation?.messages.find(
+        (m) => m.id === handle.messageId,
+      );
+      if (msg) {
+        msg.content = appendVisibleTextToContent(msg.content ?? '', text);
+      }
+    }
+    this.pendingDeltaText += text;
+    if (
+      Buffer.byteLength(this.pendingDeltaText, 'utf8') >=
+      this.assistantDeltaFlushBytes
+    ) {
+      this.flushAssistantTurn();
+    } else {
+      this.scheduleDeltaFlush();
+    }
+  }
+
+  /**
+   * Flushes buffered deltas for the active turn to the journal in order.
+   * On write failure the buffer is retained for the next flush attempt and
+   * the failure is recorded; it is never silently reported as persisted.
+   * Returns true only when the buffered text reached the journal.
+   */
+  flushAssistantTurn(): boolean {
+    if (!this.pendingDeltaText || !this.activeAssistantTurn) return true;
+    if (!this.conversationFile) return false;
+    const handle = this.activeAssistantTurn;
+    const attempt = this.attemptsMap.get(handle.attemptId);
+    if (!attempt) {
+      this.pendingDeltaText = '';
+      this.clearDeltaFlushTimer();
+      return true;
+    }
+    const seq = (this.attemptSeqMap.get(handle.attemptId) ?? 0) + 1;
+    const text = this.pendingDeltaText;
+    try {
+      this.appendRecord({
+        $assistantDelta: {
+          id: handle.messageId,
+          attemptId: handle.attemptId,
+          seq,
+          text,
+          timestamp: new Date().toISOString(),
+        },
+      });
+    } catch (error) {
+      this.notePersistenceFailure(
+        error,
+        'Failed to persist streaming assistant output; buffered content will be retried.',
+      );
+      debugLogger.error(
+        'Error flushing streaming assistant delta to chat history.',
+        error,
+      );
+      return false;
+    }
+    if (!this.conversationFile) {
+      // Recording was disabled during the append (e.g. ENOSPC): the delta
+      // did not reach the journal, so keep it buffered in memory.
+      return false;
+    }
+    this.attemptSeqMap.set(handle.attemptId, seq);
+    this.pendingDeltaText = '';
+    this.clearDeltaFlushTimer();
+    this.persistenceErrorNotifiedCode = null;
+    return true;
+  }
+
+  private appendAssistantLifecycle(
+    attempt: AssistantAttemptRecord,
+    status: AssistantTurnStatus,
+    timestamp: string,
+    error?: string,
+  ): void {
+    this.appendRecord({
+      $assistantTurn: {
+        id: attempt.messageId,
+        turnId: attempt.turnId,
+        attemptId: attempt.attemptId,
+        attemptIndex: attempt.attemptIndex,
+        status,
+        model: attempt.model,
+        promptId: attempt.promptId,
+        userMessageId: attempt.userMessageId,
+        startedAt: attempt.startedAt,
+        completedAt: timestamp,
+        timestamp,
+        error,
+      },
+    });
+  }
+
+  /**
+   * Transitions an attempt to a terminal non-completed status, flushing any
+   * buffered deltas first so received visible text survives the transition.
+   */
+  markAssistantAttemptTerminal(
+    handle: AssistantTurnHandle,
+    status: Exclude<AssistantTurnStatus, 'streaming' | 'completed'>,
+    error?: string,
+  ): void {
+    const attempt = this.attemptsMap.get(handle.attemptId);
+    if (!attempt || attempt.status !== 'streaming') return;
+    this.flushAssistantTurn();
+    const now = new Date().toISOString();
+    attempt.status = status;
+    attempt.updatedAt = now;
+    attempt.completedAt = now;
+    if (error) attempt.error = error;
+    this.appendAssistantLifecycle(attempt, status, now, error);
+    if (
+      this.canonicalAttemptByMessage.get(handle.messageId) === handle.attemptId
+    ) {
+      const msg = this.cachedConversation?.messages.find(
+        (m) => m.id === handle.messageId,
+      );
+      if (msg && msg.type === 'm31a') {
+        msg.turnStatus = status;
+        msg.completedAt = now;
+        this.indexMessage(msg);
+      }
+    }
+    if (this.activeAssistantTurn?.attemptId === handle.attemptId) {
+      this.activeAssistantTurn = null;
+      this.clearDeltaFlushTimer();
+    }
+    this.syncAttemptsToCache();
+  }
+
+  /**
+   * Starts a new attempt for an existing logical turn (retry). The previous
+   * attempt is superseded durably first; canonical content then restarts
+   * empty while the superseded attempt's text stays in attempt history.
+   */
+  beginAssistantAttempt(turnId: string): AssistantTurnHandle {
+    const priorAttempts = Array.from(this.attemptsMap.values())
+      .filter((a) => a.turnId === turnId)
+      .sort(compareAttempts);
+    const latest = priorAttempts.at(-1);
+    if (latest && latest.status === 'streaming') {
+      this.markAssistantAttemptTerminal(
+        {
+          turnId,
+          messageId: latest.messageId,
+          attemptId: latest.attemptId,
+          attemptIndex: latest.attemptIndex,
+        },
+        'superseded',
+      );
+    }
+    const attemptIndex = (latest?.attemptIndex ?? -1) + 1;
+    const attemptId = randomUUID();
+    const now = new Date().toISOString();
+    const messageId = latest?.messageId ?? turnId;
+    const attempt: AssistantAttemptRecord = {
+      attemptId,
+      turnId,
+      messageId,
+      attemptIndex,
+      status: 'streaming',
+      model: latest?.model,
+      promptId: latest?.promptId,
+      userMessageId: latest?.userMessageId,
+      startedAt: now,
+      updatedAt: now,
+      content: '',
+    };
+    this.attemptsMap.set(attemptId, attempt);
+    this.attemptSeqMap.set(attemptId, 0);
+    this.canonicalAttemptByMessage.set(messageId, attemptId);
+    const msg = this.cachedConversation?.messages.find(
+      (m) => m.id === messageId,
+    );
+    if (msg && msg.type === 'm31a') {
+      msg.content = '';
+      msg.turnStatus = 'streaming';
+      msg.attemptId = attemptId;
+      msg.attemptIndex = attemptIndex;
+      msg.startedAt = now;
+      delete msg.completedAt;
+      this.indexMessage(msg);
+    }
+    this.appendRecord({
+      $assistantTurn: {
+        id: messageId,
+        turnId,
+        attemptId,
+        attemptIndex,
+        status: 'streaming',
+        model: attempt.model,
+        promptId: attempt.promptId,
+        userMessageId: attempt.userMessageId,
+        startedAt: now,
+        timestamp: now,
+      },
+    });
+    const handle: AssistantTurnHandle = {
+      turnId,
+      messageId,
+      attemptId,
+      attemptIndex,
+    };
+    this.activeAssistantTurn = handle;
+    this.pendingDeltaText = '';
+    this.syncAttemptsToCache();
+    return { ...handle };
+  }
+
+  /**
+   * Commits a successfully completed assistant turn: flushes deltas, patches
+   * the canonical message with the final consolidated content (including
+   * queued thoughts/tokens, mirroring recordMessage), and records the
+   * completed lifecycle transition.
+   */
+  completeAssistantTurn(
+    handle: AssistantTurnHandle,
+    options: { content: PartListUnion; model?: string },
+  ): string {
+    const flushed = this.flushAssistantTurn();
+    const attempt = this.attemptsMap.get(handle.attemptId);
+    const now = new Date().toISOString();
+    const msg = this.cachedConversation?.messages.find(
+      (m) => m.id === handle.messageId,
+    );
+    const thoughts =
+      this.queuedThoughts.length > 0 ? this.queuedThoughts : undefined;
+    this.queuedThoughts = [];
+    const tokens = this.queuedTokens;
+    this.queuedTokens = null;
+    if (msg && msg.type === 'm31a') {
+      msg.content = options.content;
+      if (thoughts) msg.thoughts = thoughts;
+      if (tokens) msg.tokens = tokens;
+      if (options.model) msg.model = options.model;
+      msg.turnStatus = 'completed';
+      msg.completedAt = now;
+      msg.attemptId = handle.attemptId;
+      msg.attemptIndex = handle.attemptIndex;
+      msg.turnId = handle.turnId;
+      this.indexMessage(msg);
+    }
+    // Avoid duplicating the full content when the flushed deltas already
+    // replay to exactly the final content (the common plain-text case);
+    // the lifecycle record below still marks the turn completed.
+    const contentAlreadyJournaled =
+      flushed &&
+      typeof options.content === 'string' &&
+      attempt !== undefined &&
+      attempt.content === options.content;
+    if (!contentAlreadyJournaled || thoughts || tokens) {
+      this.appendRecord({
+        $patch: {
+          id: handle.messageId,
+          ...(contentAlreadyJournaled ? {} : { content: options.content }),
+          ...(thoughts ? { thoughts } : {}),
+          ...(tokens ? { tokens } : {}),
+          ...(options.model ? { model: options.model } : {}),
+          turnStatus: 'completed',
+          completedAt: now,
+        },
+      });
+    }
+    if (attempt) {
+      attempt.status = 'completed';
+      attempt.updatedAt = now;
+      attempt.completedAt = now;
+      if (options.model) attempt.model = options.model;
+      this.appendAssistantLifecycle(attempt, 'completed', now);
+    }
+    if (this.activeAssistantTurn?.attemptId === handle.attemptId) {
+      this.activeAssistantTurn = null;
+      this.clearDeltaFlushTimer();
+    }
+    this.syncAttemptsToCache();
+    return handle.messageId;
+  }
+
+  /**
+   * Records a non-terminal tool status transition (executing / awaiting
+   * approval / validating) on its canonical message so a crash mid-execution
+   * is distinguishable from a tool that never ran. Terminal outcomes continue
+   * to be recorded with their results via recordToolCalls.
+   */
+  recordToolCallStatus(
+    toolCallId: string,
+    status: import('../scheduler/types.js').CoreToolCallStatus,
+    statusTimestamp: string = new Date().toISOString(),
+  ): boolean {
+    if (!this.conversationFile || !this.cachedConversation) return false;
+    const meta = this.toolCallMetaMap.get(toolCallId);
+    if (!meta) return false;
+    const msg = this.cachedConversation.messages.find(
+      (m) => m.id === meta.messageId && m.type === 'm31a',
+    );
+    const tc =
+      msg && msg.type === 'm31a'
+        ? msg.toolCalls?.find((t) => t.id === toolCallId)
+        : undefined;
+    if (tc) {
+      tc.status = status;
+      if (status === CoreToolCallStatus.Executing && !tc.executionStartedAt) {
+        tc.executionStartedAt = statusTimestamp;
+      }
+      if (
+        (status === CoreToolCallStatus.Success ||
+          status === CoreToolCallStatus.Error ||
+          status === CoreToolCallStatus.Cancelled) &&
+        statusTimestamp
+      ) {
+        tc.completedAt = statusTimestamp;
+      }
+    }
+    try {
+      this.appendRecord({
+        $patch: {
+          id: meta.messageId,
+          toolCalls: [{ id: toolCallId, status, statusTimestamp }],
+        },
+      });
+    } catch (error) {
+      debugLogger.error(
+        'Error recording tool call status in chat history.',
+        error,
+      );
+      return false;
+    }
+    return true;
   }
 
   recordToolCalls(model: string, toolCalls: ToolCallRecord[]): void {
@@ -1664,12 +2769,20 @@ export class ChatRecordingService {
       archived: false,
     };
 
+    const forkedMessages = source.messages.slice(0, forkIndex);
+    const forkedMessageIds = new Set(forkedMessages.map((m) => m.id));
+    const forkedAttempts = (
+      source.assistantAttempts ?? Array.from(this.attemptsMap.values())
+    )
+      .filter((a) => forkedMessageIds.has(a.messageId))
+      .sort(compareAttempts);
+
     const conversation: ConversationRecord = {
       sessionId,
       projectHash: source.projectHash,
       startTime: now,
       lastUpdated: now,
-      messages: source.messages.slice(0, forkIndex),
+      messages: forkedMessages,
       ...(source.directories ? { directories: [...source.directories] } : {}),
       ...(source.activeSkills
         ? { activeSkills: [...source.activeSkills] }
@@ -1677,6 +2790,9 @@ export class ChatRecordingService {
       kind: 'main',
       history,
       historyEvents: [branchEvent],
+      ...(forkedAttempts.length > 0
+        ? { assistantAttempts: forkedAttempts }
+        : {}),
     };
 
     const chatsDir = path.join(
@@ -1693,10 +2809,46 @@ export class ChatRecordingService {
     }
 
     const filePath = path.join(chatsDir, fileName);
-    const { messages, historyEvents, ...metadata } = conversation;
+    const { messages, historyEvents, assistantAttempts, ...metadata } =
+      conversation;
+    const attemptLines = (assistantAttempts ?? []).flatMap((attempt) => {
+      const lines = [
+        JSON.stringify({
+          $assistantTurn: {
+            id: attempt.messageId,
+            turnId: attempt.turnId,
+            attemptId: attempt.attemptId,
+            attemptIndex: attempt.attemptIndex,
+            status: attempt.status,
+            model: attempt.model,
+            promptId: attempt.promptId,
+            userMessageId: attempt.userMessageId,
+            startedAt: attempt.startedAt,
+            completedAt: attempt.completedAt,
+            timestamp: attempt.completedAt ?? attempt.updatedAt,
+            error: attempt.error,
+          },
+        }),
+      ];
+      if (attempt.content) {
+        lines.push(
+          JSON.stringify({
+            $assistantDelta: {
+              id: attempt.messageId,
+              attemptId: attempt.attemptId,
+              seq: 1,
+              text: attempt.content,
+              timestamp: attempt.updatedAt,
+            },
+          }),
+        );
+      }
+      return lines;
+    });
     const contents =
       [
         JSON.stringify(metadata),
+        ...attemptLines,
         ...messages.map((message) => JSON.stringify(message)),
         ...(historyEvents ?? []).map((event) =>
           JSON.stringify({ $historyEvent: event }),
@@ -1821,7 +2973,10 @@ export class ChatRecordingService {
     };
   }
 
-  updateMessagesFromHistory(history: readonly HistoryTurn[]): void {
+  updateMessagesFromHistory(
+    history: readonly HistoryTurn[],
+    options?: { preserveMessageIds?: Iterable<string> },
+  ): void {
     if (!this.conversationFile || !this.cachedConversation) return;
 
     try {
@@ -1928,15 +3083,53 @@ export class ChatRecordingService {
       // 3. Reconcile removals, rollbacks, and ordering
       const historyIds = history.map((t) => t.id);
       const historyIdSet = new Set(historyIds);
-      const removedIds = previousMessageOrder.filter(
-        (id) => !historyIdSet.has(id),
+      // Messages preserved across an agent-history rollback (e.g. the user
+      // prompt and cancelled/interrupted assistant turn of a failed send)
+      // stay in the journal even though they are absent from the supplied
+      // canonical history. They remain inspectable in the session and are
+      // excluded from model-history reconstruction by status.
+      // Non-completed assistant turns are always preserved: they are absent
+      // from canonical model history by design (e.g. after resume
+      // conversion), and a history sync must not erase their recovered text
+      // from the journal. Explicit rewind remains available via rewindTo().
+      const implicitPreserved = previousMessageOrder.filter((id) => {
+        const status = this.messageMetaMap.get(id)?.turnStatus;
+        return status !== undefined && status !== 'completed';
+      });
+      const preservedSet = new Set<string>(
+        [
+          ...this.preservedMessageIds,
+          ...(options?.preserveMessageIds ?? []),
+          ...implicitPreserved,
+        ].filter(
+          (id) => previousMessageOrder.includes(id) && !historyIdSet.has(id),
+        ),
       );
+      const removedIds = previousMessageOrder.filter(
+        (id) => !historyIdSet.has(id) && !preservedSet.has(id),
+      );
+      const mergedOrder: string[] = [...historyIds];
+      for (const preservedId of previousMessageOrder.filter((id) =>
+        preservedSet.has(id),
+      )) {
+        const prevIdx = previousMessageOrder.indexOf(preservedId);
+        let insertAt = Math.min(prevIdx, mergedOrder.length);
+        for (let i = prevIdx - 1; i >= 0; i--) {
+          const predIdx = mergedOrder.indexOf(previousMessageOrder[i]);
+          if (predIdx !== -1) {
+            insertAt = predIdx + 1;
+            break;
+          }
+        }
+        mergedOrder.splice(insertAt, 0, preservedId);
+      }
 
       if (removedIds.length > 0) {
         const removedSet = new Set(removedIds);
         for (const remId of removedIds) {
           this.messageMetaMap.delete(remId);
         }
+        this.deleteAttemptsForMessages(removedSet);
         for (const [tcId, tcMeta] of this.toolCallMetaMap) {
           if (removedSet.has(tcMeta.messageId)) {
             this.toolCallMetaMap.delete(tcId);
@@ -1977,13 +3170,13 @@ export class ChatRecordingService {
           patchPayload.removeIds = removedIds;
         }
         if (orderChanged) {
-          patchPayload.orderIds = historyIds;
+          patchPayload.orderIds = mergedOrder;
         }
         this.appendRecord({ $patch: patchPayload });
         anyChange = true;
       }
 
-      const targetWindowIds = historyIds.slice(-MAX_HISTORY_MESSAGES);
+      const targetWindowIds = mergedOrder.slice(-MAX_HISTORY_MESSAGES);
       const cachedById = new Map(
         this.cachedConversation.messages.map((m) => [m.id, m]),
       );
@@ -2022,7 +3215,8 @@ export class ChatRecordingService {
         }
       }
 
-      this.messageOrder = historyIds;
+      this.messageOrder = mergedOrder;
+      this.preservedMessageIds = preservedSet;
       this.trimCachedMessages();
 
       if (anyChange) {

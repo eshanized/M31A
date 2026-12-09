@@ -130,6 +130,10 @@ export interface ToolCallRecord {
   result?: PartListUnion | null;
   status: Status;
   timestamp: string;
+  /** When execution actually started, when journaled (distinguishes scheduled from executing). */
+  executionStartedAt?: string;
+  /** When the tool reached a terminal state, when journaled. */
+  completedAt?: string;
   agentId?: string;
   /** Defense-in-depth flag: external read-only records must never become executable function calls. */
   isExternalReadOnly?: boolean;
@@ -153,6 +157,22 @@ export type ConversationRecordExtra =
       thoughts?: Array<ThoughtSummary & { timestamp: string }>;
       tokens?: TokensSummary | null;
       model?: string;
+      /**
+       * Durable assistant-turn lifecycle (additive; absent on legacy records,
+       * which must be treated as completed history, never as interrupted).
+       */
+      turnStatus?: AssistantTurnStatus;
+      /** Logical turn ID; equal to `id` for turns created by the incremental recorder. */
+      turnId?: string;
+      /** Latest attempt ID reflected by this canonical message. */
+      attemptId?: string;
+      attemptIndex?: number;
+      /** Request/prompt ID that initiated the turn, when known. */
+      promptId?: string;
+      /** Durable ID of the preceding user message, when known. */
+      userMessageId?: string;
+      startedAt?: string;
+      completedAt?: string;
     };
 
 /**
@@ -181,6 +201,12 @@ export interface ConversationRecord {
   history?: HistorySessionMetadata;
   /** Append-only History V2 lifecycle and organization events. */
   historyEvents?: HistoryEvent[];
+  /**
+   * Reconstructed per-attempt assistant execution history (derived from
+   * `$assistantDelta`/`$assistantTurn` journal records on load). Additive and
+   * optional; absent for sessions recorded before incremental persistence.
+   */
+  assistantAttempts?: AssistantAttemptRecord[];
   /** Provenance metadata when this session was imported from an external agent. */
   externalSource?: ExternalSessionProvenance;
 }
@@ -209,12 +235,102 @@ export interface RewindRecord {
 export interface ToolCallPatch {
   id: string;
   result?: PartListUnion | null;
+  /** Lifecycle status transition (e.g. scheduled -> executing) when present. */
+  status?: import('../scheduler/types.js').CoreToolCallStatus;
+  /** ISO timestamp of the status transition when present. */
+  statusTimestamp?: string;
+}
+
+/**
+ * Durable lifecycle of one logical assistant response (and of each model
+ * execution attempt made to produce it). `streaming` is the only non-terminal
+ * state; a journal that ends in `streaming` is recovered as `interrupted` on
+ * the next session open.
+ */
+export type AssistantTurnStatus =
+  | 'streaming'
+  | 'completed'
+  | 'interrupted'
+  | 'cancelled'
+  | 'failed'
+  | 'superseded';
+
+/**
+ * One model execution attempt for a logical assistant turn. Attempts are the
+ * durable/audit history of what was generated; only the latest (canonical)
+ * attempt's content is the conversation message. Failed attempts are
+ * preserved here without being promoted into canonical model history.
+ */
+export interface AssistantAttemptRecord {
+  attemptId: string;
+  /** Logical assistant turn ID (equal to the canonical message ID). */
+  turnId: string;
+  /** Canonical message ID this attempt belongs to. */
+  messageId: string;
+  attemptIndex: number;
+  status: AssistantTurnStatus;
+  model?: string;
+  /** Request/prompt ID that initiated the turn, when known. */
+  promptId?: string;
+  /** Durable ID of the preceding user message, when known. */
+  userMessageId?: string;
+  startedAt: string;
+  updatedAt: string;
+  completedAt?: string;
+  /** Accumulated visible assistant text received for this attempt. */
+  content: string;
+  error?: string;
+}
+
+/**
+ * Append-only incremental visible-text delta for an in-flight assistant turn.
+ * Deltas are batched by the recording service (byte/time thresholds) so a
+ * long stream does not rewrite the transcript per token; `seq` is monotonic
+ * per attempt and makes replay idempotent.
+ */
+export interface AssistantDelta {
+  /** Canonical message ID. */
+  id: string;
+  attemptId: string;
+  seq: number;
+  text: string;
+  timestamp: string;
+}
+
+export interface AssistantDeltaRecord {
+  $assistantDelta: AssistantDelta;
+}
+
+/** Lifecycle transition for an assistant turn attempt. */
+export interface AssistantTurnLifecycle {
+  /** Canonical message ID. */
+  id: string;
+  turnId: string;
+  attemptId: string;
+  attemptIndex: number;
+  status: AssistantTurnStatus;
+  model?: string;
+  promptId?: string;
+  userMessageId?: string;
+  startedAt?: string;
+  completedAt?: string;
+  timestamp: string;
+  error?: string;
+}
+
+export interface AssistantTurnRecord {
+  $assistantTurn: AssistantTurnLifecycle;
 }
 
 export interface MessagePatch {
   id: string;
   content?: PartListUnion;
   toolCalls?: ToolCallPatch[];
+  thoughts?: Array<ThoughtSummary & { timestamp: string }>;
+  tokens?: TokensSummary | null;
+  model?: string;
+  turnStatus?: AssistantTurnStatus;
+  completedAt?: string;
 }
 
 export interface MessagePatchRecord {
@@ -222,6 +338,11 @@ export interface MessagePatchRecord {
     id?: string;
     content?: PartListUnion;
     toolCalls?: ToolCallPatch[];
+    thoughts?: Array<ThoughtSummary & { timestamp: string }>;
+    tokens?: TokensSummary | null;
+    model?: string;
+    turnStatus?: AssistantTurnStatus;
+    completedAt?: string;
     updates?: MessagePatch[];
     removeIds?: string[];
     orderIds?: string[];

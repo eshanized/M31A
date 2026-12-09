@@ -1369,6 +1369,8 @@ describe('M31aChat', () => {
         'recordSyntheticMessage',
       );
 
+      await chat.initialize();
+
       // Attempt 1: returns invalid stream (triggering InvalidStreamError)
       vi.mocked(mockContentGenerator.generateContentStream)
         .mockImplementationOnce(async () =>
@@ -1419,28 +1421,40 @@ describe('M31aChat', () => {
         'successful retry response',
       );
 
-      // 2. recordMessage was only called for the successful turn
-      // (The failed attempt was NEVER recorded!)
-      const successfulCalls = recordMessageSpy.mock.calls.filter((call) => {
+      // 2. The failed attempt was never recorded as a canonical completed
+      // message. With incremental turn persistence it exists only as a
+      // superseded attempt record; the successful attempt completes the
+      // single canonical message (recordMessage is no longer used for
+      // model turns — completion goes through completeAssistantTurn).
+      const modelRecordCalls = recordMessageSpy.mock.calls.filter((call) => {
         const payload = call[0];
         return (
           typeof payload === 'object' &&
           payload !== null &&
-          payload.content === 'successful retry response'
+          payload.type === 'm31a'
         );
       });
-      const failedCalls = recordMessageSpy.mock.calls.filter((call) => {
-        const payload = call[0];
-        return (
-          typeof payload === 'object' &&
-          payload !== null &&
-          payload.content === ''
-        );
-      });
-
-      expect(successfulCalls.length).toBe(1);
-      expect(failedCalls.length).toBe(0);
+      expect(modelRecordCalls.length).toBe(0);
       expect(recordSyntheticMessageSpy).not.toHaveBeenCalled();
+
+      const attempts = chat
+        .getChatRecordingService()
+        .getAssistantAttempts(lastHistoryTurn.id);
+      expect(attempts.map((a) => a.status)).toEqual([
+        'superseded',
+        'completed',
+      ]);
+      expect(attempts[1].content).toBe('successful retry response');
+
+      const canonicalMessages = (
+        chat.getChatRecordingService().getConversation()?.messages ?? []
+      ).filter((m) => m.id === lastHistoryTurn.id);
+      expect(canonicalMessages).toHaveLength(1);
+      expect(canonicalMessages[0].type).toBe('m31a');
+      if (canonicalMessages[0].type === 'm31a') {
+        expect(canonicalMessages[0].content).toBe('successful retry response');
+        expect(canonicalMessages[0].turnStatus).toBe('completed');
+      }
 
       recordMessageSpy.mockRestore();
       recordSyntheticMessageSpy.mockRestore();
@@ -7563,6 +7577,225 @@ describe('M31aChat', () => {
       expect(mockContentGenerator.generateContentStream).toHaveBeenCalledTimes(
         4,
       );
+    });
+  });
+
+  describe('incremental session persistence', () => {
+    function textChunk(text: string, finishReason?: string) {
+      return {
+        candidates: [
+          {
+            content: { role: 'model', parts: [{ text }] },
+            ...(finishReason ? { finishReason } : {}),
+          },
+        ],
+      } as unknown as GenerateContentResponse;
+    }
+
+    it('journals streamed chunks incrementally and completes the turn', async () => {
+      await chat.initialize();
+      const service = chat.getChatRecordingService();
+      vi.mocked(mockContentGenerator.generateContentStream).mockImplementation(
+        async () =>
+          (async function* () {
+            yield textChunk('Hello ');
+            yield textChunk('brave ');
+            yield textChunk('world', 'STOP');
+          })(),
+      );
+
+      const stream = await chat.sendMessageStream(
+        { model: 'm31a-pro' },
+        'greet me',
+        'prompt-incremental-ok',
+        new AbortController().signal,
+        LlmRole.MAIN,
+      );
+      for await (const _ of stream) {
+        // consume
+      }
+
+      const conversation = service.getConversation();
+      const modelMessages = (conversation?.messages ?? []).filter(
+        (m) => m.type === 'm31a',
+      );
+      expect(modelMessages).toHaveLength(1);
+      const modelMsg = modelMessages[0];
+      if (modelMsg.type === 'm31a') {
+        expect(modelMsg.content).toBe('Hello brave world');
+        expect(modelMsg.turnStatus).toBe('completed');
+      }
+      expect(conversation?.assistantAttempts?.map((a) => a.status)).toEqual([
+        'completed',
+      ]);
+      // File journal (mock fs map) contains an incremental delta record.
+      const filePath = service.getConversationFilePath()!;
+      const journal = mockFileSystem.get(filePath) ?? '';
+      expect(journal).toContain('$assistantDelta');
+      expect(journal).toContain('Hello ');
+    });
+
+    it('preserves a mid-stream failed attempt as superseded after a successful retry', async () => {
+      await chat.initialize();
+      const service = chat.getChatRecordingService();
+      vi.mocked(mockContentGenerator.generateContentStream)
+        .mockImplementationOnce(async () =>
+          (async function* () {
+            // Visible text, then stream ends with no finish reason.
+            yield textChunk('Let me inspect the project: ');
+            yield textChunk('partial findings');
+          })(),
+        )
+        .mockImplementationOnce(async () =>
+          (async function* () {
+            yield textChunk('Inspection complete.', 'STOP');
+          })(),
+        );
+
+      const stream = await chat.sendMessageStream(
+        { model: 'm31a-pro' },
+        'inspect the project',
+        'prompt-incremental-retry',
+        new AbortController().signal,
+        LlmRole.MAIN,
+      );
+      for await (const _ of stream) {
+        // consume
+      }
+
+      const conversation = service.getConversation();
+      expect(conversation?.assistantAttempts?.map((a) => a.status)).toEqual([
+        'superseded',
+        'completed',
+      ]);
+      expect(conversation?.assistantAttempts?.[0].content).toBe(
+        'Let me inspect the project: partial findings',
+      );
+      const modelMessages = (conversation?.messages ?? []).filter(
+        (m) => m.type === 'm31a',
+      );
+      expect(modelMessages).toHaveLength(1);
+      const only = modelMessages[0];
+      if (only.type === 'm31a') {
+        expect(only.content).toBe('Inspection complete.');
+        expect(only.turnStatus).toBe('completed');
+      }
+      // Canonical model history contains only the successful answer.
+      const curated = chat.getHistory(true);
+      const modelTexts = curated
+        .filter((c) => c.role === 'model')
+        .map((c) => (c.parts ?? []).map((p) => p.text ?? '').join(''));
+      expect(modelTexts).toEqual(['Inspection complete.']);
+      // RETRY was surfaced to the UI stream consumer.
+      expect(mockContentGenerator.generateContentStream).toHaveBeenCalledTimes(
+        2,
+      );
+    });
+
+    it('preserves prompt and partial text on cancellation, marked cancelled', async () => {
+      await chat.initialize();
+      const service = chat.getChatRecordingService();
+      const controller = new AbortController();
+      vi.mocked(mockContentGenerator.generateContentStream).mockImplementation(
+        async () =>
+          (async function* () {
+            yield textChunk('first part ');
+            controller.abort();
+            yield textChunk('second part that may or may not land');
+            throw Object.assign(new Error('aborted'), {
+              name: 'AbortError',
+            });
+          })(),
+      );
+
+      const stream = await chat.sendMessageStream(
+        { model: 'm31a-pro' },
+        'cancel this request',
+        'prompt-incremental-cancel',
+        controller.signal,
+        LlmRole.MAIN,
+      );
+      await expect(
+        (async () => {
+          for await (const _ of stream) {
+            // consume
+          }
+        })(),
+      ).rejects.toThrow();
+
+      const conversation = service.getConversation();
+      const userMessages = (conversation?.messages ?? []).filter(
+        (m) => m.type === 'user',
+      );
+      expect(userMessages).toHaveLength(1);
+      const modelMessages = (conversation?.messages ?? []).filter(
+        (m) => m.type === 'm31a',
+      );
+      expect(modelMessages).toHaveLength(1);
+      const cancelled = modelMessages[0];
+      if (cancelled.type === 'm31a') {
+        expect(cancelled.turnStatus).toBe('cancelled');
+        expect(String(cancelled.content)).toContain('first part');
+      }
+      expect(conversation?.assistantAttempts?.[0].status).toBe('cancelled');
+      // Agent (model) history rolled back as before; the journal keeps the
+      // preserved turn even after a subsequent history sync.
+      service.updateMessagesFromHistory(chat.agentHistory.get());
+      const afterSync = service.getConversation();
+      expect(
+        (afterSync?.messages ?? []).some((m) => m.id === cancelled.id),
+      ).toBe(true);
+    });
+
+    it('keeps the last failed attempt inspectable when retries are exhausted', async () => {
+      await chat.initialize();
+      const service = chat.getChatRecordingService();
+      vi.mocked(mockContentGenerator.generateContentStream).mockImplementation(
+        async () =>
+          (async function* () {
+            yield textChunk('doomed partial output');
+            // No finish reason: every attempt fails validation.
+          })(),
+      );
+
+      const stream = await chat.sendMessageStream(
+        { model: 'm31a-pro' },
+        'this will fail',
+        'prompt-incremental-exhausted',
+        new AbortController().signal,
+        LlmRole.MAIN,
+      );
+      await expect(
+        (async () => {
+          for await (const _ of stream) {
+            // consume
+          }
+        })(),
+      ).rejects.toThrow(InvalidStreamError);
+
+      const conversation = service.getConversation();
+      const attempts = conversation?.assistantAttempts ?? [];
+      expect(attempts.length).toBeGreaterThan(0);
+      // All but the last attempt were superseded by a retry; the last failed.
+      expect(
+        attempts.slice(0, -1).every((a) => a.status === 'superseded'),
+      ).toBe(true);
+      expect(attempts.at(-1)?.status).toBe('failed');
+      expect(attempts.at(-1)?.content).toBe('doomed partial output');
+      const modelMsg = (conversation?.messages ?? []).find(
+        (m) => m.type === 'm31a',
+      );
+      if (modelMsg?.type === 'm31a') {
+        expect(modelMsg.turnStatus).toBe('failed');
+        expect(modelMsg.content).toBe('doomed partial output');
+      } else {
+        throw new Error('expected failed canonical m31a message');
+      }
+      // Failed output is not in curated model history.
+      const curatedTexts = chat
+        .getHistory(true)
+        .map((c) => (c.parts ?? []).map((p) => p.text ?? '').join(''));
+      expect(curatedTexts).not.toContain('doomed partial output');
     });
   });
 });

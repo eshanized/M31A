@@ -170,6 +170,24 @@ export function convertSessionToClientHistory(
       });
     } else if (msg.type === 'm31a') {
       seenFunctionResponseIds.clear();
+      // Incremental-persistence lifecycle: a text-only turn whose latest
+      // attempt did not complete (interrupted/cancelled/failed/superseded/
+      // still-streaming in a not-yet-recovered journal) is preserved in the
+      // session for inspection but must not be submitted to the model as a
+      // completed answer. Legacy records without turnStatus are unaffected.
+      // Turns carrying tool calls are still included so their (possibly
+      // synthesized interrupted) function responses keep pairing valid.
+      const turnStatus = 'turnStatus' in msg ? msg.turnStatus : undefined;
+      const hasExecutableToolCalls = (msg.toolCalls ?? []).some(
+        (tc) => !tc.isExternalReadOnly,
+      );
+      if (
+        turnStatus !== undefined &&
+        turnStatus !== 'completed' &&
+        !hasExecutableToolCalls
+      ) {
+        continue;
+      }
       const modelParts: Part[] = [];
 
       const contentParts = msg.content ? ensurePartArray(msg.content) : [];

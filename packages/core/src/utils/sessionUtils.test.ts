@@ -700,4 +700,114 @@ describe('convertSessionToClientHistory', () => {
       },
     ]);
   });
+
+  it.each([
+    'interrupted',
+    'cancelled',
+    'failed',
+    'superseded',
+    'streaming',
+  ] as const)(
+    'excludes a text-only %s assistant turn from model history',
+    (turnStatus) => {
+      const messages: ConversationRecord['messages'] = [
+        {
+          id: 'msg1',
+          type: 'user',
+          timestamp: '2024-01-01T10:00:00Z',
+          content: 'Do the thing',
+        },
+        {
+          id: 'msg2',
+          type: 'm31a',
+          timestamp: '2024-01-01T10:00:05Z',
+          content: 'partial answer that never completed',
+          turnStatus,
+          turnId: 'msg2',
+          attemptId: 'attempt-1',
+          attemptIndex: 0,
+        },
+        {
+          id: 'msg3',
+          type: 'user',
+          timestamp: '2024-01-01T10:01:00Z',
+          content: 'Continue please',
+        },
+      ];
+
+      const history = convertSessionToClientHistory(messages);
+
+      // The incomplete model turn is dropped; user turns remain valid and
+      // in order for coalescing on the next request.
+      expect(history.map((h) => h.id)).toEqual(['msg1', 'msg3']);
+    },
+  );
+
+  it('keeps a completed assistant turn and legacy turns without status', () => {
+    const messages: ConversationRecord['messages'] = [
+      {
+        id: 'msg1',
+        type: 'user',
+        timestamp: '2024-01-01T10:00:00Z',
+        content: 'First',
+      },
+      {
+        id: 'msg2',
+        type: 'm31a',
+        timestamp: '2024-01-01T10:00:05Z',
+        content: 'completed answer',
+        turnStatus: 'completed',
+      },
+      {
+        id: 'msg3',
+        type: 'user',
+        timestamp: '2024-01-01T10:01:00Z',
+        content: 'Second',
+      },
+      {
+        // Legacy record: no turnStatus. Must not be reinterpreted.
+        id: 'msg4',
+        type: 'm31a',
+        timestamp: '2024-01-01T10:01:05Z',
+        content: 'legacy answer',
+      },
+    ];
+
+    const history = convertSessionToClientHistory(messages);
+    expect(history.map((h) => h.id)).toEqual(['msg1', 'msg2', 'msg3', 'msg4']);
+  });
+
+  it('keeps an interrupted turn that carries tool calls so responses stay paired', () => {
+    const messages: ConversationRecord['messages'] = [
+      {
+        id: 'msg1',
+        type: 'user',
+        timestamp: '2024-01-01T10:00:00Z',
+        content: 'Run it',
+      },
+      {
+        id: 'msg2',
+        type: 'm31a',
+        timestamp: '2024-01-01T10:00:05Z',
+        content: 'running now',
+        turnStatus: 'interrupted',
+        toolCalls: [
+          {
+            id: 'call-1',
+            name: 'read_file',
+            args: { path: 'a.txt' },
+            status: CoreToolCallStatus.Executing,
+            timestamp: '2024-01-01T10:00:05Z',
+          },
+        ],
+      },
+    ];
+
+    const history = convertSessionToClientHistory(messages);
+    expect(history.map((h) => h.id)).toEqual(['msg1', 'msg2', 'msg2_response']);
+    const responsePart = history[2].content.parts?.[0];
+    expect(responsePart?.functionResponse?.response).toMatchObject({
+      error: 'Operation interrupted or cancelled.',
+    });
+  });
 });

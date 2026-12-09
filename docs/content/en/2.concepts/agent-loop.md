@@ -158,6 +158,16 @@ Subagent sessions are nested under the parent session ID. Recording scheduled
 tool calls before execution means an interrupted process still leaves a durable
 trace.
 
+Assistant turns follow the same rule during streaming: the turn shell is
+journaled before execution, visible text chunks are appended as batched
+deltas (never thought content), and completion, cancellation, failure, and
+retry supersession are recorded as lifecycle transitions. A retry preserves
+the failed attempt as inspectable `superseded` history while only the
+successful attempt becomes canonical model history. If the process dies
+mid-stream, session initialization marks the open attempt `interrupted` and
+restores its last journaled text; interrupted tools are reported with their
+last execution state and are never automatically re-run.
+
 On resume, `M31aChat` rebuilds history from the persisted record using the
 canonical converter, which preserves tool calls and thoughts. Compression can
 then collapse older tool output while protecting the most recent turns.

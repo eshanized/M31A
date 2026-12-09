@@ -92,6 +92,7 @@ export const useSessionBrowser = (
           // callback fails, the user retains their list and can choose another session.
           const historyData = convertSessionToHistoryFormats(
             conversation.messages,
+            conversation.assistantAttempts,
           );
           await onLoadHistory(
             historyData.uiHistory,
@@ -148,6 +149,7 @@ export const useSessionBrowser = (
 
         const historyData = convertSessionToHistoryFormats(
           resumedSessionData.conversation.messages,
+          resumedSessionData.conversation.assistantAttempts,
         );
         await onLoadHistory(
           historyData.uiHistory,

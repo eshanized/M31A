@@ -12,6 +12,7 @@ import {
   SESSION_FILE_PREFIX,
   type Storage,
   type MessageRecord,
+  type ConversationRecord,
   CoreToolCallStatus,
 } from '@m31a/core';
 import * as fs from 'node:fs/promises';
@@ -1531,7 +1532,7 @@ describe('convertSessionToHistoryFormats', () => {
     if (toolGroup.type === 'tool_group') {
       expect(toolGroup.tools).toHaveLength(2);
       expect(toolGroup.tools[0].status).toBe(CoreToolCallStatus.Error);
-      expect(toolGroup.tools[1].status).toBe(CoreToolCallStatus.Error); // Cancelled maps to error in this older format projection
+      expect(toolGroup.tools[1].status).toBe(CoreToolCallStatus.Cancelled); // Cancelled is preserved faithfully (not projected to error)
     } else {
       throw new Error('Expected tool_group history item');
     }
@@ -1692,5 +1693,132 @@ describe('convertSessionToHistoryFormats', () => {
       },
       { type: 'm31a', text: 'Done' },
     ]);
+  });
+
+  it('labels an interrupted assistant turn without presenting it as finished', () => {
+    const messages: MessageRecord[] = [
+      {
+        id: 'u1',
+        timestamp: new Date().toISOString(),
+        type: 'user',
+        content: 'Write the report',
+      },
+      {
+        id: 'a1',
+        timestamp: new Date().toISOString(),
+        type: 'm31a',
+        content: 'Drafting the report',
+        turnStatus: 'interrupted',
+      },
+    ];
+
+    const result = convertSessionToHistoryFormats(messages);
+    expect(result.uiHistory).toEqual([
+      { type: 'user', text: 'Write the report' },
+      { type: 'm31a', text: 'Drafting the report' },
+      {
+        type: 'info',
+        text: 'Response interrupted before completion. Partial text recovered from the previous session.',
+      },
+    ]);
+  });
+
+  it('labels a cancelled turn with no text with only a status line', () => {
+    const messages: MessageRecord[] = [
+      {
+        id: 'a1',
+        timestamp: new Date().toISOString(),
+        type: 'm31a',
+        content: '',
+        turnStatus: 'cancelled',
+      },
+    ];
+
+    const result = convertSessionToHistoryFormats(messages);
+    expect(result.uiHistory).toEqual([
+      {
+        type: 'info',
+        text: 'Response cancelled. Partial text recovered from the previous session.',
+      },
+    ]);
+  });
+
+  it('emits a superseded earlier attempt before the canonical response', () => {
+    const messages: MessageRecord[] = [
+      {
+        id: 'a1',
+        timestamp: new Date().toISOString(),
+        type: 'm31a',
+        content: 'final answer',
+        turnStatus: 'completed',
+        turnId: 'a1',
+        attemptId: 'attempt-2',
+        attemptIndex: 1,
+      },
+    ];
+    const attempts: ConversationRecord['assistantAttempts'] = [
+      {
+        attemptId: 'attempt-1',
+        turnId: 'a1',
+        messageId: 'a1',
+        attemptIndex: 0,
+        status: 'superseded',
+        startedAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:01Z',
+        content: 'earlier partial attempt',
+      },
+      {
+        attemptId: 'attempt-2',
+        turnId: 'a1',
+        messageId: 'a1',
+        attemptIndex: 1,
+        status: 'completed',
+        startedAt: '2026-01-01T00:00:02Z',
+        updatedAt: '2026-01-01T00:00:03Z',
+        content: 'final answer',
+      },
+    ];
+
+    const result = convertSessionToHistoryFormats(messages, attempts);
+    expect(result.uiHistory).toEqual([
+      { type: 'm31a', text: 'earlier partial attempt' },
+      {
+        type: 'info',
+        text: 'Earlier attempt superseded by a retry.',
+      },
+      { type: 'm31a', text: 'final answer' },
+    ]);
+  });
+
+  it('marks a tool left executing by an interrupted session as interrupted', () => {
+    const messages: MessageRecord[] = [
+      {
+        id: 'a1',
+        timestamp: new Date().toISOString(),
+        type: 'm31a',
+        content: 'running the tool',
+        turnStatus: 'interrupted',
+        toolCalls: [
+          {
+            id: 'call-1',
+            name: 'run_shell_command',
+            args: { command: 'make test' },
+            status: CoreToolCallStatus.Executing,
+            timestamp: new Date().toISOString(),
+            result: null,
+          },
+        ],
+      },
+    ];
+
+    const result = convertSessionToHistoryFormats(messages);
+    const toolGroup = result.uiHistory.find((i) => i.type === 'tool_group');
+    if (!toolGroup || toolGroup.type !== 'tool_group') {
+      throw new Error('Expected tool_group history item');
+    }
+    expect(toolGroup.tools[0].status).toBe(CoreToolCallStatus.Error);
+    expect(toolGroup.tools[0].resultDisplay).toContain(
+      'was interrupted or cancelled before completion',
+    );
   });
 });

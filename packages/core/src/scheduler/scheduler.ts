@@ -191,6 +191,17 @@ export class Scheduler {
       this.messageBus,
       this.schedulerId,
       (call) => logToolCall(this.config, new ToolCallEvent(call)),
+      (call) => {
+        try {
+          const client = this.config.getM31aClient?.();
+          client
+            ?.getChat?.()
+            ?.getChatRecordingService?.()
+            ?.recordToolCallStatus(call.request.callId, call.status);
+        } catch {
+          // Journaling must never break tool execution.
+        }
+      },
     );
     this.executor = new ToolExecutor(this.context);
 

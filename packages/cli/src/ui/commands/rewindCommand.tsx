@@ -56,7 +56,10 @@ async function rewindConversation(
     }
 
     const messages = resumedSessionData.conversation.messages ?? [];
-    const { uiHistory } = convertSessionToHistoryFormats(messages);
+    const { uiHistory } = convertSessionToHistoryFormats(
+      messages,
+      resumedSessionData.conversation.assistantAttempts,
+    );
     const clientHistory = convertSessionToClientHistory(messages);
     const previousSessionId = config.getSessionId();
 

@@ -53,6 +53,7 @@ import {
 } from '../telemetry/loggers.js';
 import {
   ChatRecordingService,
+  type AssistantTurnHandle,
   type ResumedSessionData,
 } from '../services/chatRecordingService.js';
 import {
@@ -620,6 +621,8 @@ export class M31aChat {
     const isContextManagementEnabled =
       this.context.config.isContextManagementEnabled();
 
+    let recordedUserMessageId: string | undefined;
+
     // Record user input - capture complete message with all parts (text, files, images, etc.)
     // but skip recording function responses (tool call results) as they should be stored in tool call records
     if (!isOriginalFunctionResponse) {
@@ -644,6 +647,7 @@ export class M31aChat {
           content: userMessageParts,
           displayContent: finalDisplayContent,
         });
+        recordedUserMessageId = id;
         this.agentHistory.push({ id, content: userContent });
       } else {
         // With Context Management, the client has already recorded the user message
@@ -663,7 +667,10 @@ export class M31aChat {
             content: userMessageParts,
             displayContent: finalDisplayContent,
           });
+          recordedUserMessageId = id;
           this.agentHistory.push({ id, content: userContent });
+        } else {
+          recordedUserMessageId = lastTurn.id;
         }
       }
     } else {
@@ -676,6 +683,7 @@ export class M31aChat {
         'user',
         userContent.parts || [],
       );
+      recordedUserMessageId = id;
 
       if (!isContextManagementEnabled) {
         if (binaryParts) {
@@ -740,6 +748,18 @@ export class M31aChat {
     // retried attempts never append duplicate synthetic turns.
     this.replaceEmptyTrailingUserTurn();
 
+    // Durable assistant-turn shell: created before model execution so that
+    // visible text can be journaled incrementally during streaming and an
+    // abrupt termination still recovers the partial response as interrupted.
+    // (Created after the repair sync above, which reconciles the journal to
+    // agentHistory and would otherwise remove the not-yet-in-history turn.)
+    let assistantTurn: AssistantTurnHandle | undefined =
+      this.chatRecordingService.beginAssistantTurn({
+        model,
+        promptId: prompt_id,
+        userMessageId: recordedUserMessageId,
+      });
+
     const requestHistory = this.getHistoryTurns(true);
 
     // One shared, additive retry budget per turn. The request, stream-recovery
@@ -754,6 +774,24 @@ export class M31aChat {
       let isSuccess = false;
       let caughtError: unknown = undefined;
 
+      const markAttempt = (
+        status: 'cancelled' | 'failed' | 'superseded',
+        error?: unknown,
+      ): void => {
+        if (!assistantTurn) return;
+        const message =
+          error instanceof Error
+            ? error.message.slice(0, 500)
+            : error !== undefined
+              ? String(error).slice(0, 500)
+              : undefined;
+        this.chatRecordingService.markAssistantAttemptTerminal(
+          assistantTurn,
+          status,
+          message,
+        );
+      };
+
       try {
         const maxAttempts = this.context.config.getMaxAttempts();
         let lastStreamError: unknown = undefined;
@@ -765,6 +803,14 @@ export class M31aChat {
           let hasVisibleContent = false;
           try {
             if (attempt > 0) {
+              // Durably supersede the previous attempt (preserving its
+              // visible text as inspectable attempt history) and start a
+              // fresh attempt before the UI can overwrite presentation.
+              if (assistantTurn) {
+                assistantTurn = this.chatRecordingService.beginAssistantAttempt(
+                  assistantTurn.turnId,
+                );
+              }
               yield { type: StreamEventType.RETRY };
             }
 
@@ -784,6 +830,7 @@ export class M31aChat {
               apiHistoryOverride,
               isOriginalFunctionResponse,
               retryBudget,
+              assistantTurn,
             );
             isConnectionPhase = false;
             for await (const chunk of stream) {
@@ -801,6 +848,7 @@ export class M31aChat {
             }
 
             if (error instanceof AgentExecutionStoppedError) {
+              markAttempt('cancelled', error);
               yield {
                 type: StreamEventType.AGENT_EXECUTION_STOPPED,
                 reason: error.reason,
@@ -810,6 +858,7 @@ export class M31aChat {
             }
 
             if (error instanceof AgentExecutionBlockedError) {
+              markAttempt('failed', error);
               yield {
                 type: StreamEventType.AGENT_EXECUTION_BLOCKED,
                 reason: error.reason,
@@ -827,6 +876,7 @@ export class M31aChat {
             if (isConnectionPhase) {
               // Connection phase errors have already been retried by retryWithBackoff.
               // If they bubble up here, they are exhausted or fatal.
+              markAttempt(signal.aborted ? 'cancelled' : 'failed', error);
               throw error;
             }
 
@@ -897,6 +947,9 @@ export class M31aChat {
               (layerAvailable || nudgeSignal !== undefined);
 
             if (canRetry) {
+              // The failed attempt's received text stays inspectable as
+              // superseded attempt history; it is not promoted to canonical.
+              markAttempt('superseded', error);
               if (layer !== undefined && layerAvailable) {
                 retryBudget.recordRetry(layer);
               }
@@ -938,6 +991,7 @@ export class M31aChat {
 
             // If we've aborted, we throw without logging a failure.
             if (signal.aborted) {
+              markAttempt('cancelled', error);
               throw error;
             }
 
@@ -946,6 +1000,7 @@ export class M31aChat {
               new ContentRetryFailureEvent(attempt + 1, errorType, model),
             );
 
+            markAttempt(isAbortError(error) ? 'cancelled' : 'failed', error);
             throw error;
           }
         }
@@ -962,10 +1017,33 @@ export class M31aChat {
                 caughtError.name === 'FatalCancellationError'));
           const originalLength = this.promptOriginalHistoryLength;
           const originalTokenCount = this.promptOriginalTokenCount;
+          // Any attempt still marked streaming here (abrupt generator
+          // termination, or an error path that did not mark it) is closed
+          // durably before rollback so received text is not lost.
+          if (
+            assistantTurn &&
+            this.chatRecordingService.getAssistantAttemptStatus(
+              assistantTurn.attemptId,
+            ) === 'streaming'
+          ) {
+            markAttempt(
+              isAborted ? 'cancelled' : 'failed',
+              caughtError ?? undefined,
+            );
+          }
+          const preserveIds = assistantTurn
+            ? [recordedUserMessageId, assistantTurn.messageId].filter(
+                (id): id is string => Boolean(id),
+              )
+            : undefined;
+          const preserveOption = preserveIds?.length
+            ? { preserveMessageIds: preserveIds }
+            : undefined;
           if (isAborted && originalLength !== undefined) {
             this.agentHistory.rollback(originalLength);
             this.chatRecordingService.updateMessagesFromHistory(
               this.agentHistory.get(),
+              preserveOption,
             );
             if (originalTokenCount !== undefined) {
               this.lastPromptTokenCount = originalTokenCount;
@@ -977,6 +1055,7 @@ export class M31aChat {
             this.agentHistory.rollback(historyLengthBefore);
             this.chatRecordingService.updateMessagesFromHistory(
               this.agentHistory.get(),
+              preserveOption,
             );
             this.lastPromptTokenCount = baselinePromptTokenCount;
           }
@@ -1123,6 +1202,7 @@ export class M31aChat {
     apiHistoryOverride?: Content[],
     isOriginalFunctionResponse: boolean = false,
     retryBudget?: RetryBudget,
+    assistantTurn?: AssistantTurnHandle,
   ): Promise<AsyncGenerator<GenerateContentResponse>> {
     // Last mile scrubbing to remove internal tracking properties (e.g. callIndex)
     // before sending to the M31A API. This whitelists only standard M31A fields.
@@ -1428,6 +1508,7 @@ export class M31aChat {
       streamResponse,
       originalRequest,
       isOriginalFunctionResponse,
+      assistantTurn,
     );
   }
 
@@ -1683,6 +1764,7 @@ export class M31aChat {
     streamResponse: AsyncGenerator<GenerateContentResponse>,
     originalRequest: GenerateContentParameters,
     isOriginalFunctionResponse: boolean = false,
+    assistantTurn?: AssistantTurnHandle,
   ): AsyncGenerator<GenerateContentResponse> {
     const modelResponseParts: Part[] = [];
 
@@ -1780,6 +1862,20 @@ export class M31aChat {
                 };
               }),
           );
+
+          // Incremental durable persistence: journal visible (non-thought)
+          // text as it arrives, batched by the recording service, so an
+          // abrupt termination recovers everything received so far.
+          if (assistantTurn) {
+            for (const part of content.parts) {
+              if (isValidNonThoughtTextPart(part) && part.text) {
+                this.chatRecordingService.recordAssistantDelta(
+                  assistantTurn,
+                  part.text,
+                );
+              }
+            }
+          }
         }
       }
 
@@ -1975,7 +2071,18 @@ export class M31aChat {
     // Also flush when there are thoughts or a tool call (even with no text)
     // so that BeforeTool hooks always see the latest transcript state.
     let id: string;
-    if (responseText || hasThoughts || hasToolCall) {
+    if (assistantTurn) {
+      // Commit the pre-created durable turn with the final consolidated
+      // content (same content rule as the legacy recordMessage path) and
+      // mark the attempt completed. Deltas were already journaled above.
+      id = this.chatRecordingService.completeAssistantTurn(assistantTurn, {
+        model,
+        content:
+          responseText || hasThoughts || hasToolCall
+            ? responseText
+            : consolidatedParts,
+      });
+    } else if (responseText || hasThoughts || hasToolCall) {
       id = this.chatRecordingService.recordMessage({
         model,
         type: 'm31a',
@@ -2037,6 +2144,14 @@ export class M31aChat {
   }
 
   /**
+   * Flushes any buffered streaming deltas for the active assistant turn.
+   * Callers use this on orderly shutdown; lifecycle transitions also flush.
+   */
+  flushAssistantTurn(): boolean {
+    return this.chatRecordingService.flushAssistantTurn();
+  }
+
+  /**
    * Records completed tool calls with full metadata.
    * This is called by external components when tool calls complete, before sending responses to M31A.
    */
@@ -2059,6 +2174,7 @@ export class M31aChat {
         result: call.response?.responseParts || null,
         status: call.status,
         timestamp: new Date().toISOString(),
+        completedAt: new Date().toISOString(),
         agentId:
           typeof call.response?.data?.['agentId'] === 'string'
             ? call.response.data['agentId']
