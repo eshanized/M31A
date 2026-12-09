@@ -4206,10 +4206,15 @@ describe('loadCliConfig settings persistence callbacks', () => {
     expect(tokenrouterConfig.getModel()).toBe('z-ai/glm-5.2');
 
     vi.stubEnv('CLOUDFLARE_API_TOKEN', 'cf-test-token');
-    vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', '0123456789abcdef0123456789abcdef');
+    vi.stubEnv(
+      'CLOUDFLARE_ACCOUNT_ID',
+      '0123456789abcdef0123456789abcdef',
+    );
     vi.stubEnv('CLOUDFLARE_MODEL', '');
     process.argv = ['node', 'script.js', '--provider', 'cloudflare-workers-ai'];
-    const cloudflareArgv = await parseArguments(createTestMergedSettings());
+    const cloudflareArgv = await parseArguments(
+      createTestMergedSettings(),
+    );
     const cloudflareSettings = createMockSettings();
     const cloudflareConfig = await loadCliConfig(
       cloudflareSettings.merged,
@@ -4222,7 +4227,9 @@ describe('loadCliConfig settings persistence callbacks', () => {
 
     vi.stubEnv('CLOUDFLARE_MODEL', '@cf/meta/custom-model');
     process.argv = ['node', 'script.js', '--provider', 'cloudflare-workers-ai'];
-    const overrideCloudflareArgv = await parseArguments(createTestMergedSettings());
+    const overrideCloudflareArgv = await parseArguments(
+      createTestMergedSettings(),
+    );
     const overrideCloudflareSettings = createMockSettings();
     const overrideCloudflareConfig = await loadCliConfig(
       overrideCloudflareSettings.merged,
