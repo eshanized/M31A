@@ -516,9 +516,14 @@ public class M31aSandbox {
     ) {
         SecurityIdentifier lowSid = new SecurityIdentifier("S-1-16-4096");
 
-        // Mandatory-label templates: NW (No Write Up) for allowed paths,
-        // NR (No Read Up) for forbidden paths so a Low-integrity child cannot
-        // read them even where a DACL entry would otherwise grant access.
+        // Mandatory-label templates: NW (No Write Up) at Low integrity for
+        // allowed paths; NR (No Read Up) at Medium integrity for forbidden
+        // paths so a Low-integrity child's read AND write are denied by the
+        // mandatory-integrity check on the objects themselves, regardless of
+        // DACL allow entries inherited from allowed parents. (Labeling a
+        // parent does not relabel existing children, and an integrity-SID
+        // deny ACE alone does not match during DACL access checks, so
+        // phase 1 captures and phase 3 labels every existing descendant.)
         IntPtr pSdAllowDir = IntPtr.Zero;
         IntPtr pSdAllowFile = IntPtr.Zero;
         IntPtr pSdDenyDir = IntPtr.Zero;
@@ -534,8 +539,8 @@ public class M31aSandbox {
         bool templatesOk =
             ConvertStringSecurityDescriptorToSecurityDescriptor("S:(ML;OICI;NW;;;LW)", 1, out pSdAllowDir, out sdSize) &&
             ConvertStringSecurityDescriptorToSecurityDescriptor("S:(ML;;NW;;;LW)", 1, out pSdAllowFile, out sdSize) &&
-            ConvertStringSecurityDescriptorToSecurityDescriptor("S:(ML;OICI;NR;;;LW)", 1, out pSdDenyDir, out sdSize) &&
-            ConvertStringSecurityDescriptorToSecurityDescriptor("S:(ML;;NR;;;LW)", 1, out pSdDenyFile, out sdSize);
+            ConvertStringSecurityDescriptorToSecurityDescriptor("S:(ML;OICI;NR;;;ME)", 1, out pSdDenyDir, out sdSize) &&
+            ConvertStringSecurityDescriptorToSecurityDescriptor("S:(ML;;NR;;;ME)", 1, out pSdDenyFile, out sdSize);
         if (templatesOk) {
             GetSecurityDescriptorSacl(pSdAllowDir, out saclPresent, out pSaclAllowDir, out saclDefaulted);
             GetSecurityDescriptorSacl(pSdAllowFile, out saclPresent, out pSaclAllowFile, out saclDefaulted);
@@ -551,28 +556,37 @@ public class M31aSandbox {
                 return false;
             }
 
-            // Phase 1: capture originals (read-only) for every path we will
-            // modify. Paths owned by a live peer's journal are skipped: that
+            // Phase 1: capture originals (read-only) for every object we
+            // will modify, including existing descendants of directory
+            // roots. Paths owned by a live peer's journal are skipped: that
             // helper applies equivalent restrictions and will restore them.
+            // Forbidden ownership wins over allowed ownership on overlap.
+            HashSet<string> denyOwned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> allowOwned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
             foreach (string path in forbiddenPaths) {
-                if (liveJournaledPaths.Contains(path) || registry.Entries.ContainsKey(path)) continue;
                 bool isDir = Directory.Exists(path);
                 if (!isDir && !File.Exists(path)) continue;
+                if (liveJournaledPaths.Contains(path)) {
+                    denyOwned.Add(path);
+                    continue;
+                }
                 try {
-                    registry.Entries[path] = CaptureDescriptor(path, isDir);
+                    CaptureSubtree(path, isDir, registry, denyOwned, null);
                 } catch (Exception e) {
-                    Console.Error.WriteLine("Error: Failed to capture original descriptor for forbidden path " + path + ": " + e.Message);
+                    Console.Error.WriteLine("Error: Failed to capture original descriptors under forbidden path " + path + ": " + e.Message);
                     return false;
                 }
             }
             foreach (string path in allowedPaths) {
-                if (liveJournaledPaths.Contains(path) || registry.Entries.ContainsKey(path)) continue;
+                if (denyOwned.Contains(path)) continue;
                 bool isDir = Directory.Exists(path);
                 if (!isDir && !File.Exists(path)) continue;
+                if (liveJournaledPaths.Contains(path)) continue;
                 try {
-                    registry.Entries[path] = CaptureDescriptor(path, isDir);
+                    CaptureSubtree(path, isDir, registry, allowOwned, denyOwned);
                 } catch (Exception e) {
-                    Console.Error.WriteLine("Error: Failed to capture original descriptor for allowed path " + path + ": " + e.Message);
+                    Console.Error.WriteLine("Error: Failed to capture original descriptors under allowed path " + path + ": " + e.Message);
                     return false;
                 }
             }
@@ -585,12 +599,13 @@ public class M31aSandbox {
                 return false;
             }
 
-            // Phase 3a: deny ACE + NR label on forbidden paths.
-            foreach (string path in forbiddenPaths) {
-                if (!registry.Entries.ContainsKey(path)) continue;
-                bool isDir = registry.Entries[path].IsDirectory;
+            // Phase 3a: deny ACE + Medium/NR label on every forbidden-owned
+            // object (roots and existing descendants).
+            foreach (CapturedDescriptor cap in registry.Entries.Values) {
+                if (!denyOwned.Contains(cap.Path)) continue;
+                string path = cap.Path;
                 try {
-                    if (isDir) {
+                    if (cap.IsDirectory) {
                         DirectorySecurity ds = Directory.GetAccessControl(path);
                         ds.AddAccessRule(new FileSystemAccessRule(lowSid, FileSystemRights.FullControl, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Deny));
                         Directory.SetAccessControl(path, ds);
@@ -599,7 +614,7 @@ public class M31aSandbox {
                         fs.AddAccessRule(new FileSystemAccessRule(lowSid, FileSystemRights.FullControl, AccessControlType.Deny));
                         File.SetAccessControl(path, fs);
                     }
-                    uint labelResult = SetNamedSecurityInfo(path, SE_FILE_OBJECT, LABEL_SECURITY_INFORMATION, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, isDir ? pSaclDenyDir : pSaclDenyFile);
+                    uint labelResult = SetNamedSecurityInfo(path, SE_FILE_OBJECT, LABEL_SECURITY_INFORMATION, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, cap.IsDirectory ? pSaclDenyDir : pSaclDenyFile);
                     if (labelResult != 0) {
                         Console.Error.WriteLine("Error: SetNamedSecurityInfo(NR label) failed for " + path + " with error " + labelResult);
                         return false;
@@ -610,12 +625,15 @@ public class M31aSandbox {
                 }
             }
 
-            // Phase 3b: allow ACE + NW label on allowed paths.
-            foreach (string path in allowedPaths) {
-                if (!registry.Entries.ContainsKey(path)) continue;
-                bool isDir = registry.Entries[path].IsDirectory;
+            // Phase 3b: allow ACE + Low/NW label on every allowed-owned
+            // object. Relabeling existing descendants (implicitly Medium) to
+            // Low is what lets the Low-integrity child write to pre-existing
+            // subdirectories and files; new objects inherit the Low label.
+            foreach (CapturedDescriptor cap in registry.Entries.Values) {
+                if (!allowOwned.Contains(cap.Path)) continue;
+                string path = cap.Path;
                 try {
-                    if (isDir) {
+                    if (cap.IsDirectory) {
                         DirectorySecurity ds = Directory.GetAccessControl(path);
                         ds.AddAccessRule(new FileSystemAccessRule(lowSid, FileSystemRights.Modify, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
                         Directory.SetAccessControl(path, ds);
@@ -624,7 +642,7 @@ public class M31aSandbox {
                         fs.AddAccessRule(new FileSystemAccessRule(lowSid, FileSystemRights.Modify, AccessControlType.Allow));
                         File.SetAccessControl(path, fs);
                     }
-                    uint labelResult = SetNamedSecurityInfo(path, SE_FILE_OBJECT, LABEL_SECURITY_INFORMATION, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, isDir ? pSaclAllowDir : pSaclAllowFile);
+                    uint labelResult = SetNamedSecurityInfo(path, SE_FILE_OBJECT, LABEL_SECURITY_INFORMATION, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, cap.IsDirectory ? pSaclAllowDir : pSaclAllowFile);
                     if (labelResult != 0) {
                         Console.Error.WriteLine("Error: SetNamedSecurityInfo(NW label) failed for " + path + " with error " + labelResult);
                         return false;
@@ -645,6 +663,66 @@ public class M31aSandbox {
     }
 
     // --- Descriptor capture/restore ---
+
+    private static void CaptureOne(DescriptorRestoreRegistry registry, HashSet<string> owned, string path, bool isDir) {
+        if (!registry.Entries.ContainsKey(path)) {
+            registry.Entries[path] = CaptureDescriptor(path, isDir);
+        }
+        owned.Add(path);
+    }
+
+    private static void CaptureSubtree(string rootPath, bool rootIsDir, DescriptorRestoreRegistry registry, HashSet<string> owned, HashSet<string> pruneOwned) {
+        CaptureOne(registry, owned, rootPath, rootIsDir);
+        if (!rootIsDir) return;
+        foreach (string entry in EnumerateDescendants(rootPath)) {
+            if (pruneOwned != null && pruneOwned.Contains(entry)) continue;
+            bool entryIsDir = Directory.Exists(entry);
+            if (!entryIsDir && !File.Exists(entry)) continue;
+            if (registry.Entries.ContainsKey(entry)) {
+                owned.Add(entry);
+                continue;
+            }
+            CaptureOne(registry, owned, entry, entryIsDir);
+        }
+    }
+
+    // Lists every existing descendant of a directory root. Reparse points
+    // (junctions/symlinks) are listed but not descended into: their targets
+    // are resolved and listed as roots by the TS manager, and following
+    // them here could relabel objects outside the sandbox roots.
+    // NOTE: enumerating and relabeling whole workspace trees is O(n) in
+    // tree size per invocation; this is the cost of the Low-integrity token
+    // model and a known driver for the AppContainer phase-2 redesign.
+    private static List<string> EnumerateDescendants(string rootPath) {
+        List<string> results = new List<string>();
+        Stack<string> pending = new Stack<string>();
+        pending.Push(rootPath);
+        while (pending.Count > 0) {
+            string dir = pending.Pop();
+            string[] entries;
+            try {
+                entries = Directory.GetFileSystemEntries(dir);
+            } catch (Exception e) {
+                throw new InvalidOperationException("Failed to enumerate " + dir + ": " + e.Message, e);
+            }
+            foreach (string entry in entries) {
+                results.Add(entry);
+                bool isDir = Directory.Exists(entry);
+                if (isDir && !IsReparsePoint(entry)) {
+                    pending.Push(entry);
+                }
+            }
+        }
+        return results;
+    }
+
+    private static bool IsReparsePoint(string path) {
+        try {
+            return (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
+        } catch (Exception) {
+            return false;
+        }
+    }
 
     private static CapturedDescriptor CaptureDescriptor(string path, bool isDir) {
         CapturedDescriptor cap = new CapturedDescriptor();

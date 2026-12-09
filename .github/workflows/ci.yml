@@ -189,9 +189,6 @@ jobs:
       - name: 'Install dependencies'
         run: 'npm ci'
 
-      - name: 'Build packages'
-        run: 'npm run build'
-
       - name: 'Compile Windows sandbox helper'
         shell: 'pwsh'
         run: |
