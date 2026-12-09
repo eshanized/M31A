@@ -2,7 +2,12 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { FinishReason } from '@m31a/genai';
 import { LegacyAgentSession } from './legacy-agent-session.js';
 import type { LegacyAgentSessionDeps } from './legacy-agent-session.js';
-import { M31aEventType } from '../core/turn.js';
+import { M31aEventType, Turn } from '../core/turn.js';
+import { M31aChat } from '../core/m31aChat.js';
+import type { GenerateContentResponse } from '@m31a/genai';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
 import type { ServerM31aStreamEvent } from '../core/turn.js';
 import type { AgentEvent, AgentSend } from './types.js';
 import { ToolErrorType } from '../tools/tool-error.js';
@@ -1500,5 +1505,145 @@ describe('LegacyAgentSession', () => {
       );
       expect(err?._meta?.['status']).toBe('RESOURCE_EXHAUSTED');
     });
+  });
+});
+
+describe('LegacyAgentSession with a real M31aChat (agent-stream adapter path)', () => {
+  it('journals assistant output incrementally through the core recording service', async () => {
+    const tmpDir = await fs.promises.mkdtemp(
+      path.join(os.tmpdir(), 'm31a-legacy-adapter-test-'),
+    );
+    try {
+      const availabilityService = {
+        selectFirstAvailable: () => undefined,
+        snapshot: () => undefined,
+        markHealthy: () => {},
+        markTerminal: () => {},
+        markRetryOncePerTurn: () => {},
+        consumeStickyAttempt: () => {},
+      };
+      const mockGenerator = {
+        generateContentStream: async () =>
+          (async function* () {
+            yield {
+              candidates: [
+                {
+                  content: {
+                    role: 'model',
+                    parts: [{ text: 'adapter ' }],
+                  },
+                },
+              ],
+            } as unknown as GenerateContentResponse;
+            yield {
+              candidates: [
+                {
+                  content: {
+                    role: 'model',
+                    parts: [{ text: 'response' }],
+                  },
+                  finishReason: 'STOP',
+                },
+              ],
+            } as unknown as GenerateContentResponse;
+          })(),
+      };
+      const configObj: Record<string, unknown> = {
+        promptId: 'legacy-real-session',
+        toolRegistry: { getTool: () => undefined },
+        getToolRegistry: () => ({ getTool: () => undefined }),
+        getSessionId: () => 'legacy-real-session',
+        getProjectRoot: () => '/test/project/root',
+        storage: { getProjectTempDir: () => tmpDir },
+        getModel: () => 'test-model',
+        getActiveModel: () => 'test-model',
+        setActiveModel: () => {},
+        getContentGeneratorConfig: () => ({
+          authType: 'oauth-personal',
+          model: 'test-model',
+        }),
+        getContentGenerator: () => mockGenerator,
+        getRetryFetchErrors: () => false,
+        getMaxAttempts: () => 3,
+        getMaxSessionTurns: () => -1,
+        isContextManagementEnabled: () => false,
+        isInteractive: () => false,
+        getEnableHooks: () => false,
+        getHookSystem: () => undefined,
+        getDebugMode: () => false,
+        getModelAvailabilityService: () => availabilityService,
+        getWorkspaceContext: () => ({ getDirectories: () => [] }),
+        getMessageBus: () => ({
+          subscribe: vi.fn(),
+          unsubscribe: vi.fn(),
+          publish: vi.fn().mockResolvedValue(undefined),
+        }),
+        modelConfigService: {
+          getResolvedConfig: (key: { model?: string }) => ({
+            model: key.model ?? 'test-model',
+            generateContentConfig: {},
+          }),
+        },
+      };
+      Object.defineProperty(configObj, 'config', {
+        get() {
+          return configObj;
+        },
+      });
+      const config = configObj as unknown as Config;
+      const chat = new M31aChat(config);
+      await chat.initialize();
+
+      const client = {
+        async *sendMessageStream(
+          parts: Parameters<Turn['run']>[1],
+          signal: AbortSignal,
+          promptId: string,
+        ) {
+          const turn = new Turn(chat, promptId);
+          yield* turn.run({ model: 'test-model' }, parts, signal);
+          return turn;
+        },
+        getChat: () => chat,
+        getCurrentSequenceModel: () => 'test-model',
+      };
+
+      const session = new LegacyAgentSession({
+        config,
+        client: client as unknown as M31aClient,
+        scheduler: {
+          schedule: vi.fn().mockResolvedValue([]),
+        } as unknown as Scheduler,
+        promptId: 'test-prompt',
+        streamId: 'test-stream',
+        getPreferredEditor: () => undefined,
+      });
+
+      await session.send(makeMessageSend('adapter prompt'));
+      const events = await collectEvents(session);
+      expect(events.some((e) => e.type === 'agent_end')).toBe(true);
+
+      const conversation = chat.getChatRecordingService().getConversation();
+      expect(conversation?.assistantAttempts?.map((a) => a.status)).toEqual([
+        'completed',
+      ]);
+      expect(conversation?.assistantAttempts?.[0].content).toBe(
+        'adapter response',
+      );
+      const modelMsg = (conversation?.messages ?? []).find(
+        (m) => m.type === 'm31a',
+      );
+      if (modelMsg?.type === 'm31a') {
+        expect(modelMsg.content).toBe('adapter response');
+        expect(modelMsg.turnStatus).toBe('completed');
+      } else {
+        throw new Error('expected canonical m31a message via agent adapter');
+      }
+      const filePath = chat.getChatRecordingService().getConversationFilePath();
+      expect(filePath).not.toBeNull();
+      expect(fs.readFileSync(filePath!, 'utf8')).toContain('$assistantDelta');
+    } finally {
+      await fs.promises.rm(tmpDir, { recursive: true, force: true });
+    }
   });
 });

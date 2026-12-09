@@ -52,6 +52,7 @@ import type { HookSystem } from '../hooks/hookSystem.js';
 import { LlmRole } from '../telemetry/types.js';
 import { BINARY_INJECTION_KEY } from '../utils/generateContentResponseUtilities.js';
 import type { ResumedSessionData } from '../services/chatRecordingTypes.js';
+import { Turn, M31aEventType } from './turn.js';
 
 // Mock fs module to prevent actual file system operations during tests
 const mockFileSystem = new Map<string, string>();
@@ -7796,6 +7797,153 @@ describe('M31aChat', () => {
         .getHistory(true)
         .map((c) => (c.parts ?? []).map((p) => p.text ?? '').join(''));
       expect(curatedTexts).not.toContain('doomed partial output');
+    });
+
+    it('supersedes partial output after a mid-stream network failure and recovers on retry', async () => {
+      await chat.initialize();
+      const service = chat.getChatRecordingService();
+      const error503 = new ApiError({
+        message: 'Service Unavailable',
+        status: 503,
+      });
+      vi.mocked(mockContentGenerator.generateContentStream)
+        .mockImplementationOnce(async () =>
+          (async function* () {
+            yield textChunk('network partial ');
+            yield textChunk('before the drop');
+            throw error503;
+          })(),
+        )
+        .mockImplementationOnce(async () =>
+          (async function* () {
+            yield textChunk('recovered after network failure', 'STOP');
+          })(),
+        );
+
+      const stream = await chat.sendMessageStream(
+        { model: 'm31a-pro' },
+        'survive a network drop',
+        'prompt-incremental-network',
+        new AbortController().signal,
+        LlmRole.MAIN,
+      );
+      for await (const _ of stream) {
+        // consume
+      }
+
+      const conversation = service.getConversation();
+      expect(conversation?.assistantAttempts?.map((a) => a.status)).toEqual([
+        'superseded',
+        'completed',
+      ]);
+      expect(conversation?.assistantAttempts?.[0].content).toBe(
+        'network partial before the drop',
+      );
+      const modelMsg = (conversation?.messages ?? []).find(
+        (m) => m.type === 'm31a',
+      );
+      if (modelMsg?.type === 'm31a') {
+        expect(modelMsg.content).toBe('recovered after network failure');
+      } else {
+        throw new Error('expected canonical m31a message after network retry');
+      }
+    });
+
+    it('preserves the prompt and an empty cancelled turn when cancelled before the first chunk', async () => {
+      await chat.initialize();
+      const service = chat.getChatRecordingService();
+      const controller = new AbortController();
+      vi.mocked(mockContentGenerator.generateContentStream).mockImplementation(
+        async () =>
+          // eslint-disable-next-line require-yield
+          (async function* () {
+            controller.abort();
+            throw Object.assign(new Error('aborted'), {
+              name: 'AbortError',
+            });
+          })(),
+      );
+
+      const stream = await chat.sendMessageStream(
+        { model: 'm31a-pro' },
+        'cancel before any output',
+        'prompt-incremental-cancel-early',
+        controller.signal,
+        LlmRole.MAIN,
+      );
+      await expect(
+        (async () => {
+          for await (const _ of stream) {
+            // consume
+          }
+        })(),
+      ).rejects.toThrow();
+
+      const conversation = service.getConversation();
+      expect(
+        (conversation?.messages ?? []).some((m) => m.type === 'user'),
+      ).toBe(true);
+      const modelMsg = (conversation?.messages ?? []).find(
+        (m) => m.type === 'm31a',
+      );
+      if (modelMsg?.type === 'm31a') {
+        expect(modelMsg.turnStatus).toBe('cancelled');
+        expect(modelMsg.content).toBe('');
+      } else {
+        throw new Error('expected cancelled m31a shell');
+      }
+      expect(conversation?.assistantAttempts?.[0]).toMatchObject({
+        status: 'cancelled',
+        content: '',
+      });
+      // Canonical in-memory history still rolled back for model context.
+      expect(chat.agentHistory.length).toBe(0);
+    });
+
+    it('delegates orderly-shutdown flush to the recording service', async () => {
+      await chat.initialize();
+      const service = chat.getChatRecordingService();
+      const flushSpy = vi.spyOn(service, 'flushAssistantTurn');
+      expect(chat.flushAssistantTurn()).toBe(true);
+      expect(flushSpy).toHaveBeenCalledTimes(1);
+      flushSpy.mockRestore();
+    });
+
+    it('journals incrementally through the Turn adapter used by the legacy UI stream', async () => {
+      await chat.initialize();
+      const service = chat.getChatRecordingService();
+      vi.mocked(mockContentGenerator.generateContentStream).mockImplementation(
+        async () =>
+          (async function* () {
+            yield textChunk('via ');
+            yield textChunk('turn adapter', 'STOP');
+          })(),
+      );
+
+      const turn = new Turn(chat, 'prompt-turn-adapter');
+      const events = [];
+      for await (const event of turn.run(
+        { model: 'm31a-pro' },
+        'adapter prompt',
+        new AbortController().signal,
+      )) {
+        events.push(event);
+      }
+      expect(events.some((e) => e.type === M31aEventType.Content)).toBe(true);
+
+      const conversation = service.getConversation();
+      expect(conversation?.assistantAttempts?.map((a) => a.status)).toEqual([
+        'completed',
+      ]);
+      const modelMsg = (conversation?.messages ?? []).find(
+        (m) => m.type === 'm31a',
+      );
+      if (modelMsg?.type === 'm31a') {
+        expect(modelMsg.content).toBe('via turn adapter');
+        expect(modelMsg.turnStatus).toBe('completed');
+      } else {
+        throw new Error('expected m31a message via Turn adapter');
+      }
     });
   });
 });

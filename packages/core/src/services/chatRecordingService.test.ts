@@ -49,6 +49,7 @@ import type { Part } from '@m31a/genai';
 import type { Config } from '../config/config.js';
 import { getProjectHash } from '../utils/paths.js';
 import type { HistoryTurn } from '../core/agentChatHistory.js';
+import { coreEvents } from '../utils/events.js';
 
 vi.mock('../utils/paths.js');
 vi.mock('node:crypto', async (importOriginal) => {
@@ -3007,6 +3008,291 @@ describe('ChatRecordingService', () => {
         expect(modelMsg.content).toBe('12345678'.repeat(500));
       } else {
         throw new Error('expected completed m31a message');
+      }
+      // Journal growth stays bounded (deltas + lifecycle, no quadratic
+      // full-snapshot-per-chunk blowup).
+      const journalBytes = fs.statSync(filePath).size;
+      expect(journalBytes).toBeLessThan(4000 * 2);
+    });
+
+    it('replays many labeled chunks in exact order across batches', async () => {
+      chatRecordingService.assistantDeltaFlushBytes = 32;
+      await initializeWithUserPrompt();
+      const handle = chatRecordingService.beginAssistantTurn({
+        model: 'm31a-pro',
+      });
+      const chunks = Array.from(
+        { length: 30 },
+        (_, i) => `chunk-${String(i).padStart(2, '0')}|`,
+      );
+      for (const chunk of chunks) {
+        chatRecordingService.recordAssistantDelta(handle, chunk);
+      }
+      chatRecordingService.completeAssistantTurn(handle, {
+        model: 'm31a-pro',
+        content: chunks.join(''),
+      });
+
+      const filePath = chatRecordingService.getConversationFilePath()!;
+      const seqs = fs
+        .readFileSync(filePath, 'utf8')
+        .split('\n')
+        .filter((line) => line.includes('$assistantDelta'))
+        .map((line) => {
+          const parsed = JSON.parse(line) as {
+            $assistantDelta: { seq: number };
+          };
+          return parsed.$assistantDelta.seq;
+        });
+      expect(seqs.length).toBeGreaterThan(1);
+      expect(seqs).toEqual(seqs.map((_, i) => i + 1));
+
+      const loaded = await loadConversationRecord(filePath);
+      const modelMsg = loaded?.messages.find((m) => m.id === handle.messageId);
+      if (modelMsg?.type === 'm31a') {
+        expect(modelMsg.content).toBe(chunks.join(''));
+      } else {
+        throw new Error('expected m31a message for ordered replay');
+      }
+      expect(loaded?.assistantAttempts?.[0].content).toBe(chunks.join(''));
+    });
+
+    it('recreates a deleted session directory when flushing deltas (ENOENT)', async () => {
+      await initializeWithUserPrompt();
+      const handle = chatRecordingService.beginAssistantTurn({
+        model: 'm31a-pro',
+      });
+      chatRecordingService.recordAssistantDelta(
+        handle,
+        'survives missing directory',
+      );
+      const filePath = chatRecordingService.getConversationFilePath()!;
+      // First append fails ENOENT (directory gone); appendRecord recreates
+      // the directory and retries the same line.
+      vi.mocked(fs.appendFileSync).mockImplementationOnce(() => {
+        throw Object.assign(new Error('ENOENT: no such file or directory'), {
+          code: 'ENOENT',
+        });
+      });
+
+      expect(chatRecordingService.flushAssistantTurn()).toBe(true);
+      const loaded = await loadConversationRecord(filePath);
+      const modelMsg = loaded?.messages.find((m) => m.id === handle.messageId);
+      if (modelMsg?.type === 'm31a') {
+        expect(modelMsg.content).toBe('survives missing directory');
+      } else {
+        throw new Error('expected m31a message after ENOENT recovery');
+      }
+    });
+
+    it('surfaces ENOSPC during a delta flush and disables recording honestly', async () => {
+      const feedbackSpy = vi.spyOn(coreEvents, 'emitFeedback');
+      await initializeWithUserPrompt();
+      const handle = chatRecordingService.beginAssistantTurn({
+        model: 'm31a-pro',
+      });
+      chatRecordingService.recordAssistantDelta(handle, 'will not persist');
+
+      const appendMock = vi.mocked(fs.appendFileSync);
+      appendMock.mockImplementationOnce(() => {
+        throw Object.assign(new Error('No space left on device'), {
+          code: 'ENOSPC',
+        });
+      });
+      expect(chatRecordingService.flushAssistantTurn()).toBe(false);
+      expect(chatRecordingService.getPersistenceError()?.code).toBe('ENOSPC');
+      expect(chatRecordingService.isPersistenceDisabled()).toBe(true);
+      expect(feedbackSpy).toHaveBeenCalledWith(
+        'warning',
+        expect.stringContaining('No space left on device'),
+        expect.anything(),
+      );
+      feedbackSpy.mockRestore();
+    });
+
+    it('recovery preserves an executing tool as outcome-unknown without inventing a result', async () => {
+      await initializeWithUserPrompt();
+      const handle = chatRecordingService.beginAssistantTurn({
+        model: 'm31a-pro',
+      });
+      chatRecordingService.completeAssistantTurn(handle, {
+        model: 'm31a-pro',
+        content: 'running tool now',
+      });
+      chatRecordingService.recordToolCalls('m31a-pro', [
+        {
+          id: 'call_unknown_1',
+          name: 'run_shell_command',
+          args: { command: 'make deploy' },
+          status: CoreToolCallStatus.Scheduled,
+          timestamp: new Date().toISOString(),
+        },
+      ]);
+      chatRecordingService.recordToolCallStatus(
+        'call_unknown_1',
+        CoreToolCallStatus.Executing,
+      );
+      const filePath = chatRecordingService.getConversationFilePath()!;
+
+      // Process ends here (no terminal tool record), then session reopens.
+      const loaded = await loadConversationRecord(filePath);
+      const resumed = new ChatRecordingService(mockConfig);
+      await resumed.initialize({ conversation: loaded!, filePath });
+
+      const recovered = await loadConversationRecord(filePath);
+      const modelMsg = recovered?.messages.find(
+        (m) => m.id === handle.messageId,
+      );
+      if (modelMsg?.type === 'm31a') {
+        expect(modelMsg.turnStatus).toBe('completed');
+        expect(modelMsg.toolCalls?.[0].status).toBe(
+          CoreToolCallStatus.Executing,
+        );
+        expect(modelMsg.toolCalls?.[0].executionStartedAt).toBeDefined();
+        expect(modelMsg.toolCalls?.[0].result).toBeUndefined();
+      } else {
+        throw new Error('expected m31a message with executing tool');
+      }
+    });
+
+    it('applies deltas onto part-array canonical content during replay', async () => {
+      const dir = await fs.promises.mkdtemp(
+        path.join(os.tmpdir(), 'chat-recording-parts-'),
+      );
+      const filePath = path.join(dir, 'parts.jsonl');
+      fs.writeFileSync(
+        filePath,
+        [
+          JSON.stringify({
+            sessionId: 'parts-session',
+            projectHash: 'test-project-hash',
+            startTime: new Date().toISOString(),
+            lastUpdated: new Date().toISOString(),
+          }),
+          JSON.stringify({
+            id: 'turn-parts',
+            timestamp: new Date().toISOString(),
+            type: 'm31a',
+            content: [{ text: 'pre ' }],
+            turnStatus: 'streaming',
+            turnId: 'turn-parts',
+            attemptId: 'attempt-parts',
+            attemptIndex: 0,
+          }),
+          JSON.stringify({
+            $assistantDelta: {
+              id: 'turn-parts',
+              attemptId: 'attempt-parts',
+              seq: 1,
+              text: 'more',
+              timestamp: new Date().toISOString(),
+            },
+          }),
+        ].join('\n') + '\n',
+      );
+
+      const loaded = await loadConversationRecord(filePath);
+      const modelMsg = loaded?.messages.find((m) => m.id === 'turn-parts');
+      if (modelMsg?.type === 'm31a') {
+        expect(modelMsg.content).toEqual([{ text: 'pre more' }]);
+      } else {
+        throw new Error('expected part-array m31a message');
+      }
+      await fs.promises.rm(dir, { recursive: true, force: true });
+    });
+
+    it('counts delta-only assistant text as resumable in metadata-only loads', async () => {
+      await chatRecordingService.initialize();
+      chatRecordingService.recordMessage({
+        type: 'user',
+        content: '/help',
+        model: 'm31a-pro',
+      });
+      const handle = chatRecordingService.beginAssistantTurn({
+        model: 'm31a-pro',
+      });
+      chatRecordingService.recordAssistantDelta(handle, 'visible answer');
+      chatRecordingService.flushAssistantTurn();
+
+      const loaded = await loadConversationRecord(
+        chatRecordingService.getConversationFilePath()!,
+        { metadataOnly: true },
+      );
+      expect(loaded?.hasResumableContent).toBe(true);
+    });
+
+    it('preserves attempts through the unreadable-file rewrite fallback', async () => {
+      await initializeWithUserPrompt();
+      const first = chatRecordingService.beginAssistantTurn({
+        model: 'm31a-pro',
+      });
+      chatRecordingService.recordAssistantDelta(first, 'kept attempt');
+      const second = chatRecordingService.beginAssistantAttempt(first.turnId);
+      chatRecordingService.recordAssistantDelta(second, 'kept final');
+      chatRecordingService.completeAssistantTurn(second, {
+        model: 'm31a-pro',
+        content: 'kept final',
+      });
+      const filePath = chatRecordingService.getConversationFilePath()!;
+      const loaded = await loadConversationRecord(filePath);
+      expect(loaded).not.toBeNull();
+
+      // Corrupt the journal so initialize() must fall back to rewriting
+      // the file from the in-memory conversation (including attempts).
+      fs.writeFileSync(filePath, 'this is not jsonl\n{broken');
+      const resumed = new ChatRecordingService(mockConfig);
+      await resumed.initialize({ conversation: loaded!, filePath });
+
+      const rewritten = await loadConversationRecord(filePath);
+      expect(rewritten?.assistantAttempts?.map((a) => a.status)).toEqual([
+        'superseded',
+        'completed',
+      ]);
+      expect(rewritten?.assistantAttempts?.[0].content).toBe('kept attempt');
+      const modelMsg = rewritten?.messages.find(
+        (m) => m.id === first.messageId,
+      );
+      if (modelMsg?.type === 'm31a') {
+        expect(modelMsg.content).toBe('kept final');
+      } else {
+        throw new Error('expected m31a message after rewrite fallback');
+      }
+    });
+
+    it('carries attempt history into a forked branch', async () => {
+      await initializeWithUserPrompt();
+      const first = chatRecordingService.beginAssistantTurn({
+        model: 'm31a-pro',
+      });
+      chatRecordingService.recordAssistantDelta(first, 'fork old attempt');
+      const second = chatRecordingService.beginAssistantAttempt(first.turnId);
+      chatRecordingService.completeAssistantTurn(second, {
+        model: 'm31a-pro',
+        content: 'fork final',
+      });
+      const secondUserId = chatRecordingService.recordMessage({
+        type: 'user',
+        content: 'follow up prompt',
+        model: 'm31a-pro',
+      });
+
+      const branch = await chatRecordingService.forkAtAsync(secondUserId);
+      expect(branch).not.toBeNull();
+      const storedBranch = await loadConversationRecord(branch!.filePath);
+      expect(storedBranch?.assistantAttempts?.map((a) => a.status)).toEqual([
+        'superseded',
+        'completed',
+      ]);
+      expect(storedBranch?.assistantAttempts?.[0].content).toBe(
+        'fork old attempt',
+      );
+      const modelMsg = storedBranch?.messages.find(
+        (m) => m.id === first.messageId,
+      );
+      if (modelMsg?.type === 'm31a') {
+        expect(modelMsg.content).toBe('fork final');
+      } else {
+        throw new Error('expected m31a message in forked branch');
       }
     });
 
