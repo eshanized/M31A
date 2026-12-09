@@ -24,6 +24,9 @@ M31A एनवायरनमेंट वेरिएबल्स को सी
 | `ORCAROUTER_API_KEY` | `orcarouter` प्रोवाइडर के लिए OrcaRouter API की। |
 | `ORCAROUTER_BASE_URL` | OrcaRouter बेस URL ओवरराइड (डिफॉल्ट `https://api.orcarouter.ai/v1`)। |
 | `ORCAROUTER_MODEL` | OrcaRouter डिफ़ॉल्ट मॉडल ओवरराइड (डिफ़ॉल्ट `orcarouter/auto`)। |
+| `CLOUDFLARE_API_TOKEN` | Workers AI inference और model discovery के लिए Cloudflare API token। |
+| `CLOUDFLARE_ACCOUNT_ID` | 32-अक्षरों वाली hexadecimal Cloudflare Account ID; account-scoped endpoint बनाने के लिए उपयोग की जाती है। |
+| `CLOUDFLARE_MODEL` | Cloudflare Workers AI मॉडल ओवरराइड (डिफ़ॉल्ट `@cf/zai-org/glm-4.7-flash`)। |
 | `M31A_AUTH_OVERRIDE` | रीलॉन्च के दौरान उपयोग किया जाने वाला इंटरनल ऑथ-टाइप हैंडऑफ। |
 | `M31A_DEFAULT_AUTH_TYPE` | डिफॉल्ट प्रमाणीकरण प्रकार। |
 | `M31A_PROVIDER` | प्रोवाइडर id ओवरराइड। |
