@@ -100,7 +100,8 @@ Assistant (`m31a remote`)**, and **native cross-platform installers**.
   not supported).
 - **npm / npx / source installs**: **Node.js 20** or newer (`>=20.0.0`)
 - An **[NVIDIA API key](https://build.nvidia.com/)** for NVIDIA NIM
-  authentication (or Groq / OpenRouter / TokenRouter / OrcaRouter / Cloudflare Workers AI)
+  authentication (or Groq / OpenRouter / TokenRouter / OrcaRouter /
+  Cloudflare Workers AI)
 
 ### Run from npm
 
