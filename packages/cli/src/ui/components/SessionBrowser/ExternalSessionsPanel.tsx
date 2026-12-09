@@ -22,6 +22,8 @@ function formatImportBadge(
       return 'continued';
     case 'imported':
       return 'imported';
+    case 'imported_incomplete':
+      return 'incomplete';
     case 'source_updated':
       return 'updated';
     default:

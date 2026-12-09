@@ -7,6 +7,9 @@
 import * as crypto from 'node:crypto';
 import type {
   ExternalFileReference,
+  ExternalInboxItem,
+  ExternalInboxItemKind,
+  ExternalInboxState,
   ExternalMessage,
   ExternalMessageError,
   ExternalMessageKind,
@@ -15,6 +18,7 @@ import type {
   ExternalSessionSummary,
   ExternalToolActivity,
   ExternalToolState,
+  ExternalTranscriptCompleteness,
   OpenCodeDiscoveryScope,
 } from '../types.js';
 import {
@@ -23,7 +27,7 @@ import {
   redactUnknownTranscriptValue,
 } from '../secretRedaction.js';
 
-export const OPENCODE_PARSER_VERSION = '1.0.0';
+export const OPENCODE_PARSER_VERSION = '1.1.0';
 
 const MAX_TOOL_OUTPUT_CHARS = 32 * 1024;
 
@@ -358,12 +362,15 @@ function normalizeFileReferences(rawFiles: unknown): ExternalFileReference[] {
 function normalizeToolPart(
   part: Record<string, unknown>,
   fallbackTimestamp?: string,
+  fallbackIdSeed?: string,
 ): ExternalToolActivity {
   const id =
     asString(part['id']) ??
     asString(part['callID']) ??
     asString(part['callId']) ??
-    `tool-${crypto.randomUUID().slice(0, 8)}`;
+    // Deterministic fallback (parent message + part position) so identical
+    // source data always yields the same normalized ID and fingerprint.
+    `tool-${fallbackIdSeed ?? 'unknown'}`;
   const name =
     asString(part['name']) ?? asString(part['tool']) ?? 'unknown_tool';
 
@@ -578,7 +585,9 @@ function normalizeSingleOpenCodeMessage(
   }
 
   if (rawParts) {
+    let partIndex = 0;
     for (const part of rawParts) {
+      const currentPartIndex = partIndex++;
       if (typeof part === 'string') {
         if (part.trim()) {
           textChunks.push(redactTranscriptSecrets(part));
@@ -598,7 +607,11 @@ function normalizeSingleOpenCodeMessage(
         // Deliberately DO NOT import hidden/private model reasoning into prompt text.
         hasReasoning = true;
       } else if (partType === 'tool' || partType === 'tool-invocation') {
-        const activity = normalizeToolPart(part, timestamp);
+        const activity = normalizeToolPart(
+          part,
+          timestamp,
+          `${id}-part-${currentPartIndex}`,
+        );
         toolActivities.push(activity);
         if (activity.fileReferences) {
           for (const ref of activity.fileReferences) {
@@ -758,6 +771,210 @@ function normalizeSingleOpenCodeMessage(
   };
 }
 
+function mapInboxItemKind(rawType: string | undefined): ExternalInboxItemKind {
+  switch (rawType?.toLowerCase()) {
+    case 'user':
+      return 'user';
+    case 'synthetic':
+      return 'synthetic';
+    case 'compaction':
+      return 'compaction';
+    case 'move':
+      return 'move';
+    default:
+      return 'unknown';
+  }
+}
+
+function extractInboxFileReferences(
+  payload: Record<string, unknown>,
+): string[] {
+  const refs: string[] = [];
+  if (!Array.isArray(payload['files'])) {
+    return refs;
+  }
+  for (const entry of payload['files']) {
+    if (typeof entry === 'string' && entry.trim()) {
+      refs.push(entry.trim());
+    } else if (isRecord(entry)) {
+      // Deliberately never copy attachment `data` (base64) into M31A.
+      const name =
+        asString(entry['name']) ??
+        asString(entry['filename']) ??
+        asString(entry['description']);
+      refs.push(name ?? '[file attachment]');
+    }
+  }
+  return refs;
+}
+
+/**
+ * Normalizes raw `Session.Inbox.Info[]` items (verified against OpenCode
+ * v2.4.6) into redacted pending inbox items, preserving source order and
+ * excluding items already represented in delivered history (same ID).
+ * Unsupported item kinds are preserved as labeled `unknown` items rather
+ * than silently dropped.
+ */
+export function normalizeOpenCodeInboxItems(
+  rawItems: unknown,
+  deliveredMessageIds: ReadonlySet<string>,
+): ExternalInboxItem[] {
+  if (!Array.isArray(rawItems)) {
+    return [];
+  }
+  const list: unknown[] = rawItems;
+  const items: ExternalInboxItem[] = [];
+  for (let i = 0; i < list.length; i++) {
+    const raw = list[i];
+    if (!isRecord(raw)) {
+      continue;
+    }
+    const id = asString(raw['id']) ?? `inbox-${i}`;
+    if (deliveredMessageIds.has(id)) {
+      continue;
+    }
+    const kind = mapInboxItemKind(asString(raw['type']));
+    const payload = isRecord(raw['payload']) ? raw['payload'] : {};
+    const timeObj = isRecord(raw['time']) ? raw['time'] : undefined;
+    const timestamp = normalizeTimestampToIso(timeObj?.['created']);
+    const delivery = asString(raw['delivery']);
+    const payloadText = asString(payload['text']);
+
+    const text =
+      kind === 'user' || kind === 'synthetic' || kind === 'unknown'
+        ? payloadText
+          ? redactTranscriptSecrets(payloadText)
+          : ''
+        : '';
+
+    const metadata: Record<string, unknown> = {};
+    if (kind === 'move') {
+      const location = isRecord(payload['location'])
+        ? payload['location']
+        : undefined;
+      if (asString(payload['projectID'])) {
+        metadata['projectID'] = payload['projectID'];
+      }
+      if (asString(payload['subpath'])) {
+        metadata['subpath'] = payload['subpath'];
+      }
+      if (location?.['directory']) {
+        metadata['locationDirectory'] = redactTranscriptSecrets(
+          String(location['directory']),
+        );
+      }
+    }
+    if (isRecord(payload['metadata'])) {
+      metadata['payload'] = redactUnknownTranscriptRecord(payload['metadata']);
+    }
+    const rawType = asString(raw['type']);
+    if (rawType && kind === 'unknown') {
+      metadata['rawType'] = rawType;
+    }
+
+    items.push({
+      id,
+      kind,
+      ...(timestamp ? { timestamp } : {}),
+      text,
+      ...(delivery ? { delivery } : {}),
+      fileReferences: extractInboxFileReferences(payload),
+      ...(Object.keys(metadata).length > 0 ? { metadata } : {}),
+    });
+  }
+  return items;
+}
+
+/** Deterministic JSON serialization with recursively sorted object keys. */
+export function stableStringify(value: unknown): string {
+  if (value === null || typeof value !== 'object') {
+    return JSON.stringify(value) ?? 'null';
+  }
+  if (Array.isArray(value)) {
+    return `[${value.map((entry) => stableStringify(entry)).join(',')}]`;
+  }
+  const record: Record<string, unknown> = isRecord(value) ? value : {};
+  const entries = Object.entries(record)
+    .filter(([, v]) => v !== undefined)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return `{${entries
+    .map(([k, v]) => `${JSON.stringify(k)}:${stableStringify(v)}`)
+    .join(',')}}`;
+}
+
+/**
+ * Content-sensitive fingerprint over normalized, already-redacted
+ * transcript data (message/tool text, args, outputs, errors, inbox
+ * contents and state, parser version). Fetch-time timestamps are excluded
+ * so identical source data always produces the same fingerprint.
+ */
+function computeTranscriptFingerprint(input: {
+  session: ExternalSessionSummary;
+  messages: ExternalMessage[];
+  pendingInboxItems?: ExternalInboxItem[];
+  inboxState?: ExternalInboxState;
+  transcriptCompleteness?: ExternalTranscriptCompleteness;
+}): string {
+  const canonical = {
+    parserVersion: OPENCODE_PARSER_VERSION,
+    session: {
+      id: input.session.externalSessionId,
+      sourceInstance: input.session.sourceInstance,
+      title: input.session.title,
+      projectId: input.session.projectId ?? '',
+      projectDirectory: input.session.projectDirectory ?? '',
+      parentSessionId: input.session.parentSessionId ?? '',
+      createdAt: input.session.createdAt,
+      updatedAt: input.session.updatedAt,
+      outcome: input.session.outcome ?? '',
+      model: input.session.model ?? null,
+      agent: input.session.agent ?? '',
+    },
+    messages: input.messages.map((m) => ({
+      id: m.id,
+      kind: m.kind,
+      timestamp: m.timestamp,
+      text: m.text,
+      finish: m.finish ?? '',
+      error: m.error ?? null,
+      shellCommand: m.shellCommand ?? '',
+      shellOutput: m.shellOutput ?? '',
+      shellExitCode: m.shellExitCode ?? null,
+      model: m.model ?? null,
+      agent: m.agent ?? '',
+      fileReferences: m.fileReferences,
+      tools: m.toolActivities.map((t) => ({
+        id: t.id,
+        name: t.name,
+        state: t.state,
+        args: t.args ?? null,
+        output: t.output ?? '',
+        error: t.error ?? '',
+        command: t.command ?? '',
+        exitCode: t.exitCode ?? null,
+        fileReferences: t.fileReferences ?? [],
+        timestamp: t.timestamp ?? '',
+      })),
+    })),
+    pendingInboxItems: (input.pendingInboxItems ?? []).map((item) => ({
+      id: item.id,
+      kind: item.kind,
+      timestamp: item.timestamp ?? '',
+      text: item.text,
+      delivery: item.delivery ?? '',
+      fileReferences: item.fileReferences,
+      metadata: item.metadata ?? null,
+    })),
+    inboxState: input.inboxState ?? 'unverified',
+    transcriptCompleteness: input.transcriptCompleteness ?? 'unverified',
+  };
+  return crypto
+    .createHash('sha256')
+    .update(stableStringify(canonical))
+    .digest('hex')
+    .slice(0, 20);
+}
+
 /**
  * Normalizes a complete OpenCode session + message list into M31A's internal
  * external-transcript representation.
@@ -775,6 +992,13 @@ export function normalizeOpenCodeTranscript(
     discoveryScope: OpenCodeDiscoveryScope;
     providerVersion?: string;
     snapshotTakenAt?: string;
+    /** Raw pending inbox items; normalized and de-duplicated vs delivered IDs. */
+    rawInboxItems?: unknown;
+    /** Verified inbox state. Defaults to `unavailable` (never assumed empty). */
+    inboxState?: ExternalInboxState;
+    inboxError?: string;
+    /** Delivered-transcript completeness. Defaults to `complete`. */
+    transcriptCompleteness?: ExternalTranscriptCompleteness;
   },
 ): ExternalNormalizedTranscript {
   const snapshotTakenAt = options.snapshotTakenAt ?? new Date().toISOString();
@@ -839,24 +1063,36 @@ export function normalizeOpenCodeTranscript(
       ),
   );
 
-  const transcriptFingerprint = crypto
-    .createHash('sha256')
-    .update(
-      JSON.stringify({
-        sessionFingerprint: sessionSummary.sourceFingerprint,
-        messageSignatures: messages.map((m) => ({
-          id: m.id,
-          kind: m.kind,
-          timestamp: m.timestamp,
-          textLen: m.text.length,
-          finish: m.finish ?? '',
-          tools: m.toolActivities.map((t) => `${t.id}:${t.state}`),
-          err: m.error?.message ?? '',
-        })),
-      }),
-    )
-    .digest('hex')
-    .slice(0, 20);
+  const deliveredIds = new Set(messages.map((m) => m.id));
+  const pendingInboxItems = normalizeOpenCodeInboxItems(
+    options.rawInboxItems ?? [],
+    deliveredIds,
+  );
+  const inboxState: ExternalInboxState = options.inboxState ?? 'unavailable';
+  const transcriptCompleteness: ExternalTranscriptCompleteness =
+    options.transcriptCompleteness ?? 'complete';
+  if (transcriptCompleteness === 'truncated') {
+    warnings.push(
+      'Delivered OpenCode transcript is truncated by a pagination limit and is incomplete.',
+    );
+  } else if (transcriptCompleteness === 'pagination_failed') {
+    warnings.push(
+      'Delivered OpenCode transcript pagination failed; retrieved history is incomplete.',
+    );
+  }
+  if (inboxState === 'unavailable' || inboxState === 'unsupported') {
+    warnings.push(
+      `Pending OpenCode inbox state is ${inboxState}; undelivered user requests may be missing.`,
+    );
+  }
+
+  const transcriptFingerprint = computeTranscriptFingerprint({
+    session: sessionSummary,
+    messages,
+    pendingInboxItems,
+    inboxState,
+    transcriptCompleteness,
+  });
 
   return {
     provider: 'opencode',
@@ -872,6 +1108,10 @@ export function normalizeOpenCodeTranscript(
       sourceFingerprint: transcriptFingerprint,
     },
     messages,
+    pendingInboxItems,
+    inboxState,
+    ...(options.inboxError ? { inboxError: options.inboxError } : {}),
+    transcriptCompleteness,
     snapshotTakenAt,
     snapshotIsActive,
     hasInterruptedTurn,

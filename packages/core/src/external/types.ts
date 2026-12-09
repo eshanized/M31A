@@ -21,8 +21,66 @@ export interface ExternalSessionConfig {
 export type ExternalImportStatus =
   | 'not_imported'
   | 'imported'
+  | 'imported_incomplete'
   | 'continued'
   | 'source_updated';
+
+/**
+ * Completeness of the delivered transcript (`GET /api/session/{id}/message`).
+ * - `complete`: every available page was retrieved.
+ * - `truncated`: the configured pagination safety limit was reached while a
+ *   next cursor remained; the retrieved prefix is preserved but incomplete.
+ * - `pagination_failed`: a later page request failed after earlier pages
+ *   succeeded; any preserved prefix is incomplete.
+ * - `invalid`: the payload was structurally invalid.
+ */
+export type ExternalTranscriptCompleteness =
+  | 'complete'
+  | 'truncated'
+  | 'pagination_failed'
+  | 'invalid';
+
+/**
+ * Completeness of the pending inbox (`GET /api/session/{id}/inbox`),
+ * tracked independently of transcript completeness.
+ * - `complete`: retrieval succeeded and pending items exist.
+ * - `empty`: retrieval succeeded and no pending items exist.
+ * - `unavailable`: retrieval could not be completed (see `inboxError`).
+ * - `unsupported`: the OpenCode version does not expose the inbox endpoint.
+ * An unavailable/unsupported inbox must never be presented as `empty`.
+ */
+export type ExternalInboxState =
+  | 'complete'
+  | 'empty'
+  | 'unavailable'
+  | 'unsupported';
+
+export type ExternalInboxItemKind =
+  | 'user'
+  | 'synthetic'
+  | 'compaction'
+  | 'move'
+  | 'unknown';
+
+/**
+ * A single not-yet-delivered inbox item, normalized and secret-redacted.
+ * Pending `user` items are queued user intent, not completed turns.
+ * `synthetic`/`compaction`/`move`/`unknown` items are historical
+ * information only and must never become M31A system instructions.
+ */
+export interface ExternalInboxItem {
+  id: string;
+  kind: ExternalInboxItemKind;
+  /** ISO timestamp derived from the source item time, when available. */
+  timestamp?: string;
+  /** Visible text for user/synthetic items (redacted); empty for others. */
+  text: string;
+  /** Source delivery mode (`steer`/`queue`) when reported. */
+  delivery?: string;
+  fileReferences: string[];
+  /** Redacted, lossy metadata summary (never credentials or raw payloads). */
+  metadata?: Record<string, unknown>;
+}
 
 export interface ExternalModelRef {
   providerId?: string;
@@ -126,6 +184,23 @@ export interface ExternalNormalizedTranscript {
   providerVersion?: string;
   session: ExternalSessionSummary;
   messages: ExternalMessage[];
+  /**
+   * Pending (undelivered) inbox items in source order, excluding items
+   * already represented in delivered `messages`. Optional only for
+   * backward compatibility with records/fixtures predating inbox support;
+   * absence means inbox state was NOT verified (see `inboxState`).
+   */
+  pendingInboxItems?: ExternalInboxItem[];
+  /** Verified inbox retrieval state; undefined means "not verified". */
+  inboxState?: ExternalInboxState;
+  /** Exact reason inbox retrieval failed, when `inboxState` is
+   * `unavailable` or `unsupported`. */
+  inboxError?: string;
+  /**
+   * Delivered-transcript completeness; undefined means "not verified"
+   * (legacy records). Automatic continuation requires `complete`.
+   */
+  transcriptCompleteness?: ExternalTranscriptCompleteness;
   snapshotTakenAt: string;
   snapshotIsActive: boolean;
   hasInterruptedTurn: boolean;
@@ -161,11 +236,31 @@ export interface ContinuationProjectState {
   modifiedFiles: string[];
   untrackedFiles: string[];
   stagedFiles: string[];
+  /**
+   * Filesystem observation only: claimed files that currently exist on
+   * disk. Existence does NOT establish that OpenCode made a correct or
+   * complete change; use `existingClaimedFiles` in new code.
+   * @deprecated misnomer retained for backward compatibility; prefer
+   * `existingClaimedFiles`.
+   */
   verifiedClaimedFiles: string[];
+  /** Filesystem observation: claimed files that currently exist on disk. */
+  existingClaimedFiles: string[];
   missingClaimedFiles: string[];
   changesAfterSourceSession: boolean;
   workspaceDocsConsulted: string[];
+  /**
+   * Only conflicts independently established by a deterministic check.
+   * Generic "please review consistency" reminders are NOT conflicts;
+   * see `workspaceReviewAreas`.
+   */
   workspaceConflicts: string[];
+  /** Areas that require human/agent review against retrieved ADRs;
+   * no conflict has been established for these. */
+  workspaceReviewAreas: string[];
+  /** Whether implementation-vs-ADR consistency was actually evaluated.
+   * Currently always false: no deterministic compliance check is run. */
+  workspaceConsistencyEvaluated: boolean;
   notes: string[];
 }
 
@@ -178,7 +273,18 @@ export interface ContinuationAssessment {
   objective: ClassifiedStatement[];
   requirements: ClassifiedStatement[];
   architecturalDecisions: ClassifiedStatement[];
+  /**
+   * Work whose specific result was independently established in this
+   * session. File existence and historical tool/test claims do NOT belong
+   * here; see `filesystemObservations` and `executionHistory`.
+   */
   completedWork: ClassifiedStatement[];
+  /**
+   * Direct filesystem/git observations (existence, missing files, mtimes,
+   * git status). A `verified` entry here verifies only the observation
+   * itself, never that an implementation is correct or complete.
+   */
+  filesystemObservations: ClassifiedStatement[];
   incompleteWork: ClassifiedStatement[];
   pendingWork: ClassifiedStatement[];
   executionHistory: ContinuationExecutionHistoryEntry[];
@@ -202,6 +308,10 @@ export interface ExternalImportRecord {
   updatedAt: string;
   continuedInM31a: boolean;
   continuationAssessmentId?: string;
+  /** Optional for backward compatibility with pre-existing records. */
+  transcriptCompleteness?: ExternalTranscriptCompleteness;
+  /** Optional for backward compatibility with pre-existing records. */
+  inboxState?: ExternalInboxState;
 }
 
 export type OpenCodeDiscoveryState =

@@ -207,6 +207,9 @@ describe('useSessionBrowser', () => {
       hasInterruptedTurn: true,
       sourceFingerprint: 'fp-hook-1',
       warnings: [],
+      transcriptCompleteness: 'complete' as const,
+      inboxState: 'empty' as const,
+      pendingInboxItems: [],
     };
 
     const addDirectories = vi.fn();
@@ -393,6 +396,13 @@ describe('useSessionBrowser', () => {
       },
       assessmentError: undefined,
       readyForContinuation: false,
+      readiness: {
+        ready: false,
+        status: 'incomplete',
+        reasons: ['Transcript is truncated; recovered history is incomplete.'],
+        transcriptCompleteness: 'truncated',
+        inboxState: 'empty',
+      },
       activeClientHistory: [],
       continuationPrompt: '',
       projectDirectory: '/tmp/proj',
@@ -408,7 +418,11 @@ describe('useSessionBrowser', () => {
     });
     expect(coreEvents.emitFeedback).toHaveBeenCalledWith(
       'warning',
-      expect.stringContaining('unknown error'),
+      expect.stringContaining('imported but incomplete'),
+    );
+    expect(coreEvents.emitFeedback).toHaveBeenCalledWith(
+      'warning',
+      expect.stringContaining('Transcript is truncated'),
     );
     expect(onTriggerContinuation).not.toHaveBeenCalled();
   });

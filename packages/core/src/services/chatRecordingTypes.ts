@@ -109,6 +109,15 @@ export interface ExternalSessionProvenance {
   sourceFingerprint: string;
   continuedInM31a?: boolean;
   continuationAssessmentId?: string;
+  /** Optional for backward compatibility with pre-existing session files. */
+  transcriptCompleteness?:
+    | 'complete'
+    | 'truncated'
+    | 'pagination_failed'
+    | 'invalid';
+  /** Optional for backward compatibility with pre-existing session files. */
+  inboxState?: 'complete' | 'empty' | 'unavailable' | 'unsupported';
+  inboxError?: string;
 }
 
 /**

@@ -1396,12 +1396,20 @@ export function SessionBrowser({
           if (!rec) {
             return { ...s, importStatus: 'not_imported' as const };
           }
+          const isIncompleteImport =
+            (rec.transcriptCompleteness !== undefined &&
+              rec.transcriptCompleteness !== 'complete') ||
+            (rec.inboxState !== undefined &&
+              rec.inboxState !== 'complete' &&
+              rec.inboxState !== 'empty');
           const importStatus =
             rec.sourceFingerprint !== s.sourceFingerprint
               ? ('source_updated' as const)
               : rec.continuedInM31a
                 ? ('continued' as const)
-                : ('imported' as const);
+                : isIncompleteImport
+                  ? ('imported_incomplete' as const)
+                  : ('imported' as const);
           return {
             ...s,
             importStatus,

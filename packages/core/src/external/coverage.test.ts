@@ -323,11 +323,11 @@ describe('External continuation comprehensive coverage', () => {
         return new Response('err', { status: 500 });
       }) as unknown as typeof fetch,
     });
-    await expect(
-      page2FailClient.getSessionMessages('s1'),
-    ).rejects.toMatchObject({
-      code: 'PAGINATION_FAILED',
-    });
+    // Page 2 failure: already-retrieved prefix preserved, flagged incomplete
+    const page2Res = await page2FailClient.getSessionMessages('s1');
+    expect(page2Res.paginationFailed).toBe(true);
+    expect(page2Res.paginationError).toContain('Pagination failed on page 2');
+    expect(page2Res.messages.map((m) => m['id'])).toEqual(['m1']);
 
     // CLI listSessions fallback with `{ data: [...] }` and total failure
     const cliDataFallback = new OpenCodeClient({
@@ -835,9 +835,15 @@ describe('External continuation comprehensive coverage', () => {
     expect(mockGitAssess.currentProjectState.changesAfterSourceSession).toBe(
       true,
     );
+    // Generic ADR consistency reminders are review areas, never conflicts;
+    // consistency was not evaluated.
     expect(
-      mockGitAssess.currentProjectState.workspaceConflicts.length,
+      mockGitAssess.currentProjectState.workspaceReviewAreas.length,
     ).toBeGreaterThan(0);
+    expect(mockGitAssess.currentProjectState.workspaceConflicts).toEqual([]);
+    expect(
+      mockGitAssess.currentProjectState.workspaceConsistencyEvaluated,
+    ).toBe(false);
     expect(
       mockGitAssess.pendingWork.some((p) => p.text.includes('TASK-1')),
     ).toBe(true);
@@ -1524,6 +1530,7 @@ describe('External continuation comprehensive coverage', () => {
         messages: [],
         pageCount: 50,
         truncatedBySafetyLimit: true,
+        paginationFailed: false,
         usedExperimentalExportFallback: false,
       });
     const getSessSpy = vi

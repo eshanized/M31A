@@ -124,8 +124,8 @@ export const useSessionBrowser = (
         const {
           resumedSessionData,
           activeClientHistory,
-          assessmentError,
           readyForContinuation,
+          readiness,
           continuationPrompt,
           projectDirectory,
         } = importResult;
@@ -158,9 +158,22 @@ export const useSessionBrowser = (
         setIsSessionBrowserOpen(false);
 
         if (!readyForContinuation) {
+          // Incomplete/unverified handoffs are preserved for inspection but
+          // never auto-continued. Distinguish incomplete inputs from a
+          // merely unavailable assessment in the warning.
+          const reasons =
+            readiness?.reasons?.length > 0
+              ? readiness.reasons.join(' ')
+              : 'Continuation readiness was not established.';
+          const label =
+            readiness?.status === 'incomplete'
+              ? 'imported but incomplete'
+              : readiness?.status === 'awaiting_review'
+                ? 'imported and awaiting review'
+                : 'imported';
           coreEvents.emitFeedback(
             'warning',
-            `Imported OpenCode session "${transcript.session.title}", but continuation assessment failed (${assessmentError ?? 'unknown error'}). Review the recovered history before continuing.`,
+            `Imported OpenCode session "${transcript.session.title}" (${label}); automatic continuation was not started. ${reasons} Review the recovered history before continuing.`,
           );
           return;
         }

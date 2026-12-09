@@ -9,7 +9,7 @@ import {
   normalizeOpenCodeTranscript,
   OpenCodeTranscriptError,
 } from './parser.js';
-import { OpenCodeApiError, OpenCodeClient } from './client.js';
+import { OpenCodeClient } from './client.js';
 
 const BASE_SESSION = {
   id: 'ses_fixture_001',
@@ -318,8 +318,321 @@ describe('OpenCode transcript parser & pagination', () => {
           { status: 200 },
         )) as unknown as typeof fetch,
     });
-    await expect(
-      loopClient.getSessionMessages('ses_fixture_001'),
-    ).rejects.toThrow(OpenCodeApiError);
+    // Repeated cursor: partial prefix preserved but flagged paginationFailed
+    const loopRes = await loopClient.getSessionMessages('ses_fixture_001');
+    expect(loopRes.paginationFailed).toBe(true);
+    expect(loopRes.paginationError).toContain('repeated cursor');
+    expect(loopRes.messages.map((m) => m['id'])).toEqual(['m1']);
+  });
+
+  it('produces content-sensitive, deterministic fingerprints (same-length change, tool args/output, key order, missing tool id)', () => {
+    const opts = {
+      sourceInstance: 'opencode-local',
+      discoveryScope: 'global' as const,
+      inboxState: 'empty' as const,
+    };
+    const makeMessages = (overrides: {
+      text?: string;
+      toolInput?: Record<string, unknown>;
+      toolOutput?: string;
+    }) => [
+      {
+        id: 'msg_1',
+        type: 'user',
+        time: { created: 1796750001000 },
+        text: overrides.text ?? 'hello world',
+      },
+      {
+        id: 'msg_2',
+        type: 'assistant',
+        time: { created: 1796750002000, completed: 1796750003000 },
+        finish: 'stop',
+        content: [
+          {
+            type: 'tool',
+            // no id/callID: fallback must be deterministic
+            name: 'edit',
+            state: {
+              status: 'completed',
+              input: overrides.toolInput ?? { path: 'src/a.ts', old: 'aaa' },
+              content: [
+                { type: 'text', text: overrides.toolOutput ?? 'output-one' },
+              ],
+            },
+          },
+        ],
+      },
+    ];
+
+    const base = normalizeOpenCodeTranscript(
+      BASE_SESSION,
+      makeMessages({}),
+      opts,
+    );
+    const again = normalizeOpenCodeTranscript(
+      BASE_SESSION,
+      makeMessages({}),
+      opts,
+    );
+    expect(again.sourceFingerprint).toBe(base.sourceFingerprint);
+    // Missing tool ID produced a stable derived ID in both fetches
+    expect(base.messages[1].toolActivities[0].id).toBe('tool-msg_2-part-0');
+    expect(again.messages[1].toolActivities[0].id).toBe(
+      base.messages[1].toolActivities[0].id,
+    );
+
+    // Same-length text change changes fingerprint (old length-only hash missed this)
+    const sameLength = normalizeOpenCodeTranscript(
+      BASE_SESSION,
+      makeMessages({ text: 'hello worle' }),
+      opts,
+    );
+    expect(sameLength.sourceFingerprint).not.toBe(base.sourceFingerprint);
+
+    // Tool argument change changes fingerprint
+    const argsChanged = normalizeOpenCodeTranscript(
+      BASE_SESSION,
+      makeMessages({ toolInput: { path: 'src/a.ts', old: 'aab' } }),
+      opts,
+    );
+    expect(argsChanged.sourceFingerprint).not.toBe(base.sourceFingerprint);
+
+    // Tool output change changes fingerprint
+    const outputChanged = normalizeOpenCodeTranscript(
+      BASE_SESSION,
+      makeMessages({ toolOutput: 'output-two' }),
+      opts,
+    );
+    expect(outputChanged.sourceFingerprint).not.toBe(base.sourceFingerprint);
+
+    // Object key reordering without value changes keeps fingerprint
+    const reordered = normalizeOpenCodeTranscript(
+      BASE_SESSION,
+      makeMessages({ toolInput: { old: 'aaa', path: 'src/a.ts' } }),
+      opts,
+    );
+    expect(reordered.sourceFingerprint).toBe(base.sourceFingerprint);
+
+    // Pending inbox change changes fingerprint
+    const withInbox = normalizeOpenCodeTranscript(
+      BASE_SESSION,
+      makeMessages({}),
+      {
+        ...opts,
+        inboxState: 'complete',
+        rawInboxItems: [
+          {
+            id: 'inb_1',
+            sessionID: 'ses_fixture_001',
+            time: { created: 1796750009000 },
+            type: 'user',
+            payload: { text: 'queued request' },
+            delivery: 'queue',
+          },
+        ],
+      },
+    );
+    expect(withInbox.sourceFingerprint).not.toBe(base.sourceFingerprint);
+  });
+
+  it('normalizes inbox items (order, dedupe vs delivered, kinds, no attachment data) and defaults inbox to unverified', () => {
+    const normalized = normalizeOpenCodeTranscript(
+      BASE_SESSION,
+      [
+        {
+          id: 'msg_1',
+          type: 'user',
+          time: { created: 1796750001000 },
+          text: 'delivered request',
+        },
+      ],
+      {
+        sourceInstance: 'opencode-local',
+        discoveryScope: 'global',
+        inboxState: 'complete',
+        rawInboxItems: [
+          {
+            // Already delivered (same ID as a message): must not duplicate
+            id: 'msg_1',
+            sessionID: 'ses_fixture_001',
+            time: { created: 1796750001000 },
+            type: 'user',
+            payload: { text: 'delivered request' },
+            delivery: 'steer',
+          },
+          {
+            id: 'inb_user',
+            sessionID: 'ses_fixture_001',
+            time: { created: 1796750002000 },
+            type: 'user',
+            payload: {
+              text: 'queued while busy',
+              files: [
+                {
+                  data: 'base64SECRET',
+                  mime: 'text/plain',
+                  name: 'spec.md',
+                },
+              ],
+            },
+            delivery: 'queue',
+          },
+          {
+            id: 'inb_syn',
+            sessionID: 'ses_fixture_001',
+            time: { created: 1796750003000 },
+            type: 'synthetic',
+            payload: { text: 'synthetic note' },
+            delivery: 'steer',
+          },
+          {
+            id: 'inb_future',
+            sessionID: 'ses_fixture_001',
+            time: { created: 1796750004000 },
+            type: 'future-kind',
+            payload: { text: 'future payload text' },
+            delivery: 'steer',
+          },
+        ],
+      },
+    );
+
+    expect(normalized.inboxState).toBe('complete');
+    expect(normalized.pendingInboxItems?.map((i) => i.id)).toEqual([
+      'inb_user',
+      'inb_syn',
+      'inb_future',
+    ]);
+    expect(normalized.pendingInboxItems?.[0].kind).toBe('user');
+    expect(normalized.pendingInboxItems?.[0].text).toBe('queued while busy');
+    expect(normalized.pendingInboxItems?.[0].delivery).toBe('queue');
+    expect(normalized.pendingInboxItems?.[0].fileReferences).toEqual([
+      'spec.md',
+    ]);
+    expect(JSON.stringify(normalized.pendingInboxItems)).not.toContain(
+      'base64SECRET',
+    );
+    expect(normalized.pendingInboxItems?.[1].kind).toBe('synthetic');
+    expect(normalized.pendingInboxItems?.[2].kind).toBe('unknown');
+
+    // No inbox verification supplied: must be `unavailable`, never `empty`
+    const unverified = normalizeOpenCodeTranscript(BASE_SESSION, [], {
+      sourceInstance: 'opencode-local',
+      discoveryScope: 'global',
+    });
+    expect(unverified.inboxState).toBe('unavailable');
+    expect(unverified.transcriptCompleteness).toBe('complete');
+  });
+
+  it('bounds HTTP requests by timeout across header and body phases, and classifies statuses', async () => {
+    const makeClient = (fetchFn: typeof fetch, timeoutMs = 60) =>
+      new OpenCodeClient({
+        serverUrl: 'http://127.0.0.1:4096',
+        fetchFn,
+        requestTimeoutMs: timeoutMs,
+      });
+
+    // 1. Server never sends headers (fetch stalls until abort)
+    const neverHeaders = makeClient(
+      ((_url: unknown, init?: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(new Error('AbortError')),
+          );
+        })) as unknown as typeof fetch,
+    );
+    await expect(neverHeaders.getSession('s1')).rejects.toMatchObject({
+      code: 'SERVER_UNAVAILABLE',
+    });
+
+    // 2. Server sends headers but stalls during body transmission
+    const stalledBody = makeClient((async (
+      _url: unknown,
+      init?: RequestInit,
+    ) => {
+      const stream = new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"data":'));
+          // never closes: body stalls until the abort fires
+          init?.signal?.addEventListener('abort', () => {
+            controller.error(new Error('AbortError'));
+          });
+        },
+      });
+      return new Response(stream, {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    }) as unknown as typeof fetch);
+    await expect(stalledBody.getSession('s1')).rejects.toMatchObject({
+      code: 'SERVER_UNAVAILABLE',
+    });
+
+    // 3. Normal response succeeds
+    const ok = makeClient(
+      (async () =>
+        new Response('{"data":{"id":"s-ok"}}', {
+          status: 200,
+        })) as unknown as typeof fetch,
+    );
+    await expect(ok.getSession('s-ok')).resolves.toEqual({ id: 's-ok' });
+
+    // 4. Invalid JSON -> MALFORMED_RESPONSE
+    const badJson = makeClient(
+      (async () =>
+        new Response('{not json', { status: 200 })) as unknown as typeof fetch,
+    );
+    await expect(badJson.getSession('s1')).rejects.toMatchObject({
+      code: 'MALFORMED_RESPONSE',
+    });
+
+    // 5. 401/403 -> AUTH_FAILED, 404 -> SESSION_NOT_FOUND
+    for (const [status, code] of [
+      [401, 'AUTH_FAILED'],
+      [403, 'AUTH_FAILED'],
+      [404, 'SESSION_NOT_FOUND'],
+    ] as const) {
+      const c = makeClient(
+        (async () =>
+          new Response('err', { status })) as unknown as typeof fetch,
+      );
+      await expect(c.getSession('s1')).rejects.toMatchObject({ code });
+    }
+  });
+
+  it('fetches and validates the inbox endpoint shape', async () => {
+    const client = new OpenCodeClient({
+      serverUrl: 'http://127.0.0.1:4096',
+      fetchFn: (async (input: RequestInfo | URL) => {
+        expect(String(input)).toContain('/api/session/ses_1/inbox');
+        return new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: 'inb_1',
+                type: 'user',
+                payload: { text: 'hi' },
+                delivery: 'queue',
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }) as unknown as typeof fetch,
+    });
+    const res = await client.getSessionInbox('ses_1');
+    expect(res.items).toHaveLength(1);
+    expect(res.items[0]['id']).toBe('inb_1');
+
+    const malformed = new OpenCodeClient({
+      serverUrl: 'http://127.0.0.1:4096',
+      fetchFn: (async () =>
+        new Response(JSON.stringify({ nope: [] }), {
+          status: 200,
+        })) as unknown as typeof fetch,
+    });
+    await expect(malformed.getSessionInbox('ses_1')).rejects.toMatchObject({
+      code: 'MALFORMED_RESPONSE',
+    });
   });
 });

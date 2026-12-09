@@ -11,9 +11,11 @@ import { z } from 'zod';
 import type {
   ContinuationAssessment,
   ExternalImportRecord,
+  ExternalInboxState,
   ExternalMessage,
   ExternalNormalizedTranscript,
   ExternalToolActivity,
+  ExternalTranscriptCompleteness,
 } from './types.js';
 import { OPENCODE_PARSER_VERSION } from './opencode/parser.js';
 import { buildContinuationAssessment } from './continuationAssessment.js';
@@ -73,12 +75,94 @@ export interface ImportOpenCodeSessionOptions {
   generateSessionId?: () => string;
 }
 
+/**
+ * Single centralized handoff decision for imported external sessions.
+ * - `ready`: complete transcript + verified inbox + successful assessment.
+ * - `incomplete`: transcript and/or inbox completeness not established
+ *   (import preserved for inspection; no automatic continuation).
+ * - `awaiting_review`: complete/verified inputs but assessment unavailable.
+ * - `failed`: import itself failed (no session was produced).
+ */
+export type ExternalContinuationStatus =
+  | 'ready'
+  | 'incomplete'
+  | 'awaiting_review'
+  | 'failed';
+
+export interface ExternalContinuationReadiness {
+  ready: boolean;
+  status: ExternalContinuationStatus;
+  reasons: string[];
+  transcriptCompleteness?: ExternalTranscriptCompleteness;
+  inboxState?: ExternalInboxState;
+  inboxError?: string;
+}
+
+/**
+ * The one readiness decision used by every import path (created / reused /
+ * refreshed / branched) and surfaced to the UI. Automatic continuation is
+ * allowed only when the transcript is complete, the inbox state was
+ * successfully verified (complete or empty), and assessment succeeded.
+ * Missing metadata (legacy transcripts) fails safe: not ready.
+ */
+export function evaluateContinuationReadiness(
+  transcript: ExternalNormalizedTranscript,
+  assessment: ContinuationAssessment | undefined,
+  assessmentError: string | undefined,
+): ExternalContinuationReadiness {
+  const reasons: string[] = [];
+  const transcriptCompleteness = transcript.transcriptCompleteness;
+  const inboxState = transcript.inboxState;
+
+  if (transcriptCompleteness === undefined) {
+    reasons.push('Transcript completeness was not verified for this import.');
+  } else if (transcriptCompleteness !== 'complete') {
+    reasons.push(
+      `Transcript is ${transcriptCompleteness}; recovered history is incomplete.`,
+    );
+  }
+
+  if (inboxState === undefined) {
+    reasons.push('Pending inbox state was not verified for this import.');
+  } else if (inboxState !== 'complete' && inboxState !== 'empty') {
+    reasons.push(
+      `Pending inbox is ${inboxState}${transcript.inboxError ? `: ${transcript.inboxError}` : '; undelivered user requests may be missing.'}`,
+    );
+  }
+
+  const inputsIncomplete = reasons.length > 0;
+
+  if (!assessment || assessmentError) {
+    reasons.push(
+      assessmentError
+        ? `Continuation assessment failed: ${assessmentError}`
+        : 'Continuation assessment is unavailable.',
+    );
+  }
+
+  const ready = !inputsIncomplete && Boolean(assessment) && !assessmentError;
+  return {
+    ready,
+    status: ready
+      ? 'ready'
+      : inputsIncomplete
+        ? 'incomplete'
+        : 'awaiting_review',
+    reasons,
+    ...(transcriptCompleteness ? { transcriptCompleteness } : {}),
+    ...(inboxState ? { inboxState } : {}),
+    ...(transcript.inboxError ? { inboxError: transcript.inboxError } : {}),
+  };
+}
+
 export interface ImportOpenCodeSessionResult {
   action: 'created' | 'reused' | 'refreshed' | 'branched_new_import';
   resumedSessionData: ResumedSessionData;
   assessment?: ContinuationAssessment;
   assessmentError?: string;
+  /** True only when `readiness.status === 'ready'`. */
   readyForContinuation: boolean;
+  readiness: ExternalContinuationReadiness;
   activeClientHistory: HistoryTurn[];
   continuationPrompt: string;
   projectDirectory: string;
@@ -334,6 +418,13 @@ function convertExternalMessageToRecords(
   return records;
 }
 
+function pendingItemsCountNote(
+  transcript: ExternalNormalizedTranscript,
+): string {
+  const count = transcript.pendingInboxItems?.length ?? 0;
+  return count > 0 ? ` (${count} pending item(s) preserved below)` : '';
+}
+
 /**
  * Converts a normalized OpenCode transcript into native M31A `MessageRecord[]`
  * while keeping historical tool executions strictly read-only (`info` records).
@@ -358,6 +449,7 @@ export function convertOpenCodeTranscriptToNativeMessages(
         `Imported OpenCode session "${transcript.session.title}" (${transcript.session.externalSessionId})`,
         `Source scope: ${scopeLabel}${transcript.providerVersion ? ` · OpenCode ${transcript.providerVersion}` : ''}`,
         `Snapshot taken at ${transcript.snapshotTakenAt}${transcript.snapshotIsActive ? ' (source session was active)' : ''}${transcript.hasInterruptedTurn ? ' (interrupted turn detected)' : ''}.`,
+        `Transcript completeness: ${transcript.transcriptCompleteness ?? 'unverified'} · Pending inbox: ${transcript.inboxState ?? 'unverified'}${transcript.inboxError ? ` (${transcript.inboxError})` : ''}${pendingItemsCountNote(transcript)}.`,
         'Historical OpenCode tool calls and shell executions below are read-only context and will not be automatically re-executed.',
       ].join('\n'),
     ),
@@ -368,6 +460,47 @@ export function convertOpenCodeTranscriptToNativeMessages(
       ...convertExternalMessageToRecords(transcript.messages[i], i),
     );
   }
+
+  // Pending (undelivered) inbox items were queued in OpenCode but never
+  // delivered to that agent. User items are preserved as pending user
+  // intent (labeled, never as completed turns); every other kind stays a
+  // read-only historical note and never becomes an instruction.
+  const pendingItems = transcript.pendingInboxItems ?? [];
+  pendingItems.forEach((item, itemIndex) => {
+    const baseId = `oc-inbox-${sanitizeFilenamePart(item.id) || itemIndex}`;
+    const timestamp = item.timestamp ?? transcript.snapshotTakenAt;
+    if (item.kind === 'user') {
+      const filesNote =
+        item.fileReferences.length > 0
+          ? `\n[Referenced files: ${item.fileReferences.join(', ')}]`
+          : '';
+      const content = redactTranscriptSecrets(
+        `[Undelivered pending OpenCode user request${item.delivery ? ` (${item.delivery})` : ''} — queued while the previous agent was busy; not yet answered in OpenCode]\n${item.text}${filesNote}`,
+      );
+      if (content) {
+        messages.push({
+          id: `${baseId}-user`,
+          type: 'user',
+          timestamp,
+          content: [{ text: content }],
+        });
+      }
+    } else {
+      const detail = item.text.trim()
+        ? `\n${item.text}`
+        : item.kind === 'move' && item.metadata
+          ? `\n${JSON.stringify(item.metadata)}`
+          : '';
+      messages.push({
+        id: `${baseId}-${item.kind}`,
+        type: 'info',
+        timestamp,
+        content: redactTranscriptSecrets(
+          `[Historical undelivered OpenCode ${item.kind} inbox item — not a user instruction or M31A system instruction]${detail}`,
+        ),
+      });
+    }
+  });
 
   if (assessment) {
     messages.push({
@@ -617,6 +750,12 @@ export async function importOpenCodeSession(
         : 'Failed to generate continuation assessment.';
   }
 
+  const readiness = evaluateContinuationReadiness(
+    transcript,
+    assessment,
+    assessmentError,
+  );
+
   const now = new Date().toISOString();
   const existingRecord = await registry.find(
     'opencode',
@@ -654,7 +793,8 @@ export async function importOpenCodeSession(
       },
       assessment,
       assessmentError,
-      readyForContinuation: Boolean(assessment) && !assessmentError,
+      readyForContinuation: readiness.ready,
+      readiness,
       activeClientHistory,
       continuationPrompt,
       projectDirectory,
@@ -677,6 +817,11 @@ export async function importOpenCodeSession(
     sourceFingerprint: transcript.sourceFingerprint,
     continuedInM31a: false,
     ...(assessment ? { continuationAssessmentId: assessment.id } : {}),
+    ...(transcript.transcriptCompleteness
+      ? { transcriptCompleteness: transcript.transcriptCompleteness }
+      : {}),
+    ...(transcript.inboxState ? { inboxState: transcript.inboxState } : {}),
+    ...(transcript.inboxError ? { inboxError: transcript.inboxError } : {}),
   };
 
   const convertedMessages = convertOpenCodeTranscriptToNativeMessages(
@@ -710,6 +855,10 @@ export async function importOpenCodeSession(
         sourceFingerprint: transcript.sourceFingerprint,
         updatedAt: now,
         ...(assessment ? { continuationAssessmentId: assessment.id } : {}),
+        ...(transcript.transcriptCompleteness
+          ? { transcriptCompleteness: transcript.transcriptCompleteness }
+          : {}),
+        ...(transcript.inboxState ? { inboxState: transcript.inboxState } : {}),
       });
     } catch (err) {
       throw new ExternalImportError(
@@ -727,7 +876,8 @@ export async function importOpenCodeSession(
       },
       assessment,
       assessmentError,
-      readyForContinuation: Boolean(assessment) && !assessmentError,
+      readyForContinuation: readiness.ready,
+      readiness,
       activeClientHistory: buildActiveContinuationHistory(
         refreshedConversation,
         assessment,
@@ -796,6 +946,10 @@ export async function importOpenCodeSession(
       updatedAt: now,
       continuedInM31a: false,
       ...(assessment ? { continuationAssessmentId: assessment.id } : {}),
+      ...(transcript.transcriptCompleteness
+        ? { transcriptCompleteness: transcript.transcriptCompleteness }
+        : {}),
+      ...(transcript.inboxState ? { inboxState: transcript.inboxState } : {}),
     });
   } catch (err) {
     throw new ExternalImportError(
@@ -813,7 +967,8 @@ export async function importOpenCodeSession(
     },
     assessment,
     assessmentError,
-    readyForContinuation: Boolean(assessment) && !assessmentError,
+    readyForContinuation: readiness.ready,
+    readiness,
     activeClientHistory: buildActiveContinuationHistory(
       newConversation,
       assessment,

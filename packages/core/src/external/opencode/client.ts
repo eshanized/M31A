@@ -48,7 +48,19 @@ export interface OpenCodeMessagesFetchResult {
   messages: Array<Record<string, unknown>>;
   pageCount: number;
   truncatedBySafetyLimit: boolean;
+  /**
+   * A later page failed after at least one page succeeded. The returned
+   * `messages` are an incomplete prefix; callers must not treat them as a
+   * complete transcript.
+   */
+  paginationFailed: boolean;
+  paginationError?: string;
   usedExperimentalExportFallback: boolean;
+}
+
+export interface OpenCodeInboxFetchResult {
+  /** Raw pending inbox items in source order (oldest first). */
+  items: Array<Record<string, unknown>>;
 }
 
 export interface OpenCodeClientOptions {
@@ -214,51 +226,65 @@ export class OpenCodeClient {
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), this.requestTimeoutMs);
-    let response: Response;
+    // The timeout must stay armed through header receipt, status checks,
+    // body consumption, and JSON parsing; a server that stalls mid-body
+    // must still be bounded by `requestTimeoutMs`.
     try {
-      response = await this.fetchFn(url, {
-        method: 'GET',
-        headers,
-        signal: controller.signal,
-      });
-    } catch (error) {
-      throw new OpenCodeApiError(
-        'SERVER_UNAVAILABLE',
-        `Unable to reach OpenCode server at ${this.serverUrl}: ${error instanceof Error ? error.message : String(error)}`,
-        error,
-      );
+      let response: Response;
+      try {
+        response = await this.fetchFn(url, {
+          method: 'GET',
+          headers,
+          signal: controller.signal,
+        });
+      } catch (error) {
+        throw new OpenCodeApiError(
+          'SERVER_UNAVAILABLE',
+          `Unable to reach OpenCode server at ${this.serverUrl}: ${error instanceof Error ? error.message : String(error)}`,
+          error,
+        );
+      }
+
+      if (response.status === 401 || response.status === 403) {
+        throw new OpenCodeApiError(
+          'AUTH_FAILED',
+          `OpenCode server at ${this.serverUrl} rejected authentication (HTTP ${response.status}).`,
+        );
+      }
+      if (response.status === 404) {
+        throw new OpenCodeApiError(
+          'SESSION_NOT_FOUND',
+          `OpenCode API resource not found: ${apiPath}`,
+        );
+      }
+      if (!response.ok) {
+        throw new OpenCodeApiError(
+          'SERVER_UNAVAILABLE',
+          `OpenCode server returned HTTP ${response.status} for ${apiPath}.`,
+        );
+      }
+
+      let text: string;
+      try {
+        text = await response.text();
+      } catch (error) {
+        throw new OpenCodeApiError(
+          'SERVER_UNAVAILABLE',
+          `Failed to read OpenCode server response body for ${apiPath}: ${error instanceof Error ? error.message : String(error)}`,
+          error,
+        );
+      }
+      try {
+        return JSON.parse(text) as unknown;
+      } catch (error) {
+        throw new OpenCodeApiError(
+          'MALFORMED_RESPONSE',
+          `OpenCode HTTP API returned invalid JSON for ${apiPath}.`,
+          error,
+        );
+      }
     } finally {
       clearTimeout(timeout);
-    }
-
-    if (response.status === 401 || response.status === 403) {
-      throw new OpenCodeApiError(
-        'AUTH_FAILED',
-        `OpenCode server at ${this.serverUrl} rejected authentication (HTTP ${response.status}).`,
-      );
-    }
-    if (response.status === 404) {
-      throw new OpenCodeApiError(
-        'SESSION_NOT_FOUND',
-        `OpenCode API resource not found: ${apiPath}`,
-      );
-    }
-    if (!response.ok) {
-      throw new OpenCodeApiError(
-        'SERVER_UNAVAILABLE',
-        `OpenCode server returned HTTP ${response.status} for ${apiPath}.`,
-      );
-    }
-
-    const text = await response.text();
-    try {
-      return JSON.parse(text) as unknown;
-    } catch (error) {
-      throw new OpenCodeApiError(
-        'MALFORMED_RESPONSE',
-        `OpenCode HTTP API returned invalid JSON for ${apiPath}.`,
-        error,
-      );
     }
   }
 
@@ -319,18 +345,41 @@ export class OpenCodeClient {
       );
     }
 
-    if (/^HTTP\s+404\b/i.test(stdout)) {
-      throw new OpenCodeApiError('SESSION_NOT_FOUND', stdout);
+    // `opencode api` may print a JSON error body followed by a trailing
+    // `HTTP <status> ...` line on stdout. Strip that status line (keeping
+    // the status for classification) so the JSON body remains parseable.
+    let jsonText = stdout;
+    let trailingStatus: number | undefined;
+    const statusLineMatch = stdout.match(/\nHTTP\s+(\d{3})\b[^\n]*$/i);
+    if (statusLineMatch) {
+      trailingStatus = Number(statusLineMatch[1]);
+      jsonText = stdout.slice(0, statusLineMatch.index).trim();
+    } else if (/^HTTP\s+(\d{3})\b/i.test(stdout)) {
+      trailingStatus = Number(stdout.match(/^HTTP\s+(\d{3})\b/i)?.[1]);
+      jsonText = '';
     }
-    if (/^HTTP\s+(401|403)\b/i.test(stdout)) {
-      throw new OpenCodeApiError('AUTH_FAILED', stdout);
+    if (trailingStatus === 404) {
+      throw new OpenCodeApiError(
+        'SESSION_NOT_FOUND',
+        jsonText || `OpenCode API resource not found: ${apiPath}`,
+      );
     }
-    if (/^HTTP\s+[45]\d\d\b/i.test(stdout)) {
-      throw new OpenCodeApiError('SERVER_UNAVAILABLE', stdout);
+    if (trailingStatus === 401 || trailingStatus === 403) {
+      throw new OpenCodeApiError(
+        'AUTH_FAILED',
+        jsonText || `OpenCode server rejected authentication for ${apiPath}.`,
+      );
+    }
+    if (trailingStatus !== undefined && trailingStatus >= 400) {
+      throw new OpenCodeApiError(
+        'SERVER_UNAVAILABLE',
+        jsonText ||
+          `OpenCode server returned HTTP ${trailingStatus} for ${apiPath}.`,
+      );
     }
 
     try {
-      const parsed: unknown = JSON.parse(stdout);
+      const parsed: unknown = JSON.parse(jsonText);
       throwIfTaggedError(parsed);
       return parsed;
     } catch (error) {
@@ -560,6 +609,8 @@ export class OpenCodeClient {
     let cursor: string | undefined;
     let pageCount = 0;
     let truncatedBySafetyLimit = false;
+    let paginationFailed = false;
+    let paginationError: string | undefined;
 
     for (let page = 0; page < maxPages; page++) {
       const params = new URLSearchParams();
@@ -577,11 +628,12 @@ export class OpenCodeClient {
         );
       } catch (error) {
         if (page > 0) {
-          throw new OpenCodeApiError(
-            'PAGINATION_FAILED',
-            `Pagination failed on page ${page + 1} for OpenCode session ${sessionId}: ${error instanceof Error ? error.message : String(error)}`,
-            error,
-          );
+          // Preserve the already-retrieved prefix as recoverable (but
+          // explicitly incomplete) history instead of discarding it;
+          // `paginationFailed` prevents a successful-looking import.
+          paginationFailed = true;
+          paginationError = `Pagination failed on page ${page + 1} for OpenCode session ${sessionId}: ${error instanceof Error ? error.message : String(error)}`;
+          break;
         }
         throw error;
       }
@@ -604,10 +656,9 @@ export class OpenCodeClient {
         break;
       }
       if (seenCursors.has(nextCursor)) {
-        throw new OpenCodeApiError(
-          'PAGINATION_FAILED',
-          `Pagination loop detected for OpenCode session ${sessionId} (repeated cursor).`,
-        );
+        paginationFailed = true;
+        paginationError = `Pagination loop detected for OpenCode session ${sessionId} (repeated cursor).`;
+        break;
       }
       if (page === maxPages - 1) {
         truncatedBySafetyLimit = true;
@@ -621,8 +672,45 @@ export class OpenCodeClient {
       messages,
       pageCount,
       truncatedBySafetyLimit,
+      paginationFailed,
+      ...(paginationError ? { paginationError } : {}),
       usedExperimentalExportFallback: false,
     };
+  }
+
+  /**
+   * Retrieves pending (undelivered) inbox items from
+   * `GET /api/session/{sessionID}/inbox`. Verified against OpenCode
+   * v2.4.6 (`session.inbox.list`, oldest first): success is
+   * `{ "data": Session.Inbox.Info[] }` where each item has
+   * `id`, `sessionID`, `time.created`, `type`
+   * (`user`|`synthetic`|`compaction`|`move`), `payload`, and `delivery`.
+   * Throws `OpenCodeApiError` on failure so callers can distinguish an
+   * unavailable/unsupported inbox from a verified-empty one. A 404 here
+   * (after the session itself was fetched successfully) indicates the
+   * endpoint is not exposed by this OpenCode version.
+   */
+  async getSessionInbox(sessionId: string): Promise<OpenCodeInboxFetchResult> {
+    const encodedId = encodeURIComponent(sessionId);
+    const raw = await this.getJson(`/api/session/${encodedId}/inbox`);
+    if (Array.isArray(raw)) {
+      return { items: raw.filter(isRecord) };
+    }
+    if (!isRecord(raw)) {
+      throw new OpenCodeApiError(
+        'MALFORMED_RESPONSE',
+        `Invalid inbox payload for OpenCode session ${sessionId}.`,
+      );
+    }
+    throwIfTaggedError(raw);
+    const data = raw['data'];
+    if (!Array.isArray(data)) {
+      throw new OpenCodeApiError(
+        'MALFORMED_RESPONSE',
+        `OpenCode inbox response for session ${sessionId} is missing a "data" array.`,
+      );
+    }
+    return { items: data.filter(isRecord) };
   }
 
   /**

@@ -12,6 +12,7 @@ import { execFileSync } from 'node:child_process';
 import { normalizeOpenCodeTranscript } from './opencode/parser.js';
 import {
   buildActiveContinuationHistory,
+  evaluateContinuationReadiness,
   ExternalImportError,
   importOpenCodeSession,
 } from './sessionImporter.js';
@@ -166,6 +167,7 @@ describe('External OpenCode session import & M31A continuation integration', () 
         sourceInstance: 'cli:/usr/bin/opencode',
         discoveryScope: 'global',
         providerVersion: '2.4.6',
+        inboxState: 'empty',
       },
     );
   }
@@ -255,16 +257,40 @@ describe('External OpenCode session import & M31A continuation integration', () 
     expect(
       result.assessment?.currentProjectState.workspaceDocsConsulted.length,
     ).toBeGreaterThan(0);
+    // File existence is a filesystem observation, NOT verified completed
+    // work; historical `npm test` remains reported and scheduled for re-run.
     expect(
-      result.assessment?.completedWork.some(
-        (s) => s.evidence === 'verified' && s.text.includes('src/auth.ts'),
+      result.assessment?.completedWork.some((s) =>
+        s.text.includes('src/auth.ts'),
+      ),
+    ).toBe(false);
+    expect(
+      result.assessment?.filesystemObservations.some(
+        (s) =>
+          s.evidence === 'verified' &&
+          s.text.includes('src/auth.ts') &&
+          s.text.includes('not established'),
       ),
     ).toBe(true);
     expect(
-      result.assessment?.completedWork.some(
+      result.assessment?.currentProjectState.existingClaimedFiles,
+    ).toContain('src/auth.ts');
+    expect(
+      result.assessment?.pendingWork.some(
+        (s) =>
+          s.evidence === 'unknown' &&
+          s.text.includes('src/auth.ts') &&
+          s.text.includes('not established'),
+      ),
+    ).toBe(true);
+    expect(
+      result.assessment?.pendingWork.some(
         (s) => s.evidence === 'reported' && s.text.includes('npm test'),
       ),
     ).toBe(true);
+    expect(
+      result.assessment?.completedWork.some((s) => s.text.includes('npm test')),
+    ).toBe(false);
     expect(
       result.assessment?.incompleteWork.some((s) =>
         s.text.includes('src/missing-file.ts'),
@@ -439,5 +465,176 @@ describe('External OpenCode session import & M31A continuation integration', () 
     expect(active[0].id).toBe('oc-m-0');
     expect(active.length).toBeLessThan(20);
     expect(active[active.length - 1].id).toBe('oc-m-119');
+  });
+
+  it('central readiness: only complete transcript + verified inbox + assessment may auto-continue', () => {
+    const base = makeFixtureTranscript();
+    const fakeAssessment = { id: 'a1' } as never;
+
+    // Complete + verified empty + assessment -> ready
+    expect(
+      evaluateContinuationReadiness(base, fakeAssessment, undefined),
+    ).toMatchObject({ ready: true, status: 'ready' });
+
+    // Truncated (even with successful assessment) -> incomplete, not ready
+    const truncated = { ...base, transcriptCompleteness: 'truncated' as const };
+    const truncReadiness = evaluateContinuationReadiness(
+      truncated,
+      fakeAssessment,
+      undefined,
+    );
+    expect(truncReadiness.ready).toBe(false);
+    expect(truncReadiness.status).toBe('incomplete');
+    expect(truncReadiness.reasons.join(' ')).toContain('truncated');
+
+    // Pagination failed -> incomplete
+    const paged = {
+      ...base,
+      transcriptCompleteness: 'pagination_failed' as const,
+    };
+    expect(
+      evaluateContinuationReadiness(paged, fakeAssessment, undefined).status,
+    ).toBe('incomplete');
+
+    // Complete history + unavailable inbox -> incomplete (never mistaken for empty)
+    const noInbox = {
+      ...base,
+      inboxState: 'unavailable' as const,
+      inboxError: 'HTTP 500',
+    };
+    const noInboxReadiness = evaluateContinuationReadiness(
+      noInbox,
+      fakeAssessment,
+      undefined,
+    );
+    expect(noInboxReadiness.ready).toBe(false);
+    expect(noInboxReadiness.status).toBe('incomplete');
+    expect(noInboxReadiness.reasons.join(' ')).toContain('HTTP 500');
+
+    // Unsupported inbox -> incomplete
+    const unsupported = { ...base, inboxState: 'unsupported' as const };
+    expect(
+      evaluateContinuationReadiness(unsupported, fakeAssessment, undefined)
+        .ready,
+    ).toBe(false);
+
+    // Complete + verified empty but assessment failed -> awaiting_review
+    const noAssessment = evaluateContinuationReadiness(
+      base,
+      undefined,
+      'assessment boom',
+    );
+    expect(noAssessment.ready).toBe(false);
+    expect(noAssessment.status).toBe('awaiting_review');
+    expect(noAssessment.reasons.join(' ')).toContain('assessment boom');
+
+    // Legacy transcript without completeness metadata -> fails safe
+    const legacy = { ...base } as typeof base;
+    delete (legacy as { transcriptCompleteness?: unknown })
+      .transcriptCompleteness;
+    delete (legacy as { inboxState?: unknown }).inboxState;
+    expect(
+      evaluateContinuationReadiness(legacy, fakeAssessment, undefined).ready,
+    ).toBe(false);
+  });
+
+  it('preserves incomplete transcripts as inspectable sessions without readiness, and preserves pending inbox intent', async () => {
+    const transcript = normalizeOpenCodeTranscript(
+      {
+        id: 'ses_incomplete_1',
+        title: 'Incomplete import test',
+        time: { created: 1796750000000, updated: 1796750500000 },
+        location: { directory: projectDir },
+      },
+      [
+        {
+          id: 'oc_u1',
+          type: 'user',
+          time: { created: 1796750001000 },
+          text: 'Please finish the token refresh work.',
+        },
+        {
+          id: 'oc_a1',
+          type: 'assistant',
+          time: { created: 1796750002000, completed: 1796750003000 },
+          finish: 'stop',
+          content: [{ type: 'text', text: 'Working on it.' }],
+        },
+      ],
+      {
+        sourceInstance: 'cli:/usr/bin/opencode',
+        discoveryScope: 'global',
+        transcriptCompleteness: 'truncated',
+        inboxState: 'complete',
+        rawInboxItems: [
+          {
+            id: 'inb_pending_user',
+            sessionID: 'ses_incomplete_1',
+            time: { created: 1796750004000 },
+            type: 'user',
+            payload: { text: 'Also update the docs while you are at it.' },
+            delivery: 'queue',
+          },
+          {
+            id: 'inb_pending_syn',
+            sessionID: 'ses_incomplete_1',
+            time: { created: 1796750005000 },
+            type: 'synthetic',
+            payload: { text: 'synthetic system-ish note' },
+            delivery: 'steer',
+          },
+        ],
+      },
+    );
+
+    const result = await importOpenCodeSession(transcript, {
+      registryDir,
+      createStorage: makeStorageForProject,
+    });
+
+    // Import preserved (inspectable native session exists) but NOT ready
+    expect(result.action).toBe('created');
+    expect(fs.existsSync(result.resumedSessionData.filePath)).toBe(true);
+    expect(result.readyForContinuation).toBe(false);
+    expect(result.readiness.status).toBe('incomplete');
+    expect(result.readiness.reasons.join(' ')).toContain('truncated');
+
+    // Pending user item preserved as labeled pending user intent;
+    // synthetic item stays historical info, never a user/system turn.
+    const msgs = result.resumedSessionData.conversation.messages;
+    const pendingUser = msgs.find((m) =>
+      JSON.stringify(m.content).includes(
+        'Undelivered pending OpenCode user request',
+      ),
+    );
+    expect(pendingUser?.type).toBe('user');
+    expect(JSON.stringify(pendingUser?.content)).toContain(
+      'Also update the docs',
+    );
+    const pendingSyn = msgs.find((m) =>
+      String(m.content).includes('synthetic inbox item'),
+    );
+    expect(pendingSyn?.type).toBe('info');
+    expect(JSON.stringify(pendingSyn?.content)).toContain(
+      'not a user instruction',
+    );
+
+    // Assessment surfaces pending intent and unverified-claim handling
+    expect(
+      result.assessment?.pendingWork.some((s) =>
+        s.text.includes('Pending undelivered OpenCode user request'),
+      ),
+    ).toBe(true);
+
+    // Provenance records completeness for the Session Browser badge
+    expect(
+      result.resumedSessionData.conversation.externalSource
+        ?.transcriptCompleteness,
+    ).toBe('truncated');
+
+    // Uncommitted user edit untouched by the incomplete import
+    expect(
+      fs.readFileSync(path.join(projectDir, 'src', 'auth.ts'), 'utf8'),
+    ).toContain('userEdit = 42');
   });
 });

@@ -308,6 +308,71 @@ describe('OpenCodeDiscoveryService', () => {
     expect(snapshot.sessions[0].externalSessionId).toBe('ses_cli_only');
   });
 
+  it('records inbox state explicitly: verified-empty, unavailable (never empty), and unsupported', async () => {
+    const makeService = (inboxStatus: number, inboxBody: string) => {
+      const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.includes('/inbox')) {
+          return new Response(inboxBody, { status: inboxStatus });
+        }
+        if (url.includes('/message')) {
+          return new Response(
+            JSON.stringify({
+              data: [
+                {
+                  id: 'm1',
+                  type: 'user',
+                  time: { created: 1796750001000 },
+                  text: 'hello',
+                },
+              ],
+              cursor: { next: null },
+            }),
+            { status: 200 },
+          );
+        }
+        if (url.includes('/api/session/ses_inbox')) {
+          return new Response(
+            JSON.stringify({
+              data: {
+                id: 'ses_inbox',
+                title: 'Inbox test',
+                time: { created: 1796750000000, updated: 1796750001000 },
+                location: { directory: tempDir },
+              },
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      }) as unknown as typeof fetch;
+      return new OpenCodeDiscoveryService({
+        config: { enabled: true, serverUrl: 'http://127.0.0.1:49997' },
+        cacheDir: tempDir,
+        fetchFn: fetchMock,
+      });
+    };
+
+    const emptySvc = makeService(200, JSON.stringify({ data: [] }));
+    const emptyTranscript =
+      await emptySvc.fetchNormalizedTranscript('ses_inbox');
+    expect(emptyTranscript.inboxState).toBe('empty');
+    expect(emptyTranscript.transcriptCompleteness).toBe('complete');
+    expect(emptyTranscript.pendingInboxItems).toEqual([]);
+
+    const failSvc = makeService(500, 'boom');
+    const failTranscript = await failSvc.fetchNormalizedTranscript('ses_inbox');
+    expect(failTranscript.inboxState).toBe('unavailable');
+    expect(failTranscript.inboxError).toBeTruthy();
+    expect(failTranscript.pendingInboxItems).toEqual([]);
+    expect(failTranscript.warnings.some((w) => w.includes('inbox'))).toBe(true);
+
+    const notFoundSvc = makeService(404, 'not found');
+    const notFoundTranscript =
+      await notFoundSvc.fetchNormalizedTranscript('ses_inbox');
+    expect(notFoundTranscript.inboxState).toBe('unsupported');
+  });
+
   it('reports unavailable cleanly when OpenCode is not installed', async () => {
     const service = new OpenCodeDiscoveryService({
       config: { enabled: true },

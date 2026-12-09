@@ -9,8 +9,10 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { z } from 'zod';
 import type {
+  ExternalInboxState,
   ExternalNormalizedTranscript,
   ExternalSessionSummary,
+  ExternalTranscriptCompleteness,
   OpenCodeDiscoverySnapshot,
   OpenCodeIntegrationConfig,
 } from '../types.js';
@@ -373,15 +375,26 @@ export class OpenCodeDiscoveryService extends EventEmitter {
     let messages = messagesResult.messages;
     const warnings: string[] = [];
 
+    const transcriptCompleteness: ExternalTranscriptCompleteness =
+      messagesResult.paginationFailed
+        ? 'pagination_failed'
+        : messagesResult.truncatedBySafetyLimit
+          ? 'truncated'
+          : 'complete';
+
     if (messagesResult.truncatedBySafetyLimit) {
       warnings.push(
         `Session ${sessionId} exceeded pagination page limit; retrieved ${messages.length} messages.`,
       );
     }
+    if (messagesResult.paginationFailed && messagesResult.paginationError) {
+      warnings.push(messagesResult.paginationError);
+    }
 
     // Optionally supplement metadata/messages from experimental export ONLY if
-    // message endpoint returned empty (never replace unsettled assistant turns).
-    if (messages.length === 0) {
+    // message endpoint returned empty (never replace unsettled assistant turns,
+    // and never to conceal a truncated/partially retrieved history).
+    if (messages.length === 0 && transcriptCompleteness === 'complete') {
       const expExport = await client.getExperimentalSessionExport(sessionId);
       if (expExport?.messages && expExport.messages.length > 0) {
         messages = expExport.messages;
@@ -391,10 +404,38 @@ export class OpenCodeDiscoveryService extends EventEmitter {
       }
     }
 
+    // Pending inbox items are separate from delivered history. Retrieval
+    // failure is recorded explicitly — never treated as a verified-empty
+    // inbox. A 404/unsupported error after the session itself resolved
+    // means this OpenCode version does not expose the inbox endpoint.
+    let rawInboxItems: Array<Record<string, unknown>> = [];
+    let inboxState: ExternalInboxState = 'unavailable';
+    let inboxError: string | undefined;
+    try {
+      const inboxResult = await client.getSessionInbox(sessionId);
+      rawInboxItems = inboxResult.items;
+      inboxState = inboxResult.items.length > 0 ? 'complete' : 'empty';
+    } catch (error) {
+      inboxError = error instanceof Error ? error.message : String(error);
+      inboxState =
+        error instanceof OpenCodeApiError &&
+        (error.code === 'SESSION_NOT_FOUND' ||
+          error.code === 'UNSUPPORTED_VERSION')
+          ? 'unsupported'
+          : 'unavailable';
+      warnings.push(
+        `Pending OpenCode inbox could not be retrieved (${inboxState}): ${inboxError}`,
+      );
+    }
+
     const normalized = normalizeOpenCodeTranscript(rawSession, messages, {
       sourceInstance: client.getSourceInstance(),
       discoveryScope: this.snapshot.discoveryScope ?? 'global',
       providerVersion: this.snapshot.version,
+      rawInboxItems,
+      inboxState,
+      ...(inboxError ? { inboxError } : {}),
+      transcriptCompleteness,
     });
     normalized.warnings.push(...warnings);
     return normalized;
