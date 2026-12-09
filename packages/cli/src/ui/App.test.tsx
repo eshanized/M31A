@@ -246,7 +246,9 @@ describe('App', () => {
         uiState: mockUIState,
         settings: createMockSettings({ ui: { useAlternateBuffer: true } }),
       });
-      expect(lastFrame()).toMatchSnapshot();
+      // Dir: shows the OS filesystem root ('/' POSIX, 'C:\' Windows);
+      // normalize it so the snapshot is platform-stable.
+      expect(lastFrame().replace(/Dir: \S+/, 'Dir: <dir>')).toMatchSnapshot();
       unmount();
     });
 
@@ -269,7 +271,9 @@ describe('App', () => {
         uiState: dialogUIState,
         settings: createMockSettings({ ui: { useAlternateBuffer: true } }),
       });
-      expect(lastFrame()).toMatchSnapshot();
+      // Dir: shows the OS filesystem root ('/' POSIX, 'C:\' Windows);
+      // normalize it so the snapshot is platform-stable.
+      expect(lastFrame().replace(/Dir: \S+/, 'Dir: <dir>')).toMatchSnapshot();
       unmount();
     });
   });

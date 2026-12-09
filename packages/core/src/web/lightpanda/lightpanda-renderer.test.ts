@@ -491,34 +491,45 @@ describe('resolveLightpandaExecutable & LightpandaRenderer process execution', (
     expect(resolved).toBe(customExe);
   });
 
-  it('reports actionable installation error when missing and permission error when non-executable', async () => {
-    const missingPath = path.join(tempDir, 'missing-lp');
-    await expect(
-      resolveLightpandaExecutable(missingPath, { useCache: false }),
-    ).rejects.toSatisfy((err: unknown) => {
-      expect(err).toBeInstanceOf(PageRenderError);
-      const renderErr = err as PageRenderError;
-      expect(renderErr.code).toBe('EXECUTABLE_NOT_FOUND');
-      expect(renderErr.message).toContain(LIGHTPANDA_INSTALL_URL);
-      return true;
-    });
-
-    if (process.platform !== 'win32' && process.getuid?.() !== 0) {
-      const nonExec = await createFixtureExecutable(
-        'non-exec-lp',
-        'process.exit(0);',
-        0o644,
-      );
+  // Spawn-backed fixture tests cannot run on Windows: there is no native
+  // Lightpanda binary (product returns EXECUTABLE_UNSUPPORTED_PLATFORM)
+  // and fixture shell scripts cannot be spawned without a shell.
+  it.skipIf(process.platform === 'win32')(
+    'reports actionable installation error when missing and permission error when non-executable',
+    async () => {
+      const missingPath = path.join(tempDir, 'missing-lp');
       await expect(
-        resolveLightpandaExecutable(nonExec, { useCache: false }),
-      ).rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
-    }
-  });
+        resolveLightpandaExecutable(missingPath, { useCache: false }),
+      ).rejects.toSatisfy((err: unknown) => {
+        expect(err).toBeInstanceOf(PageRenderError);
+        const renderErr = err as PageRenderError;
+        expect(renderErr.code).toBe('EXECUTABLE_NOT_FOUND');
+        expect(renderErr.message).toContain(LIGHTPANDA_INSTALL_URL);
+        return true;
+      });
 
-  it('spawns without a shell and passes shell metacharacter URLs safely as arguments', async () => {
-    const exe = await createFixtureExecutable(
-      'lp-echo-args',
-      `
+      if (process.platform !== 'win32' && process.getuid?.() !== 0) {
+        const nonExec = await createFixtureExecutable(
+          'non-exec-lp',
+          'process.exit(0);',
+          0o644,
+        );
+        await expect(
+          resolveLightpandaExecutable(nonExec, { useCache: false }),
+        ).rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
+      }
+    },
+  );
+
+  // Spawn-backed fixture tests cannot run on Windows: there is no native
+  // Lightpanda binary (product returns EXECUTABLE_UNSUPPORTED_PLATFORM)
+  // and fixture shell scripts cannot be spawned without a shell.
+  it.skipIf(process.platform === 'win32')(
+    'spawns without a shell and passes shell metacharacter URLs safely as arguments',
+    async () => {
+      const exe = await createFixtureExecutable(
+        'lp-echo-args',
+        `
       const args = process.argv.slice(2);
       const url = args[args.length - 1];
       process.stderr.write('diagnostic log line should not pollute stdout\\n');
@@ -534,29 +545,35 @@ describe('resolveLightpandaExecutable & LightpandaRenderer process execution', (
         page_status: {},
       }));
       `,
-    );
+      );
 
-    const renderer = new LightpandaRenderer(
-      { executable: exe, timeoutMs: 5000, maxOutputBytes: 50_000 },
-      { useAvailabilityCache: false },
-    );
+      const renderer = new LightpandaRenderer(
+        { executable: exe, timeoutMs: 5000, maxOutputBytes: 50_000 },
+        { useAvailabilityCache: false },
+      );
 
-    const dangerousUrl =
-      'https://example.com/search?q=$(touch_pwned)&a=1;echo_bad';
-    const result = await renderer.render(dangerousUrl, {
-      signal: new AbortController().signal,
-      timeoutMs: 5000,
-      maxOutputBytes: 50_000,
-    });
+      const dangerousUrl =
+        'https://example.com/search?q=$(touch_pwned)&a=1;echo_bad';
+      const result = await renderer.render(dangerousUrl, {
+        signal: new AbortController().signal,
+        timeoutMs: 5000,
+        maxOutputBytes: 50_000,
+      });
 
-    expect(result.finalUrl).toBe(dangerousUrl);
-    expect(result.content).toContain('# Safe Args');
-  });
+      expect(result.finalUrl).toBe(dangerousUrl);
+      expect(result.content).toContain('# Safe Args');
+    },
+  );
 
-  it('parses structured JSON output even when the child exits nonzero (e.g. --fail-on-http-error code 22)', async () => {
-    const exe = await createFixtureExecutable(
-      'lp-http-404',
-      `
+  // Spawn-backed fixture tests cannot run on Windows: there is no native
+  // Lightpanda binary (product returns EXECUTABLE_UNSUPPORTED_PLATFORM)
+  // and fixture shell scripts cannot be spawned without a shell.
+  it.skipIf(process.platform === 'win32')(
+    'parses structured JSON output even when the child exits nonzero (e.g. --fail-on-http-error code 22)',
+    async () => {
+      const exe = await createFixtureExecutable(
+        'lp-http-404',
+        `
       const url = process.argv[process.argv.length - 1];
       process.stdout.write(JSON.stringify({
         url,
@@ -571,100 +588,126 @@ describe('resolveLightpandaExecutable & LightpandaRenderer process execution', (
       }));
       process.exit(22);
       `,
-    );
+      );
 
-    const renderer = new LightpandaRenderer(
-      { executable: exe, timeoutMs: 5000, maxOutputBytes: 50_000 },
-      { useAvailabilityCache: false },
-    );
+      const renderer = new LightpandaRenderer(
+        { executable: exe, timeoutMs: 5000, maxOutputBytes: 50_000 },
+        { useAvailabilityCache: false },
+      );
 
-    await expect(
-      renderer.render('https://example.com/missing', {
-        signal: new AbortController().signal,
-        timeoutMs: 5000,
-        maxOutputBytes: 50_000,
-      }),
-    ).rejects.toMatchObject({
-      code: 'HTTP_ERROR',
-      httpStatus: 404,
-    });
-  });
+      await expect(
+        renderer.render('https://example.com/missing', {
+          signal: new AbortController().signal,
+          timeoutMs: 5000,
+          maxOutputBytes: 50_000,
+        }),
+      ).rejects.toMatchObject({
+        code: 'HTTP_ERROR',
+        httpStatus: 404,
+      });
+    },
+  );
 
-  it('rejects malformed JSON on nonzero exit and includes stderr context', async () => {
-    const exe = await createFixtureExecutable(
-      'lp-crash',
-      `
+  // Spawn-backed fixture tests cannot run on Windows: there is no native
+  // Lightpanda binary (product returns EXECUTABLE_UNSUPPORTED_PLATFORM)
+  // and fixture shell scripts cannot be spawned without a shell.
+  it.skipIf(process.platform === 'win32')(
+    'rejects malformed JSON on nonzero exit and includes stderr context',
+    async () => {
+      const exe = await createFixtureExecutable(
+        'lp-crash',
+        `
       process.stderr.write('fatal browser failure');
       process.exit(1);
       `,
-    );
+      );
 
-    const renderer = new LightpandaRenderer(
-      { executable: exe, timeoutMs: 5000, maxOutputBytes: 50_000 },
-      { useAvailabilityCache: false },
-    );
+      const renderer = new LightpandaRenderer(
+        { executable: exe, timeoutMs: 5000, maxOutputBytes: 50_000 },
+        { useAvailabilityCache: false },
+      );
 
-    await expect(
-      renderer.render('https://example.com/', {
-        signal: new AbortController().signal,
-        timeoutMs: 5000,
-        maxOutputBytes: 50_000,
-      }),
-    ).rejects.toSatisfy((err: unknown) => {
-      expect(err).toBeInstanceOf(PageRenderError);
-      const renderErr = err as PageRenderError;
-      expect(renderErr.code).toBe('PROCESS_ERROR');
-      expect(renderErr.message).toContain('fatal browser failure');
-      return true;
-    });
-  });
+      await expect(
+        renderer.render('https://example.com/', {
+          signal: new AbortController().signal,
+          timeoutMs: 5000,
+          maxOutputBytes: 50_000,
+        }),
+      ).rejects.toSatisfy((err: unknown) => {
+        expect(err).toBeInstanceOf(PageRenderError);
+        const renderErr = err as PageRenderError;
+        expect(renderErr.code).toBe('PROCESS_ERROR');
+        expect(renderErr.message).toContain('fatal browser failure');
+        return true;
+      });
+    },
+  );
 
-  it('kills runaway stdout and stderr streams independently when limits are exceeded', async () => {
-    const stdoutOverflowExe = await createFixtureExecutable(
-      'lp-stdout-overflow',
-      `
+  // Spawn-backed fixture tests cannot run on Windows: there is no native
+  // Lightpanda binary (product returns EXECUTABLE_UNSUPPORTED_PLATFORM)
+  // and fixture shell scripts cannot be spawned without a shell.
+  it.skipIf(process.platform === 'win32')(
+    'kills runaway stdout and stderr streams independently when limits are exceeded',
+    async () => {
+      const stdoutOverflowExe = await createFixtureExecutable(
+        'lp-stdout-overflow',
+        `
       process.stdout.write('x'.repeat(8192));
       setTimeout(() => process.exit(0), 5000);
       `,
-    );
-    const stderrOverflowExe = await createFixtureExecutable(
-      'lp-stderr-overflow',
-      `
+      );
+      const stderrOverflowExe = await createFixtureExecutable(
+        'lp-stderr-overflow',
+        `
       process.stderr.write('e'.repeat(8192));
       setTimeout(() => process.exit(0), 5000);
       `,
-    );
+      );
 
-    const stdoutRenderer = new LightpandaRenderer(
-      { executable: stdoutOverflowExe, timeoutMs: 5000, maxOutputBytes: 1024 },
-      { useAvailabilityCache: false, maxStdoutBytes: 1024 },
-    );
-    await expect(
-      stdoutRenderer.render('https://example.com/', {
-        signal: new AbortController().signal,
-        timeoutMs: 5000,
-        maxOutputBytes: 1024,
-      }),
-    ).rejects.toMatchObject({ code: 'OUTPUT_TOO_LARGE' });
+      const stdoutRenderer = new LightpandaRenderer(
+        {
+          executable: stdoutOverflowExe,
+          timeoutMs: 5000,
+          maxOutputBytes: 1024,
+        },
+        { useAvailabilityCache: false, maxStdoutBytes: 1024 },
+      );
+      await expect(
+        stdoutRenderer.render('https://example.com/', {
+          signal: new AbortController().signal,
+          timeoutMs: 5000,
+          maxOutputBytes: 1024,
+        }),
+      ).rejects.toMatchObject({ code: 'OUTPUT_TOO_LARGE' });
 
-    const stderrRenderer = new LightpandaRenderer(
-      { executable: stderrOverflowExe, timeoutMs: 5000, maxOutputBytes: 1024 },
-      { useAvailabilityCache: false, maxStderrBytes: 1024 },
-    );
-    await expect(
-      stderrRenderer.render('https://example.com/', {
-        signal: new AbortController().signal,
-        timeoutMs: 5000,
-        maxOutputBytes: 1024,
-      }),
-    ).rejects.toMatchObject({ code: 'OUTPUT_TOO_LARGE' });
-  });
+      const stderrRenderer = new LightpandaRenderer(
+        {
+          executable: stderrOverflowExe,
+          timeoutMs: 5000,
+          maxOutputBytes: 1024,
+        },
+        { useAvailabilityCache: false, maxStderrBytes: 1024 },
+      );
+      await expect(
+        stderrRenderer.render('https://example.com/', {
+          signal: new AbortController().signal,
+          timeoutMs: 5000,
+          maxOutputBytes: 1024,
+        }),
+      ).rejects.toMatchObject({ code: 'OUTPUT_TOO_LARGE' });
+    },
+  );
 
-  it('enforces wall-clock timeout with SIGTERM-to-SIGKILL escalation', async () => {
-    const pidFile = path.join(tempDir, 'stubborn.pid');
-    const exe = await createFixtureExecutable(
-      'lp-ignore-sigterm',
-      `
+  // Spawn-backed fixture tests cannot run on Windows: there is no native
+  // Lightpanda binary (product returns EXECUTABLE_UNSUPPORTED_PLATFORM)
+  // and fixture shell scripts cannot be spawned without a shell.
+  it.skipIf(process.platform === 'win32')(
+    'enforces wall-clock timeout with SIGTERM-to-SIGKILL escalation',
+    async () => {
+      const pidFile = path.join(tempDir, 'stubborn.pid');
+      const exe = await createFixtureExecutable(
+        'lp-ignore-sigterm',
+        `
       const fs = require('node:fs');
       fs.writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));
       process.on('SIGTERM', () => {
@@ -672,69 +715,81 @@ describe('resolveLightpandaExecutable & LightpandaRenderer process execution', (
       });
       setInterval(() => {}, 1000);
       `,
-    );
+      );
 
-    const renderer = new LightpandaRenderer(
-      { executable: exe, timeoutMs: 1000, maxOutputBytes: 50_000 },
-      { useAvailabilityCache: false, terminationGraceMs: 100 },
-    );
+      const renderer = new LightpandaRenderer(
+        { executable: exe, timeoutMs: 1000, maxOutputBytes: 50_000 },
+        { useAvailabilityCache: false, terminationGraceMs: 100 },
+      );
 
-    await expect(
-      renderer.render('https://example.com/', {
-        signal: new AbortController().signal,
-        timeoutMs: 200,
-        maxOutputBytes: 50_000,
-      }),
-    ).rejects.toMatchObject({ code: 'TIMEOUT' });
+      await expect(
+        renderer.render('https://example.com/', {
+          signal: new AbortController().signal,
+          timeoutMs: 200,
+          maxOutputBytes: 50_000,
+        }),
+      ).rejects.toMatchObject({ code: 'TIMEOUT' });
 
-    const pid = Number(await fs.readFile(pidFile, 'utf8'));
-    expect(() => process.kill(pid, 0)).toThrow();
-  });
+      const pid = Number(await fs.readFile(pidFile, 'utf8'));
+      expect(() => process.kill(pid, 0)).toThrow();
+    },
+  );
 
-  it('terminates the child process promptly on AbortSignal cancellation', async () => {
-    const pidFile = path.join(tempDir, 'aborted.pid');
-    const exe = await createFixtureExecutable(
-      'lp-abortable',
-      `
+  // Spawn-backed fixture tests cannot run on Windows: there is no native
+  // Lightpanda binary (product returns EXECUTABLE_UNSUPPORTED_PLATFORM)
+  // and fixture shell scripts cannot be spawned without a shell.
+  it.skipIf(process.platform === 'win32')(
+    'terminates the child process promptly on AbortSignal cancellation',
+    async () => {
+      const pidFile = path.join(tempDir, 'aborted.pid');
+      const exe = await createFixtureExecutable(
+        'lp-abortable',
+        `
       const fs = require('node:fs');
       fs.writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));
       setInterval(() => {}, 1000);
       `,
-    );
+      );
 
-    const renderer = new LightpandaRenderer(
-      { executable: exe, timeoutMs: 5000, maxOutputBytes: 50_000 },
-      { useAvailabilityCache: false, terminationGraceMs: 100 },
-    );
+      const renderer = new LightpandaRenderer(
+        { executable: exe, timeoutMs: 5000, maxOutputBytes: 50_000 },
+        { useAvailabilityCache: false, terminationGraceMs: 100 },
+      );
 
-    const controller = new AbortController();
-    const renderPromise = renderer.render('https://example.com/', {
-      signal: controller.signal,
-      timeoutMs: 5000,
-      maxOutputBytes: 50_000,
-    });
+      const controller = new AbortController();
+      const renderPromise = renderer.render('https://example.com/', {
+        signal: controller.signal,
+        timeoutMs: 5000,
+        maxOutputBytes: 50_000,
+      });
 
-    // Wait briefly for the child to write its PID before aborting.
-    for (let i = 0; i < 40; i++) {
-      try {
-        await fs.access(pidFile);
-        break;
-      } catch {
-        await new Promise((r) => setTimeout(r, 25));
+      // Wait briefly for the child to write its PID before aborting.
+      for (let i = 0; i < 40; i++) {
+        try {
+          await fs.access(pidFile);
+          break;
+        } catch {
+          await new Promise((r) => setTimeout(r, 25));
+        }
       }
-    }
-    controller.abort(new Error('Caller cancelled'));
+      controller.abort(new Error('Caller cancelled'));
 
-    await expect(renderPromise).rejects.toMatchObject({ code: 'ABORTED' });
+      await expect(renderPromise).rejects.toMatchObject({ code: 'ABORTED' });
 
-    const pid = Number(await fs.readFile(pidFile, 'utf8'));
-    expect(() => process.kill(pid, 0)).toThrow();
-  });
+      const pid = Number(await fs.readFile(pidFile, 'utf8'));
+      expect(() => process.kill(pid, 0)).toThrow();
+    },
+  );
 
-  it('supports concurrent Lightpanda invocations safely without cross-talk', async () => {
-    const exe = await createFixtureExecutable(
-      'lp-concurrent',
-      `
+  // Spawn-backed fixture tests cannot run on Windows: there is no native
+  // Lightpanda binary (product returns EXECUTABLE_UNSUPPORTED_PLATFORM)
+  // and fixture shell scripts cannot be spawned without a shell.
+  it.skipIf(process.platform === 'win32')(
+    'supports concurrent Lightpanda invocations safely without cross-talk',
+    async () => {
+      const exe = await createFixtureExecutable(
+        'lp-concurrent',
+        `
       const url = process.argv[process.argv.length - 1];
       const delay = url.includes('slow') ? 120 : 20;
       setTimeout(() => {
@@ -751,36 +806,42 @@ describe('resolveLightpandaExecutable & LightpandaRenderer process execution', (
         }));
       }, delay);
       `,
-    );
+      );
 
-    const renderer = new LightpandaRenderer(
-      { executable: exe, timeoutMs: 5000, maxOutputBytes: 50_000 },
-      { useAvailabilityCache: false },
-    );
+      const renderer = new LightpandaRenderer(
+        { executable: exe, timeoutMs: 5000, maxOutputBytes: 50_000 },
+        { useAvailabilityCache: false },
+      );
 
-    const [slow, fast] = await Promise.all([
-      renderer.render('https://example.com/slow', {
-        signal: new AbortController().signal,
-        timeoutMs: 5000,
-        maxOutputBytes: 50_000,
-      }),
-      renderer.render('https://example.com/fast', {
-        signal: new AbortController().signal,
-        timeoutMs: 5000,
-        maxOutputBytes: 50_000,
-      }),
-    ]);
+      const [slow, fast] = await Promise.all([
+        renderer.render('https://example.com/slow', {
+          signal: new AbortController().signal,
+          timeoutMs: 5000,
+          maxOutputBytes: 50_000,
+        }),
+        renderer.render('https://example.com/fast', {
+          signal: new AbortController().signal,
+          timeoutMs: 5000,
+          maxOutputBytes: 50_000,
+        }),
+      ]);
 
-    expect(slow.finalUrl).toBe('https://example.com/slow');
-    expect(slow.content).toBe('Content for https://example.com/slow');
-    expect(fast.finalUrl).toBe('https://example.com/fast');
-    expect(fast.content).toBe('Content for https://example.com/fast');
-  });
+      expect(slow.finalUrl).toBe('https://example.com/slow');
+      expect(slow.content).toBe('Content for https://example.com/slow');
+      expect(fast.finalUrl).toBe('https://example.com/fast');
+      expect(fast.content).toBe('Content for https://example.com/fast');
+    },
+  );
 
-  it('rejects redirects to DNS-resolved private destinations after rendering', async () => {
-    const exe = await createFixtureExecutable(
-      'lp-dns-ssrf',
-      `
+  // Spawn-backed fixture tests cannot run on Windows: there is no native
+  // Lightpanda binary (product returns EXECUTABLE_UNSUPPORTED_PLATFORM)
+  // and fixture shell scripts cannot be spawned without a shell.
+  it.skipIf(process.platform === 'win32')(
+    'rejects redirects to DNS-resolved private destinations after rendering',
+    async () => {
+      const exe = await createFixtureExecutable(
+        'lp-dns-ssrf',
+        `
       process.stdout.write(JSON.stringify({
         url: 'https://rebind.example/secret',
         http_status: 200,
@@ -793,63 +854,79 @@ describe('resolveLightpandaExecutable & LightpandaRenderer process execution', (
         page_status: {},
       }));
       `,
-    );
-    vi.mocked(fetchUtils.isPrivateIp).mockImplementation(
-      async (url) => new URL(url).hostname === 'rebind.example',
-    );
+      );
+      vi.mocked(fetchUtils.isPrivateIp).mockImplementation(
+        async (url) => new URL(url).hostname === 'rebind.example',
+      );
 
-    const renderer = new LightpandaRenderer(
-      { executable: exe, timeoutMs: 5000, maxOutputBytes: 50_000 },
-      { useAvailabilityCache: false },
-    );
+      const renderer = new LightpandaRenderer(
+        { executable: exe, timeoutMs: 5000, maxOutputBytes: 50_000 },
+        { useAvailabilityCache: false },
+      );
 
-    await expect(
-      renderer.render('https://public.example/', {
-        signal: new AbortController().signal,
-        timeoutMs: 5000,
-        maxOutputBytes: 50_000,
-      }),
-    ).rejects.toMatchObject({ code: 'BLOCKED_DESTINATION' });
-  });
+      await expect(
+        renderer.render('https://public.example/', {
+          signal: new AbortController().signal,
+          timeoutMs: 5000,
+          maxOutputBytes: 50_000,
+        }),
+      ).rejects.toMatchObject({ code: 'BLOCKED_DESTINATION' });
+    },
+  );
 
-  it('classifies missing dynamic linker ENOENT on an existing executable as unsupported platform and caches it', async () => {
-    const missingLinkerBin = path.join(tempDir, 'lp-musl-mismatch');
-    await fs.writeFile(
-      missingLinkerBin,
-      '#!/nonexistent/ld-linux-x86-64.so.2\n',
-      { mode: 0o755 },
-    );
-    await fs.chmod(missingLinkerBin, 0o755);
+  // Spawn-backed fixture tests cannot run on Windows: there is no native
+  // Lightpanda binary (product returns EXECUTABLE_UNSUPPORTED_PLATFORM)
+  // and fixture shell scripts cannot be spawned without a shell.
+  it.skipIf(process.platform === 'win32')(
+    'classifies missing dynamic linker ENOENT on an existing executable as unsupported platform and caches it',
+    async () => {
+      const missingLinkerBin = path.join(tempDir, 'lp-musl-mismatch');
+      await fs.writeFile(
+        missingLinkerBin,
+        '#!/nonexistent/ld-linux-x86-64.so.2\n',
+        { mode: 0o755 },
+      );
+      await fs.chmod(missingLinkerBin, 0o755);
 
-    const renderer = new LightpandaRenderer(
-      { executable: missingLinkerBin, timeoutMs: 5000, maxOutputBytes: 50_000 },
-      { useAvailabilityCache: true },
-    );
+      const renderer = new LightpandaRenderer(
+        {
+          executable: missingLinkerBin,
+          timeoutMs: 5000,
+          maxOutputBytes: 50_000,
+        },
+        { useAvailabilityCache: true },
+      );
 
-    expect(await renderer.isAvailable()).toBe(true);
+      expect(await renderer.isAvailable()).toBe(true);
 
-    await expect(
-      renderer.render('https://example.com/', {
-        signal: new AbortController().signal,
-        timeoutMs: 5000,
-        maxOutputBytes: 50_000,
-      }),
-    ).rejects.toSatisfy((err: unknown) => {
-      expect(err).toBeInstanceOf(PageRenderError);
-      const renderErr = err as PageRenderError;
-      expect(renderErr.code).toBe('EXECUTABLE_UNSUPPORTED_PLATFORM');
-      expect(renderErr.message).toContain('glibc');
-      return true;
-    });
+      await expect(
+        renderer.render('https://example.com/', {
+          signal: new AbortController().signal,
+          timeoutMs: 5000,
+          maxOutputBytes: 50_000,
+        }),
+      ).rejects.toSatisfy((err: unknown) => {
+        expect(err).toBeInstanceOf(PageRenderError);
+        const renderErr = err as PageRenderError;
+        expect(renderErr.code).toBe('EXECUTABLE_UNSUPPORTED_PLATFORM');
+        expect(renderErr.message).toContain('glibc');
+        return true;
+      });
 
-    // Subsequent availability checks see the cached unsupported-platform failure.
-    expect(await renderer.isAvailable()).toBe(false);
-  });
+      // Subsequent availability checks see the cached unsupported-platform failure.
+      expect(await renderer.isAvailable()).toBe(false);
+    },
+  );
 
-  it('bounds concurrent Lightpanda processes and cancels queued waits on AbortSignal', async () => {
-    const exe = await createFixtureExecutable(
-      'lp-queued',
-      `
+  // Spawn-backed fixture tests cannot run on Windows: there is no native
+  // Lightpanda binary (product returns EXECUTABLE_UNSUPPORTED_PLATFORM)
+  // and fixture shell scripts cannot be spawned without a shell.
+  it.skipIf(process.platform === 'win32')(
+    'bounds concurrent Lightpanda processes and cancels queued waits on AbortSignal',
+    async () => {
+      const exe = await createFixtureExecutable(
+        'lp-queued',
+        `
       const url = process.argv[process.argv.length - 1];
       setTimeout(() => {
         process.stdout.write(JSON.stringify({
@@ -865,42 +942,41 @@ describe('resolveLightpandaExecutable & LightpandaRenderer process execution', (
         }));
       }, 150);
       `,
-    );
+      );
 
-    const renderer = new LightpandaRenderer(
-      { executable: exe, timeoutMs: 5000, maxOutputBytes: 50_000 },
-      { useAvailabilityCache: false, maxConcurrentProcesses: 1 },
-    );
+      const renderer = new LightpandaRenderer(
+        { executable: exe, timeoutMs: 5000, maxOutputBytes: 50_000 },
+        { useAvailabilityCache: false, maxConcurrentProcesses: 1 },
+      );
 
-    const first = renderer.render('https://example.com/first', {
-      signal: new AbortController().signal,
-      timeoutMs: 5000,
-      maxOutputBytes: 50_000,
-    });
-    const secondController = new AbortController();
-    const second = renderer.render('https://example.com/second', {
-      signal: secondController.signal,
-      timeoutMs: 5000,
-      maxOutputBytes: 50_000,
-    });
-    const third = renderer.render('https://example.com/third', {
-      signal: new AbortController().signal,
-      timeoutMs: 5000,
-      maxOutputBytes: 50_000,
-    });
+      const first = renderer.render('https://example.com/first', {
+        signal: new AbortController().signal,
+        timeoutMs: 5000,
+        maxOutputBytes: 50_000,
+      });
+      const secondController = new AbortController();
+      const second = renderer.render('https://example.com/second', {
+        signal: secondController.signal,
+        timeoutMs: 5000,
+        maxOutputBytes: 50_000,
+      });
+      const third = renderer.render('https://example.com/third', {
+        signal: new AbortController().signal,
+        timeoutMs: 5000,
+        maxOutputBytes: 50_000,
+      });
 
-    secondController.abort(new Error('Cancelled while queued'));
+      secondController.abort(new Error('Cancelled while queued'));
 
-    const [firstResult, secondResult, thirdResult] = await Promise.allSettled([
-      first,
-      second,
-      third,
-    ]);
-    expect(firstResult.status).toBe('fulfilled');
-    expect(secondResult.status).toBe('rejected');
-    if (secondResult.status === 'rejected') {
-      expect(secondResult.reason).toMatchObject({ code: 'ABORTED' });
-    }
-    expect(thirdResult.status).toBe('fulfilled');
-  });
+      const [firstResult, secondResult, thirdResult] = await Promise.allSettled(
+        [first, second, third],
+      );
+      expect(firstResult.status).toBe('fulfilled');
+      expect(secondResult.status).toBe('rejected');
+      if (secondResult.status === 'rejected') {
+        expect(secondResult.reason).toMatchObject({ code: 'ABORTED' });
+      }
+      expect(thirdResult.status).toBe('fulfilled');
+    },
+  );
 });

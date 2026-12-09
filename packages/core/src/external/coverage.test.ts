@@ -1807,7 +1807,8 @@ describe('External continuation comprehensive coverage', () => {
     fs.chmodSync(lockedDir, 0o000);
     try {
       const uid = process.getuid?.();
-      if (uid !== 0) {
+      // chmod 0o000 only denies the owner on POSIX; Windows owners retain access.
+      if (uid !== 0 && process.platform !== 'win32') {
         const lockedAssess = await buildContinuationAssessment(edgeTranscript, {
           projectDirectory: lockedDir,
         });

@@ -118,10 +118,18 @@ export function resolveServerExecutable(
   }
 
   const command = serverConfig.command.trim();
+  // Windows absolute paths (drive-letter or UNC) legitimately contain
+  // backslashes; normalize separators before the metacharacter scan so
+  // `C:\tools\server.exe` is accepted while shell syntax still fails.
+  const isWindowsAbsolutePath =
+    /^[a-zA-Z]:[\\/]/.test(command) || command.startsWith('\\\\');
+  const metacharSubject = isWindowsAbsolutePath
+    ? command.replace(/\\/g, '/')
+    : command;
   if (
     !command ||
     command.includes('\0') ||
-    SHELL_METACHARACTERS.test(command)
+    SHELL_METACHARACTERS.test(metacharSubject)
   ) {
     throw new LspError(
       `Invalid executable command "${serverConfig.command}" for language server "${serverConfig.id}". Provide a binary name or direct path without shell syntax.`,

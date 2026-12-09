@@ -556,7 +556,11 @@ describe('SessionBrowser external OpenCode integration', () => {
       triggerKey({ sequence: 'i' });
       triggerKey({ name: 'enter' }); // differs from current workspace
       await waitFor(() => {
-        expect(rendered.lastFrame()).toContain('differs from current');
+        // The sentence wraps across bordered lines at narrow widths;
+        // assert both fragments on the whitespace-normalized frame.
+        const normalizedFrame = rendered.lastFrame().replace(/\s+/g, ' ');
+        expect(normalizedFrame).toContain('differs from');
+        expect(normalizedFrame).toContain('current workspace');
       });
       await act(async () => {
         triggerKey({ name: 'enter' });

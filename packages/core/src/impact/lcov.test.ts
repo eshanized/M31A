@@ -483,7 +483,7 @@ describe('summarizeLcovCoverage', () => {
     );
 
     expect(summary.files[0]).toEqual({
-      filePath: '/workspace/src/empty.ts',
+      filePath: path.resolve('/workspace/src/empty.ts'),
       executableLines: 0,
       coveredLines: 0,
       missedLines: [],

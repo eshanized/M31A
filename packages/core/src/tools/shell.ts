@@ -833,7 +833,7 @@ export class ShellToolInvocation extends BaseToolInvocation<
       this.params[PARAM_ADDITIONAL_PERMISSIONS],
       this.proactivePermissionsConfirmed,
       ...credentialCommandRoots.map((root) =>
-        this.context.config.sandboxPolicyManager.getCommandPermissions(root),
+        this.context.config.sandboxPolicyManager?.getCommandPermissions(root),
       ),
     ];
     const credentialAccess = resolveShellCredentialAccess({

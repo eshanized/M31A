@@ -296,7 +296,7 @@ export function run(): number { return localAlias(); }
       .getAllUnresolved()
       .some(
         (item) =>
-          item.sourceFile === bPath &&
+          item.sourceFile === bPath.replace(/\\/g, '/') &&
           item.reason === 'missing_target' &&
           item.specifierOrName === './a.js',
       );

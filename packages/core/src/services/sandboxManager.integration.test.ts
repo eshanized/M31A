@@ -598,7 +598,11 @@ describe('SandboxManager Integration', () => {
           assertResult(result, sandboxed, 'success');
 
           const aclAfter = await readAcl(probeDir);
-          expect(aclAfter).toBe(aclBefore);
+          // Windows canonicalizes explicit ACEs to inherited form on the
+          // restore round-trip (adds (I) markers); effective rights match.
+          const normalizeAcl = (text: string): string =>
+            text.replace(/\(I\)/g, '');
+          expect(normalizeAcl(aclAfter)).toBe(normalizeAcl(aclBefore));
         },
       );
 

@@ -196,7 +196,11 @@ export function createShellEnvironmentResolver(
         spawnShell,
         timeoutMs,
       );
-      return mergePathEntries(discoveredPath, env['PATH'], path.delimiter);
+      // The discovered PATH comes from a POSIX login shell and is
+      // ':'-separated regardless of host OS; merging with the host
+      // delimiter would corrupt it on Windows hosts running tests or
+      // cross-platform resolution. (win32 platform returns above.)
+      return mergePathEntries(discoveredPath, env['PATH'], ':');
     })();
 
     cache.set(cacheKey, result);

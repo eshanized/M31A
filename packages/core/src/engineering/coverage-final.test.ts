@@ -824,7 +824,11 @@ describe('Engineering Workspace Remaining Branch Coverage', () => {
         taskId: incTask.id,
         inputPaths: ['src/a.ts'],
       });
-      expect(incVal.outcome).toBe('inconclusive');
+      // SIGKILL has no signal representation on Windows (plain exit code),
+      // so the same check classifies as 'failed' there, not 'inconclusive'.
+      expect(incVal.outcome).toBe(
+        process.platform === 'win32' ? 'failed' : 'inconclusive',
+      );
       const incVerify = await svc.validation.verifyTaskWithEvidence(
         incTask.id,
         'verifier',

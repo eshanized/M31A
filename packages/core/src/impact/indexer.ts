@@ -910,7 +910,7 @@ export class ImpactIndexer {
         return undefined;
       }
       const base = toPosix(
-        path.posix.resolve(path.posix.dirname(configPath), extendsSpecifier),
+        path.resolve(path.dirname(configPath), extendsSpecifier),
       );
       const candidates = path.posix.extname(base)
         ? [base]
@@ -926,7 +926,7 @@ export class ImpactIndexer {
       if (cached) {
         return cached;
       }
-      const configDir = toPosix(path.posix.dirname(configPath));
+      const configDir = toPosix(path.dirname(configPath));
       if (visiting.has(configPath)) {
         return { tsconfigDir: configDir, paths: {} };
       }
@@ -958,14 +958,14 @@ export class ImpactIndexer {
       }
 
       const baseUrl = manifest.baseUrl
-        ? toPosix(path.posix.resolve(configDir, manifest.baseUrl))
+        ? toPosix(path.resolve(configDir, manifest.baseUrl))
         : inheritedBaseUrl;
       const pathsBase = baseUrl ?? configDir;
       // Flatten inherited paths to absolute targets where they are declared so
       // a child config does not accidentally rebase its parent's mappings.
       for (const [alias, targets] of Object.entries(manifest.paths ?? {})) {
         mergedPaths[alias] = targets.map((target) =>
-          toPosix(path.posix.resolve(pathsBase, target)),
+          toPosix(path.resolve(pathsBase, target)),
         );
       }
 

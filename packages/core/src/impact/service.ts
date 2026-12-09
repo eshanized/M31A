@@ -250,10 +250,7 @@ export class ImpactService {
             return true;
           }
           const base = normalizeFilePath(
-            path.posix.resolve(
-              path.posix.dirname(configPath),
-              extendsSpecifier,
-            ),
+            path.resolve(path.dirname(configPath), extendsSpecifier),
           );
           const candidates = path.posix.extname(base)
             ? [base]

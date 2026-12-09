@@ -166,18 +166,22 @@ describe('proactivePermissions', () => {
       vi.mocked(fs.promises.access).mockResolvedValue(undefined);
       const environment: NodeJS.ProcessEnv = {
         HOME: '/custom/home',
-        GH_CONFIG_DIR: '/data/github-cli',
+        GH_CONFIG_DIR: path.resolve('/data/github-cli'),
         XDG_CONFIG_HOME: '/data/xdg-config',
-        GIT_CONFIG_GLOBAL: '/data/gitconfig',
-        SSH_AUTH_SOCK: '/run/custom/ssh-agent.sock',
+        GIT_CONFIG_GLOBAL: path.resolve('/data/gitconfig'),
+        SSH_AUTH_SOCK: path.resolve('/run/custom/ssh-agent.sock'),
       };
       const gh = await getProactiveToolSuggestions('gh', environment);
-      expect(gh?.fileSystem?.read).toContain('/data/github-cli');
-      expect(gh?.fileSystem?.write).toContain('/data/github-cli');
+      expect(gh?.fileSystem?.read).toContain(path.resolve('/data/github-cli'));
+      expect(gh?.fileSystem?.write).toContain(path.resolve('/data/github-cli'));
       const git = await getProactiveToolSuggestions('git', environment);
-      expect(git?.fileSystem?.read).toContain('/data/gitconfig');
-      expect(git?.fileSystem?.read).toContain('/run/custom/ssh-agent.sock');
-      expect(git?.fileSystem?.read).toContain('/data/xdg-config/gh');
+      expect(git?.fileSystem?.read).toContain(path.resolve('/data/gitconfig'));
+      expect(git?.fileSystem?.read).toContain(
+        path.resolve('/run/custom/ssh-agent.sock'),
+      );
+      expect(git?.fileSystem?.read).toContain(
+        path.resolve('/data/xdg-config/gh'),
+      );
     });
 
     it('should suggest .ssh but NOT .gitconfig for ssh', async () => {

@@ -535,24 +535,29 @@ describe('FileCommandLoader', () => {
     expect(command.description).toBe('My test command');
   });
 
-  it('should sanitize colons in filenames to prevent namespace conflicts', async () => {
-    const userCommandsDir = Storage.getUserCommandsDir();
-    mock({
-      [userCommandsDir]: {
-        'legacy:command.toml': 'prompt = "This is a legacy command"',
-      },
-    });
+  // Windows forbids ':' in filenames; the mocked-FS scenario cannot occur
+  // via a real Windows filesystem (and memfs path handling differs).
+  it.skipIf(process.platform === 'win32')(
+    'should sanitize colons in filenames to prevent namespace conflicts',
+    async () => {
+      const userCommandsDir = Storage.getUserCommandsDir();
+      mock({
+        [userCommandsDir]: {
+          'legacy:command.toml': 'prompt = "This is a legacy command"',
+        },
+      });
 
-    const loader = new FileCommandLoader(null);
-    const commands = await loader.loadCommands(signal);
+      const loader = new FileCommandLoader(null);
+      const commands = await loader.loadCommands(signal);
 
-    expect(commands).toHaveLength(1);
-    const command = commands[0];
-    expect(command).toBeDefined();
+      expect(commands).toHaveLength(1);
+      const command = commands[0];
+      expect(command).toBeDefined();
 
-    // Verify that the ':' in the filename was replaced with an '_'
-    expect(command.name).toBe('legacy_command');
-  });
+      // Verify that the ':' in the filename was replaced with an '_'
+      expect(command.name).toBe('legacy_command');
+    },
+  );
 
   describe('Processor Instantiation Logic', () => {
     it('instantiates only DefaultArgumentProcessor if no {{args}} or !{} are present', async () => {
@@ -1522,20 +1527,24 @@ describe('FileCommandLoader', () => {
   });
 
   describe('Sanitization', () => {
-    it('sanitizes command names from filenames containing control characters', async () => {
-      const userCommandsDir = Storage.getUserCommandsDir();
-      mock({
-        [userCommandsDir]: {
-          'test\twith\nnewlines.toml': 'prompt = "Test prompt"',
-        },
-      });
+    // Control characters are likewise invalid in Windows filenames.
+    it.skipIf(process.platform === 'win32')(
+      'sanitizes command names from filenames containing control characters',
+      async () => {
+        const userCommandsDir = Storage.getUserCommandsDir();
+        mock({
+          [userCommandsDir]: {
+            'test\twith\nnewlines.toml': 'prompt = "Test prompt"',
+          },
+        });
 
-      const loader = new FileCommandLoader(null);
-      const commands = await loader.loadCommands(signal);
-      expect(commands).toHaveLength(1);
-      // Non-alphanumeric characters (except - and .) become underscores
-      expect(commands[0].name).toBe('test_with_newlines');
-    });
+        const loader = new FileCommandLoader(null);
+        const commands = await loader.loadCommands(signal);
+        expect(commands).toHaveLength(1);
+        // Non-alphanumeric characters (except - and .) become underscores
+        expect(commands[0].name).toBe('test_with_newlines');
+      },
+    );
 
     it('truncates excessively long filenames', async () => {
       const userCommandsDir = Storage.getUserCommandsDir();

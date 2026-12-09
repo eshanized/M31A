@@ -1,6 +1,5 @@
 import fsPromises from 'node:fs/promises';
 import path from 'node:path';
-import os from 'node:os';
 import * as Diff from 'diff';
 import {
   APPLY_PATCH_TOOL_NAME,
@@ -653,7 +652,9 @@ class ApplyPatchToolInvocation extends BaseToolInvocation<
           before: '',
           after: hunk.contents,
           hadBom: splitBom(hunk.contents).bom,
-          lineEnding: os.EOL === '\r\n' ? '\r\n' : '\n',
+          // New files are always LF; update ops preserve the source
+          // file's detected ending via deriveUpdatedContent.
+          lineEnding: '\n',
         });
       } else if (hunk.type === 'delete') {
         const raw = await this.config

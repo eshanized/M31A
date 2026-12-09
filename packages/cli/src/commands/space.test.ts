@@ -55,7 +55,17 @@ describe('M31A Engineering Workspace CLI, TUI & ACP Integration', () => {
   afterEach(async () => {
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
-    await fs.promises.rm(tempRoot, { recursive: true, force: true });
+    // Windows keeps files locked while child processes exit; retry briefly
+    // instead of failing teardown with EBUSY.
+    for (let attempt = 0; attempt < 10; attempt++) {
+      try {
+        await fs.promises.rm(tempRoot, { recursive: true, force: true });
+        break;
+      } catch (err) {
+        if (attempt === 9) throw err;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    }
   });
 
   it('covers standalone CLI helpers and all yargs space subcommands (text and --json)', async () => {

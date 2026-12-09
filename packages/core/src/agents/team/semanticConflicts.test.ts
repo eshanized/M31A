@@ -57,7 +57,7 @@ describe('expandOwnedSourceFiles', () => {
       path.join(root, 'src', 'a.ts'),
       path.join(root, 'src', 'nested', 'b.py'),
     ]);
-    expect(result.unresolvedPaths).toContain('src/notes.md');
+    expect(result.unresolvedPaths).toContain(path.join('src', 'notes.md'));
     expect(result.truncated).toBe(false);
   });
 
@@ -129,43 +129,49 @@ describe('expandOwnedSourceFiles', () => {
     expect(cappedWithAnotherRoot.truncated).toBe(true);
   });
 
-  it('reports unreadable directories and skips socket entries without following them', async () => {
-    const root = await makeRoot();
-    const unreadable = path.join(root, 'unreadable');
-    const socketDirectory = path.join(root, 'socket-directory');
-    await fs.mkdir(unreadable);
-    await fs.mkdir(socketDirectory);
-    await fs.chmod(unreadable, 0o000);
+  // Relies on POSIX chmod-denied directories and unix-domain sockets;
+  // Windows has neither (chmod does not deny the owner, listen() paths are
+  // named pipes with different semantics).
+  it.skipIf(process.platform === 'win32')(
+    'reports unreadable directories and skips socket entries without following them',
+    async () => {
+      const root = await makeRoot();
+      const unreadable = path.join(root, 'unreadable');
+      const socketDirectory = path.join(root, 'socket-directory');
+      await fs.mkdir(unreadable);
+      await fs.mkdir(socketDirectory);
+      await fs.chmod(unreadable, 0o000);
 
-    const socketPath = path.join(socketDirectory, 'agent.sock');
-    const server = net.createServer();
-    await new Promise<void>((resolve, reject) => {
-      server.once('error', reject);
-      server.listen(socketPath, resolve);
-    });
+      const socketPath = path.join(socketDirectory, 'agent.sock');
+      const server = net.createServer();
+      await new Promise<void>((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(socketPath, resolve);
+      });
 
-    try {
-      const unreadableResult = await expandOwnedSourceFiles(root, [
-        'unreadable',
-      ]);
-      const socketResult = await expandOwnedSourceFiles(root, [
-        'socket-directory',
-      ]);
-      const directSocketResult = await expandOwnedSourceFiles(root, [
-        'socket-directory/agent.sock',
-      ]);
-      expect(unreadableResult.unresolvedPaths).toContain('unreadable');
-      expect(socketResult.files).toEqual([]);
-      expect(socketResult.unresolvedPaths).toEqual([]);
-      expect(directSocketResult.files).toEqual([]);
-      expect(directSocketResult.unresolvedPaths).toEqual([
-        path.join('socket-directory', 'agent.sock'),
-      ]);
-    } finally {
-      await fs.chmod(unreadable, 0o700);
-      await new Promise<void>((resolve) => server.close(() => resolve()));
-    }
-  });
+      try {
+        const unreadableResult = await expandOwnedSourceFiles(root, [
+          'unreadable',
+        ]);
+        const socketResult = await expandOwnedSourceFiles(root, [
+          'socket-directory',
+        ]);
+        const directSocketResult = await expandOwnedSourceFiles(root, [
+          'socket-directory/agent.sock',
+        ]);
+        expect(unreadableResult.unresolvedPaths).toContain('unreadable');
+        expect(socketResult.files).toEqual([]);
+        expect(socketResult.unresolvedPaths).toEqual([]);
+        expect(directSocketResult.files).toEqual([]);
+        expect(directSocketResult.unresolvedPaths).toEqual([
+          path.join('socket-directory', 'agent.sock'),
+        ]);
+      } finally {
+        await fs.chmod(unreadable, 0o700);
+        await new Promise<void>((resolve) => server.close(() => resolve()));
+      }
+    },
+  );
 
   it('reports directory read errors as unresolved owned paths', async () => {
     const root = await makeRoot();

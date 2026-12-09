@@ -5,6 +5,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import * as path from 'node:path';
 import { impactCommand } from './impactCommand.js';
 import { createMockCommandContext } from '../../test-utils/mockCommandContext.js';
 import { MessageType } from '../types.js';
@@ -166,7 +167,7 @@ describe('impactCommand', () => {
       'file src/a.ts --compact --max-results 5',
     );
     expect(mockImpactService.analyzeFile).toHaveBeenCalledWith({
-      filePath: '/repo/src/a.ts',
+      filePath: path.resolve('/repo/src/a.ts'),
       maxResults: 5,
     });
     expect(context.ui.addItem).toHaveBeenLastCalledWith(

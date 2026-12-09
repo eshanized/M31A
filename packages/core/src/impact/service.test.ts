@@ -213,7 +213,9 @@ describe('ImpactService lifecycle and workspace ownership', () => {
 
     const mainReport = await mainService.analyzeSymbol({ symbol: 'extra' });
     expect(mainReport.resolvedSymbols).toHaveLength(0);
-    expect(mainReport.workspaceIdentity.roots).toEqual([repoDir]);
+    expect(mainReport.workspaceIdentity.roots).toEqual([
+      repoDir.replace(/\\/g, '/'),
+    ]);
 
     await config.dispose();
   });
