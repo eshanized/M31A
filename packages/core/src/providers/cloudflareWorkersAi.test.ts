@@ -23,20 +23,25 @@ const INFERENCE_BASE_URL =
   `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT_ID}/ai/v1`;
 
 describe('Cloudflare Workers AI provider configuration', () => {
-  it('registers Cloudflare as a built-in provider with separate account and token configuration', () => {
+  it('registers Cloudflare and separates Account ID from API token', () => {
     const env = {
       [CLOUDFLARE_API_TOKEN_ENV]: 'cf-test-token',
       [CLOUDFLARE_ACCOUNT_ID_ENV]: ACCOUNT_ID,
       [CLOUDFLARE_MODEL_ENV]: '@cf/meta/custom-model',
     };
-    const provider = createBuiltInProvider(CLOUDFLARE_WORKERS_AI_PROVIDER_ID, env);
+    const provider = createBuiltInProvider(
+      CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+      env,
+    );
     const registry = createProviderRegistry({ env });
 
     expect(isBuiltInProviderId(CLOUDFLARE_WORKERS_AI_PROVIDER_ID)).toBe(true);
-    expect(createDiscoveryAdapter(CLOUDFLARE_WORKERS_AI_PROVIDER_ID)).toBeInstanceOf(
-      CloudflareWorkersAIDiscoveryAdapter,
-    );
-    expect(getProviderMetadata(CLOUDFLARE_WORKERS_AI_PROVIDER_ID)).toMatchObject({
+    expect(
+      createDiscoveryAdapter(CLOUDFLARE_WORKERS_AI_PROVIDER_ID),
+    ).toBeInstanceOf(CloudflareWorkersAIDiscoveryAdapter);
+    expect(
+      getProviderMetadata(CLOUDFLARE_WORKERS_AI_PROVIDER_ID),
+    ).toMatchObject({
       displayName: 'Cloudflare Workers AI',
       apiKeyEnvVar: CLOUDFLARE_API_TOKEN_ENV,
       accountIdEnvVar: CLOUDFLARE_ACCOUNT_ID_ENV,
@@ -55,8 +60,11 @@ describe('Cloudflare Workers AI provider configuration', () => {
     );
   });
 
-  it('uses a documented default chat model and keeps a missing account ID visibly unconfigured', () => {
-    const provider = createBuiltInProvider(CLOUDFLARE_WORKERS_AI_PROVIDER_ID, {});
+  it('uses the default model and keeps a missing Account ID unconfigured', () => {
+    const provider = createBuiltInProvider(
+      CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+      {},
+    );
     expect(provider.model).toBe(CLOUDFLARE_DEFAULT_MODEL);
     expect(provider.baseUrl).toContain('/accounts/{account_id}/ai/v1');
   });
@@ -73,7 +81,7 @@ describe('Cloudflare Workers AI provider configuration', () => {
 describe('Cloudflare Workers AI model discovery', () => {
   const adapter = new CloudflareWorkersAIDiscoveryAdapter();
 
-  it('uses Cloudflare model search and parses the V4 result envelope conservatively', async () => {
+  it('parses Cloudflare model search results and filters non-chat models', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -138,7 +146,7 @@ describe('Cloudflare Workers AI model discovery', () => {
     expect(result.malformedEntriesSkipped).toBe(1);
   });
 
-  it('marks the documented default model as supporting tools and reasoning', async () => {
+  it('marks the default model as supporting tools and reasoning', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -167,7 +175,7 @@ describe('Cloudflare Workers AI model discovery', () => {
     });
   });
 
-  it('follows result_info pagination and merges model IDs without duplicates', async () => {
+  it('paginates model search and deduplicates model IDs', async () => {
     const firstPage = Array.from({ length: 100 }, (_, index) => ({
       name: `@cf/test/model-${index}`,
       task: 'Text Generation',
@@ -185,7 +193,12 @@ describe('Cloudflare Workers AI model discovery', () => {
                     { name: '@cf/test/model-99', task: 'Text Generation' },
                     { name: '@cf/test/model-100', task: 'Text Generation' },
                   ],
-            result_info: { page, per_page: 100, total_pages: 2, total_count: 102 },
+            result_info: {
+              page,
+              per_page: 100,
+              total_pages: 2,
+              total_count: 102,
+            },
           }),
           { status: 200 },
         ),
@@ -218,7 +231,7 @@ describe('Cloudflare Workers AI model discovery', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('preserves actionable HTTP permission errors from Cloudflare', async () => {
+  it('preserves Cloudflare HTTP permission errors', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({ success: false, errors: [{ message: 'Forbidden' }] }),
@@ -252,11 +265,13 @@ describe('Cloudflare Workers AI inference', () => {
     },
   ];
 
-  it('uses the account-scoped OpenAI Chat Completions endpoint and bearer token', async () => {
+  it('uses the account-scoped Chat Completions endpoint and bearer token', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
-          choices: [{ message: { content: 'Cloudflare OK' }, finish_reason: 'stop' }],
+          choices: [
+            { message: { content: 'Cloudflare OK' }, finish_reason: 'stop' },
+          ],
           usage: { prompt_tokens: 5, completion_tokens: 2, total_tokens: 7 },
         }),
         { status: 200 },
@@ -292,10 +307,31 @@ describe('Cloudflare Workers AI inference', () => {
     });
   });
 
-  it('streams through the Cloudflare Chat Completions endpoint and preserves usage metadata', async () => {
+  it('streams Chat Completions content and usage metadata', async () => {
     const sse = [
-      'data: {"choices":[{"index":0,"delta":{"content":"Cloudflare "},"finish_reason":null}]}',
-      'data: {"choices":[{"index":0,"delta":{"content":"stream"},"finish_reason":"stop"}],"usage":{"prompt_tokens":4,"completion_tokens":2,"total_tokens":6}}',
+      `data: ${JSON.stringify({
+        choices: [
+          {
+            index: 0,
+            delta: { content: 'Cloudflare ' },
+            finish_reason: null,
+          },
+        ],
+      })}`,
+      `data: ${JSON.stringify({
+        choices: [
+          {
+            index: 0,
+            delta: { content: 'stream' },
+            finish_reason: 'stop',
+          },
+        ],
+        usage: {
+          prompt_tokens: 4,
+          completion_tokens: 2,
+          total_tokens: 6,
+        },
+      })}`,
       'data: [DONE]',
       '',
     ].join('\n\n');
@@ -348,11 +384,13 @@ describe('Cloudflare Workers AI inference', () => {
     });
   });
 
-  it('omits tool declarations when discovery has not confirmed tool support', async () => {
+  it('omits tools when model capability metadata is unavailable', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
-          choices: [{ message: { content: 'No tools needed' }, finish_reason: 'stop' }],
+          choices: [
+            { message: { content: 'No tools needed' }, finish_reason: 'stop' },
+          ],
         }),
         { status: 200 },
       ),
@@ -381,7 +419,7 @@ describe('Cloudflare Workers AI inference', () => {
     expect(body).not.toHaveProperty('reasoning_effort');
   });
 
-  it('sends tool declarations only when discovery explicitly confirms support', async () => {
+  it('sends tools only when model metadata confirms support', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
