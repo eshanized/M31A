@@ -1838,7 +1838,8 @@ const CLOUDFLARE_MAX_DISCOVERY_PAGES = 50;
 
 /** Cloudflare Workers AI model search uses the V4 "result" envelope. */
 export class CloudflareWorkersAIDiscoveryAdapter
-  implements ProviderDiscoveryAdapter {
+  implements ProviderDiscoveryAdapter
+{
   readonly providerId = CLOUDFLARE_WORKERS_AI_PROVIDER_ID;
 
   async discover(
@@ -1881,8 +1882,7 @@ export class CloudflareWorkersAIDiscoveryAdapter
         providerId: this.providerId,
         code: 'missing_account_id',
         retryable: false,
-        message:
-          'Invalid CLOUDFLARE_ACCOUNT_ID (expected 32 hex characters).',
+        message: 'Invalid CLOUDFLARE_ACCOUNT_ID (expected 32 hex characters).',
       });
     }
 
