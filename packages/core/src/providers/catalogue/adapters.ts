@@ -1839,8 +1839,9 @@ function getCloudflareModelProperty(
 ): unknown {
   const properties = raw['properties'];
   if (Array.isArray(properties)) {
-    const property = properties.find(
-      (entry) => isPlainRecord(entry) && entry['property_id'] === propertyId,
+    const property = (properties as unknown[]).find(
+      (entry: unknown) =>
+        isPlainRecord(entry) && entry['property_id'] === propertyId,
     );
     return isPlainRecord(property) ? property['value'] : undefined;
   }
@@ -1848,6 +1849,13 @@ function getCloudflareModelProperty(
     return properties[propertyId];
   }
   return undefined;
+}
+
+function getCloudflareStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return (value as unknown[]).filter(
+    (entry: unknown): entry is string => typeof entry === 'string',
+  );
 }
 
 function getCloudflareTaskName(value: unknown): string | undefined {
@@ -2000,12 +2008,10 @@ export class CloudflareWorkersAIDiscoveryAdapter
             getCloudflareModelProperty(raw, 'supported_parameters'),
         );
         const labels = [
-          ...(Array.isArray(raw['capabilities']) ? raw['capabilities'] : []),
-          ...(Array.isArray(raw['tags']) ? raw['tags'] : []),
-          ...(Array.isArray(raw['features']) ? raw['features'] : []),
-        ]
-          .filter((value): value is string => typeof value === 'string')
-          .map((value) => value.trim().toLowerCase());
+          ...getCloudflareStringArray(raw['capabilities']),
+          ...getCloudflareStringArray(raw['tags']),
+          ...getCloudflareStringArray(raw['features']),
+        ].map((value) => value.trim().toLowerCase());
 
         const toolCalling =
           getBooleanProp(raw, 'supports_tools') ??
