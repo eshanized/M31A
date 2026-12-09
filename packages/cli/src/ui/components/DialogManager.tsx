@@ -233,6 +233,7 @@ export const DialogManager = ({
         onContinueExternalSession={uiActions.handleContinueExternalSession}
         onDeleteSession={uiActions.handleDeleteSession}
         onExit={uiActions.closeSessionBrowser}
+        initialViewMode={uiState.sessionBrowserInitialView}
       />
     );
   }

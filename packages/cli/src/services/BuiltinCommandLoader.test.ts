@@ -219,6 +219,18 @@ describe('BuiltinCommandLoader', () => {
     expect(mcpCmd).toBeDefined();
   });
 
+  it('should include the opencode command for external sessions', async () => {
+    const loader = new BuiltinCommandLoader(mockConfig);
+    const commands = await loader.loadCommands(new AbortController().signal);
+
+    const opencodeCmd = commands.find((c) => c.name === 'opencode');
+    expect(opencodeCmd).toBeDefined();
+    expect(opencodeCmd?.kind).toBe(CommandKind.BUILT_IN);
+    expect(opencodeCmd?.subCommands?.map((c) => c.name)).toEqual(
+      expect.arrayContaining(['list', 'refresh', 'status', 'continue']),
+    );
+  });
+
   it('should include permissions command when folder trust is enabled', async () => {
     const loader = new BuiltinCommandLoader(mockConfig);
     const commands = await loader.loadCommands(new AbortController().signal);

@@ -103,9 +103,12 @@ describe('chatCommand', () => {
       'Browse auto-saved conversations, branches, tags, and checkpoints',
     );
     expect(chatCommand.autoExecute).toBe(true);
-    expect(chatCommand.subCommands).toHaveLength(7);
+    expect(chatCommand.subCommands).toHaveLength(8);
     expect(
       chatCommand.subCommands?.some((command) => command.name === 'tag'),
+    ).toBe(true);
+    expect(
+      chatCommand.subCommands?.some((command) => command.name === 'opencode'),
     ).toBe(true);
   });
 

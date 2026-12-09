@@ -44,6 +44,7 @@ export interface UIState {
   quittingMessages: HistoryItem[] | null;
   isSettingsDialogOpen: boolean;
   isSessionBrowserOpen: boolean;
+  sessionBrowserInitialView?: 'native' | 'external';
   isModelDialogOpen: boolean;
   isVoiceModelDialogOpen: boolean;
   isAgentConfigDialogOpen: boolean;

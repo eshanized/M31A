@@ -24,6 +24,7 @@ import { MessageType } from '../types.js';
 import { exportHistoryToFile } from '../utils/historyExportUtils.js';
 import { convertToRestPayload } from '@m31a/core';
 import { getSessionFiles, type SessionInfo } from '../../utils/sessionUtils.js';
+import { opencodeCommand } from './opencodeCommand.js';
 
 const CHECKPOINT_MENU_GROUP = 'checkpoints';
 
@@ -507,6 +508,7 @@ const tagCommand: SlashCommand = {
 };
 
 export const chatResumeSubCommands: SlashCommand[] = [
+  opencodeCommand,
   tagCommand,
   ...checkpointSubCommands.map((subCommand) => ({
     ...subCommand,

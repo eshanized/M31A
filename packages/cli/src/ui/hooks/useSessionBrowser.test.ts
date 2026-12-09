@@ -271,6 +271,31 @@ describe('useSessionBrowser', () => {
     }
   });
 
+  it('opens the session browser directly in the external view when requested', async () => {
+    const { result } = await renderHook(() =>
+      useSessionBrowser(mockConfig, mockOnLoadHistory),
+    );
+
+    expect(result.current.sessionBrowserInitialView).toBe('native');
+
+    await act(async () => {
+      result.current.openSessionBrowser('external');
+    });
+    expect(result.current.isSessionBrowserOpen).toBe(true);
+    expect(result.current.sessionBrowserInitialView).toBe('external');
+
+    await act(async () => {
+      result.current.closeSessionBrowser();
+    });
+    expect(result.current.isSessionBrowserOpen).toBe(false);
+    expect(result.current.sessionBrowserInitialView).toBe('native');
+
+    await act(async () => {
+      result.current.openSessionBrowser();
+    });
+    expect(result.current.sessionBrowserInitialView).toBe('native');
+  });
+
   it('closes session browser, handles deleteSession success/error, and covers external continuation fallback branches', async () => {
     const deleteSession = vi.fn().mockResolvedValue(undefined);
     const localConfig = {

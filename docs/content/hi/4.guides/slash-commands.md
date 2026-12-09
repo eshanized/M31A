@@ -32,6 +32,7 @@ description: बिल्ट-इन M31A स्लैश कमांड्स, 
 | `/mcp` | MCP सर्वर्स, टूल्स, रिसोर्सेज, और प्रॉम्प्ट्स मैनेज करें। |
 | `/memory` | मेमोरी दिखाएं, रीलोड करें, लिस्ट करें, या इंस्पेक्ट करें। |
 | `/model` | प्रोवाइडर-समूहित मॉडल ब्राउज़र खोलें (टाइप-टू-फ़िल्टर, `*` / `Ctrl+F` फेवरेट, `Ctrl+R` रिफ्रेश, `Tab` पर्सिस्ट), या मॉडल/प्रोवाइडर सेट करें। |
+| `/opencode` | खोजे गए OpenCode सेशन ब्राउज़ करें और M31A में जारी रखें (`list`, `refresh`, `status`, `continue`)। `/resume opencode` और `/chat opencode` के रूप में भी उपलब्ध। |
 | `/palette` | फजी कमांड पैलेट खोलें। |
 | `/permissions` | वर्तमान फोल्डर पर भरोसा करें। |
 | `/plan` | प्लान कॉपी या मैनेज करें। |
@@ -78,6 +79,7 @@ description: बिल्ट-इन M31A स्लैश कमांड्स, 
 | `/mcp` | `auth`, `list` (`ls`), `desc` (`description`), `schema`, `reload`, `enable`, `disable` |
 | `/memory` | `show`, `reload`, `list`, `inbox` |
 | `/model` | `set <model> [--provider <id>] [--persist]`, `manage` |
+| `/opencode` | `list`, `refresh` (`reload`), `status`, `continue <number\|session-id> [projectDirectory]` |
 | `/permissions` | `trust` |
 | `/plan` | `copy` |
 | `/policies` | `list` |

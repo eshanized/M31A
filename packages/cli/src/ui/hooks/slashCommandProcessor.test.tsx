@@ -17,6 +17,7 @@ import {
   coreEvents,
   type M31aClient,
   type SerializableConfirmationDetails,
+  type ExternalSessionSummary,
 } from '@m31a/core';
 
 const {
@@ -161,6 +162,11 @@ describe('useSlashCommandProcessor', () => {
         displayName: string,
         definition: unknown,
       ) => void;
+      openSessionBrowser?: (initialView?: 'native' | 'external') => void;
+      continueExternalSession?: (
+        session: ExternalSessionSummary,
+        targetProjectDirectory?: string,
+      ) => Promise<void>;
     } = {},
   ) => {
     const {
@@ -170,6 +176,8 @@ describe('useSlashCommandProcessor', () => {
       setIsProcessing = vi.fn(),
       refreshStatic = vi.fn(),
       openAgentConfigDialog = vi.fn(),
+      openSessionBrowser = vi.fn(),
+      continueExternalSession,
     } = options;
 
     mockBuiltinLoadCommands.mockResolvedValue(Object.freeze(builtinCommands));
@@ -197,7 +205,8 @@ describe('useSlashCommandProcessor', () => {
             openEditorDialog: vi.fn(),
             openPrivacyNotice: vi.fn(),
             openSettingsDialog: vi.fn(),
-            openSessionBrowser: vi.fn(),
+            openSessionBrowser,
+            continueExternalSession,
             openModelDialog: mockOpenModelDialog,
             openVoiceModelDialog: vi.fn(),
             openAgentConfigDialog,
@@ -564,6 +573,93 @@ describe('useSlashCommandProcessor', () => {
           'test-agent',
           'Test Agent',
           agentDefinition,
+        );
+      });
+
+      it('should open the session browser in the external view when dialog props request it', async () => {
+        const mockOpenSessionBrowser = vi.fn();
+        const command = createTestCommand({
+          name: 'opencodecmd',
+          action: vi.fn().mockResolvedValue({
+            type: 'dialog',
+            dialog: 'sessionBrowser',
+            props: { initialViewMode: 'external' },
+          }),
+        });
+        const result = await setupProcessorHook({
+          builtinCommands: [command],
+          openSessionBrowser: mockOpenSessionBrowser,
+        });
+        await waitFor(() =>
+          expect(result.current.slashCommands).toHaveLength(1),
+        );
+
+        await act(async () => {
+          await result.current.handleSlashCommand('/opencodecmd');
+        });
+
+        expect(mockOpenSessionBrowser).toHaveBeenCalledWith('external');
+      });
+
+      it('should open the session browser in the native view by default', async () => {
+        const mockOpenSessionBrowser = vi.fn();
+        const command = createTestCommand({
+          name: 'resumecmd',
+          action: vi.fn().mockResolvedValue({
+            type: 'dialog',
+            dialog: 'sessionBrowser',
+          }),
+        });
+        const result = await setupProcessorHook({
+          builtinCommands: [command],
+          openSessionBrowser: mockOpenSessionBrowser,
+        });
+        await waitFor(() =>
+          expect(result.current.slashCommands).toHaveLength(1),
+        );
+
+        await act(async () => {
+          await result.current.handleSlashCommand('/resumecmd');
+        });
+
+        expect(mockOpenSessionBrowser).toHaveBeenCalledWith('native');
+      });
+
+      it('should expose continueExternalSession on the command context', async () => {
+        const mockContinueExternalSession = vi
+          .fn()
+          .mockResolvedValue(undefined);
+        const session = {
+          provider: 'opencode',
+          externalSessionId: 'ses_ctx',
+          sourceInstance: 'cli',
+          title: 'Ctx Session',
+          createdAt: '2026-12-08T10:00:00.000Z',
+          updatedAt: '2026-12-08T10:00:00.000Z',
+          discoveryScope: 'global',
+          sourceFingerprint: 'fp-ctx',
+        } as ExternalSessionSummary;
+        const command = createTestCommand({
+          name: 'continuecmd',
+          action: vi.fn(async (context) => {
+            await context.ui.continueExternalSession?.(session, '/tmp/proj');
+          }),
+        });
+        const result = await setupProcessorHook({
+          builtinCommands: [command],
+          continueExternalSession: mockContinueExternalSession,
+        });
+        await waitFor(() =>
+          expect(result.current.slashCommands).toHaveLength(1),
+        );
+
+        await act(async () => {
+          await result.current.handleSlashCommand('/continuecmd');
+        });
+
+        expect(mockContinueExternalSession).toHaveBeenCalledWith(
+          session,
+          '/tmp/proj',
         );
       });
     });

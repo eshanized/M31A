@@ -35,6 +35,7 @@ description: বিল্ট-ইন M31A স্ল্যাশ কমান্�
 | `/mcp` | MCP সার্ভার, টুলস, রিসোর্স, এবং প্রম্পট ম্যানেজ করুন। |
 | `/memory` | মেমরি দেখান, রিলোড করুন, লিস্ট করুন, বা ইনস্পেক্ট করুন। |
 | `/model` | প্রোভাইডার-ভিত্তিক মডেল ব্রাউজার খুলুন (টাইপ-টু-ফিল্টার, `*` / `Ctrl+F` ফেভারিট, `Ctrl+R` রিফ্রেশ, `Tab` পারসিস্ট), বা মডেল/প্রোভাইডার সেট করুন। |
+| `/opencode` | আবিষ্কৃত OpenCode সেশন ব্রাউজ করুন এবং M31A-তে চালিয়ে যান (`list`, `refresh`, `status`, `continue`)। `/resume opencode` ও `/chat opencode` হিসেবেও পাওয়া যায়। |
 | `/palette` | ফজি কমান্ড প্যালেট খুলুন। |
 | `/permissions` | বর্তমান ফোল্ডারে আস্থা রাখুন। |
 | `/plan` | প্ল্যান কপি বা ম্যানেজ করুন। |
@@ -81,6 +82,7 @@ description: বিল্ট-ইন M31A স্ল্যাশ কমান্�
 | `/mcp` | `auth`, `list` (`ls`), `desc` (`description`), `schema`, `reload`, `enable`, `disable` |
 | `/memory` | `show`, `reload`, `list`, `inbox` |
 | `/model` | `set <model> [--provider <id>] [--persist]`, `manage` |
+| `/opencode` | `list`, `refresh` (`reload`), `status`, `continue <number\|session-id> [projectDirectory]` |
 | `/permissions` | `trust` |
 | `/plan` | `copy` |
 | `/policies` | `list` |

@@ -48,7 +48,7 @@ export interface UIActions {
   refreshStatic: () => void;
   handleFinalSubmit: (value: string) => Promise<void>;
   handleClearScreen: () => void;
-  openSessionBrowser: () => void;
+  openSessionBrowser: (initialView?: 'native' | 'external') => void;
   closeSessionBrowser: () => void;
   handleResumeSession: (session: SessionInfo) => Promise<void>;
   handleContinueExternalSession?: (

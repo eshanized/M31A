@@ -10,6 +10,7 @@ import type {
   CommandActionReturn,
   AgentDefinition,
   AgentLoopContext,
+  ExternalSessionSummary,
 } from '@m31a/core';
 import type { LoadedSettings } from '../../config/settings.js';
 import type { UseHistoryManagerReturn } from '../hooks/useHistoryManager.js';
@@ -87,6 +88,15 @@ export interface CommandContext {
     removeComponent: () => void;
     toggleBackgroundTasks: () => void;
     toggleShortcutsHelp: () => void;
+    /**
+     * Continue an external (OpenCode) session directly, bypassing the
+     * session browser. Wired by the UI host when available; commands must
+     * handle its absence gracefully.
+     */
+    continueExternalSession?: (
+      session: ExternalSessionSummary,
+      targetProjectDirectory?: string,
+    ) => Promise<void>;
   };
   // Session-specific data
   session: {

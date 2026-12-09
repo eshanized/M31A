@@ -10,6 +10,14 @@ and this project adheres to
 
 ### Added
 
+- **OpenCode slash commands (`@m31a/cli`, `docs/`):** Added `/opencode` (with
+  `list`, `refresh`, `status`, and direct
+  `continue <number|session-id> [projectDirectory]` subcommands) plus
+  `/resume opencode` and `/chat opencode` aliases, so discovered OpenCode
+  sessions can be opened and continued directly from the prompt without first
+  opening `/resume` and switching views. The session browser now accepts an
+  initial native/external view, and direct continuation reuses the existing
+  `handleContinueExternalSession` import path.
 - **OpenCode External Session Continuation (`@m31a/core`, `@m31a/cli`,
   `docs/`):** Added automatic non-blocking OpenCode discovery
   (`OpenCodeDiscoveryService` via local OpenCode HTTP API and executable/CLI

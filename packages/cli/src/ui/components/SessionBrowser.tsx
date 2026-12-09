@@ -40,6 +40,11 @@ export interface SessionBrowserProps {
   onDeleteSession: (session: SessionInfo) => Promise<void>;
   /** Callback when user exits the session browser */
   onExit: () => void;
+  /**
+   * Which view to show first: native M31A sessions (default) or the
+   * external OpenCode sessions view (used by `/opencode`).
+   */
+  initialViewMode?: 'native' | 'external';
 }
 
 /**
@@ -480,6 +485,7 @@ export const useSessionBrowserState = (
   initialSessions: SessionInfo[] = [],
   initialLoading = true,
   initialError: string | null = null,
+  initialViewMode: 'native' | 'external' = 'native',
 ): SessionBrowserState => {
   const { columns: terminalWidth } = useTerminalSize();
   const [sessions, setSessions] = useState<SessionInfo[]>(initialSessions);
@@ -506,7 +512,9 @@ export const useSessionBrowserState = (
   );
   const [previewText, setPreviewText] = useState('');
   const [previewLoading, setPreviewLoading] = useState(false);
-  const [viewMode, setViewMode] = useState<'native' | 'external'>('native');
+  const [viewMode, setViewMode] = useState<'native' | 'external'>(
+    initialViewMode,
+  );
   const [externalSnapshot, setExternalSnapshot] =
     useState<OpenCodeDiscoverySnapshot | null>(null);
   const [externalSessions, setExternalSessions] = useState<
@@ -1347,9 +1355,10 @@ export function SessionBrowser({
   onContinueExternalSession,
   onDeleteSession,
   onExit,
+  initialViewMode,
 }: SessionBrowserProps): React.JSX.Element {
   // Use all our custom hooks
-  const state = useSessionBrowserState();
+  const state = useSessionBrowserState([], true, null, initialViewMode);
   const discoveryService =
     typeof config.getOpenCodeDiscoveryService === 'function'
       ? config.getOpenCodeDiscoveryService()

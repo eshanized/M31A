@@ -8,6 +8,7 @@ import type {
   ExtensionsStoppingEvent,
   ToolCallConfirmationDetails,
   AgentDefinition,
+  ExternalSessionSummary,
 } from '@m31a/core';
 import {
   GitService,
@@ -53,7 +54,11 @@ interface SlashCommandProcessorActions {
   openEditorDialog: () => void;
   openPrivacyNotice: () => void;
   openSettingsDialog: () => void;
-  openSessionBrowser: () => void;
+  openSessionBrowser: (initialView?: 'native' | 'external') => void;
+  continueExternalSession?: (
+    session: ExternalSessionSummary,
+    targetProjectDirectory?: string,
+  ) => Promise<void>;
   openModelDialog: () => void;
   openVoiceModelDialog: () => void;
   openAgentConfigDialog: (
@@ -243,6 +248,7 @@ export const useSlashCommandProcessor = (
         removeComponent: () => setCustomDialog(null),
         toggleBackgroundTasks: actions.toggleBackgroundTasks,
         toggleShortcutsHelp: actions.toggleShortcutsHelp,
+        continueExternalSession: actions.continueExternalSession,
       },
       session: {
         stats: session.stats,
@@ -465,7 +471,11 @@ export const useSlashCommandProcessor = (
                       actions.openPrivacyNotice();
                       return { type: 'handled' };
                     case 'sessionBrowser':
-                      actions.openSessionBrowser();
+                      actions.openSessionBrowser(
+                        result.props?.['initialViewMode'] === 'external'
+                          ? 'external'
+                          : 'native',
+                      );
                       return { type: 'handled' };
                     case 'settings':
                       actions.openSettingsDialog();

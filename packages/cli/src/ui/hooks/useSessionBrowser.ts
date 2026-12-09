@@ -34,16 +34,25 @@ export const useSessionBrowser = (
   onTriggerContinuation?: (prompt: string) => void,
 ) => {
   const [isSessionBrowserOpen, setIsSessionBrowserOpen] = useState(false);
+  const [sessionBrowserInitialView, setSessionBrowserInitialView] = useState<
+    'native' | 'external'
+  >('native');
 
   return {
     isSessionBrowserOpen,
+    sessionBrowserInitialView,
 
-    openSessionBrowser: useCallback(() => {
-      setIsSessionBrowserOpen(true);
-    }, []),
+    openSessionBrowser: useCallback(
+      (initialView: 'native' | 'external' = 'native') => {
+        setSessionBrowserInitialView(initialView);
+        setIsSessionBrowserOpen(true);
+      },
+      [],
+    ),
 
     closeSessionBrowser: useCallback(() => {
       setIsSessionBrowserOpen(false);
+      setSessionBrowserInitialView('native');
     }, []),
 
     /**

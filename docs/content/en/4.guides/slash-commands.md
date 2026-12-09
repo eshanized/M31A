@@ -35,6 +35,7 @@ settings or feature flags.
 | `/mcp` | Manage MCP servers, tools, resources, and prompts. |
 | `/memory` | Show, reload, list, or inspect memory. |
 | `/model` | Open the provider-grouped model browser (type-to-filter, `*` / `Ctrl+F` favorite, `Ctrl+R` refresh, `Tab` persist), or set model/provider. |
+| `/opencode` | Browse discovered OpenCode sessions and continue one in M31A (`list`, `refresh`, `status`, `continue`). Also available as `/resume opencode` and `/chat opencode`. |
 | `/palette` | Open the fuzzy command palette. |
 | `/permissions` | Trust the current folder. |
 | `/plan` | Copy or manage a plan. |
@@ -43,7 +44,7 @@ settings or feature flags.
 | `/profile` | Inspect performance profile (development builds only). |
 | `/quit` | Exit M31A (alias: `/exit`). |
 | `/restore` | Restore files from a checkpoint. |
-| `/resume` | Resume a saved session. |
+| `/resume` | Resume a saved session, or open OpenCode sessions with `opencode`. |
 | `/rewind` | Rewind the conversation to a checkpoint. |
 | `/settings` | Open the settings dialog. |
 | `/shortcuts` | Show keyboard shortcuts. |
@@ -60,6 +61,19 @@ settings or feature flags.
 | `/tasks` | Manage background tasks (aliases: `/bg`, `/background`). |
 | `/vim` | Toggle Vim input mode. |
 | `/voice` | Manage voice mode (experimental). |
+
+## OpenCode sessions
+
+`/opencode` opens the session browser directly in its OpenCode (external)
+view — the same list reachable from `/resume` by pressing `e`, without
+showing the native M31A list first. `/resume opencode` and
+`/chat opencode` open the same view. Use `/opencode refresh` to force a
+new discovery pass, `/opencode status` to see discovery state inline, and
+`/opencode continue <number|session-id> [projectDirectory]` to continue a
+session without opening the browser (the number is the `#` shown in the
+browser list, newest first). See
+[External session continuation](/en/guides/external-session-continuation)
+for import, completeness, and project-directory rules.
 
 ## About panel
 
@@ -86,6 +100,7 @@ Several commands accept a second keyword:
 | `/mcp` | `auth`, `list` (`ls`), `desc` (`description`), `schema`, `reload`, `enable`, `disable` |
 | `/memory` | `show`, `reload`, `list`, `inbox` |
 | `/model` | `set <model> [--provider <id>] [--persist]`, `manage` |
+| `/opencode` | `list`, `refresh` (`reload`), `status`, `continue <number\|session-id> [projectDirectory]` |
 | `/permissions` | `trust` |
 | `/plan` | `copy` |
 | `/policies` | `list` |

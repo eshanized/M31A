@@ -24,6 +24,20 @@ OpenCode discovery is enabled by default (`general.externalSessions.opencode.ena
 2. **Metadata listing:** M31A queries OpenCode's supported session API (`GET /api/session` with cursor pagination, either over the local HTTP server or `opencode api`) to list sessions across accessible projects (`global` scope). When the global API is unavailable, M31A falls back to project-scoped `opencode session list --format json --max-count 100` and explicitly labels the scope as `project`.
 3. **Lifecycle triggers:** Cached session metadata loads immediately, while bounded, debounced background discovery runs on M31A initialization, workspace directory changes, terminal resume (`SIGCONT`), Session Browser open, and manual refresh (`R` / `Ctrl+R`). Full message histories are fetched only when you preview or continue a session.
 
+## Opening OpenCode sessions from the UI (slash commands)
+
+You do not need to open `/resume` and press `e` to reach OpenCode sessions. These slash commands open the OpenCode view directly from the M31A prompt:
+
+| Command | What it does |
+| --- | --- |
+| `/opencode` or `/opencode list` | Open the Session Browser directly in the OpenCode external view. |
+| `/opencode refresh` | Force a fresh OpenCode discovery pass, then open the same view. |
+| `/opencode status` | Show discovery state (installed/version, scope, session count, errors) inline without opening the browser. |
+| `/opencode continue <number\|session-id> [projectDirectory]` | Continue one discovered session in M31A without opening the browser. `<number>` is the `#` shown in the browser list (newest first); a session ID (for example `ses_…`) also works. |
+| `/resume opencode`, `/chat opencode` | Aliases for `/opencode`; their `continue`/`refresh`/`status` subcommands work the same way. |
+
+Direct continuation reuses the exact same import, completeness gating, and assessment as pressing **Enter** in the browser — incomplete imports are preserved for inspection and are never auto-continued. If a session has no project directory, or its directory no longer exists, pass one explicitly (`/opencode continue 1 /path/to/project`) or use `/opencode` and confirm the directory in the browser prompt instead of guessing. When OpenCode discovery is disabled (`general.externalSessions.opencode.enabled: false`), these commands explain that instead of opening an empty browser.
+
 ## Session import and unfinished executions
 
 When you select **Continue in M31A** (`Enter` or `c` in the OpenCode view of `/resume`):

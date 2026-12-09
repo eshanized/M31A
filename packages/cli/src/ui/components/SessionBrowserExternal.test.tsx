@@ -607,6 +607,73 @@ describe('SessionBrowser external OpenCode integration', () => {
     }
   });
 
+  it('opens directly in the external OpenCode view when initialViewMode is external', async () => {
+    const emitter = new EventEmitter();
+    const snapshot: OpenCodeDiscoverySnapshot = {
+      state: 'ready',
+      installed: true,
+      executablePath: '/usr/bin/opencode',
+      version: '2.4.6',
+      apiAccessible: true,
+      discoveryScope: 'global',
+      sessions: [
+        {
+          provider: 'opencode',
+          externalSessionId: 'ses_direct',
+          sourceInstance: 'cli:/usr/bin/opencode',
+          title: 'Directly opened OpenCode session',
+          projectDirectory: tempProjectDir,
+          createdAt: '2026-12-08T10:00:00.000Z',
+          updatedAt: '2026-12-08T10:00:00.000Z',
+          discoveryScope: 'global',
+          sourceFingerprint: 'fp-direct',
+        },
+      ],
+    };
+    const discoveryService = Object.assign(emitter, {
+      getSnapshot: () => snapshot,
+      loadCachedMetadata: vi.fn().mockResolvedValue(snapshot),
+      refreshInBackground: vi.fn().mockResolvedValue(snapshot),
+      discoverSessions: vi.fn().mockResolvedValue(snapshot),
+      fetchNormalizedTranscript: vi.fn(),
+    });
+    const config = {
+      storage: {
+        getProjectTempDir: () => path.join(tempProjectDir, '.tmp'),
+      },
+      getSessionId: () => 'native-current',
+      getProjectRoot: () => tempProjectDir,
+      getOpenCodeDiscoveryService: () => discoveryService,
+    } as unknown as Config;
+
+    let rendered!: Awaited<ReturnType<typeof render>>;
+    await act(async () => {
+      rendered = await render(
+        <SessionBrowser
+          config={config}
+          onResumeSession={vi.fn()}
+          onContinueExternalSession={vi.fn().mockResolvedValue(undefined)}
+          onDeleteSession={vi.fn().mockResolvedValue(undefined)}
+          onExit={vi.fn()}
+          initialViewMode="external"
+        />,
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    const { lastFrame, waitUntilReady } = rendered;
+
+    await waitFor(() => {
+      expect(lastFrame()).toContain('OpenCode External Sessions (1 discovered');
+    });
+    await waitFor(() => {
+      expect(lastFrame()).toContain('Directly opened OpenCode session');
+    });
+    await act(async () => {
+      await waitUntilReady();
+    });
+  });
+
   it('handles missing onContinueExternalSession handler and renders all ExternalSessionsPanel states', async () => {
     const emitter = new EventEmitter();
     const snapshot: OpenCodeDiscoverySnapshot = {
