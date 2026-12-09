@@ -2001,7 +2001,7 @@ export class CloudflareWorkersAIDiscoveryAdapter
         const supportedParameters = normalizeTokenRouterList(
           raw['supported_parameters'] ??
             raw['supportedParameters'] ??
-            properties['supported_parameters'],
+            getCloudflareModelProperty(raw, 'supported_parameters'),
         );
         const labels = [
           ...(Array.isArray(raw['capabilities']) ? raw['capabilities'] : []),
