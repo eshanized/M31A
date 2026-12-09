@@ -275,6 +275,7 @@ describe('Cloudflare Workers AI inference', () => {
       {
         model: CLOUDFLARE_DEFAULT_MODEL,
         contents: [{ role: 'user', parts: [{ text: 'Reply with OK.' }] }],
+        config: { maxOutputTokens: 64 },
       },
       'cf-prompt',
       LlmRole.MAIN,
@@ -286,6 +287,9 @@ describe('Cloudflare Workers AI inference', () => {
     expect((init.headers as Record<string, string>)['Authorization']).toBe(
       'Bearer cf-test-token',
     );
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      max_completion_tokens: 64,
+    });
   });
 
   it('streams through the Cloudflare Chat Completions endpoint and preserves usage metadata', async () => {
