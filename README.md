@@ -100,8 +100,8 @@ Assistant (`m31a remote`)**, and **native cross-platform installers**.
   not supported).
 - **npm / npx / source installs**: **Node.js 20** or newer (`>=20.0.0`)
 - An **[NVIDIA API key](https://build.nvidia.com/)** for NVIDIA NIM
-  authentication (or Groq / OpenRouter / TokenRouter / OrcaRouter /
-  Cloudflare Workers AI)
+  authentication (or Groq / OpenRouter / TokenRouter / OrcaRouter / Cloudflare
+  Workers AI)
 
 ### Run from npm
 
@@ -119,8 +119,8 @@ npm install --global m31a
 
 ### Authenticate
 
-Set an API key for NVIDIA NIM (default provider), Groq, OpenRouter, TokenRouter,
-OrcaRouter, or Cloudflare Workers AI and launch M31A:
+Set an API key for NVIDIA NIM (default provider), Groq, OpenRouter,
+TokenRouter, OrcaRouter, or Cloudflare Workers AI and launch M31A:
 
 ```bash
 export NVIDIA_API_KEY="nvapi-..."
