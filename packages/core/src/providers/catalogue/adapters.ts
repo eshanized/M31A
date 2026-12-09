@@ -1901,6 +1901,7 @@ export class CloudflareWorkersAIDiscoveryAdapter implements ProviderDiscoveryAda
       const response = await fetchDiscoveryJson({
         providerId: this.providerId,
         url: pageUrl.toString(),
+        responseArrayKey: 'result',
         apiKey: context.apiKey,
         headers: context.headers,
         etag: page === 1 ? context.etag : undefined,
