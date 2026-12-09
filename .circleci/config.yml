@@ -1,0 +1,51 @@
+# CircleCI config — Windows sandbox testing only.
+# Independent of GitHub Actions (.github/workflows/ci.yml); the GitHub
+# "Windows Sandbox" job remains the required gate. This pipeline provides a
+# second Windows environment (Server 2022 vs GitHub's Server 2025) and a
+# faster, windows-only iteration loop for the native sandbox helper.
+version: 2.1
+
+jobs:
+  windows-sandbox:
+    machine:
+      image: windows-default
+    resource_class: windows.medium
+    steps:
+      - checkout
+      - run:
+          name: Show toolchain versions
+          command: |
+            node --version
+            npm --version
+      - run:
+          name: Install dependencies
+          command: npm ci
+      - run:
+          name: Compile Windows sandbox helper
+          command: |
+            $csc = @(
+              "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe",
+              "$env:SystemRoot\Microsoft.NET\Framework\v4.0.30319\csc.exe"
+            ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+            if (-not $csc) {
+              $found = Get-ChildItem "$env:SystemRoot\Microsoft.NET" -Recurse -Filter 'csc.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+              if ($found) { $csc = $found.FullName }
+            }
+            if (-not $csc) { throw 'csc.exe not found on runner; cannot compile M31aSandbox.cs' }
+            & $csc /nologo /target:exe /out:packages\core\src\sandbox\windows\M31aSandbox.exe packages\core\src\sandbox\windows\M31aSandbox.cs
+            if ($LASTEXITCODE -ne 0) { throw "M31aSandbox.cs compilation failed with exit code $LASTEXITCODE" }
+      - run:
+          name: Run Windows sandbox tests
+          command: |
+            $env:M31A_TRUST_WORKSPACE = 'true'
+            npm run test:ci --workspace '@m31a/core' -- --coverage.enabled=false src/sandbox/windows/WindowsSandboxManager.test.ts src/services/sandboxManager.integration.test.ts
+      - store_test_results:
+          path: packages/core
+
+workflows:
+  test:
+    jobs:
+      - windows-sandbox:
+          filters:
+            branches:
+              only: master
