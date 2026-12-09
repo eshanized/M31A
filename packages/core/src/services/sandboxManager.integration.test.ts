@@ -579,7 +579,10 @@ describe('SandboxManager Integration', () => {
 
           const osManager = createSandboxManager(
             { enabled: true },
-            { workspace: tempWorkspace },
+            {
+              workspace: tempWorkspace,
+              modeConfig: { readonly: false, allowOverrides: true },
+            },
           );
           const { command, args } = Platform.touch(
             path.join(probeDir, 'created.txt'),
@@ -1196,39 +1199,48 @@ describe('SandboxManager Integration', () => {
       expect(fs.existsSync(testFile)).toBe(true);
     });
 
-    it('automatically allows write access to .git when running git command and workspace is writable', async () => {
-      const gitDir = path.join(workspace, '.git');
-      if (!fs.existsSync(gitDir)) fs.mkdirSync(gitDir);
-      const lockFile = path.join(gitDir, 'index.lock');
+    // On Windows this drives Git-Bash sh, whose MSYS2 runtime cannot create
+    // its session named objects (\BaseNamedObjects\msys-*) under a Low
+    // integrity token (NtCreateDirectoryObject: STATUS_ACCESS_DENIED) —
+    // a pre-existing limitation of running MSYS2 shells in the sandbox,
+    // unrelated to .git allowance logic (covered by unit tests). Tracked
+    // with the Phase-2 AppContainer work in issue #151.
+    it.skipIf(Platform.isWindows)(
+      'automatically allows write access to .git when running git command and workspace is writable',
+      async () => {
+        const gitDir = path.join(workspace, '.git');
+        if (!fs.existsSync(gitDir)) fs.mkdirSync(gitDir);
+        const lockFile = path.join(gitDir, 'index.lock');
 
-      const editManager = createSandboxManager(
-        { enabled: true },
-        { workspace, modeConfig: { readonly: false, allowOverrides: true } },
-      );
+        const editManager = createSandboxManager(
+          { enabled: true },
+          { workspace, modeConfig: { readonly: false, allowOverrides: true } },
+        );
 
-      // We use a command that looks like git to trigger the special handling.
-      // LinuxSandboxManager identifies the command root from the shell wrapper.
-      const { command: nodePath, args: nodeArgs } = Platform.touch(lockFile);
+        // We use a command that looks like git to trigger the special handling.
+        // LinuxSandboxManager identifies the command root from the shell wrapper.
+        const { command: nodePath, args: nodeArgs } = Platform.touch(lockFile);
 
-      const commandString = Platform.isWindows
-        ? `git --version > NUL && "${nodePath.replace(/\\/g, '/')}" ${nodeArgs
-            .map((a) => `'${a.replace(/\\/g, '/')}'`)
-            .join(' ')}`
-        : `git --version > /dev/null; "${nodePath}" ${nodeArgs
-            .map((a) => (a.includes(' ') || a.includes('(') ? `'${a}'` : a))
-            .join(' ')}`;
+        const commandString = Platform.isWindows
+          ? `git --version > NUL && "${nodePath.replace(/\\/g, '/')}" ${nodeArgs
+              .map((a) => `'${a.replace(/\\/g, '/')}'`)
+              .join(' ')}`
+          : `git --version > /dev/null; "${nodePath}" ${nodeArgs
+              .map((a) => (a.includes(' ') || a.includes('(') ? `'${a}'` : a))
+              .join(' ')}`;
 
-      const sandboxed = await editManager.prepareCommand({
-        command: 'sh',
-        args: ['-c', commandString],
-        cwd: workspace,
-        env: process.env,
-      });
+        const sandboxed = await editManager.prepareCommand({
+          command: 'sh',
+          args: ['-c', commandString],
+          cwd: workspace,
+          env: process.env,
+        });
 
-      const result = await runCommand(sandboxed);
-      assertResult(result, sandboxed, 'success');
-      expect(fs.existsSync(lockFile)).toBe(true);
-    });
+        const result = await runCommand(sandboxed);
+        assertResult(result, sandboxed, 'success');
+        expect(fs.existsSync(lockFile)).toBe(true);
+      },
+    );
   });
 
   describe('Network Security', () => {
