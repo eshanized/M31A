@@ -102,9 +102,9 @@ export class WindowsSandboxManager implements SandboxManager {
     this.governanceFilesInitialized = true;
   }
 
-  private async ensureHelperCompiled(): Promise<void> {
+  private async ensureHelperCompiled(): Promise<boolean> {
     if (WindowsSandboxManager.helperCompiled || os.platform() !== 'win32') {
-      return;
+      return true;
     }
 
     try {
@@ -198,7 +198,13 @@ export class WindowsSandboxManager implements SandboxManager {
       );
     }
 
-    WindowsSandboxManager.helperCompiled = true;
+    const available = fs.existsSync(this.helperPath);
+    if (available) {
+      // Only cache success; a failed compile must be retried (and reported)
+      // on the next invocation instead of being treated as ready.
+      WindowsSandboxManager.helperCompiled = true;
+    }
+    return available;
   }
 
   /**
@@ -211,7 +217,14 @@ export class WindowsSandboxManager implements SandboxManager {
   private async prepareCommandInternal(
     req: SandboxRequest,
   ): Promise<SandboxedCommand> {
-    await this.ensureHelperCompiled();
+    const helperAvailable = await this.ensureHelperCompiled();
+    if (!helperAvailable) {
+      // Fail closed: never fall back to running a command unsandboxed
+      // because the native helper is missing or failed to compile.
+      throw new Error(
+        'Windows sandbox helper (M31aSandbox.exe) is unavailable and could not be compiled; refusing to run unsandboxed. Install a C# compiler (csc.exe) or provide a prebuilt M31aSandbox.exe next to the sandbox module.',
+      );
+    }
 
     const sanitizationConfig = getSecureSanitizationConfig(
       req.policy?.sanitizationConfig,
@@ -289,6 +302,40 @@ export class WindowsSandboxManager implements SandboxManager {
     const forbiddenManifest = new Set(
       resolvedPaths.forbidden.map((p) => resolveToRealPath(p)),
     );
+
+    // Protect sensitive credential paths under $HOME unless explicitly
+    // allowed or if the workspace itself lives inside one of them.
+    // (Parity with LinuxSandboxManager.)
+    const userHome = os.homedir();
+    const sensitiveHomeRelative = [
+      '.ssh',
+      '.aws',
+      '.gnupg',
+      '.kube',
+      '.netrc',
+      join('.docker', 'config.json'),
+    ];
+    const explicitAllows = new Set([
+      resolvedPaths.workspace.original,
+      resolvedPaths.workspace.resolved,
+      ...resolvedPaths.policyAllowed,
+      ...resolvedPaths.policyRead,
+      ...resolvedPaths.policyWrite,
+      ...resolvedPaths.globalIncludes,
+    ]);
+    const isInsideDir = (candidatePath: string, dir: string): boolean =>
+      candidatePath.startsWith(`${dir}${path.sep}`) ||
+      candidatePath.startsWith(`${dir}/`);
+    for (const rel of sensitiveHomeRelative) {
+      const candidate = join(userHome, rel);
+      const isAllowed =
+        explicitAllows.has(candidate) ||
+        isInsideDir(resolvedPaths.workspace.original, candidate) ||
+        isInsideDir(resolvedPaths.workspace.resolved, candidate);
+      if (!isAllowed && fs.existsSync(candidate)) {
+        forbiddenManifest.add(resolveToRealPath(candidate));
+      }
+    }
 
     // On Windows, we explicitly deny access to secret files for Low Integrity processes.
     // We scan common search directories (workspace, allowed paths) for secrets.

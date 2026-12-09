@@ -7,6 +7,7 @@ using System.Security;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
+using System.Threading;
 
 /**
  * A native C# helper for the M31A sandbox on Windows.
@@ -27,7 +28,12 @@ public class M31aSandbox {
     private const uint DISABLE_MAX_PRIVILEGE = 0x1;
     
     private const int SE_FILE_OBJECT = 1;
+    private const uint DACL_SECURITY_INFORMATION = 0x00000004;
     private const uint LABEL_SECURITY_INFORMATION = 0x00000010;
+    private const uint SDDL_REVISION_1 = 1;
+    private const uint SYNCHRONIZE_ACCESS = 0x00100000;
+    private const uint WAIT_OBJECT_0 = 0;
+    private const int ERROR_INVALID_PARAMETER = 87;
 
     [StructLayout(LayoutKind.Sequential)]
     struct JOBOBJECT_BASIC_LIMIT_INFORMATION {
@@ -181,6 +187,34 @@ public class M31aSandbox {
     [DllImport("advapi32.dll", SetLastError = true)]
     static extern bool GetSecurityDescriptorSacl(IntPtr pSecurityDescriptor, out bool lpbSaclPresent, out IntPtr pSacl, out bool lpbSaclDefaulted);
 
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern IntPtr OpenProcess(uint dwDesiredAccess, bool bInheritHandle, int dwProcessId);
+
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Auto)]
+    static extern uint GetNamedSecurityInfo(string pObjectName, int ObjectType, uint SecurityInfo, out IntPtr ppsidOwner, out IntPtr ppsidGroup, out IntPtr ppDacl, out IntPtr ppSacl, out IntPtr ppSecurityDescriptor);
+
+    [DllImport("advapi32.dll", SetLastError = true, CharSet = CharSet.Auto)]
+    static extern bool ConvertSecurityDescriptorToStringSecurityDescriptor(IntPtr pSecurityDescriptor, uint StringSDRevision, uint SecurityInfo, out string StringSecurityDescriptor, out uint StringSecurityDescriptorLen);
+
+    // --- Descriptor capture/restore registry ---
+    // The helper temporarily adds Low-integrity ACEs and mandatory labels to
+    // real host paths. To avoid leaving persistent damage behind, the original
+    // DACL (binary form) and mandatory label (SDDL form, null when absent) of
+    // every modified path are captured first and restored on exit. Captures
+    // are journaled to disk before any modification so a crashed helper's
+    // changes can be rolled back by a later helper invocation.
+    private class CapturedDescriptor {
+        public string Path;
+        public bool IsDirectory;
+        public byte[] DaclBinary;
+        public string LabelSddl; // null = no mandatory label was present
+    }
+
+    private class DescriptorRestoreRegistry {
+        public Dictionary<string, CapturedDescriptor> Entries =
+            new Dictionary<string, CapturedDescriptor>(StringComparer.OrdinalIgnoreCase);
+    }
+
     // --- Main Entry Point ---
     static int Main(string[] args) {
         if (args.Length < 3) {
@@ -216,9 +250,6 @@ public class M31aSandbox {
             }
         }
         
-        // 2. Apply Bulk ACLs
-        ApplyBulkAcls(allowedPaths, forbiddenPaths);
-
         if (argIndex >= args.Length) {
             Console.Error.WriteLine("Error: Missing command");
             return 1;
@@ -231,7 +262,40 @@ public class M31aSandbox {
         IntPtr hJob = IntPtr.Zero;
         PROCESS_INFORMATION pi = new PROCESS_INFORMATION();
 
+        DescriptorRestoreRegistry restoreRegistry = new DescriptorRestoreRegistry();
+        string ownJournalPath = null;
+
         try {
+            // Serialize stale-journal recovery, live-journal scan, capture and
+            // journal write across concurrent helpers so two helpers cannot
+            // capture each other's already-modified descriptors as originals.
+            // The lock is released before the child runs; later helpers skip
+            // paths already present in a live helper's journal.
+            Mutex journalLock = null;
+            bool journalLockAcquired = false;
+            bool aclOk = false;
+            try {
+                journalLock = AcquireJournalLock(out journalLockAcquired);
+                RecoverStaleJournals();
+                HashSet<string> liveJournaledPaths = LoadLiveJournaledPaths();
+                ownJournalPath = GetOwnJournalPath();
+
+                // 2. Apply Bulk ACLs (fail-closed: abort launch on any
+                // failure; the outer finally restores captured descriptors).
+                aclOk = ApplyBulkAcls(allowedPaths, forbiddenPaths, restoreRegistry, liveJournaledPaths, ownJournalPath);
+            } finally {
+                if (journalLock != null) {
+                    if (journalLockAcquired) {
+                        try { journalLock.ReleaseMutex(); } catch (Exception) { }
+                    }
+                    journalLock.Dispose();
+                }
+            }
+
+            if (!aclOk) {
+                Console.Error.WriteLine("Error: Failed to establish required sandbox ACLs/labels; refusing to launch command.");
+                return 1;
+            }
             // 3. Duplicate Primary Token and Create Restricted Token
             if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ALL_ACCESS, out hToken)) {
                 Console.Error.WriteLine("Error: OpenProcessToken failed (" + Marshal.GetLastWin32Error() + ")");
@@ -245,7 +309,11 @@ public class M31aSandbox {
 
             // 4. Lower Integrity Level to "Low" (S-1-16-4096)
             IntPtr lowIntegritySid = IntPtr.Zero;
-            if (ConvertStringSidToSid("S-1-16-4096", out lowIntegritySid)) {
+            if (!ConvertStringSidToSid("S-1-16-4096", out lowIntegritySid)) {
+                Console.Error.WriteLine("Error: ConvertStringSidToSid(Low integrity) failed (" + Marshal.GetLastWin32Error() + "); refusing to launch without integrity lowering.");
+                return 1;
+            }
+            if (lowIntegritySid != IntPtr.Zero) {
                 TOKEN_MANDATORY_LABEL tml = new TOKEN_MANDATORY_LABEL();
                 tml.Label.Sid = lowIntegritySid;
                 tml.Label.Attributes = SE_GROUP_INTEGRITY;
@@ -293,7 +361,13 @@ public class M31aSandbox {
                 try {
                     Marshal.StructureToPtr(netLimits, lpNetLimits, false);
                     if (!SetInformationJobObject(hJob, JobObjectNetRateControlInformation, lpNetLimits, (uint)Marshal.SizeOf(netLimits))) {
-                        Console.Error.WriteLine("Warning: SetInformationJobObject(NetRate) failed (" + Marshal.GetLastWin32Error() + "). Network might not be throttled.");
+                        // Fail closed: never launch with weaker restrictions
+                        // than requested. NOTE: Job Object net-rate control only
+                        // throttles outgoing traffic; it is not a network deny.
+                        // Genuine network denial requires AppContainer/WFP and
+                        // is tracked separately (issue #151 phase 2).
+                        Console.Error.WriteLine("Error: SetInformationJobObject(NetRate) failed (" + Marshal.GetLastWin32Error() + "); refusing to launch.");
+                        return 1;
                     }
                 } finally {
                     Marshal.FreeHGlobal(lpNetLimits);
@@ -394,6 +468,16 @@ public class M31aSandbox {
 
             return (int)exitCode;
         } finally {
+            // Restore every descriptor modified for this invocation. The
+            // journal is deleted only after a fully successful restore; on
+            // failure it is retained so a later invocation can retry.
+            bool restored = RestoreAllDescriptors(restoreRegistry);
+            if (restored) {
+                DeleteOwnJournal(ownJournalPath);
+            } else {
+                Console.Error.WriteLine("Error: Failed to fully restore original ACLs/labels; journal retained for recovery on next sandbox invocation.");
+            }
+
             if (hToken != IntPtr.Zero) CloseHandle(hToken);
             if (hRestrictedToken != IntPtr.Zero) CloseHandle(hRestrictedToken);
             if (hJob != IntPtr.Zero) CloseHandle(hJob);
@@ -413,77 +497,406 @@ public class M31aSandbox {
         }
     }
 
-    private static void ApplyBulkAcls(HashSet<string> allowedPaths, HashSet<string> forbiddenPaths) {
+    // Applies Low-integrity deny/allow ACEs and mandatory labels to host
+    // paths for the duration of one sandboxed invocation, fail-closed:
+    //   1. Capture the original DACL + label of every path to modify
+    //      (skipping paths a live peer helper already owns).
+    //   2. Journal the captures to disk so a crashed helper's changes can be
+    //      rolled back by a later invocation.
+    //   3. Apply deny ACE + No-Read-Up label to forbidden paths, then allow
+    //      ACE + No-Write-Up label to allowed paths.
+    // Any failure returns false; the caller restores all captured
+    // descriptors from the registry and refuses to launch the child.
+    private static bool ApplyBulkAcls(
+        HashSet<string> allowedPaths,
+        HashSet<string> forbiddenPaths,
+        DescriptorRestoreRegistry registry,
+        HashSet<string> liveJournaledPaths,
+        string ownJournalPath
+    ) {
         SecurityIdentifier lowSid = new SecurityIdentifier("S-1-16-4096");
 
-        // 1. Apply Deny Rules
-        foreach (string path in forbiddenPaths) {
-            try {
-                if (File.Exists(path)) {
-                    FileSecurity fs = File.GetAccessControl(path);
-                    fs.AddAccessRule(new FileSystemAccessRule(lowSid, FileSystemRights.FullControl, AccessControlType.Deny));
-                    File.SetAccessControl(path, fs);
-                } else if (Directory.Exists(path)) {
-                    DirectorySecurity ds = Directory.GetAccessControl(path);
-                    ds.AddAccessRule(new FileSystemAccessRule(lowSid, FileSystemRights.FullControl, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Deny));
-                    Directory.SetAccessControl(path, ds);
-                }
-            } catch (Exception e) {
-                Console.Error.WriteLine("Warning: Failed to apply deny ACL to " + path + ": " + e.Message);
-            }
-        }
-
-        // 2. Pre-calculate Security Descriptors for Allow Rules
-        IntPtr pSdDir = IntPtr.Zero;
-        IntPtr pSdFile = IntPtr.Zero;
-        IntPtr pSaclDir = IntPtr.Zero;
-        IntPtr pSaclFile = IntPtr.Zero;
+        // Mandatory-label templates: NW (No Write Up) for allowed paths,
+        // NR (No Read Up) for forbidden paths so a Low-integrity child cannot
+        // read them even where a DACL entry would otherwise grant access.
+        IntPtr pSdAllowDir = IntPtr.Zero;
+        IntPtr pSdAllowFile = IntPtr.Zero;
+        IntPtr pSdDenyDir = IntPtr.Zero;
+        IntPtr pSdDenyFile = IntPtr.Zero;
+        IntPtr pSaclAllowDir = IntPtr.Zero;
+        IntPtr pSaclAllowFile = IntPtr.Zero;
+        IntPtr pSaclDenyDir = IntPtr.Zero;
+        IntPtr pSaclDenyFile = IntPtr.Zero;
         uint sdSize = 0;
         bool saclPresent = false;
         bool saclDefaulted = false;
 
-        if (ConvertStringSecurityDescriptorToSecurityDescriptor("S:(ML;OICI;NW;;;LW)", 1, out pSdDir, out sdSize)) {
-            GetSecurityDescriptorSacl(pSdDir, out saclPresent, out pSaclDir, out saclDefaulted);
-        }
-        if (ConvertStringSecurityDescriptorToSecurityDescriptor("S:(ML;;NW;;;LW)", 1, out pSdFile, out sdSize)) {
-            GetSecurityDescriptorSacl(pSdFile, out saclPresent, out pSaclFile, out saclDefaulted);
+        bool templatesOk =
+            ConvertStringSecurityDescriptorToSecurityDescriptor("S:(ML;OICI;NW;;;LW)", 1, out pSdAllowDir, out sdSize) &&
+            ConvertStringSecurityDescriptorToSecurityDescriptor("S:(ML;;NW;;;LW)", 1, out pSdAllowFile, out sdSize) &&
+            ConvertStringSecurityDescriptorToSecurityDescriptor("S:(ML;OICI;NR;;;LW)", 1, out pSdDenyDir, out sdSize) &&
+            ConvertStringSecurityDescriptorToSecurityDescriptor("S:(ML;;NR;;;LW)", 1, out pSdDenyFile, out sdSize);
+        if (templatesOk) {
+            GetSecurityDescriptorSacl(pSdAllowDir, out saclPresent, out pSaclAllowDir, out saclDefaulted);
+            GetSecurityDescriptorSacl(pSdAllowFile, out saclPresent, out pSaclAllowFile, out saclDefaulted);
+            GetSecurityDescriptorSacl(pSdDenyDir, out saclPresent, out pSaclDenyDir, out saclDefaulted);
+            GetSecurityDescriptorSacl(pSdDenyFile, out saclPresent, out pSaclDenyFile, out saclDefaulted);
+            templatesOk = pSaclAllowDir != IntPtr.Zero && pSaclAllowFile != IntPtr.Zero &&
+                          pSaclDenyDir != IntPtr.Zero && pSaclDenyFile != IntPtr.Zero;
         }
 
-        // 3. Apply Allow Rules
-        foreach (string path in allowedPaths) {
-            try {
+        try {
+            if (!templatesOk) {
+                Console.Error.WriteLine("Error: Failed to build mandatory label templates.");
+                return false;
+            }
+
+            // Phase 1: capture originals (read-only) for every path we will
+            // modify. Paths owned by a live peer's journal are skipped: that
+            // helper applies equivalent restrictions and will restore them.
+            foreach (string path in forbiddenPaths) {
+                if (liveJournaledPaths.Contains(path) || registry.Entries.ContainsKey(path)) continue;
                 bool isDir = Directory.Exists(path);
-                if (isDir) {
-                    DirectorySecurity ds = Directory.GetAccessControl(path);
-                    ds.AddAccessRule(new FileSystemAccessRule(lowSid, FileSystemRights.Modify, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
-                    Directory.SetAccessControl(path, ds);
-                } else if (File.Exists(path)) {
-                    FileSecurity fs = File.GetAccessControl(path);
-                    fs.AddAccessRule(new FileSystemAccessRule(lowSid, FileSystemRights.Modify, AccessControlType.Allow));
-                    File.SetAccessControl(path, fs);
-                } else {
-                    continue;
+                if (!isDir && !File.Exists(path)) continue;
+                try {
+                    registry.Entries[path] = CaptureDescriptor(path, isDir);
+                } catch (Exception e) {
+                    Console.Error.WriteLine("Error: Failed to capture original descriptor for forbidden path " + path + ": " + e.Message);
+                    return false;
                 }
+            }
+            foreach (string path in allowedPaths) {
+                if (liveJournaledPaths.Contains(path) || registry.Entries.ContainsKey(path)) continue;
+                bool isDir = Directory.Exists(path);
+                if (!isDir && !File.Exists(path)) continue;
+                try {
+                    registry.Entries[path] = CaptureDescriptor(path, isDir);
+                } catch (Exception e) {
+                    Console.Error.WriteLine("Error: Failed to capture original descriptor for allowed path " + path + ": " + e.Message);
+                    return false;
+                }
+            }
 
-                // Ensure we use the 8.3 long-name equivalent for robust security checks per guidelines
-                StringBuilder sb = new StringBuilder(1024);
-                GetLongPathName(path, sb, 1024);
-                string longPath = sb.ToString();
-                
-                IntPtr pSacl = isDir ? pSaclDir : pSaclFile;
-                if (pSacl != IntPtr.Zero) {
-                    uint result = SetNamedSecurityInfo(longPath, SE_FILE_OBJECT, LABEL_SECURITY_INFORMATION, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, pSacl);
-                    if (result != 0) {
-                        Console.Error.WriteLine("Warning: SetNamedSecurityInfo failed for " + longPath + " with error " + result);
-                    }
-                }
+            // Phase 2: journal captures before modifying anything.
+            try {
+                WriteJournal(ownJournalPath, registry);
             } catch (Exception e) {
-                Console.Error.WriteLine("Warning: Failed to apply allow ACL to " + path + ": " + e.Message);
+                Console.Error.WriteLine("Error: Failed to write sandbox recovery journal: " + e.Message);
+                return false;
+            }
+
+            // Phase 3a: deny ACE + NR label on forbidden paths.
+            foreach (string path in forbiddenPaths) {
+                if (!registry.Entries.ContainsKey(path)) continue;
+                bool isDir = registry.Entries[path].IsDirectory;
+                try {
+                    if (isDir) {
+                        DirectorySecurity ds = Directory.GetAccessControl(path);
+                        ds.AddAccessRule(new FileSystemAccessRule(lowSid, FileSystemRights.FullControl, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Deny));
+                        Directory.SetAccessControl(path, ds);
+                    } else {
+                        FileSecurity fs = File.GetAccessControl(path);
+                        fs.AddAccessRule(new FileSystemAccessRule(lowSid, FileSystemRights.FullControl, AccessControlType.Deny));
+                        File.SetAccessControl(path, fs);
+                    }
+                    uint labelResult = SetNamedSecurityInfo(path, SE_FILE_OBJECT, LABEL_SECURITY_INFORMATION, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, isDir ? pSaclDenyDir : pSaclDenyFile);
+                    if (labelResult != 0) {
+                        Console.Error.WriteLine("Error: SetNamedSecurityInfo(NR label) failed for " + path + " with error " + labelResult);
+                        return false;
+                    }
+                } catch (Exception e) {
+                    Console.Error.WriteLine("Error: Failed to apply deny ACL to " + path + ": " + e.Message);
+                    return false;
+                }
+            }
+
+            // Phase 3b: allow ACE + NW label on allowed paths.
+            foreach (string path in allowedPaths) {
+                if (!registry.Entries.ContainsKey(path)) continue;
+                bool isDir = registry.Entries[path].IsDirectory;
+                try {
+                    if (isDir) {
+                        DirectorySecurity ds = Directory.GetAccessControl(path);
+                        ds.AddAccessRule(new FileSystemAccessRule(lowSid, FileSystemRights.Modify, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+                        Directory.SetAccessControl(path, ds);
+                    } else {
+                        FileSecurity fs = File.GetAccessControl(path);
+                        fs.AddAccessRule(new FileSystemAccessRule(lowSid, FileSystemRights.Modify, AccessControlType.Allow));
+                        File.SetAccessControl(path, fs);
+                    }
+                    uint labelResult = SetNamedSecurityInfo(path, SE_FILE_OBJECT, LABEL_SECURITY_INFORMATION, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, isDir ? pSaclAllowDir : pSaclAllowFile);
+                    if (labelResult != 0) {
+                        Console.Error.WriteLine("Error: SetNamedSecurityInfo(NW label) failed for " + path + " with error " + labelResult);
+                        return false;
+                    }
+                } catch (Exception e) {
+                    Console.Error.WriteLine("Error: Failed to apply allow ACL to " + path + ": " + e.Message);
+                    return false;
+                }
+            }
+
+            return true;
+        } finally {
+            if (pSdAllowDir != IntPtr.Zero) LocalFree(pSdAllowDir);
+            if (pSdAllowFile != IntPtr.Zero) LocalFree(pSdAllowFile);
+            if (pSdDenyDir != IntPtr.Zero) LocalFree(pSdDenyDir);
+            if (pSdDenyFile != IntPtr.Zero) LocalFree(pSdDenyFile);
+        }
+    }
+
+    // --- Descriptor capture/restore ---
+
+    private static CapturedDescriptor CaptureDescriptor(string path, bool isDir) {
+        CapturedDescriptor cap = new CapturedDescriptor();
+        cap.Path = path;
+        cap.IsDirectory = isDir;
+        if (isDir) {
+            cap.DaclBinary = Directory.GetAccessControl(path).GetSecurityDescriptorBinaryForm();
+        } else {
+            cap.DaclBinary = File.GetAccessControl(path).GetSecurityDescriptorBinaryForm();
+        }
+        cap.LabelSddl = CaptureLabelSddl(path);
+        return cap;
+    }
+
+    private static string CaptureLabelSddl(string path) {
+        IntPtr owner;
+        IntPtr group;
+        IntPtr dacl;
+        IntPtr sacl;
+        IntPtr sd;
+        uint result = GetNamedSecurityInfo(path, SE_FILE_OBJECT, LABEL_SECURITY_INFORMATION, out owner, out group, out dacl, out sacl, out sd);
+        if (result != 0) {
+            throw new InvalidOperationException("GetNamedSecurityInfo(LABEL) failed for " + path + " with error " + result);
+        }
+        try {
+            if (sacl == IntPtr.Zero) return null;
+            string sddl;
+            uint len;
+            if (!ConvertSecurityDescriptorToStringSecurityDescriptor(sd, SDDL_REVISION_1, LABEL_SECURITY_INFORMATION, out sddl, out len)) {
+                throw new InvalidOperationException("ConvertSecurityDescriptorToStringSecurityDescriptor(LABEL) failed for " + path + " with error " + Marshal.GetLastWin32Error());
+            }
+            return sddl;
+        } finally {
+            if (sd != IntPtr.Zero) LocalFree(sd);
+        }
+    }
+
+    private static void RestoreDescriptor(CapturedDescriptor cap) {
+        if (cap.IsDirectory) {
+            DirectorySecurity ds = new DirectorySecurity();
+            ds.SetSecurityDescriptorBinaryForm(cap.DaclBinary);
+            Directory.SetAccessControl(cap.Path, ds);
+        } else {
+            FileSecurity fs = new FileSecurity();
+            fs.SetSecurityDescriptorBinaryForm(cap.DaclBinary);
+            File.SetAccessControl(cap.Path, fs);
+        }
+
+        if (cap.LabelSddl == null) {
+            uint removeResult = SetNamedSecurityInfo(cap.Path, SE_FILE_OBJECT, LABEL_SECURITY_INFORMATION, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+            if (removeResult != 0) {
+                throw new InvalidOperationException("Removing mandatory label failed for " + cap.Path + " with error " + removeResult);
+            }
+            return;
+        }
+
+        IntPtr pSd;
+        uint sdSize;
+        if (!ConvertStringSecurityDescriptorToSecurityDescriptor(cap.LabelSddl, SDDL_REVISION_1, out pSd, out sdSize)) {
+            throw new InvalidOperationException("ConvertStringSecurityDescriptorToSecurityDescriptor failed for " + cap.Path + " with error " + Marshal.GetLastWin32Error());
+        }
+        try {
+            bool present;
+            bool defaulted;
+            IntPtr pSacl;
+            GetSecurityDescriptorSacl(pSd, out present, out pSacl, out defaulted);
+            uint result = SetNamedSecurityInfo(cap.Path, SE_FILE_OBJECT, LABEL_SECURITY_INFORMATION, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, pSacl);
+            if (result != 0) {
+                throw new InvalidOperationException("Restoring mandatory label failed for " + cap.Path + " with error " + result);
+            }
+        } finally {
+            if (pSd != IntPtr.Zero) LocalFree(pSd);
+        }
+    }
+
+    private static bool RestoreAllDescriptors(DescriptorRestoreRegistry registry) {
+        bool allOk = true;
+        foreach (CapturedDescriptor cap in registry.Entries.Values) {
+            try {
+                RestoreDescriptor(cap);
+            } catch (Exception e) {
+                allOk = false;
+                Console.Error.WriteLine("Error: Failed to restore descriptor for " + cap.Path + ": " + e.Message);
             }
         }
+        return allOk;
+    }
 
-        if (pSdDir != IntPtr.Zero) LocalFree(pSdDir);
-        if (pSdFile != IntPtr.Zero) LocalFree(pSdFile);
+    // --- Crash-recovery journal ---
+    // One file per helper pid: journal-<pid>.log. Each line is tab-separated
+    // Base64 fields: path, isDirectory (0/1), DACL binary, label SDDL or "-"
+    // when no label was present. Written after capture, before modification;
+    // deleted after successful restore. Journals whose owner pid is dead are
+    // restored by the next helper invocation.
+
+    private static string GetJournalDirectory() {
+        string baseDir = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        if (string.IsNullOrEmpty(baseDir)) baseDir = Path.GetTempPath();
+        string dir = Path.Combine(baseDir, Path.Combine("M31A", "sandbox-journals"));
+        Directory.CreateDirectory(dir);
+        return dir;
+    }
+
+    private static string GetOwnJournalPath() {
+        return Path.Combine(GetJournalDirectory(), "journal-" + Process.GetCurrentProcess().Id + ".log");
+    }
+
+    private static string B64Encode(string value) {
+        return Convert.ToBase64String(Encoding.UTF8.GetBytes(value));
+    }
+
+    private static string B64Decode(string value) {
+        return Encoding.UTF8.GetString(Convert.FromBase64String(value));
+    }
+
+    private static void WriteJournal(string journalPath, DescriptorRestoreRegistry registry) {
+        List<string> lines = new List<string>();
+        foreach (CapturedDescriptor cap in registry.Entries.Values) {
+            string labelField = cap.LabelSddl == null ? "-" : B64Encode(cap.LabelSddl);
+            lines.Add(B64Encode(cap.Path) + "\t" + (cap.IsDirectory ? "1" : "0") + "\t" + Convert.ToBase64String(cap.DaclBinary) + "\t" + labelField);
+        }
+        File.WriteAllLines(journalPath, lines.ToArray());
+    }
+
+    private static List<CapturedDescriptor> ReadJournal(string journalPath) {
+        List<CapturedDescriptor> entries = new List<CapturedDescriptor>();
+        foreach (string line in File.ReadAllLines(journalPath)) {
+            if (string.IsNullOrWhiteSpace(line)) continue;
+            try {
+                string[] parts = line.Split('\t');
+                if (parts.Length != 4) continue;
+                CapturedDescriptor cap = new CapturedDescriptor();
+                cap.Path = B64Decode(parts[0]);
+                cap.IsDirectory = parts[1] == "1";
+                cap.DaclBinary = Convert.FromBase64String(parts[2]);
+                cap.LabelSddl = parts[3] == "-" ? null : B64Decode(parts[3]);
+                entries.Add(cap);
+            } catch (Exception) {
+                // Skip malformed lines; a torn journal write can only lose
+                // entries captured before any modification was applied.
+            }
+        }
+        return entries;
+    }
+
+    private static bool TryParseJournalPid(string fileName, out int pid) {
+        pid = 0;
+        string name = Path.GetFileNameWithoutExtension(fileName);
+        if (!name.StartsWith("journal-")) return false;
+        return int.TryParse(name.Substring("journal-".Length), out pid);
+    }
+
+    private static bool IsProcessAlive(int pid) {
+        IntPtr handle = OpenProcess(SYNCHRONIZE_ACCESS, false, pid);
+        if (handle == IntPtr.Zero) {
+            // ERROR_INVALID_PARAMETER means no such process; anything else
+            // (e.g. access denied) means it likely exists.
+            return Marshal.GetLastWin32Error() != ERROR_INVALID_PARAMETER;
+        }
+        try {
+            return WaitForSingleObject(handle, 0) != WAIT_OBJECT_0;
+        } finally {
+            CloseHandle(handle);
+        }
+    }
+
+    private static void RecoverStaleJournals() {
+        string dir;
+        try {
+            dir = GetJournalDirectory();
+        } catch (Exception) {
+            return;
+        }
+        int currentPid = Process.GetCurrentProcess().Id;
+        foreach (string file in Directory.GetFiles(dir, "journal-*.log")) {
+            int pid;
+            if (!TryParseJournalPid(file, out pid)) continue;
+            if (pid == currentPid || IsProcessAlive(pid)) continue;
+            try {
+                List<CapturedDescriptor> entries = ReadJournal(file);
+                bool allOk = true;
+                foreach (CapturedDescriptor cap in entries) {
+                    try {
+                        RestoreDescriptor(cap);
+                    } catch (Exception e) {
+                        allOk = false;
+                        Console.Error.WriteLine("Error: Journal recovery failed for " + cap.Path + ": " + e.Message);
+                    }
+                }
+                if (allOk) {
+                    File.Delete(file);
+                } else {
+                    Console.Error.WriteLine("Error: Journal " + file + " retained after partial recovery failure.");
+                }
+            } catch (Exception e) {
+                Console.Error.WriteLine("Error: Failed to recover journal " + file + ": " + e.Message);
+            }
+        }
+    }
+
+    private static HashSet<string> LoadLiveJournaledPaths() {
+        HashSet<string> paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        string dir;
+        try {
+            dir = GetJournalDirectory();
+        } catch (Exception) {
+            return paths;
+        }
+        int currentPid = Process.GetCurrentProcess().Id;
+        foreach (string file in Directory.GetFiles(dir, "journal-*.log")) {
+            int pid;
+            if (!TryParseJournalPid(file, out pid)) continue;
+            if (pid == currentPid || !IsProcessAlive(pid)) continue;
+            try {
+                foreach (CapturedDescriptor cap in ReadJournal(file)) {
+                    paths.Add(cap.Path);
+                }
+            } catch (Exception) {
+                // Unreadable live journal: ignore its paths; the lock held by
+                // the caller makes this a narrow race window only.
+            }
+        }
+        return paths;
+    }
+
+    private static void DeleteOwnJournal(string journalPath) {
+        if (journalPath == null) return;
+        try {
+            if (File.Exists(journalPath)) File.Delete(journalPath);
+        } catch (Exception) {
+        }
+    }
+
+    private static Mutex AcquireJournalLock(out bool acquired) {
+        acquired = false;
+        Mutex mutex = null;
+        try {
+            mutex = new Mutex(false, @"Global\M31A-Sandbox-JournalLock");
+            acquired = mutex.WaitOne(TimeSpan.FromSeconds(30));
+            if (!acquired) {
+                mutex.Dispose();
+                return null;
+            }
+            return mutex;
+        } catch (AbandonedMutexException) {
+            // Previous owner died while holding the lock; we own it now.
+            acquired = true;
+            return mutex;
+        } catch (Exception) {
+            if (mutex != null) mutex.Dispose();
+            return null;
+        }
     }
 
     private static int RunInImpersonation(IntPtr hToken, Func<int> action) {

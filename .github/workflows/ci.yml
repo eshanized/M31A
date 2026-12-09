@@ -171,6 +171,49 @@ jobs:
       - name: 'Smoke test bundle'
         run: 'node ./bundle/m31a.js --version'
 
+  test_windows_sandbox:
+    name: 'Windows Sandbox'
+    runs-on: 'windows-latest'
+    steps:
+      - name: 'Checkout'
+        uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' # ratchet:actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: 'Set up Node.js'
+        uses: 'actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1' # ratchet:actions/setup-node@v7.1.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: 'Install dependencies'
+        run: 'npm ci'
+
+      - name: 'Build packages'
+        run: 'npm run build'
+
+      - name: 'Compile Windows sandbox helper'
+        shell: 'pwsh'
+        run: |
+          $csc = @(
+            "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe",
+            "$env:SystemRoot\Microsoft.NET\Framework\v4.0.30319\csc.exe"
+          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $csc) {
+            $found = Get-ChildItem "$env:SystemRoot\Microsoft.NET" -Recurse -Filter 'csc.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($found) { $csc = $found.FullName }
+          }
+          if (-not $csc) { throw 'csc.exe not found on runner; cannot compile M31aSandbox.cs' }
+          & $csc /nologo /target:exe /out:packages\core\src\sandbox\windows\M31aSandbox.exe packages\core\src\sandbox\windows\M31aSandbox.cs
+          if ($LASTEXITCODE -ne 0) { throw "M31aSandbox.cs compilation failed with exit code $LASTEXITCODE" }
+
+      - name: 'Run Windows sandbox tests'
+        env:
+          NO_COLOR: 'true'
+          M31A_TRUST_WORKSPACE: 'true'
+        run: |
+          npm run test:ci --workspace '@m31a/core' -- --coverage.enabled=false src/sandbox/windows/WindowsSandboxManager.test.ts src/services/sandboxManager.integration.test.ts
+
   perf-regression:
     name: 'Performance Regression Unit & Scaling Checks'
     runs-on: 'ubuntu-latest'
@@ -288,6 +331,7 @@ jobs:
       - 'integrations'
       - 'perf-regression'
       - 'test_macos'
+      - 'test_windows_sandbox'
     runs-on: 'ubuntu-latest'
     steps:
       - name: 'Verify required CI jobs'
@@ -296,9 +340,10 @@ jobs:
           TEST_RESULT: '${{ needs.test.result }}'
           INTEGRATIONS_RESULT: '${{ needs.integrations.result }}'
           PERF_RESULT: '${{ needs.perf-regression.result }}'
+          WINDOWS_SANDBOX_RESULT: '${{ needs.test_windows_sandbox.result }}'
         run: |
-          if [[ "${LINT_RESULT}" != "success" || "${TEST_RESULT}" != "success" || "${INTEGRATIONS_RESULT}" != "success" || "${PERF_RESULT}" != "success" ]]; then
-            echo "Required CI jobs failed (lint=${LINT_RESULT}, test=${TEST_RESULT}, integrations=${INTEGRATIONS_RESULT}, perf-regression=${PERF_RESULT})."
+          if [[ "${LINT_RESULT}" != "success" || "${TEST_RESULT}" != "success" || "${INTEGRATIONS_RESULT}" != "success" || "${PERF_RESULT}" != "success" || "${WINDOWS_SANDBOX_RESULT}" != "success" ]]; then
+            echo "Required CI jobs failed (lint=${LINT_RESULT}, test=${TEST_RESULT}, integrations=${INTEGRATIONS_RESULT}, perf-regression=${PERF_RESULT}, windows-sandbox=${WINDOWS_SANDBOX_RESULT})."
             exit 1
           fi
           echo "All required CI jobs passed."

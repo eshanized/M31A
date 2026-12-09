@@ -550,4 +550,81 @@ describe('WindowsSandboxManager', () => {
     expect(fs.existsSync(allowedManifestPath)).toBe(false);
     expect(fs.existsSync(path.dirname(forbiddenManifestPath))).toBe(false);
   });
+
+  it('should protect home credential paths in the forbidden manifest', async () => {
+    const fakeHome = createTempDir('fakehome');
+    const sshDir = path.join(fakeHome, '.ssh');
+    const dockerConfig = path.join(fakeHome, '.docker', 'config.json');
+    fs.mkdirSync(sshDir, { recursive: true });
+    fs.mkdirSync(path.dirname(dockerConfig), { recursive: true });
+    fs.writeFileSync(dockerConfig, '{}');
+    vi.spyOn(os, 'homedir').mockReturnValue(fakeHome);
+    try {
+      const req: SandboxRequest = {
+        command: 'test',
+        args: [],
+        cwd: testCwd,
+        env: {},
+      };
+
+      const result = await manager.prepareCommand(req);
+      const { forbidden } = getManifestPaths(result.args);
+
+      expect(forbidden).toContain(sshDir);
+      expect(forbidden).toContain(dockerConfig);
+    } finally {
+      fs.rmSync(fakeHome, { recursive: true, force: true });
+    }
+  });
+
+  it('should not protect home credential paths that are explicitly allowed', async () => {
+    const fakeHome = createTempDir('fakehome-allowed');
+    const sshDir = path.join(fakeHome, '.ssh');
+    fs.mkdirSync(sshDir, { recursive: true });
+    vi.spyOn(os, 'homedir').mockReturnValue(fakeHome);
+    try {
+      const req: SandboxRequest = {
+        command: 'test',
+        args: [],
+        cwd: testCwd,
+        env: {},
+        policy: {
+          allowedPaths: [sshDir],
+        },
+      };
+
+      const result = await manager.prepareCommand(req);
+      const { forbidden } = getManifestPaths(result.args);
+
+      expect(forbidden).not.toContain(sshDir);
+    } finally {
+      fs.rmSync(fakeHome, { recursive: true, force: true });
+    }
+  });
+
+  it('should refuse to prepare a command when the native helper is unavailable', async () => {
+    const { spawnAsync } = await import('../../utils/shell-utils.js');
+    vi.mocked(spawnAsync).mockRejectedValue(new Error('csc not found'));
+    const originalExistsSync = fs.existsSync;
+    vi.spyOn(fs, 'existsSync').mockImplementation((p) => {
+      if (typeof p === 'string' && path.resolve(p) === helperExePath) {
+        return false;
+      }
+      return (originalExistsSync as (path: fs.PathLike) => boolean)(p);
+    });
+    (
+      WindowsSandboxManager as unknown as { helperCompiled: boolean }
+    ).helperCompiled = false;
+
+    const req: SandboxRequest = {
+      command: 'test',
+      args: [],
+      cwd: testCwd,
+      env: {},
+    };
+
+    await expect(manager.prepareCommand(req)).rejects.toThrow(
+      'refusing to run unsandboxed',
+    );
+  });
 });

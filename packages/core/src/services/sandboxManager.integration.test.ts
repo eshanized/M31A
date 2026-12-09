@@ -524,28 +524,66 @@ describe('SandboxManager Integration', () => {
         assertResult(result, sandboxed, 'failure');
       });
 
-      // Windows icacls does not reliably block read-up access for Low Integrity
-      // processes, so we skip read-specific assertions on Windows. The internal
-      // tool architecture prevents read bypasses via the C# wrapper and __read.
-      it.skipIf(Platform.isWindows)(
-        'protects forbidden paths from reads',
+      // The Windows helper applies a Low-integrity deny ACE and a No-Read-Up
+      // mandatory label to forbidden paths (fail-closed), so arbitrary child
+      // processes (here: node -e reading the file) must be denied on Windows
+      // too. Verified by the required Windows sandbox CI job.
+      it('protects forbidden paths from reads', async () => {
+        const tempWorkspace = createTempDir('workspace-');
+        const forbiddenDir = path.join(tempWorkspace, 'forbidden');
+        const testFile = path.join(forbiddenDir, 'test.txt');
+        fs.mkdirSync(forbiddenDir);
+        fs.writeFileSync(testFile, 'secret data');
+
+        const osManager = createSandboxManager(
+          { enabled: true },
+          {
+            workspace: tempWorkspace,
+            forbiddenPaths: async () => [forbiddenDir],
+          },
+        );
+
+        const { command, args } = Platform.cat(testFile);
+
+        const sandboxed = await osManager.prepareCommand({
+          command,
+          args,
+          cwd: tempWorkspace,
+          env: process.env,
+        });
+
+        const result = await runCommand(sandboxed);
+        assertResult(result, sandboxed, 'failure');
+      });
+
+      // The Windows helper temporarily adds Low-integrity ACEs and mandatory
+      // labels to real host paths; it must restore the original descriptors
+      // when the command exits so sandboxing leaves no persistent damage.
+      it.skipIf(!Platform.isWindows)(
+        'restores original ACLs after sandboxed execution on Windows',
         async () => {
           const tempWorkspace = createTempDir('workspace-');
-          const forbiddenDir = path.join(tempWorkspace, 'forbidden');
-          const testFile = path.join(forbiddenDir, 'test.txt');
-          fs.mkdirSync(forbiddenDir);
-          fs.writeFileSync(testFile, 'secret data');
+          const probeDir = path.join(tempWorkspace, 'probe');
+          fs.mkdirSync(probeDir);
+          const probeFile = path.join(probeDir, 'probe.txt');
+          fs.writeFileSync(probeFile, 'probe');
+
+          const readAcl = async (target: string): Promise<string> => {
+            const { stdout } = await promisify(execFile)('icacls', [target], {
+              encoding: 'utf-8',
+            });
+            return stdout;
+          };
+
+          const aclBefore = await readAcl(probeDir);
 
           const osManager = createSandboxManager(
             { enabled: true },
-            {
-              workspace: tempWorkspace,
-              forbiddenPaths: async () => [forbiddenDir],
-            },
+            { workspace: tempWorkspace },
           );
-
-          const { command, args } = Platform.cat(testFile);
-
+          const { command, args } = Platform.touch(
+            path.join(probeDir, 'created.txt'),
+          );
           const sandboxed = await osManager.prepareCommand({
             command,
             args,
@@ -554,7 +592,10 @@ describe('SandboxManager Integration', () => {
           });
 
           const result = await runCommand(sandboxed);
-          assertResult(result, sandboxed, 'failure');
+          assertResult(result, sandboxed, 'success');
+
+          const aclAfter = await readAcl(probeDir);
+          expect(aclAfter).toBe(aclBefore);
         },
       );
 
