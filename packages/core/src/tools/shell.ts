@@ -211,7 +211,10 @@ export class ShellToolInvocation extends BaseToolInvocation<
       trimmed += ' ';
     }
     const escapedTempFilePath = escapeShellArg(tempFilePath, 'bash');
-    return `_bgpids_file=${escapedTempFilePath}\n(\n  trap 'jobs -p > "$_bgpids_file"' EXIT\n${trimmed}\n)\n__code=$?\nexit $__code`;
+    // Recreate the temp dir inside the trap: if it was removed while the
+    // command ran, the bare redirect leaks a "No such file or directory"
+    // warning into user-visible output (and loses background PIDs).
+    return `_bgpids_file=${escapedTempFilePath}\n(\n  trap 'mkdir -p "$(dirname "$_bgpids_file")" 2>/dev/null; jobs -p > "$_bgpids_file"' EXIT\n${trimmed}\n)\n__code=$?\nexit $__code`;
   }
 
   private getContextualDetails(): string {

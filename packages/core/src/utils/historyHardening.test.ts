@@ -3,6 +3,8 @@ import {
   hardenHistory,
   SYNTHETIC_THOUGHT_SIGNATURE,
   INTERRUPTED_RESPONSE_PLACEHOLDER,
+  formatInterruptedResponsePlaceholder,
+  isInterruptedResponsePlaceholder,
   SYNTHETIC_BINARY_ACK_TEXT,
   isEmptyTextOnlyPart,
   scrubContents,
@@ -11,6 +13,46 @@ import {
 import type { HistoryTurn } from '../core/agentChatHistory.js';
 import { deriveStableId } from './cryptoUtils.js';
 import type { Part, Content } from '@m31a/genai';
+
+describe('interrupted response placeholder helpers', () => {
+  it('formats the bare placeholder when no cause is given', () => {
+    expect(formatInterruptedResponsePlaceholder()).toBe(
+      INTERRUPTED_RESPONSE_PLACEHOLDER,
+    );
+    expect(formatInterruptedResponsePlaceholder('  ')).toBe(
+      INTERRUPTED_RESPONSE_PLACEHOLDER,
+    );
+  });
+
+  it('appends a single-line cause suffix when given', () => {
+    expect(
+      formatInterruptedResponsePlaceholder(
+        'failed (NO_FINISH_REASON):\nstream died',
+      ),
+    ).toBe(
+      `${INTERRUPTED_RESPONSE_PLACEHOLDER} (cause: failed (NO_FINISH_REASON): stream died)`,
+    );
+  });
+
+  it('recognizes bare and cause-suffixed placeholders only', () => {
+    expect(
+      isInterruptedResponsePlaceholder(INTERRUPTED_RESPONSE_PLACEHOLDER),
+    ).toBe(true);
+    expect(
+      isInterruptedResponsePlaceholder(
+        formatInterruptedResponsePlaceholder('cancelled: aborted'),
+      ),
+    ).toBe(true);
+    expect(isInterruptedResponsePlaceholder('some other model text')).toBe(
+      false,
+    );
+    expect(
+      isInterruptedResponsePlaceholder(
+        `${INTERRUPTED_RESPONSE_PLACEHOLDER} trailing prose`,
+      ),
+    ).toBe(false);
+  });
+});
 
 describe('hardenHistory', () => {
   it('should return an empty array if input is empty', () => {

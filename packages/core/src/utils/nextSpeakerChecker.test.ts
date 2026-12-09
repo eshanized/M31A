@@ -312,4 +312,32 @@ describe('checkNextSpeaker', () => {
     });
     expect(mockBaseLlmClient.generateJson).not.toHaveBeenCalled();
   });
+
+  it("should return { next_speaker: 'model' } without calling generateJson when the last model turn is a cause-carrying interrupted placeholder (issue #161)", async () => {
+    vi.mocked(chatInstance.getHistory).mockReturnValue([
+      { role: 'user', parts: [{ text: 'Describe image.png' }] },
+      {
+        role: 'model',
+        parts: [
+          {
+            text: `${INTERRUPTED_RESPONSE_PLACEHOLDER} (cause: failed (THINKING_ONLY_RESPONSE): stream ended)`,
+          },
+        ],
+      },
+    ]);
+
+    const result = await checkNextSpeaker(
+      chatInstance,
+      mockBaseLlmClient,
+      abortSignal,
+      promptId,
+    );
+
+    expect(result).toEqual({
+      reasoning:
+        'The last message was a filler model message with no content (nothing for user to act on), model should speak next.',
+      next_speaker: 'model',
+    });
+    expect(mockBaseLlmClient.generateJson).not.toHaveBeenCalled();
+  });
 });

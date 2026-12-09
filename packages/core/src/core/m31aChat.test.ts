@@ -6814,6 +6814,142 @@ describe('M31aChat', () => {
       });
     });
 
+    it('carries the interruption cause into the placeholder when the next send closes an unanswered tool response (issue #161)', async () => {
+      chat.setHistory([
+        { id: 'u1', content: { role: 'user', parts: [{ text: 'Run check' }] } },
+        {
+          id: 'm1',
+          content: {
+            role: 'model',
+            parts: [
+              {
+                functionCall: {
+                  id: 'run_shell_command__1',
+                  name: 'run_shell_command',
+                  args: { command: 'npm test' },
+                },
+                thoughtSignature: 'sig-1',
+              },
+            ],
+          },
+        },
+        {
+          id: 'u2',
+          content: {
+            role: 'user',
+            parts: [
+              {
+                functionResponse: {
+                  id: 'run_shell_command__1',
+                  name: 'run_shell_command',
+                  response: { output: 'PASS' },
+                },
+              },
+            ],
+          },
+        },
+      ]);
+
+      // First send: stream aborts mid-generation after the tool response.
+      const abortController = new AbortController();
+      const abortingStream = (async function* () {
+        yield {
+          candidates: [
+            {
+              content: { role: 'model', parts: [{ text: 'some text' }] },
+            },
+          ],
+        } as unknown as GenerateContentResponse;
+        abortController.abort();
+        throw new Error('User aborted a request.');
+      })();
+      vi.mocked(
+        mockContentGenerator.generateContentStream,
+      ).mockResolvedValueOnce(abortingStream);
+
+      const abortedStream = await chat.sendMessageStream(
+        { model: 'm31a-2.0-flash' },
+        'continue after tool result',
+        'prompt-id-abort-cause',
+        abortController.signal,
+        LlmRole.MAIN,
+      );
+      await expect(
+        (async () => {
+          for await (const _ of abortedStream) {
+            // consume to trigger the abort
+          }
+        })(),
+      ).rejects.toThrow();
+
+      // The placeholder inserted at send start (closing the unanswered tool
+      // response) survives rollback and now carries the terminal cause.
+      const placeholderTurnAfterAbort = chat.agentHistory
+        .get()
+        .find((t) =>
+          t.content.parts?.some((p) =>
+            p.text?.startsWith(INTERRUPTED_RESPONSE_PLACEHOLDER),
+          ),
+        );
+      expect(placeholderTurnAfterAbort).toBeDefined();
+      expect(placeholderTurnAfterAbort!.content.parts![0].text).toContain(
+        '(cause: cancelled',
+      );
+      expect(placeholderTurnAfterAbort!.content.parts![0].text).toContain(
+        'User aborted a request.',
+      );
+
+      // Next user send replays the cause-carrying placeholder unchanged and
+      // keeps the new prompt as its own final turn.
+      let capturedContents: Content[] | undefined;
+      vi.mocked(
+        mockContentGenerator.generateContentStream,
+      ).mockImplementationOnce(async (params) => {
+        capturedContents = params.contents as Content[];
+        return (async function* () {
+          yield {
+            candidates: [
+              {
+                content: {
+                  role: 'model',
+                  parts: [{ text: 'Resumed.' }],
+                },
+                finishReason: 'STOP',
+              },
+            ],
+          } as unknown as GenerateContentResponse;
+        })();
+      });
+
+      const resumedStream = await chat.sendMessageStream(
+        { model: 'm31a-2.0-flash' },
+        'What should we do next?',
+        'prompt-id-after-abort-cause',
+        new AbortController().signal,
+        LlmRole.MAIN,
+      );
+      for await (const _ of resumedStream) {
+        // consume
+      }
+
+      const placeholderTurn = capturedContents?.find(
+        (c) =>
+          c.role === 'model' &&
+          c.parts?.some((p) =>
+            p.text?.startsWith(INTERRUPTED_RESPONSE_PLACEHOLDER),
+          ),
+      );
+      expect(placeholderTurn).toBeDefined();
+      const placeholderText = placeholderTurn!.parts![0].text!;
+      expect(placeholderText).toContain('(cause: cancelled');
+      expect(placeholderText).toContain('User aborted a request.');
+      // The next user prompt remains its own final turn.
+      expect(capturedContents!.at(-1)).toEqual({
+        role: 'user',
+        parts: [{ text: 'What should we do next?' }],
+      });
+    });
+
     it('normalizes a trailing thought-only user turn to CONTINUE_PROMPT_TEXT in ensureTerminalUserTurn', () => {
       const contents: Content[] = [
         { role: 'user', parts: [{ text: 'Hello' }] },
@@ -6953,7 +7089,13 @@ describe('M31aChat', () => {
       });
       expect(turnsAfterRollback[3].content).toEqual({
         role: 'model',
-        parts: [{ text: INTERRUPTED_RESPONSE_PLACEHOLDER }],
+        parts: [
+          {
+            // The durable repair placeholder now also carries the failed
+            // send's terminal cause (issue #161).
+            text: `${INTERRUPTED_RESPONSE_PLACEHOLDER} (cause: failed: Transient network failure)`,
+          },
+        ],
       });
     });
 

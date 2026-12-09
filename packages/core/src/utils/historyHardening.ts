@@ -13,6 +13,33 @@ export const SYNTHETIC_THOUGHT_SIGNATURE = 'skip_thought_signature_validator';
 export const INTERRUPTED_RESPONSE_PLACEHOLDER =
   '[The previous response was interrupted before it completed.]';
 
+/**
+ * Builds the interrupted-response placeholder text, optionally carrying the
+ * captured interruption cause (terminal stream status + error) so the
+ * persisted/exported history retains *why* the turn never completed instead
+ * of only a generic marker. Without a cause this is exactly
+ * {@link INTERRUPTED_RESPONSE_PLACEHOLDER}.
+ */
+export function formatInterruptedResponsePlaceholder(cause?: string): string {
+  const trimmed = cause?.trim();
+  if (!trimmed) {
+    return INTERRUPTED_RESPONSE_PLACEHOLDER;
+  }
+  const singleLine = trimmed.replace(/\s+/g, ' ').slice(0, 300);
+  return `${INTERRUPTED_RESPONSE_PLACEHOLDER} (cause: ${singleLine})`;
+}
+
+/**
+ * True when `text` is an interrupted-response placeholder, with or without a
+ * `(cause: ...)` suffix added by {@link formatInterruptedResponsePlaceholder}.
+ */
+export function isInterruptedResponsePlaceholder(text: string): boolean {
+  return (
+    text === INTERRUPTED_RESPONSE_PLACEHOLDER ||
+    text.startsWith(`${INTERRUPTED_RESPONSE_PLACEHOLDER} (cause:`)
+  );
+}
+
 export const SYNTHETIC_BINARY_ACK_TEXT =
   'Binary content received. Proceeding with analysis.';
 

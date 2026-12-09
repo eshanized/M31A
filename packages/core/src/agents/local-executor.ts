@@ -113,6 +113,11 @@ export type ActivityCallback = (activity: SubagentActivityEvent) => void;
 
 const GRACE_PERIOD_MS = 60 * 1000; // 1 min
 
+/** Bounds for partial findings retained for failed runs. */
+const MAX_PARTIAL_FINDINGS = 10;
+const MAX_PARTIAL_FINDING_CHARS = 800;
+const MAX_PARTIAL_FINDINGS_TOTAL_CHARS = 6000;
+
 /** The possible outcomes of a single agent turn. */
 type AgentTurnResult =
   | {
@@ -138,6 +143,36 @@ export function createUnauthorizedToolError(toolName: string): string {
   return `Unauthorized tool call: '${toolName}' is not available to this agent.`;
 }
 
+/** Extracts readable text from tool response parts (fallback when no resultDisplay). */
+function extractResponsePartsText(
+  parts: Part[] | undefined,
+): string | undefined {
+  if (!parts || parts.length === 0) return undefined;
+  const texts: string[] = [];
+  for (const part of parts) {
+    if (part.text) texts.push(part.text);
+    const response: unknown = part.functionResponse?.response;
+    if (response && typeof response === 'object') {
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+      const record = response as Record<string, unknown>;
+      const out = record['output'] ?? record['error'];
+      if (typeof out === 'string') {
+        texts.push(out);
+      } else if (out !== undefined) {
+        texts.push(JSON.stringify(out));
+      }
+    }
+  }
+  return texts.length > 0 ? texts.join('\n') : undefined;
+}
+
+/** Unicode-safe truncation used for partial-finding excerpts. */
+function truncateForPartialFinding(text: string, maxChars: number): string {
+  const chars = Array.from(text);
+  if (chars.length <= maxChars) return text;
+  return chars.slice(0, Math.max(0, maxChars - 3)).join('') + '...';
+}
+
 /**
  * Executes an agent loop based on an {@link AgentDefinition}.
  *
@@ -157,6 +192,12 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
   private readonly parentCallId?: string;
   private hasFailedCompressionAttempt = false;
   private cache: LRUCache<string, string>;
+  /**
+   * Tool outputs collected during the run, retained so a run that fails
+   * (max turns / timeout / missing completion call) can return its partial
+   * findings to the parent instead of discarding them.
+   */
+  private partialToolFindings: Array<{ toolName: string; output: string }> = [];
 
   private get executionContext(): AgentLoopContext {
     return {
@@ -398,11 +439,10 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
     // (e.g., superseding stale tool outputs to reclaim context tokens).
     await this.definition.onBeforeTurn?.(chat, combinedSignal);
 
-    const { functionCalls, modelToUse } = await promptIdContext.run(
-      promptId,
-      async () =>
+    const { functionCalls, textResponse, modelToUse } =
+      await promptIdContext.run(promptId, async () =>
         this.callModel(chat, currentMessage, combinedSignal, promptId),
-    );
+      );
 
     if (combinedSignal.aborted) {
       const terminateReason = timeoutSignal.aborted
@@ -425,7 +465,9 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
       return {
         status: 'stop',
         terminateReason: AgentTerminateMode.ERROR_NO_COMPLETE_TASK_CALL,
-        finalResult: null,
+        // Preserve the model's final text as partial evidence; the caller
+        // surfaces it when the recovery turn also fails to complete.
+        finalResult: textResponse.trim() ? textResponse : null,
       };
     }
 
@@ -821,34 +863,36 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
           terminateReason = AgentTerminateMode.GOAL;
           finalResult = recoveryResult;
         } else {
-          // Recovery Failed. Set the final error message based on the *original* reason.
+          // Recovery Failed. Surface the failure header (kept identical in
+          // activity/telemetry) plus whatever partial evidence the run
+          // collected, so the parent can still use the work already done.
+          let failureHeader: string;
+          let failureContext: string;
           if (terminateReason === AgentTerminateMode.TIMEOUT) {
-            finalResult = `Agent timed out after ${maxTimeMinutes} minutes.`;
-            this.emitActivity('ERROR', {
-              error: finalResult,
-              context: 'timeout',
-              errorType: SubagentActivityErrorType.GENERIC,
-            });
+            failureHeader = `Agent timed out after ${maxTimeMinutes} minutes.`;
+            failureContext = 'timeout';
           } else if (terminateReason === AgentTerminateMode.MAX_TURNS) {
-            finalResult = `Agent reached max turns limit (${maxTurns}).`;
-            this.emitActivity('ERROR', {
-              error: finalResult,
-              context: 'max_turns',
-              errorType: SubagentActivityErrorType.GENERIC,
-            });
-          } else if (
-            terminateReason === AgentTerminateMode.ERROR_NO_COMPLETE_TASK_CALL
-          ) {
-            // The finalResult was already set by executeTurn, but we re-emit just in case.
-            finalResult =
-              finalResult ||
-              `Agent stopped calling tools but did not call '${COMPLETE_TASK_TOOL_NAME}'.`;
-            this.emitActivity('ERROR', {
-              error: finalResult,
-              context: 'protocol_violation',
-              errorType: SubagentActivityErrorType.GENERIC,
-            });
+            failureHeader = `Agent reached max turns limit (${maxTurns}).`;
+            failureContext = 'max_turns';
+          } else {
+            failureHeader = `Agent stopped calling tools but did not call '${COMPLETE_TASK_TOOL_NAME}'.`;
+            failureContext = 'protocol_violation';
           }
+          this.emitActivity('ERROR', {
+            error: failureHeader,
+            context: failureContext,
+            errorType: SubagentActivityErrorType.GENERIC,
+          });
+          const lastTextSection =
+            terminateReason ===
+              AgentTerminateMode.ERROR_NO_COMPLETE_TASK_CALL &&
+            finalResult?.trim()
+              ? `\n\nLast assistant response before stopping:\n${truncateForPartialFinding(finalResult.trim(), 1000)}`
+              : '';
+          finalResult =
+            failureHeader +
+            lastTextSection +
+            this.buildPartialFindingsSection();
         }
       }
 
@@ -930,6 +974,7 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
           context: 'timeout',
           errorType: SubagentActivityErrorType.GENERIC,
         });
+        finalResult += this.buildPartialFindingsSection();
         return {
           result: finalResult,
           terminate_reason: terminateReason,
@@ -1354,6 +1399,14 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
         const toolName =
           toolNameMap.get(call.request.callId) || call.request.name;
         if (call.status === 'success') {
+          if (call.request.name !== COMPLETE_TASK_TOOL_NAME) {
+            this.recordPartialFinding(
+              toolName,
+              typeof call.response.resultDisplay === 'string'
+                ? call.response.resultDisplay
+                : extractResponsePartsText(call.response.responseParts),
+            );
+          }
           this.emitActivity('TOOL_CALL_END', {
             name: toolName,
             id: call.request.callId,
@@ -1377,6 +1430,10 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
             }
           }
         } else if (call.status === 'error') {
+          this.recordPartialFinding(
+            toolName,
+            `error: ${call.response.error?.message || 'Unknown error'}`,
+          );
           this.emitActivity('ERROR', {
             context: 'tool_call',
             name: toolName,
@@ -1649,6 +1706,40 @@ Important Rules:
       };
       this.onActivity(event);
     }
+  }
+
+  /**
+   * Retains a tool output as partial evidence for failed runs, bounded in
+   * count and size so termination never fails because of the evidence itself.
+   */
+  private recordPartialFinding(toolName: string, output?: string | null): void {
+    const trimmed = output?.trim();
+    if (!trimmed) return;
+    this.partialToolFindings.push({
+      toolName,
+      output: truncateForPartialFinding(trimmed, MAX_PARTIAL_FINDING_CHARS),
+    });
+    while (this.partialToolFindings.length > MAX_PARTIAL_FINDINGS) {
+      this.partialToolFindings.shift();
+    }
+  }
+
+  /**
+   * Formats retained tool outputs as a parent-readable findings section, or
+   * an empty string when the run collected nothing.
+   */
+  private buildPartialFindingsSection(): string {
+    if (this.partialToolFindings.length === 0) return '';
+    const lines: string[] = [];
+    let totalChars = 0;
+    for (const finding of this.partialToolFindings) {
+      const line = `- [${finding.toolName}] ${finding.output}`;
+      totalChars += line.length;
+      if (totalChars > MAX_PARTIAL_FINDINGS_TOTAL_CHARS) break;
+      lines.push(line);
+    }
+    if (lines.length === 0) return '';
+    return `\n\nPartial findings recovered before termination:\n${lines.join('\n')}`;
   }
 
   /**

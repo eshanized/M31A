@@ -617,6 +617,7 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
         content: '',
         seqMax: 0,
         hasText: false,
+        error: turn.error,
       };
       attemptsMap.set(turn.attemptId, attempt);
     } else {
@@ -2032,6 +2033,31 @@ export class ChatRecordingService {
     attemptId: string,
   ): AssistantTurnStatus | undefined {
     return this.attemptsMap.get(attemptId)?.status;
+  }
+
+  /**
+   * The most recent failed/cancelled assistant attempt as an interruption
+   * cause (`"<status>: <error>"`), or undefined when no attempt has reached
+   * a terminal interruption state. Lets resumed sessions recover *why* the
+   * previous turn was interrupted, not just that it was.
+   */
+  getLastInterruptionCause(): { attemptId: string; cause: string } | undefined {
+    let latest: AssistantAttemptRecord | undefined;
+    for (const attempt of this.attemptsMap.values()) {
+      if (attempt.status !== 'failed' && attempt.status !== 'cancelled') {
+        continue;
+      }
+      const stamp = attempt.completedAt ?? attempt.updatedAt;
+      const latestStamp = latest?.completedAt ?? latest?.updatedAt;
+      if (!latest || (stamp && (!latestStamp || stamp > latestStamp))) {
+        latest = attempt;
+      }
+    }
+    if (!latest) return undefined;
+    return {
+      attemptId: latest.attemptId,
+      cause: `${latest.status}${latest.error ? `: ${latest.error}` : ''}`,
+    };
   }
 
   /** All reconstructed attempts for a canonical message, oldest first. */

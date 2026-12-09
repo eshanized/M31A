@@ -1596,7 +1596,13 @@ describe('LocalAgentExecutor', () => {
       expect(output.terminate_reason).toBe(
         AgentTerminateMode.ERROR_NO_COMPLETE_TASK_CALL,
       );
-      expect(output.result).toBe(expectedError);
+      expect(output.result).toContain(expectedError);
+      // Partial evidence collected before the protocol violation is retained
+      // instead of being discarded (issue #161).
+      expect(output.result).toContain(
+        'Partial findings recovered before termination:',
+      );
+      expect(output.result).toContain(`[${LS_TOOL_NAME}] ok`);
 
       // Telemetry check for error
       expect(mockedLogAgentFinish).toHaveBeenCalledWith(
@@ -2916,6 +2922,12 @@ describe('LocalAgentExecutor', () => {
 
       expect(output.terminate_reason).toBe(AgentTerminateMode.MAX_TURNS);
       expect(output.result).toContain('Agent reached max turns limit');
+      // Tool output collected before the limit is returned as partial
+      // findings rather than discarded (issue #161).
+      expect(output.result).toContain(
+        'Partial findings recovered before termination:',
+      );
+      expect(output.result).toContain(`[${LS_TOOL_NAME}] ok`);
       expect(mockSendMessageStream).toHaveBeenCalledTimes(MAX + 1);
 
       expect(activities).toContainEqual(
@@ -3011,6 +3023,49 @@ describe('LocalAgentExecutor', () => {
             errorType: SubagentActivityErrorType.GENERIC,
           }),
         }),
+      );
+    });
+
+    it('should preserve the last assistant text as partial evidence when recovery from a protocol violation also fails (issue #161)', async () => {
+      const definition = createTestDefinition();
+      const executor = await LocalAgentExecutor.create(
+        definition,
+        mockConfig,
+        onActivity,
+      );
+
+      // Turn 1: Normal work
+      mockWorkResponse('t1');
+
+      // Turn 2: Protocol violation carrying final text but no tool calls
+      mockModelResponse(
+        [],
+        undefined,
+        'I found the failing module; the defect is in the parser.',
+      );
+
+      // Turn 3: Recovery turn (fails again with no tools and no text)
+      mockModelResponse([], undefined, '');
+
+      const output = await executor.run(
+        { goal: 'Violation partial text' },
+        signal,
+      );
+
+      expect(output.terminate_reason).toBe(
+        AgentTerminateMode.ERROR_NO_COMPLETE_TASK_CALL,
+      );
+      expect(output.result).toContain(
+        `Agent stopped calling tools but did not call '${COMPLETE_TASK_TOOL_NAME}'`,
+      );
+      expect(output.result).toContain(
+        'Last assistant response before stopping:',
+      );
+      expect(output.result).toContain(
+        'I found the failing module; the defect is in the parser.',
+      );
+      expect(output.result).toContain(
+        'Partial findings recovered before termination:',
       );
     });
 

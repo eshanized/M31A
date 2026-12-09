@@ -21,6 +21,8 @@ import type {
 import { LocalAgentExecutor } from './local-executor.js';
 import {
   AgentTerminateMode,
+  DEFAULT_MAX_TIME_MINUTES,
+  DEFAULT_MAX_TURNS,
   type LocalAgentDefinition,
   type AgentInputs,
   type OutputObject,
@@ -253,7 +255,24 @@ class LocalSubagentProtocol implements AgentProtocol {
     ) {
       this._finishStream('aborted');
     } else {
-      this._finishStream(mapTerminateMode(output.terminate_reason));
+      const reason = mapTerminateMode(output.terminate_reason);
+      // Parity with the legacy agent-session translator: limit terminations
+      // carry machine-readable data consumers can act on.
+      const data =
+        reason === 'max_turns'
+          ? {
+              code: 'MAX_TURNS_EXCEEDED',
+              maxTurns: this.definition.runConfig.maxTurns ?? DEFAULT_MAX_TURNS,
+            }
+          : reason === 'max_time'
+            ? {
+                code: 'MAX_TIME_EXCEEDED',
+                maxTimeMinutes:
+                  this.definition.runConfig.maxTimeMinutes ??
+                  DEFAULT_MAX_TIME_MINUTES,
+              }
+            : undefined;
+      this._finishStream(reason, data);
     }
 
     this._resultResolve(output);
@@ -362,14 +381,25 @@ class LocalSubagentProtocol implements AgentProtocol {
     }
   }
 
-  private _ensureAgentEnd(reason: StreamEndReason = 'completed'): void {
+  private _ensureAgentEnd(
+    reason: StreamEndReason = 'completed',
+    data?: Record<string, unknown>,
+  ): void {
     if (!this._agentEndEmitted && this._agentStartEmitted) {
-      this._emit([this._makeEvent('agent_end', { reason })]);
+      this._emit([
+        this._makeEvent('agent_end', {
+          reason,
+          ...(data ? { data } : {}),
+        }),
+      ]);
     }
   }
 
-  private _finishStream(reason: StreamEndReason): void {
-    this._ensureAgentEnd(reason);
+  private _finishStream(
+    reason: StreamEndReason,
+    data?: Record<string, unknown>,
+  ): void {
+    this._ensureAgentEnd(reason, data);
     this._clearActiveStream();
   }
 

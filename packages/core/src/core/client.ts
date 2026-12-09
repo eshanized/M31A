@@ -914,6 +914,11 @@ export class M31aClient {
       }
     } catch (error) {
       if (signal?.aborted || isAbortError(error)) {
+        debugLogger.warn(
+          `Stream aborted before completion (${error instanceof Error ? error.name : typeof error}): ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        );
         this.currentSequenceModel = null;
         this.config.resetTurn();
         yield { type: M31aEventType.UserCancelled };

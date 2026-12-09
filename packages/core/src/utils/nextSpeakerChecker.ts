@@ -4,7 +4,7 @@ import type { M31aChat } from '../core/m31aChat.js';
 import { isFunctionResponse } from './messageInspectors.js';
 import { debugLogger } from './debugLogger.js';
 import { LlmRole } from '../telemetry/types.js';
-import { INTERRUPTED_RESPONSE_PLACEHOLDER } from './historyHardening.js';
+import { isInterruptedResponsePlaceholder } from './historyHardening.js';
 import { NEXT_SPEAKER_PROMPT } from '../prompts/utilities/conversation.js';
 
 const CHECK_PROMPT = NEXT_SPEAKER_PROMPT;
@@ -79,8 +79,9 @@ export async function checkNextSpeaker(
     lastComprehensiveMessage.parts &&
     (lastComprehensiveMessage.parts.length === 0 ||
       (lastComprehensiveMessage.parts.length === 1 &&
-        lastComprehensiveMessage.parts[0]?.text ===
-          INTERRUPTED_RESPONSE_PLACEHOLDER))
+        isInterruptedResponsePlaceholder(
+          lastComprehensiveMessage.parts[0]?.text ?? '',
+        )))
   ) {
     return {
       reasoning:

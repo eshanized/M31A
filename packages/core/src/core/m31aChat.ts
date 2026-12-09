@@ -68,6 +68,8 @@ import {
   scrubHistory,
   scrubContents,
   INTERRUPTED_RESPONSE_PLACEHOLDER,
+  formatInterruptedResponsePlaceholder,
+  isInterruptedResponsePlaceholder,
   isSyntheticBinaryAckTurn,
 } from '../utils/historyHardening.js';
 export { INTERRUPTED_RESPONSE_PLACEHOLDER };
@@ -473,6 +475,20 @@ export class M31aChat {
   private callCounter = 0;
   agentHistory: AgentChatHistory;
   private lastPromptId?: string;
+  /**
+   * Terminal status + error of the most recent failed/cancelled stream
+   * attempt, captured so the synthetic interrupted-response placeholder
+   * inserted by `closeUnansweredToolResponseTurn` on the next send can carry
+   * the cause into persisted history. Cleared on stream success and after
+   * consumption.
+   */
+  private pendingInterruptionCause?: string;
+  /**
+   * Journal attempt whose interruption cause was already consumed into a
+   * placeholder, so the recording-service fallback cannot resurrect the
+   * same cause for a later, unrelated placeholder.
+   */
+  private consumedInterruptionAttemptId?: string;
   private promptOriginalHistoryLength?: number;
   private promptOriginalTokenCount?: number;
   private curatedTurnsCache?: {
@@ -790,6 +806,20 @@ export class M31aChat {
           status,
           message,
         );
+        // Preserve the terminal cause for the interrupted-response
+        // placeholder persisted on the next send. Superseded attempts are
+        // intermediate retries, not interruptions, so they never set it.
+        if (status === 'failed' || status === 'cancelled') {
+          const errorKind =
+            error instanceof InvalidStreamError
+              ? error.type
+              : error instanceof Error && error.name !== 'Error'
+                ? error.name
+                : undefined;
+          this.pendingInterruptionCause =
+            `${status}${errorKind ? ` (${errorKind})` : ''}` +
+            (message ? `: ${message}` : '');
+        }
       };
 
       try {
@@ -840,6 +870,8 @@ export class M31aChat {
               yield { type: StreamEventType.CHUNK, value: chunk };
             }
 
+            // A completed stream supersedes any earlier interruption cause.
+            this.pendingInterruptionCause = undefined;
             isSuccess = true;
             return;
           } catch (error) {
@@ -1031,6 +1063,10 @@ export class M31aChat {
               caughtError ?? undefined,
             );
           }
+          // The placeholder closing the previous tool response was inserted
+          // before this attempt's cause was known; attach it now, before
+          // rollback syncs the (surviving) placeholder turn to the journal.
+          this.attachInterruptionCauseToPlaceholder();
           const preserveIds = assistantTurn
             ? [recordedUserMessageId, assistantTurn.messageId].filter(
                 (id): id is string => Boolean(id),
@@ -1139,6 +1175,23 @@ export class M31aChat {
     if (!isToolResponseTurnAt(turns, targetIdx)) {
       return;
     }
+    // Consume the captured interruption cause (if any) so the placeholder
+    // persisted below explains why the previous turn never completed. On a
+    // resumed session the cause comes from the recording journal instead.
+    let interruptionCause = this.pendingInterruptionCause;
+    if (!interruptionCause) {
+      const journalCause = this.chatRecordingService.getLastInterruptionCause();
+      if (
+        journalCause &&
+        journalCause.attemptId !== this.consumedInterruptionAttemptId
+      ) {
+        interruptionCause = journalCause.cause;
+        this.consumedInterruptionAttemptId = journalCause.attemptId;
+      }
+    }
+    const placeholderText =
+      formatInterruptedResponsePlaceholder(interruptionCause);
+    this.pendingInterruptionCause = undefined;
     if (hadEmptyTrailingModelTurn) {
       const lastTurn = turns[turns.length - 1];
       this.agentHistory.set([
@@ -1147,7 +1200,7 @@ export class M31aChat {
           id: lastTurn.id,
           content: {
             ...lastTurn.content,
-            parts: [{ text: INTERRUPTED_RESPONSE_PLACEHOLDER }],
+            parts: [{ text: placeholderText }],
           },
         },
       ]);
@@ -1155,9 +1208,7 @@ export class M31aChat {
         this.agentHistory.get(),
       );
     } else {
-      const placeholderParts: Part[] = [
-        { text: INTERRUPTED_RESPONSE_PLACEHOLDER },
-      ];
+      const placeholderParts: Part[] = [{ text: placeholderText }];
       const id = this.chatRecordingService.recordSyntheticMessage(
         'm31a',
         placeholderParts,
@@ -1169,6 +1220,54 @@ export class M31aChat {
           parts: placeholderParts,
         },
       });
+    }
+  }
+
+  /**
+   * Rewrites a bare interrupted-response placeholder already inserted by
+   * `closeUnansweredToolResponseTurn` at the start of the failing send to
+   * carry the now-known terminal cause. The placeholder precedes this
+   * send's user turn (when one was recorded), so at most one trailing user
+   * turn is skipped. No-op when no placeholder/cause pair is present; the
+   * cause then remains for the next `closeUnansweredToolResponseTurn`.
+   */
+  private attachInterruptionCauseToPlaceholder(): void {
+    const cause = this.pendingInterruptionCause;
+    if (!cause) return;
+    const turns = this.agentHistory.get();
+    let idx = turns.length - 1;
+    if (turns[idx]?.content.role === 'user') idx--;
+    const turn = turns[idx];
+    if (!turn || turn.content.role !== 'model') return;
+    const parts = turn.content.parts ?? [];
+    const text = parts.length === 1 ? parts[0]?.text : undefined;
+    if (
+      !text ||
+      !isInterruptedResponsePlaceholder(text) ||
+      text.includes('(cause:')
+    ) {
+      return;
+    }
+    if (!isToolResponseTurnAt(turns, idx - 1)) return;
+    const updatedTurn: HistoryTurn = {
+      id: turn.id,
+      content: {
+        ...turn.content,
+        parts: [{ text: formatInterruptedResponsePlaceholder(cause) }],
+      },
+    };
+    this.agentHistory.set([
+      ...turns.slice(0, idx),
+      updatedTurn,
+      ...turns.slice(idx + 1),
+    ]);
+    this.chatRecordingService.updateMessagesFromHistory(
+      this.agentHistory.get(),
+    );
+    this.pendingInterruptionCause = undefined;
+    const journalCause = this.chatRecordingService.getLastInterruptionCause();
+    if (journalCause) {
+      this.consumedInterruptionAttemptId = journalCause.attemptId;
     }
   }
 

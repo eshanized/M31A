@@ -340,7 +340,7 @@ describe('ShellTool', () => {
 
       expect(mockShellExecutionService).toHaveBeenCalledWith(
         expect.stringMatching(
-          /_bgpids_file=.*m31a-shell-.*[/\\]bgpids\.tmp['"]?\n\(\n {2}trap 'jobs -p > "\$_bgpids_file"' EXIT/,
+          /_bgpids_file=.*m31a-shell-.*[/\\]bgpids\.tmp['"]?\n\(\n {2}trap 'mkdir -p "\$\(dirname "\$_bgpids_file"\)" 2>\/dev\/null; jobs -p > "\$_bgpids_file"' EXIT/,
         ),
         tempRootDir,
         expect.any(Function),
@@ -353,7 +353,7 @@ describe('ShellTool', () => {
         }),
       );
       expect(wrappedCommand).toMatch(
-        /^_bgpids_file=.*\n\(\n {2}trap 'jobs -p > "\$_bgpids_file"' EXIT\nmy-command &\n\)\n__code=\$\?\nexit \$__code$/,
+        /^_bgpids_file=.*\n\(\n {2}trap 'mkdir -p "\$\(dirname "\$_bgpids_file"\)" 2>\/dev\/null; jobs -p > "\$_bgpids_file"' EXIT\nmy-command &\n\)\n__code=\$\?\nexit \$__code$/,
       );
       expect(result.llmContent).toContain('Background PIDs: 54322');
       // The file should be deleted by the tool
@@ -375,7 +375,7 @@ describe('ShellTool', () => {
       const wrappedCommand = mockShellExecutionService.mock.calls[0][0];
 
       expect(wrappedCommand).toContain(
-        'trap \'jobs -p > "$_bgpids_file"\' EXIT',
+        'trap \'mkdir -p "$(dirname "$_bgpids_file")" 2>/dev/null; jobs -p > "$_bgpids_file"\' EXIT',
       );
       expect(wrappedCommand).toContain('sleep 60 & exit 1');
       expect(result.llmContent).toContain('Exit Code: 1');

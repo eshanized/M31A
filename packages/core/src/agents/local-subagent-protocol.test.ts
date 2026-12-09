@@ -675,6 +675,25 @@ describe('LocalSubagentSession (protocol)', () => {
         expect(endEvent).toBeDefined();
         if (endEvent?.type === 'agent_end') {
           expect(endEvent.reason).toBe(expectedReason);
+          // Limit terminations carry machine-readable data (legacy parity,
+          // issue #161); other reasons remain reason-only.
+          if (expectedReason === 'max_turns') {
+            expect(endEvent.data).toEqual(
+              expect.objectContaining({
+                code: 'MAX_TURNS_EXCEEDED',
+                maxTurns: expect.any(Number),
+              }),
+            );
+          } else if (expectedReason === 'max_time') {
+            expect(endEvent.data).toEqual(
+              expect.objectContaining({
+                code: 'MAX_TIME_EXCEEDED',
+                maxTimeMinutes: expect.any(Number),
+              }),
+            );
+          } else {
+            expect(endEvent.data).toBeUndefined();
+          }
         }
       });
     }
