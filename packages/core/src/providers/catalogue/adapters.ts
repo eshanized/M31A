@@ -2059,6 +2059,8 @@ export function createDiscoveryAdapter(
       return new OrcaRouterDiscoveryAdapter();
     case TOKENROUTER_PROVIDER_ID:
       return new TokenRouterDiscoveryAdapter();
+    case CLOUDFLARE_WORKERS_AI_PROVIDER_ID:
+      return new CloudflareWorkersAIDiscoveryAdapter();
     default:
       return new GenericOpenAIDiscoveryAdapter(normalized);
   }
