@@ -1,0 +1,20 @@
+{
+  "name": "m31a-qa-bot",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "GitHub App QA bot for M31A pull requests: deterministic checks plus optional AI review, with retry-safe GitHub App authentication.",
+  "scripts": {
+    "start": "node src/dev.js",
+    "build": "node ./scripts/validate.mjs",
+    "validate": "node ./scripts/validate.mjs",
+    "test": "vitest run",
+    "test:ci": "vitest run --coverage.enabled=false"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "devDependencies": {
+    "vitest": "^3.2.4"
+  }
+}

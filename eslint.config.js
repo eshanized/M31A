@@ -392,6 +392,26 @@ export default tseslint.config(
       ],
     },
   },
+  // M31A QA Bot GitHub App webhook service
+  {
+    files: ['integrations/m31a-qa-bot/**/*.{js,mjs}'],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+        ...globals.es2022,
+      },
+    },
+    rules: {
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        {
+          argsIgnorePattern: '^_',
+          varsIgnorePattern: '^_',
+          caughtErrors: 'all',
+        },
+      ],
+    },
+  },
   // Prettier config must be last
   prettierConfig,
   // extra settings for scripts that we run directly with node
