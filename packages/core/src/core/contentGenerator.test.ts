@@ -328,6 +328,36 @@ describe('createContentGeneratorConfig', () => {
     ).rejects.toThrow('CLOUDFLARE_ACCOUNT_ID');
   });
 
+  it('rejects a missing Cloudflare Account ID env var before resolving its content generator config', async () => {
+    vi.stubEnv('CLOUDFLARE_API_TOKEN', 'cf-test-token');
+    vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', undefined);
+    await expect(
+      createContentGeneratorConfig(
+        mockCfg,
+        AuthType.USE_NVIDIA_NIM,
+        'cf-test-token',
+        undefined,
+        undefined,
+        CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+      ),
+    ).rejects.toThrow('CLOUDFLARE_ACCOUNT_ID environment variable');
+  });
+
+  it('rejects a malformed Cloudflare Account ID before resolving its content generator config', async () => {
+    vi.stubEnv('CLOUDFLARE_API_TOKEN', 'cf-test-token');
+    vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', 'bad-account-id');
+    await expect(
+      createContentGeneratorConfig(
+        mockCfg,
+        AuthType.USE_NVIDIA_NIM,
+        'cf-test-token',
+        undefined,
+        undefined,
+        CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+      ),
+    ).rejects.toThrow('32-character hexadecimal');
+  });
+
   it('builds the Cloudflare account-scoped inference URL from the Account ID', async () => {
     vi.stubEnv('CLOUDFLARE_API_TOKEN', 'cf-test-token');
     vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', '0123456789abcdef0123456789abcdef');

@@ -9,6 +9,7 @@ import {
   CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
   getProviderMetadata,
   isBuiltInProviderId,
+  isValidCloudflareAccountId,
 } from './types.js';
 import { createBuiltInProvider, createProviderRegistry } from './registry.js';
 import { createOpenAICompatibleContentGenerator } from './openaiCompatible.js';
@@ -17,6 +18,7 @@ import {
   CloudflareWorkersAIDiscoveryAdapter,
   createDiscoveryAdapter,
 } from './catalogue/adapters.js';
+import { isTransientProviderErrorCode } from './errors.js';
 
 const ACCOUNT_ID = '0123456789abcdef0123456789abcdef';
 const INFERENCE_BASE_URL = `https://api.cloudflare.com/client/v4/accounts/${ACCOUNT_ID}/ai/v1`;
@@ -66,6 +68,17 @@ describe('Cloudflare Workers AI provider configuration', () => {
     );
     expect(provider.model).toBe(CLOUDFLARE_DEFAULT_MODEL);
     expect(provider.baseUrl).toContain('/accounts/{account_id}/ai/v1');
+  });
+
+  it('validates account IDs as exactly 32 hexadecimal characters', () => {
+    expect(isValidCloudflareAccountId(ACCOUNT_ID)).toBe(true);
+    expect(isValidCloudflareAccountId(`  ${ACCOUNT_ID}  `)).toBe(true);
+    expect(isValidCloudflareAccountId(ACCOUNT_ID.toUpperCase())).toBe(true);
+    expect(isValidCloudflareAccountId('')).toBe(false);
+    expect(isValidCloudflareAccountId('0123abc')).toBe(false);
+    expect(isValidCloudflareAccountId(`${ACCOUNT_ID}0`)).toBe(false);
+    expect(isValidCloudflareAccountId('not-an-account-id')).toBe(false);
+    expect(isTransientProviderErrorCode('missing_account_id')).toBe(false);
   });
 
   it('does not interpolate malformed account IDs into the request URL', () => {
@@ -253,6 +266,364 @@ describe('Cloudflare Workers AI model discovery', () => {
       }),
     ).rejects.toMatchObject({ code: 'insufficient_permissions', status: 403 });
   });
+
+  it('parses record-shaped properties, boolean values, modalities, and deprecation', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          success: true,
+          result: [
+            {
+              name: '@cf/test/record-props',
+              task: 'Text Generation',
+              author: 'TesterCorp',
+              properties: {
+                context_window: '4096',
+                function_calling: true,
+                reasoning: 'true',
+              },
+              max_output_tokens: 512,
+              input_modalities: ['image', 'text'],
+              output_modalities: ['text'],
+              deprecated: true,
+            },
+          ],
+          result_info: { total_count: 1, page: 1, per_page: 100 },
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const result = await adapter.discover({
+      providerId: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+      baseUrl: INFERENCE_BASE_URL,
+      apiKey: 'cf-test-token',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(result.models[0]).toMatchObject({
+      id: '@cf/test/record-props',
+      contextLength: 4096,
+      maxOutputTokens: 512,
+      ownedBy: 'TesterCorp',
+      inputModalities: ['image', 'text'],
+      outputModalities: ['text'],
+      capabilities: { toolCalling: true, reasoning: true, vision: true },
+      status: 'deprecated',
+    });
+  });
+
+  it('parses string boolean property values including explicit false', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          success: true,
+          result: [
+            {
+              name: '@cf/test/string-false',
+              task: 'Text Generation',
+              properties: [{ property_id: 'function_calling', value: 'false' }],
+            },
+            {
+              name: '@cf/test/string-other',
+              task: 'Text Generation',
+              properties: [{ property_id: 'function_calling', value: 'yes' }],
+            },
+          ],
+          result_info: { total_count: 2, page: 1, per_page: 100 },
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const result = await adapter.discover({
+      providerId: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+      baseUrl: INFERENCE_BASE_URL,
+      apiKey: 'cf-test-token',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(result.models.map((m) => m.capabilities.toolCalling)).toEqual([
+      false,
+      undefined,
+    ]);
+  });
+
+  it('detects tool calling from labels and supported parameters, honoring explicit false', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          success: true,
+          result: [
+            {
+              name: '@cf/test/labelled',
+              task: 'Text Generation',
+              tags: ['Tool Calling'],
+            },
+            {
+              name: '@cf/test/params',
+              task: 'Chat Completion',
+              supported_parameters: ['temperature', 'tools'],
+            },
+            {
+              name: '@cf/test/no-tools',
+              task: 'Text Generation',
+              tags: ['tool_calling'],
+              capabilities: { toolCalling: false },
+            },
+          ],
+          result_info: { total_count: 3, page: 1, per_page: 100 },
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const result = await adapter.discover({
+      providerId: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+      baseUrl: INFERENCE_BASE_URL,
+      apiKey: 'cf-test-token',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(result.models.map((m) => m.capabilities.toolCalling)).toEqual([
+      true,
+      true,
+      false,
+    ]);
+  });
+
+  it('ignores malformed fields and non-record entries without fabricating metadata', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          success: true,
+          result: [
+            'junk-entry',
+            42,
+            null,
+            {
+              name: '@cf/test/messy',
+              task: 42,
+              capabilities: 'fast',
+              tags: 'tool_calling',
+              context_length: 0,
+              context_window: 'not-a-number',
+              max_output_tokens: -3,
+            },
+          ],
+          result_info: { total_count: 4, page: 1, per_page: 100 },
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const result = await adapter.discover({
+      providerId: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+      baseUrl: INFERENCE_BASE_URL,
+      apiKey: 'cf-test-token',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(result.models).toHaveLength(1);
+    expect(result.models[0].id).toBe('@cf/test/messy');
+    expect(result.models[0].contextLength).toBeUndefined();
+    expect(result.models[0].maxOutputTokens).toBeUndefined();
+    expect(result.models[0].capabilities.toolCalling).toBeUndefined();
+    expect(result.models[0].family).toBeUndefined();
+    expect(result.malformedEntriesSkipped).toBe(3);
+  });
+
+  it('paginates via total_count when total_pages is absent', async () => {
+    const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL) => {
+      const page = Number(new URL(String(input)).searchParams.get('page'));
+      const count = page === 1 ? 100 : 1;
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            success: true,
+            result: Array.from({ length: count }, (_, i) => ({
+              name: `@cf/test/count-${(page - 1) * 100 + i}`,
+              task: 'Text Generation',
+            })),
+            result_info: { page, per_page: 100, total_count: 101 },
+          }),
+          { status: 200 },
+        ),
+      );
+    });
+
+    const result = await adapter.discover({
+      providerId: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+      baseUrl: INFERENCE_BASE_URL,
+      apiKey: 'cf-test-token',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(result.models).toHaveLength(101);
+  });
+
+  it('paginates via page-size heuristic when result_info is absent', async () => {
+    const fetchMock = vi.fn().mockImplementation((input: RequestInfo | URL) => {
+      const page = Number(new URL(String(input)).searchParams.get('page'));
+      const count = page === 1 ? 100 : 1;
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            success: true,
+            result: Array.from({ length: count }, (_, i) => ({
+              name: `@cf/test/heuristic-${(page - 1) * 100 + i}`,
+              task: 'Text Generation',
+            })),
+          }),
+          { status: 200 },
+        ),
+      );
+    });
+
+    const result = await adapter.discover({
+      providerId: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+      baseUrl: INFERENCE_BASE_URL,
+      apiKey: 'cf-test-token',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(result.models).toHaveLength(101);
+  });
+
+  it('returns an empty catalogue for an empty successful response', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          success: true,
+          result: [],
+          result_info: { total_count: 0, page: 1, per_page: 100 },
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const result = await adapter.discover({
+      providerId: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+      baseUrl: INFERENCE_BASE_URL,
+      apiKey: 'cf-test-token',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(result.models).toEqual([]);
+    expect(result.emptyCatalogue).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('throws when every catalogue entry is malformed', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          success: true,
+          result: [{}, 'junk'],
+          result_info: { total_count: 2, page: 1, per_page: 100 },
+        }),
+        { status: 200 },
+      ),
+    );
+
+    await expect(
+      adapter.discover({
+        providerId: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+        baseUrl: INFERENCE_BASE_URL,
+        apiKey: 'cf-test-token',
+        fetchImpl: fetchMock as unknown as typeof fetch,
+      }),
+    ).rejects.toMatchObject({ code: 'malformed_model_entry' });
+  });
+
+  it('rejects unsuccessful catalogue payloads', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ success: false, result: [] }), {
+        status: 200,
+      }),
+    );
+
+    await expect(
+      adapter.discover({
+        providerId: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+        baseUrl: INFERENCE_BASE_URL,
+        apiKey: 'cf-test-token',
+        fetchImpl: fetchMock as unknown as typeof fetch,
+      }),
+    ).rejects.toMatchObject({ code: 'invalid_response' });
+  });
+
+  it('rejects a blank API token before making an HTTP request', async () => {
+    const fetchMock = vi.fn();
+    await expect(
+      adapter.discover({
+        providerId: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+        baseUrl: INFERENCE_BASE_URL,
+        apiKey: '   ',
+        fetchImpl: fetchMock as unknown as typeof fetch,
+      }),
+    ).rejects.toMatchObject({ code: 'missing_api_key' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects an invalid endpoint URL before making an HTTP request', async () => {
+    const fetchMock = vi.fn();
+    await expect(
+      adapter.discover({
+        providerId: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+        baseUrl: 'not-a-url',
+        apiKey: 'cf-test-token',
+        fetchImpl: fetchMock as unknown as typeof fetch,
+      }),
+    ).rejects.toMatchObject({ code: 'invalid_response' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects an undecodable account segment before making an HTTP request', async () => {
+    const fetchMock = vi.fn();
+    await expect(
+      adapter.discover({
+        providerId: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+        baseUrl: 'https://api.cloudflare.com/client/v4/accounts/%E0%A4%A/ai/v1',
+        apiKey: 'cf-test-token',
+        fetchImpl: fetchMock as unknown as typeof fetch,
+      }),
+    ).rejects.toMatchObject({ code: 'missing_account_id' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects endpoint URLs without an account segment before making an HTTP request', async () => {
+    const fetchMock = vi.fn();
+    await expect(
+      adapter.discover({
+        providerId: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+        baseUrl: 'https://api.cloudflare.com/client/v4/ai/v1',
+        apiKey: 'cf-test-token',
+        fetchImpl: fetchMock as unknown as typeof fetch,
+      }),
+    ).rejects.toMatchObject({ code: 'missing_account_id' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('returns notModified for a 304 response to the cached ETag', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        new Response(null, { status: 304, headers: { etag: '"cf-v1"' } }),
+      );
+
+    const result = await adapter.discover({
+      providerId: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+      baseUrl: INFERENCE_BASE_URL,
+      apiKey: 'cf-test-token',
+      etag: '"cf-v1"',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(result).toMatchObject({ models: [], notModified: true });
+  });
 });
 
 describe('Cloudflare Workers AI inference', () => {
@@ -423,6 +794,37 @@ describe('Cloudflare Workers AI inference', () => {
     expect(body).not.toHaveProperty('tools');
     expect(body).not.toHaveProperty('tool_choice');
     expect(body).not.toHaveProperty('reasoning_effort');
+  });
+
+  it('sends top_k only when the Cloudflare model advertises it', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: 'Ready' }, finish_reason: 'stop' }],
+        }),
+        { status: 200 },
+      ),
+    );
+    const generator = createOpenAICompatibleContentGenerator({
+      id: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+      baseUrl: INFERENCE_BASE_URL,
+      apiKey: 'cf-test-token',
+      model: CLOUDFLARE_DEFAULT_MODEL,
+      modelCapabilities: { supportedParameters: ['top_k'] },
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+    await generator.generateContent(
+      {
+        model: CLOUDFLARE_DEFAULT_MODEL,
+        contents: [{ role: 'user', parts: [{ text: 'hi' }] }],
+        config: { topK: 40 },
+      },
+      'cf-topk',
+      LlmRole.MAIN,
+    );
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+    expect(body['top_k']).toBe(40);
   });
 
   it('sends tools only when model metadata confirms support', async () => {
