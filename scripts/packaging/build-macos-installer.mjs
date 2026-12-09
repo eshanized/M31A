@@ -54,7 +54,8 @@ function collectExecutables(rootDir, results = []) {
       (entry.name === 'm31a' ||
         entry.name.endsWith('.node') ||
         entry.name.endsWith('.dylib') ||
-        entry.name.startsWith('rg-'))
+        entry.name.startsWith('rg-') ||
+        entry.name.startsWith('lightpanda-'))
     ) {
       results.push(fullPath);
     }
@@ -180,10 +181,12 @@ function main() {
     cpSync(payloadDir, libDir, { recursive: true });
     chmodSync(join(libDir, 'm31a'), 0o755);
 
-    const rgDir = join(libDir, 'vendor/ripgrep');
-    if (existsSync(rgDir)) {
-      for (const f of readdirSync(rgDir)) {
-        chmodSync(join(rgDir, f), 0o755);
+    for (const vendorSubdir of ['vendor/ripgrep', 'vendor/lightpanda']) {
+      const vendorDir = join(libDir, vendorSubdir);
+      if (existsSync(vendorDir)) {
+        for (const f of readdirSync(vendorDir)) {
+          chmodSync(join(vendorDir, f), 0o755);
+        }
       }
     }
 

@@ -8,6 +8,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs/promises';
 import fsSync, { constants as fsConstants } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { debugLogger } from '../../utils/debugLogger.js';
 import { getErrorMessage, isNodeError } from '../../utils/errors.js';
 import {
@@ -20,14 +21,62 @@ import type {
   PageRenderer,
   RenderPageOptions,
 } from '../rendering/page-renderer.js';
-import type {
-  LightpandaConfig,
-  RenderedPage,
+import {
+  DEFAULT_LIGHTPANDA_EXECUTABLE,
+  type LightpandaConfig,
+  type RenderedPage,
 } from '../rendering/rendered-page.js';
 import { parseLightpandaOutput } from './lightpanda-output.js';
 
 export const LIGHTPANDA_INSTALL_URL =
   'https://github.com/lightpanda-io/browser#install';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+/**
+ * Bundled Lightpanda binary file name for a platform/arch, or null when
+ * upstream publishes no native binary (Windows has none; WSL2 only).
+ * Mirrors the names produced by scripts/download-lightpanda-binaries.mjs.
+ */
+export function getBundledLightpandaBinaryName(
+  platform: NodeJS.Platform,
+  arch: string,
+): string | null {
+  if (
+    (platform === 'linux' || platform === 'darwin') &&
+    (arch === 'x64' || arch === 'arm64')
+  ) {
+    return `lightpanda-${platform}-${arch}`;
+  }
+  return null;
+}
+
+/**
+ * Candidate paths for the bundled Lightpanda binary, mirroring the ripgrep
+ * vendor layouts in tools/ripGrep.ts:
+ * 1. Flattened next to this module (SEA bundle root).
+ * 2. SEA vendor subdirectory: `<runtimeDir>/vendor/lightpanda/...`, which
+ *    is also the npm bundle layout (`bundle/vendor/lightpanda/...`).
+ * 3. Dev/dist layout with `src/`: `dist/src/web/lightpanda/` ->
+ *    `packages/core/vendor/lightpanda/`.
+ * 4. Source/dev layout: `src/web/lightpanda/` -> `packages/core/vendor/lightpanda/`.
+ */
+export function getBundledLightpandaCandidates(
+  platform: NodeJS.Platform,
+  arch: string,
+  baseDir: string = __dirname,
+): string[] {
+  const binName = getBundledLightpandaBinaryName(platform, arch);
+  if (!binName) {
+    return [];
+  }
+  return [
+    path.resolve(baseDir, binName),
+    path.resolve(baseDir, 'vendor/lightpanda', binName),
+    path.resolve(baseDir, '../../../../vendor/lightpanda', binName),
+    path.resolve(baseDir, '../../../vendor/lightpanda', binName),
+  ];
+}
 
 const DEFAULT_MAX_STDERR_BYTES = 256 * 1024;
 const MAX_STDOUT_BYTES_CAP = 16 * 1024 * 1024;
@@ -241,11 +290,11 @@ function makeMissingExecutableError(
 ): PageRenderError {
   const target = executable || '(empty)';
   return new PageRenderError(
-    `Lightpanda executable "${target}" was not found. Install Lightpanda separately (${LIGHTPANDA_INSTALL_URL}) or set web.lightpanda.executable to its path, or switch web.renderer to "auto" or "http".`,
+    `Lightpanda executable "${target}" was not found (no bundled binary in this build and none on PATH). Install Lightpanda separately (${LIGHTPANDA_INSTALL_URL}) or set web.lightpanda.executable to its path, or switch web.renderer to "auto" or "http".`,
     'EXECUTABLE_NOT_FOUND',
     {
       cause,
-      remediation: `Install Lightpanda from ${LIGHTPANDA_INSTALL_URL} or configure web.lightpanda.executable.`,
+      remediation: `Install Lightpanda from ${LIGHTPANDA_INSTALL_URL}, use a build that bundles Lightpanda, or configure web.lightpanda.executable.`,
     },
   );
 }
@@ -330,13 +379,50 @@ async function checkExecutableFile(
 
 export interface ResolveExecutableOptions {
   platform?: NodeJS.Platform;
+  arch?: string;
   pathEnv?: string;
   useCache?: boolean;
+  /**
+   * Bundled-binary candidates to try for the default bare executable name,
+   * before PATH. Defaults to getBundledLightpandaCandidates(); pass an
+   * explicit list (possibly empty) in tests to isolate PATH resolution.
+   */
+  bundledCandidates?: string[];
+}
+
+function lightpandaAvailabilityCacheKey(
+  platform: NodeJS.Platform,
+  arch: string,
+  trimmed: string,
+  pathEnv: string,
+  bundledCandidates: string[],
+): string {
+  return [platform, arch, trimmed, pathEnv, ...bundledCandidates].join('\0');
+}
+
+function effectiveBundledCandidates(
+  trimmed: string,
+  platform: NodeJS.Platform,
+  arch: string,
+  bundledCandidates?: string[],
+): string[] {
+  if (trimmed !== DEFAULT_LIGHTPANDA_EXECUTABLE) {
+    return [];
+  }
+  return bundledCandidates ?? getBundledLightpandaCandidates(platform, arch);
 }
 
 /**
- * Resolves the configured Lightpanda executable path without invoking a shell or
- * performing any automatic installation.
+ * Resolves the configured Lightpanda executable path without invoking a shell
+ * or performing any automatic installation.
+ *
+ * Resolution order:
+ * 1. An explicit path (absolute or containing a separator) is honored as-is
+ *    and never substituted with a bundled binary.
+ * 2. For the default bare name (`lightpanda`), a bundled vendor binary
+ *    (SEA/installer builds, or a local `npm run download:lightpanda`) wins
+ *    over PATH, mirroring the ripgrep resolver.
+ * 3. PATH lookup for bare names.
  */
 export async function resolveLightpandaExecutable(
   executable: string,
@@ -352,9 +438,22 @@ export async function resolveLightpandaExecutable(
     throw makeMissingExecutableError(executable);
   }
 
+  const arch = options?.arch ?? process.arch;
   const pathEnv = options?.pathEnv ?? process.env['PATH'] ?? '';
   const useCache = options?.useCache ?? true;
-  const cacheKey = `${platform}\0${trimmed}\0${pathEnv}`;
+  const bundledCandidates = effectiveBundledCandidates(
+    trimmed,
+    platform,
+    arch,
+    options?.bundledCandidates,
+  );
+  const cacheKey = lightpandaAvailabilityCacheKey(
+    platform,
+    arch,
+    trimmed,
+    pathEnv,
+    bundledCandidates,
+  );
 
   if (useCache) {
     const cached = availabilityCache.get(cacheKey);
@@ -406,6 +505,18 @@ export async function resolveLightpandaExecutable(
   }
 
   let permissionDeniedCandidate: string | undefined;
+
+  // Bundled vendor binary first (default bare name only), like ripgrep.
+  for (const candidate of bundledCandidates) {
+    const status = await checkExecutableFile(candidate);
+    if (status === 'ok') {
+      return cacheSuccess(candidate);
+    }
+    if (status === 'permission_denied' && !permissionDeniedCandidate) {
+      permissionDeniedCandidate = candidate;
+    }
+  }
+
   for (const dir of pathEnv.split(path.delimiter)) {
     if (!dir) continue;
     const candidate = path.join(dir, trimmed);
@@ -447,6 +558,12 @@ function killChildProcess(
 
 export interface LightpandaRendererOptions {
   platform?: NodeJS.Platform;
+  arch?: string;
+  /**
+   * Bundled-binary candidates for the default bare executable name.
+   * Defaults to getBundledLightpandaCandidates(); pass [] to disable.
+   */
+  bundledCandidates?: string[];
   pathEnv?: string;
   useAvailabilityCache?: boolean;
   maxStdoutBytes?: number;
@@ -468,13 +585,22 @@ export class LightpandaRenderer implements PageRenderer {
     private readonly options?: LightpandaRendererOptions,
   ) {}
 
+  private resolveExecutableOptions(): ResolveExecutableOptions {
+    return {
+      platform: this.options?.platform,
+      arch: this.options?.arch,
+      bundledCandidates: this.options?.bundledCandidates,
+      pathEnv: this.options?.pathEnv,
+      useCache: this.options?.useAvailabilityCache,
+    };
+  }
+
   async isAvailable(): Promise<boolean> {
     try {
-      await resolveLightpandaExecutable(this.config.executable, {
-        platform: this.options?.platform,
-        pathEnv: this.options?.pathEnv,
-        useCache: this.options?.useAvailabilityCache,
-      });
+      await resolveLightpandaExecutable(
+        this.config.executable,
+        this.resolveExecutableOptions(),
+      );
       return true;
     } catch {
       return false;
@@ -493,11 +619,7 @@ export class LightpandaRenderer implements PageRenderer {
 
     const resolvedExecutable = await resolveLightpandaExecutable(
       this.config.executable,
-      {
-        platform: this.options?.platform,
-        pathEnv: this.options?.pathEnv,
-        useCache: this.options?.useAvailabilityCache,
-      },
+      this.resolveExecutableOptions(),
     );
 
     if (renderOptions.signal.aborted) {
@@ -565,8 +687,21 @@ export class LightpandaRenderer implements PageRenderer {
         (this.options?.useAvailabilityCache ?? true)
       ) {
         const platform = this.options?.platform ?? process.platform;
+        const arch = this.options?.arch ?? process.arch;
         const pathEnv = this.options?.pathEnv ?? process.env['PATH'] ?? '';
-        const cacheKey = `${platform}\0${this.config.executable.trim()}\0${pathEnv}`;
+        const trimmedExecutable = this.config.executable.trim();
+        const cacheKey = lightpandaAvailabilityCacheKey(
+          platform,
+          arch,
+          trimmedExecutable,
+          pathEnv,
+          effectiveBundledCandidates(
+            trimmedExecutable,
+            platform,
+            arch,
+            this.options?.bundledCandidates,
+          ),
+        );
         availabilityCache.set(cacheKey, {
           available: false,
           error,

@@ -60,6 +60,11 @@ packages/devtools/src/_client-assets.ts
 packages/vscode-ide-companion/*.vsix
 packages/cli/download-ripgrep*/
 
+# Build-time downloaded Lightpanda binaries (75-95 MB each; see
+# packages/core/vendor/lightpanda/README.md). LICENSE-lightpanda.txt and
+# README.md in that directory remain tracked.
+packages/core/vendor/lightpanda/lightpanda-*
+
 # GHA credentials
 gha-creds-*.json
 

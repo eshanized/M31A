@@ -70,8 +70,8 @@ and does not provide arbitrary keyword-based web discovery. Set
 are ignored and the 10 MiB default is used).
 
 For JavaScript-rendered HTML pages, `web_fetch` supports
-[Lightpanda](https://github.com/lightpanda-io/browser) as an optional,
-separately installed rendering backend configured under `web.renderer` (`auto`,
+[Lightpanda](https://github.com/lightpanda-io/browser) as an optional
+rendering backend configured under `web.renderer` (`auto`,
 `http`, or `lightpanda`) and `web.lightpanda` (`executable`, `timeoutMs`,
 `maxOutputBytes`). In the default `auto` mode, M31A fetches over HTTP first and
 invokes Lightpanda only when an HTML response looks like a JavaScript
@@ -82,7 +82,11 @@ error (non-HTML responses always stay on HTTP). Lightpanda runs as an isolated
 external process with `--block-private-networks`, `--obey-robots`, bounded
 output and timeouts, telemetry disabled, and no M31A credentials passed to the
 child environment. It does not replace the Chrome Browser Agent
-(`agents.browser`). Lightpanda is separately licensed under
+(`agents.browser`). SEA executables and OS installers bundle a pinned,
+SHA-256-verified Lightpanda binary (preferred over `PATH` for the default
+bare executable name; an explicit configured path always wins); npm/source
+installs use an externally installed binary. Lightpanda is separately
+licensed under
 [AGPL-3.0](https://github.com/lightpanda-io/browser/blob/main/LICENSE).
 
 ## Planning and coordination

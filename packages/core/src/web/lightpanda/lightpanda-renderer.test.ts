@@ -24,6 +24,8 @@ import {
   LightpandaRenderer,
   buildLightpandaEnv,
   buildLightpandaFetchArgs,
+  getBundledLightpandaBinaryName,
+  getBundledLightpandaCandidates,
   resetLightpandaAvailabilityCache,
   resolveLightpandaExecutable,
 } from './lightpanda-renderer.js';
@@ -344,10 +346,13 @@ describe('resolveLightpandaExecutable & LightpandaRenderer process execution', (
       'lightpanda',
       'process.exit(0);',
     );
+    // bundledCandidates: [] isolates PATH resolution from any real bundled
+    // vendor binary a maintainer may have downloaded locally.
     const resolved = await resolveLightpandaExecutable('lightpanda', {
       platform: 'linux',
       pathEnv: tempDir,
       useCache: true,
+      bundledCandidates: [],
     });
     expect(resolved).toBe(exePath);
 
@@ -357,6 +362,7 @@ describe('resolveLightpandaExecutable & LightpandaRenderer process execution', (
       platform: 'linux',
       pathEnv: tempDir,
       useCache: true,
+      bundledCandidates: [],
     });
     expect(cached).toBe(exePath);
 
@@ -366,8 +372,123 @@ describe('resolveLightpandaExecutable & LightpandaRenderer process execution', (
         platform: 'linux',
         pathEnv: tempDir,
         useCache: true,
+        bundledCandidates: [],
       }),
     ).rejects.toMatchObject({ code: 'EXECUTABLE_NOT_FOUND' });
+  });
+
+  it('names bundled vendor binaries per platform/arch and has none on Windows', () => {
+    expect(getBundledLightpandaBinaryName('linux', 'x64')).toBe(
+      'lightpanda-linux-x64',
+    );
+    expect(getBundledLightpandaBinaryName('linux', 'arm64')).toBe(
+      'lightpanda-linux-arm64',
+    );
+    expect(getBundledLightpandaBinaryName('darwin', 'arm64')).toBe(
+      'lightpanda-darwin-arm64',
+    );
+    expect(getBundledLightpandaBinaryName('win32', 'x64')).toBeNull();
+    expect(getBundledLightpandaBinaryName('linux', 'ia32')).toBeNull();
+
+    const candidates = getBundledLightpandaCandidates(
+      'linux',
+      'x64',
+      '/base/web/lightpanda',
+    );
+    expect(candidates).toHaveLength(4);
+    expect(candidates[0]).toBe(
+      path.resolve('/base/web/lightpanda', 'lightpanda-linux-x64'),
+    );
+    expect(candidates[1]).toContain(
+      path.normalize('vendor/lightpanda/lightpanda-linux-x64'),
+    );
+    expect(candidates[2]).toBe(
+      path.resolve(
+        '/base/web/lightpanda',
+        '../../../../vendor/lightpanda/lightpanda-linux-x64',
+      ),
+    );
+    expect(candidates[3]).toBe(
+      path.resolve(
+        '/base/web/lightpanda',
+        '../../../vendor/lightpanda/lightpanda-linux-x64',
+      ),
+    );
+    expect(getBundledLightpandaCandidates('win32', 'x64')).toEqual([]);
+  });
+
+  it('prefers a bundled vendor binary over PATH for the default bare name', async () => {
+    const bundledExe = await createFixtureExecutable(
+      'lightpanda-linux-x64',
+      'process.exit(0);',
+    );
+    await createFixtureExecutable('lightpanda', 'process.exit(0);');
+
+    const resolved = await resolveLightpandaExecutable('lightpanda', {
+      platform: 'linux',
+      arch: 'x64',
+      pathEnv: tempDir,
+      useCache: false,
+      bundledCandidates: [bundledExe],
+    });
+    expect(resolved).toBe(bundledExe);
+  });
+
+  it('falls back to PATH when no bundled vendor binary exists', async () => {
+    const exePath = await createFixtureExecutable(
+      'lightpanda',
+      'process.exit(0);',
+    );
+    const missingBundled = path.join(tempDir, 'lightpanda-linux-x64');
+
+    const resolved = await resolveLightpandaExecutable('lightpanda', {
+      platform: 'linux',
+      arch: 'x64',
+      pathEnv: tempDir,
+      useCache: false,
+      bundledCandidates: [missingBundled],
+    });
+    expect(resolved).toBe(exePath);
+  });
+
+  it('honors an explicit path as-is and never substitutes a bundled binary', async () => {
+    const bundledExe = await createFixtureExecutable(
+      'lightpanda-linux-x64',
+      'process.exit(0);',
+    );
+    const explicitExe = await createFixtureExecutable(
+      'my-lightpanda',
+      'process.exit(0);',
+    );
+
+    const resolved = await resolveLightpandaExecutable(explicitExe, {
+      platform: 'linux',
+      arch: 'x64',
+      pathEnv: tempDir,
+      useCache: false,
+      bundledCandidates: [bundledExe],
+    });
+    expect(resolved).toBe(explicitExe);
+  });
+
+  it('ignores bundled candidates for a non-default bare executable name', async () => {
+    const bundledExe = await createFixtureExecutable(
+      'lightpanda-linux-x64',
+      'process.exit(0);',
+    );
+    const customExe = await createFixtureExecutable(
+      'custom-lightpanda',
+      'process.exit(0);',
+    );
+
+    const resolved = await resolveLightpandaExecutable('custom-lightpanda', {
+      platform: 'linux',
+      arch: 'x64',
+      pathEnv: tempDir,
+      useCache: false,
+      bundledCandidates: [bundledExe],
+    });
+    expect(resolved).toBe(customExe);
   });
 
   it('reports actionable installation error when missing and permission error when non-executable', async () => {

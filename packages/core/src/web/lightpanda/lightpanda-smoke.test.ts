@@ -5,6 +5,8 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import fsSync from 'node:fs';
+import path from 'node:path';
 import http from 'node:http';
 import { convert } from 'html-to-text';
 import { detectJavaScriptShell } from '../rendering/renderer-selection.js';
@@ -15,10 +17,24 @@ import {
   resetLightpandaAvailabilityCache,
 } from './lightpanda-renderer.js';
 
-const lightpandaBinary = process.env['M31A_LIGHTPANDA_BINARY']?.trim();
+// Prefer an explicitly provided binary; otherwise use a locally downloaded
+// bundled vendor binary (`npm run download:lightpanda`) when present.
+// In CI (no vendor binary checked in) these tests remain skipped.
+const bundledVendorBinary = ((): string | undefined => {
+  const binName = `lightpanda-${process.platform}-${process.arch}`;
+  const candidate = path.resolve(
+    import.meta.dirname,
+    '../../../vendor/lightpanda',
+    binName,
+  );
+  return fsSync.existsSync(candidate) ? candidate : undefined;
+})();
+
+const lightpandaBinary =
+  process.env['M31A_LIGHTPANDA_BINARY']?.trim() || bundledVendorBinary;
 
 describe.skipIf(!lightpandaBinary)(
-  'Lightpanda real browser smoke tests (requires M31A_LIGHTPANDA_BINARY)',
+  'Lightpanda real browser smoke tests (requires M31A_LIGHTPANDA_BINARY or a downloaded vendor binary)',
   () => {
     let server: http.Server;
     let baseUrl: string;

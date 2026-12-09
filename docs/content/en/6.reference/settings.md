@@ -199,7 +199,7 @@ aliases, and availability fallback chains.
 | Key | Default | Purpose |
 | --- | --- | --- |
 | `renderer` | `auto` | HTML rendering backend for WebFetch (`auto`, `http`, or `lightpanda`). |
-| `lightpanda.executable` | `lightpanda` | Executable name on `PATH` or absolute path to the Lightpanda binary. |
+| `lightpanda.executable` | `lightpanda` | Executable name on `PATH` or absolute path to the Lightpanda binary. Builds that bundle Lightpanda prefer the bundled binary for the default name. |
 | `lightpanda.timeoutMs` | `20000` | Wall-clock process timeout in ms (`1000`–`120000`). |
 | `lightpanda.maxOutputBytes` | `250000` | Maximum extracted Markdown output bytes (`1024`–`10485760`). |
 

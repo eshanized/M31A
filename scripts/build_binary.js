@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import process from 'node:process';
 import { globSync } from 'glob';
 import { createHash } from 'node:crypto';
+import { ensureHostLightpandaBinary } from './download-lightpanda-binaries.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = join(__dirname, '..');
@@ -208,6 +209,64 @@ if (existsSync(ripgrepVendorSrc)) {
   }
 }
 
+// 2c. Ensure and copy the host-platform Lightpanda binary into the bundle.
+// Lightpanda binaries are 75-95 MB each and are not checked into git (unlike
+// ripgrep); they are downloaded build-time from the pinned, SHA-256-verified
+// upstream release (scripts/download-lightpanda-binaries.mjs) unless
+// SKIP_LIGHTPANDA_DOWNLOAD=true. Missing binaries degrade to a PATH-installed
+// `lightpanda` at runtime. Windows has no native Lightpanda binary (WSL2 only).
+const lightpandaVendorSrc = join(root, 'packages/core/vendor/lightpanda');
+const lightpandaVendorDest = join(bundleDir, 'vendor', 'lightpanda');
+const lightpandaBinName = `lightpanda-${process.platform}-${process.arch}`;
+if (process.platform === 'win32') {
+  console.log(
+    'Skipping bundled Lightpanda: no native Windows binary (requires WSL2 or a PATH-installed lightpanda).',
+  );
+} else {
+  let lightpandaSrc = join(lightpandaVendorSrc, lightpandaBinName);
+  if (
+    !existsSync(lightpandaSrc) &&
+    process.env.SKIP_LIGHTPANDA_DOWNLOAD !== 'true'
+  ) {
+    try {
+      lightpandaSrc =
+        (await ensureHostLightpandaBinary({
+          vendorDir: lightpandaVendorSrc,
+        })) ?? lightpandaSrc;
+    } catch (e) {
+      console.warn(
+        `Warning: failed to download bundled Lightpanda binary: ${e.message}. ` +
+          `The SEA will fall back to a PATH-installed lightpanda at runtime.`,
+      );
+    }
+  }
+  if (existsSync(lightpandaSrc)) {
+    mkdirSync(lightpandaVendorDest, { recursive: true });
+    cpSync(lightpandaSrc, join(lightpandaVendorDest, lightpandaBinName), {
+      dereference: true,
+    });
+    chmodSync(join(lightpandaVendorDest, lightpandaBinName), 0o755);
+    // Ship the upstream AGPL-3.0 license text alongside the binary.
+    const lightpandaLicenseSrc = join(
+      lightpandaVendorSrc,
+      'LICENSE-lightpanda.txt',
+    );
+    if (existsSync(lightpandaLicenseSrc)) {
+      cpSync(
+        lightpandaLicenseSrc,
+        join(lightpandaVendorDest, 'LICENSE-lightpanda.txt'),
+        { dereference: true },
+      );
+    }
+    console.log(`Copied ${lightpandaBinName} to bundle/vendor/lightpanda/`);
+  } else {
+    console.warn(
+      `Warning: bundled Lightpanda binary not found for ${process.platform}/${process.arch} at ${lightpandaSrc}. ` +
+        `The SEA will fall back to a PATH-installed lightpanda at runtime.`,
+    );
+  }
+}
+
 // 3. Stage & Sign Native Modules
 const includeNativeModules = process.env.BUNDLE_NATIVE_MODULES !== 'false';
 console.log(`Include Native Modules: ${includeNativeModules}`);
@@ -382,6 +441,26 @@ if (existsSync(ripgrepVendorDest)) {
     const content = readFileSync(fsPath);
     const hash = sha256(content);
     const assetKey = `vendor:${rgFile}`;
+    assets[assetKey] = fsPath;
+    manifest.files.push({ key: assetKey, path: relativePath, hash: hash });
+  }
+}
+
+// Add Lightpanda binary (copied in step 2c), registered the same way as
+// ripgrep so sea-launch.cjs extracts it to runtimeDir/vendor/lightpanda/
+// on startup; the runtime resolver in lightpanda-renderer.ts finds it via
+// __dirname-relative vendor paths.
+if (existsSync(lightpandaVendorDest)) {
+  const lightpandaFiles = globSync('*', {
+    cwd: lightpandaVendorDest,
+    nodir: true,
+  });
+  for (const lightpandaFile of lightpandaFiles) {
+    const fsPath = join(lightpandaVendorDest, lightpandaFile);
+    const relativePath = join('vendor', 'lightpanda', lightpandaFile);
+    const content = readFileSync(fsPath);
+    const hash = sha256(content);
+    const assetKey = `lightpanda:${lightpandaFile}`;
     assets[assetKey] = fsPath;
     manifest.files.push({ key: assetKey, path: relativePath, hash: hash });
   }

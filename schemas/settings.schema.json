@@ -2596,15 +2596,15 @@
         },
         "lightpanda": {
           "title": "Lightpanda",
-          "description": "Configuration for the optional external Lightpanda rendering backend.",
-          "markdownDescription": "Configuration for the optional external Lightpanda rendering backend.\n\n- Category: `Tools`\n- Requires restart: `yes`\n- Default: `{}`",
+          "description": "Configuration for the Lightpanda rendering backend. SEA and OS-installer builds bundle a pinned Lightpanda binary; other installs use an external binary from PATH or web.lightpanda.executable.",
+          "markdownDescription": "Configuration for the Lightpanda rendering backend. SEA and OS-installer builds bundle a pinned Lightpanda binary; other installs use an external binary from PATH or web.lightpanda.executable.\n\n- Category: `Tools`\n- Requires restart: `yes`\n- Default: `{}`",
           "default": {},
           "type": "object",
           "properties": {
             "executable": {
               "title": "Lightpanda Executable",
-              "description": "Executable name on PATH or absolute path to the external Lightpanda binary.",
-              "markdownDescription": "Executable name on PATH or absolute path to the external Lightpanda binary.\n\n- Category: `Tools`\n- Requires restart: `yes`\n- Default: `lightpanda`",
+              "description": "Executable name on PATH or absolute path to the Lightpanda binary. Builds that bundle Lightpanda prefer the bundled binary for the default name.",
+              "markdownDescription": "Executable name on PATH or absolute path to the Lightpanda binary. Builds that bundle Lightpanda prefer the bundled binary for the default name.\n\n- Category: `Tools`\n- Requires restart: `yes`\n- Default: `lightpanda`",
               "default": "lightpanda",
               "type": "string"
             },

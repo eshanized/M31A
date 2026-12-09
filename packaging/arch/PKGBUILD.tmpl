@@ -26,6 +26,10 @@ package() {
     find "${pkgdir}/usr/lib/m31a/vendor/ripgrep" -type f -exec chmod 755 {} +
   fi
 
+  if [[ -d "${pkgdir}/usr/lib/m31a/vendor/lightpanda" ]]; then
+    find "${pkgdir}/usr/lib/m31a/vendor/lightpanda" -type f -name 'lightpanda-*' -exec chmod 755 {} +
+  fi
+
   ln -s /usr/lib/m31a/m31a "${pkgdir}/usr/bin/m31a"
   install -Dm644 "${srcdir}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
 }

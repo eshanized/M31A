@@ -29,6 +29,10 @@ M31A builds standalone executables via
   - `builtin/**` skills, `examples/**` extension templates, `docs/**`, and
     `bundled/**` (`chrome-devtools-mcp.mjs`).
   - Host-platform ripgrep binary (`vendor/ripgrep/rg-<platform>-<arch>[.exe]`).
+  - Host-platform Lightpanda binary
+    (`vendor/lightpanda/lightpanda-<platform>-<arch>`, Linux/macOS only;
+    downloaded SHA-256-verified at build time by `scripts/build_binary.js`, plus
+    its AGPL-3.0 `LICENSE-lightpanda.txt`).
   - Staged native modules: `node_modules/@lydell/*` (`node-pty`) and
     `node_modules/@github/keytar`.
 - **Extracted on first run (`sea/sea-launch.cjs`):**

@@ -241,17 +241,25 @@ Configure rendering in `settings.json` under `web`:
   HTTP retrieval for non-HTML payloads) and returns an actionable error if the
   executable is missing or rendering fails.
 
-**Independent installation & platform notes:** M31A does not bundle or
-automatically download Lightpanda. Install it separately using the
-[official Lightpanda installation guide](https://github.com/lightpanda-io/browser#install)
-(prebuilt binaries target Linux x86_64/aarch64 with glibc and macOS
-x86_64/aarch64; Windows has no native binary and requires WSL2). Lightpanda is
-invoked externally with `--block-private-networks` and `--obey-robots` enabled,
-telemetry disabled (`LIGHTPANDA_DISABLE_TELEMETRY=true`), bounded timeouts and
-output sizes, and untrusted-content wrapping. Some websites with bot challenges
-or unsupported browser APIs may still fail or return partial content. Lightpanda
-is third-party software licensed under
-[AGPL-3.0](https://github.com/lightpanda-io/browser/blob/main/LICENSE).
+**Bundled & external binaries:** SEA executables and OS installers built with
+`npm run build:binary` bundle a pinned, SHA-256-verified Lightpanda binary for
+the host platform (Lightpanda 1.0.7; Linux x86_64/aarch64 with glibc and macOS
+x86_64/aarch64; Windows has no native binary and requires WSL2), downloaded at
+build time from the upstream release (`SKIP_LIGHTPANDA_DOWNLOAD=true` disables
+this). Like ripgrep, these builds prefer the bundled binary over `PATH` when
+`web.lightpanda.executable` is the default bare name `lightpanda`; an explicit
+configured path is always honored as-is. npm/source installs do not bundle
+Lightpanda — install it separately using the
+[official Lightpanda installation guide](https://github.com/lightpanda-io/browser#install).
+Lightpanda is invoked externally with `--block-private-networks` and
+`--obey-robots` enabled, telemetry disabled
+(`LIGHTPANDA_DISABLE_TELEMETRY=true`), bounded timeouts and output sizes, and
+untrusted-content wrapping. Some websites with bot challenges or unsupported
+browser APIs may still fail or return partial content. Lightpanda is third-party
+software licensed under
+[AGPL-3.0](https://github.com/lightpanda-io/browser/blob/main/LICENSE); builds
+that bundle it ship the upstream license text alongside the binary
+(`vendor/lightpanda/LICENSE-lightpanda.txt`).
 
 ---
 

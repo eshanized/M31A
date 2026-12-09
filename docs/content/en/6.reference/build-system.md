@@ -55,7 +55,9 @@ root `Dockerfile`. The container sandbox workflow is documented in
 ## Single-executable applications
 
 `npm run build:binary` cleans `dist/`, re-bundles the CLI, copies the host
-ripgrep binary into `bundle/vendor/ripgrep/`, stages and signs native modules
+ripgrep binary into `bundle/vendor/ripgrep/`, downloads (unless
+`SKIP_LIGHTPANDA_DOWNLOAD=true`) and copies the SHA-256-verified host
+Lightpanda binary into `bundle/vendor/lightpanda/`, stages and signs native modules
 into `bundle/native_modules/`, and writes a `bundle/manifest.json` with SHA-256
 hashes for every embedded file. It then produces `dist/<platform>-<arch>/m31a`
 (or `m31a.exe` on Windows).

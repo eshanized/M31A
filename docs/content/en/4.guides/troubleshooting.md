@@ -58,7 +58,9 @@ description: Diagnose common M31A installation, authentication, tool, and UI iss
 
 ## WebFetch and Lightpanda issues
 
-- **Lightpanda executable not found** — install Lightpanda separately from
+- **Lightpanda executable not found** — SEA/installer builds bundle a
+  Lightpanda binary; on npm/source installs, install Lightpanda separately
+  from
   [lightpanda-io/browser#install](https://github.com/lightpanda-io/browser#install)
   and place it on `PATH`, or configure `web.lightpanda.executable`. In
   `web.renderer: "auto"`, M31A falls back to the HTTP response when Lightpanda is

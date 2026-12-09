@@ -2969,7 +2969,7 @@ const SETTINGS_SCHEMA = {
         requiresRestart: true,
         default: {},
         description:
-          'Configuration for the optional external Lightpanda rendering backend.',
+          'Configuration for the Lightpanda rendering backend. SEA and OS-installer builds bundle a pinned Lightpanda binary; other installs use an external binary from PATH or web.lightpanda.executable.',
         showInDialog: false,
         properties: {
           executable: {
@@ -2979,7 +2979,7 @@ const SETTINGS_SCHEMA = {
             requiresRestart: true,
             default: DEFAULT_LIGHTPANDA_EXECUTABLE as string,
             description:
-              'Executable name on PATH or absolute path to the external Lightpanda binary.',
+              'Executable name on PATH or absolute path to the Lightpanda binary. Builds that bundle Lightpanda prefer the bundled binary for the default name.',
             showInDialog: true,
           },
           timeoutMs: {
