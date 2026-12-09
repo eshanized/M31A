@@ -247,6 +247,43 @@
           "markdownDescription": "Log full Code Customization (RAG) retrieved snippets to a local file for debugging.\n\n- Category: `General`\n- Requires restart: `no`\n- Default: `false`",
           "default": false,
           "type": "boolean"
+        },
+        "externalSessions": {
+          "title": "External Session Continuation",
+          "description": "Settings for automatic discovery and continuation of external coding-agent sessions.",
+          "markdownDescription": "Settings for automatic discovery and continuation of external coding-agent sessions.\n\n- Category: `General`\n- Requires restart: `no`",
+          "type": "object",
+          "properties": {
+            "opencode": {
+              "title": "OpenCode Integration",
+              "description": "OpenCode session discovery and import settings.",
+              "markdownDescription": "OpenCode session discovery and import settings.\n\n- Category: `General`\n- Requires restart: `no`",
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "title": "Enable OpenCode Discovery",
+                  "description": "Automatically discover OpenCode sessions on startup and in the Session Browser.",
+                  "markdownDescription": "Automatically discover OpenCode sessions on startup and in the Session Browser.\n\n- Category: `General`\n- Requires restart: `no`\n- Default: `true`",
+                  "default": true,
+                  "type": "boolean"
+                },
+                "executablePath": {
+                  "title": "OpenCode Executable Path",
+                  "description": "Optional custom path to the OpenCode CLI executable.",
+                  "markdownDescription": "Optional custom path to the OpenCode CLI executable.\n\n- Category: `General`\n- Requires restart: `no`",
+                  "type": "string"
+                },
+                "serverUrl": {
+                  "title": "OpenCode Server URL",
+                  "description": "Optional local OpenCode HTTP server URL (for example http://127.0.0.1:4096).",
+                  "markdownDescription": "Optional local OpenCode HTTP server URL (for example http://127.0.0.1:4096).\n\n- Category: `General`\n- Requires restart: `no`",
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false

@@ -15,6 +15,7 @@ description: কনফিগারেশন, agent workflow, browser automation,
 - [Approval mode](/bn/guides/approval-modes)
 - [Built-in tools](/bn/guides/tools)
 - [Session ও context](/bn/guides/sessions-and-context)
+- [External session continuation](/bn/guides/external-session-continuation)
 - [Git worktree](/bn/guides/worktrees)
 - [Headless mode](/bn/guides/headless-mode)
 - [Best practice](/bn/guides/best-practices)

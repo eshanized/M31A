@@ -15,6 +15,7 @@ description: कॉन्फ़िगरेशन, agent workflows, browser auto
 - [Approval modes](/hi/guides/approval-modes)
 - [Built-in tools](/hi/guides/tools)
 - [Sessions और context](/hi/guides/sessions-and-context)
+- [External session continuation](/hi/guides/external-session-continuation)
 - [Git worktrees](/hi/guides/worktrees)
 - [Headless mode](/hi/guides/headless-mode)
 - [Best practices](/hi/guides/best-practices)
