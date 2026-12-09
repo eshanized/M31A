@@ -19,6 +19,7 @@ import {
   TOKENROUTER_PROVIDER_ID,
   CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
   CLOUDFLARE_DEFAULT_MODEL,
+  isValidCloudflareAccountId,
 } from '../types.js';
 import { ProviderDiscoveryError } from '../errors.js';
 import { MAX_DISCOVERY_RESPONSE_BYTES, fetchDiscoveryJson } from './http.js';
@@ -1884,6 +1885,8 @@ function getCloudflareBoolean(value: unknown): boolean | undefined {
 }
 
 const CLOUDFLARE_MODELS_PER_PAGE = 100;
+// Upper bound on discovery work (5,000 entries); the live catalogue is far
+// smaller, so hitting the cap simply returns the models gathered so far.
 const CLOUDFLARE_MAX_DISCOVERY_PAGES = 50;
 
 /** Cloudflare Workers AI model search uses the V4 "result" envelope. */
@@ -1927,7 +1930,7 @@ export class CloudflareWorkersAIDiscoveryAdapter
     } catch {
       accountId = undefined;
     }
-    if (!accountId || !/^[a-f0-9]{32}$/i.test(accountId)) {
+    if (!accountId || !isValidCloudflareAccountId(accountId)) {
       throw new ProviderDiscoveryError({
         providerId: this.providerId,
         code: 'missing_account_id',
@@ -2023,6 +2026,10 @@ export class CloudflareWorkersAIDiscoveryAdapter
           ...getCloudflareStringArray(raw['features']),
         ].map((value) => value.trim().toLowerCase());
 
+        // The default model advertises function calling and reasoning on
+        // Cloudflare's model page (developers.cloudflare.com/workers-ai/
+        // models/glm-4.7-flash); catalogue entries that omit explicit
+        // capability properties inherit support only for that model.
         const toolCalling =
           getBooleanProp(raw, 'supports_tools') ??
           getBooleanProp(raw, 'supports_function_calling') ??

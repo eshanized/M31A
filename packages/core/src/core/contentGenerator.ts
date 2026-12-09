@@ -30,6 +30,7 @@ import { createProviderRegistry } from '../providers/registry.js';
 import {
   NVIDIA_NIM_PROVIDER_ID,
   getProviderMetadata,
+  isValidCloudflareAccountId,
   type ProviderConfigInput,
 } from '../providers/types.js';
 
@@ -159,7 +160,7 @@ export async function createContentGeneratorConfig(
     const meta = getProviderMetadata(resolution.provider.id);
     if (meta?.accountIdEnvVar) {
       const accountId = getEnv(meta.accountIdEnvVar)?.trim() ?? '';
-      if (!/^[a-f0-9]{32}$/i.test(accountId)) {
+      if (!isValidCloudflareAccountId(accountId)) {
         throw new Error(
           accountId
             ? `${meta.displayName} requires a 32-character hexadecimal ${meta.accountIdEnvVar}.`

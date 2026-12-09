@@ -10,6 +10,7 @@ import {
   AuthType,
   NVIDIA_NIM_PROVIDER_ID,
   getProviderMetadata,
+  isValidCloudflareAccountId,
   listBuiltInProviderMetadata,
   normalizeProviderId,
   type Config,
@@ -132,12 +133,10 @@ export function getProviderKeyStatuses(
       configured:
         checkConfigured(id, meta.apiKeyEnvVar, customCfg?.apiKey) &&
         (!meta.accountIdEnvVar ||
-          /^[a-f0-9]{32}$/i.test(
-            (
-              process.env[meta.accountIdEnvVar] ??
+          isValidCloudflareAccountId(
+            process.env[meta.accountIdEnvVar] ??
               configEnv?.[meta.accountIdEnvVar] ??
-              ''
-            ).trim(),
+              '',
           )),
       active: id === activeProvider,
       requiresApiKey: meta.requiresApiKey,

@@ -39,6 +39,7 @@ import {
   CLOUDFLARE_MODEL_ENV,
   CLOUDFLARE_DEFAULT_MODEL,
   CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+  isValidCloudflareAccountId,
   TOKENROUTER_API_KEY_ENV,
   TOKENROUTER_BASE_URL_ENV,
   TOKENROUTER_DEFAULT_BASE_URL,
@@ -113,7 +114,7 @@ export function createBuiltInProvider(
       };
     case CLOUDFLARE_WORKERS_AI_PROVIDER_ID: {
       const accountId = env[CLOUDFLARE_ACCOUNT_ID_ENV]?.trim() || '';
-      const configuredAccountId = /^[a-f0-9]{32}$/i.test(accountId)
+      const configuredAccountId = isValidCloudflareAccountId(accountId)
         ? accountId
         : '{account_id}';
       return {

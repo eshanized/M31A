@@ -18,6 +18,7 @@ import { ProviderRegistry } from '../registry.js';
 import {
   BUILT_IN_PROVIDER_IDS,
   getProviderMetadata,
+  isValidCloudflareAccountId,
   normalizeProviderId,
   type ModelSelection,
   type OpenAICompatibleProviderConfig,
@@ -177,7 +178,7 @@ export class ModelCatalogueService {
 
     if (metadata?.accountIdEnvVar) {
       const accountId = this.env[metadata.accountIdEnvVar]?.trim() ?? '';
-      if (!/^[a-f0-9]{32}$/i.test(accountId)) {
+      if (!isValidCloudflareAccountId(accountId)) {
         const message = accountId
           ? 'Cloudflare Account ID must be a 32-character hexadecimal ID.'
           : `Cloudflare Account ID is not configured (set ${metadata.accountIdEnvVar}).`;

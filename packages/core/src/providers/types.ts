@@ -75,6 +75,15 @@ export const CLOUDFLARE_DEFAULT_MODEL = '@cf/zai-org/glm-4.7-flash';
 export const CLOUDFLARE_DEFAULT_BASE_URL =
   'https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1';
 
+/**
+ * Cloudflare account IDs are 32 hexadecimal characters. The ID is ordinary
+ * configuration (not a secret); validating it before interpolation keeps
+ * malformed values out of account-scoped URLs.
+ */
+export function isValidCloudflareAccountId(value: string): boolean {
+  return /^[a-f0-9]{32}$/i.test(value.trim());
+}
+
 /** Wire protocol spoken by a configured provider endpoint. */
 export type ProviderProtocol = 'openai-chat' | 'openai-responses' | 'anthropic';
 

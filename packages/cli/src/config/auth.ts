@@ -2,6 +2,7 @@ import {
   AuthType,
   NVIDIA_NIM_PROVIDER_ID,
   getProviderMetadata,
+  isValidCloudflareAccountId,
   loadApiKey,
   loadProviderApiKey,
   normalizeProviderId,
@@ -22,7 +23,7 @@ export async function validateProviderAuth(
 
   if (meta?.accountIdEnvVar) {
     const accountId = process.env[meta.accountIdEnvVar]?.trim() ?? '';
-    if (!/^[a-f0-9]{32}$/i.test(accountId)) {
+    if (!isValidCloudflareAccountId(accountId)) {
       return accountId
         ? `When using ${meta.displayName}, ${meta.accountIdEnvVar} must be a 32-character hexadecimal Cloudflare Account ID.`
         : `When using ${meta.displayName}, you must specify the ${meta.accountIdEnvVar} environment variable.`;
