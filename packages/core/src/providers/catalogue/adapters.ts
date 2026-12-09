@@ -1833,16 +1833,10 @@ function isTokenRouterChatCompatibleModel(
   return true;
 }
 
-
 const CLOUDFLARE_MODELS_PER_PAGE = 100;
 const CLOUDFLARE_MAX_DISCOVERY_PAGES = 50;
 
-function isCloudflareTextGenerationTask(task: string | undefined): boolean {
-  if (!task) return true;
-  return /text[ _-]?generation|chat[ _-]?completion/i.test(task);
-}
-
-/** Cloudflare uses the V4 API `result` envelope rather than OpenAI's `data`. */
+/** Cloudflare Workers AI model search uses the V4 "result" envelope. */
 export class CloudflareWorkersAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
   readonly providerId = CLOUDFLARE_WORKERS_AI_PROVIDER_ID;
 
@@ -1867,219 +1861,28 @@ export class CloudflareWorkersAIDiscoveryAdapter implements ProviderDiscoveryAda
         message: 'Invalid Cloudflare Workers AI endpoint configuration.',
       });
     }
+
     const accountMatch = base.pathname.match(
-      new RegExp('^/client/v4/accounts/([^/]+)/ai/v1/?
-  constructor(
-    readonly providerId: string,
-    private readonly modelFilter: (
-      model: Record<string, unknown>,
-    ) => boolean = () => true,
-  ) {}
-
-  async discover(
-    context: DiscoveryAdapterContext,
-  ): Promise<DiscoveryAdapterResult> {
-    const url = `${trimTrailingSlashes(context.baseUrl)}/models`;
-    const response = await fetchDiscoveryJson({
-      providerId: this.providerId,
-      url,
-      apiKey: context.apiKey,
-      headers: context.headers,
-      etag: context.etag,
-      timeoutMs: context.timeoutMs,
-      signal: context.signal,
-      fetchImpl: context.fetchImpl,
-    });
-
-    if (response.notModified) {
-      return { models: [], etag: response.etag, notModified: true };
-    }
-
-    const rawData = getPayloadDataArray(response.payload);
-    const now = context.now ?? Date.now();
-    const seenIds = new Set<string>();
-    const models: DiscoveredModel[] = [];
-    let malformedCount = 0;
-
-    for (const item of rawData) {
-      if (!isPlainRecord(item)) {
-        malformedCount++;
-        continue;
-      }
-      const id = asNonEmptyString(item['id']);
-      if (!id) {
-        malformedCount++;
-        continue;
-      }
-      if (seenIds.has(id)) {
-        continue;
-      }
-      if (!this.modelFilter(item)) {
-        continue;
-      }
-      seenIds.add(id);
-
-      const contextLength =
-        asPositiveInt(item['context_length']) ??
-        asPositiveInt(item['context_window']);
-      const maxOutputTokens =
-        asPositiveInt(item['max_output_tokens']) ??
-        asPositiveInt(item['max_completion_tokens']);
-      const ownedBy = asNonEmptyString(item['owned_by']);
-      const rawCapabilities = normalizeTokenRouterList(item['capabilities']);
-      const supportedParameters = normalizeTokenRouterList(
-        item['supported_parameters'] ?? item['supportedParameters'],
-      );
-      const explicitToolCalling = getBooleanProp(item, 'tool_calling');
-      const explicitReasoning = getBooleanProp(item, 'reasoning');
-      const explicitVision = getBooleanProp(item, 'vision');
-      const streaming = getBooleanProp(item, 'streaming');
-      const inferredToolCalling =
-        rawCapabilities.some((value) =>
-          ['tool-calling', 'tool_calling', 'function-calling'].includes(value),
-        ) || supportedParameters.includes('tools');
-      const inferredReasoning = rawCapabilities.includes('reasoning');
-      const inferredVision = rawCapabilities.some((value) =>
-        ['image', 'vision'].includes(value),
-      );
-      const toolCalling = explicitToolCalling ?? inferredToolCalling;
-      const reasoning = explicitReasoning ?? inferredReasoning;
-      const vision = explicitVision ?? inferredVision;
-      const modelCapabilities: DiscoveredModelCapabilities = {
-        ...(explicitToolCalling !== undefined || inferredToolCalling
-          ? { toolCalling }
-          : {}),
-        ...(streaming !== undefined ? { streaming } : {}),
-        ...(explicitReasoning !== undefined || inferredReasoning
-          ? { reasoning }
-          : {}),
-        ...(explicitVision !== undefined || inferredVision ? { vision } : {}),
-      };
-      const inputModalities = normalizeTokenRouterList(
-        item['input_modalities'] ?? item['inputModalities'],
-      );
-      const discoveredOutputModalities = normalizeTokenRouterList(
-        item['output_modalities'] ?? item['outputModalities'],
-      );
-      const pricing = parseGenericModelPricing(item);
-
-      models.push({
-        id,
-        providerId: this.providerId,
-        name: asNonEmptyString(item['name']) ?? id,
-        ...(ownedBy ? { ownedBy } : {}),
-        ...(asNonEmptyString(item['description'])
-          ? { description: asNonEmptyString(item['description']) }
-          : {}),
-        ...(contextLength !== undefined ? { contextLength } : {}),
-        ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
-        ...(inputModalities.length ? { inputModalities } : {}),
-        ...(discoveredOutputModalities.length
-          ? { outputModalities: discoveredOutputModalities }
-          : {}),
-        ...(supportedParameters.length ? { supportedParameters } : {}),
-        capabilities: modelCapabilities,
-        ...(pricing ? { pricing } : {}),
-        status:
-          item['active'] === false || item['deprecated'] === true
-            ? 'deprecated'
-            : 'unknown',
-        availability: 'live',
-        discoveredAt: now,
-      });
-    }
-
-    models.sort((a, b) => a.id.localeCompare(b.id));
-    const validated = validateNonEmptyArrayOrEmpty(
-      rawData,
-      models,
-      malformedCount,
-      this.providerId,
+      /^\/client\/v4\/accounts\/([^/]+)\/ai\/v1\/?$/,
     );
-    return {
-      ...validated,
-      etag: response.etag,
-    };
-  }
-}
-
-export class TokenRouterDiscoveryAdapter extends GenericOpenAIDiscoveryAdapter {
-  constructor() {
-    super(TOKENROUTER_PROVIDER_ID, isTokenRouterChatCompatibleModel);
-  }
-
-  override async discover(
-    context: DiscoveryAdapterContext,
-  ): Promise<DiscoveryAdapterResult> {
-    const result = await super.discover(context);
-    if (result.notModified || result.models.length === 0) {
-      return result;
+    let accountId: string | undefined;
+    try {
+      accountId = accountMatch?.[1] ? decodeURIComponent(accountMatch[1]) : undefined;
+    } catch {
+      accountId = undefined;
     }
-
-    let models = result.models;
-    const pricingCatalog = await fetchTokenRouterPricing(context);
-    if (pricingCatalog) {
-      models = applyTokenRouterPricing(models, pricingCatalog);
-    }
-
-    const needsSpecEnrichment = models.some(
-      (model) =>
-        model.contextLength === undefined ||
-        model.maxOutputTokens === undefined ||
-        model.capabilities.toolCalling === undefined ||
-        model.capabilities.reasoning === undefined ||
-        model.capabilities.vision === undefined,
-    );
-    if (needsSpecEnrichment && models.length > 0) {
-      const modelsDevIndex = await fetchModelsDevIndex(context);
-      if (modelsDevIndex) {
-        models = applyModelsDevEnrichment(models, modelsDevIndex);
-      }
-    }
-
-    return {
-      ...result,
-      models,
-      emptyCatalogue: models.length === 0,
-    };
-  }
-}
-
-export function createDiscoveryAdapter(
-  providerId: string,
-): ProviderDiscoveryAdapter {
-  const normalized = providerId.trim().toLowerCase();
-  switch (normalized) {
-    case NVIDIA_NIM_PROVIDER_ID:
-      return new NvidiaNimDiscoveryAdapter();
-    case GROQ_PROVIDER_ID:
-      return new GroqDiscoveryAdapter();
-    case OPENROUTER_PROVIDER_ID:
-      return new OpenRouterDiscoveryAdapter();
-    case ORCAROUTER_PROVIDER_ID:
-      return new OrcaRouterDiscoveryAdapter();
-    case TOKENROUTER_PROVIDER_ID:
-      return new TokenRouterDiscoveryAdapter();
-    case CLOUDFLARE_WORKERS_AI_PROVIDER_ID:
-      return new CloudflareWorkersAIDiscoveryAdapter();
-    default:
-      return new GenericOpenAIDiscoveryAdapter(normalized);
-  }
-}
-),
-    );
-    const accountId = accountMatch?.[1];
-    if (!accountId || accountId === '{account_id}') {
+    if (!accountId || !/^[a-f0-9]{32}$/i.test(accountId)) {
       throw new ProviderDiscoveryError({
         providerId: this.providerId,
         code: 'missing_account_id',
         retryable: false,
-        message: 'Cloudflare Account ID is not configured (set CLOUDFLARE_ACCOUNT_ID).',
+        message:
+          'Cloudflare Account ID is missing or invalid (set CLOUDFLARE_ACCOUNT_ID to a 32-character hexadecimal ID).',
       });
     }
 
     const searchUrl = new URL(
-      `/client/v4/accounts/${encodeURIComponent(accountId)}/ai/models/search`,
+      '/client/v4/accounts/' + encodeURIComponent(accountId) + '/ai/models/search',
       base.origin,
     );
     const now = context.now ?? Date.now();
@@ -2105,6 +1908,7 @@ export function createDiscoveryAdapter(
         signal: context.signal,
         fetchImpl: context.fetchImpl,
       });
+
       if (response.notModified) {
         return { models: [], etag: response.etag, notModified: true };
       }
@@ -2126,6 +1930,7 @@ export function createDiscoveryAdapter(
           malformedCount++;
           continue;
         }
+
         const id =
           asNonEmptyString(raw['name']) ??
           asNonEmptyString(raw['model_id']) ??
@@ -2137,38 +1942,30 @@ export function createDiscoveryAdapter(
         if (seenIds.has(id)) continue;
 
         const task = asNonEmptyString(raw['task']);
-        if (!isCloudflareTextGenerationTask(task)) continue;
+        if (task && !/text[ _-]?generation|chat[ _-]?completion/i.test(task)) {
+          continue;
+        }
         seenIds.add(id);
 
         const properties = isPlainRecord(raw['properties']) ? raw['properties'] : {};
-        const supportedParameters = normalizeTokenRouterList(
-          raw['supported_parameters'] ??
-            raw['supportedParameters'] ??
-            properties['supported_parameters'],
-        );
-        const inputModalities = normalizeTokenRouterList(
-          raw['input_modalities'] ?? properties['input_modalities'],
-        );
-        const outputModalities = normalizeTokenRouterList(
-          raw['output_modalities'] ?? properties['output_modalities'],
-        );
         const capabilities = isPlainRecord(raw['capabilities'])
           ? raw['capabilities']
           : isPlainRecord(properties['capabilities'])
             ? properties['capabilities']
             : {};
-        const capabilityLabels = [
+        const supportedParameters = normalizeTokenRouterList(
+          raw['supported_parameters'] ??
+            raw['supportedParameters'] ??
+            properties['supported_parameters'],
+        );
+        const labels = [
           ...(Array.isArray(raw['capabilities']) ? raw['capabilities'] : []),
           ...(Array.isArray(raw['tags']) ? raw['tags'] : []),
           ...(Array.isArray(raw['features']) ? raw['features'] : []),
-        ].filter((value): value is string => typeof value === 'string')
+        ]
+          .filter((value): value is string => typeof value === 'string')
           .map((value) => value.trim().toLowerCase());
-        const hasFunctionCallingLabel = capabilityLabels.some((value) =>
-          value === 'function calling' ||
-          value === 'function_calling' ||
-          value === 'tool calling' ||
-          value === 'tool_calling',
-        );
+
         const toolCalling =
           getBooleanProp(raw, 'supports_tools') ??
           getBooleanProp(raw, 'supports_function_calling') ??
@@ -2176,35 +1973,40 @@ export function createDiscoveryAdapter(
           getBooleanProp(raw, 'function_calling') ??
           getBooleanProp(properties, 'supports_tools') ??
           getBooleanProp(properties, 'supports_function_calling') ??
-          getBooleanProp(properties, 'function_calling') ??
           getBooleanProp(capabilities, 'toolCalling') ??
           getBooleanProp(capabilities, 'functionCalling') ??
-          (hasFunctionCallingLabel ||
+          (labels.some((value) =>
+            ['function calling', 'function_calling', 'tool calling', 'tool_calling'].includes(value),
+          ) ||
           supportedParameters.some((value) =>
             ['tools', 'tool_choice', 'functions'].includes(value),
           ) ||
           id === CLOUDFLARE_DEFAULT_MODEL
             ? true
             : undefined);
+
         const reasoning =
           getBooleanProp(raw, 'supports_reasoning') ??
           getBooleanProp(raw, 'reasoning') ??
           getBooleanProp(properties, 'supports_reasoning') ??
           getBooleanProp(capabilities, 'reasoning') ??
           (id === CLOUDFLARE_DEFAULT_MODEL ? true : undefined);
-        const vision =
-          getBooleanProp(raw, 'vision') ??
-          getBooleanProp(properties, 'vision') ??
-          (inputModalities.includes('image') ? true : undefined);
+
+        const inputModalities = normalizeTokenRouterList(
+          raw['input_modalities'] ?? properties['input_modalities'],
+        );
+        const outputModalities = normalizeTokenRouterList(
+          raw['output_modalities'] ?? properties['output_modalities'],
+        );
         const contextLength =
           asPositiveInt(raw['context_length']) ??
           asPositiveInt(properties['context_length']);
         const maxOutputTokens =
           asPositiveInt(raw['max_output_tokens']) ??
           asPositiveInt(properties['max_output_tokens']);
-        const description = asNonEmptyString(raw['description']);
         const owner =
           asNonEmptyString(raw['provider']) ?? asNonEmptyString(raw['author']);
+        const description = asNonEmptyString(raw['description']);
 
         models.push({
           id,
@@ -2215,14 +2017,14 @@ export function createDiscoveryAdapter(
           ...(maxOutputTokens ? { maxOutputTokens } : {}),
           ...(inputModalities.length ? { inputModalities } : {}),
           ...(outputModalities.length ? { outputModalities } : {}),
+          ...(supportedParameters.length ? { supportedParameters } : {}),
+          ...(owner ? { ownedBy: owner } : {}),
           capabilities: {
             ...(toolCalling !== undefined ? { toolCalling } : {}),
             ...(reasoning !== undefined ? { reasoning } : {}),
-            ...(vision !== undefined ? { vision } : {}),
+            ...(inputModalities.includes('image') ? { vision: true } : {}),
           },
-          ...(supportedParameters.length ? { supportedParameters } : {}),
-          ...(owner ? { ownedBy: owner } : {}),
-          status: getBooleanProp(raw, 'deprecated') === true ? 'deprecated' : 'active',
+          status: getBooleanProp(raw, 'deprecated') === true ? 'deprecated' : 'unknown',
           availability: 'live',
           discoveredAt: now,
         });
@@ -2231,8 +2033,7 @@ export function createDiscoveryAdapter(
       const resultInfo = isPlainRecord(payload['result_info']) ? payload['result_info'] : {};
       const totalPages = asPositiveInt(resultInfo['total_pages']);
       const totalCount = asPositiveInt(resultInfo['total_count']);
-      const perPage =
-        asPositiveInt(resultInfo['per_page']) ?? CLOUDFLARE_MODELS_PER_PAGE;
+      const perPage = asPositiveInt(resultInfo['per_page']) ?? CLOUDFLARE_MODELS_PER_PAGE;
       const hasNextPage = totalPages
         ? page < totalPages
         : totalCount
@@ -2246,7 +2047,7 @@ export function createDiscoveryAdapter(
         providerId: this.providerId,
         code: 'malformed_model_entry',
         retryable: false,
-        message: `All ${malformedCount} Cloudflare Workers AI model entries were malformed.`,
+        message: 'All ' + malformedCount + ' Cloudflare Workers AI model entries were malformed.',
       });
     }
 
