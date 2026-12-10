@@ -18,7 +18,7 @@ const palette = {
   cyan: '#0f766e',
   green: '#15803d',
   yellow: '#b45309',
-  red: '#c9343a',
+  red: '#e57474',
   diffAdd: '#dcfce7',
   diffDelete: '#fee2e2',
 };

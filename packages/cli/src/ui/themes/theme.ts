@@ -187,7 +187,7 @@ export const lightTheme: ColorsTheme = {
   AccentCyan: '#0f766e',
   AccentGreen: '#15803d',
   AccentYellow: '#b45309',
-  AccentRed: '#c9343a',
+  AccentRed: '#e57474',
   DiffAdded: '#dcfce7',
   DiffRemoved: '#fee2e2',
   Comment: '#64726a',
