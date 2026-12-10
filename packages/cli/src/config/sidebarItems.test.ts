@@ -17,6 +17,7 @@ describe('sidebarItems', () => {
         'git-branch',
         'sandbox',
         'model-name',
+        'openrouter-quota',
       ]);
     });
 
@@ -82,6 +83,7 @@ describe('sidebarItems', () => {
       expect(items).toEqual([
         'git-branch',
         'sandbox',
+        'openrouter-quota',
         'context-used',
         'memory-usage',
       ]);
@@ -108,6 +110,7 @@ describe('sidebarItems', () => {
         'model-name',
         'git-branch',
         'sandbox',
+        'openrouter-quota',
         'context-used',
         'memory-usage',
         'session-id',

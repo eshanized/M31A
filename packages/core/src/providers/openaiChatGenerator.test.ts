@@ -7,6 +7,7 @@ import {
   type GenerateContentParameters,
 } from '@m31a/genai';
 import { LlmRole } from '../telemetry/llmRole.js';
+import { CoreEvent, coreEvents } from '../utils/events.js';
 import { createOpenAICompatibleContentGenerator } from './openaiCompatible.js';
 import {
   OpenAICompatibleChatGenerator,
@@ -849,5 +850,85 @@ describe('OpenAI-compatible provider separation from NIM', () => {
       expect(body['reasoning_effort']).toBe('high');
       expect(body['max_tokens']).toBe(64);
     });
+  });
+});
+
+describe('OpenRouter platform rate-limit events', () => {
+  it('emits OpenRouter platform quota details on 429', async () => {
+    const listener = vi.fn();
+    coreEvents.on(CoreEvent.OpenRouterRateLimit, listener);
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ error: { message: 'rate limited' } }), {
+        status: 429,
+        headers: {
+          'content-type': 'application/json',
+          'x-ratelimit-limit': '20',
+          'x-ratelimit-remaining': '0',
+          'x-ratelimit-reset': '2026-12-11T00:00:00Z',
+          'retry-after': '30',
+        },
+      }),
+    );
+    const generator = createOpenAICompatibleContentGenerator({
+      id: OPENROUTER_PROVIDER_ID,
+      baseUrl: OPENROUTER_DEFAULT_BASE_URL,
+      apiKey: 'sk-or-test-key',
+      model: 'deepseek/deepseek-r1:free',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    await expect(
+      generator.generateContent(
+        {
+          model: 'deepseek/deepseek-r1:free',
+          contents: [{ role: 'user', parts: [{ text: 'hello' }] }],
+        },
+        'p-openrouter-rate-limit',
+        LlmRole.MAIN,
+      ),
+    ).rejects.toMatchObject({ status: 429 });
+
+    expect(listener).toHaveBeenCalledWith({
+      limit: 20,
+      remaining: 0,
+      reset: '2026-12-11T00:00:00Z',
+      retryAfter: '30',
+    });
+    coreEvents.off(CoreEvent.OpenRouterRateLimit, listener);
+  });
+
+  it('ignores upstream 429 without platform rate-limit headers', async () => {
+    const listener = vi.fn();
+    coreEvents.on(CoreEvent.OpenRouterRateLimit, listener);
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({ error: { message: 'upstream unavailable' } }),
+        {
+          status: 429,
+          headers: { 'content-type': 'application/json' },
+        },
+      ),
+    );
+    const generator = createOpenAICompatibleContentGenerator({
+      id: OPENROUTER_PROVIDER_ID,
+      baseUrl: OPENROUTER_DEFAULT_BASE_URL,
+      apiKey: 'sk-or-test-key',
+      model: 'deepseek/deepseek-r1:free',
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    await expect(
+      generator.generateContent(
+        {
+          model: 'deepseek/deepseek-r1:free',
+          contents: [{ role: 'user', parts: [{ text: 'hello' }] }],
+        },
+        'p-openrouter-upstream-429',
+        LlmRole.MAIN,
+      ),
+    ).rejects.toMatchObject({ status: 429 });
+
+    expect(listener).not.toHaveBeenCalled();
+    coreEvents.off(CoreEvent.OpenRouterRateLimit, listener);
   });
 });

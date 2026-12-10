@@ -110,7 +110,7 @@ describe('<SidebarConfigDialog />', () => {
     expect(lastFrame()).toContain('~/project/path');
 
     // Move focus down to 'code-changes' (which has colored elements)
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 10; i++) {
       act(() => {
         stdin.write('\u001b[B'); // Down arrow
       });

@@ -129,6 +129,7 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
   const { columns, showLabels } = useStatusColumnItems(
     innerWidth,
     storedProviderKeys,
+    compact,
   );
   const reducedMotion = useReducedMotion();
 

@@ -15,16 +15,18 @@ exports[`<SidebarConfigDialog /> > highlights the active item in the preview 1`]
 │     Sandbox type and trust indicator                                               ┃                              ┃  │
 │    [✓] model-name                                                                  ┃ branch                       ┃  │
 │     Current model identifier                                                       ┃ master                       ┃  │
-│    [ ] context-used                                                                ┃                              ┃  │
-│     Percentage of context window used                                              ┃ sandbox                      ┃  │
-│    [ ] memory-usage                                                                ┃ docker                       ┃  │
-│     Memory used by the application                                                 ┃                              ┃  │
-│    [ ] session-id                                                                  ┃ /model                       ┃  │
-│     Unique identifier for the current session                                      ┃ nvidia/nemotron-3-ultra-550… ┃  │
-│    [ ] hostname                                                                    ┃                              ┃  │
-│     Current machine hostname                                                       ┃ diff                         ┃  │
-│    [ ] auth                                                                        ┃ +12 -4                       ┃  │
-│     Current authentication info                                                    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│    [✓] openrouter-quota                                                            ┃                              ┃  │
+│     OpenRouter free-model daily allowance and observed requests per minute         ┃ sandbox                      ┃  │
+│    [ ] context-used                                                                ┃ docker                       ┃  │
+│     Percentage of context window used                                              ┃                              ┃  │
+│    [ ] memory-usage                                                                ┃ /model                       ┃  │
+│     Memory used by the application                                                 ┃ nvidia/nemotron-3-ultra-550… ┃  │
+│    [ ] session-id                                                                  ┃                              ┃  │
+│     Unique identifier for the current session                                      ┃ diff                         ┃  │
+│    [ ] hostname                                                                    ┃ +12 -4                       ┃  │
+│     Current machine hostname                                                       ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│    [ ] auth                                                                                                          │
+│     Current authentication info                                                                                      │
 │  > [✓] code-changes                                                                                                  │
 │     Lines added/removed in the session (not shown when zero)                                                         │
 │    [ ] token-count                                                                                                   │
@@ -54,13 +56,16 @@ exports[`<SidebarConfigDialog /> > renders correctly with default settings 1`] =
 │     Sandbox type and trust indicator                           ┃                              ┃  │
 │    [✓] model-name                                              ┃ branch                       ┃  │
 │     Current model identifier                                   ┃ master                       ┃  │
+│    [✓] openrouter-quota                                        ┃                              ┃  │
+│     OpenRouter free-model daily allowance and observed         ┃ sandbox                      ┃  │
+│    requests per minute                                         ┃ docker                       ┃  │
 │    [ ] context-used                                            ┃                              ┃  │
-│     Percentage of context window used                          ┃ sandbox                      ┃  │
-│    [ ] memory-usage                                            ┃ docker                       ┃  │
-│     Memory used by the application                             ┃                              ┃  │
-│    [ ] session-id                                              ┃ /model                       ┃  │
-│     Unique identifier for the current session                  ┃ nvidia/nemotron-3-ultra-550… ┃  │
-│    [ ] hostname                                                ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│     Percentage of context window used                          ┃ /model                       ┃  │
+│    [ ] memory-usage                                            ┃ nvidia/nemotron-3-ultra-550… ┃  │
+│     Memory used by the application                             ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│    [ ] session-id                                                                                │
+│     Unique identifier for the current session                                                    │
+│    [ ] hostname                                                                                  │
 │     Current machine hostname                                                                     │
 │    [ ] auth                                                                                      │
 │     Current authentication info                                                                  │
@@ -94,13 +99,16 @@ exports[`<SidebarConfigDialog /> > renders correctly with default settings 2`] =
 │     Sandbox type and trust indicator                           ┃                              ┃  │
 │    [✓] model-name                                              ┃ branch                       ┃  │
 │     Current model identifier                                   ┃ master                       ┃  │
+│    [✓] openrouter-quota                                        ┃                              ┃  │
+│     OpenRouter free-model daily allowance and observed         ┃ sandbox                      ┃  │
+│    requests per minute                                         ┃ docker                       ┃  │
 │    [ ] context-used                                            ┃                              ┃  │
-│     Percentage of context window used                          ┃ sandbox                      ┃  │
-│    [ ] memory-usage                                            ┃ docker                       ┃  │
-│     Memory used by the application                             ┃                              ┃  │
-│    [ ] session-id                                              ┃ /model                       ┃  │
-│     Unique identifier for the current session                  ┃ nvidia/nemotron-3-ultra-550… ┃  │
-│    [ ] hostname                                                ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│     Percentage of context window used                          ┃ /model                       ┃  │
+│    [ ] memory-usage                                            ┃ nvidia/nemotron-3-ultra-550… ┃  │
+│     Memory used by the application                             ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│    [ ] session-id                                                                                │
+│     Unique identifier for the current session                                                    │
+│    [ ] hostname                                                                                  │
 │     Current machine hostname                                                                     │
 │    [ ] auth                                                                                      │
 │     Current authentication info                                                                  │
@@ -133,9 +141,12 @@ exports[`<SidebarConfigDialog /> > updates the preview when Show sidebar labels 
 │     Sandbox type and trust indicator                           ┃ master                       ┃  │
 │    [✓] model-name                                              ┃                              ┃  │
 │     Current model identifier                                   ┃ docker                       ┃  │
-│    [ ] context-used                                            ┃                              ┃  │
-│     Percentage of context window used                          ┃ nvidia/nemotron-3-ultra-550… ┃  │
-│    [ ] memory-usage                                            ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│    [✓] openrouter-quota                                        ┃                              ┃  │
+│     OpenRouter free-model daily allowance and observed         ┃ nvidia/nemotron-3-ultra-550… ┃  │
+│    requests per minute                                         ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│    [ ] context-used                                                                              │
+│     Percentage of context window used                                                            │
+│    [ ] memory-usage                                                                              │
 │     Memory used by the application                                                               │
 │    [ ] session-id                                                                                │
 │     Unique identifier for the current session                                                    │

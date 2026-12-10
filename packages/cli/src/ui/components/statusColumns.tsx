@@ -13,6 +13,10 @@ import {
   isValidCloudflareAccountId,
   listBuiltInProviderMetadata,
   normalizeProviderId,
+  OPENROUTER_PROVIDER_ID,
+  OPENROUTER_DEFAULT_BASE_URL,
+  OPENROUTER_API_KEY_ENV,
+  OPENROUTER_BASE_URL_ENV,
   type Config,
   type ProviderConfigInput,
 } from '@m31a/core';
@@ -20,6 +24,8 @@ import { theme } from '../semantic-colors.js';
 import { ConsoleSummaryDisplay } from './ConsoleSummaryDisplay.js';
 import { MemoryUsageDisplay } from './MemoryUsageDisplay.js';
 import { ContextUsageDisplay } from './ContextUsageDisplay.js';
+import { OpenRouterQuotaDisplay } from './OpenRouterQuotaDisplay.js';
+import { isOpenRouterFreeModel } from '../utils/openRouterQuota.js';
 import { DebugProfiler } from './DebugProfiler.js';
 import { useReducedMotion } from '../hooks/useReducedMotion.js';
 import { useUIState } from '../contexts/UIStateContext.js';
@@ -274,6 +280,7 @@ function isSidebarItemId(id: string): id is SidebarItemId {
 export function useStatusColumnItems(
   widthForContext: number,
   storedProviderKeys: Record<string, boolean> = {},
+  compact = false,
 ): {
   columns: StatusColumnItem[];
   showLabels: boolean;
@@ -294,6 +301,13 @@ export function useStatusColumnItems(
   const errorCount = uiState.errorCount;
   const showErrorDetails = uiState.showErrorDetails;
   const promptTokenCount = uiState.sessionStats?.lastPromptTokenCount ?? 0;
+  const openRouterFreeRequestCount = Object.entries(
+    uiState.sessionStats?.metrics?.models ?? {},
+  ).reduce(
+    (total, [modelId, metrics]) =>
+      total + (isOpenRouterFreeModel(modelId) ? metrics.api.totalRequests : 0),
+    0,
+  );
   const isTrustedFolder = uiState.isTrustedFolder;
 
   const isFullErrorVerbosity = settings.merged.ui.errorVerbosity === 'full';
@@ -434,6 +448,39 @@ export function useStatusColumnItems(
             </Text>
           ),
           str.length,
+        );
+        break;
+      }
+      case 'openrouter-quota': {
+        if (getActiveProviderId(config) !== OPENROUTER_PROVIDER_ID) break;
+        const activeContentConfig = config.getContentGeneratorConfig?.();
+        const activeProviderConfig = config.getProviderConfig?.();
+        const configEnv = (
+          config as { env?: Record<string, string | undefined> }
+        ).env;
+        const apiKey =
+          activeContentConfig?.apiKey?.trim() ||
+          activeProviderConfig?.apiKey?.trim() ||
+          process.env[OPENROUTER_API_KEY_ENV]?.trim() ||
+          configEnv?.[OPENROUTER_API_KEY_ENV]?.trim();
+        const baseUrl =
+          activeProviderConfig?.baseUrl?.trim() ||
+          process.env[OPENROUTER_BASE_URL_ENV]?.trim() ||
+          configEnv?.[OPENROUTER_BASE_URL_ENV]?.trim() ||
+          OPENROUTER_DEFAULT_BASE_URL;
+        addCol(
+          id,
+          header,
+          (maxWidth) => (
+            <OpenRouterQuotaDisplay
+              apiKey={apiKey}
+              baseUrl={baseUrl}
+              requestCount={openRouterFreeRequestCount}
+              width={maxWidth}
+              compact={compact}
+            />
+          ),
+          24,
         );
         break;
       }
