@@ -334,7 +334,12 @@ export class BrowserAgentInvocation extends BaseToolInvocation<
 Termination Reason: ${output.terminate_reason}
 Result:
 ${output.result}`
-        : `Browser agent did not complete successfully.
+        : progressState === SubagentState.CANCELLED
+          ? `Browser agent was cancelled.
+Termination Reason: ${output.terminate_reason}
+Partial result:
+${output.result}`
+          : `Browser agent did not complete successfully.
 Termination Reason: ${output.terminate_reason}
 Partial result:
 ${output.result}`;
