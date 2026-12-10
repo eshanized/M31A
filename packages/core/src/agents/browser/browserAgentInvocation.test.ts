@@ -7,6 +7,7 @@ import {
   type AgentInputs,
   type SubagentProgress,
   type SubagentActivityEvent,
+  AgentTerminateMode,
 } from '../types.js';
 
 // Mock dependencies before imports
@@ -224,7 +225,7 @@ describe('BrowserAgentInvocation', () => {
 
       expect(Array.isArray(result.llmContent)).toBe(true);
       expect((result.llmContent as Array<{ text: string }>)[0].text).toContain(
-        'Browser agent finished',
+        'Browser agent completed successfully',
       );
       expect(removeInputBlocker).toHaveBeenCalled();
     });
@@ -328,6 +329,58 @@ describe('BrowserAgentInvocation', () => {
       expect(lastCall.isSubagentProgress).toBe(true);
       expect(lastCall.state).toBe('completed');
     });
+
+    it.each([
+      {
+        reason: AgentTerminateMode.TIMEOUT,
+        expectedState: 'timed_out',
+      },
+      {
+        reason: AgentTerminateMode.MAX_TURNS,
+        expectedState: 'error',
+      },
+      {
+        reason: AgentTerminateMode.ERROR,
+        expectedState: 'error',
+      },
+      {
+        reason: AgentTerminateMode.ERROR_NO_COMPLETE_TASK_CALL,
+        expectedState: 'error',
+      },
+    ])(
+      'should expose browser-agent $reason as a non-success state',
+      async ({ reason, expectedState }) => {
+        mockExecutor.run.mockResolvedValue({
+          result: 'partial browser findings',
+          terminate_reason: reason,
+        });
+
+        const updateOutput = vi.fn();
+        const invocation = new BrowserAgentInvocation(
+          mockConfig,
+          mockParams,
+          mockMessageBus,
+        );
+
+        const result = await invocation.execute({
+          abortSignal: new AbortController().signal,
+          updateOutput,
+        });
+
+        const progress = result.returnDisplay as SubagentProgress;
+        expect(progress.state).toBe(expectedState);
+        expect(progress.terminateReason).toBe(reason);
+        expect(progress.result).toBe('partial browser findings');
+        expect(result.data).toEqual({
+          subagentState: expectedState,
+          terminateReason: reason,
+          completed: false,
+        });
+        expect(
+          (result.llmContent as Array<{ text: string }>)[0].text,
+        ).toContain('did not complete successfully');
+      },
+    );
 
     it('should handle THOUGHT_CHUNK and emit structured progress', async () => {
       const { fireActivity } = setupActivityCapture();

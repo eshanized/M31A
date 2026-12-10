@@ -2036,15 +2036,19 @@ export class ChatRecordingService {
   }
 
   /**
-   * The most recent failed/cancelled assistant attempt as an interruption
-   * cause (`"<status>: <error>"`), or undefined when no attempt has reached
-   * a terminal interruption state. Lets resumed sessions recover *why* the
-   * previous turn was interrupted, not just that it was.
+   * The most recent failed, cancelled, or recovered-interrupted assistant
+   * attempt as an interruption cause (`"<status>: <error>"`), or undefined
+   * when no attempt has reached a terminal interruption state. Lets resumed
+   * sessions recover *why* the previous turn was interrupted, not just that it was.
    */
   getLastInterruptionCause(): { attemptId: string; cause: string } | undefined {
     let latest: AssistantAttemptRecord | undefined;
     for (const attempt of this.attemptsMap.values()) {
-      if (attempt.status !== 'failed' && attempt.status !== 'cancelled') {
+      if (
+        attempt.status !== 'failed' &&
+        attempt.status !== 'cancelled' &&
+        attempt.status !== 'interrupted'
+      ) {
         continue;
       }
       const stamp = attempt.completedAt ?? attempt.updatedAt;

@@ -24,9 +24,9 @@ import {
   type SubagentActivityEvent,
   type SubagentProgress,
   type SubagentActivityItem,
-  AgentTerminateMode,
   isToolActivityError,
   SubagentState,
+  getSubagentStateForTermination,
 } from '../types.js';
 import type { MessageBus } from '../../confirmation-bus/message-bus.js';
 import { createBrowserAgentDefinition } from './browserAgentFactory.js';
@@ -323,23 +323,26 @@ export class BrowserAgentInvocation extends BaseToolInvocation<
         );
       }
 
-      const resultContent = `Browser agent finished.
+      // Keep browser-agent terminal states and parent-facing output
+      // consistent with the local subagent invocation paths.
+      const progressState = getSubagentStateForTermination(
+        output.terminate_reason,
+      );
+      const completed = progressState === SubagentState.COMPLETED;
+      const resultContent = completed
+        ? `Browser agent completed successfully.
 Termination Reason: ${output.terminate_reason}
 Result:
+${output.result}`
+        : progressState === SubagentState.CANCELLED
+          ? `Browser agent was cancelled.
+Termination Reason: ${output.terminate_reason}
+Partial result:
+${output.result}`
+          : `Browser agent did not complete successfully.
+Termination Reason: ${output.terminate_reason}
+Partial result:
 ${output.result}`;
-
-      // Map terminate_reason to the correct SubagentProgress state.
-      // GOAL = agent completed its task normally.
-      // ABORTED = user cancelled.
-      // Others (ERROR, MAX_TURNS, ERROR_NO_COMPLETE_TASK_CALL) = error.
-      let progressState: SubagentState;
-      if (output.terminate_reason === AgentTerminateMode.ABORTED) {
-        progressState = SubagentState.CANCELLED;
-      } else if (output.terminate_reason === AgentTerminateMode.GOAL) {
-        progressState = SubagentState.COMPLETED;
-      } else {
-        progressState = SubagentState.ERROR;
-      }
 
       const progress: SubagentProgress = {
         isSubagentProgress: true,
@@ -357,6 +360,11 @@ ${output.result}`;
       return {
         llmContent: [{ text: resultContent }],
         returnDisplay: progress,
+        data: {
+          subagentState: progressState,
+          terminateReason: output.terminate_reason,
+          completed,
+        },
       };
     } catch (error) {
       const rawErrorMessage =

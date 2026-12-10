@@ -40,6 +40,65 @@ export function isInterruptedResponsePlaceholder(text: string): boolean {
   );
 }
 
+/**
+ * True when `text` already carries an interruption marker anywhere in it
+ * (a bare placeholder turn, or partial output annexed with one by
+ * {@link buildInterruptedAssistantText}).
+ */
+export function hasInterruptionMarker(text: string): boolean {
+  return text.includes(INTERRUPTED_RESPONSE_PLACEHOLDER);
+}
+
+/**
+ * Builds the provider-facing text for an assistant turn that never
+ * completed: the received partial output verbatim, annexed with the
+ * interrupted-response placeholder so the next request can tell progress
+ * from a finished answer. With no partial output this is exactly the
+ * placeholder. Idempotent: text that already carries the marker is
+ * returned unchanged.
+ */
+export function buildInterruptedAssistantText(
+  partialText: string,
+  cause?: string,
+): string {
+  if (hasInterruptionMarker(partialText)) {
+    return partialText;
+  }
+  const placeholder = formatInterruptedResponsePlaceholder(cause);
+  return partialText ? `${partialText}\n\n${placeholder}` : placeholder;
+}
+
+/**
+ * Parts-level counterpart of {@link buildInterruptedAssistantText} for
+ * session restoration: annexes the interruption marker to the last
+ * visible-text part, or appends a placeholder-only part when the turn
+ * has no visible text. Returns the original parts untouched when the
+ * marker is already present.
+ */
+export function appendInterruptionMarkerToParts(
+  parts: Part[],
+  cause?: string,
+): Part[] {
+  const visibleText = parts
+    .flatMap((p) =>
+      !!p && !p.thought && typeof p.text === 'string' ? [p.text] : [],
+    )
+    .join('');
+  if (hasInterruptionMarker(visibleText)) {
+    return parts;
+  }
+  const marker = formatInterruptedResponsePlaceholder(cause);
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const part = parts[i];
+    if (part && !part.thought && typeof part.text === 'string') {
+      const copy = [...parts];
+      copy[i] = { ...part, text: `${part.text}\n\n${marker}` };
+      return copy;
+    }
+  }
+  return [...parts, { text: marker }];
+}
+
 export const SYNTHETIC_BINARY_ACK_TEXT =
   'Binary content received. Proceeding with analysis.';
 
