@@ -85,7 +85,12 @@ describe('<SubagentGroupDisplay />', () => {
   it('summarizes failed and timed-out children instead of counting them as running', async () => {
     const toolCalls: IndividualToolCallDisplay[] = [
       {
-        ...mockToolCalls[0],
+        callId: 'call-timeout',
+        name: 'api-monitor',
+        description: 'Timed out agent',
+        confirmationDetails: undefined,
+        status: CoreToolCallStatus.Error,
+        kind: Kind.Agent,
         resultDisplay: {
           isSubagentProgress: true,
           agentName: 'api-monitor',
@@ -94,7 +99,12 @@ describe('<SubagentGroupDisplay />', () => {
         },
       },
       {
-        ...mockToolCalls[1],
+        callId: 'call-error',
+        name: 'db-manager',
+        description: 'Failed agent',
+        confirmationDetails: undefined,
+        status: CoreToolCallStatus.Error,
+        kind: Kind.Agent,
         resultDisplay: {
           isSubagentProgress: true,
           agentName: 'db-manager',
