@@ -87,6 +87,32 @@ export enum SubagentState {
   COMPLETED = 'completed',
   ERROR = 'error',
   CANCELLED = 'cancelled',
+  TIMED_OUT = 'timed_out',
+}
+
+/**
+ * Maps an executor termination reason to the terminal state exposed to the
+ * parent orchestrator and the user interface.
+ */
+export function getSubagentStateForTermination(
+  reason: AgentTerminateMode,
+): SubagentState {
+  switch (reason) {
+    case AgentTerminateMode.GOAL:
+      return SubagentState.COMPLETED;
+    case AgentTerminateMode.ABORTED:
+      return SubagentState.CANCELLED;
+    case AgentTerminateMode.TIMEOUT:
+      return SubagentState.TIMED_OUT;
+    case AgentTerminateMode.ERROR:
+    case AgentTerminateMode.MAX_TURNS:
+    case AgentTerminateMode.ERROR_NO_COMPLETE_TASK_CALL:
+      return SubagentState.ERROR;
+    default: {
+      void (reason satisfies never);
+      return SubagentState.ERROR;
+    }
+  }
 }
 
 export interface SubagentActivityItem {
