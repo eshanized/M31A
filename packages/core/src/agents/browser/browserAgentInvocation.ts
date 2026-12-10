@@ -24,7 +24,6 @@ import {
   type SubagentActivityEvent,
   type SubagentProgress,
   type SubagentActivityItem,
-  AgentTerminateMode,
   isToolActivityError,
   SubagentState,
   getSubagentStateForTermination,
@@ -324,15 +323,21 @@ export class BrowserAgentInvocation extends BaseToolInvocation<
         );
       }
 
-      const resultContent = `Browser agent finished.
-Termination Reason: ${output.terminate_reason}
-Result:
-${output.result}`;
-
-      // Keep browser-agent terminal states consistent with local subagents.
+      // Keep browser-agent terminal states and parent-facing output
+      // consistent with the local subagent invocation paths.
       const progressState = getSubagentStateForTermination(
         output.terminate_reason,
       );
+      const completed = progressState === SubagentState.COMPLETED;
+      const resultContent = completed
+        ? `Browser agent completed successfully.
+Termination Reason: ${output.terminate_reason}
+Result:
+${output.result}`
+        : `Browser agent did not complete successfully.
+Termination Reason: ${output.terminate_reason}
+Partial result:
+${output.result}`;
 
       const progress: SubagentProgress = {
         isSubagentProgress: true,
@@ -350,6 +355,11 @@ ${output.result}`;
       return {
         llmContent: [{ text: resultContent }],
         returnDisplay: progress,
+        data: {
+          subagentState: progressState,
+          terminateReason: output.terminate_reason,
+          completed,
+        },
       };
     } catch (error) {
       const rawErrorMessage =
