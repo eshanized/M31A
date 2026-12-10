@@ -250,6 +250,8 @@ export const SubagentGroupDisplay: React.FC<SubagentGroupDisplayProps> = ({
                 return <Text color={theme.status.success}>✓</Text>;
               case SubagentState.CANCELLED:
                 return <Text color={theme.status.warning}>ℹ</Text>;
+              case SubagentState.TIMED_OUT:
+                return <Text color={theme.status.warning}>⌛</Text>;
               case SubagentState.ERROR:
                 return <Text color={theme.status.error}>✗</Text>;
               default:
