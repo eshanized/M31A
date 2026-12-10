@@ -195,6 +195,63 @@ describe('LocalSessionInvocation', () => {
       expect(display.terminateReason).toBe(AgentTerminateMode.GOAL);
     });
 
+    it.each([
+      {
+        reason: AgentTerminateMode.TIMEOUT,
+        expectedState: SubagentState.TIMED_OUT,
+      },
+      {
+        reason: AgentTerminateMode.MAX_TURNS,
+        expectedState: SubagentState.ERROR,
+      },
+      {
+        reason: AgentTerminateMode.ERROR,
+        expectedState: SubagentState.ERROR,
+      },
+      {
+        reason: AgentTerminateMode.ERROR_NO_COMPLETE_TASK_CALL,
+        expectedState: SubagentState.ERROR,
+      },
+    ])(
+      'should preserve partial output and expose $reason as a non-success state',
+      async ({ reason, expectedState }) => {
+        const mockSession = setupMockSession({
+          output: {
+            result: 'Partial findings from child',
+            terminate_reason: reason,
+          },
+        });
+        const invocation = new LocalSessionInvocation(
+          testDefinition,
+          mockContext,
+          { query: 'Continue with partial evidence' },
+          mockMessageBus,
+        );
+        const updateOutput = vi.fn();
+
+        const result = await invocation.execute({
+          abortSignal: new AbortController().signal,
+          updateOutput,
+        });
+
+        const display = result.returnDisplay as SubagentProgress;
+        expect(display.state).toBe(expectedState);
+        expect(display.terminateReason).toBe(reason);
+        expect(display.result).toBe('Partial findings from child');
+        expect(result.data).toEqual({
+          subagentState: expectedState,
+          terminateReason: reason,
+          completed: false,
+        });
+        expect(result.llmContent).toEqual([
+          {
+            text: expect.stringContaining('did not complete successfully'),
+          },
+        ]);
+        expect(mockSession.getResult).toHaveBeenCalledTimes(1);
+      },
+    );
+
     it('should stream THOUGHT_CHUNK activity', async () => {
       const mockSession = setupMockSession({});
       const params = { query: 'think' };
