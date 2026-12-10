@@ -52,6 +52,7 @@ import type { HookSystem } from '../hooks/hookSystem.js';
 import { LlmRole } from '../telemetry/types.js';
 import { BINARY_INJECTION_KEY } from '../utils/generateContentResponseUtilities.js';
 import type { ResumedSessionData } from '../services/chatRecordingTypes.js';
+import { convertSessionToClientHistory } from '../utils/sessionUtils.js';
 import { Turn, M31aEventType } from './turn.js';
 
 // Mock fs module to prevent actual file system operations during tests
@@ -900,7 +901,7 @@ describe('M31aChat', () => {
       ).resolves.not.toThrow();
     });
 
-    it('should roll back the un-responded user turn from history when InvalidStreamError is thrown', async () => {
+    it('should preserve the un-responded user turn and partial response in history when InvalidStreamError is thrown (issue #161)', async () => {
       const initialHistoryLength = chat.agentHistory.length;
 
       // Setup: Stream with text but no finish reason and no tool call (will trigger InvalidStreamError)
@@ -944,8 +945,20 @@ describe('M31aChat', () => {
         })(),
       ).rejects.toThrow(InvalidStreamError);
 
-      // Verify history has been rolled back to its initial state
-      expect(chat.agentHistory.length).toBe(initialHistoryLength);
+      // Continuation context is preserved (issue #161): the original
+      // user prompt stays, followed by the restored model turn carrying
+      // the interruption marker.
+      expect(chat.agentHistory.length).toBe(initialHistoryLength + 2);
+      const preservedTurns = chat.agentHistory.get();
+      expect(
+        preservedTurns[initialHistoryLength].content.parts?.[0]?.text,
+      ).toBe('test message to roll back');
+      expect(preservedTurns[initialHistoryLength + 1].content.role).toBe(
+        'model',
+      );
+      expect(
+        preservedTurns[initialHistoryLength + 1].content.parts?.[0]?.text,
+      ).toContain(INTERRUPTED_RESPONSE_PLACEHOLDER);
     });
 
     it('should preserve function responses and matching model turn when empty stream response is received', async () => {
@@ -1564,7 +1577,7 @@ describe('M31aChat', () => {
       recordMessageTokensSpy.mockRestore();
     });
 
-    it('should sync the chat recording service on history rollback when InvalidStreamError is thrown', async () => {
+    it('should sync the chat recording service on history preservation when InvalidStreamError is thrown', async () => {
       const initialHistoryLength = chat.agentHistory.length;
       const updateSpy = vi.spyOn(
         chat.getChatRecordingService(),
@@ -1606,15 +1619,16 @@ describe('M31aChat', () => {
         })(),
       ).rejects.toThrow(InvalidStreamError);
 
-      // Verify history has been rolled back to its initial state
-      expect(chat.agentHistory.length).toBe(initialHistoryLength);
+      // The user prompt and restored interrupted model turn are preserved
+      // in history (issue #161) and synced to the recording service.
+      expect(chat.agentHistory.length).toBe(initialHistoryLength + 2);
       // Verify chatRecordingService.updateMessagesFromHistory was called to sync the disk
       expect(updateSpy).toHaveBeenCalled();
 
       updateSpy.mockRestore();
     });
 
-    it('should roll back the un-responded user turn from history when the stream is aborted/cancelled', async () => {
+    it('should preserve the un-responded user turn and partial response in history when the stream is aborted/cancelled (issue #161)', async () => {
       const initialHistoryLength = chat.agentHistory.length;
       const abortController = new AbortController();
 
@@ -1654,11 +1668,17 @@ describe('M31aChat', () => {
         })(),
       ).rejects.toThrow();
 
-      // Verify history has been rolled back to its initial state
-      expect(chat.agentHistory.length).toBe(initialHistoryLength);
+      // The user prompt is preserved with the received partial text and
+      // interruption marker (issue #161), not rolled back.
+      expect(chat.agentHistory.length).toBe(initialHistoryLength + 2);
+      const abortTurns = chat.agentHistory.get();
+      const abortMarkerText =
+        abortTurns[initialHistoryLength + 1].content.parts?.[0]?.text ?? '';
+      expect(abortMarkerText).toContain('some text');
+      expect(abortMarkerText).toContain('(cause: cancelled');
     });
 
-    it('should roll back the un-responded user turn from history when stream consumption is broken out of early', async () => {
+    it('should preserve the un-responded user turn and partial response in history when stream consumption is broken out of early (issue #161)', async () => {
       const initialHistoryLength = chat.agentHistory.length;
 
       // Setup: A multi-chunk stream that would succeed if fully consumed
@@ -1707,11 +1727,17 @@ describe('M31aChat', () => {
         break; // Trigger early exit, calling generator.return() under the hood
       }
 
-      // Verify history has been rolled back to its initial state because of the early exit
-      expect(chat.agentHistory.length).toBe(initialHistoryLength);
+      // The user prompt and the chunk received before the early exit are
+      // preserved with an interruption marker (issue #161).
+      expect(chat.agentHistory.length).toBe(initialHistoryLength + 2);
+      const earlyExitTurns = chat.agentHistory.get();
+      const earlyExitMarkerText =
+        earlyExitTurns[initialHistoryLength + 1].content.parts?.[0]?.text ?? '';
+      expect(earlyExitMarkerText).toContain('chunk 1');
+      expect(earlyExitMarkerText).toContain(INTERRUPTED_RESPONSE_PLACEHOLDER);
     });
 
-    it('should roll back the entire multi-turn request including function responses when a continuation stream is aborted/cancelled', async () => {
+    it('should preserve the entire multi-turn request including function responses when a continuation stream is aborted/cancelled (issue #161)', async () => {
       const initialHistoryLength = chat.agentHistory.length;
       const abortController = new AbortController();
 
@@ -1790,11 +1816,27 @@ describe('M31aChat', () => {
         })(),
       ).rejects.toThrow();
 
-      // Verify history has been rolled back entirely to initialHistoryLength (before the original prompt started)!
-      expect(chat.agentHistory.length).toBe(initialHistoryLength);
+      // The whole prompt series is preserved (issue #161): original user
+      // prompt, first model response, completed function response, and
+      // the aborted continuation's partial text with interruption marker.
+      // Completed tool results stay in history exactly once and are not
+      // replayed as new executions.
+      expect(chat.agentHistory.length).toBe(initialHistoryLength + 4);
+      const seriesTurns = chat.agentHistory.get();
+      expect(seriesTurns[initialHistoryLength].content.parts?.[0]?.text).toBe(
+        'user original prompt',
+      );
+      const responsePartCount = seriesTurns
+        .flatMap((t) => t.content.parts ?? [])
+        .filter((p) => !!p.functionResponse).length;
+      expect(responsePartCount).toBe(1);
+      const seriesMarkerText =
+        seriesTurns[initialHistoryLength + 3].content.parts?.[0]?.text ?? '';
+      expect(seriesMarkerText).toContain('partial model response before abort');
+      expect(seriesMarkerText).toContain('(cause: cancelled');
     });
 
-    it('should roll back the un-responded user turn from history when an ApiError is thrown', async () => {
+    it('should preserve the un-responded user turn in history when an ApiError is thrown (issue #161)', async () => {
       const initialHistoryLength = chat.agentHistory.length;
 
       // Setup: Stream that throws a standard API error
@@ -1818,8 +1860,14 @@ describe('M31aChat', () => {
         })(),
       ).rejects.toThrow('API rate limit reached');
 
-      // Verify history has been rolled back to its initial state
-      expect(chat.agentHistory.length).toBe(initialHistoryLength);
+      // The user prompt is preserved with a placeholder model turn
+      // carrying the provider error as its interruption cause.
+      expect(chat.agentHistory.length).toBe(initialHistoryLength + 2);
+      const apiErrorTurns = chat.agentHistory.get();
+      const apiErrorMarkerText =
+        apiErrorTurns[initialHistoryLength + 1].content.parts?.[0]?.text ?? '';
+      expect(apiErrorMarkerText).toContain(INTERRUPTED_RESPONSE_PLACEHOLDER);
+      expect(apiErrorMarkerText).toContain('API rate limit reached');
     });
 
     it('should throw InvalidStreamError when no tool call and no finish reason', async () => {
@@ -2972,9 +3020,15 @@ describe('M31aChat', () => {
       expect(mockLogContentRetry).toHaveBeenCalledTimes(3);
       expect(mockLogContentRetryFailure).toHaveBeenCalledTimes(1);
 
-      // History should be rolled back to exclude the un-responded user message.
+      // The un-responded user message is preserved for continuation
+      // (issue #161), followed by the interrupted-response placeholder.
       const history = chat.getHistory();
-      expect(history.length).toBe(0);
+      expect(history.length).toBe(2);
+      expect(history[0].parts?.[0]?.text).toBe('test');
+      expect(history[1].role).toBe('model');
+      expect(history[1].parts?.[0]?.text).toContain(
+        INTERRUPTED_RESPONSE_PLACEHOLDER,
+      );
     });
 
     describe('API error retry behavior', () => {
@@ -4788,8 +4842,17 @@ describe('M31aChat', () => {
         })(),
       ).rejects.toThrow('API error during binary injection stream');
 
-      // Verify that history has been preserved, and all 3 synthetic binary injection turns are kept.
-      expect(chat.agentHistory.length).toBe(initialHistoryLength + 3);
+      // Verify that history has been preserved: all 3 synthetic binary
+      // injection turns are kept, plus the placeholder model turn closing
+      // the failed stream (issue #161).
+      expect(chat.agentHistory.length).toBe(initialHistoryLength + 4);
+      const binaryTurns = chat.agentHistory.get();
+      const binaryMarkerText =
+        binaryTurns[initialHistoryLength + 3].content.parts?.[0]?.text ?? '';
+      expect(binaryMarkerText).toContain(INTERRUPTED_RESPONSE_PLACEHOLDER);
+      expect(binaryMarkerText).toContain(
+        'API error during binary injection stream',
+      );
     });
   });
 
@@ -7031,7 +7094,7 @@ describe('M31aChat', () => {
       });
     });
 
-    it('preserves durable repair of pre-existing broken history when the next sendMessageStream fails and rolls back', async () => {
+    it('preserves durable repair of pre-existing broken history when the next sendMessageStream fails', async () => {
       chat.setHistory([
         { id: 'u1', content: { role: 'user', parts: [{ text: 'Run tool' }] } },
         {
@@ -7071,11 +7134,12 @@ describe('M31aChat', () => {
         })(),
       ).rejects.toThrow('Transient network failure');
 
-      // The failed 'New user message after crash' turn must be rolled back,
-      // while the closing synthetic functionResponse + interrupted model turn remain intact!
-      const turnsAfterRollback = chat.agentHistory.get();
-      expect(turnsAfterRollback).toHaveLength(4);
-      expect(turnsAfterRollback[2].content).toEqual({
+      // The closing synthetic functionResponse + interrupted model turn
+      // remain intact, and the failed send's own user prompt is preserved
+      // with its placeholder model turn for continuation (issue #161).
+      const turnsAfterFailure = chat.agentHistory.get();
+      expect(turnsAfterFailure).toHaveLength(6);
+      expect(turnsAfterFailure[2].content).toEqual({
         role: 'user',
         parts: [
           {
@@ -7087,12 +7151,24 @@ describe('M31aChat', () => {
           },
         ],
       });
-      expect(turnsAfterRollback[3].content).toEqual({
+      expect(turnsAfterFailure[3].content).toEqual({
         role: 'model',
         parts: [
           {
             // The durable repair placeholder now also carries the failed
             // send's terminal cause (issue #161).
+            text: `${INTERRUPTED_RESPONSE_PLACEHOLDER} (cause: failed: Transient network failure)`,
+          },
+        ],
+      });
+      expect(turnsAfterFailure[4].content).toEqual({
+        role: 'user',
+        parts: [{ text: 'New user message after crash' }],
+      });
+      expect(turnsAfterFailure[5].content).toEqual({
+        role: 'model',
+        parts: [
+          {
             text: `${INTERRUPTED_RESPONSE_PLACEHOLDER} (cause: failed: Transient network failure)`,
           },
         ],
@@ -7878,11 +7954,17 @@ describe('M31aChat', () => {
       const cancelled = modelMessages[0];
       if (cancelled.type === 'm31a') {
         expect(cancelled.turnStatus).toBe('cancelled');
-        expect(String(cancelled.content)).toContain('first part');
+        // Canonical content now carries the partial text annexed with the
+        // interruption marker, matching model-facing history (issue #161).
+        expect(JSON.stringify(cancelled.content)).toContain('first part');
+        expect(JSON.stringify(cancelled.content)).toContain(
+          INTERRUPTED_RESPONSE_PLACEHOLDER,
+        );
       }
       expect(conversation?.assistantAttempts?.[0].status).toBe('cancelled');
-      // Agent (model) history rolled back as before; the journal keeps the
-      // preserved turn even after a subsequent history sync.
+      // Agent (model) history preserves the user prompt + interrupted
+      // model turn (issue #161); the journal keeps the preserved turn
+      // even after a subsequent history sync.
       service.updateMessagesFromHistory(chat.agentHistory.get());
       const afterSync = service.getConversation();
       expect(
@@ -7930,15 +8012,31 @@ describe('M31aChat', () => {
       );
       if (modelMsg?.type === 'm31a') {
         expect(modelMsg.turnStatus).toBe('failed');
-        expect(modelMsg.content).toBe('doomed partial output');
+        // Canonical content carries the partial output annexed with the
+        // interruption marker (issue #161).
+        expect(modelMsg.content).toEqual([
+          {
+            text: expect.stringContaining('doomed partial output'),
+          },
+        ]);
+        expect(JSON.stringify(modelMsg.content)).toContain(
+          INTERRUPTED_RESPONSE_PLACEHOLDER,
+        );
       } else {
         throw new Error('expected failed canonical m31a message');
       }
-      // Failed output is not in curated model history.
+      // The partial output IS in curated model history now, marked as
+      // interrupted, so a follow-up "Continue" can resume from it.
       const curatedTexts = chat
         .getHistory(true)
         .map((c) => (c.parts ?? []).map((p) => p.text ?? '').join(''));
-      expect(curatedTexts).not.toContain('doomed partial output');
+      expect(
+        curatedTexts.some(
+          (t) =>
+            t.startsWith('doomed partial output') &&
+            t.includes(INTERRUPTED_RESPONSE_PLACEHOLDER),
+        ),
+      ).toBe(true);
     });
 
     it('supersedes partial output after a mid-stream network failure and recovers on retry', async () => {
@@ -8030,7 +8128,11 @@ describe('M31aChat', () => {
       );
       if (modelMsg?.type === 'm31a') {
         expect(modelMsg.turnStatus).toBe('cancelled');
-        expect(modelMsg.content).toBe('');
+        // No text was received, so canonical content is the interruption
+        // placeholder (issue #161).
+        expect(modelMsg.content).toEqual([
+          { text: expect.stringContaining(INTERRUPTED_RESPONSE_PLACEHOLDER) },
+        ]);
       } else {
         throw new Error('expected cancelled m31a shell');
       }
@@ -8038,8 +8140,527 @@ describe('M31aChat', () => {
         status: 'cancelled',
         content: '',
       });
-      // Canonical in-memory history still rolled back for model context.
-      expect(chat.agentHistory.length).toBe(0);
+      // Canonical in-memory history preserves the prompt plus the
+      // placeholder model turn for continuation (issue #161).
+      expect(chat.agentHistory.length).toBe(2);
+      expect(chat.agentHistory.get()[1].content.role).toBe('model');
+    });
+
+    it('sends original task and partial progress to the model on Continue after a provider error (issue #161)', async () => {
+      await chat.initialize();
+      vi.mocked(mockContentGenerator.generateContentStream).mockImplementation(
+        async () =>
+          (async function* () {
+            yield textChunk('step 1 done; step 2 in progress');
+            throw new Error('provider stream dropped');
+          })(),
+      );
+
+      const failedStream = await chat.sendMessageStream(
+        { model: 'm31a-pro' },
+        'original long task',
+        'prompt-161-provider-error',
+        new AbortController().signal,
+        LlmRole.MAIN,
+      );
+      await expect(
+        (async () => {
+          for await (const _ of failedStream) {
+            // consume to trigger the provider error
+          }
+        })(),
+      ).rejects.toThrow('provider stream dropped');
+
+      let capturedContents: Content[] | undefined;
+      vi.mocked(
+        mockContentGenerator.generateContentStream,
+      ).mockImplementationOnce(async (params) => {
+        capturedContents = params.contents as Content[];
+        return (async function* () {
+          yield textChunk('resumed and finished', 'STOP');
+        })();
+      });
+
+      const resumedStream = await chat.sendMessageStream(
+        { model: 'm31a-pro' },
+        'Continue please',
+        'prompt-161-provider-error-continue',
+        new AbortController().signal,
+        LlmRole.MAIN,
+      );
+      for await (const _ of resumedStream) {
+        // consume
+      }
+
+      // The next request carries the original task, the partial progress
+      // marked as interrupted, and "Continue" as its own final turn —
+      // the two user turns are not coalesced together.
+      expect(capturedContents).toHaveLength(3);
+      expect(capturedContents![0]).toEqual({
+        role: 'user',
+        parts: [{ text: 'original long task' }],
+      });
+      expect(capturedContents![1].role).toBe('model');
+      const resumedMarkerText = capturedContents![1].parts?.[0]?.text ?? '';
+      expect(resumedMarkerText).toContain('step 1 done; step 2 in progress');
+      expect(resumedMarkerText).toContain(INTERRUPTED_RESPONSE_PLACEHOLDER);
+      expect(resumedMarkerText).toContain('provider stream dropped');
+      expect(capturedContents![2]).toEqual({
+        role: 'user',
+        parts: [{ text: 'Continue please' }],
+      });
+    });
+
+    it('restores equivalent continuation context from the journal after restart (issue #161)', async () => {
+      await chat.initialize();
+      const service = chat.getChatRecordingService();
+      vi.mocked(mockContentGenerator.generateContentStream).mockImplementation(
+        async () =>
+          (async function* () {
+            yield textChunk('restart partial progress');
+            throw new Error('provider stream dropped');
+          })(),
+      );
+
+      const failedStream = await chat.sendMessageStream(
+        { model: 'm31a-pro' },
+        'original long task',
+        'prompt-161-restart',
+        new AbortController().signal,
+        LlmRole.MAIN,
+      );
+      await expect(
+        (async () => {
+          for await (const _ of failedStream) {
+            // consume
+          }
+        })(),
+      ).rejects.toThrow('provider stream dropped');
+
+      // Simulate close/reopen: rebuild model-facing history purely from
+      // the persisted journal messages.
+      const journalMessages = service.getConversation()?.messages ?? [];
+      const restored = convertSessionToClientHistory(journalMessages);
+      const roleAndText = (turns: typeof restored) =>
+        turns.map((t) => [
+          t.content.role,
+          (t.content.parts ?? []).map((p) => p.text ?? '').join(''),
+        ]);
+      expect(roleAndText(restored)).toEqual(
+        roleAndText(chat.getHistoryTurns(true)),
+      );
+      expect(restored).toHaveLength(2);
+      expect(restored[1].content.parts?.[0]?.text).toContain(
+        'restart partial progress',
+      );
+
+      const restartedChat = new M31aChat(mockConfig);
+      restartedChat.setHistory(restored);
+      let capturedContents: Content[] | undefined;
+      vi.mocked(
+        mockContentGenerator.generateContentStream,
+      ).mockImplementationOnce(async (params) => {
+        capturedContents = params.contents as Content[];
+        return (async function* () {
+          yield textChunk('continued after restart', 'STOP');
+        })();
+      });
+
+      const resumedStream = await restartedChat.sendMessageStream(
+        { model: 'm31a-pro' },
+        'Continue please',
+        'prompt-161-restart-continue',
+        new AbortController().signal,
+        LlmRole.MAIN,
+      );
+      for await (const _ of resumedStream) {
+        // consume
+      }
+
+      expect(capturedContents).toHaveLength(3);
+      expect(capturedContents![0].parts?.[0]?.text).toBe('original long task');
+      expect(capturedContents![1].parts?.[0]?.text).toContain(
+        'restart partial progress',
+      );
+      expect(capturedContents![2]).toEqual({
+        role: 'user',
+        parts: [{ text: 'Continue please' }],
+      });
+    });
+
+    it('preserves continuation context across a model switch after interruption (issue #161)', async () => {
+      await chat.initialize();
+      const service = chat.getChatRecordingService();
+      vi.mocked(mockContentGenerator.generateContentStream).mockImplementation(
+        async () =>
+          (async function* () {
+            yield textChunk('progress under first model');
+            throw new Error('provider stream dropped');
+          })(),
+      );
+
+      const failedStream = await chat.sendMessageStream(
+        { model: 'm31a-2.0-flash' },
+        'original long task',
+        'prompt-161-model-after',
+        new AbortController().signal,
+        LlmRole.MAIN,
+      );
+      await expect(
+        (async () => {
+          for await (const _ of failedStream) {
+            // consume
+          }
+        })(),
+      ).rejects.toThrow('provider stream dropped');
+      expect(service.getConversation()?.assistantAttempts?.[0].model).toBe(
+        'm31a-2.0-flash',
+      );
+
+      mockConfig.setModel('m31a-3-pro');
+      let capturedModel: unknown;
+      let capturedContents: Content[] | undefined;
+      vi.mocked(
+        mockContentGenerator.generateContentStream,
+      ).mockImplementationOnce(async (params) => {
+        capturedModel = params.model;
+        capturedContents = params.contents as Content[];
+        return (async function* () {
+          yield textChunk('continued under new model', 'STOP');
+        })();
+      });
+
+      const resumedStream = await chat.sendMessageStream(
+        { model: 'm31a-3-pro' },
+        'Continue please',
+        'prompt-161-model-after-continue',
+        new AbortController().signal,
+        LlmRole.MAIN,
+      );
+      for await (const _ of resumedStream) {
+        // consume
+      }
+
+      expect(capturedModel).toBe('m31a-3-pro');
+      expect(capturedContents).toHaveLength(3);
+      expect(capturedContents![0].parts?.[0]?.text).toBe('original long task');
+      expect(capturedContents![1].parts?.[0]?.text).toContain(
+        'progress under first model',
+      );
+    });
+
+    it('does not mix turns when the model switches during an active stream (issue #161)', async () => {
+      await chat.initialize();
+      const service = chat.getChatRecordingService();
+      vi.mocked(mockContentGenerator.generateContentStream).mockImplementation(
+        async () =>
+          (async function* () {
+            yield textChunk('partial under original model');
+            // The user switches model mid-stream; the in-flight turn must
+            // stay attributed to (and preserved under) the original model.
+            mockConfig.setModel('m31a-3-pro');
+            throw new Error('provider stream dropped');
+          })(),
+      );
+
+      const failedStream = await chat.sendMessageStream(
+        { model: 'm31a-2.0-flash' },
+        'original long task',
+        'prompt-161-model-during',
+        new AbortController().signal,
+        LlmRole.MAIN,
+      );
+      await expect(
+        (async () => {
+          for await (const _ of failedStream) {
+            // consume
+          }
+        })(),
+      ).rejects.toThrow('provider stream dropped');
+
+      expect(service.getConversation()?.assistantAttempts?.[0].model).toBe(
+        'm31a-2.0-flash',
+      );
+      const turnsAfterFailure = chat.agentHistory.get();
+      expect(turnsAfterFailure).toHaveLength(2);
+      expect(turnsAfterFailure[1].content.parts?.[0]?.text).toContain(
+        'partial under original model',
+      );
+    });
+
+    it('preserves completed tool results in history when the continuation stream is interrupted (issue #161)', async () => {
+      vi.mocked(
+        mockContentGenerator.generateContentStream,
+      ).mockImplementationOnce(async () =>
+        (async function* () {
+          yield {
+            candidates: [
+              {
+                content: {
+                  role: 'model',
+                  parts: [
+                    {
+                      functionCall: {
+                        id: 'call-161',
+                        name: 'run_shell_command',
+                        args: { command: 'npm test' },
+                      },
+                    },
+                  ],
+                },
+                finishReason: 'STOP',
+              },
+            ],
+          } as unknown as GenerateContentResponse;
+        })(),
+      );
+
+      const toolStream = await chat.sendMessageStream(
+        { model: 'm31a-pro' },
+        'run the tests',
+        'prompt-161-tool',
+        new AbortController().signal,
+        LlmRole.MAIN,
+      );
+      for await (const _ of toolStream) {
+        // consume: tool call completes, model turn enters history
+      }
+
+      vi.mocked(mockContentGenerator.generateContentStream).mockImplementation(
+        async () =>
+          (async function* () {
+            yield textChunk('analyzing pass output');
+            throw new Error('provider stream dropped');
+          })(),
+      );
+      const failedStream = await chat.sendMessageStream(
+        { model: 'm31a-pro' },
+        [
+          {
+            functionResponse: {
+              id: 'call-161',
+              name: 'run_shell_command',
+              response: { output: 'PASS' },
+            },
+          },
+        ],
+        'prompt-161-tool',
+        new AbortController().signal,
+        LlmRole.MAIN,
+      );
+      await expect(
+        (async () => {
+          for await (const _ of failedStream) {
+            // consume
+          }
+        })(),
+      ).rejects.toThrow('provider stream dropped');
+
+      const turns = chat.agentHistory.get();
+      expect(turns).toHaveLength(4);
+      const allParts = turns.flatMap((t) => t.content.parts ?? []);
+      expect(
+        allParts.filter((p) => p.functionCall?.id === 'call-161'),
+      ).toHaveLength(1);
+      expect(
+        allParts.filter((p) => p.functionResponse?.id === 'call-161'),
+      ).toHaveLength(1);
+      expect(turns[3].content.parts?.[0]?.text).toContain(
+        'analyzing pass output',
+      );
+
+      let capturedContents: Content[] | undefined;
+      vi.mocked(
+        mockContentGenerator.generateContentStream,
+      ).mockImplementationOnce(async (params) => {
+        capturedContents = params.contents as Content[];
+        return (async function* () {
+          yield textChunk('summarized the pass', 'STOP');
+        })();
+      });
+      const resumedStream = await chat.sendMessageStream(
+        { model: 'm31a-pro' },
+        'Continue please',
+        'prompt-161-tool-continue',
+        new AbortController().signal,
+        LlmRole.MAIN,
+      );
+      for await (const _ of resumedStream) {
+        // consume
+      }
+      const capturedParts = (capturedContents ?? []).flatMap(
+        (c) => c.parts ?? [],
+      );
+      expect(
+        capturedParts.filter((p) => p.functionCall?.id === 'call-161'),
+      ).toHaveLength(1);
+      expect(
+        capturedParts.filter((p) => p.functionResponse?.id === 'call-161'),
+      ).toHaveLength(1);
+      expect(capturedContents!.at(-1)).toEqual({
+        role: 'user',
+        parts: [{ text: 'Continue please' }],
+      });
+    });
+
+    it('closes an unanswered tool call with an interrupted response when the user continues instead (issue #161)', async () => {
+      vi.mocked(
+        mockContentGenerator.generateContentStream,
+      ).mockImplementationOnce(async () =>
+        (async function* () {
+          yield {
+            candidates: [
+              {
+                content: {
+                  role: 'model',
+                  parts: [
+                    {
+                      functionCall: {
+                        id: 'call-161-unanswered',
+                        name: 'run_shell_command',
+                        args: { command: 'npm test' },
+                      },
+                    },
+                  ],
+                },
+                finishReason: 'STOP',
+              },
+            ],
+          } as unknown as GenerateContentResponse;
+        })(),
+      );
+      const toolStream = await chat.sendMessageStream(
+        { model: 'm31a-pro' },
+        'run the tests',
+        'prompt-161-tool-unanswered',
+        new AbortController().signal,
+        LlmRole.MAIN,
+      );
+      for await (const _ of toolStream) {
+        // consume: model turn with the tool call enters history, but the
+        // tool never executes (interrupted before execution).
+      }
+
+      let capturedContents: Content[] | undefined;
+      vi.mocked(
+        mockContentGenerator.generateContentStream,
+      ).mockImplementationOnce(async (params) => {
+        capturedContents = params.contents as Content[];
+        return (async function* () {
+          yield textChunk('acknowledged interruption', 'STOP');
+        })();
+      });
+      const resumedStream = await chat.sendMessageStream(
+        { model: 'm31a-pro' },
+        'Continue please',
+        'prompt-161-tool-unanswered-continue',
+        new AbortController().signal,
+        LlmRole.MAIN,
+      );
+      for await (const _ of resumedStream) {
+        // consume
+      }
+
+      const capturedParts = (capturedContents ?? []).flatMap(
+        (c) => c.parts ?? [],
+      );
+      expect(
+        capturedParts.filter(
+          (p) => p.functionCall?.id === 'call-161-unanswered',
+        ),
+      ).toHaveLength(1);
+      // The unexecuted call is closed with an interrupted response, so
+      // the model cannot mistake it for a completed result.
+      expect(
+        capturedParts.filter(
+          (p) =>
+            p.functionResponse?.response?.['error'] ===
+            INTERRUPTED_TOOL_RESPONSE_ERROR,
+        ),
+      ).toHaveLength(1);
+      expect(capturedContents!.at(-1)).toEqual({
+        role: 'user',
+        parts: [{ text: 'Continue please' }],
+      });
+    });
+
+    it('preserves continuation context with context management enabled (issue #161)', async () => {
+      vi.mocked(mockConfig.isContextManagementEnabled).mockReturnValue(true);
+      await chat.initialize();
+      vi.mocked(mockContentGenerator.generateContentStream).mockImplementation(
+        async () =>
+          (async function* () {
+            yield textChunk('cm partial progress');
+            throw new Error('provider stream dropped');
+          })(),
+      );
+
+      const failedStream = await chat.sendMessageStream(
+        { model: 'm31a-pro' },
+        'cm original task',
+        'prompt-161-cm',
+        new AbortController().signal,
+        LlmRole.MAIN,
+      );
+      await expect(
+        (async () => {
+          for await (const _ of failedStream) {
+            // consume
+          }
+        })(),
+      ).rejects.toThrow('provider stream dropped');
+
+      const turns = chat.agentHistory.get();
+      expect(
+        turns.filter(
+          (t) =>
+            t.content.role === 'user' &&
+            t.content.parts?.some((p) => p.text === 'cm original task'),
+        ),
+      ).toHaveLength(1);
+      expect(turns.at(-1)?.content.role).toBe('model');
+      expect(turns.at(-1)?.content.parts?.[0]?.text).toContain(
+        'cm partial progress',
+      );
+
+      // With context management the client records the follow-up user
+      // turn and syncs history before sending; simulate that hand-off.
+      chat.setHistory([
+        ...turns,
+        {
+          id: 'cm-continue-user',
+          content: { role: 'user', parts: [{ text: 'Continue please' }] },
+        },
+      ]);
+      let capturedContents: Content[] | undefined;
+      vi.mocked(
+        mockContentGenerator.generateContentStream,
+      ).mockImplementationOnce(async (params) => {
+        capturedContents = params.contents as Content[];
+        return (async function* () {
+          yield textChunk('cm resumed', 'STOP');
+        })();
+      });
+      const resumedStream = await chat.sendMessageStream(
+        { model: 'm31a-pro' },
+        'Continue please',
+        'prompt-161-cm-continue',
+        new AbortController().signal,
+        LlmRole.MAIN,
+      );
+      for await (const _ of resumedStream) {
+        // consume
+      }
+
+      expect(capturedContents).toHaveLength(3);
+      expect(capturedContents![0].parts?.[0]?.text).toBe('cm original task');
+      expect(capturedContents![1].parts?.[0]?.text).toContain(
+        'cm partial progress',
+      );
+      expect(capturedContents![2]).toEqual({
+        role: 'user',
+        parts: [{ text: 'Continue please' }],
+      });
     });
 
     it('delegates orderly-shutdown flush to the recording service', async () => {
