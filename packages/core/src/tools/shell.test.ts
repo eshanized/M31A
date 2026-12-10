@@ -396,7 +396,7 @@ describe('ShellTool', () => {
         let capturedPid: number | undefined;
 
         try {
-          const command = `sleep 10 >/dev/null 2>&1 &\\nrm -rf ${JSON.stringify(tempDir)}`;
+          const command = `sleep 10 >/dev/null 2>&1 &\nrm -rf ${JSON.stringify(tempDir)}`;
           const wrappedCommand = (
             invocation as unknown as {
               wrapCommandForBackgroundPIDs(
@@ -418,7 +418,7 @@ describe('ShellTool', () => {
           expect(fs.existsSync(tempFilePath)).toBe(true);
 
           const pidText = fs.readFileSync(tempFilePath, 'utf8').trim();
-          capturedPid = Number(pidText.split(/\\s+/)[0]);
+          capturedPid = Number(pidText.split(/\s+/)[0]);
           expect(Number.isInteger(capturedPid)).toBe(true);
           expect(capturedPid).toBeGreaterThan(0);
         } finally {
