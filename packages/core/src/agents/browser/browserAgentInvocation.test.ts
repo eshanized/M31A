@@ -376,9 +376,9 @@ describe('BrowserAgentInvocation', () => {
           terminateReason: reason,
           completed: false,
         });
-        expect((result.llmContent as Array<{ text: string }>)[0].text).toContain(
-          'did not complete successfully',
-        );
+        expect(
+          (result.llmContent as Array<{ text: string }>)[0].text,
+        ).toContain('did not complete successfully');
       },
     );
 
