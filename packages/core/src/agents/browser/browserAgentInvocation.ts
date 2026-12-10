@@ -27,6 +27,7 @@ import {
   AgentTerminateMode,
   isToolActivityError,
   SubagentState,
+  getSubagentStateForTermination,
 } from '../types.js';
 import type { MessageBus } from '../../confirmation-bus/message-bus.js';
 import { createBrowserAgentDefinition } from './browserAgentFactory.js';
@@ -328,18 +329,10 @@ Termination Reason: ${output.terminate_reason}
 Result:
 ${output.result}`;
 
-      // Map terminate_reason to the correct SubagentProgress state.
-      // GOAL = agent completed its task normally.
-      // ABORTED = user cancelled.
-      // Others (ERROR, MAX_TURNS, ERROR_NO_COMPLETE_TASK_CALL) = error.
-      let progressState: SubagentState;
-      if (output.terminate_reason === AgentTerminateMode.ABORTED) {
-        progressState = SubagentState.CANCELLED;
-      } else if (output.terminate_reason === AgentTerminateMode.GOAL) {
-        progressState = SubagentState.COMPLETED;
-      } else {
-        progressState = SubagentState.ERROR;
-      }
+      // Keep browser-agent terminal states consistent with local subagents.
+      const progressState = getSubagentStateForTermination(
+        output.terminate_reason,
+      );
 
       const progress: SubagentProgress = {
         isSubagentProgress: true,
