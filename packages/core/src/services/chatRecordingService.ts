@@ -2044,7 +2044,11 @@ export class ChatRecordingService {
   getLastInterruptionCause(): { attemptId: string; cause: string } | undefined {
     let latest: AssistantAttemptRecord | undefined;
     for (const attempt of this.attemptsMap.values()) {
-      if (attempt.status !== 'failed' && attempt.status !== 'cancelled') {
+      if (
+        attempt.status !== 'failed' &&
+        attempt.status !== 'cancelled' &&
+        attempt.status !== 'interrupted'
+      ) {
         continue;
       }
       const stamp = attempt.completedAt ?? attempt.updatedAt;
