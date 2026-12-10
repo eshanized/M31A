@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import {
   vi,
   describe,
@@ -92,6 +93,7 @@ interface TestableMockMessageBus extends MessageBus {
 
 const originalComSpec = process.env['ComSpec'];
 const itWindowsOnly = process.platform === 'win32' ? it : it.skip;
+const itPosixOnly = process.platform === 'win32' ? it.skip : it;
 
 describe('ShellTool', () => {
   beforeAll(async () => {
@@ -382,6 +384,55 @@ describe('ShellTool', () => {
       expect(result.llmContent).toContain('Background PIDs: 67890');
       expect(fs.existsSync(extractedTmpFile)).toBe(false);
     });
+
+    itPosixOnly(
+      'recreates a removed process-group directory in the EXIT trap and retains background PIDs',
+      () => {
+        const invocation = shellTool.build({ command: 'true' });
+        const tempDir = fs.mkdtempSync(
+          path.join(os.tmpdir(), 'm31a-shell-trap-recovery-'),
+        );
+        const tempFilePath = path.join(tempDir, 'bgpids.tmp');
+        let capturedPid: number | undefined;
+
+        try {
+          const command = `sleep 10 >/dev/null 2>&1 &\\nrm -rf ${JSON.stringify(tempDir)}`;
+          const wrappedCommand = (
+            invocation as unknown as {
+              wrapCommandForBackgroundPIDs(
+                command: string,
+                tempFilePath: string,
+                isWindows: boolean,
+              ): string;
+            }
+          ).wrapCommandForBackgroundPIDs(command, tempFilePath, false);
+
+          const result = spawnSync('/bin/bash', ['-c', wrappedCommand], {
+            encoding: 'utf8',
+            timeout: 5000,
+          });
+
+          if (result.error) throw result.error;
+          expect(result.status).toBe(0);
+          expect(result.stderr).not.toContain('No such file or directory');
+          expect(fs.existsSync(tempFilePath)).toBe(true);
+
+          const pidText = fs.readFileSync(tempFilePath, 'utf8').trim();
+          capturedPid = Number(pidText.split(/\\s+/)[0]);
+          expect(Number.isInteger(capturedPid)).toBe(true);
+          expect(capturedPid).toBeGreaterThan(0);
+        } finally {
+          if (capturedPid && Number.isInteger(capturedPid)) {
+            try {
+              process.kill(capturedPid, 'SIGTERM');
+            } catch {
+              // The background process may already have exited.
+            }
+          }
+          fs.rmSync(tempDir, { recursive: true, force: true });
+        }
+      },
+    );
 
     it('should disable PTY execution when interactive shell is unavailable', async () => {
       (mockConfig.getEnableInteractiveShell as Mock).mockReturnValue(true);
