@@ -113,7 +113,9 @@ export const SubagentGroupDisplay: React.FC<SubagentGroupDisplayProps> = ({
     } else if (terminalSummary.length > 0) {
       const runningSummary =
         runningCount > 0 ? `${runningCount} running, ` : '';
-      headerText = `${toolCalls.length} Agents (${runningSummary}${terminalSummary.join(', ')})${allTerminal ? '' : '...'}`;
+      headerText =
+        `${toolCalls.length} Agents (${runningSummary}${terminalSummary.join(', ')})` +
+        (allTerminal ? '' : '...');
     } else {
       headerText = `Running ${toolCalls.length} Agents...`;
     }
