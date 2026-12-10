@@ -185,7 +185,7 @@ describe('LocalSessionInvocation', () => {
       expect(result.llmContent).toEqual([
         {
           text: expect.stringContaining(
-            "Subagent 'MockAgent' finished.\nTermination Reason: GOAL\nResult:\nAnalysis complete.",
+            "Subagent 'MockAgent' completed successfully.\nTermination Reason: GOAL\nResult:\nAnalysis complete.",
           ),
         },
       ]);
