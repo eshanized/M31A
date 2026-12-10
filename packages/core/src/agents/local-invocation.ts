@@ -10,6 +10,7 @@ import {
   type AgentInputs,
   AgentTerminateMode,
   SubagentState,
+  getSubagentStateForTermination,
 } from './types.js';
 import type { z } from 'zod';
 import type { MessageBus } from '../confirmation-bus/message-bus.js';
@@ -97,7 +98,11 @@ export class LocalSubagentInvocation extends BaseToolInvocation<
         throw cancelError;
       }
 
-      const progress = tracker.buildProgress(SubagentState.COMPLETED, {
+      const progressState = getSubagentStateForTermination(
+        output.terminate_reason,
+      );
+      const completed = progressState === SubagentState.COMPLETED;
+      const progress = tracker.buildProgress(progressState, {
         result: output.result,
         terminateReason: output.terminate_reason,
       });
@@ -106,15 +111,25 @@ export class LocalSubagentInvocation extends BaseToolInvocation<
         updateOutput(progress);
       }
 
-      const resultContent = `Subagent '${this.definition.name}' finished.
+      const resultContent = completed
+        ? `Subagent '${this.definition.name}' completed successfully.
 Termination Reason: ${output.terminate_reason}
 Result:
+${output.result}`
+        : `Subagent '${this.definition.name}' did not complete successfully.
+Termination Reason: ${output.terminate_reason}
+Partial result:
 ${output.result}`;
 
       return {
         llmContent: [{ text: resultContent }],
         returnDisplay: progress,
-        data: { agentId: executor.agentId },
+        data: {
+          agentId: executor.agentId,
+          subagentState: progressState,
+          terminateReason: output.terminate_reason,
+          completed,
+        },
       };
     } catch (error) {
       debugLogger.error(`Subagent '${this.definition.name}' failed:`, error);
