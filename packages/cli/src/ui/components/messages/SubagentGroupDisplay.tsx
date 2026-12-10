@@ -67,6 +67,9 @@ export const SubagentGroupDisplay: React.FC<SubagentGroupDisplayProps> = ({
         case SubagentState.CANCELLED:
           headerText = 'Agent Cancelled';
           break;
+        case SubagentState.TIMED_OUT:
+          headerText = 'Agent Timed Out';
+          break;
         case SubagentState.ERROR:
           headerText = 'Agent Error';
           break;
@@ -80,21 +83,39 @@ export const SubagentGroupDisplay: React.FC<SubagentGroupDisplayProps> = ({
   } else {
     let completedCount = 0;
     let runningCount = 0;
+    let failedCount = 0;
+    let timedOutCount = 0;
+    let cancelledCount = 0;
     for (const tc of toolCalls) {
       const progress = tc.resultDisplay;
       if (isSubagentProgress(progress)) {
         if (progress.state === SubagentState.COMPLETED) completedCount++;
         else if (progress.state === SubagentState.RUNNING) runningCount++;
+        else if (progress.state === SubagentState.TIMED_OUT) timedOutCount++;
+        else if (progress.state === SubagentState.CANCELLED) cancelledCount++;
+        else if (progress.state === SubagentState.ERROR) failedCount++;
       } else {
         // It hasn't emitted progress yet, but it is "running"
         runningCount++;
       }
     }
 
-    if (completedCount === toolCalls.length) {
+    const terminalSummary = [
+      completedCount > 0 ? `${completedCount} completed` : undefined,
+      failedCount > 0 ? `${failedCount} failed` : undefined,
+      timedOutCount > 0 ? `${timedOutCount} timed out` : undefined,
+      cancelledCount > 0 ? `${cancelledCount} cancelled` : undefined,
+    ].filter((part): part is string => part !== undefined);
+
+    const allTerminal = runningCount === 0 && terminalSummary.length > 0;
+    if (allTerminal && completedCount === toolCalls.length) {
       headerText = `${toolCalls.length} Agents Completed`;
-    } else if (completedCount > 0) {
-      headerText = `${toolCalls.length} Agents (${runningCount} running, ${completedCount} completed)...`;
+    } else if (terminalSummary.length > 0) {
+      const runningSummary =
+        runningCount > 0 ? `${runningCount} running, ` : '';
+      headerText =
+        `${toolCalls.length} Agents (${runningSummary}${terminalSummary.join(', ')})` +
+        (allTerminal ? '' : '...');
     } else {
       headerText = `Running ${toolCalls.length} Agents...`;
     }
@@ -229,6 +250,8 @@ export const SubagentGroupDisplay: React.FC<SubagentGroupDisplayProps> = ({
                 return <Text color={theme.status.success}>✓</Text>;
               case SubagentState.CANCELLED:
                 return <Text color={theme.status.warning}>ℹ</Text>;
+              case SubagentState.TIMED_OUT:
+                return <Text color={theme.status.warning}>⌛</Text>;
               case SubagentState.ERROR:
                 return <Text color={theme.status.error}>✗</Text>;
               default:

@@ -70,6 +70,7 @@ import {
   INTERRUPTED_RESPONSE_PLACEHOLDER,
   formatInterruptedResponsePlaceholder,
   isInterruptedResponsePlaceholder,
+  buildInterruptedAssistantText,
   isSyntheticBinaryAckTurn,
 } from '../utils/historyHardening.js';
 export { INTERRUPTED_RESPONSE_PLACEHOLDER };
@@ -474,7 +475,6 @@ export class M31aChat {
   private lastPromptTokenCount: number;
   private callCounter = 0;
   agentHistory: AgentChatHistory;
-  private lastPromptId?: string;
   /**
    * Terminal status + error of the most recent failed/cancelled stream
    * attempt, captured so the synthetic interrupted-response placeholder
@@ -489,8 +489,6 @@ export class M31aChat {
    * same cause for a later, unrelated placeholder.
    */
   private consumedInterruptionAttemptId?: string;
-  private promptOriginalHistoryLength?: number;
-  private promptOriginalTokenCount?: number;
   private curatedTurnsCache?: {
     version: number;
     contextManagementEnabled: boolean;
@@ -604,26 +602,14 @@ export class M31aChat {
 
     // If history ended on an unanswered model tool call or an unanswered tool response
     // (e.g. cancelled tool call, interrupted stream, or user follow-up prompt), close it
-    // with dedicated synthetic turns BEFORE capturing rollback baselines so durable
+    // with dedicated synthetic turns BEFORE this send's turn is recorded so durable
     // repairs of pre-existing broken history survive if the upcoming turn fails or aborts.
     if (!isOriginalFunctionResponse) {
       this.closeUnansweredToolCallsTurn();
       this.closeUnansweredToolResponseTurn();
     }
 
-    const historyLengthBefore = this.agentHistory.length;
     const baselinePromptTokenCount = this.lastPromptTokenCount;
-
-    if (this.lastPromptId && this.lastPromptId !== prompt_id) {
-      this.promptOriginalHistoryLength = undefined;
-      this.promptOriginalTokenCount = undefined;
-    }
-    this.lastPromptId = prompt_id;
-
-    if (this.promptOriginalHistoryLength === undefined) {
-      this.promptOriginalHistoryLength = historyLengthBefore;
-      this.promptOriginalTokenCount = baselinePromptTokenCount;
-    }
 
     let streamDoneResolver: () => void;
     const streamDonePromise = new Promise<void>((resolve) => {
@@ -1047,11 +1033,10 @@ export class M31aChat {
             (caughtError instanceof Error &&
               (caughtError.name === 'CanceledError' ||
                 caughtError.name === 'FatalCancellationError'));
-          const originalLength = this.promptOriginalHistoryLength;
-          const originalTokenCount = this.promptOriginalTokenCount;
           // Any attempt still marked streaming here (abrupt generator
           // termination, or an error path that did not mark it) is closed
-          // durably before rollback so received text is not lost.
+          // durably before continuation preservation so received text is
+          // not lost.
           if (
             assistantTurn &&
             this.chatRecordingService.getAssistantAttemptStatus(
@@ -1065,7 +1050,7 @@ export class M31aChat {
           }
           // The placeholder closing the previous tool response was inserted
           // before this attempt's cause was known; attach it now, before
-          // rollback syncs the (surviving) placeholder turn to the journal.
+          // the history sync below persists the preserved turns.
           this.attachInterruptionCauseToPlaceholder();
           const preserveIds = assistantTurn
             ? [recordedUserMessageId, assistantTurn.messageId].filter(
@@ -1075,26 +1060,21 @@ export class M31aChat {
           const preserveOption = preserveIds?.length
             ? { preserveMessageIds: preserveIds }
             : undefined;
-          if (isAborted && originalLength !== undefined) {
-            this.agentHistory.rollback(originalLength);
-            this.chatRecordingService.updateMessagesFromHistory(
-              this.agentHistory.get(),
-              preserveOption,
-            );
-            if (originalTokenCount !== undefined) {
-              this.lastPromptTokenCount = originalTokenCount;
-            }
-            this.promptOriginalHistoryLength = undefined;
-            this.promptOriginalTokenCount = undefined;
-            this.lastPromptId = undefined;
-          } else if (!isOriginalFunctionResponse) {
-            this.agentHistory.rollback(historyLengthBefore);
-            this.chatRecordingService.updateMessagesFromHistory(
-              this.agentHistory.get(),
-              preserveOption,
-            );
-            this.lastPromptTokenCount = baselinePromptTokenCount;
-          }
+          // Preserve continuation context for the next send instead of
+          // rolling history back: the user/tool-response turn recorded by
+          // this send stays, and the interrupted assistant turn is
+          // promoted into model-facing history as its received partial
+          // text annexed with an interruption marker (or a placeholder
+          // when nothing was received). Rolling back removed the original
+          // task itself, so a follow-up "Continue" reached the model with
+          // neither the task nor any progress. Recorder preservation in
+          // the journal is not a substitute: it never reached the model.
+          this.preserveInterruptedTurnForContinuation({ assistantTurn });
+          this.chatRecordingService.updateMessagesFromHistory(
+            this.agentHistory.get(),
+            preserveOption,
+          );
+          this.lastPromptTokenCount = baselinePromptTokenCount;
         }
         streamDoneResolver!();
       }
@@ -1269,6 +1249,58 @@ export class M31aChat {
     if (journalCause) {
       this.consumedInterruptionAttemptId = journalCause.attemptId;
     }
+  }
+
+  /**
+   * Promotes the just-interrupted assistant turn into model-facing
+   * history so the next send can resume from it. The turn recorded by
+   * this send (user prompt or function responses) is already the
+   * trailing turn; the appended model turn carries the received partial
+   * text annexed with an interruption marker carrying the terminal
+   * cause, or a placeholder when no text was received. Completed tool
+   * rounds recorded by earlier sends of the same prompt series are
+   * untouched — including them in history does not replay their
+   * execution, which only ever happens for calls in a new stream.
+   * No-op when history does not end with a content-bearing user turn.
+   */
+  private preserveInterruptedTurnForContinuation(options: {
+    assistantTurn?: AssistantTurnHandle;
+  }): void {
+    const turns = this.agentHistory.get();
+    const last = turns[turns.length - 1];
+    if (
+      !last ||
+      last.content.role !== 'user' ||
+      !hasNonThoughtContent(last.content)
+    ) {
+      return;
+    }
+    const handle = options.assistantTurn;
+    let partialText = '';
+    let cause = this.pendingInterruptionCause;
+    if (handle) {
+      const attempt = this.chatRecordingService
+        .getAssistantAttempts(handle.messageId)
+        .find((a) => a.attemptId === handle.attemptId);
+      if (attempt?.status === 'completed') {
+        return;
+      }
+      if (attempt) {
+        partialText = attempt.content ?? '';
+        cause ??= `${attempt.status}${attempt.error ? `: ${attempt.error}` : ''}`;
+      }
+    }
+    const markerText = buildInterruptedAssistantText(partialText, cause);
+    this.pendingInterruptionCause = undefined;
+    const markerId =
+      handle?.messageId ??
+      this.chatRecordingService.recordSyntheticMessage('m31a', [
+        { text: markerText },
+      ]);
+    this.agentHistory.push({
+      id: markerId,
+      content: { role: 'model', parts: [{ text: markerText }] },
+    });
   }
 
   private extractBinaryInjections(

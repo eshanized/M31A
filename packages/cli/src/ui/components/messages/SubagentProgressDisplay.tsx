@@ -60,6 +60,9 @@ export const SubagentProgressDisplay: React.FC<
   if (progress.state === SubagentState.CANCELLED) {
     headerText = `Subagent ${progress.agentName} was cancelled.`;
     headerColor = theme.status.warning;
+  } else if (progress.state === SubagentState.TIMED_OUT) {
+    headerText = `Subagent ${progress.agentName} timed out.`;
+    headerColor = theme.status.warning;
   } else if (progress.state === SubagentState.ERROR) {
     headerText = `Subagent ${progress.agentName} failed.`;
     headerColor = theme.status.error;

@@ -3596,6 +3596,14 @@ describe('ChatRecordingService', () => {
       const loaded = await loadConversationRecord(filePath);
       const resumed = new ChatRecordingService(mockConfig);
       await resumed.initialize({ conversation: loaded!, filePath });
+      resumed.recoverInterruptedAssistantTurns();
+      expect(resumed.getLastInterruptionCause()).toMatchObject({
+        attemptId: first.attemptId,
+        cause: expect.stringContaining(
+          'interrupted: Session ended before the assistant turn completed.',
+        ),
+      });
+
       const second = resumed.beginAssistantTurn({ model: 'm31a-pro' });
       resumed.recordAssistantDelta(second, 'after torn tail');
       resumed.completeAssistantTurn(second, {

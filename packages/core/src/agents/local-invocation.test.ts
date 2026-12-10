@@ -202,7 +202,7 @@ describe('LocalSubagentInvocation', () => {
       expect(result.llmContent).toEqual([
         {
           text: expect.stringContaining(
-            "Subagent 'MockAgent' finished.\nTermination Reason: GOAL\nResult:\nAnalysis complete.",
+            "Subagent 'MockAgent' completed successfully.\nTermination Reason: GOAL\nResult:\nAnalysis complete.",
           ),
         },
       ]);
@@ -213,24 +213,54 @@ describe('LocalSubagentInvocation', () => {
       expect(display.terminateReason).toBe(AgentTerminateMode.GOAL);
     });
 
-    it('should show detailed UI for non-goal terminations (e.g., TIMEOUT)', async () => {
-      const mockOutput = {
-        result: 'Partial progress...',
-        terminate_reason: AgentTerminateMode.TIMEOUT,
-      };
-      mockExecutorInstance.run.mockResolvedValue(mockOutput);
+    it.each([
+      {
+        reason: AgentTerminateMode.TIMEOUT,
+        expectedState: SubagentState.TIMED_OUT,
+      },
+      {
+        reason: AgentTerminateMode.MAX_TURNS,
+        expectedState: SubagentState.ERROR,
+      },
+      {
+        reason: AgentTerminateMode.ERROR,
+        expectedState: SubagentState.ERROR,
+      },
+      {
+        reason: AgentTerminateMode.ERROR_NO_COMPLETE_TASK_CALL,
+        expectedState: SubagentState.ERROR,
+      },
+    ])(
+      'should expose $reason as a non-success terminal state',
+      async ({ reason, expectedState }) => {
+        mockExecutorInstance.run.mockResolvedValue({
+          result: 'Partial progress...',
+          terminate_reason: reason,
+        });
 
-      const result = await invocation.execute({
-        abortSignal: signal,
-        updateOutput,
-      });
+        const result = await invocation.execute({
+          abortSignal: signal,
+          updateOutput,
+        });
 
-      const display = result.returnDisplay as SubagentProgress;
-      expect(display.isSubagentProgress).toBe(true);
-      expect(display.state).toBe(SubagentState.COMPLETED);
-      expect(display.result).toBe('Partial progress...');
-      expect(display.terminateReason).toBe(AgentTerminateMode.TIMEOUT);
-    });
+        const display = result.returnDisplay as SubagentProgress;
+        expect(display.isSubagentProgress).toBe(true);
+        expect(display.state).toBe(expectedState);
+        expect(display.result).toBe('Partial progress...');
+        expect(display.terminateReason).toBe(reason);
+        expect(result.data).toMatchObject({
+          subagentState: expectedState,
+          terminateReason: reason,
+          completed: false,
+          agentId: 'test-agent-id',
+        });
+        expect(result.llmContent).toEqual([
+          expect.objectContaining({
+            text: expect.stringContaining('did not complete successfully'),
+          }),
+        ]);
+      },
+    );
 
     it('should stream THOUGHT_CHUNK activities from the executor, replacing the last running thought', async () => {
       mockExecutorInstance.run.mockImplementation(async () => {

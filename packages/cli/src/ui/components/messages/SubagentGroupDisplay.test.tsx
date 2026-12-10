@@ -82,6 +82,59 @@ describe('<SubagentGroupDisplay />', () => {
     expect(lastFrame()).toMatchSnapshot();
   });
 
+  it('summarizes failed and timed-out children instead of counting them as running', async () => {
+    const toolCalls: IndividualToolCallDisplay[] = [
+      {
+        callId: 'call-timeout',
+        name: 'api-monitor',
+        description: 'Timed out agent',
+        confirmationDetails: undefined,
+        status: CoreToolCallStatus.Error,
+        kind: Kind.Agent,
+        resultDisplay: {
+          isSubagentProgress: true,
+          agentName: 'api-monitor',
+          state: SubagentState.TIMED_OUT,
+          recentActivity: [],
+        },
+      },
+      {
+        callId: 'call-error',
+        name: 'db-manager',
+        description: 'Failed agent',
+        confirmationDetails: undefined,
+        status: CoreToolCallStatus.Error,
+        kind: Kind.Agent,
+        resultDisplay: {
+          isSubagentProgress: true,
+          agentName: 'db-manager',
+          state: SubagentState.ERROR,
+          recentActivity: [],
+        },
+      },
+    ];
+
+    const { lastFrame } = await renderSubagentGroup(toolCalls, 40);
+    expect(lastFrame()).toContain('2 Agents (1 failed, 1 timed out)');
+  });
+
+  it('renders a timed-out icon and label for a single collapsed agent', async () => {
+    const timedOutAgent: IndividualToolCallDisplay = {
+      ...mockToolCalls[0],
+      status: CoreToolCallStatus.Error,
+      resultDisplay: {
+        isSubagentProgress: true,
+        agentName: 'api-monitor',
+        state: SubagentState.TIMED_OUT,
+        recentActivity: [],
+      },
+    };
+
+    const { lastFrame } = await renderSubagentGroup([timedOutAgent], 40);
+    expect(lastFrame()).toContain('Agent Timed Out');
+    expect(lastFrame()).toContain('⌛');
+  });
+
   it('expands when availableTerminalHeight is undefined', async () => {
     const { lastFrame, rerender } = await renderSubagentGroup(
       mockToolCalls,
