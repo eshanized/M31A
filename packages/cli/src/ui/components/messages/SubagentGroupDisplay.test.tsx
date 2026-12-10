@@ -118,6 +118,23 @@ describe('<SubagentGroupDisplay />', () => {
     expect(lastFrame()).toContain('2 Agents (1 failed, 1 timed out)');
   });
 
+  it('renders a timed-out icon and label for a single collapsed agent', async () => {
+    const timedOutAgent: IndividualToolCallDisplay = {
+      ...mockToolCalls[0],
+      status: CoreToolCallStatus.Error,
+      resultDisplay: {
+        isSubagentProgress: true,
+        agentName: 'api-monitor',
+        state: SubagentState.TIMED_OUT,
+        recentActivity: [],
+      },
+    };
+
+    const { lastFrame } = await renderSubagentGroup([timedOutAgent], 40);
+    expect(lastFrame()).toContain('Agent Timed Out');
+    expect(lastFrame()).toContain('⌛');
+  });
+
   it('expands when availableTerminalHeight is undefined', async () => {
     const { lastFrame, rerender } = await renderSubagentGroup(
       mockToolCalls,
