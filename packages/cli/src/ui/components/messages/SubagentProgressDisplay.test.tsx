@@ -152,6 +152,20 @@ describe('<SubagentProgressDisplay />', () => {
     expect(lastFrame()).toMatchSnapshot();
   });
 
+  it('renders timed-out state distinctly from failure and completion', async () => {
+    const progress: SubagentProgress = {
+      isSubagentProgress: true,
+      agentName: 'TestAgent',
+      recentActivity: [],
+      state: SubagentState.TIMED_OUT,
+    };
+
+    const { lastFrame } = await render(
+      <SubagentProgressDisplay progress={progress} terminalWidth={80} />,
+    );
+    expect(lastFrame()).toContain('Subagent TestAgent timed out.');
+  });
+
   it('renders "Request cancelled." with the info icon', async () => {
     const progress: SubagentProgress = {
       isSubagentProgress: true,
