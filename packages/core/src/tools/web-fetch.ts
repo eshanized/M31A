@@ -631,6 +631,10 @@ class WebFetchToolInvocation extends BaseToolInvocation<
 
     let resolved: ResolvedWebPageContent;
     if (isHtml) {
+      this.reportProgress(
+        updateOutput,
+        `rendering HTML page: ${new URL(urlStr).hostname}`,
+      );
       const webConfig = this.getWebConfig();
       const browserTargetUrl = response.url || url;
       const htmlResult = await resolveHtmlWithRenderer({
@@ -1221,6 +1225,10 @@ Response: ${rawResponseText}`,
       }
 
       if (isHtml) {
+        this.reportProgress(
+          updateOutput,
+          `rendering HTML page: ${new URL(url).hostname}`,
+        );
         const webConfig = this.getWebConfig();
         const browserTargetUrl = response.url || url;
         const htmlResult = await resolveHtmlWithRenderer({
