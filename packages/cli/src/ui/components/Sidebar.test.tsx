@@ -196,6 +196,107 @@ describe('<Sidebar />', () => {
     unmount();
   });
 
+
+  it('renders OpenRouter quota only for the active OpenRouter provider', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response('quota unavailable', { status: 503 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const settings = createMockSettings({
+      ui: { sidebar: { items: ['openrouter-quota'] } },
+    });
+
+    const inactiveProvider = await renderWithProviders(
+      <Sidebar width={60} />,
+      {
+        config: mockConfig,
+        settings,
+        uiState: {
+          currentModel: 'nvidia/nemotron-3-ultra-550b-a55b',
+          history: [],
+        },
+      },
+    );
+
+    expect(inactiveProvider.lastFrame()).not.toContain('quota unavailable');
+    expect(fetchMock).not.toHaveBeenCalled();
+    inactiveProvider.unmount();
+
+    const openRouterConfig = createMockConfig({
+      getContentGeneratorConfig: () => ({
+        provider: 'openrouter',
+        apiKey: 'sk-or-test-secret',
+      }),
+    });
+    const activeProvider = await renderWithProviders(
+      <Sidebar width={60} />,
+      {
+        config: openRouterConfig,
+        settings,
+        uiState: {
+          currentModel: 'deepseek/deepseek-r1:free',
+          history: [],
+        },
+      },
+    );
+
+    await vi.waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(activeProvider.lastFrame()).toContain('quota unavailable');
+    });
+    expect(activeProvider.lastFrame()).not.toContain('sk-or-test-secret');
+
+    activeProvider.unmount();
+    vi.unstubAllGlobals();
+  });
+
+  it('does not restore configurable identity or context rows in compact mode', async () => {
+    const { lastFrame, unmount } = await renderWithProviders(
+      <Sidebar width={32} compact />,
+      {
+        config: mockConfig,
+        settings: createMockSettings({
+          ui: { sidebar: { items: ['workspace'] } },
+        }),
+        uiState: {
+          currentModel: 'nvidia/nemotron-3-ultra-550b-a55b',
+          history: [{ id: 1, type: 'user', text: 'hi' }],
+          sessionStats: {
+            sessionId: '12345678-abcd-ef00',
+            sessionStartTime: new Date(),
+            promptCount: 1,
+            lastPromptTokenCount: 1200,
+            metrics: {
+              models: {},
+              tools: {
+                totalCalls: 0,
+                totalSuccess: 0,
+                totalFail: 0,
+                totalDurationMs: 0,
+                totalDecisions: {
+                  accept: 0,
+                  reject: 0,
+                  modify: 0,
+                  auto_accept: 0,
+                },
+                byName: {},
+              },
+              files: { totalLinesAdded: 0, totalLinesRemoved: 0 },
+            },
+          },
+        },
+      },
+    );
+
+    const frame = lastFrame();
+    expect(frame).toContain('M31A');
+    expect(frame).not.toContain('nemotron');
+    expect(frame).not.toContain('ses:12345678');
+    expect(frame).not.toContain('context');
+    unmount();
+  });
+
   it('shows total and thinking tokens in both modes only when token-count is selected', async () => {
     const models = {
       'nvidia/nemotron-3-ultra-550b-a55b': {
