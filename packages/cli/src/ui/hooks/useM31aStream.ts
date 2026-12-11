@@ -35,6 +35,7 @@ import {
   getPlanModeExitMessage,
   isBackgroundExecutionData,
   ACTIVATE_SKILL_TOOL_NAME,
+  IMPACT_ANALYSIS_TOOL_NAME,
   isRenderedInHistory,
   buildToolVisibilityContext,
   UPDATE_TOPIC_TOOL_NAME,
@@ -2366,10 +2367,15 @@ export const useM31aStream = (
 
         if (m31aClient) {
           for (const tool of clientTools) {
-            // Only manually record skill activations in the chat history.
-            // Other client-initiated tools update context and don't strictly
-            // need to be in the history.
-            if (tool.request.name !== ACTIVATE_SKILL_TOOL_NAME) {
+            // Only manually record skill activations and Impact analyses in
+            // the chat history. Other client-initiated tools update context
+            // and don't strictly need to be in the history. Impact results
+            // must be recorded because the postSubmitPrompt that follows
+            // instructs the model to interpret that evidence.
+            if (
+              tool.request.name !== ACTIVATE_SKILL_TOOL_NAME &&
+              tool.request.name !== IMPACT_ANALYSIS_TOOL_NAME
+            ) {
               continue;
             }
 

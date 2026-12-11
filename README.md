@@ -223,23 +223,26 @@ The complete flag list, validation rules, and subcommand syntax are in the
 
 ### Useful commands inside the terminal UI
 
-| Command              | What it opens or does                                                                  |
-| -------------------- | -------------------------------------------------------------------------------------- |
-| `/impact`            | Query the dependency index and inspect the impact of a file, symbol, or Git diff.      |
-| `/space`             | Open the Engineering Workspace and inspect project plans, tasks, and validation state. |
-| `/agents`            | List, enable, or disable registered specialist agents.                                 |
-| `/opencode`          | Find, inspect, and continue supported OpenCode sessions.                               |
-| `/auth` and `/model` | Configure credentials, browse models, and change providers.                            |
-| `/mcp`               | Inspect and manage connected MCP servers.                                              |
-| `/skills`            | Discover and manage reusable Agent Skills.                                             |
-| `/voice`             | Toggle local voice dictation when experimental voice mode is enabled.                  |
+| Command              | What it opens or does                                                                                                            |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `/impact`            | AI-powered impact analysis of Git changes, a file, a symbol, or a natural-language request (deterministic report with `--json`). |
+| `/space`             | Open the Engineering Workspace and inspect project plans, tasks, and validation state.                                           |
+| `/agents`            | List, enable, or disable registered specialist agents.                                                                           |
+| `/opencode`          | Find, inspect, and continue supported OpenCode sessions.                                                                         |
+| `/auth` and `/model` | Configure credentials, browse models, and change providers.                                                                      |
+| `/mcp`               | Inspect and manage connected MCP servers.                                                                                        |
+| `/skills`            | Discover and manage reusable Agent Skills.                                                                                       |
+| `/voice`             | Toggle local voice dictation when experimental voice mode is enabled.                                                            |
 
 ## Features
 
 ### M31A Impact: see what a change may affect
 
 M31A Impact builds a local dependency graph and makes it available through the
-`/impact` command and the `impact_analysis` agent tool. It is useful before
+`/impact` command and the `impact_analysis` agent tool. By default `/impact`
+runs the deterministic engine first and then asks the active model to interpret
+the evidence — inspecting the actual source and returning an AI impact
+assessment. Use `--json` for the raw deterministic report. It is useful before
 editing a shared module, changing an exported symbol, or reviewing a wide diff.
 
 You can inspect:

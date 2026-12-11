@@ -3139,6 +3139,84 @@ describe('useM31aStream', () => {
       });
     });
 
+    it('should record client-initiated impact_analysis tool calls in M31aChat history', async () => {
+      const { result, client: mockM31aClient } = await renderTestHook();
+
+      mockHandleSlashCommand.mockResolvedValue({
+        type: 'schedule_tool',
+        toolName: 'impact_analysis',
+        toolArgs: { mode: 'diff' },
+        postSubmitPrompt: 'Interpret the deterministic impact evidence.',
+      });
+
+      await act(async () => {
+        await result.current.submitQuery('/impact');
+      });
+
+      await waitFor(() => {
+        expect(mockScheduleToolCalls).toHaveBeenCalledWith(
+          [
+            expect.objectContaining({
+              name: 'impact_analysis',
+              args: { mode: 'diff' },
+              isClientInitiated: true,
+            }),
+          ],
+          expect.any(AbortSignal),
+        );
+      });
+
+      const completedTool = {
+        request: {
+          callId: 'impact-call-id',
+          name: 'impact_analysis',
+          args: { mode: 'diff' },
+          isClientInitiated: true,
+        },
+        status: CoreToolCallStatus.Success,
+        invocation: {
+          getDescription: () => 'Analyzing impact of git diff',
+        },
+        tool: {
+          isOutputMarkdown: true,
+        },
+        response: {
+          responseParts: [
+            {
+              functionResponse: {
+                name: 'impact_analysis',
+                response: { content: 'deterministic impact evidence' },
+              },
+            },
+          ],
+        },
+      } as unknown as TrackedCompletedToolCall;
+
+      await act(async () => {
+        if (capturedOnComplete) {
+          await capturedOnComplete([completedTool]);
+        }
+      });
+
+      // The deterministic tool call and its result must be in chat history so
+      // the follow-up analyst prompt can interpret the actual evidence.
+      expect(mockM31aClient.addHistory).toHaveBeenCalledWith({
+        role: 'model',
+        parts: [
+          {
+            functionCall: {
+              name: 'impact_analysis',
+              args: { mode: 'diff' },
+            },
+          },
+        ],
+      });
+      expect(mockM31aClient.addHistory).toHaveBeenCalledWith({
+        role: 'user',
+        parts: completedTool.response.responseParts,
+      });
+    });
+
     it('should NOT record other client-initiated tool calls in history', async () => {
       const { result, client: mockM31aClient } = await renderTestHook();
 

@@ -41,18 +41,36 @@ Every relationship carries `resolutionStatus` (`statically_resolved`, `partially
 - Absent LCOV reports or files with no matching executable lines are reported as unavailable/unmeasured rather than `0%` coverage; malformed `DA:` records emit diagnostics rather than synthetic hits.
 - Risk calculations use the complete discovered impact set; `max_results` limits returned entries only and does not change the score.
 
-## Usage
+## AI-Powered Impact Analysis (`/impact`)
+
+By default, `/impact` combines the deterministic engine with interpretation by the currently active model through the normal M31A model/tool-calling pipeline — no separate LLM client, provider, or model selection is involved:
+
+- **Explicit queries** (bare `/impact`, `diff`, `file`, `symbol`, `explain`) first schedule a deterministic `impact_analysis` tool call. The tool result (Markdown summary and JSON report) is recorded in the conversation, and only then is the AI Impact Analyst prompt submitted through the active model, which inspects the actual source code with read-only tools (for example `read_file`, `grep_search`, `glob`, `list_directory`, `lsp`, `git_diff`, `git_status`, and `space_query` when available) before producing a Markdown **M31A Impact Assessment** (executive summary, overall impact, affected components, architectural consequences, potential regressions, data/compatibility/security, testing, recommended implementation strategy, unresolved questions, and confidence).
+- **Natural-language requests** that cannot be expressed as a single deterministic query are submitted directly to the active model, which investigates the workspace, invokes `impact_analysis` for relevant discovered files or symbols, and produces the same evidence-backed assessment. When material ambiguity remains after investigating the repository, the analyst can ask clarifying questions with concrete options instead of silently choosing a direction.
+- **Deterministic evidence and AI interpretation remain separate.** Static analysis establishes machine-discovered relationships (`statically_resolved`, `partially_resolved`, `inferred`, `unresolved`, with provenance); the model interprets their engineering significance and must label inferences, disclose unsupported/dynamic constructs, and never treat unmeasured coverage as 0% or the heuristic `m31a-impact-risk-v1` score as a probability.
+- **Read-only:** AI impact analysis never modifies files, installs dependencies, runs migrations, or creates commits. If a diff query finds no meaningful changes, the analyst reports that no relevant changes were detected instead of inventing an assessment.
 
 ### Slash command
 
 ```text
+/impact
+/impact --staged
+/impact diff [--staged]
+/impact file packages/core/src/tools/tools.ts
+/impact symbol ImpactService [packages/core/src/impact/service.ts]
+/impact explain packages/cli/src/ui/commands/impactCommand.ts packages/core/src/impact/service.ts
+/impact What would happen if we replaced the session persistence mechanism?
 /impact status
 /impact index [--rebuild]
-/impact file packages/core/src/tools/tools.ts
-/impact symbol ImpactService
-/impact diff --staged
-/impact explain packages/cli/src/ui/commands/impactCommand.ts packages/core/src/impact/service.ts
 ```
+
+Flags:
+
+- `--json` returns the raw deterministic JSON report without AI synthesis (applies to `diff`, `file`, `symbol`, and `explain`; bare `/impact --json` reports the working-tree diff). `/impact status` and `/impact index` are always deterministic.
+- `--compact` requests a concise AI assessment that still preserves important risks and uncertainties (and keeps the compact deterministic formatting for raw reports, such as `status`).
+- `--max-results <n>` is forwarded to the deterministic Impact tool.
+- `--staged` applies to diff analysis, including bare `/impact`.
+- `--rebuild` applies only to `/impact index`.
 
 ### Agent tool (`impact_analysis`)
 
