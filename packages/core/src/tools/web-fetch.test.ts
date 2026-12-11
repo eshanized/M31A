@@ -39,6 +39,16 @@ vi.mock('html-to-text', () => ({
 vi.mock('../telemetry/index.js', () => ({
   logWebFetchFallbackAttempt: vi.fn(),
   WebFetchFallbackAttemptEvent: vi.fn((reason) => ({ reason })),
+  logNetworkRetryAttempt: vi.fn(),
+  NetworkRetryAttemptEvent: vi.fn(
+    (attempt, maxAttempts, error, delayMs, model) => ({
+      attempt,
+      maxAttempts,
+      error,
+      delayMs,
+      model,
+    }),
+  ),
 }));
 
 vi.mock('../utils/fetch.js', async (importOriginal) => {
