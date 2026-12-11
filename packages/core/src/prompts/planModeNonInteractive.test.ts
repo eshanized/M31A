@@ -37,7 +37,7 @@ describe('Plan Mode Non-Interactive Workflow', () => {
 
       // Rule 3
       expect(prompt).toContain(
-        'If the request is ambiguous, use `ask_user` to clarify.',
+        'If a material decision is ambiguous after investigating the codebase, use `ask_user` once to clarify it',
       );
 
       // Step 2: Consult

@@ -693,6 +693,32 @@ describe('ToolRegistry', () => {
       expect(declarations[0].name).toBe(`mcp_${serverName}_${toolName}`);
     });
 
+    it('withholds ask_user when the active model explicitly lacks tool calling', () => {
+      const askUserTool = new MockTool({
+        name: 'ask_user',
+        displayName: 'Ask User',
+      });
+      const readTool = new MockTool({
+        name: 'read_file',
+        displayName: 'ReadFile',
+      });
+      toolRegistry.registerTool(askUserTool);
+      toolRegistry.registerTool(readTool);
+
+      // Unknown capability: ask_user remains available (historical default).
+      expect(
+        toolRegistry.getFunctionDeclarations().map((d) => d.name),
+      ).toContain('ask_user');
+
+      vi.spyOn(config, 'getContentGeneratorConfig').mockReturnValue({
+        modelCapabilities: { toolCalling: false },
+      } as ReturnType<typeof config.getContentGeneratorConfig>);
+      const declarations = toolRegistry.getFunctionDeclarations();
+      expect(declarations.map((d) => d.name)).not.toContain('ask_user');
+      // Other tools are unaffected by the clarification capability gate.
+      expect(declarations.map((d) => d.name)).toContain('read_file');
+    });
+
     it('should deduplicate MCP tools in declarations', () => {
       const serverName = 'my-server';
       const toolName = 'my-tool';

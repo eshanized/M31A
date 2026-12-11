@@ -38,6 +38,7 @@ import type { HierarchicalMemory } from '../config/memory.js';
 import { DEFAULT_CONTEXT_FILENAME } from '../tools/memoryTool.js';
 import type { ApprovalMode } from '../policy/types.js';
 import { composePrimaryPrompt } from './prompt-composer.js';
+import type { CoreAgentContractOptions } from './prompt-contract.js';
 import type { PromptContextSection } from './prompt-context.js';
 import type { EngineeringWorkspacePromptOptions } from './engineering-workspace.js';
 import { renderCompressionUtilityPrompt } from './utilities/context-maintenance.js';
@@ -45,6 +46,7 @@ import { renderCompressionUtilityPrompt } from './utilities/context-maintenance.
 // --- Options Structs ---
 
 export interface SystemPromptOptions {
+  clarification?: CoreAgentContractOptions;
   runtimeContext?: PromptContextSection[];
   engineeringWorkspace?: EngineeringWorkspacePromptOptions;
   preamble?: PreambleOptions;
@@ -176,6 +178,7 @@ ${renderGitRepo(options.gitRepo)}
     legacySections,
     runtimeContext: options.runtimeContext,
     engineeringWorkspace: options.engineeringWorkspace,
+    clarification: options.clarification,
   });
 }
 
@@ -691,7 +694,7 @@ ${options.planModeToolsList}
 2. **Write Constraint:** ${formatToolName(WRITE_FILE_TOOL_NAME)} and ${formatToolName(EDIT_TOOL_NAME)} may ONLY be used to write .md plan files to \`${options.plansDir}/\`. They cannot modify source code.
 3. **Efficiency:** Autonomously combine discovery and drafting phases to minimize conversational turns.${
     options.interactive
-      ? ` If the request is ambiguous, use ${formatToolName(ASK_USER_TOOL_NAME)} to clarify. Use multi-select to offer flexibility and include detailed descriptions for each option to help the user understand the implications of their choice.`
+      ? ` If a material decision is ambiguous after investigating the codebase, use ${formatToolName(ASK_USER_TOOL_NAME)} once to clarify it before dependent work: 2-4 meaningful options with consequence/trade-off descriptions, a marked recommendation when justified, and multi-select only when options can genuinely coexist (see the Universal Clarification Protocol).`
       : ''
   }
 4. **Inquiries and Directives:** Distinguish between Inquiries and Directives to minimize unnecessary planning.
@@ -1050,6 +1053,7 @@ The structure MUST be as follows:
     <active_constraints>
         <!-- Explicit constraints, preferences, or technical rules established by the user or discovered during development. -->
         <!-- Example: "Use tailwind for styling", "Keep functions under 20 lines", "Avoid modifying the 'legacy/' directory." -->
+        <!-- User clarification answers obtained via ask_user are authoritative requirements: preserve each answered question and its verbatim answer here so resolved decisions are never re-asked or silently changed after compression. -->
     </active_constraints>
 
     <key_knowledge>

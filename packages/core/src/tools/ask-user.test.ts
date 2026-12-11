@@ -315,6 +315,68 @@ describe('AskUserTool', () => {
       expect(result).toContain("'label' is required");
     });
 
+    it('should return error if option description is empty (no trade-off explanation)', () => {
+      const result = tool.validateToolParams({
+        questions: [
+          {
+            question: 'Which approach?',
+            header: 'Approach',
+            type: QuestionType.CHOICE,
+            options: [
+              { label: 'A', description: '   ' },
+              { label: 'B', description: 'Option B' },
+            ],
+          },
+        ],
+      });
+      expect(result).toContain('non-empty string explaining');
+    });
+
+    it('should return error for duplicate option labels', () => {
+      const result = tool.validateToolParams({
+        questions: [
+          {
+            question: 'Which approach?',
+            header: 'Approach',
+            type: QuestionType.CHOICE,
+            options: [
+              { label: 'Same', description: 'First' },
+              { label: 'same', description: 'Second' },
+            ],
+          },
+        ],
+      });
+      expect(result).toContain('duplicate option label');
+    });
+
+    it('should return error for multiSelect on a non-choice question', () => {
+      const result = tool.validateToolParams({
+        questions: [
+          {
+            question: 'Your name?',
+            header: 'Name',
+            type: QuestionType.TEXT,
+            multiSelect: true,
+          },
+        ],
+      });
+      expect(result).toContain("'multiSelect' is only supported");
+    });
+
+    it('should return error for blank question text', () => {
+      expect(
+        tool.validateToolParams({
+          questions: [
+            {
+              question: '   ',
+              header: 'Approach',
+              type: QuestionType.TEXT,
+            },
+          ],
+        }),
+      ).toContain("'question' is required");
+    });
+
     it('should return error if option is missing description', () => {
       const result = tool.validateToolParams({
         questions: [
@@ -532,6 +594,7 @@ describe('AskUserTool', () => {
       );
       expect(JSON.parse(result.llmContent as string)).toEqual({
         answers: { '0': 'Quick fix (Recommended)' },
+        questions: ['How should we proceed with this task?'],
       });
       expect(result.data).toEqual({
         ask_user: {
@@ -750,7 +813,10 @@ describe('AskUserTool', () => {
       expect(result.returnDisplay).toBe(
         'User submitted without answering questions.',
       );
-      expect(JSON.parse(result.llmContent as string)).toEqual({ answers: {} });
+      expect(JSON.parse(result.llmContent as string)).toEqual({
+        answers: {},
+        questions: ['Which approach?'],
+      });
       expect(result.data).toEqual({
         ask_user: {
           question_types: [QuestionType.CHOICE],

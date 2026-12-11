@@ -15,6 +15,7 @@ import type { MessageBus } from '../confirmation-bus/message-bus.js';
 import { LocalSubagentSession } from './local-subagent-protocol.js';
 import { SubagentActivityTracker } from './subagent-invocation-utils.js';
 import type { AgentEvent } from '../agent/types.js';
+import { describeClarificationEscalation } from '../prompts/clarification.js';
 
 const MAX_RECENT_ACTIVITY = 3;
 
@@ -153,15 +154,19 @@ export class LocalSessionInvocation extends BaseToolInvocation<
         updateOutput(progress);
       }
 
+      const clarificationRequest = output.clarificationRequest;
+      const escalation = clarificationRequest
+        ? `\n\n${describeClarificationEscalation(clarificationRequest, this.definition.name)}\nQuestions:\n${JSON.stringify(clarificationRequest.questions)}`
+        : '';
       const resultContent = completed
         ? `Subagent '${this.definition.name}' completed successfully.
 Termination Reason: ${output.terminate_reason}
 Result:
-${output.result}`
+${output.result}${escalation}`
         : `Subagent '${this.definition.name}' did not complete successfully.
 Termination Reason: ${output.terminate_reason}
 Partial result:
-${output.result}`;
+${output.result}${escalation}`;
 
       return {
         llmContent: [{ text: resultContent }],
@@ -170,6 +175,7 @@ ${output.result}`;
           subagentState: progressState,
           terminateReason: output.terminate_reason,
           completed,
+          ...(clarificationRequest ? { clarificationRequest } : {}),
         },
       };
     } catch (error) {

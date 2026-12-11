@@ -11,6 +11,7 @@ import type { AgentCard } from '@a2a-js/sdk';
 import type { A2AAuthConfig } from './auth-provider/types.js';
 import type { MCPServerConfig } from '../config/config.js';
 import type { M31aChat } from '../core/m31aChat.js';
+import type { StructuredClarificationRequest } from '../prompts/clarification.js';
 
 /**
  * Describes the possible termination modes for an agent.
@@ -32,6 +33,12 @@ export interface OutputObject {
   terminate_reason: AgentTerminateMode;
   turn_count?: number;
   duration_ms?: number;
+  /**
+   * Structured clarification request escalated by this agent through its
+   * normal result, when it stopped on a material decision only the user
+   * can make. The primary agent asks the user once and forwards the answer.
+   */
+  clarificationRequest?: StructuredClarificationRequest;
 }
 
 /**

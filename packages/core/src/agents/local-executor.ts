@@ -80,9 +80,14 @@ import { debugLogger } from '../utils/debugLogger.js';
 import { getModelConfigAlias } from './registry.js';
 import { getVersion } from '../utils/version.js';
 import { getToolCallContext } from '../utils/toolCallContext.js';
-import { AGENT_TOOL_NAME } from '../tools/tool-names.js';
+import { AGENT_TOOL_NAME, ASK_USER_TOOL_NAME } from '../tools/tool-names.js';
 import { scheduleAgentTools } from './agent-scheduler.js';
 import { renderCoreAgentContract } from '../prompts/prompt-contract.js';
+import {
+  parseClarificationPayload,
+  renderClarificationProtocol,
+  type StructuredClarificationRequest,
+} from '../prompts/clarification.js';
 import {
   buildWorkspaceToolAvailabilityFromRegistry,
   detectEngineeringWorkspaceState,
@@ -297,6 +302,13 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
         return;
       }
 
+      // Centralized clarification: delegated agents never question the user
+      // directly. `ask_user` is withheld so a subagent escalates a structured
+      // clarification request through its result and the primary agent asks.
+      if (tool.name === ASK_USER_TOOL_NAME) {
+        return;
+      }
+
       // Clone the tool, so it gets its own state and subagent messageBus.
       const clonedTool = tool.clone(subagentMessageBus);
       agentToolRegistry.registerTool(clonedTool);
@@ -350,7 +362,10 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
           'name' in toolRef &&
           'build' in toolRef
         ) {
-          agentToolRegistry.registerTool(toolRef);
+          // Same centralized-clarification withholding for direct instances.
+          if (toolRef.name !== ASK_USER_TOOL_NAME) {
+            agentToolRegistry.registerTool(toolRef);
+          }
         }
         // Note: Raw `FunctionDeclaration` objects in the config don't need to be
         // registered; their schemas are passed directly to the model later.
@@ -907,11 +922,13 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
           }
         }
 
+        const clarificationRequest = this.clarificationFromResult(finalResult);
         return {
           result: finalResult || 'Task completed.',
           terminate_reason: terminateReason,
           turn_count: turnCounter,
           duration_ms: Date.now() - startTime,
+          ...(clarificationRequest ? { clarificationRequest } : {}),
         };
       }
 
@@ -958,11 +975,14 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
               );
             }
 
+            const clarificationRequest =
+              this.clarificationFromResult(finalResult);
             return {
               result: finalResult,
               terminate_reason: terminateReason,
               turn_count: turnCounter,
               duration_ms: Date.now() - startTime,
+              ...(clarificationRequest ? { clarificationRequest } : {}),
             };
           }
         }
@@ -1564,7 +1584,17 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
       inheritance === 'shared-core' &&
       !finalPrompt.includes('# Core Agent Contract')
     ) {
-      finalPrompt = `${renderCoreAgentContract(this.context.config.isInteractive())}\n\n${finalPrompt}`;
+      finalPrompt = `${renderCoreAgentContract(this.context.config.isInteractive(), { role: 'specialist' })}\n\n${finalPrompt}`;
+    }
+
+    // Agents whose prompt already carries the protocol (shared-core prepend
+    // above, or a full-primary prompt) keep exactly one copy; all others get
+    // the specialist escalation form here.
+    if (!finalPrompt.includes('# Universal Clarification Protocol')) {
+      finalPrompt = `${finalPrompt.trim()}\n\n${renderClarificationProtocol({
+        interactive: this.context.config.isInteractive(),
+        role: 'specialist',
+      })}`;
     }
 
     const approvalMode = this.context.config.getApprovalMode();
@@ -1632,7 +1662,7 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
     // Append standard rules for non-interactive execution.
     finalPrompt += `
 Important Rules:
-* You are running in a non-interactive mode. You CANNOT ask the user for input or clarification.
+* You are running as a delegated subagent. \`ask_user\` is withheld from you: only the primary agent may question the user. Follow the Universal Clarification Protocol above — escalate a material decision as a structured clarification request in your completion result instead of asking directly or guessing.
 * Work systematically using available tools to complete your task.
 * Always use absolute paths for file operations. Construct them using the provided "Environment Context".
 * If a tool call is rejected by the user, acknowledge the rejection, rethink your strategy, and try a different approach. Do not repeatedly attempt the same rejected operation.`;
@@ -1740,6 +1770,17 @@ Important Rules:
     }
     if (lines.length === 0) return '';
     return `\n\nPartial findings recovered before termination:\n${lines.join('\n')}`;
+  }
+
+  /**
+   * Extracts a structured clarification escalation from a completion result,
+   * when the agent stopped on a material decision for the primary agent to
+   * put to the user. Returns undefined for ordinary results.
+   */
+  private clarificationFromResult(
+    result: string | null,
+  ): StructuredClarificationRequest | undefined {
+    return parseClarificationPayload(result) ?? undefined;
   }
 
   /**

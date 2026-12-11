@@ -1,5 +1,11 @@
-import { renderCoreAgentContract } from './prompt-contract.js';
-import { renderTaskIntelligence } from './task-intelligence.js';
+import {
+  renderCoreAgentContract,
+  type CoreAgentContractOptions,
+} from './prompt-contract.js';
+import {
+  renderTaskIntelligence,
+  type TaskProfile,
+} from './task-intelligence.js';
 import { renderExecutionStrategy } from './execution-strategy.js';
 import {
   renderEngineeringWorkspaceProtocol,
@@ -17,6 +23,10 @@ export interface PrimaryPromptSections {
   legacySections: string;
   runtimeContext?: PromptContextSection[];
   engineeringWorkspace?: EngineeringWorkspacePromptOptions;
+  /** Active task profile, when known; drives the clarification assessment. */
+  taskProfile?: TaskProfile;
+  /** Capability/interactivity overrides for the clarification protocol. */
+  clarification?: CoreAgentContractOptions;
 }
 
 export function composePrimaryPrompt({
@@ -24,6 +34,8 @@ export function composePrimaryPrompt({
   legacySections,
   runtimeContext = [],
   engineeringWorkspace,
+  taskProfile,
+  clarification,
 }: PrimaryPromptSections): string {
   const context = runtimeContext
     .filter((section) => section.content.trim().length > 0)
@@ -31,9 +43,9 @@ export function composePrimaryPrompt({
     .join('\n\n');
 
   return [
-    renderCoreAgentContract(interactive),
+    renderCoreAgentContract(interactive, clarification),
     renderRuntimePrecedence(),
-    renderTaskIntelligence(),
+    renderTaskIntelligence(taskProfile),
     renderExecutionStrategy(),
     renderEngineeringWorkspaceProtocol(engineeringWorkspace),
     renderSpecialistInterface(),

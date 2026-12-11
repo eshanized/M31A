@@ -23,12 +23,14 @@ import { ToolErrorType } from './tool-error.js';
 import type { MessageBus } from '../confirmation-bus/message-bus.js';
 import { debugLogger } from '../utils/debugLogger.js';
 import { coreEvents } from '../utils/events.js';
+import { modelSupportsToolCalling } from '../prompts/clarification.js';
 import {
   DISCOVERED_TOOL_PREFIX,
   TOOL_LEGACY_ALIASES,
   getToolAliases,
   WRITE_FILE_TOOL_NAME,
   EDIT_TOOL_NAME,
+  ASK_USER_TOOL_NAME,
   UPDATE_TOPIC_TOOL_NAME,
   ENTER_PLAN_MODE_TOOL_NAME,
   EXIT_PLAN_MODE_TOOL_NAME,
@@ -654,8 +656,35 @@ export class ToolRegistry {
    * @param modelId Optional model identifier to get model-specific schemas.
    * @returns An array of FunctionDeclarations.
    */
+  /**
+   * True only when the active model's discovered capability metadata
+   * explicitly reports no tool calling. Unknown capability keeps the
+   * historical assumption of support; providers requiring explicit support
+   * gate tool transport themselves. When false, `ask_user` is withheld from
+   * declarations and the clarification protocol instructs a structured
+   * blocker instead of a pretended question.
+   */
+  private activeModelSupportsToolCalling(modelId?: string): boolean {
+    try {
+      if (typeof this.config.getContentGeneratorConfig !== 'function') {
+        return true;
+      }
+      const activeModel =
+        typeof this.config.getActiveModel === 'function'
+          ? this.config.getActiveModel()
+          : undefined;
+      if (modelId && activeModel && modelId !== activeModel) return true;
+      return modelSupportsToolCalling(
+        this.config.getContentGeneratorConfig()?.modelCapabilities,
+      );
+    } catch {
+      return true;
+    }
+  }
+
   getFunctionDeclarations(modelId?: string): FunctionDeclaration[] {
     const isPlanMode = this.config.getApprovalMode() === ApprovalMode.PLAN;
+    const askUserAvailable = this.activeModelSupportsToolCalling(modelId);
 
     const declarations: FunctionDeclaration[] = [];
     const seenNames = new Set<string>();
@@ -671,6 +700,10 @@ export class ToolRegistry {
           : tool.name;
 
       if (seenNames.has(toolName)) {
+        return;
+      }
+
+      if (!askUserAvailable && toolName === ASK_USER_TOOL_NAME) {
         return;
       }
 

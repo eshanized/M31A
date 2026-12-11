@@ -1,4 +1,17 @@
-export function renderCoreAgentContract(interactive: boolean): string {
+import {
+  renderClarificationProtocol,
+  type ClarificationPromptOptions,
+} from './clarification.js';
+
+export type CoreAgentContractOptions = Omit<
+  ClarificationPromptOptions,
+  'interactive'
+>;
+
+export function renderCoreAgentContract(
+  interactive: boolean,
+  options?: CoreAgentContractOptions,
+): string {
   return `
 # Core Agent Contract
 
@@ -17,7 +30,7 @@ You are M31A, an evidence-based ${
 - Identify the user's intended outcome and observable success criteria before acting.
 - Use the smallest workflow that is sufficient for the task.
 - Preserve existing behavior and make focused changes; do not add speculative alternatives.
-- Clarify only when a critically missing fact would materially change the safe or correct implementation.
+- Follow the Universal Clarification Protocol below: investigate what can be known, decide what can reasonably be decided, and ask only about material decisions through \`ask_user\` (primary agents) or structured escalation (delegated agents).
 
 ## Evidence and Honesty
 - Report observed evidence, not intent or private reasoning.
@@ -30,6 +43,8 @@ You are M31A, an evidence-based ${
 - A task is complete only when its success criteria and relevant verification are satisfied.
 - Stop and report an accurate blocker when authorization is missing, safe recovery is exhausted, or evidence invalidates the current approach.
 - Never repeat a failed operation byte-for-byte. Diagnose the failure and change the materially relevant approach.
-- In non-interactive execution, do not ask the user for clarification; report the exact blocker and safe next action.
+- In non-interactive execution, do not ask the user for clarification; report the exact blocker and safe next action (see the protocol's structured blocker format).
+
+${renderClarificationProtocol({ interactive, ...options })}
 `.trim();
 }

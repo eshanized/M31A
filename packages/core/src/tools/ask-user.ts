@@ -48,6 +48,16 @@ export class AskUserTool extends BaseDeclarativeTool<
       const q = params.questions[i];
       const questionType = q.type;
 
+      if (!q.question || typeof q.question !== 'string' || !q.question.trim()) {
+        return `Question ${i + 1}: 'question' is required and must be a non-empty string.`;
+      }
+      if (!q.header || typeof q.header !== 'string') {
+        return `Question ${i + 1}: 'header' is required and must be a non-empty string.`;
+      }
+      if (q.multiSelect === true && questionType !== QuestionType.CHOICE) {
+        return `Question ${i + 1}: 'multiSelect' is only supported for type='choice'.`;
+      }
+
       // Validate that 'choice' type has options
       if (questionType === QuestionType.CHOICE) {
         if (!q.options || q.options.length < 2) {
@@ -71,10 +81,19 @@ export class AskUserTool extends BaseDeclarativeTool<
           }
           if (
             opt.description === undefined ||
-            typeof opt.description !== 'string'
+            typeof opt.description !== 'string' ||
+            !opt.description.trim()
           ) {
-            return `Question ${i + 1}, option ${j + 1}: 'description' is required and must be a string.`;
+            return `Question ${i + 1}, option ${j + 1}: 'description' is required and must be a non-empty string explaining the option's consequences or trade-offs.`;
           }
+        }
+        const seenLabels = new Set<string>();
+        for (let j = 0; j < q.options.length; j++) {
+          const normalized = q.options[j].label.trim().toLowerCase();
+          if (seenLabels.has(normalized)) {
+            return `Question ${i + 1}, option ${j + 1}: duplicate option label '${q.options[j].label}'. Options must be meaningfully distinct.`;
+          }
+          seenLabels.add(normalized);
         }
       }
     }
@@ -235,7 +254,13 @@ export class AskUserInvocation extends BaseToolInvocation<
       : 'User submitted without answering questions.';
 
     return {
-      llmContent: JSON.stringify({ answers: this.userAnswers }),
+      // Include the question text with the answers so an answer never becomes
+      // an orphaned index after compaction/masking: answers are authoritative
+      // requirements and must remain interpretable for the rest of the task.
+      llmContent: JSON.stringify({
+        answers: this.userAnswers,
+        questions: this.params.questions.map((q) => q.question),
+      }),
       returnDisplay,
       data: metrics,
     };

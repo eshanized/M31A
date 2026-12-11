@@ -35,6 +35,7 @@ import {
   detectEngineeringWorkspaceState,
   type EngineeringWorkspacePromptOptions,
 } from './engineering-workspace.js';
+import { modelSupportsToolCalling } from './clarification.js';
 
 /**
  * Orchestrates prompt generation by gathering context and building options.
@@ -132,6 +133,13 @@ export class PromptProvider {
     };
 
     const options: snippets.SystemPromptOptions = {
+      clarification: {
+        askUserAvailable: modelSupportsToolCalling(
+          typeof context.config.getContentGeneratorConfig === 'function'
+            ? context.config.getContentGeneratorConfig()?.modelCapabilities
+            : undefined,
+        ),
+      },
       runtimeContext: this.buildRuntimeContext(userMemory),
       engineeringWorkspace: this.withSection(
         'engineeringWorkspace',

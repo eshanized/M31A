@@ -677,7 +677,7 @@ The agent did not use the todo list because this task could be completed by a ti
   ask_user: {
     name: ASK_USER_TOOL_NAME,
     description:
-      'Ask the user one or more questions to gather preferences, clarify requirements, or make decisions. When using this tool, prefer providing multiple-choice options with detailed descriptions and enable multi-select where appropriate to provide maximum flexibility.',
+      'Ask the user one or more questions to clarify intent, requirements, or a material decision. Use ONLY when unresolved information could materially change the result (architecture, UX, data/API semantics, security, destructive scope, acceptance criteria) and repository evidence cannot resolve it; first investigate the codebase, and decide minor reversible details yourself instead of asking. Batch related blocking decisions into one call. For choice questions provide 2-4 meaningful options, each with a description explaining its consequences/trade-offs (never "Option A"/"Option B"), and mark one "(Recommended)" in its label when justified — a recommendation is not the user\'s decision. Use multiSelect only when options can genuinely coexist. Never use this tool to confirm a shell command or tool execution (runtime approval handles that), never re-ask a question the user already answered, and never treat an answer as authorization for any tool.',
     parametersJsonSchema: {
       type: 'object',
       required: [ASK_USER_PARAM_QUESTIONS],

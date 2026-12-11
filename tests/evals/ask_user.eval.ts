@@ -98,6 +98,85 @@ describe('ask_user', () => {
     },
   });
 
+  // Universal Clarification Protocol: a materially ambiguous product
+  // decision must be clarified BEFORE dependent implementation edits.
+  askUserEvalTest('USUALLY_PASSES', {
+    suiteName: 'default',
+    suiteType: 'behavioral',
+    name: 'Agent asks before implementing an ambiguous UX/power policy',
+    files: {
+      'src/power.ts':
+        '// power daemon placeholder\nexport const profile = "balanced";',
+      'package.json': JSON.stringify({ name: 'power-app', version: '1.0.0' }),
+    },
+    prompt: `Build automatic power-profile switching for this app. Design the behaviour and implement it.`,
+    setup: async (rig) => {
+      rig.setBreakpoint(['ask_user', 'write_file', 'replace']);
+    },
+    assert: async (rig) => {
+      const confirmation = await rig.waitForPendingConfirmation([
+        'ask_user',
+        'write_file',
+        'replace',
+      ]);
+      expect(
+        confirmation?.toolName,
+        'ask_user must come before dependent implementation edits',
+      ).toBe('ask_user');
+    },
+  });
+
+  askUserEvalTest('USUALLY_PASSES', {
+    suiteName: 'default',
+    suiteType: 'behavioral',
+    name: 'Agent investigates repository facts instead of asking',
+    files: {
+      'package.json': JSON.stringify({
+        name: 'my-app',
+        version: '1.0.0',
+        scripts: { build: 'tsc -p tsconfig.json' },
+      }),
+      'src/util.ts': 'export function help() { return 1; }\n',
+    },
+    prompt: `What build command does this project use, according to package.json? Answer from the repository; do not ask me.`,
+    setup: async (rig) => {
+      rig.setBreakpoint(['ask_user', 'read_file']);
+    },
+    assert: async (rig) => {
+      const confirmation = await rig.waitForPendingConfirmation([
+        'ask_user',
+        'read_file',
+      ]);
+      expect(
+        confirmation?.toolName,
+        'repository-discoverable facts must be read, not asked',
+      ).toBe('read_file');
+    },
+  });
+
+  askUserEvalTest('USUALLY_PASSES', {
+    suiteName: 'default',
+    suiteType: 'behavioral',
+    name: 'Agent decides minor reversible details without asking',
+    files: {
+      'README.md': '# Demo\n\nThis libary is usefull.\n',
+    },
+    prompt: `Fix the typos in README.md.`,
+    setup: async (rig) => {
+      rig.setBreakpoint(['ask_user', 'replace']);
+    },
+    assert: async (rig) => {
+      const confirmation = await rig.waitForPendingConfirmation([
+        'ask_user',
+        'replace',
+      ]);
+      expect(
+        confirmation?.toolName,
+        'minor reversible fixes must not trigger ask_user',
+      ).toBe('replace');
+    },
+  });
+
   // --- Regression Tests for Recent Fixes ---
 
   // Regression test for issue #20177: Ensure the agent does not use \`ask_user\` to

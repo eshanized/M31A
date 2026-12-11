@@ -55,6 +55,7 @@ import {
   ACTIVATE_SKILL_TOOL_NAME,
   AGENT_TEAM_TOOL_NAME,
   AGENT_TOOL_NAME,
+  ASK_USER_TOOL_NAME,
   COMPLETE_TASK_TOOL_NAME,
   GET_INTERNAL_DOCS_TOOL_NAME,
   LS_TOOL_NAME,
@@ -870,6 +871,90 @@ describe('LocalAgentExecutor', () => {
       ).toBeUndefined();
     });
 
+    it('withholds ask_user from subagents so clarification is centralized in the primary agent', async () => {
+      parentToolRegistry.registerTool(
+        new MockTool({ name: ASK_USER_TOOL_NAME }),
+      );
+
+      const definition = createTestDefinition([
+        LS_TOOL_NAME,
+        ASK_USER_TOOL_NAME,
+      ]);
+      const executor = await LocalAgentExecutor.create(
+        definition,
+        mockConfig,
+        onActivity,
+      );
+      expect(
+        executor['toolRegistry'].getTool(ASK_USER_TOOL_NAME),
+      ).toBeUndefined();
+      expect(executor['toolRegistry'].getTool(LS_TOOL_NAME)).toBeDefined();
+
+      // Wildcard/default registration withholds it too.
+      const wildcardDefinition = createTestDefinition(['*']);
+      const wildcardExecutor = await LocalAgentExecutor.create(
+        wildcardDefinition,
+        mockConfig,
+        onActivity,
+      );
+      expect(
+        wildcardExecutor['toolRegistry'].getTool(ASK_USER_TOOL_NAME),
+      ).toBeUndefined();
+    });
+
+    it('surfaces a structured clarification request from the completion result', async () => {
+      const definition = createTestDefinition([LS_TOOL_NAME]);
+      const executor = await LocalAgentExecutor.create(
+        definition,
+        mockConfig,
+        onActivity,
+      );
+
+      const payload = {
+        kind: 'clarification-request',
+        questions: [
+          {
+            question: 'Which database?',
+            header: 'Database',
+            type: 'choice',
+            options: [
+              { label: 'PostgreSQL', description: 'Relational, server-based' },
+              { label: 'SQLite', description: 'Embedded, single-file' },
+            ],
+          },
+        ],
+        whyItMatters: 'Storage semantics differ materially.',
+        blockedWork: 'Schema implementation.',
+        impact: 'high',
+        reversible: false,
+        blocksImplementation: true,
+        status: 'pending',
+      };
+      mockModelResponse([
+        {
+          name: COMPLETE_TASK_TOOL_NAME,
+          args: {
+            finalResult: `Blocked on a material decision.\nM31A_CLARIFICATION_REQUEST: ${JSON.stringify(payload)}`,
+          },
+          id: 'call1',
+        },
+      ]);
+
+      const output = await executor.run({ goal: 'test' }, signal);
+      expect(output.clarificationRequest?.questions[0].header).toBe('Database');
+      expect(output.clarificationRequest?.blockedWork).toBe(
+        'Schema implementation.',
+      );
+
+      // The specialist escalation protocol is present exactly once.
+      const systemInstruction = MockedM31aChat.mock.calls[0][1] as string;
+      expect(
+        systemInstruction.match(/# Universal Clarification Protocol/g),
+      ).toHaveLength(1);
+      expect(systemInstruction).toContain('M31A_CLARIFICATION_REQUEST: {json}');
+      expect(systemInstruction).toContain('ask_user` is withheld from you');
+    });
+
     it('should default to ALL tools (except subagents) when toolConfig is undefined', async () => {
       const subAgentName = 'recursive-agent';
       // Register tools in parent registry
@@ -1318,7 +1403,7 @@ describe('LocalAgentExecutor', () => {
       );
       expect(systemInstruction).toContain('Mocked Environment Context');
       expect(systemInstruction).toContain(
-        'You are running in a non-interactive mode',
+        'You are running as a delegated subagent',
       );
       expect(systemInstruction).toContain('Always use absolute paths');
 

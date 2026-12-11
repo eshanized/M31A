@@ -23,6 +23,10 @@ import {
   stopRunningActivities,
 } from './subagent-invocation-utils.js';
 import type { AgentEvent } from '../agent/types.js';
+import {
+  describeClarificationEscalation,
+  parseClarificationPayload,
+} from '../prompts/clarification.js';
 
 /** Optional configuration for remote agent invocations. */
 export interface SubagentInvocationOptions {
@@ -203,7 +207,29 @@ export class RemoteSessionInvocation extends BaseToolInvocation<
         if (finalProgress) updateOutput(finalProgress);
       }
 
-      return result;
+      // Surface a structured clarification escalation from the remote
+      // agent's final text so the primary agent can ask the user once.
+      const progressResult = session.getLatestProgress()?.result;
+      const clarificationRequest = parseClarificationPayload(
+        typeof progressResult === 'string' ? progressResult : undefined,
+      );
+      if (!clarificationRequest) {
+        return result;
+      }
+      const escalation =
+        `${describeClarificationEscalation(clarificationRequest, this.definition.name)}\n` +
+        `Questions:\n${JSON.stringify(clarificationRequest.questions)}`;
+      const existingContent = result.llmContent;
+      const llmContent = Array.isArray(existingContent)
+        ? [...existingContent, { text: escalation }]
+        : typeof existingContent === 'string'
+          ? [existingContent, escalation]
+          : [{ text: escalation }];
+      return {
+        ...result,
+        llmContent,
+        data: { ...result.data, clarificationRequest },
+      };
     } catch (error: unknown) {
       const partialProgress = session.getLatestProgress();
       const partialOutput =

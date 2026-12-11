@@ -27,6 +27,10 @@ import { debugLogger } from '../utils/debugLogger.js';
 import { A2AAuthProviderFactory } from './auth-provider/factory.js';
 import { formatRemoteExecutionError } from './subagent-invocation-utils.js';
 import { wrapUntrusted } from '../utils/textUtils.js';
+import {
+  describeClarificationEscalation,
+  parseClarificationPayload,
+} from '../prompts/clarification.js';
 
 /**
  * A tool invocation that proxies to a remote A2A agent.
@@ -230,9 +234,23 @@ export class RemoteAgentInvocation extends BaseToolInvocation<
         updateOutput(finalProgress);
       }
 
+      // A remote agent cannot use the local `ask_user` tool; if it escalated
+      // a structured clarification request in its final text, surface it so
+      // the primary agent can ask the user once and forward the answer.
+      const clarificationRequest = parseClarificationPayload(finalOutput);
+      const escalation = clarificationRequest
+        ? `\n\n${describeClarificationEscalation(clarificationRequest, this.definition.name)}\nQuestions:\n${JSON.stringify(clarificationRequest.questions)}`
+        : '';
+
       return {
-        llmContent: [{ text: wrapUntrusted(finalOutput, 'remote_agent') }],
+        llmContent: [
+          { text: wrapUntrusted(finalOutput, 'remote_agent') },
+          ...(escalation
+            ? [{ text: wrapUntrusted(escalation, 'remote_agent') }]
+            : []),
+        ],
         returnDisplay: finalProgress,
+        ...(clarificationRequest ? { data: { clarificationRequest } } : {}),
       };
     } catch (error: unknown) {
       const partialOutput = reassembler.toString();

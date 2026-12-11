@@ -150,7 +150,21 @@ Tool calls are handed to the `Scheduler` in `packages/core/src/scheduler/`:
 Read [Tool execution](/en/concepts/tool-execution) and
 [Policy evaluation](/en/concepts/policy-evaluation) for the details and precedence.
 
-## 6. Persistence and continuation
+## 6. Universal Clarification Protocol
+
+Clarification uses the existing `ask_user` tool (see [Tools](/en/reference/tools)) — there is no second question tool or interaction system. One authoritative policy (`renderClarificationProtocol` in `packages/core/src/prompts/clarification.ts`) is rendered into the shared Core Agent Contract, specialist contracts, and local-subagent prompts, so every user-facing agent inherits identical rules regardless of provider or model family. Internal utility models (classifiers, summarizers, routers) never prompt the user.
+
+The lifecycle is:
+
+1. **Investigate first.** The agent establishes what the repository, configuration, documentation, tests, and runtime state can prove before considering a question.
+2. **Decide small things.** Low-impact, reversible details follow project conventions with a briefly recorded assumption — no interruption.
+3. **Ask about material decisions.** When an unresolved decision could change architecture, UX, data/API semantics, security, destructive scope, cost, compatibility, or acceptance criteria — i.e. choosing wrongly would mean meaningful rework, a broken contract, or a result the user may reject — the primary agent asks via `ask_user` *before* dependent work: batched related questions, 2–4 meaningful options with consequence/trade-off descriptions, a marked recommendation only when justified, free-form "Other" where supported, and multi-select only when options can genuinely coexist.
+4. **Subagents escalate centrally.** `ask_user` is withheld from delegated agents. A subagent that hits a material decision stops the dependent work and returns a structured `M31A_CLARIFICATION_REQUEST` payload (questions, why it matters, blocked work, options/recommendation, impact, reversibility) in its normal completion result. The primary agent asks the user once and re-invokes that agent forwarding the answer verbatim; local and remote invocation results surface the request as structured `data.clarificationRequest`.
+5. **Answers are requirements.** An answer is preserved verbatim in the task context (the `ask_user` result is exempt from tool-output masking, and history compression is instructed to preserve answered questions), is never re-asked, and is never strengthened beyond what the user stated. `TaskProfile.clarification` records the smallest runtime state (material decision, impact, reversibility, blocking, status) so answered decisions are not reopened.
+6. **Non-interactive / incapable models block explicitly.** When clarification is unavailable (headless run) or the active model's discovered capability metadata explicitly reports no tool calling, `ask_user` is withheld from tool declarations and the agent returns a `M31A_CLARIFICATION_BLOCKER` payload instead of guessing or pretending a question was asked. Unknown capability metadata keeps the historical assumption of tool support.
+7. **Clarification is not authorization.** `ask_user` clarifies intent only; shell, destructive, filesystem, and external actions still go through runtime approval/policy unchanged.
+
+## 7. Persistence and continuation
 
 `ChatRecordingService` appends metadata, messages, tool calls, thoughts, token
 summaries, and patches to a JSONL session file under the project temp directory.
@@ -172,7 +186,7 @@ On resume, `M31aChat` rebuilds history from the persisted record using the
 canonical converter, which preserves tool calls and thoughts. Compression can
 then collapse older tool output while protecting the most recent turns.
 
-## 7. End-to-end view
+## 8. End-to-end view
 
 ```text
 prompt assembly

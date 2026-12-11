@@ -16,6 +16,7 @@ import type { z } from 'zod';
 import type { MessageBus } from '../confirmation-bus/message-bus.js';
 import { SubagentActivityTracker } from './subagent-invocation-utils.js';
 import { debugLogger } from '../utils/debugLogger.js';
+import { describeClarificationEscalation } from '../prompts/clarification.js';
 
 /**
  * Represents a validated, executable instance of a subagent tool.
@@ -111,15 +112,19 @@ export class LocalSubagentInvocation extends BaseToolInvocation<
         updateOutput(progress);
       }
 
+      const clarificationRequest = output.clarificationRequest;
+      const escalation = clarificationRequest
+        ? `\n\n${describeClarificationEscalation(clarificationRequest, this.definition.name)}\nQuestions:\n${JSON.stringify(clarificationRequest.questions)}`
+        : '';
       const resultContent = completed
         ? `Subagent '${this.definition.name}' completed successfully.
 Termination Reason: ${output.terminate_reason}
 Result:
-${output.result}`
+${output.result}${escalation}`
         : `Subagent '${this.definition.name}' did not complete successfully.
 Termination Reason: ${output.terminate_reason}
 Partial result:
-${output.result}`;
+${output.result}${escalation}`;
 
       return {
         llmContent: [{ text: resultContent }],
@@ -129,6 +134,7 @@ ${output.result}`;
           subagentState: progressState,
           terminateReason: output.terminate_reason,
           completed,
+          ...(clarificationRequest ? { clarificationRequest } : {}),
         },
       };
     } catch (error) {
