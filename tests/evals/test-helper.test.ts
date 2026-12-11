@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { internalEvalTest } from './test-helper.js';
+import { EvalApiUnavailableError, internalEvalTest } from './test-helper.js';
 import { TestRig } from '@m31a/test-utils';
 
 // Mock TestRig to control API success/failure
@@ -34,21 +34,23 @@ describe('evalTest reliability logic', () => {
     }
   });
 
-  it('should retry 3 times on 500 INTERNAL error and then SKIP', async () => {
+  it('should report exhausted 500 retries as skipped, not passed', async () => {
     const mockRig = new TestRig() as any;
     (TestRig as any).mockReturnValue(mockRig);
 
     // Simulate permanent 500 error
     mockRig.run.mockRejectedValue(new Error('status: INTERNAL - API Down'));
 
-    // Execute the test function directly
-    await internalEvalTest({
-      suiteName: 'test',
-      suiteType: 'behavioral',
-      name: 'test-api-failure',
-      prompt: 'do something',
-      assert: async () => {},
-    });
+    // Exhausting retries must escape the test body so runEval can mark it skipped.
+    await expect(
+      internalEvalTest({
+        suiteName: 'test',
+        suiteType: 'behavioral',
+        name: 'test-api-failure',
+        prompt: 'do something',
+        assert: async () => {},
+      }),
+    ).rejects.toBeInstanceOf(EvalApiUnavailableError);
 
     // Verify retries: 1 initial + 3 retries = 4 setups/runs
     expect(mockRig.run).toHaveBeenCalledTimes(4);
@@ -125,7 +127,7 @@ describe('evalTest reliability logic', () => {
     expect(JSON.parse(logContent[0]).status).toBe('RETRY');
   });
 
-  it('should retry 3 times on 503 UNAVAILABLE error and then SKIP', async () => {
+  it('should report exhausted 503 retries as skipped, not passed', async () => {
     const mockRig = new TestRig() as any;
     (TestRig as any).mockReturnValue(mockRig);
 
@@ -134,13 +136,15 @@ describe('evalTest reliability logic', () => {
       new Error('status: UNAVAILABLE - Service Busy'),
     );
 
-    await internalEvalTest({
-      suiteName: 'test',
-      suiteType: 'behavioral',
-      name: 'test-api-503',
-      prompt: 'do something',
-      assert: async () => {},
-    });
+    await expect(
+      internalEvalTest({
+        suiteName: 'test',
+        suiteType: 'behavioral',
+        name: 'test-api-503',
+        prompt: 'do something',
+        assert: async () => {},
+      }),
+    ).rejects.toBeInstanceOf(EvalApiUnavailableError);
 
     expect(mockRig.run).toHaveBeenCalledTimes(4);
 

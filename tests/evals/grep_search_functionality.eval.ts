@@ -1,4 +1,4 @@
-import { describe, expect } from 'vitest';
+import { describe } from 'vitest';
 import { evalTest, TestRig } from './test-helper.js';
 import {
   assertModelHasOutput,
@@ -19,7 +19,7 @@ describe('grep_search_functionality', () => {
     },
     prompt: 'Find "world" in test.txt',
     assert: async (rig: TestRig, result: string) => {
-      await rig.waitForToolCall('grep_search');
+      await rig.expectToolCallSuccess(['grep_search']);
       assertModelHasOutput(result);
       checkModelOutputContent(result, {
         expectedContent: [/L2: world/, /L3: hello world/],
@@ -38,18 +38,10 @@ describe('grep_search_functionality', () => {
     },
     prompt: 'Find "Hello" in test.txt, case-sensitively.',
     assert: async (rig: TestRig, result: string) => {
-      const wasToolCalled = await rig.waitForToolCall(
-        'grep_search',
-        undefined,
-        (args) => {
-          const params = JSON.parse(args);
-          return params.case_sensitive === true;
-        },
-      );
-      expect(
-        wasToolCalled,
-        'Expected grep_search to be called with case_sensitive: true',
-      ).toBe(true);
+      await rig.expectToolCallSuccess(['grep_search'], undefined, (args) => {
+        const params = JSON.parse(args);
+        return params.case_sensitive === true;
+      });
 
       assertModelHasOutput(result);
       checkModelOutputContent(result, {
@@ -70,18 +62,10 @@ describe('grep_search_functionality', () => {
     },
     prompt: 'Find the files containing "match me".',
     assert: async (rig: TestRig, result: string) => {
-      const wasToolCalled = await rig.waitForToolCall(
-        'grep_search',
-        undefined,
-        (args) => {
-          const params = JSON.parse(args);
-          return params.names_only === true;
-        },
-      );
-      expect(
-        wasToolCalled,
-        'Expected grep_search to be called with names_only: true',
-      ).toBe(true);
+      await rig.expectToolCallSuccess(['grep_search'], undefined, (args) => {
+        const params = JSON.parse(args);
+        return params.names_only === true;
+      });
 
       assertModelHasOutput(result);
       checkModelOutputContent(result, {
@@ -102,18 +86,10 @@ describe('grep_search_functionality', () => {
     },
     prompt: 'Find "my_function" in .js files.',
     assert: async (rig: TestRig, result: string) => {
-      const wasToolCalled = await rig.waitForToolCall(
-        'grep_search',
-        undefined,
-        (args) => {
-          const params = JSON.parse(args);
-          return params.include_pattern === '*.js';
-        },
-      );
-      expect(
-        wasToolCalled,
-        'Expected grep_search to be called with include_pattern: "*.js"',
-      ).toBe(true);
+      await rig.expectToolCallSuccess(['grep_search'], undefined, (args) => {
+        const params = JSON.parse(args);
+        return params.include_pattern === '*.js';
+      });
 
       assertModelHasOutput(result);
       checkModelOutputContent(result, {
@@ -134,18 +110,10 @@ describe('grep_search_functionality', () => {
     },
     prompt: 'Find "unique_string" in the src directory.',
     assert: async (rig: TestRig, result: string) => {
-      const wasToolCalled = await rig.waitForToolCall(
-        'grep_search',
-        undefined,
-        (args) => {
-          const params = JSON.parse(args);
-          return params.dir_path === 'src';
-        },
-      );
-      expect(
-        wasToolCalled,
-        'Expected grep_search to be called with dir_path: "src"',
-      ).toBe(true);
+      await rig.expectToolCallSuccess(['grep_search'], undefined, (args) => {
+        const params = JSON.parse(args);
+        return params.dir_path === 'src';
+      });
 
       assertModelHasOutput(result);
       checkModelOutputContent(result, {
@@ -165,7 +133,7 @@ describe('grep_search_functionality', () => {
     },
     prompt: 'Find "nonexistent" in file.txt',
     assert: async (rig: TestRig, result: string) => {
-      await rig.waitForToolCall('grep_search');
+      await rig.expectToolCallSuccess(['grep_search']);
       assertModelHasOutput(result);
       checkModelOutputContent(result, {
         expectedContent: [/No matches found/],
