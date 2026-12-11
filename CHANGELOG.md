@@ -8,6 +8,94 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- **Explicit clarification-blocked subagent state (`@m31a/core`, `@m31a/cli`):**
+  Added `NEEDS_CLARIFICATION` termination and `needs_clarification` subagent
+  states. A delegated agent that stops on a material user decision now
+  terminates as blocked — never as `GOAL`/completed — with the structured
+  request attached through the executor, local/remote protocols, invocations,
+  `SubagentProgress`, and the CLI group/progress displays. Browser-agent and
+  agent-team executor paths surface the same blocked semantics.
+- **Runtime clarification handoff registry (`@m31a/core`):** Added
+  `ClarificationHandoffRegistry`, which associates each pending request with a
+  stable `delegationId` + `requestId` pair. `invoke_agent` now accepts
+  continuation parameters (`delegation_id`, `clarification_request_id`,
+  `clarification_answer`); answers are validated at execution time (wrong
+  delegation/request, empty answers, and re-answering settled requests are
+  rejected), and continuation prompts are rebuilt from the stored original
+  delegation plus the verbatim question and answer. Delegation identity is
+  runtime-authoritative, including for untrusted remote agents.
+- **Per-model tool-calling capability resolution (`@m31a/core`):** Added
+  tri-state (`supported`/`unsupported`/`unknown`) capability resolution for the
+  exact model receiving tool declarations: fallback targets are followed, the
+  active generator's capability record counts only for the model it was recorded
+  for, otherwise discovered-catalogue metadata for that model is used, otherwise
+  the capability is explicitly `unknown`. `ask_user` is withheld only for
+  explicitly `unsupported` models; tool-set caching is now keyed on model +
+  capability so switches and fallbacks cannot leave stale declarations.
+- **Clarification preservation across compression (`@m31a/core`):** `ask_user`
+  answers are exempt from older-turn collapsing and compression-budget
+  truncation, and both history summarizers now append a deterministic
+  `<clarification_state>` block carrying every answered question with its
+  verbatim answer and every still-pending request with its request/delegation
+  IDs, independent of summarizer fidelity.
+- **Remote clarification interoperability contract (`@m31a/core`, `docs/`):**
+  Remote (A2A) clarification payloads are strictly validated (protocol version,
+  well-formed questions, 2–4 distinct options with non-empty trade-off
+  descriptions) before any state is created. Valid requests surface as blocked
+  with typed `data.clarificationRequest`; malformed or unsupported payloads are
+  treated as ordinary untrusted text with an explicit local warning and create
+  no state, permission, or verification.
+
+### Changed
+
+- **Delegated prompt roles enforced by execution context (`@m31a/core`):** The
+  local executor now strips any primary-form clarification protocol from
+  delegated prompts — including the Generalist agent's full-primary prompt — and
+  renders exactly one specialist escalation protocol, so delegated Generalists
+  escalate structured requests to the primary agent instead of asking the user
+  directly or reporting a non-interactive blocker.
+- **Conflicting clarification prompt fragments removed (`@m31a/core`):** Older
+  mandates ("only clarify if critically underspecified", "only seek intervention
+  after exhausting all possible routes", non-interactive "work autonomously"
+  overrides) now defer to the single Universal Clarification Protocol instead of
+  restating weaker inconsistent rules.
+- **`ask_user` empty submissions stay unresolved (`@m31a/core`):** Submitting
+  the dialog without answers now reports `unresolved: true` /
+  `empty_submission: true` and does not count as an answer; whitespace-only
+  headers and invalid question types are rejected at build time.
+- **Clarification documentation (`docs/`):** Rewrote the agent-loop Universal
+  Clarification Protocol section to describe the blocked state, runtime handoff,
+  capability resolution, compression preservation, and the remote trust boundary
+  as implemented.
+
+### Removed
+
+- **Dead `TaskProfile` prompt wiring (`@m31a/core`):** Removed the `TaskProfile`
+  type, its clarification fields, and the composer parameter. No runtime
+  producer ever supplied a profile to the primary-agent prompt path;
+  clarification state now lives in structured agent results, the handoff
+  registry, and preserved history. The deterministic `requiresClarification`
+  policy predicate remains in `clarification.ts`.
+
+### Fixed
+
+- **Clarification-blocked children reported as completed (`@m31a/core`,
+  `@m31a/cli`):** Fixed the executor returning `GOAL` alongside a pending
+  clarification request. Pending clarifications now terminate as
+  `NEEDS_CLARIFICATION` at every exit (normal, recovery, timeout recovery, and
+  non-GOAL final-text escalations), and invocation layers defensively downgrade
+  any `GOAL` + pending-clarification result to blocked.
+- **Model-switch capability assumption (`@m31a/core`):** Fixed tool declarations
+  assuming tool-calling support whenever the requested model differed from the
+  active model, and stale `ask_user` declarations surviving model/capability
+  changes in cached tool sets.
+- **Clarification answers lost to compression (`@m31a/core`):** Fixed answered
+  clarifications being collapsible/truncatable and dependent on summarizer
+  fidelity; answers (and pending requests) now survive history collapsing,
+  budget truncation, and summarization with identity intact.
+
 ## [v0.2.5] - 2026-12-11
 
 ### Added
