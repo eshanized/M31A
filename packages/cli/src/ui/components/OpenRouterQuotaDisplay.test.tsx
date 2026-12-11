@@ -241,7 +241,6 @@ describe('<OpenRouterQuotaDisplay />', () => {
     rendered.unmount();
   });
 
-
   it('retains the last quota snapshot and marks it stale after a failed refresh', async () => {
     const queue = createFetchQueue();
     const rendered = await renderQuota(queue);

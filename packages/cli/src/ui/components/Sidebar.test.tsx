@@ -37,6 +37,7 @@ describe('<Sidebar />', () => {
 
   afterEach(() => {
     vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
   });
 
   it('renders full-height vertical M31A sidebar with workspace telemetry', async () => {
@@ -196,7 +197,6 @@ describe('<Sidebar />', () => {
     unmount();
   });
 
-
   it('renders OpenRouter quota only for the active OpenRouter provider', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response('quota unavailable', { status: 503 }),
@@ -248,7 +248,6 @@ describe('<Sidebar />', () => {
     expect(activeProvider.lastFrame()).not.toContain('sk-or-test-secret');
 
     activeProvider.unmount();
-    vi.unstubAllGlobals();
   });
 
   it('does not restore configurable identity or context rows in compact mode', async () => {
