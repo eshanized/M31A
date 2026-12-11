@@ -1338,29 +1338,32 @@ describe('WebFetchTool', () => {
       );
     });
 
-    it('uses the bounded retry count in experimental WebFetch mode', async () => {
-      const timeoutError = Object.assign(new Error('request timed out'), {
-        code: 'ETIMEDOUT',
-      });
-      mockFetch('https://direct-retry-budget.example/', timeoutError);
+    it(
+      'uses the bounded retry count in experimental WebFetch mode',
+      async () => {
+        const timeoutError = Object.assign(new Error('request timed out'), {
+          code: 'ETIMEDOUT',
+        });
+        mockFetch('https://direct-retry-budget.example/', timeoutError);
 
-      vi.useFakeTimers();
-      try {
-        const pending = new WebFetchTool(mockConfig, bus)
-          .build({ url: 'https://direct-retry-budget.example' })
-          .execute({ abortSignal: new AbortController().signal });
+        vi.useFakeTimers();
+        try {
+          const pending = new WebFetchTool(mockConfig, bus)
+            .build({ url: 'https://direct-retry-budget.example' })
+            .execute({ abortSignal: new AbortController().signal });
 
-        await vi.advanceTimersByTimeAsync(1_000);
-        const result = await pending;
+          await vi.advanceTimersByTimeAsync(1_000);
+          const result = await pending;
 
-        expect(fetchUtils.fetchWithTimeout).toHaveBeenCalledTimes(2);
-        expect(result.error?.type).toBe(
-          ToolErrorType.WEB_FETCH_FALLBACK_FAILED,
-        );
-      } finally {
-        vi.useRealTimers();
-      }
-    });
+          expect(fetchUtils.fetchWithTimeout).toHaveBeenCalledTimes(2);
+          expect(result.error?.type).toBe(
+            ToolErrorType.WEB_FETCH_FALLBACK_FAILED,
+          );
+        } finally {
+          vi.useRealTimers();
+        }
+      },
+    );
 
     it('should use html-to-text and preserve links for HTML content', async () => {
       const content =

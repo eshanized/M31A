@@ -57,6 +57,20 @@ jobs:
       - name: 'Check formatting'
         run: 'node scripts/lint.js --prettier'
 
+      - name: 'Export Prettier-formatted WebFetch sources'
+        if: always()
+        run: |
+          npx prettier --write packages/core/src/tools/web-fetch.ts packages/core/src/tools/web-fetch.test.ts
+
+      - name: 'Upload Prettier-formatted WebFetch sources'
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: webfetch-prettier-output
+          path: |
+            packages/core/src/tools/web-fetch.ts
+            packages/core/src/tools/web-fetch.test.ts
+
       - name: 'Check GitHub Actions pinning'
         run: 'node scripts/lint.js --check-github-actions-pinning'
 
