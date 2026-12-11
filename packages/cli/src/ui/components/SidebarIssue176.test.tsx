@@ -28,35 +28,29 @@ describe('<Sidebar /> issue #176 regressions', () => {
   });
 
   it('renders OpenRouter quota only for the active provider', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response('quota unavailable', { status: 503 }),
-    );
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response('quota unavailable', { status: 503 }));
     vi.stubGlobal('fetch', fetchMock);
 
     const settings = createMockSettings({
       ui: { sidebar: { items: ['openrouter-quota'] } },
     });
-    const inactive = await renderWithProviders(
-      <Sidebar width={60} />,
-      {
-        config: createSidebarConfig(NVIDIA_NIM_PROVIDER_ID),
-        settings,
-        uiState: { history: [] },
-      },
-    );
+    const inactive = await renderWithProviders(<Sidebar width={60} />, {
+      config: createSidebarConfig(NVIDIA_NIM_PROVIDER_ID),
+      settings,
+      uiState: { history: [] },
+    });
 
     expect(inactive.lastFrame()).not.toContain('quota unavailable');
     expect(fetchMock).not.toHaveBeenCalled();
     inactive.unmount();
 
-    const active = await renderWithProviders(
-      <Sidebar width={60} />,
-      {
-        config: createSidebarConfig('openrouter', 'sk-or-test-secret'),
-        settings,
-        uiState: { history: [] },
-      },
-    );
+    const active = await renderWithProviders(<Sidebar width={60} />, {
+      config: createSidebarConfig('openrouter', 'sk-or-test-secret'),
+      settings,
+      uiState: { history: [] },
+    });
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
