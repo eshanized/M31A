@@ -57,7 +57,11 @@ function requirePercentileSum(
     (candidate) => candidate.attributes?.['percentile'] === percentile,
   );
   const value = point?.value?.sum;
-  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+  if (
+    typeof value !== 'number' ||
+    !Number.isFinite(value) ||
+    value <= 0
+  ) {
     throw new Error(
       `CLI telemetry metric "${name}" is missing a positive "${percentile}" measurement.`,
     );
@@ -74,7 +78,11 @@ function requirePercentileMin(
     (candidate) => candidate.attributes?.['percentile'] === percentile,
   );
   const value = point?.value?.min;
-  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+  if (
+    typeof value !== 'number' ||
+    !Number.isFinite(value) ||
+    value <= 0
+  ) {
     throw new Error(
       `CLI telemetry metric "${name}" is missing a positive "${percentile}" measurement.`,
     );
