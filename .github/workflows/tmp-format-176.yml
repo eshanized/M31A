@@ -1,0 +1,40 @@
+name: 'Temporary #176 formatter'
+
+on:
+  push:
+    branches:
+      - 'test/176-sidebar-quota-regressions'
+
+permissions:
+  contents: 'write'
+
+jobs:
+  format:
+    if: "${{ !startsWith(github.event.head_commit.message, 'style: #176 apply Prettier output') }}"
+    runs-on: 'ubuntu-latest'
+    steps:
+      - name: 'Checkout'
+        uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1'
+
+      - name: 'Set up Node.js'
+        uses: 'actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1'
+        with:
+          node-version-file: '.nvmrc'
+
+      - name: 'Install dependencies'
+        run: 'npm ci --ignore-scripts'
+
+      - name: 'Run the repository-pinned Prettier'
+        run: 'npx prettier --write packages/cli/src/ui/components/SidebarIssue176.test.tsx'
+
+      - name: 'Commit formatter output'
+        run: |
+          if git diff --quiet; then
+            echo 'No Prettier changes are required.'
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add packages/cli/src/ui/components/SidebarIssue176.test.tsx
+          git commit -m 'style: #176 apply Prettier output'
+          git push origin HEAD:${GITHUB_REF_NAME}
