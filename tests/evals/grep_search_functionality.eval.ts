@@ -19,9 +19,7 @@ describe('grep_search_functionality', () => {
     },
     prompt: 'Find "world" in test.txt',
     assert: async (rig: TestRig, result: string) => {
-      await rig.expectToolCallSuccess(
-        ['grep_search'],
-      );
+      await rig.expectToolCallSuccess(['grep_search']);
       assertModelHasOutput(result);
       checkModelOutputContent(result, {
         expectedContent: [/L2: world/, /L3: hello world/],
@@ -151,9 +149,7 @@ describe('grep_search_functionality', () => {
     },
     prompt: 'Find "nonexistent" in file.txt',
     assert: async (rig: TestRig, result: string) => {
-      await rig.expectToolCallSuccess(
-        ['grep_search'],
-      );
+      await rig.expectToolCallSuccess(['grep_search']);
       assertModelHasOutput(result);
       checkModelOutputContent(result, {
         expectedContent: [/No matches found/],
