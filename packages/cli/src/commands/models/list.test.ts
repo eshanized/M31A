@@ -558,7 +558,9 @@ describe('models list command', () => {
   describe('listCommand module', () => {
     it('should define $0 and list as command identifiers', () => {
       expect(listCommand.command).toEqual(['$0', 'list']);
-      expect(listCommand.describe).toBe('Lists available models.');
+      expect(listCommand.describe).toBe(
+        'Lists models across all configured providers by default.',
+      );
     });
 
     it('should configure output-format option in builder', () => {
