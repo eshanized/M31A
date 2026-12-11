@@ -1,11 +1,36 @@
 import { describe, it, expect } from 'vitest';
 import {
+  ALL_ITEMS,
+  AUTOMATIC_SIDEBAR_SECTIONS,
   deriveItemsFromLegacySettings,
   resolveSidebarState,
 } from './sidebarItems.js';
 import { createMockSettings } from '../test-utils/settings.js';
 
 describe('sidebarItems', () => {
+  describe('section classification', () => {
+    it('classifies every registry item as configurable', () => {
+      expect(ALL_ITEMS.length).toBeGreaterThan(0);
+      for (const item of ALL_ITEMS) {
+        expect(item.kind).toBe('configurable');
+      }
+      expect(ALL_ITEMS.map((i) => i.id)).toContain('openrouter-quota');
+    });
+
+    it('documents automatic sections disjoint from configurable items', () => {
+      const configurableIds = new Set<string>(ALL_ITEMS.map((i) => i.id));
+      expect(AUTOMATIC_SIDEBAR_SECTIONS.length).toBeGreaterThan(0);
+      for (const section of AUTOMATIC_SIDEBAR_SECTIONS) {
+        expect(configurableIds.has(section.id)).toBe(false);
+        expect(section.label.length).toBeGreaterThan(0);
+        expect(section.description.length).toBeGreaterThan(0);
+      }
+      expect(AUTOMATIC_SIDEBAR_SECTIONS.map((s) => s.id)).toContain(
+        'api-key-status',
+      );
+    });
+  });
+
   describe('deriveItemsFromLegacySettings', () => {
     it('returns defaults when no legacy settings are customized', () => {
       const settings = createMockSettings({

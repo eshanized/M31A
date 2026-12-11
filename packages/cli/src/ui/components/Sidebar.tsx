@@ -1,6 +1,6 @@
 import React from 'react';
 import { Box, Text, useIsScreenReaderEnabled } from 'ink';
-import { getDisplayString, loadProviderApiKey } from '@m31a/core';
+import { loadProviderApiKey } from '@m31a/core';
 import { theme } from '../semantic-colors.js';
 import { HorizontalLine } from './shared/HorizontalLine.js';
 import {
@@ -13,8 +13,8 @@ import { useConfig } from '../contexts/ConfigContext.js';
 import { useSettings } from '../contexts/SettingsContext.js';
 import { TodoTray } from './messages/Todo.js';
 import { StatusDisplay } from './StatusDisplay.js';
-import { ContextUsageDisplay } from './ContextUsageDisplay.js';
 import { useReducedMotion } from '../hooks/useReducedMotion.js';
+import { deriveItemsFromLegacySettings } from '../../config/sidebarItems.js';
 import { formatCompactTokenCount } from '../utils/formatters.js';
 import { formatApprovalModeLabel } from './ApprovalModeIndicator.js';
 
@@ -156,28 +156,23 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
   const keyPresent = activeStatus?.configured ?? false;
   const showUserIdentity = settings.merged.ui.showUserIdentity !== false;
   const configuredKeys = providerStatuses.filter((entry) => entry.configured);
-  const model = uiState.currentModel || config.getModel();
-  const sessionId = (
-    uiState.sessionStats?.sessionId ||
-    config.getSessionId() ||
-    ''
-  ).slice(0, 8);
-  const promptTokenCount = uiState.sessionStats?.lastPromptTokenCount ?? 0;
-  let totalTokens = 0;
+  // Authoritative visibility source for sections rendered outside the
+  // configurable columns (currently only the thinking-token row, which is
+  // part of the configurable `token-count` item). Configurable items are
+  // rendered exclusively through `visibleColumns`; no fallback block may
+  // reintroduce an item the user has not selected. Sections not governed by
+  // this set are the documented automatic sections in `sidebarItems.ts`.
+  const selectedItemIds = new Set(
+    settings.merged.ui.sidebar.items ??
+      deriveItemsFromLegacySettings(settings.merged),
+  );
   let thoughtTokens = 0;
   for (const m of Object.values(uiState.sessionStats?.metrics?.models ?? {})) {
-    totalTokens += m.tokens.total;
     thoughtTokens += m.tokens.thoughts;
   }
-  const formattedTokens = formatCompactTokenCount(totalTokens);
   const formattedThoughtTokens =
     thoughtTokens > 0 ? formatCompactTokenCount(thoughtTokens) : undefined;
   const sectionCount = uiState.history.length;
-
-  const lastGroup =
-    visibleColumns.length > 0
-      ? getSidebarGroup(visibleColumns[visibleColumns.length - 1].id)
-      : undefined;
 
   return (
     <Box
@@ -272,89 +267,24 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
             );
           })}
 
-          {!visibleIds.has('model-name') && model && (
-            <Box
-              flexDirection={compact ? 'row' : 'column'}
-              justifyContent={compact ? 'space-between' : 'flex-start'}
-              marginTop={
-                !compact &&
-                !isShortTerminal &&
-                lastGroup !== undefined &&
-                lastGroup !== 'session'
-                  ? 1
-                  : 0
-              }
-              width="100%"
-            >
-              {showLabels && (
-                <Text color={theme.ui.comment} wrap="truncate-end">
-                  {compact ? '/model:' : '/model'}
+          {compact &&
+            selectedItemIds.has('token-count') &&
+            formattedThoughtTokens && (
+              <Box
+                flexDirection="row"
+                justifyContent="space-between"
+                width="100%"
+              >
+                {showLabels && (
+                  <Text color={theme.ui.comment} wrap="truncate-end">
+                    think:
+                  </Text>
+                )}
+                <Text color={theme.text.secondary} wrap="truncate-end">
+                  {formattedThoughtTokens} tok
                 </Text>
-              )}
-              <Text color={theme.text.primary} wrap="truncate-end">
-                {getDisplayString(model)}
-              </Text>
-            </Box>
-          )}
-
-          {!visibleIds.has('context-used') && (
-            <Box
-              flexDirection={
-                compact || (showLabels && innerWidth >= 18) ? 'row' : 'column'
-              }
-              justifyContent={
-                compact || (showLabels && innerWidth >= 18)
-                  ? 'space-between'
-                  : 'flex-start'
-              }
-              width="100%"
-            >
-              {showLabels && (
-                <Text color={theme.ui.comment} wrap="truncate-end">
-                  {compact ? 'context:' : 'context'}
-                </Text>
-              )}
-              <ContextUsageDisplay
-                promptTokenCount={promptTokenCount}
-                model={model}
-                terminalWidth={innerWidth}
-              />
-            </Box>
-          )}
-
-          {compact && !visibleIds.has('token-count') && (
-            <Box
-              flexDirection="row"
-              justifyContent="space-between"
-              width="100%"
-            >
-              {showLabels && (
-                <Text color={theme.ui.comment} wrap="truncate-end">
-                  tokens:
-                </Text>
-              )}
-              <Text color={theme.text.secondary} wrap="truncate-end">
-                {formattedTokens} tok
-              </Text>
-            </Box>
-          )}
-
-          {compact && formattedThoughtTokens && (
-            <Box
-              flexDirection="row"
-              justifyContent="space-between"
-              width="100%"
-            >
-              {showLabels && (
-                <Text color={theme.ui.comment} wrap="truncate-end">
-                  think:
-                </Text>
-              )}
-              <Text color={theme.text.secondary} wrap="truncate-end">
-                {formattedThoughtTokens} tok
-              </Text>
-            </Box>
-          )}
+              </Box>
+            )}
 
           {showUserIdentity &&
             providerStatuses.length > 0 &&
@@ -474,22 +404,7 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
               <Text color={theme.text.secondary}>[reduced-motion]</Text>
             )}
           </Box>
-          {(!visibleIds.has('session-id') && sessionId) ||
-          !visibleIds.has('token-count') ? (
-            <Box justifyContent="space-between" width="100%">
-              {!visibleIds.has('session-id') && sessionId ? (
-                <Text color={theme.text.secondary} wrap="truncate-end">
-                  ses:{sessionId}
-                </Text>
-              ) : (
-                <Box />
-              )}
-              {!visibleIds.has('token-count') && (
-                <Text color={theme.text.secondary}>{formattedTokens} tok</Text>
-              )}
-            </Box>
-          ) : null}
-          {formattedThoughtTokens && (
+          {selectedItemIds.has('token-count') && formattedThoughtTokens && (
             <Box justifyContent="space-between" width="100%">
               <Text color={theme.ui.comment}>think:</Text>
               <Text color={theme.text.secondary}>

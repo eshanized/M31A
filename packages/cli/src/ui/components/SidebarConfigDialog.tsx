@@ -9,6 +9,7 @@ import { Command } from '../key/keyMatchers.js';
 import { HorizontalLine } from './shared/HorizontalLine.js';
 import {
   ALL_ITEMS,
+  AUTOMATIC_SIDEBAR_SECTIONS,
   resolveSidebarState,
   deriveItemsFromLegacySettings,
 } from '../../config/sidebarItems.js';
@@ -27,7 +28,7 @@ interface SidebarConfigItem {
   id: string;
   label: string;
   description?: string;
-  type: 'config' | 'labels-toggle' | 'reset';
+  type: 'config' | 'labels-toggle' | 'reset' | 'info';
 }
 
 interface SidebarConfigState {
@@ -132,6 +133,20 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
         id: 'reset',
         label: 'Reset to default sidebar',
         type: 'reset',
+      },
+    });
+
+    // Automatic sections are documented here (derived from the shared
+    // registry in `sidebarItems.ts`) rather than offered as toggles the
+    // renderer would ignore.
+    items.push({
+      key: 'automatic-sections',
+      value: {
+        key: 'automatic-sections',
+        id: 'automatic-sections',
+        label: 'Always shown when applicable (automatic)',
+        description: AUTOMATIC_SIDEBAR_SECTIONS.map((s) => s.label).join(' · '),
+        type: 'info',
       },
     });
 
@@ -265,6 +280,14 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
           nvidia/nemotron-3-ultra-550b-a55b
         </Text>
       ),
+      'openrouter-quota': (
+        <Text
+          color={getColor('openrouter-quota', itemColor)}
+          wrap="truncate-end"
+        >
+          38/50 free today · 12 left (sample)
+        </Text>
+      ),
       'context-used': (
         <Text color={getColor('context-used', itemColor)}>85% used</Text>
       ),
@@ -298,12 +321,20 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
       ),
     };
 
-    const previewItems = itemsToPreview.filter((id: string) => mockData[id]);
-    const compactSpacing = previewItems.length > 6;
+    // Every selected registry item gets a preview row. Items without an
+    // explicit sample fall back to their registry description, so a newly
+    // registered item can never be silently omitted from the preview.
+    const previewSample = (id: string): React.ReactNode =>
+      mockData[id] ?? (
+        <Text color={theme.ui.comment} wrap="truncate-end">
+          {ALL_ITEMS.find((i) => i.id === id)?.description ?? id}
+        </Text>
+      );
+    const compactSpacing = itemsToPreview.length > 6;
 
     return (
       <Box flexDirection="column" width="100%">
-        {previewItems.map((id: string, idx: number) => {
+        {itemsToPreview.map((id: string, idx: number) => {
           const isFocused = id === focusKey;
           const header = ALL_ITEMS.find((i) => i.id === id)?.header ?? id;
           return (
@@ -324,7 +355,7 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
                   {header}
                 </Text>
               )}
-              <Box overflow="hidden">{mockData[id]}</Box>
+              <Box overflow="hidden">{previewSample(id)}</Box>
             </Box>
           );
         })}
@@ -426,7 +457,8 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
               return (
                 <Box flexDirection="column" minHeight={2}>
                   <Box flexDirection="row">
-                    {configItem.type !== 'reset' && (
+                    {(configItem.type === 'config' ||
+                      configItem.type === 'labels-toggle') && (
                       <Text
                         color={
                           isChecked
@@ -444,7 +476,10 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
                           : titleColor
                       }
                     >
-                      {configItem.type !== 'reset' ? ' ' : ''}
+                      {configItem.type === 'config' ||
+                      configItem.type === 'labels-toggle'
+                        ? ' '
+                        : ''}
                       {configItem.label}
                     </Text>
                   </Box>

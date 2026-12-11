@@ -10,14 +10,17 @@ import { theme } from '../semantic-colors.js';
 import { useConfig } from '../contexts/ConfigContext.js';
 import {
   countRecentOpenRouterRequests,
+  formatOpenRouterMoney,
   formatOpenRouterResetCountdown,
   formatOpenRouterServerReset,
   getNextOpenRouterUtcReset,
+  hasOpenRouterKeyUsage,
   isOfficialOpenRouterBaseUrl,
   OPENROUTER_FREE_REQUESTS_PER_MINUTE,
   OPENROUTER_QUOTA_REFRESH_INTERVAL_MS,
-  parseOpenRouterDailyQuota,
+  parseOpenRouterCurrentKey,
   type OpenRouterDailyQuota,
+  type OpenRouterKeyUsage,
   type OpenRouterServerRateLimit,
 } from '../utils/openRouterQuota.js';
 
@@ -31,6 +34,7 @@ interface OpenRouterQuotaDisplayProps {
 
 interface QuotaSnapshot {
   quota?: OpenRouterDailyQuota;
+  keyUsage?: OpenRouterKeyUsage;
   updatedAt?: number;
   stale: boolean;
   status:
@@ -59,6 +63,82 @@ function progressBar(quota: OpenRouterDailyQuota, width = 8): string {
     Math.min(width, Math.round((quota.used / quota.limit) * width)),
   );
   return '█'.repeat(filled) + '░'.repeat(width - filled);
+}
+
+function formatKeySpendLine(keyUsage: OpenRouterKeyUsage): string | undefined {
+  const parts: string[] = [];
+  if (keyUsage.usage !== undefined) {
+    parts.push(`spend ${formatOpenRouterMoney(keyUsage.usage)}`);
+  } else if (
+    keyUsage.limit !== undefined ||
+    keyUsage.limitRemaining !== undefined
+  ) {
+    parts.push('spend unavailable');
+  }
+  if (keyUsage.limit === null) {
+    parts.push('no spending limit set');
+  } else if (keyUsage.limit !== undefined) {
+    parts.push(`of ${formatOpenRouterMoney(keyUsage.limit)}`);
+  } else if (keyUsage.usage !== undefined) {
+    parts.push('limit unavailable');
+  }
+  if (keyUsage.limitRemaining === null) {
+    // Null remaining accompanies a null (unconfigured) limit, already
+    // reported as "no spending limit set" above.
+  } else if (keyUsage.limitRemaining !== undefined) {
+    parts.push(`${formatOpenRouterMoney(keyUsage.limitRemaining)} left`);
+  } else if (
+    keyUsage.limit !== undefined &&
+    keyUsage.limit !== null &&
+    keyUsage.usage !== undefined
+  ) {
+    parts.push('remaining unavailable');
+  }
+  return parts.length > 0 ? `Key ${parts.join(' · ')}` : undefined;
+}
+
+function formatKeyPeriodsLine(
+  keyUsage: OpenRouterKeyUsage,
+): string | undefined {
+  const parts: string[] = [];
+  if (keyUsage.usageDaily !== undefined)
+    parts.push(`daily ${formatOpenRouterMoney(keyUsage.usageDaily)}`);
+  if (keyUsage.usageWeekly !== undefined)
+    parts.push(`weekly ${formatOpenRouterMoney(keyUsage.usageWeekly)}`);
+  if (keyUsage.usageMonthly !== undefined)
+    parts.push(`monthly ${formatOpenRouterMoney(keyUsage.usageMonthly)}`);
+  if (keyUsage.byokUsage !== undefined)
+    parts.push(`BYOK ${formatOpenRouterMoney(keyUsage.byokUsage)}`);
+  if (keyUsage.byokUsageDaily !== undefined)
+    parts.push(`BYOK daily ${formatOpenRouterMoney(keyUsage.byokUsageDaily)}`);
+  if (keyUsage.byokUsageWeekly !== undefined)
+    parts.push(
+      `BYOK weekly ${formatOpenRouterMoney(keyUsage.byokUsageWeekly)}`,
+    );
+  if (keyUsage.byokUsageMonthly !== undefined)
+    parts.push(
+      `BYOK monthly ${formatOpenRouterMoney(keyUsage.byokUsageMonthly)}`,
+    );
+  return parts.length > 0 ? `Usage ${parts.join(' · ')}` : undefined;
+}
+
+function formatKeyExpiryLine(keyUsage: OpenRouterKeyUsage): string | undefined {
+  const parts: string[] = [];
+  if (keyUsage.limitReset) {
+    parts.push(
+      `spend limit resets ${
+        formatOpenRouterServerReset(keyUsage.limitReset) ?? keyUsage.limitReset
+      }`,
+    );
+  }
+  if (keyUsage.expiresAt) {
+    const parsed = Date.parse(keyUsage.expiresAt);
+    const display = Number.isFinite(parsed)
+      ? new Date(parsed).toISOString().slice(0, 10)
+      : keyUsage.expiresAt;
+    parts.push(`key expires ${display}`);
+  }
+  return parts.length > 0 ? parts.join(' · ') : undefined;
 }
 
 export const OpenRouterQuotaDisplay: React.FC<OpenRouterQuotaDisplayProps> = ({
@@ -95,6 +175,10 @@ export const OpenRouterQuotaDisplay: React.FC<OpenRouterQuotaDisplayProps> = ({
   const requestTimestamps = React.useRef<number[]>([]);
   const previousRequestCount = React.useRef(requestCount);
   const refreshRef = React.useRef<(() => void) | undefined>(undefined);
+  // Monotonic sequence for server 429 events, so a successful refresh can
+  // clear only the 429 it has actually reconciled (not a newer one that
+  // arrived while that refresh was in flight).
+  const rateLimitSeqRef = React.useRef(0);
 
   React.useEffect(() => {
     const previous = previousRequestCount.current;
@@ -134,6 +218,8 @@ export const OpenRouterQuotaDisplay: React.FC<OpenRouterQuotaDisplayProps> = ({
   }, []);
 
   React.useEffect(() => {
+    // A 429 recorded for a previous key/endpoint must not carry over.
+    setServerRateLimit(undefined);
     if (!isOfficialOpenRouterBaseUrl(configuredBaseUrl)) {
       setSnapshot({ stale: false, status: 'custom-endpoint' });
       return;
@@ -144,10 +230,19 @@ export const OpenRouterQuotaDisplay: React.FC<OpenRouterQuotaDisplayProps> = ({
     let controller: AbortController | undefined;
     let resolvedKey = credential;
     let inFlight = false;
+    let pendingRefresh = false;
 
-    const refresh = async () => {
-      if (cancelled || !resolvedKey || inFlight) return;
+    const refresh = async (): Promise<void> => {
+      if (cancelled || !resolvedKey) return;
+      if (inFlight) {
+        // Coalesce instead of dropping: a refresh requested while another
+        // is in flight (e.g. by a 429 event) runs once the current one
+        // settles, so the event is reconciled rather than lost.
+        pendingRefresh = true;
+        return;
+      }
       inFlight = true;
+      const rateLimitSeqAtStart = rateLimitSeqRef.current;
       controller = new AbortController();
       try {
         const response = await fetch(OPENROUTER_DEFAULT_BASE_URL + '/key', {
@@ -164,13 +259,24 @@ export const OpenRouterQuotaDisplay: React.FC<OpenRouterQuotaDisplayProps> = ({
           );
         }
         const payload: unknown = await response.json();
-        const quota = parseOpenRouterDailyQuota(payload);
-        if (!quota) {
+        const parsed = parseOpenRouterCurrentKey(payload);
+        if (
+          !parsed ||
+          (!parsed.dailyQuota && !hasOpenRouterKeyUsage(parsed.keyUsage))
+        ) {
           throw new Error('OpenRouter returned an invalid quota response');
         }
         if (!cancelled) {
+          // Confirmed success reconciles any 429 recorded before this
+          // refresh started. A 429 that arrived during the flight has a
+          // higher sequence and stays visible (the queued refresh below
+          // reconciles it next).
+          if (rateLimitSeqRef.current === rateLimitSeqAtStart) {
+            setServerRateLimit(undefined);
+          }
           setSnapshot({
-            quota,
+            quota: parsed.dailyQuota,
+            keyUsage: parsed.keyUsage,
             updatedAt: Date.now(),
             stale: false,
             status: 'ready',
@@ -186,6 +292,10 @@ export const OpenRouterQuotaDisplay: React.FC<OpenRouterQuotaDisplayProps> = ({
         }
       } finally {
         inFlight = false;
+        if (pendingRefresh && !cancelled) {
+          pendingRefresh = false;
+          void refresh();
+        }
       }
     };
 
@@ -224,6 +334,7 @@ export const OpenRouterQuotaDisplay: React.FC<OpenRouterQuotaDisplayProps> = ({
 
   React.useEffect(() => {
     const handleRateLimit = (details: OpenRouterServerRateLimit) => {
+      rateLimitSeqRef.current += 1;
       setServerRateLimit(details);
       refreshRef.current?.();
     };
@@ -234,58 +345,113 @@ export const OpenRouterQuotaDisplay: React.FC<OpenRouterQuotaDisplayProps> = ({
   }, []);
 
   const quota = snapshot.quota;
-  if (snapshot.status === 'custom-endpoint') {
-    return (
-      <Text color={theme.text.secondary}>
-        quota unavailable for custom endpoint
-      </Text>
-    );
-  }
-  if (snapshot.status === 'missing-key') {
-    return <Text color={theme.text.secondary}>no OpenRouter key</Text>;
-  }
-  if (!quota) {
-    return (
-      <Text color={theme.text.secondary}>
-        {snapshot.status === 'loading' ? 'loading quota…' : 'quota unavailable'}
-      </Text>
-    );
-  }
-
-  const resetAt = getNextOpenRouterUtcReset(now);
-  const resetCountdown = formatOpenRouterResetCountdown(resetAt, now);
-  const usageRatio = quota.used / quota.limit;
-  const usageColor =
-    quota.remaining === 0
-      ? theme.status.error
-      : usageRatio >= 0.8
-        ? theme.status.warning
-        : theme.text.primary;
-  const compactSummary =
-    quota.used + '/' + quota.limit + ' · ' + quota.remaining + ' left';
+  const keyUsage = snapshot.keyUsage;
+  const hasKeyUsage = keyUsage ? hasOpenRouterKeyUsage(keyUsage) : false;
   const serverSummary = serverRateLimit
     ? 'server 429: ' +
       (serverRateLimit.remaining ?? '?') +
       ' / ' +
       (serverRateLimit.limit ?? '?')
     : undefined;
+  const staleMarker = snapshot.stale ? 'stale' : undefined;
+  const observedSummary =
+    `M31A observed RPM ${observedRequests}/` +
+    `${OPENROUTER_FREE_REQUESTS_PER_MINUTE}`;
+  // Status that must survive every layout: server 429, stale marker, and
+  // the process-local observed RPM.
+  const compactStatusLine = [serverSummary, staleMarker, observedSummary]
+    .filter(Boolean)
+    .join(' · ');
+  const withStatusLine = (primary: React.ReactNode): React.ReactNode => (
+    <Box flexDirection="column">
+      {primary}
+      {(serverSummary || staleMarker) && (
+        <Text color={theme.text.secondary} wrap="truncate-end">
+          {[serverSummary, staleMarker].filter(Boolean).join(' · ')}
+        </Text>
+      )}
+    </Box>
+  );
+
+  if (snapshot.status === 'custom-endpoint') {
+    return withStatusLine(
+      <Text color={theme.text.secondary}>
+        quota unavailable for custom endpoint
+      </Text>,
+    );
+  }
+  if (snapshot.status === 'missing-key') {
+    return withStatusLine(
+      <Text color={theme.text.secondary}>no OpenRouter key</Text>,
+    );
+  }
+  if (!quota && !hasKeyUsage) {
+    return withStatusLine(
+      <Text color={theme.text.secondary}>
+        {snapshot.status === 'loading' ? 'loading quota…' : 'quota unavailable'}
+      </Text>,
+    );
+  }
+
+  const resetAt = getNextOpenRouterUtcReset(now);
+  const resetCountdown = formatOpenRouterResetCountdown(resetAt, now);
+  const usageColor = quota
+    ? quota.remaining === 0
+      ? theme.status.error
+      : quota.used / quota.limit >= 0.8
+        ? theme.status.warning
+        : theme.text.primary
+    : theme.text.secondary;
+  const compactSummary = quota
+    ? quota.used + '/' + quota.limit + ' · ' + quota.remaining + ' left'
+    : undefined;
+  const spendLine = keyUsage ? formatKeySpendLine(keyUsage) : undefined;
+  const periodsLine = keyUsage ? formatKeyPeriodsLine(keyUsage) : undefined;
+  const expiryLine = keyUsage ? formatKeyExpiryLine(keyUsage) : undefined;
 
   if (compact || width < 28) {
     return (
-      <Text color={usageColor} wrap="truncate-end">
-        {compactSummary}
-      </Text>
+      <Box flexDirection="column">
+        {quota ? (
+          <Text color={usageColor} wrap="truncate-end">
+            {compactSummary}
+          </Text>
+        ) : spendLine ? (
+          <Text color={theme.text.secondary} wrap="truncate-end">
+            {spendLine}
+          </Text>
+        ) : null}
+        <Text color={theme.text.secondary} wrap="truncate-end">
+          {compactStatusLine}
+        </Text>
+      </Box>
     );
   }
 
   if (width < 42) {
     return (
       <Box flexDirection="column">
-        <Text color={usageColor} wrap="truncate-end">
-          {compactSummary}
-        </Text>
+        {quota ? (
+          <Text color={usageColor} wrap="truncate-end">
+            {compactSummary}
+          </Text>
+        ) : spendLine ? (
+          <Text color={theme.text.secondary} wrap="truncate-end">
+            {spendLine}
+          </Text>
+        ) : null}
+        {quota && (
+          <Text color={theme.text.secondary} wrap="truncate-end">
+            Resets 00:00 UTC ({resetCountdown})
+          </Text>
+        )}
+        {quota && spendLine && (
+          <Text color={theme.text.secondary} wrap="truncate-end">
+            {spendLine}
+          </Text>
+        )}
         <Text color={theme.text.secondary} wrap="truncate-end">
-          Resets 00:00 UTC ({resetCountdown})
+          {compactStatusLine}
         </Text>
       </Box>
     );
@@ -293,14 +459,17 @@ export const OpenRouterQuotaDisplay: React.FC<OpenRouterQuotaDisplayProps> = ({
 
   return (
     <Box flexDirection="column">
-      <Text color={usageColor}>
-        {progressBar(quota)} {quota.used}/{quota.limit} · {quota.remaining}{' '}
-        remaining
-      </Text>
-      <Text color={theme.text.secondary}>
-        RPM {observedRequests}/{OPENROUTER_FREE_REQUESTS_PER_MINUTE} observed ·
-        resets 00:00 UTC ({resetCountdown})
-      </Text>
+      {quota && (
+        <Text color={usageColor}>
+          {progressBar(quota)} free {quota.used}/{quota.limit} ·{' '}
+          {quota.remaining} remaining
+        </Text>
+      )}
+      {quota && (
+        <Text color={theme.text.secondary}>
+          {observedSummary} (policy) · resets 00:00 UTC ({resetCountdown})
+        </Text>
+      )}
       <Text color={theme.text.secondary}>
         Updated{' '}
         {snapshot.updatedAt ? formatUpdatedAt(snapshot.updatedAt) : '--:--:--'}
@@ -315,6 +484,9 @@ export const OpenRouterQuotaDisplay: React.FC<OpenRouterQuotaDisplayProps> = ({
           ? ' · retry after ' + serverRateLimit.retryAfter
           : ''}
       </Text>
+      {spendLine && <Text color={theme.text.secondary}>{spendLine}</Text>}
+      {periodsLine && <Text color={theme.text.secondary}>{periodsLine}</Text>}
+      {expiryLine && <Text color={theme.text.secondary}>{expiryLine}</Text>}
     </Box>
   );
 };

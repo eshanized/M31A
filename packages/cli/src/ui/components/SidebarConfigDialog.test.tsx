@@ -293,4 +293,41 @@ describe('<SidebarConfigDialog />', () => {
       expect(lastFrame()).toContain('[✓] git-branch');
     });
   });
+
+  it('previews every registry item including openrouter-quota', async () => {
+    const { lastFrame, unmount } = await renderWithProviders(
+      <SidebarConfigDialog onClose={mockOnClose} />,
+      { settings: createMockSettings(), width: 120 },
+    );
+
+    const frame = lastFrame();
+    // openrouter-quota is selected by default (legacy settings) and must
+    // appear in the preview with its sample, not be silently dropped.
+    expect(frame).toContain('OpenRouter quota');
+    expect(frame).toContain('38/50 free today');
+    unmount();
+  });
+
+  it('documents automatic sections as non-toggle information', async () => {
+    const { lastFrame, stdin, unmount } = await renderWithProviders(
+      <SidebarConfigDialog onClose={mockOnClose} />,
+      { settings: createMockSettings(), width: 120 },
+    );
+
+    // Navigate past all configurable items, Show sidebar labels, and Reset
+    // to land on the automatic-sections information row.
+    for (let i = 0; i < ALL_ITEMS.length + 2; i++) {
+      act(() => {
+        stdin.write('\u001b[B');
+      });
+    }
+
+    await waitFor(() => {
+      const frame = lastFrame();
+      expect(frame).toContain('Always shown when applicable (automatic)');
+      expect(frame).toContain('Provider badge');
+      expect(frame).toContain('API key status');
+    });
+    unmount();
+  });
 });

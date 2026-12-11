@@ -1,68 +1,133 @@
 import type { MergedSettings } from './settings.js';
 
+/**
+ * The single inventory of sidebar sections.
+ *
+ * `ALL_ITEMS` are the user-configurable sections: the sidebar editor toggles
+ * exactly these, and the live sidebar renders a configurable item only while
+ * it is selected (no fallback block may reintroduce a deselected item).
+ * Sections rendered outside this list must be classified in
+ * `AUTOMATIC_SIDEBAR_SECTIONS` below instead of becoming implicit toggles.
+ */
 export const ALL_ITEMS = [
   {
     id: 'workspace',
     header: 'workspace (/directory)',
     description: 'Current working directory',
+    kind: 'configurable',
   },
   {
     id: 'git-branch',
     header: 'branch',
     description: 'Current git branch name (not shown when unavailable)',
+    kind: 'configurable',
   },
   {
     id: 'sandbox',
     header: 'sandbox',
     description: 'Sandbox type and trust indicator',
+    kind: 'configurable',
   },
   {
     id: 'model-name',
     header: '/model',
     description: 'Current model identifier',
+    kind: 'configurable',
   },
   {
     id: 'openrouter-quota',
     header: 'OpenRouter quota',
     description:
-      'OpenRouter free-model daily allowance and observed requests per minute',
+      'OpenRouter free-model daily allowance, key spending when reported, and M31A-observed requests per minute (this process only)',
+    kind: 'configurable',
   },
   {
     id: 'context-used',
     header: 'context',
     description: 'Percentage of context window used',
+    kind: 'configurable',
   },
   {
     id: 'memory-usage',
     header: 'memory',
     description: 'Memory used by the application',
+    kind: 'configurable',
   },
   {
     id: 'session-id',
     header: 'session',
     description: 'Unique identifier for the current session',
+    kind: 'configurable',
   },
   {
     id: 'hostname',
     header: 'machine',
     description: 'Current machine hostname',
+    kind: 'configurable',
   },
   {
     id: 'auth',
     header: '/auth',
     description: 'Current authentication info',
+    kind: 'configurable',
   },
   {
     id: 'code-changes',
     header: 'diff',
     description: 'Lines added/removed in the session (not shown when zero)',
+    kind: 'configurable',
   },
   {
     id: 'token-count',
     header: 'tokens',
-    description: 'Total tokens used in the session (not shown when zero)',
+    description:
+      'Total and thinking tokens used in the session (not shown when zero)',
+    kind: 'configurable',
   },
 ] as const;
+
+export interface AutomaticSidebarSection {
+  id: string;
+  label: string;
+  description: string;
+}
+
+/**
+ * Sections the live sidebar always renders when applicable. These are
+ * intentionally not user-configurable toggles; they are documented here (and
+ * surfaced in the editor as automatic, non-toggle information) so the
+ * configurable/automatic distinction is explicit rather than implicit in
+ * component code.
+ */
+export const AUTOMATIC_SIDEBAR_SECTIONS: readonly AutomaticSidebarSection[] = [
+  {
+    id: 'provider-badge',
+    label: 'Provider badge',
+    description: 'Header setup and active-provider key status',
+  },
+  {
+    id: 'api-key-status',
+    label: 'API key status',
+    description:
+      'Per-provider API key status (hidden when user identity is hidden)',
+  },
+  {
+    id: 'status-and-todos',
+    label: 'Session status and todos',
+    description: 'Context summary and todo tray in the full layout',
+  },
+  {
+    id: 'transient-indicators',
+    label: 'Transient indicators',
+    description:
+      'Approval mode, vim/shell/copy mode, reduced motion, and error count when active',
+  },
+  {
+    id: 'turn-summary',
+    label: 'Turn count summary',
+    description: 'Turn count and the sidebar hide shortcut',
+  },
+];
 
 export type SidebarItemId = (typeof ALL_ITEMS)[number]['id'];
 

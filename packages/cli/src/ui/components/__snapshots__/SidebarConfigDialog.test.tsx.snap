@@ -16,25 +16,29 @@ exports[`<SidebarConfigDialog /> > highlights the active item in the preview 1`]
 │    [✓] model-name                                                                  ┃ branch                       ┃  │
 │     Current model identifier                                                       ┃ master                       ┃  │
 │    [✓] openrouter-quota                                                            ┃                              ┃  │
-│     OpenRouter free-model daily allowance and observed requests per minute         ┃ sandbox                      ┃  │
-│    [ ] context-used                                                                ┃ docker                       ┃  │
-│     Percentage of context window used                                              ┃                              ┃  │
-│    [ ] memory-usage                                                                ┃ /model                       ┃  │
-│     Memory used by the application                                                 ┃ nvidia/nemotron-3-ultra-550… ┃  │
-│    [ ] session-id                                                                  ┃                              ┃  │
-│     Unique identifier for the current session                                      ┃ diff                         ┃  │
-│    [ ] hostname                                                                    ┃ +12 -4                       ┃  │
-│     Current machine hostname                                                       ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
-│    [ ] auth                                                                                                          │
-│     Current authentication info                                                                                      │
+│     OpenRouter free-model daily allowance, key spending when reported, and         ┃ sandbox                      ┃  │
+│    M31A-observed requests per minute (this process only)                           ┃ docker                       ┃  │
+│    [ ] context-used                                                                ┃                              ┃  │
+│     Percentage of context window used                                              ┃ /model                       ┃  │
+│    [ ] memory-usage                                                                ┃ nvidia/nemotron-3-ultra-550… ┃  │
+│     Memory used by the application                                                 ┃                              ┃  │
+│    [ ] session-id                                                                  ┃ OpenRouter quota             ┃  │
+│     Unique identifier for the current session                                      ┃ 38/50 free today · 12 left … ┃  │
+│    [ ] hostname                                                                    ┃                              ┃  │
+│     Current machine hostname                                                       ┃ diff                         ┃  │
+│    [ ] auth                                                                        ┃ +12 -4                       ┃  │
+│     Current authentication info                                                    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
 │  > [✓] code-changes                                                                                                  │
 │     Lines added/removed in the session (not shown when zero)                                                         │
 │    [ ] token-count                                                                                                   │
-│     Total tokens used in the session (not shown when zero)                                                           │
+│     Total and thinking tokens used in the session (not shown when zero)                                              │
 │    [✓] Show sidebar labels                                                                                           │
 │                                                                                                                      │
 │    Reset to default sidebar                                                                                          │
 │                                                                                                                      │
+│    Always shown when applicable (automatic)                                                                          │
+│     Provider badge · API key status · Session status and todos · Transient                                           │
+│    indicators · Turn count summary                                                                                   │
 │                                                                                                                      │
 │  Enter to select · ↑/↓ to navigate · ←/→ to reorder · Esc to close                                                   │
 │                                                                                                                      │
@@ -57,14 +61,15 @@ exports[`<SidebarConfigDialog /> > renders correctly with default settings 1`] =
 │    [✓] model-name                                              ┃ branch                       ┃  │
 │     Current model identifier                                   ┃ master                       ┃  │
 │    [✓] openrouter-quota                                        ┃                              ┃  │
-│     OpenRouter free-model daily allowance and observed         ┃ sandbox                      ┃  │
-│    requests per minute                                         ┃ docker                       ┃  │
-│    [ ] context-used                                            ┃                              ┃  │
-│     Percentage of context window used                          ┃ /model                       ┃  │
-│    [ ] memory-usage                                            ┃ nvidia/nemotron-3-ultra-550… ┃  │
-│     Memory used by the application                             ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
-│    [ ] session-id                                                                                │
-│     Unique identifier for the current session                                                    │
+│     OpenRouter free-model daily allowance, key spending when   ┃ sandbox                      ┃  │
+│    reported, and M31A-observed requests per minute (this       ┃ docker                       ┃  │
+│    process only)                                               ┃                              ┃  │
+│    [ ] context-used                                            ┃ /model                       ┃  │
+│     Percentage of context window used                          ┃ nvidia/nemotron-3-ultra-550… ┃  │
+│    [ ] memory-usage                                            ┃                              ┃  │
+│     Memory used by the application                             ┃ OpenRouter quota             ┃  │
+│    [ ] session-id                                              ┃ 38/50 free today · 12 left … ┃  │
+│     Unique identifier for the current session                  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
 │    [ ] hostname                                                                                  │
 │     Current machine hostname                                                                     │
 │    [ ] auth                                                                                      │
@@ -72,11 +77,15 @@ exports[`<SidebarConfigDialog /> > renders correctly with default settings 1`] =
 │    [ ] code-changes                                                                              │
 │     Lines added/removed in the session (not shown when zero)                                     │
 │    [ ] token-count                                                                               │
-│     Total tokens used in the session (not shown when zero)                                       │
+│     Total and thinking tokens used in the session (not shown                                     │
+│    when zero)                                                                                    │
 │    [✓] Show sidebar labels                                                                       │
 │                                                                                                  │
 │    Reset to default sidebar                                                                      │
 │                                                                                                  │
+│    Always shown when applicable (automatic)                                                      │
+│     Provider badge · API key status · Session status and                                         │
+│    todos · Transient indicators · Turn count summary                                             │
 │                                                                                                  │
 │  Enter to select · ↑/↓ to navigate · ←/→ to reorder · Esc to close                               │
 │                                                                                                  │
@@ -100,14 +109,15 @@ exports[`<SidebarConfigDialog /> > renders correctly with default settings 2`] =
 │    [✓] model-name                                              ┃ branch                       ┃  │
 │     Current model identifier                                   ┃ master                       ┃  │
 │    [✓] openrouter-quota                                        ┃                              ┃  │
-│     OpenRouter free-model daily allowance and observed         ┃ sandbox                      ┃  │
-│    requests per minute                                         ┃ docker                       ┃  │
-│    [ ] context-used                                            ┃                              ┃  │
-│     Percentage of context window used                          ┃ /model                       ┃  │
-│    [ ] memory-usage                                            ┃ nvidia/nemotron-3-ultra-550… ┃  │
-│     Memory used by the application                             ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
-│    [ ] session-id                                                                                │
-│     Unique identifier for the current session                                                    │
+│     OpenRouter free-model daily allowance, key spending when   ┃ sandbox                      ┃  │
+│    reported, and M31A-observed requests per minute (this       ┃ docker                       ┃  │
+│    process only)                                               ┃                              ┃  │
+│    [ ] context-used                                            ┃ /model                       ┃  │
+│     Percentage of context window used                          ┃ nvidia/nemotron-3-ultra-550… ┃  │
+│    [ ] memory-usage                                            ┃                              ┃  │
+│     Memory used by the application                             ┃ OpenRouter quota             ┃  │
+│    [ ] session-id                                              ┃ 38/50 free today · 12 left … ┃  │
+│     Unique identifier for the current session                  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
 │    [ ] hostname                                                                                  │
 │     Current machine hostname                                                                     │
 │    [ ] auth                                                                                      │
@@ -115,11 +125,15 @@ exports[`<SidebarConfigDialog /> > renders correctly with default settings 2`] =
 │    [ ] code-changes                                                                              │
 │     Lines added/removed in the session (not shown when zero)                                     │
 │    [ ] token-count                                                                               │
-│     Total tokens used in the session (not shown when zero)                                       │
+│     Total and thinking tokens used in the session (not shown                                     │
+│    when zero)                                                                                    │
 │    [✓] Show sidebar labels                                                                       │
 │                                                                                                  │
 │    Reset to default sidebar                                                                      │
 │                                                                                                  │
+│    Always shown when applicable (automatic)                                                      │
+│     Provider badge · API key status · Session status and                                         │
+│    todos · Transient indicators · Turn count summary                                             │
 │                                                                                                  │
 │  Enter to select · ↑/↓ to navigate · ←/→ to reorder · Esc to close                               │
 │                                                                                                  │
@@ -142,9 +156,10 @@ exports[`<SidebarConfigDialog /> > updates the preview when Show sidebar labels 
 │    [✓] model-name                                              ┃                              ┃  │
 │     Current model identifier                                   ┃ docker                       ┃  │
 │    [✓] openrouter-quota                                        ┃                              ┃  │
-│     OpenRouter free-model daily allowance and observed         ┃ nvidia/nemotron-3-ultra-550… ┃  │
-│    requests per minute                                         ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
-│    [ ] context-used                                                                              │
+│     OpenRouter free-model daily allowance, key spending when   ┃ nvidia/nemotron-3-ultra-550… ┃  │
+│    reported, and M31A-observed requests per minute (this       ┃                              ┃  │
+│    process only)                                               ┃ 38/50 free today · 12 left … ┃  │
+│    [ ] context-used                                            ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
 │     Percentage of context window used                                                            │
 │    [ ] memory-usage                                                                              │
 │     Memory used by the application                                                               │
@@ -157,11 +172,15 @@ exports[`<SidebarConfigDialog /> > updates the preview when Show sidebar labels 
 │    [ ] code-changes                                                                              │
 │     Lines added/removed in the session (not shown when zero)                                     │
 │    [ ] token-count                                                                               │
-│     Total tokens used in the session (not shown when zero)                                       │
+│     Total and thinking tokens used in the session (not shown                                     │
+│    when zero)                                                                                    │
 │  > [ ] Show sidebar labels                                                                       │
 │                                                                                                  │
 │    Reset to default sidebar                                                                      │
 │                                                                                                  │
+│    Always shown when applicable (automatic)                                                      │
+│     Provider badge · API key status · Session status and                                         │
+│    todos · Transient indicators · Turn count summary                                             │
 │                                                                                                  │
 │  Enter to select · ↑/↓ to navigate · ←/→ to reorder · Esc to close                               │
 │                                                                                                  │

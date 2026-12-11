@@ -107,7 +107,7 @@ describe('<Sidebar />', () => {
     unmount();
   });
 
-  it('falls back to showing NIM model, session ID, and context usage when omitted from sidebar items', async () => {
+  it('does not render model, session ID, or context usage when omitted from sidebar items', async () => {
     const { lastFrame, unmount } = await renderWithProviders(
       <Sidebar width={32} />,
       {
@@ -146,9 +146,10 @@ describe('<Sidebar />', () => {
     );
 
     const frame = lastFrame();
-    expect(frame).toContain('nemotron');
-    expect(frame).toContain('ses:12345678');
-    expect(frame).toContain('%');
+    expect(frame).toContain('M31A');
+    expect(frame).not.toContain('nemotron');
+    expect(frame).not.toContain('ses:12345678');
+    expect(frame).not.toContain('context');
     unmount();
   });
 
@@ -195,7 +196,7 @@ describe('<Sidebar />', () => {
     unmount();
   });
 
-  it('always shows total token count in both full and compact modes, plus thinking tokens when > 0', async () => {
+  it('shows total and thinking tokens in both modes only when token-count is selected', async () => {
     const models = {
       'nvidia/nemotron-3-ultra-550b-a55b': {
         api: { totalRequests: 2, totalErrors: 0, totalLatencyMs: 500 },
@@ -235,9 +236,12 @@ describe('<Sidebar />', () => {
       },
     };
 
+    const tokenSettings = createMockSettings({
+      ui: { sidebar: { items: ['workspace', 'token-count'] } },
+    });
     const fullRender = await renderWithProviders(<Sidebar width={30} />, {
       config: mockConfig,
-      settings: createMockSettings({}),
+      settings: tokenSettings,
       uiState: {
         currentModel: 'nvidia/nemotron-3-ultra-550b-a55b',
         history: [],
@@ -253,7 +257,7 @@ describe('<Sidebar />', () => {
       <Sidebar width={30} compact />,
       {
         config: mockConfig,
-        settings: createMockSettings({}),
+        settings: tokenSettings,
         uiState: {
           currentModel: 'nvidia/nemotron-3-ultra-550b-a55b',
           history: [],
@@ -266,14 +270,34 @@ describe('<Sidebar />', () => {
     expect(compactRender.lastFrame()).toContain('think:');
     expect(compactRender.lastFrame()).toContain('320 tok');
     compactRender.unmount();
+
+    // Without the token-count item, neither total nor thinking tokens are
+    // reintroduced by a fallback.
+    const omittedRender = await renderWithProviders(<Sidebar width={30} />, {
+      config: mockConfig,
+      settings: createMockSettings({
+        ui: { sidebar: { items: ['workspace'] } },
+      }),
+      uiState: {
+        currentModel: 'nvidia/nemotron-3-ultra-550b-a55b',
+        history: [],
+        sessionStats,
+      },
+    });
+    expect(omittedRender.lastFrame()).not.toContain('1.5k tok');
+    expect(omittedRender.lastFrame()).not.toContain('think:');
+    expect(omittedRender.lastFrame()).not.toContain('320 tok');
+    omittedRender.unmount();
   });
 
-  it('shows 0 tok in compact mode when no tokens have been used yet and omits think row', async () => {
+  it('omits the token row in compact mode when no tokens have been used yet', async () => {
     const { lastFrame, unmount } = await renderWithProviders(
       <Sidebar width={30} compact />,
       {
         config: mockConfig,
-        settings: createMockSettings({}),
+        settings: createMockSettings({
+          ui: { sidebar: { items: ['token-count'] } },
+        }),
         uiState: {
           currentModel: 'nvidia/nemotron-3-ultra-550b-a55b',
           history: [],
@@ -282,7 +306,7 @@ describe('<Sidebar />', () => {
     );
 
     const frame = lastFrame();
-    expect(frame).toContain('0 tok');
+    expect(frame).not.toContain('0 tok');
     expect(frame).not.toContain('think:');
     unmount();
   });
