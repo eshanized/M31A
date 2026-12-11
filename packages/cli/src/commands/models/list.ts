@@ -310,82 +310,59 @@ export async function handleList(
     const forceRefresh = options?.refresh === true;
 
     const requestedProvider = options?.provider;
-    if (options?.all || requestedProvider) {
-      const snapshots = options?.all
+    const snapshots =
+      options?.all || !requestedProvider
         ? await catalogue.getAllProviderModels({ forceRefresh })
         : [
             await catalogue.getProviderModels(
-              normalizeProviderId(requestedProvider ?? NVIDIA_NIM_PROVIDER_ID),
+              normalizeProviderId(requestedProvider),
               { forceRefresh },
             ),
           ];
 
-      if (options?.outputFormat === 'json') {
-        process.stdout.write(
-          JSON.stringify(
-            {
-              providers: snapshots.map((snapshot) =>
-                serializeProviderSnapshot(snapshot, options?.free === true),
-              ),
-            },
-            null,
-            2,
-          ) + '\n',
-        );
-        return;
+    // Keep the curated NIM catalogue available when live discovery is empty.
+    const displaySnapshots = snapshots.map((snapshot) => {
+      if (
+        snapshot.providerId !== NVIDIA_NIM_PROVIDER_ID ||
+        options?.free ||
+        getSnapshotDisplayModels(snapshot).length > 0
+      ) {
+        return snapshot;
       }
 
-      process.stdout.write(chalk.bold('Available Models:') + '\n\n');
-      writeSnapshotsText(snapshots, options?.free === true);
-      return;
-    }
+      const fallbackModels: DiscoveredModel[] = getModelListings(
+        config,
+        settings,
+      ).map(
+        (model): DiscoveredModel => ({
+          id: model.modelId,
+          providerId: NVIDIA_NIM_PROVIDER_ID,
+          name: model.name,
+          ...(model.description ? { description: model.description } : {}),
+          contextLength: model.contextLimits.inputTokens,
+          ...(model.contextLimits.outputTokens !== undefined
+            ? { maxOutputTokens: model.contextLimits.outputTokens }
+            : {}),
+          capabilities: {},
+          status: 'active',
+          availability: 'catalog_only',
+          discoveredAt: snapshot.fetchedAt ?? Date.now(),
+        }),
+      );
 
-    // Active provider path when ModelCatalogueService is available
-    const activeProvider =
-      config.getActiveProvider?.() ??
-      config.getProvider?.() ??
-      NVIDIA_NIM_PROVIDER_ID;
-    const snapshot = await catalogue.getProviderModels(activeProvider, {
-      forceRefresh,
+      return fallbackModels.length > 0
+        ? { ...snapshot, models: fallbackModels }
+        : snapshot;
     });
-    const activeModels = getSnapshotDisplayModels(
-      snapshot,
-      options?.free === true,
-    );
 
     if (options?.outputFormat === 'json') {
-      if (activeModels.length > 0) {
-        const listings = activeModels.map((m) => ({
-          modelId: m.id,
-          id: m.id,
-          providerId: snapshot.providerId,
-          providerDisplayName: snapshot.displayName,
-          name: m.name ?? m.id,
-          displayName: m.name ?? m.id,
-          description: m.description ?? '',
-          contextLimits: {
-            inputTokens: m.contextLength ?? tokenLimit(m.id),
-            ...(m.maxOutputTokens !== undefined
-              ? { outputTokens: m.maxOutputTokens }
-              : {}),
-          },
-          capabilities: m.capabilities,
-          ...(m.pricing ? { pricing: m.pricing } : {}),
-          availability: m.availability ?? 'live',
-          discoveryStatus: snapshot.status,
-          isStale: snapshot.isStale,
-        }));
-        process.stdout.write(JSON.stringify(listings, null, 2) + '\n');
-        return;
-      }
-      if (activeProvider === NVIDIA_NIM_PROVIDER_ID && !options?.free) {
-        const fallbackListings = getModelListings(config, settings);
-        process.stdout.write(JSON.stringify(fallbackListings, null, 2) + '\n');
-        return;
-      }
       process.stdout.write(
         JSON.stringify(
-          [serializeProviderSnapshot(snapshot, options?.free === true)],
+          {
+            providers: displaySnapshots.map((snapshot) =>
+              serializeProviderSnapshot(snapshot, options?.free === true),
+            ),
+          },
           null,
           2,
         ) + '\n',
@@ -394,36 +371,8 @@ export async function handleList(
     }
 
     process.stdout.write(chalk.bold('Available Models:') + '\n\n');
-    if (
-      activeModels.length > 0 ||
-      activeProvider !== NVIDIA_NIM_PROVIDER_ID ||
-      options?.free
-    ) {
-      writeSnapshotsText([snapshot], options?.free === true);
-      return;
-    }
-
-    const fallbackModels = getModelListings(config, settings);
-    if (snapshot.error) {
-      process.stdout.write(
-        chalk.yellow(
-          `Discovery status (${snapshot.displayName}): ${snapshot.error.message}\n\n`,
-        ),
-      );
-    }
-    for (const model of fallbackModels) {
-      process.stdout.write(`${chalk.bold(model.modelId)} (${model.name})\n`);
-      if (model.description) {
-        process.stdout.write(`  Description:   ${model.description}\n`);
-      }
-      const outputLimitText =
-        model.contextLimits.outputTokens !== undefined
-          ? ` / ${model.contextLimits.outputTokens.toLocaleString()} output tokens`
-          : '';
-      process.stdout.write(
-        `  Context limit: ${model.contextLimits.inputTokens.toLocaleString()} input tokens${outputLimitText}\n\n`,
-      );
-    }
+    writeSnapshotsText(displaySnapshots, options?.free === true);
+    return;
   }
 }
 
@@ -438,7 +387,7 @@ interface ListArgs extends Partial<CliArgs> {
 
 export const listCommand: CommandModule<object, ListArgs> = {
   command: ['$0', 'list'],
-  describe: 'Lists available models.',
+  describe: 'Lists models across all configured providers by default.',
   builder: (yargs) =>
     yargs
       .option('output-format', {
@@ -457,7 +406,8 @@ export const listCommand: CommandModule<object, ListArgs> = {
       .option('all', {
         alias: 'a',
         type: 'boolean',
-        describe: 'List models across all built-in and configured providers.',
+        describe:
+          'Explicitly list models across all built-in and configured providers (the default).',
         default: false,
       })
       .option('free', {

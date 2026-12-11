@@ -150,6 +150,11 @@ m31a models list [--provider <id>] [--all] [--refresh] [-o text|json]
 m31a models refresh [--provider <id>] [--all] [-o text|json]
 ```
 
+`m31a models list` queries all built-in and configured providers by default.
+Use `--provider <id>` to narrow the result to one provider; `--all` remains
+available as an explicit spelling of the default behavior. Add `--refresh` to
+force live discovery instead of using fresh cached catalogues.
+
 ### `m31a space`
 
 Manage the M31A Engineering Workspace (`.m31a/.space/`) and lifecycle state:

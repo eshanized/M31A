@@ -13,9 +13,11 @@ import {
   coreEvents,
   homedir,
   AuthType,
+  CLOUDFLARE_ACCOUNT_ID_ENV,
   type AdminControlsSettings,
   createCache,
   isFileAndDirectorySecureSync,
+  listBuiltInProviderMetadata,
   createPathSecurityCache,
   type PathSecurityCache,
 } from '@m31a/core';
@@ -79,11 +81,19 @@ export const USER_SETTINGS_PATH = Storage.getGlobalSettingsPath();
 export const USER_SETTINGS_DIR = path.dirname(USER_SETTINGS_PATH);
 export const DEFAULT_EXCLUDED_ENV_VARS = ['DEBUG', 'DEBUG_MODE'];
 
-const AUTH_ENV_VAR_WHITELIST = [
-  'NVIDIA_API_KEY',
+// In untrusted workspaces, accept only known provider credentials and the
+// Cloudflare account identifier needed to construct its account-scoped URL.
+// Keep the existing NIM endpoint/model overrides for compatibility, but do
+// not allow arbitrary variables or other provider endpoint overrides from a
+// project-controlled .env file.
+const AUTH_ENV_VAR_WHITELIST = new Set([
+  ...listBuiltInProviderMetadata().flatMap((provider) =>
+    provider.apiKeyEnvVar ? [provider.apiKeyEnvVar] : [],
+  ),
   'NVIDIA_NIM_BASE_URL',
   'NVIDIA_NIM_MODEL',
-];
+  CLOUDFLARE_ACCOUNT_ID_ENV,
+]);
 
 /**
  * Sanitizes an environment variable value to prevent shell injection.
@@ -729,7 +739,7 @@ export function loadEnvironment(
           let value = parsedEnv[key];
           // If the workspace is untrusted, only allow whitelisted variables.
           if (!isTrusted) {
-            if (!AUTH_ENV_VAR_WHITELIST.includes(key)) {
+            if (!AUTH_ENV_VAR_WHITELIST.has(key)) {
               continue;
             }
             // Sanitize the value for untrusted sources

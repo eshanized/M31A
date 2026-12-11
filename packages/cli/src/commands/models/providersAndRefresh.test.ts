@@ -351,6 +351,24 @@ describe('models providers / refresh / provider-filtered list commands', () => {
     expect(firstProvider?.models[0]?.pricing?.isFree).toBe(true);
 
     capturedStdout = '';
+    await handleList({ outputFormat: 'json' });
+    expect(mockGetAllProviderModels).toHaveBeenCalledWith({
+      forceRefresh: false,
+    });
+    const defaultList = JSON.parse(capturedStdout) as {
+      providers: ProviderCatalogueSnapshot[];
+    };
+    expect(
+      defaultList.providers.map((snapshot) => snapshot.providerId),
+    ).toEqual([
+      NVIDIA_NIM_PROVIDER_ID,
+      GROQ_PROVIDER_ID,
+      OPENROUTER_PROVIDER_ID,
+      ORCAROUTER_PROVIDER_ID,
+      TOKENROUTER_PROVIDER_ID,
+    ]);
+
+    capturedStdout = '';
     await handleList({
       all: true,
       outputFormat: 'text',
