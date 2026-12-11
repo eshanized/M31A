@@ -1140,6 +1140,7 @@ export interface ChatCompressionEvent extends BaseTelemetryEvent {
   'event.timestamp': string;
   tokens_before: number;
   tokens_after: number;
+  duration_ms?: number;
   toOpenTelemetryAttributes(config: Config): LogAttributes;
   toLogBody(): string;
 }
@@ -1147,6 +1148,7 @@ export interface ChatCompressionEvent extends BaseTelemetryEvent {
 export function makeChatCompressionEvent({
   tokens_before,
   tokens_after,
+  duration_ms,
 }: Omit<
   ChatCompressionEvent,
   CommonFields | 'toOpenTelemetryAttributes' | 'toLogBody'
@@ -1156,6 +1158,7 @@ export function makeChatCompressionEvent({
     'event.timestamp': new Date().toISOString(),
     tokens_before,
     tokens_after,
+    ...(duration_ms !== undefined ? { duration_ms } : {}),
     toOpenTelemetryAttributes(config: Config): LogAttributes {
       return {
         ...getCommonAttributes(config),
@@ -1163,6 +1166,9 @@ export function makeChatCompressionEvent({
         'event.timestamp': this['event.timestamp'],
         tokens_before: this.tokens_before,
         tokens_after: this.tokens_after,
+        ...(this.duration_ms !== undefined
+          ? { duration_ms: this.duration_ms }
+          : {}),
       };
     },
     toLogBody(): string {

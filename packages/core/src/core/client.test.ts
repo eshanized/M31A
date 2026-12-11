@@ -1073,7 +1073,7 @@ describe('M31A Client (client.ts)', () => {
       expect(countTokensSpy).not.toHaveBeenCalled();
     });
 
-    it('should use countTokens API for requests with non-text parts', async () => {
+    it('should estimate image tokens locally and NOT call countTokens', async () => {
       const request = [
         { text: 'Describe this image' },
         { inlineData: { mimeType: 'image/png', data: 'base64...' } },
@@ -1090,18 +1090,9 @@ describe('M31A Client (client.ts)', () => {
       );
       await stream.next(); // Trigger the generator
 
-      expect(countTokensSpy).toHaveBeenCalledWith(
-        expect.objectContaining({
-          contents: expect.arrayContaining([
-            expect.objectContaining({
-              parts: expect.arrayContaining([
-                { text: 'Describe this image' },
-                { inlineData: { mimeType: 'image/png', data: 'base64...' } },
-              ]),
-            }),
-          ]),
-        }),
-      );
+      // Images have a fixed local estimate (see calculateRequestTokenCount);
+      // the provider countTokens() is only for media without one.
+      expect(countTokensSpy).not.toHaveBeenCalled();
     });
 
     it('should estimate CJK characters more conservatively (closer to 1 token/char)', async () => {

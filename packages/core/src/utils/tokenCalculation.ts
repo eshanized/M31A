@@ -89,12 +89,75 @@ export interface FunctionResponseMeasurement {
   nestedByteLength: number;
 }
 
+interface FunctionResponseMeasurementCacheEntry {
+  readonly response: unknown;
+  readonly name: string | undefined;
+  readonly nestedParts: Part[] | undefined;
+  readonly charsPerToken: number;
+  readonly depth: number;
+  readonly value: FunctionResponseMeasurement;
+}
+
+// History turns are treated as immutable snapshots (a changed payload gets a
+// new Part/Content object — see AgentChatHistory's per-turn cache, which makes
+// the same reference-equality assumption), so caching the measurement by Part
+// identity avoids re-serializing unchanged tool payloads on every turn. The
+// entry validates the response/name/nested-parts references, chars-per-token
+// and recursion depth; an in-place mutation of the response object under the
+// same Part reference would still go stale, matching AgentChatHistory.
+const functionResponseMeasurementCache = new WeakMap<
+  Part,
+  FunctionResponseMeasurementCacheEntry
+>();
+
 /**
  * Measures a functionResponse part in a single pass, returning both its float
  * token estimate and serialized payload / UTF-8 byte sizes so callers can avoid
- * redundant JSON.stringify calls.
+ * redundant JSON.stringify calls. Results are memoized per Part object so
+ * repeated scans of an unchanged history do not re-serialize the same payloads.
  */
 export function measureFunctionResponsePart(
+  part: Part,
+  depth: number = 0,
+  charsPerToken: number = DEFAULT_CHARS_PER_TOKEN,
+): FunctionResponseMeasurement {
+  const fr = part.functionResponse;
+  if (!fr) {
+    return {
+      tokensFloat: 0,
+      responseByteLength: 0,
+      nestedByteLength: 0,
+    };
+  }
+
+  const response = fr.response as unknown;
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+  const nestedParts = (fr as unknown as { parts?: Part[] }).parts;
+  const cached = functionResponseMeasurementCache.get(part);
+  if (
+    cached &&
+    cached.response === response &&
+    cached.name === fr.name &&
+    cached.nestedParts === nestedParts &&
+    cached.charsPerToken === charsPerToken &&
+    cached.depth === depth
+  ) {
+    return { ...cached.value };
+  }
+
+  const value = computeFunctionResponseMeasurement(part, depth, charsPerToken);
+  functionResponseMeasurementCache.set(part, {
+    response,
+    name: fr.name,
+    nestedParts,
+    charsPerToken,
+    depth,
+    value,
+  });
+  return { ...value };
+}
+
+function computeFunctionResponseMeasurement(
   part: Part,
   depth: number = 0,
   charsPerToken: number = DEFAULT_CHARS_PER_TOKEN,
@@ -161,39 +224,17 @@ export function measureFunctionResponsePart(
 }
 
 /**
- * Heuristic estimation for tool responses, avoiding massive string copies
- * and accounting for nested M31A 3 multimodal parts.
+ * Heuristic estimation for tool responses. Delegates to
+ * measureFunctionResponsePart so the payload is serialized at most once per
+ * unchanged Part object (see the measurement cache there), and nested M31A 3
+ * multimodal parts are accounted for recursively.
  */
 function estimateFunctionResponseTokens(
   part: Part,
   depth: number,
   charsPerToken: number,
 ): number {
-  const fr = part.functionResponse;
-  if (!fr) return 0;
-
-  let totalTokens = (fr.name?.length ?? 0) / charsPerToken;
-  const response = fr.response as unknown;
-
-  if (typeof response === 'string') {
-    totalTokens += response.length / charsPerToken;
-  } else if (response !== undefined && response !== null) {
-    // For objects, stringify only the payload, not the whole Part object.
-    totalTokens += JSON.stringify(response).length / charsPerToken;
-  }
-
-  // M31A 3: Handle nested multimodal parts recursively.
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-  const nestedParts = (fr as unknown as { parts?: Part[] }).parts;
-  if (nestedParts && nestedParts.length > 0) {
-    totalTokens += estimateTokenCountFloatSync(
-      nestedParts,
-      depth + 1,
-      charsPerToken,
-    );
-  }
-
-  return totalTokens;
+  return measureFunctionResponsePart(part, depth, charsPerToken).tokensFloat;
 }
 
 /**
@@ -244,8 +285,12 @@ export function estimateTokenCountSync(
 
 /**
  * Calculates the token count of the request.
- * If the request contains only text or tools, it estimates the token count locally.
- * If the request contains media (images, files), it uses the countTokens API.
+ * Text/tools and media with a fixed local estimate (images, PDFs) are
+ * estimated locally. Only media without a safe local estimate falls back to
+ * the provider's countTokens(). Note the shipped providers implement
+ * countTokens() as a local text-length heuristic (no network call), but that
+ * heuristic sizes base64 payloads at ~len/4, which badly overestimates
+ * images/PDFs — hence the local fixed estimates for those types.
  */
 export async function calculateRequestTokenCount(
   request: PartListUnion,
@@ -258,13 +303,16 @@ export async function calculateRequestTokenCount(
       ? [{ text: request }]
       : [request];
 
-  // Use countTokens API only for heavy media parts that are hard to estimate.
-  const hasMedia = parts.some((p) => {
-    const isMedia = 'inlineData' in p || 'fileData' in p;
-    return isMedia;
-  });
+  // Defer to the provider's countTokens() only for media with no safe local
+  // estimate (e.g. audio/video). Images/PDFs are estimated locally via the
+  // fixed estimates in estimateMediaTokens, avoiding serialization of their
+  // (potentially megabyte-sized) base64/file payloads here.
+  const mediaParts = parts.filter((p) => 'inlineData' in p || 'fileData' in p);
+  const hasLocallyInestimableMedia = mediaParts.some(
+    (p) => estimateMediaTokens(p) === undefined,
+  );
 
-  if (hasMedia) {
+  if (hasLocallyInestimableMedia) {
     try {
       const response = await contentGenerator.countTokens({
         model,
@@ -272,8 +320,8 @@ export async function calculateRequestTokenCount(
       });
       return response.totalTokens ?? 0;
     } catch (error) {
-      // Fallback to local estimation if the API call fails
-      debugLogger.debug('countTokens API failed:', error);
+      // Fallback to local estimation if the provider call fails
+      debugLogger.debug('countTokens failed:', error);
       return estimateTokenCountSync(parts, 0, DEFAULT_CHARS_PER_TOKEN);
     }
   }

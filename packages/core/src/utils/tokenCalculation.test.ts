@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   calculateRequestTokenCount,
   estimateTokenCountSync,
+  measureFunctionResponsePart,
 } from './tokenCalculation.js';
 import type { ContentGenerator } from '../core/contentGenerator.js';
 import type { Part } from '@m31a/genai';
@@ -14,7 +15,8 @@ describe('tokenCalculation', () => {
 
     const model = 'm31a-pro';
 
-    it('should use countTokens API for media requests (images/files)', async () => {
+    it('should use the fixed local estimate for images without calling countTokens', async () => {
+      vi.mocked(mockContentGenerator.countTokens).mockClear();
       vi.mocked(mockContentGenerator.countTokens).mockResolvedValue({
         totalTokens: 100,
       });
@@ -26,7 +28,26 @@ describe('tokenCalculation', () => {
         model,
       );
 
-      expect(count).toBe(100);
+      expect(count).toBe(3000);
+      expect(mockContentGenerator.countTokens).not.toHaveBeenCalled();
+    });
+
+    it('should defer to countTokens for media without a local estimate (audio)', async () => {
+      vi.mocked(mockContentGenerator.countTokens).mockClear();
+      vi.mocked(mockContentGenerator.countTokens).mockResolvedValue({
+        totalTokens: 42,
+      });
+      const request = [
+        { inlineData: { mimeType: 'audio/mpeg', data: 'data' } },
+      ];
+
+      const count = await calculateRequestTokenCount(
+        request,
+        mockContentGenerator,
+        model,
+      );
+
+      expect(count).toBe(42);
       expect(mockContentGenerator.countTokens).toHaveBeenCalled();
     });
 
@@ -101,13 +122,13 @@ describe('tokenCalculation', () => {
       expect(count).toBe(0);
     });
 
-    it('should fallback to local estimation when countTokens API fails', async () => {
+    it('should fallback to local estimation when countTokens fails for inestimable media', async () => {
       vi.mocked(mockContentGenerator.countTokens).mockRejectedValue(
         new Error('API error'),
       );
       const request = [
         { text: 'Hello' },
-        { inlineData: { mimeType: 'image/png', data: 'data' } },
+        { inlineData: { mimeType: 'audio/mpeg', data: 'data' } },
       ];
 
       const count = await calculateRequestTokenCount(
@@ -116,15 +137,15 @@ describe('tokenCalculation', () => {
         model,
       );
 
-      expect(count).toBe(3001);
+      expect(count).toBeGreaterThan(0);
+      expect(count).toBe(estimateTokenCountSync(request as Part[]));
       expect(mockContentGenerator.countTokens).toHaveBeenCalled();
     });
 
-    it('should use fixed estimate for images in fallback', async () => {
-      vi.mocked(mockContentGenerator.countTokens).mockRejectedValue(
-        new Error('API error'),
-      );
+    it('should use fixed estimate for images including mixed text+image requests', async () => {
+      vi.mocked(mockContentGenerator.countTokens).mockClear();
       const request = [
+        { text: 'Hello' },
         { inlineData: { mimeType: 'image/png', data: 'large_data' } },
       ];
 
@@ -134,13 +155,13 @@ describe('tokenCalculation', () => {
         model,
       );
 
-      expect(count).toBe(3000);
+      // 'Hello' -> 1.25 tokens + fixed image estimate 3000
+      expect(count).toBe(3001);
+      expect(mockContentGenerator.countTokens).not.toHaveBeenCalled();
     });
 
-    it('should use countTokens API for PDF requests', async () => {
-      vi.mocked(mockContentGenerator.countTokens).mockResolvedValue({
-        totalTokens: 5160,
-      });
+    it('should use fixed estimate for PDFs without calling countTokens', async () => {
+      vi.mocked(mockContentGenerator.countTokens).mockClear();
       const request = [
         { inlineData: { mimeType: 'application/pdf', data: 'pdf_data' } },
       ];
@@ -151,26 +172,9 @@ describe('tokenCalculation', () => {
         model,
       );
 
-      expect(count).toBe(5160);
-      expect(mockContentGenerator.countTokens).toHaveBeenCalled();
-    });
-
-    it('should use fixed estimate for PDFs in fallback', async () => {
-      vi.mocked(mockContentGenerator.countTokens).mockRejectedValue(
-        new Error('API error'),
-      );
-      const request = [
-        { inlineData: { mimeType: 'application/pdf', data: 'large_pdf_data' } },
-      ];
-
-      const count = await calculateRequestTokenCount(
-        request,
-        mockContentGenerator,
-        model,
-      );
-
       // PDF estimate: 25800 tokens (~100 pages at 258 tokens/page)
       expect(count).toBe(25800);
+      expect(mockContentGenerator.countTokens).not.toHaveBeenCalled();
     });
   });
 
@@ -200,6 +204,35 @@ describe('tokenCalculation', () => {
       // total ~1505
       expect(tokens).toBeGreaterThan(1500);
       expect(tokens).toBeLessThan(1600);
+    });
+
+    it('should not re-serialize an unchanged functionResponse part across measurements', () => {
+      let toJsonCalls = 0;
+      const response = {
+        output: 'x'.repeat(100),
+        toJSON() {
+          toJsonCalls++;
+          return { output: 'x'.repeat(100) };
+        },
+      };
+      const part: Part = {
+        functionResponse: {
+          name: 'my_tool',
+          id: '123',
+          response,
+        },
+      } as Part;
+
+      const first = measureFunctionResponsePart(part);
+      expect(toJsonCalls).toBe(1);
+      expect(first.tokensFloat).toBeGreaterThan(0);
+      expect(first.responseByteLength).toBeGreaterThan(0);
+
+      const second = measureFunctionResponsePart(part);
+      const viaEstimate = estimateTokenCountSync([part]);
+      expect(toJsonCalls).toBe(1);
+      expect(second).toEqual(first);
+      expect(viaEstimate).toBe(Math.floor(first.tokensFloat));
     });
 
     it('should handle M31A 3 multimodal nested parts in functionResponse', () => {

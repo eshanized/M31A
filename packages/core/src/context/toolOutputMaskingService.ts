@@ -56,14 +56,26 @@ function countLinesFast(str: string): number {
   return count;
 }
 
+const nonFunctionResponseByteCache = new WeakMap<
+  Part,
+  { text: string | undefined; data: string | undefined; bytes: number }
+>();
+
 function measureNonFunctionResponsePartBytes(part: Part): number {
+  const text = part.text;
+  const data = part.inlineData?.data;
+  const cached = nonFunctionResponseByteCache.get(part);
+  if (cached && cached.text === text && cached.data === data) {
+    return cached.bytes;
+  }
   let bytes = 0;
-  if (part.text) {
-    bytes += Buffer.byteLength(part.text, 'utf8');
+  if (text) {
+    bytes += Buffer.byteLength(text, 'utf8');
   }
-  if (part.inlineData?.data) {
-    bytes += Buffer.byteLength(part.inlineData.data, 'utf8');
+  if (data) {
+    bytes += Buffer.byteLength(data, 'utf8');
   }
+  nonFunctionResponseByteCache.set(part, { text, data, bytes });
   return bytes;
 }
 
