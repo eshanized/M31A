@@ -28,9 +28,16 @@ describe('<Sidebar /> issue #176 regressions', () => {
   });
 
   it('renders OpenRouter quota only for the active provider', async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(new Response('quota unavailable', { status: 503 }));
+    const fetchMock = vi.fn(
+      (_input: RequestInfo | URL, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener(
+            'abort',
+            () => reject(new DOMException('Aborted', 'AbortError')),
+            { once: true },
+          );
+        }),
+    );
     vi.stubGlobal('fetch', fetchMock);
 
     const settings = createMockSettings({
@@ -54,7 +61,7 @@ describe('<Sidebar /> issue #176 regressions', () => {
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
-      expect(active.lastFrame()).toContain('quota unavailable');
+      expect(active.lastFrame()).toContain('loading quota');
     });
     expect(active.lastFrame()).not.toContain('sk-or-test-secret');
     active.unmount();
