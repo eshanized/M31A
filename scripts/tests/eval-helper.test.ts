@@ -1,8 +1,21 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { internalEvalTest } from './test-helper.js';
+import {
+  EvalApiUnavailableError,
+  internalEvalTest,
+} from '../../tests/evals/test-helper.js';
 import { TestRig } from '@m31a/test-utils';
+
+interface MockTestRig {
+  setup: ReturnType<typeof vi.fn>;
+  run: ReturnType<typeof vi.fn>;
+  cleanup: ReturnType<typeof vi.fn>;
+  readToolLogs: ReturnType<typeof vi.fn>;
+  _lastRunStderr: string;
+  testDir?: string;
+  homeDir?: string;
+}
 
 // Mock TestRig to control API success/failure
 vi.mock('@m31a/test-utils', () => {
@@ -18,7 +31,9 @@ vi.mock('@m31a/test-utils', () => {
 });
 
 describe('evalTest reliability logic', () => {
-  const LOG_DIR = path.resolve(process.cwd(), 'tests/evals/logs');
+  // Use the project root for logs directory since test-helper writes there
+  const PROJECT_ROOT = path.resolve(__dirname, '..', '..');
+  const LOG_DIR = path.join(PROJECT_ROOT, 'tests/evals/logs');
   const RELIABILITY_LOG = path.join(LOG_DIR, 'api-reliability.jsonl');
 
   beforeEach(() => {
@@ -34,21 +49,31 @@ describe('evalTest reliability logic', () => {
     }
   });
 
-  it('should retry 3 times on 500 INTERNAL error and then SKIP', async () => {
-    const mockRig = new TestRig() as any;
-    (TestRig as any).mockReturnValue(mockRig);
+  it('should report exhausted 500 retries as skipped, not passed', async () => {
+    const mockRig: MockTestRig = {
+      setup: vi.fn(),
+      run: vi.fn(),
+      cleanup: vi.fn(),
+      readToolLogs: vi.fn().mockReturnValue([]),
+      _lastRunStderr: '',
+    };
+    (
+      TestRig as unknown as { mockReturnValue: ReturnType<typeof vi.fn> }
+    ).mockReturnValue(mockRig);
 
     // Simulate permanent 500 error
     mockRig.run.mockRejectedValue(new Error('status: INTERNAL - API Down'));
 
-    // Execute the test function directly
-    await internalEvalTest({
-      suiteName: 'test',
-      suiteType: 'behavioral',
-      name: 'test-api-failure',
-      prompt: 'do something',
-      assert: async () => {},
-    });
+    // Exhausting retries must escape the test body so runEval can mark it skipped.
+    await expect(
+      internalEvalTest({
+        suiteName: 'test',
+        suiteType: 'behavioral',
+        name: 'test-api-failure',
+        prompt: 'do something',
+        assert: async () => {},
+      }),
+    ).rejects.toBeInstanceOf(EvalApiUnavailableError);
 
     // Verify retries: 1 initial + 3 retries = 4 setups/runs
     expect(mockRig.run).toHaveBeenCalledTimes(4);
@@ -69,8 +94,16 @@ describe('evalTest reliability logic', () => {
   });
 
   it('should fail immediately on non-500 errors (like assertion failures)', async () => {
-    const mockRig = new TestRig() as any;
-    (TestRig as any).mockReturnValue(mockRig);
+    const mockRig: MockTestRig = {
+      setup: vi.fn(),
+      run: vi.fn(),
+      cleanup: vi.fn(),
+      readToolLogs: vi.fn().mockReturnValue([]),
+      _lastRunStderr: '',
+    };
+    (
+      TestRig as unknown as { mockReturnValue: ReturnType<typeof vi.fn> }
+    ).mockReturnValue(mockRig);
 
     // Simulate a real logic error/bug
     mockRig.run.mockResolvedValue('Success');
@@ -97,8 +130,16 @@ describe('evalTest reliability logic', () => {
   });
 
   it('should recover if a retry succeeds', async () => {
-    const mockRig = new TestRig() as any;
-    (TestRig as any).mockReturnValue(mockRig);
+    const mockRig: MockTestRig = {
+      setup: vi.fn(),
+      run: vi.fn(),
+      cleanup: vi.fn(),
+      readToolLogs: vi.fn().mockReturnValue([]),
+      _lastRunStderr: '',
+    };
+    (
+      TestRig as unknown as { mockReturnValue: ReturnType<typeof vi.fn> }
+    ).mockReturnValue(mockRig);
 
     // Fail once, then succeed
     mockRig.run
@@ -125,22 +166,32 @@ describe('evalTest reliability logic', () => {
     expect(JSON.parse(logContent[0]).status).toBe('RETRY');
   });
 
-  it('should retry 3 times on 503 UNAVAILABLE error and then SKIP', async () => {
-    const mockRig = new TestRig() as any;
-    (TestRig as any).mockReturnValue(mockRig);
+  it('should report exhausted 503 retries as skipped, not passed', async () => {
+    const mockRig: MockTestRig = {
+      setup: vi.fn(),
+      run: vi.fn(),
+      cleanup: vi.fn(),
+      readToolLogs: vi.fn().mockReturnValue([]),
+      _lastRunStderr: '',
+    };
+    (
+      TestRig as unknown as { mockReturnValue: ReturnType<typeof vi.fn> }
+    ).mockReturnValue(mockRig);
 
     // Simulate permanent 503 error
     mockRig.run.mockRejectedValue(
       new Error('status: UNAVAILABLE - Service Busy'),
     );
 
-    await internalEvalTest({
-      suiteName: 'test',
-      suiteType: 'behavioral',
-      name: 'test-api-503',
-      prompt: 'do something',
-      assert: async () => {},
-    });
+    await expect(
+      internalEvalTest({
+        suiteName: 'test',
+        suiteType: 'behavioral',
+        name: 'test-api-503',
+        prompt: 'do something',
+        assert: async () => {},
+      }),
+    ).rejects.toBeInstanceOf(EvalApiUnavailableError);
 
     expect(mockRig.run).toHaveBeenCalledTimes(4);
 
@@ -154,9 +205,17 @@ describe('evalTest reliability logic', () => {
   });
 
   it('should throw if an absolute path is used in files', async () => {
-    const mockRig = new TestRig() as any;
-    (TestRig as any).mockReturnValue(mockRig);
-    mockRig.testDir = path.resolve(process.cwd(), 'test-dir-tmp');
+    const mockRig: MockTestRig = {
+      setup: vi.fn(),
+      run: vi.fn(),
+      cleanup: vi.fn(),
+      readToolLogs: vi.fn().mockReturnValue([]),
+      _lastRunStderr: '',
+      testDir: path.resolve(process.cwd(), 'test-dir-tmp'),
+    };
+    (
+      TestRig as unknown as { mockReturnValue: ReturnType<typeof vi.fn> }
+    ).mockReturnValue(mockRig);
     if (!fs.existsSync(mockRig.testDir)) {
       fs.mkdirSync(mockRig.testDir, { recursive: true });
     }
@@ -182,9 +241,17 @@ describe('evalTest reliability logic', () => {
   });
 
   it('should throw if directory traversal is detected in files', async () => {
-    const mockRig = new TestRig() as any;
-    (TestRig as any).mockReturnValue(mockRig);
-    mockRig.testDir = path.resolve(process.cwd(), 'test-dir-tmp');
+    const mockRig: MockTestRig = {
+      setup: vi.fn(),
+      run: vi.fn(),
+      cleanup: vi.fn(),
+      readToolLogs: vi.fn().mockReturnValue([]),
+      _lastRunStderr: '',
+      testDir: path.resolve(process.cwd(), 'test-dir-tmp'),
+    };
+    (
+      TestRig as unknown as { mockReturnValue: ReturnType<typeof vi.fn> }
+    ).mockReturnValue(mockRig);
 
     // Create a mock test-dir
     if (!fs.existsSync(mockRig.testDir)) {
@@ -212,14 +279,16 @@ describe('evalTest reliability logic', () => {
   });
 
   it('should append tool call chain to assertion failure error messages', async () => {
-    const mockRig = {
+    const mockRig: MockTestRig = {
       setup: vi.fn(),
       run: vi.fn(),
       cleanup: vi.fn(),
       readToolLogs: vi.fn().mockReturnValue([]),
       _lastRunStderr: '',
-    } as any;
-    (TestRig as any).mockReturnValue(mockRig);
+    };
+    (
+      TestRig as unknown as { mockReturnValue: ReturnType<typeof vi.fn> }
+    ).mockReturnValue(mockRig);
 
     mockRig.run.mockResolvedValue('Success');
     mockRig.readToolLogs.mockReturnValue([
@@ -268,14 +337,16 @@ describe('evalTest reliability logic', () => {
   });
 
   it('should not crash when error.message is read-only (frozen error)', async () => {
-    const mockRig = {
+    const mockRig: MockTestRig = {
       setup: vi.fn(),
       run: vi.fn(),
       cleanup: vi.fn(),
       readToolLogs: vi.fn(),
       _lastRunStderr: '',
-    } as any;
-    (TestRig as any).mockReturnValue(mockRig);
+    };
+    (
+      TestRig as unknown as { mockReturnValue: ReturnType<typeof vi.fn> }
+    ).mockReturnValue(mockRig);
 
     mockRig.run.mockResolvedValue('Success');
     mockRig.readToolLogs.mockReturnValue([

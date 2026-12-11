@@ -19,6 +19,66 @@ const TOLERANCE_PERCENT = 15;
 const SAMPLE_COUNT = process.env['CI'] ? 5 : 3;
 const WARMUP_COUNT = 1;
 
+type CliTelemetryMetric = NonNullable<ReturnType<TestRig['readMetric']>>;
+
+function requireCliMetric(rig: TestRig, name: string): CliTelemetryMetric {
+  const metric = rig.readMetric(name);
+  if (!metric || metric.dataPoints.length === 0) {
+    throw new Error(
+      `Required CLI telemetry metric "${name}" was not emitted; the performance measurement is unavailable.`,
+    );
+  }
+  return metric;
+}
+
+function requireMetricSum(metric: CliTelemetryMetric, name: string): number {
+  const total = metric.dataPoints.reduce(
+    (sum, point) =>
+      sum + (typeof point.value?.sum === 'number' ? point.value.sum : 0),
+    0,
+  );
+  if (!Number.isFinite(total) || total <= 0) {
+    throw new Error(
+      `CLI telemetry metric "${name}" did not contain a positive measurement.`,
+    );
+  }
+  return total;
+}
+
+function requirePercentileSum(
+  metric: CliTelemetryMetric,
+  name: string,
+  percentile: string,
+): number {
+  const point = metric.dataPoints.find(
+    (candidate) => candidate.attributes?.['percentile'] === percentile,
+  );
+  const value = point?.value?.sum;
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+    throw new Error(
+      `CLI telemetry metric "${name}" is missing a positive "${percentile}" measurement.`,
+    );
+  }
+  return value;
+}
+
+function requirePercentileMin(
+  metric: CliTelemetryMetric,
+  name: string,
+  percentile: string,
+): number {
+  const point = metric.dataPoints.find(
+    (candidate) => candidate.attributes?.['percentile'] === percentile,
+  );
+  const value = point?.value?.min;
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
+    throw new Error(
+      `CLI telemetry metric "${name}" is missing a positive "${percentile}" measurement.`,
+    );
+  }
+  return value;
+}
+
 describe('CPU Performance Tests', () => {
   let harness: PerfTestHarness;
 
@@ -73,19 +133,39 @@ describe('CPU Performance Tests', () => {
           fakeResponsesPath: join(__dirname, 'perf.idle-cpu.responses'),
         });
 
-        // First, run a prompt to get the CLI into idle state
-        await rig.run({
-          args: ['hello'],
-          timeout: 120000,
-          env: { NVIDIA_API_KEY: 'fake-perf-test-key' },
+        // Keep the actual CLI process alive while it is idle. Measuring the
+        // Vitest process here would only measure the test runner, not M31A.
+        const run = await rig.runInteractive({
+          env: {
+            NVIDIA_API_KEY: 'fake-perf-test-key',
+            M31A_TELEMETRY_ENABLED: 'true',
+            M31A_MEMORY_MONITOR_INTERVAL: '500',
+          },
         });
+        await run.expectText('Type your message');
 
-        // Now measure CPU during idle period in the test process
-        return await harness.measureWithEventLoop('idle-cpu', async () => {
-          // Simulate idle period — just wait
-          const { setTimeout: sleep } = await import('node:timers/promises');
-          await sleep(IDLE_OBSERVATION_MS);
-        });
+        const { setTimeout: sleep } = await import('node:timers/promises');
+        const startedAt = performance.now();
+        await sleep(IDLE_OBSERVATION_MS);
+        const wallClockMs = performance.now() - startedAt;
+
+        // Stop the child so its final telemetry snapshot is flushed.
+        await run.kill();
+        await rig.waitForTelemetryReady();
+        const cpuMetric = requireCliMetric(rig, 'cpu.usage');
+        const cpuTotalUs = requireMetricSum(cpuMetric, 'cpu.usage');
+
+        return {
+          timestamp: Date.now(),
+          label: 'idle-cpu',
+          wallClockMs,
+          cpuUserUs: cpuTotalUs,
+          cpuSystemUs: 0,
+          cpuTotalUs,
+          eventLoopDelayP50Ms: 0,
+          eventLoopDelayP95Ms: 0,
+          eventLoopDelayMaxMs: 0,
+        };
       } finally {
         await rig.cleanup();
       }
@@ -228,7 +308,7 @@ describe('CPU Performance Tests', () => {
           const memoryMetric = rig.readMetric('memory.usage');
           const cpuMetric = rig.readMetric('cpu.usage');
           const toolLatencyMetric = rig.readMetric('tool.call.latency');
-          const eventLoopMetric = rig.readMetric('event_loop.delay');
+          const eventLoopMetric = requireCliMetric(rig, 'event_loop.delay');
 
           if (memoryMetric) {
             console.log(
@@ -268,12 +348,12 @@ describe('CPU Performance Tests', () => {
               JSON.stringify(eventLoopMetric),
             );
 
-            const findValue = (percentile: string) => {
-              const dp = eventLoopMetric.dataPoints.find(
-                (p) => p.attributes?.['percentile'] === percentile,
+            const findValue = (percentile: string) =>
+              requirePercentileMin(
+                eventLoopMetric,
+                'event_loop.delay',
+                percentile,
               );
-              return dp?.value?.min;
-            };
 
             snapshot.childEventLoopDelayP50Ms = findValue('p50');
             snapshot.childEventLoopDelayP95Ms = findValue('p95');
@@ -488,38 +568,25 @@ describe('CPU Performance Tests', () => {
           await rig.waitForTelemetryReady();
           await run.kill();
 
-          const eventLoopMetric = rig.readMetric('event_loop.delay');
-          const cpuMetric = rig.readMetric('cpu.usage');
+          const eventLoopMetric = requireCliMetric(rig, 'event_loop.delay');
+          const cpuMetric = requireCliMetric(rig, 'cpu.usage');
 
-          let p50Ms = 0;
-          let p95Ms = 0;
-          let maxMs = 0;
-          if (eventLoopMetric) {
-            const dataPoints = eventLoopMetric.dataPoints;
-            const p50Data = dataPoints.find(
-              (dp) => dp.attributes?.['percentile'] === 'p50',
-            );
-            const p95Data = dataPoints.find(
-              (dp) => dp.attributes?.['percentile'] === 'p95',
-            );
-            const maxData = dataPoints.find(
-              (dp) => dp.attributes?.['percentile'] === 'max',
-            );
-
-            if (p50Data?.value?.sum) p50Ms = p50Data.value.sum;
-            if (p95Data?.value?.sum) p95Ms = p95Data.value.sum;
-            if (maxData?.value?.sum) maxMs = maxData.value.sum;
-          }
-
-          let cpuTotalUs = 0;
-          if (cpuMetric) {
-            const dataPoints = cpuMetric.dataPoints;
-            for (const dp of dataPoints) {
-              if (dp.value?.sum && dp.value.sum > 0) {
-                cpuTotalUs += dp.value.sum;
-              }
-            }
-          }
+          const p50Ms = requirePercentileSum(
+            eventLoopMetric,
+            'event_loop.delay',
+            'p50',
+          );
+          const p95Ms = requirePercentileSum(
+            eventLoopMetric,
+            'event_loop.delay',
+            'p95',
+          );
+          const maxMs = requirePercentileSum(
+            eventLoopMetric,
+            'event_loop.delay',
+            'max',
+          );
+          const cpuTotalUs = requireMetricSum(cpuMetric, 'cpu.usage');
           const cpuUserUs = cpuTotalUs;
           const cpuSystemUs = 0;
 
@@ -589,38 +656,25 @@ describe('CPU Performance Tests', () => {
           await rig.waitForTelemetryReady();
           await run.kill();
 
-          const eventLoopMetric = rig.readMetric('event_loop.delay');
-          const cpuMetric = rig.readMetric('cpu.usage');
+          const eventLoopMetric = requireCliMetric(rig, 'event_loop.delay');
+          const cpuMetric = requireCliMetric(rig, 'cpu.usage');
 
-          let p50Ms = 0;
-          let p95Ms = 0;
-          let maxMs = 0;
-          if (eventLoopMetric) {
-            const dataPoints = eventLoopMetric.dataPoints;
-            const p50Data = dataPoints.find(
-              (dp) => dp.attributes?.['percentile'] === 'p50',
-            );
-            const p95Data = dataPoints.find(
-              (dp) => dp.attributes?.['percentile'] === 'p95',
-            );
-            const maxData = dataPoints.find(
-              (dp) => dp.attributes?.['percentile'] === 'max',
-            );
-
-            if (p50Data?.value?.sum) p50Ms = p50Data.value.sum;
-            if (p95Data?.value?.sum) p95Ms = p95Data.value.sum;
-            if (maxData?.value?.sum) maxMs = maxData.value.sum;
-          }
-
-          let cpuTotalUs = 0;
-          if (cpuMetric) {
-            const dataPoints = cpuMetric.dataPoints;
-            for (const dp of dataPoints) {
-              if (dp.value?.sum && dp.value.sum > 0) {
-                cpuTotalUs += dp.value.sum;
-              }
-            }
-          }
+          const p50Ms = requirePercentileSum(
+            eventLoopMetric,
+            'event_loop.delay',
+            'p50',
+          );
+          const p95Ms = requirePercentileSum(
+            eventLoopMetric,
+            'event_loop.delay',
+            'p95',
+          );
+          const maxMs = requirePercentileSum(
+            eventLoopMetric,
+            'event_loop.delay',
+            'max',
+          );
+          const cpuTotalUs = requireMetricSum(cpuMetric, 'cpu.usage');
           const cpuUserUs = cpuTotalUs;
           const cpuSystemUs = 0;
 
