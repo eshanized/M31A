@@ -815,7 +815,8 @@ class WebFetchToolInvocation extends BaseToolInvocation<
             `fetching page ${index + 1}/${uniqueUrls.length}: ${new URL(url).hostname}`,
           );
           return {
-            success: await this.fetchUrlContent(
+            kind: 'success' as const,
+            page: await this.fetchUrlContent(
               url,
               urlDeadline.signal,
               updateOutput,
@@ -826,6 +827,7 @@ class WebFetchToolInvocation extends BaseToolInvocation<
             throw signal.reason ?? error;
           }
           return {
+            kind: 'error' as const,
             error: {
               url,
               message: urlDeadline.timedOut
@@ -840,8 +842,8 @@ class WebFetchToolInvocation extends BaseToolInvocation<
     );
 
     for (const outcome of outcomes) {
-      if ('success' in outcome) {
-        successes.push(outcome.success);
+      if (outcome.kind === 'success') {
+        successes.push(outcome.page);
       } else {
         errors.push(outcome.error);
       }
