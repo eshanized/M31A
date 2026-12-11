@@ -38,14 +38,10 @@ describe('grep_search_functionality', () => {
     },
     prompt: 'Find "Hello" in test.txt, case-sensitively.',
     assert: async (rig: TestRig, result: string) => {
-      await rig.expectToolCallSuccess(
-        ['grep_search'],
-        undefined,
-        (args) => {
-          const params = JSON.parse(args);
-          return params.case_sensitive === true;
-        },
-      );
+      await rig.expectToolCallSuccess(['grep_search'], undefined, (args) => {
+        const params = JSON.parse(args);
+        return params.case_sensitive === true;
+      });
 
       assertModelHasOutput(result);
       checkModelOutputContent(result, {
@@ -66,14 +62,10 @@ describe('grep_search_functionality', () => {
     },
     prompt: 'Find the files containing "match me".',
     assert: async (rig: TestRig, result: string) => {
-      await rig.expectToolCallSuccess(
-        ['grep_search'],
-        undefined,
-        (args) => {
-          const params = JSON.parse(args);
-          return params.names_only === true;
-        },
-      );
+      await rig.expectToolCallSuccess(['grep_search'], undefined, (args) => {
+        const params = JSON.parse(args);
+        return params.names_only === true;
+      });
 
       assertModelHasOutput(result);
       checkModelOutputContent(result, {
@@ -94,14 +86,10 @@ describe('grep_search_functionality', () => {
     },
     prompt: 'Find "my_function" in .js files.',
     assert: async (rig: TestRig, result: string) => {
-      await rig.expectToolCallSuccess(
-        ['grep_search'],
-        undefined,
-        (args) => {
-          const params = JSON.parse(args);
-          return params.include_pattern === '*.js';
-        },
-      );
+      await rig.expectToolCallSuccess(['grep_search'], undefined, (args) => {
+        const params = JSON.parse(args);
+        return params.include_pattern === '*.js';
+      });
 
       assertModelHasOutput(result);
       checkModelOutputContent(result, {
@@ -122,14 +110,10 @@ describe('grep_search_functionality', () => {
     },
     prompt: 'Find "unique_string" in the src directory.',
     assert: async (rig: TestRig, result: string) => {
-      await rig.expectToolCallSuccess(
-        ['grep_search'],
-        undefined,
-        (args) => {
-          const params = JSON.parse(args);
-          return params.dir_path === 'src';
-        },
-      );
+      await rig.expectToolCallSuccess(['grep_search'], undefined, (args) => {
+        const params = JSON.parse(args);
+        return params.dir_path === 'src';
+      });
 
       assertModelHasOutput(result);
       checkModelOutputContent(result, {

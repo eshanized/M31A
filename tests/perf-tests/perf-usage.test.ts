@@ -31,10 +31,7 @@ function requireCliMetric(rig: TestRig, name: string): CliTelemetryMetric {
   return metric;
 }
 
-function requireMetricSum(
-  metric: CliTelemetryMetric,
-  name: string,
-): number {
+function requireMetricSum(metric: CliTelemetryMetric, name: string): number {
   const total = metric.dataPoints.reduce(
     (sum, point) =>
       sum + (typeof point.value?.sum === 'number' ? point.value.sum : 0),
@@ -57,11 +54,7 @@ function requirePercentileSum(
     (candidate) => candidate.attributes?.['percentile'] === percentile,
   );
   const value = point?.value?.sum;
-  if (
-    typeof value !== 'number' ||
-    !Number.isFinite(value) ||
-    value <= 0
-  ) {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
     throw new Error(
       `CLI telemetry metric "${name}" is missing a positive "${percentile}" measurement.`,
     );
@@ -78,11 +71,7 @@ function requirePercentileMin(
     (candidate) => candidate.attributes?.['percentile'] === percentile,
   );
   const value = point?.value?.min;
-  if (
-    typeof value !== 'number' ||
-    !Number.isFinite(value) ||
-    value <= 0
-  ) {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
     throw new Error(
       `CLI telemetry metric "${name}" is missing a positive "${percentile}" measurement.`,
     );
