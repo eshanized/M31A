@@ -83,7 +83,8 @@ export const DEFAULT_EXCLUDED_ENV_VARS = ['DEBUG', 'DEBUG_MODE'];
 
 // In untrusted workspaces, accept only known provider credentials and the
 // Cloudflare account identifier needed to construct its account-scoped URL.
-// Do not allow arbitrary variables or provider endpoint overrides from a
+// Keep the existing NIM endpoint/model overrides for compatibility, but do
+// not allow arbitrary variables or other provider endpoint overrides from a
 // project-controlled .env file.
 const AUTH_ENV_VAR_WHITELIST = new Set([
   ...listBuiltInProviderMetadata().flatMap((provider) =>

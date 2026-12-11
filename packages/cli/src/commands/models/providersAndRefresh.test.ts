@@ -358,7 +358,9 @@ describe('models providers / refresh / provider-filtered list commands', () => {
     const defaultList = JSON.parse(capturedStdout) as {
       providers: ProviderCatalogueSnapshot[];
     };
-    expect(defaultList.providers.map((snapshot) => snapshot.providerId)).toEqual([
+    expect(
+      defaultList.providers.map((snapshot) => snapshot.providerId),
+    ).toEqual([
       NVIDIA_NIM_PROVIDER_ID,
       GROQ_PROVIDER_ID,
       OPENROUTER_PROVIDER_ID,

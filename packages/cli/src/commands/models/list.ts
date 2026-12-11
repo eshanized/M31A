@@ -406,7 +406,8 @@ export const listCommand: CommandModule<object, ListArgs> = {
       .option('all', {
         alias: 'a',
         type: 'boolean',
-        describe: 'Explicitly list models across all built-in and configured providers (the default).',
+        describe:
+          'Explicitly list models across all built-in and configured providers (the default).',
         default: false,
       })
       .option('free', {
