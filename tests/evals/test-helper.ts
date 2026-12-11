@@ -45,6 +45,28 @@ export function evalTest(policy: EvalPolicy, evalCase: EvalCase) {
   runEval(policy, evalCase, () => internalEvalTest(evalCase));
 }
 
+/**
+ * A provider outage is not an evaluation pass or a product regression. Keep
+ * the retry record, but let the Vitest wrapper report the case as skipped.
+ */
+export class EvalApiUnavailableError extends Error {
+  constructor(
+    name: string,
+    errorCode: string,
+    retries: number,
+    message: string,
+  ) {
+    super(
+      `Evaluation "${name}" was skipped after ${retries} retries because the API returned ${errorCode}: ${message}`,
+    );
+    this.name = 'EvalApiUnavailableError';
+  }
+}
+
+type EvalTestContext = {
+  skip: (message?: string) => never;
+};
+
 export async function withEvalRetries(
   name: string,
   attemptFn: (attempt: number) => Promise<void>,
@@ -73,9 +95,14 @@ export async function withEvalRetries(
         }
 
         console.warn(
-          `[Eval] '${name}' failed after ${maxRetries} retries due to persistent API errors. Skipping failure to avoid blocking PR.`,
+          `[Eval] '${name}' failed after ${maxRetries} retries due to persistent API errors. Marking the evaluation as skipped, not passed.`,
         );
-        return; // Gracefully exit without failing the test
+        throw new EvalApiUnavailableError(
+          name,
+          errorCode,
+          maxRetries,
+          errorMessage,
+        );
       }
 
       throw error; // Real failure
@@ -367,6 +394,16 @@ export function runEval(
     targetSuiteName && suiteName && suiteName !== targetSuiteName;
 
   const options = { timeout: timeoutOverride ?? timeout, meta };
+  const runWithApiFailureSkip = async (context: EvalTestContext) => {
+    try {
+      await fn();
+    } catch (error) {
+      if (error instanceof EvalApiUnavailableError) {
+        context.skip(error.message);
+      }
+      throw error;
+    }
+  };
 
   if (skipBySuiteType || skipBySuiteName) {
     it.skip(name, options, fn);
@@ -376,9 +413,9 @@ export function runEval(
   ) {
     it.skip(name, options, fn);
   } else if (policy === 'USUALLY_FAILS') {
-    it.fails(name, options, fn);
+    it.fails(name, options, runWithApiFailureSkip);
   } else {
-    it(name, options, fn);
+    it(name, options, runWithApiFailureSkip);
   }
 }
 
