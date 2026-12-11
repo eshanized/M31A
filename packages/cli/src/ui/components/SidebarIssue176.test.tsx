@@ -36,21 +36,27 @@ describe('<Sidebar /> issue #176 regressions', () => {
     const settings = createMockSettings({
       ui: { sidebar: { items: ['openrouter-quota'] } },
     });
-    const inactive = await renderWithProviders(<Sidebar width={60} />, {
+    const inactive = await renderWithProviders(
+      <Sidebar width={60} />,
+      {
       config: createSidebarConfig(NVIDIA_NIM_PROVIDER_ID),
       settings,
       uiState: { history: [] },
-    });
+      },
+    );
 
     expect(inactive.lastFrame()).not.toContain('quota unavailable');
     expect(fetchMock).not.toHaveBeenCalled();
     inactive.unmount();
 
-    const active = await renderWithProviders(<Sidebar width={60} />, {
+    const active = await renderWithProviders(
+      <Sidebar width={60} />,
+      {
       config: createSidebarConfig('openrouter', 'sk-or-test-secret'),
       settings,
       uiState: { history: [] },
-    });
+      },
+    );
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
