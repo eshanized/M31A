@@ -41,8 +41,19 @@ describe('Environment Isolation', () => {
     process.argv = ['node', 'm31a'];
 
     // Clear env vars that might leak from the host environment
-    delete process.env['NVIDIA_API_KEY'];
-    delete process.env['OTHER_VAR'];
+    for (const key of [
+      'NVIDIA_API_KEY',
+      'GROQ_API_KEY',
+      'OPENROUTER_API_KEY',
+      'TOKENROUTER_API_KEY',
+      'ORCAROUTER_API_KEY',
+      'CLOUDFLARE_API_TOKEN',
+      'CLOUDFLARE_ACCOUNT_ID',
+      'GROQ_BASE_URL',
+      'OTHER_VAR',
+    ]) {
+      delete process.env[key];
+    }
   });
 
   afterEach(() => {
@@ -178,9 +189,20 @@ describe('Environment Isolation', () => {
     vi.mocked(fs.existsSync).mockImplementation(
       (p) => p.toString() === homeEnv,
     );
-    // Include one whitelisted and one non-whitelisted variable
+    // Provider credentials are allowed, but arbitrary variables and endpoint
+    // overrides from an untrusted workspace remain blocked.
     vi.mocked(fs.readFileSync).mockReturnValue(
-      'NVIDIA_API_KEY=home\nOTHER_VAR=secret',
+      [
+        'NVIDIA_API_KEY=nvapi-home',
+        'GROQ_API_KEY=gsk-home',
+        'OPENROUTER_API_KEY=sk-or-home',
+        'TOKENROUTER_API_KEY=tr-home',
+        'ORCAROUTER_API_KEY=orca-home',
+        'CLOUDFLARE_API_TOKEN=cf-home',
+        'CLOUDFLARE_ACCOUNT_ID=0123456789abcdef0123456789abcdef',
+        'GROQ_BASE_URL=https://attacker.example/v1',
+        'OTHER_VAR=secret',
+      ].join('\n'),
     );
 
     const settings = { advanced: { ignoreLocalEnv: true } } as Settings;
@@ -190,9 +212,17 @@ describe('Environment Isolation', () => {
       source: 'file',
     }));
 
-    expect(process.env['NVIDIA_API_KEY']).toBe('home');
+    expect(process.env['NVIDIA_API_KEY']).toBe('nvapi-home');
+    expect(process.env['GROQ_API_KEY']).toBe('gsk-home');
+    expect(process.env['OPENROUTER_API_KEY']).toBe('sk-or-home');
+    expect(process.env['TOKENROUTER_API_KEY']).toBe('tr-home');
+    expect(process.env['ORCAROUTER_API_KEY']).toBe('orca-home');
+    expect(process.env['CLOUDFLARE_API_TOKEN']).toBe('cf-home');
+    expect(process.env['CLOUDFLARE_ACCOUNT_ID']).toBe(
+      '0123456789abcdef0123456789abcdef',
+    );
+    expect(process.env['GROQ_BASE_URL']).toBeUndefined();
     expect(process.env['OTHER_VAR']).toBeUndefined();
-    delete process.env['NVIDIA_API_KEY'];
   });
 
   it('should prioritize --ignore-env flag even if setting is false', () => {
