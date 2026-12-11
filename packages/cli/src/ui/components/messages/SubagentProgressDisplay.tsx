@@ -69,6 +69,9 @@ export const SubagentProgressDisplay: React.FC<
   } else if (progress.state === SubagentState.COMPLETED) {
     headerText = `Subagent ${progress.agentName} completed.`;
     headerColor = theme.status.success;
+  } else if (progress.state === SubagentState.NEEDS_CLARIFICATION) {
+    headerText = `Subagent ${progress.agentName} is blocked pending user clarification.`;
+    headerColor = theme.status.warning;
   } else {
     headerText = `Running subagent ${progress.agentName}...`;
     headerColor = theme.text.primary;

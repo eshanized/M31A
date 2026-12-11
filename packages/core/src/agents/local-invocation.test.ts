@@ -24,6 +24,7 @@ import type { Config } from '../config/config.js';
 import type { MessageBus } from '../confirmation-bus/message-bus.js';
 import { type z } from 'zod';
 import { createMockMessageBus } from '../test-utils/mock-message-bus.js';
+import { QuestionType } from '../confirmation-bus/types.js';
 
 vi.mock('./local-executor.js');
 
@@ -211,6 +212,92 @@ describe('LocalSubagentInvocation', () => {
       expect(display.state).toBe(SubagentState.COMPLETED);
       expect(display.result).toBe('Analysis complete.');
       expect(display.terminateReason).toBe(AgentTerminateMode.GOAL);
+    });
+
+    it('reports a clarification-blocked child as blocked, never completed', async () => {
+      const clarificationRequest = {
+        kind: 'clarification-request' as const,
+        requestId: 'req-1',
+        delegationId: 'dlg-1',
+        questions: [
+          {
+            question: 'Which database?',
+            header: 'Database',
+            type: QuestionType.CHOICE,
+            options: [
+              { label: 'PostgreSQL', description: 'Server-based' },
+              { label: 'SQLite', description: 'Embedded' },
+            ],
+          },
+        ],
+        whyItMatters: 'Storage semantics differ.',
+        blockedWork: 'Schema implementation.',
+        impact: 'high' as const,
+        reversible: false,
+        blocksImplementation: true,
+        status: 'pending' as const,
+      };
+      mockExecutorInstance.run.mockResolvedValue({
+        result: 'Blocked.',
+        terminate_reason: AgentTerminateMode.NEEDS_CLARIFICATION,
+        clarificationRequest,
+      });
+
+      const result = await invocation.execute({
+        abortSignal: signal,
+        updateOutput,
+      });
+
+      const display = result.returnDisplay as SubagentProgress;
+      expect(display.state).toBe(SubagentState.NEEDS_CLARIFICATION);
+      expect(display.clarificationRequest).toEqual(clarificationRequest);
+      expect(result.data).toMatchObject({
+        subagentState: SubagentState.NEEDS_CLARIFICATION,
+        completed: false,
+        needsClarification: true,
+        clarificationRequest,
+      });
+      const text = (result.llmContent as Array<{ text: string }>)[0].text;
+      expect(text).toContain('BLOCKED pending user clarification');
+      expect(text).not.toContain('completed successfully');
+      expect(text).toContain('dlg-1');
+    });
+
+    it('a GOAL termination carrying a pending clarification still cannot report completion', async () => {
+      mockExecutorInstance.run.mockResolvedValue({
+        result: 'Blocked.',
+        terminate_reason: AgentTerminateMode.GOAL,
+        clarificationRequest: {
+          kind: 'clarification-request' as const,
+          requestId: 'req-2',
+          delegationId: 'dlg-2',
+          questions: [
+            {
+              question: 'Which UI?',
+              header: 'UI',
+              type: QuestionType.CHOICE,
+              options: [
+                { label: 'A', description: 'first' },
+                { label: 'B', description: 'second' },
+              ],
+            },
+          ],
+          whyItMatters: 'UX differs.',
+          blockedWork: 'UI implementation.',
+          impact: 'high' as const,
+          reversible: false,
+          blocksImplementation: true,
+          status: 'pending' as const,
+        },
+      });
+
+      const result = await invocation.execute({
+        abortSignal: signal,
+        updateOutput,
+      });
+      const display = result.returnDisplay as SubagentProgress;
+      expect(display.state).toBe(SubagentState.NEEDS_CLARIFICATION);
+      expect(result.data).toMatchObject({ completed: false });
     });
 
     it.each([

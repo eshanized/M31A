@@ -324,10 +324,19 @@ export class M31aClient {
       return;
     }
 
-    if (modelId && modelId === this.lastUsedModelId) {
+    // Key on model + resolved tool-calling capability so a catalogue or
+    // fallback change for the same model id cannot leave stale tool
+    // declarations (e.g. a now-unsupported ask_user) in effect.
+    const capability =
+      typeof this.context.toolRegistry.getToolCallingCapabilityForModel ===
+      'function'
+        ? this.context.toolRegistry.getToolCallingCapabilityForModel(modelId)
+        : 'unknown';
+    const cacheKey = `${modelId ?? ''}::${capability}`;
+    if (modelId && cacheKey === this.lastUsedModelId) {
       return;
     }
-    this.lastUsedModelId = modelId;
+    this.lastUsedModelId = cacheKey;
 
     const toolRegistry = this.context.toolRegistry;
     const toolDeclarations = toolRegistry.getFunctionDeclarations(modelId);
@@ -462,8 +471,12 @@ export class M31aClient {
         [...history],
         resumedSessionData,
         async (modelId: string) => {
-          this.lastUsedModelId = modelId;
           const toolRegistry = this.context.toolRegistry;
+          const capability =
+            typeof toolRegistry.getToolCallingCapabilityForModel === 'function'
+              ? toolRegistry.getToolCallingCapabilityForModel(modelId)
+              : 'unknown';
+          this.lastUsedModelId = `${modelId}::${capability}`;
           const toolDeclarations =
             toolRegistry.getFunctionDeclarations(modelId);
           return [{ functionDeclarations: toolDeclarations }];

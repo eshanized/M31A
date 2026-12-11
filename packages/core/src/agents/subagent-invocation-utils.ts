@@ -260,7 +260,10 @@ export class SubagentActivityTracker {
 
   buildProgress(
     state: SubagentState,
-    extra?: Pick<SubagentProgress, 'result' | 'terminateReason'>,
+    extra?: Pick<
+      SubagentProgress,
+      'result' | 'terminateReason' | 'clarificationRequest'
+    >,
   ): SubagentProgress {
     return {
       isSubagentProgress: true,

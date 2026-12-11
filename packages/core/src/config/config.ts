@@ -97,7 +97,12 @@ import {
   DEFAULT_M31A_EMBEDDING_MODEL,
   M31A_MODEL_ALIAS_AUTO,
   isM31a3Model,
+  resolveModel,
 } from './models.js';
+import {
+  resolveToolCallingCapabilityForModel,
+  type ToolCallingCapability,
+} from '../prompts/clarification.js';
 import { shouldAttemptBrowserLaunch } from '../utils/browser.js';
 import type { MCPOAuthConfig } from '../mcp/oauth-provider.js';
 import { checkPathTrust } from '../utils/trust.js';
@@ -2202,6 +2207,51 @@ export class Config implements McpContext, AgentLoopContext {
   setActiveModel(model: string): void {
     if (this._activeModel !== model) {
       this._activeModel = model;
+    }
+  }
+
+  /**
+   * Tool-calling capability for the exact model that will receive tools.
+   * Resolution order: (1) a registered fallback target replaces a failed
+   * model; (2) the active generator's capability record, but only when it
+   * was recorded for this model (`selectModel` updates both atomically,
+   * while `setModel` alone would leave stale capabilities behind);
+   * (3) discovered-catalogue metadata for this model on the active
+   * provider; (4) explicit `unknown`. A model switch is never, by itself,
+   * proof of capability. No LLM classification call is made.
+   */
+  resolveModelToolCallingCapability(modelId?: string): ToolCallingCapability {
+    try {
+      const requested = modelId?.trim()
+        ? modelId.trim()
+        : this.getActiveModel();
+      let effective = resolveModel(requested, this);
+      // Fallback overrides replace the failed model at execution time.
+      const seen = new Set<string>([effective]);
+      for (let hop = 0; hop < 4; hop++) {
+        const target = this.getFallbackOverride(effective);
+        if (!target || seen.has(target)) break;
+        effective = resolveModel(target, this);
+        seen.add(effective);
+      }
+      const generatorConfig = this.getContentGeneratorConfig();
+      const providerId = generatorConfig?.provider ?? this.getActiveProvider();
+      let catalogueCapabilities: { toolCalling?: boolean } | null | undefined;
+      if (providerId) {
+        const discovered = this.modelCatalogueService?.findModelSync({
+          providerId,
+          modelId: effective,
+        });
+        if (discovered) catalogueCapabilities = discovered.capabilities;
+      }
+      return resolveToolCallingCapabilityForModel({
+        effectiveModel: effective,
+        configuredModel: generatorConfig?.model,
+        configuredCapabilities: generatorConfig?.modelCapabilities,
+        catalogueCapabilities,
+      });
+    } catch {
+      return 'unknown';
     }
   }
 

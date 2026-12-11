@@ -84,8 +84,12 @@ import { AGENT_TOOL_NAME, ASK_USER_TOOL_NAME } from '../tools/tool-names.js';
 import { scheduleAgentTools } from './agent-scheduler.js';
 import { renderCoreAgentContract } from '../prompts/prompt-contract.js';
 import {
+  ensureClarificationIdentity,
+  isPendingClarification,
   parseClarificationPayload,
+  renderClarificationContinuationContext,
   renderClarificationProtocol,
+  stripClarificationProtocol,
   type StructuredClarificationRequest,
 } from '../prompts/clarification.js';
 import {
@@ -863,6 +867,7 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
       if (
         terminateReason !== AgentTerminateMode.ERROR &&
         terminateReason !== AgentTerminateMode.ABORTED &&
+        terminateReason !== AgentTerminateMode.NEEDS_CLARIFICATION &&
         terminateReason !== AgentTerminateMode.GOAL
       ) {
         const recoveryResult = await this.executeFinalWarningTurn(
@@ -911,7 +916,20 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
         }
       }
 
-      if (terminateReason === AgentTerminateMode.GOAL) {
+      // A pending clarification is a blocked state, never GOAL: the agent
+      // stopped because a user decision is outstanding, so dependent work
+      // did not complete. This conversion is the single guard at every
+      // GOAL exit (including recovery turns that set GOAL above).
+      const goalClarification = this.clarificationFromResult(
+        finalResult,
+        this.delegationIdFromInputs(inputs),
+      );
+      const goalBlocked =
+        terminateReason === AgentTerminateMode.GOAL &&
+        goalClarification !== undefined &&
+        isPendingClarification(goalClarification);
+
+      if (terminateReason === AgentTerminateMode.GOAL && !goalBlocked) {
         // Save the session summary upon completion
         if (finalResult && chat) {
           try {
@@ -922,13 +940,41 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
           }
         }
 
-        const clarificationRequest = this.clarificationFromResult(finalResult);
         return {
           result: finalResult || 'Task completed.',
           terminate_reason: terminateReason,
           turn_count: turnCounter,
           duration_ms: Date.now() - startTime,
-          ...(clarificationRequest ? { clarificationRequest } : {}),
+        };
+      }
+
+      if (goalBlocked && goalClarification) {
+        return {
+          result: finalResult || 'Task completed.',
+          terminate_reason: AgentTerminateMode.NEEDS_CLARIFICATION,
+          turn_count: turnCounter,
+          duration_ms: Date.now() - startTime,
+          clarificationRequest: goalClarification,
+        };
+      }
+
+      // Non-GOAL exits: an escalation embedded in the final text is still a
+      // clarification block (not an ordinary failure) when pending.
+      const failureClarification = this.clarificationFromResult(
+        finalResult,
+        this.delegationIdFromInputs(inputs),
+      );
+      if (
+        failureClarification &&
+        isPendingClarification(failureClarification)
+      ) {
+        return {
+          result:
+            finalResult || 'Agent execution was terminated before completion.',
+          terminate_reason: AgentTerminateMode.NEEDS_CLARIFICATION,
+          turn_count: turnCounter,
+          duration_ms: Date.now() - startTime,
+          clarificationRequest: failureClarification,
         };
       }
 
@@ -960,23 +1006,33 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
           );
 
           if (recoveryResult !== null) {
-            // Recovery Succeeded
-            terminateReason = AgentTerminateMode.GOAL;
+            // Recovery produced a completion result; a pending clarification
+            // inside it is still blocked, not GOAL.
             finalResult = recoveryResult;
+            const clarificationRequest = this.clarificationFromResult(
+              finalResult,
+              this.delegationIdFromInputs(inputs),
+            );
+            const blocked =
+              clarificationRequest !== undefined &&
+              isPendingClarification(clarificationRequest);
+            terminateReason = blocked
+              ? AgentTerminateMode.NEEDS_CLARIFICATION
+              : AgentTerminateMode.GOAL;
 
-            // Save the session summary upon successful recovery
-            try {
-              const summary = this.getTruncatedSummary(finalResult);
-              chat.getChatRecordingService()?.saveSummary(summary);
-            } catch (summaryError) {
-              debugLogger.warn(
-                'Failed to save subagent session summary during recovery.',
-                summaryError,
-              );
+            if (!blocked) {
+              // Save the session summary upon successful recovery
+              try {
+                const summary = this.getTruncatedSummary(finalResult);
+                chat.getChatRecordingService()?.saveSummary(summary);
+              } catch (summaryError) {
+                debugLogger.warn(
+                  'Failed to save subagent session summary during recovery.',
+                  summaryError,
+                );
+              }
             }
 
-            const clarificationRequest =
-              this.clarificationFromResult(finalResult);
             return {
               result: finalResult,
               terminate_reason: terminateReason,
@@ -1580,6 +1636,15 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
       ? templateString(promptConfig.systemPrompt, inputs)
       : '';
 
+    // Execution role is authoritative, not prompt inheritance: every agent
+    // run by this executor is delegated, so any primary-form clarification
+    // protocol embedded in its prompt (e.g. the Generalist's full-primary
+    // prompt) is stripped and replaced below with exactly one specialist
+    // escalation copy. A delegated Generalist therefore escalates to the
+    // primary instead of asking the user or reporting a non-interactive
+    // blocker as if it were the primary agent.
+    finalPrompt = stripClarificationProtocol(finalPrompt);
+
     if (
       inheritance === 'shared-core' &&
       !finalPrompt.includes('# Core Agent Contract')
@@ -1587,14 +1652,26 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
       finalPrompt = `${renderCoreAgentContract(this.context.config.isInteractive(), { role: 'specialist' })}\n\n${finalPrompt}`;
     }
 
-    // Agents whose prompt already carries the protocol (shared-core prepend
-    // above, or a full-primary prompt) keep exactly one copy; all others get
-    // the specialist escalation form here.
     if (!finalPrompt.includes('# Universal Clarification Protocol')) {
       finalPrompt = `${finalPrompt.trim()}\n\n${renderClarificationProtocol({
         interactive: this.context.config.isInteractive(),
         role: 'specialist',
       })}`;
+    }
+
+    // Continuation after clarification: the parent's answer is authoritative
+    // context on the resumed invocation, associated by request/delegation ID.
+    const clarificationAnswer =
+      inputs['clarificationAnswer'] ?? inputs['clarification_answer'];
+    if (typeof clarificationAnswer === 'string' && clarificationAnswer) {
+      const requestId = inputs['clarificationRequestId'];
+      finalPrompt = `${finalPrompt.trim()}\n\n${renderClarificationContinuationContext(
+        {
+          delegationId: this.delegationIdFromInputs(inputs),
+          requestId: typeof requestId === 'string' ? requestId : undefined,
+          answer: clarificationAnswer,
+        },
+      )}`;
     }
 
     const approvalMode = this.context.config.getApprovalMode();
@@ -1779,8 +1856,20 @@ Important Rules:
    */
   private clarificationFromResult(
     result: string | null,
+    delegationId?: string,
   ): StructuredClarificationRequest | undefined {
-    return parseClarificationPayload(result) ?? undefined;
+    const parsed = parseClarificationPayload(result);
+    if (!parsed) return undefined;
+    return ensureClarificationIdentity(parsed, {
+      agentName: this.definition.name,
+      delegationId,
+      parentSessionId: this.context.parentSessionId || this.context.promptId,
+    });
+  }
+
+  private delegationIdFromInputs(inputs: AgentInputs): string | undefined {
+    const value = inputs['delegationId'] ?? inputs['delegation_id'];
+    return typeof value === 'string' && value.trim() ? value : undefined;
   }
 
   /**

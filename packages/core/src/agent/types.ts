@@ -365,6 +365,7 @@ export type StreamEndReason =
   | 'max_time'
   | 'refusal'
   | 'elicitation'
+  | 'needs_clarification'
   | (string & {});
 
 export interface AgentEnd {

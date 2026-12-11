@@ -14,6 +14,8 @@ import { BrowserAgentInvocation } from './browser/browserAgentInvocation.js';
 import { BROWSER_AGENT_NAME } from './browser/browserAgentDefinition.js';
 import { AgentRegistry } from './registry.js';
 import type { LocalAgentDefinition, RemoteAgentDefinition } from './types.js';
+import { clarificationHandoffRegistry } from './clarification-handoff.js';
+import { QuestionType } from '../confirmation-bus/types.js';
 
 vi.mock('./local-invocation.js');
 vi.mock('./remote-invocation.js');
@@ -56,6 +58,7 @@ describe('AgentTool', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    clarificationHandoffRegistry.clear();
     mockConfig = makeFakeConfig();
     mockMessageBus = createMockMessageBus();
     tool = new AgentTool(mockConfig, mockMessageBus);
@@ -96,7 +99,7 @@ describe('AgentTool', () => {
     expect(LocalSubagentInvocation).toHaveBeenCalledWith(
       testLocalDefinition,
       mockConfig,
-      { objective: 'Do something' },
+      { objective: 'Do something', delegationId: expect.any(String) },
       mockMessageBus,
     );
   });
@@ -114,7 +117,7 @@ describe('AgentTool', () => {
     expect(RemoteAgentInvocation).toHaveBeenCalledWith(
       testRemoteDefinition,
       mockConfig,
-      { query: 'Search something' },
+      { query: 'Search something', delegationId: expect.any(String) },
       mockMessageBus,
     );
   });
@@ -152,7 +155,7 @@ describe('AgentTool', () => {
 
     expect(BrowserAgentInvocation).toHaveBeenCalledWith(
       mockConfig,
-      { task: 'Open page' },
+      { task: 'Open page', delegationId: expect.any(String) },
       mockMessageBus,
       'invoke_agent',
       'Invoke Browser Agent',
@@ -176,7 +179,7 @@ describe('AgentTool', () => {
       expect(LocalSessionInvocation).toHaveBeenCalledWith(
         testLocalDefinition,
         mockConfig,
-        { objective: 'Do something' },
+        { objective: 'Do something', delegationId: expect.any(String) },
         mockMessageBus,
         undefined,
       );
@@ -199,7 +202,7 @@ describe('AgentTool', () => {
       expect(RemoteSessionInvocation).toHaveBeenCalledWith(
         testRemoteDefinition,
         mockConfig,
-        { query: 'Search something' },
+        { query: 'Search something', delegationId: expect.any(String) },
         mockMessageBus,
         undefined,
       );
@@ -252,7 +255,7 @@ describe('AgentTool', () => {
       expect(LocalSessionInvocation).toHaveBeenCalledWith(
         testLocalDefinition,
         mockConfig,
-        { objective: 'Do something' },
+        { objective: 'Do something', delegationId: expect.any(String) },
         mockMessageBus,
         { onAgentEvent: onEvent },
       );
@@ -275,5 +278,138 @@ describe('AgentTool', () => {
       expect(LocalSessionInvocation).not.toHaveBeenCalled();
       expect(RemoteSessionInvocation).not.toHaveBeenCalled();
     });
+  });
+
+  it('registers a pending clarification and forwards a validated answer to the same delegation', async () => {
+    const childExecute = vi
+      .fn()
+      .mockResolvedValueOnce({
+        llmContent: [{ text: 'blocked' }],
+        data: {
+          clarificationRequest: {
+            kind: 'clarification-request',
+            questions: [
+              {
+                question: 'Which database?',
+                header: 'Database',
+                type: QuestionType.CHOICE,
+                options: [
+                  { label: 'PostgreSQL', description: 'Server-based' },
+                  { label: 'SQLite', description: 'Embedded' },
+                ],
+              },
+            ],
+            whyItMatters: 'Storage differs.',
+            blockedWork: 'Schema.',
+            impact: 'high',
+            reversible: false,
+            blocksImplementation: true,
+            status: 'pending',
+          },
+        },
+      })
+      .mockResolvedValueOnce({
+        llmContent: [{ text: 'done' }],
+        data: { completed: true },
+      });
+    vi.mocked(LocalSubagentInvocation).mockImplementation(
+      () =>
+        ({
+          execute: childExecute,
+          shouldConfirmExecute: vi.fn().mockResolvedValue(false),
+        }) as never,
+    );
+
+    const first = tool['createInvocation'](
+      {
+        agent_name: 'TestLocalAgent',
+        prompt: 'Original task: build the storage layer.',
+      },
+      mockMessageBus,
+    );
+    const blockedResult = await first.execute({
+      abortSignal: new AbortController().signal,
+      updateOutput: vi.fn(),
+    });
+    expect(blockedResult.data).toMatchObject({
+      needsClarification: true,
+      delegationId: expect.any(String),
+      clarificationRequestId: expect.any(String),
+    });
+    const delegationId = blockedResult.data?.['delegationId'] as string;
+    const requestId = blockedResult.data?.['clarificationRequestId'] as string;
+    expect(clarificationHandoffRegistry.listPending()).toHaveLength(1);
+    expect(clarificationHandoffRegistry.listPending()[0].agentName).toBe(
+      'TestLocalAgent',
+    );
+    expect(JSON.stringify(blockedResult.llmContent)).toContain(
+      'M31A_DELEGATION_CLARIFICATION',
+    );
+
+    // Wrong request identity must not deliver the answer anywhere.
+    const wrong = tool['createInvocation'](
+      {
+        agent_name: 'TestLocalAgent',
+        prompt: 'continue',
+        delegation_id: delegationId,
+        clarification_request_id: 'not-the-request',
+        clarification_answer: 'PostgreSQL',
+      },
+      mockMessageBus,
+    );
+    await expect(
+      wrong.execute({
+        abortSignal: new AbortController().signal,
+        updateOutput: vi.fn(),
+      }),
+    ).rejects.toThrow(/Unknown clarification request/);
+    expect(clarificationHandoffRegistry.listPending()).toHaveLength(1);
+
+    // Correct continuation rebuilds the original task with the answer.
+    const cont = tool['createInvocation'](
+      {
+        agent_name: 'TestLocalAgent',
+        prompt: 'continue',
+        delegation_id: delegationId,
+        clarification_request_id: requestId,
+        clarification_answer: 'PostgreSQL',
+      },
+      mockMessageBus,
+    );
+    await cont.execute({
+      abortSignal: new AbortController().signal,
+      updateOutput: vi.fn(),
+    });
+    const secondArgs = vi.mocked(LocalSubagentInvocation).mock.calls.at(-1);
+    const secondInputs = secondArgs?.[2] as Record<string, unknown>;
+    expect(secondInputs['clarificationAnswer']).toBe('PostgreSQL');
+    expect(secondInputs['objective']).toContain(
+      'Original task: build the storage layer.',
+    );
+    expect(secondInputs['objective']).toContain('PostgreSQL');
+    expect(clarificationHandoffRegistry.listPending()).toHaveLength(0);
+  });
+
+  it('refuses continuation params without the full identity triple', () => {
+    expect(() =>
+      tool['createInvocation'](
+        {
+          agent_name: 'TestLocalAgent',
+          prompt: 'continue',
+          clarification_answer: 'PostgreSQL',
+        },
+        mockMessageBus,
+      ),
+    ).toThrow(/delegation_id/);
+    expect(() =>
+      tool['createInvocation'](
+        {
+          agent_name: 'TestLocalAgent',
+          prompt: 'continue',
+          delegation_id: 'dlg-x',
+        },
+        mockMessageBus,
+      ),
+    ).toThrow(/cannot be resumed without a clarification answer/);
   });
 });

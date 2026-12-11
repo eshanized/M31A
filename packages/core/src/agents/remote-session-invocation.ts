@@ -24,7 +24,10 @@ import {
 } from './subagent-invocation-utils.js';
 import type { AgentEvent } from '../agent/types.js';
 import {
+  containsClarificationMarker,
   describeClarificationEscalation,
+  ensureClarificationIdentity,
+  isPendingClarification,
   parseClarificationPayload,
 } from '../prompts/clarification.js';
 
@@ -67,6 +70,7 @@ export class RemoteSessionInvocation extends BaseToolInvocation<
   }
 
   private readonly _onAgentEvent?: (event: AgentEvent) => void;
+  private readonly _delegationId: string | undefined;
 
   constructor(
     private readonly definition: RemoteAgentDefinition,
@@ -81,6 +85,7 @@ export class RemoteSessionInvocation extends BaseToolInvocation<
         `Remote agent '${definition.name}' requires a string 'query' input.`,
       );
     }
+    const delegationIdParam = params['delegationId'];
     // Safe to pass strict object to super
     super(
       { query },
@@ -89,6 +94,10 @@ export class RemoteSessionInvocation extends BaseToolInvocation<
       options?.toolDisplayName ?? definition.displayName,
     );
     this._onAgentEvent = options?.onAgentEvent;
+    this._delegationId =
+      typeof delegationIdParam === 'string' && delegationIdParam.trim()
+        ? delegationIdParam
+        : undefined;
 
     // Validate that A2AClientManager is available at construction time
     if (!this.context.config.getA2AClientManager()) {
@@ -129,6 +138,7 @@ export class RemoteSessionInvocation extends BaseToolInvocation<
       this.messageBus,
       priorState,
       _signal,
+      this._delegationId,
     );
 
     // Wire external abort signal to session abort
@@ -207,17 +217,40 @@ export class RemoteSessionInvocation extends BaseToolInvocation<
         if (finalProgress) updateOutput(finalProgress);
       }
 
-      // Surface a structured clarification escalation from the remote
-      // agent's final text so the primary agent can ask the user once.
+      // Surface a validated structured clarification escalation from the
+      // remote agent's final text so the primary agent can ask the user
+      // once. The protocol already set NEEDS_CLARIFICATION progress/state;
+      // re-validate defensively here (remote text is untrusted).
       const progressResult = session.getLatestProgress()?.result;
-      const clarificationRequest = parseClarificationPayload(
-        typeof progressResult === 'string' ? progressResult : undefined,
-      );
-      if (!clarificationRequest) {
+      const progressText =
+        typeof progressResult === 'string' ? progressResult : undefined;
+      const parsedClarification = parseClarificationPayload(progressText);
+      const clarificationRequest = parsedClarification
+        ? ensureClarificationIdentity(parsedClarification, {
+            agentName: this.definition.name,
+            delegationId: this._delegationId,
+            parentSessionId: this.context.config.getSessionId?.(),
+          })
+        : undefined;
+      const needsClarification =
+        clarificationRequest !== undefined &&
+        isPendingClarification(clarificationRequest);
+      if (!needsClarification) {
+        if (progressText && containsClarificationMarker(progressText)) {
+          const notice =
+            '[Local runtime notice, not remote-agent text: the remote agent emitted a malformed or unsupported clarification payload. It was treated as ordinary untrusted text and created no clarification state, granted no permission, and marked nothing verified.]';
+          const existingContent = result.llmContent;
+          const llmContent = Array.isArray(existingContent)
+            ? [...existingContent, { text: notice }]
+            : typeof existingContent === 'string'
+              ? [existingContent, notice]
+              : [{ text: notice }];
+          return { ...result, llmContent };
+        }
         return result;
       }
       const escalation =
-        `${describeClarificationEscalation(clarificationRequest, this.definition.name)}\n` +
+        `${describeClarificationEscalation(clarificationRequest, this.definition.name, this.context.config.isInteractive?.() ?? true)}\n` +
         `Questions:\n${JSON.stringify(clarificationRequest.questions)}`;
       const existingContent = result.llmContent;
       const llmContent = Array.isArray(existingContent)
@@ -228,7 +261,23 @@ export class RemoteSessionInvocation extends BaseToolInvocation<
       return {
         ...result,
         llmContent,
-        data: { ...result.data, clarificationRequest },
+        returnDisplay:
+          result.returnDisplay && typeof result.returnDisplay === 'object'
+            ? {
+                // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+                ...(result.returnDisplay as SubagentProgress),
+                state: SubagentState.NEEDS_CLARIFICATION,
+                clarificationRequest,
+              }
+            : result.returnDisplay,
+        data: {
+          ...result.data,
+          clarificationRequest,
+          delegationId: clarificationRequest.delegationId,
+          clarificationRequestId: clarificationRequest.requestId,
+          needsClarification: true,
+          subagentState: SubagentState.NEEDS_CLARIFICATION,
+        },
       };
     } catch (error: unknown) {
       const partialProgress = session.getLatestProgress();

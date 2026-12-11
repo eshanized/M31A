@@ -11,7 +11,10 @@ import type { AgentCard } from '@a2a-js/sdk';
 import type { A2AAuthConfig } from './auth-provider/types.js';
 import type { MCPServerConfig } from '../config/config.js';
 import type { M31aChat } from '../core/m31aChat.js';
-import type { StructuredClarificationRequest } from '../prompts/clarification.js';
+import {
+  isPendingClarification,
+  type StructuredClarificationRequest,
+} from '../prompts/clarification.js';
 
 /**
  * Describes the possible termination modes for an agent.
@@ -23,6 +26,13 @@ export enum AgentTerminateMode {
   MAX_TURNS = 'MAX_TURNS',
   ABORTED = 'ABORTED',
   ERROR_NO_COMPLETE_TASK_CALL = 'ERROR_NO_COMPLETE_TASK_CALL',
+  /**
+   * The agent stopped on a material decision only the user can make. Its
+   * dependent work has NOT completed: the structured request rides on
+   * `OutputObject.clarificationRequest` for the primary agent to ask once
+   * and forward the answer. Never interchangeable with GOAL.
+   */
+  NEEDS_CLARIFICATION = 'NEEDS_CLARIFICATION',
 }
 
 /**
@@ -95,6 +105,8 @@ export enum SubagentState {
   ERROR = 'error',
   CANCELLED = 'cancelled',
   TIMED_OUT = 'timed_out',
+  /** Blocked on a pending user clarification; neither success nor failure. */
+  NEEDS_CLARIFICATION = 'needs_clarification',
 }
 
 /**
@@ -115,11 +127,28 @@ export function getSubagentStateForTermination(
     case AgentTerminateMode.MAX_TURNS:
     case AgentTerminateMode.ERROR_NO_COMPLETE_TASK_CALL:
       return SubagentState.ERROR;
+    case AgentTerminateMode.NEEDS_CLARIFICATION:
+      return SubagentState.NEEDS_CLARIFICATION;
     default: {
       void (reason satisfies never);
       return SubagentState.ERROR;
     }
   }
+}
+
+/**
+ * Terminal state for an `OutputObject`. A pending clarification always wins
+ * over GOAL: a blocked agent is never reported completed, even if an older
+ * or foreign producer still terminates it with GOAL alongside a request.
+ */
+export function getSubagentStateForOutput(output: {
+  terminate_reason: AgentTerminateMode;
+  clarificationRequest?: StructuredClarificationRequest;
+}): SubagentState {
+  if (isPendingClarification(output.clarificationRequest)) {
+    return SubagentState.NEEDS_CLARIFICATION;
+  }
+  return getSubagentStateForTermination(output.terminate_reason);
 }
 
 export interface SubagentActivityItem {
@@ -139,6 +168,8 @@ export interface SubagentProgress {
   state?: SubagentState;
   result?: string;
   terminateReason?: AgentTerminateMode;
+  /** Structured pending clarification, when `state` is NEEDS_CLARIFICATION. */
+  clarificationRequest?: StructuredClarificationRequest;
 }
 
 export function isSubagentProgress(obj: unknown): obj is SubagentProgress {
@@ -248,6 +279,8 @@ export interface LocalAgentDefinition<
   /**
    * Controls which canonical prompt contract a local agent inherits.
    * Defaults to `shared-core`; Generalist explicitly uses `full-primary`.
+   * Inheritance never decides clarification role: the executor always runs
+   * agents as delegated specialists and renders the specialist protocol.
    */
   promptInheritance?: PromptInheritance;
   modelConfig: ModelConfig;

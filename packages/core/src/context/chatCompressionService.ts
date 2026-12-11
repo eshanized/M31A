@@ -20,6 +20,7 @@ import {
 } from '../utils/tokenCalculation.js';
 import { DEFAULT_M31A_MODEL } from '../config/models.js';
 import { PreCompressTrigger } from '../hooks/types.js';
+import { appendClarificationPreservation } from '../prompts/clarification.js';
 
 void DEFAULT_M31A_MODEL;
 
@@ -37,9 +38,12 @@ export const RECENT_TURNS_PROTECTED = 3;
 /**
  * Tools that retrieve file content, documentation, or search results whose outputs
  * are essential for multi-step reasoning and must be exempted from collapsing into snippets.
+ * `ask_user` is exempt for a different reason: its answers are authoritative
+ * user decisions (full question + verbatim answer), not bulk tool output.
  */
 export const RETRIEVAL_TOOL_NAMES_EXEMPT_FROM_COLLAPSE: ReadonlySet<string> =
   new Set([
+    'ask_user',
     'read_file',
     'read_many_files',
     'get_internal_docs',
@@ -498,6 +502,16 @@ async function truncateHistoryToBudget(
           ) {
             const toolName =
               part.functionResponse.name?.trim() || 'generic_tool';
+            // ask_user answers are authoritative requirements: never
+            // truncate them to a budget placeholder, whatever the pressure.
+            if (
+              toolName.toLowerCase() === 'ask_user' ||
+              toolName.toLowerCase() === 'ask user'
+            ) {
+              newParts.unshift(part);
+              functionResponseTokenCounter += tokens;
+              continue;
+            }
             if (
               part.functionResponse.response !== undefined &&
               nestedParts.length > 0 &&
@@ -779,9 +793,14 @@ export class ChatCompressionService {
         abortSignal: abortSignal ?? new AbortController().signal,
       });
 
-    const finalSummary = (
-      getResponseText(verificationResponse)?.trim() || summary
-    ).trim();
+    // Deterministic preservation: regardless of summarizer fidelity, every
+    // answered clarification (full question + verbatim answer) and every
+    // still-pending structured request in the compressed history is
+    // re-attached to the summary with its identity intact.
+    const finalSummary = appendClarificationPreservation(
+      (getResponseText(verificationResponse)?.trim() || summary).trim(),
+      curatedHistory,
+    );
 
     if (!finalSummary) {
       logChatCompression(

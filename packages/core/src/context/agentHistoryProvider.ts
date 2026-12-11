@@ -5,6 +5,7 @@ import { LlmRole } from '../telemetry/llmRole.js';
 import { debugLogger } from '../utils/debugLogger.js';
 import type { AgentHistoryProviderConfig } from './types.js';
 import type { Config } from '../config/config.js';
+import { appendClarificationPreservation } from '../prompts/clarification.js';
 import {
   MIN_TARGET_TOKENS,
   MIN_CHARS_FOR_TRUNCATION,
@@ -338,14 +339,21 @@ export class AgentHistoryProvider {
       // to give the summarizer lookahead into the current state.
       const bridge = messagesToKeep.slice(0, 5);
 
-      return await this.generateIntentSummary(
+      const summaryText = await this.generateIntentSummary(
         messagesToTruncate,
         bridge,
         abortSignal,
       );
+      // Deterministic clarification preservation (same guarantee as chat
+      // compression): answered Q&A and pending requests survive truncation
+      // with request/delegation identity, independent of the summarizer.
+      return appendClarificationPreservation(summaryText, messagesToTruncate);
     } catch (error) {
       debugLogger.log('AgentHistoryProvider: Summarization failed.', error);
-      return this.getFallbackSummaryText(messagesToTruncate);
+      return appendClarificationPreservation(
+        this.getFallbackSummaryText(messagesToTruncate),
+        messagesToTruncate,
+      );
     }
   }
 

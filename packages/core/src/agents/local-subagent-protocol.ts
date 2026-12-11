@@ -51,6 +51,8 @@ function mapTerminateMode(mode: AgentTerminateMode): StreamEndReason {
     case AgentTerminateMode.ERROR:
     case AgentTerminateMode.ERROR_NO_COMPLETE_TASK_CALL:
       return 'failed';
+    case AgentTerminateMode.NEEDS_CLARIFICATION:
+      return 'needs_clarification';
     default: {
       void (mode satisfies never);
       return 'failed';
@@ -259,19 +261,27 @@ class LocalSubagentProtocol implements AgentProtocol {
       // Parity with the legacy agent-session translator: limit terminations
       // carry machine-readable data consumers can act on.
       const data =
-        reason === 'max_turns'
+        reason === 'needs_clarification'
           ? {
-              code: 'MAX_TURNS_EXCEEDED',
-              maxTurns: this.definition.runConfig.maxTurns ?? DEFAULT_MAX_TURNS,
+              code: 'NEEDS_CLARIFICATION',
+              ...(output.clarificationRequest
+                ? { clarificationRequest: output.clarificationRequest }
+                : {}),
             }
-          : reason === 'max_time'
+          : reason === 'max_turns'
             ? {
-                code: 'MAX_TIME_EXCEEDED',
-                maxTimeMinutes:
-                  this.definition.runConfig.maxTimeMinutes ??
-                  DEFAULT_MAX_TIME_MINUTES,
+                code: 'MAX_TURNS_EXCEEDED',
+                maxTurns:
+                  this.definition.runConfig.maxTurns ?? DEFAULT_MAX_TURNS,
               }
-            : undefined;
+            : reason === 'max_time'
+              ? {
+                  code: 'MAX_TIME_EXCEEDED',
+                  maxTimeMinutes:
+                    this.definition.runConfig.maxTimeMinutes ??
+                    DEFAULT_MAX_TIME_MINUTES,
+                }
+              : undefined;
       this._finishStream(reason, data);
     }
 

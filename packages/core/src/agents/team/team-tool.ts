@@ -22,7 +22,11 @@ import {
 import { WorkspaceContext } from '../../utils/workspaceContext.js';
 import { isRecord } from '../../utils/markdownUtils.js';
 import { LocalAgentExecutor } from '../local-executor.js';
-import type { AgentDefinition, AgentInputs } from '../types.js';
+import {
+  AgentTerminateMode,
+  type AgentDefinition,
+  type AgentInputs,
+} from '../types.js';
 import { TeamService } from './service.js';
 import type { MissionLogKind, TeamRunHandler } from './types.js';
 import { inspectSemanticTaskOwnership } from './semanticCoordination.js';
@@ -342,6 +346,18 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
           );
         }),
       );
+      if (
+        output.terminate_reason === AgentTerminateMode.NEEDS_CLARIFICATION &&
+        output.clarificationRequest
+      ) {
+        const req = output.clarificationRequest;
+        return (
+          `${output.result}\n\n[Subagent BLOCKED pending user clarification — not completed. ` +
+          `delegation_id=${req.delegationId ?? '(unknown)'} ` +
+          `clarification_request_id=${req.requestId ?? '(unknown)'}. ` +
+          `The primary agent must ask the user once via ask_user and forward the verbatim answer to this teammate (team message_send), referencing these IDs.]\n\nIsolated worktree: ${workspacePath}`
+        );
+      }
       return `${output.result}\n\nIsolated worktree: ${workspacePath}`;
     };
   }

@@ -26,8 +26,9 @@ import {
   type SubagentActivityItem,
   isToolActivityError,
   SubagentState,
-  getSubagentStateForTermination,
+  getSubagentStateForOutput,
 } from '../types.js';
+import { describeClarificationEscalation } from '../../prompts/clarification.js';
 import type { MessageBus } from '../../confirmation-bus/message-bus.js';
 import { createBrowserAgentDefinition } from './browserAgentFactory.js';
 import { removeInputBlocker } from './inputBlocker.js';
@@ -325,21 +326,30 @@ export class BrowserAgentInvocation extends BaseToolInvocation<
 
       // Keep browser-agent terminal states and parent-facing output
       // consistent with the local subagent invocation paths.
-      const progressState = getSubagentStateForTermination(
-        output.terminate_reason,
-      );
+      const progressState = getSubagentStateForOutput(output);
       const completed = progressState === SubagentState.COMPLETED;
+      const needsClarification =
+        progressState === SubagentState.NEEDS_CLARIFICATION;
+      const clarificationEscalation =
+        needsClarification && output.clarificationRequest
+          ? `\n\n${describeClarificationEscalation(output.clarificationRequest, this.agentName, this.context.config.isInteractive?.() ?? true)}\nQuestions:\n${JSON.stringify(output.clarificationRequest.questions)}`
+          : '';
       const resultContent = completed
         ? `Browser agent completed successfully.
 Termination Reason: ${output.terminate_reason}
 Result:
 ${output.result}`
-        : progressState === SubagentState.CANCELLED
-          ? `Browser agent was cancelled.
+        : needsClarification
+          ? `Browser agent is BLOCKED pending user clarification — it has not completed.
+Termination Reason: ${output.terminate_reason}
+Blocked result:
+${output.result}${clarificationEscalation}`
+          : progressState === SubagentState.CANCELLED
+            ? `Browser agent was cancelled.
 Termination Reason: ${output.terminate_reason}
 Partial result:
 ${output.result}`
-          : `Browser agent did not complete successfully.
+            : `Browser agent did not complete successfully.
 Termination Reason: ${output.terminate_reason}
 Partial result:
 ${output.result}`;
@@ -351,6 +361,9 @@ ${output.result}`;
         state: progressState,
         result: output.result,
         terminateReason: output.terminate_reason,
+        ...(output.clarificationRequest
+          ? { clarificationRequest: output.clarificationRequest }
+          : {}),
       };
 
       if (updateOutput) {
@@ -364,6 +377,10 @@ ${output.result}`;
           subagentState: progressState,
           terminateReason: output.terminate_reason,
           completed,
+          ...(needsClarification ? { needsClarification: true } : {}),
+          ...(output.clarificationRequest
+            ? { clarificationRequest: output.clarificationRequest }
+            : {}),
         },
       };
     } catch (error) {

@@ -1,22 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import {
+  appendClarificationPreservation,
+  buildClarificationPreservationBlock,
   clarificationRequestToQuestions,
+  CLARIFICATION_PROTOCOL_VERSION,
   describeClarificationEscalation,
+  ensureClarificationIdentity,
   formatClarificationPayload,
+  isPendingClarification,
   modelSupportsToolCalling,
   parseClarificationPayload,
+  renderClarificationContinuationContext,
   renderClarificationProtocol,
   requiresClarification,
+  resolveToolCallingCapability,
+  resolveToolCallingCapabilityForModel,
+  stripClarificationProtocol,
+  toolCallingCapabilityAllowsAskUser,
   type StructuredClarificationRequest,
 } from './clarification.js';
 import { renderCoreAgentContract } from './prompt-contract.js';
 import { composeSpecialistPrompt } from './specialist-contract.js';
-import {
-  deriveClarificationRequirement,
-  renderTaskIntelligence,
-  type TaskProfile,
-} from './task-intelligence.js';
-import { getCompressionPrompt } from './snippets.js';
+import { renderTaskIntelligence } from './task-intelligence.js';
+import { getCompressionPrompt, renderCoreMandates } from './snippets.js';
 import { QuestionType } from '../confirmation-bus/types.js';
 
 const sampleRequest: StructuredClarificationRequest = {
@@ -150,6 +156,51 @@ describe('Universal Clarification Protocol prompt', () => {
     expect(prompt).toContain('authoritative requirements');
     expect(prompt).toContain('never re-asked');
   });
+
+  it('unknown capability is explicit in the interactive protocol, not claimed as verified', () => {
+    const unknown = renderClarificationProtocol({
+      interactive: true,
+      toolCallingCapability: 'unknown',
+    });
+    expect(unknown).toContain('unverified (unknown)');
+    expect(unknown).toContain('Use the `ask_user` tool');
+    const supported = renderClarificationProtocol({
+      interactive: true,
+      toolCallingCapability: 'supported',
+    });
+    expect(supported).not.toContain('unverified (unknown)');
+    const unsupported = renderClarificationProtocol({
+      interactive: true,
+      toolCallingCapability: 'unsupported',
+    });
+    expect(unsupported).toContain('cannot invoke tools');
+    expect(unsupported).toContain('M31A_CLARIFICATION_BLOCKER: {json}');
+  });
+
+  it('core mandates no longer carry conflicting clarification rules', () => {
+    for (const interactive of [true, false]) {
+      const mandates = renderCoreMandates({
+        interactive,
+        hasSkills: false,
+        hasHierarchicalMemory: false,
+        topicUpdateNarration: false,
+      });
+      expect(mandates).not.toContain(
+        'only clarify if critically underspecified',
+      );
+      expect(mandates).not.toContain('exhausted all possible routes');
+      expect(mandates).toContain('Universal Clarification Protocol');
+    }
+  });
+
+  it('stripClarificationProtocol removes a primary-form section for role replacement', () => {
+    const primary = renderClarificationProtocol({ interactive: true });
+    const prompt = `# Core\n\n${primary}\n\n# Next Section\nkeep me`;
+    const stripped = stripClarificationProtocol(prompt);
+    expect(stripped).not.toContain('# Universal Clarification Protocol');
+    expect(stripped).toContain('# Next Section');
+    expect(stripped).toContain('keep me');
+  });
 });
 
 describe('clarification wire format', () => {
@@ -202,6 +253,165 @@ describe('clarification wire format', () => {
     ).toBeNull();
   });
 
+  it('rejects duplicate labels, >4 options, empty descriptions, and unsupported protocol versions', () => {
+    const base = {
+      kind: 'clarification-request',
+      protocolVersion: CLARIFICATION_PROTOCOL_VERSION,
+      questions: [
+        {
+          question: 'Pick?',
+          header: 'Pick',
+          type: 'choice',
+          options: [
+            { label: 'A', description: 'first' },
+            { label: 'B', description: 'second' },
+          ],
+        },
+      ],
+      whyItMatters: 'x',
+      blockedWork: 'y',
+    };
+    const wrap = (o: unknown) =>
+      `M31A_CLARIFICATION_REQUEST: ${JSON.stringify(o)}`;
+    expect(parseClarificationPayload(wrap(base))?.questions).toHaveLength(1);
+    expect(
+      parseClarificationPayload(
+        wrap({
+          ...base,
+          questions: [
+            {
+              ...base.questions[0],
+              options: [
+                { label: 'Same', description: 'one' },
+                { label: 'same', description: 'two' },
+              ],
+            },
+          ],
+        }),
+      ),
+    ).toBeNull();
+    expect(
+      parseClarificationPayload(
+        wrap({
+          ...base,
+          questions: [
+            {
+              ...base.questions[0],
+              options: [
+                { label: '1', description: 'd' },
+                { label: '2', description: 'd' },
+                { label: '3', description: 'd' },
+                { label: '4', description: 'd' },
+                { label: '5', description: 'd' },
+              ],
+            },
+          ],
+        }),
+      ),
+    ).toBeNull();
+    expect(
+      parseClarificationPayload(
+        wrap({
+          ...base,
+          questions: [
+            {
+              ...base.questions[0],
+              options: [
+                { label: 'A', description: '' },
+                { label: 'B', description: 'second' },
+              ],
+            },
+          ],
+        }),
+      ),
+    ).toBeNull();
+    expect(
+      parseClarificationPayload(
+        wrap({ ...base, protocolVersion: CLARIFICATION_PROTOCOL_VERSION + 1 }),
+      ),
+    ).toBeNull();
+    expect(
+      parseClarificationPayload(wrap({ ...base, kind: 'something-else' })),
+    ).toBeNull();
+  });
+
+  it('ensureClarificationIdentity assigns request/delegation identity without overwriting supplied ids', () => {
+    const ensured = ensureClarificationIdentity(sampleRequest, {
+      agentName: 'fallback_agent',
+      delegationId: 'dlg-1',
+      parentSessionId: 'sess-1',
+    });
+    expect(ensured.requestId).toBeTruthy();
+    expect(ensured.delegationId).toBe('dlg-1');
+    expect(ensured.parentSessionId).toBe('sess-1');
+    expect(ensured.agentName).toBe('engineering_researcher');
+    expect(ensured.protocolVersion).toBe(CLARIFICATION_PROTOCOL_VERSION);
+    const again = ensureClarificationIdentity(
+      { ...ensured, requestId: 'req-fixed', delegationId: 'dlg-fixed' },
+      { delegationId: 'dlg-other' },
+    );
+    expect(again.requestId).toBe('req-fixed');
+    expect(again.delegationId).toBe('dlg-fixed');
+    expect(isPendingClarification(again)).toBe(true);
+    expect(isPendingClarification({ ...again, status: 'answered' })).toBe(
+      false,
+    );
+  });
+
+  it('continuation context carries ids and the verbatim answer', () => {
+    const text = renderClarificationContinuationContext({
+      delegationId: 'dlg-9',
+      requestId: 'req-9',
+      answer: 'Use PostgreSQL.',
+      questions: sampleRequest.questions,
+    });
+    expect(text).toContain('dlg-9');
+    expect(text).toContain('req-9');
+    expect(text).toContain('Use PostgreSQL.');
+    expect(text).toContain('do not re-ask');
+  });
+
+  it('preservation block carries answered Q&A and pending requests from history shapes', () => {
+    const history = [
+      {
+        parts: [
+          {
+            functionResponse: {
+              name: 'ask_user',
+              response: {
+                output: JSON.stringify({
+                  answers: { '0': 'SQLite (Recommended)' },
+                  questions: ['Which database?'],
+                }),
+              },
+            },
+          },
+        ],
+      },
+      {
+        parts: [
+          {
+            text: formatClarificationPayload({
+              ...sampleRequest,
+              requestId: 'req-pending',
+              delegationId: 'dlg-pending',
+            }),
+          },
+        ],
+      },
+    ];
+    const block = buildClarificationPreservationBlock(history);
+    expect(block).toContain('Which database?');
+    expect(block).toContain('SQLite (Recommended)');
+    expect(block).toContain('req-pending');
+    expect(block).toContain('dlg-pending');
+    expect(block).toContain('PENDING');
+    const appended = appendClarificationPreservation('summary', history);
+    expect(appended).toContain('<clarification_state>');
+    // Already-preserved summaries are not duplicated.
+    expect(appendClarificationPreservation(appended, history)).toBe(appended);
+  });
+
   it('describes the escalation for the primary agent without treating the recommendation as decided', () => {
     const text = describeClarificationEscalation(
       sampleRequest,
@@ -213,10 +423,19 @@ describe('clarification wire format', () => {
     expect(text).toContain('Recommended option: Fully automatic (Recommended)');
     expect(text).toContain('Do not invent an answer');
     expect(text).toContain("not the user's decision");
+
+    const nonInteractive = describeClarificationEscalation(
+      sampleRequest,
+      'engineering_researcher',
+      false,
+    );
+    expect(nonInteractive).toContain('do NOT call `ask_user`');
+    expect(nonInteractive).toContain('structured blocker');
+    expect(nonInteractive).toContain('has not completed');
   });
 });
 
-describe('requiresClarification / TaskProfile integration', () => {
+describe('requiresClarification policy predicate', () => {
   it('requires clarification only for blocking, non-trivial, unresolved ambiguity', () => {
     expect(
       requiresClarification({
@@ -264,76 +483,21 @@ describe('requiresClarification / TaskProfile integration', () => {
     ).toBe(false);
   });
 
-  const baseProfile: TaskProfile = {
-    kind: 'implementation',
-    mutatesWorkspace: true,
-    mutatesExternalState: false,
-    complexity: 'large',
-    risk: 'high',
-    ambiguity: 'high',
-    verificationDepth: 'regression',
-    escalationRequired: false,
-  };
-
-  it('deriveClarificationRequirement reflects answered vs pending profiles', () => {
-    expect(deriveClarificationRequirement(baseProfile).required).toBe(false);
-    expect(
-      deriveClarificationRequirement({
-        ...baseProfile,
-        clarification: {
-          materialDecision: 'power switching policy',
-          impact: 'high',
-          reversible: false,
-          blocksImplementation: true,
-          status: 'answered',
-        },
-      }),
-    ).toEqual({
-      required: false,
-      reason: 'clarification already answered',
-    });
-    expect(
-      deriveClarificationRequirement({
-        ...baseProfile,
-        clarification: {
-          materialDecision: 'power switching policy',
-          impact: 'high',
-          reversible: false,
-          blocksImplementation: true,
-          status: 'pending',
-        },
-      }).required,
-    ).toBe(true);
+  it('renderTaskIntelligence is profile-free (no dead TaskProfile wiring)', () => {
+    const rendered = renderTaskIntelligence();
+    expect(rendered).toContain('# Task Intelligence');
+    expect(rendered).not.toContain('Active task clarification assessment');
   });
 
-  it('renderTaskIntelligence surfaces the assessment only when a profile decision is recorded', () => {
-    expect(renderTaskIntelligence()).not.toContain(
-      'Active task clarification assessment',
-    );
-    const pending = renderTaskIntelligence({
-      ...baseProfile,
-      clarification: {
-        materialDecision: 'power switching policy',
-        impact: 'high',
-        reversible: false,
+  it('blocked status still requires clarification; answered does not', () => {
+    expect(
+      requiresClarification({
+        ambiguity: 'medium',
+        impact: 'medium',
         blocksImplementation: true,
-        status: 'pending',
-      },
-    });
-    expect(pending).toContain('REQUIRED before dependent implementation');
-    expect(pending).toContain('power switching policy');
-    const answered = renderTaskIntelligence({
-      ...baseProfile,
-      clarification: {
-        materialDecision: 'power switching policy',
-        impact: 'high',
-        reversible: false,
-        blocksImplementation: true,
-        status: 'answered',
-      },
-    });
-    expect(answered).toContain('not required');
-    expect(answered).toContain('already answered');
+        status: 'blocked',
+      }),
+    ).toBe(true);
   });
 });
 
@@ -344,5 +508,50 @@ describe('modelSupportsToolCalling', () => {
     expect(modelSupportsToolCalling({})).toBe(true);
     expect(modelSupportsToolCalling(undefined)).toBe(true);
     expect(modelSupportsToolCalling(null)).toBe(true);
+  });
+});
+
+describe('tool-calling capability tri-state', () => {
+  it('resolves supported / unsupported / unknown explicitly', () => {
+    expect(resolveToolCallingCapability({ toolCalling: true })).toBe(
+      'supported',
+    );
+    expect(resolveToolCallingCapability({ toolCalling: false })).toBe(
+      'unsupported',
+    );
+    expect(resolveToolCallingCapability({})).toBe('unknown');
+    expect(resolveToolCallingCapability(undefined)).toBe('unknown');
+    expect(resolveToolCallingCapability(null)).toBe('unknown');
+    // Declaration policy: only explicit unsupported withholds ask_user.
+    expect(toolCallingCapabilityAllowsAskUser('supported')).toBe(true);
+    expect(toolCallingCapabilityAllowsAskUser('unknown')).toBe(true);
+    expect(toolCallingCapabilityAllowsAskUser('unsupported')).toBe(false);
+  });
+
+  it('resolves for the exact model: a switch alone is never proof', () => {
+    // Configured caps recorded for the active model must not leak to a
+    // different routed model with no catalogue evidence.
+    expect(
+      resolveToolCallingCapabilityForModel({
+        effectiveModel: 'routed-model',
+        configuredModel: 'active-model',
+        configuredCapabilities: { toolCalling: true },
+      }),
+    ).toBe('unknown');
+    expect(
+      resolveToolCallingCapabilityForModel({
+        effectiveModel: 'routed-model',
+        configuredModel: 'active-model',
+        configuredCapabilities: { toolCalling: false },
+        catalogueCapabilities: { toolCalling: true },
+      }),
+    ).toBe('supported');
+    expect(
+      resolveToolCallingCapabilityForModel({
+        effectiveModel: 'active-model',
+        configuredModel: 'active-model',
+        configuredCapabilities: { toolCalling: false },
+      }),
+    ).toBe('unsupported');
   });
 });

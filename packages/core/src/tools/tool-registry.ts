@@ -23,7 +23,11 @@ import { ToolErrorType } from './tool-error.js';
 import type { MessageBus } from '../confirmation-bus/message-bus.js';
 import { debugLogger } from '../utils/debugLogger.js';
 import { coreEvents } from '../utils/events.js';
-import { modelSupportsToolCalling } from '../prompts/clarification.js';
+import {
+  resolveToolCallingCapabilityForModel,
+  toolCallingCapabilityAllowsAskUser,
+  type ToolCallingCapability,
+} from '../prompts/clarification.js';
 import {
   DISCOVERED_TOOL_PREFIX,
   TOOL_LEGACY_ALIASES,
@@ -657,34 +661,44 @@ export class ToolRegistry {
    * @returns An array of FunctionDeclarations.
    */
   /**
-   * True only when the active model's discovered capability metadata
-   * explicitly reports no tool calling. Unknown capability keeps the
-   * historical assumption of support; providers requiring explicit support
-   * gate tool transport themselves. When false, `ask_user` is withheld from
-   * declarations and the clarification protocol instructs a structured
-   * blocker instead of a pretended question.
+   * Tool-calling capability for the exact model receiving declarations.
+   * Prefers `Config.resolveModelToolCallingCapability` (configured-model
+   * match + catalogue evidence + fallback target). Test doubles without
+   * that method fall back to the same rule against their stubs: configured
+   * capabilities count only for the model they were recorded for, and a
+   * model that differs from the active model is `unknown`, never assumed
+   * supported. Declaration policy for `unknown` keeps `ask_user` declared
+   * (see `toolCallingCapabilityAllowsAskUser`); only explicit
+   * `unsupported` withholds it, and only `ask_user` is ever withheld here.
    */
-  private activeModelSupportsToolCalling(modelId?: string): boolean {
+  getToolCallingCapabilityForModel(modelId?: string): ToolCallingCapability {
     try {
-      if (typeof this.config.getContentGeneratorConfig !== 'function') {
-        return true;
+      if (typeof this.config.resolveModelToolCallingCapability === 'function') {
+        return this.config.resolveModelToolCallingCapability(modelId);
       }
+      const generatorConfig =
+        typeof this.config.getContentGeneratorConfig === 'function'
+          ? this.config.getContentGeneratorConfig()
+          : undefined;
       const activeModel =
         typeof this.config.getActiveModel === 'function'
           ? this.config.getActiveModel()
           : undefined;
-      if (modelId && activeModel && modelId !== activeModel) return true;
-      return modelSupportsToolCalling(
-        this.config.getContentGeneratorConfig()?.modelCapabilities,
-      );
+      return resolveToolCallingCapabilityForModel({
+        effectiveModel: modelId ?? activeModel,
+        configuredModel: generatorConfig?.model,
+        configuredCapabilities: generatorConfig?.modelCapabilities,
+      });
     } catch {
-      return true;
+      return 'unknown';
     }
   }
 
   getFunctionDeclarations(modelId?: string): FunctionDeclaration[] {
     const isPlanMode = this.config.getApprovalMode() === ApprovalMode.PLAN;
-    const askUserAvailable = this.activeModelSupportsToolCalling(modelId);
+    const askUserAvailable = toolCallingCapabilityAllowsAskUser(
+      this.getToolCallingCapabilityForModel(modelId),
+    );
 
     const declarations: FunctionDeclaration[] = [];
     const seenNames = new Set<string>();
@@ -753,8 +767,14 @@ export class ToolRegistry {
     toolNames: string[],
     modelId?: string,
   ): FunctionDeclaration[] {
+    const askUserAvailable = toolCallingCapabilityAllowsAskUser(
+      this.getToolCallingCapabilityForModel(modelId),
+    );
     const declarations: FunctionDeclaration[] = [];
     for (const name of toolNames) {
+      if (!askUserAvailable && name === ASK_USER_TOOL_NAME) {
+        continue;
+      }
       const tool = this.getTool(name);
       if (tool) {
         let schema = tool.getSchema(modelId);

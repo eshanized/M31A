@@ -10,7 +10,7 @@ import {
   type AgentInputs,
   AgentTerminateMode,
   SubagentState,
-  getSubagentStateForTermination,
+  getSubagentStateForOutput,
 } from './types.js';
 import type { z } from 'zod';
 import type { MessageBus } from '../confirmation-bus/message-bus.js';
@@ -99,13 +99,16 @@ export class LocalSubagentInvocation extends BaseToolInvocation<
         throw cancelError;
       }
 
-      const progressState = getSubagentStateForTermination(
-        output.terminate_reason,
-      );
+      const progressState = getSubagentStateForOutput(output);
       const completed = progressState === SubagentState.COMPLETED;
+      const needsClarification =
+        progressState === SubagentState.NEEDS_CLARIFICATION;
       const progress = tracker.buildProgress(progressState, {
         result: output.result,
         terminateReason: output.terminate_reason,
+        ...(output.clarificationRequest
+          ? { clarificationRequest: output.clarificationRequest }
+          : {}),
       });
 
       if (updateOutput) {
@@ -114,14 +117,19 @@ export class LocalSubagentInvocation extends BaseToolInvocation<
 
       const clarificationRequest = output.clarificationRequest;
       const escalation = clarificationRequest
-        ? `\n\n${describeClarificationEscalation(clarificationRequest, this.definition.name)}\nQuestions:\n${JSON.stringify(clarificationRequest.questions)}`
+        ? `\n\n${describeClarificationEscalation(clarificationRequest, this.definition.name, this.context.config.isInteractive?.() ?? true)}\nQuestions:\n${JSON.stringify(clarificationRequest.questions)}`
         : '';
       const resultContent = completed
         ? `Subagent '${this.definition.name}' completed successfully.
 Termination Reason: ${output.terminate_reason}
 Result:
 ${output.result}${escalation}`
-        : `Subagent '${this.definition.name}' did not complete successfully.
+        : needsClarification
+          ? `Subagent '${this.definition.name}' is BLOCKED pending user clarification — it has not completed.
+Termination Reason: ${output.terminate_reason}
+Blocked result:
+${output.result}${escalation}`
+          : `Subagent '${this.definition.name}' did not complete successfully.
 Termination Reason: ${output.terminate_reason}
 Partial result:
 ${output.result}${escalation}`;
@@ -134,6 +142,7 @@ ${output.result}${escalation}`;
           subagentState: progressState,
           terminateReason: output.terminate_reason,
           completed,
+          ...(needsClarification ? { needsClarification: true } : {}),
           ...(clarificationRequest ? { clarificationRequest } : {}),
         },
       };

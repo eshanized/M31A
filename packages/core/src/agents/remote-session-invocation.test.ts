@@ -236,6 +236,7 @@ describe('RemoteSessionInvocation', () => {
         mockMessageBus,
         priorState,
         signal,
+        undefined,
       );
     });
 
@@ -684,6 +685,7 @@ describe('RemoteSessionInvocation', () => {
       mockMessageBus,
       undefined,
       controller.signal,
+      undefined,
     );
   });
 });

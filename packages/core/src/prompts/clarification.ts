@@ -14,11 +14,18 @@
  * - Clarification is not authorization: shell/destructive/filesystem
  *   approval stays with the runtime policy engine.
  */
+import { randomUUID } from 'node:crypto';
 import {
   QuestionType,
   type Question,
   type QuestionOption,
 } from '../confirmation-bus/types.js';
+
+/** Wire-protocol version for structured clarification payloads. */
+export const CLARIFICATION_PROTOCOL_VERSION = 1;
+
+/** Tri-state tool-calling capability for the exact model being executed. */
+export type ToolCallingCapability = 'supported' | 'unsupported' | 'unknown';
 
 export type ClarificationImpact = 'low' | 'medium' | 'high';
 
@@ -41,6 +48,14 @@ export type ClarificationStatus =
  */
 export interface StructuredClarificationRequest {
   kind: ClarificationKind;
+  /** Wire-protocol version (`CLARIFICATION_PROTOCOL_VERSION`). */
+  protocolVersion?: number;
+  /**
+   * Stable identity of this single request. A second clarification from the
+   * same delegation always carries a different `requestId`; answers are
+   * matched by requestId + delegationId, never by position or agent name.
+   */
+  requestId?: string;
   /** Questions suitable for the existing `ask_user` tool, verbatim. */
   questions: Question[];
   /** Why the answer matters / what goes wrong without it. */
@@ -58,6 +73,8 @@ export interface StructuredClarificationRequest {
   agentName?: string;
   /** Delegation/task identity this request belongs to, when known. */
   delegationId?: string;
+  /** Parent (primary) session that owns answering this request. */
+  parentSessionId?: string;
   status: ClarificationStatus;
 }
 
@@ -79,10 +96,21 @@ function normalizeOption(value: unknown): QuestionOption | null {
   const label = value['label'];
   const description = value['description'];
   if (typeof label !== 'string' || !label.trim()) return null;
-  return {
-    label,
-    description: typeof description === 'string' ? description : '',
-  };
+  // A choice without a consequence/trade-off description is not a meaningful
+  // choice (same rule `ask_user` enforces); reject the whole payload rather
+  // than presenting a degraded question, especially for untrusted remotes.
+  if (typeof description !== 'string' || !description.trim()) return null;
+  return { label, description };
+}
+
+function hasDistinctLabels(options: QuestionOption[]): boolean {
+  const seen = new Set<string>();
+  for (const option of options) {
+    const key = option.label.trim().toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+  }
+  return true;
 }
 
 function normalizeQuestion(value: unknown): Question | null {
@@ -102,9 +130,22 @@ function normalizeQuestion(value: unknown): Question | null {
     const options = rawOptions
       .map(normalizeOption)
       .filter((o): o is QuestionOption => o !== null);
-    if (options.length > 0) questionObj.options = options;
+    // Any malformed option invalidates the question: never present a
+    // silently-pruned option set the originating agent did not author.
+    if (options.length !== rawOptions.length || options.length === 0) {
+      return null;
+    }
+    if (!hasDistinctLabels(options)) return null;
+    questionObj.options = options;
   }
   if (type === QuestionType.CHOICE && !questionObj.options) return null;
+  if (questionObj.options && questionObj.options.length > 4) return null;
+  if (
+    type === QuestionType.CHOICE &&
+    (questionObj.options!.length < 2 || questionObj.options!.length > 4)
+  ) {
+    return null;
+  }
   if (value['multiSelect'] === true) questionObj.multiSelect = true;
   const placeholder = value['placeholder'];
   if (typeof placeholder === 'string') {
@@ -145,17 +186,44 @@ export function parseClarificationPayload(
   }
   if (!isRecord(parsed)) return null;
 
+  // Protocol negotiation: a payload from a newer wire version is
+  // unsupported, not guessed at. (Remote agents are untrusted input.)
+  const rawProtocolVersion = parsed['protocolVersion'];
+  let protocolVersion: number | undefined;
+  if (rawProtocolVersion !== undefined) {
+    const version =
+      typeof rawProtocolVersion === 'number'
+        ? rawProtocolVersion
+        : typeof rawProtocolVersion === 'string'
+          ? Number(rawProtocolVersion)
+          : NaN;
+    if (!Number.isFinite(version) || version > CLARIFICATION_PROTOCOL_VERSION) {
+      return null;
+    }
+    protocolVersion = version;
+  }
+
+  const rawKind = parsed['kind'];
+  if (
+    rawKind !== undefined &&
+    rawKind !== 'clarification-request' &&
+    rawKind !== 'clarification-blocker'
+  ) {
+    return null;
+  }
+  const kind: ClarificationKind =
+    rawKind === 'clarification-blocker'
+      ? 'clarification-blocker'
+      : 'clarification-request';
+
   const rawQuestions = parsed['questions'];
   if (!Array.isArray(rawQuestions) || rawQuestions.length === 0) return null;
+  if (rawQuestions.length > 10) return null;
   const questions = rawQuestions
     .map(normalizeQuestion)
     .filter((q): q is Question => q !== null);
-  if (questions.length === 0) return null;
-
-  const kind: ClarificationKind =
-    parsed['kind'] === 'clarification-blocker'
-      ? 'clarification-blocker'
-      : 'clarification-request';
+  // Never silently drop a malformed question from the set to be presented.
+  if (questions.length !== rawQuestions.length) return null;
   const impact: ClarificationImpact =
     parsed['impact'] === 'low' || parsed['impact'] === 'high'
       ? parsed['impact']
@@ -200,10 +268,282 @@ export function parseClarificationPayload(
     request.agentName = agentName;
   }
   const delegationId = parsed['delegationId'];
-  if (typeof delegationId === 'string') {
+  if (typeof delegationId === 'string' && delegationId.trim()) {
     request.delegationId = delegationId;
   }
+  const parentSessionId = parsed['parentSessionId'];
+  if (typeof parentSessionId === 'string' && parentSessionId.trim()) {
+    request.parentSessionId = parentSessionId;
+  }
+  const requestId = parsed['requestId'];
+  if (typeof requestId === 'string' && requestId.trim()) {
+    request.requestId = requestId;
+  }
+  if (protocolVersion !== undefined) {
+    request.protocolVersion = protocolVersion;
+  }
   return request;
+}
+
+/** True when a clarification marker is present (valid payload or not). */
+export function containsClarificationMarker(
+  text: string | null | undefined,
+): boolean {
+  return !!text && text.includes(CLARIFICATION_PAYLOAD_MARKER);
+}
+
+/** Pending = user decision still required (asked but unanswered counts). */
+export function isPendingClarification(
+  request: StructuredClarificationRequest | null | undefined,
+): boolean {
+  return (
+    !!request &&
+    (request.status === 'pending' ||
+      request.status === 'asked' ||
+      request.status === 'blocked')
+  );
+}
+
+export interface ClarificationIdentityFallback {
+  agentName?: string;
+  delegationId?: string;
+  parentSessionId?: string;
+}
+
+/**
+ * Fills protocolVersion/requestId/delegationId/agentName on a request parsed
+ * from an agent result, without overwriting identities the agent supplied.
+ * The runtime (not the model) guarantees every escalated request is
+ * addressable for answer association and continuation.
+ */
+export function ensureClarificationIdentity(
+  request: StructuredClarificationRequest,
+  fallback: ClarificationIdentityFallback = {},
+): StructuredClarificationRequest & {
+  requestId: string;
+  delegationId: string;
+  protocolVersion: number;
+} {
+  const ensured: StructuredClarificationRequest & {
+    requestId: string;
+    delegationId: string;
+    protocolVersion: number;
+  } = {
+    ...request,
+    protocolVersion: request.protocolVersion ?? CLARIFICATION_PROTOCOL_VERSION,
+    requestId: request.requestId?.trim() ? request.requestId : randomUUID(),
+    delegationId: '',
+  };
+  const delegationId = request.delegationId?.trim()
+    ? request.delegationId
+    : fallback.delegationId?.trim()
+      ? fallback.delegationId.trim()
+      : ensured.requestId;
+  ensured.delegationId = delegationId;
+  if (fallback.agentName && !ensured.agentName) {
+    ensured.agentName = fallback.agentName;
+  }
+  if (fallback.parentSessionId) {
+    ensured.parentSessionId = fallback.parentSessionId;
+  }
+  return ensured;
+}
+
+/**
+ * Authoritative continuation context injected into a resumed child: the
+ * original request identity plus the user's answer verbatim. Never a bare
+ * option index, never the child's recommendation dressed as the decision.
+ */
+export function renderClarificationContinuationContext(input: {
+  delegationId?: string;
+  requestId?: string;
+  answer: string;
+  questions?: Question[];
+}): string {
+  const lines = [
+    '# Clarification Answer (authoritative user decision)',
+    `Delegation ID: ${input.delegationId ?? '(unknown)'}`,
+    `Clarification Request ID: ${input.requestId ?? '(unknown)'}`,
+  ];
+  if (input.questions && input.questions.length > 0) {
+    lines.push(
+      `Question(s): ${input.questions.map((q) => q.question).join(' | ')}`,
+    );
+  }
+  lines.push(
+    `User answer (verbatim): ${input.answer}`,
+    'This answer is authoritative for the decision above. Continue the original task below; do not re-ask this question, do not repeat completed work, and do not strengthen the answer into a broader requirement. Clarification is not authorization for any tool execution.',
+  );
+  return lines.join('\n');
+}
+
+/**
+ * Structural history slice scanned for durable clarification preservation.
+ * Deliberately loose: compression paths store ask_user results in several
+ * shapes ({output: json}, direct answers object, nested parts).
+ */
+export interface ClarificationHistoryContentLike {
+  parts?: Array<{
+    text?: string;
+    functionResponse?: {
+      name?: string;
+      response?: unknown;
+      parts?: Array<{ text?: string }>;
+    };
+  }>;
+}
+
+function findAnswersObject(
+  value: unknown,
+  depth: number,
+): { answers: Record<string, string>; questions?: string[] } | null {
+  if (depth > 4 || value === null || value === undefined) return null;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (trimmed.startsWith('{')) {
+      try {
+        return findAnswersObject(JSON.parse(trimmed) as unknown, depth + 1);
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = findAnswersObject(item, depth + 1);
+      if (found) return found;
+    }
+    return null;
+  }
+  if (isRecord(value)) {
+    const rawAnswers = value['answers'];
+    if (isRecord(rawAnswers)) {
+      const answers: Record<string, string> = {};
+      for (const [k, v] of Object.entries(rawAnswers)) {
+        if (typeof v === 'string' && v.trim()) answers[k] = v;
+        else if (typeof v === 'string') answers[k] = v;
+      }
+      const rawQuestions = value['questions'];
+      const questions = Array.isArray(rawQuestions)
+        ? rawQuestions.filter(
+            (q): q is string => typeof q === 'string' && !!q.trim(),
+          )
+        : undefined;
+      if (Object.keys(answers).length > 0) return { answers, questions };
+    }
+    for (const item of Object.values(value)) {
+      const found = findAnswersObject(item, depth + 1);
+      if (found) return found;
+    }
+  }
+  return null;
+}
+
+/**
+ * Deterministic preservation block for compression: every answered
+ * clarification (full question + verbatim answer) and every still-pending
+ * structured request found in history, independent of summarizer fidelity.
+ */
+export function buildClarificationPreservationBlock(
+  history: readonly ClarificationHistoryContentLike[],
+): string {
+  const answered: Array<{ question: string; answer: string }> = [];
+  const seenAnswered = new Set<string>();
+  const pending: StructuredClarificationRequest[] = [];
+  const seenPending = new Set<string>();
+
+  const considerText = (text: string | undefined): void => {
+    if (!text) return;
+    const parsed = parseClarificationPayload(text);
+    if (parsed && isPendingClarification(parsed)) {
+      const key = parsed.requestId ?? parsed.questions[0]?.question ?? '';
+      if (key && !seenPending.has(key)) {
+        seenPending.add(key);
+        pending.push(parsed);
+      }
+    }
+  };
+
+  for (const content of history) {
+    for (const part of content.parts ?? []) {
+      considerText(part.text);
+      const fr = part.functionResponse;
+      if (!fr) continue;
+      for (const nested of fr.parts ?? []) considerText(nested.text);
+      const name = (fr.name ?? '').trim().toLowerCase();
+      if (name === 'ask_user' || name === 'ask user') {
+        const found = findAnswersObject(fr.response, 0);
+        if (found) {
+          for (const [index, answer] of Object.entries(found.answers)) {
+            const question =
+              found.questions?.[Number(index)] ?? `Question ${index}`;
+            const key = `${question}\n${answer}`;
+            if (!seenAnswered.has(key)) {
+              seenAnswered.add(key);
+              answered.push({ question, answer });
+            }
+          }
+        }
+      } else if (fr.response !== undefined) {
+        considerText(typeof fr.response === 'string' ? fr.response : undefined);
+      }
+    }
+  }
+
+  if (answered.length === 0 && pending.length === 0) return '';
+  const lines = ['<clarification_state>'];
+  for (const item of answered) {
+    lines.push(
+      `- ANSWERED clarification. Question: ${item.question}`,
+      `  User answer (authoritative, verbatim): ${item.answer}`,
+    );
+  }
+  for (const req of pending) {
+    lines.push(
+      `- PENDING clarification request${req.requestId ? ` (requestId: ${req.requestId})` : ''}${req.delegationId ? ` (delegationId: ${req.delegationId})` : ''}. Question(s): ${req.questions.map((q) => q.question).join(' | ')}. Blocked work: ${req.blockedWork}. This decision is NOT yet answered; do not treat the task as complete.`,
+    );
+  }
+  lines.push('</clarification_state>');
+  return lines.join('\n');
+}
+
+/**
+ * Appends the deterministic clarification preservation block to a summary
+ * unless summaries already carry the same answers verbatim.
+ */
+export function appendClarificationPreservation(
+  summary: string,
+  history: readonly ClarificationHistoryContentLike[],
+): string {
+  const block = buildClarificationPreservationBlock(history);
+  if (!block) return summary;
+  if (summary.includes('<clarification_state>')) return summary;
+  return summary.trim() ? `${summary.trim()}\n\n${block}` : block;
+}
+
+/**
+ * Removes any existing Universal Clarification Protocol section from a
+ * prompt so the executor can render exactly one delegated (specialist)
+ * copy for the actual execution role. Headings are `\n# ` title lines;
+ * protocol subsections use `##`, so the section ends at the next title.
+ */
+export function stripClarificationProtocol(prompt: string): string {
+  const heading = '# Universal Clarification Protocol';
+  let result = prompt;
+  for (;;) {
+    const idx = result.indexOf(heading);
+    if (idx === -1) break;
+    const after = result.slice(idx + heading.length);
+    const nextHeading = after.search(/\n#{1}\s/);
+    const end =
+      nextHeading === -1 ? result.length : idx + heading.length + nextHeading;
+    result = (result.slice(0, idx) + result.slice(end)).replace(
+      /\n{3,}/g,
+      '\n\n',
+    );
+  }
+  return result.trim();
 }
 
 /** Questions from a structured request, ready for the `ask_user` tool. */
@@ -220,33 +560,103 @@ export function clarificationRequestToQuestions(
 export function describeClarificationEscalation(
   request: StructuredClarificationRequest,
   agentName?: string,
+  interactive: boolean = true,
 ): string {
   const who = agentName ?? request.agentName ?? 'Subagent';
   const recommendation = request.recommendedOptionLabel
     ? `\nRecommended option: ${request.recommendedOptionLabel}${request.recommendationReason ? ` — ${request.recommendationReason}` : ''}`
     : '';
+  const identityLines = [
+    request.delegationId
+      ? `Delegation ID (pass as delegation_id when re-invoking): ${request.delegationId}`
+      : null,
+    request.requestId
+      ? `Clarification Request ID (pass as clarification_request_id): ${request.requestId}`
+      : null,
+  ].filter((l): l is string => !!l);
+  const instruction = interactive
+    ? 'Call `ask_user` once with the questions below, then re-invoke the same ' +
+      "agent forwarding the user's answer verbatim via clarification_answer " +
+      '(together with delegation_id and clarification_request_id above). Do not invent an answer, ' +
+      'do not ask the same question twice, and remember a recommendation is ' +
+      "not the user's decision. Handle one pending clarification at a time."
+    : 'Interactive clarification is unavailable in this execution mode: do NOT call `ask_user` and do not invent an answer. Report this as a structured blocker (preserving the delegation/request identity and questions above) and leave the task blocked — it has not completed.';
   return (
-    `${who} requires user clarification before it can continue safely.\n` +
+    `${who} requires user clarification before it can continue safely. The subagent is BLOCKED pending clarification — it has not completed.\n` +
     `Why it matters: ${request.whyItMatters}\n` +
     `Blocked work: ${request.blockedWork}${recommendation}\n` +
-    'Call `ask_user` once with the questions below, then re-invoke the same ' +
-    "agent forwarding the user's answer verbatim. Do not invent an answer, " +
-    'do not ask the same question twice, and remember a recommendation is ' +
-    "not the user's decision."
+    (identityLines.length > 0 ? `${identityLines.join('\n')}\n` : '') +
+    instruction
   );
 }
 
 /**
- * A model can participate in the `ask_user` flow unless its discovered
- * catalogue metadata explicitly says tool calling is unsupported. Unknown
- * capability (`undefined`) keeps the historical assumption of support so
- * models without catalogue metadata are unaffected; providers that require
- * explicit support already gate tool transport themselves.
+ * Resolves a capability record to the explicit tri-state. Missing metadata
+ * is `unknown` — never silently upgraded to confirmed `supported`.
+ */
+export function resolveToolCallingCapability(
+  capabilities: { toolCalling?: boolean } | null | undefined,
+): ToolCallingCapability {
+  if (capabilities?.toolCalling === true) return 'supported';
+  if (capabilities?.toolCalling === false) return 'unsupported';
+  return 'unknown';
+}
+
+/**
+ * Declaration policy for `unknown` capability (explicit, documented):
+ * `ask_user` stays declared — many providers publish no catalogue metadata
+ * at all, and their transports gate tool execution themselves — but the
+ * capability is reported as `unknown`, never as verified `supported`, and
+ * prompts say so. Only an explicit `unsupported` withholds `ask_user`.
+ */
+export function toolCallingCapabilityAllowsAskUser(
+  capability: ToolCallingCapability,
+): boolean {
+  return capability !== 'unsupported';
+}
+
+/**
+ * @deprecated Use {@link resolveToolCallingCapability} (tri-state) plus
+ * {@link toolCallingCapabilityAllowsAskUser} (declaration policy). Kept for
+ * existing callers: false only on an explicit `toolCalling: false`.
  */
 export function modelSupportsToolCalling(
   capabilities: { toolCalling?: boolean } | null | undefined,
 ): boolean {
   return capabilities?.toolCalling !== false;
+}
+
+/**
+ * Resolves tool-calling capability for the exact model about to receive a
+ * declaration/request. The configured (active-generator) capability record
+ * is trusted only when it was recorded for that same model; a different
+ * model must be evidenced by catalogue metadata for that model — a bare
+ * model switch is never proof of capability.
+ */
+export function resolveToolCallingCapabilityForModel(input: {
+  effectiveModel?: string;
+  configuredModel?: string;
+  configuredCapabilities?: { toolCalling?: boolean } | null;
+  catalogueCapabilities?: { toolCalling?: boolean } | null;
+}): ToolCallingCapability {
+  const effective = input.effectiveModel?.trim();
+  if (effective) {
+    const configuredForEffective =
+      !input.configuredModel?.trim() ||
+      input.configuredModel.trim() === effective;
+    if (configuredForEffective && input.configuredCapabilities) {
+      const resolved = resolveToolCallingCapability(
+        input.configuredCapabilities,
+      );
+      if (resolved !== 'unknown') return resolved;
+    }
+    return resolveToolCallingCapability(
+      input.catalogueCapabilities ?? undefined,
+    );
+  }
+  return resolveToolCallingCapability(
+    input.configuredCapabilities ?? undefined,
+  );
 }
 
 export interface ClarificationNeedInput {
@@ -280,6 +690,13 @@ export interface ClarificationPromptOptions {
   role?: ClarificationRole;
   /** False when the active model explicitly lacks tool-calling support. */
   askUserAvailable?: boolean;
+  /**
+   * Tri-state capability for the exact executing model. Takes precedence
+   * over `askUserAvailable`: 'unsupported' renders the blocker form,
+   * 'unknown' renders the interactive form with an explicit unverified
+   * capability note, 'supported' renders the interactive form plainly.
+   */
+  toolCallingCapability?: ToolCallingCapability;
 }
 
 const WHEN_TO_ASK = `## When clarification is required
@@ -295,7 +712,7 @@ const HOW_TO_ASK = `## How to ask
 - For choice questions provide 2-4 meaningful options whose descriptions explain consequences and trade-offs; never use vague labels such as "Option A". Use \`multiSelect\` only when options can genuinely coexist. The tool's free-form "Other" alternative applies to choice/yesno questions.
 - When you have justification, mark one option as recommended (e.g. append "(Recommended)" to its label and explain why in its description or the question text). State clearly that it is a recommendation, not the user's decision.
 - Treat the answer as an authoritative requirement: preserve it verbatim in the active task context, apply it exactly as stated (never strengthen it into a stronger requirement), never re-ask an answered question, and surface — don't silently merge — any later conflicting answer.
-- If you delegated work: only you (the primary agent) talk to the user. When a subagent result contains a \`M31A_CLARIFICATION_REQUEST:\` payload, call \`ask_user\` once with its questions preserving the options and recommendation, then re-invoke that same agent forwarding the answer verbatim. Never let several subagents question the user at once.`;
+- If you delegated work: only you (the primary agent) talk to the user. When a subagent result contains a \`M31A_CLARIFICATION_REQUEST:\` payload, call \`ask_user\` once with its questions preserving the options and recommendation, then re-invoke that same agent forwarding the answer verbatim together with the payload's delegation_id and clarification_request_id (via the invoke_agent parameters), so the runtime associates the answer with exactly that request. Never let several subagents question the user at once; handle pending clarifications one at a time.`;
 
 const BLOCKER_FIELDS =
   'Return a single line `M31A_CLARIFICATION_BLOCKER: {json}` where the JSON has `kind:"clarification-blocker"`, the `questions` you would have asked (with concrete options and any recommendation), `whyItMatters`, `blockedWork` (the dependent work that must not proceed), `impact`, `reversible`, `blocksImplementation`, and what the user must provide for execution to continue. Minor reversible assumptions still follow the default-and-record rule above — only material blockers use this format.';
@@ -313,7 +730,10 @@ export function renderClarificationProtocol(
   options: ClarificationPromptOptions,
 ): string {
   const role = options.role ?? 'primary';
-  const askUserAvailable = options.askUserAvailable !== false;
+  const capability: ToolCallingCapability =
+    options.toolCallingCapability ??
+    (options.askUserAvailable === false ? 'unsupported' : 'unknown');
+  const askUserAvailable = capability !== 'unsupported';
   const heading = '# Universal Clarification Protocol';
 
   if (role === 'specialist') {
@@ -332,7 +752,7 @@ ${NOT_AUTHORIZATION}`.trim();
   if (!options.interactive || !askUserAvailable) {
     const limitation = !options.interactive
       ? 'Interactive clarification is unavailable in this execution mode.'
-      : 'The active model cannot invoke tools (its discovered capability metadata reports no tool calling), so `ask_user` is unavailable; say so explicitly in the blocker instead of pretending a question was asked.';
+      : 'The active model cannot invoke tools (its resolved capability for this exact model is unsupported), so `ask_user` is unavailable; say so explicitly in the blocker instead of pretending a question was asked.';
     return `${heading}
 
 ${limitation} Do not wait for input, silently guess a material decision, or pretend clarification occurred.
@@ -347,8 +767,12 @@ When a material decision blocks safe or correct execution, stop the dependent wo
 ${NOT_AUTHORIZATION}`.trim();
   }
 
+  const capabilityNote =
+    capability === 'unknown'
+      ? '\nTool-calling capability for the active model is unverified (unknown): `ask_user` is declared because the provider has not reported it unsupported. If the tool is unavailable or its call fails, report a structured blocker instead of pretending a question was asked.\n'
+      : '';
   return `${heading}
-
+${capabilityNote}
 ${WHEN_TO_ASK}
 
 ${INVESTIGATE_AND_DECIDE}

@@ -601,6 +601,7 @@ describe('AskUserTool', () => {
           question_types: [QuestionType.CHOICE],
           dismissed: false,
           empty_submission: false,
+          unresolved: false,
           answer_count: 1,
         },
       });
@@ -747,21 +748,32 @@ describe('AskUserTool', () => {
         );
       });
 
-      it('should fall back to a positional label when the header is whitespace-only', async () => {
-        const result = await answerAndExecute(
-          [
-            {
-              question: 'Proceed?',
-              header: '   ',
-              type: QuestionType.YESNO,
-            },
-          ],
-          { '0': 'Yes' },
-        );
+      it('rejects a whitespace-only header at build time', () => {
+        expect(() =>
+          tool.build({
+            questions: [
+              {
+                question: 'Proceed?',
+                header: '   ',
+                type: QuestionType.YESNO,
+              },
+            ],
+          }),
+        ).toThrow(/'header' is required/);
+      });
 
-        expect(result.returnDisplay).toBe(
-          '**User answered:**\n  Q0: Proceed?\n    → Yes',
-        );
+      it('rejects an invalid question type at build time', () => {
+        expect(() =>
+          tool.build({
+            questions: [
+              {
+                question: 'Proceed?',
+                header: 'Confirm',
+                type: 'bogus' as QuestionType,
+              },
+            ],
+          }),
+        ).toThrow(/allowed values|must be one of/);
       });
 
       it('should not crash when an answer value is not a string at runtime', async () => {
@@ -813,15 +825,19 @@ describe('AskUserTool', () => {
       expect(result.returnDisplay).toBe(
         'User submitted without answering questions.',
       );
+      // Empty submission stays explicitly unresolved — never an answer.
       expect(JSON.parse(result.llmContent as string)).toEqual({
         answers: {},
         questions: ['Which approach?'],
+        unresolved: true,
+        empty_submission: true,
       });
       expect(result.data).toEqual({
         ask_user: {
           question_types: [QuestionType.CHOICE],
           dismissed: false,
           empty_submission: true,
+          unresolved: true,
           answer_count: 0,
         },
       });

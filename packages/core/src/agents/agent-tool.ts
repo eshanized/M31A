@@ -13,6 +13,16 @@ import {
 } from '../config/agent-loop-context.js';
 import type { MessageBus } from '../confirmation-bus/message-bus.js';
 import type { AgentDefinition, AgentInputs } from './types.js';
+import { randomUUID } from 'node:crypto';
+import {
+  clarificationHandoffRegistry,
+  type ClarificationHandoffEntry,
+} from './clarification-handoff.js';
+import {
+  ensureClarificationIdentity,
+  isPendingClarification,
+  type StructuredClarificationRequest,
+} from '../prompts/clarification.js';
 import { LocalSubagentInvocation } from './local-invocation.js';
 import { RemoteAgentInvocation } from './remote-invocation.js';
 import { LocalSessionInvocation } from './local-session-invocation.js';
@@ -37,8 +47,26 @@ import { AGENT_TOOL_NAME } from '../tools/tool-names.js';
  * mapping the general 'prompt' parameter to the agent's specific schema,
  * and delegating execution.
  */
+export interface AgentToolParams {
+  agent_name: string;
+  prompt: string;
+  /**
+   * Continuation only: delegation identity from a blocked subagent result.
+   * Omit for a fresh delegation (one is generated and returned in the
+   * result data when the child blocks on clarification).
+   */
+  delegation_id?: string;
+  /** Continuation only: request identity from the blocked result. */
+  clarification_request_id?: string;
+  /**
+   * Continuation only: the user's verbatim answer (from `ask_user`) for
+   * that exact request. Requires delegation_id + clarification_request_id.
+   */
+  clarification_answer?: string;
+}
+
 export class AgentTool extends BaseDeclarativeTool<
-  { agent_name: string; prompt: string },
+  AgentToolParams,
   ToolResult
 > {
   static readonly Name = AGENT_TOOL_NAME;
@@ -65,6 +93,21 @@ export class AgentTool extends BaseDeclarativeTool<
             description:
               'The COMPLETE query to send the subagent. MUST be comprehensive and detailed. Include all context, background, questions, and expected output format. Do NOT send brief or incomplete instructions.',
           },
+          delegation_id: {
+            type: 'string',
+            description:
+              'Only when continuing a clarification-blocked delegation: the delegation_id from that blocked result. Omit for a fresh delegation.',
+          },
+          clarification_request_id: {
+            type: 'string',
+            description:
+              'Only when continuing a clarification-blocked delegation: the clarification_request_id from that blocked result.',
+          },
+          clarification_answer: {
+            type: 'string',
+            description:
+              "Only when continuing a clarification-blocked delegation: the user's verbatim answer from ask_user for that exact request. Requires delegation_id and clarification_request_id.",
+          },
         },
         required: ['agent_name', 'prompt'],
       },
@@ -82,11 +125,11 @@ export class AgentTool extends BaseDeclarativeTool<
   }
 
   protected createInvocation(
-    params: { agent_name: string; prompt: string },
+    params: AgentToolParams,
     messageBus: MessageBus,
     _toolName?: string,
     _toolDisplayName?: string,
-  ): ToolInvocation<{ agent_name: string; prompt: string }, ToolResult> {
+  ): ToolInvocation<AgentToolParams, ToolResult> {
     if ((this.context.subagentDepth ?? 0) >= MAX_SUBAGENT_DEPTH) {
       throw new Error(
         `Maximum nested subagent depth (${MAX_SUBAGENT_DEPTH}) exceeded.`,
@@ -135,13 +178,17 @@ export class AgentTool extends BaseDeclarativeTool<
 }
 
 class DelegateInvocation extends BaseToolInvocation<
-  { agent_name: string; prompt: string },
+  AgentToolParams,
   ToolResult
 > {
   private readonly startIndex: number;
+  /** Stable delegation identity for this logical task (fresh or continued). */
+  private readonly delegationId: string;
+  private answeredEntry: ClarificationHandoffEntry | undefined;
+  private continuationInputsCache: AgentInputs | undefined;
 
   constructor(
-    params: { agent_name: string; prompt: string },
+    params: AgentToolParams,
     private readonly mappedInputs: AgentInputs,
     messageBus: MessageBus,
     private readonly definition: AgentDefinition,
@@ -157,6 +204,158 @@ class DelegateInvocation extends BaseToolInvocation<
       _toolDisplayName ?? `Invoke ${definition.displayName ?? definition.name}`,
     );
     this.startIndex = context.config.injectionService.getLatestInjectionIndex();
+    this.delegationId = params.delegation_id?.trim() || randomUUID();
+
+    const hasAnswer = params.clarification_answer !== undefined;
+    const hasRequestId = params.clarification_request_id !== undefined;
+    if (params.delegation_id && !hasAnswer && !hasRequestId) {
+      throw new Error(
+        `Delegation ${this.delegationId} cannot be resumed without a clarification answer. Pass clarification_answer (the user's verbatim ask_user answer) together with clarification_request_id from the blocked result, or omit delegation_id to start a fresh delegation.`,
+      );
+    }
+    if (hasAnswer !== hasRequestId) {
+      throw new Error(
+        'Clarification continuation requires both clarification_answer and clarification_request_id (plus delegation_id).',
+      );
+    }
+    if (!params.delegation_id && hasAnswer) {
+      throw new Error(
+        'Clarification continuation requires delegation_id from the blocked subagent result.',
+      );
+    }
+  }
+
+  /**
+   * Builds child inputs for a continuation without mutating registry state
+   * (used for confirmation previews). `apply` answers for real at execute.
+   */
+  private buildContinuationInputs(
+    entry: ClarificationHandoffEntry,
+  ): AgentInputs {
+    const continuationPrompt =
+      clarificationHandoffRegistry.buildContinuationPrompt(
+        entry,
+        this.params.prompt,
+      );
+    // Re-map the rebuilt prompt onto the child's primary input key.
+    const mapped = this.mapPrompt(continuationPrompt);
+    return {
+      ...mapped,
+      delegationId: entry.delegationId,
+      clarificationRequestId: entry.requestId,
+      clarificationAnswer: entry.answer,
+      clarificationQuestions: entry.request.questions,
+    };
+  }
+
+  private mapPrompt(prompt: string): AgentInputs {
+    const schemaObj: unknown = this.definition.inputConfig.inputSchema;
+    if (!isRecord(schemaObj)) return { prompt };
+    const properties = schemaObj['properties'];
+    if (isRecord(properties)) {
+      const keys = Object.keys(properties);
+      if (keys.length === 1) return { [keys[0]]: prompt };
+    }
+    return { prompt };
+  }
+
+  private previewMappedInputs(): AgentInputs {
+    if (!this.params.clarification_answer) {
+      return { ...this.mappedInputs, delegationId: this.delegationId };
+    }
+    const entry = clarificationHandoffRegistry.get(
+      this.delegationId,
+      this.params.clarification_request_id ?? '',
+    );
+    if (!entry) {
+      // execute() will raise the precise registry error; preview falls back
+      // to the raw prompt so confirmation rendering never throws first.
+      return { ...this.mappedInputs, delegationId: this.delegationId };
+    }
+    return this.buildContinuationInputs({
+      ...entry,
+      status: 'answered',
+      answer: this.params.clarification_answer,
+    });
+  }
+
+  private applyContinuationInputs(): AgentInputs {
+    if (this.continuationInputsCache) return this.continuationInputsCache;
+    if (!this.params.clarification_answer) {
+      this.continuationInputsCache = {
+        ...this.mappedInputs,
+        delegationId: this.delegationId,
+      };
+      return this.continuationInputsCache;
+    }
+    const entry = clarificationHandoffRegistry.answerPending({
+      delegationId: this.delegationId,
+      requestId: this.params.clarification_request_id ?? '',
+      answer: this.params.clarification_answer,
+    });
+    if (entry.agentName !== this.definition.name) {
+      throw new Error(
+        `Clarification request ${entry.requestId} belongs to agent '${entry.agentName}', not '${this.definition.name}'; refusing to deliver the answer to the wrong subagent.`,
+      );
+    }
+    this.answeredEntry = entry;
+    this.continuationInputsCache = this.buildContinuationInputs(entry);
+    return this.continuationInputsCache;
+  }
+
+  private registerClarificationResult(result: ToolResult): ToolResult {
+    const raw = result.data?.['clarificationRequest'];
+    if (!isRecord(raw) || !Array.isArray(raw['questions'])) {
+      return result;
+    }
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+    const request = raw as unknown as StructuredClarificationRequest;
+    if (!isPendingClarification(request)) return result;
+    // The runtime delegation ID is authoritative: an identity embedded by
+    // the child (in particular by an untrusted remote agent) never replaces
+    // the delegation this invocation created or is continuing.
+    const ensured = {
+      ...ensureClarificationIdentity(request, {
+        agentName: this.definition.name,
+        delegationId: this.delegationId,
+        parentSessionId: this.context.config.getSessionId(),
+      }),
+      delegationId: this.delegationId,
+    };
+    const entry = clarificationHandoffRegistry.registerPending({
+      delegationId: ensured.delegationId,
+      requestId: ensured.requestId,
+      agentName: this.definition.name,
+      parentSessionId: this.context.config.getSessionId(),
+      request: ensured,
+      originalPrompt: this.answeredEntry?.originalPrompt ?? this.params.prompt,
+    });
+    const canAskUser =
+      (this.context.config.isInteractive?.() ?? true) &&
+      this.context.config.resolveModelToolCallingCapability?.() !==
+        'unsupported';
+    const machineLine =
+      `M31A_DELEGATION_CLARIFICATION: delegation_id=${entry.delegationId} ` +
+      `clarification_request_id=${entry.requestId} agent_name=${entry.agentName} ` +
+      (canAskUser
+        ? 'status=pending (subagent blocked; ask the user once via ask_user, then re-invoke with delegation_id, clarification_request_id, and clarification_answer)'
+        : 'status=pending (subagent blocked; interactive clarification is unavailable for the active model/mode — do not call ask_user or invent an answer; report a structured blocker preserving these IDs and leave the task blocked)');
+    const llmContent = Array.isArray(result.llmContent)
+      ? [...result.llmContent, { text: machineLine }]
+      : typeof result.llmContent === 'string'
+        ? [result.llmContent, machineLine]
+        : result.llmContent;
+    return {
+      ...result,
+      llmContent,
+      data: {
+        ...result.data,
+        clarificationRequest: ensured,
+        delegationId: entry.delegationId,
+        clarificationRequestId: entry.requestId,
+        needsClarification: true,
+      },
+    };
   }
 
   getDescription(): string {
@@ -219,14 +418,14 @@ class DelegateInvocation extends BaseToolInvocation<
   override async shouldConfirmExecute(
     abortSignal: AbortSignal,
   ): Promise<ToolCallConfirmationDetails | false> {
-    const hintedParams = this.withUserHints(this.mappedInputs);
+    const hintedParams = this.withUserHints(this.previewMappedInputs());
     const invocation = this.buildChildInvocation(hintedParams);
     return invocation.shouldConfirmExecute(abortSignal);
   }
 
   async execute(options: ExecuteOptions): Promise<ToolResult> {
     const { abortSignal: signal, updateOutput } = options;
-    const hintedParams = this.withUserHints(this.mappedInputs);
+    const hintedParams = this.withUserHints(this.applyContinuationInputs());
     const invocation = this.buildChildInvocation(hintedParams);
 
     return runInDevTraceSpan(
@@ -246,8 +445,9 @@ class DelegateInvocation extends BaseToolInvocation<
           abortSignal: signal,
           updateOutput,
         });
-        metadata.output = result;
-        return result;
+        const registered = this.registerClarificationResult(result);
+        metadata.output = registered;
+        return registered;
       },
     );
   }

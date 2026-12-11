@@ -175,6 +175,10 @@ export * from './resources/resource-registry.js';
 // Export prompt logic
 export * from './prompts/mcp-prompts.js';
 
+// Export prompt logic
+export * from './prompts/clarification.js';
+export * from './agents/clarification-handoff.js';
+
 // Export agent definitions
 export * from './agents/types.js';
 export * from './agents/behaviorGraph.js';

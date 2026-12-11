@@ -940,11 +940,22 @@ describe('LocalAgentExecutor', () => {
         },
       ]);
 
-      const output = await executor.run({ goal: 'test' }, signal);
+      const output = await executor.run(
+        { goal: 'test', delegationId: 'dlg-exec-1' },
+        signal,
+      );
+      // A pending clarification is blocked work, never GOAL/completion.
+      expect(output.terminate_reason).toBe(
+        AgentTerminateMode.NEEDS_CLARIFICATION,
+      );
       expect(output.clarificationRequest?.questions[0].header).toBe('Database');
       expect(output.clarificationRequest?.blockedWork).toBe(
         'Schema implementation.',
       );
+      // Runtime assigns stable identity when the agent omitted it.
+      expect(output.clarificationRequest?.requestId).toBeTruthy();
+      expect(output.clarificationRequest?.delegationId).toBe('dlg-exec-1');
+      expect(output.clarificationRequest?.agentName).toBe(definition.name);
 
       // The specialist escalation protocol is present exactly once.
       const systemInstruction = MockedM31aChat.mock.calls[0][1] as string;
@@ -953,6 +964,68 @@ describe('LocalAgentExecutor', () => {
       ).toHaveLength(1);
       expect(systemInstruction).toContain('M31A_CLARIFICATION_REQUEST: {json}');
       expect(systemInstruction).toContain('ask_user` is withheld from you');
+    });
+
+    it('replaces a primary-form protocol in full-primary prompts (Generalist role)', async () => {
+      const definition = createTestDefinition([LS_TOOL_NAME]);
+      definition.promptInheritance = 'full-primary';
+      // Simulate the Generalist's primary prompt carrying the primary
+      // (ask_user) protocol form.
+      const { renderClarificationProtocol } = await import(
+        '../prompts/clarification.js'
+      );
+      definition.promptConfig.systemPrompt = `# Core Agent Contract\nGeneralist body\n\n${renderClarificationProtocol({ interactive: true })}\n\n# Legacy Workflows\nkeep`;
+      const executor = await LocalAgentExecutor.create(
+        definition,
+        mockConfig,
+        onActivity,
+      );
+      mockModelResponse([
+        {
+          name: COMPLETE_TASK_TOOL_NAME,
+          args: { finalResult: 'done' },
+          id: 'call1',
+        },
+      ]);
+      await executor.run({ goal: 'test' }, signal);
+      const systemInstruction = MockedM31aChat.mock.calls[0][1] as string;
+      expect(
+        systemInstruction.match(/# Universal Clarification Protocol/g),
+      ).toHaveLength(1);
+      expect(systemInstruction).toContain('M31A_CLARIFICATION_REQUEST: {json}');
+      expect(systemInstruction).not.toContain('Use the `ask_user` tool');
+      expect(systemInstruction).toContain('# Legacy Workflows');
+    });
+
+    it('injects the authoritative clarification answer on continuation runs', async () => {
+      const definition = createTestDefinition([LS_TOOL_NAME]);
+      const executor = await LocalAgentExecutor.create(
+        definition,
+        mockConfig,
+        onActivity,
+      );
+      mockModelResponse([
+        {
+          name: COMPLETE_TASK_TOOL_NAME,
+          args: { finalResult: 'done with PostgreSQL' },
+          id: 'call1',
+        },
+      ]);
+      const output = await executor.run(
+        {
+          goal: 'continue storage task',
+          delegationId: 'dlg-cont',
+          clarificationRequestId: 'req-cont',
+          clarificationAnswer: 'Use PostgreSQL.',
+        },
+        signal,
+      );
+      expect(output.terminate_reason).toBe(AgentTerminateMode.GOAL);
+      const systemInstruction = MockedM31aChat.mock.calls[0][1] as string;
+      expect(systemInstruction).toContain('dlg-cont');
+      expect(systemInstruction).toContain('req-cont');
+      expect(systemInstruction).toContain('Use PostgreSQL.');
+      expect(systemInstruction).toContain('do not re-ask');
     });
 
     it('should default to ALL tools (except subagents) when toolConfig is undefined', async () => {

@@ -35,7 +35,10 @@ import {
   detectEngineeringWorkspaceState,
   type EngineeringWorkspacePromptOptions,
 } from './engineering-workspace.js';
-import { modelSupportsToolCalling } from './clarification.js';
+import {
+  resolveToolCallingCapabilityForModel,
+  type ToolCallingCapability,
+} from './clarification.js';
 
 /**
  * Orchestrates prompt generation by gathering context and building options.
@@ -132,13 +135,29 @@ export class PromptProvider {
       },
     };
 
+    const generatorConfig =
+      typeof context.config.getContentGeneratorConfig === 'function'
+        ? context.config.getContentGeneratorConfig()
+        : undefined;
+    const activeModelForClarification =
+      typeof context.config.getActiveModel === 'function'
+        ? context.config.getActiveModel()
+        : undefined;
+    const toolCallingCapability: ToolCallingCapability =
+      typeof context.config.resolveModelToolCallingCapability === 'function'
+        ? context.config.resolveModelToolCallingCapability(
+            activeModelForClarification,
+          )
+        : resolveToolCallingCapabilityForModel({
+            effectiveModel: activeModelForClarification,
+            configuredModel: generatorConfig?.model,
+            configuredCapabilities: generatorConfig?.modelCapabilities,
+          });
+
     const options: snippets.SystemPromptOptions = {
       clarification: {
-        askUserAvailable: modelSupportsToolCalling(
-          typeof context.config.getContentGeneratorConfig === 'function'
-            ? context.config.getContentGeneratorConfig()?.modelCapabilities
-            : undefined,
-        ),
+        toolCallingCapability,
+        askUserAvailable: toolCallingCapability !== 'unsupported',
       },
       runtimeContext: this.buildRuntimeContext(userMemory),
       engineeringWorkspace: this.withSection(

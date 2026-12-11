@@ -33,6 +33,11 @@ import { A2AAgentError } from './a2a-errors.js';
 import { debugLogger } from '../utils/debugLogger.js';
 import type { MessageBus } from '../confirmation-bus/message-bus.js';
 import { wrapUntrusted } from '../utils/textUtils.js';
+import {
+  ensureClarificationIdentity,
+  isPendingClarification,
+  parseClarificationPayload,
+} from '../prompts/clarification.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -82,6 +87,7 @@ class RemoteSubagentProtocol implements AgentProtocol {
     _messageBus: MessageBus,
     initialState?: { contextId?: string; taskId?: string },
     private readonly _externalSignal?: AbortSignal,
+    private readonly _delegationId?: string,
   ) {
     this._agentName = definition.displayName ?? definition.name;
     if (initialState) {
@@ -286,20 +292,51 @@ class RemoteSubagentProtocol implements AgentProtocol {
       `[RemoteSubagentProtocol] ${this.definition.name} finished, output length: ${finalOutput.length}`,
     );
 
+    // Validated remote clarification (untrusted text, strict parser only):
+    // blocked, not completed. Malformed payloads create no state here; the
+    // session invocation surfaces an explicit notice for those.
+    const parsedClarification = parseClarificationPayload(finalOutput);
+    const clarificationRequest = parsedClarification
+      ? ensureClarificationIdentity(parsedClarification, {
+          agentName: this.definition.name,
+          delegationId: this._delegationId,
+          parentSessionId: this.context.config.getSessionId?.(),
+        })
+      : undefined;
+    const needsClarification =
+      clarificationRequest !== undefined &&
+      isPendingClarification(clarificationRequest);
+
     const finalProgress: SubagentProgress = {
       isSubagentProgress: true,
       agentName: this._agentName,
-      state: SubagentState.COMPLETED,
+      state: needsClarification
+        ? SubagentState.NEEDS_CLARIFICATION
+        : SubagentState.COMPLETED,
       result: finalOutput,
       recentActivity: reassembler.toActivityItems(),
+      ...(needsClarification ? { clarificationRequest } : {}),
     };
     this._latestProgress = finalProgress;
 
-    this._finishStream('completed');
+    this._finishStream(
+      needsClarification ? 'needs_clarification' : 'completed',
+    );
 
     this._resultResolve({
       llmContent: [{ text: wrapUntrusted(finalOutput, 'remote_agent') }],
       returnDisplay: finalProgress,
+      ...(needsClarification
+        ? {
+            data: {
+              clarificationRequest,
+              delegationId: clarificationRequest.delegationId,
+              clarificationRequestId: clarificationRequest.requestId,
+              needsClarification: true,
+              subagentState: SubagentState.NEEDS_CLARIFICATION,
+            },
+          }
+        : {}),
     });
   }
 
@@ -429,6 +466,7 @@ export class RemoteSubagentSession extends AgentSession {
     messageBus: MessageBus,
     initialState?: { contextId?: string; taskId?: string },
     signal?: AbortSignal,
+    delegationId?: string,
   ) {
     const protocol = new RemoteSubagentProtocol(
       definition,
@@ -436,6 +474,7 @@ export class RemoteSubagentSession extends AgentSession {
       messageBus,
       initialState,
       signal,
+      delegationId,
     );
     super(protocol);
     this._remoteProtocol = protocol;

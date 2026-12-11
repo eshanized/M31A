@@ -11,7 +11,13 @@ const GeneralistAgentSchema = z.object({
 
 /**
  * A general-purpose AI agent with access to all tools.
- * It uses the same core system prompt as the main agent but in a non-interactive mode.
+ * It reuses the main agent's core prompt body (`full-primary` inheritance,
+ * non-interactive settings), but it always runs as a delegated child: the
+ * executor strips the primary clarification protocol from that prompt and
+ * renders the specialist escalation protocol instead, withholds `ask_user`,
+ * and treats a clarification escalation as NEEDS_CLARIFICATION — so the
+ * Generalist never questions the user directly and never reports blocked
+ * work as complete.
  */
 export const GeneralistAgent = (
   context: AgentLoopContext,

@@ -719,6 +719,83 @@ describe('ToolRegistry', () => {
       expect(declarations.map((d) => d.name)).toContain('read_file');
     });
 
+    it('resolves capability per exact model and follows model switches', () => {
+      const askUserTool = new MockTool({
+        name: 'ask_user',
+        displayName: 'Ask User',
+      });
+      const readTool = new MockTool({
+        name: 'read_file',
+        displayName: 'ReadFile',
+      });
+      toolRegistry.registerTool(askUserTool);
+      toolRegistry.registerTool(readTool);
+
+      // Catalogue evidence: tool-capable model supported, other unsupported.
+      const fakeCatalogue = {
+        findModelSync: (selection: { modelId: string }) =>
+          selection.modelId === 'capable-model'
+            ? { capabilities: { toolCalling: true } }
+            : selection.modelId === 'incapable-model'
+              ? { capabilities: { toolCalling: false } }
+              : undefined,
+      };
+      config.setModelCatalogueService(
+        fakeCatalogue as unknown as ReturnType<
+          typeof config.getModelCatalogueService
+        >,
+      );
+      vi.spyOn(config, 'getActiveProvider').mockReturnValue('test-provider');
+      // Active generator caps are recorded for a different model, so they
+      // must never be assumed for routed models.
+      vi.spyOn(config, 'getContentGeneratorConfig').mockReturnValue({
+        provider: 'test-provider',
+        model: 'active-model',
+        modelCapabilities: { toolCalling: true },
+      } as ReturnType<typeof config.getContentGeneratorConfig>);
+
+      expect(
+        toolRegistry.getToolCallingCapabilityForModel('capable-model'),
+      ).toBe('supported');
+      expect(
+        toolRegistry
+          .getFunctionDeclarations('capable-model')
+          .map((d) => d.name),
+      ).toContain('ask_user');
+
+      expect(
+        toolRegistry.getToolCallingCapabilityForModel('incapable-model'),
+      ).toBe('unsupported');
+      const incapableDecls =
+        toolRegistry.getFunctionDeclarations('incapable-model');
+      expect(incapableDecls.map((d) => d.name)).not.toContain('ask_user');
+      expect(incapableDecls.map((d) => d.name)).toContain('read_file');
+
+      // Unknown model: explicit unknown state, documented declaration
+      // policy keeps ask_user declared rather than claiming support.
+      expect(
+        toolRegistry.getToolCallingCapabilityForModel('mystery-model'),
+      ).toBe('unknown');
+      expect(
+        toolRegistry
+          .getFunctionDeclarations('mystery-model')
+          .map((d) => d.name),
+      ).toContain('ask_user');
+
+      // Switch back: no stale state from the unsupported model persists.
+      expect(
+        toolRegistry
+          .getFunctionDeclarations('capable-model')
+          .map((d) => d.name),
+      ).toContain('ask_user');
+      // Filtered declarations obey the same per-model gate.
+      expect(
+        toolRegistry
+          .getFunctionDeclarationsFiltered(['ask_user'], 'incapable-model')
+          .map((d) => d.name),
+      ).not.toContain('ask_user');
+    });
+
     it('should deduplicate MCP tools in declarations', () => {
       const serverName = 'my-server';
       const toolName = 'my-tool';

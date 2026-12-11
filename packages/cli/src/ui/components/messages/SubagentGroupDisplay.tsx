@@ -73,6 +73,9 @@ export const SubagentGroupDisplay: React.FC<SubagentGroupDisplayProps> = ({
         case SubagentState.ERROR:
           headerText = 'Agent Error';
           break;
+        case SubagentState.NEEDS_CLARIFICATION:
+          headerText = 'Agent Blocked — Waiting for User Clarification';
+          break;
         default:
           headerText = 'Running Agent...';
           break;
@@ -86,6 +89,7 @@ export const SubagentGroupDisplay: React.FC<SubagentGroupDisplayProps> = ({
     let failedCount = 0;
     let timedOutCount = 0;
     let cancelledCount = 0;
+    let blockedCount = 0;
     for (const tc of toolCalls) {
       const progress = tc.resultDisplay;
       if (isSubagentProgress(progress)) {
@@ -94,6 +98,8 @@ export const SubagentGroupDisplay: React.FC<SubagentGroupDisplayProps> = ({
         else if (progress.state === SubagentState.TIMED_OUT) timedOutCount++;
         else if (progress.state === SubagentState.CANCELLED) cancelledCount++;
         else if (progress.state === SubagentState.ERROR) failedCount++;
+        else if (progress.state === SubagentState.NEEDS_CLARIFICATION)
+          blockedCount++;
       } else {
         // It hasn't emitted progress yet, but it is "running"
         runningCount++;
@@ -102,6 +108,9 @@ export const SubagentGroupDisplay: React.FC<SubagentGroupDisplayProps> = ({
 
     const terminalSummary = [
       completedCount > 0 ? `${completedCount} completed` : undefined,
+      blockedCount > 0
+        ? `${blockedCount} blocked pending clarification`
+        : undefined,
       failedCount > 0 ? `${failedCount} failed` : undefined,
       timedOutCount > 0 ? `${timedOutCount} timed out` : undefined,
       cancelledCount > 0 ? `${cancelledCount} cancelled` : undefined,
@@ -225,6 +234,8 @@ export const SubagentGroupDisplay: React.FC<SubagentGroupDisplayProps> = ({
             } else {
               content = 'Completed successfully';
             }
+          } else if (progress.state === SubagentState.NEEDS_CLARIFICATION) {
+            content = 'Blocked — waiting for user clarification';
           } else if (lastActivity) {
             // Match expanded view logic exactly:
             // Primary text: displayName || content
@@ -254,6 +265,8 @@ export const SubagentGroupDisplay: React.FC<SubagentGroupDisplayProps> = ({
                 return <Text color={theme.status.warning}>⌛</Text>;
               case SubagentState.ERROR:
                 return <Text color={theme.status.error}>✗</Text>;
+              case SubagentState.NEEDS_CLARIFICATION:
+                return <Text color={theme.status.warning}>?</Text>;
               default:
                 return checkExhaustive(state);
             }

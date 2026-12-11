@@ -286,6 +286,50 @@ describe('ChatCompressionService', () => {
     );
   });
 
+  it('preserves answered clarifications deterministically when the summarizer omits them', async () => {
+    const history: Content[] = [
+      { role: 'user', parts: [{ text: 'Build the storage layer.' }] },
+      {
+        role: 'user',
+        parts: [
+          {
+            functionResponse: {
+              name: 'ask_user',
+              response: {
+                output: JSON.stringify({
+                  answers: { '0': 'PostgreSQL' },
+                  questions: ['Which database?'],
+                }),
+              },
+            },
+          },
+        ],
+      },
+      { role: 'model', parts: [{ text: 'msg2' }] },
+      { role: 'user', parts: [{ text: 'msg3' }] },
+      { role: 'model', parts: [{ text: 'msg4' }] },
+    ];
+    vi.mocked(mockChat.getHistory).mockReturnValue(history);
+    vi.mocked(mockChat.getLastPromptTokenCount).mockReturnValue(600000);
+
+    const result = await service.compress(
+      mockChat,
+      mockPromptId,
+      false,
+      mockModel,
+      mockConfig,
+      false,
+    );
+
+    expect(result.info.compressionStatus).toBe(CompressionStatus.COMPRESSED);
+    const summaryText = result.newHistory![0].parts![0].text ?? '';
+    // The mocked summarizer omitted the answer; runtime preservation must
+    // still carry the full question + verbatim answer into the summary.
+    expect(summaryText).toContain('<clarification_state>');
+    expect(summaryText).toContain('Which database?');
+    expect(summaryText).toContain('PostgreSQL');
+  });
+
   it('should fall back to initial summary if verification response is empty', async () => {
     const history: Content[] = [
       { role: 'user', parts: [{ text: 'msg1' }] },
@@ -918,6 +962,52 @@ describe('ChatCompressionService', () => {
       }
       return turns;
     };
+
+    it('exempts ask_user answers from collapsing while older shell output collapses', () => {
+      const askUserPayload = JSON.stringify({
+        answers: { '0': 'PostgreSQL' },
+        questions: ['Which database?'],
+        padding: 'x'.repeat(5000),
+      });
+      const history: Content[] = [
+        {
+          role: 'user',
+          parts: [
+            {
+              functionResponse: {
+                name: 'ask_user',
+                response: { output: askUserPayload },
+              },
+            },
+          ],
+        },
+        {
+          role: 'user',
+          parts: [
+            {
+              functionResponse: {
+                name: 'shell',
+                response: { output: 'y'.repeat(5000) },
+              },
+            },
+          ],
+        },
+        ...createRecentToolTurns(3),
+      ];
+
+      const collapsed = collapseOlderFunctionResponses(history);
+      const askOut = collapsed[0].parts?.[0]?.functionResponse?.response as {
+        output: string;
+      };
+      const shellOut = collapsed[1].parts?.[0]?.functionResponse?.response as {
+        output: string;
+      };
+      expect(askOut.output).toBe(askUserPayload);
+      expect(askOut.output).toContain('PostgreSQL');
+      expect(shellOut.output).toContain(
+        '[Tool output collapsed from previous turn:',
+      );
+    });
 
     it('truncates older responses on valid grapheme boundaries with multi-byte characters and emojis', () => {
       // 🔥 is a 4-byte emoji (\uD83D\uDD25)
