@@ -39,9 +39,9 @@ describe('<Sidebar /> issue #176 regressions', () => {
     const inactive = await renderWithProviders(
       <Sidebar width={60} />,
       {
-      config: createSidebarConfig(NVIDIA_NIM_PROVIDER_ID),
-      settings,
-      uiState: { history: [] },
+        config: createSidebarConfig(NVIDIA_NIM_PROVIDER_ID),
+        settings,
+        uiState: { history: [] },
       },
     );
 
@@ -52,9 +52,9 @@ describe('<Sidebar /> issue #176 regressions', () => {
     const active = await renderWithProviders(
       <Sidebar width={60} />,
       {
-      config: createSidebarConfig('openrouter', 'sk-or-test-secret'),
-      settings,
-      uiState: { history: [] },
+        config: createSidebarConfig('openrouter', 'sk-or-test-secret'),
+        settings,
+        uiState: { history: [] },
       },
     );
 
@@ -70,11 +70,11 @@ describe('<Sidebar /> issue #176 regressions', () => {
     const { lastFrame, unmount } = await renderWithProviders(
       <Sidebar width={32} compact />,
       {
-        config: createSidebarConfig(NVIDIA_NIM_PROVIDER_ID),
+          config: createSidebarConfig(NVIDIA_NIM_PROVIDER_ID),
         settings: createMockSettings({
           ui: { sidebar: { items: ['workspace'] } },
         }),
-        uiState: {
+          uiState: {
           currentModel: 'nvidia/nemotron-3-ultra-550b-a55b',
           history: [{ id: 1, type: 'user', text: 'hi' }],
           sessionStats: {
