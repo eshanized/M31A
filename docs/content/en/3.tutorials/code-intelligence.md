@@ -10,7 +10,7 @@ editing shared code.
 
 ## Prerequisites
 
-- M31A `0.2.4` installed in a TypeScript, JavaScript, or Python repository.
+- M31A `0.2.5` installed in a TypeScript, JavaScript, or Python repository.
 - A stdio language server on your `PATH` (for example `typescript-language-server`
   for TypeScript/JavaScript or `pyright-langserver` for Python). M31A never
   auto-installs language servers; see [Native LSP](/en/guides/lsp).

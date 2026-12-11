@@ -1,464 +1,354 @@
 <p align="center">
-  <img src="./M31A.svg" alt="M31A open-source terminal AI coding agent logo" width="128" />
+  <img src="./M31A.svg" alt="M31A logo" width="112" />
 </p>
 
-<h1 align="center">M31A — Open-Source Terminal AI Coding Agent</h1>
+<h1 align="center">M31A</h1>
 
 <p align="center">
-  <strong>Terminal-first AI coding agent, static dependency analyzer, and Telegram-controllable CLI powered by NVIDIA NIM, Groq, OpenRouter, TokenRouter, OrcaRouter, and MCP.</strong>
-</p>
-
-<p align="center">
-  <a href="https://www.npmjs.com/package/m31a"><img src="https://img.shields.io/npm/v/m31a?label=npm" alt="m31a npm package version" /></a>
-  <a href="https://www.npmjs.com/package/m31a"><img src="https://img.shields.io/npm/d18m/m31a?label=npm%20total%20downloads" alt="m31a total npm downloads" /></a>
-  <a href="https://www.npmjs.com/package/m31a"><img src="https://img.shields.io/npm/dm/m31a?label=npm%20monthly" alt="m31a monthly npm downloads" /></a>
-  <a href="https://www.npmjs.com/package/m31a"><img src="https://img.shields.io/npm/dw/m31a?label=npm%20weekly" alt="m31a weekly npm downloads" /></a>
-  <a href="https://nodejs.org/"><img src="https://img.shields.io/node/v/m31a" alt="Node.js version requirement" /></a>
+  A terminal-based coding agent for understanding repositories, making changes, and checking the work.
 </p>
 
 <p align="center">
-  <a href="https://github.com/eshanized/M31A/releases"><img src="https://img.shields.io/github/v/release/eshanized/M31A" alt="Latest GitHub release" /></a>
-  <a href="https://github.com/eshanized/M31A/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/eshanized/M31A/ci.yml?branch=master&label=CI" alt="CI build status" /></a>
-  <a href="https://github.com/eshanized/M31A"><img src="https://img.shields.io/github/stars/eshanized/M31A?style=flat" alt="GitHub stars" /></a>
-  <a href="https://m31a.tonmoyinfrastructure.org/"><img src="https://img.shields.io/badge/Website-M31A-ff5a4a" alt="Official M31A website" /></a>
-  <a href="https://eshanized.is-a.dev/M31A/"><img src="https://img.shields.io/badge/Docs-VitePress-646CFF" alt="M31A VitePress documentation" /></a>
-  <a href="https://build.nvidia.com/"><img src="https://img.shields.io/badge/Powered_by-NVIDIA_NIM-76B900" alt="Powered by NVIDIA NIM" /></a>
-  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="MIT license" /></a>
+  <a href="https://www.npmjs.com/package/m31a"><img src="https://img.shields.io/npm/v/m31a?style=flat-square&label=npm" alt="npm version" /></a>
+  <a href="https://www.npmjs.com/package/m31a"><img src="https://img.shields.io/npm/dw/m31a?style=flat-square&label=weekly%20downloads" alt="npm weekly downloads" /></a>
+  <a href="https://www.npmjs.com/package/m31a"><img src="https://img.shields.io/npm/dm/m31a?style=flat-square&label=monthly%20downloads" alt="npm monthly downloads" /></a>
+  <a href="https://nodejs.org/"><img src="https://img.shields.io/node/v/m31a?style=flat-square&label=Node.js" alt="Node.js version" /></a>
+  <a href="https://github.com/eshanized/M31A/releases"><img src="https://img.shields.io/github/v/release/eshanized/M31A?style=flat-square&label=release" alt="Latest GitHub release" /></a>
+  <a href="https://github.com/eshanized/M31A/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/eshanized/M31A/ci.yml?branch=master&style=flat-square&label=CI" alt="CI status" /></a>
+  <a href="https://github.com/eshanized/M31A"><img src="https://img.shields.io/github/stars/eshanized/M31A?style=flat-square&label=stars" alt="GitHub stars" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/github/license/eshanized/M31A?style=flat-square" alt="MIT license" /></a>
 </p>
 
 <p align="center">
-  <a href="./README.md">English</a> |
-  <a href="./README.hi.md">हिन्दी</a> |
+  <a href="https://m31a.tonmoyinfrastructure.org/">Website</a> ·
+  <a href="https://eshanized.is-a.dev/M31A/">Documentation</a> ·
+  <a href="https://www.npmjs.com/package/m31a">npm</a> ·
+  <a href="https://github.com/eshanized/M31A/releases">Releases</a> ·
+  <a href="https://github.com/eshanized/M31A/issues">Issues</a>
+</p>
+
+<p align="center">
+  <a href="./README.md">English</a> ·
+  <a href="./README.hi.md">हिन्दी</a> ·
   <a href="./README.bn-BD.md">বাংলা (বাংলাদেশ)</a>
 </p>
 
 <p align="center">
-  <a href="https://m31a.tonmoyinfrastructure.org/">Official Website</a> |
-  <a href="#quick-start">Quick Start</a> |
-  <a href="#installation">Installation</a> |
-  <a href="#key-features">Key Features</a> |
-  <a href="#m31a-impact-static-dependency-analysis">M31A Impact</a> |
-  <a href="#m31a-remote-assistant-telegram">Telegram Remote</a> |
-  <a href="#documentation">Documentation</a> |
-  <a href="#faq">FAQ</a>
+  <img src="./.screenshots/start-screen.png" alt="M31A running in a terminal, with workspace context and agent controls visible" width="900" />
 </p>
 
-**M31A** is an MIT-licensed, open-source **AI coding agent in the terminal**
-built for software engineers who want fast codebase exploration, safe file
-editing, static dependency impact analysis, and scriptable headless automation.
-Available from
-[m31a.tonmoyinfrastructure.org](https://m31a.tonmoyinfrastructure.org/),
-[npm (`m31a`)](https://www.npmjs.com/package/m31a), and OS-native installers on
-[GitHub Releases](https://github.com/eshanized/M31A/releases), M31A supports
-**NVIDIA NIM**, **Groq**, **OpenRouter**, **TokenRouter**, **OrcaRouter**, and
-custom OpenAI-compatible endpoints inside an interactive TypeScript/Ink terminal
-UI, with **Model Context Protocol (MCP)** tools, **Agent Skills**, **lifecycle
-hooks**, **Telegram Remote Assistant (`m31a remote`)**, sandboxed execution, and
-an **agentic execution runtime** featuring **M31A Impact**, **Telegram Remote
-Assistant (`m31a remote`)**, and **native cross-platform installers**.
+M31A is an open-source coding agent that runs in your terminal and works in the repository you open it in. Ask it to explain unfamiliar code, trace dependencies, plan a change, edit files, run commands, and review the result. You stay in control of what it can do: workspace trust, approval modes, policies, and optional sandboxing govern tool execution.
 
-<p align="center">
-  <img src="./.screenshots/start-screen.png" alt="M31A terminal AI coding agent interface displaying workspace context, diff tools, and agent controls" width="900" />
-</p>
+M31A is written in TypeScript and released under the MIT License. It works with several hosted model providers and custom OpenAI-compatible endpoints, and it can run interactively, from scripts, or through the Agent Client Protocol (ACP).
 
----
+## What you can do with M31A
 
-## Why Choose M31A?
-
-- **Terminal-first & native everywhere:** Run immediately via `npx m31a`,
-  install globally via `npm i -g m31a`, or download OS-native installers
-  (`.pkg`/`.dmg`, `.deb`, `.rpm`, Arch `.pkg.tar.zst`, portable Windows `.exe`)
-  with bundled Node.js SEA runtimes requiring zero preinstalled Node.js.
-- **Multi-provider routing (`NIM`, `Groq`, `OpenRouter`, `TokenRouter`,
-  `OrcaRouter`):** Connect directly to NVIDIA NIM (including Nemotron, DeepSeek,
-  Llama, and Qwen coding models), Groq, OpenRouter, TokenRouter, OrcaRouter, or
-  custom OpenAI-compatible endpoints with live catalogue search and model
-  switching via `/model`.
-- **Static Impact Analysis (`M31A Impact`):** Built-in dependency graph indexer
-  for TypeScript, JavaScript, JSON manifests, and Python so both you and the
-  agent know what a change affects before editing.
-- **Remote coding agent control via Telegram (`m31a remote`):** Trigger tasks,
-  inspect workspace status, and approve/deny tool permissions from Telegram over
-  **Telegram Serverless (`tgcloud`)** or a **Self-Hosted Cloud Relay** while
-  keeping source code and LLM keys strictly on your local workstation.
-- **Safe by default:** Granular approval modes (`default`, `auto_edit`, `yolo`,
-  `plan`), policy rules, OS keychain secret isolation, and container or OS-level
-  sandboxing.
-- **Extensible tooling & headless CI/CD:** Layer Model Context Protocol (MCP)
-  servers, Agent Skills, lifecycle hooks, subagents, or structured `json` /
-  `stream-json` automation onto the core runtime.
-
----
+- **Understand a codebase.** Search files, inspect Git changes, use installed language servers, and trace static dependencies with M31A Impact.
+- **Plan and track engineering work.** Keep project specifications, architecture decisions, milestones, tasks, validation records, and acceptance notes in the Engineering Workspace.
+- **Make changes with control.** Review proposed edits and commands, choose an approval mode, and optionally run work in a container or OS-level sandbox.
+- **Keep work moving across sessions.** Resume sessions, rewind checkpoints, recover interrupted turns, and continue supported OpenCode sessions in M31A.
+- **Delegate focused tasks.** Use specialist subagents; experimental agent teams can coordinate work with task dependencies and Git worktrees.
+- **Fit into your toolchain.** Connect MCP servers, Agent Skills, extensions, hooks, chat connectors, and ACP clients.
+- **Automate repeatable work.** Run headlessly with JSON output, or use the local hub and scheduler for background jobs.
+- **Work remotely.** Pair a private Telegram chat with your local M31A gateway and handle permission requests remotely.
 
 ## Quick start
 
 ### Requirements
 
-- **Native installers & GitHub Release binaries**: No preinstalled Node.js
-  required (Node.js is embedded via Node.js SEA). On Linux, `glibc >= 2.28` is
-  required (Debian 11+, Ubuntu 20.04+, RHEL/Rocky 9+, Arch Linux; Alpine/musl is
-  not supported).
-- **npm / npx / source installs**: **Node.js 20** or newer (`>=20.0.0`)
-- An **[NVIDIA API key](https://build.nvidia.com/)** for NVIDIA NIM
-  authentication (or Groq / OpenRouter / TokenRouter / OrcaRouter / Cloudflare
-  Workers AI)
+- **npm, npx, or source installation:** Node.js `20.0.0` or newer.
+- **Native release binaries:** Node.js is bundled. Linux binaries require `glibc >= 2.28`; Alpine/musl is not supported.
+- **A model provider account:** M31A uses NVIDIA NIM by default. You can use another built-in provider or configure a compatible endpoint.
 
-### Run from npm
-
-No global installation is required:
+### Run without installing globally
 
 ```bash
 npx m31a
 ```
 
-To install the `m31a` CLI globally:
+### Or install the CLI
 
 ```bash
 npm install --global m31a
-```
-
-### Authenticate
-
-Set an API key for NVIDIA NIM (default provider), Groq, OpenRouter, TokenRouter,
-OrcaRouter, or Cloudflare Workers AI and launch M31A:
-
-```bash
-export NVIDIA_API_KEY="nvapi-..."
-
-# Optional additional built-in providers:
-# export GROQ_API_KEY="gsk_..."
-# export OPENROUTER_API_KEY="sk-or-..."
-# export TOKENROUTER_API_KEY="tr-..."
-# export TOKENROUTER_MODEL="z-ai/glm-5.2"
-# Optional: export TOKENROUTER_BASE_URL="https://api.tokenrouter.com/v1"
-# export ORCAROUTER_API_KEY="your-api-key"
-# OrcaRouter defaults to orcarouter/auto (its automatic-routing model):
-# export ORCAROUTER_MODEL="openai/gpt-4o-mini"
-# export ORCAROUTER_BASE_URL="https://api.orcarouter.ai/v1"
-# Cloudflare Workers AI requires a token and Account ID:
-# export CLOUDFLARE_API_TOKEN="your-cloudflare-api-token"
-# export CLOUDFLARE_ACCOUNT_ID="0123456789abcdef0123456789abcdef"
-# export CLOUDFLARE_MODEL="@cf/zai-org/glm-4.7-flash" # optional
-# Start with: m31a --provider cloudflare-workers-ai
-
-# Optional: maximum decoded WebFetch response size (default: 10 MiB)
-export M31A_WEB_FETCH_MAX_BYTES=10485760
-
 m31a
 ```
 
-M31A also supports interactive credential setup via `/auth` or `/model` (with
-provider-grouped model browsing, fuzzy search, favorites, and runtime provider
-switching), plus `m31a models providers` and `m31a models list --all`. See the
-[authentication guide](./docs/content/en/1.getting-started/4.authentication.md)
-for all supported configuration options.
+### Set up authentication
 
-`web_fetch` is M31A's built-in web retrieval tool. It accepts explicit
-HTTP/HTTPS URLs and extraction instructions (supporting up to 20 URLs in
-standard mode, or direct single-URL retrieval when `experimental.directWebFetch`
-is enabled) using HTTP fetching and optional Lightpanda rendering; it does not
-provide arbitrary keyword-based web discovery.
+For the default NVIDIA NIM provider, create an API key at [build.nvidia.com](https://build.nvidia.com/) and export it before starting M31A:
 
-`M31A_WEB_FETCH_MAX_BYTES` sets the maximum decoded response body size for
-WebFetch. It defaults to 10 MiB and accepts integer byte values from 1 KiB to 50
-MiB; non-numeric or out-of-range values are ignored and the 10 MiB default is
-used.
-
-### Optional JavaScript rendering for WebFetch (Lightpanda)
-
-`web_fetch` supports [Lightpanda](https://github.com/lightpanda-io/browser) as
-an optional, separately installed headless browser-rendering backend for
-JavaScript-rendered HTML pages. This rendering integration is scoped to
-`web_fetch` and is separate from the interactive Chrome Browser Agent
-(`agents.browser`).
-
-Configure rendering in `settings.json` under `web`:
-
-```json
-{
-  "web": {
-    "renderer": "auto",
-    "lightpanda": {
-      "executable": "lightpanda",
-      "timeoutMs": 20000,
-      "maxOutputBytes": 250000
-    }
-  }
-}
+```bash
+export NVIDIA_API_KEY="nvapi-..."
+m31a
 ```
 
-- **`auto` (default):** Fetches over HTTP first and invokes Lightpanda only when
-  a successful HTML response appears to be a JavaScript-rendered application
-  shell. If Lightpanda is not installed or fails, M31A preserves the HTTP
-  result.
-- **`http`:** Preserves HTTP-only retrieval and never launches Lightpanda.
-- **`lightpanda`:** Renders successful HTML responses with Lightpanda (keeping
-  HTTP retrieval for non-HTML payloads) and returns an actionable error if the
-  executable is missing or rendering fails.
+You can also configure credentials inside the app with `/auth` or `/model`. These built-in providers are available:
 
-**Bundled & external binaries:** SEA executables and OS installers built with
-`npm run build:binary` bundle a pinned, SHA-256-verified Lightpanda binary for
-the host platform (Lightpanda 1.0.7; Linux x86_64/aarch64 with glibc and macOS
-x86_64/aarch64; Windows has no native binary and requires WSL2), downloaded at
-build time from the upstream release (`SKIP_LIGHTPANDA_DOWNLOAD=true` disables
-this). Like ripgrep, these builds prefer the bundled binary over `PATH` when
-`web.lightpanda.executable` is the default bare name `lightpanda`; an explicit
-configured path is always honored as-is. npm/source installs do not bundle
-Lightpanda — install it separately using the
-[official Lightpanda installation guide](https://github.com/lightpanda-io/browser#install).
-Lightpanda is invoked externally with `--block-private-networks` and
-`--obey-robots` enabled, telemetry disabled
-(`LIGHTPANDA_DISABLE_TELEMETRY=true`), bounded timeouts and output sizes, and
-untrusted-content wrapping. Some websites with bot challenges or unsupported
-browser APIs may still fail or return partial content. Lightpanda is third-party
-software licensed under
-[AGPL-3.0](https://github.com/lightpanda-io/browser/blob/main/LICENSE); builds
-that bundle it ship the upstream license text alongside the binary
-(`vendor/lightpanda/LICENSE-lightpanda.txt`).
+| Provider | Environment variables |
+| --- | --- |
+| NVIDIA NIM (default) | `NVIDIA_API_KEY`, optional `NVIDIA_NIM_BASE_URL`, `NVIDIA_NIM_MODEL` |
+| Groq | `GROQ_API_KEY`, optional `GROQ_BASE_URL`, `GROQ_MODEL` |
+| OpenRouter | `OPENROUTER_API_KEY`, optional `OPENROUTER_BASE_URL`, `OPENROUTER_MODEL` |
+| TokenRouter | `TOKENROUTER_API_KEY`, optional `TOKENROUTER_BASE_URL`, `TOKENROUTER_MODEL` |
+| OrcaRouter | `ORCAROUTER_API_KEY`, optional `ORCAROUTER_BASE_URL`, `ORCAROUTER_MODEL` |
+| Cloudflare Workers AI | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, optional `CLOUDFLARE_MODEL` |
+| Custom OpenAI-compatible endpoint | `M31A_PROVIDER_API_KEY`, `M31A_PROVIDER_BASE_URL`, `M31A_PROVIDER_MODEL` (or configure it in settings) |
 
----
+For example, start with Groq or Cloudflare Workers AI:
 
-## Installation
+```bash
+m31a --provider groq
+m31a --provider cloudflare-workers-ai
+```
 
-Choose the installation method that fits your workflow:
+The model catalogue, provider setup, and per-provider options are covered in the [authentication guide](./docs/content/en/1.getting-started/4.authentication.md). Model capabilities vary by provider and model; check the selected model's support for tool calling before relying on agent tools.
 
-| Method             | Command / Source                                                                                                                              | Best For                                  |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------- |
-| Run with npx       | `npx m31a`                                                                                                                                    | Trying M31A without a global install      |
-| Global npm install | `npm install --global m31a`                                                                                                                   | Everyday Node.js developer setups         |
-| Native OS package  | Download `.pkg`/`.dmg`, `.deb`, `.rpm`, `.pkg.tar.zst`, or portable `.exe` from [GitHub Releases](https://github.com/eshanized/M31A/releases) | Standard OS install without Node.js       |
-| Standalone archive | Download `.tar.gz` or `.zip` from [GitHub Releases](https://github.com/eshanized/M31A/releases)                                               | Portable / air-gapped binary environments |
-| Local source build | `git clone https://github.com/eshanized/M31A.git && npm install && npm run bundle`                                                            | Contributors and custom builds            |
+## Install on your platform
 
-#### Native installers & archives (`GitHub Releases`)
+Pick the route that suits your machine. The npm package is the quickest option for an existing Node.js setup; release binaries are useful when you would rather not manage Node.js yourself.
 
-Every tagged release publishes OS-native packages alongside existing SEA
-archives and `SHA256SUMS.txt`:
+| Method | How to get it | Notes |
+| --- | --- | --- |
+| `npx` | `npx m31a` | Runs without a global installation. |
+| npm | `npm install --global m31a` | Requires Node.js 20 or newer. |
+| Windows x64 | Portable `.exe` or `.zip` from [GitHub Releases](https://github.com/eshanized/M31A/releases) | Standalone executable; no Node.js install required. |
+| macOS Apple Silicon / Intel | `.pkg`, `.dmg`, or `.tar.gz` from [GitHub Releases](https://github.com/eshanized/M31A/releases) | Separate `arm64` and `x64` builds. |
+| Linux x86_64 | `.deb`, `.rpm`, Arch `.pkg.tar.zst`, or `.tar.gz` | Requires glibc 2.28 or newer. |
+| Linux ARM64 | `.deb`, `.rpm`, or `.tar.gz` | Requires glibc 2.28 or newer. |
+| Source | Clone the repository and follow [Development](./docs/content/en/7.contributing/development.md). | For contributors and custom builds. |
 
-| Platform            | Installers & Packages                                                                   | Archive / Notes                                  |
-| ------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| Windows x64         | `m31a-vX.Y.Z-win32-x64.exe` (verified standalone executable)                            | `m31a-vX.Y.Z-win32-x64.zip`                      |
-| macOS Apple Silicon | `m31a-vX.Y.Z-darwin-arm64.pkg`, `m31a-vX.Y.Z-darwin-arm64.dmg`                          | `m31a-vX.Y.Z-darwin-arm64.tar.gz`                |
-| macOS Intel x64     | `m31a-vX.Y.Z-darwin-x64.pkg`, `m31a-vX.Y.Z-darwin-x64.dmg`                              | `m31a-vX.Y.Z-darwin-x64.tar.gz`                  |
-| Linux x86_64        | `m31a_<ver>_amd64.deb`, `m31a-<ver>.x86_64.rpm`, `m31a-<ver>-x86_64.pkg.tar.zst` (Arch) | `m31a-vX.Y.Z-linux-x64.tar.gz` (`glibc>=2.28`)   |
-| Linux ARM64         | `m31a_<ver>_arm64.deb`, `m31a-<ver>.aarch64.rpm`                                        | `m31a-vX.Y.Z-linux-arm64.tar.gz` (`glibc>=2.28`) |
+Tagged releases include `SHA256SUMS.txt` alongside the published artifacts. Check the release notes for the exact filenames and assets for each version.
 
-Launch M31A from any project root:
+## Use M31A
+
+Start it in the directory you want it to work in:
 
 ```bash
 cd /path/to/your/project
 m31a
 ```
 
-For full setup instructions, read the
-[installation guide](./docs/content/en/1.getting-started/3.installation.md) and
-[quickstart tutorial](./docs/content/en/1.getting-started/5.quickstart.md).
+On a new folder, M31A asks whether you trust the workspace. That decision matters: it controls access to file and shell tools. Read the prompt and choose the level of access that makes sense for the repository.
 
----
-
-## Using M31A
-
-The interactive terminal UI accepts natural-language engineering tasks. M31A can
-read and search repositories with ripgrep, analyze dependency impact, propose
-targeted patches, execute approved shell commands, inspect test output, and
-resume from saved checkpoints.
+Then give it a task in plain language. For example:
 
 ```text
-Explain this repository and identify the main entry points.
+Explain how authentication works in this repository. Start with the entry points
+and trace the path of a request through the relevant modules.
 ```
+
+Or ask it to make a change:
 
 ```text
-Implement the requested change, check impact across callers, run the relevant tests, and summarize the diff.
+Add request-id logging to the API handler. Check the callers and related tests,
+make the smallest reasonable change, then run the relevant checks.
 ```
 
-### Common CLI examples
+M31A proposes tool calls and runs them within your configured approval and policy boundaries. It does not treat a model's claim that a task is complete as verification; review the diff and the actual check results before merging your work.
+
+### Common command-line examples
 
 ```bash
 # Open the interactive terminal UI
 m31a
 
-# Start with a natural-language prompt
-m31a "Review the current git diff"
+# Open the UI with an initial prompt
+m31a "Review the current Git diff"
 
-# List available NVIDIA NIM models
-m31a --list-models
-
-# Select a specific model
+# Choose a model
 m31a --model nvidia/nemotron-3-ultra-550b-a55b
 
-# Add extra directories to the workspace context
+# Choose a provider
+m31a --provider openrouter
+
+# Include sibling directories in workspace context
 m31a --include-directories ../lib,../shared
 
-# Require confirmation before edits and shell commands
+# Ask before tool execution (default)
 m31a --approval-mode default
 
-# Start with automatic edit approval
+# Automatically approve edit tools, while retaining other approvals
 m31a --approval-mode auto_edit
 
-# Resume the latest session
+# Use read-only planning mode
+m31a --approval-mode plan
+
+# Resume the most recent session
 m31a --resume latest
 
-# Start in an isolated git worktree
+# Start in a separate Git worktree (requires experimental.worktrees)
 m31a --worktree
 
-# Run a prompt headlessly without the interactive UI
-m31a --prompt "Summarize failing tests"
+# Run without opening the interactive UI
+m31a --prompt "Summarize the failing tests"
 
-# Produce structured headless output for CI/CD pipelines
-m31a --prompt "Run tests" --output-format json
-m31a --prompt "Run tests" --output-format stream-json
+# Emit machine-readable output
+m31a --prompt "Run the relevant tests" --output-format json
+m31a --prompt "Run the relevant tests" --output-format stream-json
 ```
 
-See the [CLI reference](./docs/content/en/6.reference/cli.md) for all flags,
-including `--worktree` and `--sandbox` platform requirements.
+The complete flag list, validation rules, and subcommand syntax are in the [CLI reference](./docs/content/en/6.reference/cli.md).
 
-### CLI subcommands
+### Useful commands inside the terminal UI
 
-| Command           | Purpose                                                                                                                                                      |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `m31a mcp`        | Add, remove, enable, disable, and list MCP servers                                                                                                           |
-| `m31a extensions` | Install and manage M31A extensions                                                                                                                           |
-| `m31a skills`     | List and manage reusable Agent Skills                                                                                                                        |
-| `m31a hooks`      | Migrate and manage lifecycle hooks                                                                                                                           |
-| `m31a models`     | List and manage model configurations                                                                                                                         |
-| `m31a remote`     | Guided Telegram setup, gateway daemon, pairing, and remote control (`setup`, `start`, `connect`, `stop`, `status`, `pair`, `workspaces`, `config`, `doctor`) |
-| `m31a hub`        | Manage the local background hub daemon                                                                                                                       |
-| `m31a schedule`   | Create, list, trigger, and delete scheduled runs                                                                                                             |
-| `m31a connect`    | Manage chat connector integrations                                                                                                                           |
+| Command | What it opens or does |
+| --- | --- |
+| `/impact` | Query the dependency index and inspect the impact of a file, symbol, or Git diff. |
+| `/space` | Open the Engineering Workspace and inspect project plans, tasks, and validation state. |
+| `/agents` | List, enable, or disable registered specialist agents. |
+| `/opencode` | Find, inspect, and continue supported OpenCode sessions. |
+| `/auth` and `/model` | Configure credentials, browse models, and change providers. |
+| `/mcp` | Inspect and manage connected MCP servers. |
+| `/skills` | Discover and manage reusable Agent Skills. |
+| `/voice` | Toggle local voice dictation when experimental voice mode is enabled. |
 
-### Key interactive slash commands
+## Features
 
-| Slash Command | Purpose                                                                                  |
-| ------------- | ---------------------------------------------------------------------------------------- |
-| `/impact`     | Inspect static dependency graph (`status`, `index`, `file`, `symbol`, `diff`, `explain`) |
-| `/auth`       | Configure NVIDIA NIM or provider authentication interactively                            |
-| `/mcp`        | Inspect connected Model Context Protocol servers and tools                               |
-| `/skills`     | Discover and activate specialized Agent Skills                                           |
+### M31A Impact: see what a change may affect
 
----
+M31A Impact builds a local dependency graph and makes it available through the `/impact` command and the `impact_analysis` agent tool. It is useful before editing a shared module, changing an exported symbol, or reviewing a wide diff.
 
-## Key features
+You can inspect:
 
-- **Codebase-aware agent workflows:** Explore files, search code with ripgrep,
-  edit through patches, execute shell commands, and review git diffs.
-- **Multi-provider intelligence (`NIM`, `Groq`, `OpenRouter`, `TokenRouter`,
-  `OrcaRouter`):** Configure built-in or custom OpenAI-compatible endpoints,
-  search live model catalogues in `/model`, and switch providers without
-  restarting sessions.
-- **OS-native installers & standalone SEA binaries:** Distribute and install
-  directly on Windows (standalone `.exe` / `.zip`), macOS Intel/Apple Silicon
-  (`.pkg`, `.dmg`), and Linux x86_64/ARM64 (`.deb`, `.rpm`, Arch `.pkg.tar.zst`)
-  with embedded ripgrep and native modules—no preinstalled Node.js required.
-- **M31A Remote Assistant (`m31a remote`):** Control your local workspace agent
-  from Telegram through either Telegram Serverless or a self-hosted WebSocket
-  relay, with inline permission buttons and strict keychain credential
-  isolation.
-- **M31A Impact code intelligence:** Build an incremental local dependency graph
-  and query callers, importers, and blast radius before applying changes.
-- **Optional Lightpanda WebFetch rendering:** Render JavaScript-heavy
-  documentation pages cleanly when `web_fetch` encounters an app shell, with
-  private-network blocking and robots enforcement.
-- **Workspace policies & approval modes:** Control tool approval with `default`,
-  `auto_edit`, `yolo`, and `plan` modes, plus workspace trust rules and TOML
-  policies.
-- **Sandbox isolation:** Run commands inside Docker, Podman, or OS-level
-  sandboxes to minimize the blast radius of shell and file operations.
-- **Session continuity & git worktrees:** Resume sessions, rewind checkpoints,
-  compress long context windows, and isolate experiments in git worktrees.
-- **MCP, Agent Skills, extensions & hooks:** Connect external tools with Model
-  Context Protocol servers, load reusable `SKILL.md` skills, and customize
-  lifecycle hooks.
-- **Headless CI/CD automation:** Run prompts non-interactively with text, JSON,
-  or streaming JSON output, or schedule recurring jobs via `m31a hub` and
-  `m31a schedule`.
+- **Files and symbols:** Find direct and transitive dependents, callers, references, and affected workspace modules.
+- **Git changes:** Map changed line ranges to indexed symbols and trace the reverse dependencies that may be affected.
+- **Dependency paths:** Ask how one module or symbol reaches another and inspect the concrete path.
+- **Test associations:** See tests associated with affected code, while distinguishing static relationships from filename-based heuristics.
+- **Execution coverage:** When an LCOV report is present, map measured line hits to files and symbols. Unmeasured coverage is reported as unavailable, not as `0%`.
 
----
+The current static analyzers cover TypeScript/JavaScript source, JSON project manifests, and Python files. Dynamic imports, runtime-generated references, unsupported syntax, and other unresolved relationships are reported as such instead of being presented as certain. M31A Impact is static analysis, not a complete model of every runtime dependency.
 
-## M31A Impact (Static Dependency Analysis)
+See the [M31A Impact guide](./docs/content/en/4.guides/impact-analysis.md).
 
-M31A includes a native static code-intelligence engine (`@m31a/core`) that
-builds a checksum-verified local dependency graph (`SemanticDependencyGraph`)
-using TypeScript AST analysis, JSON manifest parsing, and Python lexical
-extraction:
+### Engineering Workspace: keep the work and its evidence together
 
-- **`/impact` slash command:** Run `/impact status`, `/impact index`,
-  `/impact file <path>`, `/impact symbol <name>`, `/impact diff`, or
-  `/impact explain` right from the terminal.
-- **`impact_analysis` agent tool:** Available in both `default` and `plan`
-  read-only modes so the model can trace blast radius before proposing edits.
-- **Execution coverage (LCOV) & team coordination:** Maps workspace
-  `coverage/lcov.info` line hits onto affected files and symbols (keeping
-  unmeasured targets distinct from `0%`), and checks static dependencies in both
-  directions before starting parallel `agent_team` tasks.
+The Engineering Workspace lives in `.m31a/.space/` and gives a project a durable place for its engineering context. It can hold project charters, product and technical requirements, architecture notes, research, ADRs, milestones, acceptance criteria, and Work Packages.
 
-Learn more in the
-[M31A Impact guide](./docs/content/en/4.guides/impact-analysis.md).
+The workspace is connected to structured runtime state for tasks and dependencies, plan-review results, validation fingerprints, and acceptance history. M31A can detect when previously recorded validation has become stale, run independent verification commands, and record human acceptance or gaps that need follow-up work.
 
----
+Get started from a repository:
 
-## M31A Remote Assistant (Telegram)
+```bash
+# Inspect what M31A can discover without initializing files
+m31a space discover
 
-Control your local M31A coding agent remotely from a private Telegram chat while
-all source code, shell execution, sandboxing, session transcripts, and LLM API
-keys remain strictly on your workstation:
+# Create the workspace structure
+m31a space init --depth standard --goal "Improve the reliability of billing webhooks"
 
-- **Guided onboarding:** Run `m31a remote setup` inside a repository to generate
-  a 256-bit gateway secret, trust and register the workspace allowlist, and
-  choose your transport track.
-- **Two self-owned backends:**
-  - **Telegram Serverless (`integrations/telegram-serverless`)** — isolated V8
-    workers + SQLite connecting to your local gateway over HTTPS.
-  - **Self-Hosted Cloud Relay (`integrations/remote-cloud`)** — Node.js relay
-    with outbound WebSocket tunneling (`m31a remote connect`), removing the need
-    for inbound ports or reverse proxies.
-- **Real-time interactive approvals:** Executes tasks against `m31a --acp`,
-  streams progress into Telegram, and lets you approve or reject tool calls via
-  inline buttons (`/pair`, `/new`, `/status`, `/cancel`, `/model`).
-
-Read the
-[Telegram Remote Assistant reference](./docs/content/en/5.integrations/telegram-remote-assistant.md)
-or follow the
-[step-by-step Telegram tutorial](./docs/content/en/3.tutorials/telegram-remote-assistant.md).
-
----
-
-## Project configuration
-
-M31A loads repository instructions from an `M31A.md` file at the workspace root.
-Use it to document repository conventions, verification commands, generated
-files, and boundaries that apply to every agent session:
-
-```markdown
-# Project context
-
-- Use npm workspaces; do not edit generated files under `dist/`.
-- Run `npm run preflight` before declaring work complete.
-- Keep documentation changes consistent with existing Docus content.
+# Review the current state
+m31a space status
+m31a space consistency
+m31a space stale
 ```
 
-For user and workspace settings, see the
-[configuration guide](./docs/content/en/4.guides/configuration.md).
+Use `/space` in the TUI for the Overview, Specs & ADRs, Delivery & Tasks, and Quality & Acceptance views. Existing `.m31a/` configuration and user-authored workspace files are preserved during initialization. See the [Engineering Workspace guide](./docs/content/en/4.guides/engineering-workspace.md).
 
----
+### Agents and parallel work
+
+M31A includes focused specialist agents for codebase investigation, engineering research, plan review, verification, CLI help, and general tasks. The main agent can delegate bounded work and receive the result without turning every task into a multi-agent exercise.
+
+Experimental agent teams add durable task coordination and can use isolated Git worktrees for parallel implementation. Team support is separate from ordinary subagent delegation and requires the relevant experimental setting. Delegated agents keep their own tool and workspace boundaries; nested delegation is limited.
+
+See [Agents and teams](./docs/content/en/4.guides/agents-and-teams.md) and [Worktrees](./docs/content/en/4.guides/worktrees.md).
+
+### Native LSP and browser automation
+
+M31A's native Language Server Protocol client can connect to language servers installed on your machine. Through the `lsp` tool, the agent can request diagnostics, definitions, references, implementations, call hierarchies, completions, and rename previews where the configured server supports them. M31A does not install language servers for you; install and configure the server for your language first.
+
+An experimental Chrome Browser Agent can handle tasks that need an actual browser session, such as navigating a site, clicking controls, or working through a JavaScript-heavy interface. It uses Chrome through an isolated DevTools connection and can be limited to an explicit domain allowlist. This is separate from `web_fetch`, which retrieves page content without interactive browsing.
+
+Guides: [Native LSP](./docs/content/en/4.guides/lsp.md) · [Browser Agent](./docs/content/en/4.guides/browser-agent.md)
+
+### Sessions, recovery, and OpenCode continuation
+
+M31A stores local sessions and checkpoints so you can return to earlier work, search history, rewind, and compact a long conversation. Streaming output is persisted, and interrupted turns have recovery handling so a process interruption does not automatically erase all of the work already recorded.
+
+M31A can also discover supported OpenCode sessions and continue them in its own session browser. Imported external tool activity is preserved as read-only history; M31A does not replay those external tool actions. Transcript import redacts secrets and preserves incomplete-turn context where available.
+
+Useful commands include `m31a --resume latest`, `/resume`, `/chat`, and `/opencode`. See [Sessions and context](./docs/content/en/4.guides/sessions-and-context.md) and [External session continuation](./docs/content/en/4.guides/external-session-continuation.md).
+
+### Providers and model selection
+
+M31A separates the agent workflow from the model provider. Choose from NVIDIA NIM, Groq, OpenRouter, TokenRouter, OrcaRouter, Cloudflare Workers AI, or a custom OpenAI-compatible endpoint. Use `/model` to browse the available catalogue, search for a model, manage favourites, and switch providers or models during a session.
+
+Provider features are not identical. Tool calling, streaming, context limits, pricing metadata, and model discovery depend on the provider and the specific model. Cloudflare Workers AI uses both an API token and an account ID. The [authentication guide](./docs/content/en/1.getting-started/4.authentication.md) covers the provider-specific setup.
+
+### Extend M31A to fit your workflow
+
+- **MCP servers:** Connect external tools, resources, and prompts over supported MCP transports. Manage them with `m31a mcp` or `/mcp`.
+- **Agent Skills:** Add reusable instructions in `SKILL.md` files and activate them when a task needs a particular workflow.
+- **Extensions:** Package and manage additional M31A capabilities without changing the core runtime.
+- **Lifecycle hooks:** Run trusted commands around agent, model, and tool events for validation, logging, or automation.
+- **ACP:** Let an IDE or another compatible client drive M31A through the Agent Client Protocol with `m31a --acp`.
+- **Chat connectors:** Manage supported chat integrations with `m31a connect`.
+
+Start with the [MCP guide](./docs/content/en/4.guides/mcp.md), [Skills guide](./docs/content/en/4.guides/skills.md), [Extensions guide](./docs/content/en/4.guides/extensions.md), [Hooks guide](./docs/content/en/4.guides/hooks.md), or [ACP guide](./docs/content/en/4.guides/acp.md).
+
+### Web retrieval and local voice dictation
+
+The built-in `web_fetch` tool retrieves content from explicit HTTP or HTTPS URLs. Standard mode supports up to 20 URLs in one request; experimental direct mode handles one URL directly. It is not a keyword search engine, and the standalone Exa-backed `web_search` integration has been removed.
+
+For JavaScript-rendered pages, WebFetch can use Lightpanda as an optional rendering backend. SEA and OS-native release builds bundle a pinned Lightpanda binary for supported platforms; npm and source installs need a separate Lightpanda installation. Browser challenges and unsupported browser APIs can still prevent a page from rendering. The [WebFetch settings](./docs/content/en/4.guides/tools.md) explain the available renderer modes and limits.
+
+Experimental voice mode adds local dictation through `whisper.cpp`. Transcription happens on your machine and is inserted into the prompt; the text is sent to your configured model only when you submit it. Voice mode is disabled by default and requires the `whisper-stream` executable. See the [Voice mode guide](./docs/content/en/4.guides/voice-mode.md).
+
+### Telegram Remote Assistant and scheduled jobs
+
+`m31a remote` connects a private Telegram chat to a local M31A gateway. You can send tasks, check status, and respond to tool-approval requests from Telegram. The gateway runs the coding agent on your workstation; the repository and model-provider key stay local.
+
+Two deployment paths are documented: Telegram Serverless (`integrations/telegram-serverless`) and a self-hosted relay (`integrations/remote-cloud`). The setup flow handles workspace registration and pairing. Keep the bot token, gateway secret, and provider key separate, and follow the security notes before exposing a gateway.
+
+The local hub and scheduler provide another route for automation. Use `m31a hub` to inspect or manage the background service and `m31a schedule` to create, list, trigger, or delete scheduled runs.
+
+Guides: [Telegram Remote Assistant](./docs/content/en/5.integrations/telegram-remote-assistant.md) · [Hub and scheduling](./docs/content/en/4.guides/hub-and-scheduling.md)
+
+## Safety and permissions
+
+M31A uses several controls together. No single setting should be treated as a substitute for reviewing what a task is allowed to do.
+
+| Control | What it means |
+| --- | --- |
+| Workspace trust | Decide whether a project folder is trusted for file and shell operations. |
+| `default` approval mode | Ask before tool execution. This is the default. |
+| `auto_edit` approval mode | Allow edit tools automatically while retaining approval for other actions, such as shell commands. |
+| `plan` approval mode | Keep the agent in read-only planning mode. |
+| `yolo` approval mode | Automatically approve all actions. Use only when you understand the risk. |
+| Policy rules | Allow or deny tool calls based on configured rules and arguments. |
+| Sandboxing | Optionally constrain processes with Docker, Podman, macOS Seatbelt, or supported OS-level isolation. |
+
+Secrets are stored using the OS keychain where supported, with a local fallback. Provider credentials and remote-assistant credentials have separate roles. Review the [Approval modes guide](./docs/content/en/4.guides/approval-modes.md) and [Sandboxing guide](./docs/content/en/4.guides/sandboxing.md) before enabling automatic execution or remote access.
+
+## Headless mode and CI
+
+Use `--prompt` to run a task without opening the interactive TUI. M31A supports human-readable `text`, a final `json` result, and newline-delimited `stream-json` events.
+
+```bash
+# A single machine-readable result
+m31a --prompt "Summarize the failing tests" --output-format json > result.json
+
+# Stream progress and tool events as JSON lines
+m31a --prompt "Run the unit tests" --output-format stream-json > run.jsonl
+```
+
+For automation, choose the output format your script can parse and configure credentials and approval policy explicitly. A command returning successfully does not by itself prove that the requested code change is correct; inspect the final status and verification evidence. See [Headless mode](./docs/content/en/4.guides/headless-mode.md), [Output formats](./docs/content/en/6.reference/output-formats.md), and the [CI tutorial](./docs/content/en/3.tutorials/headless-ci.md).
 
 ## Architecture
 
-M31A is an npm-workspace monorepo organized around a terminal client and a core
-agent runtime:
+M31A is a TypeScript monorepo managed with npm workspaces. The interactive terminal, headless CLI, and ACP server share the same core runtime.
 
-| Package                                    | Responsibility                                                                            |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------- |
-| `packages/cli` (`@m31a/cli`)               | Ink terminal UI, CLI parsing, subcommands, ACP server, and interactive workflows          |
-| `packages/core` (`@m31a/core`)             | Agent runtime, NVIDIA NIM client, M31A Impact engine, tools, policies, sandboxes, and MCP |
-| `packages/genai` (`@m31a/genai`)           | Shared structural types for model requests and responses                                  |
-| `packages/devtools` (`@m31a/devtools`)     | Integrated developer-tools inspector                                                      |
-| `packages/test-utils` (`@m31a/test-utils`) | Shared test utilities and harness support                                                 |
+| Package | Responsibility |
+| --- | --- |
+| `@m31a/cli` (`packages/cli`) | Ink-based terminal UI, command-line parsing, slash commands, ACP server, remote gateway, hub, scheduler, and connectors. |
+| `@m31a/core` (`packages/core`) | Agent loop, providers, tools, policies, context, sessions, M31A Impact, Engineering Workspace, hooks, skills, and sandbox helpers. |
+| `@m31a/genai` (`packages/genai`) | Shared model request and response types. |
+| `@m31a/devtools` (`packages/devtools`) | Local developer-tools inspector for session activity. |
+| `@m31a/test-utils` (`packages/test-utils`) | Shared test utilities and harnesses. |
 
----
+The broader repository also contains native packaging, integration services, schemas, build scripts, and tests. The [Architecture reference](./docs/content/en/6.reference/architecture.md) describes the runtime flow and package boundaries.
 
 ## Development
 
-Clone the repository and install dependencies:
+To work on M31A itself:
 
 ```bash
 git clone https://github.com/eshanized/M31A.git
@@ -466,84 +356,74 @@ cd M31A
 npm install
 ```
 
-Run the main validation commands:
+Useful checks and test suites:
 
 ```bash
 npm run build
 npm run test
 npm run lint
 npm run typecheck
-```
 
-Run the full repository preflight suite:
-
-```bash
+# Full local preflight (includes clean install, formatting, build, lint,
+# typecheck, and CI-oriented tests)
 npm run preflight
 ```
 
-Before contributing code or documentation, read
-[CONTRIBUTING.md](./CONTRIBUTING.md) and the
-[development guide](./docs/content/en/7.contributing/development.md).
+M31A also has separate integration, memory, performance, and evaluation suites. Some integration and evaluation cases need external services, credentials, or a container runtime; read the relevant guide before running them. See [Testing](./docs/content/en/7.contributing/testing.md), [Development](./docs/content/en/7.contributing/development.md), and [CONTRIBUTING.md](./CONTRIBUTING.md).
 
----
+## Documentation and project links
 
-## Documentation
-
-- [Official M31A website](https://m31a.tonmoyinfrastructure.org/)
-- [M31A documentation site (Docus)](https://eshanized.is-a.dev/M31A/)
-- [Installation guide](./docs/content/en/1.getting-started/3.installation.md)
-- [Quickstart tutorial](./docs/content/en/1.getting-started/5.quickstart.md)
-- [CLI reference](./docs/content/en/6.reference/cli.md)
-- [M31A Impact analysis](./docs/content/en/4.guides/impact-analysis.md)
-- [Telegram Remote Assistant](./docs/content/en/5.integrations/telegram-remote-assistant.md)
-- [Tools and MCP](./docs/content/en/4.guides/tools.md)
-- [Sandboxing](./docs/content/en/4.guides/sandboxing.md)
-- [Session and context management](./docs/content/en/4.guides/sessions-and-context.md)
-- [Native installer & packaging architecture](./packaging/README.md)
-- [Changelog](./CHANGELOG.md)
-- [GitHub repository](https://github.com/eshanized/M31A)
-- [npm package (`m31a`)](https://www.npmjs.com/package/m31a)
-- [GitHub releases](https://github.com/eshanized/M31A/releases)
-
----
+| Resource | What you'll find |
+| --- | --- |
+| [Official website](https://m31a.tonmoyinfrastructure.org/) | Project overview and entry points. |
+| [Documentation site](https://eshanized.is-a.dev/M31A/) | Guides, concepts, tutorials, and reference pages. |
+| [Installation](./docs/content/en/1.getting-started/3.installation.md) | npm, release binaries, and source installation. |
+| [Quickstart](./docs/content/en/1.getting-started/5.quickstart.md) | A first session from workspace trust through verification. |
+| [CLI reference](./docs/content/en/6.reference/cli.md) | Flags, subcommands, and validation rules. |
+| [Configuration](./docs/content/en/4.guides/configuration.md) | User and project settings. |
+| [Environment variables](./docs/content/en/6.reference/environment-variables.md) | Provider, sandbox, workspace, and telemetry variables. |
+| [Architecture](./docs/content/en/6.reference/architecture.md) | Packages, runtime, and build pipeline. |
+| [Changelog](./CHANGELOG.md) | Changes by release. |
+| [Roadmap](./ROADMAP.md) | Current direction and planned work. |
+| [Security policy](./SECURITY.md) | How to report a vulnerability. |
+| [Releases](https://github.com/eshanized/M31A/releases) | Binaries, checksums, and release notes. |
+| [npm package](https://www.npmjs.com/package/m31a) | Published CLI package. |
 
 ## FAQ
 
-### What is M31A?
+### Does M31A only work with NVIDIA models?
 
-M31A ([m31a.tonmoyinfrastructure.org](https://m31a.tonmoyinfrastructure.org/))
-is an open-source, terminal-first AI coding agent CLI written in TypeScript with
-built-in support for **NVIDIA NIM**, **Groq**, **OpenRouter**, **TokenRouter**,
-**OrcaRouter**, and **MCP**. It helps developers inspect codebases, analyze
-dependency impact, apply reviewed edits, run tests, control sessions remotely
-from Telegram, and automate CI/CD workflows.
+No. NVIDIA NIM is the default, but M31A also supports Groq, OpenRouter, TokenRouter, OrcaRouter, Cloudflare Workers AI, and custom OpenAI-compatible endpoints. Provider and model capabilities differ, especially around tool calling.
 
-### How do I install M31A?
+### Does M31A need Node.js?
 
-Run `npx m31a` to launch immediately without a global install, run
-`npm install --global m31a` (requires Node.js 20+) via
-[npm](https://www.npmjs.com/package/m31a), or download a standalone OS-native
-installer (`.pkg`, `.dmg`, `.deb`, `.rpm`, Arch `.pkg.tar.zst`, or Windows
-`.exe`) from [GitHub Releases](https://github.com/eshanized/M31A/releases) with
-no Node.js preinstallation required.
+The npm, npx, and source workflows need Node.js 20 or newer. The standalone release binaries bundle a Node.js runtime. Linux release binaries require glibc 2.28 or newer.
 
-### Can M31A run in CI/CD or headless scripts?
+### Can I use it without the interactive terminal UI?
 
-Yes. Use `m31a --prompt "..." --output-format json` or `stream-json` for
-machine-readable non-interactive execution in scripts and CI pipelines.
+Yes. Run `m31a --prompt "..."` and select `text`, `json`, or `stream-json` output. The same core agent runtime is used by interactive and headless sessions.
 
----
+### Does M31A search the web?
+
+M31A includes `web_fetch` for retrieving content from explicit URLs. It is not a general keyword search feature. For interactive website tasks, use the experimental Chrome Browser Agent instead.
+
+### Does M31A make changes without asking?
+
+That depends on your approval mode, workspace trust, policies, and sandbox configuration. The default mode asks before tool execution. `auto_edit` and especially `yolo` grant more autonomy, so use them deliberately.
+
+### Is the Browser Agent or voice input enabled by default?
+
+No. Browser automation and voice mode are experimental and require explicit configuration. Voice mode also needs `whisper.cpp`; browser automation needs Chrome.
 
 ## Contributing and support
 
-- Report bugs or request features through
-  [GitHub Issues](https://github.com/eshanized/M31A/issues).
-- Read [CONTRIBUTING.md](./CONTRIBUTING.md) before submitting a pull request.
-- Review the [project roadmap](./ROADMAP.md).
-- Report security vulnerabilities privately through
-  [GitHub Security Advisories](https://github.com/eshanized/M31A/security/advisories).
+M31A is open source, and contributions are welcome. Before opening a pull request, read [CONTRIBUTING.md](./CONTRIBUTING.md), link the change to an existing issue where required by the project guidelines, and update the relevant documentation alongside user-facing changes.
+
+- [Report a bug or request a feature](https://github.com/eshanized/M31A/issues)
+- [Contributing guide](./CONTRIBUTING.md)
+- [Security advisories](https://github.com/eshanized/M31A/security/advisories)
+- [Project roadmap](./ROADMAP.md)
 
 ## License
 
-M31A is maintained by **Eshan Roy** and released under the
-[MIT License](./LICENSE).
+M31A is maintained by [Eshan Roy](https://github.com/eshanized) and distributed under the [MIT License](./LICENSE).

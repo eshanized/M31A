@@ -10,7 +10,7 @@ description: सुरक्षित रिफैक्टरिंग के �
 
 ## पूर्व-आवश्यकताएं
 
-- किसी TypeScript, JavaScript, या Python रिपॉजिटरी में M31A `0.2.4` इंस्टॉल हो।
+- किसी TypeScript, JavaScript, या Python रिपॉजिटरी में M31A `0.2.5` इंस्टॉल हो।
 - आपके `PATH` पर एक stdio लैंग्वेज सर्वर (जैसे TypeScript/JavaScript के लिए
   `typescript-language-server` या Python के लिए `pyright-langserver`)। M31A कभी
   भी लैंग्वेज सर्वर को स्वतः इंस्टॉल नहीं करता; [Native LSP](/hi/guides/lsp) देखें।

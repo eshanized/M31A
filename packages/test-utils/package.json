@@ -1,6 +1,6 @@
 {
   "name": "@m31a/test-utils",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "private": true,
   "main": "src/index.ts",
   "author": "Eshan Roy",

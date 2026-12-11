@@ -33,7 +33,7 @@ M31A सादे Node स्क्रिप्ट्स, TypeScript प्र�
 
 ## सैंडबॉक्स इमेज
 
-`npm run build:sandbox` रूट `Dockerfile` से `ghcr.io/eshanized/m31a-sandbox:0.2.4` बनाता है। कंटेनर सैंडबॉक्स वर्कफ्लो [सैंडबॉक्सिंग](/hi/guides/sandboxing) में दस्तावेज़ है।
+`npm run build:sandbox` रूट `Dockerfile` से `ghcr.io/eshanized/m31a-sandbox:0.2.5` बनाता है। कंटेनर सैंडबॉक्स वर्कफ्लो [सैंडबॉक्सिंग](/hi/guides/sandboxing) में दस्तावेज़ है।
 
 ## सिंगल-एक्सीक्यूटेबल एप्लिकेशन्स
 

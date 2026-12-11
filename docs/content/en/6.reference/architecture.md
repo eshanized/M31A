@@ -33,8 +33,8 @@ than relative paths across workspaces.
 5. **Agent loop** — prompts are constructed with workspace context (`M31A.md`,
    include directories), sent through the active provider generator (`nvidia-nim`
    via `NvidiaNimContentGenerator`, or `groq` / `openrouter` / `tokenrouter` /
-   `orcarouter` / custom OpenAI-compatible providers via
-   `OpenAICompatibleChatGenerator`), and
+   `orcarouter` / `cloudflare-workers-ai` / custom OpenAI-compatible providers
+   via `OpenAICompatibleChatGenerator`), and
    streamed back into the Ink UI or headless output. Active provider and model
    selection can switch atomically at runtime via `Config.selectModel()`.
 6. **Tool execution** — tool calls pass through policy and approval checks,
@@ -47,11 +47,12 @@ than relative paths across workspaces.
 - **Provider registry & model catalogue** —
   `packages/core/src/providers/registry.ts` and
   `packages/core/src/providers/catalogue/` manage built-in (`nvidia-nim`,
-  `groq`, `openrouter`, `tokenrouter`, `orcarouter`) and custom providers,
-  per-provider discovery adapters, normalized model metadata/pricing, and
-  persistent catalogue caching. OrcaRouter's adapter normalizes its inline
-  `architecture`, `supported_endpoint_types`, `endpoint_capabilities`,
-  `supported_parameters`, and `pricing` fields without external metadata lookups.
+  `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `cloudflare-workers-ai`)
+  and custom providers, per-provider discovery adapters, normalized model
+  metadata/pricing, and persistent catalogue caching. OrcaRouter's adapter
+  normalizes its inline `architecture`, `supported_endpoint_types`,
+  `endpoint_capabilities`, `supported_parameters`, and `pricing` fields without
+  external metadata lookups.
 - **Content generators** —
   `packages/core/src/providers/openaiChatGenerator.ts` (generic OpenAI chat
   completions) and `packages/core/src/core/nvidiaNimContentGenerator.ts`

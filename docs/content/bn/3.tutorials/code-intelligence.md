@@ -10,7 +10,7 @@ description: নিরাপদে রিফ্যাক্টর করার �
 
 ## পূর্বশর্ত
 
-- একটি TypeScript, JavaScript বা Python রিপোজিটরিতে M31A `0.2.4` ইনস্টল থাকা।
+- একটি TypeScript, JavaScript বা Python রিপোজিটরিতে M31A `0.2.5` ইনস্টল থাকা।
 - আপনার `PATH`-এ একটি stdio ল্যাঙ্গুয়েজ সার্ভার (যেমন TypeScript/JavaScript-এর
   জন্য `typescript-language-server` বা Python-এর জন্য `pyright-langserver`)। M31A
   কখনোই স্বয়ংক্রিয়ভাবে ল্যাঙ্গুয়েজ সার্ভার ইনস্টল করে না;

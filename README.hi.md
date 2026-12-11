@@ -5,7 +5,7 @@
 <h1 align="center">M31A — ओपन-सोर्स टर्मिनल AI कोडिंग एजेंट</h1>
 
 <p align="center">
-  <strong>NVIDIA NIM, Groq, OpenRouter, TokenRouter, OrcaRouter, MCP और Telegram Remote Assistant द्वारा संचालित टर्मिनल-आधारित AI कोडिंग एजेंट CLI।</strong>
+  <strong>NVIDIA NIM, Groq, OpenRouter, TokenRouter, OrcaRouter, Cloudflare Workers AI, MCP और Telegram Remote Assistant द्वारा संचालित टर्मिनल-आधारित AI कोडिंग एजेंट CLI।</strong>
 </p>
 
 <p align="center">
@@ -21,7 +21,7 @@
   <a href="https://github.com/eshanized/M31A/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/eshanized/M31A/ci.yml?branch=master&label=CI" alt="CI बिल्ड की स्थिति" /></a>
   <a href="https://github.com/eshanized/M31A"><img src="https://img.shields.io/github/stars/eshanized/M31A?style=flat" alt="GitHub स्टार" /></a>
   <a href="https://m31a.tonmoyinfrastructure.org/"><img src="https://img.shields.io/badge/Website-M31A-ff5a4a" alt="आधिकारिक M31A वेबसाइट" /></a>
-  <a href="https://eshanized.is-a.dev/M31A/"><img src="https://img.shields.io/badge/Docs-VitePress-646CFF" alt="M31A VitePress दस्तावेज़" /></a>
+  <a href="https://eshanized.is-a.dev/M31A/"><img src="https://img.shields.io/badge/Docs-Docus-00DC82" alt="M31A Docus दस्तावेज़" /></a>
   <a href="https://build.nvidia.com/"><img src="https://img.shields.io/badge/Powered_by-NVIDIA_NIM-76B900" alt="NVIDIA NIM द्वारा संचालित" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="MIT लाइसेंस" /></a>
 </p>
@@ -49,8 +49,9 @@
 संगत) से संचालित M31A सीधे आपके शेल में इंटरैक्टिव TypeScript/Ink टर्मिनल UI,
 **Model Context Protocol (MCP)** टूल इंटीग्रेशन, **Agent Skills**, **लाइफ़साइकल
 हुक**, **Telegram Remote Assistant (`m31a remote`)** और सैंडबॉक्स में कमांड
-चलाने की सुविधा के साथ काम करता है। **NVIDIA NIM**, **Groq**, **OpenRouter**, और
-**TokenRouter**, और **OrcaRouter** अंतर्निहित प्रदाता के रूप में समर्थित हैं।
+चलाने की सुविधा के साथ काम करता है। **NVIDIA NIM**, **Groq**, **OpenRouter**,
+**TokenRouter**, **OrcaRouter**, और **Cloudflare Workers AI** अंतर्निहित प्रदाता
+के रूप में समर्थित हैं।
 
 <p align="center">
   <img src="./.screenshots/start-screen.png" alt="M31A टर्मिनल इंटरफ़ेस में वर्कस्पेस संदर्भ, diff टूल और एजेंट नियंत्रण" width="900" />
@@ -89,7 +90,7 @@
   (Linux पर `glibc >= 2.28`)
 - **npm / npx / सोर्स:** **Node.js 20** या नया (`>=20.0.0`)
 - प्रमाणीकरण के लिए **[NVIDIA API key](https://build.nvidia.com/)** (या Groq /
-  OpenRouter / TokenRouter / OrcaRouter)
+  OpenRouter / TokenRouter / OrcaRouter / Cloudflare Workers AI)
 
 ### npm से चलाएँ
 
@@ -206,22 +207,26 @@ m31a --prompt "Run tests" --output-format stream-json
 
 ### CLI subcommands
 
-| कमांड             | काम                                                                  |
-| ----------------- | -------------------------------------------------------------------- |
-| `m31a mcp`        | MCP servers जोड़ें, हटाएँ, सक्षम/अक्षम करें और सूची देखें            |
-| `m31a extensions` | M31A extensions इंस्टॉल और प्रबंधित करें                             |
-| `m31a skills`     | दोबारा इस्तेमाल किए जा सकने वाले Agent Skills देखें और प्रबंधित करें |
-| `m31a hooks`      | लाइफ़साइकल hooks माइग्रेट और प्रबंधित करें                           |
-| `m31a models`     | मॉडल कॉन्फ़िगरेशन देखें और प्रबंधित करें                             |
-| `m31a hub`        | लोकल background hub daemon प्रबंधित करें                             |
-| `m31a schedule`   | निर्धारित runs बनाएँ, सूची देखें, चलाएँ और हटाएँ                     |
-| `m31a connect`    | चैट connector इंटीग्रेशन प्रबंधित करें                               |
+| कमांड             | काम                                                                                         |
+| ----------------- | ------------------------------------------------------------------------------------------- |
+| `m31a mcp`        | MCP servers जोड़ें, हटाएँ, सक्षम/अक्षम करें और सूची देखें                                   |
+| `m31a extensions` | M31A extensions इंस्टॉल और प्रबंधित करें                                                    |
+| `m31a skills`     | दोबारा इस्तेमाल किए जा सकने वाले Agent Skills देखें और प्रबंधित करें                        |
+| `m31a hooks`      | लाइफ़साइकल hooks माइग्रेट और प्रबंधित करें                                                  |
+| `m31a models`     | मॉडल कॉन्फ़िगरेशन देखें और प्रबंधित करें                                                    |
+| `m31a remote`     | Telegram setup, gateway daemon, pairing और remote control का guided प्रबंधन                 |
+| `m31a space`      | `.m31a/.space/` Engineering Workspace, specs, tasks, validation और acceptance प्रबंधित करें |
+| `m31a hub`        | लोकल background hub daemon प्रबंधित करें                                                    |
+| `m31a schedule`   | निर्धारित runs बनाएँ, सूची देखें, चलाएँ और हटाएँ                                            |
+| `m31a connect`    | चैट connector इंटीग्रेशन प्रबंधित करें                                                      |
 
 ### मुख्य interactive slash commands
 
 | Slash command | काम                                                                                   |
 | ------------- | ------------------------------------------------------------------------------------- |
 | `/impact`     | स्थिर dependency graph देखें (`status`, `index`, `file`, `symbol`, `diff`, `explain`) |
+| `/space`      | Engineering Workspace डायलॉग खोलें या `.m31a/.space/` स्थिति देखें                    |
+| `/opencode`   | OpenCode sessions की सूची देखें, refresh करें या continue करें                        |
 | `/auth`       | NVIDIA NIM या provider प्रमाणीकरण इंटरैक्टिव रूप से सेट करें                          |
 | `/mcp`        | जुड़े हुए Model Context Protocol servers और tools देखें                               |
 | `/skills`     | विशेष Agent Skills खोजें और सक्रिय करें                                               |
@@ -235,6 +240,12 @@ m31a --prompt "Run tests" --output-format stream-json
 - **कोडबेस को समझने वाले agent workflows:** फ़ाइलें देखें, ripgrep से कोड खोजें,
   patches के ज़रिए संपादन करें, shell commands चलाएँ और git diffs की समीक्षा
   करें।
+- **Engineering Workspace (`m31a space`):** `.m31a/.space/` में project-scoped
+  specs, ADRs, milestones, canonical tasks, validation evidence और human
+  acceptance रखें, साथ में चार-टैब वाला `/space` डायलॉग और model-facing tools।
+- **External session continuation:** मौजूदा OpenCode sessions खोजें और redacted
+  transcripts तथा read-only external tool activity preservation के साथ उन्हें
+  M31A में continue करें।
 - **NVIDIA NIM मॉडल समर्थन:** provider और model configuration system से NVIDIA
   NIM और OpenAI-संगत मॉडल कॉन्फ़िगर करें।
 - **M31A Impact code intelligence:** बदलाव लागू करने से पहले callers, importers

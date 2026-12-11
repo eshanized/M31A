@@ -49,7 +49,7 @@ export M31A_SANDBOX=podman     # force Podman
 auto-detects Seatbelt; Docker and Podman require explicit opt-in.
 
 Build the image once with `npm run build:all`. The image is
-`ghcr.io/eshanized/m31a-sandbox:0.2.4`. The project directory and system temp
+`ghcr.io/eshanized/m31a-sandbox:0.2.5`. The project directory and system temp
 directory are mounted read-write, and created files are mapped to your host
 user/group. The container is started and removed automatically.
 
