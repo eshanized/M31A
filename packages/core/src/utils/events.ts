@@ -145,6 +145,14 @@ export interface RetryAttemptPayload {
   promptId?: string;
 }
 
+/** Server-reported OpenRouter platform rate-limit details from a 429 response. */
+export interface OpenRouterRateLimitPayload {
+  limit?: number;
+  remaining?: number;
+  reset?: string;
+  retryAfter?: string;
+}
+
 /**
  * Payload for the 'consent-request' event.
  */
@@ -204,6 +212,7 @@ export enum CoreEvent {
   AgentsRefreshed = 'agents-refreshed',
   AdminSettingsChanged = 'admin-settings-changed',
   RetryAttempt = 'retry-attempt',
+  OpenRouterRateLimit = 'openrouter-rate-limit',
   ConsentRequest = 'consent-request',
   McpProgress = 'mcp-progress',
   AgentsDiscovered = 'agents-discovered',
@@ -238,6 +247,7 @@ export interface CoreEvents extends ExtensionEvents {
   [CoreEvent.AgentsRefreshed]: never[];
   [CoreEvent.AdminSettingsChanged]: never[];
   [CoreEvent.RetryAttempt]: [RetryAttemptPayload];
+  [CoreEvent.OpenRouterRateLimit]: [OpenRouterRateLimitPayload];
   [CoreEvent.ConsentRequest]: [ConsentRequestPayload];
   [CoreEvent.McpProgress]: [McpProgressPayload];
   [CoreEvent.AgentsDiscovered]: [AgentsDiscoveredPayload];

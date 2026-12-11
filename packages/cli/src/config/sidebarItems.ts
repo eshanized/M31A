@@ -22,6 +22,12 @@ export const ALL_ITEMS = [
     description: 'Current model identifier',
   },
   {
+    id: 'openrouter-quota',
+    header: 'OpenRouter quota',
+    description:
+      'OpenRouter free-model daily allowance and observed requests per minute',
+  },
+  {
     id: 'context-used',
     header: 'context',
     description: 'Percentage of context window used',
@@ -65,6 +71,7 @@ export const DEFAULT_ORDER = [
   'git-branch',
   'sandbox',
   'model-name',
+  'openrouter-quota',
   'context-used',
   'memory-usage',
   'session-id',
@@ -77,7 +84,13 @@ export const DEFAULT_ORDER = [
 export function deriveItemsFromLegacySettings(
   settings: MergedSettings,
 ): string[] {
-  const defaults = ['workspace', 'git-branch', 'sandbox', 'model-name'];
+  const defaults = [
+    'workspace',
+    'git-branch',
+    'sandbox',
+    'model-name',
+    'openrouter-quota',
+  ];
   const items = [...defaults];
 
   const remove = (arr: string[], id: string) => {

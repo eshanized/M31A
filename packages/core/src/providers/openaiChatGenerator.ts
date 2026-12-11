@@ -46,6 +46,7 @@ import {
 } from '../core/nvidiaNimProtocolHelpers.js';
 import type { LlmRole } from '../telemetry/llmRole.js';
 import { extractSafeRateLimitHeaders } from '../utils/retryPolicy.js';
+import { coreEvents, CoreEvent } from '../utils/events.js';
 import {
   GROQ_PROVIDER_ID,
   NVIDIA_NIM_PROVIDER_ID,
@@ -666,6 +667,29 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
     }
     const safeDetail = redactSecret(messageDetail, this.apiKey);
     const safeHeaders = extractSafeRateLimitHeaders(res.headers);
+    if (
+      res.status === 429 &&
+      this.behavior.providerId === OPENROUTER_PROVIDER_ID
+    ) {
+      const limitHeader = res.headers.get('x-ratelimit-limit');
+      const remainingHeader = res.headers.get('x-ratelimit-remaining');
+      // These headers identify an OpenRouter platform limit. A bare upstream
+      // provider 429 must not be reported as exhaustion of the OpenRouter key.
+      if (limitHeader !== null || remainingHeader !== null) {
+        const limit = Number(limitHeader);
+        const remaining = Number(remainingHeader);
+        const reset = res.headers.get('x-ratelimit-reset');
+        const retryAfter = res.headers.get('retry-after');
+        coreEvents.emit(CoreEvent.OpenRouterRateLimit, {
+          ...(Number.isFinite(limit) && limit >= 0 ? { limit } : {}),
+          ...(Number.isFinite(remaining) && remaining >= 0
+            ? { remaining }
+            : {}),
+          ...(reset ? { reset } : {}),
+          ...(retryAfter ? { retryAfter } : {}),
+        });
+      }
+    }
     throw new ApiError({
       message: `${prefix} ${res.status}: ${safeDetail}`,
       status: res.status,
