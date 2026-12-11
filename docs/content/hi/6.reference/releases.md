@@ -9,7 +9,8 @@ M31A [GitHub Releases](https://github.com/eshanized/M31A/releases) के मा
 
 | वर्जन | पब्लिश्ड | रिलीज नोट्स |
 | --- | --- | --- |
-| `v0.2.4` | 2026-12-07 | [Changelog](https://github.com/eshanized/M31A/blob/master/CHANGELOG.md) |
+| `v0.2.5` | 2026-12-11 | [Changelog](https://github.com/eshanized/M31A/blob/master/CHANGELOG.md) |
+| `v0.2.4` | 2026-12-07 | [नोट्स](https://github.com/eshanized/M31A/releases/tag/v0.2.4) |
 | `v0.2.3` | 2026-12-05 | [नोट्स](https://github.com/eshanized/M31A/releases/tag/v0.2.3) |
 | `v0.2.2` | 2026-12-03 | [नोट्स](https://github.com/eshanized/M31A/releases/tag/v0.2.2) |
 | `v0.2.1` | 2026-12-02 | [नोट्स](https://github.com/eshanized/M31A/releases/tag/v0.2.1) |
@@ -24,7 +25,7 @@ M31A [GitHub Releases](https://github.com/eshanized/M31A/releases) के मा
 | `v0.1.8` | 2026-10-13 | [नोट्स](https://github.com/eshanized/M31A/releases/tag/v0.1.8) |
 | `v0.1.7` | 2026-10-11 | [नोट्स](https://github.com/eshanized/M31A/releases/tag/v0.1.7) |
 
-यहां डॉक्यूमेंटेड npm पैकेज वर्जन `0.2.4` है। किसी दिए गए टैग के लिए निर्णायक चेंज लिस्ट के लिए हमेशा आधिकारिक रिलीज नोट्स देखें।
+यहां डॉक्यूमेंटेड npm पैकेज वर्जन `0.2.5` है। किसी दिए गए टैग के लिए निर्णायक चेंज लिस्ट के लिए हमेशा आधिकारिक रिलीज नोट्स देखें।
 
 ## आर्टिफैक्ट प्रकार
 
@@ -33,13 +34,13 @@ M31A [GitHub Releases](https://github.com/eshanized/M31A/releases) के मा
 - **सोर्स टारबॉल्स** — रिपॉजिटरी टैग्स से जनरेटेड।
 - **बंडल आर्काइव्स** — esbuild-बंडल्ड CLI प्लस एसेट्स।
 - **SEA बाइनरी** — Linux (x64/arm64), macOS (arm64/x64), और Windows (x64) के लिए सिंगल-एक्सीक्यूटेबल एप्लिकेशन्स।
-- **सैंडबॉक्स इमेज** — `ghcr.io/eshanized/m31a-sandbox:0.2.4`।
+- **सैंडबॉक्स इमेज** — `ghcr.io/eshanized/m31a-sandbox:0.2.5`।
 
 ## डाउनलोड वेरिफाई करना
 
 ```bash
 sha256sum -c SHA256SUMS.txt --ignore-missing
-sudo apt install ./m31a_0.2.4_amd64.deb
+sudo apt install ./m31a_0.2.5_amd64.deb
 m31a --version
 ```
 

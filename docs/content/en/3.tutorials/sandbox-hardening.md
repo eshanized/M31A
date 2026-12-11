@@ -135,7 +135,7 @@ export M31A_SANDBOX=docker      # or podman, or true for auto-detect
 ```
 
 Build the image once from a checkout with `npm run build:all`. The default
-image is `ghcr.io/eshanized/m31a-sandbox:0.2.4`; override it with
+image is `ghcr.io/eshanized/m31a-sandbox:0.2.5`; override it with
 `M31A_SANDBOX_IMAGE`. The project directory and system temp directory are
 mounted read-write, and created files are mapped to your host user.
 

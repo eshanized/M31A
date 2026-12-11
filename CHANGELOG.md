@@ -8,16 +8,41 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [v0.2.5] - 2026-12-11
+
 ### Added
 
-- **OpenCode slash commands (`@m31a/cli`, `docs/`):** Added `/opencode` (with
-  `list`, `refresh`, `status`, and direct
-  `continue <number|session-id> [projectDirectory]` subcommands) plus
-  `/resume opencode` and `/chat opencode` aliases, so discovered OpenCode
-  sessions can be opened and continued directly from the prompt without first
-  opening `/resume` and switching views. The session browser now accepts an
-  initial native/external view, and direct continuation reuses the existing
-  `handleContinueExternalSession` import path.
+- **M31A Engineering Workspace core (`@m31a/core`, `docs/`):** Added a
+  project-scoped `.m31a/.space/` workspace for charter, PRD, TRD, architecture,
+  research, ADR, milestone, acceptance-matrix, and Work Package documents, plus
+  a locked, checksum-verified per-project runtime store for canonical tasks,
+  dependency edges, validation fingerprints, plan-review verdicts, and
+  acceptance history. Added bounded independent plan review, a canonical task
+  state machine shared with tracker and team tasks, impact-aware execution
+  batching, deterministic validation fingerprints with staleness detection,
+  secret-redacted real command execution, independent verification, and human
+  acceptance with automatic gap-closure Work Packages.
+- **Engineering Workspace interfaces, agents, and documentation (`@m31a/core`,
+  `@m31a/cli`, `docs/`):** Added the `m31a space` CLI (`init`, `discover`,
+  `status`, `consistency`, `stale`, `plan-review`, `verify`, `accept`), the
+  four-tab `/space` TUI dialog, an ACP `space` command, the `space_query`,
+  `space_manage`, and `space_validate` tools, engineering specialist prompts,
+  and English, Hindi, and Bangla concepts, guides, and tutorials.
+- **Cloudflare Workers AI built-in provider (`@m31a/core`, `@m31a/cli`,
+  `docs/`):** Added `cloudflare-workers-ai` with `CLOUDFLARE_API_TOKEN`,
+  `CLOUDFLARE_ACCOUNT_ID`, and optional `CLOUDFLARE_MODEL`, account-scoped
+  OpenAI-compatible Chat Completions transport, live model-search discovery with
+  V4 result parsing, pagination, ETag and error handling, explicit tool-calling
+  capability gating, CLI authentication/readiness feedback for the separate
+  Account ID, and provider documentation (`#157`).
+- **OrcaRouter built-in provider (`@m31a/core`, `@m31a/cli`):** Added
+  first-class `orcarouter` provider with isolated `ORCAROUTER_API_KEY`,
+  `ORCAROUTER_BASE_URL`, and `ORCAROUTER_MODEL` configuration (default model
+  `orcarouter/auto`), live `/v1/models` discovery with chat-compatibility
+  filtering, OpenAI Chat Completions transport (streaming, tool calling, usage
+  metadata), credential storage via `/auth` and `/model`, and model browser,
+  CLI, and documentation coverage. M31A's NIM `auto` alias and thinking
+  extensions are never sent to OrcaRouter.
 - **OpenCode External Session Continuation (`@m31a/core`, `@m31a/cli`,
   `docs/`):** Added automatic non-blocking OpenCode discovery
   (`OpenCodeDiscoveryService` via local OpenCode HTTP API and executable/CLI
@@ -30,14 +55,46 @@ and this project adheres to
   an interactive **Continue in M31A** Session Browser workflow
   (`ExternalSessionsPanel`, `useSessionBrowser`) with unit, UI, and integration
   tests plus guide and reference documentation.
-- **OrcaRouter built-in provider (`@m31a/core`, `@m31a/cli`):** Added
-  first-class `orcarouter` provider with isolated `ORCAROUTER_API_KEY`,
-  `ORCAROUTER_BASE_URL`, and `ORCAROUTER_MODEL` configuration (default model
-  `orcarouter/auto`), live `/v1/models` discovery with chat-compatibility
-  filtering, OpenAI Chat Completions transport (streaming, tool calling, usage
-  metadata), credential storage via `/auth` and `/model`, and model browser,
-  CLI, and documentation coverage. M31A's NIM `auto` alias and thinking
-  extensions are never sent to OrcaRouter.
+- **OpenCode slash commands (`@m31a/cli`, `docs/`):** Added `/opencode` (with
+  `list`, `refresh`, `status`, and direct
+  `continue <number|session-id> [projectDirectory]` subcommands) plus
+  `/resume opencode` and `/chat opencode` aliases, so discovered OpenCode
+  sessions can be opened and continued directly from the prompt without first
+  opening `/resume` and switching views. The session browser now accepts an
+  initial native/external view, and direct continuation reuses the existing
+  `handleContinueExternalSession` import path.
+- **`m31a-qa-bot` webhook service (`integrations/m31a-qa-bot`):** Added a
+  Vercel-ready GitHub webhook service with signature validation, GitHub App
+  authentication, deterministic checks, LLM-assisted review, retry/backoff
+  handling, and unit tests.
+- **Bundled Lightpanda runtime (`scripts/`, `packaging/`, `sea/`):** Bundled the
+  Lightpanda headless browser binary into SEA and OS-native installer builds,
+  added `npm run download:lightpanda`, and retained runtime fallbacks when the
+  bundled binary is unavailable.
+
+### Changed
+
+- **Documentation platform migrated to Docus (`docs/`, `scripts/`,
+  `.github/workflows/docs.yml`):** Replaced the VitePress `website/` tree with a
+  Docus/Nuxt 4 site under `docs/content/{en,hi,bn}`, added locale parity,
+  navigation, code-fence, and internal-route validation, updated GitHub Pages
+  deployment for `docs/.output/public`, and adapted npm README link rewriting
+  and build/release scripts to the new layout. Refreshed English, Hindi, and
+  Bangla onboarding, provider, Engineering Workspace, code-intelligence, and
+  reference pages.
+- **Provider-neutral external CLI execution (`@m31a/core`, `@m31a/cli`,
+  `#149`):** Removed hard-coded external-assistant permission profiles while
+  preserving generic shell execution, effective/login-shell PATH discovery, and
+  approval-controlled access for general developer tools.
+- **CLI settings and interface refresh (`@m31a/cli`):** Redesigned the settings
+  workspace, added reduced-motion accessibility support and an extension
+  registry explore view, adopted the botanical sage default palette with a
+  clearer red accent, and updated the About, provider/model setup, and terminal
+  compatibility surfaces.
+- **Provider catalogue enrichment (`@m31a/core`, `@m31a/cli`):** Enriched NVIDIA
+  NIM and TokenRouter discovery with pricing and model metadata, and surfaced
+  Cloudflare Account ID readiness and validation across `/auth`, `/model`, and
+  provider status.
 
 ### Removed
 
@@ -47,6 +104,46 @@ and this project adheres to
   tool-error constants, `EXA_API_KEY` configuration requirements, and associated
   UI/policy/documentation references, consolidating built-in web retrieval on
   `web_fetch`.
+- **Vendor-specific AI assistant and Antigravity integrations (`@m31a/core`,
+  `@m31a/cli`):** Removed Antigravity installer, banner, help-routing, IDE
+  detection, editor registration, and terminal setup special cases, along with
+  unused Google, GCP, Gaxios, and Antigravity CLI installer code.
+
+### Fixed
+
+- **M31A Impact correctness (`@m31a/core`, `#150`):** Verified SHA-256 content
+  even when size and modification time were unchanged, re-resolved existing
+  importers when new source files changed resolution precedence, corrected
+  TypeScript/Python extraction and package-export handling, honored declared
+  export targets and configuration inheritance, and added bounded dependency
+  closure checks so team scheduling does not treat unproven independence as
+  safe.
+- **Streaming and interrupted-turn recovery (`@m31a/core`, `@m31a/cli`, `#153`,
+  `#161`, `#162`):** Persisted streaming assistant output and recovered
+  interrupted turns across process death, preserved continuation context,
+  interruption causes, and partial agent findings, added explicit `timed_out`
+  subagent state and shared terminal-state mapping, and prevented timed-out or
+  failed children from being rendered as completed or still running.
+- **WebFetch bounded execution and progress (`@m31a/core`, `#166`, `#168`):**
+  Added a 90-second overall deadline, 45-second per-URL deadline, 5-second DNS
+  preflight deadline, a two-attempt HTTP cap with deterministic retry delay,
+  three-URL concurrent fetching with stable ordering, live stage output, and
+  preservation of retrieved content when summarization exceeds the deadline.
+- **Remote Assistant and integration reliability (`@m31a/cli`,
+  `integrations/`):** Hardened gateway lock ordering, idempotency, approvals,
+  and setup probes; repaired Telegram Serverless callbacks, atomic update
+  claims, and retention; and added CI validation for the remote integrations.
+- **Windows sandbox and compatibility (`@m31a/core`, `@m31a/cli`, `sea/`):**
+  Made Windows ACL setup fail closed with descriptor restore and journal
+  recovery, labeled existing descendants for mandatory integrity checks, aligned
+  sandbox images and shell/PATH handling, and stabilized Windows snapshot,
+  cleanup, and integration-test behavior.
+- **npm release manifest (`scripts/prepare-npm-release.js`):** Included runtime
+  dependencies in the published npm package metadata so the registry reflects
+  the libraries shipped in the bundled CLI.
+- **Test infrastructure (`@m31a/core`, `@m31a/cli`, `scripts/`):** Failed on
+  missing mock exports, fixed listener leaks and shell-process cleanup, and
+  refreshed stale snapshots and fixtures.
 
 ## [v0.2.4] - 2026-12-07
 
@@ -246,7 +343,7 @@ and this project adheres to
   prompt architecture phases (Phases C, D, and F), runtime security hardening,
   API key sanitization, and summarization prompt updates.
 - **Documentation & build tooling:** Added
-  [M31A Impact guide](website/docs/guides/impact-analysis.md) and
+  [M31A Impact guide](docs/content/en/4.guides/impact-analysis.md) and
   `install-local` / `uninstall-local` targets in `Makefile`.
 
 ### Changed

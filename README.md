@@ -5,7 +5,7 @@
 <h1 align="center">M31A — Open-Source Terminal AI Coding Agent</h1>
 
 <p align="center">
-  <strong>Terminal-first AI coding agent, static dependency analyzer, and Telegram-controllable CLI powered by NVIDIA NIM, Groq, OpenRouter, TokenRouter, OrcaRouter, and MCP.</strong>
+  <strong>Terminal-first AI coding agent, static dependency analyzer, and Telegram-controllable CLI powered by NVIDIA NIM, Groq, OpenRouter, TokenRouter, OrcaRouter, Cloudflare Workers AI, and MCP.</strong>
 </p>
 
 <p align="center">
@@ -21,7 +21,7 @@
   <a href="https://github.com/eshanized/M31A/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/eshanized/M31A/ci.yml?branch=master&label=CI" alt="CI build status" /></a>
   <a href="https://github.com/eshanized/M31A"><img src="https://img.shields.io/github/stars/eshanized/M31A?style=flat" alt="GitHub stars" /></a>
   <a href="https://m31a.tonmoyinfrastructure.org/"><img src="https://img.shields.io/badge/Website-M31A-ff5a4a" alt="Official M31A website" /></a>
-  <a href="https://eshanized.is-a.dev/M31A/"><img src="https://img.shields.io/badge/Docs-VitePress-646CFF" alt="M31A VitePress documentation" /></a>
+  <a href="https://eshanized.is-a.dev/M31A/"><img src="https://img.shields.io/badge/Docs-Docus-00DC82" alt="M31A Docus documentation" /></a>
   <a href="https://build.nvidia.com/"><img src="https://img.shields.io/badge/Powered_by-NVIDIA_NIM-76B900" alt="Powered by NVIDIA NIM" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="MIT license" /></a>
 </p>
@@ -50,12 +50,13 @@ Available from
 [m31a.tonmoyinfrastructure.org](https://m31a.tonmoyinfrastructure.org/),
 [npm (`m31a`)](https://www.npmjs.com/package/m31a), and OS-native installers on
 [GitHub Releases](https://github.com/eshanized/M31A/releases), M31A supports
-**NVIDIA NIM**, **Groq**, **OpenRouter**, **TokenRouter**, **OrcaRouter**, and
-custom OpenAI-compatible endpoints inside an interactive TypeScript/Ink terminal
-UI, with **Model Context Protocol (MCP)** tools, **Agent Skills**, **lifecycle
-hooks**, **Telegram Remote Assistant (`m31a remote`)**, sandboxed execution, and
-an **agentic execution runtime** featuring **M31A Impact**, **Telegram Remote
-Assistant (`m31a remote`)**, and **native cross-platform installers**.
+**NVIDIA NIM**, **Groq**, **OpenRouter**, **TokenRouter**, **OrcaRouter**,
+**Cloudflare Workers AI**, and custom OpenAI-compatible endpoints inside an
+interactive TypeScript/Ink terminal UI, with **Model Context Protocol (MCP)**
+tools, **Agent Skills**, **lifecycle hooks**, **Telegram Remote Assistant
+(`m31a remote`)**, sandboxed execution, and an **agentic execution runtime**
+featuring **M31A Impact**, **Telegram Remote Assistant (`m31a remote`)**, and
+**native cross-platform installers**.
 
 <p align="center">
   <img src="./.screenshots/start-screen.png" alt="M31A terminal AI coding agent interface displaying workspace context, diff tools, and agent controls" width="900" />
@@ -70,10 +71,11 @@ Assistant (`m31a remote`)**, and **native cross-platform installers**.
   (`.pkg`/`.dmg`, `.deb`, `.rpm`, Arch `.pkg.tar.zst`, portable Windows `.exe`)
   with bundled Node.js SEA runtimes requiring zero preinstalled Node.js.
 - **Multi-provider routing (`NIM`, `Groq`, `OpenRouter`, `TokenRouter`,
-  `OrcaRouter`):** Connect directly to NVIDIA NIM (including Nemotron, DeepSeek,
-  Llama, and Qwen coding models), Groq, OpenRouter, TokenRouter, OrcaRouter, or
-  custom OpenAI-compatible endpoints with live catalogue search and model
-  switching via `/model`.
+  `OrcaRouter`, `Cloudflare Workers AI`):** Connect directly to NVIDIA NIM
+  (including Nemotron, DeepSeek, Llama, and Qwen coding models), Groq,
+  OpenRouter, TokenRouter, OrcaRouter, Cloudflare Workers AI, or custom
+  OpenAI-compatible endpoints with live catalogue search and model switching via
+  `/model`.
 - **Static Impact Analysis (`M31A Impact`):** Built-in dependency graph indexer
   for TypeScript, JavaScript, JSON manifests, and Python so both you and the
   agent know what a change affects before editing.
@@ -322,6 +324,7 @@ including `--worktree` and `--sandbox` platform requirements.
 | `m31a hooks`      | Migrate and manage lifecycle hooks                                                                                                                           |
 | `m31a models`     | List and manage model configurations                                                                                                                         |
 | `m31a remote`     | Guided Telegram setup, gateway daemon, pairing, and remote control (`setup`, `start`, `connect`, `stop`, `status`, `pair`, `workspaces`, `config`, `doctor`) |
+| `m31a space`      | Manage the `.m31a/.space/` Engineering Workspace, specs, tasks, validations, and acceptance                                                                  |
 | `m31a hub`        | Manage the local background hub daemon                                                                                                                       |
 | `m31a schedule`   | Create, list, trigger, and delete scheduled runs                                                                                                             |
 | `m31a connect`    | Manage chat connector integrations                                                                                                                           |
@@ -331,6 +334,8 @@ including `--worktree` and `--sandbox` platform requirements.
 | Slash Command | Purpose                                                                                  |
 | ------------- | ---------------------------------------------------------------------------------------- |
 | `/impact`     | Inspect static dependency graph (`status`, `index`, `file`, `symbol`, `diff`, `explain`) |
+| `/space`      | Open the Engineering Workspace dialog or inspect `.m31a/.space/` state                   |
+| `/opencode`   | List, refresh, or continue discovered OpenCode sessions                                  |
 | `/auth`       | Configure NVIDIA NIM or provider authentication interactively                            |
 | `/mcp`        | Inspect connected Model Context Protocol servers and tools                               |
 | `/skills`     | Discover and activate specialized Agent Skills                                           |
@@ -341,10 +346,16 @@ including `--worktree` and `--sandbox` platform requirements.
 
 - **Codebase-aware agent workflows:** Explore files, search code with ripgrep,
   edit through patches, execute shell commands, and review git diffs.
+- **Engineering Workspace (`m31a space`):** Keep project-scoped specs, ADRs,
+  milestones, canonical tasks, validation evidence, and human acceptance in
+  `.m31a/.space/`, with a four-tab `/space` dialog and model-facing tools.
+- **External session continuation:** Discover existing OpenCode sessions and
+  continue them inside M31A with redacted transcripts and read-only external
+  tool activity preservation.
 - **Multi-provider intelligence (`NIM`, `Groq`, `OpenRouter`, `TokenRouter`,
-  `OrcaRouter`):** Configure built-in or custom OpenAI-compatible endpoints,
-  search live model catalogues in `/model`, and switch providers without
-  restarting sessions.
+  `OrcaRouter`, `Cloudflare Workers AI`):** Configure built-in or custom
+  OpenAI-compatible endpoints, search live model catalogues in `/model`, and
+  switch providers without restarting sessions.
 - **OS-native installers & standalone SEA binaries:** Distribute and install
   directly on Windows (standalone `.exe` / `.zip`), macOS Intel/Apple Silicon
   (`.pkg`, `.dmg`), and Linux x86_64/ARM64 (`.deb`, `.rpm`, Arch `.pkg.tar.zst`)
@@ -514,9 +525,9 @@ Before contributing code or documentation, read
 M31A ([m31a.tonmoyinfrastructure.org](https://m31a.tonmoyinfrastructure.org/))
 is an open-source, terminal-first AI coding agent CLI written in TypeScript with
 built-in support for **NVIDIA NIM**, **Groq**, **OpenRouter**, **TokenRouter**,
-**OrcaRouter**, and **MCP**. It helps developers inspect codebases, analyze
-dependency impact, apply reviewed edits, run tests, control sessions remotely
-from Telegram, and automate CI/CD workflows.
+**OrcaRouter**, **Cloudflare Workers AI**, and **MCP**. It helps developers
+inspect codebases, analyze dependency impact, apply reviewed edits, run tests,
+control sessions remotely from Telegram, and automate CI/CD workflows.
 
 ### How do I install M31A?
 
