@@ -439,10 +439,7 @@ class WebFetchToolInvocation extends BaseToolInvocation<
   private getMaxWebFetchAttempts(): number {
     return Math.max(
       1,
-      Math.min(
-        WEB_FETCH_MAX_ATTEMPTS,
-        this.context.config.getMaxAttempts(),
-      ),
+      Math.min(WEB_FETCH_MAX_ATTEMPTS, this.context.config.getMaxAttempts()),
     );
   }
 
@@ -597,13 +594,7 @@ class WebFetchToolInvocation extends BaseToolInvocation<
         jitterRatio: 0,
         retryFetchErrors: this.context.config.getRetryFetchErrors(),
         onRetry: (attempt, error, delayMs) =>
-          this.handleRetry(
-            attempt,
-            error,
-            delayMs,
-            maxAttempts,
-            updateOutput,
-          ),
+          this.handleRetry(attempt, error, delayMs, maxAttempts, updateOutput),
         signal,
       },
     );
@@ -1432,11 +1423,7 @@ Response: ${rawResponseText}`,
 
     // Always retrieve page content over HTTP before invoking an LLM. Provider
     // URL-context support is optional and must never be treated as evidence.
-    const result = await this.fetchAndSummarize(
-      toFetch,
-      signal,
-      updateOutput,
-    );
+    const result = await this.fetchAndSummarize(toFetch, signal, updateOutput);
     if (result.error) {
       return result;
     }

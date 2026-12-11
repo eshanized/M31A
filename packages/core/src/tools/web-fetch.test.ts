@@ -483,118 +483,107 @@ describe('WebFetchTool', () => {
       expect(fetchUtils.fetchWithTimeout).not.toHaveBeenCalled();
     });
 
-    it(
-      'uses the bounded WebFetch retry count and reports the effective attempt budget',
-      async () => {
-        const timeoutError = Object.assign(
-          new Error('request timed out'),
-          { code: 'ETIMEDOUT' },
-        );
-        mockFetch('https://retry-budget-web-fetch.example/', timeoutError);
-        const updateOutput = vi.fn();
+    it('uses the bounded WebFetch retry count and reports the effective attempt budget', async () => {
+      const timeoutError = Object.assign(new Error('request timed out'), {
+        code: 'ETIMEDOUT',
+      });
+      mockFetch('https://retry-budget-web-fetch.example/', timeoutError);
+      const updateOutput = vi.fn();
 
-        vi.useFakeTimers();
-        try {
-          const pending = new WebFetchTool(mockConfig, bus)
-            .build({ prompt: 'Read https://retry-budget-web-fetch.example' })
-            .execute({
-              abortSignal: new AbortController().signal,
-              updateOutput,
-            });
-
-          await vi.advanceTimersByTimeAsync(1_000);
-          const result = await pending;
-
-          expect(fetchUtils.fetchWithTimeout).toHaveBeenCalledTimes(2);
-          expect(result.error?.type).toBe(
-            ToolErrorType.WEB_FETCH_FALLBACK_FAILED,
-          );
-          expect(updateOutput).toHaveBeenCalledWith(
-            expect.stringContaining('retry 2/2 scheduled'),
-          );
-        } finally {
-          vi.useRealTimers();
-        }
-      },
-    );
-
-    it(
-      'fetches multiple URLs concurrently without changing their result order',
-      async () => {
-        const urls = [
-          'https://first-concurrent-fetch.example/page',
-          'https://second-concurrent-fetch.example/page',
-          'https://third-concurrent-fetch.example/page',
-        ];
-        let releaseFirst!: (response: Response) => void;
-        const firstResponse = new Promise<Response>((resolve) => {
-          releaseFirst = resolve;
-        });
-        let markAllStarted!: () => void;
-        const allStarted = new Promise<void>((resolve) => {
-          markAllStarted = resolve;
-        });
-        const startedUrls: string[] = [];
-
-        vi.mocked(fetchUtils.fetchWithTimeout).mockImplementation(
-          async (url) => {
-            startedUrls.push(url);
-            if (startedUrls.length === urls.length) {
-              markAllStarted();
-            }
-            if (url === urls[0]) {
-              return firstResponse;
-            }
-            return new Response(`content from ${url}`, {
-              headers: { 'content-type': 'text/plain' },
-            });
-          },
-        );
-        mockGenerateContent.mockResolvedValueOnce({
-          candidates: [
-            {
-              content: {
-                parts: [
-                  { text: 'Concurrent pages summary [1], [2], [3].' },
-                ],
-              },
-            },
-          ],
-        });
-
-        const updateOutput = vi.fn();
+      vi.useFakeTimers();
+      try {
         const pending = new WebFetchTool(mockConfig, bus)
-          .build({ prompt: `Compare ${urls.join(' and ')}` })
+          .build({ prompt: 'Read https://retry-budget-web-fetch.example' })
           .execute({
             abortSignal: new AbortController().signal,
             updateOutput,
           });
 
-        await allStarted;
-        expect(startedUrls).toEqual(urls);
-        releaseFirst(
-          new Response(`content from ${urls[0]}`, {
-            headers: { 'content-type': 'text/plain' },
-          }),
-        );
-
+        await vi.advanceTimersByTimeAsync(1_000);
         const result = await pending;
-        expect(result.error).toBeUndefined();
-        const summaryPrompt = mockGenerateContent.mock.calls[0]?.[1]?.[0]
-          ?.parts?.[0]?.text as string;
-        for (let index = 0; index < urls.length; index++) {
-          expect(summaryPrompt).toContain(
-            `<source id="${index + 1}" url="${urls[index]}">`,
-          );
+
+        expect(fetchUtils.fetchWithTimeout).toHaveBeenCalledTimes(2);
+        expect(result.error?.type).toBe(
+          ToolErrorType.WEB_FETCH_FALLBACK_FAILED,
+        );
+        expect(updateOutput).toHaveBeenCalledWith(
+          expect.stringContaining('retry 2/2 scheduled'),
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('fetches multiple URLs concurrently without changing their result order', async () => {
+      const urls = [
+        'https://first-concurrent-fetch.example/page',
+        'https://second-concurrent-fetch.example/page',
+        'https://third-concurrent-fetch.example/page',
+      ];
+      let releaseFirst!: (response: Response) => void;
+      const firstResponse = new Promise<Response>((resolve) => {
+        releaseFirst = resolve;
+      });
+      let markAllStarted!: () => void;
+      const allStarted = new Promise<void>((resolve) => {
+        markAllStarted = resolve;
+      });
+      const startedUrls: string[] = [];
+
+      vi.mocked(fetchUtils.fetchWithTimeout).mockImplementation(async (url) => {
+        startedUrls.push(url);
+        if (startedUrls.length === urls.length) {
+          markAllStarted();
         }
-        expect(updateOutput).toHaveBeenCalledWith(
-          expect.stringContaining('validating 3 destination(s)'),
+        if (url === urls[0]) {
+          return firstResponse;
+        }
+        return new Response(`content from ${url}`, {
+          headers: { 'content-type': 'text/plain' },
+        });
+      });
+      mockGenerateContent.mockResolvedValueOnce({
+        candidates: [
+          {
+            content: {
+              parts: [{ text: 'Concurrent pages summary [1], [2], [3].' }],
+            },
+          },
+        ],
+      });
+
+      const updateOutput = vi.fn();
+      const pending = new WebFetchTool(mockConfig, bus)
+        .build({ prompt: `Compare ${urls.join(' and ')}` })
+        .execute({
+          abortSignal: new AbortController().signal,
+          updateOutput,
+        });
+
+      await allStarted;
+      expect(startedUrls).toEqual(urls);
+      releaseFirst(
+        new Response(`content from ${urls[0]}`, {
+          headers: { 'content-type': 'text/plain' },
+        }),
+      );
+
+      const result = await pending;
+      expect(result.error).toBeUndefined();
+      const summaryPrompt = mockGenerateContent.mock.calls[0]?.[1]?.[0]
+        ?.parts?.[0]?.text as string;
+      for (let index = 0; index < urls.length; index++) {
+        expect(summaryPrompt).toContain(
+          `<source id="${index + 1}" url="${urls[index]}">`,
         );
-        expect(updateOutput).toHaveBeenCalledWith(
-          expect.stringContaining('summarizing content from 3 page(s)'),
-        );
-      },
-    );
+      }
+      expect(updateOutput).toHaveBeenCalledWith(
+        expect.stringContaining('validating 3 destination(s)'),
+      );
+      expect(updateOutput).toHaveBeenCalledWith(
+        expect.stringContaining('summarizing content from 3 page(s)'),
+      );
+    });
 
     it('fails closed when DNS validation exceeds its deadline', async () => {
       let markLookupStarted!: () => void;
@@ -626,94 +615,88 @@ describe('WebFetchTool', () => {
       }
     });
 
-    it(
-      'returns fetched content when the total deadline expires during summarization',
-      async () => {
-        const pageText = 'The retrieved page remains available after timeout.';
-        mockFetch('https://summary-deadline.example/', {
-          status: 200,
-          headers: new Headers({ 'content-type': 'text/plain' }),
-          text: () => Promise.resolve(pageText),
-        });
+    it('returns fetched content when the total deadline expires during summarization', async () => {
+      const pageText = 'The retrieved page remains available after timeout.';
+      mockFetch('https://summary-deadline.example/', {
+        status: 200,
+        headers: new Headers({ 'content-type': 'text/plain' }),
+        text: () => Promise.resolve(pageText),
+      });
 
-        let markSummaryStarted!: () => void;
-        const summaryStarted = new Promise<void>((resolve) => {
-          markSummaryStarted = resolve;
-        });
-        mockGenerateContent.mockImplementationOnce(
-          async (_config, _request, signal: AbortSignal) => {
-            markSummaryStarted();
-            return new Promise((_resolve, reject) => {
-              signal.addEventListener(
-                'abort',
-                () => reject(signal.reason ?? new Error('Summary aborted.')),
-                { once: true },
-              );
-            });
-          },
-        );
+      let markSummaryStarted!: () => void;
+      const summaryStarted = new Promise<void>((resolve) => {
+        markSummaryStarted = resolve;
+      });
+      mockGenerateContent.mockImplementationOnce(
+        async (_config, _request, signal: AbortSignal) => {
+          markSummaryStarted();
+          return new Promise((_resolve, reject) => {
+            signal.addEventListener(
+              'abort',
+              () => reject(signal.reason ?? new Error('Summary aborted.')),
+              { once: true },
+            );
+          });
+        },
+      );
 
-        vi.useFakeTimers();
-        try {
-          const pending = new WebFetchTool(mockConfig, bus)
-            .build({ prompt: 'Summarize https://summary-deadline.example' })
-            .execute({ abortSignal: new AbortController().signal });
-
-          await summaryStarted;
-          await vi.advanceTimersByTimeAsync(90_000);
-          const result = await pending;
-
-          expect(result.error).toBeUndefined();
-          expect(result.llmContent).toContain(pageText);
-          expect(result.returnDisplay).toContain(
-            'total time budget expired during summarization',
-          );
-        } finally {
-          vi.useRealTimers();
-        }
-      },
-    );
-
-    it(
-      'propagates cancellation while the summary request is pending',
-      async () => {
-        mockFetch('https://summary-cancel.example/', {
-          status: 200,
-          headers: new Headers({ 'content-type': 'text/plain' }),
-          text: () => Promise.resolve('Page content before summary.'),
-        });
-
-        let markSummaryStarted!: () => void;
-        const summaryStarted = new Promise<void>((resolve) => {
-          markSummaryStarted = resolve;
-        });
-        mockGenerateContent.mockImplementationOnce(
-          async (_config, _request, signal: AbortSignal) => {
-            markSummaryStarted();
-            return new Promise((_resolve, reject) => {
-              const rejectOnAbort = () => {
-                reject(signal.reason ?? new Error('Summary aborted.'));
-              };
-              if (signal.aborted) {
-                rejectOnAbort();
-                return;
-              }
-              signal.addEventListener('abort', rejectOnAbort, { once: true });
-            });
-          },
-        );
-
-        const controller = new AbortController();
+      vi.useFakeTimers();
+      try {
         const pending = new WebFetchTool(mockConfig, bus)
-          .build({ prompt: 'Summarize https://summary-cancel.example' })
-          .execute({ abortSignal: controller.signal });
+          .build({ prompt: 'Summarize https://summary-deadline.example' })
+          .execute({ abortSignal: new AbortController().signal });
 
         await summaryStarted;
-        controller.abort(new Error('cancelled during summary'));
+        await vi.advanceTimersByTimeAsync(90_000);
+        const result = await pending;
 
-        await expect(pending).rejects.toThrow('cancelled during summary');
-      },
-    );
+        expect(result.error).toBeUndefined();
+        expect(result.llmContent).toContain(pageText);
+        expect(result.returnDisplay).toContain(
+          'total time budget expired during summarization',
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('propagates cancellation while the summary request is pending', async () => {
+      mockFetch('https://summary-cancel.example/', {
+        status: 200,
+        headers: new Headers({ 'content-type': 'text/plain' }),
+        text: () => Promise.resolve('Page content before summary.'),
+      });
+
+      let markSummaryStarted!: () => void;
+      const summaryStarted = new Promise<void>((resolve) => {
+        markSummaryStarted = resolve;
+      });
+      mockGenerateContent.mockImplementationOnce(
+        async (_config, _request, signal: AbortSignal) => {
+          markSummaryStarted();
+          return new Promise((_resolve, reject) => {
+            const rejectOnAbort = () => {
+              reject(signal.reason ?? new Error('Summary aborted.'));
+            };
+            if (signal.aborted) {
+              rejectOnAbort();
+              return;
+            }
+            signal.addEventListener('abort', rejectOnAbort, { once: true });
+          });
+        },
+      );
+
+      const controller = new AbortController();
+      const pending = new WebFetchTool(mockConfig, bus)
+        .build({ prompt: 'Summarize https://summary-cancel.example' })
+        .execute({ abortSignal: controller.signal });
+
+      await summaryStarted;
+      controller.abort(new Error('cancelled during summary'));
+
+      await expect(pending).rejects.toThrow('cancelled during summary');
+    });
 
     it('returns the retrieved page content if model summarization fails', async () => {
       const pageText = 'The HTTP response body remains available.';
@@ -1348,32 +1331,29 @@ describe('WebFetchTool', () => {
       );
     });
 
-    it(
-      'uses the bounded retry count in experimental WebFetch mode',
-      async () => {
-        const timeoutError = Object.assign(new Error('request timed out'), {
-          code: 'ETIMEDOUT',
-        });
-        mockFetch('https://direct-retry-budget.example/', timeoutError);
+    it('uses the bounded retry count in experimental WebFetch mode', async () => {
+      const timeoutError = Object.assign(new Error('request timed out'), {
+        code: 'ETIMEDOUT',
+      });
+      mockFetch('https://direct-retry-budget.example/', timeoutError);
 
-        vi.useFakeTimers();
-        try {
-          const pending = new WebFetchTool(mockConfig, bus)
-            .build({ url: 'https://direct-retry-budget.example' })
-            .execute({ abortSignal: new AbortController().signal });
+      vi.useFakeTimers();
+      try {
+        const pending = new WebFetchTool(mockConfig, bus)
+          .build({ url: 'https://direct-retry-budget.example' })
+          .execute({ abortSignal: new AbortController().signal });
 
-          await vi.advanceTimersByTimeAsync(1_000);
-          const result = await pending;
+        await vi.advanceTimersByTimeAsync(1_000);
+        const result = await pending;
 
-          expect(fetchUtils.fetchWithTimeout).toHaveBeenCalledTimes(2);
-          expect(result.error?.type).toBe(
-            ToolErrorType.WEB_FETCH_FALLBACK_FAILED,
-          );
-        } finally {
-          vi.useRealTimers();
-        }
-      },
-    );
+        expect(fetchUtils.fetchWithTimeout).toHaveBeenCalledTimes(2);
+        expect(result.error?.type).toBe(
+          ToolErrorType.WEB_FETCH_FALLBACK_FAILED,
+        );
+      } finally {
+        vi.useRealTimers();
+      }
+    });
 
     it('should use html-to-text and preserve links for HTML content', async () => {
       const content =
