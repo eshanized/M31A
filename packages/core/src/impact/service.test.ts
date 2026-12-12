@@ -138,7 +138,7 @@ describe('ImpactService lifecycle and workspace ownership', () => {
     await service.dispose();
   });
 
-  it('returns unknown for dynamic, lexical, missing, or bounded dependency analysis', async () => {  it('returns unknown for dynamic, lexical, missing, or bounded dependency analysis', async () => {
+  it('returns unknown for dynamic, lexical, missing, or bounded dependency analysis', async () => {
     await fs.writeFile(
       path.join(repoDir, 'src/dynamic.ts'),
       'export async function load(name: string) { return import(name); }\n',

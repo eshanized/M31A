@@ -218,9 +218,6 @@ describe('OpenCode executable & version detection', () => {
   );
 });
 
-describe('OpenCodeDiscoveryService'
-});
-
 describe('OpenCodeDiscoveryService', () => {
   let tempDir: string;
 

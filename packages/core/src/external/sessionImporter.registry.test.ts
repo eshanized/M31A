@@ -109,7 +109,7 @@ describe('ExternalImportRegistry concurrency and recovery', () => {
     expect(branched?.continuedInM31a).toBe(false);
   });
 
-  it('serializes same-session import decisions so only one native session is created', async () => {  it('serializes same-session import decisions so only one native session is created', async () => {
+  it('serializes same-session import decisions so only one native session is created', async () => {
     let created = 0;
     const nativeDir = path.join(tempDir, 'native');
     await fs.mkdir(nativeDir, { recursive: true });
