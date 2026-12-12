@@ -869,6 +869,7 @@ describe('External continuation comprehensive coverage', () => {
       registry.markContinued('opencode', 'inst', 'missing'),
     ).rejects.toThrow(/malformed JSON/);
     expect(fs.readFileSync(registryIndexPath, 'utf8')).toBe('{corrupt');
+    fs.unlinkSync(registryIndexPath);
 
     const projDir = path.join(tempRoot, 'proj');
     fs.mkdirSync(projDir, { recursive: true });

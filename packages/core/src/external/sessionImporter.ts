@@ -1083,10 +1083,21 @@ export async function importOpenCodeSession(
   options: ImportOpenCodeSessionOptions = {},
 ): Promise<ImportOpenCodeSessionResult> {
   const registry = new ExternalImportRegistry(options.registryDir);
-  return registry.withImportLock(
-    'opencode',
-    transcript.session.sourceInstance,
-    transcript.session.externalSessionId,
-    () => importOpenCodeSessionUnlocked(transcript, options),
-  );
+  try {
+    return await registry.withImportLock(
+      'opencode',
+      transcript.session.sourceInstance,
+      transcript.session.externalSessionId,
+      () => importOpenCodeSessionUnlocked(transcript, options),
+    );
+  } catch (error) {
+    if (error instanceof ExternalImportError) {
+      throw error;
+    }
+    throw new ExternalImportError(
+      'SESSION_INIT_FAILED',
+      `Failed to initialize native M31A session for imported OpenCode session: ${error instanceof Error ? error.message : String(error)}`,
+      error,
+    );
+  }
 }

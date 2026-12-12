@@ -103,13 +103,10 @@ describe('ImpactService lifecycle and workspace ownership', () => {
   });
 
   it('validates equal paths against indexed nodes before reporting dependency', async () => {
-    const excludedPath = path.join(repoDir, 'src/excluded.ts');
-    await fs.writeFile(path.join(repoDir, '.gitignore'), 'src/excluded.ts\n');
-    await fs.writeFile(excludedPath, 'export const excluded = true;\n');
-
     const service = createService();
     const indexedPath = path.join(repoDir, 'src/a.ts');
     const missingPath = path.join(repoDir, 'src/not-indexed.ts');
+    const directoryPath = path.join(repoDir, 'src');
 
     const indexedSelf = await service.checkDependency({
       source: indexedPath,
@@ -119,9 +116,9 @@ describe('ImpactService lifecycle and workspace ownership', () => {
       source: missingPath,
       target: missingPath,
     });
-    const excludedSelf = await service.checkDependency({
-      source: excludedPath,
-      target: excludedPath,
+    const directorySelf = await service.checkDependency({
+      source: directoryPath,
+      target: directoryPath,
     });
 
     expect(indexedSelf).toEqual({ relation: 'dependent', visitedFiles: 1 });
@@ -130,7 +127,7 @@ describe('ImpactService lifecycle and workspace ownership', () => {
       visitedFiles: 0,
       reason: 'One or both files are not present in the Impact index.',
     });
-    expect(excludedSelf).toMatchObject({
+    expect(directorySelf).toMatchObject({
       relation: 'unknown',
       visitedFiles: 0,
       reason: 'One or both files are not present in the Impact index.',
