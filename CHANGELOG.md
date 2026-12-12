@@ -47,6 +47,38 @@ and this project adheres to
   with typed `data.clarificationRequest`; malformed or unsupported payloads are
   treated as ordinary untrusted text with an explicit local warning and create
   no state, permission, or verification.
+- **Provider-aware model resolution (`@m31a/core`):** Added
+  `providers/modelResolution.ts` (`resolveModelForProvider`,
+  `tryResolveModelForProvider`, `ModelResolutionError`) as the single shared
+  resolver preserving provider-qualified `{ providerId, modelId }` identity.
+  Precedence is explicit model → provider-qualified saved selection →
+  registry-resolved provider model (provider env/documented defaults) →
+  configured active model → documented provider default. NVIDIA NIM keeps its
+  legacy alias/default behaviour; other providers without a configured or
+  documented default now fail with a clear "select a model for this provider"
+  error instead of silently resolving to the NIM model.
+- **Independent embedding configuration (`@m31a/core`, `@m31a/cli`):** Added
+  `model.embeddingProvider`, `model.embeddingModel`, and
+  `model.embeddingBaseUrl` settings (plus `M31A_EMBEDDING_PROVIDER`,
+  `M31A_EMBEDDING_MODEL`, and `M31A_EMBEDDING_BASE_URL`) with a dedicated
+  embedding content generator using the embedding provider's own credentials and
+  endpoint. The legacy `nvidia/nv-embed-v1` default now applies only when the
+  embedding provider is `nvidia-nim`; unconfigured embedding requests on
+  chat-only providers fail with an actionable configuration error instead of
+  sending a NIM model to an unrelated endpoint.
+- **Multi-provider ACP authentication (`@m31a/cli`):** ACP `initialize` now
+  advertises authentication methods for every built-in provider plus configured
+  custom providers (legacy `nvidia-nim` method retained first for client
+  compatibility), and `authenticate` accepts those provider ids, passes the
+  selected provider through `refreshAuth`, and persists `model.provider`.
+  Session credential validation is generic over the active provider's metadata
+  instead of checking only for an NVIDIA NIM key.
+- **Request-level provider-neutrality tests (`@m31a/core`):** Added tests that
+  exercise the real generator path against a local HTTP server, asserting
+  request destinations, model ids, authorization headers, and payloads for Groq,
+  custom, and NIM providers — including absence of NIM-only parameters
+  (`chat_template_kwargs`, `reasoning_budget`, `top_k`) off-NIM and their
+  preservation on NIM.
 
 ### Changed
 
@@ -69,6 +101,46 @@ and this project adheres to
   Clarification Protocol section to describe the blocked state, runtime handoff,
   capability resolution, compression preservation, and the remote trust boundary
   as implemented.
+- **Generic model resolution is provider-aware (`@m31a/core`):**
+  `resolveModel()` now resolves aliases and empty values within the active
+  provider when provider context is available,
+  `ModelConfigService.getResolvedConfig()` remaps virtual-alias and static
+  NIM-default alias-chain resolutions (classifier, summarizer, compression, loop
+  detection, and other internal roles) onto the active provider without
+  rewriting explicit concrete models, and `createContentGenerator()` uses the
+  shared resolver for every provider so the previous provider's model cannot
+  leak across a switch. Availability and fallback chains are built from the
+  provider-resolved model, with no implicit cross-provider substitution.
+- **Internal agents inherit the active provider model (`@m31a/core`):**
+  Engineering researcher/plan-reviewer/verifier, codebase investigator, browser
+  agent, and skill-extraction agents (plus local-executor model fallbacks and
+  the registry `inherit` mapping) now resolve through
+  `resolveInheritedAgentModel()` instead of hardcoding the NIM default model;
+  explicit per-agent overrides still win. The browser visual model prefers an
+  explicit `visualModel`, then a vision-capable catalogue model on the active
+  provider, then the inherited model, and fails clearly when the provider has no
+  vision-capable model instead of routing to another provider.
+- **Custom providers use the generic OpenAI-compatible generator
+  (`@m31a/core`):** Custom `openai-chat` providers no longer instantiate
+  `NvidiaNimContentGenerator` with extensions disabled (which also inherited NIM
+  model/embedding defaults); they use `OpenAICompatibleChatGenerator` with
+  neutral behaviour selection. The NIM generator remains in use only for the
+  `nvidia-nim` provider with its protocol extensions intact.
+- **Provider-aware sandbox environment propagation (`@m31a/cli`):** Docker and
+  LXC sandboxes now share `getSandboxProviderEnvVars()`, forwarding only the
+  active provider's own credential/configuration variables resolved from
+  provider metadata (generic `M31A_PROVIDER_*` vars for custom providers, plus
+  separately configured embedding-provider credentials). Unrelated providers'
+  secrets are never forwarded; the default `nvidia-nim` provider keeps its
+  legacy `NVIDIA_API_KEY` / `NVIDIA_NIM_*` forwarding.
+- **Provider-accurate diagnostics, telemetry, and setup surfaces (`@m31a/core`,
+  `@m31a/cli`):** Privacy notice, About (TUI and ACP), quota/fallback messages,
+  and rate-limit error text now name the resolved provider and endpoint; logging
+  endpoint attribution uses the resolved provider configuration (unknown
+  endpoints are recorded as unknown instead of NVIDIA); telemetry
+  `gen_ai.provider.name` maps per provider id; and `/setup-github` workflow
+  templates are parameterized by the active provider's credential env var
+  instead of always emitting NIM secrets.
 
 ### Removed
 
@@ -78,6 +150,15 @@ and this project adheres to
   clarification state now lives in structured agent results, the handoff
   registry, and preserved history. The deterministic `requiresClarification`
   policy predicate remains in `clarification.ts`.
+- **Implicit NVIDIA defaults in generic infrastructure (`@m31a/core`,
+  `@m31a/cli`):** Removed the global alias→Nemotron mapping from generic model
+  resolution, NIM-class generator construction (and its model/embedding
+  defaults) for custom providers, hardcoded `NVIDIA_API_KEY`/`NVIDIA_NIM_*`
+  sandbox forwarding, and hardcoded NVIDIA endpoint fallbacks in logging and
+  About surfaces. NVIDIA NIM remains the default provider and its
+  provider-specific protocol support, aliases, thinking controls, legacy
+  `security.auth` values, and legacy `default-api-key` credential entry are
+  unchanged.
 
 ### Fixed
 
@@ -95,6 +176,14 @@ and this project adheres to
   clarifications being collapsible/truncatable and dependent on summarizer
   fidelity; answers (and pending requests) now survive history collapsing,
   budget truncation, and summarization with identity intact.
+- **Cross-provider model leakage (`@m31a/core`, `@m31a/cli`):** Fixed generic
+  alias/empty-model resolution, internal-agent defaults, availability backup
+  selection, and rate-limit messaging resolving to the NIM model for unrelated
+  providers, custom providers inheriting NIM model/embedding defaults through
+  the NIM generator class, embeddings sending `nvidia/nv-embed-v1` to chat-only
+  providers, interactive startup validating `NVIDIA_API_KEY` for users
+  configured with another provider, and logging attributing indeterminate
+  endpoints to `integrate.api.nvidia.com`.
 
 ## [v0.2.5] - 2026-12-11
 
