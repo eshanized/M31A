@@ -11,9 +11,22 @@ import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { ExternalImportRegistry } from './sessionImporter.js';
-import type { ExternalImportRecord } from './types.js';
 
 const execFileAsync = promisify(execFile);
+
+interface RegistryTestRecord {
+  version: 1;
+  provider: 'opencode';
+  externalSessionId: string;
+  sourceInstance: string;
+  nativeSessionId: string;
+  nativeFilePath: string;
+  projectDirectory: string;
+  sourceFingerprint: string;
+  importedAt: string;
+  updatedAt: string;
+  continuedInM31a: boolean;
+}
 
 describe('ExternalImportRegistry concurrency and recovery', () => {
   let tempDir: string;
@@ -32,8 +45,8 @@ describe('ExternalImportRegistry concurrency and recovery', () => {
 
   function makeRecord(
     externalSessionId: string,
-    overrides: Partial<ExternalImportRecord> = {},
-  ): ExternalImportRecord {
+    overrides: Partial<RegistryTestRecord> = {},
+  ): RegistryTestRecord {
     const now = new Date().toISOString();
     return {
       version: 1,
@@ -191,7 +204,7 @@ describe('ExternalImportRegistry concurrency and recovery', () => {
 
     const parsed = JSON.parse(
       await fs.readFile(path.join(tempDir, 'external-imports.json'), 'utf8'),
-    ) as { records: Record<string, ExternalImportRecord> };
+    ) as { records: Record<string, RegistryTestRecord> };
     expect(Object.keys(parsed.records)).toHaveLength(8);
   });
 
