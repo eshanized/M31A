@@ -114,6 +114,61 @@ export function getSandboxProviderEnvVars(
   return vars;
 }
 
+/**
+ * Dedicated in-container path for persistent runtime state (issue #179).
+ * The Docker/Podman launcher bind-mounts a stable host directory here and
+ * sets `M31A_RUNTIME_DIR` to it in the container, so sessions, checkpoints,
+ * and the project registry survive container recreation. This is separate
+ * from the ephemeral sanitized-settings mount at `/home/node/.m31a`.
+ */
+export const SANDBOX_CONTAINER_RUNTIME_DIR = '/home/node/.m31a-runtime';
+
+/**
+ * Resolves the stable host directory backing container runtime state.
+ *
+ * Defaults to `<home>/.m31a/sandbox-runtime` (respecting `M31A_HOME` via
+ * `homedir()`), so sandboxed sessions persist across invocations without
+ * mounting the host `~/.m31a` root (which holds OAuth credentials and other
+ * sensitive configuration). An absolute `M31A_RUNTIME_DIR` in `env`
+ * overrides the default; relative values and values that would expose the
+ * host `~/.m31a` directory itself are rejected.
+ */
+export function resolveSandboxRuntimeDir(
+  env: Record<string, string | undefined> = process.env,
+): string {
+  const home = homedir();
+  const globalM31aDir = home ? path.join(home, M31A_DIR) : undefined;
+  const explicit = env['M31A_RUNTIME_DIR']?.trim();
+
+  if (explicit) {
+    if (!path.isAbsolute(explicit)) {
+      throw new FatalSandboxError(
+        `M31A_RUNTIME_DIR must be an absolute path for container sandboxing, got '${explicit}'`,
+      );
+    }
+    const resolved = path.resolve(explicit);
+    if (globalM31aDir) {
+      const globalResolved = path.resolve(globalM31aDir);
+      const exposesGlobalDir =
+        resolved === globalResolved ||
+        globalResolved.startsWith(resolved + path.sep) ||
+        resolved === path.resolve(home);
+      if (exposesGlobalDir) {
+        throw new FatalSandboxError(
+          'M31A_RUNTIME_DIR must not be the host ~/.m31a directory or its parent directory; ' +
+            'choose a dedicated runtime directory so host credentials are not exposed to the sandbox',
+        );
+      }
+    }
+    return resolved;
+  }
+
+  if (home) {
+    return path.join(home, M31A_DIR, 'sandbox-runtime');
+  }
+  return path.join(os.tmpdir(), 'm31a-sandbox-runtime');
+}
+
 const execAsync = promisify(exec);
 const execFileAsync = promisify(execFile);
 
@@ -670,7 +725,9 @@ export async function start_sandbox(
 
     // Sanitize user settings before mounting into the sandbox container.
     // We STRICTLY do NOT mount ~/.m31a root directory or sensitive credential files
-    // (oauth_creds.json, .env, etc.). We only mount the sanitized settings file as read-only (:ro).
+    // (oauth_creds.json, .env, etc.). Sanitized settings go in the ephemeral
+    // temp directory below (deleted on exit); persistent runtime state uses
+    // the separate stable mount further down (issue #179).
     const userHomeDirOnHost = homedir();
     let rawSettings: Record<string, unknown> = {};
 
@@ -711,6 +768,23 @@ export async function start_sandbox(
     args.push('--env', 'HOME=/home/node');
 
     args.push('--volume', `${sandboxTmpDir}:${userSettingsDirInSandbox}:rw`);
+
+    // Mount the persistent host runtime directory at a dedicated container
+    // path (issue #179). Unlike the ephemeral settings directory above,
+    // this directory is intentionally NOT deleted on exit, so sessions,
+    // checkpoints, and project state survive container recreation. The
+    // host ~/.m31a root (credentials, unsanitized settings) is never
+    // mounted; only this dedicated runtime subdirectory is.
+    const hostRuntimeDir = resolveSandboxRuntimeDir();
+    fs.mkdirSync(hostRuntimeDir, { recursive: true });
+    try {
+      fs.chmodSync(hostRuntimeDir, 0o700);
+    } catch {
+      // Silently ignore permission errors on non-POSIX filesystems
+    }
+    const containerRuntimeDir = getContainerPath(SANDBOX_CONTAINER_RUNTIME_DIR);
+    args.push('--volume', `${hostRuntimeDir}:${containerRuntimeDir}:rw`);
+    args.push('--env', `M31A_RUNTIME_DIR=${containerRuntimeDir}`);
 
     // mount paths listed in SANDBOX_MOUNTS
     if (process.env['SANDBOX_MOUNTS']) {

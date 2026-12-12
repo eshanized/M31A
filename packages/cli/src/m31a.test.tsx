@@ -232,6 +232,7 @@ import * as readStdinModule from './utils/readStdin.js';
 vi.mock('./utils/sandbox.js', () => ({
   sandbox_command: vi.fn(() => ''), // Default to no sandbox command
   start_sandbox: vi.fn(() => Promise.resolve()), // Mock as an async function that resolves
+  resolveSandboxRuntimeDir: vi.fn(() => '/home/user/.m31a/sandbox-runtime'),
 }));
 
 vi.mock('./utils/sandboxFolderTrust.js', () => ({
@@ -278,6 +279,9 @@ vi.mock('./config/auth.js', () => ({
 let topLevelInitialMessageListeners: Array<(...args: unknown[]) => void> = [];
 
 beforeEach(() => {
+  // main() sets M31A_RUNTIME_DIR directly for container sandboxes; clear it
+  // here so it cannot leak into unrelated tests in this file.
+  delete process.env['M31A_RUNTIME_DIR'];
   topLevelInitialMessageListeners = process.listeners('message') as Array<
     (...args: unknown[]) => void
   >;
@@ -304,6 +308,7 @@ describe('m31a.tsx main function', () => {
     // Store and clear sandbox-related env variables to ensure a consistent test environment
     vi.stubEnv('M31A_SANDBOX', '');
     vi.stubEnv('SANDBOX', '');
+    vi.stubEnv('M31A_RUNTIME_DIR', '');
     vi.stubEnv('SHPOOL_SESSION_NAME', '');
     vi.stubEnv('M31A_TRUST_WORKSPACE', 'true');
 
@@ -803,11 +808,18 @@ describe('m31a.tsx main function kitty protocol', () => {
     }
 
     expect(start_sandbox).toHaveBeenCalled();
+    // Parent aligns its runtime storage with the container runtime
+    // directory before resolving the session (issue #179).
+    expect(process.env['M31A_RUNTIME_DIR']).toBe(
+      '/home/user/.m31a/sandbox-runtime',
+    );
+    delete process.env['M31A_RUNTIME_DIR'];
     expect(processExitSpy).toHaveBeenCalledWith(0);
     processExitSpy.mockRestore();
   });
 
   it('should resolve folder trust before starting the Seatbelt sandbox', async () => {
+    delete process.env['M31A_RUNTIME_DIR'];
     vi.stubEnv('SANDBOX', '');
     vi.stubEnv('NVIDIA_API_KEY', 'test-key');
     vi.mocked(start_sandbox).mockClear();
@@ -859,6 +871,8 @@ describe('m31a.tsx main function kitty protocol', () => {
     expect(
       vi.mocked(resolveFolderTrustForSandbox).mock.invocationCallOrder[0],
     ).toBeLessThan(vi.mocked(start_sandbox).mock.invocationCallOrder[0]);
+    // Seatbelt runtime alignment is unchanged: no M31A_RUNTIME_DIR override.
+    expect(process.env['M31A_RUNTIME_DIR']).toBeFalsy();
     processExitSpy.mockRestore();
   });
 

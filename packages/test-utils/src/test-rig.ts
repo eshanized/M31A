@@ -428,9 +428,11 @@ export class TestRig {
     const userM31aDir = join(this.homeDir!, M31A_DIR);
     mkdirSync(userM31aDir, { recursive: true });
 
-    // In sandbox mode, use an absolute path for telemetry inside the container
-    // The container mounts the test directory at the same path as the host
-    const telemetryPath = join(this.homeDir!, 'telemetry.log'); // Always use home directory for telemetry
+    // Telemetry outfile must live in the test directory: the container
+    // mounts the test directory at the same absolute path as the host,
+    // while the home directory is not mounted. An outfile under homeDir
+    // crashes the in-container process with ENOENT on startup.
+    const telemetryPath = join(this.testDir!, 'telemetry.log');
 
     const settings = deepMerge(
       {
@@ -463,7 +465,13 @@ export class TestRig {
               },
             }
           : {}),
-        sandbox: env['M31A_SANDBOX'] !== 'false' ? env['M31A_SANDBOX'] : false,
+        // `loadSandboxConfig` reads `tools.sandbox`; a top-level `sandbox`
+        // key is ignored, which previously meant Docker/Podman integration
+        // runs silently executed on the host without a container.
+        tools: {
+          sandbox:
+            env['M31A_SANDBOX'] !== 'false' ? env['M31A_SANDBOX'] : false,
+        },
         // Don't show the IDE connection dialog when running from VsCode
         ide: { enabled: false, hasSeenNudge: true },
       },
@@ -1041,7 +1049,7 @@ export class TestRig {
 
   async waitForTelemetryReady() {
     // Telemetry is always written to the test directory
-    const logFilePath = join(this.homeDir!, 'telemetry.log');
+    const logFilePath = join(this.testDir!, 'telemetry.log');
 
     if (!logFilePath) return;
 
@@ -1306,7 +1314,7 @@ export class TestRig {
 
   private _readAndParseTelemetryLog(): ParsedLog[] {
     // Telemetry is always written to the test directory
-    const logFilePath = join(this.homeDir!, 'telemetry.log');
+    const logFilePath = join(this.testDir!, 'telemetry.log');
 
     if (!logFilePath || !fs.existsSync(logFilePath)) {
       return [];
@@ -1348,7 +1356,7 @@ export class TestRig {
     // If not, fall back to parsing from stdout
     if (env['M31A_SANDBOX'] === 'podman') {
       // Try reading from file first
-      const logFilePath = join(this.homeDir!, 'telemetry.log');
+      const logFilePath = join(this.testDir!, 'telemetry.log');
 
       if (fs.existsSync(logFilePath)) {
         try {

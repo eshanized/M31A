@@ -99,8 +99,17 @@ export class Storage {
       }
     }
 
-    // When running in a sandbox, the container launcher mounts an ephemeral
-    // directory at the global M31A directory location (/home/node/.m31a).
+    // Explicit runtime directory contract (issue #179): the Docker/Podman
+    // launcher mounts a persistent host directory at a dedicated container
+    // path and sets M31A_RUNTIME_DIR to it, so runtime state (sessions,
+    // checkpoints, project registry, ...) survives container recreation
+    // while the sanitized-settings mount remains ephemeral. The Seatbelt
+    // redirect above takes precedence so macOS behavior is unchanged.
+    const runtimeDir = process.env['M31A_RUNTIME_DIR']?.trim();
+    if (runtimeDir) {
+      return runtimeDir;
+    }
+
     // For non-sandbox mode, runtime state and global config share the same path.
     return Storage.getGlobalM31aDir();
   }
