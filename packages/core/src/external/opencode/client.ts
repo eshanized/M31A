@@ -42,6 +42,15 @@ export interface OpenCodeSessionListResult {
   discoveryScope: OpenCodeDiscoveryScope;
   sourceInstance: string;
   warnings: string[];
+  /** Whether pagination safety or integrity conditions may have omitted sessions. */
+  incomplete: boolean;
+  /** The configured maximum API page count was reached with another cursor available. */
+  truncatedBySafetyLimit: boolean;
+  /** A later API page failed after at least one page was retrieved. */
+  paginationFailed: boolean;
+  /** The API returned a cursor that had already been requested. */
+  paginationRepeatedCursor: boolean;
+  paginationError?: string;
 }
 
 export interface OpenCodeMessagesFetchResult {
@@ -476,6 +485,11 @@ export class OpenCodeClient {
       const sessions: Array<Record<string, unknown>> = [];
       const seenCursors = new Set<string>();
       let cursor: string | undefined;
+      let pagesFetched = 0;
+      let truncatedBySafetyLimit = false;
+      let paginationFailed = false;
+      let paginationRepeatedCursor = false;
+      let paginationError: string | undefined;
 
       for (let page = 0; page < maxPages; page++) {
         const params = new URLSearchParams();
@@ -483,20 +497,63 @@ export class OpenCodeClient {
         if (cursor) {
           params.set('cursor', cursor);
         }
-        const raw = await this.getJson(`/api/session?${params.toString()}`);
-        const { items, nextCursor } = extractPagedData(raw);
+
+        let raw: unknown;
+        try {
+          raw = await this.getJson(`/api/session?${params.toString()}`);
+        } catch (pageError) {
+          if (pagesFetched === 0) {
+            // Preserve CLI fallback when the first API page is unavailable.
+            throw pageError;
+          }
+          paginationFailed = true;
+          paginationError =
+            pageError instanceof Error ? pageError.message : String(pageError);
+          warnings.push(
+            `OpenCode session pagination stopped after ${sessions.length} sessions because page ${page + 1} failed: ${redactSensitiveErrorText(paginationError)}. The returned list is incomplete.`,
+          );
+          break;
+        }
+
+        let pageData: ReturnType<typeof extractPagedData>;
+        try {
+          pageData = extractPagedData(raw);
+        } catch (pageError) {
+          if (pagesFetched === 0) {
+            throw pageError;
+          }
+          paginationFailed = true;
+          paginationError =
+            pageError instanceof Error ? pageError.message : String(pageError);
+          warnings.push(
+            `OpenCode session pagination stopped after ${sessions.length} sessions because page ${page + 1} was invalid. The returned list is incomplete.`,
+          );
+          break;
+        }
+
+        pagesFetched++;
+        const { items, nextCursor } = pageData;
         sessions.push(...items);
 
-        if (!nextCursor || items.length === 0) {
+        if (!nextCursor) {
           break;
         }
         if (seenCursors.has(nextCursor)) {
+          paginationRepeatedCursor = true;
           warnings.push(
-            'Stopped OpenCode session pagination because a duplicate cursor was returned.',
+            'Stopped OpenCode session pagination because a duplicate cursor was returned. The returned list may be incomplete.',
           );
           break;
         }
         seenCursors.add(nextCursor);
+
+        if (page === maxPages - 1) {
+          truncatedBySafetyLimit = true;
+          warnings.push(
+            `OpenCode session discovery reached its ${maxPages}-page safety limit; older sessions may be omitted.`,
+          );
+          break;
+        }
         cursor = nextCursor;
       }
 
@@ -505,6 +562,14 @@ export class OpenCodeClient {
         discoveryScope: 'global',
         sourceInstance: this.getSourceInstance(),
         warnings,
+        incomplete:
+          truncatedBySafetyLimit ||
+          paginationFailed ||
+          paginationRepeatedCursor,
+        truncatedBySafetyLimit,
+        paginationFailed,
+        paginationRepeatedCursor,
+        ...(paginationError ? { paginationError } : {}),
       };
     } catch (apiError) {
       // Fallback to project-scoped CLI `opencode session list --format json --max-count 100`
@@ -542,13 +607,20 @@ export class OpenCodeClient {
         primaryError instanceof Error
           ? primaryError.message
           : 'API unavailable';
+      const truncatedBySafetyLimit = items.length >= 100;
       return {
         sessions: items,
         discoveryScope: 'project',
         sourceInstance: this.getSourceInstance(),
         warnings: [
           `Global OpenCode API discovery unavailable (${redactSensitiveErrorText(reason)}); fell back to project-scoped \`opencode session list\`. Only sessions for the current project directory are listed.`,
+          'The project-scoped CLI fallback is capped at 100 sessions; older sessions may be omitted.',
         ],
+        // CLI output has no continuation cursor, so completeness is not provable.
+        incomplete: true,
+        truncatedBySafetyLimit,
+        paginationFailed: false,
+        paginationRepeatedCursor: false,
       };
     } catch (fallbackError) {
       if (primaryError instanceof OpenCodeApiError) {

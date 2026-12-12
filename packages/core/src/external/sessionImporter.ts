@@ -6,7 +6,8 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import lockfile from 'proper-lockfile';
 import { z } from 'zod';
 import type {
   ContinuationAssessment,
@@ -183,40 +184,106 @@ function makeLookupKey(
 
 export class ExternalImportRegistry {
   private readonly indexPath: string;
+  private readonly registryDir: string;
 
   constructor(registryDir?: string) {
-    const base = registryDir ?? Storage.getGlobalRuntimeDir();
-    this.indexPath = path.join(base, IMPORTS_INDEX_FILENAME);
+    this.registryDir = registryDir ?? Storage.getGlobalRuntimeDir();
+    this.indexPath = path.join(this.registryDir, IMPORTS_INDEX_FILENAME);
+  }
+
+  /** Cross-process directory lock with heartbeat and abandoned-lock recovery. */
+  private async withLock<T>(
+    lockTarget: string,
+    operation: () => Promise<T>,
+  ): Promise<T> {
+    await fs.promises.mkdir(lockTarget, { recursive: true });
+    const release = await lockfile.lock(lockTarget, {
+      retries: { retries: 40, factor: 1.2, minTimeout: 25, maxTimeout: 500 },
+      stale: 30_000,
+      update: 10_000,
+      realpath: false,
+    });
+    try {
+      return await operation();
+    } finally {
+      await release().catch(() => undefined);
+    }
+  }
+
+  private withIndexLock<T>(operation: () => Promise<T>): Promise<T> {
+    return this.withLock(this.registryDir, operation);
+  }
+
+  /** Serialize the entire idempotency decision for one external session. */
+  async withImportLock<T>(
+    provider: 'opencode',
+    sourceInstance: string,
+    externalSessionId: string,
+    operation: () => Promise<T>,
+  ): Promise<T> {
+    const lookupKey = makeLookupKey(provider, sourceInstance, externalSessionId);
+    const lockName = createHash('sha256').update(lookupKey).digest('hex');
+    const lockTarget = path.join(
+      this.registryDir,
+      '.external-import-locks',
+      lockName,
+    );
+    return this.withLock(lockTarget, operation);
   }
 
   private async loadIndex(): Promise<PersistedImportIndex> {
+    let raw: string;
     try {
-      const raw = await fs.promises.readFile(this.indexPath, 'utf8');
-      const parsed: unknown = JSON.parse(raw);
-      const IndexSchema = z.object({
-        version: z.literal(1),
-        records: z.record(
-          z.string(),
-          z.custom<ExternalImportRecord>(
-            (v) => typeof v === 'object' && v !== null,
-          ),
-        ),
-      });
-      const validated = IndexSchema.safeParse(parsed);
-      if (validated.success) {
-        return validated.data;
+      raw = await fs.promises.readFile(this.indexPath, 'utf8');
+    } catch (error) {
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        error.code === 'ENOENT'
+      ) {
+        return { version: 1, records: {} };
       }
-    } catch {
-      // Missing or invalid index starts fresh without throwing.
+      throw error;
     }
-    return { version: 1, records: {} };
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (error) {
+      throw new Error(
+        'External import registry index contains malformed JSON; the existing file was preserved.',
+        { cause: error },
+      );
+    }
+
+    const IndexSchema = z.object({
+      version: z.literal(1),
+      records: z.record(
+        z.string(),
+        z.custom<ExternalImportRecord>(
+          (v) => typeof v === 'object' && v !== null,
+        ),
+      ),
+    });
+    const validated = IndexSchema.safeParse(parsed);
+    if (!validated.success) {
+      throw new Error(
+        `External import registry index has an unsupported or invalid schema: ${validated.error.message}`,
+      );
+    }
+    return validated.data;
   }
 
   private async saveIndex(index: PersistedImportIndex): Promise<void> {
-    await fs.promises.mkdir(path.dirname(this.indexPath), { recursive: true });
-    const tmp = `${this.indexPath}.tmp-${process.pid}`;
+    await fs.promises.mkdir(this.registryDir, { recursive: true });
+    const tmp = `${this.indexPath}.tmp-${process.pid}-${randomUUID()}`;
     try {
-      await fs.promises.writeFile(tmp, JSON.stringify(index, null, 2), 'utf8');
+      await fs.promises.writeFile(
+        tmp,
+        JSON.stringify(index, null, 2),
+        { encoding: 'utf8', flag: 'wx' },
+      );
       await fs.promises.rename(tmp, this.indexPath);
     } catch (error) {
       await fs.promises.unlink(tmp).catch(() => undefined);
@@ -243,15 +310,22 @@ export class ExternalImportRegistry {
   }
 
   async upsert(record: ExternalImportRecord): Promise<void> {
-    const index = await this.loadIndex();
-    index.records[
-      makeLookupKey(
+    await this.withIndexLock(async () => {
+      const index = await this.loadIndex();
+      const key = makeLookupKey(
         record.provider,
         record.sourceInstance,
         record.externalSessionId,
-      )
-    ] = record;
-    await this.saveIndex(index);
+      );
+      const existing = index.records[key];
+      index.records[key] = {
+        ...record,
+        // A stale caller snapshot cannot undo an already-persisted continuation.
+        continuedInM31a:
+          record.continuedInM31a || existing?.continuedInM31a === true,
+      };
+      await this.saveIndex(index);
+    });
   }
 
   async markContinued(
@@ -259,17 +333,25 @@ export class ExternalImportRegistry {
     sourceInstance: string,
     externalSessionId: string,
   ): Promise<void> {
-    const index = await this.loadIndex();
-    const key = makeLookupKey(provider, sourceInstance, externalSessionId);
-    const existing = index.records[key];
-    if (existing && !existing.continuedInM31a) {
-      existing.continuedInM31a = true;
-      existing.updatedAt = new Date().toISOString();
-      await this.saveIndex(index);
-    }
+    await this.withImportLock(
+      provider,
+      sourceInstance,
+      externalSessionId,
+      async () => {
+        await this.withIndexLock(async () => {
+          const index = await this.loadIndex();
+          const key = makeLookupKey(provider, sourceInstance, externalSessionId);
+          const existing = index.records[key];
+          if (existing && !existing.continuedInM31a) {
+            existing.continuedInM31a = true;
+            existing.updatedAt = new Date().toISOString();
+            await this.saveIndex(index);
+          }
+        });
+      },
+    );
   }
 }
-
 function formatToolActivitySummary(activity: ExternalToolActivity): string {
   const parts: string[] = [
     `[Historical OpenCode tool (${activity.state})] ${activity.name}`,
@@ -672,7 +754,7 @@ function hasM31aContinuationActivity(
  * with idempotency, source provenance, project verification, and continuation
  * assessment.
  */
-export async function importOpenCodeSession(
+async function importOpenCodeSessionUnlocked(
   transcript: ExternalNormalizedTranscript,
   options: ImportOpenCodeSessionOptions = {},
 ): Promise<ImportOpenCodeSessionResult> {
@@ -976,4 +1058,23 @@ export async function importOpenCodeSession(
     continuationPrompt,
     projectDirectory,
   };
+}
+
+
+/**
+ * Imports are serialized by source identity before the registry is inspected.
+ * The per-session lock covers lookup, native file creation/refresh and index
+ * persistence so concurrent processes cannot create duplicate native imports.
+ */
+export async function importOpenCodeSession(
+  transcript: ExternalNormalizedTranscript,
+  options: ImportOpenCodeSessionOptions = {},
+): Promise<ImportOpenCodeSessionResult> {
+  const registry = new ExternalImportRegistry(options.registryDir);
+  return registry.withImportLock(
+    'opencode',
+    transcript.session.sourceInstance,
+    transcript.session.externalSessionId,
+    () => importOpenCodeSessionUnlocked(transcript, options),
+  );
 }
