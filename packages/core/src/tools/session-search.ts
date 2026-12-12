@@ -49,7 +49,7 @@ class SessionSearchInvocation extends BaseToolInvocation<
     let index: SessionSearchIndex | null | undefined = null;
     try {
       const dbPath = path.join(
-        Storage.getGlobalM31aDir(),
+        Storage.getGlobalRuntimeDir(),
         'sessions-fts.sqlite',
       );
       index = await SessionSearchIndex.create(dbPath);

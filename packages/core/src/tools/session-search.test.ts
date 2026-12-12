@@ -22,6 +22,7 @@ describe('SessionSearchTool', () => {
     projectTempDir = path.join(tempDir, 'project');
     await fs.mkdir(path.join(projectTempDir, 'chats'), { recursive: true });
     vi.spyOn(Storage, 'getGlobalM31aDir').mockReturnValue(globalDir);
+    vi.spyOn(Storage, 'getGlobalRuntimeDir').mockReturnValue(globalDir);
 
     await fs.writeFile(
       path.join(projectTempDir, 'chats', 'session-101.json'),

@@ -76,6 +76,7 @@ internal and test-only variables exist. Project `.env` files can be ignored with
 | `M31A_SYSTEM_DEFAULTS_PATH` | Override the system defaults JSON file path. |
 | `M31A_SYSTEM_SETTINGS_PATH` | Override the system settings JSON file path. |
 | `M31A_TRUSTED_FOLDERS_PATH` | Override the trusted folders JSON file path. |
+| `M31A_RUNTIME_DIR` | Override the runtime-state directory (sessions, checkpoints, project registry). In Docker/Podman sandboxes this must be an absolute host path and is mounted at `/home/node/.m31a-runtime` in the container; it must not be `~/.m31a` or its parent. Ignored under macOS Seatbelt, which uses `~/.cache/.m31a`. |
 
 ## Web and DevTools
 
