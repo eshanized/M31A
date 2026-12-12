@@ -285,11 +285,10 @@ export class ExternalImportRegistry {
     await fs.promises.mkdir(this.registryDir, { recursive: true });
     const tmp = `${this.indexPath}.tmp-${process.pid}-${randomUUID()}`;
     try {
-      await fs.promises.writeFile(
-        tmp,
-        JSON.stringify(index, null, 2),
-        { encoding: 'utf8', flag: 'wx' },
-      );
+      await fs.promises.writeFile(tmp, JSON.stringify(index, null, 2), {
+        encoding: 'utf8',
+        flag: 'wx',
+      });
       await fs.promises.rename(tmp, this.indexPath);
     } catch (error) {
       await fs.promises.unlink(tmp).catch(() => undefined);
@@ -1094,8 +1093,7 @@ export async function importOpenCodeSession(
     if (error instanceof ExternalImportError) {
       throw error;
     }
-    const reason =
-      error instanceof Error ? error.message : String(error);
+    const reason = error instanceof Error ? error.message : String(error);
     throw new ExternalImportError(
       'SESSION_INIT_FAILED',
       `OpenCode session import initialization failed: ${reason}`,
