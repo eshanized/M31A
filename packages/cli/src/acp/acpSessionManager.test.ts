@@ -19,6 +19,7 @@ import {
   CoreEvent,
   coreEvents,
   debugLogger,
+  DEFAULT_M31A_MODEL,
   type MessageBus,
   Storage,
 } from '@m31a/core';
@@ -197,7 +198,8 @@ describe('AcpSessionManager', () => {
     });
   });
 
-  it('should include available models', async () => {
+  it('should include the configured NVIDIA NIM model', async () => {
+    mockConfig.getModel = vi.fn().mockReturnValue(DEFAULT_M31A_MODEL);
     mockConfig.getContentGeneratorConfig = vi.fn().mockReturnValue({
       apiKey: 'test-key',
     });
@@ -210,10 +212,11 @@ describe('AcpSessionManager', () => {
       {},
     );
 
+    expect(response.models?.currentModelId).toBe(DEFAULT_M31A_MODEL);
     expect(response.models?.availableModels).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          modelId: 'nvidia/nemotron-3-ultra-550b-a55b',
+          modelId: DEFAULT_M31A_MODEL,
         }),
       ]),
     );
