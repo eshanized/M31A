@@ -209,7 +209,7 @@ jobs:
           NO_COLOR: 'true'
           M31A_TRUST_WORKSPACE: 'true'
         run: |
-          npm run test:ci --workspace '@m31a/core' -- --coverage.enabled=false src/sandbox/windows/WindowsSandboxManager.test.ts src/services/sandboxManager.integration.test.ts
+          npm run test:ci --workspace '@m31a/core' -- --coverage.enabled=false src/sandbox/windows/WindowsSandboxManager.test.ts src/services/sandboxManager.integration.test.ts src/external/opencode/discovery.test.ts
 
   perf-regression:
     name: 'Performance Regression Unit & Scaling Checks'

@@ -102,7 +102,43 @@ describe('ImpactService lifecycle and workspace ownership', () => {
     await service.dispose();
   });
 
-  it('returns unknown for dynamic, lexical, missing, or bounded dependency analysis', async () => {
+  it('validates equal paths against indexed nodes before reporting dependency', async () => {
+    const excludedPath = path.join(repoDir, 'src/excluded.ts');
+    await fs.writeFile(path.join(repoDir, '.gitignore'), 'src/excluded.ts\n');
+    await fs.writeFile(excludedPath, 'export const excluded = true;\n');
+
+    const service = createService();
+    const indexedPath = path.join(repoDir, 'src/a.ts');
+    const missingPath = path.join(repoDir, 'src/not-indexed.ts');
+
+    const indexedSelf = await service.checkDependency({
+      source: indexedPath,
+      target: indexedPath,
+    });
+    const missingSelf = await service.checkDependency({
+      source: missingPath,
+      target: missingPath,
+    });
+    const excludedSelf = await service.checkDependency({
+      source: excludedPath,
+      target: excludedPath,
+    });
+
+    expect(indexedSelf).toEqual({ relation: 'dependent', visitedFiles: 1 });
+    expect(missingSelf).toMatchObject({
+      relation: 'unknown',
+      visitedFiles: 0,
+      reason: 'One or both files are not present in the Impact index.',
+    });
+    expect(excludedSelf).toMatchObject({
+      relation: 'unknown',
+      visitedFiles: 0,
+      reason: 'One or both files are not present in the Impact index.',
+    });
+    await service.dispose();
+  });
+
+  it('returns unknown for dynamic, lexical, missing, or bounded dependency analysis', async () => {  it('returns unknown for dynamic, lexical, missing, or bounded dependency analysis', async () => {
     await fs.writeFile(
       path.join(repoDir, 'src/dynamic.ts'),
       'export async function load(name: string) { return import(name); }\n',
