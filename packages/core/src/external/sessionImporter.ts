@@ -1094,9 +1094,11 @@ export async function importOpenCodeSession(
     if (error instanceof ExternalImportError) {
       throw error;
     }
+    const reason =
+      error instanceof Error ? error.message : String(error);
     throw new ExternalImportError(
       'SESSION_INIT_FAILED',
-      `Failed to initialize native M31A session for imported OpenCode session: ${error instanceof Error ? error.message : String(error)}`,
+      `OpenCode session import initialization failed: ${reason}`,
       error,
     );
   }
