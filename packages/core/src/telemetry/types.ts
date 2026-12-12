@@ -103,7 +103,7 @@ export class StartSessionEvent implements BaseTelemetryEvent {
     this.extensions_count = extensions.length;
     this.extensions = extensions.map((e) => e.name).join(',');
     this.extension_ids = extensions.map((e) => e.id).join(',');
-    this.auth_type = generatorConfig?.authType;
+    this.auth_type = generatorConfig?.provider ?? generatorConfig?.authType;
     this.worktree_active = !!config.getWorktreeSettings();
     if (toolRegistry) {
       const mcpTools = toolRegistry
@@ -449,7 +449,9 @@ export class ApiRequestEvent implements BaseTelemetryEvent {
     const { 'gen_ai.response.model': _, ...requestConventionAttributes } =
       getConventionAttributes({
         model: this.model,
-        auth_type: config.getContentGeneratorConfig()?.authType,
+        auth_type:
+          config.getContentGeneratorConfig()?.provider ??
+          config.getContentGeneratorConfig()?.authType,
       });
     const attributes: LogAttributes = {
       ...getCommonAttributes(config),

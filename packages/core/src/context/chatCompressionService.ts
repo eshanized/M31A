@@ -18,11 +18,8 @@ import {
   estimateTokenCountFloatSync,
   estimateTokenCountSync,
 } from '../utils/tokenCalculation.js';
-import { DEFAULT_M31A_MODEL } from '../config/models.js';
 import { PreCompressTrigger } from '../hooks/types.js';
 import { appendClarificationPreservation } from '../prompts/clarification.js';
-
-void DEFAULT_M31A_MODEL;
 
 /**
  * Default threshold for compression token count as a fraction of the model's

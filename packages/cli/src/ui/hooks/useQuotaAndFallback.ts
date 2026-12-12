@@ -6,6 +6,7 @@ import {
   ModelNotFoundError,
   isSpendingCapMessage,
   getDisplayString,
+  getProviderMetadata,
 } from '@m31a/core';
 import { useEffect } from 'react';
 import { type UseHistoryManagerReturn } from './useHistoryManager.js';
@@ -56,6 +57,12 @@ export function useQuotaAndFallback({
             error,
           ));
 
+      const activeProviderId = config.getActiveProvider?.() ?? '';
+      const providerName =
+        getProviderMetadata(activeProviderId)?.displayName ??
+        activeProviderId ??
+        'configured provider';
+
       let isTerminalQuotaError = false;
       let isModelNotFoundError = false;
       let message: string;
@@ -70,7 +77,7 @@ export function useQuotaAndFallback({
             error.retryDelayMs
               ? `Retry window resets in ~${Math.ceil(error.retryDelayMs / 1000)}s.`
               : null,
-            'Use /model to choose another NVIDIA NIM model.',
+            `Use /model to choose another ${providerName} model.`,
           ]
             .filter(Boolean)
             .join('\n');
@@ -78,13 +85,13 @@ export function useQuotaAndFallback({
       } else if (error instanceof ModelNotFoundError) {
         isModelNotFoundError = true;
         message = [
-          `Model "${failedModel}" was not found or is unavailable on the configured NVIDIA NIM endpoint.`,
-          'Use /model to select or enter a valid NIM model ID.',
+          `Model "${failedModel}" was not found or is unavailable on the configured ${providerName} endpoint.`,
+          `Use /model to select or enter a valid ${providerName} model ID.`,
         ].join('\n');
       } else {
         message = [
           `Temporary capacity issue on ${getDisplayString(failedModel)}.`,
-          'Use /model to switch NVIDIA NIM models or retry.',
+          `Use /model to switch ${providerName} models or retry.`,
         ].join('\n');
       }
 

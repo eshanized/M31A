@@ -1,7 +1,7 @@
 ---
 seo:
   title: M31A — Agentic coding terminal
-  description: An open-source, MIT-licensed agentic coding terminal powered by NVIDIA NIM. Terminal-first, extensible, and safe by default.
+  description: An open-source, MIT-licensed, multi-provider agentic coding terminal. Terminal-first, extensible, and safe by default.
 ---
 
 ::u-page-hero
@@ -9,7 +9,7 @@ seo:
 Code at the speed of thought. With guardrails.
 
 #description
-An open-source agentic coding terminal powered by NVIDIA NIM. It explores your codebase, makes changes, runs tests, and hands control back to you at every step.
+An open-source, multi-provider agentic coding terminal. It explores your codebase, makes changes, runs tests, and hands control back to you at every step.
 
 #links
   :::u-button

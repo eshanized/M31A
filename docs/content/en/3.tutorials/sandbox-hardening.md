@@ -148,6 +148,13 @@ Additional controls:
 | `SANDBOX_ENV` | Extra environment variables. |
 | `M31A_SANDBOX_PROXY_COMMAND` | Proxy command listening on `:::8877`. |
 
+Provider credentials are forwarded provider-aware in both Docker and LXC
+sandboxes: only the active provider's own credential/configuration variables
+(and the separately configured embedding provider's, when set) enter the
+sandbox, plus `SANDBOX_ENV`. Unrelated providers' secrets are never forwarded;
+the default `nvidia-nim` provider retains its legacy `NVIDIA_API_KEY` /
+`NVIDIA_NIM_*` forwarding.
+
 ### macOS Seatbelt
 
 ```bash

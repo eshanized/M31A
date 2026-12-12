@@ -31,6 +31,7 @@ import {
   type ProviderConfigInput,
 } from '../providers/types.js';
 import { ProviderRegistry } from '../providers/registry.js';
+import { createOpenAICompatibleContentGenerator } from '../providers/openaiCompatible.js';
 import { ProviderDiscoveryError } from '../providers/errors.js';
 import type { OpenAIChatProviderBehavior } from '../providers/openaiChatGenerator.js';
 import { ModelCatalogueService } from '../providers/catalogue/service.js';
@@ -633,6 +634,13 @@ export interface ConfigParameters {
   clientName?: string;
   clientVersion?: string;
   embeddingModel?: string;
+  /**
+   * Independent embedding provider id. Defaults to the active chat provider
+   * for backward compatibility (NIM when no provider is configured).
+   */
+  embeddingProvider?: string;
+  /** Optional embedding endpoint override for `embeddingProvider`. */
+  embeddingBaseUrl?: string;
   sandbox?: SandboxConfig;
   toolSandboxing?: boolean;
   targetDir: string;
@@ -864,6 +872,9 @@ export class Config implements McpContext, AgentLoopContext {
   private contentGenerator!: ContentGenerator;
   readonly modelConfigService: ModelConfigService;
   private readonly embeddingModel: string;
+  private readonly embeddingProvider: string | undefined;
+  private readonly embeddingBaseUrl: string | undefined;
+  private embeddingGenerator: Promise<ContentGenerator> | undefined;
   private readonly sandbox: SandboxConfig | undefined;
   private _sandboxForbiddenPaths: string[] | undefined;
   private readonly targetDir: string;
@@ -1062,7 +1073,21 @@ export class Config implements McpContext, AgentLoopContext {
     this._clientVersion = params.clientVersion ?? 'unknown';
     this.approvedPlanPath = undefined;
 
-    this.embeddingModel = params.embeddingModel ?? DEFAULT_M31A_EMBEDDING_MODEL;
+    this.embeddingModel =
+      params.embeddingModel?.trim() ||
+      params.env?.['M31A_EMBEDDING_MODEL']?.trim() ||
+      process.env['M31A_EMBEDDING_MODEL']?.trim() ||
+      '';
+    this.embeddingProvider =
+      params.embeddingProvider?.trim() ||
+      params.env?.['M31A_EMBEDDING_PROVIDER']?.trim() ||
+      process.env['M31A_EMBEDDING_PROVIDER']?.trim() ||
+      undefined;
+    this.embeddingBaseUrl =
+      params.embeddingBaseUrl?.trim() ||
+      params.env?.['M31A_EMBEDDING_BASE_URL']?.trim() ||
+      process.env['M31A_EMBEDDING_BASE_URL']?.trim() ||
+      undefined;
     this.sandbox = params.sandbox
       ? {
           enabled: params.sandbox.enabled || params.toolSandboxing || false,
@@ -1262,6 +1287,20 @@ export class Config implements McpContext, AgentLoopContext {
     this.modelConfigService = new ModelConfigService(
       modelConfigServiceConfig ?? DEFAULT_MODEL_CONFIGS,
     );
+    // Keep model-config resolution provider-aware: virtual aliases and
+    // legacy NIM-default alias chains resolve within the active provider.
+    if (
+      typeof this.modelConfigService.setProviderModelContextResolver ===
+      'function'
+    ) {
+      this.modelConfigService.setProviderModelContextResolver(() => ({
+        providerId: this.getActiveProvider(),
+        providerConfig:
+          this.contentGeneratorConfig?.providerConfig ??
+          this.getProviderConfig(),
+        activeModel: this.model,
+      }));
+    }
 
     this.experimentalAutoMemory = params.experimentalAutoMemory ?? false;
     this.experimentalContextManagementConfig =
@@ -1660,6 +1699,7 @@ export class Config implements McpContext, AgentLoopContext {
     this.modelAvailabilityService.reset();
     this.fallbackOverrides.clear();
     this.modelConfigService.clearRuntimeOverrides();
+    this.embeddingGenerator = undefined;
 
     // Clear stale authType during transition.
     if (this.contentGeneratorConfig) {
@@ -2141,6 +2181,7 @@ export class Config implements McpContext, AgentLoopContext {
     this.modelAvailabilityService.reset();
     this.fallbackOverrides.clear();
     this.modelConfigService.clearRuntimeOverrides();
+    this.embeddingGenerator = undefined;
     this.modelCatalogueService?.updateRegistry(this.providers, env);
 
     if (
@@ -2280,8 +2321,82 @@ export class Config implements McpContext, AgentLoopContext {
     return this.quotaErrorOccurred;
   }
 
+  /** Resolved embedding provider id (explicit config, else active chat provider). */
+  getEmbeddingProviderId(): string {
+    if (this.embeddingProvider) {
+      return normalizeProviderId(this.embeddingProvider);
+    }
+    return this.getActiveProvider();
+  }
+
+  /**
+   * Resolved embedding model. Explicit configuration wins; NVIDIA NIM keeps
+   * its legacy `nvidia/nv-embed-v1` default. Other providers return `''`
+   * unless an embedding model is configured for them, so callers fail with a
+   * clear configuration error instead of sending a NIM model to an unrelated
+   * provider.
+   */
   getEmbeddingModel(): string {
-    return this.embeddingModel;
+    if (this.embeddingModel) {
+      return this.embeddingModel;
+    }
+    const providerId = this.getEmbeddingProviderId();
+    if (providerId === NVIDIA_NIM_PROVIDER_ID) {
+      return DEFAULT_M31A_EMBEDDING_MODEL;
+    }
+    return this.providers[providerId]?.embedModel?.trim() ?? '';
+  }
+
+  /**
+   * Content generator for embedding requests. Uses the active chat generator
+   * when the embedding provider matches the chat provider; otherwise builds
+   * an independent generator with the embedding provider's own credentials
+   * and endpoint.
+   */
+  async getEmbeddingContentGenerator(): Promise<ContentGenerator> {
+    const embedProviderId = this.getEmbeddingProviderId();
+    if (
+      embedProviderId === this.getActiveProvider() &&
+      !this.embeddingBaseUrl
+    ) {
+      return this.contentGenerator;
+    }
+    this.embeddingGenerator ??= (async () => {
+      const env = { ...process.env, ...(this.env ?? {}) };
+      const registry = new ProviderRegistry({
+        providers: this.providers,
+        env,
+      });
+      if (this.embeddingBaseUrl && !registry.getProvider(embedProviderId)) {
+        registry.registerProvider({
+          id: embedProviderId,
+          baseUrl: this.embeddingBaseUrl,
+          model: this.getEmbeddingModel(),
+        });
+      }
+      const resolution = registry.resolve({
+        explicitProviderId: embedProviderId,
+      });
+      const provider = resolution.provider;
+      if ((provider.protocol ?? 'openai-chat') !== 'openai-chat') {
+        throw new Error(
+          `Embeddings are not supported for provider "${embedProviderId}" with protocol "${provider.protocol}". Configure an OpenAI-compatible embedding provider.`,
+        );
+      }
+      const keyResolution = await resolveProviderApiKey(embedProviderId, {
+        env,
+        providerConfigApiKey: provider.apiKey,
+      });
+      return createOpenAICompatibleContentGenerator({
+        ...provider,
+        apiKey: keyResolution.apiKey,
+        baseUrl: this.embeddingBaseUrl || provider.baseUrl,
+        model: provider.model || this.getEmbeddingModel(),
+        embedModel: this.getEmbeddingModel(),
+        proxy: this.getProxy(),
+      });
+    })();
+    return this.embeddingGenerator;
   }
 
   getSandbox(): SandboxConfig | undefined {

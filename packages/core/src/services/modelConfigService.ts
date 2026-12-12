@@ -5,6 +5,16 @@ import {
   isProModel,
   getAutoModelDescription,
 } from '../config/models.js';
+import {
+  isVirtualModelAlias,
+  resolveModelForProvider,
+  type ProviderModelResolutionContext,
+} from '../providers/modelResolution.js';
+import {
+  NVIDIA_NIM_DEFAULT_MODEL,
+  NVIDIA_NIM_PROVIDER_ID,
+  normalizeProviderId,
+} from '../providers/types.js';
 
 // The primary key for the ModelConfig is the model string. However, we also
 // support a secondary key to limit the override scope, typically an agent name.
@@ -140,9 +150,32 @@ export interface _ResolvedModelConfig {
 export class ModelConfigService {
   private readonly runtimeAliases: Record<string, ModelConfigAlias> = {};
   private readonly runtimeOverrides: ModelConfigOverride[] = [];
+  private providerModelContextResolver:
+    | (() => ProviderModelResolutionContext | undefined)
+    | undefined;
 
   // TODO(12597): Process config to build a typed alias hierarchy.
   constructor(private readonly config: ModelConfigServiceConfig) {}
+
+  /**
+   * Supplies the active provider context used to remap legacy virtual-alias
+   * and NVIDIA-default alias-chain resolutions onto the active provider.
+   * When unset, resolution keeps its legacy behavior (used by unit tests
+   * that construct the service directly).
+   */
+  setProviderModelContextResolver(
+    resolver: (() => ProviderModelResolutionContext | undefined) | undefined,
+  ): void {
+    this.providerModelContextResolver = resolver;
+  }
+
+  private isStaticConfigAlias(model: string): boolean {
+    return (
+      (this.config.aliases !== undefined && model in this.config.aliases) ||
+      (this.config.customAliases !== undefined &&
+        model in this.config.customAliases)
+    );
+  }
 
   /**
    * Returns a standardized list of available model options based on the resolution context.
@@ -576,7 +609,29 @@ export class ModelConfigService {
   getResolvedConfig(context: ModelConfigKey): ResolvedModelConfig {
     const resolved = this.internalGetResolvedConfig(context);
 
-    if (!resolved.model) {
+    // Provider-aware remap: for a non-NIM active provider, resolutions that
+    // came from a virtual alias (auto/pro/flash/flash-lite/empty) or from a
+    // static built-in alias chain targeting the NIM default model are
+    // re-resolved within the active provider. Explicit concrete models
+    // (selected model, per-agent overrides) are never rewritten.
+    let model = resolved.model;
+    const providerContext = this.providerModelContextResolver?.();
+    if (
+      providerContext &&
+      normalizeProviderId(providerContext.providerId ?? '') !==
+        NVIDIA_NIM_PROVIDER_ID
+    ) {
+      const needsRemap =
+        isVirtualModelAlias(context.model) ||
+        isVirtualModelAlias(model) ||
+        (model === NVIDIA_NIM_DEFAULT_MODEL &&
+          this.isStaticConfigAlias(context.model));
+      if (needsRemap) {
+        model = resolveModelForProvider(undefined, providerContext).modelId;
+      }
+    }
+
+    if (!model) {
       throw new Error(
         `Could not resolve a model name for alias "${context.model}". Please ensure the alias chain or a matching override specifies a model.`,
       );
@@ -584,7 +639,7 @@ export class ModelConfigService {
 
     // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
     return {
-      model: resolved.model,
+      model,
       generateContentConfig: resolved.generateContentConfig,
     } as ResolvedModelConfig;
   }

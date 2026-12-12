@@ -1200,7 +1200,7 @@ const AppContainerImpl = ({
       {
         id: 'quick:model',
         label: 'Select Model',
-        description: 'Choose active NVIDIA NIM model',
+        description: 'Choose active model',
         category: 'Quick Actions',
         shortcut: 'Alt+X m',
         suggested: true,

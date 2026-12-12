@@ -233,13 +233,29 @@ describe('createContentGenerator', () => {
     vi.stubEnv('NVIDIA_NIM_BASE_URL', 'https://nim.env.local/v1');
     vi.stubEnv('NVIDIA_NIM_MODEL', 'nvidia/custom-model');
 
+    // Configured model is the virtual default alias, so the provider env
+    // model (folded in by the registry) wins over the alias default.
+    const aliasConfig = {
+      getModel: vi.fn().mockReturnValue('auto'),
+      getProxy: vi.fn().mockReturnValue(undefined),
+      getUsageStatisticsEnabled: vi.fn().mockReturnValue(true),
+      getClientName: vi.fn().mockReturnValue(undefined),
+      getTelemetryLogPromptsEnabled: vi.fn().mockReturnValue(true),
+      getTelemetryTracesEnabled: vi.fn().mockReturnValue(true),
+      getSessionId: vi.fn().mockReturnValue('test-session-id'),
+      setLatestApiRequest: vi.fn(),
+      getContentGeneratorConfig: vi.fn().mockReturnValue({}),
+      isInteractive: vi.fn().mockReturnValue(false),
+      getExperiments: vi.fn().mockReturnValue(undefined),
+    } as unknown as Config;
+
     await createContentGenerator(
       {
         apiKey: 'nvapi-test-key',
         authType: AuthType.USE_NVIDIA_NIM,
         baseUrl: 'https://nim.explicit.local/v1',
       },
-      mockConfig,
+      aliasConfig,
     );
 
     expect(NvidiaNimContentGenerator).toHaveBeenCalledWith(
@@ -455,7 +471,15 @@ describe('provider selection', () => {
 
   it('creates a generic OpenAI-compatible generator for a configured provider', async () => {
     vi.stubEnv('CLI_VERSION', '1.2.3');
-    await createContentGenerator(
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }],
+        }),
+        { status: 200 },
+      ),
+    );
+    const generator = await createContentGenerator(
       {
         authType: AuthType.USE_NVIDIA_NIM,
         apiKey: 'custom-key',
@@ -468,18 +492,37 @@ describe('provider selection', () => {
           model: 'custom-model',
           headers: { 'X-Tenant': 'acme' },
         },
+        fetchImpl: fetchMock as unknown as typeof fetch,
       },
       mockConfig,
     );
 
-    expect(NvidiaNimContentGenerator).toHaveBeenCalledWith(
-      expect.objectContaining({
-        apiKey: 'custom-key',
-        baseUrl: 'https://llm.example.com/v1',
-        model: 'custom-model',
-        customHeaders: expect.objectContaining({ 'X-Tenant': 'acme' }),
-      }),
+    // Custom providers must not instantiate the NIM adapter.
+    expect(NvidiaNimContentGenerator).not.toHaveBeenCalled();
+
+    const response = await generator.generateContent(
+      {
+        model: 'auto',
+        contents: [{ role: 'user', parts: [{ text: 'hello' }] }],
+      },
+      'prompt-1',
+      'main' as never,
     );
+    expect(response.text).toBe('ok');
+
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [
+      string,
+      RequestInit,
+    ];
+    expect(url).toBe('https://llm.example.com/v1/chat/completions');
+    const headers = init.headers as Record<string, string>;
+    expect(headers['Authorization']).toBe('Bearer custom-key');
+    expect(headers['X-Tenant']).toBe('acme');
+    const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+    expect(body['model']).toBe('custom-model');
+    expect(body).not.toHaveProperty('chat_template_kwargs');
+    expect(body).not.toHaveProperty('reasoning_budget');
+    expect(body).not.toHaveProperty('top_k');
   });
 
   it('resolves the explicit provider id in createContentGeneratorConfig', async () => {

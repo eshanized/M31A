@@ -45,7 +45,7 @@
     <text x="891" y="155" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="172" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="172" fill="#8d9893" textLength="72" lengthAdjust="spacingAndGlyphs">  Models</text>
-    <text x="189" y="172" fill="#8d9893" textLength="9" lengthAdjust="spacingAndGlyphs">8</text>
+    <text x="180" y="172" fill="#8d9893" textLength="18" lengthAdjust="spacingAndGlyphs">10</text>
     <text x="207" y="172" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="225" y="172" fill="#edf2ee" textLength="90" lengthAdjust="spacingAndGlyphs">  Vim Mode</text>
     <text x="819" y="172" fill="#8d9893" textLength="63" lengthAdjust="spacingAndGlyphs">[ OFF ]</text>

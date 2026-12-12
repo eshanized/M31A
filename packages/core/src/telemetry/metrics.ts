@@ -577,6 +577,11 @@ export enum GenAiOperationName {
 
 export enum GenAiProviderName {
   NVIDIA_NIM = 'nvidia_nim',
+  GROQ = 'groq',
+  OPENROUTER = 'openrouter',
+  TOKENROUTER = 'tokenrouter',
+  ORCAROUTER = 'orcarouter',
+  CLOUDFLARE_WORKERS_AI = 'cloudflare_workers_ai',
 }
 
 export enum GenAiTokenType {
@@ -1031,7 +1036,7 @@ export function getConventionAttributes(event: {
   auth_type?: string;
 }): {
   'gen_ai.operation.name': GenAiOperationName;
-  'gen_ai.provider.name': GenAiProviderName;
+  'gen_ai.provider.name': GenAiProviderName | string;
   'gen_ai.request.model': string;
   'gen_ai.response.model': string;
 } {
@@ -1047,13 +1052,34 @@ export function getConventionAttributes(event: {
 }
 
 /**
- * Maps authentication type to GenAI provider name following OpenTelemetry conventions
+ * Maps the resolved provider id (or legacy auth type) to a GenAI provider
+ * name following OpenTelemetry conventions. Unknown custom provider ids are
+ * passed through unchanged; the NIM default applies only when no provider
+ * identity is available at all.
  */
-function getGenAiProvider(authType?: string): GenAiProviderName {
-  switch (authType) {
+function getGenAiProvider(
+  providerIdOrAuthType?: string,
+): GenAiProviderName | string {
+  const normalized = providerIdOrAuthType?.trim().toLowerCase();
+  switch (normalized) {
+    case 'nvidia-nim':
     case AuthType.USE_NVIDIA_NIM:
-    default:
       return GenAiProviderName.NVIDIA_NIM;
+    case 'groq':
+      return GenAiProviderName.GROQ;
+    case 'openrouter':
+      return GenAiProviderName.OPENROUTER;
+    case 'tokenrouter':
+      return GenAiProviderName.TOKENROUTER;
+    case 'orcarouter':
+      return GenAiProviderName.ORCAROUTER;
+    case 'cloudflare-workers-ai':
+      return GenAiProviderName.CLOUDFLARE_WORKERS_AI;
+    case undefined:
+    case '':
+      return GenAiProviderName.NVIDIA_NIM;
+    default:
+      return normalized;
   }
 }
 

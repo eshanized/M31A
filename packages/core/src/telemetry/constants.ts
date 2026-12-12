@@ -1,6 +1,6 @@
 export const SERVICE_NAME = 'm31a';
 export const SERVICE_DESCRIPTION =
-  'M31A is an open-source AI agentic coding CLI powered by NVIDIA NIM. It is designed to be a terminal-first, extensible, and powerful tool for developers and engineers.';
+  'M31A is an open-source, multi-provider AI agentic coding CLI. It is designed to be a terminal-first, extensible, and powerful tool for developers and engineers.';
 
 // M31A specific semantic conventions
 // https://opentelemetry.io/docs/specs/semconv/registry/attributes/gen-ai/#genai-attributes

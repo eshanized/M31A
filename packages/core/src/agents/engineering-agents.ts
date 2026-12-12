@@ -7,7 +7,7 @@
 import { z } from 'zod';
 import { ThinkingLevel } from '@m31a/genai';
 import type { Config } from '../config/config.js';
-import { DEFAULT_M31A_MODEL } from '../config/models.js';
+import { resolveInheritedAgentModel } from './utils.js';
 import {
   GIT_DIFF_TOOL_NAME,
   GIT_STATUS_TOOL_NAME,
@@ -92,6 +92,7 @@ function resolveEffectiveSpecialistTools(
 export const EngineeringResearcherAgent = (
   _config: Config,
 ): LocalAgentDefinition<typeof EngineeringResearchOutputSchema> => {
+  const model = resolveInheritedAgentModel(_config);
   const defaultTools = [
     LS_TOOL_NAME,
     READ_FILE_TOOL_NAME,
@@ -129,7 +130,7 @@ export const EngineeringResearcherAgent = (
     },
     processOutput: (output) => JSON.stringify(output, null, 2),
     modelConfig: {
-      model: DEFAULT_M31A_MODEL,
+      model,
       generateContentConfig: {
         temperature: 0.1,
         topP: 0.95,
@@ -160,6 +161,7 @@ export const EngineeringResearcherAgent = (
 export const EngineeringPlanReviewerAgent = (
   _config: Config,
 ): LocalAgentDefinition<typeof EngineeringPlanReviewOutputSchema> => {
+  const model = resolveInheritedAgentModel(_config);
   const defaultTools = [
     LS_TOOL_NAME,
     READ_FILE_TOOL_NAME,
@@ -199,7 +201,7 @@ export const EngineeringPlanReviewerAgent = (
     },
     processOutput: (output) => JSON.stringify(output, null, 2),
     modelConfig: {
-      model: DEFAULT_M31A_MODEL,
+      model,
       generateContentConfig: {
         temperature: 0.1,
         topP: 0.95,
@@ -230,6 +232,7 @@ export const EngineeringPlanReviewerAgent = (
 export const EngineeringVerifierAgent = (
   _config: Config,
 ): LocalAgentDefinition<typeof EngineeringVerifierOutputSchema> => {
+  const model = resolveInheritedAgentModel(_config);
   const defaultTools = [
     LS_TOOL_NAME,
     READ_FILE_TOOL_NAME,
@@ -269,7 +272,7 @@ export const EngineeringVerifierAgent = (
     },
     processOutput: (output) => JSON.stringify(output, null, 2),
     modelConfig: {
-      model: DEFAULT_M31A_MODEL,
+      model,
       generateContentConfig: {
         temperature: 0.1,
         topP: 0.95,

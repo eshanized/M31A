@@ -385,6 +385,12 @@ export const SkillExtractionAgent = (
    * many small ones across sessions. Empty string = nothing pending.
    */
   pendingInboxSummary: string = '',
+  /**
+   * Model resolved by the caller from the active provider selection
+   * (see `resolveInheritedAgentModel`). Defaults to the legacy NIM model
+   * only for direct callers that supply no provider context.
+   */
+  model: string = DEFAULT_M31A_MODEL,
 ): LocalAgentDefinition<typeof SkillExtractionSchema> => ({
   kind: 'local',
   promptInheritance: 'shared-core',
@@ -410,7 +416,7 @@ export const SkillExtractionAgent = (
     schema: SkillExtractionSchema,
   },
   modelConfig: {
-    model: DEFAULT_M31A_MODEL,
+    model,
   },
   memoryInboxAccess: true,
   autoMemoryExtractionWriteAccess: true,

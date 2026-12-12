@@ -1,6 +1,6 @@
 ---
 title: Model resolution
-description: How aliases, model definitions, ID resolutions, fallback chains, and thinking effort turn a model request into a NIM call.
+description: How aliases, model definitions, ID resolutions, fallback chains, and thinking effort turn a model request into a call on the active provider.
 ---
 
 When M31A says "model," it may mean a user-facing alias, a configuration alias,
@@ -25,11 +25,19 @@ Main source files:
 There are two layers that both call something an alias:
 
 **Short aliases** in `packages/core/src/config/models.ts` are `auto`, `pro`,
-`flash`, and `flash-lite`. All of them currently resolve to the default model
-`nvidia/nemotron-3-ultra-550b-a55b`. `resolveModel()` maps an unknown or empty
-string to that same default, and passes through any model ID containing a slash.
-With `experimental.dynamicModelConfiguration` enabled, `resolveModel()` delegates
-to `modelConfigService.resolveModelId()` instead.
+`flash`, and `flash-lite`. Resolution is **provider-aware**
+(`packages/core/src/providers/modelResolution.ts`): aliases and empty values
+resolve within the active provider, never to another provider's model. For the
+default `nvidia-nim` provider they keep their legacy behavior and resolve to
+`nvidia/nemotron-3-ultra-550b-a55b`. For other providers, precedence is:
+explicit model → provider-qualified saved selection → provider env/default
+model → configured active model → documented provider default. If a provider
+has no configured or documented default model (for example Groq without
+`GROQ_MODEL` or a saved selection), resolution fails with a clear
+"select a model for this provider" error instead of inventing a NIM fallback.
+Concrete model IDs always pass through unchanged. With
+`experimental.dynamicModelConfiguration` enabled, `resolveModel()` delegates to
+`modelConfigService.resolveModelId()` on the NIM path.
 
 Provider defaults are isolated: choosing `--provider orcarouter` without
 `--model` selects `orcarouter/auto`, OrcaRouter's documented automatic-routing
@@ -117,9 +125,11 @@ works the same way for classifier tiers and falls back to regular model
 resolution when absent. Conditions can test flags such as `useCustomTools`,
 `hasAccessToPreview`, and `requestedModels`.
 
-All built-in short aliases currently resolve to the single default NIM model, so
-the practical reason to customize resolutions is a custom provider or a
-different hosted model.
+On the NIM provider the built-in short aliases resolve to the single default
+NIM model. On other providers, customization comes from the provider's own
+configuration (model env var, saved `model.name`/`model.provider` selection, or
+explicit `--model`), not from NIM resolutions; dynamic resolutions targeting
+the NIM default are remapped onto the active provider for internal roles.
 
 ## 5. Fallback chains
 
@@ -164,7 +174,22 @@ For non-NIM built-in providers (`groq`, `openrouter`, `tokenrouter`,
 providers, selected model IDs are sent verbatim to the active provider's
 endpoint via `OpenAICompatibleChatGenerator` without inheriting NIM-only body
 extensions (`top_k`, `chat_template_kwargs`, `reasoning_budget`, empty
-`tools: []`). Atomic runtime switching is performed by `Config.selectModel()`.
+`tools: []`). Custom OpenAI-compatible providers use the generic generator
+directly, not the NIM adapter with extensions disabled. Atomic runtime
+switching is performed by `Config.selectModel()`.
+
+Internal agents and helper roles (engineering agents, codebase investigator,
+browser agent, skill extraction, compression, summarization, classification,
+loop detection, prompt completion) inherit the active provider's resolved
+model through the same mechanism; explicit per-agent model overrides still
+win. Fallback candidates belong to the active provider — there is no implicit
+cross-provider substitution.
+
+Embeddings are configured independently of chat (`model.embeddingProvider`,
+`model.embeddingModel`, `model.embeddingBaseUrl`, or `M31A_EMBEDDING_*`
+environment variables). The legacy NIM default `nvidia/nv-embed-v1` applies
+only when the embedding provider is `nvidia-nim`; chat-only providers without
+embedding configuration fail with a clear configuration error.
 
 ## 7. Verifying resolution
 

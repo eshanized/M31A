@@ -288,7 +288,7 @@ describe('AcpSessionManager', () => {
         {},
       ),
     ).rejects.toMatchObject({
-      message: 'NVIDIA API key is missing or not configured.',
+      message: 'NVIDIA NIM API key is missing or not configured.',
     });
   });
 

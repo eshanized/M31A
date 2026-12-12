@@ -33,16 +33,71 @@ export interface IModelConfigService {
   ): string;
 }
 
+import {
+  NVIDIA_NIM_PROVIDER_ID,
+  normalizeProviderId,
+  type ModelSelection,
+  type ProviderConfigInput,
+} from '../providers/types.js';
+import {
+  isVirtualModelAlias,
+  resolveModelForProvider,
+  tryResolveModelForProvider,
+  type ProviderModelResolutionContext,
+} from '../providers/modelResolution.js';
+
 /**
  * Interface defining the minimal configuration required for model capability checks.
  * This helps break circular dependencies between Config and models.ts.
+ *
+ * The provider accessors are optional for backward compatibility with legacy
+ * test doubles; when present (as on the real `Config`), model resolution is
+ * provider-aware and never substitutes another provider's model.
  */
 export interface ModelCapabilityContext {
   readonly modelConfigService: IModelConfigService;
   getExperimentalDynamicModelConfiguration(): boolean;
+  getActiveProvider?(): string | undefined;
+  getProvider?(): string | undefined;
+  getProviderConfig?(): ProviderConfigInput | undefined;
+  getContentGeneratorConfig?():
+    | { providerConfig?: ProviderConfigInput }
+    | undefined;
+  getModelSelection?(): ModelSelection | undefined;
+  getModel?(): string | undefined;
 }
 
+function buildProviderResolutionContext(
+  config?: ModelCapabilityContext,
+): ProviderModelResolutionContext | undefined {
+  if (!config) {
+    return undefined;
+  }
+  const hasProviderInfo =
+    typeof config.getActiveProvider === 'function' ||
+    typeof config.getProvider === 'function' ||
+    typeof config.getModelSelection === 'function';
+  if (!hasProviderInfo) {
+    return undefined;
+  }
+  const providerConfig =
+    config.getContentGeneratorConfig?.()?.providerConfig ??
+    config.getProviderConfig?.();
+  return {
+    providerId: config.getActiveProvider?.() ?? config.getProvider?.(),
+    providerConfig,
+    savedSelection: config.getModelSelection?.(),
+    activeModel: config.getModel?.(),
+  };
+}
+
+/**
+ * NVIDIA NIM's default model. Retained as a provider-specific constant for
+ * backward compatibility; generic resolution must go through
+ * `resolveModelForProvider` instead of assuming this model.
+ */
 export const DEFAULT_M31A_MODEL = 'nvidia/nemotron-3-ultra-550b-a55b';
+/** NVIDIA NIM's legacy default embedding model; not a generic default. */
 export const DEFAULT_M31A_EMBEDDING_MODEL = 'nvidia/nv-embed-v1';
 
 export const DEFAULT_M31A_FLASH_MODEL = DEFAULT_M31A_MODEL;
@@ -84,6 +139,18 @@ export function resolveModel(
     : typeof requestedModel !== 'string'
       ? String(requestedModel ?? '').trim() || ''
       : requestedModel.trim() || '';
+
+  // Provider-aware resolution: when the active provider is known and is not
+  // NVIDIA NIM, aliases/empty values resolve within that provider (or fail
+  // explicitly) instead of mapping to the NIM default model.
+  const providerContext = buildProviderResolutionContext(config);
+  if (
+    providerContext &&
+    normalizeProviderId(providerContext.providerId ?? '') !==
+      NVIDIA_NIM_PROVIDER_ID
+  ) {
+    return resolveModelForProvider(normalizedModel, providerContext).modelId;
+  }
 
   if (config?.getExperimentalDynamicModelConfiguration?.() === true) {
     return config.modelConfigService.resolveModelId(normalizedModel, {});
@@ -139,6 +206,16 @@ export function getDisplayString(
   model: string,
   config?: ModelCapabilityContext,
 ) {
+  const providerContext = buildProviderResolutionContext(config);
+  if (
+    providerContext &&
+    normalizeProviderId(providerContext.providerId ?? '') !==
+      NVIDIA_NIM_PROVIDER_ID &&
+    isVirtualModelAlias(model)
+  ) {
+    return tryResolveModelForProvider(model, providerContext)?.modelId ?? model;
+  }
+
   if (config?.getExperimentalDynamicModelConfiguration?.() === true) {
     const definition = config.modelConfigService.getModelDefinition(model);
     if (definition?.displayName) {

@@ -682,6 +682,24 @@
           "markdownDescription": "The model ID to use for conversations.\n\n- Category: `Model`\n- Requires restart: `no`",
           "type": "string"
         },
+        "embeddingProvider": {
+          "title": "Embedding Provider",
+          "description": "Provider ID for embeddings, independent of the chat provider (e.g. \"nvidia-nim\"). Defaults to the active chat provider.",
+          "markdownDescription": "Provider ID for embeddings, independent of the chat provider (e.g. \"nvidia-nim\"). Defaults to the active chat provider.\n\n- Category: `Model`\n- Requires restart: `no`",
+          "type": "string"
+        },
+        "embeddingModel": {
+          "title": "Embedding Model",
+          "description": "Embedding model ID (e.g. \"nvidia/nv-embed-v1\" on NVIDIA NIM). Required when the embedding provider has no documented default.",
+          "markdownDescription": "Embedding model ID (e.g. \"nvidia/nv-embed-v1\" on NVIDIA NIM). Required when the embedding provider has no documented default.\n\n- Category: `Model`\n- Requires restart: `no`",
+          "type": "string"
+        },
+        "embeddingBaseUrl": {
+          "title": "Embedding Base URL",
+          "description": "Optional embedding endpoint override for the embedding provider.",
+          "markdownDescription": "Optional embedding endpoint override for the embedding provider.\n\n- Category: `Model`\n- Requires restart: `no`",
+          "type": "string"
+        },
         "favorites": {
           "title": "Favorite Models",
           "description": "Provider-qualified favorite models pinned in the model browser.",

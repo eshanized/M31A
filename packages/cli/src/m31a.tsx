@@ -604,7 +604,10 @@ export async function main() {
       if (partialConfig.isInteractive()) {
         const interactiveAuthType =
           settings.merged.security.auth.selectedType || AuthType.USE_NVIDIA_NIM;
-        const err = await validateAuthMethod(interactiveAuthType);
+        const err = await validateAuthMethod(
+          interactiveAuthType,
+          partialConfig,
+        );
         if (err) {
           if (settings.merged.security.auth.selectedType) {
             throw new Error(err);

@@ -10,6 +10,7 @@ import {
   filterActiveChatModels,
   getDisplayString,
   getProviderMetadata,
+  tryResolveModelForProvider,
   ToolConfirmationOutcome,
 } from '@m31a/core';
 import type * as acp from '@agentclientprotocol/sdk';
@@ -296,11 +297,13 @@ export function buildAvailableModels(
   availableModels: AcpAvailableModelInfo[];
   currentModelId: string;
 } {
-  const preferredModel = config.getModel() || DEFAULT_M31A_MODEL;
   const activeProvider =
     config.getActiveProvider?.() ??
     config.getProvider?.() ??
     NVIDIA_NIM_PROVIDER_ID;
+  const preferredModel =
+    config.getModel() ||
+    (activeProvider === NVIDIA_NIM_PROVIDER_ID ? DEFAULT_M31A_MODEL : '');
 
   // Include cached/discovered provider-aware models when catalogue snapshots are loaded.
   const catalogue = config.getModelCatalogueService?.();
@@ -405,14 +408,41 @@ export function buildAvailableModels(
     };
   }
 
+  // Non-NIM provider without a catalogue entry or configured model: resolve
+  // within the provider (documented defaults only) instead of listing the
+  // NIM default model.
+  const resolvedFallback =
+    tryResolveModelForProvider(preferredModel || undefined, {
+      providerId: activeProvider,
+      providerConfig: config.getProviderConfig?.(),
+      activeModel: config.getModel(),
+    })?.modelId ?? preferredModel;
+  const providerDisplay =
+    getProviderMetadata(activeProvider)?.displayName ?? activeProvider;
   return {
-    availableModels: [
-      {
-        modelId: DEFAULT_M31A_MODEL,
-        name: getDisplayString(DEFAULT_M31A_MODEL),
-        description: 'NVIDIA NIM default model',
-      },
-    ],
+    availableModels: resolvedFallback
+      ? [
+          {
+            modelId: resolvedFallback,
+            name:
+              activeProvider === NVIDIA_NIM_PROVIDER_ID
+                ? getDisplayString(resolvedFallback)
+                : `${resolvedFallback} (${providerDisplay})`,
+            description:
+              activeProvider === NVIDIA_NIM_PROVIDER_ID
+                ? 'NVIDIA NIM default model'
+                : `${providerDisplay} active model`,
+            _meta:
+              activeProvider === NVIDIA_NIM_PROVIDER_ID
+                ? undefined
+                : {
+                    providerId: activeProvider,
+                    providerDisplayName: providerDisplay,
+                    modelId: resolvedFallback,
+                  },
+          },
+        ]
+      : [],
     currentModelId: preferredModel,
   };
 }

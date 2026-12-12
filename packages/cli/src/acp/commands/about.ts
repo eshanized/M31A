@@ -1,4 +1,4 @@
-import { getVersion } from '@m31a/core';
+import { getProviderMetadata, getVersion } from '@m31a/core';
 import type {
   Command,
   CommandContext,
@@ -28,9 +28,17 @@ export class AboutCommand implements Command {
     const selectedAuthType =
       context.settings.merged?.security?.auth?.selectedType ?? '';
 
+    const providerId = context.agentContext.config?.getActiveProvider?.() ?? '';
+    const providerMeta = providerId
+      ? getProviderMetadata(providerId)
+      : undefined;
+    const providerDisplay = providerMeta
+      ? `${providerMeta.displayName} (${providerId})`
+      : providerId || selectedAuthType || 'not configured';
+
     const info = [
       `M31A v${cliVersion}`,
-      'About M31A — open-source terminal coding agent powered by NVIDIA NIM',
+      'About M31A — open-source multi-provider terminal coding agent',
       '',
       'Build',
       `  Version:  ${cliVersion}`,
@@ -41,6 +49,7 @@ export class AboutCommand implements Command {
       `  Model:    ${modelVersion}`,
       '',
       'Connection',
+      `  Provider:  ${providerDisplay}`,
       `  Auth Type: ${selectedAuthType || 'not configured'}`,
       '',
       'github.com/eshanized/M31A · /bug to report an issue',

@@ -16,6 +16,7 @@ import { isNodeError } from '../utils/errors.js';
 import { FRONTMATTER_REGEX, parseFrontmatter } from '../skills/skillLoader.js';
 import { LocalAgentExecutor } from '../agents/local-executor.js';
 import { SkillExtractionAgent } from '../agents/skill-extraction-agent.js';
+import { resolveInheritedAgentModel } from '../agents/utils.js';
 import { getModelConfigAlias } from '../agents/registry.js';
 import {
   isToolActivityError,
@@ -1255,6 +1256,7 @@ export async function startMemoryService(config: Config): Promise<void> {
       existingSkillsSummary,
       memoryDir,
       pendingInboxSummary,
+      resolveInheritedAgentModel(config),
     );
 
     const context = buildAgentLoopContext(config);

@@ -11,7 +11,7 @@ exports[`SettingsDialog > Initial Rendering > should render settings list with v
 │ ──────────────────────────────────────────────────────────────────────────────────────────────── │
 │ > General         20 │ General (20)                                                              │
 │   Appearance      34 │                                                                           │
-│   Models           8 │ ● Vim Mode                                                        [ OFF ] │
+│   Models          10 │ ● Vim Mode                                                        [ OFF ] │
 │   Context          8 │   Enable Vim keybindings                                                  │
 │   Tools            8 │   Default                                                                 │
 │   Security        10 │                                                                           │
@@ -48,7 +48,7 @@ exports[`SettingsDialog > Initial Rendering > should render the bottom border co
 │ ──────────────────────────────────────────────────────────────────────────────────────────────── │
 │ > General         20 │ General (20)                                                              │
 │   Appearance      34 │                                                                           │
-│   Models           8 │ ● Vim Mode                                                        [ OFF ] │
+│   Models          10 │ ● Vim Mode                                                        [ OFF ] │
 │   Context          8 │   Default                                                                 │
 │   Tools            8 │   Default Approval Mode                                     [ Default ▾ ] │
 │   Security        10 │   Automatic updates                                                [ ON ] │
@@ -70,7 +70,7 @@ exports[`SettingsDialog > Snapshot Tests > should render 'accessibility settings
 │ ──────────────────────────────────────────────────────────────────────────────────────────────── │
 │ > General         20 │ General (20)                                                              │
 │   Appearance      34 │                                                                           │
-│   Models           8 │ ● Vim Mode                                                         [ ON ] │
+│   Models          10 │ ● Vim Mode                                                         [ ON ] │
 │   Context          8 │   Enable Vim keybindings                                                  │
 │   Tools            8 │   Set in User                                                             │
 │   Security        10 │                                                                           │
@@ -111,7 +111,7 @@ exports[`SettingsDialog > Snapshot Tests > should render 'all boolean settings d
 │ ──────────────────────────────────────────────────────────────────────────────────────────────── │
 │ > General         20 │ General (20)                                                              │
 │   Appearance      34 │                                                                           │
-│   Models           8 │ ● Vim Mode                                                        [ OFF ] │
+│   Models          10 │ ● Vim Mode                                                        [ OFF ] │
 │   Context          8 │   Enable Vim keybindings                                                  │
 │   Tools            8 │   Set in User                                                             │
 │   Security        10 │                                                                           │
@@ -152,7 +152,7 @@ exports[`SettingsDialog > Snapshot Tests > should render 'default state' correct
 │ ──────────────────────────────────────────────────────────────────────────────────────────────── │
 │ > General         20 │ General (20)                                                              │
 │   Appearance      34 │                                                                           │
-│   Models           8 │ ● Vim Mode                                                        [ OFF ] │
+│   Models          10 │ ● Vim Mode                                                        [ OFF ] │
 │   Context          8 │   Enable Vim keybindings                                                  │
 │   Tools            8 │   Default                                                                 │
 │   Security        10 │                                                                           │
@@ -193,7 +193,7 @@ exports[`SettingsDialog > Snapshot Tests > should render 'file filtering setting
 │ ──────────────────────────────────────────────────────────────────────────────────────────────── │
 │ > General         20 │ General (20)                                                              │
 │   Appearance      34 │                                                                           │
-│   Models           8 │ ● Vim Mode                                                        [ OFF ] │
+│   Models          10 │ ● Vim Mode                                                        [ OFF ] │
 │   Context          8 │   Enable Vim keybindings                                                  │
 │   Tools            8 │   Default                                                                 │
 │   Security        10 │                                                                           │
@@ -234,7 +234,7 @@ exports[`SettingsDialog > Snapshot Tests > should render 'focused on scope selec
 │ ──────────────────────────────────────────────────────────────────────────────────────────────── │
 │ > General         20 │ General (20)                                                              │
 │   Appearance      34 │                                                                           │
-│   Models           8 │   Vim Mode                                                        [ OFF ] │
+│   Models          10 │   Vim Mode                                                        [ OFF ] │
 │   Context          8 │   Enable Vim keybindings                                                  │
 │   Tools            8 │   Default                                                                 │
 │   Security        10 │                                                                           │
@@ -275,7 +275,7 @@ exports[`SettingsDialog > Snapshot Tests > should render 'mixed boolean and numb
 │ ──────────────────────────────────────────────────────────────────────────────────────────────── │
 │ > General         20 │ General (20)                                                              │
 │   Appearance      34 │                                                                           │
-│   Models           8 │ ● Vim Mode                                                        [ OFF ] │
+│   Models          10 │ ● Vim Mode                                                        [ OFF ] │
 │   Context          8 │   Enable Vim keybindings                                                  │
 │   Tools            8 │   Set in User                                                             │
 │   Security        10 │                                                                           │
@@ -316,7 +316,7 @@ exports[`SettingsDialog > Snapshot Tests > should render 'tools and security set
 │ ──────────────────────────────────────────────────────────────────────────────────────────────── │
 │ > General         20 │ General (20)                                                              │
 │   Appearance      34 │                                                                           │
-│   Models           8 │ ● Vim Mode                                                        [ OFF ] │
+│   Models          10 │ ● Vim Mode                                                        [ OFF ] │
 │   Context          8 │   Enable Vim keybindings                                                  │
 │   Tools            8 │   Default                                                                 │
 │   Security        10 │                                                                           │
@@ -357,7 +357,7 @@ exports[`SettingsDialog > Snapshot Tests > should render 'various boolean settin
 │ ──────────────────────────────────────────────────────────────────────────────────────────────── │
 │ > General         20 │ General (20)                                                              │
 │   Appearance      34 │                                                                           │
-│   Models           8 │ ● Vim Mode                                                         [ ON ] │
+│   Models          10 │ ● Vim Mode                                                         [ ON ] │
 │   Context          8 │   Enable Vim keybindings                                                  │
 │   Tools            8 │   Set in User                                                             │
 │   Security        10 │                                                                           │

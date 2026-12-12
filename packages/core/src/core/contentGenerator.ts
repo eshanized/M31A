@@ -14,15 +14,17 @@ import { FakeContentGenerator } from './fakeContentGenerator.js';
 import { parseCustomHeaders } from '../utils/customHeaderUtils.js';
 import { determineSurface } from '../utils/surface.js';
 import { RecordingContentGenerator } from './recordingContentGenerator.js';
-import { getVersion, resolveModel } from '../../index.js';
+import { getVersion } from '../../index.js';
+import {
+  getBuiltInProviderDefaultModelId,
+  resolveModelForProvider,
+} from '../providers/modelResolution.js';
 import type { LlmRole } from '../telemetry/llmRole.js';
 import {
   NvidiaNimContentGenerator,
   NVIDIA_NIM_API_KEY_ENV,
   NVIDIA_NIM_BASE_URL_ENV,
   NVIDIA_NIM_DEFAULT_BASE_URL,
-  NVIDIA_NIM_DEFAULT_MODEL,
-  NVIDIA_NIM_MODEL_ENV,
 } from './nvidiaNimContentGenerator.js';
 import { createOpenAICompatibleContentGenerator } from '../providers/openaiCompatible.js';
 import type { OpenAIChatProviderBehavior } from '../providers/openaiChatGenerator.js';
@@ -31,6 +33,7 @@ import {
   NVIDIA_NIM_PROVIDER_ID,
   getProviderMetadata,
   isValidCloudflareAccountId,
+  normalizeProviderId,
   type ProviderConfigInput,
 } from '../providers/types.js';
 
@@ -212,20 +215,9 @@ export async function createContentGenerator(
       return new LoggingContentGenerator(fakeGenerator, gcConfig);
     }
     const version = await getVersion();
-    const rawTargetModel = config.model?.trim() || gcConfig.getModel();
-    const model = resolveModel(rawTargetModel, gcConfig);
     const customHeadersEnv = process.env['M31A_CUSTOM_HEADERS'] || undefined;
     const clientName = gcConfig.getClientName();
     const surface = determineSurface();
-
-    const userAgentPrefix = clientName ? `M31A-${clientName}` : 'M31A';
-    const userAgent = `${userAgentPrefix}/${version}/${model} (${process.platform}; ${process.arch}; ${surface})`;
-
-    const customHeadersMap = parseCustomHeaders(customHeadersEnv);
-    const baseHeaders: Record<string, string> = {
-      'User-Agent': userAgent,
-      ...customHeadersMap,
-    };
 
     const registry = createProviderRegistry({
       providers: gcConfig.getProviders?.(),
@@ -236,6 +228,67 @@ export async function createContentGenerator(
       savedProvider: config.providerConfig ?? gcConfig.getProviderConfig?.(),
     });
 
+    // Provider-aware model resolution (shared by every provider): explicit
+    // generator model > provider-qualified saved selection > registry-resolved
+    // provider model (provider env/defaults) > configured active model >
+    // built-in provider default. The ambient active model is only trusted via
+    // the provider-qualified selection or as a later fallback, so switching
+    // providers never leaks the previous provider's model. Non-NIM providers
+    // without any configured model fail explicitly here instead of silently
+    // falling back to the NIM default model.
+    const activeSelection =
+      typeof gcConfig.getModelSelection === 'function'
+        ? gcConfig.getModelSelection()
+        : undefined;
+    const hasActiveProviderInfo =
+      typeof gcConfig.getActiveProvider === 'function' ||
+      typeof gcConfig.getModelSelection === 'function';
+    const activeProviderId = hasActiveProviderInfo
+      ? normalizeProviderId(
+          gcConfig.getActiveProvider?.() ?? activeSelection?.providerId ?? '',
+        )
+      : '';
+    const activeModelMatchesProvider =
+      !hasActiveProviderInfo || activeProviderId === resolution.provider.id;
+    // A registry model that is merely the built-in default (default source)
+    // must not outrank an explicitly configured active model; env/saved
+    // registry models keep their legacy priority over the active model.
+    const builtInDefault = getBuiltInProviderDefaultModelId(
+      resolution.provider.id,
+    );
+    const registryModelIsBuiltInDefault =
+      resolution.source === 'default' &&
+      builtInDefault !== undefined &&
+      resolution.provider.model?.trim() === builtInDefault;
+    const effectiveSelection = resolveModelForProvider(
+      config.model?.trim() || undefined,
+      {
+        providerId: resolution.provider.id,
+        providerConfig: registryModelIsBuiltInDefault
+          ? { ...resolution.provider, model: '' }
+          : resolution.provider,
+        savedSelection:
+          activeSelection &&
+          normalizeProviderId(activeSelection.providerId) ===
+            resolution.provider.id
+            ? activeSelection
+            : undefined,
+        activeModel: activeModelMatchesProvider
+          ? gcConfig.getModel?.()
+          : undefined,
+      },
+    );
+    const model = effectiveSelection.modelId;
+
+    const userAgentPrefix = clientName ? `M31A-${clientName}` : 'M31A';
+    const userAgent = `${userAgentPrefix}/${version}/${model} (${process.platform}; ${process.arch}; ${surface})`;
+
+    const customHeadersMap = parseCustomHeaders(customHeadersEnv);
+    const baseHeaders: Record<string, string> = {
+      'User-Agent': userAgent,
+      ...customHeadersMap,
+    };
+
     if (resolution.provider.id !== NVIDIA_NIM_PROVIDER_ID) {
       const targetBaseUrl = config.baseUrl || resolution.provider.baseUrl;
       validateBaseUrl(targetBaseUrl);
@@ -245,16 +298,11 @@ export async function createContentGenerator(
         ...(config.customHeaders ?? {}),
       };
       delete providerHeaders['x-goog-api-key'];
-      const effectiveModel =
-        config.model?.trim() ||
-        resolution.provider.model?.trim() ||
-        gcConfig.getModel?.()?.trim() ||
-        '';
       const generator = createOpenAICompatibleContentGenerator({
         ...resolution.provider,
         apiKey: config.apiKey || resolution.provider.apiKey,
         baseUrl: targetBaseUrl,
-        model: effectiveModel,
+        model,
         headers: providerHeaders,
         proxy: config.proxy,
         fetchImpl: config.fetchImpl,
@@ -265,29 +313,17 @@ export async function createContentGenerator(
 
     // M31A default: NVIDIA NIM (OpenAI-compatible).
     if (config.authType === AuthType.USE_NVIDIA_NIM) {
-      const resolvedBaseUrl =
-        config.baseUrl ||
-        process.env[NVIDIA_NIM_BASE_URL_ENV] ||
-        NVIDIA_NIM_DEFAULT_BASE_URL;
+      const resolvedBaseUrl = config.baseUrl || resolution.provider.baseUrl;
       validateBaseUrl(resolvedBaseUrl);
       const nimCustomHeaders: Record<string, string> = {
         ...baseHeaders,
         ...(config.customHeaders ?? {}),
       };
       delete nimCustomHeaders['x-goog-api-key'];
-      const configuredModel = rawTargetModel.trim();
-      const isVirtualAlias =
-        !configuredModel ||
-        configuredModel === 'auto' ||
-        configuredModel === 'pro' ||
-        configuredModel === 'flash' ||
-        configuredModel === 'flash-lite';
       const nim = new NvidiaNimContentGenerator({
         apiKey: config.apiKey ?? process.env[NVIDIA_NIM_API_KEY_ENV] ?? '',
         baseUrl: resolvedBaseUrl,
-        model:
-          process.env[NVIDIA_NIM_MODEL_ENV] ||
-          (isVirtualAlias ? NVIDIA_NIM_DEFAULT_MODEL : configuredModel),
+        model,
         customHeaders: nimCustomHeaders,
         proxy: config.proxy,
         fetchImpl: config.fetchImpl,

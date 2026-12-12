@@ -4,7 +4,11 @@ import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
-import { isPodmanRootless, start_sandbox } from './sandbox.js';
+import {
+  getSandboxProviderEnvVars,
+  isPodmanRootless,
+  start_sandbox,
+} from './sandbox.js';
 import {
   FatalSandboxError,
   homedir,
@@ -110,6 +114,51 @@ vi.mock('@m31a/core', async (importOriginal) => {
     M31A_DIR: '.m31a',
     homedir: mockedHomedir,
   };
+});
+
+describe('getSandboxProviderEnvVars', () => {
+  const env = {
+    NVIDIA_API_KEY: 'nvapi-secret',
+    NVIDIA_NIM_MODEL: 'nvidia/nemotron-3-ultra-550b-a55b',
+    GROQ_API_KEY: 'groq-secret',
+    GROQ_MODEL: 'llama-3.3-70b-versatile',
+    OPENROUTER_API_KEY: 'or-secret',
+    M31A_MODEL: 'llama-3.3-70b-versatile',
+  };
+
+  it('forwards only the active provider credentials for Groq', () => {
+    const vars = getSandboxProviderEnvVars(
+      { getActiveProvider: () => 'groq' } as unknown as Config,
+      env,
+    );
+    expect(vars['GROQ_API_KEY']).toBe('groq-secret');
+    expect(vars['GROQ_MODEL']).toBe('llama-3.3-70b-versatile');
+    expect(vars['NVIDIA_API_KEY']).toBeUndefined();
+    expect(vars['OPENROUTER_API_KEY']).toBeUndefined();
+    expect(vars['M31A_PROVIDER']).toBe('groq');
+    expect(vars['M31A_MODEL']).toBe('llama-3.3-70b-versatile');
+  });
+
+  it('defaults to NIM forwarding when no provider is configured', () => {
+    const vars = getSandboxProviderEnvVars(undefined, env);
+    expect(vars['NVIDIA_API_KEY']).toBe('nvapi-secret');
+    expect(vars['GROQ_API_KEY']).toBeUndefined();
+  });
+
+  it('forwards embedding provider credentials only when configured', () => {
+    const vars = getSandboxProviderEnvVars(
+      { getActiveProvider: () => 'groq' } as unknown as Config,
+      {
+        ...env,
+        M31A_EMBEDDING_PROVIDER: 'nvidia-nim',
+        M31A_EMBEDDING_MODEL: 'nvidia/nv-embed-v1',
+      },
+    );
+    expect(vars['GROQ_API_KEY']).toBe('groq-secret');
+    expect(vars['NVIDIA_API_KEY']).toBe('nvapi-secret');
+    expect(vars['M31A_EMBEDDING_PROVIDER']).toBe('nvidia-nim');
+    expect(vars['OPENROUTER_API_KEY']).toBeUndefined();
+  });
 });
 
 describe('sandbox', () => {

@@ -68,8 +68,8 @@ import {
   type SubagentActivityEvent,
 } from './types.js';
 import { getErrorMessage } from '../utils/errors.js';
-import { templateString } from './utils.js';
-import { DEFAULT_M31A_MODEL, isAutoModel } from '../config/models.js';
+import { resolveInheritedAgentModel, templateString } from './utils.js';
+import { isAutoModel } from '../config/models.js';
 import { tokenLimit } from '../core/tokenLimits.js';
 import { estimateTokenCountSync } from '../utils/tokenCalculation.js';
 import type { RoutingContext } from '../routing/routingStrategy.js';
@@ -1084,7 +1084,11 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
     prompt_id: string,
     abortSignal?: AbortSignal,
   ): Promise<void> {
-    const model = this.definition.modelConfig.model ?? DEFAULT_M31A_MODEL;
+    const configuredModel = this.definition.modelConfig.model;
+    const model =
+      !configuredModel || configuredModel === 'inherit'
+        ? resolveInheritedAgentModel(this.context.config)
+        : configuredModel;
     const threshold =
       (await this.context.config.getCompressionThreshold()) ??
       DEFAULT_COMPRESSION_TOKEN_THRESHOLD;
@@ -1201,7 +1205,7 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
           modelToUse = decision.model;
         } catch (error) {
           debugLogger.warn(`Error during model routing: ${error}`);
-          modelToUse = DEFAULT_M31A_MODEL;
+          modelToUse = resolveInheritedAgentModel(this.context.config);
         }
         // Cache the result regardless of whether it succeeded or fell back
         this.cache.set('modelToUse', modelToUse);

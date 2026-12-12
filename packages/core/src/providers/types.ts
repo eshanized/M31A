@@ -282,6 +282,12 @@ export interface OpenAICompatibleProviderConfig {
   apiKey: string;
   /** Default model id sent when a request does not carry its own model. */
   model: string;
+  /**
+   * Optional embedding model for independent embedding configuration.
+   * Chat providers are not assumed to support embeddings; this is only used
+   * when the provider is selected as the embedding provider.
+   */
+  embedModel?: string;
   /** Protocol dialect; defaults to `openai-chat`. */
   protocol?: ProviderProtocol;
   /** Optional extra headers merged into every request. */

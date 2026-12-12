@@ -104,7 +104,7 @@ export const AboutBox: React.FC<AboutBoxProps> = ({
     providerConfig?.baseUrl ??
     providerBaseUrlEnv ??
     providerMeta?.defaultBaseUrl ??
-    'https://integrate.api.nvidia.com/v1';
+    'Not configured';
 
   const hasGitCommit =
     Boolean(GIT_COMMIT_INFO) && !['N/A'].includes(GIT_COMMIT_INFO);
@@ -130,7 +130,7 @@ export const AboutBox: React.FC<AboutBoxProps> = ({
           </Text>
         </Box>
         <Text color={theme.text.secondary} wrap="truncate-end">
-          About M31A — open-source terminal coding agent powered by NVIDIA NIM
+          About M31A — open-source multi-provider terminal coding agent
         </Text>
       </Box>
 

@@ -22,7 +22,7 @@
   <a href="https://github.com/eshanized/M31A"><img src="https://img.shields.io/github/stars/eshanized/M31A?style=flat" alt="GitHub स्टार" /></a>
   <a href="https://m31a.tonmoyinfrastructure.org/"><img src="https://img.shields.io/badge/Website-M31A-ff5a4a" alt="आधिकारिक M31A वेबसाइट" /></a>
   <a href="https://eshanized.is-a.dev/M31A/"><img src="https://img.shields.io/badge/Docs-Docus-00DC82" alt="M31A Docus दस्तावेज़" /></a>
-  <a href="https://build.nvidia.com/"><img src="https://img.shields.io/badge/Powered_by-NVIDIA_NIM-76B900" alt="NVIDIA NIM द्वारा संचालित" /></a>
+  <a href="https://build.nvidia.com/"><img src="https://img.shields.io/badge/Powered_by-Multi--Provider-76B900" alt="मल्टी-प्रोवाइडर द्वारा संचालित" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="MIT लाइसेंस" /></a>
 </p>
 
@@ -377,10 +377,10 @@ npm run preflight
 
 ### M31A क्या है?
 
-M31A, TypeScript में लिखा और NVIDIA NIM से संचालित ओपन-सोर्स, टर्मिनल-आधारित AI
-coding agent CLI है। यह developers को codebase समझने, dependency impact का
-विश्लेषण करने, समीक्षा किए गए edits लागू करने, tests चलाने और workflows ऑटोमेट
-करने में मदद करता है।
+M31A, TypeScript में लिखा और मल्टी-प्रोवाइडर ओपन-सोर्स, टर्मिनल-आधारित AI coding
+agent CLI है। यह developers को codebase समझने, dependency impact का विश्लेषण
+करने, समीक्षा किए गए edits लागू करने, tests चलाने और workflows ऑटोमेट करने में
+मदद करता है।
 
 ### npm से M31A कैसे इंस्टॉल करें?
 

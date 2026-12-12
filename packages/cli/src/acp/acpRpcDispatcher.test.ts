@@ -117,7 +117,18 @@ describe('M31aAgent - RPC Dispatcher', () => {
     });
 
     expect(response.protocolVersion).toBe(acp.PROTOCOL_VERSION);
-    expect(response.authMethods).toHaveLength(1);
+    // All built-in providers are advertised; legacy NIM method stays first.
+    expect(response.authMethods).toHaveLength(6);
+    expect(response.authMethods?.[0]?.id).toBe(AuthType.USE_NVIDIA_NIM);
+    expect(response.authMethods?.map((m) => m.id)).toEqual(
+      expect.arrayContaining([
+        'groq',
+        'openrouter',
+        'tokenrouter',
+        'orcarouter',
+        'cloudflare-workers-ai',
+      ]),
+    );
     const nimAuth = response.authMethods?.find(
       (m) => m.id === AuthType.USE_NVIDIA_NIM,
     );
@@ -139,6 +150,7 @@ describe('M31aAgent - RPC Dispatcher', () => {
       undefined,
       undefined,
       undefined,
+      'nvidia-nim',
     );
     expect(mockSettings.setValue).toHaveBeenCalledWith(
       SettingScope.User,
@@ -160,6 +172,7 @@ describe('M31aAgent - RPC Dispatcher', () => {
       'test-api-key',
       undefined,
       undefined,
+      'nvidia-nim',
     );
     expect(mockSettings.setValue).toHaveBeenCalledWith(
       SettingScope.User,
@@ -184,11 +197,32 @@ describe('M31aAgent - RPC Dispatcher', () => {
       undefined,
       'https://example.com',
       { Authorization: 'Bearer token' },
+      'nvidia-nim',
     );
     expect(mockSettings.setValue).toHaveBeenCalledWith(
       SettingScope.User,
       'security.auth.selectedType',
       AuthType.USE_NVIDIA_NIM,
+    );
+  });
+
+  it('should authenticate with a non-NIM provider method id', async () => {
+    await agent.authenticate({
+      methodId: 'groq',
+      _meta: { 'api-key': 'groq-test-key' },
+    } as unknown as acp.AuthenticateRequest);
+
+    expect(mockConfig.refreshAuth).toHaveBeenCalledWith(
+      AuthType.USE_NVIDIA_NIM,
+      'groq-test-key',
+      undefined,
+      undefined,
+      'groq',
+    );
+    expect(mockSettings.setValue).toHaveBeenCalledWith(
+      SettingScope.User,
+      'model.provider',
+      'groq',
     );
   });
 

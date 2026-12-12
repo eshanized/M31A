@@ -7,7 +7,7 @@ export default defineAppConfig({
     title: 'M31A — Agentic coding terminal',
     titleTemplate: '%s · M31A',
     description:
-      'An open-source, MIT-licensed agentic coding terminal powered by NVIDIA NIM. Terminal-first, extensible, and safe by default.',
+      'An open-source, MIT-licensed, multi-provider agentic coding terminal. Terminal-first, extensible, and safe by default.',
   },
   header: {
     title: 'M31A',
