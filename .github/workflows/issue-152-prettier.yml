@@ -1,0 +1,37 @@
+name: Issue 152 Prettier output
+
+on:
+  push:
+    branches:
+      - fix/issue-152-opencode-impact-concurrency
+
+permissions:
+  contents: read
+
+jobs:
+  prettier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Format affected files
+        run: npx prettier --write packages/core/src/external/sessionImporter.registry.test.ts packages/core/src/external/sessionImporter.ts
+      - name: Emit formatted sources for the patch
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const paths = [
+            'packages/core/src/external/sessionImporter.registry.test.ts',
+            'packages/core/src/external/sessionImporter.ts',
+          ];
+          for (const path of paths) {
+            console.log('PRETTIER_FILE:' + JSON.stringify({
+              path,
+              content: fs.readFileSync(path, 'utf8'),
+            }));
+          }
+          NODE
