@@ -41,6 +41,7 @@ interface PersistedDiscoveryCache {
   serverUrl?: string;
   discoveryScope?: 'global' | 'project';
   sessions: ExternalSessionSummary[];
+  error?: string;
 }
 
 export interface OpenCodeDiscoveryServiceOptions {
@@ -132,6 +133,7 @@ export class OpenCodeDiscoveryService extends EventEmitter {
         versionString: z.string().optional(),
         serverUrl: z.string().optional(),
         discoveryScope: z.enum(['global', 'project']).optional(),
+        error: z.string().optional(),
         sessions: z.array(
           z.custom<ExternalSessionSummary>(
             (v) => typeof v === 'object' && v !== null,
@@ -151,6 +153,7 @@ export class OpenCodeDiscoveryService extends EventEmitter {
           discoveryScope: cache.discoveryScope,
           sessions: cache.sessions,
           lastRefreshedAt: cache.lastRefreshedAt,
+          error: cache.error,
         };
       }
     } catch {
@@ -171,6 +174,7 @@ export class OpenCodeDiscoveryService extends EventEmitter {
         serverUrl: this.snapshot.serverUrl,
         discoveryScope: this.snapshot.discoveryScope,
         sessions: this.snapshot.sessions,
+        error: this.snapshot.error,
       };
       const tmpPath = `${this.cacheFilePath}.tmp-${process.pid}`;
       await fs.writeFile(tmpPath, JSON.stringify(payload, null, 2), 'utf8');

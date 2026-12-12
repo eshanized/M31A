@@ -9,6 +9,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import {
+  defaultCommandRunner,
   detectOpenCodeInstallation,
   parseOpenCodeVersionOutput,
   resolveOpenCodeExecutable,
@@ -149,6 +150,72 @@ describe('OpenCode executable & version detection', () => {
     expect(unavailable.available).toBe(false);
     expect(unavailable.source).toBe('unavailable');
   });
+
+  it.skipIf(process.platform !== 'win32')(
+    'executes real .cmd shims and native .exe files without shell injection',
+    async () => {
+      const tempDir = fs.mkdtempSync(
+        path.join(os.tmpdir(), 'm31a-opencode shim-'),
+      );
+      try {
+        const customShim = path.join(tempDir, 'opencode custom.cmd');
+        const binDir = path.join(tempDir, 'bin with spaces');
+        const pathShim = path.join(binDir, 'opencode.cmd');
+        const injectedFile = path.join(tempDir, 'injected.txt');
+        fs.mkdirSync(binDir, { recursive: true });
+        fs.writeFileSync(
+          customShim,
+          '@echo off\r\necho OpenCode v2.4.6\r\nexit /b 0\r\n',
+          'utf8',
+        );
+        fs.writeFileSync(
+          pathShim,
+          '@echo off\r\necho OpenCode v2.4.7\r\nexit /b 0\r\n',
+          'utf8',
+        );
+
+        const custom = await detectOpenCodeInstallation(customShim);
+        expect(custom.available).toBe(true);
+        expect(custom.version).toBe('2.4.6');
+
+        const env = {
+          ...process.env,
+          PATH: `${binDir};${process.env['PATH'] ?? ''}`,
+          PATHEXT: '.CMD;.EXE;.BAT;.COM',
+        };
+        expect(
+          resolveOpenCodeExecutable(undefined, {
+            platform: 'win32',
+            env,
+            homeDir: tempDir,
+          }),
+        ).toEqual({ executablePath: pathShim, source: 'path' });
+
+        const fromPath = await detectOpenCodeInstallation(undefined, {
+          platform: 'win32',
+          env,
+          homeDir: tempDir,
+        });
+        expect(fromPath.available).toBe(true);
+        expect(fromPath.version).toBe('2.4.7');
+
+        // Shell metacharacters must remain argv data, not become commands.
+        await defaultCommandRunner(
+          customShim,
+          ['--version', `& type nul > "${injectedFile}"`],
+          { timeoutMs: 5000 },
+        );
+        expect(fs.existsSync(injectedFile)).toBe(false);
+
+        // A native executable continues to launch directly.
+        const native = await detectOpenCodeInstallation(process.execPath);
+        expect(native.available).toBe(true);
+        expect(native.version).toBeTruthy();
+      } finally {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+      }
+    },
+  );
 });
 
 describe('OpenCodeDiscoveryService', () => {
