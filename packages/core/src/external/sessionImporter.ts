@@ -191,7 +191,9 @@ export class ExternalImportRegistry {
     this.indexPath = path.join(this.registryDir, IMPORTS_INDEX_FILENAME);
   }
 
-  /** Cross-process directory lock with heartbeat and abandoned-lock recovery. */
+  /**
+   * Cross-process directory lock with heartbeat and abandoned-lock recovery.
+   */
   private async withLock<T>(
     lockTarget: string,
     operation: () => Promise<T>,
@@ -221,7 +223,11 @@ export class ExternalImportRegistry {
     externalSessionId: string,
     operation: () => Promise<T>,
   ): Promise<T> {
-    const lookupKey = makeLookupKey(provider, sourceInstance, externalSessionId);
+    const lookupKey = makeLookupKey(
+      provider,
+      sourceInstance,
+      externalSessionId,
+    );
     const lockName = createHash('sha256').update(lookupKey).digest('hex');
     const lockTarget = path.join(
       this.registryDir,
@@ -343,7 +349,11 @@ export class ExternalImportRegistry {
       async () => {
         await this.withIndexLock(async () => {
           const index = await this.loadIndex();
-          const key = makeLookupKey(provider, sourceInstance, externalSessionId);
+          const key = makeLookupKey(
+            provider,
+            sourceInstance,
+            externalSessionId,
+          );
           const existing = index.records[key];
           if (existing && !existing.continuedInM31a) {
             existing.continuedInM31a = true;
@@ -1062,7 +1072,6 @@ async function importOpenCodeSessionUnlocked(
     projectDirectory,
   };
 }
-
 
 /**
  * Imports are serialized by source identity before the registry is inspected.

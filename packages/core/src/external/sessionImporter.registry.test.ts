@@ -78,7 +78,9 @@ describe('ExternalImportRegistry concurrency and recovery', () => {
     ).toBe(20);
   });
 
-  it('does not let a stale upsert clear a concurrently persisted continuation flag', async () => {
+  it(
+    'does not let a stale upsert clear a concurrently persisted continuation flag',
+    async () => {
     const initial = makeRecord('continued-session');
     await registry.upsert(initial);
 
@@ -97,9 +99,12 @@ describe('ExternalImportRegistry concurrency and recovery', () => {
       initial.externalSessionId,
     );
     expect(persisted?.continuedInM31a).toBe(true);
-  });
+    },
+  );
 
-  it('resets continuation when an import is branched into a new native session', async () => {
+  it(
+    'resets continuation when an import is branched into a new native session',
+    async () => {
     const original = makeRecord('branched-session', {
       nativeSessionId: 'native-original',
       continuedInM31a: true,
@@ -120,9 +125,12 @@ describe('ExternalImportRegistry concurrency and recovery', () => {
     );
     expect(branched?.nativeSessionId).toBe('native-branch');
     expect(branched?.continuedInM31a).toBe(false);
-  });
+    },
+  );
 
-  it('serializes same-session import decisions so only one native session is created', async () => {
+  it(
+    'serializes same-session import decisions so only one native session is created',
+    async () => {
     let created = 0;
     const nativeDir = path.join(tempDir, 'native');
     await fs.mkdir(nativeDir, { recursive: true });
@@ -162,9 +170,12 @@ describe('ExternalImportRegistry concurrency and recovery', () => {
     expect(outcomes.filter((outcome) => outcome === 'created')).toHaveLength(1);
     expect(outcomes.filter((outcome) => outcome === 'reused')).toHaveLength(7);
     expect(await fs.readdir(nativeDir)).toHaveLength(1);
-  });
+    },
+  );
 
-  it('preserves records when separate Node processes contend for the registry lock', async () => {
+  it(
+    'preserves records when separate Node processes contend for the registry lock',
+    async () => {
     const childScript = [
       "import lockfile from 'proper-lockfile';",
       "import * as fs from 'node:fs/promises';",
@@ -206,9 +217,12 @@ describe('ExternalImportRegistry concurrency and recovery', () => {
       await fs.readFile(path.join(tempDir, 'external-imports.json'), 'utf8'),
     ) as { records: Record<string, RegistryTestRecord> };
     expect(Object.keys(parsed.records)).toHaveLength(8);
-  });
+    },
+  );
 
-  it('recovers an abandoned stale lock left by an interrupted process', async () => {
+  it(
+    'recovers an abandoned stale lock left by an interrupted process',
+    async () => {
     const staleLockDir = `${tempDir}.lock`;
     await fs.mkdir(staleLockDir, { recursive: true });
     const staleTime = new Date(Date.now() - 60_000);
@@ -222,7 +236,8 @@ describe('ExternalImportRegistry concurrency and recovery', () => {
       'after-stale-lock',
     );
     expect(result?.externalSessionId).toBe('after-stale-lock');
-  });
+    },
+  );
 
   it('does not replace a malformed registry with an empty index', async () => {
     const indexPath = path.join(tempDir, 'external-imports.json');
