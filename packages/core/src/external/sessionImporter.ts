@@ -320,9 +320,12 @@ export class ExternalImportRegistry {
       const existing = index.records[key];
       index.records[key] = {
         ...record,
-        // A stale caller snapshot cannot undo an already-persisted continuation.
+        // Preserve continuation only for updates to the same native session.
+        // A branched import is a new session and must start uncontinued.
         continuedInM31a:
-          record.continuedInM31a || existing?.continuedInM31a === true,
+          record.nativeSessionId === existing?.nativeSessionId
+            ? record.continuedInM31a || existing?.continuedInM31a === true
+            : record.continuedInM31a,
       };
       await this.saveIndex(index);
     });
@@ -1014,7 +1017,6 @@ async function importOpenCodeSessionUnlocked(
   };
 
   try {
-    writeConversationAtomically(newFilePath, newConversation);
     await registry.upsert({
       version: 1,
       provider: 'opencode',
@@ -1033,6 +1035,7 @@ async function importOpenCodeSessionUnlocked(
         : {}),
       ...(transcript.inboxState ? { inboxState: transcript.inboxState } : {}),
     });
+    writeConversationAtomically(newFilePath, newConversation);
   } catch (err) {
     throw new ExternalImportError(
       'SESSION_INIT_FAILED',

@@ -86,7 +86,30 @@ describe('ExternalImportRegistry concurrency and recovery', () => {
     expect(persisted?.continuedInM31a).toBe(true);
   });
 
-  it('serializes same-session import decisions so only one native session is created', async () => {
+  it('resets continuation when an import is branched into a new native session', async () => {
+    const original = makeRecord('branched-session', {
+      nativeSessionId: 'native-original',
+      continuedInM31a: true,
+    });
+    await registry.upsert(original);
+
+    await registry.upsert({
+      ...original,
+      nativeSessionId: 'native-branch',
+      nativeFilePath: path.join(tempDir, 'native-branch.jsonl'),
+      continuedInM31a: false,
+    });
+
+    const branched = await registry.find(
+      'opencode',
+      original.sourceInstance,
+      original.externalSessionId,
+    );
+    expect(branched?.nativeSessionId).toBe('native-branch');
+    expect(branched?.continuedInM31a).toBe(false);
+  });
+
+  it('serializes same-session import decisions so only one native session is created', async () => {  it('serializes same-session import decisions so only one native session is created', async () => {
     let created = 0;
     const nativeDir = path.join(tempDir, 'native');
     await fs.mkdir(nativeDir, { recursive: true });
