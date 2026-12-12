@@ -861,14 +861,14 @@ describe('External continuation comprehensive coverage', () => {
   it('covers sessionImporter error paths, registry methods, message kinds, and assessmentError fallback', async () => {
     const regDir = path.join(tempRoot, 'reg');
     fs.mkdirSync(regDir, { recursive: true });
-    fs.writeFileSync(
-      path.join(regDir, 'external-imports.json'),
-      '{corrupt',
-      'utf8',
-    );
+    const registryIndexPath = path.join(regDir, 'external-imports.json');
+    fs.writeFileSync(registryIndexPath, '{corrupt', 'utf8');
     const registry = new ExternalImportRegistry(regDir);
-    expect(await registry.listAll()).toEqual([]);
-    await registry.markContinued('opencode', 'inst', 'missing'); // no-op
+    await expect(registry.listAll()).rejects.toThrow(/malformed JSON/);
+    await expect(
+      registry.markContinued('opencode', 'inst', 'missing'),
+    ).rejects.toThrow(/malformed JSON/);
+    expect(fs.readFileSync(registryIndexPath, 'utf8')).toBe('{corrupt');
 
     const projDir = path.join(tempRoot, 'proj');
     fs.mkdirSync(projDir, { recursive: true });
