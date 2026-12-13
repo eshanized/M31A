@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import process from 'node:process';
 import { parseArgs } from 'node:util';
 import {
+  BUNDLED_FONT_FILES,
   formatTargetVersions,
   resolveArtifactPaths,
   validatePayloadDir,
@@ -205,7 +206,11 @@ function verifyInkWorkerIpc(executablePath, cwd) {
   });
 }
 
-async function verifySoloPortableExecutable(exePath, expectedVersion) {
+async function verifySoloPortableExecutable(
+  exePath,
+  expectedVersion,
+  { requireFonts = false } = {},
+) {
   const soloDir = join(tmpdir(), `m31a solo win-${process.pid}`);
   const testCwd = join(tmpdir(), `m31a solo cwd-${process.pid}`);
   rmSync(soloDir, { recursive: true, force: true });
@@ -255,7 +260,7 @@ async function verifySoloPortableExecutable(exePath, expectedVersion) {
           );
         }
         const extractedRoot = join(m31aLocalDir, runtimeDirName);
-        for (const requiredRel of [
+        const requiredRels = [
           'm31a.mjs',
           join('worker', 'worker-entry.js'),
           join('vendor', 'ripgrep', 'rg-win32-x64.exe'),
@@ -263,7 +268,16 @@ async function verifySoloPortableExecutable(exePath, expectedVersion) {
           'docs',
           'examples',
           join('bundled', 'chrome-devtools-mcp.mjs'),
-        ]) {
+        ];
+        // The bundled terminal font is embedded in current releases;
+        // previous-release payloads rebuilt for upgrade tests predate it.
+        if (requireFonts) {
+          requiredRels.push(
+            join('fonts', BUNDLED_FONT_FILES[0]),
+            join('fonts', 'LICENSE-OFL.txt'),
+          );
+        }
+        for (const requiredRel of requiredRels) {
           if (!existsSync(join(extractedRoot, requiredRel))) {
             throw new Error(
               `Solo executable runtime missing extracted asset: ${requiredRel}`,
@@ -357,7 +371,9 @@ async function main() {
     }
 
     if (!values['skip-solo-exe-check']) {
-      await verifySoloPortableExecutable(stagedExe, versions.base);
+      await verifySoloPortableExecutable(stagedExe, versions.base, {
+        requireFonts: existsSync(join(payloadStage, 'fonts')),
+      });
     }
     copyFileSync(stagedExe, artifacts.exe);
     console.log(`Prepared portable executable: ${artifacts.exe}`);

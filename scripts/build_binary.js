@@ -504,6 +504,20 @@ addBundleSubdirAssets('docs', 'docs');
 addBundleSubdirAssets('bundled', 'bundled');
 addBundleSubdirAssets('worker', 'worker');
 
+// Add the bundled terminal font (Cascadia Mono NF; copied into bundle/fonts/
+// by scripts/copy_bundle_assets.js during step 2). Embedded here so the SEA
+// extracts it to <runtime>/fonts/ on first run, where the Windows per-user
+// auto-installer (packages/cli/src/utils/bundledFont.ts) finds it. It also
+// remains in the external dist/<target>/ payload via
+// copyExternalBundleAssets. Missing fonts degrade to install hints only.
+if (existsSync(join(bundleDir, 'fonts'))) {
+  addBundleSubdirAssets('fonts', 'fonts');
+} else {
+  console.warn(
+    'Warning: bundle/fonts not found; the terminal font will not be embedded in the SEA binary.',
+  );
+}
+
 // Add ripgrep binary (copied in step 2b). Must be registered here so that
 // sea-launch.cjs extracts it to runtimeDir/vendor/ripgrep/ on startup; the
 // runtime resolver in packages/core/src/tools/ripGrep.ts uses __dirname-
