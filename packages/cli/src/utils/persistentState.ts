@@ -27,7 +27,7 @@ export class PersistentState {
 
   private getPath(): string {
     if (!this.filePath) {
-      this.filePath = path.join(Storage.getGlobalM31aDir(), STATE_FILENAME);
+      this.filePath = path.join(Storage.getGlobalRuntimeDir(), STATE_FILENAME);
     }
     return this.filePath;
   }

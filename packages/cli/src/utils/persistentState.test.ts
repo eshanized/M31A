@@ -8,6 +8,7 @@ vi.mock('node:fs');
 vi.mock('@m31a/core', () => ({
   Storage: {
     getGlobalM31aDir: vi.fn(),
+    getGlobalRuntimeDir: vi.fn(),
   },
   debugLogger: {
     warn: vi.fn(),
@@ -22,6 +23,7 @@ describe('PersistentState', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(Storage.getGlobalM31aDir).mockReturnValue(mockDir);
+    vi.mocked(Storage.getGlobalRuntimeDir).mockReturnValue(mockDir);
     persistentState = new PersistentState();
   });
 

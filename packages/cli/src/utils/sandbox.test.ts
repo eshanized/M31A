@@ -5,8 +5,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 import {
+  SANDBOX_CONTAINER_RUNTIME_DIR,
   getSandboxProviderEnvVars,
   isPodmanRootless,
+  resolveSandboxRuntimeDir,
   start_sandbox,
 } from './sandbox.js';
 import {
@@ -158,6 +160,54 @@ describe('getSandboxProviderEnvVars', () => {
     expect(vars['NVIDIA_API_KEY']).toBe('nvapi-secret');
     expect(vars['M31A_EMBEDDING_PROVIDER']).toBe('nvidia-nim');
     expect(vars['OPENROUTER_API_KEY']).toBeUndefined();
+  });
+});
+
+describe('resolveSandboxRuntimeDir', () => {
+  beforeEach(() => {
+    mockedHomedir.mockReturnValue('/home/user');
+  });
+
+  it('defaults to ~/.m31a/sandbox-runtime under the mocked home', () => {
+    expect(resolveSandboxRuntimeDir({})).toBe(
+      path.join('/home/user', '.m31a', 'sandbox-runtime'),
+    );
+  });
+
+  it('honors an explicit absolute M31A_RUNTIME_DIR override', () => {
+    expect(
+      resolveSandboxRuntimeDir({ M31A_RUNTIME_DIR: '/custom/runtime' }),
+    ).toBe('/custom/runtime');
+    expect(
+      resolveSandboxRuntimeDir({
+        M31A_RUNTIME_DIR: '/home/user/.m31a/sandbox-runtime',
+      }),
+    ).toBe('/home/user/.m31a/sandbox-runtime');
+  });
+
+  it('treats whitespace-only M31A_RUNTIME_DIR as unset', () => {
+    expect(resolveSandboxRuntimeDir({ M31A_RUNTIME_DIR: '   ' })).toBe(
+      path.join('/home/user', '.m31a', 'sandbox-runtime'),
+    );
+  });
+
+  it('rejects relative M31A_RUNTIME_DIR values', () => {
+    expect(() =>
+      resolveSandboxRuntimeDir({ M31A_RUNTIME_DIR: 'relative/runtime' }),
+    ).toThrow(/M31A_RUNTIME_DIR must be an absolute path/);
+  });
+
+  it('rejects values that would expose the host ~/.m31a directory', () => {
+    expect(() =>
+      resolveSandboxRuntimeDir({ M31A_RUNTIME_DIR: '/home/user/.m31a' }),
+    ).toThrow(/must not be the host ~\/.m31a directory/);
+    expect(() =>
+      resolveSandboxRuntimeDir({ M31A_RUNTIME_DIR: '/home/user' }),
+    ).toThrow(/must not be the host ~\/.m31a directory/);
+  });
+
+  it('exposes the dedicated in-container runtime path', () => {
+    expect(SANDBOX_CONTAINER_RUNTIME_DIR).toBe('/home/node/.m31a-runtime');
   });
 });
 
@@ -1005,6 +1055,145 @@ describe('sandbox', () => {
       expect(fs.chmodSync).toHaveBeenCalledWith(
         expect.stringContaining('m31a-sandbox-'),
         0o700,
+      );
+    });
+
+    it('should mount a persistent runtime directory separate from ephemeral settings (issue #179)', async () => {
+      delete process.env['M31A_RUNTIME_DIR'];
+      const config: SandboxConfig = createMockSandboxConfig({
+        command: 'docker',
+        image: 'm31a-sandbox',
+      });
+      vi.mocked(fs.existsSync).mockReturnValue(true);
+
+      interface MockProcessWithStdout extends EventEmitter {
+        stdout: EventEmitter;
+      }
+      const mockImageCheckProcess = new EventEmitter() as MockProcessWithStdout;
+      mockImageCheckProcess.stdout = new EventEmitter();
+      vi.mocked(spawn).mockImplementationOnce(() => {
+        setTimeout(() => {
+          mockImageCheckProcess.stdout.emit('data', Buffer.from('image-id'));
+          mockImageCheckProcess.emit('close', 0);
+        }, 1);
+        return mockImageCheckProcess as unknown as ReturnType<typeof spawn>;
+      });
+
+      const mockSpawnProcess = new EventEmitter() as unknown as ReturnType<
+        typeof spawn
+      >;
+      mockSpawnProcess.on = vi.fn().mockImplementation((event, cb) => {
+        if (event === 'close') {
+          setTimeout(() => cb(0), 10);
+        }
+        return mockSpawnProcess;
+      });
+      vi.mocked(spawn).mockImplementationOnce(() => mockSpawnProcess);
+
+      await expect(start_sandbox(config)).resolves.toBe(0);
+
+      const runtimeDir = path.join('/home/user', '.m31a', 'sandbox-runtime');
+      expect(fs.mkdirSync).toHaveBeenCalledWith(runtimeDir, {
+        recursive: true,
+      });
+      expect(spawn).toHaveBeenNthCalledWith(
+        2,
+        'docker',
+        expect.arrayContaining([
+          '--volume',
+          `${runtimeDir}:${SANDBOX_CONTAINER_RUNTIME_DIR}:rw`,
+          '--env',
+          `M31A_RUNTIME_DIR=${SANDBOX_CONTAINER_RUNTIME_DIR}`,
+        ]),
+        expect.any(Object),
+      );
+
+      // Cleanup deletes only the ephemeral settings directory, never the
+      // persistent runtime directory.
+      const rmSyncPaths = vi
+        .mocked(fs.rmSync)
+        .mock.calls.map((call) => call[0] as string);
+      expect(rmSyncPaths).not.toContain(runtimeDir);
+      expect(rmSyncPaths).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining(path.join('/tmp', 'm31a-sandbox-test-tmp')),
+        ]),
+      );
+    });
+
+    it('should honor a host M31A_RUNTIME_DIR override for the runtime mount', async () => {
+      process.env['M31A_RUNTIME_DIR'] = '/custom/runtime';
+      const config: SandboxConfig = createMockSandboxConfig({
+        command: 'podman',
+        image: 'm31a-sandbox',
+      });
+      vi.mocked(fs.existsSync).mockReturnValue(true);
+
+      interface MockProcessWithStdout extends EventEmitter {
+        stdout: EventEmitter;
+      }
+      const mockImageCheckProcess = new EventEmitter() as MockProcessWithStdout;
+      mockImageCheckProcess.stdout = new EventEmitter();
+      vi.mocked(spawn).mockImplementationOnce(() => {
+        setTimeout(() => {
+          mockImageCheckProcess.stdout.emit('data', Buffer.from('image-id'));
+          mockImageCheckProcess.emit('close', 0);
+        }, 1);
+        return mockImageCheckProcess as unknown as ReturnType<typeof spawn>;
+      });
+
+      const mockSpawnProcess = new EventEmitter() as unknown as ReturnType<
+        typeof spawn
+      >;
+      mockSpawnProcess.on = vi.fn().mockImplementation((event, cb) => {
+        if (event === 'close') {
+          setTimeout(() => cb(0), 10);
+        }
+        return mockSpawnProcess;
+      });
+      vi.mocked(spawn).mockImplementationOnce(() => mockSpawnProcess);
+
+      await expect(start_sandbox(config)).resolves.toBe(0);
+
+      expect(fs.mkdirSync).toHaveBeenCalledWith('/custom/runtime', {
+        recursive: true,
+      });
+      expect(spawn).toHaveBeenNthCalledWith(
+        2,
+        'podman',
+        expect.arrayContaining([
+          '--volume',
+          `/custom/runtime:${SANDBOX_CONTAINER_RUNTIME_DIR}:rw`,
+          '--env',
+          `M31A_RUNTIME_DIR=${SANDBOX_CONTAINER_RUNTIME_DIR}`,
+        ]),
+        expect.any(Object),
+      );
+    });
+
+    it('should reject a relative host M31A_RUNTIME_DIR instead of mounting it', async () => {
+      process.env['M31A_RUNTIME_DIR'] = 'relative/runtime';
+      const config: SandboxConfig = createMockSandboxConfig({
+        command: 'docker',
+        image: 'm31a-sandbox',
+      });
+      vi.mocked(fs.existsSync).mockReturnValue(true);
+
+      interface MockProcessWithStdout extends EventEmitter {
+        stdout: EventEmitter;
+      }
+      const mockImageCheckProcess = new EventEmitter() as MockProcessWithStdout;
+      mockImageCheckProcess.stdout = new EventEmitter();
+      vi.mocked(spawn).mockImplementationOnce(() => {
+        setTimeout(() => {
+          mockImageCheckProcess.stdout.emit('data', Buffer.from('image-id'));
+          mockImageCheckProcess.emit('close', 0);
+        }, 1);
+        return mockImageCheckProcess as unknown as ReturnType<typeof spawn>;
+      });
+
+      await expect(start_sandbox(config)).rejects.toThrow(
+        /M31A_RUNTIME_DIR must be an absolute path/,
       );
     });
 

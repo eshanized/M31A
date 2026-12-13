@@ -18,6 +18,7 @@ describe('PersistentState Recovery & Atomic Persist', () => {
     corruptFilePath = path.join(tempDir, 'state.json.corrupt');
 
     vi.spyOn(Storage, 'getGlobalM31aDir').mockReturnValue(tempDir);
+    vi.spyOn(Storage, 'getGlobalRuntimeDir').mockReturnValue(tempDir);
   });
 
   afterEach(() => {

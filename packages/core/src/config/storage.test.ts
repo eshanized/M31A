@@ -519,6 +519,31 @@ describe('Storage - System Paths', () => {
       vi.mocked(homedir).mockReturnValue(os.homedir());
     });
 
+    it('honors M31A_RUNTIME_DIR for container sandboxes and normal runs', () => {
+      vi.stubEnv('M31A_RUNTIME_DIR', '/home/node/.m31a-runtime');
+      expect(Storage.getGlobalRuntimeDir()).toBe('/home/node/.m31a-runtime');
+
+      vi.stubEnv('SANDBOX', 'docker');
+      expect(Storage.getGlobalRuntimeDir()).toBe('/home/node/.m31a-runtime');
+      expect(Storage.getMcpOAuthTokensPath()).toBe(
+        path.join('/home/node/.m31a-runtime', 'mcp-oauth-tokens.json'),
+      );
+    });
+
+    it('keeps the Seatbelt cache redirect ahead of M31A_RUNTIME_DIR', () => {
+      vi.stubEnv('SANDBOX', 'sandbox-exec');
+      vi.stubEnv('M31A_RUNTIME_DIR', '/home/node/.m31a-runtime');
+
+      expect(Storage.getGlobalRuntimeDir()).toBe(
+        path.join(os.homedir(), '.cache', M31A_DIR),
+      );
+    });
+
+    it('ignores empty or whitespace M31A_RUNTIME_DIR values', () => {
+      vi.stubEnv('M31A_RUNTIME_DIR', '   ');
+      expect(Storage.getGlobalRuntimeDir()).toBe(Storage.getGlobalM31aDir());
+    });
+
     it('asynchronously creates runtime directory recursively in ensureGlobalRuntimeDirExists', async () => {
       vi.stubEnv('SANDBOX', 'sandbox-exec');
       const expectedDir = path.join(os.homedir(), '.cache', M31A_DIR);
