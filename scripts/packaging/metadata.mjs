@@ -61,6 +61,21 @@ export const REQUIRED_COMPANION_DIRS = [
 ];
 
 /**
+ * Bundled terminal font faces (Cascadia Mono NF, OFL-1.1) shipped from
+ * assets/fonts/cascadia-mono-nf via bundle/fonts. Kept in sync with
+ * packages/cli/src/utils/bundledFont.ts (BUNDLED_FONT_FILES) by
+ * scripts/tests/bundled-fonts.test.ts. Fonts are intentionally NOT part of
+ * REQUIRED_COMPANION_DIRS: previous-release payloads rebuilt for upgrade
+ * tests predate font bundling and must remain valid payloads.
+ */
+export const BUNDLED_FONT_FILES = [
+  'CascadiaMonoNF-Regular.ttf',
+  'CascadiaMonoNF-Bold.ttf',
+  'CascadiaMonoNF-Italic.ttf',
+  'CascadiaMonoNF-BoldItalic.ttf',
+];
+
+/**
  * Parses a release version or git tag (with or without leading `v`).
  * @param {string} raw
  */
@@ -229,7 +244,11 @@ export function validatePayloadDir(payloadDir, target) {
     }
   }
 
-  return { binPath, info };
+  return {
+    binPath,
+    info,
+    fontsPresent: existsSync(join(payloadDir, 'fonts')),
+  };
 }
 
 /**
@@ -249,4 +268,23 @@ export function renderTemplate(templateText, vars) {
     );
   }
   return output;
+}
+
+const NFPM_FONTS_ENTRY =
+  /^ {2}- src: '__PAYLOAD_DIR__\/fonts'\n {4}dst: '\/usr\/share\/fonts\/truetype\/m31a'\n {4}type: 'tree'\n/m;
+
+/**
+ * Renders `packaging/linux/nfpm.yaml.tmpl`, optionally dropping the bundled
+ * font entry. Previous-release payloads rebuilt for upgrade tests predate
+ * font bundling and have no `fonts/` directory; nfpm would fail on the
+ * missing source, so the entry is stripped for those payloads only.
+ * @param {string} templateText
+ * @param {Record<string, string>} vars
+ * @param {{ fontsPresent: boolean }} opts
+ */
+export function renderNfpmConfig(templateText, vars, { fontsPresent }) {
+  const template = fontsPresent
+    ? templateText
+    : templateText.replace(NFPM_FONTS_ENTRY, '');
+  return renderTemplate(template, vars);
 }

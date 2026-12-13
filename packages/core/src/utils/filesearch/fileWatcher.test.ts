@@ -9,7 +9,7 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const waitForEvent = async (
   events: FileWatcherEvent[],
   predicate: (event: FileWatcherEvent) => boolean,
-  timeoutMs = 4000,
+  timeoutMs = 10000,
 ) => {
   const startedAt = Date.now();
   while (Date.now() - startedAt < timeoutMs) {
@@ -137,6 +137,14 @@ describe('FileWatcher', () => {
     await sleep(500);
 
     await fs.mkdir(path.join(tmpDir, 'nested'), { recursive: true });
+    // Wait until the watcher has registered the new directory before
+    // writing into it: a file created in the gap can be missed entirely
+    // (no watch on the new directory yet), which flaked under CI load.
+    await waitForEvent(
+      events,
+      (event) =>
+        event.eventType === 'addDir' && event.relativePath === 'nested',
+    );
     await fs.writeFile(path.join(tmpDir, 'nested', 'file.txt'), 'data');
 
     await waitForEvent(

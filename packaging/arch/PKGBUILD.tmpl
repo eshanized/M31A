@@ -30,6 +30,12 @@ package() {
     find "${pkgdir}/usr/lib/m31a/vendor/lightpanda" -type f -name 'lightpanda-*' -exec chmod 755 {} +
   fi
 
+  if [[ -f "${pkgdir}/usr/lib/m31a/fonts/CascadiaMonoNF-Regular.ttf" ]]; then
+    install -dm755 "${pkgdir}/usr/share/fonts/TTF/m31a"
+    cp -a "${pkgdir}/usr/lib/m31a/fonts/." "${pkgdir}/usr/share/fonts/TTF/m31a/"
+    rm -rf "${pkgdir}/usr/lib/m31a/fonts"
+  fi
+
   ln -s /usr/lib/m31a/m31a "${pkgdir}/usr/bin/m31a"
   install -Dm644 "${srcdir}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
 }

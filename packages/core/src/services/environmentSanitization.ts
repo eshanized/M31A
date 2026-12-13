@@ -56,6 +56,12 @@ export const ALWAYS_ALLOWED_ENVIRONMENT_VARIABLES: ReadonlySet<string> =
     'TMP',
     'USERPROFILE',
     'SYSTEMDRIVE',
+    // Required by AppContainer process creation on Windows: without
+    // LOCALAPPDATA in the environment block, CreateProcessAsUserEx fails
+    // with ERROR_ENVVAR_NOT_FOUND (203). Strict sanitization is active on
+    // GitHub-hosted runners (GITHUB_SHA is set), so these must survive it.
+    'LOCALAPPDATA',
+    'APPDATA',
     // Unix/Linux/macOS specific
     'HOME',
     'LANG',

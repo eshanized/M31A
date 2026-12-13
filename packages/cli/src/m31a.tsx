@@ -52,6 +52,10 @@ import {
   type TrustedFoldersError,
 } from './config/trustedFolders.js';
 import { getStartupWarnings } from './utils/startupWarnings.js';
+import {
+  ensureBundledFontInstalled,
+  WINDOWS_TERMINAL_FONT_HINT,
+} from './utils/bundledFont.js';
 import { getUserStartupWarnings } from './utils/userStartupWarnings.js';
 import { ConsolePatcher } from './ui/utils/ConsolePatcher.js';
 import { runNonInteractive } from './nonInteractiveCli.js';
@@ -696,6 +700,26 @@ export async function main() {
     }
   }
 
+  // Install the bundled terminal font on Windows before a possible sandbox
+  // relaunch, so the host process performs the per-user install (the
+  // sandboxed child runs on Linux and would skip it). The result is
+  // surfaced as a one-time startup warning in the interactive UI below.
+  let bundledFontInstalled = false;
+  if (!argv.isCommand) {
+    const fontResult = await ensureBundledFontInstalled({
+      interactive:
+        partialConfig.isInteractive() &&
+        !!process.stdin.isTTY &&
+        !!process.stdout.isTTY,
+    });
+    bundledFontInstalled = fontResult.status === 'installed';
+    if (fontResult.status === 'failed') {
+      debugLogger.debug(
+        `Bundled font installation failed: ${fontResult.error}`,
+      );
+    }
+  }
+
   // hop into sandbox if we are outside and sandboxing is enabled
   if (!process.env['SANDBOX'] && !argv.isCommand) {
     const memoryArgs = settings.merged.advanced.autoConfigureMemory
@@ -901,6 +925,15 @@ export async function main() {
       ...(await getUserStartupWarnings(settings.merged, undefined, {
         isAlternateBuffer: useAlternateBuffer,
       })),
+      ...(bundledFontInstalled
+        ? [
+            {
+              id: 'bundled-font-installed',
+              message: WINDOWS_TERMINAL_FONT_HINT,
+              priority: WarningPriority.High,
+            },
+          ]
+        : []),
     ];
 
     cliStartupHandle?.end();

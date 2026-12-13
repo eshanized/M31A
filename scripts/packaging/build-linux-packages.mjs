@@ -20,6 +20,7 @@ import {
   getTargetInfo,
   NFPM_SHA256,
   NFPM_VERSION,
+  renderNfpmConfig,
   renderTemplate,
   resolveArtifactPaths,
   validatePayloadDir,
@@ -112,17 +113,24 @@ function buildDebAndRpm({
   const licensePath = join(repoRoot, 'LICENSE');
   const templatePath = join(repoRoot, 'packaging/linux/nfpm.yaml.tmpl');
   const template = readFileSync(templatePath, 'utf8');
+  // Previous-release payloads (upgrade tests) have no fonts/ directory;
+  // renderNfpmConfig drops the fonts entry for them instead of failing.
+  const fontsPresent = existsSync(join(payloadDir, 'fonts'));
   const workDir = join(tmpdir(), `m31a-nfpm-work-${target}-${process.pid}`);
   mkdirSync(workDir, { recursive: true });
 
   try {
     if (formats.has('deb')) {
-      const debYaml = renderTemplate(template, {
-        NFPM_ARCH: info.nfpmArch,
-        PKG_VERSION: versions.deb,
-        PAYLOAD_DIR: payloadDir,
-        LICENSE_PATH: licensePath,
-      });
+      const debYaml = renderNfpmConfig(
+        template,
+        {
+          NFPM_ARCH: info.nfpmArch,
+          PKG_VERSION: versions.deb,
+          PAYLOAD_DIR: payloadDir,
+          LICENSE_PATH: licensePath,
+        },
+        { fontsPresent },
+      );
       const cfgPath = join(workDir, 'nfpm-deb.yaml');
       writeFileSync(cfgPath, debYaml, 'utf8');
       run(nfpmBin, [
@@ -138,12 +146,16 @@ function buildDebAndRpm({
     }
 
     if (formats.has('rpm')) {
-      const rpmYaml = renderTemplate(template, {
-        NFPM_ARCH: info.nfpmArch,
-        PKG_VERSION: versions.rpmVersion,
-        PAYLOAD_DIR: payloadDir,
-        LICENSE_PATH: licensePath,
-      });
+      const rpmYaml = renderNfpmConfig(
+        template,
+        {
+          NFPM_ARCH: info.nfpmArch,
+          PKG_VERSION: versions.rpmVersion,
+          PAYLOAD_DIR: payloadDir,
+          LICENSE_PATH: licensePath,
+        },
+        { fontsPresent },
+      );
       const cfgPath = join(workDir, 'nfpm-rpm.yaml');
       writeFileSync(cfgPath, rpmYaml, 'utf8');
       run(nfpmBin, [

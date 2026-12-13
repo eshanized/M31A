@@ -830,3 +830,79 @@ jobs:
     permissions:
       contents: 'read'
       packages: 'write'
+
+  package_chocolatey:
+    name: 'Publish Chocolatey package (win32-x64)'
+    needs:
+      - 'prepare'
+      - 'release'
+    # The install script downloads the published release ZIP by URL, so the
+    # GitHub release must exist first (same gate as the docker publish job).
+    if: "${{ github.event_name == 'push' || !inputs.dry_run }}"
+    runs-on: 'windows-latest'
+    steps:
+      - name: 'Checkout'
+        uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' # ratchet:actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: 'Download release checksums'
+        shell: 'pwsh'
+        env:
+          GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
+          RELEASE_TAG: '${{ needs.prepare.outputs.tag }}'
+        run: |
+          gh release download "${env:RELEASE_TAG}" --repo "${env:GITHUB_REPOSITORY}" --pattern 'SHA256SUMS.txt' --dir 'release-checksums'
+          if ($LASTEXITCODE -ne 0) { throw "Failed to download SHA256SUMS.txt for ${env:RELEASE_TAG}" }
+
+      - name: 'Stamp Chocolatey package'
+        shell: 'pwsh'
+        env:
+          RELEASE_VERSION: '${{ needs.prepare.outputs.version }}'
+          RELEASE_TAG: '${{ needs.prepare.outputs.tag }}'
+        run: |
+          $zipLine = Get-Content 'release-checksums\SHA256SUMS.txt' | Where-Object { $_ -match 'win32-x64\.zip$' } | Select-Object -First 1
+          if (-not $zipLine) { throw 'win32-x64 ZIP checksum not found in SHA256SUMS.txt' }
+          $checksum = ($zipLine -split '\s+')[0]
+          pwsh -File scripts/packaging/build-chocolatey-package.ps1 `
+            -Version "${env:RELEASE_VERSION}" `
+            -Tag "${env:RELEASE_TAG}" `
+            -ChecksumSha256 $checksum `
+            -OutDir 'dist\chocolatey'
+
+      - name: 'Pack Chocolatey package'
+        shell: 'pwsh'
+        run: |
+          Push-Location 'dist\chocolatey\package'
+          choco pack m31a.nuspec
+          if ($LASTEXITCODE -ne 0) { throw "choco pack failed with exit code $LASTEXITCODE" }
+          Pop-Location
+
+      - name: 'Upload Chocolatey package artifact'
+        uses: 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9' # ratchet:actions/upload-artifact@v7.0.2
+        with:
+          name: 'release-chocolatey'
+          path: 'dist/chocolatey/package/*.nupkg'
+
+      # Chocolatey publication is best-effort until the CHOCOLATEY_API_KEY
+      # secret is configured (chocolatey.org account + API key); a missing
+      # or invalid key must not block the already-published GitHub release.
+      - name: 'Push Chocolatey package'
+        id: 'choco_push'
+        continue-on-error: true
+        shell: 'pwsh'
+        env:
+          CHOCOLATEY_API_KEY: '${{ secrets.CHOCOLATEY_API_KEY }}'
+        run: |
+          if (-not $env:CHOCOLATEY_API_KEY) {
+            Write-Host "::warning::CHOCOLATEY_API_KEY secret is not set; skipping Chocolatey push (nupkg uploaded as artifact)."
+            exit 0
+          }
+          $nupkg = Get-ChildItem 'dist\chocolatey\package\*.nupkg' | Select-Object -First 1
+          choco push $nupkg.FullName --source 'https://push.chocolatey.org/' --key $env:CHOCOLATEY_API_KEY --yes
+          if ($LASTEXITCODE -ne 0) { throw "choco push failed with exit code $LASTEXITCODE" }
+
+      - name: 'Report Chocolatey push outcome'
+        if: "${{ steps.choco_push.outcome == 'failure' }}"
+        run: |
+          echo "::warning::Chocolatey push failed; GitHub release assets were still published. Check that CHOCOLATEY_API_KEY is valid for the m31a package owners on chocolatey.org."
