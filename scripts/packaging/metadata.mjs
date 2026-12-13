@@ -161,6 +161,7 @@ export function resolveArtifactPaths({ rawVersion, target, outDir }) {
     case 'win32-x64':
       return {
         exe: join(outDir, `m31a-${versions.tag}-${target}.exe`),
+        zip: join(outDir, `m31a-${versions.tag}-${target}.zip`),
       };
     default:
       throw new Error(`No artifacts defined for target ${target}`);
