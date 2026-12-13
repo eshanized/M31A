@@ -8,6 +8,8 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [v2.5.1] - 2026-12-14
+
 ### Added
 
 - **Explicit clarification-blocked subagent state (`@m31a/core`, `@m31a/cli`):**
@@ -79,6 +81,39 @@ and this project adheres to
   custom, and NIM providers — including absence of NIM-only parameters
   (`chat_template_kwargs`, `reasoning_budget`, `top_k`) off-NIM and their
   preservation on NIM.
+- **AI-assisted impact analysis (`@m31a/cli`):** `/impact` now accepts
+  natural-language requests alongside deterministic reports, with improved
+  `--compact`/`--json`/`--max-results` argument parsing, a dedicated impact
+  analyst prompt (evidence rules, investigation areas, report structure), and
+  client-initiated impact tool calls recorded in chat history for follow-up
+  context.
+- **OpenRouter free-model quota in the sidebar (`@m31a/cli`, `#164`, `#176`):**
+  The sidebar shows OpenRouter daily quota and observed RPM, handles platform
+  rate-limit responses, and parses key-level usage and budget fields (including
+  null values and monetary formatting) with regression coverage.
+- **Chocolatey package publishing (`packaging/`, `scripts/packaging/`,
+  `.github/workflows/release.yml`):** Windows users can install M31A with
+  `choco install m31a`. The package downloads the published win32 ZIP with
+  SHA-256 verification against the release checksum, extracts it so Chocolatey
+  shims `m31a.exe` onto PATH, and removes the payload on uninstall. The release
+  workflow stamps and packs the `.nupkg` (stable versions only) and pushes to
+  chocolatey.org when `CHOCOLATEY_API_KEY` is configured; a missing or invalid
+  key never blocks a GitHub release.
+- **Windows MSI installer (`packaging/windows/`, `scripts/packaging/`,
+  `.github/workflows/release.yml`, `#184`):** Restored the per-machine MSI
+  installer with PATH and ARP registration: the install folder is added to the
+  system `PATH`, upgrades use WiX `MajorUpgrade`, and the release workflow
+  builds it with pinned WiX Toolset 6.0.2 (stable tags only) and
+  integration-tests install, upgrade from the previous release, and uninstall.
+- **Bundled Cascadia Mono NF terminal font (`assets/fonts/cascadia-mono-nf/`,
+  `@m31a/cli`, `scripts/`, `packaging/`):** Every artifact bundles the Cascadia
+  Mono NF font (npm `bundle/fonts/`, embedded in SEA binaries, installed by
+  Linux packages) so Unicode symbols and Nerd Font icons render instead of tofu
+  boxes. On Windows the first interactive run installs it per-user (no
+  administrator rights) with a one-time hint and never edits Windows Terminal
+  settings; `M31A_NO_FONT_INSTALL=1` opts out, and
+  `install-fonts.ps1`/`install-fonts.sh` install it manually on Windows, Linux,
+  and macOS.
 
 ### Changed
 
@@ -141,6 +176,17 @@ and this project adheres to
   `gen_ai.provider.name` maps per provider id; and `/setup-github` workflow
   templates are parameterized by the active provider's credential env var
   instead of always emitting NIM secrets.
+- **Configured-provider model listing (`@m31a/cli`, `#174`):** `models` listing
+  now lists models across configured providers by default instead of a
+  single-provider view.
+- **ACP available-models NIM fallback (`@m31a/cli`):** `buildAvailableModels()`
+  advertises the documented NVIDIA NIM default model when NVIDIA NIM is the
+  active provider and no catalogue or dynamic models are available, while
+  non-NIM providers keep resolving within their own provider instead of listing
+  the NIM model.
+- **Compression and function-response duration tracking (`@m31a/core`):**
+  Telemetry now records durations for chat compression and function-response
+  measurements.
 
 ### Removed
 
@@ -184,6 +230,34 @@ and this project adheres to
   providers, interactive startup validating `NVIDIA_API_KEY` for users
   configured with another provider, and logging attributing indeterminate
   endpoints to `integrate.api.nvidia.com`.
+- **OpenCode discovery and import hardening (`@m31a/core`, `#152`):** Hardened
+  OpenCode process handling, pagination, and the session import registry against
+  concurrency races (corrupted registries fail safely and importer errors are
+  preserved), validated Impact nodes, and preserved branched import state.
+- **Sandbox runtime persistence (`@m31a/core`, `@m31a/cli`, `#180`):** A stable
+  host runtime directory is mounted at `/home/node/.m31a-runtime` via
+  `M31A_RUNTIME_DIR` in Docker/Podman/runsc containers, separate from the
+  ephemeral sanitized-settings mount deleted on exit, so runtime state (session
+  search index, persistent UI state, prompt stash) survives container
+  recreations.
+- **Windows sandbox AppContainer isolation (`@m31a/core`, `#151`):**
+  `networkAccess: false` now launches external commands in a capability-less
+  AppContainer with firewall denial of inbound and outbound traffic (including
+  loopback) for the whole process tree, failing closed when the AppContainer
+  cannot be established. Forbidden roots sever DACL inheritance so inheritable
+  Allow ACEs no longer leak into denied subtrees, AppContainer launches pass an
+  explicit sorted Unicode environment block, and the credential deny-list covers
+  additional git/npm/Azure/gh/gcloud credential files.
+- **Windows release signing (`scripts/`, `packaging/`, `#182`):** The Windows
+  ZIP payload is signed and repacked into the published ZIP, signatures are
+  verified with `signtool verify /pa` immediately after signing (fail closed),
+  and CI's `-ExpectSigned` gate requires Valid Authenticode signatures on the
+  standalone exe and the ZIP exe whenever `WINDOWS_PFX_BASE64` is configured.
+  The arbitrary `signtool /a` machine-store fallback and soft-fail signing path
+  are removed.
+- **Eval and perf false-green fixes (`tests/`, `#170`):** Provider outages in
+  evals are reported as skipped instead of passes, eval helper tests run in CI,
+  and perf tests fail on missing CLI telemetry while measuring child CPU.
 
 ## [v0.2.5] - 2026-12-11
 
