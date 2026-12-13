@@ -52,8 +52,8 @@ const __dirname = path.dirname(__filename);
 
 /**
  * A SandboxManager implementation for Windows that uses Restricted Tokens,
- * Job Objects, and Low Integrity levels for process isolation.
- * Uses a native C# helper to bypass PowerShell restrictions.
+ * Job Objects, Low Integrity levels and a capability-less AppContainer for
+ * network denial. Uses a native C# helper to bypass PowerShell restrictions.
  */
 export class WindowsSandboxManager implements SandboxManager {
   static readonly HELPER_EXE = 'M31aSandbox.exe';
@@ -313,6 +313,12 @@ export class WindowsSandboxManager implements SandboxManager {
       '.gnupg',
       '.kube',
       '.netrc',
+      '.git-credentials',
+      '.npmrc',
+      '.pypirc',
+      '.azure',
+      join('.config', 'gh'),
+      join('.config', 'gcloud'),
       join('.docker', 'config.json'),
     ];
     const explicitAllows = new Set([
@@ -364,8 +370,12 @@ export class WindowsSandboxManager implements SandboxManager {
 
     // 2. Track paths that will be granted write access.
     // 'allowedManifest' contains resolved paths for the C# helper to apply ACLs.
+    // 'readOnlyManifest' contains paths that must be readable but not writable
+    // (read-only workspaces, explicit read permissions and git worktree
+    // metadata, which AppContainer would otherwise deny outright).
     // 'inheritanceRoots' contains both original and resolved paths for Node.js sub-path validation.
     const allowedManifest = new Set<string>();
+    const readOnlyManifest = new Set<string>();
     const inheritanceRoots = new Set<string>();
 
     const addWritableRoot = (p: string) => {
@@ -393,6 +403,31 @@ export class WindowsSandboxManager implements SandboxManager {
         return;
       }
       allowedManifest.add(resolved);
+    };
+
+    // AppContainer launches cannot read objects that do not grant the
+    // package SID (or ALL APPLICATION PACKAGES). Paths that should be
+    // readable but not writable are granted ReadAndExecute explicitly.
+    const addReadOnlyRoot = (p: string) => {
+      const resolved = resolveToRealPath(p);
+
+      // Write access always wins over read-only access.
+      if (allowedManifest.has(resolved)) return;
+      if (this.isSystemDirectory(resolved)) return;
+      if (forbiddenManifest.has(resolved)) return;
+
+      if (
+        resolved.startsWith('\\\\') &&
+        !resolved.startsWith('\\\\?\\') &&
+        !resolved.startsWith('\\\\.\\')
+      ) {
+        debugLogger.log(
+          'WindowsSandboxManager: Rejecting UNC path for read-only manifest:',
+          resolved,
+        );
+        return;
+      }
+      readOnlyManifest.add(resolved);
     };
 
     // 3. Populate writable roots from various sources.
@@ -461,9 +496,21 @@ export class WindowsSandboxManager implements SandboxManager {
     }
 
     // Support git worktrees/submodules; read-only to prevent malicious hook/config modification (RCE).
-    // Read access is inherited; skip addWritableRoot to ensure write protection.
     if (resolvedPaths.gitWorktree) {
-      // No-op for read access on Windows.
+      addReadOnlyRoot(resolvedPaths.gitWorktree.worktreeGitDir);
+      if (resolvedPaths.gitWorktree.mainGitDir) {
+        addReadOnlyRoot(resolvedPaths.gitWorktree.mainGitDir);
+      }
+    }
+
+    // Read-only workspaces (plan mode) still need to be readable.
+    if (!workspaceWrite) {
+      addReadOnlyRoot(resolvedPaths.workspace.resolved);
+    }
+
+    // Explicit read permissions (including the target of a virtual __read).
+    for (const readPath of resolvedPaths.policyRead) {
+      addReadOnlyRoot(readPath);
     }
 
     // 5. Generate Manifests
@@ -483,6 +530,12 @@ export class WindowsSandboxManager implements SandboxManager {
       Array.from(allowedManifest).join('\n'),
     );
 
+    const readOnlyManifestPath = path.join(tempDir, 'readonly.txt');
+    await fs.promises.writeFile(
+      readOnlyManifestPath,
+      Array.from(readOnlyManifest).join('\n'),
+    );
+
     // 6. Construct the helper command
     const program = this.helperPath;
 
@@ -493,11 +546,26 @@ export class WindowsSandboxManager implements SandboxManager {
       forbiddenManifestPath,
       '--allowed-manifest',
       allowedManifestPath,
+      '--read-manifest',
+      readOnlyManifestPath,
       command,
       ...args,
     ];
 
     const finalEnv = { ...sanitizedEnv };
+
+    // AppContainer children cannot stat a volume root (C:\ does not grant the
+    // package SID), and Node's default realpath-based module resolution walks
+    // every ancestor of the script/module path. Without this, `node script.js`
+    // and `npm` fail with `EPERM: operation not permitted, lstat 'C:\'`.
+    // Keeping the requested symlink paths avoids that walk. Filesystem
+    // isolation is still enforced by the AppContainer DACL below the root.
+    if (!networkAccess) {
+      const preserveSymlinks = '--preserve-symlinks --preserve-symlinks-main';
+      finalEnv['NODE_OPTIONS'] = finalEnv['NODE_OPTIONS']
+        ? `${finalEnv['NODE_OPTIONS']} ${preserveSymlinks}`
+        : preserveSymlinks;
+    }
 
     return {
       program,

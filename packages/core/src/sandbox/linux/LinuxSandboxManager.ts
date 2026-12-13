@@ -320,6 +320,12 @@ export class LinuxSandboxManager implements SandboxManager {
       '.gnupg',
       '.kube',
       '.netrc',
+      '.git-credentials',
+      '.npmrc',
+      '.pypirc',
+      '.azure',
+      join('.config', 'gh'),
+      join('.config', 'gcloud'),
       join('.docker', 'config.json'),
     ];
     const explicitAllows = new Set([
