@@ -52,8 +52,8 @@ const __dirname = path.dirname(__filename);
 
 /**
  * A SandboxManager implementation for Windows that uses Restricted Tokens,
- * Job Objects, and Low Integrity levels for process isolation.
- * Uses a native C# helper to bypass PowerShell restrictions.
+ * Job Objects, Low Integrity levels and a capability-less AppContainer for
+ * network denial. Uses a native C# helper to bypass PowerShell restrictions.
  */
 export class WindowsSandboxManager implements SandboxManager {
   static readonly HELPER_EXE = 'M31aSandbox.exe';
