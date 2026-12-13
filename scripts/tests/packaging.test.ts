@@ -116,6 +116,7 @@ describe('packaging metadata and templates', () => {
     ).toEqual({
       exe: '/out/m31a-v0.2.3-win32-x64.exe',
       msi: '/out/m31a-v0.2.3-win32-x64.msi',
+      zip: '/out/m31a-v0.2.3-win32-x64.zip',
     });
 
     expect(() => getTargetInfo('alpine-x64')).toThrow(/Unsupported target/);
@@ -137,6 +138,7 @@ describe('packaging metadata and templates', () => {
       }),
     ).toEqual({
       exe: '/out/m31a-v0.2.3-nightly.1-win32-x64.exe',
+      zip: '/out/m31a-v0.2.3-nightly.1-win32-x64.zip',
     });
     expect(WINDOWS_UPGRADE_CODE).toBe('A9C4E12B-7B4F-4E91-8A54-3B2E9D6F1C80');
   });

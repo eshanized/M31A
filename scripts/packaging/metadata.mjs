@@ -192,6 +192,7 @@ export function resolveArtifactPaths({ rawVersion, target, outDir }) {
         ...(versions.msiSupported
           ? { msi: join(outDir, `m31a-${versions.tag}-${target}.msi`) }
           : {}),
+        zip: join(outDir, `m31a-${versions.tag}-${target}.zip`),
       };
     default:
       throw new Error(`No artifacts defined for target ${target}`);

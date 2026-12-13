@@ -65,6 +65,10 @@ packages/cli/download-ripgrep*/
 # README.md in that directory remain tracked.
 packages/core/vendor/lightpanda/lightpanda-*
 
+# Native Windows sandbox helper build output (compiled on demand from
+# M31aSandbox.cs by WindowsSandboxManager and the Windows CI job).
+packages/core/src/sandbox/windows/M31aSandbox.exe
+
 # GHA credentials
 gha-creds-*.json
 
