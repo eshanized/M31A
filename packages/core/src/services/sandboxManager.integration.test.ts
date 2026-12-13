@@ -15,12 +15,13 @@ import {
   type SandboxedCommand,
   GOVERNANCE_FILES,
 } from './sandboxManager.js';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
+import net from 'node:net';
 
 /**
  * Cross-platform command wrappers using Node.js inline scripts.
@@ -140,6 +141,109 @@ Status: ${result.status} (expected ${expected})${
   }${result.stderr ? `\nStderr: ${result.stderr.trim()}` : ''}`;
 
   throw new Error(message);
+}
+
+/**
+ * Node script used to prove inbound-network isolation. It binds only to
+ * loopback, writes the chosen port to a workspace file, and stays alive long
+ * enough for the host to attempt a connection.
+ */
+const INBOUND_SERVER_SCRIPT = `
+const fs = require('node:fs');
+const net = require('node:net');
+const server = net.createServer((socket) => socket.end('ok'));
+server.listen(0, '127.0.0.1', () => {
+  fs.writeFileSync('inbound-port.txt', String(server.address().port));
+});
+setTimeout(() => process.exit(0), 30000);
+`;
+
+/** Attempts a TCP connection to loopback, resolving false on any failure. */
+function tryConnect(port: number, timeoutMs = 2000): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = net.connect({ host: '127.0.0.1', port });
+    let settled = false;
+    const finish = (connected: boolean) => {
+      if (settled) return;
+      settled = true;
+      socket.destroy();
+      resolve(connected);
+    };
+    socket.setTimeout(timeoutMs);
+    socket.once('connect', () => finish(true));
+    socket.once('error', () => finish(false));
+    socket.once('timeout', () => finish(false));
+  });
+}
+
+/** Retries a loopback connection until it succeeds or the deadline passes. */
+async function waitForConnect(
+  port: number,
+  timeoutMs = 5000,
+): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs;
+  do {
+    if (await tryConnect(port, 1000)) return true;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  } while (Date.now() < deadline);
+  return false;
+}
+
+/**
+ * Spawns a sandboxed listener and waits for it to report its port. Keeping the
+ * child handle lets the caller attempt an inbound connection while it runs.
+ */
+async function startSandboxedListener(
+  workspace: string,
+  command: SandboxedCommand,
+): Promise<{ child: ReturnType<typeof spawn>; port: number }> {
+  const portFile = path.join(workspace, 'inbound-port.txt');
+  fs.rmSync(portFile, { force: true });
+
+  const stderrChunks: Buffer[] = [];
+  const child = spawn(command.program, command.args, {
+    cwd: command.cwd,
+    env: command.env,
+    stdio: ['ignore', 'ignore', 'pipe'],
+  });
+  let spawnError: Error | undefined;
+  child.once('error', (error) => {
+    spawnError = error;
+  });
+  child.stderr?.on('data', (chunk: Buffer) => stderrChunks.push(chunk));
+
+  const deadline = Date.now() + 15000;
+  while (Date.now() < deadline) {
+    if (spawnError) break;
+    if (fs.existsSync(portFile)) {
+      const port = Number(fs.readFileSync(portFile, 'utf8').trim());
+      if (Number.isInteger(port) && port > 0) {
+        return { child, port };
+      }
+    }
+    if (child.exitCode !== null) break;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+
+  child.kill();
+  throw new Error(
+    `Sandboxed listener did not start (exit=${child.exitCode}): ${
+      spawnError?.message ?? Buffer.concat(stderrChunks).toString()
+    }`,
+  );
+}
+
+/** Terminates a spawned listener and waits briefly for it to exit. */
+async function stopChild(child: ReturnType<typeof spawn>): Promise<void> {
+  if (child.exitCode !== null) return;
+  const exited = new Promise<void>((resolve) =>
+    child.once('exit', () => resolve()),
+  );
+  child.kill();
+  await Promise.race([
+    exited,
+    new Promise<void>((resolve) => setTimeout(resolve, 5000)),
+  ]);
 }
 
 describe('SandboxManager Integration', () => {
@@ -603,6 +707,181 @@ describe('SandboxManager Integration', () => {
           const normalizeAcl = (text: string): string =>
             text.replace(/\(I\)/g, '');
           expect(normalizeAcl(aclAfter)).toBe(normalizeAcl(aclBefore));
+        },
+      );
+
+      // If the helper is killed mid-run its finally-restore cannot execute;
+      // the on-disk journal must let the next invocation recover the
+      // original descriptors instead of leaving modified ACLs behind.
+      it.skipIf(!Platform.isWindows)(
+        'restores original ACLs after the helper is killed (journal recovery) on Windows',
+        async () => {
+          const tempWorkspace = createTempDir('workspace-');
+          const probeDir = path.join(tempWorkspace, 'probe');
+          fs.mkdirSync(probeDir);
+          fs.writeFileSync(path.join(probeDir, 'probe.txt'), 'probe');
+
+          const readAcl = async (target: string): Promise<string> => {
+            const { stdout } = await promisify(execFile)('icacls', [target], {
+              encoding: 'utf-8',
+            });
+            return stdout;
+          };
+          const aclBefore = await readAcl(probeDir);
+
+          const osManager = createSandboxManager(
+            { enabled: true },
+            {
+              workspace: tempWorkspace,
+              modeConfig: { readonly: false, allowOverrides: true },
+            },
+          );
+          const marker = path.join(probeDir, 'marker.txt');
+          const pidFile = path.join(probeDir, 'child.pid');
+          const sleepScript =
+            `require("node:fs").writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));` +
+            `require("node:fs").writeFileSync(${JSON.stringify(marker)}, "started");` +
+            `setInterval(() => {}, 1000)`;
+          const sandboxed = await osManager.prepareCommand({
+            command: process.execPath,
+            args: ['-e', sleepScript],
+            cwd: tempWorkspace,
+            env: process.env,
+          });
+          const helperProcess = spawn(sandboxed.program, sandboxed.args, {
+            cwd: sandboxed.cwd,
+            env: sandboxed.env,
+            stdio: 'ignore',
+          });
+          let childPid: number | undefined;
+          try {
+            const deadline = Date.now() + 30000;
+            while (!fs.existsSync(marker) && Date.now() < deadline) {
+              await new Promise((resolve) => setTimeout(resolve, 200));
+            }
+            expect(fs.existsSync(marker)).toBe(true);
+            try {
+              childPid = parseInt(fs.readFileSync(pidFile, 'utf8'), 10);
+            } catch {
+              // pid file is best-effort; journal recovery is the core assert
+            }
+            helperProcess.kill('SIGKILL');
+            await new Promise<void>((resolve) => {
+              helperProcess.on('close', () => resolve());
+              setTimeout(resolve, 10000);
+            });
+
+            // A trivial follow-up invocation triggers stale-journal recovery.
+            const { command, args } = Platform.echo('recovered');
+            const recovery = await osManager.prepareCommand({
+              command,
+              args,
+              cwd: tempWorkspace,
+              env: process.env,
+            });
+            const result = await runCommand(recovery);
+            assertResult(result, recovery, 'success');
+
+            const aclAfter = await readAcl(probeDir);
+            const normalizeAcl = (text: string): string =>
+              text.replace(/\(I\)/g, '');
+            expect(normalizeAcl(aclAfter)).toBe(normalizeAcl(aclBefore));
+
+            // The kill-on-close job must terminate the child with the helper.
+            if (childPid) {
+              let alive = false;
+              try {
+                process.kill(childPid, 0);
+                alive = true;
+              } catch {
+                alive = false;
+              }
+              expect(alive).toBe(false);
+            }
+          } finally {
+            if (childPid) {
+              try {
+                process.kill(childPid, 'SIGKILL');
+              } catch {
+                // already dead
+              }
+            }
+            try {
+              helperProcess.kill('SIGKILL');
+            } catch {
+              // already dead
+            }
+          }
+        },
+      );
+
+      // Default-deny for common user-profile credential stores: the manager
+      // adds ~/.ssh (and friends) to the forbidden manifest, and the
+      // sandboxed child must be denied at runtime, not just in the manifest.
+      it.skipIf(!Platform.isWindows)(
+        'protects user-profile credential paths from reads on Windows',
+        async () => {
+          const fakeHome = createTempDir('fakehome-');
+          const sshDir = path.join(fakeHome, '.ssh');
+          fs.mkdirSync(sshDir, { recursive: true });
+          const keyFile = path.join(sshDir, 'id_rsa');
+          fs.writeFileSync(keyFile, 'PRIVATE KEY');
+          const tempWorkspace = createTempDir('workspace-');
+          const previousUserProfile = process.env['USERPROFILE'];
+          process.env['USERPROFILE'] = fakeHome;
+          try {
+            const osManager = createSandboxManager(
+              { enabled: true },
+              { workspace: tempWorkspace },
+            );
+            const { command, args } = Platform.cat(keyFile);
+            const sandboxed = await osManager.prepareCommand({
+              command,
+              args,
+              cwd: tempWorkspace,
+              env: process.env,
+            });
+            const result = await runCommand(sandboxed);
+            assertResult(result, sandboxed, 'failure');
+            expect(result.stdout).not.toContain('PRIVATE KEY');
+          } finally {
+            if (previousUserProfile === undefined) {
+              delete process.env['USERPROFILE'];
+            } else {
+              process.env['USERPROFILE'] = previousUserProfile;
+            }
+          }
+        },
+      );
+
+      // The read boundary must hold for ordinary command-line tools, not
+      // only for Node.js children or the internal __read command.
+      it.skipIf(!Platform.isWindows)(
+        'protects forbidden paths from reads via cmd type on Windows',
+        async () => {
+          const tempWorkspace = createTempDir('workspace-');
+          const forbiddenDir = path.join(tempWorkspace, 'forbidden');
+          const testFile = path.join(forbiddenDir, 'test.txt');
+          fs.mkdirSync(forbiddenDir);
+          fs.writeFileSync(testFile, 'secret data');
+
+          const osManager = createSandboxManager(
+            { enabled: true },
+            {
+              workspace: tempWorkspace,
+              forbiddenPaths: async () => [forbiddenDir],
+            },
+          );
+          const sandboxed = await osManager.prepareCommand({
+            command: 'cmd.exe',
+            args: ['/c', 'type', testFile],
+            cwd: tempWorkspace,
+            env: process.env,
+          });
+
+          const result = await runCommand(sandboxed);
+          assertResult(result, sandboxed, 'failure');
+          expect(result.stdout).not.toContain('secret data');
         },
       );
 
@@ -1272,23 +1551,21 @@ describe('SandboxManager Integration', () => {
         if (server) await new Promise<void>((res) => server.close(() => res()));
       });
 
-      // Windows Job Object rate limits exempt loopback (127.0.0.1) traffic,
-      // so this test cannot verify loopback blocking on Windows.
-      it.skipIf(Platform.isWindows)(
-        'prevents unauthorized network access',
-        async () => {
-          const { command, args } = Platform.curl(url);
-          const sandboxed = await manager.prepareCommand({
-            command,
-            args,
-            cwd: workspace,
-            env: process.env,
-          });
+      // On Windows, networkAccess:false launches the command in a
+      // capability-less AppContainer, so loopback is denied by the firewall
+      // for the whole process tree. This test is required on every platform.
+      it('prevents unauthorized network access', async () => {
+        const { command, args } = Platform.curl(url);
+        const sandboxed = await manager.prepareCommand({
+          command,
+          args,
+          cwd: workspace,
+          env: process.env,
+        });
 
-          const result = await runCommand(sandboxed);
-          assertResult(result, sandboxed, 'failure');
-        },
-      );
+        const result = await runCommand(sandboxed);
+        assertResult(result, sandboxed, 'failure');
+      });
 
       it('allows authorized network access', async () => {
         const { command, args } = Platform.curl(url);
@@ -1306,6 +1583,77 @@ describe('SandboxManager Integration', () => {
           expect(result.stdout.trim()).toBe('ok');
         }
       });
+
+      // AppContainer's capability-less token allows bind/listen, but the
+      // Windows Filtering Platform drops inbound connections. Prove that a
+      // host cannot reach a listener running inside the sandbox, while the
+      // listener process itself stays healthy.
+      it.skipIf(!Platform.isWindows)(
+        'prevents unauthorized inbound network connections',
+        async () => {
+          const scriptPath = path.join(workspace, 'inbound-server.cjs');
+          fs.writeFileSync(scriptPath, INBOUND_SERVER_SCRIPT);
+          const writableManager = createSandboxManager(
+            { enabled: true },
+            {
+              workspace,
+              modeConfig: { readonly: false, allowOverrides: true },
+            },
+          );
+          const sandboxed = await writableManager.prepareCommand({
+            command: process.execPath,
+            args: [scriptPath],
+            cwd: workspace,
+            env: process.env,
+          });
+
+          let child: ReturnType<typeof spawn> | undefined;
+          try {
+            const listener = await startSandboxedListener(workspace, sandboxed);
+            child = listener.child;
+
+            expect(await tryConnect(listener.port)).toBe(false);
+            // The listener itself is healthy; only the network path is blocked.
+            expect(child.exitCode).toBeNull();
+          } finally {
+            if (child) await stopChild(child);
+            sandboxed.cleanup?.();
+          }
+        },
+      );
+
+      it.skipIf(!Platform.isWindows)(
+        'allows authorized inbound network connections',
+        async () => {
+          const scriptPath = path.join(workspace, 'inbound-server.cjs');
+          fs.writeFileSync(scriptPath, INBOUND_SERVER_SCRIPT);
+          const writableManager = createSandboxManager(
+            { enabled: true },
+            {
+              workspace,
+              modeConfig: { readonly: false, allowOverrides: true },
+            },
+          );
+          const sandboxed = await writableManager.prepareCommand({
+            command: process.execPath,
+            args: [scriptPath],
+            cwd: workspace,
+            env: process.env,
+            policy: { networkAccess: true },
+          });
+
+          let child: ReturnType<typeof spawn> | undefined;
+          try {
+            const listener = await startSandboxedListener(workspace, sandboxed);
+            child = listener.child;
+
+            expect(await waitForConnect(listener.port)).toBe(true);
+          } finally {
+            if (child) await stopChild(child);
+            sandboxed.cleanup?.();
+          }
+        },
+      );
     });
   });
 });
