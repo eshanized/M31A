@@ -20,8 +20,10 @@ import {
   parseVersion,
   renderTemplate,
   REQUIRED_COMPANION_DIRS,
+  requireMsiVersion,
   resolveArtifactPaths,
   validatePayloadDir,
+  WINDOWS_UPGRADE_CODE,
 } from '../packaging/metadata.mjs';
 
 const REPO_ROOT = resolve(import.meta.dirname, '../..');
@@ -116,10 +118,32 @@ describe('packaging metadata and templates', () => {
       }),
     ).toEqual({
       exe: join('/out', 'm31a-v0.2.3-win32-x64.exe'),
+      msi: join('/out', 'm31a-v0.2.3-win32-x64.msi'),
       zip: join('/out', 'm31a-v0.2.3-win32-x64.zip'),
     });
 
     expect(() => getTargetInfo('alpine-x64')).toThrow(/Unsupported target/);
+  });
+
+  it('resolves MSI versions only for stable releases and keeps the UpgradeCode stable', () => {
+    expect(formatTargetVersions('0.2.3').msiVersion).toBe('0.2.3');
+    expect(formatTargetVersions('0.2.3').msiSupported).toBe(true);
+    expect(formatTargetVersions('v0.2.3-nightly.1').msiVersion).toBeNull();
+    expect(formatTargetVersions('v0.2.3-nightly.1').msiSupported).toBe(false);
+    expect(() => requireMsiVersion('v0.2.3-nightly.1')).toThrow(/prerelease/);
+    expect(requireMsiVersion('0.2.3')).toBe('0.2.3');
+    // Prerelease artifact resolution must not advertise an MSI.
+    expect(
+      resolveArtifactPaths({
+        rawVersion: 'v0.2.3-nightly.1',
+        target: 'win32-x64',
+        outDir: '/out',
+      }),
+    ).toEqual({
+      exe: join('/out', 'm31a-v0.2.3-nightly.1-win32-x64.exe'),
+      zip: join('/out', 'm31a-v0.2.3-nightly.1-win32-x64.zip'),
+    });
+    expect(WINDOWS_UPGRADE_CODE).toBe('A9C4E12B-7B4F-4E91-8A54-3B2E9D6F1C80');
   });
 
   it('ships a complete chocolatey template with release tokens', () => {

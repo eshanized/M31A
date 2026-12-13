@@ -9,6 +9,11 @@ export const NFPM_SHA256 = {
 
 export const MACOS_PKG_IDENTIFIER = 'org.tonmoyinfrastructure.m31a.cli';
 
+// Stable across releases: Windows Installer uses the UpgradeCode to detect
+// and replace previous M31A MSI installations during MajorUpgrade. Never
+// change this value, or existing installs will not upgrade cleanly.
+export const WINDOWS_UPGRADE_CODE = 'A9C4E12B-7B4F-4E91-8A54-3B2E9D6F1C80';
+
 const TARGET_INFO = {
   'linux-x64': {
     os: 'linux',
@@ -130,8 +135,31 @@ export function formatTargetVersions(raw) {
     rpmRelease: '1',
     archPkgver,
     archPkgrel: '1',
+    // Windows Installer compares only the first 3 fields (Major.Minor.Build)
+    // and ignores any 4th field. Keep stable releases as canonical 3-field
+    // Major.Minor.Patch and disallow ambiguous prerelease MSI builds.
+    msiVersion: parsed.prerelease ? null : base,
+    msiSupported: parsed.prerelease === '',
     pkgVersion: base,
   };
+}
+
+/**
+ * Resolve a collision-free 3-field MSI ProductVersion (Major.Minor.Build).
+ * Throws on prereleases because Windows Installer ignores the 4th field and
+ * cannot order prereleases cleanly beneath Major.Minor.Patch.
+ */
+export function requireMsiVersion(rawOrVersions) {
+  const versions =
+    typeof rawOrVersions === 'string'
+      ? formatTargetVersions(rawOrVersions)
+      : rawOrVersions;
+  if (!versions?.msiVersion || versions.prerelease) {
+    throw new Error(
+      `Cannot build Windows MSI for prerelease version "${versions?.semver || ''}". Windows Installer compares only Major.Minor.Build (3 numeric fields); release a stable X.Y.Z version for .msi packages.`,
+    );
+  }
+  return versions.msiVersion;
 }
 
 export function getTargetInfo(target) {
@@ -176,6 +204,9 @@ export function resolveArtifactPaths({ rawVersion, target, outDir }) {
     case 'win32-x64':
       return {
         exe: join(outDir, `m31a-${versions.tag}-${target}.exe`),
+        ...(versions.msiSupported
+          ? { msi: join(outDir, `m31a-${versions.tag}-${target}.msi`) }
+          : {}),
         zip: join(outDir, `m31a-${versions.tag}-${target}.zip`),
       };
     default:

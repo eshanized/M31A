@@ -495,6 +495,64 @@ jobs:
           if ($env:EXPECT_SIGNED -eq 'true') { $testArgs['ExpectSigned'] = $true }
           pwsh -File scripts/packaging/test-windows-exe.ps1 @testArgs
 
+      - name: 'Install pinned WiX Toolset (6.0.2)'
+        if: "${{ !contains(needs.prepare.outputs.tag, '-') }}"
+        shell: 'pwsh'
+        run: |
+          dotnet tool install --global wix --version 6.0.2
+          if ($LASTEXITCODE -ne 0) { throw "Failed to install WiX Toolset 6.0.2 (exit $LASTEXITCODE)" }
+          "$env:USERPROFILE\.dotnet\tools" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      - name: 'Prepare compatible previous release Windows MSI'
+        id: 'prev_msi'
+        if: "${{ !contains(needs.prepare.outputs.tag, '-') }}"
+        shell: 'pwsh'
+        env:
+          GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
+          RELEASE_VERSION: '${{ needs.prepare.outputs.version }}'
+        run: |
+          node scripts/packaging/prepare-previous-release.mjs `
+            --current-version "${env:RELEASE_VERSION}" `
+            --target win32-x64 `
+            --formats msi `
+            --build-installers `
+            --out-dir 'dist\prev-msi\win32-x64'
+
+      - name: 'Build Windows MSI installer'
+        if: "${{ !contains(needs.prepare.outputs.tag, '-') }}"
+        shell: 'pwsh'
+        env:
+          RELEASE_VERSION: '${{ needs.prepare.outputs.version }}'
+          RELEASE_TAG: '${{ needs.prepare.outputs.tag }}'
+          WINDOWS_PFX_BASE64: '${{ secrets.WINDOWS_PFX_BASE64 }}'
+          WINDOWS_PFX_PASSWORD: '${{ secrets.WINDOWS_PFX_PASSWORD }}'
+        run: |
+          Copy-Item "dist\installers\win32-x64\m31a-${env:RELEASE_TAG}-win32-x64.exe" 'dist\win32-x64\m31a.exe' -Force
+          node scripts/packaging/build-windows-msi.mjs `
+            --payload-dir 'dist\win32-x64' `
+            --out-dir 'dist\installers\win32-x64' `
+            --version "${env:RELEASE_VERSION}"
+          if ($LASTEXITCODE -ne 0) { throw "Windows MSI build failed with exit code $LASTEXITCODE" }
+
+      - name: 'Integration test Windows MSI install, upgrade, and uninstall'
+        if: "${{ !contains(needs.prepare.outputs.tag, '-') }}"
+        shell: 'pwsh'
+        env:
+          RELEASE_VERSION: '${{ needs.prepare.outputs.version }}'
+          RELEASE_TAG: '${{ needs.prepare.outputs.tag }}'
+          PREV_MSI_PATH: '${{ steps.prev_msi.outputs.prev_msi }}'
+          PREV_BASE_VERSION: '${{ steps.prev_msi.outputs.prev_base }}'
+        run: |
+          $baseVer = node -e "import('./scripts/packaging/metadata.mjs').then((m) => console.log(m.formatTargetVersions(process.env.RELEASE_VERSION).base))"
+          $msiPath = "dist\installers\win32-x64\m31a-${env:RELEASE_TAG}-win32-x64.msi"
+          $zipPath = "staged-archive\m31a-${env:RELEASE_TAG}-win32-x64.zip"
+          pwsh -File scripts/packaging/test-windows-msi.ps1 `
+            -MsiPath $msiPath `
+            -ExpectedVersion $baseVer `
+            -PreviousMsiPath "${env:PREV_MSI_PATH}" `
+            -PreviousExpectedVersion "${env:PREV_BASE_VERSION}" `
+            -PortableZipPath $zipPath
+
       - name: 'Upload Windows portable executable'
         uses: 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9' # ratchet:actions/upload-artifact@v7.0.2
         with:
