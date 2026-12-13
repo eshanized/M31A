@@ -134,7 +134,14 @@ describe('sea-launch', () => {
       ];
       const realpathFn = (p) =>
         p === '/usr/bin/m31a' ? '/usr/lib/m31a/m31a' : p;
-      const removed = sanitizeArgv(argv, execPath, path.resolve, realpathFn);
+      // POSIX paths under test: resolve with the posix implementation so
+      // the host path module (win32 on Windows) does not mangle them.
+      const removed = sanitizeArgv(
+        argv,
+        execPath,
+        path.posix.resolve,
+        realpathFn,
+      );
       expect(removed).toBe(true);
       expect(argv).toEqual(['/usr/lib/m31a/m31a', '/usr/bin/m31a', 'arg1']);
     });
@@ -390,6 +397,9 @@ describe('sea-launch', () => {
         },
         path: path,
         processEnv: {},
+        // Permission-bit semantics are POSIX-only (skipped on win32);
+        // pin the platform so this runs the same on Windows hosts.
+        platform: 'linux',
         crypto: {
           createHash: vi.fn(() => {
             const hash = {

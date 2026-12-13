@@ -71,6 +71,9 @@ describe('packaging metadata and templates', () => {
   });
 
   it('resolves deterministic release filenames per platform and arch', () => {
+    // Artifact paths are host filesystem paths (path.join in
+    // resolveArtifactPaths), so expectations must use the host separator:
+    // hardcoding '/out/...' fails on Windows.
     expect(
       resolveArtifactPaths({
         rawVersion: '0.2.3',
@@ -78,9 +81,9 @@ describe('packaging metadata and templates', () => {
         outDir: '/out',
       }),
     ).toEqual({
-      deb: '/out/m31a_0.2.3_amd64.deb',
-      rpm: '/out/m31a-0.2.3.x86_64.rpm',
-      arch: '/out/m31a-0.2.3-x86_64.pkg.tar.zst',
+      deb: join('/out', 'm31a_0.2.3_amd64.deb'),
+      rpm: join('/out', 'm31a-0.2.3.x86_64.rpm'),
+      arch: join('/out', 'm31a-0.2.3-x86_64.pkg.tar.zst'),
     });
 
     expect(
@@ -90,8 +93,8 @@ describe('packaging metadata and templates', () => {
         outDir: '/out',
       }),
     ).toEqual({
-      deb: '/out/m31a_0.2.3_arm64.deb',
-      rpm: '/out/m31a-0.2.3.aarch64.rpm',
+      deb: join('/out', 'm31a_0.2.3_arm64.deb'),
+      rpm: join('/out', 'm31a-0.2.3.aarch64.rpm'),
     });
 
     expect(
@@ -101,8 +104,8 @@ describe('packaging metadata and templates', () => {
         outDir: '/out',
       }),
     ).toEqual({
-      pkg: '/out/m31a-v0.2.3-darwin-arm64.pkg',
-      dmg: '/out/m31a-v0.2.3-darwin-arm64.dmg',
+      pkg: join('/out', 'm31a-v0.2.3-darwin-arm64.pkg'),
+      dmg: join('/out', 'm31a-v0.2.3-darwin-arm64.dmg'),
     });
 
     expect(
@@ -112,11 +115,40 @@ describe('packaging metadata and templates', () => {
         outDir: '/out',
       }),
     ).toEqual({
-      exe: '/out/m31a-v0.2.3-win32-x64.exe',
-      zip: '/out/m31a-v0.2.3-win32-x64.zip',
+      exe: join('/out', 'm31a-v0.2.3-win32-x64.exe'),
+      zip: join('/out', 'm31a-v0.2.3-win32-x64.zip'),
     });
 
     expect(() => getTargetInfo('alpine-x64')).toThrow(/Unsupported target/);
+  });
+
+  it('ships a complete chocolatey template with release tokens', () => {
+    const chocoDir = join(REPO_ROOT, 'packaging', 'chocolatey');
+    const nuspec = readFileSync(join(chocoDir, 'm31a.nuspec'), 'utf8');
+    expect(nuspec).toContain('<id>m31a</id>');
+    expect(nuspec).toContain('<version>__VERSION__</version>');
+    expect(nuspec).toContain('__RELEASE_NOTES_URL__');
+    expect(nuspec).toContain(
+      '<licenseUrl>https://github.com/eshanized/M31A/blob/master/LICENSE</licenseUrl>',
+    );
+
+    const install = readFileSync(
+      join(chocoDir, 'tools', 'chocolateyinstall.ps1'),
+      'utf8',
+    );
+    expect(install).toContain('Get-ChocolateyWebFile');
+    expect(install).toContain('Get-ChocolateyUnzip');
+    expect(install).toContain('__DOWNLOAD_URL__');
+    expect(install).toContain('__SHA256__');
+
+    const uninstall = readFileSync(
+      join(chocoDir, 'tools', 'chocolateyuninstall.ps1'),
+      'utf8',
+    );
+    expect(uninstall).toContain('m31a.exe');
+    for (const dir of REQUIRED_COMPANION_DIRS) {
+      expect(uninstall).toContain(`'${dir}'`);
+    }
   });
 
   it('validates complete SEA payload directories and fails on missing assets', () => {

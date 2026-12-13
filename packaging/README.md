@@ -75,13 +75,14 @@ M31A builds standalone executables via
 
 ## 3. Supported Targets, Deliverables & Install Layouts
 
-| OS / Arch                                | Release Artifacts                                                                                                            | Installed Layout                                                                                                              |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| **Windows x64** (`win32-x64`)            | `m31a-vX.Y.Z-win32-x64.exe` _(verified standalone)_<br>`m31a-vX.Y.Z-win32-x64.zip`                                           | Self-extracting SEA binary (`%LOCALAPPDATA%\M31A\m31a-runtime-...`) or extracted `.zip` payload folder.                       |
-| **macOS Intel** (`darwin-x64`)           | `m31a-vX.Y.Z-darwin-x64.pkg`<br>`m31a-vX.Y.Z-darwin-x64.dmg`<br>`m31a-vX.Y.Z-darwin-x64.tar.gz`                              | `/usr/local/lib/m31a/{m31a,...}` + symlink `/usr/local/bin/m31a` -> `/usr/local/lib/m31a/m31a`.                               |
-| **macOS Apple Silicon** (`darwin-arm64`) | `m31a-vX.Y.Z-darwin-arm64.pkg`<br>`m31a-vX.Y.Z-darwin-arm64.dmg`<br>`m31a-vX.Y.Z-darwin-arm64.tar.gz`                        | `/usr/local/lib/m31a/{m31a,...}` + symlink `/usr/local/bin/m31a` -> `/usr/local/lib/m31a/m31a`.                               |
-| **Linux x86_64** (`linux-x64`)           | `m31a_VERSION_amd64.deb`<br>`m31a-VERSION.x86_64.rpm`<br>`m31a-VERSION-x86_64.pkg.tar.zst`<br>`m31a-vX.Y.Z-linux-x64.tar.gz` | `/usr/lib/m31a/{m31a,...}` + symlink `/usr/bin/m31a` -> `/usr/lib/m31a/m31a` + license in `/usr/share/licenses/m31a/LICENSE`. |
-| **Linux ARM64** (`linux-arm64`)          | `m31a_VERSION_arm64.deb`<br>`m31a-VERSION.aarch64.rpm`<br>`m31a-vX.Y.Z-linux-arm64.tar.gz`                                   | `/usr/lib/m31a/{m31a,...}` + symlink `/usr/bin/m31a` -> `/usr/lib/m31a/m31a` + license in `/usr/share/licenses/m31a/LICENSE`. |
+| OS / Arch                                | Release Artifacts                                                                                                            | Installed Layout                                                                                                                                                   |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Windows x64** (`win32-x64`)            | `m31a-vX.Y.Z-win32-x64.exe` _(verified standalone)_<br>`m31a-vX.Y.Z-win32-x64.zip`                                           | Self-extracting SEA binary (`%LOCALAPPDATA%\M31A\m31a-runtime-...`) or extracted `.zip` payload folder.                                                            |
+| **Windows Chocolatey** (`m31a`)          | `m31a-<version>.nupkg` pushed to chocolatey.org (`choco install m31a`)                                                       | Downloads the verified release ZIP (SHA-256 checked against `SHA256SUMS.txt`), extracts the payload to the Chocolatey tools directory, and shims `m31a` onto PATH. |
+| **macOS Intel** (`darwin-x64`)           | `m31a-vX.Y.Z-darwin-x64.pkg`<br>`m31a-vX.Y.Z-darwin-x64.dmg`<br>`m31a-vX.Y.Z-darwin-x64.tar.gz`                              | `/usr/local/lib/m31a/{m31a,...}` + symlink `/usr/local/bin/m31a` -> `/usr/local/lib/m31a/m31a`.                                                                    |
+| **macOS Apple Silicon** (`darwin-arm64`) | `m31a-vX.Y.Z-darwin-arm64.pkg`<br>`m31a-vX.Y.Z-darwin-arm64.dmg`<br>`m31a-vX.Y.Z-darwin-arm64.tar.gz`                        | `/usr/local/lib/m31a/{m31a,...}` + symlink `/usr/local/bin/m31a` -> `/usr/local/lib/m31a/m31a`.                                                                    |
+| **Linux x86_64** (`linux-x64`)           | `m31a_VERSION_amd64.deb`<br>`m31a-VERSION.x86_64.rpm`<br>`m31a-VERSION-x86_64.pkg.tar.zst`<br>`m31a-vX.Y.Z-linux-x64.tar.gz` | `/usr/lib/m31a/{m31a,...}` + symlink `/usr/bin/m31a` -> `/usr/lib/m31a/m31a` + license in `/usr/share/licenses/m31a/LICENSE`.                                      |
+| **Linux ARM64** (`linux-arm64`)          | `m31a_VERSION_arm64.deb`<br>`m31a-VERSION.aarch64.rpm`<br>`m31a-vX.Y.Z-linux-arm64.tar.gz`                                   | `/usr/lib/m31a/{m31a,...}` + symlink `/usr/bin/m31a` -> `/usr/lib/m31a/m31a` + license in `/usr/share/licenses/m31a/LICENSE`.                                      |
 
 _(Arch ARM64 is intentionally omitted because no verified native `aarch64` Arch
 Linux runner is configured in CI.)_
@@ -151,6 +152,12 @@ Inspected directly against the released Node 22 SEA binary (`readelf -d`,
     (`-ExpectSigned`) on both artifacts. SmartScreen reputation still applies to
     newly signed OV certificates until download volume builds trust; EV and
     Azure Trusted Signing identities are trusted immediately.
+- **Chocolatey (`packaging/chocolatey/`):** the `package_chocolatey` release job
+  stamps the template with the release version, ZIP download URL, and SHA-256
+  from `SHA256SUMS.txt` (`scripts/packaging/build-chocolatey-package.ps1`),
+  packs it with `choco pack`, and pushes to chocolatey.org when the
+  `CHOCOLATEY_API_KEY` secret is configured (best-effort otherwise; the `.nupkg`
+  is always uploaded as a workflow artifact). Stable releases only.
 - **Linux packages:** Verified via release-wide `SHA256SUMS.txt`. Per-repo
   APT/DNF GPG signing (`dpkg-sig` / `rpmsign`) is not configured until an
   official hosted APT/RPM repo keypair is provisioned.

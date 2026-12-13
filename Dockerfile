@@ -24,6 +24,7 @@ COPY packages/ ./packages/
 COPY tsconfig*.json ./
 COPY eslint.config.js ./
 COPY scripts/ ./scripts/
+COPY assets/fonts/cascadia-mono-nf ./assets/fonts/cascadia-mono-nf
 COPY esbuild.config.js ./
 COPY README.md LICENSE ./
 

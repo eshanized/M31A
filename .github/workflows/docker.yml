@@ -11,6 +11,7 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'packages/**'
+      - 'assets/**'
       - 'scripts/**'
       - 'tsconfig*.json'
       - 'eslint.config.js'

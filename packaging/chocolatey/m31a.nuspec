@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chocolatey package template for M31A.
+     Tokens __VERSION__ and __RELEASE_NOTES_URL__ are replaced at release
+     time by scripts/packaging/build-chocolatey-package.ps1. -->
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>m31a</id>
+    <version>__VERSION__</version>
+    <packageSourceUrl>https://github.com/eshanized/M31A</packageSourceUrl>
+    <owners>iconized</owners>
+    <title>M31A</title>
+    <authors>eshanized</authors>
+    <projectUrl>https://github.com/eshanized/M31A</projectUrl>
+    <copyright>Copyright © eshanized and the M31A contributors</copyright>
+    <licenseUrl>https://github.com/eshanized/M31A/blob/master/LICENSE</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <projectSourceUrl>https://github.com/eshanized/M31A</projectSourceUrl>
+    <docsUrl>https://eshanized.is-a.dev/M31A/</docsUrl>
+    <bugTrackerUrl>https://github.com/eshanized/M31A/issues</bugTrackerUrl>
+    <releaseNotes>__RELEASE_NOTES_URL__</releaseNotes>
+    <tags>m31a ai coding-agent cli terminal</tags>
+    <summary>A terminal-based coding agent for understanding repositories, making changes, and checking the work.</summary>
+    <description>M31A is an open-source coding agent that runs in your terminal and works in the repository you point it at. Explore codebases, plan and implement changes, and run commands in a sandbox with your approval. This package installs the standalone Windows binary (no Node.js required at runtime) and puts `m31a` on your PATH.</description>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>

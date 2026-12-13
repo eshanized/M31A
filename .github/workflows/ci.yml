@@ -210,11 +210,12 @@ jobs:
             </PropertyGroup>
             <ItemGroup>
               <Compile Include="M31aSandbox.cs" />
+              <PackageReference Include="System.IO.FileSystem.AccessControl" Version="5.0.0" />
             </ItemGroup>
           </Project>
           '@ | Set-Content (Join-Path $buildDir 'M31aSandbox.csproj') -Encoding utf8
           Push-Location $buildDir
-          dotnet build M31aSandbox.csproj --configuration Release --output (Join-Path $buildDir 'publish')
+          dotnet publish M31aSandbox.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true --output (Join-Path $buildDir 'publish')
           if ($LASTEXITCODE -ne 0) { throw "M31aSandbox.cs compilation failed with exit code $LASTEXITCODE" }
           Pop-Location
           Copy-Item (Join-Path $buildDir 'publish\M31aSandbox.exe') (Join-Path $output 'M31aSandbox.exe') -Force
