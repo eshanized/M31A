@@ -65,7 +65,8 @@ describe('StateSnapshotProcessor', () => {
         timestamp: Date.now(),
         payload: {
           consumedIds: ['node-A', 'node-B'],
-          newText: '<compressed A and B>',
+          newText:
+            '{"active_tasks":[],"discovered_facts":["compressed"],"constraints_and_preferences":[],"recent_arc":[]}',
           type: 'point-in-time',
         },
       },
@@ -113,7 +114,8 @@ describe('StateSnapshotProcessor', () => {
         timestamp: Date.now(),
         payload: {
           consumedIds: ['node-A', 'node-B'],
-          newText: '<compressed A and B>',
+          newText:
+            '{"active_tasks":[],"discovered_facts":["compressed"],"constraints_and_preferences":[],"recent_arc":[]}',
         },
       },
     ];

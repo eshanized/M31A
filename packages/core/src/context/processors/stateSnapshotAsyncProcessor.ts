@@ -4,6 +4,7 @@ import type { ContextEnvironment } from '../pipeline/environment.js';
 import {
   SnapshotGenerator,
   findLatestSnapshotBaseline,
+  isSnapshotState,
 } from '../utils/snapshotGenerator.js';
 import { debugLogger } from '../../utils/debugLogger.js';
 import { NodeType } from '../graph/types.js';
@@ -46,6 +47,7 @@ export function createStateSnapshotAsyncProcessor(
 
       try {
         let previousConsumedIds: string[] = [];
+        let previousDraftIdToConsume: string | undefined;
         const processorType = options.type ?? 'point-in-time';
         const nodesToSummarize = [...targets];
         let previousStateJson: string | undefined = undefined;
@@ -67,12 +69,16 @@ export function createStateSnapshotAsyncProcessor(
               (a, b) => b.timestamp - a.timestamp,
             )[0];
 
-            // Consume the old draft so the inbox doesn't fill up with stale drafts
-            inbox.consume(latest.id);
-            // And we must persist its consumption back to the live inbox immediately,
-            // because we are effectively "taking" it from the shelf to modify.
-            env.inbox.drainConsumed(new Set([latest.id]));
+            if (!isSnapshotState(latest.payload.newText)) {
+              debugLogger.error(
+                '[StateSnapshotAsyncProcessor] Refusing to replace an invalid accumulated snapshot draft.',
+              );
+              return;
+            }
 
+            // Keep the old draft until a replacement has been generated and
+            // successfully published. A failed generation must leave it usable.
+            previousDraftIdToConsume = latest.id;
             previousConsumedIds = latest.payload.consumedIds;
             previousStateJson = latest.payload.newText;
           } else {
@@ -113,6 +119,10 @@ export function createStateSnapshotAsyncProcessor(
           },
         );
 
+        if (!isSnapshotState(snapshotText)) {
+          throw new Error('Snapshot generator returned an invalid state document.');
+        }
+
         env.tracer.logEvent(
           'StateSnapshotAsyncProcessor',
           'Snapshot Synthesized',
@@ -121,10 +131,9 @@ export function createStateSnapshotAsyncProcessor(
           },
         );
 
-        const newConsumedIds = [
-          ...previousConsumedIds,
-          ...targets.map((t) => t.id),
-        ];
+        const newConsumedIds = Array.from(
+          new Set([...previousConsumedIds, ...targets.map((t) => t.id)]),
+        );
 
         // In V2, async pipelines communicate their work to the inbox, and the processor picks it up.
         env.inbox.publish('PROPOSED_SNAPSHOT', {
@@ -133,6 +142,11 @@ export function createStateSnapshotAsyncProcessor(
           type: processorType,
           timestamp: targets[targets.length - 1].timestamp,
         });
+
+        if (previousDraftIdToConsume) {
+          inbox.consume(previousDraftIdToConsume);
+          env.inbox.drainConsumed(new Set([previousDraftIdToConsume]));
+        }
       } catch (e) {
         debugLogger.error(
           'StateSnapshotAsyncProcessor failed to generate snapshot',

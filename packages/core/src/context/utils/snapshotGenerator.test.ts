@@ -213,7 +213,7 @@ describe('SnapshotGenerator', () => {
     expect(result.active_tasks[1].id).toMatch(/^task_[a-f0-9]{8}$/);
   });
 
-  it('should explicitly delete obsolete facts and constraints using array indices', async () => {
+  it('should ignore obsolete index hints for retained facts and user constraints', async () => {
     const prevState: SnapshotState = {
       active_tasks: [],
       discovered_facts: [
@@ -238,8 +238,17 @@ describe('SnapshotGenerator', () => {
     );
     const result = JSON.parse(resultJson) as SnapshotState;
 
-    expect(result.discovered_facts).toEqual(['Keep me', 'Keep me too']);
-    expect(result.constraints_and_preferences).toEqual(['Rule 1', 'Rule 3']);
+    expect(result.discovered_facts).toEqual([
+      'Keep me',
+      'Delete me',
+      'Keep me too',
+      'Delete this also',
+    ]);
+    expect(result.constraints_and_preferences).toEqual([
+      'Rule 1',
+      'Rule to drop',
+      'Rule 3',
+    ]);
   });
 
   it('should truncate recent_arc to the configured rolling window limit', async () => {
@@ -291,7 +300,7 @@ describe('SnapshotGenerator', () => {
     expect(result.active_tasks[0].id).toBe('task_1');
   });
 
-  it('should safely return the unmodified previous state if the LLM call throws an error', async () => {
+  it('should reject when the LLM call fails instead of returning a stale snapshot', async () => {
     const prevState: SnapshotState = {
       active_tasks: [{ id: 'task_1', description: 'Important Task' }],
       discovered_facts: ['Important Fact'],
@@ -302,17 +311,12 @@ describe('SnapshotGenerator', () => {
     mockGenerateJson.mockRejectedValue(new Error('LLM API Error'));
 
     const generator = new SnapshotGenerator(mockEnv);
-    const resultJson = await generator.synthesizeSnapshot(
-      dummyNodes,
-      JSON.stringify(prevState),
-    );
-    const result = JSON.parse(resultJson) as SnapshotState;
-
-    // State should remain perfectly intact
-    expect(result).toEqual(prevState);
+    await expect(
+      generator.synthesizeSnapshot(dummyNodes, JSON.stringify(prevState)),
+    ).rejects.toThrow('LLM API Error');
   });
 
-  it('should safely return the unmodified previous state if the LLM returns completely garbage output', async () => {
+  it('should reject malformed LLM patches rather than emitting a stale snapshot', async () => {
     const prevState: SnapshotState = {
       active_tasks: [{ id: 'task_1', description: 'Important Task' }],
       discovered_facts: ['Important Fact'],
@@ -327,19 +331,13 @@ describe('SnapshotGenerator', () => {
     });
 
     const generator = new SnapshotGenerator(mockEnv);
-    const resultJson = await generator.synthesizeSnapshot(
-      dummyNodes,
-      JSON.stringify(prevState),
-    );
-    const result = JSON.parse(resultJson) as SnapshotState;
-
-    // State should remain perfectly intact because Array.isArray checks protect the merge logic
-    expect(result.discovered_facts).toEqual(['Important Fact']);
-    expect(result.active_tasks).toHaveLength(1);
+    await expect(
+      generator.synthesizeSnapshot(dummyNodes, JSON.stringify(prevState)),
+    ).rejects.toThrow('new_facts');
   });
 
   describe('Structured Pruning Backstop', () => {
-    it('should iteratively drop discovered_facts first when over budget', async () => {
+    it('should reject when required facts and constraints do not fit the budget', async () => {
       const prevState: SnapshotState = {
         active_tasks: [{ id: 'task_1', description: 'Surviving Task' }],
         discovered_facts: ['Old Fact 1', 'Old Fact 2', 'Old Fact 3'],
@@ -351,17 +349,14 @@ describe('SnapshotGenerator', () => {
         mockEnv.tokenCalculator.estimateTokensForString,
       ).mockImplementation((str) => str.length);
       const generator = new SnapshotGenerator(mockEnv);
-      const resultJson = await generator.synthesizeSnapshot(
-        dummyNodes,
-        JSON.stringify(prevState),
-        { maxStateTokens: 150 }, // Super aggressive to force drops
-      );
-      const result = JSON.parse(resultJson) as SnapshotState;
-      expect(resultJson.length).toBeLessThanOrEqual(150);
-      expect(result.discovered_facts.length).toBeLessThan(3);
+      await expect(
+        generator.synthesizeSnapshot(dummyNodes, JSON.stringify(prevState), {
+          maxStateTokens: 150,
+        }),
+      ).rejects.toThrow('exceeds its token budget');
     });
 
-    it('should cascade to dropping constraints if facts are exhausted', async () => {
+    it('should never drop constraints to satisfy the state budget', async () => {
       const prevState: SnapshotState = {
         active_tasks: [{ id: 'task_1', description: 'Surviving Task' }],
         discovered_facts: ['Only Fact'],
@@ -373,15 +368,11 @@ describe('SnapshotGenerator', () => {
         mockEnv.tokenCalculator.estimateTokensForString,
       ).mockImplementation((str) => str.length);
       const generator = new SnapshotGenerator(mockEnv);
-      const resultJson = await generator.synthesizeSnapshot(
-        dummyNodes,
-        JSON.stringify(prevState),
-        { maxStateTokens: 150 }, // Force cascade
-      );
-      const result = JSON.parse(resultJson) as SnapshotState;
-      expect(resultJson.length).toBeLessThanOrEqual(150);
-      expect(result.discovered_facts).toHaveLength(0); // Facts gone
-      expect(result.constraints_and_preferences.length).toBeLessThan(2);
+      await expect(
+        generator.synthesizeSnapshot(dummyNodes, JSON.stringify(prevState), {
+          maxStateTokens: 150,
+        }),
+      ).rejects.toThrow('exceeds its token budget');
     });
 
     it('should cascade to dropping recent_arc if facts and constraints are exhausted', async () => {
@@ -412,7 +403,7 @@ describe('SnapshotGenerator', () => {
       expect(result.active_tasks).toHaveLength(1);
     });
 
-    it('should ultimately drop active_tasks as a last resort in a pathological scenario', async () => {
+    it('should never drop active tasks to satisfy the state budget', async () => {
       const prevState: SnapshotState = {
         active_tasks: [
           { id: 'task_1', description: 'Task 1' },
@@ -427,14 +418,11 @@ describe('SnapshotGenerator', () => {
         mockEnv.tokenCalculator.estimateTokensForString,
       ).mockImplementation((str) => str.length);
       const generator = new SnapshotGenerator(mockEnv);
-      const resultJson = await generator.synthesizeSnapshot(
-        dummyNodes,
-        JSON.stringify(prevState),
-        { maxStateTokens: 100 },
-      );
-      const result = JSON.parse(resultJson) as SnapshotState;
-      expect(resultJson.length).toBeLessThanOrEqual(100);
-      expect(result.active_tasks.length).toBeLessThan(2);
+      await expect(
+        generator.synthesizeSnapshot(dummyNodes, JSON.stringify(prevState), {
+          maxStateTokens: 100,
+        }),
+      ).rejects.toThrow('exceeds its token budget');
     });
 
     it('should cleanly break the loop if the state is completely empty but still over budget', async () => {
@@ -450,13 +438,11 @@ describe('SnapshotGenerator', () => {
         mockEnv.tokenCalculator.estimateTokensForString,
       ).mockReturnValue(5000);
       const generator = new SnapshotGenerator(mockEnv);
-      const resultJson = await generator.synthesizeSnapshot(
-        dummyNodes,
-        JSON.stringify(prevState),
-        { maxStateTokens: 1000 },
-      );
-      const result = JSON.parse(resultJson) as SnapshotState;
-      expect(result).toEqual(prevState);
+      await expect(
+        generator.synthesizeSnapshot(dummyNodes, JSON.stringify(prevState), {
+          maxStateTokens: 1000,
+        }),
+      ).rejects.toThrow('exceeds its token budget');
     });
   });
 });

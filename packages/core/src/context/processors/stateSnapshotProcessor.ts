@@ -10,6 +10,7 @@ import { type ConcreteNode, type Snapshot, NodeType } from '../graph/types.js';
 import {
   SnapshotGenerator,
   findLatestSnapshotBaseline,
+  isSnapshotState,
 } from '../utils/snapshotGenerator.js';
 import { debugLogger } from '../../utils/debugLogger.js';
 
@@ -82,7 +83,11 @@ export function createStateSnapshotProcessor(
 
           // Verify all consumed IDs still exist sequentially in targets
           const targetIds = new Set(targets.map((t) => t.id));
-          const isValid = consumedIds.every((id) => targetIds.has(id));
+          const isValid =
+            consumedIds.length > 0 &&
+            new Set(consumedIds).size === consumedIds.length &&
+            consumedIds.every((id) => targetIds.has(id)) &&
+            isSnapshotState(newText);
 
           if (isValid) {
             env.tracer.logEvent(
@@ -177,6 +182,10 @@ export function createStateSnapshotProcessor(
         debugLogger.log(
           '[StateSnapshotProcessor] No previous snapshot found in context graph. Initializing new Master State baseline.',
         );
+      }
+
+      if (nodesToSummarize.length === 0) {
+        return targets;
       }
 
       try {

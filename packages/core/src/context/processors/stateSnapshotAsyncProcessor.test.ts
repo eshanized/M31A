@@ -81,7 +81,8 @@ describe('StateSnapshotAsyncProcessor', () => {
         timestamp: Date.now() - 1000,
         payload: {
           consumedIds: ['node-A', 'node-B'],
-          newText: '<old snapshot>',
+          newText:
+            '{"active_tasks":[],"discovered_facts":["previous"],"constraints_and_preferences":[],"recent_arc":[]}',
           type: 'accumulate',
         },
       },
@@ -121,6 +122,43 @@ describe('StateSnapshotAsyncProcessor', () => {
         ]),
       }),
     );
+  });
+
+  it('should keep the previous draft when snapshot generation fails', async () => {
+    const env = createMockEnvironment();
+    vi.spyOn(env.llmClient, 'generateJson').mockRejectedValue(
+      new Error('temporary provider failure'),
+    );
+    const publishSpy = vi.spyOn(env.inbox, 'publish');
+    const drainSpy = vi.spyOn(env.inbox, 'drainConsumed');
+    const worker = createStateSnapshotAsyncProcessor(
+      'StateSnapshotAsyncProcessor',
+      env,
+      { type: 'accumulate' },
+    );
+    const targets = [
+      createDummyNode('ep2', NodeType.USER_PROMPT, 50, {}, 'node-C'),
+    ];
+    const draft: InboxMessage = {
+      id: 'draft-safe',
+      topic: 'PROPOSED_SNAPSHOT',
+      timestamp: Date.now(),
+      payload: {
+        consumedIds: ['node-A', 'node-B'],
+        newText:
+          '{"active_tasks":[],"discovered_facts":["previous"],"constraints_and_preferences":[],"recent_arc":[]}',
+        type: 'accumulate',
+      },
+    };
+    const args = createMockProcessArgs(targets, targets, [draft]);
+
+    await worker.process(args);
+
+    expect(publishSpy).not.toHaveBeenCalled();
+    expect(drainSpy).not.toHaveBeenCalled();
+    expect(
+      (args.inbox as InboxSnapshotImpl).getConsumedIds().has('draft-safe'),
+    ).toBe(false);
   });
 
   it('should ignore empty targets', async () => {
