@@ -17,6 +17,8 @@ export interface DiscoveredModelCapabilities {
   streaming?: boolean;
   reasoning?: boolean;
   vision?: boolean;
+  jsonMode?: boolean;
+  audio?: boolean;
 }
 
 export interface DiscoveredModelPricing {

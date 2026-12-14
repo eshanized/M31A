@@ -11,6 +11,7 @@ export type ProviderErrorCode =
   | 'missing_account_id'
   | 'invalid_credentials'
   | 'insufficient_permissions'
+  | 'insufficient_credits'
   | 'unsupported_discovery_endpoint'
   | 'rate_limited'
   | 'provider_unavailable'
@@ -63,6 +64,7 @@ export function isTransientProviderErrorCode(code: ProviderErrorCode): boolean {
     case 'missing_account_id':
     case 'invalid_credentials':
     case 'insufficient_permissions':
+    case 'insufficient_credits':
     case 'unsupported_discovery_endpoint':
     case 'invalid_json':
     case 'invalid_response':
@@ -163,6 +165,15 @@ export function classifyHttpDiscoveryError(
       status,
       retryable: false,
       message: `Authentication failed for "${providerId}" (HTTP 401)${suffix}`,
+    });
+  }
+  if (status === 402) {
+    return new ProviderDiscoveryError({
+      providerId,
+      code: 'insufficient_credits',
+      status,
+      retryable: false,
+      message: `Insufficient credits or provider budget for "${providerId}" (HTTP 402)${suffix}`,
     });
   }
   if (status === 403) {

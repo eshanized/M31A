@@ -52,6 +52,7 @@ import {
   NVIDIA_NIM_PROVIDER_ID,
   OPENROUTER_PROVIDER_ID,
   ORCAROUTER_PROVIDER_ID,
+  RAPIDROUTER_PROVIDER_ID,
   TOKENROUTER_PROVIDER_ID,
   CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
 } from './types.js';
@@ -237,6 +238,21 @@ export function resolveBehaviorForProvider(
       modelCapabilities,
     };
   }
+  if (normalized === RAPIDROUTER_PROVIDER_ID) {
+    return {
+      providerId: RAPIDROUTER_PROVIDER_ID,
+      providerLabel: 'RapidRouter',
+      supportsTopK: Boolean(
+        modelCapabilities?.supportedParameters?.includes('top_k'),
+      ),
+      thinkingStyle: 'none',
+      maxTokensField: 'max_tokens',
+      wrapInlineSystemAsUserReminder: false,
+      enableNimModelQuirks: false,
+      includeEmptyToolsOnHistory: false,
+      modelCapabilities,
+    };
+  }
   return {
     providerId: normalized || 'custom',
     providerLabel: providerId || 'OpenAI-Compatible',
@@ -268,6 +284,22 @@ function asString(value: unknown): string | undefined {
 
 function asNumber(value: unknown): number | undefined {
   return typeof value === 'number' ? value : undefined;
+}
+
+function mapOpenAIUsageMetadata(
+  rawUsage: Record<string, unknown> | undefined,
+  upstreamProvider?: string,
+): GenerateContentResponseUsageMetadata | undefined {
+  const usage = mapNimUsageMetadata(rawUsage);
+  const cost = asNumber(rawUsage?.['cost']);
+  if (!usage && cost === undefined && !upstreamProvider) {
+    return undefined;
+  }
+  return {
+    ...(usage ?? {}),
+    ...(cost !== undefined ? { cost } : {}),
+    ...(upstreamProvider ? { provider: upstreamProvider } : {}),
+  };
 }
 
 function isOpenAIToolCall(value: unknown): value is OpenAIToolCall {
@@ -690,8 +722,13 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
         });
       }
     }
+    const errorMessage =
+      this.behavior.providerId === RAPIDROUTER_PROVIDER_ID &&
+      res.status === 402
+        ? `RapidRouter has insufficient credits or the API key/workspace budget is exhausted (HTTP 402)${safeDetail ? `: ${safeDetail}` : '.'}`
+        : `${prefix} ${res.status}: ${safeDetail}`;
     throw new ApiError({
-      message: `${prefix} ${res.status}: ${safeDetail}`,
+      message: errorMessage,
       status: res.status,
       ...(safeHeaders ? { headers: safeHeaders } : {}),
     });
@@ -1018,7 +1055,7 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
       : isPlainRecord(first['usage'])
         ? first['usage']
         : undefined;
-    const usage = mapNimUsageMetadata(rawUsage);
+    const usage = mapOpenAIUsageMetadata(rawUsage, asString(json['provider']));
     return openAIMessageToM31aResponse(message, finishReason, usage);
   }
 
@@ -1114,7 +1151,9 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
             ? choice['usage']
             : undefined;
         if (rawUsage) {
-          latestUsage = mapNimUsageMetadata(rawUsage) ?? latestUsage;
+          latestUsage =
+            mapOpenAIUsageMetadata(rawUsage, asString(parsed['provider'])) ??
+            latestUsage;
         }
         if (!choice) return;
 

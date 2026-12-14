@@ -16,6 +16,7 @@ import {
   NVIDIA_NIM_PROVIDER_ID,
   OPENROUTER_PROVIDER_ID,
   ORCAROUTER_PROVIDER_ID,
+  RAPIDROUTER_PROVIDER_ID,
   TOKENROUTER_PROVIDER_ID,
   CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
   CLOUDFLARE_DEFAULT_MODEL,
@@ -560,7 +561,9 @@ export class GroqDiscoveryAdapter implements ProviderDiscoveryAdapter {
         ...(outputModalities ? { outputModalities } : {}),
         capabilities,
         status,
-        availability: 'live',
+        availability: getBooleanProp(item, 'available') === false
+          ? 'unavailable'
+          : 'live',
         discoveredAt: now,
       });
     }
@@ -1269,6 +1272,18 @@ function parseGenericModelPricing(
 ): DiscoveredModelPricing | undefined {
   const rawPricing = isPlainRecord(raw['pricing']) ? raw['pricing'] : undefined;
   if (rawPricing) {
+    const inputPerMillion = parseNonNegativeNumber(rawPricing['input_per_m']);
+    const outputPerMillion = parseNonNegativeNumber(rawPricing['output_per_m']);
+    if (inputPerMillion !== undefined || outputPerMillion !== undefined) {
+      return {
+        ...(inputPerMillion !== undefined ? { inputPerMillion } : {}),
+        ...(outputPerMillion !== undefined ? { outputPerMillion } : {}),
+        currency: asNonEmptyString(rawPricing['currency']) ?? 'USD',
+        ...(inputPerMillion !== undefined && outputPerMillion !== undefined
+          ? { isFree: inputPerMillion === 0 && outputPerMillion === 0 }
+          : {}),
+      };
+    }
     const openRouterStyle = parseOpenRouterPricing(rawPricing);
     if (openRouterStyle) {
       return openRouterStyle;
@@ -2201,21 +2216,41 @@ export class GenericOpenAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
         asPositiveInt(item['max_completion_tokens']);
       const ownedBy = asNonEmptyString(item['owned_by']);
       const rawCapabilities = normalizeTokenRouterList(item['capabilities']);
+      const capabilityObject = isPlainRecord(item['capabilities'])
+        ? item['capabilities']
+        : undefined;
       const supportedParameters = normalizeTokenRouterList(
         item['supported_parameters'] ?? item['supportedParameters'],
       );
-      const explicitToolCalling = getBooleanProp(item, 'tool_calling');
-      const explicitReasoning = getBooleanProp(item, 'reasoning');
-      const explicitVision = getBooleanProp(item, 'vision');
-      const streaming = getBooleanProp(item, 'streaming');
+      const inputModalities = normalizeTokenRouterList(
+        item['input_modalities'] ?? item['inputModalities'],
+      );
+      const discoveredOutputModalities = normalizeTokenRouterList(
+        item['output_modalities'] ?? item['outputModalities'],
+      );
+      const explicitToolCalling =
+        getBooleanProp(item, 'tool_calling') ??
+        getBooleanProp(capabilityObject ?? {}, 'tools') ??
+        getBooleanProp(capabilityObject ?? {}, 'tool_calling');
+      const explicitReasoning =
+        getBooleanProp(item, 'reasoning') ??
+        getBooleanProp(capabilityObject ?? {}, 'reasoning');
+      const explicitVision =
+        getBooleanProp(item, 'vision') ??
+        getBooleanProp(capabilityObject ?? {}, 'vision');
+      const explicitJsonMode = getBooleanProp(capabilityObject ?? {}, 'json');
+      const explicitAudio = getBooleanProp(capabilityObject ?? {}, 'audio');
+      const streaming =
+        getBooleanProp(item, 'streaming') ??
+        getBooleanProp(capabilityObject ?? {}, 'streaming');
       const inferredToolCalling =
         rawCapabilities.some((value) =>
           ['tool-calling', 'tool_calling', 'function-calling'].includes(value),
         ) || supportedParameters.includes('tools');
       const inferredReasoning = rawCapabilities.includes('reasoning');
-      const inferredVision = rawCapabilities.some((value) =>
-        ['image', 'vision'].includes(value),
-      );
+      const inferredVision =
+        rawCapabilities.some((value) => ['image', 'vision'].includes(value)) ||
+        inputModalities.includes('image');
       const toolCalling = explicitToolCalling ?? inferredToolCalling;
       const reasoning = explicitReasoning ?? inferredReasoning;
       const vision = explicitVision ?? inferredVision;
@@ -2228,13 +2263,9 @@ export class GenericOpenAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
           ? { reasoning }
           : {}),
         ...(explicitVision !== undefined || inferredVision ? { vision } : {}),
+        ...(explicitJsonMode !== undefined ? { jsonMode: explicitJsonMode } : {}),
+        ...(explicitAudio !== undefined ? { audio: explicitAudio } : {}),
       };
-      const inputModalities = normalizeTokenRouterList(
-        item['input_modalities'] ?? item['inputModalities'],
-      );
-      const discoveredOutputModalities = normalizeTokenRouterList(
-        item['output_modalities'] ?? item['outputModalities'],
-      );
       const pricing = parseGenericModelPricing(item);
 
       models.push({
@@ -2274,6 +2305,27 @@ export class GenericOpenAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
       ...validated,
       etag: response.etag,
     };
+  }
+}
+
+/** RapidRouter uses the generic OpenAI /models envelope with richer catalogue metadata. */
+export class RapidRouterDiscoveryAdapter extends GenericOpenAIDiscoveryAdapter {
+  constructor() {
+    super(RAPIDROUTER_PROVIDER_ID);
+  }
+
+  override async discover(
+    context: DiscoveryAdapterContext,
+  ): Promise<DiscoveryAdapterResult> {
+    if (!context.apiKey.trim()) {
+      throw new ProviderDiscoveryError({
+        providerId: this.providerId,
+        code: 'missing_api_key',
+        retryable: false,
+        message: 'RapidRouter API key is not configured (set RAPIDROUTER_API_KEY).',
+      });
+    }
+    return super.discover(context);
   }
 }
 
@@ -2332,6 +2384,8 @@ export function createDiscoveryAdapter(
       return new OpenRouterDiscoveryAdapter();
     case ORCAROUTER_PROVIDER_ID:
       return new OrcaRouterDiscoveryAdapter();
+    case RAPIDROUTER_PROVIDER_ID:
+      return new RapidRouterDiscoveryAdapter();
     case TOKENROUTER_PROVIDER_ID:
       return new TokenRouterDiscoveryAdapter();
     case CLOUDFLARE_WORKERS_AI_PROVIDER_ID:

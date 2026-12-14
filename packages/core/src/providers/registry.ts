@@ -34,6 +34,12 @@ import {
   ORCAROUTER_DEFAULT_MODEL,
   ORCAROUTER_MODEL_ENV,
   ORCAROUTER_PROVIDER_ID,
+  RAPIDROUTER_API_KEY_ENV,
+  RAPIDROUTER_BASE_URL_ENV,
+  RAPIDROUTER_DEFAULT_BASE_URL,
+  RAPIDROUTER_DEFAULT_MODEL,
+  RAPIDROUTER_MODEL_ENV,
+  RAPIDROUTER_PROVIDER_ID,
   CLOUDFLARE_API_TOKEN_ENV,
   CLOUDFLARE_ACCOUNT_ID_ENV,
   CLOUDFLARE_MODEL_ENV,
@@ -132,6 +138,16 @@ export function createBuiltInProvider(
         ),
         apiKey: env[ORCAROUTER_API_KEY_ENV] || '',
         model: env[ORCAROUTER_MODEL_ENV]?.trim() || ORCAROUTER_DEFAULT_MODEL,
+      };
+    case RAPIDROUTER_PROVIDER_ID:
+      return {
+        id: RAPIDROUTER_PROVIDER_ID,
+        baseUrl: trimTrailingSlashes(
+          env[RAPIDROUTER_BASE_URL_ENV]?.trim() ||
+            RAPIDROUTER_DEFAULT_BASE_URL,
+        ),
+        apiKey: env[RAPIDROUTER_API_KEY_ENV] || '',
+        model: env[RAPIDROUTER_MODEL_ENV]?.trim() || RAPIDROUTER_DEFAULT_MODEL,
       };
     default: {
       const unreachable: never = providerId;

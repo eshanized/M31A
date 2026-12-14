@@ -87,5 +87,5 @@ export async function validateAuthMethod(
     return null;
   }
 
-  return 'Invalid auth method selected. M31A supports NVIDIA NIM, Groq, OpenRouter, TokenRouter, OrcaRouter, and Cloudflare Workers AI. Configure the appropriate API key for your selected provider.';
+  return 'Invalid auth method selected. M31A supports NVIDIA NIM, Groq, OpenRouter, TokenRouter, OrcaRouter, RapidRouter, and Cloudflare Workers AI. Configure the appropriate API key for your selected provider.';
 }

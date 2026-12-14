@@ -22,6 +22,9 @@ import {
   ORCAROUTER_DEFAULT_BASE_URL,
   ORCAROUTER_DEFAULT_MODEL,
   ORCAROUTER_PROVIDER_ID,
+  RAPIDROUTER_DEFAULT_BASE_URL,
+  RAPIDROUTER_DEFAULT_MODEL,
+  RAPIDROUTER_PROVIDER_ID,
   TOKENROUTER_DEFAULT_BASE_URL,
   TOKENROUTER_PROVIDER_ID,
 } from './types.js';
@@ -90,6 +93,55 @@ describe('OpenAI-compatible provider separation from NIM', () => {
     expect(body).not.toHaveProperty('top_k');
     expect(body).not.toHaveProperty('chat_template_kwargs');
     expect(body).not.toHaveProperty('reasoning_budget');
+  });
+
+  it('preserves RapidRouter billed cost and selected upstream provider', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: { content: 'RapidRouter OK' },
+              finish_reason: 'stop',
+            },
+          ],
+          usage: {
+            prompt_tokens: 8,
+            completion_tokens: 3,
+            total_tokens: 11,
+            cost: 0.00042,
+          },
+          provider: 'openai/gpt-4.1-mini',
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const generator = createOpenAICompatibleContentGenerator({
+      id: RAPIDROUTER_PROVIDER_ID,
+      baseUrl: RAPIDROUTER_DEFAULT_BASE_URL,
+      apiKey: 'rr-test-key',
+      model: RAPIDROUTER_DEFAULT_MODEL,
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    const response = await generator.generateContent(
+      {
+        model: RAPIDROUTER_DEFAULT_MODEL,
+        contents: [{ role: 'user', parts: [{ text: 'Reply with OK.' }] }],
+      },
+      'p-rapidrouter',
+      LlmRole.MAIN,
+    );
+
+    expect(response.text).toBe('RapidRouter OK');
+    expect(response.usageMetadata).toMatchObject({
+      promptTokenCount: 8,
+      candidatesTokenCount: 3,
+      totalTokenCount: 11,
+      cost: 0.00042,
+      provider: 'openai/gpt-4.1-mini',
+    });
   });
 
   it('streams TokenRouter tool calls through Chat Completions', async () => {
