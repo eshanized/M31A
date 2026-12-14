@@ -1573,6 +1573,122 @@ describe('ChatRecordingService', () => {
       await chatRecordingService.initialize();
     });
 
+    it('archives original content when compaction rewrites a message without changing its ID', async () => {
+      const messageId = chatRecordingService.recordMessage({
+        type: 'user',
+        content: [{ text: 'The original detailed requirement.' }],
+        model: 'm31a-pro',
+      });
+
+      chatRecordingService.updateMessagesFromHistory(
+        [
+          {
+            id: messageId,
+            content: {
+              role: 'user',
+              parts: [{ text: 'The first summary.' }],
+            },
+          },
+        ],
+        { preserveCanonicalHistory: true },
+      );
+      chatRecordingService.updateMessagesFromHistory(
+        [
+          {
+            id: messageId,
+            content: {
+              role: 'user',
+              parts: [{ text: 'The second summary.' }],
+            },
+          },
+        ],
+        { preserveCanonicalHistory: true },
+      );
+
+      const sessionFile = chatRecordingService.getConversationFilePath()!;
+      const conversation = (await loadConversationRecord(
+        sessionFile,
+      )) as ConversationRecord;
+      expect(
+        conversation.messages.find((message) => message.id === messageId)
+          ?.content,
+      ).toEqual([{ text: 'The second summary.' }]);
+      expect(
+        conversation.archivedMessages
+          ?.filter((message) => message.id === messageId)
+          .map((message) => message.content),
+      ).toEqual([
+        [{ text: 'The original detailed requirement.' }],
+        [{ text: 'The first summary.' }],
+      ]);
+      expect(conversation.contextArchives).toHaveLength(2);
+      expect(
+        conversation.contextArchives?.every(
+          (archive) =>
+            archive.sourceMessageIds.includes(messageId) &&
+            archive.replacementMessageIds.includes(messageId),
+        ),
+      ).toBe(true);
+    });
+
+    it('archives removed source messages before a compaction rewrite', async () => {
+      const originalUserId = chatRecordingService.recordMessage({
+        type: 'user',
+        content: [{ text: 'Do not change the public API.' }],
+        model: 'm31a-pro',
+      });
+      const originalAssistantId = chatRecordingService.recordMessage({
+        type: 'm31a',
+        content: [{ text: 'The public API currently exports createClient.' }],
+        model: 'm31a-pro',
+      });
+
+      chatRecordingService.updateMessagesFromHistory(
+        [
+          {
+            id: 'compacted-summary',
+            content: {
+              role: 'user',
+              parts: [
+                {
+                  text: 'The user requires the public API to remain unchanged.',
+                },
+              ],
+            },
+          },
+        ],
+        { preserveCanonicalHistory: true },
+      );
+
+      const sessionFile = chatRecordingService.getConversationFilePath()!;
+      const conversation = (await loadConversationRecord(
+        sessionFile,
+      )) as ConversationRecord;
+      const metadataOnly = await loadConversationRecord(sessionFile, {
+        metadataOnly: true,
+      });
+
+      expect(metadataOnly?.archivedMessages).toEqual([]);
+      expect(metadataOnly?.contextArchives?.[0].messages).toEqual([]);
+      expect(conversation.messages.map((message) => message.id)).toContain(
+        'compacted-summary',
+      );
+      expect(conversation.messages.map((message) => message.id)).not.toContain(
+        originalUserId,
+      );
+      expect(
+        conversation.archivedMessages?.map((message) => message.id),
+      ).toEqual([originalUserId, originalAssistantId]);
+      expect(conversation.archivedMessages?.[0].content).toEqual([
+        { text: 'Do not change the public API.' },
+      ]);
+      expect(conversation.contextArchives?.[0]).toMatchObject({
+        reason: 'history-compaction',
+        sourceMessageIds: [originalUserId, originalAssistantId],
+        replacementMessageIds: ['compacted-summary'],
+      });
+    });
+
     it('should update tool results from API history (masking sync)', async () => {
       // 1. Record an initial message and tool call
       const modelMsgId = chatRecordingService.recordMessage({
@@ -2699,6 +2815,72 @@ describe('ChatRecordingService', () => {
           forkedFromMessageId: forkPromptId,
         }),
       );
+    });
+
+    it('carries the full archive ancestry into a fork after repeated compaction', async () => {
+      await chatRecordingService.initialize();
+
+      const originalUserId = chatRecordingService.recordMessage({
+        type: 'user',
+        content: 'Keep the public API unchanged.',
+        model: 'm31a-pro',
+      });
+      const originalAssistantId = chatRecordingService.recordMessage({
+        type: 'm31a',
+        content: 'The public API currently exports createClient.',
+        model: 'm31a-pro',
+      });
+
+      chatRecordingService.updateMessagesFromHistory(
+        [
+          {
+            id: 'summary-generation-one',
+            content: {
+              role: 'user',
+              parts: [{ text: 'The public API must remain unchanged.' }],
+            },
+          },
+        ],
+        { preserveCanonicalHistory: true },
+      );
+      chatRecordingService.updateMessagesFromHistory(
+        [
+          {
+            id: 'summary-generation-two',
+            content: {
+              role: 'user',
+              parts: [{ text: 'Current task: preserve the public API.' }],
+            },
+          },
+        ],
+        { preserveCanonicalHistory: true },
+      );
+
+      const forkPromptId = chatRecordingService.recordMessage({
+        type: 'user',
+        content: 'Try an alternative implementation.',
+        model: 'm31a-pro',
+      });
+      const branch = await chatRecordingService.forkAtAsync(forkPromptId);
+
+      expect(
+        branch?.conversation.contextArchives?.map((archive) => archive.id),
+      ).toHaveLength(2);
+      expect(
+        branch?.conversation.archivedMessages?.map((message) => message.id),
+      ).toEqual([
+        originalUserId,
+        originalAssistantId,
+        'summary-generation-one',
+      ]);
+      const storedBranch = await loadConversationRecord(branch!.filePath);
+      expect(
+        storedBranch?.archivedMessages?.map((message) => message.id),
+      ).toEqual([
+        originalUserId,
+        originalAssistantId,
+        'summary-generation-one',
+      ]);
     });
 
     it('rejects a fork point that is not present in the current transcript', async () => {

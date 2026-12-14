@@ -2004,6 +2004,7 @@ export interface McpContext {
     serverName?: string,
   ): void;
   setUserInteractedWithMcp?(): void;
+  recordMcpToolInvocation?(serverName: string): void;
   isTrustedFolder(): boolean;
   getPolicyEngine?(): {
     getRules(): ReadonlyArray<{

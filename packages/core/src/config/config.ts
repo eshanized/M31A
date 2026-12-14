@@ -2626,6 +2626,11 @@ export class Config implements McpContext, AgentLoopContext {
     this.mcpClientManager?.setUserInteractedWithMcp();
   }
 
+  /** Attribute an MCP tool dispatch to its originating server for this session. */
+  recordMcpToolInvocation(serverName: string): void {
+    this.mcpClientManager?.recordToolInvocation(serverName);
+  }
+
   /** @deprecated Use getMcpClientManager().getLastError() directly */
   getLastMcpError(serverName: string): string | undefined {
     return this.mcpClientManager?.getLastError(serverName);

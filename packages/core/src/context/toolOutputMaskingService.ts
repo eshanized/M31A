@@ -1,5 +1,6 @@
 import type { Content, Part } from '@m31a/genai';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import * as fsPromises from 'node:fs/promises';
 import { measureFunctionResponsePart } from '../utils/tokenCalculation.js';
 import { debugLogger } from '../utils/debugLogger.js';
@@ -195,7 +196,7 @@ export class ToolOutputMaskingService {
         const isExempt = Boolean(toolName && EXEMPT_TOOLS.has(toolName));
         const response = part.functionResponse.response as unknown;
 
-        if (isExempt || !response) {
+        if (isExempt || (!response && !part.functionResponse.parts?.length)) {
           if (measureTotalBytes && response) {
             const m = measureFunctionResponsePart(part);
             totalHistoryBytes += m.responseByteLength + m.nestedByteLength;
@@ -208,7 +209,9 @@ export class ToolOutputMaskingService {
 
         // Fast-path check for already-masked responses with standard { output: string } shape
         const fastOutput =
-          typeof response === 'object' && 'output' in response
+          response !== null &&
+          typeof response === 'object' &&
+          'output' in response
             ? (response as { output?: unknown }).output
             : undefined;
         if (
@@ -234,7 +237,9 @@ export class ToolOutputMaskingService {
         const rawTextForMaskCheck =
           typeof response === 'string'
             ? response
-            : measurement.serializedResponse;
+            : measurement.serializedResponse ||
+              this.getToolOutputContent(part) ||
+              '';
         if (!rawTextForMaskCheck || this.isAlreadyMasked(rawTextForMaskCheck)) {
           continue;
         }
@@ -315,6 +320,7 @@ export class ToolOutputMaskingService {
         .toString(36)
         .substring(7)}.txt`;
       const filePath = path.join(toolOutputsDir, fileName);
+      const archiveSha256 = createHash('sha256').update(content).digest('hex');
 
       await fsPromises.writeFile(filePath, content, 'utf-8');
 
@@ -357,6 +363,7 @@ export class ToolOutputMaskingService {
         totalLines,
         tokens,
         preview,
+        archiveSha256,
       });
 
       const { parts: _parts, ...cleanFunctionResponse } = part.functionResponse;
@@ -418,18 +425,10 @@ export class ToolOutputMaskingService {
 
   private getToolOutputContent(part: Part): string | null {
     if (!part.functionResponse) return null;
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-    const response = part.functionResponse.response as Record<string, unknown>;
-    if (!response) return null;
 
-    // Stringify the entire response for saving.
-    // This handles any tool output schema automatically.
-    const content = JSON.stringify(response, null, 2);
-
-    // Multimodal safety check: Sibling parts (inlineData, etc.) are handled by mask()
-    // by keeping the original part structure and only replacing the functionResponse content.
-
-    return content;
+    // Archive the complete function response. Nested text and binary parts are
+    // source evidence too, even when the top-level response is empty.
+    return JSON.stringify({ functionResponse: part.functionResponse }, null, 2);
   }
 
   private isAlreadyMasked(content: string): boolean {
@@ -505,11 +504,12 @@ export class ToolOutputMaskingService {
   }
 
   private formatMaskedSnippet(params: MaskedSnippetParams): string {
-    const { filePath, preview } = params;
+    const { filePath, preview, archiveSha256 } = params;
     return `<${MASKING_INDICATOR_TAG}>
 ${preview}
 
 Output too large. Full output available at: ${filePath}
+SHA-256: ${archiveSha256}
 </${MASKING_INDICATOR_TAG}>`;
   }
 }
@@ -521,4 +521,5 @@ interface MaskedSnippetParams {
   totalLines: number;
   tokens: number;
   preview: string;
+  archiveSha256: string;
 }

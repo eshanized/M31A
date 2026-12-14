@@ -434,6 +434,7 @@ export class DiscoveredMCPToolInvocation extends BaseToolInvocation<
       };
       signal.addEventListener('abort', onAbort, { once: true });
 
+      this.cliConfig?.recordMcpToolInvocation?.(this.serverName);
       this.mcpTool
         .callTool(functionCalls)
         .then((res) => {

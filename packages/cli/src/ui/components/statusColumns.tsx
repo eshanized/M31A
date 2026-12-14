@@ -488,11 +488,12 @@ export function useStatusColumnItems(
         addCol(
           id,
           header,
-          () => (
+          (maxWidth) => (
             <ContextUsageDisplay
               promptTokenCount={promptTokenCount}
               model={model}
               terminalWidth={widthForContext}
+              availableWidth={maxWidth}
             />
           ),
           10,
@@ -584,6 +585,11 @@ export function useStatusColumnItems(
             str.length,
           );
         }
+        break;
+      }
+      case 'mcp-status': {
+        // Rendered as a dedicated multi-line section by Sidebar so it can
+        // show per-server details without consuming a status-column slot.
         break;
       }
       case 'token-count': {

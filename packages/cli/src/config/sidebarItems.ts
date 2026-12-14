@@ -44,7 +44,8 @@ export const ALL_ITEMS = [
   {
     id: 'context-used',
     header: 'context',
-    description: 'Percentage of context window used',
+    description:
+      'Context window usage (used / total, remaining, and percentage when space permits)',
     kind: 'configurable',
   },
   {
@@ -82,6 +83,13 @@ export const ALL_ITEMS = [
     header: 'tokens',
     description:
       'Total and thinking tokens used in the session (not shown when zero)',
+    kind: 'configurable',
+  },
+  {
+    id: 'mcp-status',
+    header: 'MCP servers',
+    description:
+      'Live MCP server connections, effective configuration scope, capabilities, and session usage',
     kind: 'configurable',
   },
 ] as const;
@@ -144,6 +152,7 @@ export const DEFAULT_ORDER = [
   'auth',
   'code-changes',
   'token-count',
+  'mcp-status',
 ];
 
 export function deriveItemsFromLegacySettings(
@@ -155,6 +164,7 @@ export function deriveItemsFromLegacySettings(
     'sandbox',
     'model-name',
     'openrouter-quota',
+    'mcp-status',
   ];
   const items = [...defaults];
 

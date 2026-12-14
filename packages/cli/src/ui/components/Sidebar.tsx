@@ -17,6 +17,7 @@ import { useReducedMotion } from '../hooks/useReducedMotion.js';
 import { deriveItemsFromLegacySettings } from '../../config/sidebarItems.js';
 import { formatCompactTokenCount } from '../utils/formatters.js';
 import { formatApprovalModeLabel } from './ApprovalModeIndicator.js';
+import { McpSidebarSection } from './McpSidebarSection.js';
 
 interface SidebarProps {
   width: number;
@@ -284,6 +285,13 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
                   {formattedThoughtTokens} tok
                 </Text>
               </Box>
+            )}
+
+          {selectedItemIds.has('mcp-status') &&
+            uiState.mcpStatusPanelVisible && (
+              <McpSidebarSection
+                compact={compact || isShortTerminal || width < 32}
+              />
             )}
 
           {showUserIdentity &&

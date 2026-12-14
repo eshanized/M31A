@@ -15,6 +15,7 @@ describe('sidebarItems', () => {
         expect(item.kind).toBe('configurable');
       }
       expect(ALL_ITEMS.map((i) => i.id)).toContain('openrouter-quota');
+      expect(ALL_ITEMS.map((i) => i.id)).toContain('mcp-status');
     });
 
     it('documents automatic sections disjoint from configurable items', () => {
@@ -43,6 +44,7 @@ describe('sidebarItems', () => {
         'sandbox',
         'model-name',
         'openrouter-quota',
+        'mcp-status',
       ]);
     });
 
@@ -109,6 +111,7 @@ describe('sidebarItems', () => {
         'git-branch',
         'sandbox',
         'openrouter-quota',
+        'mcp-status',
         'context-used',
         'memory-usage',
       ]);
@@ -142,6 +145,7 @@ describe('sidebarItems', () => {
         'hostname',
         'code-changes',
         'token-count',
+        'mcp-status',
       ]);
     });
 
@@ -201,6 +205,15 @@ describe('sidebarItems', () => {
       expect(state.selectedIds.has('context-used')).toBe(false);
       // context-used should still be in orderedIds (as unselected)
       expect(state.orderedIds).toContain('context-used');
+    });
+
+    it('does not reintroduce MCP status when a custom item list omits it', () => {
+      const settings = createMockSettings({
+        ui: { sidebar: { items: ['workspace', 'model-name'] } },
+      }).merged;
+      const state = resolveSidebarState(settings);
+      expect(state.orderedIds).toContain('mcp-status');
+      expect(state.selectedIds.has('mcp-status')).toBe(false);
     });
 
     it('persisted items array takes precedence over hideContextPercentage', () => {

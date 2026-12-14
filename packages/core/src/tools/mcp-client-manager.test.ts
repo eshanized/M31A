@@ -82,6 +82,40 @@ describe('McpClientManager', () => {
     return manager;
   };
 
+  it('tracks MCP tool invocations per server for this manager session', () => {
+    const manager = setupManager(new McpClientManager('0.0.1', mockConfig));
+    expect(manager.getToolInvocationCount('server-a')).toBe(0);
+
+    manager.recordToolInvocation('server-a');
+    manager.recordToolInvocation('server-a');
+    manager.recordToolInvocation('server-b');
+
+    expect(manager.getToolInvocationCount('server-a')).toBe(2);
+    expect(manager.getToolInvocationCount('server-b')).toBe(1);
+    expect(manager.getToolInvocationCount('server-c')).toBe(0);
+  });
+
+  it('clears a server error after successful rediscovery', async () => {
+    mockConfig.getMcpServers.mockReturnValue({
+      'test-server': { command: 'node' },
+    });
+    const manager = setupManager(new McpClientManager('0.0.1', mockConfig));
+    manager.emitDiagnostic(
+      'error',
+      'Previous connection failure',
+      undefined,
+      'test-server',
+    );
+
+    expect(manager.getLastError('test-server')).toBe(
+      'Previous connection failure',
+    );
+
+    await manager.startConfiguredMcpServers();
+
+    expect(manager.getLastError('test-server')).toBeUndefined();
+  });
+
   it('should discover tools from all configured', async () => {
     mockConfig.getMcpServers.mockReturnValue({
       'test-server': { command: 'node' },
