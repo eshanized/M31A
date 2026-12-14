@@ -1017,7 +1017,7 @@ describe('GH-28537 / b/561554750 Memory Leak Regression Tests', () => {
       )?.output;
       expect(archiveReference).toContain('SHA-256:');
       const archivePath = archiveReference?.match(
-        /Full response: ([^\\n]+)\\nSHA-256:/,
+        /Full response: ([^\n]+)\nSHA-256:/,
       )?.[1];
       expect(archivePath).toBeTruthy();
       const archivedResponse = JSON.parse(
