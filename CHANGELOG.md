@@ -8,6 +8,24 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- **RapidRouter built-in provider (`@m31a/core`, `@m31a/cli`, `docs/`,
+  `#194`):** Added first-class `rapidrouter` provider (`rapidrouter/auto`
+  default model, `https://rapidrouter.ai/api/v1` base URL) configured via
+  `RAPIDROUTER_API_KEY` with optional `RAPIDROUTER_BASE_URL` and
+  `RAPIDROUTER_MODEL` overrides. It reuses the existing OpenAI Chat Completions
+  generator and live discovery pipeline — no parallel transport — parsing
+  per-million-token pricing (`input_per_m`/`output_per_m`), model availability,
+  context/output limits, and nested tool/JSON/reasoning/vision/audio
+  capabilities, keeping unavailable catalogue entries marked unavailable in the
+  model browser. Reported request cost and the upstream provider are preserved
+  in usage/error metadata, HTTP 402 responses map to a clearer
+  insufficient-credits error, and sandboxes forward only the active provider's
+  credentials (including RapidRouter's). Documented in the README and the
+  authentication, model-resolution, ACP, custom-provider, and
+  environment-variable pages.
+
 ## [v2.5.1] - 2026-12-14
 
 ### Added

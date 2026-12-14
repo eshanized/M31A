@@ -27,12 +27,15 @@ internal and test-only variables exist. Project `.env` files can be ignored with
 | `ORCAROUTER_API_KEY` | OrcaRouter API key when using the `orcarouter` provider. |
 | `ORCAROUTER_BASE_URL` | Override the OrcaRouter base URL (defaults to `https://api.orcarouter.ai/v1`). |
 | `ORCAROUTER_MODEL` | Override the default OrcaRouter model (defaults to `orcarouter/auto`). |
+| `RAPIDROUTER_API_KEY` | RapidRouter API key when using the `rapidrouter` provider. |
+| `RAPIDROUTER_BASE_URL` | Override the RapidRouter API base URL (defaults to `https://rapidrouter.ai/api/v1`). |
+| `RAPIDROUTER_MODEL` | Override the default RapidRouter model (defaults to `rapidrouter/auto`). |
 | `CLOUDFLARE_API_TOKEN` | Cloudflare API token used for Workers AI inference and model discovery. |
 | `CLOUDFLARE_ACCOUNT_ID` | 32-character hexadecimal Cloudflare account ID used to build the account-scoped Workers AI endpoint. |
 | `CLOUDFLARE_MODEL` | Override the default Cloudflare Workers AI model (defaults to `@cf/zai-org/glm-4.7-flash`). |
 | `M31A_AUTH_OVERRIDE` | Internal auth-type handoff used during relaunch. |
 | `M31A_DEFAULT_AUTH_TYPE` | Default authentication type. |
-| `M31A_PROVIDER` | Active provider ID override (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `cloudflare-workers-ai`, or custom). |
+| `M31A_PROVIDER` | Active provider ID override (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `rapidrouter`, `cloudflare-workers-ai`, or custom). |
 | `M31A_PROVIDER_API_KEY` | API key for a custom provider. |
 | `M31A_PROVIDER_BASE_URL` | Base URL for a custom provider. |
 | `M31A_PROVIDER_HEADERS` | Extra headers for a custom provider. |

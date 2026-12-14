@@ -3,9 +3,9 @@ title: Configure a custom provider
 description: Point M31A at an OpenAI-compatible endpoint with environment variables and flags, then verify the models and a real request.
 ---
 
-M31A ships six built-in first-class providers: NVIDIA NIM (`nvidia-nim`),
+M31A ships seven built-in first-class providers: NVIDIA NIM (`nvidia-nim`),
 Groq (`groq`), OpenRouter (`openrouter`), TokenRouter (`tokenrouter`),
-OrcaRouter (`orcarouter`), and Cloudflare Workers AI
+OrcaRouter (`orcarouter`), RapidRouter (`rapidrouter`), and Cloudflare Workers AI
 (`cloudflare-workers-ai`). M31A also supports custom OpenAI-compatible
 endpoints, including local vLLM servers and corporate gateways.
 
