@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   type Config,
   type MCPServerConfig,
@@ -67,8 +67,8 @@ export function resolveMcpServerScope(
   const origins: Array<{ label: McpServerScope; priority: number }> = [];
   const adminMcp = settings.merged.admin?.mcp;
   if (
-    has(adminMcp?.requiredConfig as Record<string, unknown> | undefined) ||
-    has(adminMcp?.config as Record<string, unknown> | undefined)
+    has(adminMcp?.requiredConfig) ||
+    has(adminMcp?.config)
   ) {
     // Admin allowlist entries can constrain and override per-server fields,
     // even when the administrator did not inject a required server.
@@ -95,7 +95,7 @@ export function resolveMcpServerScope(
   }
 
   origins.sort((a, b) => b.priority - a.priority);
-  const scope = origins[0]!.label;
+  const scope = origins[0].label;
   const overriddenScopes = [
     ...new Set(origins.slice(1).map((origin) => origin.label)),
   ].filter((label) => label !== scope);
@@ -141,7 +141,7 @@ export function useMcpStatus(config: Config) {
   const loadedSettings = useSettings();
   const manager = config.getMcpClientManager();
   const [revision, setRevision] = useState(0);
-  const [usageRevision, setUsageRevision] = useState(0);
+  const [, setUsageRevision] = useState(0);
   const [enablement, setEnablement] = useState<
     Record<string, { enabled: boolean; isSessionDisabled: boolean }>
   >({});
@@ -170,18 +170,14 @@ export function useMcpStatus(config: Config) {
     };
   }, [config]);
 
-  const serverConfigs = useMemo(() => {
-    const effective: Record<string, MCPServerConfig> = {
-      ...(settings.merged.mcpServers ?? {}),
-      ...(config.getMcpServers() ?? {}),
-      ...(manager?.getMcpServers() ?? {}),
-    };
-    for (const blocked of manager?.getBlockedMcpServers() ?? []) {
-      effective[blocked.name] ??= {};
-    }
-    return effective;
-  }, [config, manager, settings, revision, usageRevision]);
-
+  const serverConfigs: Record<string, MCPServerConfig> = {
+    ...(settings.merged.mcpServers ?? {}),
+    ...(config.getMcpServers() ?? {}),
+    ...(manager?.getMcpServers() ?? {}),
+  };
+  for (const blocked of manager?.getBlockedMcpServers() ?? []) {
+    serverConfigs[blocked.name] ??= {};
+  }
   const serverNames = Object.keys(serverConfigs).sort();
   const serverNameKey = serverNames.join('\u0000');
 
@@ -189,11 +185,22 @@ export function useMcpStatus(config: Config) {
     let cancelled = false;
     const enablementManager = McpServerEnablementManager.getInstance();
     const tokenStorage = new MCPOAuthTokenStorage();
+    const effectServerConfigs: Record<string, MCPServerConfig> = {
+      ...(settings.merged.mcpServers ?? {}),
+      ...(config.getMcpServers() ?? {}),
+      ...(manager?.getMcpServers() ?? {}),
+    };
+    for (const blocked of manager?.getBlockedMcpServers() ?? []) {
+      effectServerConfigs[blocked.name] ??= {};
+    }
+    const effectServerNames = serverNameKey
+      ? serverNameKey.split('\u0000')
+      : [];
 
     const loadStates = async () => {
       const entries = await Promise.all(
-        serverNames.map(async (name) => {
-          const server = serverConfigs[name]!;
+        effectServerNames.map(async (name) => {
+          const server = effectServerConfigs[name];
           let enabledState = { enabled: true, isSessionDisabled: false };
           try {
             const state = await enablementManager.getDisplayState(name);
@@ -241,7 +248,7 @@ export function useMcpStatus(config: Config) {
     return () => {
       cancelled = true;
     };
-  }, [config, serverNameKey, revision, settings]);
+  }, [config, manager, serverNameKey, revision, settings]);
 
   const managerBlocked = manager?.getBlockedMcpServers() ?? [];
   const blockedByName = new Map(
@@ -264,7 +271,7 @@ export function useMcpStatus(config: Config) {
     Boolean(list?.some((entry) => normalized(entry) === normalized(name)));
 
   const servers: McpServerSidebarStatus[] = serverNames.map((name) => {
-    const server = serverConfigs[name]!;
+    const server = serverConfigs[name];
     const scope = resolveMcpServerScope(name, server, settings);
     const enabledState = enablement[name] ?? {
       enabled: true,

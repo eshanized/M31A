@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { Box, Text } from 'ink';
 import { MCPServerStatus } from '@m31a/core';
 import { useConfig } from '../contexts/ConfigContext.js';
