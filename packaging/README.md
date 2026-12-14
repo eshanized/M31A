@@ -129,11 +129,24 @@ Inspected directly against the released Node 22 SEA binary (`readelf -d`,
     rather than silently publishing an unverified build). When signing secrets
     are omitted, an explicitly unsigned build is produced and reported.
 - **Windows (`scripts/packaging/build-windows-installer.mjs`):**
-  - When `WINDOWS_PFX_BASE64` and `WINDOWS_PFX_PASSWORD` are configured, decodes
-    the temporary `.pfx` securely outside the repo, signs `m31a.exe` via
-    `signtool` (SHA-256 + RFC3161 timestamp), and shreds/removes the temporary
-    certificate file in a `finally` block. Without secrets, produces an unsigned
-    build (SmartScreen warning applies).
+  - Signing happens at a single point in the `package_windows` release job. When
+    `WINDOWS_PFX_BASE64` and `WINDOWS_PFX_PASSWORD` repository secrets are
+    configured, the staged `m31a.exe` is signed via `signtool` (SHA-256 +
+    RFC3161 timestamp), verified with `signtool verify /pa`, and repacked into
+    the published `m31a-<tag>-win32-x64.zip` so both the standalone `.exe` and
+    the `.exe` inside the ZIP are signed. The temporary `.pfx` is written
+    outside the repo and deleted in a `finally` block. The binary build job
+    (`scripts/build_binary.js`) never falls back to `signtool /a`; without a
+    configured certificate it leaves its transport payload unsigned.
+  - Without secrets, unsigned artifacts are produced and reported, and Windows
+    shows them as "unknown publisher". To publish as a known publisher,
+    provision a code-signing certificate (OV/EV from a public CA, or Azure
+    Trusted Signing), base64-encode the `.pfx`, and store it as the
+    `WINDOWS_PFX_BASE64` / `WINDOWS_PFX_PASSWORD` repository secrets; the
+    release test step then requires valid Authenticode signatures
+    (`-ExpectSigned`) on both artifacts. SmartScreen reputation still applies to
+    newly signed OV certificates until download volume builds trust; EV and
+    Azure Trusted Signing identities are trusted immediately.
 - **Linux packages:** Verified via release-wide `SHA256SUMS.txt`. Per-repo
   APT/DNF GPG signing (`dpkg-sig` / `rpmsign`) is not configured until an
   official hosted APT/RPM repo keypair is provisioned.

@@ -29,9 +29,42 @@ function redactSecret(text, secret) {
   return text.replaceAll(secret, '******');
 }
 
+function resolveSignTool() {
+  if (process.env['WINDOWS_SIGNTOOL_PATH'])
+    return process.env['WINDOWS_SIGNTOOL_PATH'];
+  const probe = spawnSync('where.exe', ['signtool'], {
+    encoding: 'utf8',
+    shell: false,
+  });
+  if (probe.status === 0 && probe.stdout?.trim()) return 'signtool';
+  const kitRoots = [
+    join(
+      process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)',
+      'Windows Kits',
+      '10',
+      'bin',
+    ),
+    join(
+      process.env['ProgramFiles'] || 'C:\\Program Files',
+      'Windows Kits',
+      '10',
+      'bin',
+    ),
+  ];
+  for (const kitRoot of kitRoots) {
+    if (!existsSync(kitRoot)) continue;
+    for (const version of readdirSync(kitRoot).sort().reverse()) {
+      const candidate = join(kitRoot, version, 'x64', 'signtool.exe');
+      if (existsSync(candidate)) return candidate;
+    }
+  }
+  return 'signtool';
+}
+
 function signWindowsArtifact(filePath, pfxPath, pfxPassword) {
+  const signTool = resolveSignTool();
   const result = spawnSync(
-    'signtool',
+    signTool,
     [
       'sign',
       '/f',
@@ -57,6 +90,22 @@ function signWindowsArtifact(filePath, pfxPath, pfxPassword) {
       pfxPassword,
     );
     throw new Error(`Authenticode signing failed for ${filePath}: ${cleanErr}`);
+  }
+  const verify = spawnSync(signTool, ['verify', '/pa', filePath], {
+    encoding: 'utf8',
+    shell: false,
+  });
+  if (verify.status !== 0) {
+    const cleanErr = redactSecret(
+      verify.stderr ||
+        verify.stdout ||
+        verify.error?.message ||
+        'unknown error',
+      pfxPassword,
+    );
+    throw new Error(
+      `Authenticode verification failed for ${filePath}: ${cleanErr}`,
+    );
   }
 }
 
@@ -245,7 +294,7 @@ async function verifySoloPortableExecutable(exePath, expectedVersion) {
 
 async function main() {
   if (process.platform !== 'win32') {
-    throw new Error('Windows MSI packaging must run on a Windows host.');
+    throw new Error('Windows portable packaging must run on a Windows host.');
   }
 
   const { values } = parseArgs({
@@ -313,7 +362,36 @@ async function main() {
     copyFileSync(stagedExe, artifacts.exe);
     console.log(`Prepared portable executable: ${artifacts.exe}`);
 
-    if (!existsSync(artifacts.exe) || !existsSync(binPath)) {
+    // Repack the payload (including the signed executable when signing is
+    // configured) as the published ZIP, so the archive users download
+    // contains the signed binary instead of the unsigned transport archive
+    // produced by the build job. The release job downloads this ZIP after
+    // the transport archive, so it overwrites it in release-assets.
+    const zipResult = spawnSync(
+      'tar',
+      [
+        '-a',
+        '-cf',
+        artifacts.zip,
+        '-C',
+        payloadStage,
+        ...readdirSync(payloadStage),
+      ],
+      { encoding: 'utf8', shell: false },
+    );
+    if (zipResult.status !== 0) {
+      throw new Error(
+        `Failed to create portable ZIP ${artifacts.zip}: ${
+          zipResult.stderr ||
+          zipResult.stdout ||
+          zipResult.error?.message ||
+          'unknown error'
+        }`,
+      );
+    }
+    console.log(`Prepared portable ZIP: ${artifacts.zip}`);
+
+    if (!existsSync(artifacts.exe) || !existsSync(artifacts.zip) || !existsSync(binPath)) {
       throw new Error(
         'Windows packaging failed to produce expected portable executable output.',
       );

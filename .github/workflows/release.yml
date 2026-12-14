@@ -480,16 +480,20 @@ jobs:
           RELEASE_TAG: '${{ needs.prepare.outputs.tag }}'
           PREV_EXE_PATH: '${{ steps.prev_win.outputs.prev_exe }}'
           PREV_BASE_VERSION: '${{ steps.prev_win.outputs.prev_base }}'
+          EXPECT_SIGNED: "${{ secrets.WINDOWS_PFX_BASE64 != '' && 'true' || 'false' }}"
         run: |
           $baseVer = node -e "import('./scripts/packaging/metadata.mjs').then((m) => console.log(m.formatTargetVersions(process.env.RELEASE_VERSION).base))"
           $exePath = "dist\installers\win32-x64\m31a-${env:RELEASE_TAG}-win32-x64.exe"
-          $zipPath = "staged-archive\m31a-${env:RELEASE_TAG}-win32-x64.zip"
-          pwsh -File scripts/packaging/test-windows-exe.ps1 `
-            -ExePath $exePath `
-            -ExpectedVersion $baseVer `
-            -PreviousExePath "${env:PREV_EXE_PATH}" `
-            -PreviousExpectedVersion "${env:PREV_BASE_VERSION}" `
-            -PortableZipPath $zipPath
+          $zipPath = "dist\installers\win32-x64\m31a-${env:RELEASE_TAG}-win32-x64.zip"
+          $testArgs = @{
+            ExePath = $exePath
+            ExpectedVersion = $baseVer
+            PreviousExePath = "${env:PREV_EXE_PATH}"
+            PreviousExpectedVersion = "${env:PREV_BASE_VERSION}"
+            PortableZipPath = $zipPath
+          }
+          if ($env:EXPECT_SIGNED -eq 'true') { $testArgs['ExpectSigned'] = $true }
+          pwsh -File scripts/packaging/test-windows-exe.ps1 @testArgs
 
       - name: 'Upload Windows portable executable'
         uses: 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9' # ratchet:actions/upload-artifact@v7.0.2

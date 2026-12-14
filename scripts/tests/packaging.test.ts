@@ -113,6 +113,7 @@ describe('packaging metadata and templates', () => {
       }),
     ).toEqual({
       exe: '/out/m31a-v0.2.3-win32-x64.exe',
+      zip: '/out/m31a-v0.2.3-win32-x64.zip',
     });
 
     expect(() => getTargetInfo('alpine-x64')).toThrow(/Unsupported target/);
