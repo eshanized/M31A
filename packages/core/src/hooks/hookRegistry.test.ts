@@ -63,7 +63,6 @@ describe('HookRegistry', () => {
 
     mockConfig = {
       storage: mockStorage,
-      getExtensions: vi.fn().mockReturnValue([]),
       getHooks: vi.fn().mockReturnValue({}),
       getProjectHooks: vi.fn().mockReturnValue({}),
       getDisabledHooks: vi.fn().mockReturnValue([]),

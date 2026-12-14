@@ -23,7 +23,7 @@ ACP বাস্তবায়ন `packages/cli/src/acp/`-এ থাকে:
 | `acpRpcDispatcher.ts` | `M31aAgent`, ইনকামিং JSON-RPC মেথডের জন্য এন্ট্রি পয়েন্ট। |
 | `acpSessionManager.ts` | সেশন ক্রিয়েশন, লোডিং, এবং কনফিগারেশন। |
 | `acpSession.ts` | প্রম্পট এক্সিকিউশন, `@path` রেজোলিউশন, টুল এক্সিকিউশন, স্ট্রিমিং আপডেট। |
-| `acpCommandHandler.ts` | স্ল্যাশ কমান্ড ইন্টারসেপশন (`about`, `extensions`, `help`, `init`, `memory`, `restore`, `space`)। |
+| `acpCommandHandler.ts` | স্ল্যাশ কমান্ড ইন্টারসেপশন (`about`, `help`, `init`, `memory`, `restore`, `space`)। |
 | `acpFileSystemService.ts` | ওয়ার্কস্পেস-বাউন্ডরি এনফোর্সড ফাইলসিস্টেম অ্যাক্সেস। |
 | `acpUtils.ts` | শেয়ারড টাইপ ম্যাপার এবং Zod স্কিমা। |
 | `acpErrors.ts` | ACP-কম্প্লায়েন্ট এরর ম্যাপিং। |
@@ -33,7 +33,7 @@ ACP বাস্তবায়ন `packages/cli/src/acp/`-এ থাকে:
 - আইসোলেটেড স্টেটসহ একাধিক সমকালীন সেশন।
 - এজেন্ট কাজ করাকালীন ক্লায়েন্টে স্ট্রিমিং আপডেট।
 - ফাইলসিস্টেম রিড ও রাইটের জন্য ওয়ার্কস্পেস-বাউন্ডরি এনফোর্সমেন্ট।
-- ACP প্রম্পটের মাধ্যমে পাঠানো স্ল্যাশ কমান্ড: `/about`, `/extensions`, `/help`, `/init`, `/memory`, `/restore`, এবং `/space` (`status` ও `init`)।
+- ACP প্রম্পটের মাধ্যমে পাঠানো স্ল্যাশ কমান্ড: `/about`, `/help`, `/init`, `/memory`, `/restore`, এবং `/space` (`status` ও `init`)।
 - সেশন রিজিউম এবং লোড।
 
 ## ক্লায়েন্ট চেকলিস্ট

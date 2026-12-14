@@ -242,7 +242,6 @@ vi.mock('../context/memoryContextManager.js', () => ({
   MemoryContextManager: vi.fn().mockImplementation(() => ({
     refresh: vi.fn(),
     getGlobalMemory: vi.fn().mockReturnValue(''),
-    getExtensionMemory: vi.fn().mockReturnValue(''),
     getEnvironmentMemory: vi.fn().mockReturnValue(''),
     getUserProjectMemory: vi.fn().mockReturnValue(''),
     getLoadedPaths: vi.fn().mockReturnValue(new Set()),
@@ -3044,7 +3043,6 @@ describe('Config JIT Initialization', () => {
     mockMemoryContextManager = {
       refresh: vi.fn(),
       getGlobalMemory: vi.fn().mockReturnValue('Global Memory'),
-      getExtensionMemory: vi.fn().mockReturnValue('Extension Memory'),
       getEnvironmentMemory: vi
         .fn()
         .mockReturnValue('Environment Memory\n\nMCP Instructions'),
@@ -3073,7 +3071,6 @@ describe('Config JIT Initialization', () => {
     expect(mockMemoryContextManager.refresh).toHaveBeenCalled();
     expect(config.getUserMemory()).toEqual({
       global: 'Global Memory',
-      extension: 'Extension Memory',
       project: 'Environment Memory\n\nMCP Instructions',
       userProjectMemory: '',
     });
@@ -3081,27 +3078,14 @@ describe('Config JIT Initialization', () => {
     // Tier 1: system instruction gets only global memory
     expect(config.getSystemInstructionMemory()).toBe('Global Memory');
 
-    // Tier 2: session memory gets extension + project formatted with XML tags
+    // Tier 2: session memory gets project memory formatted with XML tags
     const sessionMemory = config.getSessionMemory();
     expect(sessionMemory).toContain('<loaded_context>');
-    expect(sessionMemory).toContain('<extension_context>');
-    expect(sessionMemory).toContain('Extension Memory');
-    expect(sessionMemory).toContain('</extension_context>');
     expect(sessionMemory).toContain('<project_context>');
     expect(sessionMemory).toContain('Environment Memory');
     expect(sessionMemory).toContain('MCP Instructions');
     expect(sessionMemory).toContain('</project_context>');
     expect(sessionMemory).toContain('</loaded_context>');
-
-    const sessionMemoryWithoutExtension = config.getSessionMemory({
-      includeExtensionContext: false,
-    });
-    expect(sessionMemoryWithoutExtension).toContain('<loaded_context>');
-    expect(sessionMemoryWithoutExtension).not.toContain('<extension_context>');
-    expect(sessionMemoryWithoutExtension).not.toContain('Extension Memory');
-    expect(sessionMemoryWithoutExtension).toContain('<project_context>');
-    expect(sessionMemoryWithoutExtension).toContain('Environment Memory');
-    expect(sessionMemoryWithoutExtension).toContain('</loaded_context>');
 
     // Verify state update (delegated to MemoryContextManager)
     expect(config.getM31aMdFileCount()).toBe(1);

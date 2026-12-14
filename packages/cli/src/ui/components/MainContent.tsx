@@ -146,7 +146,6 @@ const STATIC_HISTORY_ITEM_TYPES: ReadonlySet<HistoryItem['type']> = new Set([
   'heatmap_stats',
   'model',
   'quit',
-  'extensions_list',
   'tools_list',
   'skills_list',
   'agents_list',

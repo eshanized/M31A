@@ -183,12 +183,7 @@ import { FileExclusions } from '../utils/ignorePatterns.js';
 import { MessageBus } from '../confirmation-bus/message-bus.js';
 import type { EventEmitter } from 'node:events';
 import { PolicyEngine } from '../policy/policy-engine.js';
-import {
-  ApprovalMode,
-  type PolicyEngineConfig,
-  type PolicyRule,
-  type SafetyCheckerRule,
-} from '../policy/types.js';
+import { ApprovalMode, type PolicyEngineConfig } from '../policy/types.js';
 import { HookSystem } from '../hooks/index.js';
 import type { AdminControlsSettings } from './adminPolicy.js';
 import type { HierarchicalMemory } from './memory.js';
@@ -202,9 +197,8 @@ import { setGlobalProxy, updateGlobalFetchTimeouts } from '../utils/fetch.js';
 import { ExperimentFlags } from '../experiments/flagNames.js';
 import { debugLogger } from '../utils/debugLogger.js';
 import { ragLogger } from '../utils/ragLogger.js';
-import { SkillManager, type SkillDefinition } from '../skills/skillManager.js';
+import { SkillManager } from '../skills/skillManager.js';
 import { startupProfiler } from '../telemetry/startupProfiler.js';
-import type { AgentDefinition } from '../agents/types.js';
 import {
   hasBlockedPathSegment,
   isSubpath,
@@ -267,41 +261,6 @@ export interface ADKSettings {
   agentSessionNoninteractiveEnabled?: boolean;
   agentSessionInteractiveEnabled?: boolean;
   agentSessionSubagentEnabled?: boolean;
-}
-
-export interface ExtensionSetting {
-  name: string;
-  description: string;
-  envVar: string;
-  sensitive?: boolean;
-}
-
-export interface ResolvedExtensionSetting {
-  name: string;
-  envVar: string;
-  value?: string;
-  sensitive: boolean;
-  scope?: 'user' | 'workspace';
-  source?: string;
-}
-
-export interface TrajectoryProvider {
-  /** Prefix used to identify sessions from this provider (e.g., 'ext:') */
-  prefix: string;
-  /** Optional display name for UI Tabs */
-  displayName?: string;
-  /** Return an array of conversational tags/ids */
-  listSessions(workspaceUri?: string): Promise<
-    Array<{
-      id: string;
-      mtime: string;
-      name?: string;
-      displayName?: string;
-      messageCount?: number;
-    }>
-  >;
-  /** Load a single conversation payload */
-  loadSession(id: string): Promise<ConversationRecord | null>;
 }
 
 export interface AgentRunConfig {
@@ -412,66 +371,6 @@ export interface BrowserAgentCustomConfig {
   blockFileUploads?: boolean;
 }
 
-/**
- * All information required in CLI to handle an extension. Defined in Core so
- * that the collection of loaded, active, and inactive extensions can be passed
- * around on the config object though Core does not use this information
- * directly.
- */
-export interface M31AExtension {
-  name: string;
-  version: string;
-  isActive: boolean;
-  path: string;
-  installMetadata?: ExtensionInstallMetadata;
-  mcpServers?: Record<string, MCPServerConfig>;
-  contextFiles: string[];
-  excludeTools?: string[];
-  id: string;
-  hooks?: { [K in HookEventName]?: HookDefinition[] };
-  settings?: ExtensionSetting[];
-  resolvedSettings?: ResolvedExtensionSetting[];
-  skills?: SkillDefinition[];
-  agents?: AgentDefinition[];
-  /**
-   * Custom themes contributed by this extension.
-   * These themes will be registered when the extension is activated.
-   */
-  themes?: CustomTheme[];
-  /**
-   * Policy rules contributed by this extension.
-   */
-  rules?: PolicyRule[];
-  /**
-   * Safety checkers contributed by this extension.
-   */
-  checkers?: SafetyCheckerRule[];
-  /**
-   * Planning features configuration contributed by this extension.
-   */
-  plan?: {
-    /**
-     * The directory where planning artifacts are stored.
-     */
-    directory?: string;
-  };
-  /**
-   * Used to migrate an extension to a new repository source.
-   */
-  migratedTo?: string;
-  /** Loaded JS module for trajectory decoding */
-  trajectoryProviderModule?: TrajectoryProvider;
-}
-
-export interface ExtensionInstallMetadata {
-  source: string;
-  type: 'git' | 'local' | 'link' | 'github-release';
-  releaseTag?: string; // Only present for github-release installs.
-  ref?: string;
-  autoUpdate?: boolean;
-  allowPreRelease?: boolean;
-}
-
 import { getChannelFromVersion } from '../utils/channel.js';
 import { DEFAULT_MAX_ATTEMPTS } from '../utils/retry.js';
 import {
@@ -485,10 +384,6 @@ import {
   DEFAULT_PROTECT_LATEST_TURN,
 } from '../context/toolOutputMaskingService.js';
 
-import {
-  type ExtensionLoader,
-  SimpleExtensionLoader,
-} from '../utils/extensionLoader.js';
 import { McpClientManager } from '../tools/mcp-client-manager.js';
 import { A2AClientManager } from '../agents/a2a-client-manager.js';
 import { type McpContext } from '../tools/mcp-client.js';
@@ -529,7 +424,6 @@ export class MCPServerConfig {
     readonly description?: string,
     readonly includeTools?: string[],
     readonly excludeTools?: string[],
-    readonly extension?: M31AExtension,
     // OAuth configuration
     readonly oauth?: MCPOAuthConfig,
     readonly authProviderType?: AuthProviderType,
@@ -695,10 +589,6 @@ export interface ConfigParameters {
   acpMode?: boolean;
   listSessions?: boolean;
   deleteSession?: string;
-  listExtensions?: boolean;
-  extensionLoader?: ExtensionLoader;
-  enabledExtensions?: string[];
-  enableExtensionReloading?: boolean;
   allowedMcpServers?: string[];
   blockedMcpServers?: string[];
   allowedEnvironmentVariables?: string[];
@@ -723,8 +613,6 @@ export interface ConfigParameters {
   shellBackgroundCompletionBehavior?: string;
   skipNextSpeakerCheck?: boolean;
   shellExecutionConfig?: ShellExecutionConfig;
-  extensionManagement?: boolean;
-  extensionRegistryURI?: string;
   truncateToolOutputThreshold?: number;
   eventEmitter?: EventEmitter;
   useWriteTodos?: boolean;
@@ -792,7 +680,6 @@ export interface ConfigParameters {
   contextWindow?: number;
   onContextWindowChange?: (tokens: number | undefined) => void;
   mcpEnabled?: boolean;
-  extensionsEnabled?: boolean;
   agents?: AgentSettings;
   onReload?: () => Promise<{
     disabledSkills?: string[];
@@ -895,7 +782,6 @@ export class Config implements McpContext, AgentLoopContext {
   private readonly toolCallCommand: string | undefined;
   private readonly mcpServerCommand: string | undefined;
   private readonly mcpEnabled: boolean;
-  private readonly extensionsEnabled: boolean;
   private mcpServers: Record<string, MCPServerConfig> | undefined;
   private readonly mcpEnablementCallbacks?: McpEnablementCallbacks;
   private userMemory: string | HierarchicalMemory;
@@ -948,10 +834,6 @@ export class Config implements McpContext, AgentLoopContext {
   private readonly requestTimeoutMs: number | undefined;
   private readonly listSessions: boolean;
   private readonly deleteSession: string | undefined;
-  private readonly listExtensions: boolean;
-  private readonly _extensionLoader: ExtensionLoader;
-  private readonly _enabledExtensions: string[];
-  private readonly enableExtensionReloading: boolean;
   fallbackModelHandler?: FallbackModelHandler;
   private quotaErrorOccurred: boolean = false;
 
@@ -983,8 +865,6 @@ export class Config implements McpContext, AgentLoopContext {
   private readonly useRenderProcess: boolean;
   private shellExecutionConfig: ShellExecutionConfig;
   readonly env?: Record<string, string>;
-  private readonly extensionManagement: boolean = true;
-  private readonly extensionRegistryURI: string | undefined;
   private readonly truncateToolOutputThreshold: number;
   private compressionTruncationCounter = 0;
   private initialized = false;
@@ -1163,7 +1043,6 @@ export class Config implements McpContext, AgentLoopContext {
     this.mcpServers = params.mcpServers;
     this.mcpEnablementCallbacks = params.mcpEnablementCallbacks;
     this.mcpEnabled = params.mcpEnabled ?? true;
-    this.extensionsEnabled = params.extensionsEnabled ?? true;
     this.allowedMcpServers = params.allowedMcpServers ?? [];
     this.blockedMcpServers = params.blockedMcpServers ?? [];
     this.allowedEnvironmentVariables = params.allowedEnvironmentVariables ?? [];
@@ -1360,10 +1239,6 @@ export class Config implements McpContext, AgentLoopContext {
     this.acpMode = params.acpMode ?? false;
     this.listSessions = params.listSessions ?? false;
     this.deleteSession = params.deleteSession;
-    this.listExtensions = params.listExtensions ?? false;
-    this._extensionLoader =
-      params.extensionLoader ?? new SimpleExtensionLoader([]);
-    this._enabledExtensions = params.enabledExtensions ?? [];
     this.noBrowser = params.noBrowser ?? false;
     this.externalSessionConfig = {
       opencode: {
@@ -1429,9 +1304,6 @@ export class Config implements McpContext, AgentLoopContext {
       params.enableShellOutputEfficiency ?? true;
     this.shellToolInactivityTimeout =
       (params.shellToolInactivityTimeout ?? 300) * 1000; // 5 minutes
-    this.extensionManagement = params.extensionManagement ?? true;
-    this.extensionRegistryURI = params.extensionRegistryURI;
-    this.enableExtensionReloading = params.enableExtensionReloading ?? false;
     this.storage = new Storage(this.targetDir, this._sessionId);
     this.storage.setCustomPlansDir(params.planSettings?.directory);
 
@@ -1626,7 +1498,6 @@ export class Config implements McpContext, AgentLoopContext {
     // MCP servers are slow to connect.
     this.mcpInitializationPromise = Promise.allSettled([
       this.mcpClientManager.startConfiguredMcpServers(),
-      this.getExtensionLoader().start(this),
     ]).then((results) => {
       for (const result of results) {
         if (result.status === 'rejected') {
@@ -1644,7 +1515,6 @@ export class Config implements McpContext, AgentLoopContext {
       if (this.adminSkillsEnabled) {
         await this.getSkillManager().discoverSkills(
           this.storage,
-          this.getExtensions(),
           this.isTrustedFolder(),
         );
         this.getSkillManager().setDisabledSkills(this.disabledSkills);
@@ -2546,8 +2416,8 @@ export class Config implements McpContext, AgentLoopContext {
   }
 
   /**
-   * All the excluded tools from static configuration, loaded extensions, or
-   * other sources (like the Policy Engine).
+   * All the excluded tools from static configuration or other sources
+   * (like the Policy Engine).
    *
    * May change over time.
    */
@@ -2557,14 +2427,6 @@ export class Config implements McpContext, AgentLoopContext {
   ): Set<string> | undefined {
     // Right now this is present for backward compatibility with settings.json exclude
     const excludeToolsSet = new Set([...(this.excludeTools ?? [])]);
-    for (const extension of this.getExtensionLoader().getExtensions()) {
-      if (!extension.isActive) {
-        continue;
-      }
-      for (const tool of extension.excludeTools || []) {
-        excludeToolsSet.add(tool);
-      }
-    }
 
     const policyExclusions = this.policyEngine.getExcludedTools(
       toolMetadata,
@@ -2591,8 +2453,6 @@ export class Config implements McpContext, AgentLoopContext {
 
   /**
    * The user configured MCP servers (via M31A settings files).
-   *
-   * Does NOT include mcp servers configured by extensions.
    */
   getMcpServers(): Record<string, MCPServerConfig> | undefined {
     return this.mcpServers;
@@ -2604,14 +2464,6 @@ export class Config implements McpContext, AgentLoopContext {
 
   getMcpEnablementCallbacks(): McpEnablementCallbacks | undefined {
     return this.mcpEnablementCallbacks;
-  }
-
-  getExtensionsEnabled(): boolean {
-    return this.extensionsEnabled;
-  }
-
-  getExtensionRegistryURI(): string | undefined {
-    return this.extensionRegistryURI;
   }
 
   getMcpClientManager(): McpClientManager | undefined {
@@ -2679,7 +2531,6 @@ export class Config implements McpContext, AgentLoopContext {
     if (this.memoryContextManager) {
       return {
         global: this.memoryContextManager.getGlobalMemory(),
-        extension: this.memoryContextManager.getExtensionMemory(),
         project: this.memoryContextManager.getEnvironmentMemory(),
         userProjectMemory: this.memoryContextManager.getUserProjectMemory(),
       };
@@ -2704,8 +2555,8 @@ export class Config implements McpContext, AgentLoopContext {
 
   /**
    * Returns Tier 1 memory for the system instruction. Global memory and user
-   * project memory go in the system instruction; extension and project memory
-   * are placed in the first user message instead, per the tiered context model.
+   * project memory go in the system instruction; project memory
+   * is placed in the first user message instead, per the tiered context model.
    * User project memory is in Tier 1 so mid-session saves are reflected via
    * system instruction updates.
    */
@@ -2723,24 +2574,15 @@ export class Config implements McpContext, AgentLoopContext {
   }
 
   /**
-   * Returns Tier 2 memory (extension + project) for injection into the first
+   * Returns Tier 2 memory (project) for injection into the first
    * user message.
    */
-  getSessionMemory(options?: { includeExtensionContext?: boolean }): string {
+  getSessionMemory(): string {
     if (!this.memoryContextManager) {
       return '';
     }
     const sections: string[] = [];
-    const includeExtensionContext = options?.includeExtensionContext ?? true;
-    const extension = includeExtensionContext
-      ? this.memoryContextManager.getExtensionMemory()
-      : '';
     const project = this.memoryContextManager.getEnvironmentMemory();
-    if (extension?.trim()) {
-      sections.push(
-        `<extension_context>\n${extension.trim()}\n</extension_context>`,
-      );
-    }
     if (project?.trim()) {
       sections.push(`<project_context>\n${project.trim()}\n</project_context>`);
     }
@@ -3320,38 +3162,12 @@ export class Config implements McpContext, AgentLoopContext {
     }
   }
 
-  getListExtensions(): boolean {
-    return this.listExtensions;
-  }
-
   getListSessions(): boolean {
     return this.listSessions;
   }
 
   getDeleteSession(): string | undefined {
     return this.deleteSession;
-  }
-
-  getExtensionManagement(): boolean {
-    return this.extensionManagement;
-  }
-
-  getExtensions(): M31AExtension[] {
-    return this._extensionLoader.getExtensions();
-  }
-
-  getExtensionLoader(): ExtensionLoader {
-    return this._extensionLoader;
-  }
-
-  // The list of explicitly enabled extensions, if any were given, may contain
-  // the string "none".
-  getEnabledExtensions(): string[] {
-    return this._enabledExtensions;
-  }
-
-  getEnableExtensionReloading(): boolean {
-    return this.enableExtensionReloading;
   }
 
   getDisableLLMCorrection(): boolean {
@@ -3871,7 +3687,7 @@ export class Config implements McpContext, AgentLoopContext {
   }
 
   /**
-   * Reloads skills by re-discovering them from extensions and local directories.
+   * Reloads skills by re-discovering them from local directories.
    */
   async reloadSkills(): Promise<void> {
     if (!this.skillsSupport) {
@@ -3889,7 +3705,6 @@ export class Config implements McpContext, AgentLoopContext {
     if (this.getSkillManager().isAdminEnabled()) {
       await this.getSkillManager().discoverSkills(
         this.storage,
-        this.getExtensions(),
         this.isTrustedFolder(),
       );
       this.getSkillManager().setDisabledSkills(this.disabledSkills);
@@ -3985,7 +3800,7 @@ export class Config implements McpContext, AgentLoopContext {
     for (const [k, v] of Object.entries(config)) {
       // Only merge properties explicitly provided with a concrete value.
       // Filtering out `null` and `undefined` ensures existing system defaults
-      // are preserved when an extension doesn't want to override them.
+      // are preserved when a caller doesn't want to override them.
       if (v != null) {
         Object.assign(definedConfig, { [k]: v });
       }

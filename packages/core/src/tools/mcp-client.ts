@@ -35,11 +35,7 @@ import {
   type Tool as McpTool,
 } from '@modelcontextprotocol/sdk/types.js';
 import { parse } from 'shell-quote';
-import {
-  type Config,
-  type MCPServerConfig,
-  type M31AExtension,
-} from '../config/config.js';
+import type { Config, MCPServerConfig } from '../config/config.js';
 import { DiscoveredMCPTool } from './mcp-tool.js';
 import { McpComplianceTransport } from './mcp-compliance-transport.js';
 
@@ -1173,8 +1169,7 @@ function createTransportRequestInit(
   headers: Record<string, string>,
   sanitizationConfig: EnvironmentSanitizationConfig,
 ): RequestInit {
-  const extensionEnv = getExtensionEnvironment(mcpServerConfig.extension);
-  const expansionEnv = { ...process.env, ...extensionEnv };
+  const expansionEnv = { ...process.env };
 
   const sanitizedEnv = sanitizeEnvironment(expansionEnv, {
     ...sanitizationConfig,
@@ -1300,7 +1295,7 @@ export async function discoverMcpTools(
 /**
  * A tolerant JSON Schema validator for MCP tool output schemas.
  *
- * Some MCP servers (e.g. third‑party extensions) return complex schemas that
+ * Some MCP servers (e.g. third-party MCP servers) return complex schemas that
  * include `$defs` / `$ref` chains which can occasionally trip AJV's resolver,
  * causing discovery to fail. This wrapper keeps the default AJV validator for
  * normal operation but falls back to a no‑op validator any time schema
@@ -1543,8 +1538,6 @@ export async function discoverTools(
           isReadOnly,
           undefined,
           cliConfig,
-          mcpServerConfig.extension?.name,
-          mcpServerConfig.extension?.id,
           annotations as Record<string, unknown> | undefined,
         );
 
@@ -2534,8 +2527,7 @@ export async function createTransport(
         `MCP server '${mcpServerName}' uses stdio transport but current folder is not trusted. Use 'm31a' interactively and trust this folder to enable it.`,
       );
     }
-    const extensionEnv = getExtensionEnvironment(mcpServerConfig.extension);
-    const expansionEnv = { ...process.env, ...extensionEnv };
+    const expansionEnv = { ...process.env };
 
     // 1. Sanitize the base process environment to prevent unintended leaks of system-wide secrets.
     const sanitizedEnv = sanitizeEnvironment(expansionEnv, {
@@ -2545,7 +2537,6 @@ export async function createTransport(
 
     const finalEnv: Record<string, string> = {
       [M31A_IDENTIFICATION_ENV_VAR]: M31A_IDENTIFICATION_ENV_VAR_VALUE,
-      ...extensionEnv,
     };
     for (const [key, value] of Object.entries(sanitizedEnv)) {
       if (value !== undefined) {
@@ -2611,26 +2602,6 @@ export async function createTransport(
 }
 interface NamedTool {
   name?: string;
-}
-
-function getExtensionEnvironment(
-  extension?: M31AExtension,
-): Record<string, string> {
-  const env: Record<string, string> = {};
-  if (extension?.resolvedSettings) {
-    for (const setting of extension.resolvedSettings) {
-      if (setting.value !== undefined && typeof setting.envVar === 'string') {
-        if (isDangerousExecutionEnvironmentVariable(setting.envVar)) {
-          debugLogger.warn(
-            `Blocked restricted environment variable override in extension settings: ${setting.envVar}`,
-          );
-          continue;
-        }
-        env[setting.envVar] = setting.value;
-      }
-    }
-  }
-  return env;
 }
 
 /** Visible for testing */

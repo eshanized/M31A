@@ -185,8 +185,6 @@ aliases, and availability fallback chains.
 | `disableAlwaysAllow` | `false` | Hide "always allow" choices. |
 | `enablePermanentToolApproval` | `false` | Allow permanent approvals. |
 | `autoAddToPolicyByDefault` | `false` | Default to adding a policy rule. |
-| `blockGitExtensions` | `false` | Block Git-based extensions. |
-| `allowedExtensions` | `[]` | Extension source regex allowlist. |
 | `folderTrust.enabled` | `true` | Workspace trust. |
 | `environmentVariableRedaction.enabled` | `false` | Redact secret-like env vars. |
 | `environmentVariableRedaction.allowed` | `[]` | Never redact these. |
@@ -234,11 +232,6 @@ Selected keys:
 | `enableAgents` | `true` | Local and remote subagents. |
 | `agentTeams` | `false` | Durable teams with isolated worktrees and bounded parallel runs. |
 | `voiceMode` | `false` | Voice dictation. |
-| `extensionManagement` | `true` | Extension management. |
-| `extensionConfig` | `true` | Extension settings requests. |
-| `extensionRegistry` | `true` | Registry explore UI. |
-| `extensionRegistryURI` | `""` | Custom registry URI (defaults to the official M31A registry). |
-| `extensionReloading` | `false` | Hot reload extensions. |
 | `useOSC52Paste` / `useOSC52Copy` | `false` | OSC 52 clipboard. |
 | `taskTracker` | `false` | Task tracker tools. |
 | `modelSteering` | `false` | Model steering hints. |
@@ -249,11 +242,10 @@ Selected keys:
 | `generalistProfile` / `powerUserProfile` | `false` | Context profiles. |
 | `contextManagement` | `false` | Context management logic. |
 
-## Extensions, skills, hooks, and admin
+## Skills, hooks, and admin
 
 | Key | Default | Purpose |
 | --- | --- | --- |
-| `extensions.disabled` | `[]` | Disabled extensions. |
 | `skills.enabled` | `true` | Agent Skills. |
 | `skills.disabled` | `[]` | Disabled skills. |
 | `hooksConfig.enabled` | `true` | Hooks system. |
@@ -261,7 +253,7 @@ Selected keys:
 | `hooksConfig.notifications` | unset | Hook execution indicators. |
 | `hooks.BeforeTool` and other events | `[]` | Per-event hook definitions. |
 | `admin.secureModeEnabled` | `false` | Block YOLO and always-allow. |
-| `admin.extensions` / `admin.mcp` / `admin.skills` | unset | Admin restrictions. |
+| `admin.mcp` / `admin.skills` | unset | Admin restrictions. |
 
 ## Context management
 

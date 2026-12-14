@@ -23,7 +23,7 @@ ACP कार्यान्वयन `packages/cli/src/acp/` में रह�
 | `acpRpcDispatcher.ts` | `M31aAgent`, इनकमिंग JSON-RPC मेथड्स के लिए एंट्री पॉइंट। |
 | `acpSessionManager.ts` | सेशन निर्माण, लोडिंग, और कॉन्फिगरेशन। |
 | `acpSession.ts` | प्रॉम्प्ट एक्जीक्यूशन, `@path` रिज़ॉल्यूशन, टूल एक्जीक्यूशन, स्ट्रीमिंग अपडेट्स। |
-| `acpCommandHandler.ts` | स्लैश कमांड इंटरसेप्शन (`about`, `extensions`, `help`, `init`, `memory`, `restore`, `space`)। |
+| `acpCommandHandler.ts` | स्लैश कमांड इंटरसेप्शन (`about`, `help`, `init`, `memory`, `restore`, `space`)। |
 | `acpFileSystemService.ts` | वर्कस्पेस-प्रतिबंधित फाइलसिस्टम एक्सेस। |
 | `acpUtils.ts` | शेयर्ड टाइप मैपर्स और Zod स्कीमाज़। |
 | `acpErrors.ts` | ACP-कम्प्लायंट एरर मैपिंग। |
@@ -33,7 +33,7 @@ ACP कार्यान्वयन `packages/cli/src/acp/` में रह�
 - आइसोलेटेड स्टेट के साथ कई समवर्ती सेशन।
 - एजेंट काम करते समय क्लाइंट को स्ट्रीमिंग अपडेट्स।
 - फाइलसिस्टम रीड्स और राइट्स के लिए वर्कस्पेस-बाउंडरी एनफोर्समेंट।
-- ACP प्रॉम्प्ट्स के माध्यम से भेजे गए स्लैश कमांड्स: `/about`, `/extensions`, `/help`, `/init`, `/memory`, `/restore`, और `/space` (`status` और `init`)।
+- ACP प्रॉम्प्ट्स के माध्यम से भेजे गए स्लैश कमांड्स: `/about`, `/help`, `/init`, `/memory`, `/restore`, और `/space` (`status` और `init`)।
 - सेशन रिज्यूम और लोड।
 
 ## क्लाइंट चेकलिस्ट

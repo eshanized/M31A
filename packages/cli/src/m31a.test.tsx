@@ -586,8 +586,6 @@ describe('m31a.tsx main function kitty protocol', () => {
       allowedMcpServerNames: undefined,
       allowedTools: undefined,
       experimentalAcp: undefined,
-      extensions: undefined,
-      listExtensions: undefined,
       includeDirectories: undefined,
       screenReader: undefined,
       useWriteTodos: undefined,
@@ -646,8 +644,6 @@ describe('m31a.tsx main function kitty protocol', () => {
       allowedMcpServerNames: undefined,
       allowedTools: undefined,
       experimentalAcp: undefined,
-      extensions: undefined,
-      listExtensions: undefined,
       includeDirectories: undefined,
       screenReader: undefined,
       useWriteTodos: undefined,
@@ -673,7 +669,6 @@ describe('m31a.tsx main function kitty protocol', () => {
   });
 
   it.each([
-    { flag: 'listExtensions' },
     { flag: 'listSessions' },
     { flag: 'deleteSession', value: 'session-id' },
   ])('should handle --$flag flag', async ({ flag, value }) => {
@@ -708,19 +703,8 @@ describe('m31a.tsx main function kitty protocol', () => {
       isInteractive: () => false,
       getQuestion: () => '',
       getSandbox: () => undefined,
-      getListExtensions: () => flag === 'listExtensions',
       getListSessions: () => flag === 'listSessions',
       getDeleteSession: () => (flag === 'deleteSession' ? value : undefined),
-      getExtensions: () => [
-        {
-          name: 'ext1',
-          id: 'ext1',
-          version: '1.0.0',
-          isActive: true,
-          path: '/path/to/ext1',
-          contextFiles: [],
-        },
-      ],
     });
 
     vi.mocked(loadCliConfig).mockResolvedValue(mockConfig);
@@ -729,9 +713,7 @@ describe('m31a.tsx main function kitty protocol', () => {
       deleteSession: vi.fn(),
     }));
 
-    const debugLoggerLogSpy = vi
-      .spyOn(debugLogger, 'log')
-      .mockImplementation(() => {});
+    vi.spyOn(debugLogger, 'log').mockImplementation(() => {});
 
     process.env['NVIDIA_API_KEY'] = 'test-key';
     try {
@@ -742,11 +724,7 @@ describe('m31a.tsx main function kitty protocol', () => {
       delete process.env['NVIDIA_API_KEY'];
     }
 
-    if (flag === 'listExtensions') {
-      expect(debugLoggerLogSpy).toHaveBeenCalledWith(
-        expect.stringContaining('ext1'),
-      );
-    } else if (flag === 'listSessions') {
+    if (flag === 'listSessions') {
       expect(listSessions).toHaveBeenCalledWith(mockConfig);
     } else if (flag === 'deleteSession') {
       expect(deleteSession).toHaveBeenCalledWith(mockConfig, value);

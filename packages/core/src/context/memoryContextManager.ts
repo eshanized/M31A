@@ -3,7 +3,6 @@ import {
   concatenateInstructions,
   getGlobalMemoryPaths,
   getUserProjectMemoryPaths,
-  getExtensionMemoryPaths,
   getEnvironmentMemoryPaths,
   readM31aMdFiles,
   categorizeAndConcatenate,
@@ -18,7 +17,6 @@ export class MemoryContextManager {
   private readonly loadedFileIdentities: Set<string> = new Set();
   private readonly config: Config;
   private globalMemory: string = '';
-  private extensionMemory: string = '';
   private projectMemory: string = '';
   private userProjectMemoryContent: string = '';
 
@@ -27,7 +25,7 @@ export class MemoryContextManager {
   }
 
   /**
-   * Refreshes the memory by reloading global, extension, and project memory.
+   * Refreshes the memory by reloading global and project memory.
    */
   async refresh(): Promise<void> {
     this.loadedPaths.clear();
@@ -41,11 +39,8 @@ export class MemoryContextManager {
   }
 
   private async discoverMemoryPaths() {
-    const [global, extension, project, userProjectMemory] = await Promise.all([
+    const [global, project, userProjectMemory] = await Promise.all([
       getGlobalMemoryPaths(),
-      Promise.resolve(
-        getExtensionMemoryPaths(this.config.getExtensionLoader()),
-      ),
       this.config.isTrustedFolder()
         ? getEnvironmentMemoryPaths(
             [...this.config.getWorkspaceContext().getDirectories()],
@@ -55,22 +50,16 @@ export class MemoryContextManager {
       getUserProjectMemoryPaths(this.config.storage.getProjectMemoryDir()),
     ]);
 
-    return { global, extension, project, userProjectMemory };
+    return { global, project, userProjectMemory };
   }
 
   private async loadMemoryContents(paths: {
     global: string[];
-    extension: string[];
     project: string[];
     userProjectMemory: string[];
   }) {
     const allPathsStringDeduped = Array.from(
-      new Set([
-        ...paths.global,
-        ...paths.extension,
-        ...paths.project,
-        ...paths.userProjectMemory,
-      ]),
+      new Set([...paths.global, ...paths.project, ...paths.userProjectMemory]),
     );
 
     // deduplicate by file identity to handle case-insensitive filesystems
@@ -102,7 +91,6 @@ export class MemoryContextManager {
   private categorizeMemoryContents(
     paths: {
       global: string[];
-      extension: string[];
       project: string[];
       userProjectMemory: string[];
     },
@@ -111,7 +99,6 @@ export class MemoryContextManager {
     const hierarchicalMemory = categorizeAndConcatenate(paths, contentsMap);
 
     this.globalMemory = hierarchicalMemory.global || '';
-    this.extensionMemory = hierarchicalMemory.extension || '';
     this.userProjectMemoryContent = hierarchicalMemory.userProjectMemory || '';
 
     const mcpInstructions =
@@ -173,10 +160,6 @@ export class MemoryContextManager {
 
   getGlobalMemory(): string {
     return this.globalMemory;
-  }
-
-  getExtensionMemory(): string {
-    return this.extensionMemory;
   }
 
   getEnvironmentMemory(): string {

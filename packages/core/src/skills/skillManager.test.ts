@@ -4,7 +4,6 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { SkillManager } from './skillManager.js';
 import { Storage } from '../config/storage.js';
-import { type M31AExtension } from '../config/config.js';
 import { loadSkillsFromDir, type SkillDefinition } from './skillLoader.js';
 import { coreEvents } from '../utils/events.js';
 import { debugLogger } from '../utils/debugLogger.js';
@@ -31,7 +30,7 @@ describe('SkillManager', () => {
     vi.restoreAllMocks();
   });
 
-  it('should discover skills from extensions, user, and workspace with precedence', async () => {
+  it('should discover skills from user and workspace', async () => {
     const userDir = path.join(testRootDir, 'user');
     const projectDir = path.join(testRootDir, 'workspace');
     await fs.mkdir(path.join(userDir, 'skill-a'), { recursive: true });
@@ -54,23 +53,6 @@ description: project-desc
 `,
     );
 
-    const mockExtension: M31AExtension = {
-      name: 'test-ext',
-      version: '1.0.0',
-      isActive: true,
-      path: '/ext',
-      contextFiles: [],
-      id: 'ext-id',
-      skills: [
-        {
-          name: 'skill-extension',
-          description: 'ext-desc',
-          location: '/ext/skills/SKILL.md',
-          body: 'body',
-        },
-      ],
-    };
-
     vi.spyOn(Storage, 'getUserSkillsDir').mockReturnValue(userDir);
     vi.spyOn(Storage, 'getUserAgentSkillsDir').mockReturnValue(
       '/non-existent-user-agent',
@@ -84,17 +66,16 @@ description: project-desc
     const service = new SkillManager();
     // @ts-expect-error accessing private method for testing
     vi.spyOn(service, 'discoverBuiltinSkills').mockResolvedValue(undefined);
-    await service.discoverSkills(storage, [mockExtension], true);
+    await service.discoverSkills(storage, true);
 
     const skills = service.getSkills();
-    expect(skills).toHaveLength(3);
+    expect(skills).toHaveLength(2);
     const names = skills.map((s) => s.name);
-    expect(names).toContain('skill-extension');
     expect(names).toContain('skill-user');
     expect(names).toContain('skill-project');
   });
 
-  it('should respect precedence: Workspace > User > Extension', async () => {
+  it('should respect precedence: Workspace > User', async () => {
     const userDir = path.join(testRootDir, 'user');
     const projectDir = path.join(testRootDir, 'workspace');
     await fs.mkdir(path.join(userDir, 'skill'), { recursive: true });
@@ -117,23 +98,6 @@ description: project-desc
 `,
     );
 
-    const mockExtension: M31AExtension = {
-      name: 'test-ext',
-      version: '1.0.0',
-      isActive: true,
-      path: '/ext',
-      contextFiles: [],
-      id: 'ext-id',
-      skills: [
-        {
-          name: 'same-name',
-          description: 'ext-desc',
-          location: '/ext/skills/SKILL.md',
-          body: 'body',
-        },
-      ],
-    };
-
     vi.spyOn(Storage, 'getUserSkillsDir').mockReturnValue(userDir);
     vi.spyOn(Storage, 'getUserAgentSkillsDir').mockReturnValue(
       '/non-existent-user-agent',
@@ -147,15 +111,15 @@ description: project-desc
     const service = new SkillManager();
     // @ts-expect-error accessing private method for testing
     vi.spyOn(service, 'discoverBuiltinSkills').mockResolvedValue(undefined);
-    await service.discoverSkills(storage, [mockExtension], true);
+    await service.discoverSkills(storage, true);
 
     const skills = service.getSkills();
     expect(skills).toHaveLength(1);
     expect(skills[0].description).toBe('project-desc');
 
-    // Test User > Extension
+    // Without workspace skills, the user skill wins
     vi.spyOn(storage, 'getProjectSkillsDir').mockReturnValue('/non-existent');
-    await service.discoverSkills(storage, [mockExtension], true);
+    await service.discoverSkills(storage, true);
     expect(service.getSkills()[0].description).toBe('user-desc');
   });
 
@@ -179,7 +143,7 @@ description: project-desc
     vi.spyOn(storage, 'getProjectSkillsDir').mockReturnValue('/non-existent');
     vi.spyOn(Storage, 'getUserSkillsDir').mockReturnValue('/non-existent');
 
-    await service.discoverSkills(storage, [], true);
+    await service.discoverSkills(storage, true);
 
     const skills = service.getSkills();
     expect(skills).toHaveLength(1);
@@ -213,7 +177,7 @@ body1`,
     const service = new SkillManager();
     // @ts-expect-error accessing private method for testing
     vi.spyOn(service, 'discoverBuiltinSkills').mockResolvedValue(undefined);
-    await service.discoverSkills(storage, [], true);
+    await service.discoverSkills(storage, true);
     service.setDisabledSkills(['skill1']);
 
     expect(service.getSkills()).toHaveLength(0);
@@ -249,7 +213,7 @@ description: project-desc
     vi.spyOn(service, 'discoverBuiltinSkills').mockResolvedValue(undefined);
 
     // Call with isTrusted = false
-    await service.discoverSkills(storage, [], false);
+    await service.discoverSkills(storage, false);
 
     const skills = service.getSkills();
     expect(skills).toHaveLength(0);
@@ -376,7 +340,7 @@ description: project-desc
       // @ts-expect-error accessing private method for testing
       vi.spyOn(service, 'discoverBuiltinSkills').mockResolvedValue(undefined);
 
-      await service.discoverSkills(storage, [], true);
+      await service.discoverSkills(storage, true);
 
       expect(emitFeedbackSpy).toHaveBeenCalledWith(
         'warning',
@@ -433,7 +397,7 @@ description: project-desc
 
       const service = new SkillManager();
 
-      await service.discoverSkills(storage, [], true);
+      await service.discoverSkills(storage, true);
 
       // UI warning should not be called
       expect(emitFeedbackSpy).not.toHaveBeenCalled();

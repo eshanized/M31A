@@ -82,24 +82,7 @@ if (!existsSync(bundleMcpSrc)) {
 cpSync(bundleMcpSrc, bundleMcpDest, { recursive: true, dereference: true });
 console.log('Copied bundled chrome-devtools-mcp to bundle/bundled/');
 
-// 6. Copy Extension Examples
-const extensionExamplesSrc = join(
-  root,
-  'packages/cli/src/commands/extensions/examples',
-);
-const extensionExamplesDest = join(bundleDir, 'examples');
-const EXCLUDED_EXAMPLE_DIRS = ['node_modules', 'dist'];
-
-if (existsSync(extensionExamplesSrc)) {
-  cpSync(extensionExamplesSrc, extensionExamplesDest, {
-    recursive: true,
-    dereference: true,
-    filter: (src) => !EXCLUDED_EXAMPLE_DIRS.some((dir) => src.includes(dir)),
-  });
-  console.log('Copied extension examples to bundle/examples/');
-}
-
-// 7. Copy the bundled terminal font (Cascadia Mono NF, OFL-1.1; see
+// 6. Copy the bundled terminal font (Cascadia Mono NF, OFL-1.1; see
 // assets/fonts/cascadia-mono-nf/README.md). The fonts ship in bundle/fonts/
 // for the npm package, are embedded into the SEA binary by
 // scripts/build_binary.js, and are installed to system font directories by

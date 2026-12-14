@@ -20,7 +20,6 @@ import type {
 import { type TransientMessageType } from '../../utils/events.js';
 import type { DOMElement } from 'ink';
 import type { SessionStatsState } from '../contexts/SessionContext.js';
-import type { ExtensionUpdateState } from '../state/extensions.js';
 import type { UpdateObject } from '../utils/updateCheck.js';
 
 import { type UseHistoryManagerReturn } from '../hooks/useHistoryManager.js';
@@ -58,7 +57,7 @@ export interface UIState {
   commandContext: CommandContext;
   commandConfirmationRequest: ConfirmationRequest | null;
   authConsentRequest: ConfirmationRequest | null;
-  confirmUpdateExtensionRequests: ConfirmationRequest[];
+  confirmUpdateRequests: ConfirmationRequest[];
   loopDetectionConfirmationRequest: LoopDetectionConfirmationRequest | null;
   permissionConfirmationRequest: PermissionConfirmationRequest | null;
   m31aMdFileCount: number;
@@ -115,7 +114,6 @@ export interface UIState {
   rootUiRef: React.MutableRefObject<DOMElement | null>;
   updateInfo: UpdateObject | null;
   isRestarting: boolean;
-  extensionsUpdateState: Map<string, ExtensionUpdateState>;
   activePtyId: number | undefined;
   backgroundTaskCount: number;
   isBackgroundTaskVisible: boolean;

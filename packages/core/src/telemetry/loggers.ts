@@ -29,10 +29,6 @@ import {
   type RipgrepFallbackEvent,
   type ToolOutputTruncatedEvent,
   type ModelRoutingEvent,
-  type ExtensionDisableEvent,
-  type ExtensionEnableEvent,
-  type ExtensionUninstallEvent,
-  type ExtensionInstallEvent,
   type ModelSlashCommandEvent,
   type EditStrategyEvent,
   type EditCorrectionEvent,
@@ -40,7 +36,6 @@ import {
   type AgentFinishEvent,
   type RecoveryAttemptEvent,
   type WebFetchFallbackAttemptEvent,
-  type ExtensionUpdateEvent,
   type ApprovalModeSwitchEvent,
   type ApprovalModeDurationEvent,
   type HookCallEvent,
@@ -525,76 +520,6 @@ export function logModelSlashCommand(
     };
     logger.emit(logRecord);
     recordModelSlashCommand(config, event);
-  }, config);
-}
-
-export async function logExtensionInstallEvent(
-  config: Config,
-  event: ExtensionInstallEvent,
-): Promise<void> {
-  bufferTelemetryEvent(() => {
-    const logger = logs.getLogger(SERVICE_NAME);
-    const logRecord: LogRecord = {
-      body: event.toLogBody(),
-      attributes: event.toOpenTelemetryAttributes(config),
-    };
-    logger.emit(logRecord);
-  }, config);
-}
-
-export async function logExtensionUninstall(
-  config: Config,
-  event: ExtensionUninstallEvent,
-): Promise<void> {
-  bufferTelemetryEvent(() => {
-    const logger = logs.getLogger(SERVICE_NAME);
-    const logRecord: LogRecord = {
-      body: event.toLogBody(),
-      attributes: event.toOpenTelemetryAttributes(config),
-    };
-    logger.emit(logRecord);
-  }, config);
-}
-
-export async function logExtensionUpdateEvent(
-  config: Config,
-  event: ExtensionUpdateEvent,
-): Promise<void> {
-  bufferTelemetryEvent(() => {
-    const logger = logs.getLogger(SERVICE_NAME);
-    const logRecord: LogRecord = {
-      body: event.toLogBody(),
-      attributes: event.toOpenTelemetryAttributes(config),
-    };
-    logger.emit(logRecord);
-  }, config);
-}
-
-export async function logExtensionEnable(
-  config: Config,
-  event: ExtensionEnableEvent,
-): Promise<void> {
-  bufferTelemetryEvent(() => {
-    const logger = logs.getLogger(SERVICE_NAME);
-    const logRecord: LogRecord = {
-      body: event.toLogBody(),
-      attributes: event.toOpenTelemetryAttributes(config),
-    };
-    logger.emit(logRecord);
-  }, config);
-}
-
-export async function logExtensionDisable(
-  config: Config,
-  event: ExtensionDisableEvent,
-): Promise<void> {
-  bufferTelemetryEvent(() => {
-    const logger = logs.getLogger(SERVICE_NAME);
-    const logRecord: LogRecord = {
-      body: event.toLogBody(),
-      attributes: event.toOpenTelemetryAttributes(config),
-    };
-    logger.emit(logRecord);
   }, config);
 }
 

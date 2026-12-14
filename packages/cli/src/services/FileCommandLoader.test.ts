@@ -313,7 +313,6 @@ describe('FileCommandLoader', () => {
     });
     const mockConfig = {
       getProjectRoot: vi.fn(() => path.join(TEST_ROOT, 'path/to/project')),
-      getExtensions: vi.fn(() => []),
       getFolderTrust: vi.fn(() => false),
       isTrustedFolder: vi.fn(() => false),
     } as unknown as Config;
@@ -358,7 +357,6 @@ describe('FileCommandLoader', () => {
 
     const mockConfig = {
       getProjectRoot: vi.fn(() => process.cwd()),
-      getExtensions: vi.fn(() => []),
       getFolderTrust: vi.fn(() => false),
       isTrustedFolder: vi.fn(() => false),
     } as unknown as Config;
@@ -410,7 +408,6 @@ describe('FileCommandLoader', () => {
 
     const mockConfig = {
       getProjectRoot: vi.fn(() => homeDir),
-      getExtensions: vi.fn(() => []),
       getFolderTrust: vi.fn(() => false),
       isTrustedFolder: vi.fn(() => false),
     } as unknown as Config;
@@ -438,7 +435,6 @@ describe('FileCommandLoader', () => {
 
     const mockConfig = {
       getProjectRoot: vi.fn(() => workspaceRoot),
-      getExtensions: vi.fn(() => []),
       getFolderTrust: vi.fn(() => true),
       isTrustedFolder: vi.fn(() => true),
     } as unknown as Config;
@@ -666,375 +662,6 @@ describe('FileCommandLoader', () => {
       expect(ShellProcessor).toHaveBeenCalledTimes(1);
       expect(AtFileProcessor).toHaveBeenCalledTimes(1);
       expect(DefaultArgumentProcessor).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('Extension Command Loading', () => {
-    it('loads commands from active extensions', async () => {
-      const userCommandsDir = Storage.getUserCommandsDir();
-      const projectCommandsDir = new Storage(
-        process.cwd(),
-      ).getProjectCommandsDir();
-      const extensionDir = path.join(
-        process.cwd(),
-        M31A_DIR,
-        'extensions',
-        'test-ext',
-      );
-
-      mock({
-        [userCommandsDir]: {
-          'user.toml': 'prompt = "User command"',
-        },
-        [projectCommandsDir]: {
-          'project.toml': 'prompt = "Project command"',
-        },
-        [extensionDir]: {
-          'm31a-extension.json': JSON.stringify({
-            name: 'test-ext',
-            version: '1.0.0',
-          }),
-          commands: {
-            'ext.toml': 'prompt = "Extension command"',
-          },
-        },
-      });
-
-      const mockConfig = {
-        getProjectRoot: vi.fn(() => process.cwd()),
-        getExtensions: vi.fn(() => [
-          {
-            name: 'test-ext',
-            version: '1.0.0',
-            isActive: true,
-            path: extensionDir,
-          },
-        ]),
-        getFolderTrust: vi.fn(() => false),
-        isTrustedFolder: vi.fn(() => false),
-      } as unknown as Config;
-      const loader = new FileCommandLoader(mockConfig);
-      const commands = await loader.loadCommands(signal);
-
-      expect(commands).toHaveLength(3);
-      const commandNames = commands.map((cmd) => cmd.name);
-      expect(commandNames).toEqual(['user', 'project', 'ext']);
-
-      const extCommand = commands.find((cmd) => cmd.name === 'ext');
-      expect(extCommand?.extensionName).toBe('test-ext');
-      expect(extCommand?.description).toMatch(/^\[test-ext\]/);
-    });
-
-    it('extension commands have extensionName metadata for conflict resolution', async () => {
-      const userCommandsDir = Storage.getUserCommandsDir();
-      const projectCommandsDir = new Storage(
-        process.cwd(),
-      ).getProjectCommandsDir();
-      const extensionDir = path.join(
-        process.cwd(),
-        M31A_DIR,
-        'extensions',
-        'test-ext',
-      );
-
-      mock({
-        [extensionDir]: {
-          'm31a-extension.json': JSON.stringify({
-            name: 'test-ext',
-            version: '1.0.0',
-          }),
-          commands: {
-            'deploy.toml': 'prompt = "Extension deploy command"',
-          },
-        },
-        [userCommandsDir]: {
-          'deploy.toml': 'prompt = "User deploy command"',
-        },
-        [projectCommandsDir]: {
-          'deploy.toml': 'prompt = "Project deploy command"',
-        },
-      });
-
-      const mockConfig = {
-        getProjectRoot: vi.fn(() => process.cwd()),
-        getExtensions: vi.fn(() => [
-          {
-            name: 'test-ext',
-            version: '1.0.0',
-            isActive: true,
-            path: extensionDir,
-          },
-        ]),
-        getFolderTrust: vi.fn(() => false),
-        isTrustedFolder: vi.fn(() => false),
-      } as unknown as Config;
-      const loader = new FileCommandLoader(mockConfig);
-      const commands = await loader.loadCommands(signal);
-
-      // Return all commands, even duplicates
-      expect(commands).toHaveLength(3);
-
-      expect(commands[0].name).toBe('deploy');
-      expect(commands[0].extensionName).toBeUndefined();
-      const result0 = await commands[0].action?.(
-        createMockCommandContext({
-          invocation: {
-            raw: '/deploy',
-            name: 'deploy',
-            args: '',
-          },
-        }),
-        '',
-      );
-      expect(result0?.type).toBe('submit_prompt');
-      if (result0?.type === 'submit_prompt') {
-        expect(result0.content).toEqual([{ text: 'User deploy command' }]);
-      }
-
-      expect(commands[1].name).toBe('deploy');
-      expect(commands[1].extensionName).toBeUndefined();
-      const result1 = await commands[1].action?.(
-        createMockCommandContext({
-          invocation: {
-            raw: '/deploy',
-            name: 'deploy',
-            args: '',
-          },
-        }),
-        '',
-      );
-      expect(result1?.type).toBe('submit_prompt');
-      if (result1?.type === 'submit_prompt') {
-        expect(result1.content).toEqual([{ text: 'Project deploy command' }]);
-      }
-
-      expect(commands[2].name).toBe('deploy');
-      expect(commands[2].extensionName).toBe('test-ext');
-      expect(commands[2].description).toMatch(/^\[test-ext\]/);
-      const result2 = await commands[2].action?.(
-        createMockCommandContext({
-          invocation: {
-            raw: '/deploy',
-            name: 'deploy',
-            args: '',
-          },
-        }),
-        '',
-      );
-      expect(result2?.type).toBe('submit_prompt');
-      if (result2?.type === 'submit_prompt') {
-        expect(result2.content).toEqual([{ text: 'Extension deploy command' }]);
-      }
-    });
-
-    it('only loads commands from active extensions', async () => {
-      const extensionDir1 = path.join(
-        process.cwd(),
-        M31A_DIR,
-        'extensions',
-        'active-ext',
-      );
-      const extensionDir2 = path.join(
-        process.cwd(),
-        M31A_DIR,
-        'extensions',
-        'inactive-ext',
-      );
-
-      mock({
-        [extensionDir1]: {
-          'm31a-extension.json': JSON.stringify({
-            name: 'active-ext',
-            version: '1.0.0',
-          }),
-          commands: {
-            'active.toml': 'prompt = "Active extension command"',
-          },
-        },
-        [extensionDir2]: {
-          'm31a-extension.json': JSON.stringify({
-            name: 'inactive-ext',
-            version: '1.0.0',
-          }),
-          commands: {
-            'inactive.toml': 'prompt = "Inactive extension command"',
-          },
-        },
-      });
-
-      const mockConfig = {
-        getProjectRoot: vi.fn(() => process.cwd()),
-        getExtensions: vi.fn(() => [
-          {
-            name: 'active-ext',
-            version: '1.0.0',
-            isActive: true,
-            path: extensionDir1,
-          },
-          {
-            name: 'inactive-ext',
-            version: '1.0.0',
-            isActive: false,
-            path: extensionDir2,
-          },
-        ]),
-        getFolderTrust: vi.fn(() => false),
-        isTrustedFolder: vi.fn(() => false),
-      } as unknown as Config;
-      const loader = new FileCommandLoader(mockConfig);
-      const commands = await loader.loadCommands(signal);
-
-      expect(commands).toHaveLength(1);
-      expect(commands[0].name).toBe('active');
-      expect(commands[0].extensionName).toBe('active-ext');
-      expect(commands[0].description).toMatch(/^\[active-ext\]/);
-    });
-
-    it('handles missing extension commands directory gracefully', async () => {
-      const extensionDir = path.join(
-        process.cwd(),
-        M31A_DIR,
-        'extensions',
-        'no-commands',
-      );
-
-      mock({
-        [extensionDir]: {
-          'm31a-extension.json': JSON.stringify({
-            name: 'no-commands',
-            version: '1.0.0',
-          }),
-          // No commands directory
-        },
-      });
-
-      const mockConfig = {
-        getProjectRoot: vi.fn(() => process.cwd()),
-        getExtensions: vi.fn(() => [
-          {
-            name: 'no-commands',
-            version: '1.0.0',
-            isActive: true,
-            path: extensionDir,
-          },
-        ]),
-        getFolderTrust: vi.fn(() => false),
-        isTrustedFolder: vi.fn(() => false),
-      } as unknown as Config;
-      const loader = new FileCommandLoader(mockConfig);
-      const commands = await loader.loadCommands(signal);
-      expect(commands).toHaveLength(0);
-    });
-
-    it('handles nested command structure in extensions', async () => {
-      const extensionDir = path.join(
-        process.cwd(),
-        M31A_DIR,
-        'extensions',
-        'a',
-      );
-
-      mock({
-        [extensionDir]: {
-          'm31a-extension.json': JSON.stringify({
-            name: 'a',
-            version: '1.0.0',
-          }),
-          commands: {
-            b: {
-              'c.toml': 'prompt = "Nested command from extension a"',
-              d: {
-                'e.toml': 'prompt = "Deeply nested command"',
-              },
-            },
-            'simple.toml': 'prompt = "Simple command"',
-          },
-        },
-      });
-
-      const mockConfig = {
-        getProjectRoot: vi.fn(() => process.cwd()),
-        getExtensions: vi.fn(() => [
-          { name: 'a', version: '1.0.0', isActive: true, path: extensionDir },
-        ]),
-        getFolderTrust: vi.fn(() => false),
-        isTrustedFolder: vi.fn(() => false),
-      } as unknown as Config;
-      const loader = new FileCommandLoader(mockConfig);
-      const commands = await loader.loadCommands(signal);
-
-      expect(commands).toHaveLength(3);
-
-      const commandNames = commands.map((cmd) => cmd.name).sort();
-      expect(commandNames).toEqual(['b:c', 'b:d:e', 'simple']);
-
-      const nestedCmd = commands.find((cmd) => cmd.name === 'b:c');
-      expect(nestedCmd?.extensionName).toBe('a');
-      expect(nestedCmd?.description).toMatch(/^\[a\]/);
-      expect(nestedCmd).toBeDefined();
-      const result = await nestedCmd!.action?.(
-        createMockCommandContext({
-          invocation: {
-            raw: '/b:c',
-            name: 'b:c',
-            args: '',
-          },
-        }),
-        '',
-      );
-      if (result?.type === 'submit_prompt') {
-        expect(result.content).toEqual([
-          { text: 'Nested command from extension a' },
-        ]);
-      } else {
-        assert.fail('Incorrect action type');
-      }
-    });
-
-    it('correctly loads extensionId for extension commands', async () => {
-      const extensionId = 'my-test-ext-id-123';
-      const extensionDir = path.join(
-        process.cwd(),
-        M31A_DIR,
-        'extensions',
-        'my-test-ext',
-      );
-
-      mock({
-        [extensionDir]: {
-          'm31a-extension.json': JSON.stringify({
-            name: 'my-test-ext',
-            id: extensionId,
-            version: '1.0.0',
-          }),
-          commands: {
-            'my-cmd.toml': 'prompt = "My test command"',
-          },
-        },
-      });
-
-      const mockConfig = {
-        getProjectRoot: vi.fn(() => process.cwd()),
-        getExtensions: vi.fn(() => [
-          {
-            name: 'my-test-ext',
-            id: extensionId,
-            version: '1.0.0',
-            isActive: true,
-            path: extensionDir,
-          },
-        ]),
-        getFolderTrust: vi.fn(() => false),
-        isTrustedFolder: vi.fn(() => false),
-      } as unknown as Config;
-      const loader = new FileCommandLoader(mockConfig);
-      const commands = await loader.loadCommands(signal);
-
-      expect(commands).toHaveLength(1);
-      const command = commands[0];
-      expect(command.name).toBe('my-cmd');
-      expect(command.extensionName).toBe('my-test-ext');
-      expect(command.extensionId).toBe(extensionId);
     });
   });
 
@@ -1398,7 +1025,6 @@ describe('FileCommandLoader', () => {
       const projectRoot = path.join(TEST_ROOT, 'path/to/project');
       const mockConfig = {
         getProjectRoot: vi.fn(() => projectRoot),
-        getExtensions: vi.fn(() => []),
         getFolderTrust: vi.fn(() => true),
         isTrustedFolder: vi.fn(() => true),
       } as unknown as Config;
@@ -1416,21 +1042,12 @@ describe('FileCommandLoader', () => {
       expect(commands).toHaveLength(2);
     });
 
-    it('allows global user commands but excludes project and extension commands when folder is not trusted', async () => {
+    it('allows global user commands but excludes project commands when folder is not trusted', async () => {
       const userCommandsDir = Storage.getUserCommandsDir();
       const projectRoot = path.join(TEST_ROOT, 'path/to/project');
-      const extPath = path.join(TEST_ROOT, 'path/to/ext1');
       const projectCommandsDir = path.join(projectRoot, '.m31a', 'commands');
       const mockConfig = {
         getProjectRoot: vi.fn(() => projectRoot),
-        getExtensions: vi.fn(() => [
-          {
-            name: 'ext1',
-            id: 'ext1-id',
-            path: extPath,
-            isActive: true,
-          },
-        ]),
         getFolderTrust: vi.fn(() => true),
         isTrustedFolder: vi.fn(() => false),
       } as unknown as Config;
@@ -1442,9 +1059,6 @@ describe('FileCommandLoader', () => {
         },
         [projectCommandsDir]: {
           'project1.toml': 'prompt = "Project Prompt 1"',
-        },
-        [path.join(extPath, 'commands')]: {
-          'ext_cmd.toml': 'prompt = "Extension Prompt"',
         },
       });
 
@@ -1470,7 +1084,6 @@ describe('FileCommandLoader', () => {
 
       const mockConfig = {
         getProjectRoot: vi.fn(() => projectRoot),
-        getExtensions: vi.fn(() => []),
         getFolderTrust: vi.fn(() => true),
         isTrustedFolder: vi.fn(() => false),
       } as unknown as Config;
@@ -1496,7 +1109,6 @@ describe('FileCommandLoader', () => {
       const projectRoot = path.join(TEST_ROOT, 'path/to/project');
       const mockConfig = {
         getProjectRoot: vi.fn(() => projectRoot),
-        getExtensions: vi.fn(() => []),
         getFolderTrust: vi.fn(() => false),
         isTrustedFolder: vi.fn(() => false),
       } as unknown as Config;

@@ -58,8 +58,6 @@ const DEFAULT_CLI_ARGS: CliArgs = {
   adminPolicy: undefined,
   allowedMcpServerNames: undefined,
   allowedTools: undefined,
-  extensions: undefined,
-  listExtensions: undefined,
   listModels: undefined,
   resume: undefined,
   sessionId: undefined,
@@ -232,7 +230,6 @@ export async function handleList(
     argv,
     {
       cwd: workspaceDir,
-      skipExtensions: true,
       loadedSettings: settings,
     },
   );

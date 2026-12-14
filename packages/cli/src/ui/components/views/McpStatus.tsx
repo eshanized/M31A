@@ -15,7 +15,7 @@ interface McpStatusProps {
   tools: JsonMcpTool[];
   prompts: JsonMcpPrompt[];
   resources: JsonMcpResource[];
-  blockedServers: Array<{ name: string; extensionName: string }>;
+  blockedServers: string[];
   serverStatus: (serverName: string) => MCPServerStatus;
   authStatus: HistoryItemMcpStatus['authStatus'];
   enablementState: HistoryItemMcpStatus['enablementState'];
@@ -42,10 +42,7 @@ export const McpStatus: React.FC<McpStatusProps> = ({
   showSchema,
 }) => {
   const serverNames = Object.keys(servers).filter(
-    (serverName) =>
-      !blockedServers.some(
-        (blockedServer) => blockedServer.name === serverName,
-      ),
+    (serverName) => !blockedServers.includes(serverName),
   );
 
   if (serverNames.length === 0 && blockedServers.length === 0) {
@@ -145,10 +142,7 @@ export const McpStatus: React.FC<McpStatusProps> = ({
           }
         }
 
-        let serverDisplayName = serverName;
-        if (server.extension?.name) {
-          serverDisplayName += ` (from ${server.extension?.name})`;
-        }
+        const serverDisplayName = serverName;
 
         const toolCount = serverTools.length;
         const promptCount = serverPrompts.length;
@@ -323,12 +317,9 @@ export const McpStatus: React.FC<McpStatusProps> = ({
       })}
 
       {blockedServers.map((server) => (
-        <Box key={server.name} marginBottom={1}>
+        <Box key={server} marginBottom={1}>
           <Text color={theme.status.error}>🔴 </Text>
-          <Text bold>
-            {server.name}
-            {server.extensionName ? ` (from ${server.extensionName})` : ''}
-          </Text>
+          <Text bold>{server}</Text>
           <Text> - Blocked</Text>
         </Box>
       ))}

@@ -3,8 +3,8 @@ title: MCP server configuration
 description: Exact MCP server fields, transports, timeouts, OAuth, and configuration precedence.
 ---
 
-MCP server definitions live in the `mcpServers` object in settings and in
-extension manifests. The runtime types are in
+MCP server definitions live in the `mcpServers` object in settings. The
+runtime types are in
 `packages/core/src/config/config.ts`; client logic is in `mcp-client.ts`.
 
 ## Server fields
@@ -63,11 +63,8 @@ extension manifests. The runtime types are in
 - Settings `mcpServers` is a shallow-merged object across scopes.
 - Admin allowlists filter servers and clear `serverCommand`; admin-required
   servers are injected afterward.
-- When an extension and a user configuration define the same server, the user
-  configuration is the override.
 - `includeTools` is intersected across definitions; `excludeTools` is unioned;
   `env` objects are merged.
-- Two extensions defining the same server name are skipped to avoid ambiguity.
 - Session enablement files and `mcp.allowed` / `mcp.excluded` can disable a
   server. `--allowed-mcp-server-names` restricts servers for one invocation.
 

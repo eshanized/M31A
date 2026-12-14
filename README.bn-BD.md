@@ -208,18 +208,17 @@ m31a --prompt "Run tests" --output-format stream-json
 
 ### CLI subcommand
 
-| কমান্ড            | কাজ                                                                                        |
-| ----------------- | ------------------------------------------------------------------------------------------ |
-| `m31a mcp`        | MCP server যোগ, সরানো, চালু/বন্ধ এবং তালিকাভুক্ত করুন                                      |
-| `m31a extensions` | M31A extension ইনস্টল ও পরিচালনা করুন                                                      |
-| `m31a skills`     | পুনর্ব্যবহারযোগ্য Agent Skills দেখুন ও পরিচালনা করুন                                       |
-| `m31a hooks`      | লাইফসাইকেল hook migrate ও পরিচালনা করুন                                                    |
-| `m31a models`     | মডেল কনফিগারেশন দেখুন ও পরিচালনা করুন                                                      |
-| `m31a remote`     | Telegram setup, gateway daemon, pairing ও remote control পরিচালনা                          |
-| `m31a space`      | `.m31a/.space/` Engineering Workspace, specs, tasks, validation ও acceptance পরিচালনা করুন |
-| `m31a hub`        | লোকাল background hub daemon পরিচালনা করুন                                                  |
-| `m31a schedule`   | নির্ধারিত run তৈরি, তালিকাভুক্ত, চালু ও মুছে ফেলুন                                         |
-| `m31a connect`    | chat connector ইন্টিগ্রেশন পরিচালনা করুন                                                   |
+| কমান্ড          | কাজ                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------ |
+| `m31a mcp`      | MCP server যোগ, সরানো, চালু/বন্ধ এবং তালিকাভুক্ত করুন                                      |
+| `m31a skills`   | পুনর্ব্যবহারযোগ্য Agent Skills দেখুন ও পরিচালনা করুন                                       |
+| `m31a hooks`    | লাইফসাইকেল hook migrate ও পরিচালনা করুন                                                    |
+| `m31a models`   | মডেল কনফিগারেশন দেখুন ও পরিচালনা করুন                                                      |
+| `m31a remote`   | Telegram setup, gateway daemon, pairing ও remote control পরিচালনা                          |
+| `m31a space`    | `.m31a/.space/` Engineering Workspace, specs, tasks, validation ও acceptance পরিচালনা করুন |
+| `m31a hub`      | লোকাল background hub daemon পরিচালনা করুন                                                  |
+| `m31a schedule` | নির্ধারিত run তৈরি, তালিকাভুক্ত, চালু ও মুছে ফেলুন                                         |
+| `m31a connect`  | chat connector ইন্টিগ্রেশন পরিচালনা করুন                                                   |
 
 ### গুরুত্বপূর্ণ interactive slash command
 
@@ -258,9 +257,9 @@ m31a --prompt "Run tests" --output-format stream-json
 - **Session continuity ও git worktree:** session আবার চালু করুন, checkpoint-এ
   ফিরে যান, দীর্ঘ context সংক্ষিপ্ত করুন এবং git worktree-তে পরীক্ষা আলাদা
   রাখুন।
-- **MCP, Agent Skills, extension ও hook:** Model Context Protocol server দিয়ে
-  বাহ্যিক tool যুক্ত করুন, পুনর্ব্যবহারযোগ্য `SKILL.md` skill লোড করুন এবং
-  lifecycle hook নিজের মতো সাজান।
+- **MCP, Agent Skills ও hook:** Model Context Protocol server দিয়ে বাহ্যিক tool
+  যুক্ত করুন, পুনর্ব্যবহারযোগ্য `SKILL.md` skill লোড করুন এবং lifecycle hook
+  নিজের মতো সাজান।
 - **হেডলেস CI/CD automation:** text, JSON বা streaming JSON output-সহ prompt
   চালান, অথবা `m31a hub` ও `m31a schedule` দিয়ে নিয়মিত কাজ নির্ধারণ করুন।
 

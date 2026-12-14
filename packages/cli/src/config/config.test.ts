@@ -12,7 +12,6 @@ import {
   debugLogger,
   ApprovalMode,
   type MCPServerConfig,
-  type M31AExtension,
   Storage,
 } from '@m31a/core';
 import {
@@ -31,7 +30,6 @@ import { createMockSettings } from '../test-utils/settings.js';
 import * as ServerConfig from '@m31a/core';
 
 import { isWorkspaceTrusted } from './trustedFolders.js';
-import { ExtensionManager } from './extension-manager.js';
 import { RESUME_LATEST } from '../utils/sessionUtils.js';
 
 vi.mock('./trustedFolders.js', () => ({
@@ -154,13 +152,6 @@ vi.mock('@m31a/core', async () => {
   };
 });
 
-vi.mock('./extension-manager.js', () => {
-  const ExtensionManager = vi.fn();
-  ExtensionManager.prototype.loadExtensions = vi.fn();
-  ExtensionManager.prototype.getExtensions = vi.fn().mockReturnValue([]);
-  return { ExtensionManager };
-});
-
 // Global setup to ensure clean environment for all tests in this file
 const originalArgv = process.argv;
 const originalM31aModel = process.env['M31A_MODEL'];
@@ -169,12 +160,6 @@ const originalStdinIsTTY = process.stdin.isTTY;
 
 beforeEach(() => {
   delete process.env['M31A_MODEL'];
-  // Restore ExtensionManager mocks by re-assigning them
-  ExtensionManager.prototype.getExtensions = vi.fn().mockReturnValue([]);
-  ExtensionManager.prototype.loadExtensions = vi
-    .fn()
-    .mockResolvedValue(undefined);
-
   // Default to interactive mode for tests unless otherwise specified
   Object.defineProperty(process.stdout, 'isTTY', {
     value: true,
@@ -340,8 +325,6 @@ describe('parseArguments', () => {
   describe('isCommand middleware', () => {
     it.each([
       { cmd: 'mcp list', expected: true },
-      { cmd: 'extensions list', expected: true },
-      { cmd: 'extension list', expected: true },
       { cmd: 'skills list', expected: true },
       { cmd: 'skill list', expected: true },
       { cmd: 'hooks migrate', expected: true },
@@ -355,9 +338,6 @@ describe('parseArguments', () => {
         const settings = createTestMergedSettings({
           admin: {
             mcp: { enabled: true },
-          },
-          experimental: {
-            extensionManagement: true,
           },
           skills: {
             enabled: true,
@@ -680,12 +660,6 @@ describe('parseArguments', () => {
     expect(argv.allowedMcpServerNames).toEqual(['server1', 'server2']);
   });
 
-  it('should support comma-separated values for --extensions', async () => {
-    process.argv = ['node', 'script.js', '--extensions', 'ext1,ext2'];
-    const argv = await parseArguments(createTestMergedSettings());
-    expect(argv.extensions).toEqual(['ext1', 'ext2']);
-  });
-
   it('should correctly parse positional arguments when flags with arguments are present', async () => {
     process.argv = [
       'node',
@@ -703,8 +677,6 @@ describe('parseArguments', () => {
     process.argv = [
       'node',
       'script.js',
-      '-e',
-      'none',
       '--approval-mode=auto_edit',
       '--allowed-tools=ShellTool',
       '--allowed-tools=ShellTool(whoami)',
@@ -712,7 +684,6 @@ describe('parseArguments', () => {
       'Use whoami to write a poem in file poem.md about my username in pig latin and use wc to tell me how many lines are in the poem you wrote.',
     ];
     const argv = await parseArguments(createTestMergedSettings());
-    expect(argv.extensions).toEqual(['none']);
     expect(argv.approvalMode).toBe('auto_edit');
     expect(argv.allowedTools).toEqual([
       'ShellTool',
@@ -727,16 +698,6 @@ describe('parseArguments', () => {
   it('should set isCommand to true for mcp command', async () => {
     process.argv = ['node', 'script.js', 'mcp', 'list'];
     const argv = await parseArguments(createTestMergedSettings());
-    expect(argv.isCommand).toBe(true);
-  });
-
-  it('should set isCommand to true for extensions command', async () => {
-    process.argv = ['node', 'script.js', 'extensions', 'list'];
-    // Extensions command uses experimental settings
-    const settings = createTestMergedSettings({
-      experimental: { extensionManagement: true },
-    });
-    const argv = await parseArguments(settings);
     expect(argv.isCommand).toBe(true);
   });
 
@@ -766,7 +727,6 @@ describe('loadCliConfig', () => {
     vi.resetAllMocks();
     vi.mocked(os.homedir).mockReturnValue('/mock/home/user');
     vi.stubEnv('NVIDIA_API_KEY', 'test-api-key');
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
   });
 
   afterEach(() => {
@@ -790,8 +750,6 @@ describe('loadCliConfig', () => {
         adminPolicy: undefined,
         allowedMcpServerNames: undefined,
         allowedTools: undefined,
-        extensions: undefined,
-        listExtensions: false,
         listSessions: false,
         deleteSession: undefined,
         screenReader: undefined,
@@ -836,8 +794,6 @@ describe('loadCliConfig', () => {
         adminPolicy: undefined,
         allowedMcpServerNames: undefined,
         allowedTools: undefined,
-        extensions: undefined,
-        listExtensions: false,
         listSessions: false,
         deleteSession: undefined,
         screenReader: undefined,
@@ -1013,22 +969,6 @@ describe('mergeMcpServers', () => {
       },
     });
 
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([
-      {
-        path: '/path/to/ext1',
-        name: 'ext1',
-        id: 'ext1-id',
-
-        version: '1.0.0',
-        mcpServers: {
-          'ext1-server': {
-            url: 'http://localhost:8081',
-          },
-        },
-        contextFiles: [],
-        isActive: true,
-      },
-    ]);
     const originalSettings = JSON.parse(JSON.stringify(settings));
     process.argv = ['node', 'script.js'];
     const argv = await parseArguments(createTestMergedSettings());
@@ -1041,102 +981,11 @@ describe('mergeExcludeTools', () => {
   const originalIsTTY = process.stdin.isTTY;
 
   beforeEach(() => {
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
     process.stdin.isTTY = true;
   });
 
   afterEach(() => {
     process.stdin.isTTY = originalIsTTY;
-  });
-
-  it('should merge excludeTools from settings and extensions', async () => {
-    const settings = createTestMergedSettings({
-      tools: { exclude: ['tool1', 'tool2'] },
-    });
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([
-      {
-        path: '/path/to/ext1',
-        name: 'ext1',
-        id: 'ext1-id',
-        version: '1.0.0',
-        excludeTools: ['tool3', 'tool4'],
-        contextFiles: [],
-        isActive: true,
-      },
-      {
-        path: '/path/to/ext2',
-        name: 'ext2',
-        id: 'ext2-id',
-        version: '1.0.0',
-        excludeTools: ['tool5'],
-        contextFiles: [],
-        isActive: true,
-      },
-    ]);
-    process.argv = ['node', 'script.js'];
-    const argv = await parseArguments(createTestMergedSettings());
-    const config = await loadCliConfig(settings, 'test-session', argv);
-    expect(config.getExcludeTools()).toEqual(
-      new Set(['tool1', 'tool2', 'tool3', 'tool4', 'tool5']),
-    );
-    expect(config.getExcludeTools()).toHaveLength(5);
-  });
-
-  it('should handle overlapping excludeTools between settings and extensions', async () => {
-    const settings = createTestMergedSettings({
-      tools: { exclude: ['tool1', 'tool2'] },
-    });
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([
-      {
-        path: '/path/to/ext1',
-        name: 'ext1',
-        id: 'ext1-id',
-        version: '1.0.0',
-        excludeTools: ['tool2', 'tool3'],
-        contextFiles: [],
-        isActive: true,
-      },
-    ]);
-    process.argv = ['node', 'script.js'];
-    const argv = await parseArguments(createTestMergedSettings());
-    const config = await loadCliConfig(settings, 'test-session', argv);
-    expect(config.getExcludeTools()).toEqual(
-      new Set(['tool1', 'tool2', 'tool3']),
-    );
-    expect(config.getExcludeTools()).toHaveLength(3);
-  });
-
-  it('should handle overlapping excludeTools between extensions', async () => {
-    const settings = createTestMergedSettings({
-      tools: { exclude: ['tool1'] },
-    });
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([
-      {
-        path: '/path/to/ext1',
-        name: 'ext1',
-        id: 'ext1-id',
-        version: '1.0.0',
-        excludeTools: ['tool2', 'tool3'],
-        contextFiles: [],
-        isActive: true,
-      },
-      {
-        path: '/path/to/ext2',
-        name: 'ext2',
-        id: 'ext2-id',
-        version: '1.0.0',
-        excludeTools: ['tool3', 'tool4'],
-        contextFiles: [],
-        isActive: true,
-      },
-    ]);
-    process.argv = ['node', 'script.js'];
-    const argv = await parseArguments(createTestMergedSettings());
-    const config = await loadCliConfig(settings, 'test-session', argv);
-    expect(config.getExcludeTools()).toEqual(
-      new Set(['tool1', 'tool2', 'tool3', 'tool4']),
-    );
-    expect(config.getExcludeTools()).toHaveLength(4);
   });
 
   it('should return an empty array when no excludeTools are specified and it is interactive', async () => {
@@ -1157,33 +1006,12 @@ describe('mergeExcludeTools', () => {
     expect(config.getExcludeTools()).toEqual(new Set([ASK_USER_TOOL_NAME]));
   });
 
-  it('should handle settings with excludeTools but no extensions', async () => {
+  it('should handle settings excludeTools', async () => {
     process.argv = ['node', 'script.js'];
     const argv = await parseArguments(createTestMergedSettings());
     const settings = createTestMergedSettings({
       tools: { exclude: ['tool1', 'tool2'] },
     });
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
-    const config = await loadCliConfig(settings, 'test-session', argv);
-    expect(config.getExcludeTools()).toEqual(new Set(['tool1', 'tool2']));
-    expect(config.getExcludeTools()).toHaveLength(2);
-  });
-
-  it('should handle extensions with excludeTools but no settings', async () => {
-    const settings = createTestMergedSettings();
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([
-      {
-        path: '/path/to/ext',
-        name: 'ext1',
-        id: 'ext1-id',
-        version: '1.0.0',
-        excludeTools: ['tool1', 'tool2'],
-        contextFiles: [],
-        isActive: true,
-      },
-    ]);
-    process.argv = ['node', 'script.js'];
-    const argv = await parseArguments(createTestMergedSettings());
     const config = await loadCliConfig(settings, 'test-session', argv);
     expect(config.getExcludeTools()).toEqual(new Set(['tool1', 'tool2']));
     expect(config.getExcludeTools()).toHaveLength(2);
@@ -1193,17 +1021,6 @@ describe('mergeExcludeTools', () => {
     const settings = createTestMergedSettings({
       tools: { exclude: ['tool1'] },
     });
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([
-      {
-        path: '/path/to/ext',
-        name: 'ext1',
-        id: 'ext1-id',
-        version: '1.0.0',
-        excludeTools: ['tool2'],
-        contextFiles: [],
-        isActive: true,
-      },
-    ]);
     const originalSettings = JSON.parse(JSON.stringify(settings));
     process.argv = ['node', 'script.js'];
     const argv = await parseArguments(createTestMergedSettings());
@@ -1221,7 +1038,6 @@ describe('Approval mode tool exclusion logic', () => {
       isTrusted: true,
       source: undefined,
     });
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
   });
 
   afterEach(() => {
@@ -1456,7 +1272,6 @@ describe('loadCliConfig with allowed-mcp-server-names', () => {
     vi.resetAllMocks();
     vi.mocked(os.homedir).mockReturnValue('/mock/home/user');
     vi.stubEnv('NVIDIA_API_KEY', 'test-api-key');
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
   });
 
   afterEach(() => {
@@ -1610,7 +1425,6 @@ describe('loadCliConfig with admin.mcp.config', () => {
     vi.resetAllMocks();
     vi.mocked(os.homedir).mockReturnValue('/mock/home/user');
     vi.stubEnv('NVIDIA_API_KEY', 'test-api-key');
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
   });
 
   afterEach(() => {
@@ -1814,9 +1628,7 @@ describe('loadCliConfig with admin.mcp.config', () => {
 });
 
 describe('loadCliConfig model selection', () => {
-  beforeEach(() => {
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
-  });
+  beforeEach(() => {});
 
   afterEach(() => {
     vi.resetAllMocks();
@@ -1905,7 +1717,6 @@ describe('loadCliConfig folderTrust', () => {
     vi.resetAllMocks();
     vi.mocked(os.homedir).mockReturnValue('/mock/home/user');
     vi.stubEnv('NVIDIA_API_KEY', 'test-api-key');
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
 
     originalVitest = process.env['VITEST'];
     originalIntegrationTest = process.env['M31A_INTEGRATION_TEST'];
@@ -1972,7 +1783,6 @@ describe('loadCliConfig with includeDirectories', () => {
     vi.spyOn(process, 'cwd').mockReturnValue(
       path.resolve(path.sep, 'home', 'user', 'project'),
     );
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
   });
 
   afterEach(() => {
@@ -2023,7 +1833,6 @@ describe('loadCliConfig compressionThreshold', () => {
     vi.resetAllMocks();
     vi.mocked(os.homedir).mockReturnValue('/mock/home/user');
     vi.stubEnv('NVIDIA_API_KEY', 'test-api-key');
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
   });
 
   afterEach(() => {
@@ -2058,7 +1867,6 @@ describe('loadCliConfig requestTimeoutMs', () => {
     vi.mocked(os.homedir).mockReturnValue('/mock/home/user');
     vi.stubEnv('NVIDIA_API_KEY', 'test-api-key');
     vi.stubEnv('M31A_API_HEADERS_TIMEOUT_MS', '');
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
   });
 
   afterEach(() => {
@@ -2084,7 +1892,6 @@ describe('loadCliConfig useRipgrep', () => {
     vi.resetAllMocks();
     vi.mocked(os.homedir).mockReturnValue('/mock/home/user');
     vi.stubEnv('NVIDIA_API_KEY', 'test-api-key');
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
   });
 
   afterEach(() => {
@@ -2122,7 +1929,6 @@ describe('loadCliConfig directWebFetch', () => {
     vi.resetAllMocks();
     vi.mocked(os.homedir).mockReturnValue('/mock/home/user');
     vi.stubEnv('NVIDIA_API_KEY', 'test-api-key');
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
   });
 
   afterEach(() => {
@@ -2156,7 +1962,6 @@ describe('loadCliConfig web rendering settings', () => {
     vi.resetAllMocks();
     vi.mocked(os.homedir).mockReturnValue('/mock/home/user');
     vi.stubEnv('NVIDIA_API_KEY', 'test-api-key');
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
   });
 
   afterEach(() => {
@@ -2240,7 +2045,6 @@ describe('loadCliConfig context management', () => {
     vi.resetAllMocks();
     vi.mocked(os.homedir).mockReturnValue('/mock/home/user');
     vi.stubEnv('NVIDIA_API_KEY', 'test-api-key');
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
   });
 
   afterEach(() => {
@@ -2278,7 +2082,6 @@ describe('screenReader configuration', () => {
     vi.resetAllMocks();
     vi.mocked(os.homedir).mockReturnValue('/mock/home/user');
     vi.stubEnv('NVIDIA_API_KEY', 'test-api-key');
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
   });
 
   afterEach(() => {
@@ -2337,7 +2140,6 @@ describe('loadCliConfig tool exclusions', () => {
       isTrusted: true,
       source: undefined,
     });
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
   });
 
   afterEach(() => {
@@ -2527,7 +2329,6 @@ describe('loadCliConfig interactive', () => {
     vi.mocked(os.homedir).mockReturnValue('/mock/home/user');
     vi.stubEnv('NVIDIA_API_KEY', 'test-api-key');
     process.stdin.isTTY = true;
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
   });
 
   afterEach(() => {
@@ -2618,9 +2419,9 @@ describe('loadCliConfig interactive', () => {
     expect(argv.promptInteractive).toBe('Hello world');
   });
 
-  it('should be interactive if positional prompt words are provided with extensions flag', async () => {
+  it('should be interactive if positional prompt words are provided with a flag', async () => {
     process.stdin.isTTY = true;
-    process.argv = ['node', 'script.js', '-e', 'none', 'hello'];
+    process.argv = ['node', 'script.js', '--model', 'm31a-2.5-pro', 'hello'];
     const argv = await parseArguments(createTestMergedSettings());
     const config = await loadCliConfig(
       createTestMergedSettings(),
@@ -2630,7 +2431,6 @@ describe('loadCliConfig interactive', () => {
     expect(config.isInteractive()).toBe(true);
     expect(argv.query).toBe('hello');
     expect(argv.promptInteractive).toBe('hello');
-    expect(argv.extensions).toEqual(['none']);
   });
 
   it('should handle multiple positional words correctly', async () => {
@@ -2686,13 +2486,13 @@ describe('loadCliConfig interactive', () => {
     expect(argv.query).toBeUndefined();
   });
 
-  it('should handle extensions flag with positional arguments correctly', async () => {
+  it('should handle model flag with positional arguments correctly', async () => {
     process.stdin.isTTY = true;
     process.argv = [
       'node',
       'script.js',
-      '-e',
-      'none',
+      '--model',
+      'm31a-2.5-pro',
       'hello',
       'world',
       'how',
@@ -2708,7 +2508,6 @@ describe('loadCliConfig interactive', () => {
     expect(config.isInteractive()).toBe(true);
     expect(argv.query).toBe('hello world how are you');
     expect(argv.promptInteractive).toBe('hello world how are you');
-    expect(argv.extensions).toEqual(['none']);
   });
 
   it('should be interactive if no positional prompt words are provided with flags', async () => {
@@ -2736,7 +2535,6 @@ describe('loadCliConfig approval mode', () => {
       isTrusted: true,
       source: undefined,
     });
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
   });
 
   afterEach(() => {
@@ -3024,7 +2822,6 @@ describe('loadCliConfig fileFiltering', () => {
     vi.mocked(os.homedir).mockReturnValue('/mock/home/user');
     vi.stubEnv('NVIDIA_API_KEY', 'test-api-key');
     process.argv = ['node', 'script.js']; // Reset argv for each test
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
   });
 
   afterEach(() => {
@@ -3099,9 +2896,7 @@ describe('loadCliConfig fileFiltering', () => {
 });
 
 describe('Output format', () => {
-  beforeEach(() => {
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
-  });
+  beforeEach(() => {});
 
   afterEach(() => {
     vi.resetAllMocks();
@@ -3249,9 +3044,7 @@ describe('parseArguments with positional prompt', () => {
 });
 
 describe('Telemetry configuration via environment variables', () => {
-  beforeEach(() => {
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
-  });
+  beforeEach(() => {});
   afterEach(() => {
     vi.resetAllMocks();
   });
@@ -3422,7 +3215,6 @@ describe('PolicyEngine nonInteractive wiring', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(os.homedir).mockReturnValue('/mock/home/user');
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
   });
 
   afterEach(() => {
@@ -3468,7 +3260,6 @@ describe('Policy Engine Integration in loadCliConfig', () => {
     vi.resetAllMocks();
     vi.mocked(os.homedir).mockReturnValue('/mock/home/user');
     vi.stubEnv('NVIDIA_API_KEY', 'test-api-key');
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
   });
 
   afterEach(() => {
@@ -3551,7 +3342,6 @@ describe('loadCliConfig disableYoloMode', () => {
     vi.resetAllMocks();
     vi.mocked(os.homedir).mockReturnValue('/mock/home/user');
     vi.stubEnv('NVIDIA_API_KEY', 'test-api-key');
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
     vi.mocked(isWorkspaceTrusted).mockReturnValue({
       isTrusted: true,
       source: undefined,
@@ -3590,7 +3380,6 @@ describe('loadCliConfig secureModeEnabled', () => {
     vi.resetAllMocks();
     vi.mocked(os.homedir).mockReturnValue('/mock/home/user');
     vi.stubEnv('NVIDIA_API_KEY', 'test-api-key');
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
     vi.mocked(isWorkspaceTrusted).mockReturnValue({
       isTrusted: true,
       source: undefined,
@@ -3648,7 +3437,6 @@ describe('loadCliConfig mcpEnabled', () => {
     vi.resetAllMocks();
     vi.mocked(os.homedir).mockReturnValue('/mock/home/user');
     vi.stubEnv('NVIDIA_API_KEY', 'test-api-key');
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
   });
 
   afterEach(() => {
@@ -3715,35 +3503,14 @@ describe('loadCliConfig mcpEnabled', () => {
     expect(config.getBlockedMcpServers()).toEqual(['serverB']);
   });
 
-  describe('extension plan settings', () => {
+  describe('plan settings', () => {
     beforeEach(() => {
       vi.spyOn(Storage.prototype, 'getProjectTempDir').mockReturnValue(
         '/mock/home/user/.m31a/tmp/test-project',
       );
     });
 
-    it('should use plan directory from active extension when user has not specified one', async () => {
-      process.argv = ['node', 'script.js'];
-      const settings = createTestMergedSettings({
-        general: {
-          plan: { enabled: true },
-        },
-      });
-      const argv = await parseArguments(settings);
-
-      vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([
-        {
-          name: 'ext-plan',
-          isActive: true,
-          plan: { directory: 'ext-plans-dir' },
-        } as unknown as M31AExtension,
-      ]);
-
-      const config = await loadCliConfig(settings, 'test-session', argv);
-      expect(config.storage.getPlansDir()).toContain('ext-plans-dir');
-    });
-
-    it('should NOT use plan directory from active extension when user has specified one', async () => {
+    it('should use plan directory from settings when specified', async () => {
       process.argv = ['node', 'script.js'];
       const settings = createTestMergedSettings({
         general: {
@@ -3755,20 +3522,11 @@ describe('loadCliConfig mcpEnabled', () => {
       });
       const argv = await parseArguments(settings);
 
-      vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([
-        {
-          name: 'ext-plan',
-          isActive: true,
-          plan: { directory: 'ext-plans-dir' },
-        } as unknown as M31AExtension,
-      ]);
-
       const config = await loadCliConfig(settings, 'test-session', argv);
       expect(config.storage.getPlansDir()).toContain('user-plans-dir');
-      expect(config.storage.getPlansDir()).not.toContain('ext-plans-dir');
     });
 
-    it('should NOT use plan directory from inactive extension', async () => {
+    it('should use default path if settings do not provide a plan directory', async () => {
       process.argv = ['node', 'script.js'];
       const settings = createTestMergedSettings({
         general: {
@@ -3776,32 +3534,6 @@ describe('loadCliConfig mcpEnabled', () => {
         },
       });
       const argv = await parseArguments(settings);
-
-      vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([
-        {
-          name: 'ext-plan',
-          isActive: false,
-          plan: { directory: 'ext-plans-dir-inactive' },
-        } as unknown as M31AExtension,
-      ]);
-
-      const config = await loadCliConfig(settings, 'test-session', argv);
-      expect(config.storage.getPlansDir()).not.toContain(
-        'ext-plans-dir-inactive',
-      );
-    });
-
-    it('should use default path if neither user nor extension settings provide a plan directory', async () => {
-      process.argv = ['node', 'script.js'];
-      const settings = createTestMergedSettings({
-        general: {
-          plan: { enabled: true },
-        },
-      });
-      const argv = await parseArguments(settings);
-
-      // No extensions providing plan directory
-      vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
 
       const config = await loadCliConfig(settings, 'test-session', argv);
       // Should return the default managed temp directory path
@@ -3826,7 +3558,6 @@ describe('loadCliConfig acpMode and clientName', () => {
     vi.resetAllMocks();
     vi.mocked(os.homedir).mockReturnValue('/mock/home/user');
     vi.stubEnv('NVIDIA_API_KEY', 'test-api-key');
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
   });
 
   afterEach(() => {
@@ -4084,7 +3815,6 @@ describe('loadCliConfig settings persistence callbacks', () => {
     vi.resetAllMocks();
     vi.mocked(os.homedir).mockReturnValue('/mock/home/user');
     vi.stubEnv('NVIDIA_API_KEY', 'test-api-key');
-    vi.spyOn(ExtensionManager.prototype, 'getExtensions').mockReturnValue([]);
     vi.mocked(isWorkspaceTrusted).mockReturnValue({
       isTrusted: true,
       source: undefined,

@@ -136,8 +136,7 @@ export enum SettingScope {
   Workspace = 'Workspace',
   System = 'System',
   SystemDefaults = 'SystemDefaults',
-  // Note that this scope is not supported in the settings dialog at this time,
-  // it is only supported for extensions.
+  // Note that this scope is not supported in the settings dialog at this time.
   Session = 'Session',
 }
 
@@ -608,9 +607,6 @@ export class LoadedSettings {
       enabled: mcpSetting?.mcpEnabled,
       config: mcpSetting?.mcpConfig?.mcpServers,
       requiredConfig: mcpSetting?.requiredMcpConfig,
-    };
-    admin.extensions = {
-      enabled: cliFeatureSetting?.extensionsSetting?.extensionsEnabled,
     };
     admin.skills = {
       enabled: cliFeatureSetting?.unmanagedCapabilitiesEnabled,

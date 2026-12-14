@@ -13,7 +13,6 @@ import {
   normalizePath,
   toAbsolutePath,
 } from './paths.js';
-import type { ExtensionLoader } from './extensionLoader.js';
 import { debugLogger } from './debugLogger.js';
 import type { HierarchicalMemory } from '../config/memory.js';
 import { getErrorMessage } from './errors.js';
@@ -372,28 +371,6 @@ export async function getUserProjectMemoryPaths(
   );
 }
 
-export function getExtensionMemoryPaths(
-  extensionLoader: ExtensionLoader,
-): string[] {
-  const extensionPaths = extensionLoader
-    .getExtensions()
-    .filter((ext) => ext.isActive)
-    .flatMap((ext) => ext.contextFiles)
-    .map((p) => toAbsolutePath(p));
-
-  // Deduplicate case-insensitively (so macOS/Windows don't keep two casings of
-  // the same file) while preserving the first encountered casing for display.
-  const seenKeys = new Set<string>();
-  const unique: string[] = [];
-  for (const p of extensionPaths) {
-    const key = normalizePath(p);
-    if (seenKeys.has(key)) continue;
-    seenKeys.add(key);
-    unique.push(p);
-  }
-  return unique.sort();
-}
-
 export async function getEnvironmentMemoryPaths(
   trustedRoots: string[],
   boundaryMarkers: readonly string[] = ['.git'],
@@ -425,7 +402,6 @@ export async function getEnvironmentMemoryPaths(
 export function categorizeAndConcatenate(
   paths: {
     global: string[];
-    extension: string[];
     project: string[];
     userProjectMemory?: string[];
   },
@@ -440,7 +416,6 @@ export function categorizeAndConcatenate(
 
   return {
     global: getConcatenated(paths.global),
-    extension: getConcatenated(paths.extension),
     project: getConcatenated(paths.project),
     userProjectMemory: getConcatenated(paths.userProjectMemory ?? []),
   };

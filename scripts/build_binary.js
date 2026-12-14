@@ -481,7 +481,7 @@ if (existsSync(policyDir)) {
 }
 
 // Helper to embed a bundle subdirectory so __dirname-relative runtime lookups
-// (builtin skills, extension examples, internal docs, bundled MCPs) work inside SEA.
+// (builtin skills, internal docs, bundled MCPs) work inside SEA.
 function addBundleSubdirAssets(subDir, keyPrefix) {
   const fullDir = join(bundleDir, subDir);
   if (!existsSync(fullDir)) return;
@@ -499,7 +499,6 @@ function addBundleSubdirAssets(subDir, keyPrefix) {
 }
 
 addBundleSubdirAssets('builtin', 'builtin');
-addBundleSubdirAssets('examples', 'examples');
 addBundleSubdirAssets('docs', 'docs');
 addBundleSubdirAssets('bundled', 'bundled');
 addBundleSubdirAssets('worker', 'worker');
@@ -590,6 +589,7 @@ function copyExternalBundleAssets(targetDir) {
     'manifest.json',
     'native_modules',
     'policies',
+    'examples',
   ];
 
   for (const f of filesToRemove) {

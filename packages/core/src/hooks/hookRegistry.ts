@@ -179,17 +179,6 @@ please review the project settings (.m31a/settings.json) and remove them.`;
         );
       }
     }
-
-    // Get hooks from extensions
-    const extensions = this.config.getExtensions() || [];
-    for (const extension of extensions) {
-      if (extension.isActive && extension.hooks) {
-        this.processHooksConfiguration(
-          extension.hooks,
-          ConfigSource.Extensions,
-        );
-      }
-    }
   }
 
   /**
@@ -338,8 +327,6 @@ please review the project settings (.m31a/settings.json) and remove them.`;
         return 2;
       case ConfigSource.System:
         return 3;
-      case ConfigSource.Extensions:
-        return 4;
       default:
         return 999;
     }

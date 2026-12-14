@@ -84,8 +84,6 @@ export class CommandService {
         c.losers.map((l) => ({
           name: c.name,
           renamedTo: l.renamedTo,
-          loserExtensionName: l.command.extensionName,
-          winnerExtensionName: l.reason.extensionName,
           loserMcpServerName: l.command.mcpServerName,
           winnerMcpServerName: l.reason.mcpServerName,
           loserKind: l.command.kind,

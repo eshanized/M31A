@@ -140,7 +140,6 @@ describe('handleAtCommand', () => {
         getReadManyFilesExcludes: () => [],
       }),
       getUsageStatisticsEnabled: () => false,
-      getEnableExtensionReloading: () => false,
       getResourceRegistry: () => ({
         findResourceByUri: () => undefined,
         getAllResources: () => [],

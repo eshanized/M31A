@@ -7,7 +7,7 @@ interface ContextSummaryDisplayProps {
   m31aMdFileCount: number;
   contextFileNames: string[];
   mcpServers?: Record<string, MCPServerConfig>;
-  blockedMcpServers?: Array<{ name: string; extensionName: string }>;
+  blockedMcpServers?: string[];
   skillCount: number;
   backgroundProcessCount?: number;
 }

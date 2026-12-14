@@ -1,6 +1,5 @@
 import {
   type CompressionStatus,
-  type M31AExtension,
   type MCPServerConfig,
   type ThoughtSummary,
   type SerializableConfirmationDetails,
@@ -286,11 +285,6 @@ export type HistoryItemExportSession = HistoryItemBase & {
   exportSession: ExportSessionProps;
 };
 
-export type HistoryItemExtensionsList = HistoryItemBase & {
-  type: 'extensions_list';
-  extensions: M31AExtension[];
-};
-
 export interface ChatDetail {
   name: string;
   mtime: string;
@@ -391,7 +385,7 @@ export type HistoryItemMcpStatus = HistoryItemBase & {
     }
   >;
   errors: Record<string, string>;
-  blockedServers: Array<{ name: string; extensionName: string }>;
+  blockedServers: string[];
   discoveryInProgress: boolean;
   connectingServers: string[];
   showDescriptions: boolean;
@@ -419,7 +413,6 @@ export type HistoryItemWithoutId =
   | HistoryItemQuit
   | HistoryItemCompression
   | HistoryItemExportSession
-  | HistoryItemExtensionsList
   | HistoryItemToolsList
   | HistoryItemSkillsList
   | HistoryItemAgentsList
@@ -447,7 +440,6 @@ export enum MessageType {
   M31A = 'm31a',
   COMPRESSION = 'compression',
   EXPORT_SESSION = 'export_session',
-  EXTENSIONS_LIST = 'extensions_list',
   TOOLS_LIST = 'tools_list',
   SKILLS_LIST = 'skills_list',
   AGENTS_LIST = 'agents_list',

@@ -148,7 +148,7 @@ checkout of M31A, as shown in
 ## 5. Secrets and redaction
 
 - Store the key in GitHub Secrets, never in a committed settings file.
-- Do not place the key in `M31A.md` or in an extension manifest.
+- Do not place the key in `M31A.md`.
 - Enable `security.environmentVariableRedaction.enabled` if tool output might
   include environment values.
 - Use `advanced.excludedEnvVars` to keep sensitive variables out of project

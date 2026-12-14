@@ -4,8 +4,6 @@ import process from 'node:process';
 import type { UseHistoryManagerReturn } from './useHistoryManager.js';
 import type {
   Config,
-  ExtensionsStartingEvent,
-  ExtensionsStoppingEvent,
   ToolCallConfirmationDetails,
   AgentDefinition,
   ExternalSessionSummary,
@@ -18,7 +16,6 @@ import {
   SlashCommandStatus,
   ToolConfirmationOutcome,
   Storage,
-  coreEvents,
   addMCPStatusChangeListener,
   removeMCPStatusChangeListener,
   MCPDiscoveryState,
@@ -43,10 +40,6 @@ import { FileCommandLoader } from '../../services/FileCommandLoader.js';
 import { McpPromptLoader } from '../../services/McpPromptLoader.js';
 import { SkillCommandLoader } from '../../services/SkillCommandLoader.js';
 import { parseSlashCommand } from '../../utils/commands.js';
-import {
-  type ExtensionUpdateAction,
-  type ExtensionUpdateStatus,
-} from '../state/extensions.js';
 
 interface SlashCommandProcessorActions {
   openAuthDialog: () => void;
@@ -72,8 +65,7 @@ interface SlashCommandProcessorActions {
   setDebugMessage: (message: string) => void;
   toggleVoiceMode: () => void;
   toggleDebugProfiler: () => void;
-  dispatchExtensionStateUpdate: (action: ExtensionUpdateAction) => void;
-  addConfirmUpdateExtensionRequest: (request: ConfirmationRequest) => void;
+  addConfirmUpdateRequest: (request: ConfirmationRequest) => void;
   toggleBackgroundTasks: () => void;
   toggleShortcutsHelp: () => void;
   setText: (text: string) => void;
@@ -92,7 +84,6 @@ export const useSlashCommandProcessor = (
   toggleVimEnabled: () => Promise<boolean>,
   setIsProcessing: (isProcessing: boolean) => void,
   actions: SlashCommandProcessorActions,
-  extensionsUpdateState: Map<string, ExtensionUpdateStatus>,
   isConfigInitialized: boolean,
   setBannerVisible: (visible: boolean) => void,
   setCustomDialog: (dialog: React.ReactNode | null) => void,
@@ -240,10 +231,7 @@ export const useSlashCommandProcessor = (
         toggleVimEnabled,
         reloadCommands,
         openAgentConfigDialog: actions.openAgentConfigDialog,
-        extensionsUpdateState,
-        dispatchExtensionStateUpdate: actions.dispatchExtensionStateUpdate,
-        addConfirmUpdateExtensionRequest:
-          actions.addConfirmUpdateExtensionRequest,
+        addConfirmUpdateRequest: actions.addConfirmUpdateRequest,
         setConfirmationRequest,
         removeComponent: () => setCustomDialog(null),
         toggleBackgroundTasks: actions.toggleBackgroundTasks,
@@ -272,7 +260,6 @@ export const useSlashCommandProcessor = (
       toggleVimEnabled,
       sessionShellAllowlist,
       reloadCommands,
-      extensionsUpdateState,
       setBannerVisible,
       setCustomDialog,
     ],
@@ -291,24 +278,8 @@ export const useSlashCommandProcessor = (
     // to reload slash commands (since they may include MCP prompts).
     addMCPStatusChangeListener(listener);
 
-    // TODO: Ideally this would happen more directly inside the ExtensionLoader,
-    // but the CommandService today is not conducive to that since it isn't a
-    // long lived service but instead gets fully re-created based on reload
-    // events within this hook.
-    const extensionEventListener = (
-      _event: ExtensionsStartingEvent | ExtensionsStoppingEvent,
-    ) => {
-      // We only care once at least one extension has completed
-      // starting/stopping
-      reloadCommands();
-    };
-    coreEvents.on('extensionsStarting', extensionEventListener);
-    coreEvents.on('extensionsStopping', extensionEventListener);
-
     return () => {
       removeMCPStatusChangeListener(listener);
-      coreEvents.off('extensionsStarting', extensionEventListener);
-      coreEvents.off('extensionsStopping', extensionEventListener);
     };
   }, [config, reloadCommands]);
 
@@ -697,7 +668,6 @@ export const useSlashCommandProcessor = (
             command: resolvedCommandPath[0],
             subcommand,
             status: SlashCommandStatus.ERROR,
-            extension_id: commandToExecute?.extensionId,
           });
           logSlashCommand(config, event);
         }
@@ -720,7 +690,6 @@ export const useSlashCommandProcessor = (
             command: resolvedCommandPath[0],
             subcommand,
             status: SlashCommandStatus.SUCCESS,
-            extension_id: commandToExecute?.extensionId,
           });
           logSlashCommand(config, event);
         }

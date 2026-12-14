@@ -580,7 +580,6 @@ export function markdownToAgentDefinition(
         config.description,
         config.include_tools,
         config.exclude_tools,
-        undefined, // extension
         oauth,
       );
     }

@@ -36,8 +36,7 @@ export class SlashCommandConflictHandler {
   }
 
   private getConflictKey(c: SlashCommandConflict): string {
-    const sourceId =
-      c.loserExtensionName || c.loserMcpServerName || c.loserKind;
+    const sourceId = c.loserMcpServerName || c.loserKind;
     return `${c.name}:${sourceId}:${c.renamedTo}`;
   }
 
@@ -118,7 +117,6 @@ export class SlashCommandConflictHandler {
     const messages = conflicts
       .map((c) => {
         const source = this.getSourceDescription(
-          c.loserExtensionName,
           c.loserKind,
           c.loserMcpServerName,
         );
@@ -137,12 +135,10 @@ export class SlashCommandConflictHandler {
    */
   private emitSingleFeedback(c: SlashCommandConflict): void {
     const loserSource = this.getSourceDescription(
-      c.loserExtensionName,
       c.loserKind,
       c.loserMcpServerName,
     );
     const winnerSource = this.getSourceDescription(
-      c.winnerExtensionName,
       c.winnerKind,
       c.winnerMcpServerName,
     );
@@ -160,20 +156,10 @@ export class SlashCommandConflictHandler {
   /**
    * Returns a human-readable description of a command's source.
    */
-  private getSourceDescription(
-    extensionName?: string,
-    kind?: string,
-    mcpServerName?: string,
-  ): string {
+  private getSourceDescription(kind?: string, mcpServerName?: string): string {
     switch (kind) {
-      case CommandKind.EXTENSION_FILE:
-        return extensionName
-          ? `extension '${extensionName}' command`
-          : 'extension command';
       case CommandKind.SKILL:
-        return extensionName
-          ? `extension '${extensionName}' skill`
-          : 'skill command';
+        return 'skill command';
       case CommandKind.MCP_PROMPT:
         return mcpServerName
           ? `MCP server '${mcpServerName}' command`

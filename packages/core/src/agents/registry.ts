@@ -261,24 +261,6 @@ export class AgentRegistry {
       }),
     );
 
-    // Load agents from extensions
-    for (const extension of this.config.getExtensions()) {
-      if (extension.isActive && extension.agents) {
-        await Promise.allSettled(
-          extension.agents.map(async (agent) => {
-            try {
-              await this.registerAgent(agent, errors);
-            } catch (e) {
-              const msg = `Error registering extension agent "${agent.name}": ${e instanceof Error ? e.message : String(e)}`;
-              debugLogger.warn(`[AgentRegistry] ${msg}`, e);
-              errors?.push(msg);
-              coreEvents.emitFeedback('error', msg);
-            }
-          }),
-        );
-      }
-    }
-
     if (this.config.getDebugMode()) {
       debugLogger.log(
         `[AgentRegistry] Loaded with ${this.agents.size} agents.`,
@@ -656,9 +638,6 @@ export class AgentRegistry {
       },
       get autoMemoryExtractionWriteAccess() {
         return definition.autoMemoryExtractionWriteAccess;
-      },
-      get includeExtensionContext() {
-        return definition.includeExtensionContext;
       },
       get onBeforeTurn() {
         return definition.onBeforeTurn;

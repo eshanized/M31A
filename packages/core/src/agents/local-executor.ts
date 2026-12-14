@@ -765,14 +765,8 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
           );
         const formattedInitialHints = formatUserHintsForModel(initialHints);
 
-        // Inject loaded memory files. Some background agents opt out of
-        // extension memory while still retaining project session context.
-        const environmentMemory =
-          this.definition.includeExtensionContext === false
-            ? this.context.config.getSessionMemory({
-                includeExtensionContext: false,
-              })
-            : this.context.config.getSessionMemory();
+        // Inject loaded memory files (project session context).
+        const environmentMemory = this.context.config.getSessionMemory();
 
         const initialParts: Part[] = [];
         if (environmentMemory) {

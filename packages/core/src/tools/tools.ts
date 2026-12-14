@@ -478,8 +478,6 @@ export abstract class DeclarativeTool<
     readonly messageBus: MessageBus,
     readonly isOutputMarkdown: boolean = true,
     readonly canUpdateOutput: boolean = false,
-    readonly extensionName?: string,
-    readonly extensionId?: string,
   ) {}
 
   clone(messageBus?: MessageBus): this {

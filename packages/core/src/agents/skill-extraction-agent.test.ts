@@ -31,7 +31,6 @@ describe('SkillExtractionAgent', () => {
     expect(agent.modelConfig.model).toBe(DEFAULT_M31A_MODEL);
     expect(agent.memoryInboxAccess).toBe(true);
     expect(agent.autoMemoryExtractionWriteAccess).toBe(true);
-    expect(agent.includeExtensionContext).toBe(false);
     expect(agent.toolConfig?.tools).toEqual(
       expect.arrayContaining([
         READ_FILE_TOOL_NAME,

@@ -92,7 +92,7 @@ For a single invocation, you can also pass a file:
 m31a --policy ./hardening.toml
 ```
 
-## 4. Constrain tools and extensions
+## 4. Constrain tools
 
 ```json
 {
@@ -102,10 +102,7 @@ m31a --policy ./hardening.toml
   },
   "mcp": {"allowed": [], "excluded": ["*"]},
   "skills": {"enabled": false},
-  "extensions": {"disabled": ["*"]},
   "security": {
-    "blockGitExtensions": true,
-    "allowedExtensions": [],
     "toolSandboxing": true,
     "environmentVariableRedaction": {
       "enabled": true,
@@ -122,7 +119,7 @@ Effects:
   lower priority.
 - `mcp.excluded` denies every MCP server; `--allowed-mcp-server-names` can
   narrow this further for one run.
-- Disabling skills and extensions removes executable content bundled with the repository.
+- Disabling skills removes executable content bundled with the repository.
 - `security.toolSandboxing` isolates individual tools rather than the whole process.
 - Environment redaction and `advanced.ignoreLocalEnv` keep secrets out of context.
 
@@ -205,7 +202,7 @@ confirmation prompt, never silent success.
 
 ## 7. Recommended workflow
 
-1. Review in `plan` mode with no trust and no extensions.
+1. Review in `plan` mode with no trust.
 2. If edits are needed, use a container sandbox and `default` mode.
 3. Allow specific tools with narrow command prefixes; avoid broad "always allow".
 4. Keep secrets in the host environment, out of settings and `M31A.md`.
@@ -214,7 +211,7 @@ confirmation prompt, never silent success.
 
 ::warning
 Containers and Seatbelt reduce blast radius; they do not make malicious code
-safe. Hooks, MCP servers, and extension scripts execute with your privileges
+safe. Hooks and MCP servers execute with your privileges
 unless the sandbox confines them.
 ::
 

@@ -1901,23 +1901,6 @@
           "default": false,
           "type": "boolean"
         },
-        "blockGitExtensions": {
-          "title": "Block Git extensions",
-          "description": "Blocks installing and loading extensions from Git.",
-          "markdownDescription": "Blocks installing and loading extensions from Git.\n\n- Category: `Security`\n- Requires restart: `yes`\n- Default: `false`",
-          "default": false,
-          "type": "boolean"
-        },
-        "allowedExtensions": {
-          "title": "Extension Source Regex Allowlist",
-          "description": "List of Regex patterns for allowed extensions. If nonempty, only extensions that match the patterns in this list are allowed. Overrides the blockGitExtensions setting.",
-          "markdownDescription": "List of Regex patterns for allowed extensions. If nonempty, only extensions that match the patterns in this list are allowed. Overrides the blockGitExtensions setting.\n\n- Category: `Security`\n- Requires restart: `yes`\n- Default: `[]`",
-          "default": [],
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
         "folderTrust": {
           "title": "Folder Trust",
           "description": "Settings for folder trust.",
@@ -2168,41 +2151,6 @@
           "default": false,
           "type": "boolean"
         },
-        "extensionManagement": {
-          "title": "Extension Management",
-          "description": "Enable extension management features.",
-          "markdownDescription": "Enable extension management features.\n\n- Category: `Experimental`\n- Requires restart: `yes`\n- Default: `true`",
-          "default": true,
-          "type": "boolean"
-        },
-        "extensionConfig": {
-          "title": "Extension Configuration",
-          "description": "Enable requesting and fetching of extension settings.",
-          "markdownDescription": "Enable requesting and fetching of extension settings.\n\n- Category: `Experimental`\n- Requires restart: `yes`\n- Default: `true`",
-          "default": true,
-          "type": "boolean"
-        },
-        "extensionRegistry": {
-          "title": "Extension Registry Explore UI",
-          "description": "Enable extension registry explore UI.",
-          "markdownDescription": "Enable extension registry explore UI.\n\n- Category: `Experimental`\n- Requires restart: `yes`\n- Default: `true`",
-          "default": true,
-          "type": "boolean"
-        },
-        "extensionRegistryURI": {
-          "title": "Extension Registry URI",
-          "description": "The URI (web URL or local file path) of the extension registry.",
-          "markdownDescription": "The URI (web URL or local file path) of the extension registry.\n\n- Category: `Experimental`\n- Requires restart: `yes`\n- Default: ``",
-          "default": "",
-          "type": "string"
-        },
-        "extensionReloading": {
-          "title": "Extension Reloading",
-          "description": "Enables extension loading/unloading within the CLI session.",
-          "markdownDescription": "Enables extension loading/unloading within the CLI session.\n\n- Category: `Experimental`\n- Requires restart: `yes`\n- Default: `false`",
-          "default": false,
-          "type": "boolean"
-        },
         "useOSC52Paste": {
           "title": "OSC 52 paste",
           "description": "Use OSC 52 for pasting. This may be more robust than the default system when using remote terminal sessions (if your terminal is configured to allow it).",
@@ -2286,36 +2234,6 @@
           "markdownDescription": "Deprecated: Use general.topicUpdateNarration instead.\n\n- Category: `Experimental`\n- Requires restart: `no`\n- Default: `false`",
           "default": false,
           "type": "boolean"
-        }
-      },
-      "additionalProperties": false
-    },
-    "extensions": {
-      "title": "Extensions",
-      "description": "Settings for extensions.",
-      "markdownDescription": "Settings for extensions.\n\n- Category: `Extensions`\n- Requires restart: `yes`\n- Default: `{}`",
-      "default": {},
-      "type": "object",
-      "properties": {
-        "disabled": {
-          "title": "Disabled Extensions",
-          "description": "List of disabled extensions.",
-          "markdownDescription": "List of disabled extensions.\n\n- Category: `Extensions`\n- Requires restart: `yes`\n- Default: `[]`",
-          "default": [],
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
-        },
-        "workspacesWithMigrationNudge": {
-          "title": "Workspaces with Migration Nudge",
-          "description": "List of workspaces for which the migration nudge has been shown.",
-          "markdownDescription": "List of workspaces for which the migration nudge has been shown.\n\n- Category: `Extensions`\n- Requires restart: `no`\n- Default: `[]`",
-          "default": [],
-          "type": "array",
-          "items": {
-            "type": "string"
-          }
         }
       },
       "additionalProperties": false
@@ -2725,23 +2643,6 @@
           "default": false,
           "type": "boolean"
         },
-        "extensions": {
-          "title": "Extensions Settings",
-          "description": "Extensions-specific admin settings.",
-          "markdownDescription": "Extensions-specific admin settings.\n\n- Category: `Admin`\n- Requires restart: `no`\n- Default: `{}`",
-          "default": {},
-          "type": "object",
-          "properties": {
-            "enabled": {
-              "title": "Extensions Enabled",
-              "description": "If false, disallows extensions from being installed or used.",
-              "markdownDescription": "If false, disallows extensions from being installed or used.\n\n- Category: `Admin`\n- Requires restart: `no`\n- Default: `true`",
-              "default": true,
-              "type": "boolean"
-            }
-          },
-          "additionalProperties": false
-        },
         "mcp": {
           "title": "MCP Settings",
           "description": "MCP-specific admin settings.",
@@ -2876,13 +2777,6 @@
           "description": "Tools that should be disabled for this server even if exposed.",
           "items": {
             "type": "string"
-          }
-        },
-        "extension": {
-          "type": "object",
-          "description": "Metadata describing the M31A extension that owns this MCP server.",
-          "additionalProperties": {
-            "type": ["string", "boolean", "number"]
           }
         },
         "oauth": {

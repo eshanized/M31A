@@ -54,13 +54,12 @@ describe('SlashCommandConflictHandler', () => {
     );
   });
 
-  it('should display a descriptive message for a single extension conflict', () => {
+  it('should display a descriptive message for a single skill conflict', () => {
     simulateEvent([
       {
         name: 'deploy',
-        renamedTo: 'firebase.deploy',
-        loserExtensionName: 'firebase',
-        loserKind: CommandKind.EXTENSION_FILE,
+        renamedTo: 'skill.deploy',
+        loserKind: CommandKind.SKILL,
         winnerKind: CommandKind.BUILT_IN,
       },
     ]);
@@ -69,7 +68,7 @@ describe('SlashCommandConflictHandler', () => {
 
     expect(coreEvents.emitFeedback).toHaveBeenCalledWith(
       'info',
-      "Extension 'firebase' command '/deploy' was renamed to '/firebase.deploy' because it conflicts with built-in command.",
+      "Skill command '/deploy' was renamed to '/skill.deploy' because it conflicts with built-in command.",
     );
   });
 
@@ -80,8 +79,7 @@ describe('SlashCommandConflictHandler', () => {
         renamedTo: 'test-server.pickle',
         loserMcpServerName: 'test-server',
         loserKind: CommandKind.MCP_PROMPT,
-        winnerExtensionName: 'pickle-rick',
-        winnerKind: CommandKind.EXTENSION_FILE,
+        winnerKind: CommandKind.USER_FILE,
       },
     ]);
 
@@ -89,7 +87,7 @@ describe('SlashCommandConflictHandler', () => {
 
     expect(coreEvents.emitFeedback).toHaveBeenCalledWith(
       'info',
-      "MCP server 'test-server' command '/pickle' was renamed to '/test-server.pickle' because it conflicts with extension 'pickle-rick' command.",
+      "MCP server 'test-server' command '/pickle' was renamed to '/test-server.pickle' because it conflicts with user command.",
     );
   });
 
@@ -150,9 +148,8 @@ describe('SlashCommandConflictHandler', () => {
   it('should deduplicate already notified conflicts', () => {
     const conflict = {
       name: 'deploy',
-      renamedTo: 'firebase.deploy',
-      loserExtensionName: 'firebase',
-      loserKind: CommandKind.EXTENSION_FILE,
+      renamedTo: 'user.deploy',
+      loserKind: CommandKind.USER_FILE,
       winnerKind: CommandKind.BUILT_IN,
     };
 
@@ -170,9 +167,8 @@ describe('SlashCommandConflictHandler', () => {
   it('should re-notify when a resolved conflict reappears', () => {
     const conflict = {
       name: 'deploy',
-      renamedTo: 'firebase.deploy',
-      loserExtensionName: 'firebase',
-      loserKind: CommandKind.EXTENSION_FILE,
+      renamedTo: 'user.deploy',
+      loserKind: CommandKind.USER_FILE,
       winnerKind: CommandKind.BUILT_IN,
     };
 
@@ -194,16 +190,14 @@ describe('SlashCommandConflictHandler', () => {
   it('should only re-notify for conflicts that were resolved and reappeared while keeping active ones deduplicated', () => {
     const conflictA = {
       name: 'deploy',
-      renamedTo: 'firebase.deploy',
-      loserExtensionName: 'firebase',
-      loserKind: CommandKind.EXTENSION_FILE,
+      renamedTo: 'user.deploy',
+      loserKind: CommandKind.USER_FILE,
       winnerKind: CommandKind.BUILT_IN,
     };
     const conflictB = {
       name: 'test',
-      renamedTo: 'jest.test',
-      loserExtensionName: 'jest',
-      loserKind: CommandKind.EXTENSION_FILE,
+      renamedTo: 'user.test',
+      loserKind: CommandKind.USER_FILE,
       winnerKind: CommandKind.BUILT_IN,
     };
 
@@ -222,16 +216,15 @@ describe('SlashCommandConflictHandler', () => {
     expect(coreEvents.emitFeedback).toHaveBeenCalledTimes(1);
     expect(coreEvents.emitFeedback).toHaveBeenCalledWith(
       'info',
-      "Extension 'firebase' command '/deploy' was renamed to '/firebase.deploy' because it conflicts with built-in command.",
+      "User command '/deploy' was renamed to '/user.deploy' because it conflicts with built-in command.",
     );
   });
 
   it('should not duplicate pending notifications if a conflict is resolved and reappears within the same debounce window', () => {
     const conflict = {
       name: 'deploy',
-      renamedTo: 'firebase.deploy',
-      loserExtensionName: 'firebase',
-      loserKind: CommandKind.EXTENSION_FILE,
+      renamedTo: 'user.deploy',
+      loserKind: CommandKind.USER_FILE,
       winnerKind: CommandKind.BUILT_IN,
     };
 
@@ -247,16 +240,15 @@ describe('SlashCommandConflictHandler', () => {
     expect(coreEvents.emitFeedback).toHaveBeenCalledTimes(1);
     expect(coreEvents.emitFeedback).toHaveBeenCalledWith(
       'info',
-      "Extension 'firebase' command '/deploy' was renamed to '/firebase.deploy' because it conflicts with built-in command.",
+      "User command '/deploy' was renamed to '/user.deploy' because it conflicts with built-in command.",
     );
   });
 
   it('should not notify if a conflict is resolved within the debounce window', () => {
     const conflict = {
       name: 'deploy',
-      renamedTo: 'firebase.deploy',
-      loserExtensionName: 'firebase',
-      loserKind: CommandKind.EXTENSION_FILE,
+      renamedTo: 'user.deploy',
+      loserKind: CommandKind.USER_FILE,
       winnerKind: CommandKind.BUILT_IN,
     };
 
@@ -273,8 +265,7 @@ describe('SlashCommandConflictHandler', () => {
     simulateEvent([
       {
         name: 'chat',
-        renamedTo: 'workspace.chat',
-        loserExtensionName: 'workspace',
+        renamedTo: 'skill.chat',
         loserKind: CommandKind.SKILL,
         winnerKind: CommandKind.BUILT_IN,
       },
@@ -284,7 +275,7 @@ describe('SlashCommandConflictHandler', () => {
 
     expect(coreEvents.emitFeedback).toHaveBeenCalledWith(
       'info',
-      "Extension 'workspace' skill '/chat' was renamed to '/workspace.chat' because it conflicts with built-in command.",
+      "Skill command '/chat' was renamed to '/skill.chat' because it conflicts with built-in command.",
     );
   });
 });

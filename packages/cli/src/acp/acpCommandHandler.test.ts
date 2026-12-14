@@ -15,7 +15,7 @@ describe('CommandHandler', () => {
     expect(memList.commandToExecute?.name).toBe('memory list');
 
     const extList = parse('/extensions list');
-    expect(extList.commandToExecute?.name).toBe('extensions list');
+    expect(extList.commandToExecute).toBeUndefined();
 
     const init = parse('/init');
     expect(init.commandToExecute?.name).toBe('init');

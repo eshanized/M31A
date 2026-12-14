@@ -37,7 +37,6 @@ description: কনফিগারেশন, agent workflow, browser automation,
 - [MCP](/bn/guides/mcp)
 - [Skills](/bn/guides/skills)
 - [Hooks](/bn/guides/hooks)
-- [Extensions](/bn/guides/extensions)
 - [ACP](/bn/guides/acp)
 - [Hub ও scheduling](/bn/guides/hub-and-scheduling)
 - [Connectors](/bn/guides/connectors)

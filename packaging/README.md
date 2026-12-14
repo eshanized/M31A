@@ -26,8 +26,8 @@ M31A builds standalone executables via
   - Bundled entry point (`m31a.mjs`) and esbuild JS chunks (including inline
     `web-tree-sitter` & `tree-sitter-bash` WASM via `esbuild-plugin-wasm`).
   - `policies/*.toml` and `sandbox-macos-*.sb` profiles.
-  - `builtin/**` skills, `examples/**` extension templates, `docs/**`, and
-    `bundled/**` (`chrome-devtools-mcp.mjs`).
+  - `builtin/**` skills, `docs/**`, and `bundled/**`
+    (`chrome-devtools-mcp.mjs`).
   - Host-platform ripgrep binary (`vendor/ripgrep/rg-<platform>-<arch>[.exe]`).
   - Host-platform Lightpanda binary
     (`vendor/lightpanda/lightpanda-<platform>-<arch>`, Linux/macOS only;
@@ -47,11 +47,10 @@ M31A builds standalone executables via
     `sea-boot.cjs` shim bridges ESM `import()` into `m31a.mjs`.
 - **Staged alongside the binary in `dist/<target>/`
   (`copyExternalBundleAssets`):**
-  - `builtin/`, `bundled/`, `docs/`, `examples/`, `vendor/`, `fonts/`, and
+  - `builtin/`, `bundled/`, `docs/`, `vendor/`, `fonts/`, and
     `worker/worker-entry.js`.
-  - Fallback asset resolvers in `packages/core/src/tools/get-internal-docs.ts`,
-    `packages/core/src/skills/skillManager.ts`, and
-    `packages/cli/src/commands/extensions/new.ts` check
+  - Fallback asset resolvers in `packages/core/src/tools/get-internal-docs.ts`
+    and `packages/core/src/skills/skillManager.ts` check
     `path.dirname(process.execPath)`, so **all native OS installers deploy the
     complete `dist/<target>/` payload** into a dedicated application directory
     rather than only copying the binary.

@@ -1,12 +1,7 @@
 import { z } from 'zod';
 import { MCPServerConfig, AuthProviderType, type Config } from './config.js';
 
-const ExtensionsSettingSchema = z.object({
-  extensionsEnabled: z.boolean().optional(),
-});
-
 const CliFeatureSettingSchema = z.object({
-  extensionsSetting: ExtensionsSettingSchema.optional(),
   unmanagedCapabilitiesEnabled: z.boolean().optional(),
 });
 

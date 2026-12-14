@@ -17,7 +17,6 @@ description: कोड रिव्यू करने, M31A को बढ़ा
 | [कस्टम MCP सर्वर](/hi/tutorials/custom-mcp-server) | एक मिनिमल stdio MCP सर्वर जो एक टूल एक्सपोज़ करता है। | 20 मिनट |
 | [कस्टम स्किल](/hi/tutorials/custom-skill) | एक `SKILL.md` जिसे मॉडल मांग पर सक्रिय करता है। | 15 मिनट |
 | [कस्टम हुक](/hi/tutorials/custom-hook) | एक `BeforeTool` हुक जो कॉल्स को लॉग और वैलिडेट करता है। | 20 मिनट |
-| [कस्टम एक्सटेंशन](/hi/tutorials/custom-extension) | एक एक्सटेंशन जो कमांड, स्किल, MCP सर्वर, और हुक को बंडल करता है। | 25 मिनट |
 | [हेडलेस CI](/hi/tutorials/headless-ci) | एक CI जॉब जो डिफ रिव्यू करता है और JSON उत्सर्जित करता है। | 20 मिनट |
 | [पैरेलल वर्कट्रीज](/hi/tutorials/parallel-worktrees) | दो आइसोलेटेड सेशन जिनके परिणाम मर्ज होते हैं। | 15 मिनट |
 | [कस्टम प्रोवाइडर](/hi/tutorials/custom-provider) | एक एनवायरनमेंट और फ्लैग्स द्वारा कॉन्फिगर किया गया OpenAI-कम्पैटिबल प्रोवाइडर। | 15 मिनट |
@@ -38,7 +37,6 @@ description: कोड रिव्यू करने, M31A को बढ़ा
 1. [कस्टम स्किल](/hi/tutorials/custom-skill) पुन: प्रयोज्य निर्देशों के लिए।
 2. [कस्टम MCP सर्वर](/hi/tutorials/custom-mcp-server) एक्सटर्नल टूल्स और डेटा के लिए।
 3. [कस्टम हुक](/hi/tutorials/custom-hook) इवेंट-ड्रिवन ऑटोमेशन के लिए।
-4. [कस्टम एक्सटेंशन](/hi/tutorials/custom-extension) उन्हें एक साथ शिप करने के लिए।
 
 **ऑटोमेट या आइसोलेट करें**
 

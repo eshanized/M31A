@@ -64,12 +64,10 @@ m31a <subcommand> [options]
 | `--list-sessions` | — | এই প্রজেক্টের জন্য সেশন লিস্ট করুন এবং বের হোন। |
 | `--delete-session <index>` | — | ইনডেক্স দিয়ে সেশন ডিলিট করুন। |
 
-## এক্সটেনশন এবং আউটপুট
+## আউটপুট
 
 | অপশন | এলিয়াস | বর্ণনা |
 | --- | --- | --- |
-| `--extensions <list>` | `-e` | সীমাবদ্ধ করুন যে কোন এক্সটেনশন লোড হবে। |
-| `--list-extensions` | `-l` | এক্সটেনশন লিস্ট করুন এবং বের হোন। |
 | `--output-format <format>` | `-o` | `text`, `json`, বা `stream-json`। |
 | `--screen-reader` | — | প্লেইন-টেক্সট, স্ক্রিন-রিডার-ফ্রেন্ডলি আউটপুট। |
 | `--raw-output` | — | আউটপুট স্যানিটাইজেশন ডিজেবল করুন (সিকিউরিটি ওয়ার্নিং)। |
@@ -98,23 +96,6 @@ m31a mcp remove <name>
 m31a mcp list
 m31a mcp enable <name>
 m31a mcp disable <name>
-```
-
-### `m31a extensions`
-
-এলিয়াস: `m31a extension`।
-
-```text
-m31a extensions install <source>
-m31a extensions uninstall <name>
-m31a extensions list
-m31a extensions update [name]
-m31a extensions disable <name>
-m31a extensions enable <name>
-m31a extensions link <path>
-m31a extensions new <name>
-m31a extensions validate <path>
-m31a extensions config <name>
 ```
 
 ### `m31a skills`

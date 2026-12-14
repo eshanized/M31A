@@ -97,7 +97,7 @@ describe('useMcpStatus', () => {
     expect(result.overriddenScopes).not.toContain('Project');
   });
 
-  it('uses extension provenance when no settings scope defines the server', () => {
+  it('falls back to Runtime / unknown when no settings scope defines the server', () => {
     const settings = {
       isTrusted: true,
       system: { settings: { mcpServers: {} } },
@@ -107,12 +107,8 @@ describe('useMcpStatus', () => {
       merged: { admin: { mcp: {} } },
     } as unknown as SettingsState;
 
-    const result = resolveMcpServerScope(
-      'extension-server',
-      { extension: { id: 'ext' } } as never,
-      settings,
-    );
-    expect(result.scope).toBe('Extension-provided');
+    const result = resolveMcpServerScope('other-server', {}, settings);
+    expect(result.scope).toBe('Runtime / unknown');
   });
 
   it('should initialize with correct values (no servers)', async () => {

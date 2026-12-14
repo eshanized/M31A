@@ -53,14 +53,6 @@ description: सामान्य M31A ऑपरेशनल विफलता
 4. `mcp.allowed`, `mcp.excluded`, और `--allowed-mcp-server-names` की समीक्षा करें।
 5. यदि सर्वर OAuth उपयोग करता है तो `/mcp auth` से पुनः प्रमाणित करें।
 
-## एक्सटेंशन स्टार्टअप पर CLI तोड़ता है
-
-1. `m31a -l` से एक्सटेंशन लिस्ट करने के लिए शुरू करें।
-2. लोडेड सेट को `--extensions <list>` से संकीर्ण करें।
-3. संदिग्ध एक्सटेंशन को `m31a extensions disable <name>` से डिसेबल करें।
-4. `m31a extensions validate <path>` से इसकी परिभाषा वैलिडेट करें।
-5. एक्सटेंशन के अंदर हुक और MCP परिभाषाओं को पहले चेक करें।
-
 ## अगले चरण
 
 [समस्या निवारण](/hi/guides/troubleshooting) और [FAQ](/hi/reference/faq) देखें।

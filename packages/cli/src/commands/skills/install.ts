@@ -6,7 +6,7 @@ import chalk from 'chalk';
 import {
   requestConsentNonInteractive,
   skillsConsentString,
-} from '../../config/extensions/consent.js';
+} from '../../ui/utils/interactiveConsent.js';
 
 interface InstallArgs {
   source: string;

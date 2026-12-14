@@ -11,17 +11,12 @@ export enum PolicyDecision {
 /**
  * Valid sources for hook execution
  */
-export type HookSource = 'project' | 'user' | 'system' | 'extension';
+export type HookSource = 'project' | 'user' | 'system';
 
 /**
  * Array of valid hook source values for runtime validation
  */
-const VALID_HOOK_SOURCES: HookSource[] = [
-  'project',
-  'user',
-  'system',
-  'extension',
-];
+const VALID_HOOK_SOURCES: HookSource[] = ['project', 'user', 'system'];
 
 /**
  * Safely extract and validate hook source from input

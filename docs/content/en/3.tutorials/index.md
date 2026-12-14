@@ -21,7 +21,6 @@ If you have not installed M31A yet, start with
 | [Custom MCP server](/en/tutorials/custom-mcp-server) | A minimal stdio MCP server exposing one tool. | 20 min |
 | [Custom skill](/en/tutorials/custom-skill) | A `SKILL.md` that the model activates on demand. | 15 min |
 | [Custom hook](/en/tutorials/custom-hook) | A `BeforeTool` hook that logs and validates calls. | 20 min |
-| [Custom extension](/en/tutorials/custom-extension) | An extension bundling a command, skill, MCP server, and hook. | 25 min |
 | [Headless CI](/en/tutorials/headless-ci) | A CI job that reviews a diff and emits JSON. | 20 min |
 | [Parallel worktrees](/en/tutorials/parallel-worktrees) | Two isolated sessions whose results are merged. | 15 min |
 | [Custom provider](/en/tutorials/custom-provider) | An OpenAI-compatible provider configured by environment and flags. | 15 min |
@@ -45,7 +44,6 @@ If you have not installed M31A yet, start with
 1. [Custom skill](/en/tutorials/custom-skill) for reusable instructions.
 2. [Custom MCP server](/en/tutorials/custom-mcp-server) for external tools and data.
 3. [Custom hook](/en/tutorials/custom-hook) for event-driven automation.
-4. [Custom extension](/en/tutorials/custom-extension) to ship them together.
 
 **Automate or isolate**
 

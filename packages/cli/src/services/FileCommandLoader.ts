@@ -31,8 +31,6 @@ import { sanitizeForDisplay } from '../ui/utils/textUtils.js';
 export interface CommandDirectory {
   path: string;
   kind: CommandKind;
-  extensionName?: string;
-  extensionId?: string;
 }
 
 export interface CommandFileGroup {
@@ -76,12 +74,8 @@ export class FileCommandLoader implements ICommandLoader {
   }
 
   /**
-   * Loads all commands from user, project, and extension directories.
-   * Returns commands in order: user → project → extensions (alphabetically).
-   *
-   * Order is important for conflict resolution in CommandService:
-   * - User/project commands (without extensionName) use "last wins" strategy
-   * - Extension commands (with extensionName) get renamed if conflicts exist
+   * Loads all commands from user and project directories.
+   * Returns commands in order: user → project.
    *
    * @param signal An AbortSignal to cancel the loading process.
    * @returns A promise that resolves to an array of all loaded SlashCommands.
@@ -109,8 +103,6 @@ export class FileCommandLoader implements ICommandLoader {
             path.join(dirInfo.path, file),
             dirInfo.path,
             dirInfo.kind,
-            dirInfo.extensionName,
-            dirInfo.extensionId,
           ),
         );
 
@@ -139,7 +131,7 @@ export class FileCommandLoader implements ICommandLoader {
   }
 
   /**
-   * Lists available .toml command files from user, project, and extension directories.
+   * Lists available .toml command files from user and project directories.
    */
   async listAvailableFiles(): Promise<CommandFileGroup[]> {
     const directories = this.getCommandDirectories();
@@ -184,8 +176,6 @@ export class FileCommandLoader implements ICommandLoader {
         return 'User';
       case CommandKind.WORKSPACE_FILE:
         return 'Project';
-      case CommandKind.EXTENSION_FILE:
-        return `Extension: ${dir.extensionName || 'Unknown'}`;
       default:
         return 'Custom';
     }
@@ -193,8 +183,7 @@ export class FileCommandLoader implements ICommandLoader {
 
   /**
    * Get all command directories in order for loading.
-   * User commands → Project commands → Extension commands
-   * This order ensures extension commands can detect all conflicts.
+   * User commands → Project commands.
    */
   private getCommandDirectories(): CommandDirectory[] {
     const dirs: CommandDirectory[] = [];
@@ -220,23 +209,6 @@ export class FileCommandLoader implements ICommandLoader {
       });
     }
 
-    // 3. Extension commands (processed last to detect all conflicts)
-    if (this.config && (!this.folderTrustEnabled || this.isTrustedFolder)) {
-      const activeExtensions = this.config
-        .getExtensions()
-        .filter((ext) => ext.isActive)
-        .sort((a, b) => a.name.localeCompare(b.name)); // Sort alphabetically for deterministic loading
-
-      const extensionCommandDirs = activeExtensions.map((ext) => ({
-        path: path.join(ext.path, 'commands'),
-        kind: CommandKind.EXTENSION_FILE,
-        extensionName: ext.name,
-        extensionId: ext.id,
-      }));
-
-      dirs.push(...extensionCommandDirs);
-    }
-
     return dirs;
   }
 
@@ -245,15 +217,12 @@ export class FileCommandLoader implements ICommandLoader {
    * @param filePath The absolute path to the .toml file.
    * @param baseDir The root command directory for name calculation.
    * @param kind The CommandKind.
-   * @param extensionName Optional extension name to prefix commands with.
    * @returns A promise resolving to a SlashCommand, or null if the file is invalid.
    */
   private async parseAndAdaptFile(
     filePath: string,
     baseDir: string,
     kind: CommandKind,
-    extensionName?: string,
-    extensionId?: string,
   ): Promise<SlashCommand | null> {
     let fileContent: string;
     try {
@@ -312,15 +281,10 @@ export class FileCommandLoader implements ICommandLoader {
       })
       .join(':');
 
-    // Add extension name tag for extension commands
     const defaultDescription = `Custom command from ${path.basename(filePath)}`;
     let description = validDef.description || defaultDescription;
 
     description = sanitizeForDisplay(description, 100);
-
-    if (extensionName) {
-      description = `[${extensionName}] ${description}`;
-    }
 
     const processors: IPromptProcessor[] = [];
     const usesArgs = validDef.prompt.includes(SHORTHAND_ARGS_PLACEHOLDER);
@@ -354,8 +318,6 @@ export class FileCommandLoader implements ICommandLoader {
       name: baseCommandName,
       description,
       kind,
-      extensionName,
-      extensionId,
       action: async (
         context: CommandContext,
         _args: string,

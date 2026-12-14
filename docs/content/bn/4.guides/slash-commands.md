@@ -27,7 +27,6 @@ description: বিল্ট-ইন M31A স্ল্যাশ কমান্�
 | `/docs` | প্রজেক্ট ডকুমেন্টেশন খুলুন। |
 | `/editor` | পছন্দের এডিটর ইন্টারঅ্যাক্টিভলি বেছে নিন। |
 | `/export-session` | বর্তমান সেশনকে একটি ফাইলে এক্সপোর্ট করুন। |
-| `/extensions` | এক্সটেনশন ম্যানেজ করুন এবং রেজিস্ট্রি এক্সপ্লোর করুন। |
 | `/help` | ইন-অ্যাপ সাহায্য দেখান। |
 | `/hooks` | হুক ম্যানেজ ও ইনস্পেক্ট করুন। |
 | `/impact` | নেটিভ কোড-ইন্টেলিজেন্স ও ডিপেন্ডেন্সি ইমপ্যাক্ট বিশ্লেষণ চালান (`status`, `index`, `file`, `symbol`, `diff`, `explain`)। |
@@ -76,7 +75,6 @@ description: বিল্ট-ইন M31A স্ল্যাশ কমান্�
 | `/chat` | `list`, `save`, `resume` (`load`), `delete`, `share`, `debug`, `checkpoints` |
 | `/commands` | `list`, `reload` |
 | `/directory` | `add`, `show` |
-| `/extensions` | `list`, `update`, `disable`, `enable`, `install`, `link`, `uninstall`, `explore`, `reload`, `config` |
 | `/hooks` | `panel` (`list`, `show`), `enable`, `disable`, `enable-all`, `disable-all` |
 | `/impact` | `status`, `index [--rebuild]`, `file <path>`, `symbol <name> [file]`, `diff [--staged]`, `explain <source> <target>` (`--compact`, `--max-results <n>`, `--json` সমর্থিত) |
 | `/mcp` | `auth`, `list` (`ls`), `desc` (`description`), `schema`, `reload`, `enable`, `disable` |

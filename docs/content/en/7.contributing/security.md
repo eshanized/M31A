@@ -25,7 +25,7 @@ M31A executes code and edits files in your workspace. Its controls are layered:
    plus declarative policy files.
 3. **Sandboxing** — macOS Seatbelt profiles and container sandboxes.
 4. **Secret hygiene** — environment variable redaction and excluded variables.
-5. **Extensions and MCP** — allowlists and admin restrictions for external code.
+5. **MCP** — allowlists and admin restrictions for external code.
 
 See [Sandboxing](/en/guides/sandboxing) and
 [Approval modes](/en/guides/approval-modes) for configuration.
@@ -33,7 +33,7 @@ See [Sandboxing](/en/guides/sandboxing) and
 ## Safe contribution practices
 
 - Never commit API keys, tokens, or webhook URLs.
-- Treat hook commands, MCP servers, skills, and extensions as executable code.
+- Treat hook commands, MCP servers, and skills as executable code.
 - Keep credentials in environment variables or the local credential store.
 - Avoid `--raw-output` with untrusted model output.
 - Use a sandbox when evaluating unfamiliar repositories.

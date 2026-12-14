@@ -27,7 +27,7 @@ M31A सादे Node स्क्रिप्ट्स, TypeScript प्र�
 
 `esbuild.config.js` `packages/cli/index.ts` को `bundle/m31a.js` में बंडल करता है, npm पैकेज का `bin` टार्गेट, `splitting: true` और ESM आउटपुट के साथ। यह `bundle/worker/worker-entry.js` पर Ink वर्कर एंट्री पॉइंट भी बनाता है और WASM लोडर को एम्बेड करता है। `@lydell/node-pty` और `@github/keytar` जैसे नेटिव मॉड्यूल एक्सटर्नल हैं।
 
-`scripts/copy_bundle_assets.js` Seatbelt `.sb` प्रोफाइल्स, कोर पॉलिसी TOMLs को `bundle/policies/` में, बंडल्ड ब्राउज़र MCP एसेट्स, बिल्ट-इन स्किल्स को `bundle/builtin/` में, एक्सटेंशन उदाहरणों को `bundle/examples/` में, और किसी भी रूट `docs/` डायरेक्टरी को कॉपी करता है। `scripts/build_package.js` रूट docs को `packages/core/dist/docs/` में भी कॉपी करता है जब मौजूद हों।
+`scripts/copy_bundle_assets.js` Seatbelt `.sb` प्रोफाइल्स, कोर पॉलिसी TOMLs को `bundle/policies/` में, बंडल्ड ब्राउज़र MCP एसेट्स, बिल्ट-इन स्किल्स को `bundle/builtin/` में, और किसी भी रूट `docs/` डायरेक्टरी को कॉपी करता है। `scripts/build_package.js` रूट docs को `packages/core/dist/docs/` में भी कॉपी करता है जब मौजूद हों।
 
 `npm run bundle` पहले `npm run generate` चलाता है, `@m31a/genai`, `@m31a/core`, और `@m31a/devtools` बनाता है, और esbuild को इनवोक करने से पहले कोर के लिए ब्राउज़र MCP एसेट्स बनाता है।
 

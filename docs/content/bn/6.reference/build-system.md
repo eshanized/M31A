@@ -27,7 +27,7 @@ M31A সাদা Node স্ক্রিপ্ট, TypeScript প্রজে�
 
 `esbuild.config.js` `packages/cli/index.ts`-কে `bundle/m31a.js`-এ বান্ডল করে, npm প্যাকেজের `bin` টার্গেট, `splitting: true` এবং ESM আউটপুটসহ। এটি `bundle/worker/worker-entry.js`-এ Ink ওয়ার্কার এন্ট্রি পয়েন্টও বান্ডল করে এবং WASM লোডার এম্বেড করে। `@lydell/node-pty` এবং `@github/keytar` যেন নেটিভ মডিউল এক্সটার্নাল।
 
-`scripts/copy_bundle_assets.js` Seatbelt `.sb` প্রোফাইল, কোর পলিসি TOML কে `bundle/policies/`-এ, বান্ডেলড ব্রাউজার MCP অ্যাসেট, বিল্ট-ইন স্কিলকে `bundle/builtin/`-এ, এক্সটেনশন উদাহরণকে `bundle/examples/`-এ, এবং যেকোনো রুট `docs/` ডিরেক্টরি কপি করে। `scripts/build_package.js` রুট ডকসকে `packages/core/dist/docs/`-এও কপি করে যখন বিদ্যমান থাকে।
+`scripts/copy_bundle_assets.js` Seatbelt `.sb` প্রোফাইল, কোর পলিসি TOML কে `bundle/policies/`-এ, বান্ডেলড ব্রাউজার MCP অ্যাসেট, বিল্ট-ইন স্কিলকে `bundle/builtin/`-এ, এবং যেকোনো রুট `docs/` ডিরেক্টরি কপি করে। `scripts/build_package.js` রুট ডকসকে `packages/core/dist/docs/`-এও কপি করে যখন বিদ্যমান থাকে।
 
 `npm run bundle` প্রথমে `npm run generate` চলে, `@m31a/genai`, `@m31a/core`, এবং `@m31a/devtools` বান্ডল করে, এবং esbuild ইনভোক করার আগে কোরের জন্য ব্রাউজার MCP অ্যাসেট বানাডে।
 

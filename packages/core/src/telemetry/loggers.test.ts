@@ -15,7 +15,7 @@ import {
 } from '../index.js';
 import { OutputFormat } from '../output/types.js';
 import { logs } from '@opentelemetry/api-logs';
-import type { Config, M31AExtension } from '../config/config.js';
+import type { Config } from '../config/config.js';
 import { ApprovalMode } from '../policy/types.js';
 import {
   logApiError,
@@ -32,15 +32,10 @@ import {
   logRipgrepFallback,
   logToolOutputTruncated,
   logModelRouting,
-  logExtensionEnable,
-  logExtensionDisable,
-  logExtensionInstallEvent,
-  logExtensionUninstall,
   logAgentStart,
   logAgentFinish,
   logWebFetchFallbackAttempt,
   logNetworkRetryAttempt,
-  logExtensionUpdateEvent,
   logHookCall,
 } from './loggers.js';
 import { ToolCallDecision } from './tool-call-decision.js';
@@ -56,10 +51,6 @@ import {
   EVENT_FILE_OPERATION,
   EVENT_RIPGREP_FALLBACK,
   EVENT_MODEL_ROUTING,
-  EVENT_EXTENSION_ENABLE,
-  EVENT_EXTENSION_DISABLE,
-  EVENT_EXTENSION_INSTALL,
-  EVENT_EXTENSION_UNINSTALL,
   EVENT_TOOL_OUTPUT_TRUNCATED,
   EVENT_AGENT_START,
   EVENT_AGENT_FINISH,
@@ -80,16 +71,10 @@ import {
   FileOperationEvent,
   ToolOutputTruncatedEvent,
   ModelRoutingEvent,
-  ExtensionEnableEvent,
-  ExtensionDisableEvent,
-  ExtensionInstallEvent,
-  ExtensionUninstallEvent,
   AgentStartEvent,
   AgentFinishEvent,
   WebFetchFallbackAttemptEvent,
   NetworkRetryAttemptEvent,
-  ExtensionUpdateEvent,
-  EVENT_EXTENSION_UPDATE,
   HookCallEvent,
   EVENT_HOOK_CALL,
   LlmRole,
@@ -99,7 +84,7 @@ import * as metrics from './metrics.js';
 import { FileOperation } from './metrics.js';
 import * as sdk from './sdk.js';
 import { createMockMessageBus } from '../test-utils/mock-message-bus.js';
-import { vi, describe, beforeEach, it, expect, afterEach } from 'vitest';
+import { vi, describe, beforeEach, it, expect } from 'vitest';
 import {
   FinishReason,
   type CallableTool,
@@ -230,11 +215,6 @@ describe('loggers', () => {
       getTargetDir: () => 'target-dir',
       getProxy: () => 'http://test.proxy.com:8080',
       getOutputFormat: () => OutputFormat.JSON,
-      getExtensions: () =>
-        [
-          { name: 'ext-one', id: 'id-one' },
-          { name: 'ext-two', id: 'id-two' },
-        ] as M31AExtension[],
       getMcpClientManager: () => ({
         getMcpServers: () => ({
           'test-server': {
@@ -277,9 +257,6 @@ describe('loggers', () => {
           mcp_tools: undefined,
           mcp_tools_count: undefined,
           output_format: 'json',
-          extension_ids: 'id-one,id-two',
-          extensions_count: 2,
-          extensions: 'ext-one,ext-two',
           auth_type: 'nvidia-nim',
           worktree_active: false,
         },
@@ -1409,7 +1386,6 @@ describe('loggers', () => {
           error: undefined,
           error_type: undefined,
           mcp_server_name: undefined,
-          extension_id: undefined,
           metadata: JSON.stringify(
             {
               model_added_lines: 1,
@@ -1563,7 +1539,6 @@ describe('loggers', () => {
           error: undefined,
           error_type: undefined,
           mcp_server_name: undefined,
-          extension_id: undefined,
           metadata: undefined,
           content_length: undefined,
         },
@@ -1643,7 +1618,6 @@ describe('loggers', () => {
           error: undefined,
           error_type: undefined,
           mcp_server_name: undefined,
-          extension_id: undefined,
           metadata: undefined,
           content_length: 13,
         },
@@ -1722,7 +1696,6 @@ describe('loggers', () => {
           error: undefined,
           error_type: undefined,
           mcp_server_name: undefined,
-          extension_id: undefined,
           metadata: undefined,
           content_length: 13,
         },
@@ -1802,7 +1775,6 @@ describe('loggers', () => {
           tool_type: 'native',
           decision: undefined,
           mcp_server_name: undefined,
-          extension_id: undefined,
           metadata: undefined,
           content_length: errorMessage.length,
         },
@@ -1844,10 +1816,6 @@ describe('loggers', () => {
         createMockMessageBus(),
         false,
         undefined,
-        undefined,
-        undefined,
-        'test-extension',
-        'test-extension-id',
       );
 
       const call: CompletedToolCall = {
@@ -1880,8 +1848,6 @@ describe('loggers', () => {
           'installation.id': 'test-installation-id',
           'event.name': EVENT_TOOL_CALL,
           'event.timestamp': '2025-01-01T00:00:00.000Z',
-          extension_name: 'test-extension',
-          extension_id: 'test-extension-id',
           interactive: false,
           function_name: 'mock_mcp_tool',
           function_args: JSON.stringify(
@@ -2244,220 +2210,6 @@ describe('loggers', () => {
       logModelRouting(mockConfig, event);
       expect(mockLogger.emit).not.toHaveBeenCalled();
       expect(metrics.recordModelRoutingMetrics).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('logExtensionInstall', () => {
-    const mockConfig = {
-      getSessionId: () => 'test-session-id',
-      getUsageStatisticsEnabled: () => true,
-      getContentGeneratorConfig: () => null,
-      isInteractive: () => false,
-      getExperiments: () => undefined,
-      getExperimentsAsync: async () => undefined,
-    } as unknown as Config;
-
-    beforeEach(() => {});
-
-    afterEach(() => {
-      vi.clearAllMocks();
-    });
-
-    it('should log extension install event', async () => {
-      const event = new ExtensionInstallEvent(
-        'testing',
-        'testing-hash',
-        'testing-id',
-        '0.1.0',
-        'git',
-        CoreToolCallStatus.Success,
-      );
-
-      await logExtensionInstallEvent(mockConfig, event);
-
-      expect(mockLogger.emit).toHaveBeenCalledWith({
-        body: 'Installed extension testing',
-        attributes: {
-          'session.id': 'test-session-id',
-          'installation.id': 'test-installation-id',
-          'event.name': EVENT_EXTENSION_INSTALL,
-          'event.timestamp': '2025-01-01T00:00:00.000Z',
-          interactive: false,
-          extension_name: 'testing',
-          extension_version: '0.1.0',
-          extension_source: 'git',
-          status: CoreToolCallStatus.Success,
-        },
-      });
-    });
-  });
-
-  describe('logExtensionUpdate', async () => {
-    const mockConfig = {
-      getSessionId: () => 'test-session-id',
-      getUsageStatisticsEnabled: () => true,
-      getContentGeneratorConfig: () => null,
-      isInteractive: () => false,
-      getExperiments: () => undefined,
-      getExperimentsAsync: async () => undefined,
-    } as unknown as Config;
-
-    beforeEach(() => {});
-
-    afterEach(() => {
-      vi.clearAllMocks();
-    });
-
-    it('should log extension update event', async () => {
-      const event = new ExtensionUpdateEvent(
-        'testing',
-        'testing-hash',
-        'testing-id',
-        '0.1.0',
-        '0.1.1',
-        'git',
-        CoreToolCallStatus.Success,
-      );
-
-      await logExtensionUpdateEvent(mockConfig, event);
-
-      expect(mockLogger.emit).toHaveBeenCalledWith({
-        body: 'Updated extension testing',
-        attributes: {
-          'session.id': 'test-session-id',
-          'installation.id': 'test-installation-id',
-          'event.name': EVENT_EXTENSION_UPDATE,
-          'event.timestamp': '2025-01-01T00:00:00.000Z',
-          interactive: false,
-          extension_name: 'testing',
-          extension_version: '0.1.0',
-          extension_previous_version: '0.1.1',
-          extension_source: 'git',
-          status: CoreToolCallStatus.Success,
-        },
-      });
-    });
-  });
-
-  describe('logExtensionUninstall', async () => {
-    const mockConfig = {
-      getSessionId: () => 'test-session-id',
-      getUsageStatisticsEnabled: () => true,
-      getContentGeneratorConfig: () => null,
-      isInteractive: () => false,
-      getExperiments: () => undefined,
-      getExperimentsAsync: async () => undefined,
-    } as unknown as Config;
-
-    beforeEach(() => {});
-
-    afterEach(() => {
-      vi.clearAllMocks();
-    });
-    it('should log extension uninstall event', async () => {
-      const event = new ExtensionUninstallEvent(
-        'testing',
-        'testing-hash',
-        'testing-id',
-        CoreToolCallStatus.Success,
-      );
-
-      await logExtensionUninstall(mockConfig, event);
-
-      expect(mockLogger.emit).toHaveBeenCalledWith({
-        body: 'Uninstalled extension testing',
-        attributes: {
-          'session.id': 'test-session-id',
-          'installation.id': 'test-installation-id',
-          'event.name': EVENT_EXTENSION_UNINSTALL,
-          'event.timestamp': '2025-01-01T00:00:00.000Z',
-          interactive: false,
-          extension_name: 'testing',
-          status: CoreToolCallStatus.Success,
-        },
-      });
-    });
-  });
-
-  describe('logExtensionEnable', async () => {
-    const mockConfig = {
-      getSessionId: () => 'test-session-id',
-      getUsageStatisticsEnabled: () => true,
-      isInteractive: () => false,
-      getExperiments: () => undefined,
-      getExperimentsAsync: async () => undefined,
-      getContentGeneratorConfig: () => undefined,
-    } as unknown as Config;
-
-    beforeEach(() => {});
-
-    afterEach(() => {
-      vi.clearAllMocks();
-    });
-
-    it('should log extension enable event', async () => {
-      const event = new ExtensionEnableEvent(
-        'testing',
-        'testing-hash',
-        'testing-id',
-        'user',
-      );
-
-      await logExtensionEnable(mockConfig, event);
-
-      expect(mockLogger.emit).toHaveBeenCalledWith({
-        body: 'Enabled extension testing',
-        attributes: {
-          'session.id': 'test-session-id',
-          'installation.id': 'test-installation-id',
-          'event.name': EVENT_EXTENSION_ENABLE,
-          'event.timestamp': '2025-01-01T00:00:00.000Z',
-          interactive: false,
-          extension_name: 'testing',
-          setting_scope: 'user',
-        },
-      });
-    });
-  });
-
-  describe('logExtensionDisable', () => {
-    const mockConfig = {
-      getSessionId: () => 'test-session-id',
-      getUsageStatisticsEnabled: () => true,
-      isInteractive: () => false,
-      getExperiments: () => undefined,
-      getExperimentsAsync: async () => undefined,
-      getContentGeneratorConfig: () => undefined,
-    } as unknown as Config;
-
-    beforeEach(() => {});
-
-    afterEach(() => {
-      vi.clearAllMocks();
-    });
-
-    it('should log extension disable event', async () => {
-      const event = new ExtensionDisableEvent(
-        'testing',
-        'testing-hash',
-        'testing-id',
-        'user',
-      );
-
-      await logExtensionDisable(mockConfig, event);
-
-      expect(mockLogger.emit).toHaveBeenCalledWith({
-        body: 'Disabled extension testing',
-        attributes: {
-          'session.id': 'test-session-id',
-          'installation.id': 'test-installation-id',
-          'event.name': EVENT_EXTENSION_DISABLE,
-          'event.timestamp': '2025-01-01T00:00:00.000Z',
-          interactive: false,
-          extension_name: 'testing',
-          setting_scope: 'user',
-        },
-      });
     });
   });
 

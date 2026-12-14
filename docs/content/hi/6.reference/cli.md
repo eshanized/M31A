@@ -64,12 +64,10 @@ m31a <subcommand> [options]
 | `--list-sessions` | — | इस प्रोजेक्ट के लिए सेशन्स लिस्ट करें और बाहर निकलें। |
 | `--delete-session <index>` | — | इंडेक्स द्वारा सेशन डिलीट करें। |
 
-## एक्सटेंशन और आउटपुट
+## आउटपुट
 
 | विकल्प | एलायस | विवरण |
 | --- | --- | --- |
-| `--extensions <list>` | `-e` | सीमित करें कि कौन से एक्सटेंशन लोड हों। |
-| `--list-extensions` | `-l` | एक्सटेंशन लिस्ट करें और बाहर निकलें। |
 | `--output-format <format>` | `-o` | `text`, `json`, या `stream-json`। |
 | `--screen-reader` | — | प्लेन-टेक्स्ट, स्क्रीन-रीडर-फ्रेंडली आउटपुट। |
 | `--raw-output` | — | आउटपुट सैनिटाइज़ेशन अक्षम करें (सुरक्षा चेतावनी)। |
@@ -98,23 +96,6 @@ m31a mcp remove <name>
 m31a mcp list
 m31a mcp enable <name>
 m31a mcp disable <name>
-```
-
-### `m31a extensions`
-
-एलायस: `m31a extension`。
-
-```text
-m31a extensions install <source>
-m31a extensions uninstall <name>
-m31a extensions list
-m31a extensions update [name]
-m31a extensions disable <name>
-m31a extensions enable <name>
-m31a extensions link <path>
-m31a extensions new <name>
-m31a extensions validate <path>
-m31a extensions config <name>
 ```
 
 ### `m31a skills`

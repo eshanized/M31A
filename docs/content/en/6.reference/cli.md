@@ -67,12 +67,10 @@ execution.
 | `--list-sessions` | — | List sessions for this project and exit. |
 | `--delete-session <index>` | — | Delete a session by index. |
 
-## Extensions and output
+## Output
 
 | Option | Alias | Description |
 | --- | --- | --- |
-| `--extensions <list>` | `-e` | Limit which extensions load. |
-| `--list-extensions` | `-l` | List extensions and exit. |
 | `--output-format <format>` | `-o` | `text`, `json`, or `stream-json`. |
 | `--screen-reader` | — | Plain-text, screen-reader-friendly output. |
 | `--raw-output` | — | Disable output sanitization (security warning). |
@@ -103,23 +101,6 @@ m31a mcp remove <name>
 m31a mcp list
 m31a mcp enable <name>
 m31a mcp disable <name>
-```
-
-### `m31a extensions`
-
-Alias: `m31a extension`.
-
-```text
-m31a extensions install <source>
-m31a extensions uninstall <name>
-m31a extensions list
-m31a extensions update [name]
-m31a extensions disable <name>
-m31a extensions enable <name>
-m31a extensions link <path>
-m31a extensions new <name>
-m31a extensions validate <path>
-m31a extensions config <name>
 ```
 
 ### `m31a skills`

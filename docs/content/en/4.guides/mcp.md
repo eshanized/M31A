@@ -40,7 +40,7 @@ across implementations.
 }
 ```
 
-Server definitions can also come from extensions. `mcp.serverCommand` sets a
+`mcp.serverCommand` sets a
 default launch command, while `mcp.allowed` and `mcp.excluded` filter which
 servers are active.
 

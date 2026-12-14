@@ -172,10 +172,7 @@ describe('McpStatus', () => {
 
   it('renders correctly with a blocked server', async () => {
     const { lastFrame, unmount } = await render(
-      <McpStatus
-        {...baseProps}
-        blockedServers={[{ name: 'server-1', extensionName: 'test-extension' }]}
-      />,
+      <McpStatus {...baseProps} blockedServers={['server-1']} />,
     );
     expect(lastFrame()).toMatchSnapshot();
     unmount();
@@ -192,7 +189,7 @@ describe('McpStatus', () => {
             description: 'A blocked server',
           },
         }}
-        blockedServers={[{ name: 'server-2', extensionName: 'test-extension' }]}
+        blockedServers={['server-2']}
       />,
     );
     expect(lastFrame()).toMatchSnapshot();
@@ -201,11 +198,7 @@ describe('McpStatus', () => {
 
   it('renders only blocked servers when no configured servers exist', async () => {
     const { lastFrame, unmount } = await render(
-      <McpStatus
-        {...baseProps}
-        servers={{}}
-        blockedServers={[{ name: 'server-1', extensionName: 'test-extension' }]}
-      />,
+      <McpStatus {...baseProps} servers={{}} blockedServers={['server-1']} />,
     );
     expect(lastFrame()).toMatchSnapshot();
     unmount();

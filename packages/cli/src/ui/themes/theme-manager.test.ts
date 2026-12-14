@@ -243,56 +243,6 @@ describe('ThemeManager', () => {
     });
   });
 
-  describe('extension themes', () => {
-    it('should register and unregister themes from extensions with namespacing', () => {
-      const extTheme: CustomTheme = {
-        ...validCustomTheme,
-        name: 'ExtensionTheme',
-      };
-      const extensionName = 'test-extension';
-      const namespacedName = `ExtensionTheme (${extensionName})`;
-
-      themeManager.registerExtensionThemes(extensionName, [extTheme]);
-      expect(themeManager.getCustomThemeNames()).toContain(namespacedName);
-      expect(themeManager.isCustomTheme(namespacedName)).toBe(true);
-
-      themeManager.unregisterExtensionThemes(extensionName, [extTheme]);
-      expect(themeManager.getCustomThemeNames()).not.toContain(namespacedName);
-      expect(themeManager.isCustomTheme(namespacedName)).toBe(false);
-    });
-
-    it('should not allow extension themes to overwrite built-in themes even with prefixing', () => {
-      // availableThemes has 'Dracula' and 'M31A'.
-      // We verify that it DOES prefix, so it won't collide even if extension name is similar.
-      themeManager.registerExtensionThemes('Ext', [
-        { ...validCustomTheme, name: 'Theme' },
-      ]);
-      expect(themeManager.getCustomThemeNames()).toContain('Theme (Ext)');
-    });
-
-    it('should allow extension themes and settings themes to coexist', () => {
-      const extTheme: CustomTheme = {
-        ...validCustomTheme,
-        name: 'ExtensionTheme',
-      };
-      const settingsTheme: CustomTheme = {
-        ...validCustomTheme,
-        name: 'SettingsTheme',
-      };
-
-      themeManager.registerExtensionThemes('Ext', [extTheme]);
-      themeManager.loadCustomThemes({ SettingsTheme: settingsTheme });
-
-      expect(themeManager.getCustomThemeNames()).toContain(
-        'ExtensionTheme (Ext)',
-      );
-      expect(themeManager.getCustomThemeNames()).toContain('SettingsTheme');
-
-      expect(themeManager.isCustomTheme('ExtensionTheme (Ext)')).toBe(true);
-      expect(themeManager.isCustomTheme('SettingsTheme')).toBe(true);
-    });
-  });
-
   describe('terminalBackground override', () => {
     it('should store and retrieve terminal background', () => {
       themeManager.setTerminalBackground('#123456');

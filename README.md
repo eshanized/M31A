@@ -60,8 +60,8 @@ can run interactively, from scripts, or through the Agent Client Protocol (ACP).
   recover interrupted turns, and continue supported OpenCode sessions in M31A.
 - **Delegate focused tasks.** Use specialist subagents; experimental agent teams
   can coordinate work with task dependencies and Git worktrees.
-- **Fit into your toolchain.** Connect MCP servers, Agent Skills, extensions,
-  hooks, chat connectors, and ACP clients.
+- **Fit into your toolchain.** Connect MCP servers, Agent Skills, hooks, chat
+  connectors, and ACP clients.
 - **Automate repeatable work.** Run headlessly with JSON output, or use the
   local hub and scheduler for background jobs.
 - **Work remotely.** Pair a private Telegram chat with your local M31A gateway
@@ -372,8 +372,6 @@ covers the provider-specific setup.
   MCP transports. Manage them with `m31a mcp` or `/mcp`.
 - **Agent Skills:** Add reusable instructions in `SKILL.md` files and activate
   them when a task needs a particular workflow.
-- **Extensions:** Package and manage additional M31A capabilities without
-  changing the core runtime.
 - **Lifecycle hooks:** Run trusted commands around agent, model, and tool events
   for validation, logging, or automation.
 - **ACP:** Let an IDE or another compatible client drive M31A through the Agent
@@ -382,7 +380,6 @@ covers the provider-specific setup.
 
 Start with the [MCP guide](./docs/content/en/4.guides/mcp.md),
 [Skills guide](./docs/content/en/4.guides/skills.md),
-[Extensions guide](./docs/content/en/4.guides/extensions.md),
 [Hooks guide](./docs/content/en/4.guides/hooks.md), or
 [ACP guide](./docs/content/en/4.guides/acp.md).
 

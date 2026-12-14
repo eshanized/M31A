@@ -71,14 +71,13 @@ M31A एनवायरनमेंट वेरिएबल्स को सी
 | `M31A_SYSTEM_SETTINGS_PATH` | सिस्टम सेटिंग्स JSON फाइल पथ ओवरराइड करें। |
 | `M31A_TRUSTED_FOLDERS_PATH` | ट्रस्टेड फोल्डर्स JSON फाइल पथ ओवरराइड करें। |
 
-## हब, रिमोट गेटवे और एक्सटेंशन
+## हब और रिमोट गेटवे
 
 | वेरिएबल | उद्देश्य |
 | --- | --- |
 | `M31A_HUB_DATA_DIR` | हब डेमन और शेड्यूल्स के लिए डेटा डायरेक्टरी। |
 | `M31A_REMOTE_DATA_DIR` | M31A Remote Gateway स्टेट (`config.json`, `auth.json`, `sessions.json`, `tasks.json`) के लिए डेटा डायरेक्टरी। |
 | `M31A_REMOTE_CLOUD_URL` | `m31a remote connect` / `m31a remote start --cloud` के लिए डिफॉल्ट सेल्फ-होस्टेड M31A Remote Cloud रिले URL। |
-| `M31A_EXTENSION_REGISTRY_URI` | एक्सटेंशन रजिस्ट्री URI ओवरराइड करें। |
 
 ## वेब और DevTools
 

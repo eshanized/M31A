@@ -299,10 +299,7 @@ const listAction = async (
     authStatus,
     enablementState,
     errors,
-    blockedServers: blockedMcpServers.map((s) => ({
-      name: s.name,
-      extensionName: s.extensionName,
-    })),
+    blockedServers: blockedMcpServers,
     discoveryInProgress,
     connectingServers,
     showDescriptions: Boolean(showDescriptions),

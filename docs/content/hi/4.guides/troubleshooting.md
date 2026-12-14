@@ -45,11 +45,10 @@ description: सामान्य M31A इंस्टॉलेशन, प्�
 - यदि कॉन्टेक्स्ट बहुत बड़ा हो जाता है, तो `/compress` उपयोग करें और `model.compressionThreshold` की समीक्षा करें।
 - यदि पुराने सेशन गायब हो जाते हैं तो `general.sessionRetention` जांचें।
 
-## एक्सटेंशन और MCP समस्याएं
+## MCP समस्याएं
 
 - सर्वर इंस्पेक्ट करने के लिए `m31a mcp list` और `/mcp schema` चलाएं।
-- `/mcp reload` या `/extensions reload` से रीलोड करें।
-- `m31a extensions validate <path>` से लोकल एक्सटेंशन वैलिडेट करें।
+- `/mcp reload` से रीलोड करें।
 
 ## अभी भी अटके हुए हैं
 

@@ -116,7 +116,6 @@ describe('handleAtCommand with Agents', () => {
         getReadManyFilesExcludes: () => [],
       }),
       getUsageStatisticsEnabled: () => false,
-      getEnableExtensionReloading: () => false,
       getResourceRegistry: () => ({
         findResourceByUri: () => undefined,
         getAllResources: () => [],

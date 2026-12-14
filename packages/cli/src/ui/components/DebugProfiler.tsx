@@ -165,16 +165,6 @@ const DebugProfilerInner: React.FC = () => {
       appEvents.on(eventName, handler);
     }
 
-    // Register handlers for extension lifecycle events emitted on coreEvents
-    // but not part of the CoreEvent enum, to prevent false-positive idle warnings.
-    const extensionEvents = [
-      'extensionsStarting',
-      'extensionsStopping',
-    ] as const;
-    for (const eventName of extensionEvents) {
-      coreEvents.on(eventName, handler);
-    }
-
     return () => {
       stdin.off('data', handler);
       stdout.off('resize', handler);
@@ -185,10 +175,6 @@ const DebugProfilerInner: React.FC = () => {
 
       for (const eventName of Object.values(AppEvent)) {
         appEvents.off(eventName, handler);
-      }
-
-      for (const eventName of extensionEvents) {
-        coreEvents.off(eventName, handler);
       }
 
       profiler.profilersActive--;

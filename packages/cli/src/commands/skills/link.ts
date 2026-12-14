@@ -6,7 +6,7 @@ import { exitCli } from '../utils.js';
 import {
   requestConsentNonInteractive,
   skillsConsentString,
-} from '../../config/extensions/consent.js';
+} from '../../ui/utils/interactiveConsent.js';
 import { linkSkill } from '../../utils/skillUtils.js';
 
 interface LinkArgs {

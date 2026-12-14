@@ -127,8 +127,6 @@ or run `/shortcuts`.
 
 | Action | Default keys |
 | --- | --- |
-| Update extension | `I` |
-| Link extension | `L` |
 | Dump current frame | `F8` |
 | Start / stop recording | `F6`, `F7` |
 | Open command palette | `Ctrl+Shift+P`, `Alt+P` |

@@ -87,14 +87,13 @@ internal and test-only variables exist. Project `.env` files can be ignored with
 | `M31A_DEVTOOLS_PORT` | Override the `@m31a/devtools` inspector port. |
 | `M31A_DEVTOOLS_INCLUDE_LOCALHOST` | Allow localhost traffic capture in `@m31a/devtools`. |
 
-## Hub, remote gateway, and extensions
+## Hub and remote gateway
 
 | Variable | Purpose |
 | --- | --- |
 | `M31A_HUB_DATA_DIR` | Data directory for the hub daemon and schedules. |
 | `M31A_REMOTE_DATA_DIR` | Data directory for M31A Remote Gateway state (`config.json`, `auth.json`, `sessions.json`, `tasks.json`). |
 | `M31A_REMOTE_CLOUD_URL` | Default self-hosted M31A Remote Cloud relay URL for `m31a remote connect` / `m31a remote start --cloud`. |
-| `M31A_EXTENSION_REGISTRY_URI` | Override the extension registry URI. |
 
 ## Telemetry and observability
 

@@ -1,5 +1,4 @@
 import type { CommandContext } from '../commands/types.js';
-import type { ExtensionUpdateAction } from '../state/extensions.js';
 
 /**
  * Creates a UI context object with no-op functions.
@@ -29,9 +28,7 @@ export function createNonInteractiveUI(): CommandContext['ui'] {
     toggleVimEnabled: async () => false,
     reloadCommands: () => {},
     openAgentConfigDialog: () => {},
-    extensionsUpdateState: new Map(),
-    dispatchExtensionStateUpdate: (_action: ExtensionUpdateAction) => {},
-    addConfirmUpdateExtensionRequest: (_request) => {},
+    addConfirmUpdateRequest: (_request) => {},
     setConfirmationRequest: (_request) => {},
     removeComponent: () => {},
     toggleBackgroundTasks: () => {},

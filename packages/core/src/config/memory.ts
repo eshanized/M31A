@@ -1,6 +1,5 @@
 export interface HierarchicalMemory {
   global?: string;
-  extension?: string;
   project?: string;
   userProjectMemory?: string;
 }
@@ -21,9 +20,6 @@ export function flattenMemory(memory?: string | HierarchicalMemory): string {
       name: 'Private Project Memory',
       content: memory.userProjectMemory.trim(),
     });
-  }
-  if (memory.extension?.trim()) {
-    sections.push({ name: 'Extension', content: memory.extension.trim() });
   }
   if (memory.project?.trim()) {
     sections.push({ name: 'Project', content: memory.project.trim() });

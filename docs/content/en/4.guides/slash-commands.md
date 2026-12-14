@@ -27,7 +27,6 @@ settings or feature flags.
 | `/docs` | Open project documentation. |
 | `/editor` | Pick the preferred editor interactively. |
 | `/export-session` | Export the current session to a file. |
-| `/extensions` | Manage extensions and explore the registry. |
 | `/help` | Show in-app help. |
 | `/hooks` | Manage and inspect hooks. |
 | `/impact` | Run native code-intelligence and dependency impact analysis (`status`, `index`, `file`, `symbol`, `diff`, `explain`). |
@@ -94,7 +93,6 @@ Several commands accept a second keyword:
 | `/chat` | `list`, `save`, `resume` (`load`), `delete`, `share`, `debug`, `checkpoints` |
 | `/commands` | `list`, `reload` |
 | `/directory` | `add`, `show` |
-| `/extensions` | `list`, `update`, `disable`, `enable`, `install`, `link`, `uninstall`, `explore`, `reload`, `config` |
 | `/hooks` | `panel` (`list`, `show`), `enable`, `disable`, `enable-all`, `disable-all` |
 | `/impact` | `status`, `index [--rebuild]`, `file <path>`, `symbol <name> [file]`, `diff [--staged]`, `explain <source> <target>` (supports `--compact`, `--max-results <n>`, `--json`) |
 | `/mcp` | `auth`, `list` (`ls`), `desc` (`description`), `schema`, `reload`, `enable`, `disable` |

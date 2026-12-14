@@ -37,7 +37,7 @@ If the daemon crashes (`os error 61`), the pseudo-terminal is destroyed. Even if
 When testing the M31A with `agent-tui`, there are several strict requirements to ensure deterministic and accurate behavior:
 
 1. **Build Before Running**: `agent-tui` runs the built JS files, not TypeScript. You **MUST** run `npm run build` or `npm run build:all` after making code changes and before launching the CLI with `agent-tui`.
-2. **Bypass Trust Modals**: Always pass `M31A_TRUST_WORKSPACE=true` in the environment. If you don't, any new project-level agents or extensions will trigger a full-screen "Acknowledge and Enable" modal. This modal steals focus, swallows automation keystrokes, and causes `agent-tui wait` commands to time out.
+2. **Bypass Trust Modals**: Always pass `M31A_TRUST_WORKSPACE=true` in the environment. If you don't, any new project-level agents will trigger a full-screen "Acknowledge and Enable" modal. This modal steals focus, swallows automation keystrokes, and causes `agent-tui wait` commands to time out.
 3. **Isolated Environments**: If you need to test without real user credentials or existing agents interfering, isolate the global settings using `M31A_HOME=<some-test-dir>`.
 4. **Testing State Deltas (e.g., Reloads)**: If you are testing features that report deltas (e.g., `/agents reload` outputting "1 new local subagent"), you **MUST**:
    - Start the CLI *first* so it establishes its baseline registry.

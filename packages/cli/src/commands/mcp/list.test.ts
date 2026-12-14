@@ -15,8 +15,6 @@ import {
   type AdminControlsSettings,
 } from '@m31a/core';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { ExtensionStorage } from '../../config/extensions/storage.js';
-import { ExtensionManager } from '../../config/extension-manager.js';
 import { McpServerEnablementManager } from '../../config/mcp/index.js';
 import { createMockSettings } from '../../test-utils/settings.js';
 
@@ -28,12 +26,6 @@ vi.mock('../../config/settings.js', async (importOriginal) => {
     loadSettings: vi.fn(),
   };
 });
-vi.mock('../../config/extensions/storage.js', () => ({
-  ExtensionStorage: {
-    getUserExtensionsDir: vi.fn(),
-  },
-}));
-vi.mock('../../config/extension-manager.js');
 vi.mock('@m31a/core', async (importOriginal) => {
   const original = await importOriginal<typeof import('@m31a/core')>();
   return {
@@ -69,21 +61,14 @@ vi.mock('../utils.js', () => ({
   exitCli: vi.fn(),
 }));
 
-const mockedGetUserExtensionsDir =
-  ExtensionStorage.getUserExtensionsDir as Mock;
 const mockedLoadSettings = loadSettings as Mock;
 const mockedCreateTransport = createTransport as Mock;
 const MockedClient = Client as Mock;
-const MockedExtensionManager = ExtensionManager as Mock;
 
 interface MockClient {
   connect: Mock;
   ping: Mock;
   close: Mock;
-}
-
-interface MockExtensionManager {
-  loadExtensions: Mock;
 }
 
 interface MockTransport {
@@ -92,7 +77,6 @@ interface MockTransport {
 
 describe('mcp list command', () => {
   let mockClient: MockClient;
-  let mockExtensionManager: MockExtensionManager;
   let mockTransport: MockTransport;
 
   beforeEach(() => {
@@ -111,15 +95,8 @@ describe('mcp list command', () => {
       ping: vi.fn(),
       close: vi.fn(),
     };
-    mockExtensionManager = {
-      loadExtensions: vi.fn(),
-    };
-
     MockedClient.mockImplementation(() => mockClient);
-    MockedExtensionManager.mockImplementation(() => mockExtensionManager);
     mockedCreateTransport.mockResolvedValue(mockTransport);
-    mockExtensionManager.loadExtensions.mockReturnValue([]);
-    mockedGetUserExtensionsDir.mockReturnValue('/mocked/extensions/dir');
   });
 
   afterEach(() => {
@@ -268,40 +245,6 @@ describe('mcp list command', () => {
     );
     expect(mockClient.ping).toHaveBeenCalledWith(
       expect.objectContaining({ timeout: 5000 }),
-    );
-  });
-
-  it('should merge extension servers with config servers', async () => {
-    mockedLoadSettings.mockReturnValue(
-      createMockSettings({
-        mcpServers: {
-          'config-server': { command: '/config/server' },
-        },
-        isTrusted: true,
-      }),
-    );
-
-    mockExtensionManager.loadExtensions.mockReturnValue([
-      {
-        name: 'test-extension',
-        mcpServers: { 'extension-server': { command: '/ext/server' } },
-      },
-    ]);
-
-    mockClient.connect.mockResolvedValue(undefined);
-    mockClient.ping.mockResolvedValue(undefined);
-
-    await listMcpServers();
-
-    expect(debugLogger.log).toHaveBeenCalledWith(
-      expect.stringContaining(
-        'config-server: /config/server  (stdio) - Connected',
-      ),
-    );
-    expect(debugLogger.log).toHaveBeenCalledWith(
-      expect.stringContaining(
-        'extension-server (from test-extension): /ext/server  (stdio) - Connected',
-      ),
     );
   });
 

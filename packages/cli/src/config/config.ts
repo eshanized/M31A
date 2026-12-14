@@ -4,7 +4,6 @@ import process from 'node:process';
 import * as path from 'node:path';
 import { execa } from 'execa';
 import { mcpCommand } from '../commands/mcp.js';
-import { extensionsCommand } from '../commands/extensions.js';
 import { skillsCommand } from '../commands/skills.js';
 import { hooksCommand } from '../commands/hooks.js';
 import { modelsCommand } from '../commands/models.js';
@@ -40,8 +39,6 @@ import {
   getAdminErrorMessage,
   isHeadlessMode,
   Config,
-  SimpleExtensionLoader,
-  resolveToRealPath,
   applyAdminAllowlist,
   applyRequiredServers,
   getAdminBlockedMcpServersMessage,
@@ -81,12 +78,7 @@ import {
   createPolicyEngineConfig,
   resolveWorkspacePolicyState,
 } from './policy.js';
-import { ExtensionManager } from './extension-manager.js';
 import { McpServerEnablementManager } from './mcp/mcpServerEnablement.js';
-import type { ExtensionEvents } from '@m31a/core/src/utils/extensionLoader.js';
-import { requestConsentNonInteractive } from './extensions/consent.js';
-import { promptForSetting } from './extensions/extensionSettings.js';
-import type { EventEmitter } from 'node:stream';
 import type { ProviderConfigInput } from '@m31a/core/src/providers/types.js';
 import { runExitCleanup } from '../utils/cleanup.js';
 
@@ -109,8 +101,6 @@ export interface CliArgs {
   allowedTools: string[] | undefined;
   acp?: boolean;
   experimentalAcp?: boolean;
-  extensions: string[] | undefined;
-  listExtensions: boolean | undefined;
   listModels?: boolean | undefined;
   resume: string | typeof RESUME_LATEST | undefined;
   sessionFile?: string | undefined;
@@ -201,7 +191,6 @@ export async function parseArguments(
     .middleware((argv) => {
       const commandModules = [
         mcpCommand,
-        extensionsCommand,
         skillsCommand,
         hooksCommand,
         modelsCommand,
@@ -245,7 +234,6 @@ export async function parseArguments(
       }
       if (
         argv['list-models'] ||
-        argv['list-extensions'] ||
         argv['list-sessions'] ||
         argv['delete-session']
       ) {
@@ -303,7 +291,6 @@ export async function parseArguments(
     });
 
   yargsInstance.command(mcpCommand);
-  yargsInstance.command(extensionsCommand);
   yargsInstance.command(skillsCommand);
   yargsInstance.command(hooksCommand);
   yargsInstance.command(modelsCommand);
@@ -423,20 +410,6 @@ export async function parseArguments(
           description:
             '[DEPRECATED: Use Policy Engine instead] Tools that are allowed to run without confirmation',
           coerce: coerceCommaSeparated,
-        })
-        .option('extensions', {
-          alias: 'e',
-          type: 'array',
-          string: true,
-          nargs: 1,
-          description:
-            'A list of extensions to use. If not provided, all extensions are used.',
-          coerce: coerceCommaSeparated,
-        })
-        .option('list-extensions', {
-          alias: 'l',
-          type: 'boolean',
-          description: 'List all available extensions and exit.',
         })
         .option('list-models', {
           type: 'boolean',
@@ -623,8 +596,6 @@ export async function parseArguments(
       Boolean(result['isCommand']) ||
       Boolean(result['listModels']) ||
       Boolean(result['list-models']) ||
-      Boolean(result['listExtensions']) ||
-      Boolean(result['list-extensions']) ||
       Boolean(result['listSessions']) ||
       Boolean(result['list-sessions']) ||
       Boolean(result['deleteSession']) ||
@@ -747,7 +718,6 @@ export interface LoadCliConfigOptions {
     disabled?: string[];
   };
   worktreeSettings?: WorktreeSettings;
-  skipExtensions?: boolean;
   loadedSettings?: LoadedSettings;
 }
 
@@ -757,12 +727,7 @@ export async function loadCliConfig(
   argv: CliArgs,
   options: LoadCliConfigOptions = {},
 ): Promise<Config> {
-  const {
-    cwd = process.cwd(),
-    projectHooks,
-    skipExtensions = false,
-    loadedSettings,
-  } = options;
+  const { cwd = process.cwd(), projectHooks, loadedSettings } = options;
   const debugMode = isDebugMode(argv);
 
   const worktreeSettings =
@@ -807,38 +772,6 @@ export async function loadCliConfig(
   const includeDirectories = (settings.context?.includeDirectories || [])
     .map(resolvePath)
     .concat((argv.includeDirectories || []).map(resolvePath));
-
-  let extensionManager: ExtensionManager | undefined;
-  if (!skipExtensions) {
-    extensionManager = new ExtensionManager({
-      settings,
-      requestConsent: requestConsentNonInteractive,
-      requestSetting: promptForSetting,
-      workspaceDir: cwd,
-      enabledExtensionOverrides: argv.extensions,
-      // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-      eventEmitter: coreEvents as EventEmitter<ExtensionEvents>,
-      clientVersion: await getVersion(),
-    });
-    await extensionManager.loadExtensions();
-  }
-
-  const extensionPlanSettings = extensionManager
-    ?.getExtensions()
-    ?.find((ext) => ext.isActive && ext.plan?.directory)?.plan;
-
-  let extensionRegistryURI =
-    process.env['M31A_EXTENSION_REGISTRY_URI'] ??
-    (trustedFolder ? settings.experimental?.extensionRegistryURI : undefined);
-
-  if (extensionRegistryURI && !extensionRegistryURI.startsWith('http')) {
-    extensionRegistryURI = resolveToRealPath(
-      path.resolve(cwd, resolvePath(extensionRegistryURI)),
-    );
-  }
-
-  const finalExtensionLoader =
-    extensionManager ?? new SimpleExtensionLoader([]);
 
   const question = argv.promptInteractive || argv.prompt || '';
 
@@ -1070,7 +1003,6 @@ export async function loadCliConfig(
   const ptyInfo = await getPty();
 
   const mcpEnabled = settings.admin?.mcp?.enabled ?? true;
-  const extensionsEnabled = settings.admin?.extensions?.enabled ?? true;
   const adminSkillsEnabled = settings.admin?.skills?.enabled ?? true;
 
   // Create MCP enablement manager and callbacks
@@ -1193,7 +1125,6 @@ export async function loadCliConfig(
     mcpServers,
     mcpEnablementCallbacks,
     mcpEnabled,
-    extensionsEnabled,
     agents: settings.agents,
     adminSkillsEnabled,
     allowedMcpServers: mcpEnabled
@@ -1247,13 +1178,8 @@ export async function loadCliConfig(
     maxSessionTurns: settings.model?.maxSessionTurns,
     requestTimeoutMs: settings.model?.requestTimeoutMs,
 
-    listExtensions: argv.listExtensions || false,
     listSessions: argv.listSessions || false,
     deleteSession: argv.deleteSession,
-    enabledExtensions: argv.extensions,
-    extensionLoader: finalExtensionLoader,
-    extensionRegistryURI,
-    enableExtensionReloading: settings.experimental?.extensionReloading,
     enableAgents: settings.experimental?.enableAgents,
     plan: settings.general?.plan?.enabled ?? true,
     voiceMode: settings.experimental?.voiceMode,
@@ -1262,9 +1188,7 @@ export async function loadCliConfig(
     directWebFetch: settings.experimental?.directWebFetch,
     web: settings.web,
     lsp: buildCliLspConfig(settings, loadedSettings),
-    planSettings: settings.general?.plan?.directory
-      ? settings.general.plan
-      : (extensionPlanSettings ?? settings.general?.plan),
+    planSettings: settings.general?.plan,
     enableEventDrivenScheduler: true,
     skillsSupport: settings.skills?.enabled ?? true,
     disabledSkills: settings.skills?.disabled,

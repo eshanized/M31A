@@ -24,20 +24,17 @@ describe('SlashCommandResolver', () => {
       expect(conflicts).toHaveLength(0);
     });
 
-    it('should rename extension commands when they conflict with built-in', () => {
+    it('should rename skill commands when they conflict with built-in', () => {
       const builtin = createMockCommand('deploy', CommandKind.BUILT_IN);
-      const extension = {
-        ...createMockCommand('deploy', CommandKind.EXTENSION_FILE),
-        extensionName: 'firebase',
-      };
+      const skill = createMockCommand('deploy', CommandKind.SKILL);
 
       const { finalCommands, conflicts } = SlashCommandResolver.resolve([
         builtin,
-        extension,
+        skill,
       ]);
 
       expect(finalCommands.map((c) => c.name)).toContain('deploy');
-      expect(finalCommands.map((c) => c.name)).toContain('firebase:deploy');
+      expect(finalCommands.map((c) => c.name)).toContain('skill.deploy');
       expect(conflicts).toHaveLength(1);
     });
 
@@ -153,66 +150,22 @@ describe('SlashCommandResolver', () => {
 
     it('should apply numeric suffixes when renames also conflict', () => {
       const user1 = createMockCommand('deploy', CommandKind.USER_FILE);
-      const user2 = createMockCommand('gcp:deploy', CommandKind.USER_FILE);
-      const extension = {
-        ...createMockCommand('deploy', CommandKind.EXTENSION_FILE),
-        extensionName: 'gcp',
+      const user2 = createMockCommand('gcp.deploy', CommandKind.USER_FILE);
+      const mcp = {
+        ...createMockCommand('deploy', CommandKind.MCP_PROMPT),
+        mcpServerName: 'gcp',
       };
 
       const { finalCommands } = SlashCommandResolver.resolve([
         user1,
         user2,
-        extension,
+        mcp,
       ]);
 
-      expect(finalCommands.find((c) => c.name === 'gcp:deploy1')).toBeDefined();
+      expect(finalCommands.find((c) => c.name === 'gcp.deploy1')).toBeDefined();
     });
 
-    it('should prefix skills with extension name when they conflict with built-in', () => {
-      const builtin = createMockCommand('chat', CommandKind.BUILT_IN);
-      const skill = {
-        ...createMockCommand('chat', CommandKind.SKILL),
-        extensionName: 'workspace',
-      };
-
-      const { finalCommands } = SlashCommandResolver.resolve([builtin, skill]);
-
-      const names = finalCommands.map((c) => c.name);
-      expect(names).toContain('chat');
-      expect(names).toContain('workspace:chat');
-    });
-
-    it('should ALWAYS prefix extension skills even if no conflict exists', () => {
-      const skill = {
-        ...createMockCommand('chat', CommandKind.SKILL),
-        extensionName: 'workspace',
-      };
-
-      const { finalCommands } = SlashCommandResolver.resolve([skill]);
-
-      const names = finalCommands.map((c) => c.name);
-      expect(names).toContain('workspace:chat');
-      expect(names).not.toContain('chat');
-    });
-
-    it('should use numeric suffixes if prefixed skill names collide', () => {
-      const skill1 = {
-        ...createMockCommand('chat', CommandKind.SKILL),
-        extensionName: 'workspace',
-      };
-      const skill2 = {
-        ...createMockCommand('chat', CommandKind.SKILL),
-        extensionName: 'workspace',
-      };
-
-      const { finalCommands } = SlashCommandResolver.resolve([skill1, skill2]);
-
-      const names = finalCommands.map((c) => c.name);
-      expect(names).toContain('workspace:chat');
-      expect(names).toContain('workspace:chat1');
-    });
-
-    it('should NOT prefix skills with "skill" when extension name is missing', () => {
+    it('should prefix skills when they conflict with built-in', () => {
       const builtin = createMockCommand('chat', CommandKind.BUILT_IN);
       const skill = createMockCommand('chat', CommandKind.SKILL);
 
@@ -220,7 +173,29 @@ describe('SlashCommandResolver', () => {
 
       const names = finalCommands.map((c) => c.name);
       expect(names).toContain('chat');
-      expect(names).toContain('chat1');
+      expect(names).toContain('skill.chat');
+    });
+
+    it('should use numeric suffixes if prefixed skill names collide', () => {
+      const skill1 = createMockCommand('chat', CommandKind.SKILL);
+      const skill2 = createMockCommand('chat', CommandKind.SKILL);
+
+      const { finalCommands } = SlashCommandResolver.resolve([skill1, skill2]);
+
+      const names = finalCommands.map((c) => c.name);
+      expect(names).toContain('skill.chat');
+      expect(names).toContain('skill.chat1');
+    });
+
+    it('should prefix skills with "skill" when they conflict with a built-in', () => {
+      const builtin = createMockCommand('chat', CommandKind.BUILT_IN);
+      const skill = createMockCommand('chat', CommandKind.SKILL);
+
+      const { finalCommands } = SlashCommandResolver.resolve([builtin, skill]);
+
+      const names = finalCommands.map((c) => c.name);
+      expect(names).toContain('chat');
+      expect(names).toContain('skill.chat');
     });
   });
 });

@@ -37,7 +37,6 @@ description: कॉन्फ़िगरेशन, agent workflows, browser auto
 - [MCP](/hi/guides/mcp)
 - [Skills](/hi/guides/skills)
 - [Hooks](/hi/guides/hooks)
-- [Extensions](/hi/guides/extensions)
 - [ACP](/hi/guides/acp)
 - [Hub और scheduling](/hi/guides/hub-and-scheduling)
 - [Connectors](/hi/guides/connectors)

@@ -767,7 +767,6 @@ async function buildExistingSkillsSummary(
       const userSkillsDir = Storage.getUserSkillsDir();
       const globalSkills: string[] = [];
       const workspaceSkills: string[] = [];
-      const extensionSkills: string[] = [];
       const builtinSkills: string[] = [];
 
       for (const s of discoveredSkills) {
@@ -776,11 +775,6 @@ async function buildExistingSkillsSummary(
           builtinSkills.push(`- **${s.name}**: ${s.description}`);
         } else if (loc.startsWith(userSkillsDir)) {
           globalSkills.push(`- **${s.name}**: ${s.description} (${loc})`);
-        } else if (
-          loc.includes('/extensions/') ||
-          loc.includes('\\extensions\\')
-        ) {
-          extensionSkills.push(`- **${s.name}**: ${s.description}`);
         } else {
           workspaceSkills.push(`- **${s.name}**: ${s.description} (${loc})`);
         }
@@ -794,11 +788,6 @@ async function buildExistingSkillsSummary(
       if (workspaceSkills.length > 0) {
         sections.push(
           `## Workspace Skills (.m31a/skills — do NOT duplicate)\n${workspaceSkills.join('\n')}`,
-        );
-      }
-      if (extensionSkills.length > 0) {
-        sections.push(
-          `## Extension Skills (from installed extensions — do NOT duplicate)\n${extensionSkills.join('\n')}`,
         );
       }
       if (builtinSkills.length > 0) {

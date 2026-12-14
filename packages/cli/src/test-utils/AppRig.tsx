@@ -14,7 +14,6 @@ import {
   makeFakeConfig,
   type Config,
   type ConfigParameters,
-  ExtensionLoader,
   AuthType,
   ApprovalMode,
   createPolicyEngineConfig,
@@ -26,7 +25,6 @@ import {
   createContentGenerator,
   debugLogger,
   CoreToolCallStatus,
-  IntegrityDataStatus,
 } from '@m31a/core';
 import {
   type MockShellCommand,
@@ -106,19 +104,6 @@ vi.mock('../ui/auth/useAuth.js', () => ({
   }),
   validateAuthMethodWithSettings: () => null,
 }));
-
-// A minimal mock ExtensionManager to satisfy AppContainer's forceful cast
-class MockExtensionManager extends ExtensionLoader {
-  getExtensions = vi.fn().mockReturnValue([]);
-  setRequestConsent = vi.fn();
-  setRequestSetting = vi.fn();
-  integrityManager = {
-    verifyExtensionIntegrity: vi
-      .fn()
-      .mockResolvedValue(IntegrityDataStatus.VERIFIED),
-    storeExtensionIntegrity: vi.fn().mockResolvedValue(undefined),
-  };
-}
 
 // Mock M31aRespondingSpinner to disable animations (avoiding 'act()' warnings) without triggering screen reader mode.
 vi.mock('../ui/components/M31aRespondingSpinner.js', async () => {
@@ -210,7 +195,6 @@ export class AppRig {
       approvalMode,
       policyEngineConfig,
       enableEventDrivenScheduler: true,
-      extensionLoader: new MockExtensionManager(),
       excludeTools: this.options.configOverrides?.excludeTools,
       useAlternateBuffer: false,
       ...this.options.configOverrides,

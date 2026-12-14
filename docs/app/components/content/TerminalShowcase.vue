@@ -89,8 +89,8 @@ const copyByLocale: Record<string, {
       {
         icon: 'M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5',
         title: 'Extensible by design',
-        text: 'MCP servers, skills, hooks, extensions, ACP, and a background hub plug into the same core runtime.',
-        to: '/concepts/extension-model',
+        text: 'MCP servers, skills, hooks, ACP, and a background hub plug into the same core runtime.',
+        to: '/guides/mcp',
       },
       {
         icon: 'M21 12a9 9 0 11-3-6.7L21 8M21 3v5h-5',
@@ -153,8 +153,8 @@ const copyByLocale: Record<string, {
       {
         icon: 'M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5',
         title: 'ডিজাইন থেকেই এক্সটেনসিবল',
-        text: 'MCP সার্ভার, স্কিল, হুক, এক্সটেনশন, ACP এবং ব্যাকগ্রাউন্ড হাব একই কোর রানটাইমে যুক্ত হয়।',
-        to: '/concepts/extension-model',
+        text: 'MCP সার্ভার, স্কিল, হুক, ACP এবং ব্যাকগ্রাউন্ড হাব একই কোর রানটাইমে যুক্ত হয়।',
+        to: '/guides/mcp',
       },
       {
         icon: 'M21 12a9 9 0 11-3-6.7L21 8M21 3v5h-5',
@@ -217,8 +217,8 @@ const copyByLocale: Record<string, {
       {
         icon: 'M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5',
         title: 'डिज़ाइन द्वारा एक्सटेंसिबल',
-        text: 'MCP सर्वर, स्किल्स, हुक्स, एक्सटेंशन, ACP और बैकग्राउंड हब एक ही कोर रनटाइम में जुड़ते हैं।',
-        to: '/concepts/extension-model',
+        text: 'MCP सर्वर, स्किल्स, हुक्स, ACP और बैकग्राउंड हब एक ही कोर रनटाइम में जुड़ते हैं।',
+        to: '/guides/mcp',
       },
       {
         icon: 'M21 12a9 9 0 11-3-6.7L21 8M21 3v5h-5',
