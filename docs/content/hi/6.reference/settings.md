@@ -265,7 +265,7 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 यह generated सूची हर documented leaf setting, उसका schema type, default value और restart requirement दिखाती है। Settings schema ही source of truth।
 
 <!-- SETTINGS-AUTOGEN:START -->
-| Setting path | प्रकार | डिफ़ॉल्ट | Restart आवश्यक |
+| Setting path | प्रकार | डिफ़ॉल्ट | रिस्टार्ट आवश्यक |
 | --- | --- | --- | --- |
 | `policyPaths` | `array` | `[]` | नहीं |
 | `adminPolicyPaths` | `array` | `[]` | नहीं |
