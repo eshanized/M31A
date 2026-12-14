@@ -469,4 +469,67 @@ and another line.
       'A multi-line description: with an unquoted colon on an unindented line and another line.',
     );
   });
+
+  it('should parse applicability tags from YAML frontmatter (issue #192)', async () => {
+    const skillDir = path.join(testRootDir, 'tagged-skill');
+    await fs.mkdir(skillDir, { recursive: true });
+    await fs.writeFile(
+      path.join(skillDir, 'SKILL.md'),
+      `---
+name: tagged-skill
+description: A tagged skill
+applicability: [Next, frontend, accessibility, "bad tag!", NEXT]
+---
+# Body
+`,
+    );
+
+    const skills = await loadSkillsFromDir(testRootDir);
+    const tagged = skills.find((s) => s.name === 'tagged-skill');
+    expect(tagged).toBeDefined();
+    expect(tagged!.applicability).toEqual([
+      'accessibility',
+      'frontend',
+      'next',
+    ]);
+  });
+
+  it('should accept comma-separated applicability and ignore invalid values', async () => {
+    const skillDir = path.join(testRootDir, 'comma-skill');
+    await fs.mkdir(skillDir, { recursive: true });
+    await fs.writeFile(
+      path.join(skillDir, 'SKILL.md'),
+      `---
+name: comma-skill
+description: A comma tagged skill
+applicability: vue, frontend, 42
+---
+# Body
+`,
+    );
+
+    const skills = await loadSkillsFromDir(testRootDir);
+    const comma = skills.find((s) => s.name === 'comma-skill');
+    expect(comma).toBeDefined();
+    expect(comma!.applicability).toEqual(['frontend', 'vue']);
+  });
+
+  it('should leave applicability undefined for legacy skills', async () => {
+    const skillDir = path.join(testRootDir, 'legacy-skill');
+    await fs.mkdir(skillDir, { recursive: true });
+    await fs.writeFile(
+      path.join(skillDir, 'SKILL.md'),
+      `---
+name: legacy-skill
+description: No tags here
+---
+# Body
+`,
+    );
+
+    const skills = await loadSkillsFromDir(testRootDir);
+    const legacy = skills.find((s) => s.name === 'legacy-skill');
+    expect(legacy).toBeDefined();
+    expect(legacy!.applicability).toBeUndefined();
+  });
 });

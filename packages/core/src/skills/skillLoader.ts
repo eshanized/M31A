@@ -22,6 +22,39 @@ export interface SkillDefinition {
   disabled?: boolean;
   /** Whether the skill is a built-in skill. */
   isBuiltin?: boolean;
+  /**
+   * Optional applicability tags from frontmatter (`applicability:`),
+   * normalized to lowercase kebab-case tokens, e.g. `["next", "frontend",
+   * "accessibility"]`. Used for project/task-aware matching; absent on
+   * legacy skills, which remain fully compatible.
+   */
+  applicability?: string[];
+}
+
+const MAX_APPLICABILITY_TAGS = 32;
+
+/** Normalize raw frontmatter applicability (list or comma string) to safe tags. */
+export function normalizeApplicability(input: unknown): string[] | undefined {
+  let raw: string[] = [];
+  if (Array.isArray(input)) {
+    raw = input.filter((v): v is string => typeof v === 'string');
+  } else if (typeof input === 'string') {
+    raw = input.split(',');
+  } else {
+    return undefined;
+  }
+  const seen = new Set<string>();
+  for (const value of raw) {
+    const tag = value
+      .trim()
+      .toLowerCase()
+      .replace(/[\s_]+/g, '-');
+    if (/^[a-z][a-z0-9-]*$/.test(tag) && tag.length <= 32) {
+      seen.add(tag);
+    }
+    if (seen.size >= MAX_APPLICABILITY_TAGS) break;
+  }
+  return seen.size > 0 ? [...seen].sort() : undefined;
 }
 
 export const FRONTMATTER_REGEX =
@@ -33,14 +66,20 @@ export const FRONTMATTER_REGEX =
  */
 export function parseFrontmatter(
   content: string,
-): { name: string; description: string } | null {
+): { name: string; description: string; applicability?: string[] } | null {
   try {
     const parsed = load(content);
     if (parsed && typeof parsed === 'object') {
       // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-      const { name, description } = parsed as Record<string, unknown>;
+      const { name, description, applicability } = parsed as Record<
+        string,
+        unknown
+      >;
       if (typeof name === 'string' && typeof description === 'string') {
-        return { name, description };
+        const normalized = normalizeApplicability(applicability);
+        return normalized
+          ? { name, description, applicability: normalized }
+          : { name, description };
       }
     }
   } catch (yamlError) {
@@ -70,10 +109,11 @@ function stripOuterQuotes(value: string): string {
  */
 function parseSimpleFrontmatter(
   content: string,
-): { name: string; description: string } | null {
+): { name: string; description: string; applicability?: string[] } | null {
   const lines = content.split(/\r?\n/);
   let name: string | undefined;
   let description: string | undefined;
+  let applicability: string[] | undefined;
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
@@ -98,7 +138,8 @@ function parseSimpleFrontmatter(
         const nextIndentMatch = nextLine.match(/^[ \t]*/);
         const nextIndent = nextIndentMatch ? nextIndentMatch[0].length : 0;
         const isNonEmpty = nextIndent < nextLine.length;
-        const isKnownKey = /^[ \t]*(?:name|description)[ \t]*:/i.test(nextLine);
+        const isKnownKey =
+          /^[ \t]*(?:name|description|applicability)[ \t]*:/i.test(nextLine);
         const isComment = /^[ \t]*#/.test(nextLine);
         const isOtherKeyAtOrAboveDescIndent =
           nextIndent <= descIndent &&
@@ -120,10 +161,37 @@ function parseSimpleFrontmatter(
       description = stripOuterQuotes(descLines.filter(Boolean).join(' '));
       continue;
     }
+
+    // Match "applicability:" inline list or block list.
+    const appPrefixMatch = line.match(/^[ \t]*applicability[ \t]*:/i);
+    if (appPrefixMatch) {
+      const inline = line.slice(appPrefixMatch[0].length).trim();
+      const items: string[] = [];
+      if (inline) {
+        items.push(
+          ...inline
+            .replace(/^\[/, '')
+            .replace(/\]$/, '')
+            .split(',')
+            .map((v) => stripOuterQuotes(v.trim()))
+            .filter(Boolean),
+        );
+      }
+      while (i + 1 < lines.length) {
+        const itemMatch = lines[i + 1].match(/^[ \t]*-[ \t]+(.+?)[ \t]*$/);
+        if (!itemMatch) break;
+        items.push(stripOuterQuotes(itemMatch[1].trim()));
+        i++;
+      }
+      applicability = normalizeApplicability(items);
+      continue;
+    }
   }
 
   if (name !== undefined && description !== undefined) {
-    return { name, description };
+    return applicability
+      ? { name, description, applicability }
+      : { name, description };
   }
   return null;
 }
@@ -203,6 +271,7 @@ export async function loadSkillFromFile(
       description: frontmatter.description,
       location: filePath,
       body: match[2]?.trim() ?? '',
+      applicability: frontmatter.applicability,
     };
   } catch (error) {
     debugLogger.log(`Error parsing skill file ${filePath}:`, error);
