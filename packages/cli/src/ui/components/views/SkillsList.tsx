@@ -52,6 +52,25 @@ export const SkillsList: React.FC<SkillsListProps> = ({
     </Box>
   );
 
+  // When both kinds are present, sub-group so bundled skills stay
+  // visually distinct from user/workspace skills (#192).
+  const renderGrouped = (group: SkillDefinition[]) => {
+    const userSkills = group.filter((s) => !s.isBuiltin);
+    const builtinSkills = group.filter((s) => s.isBuiltin);
+    if (userSkills.length === 0 || builtinSkills.length === 0) {
+      return group.map(renderSkill);
+    }
+    return (
+      <Box flexDirection="column">
+        <Text color={theme.text.secondary}>User / Workspace Skills:</Text>
+        {userSkills.map(renderSkill)}
+        <Box height={1} />
+        <Text color={theme.text.secondary}>Built-in Skills:</Text>
+        {builtinSkills.map(renderSkill)}
+      </Box>
+    );
+  };
+
   return (
     <Box flexDirection="column" marginBottom={1}>
       {enabledSkills.length > 0 && (
@@ -60,7 +79,7 @@ export const SkillsList: React.FC<SkillsListProps> = ({
             Available Agent Skills:
           </Text>
           <Box height={1} />
-          {enabledSkills.map(renderSkill)}
+          {renderGrouped(enabledSkills)}
         </Box>
       )}
 
@@ -76,7 +95,7 @@ export const SkillsList: React.FC<SkillsListProps> = ({
             Disabled Skills:
           </Text>
           <Box height={1} />
-          {disabledSkills.map(renderSkill)}
+          {renderGrouped(disabledSkills)}
         </Box>
       )}
 

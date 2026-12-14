@@ -29,14 +29,13 @@ async function listAction(
   const subArgs = args.trim().split(/\s+/);
 
   // Default to SHOWING descriptions. The user can hide them with 'nodesc'.
+  // Built-in skills are listed by default (#192); 'all'/'--all' are accepted
+  // for backwards compatibility.
   let useShowDescriptions = true;
-  let showAll = false;
 
   for (const arg of subArgs) {
     if (arg === 'nodesc' || arg === '--nodesc') {
       useShowDescriptions = false;
-    } else if (arg === 'all' || arg === '--all') {
-      showAll = true;
     }
   }
 
@@ -49,9 +48,7 @@ async function listAction(
     return;
   }
 
-  const skills = showAll
-    ? skillManager.getAllSkills()
-    : skillManager.getAllSkills().filter((s) => !s.isBuiltin);
+  const skills = skillManager.getAllSkills();
 
   const skillsListItem: HistoryItemSkillsList = {
     type: MessageType.SKILLS_LIST,

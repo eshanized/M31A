@@ -107,7 +107,7 @@ describe('skills list command', () => {
       );
     });
 
-    it('should filter built-in skills by default and show them with { all: true }', async () => {
+    it('should show built-in skills by default in a separate group (#192)', async () => {
       const skills = [
         {
           name: 'regular',
@@ -131,13 +131,19 @@ describe('skills list command', () => {
       };
       mockLoadCliConfig.mockResolvedValue(mockConfig as unknown as Config);
 
-      // Default
+      // Default: built-ins are visible, grouped separately.
       await handleList({ all: false });
       expect(stdoutWriteSpy).toHaveBeenCalledWith(
         expect.stringContaining('regular'),
       );
-      expect(stdoutWriteSpy).not.toHaveBeenCalledWith(
+      expect(stdoutWriteSpy).toHaveBeenCalledWith(
         expect.stringContaining('builtin'),
+      );
+      expect(stdoutWriteSpy).toHaveBeenCalledWith(
+        expect.stringContaining('User / Workspace Skills:'),
+      );
+      expect(stdoutWriteSpy).toHaveBeenCalledWith(
+        expect.stringContaining('Built-in Skills:'),
       );
 
       vi.clearAllMocks();

@@ -163,8 +163,11 @@ export const StartScreen: React.FC<StartScreenProps> = ({
 
   const mcpServers = config.getMcpClientManager?.()?.getMcpServers() ?? {};
   const mcpCount = Object.keys(mcpServers).length;
+  const skillManager = config.getSkillManager?.();
   const skillsCount =
-    config.getSkillManager?.()?.getDisplayableSkills().length ?? 0;
+    skillManager?.getSkills?.().length ??
+    skillManager?.getDisplayableSkills().length ??
+    0;
   const m31aMdCount =
     uiState.m31aMdFileCount || uiState.contextFileNames?.length || 0;
 

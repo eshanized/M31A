@@ -181,13 +181,14 @@ describe('skillsCommand', () => {
 
     const listCmd = skillsCommand.subCommands!.find((s) => s.name === 'list')!;
 
-    // By default, only regular skills
+    // By default, built-in skills are included too (#192)
     await listCmd.action!(context, '');
     let lastCall = vi
       .mocked(context.ui.addItem)
       .mock.calls.at(-1)![0] as HistoryItemSkillsList;
-    expect(lastCall.skills).toHaveLength(1);
-    expect(lastCall.skills[0].name).toBe('regular');
+    expect(lastCall.skills).toHaveLength(2);
+    expect(lastCall.skills.map((s) => s.name)).toContain('regular');
+    expect(lastCall.skills.map((s) => s.name)).toContain('builtin');
 
     // With "all", show both
     await listCmd.action!(context, 'all');

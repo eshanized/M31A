@@ -31,7 +31,9 @@ const StatusDisplayInner: React.FC<StatusDisplayProps> = ({
           config.getMcpClientManager?.()?.getBlockedMcpServers() ?? []
         }
         skillCount={
-          config.getSkillManager?.()?.getDisplayableSkills().length ?? 0
+          config.getSkillManager?.()?.getSkills?.().length ??
+          config.getSkillManager?.()?.getDisplayableSkills().length ??
+          0
         }
         backgroundProcessCount={uiState.backgroundTaskCount}
       />

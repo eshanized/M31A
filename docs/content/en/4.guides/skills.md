@@ -64,8 +64,19 @@ should not load. Admin settings can restrict which skills are permitted.
 ## Built-in skills
 
 The core package ships built-in skills under
-`packages/core/src/skills/builtin/`, including `skill-creator`. Example skills
-are also bundled under `bundle/examples/skills/`.
+`packages/core/src/skills/builtin/`, including `skill-creator` and a curated
+first-party web-development pack (`frontend-design`, `nextjs`, `vue-nuxt`,
+`web-accessibility`, `browser-testing`, and more). Example skills are also
+bundled under `bundle/examples/skills/`.
+
+`m31a skills list` and `/skills list` show built-in skills by default, grouped
+separately from user/workspace skills. M31A also builds a lightweight project
+profile from your repository manifests and uses it — together with your
+current task — to decide which tagged skills to advertise to the model.
+Skills can opt into this matching with an optional `applicability` tag list
+in their frontmatter; untagged skills are always advertised. Loading a skill
+still happens on demand via `activate_skill`, and user/workspace skills keep
+precedence over built-ins with the same name.
 
 ## Best practices
 

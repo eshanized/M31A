@@ -22,9 +22,10 @@ export async function handleList(args: { all?: boolean }) {
   await config.initialize();
 
   const skillManager = config.getSkillManager();
-  const skills = args.all
-    ? skillManager.getAllSkills()
-    : skillManager.getAllSkills().filter((s) => !s.isBuiltin);
+  // Built-in skills are shown by default, grouped separately from
+  // user/workspace skills (#192). `--all` is kept for compatibility.
+  void args.all;
+  const skills = [...skillManager.getAllSkills()];
 
   // Sort skills: non-built-in first, then alphabetically by name
   skills.sort((a, b) => {
@@ -41,19 +42,32 @@ export async function handleList(args: { all?: boolean }) {
 
   process.stdout.write(chalk.bold('Discovered Agent Skills:') + '\n\n');
 
-  for (const skill of skills) {
-    const status = skill.disabled
-      ? chalk.red('[Disabled]')
-      : chalk.green('[Enabled]');
+  const writeGroup = (title: string, group: typeof skills): void => {
+    if (group.length === 0) return;
+    process.stdout.write(chalk.bold(title) + '\n\n');
+    for (const skill of group) {
+      const status = skill.disabled
+        ? chalk.red('[Disabled]')
+        : chalk.green('[Enabled]');
 
-    const builtinSuffix = skill.isBuiltin ? chalk.gray(' [Built-in]') : '';
+      const builtinSuffix = skill.isBuiltin ? chalk.gray(' [Built-in]') : '';
 
-    process.stdout.write(
-      `${chalk.bold(skill.name)} ${status}${builtinSuffix}\n`,
-    );
-    process.stdout.write(`  Description: ${skill.description}\n`);
-    process.stdout.write(`  Location:    ${skill.location}\n\n`);
-  }
+      process.stdout.write(
+        `${chalk.bold(skill.name)} ${status}${builtinSuffix}\n`,
+      );
+      process.stdout.write(`  Description: ${skill.description}\n`);
+      process.stdout.write(`  Location:    ${skill.location}\n\n`);
+    }
+  };
+
+  writeGroup(
+    'User / Workspace Skills:',
+    skills.filter((s) => !s.isBuiltin),
+  );
+  writeGroup(
+    'Built-in Skills:',
+    skills.filter((s) => s.isBuiltin),
+  );
 }
 
 export const listCommand: CommandModule = {
@@ -62,7 +76,8 @@ export const listCommand: CommandModule = {
   builder: (yargs) =>
     yargs.option('all', {
       type: 'boolean',
-      description: 'Show all skills, including built-in ones.',
+      description:
+        'Show all skills, including built-in ones (built-in skills are shown by default).',
       default: false,
     }),
   handler: async (argv) => {
