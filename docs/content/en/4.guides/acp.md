@@ -16,7 +16,7 @@ m31a --acp
 `--experimental-acp` is a deprecated alias and prints a deprecation notice; use
 `--acp` for new integrations. The ACP `initialize` handshake advertises
 authentication methods for every built-in provider (`nvidia-nim`, `groq`,
-`openrouter`, `tokenrouter`, `orcarouter`, `cloudflare-workers-ai`) plus any
+`openrouter`, `tokenrouter`, `orcarouter`, `rapidrouter`, `cloudflare-workers-ai`) plus any
 configured custom providers; clients authenticate with the selected provider's
 API key (the legacy `nvidia-nim` method id remains valid).
 
