@@ -115,6 +115,43 @@ describe('StateSnapshotProcessor', () => {
     ).toBe(true);
   });
 
+  it('should reject a snapshot whose source IDs are not contiguous in the graph', async () => {
+    const env = createMockEnvironment();
+    const processor = createStateSnapshotProcessor(
+      'StateSnapshotProcessor',
+      env,
+      { target: 'incremental' },
+    );
+    const nodeA = createDummyNode('ep1', NodeType.USER_PROMPT, 50, {}, 'node-A');
+    const nodeB = createDummyNode('ep1', NodeType.AGENT_THOUGHT, 60, {}, 'node-B');
+    const nodeC = createDummyNode('ep2', NodeType.USER_PROMPT, 50, {}, 'node-C');
+    const messages = [
+      {
+        id: 'non-contiguous',
+        topic: 'PROPOSED_SNAPSHOT',
+        timestamp: Date.now(),
+        payload: {
+          consumedIds: ['node-A', 'node-C'],
+          newText:
+            '{"active_tasks":[],"discovered_facts":["unsafe"],"constraints_and_preferences":[],"recent_arc":[]}',
+          type: 'point-in-time',
+        },
+      },
+    ];
+    const args = createMockProcessArgs(
+      [nodeA, nodeB, nodeC],
+      [],
+      messages,
+    );
+
+    const result = await processor.process(args);
+
+    expect(result).toEqual([nodeA, nodeB, nodeC]);
+    expect(
+      (args.inbox as InboxSnapshotImpl).getConsumedIds().has('non-contiguous'),
+    ).toBe(false);
+  });
+
   it('should reject a snapshot if the nodes were modified/deleted (Cache Invalidated)', async () => {
     const env = createMockEnvironment();
     const processor = createStateSnapshotProcessor(

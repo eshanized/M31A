@@ -69,21 +69,21 @@ describe('StateSnapshotAsyncProcessor', () => {
       'ep1',
       NodeType.USER_PROMPT,
       50,
-      {},
+      { payload: { text: 'Already summarized source A' } },
       'node-A',
     );
     const nodeB = createDummyNode(
       'ep1',
       NodeType.AGENT_THOUGHT,
       60,
-      {},
+      { payload: { text: 'Already summarized source B' } },
       'node-B',
     );
     const nodeC = createDummyNode(
       'ep2',
       NodeType.USER_PROMPT,
       50,
-      {},
+      { payload: { text: 'New source turn C' } },
       'node-C',
     );
     const targets = [nodeA, nodeB, nodeC];
@@ -128,7 +128,7 @@ describe('StateSnapshotAsyncProcessor', () => {
     ).toBe(false);
     expect(drainSpy).not.toHaveBeenCalled();
 
-    // The new publish names the draft it supersedes and includes ALL consumed IDs.
+    // The new publish names the draft it supersedes and includes ALL live target IDs.
     expect(publishSpy).toHaveBeenCalledWith(
       'PROPOSED_SNAPSHOT',
       expect.objectContaining({
@@ -153,6 +153,11 @@ describe('StateSnapshotAsyncProcessor', () => {
         ]),
       }),
     );
+    const generationArgs = vi.mocked(env.llmClient.generateJson).mock.calls[0]?.[0];
+    const generationPrompt = JSON.stringify(generationArgs);
+    expect(generationPrompt).toContain('New source turn C');
+    expect(generationPrompt).not.toContain('Already summarized source A');
+    expect(generationPrompt).not.toContain('Already summarized source B');
   });
 
   it('should keep the previous draft when snapshot generation fails', async () => {
@@ -191,6 +196,38 @@ describe('StateSnapshotAsyncProcessor', () => {
     expect(drainSpy).not.toHaveBeenCalled();
     expect(
       (args.inbox as InboxSnapshotImpl).getConsumedIds().has('draft-safe'),
+    ).toBe(false);
+  });
+
+  it('should retain a stale draft when its source IDs are no longer in the graph', async () => {
+    const env = createMockEnvironment();
+    const publishSpy = vi.spyOn(env.inbox, 'publish');
+    const worker = createStateSnapshotAsyncProcessor(
+      'StateSnapshotAsyncProcessor',
+      env,
+      { type: 'accumulate' },
+    );
+    const nodeB = createDummyNode('ep1', NodeType.USER_PROMPT, 50, {}, 'node-B');
+    const nodeC = createDummyNode('ep2', NodeType.USER_PROMPT, 50, {}, 'node-C');
+    const draft: InboxMessage = {
+      id: 'stale-draft',
+      topic: 'PROPOSED_SNAPSHOT',
+      timestamp: Date.now(),
+      payload: {
+        consumedIds: ['node-A'],
+        newText:
+          '{"active_tasks":[],"discovered_facts":["previous"],"constraints_and_preferences":[],"recent_arc":[]}',
+        type: 'accumulate',
+      },
+    };
+    const args = createMockProcessArgs([nodeB, nodeC], [nodeB, nodeC], [draft]);
+
+    await worker.process(args);
+
+    expect(env.llmClient.generateJson).not.toHaveBeenCalled();
+    expect(publishSpy).not.toHaveBeenCalled();
+    expect(
+      (args.inbox as InboxSnapshotImpl).getConsumedIds().has('stale-draft'),
     ).toBe(false);
   });
 
