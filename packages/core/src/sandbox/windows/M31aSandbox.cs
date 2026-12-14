@@ -676,14 +676,35 @@ public class M31aSandbox {
     // from CreateProcessAsUser on GitHub-hosted Windows runners, while
     // the restricted-token path accepts NULL. (Local Windows 11 tolerates
     // NULL; runners do not.)
+    //
+    // The block must also contain LOCALAPPDATA: AppContainer process
+    // creation expands the container's local-app-data path from the block
+    // and fails with the same 203 when the entry is absent. Callers apply
+    // environment sanitization before spawning this helper (strict mode
+    // on GitHub-hosted runners strips everything not allowlisted), so a
+    // missing LOCALAPPDATA/APPDATA is synthesized from the standard
+    // per-user folders instead of failing every launch.
     private static IntPtr BuildEnvironmentBlock() {
         var vars = Environment.GetEnvironmentVariables();
-        var keys = new string[vars.Count];
-        vars.Keys.CopyTo(keys, 0);
+        var entries = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string key in vars.Keys) {
+            // Skip malformed entries: an empty name, or a name containing
+            // '=' or NUL (e.g. cmd's "=C:" pseudo-variables), corrupts the
+            // block and makes process creation fail with 203.
+            if (string.IsNullOrEmpty(key) || key.IndexOf('=') >= 0 || key.IndexOf('\0') >= 0) {
+                continue;
+            }
+            object value = vars[key];
+            entries[key] = value == null ? string.Empty : value.ToString();
+        }
+        EnsurePathVariable(entries, "LOCALAPPDATA", Environment.SpecialFolder.LocalApplicationData, "AppData\\Local");
+        EnsurePathVariable(entries, "APPDATA", Environment.SpecialFolder.ApplicationData, "AppData\\Roaming");
+        var keys = new string[entries.Count];
+        entries.Keys.CopyTo(keys, 0);
         Array.Sort(keys, StringComparer.OrdinalIgnoreCase);
         var sb = new StringBuilder();
         foreach (string key in keys) {
-            sb.Append(key).Append('=').Append(vars[key]).Append('\0');
+            sb.Append(key).Append('=').Append(entries[key]).Append('\0');
         }
         sb.Append('\0');
         byte[] bytes = Encoding.Unicode.GetBytes(sb.ToString());
@@ -691,6 +712,27 @@ public class M31aSandbox {
         Marshal.Copy(bytes, 0, ptr, bytes.Length);
         Marshal.WriteInt16(ptr, bytes.Length, 0);
         return ptr;
+    }
+
+    private static void EnsurePathVariable(Dictionary<string, string> entries, string name, Environment.SpecialFolder folder, string relativeFallback) {
+        if (entries.ContainsKey(name)) {
+            return;
+        }
+        string value = null;
+        try {
+            value = Environment.GetFolderPath(folder);
+        } catch (Exception) {
+            value = null;
+        }
+        if (string.IsNullOrEmpty(value)) {
+            string userProfile;
+            if (entries.TryGetValue("USERPROFILE", out userProfile) && !string.IsNullOrEmpty(userProfile)) {
+                value = Path.Combine(userProfile, relativeFallback);
+            }
+        }
+        if (!string.IsNullOrEmpty(value)) {
+            entries[name] = value;
+        }
     }
 
     private static bool ParseManifest(string manifestPath, HashSet<string> paths) {
@@ -857,7 +899,7 @@ public class M31aSandbox {
                 bool isForbiddenRoot = forbiddenPaths.Contains(path);
                 try {
                     if (cap.IsDirectory) {
-                        DirectorySecurity ds = Directory.GetAccessControl(path);
+                        DirectorySecurity ds = new DirectoryInfo(path).GetAccessControl(AccessControlSections.Access | AccessControlSections.Owner | AccessControlSections.Group);
                         if (isForbiddenRoot) ds.SetAccessRuleProtection(true, false);
                         ds.AddAccessRule(new FileSystemAccessRule(lowSid, FileSystemRights.FullControl, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Deny));
                         if (appContainerSid != null) {
@@ -867,9 +909,9 @@ public class M31aSandbox {
                         if (ownerSid != null) {
                             ds.AddAccessRule(new FileSystemAccessRule(ownerSid, FileSystemRights.FullControl, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
                         }
-                        Directory.SetAccessControl(path, ds);
+                        new DirectoryInfo(path).SetAccessControl(ds);
                     } else {
-                        FileSecurity fs = File.GetAccessControl(path);
+                        FileSecurity fs = new FileInfo(path).GetAccessControl(AccessControlSections.Access | AccessControlSections.Owner | AccessControlSections.Group);
                         if (isForbiddenRoot) fs.SetAccessRuleProtection(true, false);
                         fs.AddAccessRule(new FileSystemAccessRule(lowSid, FileSystemRights.FullControl, AccessControlType.Deny));
                         if (appContainerSid != null) {
@@ -879,7 +921,7 @@ public class M31aSandbox {
                         if (ownerSid != null) {
                             fs.AddAccessRule(new FileSystemAccessRule(ownerSid, FileSystemRights.FullControl, AccessControlType.Allow));
                         }
-                        File.SetAccessControl(path, fs);
+                        new FileInfo(path).SetAccessControl(fs);
                     }
                     uint labelResult = SetNamedSecurityInfo(path, SE_FILE_OBJECT, LABEL_SECURITY_INFORMATION, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, cap.IsDirectory ? pSaclDenyDir : pSaclDenyFile);
                     if (labelResult != 0) {
@@ -901,19 +943,19 @@ public class M31aSandbox {
                 string path = cap.Path;
                 try {
                     if (cap.IsDirectory) {
-                        DirectorySecurity ds = Directory.GetAccessControl(path);
+                        DirectorySecurity ds = new DirectoryInfo(path).GetAccessControl(AccessControlSections.Access | AccessControlSections.Owner | AccessControlSections.Group);
                         ds.AddAccessRule(new FileSystemAccessRule(lowSid, FileSystemRights.Modify, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
                         if (appContainerSid != null) {
                             ds.AddAccessRule(new FileSystemAccessRule(appContainerSid, FileSystemRights.Modify, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
                         }
-                        Directory.SetAccessControl(path, ds);
+                        new DirectoryInfo(path).SetAccessControl(ds);
                     } else {
-                        FileSecurity fs = File.GetAccessControl(path);
+                        FileSecurity fs = new FileInfo(path).GetAccessControl(AccessControlSections.Access | AccessControlSections.Owner | AccessControlSections.Group);
                         fs.AddAccessRule(new FileSystemAccessRule(lowSid, FileSystemRights.Modify, AccessControlType.Allow));
                         if (appContainerSid != null) {
                             fs.AddAccessRule(new FileSystemAccessRule(appContainerSid, FileSystemRights.Modify, AccessControlType.Allow));
                         }
-                        File.SetAccessControl(path, fs);
+                        new FileInfo(path).SetAccessControl(fs);
                     }
                     uint labelResult = SetNamedSecurityInfo(path, SE_FILE_OBJECT, LABEL_SECURITY_INFORMATION, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, cap.IsDirectory ? pSaclAllowDir : pSaclAllowFile);
                     if (labelResult != 0) {
@@ -936,15 +978,15 @@ public class M31aSandbox {
                     string path = cap.Path;
                     try {
                         if (cap.IsDirectory) {
-                            DirectorySecurity ds = Directory.GetAccessControl(path);
+                            DirectorySecurity ds = new DirectoryInfo(path).GetAccessControl(AccessControlSections.Access | AccessControlSections.Owner | AccessControlSections.Group);
                             ds.AddAccessRule(new FileSystemAccessRule(lowSid, FileSystemRights.ReadAndExecute, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
                             ds.AddAccessRule(new FileSystemAccessRule(appContainerSid, FileSystemRights.ReadAndExecute, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
-                            Directory.SetAccessControl(path, ds);
+                            new DirectoryInfo(path).SetAccessControl(ds);
                         } else {
-                            FileSecurity fs = File.GetAccessControl(path);
+                            FileSecurity fs = new FileInfo(path).GetAccessControl(AccessControlSections.Access | AccessControlSections.Owner | AccessControlSections.Group);
                             fs.AddAccessRule(new FileSystemAccessRule(lowSid, FileSystemRights.ReadAndExecute, AccessControlType.Allow));
                             fs.AddAccessRule(new FileSystemAccessRule(appContainerSid, FileSystemRights.ReadAndExecute, AccessControlType.Allow));
-                            File.SetAccessControl(path, fs);
+                            new FileInfo(path).SetAccessControl(fs);
                         }
                         uint labelResult = SetNamedSecurityInfo(path, SE_FILE_OBJECT, LABEL_SECURITY_INFORMATION, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, cap.IsDirectory ? pSaclAllowDir : pSaclAllowFile);
                         if (labelResult != 0) {
@@ -1036,9 +1078,9 @@ public class M31aSandbox {
         cap.Path = path;
         cap.IsDirectory = isDir;
         if (isDir) {
-            cap.DaclBinary = Directory.GetAccessControl(path).GetSecurityDescriptorBinaryForm();
+            cap.DaclBinary = new DirectoryInfo(path).GetAccessControl(AccessControlSections.Access | AccessControlSections.Owner | AccessControlSections.Group).GetSecurityDescriptorBinaryForm();
         } else {
-            cap.DaclBinary = File.GetAccessControl(path).GetSecurityDescriptorBinaryForm();
+            cap.DaclBinary = new FileInfo(path).GetAccessControl(AccessControlSections.Access | AccessControlSections.Owner | AccessControlSections.Group).GetSecurityDescriptorBinaryForm();
         }
         cap.LabelSddl = CaptureLabelSddl(path);
         return cap;
@@ -1080,11 +1122,11 @@ public class M31aSandbox {
         if (cap.IsDirectory) {
             DirectorySecurity ds = new DirectorySecurity();
             ds.SetSecurityDescriptorBinaryForm(cap.DaclBinary);
-            Directory.SetAccessControl(cap.Path, ds);
+            new DirectoryInfo(cap.Path).SetAccessControl(ds);
         } else {
             FileSecurity fs = new FileSecurity();
             fs.SetSecurityDescriptorBinaryForm(cap.DaclBinary);
-            File.SetAccessControl(cap.Path, fs);
+            new FileInfo(cap.Path).SetAccessControl(fs);
         }
 
         if (cap.LabelSddl == null) {
