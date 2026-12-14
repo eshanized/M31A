@@ -59,7 +59,8 @@ export function isSnapshotState(text: string): boolean {
 
     return (
       (!('active_tasks' in parsed) || isTaskArray(parsed['active_tasks'])) &&
-      (!('discovered_facts' in parsed) || isStringArray(parsed['discovered_facts'])) &&
+      (!('discovered_facts' in parsed) ||
+        isStringArray(parsed['discovered_facts'])) &&
       (!('constraints_and_preferences' in parsed) ||
         isStringArray(parsed['constraints_and_preferences'])) &&
       (!('recent_arc' in parsed) || isStringArray(parsed['recent_arc'])) &&
@@ -140,7 +141,9 @@ export class SnapshotGenerator {
     let previousState = emptyState;
     if (previousStateJson) {
       if (!isSnapshotState(previousStateJson)) {
-        throw new Error('Previous snapshot is malformed; refusing to compact it.');
+        throw new Error(
+          'Previous snapshot is malformed; refusing to compact it.',
+        );
       }
       const parsed = JSON.parse(previousStateJson) as Record<string, unknown>;
       let loadedArc: string[] = [];
@@ -152,9 +155,15 @@ export class SnapshotGenerator {
       }
 
       previousState = {
-        active_tasks: isTaskArray(parsed['active_tasks']) ? parsed['active_tasks'] : [],
-        discovered_facts: isStringArray(parsed['discovered_facts']) ? parsed['discovered_facts'] : [],
-        constraints_and_preferences: isStringArray(parsed['constraints_and_preferences'])
+        active_tasks: isTaskArray(parsed['active_tasks'])
+          ? parsed['active_tasks']
+          : [],
+        discovered_facts: isStringArray(parsed['discovered_facts'])
+          ? parsed['discovered_facts']
+          : [],
+        constraints_and_preferences: isStringArray(
+          parsed['constraints_and_preferences'],
+        )
           ? parsed['constraints_and_preferences']
           : [],
         recent_arc: loadedArc,
@@ -228,7 +237,9 @@ ${formatNodesForLlm(nodes)}`;
     const patch: Record<string, unknown> = result;
     const validateStringArrayField = (field: string): void => {
       if (field in patch && !isStringArray(patch[field])) {
-        throw new Error(`Snapshot patch field "${field}" must be a string array.`);
+        throw new Error(
+          `Snapshot patch field "${field}" must be a string array.`,
+        );
       }
     };
     validateStringArrayField('new_facts');

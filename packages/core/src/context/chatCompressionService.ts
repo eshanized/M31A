@@ -145,7 +145,9 @@ export function isValidStateSnapshot(snapshot: string): boolean {
         rootCount++;
       } else if (stack.length === 1) {
         if (
-          !(REQUIRED_STATE_SNAPSHOT_SECTIONS as readonly string[]).includes(tagName) ||
+          !(REQUIRED_STATE_SNAPSHOT_SECTIONS as readonly string[]).includes(
+            tagName,
+          ) ||
           seenSections.has(tagName)
         ) {
           return false;
@@ -166,7 +168,11 @@ export function isValidStateSnapshot(snapshot: string): boolean {
   const trailingText = xml.slice(lastIndex);
   if (trailingText.includes('<') || trailingText.trim()) return false;
   if (rootCount !== 1 || !rootClosed || stack.length !== 0) return false;
-  if (REQUIRED_STATE_SNAPSHOT_SECTIONS.some((section) => !seenSections.has(section))) {
+  if (
+    REQUIRED_STATE_SNAPSHOT_SECTIONS.some(
+      (section) => !seenSections.has(section),
+    )
+  ) {
     return false;
   }
 
@@ -615,8 +621,7 @@ async function truncateHistoryToBudget(
                 const archiveSha256 = createHash('sha256')
                   .update(archiveContent)
                   .digest('hex');
-                const archiveReference =
-                  `Tool response archived for recovery. Full response: ${outputFile}\nSHA-256: ${archiveSha256}`;
+                const archiveReference = `Tool response archived for recovery. Full response: ${outputFile}\nSHA-256: ${archiveSha256}`;
                 const archivedPart: Part = {
                   functionResponse: {
                     id: part.functionResponse.id,
@@ -709,8 +714,7 @@ async function truncateHistoryToBudget(
             const archiveSha256 = createHash('sha256')
               .update(archiveContent)
               .digest('hex');
-            const archiveReference =
-              `[Binary payload archived for recovery. Full payload: ${outputFile}\nSHA-256: ${archiveSha256}]`;
+            const archiveReference = `[Binary payload archived for recovery. Full payload: ${outputFile}\nSHA-256: ${archiveSha256}]`;
             const archivedPart: Part = { text: archiveReference };
             newParts.unshift(archivedPart);
             functionResponseTokenCounter += estimateTokenCountSync([
@@ -992,7 +996,9 @@ export class ChatCompressionService {
     }
 
     if (!isValidStateSnapshot(selectedSummary)) {
-      throw new Error('Internal error: selected compression snapshot was not validated.');
+      throw new Error(
+        'Internal error: selected compression snapshot was not validated.',
+      );
     }
 
     const extraHistory: Content[] = [

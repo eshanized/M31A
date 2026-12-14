@@ -1606,9 +1606,13 @@ describe('ChatRecordingService', () => {
       );
 
       const sessionFile = chatRecordingService.getConversationFilePath()!;
-      const conversation = (await loadConversationRecord(sessionFile)) as ConversationRecord;
-      expect(conversation.messages.find((message) => message.id === messageId)?.content)
-        .toEqual([{ text: 'The second summary.' }]);
+      const conversation = (await loadConversationRecord(
+        sessionFile,
+      )) as ConversationRecord;
+      expect(
+        conversation.messages.find((message) => message.id === messageId)
+          ?.content,
+      ).toEqual([{ text: 'The second summary.' }]);
       expect(
         conversation.archivedMessages
           ?.filter((message) => message.id === messageId)
@@ -1618,10 +1622,13 @@ describe('ChatRecordingService', () => {
         [{ text: 'The first summary.' }],
       ]);
       expect(conversation.contextArchives).toHaveLength(2);
-      expect(conversation.contextArchives?.every((archive) =>
-        archive.sourceMessageIds.includes(messageId) &&
-        archive.replacementMessageIds.includes(messageId),
-      )).toBe(true);
+      expect(
+        conversation.contextArchives?.every(
+          (archive) =>
+            archive.sourceMessageIds.includes(messageId) &&
+            archive.replacementMessageIds.includes(messageId),
+        ),
+      ).toBe(true);
     });
 
     it('archives removed source messages before a compaction rewrite', async () => {
@@ -1642,7 +1649,11 @@ describe('ChatRecordingService', () => {
             id: 'compacted-summary',
             content: {
               role: 'user',
-              parts: [{ text: 'The user requires the public API to remain unchanged.' }],
+              parts: [
+                {
+                  text: 'The user requires the public API to remain unchanged.',
+                },
+              ],
             },
           },
         ],
@@ -1650,7 +1661,9 @@ describe('ChatRecordingService', () => {
       );
 
       const sessionFile = chatRecordingService.getConversationFilePath()!;
-      const conversation = (await loadConversationRecord(sessionFile)) as ConversationRecord;
+      const conversation = (await loadConversationRecord(
+        sessionFile,
+      )) as ConversationRecord;
       const metadataOnly = await loadConversationRecord(sessionFile, {
         metadataOnly: true,
       });
@@ -1663,10 +1676,9 @@ describe('ChatRecordingService', () => {
       expect(conversation.messages.map((message) => message.id)).not.toContain(
         originalUserId,
       );
-      expect(conversation.archivedMessages?.map((message) => message.id)).toEqual([
-        originalUserId,
-        originalAssistantId,
-      ]);
+      expect(
+        conversation.archivedMessages?.map((message) => message.id),
+      ).toEqual([originalUserId, originalAssistantId]);
       expect(conversation.archivedMessages?.[0].content).toEqual([
         { text: 'Do not change the public API.' },
       ]);
@@ -2851,13 +2863,20 @@ describe('ChatRecordingService', () => {
       });
       const branch = await chatRecordingService.forkAtAsync(forkPromptId);
 
-      expect(branch?.conversation.contextArchives?.map((archive) => archive.id))
-        .toHaveLength(2);
+      expect(
+        branch?.conversation.contextArchives?.map((archive) => archive.id),
+      ).toHaveLength(2);
       expect(
         branch?.conversation.archivedMessages?.map((message) => message.id),
-      ).toEqual([originalUserId, originalAssistantId, 'summary-generation-one']);
+      ).toEqual([
+        originalUserId,
+        originalAssistantId,
+        'summary-generation-one',
+      ]);
       const storedBranch = await loadConversationRecord(branch!.filePath);
-      expect(storedBranch?.archivedMessages?.map((message) => message.id)).toEqual([
+      expect(
+        storedBranch?.archivedMessages?.map((message) => message.id),
+      ).toEqual([
         originalUserId,
         originalAssistantId,
         'summary-generation-one',

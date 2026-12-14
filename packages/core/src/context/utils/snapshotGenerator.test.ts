@@ -294,7 +294,8 @@ describe('SnapshotGenerator', () => {
 
     mockGenerateJson.mockResolvedValue({
       resolved_task_ids: ['task_2'],
-      chronological_summary: 'The transcript contains no authoritative task completion event.',
+      chronological_summary:
+        'The transcript contains no authoritative task completion event.',
     });
 
     const generator = new SnapshotGenerator(mockEnv);

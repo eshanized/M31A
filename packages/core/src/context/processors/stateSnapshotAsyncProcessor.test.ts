@@ -153,7 +153,8 @@ describe('StateSnapshotAsyncProcessor', () => {
         ]),
       }),
     );
-    const generationArgs = vi.mocked(env.llmClient.generateJson).mock.calls[0]?.[0];
+    const generationArgs = vi.mocked(env.llmClient.generateJson).mock
+      .calls[0]?.[0];
     const generationPrompt = JSON.stringify(generationArgs);
     expect(generationPrompt).toContain('New source turn C');
     expect(generationPrompt).not.toContain('Already summarized source A');
@@ -207,8 +208,20 @@ describe('StateSnapshotAsyncProcessor', () => {
       env,
       { type: 'accumulate' },
     );
-    const nodeB = createDummyNode('ep1', NodeType.USER_PROMPT, 50, {}, 'node-B');
-    const nodeC = createDummyNode('ep2', NodeType.USER_PROMPT, 50, {}, 'node-C');
+    const nodeB = createDummyNode(
+      'ep1',
+      NodeType.USER_PROMPT,
+      50,
+      {},
+      'node-B',
+    );
+    const nodeC = createDummyNode(
+      'ep2',
+      NodeType.USER_PROMPT,
+      50,
+      {},
+      'node-C',
+    );
     const draft: InboxMessage = {
       id: 'stale-draft',
       topic: 'PROPOSED_SNAPSHOT',

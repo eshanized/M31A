@@ -31,7 +31,8 @@ vi.mock('../core/tokenLimits.js');
 
 describe('isValidStateSnapshot', () => {
   it('accepts the complete state snapshot envelope and XML comments', () => {
-    expect(isValidStateSnapshot(`<state_snapshot>
+    expect(
+      isValidStateSnapshot(`<state_snapshot>
 <overall_goal>Keep the engineering task moving without losing source facts.</overall_goal>
 <active_constraints>Respect explicit user requirements.</active_constraints>
 <key_knowledge>Preserve paths, identifiers, and verified tool output.</key_knowledge>
@@ -39,7 +40,8 @@ describe('isValidStateSnapshot', () => {
 <file_system_state>Keep the current workspace state.</file_system_state>
 <recent_actions>Summarize observed actions.</recent_actions>
 <task_state>Keep unfinished work visible.</task_state>
-</state_snapshot>`)).toBe(true);
+</state_snapshot>`),
+    ).toBe(true);
     expect(
       isValidStateSnapshot(`<state_snapshot><!-- prompt comment -->
 <overall_goal>Goal</overall_goal>
@@ -55,7 +57,9 @@ describe('isValidStateSnapshot', () => {
 
   it('rejects incomplete, malformed, and oversized snapshots', () => {
     expect(
-      isValidStateSnapshot('<state_snapshot><overall_goal>goal</overall_goal></state_snapshot>'),
+      isValidStateSnapshot(
+        '<state_snapshot><overall_goal>goal</overall_goal></state_snapshot>',
+      ),
     ).toBe(false);
     expect(
       isValidStateSnapshot(`<state_snapshot>
@@ -68,7 +72,8 @@ describe('isValidStateSnapshot', () => {
 <task_state>Keep unfinished work visible.</recent_actions>
 </state_snapshot>`),
     ).toBe(false);
-    expect(isValidStateSnapshot(`<state_snapshot>
+    expect(
+      isValidStateSnapshot(`<state_snapshot>
 <overall_goal>Keep the engineering task moving without losing source facts.</overall_goal>
 <active_constraints>Respect explicit user requirements.</active_constraints>
 <key_knowledge>Preserve paths, identifiers, and verified tool output.</key_knowledge>
@@ -76,7 +81,8 @@ describe('isValidStateSnapshot', () => {
 <file_system_state>Keep the current workspace state.</file_system_state>
 <recent_actions>Summarize observed actions.</recent_actions>
 <task_state>Keep unfinished work visible.</task_state>
-</state_snapshot>${'x'.repeat(256 * 1024)}`)).toBe(false);
+</state_snapshot>${'x'.repeat(256 * 1024)}`),
+    ).toBe(false);
   });
 });
 
@@ -201,7 +207,9 @@ describe('ChatCompressionService', () => {
         candidates: [
           {
             content: {
-              parts: [{ text: `<state_snapshot>
+              parts: [
+                {
+                  text: `<state_snapshot>
 <overall_goal>Keep the engineering task moving without losing source facts.</overall_goal>
 <active_constraints>Respect explicit user requirements.</active_constraints>
 <key_knowledge>Preserve paths, identifiers, and verified tool output.</key_knowledge>
@@ -209,7 +217,9 @@ describe('ChatCompressionService', () => {
 <file_system_state>Keep the current workspace state.</file_system_state>
 <recent_actions>Summarize observed actions.</recent_actions>
 <task_state>Keep unfinished work visible.</task_state>
-</state_snapshot>` }],
+</state_snapshot>`,
+                },
+              ],
             },
           },
         ],
@@ -218,7 +228,9 @@ describe('ChatCompressionService', () => {
         candidates: [
           {
             content: {
-              parts: [{ text: `<state_snapshot>
+              parts: [
+                {
+                  text: `<state_snapshot>
 <overall_goal>Verified summary keeps the engineering task moving without losing source facts.</overall_goal>
 <active_constraints>Respect explicit user requirements.</active_constraints>
 <key_knowledge>Preserve paths, identifiers, and verified tool output.</key_knowledge>
@@ -226,7 +238,9 @@ describe('ChatCompressionService', () => {
 <file_system_state>Keep the current workspace state.</file_system_state>
 <recent_actions>Summarize observed actions.</recent_actions>
 <task_state>Keep unfinished work visible.</task_state>
-</state_snapshot>` }],
+</state_snapshot>`,
+                },
+              ],
             },
           },
         ],
@@ -456,7 +470,12 @@ describe('ChatCompressionService', () => {
       generateContent: vi
         .fn()
         .mockResolvedValueOnce({
-          candidates: [{ content: { parts: [{ text: `<state_snapshot>
+          candidates: [
+            {
+              content: {
+                parts: [
+                  {
+                    text: `<state_snapshot>
 <overall_goal>Keep the engineering task moving without losing source facts.</overall_goal>
 <active_constraints>Respect explicit user requirements.</active_constraints>
 <key_knowledge>Preserve paths, identifiers, and verified tool output.</key_knowledge>
@@ -464,7 +483,12 @@ describe('ChatCompressionService', () => {
 <file_system_state>Keep the current workspace state.</file_system_state>
 <recent_actions>Summarize observed actions.</recent_actions>
 <task_state>Keep unfinished work visible.</task_state>
-</state_snapshot>` }] } }],
+</state_snapshot>`,
+                  },
+                ],
+              },
+            },
+          ],
         } as unknown as GenerateContentResponse)
         .mockResolvedValueOnce({
           candidates: [{ content: { parts: [{ text: '   ' }] } }],
@@ -655,11 +679,17 @@ describe('ChatCompressionService', () => {
     vi.mocked(mockChat.getHistory).mockReturnValue(history);
     vi.mocked(mockChat.getLastPromptTokenCount).mockReturnValue(600000);
     const generateContent = vi.fn().mockResolvedValueOnce({
-      candidates: [{
-        content: {
-          parts: [{ text: '<state_snapshot><overall_goal>missing required sections</overall_goal></state_snapshot>' }],
+      candidates: [
+        {
+          content: {
+            parts: [
+              {
+                text: '<state_snapshot><overall_goal>missing required sections</overall_goal></state_snapshot>',
+              },
+            ],
+          },
         },
-      }],
+      ],
     } as unknown as GenerateContentResponse);
     vi.mocked(mockConfig.getBaseLlmClient).mockReturnValue({
       generateContent,
@@ -675,7 +705,9 @@ describe('ChatCompressionService', () => {
     );
 
     expect(result.newHistory).toBeNull();
-    expect(result.info.compressionStatus).toBe(CompressionStatus.COMPRESSION_FAILED_EMPTY_SUMMARY);
+    expect(result.info.compressionStatus).toBe(
+      CompressionStatus.COMPRESSION_FAILED_EMPTY_SUMMARY,
+    );
     expect(generateContent).toHaveBeenCalledOnce();
   });
 

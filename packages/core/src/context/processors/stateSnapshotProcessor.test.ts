@@ -108,10 +108,14 @@ describe('StateSnapshotProcessor', () => {
       (processArgs.inbox as InboxSnapshotImpl).getConsumedIds().has('msg-1'),
     ).toBe(true);
     expect(
-      (processArgs.inbox as InboxSnapshotImpl).getConsumedIds().has('old-draft'),
+      (processArgs.inbox as InboxSnapshotImpl)
+        .getConsumedIds()
+        .has('old-draft'),
     ).toBe(true);
     expect(
-      (processArgs.inbox as InboxSnapshotImpl).getConsumedIds().has('older-draft'),
+      (processArgs.inbox as InboxSnapshotImpl)
+        .getConsumedIds()
+        .has('older-draft'),
     ).toBe(true);
   });
 
@@ -122,9 +126,27 @@ describe('StateSnapshotProcessor', () => {
       env,
       { target: 'freeNTokens', freeTokensTarget: 1 },
     );
-    const nodeA = createDummyNode('ep1', NodeType.USER_PROMPT, 50, {}, 'node-A');
-    const nodeB = createDummyNode('ep1', NodeType.AGENT_THOUGHT, 60, {}, 'node-B');
-    const nodeC = createDummyNode('ep2', NodeType.USER_PROMPT, 50, {}, 'node-C');
+    const nodeA = createDummyNode(
+      'ep1',
+      NodeType.USER_PROMPT,
+      50,
+      {},
+      'node-A',
+    );
+    const nodeB = createDummyNode(
+      'ep1',
+      NodeType.AGENT_THOUGHT,
+      60,
+      {},
+      'node-B',
+    );
+    const nodeC = createDummyNode(
+      'ep2',
+      NodeType.USER_PROMPT,
+      50,
+      {},
+      'node-C',
+    );
     const messages = [
       {
         id: 'non-contiguous',
@@ -138,11 +160,7 @@ describe('StateSnapshotProcessor', () => {
         },
       },
     ];
-    const args = createMockProcessArgs(
-      [nodeA, nodeB, nodeC],
-      [],
-      messages,
-    );
+    const args = createMockProcessArgs([nodeA, nodeB, nodeC], [], messages);
 
     const result = await processor.process(args);
 

@@ -331,8 +331,20 @@ describe('M31aChat', () => {
   describe('setHistory', () => {
     it('keeps the active history unchanged when canonical archiving fails', () => {
       const initialHistory: HistoryTurn[] = [
-        { id: 'source-user', content: { role: 'user', parts: [{ text: 'Keep the original requirement.' }] } },
-        { id: 'source-model', content: { role: 'model', parts: [{ text: 'Original technical findings.' }] } },
+        {
+          id: 'source-user',
+          content: {
+            role: 'user',
+            parts: [{ text: 'Keep the original requirement.' }],
+          },
+        },
+        {
+          id: 'source-model',
+          content: {
+            role: 'model',
+            parts: [{ text: 'Original technical findings.' }],
+          },
+        },
       ];
       const chatWithHistory = new M31aChat(mockConfig, '', [], initialHistory);
       const originalHistory = chatWithHistory.getHistoryTurns();

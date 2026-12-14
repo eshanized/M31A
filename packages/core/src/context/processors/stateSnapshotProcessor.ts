@@ -147,7 +147,8 @@ export function createStateSnapshotProcessor(
             }
 
             inbox.consume(proposed.id);
-            for (const supersededDraftId of proposed.payload.supersedesDraftIds ?? []) {
+            for (const supersededDraftId of proposed.payload
+              .supersedesDraftIds ?? []) {
               inbox.consume(supersededDraftId);
             }
             return returnedNodes;

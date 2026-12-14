@@ -237,7 +237,9 @@ export class ToolOutputMaskingService {
         const rawTextForMaskCheck =
           typeof response === 'string'
             ? response
-            : measurement.serializedResponse || this.getToolOutputContent(part) || '';
+            : measurement.serializedResponse ||
+              this.getToolOutputContent(part) ||
+              '';
         if (!rawTextForMaskCheck || this.isAlreadyMasked(rawTextForMaskCheck)) {
           continue;
         }
@@ -426,11 +428,7 @@ export class ToolOutputMaskingService {
 
     // Archive the complete function response. Nested text and binary parts are
     // source evidence too, even when the top-level response is empty.
-    return JSON.stringify(
-      { functionResponse: part.functionResponse },
-      null,
-      2,
-    );
+    return JSON.stringify({ functionResponse: part.functionResponse }, null, 2);
   }
 
   private isAlreadyMasked(content: string): boolean {

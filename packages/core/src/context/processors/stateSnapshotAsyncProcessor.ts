@@ -152,7 +152,9 @@ export function createStateSnapshotAsyncProcessor(
         );
 
         if (!isSnapshotState(snapshotText)) {
-          throw new Error('Snapshot generator returned an invalid state document.');
+          throw new Error(
+            'Snapshot generator returned an invalid state document.',
+          );
         }
 
         env.tracer.logEvent(
@@ -178,7 +180,6 @@ export function createStateSnapshotAsyncProcessor(
 
         // The superseded draft remains available until the synchronous graph
         // processor validates coverage and commits this replacement.
-      
       } catch (e) {
         debugLogger.error(
           'StateSnapshotAsyncProcessor failed to generate snapshot',
