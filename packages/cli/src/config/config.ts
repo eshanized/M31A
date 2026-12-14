@@ -33,6 +33,9 @@ import {
   ORCAROUTER_DEFAULT_MODEL,
   ORCAROUTER_MODEL_ENV,
   ORCAROUTER_PROVIDER_ID,
+  RAPIDROUTER_DEFAULT_MODEL,
+  RAPIDROUTER_MODEL_ENV,
+  RAPIDROUTER_PROVIDER_ID,
   CLOUDFLARE_DEFAULT_MODEL,
   CLOUDFLARE_MODEL_ENV,
   CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
@@ -925,6 +928,7 @@ export async function loadCliConfig(
   const isDefaultNimProvider =
     !activeProviderId || activeProviderId === 'nvidia-nim';
   const isOrcaRouterProvider = activeProviderId === ORCAROUTER_PROVIDER_ID;
+  const isRapidRouterProvider = activeProviderId === RAPIDROUTER_PROVIDER_ID;
   const isCloudflareWorkersAIProvider =
     activeProviderId === CLOUDFLARE_WORKERS_AI_PROVIDER_ID;
 
@@ -932,9 +936,11 @@ export async function loadCliConfig(
     ? DEFAULT_M31A_MODEL
     : isOrcaRouterProvider
       ? ORCAROUTER_DEFAULT_MODEL
-      : isCloudflareWorkersAIProvider
-        ? CLOUDFLARE_DEFAULT_MODEL
-        : '';
+      : isRapidRouterProvider
+        ? RAPIDROUTER_DEFAULT_MODEL
+        : isCloudflareWorkersAIProvider
+          ? CLOUDFLARE_DEFAULT_MODEL
+          : '';
   const providerEnvModel =
     activeProviderId === 'groq'
       ? process.env['GROQ_MODEL']
@@ -944,11 +950,13 @@ export async function loadCliConfig(
           ? process.env['TOKENROUTER_MODEL']
           : isOrcaRouterProvider
             ? process.env[ORCAROUTER_MODEL_ENV]
-            : isCloudflareWorkersAIProvider
-              ? process.env[CLOUDFLARE_MODEL_ENV]
-              : isDefaultNimProvider
-                ? process.env['NVIDIA_NIM_MODEL']
-                : process.env['M31A_PROVIDER_MODEL'];
+            : isRapidRouterProvider
+              ? process.env[RAPIDROUTER_MODEL_ENV]
+              : isCloudflareWorkersAIProvider
+                ? process.env[CLOUDFLARE_MODEL_ENV]
+                : isDefaultNimProvider
+                  ? process.env['NVIDIA_NIM_MODEL']
+                  : process.env['M31A_PROVIDER_MODEL'];
   const providerConfiguredModel = activeProviderId
     ? providerSelection.providers?.[activeProviderId]?.model
     : undefined;

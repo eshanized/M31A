@@ -19,6 +19,8 @@ import {
   NVIDIA_NIM_PROVIDER_ID,
   ORCAROUTER_DEFAULT_MODEL,
   ORCAROUTER_PROVIDER_ID,
+  RAPIDROUTER_DEFAULT_MODEL,
+  RAPIDROUTER_PROVIDER_ID,
   normalizeProviderId,
   type ModelSelection,
   type ProviderConfigInput,
@@ -63,6 +65,8 @@ export function getBuiltInProviderDefaultModelId(
       return NVIDIA_NIM_DEFAULT_MODEL;
     case ORCAROUTER_PROVIDER_ID:
       return ORCAROUTER_DEFAULT_MODEL;
+    case RAPIDROUTER_PROVIDER_ID:
+      return RAPIDROUTER_DEFAULT_MODEL;
     case CLOUDFLARE_WORKERS_AI_PROVIDER_ID:
       return CLOUDFLARE_DEFAULT_MODEL;
     default:

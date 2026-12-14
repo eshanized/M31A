@@ -344,6 +344,10 @@ export interface GenerateContentResponseUsageMetadata {
   toolUsePromptTokenCount?: number;
   promptTokensDetails?: unknown[];
   candidatesTokensDetails?: unknown[];
+  /** Provider-reported billed cost, when the gateway returns it. */
+  cost?: number;
+  /** Actual upstream provider selected by a routing gateway. */
+  provider?: string;
 }
 export type GenerateContentResponseUsageMetadataAlias =
   GenerateContentResponseUsageMetadata;
