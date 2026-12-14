@@ -126,6 +126,10 @@ export function useMcpReadiness(config: Config) {
     };
   }, [config]);
 
+  const isMcpReady =
+    discoveryState === MCPDiscoveryState.COMPLETED ||
+    (discoveryState === MCPDiscoveryState.NOT_STARTED && mcpServerCount === 0);
+
   return { discoveryState, mcpServerCount, isMcpReady };
 }
 
@@ -334,10 +338,6 @@ export function useMcpStatus(config: Config) {
       error: manager?.getLastError(name),
     };
   });
-
-  const isMcpReady =
-    discoveryState === MCPDiscoveryState.COMPLETED ||
-    (discoveryState === MCPDiscoveryState.NOT_STARTED && mcpServerCount === 0);
 
   const connectedCount = servers.filter(
     (server) =>
