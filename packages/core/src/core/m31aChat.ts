@@ -543,12 +543,14 @@ export class M31aChat {
   async initialize(
     resumedSessionData?: ResumedSessionData,
     kind: 'main' | 'subagent' = 'main',
+    options?: { preserveCanonicalHistory?: boolean },
   ): Promise<void> {
     await this.chatRecordingService.initialize(resumedSessionData, kind);
     // Sync initial history with the recorder to ensure all turns (even bootstrapped ones)
-    // are durable and coordinated.
+    // are durable and coordinated. Compaction archives source messages first.
     this.chatRecordingService.updateMessagesFromHistory(
       this.agentHistory.get(),
+      options,
     );
   }
 
@@ -1768,7 +1770,10 @@ export class M31aChat {
     return true;
   }
 
-  setHistory(history: ReadonlyArray<Content | HistoryTurn>): void {
+  setHistory(
+    history: ReadonlyArray<Content | HistoryTurn>,
+    options?: { preserveCanonicalHistory?: boolean },
+  ): void {
     const wrappedHistory: HistoryTurn[] = history.map((item) => {
       if ('id' in item && 'content' in item) {
         return item;
@@ -1784,6 +1789,7 @@ export class M31aChat {
     this.lastPromptTokenCount = this.agentHistory.getEstimatedTokenCount();
     this.chatRecordingService.updateMessagesFromHistory(
       this.agentHistory.get(),
+      options,
     );
   }
 

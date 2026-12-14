@@ -843,20 +843,27 @@ describe('M31A Client (client.ts)', () => {
   });
 
   describe('sendMessageStream', () => {
-    it('calls AgentHistoryProvider.manageHistory when history truncation is enabled', async () => {
-      // Arrange
+    it('applies AgentHistoryProvider rewrites even when history length is unchanged', async () => {
       mockConfig.getContextManagementConfig = vi
         .fn()
         .mockReturnValue({ enabled: true });
+      await client.addHistory({
+        role: 'user',
+        parts: [{ text: 'original message' }],
+      });
+      const currentHistory = client.getHistory();
+      const normalizedHistory = currentHistory.map((message) => ({
+        ...message,
+        parts: [{ text: 'normalized without changing message count' }],
+      }));
+      const setHistorySpy = vi.spyOn(client.getChat(), 'setHistory');
       const manageHistorySpy = vi
         .spyOn(
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           (client as any).agentHistoryProvider,
           'manageHistory',
         )
-        .mockResolvedValue([
-          { role: 'user', parts: [{ text: 'preserved message' }] },
-        ]);
+        .mockResolvedValue(normalizedHistory);
 
       mockTurnRunFn.mockReturnValue(
         (async function* () {
@@ -878,6 +885,9 @@ describe('M31A Client (client.ts)', () => {
         expect.any(Array),
         expect.any(AbortSignal),
       );
+      expect(setHistorySpy).toHaveBeenCalledWith(normalizedHistory, {
+        preserveCanonicalHistory: true,
+      });
     });
 
     it('includes all hardened turns from pendingApiHistory in apiHistoryOverride so requests never end on a model turn', async () => {

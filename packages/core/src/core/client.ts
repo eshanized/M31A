@@ -38,11 +38,7 @@ import type {
 } from '../services/chatRecordingService.js';
 import type { ContentGenerator } from './contentGenerator.js';
 import { LoopDetectionService } from '../services/loopDetectionService.js';
-import {
-  ChatCompressionService,
-  COLLAPSE_HISTORY_BYTE_THRESHOLD,
-  collapseOlderFunctionResponses,
-} from '../context/chatCompressionService.js';
+import { ChatCompressionService } from '../context/chatCompressionService.js';
 import { AgentHistoryProvider } from '../context/agentHistoryProvider.js';
 import type { ContextManager } from '../context/contextManager.js';
 import type { HistoryTurn } from './agentChatHistory.js';
@@ -451,6 +447,7 @@ export class M31aClient {
   async startChat(
     extraHistory?: ReadonlyArray<Content | HistoryTurn>,
     resumedSessionData?: ResumedSessionData,
+    options?: { preserveCanonicalHistory?: boolean },
   ): Promise<M31aChat> {
     this.hasFailedCompressionAttempt = false;
     this.lastUsedModelId = undefined;
@@ -482,7 +479,7 @@ export class M31aClient {
           return [{ functionDeclarations: toolDeclarations }];
         },
       );
-      await chat.initialize(resumedSessionData, 'main');
+      await chat.initialize(resumedSessionData, 'main', options);
       this.contextManager = await initializeContextManager(
         this.config,
         chat,
@@ -582,19 +579,24 @@ export class M31aClient {
             ? [...apiHistory, ...pendingApiHistory]
             : [...apiHistory, finalPendingContent];
 
-        this.getChat().setHistory(newHistory);
+        this.getChat().setHistory(newHistory, {
+          preserveCanonicalHistory: true,
+        });
 
         // Use the original request for display/recording,
         // but the processed one for the API and durable history.
         displayContent = rawPendingRequest.parts || [];
         request = finalPendingContent.parts || [];
       } else {
+        const currentHistory = this.getHistory();
         const newHistory = await this.agentHistoryProvider.manageHistory(
-          this.getHistory(),
+          currentHistory,
           signal,
         );
-        if (newHistory.length !== this.getHistory().length) {
-          this.getChat().setHistory(newHistory);
+        if (newHistory !== currentHistory) {
+          this.getChat().setHistory(newHistory, {
+            preserveCanonicalHistory: true,
+          });
         }
       }
     } else {
@@ -1176,14 +1178,18 @@ export class M31aClient {
           resumedData = { conversation, filePath };
         }
 
-        this.chat = await this.startChat(newHistory, resumedData);
+        this.chat = await this.startChat(newHistory, resumedData, {
+          preserveCanonicalHistory: true,
+        });
         this.updateTelemetryTokenCount();
       }
     } else if (info.compressionStatus === CompressionStatus.CONTENT_TRUNCATED) {
       if (newHistory) {
         // We truncated content to save space, but summarization is still "failed".
         // We update the chat context directly without resetting the failure flag.
-        this.getChat().setHistory(newHistory);
+        this.getChat().setHistory(newHistory, {
+          preserveCanonicalHistory: true,
+        });
         this.updateTelemetryTokenCount();
         // We don't reset the chat session fully like in COMPRESSED because
         // this is a lighter-weight intervention.
@@ -1202,14 +1208,8 @@ export class M31aClient {
       history,
       this.config,
     );
-    let updatedHistory: readonly Content[] =
+    const updatedHistory: readonly Content[] =
       result.maskedCount > 0 ? result.newHistory : history;
-    if (result.historyByteSize >= COLLAPSE_HISTORY_BYTE_THRESHOLD) {
-      const collapsedHistory = collapseOlderFunctionResponses(updatedHistory);
-      if (collapsedHistory !== updatedHistory) {
-        updatedHistory = collapsedHistory;
-      }
-    }
     if (updatedHistory !== history) {
       const existingTurns = chat.getHistoryTurns?.(false);
       if (existingTurns) {
@@ -1217,9 +1217,11 @@ export class M31aClient {
           id: existingTurns[idx]?.id ?? randomUUID(),
           content: c,
         }));
-        chat.setHistory(turns);
+        chat.setHistory(turns, { preserveCanonicalHistory: true });
       } else {
-        chat.setHistory([...updatedHistory]);
+        chat.setHistory([...updatedHistory], {
+          preserveCanonicalHistory: true,
+        });
       }
     }
   }
