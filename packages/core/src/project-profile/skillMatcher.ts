@@ -216,19 +216,56 @@ export function resolveTargetPackage(
   if (packages.length === 0) return { kind: 'none' };
   if (packages.length === 1) return { kind: 'package', pkg: packages[0] };
 
-  const normalizedExplicit = explicitPackagePath
+  let normalizedExplicit = explicitPackagePath
     ?.replace(/\\/g, '/')
-    .replace(/^\.\//, '')
-    .replace(/\/+$/, '');
+    .replace(/^\.\//, '');
+  while (normalizedExplicit?.endsWith('/')) {
+    normalizedExplicit = normalizedExplicit.slice(0, -1);
+  }
   if (normalizedExplicit) {
     const byPath = packages.find((p) => p.relativePath === normalizedExplicit);
     if (byPath) return { kind: 'package', pkg: byPath };
   }
 
   // Workspace-relative paths mentioned in the task, e.g. `apps/frontend`.
-  const tokens = task
-    .split(/[\s'"`,;()[\]]+/)
-    .map((t) => t.replace(/^[./]+/, '').replace(/[.,;:]+$/, ''))
+  // Tokenize manually (no regex split): separators are whitespace and
+  // `" ' ` , ; ( ) [ ]`. Leading `./` and trailing `.,;:` are stripped.
+  const rawTokens: string[] = [];
+  let currentToken = '';
+  for (const ch of task) {
+    if (
+      ch === ' ' ||
+      ch === '\t' ||
+      ch === '\n' ||
+      ch === '\r' ||
+      ch === '"' ||
+      ch === "'" ||
+      ch === '`' ||
+      ch === ',' ||
+      ch === ';' ||
+      ch === '(' ||
+      ch === ')' ||
+      ch === '[' ||
+      ch === ']'
+    ) {
+      if (currentToken) {
+        rawTokens.push(currentToken);
+        currentToken = '';
+      }
+    } else {
+      currentToken += ch;
+    }
+  }
+  if (currentToken) rawTokens.push(currentToken);
+  const tokens = rawTokens
+    .map((token) => {
+      let t = token;
+      while (t.startsWith('.') || t.startsWith('/')) t = t.slice(1);
+      while (t.endsWith('.') || t.endsWith(':')) {
+        t = t.slice(0, -1);
+      }
+      return t;
+    })
     .filter((t) => t.includes('/'));
   const pathCandidates = packages.filter(
     (p) =>

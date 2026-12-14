@@ -524,8 +524,27 @@ describe('matchSkills', () => {
       resolveTargetPackage(profile, 'Update the landing page'),
     ).toMatchObject({ kind: 'ambiguous' });
     expect(
-      resolveTargetPackage(profile, 'anything', 'packages/api'),
+      resolveTargetPackage(profile, 'anything', 'packages/api/'),
     ).toMatchObject({ kind: 'package', pkg: { relativePath: 'packages/api' } });
+    expect(
+      resolveTargetPackage(profile, 'Update ./apps/frontend.'),
+    ).toMatchObject({
+      kind: 'package',
+      pkg: { relativePath: 'apps/frontend' },
+    });
+    expect(
+      resolveTargetPackage(profile, 'Patch /apps/dashboard:'),
+    ).toMatchObject({
+      kind: 'package',
+      pkg: { relativePath: 'apps/dashboard' },
+    });
+    // Every tokenizer separator around the path token.
+    expect(
+      resolveTargetPackage(profile, ' \t\n\r"\'`,;()[]apps/frontend'),
+    ).toMatchObject({
+      kind: 'package',
+      pkg: { relativePath: 'apps/frontend' },
+    });
     // Unknown explicit path falls through to task evidence (ambiguous here).
     expect(
       resolveTargetPackage(profile, 'Update the landing page', 'nope/nope'),
