@@ -40,36 +40,52 @@ export interface SnapshotState {
 
 import { debugLogger } from '../../utils/debugLogger.js';
 
-export function isSnapshotState(text: string): boolean {
+function isNewTaskPatch(value: unknown): value is { description: string } {
+  if (!isRecord(value)) return false;
+  const description = value['description'];
+  return typeof description === 'string' && description.trim().length > 0;
+}
+
+function parseSnapshotStateDocument(
+  text: string,
+): Record<string, unknown> | undefined {
   const trimmed = text.trim();
-  if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) return false;
+  if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) return undefined;
+  let parsed: unknown;
   try {
-    const parsed: unknown = JSON.parse(trimmed);
-    if (!isRecord(parsed)) return false;
-
-    // Accept older partial snapshots for migration, but validate every
-    // category that is present. New snapshots always write all four.
-    const hasStateCategory =
-      'active_tasks' in parsed ||
-      'discovered_facts' in parsed ||
-      'constraints_and_preferences' in parsed ||
-      'recent_arc' in parsed ||
-      typeof parsed['summary'] === 'string';
-    if (!hasStateCategory) return false;
-
-    return (
-      (!('active_tasks' in parsed) || isTaskArray(parsed['active_tasks'])) &&
-      (!('discovered_facts' in parsed) ||
-        isStringArray(parsed['discovered_facts'])) &&
-      (!('constraints_and_preferences' in parsed) ||
-        isStringArray(parsed['constraints_and_preferences'])) &&
-      (!('recent_arc' in parsed) || isStringArray(parsed['recent_arc'])) &&
-      (!('summary' in parsed) || typeof parsed['summary'] === 'string')
-    );
+    parsed = JSON.parse(trimmed);
   } catch {
     debugLogger.log('[isSnapshotState] PARSE FAILED FOR:', trimmed);
-    return false;
+    return undefined;
   }
+  if (!isRecord(parsed)) return undefined;
+
+  const summary = parsed['summary'];
+
+  // Accept older partial snapshots for migration, but validate every
+  // category that is present. New snapshots always write all four.
+  const hasStateCategory =
+    'active_tasks' in parsed ||
+    'discovered_facts' in parsed ||
+    'constraints_and_preferences' in parsed ||
+    'recent_arc' in parsed ||
+    typeof summary === 'string';
+  if (!hasStateCategory) return undefined;
+
+  const valid =
+    (!('active_tasks' in parsed) || isTaskArray(parsed['active_tasks'])) &&
+    (!('discovered_facts' in parsed) ||
+      isStringArray(parsed['discovered_facts'])) &&
+    (!('constraints_and_preferences' in parsed) ||
+      isStringArray(parsed['constraints_and_preferences'])) &&
+    (!('recent_arc' in parsed) || isStringArray(parsed['recent_arc'])) &&
+    (!('summary' in parsed) || typeof summary === 'string');
+
+  return valid ? parsed : undefined;
+}
+
+export function isSnapshotState(text: string): boolean {
+  return parseSnapshotStateDocument(text) !== undefined;
 }
 
 export interface BaselineSnapshotInfo {
@@ -140,12 +156,12 @@ export class SnapshotGenerator {
 
     let previousState = emptyState;
     if (previousStateJson) {
-      if (!isSnapshotState(previousStateJson)) {
+      const parsed = parseSnapshotStateDocument(previousStateJson);
+      if (!parsed) {
         throw new Error(
           'Previous snapshot is malformed; refusing to compact it.',
         );
       }
-      const parsed = JSON.parse(previousStateJson) as Record<string, unknown>;
       let loadedArc: string[] = [];
       if (isStringArray(parsed['recent_arc'])) {
         loadedArc = parsed['recent_arc'];
@@ -244,21 +260,19 @@ ${formatNodesForLlm(nodes)}`;
     };
     validateStringArrayField('new_facts');
     validateStringArrayField('new_constraints');
-    if (
-      'new_tasks' in patch &&
-      (!Array.isArray(patch['new_tasks']) ||
-        !patch['new_tasks'].every(
-          (task) =>
-            isRecord(task) &&
-            typeof task['description'] === 'string' &&
-            task['description'].trim().length > 0,
-        ))
-    ) {
-      throw new Error('Snapshot patch field "new_tasks" is malformed.');
+    if ('new_tasks' in patch) {
+      const newTasksValue: unknown = patch['new_tasks'];
+      if (
+        !Array.isArray(newTasksValue) ||
+        !newTasksValue.every(isNewTaskPatch)
+      ) {
+        throw new Error('Snapshot patch field "new_tasks" is malformed.');
+      }
     }
+    const chronologicalSummary: unknown = patch['chronological_summary'];
     if (
-      typeof patch['chronological_summary'] !== 'string' ||
-      !patch['chronological_summary'].trim()
+      typeof chronologicalSummary !== 'string' ||
+      !chronologicalSummary.trim()
     ) {
       throw new Error(
         'Snapshot patch field "chronological_summary" must contain a non-empty summary.',

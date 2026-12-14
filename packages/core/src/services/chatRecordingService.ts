@@ -132,11 +132,13 @@ function isContextArchiveRecord(
   const sourceMessageIds = archive['sourceMessageIds'];
   const replacementMessageIds = archive['replacementMessageIds'];
   const messages = archive['messages'];
+  const archiveId = archive['id'];
+  const archiveCreatedAt = archive['createdAt'];
 
   return (
     archive['version'] === 1 &&
-    typeof archive['id'] === 'string' &&
-    typeof archive['createdAt'] === 'string' &&
+    typeof archiveId === 'string' &&
+    typeof archiveCreatedAt === 'string' &&
     archive['reason'] === 'history-compaction' &&
     Array.isArray(sourceMessageIds) &&
     sourceMessageIds.every((id: unknown) => typeof id === 'string') &&
