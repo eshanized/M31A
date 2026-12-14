@@ -36,6 +36,7 @@ describe('useMcpStatus', () => {
     };
 
     mockConfig = {
+      getSessionId: vi.fn().mockReturnValue('test-session'),
       getMcpClientManager: vi.fn().mockReturnValue(mockMcpClientManager),
       getMcpServers: vi.fn().mockReturnValue({}),
       getPromptRegistry: vi.fn().mockReturnValue({ getAllPrompts: () => [] }),
