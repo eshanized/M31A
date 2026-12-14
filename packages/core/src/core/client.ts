@@ -92,7 +92,7 @@ type BeforeAgentHookReturn =
  * Extract the latest user turn text from request contents, for task-aware
  * skill advertisement (issue #192). Bounded; returns undefined when absent.
  */
-function extractLatestUserText(contents: Content[]): string | undefined {
+export function extractLatestUserText(contents: Content[]): string | undefined {
   for (let i = contents.length - 1; i >= 0; i--) {
     const content = contents[i];
     if (content.role !== 'user' || !content.parts) continue;

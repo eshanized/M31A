@@ -376,13 +376,10 @@ export class ProjectProfileService {
             evidence: [...tech.evidence],
           });
         } else {
+          // Per-package sources are path-prefixed, so cross-package
+          // evidence cannot duplicate; just cap the merged list.
           for (const ev of tech.evidence) {
-            if (
-              existing.evidence.length < MAX_EVIDENCE_PER_TECH &&
-              !existing.evidence.some(
-                (e) => e.source === ev.source && e.detail === ev.detail,
-              )
-            ) {
+            if (existing.evidence.length < MAX_EVIDENCE_PER_TECH) {
               existing.evidence.push(ev);
             }
           }
@@ -467,13 +464,19 @@ export class ProjectProfileService {
       }
     }
 
-    const sorted = [...dirs].sort((a, b) => {
-      const ra = toPosix(path.relative(root, a)) || '.';
-      const rb = toPosix(path.relative(root, b)) || '.';
-      if (ra === '.') return -1;
-      if (rb === '.') return 1;
-      return ra.localeCompare(rb);
-    });
+    // Root package first (when present), remaining packages by path.
+    // Partition explicitly rather than encoding this in a comparator,
+    // whose argument order is engine-defined.
+    const labelled = [...dirs].map((dir) => ({
+      dir,
+      label: dir === root ? '.' : toPosix(path.relative(root, dir)),
+    }));
+    const sorted = [
+      ...labelled.filter((l) => l.label === '.'),
+      ...labelled
+        .filter((l) => l.label !== '.')
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    ].map((l) => l.dir);
     if (sorted.length > this.maxPackages) {
       ctx.truncated = true;
       return sorted.slice(0, this.maxPackages);

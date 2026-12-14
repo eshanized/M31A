@@ -135,8 +135,7 @@ function parseSimpleFrontmatter(
       // Check for multi-line description (continuation lines)
       while (i + 1 < lines.length) {
         const nextLine = lines[i + 1];
-        const nextIndentMatch = nextLine.match(/^[ \t]*/);
-        const nextIndent = nextIndentMatch ? nextIndentMatch[0].length : 0;
+        const nextIndent = nextLine.length - nextLine.trimStart().length;
         const isNonEmpty = nextIndent < nextLine.length;
         const isKnownKey =
           /^[ \t]*(?:name|description|applicability)[ \t]*:/i.test(nextLine);
