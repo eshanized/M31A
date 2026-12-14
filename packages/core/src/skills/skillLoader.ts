@@ -177,9 +177,15 @@ function parseSimpleFrontmatter(
         );
       }
       while (i + 1 < lines.length) {
-        const itemMatch = lines[i + 1].match(/^[ \t]*-[ \t]+(.+?)[ \t]*$/);
-        if (!itemMatch) break;
-        items.push(stripOuterQuotes(itemMatch[1].trim()));
+        // Parse block-list items manually (no regex): optional indent,
+        // '-', at least one space/tab, then the trimmed item text.
+        const stripped = lines[i + 1].trimStart();
+        if (!stripped.startsWith('-')) break;
+        const afterDash = stripped.slice(1);
+        if (!afterDash.startsWith(' ') && !afterDash.startsWith('\t')) break;
+        const item = afterDash.trim();
+        if (!item) break;
+        items.push(stripOuterQuotes(item));
         i++;
       }
       applicability = normalizeApplicability(items);

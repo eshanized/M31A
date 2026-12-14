@@ -545,7 +545,21 @@ name: fallback-block-skill
 description: 42
 applicability:
   - vue
-  - frontend
+  -\tfrontend
+  - 
+version: 1.0.0
+---
+# Body
+`,
+    );
+    await fs.writeFile(
+      path.join(testRootDir, 'SKILL.md'),
+      `---
+name: fallback-block2-skill
+description: 42
+applicability:
+  - vue
+  -x not an item
 version: 1.0.0
 ---
 # Body
@@ -555,6 +569,28 @@ version: 1.0.0
     const found = skills.find((s) => s.name === 'fallback-block-skill');
     expect(found).toBeDefined();
     expect(found!.applicability).toEqual(['frontend', 'vue']);
+    const found2 = skills.find((s) => s.name === 'fallback-block2-skill');
+    expect(found2).toBeDefined();
+    expect(found2!.applicability).toEqual(['vue']);
+
+    const thirdDir = path.join(testRootDir, 'fallback-block3-skill');
+    await fs.mkdir(thirdDir, { recursive: true });
+    await fs.writeFile(
+      path.join(thirdDir, 'SKILL.md'),
+      `---
+name: fallback-block3-skill
+description: 42
+applicability:
+  - vue
+trailing note line
+---
+# Body
+`,
+    );
+    const withThird = await loadSkillsFromDir(testRootDir);
+    const found3 = withThird.find((s) => s.name === 'fallback-block3-skill');
+    expect(found3).toBeDefined();
+    expect(found3!.applicability).toEqual(['vue']);
   });
 
   it('should ignore skills whose frontmatter lacks a description', async () => {
