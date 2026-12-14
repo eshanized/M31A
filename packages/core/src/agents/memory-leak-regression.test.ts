@@ -1009,23 +1009,21 @@ describe('GH-28537 / b/561554750 Memory Leak Regression Tests', () => {
             ),
         ) ?? false;
       expect(hasOlderInlineData).toBe(false);
-      const archivedFunctionResponse = olderPdfTurn.parts?.find(
-        (part) => part.functionResponse,
-      )?.functionResponse;
-      const archiveReference = (
-        archivedFunctionResponse?.response as { output?: string } | undefined
-      )?.output;
+      // This model does not support multimodal function responses, so
+      // convertToFunctionResponse places the PDF in a sibling part. The
+      // truncation path archives that binary part and leaves a pointer.
+      const archiveReference = olderPdfTurn.parts?.find((part) =>
+        part.text?.includes('SHA-256:'),
+      )?.text;
       expect(archiveReference).toContain('SHA-256:');
       const archivePath = archiveReference?.match(
-        /Full response: ([^\n]+)\nSHA-256:/,
+        /Full payload: ([^\n]+)\nSHA-256:/,
       )?.[1];
       expect(archivePath).toBeTruthy();
       const archivedResponse = JSON.parse(
         fs.readFileSync(archivePath!, 'utf8'),
-      ) as { functionResponse: { parts?: Part[] } };
-      expect(
-        archivedResponse.functionResponse.parts?.[0]?.inlineData?.data,
-      ).toBe(base64Pdf);
+      ) as { part: { inlineData?: { data?: string } } };
+      expect(archivedResponse.part.inlineData?.data).toBe(base64Pdf);
       expect(calculateHistoryByteSize(result.newHistory!)).toBeLessThan(
         600 * 1024,
       );

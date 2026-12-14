@@ -170,9 +170,9 @@ describe('ToolOutputMaskingService', () => {
     expect(JSON.parse(archiveContents)).toEqual({
       functionResponse: originalFunctionResponse,
     });
-    expect(
-      createHash('sha256').update(archiveContents).digest('hex'),
-    ).toBe(expectedDigest);
+    expect(createHash('sha256').update(archiveContents).digest('hex')).toBe(
+      expectedDigest,
+    );
   });
 
   it('should not mask if total tool tokens are below protection threshold', async () => {
@@ -585,7 +585,8 @@ describe('ToolOutputMaskingService', () => {
       .replace(
         new RegExp(`${SHELL_TOOL_NAME}_[^\\s"]+\\.txt`, 'g'),
         `${SHELL_TOOL_NAME}_deterministic.txt`,
-      );
+      )
+      .replace(/SHA-256: [a-f0-9]{64}/g, 'SHA-256: <digest>');
 
     expect(deterministicResponse).toMatchSnapshot();
   });

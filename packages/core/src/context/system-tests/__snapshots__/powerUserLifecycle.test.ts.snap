@@ -2,13 +2,13 @@
 
 exports[`Power User Lifecycle Tests > should correctly execute the three-tier budget pipeline 1`] = `
 {
-  "baseUnits": 4688,
+  "baseUnits": 4743,
   "finalProjection": [
     {
       "content": {
         "parts": [
           {
-            "text": "{"active_tasks":[],"discovered_facts":[],"constraints_and_preferences":[],"recent_arc":["Mock LLM summary response"]}",
+            "text": "{"active_tasks":[],"discovered_facts":[],"constraints_and_preferences":[],"recent_arc":["Mock LLM summary response","Mock LLM summary response"]}",
           },
         ],
         "role": "user",
@@ -93,7 +93,7 @@ exports[`Power User Lifecycle Tests > should correctly execute the three-tier bu
       "turnIndex": 3,
     },
     {
-      "tokensAfterBackground": 4688,
+      "tokensAfterBackground": 4743,
       "tokensBeforeBackground": 4077,
       "turnIndex": 4,
     },

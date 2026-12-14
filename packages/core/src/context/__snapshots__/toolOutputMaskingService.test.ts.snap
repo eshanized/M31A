@@ -28,6 +28,5 @@ Line
 
 Output too large. Full output available at: /mock/temp/tool-outputs/session-mock-session/run_shell_command_deterministic.txt
 SHA-256: <digest>
-SHA-256: <digest>
 </tool_output_masked>"
 `;
