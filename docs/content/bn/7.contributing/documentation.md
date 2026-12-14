@@ -68,8 +68,8 @@ npm run preview
 | কমান্ড | আউটপুট |
 | --- | --- |
 | `npm run schema:settings` | `schemas/settings.schema.json` |
-| `npm run docs:settings` | `docs/reference/configuration.md` এবং `docs/cli/settings.md`-এ সেটিংস সেকশন (যখন সেই ফাইলগুলো বিদ্যমান থাকে) |
-| `npm run docs:keybindings` | `docs/reference/keyboard-shortcuts.md`-এ শর্টকাট টেবিল (যখন ফাইলটি বিদ্যমান থাকে) |
+| `npm run docs:settings` | ইংরেজি, বাংলা ও হিন্দি Settings reference-এর `docs/content/<locale>/6.reference/settings.md`-এ generated setting-key index |
+| `npm run docs:keybindings` | `docs/content/en/4.guides/keybindings.md`-এ generated default shortcut table; source keybinding বদলালে বাংলা ও হিন্দি table-ও আপডেট করুন |
 
 এই স্ক্রিপ্টগুলো শুধু `<!-- SETTINGS-AUTOGEN:START -->` এবং `<!-- SETTINGS-AUTOGEN:END -->` এর মতো মার্কার কমেন্টের মাঝপথে লিখে, এবং যেসব ফাইল উপস্থিত নয় সেগুলো স্কিপ করে। জেনারেটেড কনটেন্ট ক্যারেন্ট কিনা ভেরিফাই করতে `--check` ব্যবহার করুন। কোনো সেটিং বা কীবোর্ডিং পরিবর্তন হলে, এই সাইটের সম্পর্কিত পেজও আপডেট করুন।
 

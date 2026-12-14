@@ -68,8 +68,8 @@ npm run preview
 | कमांड | आउटपुट |
 | --- | --- |
 | `npm run schema:settings` | `schemas/settings.schema.json` |
-| `npm run docs:settings` | `docs/reference/configuration.md` और `docs/cli/settings.md` में सेटिंग्स सेक्शन (जब वे फाइलें मौजूद हों) |
-| `npm run docs:keybindings` | `docs/reference/keyboard-shortcuts.md` में शॉर्टकट टेबल (जब फाइल मौजूद हो) |
+| `npm run docs:settings` | अंग्रेज़ी, बंगाली और हिंदी Settings references की `docs/content/<locale>/6.reference/settings.md` फ़ाइलों में generated setting-key index |
+| `npm run docs:keybindings` | `docs/content/en/4.guides/keybindings.md` में generated default shortcut tables; source keybindings बदलने पर बंगाली और हिंदी tables भी अपडेट करें |
 
 ये स्क्रिप्ट्स केवल `<!-- SETTINGS-AUTOGEN:START -->` और `<!-- SETTINGS-AUTOGEN:END -->` जैसे मार्कर कमेंट्स के बीच लिखती हैं, और उन फाइलों को छोड़ देती हैं जो मौजूद नहीं हैं। जनरेटेड कंटेंट करंट है या नहीं वेरिफाई करने के लिए `--check` उपयोग करें। जब कोई सेटिंग या कीबाइंडिंग बदलती है, तो इस साइट में संबंधित पेज को भी अपडेट करें।
 

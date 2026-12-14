@@ -8,7 +8,7 @@ command, setting, or behavior, update these docs in the same pull request.
 
 ## The documentation site
 
-The published site is a **Docus** (Nuxt 4 + Nuxt Content) project in `docs/`:
+The published site is a **Docus** (Nuxt 4 + Nuxt Content) project in `docs/`. The locked Nuxt dependencies require Node.js `22.22.3` or newer; this is separate from the root CLI `.nvmrc`.
 
 ```text
 docs/
@@ -69,10 +69,10 @@ The repository root contains scripts that generate reference material from sourc
 | Command | Output |
 | --- | --- |
 | `npm run schema:settings` | `schemas/settings.schema.json` |
-| `npm run docs:settings` | Settings sections in `docs/reference/configuration.md` and `docs/cli/settings.md` (when those files exist) |
-| `npm run docs:keybindings` | Shortcut tables in `docs/reference/keyboard-shortcuts.md` (when the file exists) |
+| `npm run docs:settings` | Generated setting-key index in `docs/content/en/6.reference/settings.md`, `docs/content/bn/6.reference/settings.md`, and `docs/content/hi/6.reference/settings.md` |
+| `npm run docs:keybindings` | Generated default shortcut tables in `docs/content/en/4.guides/keybindings.md`; update Bengali and Hindi tables alongside source changes |
 
-These scripts write only between marker comments such as `<!-- SETTINGS-AUTOGEN:START -->` and `<!-- SETTINGS-AUTOGEN:END -->`, and skip files that are not present. Use `--check` to verify generated content is current. When a setting or keybinding changes, update the corresponding page in this site as well.
+The generators write only between required marker comments. Missing target files or markers are errors rather than silent skips. Use `--check` to detect stale content. The settings index is regenerated in all three locales; the English shortcut tables are generated from source, so update the Bengali and Hindi tables whenever source keybindings change.
 
 ## Root documentation files
 
