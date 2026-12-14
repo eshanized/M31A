@@ -33,6 +33,11 @@ export interface DetectedTechnology {
   evidence: DetectionEvidence[];
 }
 
+export interface LanguageVersion {
+  language: string;
+  version: string;
+}
+
 export interface ProjectPackageProfile {
   /** Workspace-relative directory (`apps/web`), or `.` for the root. */
   relativePath: string;
@@ -43,13 +48,20 @@ export interface ProjectPackageProfile {
   /** True when the package looks like a distributable library (entry point
    * declared, no framework/backend technology of its own). */
   isLibrary?: boolean;
+  /** True when the package declares a CLI entry (`bin`) and has no
+   * framework/backend/mobile technology of its own. */
+  isCli?: boolean;
+  /** Concrete language/runtime versions from repository evidence
+   * (engines, .nvmrc, requires-python, rust-version, go directive). */
+  languageVersions?: LanguageVersion[];
 }
 
 export interface ProjectProfile {
   /** Absolute workspace root the profile was built for. Internal only;
    * renderers must not surface this verbatim into prompts. */
   root: string;
-  /** `monorepo`, `mobile-application`, `web-application`, `application`,
+  /** `monorepo`, `mobile-application`, `desktop-application`,
+   * `cli-application`, `web-application`, `api-application`, `application`,
    * `library`, or `unknown`. */
   projectType: string;
   isMonorepo: boolean;

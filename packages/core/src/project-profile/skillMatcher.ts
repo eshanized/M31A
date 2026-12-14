@@ -190,14 +190,13 @@ function packageTechIds(
   return ids;
 }
 
+/** Precondition: candidates is non-empty (callers guard on length). */
 function resolutionFromCandidates(
   candidates: ProjectPackageProfile[],
 ): PackageResolution {
-  if (candidates.length === 1) {
-    return { kind: 'package', pkg: candidates[0] };
-  }
-  if (candidates.length > 1) return { kind: 'ambiguous', candidates };
-  return { kind: 'none' };
+  return candidates.length === 1
+    ? { kind: 'package', pkg: candidates[0] }
+    : { kind: 'ambiguous', candidates };
 }
 
 /**

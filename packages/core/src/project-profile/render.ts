@@ -58,6 +58,13 @@ export function renderProjectProfileSummary(
         `package managers: ${pkg.packageManagers.map(sanitizeToken).join(', ')}`,
       );
     }
+    if (pkg.languageVersions && pkg.languageVersions.length > 0) {
+      const versions = pkg.languageVersions
+        .map((lv) => sanitizeToken(`${lv.language} ${lv.version}`))
+        .filter(Boolean)
+        .join(', ');
+      if (versions) facts.push(`versions: ${versions}`);
+    }
     lines.push(
       `- ${sanitizeToken(pathLabel)}:${facts.length ? ` ${facts.join('; ')}` : ''}`,
     );

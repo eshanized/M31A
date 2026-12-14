@@ -1272,6 +1272,148 @@ describe('ProjectProfileService', () => {
     expect(service.getProfile(root)).not.toBe(first);
   });
 
+  // --- PR #196 review: classification and language versions ---
+
+  it('classifies CLI, API, and desktop applications from evidence', () => {
+    const cases: Array<{
+      deps: Record<string, string>;
+      extra: Record<string, unknown>;
+      type: string;
+      isCli?: boolean;
+    }> = [
+      {
+        deps: { yargs: '^17.0.0' },
+        extra: { bin: 'cli.js' },
+        type: 'cli-application',
+        isCli: true,
+      },
+      {
+        deps: { express: '^4.0.0' },
+        extra: { bin: 'cli.js' },
+        type: 'api-application',
+        isCli: false,
+      },
+      { deps: { express: '^4.0.0' }, extra: {}, type: 'api-application' },
+      { deps: { electron: '^30.0.0' }, extra: {}, type: 'desktop-application' },
+      {
+        deps: { '@tauri-apps/api': '^2.0.0' },
+        extra: {},
+        type: 'desktop-application',
+      },
+    ];
+    for (const c of cases) {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'm31a-profile-type-'));
+      try {
+        fs.writeFileSync(
+          path.join(dir, 'package.json'),
+          JSON.stringify({ dependencies: c.deps, ...c.extra }),
+        );
+        const profile = new ProjectProfileService().getProfile(dir);
+        expect(profile.projectType).toBe(c.type);
+        if (c.isCli !== undefined) {
+          expect(profile.packages[0].isCli).toBe(c.isCli);
+        }
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    }
+  });
+
+  it('extracts Node, Python, Rust, and Go language versions', () => {
+    // Node via engines.
+    writePkgJson('.', { react: '^18.0.0' }, { engines: { node: '>=20.11.0' } });
+    let profile = new ProjectProfileService().getProfile(root);
+    expect(profile.packages[0].languageVersions).toEqual([
+      { language: 'Node.js', version: '20.11.0' },
+    ]);
+
+    // Node via .nvmrc when engines is unusable.
+    const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), 'm31a-profile-nvmrc-'));
+    try {
+      fs.writeFileSync(
+        path.join(dir2, 'package.json'),
+        JSON.stringify({ engines: 'not-an-object' }),
+      );
+      fs.writeFileSync(path.join(dir2, '.nvmrc'), 'v18.19.0\n');
+      profile = new ProjectProfileService().getProfile(dir2);
+      expect(profile.packages[0].languageVersions).toEqual([
+        { language: 'Node.js', version: '18.19.0' },
+      ]);
+    } finally {
+      fs.rmSync(dir2, { recursive: true, force: true });
+    }
+
+    // Python requires-python, Rust rust-version, Go directive.
+    const dir3 = fs.mkdtempSync(path.join(os.tmpdir(), 'm31a-profile-langs-'));
+    try {
+      fs.writeFileSync(
+        path.join(dir3, 'pyproject.toml'),
+        '[project]\nname = "x"\nrequires-python = ">=3.11"\n',
+      );
+      fs.writeFileSync(
+        path.join(dir3, 'Cargo.toml'),
+        '[package]\nname = "x"\nrust-version = "1.74"\n',
+      );
+      fs.writeFileSync(
+        path.join(dir3, 'go.mod'),
+        'module example.com/x\n\ngo 1.21.5\n',
+      );
+      profile = new ProjectProfileService().getProfile(dir3);
+      expect(profile.packages[0].languageVersions).toEqual(
+        expect.arrayContaining([
+          { language: 'Python', version: '3.11' },
+          { language: 'Rust', version: '1.74' },
+          { language: 'Go', version: '1.21.5' },
+        ]),
+      );
+    } finally {
+      fs.rmSync(dir3, { recursive: true, force: true });
+    }
+  });
+
+  it('renders language versions when present and stays silent when absent', () => {
+    const base = {
+      root: '/r',
+      projectType: 'application',
+      isMonorepo: false,
+      technologies: [],
+      packageManagers: [],
+      ambiguities: [],
+      truncated: false,
+      observedAt: new Date().toISOString(),
+    };
+    const withVersions: ProjectProfile = {
+      ...base,
+      packages: [
+        {
+          relativePath: '.',
+          languages: ['JavaScript'],
+          technologies: [],
+          packageManagers: [],
+          languageVersions: [{ language: 'Node.js', version: '20.11.0' }],
+        },
+      ],
+    };
+    expect(renderProjectProfileSummary(withVersions)).toContain(
+      'versions: Node.js 20.11.0',
+    );
+    const emptyVersions: ProjectProfile = {
+      ...base,
+      packages: [
+        {
+          relativePath: '.',
+          languages: ['JavaScript'],
+          technologies: [],
+          packageManagers: [],
+          languageVersions: [],
+        },
+      ],
+    };
+    expect(renderProjectProfileSummary(emptyVersions)).not.toContain(
+      'versions:',
+    );
+  });
+
   it('completes quickly on symlink-heavy trees without following them', () => {
     writePkgJson('.', {});
     write('src/real.ts', 'export {};');

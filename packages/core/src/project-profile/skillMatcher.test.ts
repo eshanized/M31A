@@ -317,6 +317,48 @@ describe('matchSkills', () => {
     expect(mentioned).toContain('mobile-development');
   });
 
+  it('handles nameless and technology-free packages in ambiguous scope', () => {
+    const profile = monoProfile();
+    profile.packages[0] = {
+      relativePath: 'apps/empty',
+      name: undefined,
+      languages: [],
+      technologies: [],
+      packageManagers: [],
+    };
+    expect(resolveTargetPackage(profile, 'Build a landing page')).toMatchObject(
+      { kind: 'ambiguous' },
+    );
+    const names = matchedNames('Build a landing page', profile);
+    expect(names).toContain('frontend-design');
+    expect(names).not.toContain('nextjs');
+  });
+
+  it('honors an explicit packagePath in selectAdvertisedSkills', () => {
+    const advertised = selectAdvertisedSkills(
+      monoSkills,
+      monoProfile(),
+      'Update the landing page',
+      { packagePath: 'packages/api' },
+    ).map((s) => s.name);
+    expect(advertised).toContain('backend-api');
+    expect(advertised).not.toContain('nextjs');
+    expect(advertised).not.toContain('vue-nuxt');
+  });
+
+  it('uses profile-level technologies when no packages are recorded', () => {
+    const profile: ProjectProfile = {
+      ...profileWith(['next']),
+      packages: [],
+    };
+    const names = matchSkills(catalog, {
+      profile,
+      task: 'Build a landing page',
+    }).map((m) => m.name);
+    expect(names).toContain('nextjs');
+    expect(names).not.toContain('vue-nuxt');
+  });
+
   it('respects the limit and is deterministic', () => {
     const profile = profileWith(['next', 'react', 'tailwindcss']);
     const task = 'Build a landing page';

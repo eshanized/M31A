@@ -21,6 +21,7 @@ import { hasBlockedPathSegment } from '../utils/paths.js';
 import type {
   DetectedTechnology,
   DetectionEvidence,
+  LanguageVersion,
   ProjectPackageProfile,
   ProjectProfile,
   ProjectProfileServiceOptions,
@@ -328,6 +329,14 @@ function cleanVersion(raw: unknown): string | undefined {
   return match ? match[1] : trimmed.slice(0, 32);
 }
 
+/** Strict version extraction for language-version evidence: only concrete
+ * `X.Y[.Z]` values count; ranges collapse to their first concrete version
+ * and non-numeric values yield undefined. */
+function semverishVersion(raw: unknown): string | undefined {
+  const cleaned = cleanVersion(raw);
+  return cleaned && /^\d+\.\d+/.test(cleaned) ? cleaned : undefined;
+}
+
 interface CacheEntry {
   profile: ProjectProfile;
   signatures: Map<string, string>;
@@ -465,19 +474,33 @@ export class ProjectProfileService {
     const hasMobileTech = [...aggregated.values()].some(
       (t) => t.category === 'mobile',
     );
+    const hasDesktopTech = [...aggregated.keys()].some(
+      (id) => id === 'electron' || id === 'tauri',
+    );
+    const rootPackage = packages[0];
     const profile: ProjectProfile = {
       root,
       projectType: isMonorepo
         ? 'monorepo'
         : hasMobileTech
           ? 'mobile-application'
-          : packages[0]?.isLibrary
-            ? 'library'
-            : packages[0]?.technologies.some((t) => t.category === 'framework')
-              ? 'web-application'
-              : packages.length > 0
-                ? 'application'
-                : 'unknown',
+          : hasDesktopTech
+            ? 'desktop-application'
+            : rootPackage?.isCli
+              ? 'cli-application'
+              : rootPackage?.isLibrary
+                ? 'library'
+                : rootPackage?.technologies.some(
+                      (t) => t.category === 'framework',
+                    )
+                  ? 'web-application'
+                  : rootPackage?.technologies.some(
+                        (t) => t.category === 'backend',
+                      )
+                    ? 'api-application'
+                    : packages.length > 0
+                      ? 'application'
+                      : 'unknown',
       isMonorepo,
       packages,
       technologies: [...aggregated.values()].sort(
@@ -631,6 +654,7 @@ export class ProjectProfileService {
 
     let name: string | undefined;
     let declaredPackageManager: string | undefined;
+    const languageVersions: LanguageVersion[] = [];
 
     // --- Node ---
     const pkgPath = path.join(absDir, 'package.json');
@@ -659,6 +683,26 @@ export class ProjectProfileService {
         if (/^[a-z]+$/.test(pm)) {
           declaredPackageManager = pm;
         }
+      }
+      // Node runtime version evidence: engines.node preferred, .nvmrc next.
+      const engines = pkg['engines'];
+      let nodeVersion = isRecordValue(engines)
+        ? semverishVersion(engines['node'])
+        : undefined;
+      if (!nodeVersion) {
+        const nvmrcPath = path.join(absDir, '.nvmrc');
+        ctx.record(nvmrcPath);
+        if (isFile(nvmrcPath)) {
+          const nvmrcText = readTextBounded(
+            nvmrcPath,
+            this.maxManifestBytes,
+            ctx,
+          );
+          nodeVersion = semverishVersion(nvmrcText?.split(/\r?\n/)[0]);
+        }
+      }
+      if (nodeVersion) {
+        languageVersions.push({ language: 'Node.js', version: nodeVersion });
       }
       for (const rule of NODE_DEP_RULES) {
         if (!deps.has(rule.dep)) continue;
@@ -800,6 +844,13 @@ export class ProjectProfileService {
           languages.add('Python');
         }
       }
+      const requiresPython = pyText.match(
+        /requires-python\s*=\s*"([^"]+)"/,
+      )?.[1];
+      const pythonVersion = semverishVersion(requiresPython);
+      if (pythonVersion) {
+        languageVersions.push({ language: 'Python', version: pythonVersion });
+      }
     }
 
     // --- Rust ---
@@ -825,6 +876,12 @@ export class ProjectProfileService {
             `dependency "${dep}"`,
           );
         }
+      }
+      const rustVersion = semverishVersion(
+        text.match(/^\s*rust-version\s*=\s*"([^"]+)"/m)?.[1],
+      );
+      if (rustVersion) {
+        languageVersions.push({ language: 'Rust', version: rustVersion });
       }
     }
 
@@ -853,6 +910,10 @@ export class ProjectProfileService {
             `require ${needle}`,
           );
         }
+      }
+      const goVersion = text.match(/^\s*go\s+(\d+\.\d+(?:\.\d+)?)/m)?.[1];
+      if (goVersion) {
+        languageVersions.push({ language: 'Go', version: goVersion });
       }
     }
 
@@ -999,6 +1060,7 @@ export class ProjectProfileService {
         t.category === 'backend' ||
         t.category === 'mobile',
     );
+    const declaredBin = Boolean(pkg && 'bin' in pkg);
 
     return {
       relativePath: relDir,
@@ -1010,6 +1072,13 @@ export class ProjectProfileService {
       ),
       packageManagers: [...packageManagers].sort(),
       isLibrary: declaredEntryPoint && !hasOwnFrameworkOrBackend,
+      isCli: declaredBin && !hasOwnFrameworkOrBackend,
+      languageVersions:
+        languageVersions.length > 0
+          ? [...languageVersions].sort((a, b) =>
+              a.language.localeCompare(b.language),
+            )
+          : undefined,
     };
   }
 
