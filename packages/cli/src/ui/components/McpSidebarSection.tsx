@@ -2,7 +2,10 @@ import React from 'react';
 import { Box, Text } from 'ink';
 import { MCPServerStatus } from '@m31a/core';
 import { useConfig } from '../contexts/ConfigContext.js';
-import { useMcpStatus } from '../hooks/useMcpStatus.js';
+import {
+  useMcpStatus,
+  type McpServerSidebarStatus,
+} from '../hooks/useMcpStatus.js';
 import { HorizontalLine } from './shared/HorizontalLine.js';
 import { theme } from '../semantic-colors.js';
 
