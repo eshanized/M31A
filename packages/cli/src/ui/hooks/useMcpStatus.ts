@@ -108,7 +108,30 @@ export function resolveMcpServerScope(
   return { scope, overriddenScopes };
 }
 
+export function useMcpReadiness(config: Config) {
+  const manager = config.getMcpClientManager();
+
+  useEffect(() => {
+    const onChange = () => {
+      const currentManager = config.getMcpClientManager();
+      setDiscoveryState(
+        currentManager?.getDiscoveryState() ?? MCPDiscoveryState.NOT_STARTED,
+      );
+      setMcpServerCount(currentManager?.getMcpServerCount() ?? 0);
+    };
+
+    coreEvents.on(CoreEvent.McpClientUpdate, onChange);
+    return () => {
+      coreEvents.off(CoreEvent.McpClientUpdate, onChange);
+    };
+  }, [config]);
+
+  return { discoveryState, mcpServerCount, isMcpReady };
+}
+
 export function useMcpStatus(config: Config) {
+  const { discoveryState, mcpServerCount, isMcpReady } =
+    useMcpReadiness(config);
   const { settings } = useSettingsStore();
   const loadedSettings = useSettings();
   const manager = config.getMcpClientManager();
@@ -129,11 +152,6 @@ export function useMcpStatus(config: Config) {
 
   useEffect(() => {
     const refresh = () => {
-      const currentManager = config.getMcpClientManager();
-      setDiscoveryState(
-        currentManager?.getDiscoveryState() ?? MCPDiscoveryState.NOT_STARTED,
-      );
-      setMcpServerCount(currentManager?.getMcpServerCount() ?? 0);
       setRevision((value) => value + 1);
     };
 

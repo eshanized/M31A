@@ -516,6 +516,9 @@ export class McpClientManager {
             if (targetRegistries) {
               await client.discoverInto(this.cliConfig, targetRegistries);
             }
+            // A successful reconnect/discovery resolves the previous error for
+            // this server; do not leave the sidebar in a stale issue state.
+            this.lastErrors.delete(name);
             this.eventEmitter?.emit('mcp-client-update', this.clients);
           } catch (error) {
             this.eventEmitter?.emit('mcp-client-update', this.clients);

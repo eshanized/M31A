@@ -136,7 +136,7 @@ import {
 import { relaunchApp } from '../utils/processUtils.js';
 import type { SessionInfo } from '../utils/sessionUtils.js';
 import { useMessageQueue } from './hooks/useMessageQueue.js';
-import { useMcpStatus } from './hooks/useMcpStatus.js';
+import { useMcpReadiness } from './hooks/useMcpStatus.js';
 import { useApprovalModeIndicator } from './hooks/useApprovalModeIndicator.js';
 import { useSessionStats } from './contexts/SessionContext.js';
 import { useGitBranchName } from './hooks/useGitBranchName.js';
@@ -1615,7 +1615,7 @@ const AppContainerImpl = ({
     ],
   );
 
-  const { isMcpReady } = useMcpStatus(config);
+  const { isMcpReady } = useMcpReadiness(config);
 
   const isCompressing = useMemo(
     () =>

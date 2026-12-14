@@ -95,6 +95,27 @@ describe('McpClientManager', () => {
     expect(manager.getToolInvocationCount('server-c')).toBe(0);
   });
 
+  it('clears a server error after successful rediscovery', async () => {
+    mockConfig.getMcpServers.mockReturnValue({
+      'test-server': { command: 'node' },
+    });
+    const manager = setupManager(new McpClientManager('0.0.1', mockConfig));
+    manager.emitDiagnostic(
+      'error',
+      'Previous connection failure',
+      undefined,
+      'test-server',
+    );
+
+    expect(manager.getLastError('test-server')).toBe(
+      'Previous connection failure',
+    );
+
+    await manager.startConfiguredMcpServers();
+
+    expect(manager.getLastError('test-server')).toBeUndefined();
+  });
+
   it('should discover tools from all configured', async () => {
     mockConfig.getMcpServers.mockReturnValue({
       'test-server': { command: 'node' },
