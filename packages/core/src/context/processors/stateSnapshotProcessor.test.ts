@@ -120,7 +120,7 @@ describe('StateSnapshotProcessor', () => {
     const processor = createStateSnapshotProcessor(
       'StateSnapshotProcessor',
       env,
-      { target: 'incremental' },
+      { target: 'freeNTokens', freeTokensTarget: 1 },
     );
     const nodeA = createDummyNode('ep1', NodeType.USER_PROMPT, 50, {}, 'node-A');
     const nodeB = createDummyNode('ep1', NodeType.AGENT_THOUGHT, 60, {}, 'node-B');
@@ -134,7 +134,7 @@ describe('StateSnapshotProcessor', () => {
           consumedIds: ['node-A', 'node-C'],
           newText:
             '{"active_tasks":[],"discovered_facts":["unsafe"],"constraints_and_preferences":[],"recent_arc":[]}',
-          type: 'point-in-time',
+          type: 'accumulate',
         },
       },
     ];

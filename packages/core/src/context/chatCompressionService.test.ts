@@ -354,6 +354,51 @@ describe('ChatCompressionService', () => {
     );
   });
 
+  it('keeps the validated first-pass snapshot when the verification call fails', async () => {
+    const history: Content[] = [
+      { role: 'user', parts: [{ text: 'Preserve the original objective.' }] },
+      { role: 'model', parts: [{ text: 'Initial implementation notes.' }] },
+      { role: 'user', parts: [{ text: 'Continue without changing scope.' }] },
+      { role: 'model', parts: [{ text: 'Additional implementation notes.' }] },
+    ];
+    vi.mocked(mockChat.getHistory).mockReturnValue(history);
+    vi.mocked(mockChat.getLastPromptTokenCount).mockReturnValue(600000);
+
+    const validSnapshot = `<state_snapshot>
+<overall_goal>Keep the original objective intact.</overall_goal>
+<active_constraints>Do not change the scope.</active_constraints>
+<key_knowledge>Preserve verified technical facts.</key_knowledge>
+<artifact_trail>Track important artifact changes.</artifact_trail>
+<file_system_state>Keep the current workspace state.</file_system_state>
+<recent_actions>Summarize actions already taken.</recent_actions>
+<task_state>Preserve remaining work.</task_state>
+</state_snapshot>`;
+    const generateContent = vi
+      .fn()
+      .mockResolvedValueOnce({
+        candidates: [{ content: { parts: [{ text: validSnapshot }] } }],
+      } as unknown as GenerateContentResponse)
+      .mockRejectedValueOnce(new Error('verification provider unavailable'));
+    vi.mocked(mockConfig.getBaseLlmClient).mockReturnValue({
+      generateContent,
+    } as unknown as BaseLlmClient);
+
+    const result = await service.compress(
+      mockChat,
+      mockPromptId,
+      false,
+      mockModel,
+      mockConfig,
+      false,
+    );
+
+    expect(result.info.compressionStatus).toBe(CompressionStatus.COMPRESSED);
+    expect(result.newHistory?.[0]?.parts?.[0]?.text).toContain(
+      'Keep the original objective intact.',
+    );
+    expect(generateContent).toHaveBeenCalledTimes(2);
+  });
+
   it('preserves answered clarifications deterministically when the summarizer omits them', async () => {
     const history: Content[] = [
       { role: 'user', parts: [{ text: 'Build the storage layer.' }] },

@@ -860,36 +860,47 @@ export class ChatCompressionService {
 
     // Phase 3: The "Probe" Verification (Self-Correction)
     // We perform a second lightweight turn to ensure no critical information was lost.
-    const verificationResponse = await config
-      .getBaseLlmClient()
-      .generateContent({
-        modelConfigKey: { model: modelStringToModelConfigAlias(model) },
-        contents: [
-          ...historyForSummarizer,
-          {
-            role: 'model',
-            parts: [{ text: summary }],
-          },
-          {
-            role: 'user',
-            parts: [
-              {
-                text: 'Critically evaluate the <state_snapshot> you just generated. Did you omit any specific technical details, file paths, tool results, or user constraints mentioned in the history? If anything is missing or could be more precise, generate a FINAL, improved <state_snapshot>. Otherwise, repeat the exact same <state_snapshot> again.',
-              },
-            ],
-          },
-        ],
-        systemInstruction: { text: getCompressionPrompt(config) },
-        promptId: `${promptId}-verify`,
-        role: LlmRole.UTILITY_COMPRESSOR,
-        abortSignal: abortSignal ?? new AbortController().signal,
-      });
+    let verifiedSummary = '';
+    try {
+      const verificationResponse = await config
+        .getBaseLlmClient()
+        .generateContent({
+          modelConfigKey: { model: modelStringToModelConfigAlias(model) },
+          contents: [
+            ...historyForSummarizer,
+            {
+              role: 'model',
+              parts: [{ text: summary }],
+            },
+            {
+              role: 'user',
+              parts: [
+                {
+                  text: 'Critically evaluate the <state_snapshot> you just generated. Did you omit any specific technical details, file paths, tool results, or user constraints mentioned in the history? If anything is missing or could be more precise, generate a FINAL, improved <state_snapshot>. Otherwise, repeat the exact same <state_snapshot> again.',
+                },
+              ],
+            },
+          ],
+          systemInstruction: { text: getCompressionPrompt(config) },
+          promptId: `${promptId}-verify`,
+          role: LlmRole.UTILITY_COMPRESSOR,
+          abortSignal: abortSignal ?? new AbortController().signal,
+        });
+      verifiedSummary = (getResponseText(verificationResponse) ?? '').trim();
+    } catch (error) {
+      // The first-pass summary already passed structural validation. The
+      // optional verifier must not turn a recoverable provider error into a
+      // failed compaction.
+      debugLogger.warn(
+        'Chat compression verification failed; retaining the validated first-pass snapshot.',
+        error,
+      );
+    }
 
     // Deterministic preservation: regardless of summarizer fidelity, every
     // answered clarification (full question + verbatim answer) and every
     // still-pending structured request in the compressed history is
     // re-attached to the summary with its identity intact.
-    const verifiedSummary = (getResponseText(verificationResponse) ?? '').trim();
     // The verifier is a quality signal only. Invalid output cannot replace
     // the structurally valid first-pass snapshot.
     const selectedSummary = isValidStateSnapshot(verifiedSummary)
