@@ -75,6 +75,16 @@ jobs:
           npm run build --workspace @m31a/genai
           npm run build --workspace @m31a/core
 
+      - name: 'Format and capture generator sources for reconciliation'
+        run: |
+          npx prettier --write scripts/generate-keybindings-doc.ts scripts/generate-settings-doc.ts
+          echo 'GENERATOR_KEYBINDINGS_START'
+          cat scripts/generate-keybindings-doc.ts
+          echo 'GENERATOR_KEYBINDINGS_END'
+          echo 'GENERATOR_SETTINGS_START'
+          cat scripts/generate-settings-doc.ts
+          echo 'GENERATOR_SETTINGS_END'
+
       - name: 'Validate generated settings and keybinding references'
         run: |
           npm run schema:settings -- --check
