@@ -11,9 +11,9 @@ Main source files:
 
 | File | Responsibility |
 | --- | --- |
-| `packages/core/src/providers/registry.ts` | Built-in (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `cloudflare-workers-ai`) and custom provider definitions. |
+| `packages/core/src/providers/registry.ts` | Built-in (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `rapidrouter`, `cloudflare-workers-ai`) and custom provider definitions. |
 | `packages/core/src/providers/catalogue/` | Per-provider discovery adapters, normalization, disk caching, and `ModelCatalogueService`. |
-| `packages/core/src/providers/openaiChatGenerator.ts` | Generic OpenAI chat-completions generator (used for Groq, OpenRouter, TokenRouter, OrcaRouter, Cloudflare Workers AI, and custom endpoints). |
+| `packages/core/src/providers/openaiChatGenerator.ts` | Generic OpenAI chat-completions generator (used for Groq, OpenRouter, TokenRouter, OrcaRouter, RapidRouter, Cloudflare Workers AI, and custom endpoints). |
 | `packages/core/src/services/modelConfigService.ts` | Alias chains, overrides, ID resolution, chains. |
 | `packages/core/src/config/defaultModelConfigs.ts` | Built-in aliases, definitions, resolutions, chains. |
 | `packages/core/src/config/models.ts` | Short aliases and the default NIM model. |
@@ -40,10 +40,11 @@ Concrete model IDs always pass through unchanged. With
 `modelConfigService.resolveModelId()` on the NIM path.
 
 Provider defaults are isolated: choosing `--provider orcarouter` without
-`--model` selects `orcarouter/auto`, OrcaRouter's documented automatic-routing
-model. That identifier is provider-qualified and is **not** M31A's NIM `auto`
-alias. The NIM alias and NIM thinking extensions are never rewritten into
-OrcaRouter requests, and `ORCAROUTER_MODEL` overrides only OrcaRouter's default.
+`--model` selects `orcarouter/auto`; choosing `--provider rapidrouter` selects
+`rapidrouter/auto`. These provider-qualified model IDs are distinct from
+M31A's NIM `auto` alias. NIM aliases and thinking extensions are not rewritten
+into router requests. `ORCAROUTER_MODEL` and `RAPIDROUTER_MODEL` override only
+their respective provider defaults.
 
 **Configuration aliases** in `modelConfigs.aliases` are named presets that can
 inherit from a parent through `extends`. `ModelConfigService` builds the chain

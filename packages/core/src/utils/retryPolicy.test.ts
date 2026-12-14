@@ -364,11 +364,15 @@ describe('Centralized Rate-Limit-Aware Retry Policy (Issue #133)', () => {
       'x-api-key': 'secret-key',
       'Set-Cookie': 'session=secret',
       'Retry-After': '12',
+      'X-RateLimit-Limit': '100',
+      'X-RateLimit-Remaining': '95',
       'X-RateLimit-Reset': '30',
     });
 
     expect(extractSafeRateLimitHeaders(headers)).toEqual({
       'retry-after': '12',
+      'x-ratelimit-limit': '100',
+      'x-ratelimit-remaining': '95',
       'x-ratelimit-reset': '30',
     });
 
