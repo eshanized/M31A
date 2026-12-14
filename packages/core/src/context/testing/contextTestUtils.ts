@@ -134,7 +134,7 @@ export function createMockLlmClient(
     });
 
   const generateJsonMock = vi.fn().mockImplementation(async () => {
-    let mockStr = '';
+    let mockStr = 'Mock LLM summary response';
     if (responses && responses.length > 0) {
       const callCount = generateJsonMock.mock.calls.length - 1;
       const idx =

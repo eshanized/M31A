@@ -4,9 +4,9 @@ import type { ContextEnvironment } from '../pipeline/environment.js';
 import {
   SnapshotGenerator,
   findLatestSnapshotBaseline,
+  isSnapshotState,
 } from '../utils/snapshotGenerator.js';
 import { debugLogger } from '../../utils/debugLogger.js';
-import { NodeType } from '../graph/types.js';
 
 export interface StateSnapshotAsyncProcessorOptions {
   type?: 'accumulate' | 'point-in-time';
@@ -45,10 +45,11 @@ export function createStateSnapshotAsyncProcessor(
       if (targets.length === 0) return;
 
       try {
-        let previousConsumedIds: string[] = [];
+        let supersededDraftIds: string[] = [];
         const processorType = options.type ?? 'point-in-time';
-        const nodesToSummarize = [...targets];
+        let nodesToSummarize = [...targets];
         let previousStateJson: string | undefined = undefined;
+        let previousBaselineIdToExclude: string | undefined;
 
         if (processorType === 'accumulate') {
           // 1. Look for the most recent unconsumed accumulate snapshot in the inbox
@@ -56,6 +57,7 @@ export function createStateSnapshotAsyncProcessor(
             newText: string;
             consumedIds: string[];
             type: string;
+            supersedesDraftIds?: string[];
           }>('PROPOSED_SNAPSHOT');
           const accumulateSnapshots = proposedSnapshots.filter(
             (s) => s.payload.type === 'accumulate',
@@ -67,21 +69,61 @@ export function createStateSnapshotAsyncProcessor(
               (a, b) => b.timestamp - a.timestamp,
             )[0];
 
-            // Consume the old draft so the inbox doesn't fill up with stale drafts
-            inbox.consume(latest.id);
-            // And we must persist its consumption back to the live inbox immediately,
-            // because we are effectively "taking" it from the shelf to modify.
-            env.inbox.drainConsumed(new Set([latest.id]));
+            const targetIds = targets.map((node) => node.id);
+            const draftConsumedIds = latest.payload.consumedIds;
+            const priorSupersededDraftIds = latest.payload.supersedesDraftIds;
+            const draftIndexes = Array.isArray(draftConsumedIds)
+              ? draftConsumedIds.map((id) =>
+                  typeof id === 'string' ? targetIds.indexOf(id) : -1,
+                )
+              : [];
+            const validDraftCoverage =
+              draftConsumedIds.length > 0 &&
+              draftConsumedIds.every((id) => typeof id === 'string') &&
+              new Set(draftConsumedIds).size === draftConsumedIds.length &&
+              draftIndexes.every((index, position) => index === position);
+            const validDraftAncestry =
+              priorSupersededDraftIds === undefined ||
+              (Array.isArray(priorSupersededDraftIds) &&
+                priorSupersededDraftIds.every(
+                  (id) => typeof id === 'string' && id !== latest.id,
+                ) &&
+                new Set(priorSupersededDraftIds).size ===
+                  priorSupersededDraftIds.length);
 
-            previousConsumedIds = latest.payload.consumedIds;
+            if (
+              !isSnapshotState(latest.payload.newText) ||
+              !validDraftCoverage ||
+              !validDraftAncestry
+            ) {
+              debugLogger.error(
+                '[StateSnapshotAsyncProcessor] Refusing to replace an invalid or stale accumulated snapshot draft.',
+              );
+              return;
+            }
+
+            // Keep every ancestor draft until the graph processor validates and
+            // commits the newest replacement. A failed or rejected proposal
+            // must leave the entire accumulation chain recoverable.
+            supersededDraftIds = [
+              ...(priorSupersededDraftIds ?? []),
+              latest.id,
+            ];
             previousStateJson = latest.payload.newText;
+            const alreadySummarizedIds = new Set(draftConsumedIds);
+            nodesToSummarize = nodesToSummarize.filter(
+              (node) => !alreadySummarizedIds.has(node.id),
+            );
           } else {
             // 2. Global Lookback: No draft in inbox, scan the context graph for the last live snapshot
             const baseline = findLatestSnapshotBaseline(targets);
 
             if (baseline) {
               previousStateJson = baseline.text;
-              previousConsumedIds = [...baseline.abstractsIds];
+              previousBaselineIdToExclude = baseline.id;
+              // The live baseline snapshot is already part of targets and is
+              // included in the new proposal. Its abstracted source IDs are
+              // not live graph nodes and must not be marked as consumed again.
             } else {
               debugLogger.log(
                 '[StateSnapshotAsyncProcessor] No previous snapshot found in Inbox or Graph. Initializing new Master State baseline in background.',
@@ -90,16 +132,12 @@ export function createStateSnapshotAsyncProcessor(
           }
         }
 
-        // If the snapshot happens to be inside our summary window, remove it so the LLM doesn't read it as raw transcript
-        if (previousStateJson) {
-          const summaryIdx = nodesToSummarize.findIndex(
-            (n) =>
-              n.type === NodeType.SNAPSHOT &&
-              n.payload.text === previousStateJson,
+        // Exclude only the exact snapshot node used as the baseline. Matching
+        // by text could remove a different, older snapshot with identical text.
+        if (previousBaselineIdToExclude) {
+          nodesToSummarize = nodesToSummarize.filter(
+            (node) => node.id !== previousBaselineIdToExclude,
           );
-          if (summaryIdx !== -1) {
-            nodesToSummarize.splice(summaryIdx, 1);
-          }
         }
 
         if (nodesToSummarize.length === 0) return;
@@ -113,6 +151,12 @@ export function createStateSnapshotAsyncProcessor(
           },
         );
 
+        if (!isSnapshotState(snapshotText)) {
+          throw new Error(
+            'Snapshot generator returned an invalid state document.',
+          );
+        }
+
         env.tracer.logEvent(
           'StateSnapshotAsyncProcessor',
           'Snapshot Synthesized',
@@ -121,10 +165,7 @@ export function createStateSnapshotAsyncProcessor(
           },
         );
 
-        const newConsumedIds = [
-          ...previousConsumedIds,
-          ...targets.map((t) => t.id),
-        ];
+        const newConsumedIds = targets.map((target) => target.id);
 
         // In V2, async pipelines communicate their work to the inbox, and the processor picks it up.
         env.inbox.publish('PROPOSED_SNAPSHOT', {
@@ -132,7 +173,13 @@ export function createStateSnapshotAsyncProcessor(
           consumedIds: newConsumedIds,
           type: processorType,
           timestamp: targets[targets.length - 1].timestamp,
+          ...(supersededDraftIds.length > 0
+            ? { supersedesDraftIds: supersededDraftIds }
+            : {}),
         });
+
+        // The superseded draft remains available until the synchronous graph
+        // processor validates coverage and commits this replacement.
       } catch (e) {
         debugLogger.error(
           'StateSnapshotAsyncProcessor failed to generate snapshot',

@@ -329,6 +329,50 @@ describe('M31aChat', () => {
   });
 
   describe('setHistory', () => {
+    it('keeps the active history unchanged when canonical archiving fails', () => {
+      const initialHistory: HistoryTurn[] = [
+        {
+          id: 'source-user',
+          content: {
+            role: 'user',
+            parts: [{ text: 'Keep the original requirement.' }],
+          },
+        },
+        {
+          id: 'source-model',
+          content: {
+            role: 'model',
+            parts: [{ text: 'Original technical findings.' }],
+          },
+        },
+      ];
+      const chatWithHistory = new M31aChat(mockConfig, '', [], initialHistory);
+      const originalHistory = chatWithHistory.getHistoryTurns();
+      vi.spyOn(
+        chatWithHistory.getChatRecordingService(),
+        'updateMessagesFromHistory',
+      ).mockImplementation(() => {
+        throw new Error('source archive could not be persisted');
+      });
+
+      expect(() =>
+        chatWithHistory.setHistory(
+          [
+            {
+              id: 'compacted-summary',
+              content: {
+                role: 'user',
+                parts: [{ text: 'Compressed view of the conversation.' }],
+              },
+            },
+          ],
+          { preserveCanonicalHistory: true },
+        ),
+      ).toThrow('source archive could not be persisted');
+
+      expect(chatWithHistory.getHistoryTurns()).toEqual(originalHistory);
+    });
+
     it('should recalculate lastPromptTokenCount when history is updated', () => {
       const initialHistory: HistoryTurn[] = [
         { id: '1', content: { role: 'user', parts: [{ text: 'Hello' }] } },
