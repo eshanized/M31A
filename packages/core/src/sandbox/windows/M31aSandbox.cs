@@ -30,6 +30,7 @@ public class M31aSandbox {
     private const int HRESULT_ALREADY_EXISTS = unchecked((int)0x800700B7);
     private const uint EXTENDED_STARTUPINFO_PRESENT = 0x00080000;
     private const uint CREATE_SUSPENDED = 0x00000004;
+    private const uint CREATE_UNICODE_ENVIRONMENT = 0x00000400;
     private static readonly IntPtr PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES = (IntPtr)0x00020009;
     
     private const int TokenIntegrityLevel = 25;
@@ -505,6 +506,7 @@ public class M31aSandbox {
             bool launched = false;
             IntPtr attrList = IntPtr.Zero;
             IntPtr capsPtr = IntPtr.Zero;
+            IntPtr envPtr = IntPtr.Zero;
 
             try {
                 if (networkAccess) {
@@ -555,7 +557,8 @@ public class M31aSandbox {
                     }
                     si.lpAttributeList = attrList;
 
-                    launched = CreateProcessAsUserEx(hToken, null, commandLine, IntPtr.Zero, IntPtr.Zero, true, EXTENDED_STARTUPINFO_PRESENT | creationFlags, IntPtr.Zero, cwd, ref si, out pi);
+                    envPtr = BuildEnvironmentBlock();
+                    launched = CreateProcessAsUserEx(hToken, null, commandLine, IntPtr.Zero, IntPtr.Zero, true, EXTENDED_STARTUPINFO_PRESENT | creationFlags | CREATE_UNICODE_ENVIRONMENT, envPtr, cwd, ref si, out pi);
                 }
             } finally {
                 if (attrList != IntPtr.Zero) {
@@ -564,6 +567,9 @@ public class M31aSandbox {
                 }
                 if (capsPtr != IntPtr.Zero) {
                     Marshal.FreeHGlobal(capsPtr);
+                }
+                if (envPtr != IntPtr.Zero) {
+                    Marshal.FreeHGlobal(envPtr);
                 }
             }
 
@@ -662,6 +668,31 @@ public class M31aSandbox {
 
     // Fail closed: a manifest that cannot be read means the sandbox policy
     // is unknown, so the launch is aborted instead of running unrestricted.
+    // Builds a sorted, double-null-terminated Unicode environment block
+    // from the current process environment. AppContainer launches pass it
+    // explicitly (with CREATE_UNICODE_ENVIRONMENT, without which an
+    // explicit block is rejected with ERROR_INVALID_PARAMETER): inheriting
+    // via lpEnvironment == NULL fails with ERROR_ENVVAR_NOT_FOUND (203)
+    // from CreateProcessAsUser on GitHub-hosted Windows runners, while
+    // the restricted-token path accepts NULL. (Local Windows 11 tolerates
+    // NULL; runners do not.)
+    private static IntPtr BuildEnvironmentBlock() {
+        var vars = Environment.GetEnvironmentVariables();
+        var keys = new string[vars.Count];
+        vars.Keys.CopyTo(keys, 0);
+        Array.Sort(keys, StringComparer.OrdinalIgnoreCase);
+        var sb = new StringBuilder();
+        foreach (string key in keys) {
+            sb.Append(key).Append('=').Append(vars[key]).Append('\0');
+        }
+        sb.Append('\0');
+        byte[] bytes = Encoding.Unicode.GetBytes(sb.ToString());
+        IntPtr ptr = Marshal.AllocHGlobal(bytes.Length + 2);
+        Marshal.Copy(bytes, 0, ptr, bytes.Length);
+        Marshal.WriteInt16(ptr, bytes.Length, 0);
+        return ptr;
+    }
+
     private static bool ParseManifest(string manifestPath, HashSet<string> paths) {
         string[] lines;
         try {
