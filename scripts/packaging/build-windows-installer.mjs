@@ -391,7 +391,11 @@ async function main() {
     }
     console.log(`Prepared portable ZIP: ${artifacts.zip}`);
 
-    if (!existsSync(artifacts.exe) || !existsSync(artifacts.zip) || !existsSync(binPath)) {
+    if (
+      !existsSync(artifacts.exe) ||
+      !existsSync(artifacts.zip) ||
+      !existsSync(binPath)
+    ) {
       throw new Error(
         'Windows packaging failed to produce expected portable executable output.',
       );
