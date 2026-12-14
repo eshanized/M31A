@@ -84,10 +84,28 @@ export function createStateSnapshotProcessor(
 
           // Verify all consumed IDs still exist sequentially in targets
           const targetIds = new Set(targets.map((t) => t.id));
-          const isValid =
+          const consumedIndexes = consumedIds.map((id) =>
+            targets.findIndex((target) => target.id === id),
+          );
+          const hasValidSourceCoverage =
             consumedIds.length > 0 &&
+            consumedIndexes.every(
+              (index, position) =>
+                index >= 0 &&
+                (position === 0 || index === consumedIndexes[position - 1] + 1),
+            );
+          const supersededDraftIds = proposed.payload.supersedesDraftIds;
+          const hasValidDraftAncestry =
+            supersededDraftIds === undefined ||
+            (Array.isArray(supersededDraftIds) &&
+              supersededDraftIds.every(
+                (id) => typeof id === 'string' && id !== proposed.id,
+              ) &&
+              new Set(supersededDraftIds).size === supersededDraftIds.length);
+          const isValid =
+            hasValidSourceCoverage &&
             new Set(consumedIds).size === consumedIds.length &&
-            consumedIds.every((id) => targetIds.has(id)) &&
+            hasValidDraftAncestry &&
             isSnapshotState(newText);
 
           if (isValid) {

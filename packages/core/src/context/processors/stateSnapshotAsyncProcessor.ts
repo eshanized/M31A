@@ -70,9 +70,31 @@ export function createStateSnapshotAsyncProcessor(
               (a, b) => b.timestamp - a.timestamp,
             )[0];
 
-            if (!isSnapshotState(latest.payload.newText)) {
+            const targetIds = new Set(targets.map((node) => node.id));
+            const draftConsumedIds = latest.payload.consumedIds;
+            const priorSupersededDraftIds = latest.payload.supersedesDraftIds;
+            const validDraftCoverage =
+              Array.isArray(draftConsumedIds) &&
+              draftConsumedIds.length > 0 &&
+              draftConsumedIds.every((id) => typeof id === 'string') &&
+              new Set(draftConsumedIds).size === draftConsumedIds.length &&
+              draftConsumedIds.every((id) => targetIds.has(id));
+            const validDraftAncestry =
+              priorSupersededDraftIds === undefined ||
+              (Array.isArray(priorSupersededDraftIds) &&
+                priorSupersededDraftIds.every(
+                  (id) => typeof id === 'string' && id !== latest.id,
+                ) &&
+                new Set(priorSupersededDraftIds).size ===
+                  priorSupersededDraftIds.length);
+
+            if (
+              !isSnapshotState(latest.payload.newText) ||
+              !validDraftCoverage ||
+              !validDraftAncestry
+            ) {
               debugLogger.error(
-                '[StateSnapshotAsyncProcessor] Refusing to replace an invalid accumulated snapshot draft.',
+                '[StateSnapshotAsyncProcessor] Refusing to replace an invalid or stale accumulated snapshot draft.',
               );
               return;
             }
@@ -81,10 +103,10 @@ export function createStateSnapshotAsyncProcessor(
             // commits the newest replacement. A failed or rejected proposal
             // must leave the entire accumulation chain recoverable.
             supersededDraftIds = [
-              ...(latest.payload.supersedesDraftIds ?? []),
+              ...(priorSupersededDraftIds ?? []),
               latest.id,
             ];
-            previousConsumedIds = latest.payload.consumedIds;
+            previousConsumedIds = draftConsumedIds;
             previousStateJson = latest.payload.newText;
           } else {
             // 2. Global Lookback: No draft in inbox, scan the context graph for the last live snapshot
@@ -92,7 +114,9 @@ export function createStateSnapshotAsyncProcessor(
 
             if (baseline) {
               previousStateJson = baseline.text;
-              previousConsumedIds = [...baseline.abstractsIds];
+              // The live baseline snapshot is already part of targets and is
+              // included in the new proposal. Its abstracted source IDs are
+              // not live graph nodes and must not be marked as consumed again.
             } else {
               debugLogger.log(
                 '[StateSnapshotAsyncProcessor] No previous snapshot found in Inbox or Graph. Initializing new Master State baseline in background.',

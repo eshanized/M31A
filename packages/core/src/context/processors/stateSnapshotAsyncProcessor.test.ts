@@ -65,6 +65,20 @@ describe('StateSnapshotAsyncProcessor', () => {
       { type: 'accumulate' },
     );
 
+    const nodeA = createDummyNode(
+      'ep1',
+      NodeType.USER_PROMPT,
+      50,
+      {},
+      'node-A',
+    );
+    const nodeB = createDummyNode(
+      'ep1',
+      NodeType.AGENT_THOUGHT,
+      60,
+      {},
+      'node-B',
+    );
     const nodeC = createDummyNode(
       'ep2',
       NodeType.USER_PROMPT,
@@ -72,7 +86,7 @@ describe('StateSnapshotAsyncProcessor', () => {
       {},
       'node-C',
     );
-    const targets = [nodeC];
+    const targets = [nodeA, nodeB, nodeC];
 
     const inboxMessages: InboxMessage[] = [
       {
@@ -154,6 +168,8 @@ describe('StateSnapshotAsyncProcessor', () => {
       { type: 'accumulate' },
     );
     const targets = [
+      createDummyNode('ep1', NodeType.USER_PROMPT, 50, {}, 'node-A'),
+      createDummyNode('ep1', NodeType.AGENT_THOUGHT, 60, {}, 'node-B'),
       createDummyNode('ep2', NodeType.USER_PROMPT, 50, {}, 'node-C'),
     ];
     const draft: InboxMessage = {
@@ -210,7 +226,10 @@ describe('StateSnapshotAsyncProcessor', () => {
       'ep1',
       NodeType.SNAPSHOT,
       10,
-      { payload: { text: oldStateJson } },
+      {
+        payload: { text: oldStateJson },
+        abstractsIds: ['archived-user', 'archived-model'],
+      },
       'old-snap',
     );
     const nodeC = createDummyNode(
@@ -237,6 +256,12 @@ describe('StateSnapshotAsyncProcessor', () => {
             ]),
           }),
         ]),
+      }),
+    );
+    expect(env.inbox.publish).toHaveBeenCalledWith(
+      'PROPOSED_SNAPSHOT',
+      expect.objectContaining({
+        consumedIds: ['old-snap', 'node-C'],
       }),
     );
   });
