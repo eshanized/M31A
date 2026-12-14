@@ -205,12 +205,6 @@ ${formatNodesForLlm(nodes)}`;
             },
           },
         },
-        resolved_task_ids: {
-          type: 'array',
-          items: { type: 'string' },
-          description:
-            'IDs of tasks from the CURRENT MASTER STATE that were explicitly completed or abandoned in this transcript chunk.',
-        },
         chronological_summary: {
           type: 'string',
           description:
@@ -239,7 +233,6 @@ ${formatNodesForLlm(nodes)}`;
     };
     validateStringArrayField('new_facts');
     validateStringArrayField('new_constraints');
-    validateStringArrayField('resolved_task_ids');
     if (
       'new_tasks' in patch &&
       (!Array.isArray(patch['new_tasks']) ||
@@ -253,10 +246,12 @@ ${formatNodesForLlm(nodes)}`;
       throw new Error('Snapshot patch field "new_tasks" is malformed.');
     }
     if (
-      'chronological_summary' in patch &&
-      typeof patch['chronological_summary'] !== 'string'
+      typeof patch['chronological_summary'] !== 'string' ||
+      !patch['chronological_summary'].trim()
     ) {
-      throw new Error('Snapshot patch field "chronological_summary" must be a string.');
+      throw new Error(
+        'Snapshot patch field "chronological_summary" must contain a non-empty summary.',
+      );
     }
 
     // Merging Application Logic (The Safeguard)
@@ -269,16 +264,9 @@ ${formatNodesForLlm(nodes)}`;
       recent_arc: [...previousState.recent_arc],
     };
 
-    // 1. Process Deletions (Resolved Tasks & Obsolete Items)
-    const resolvedIds = patch['resolved_task_ids'];
-    if (isStringArray(resolvedIds)) {
-      const resolvedSet = new Set(resolvedIds);
-      newState.active_tasks = newState.active_tasks.filter(
-        (t) => !resolvedSet.has(t.id),
-      );
-    }
-
-    // 2. Process Additions
+    // 1. Process Additions
+    // Active task completion is intentionally not inferred from a model
+    // patch. Only an authoritative task lifecycle can resolve these items.
     const newTasks = patch['new_tasks'];
     if (Array.isArray(newTasks)) {
       for (const t of newTasks) {

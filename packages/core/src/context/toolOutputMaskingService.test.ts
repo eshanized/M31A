@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import os from 'node:os';
 import {
@@ -112,6 +113,65 @@ describe('ToolOutputMaskingService', () => {
     // With low thresholds and protectLatestTurn=false, it should mask even the latest turn
     expect(result.maskedCount).toBe(1);
     expect(result.tokensSaved).toBeGreaterThan(0);
+  });
+
+  it('archives the complete nested tool response and exposes a verifiable digest', async () => {
+    mockConfig.getToolOutputMaskingConfig = async () => ({
+      enabled: true,
+      protectionThresholdTokens: 10,
+      minPrunableThresholdTokens: 50,
+      protectLatestTurn: false,
+    });
+
+    const originalFunctionResponse = {
+      name: 'read_image',
+      id: 'nested-call-1',
+      parts: [
+        { text: 'Extracted text from the image.' },
+        {
+          inlineData: {
+            mimeType: 'image/png',
+            data: 'base64-image-evidence',
+          },
+        },
+      ],
+    };
+    const history: Content[] = [
+      {
+        role: 'user',
+        parts: [{ functionResponse: originalFunctionResponse }],
+      },
+    ];
+
+    mockedEstimateTokenCountSync.mockImplementation((parts) => {
+      const output = parts[0]?.functionResponse?.response as
+        | { output?: string }
+        | undefined;
+      return output?.output?.includes(MASKING_INDICATOR_TAG) ? 10 : 100;
+    });
+
+    const result = await service.mask(history, mockConfig);
+    expect(result.maskedCount).toBe(1);
+
+    const output = (
+      result.newHistory[0].parts?.[0].functionResponse?.response as {
+        output: string;
+      }
+    ).output;
+    const archiveMatch = output.match(
+      /Full output available at: (.+)\\nSHA-256: ([a-f0-9]{64})/,
+    );
+    expect(archiveMatch).not.toBeNull();
+
+    const archivePath = archiveMatch![1];
+    const expectedDigest = archiveMatch![2];
+    const archiveContents = await fs.promises.readFile(archivePath, 'utf8');
+    expect(JSON.parse(archiveContents)).toEqual({
+      functionResponse: originalFunctionResponse,
+    });
+    expect(
+      createHash('sha256').update(archiveContents).digest('hex'),
+    ).toBe(expectedDigest);
   });
 
   it('should not mask if total tool tokens are below protection threshold', async () => {

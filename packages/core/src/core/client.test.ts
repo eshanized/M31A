@@ -851,11 +851,7 @@ describe('M31A Client (client.ts)', () => {
         role: 'user',
         parts: [{ text: 'original message' }],
       });
-      const currentHistory = client.getHistory();
-      const normalizedHistory = currentHistory.map((message) => ({
-        ...message,
-        parts: [{ text: 'normalized without changing message count' }],
-      }));
+      let normalizedHistory: Content[] = [];
       const setHistorySpy = vi.spyOn(client.getChat(), 'setHistory');
       const manageHistorySpy = vi
         .spyOn(
@@ -863,7 +859,13 @@ describe('M31A Client (client.ts)', () => {
           (client as any).agentHistoryProvider,
           'manageHistory',
         )
-        .mockResolvedValue(normalizedHistory);
+        .mockImplementation(async (history: readonly Content[]) => {
+          normalizedHistory = history.map((message) => ({
+            ...message,
+            parts: [{ text: 'normalized without changing message count' }],
+          }));
+          return normalizedHistory;
+        });
 
       mockTurnRunFn.mockReturnValue(
         (async function* () {

@@ -3014,6 +3014,16 @@ export class ChatRecordingService {
 
     const forkedMessages = source.messages.slice(0, forkIndex);
     const forkedMessageIds = new Set(forkedMessages.map((m) => m.id));
+    const contextArchives = (source.contextArchives ?? []).filter((archive) =>
+      archive.replacementMessageIds.some((id) => forkedMessageIds.has(id)),
+    );
+    const archivedMessages = Array.from(
+      new Map(
+        contextArchives
+          .flatMap((archive) => archive.messages)
+          .map((message) => [message.id, message]),
+      ).values(),
+    );
     const forkedAttempts = (
       source.assistantAttempts ?? Array.from(this.attemptsMap.values())
     )
@@ -3033,6 +3043,9 @@ export class ChatRecordingService {
       kind: 'main',
       history,
       historyEvents: [branchEvent],
+      ...(contextArchives.length > 0
+        ? { contextArchives, archivedMessages }
+        : {}),
       ...(forkedAttempts.length > 0
         ? { assistantAttempts: forkedAttempts }
         : {}),

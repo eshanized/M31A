@@ -235,6 +235,7 @@ describe('SnapshotGenerator', () => {
     mockGenerateJson.mockResolvedValue({
       obsolete_fact_indices: [1, 3],
       obsolete_constraint_indices: [1],
+      chronological_summary: 'No facts or constraints were superseded.',
     });
 
     const generator = new SnapshotGenerator(mockEnv);
@@ -280,7 +281,7 @@ describe('SnapshotGenerator', () => {
     expect(result.recent_arc).toEqual(['Turn 2', 'Turn 3', 'Turn 4']);
   });
 
-  it('should delete resolved tasks based on IDs', async () => {
+  it('should retain active tasks when a snapshot model claims they are resolved', async () => {
     const prevState: SnapshotState = {
       active_tasks: [
         { id: 'task_1', description: 'Task to keep' },
@@ -293,6 +294,7 @@ describe('SnapshotGenerator', () => {
 
     mockGenerateJson.mockResolvedValue({
       resolved_task_ids: ['task_2'],
+      chronological_summary: 'The transcript contains no authoritative task completion event.',
     });
 
     const generator = new SnapshotGenerator(mockEnv);
@@ -302,8 +304,11 @@ describe('SnapshotGenerator', () => {
     );
     const result = JSON.parse(resultJson) as SnapshotState;
 
-    expect(result.active_tasks).toHaveLength(1);
-    expect(result.active_tasks[0].id).toBe('task_1');
+    expect(result.active_tasks).toHaveLength(2);
+    expect(result.active_tasks.map((task) => task.id)).toEqual([
+      'task_1',
+      'task_2',
+    ]);
   });
 
   it('should reject when the LLM call fails instead of returning a stale snapshot', async () => {
@@ -350,7 +355,9 @@ describe('SnapshotGenerator', () => {
         constraints_and_preferences: ['Rule 1', 'Rule 2'],
         recent_arc: ['Arc 1'],
       };
-      mockGenerateJson.mockResolvedValue({});
+      mockGenerateJson.mockResolvedValue({
+        chronological_summary: 'No new actions in this chunk.',
+      });
       vi.mocked(
         mockEnv.tokenCalculator.estimateTokensForString,
       ).mockImplementation((str) => str.length);
@@ -369,7 +376,9 @@ describe('SnapshotGenerator', () => {
         constraints_and_preferences: ['Rule 1', 'Rule 2'],
         recent_arc: ['Arc 1'],
       };
-      mockGenerateJson.mockResolvedValue({});
+      mockGenerateJson.mockResolvedValue({
+        chronological_summary: 'No new actions in this chunk.',
+      });
       vi.mocked(
         mockEnv.tokenCalculator.estimateTokensForString,
       ).mockImplementation((str) => str.length);
@@ -389,7 +398,9 @@ describe('SnapshotGenerator', () => {
         recent_arc: ['Arc 1', 'Arc 2'],
       };
 
-      mockGenerateJson.mockResolvedValue({});
+      mockGenerateJson.mockResolvedValue({
+        chronological_summary: 'No new actions in this chunk.',
+      });
 
       vi.mocked(
         mockEnv.tokenCalculator.estimateTokensForString,
@@ -419,7 +430,9 @@ describe('SnapshotGenerator', () => {
         constraints_and_preferences: [],
         recent_arc: [],
       };
-      mockGenerateJson.mockResolvedValue({});
+      mockGenerateJson.mockResolvedValue({
+        chronological_summary: 'No new actions in this chunk.',
+      });
       vi.mocked(
         mockEnv.tokenCalculator.estimateTokensForString,
       ).mockImplementation((str) => str.length);
@@ -438,7 +451,9 @@ describe('SnapshotGenerator', () => {
         constraints_and_preferences: [],
         recent_arc: [],
       };
-      mockGenerateJson.mockResolvedValue({});
+      mockGenerateJson.mockResolvedValue({
+        chronological_summary: 'No new actions in this chunk.',
+      });
       // Hardcode it to return 5000 always to simulate empty shell over budget
       vi.mocked(
         mockEnv.tokenCalculator.estimateTokensForString,
