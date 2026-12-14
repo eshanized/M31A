@@ -8,6 +8,35 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Changed
+
+- **Policy tier bands (`@m31a/core`, `@m31a/cli`):** Policy priority tiers are
+  renumbered now that the extension tier is gone: `1.x` built-in defaults, `2.x`
+  workspace, `3.x` user, `4.x` system/admin (settings-generated rules shifted
+  from the `4.x` band to `3.x`). Custom policies should be re-based onto the new
+  bands.
+- **Settings schema (`@m31a/cli`):** Removed `extensions.*`,
+  `security.blockGitExtensions`, `security.allowedExtensions`,
+  `experimental.extension*`, and `admin.extensions` settings. Existing settings
+  files containing those keys continue to load; the keys are ignored.
+
+### Removed
+
+- **Complete extension system (`@m31a/core`, `@m31a/cli`, `#189`):** Removed
+  `ExtensionManager`/`ExtensionLoader` and the `M31AExtension` model, the
+  `m31a extensions` CLI command (including
+  `install`/`link`/`update`/`enable`/`disable`/`uninstall`/`validate`/`new`/`config`),
+  the `/extensions` TUI and ACP commands, the extension registry and explore UI,
+  extension themes/policies/agents/skills/hooks/MCP/command contributions and
+  per-extension settings, extension telemetry events, the `-e`/`--extensions`
+  and `-l`/`--list-extensions` flags, and bundled extension examples (including
+  the CLI-only `tar` and `proper-lockfile` dependencies). MCP servers, skills,
+  hooks, agents, policies, themes, and custom commands remain available through
+  user/workspace configuration (`~/.m31a/` and `.m31a/`). The extension memory
+  tier was also removed from hierarchical memory; `<extension_context>` is no
+  longer emitted. Extension documentation pages were removed from all locales
+  (en/bn/hi).
+
 ## [v2.5.1] - 2026-12-14
 
 ### Added

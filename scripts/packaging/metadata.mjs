@@ -52,13 +52,7 @@ const TARGET_INFO = {
   },
 };
 
-export const REQUIRED_COMPANION_DIRS = [
-  'builtin',
-  'bundled',
-  'docs',
-  'examples',
-  'worker',
-];
+export const REQUIRED_COMPANION_DIRS = ['builtin', 'bundled', 'docs', 'worker'];
 
 /**
  * Bundled terminal font faces (Cascadia Mono NF, OFL-1.1) shipped from

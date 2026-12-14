@@ -9,7 +9,7 @@ $zipPath = Join-Path $toolsDir 'm31a-win32-x64.zip'
 # Download the published ZIP, verify it against the release SHA-256
 # checksum, and extract it into the tools directory. The ZIP contains
 # m31a.exe plus its companion runtime directories (worker/, builtin/,
-# bundled/, docs/, examples/) at the archive root, so extracting there
+# bundled/, docs/) at the archive root, so extracting there
 # puts m31a.exe where Chocolatey creates its shim and `m31a` is on
 # PATH after install.
 Get-ChocolateyWebFile `
