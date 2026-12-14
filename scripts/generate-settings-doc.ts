@@ -4,20 +4,22 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { generateSettingsSchema } from './generate-settings-schema.js';
 import {
   escapeBackticks,
-  formatDefaultValue,
-  formatWithPrettier,
   injectBetweenMarkers,
   normalizeForCompare,
 } from './utils/autogen.js';
-import {
-  getSettingsSchema,
-  type SettingDefinition,
-  type SettingsSchemaType,
-} from '../packages/cli/src/config/settingsSchema.js';
 
 const START_MARKER = '<!-- SETTINGS-AUTOGEN:START -->';
 const END_MARKER = '<!-- SETTINGS-AUTOGEN:END -->';
-const MANUAL_TOP_LEVEL = new Set(['mcpServers', 'telemetry', 'extensions']);
+const MANUAL_TOP_LEVEL = new Set(['$schema', 'mcpServers', 'telemetry', 'extensions']);
+
+interface SchemaNode {
+  type?: string | string[];
+  properties?: Record<string, SchemaNode>;
+  default?: unknown;
+  enum?: unknown[];
+  markdownDescription?: string;
+  $ref?: string;
+}
 
 interface IndexEntry {
   path: string;
@@ -26,12 +28,13 @@ interface IndexEntry {
   requiresRestart: boolean;
 }
 
-const TABLE_HEADERS: Record<string, string[]> = {
+const LOCALES = ['en', 'bn', 'hi'] as const;
+const TABLE_HEADERS: Record<(typeof LOCALES)[number], string[]> = {
   en: ['Setting path', 'Type', 'Default', 'Restart required'],
   bn: ['সেটিংস পাথ', 'ধরন', 'ডিফল্ট', 'রিস্টার্ট প্রয়োজন'],
-  hi: ['Setting path', 'प्रकार', 'डिफ़ॉल्ट', 'Restart आवश्यक'],
+  hi: ['Setting path', 'प्रकार', 'डिफ़ॉल्ट', 'रिस्टार्ट आवश्यक'],
 };
-const RESTART_LABELS: Record<string, [string, string]> = {
+const RESTART_LABELS: Record<(typeof LOCALES)[number], [string, string]> = {
   en: ['Yes', 'No'],
   bn: ['হ্যাঁ', 'না'],
   hi: ['हाँ', 'नहीं'],
@@ -45,8 +48,13 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
     path.dirname(fileURLToPath(import.meta.url)),
     '..',
   );
-  const entries = collectIndexEntries(getSettingsSchema());
-  for (const locale of ['en', 'bn', 'hi']) {
+  const schemaPath = path.join(repoRoot, 'schemas', 'settings.schema.json');
+  const schema = JSON.parse(await readFile(schemaPath, 'utf8')) as {
+    properties?: Record<string, SchemaNode>;
+  };
+  const entries = collectIndexEntries(schema.properties ?? {});
+
+  for (const locale of LOCALES) {
     const filePath = path.join(
       repoRoot,
       'docs',
@@ -59,19 +67,23 @@ export async function main(argv = process.argv.slice(2)): Promise<void> {
   }
 }
 
-function collectIndexEntries(schema: SettingsSchemaType): IndexEntry[] {
+function collectIndexEntries(
+  properties: Record<string, SchemaNode>,
+): IndexEntry[] {
   const entries: IndexEntry[] = [];
-  const visit = (current: SettingsSchemaType, segments: string[]): void => {
+  const visit = (
+    current: Record<string, SchemaNode>,
+    segments: string[],
+  ): void => {
     for (const [key, definition] of Object.entries(current)) {
       if (segments.length === 0 && MANUAL_TOP_LEVEL.has(key)) continue;
       const nextSegments = [...segments, key];
-      if (definition.ignoreInDocs) continue;
 
-      const hasChildren =
+      if (
         definition.type === 'object' &&
         definition.properties &&
-        Object.keys(definition.properties).length > 0;
-      if (hasChildren && definition.properties) {
+        Object.keys(definition.properties).length > 0
+      ) {
         visit(definition.properties, nextSegments);
         continue;
       }
@@ -79,43 +91,57 @@ function collectIndexEntries(schema: SettingsSchemaType): IndexEntry[] {
       entries.push({
         path: nextSegments.join('.'),
         type: formatType(definition),
-        defaultValue:
-          definition.default === undefined
-            ? 'unset'
-            : formatDefaultValue(definition.default, { quoteStrings: true })
-                .replace(/\s+/g, ' ')
-                .trim(),
-        requiresRestart: Boolean(definition.requiresRestart),
+        defaultValue: formatDefaultValue(definition.default),
+        requiresRestart: /Requires restart:\\s*yes/i.test(
+          definition.markdownDescription ?? '',
+        ),
       });
     }
   };
-  visit(schema, []);
+  visit(properties, []);
   return entries;
 }
 
-function formatType(definition: SettingDefinition): string {
-  switch (definition.ref) {
-    case 'StringOrStringArray':
-      return 'string | string[]';
-    case 'BooleanOrString':
-      return 'boolean | string';
-    default:
-      return definition.type;
+function formatType(definition: SchemaNode): string {
+  if (definition.$ref?.endsWith('/StringOrStringArray')) {
+    return 'string | string[]';
   }
+  if (definition.$ref?.endsWith('/BooleanOrString')) {
+    return 'boolean | string';
+  }
+  if (Array.isArray(definition.enum)) return 'enum';
+  if (Array.isArray(definition.type)) return definition.type.join(' | ');
+  return definition.type ?? 'unknown';
 }
 
-function renderIndex(entries: IndexEntry[], locale: string): string {
-  const headers = TABLE_HEADERS[locale];
+function formatDefaultValue(value: unknown): string {
+  if (value === undefined) return 'unset';
+  if (value === null) return 'null';
+  if (typeof value === 'string') return JSON.stringify(value);
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (typeof value === 'object') {
+    try {
+      return JSON.stringify(value, null, 2).replace(/\\s+/g, ' ').trim();
+    } catch {
+      return '[object Object]';
+    }
+  }
+  return String(value);
+}
+
+function renderIndex(
+  entries: IndexEntry[],
+  locale: (typeof LOCALES)[number],
+): string {
   const [yes, no] = RESTART_LABELS[locale];
   const lines = [
-    '| ' + headers.join(' | ') + ' |',
+    '| ' + TABLE_HEADERS[locale].join(' | ') + ' |',
     '| --- | --- | --- | --- |',
   ];
   for (const entry of entries) {
-    const defaultValue = entry.defaultValue.replace(/\|/g, '\\|');
     lines.push(
       '| `' + entry.path + '` | `' + entry.type + '` | `' +
-        escapeBackticks(defaultValue) +
+        escapeBackticks(entry.defaultValue.replace(/\\|/g, '\\\\|')) +
         '` | ' + (entry.requiresRestart ? yes : no) + ' |',
     );
   }
@@ -125,11 +151,11 @@ function renderIndex(entries: IndexEntry[], locale: string): string {
 async function updateLocaleFile(
   filePath: string,
   entries: IndexEntry[],
-  locale: string,
+  locale: (typeof LOCALES)[number],
   checkOnly: boolean,
 ): Promise<void> {
   const current = await readFile(filePath, 'utf8');
-  const injected = injectBetweenMarkers({
+  const updated = injectBetweenMarkers({
     document: current,
     startMarker: START_MARKER,
     endMarker: END_MARKER,
@@ -137,7 +163,6 @@ async function updateLocaleFile(
     paddingBefore: '\n',
     paddingAfter: '\n',
   });
-  const updated = await formatWithPrettier(injected, filePath);
   if (normalizeForCompare(current) === normalizeForCompare(updated)) return;
 
   if (checkOnly) {
