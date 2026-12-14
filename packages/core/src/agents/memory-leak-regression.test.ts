@@ -1009,6 +1009,18 @@ describe('GH-28537 / b/561554750 Memory Leak Regression Tests', () => {
             ),
         ) ?? false;
       expect(hasOlderInlineData).toBe(false);
+      const archiveReference = olderPdfTurn.parts?.find((part) =>
+        part.text?.includes('Binary payload archived for recovery.'),
+      )?.text;
+      expect(archiveReference).toContain('SHA-256:');
+      const archivePath = archiveReference?.match(
+        /Full payload: (.+)\\nSHA-256:/,
+      )?.[1];
+      expect(archivePath).toBeTruthy();
+      const archivedPart = JSON.parse(
+        fs.readFileSync(archivePath!, 'utf8'),
+      ) as { part: Part };
+      expect(archivedPart.part.inlineData?.data).toBe(base64Pdf);
       expect(calculateHistoryByteSize(result.newHistory!)).toBeLessThan(
         600 * 1024,
       );

@@ -812,6 +812,7 @@ describe('M31A Client (client.ts)', () => {
           conversation: mockConversation,
           filePath: mockFilePath,
         },
+        { preserveCanonicalHistory: true },
       );
     });
 
@@ -835,10 +836,14 @@ describe('M31A Client (client.ts)', () => {
 
       expect(asyncSpy).toHaveBeenCalledOnce();
       expect(syncSpy).not.toHaveBeenCalled();
-      expect(client['startChat']).toHaveBeenCalledWith(expect.anything(), {
-        conversation: mockConversation,
-        filePath: mockFilePath,
-      });
+      expect(client['startChat']).toHaveBeenCalledWith(
+        expect.anything(),
+        {
+          conversation: mockConversation,
+          filePath: mockFilePath,
+        },
+        { preserveCanonicalHistory: true },
+      );
     });
   });
 

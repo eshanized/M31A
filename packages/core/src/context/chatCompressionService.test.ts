@@ -583,7 +583,7 @@ describe('ChatCompressionService', () => {
       { role: 'model', parts: [{ text: 'msg4' }] },
     ];
     vi.mocked(mockChat.getHistory).mockReturnValue(history);
-    vi.mocked(mockChat.getLastPromptTokenCount).mockReturnValue(100);
+    vi.mocked(mockChat.getLastPromptTokenCount).mockReturnValue(1000);
 
     const result = await service.compress(
       mockChat,

@@ -1,4 +1,5 @@
 import type { Content, Part } from '@m31a/genai';
+import { createHash } from 'node:crypto';
 import type { Config } from '../config/config.js';
 import type { M31aChat } from '../core/m31aChat.js';
 import { type ChatCompressionInfo, CompressionStatus } from '../core/turn.js';
@@ -84,9 +85,6 @@ export const MAX_EXEMPT_RETRIEVAL_HISTORY_BYTES = 64 * 1024; // 64 KB
  * even if estimated token counts have not yet reached the model compression threshold.
  */
 export const COLLAPSE_HISTORY_BYTE_THRESHOLD = 256 * 1024; // 256 KB
-
-const OMITTED_BINARY_MESSAGE =
-  '[Binary content omitted from previous turn to conserve memory]';
 
 export const MAX_STATE_SNAPSHOT_BYTES = 256 * 1024;
 const REQUIRED_STATE_SNAPSHOT_SECTIONS = [
@@ -596,11 +594,46 @@ async function truncateHistoryToBudget(
               functionResponseTokenCounter += tokens;
               continue;
             }
-            // Nested and multimodal tool parts are evidence. Keep the exact
-            // payload when the text-only archive cannot represent it.
+            // Nested parts may contain PDFs, images, or structured output.
+            // Archive the complete response before replacing it with a pointer.
             if (nestedParts.length > 0) {
-              newParts.unshift(part);
-              functionResponseTokenCounter += tokens;
+              try {
+                const archiveContent = JSON.stringify(
+                  { functionResponse: part.functionResponse },
+                  null,
+                  2,
+                );
+                const { outputFile } = await saveTruncatedToolOutput(
+                  archiveContent,
+                  toolName,
+                  config.getNextCompressionTruncationId(),
+                  config.storage.getProjectTempDir(),
+                );
+                const archiveSha256 = createHash('sha256')
+                  .update(archiveContent)
+                  .digest('hex');
+                const archiveReference =
+                  `Tool response archived for recovery. Full response: ${outputFile}\nSHA-256: ${archiveSha256}`;
+                const archivedPart: Part = {
+                  functionResponse: {
+                    id: part.functionResponse.id,
+                    name: toolName,
+                    response: { output: archiveReference },
+                  },
+                };
+                newParts.unshift(archivedPart);
+                functionResponseTokenCounter += estimateTokenCountSync([
+                  { text: archiveReference },
+                ]);
+              } catch (error) {
+                // Never replace evidence unless its complete archive is durable.
+                debugLogger.debug(
+                  'Failed to archive nested tool output:',
+                  error,
+                );
+                newParts.unshift(part);
+                functionResponseTokenCounter += tokens;
+              }
               continue;
             }
             if (
@@ -660,10 +693,32 @@ async function truncateHistoryToBudget(
             newParts.unshift(part);
           }
         } else if (part.inlineData) {
-          // A text placeholder cannot recover binary content. Keep it intact,
-          // even when the active context remains over its response budget.
-          functionResponseTokenCounter += estimateTokenCountSync([part]);
-          newParts.unshift(part);
+          // Binary content is persisted as JSON so that the exact MIME type
+          // and encoded bytes can be recovered without keeping them in prompt.
+          try {
+            const archiveContent = JSON.stringify({ part }, null, 2);
+            const { outputFile } = await saveTruncatedToolOutput(
+              archiveContent,
+              'binary_payload',
+              config.getNextCompressionTruncationId(),
+              config.storage.getProjectTempDir(),
+            );
+            const archiveSha256 = createHash('sha256')
+              .update(archiveContent)
+              .digest('hex');
+            const archiveReference =
+              `[Binary payload archived for recovery. Full payload: ${outputFile}\nSHA-256: ${archiveSha256}]`;
+            const archivedPart: Part = { text: archiveReference };
+            newParts.unshift(archivedPart);
+            functionResponseTokenCounter += estimateTokenCountSync([
+              archivedPart,
+            ]);
+          } catch (error) {
+            // Keep exact source content if the disk archive cannot be written.
+            debugLogger.debug('Failed to archive binary history part:', error);
+            functionResponseTokenCounter += estimateTokenCountSync([part]);
+            newParts.unshift(part);
+          }
         } else {
           // Non-tool response part: always keep.
           newParts.unshift(part);

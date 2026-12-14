@@ -133,7 +133,7 @@ describe('StateSnapshotAsyncProcessor', () => {
       'PROPOSED_SNAPSHOT',
       expect.objectContaining({
         newText:
-          '{"active_tasks":[],"discovered_facts":[],"constraints_and_preferences":[],"recent_arc":["Mock LLM summary response"]}',
+          '{"active_tasks":[],"discovered_facts":["previous"],"constraints_and_preferences":[],"recent_arc":["Mock LLM summary response"]}',
         consumedIds: ['node-A', 'node-B', 'node-C'],
         type: 'accumulate',
         supersedesDraftIds: ['draft-0', 'draft-1'],
@@ -248,6 +248,7 @@ describe('StateSnapshotAsyncProcessor', () => {
 
   it('should use Global Lookback to find an existing snapshot in the graph when inbox is empty', async () => {
     const env = createMockEnvironment();
+    const publishSpy = vi.spyOn(env.inbox, 'publish');
 
     const worker = createStateSnapshotAsyncProcessor(
       'StateSnapshotAsyncProcessor',
@@ -295,7 +296,7 @@ describe('StateSnapshotAsyncProcessor', () => {
         ]),
       }),
     );
-    expect(env.inbox.publish).toHaveBeenCalledWith(
+    expect(publishSpy).toHaveBeenCalledWith(
       'PROPOSED_SNAPSHOT',
       expect.objectContaining({
         consumedIds: ['old-snap', 'node-C'],

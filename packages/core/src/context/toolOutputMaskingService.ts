@@ -316,7 +316,7 @@ export class ToolOutputMaskingService {
       const safeCallId = sanitizeFilenamePart(callId).toLowerCase();
       const fileName = `${safeToolName}_${safeCallId}_${Math.random()
         .toString(36)
-        .substring(7)}.json`;
+        .substring(7)}.txt`;
       const filePath = path.join(toolOutputsDir, fileName);
       const archiveSha256 = createHash('sha256').update(content).digest('hex');
 
