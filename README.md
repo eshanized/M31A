@@ -16,6 +16,8 @@
   <a href="https://github.com/eshanized/M31A/releases"><img src="https://img.shields.io/github/v/release/eshanized/M31A?style=flat-square&label=release" alt="Latest GitHub release" /></a>
   <a href="https://github.com/eshanized/M31A/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/eshanized/M31A/ci.yml?branch=master&style=flat-square&label=CI" alt="CI status" /></a>
   <a href="https://github.com/eshanized/M31A"><img src="https://img.shields.io/github/stars/eshanized/M31A?style=flat-square&label=stars" alt="GitHub stars" /></a>
+  <a href="https://hub.docker.com/repository/docker/eshanized/m31a-sandbox"><img src="https://img.shields.io/docker/pulls/eshanized/m31a-sandbox?style=flat-square&label=Docker%20pulls" alt="Docker Hub pulls" /></a>
+  <a href="https://hub.docker.com/repository/docker/eshanized/m31a-sandbox"><img src="https://img.shields.io/docker/image-size/eshanized/m31a-sandbox?style=flat-square&label=Docker%20image%20size" alt="Docker image size" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/eshanized/M31A?style=flat-square" alt="MIT license" /></a>
 </p>
 

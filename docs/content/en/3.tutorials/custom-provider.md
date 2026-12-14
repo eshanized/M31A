@@ -3,12 +3,16 @@ title: Configure a custom provider
 description: Point M31A at an OpenAI-compatible endpoint with environment variables and flags, then verify the models and a real request.
 ---
 
-M31A ships four built-in first-class providers (`nvidia-nim`, `groq`,
-`openrouter`, and `tokenrouter`) and also supports any custom OpenAI-compatible endpoint, including
-a local vLLM server or a corporate gateway. Built-in and custom providers never
-silently inherit NVIDIA NIM URLs or model IDs when custom fields are omitted.
-This tutorial configures a custom provider without changing source code.
+M31A ships six built-in first-class providers: NVIDIA NIM (`nvidia-nim`),
+Groq (`groq`), OpenRouter (`openrouter`), TokenRouter (`tokenrouter`),
+OrcaRouter (`orcarouter`), and Cloudflare Workers AI
+(`cloudflare-workers-ai`). M31A also supports custom OpenAI-compatible
+endpoints, including local vLLM servers and corporate gateways.
 
+Built-in providers have provider-specific defaults and credential handling.
+Custom endpoints use the `M31A_PROVIDER_*` environment variables or a saved
+provider definition. This tutorial configures a custom endpoint without
+changing source code.
 ## Prerequisites
 
 - An OpenAI-compatible endpoint exposing `/chat/completions` (and ideally

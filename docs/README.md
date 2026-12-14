@@ -5,6 +5,10 @@ published to GitHub Pages at
 <https://eshanized.is-a.dev/M31A/> (the `eshanized.github.io/M31A/` URL redirects
 there).
 
+The documentation site uses the locked Nuxt release, which requires Node.js
+`22.22.3` or newer. Use Node 22.22.3+ for the commands in this directory.
+The M31A CLI source still uses the repository root `.nvmrc` independently.
+
 ## Local development
 
 ```bash
@@ -24,8 +28,11 @@ npm run preview
 ```
 
 Static output is written to `docs/.output/public`. Run `npm run check:docs`
-to verify locale parity, `.navigation.yml` metadata, code fences, and internal
-Docus routes before opening a pull request.
+to verify locale filename parity, non-empty front matter and page content,
+`.navigation.yml` metadata, balanced code fences, and internal Docus or relative
+Markdown links before opening a pull request. It also flags pages whose entire
+body is identical to English for manual translation review; it cannot judge
+translation quality.
 
 ## Structure
 
@@ -62,8 +69,16 @@ validate static generation without deploying. Repository Pages settings use
 
 ## Generated reference material
 
-Root scripts generate settings and keybinding reference content from source:
-`npm run schema:settings`, `npm run docs:settings`, and
-`npm run docs:keybindings`. Those scripts target the repository's legacy root
-`docs/` paths, so keep this site's reference pages in sync manually when source
-defaults change.
+Root scripts generate settings and keybinding reference content from
+source:
+
+- `npm run schema:settings` updates `schemas/settings.schema.json`.
+- `npm run docs:settings` updates the generated setting-key index in the
+  English, Bengali, and Hindi Settings references under
+  `docs/content/<locale>/6.reference/settings.md`.
+- `npm run docs:keybindings` updates the default shortcut tables in the
+  English Keybindings guide at `docs/content/en/4.guides/keybindings.md`.
+  Update the Bengali and Hindi tables when source keybindings change.
+
+The documentation workflow runs these generators in check mode. Missing files
+or marker regions fail the check rather than being silently skipped.
