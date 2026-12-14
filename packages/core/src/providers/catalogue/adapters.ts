@@ -2247,7 +2247,8 @@ export class GenericOpenAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
         ) || supportedParameters.includes('tools');
       const inferredReasoning = rawCapabilities.includes('reasoning');
       const inferredVision =
-        rawCapabilities.some((value) => ['image', 'vision'].includes(value)) ||
+        rawCapabilities.includes('image') ||
+        rawCapabilities.includes('vision') ||
         inputModalities.includes('image');
       const toolCalling = explicitToolCalling ?? inferredToolCalling;
       const reasoning = explicitReasoning ?? inferredReasoning;
