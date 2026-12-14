@@ -110,6 +110,12 @@ export function resolveMcpServerScope(
 
 export function useMcpReadiness(config: Config) {
   const manager = config.getMcpClientManager();
+  const [discoveryState, setDiscoveryState] = useState<MCPDiscoveryState>(
+    () => manager?.getDiscoveryState() ?? MCPDiscoveryState.NOT_STARTED,
+  );
+  const [mcpServerCount, setMcpServerCount] = useState<number>(
+    () => manager?.getMcpServerCount() ?? 0,
+  );
 
   useEffect(() => {
     const onChange = () => {
@@ -141,12 +147,6 @@ export function useMcpStatus(config: Config) {
   const manager = config.getMcpClientManager();
   const [revision, setRevision] = useState(0);
   const [usageRevision, setUsageRevision] = useState(0);
-  const [discoveryState, setDiscoveryState] = useState<MCPDiscoveryState>(
-    () => manager?.getDiscoveryState() ?? MCPDiscoveryState.NOT_STARTED,
-  );
-  const [mcpServerCount, setMcpServerCount] = useState<number>(
-    () => manager?.getMcpServerCount() ?? 0,
-  );
   const [enablement, setEnablement] = useState<
     Record<string, { enabled: boolean; isSessionDisabled: boolean }>
   >({});
