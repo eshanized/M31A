@@ -8,7 +8,7 @@ exports[`System Lifecycle Golden Tests > Scenario 1: Organic Growth with Huge To
       "content": {
         "parts": [
           {
-            "text": "{"active_tasks":[],"discovered_facts":[],"constraints_and_preferences":[],"recent_arc":[]}",
+            "text": "{"active_tasks":[],"discovered_facts":[],"constraints_and_preferences":[],"recent_arc":["Mock LLM summary response"]}",
           },
         ],
         "role": "user",
@@ -165,7 +165,7 @@ exports[`System Lifecycle Golden Tests > Scenario 3: Node Distillation of Large 
       "content": {
         "parts": [
           {
-            "text": "{"active_tasks":[],"discovered_facts":[],"constraints_and_preferences":[],"recent_arc":[]}",
+            "text": "{"active_tasks":[],"discovered_facts":[],"constraints_and_preferences":[],"recent_arc":["Mock LLM summary response"]}",
           },
         ],
         "role": "user",
@@ -212,7 +212,7 @@ exports[`System Lifecycle Golden Tests > Scenario 4: Async-Driven Background GC 
       "content": {
         "parts": [
           {
-            "text": "{"active_tasks":[],"discovered_facts":[],"constraints_and_preferences":[],"recent_arc":[]}",
+            "text": "{"active_tasks":[],"discovered_facts":[],"constraints_and_preferences":[],"recent_arc":["Mock LLM summary response"]}",
           },
         ],
         "role": "user",

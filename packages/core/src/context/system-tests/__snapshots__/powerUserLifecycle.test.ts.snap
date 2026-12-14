@@ -8,7 +8,7 @@ exports[`Power User Lifecycle Tests > should correctly execute the three-tier bu
       "content": {
         "parts": [
           {
-            "text": "{"active_tasks":[],"discovered_facts":[],"constraints_and_preferences":[],"recent_arc":[]}",
+            "text": "{"active_tasks":[],"discovered_facts":[],"constraints_and_preferences":[],"recent_arc":["Mock LLM summary response"]}",
           },
         ],
         "role": "user",
