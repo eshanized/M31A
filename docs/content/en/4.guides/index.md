@@ -31,6 +31,7 @@ This section explains how to operate M31A beyond the initial setup. Start with t
 - [Voice mode](/en/guides/voice-mode)
 - [Retries and rate limits](/en/guides/retry-and-rate-limits)
 - [M31A DevTools](/en/guides/devtools)
+- [OpenRouter quota in the sidebar](/en/guides/openrouter-quota)
 
 ## Extend and connect
 

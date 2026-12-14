@@ -152,7 +152,9 @@ surrounding context.
     accuracy.
 3.  **Audit:** Read the latest versions of relevant files in `docs/`.
 4.  **Connect:** Identify all referencing pages if changing behavior. Check if
-    `docs/sidebar.json` needs updates.
+    matching pages under `docs/content/en/`, `docs/content/bn/`, and
+    `docs/content/hi/`, plus the relevant `.navigation.yml` files. The packaged
+    `docs/sidebar.json` is generated separately for internal runtime docs.
 5.  **Plan:** Create a step-by-step plan before making changes.
 6.  **Audit Docset:** If asked to audit the documentation, follow the procedural
     guide in [docs-auditing.md](./references/docs-auditing.md).

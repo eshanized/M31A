@@ -106,7 +106,7 @@ Selected keys (the full object contains 36 entries):
 
 | Key | Default | Purpose |
 | --- | --- | --- |
-| `provider` | unset | Active provider ID (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, or custom). |
+| `provider` | unset | Active provider ID (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `cloudflare-workers-ai`, or custom). |
 | `name` | unset | Model identifier for the active provider. |
 | `favorites` | `[]` | Provider-qualified favorite models (`{ providerId, modelId }`). |
 | `recent` | `[]` | Recently selected provider-qualified models. |
@@ -273,6 +273,238 @@ Selected keys:
 - `agents` — `overrides` and `browser` settings for subagents.
 - `useWriteTodos` — enable the `write_todos` tool.
 - `$schema` — editor schema URL.
+
+## Complete setting key index
+
+This generated index lists every documented leaf setting, its schema type, default value, and restart requirement. The settings schema is the source of truth.
+
+<!-- SETTINGS-AUTOGEN:START -->
+| Setting path | Type | Default | Restart required |
+| --- | --- | --- | --- |
+| `policyPaths` | `array` | `[]` | No |
+| `adminPolicyPaths` | `array` | `[]` | No |
+| `general.preferredEditor` | `enum` | `unset` | No |
+| `general.openEditorInNewWindow` | `boolean` | `false` | No |
+| `general.vimMode` | `boolean` | `false` | No |
+| `general.defaultApprovalMode` | `enum` | `"default"` | No |
+| `general.devtools` | `boolean` | `false` | No |
+| `general.enableAutoUpdate` | `boolean` | `true` | No |
+| `general.enableAutoUpdateNotification` | `boolean` | `true` | No |
+| `general.enableNotifications` | `boolean` | `false` | No |
+| `general.notificationMethod` | `enum` | `"auto"` | No |
+| `general.checkpointing.enabled` | `boolean` | `false` | No |
+| `general.plan.enabled` | `boolean` | `true` | No |
+| `general.plan.directory` | `string` | `unset` | No |
+| `general.plan.modelRouting` | `boolean` | `true` | No |
+| `general.retryFetchErrors` | `boolean` | `true` | No |
+| `general.maxAttempts` | `number` | `11` | No |
+| `general.debugKeystrokeLogging` | `boolean` | `false` | No |
+| `general.sessionRetention.enabled` | `boolean` | `true` | No |
+| `general.sessionRetention.maxAge` | `string` | `"30d"` | No |
+| `general.sessionRetention.maxCount` | `number` | `unset` | No |
+| `general.sessionRetention.minRetention` | `string` | `"1d"` | No |
+| `general.topicUpdateNarration` | `boolean` | `true` | No |
+| `general.logRagSnippets` | `boolean` | `false` | No |
+| `general.externalSessions.opencode.enabled` | `boolean` | `true` | No |
+| `general.externalSessions.opencode.executablePath` | `string` | `unset` | No |
+| `general.externalSessions.opencode.serverUrl` | `string` | `unset` | No |
+| `output.format` | `enum` | `"text"` | No |
+| `ui.debugRainbow` | `boolean` | `false` | No |
+| `ui.theme` | `string` | `unset` | No |
+| `ui.autoThemeSwitching` | `boolean` | `true` | No |
+| `ui.terminalBackgroundPollingInterval` | `number` | `60` | No |
+| `ui.customThemes` | `object` | `{}` | No |
+| `ui.hideWindowTitle` | `boolean` | `false` | No |
+| `ui.inlineThinkingMode` | `enum` | `"full"` | No |
+| `ui.showStatusInTitle` | `boolean` | `false` | No |
+| `ui.dynamicWindowTitle` | `boolean` | `true` | No |
+| `ui.showHomeDirectoryWarning` | `boolean` | `true` | No |
+| `ui.showCompatibilityWarnings` | `boolean` | `true` | No |
+| `ui.hideTips` | `boolean` | `false` | No |
+| `ui.escapePastedAtSymbols` | `boolean` | `false` | No |
+| `ui.showShortcutsHint` | `boolean` | `true` | No |
+| `ui.compactToolOutput` | `boolean` | `true` | No |
+| `ui.hideBanner` | `boolean` | `false` | No |
+| `ui.hideContextSummary` | `boolean` | `false` | No |
+| `ui.sidebar.items` | `array` | `unset` | No |
+| `ui.sidebar.showLabels` | `boolean` | `true` | No |
+| `ui.sidebar.hideCWD` | `boolean` | `false` | No |
+| `ui.sidebar.hideSandboxStatus` | `boolean` | `false` | No |
+| `ui.sidebar.hideModelInfo` | `boolean` | `false` | No |
+| `ui.sidebar.hideContextPercentage` | `boolean` | `true` | No |
+| `ui.hideSidebar` | `boolean` | `false` | No |
+| `ui.collapseDrawerDuringApproval` | `boolean` | `true` | No |
+| `ui.showMemoryUsage` | `boolean` | `false` | No |
+| `ui.showLineNumbers` | `boolean` | `true` | No |
+| `ui.showCitations` | `boolean` | `false` | No |
+| `ui.showModelInfoInChat` | `boolean` | `false` | No |
+| `ui.showUserIdentity` | `boolean` | `true` | No |
+| `ui.useAlternateBuffer` | `boolean` | `true` | No |
+| `ui.renderProcess` | `boolean` | `true` | No |
+| `ui.terminalBuffer` | `boolean` | `false` | No |
+| `ui.useBackgroundColor` | `boolean` | `true` | No |
+| `ui.incrementalRendering` | `boolean` | `true` | No |
+| `ui.showSpinner` | `boolean` | `true` | No |
+| `ui.reducedMotion` | `boolean` | `false` | No |
+| `ui.loadingPhrases` | `enum` | `"off"` | No |
+| `ui.errorVerbosity` | `enum` | `"low"` | No |
+| `ui.customWittyPhrases` | `array` | `[]` | No |
+| `ui.accessibility.enableLoadingPhrases` | `boolean` | `true` | No |
+| `ui.accessibility.screenReader` | `boolean` | `false` | No |
+| `privacy.usageStatisticsEnabled` | `boolean` | `true` | No |
+| `model.provider` | `string` | `unset` | No |
+| `model.name` | `string` | `unset` | No |
+| `model.embeddingProvider` | `string` | `unset` | No |
+| `model.embeddingModel` | `string` | `unset` | No |
+| `model.embeddingBaseUrl` | `string` | `unset` | No |
+| `model.favorites` | `array` | `[]` | No |
+| `model.recent` | `array` | `[]` | No |
+| `model.recentLimit` | `number` | `10` | No |
+| `model.thinkingEffort` | `enum` | `"default"` | No |
+| `model.contextWindow` | `number` | `unset` | No |
+| `model.maxSessionTurns` | `number` | `-1` | No |
+| `model.requestTimeoutMs` | `number` | `unset` | No |
+| `model.summarizeToolOutput` | `object` | `unset` | No |
+| `model.compressionThreshold` | `number` | `0.5` | No |
+| `model.disableLoopDetection` | `boolean` | `false` | No |
+| `model.skipNextSpeakerCheck` | `boolean` | `true` | No |
+| `modelConfigs.aliases` | `object` | `{ "base": { "modelConfig": { "generateContentConfig": { "temperature": 0, "topP": 1 } } }, "chat-base": { "extends": "base", "modelConfig": { "generateContentConfig": { "thinkingConfig": { "includeThoughts": true, "thinkingBudget": 8192 }, "temperature": 1, "topP": 0.95, "topK": 64 } } }, "flash-base": { "extends": "base", "modelConfig": { "model": "nvidia/nemotron-3-ultra-550b-a55b" } }, "classifier": { "extends": "base", "modelConfig": { "model": "flash-lite", "generateContentConfig": { "maxOutputTokens": 1024, "thinkingConfig": { "thinkingBudget": 512 } } } }, "prompt-completion": { "extends": "base", "modelConfig": { "model": "flash-lite", "generateContentConfig": { "temperature": 0.3, "maxOutputTokens": 16000, "thinkingConfig": { "thinkingBudget": 0 } } } }, "fast-ack-helper": { "extends": "base", "modelConfig": { "model": "flash-lite", "generateContentConfig": { "temperature": 0.2, "maxOutputTokens": 120, "thinkingConfig": { "thinkingBudget": 0 } } } }, "edit-corrector": { "extends": "base", "modelConfig": { "model": "flash-lite", "generateContentConfig": { "thinkingConfig": { "thinkingBudget": 0 } } } }, "summarizer-default": { "extends": "base", "modelConfig": { "model": "flash-lite", "generateContentConfig": { "maxOutputTokens": 2000 } } }, "summarizer-shell": { "extends": "base", "modelConfig": { "model": "flash-lite", "generateContentConfig": { "maxOutputTokens": 2000 } } }, "web-search": { "extends": "flash-base", "modelConfig": {} }, "web-fetch": { "extends": "flash-base", "modelConfig": {} }, "web-fetch-fallback": { "extends": "flash-base", "modelConfig": {} }, "loop-detection": { "extends": "flash-base", "modelConfig": {} }, "loop-detection-double-check": { "extends": "base", "modelConfig": { "model": "nvidia/nemotron-3-ultra-550b-a55b" } }, "llm-edit-fixer": { "extends": "flash-base", "modelConfig": {} }, "next-speaker-checker": { "extends": "flash-base", "modelConfig": {} }, "context-snapshotter": { "extends": "flash-base", "modelConfig": { "generateContentConfig": { "temperature": 1, "topP": 0.95, "topK": 64 } } }, "chat-compression-default": { "modelConfig": { "model": "nvidia/nemotron-3-ultra-550b-a55b" } }, "agent-history-provider-summarizer": { "modelConfig": { "model": "nvidia/nemotron-3-ultra-550b-a55b" } } }` | No |
+| `modelConfigs.customAliases` | `object` | `{}` | No |
+| `modelConfigs.customOverrides` | `array` | `[]` | No |
+| `modelConfigs.overrides` | `array` | `[]` | No |
+| `modelConfigs.modelDefinitions` | `object` | `{ "auto": { "displayName": "Auto", "tier": "auto", "isPreview": false, "isVisible": true, "features": { "thinking": true, "multimodalToolUse": false } }, "pro": { "tier": "pro", "isPreview": false, "isVisible": false, "features": { "thinking": true, "multimodalToolUse": false } }, "flash": { "tier": "flash", "isPreview": false, "isVisible": false, "features": { "thinking": false, "multimodalToolUse": false } }, "flash-lite": { "tier": "flash-lite", "isPreview": false, "isVisible": false, "features": { "thinking": false, "multimodalToolUse": false } }, "nvidia/nemotron-3-ultra-550b-a55b": { "displayName": "nvidia/nemotron-3-ultra-550b-a55b", "tier": "pro", "family": "nemotron", "isPreview": false, "isVisible": true, "features": { "thinking": true, "multimodalToolUse": false } } }` | No |
+| `modelConfigs.modelIdResolutions` | `object` | `{ "nvidia/nemotron-3-ultra-550b-a55b": { "default": "nvidia/nemotron-3-ultra-550b-a55b" }, "auto": { "default": "nvidia/nemotron-3-ultra-550b-a55b" }, "pro": { "default": "nvidia/nemotron-3-ultra-550b-a55b" }, "flash": { "default": "nvidia/nemotron-3-ultra-550b-a55b" }, "flash-lite": { "default": "nvidia/nemotron-3-ultra-550b-a55b" } }` | No |
+| `modelConfigs.classifierIdResolutions` | `object` | `{ "flash": { "default": "nvidia/nemotron-3-ultra-550b-a55b" }, "pro": { "default": "nvidia/nemotron-3-ultra-550b-a55b" } }` | No |
+| `modelConfigs.modelChains` | `object` | `{ "default": [ { "model": "nvidia/nemotron-3-ultra-550b-a55b", "isLastResort": true, "actions": { "terminal": "prompt", "transient": "prompt", "not_found": "prompt", "unknown": "prompt" }, "stateTransitions": { "terminal": "terminal", "transient": "terminal", "not_found": "terminal", "unknown": "terminal" } } ], "auto-default": [ { "model": "nvidia/nemotron-3-ultra-550b-a55b", "isLastResort": true, "maxAttempts": 3, "actions": { "terminal": "prompt", "transient": "silent", "not_found": "prompt", "unknown": "prompt" }, "stateTransitions": { "terminal": "terminal", "transient": "sticky_retry", "not_found": "terminal", "unknown": "terminal" } } ], "lite": [ { "model": "nvidia/nemotron-3-ultra-550b-a55b", "isLastResort": true, "actions": { "terminal": "silent", "transient": "silent", "not_found": "silent", "unknown": "silent" }, "stateTransitions": { "terminal": "terminal", "transient": "terminal", "not_found": "terminal", "unknown": "terminal" } } ] }` | No |
+| `agents.overrides` | `object` | `{}` | No |
+| `agents.browser.sessionMode` | `enum` | `"persistent"` | No |
+| `agents.browser.headless` | `boolean` | `false` | No |
+| `agents.browser.profilePath` | `string` | `unset` | No |
+| `agents.browser.visualModel` | `string` | `unset` | No |
+| `agents.browser.allowedDomains` | `array` | `[ "github.com", "*.google.com", "localhost" ]` | No |
+| `agents.browser.disableUserInput` | `boolean` | `true` | No |
+| `agents.browser.maxActionsPerTask` | `number` | `100` | No |
+| `agents.browser.confirmSensitiveActions` | `boolean` | `false` | No |
+| `agents.browser.blockFileUploads` | `boolean` | `false` | No |
+| `context.fileName` | `string | string[]` | `unset` | No |
+| `context.importFormat` | `string` | `unset` | No |
+| `context.includeDirectoryTree` | `boolean` | `true` | No |
+| `context.discoveryMaxDirs` | `number` | `200` | No |
+| `context.memoryBoundaryMarkers` | `array` | `[ ".git" ]` | No |
+| `context.includeDirectories` | `array` | `[]` | No |
+| `context.loadMemoryFromIncludeDirectories` | `boolean` | `false` | No |
+| `context.fileFiltering.respectGitIgnore` | `boolean` | `true` | No |
+| `context.fileFiltering.respectM31aIgnore` | `boolean` | `true` | No |
+| `context.fileFiltering.enableFileWatcher` | `boolean` | `false` | No |
+| `context.fileFiltering.enableRecursiveFileSearch` | `boolean` | `true` | No |
+| `context.fileFiltering.enableFuzzySearch` | `boolean` | `true` | No |
+| `context.fileFiltering.customIgnoreFilePaths` | `array` | `[]` | No |
+| `context.fileFiltering.customExcludes` | `array` | `[]` | No |
+| `tools.sandbox` | `unknown` | `unset` | No |
+| `tools.sandboxAllowedPaths` | `array` | `[]` | No |
+| `tools.sandboxNetworkAccess` | `boolean` | `false` | No |
+| `tools.shell.enableInteractiveShell` | `boolean` | `true` | No |
+| `tools.shell.backgroundCompletionBehavior` | `enum` | `"silent"` | No |
+| `tools.shell.pager` | `string` | `"cat"` | No |
+| `tools.shell.showColor` | `boolean` | `true` | No |
+| `tools.shell.inactivityTimeout` | `number` | `300` | No |
+| `tools.shell.enableShellOutputEfficiency` | `boolean` | `true` | No |
+| `tools.core` | `array` | `unset` | No |
+| `tools.allowed` | `array` | `unset` | No |
+| `tools.confirmationRequired` | `array` | `unset` | No |
+| `tools.exclude` | `array` | `unset` | No |
+| `tools.discoveryCommand` | `string` | `unset` | No |
+| `tools.callCommand` | `string` | `unset` | No |
+| `tools.useRipgrep` | `boolean` | `true` | No |
+| `tools.truncateToolOutputThreshold` | `number` | `40000` | No |
+| `tools.disableLLMCorrection` | `boolean` | `true` | No |
+| `mcp.serverCommand` | `string` | `unset` | No |
+| `mcp.allowed` | `array` | `unset` | No |
+| `mcp.excluded` | `array` | `unset` | No |
+| `useWriteTodos` | `boolean` | `true` | No |
+| `security.toolSandboxing` | `boolean` | `false` | No |
+| `security.disableYoloMode` | `boolean` | `false` | No |
+| `security.disableAlwaysAllow` | `boolean` | `false` | No |
+| `security.enablePermanentToolApproval` | `boolean` | `false` | No |
+| `security.autoAddToPolicyByDefault` | `boolean` | `false` | No |
+| `security.folderTrust.enabled` | `boolean` | `true` | No |
+| `security.environmentVariableRedaction.allowed` | `array` | `[]` | No |
+| `security.environmentVariableRedaction.blocked` | `array` | `[]` | No |
+| `security.environmentVariableRedaction.enabled` | `boolean` | `false` | No |
+| `security.auth.selectedType` | `string` | `unset` | No |
+| `security.auth.enforcedType` | `string` | `unset` | No |
+| `security.auth.useExternal` | `boolean` | `unset` | No |
+| `security.enableConseca` | `boolean` | `false` | No |
+| `advanced.autoConfigureMemory` | `boolean` | `true` | No |
+| `advanced.dnsResolutionOrder` | `string` | `unset` | No |
+| `advanced.excludedEnvVars` | `array` | `[ "DEBUG", "DEBUG_MODE" ]` | No |
+| `advanced.ignoreLocalEnv` | `boolean` | `false` | No |
+| `advanced.bugCommand` | `unknown` | `unset` | No |
+| `experimental.voiceMode` | `boolean` | `false` | No |
+| `experimental.voice.activationMode` | `enum` | `"push-to-talk"` | No |
+| `experimental.voice.backend` | `enum` | `"whisper"` | No |
+| `experimental.voice.whisperModel` | `enum` | `"ggml-base.en.bin"` | No |
+| `experimental.voice.stopGracePeriodMs` | `number` | `4000` | No |
+| `experimental.adk.agentSessionNoninteractiveEnabled` | `boolean` | `false` | No |
+| `experimental.adk.agentSessionInteractiveEnabled` | `boolean` | `false` | No |
+| `experimental.adk.agentSessionSubagentEnabled` | `boolean` | `false` | No |
+| `experimental.enableAgents` | `boolean` | `true` | No |
+| `experimental.agentTeams` | `boolean` | `false` | No |
+| `experimental.worktrees` | `boolean` | `false` | No |
+| `experimental.useOSC52Paste` | `boolean` | `false` | No |
+| `experimental.useOSC52Copy` | `boolean` | `false` | No |
+| `experimental.taskTracker` | `boolean` | `false` | No |
+| `experimental.modelSteering` | `boolean` | `false` | No |
+| `experimental.directWebFetch` | `boolean` | `false` | No |
+| `experimental.dynamicModelConfiguration` | `boolean` | `false` | No |
+| `experimental.stressTestProfile` | `boolean` | `false` | No |
+| `experimental.autoMemory` | `boolean` | `false` | No |
+| `experimental.generalistProfile` | `boolean` | `false` | No |
+| `experimental.powerUserProfile` | `boolean` | `false` | No |
+| `experimental.contextManagement` | `boolean` | `false` | No |
+| `experimental.topicUpdateNarration` | `boolean` | `false` | No |
+| `skills.enabled` | `boolean` | `true` | No |
+| `skills.disabled` | `array` | `[]` | No |
+| `hooksConfig.enabled` | `boolean` | `true` | No |
+| `hooksConfig.disabled` | `array` | `[]` | No |
+| `hooksConfig.notifications` | `boolean` | `true` | No |
+| `hooks.BeforeTool` | `unknown` | `[]` | No |
+| `hooks.AfterTool` | `unknown` | `[]` | No |
+| `hooks.BeforeAgent` | `unknown` | `[]` | No |
+| `hooks.AfterAgent` | `unknown` | `[]` | No |
+| `hooks.Notification` | `unknown` | `[]` | No |
+| `hooks.SessionStart` | `unknown` | `[]` | No |
+| `hooks.SessionEnd` | `unknown` | `[]` | No |
+| `hooks.PreCompress` | `unknown` | `[]` | No |
+| `hooks.BeforeModel` | `unknown` | `[]` | No |
+| `hooks.AfterModel` | `unknown` | `[]` | No |
+| `hooks.BeforeToolSelection` | `unknown` | `[]` | No |
+| `contextManagement.historyWindow.maxTokens` | `number` | `150000` | No |
+| `contextManagement.historyWindow.retainedTokens` | `number` | `40000` | No |
+| `contextManagement.messageLimits.normalMaxTokens` | `number` | `2500` | No |
+| `contextManagement.messageLimits.retainedMaxTokens` | `number` | `12000` | No |
+| `contextManagement.messageLimits.normalizationHeadRatio` | `number` | `0.25` | No |
+| `contextManagement.tools.distillation.maxOutputTokens` | `number` | `10000` | No |
+| `contextManagement.tools.distillation.summarizationThresholdTokens` | `number` | `20000` | No |
+| `contextManagement.tools.outputMasking.protectionThresholdTokens` | `number` | `50000` | No |
+| `contextManagement.tools.outputMasking.minPrunableThresholdTokens` | `number` | `30000` | No |
+| `contextManagement.tools.outputMasking.protectLatestTurn` | `boolean` | `true` | No |
+| `web.renderer` | `enum` | `"auto"` | No |
+| `web.lightpanda.executable` | `string` | `"lightpanda"` | No |
+| `web.lightpanda.timeoutMs` | `number` | `20000` | No |
+| `web.lightpanda.maxOutputBytes` | `number` | `250000` | No |
+| `lsp.enabled` | `boolean` | `true` | No |
+| `lsp.requestTimeoutMs` | `number` | `15000` | No |
+| `lsp.startupTimeoutMs` | `number` | `30000` | No |
+| `lsp.maxConcurrentServers` | `number` | `4` | No |
+| `lsp.usePresets` | `boolean` | `true` | No |
+| `lsp.servers` | `object` | `{}` | No |
+| `admin.secureModeEnabled` | `boolean` | `false` | No |
+| `admin.mcp.enabled` | `boolean` | `true` | No |
+| `admin.mcp.config` | `object` | `{}` | No |
+| `admin.mcp.requiredConfig` | `object` | `{}` | No |
+| `admin.skills.enabled` | `boolean` | `true` | No |
+<!-- SETTINGS-AUTOGEN:END -->
 
 ## Next steps
 
