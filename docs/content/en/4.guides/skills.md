@@ -74,7 +74,8 @@ backend/API (`backend-api`), Python (`python-development`), databases
 `bundle/examples/skills/`.
 
 `m31a skills list` and `/skills list` show built-in skills by default, grouped
-separately from user/workspace skills. M31A also builds a lightweight project
+separately from user/workspace skills. Tagged skills that match the detected
+project profile are annotated with `[Matches project]`. M31A also builds a lightweight project
 profile from your repository manifests and uses it — together with your
 current task — to decide which tagged skills to advertise to the model.
 Skills can opt into this matching with an optional `applicability` tag list

@@ -227,6 +227,67 @@ describe('skills list command', () => {
       );
     });
 
+    it('marks tagged skills matched by the project profile (#192)', async () => {
+      const skills = [
+        {
+          name: 'nextjs',
+          description: 'Next guidance',
+          disabled: false,
+          location: '/loc1',
+          isBuiltin: true,
+          applicability: ['next'],
+        },
+        {
+          name: 'vue-nuxt',
+          description: 'Vue guidance',
+          disabled: false,
+          location: '/loc2',
+          isBuiltin: true,
+          applicability: ['vue'],
+        },
+        {
+          name: 'legacy',
+          description: 'Legacy guidance',
+          disabled: false,
+          location: '/loc3',
+        },
+      ];
+      const mockConfig = {
+        initialize: vi.fn().mockResolvedValue(undefined),
+        getSkillManager: vi.fn().mockReturnValue({
+          getAllSkills: vi.fn().mockReturnValue(skills),
+        }),
+        getProjectProfile: vi.fn().mockReturnValue({
+          root: '/ws',
+          projectType: 'web-application',
+          isMonorepo: false,
+          packages: [],
+          technologies: [
+            {
+              id: 'next',
+              name: 'Next.js',
+              category: 'framework',
+              evidence: [],
+            },
+          ],
+          packageManagers: [],
+          ambiguities: [],
+          truncated: false,
+          observedAt: new Date().toISOString(),
+        }),
+      };
+      mockLoadCliConfig.mockResolvedValue(mockConfig as unknown as Config);
+
+      await handleList({ all: false });
+
+      const joined = stdoutWriteSpy.mock.calls
+        .map((c) => String(c[0]))
+        .join('');
+      expect(joined.split('[Matches project]')).toHaveLength(2);
+      expect(joined).toContain('nextjs');
+      expect(joined).toContain('vue-nuxt');
+    });
+
     it('should throw an error when listing fails', async () => {
       mockLoadCliConfig.mockRejectedValue(new Error('List failed'));
 

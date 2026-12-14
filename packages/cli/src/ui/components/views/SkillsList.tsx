@@ -5,7 +5,7 @@ import { type SkillDefinition } from '../../types.js';
 import { SKILLS_DOCS_URL } from '../../constants.js';
 
 interface SkillsListProps {
-  skills: readonly SkillDefinition[];
+  skills: ReadonlyArray<SkillDefinition & { matchesProject?: boolean }>;
   showDescriptions: boolean;
 }
 
@@ -24,7 +24,9 @@ export const SkillsList: React.FC<SkillsListProps> = ({
 
   const disabledSkills = skills.filter((s) => s.disabled).sort(sortSkills);
 
-  const renderSkill = (skill: SkillDefinition) => (
+  const renderSkill = (
+    skill: SkillDefinition & { matchesProject?: boolean },
+  ) => (
     <Box key={skill.name} flexDirection="row">
       <Text color={theme.text.primary}>{'  '}- </Text>
       <Box flexDirection="column">
@@ -37,6 +39,9 @@ export const SkillsList: React.FC<SkillsListProps> = ({
           </Text>
           {skill.isBuiltin && (
             <Text color={theme.text.secondary}>{' [Built-in]'}</Text>
+          )}
+          {skill.matchesProject && (
+            <Text color={theme.text.link}>{' [Matches project]'}</Text>
           )}
         </Box>
         {showDescriptions && skill.description && (

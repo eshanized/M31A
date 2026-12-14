@@ -326,7 +326,7 @@ export type HistoryItemToolsList = HistoryItemBase & {
 
 export type HistoryItemSkillsList = HistoryItemBase & {
   type: 'skills_list';
-  skills: SkillDefinition[];
+  skills: Array<SkillDefinition & { matchesProject?: boolean }>;
   showDescriptions: boolean;
 };
 

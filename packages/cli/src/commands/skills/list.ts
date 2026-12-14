@@ -2,6 +2,7 @@ import type { CommandModule } from 'yargs';
 import { loadSettings } from '../../config/settings.js';
 import { loadCliConfig, type CliArgs } from '../../config/config.js';
 import { exitCli } from '../utils.js';
+import { selectAdvertisedSkills } from '@m31a/core';
 import chalk from 'chalk';
 
 export async function handleList(args: { all?: boolean }) {
@@ -27,6 +28,16 @@ export async function handleList(args: { all?: boolean }) {
   void args.all;
   const skills = [...skillManager.getAllSkills()];
 
+  // Mark tagged skills the project profile would advertise (#192).
+  const profile = config.getProjectProfile?.();
+  const matchedNames = profile
+    ? new Set(
+        selectAdvertisedSkills(skills, profile)
+          .filter((s) => s.applicability?.length)
+          .map((s) => s.name),
+      )
+    : new Set<string>();
+
   // Sort skills: non-built-in first, then alphabetically by name
   skills.sort((a, b) => {
     if (a.isBuiltin === b.isBuiltin) {
@@ -51,9 +62,12 @@ export async function handleList(args: { all?: boolean }) {
         : chalk.green('[Enabled]');
 
       const builtinSuffix = skill.isBuiltin ? chalk.gray(' [Built-in]') : '';
+      const matchedSuffix = matchedNames.has(skill.name)
+        ? chalk.cyan(' [Matches project]')
+        : '';
 
       process.stdout.write(
-        `${chalk.bold(skill.name)} ${status}${builtinSuffix}\n`,
+        `${chalk.bold(skill.name)} ${status}${builtinSuffix}${matchedSuffix}\n`,
       );
       process.stdout.write(`  Description: ${skill.description}\n`);
       process.stdout.write(`  Location:    ${skill.location}\n\n`);

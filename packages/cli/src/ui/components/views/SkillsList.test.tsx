@@ -150,6 +150,25 @@ describe('SkillsList Component', () => {
     unmount();
   });
 
+  it('renders the Matches project badge when flagged (#192)', async () => {
+    const matched: Array<SkillDefinition & { matchesProject?: boolean }> = [
+      {
+        name: 'nextjs',
+        description: 'Next guidance',
+        disabled: false,
+        location: 'loc',
+        body: 'body',
+        isBuiltin: true,
+        matchesProject: true,
+      },
+    ];
+    const { lastFrame, unmount } = await render(
+      <SkillsList skills={matched} showDescriptions={true} />,
+    );
+    expect(lastFrame()).toContain('[Matches project]');
+    unmount();
+  });
+
   it('groups mixed disabled skills by origin (#192)', async () => {
     const mixed: SkillDefinition[] = [
       {
