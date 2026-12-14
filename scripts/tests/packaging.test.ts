@@ -118,6 +118,35 @@ describe('packaging metadata and templates', () => {
     expect(() => getTargetInfo('alpine-x64')).toThrow(/Unsupported target/);
   });
 
+  it('ships a complete chocolatey template with release tokens', () => {
+    const chocoDir = join(REPO_ROOT, 'packaging', 'chocolatey');
+    const nuspec = readFileSync(join(chocoDir, 'm31a.nuspec'), 'utf8');
+    expect(nuspec).toContain('<id>m31a</id>');
+    expect(nuspec).toContain('<version>__VERSION__</version>');
+    expect(nuspec).toContain('__RELEASE_NOTES_URL__');
+    expect(nuspec).toContain(
+      '<licenseUrl>https://github.com/eshanized/M31A/blob/master/LICENSE</licenseUrl>',
+    );
+
+    const install = readFileSync(
+      join(chocoDir, 'tools', 'chocolateyinstall.ps1'),
+      'utf8',
+    );
+    expect(install).toContain('Get-ChocolateyWebFile');
+    expect(install).toContain('Get-ChocolateyUnzip');
+    expect(install).toContain('__DOWNLOAD_URL__');
+    expect(install).toContain('__SHA256__');
+
+    const uninstall = readFileSync(
+      join(chocoDir, 'tools', 'chocolateyuninstall.ps1'),
+      'utf8',
+    );
+    expect(uninstall).toContain('m31a.exe');
+    for (const dir of REQUIRED_COMPANION_DIRS) {
+      expect(uninstall).toContain(`'${dir}'`);
+    }
+  });
+
   it('validates complete SEA payload directories and fails on missing assets', () => {
     const dir = makeTempDir();
     expect(() =>
