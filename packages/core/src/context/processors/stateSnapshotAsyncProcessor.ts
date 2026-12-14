@@ -7,7 +7,6 @@ import {
   isSnapshotState,
 } from '../utils/snapshotGenerator.js';
 import { debugLogger } from '../../utils/debugLogger.js';
-import { NodeType } from '../graph/types.js';
 
 export interface StateSnapshotAsyncProcessorOptions {
   type?: 'accumulate' | 'point-in-time';

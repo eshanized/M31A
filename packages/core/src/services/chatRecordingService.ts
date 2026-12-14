@@ -125,8 +125,9 @@ function isMessageRecord(record: unknown): record is MessageRecord {
 function isContextArchiveRecord(
   record: unknown,
 ): record is { $contextArchive: ContextArchiveRecord } {
-  if (!isObjectProperty(record, '$contextArchive')) return false;
-  const archive = record.$contextArchive;
+  if (!isRecordObject(record)) return false;
+  const archive = record['$contextArchive'];
+  if (!isRecordObject(archive)) return false;
   return (
     isRecordObject(archive) &&
     archive['version'] === 1 &&
@@ -3098,7 +3099,7 @@ export class ChatRecordingService {
       messages,
       historyEvents,
       assistantAttempts,
-      contextArchives,
+      contextArchives: contextArchiveRecords,
       archivedMessages: _archivedMessages,
       ...metadata
     } = conversation;
@@ -3144,7 +3145,7 @@ export class ChatRecordingService {
         ...(historyEvents ?? []).map((event) =>
           JSON.stringify({ $historyEvent: event }),
         ),
-        ...(contextArchives ?? []).map((archive) =>
+        ...(contextArchiveRecords ?? []).map((archive) =>
           JSON.stringify({ $contextArchive: archive }),
         ),
       ].join('\n') + '\n';

@@ -82,8 +82,7 @@ export function createStateSnapshotProcessor(
         for (const proposed of sorted) {
           const { consumedIds, newText, timestamp } = proposed.payload;
 
-          // Verify all consumed IDs still exist sequentially in targets
-          const targetIds = new Set(targets.map((t) => t.id));
+          // Verify all consumed IDs still exist sequentially in targets.
           const consumedIndexes = consumedIds.map((id) =>
             targets.findIndex((target) => target.id === id),
           );

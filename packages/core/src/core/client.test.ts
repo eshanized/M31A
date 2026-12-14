@@ -851,8 +851,11 @@ describe('M31A Client (client.ts)', () => {
         role: 'user',
         parts: [{ text: 'original message' }],
       });
-      let normalizedHistory: Content[] = [];
-      let inputHistoryLength = 0;
+      const currentHistory = client.getHistory();
+      const normalizedHistory = currentHistory.map((message) => ({
+        ...message,
+        parts: [{ text: 'normalized without changing message count' }],
+      }));
       const setHistorySpy = vi.spyOn(client.getChat(), 'setHistory');
       const manageHistorySpy = vi
         .spyOn(
@@ -860,14 +863,7 @@ describe('M31A Client (client.ts)', () => {
           (client as any).agentHistoryProvider,
           'manageHistory',
         )
-        .mockImplementation(async (history: readonly Content[]) => {
-          inputHistoryLength = history.length;
-          normalizedHistory = history.map((message) => ({
-            ...message,
-            parts: [{ text: 'normalized without changing message count' }],
-          }));
-          return normalizedHistory;
-        });
+        .mockResolvedValue(normalizedHistory);
 
       mockTurnRunFn.mockReturnValue(
         (async function* () {
@@ -889,7 +885,7 @@ describe('M31A Client (client.ts)', () => {
         expect.any(Array),
         expect.any(AbortSignal),
       );
-      expect(normalizedHistory).toHaveLength(inputHistoryLength);
+      expect(normalizedHistory).toHaveLength(currentHistory.length);
       expect(setHistorySpy).toHaveBeenCalledWith(normalizedHistory, {
         preserveCanonicalHistory: true,
       });

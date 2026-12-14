@@ -209,7 +209,9 @@ export class ToolOutputMaskingService {
 
         // Fast-path check for already-masked responses with standard { output: string } shape
         const fastOutput =
-          typeof response === 'object' && 'output' in response
+          response !== null &&
+          typeof response === 'object' &&
+          'output' in response
             ? (response as { output?: unknown }).output
             : undefined;
         if (
