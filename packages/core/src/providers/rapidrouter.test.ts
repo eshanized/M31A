@@ -18,7 +18,9 @@ import { classifyHttpDiscoveryError } from './errors.js';
 import { resolveModelForProvider } from './modelResolution.js';
 
 describe('RapidRouter provider', () => {
-  it('registers isolated env configuration and the documented automatic model', () => {
+  it(
+    'registers isolated env configuration and the documented automatic model',
+    () => {
     const provider = createBuiltInProvider(RAPIDROUTER_PROVIDER_ID, {
       [RAPIDROUTER_API_KEY_ENV]: 'rr-test-key',
       [RAPIDROUTER_BASE_URL_ENV]: 'https://rapidrouter.example/v1/',
@@ -51,9 +53,12 @@ describe('RapidRouter provider', () => {
       apiKey: '',
       model: RAPIDROUTER_DEFAULT_MODEL,
     });
-  });
+    },
+  );
 
-  it('discovers model metadata without rewriting IDs or treating unavailable models as live', async () => {
+  it(
+    'discovers model metadata without rewriting IDs or treating unavailable models as live',
+    async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -136,7 +141,8 @@ describe('RapidRouter provider', () => {
       id: 'vendor/temporarily-unavailable',
       availability: 'unavailable',
     });
-  });
+    },
+  );
 
   it('requires an API key before model discovery', async () => {
     const adapter = new RapidRouterDiscoveryAdapter();
@@ -152,14 +158,17 @@ describe('RapidRouter provider', () => {
     });
   });
 
-  it('resolves auto to RapidRouter Auto without changing the global NIM default', () => {
+  it(
+    'resolves auto to RapidRouter Auto without changing the global NIM default',
+    () => {
     expect(
       resolveModelForProvider('auto', { providerId: RAPIDROUTER_PROVIDER_ID }),
     ).toEqual({
       providerId: RAPIDROUTER_PROVIDER_ID,
       modelId: RAPIDROUTER_DEFAULT_MODEL,
     });
-  });
+    },
+  );
 
   it('classifies HTTP 402 as an exhausted provider credit or budget', () => {
     expect(

@@ -95,7 +95,9 @@ describe('OpenAI-compatible provider separation from NIM', () => {
     expect(body).not.toHaveProperty('reasoning_budget');
   });
 
-  it('preserves RapidRouter billed cost and selected upstream provider', async () => {
+  it(
+    'preserves RapidRouter billed cost and selected upstream provider',
+    async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -142,10 +144,11 @@ describe('OpenAI-compatible provider separation from NIM', () => {
       cost: 0.00042,
       provider: 'openai/gpt-4.1-mini',
     });
-    expect(resolveBehaviorForProvider(RAPIDROUTER_PROVIDER_ID).providerLabel).toBe(
-      'RapidRouter',
-    );
-  });
+    expect(
+      resolveBehaviorForProvider(RAPIDROUTER_PROVIDER_ID).providerLabel,
+    ).toBe('RapidRouter');
+    },
+  );
 
   it('explains RapidRouter credit exhaustion on HTTP 402', async () => {
     const fetchMock = vi.fn().mockResolvedValue(

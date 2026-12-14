@@ -143,8 +143,7 @@ export function createBuiltInProvider(
       return {
         id: RAPIDROUTER_PROVIDER_ID,
         baseUrl: trimTrailingSlashes(
-          env[RAPIDROUTER_BASE_URL_ENV]?.trim() ||
-            RAPIDROUTER_DEFAULT_BASE_URL,
+          env[RAPIDROUTER_BASE_URL_ENV]?.trim() || RAPIDROUTER_DEFAULT_BASE_URL,
         ),
         apiKey: env[RAPIDROUTER_API_KEY_ENV] || '',
         model: env[RAPIDROUTER_MODEL_ENV]?.trim() || RAPIDROUTER_DEFAULT_MODEL,

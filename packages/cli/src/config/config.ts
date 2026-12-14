@@ -939,8 +939,8 @@ export async function loadCliConfig(
       : isRapidRouterProvider
         ? RAPIDROUTER_DEFAULT_MODEL
         : isCloudflareWorkersAIProvider
-        ? CLOUDFLARE_DEFAULT_MODEL
-        : '';
+          ? CLOUDFLARE_DEFAULT_MODEL
+          : '';
   const providerEnvModel =
     activeProviderId === 'groq'
       ? process.env['GROQ_MODEL']
@@ -953,8 +953,8 @@ export async function loadCliConfig(
             : isRapidRouterProvider
               ? process.env[RAPIDROUTER_MODEL_ENV]
               : isCloudflareWorkersAIProvider
-              ? process.env[CLOUDFLARE_MODEL_ENV]
-              : isDefaultNimProvider
+                ? process.env[CLOUDFLARE_MODEL_ENV]
+                : isDefaultNimProvider
                 ? process.env['NVIDIA_NIM_MODEL']
                 : process.env['M31A_PROVIDER_MODEL'];
   const providerConfiguredModel = activeProviderId

@@ -561,9 +561,7 @@ export class GroqDiscoveryAdapter implements ProviderDiscoveryAdapter {
         ...(outputModalities ? { outputModalities } : {}),
         capabilities,
         status,
-        availability: getBooleanProp(item, 'available') === false
-          ? 'unavailable'
-          : 'live',
+        availability: 'live',
         discoveredAt: now,
       });
     }
@@ -2263,7 +2261,9 @@ export class GenericOpenAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
           ? { reasoning }
           : {}),
         ...(explicitVision !== undefined || inferredVision ? { vision } : {}),
-        ...(explicitJsonMode !== undefined ? { jsonMode: explicitJsonMode } : {}),
+        ...(explicitJsonMode !== undefined
+          ? { jsonMode: explicitJsonMode }
+          : {}),
         ...(explicitAudio !== undefined ? { audio: explicitAudio } : {}),
       };
       const pricing = parseGenericModelPricing(item);
@@ -2289,7 +2289,10 @@ export class GenericOpenAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
           item['active'] === false || item['deprecated'] === true
             ? 'deprecated'
             : 'unknown',
-        availability: 'live',
+        availability:
+          getBooleanProp(item, 'available') === false
+            ? 'unavailable'
+            : 'live',
         discoveredAt: now,
       });
     }
@@ -2308,7 +2311,10 @@ export class GenericOpenAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
   }
 }
 
-/** RapidRouter uses the generic OpenAI /models envelope with richer catalogue metadata. */
+/**
+ * RapidRouter uses the generic OpenAI `/models` envelope and exposes richer
+ * catalogue metadata.
+ */
 export class RapidRouterDiscoveryAdapter extends GenericOpenAIDiscoveryAdapter {
   constructor() {
     super(RAPIDROUTER_PROVIDER_ID);
@@ -2322,7 +2328,8 @@ export class RapidRouterDiscoveryAdapter extends GenericOpenAIDiscoveryAdapter {
         providerId: this.providerId,
         code: 'missing_api_key',
         retryable: false,
-        message: 'RapidRouter API key is not configured (set RAPIDROUTER_API_KEY).',
+        message:
+          'RapidRouter API key is not configured (set RAPIDROUTER_API_KEY).',
       });
     }
     return super.discover(context);
