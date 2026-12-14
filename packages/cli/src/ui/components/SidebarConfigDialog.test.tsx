@@ -3,10 +3,7 @@ import { renderWithProviders } from '../../test-utils/render.js';
 import { waitFor } from '../../test-utils/async.js';
 import { SidebarConfigDialog } from './SidebarConfigDialog.js';
 import { createMockSettings } from '../../test-utils/settings.js';
-import {
-  ALL_ITEMS,
-  resolveSidebarState,
-} from '../../config/sidebarItems.js';
+import { ALL_ITEMS, resolveSidebarState } from '../../config/sidebarItems.js';
 import { act } from 'react';
 
 describe('<SidebarConfigDialog />', () => {
@@ -114,8 +111,9 @@ describe('<SidebarConfigDialog />', () => {
 
     // Move focus to 'code-changes' in the effective order (the MCP entry is
     // part of the default selection, so fixed offsets are fragile).
-    const codeChangesIndex =
-      resolveSidebarState(settings.merged).orderedIds.indexOf('code-changes');
+    const codeChangesIndex = resolveSidebarState(
+      settings.merged,
+    ).orderedIds.indexOf('code-changes');
     expect(codeChangesIndex).toBeGreaterThanOrEqual(0);
     for (let i = 0; i < codeChangesIndex; i++) {
       act(() => {
