@@ -55,7 +55,12 @@ export function resolveMcpServerScope(
 
   const origins: Array<{ label: McpServerScope; priority: number }> = [];
   const adminMcp = settings.merged.admin?.mcp;
-  if (has(adminMcp?.requiredConfig as Record<string, unknown> | undefined)) {
+  if (
+    has(adminMcp?.requiredConfig as Record<string, unknown> | undefined) ||
+    has(adminMcp?.config as Record<string, unknown> | undefined)
+  ) {
+    // Admin allowlist entries can constrain and override per-server fields,
+    // even when the administrator did not inject a required server.
     origins.push({ label: 'System / Admin', priority: 60 });
   }
   if (has(settings.system.settings.mcpServers as Record<string, unknown> | undefined)) {

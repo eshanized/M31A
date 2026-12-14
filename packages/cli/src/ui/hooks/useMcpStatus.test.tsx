@@ -72,6 +72,21 @@ describe('useMcpStatus', () => {
     expect(result.overriddenScopes).toContain('User / Global');
   });
 
+  it('reports administrator allowlist overrides as System / Admin', () => {
+    const settings = {
+      isTrusted: true,
+      system: { settings: { mcpServers: {} } },
+      systemDefaults: { settings: { mcpServers: {} } },
+      user: { settings: { mcpServers: { github: {} } } },
+      workspace: { settings: { mcpServers: {} } },
+      merged: { admin: { mcp: { config: { github: {} } } } },
+    } as unknown as SettingsState;
+
+    const result = resolveMcpServerScope('github', {}, settings);
+    expect(result.scope).toBe('System / Admin');
+    expect(result.overriddenScopes).toContain('User / Global');
+  });
+
   it('does not attribute untrusted workspace MCP settings to the project', () => {
     const settings = {
       isTrusted: false,
