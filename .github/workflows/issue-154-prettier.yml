@@ -1,0 +1,38 @@
+name: Issue 154 Prettier output
+
+on:
+  push:
+    branches:
+      - fix/154-live-mcp-sidebar
+
+permissions:
+  contents: read
+
+jobs:
+  prettier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Format affected files
+        run: npx prettier --write packages/cli/src/ui/components/McpSidebarSection.tsx packages/cli/src/ui/hooks/useMcpStatus.test.tsx packages/cli/src/ui/hooks/useMcpStatus.ts
+      - name: Emit formatted sources for the patch
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const paths = [
+            'packages/cli/src/ui/components/McpSidebarSection.tsx',
+            'packages/cli/src/ui/hooks/useMcpStatus.test.tsx',
+            'packages/cli/src/ui/hooks/useMcpStatus.ts',
+          ];
+          for (const path of paths) {
+            console.log('PRETTIER_FILE:' + JSON.stringify({
+              path,
+              content: fs.readFileSync(path, 'utf8'),
+            }));
+          }
+          NODE
