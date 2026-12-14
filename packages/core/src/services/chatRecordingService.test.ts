@@ -1586,7 +1586,19 @@ describe('ChatRecordingService', () => {
             id: messageId,
             content: {
               role: 'user',
-              parts: [{ text: 'The requirement, summarized.' }],
+              parts: [{ text: 'The first summary.' }],
+            },
+          },
+        ],
+        { preserveCanonicalHistory: true },
+      );
+      chatRecordingService.updateMessagesFromHistory(
+        [
+          {
+            id: messageId,
+            content: {
+              role: 'user',
+              parts: [{ text: 'The second summary.' }],
             },
           },
         ],
@@ -1596,13 +1608,20 @@ describe('ChatRecordingService', () => {
       const sessionFile = chatRecordingService.getConversationFilePath()!;
       const conversation = (await loadConversationRecord(sessionFile)) as ConversationRecord;
       expect(conversation.messages.find((message) => message.id === messageId)?.content)
-        .toEqual([{ text: 'The requirement, summarized.' }]);
-      expect(conversation.archivedMessages?.find((message) => message.id === messageId)?.content)
-        .toEqual([{ text: 'The original detailed requirement.' }]);
-      expect(conversation.contextArchives?.[0]).toMatchObject({
-        sourceMessageIds: [messageId],
-        replacementMessageIds: [messageId],
-      });
+        .toEqual([{ text: 'The second summary.' }]);
+      expect(
+        conversation.archivedMessages
+          ?.filter((message) => message.id === messageId)
+          .map((message) => message.content),
+      ).toEqual([
+        [{ text: 'The original detailed requirement.' }],
+        [{ text: 'The first summary.' }],
+      ]);
+      expect(conversation.contextArchives).toHaveLength(2);
+      expect(conversation.contextArchives?.every((archive) =>
+        archive.sourceMessageIds.includes(messageId) &&
+        archive.replacementMessageIds.includes(messageId),
+      )).toBe(true);
     });
 
     it('archives removed source messages before a compaction rewrite', async () => {

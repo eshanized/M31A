@@ -446,7 +446,7 @@ type LoadedConversationResult = ConversationRecord & {
 function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
   let metadata: Partial<ConversationRecord> = {};
   const messagesMap = new Map<string, MessageRecord>();
-  const archivedMessagesMap = new Map<string, MessageRecord>();
+  const archivedMessages: MessageRecord[] = [];
   const contextArchives: ContextArchiveRecord[] = [];
   const historyEvents: HistoryEvent[] = [];
   const messageIds: string[] = [];
@@ -804,9 +804,7 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
           });
         } else {
           contextArchives.push(record.$contextArchive);
-          for (const message of record.$contextArchive.messages) {
-            archivedMessagesMap.set(message.id, message);
-          }
+          archivedMessages.push(...record.$contextArchive.messages);
         }
       } else if (isAssistantDeltaRecord(record)) {
         applyAssistantDelta(record.$assistantDelta);
@@ -1146,14 +1144,7 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
       ],
       archivedMessages: options?.metadataOnly
         ? []
-        : Array.from(
-            new Map(
-              [
-                ...(metadata.archivedMessages ?? []),
-                ...archivedMessagesMap.values(),
-              ].map((message) => [message.id, message]),
-            ).values(),
-          ),
+        : [...(metadata.archivedMessages ?? []), ...archivedMessages],
       messages: options?.metadataOnly ? [] : loadedMessages,
       messageCount: options?.metadataOnly
         ? loadedMessages.length || messageIds.length
@@ -3059,12 +3050,8 @@ export class ChatRecordingService {
     const contextArchives = sourceArchives
       .filter((archive) => includedArchiveIds.has(archive.id))
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-    const archivedMessages = Array.from(
-      new Map(
-        contextArchives
-          .flatMap((archive) => archive.messages)
-          .map((message) => [message.id, message]),
-      ).values(),
+    const archivedMessages = contextArchives.flatMap(
+      (archive) => archive.messages,
     );
     const forkedAttempts = (
       source.assistantAttempts ?? Array.from(this.attemptsMap.values())
