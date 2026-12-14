@@ -452,12 +452,13 @@ describe('<Sidebar />', () => {
     );
 
     const frame = lastFrame();
-    expect(frame).toContain('api keys (4/7)');
+    expect(frame).toContain('api keys (4/8)');
     expect(frame).toContain('NVIDIA NIM');
     expect(frame).toContain('Groq');
     expect(frame).toContain('OpenRouter');
     expect(frame).toContain('TokenRouter');
     expect(frame).toContain('OrcaRouter');
+    expect(frame).toContain('RapidRouter');
     expect(frame).toContain('Cloudflare Workers AI');
     expect(frame).toContain('Local vLLM');
     expect(frame).toContain('key ✓');

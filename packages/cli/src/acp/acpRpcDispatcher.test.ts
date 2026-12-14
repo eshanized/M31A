@@ -118,7 +118,7 @@ describe('M31aAgent - RPC Dispatcher', () => {
 
     expect(response.protocolVersion).toBe(acp.PROTOCOL_VERSION);
     // All built-in providers are advertised; legacy NIM method stays first.
-    expect(response.authMethods).toHaveLength(6);
+    expect(response.authMethods).toHaveLength(7);
     expect(response.authMethods?.[0]?.id).toBe(AuthType.USE_NVIDIA_NIM);
     expect(response.authMethods?.map((m) => m.id)).toEqual(
       expect.arrayContaining([
@@ -126,6 +126,7 @@ describe('M31aAgent - RPC Dispatcher', () => {
         'openrouter',
         'tokenrouter',
         'orcarouter',
+        'rapidrouter',
         'cloudflare-workers-ai',
       ]),
     );
