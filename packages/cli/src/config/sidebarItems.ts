@@ -44,7 +44,8 @@ export const ALL_ITEMS = [
   {
     id: 'context-used',
     header: 'context',
-    description: 'Percentage of context window used',
+    description:
+      'Context window usage (used / total, remaining, and percentage when space permits)',
     kind: 'configurable',
   },
   {

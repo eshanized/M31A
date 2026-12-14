@@ -1,6 +1,6 @@
 import { Text } from 'ink';
 import { theme } from '../semantic-colors.js';
-import { getContextUsagePercentage } from '../utils/contextUsage.js';
+import { formatContextUsage, getContextUsage } from '../utils/contextUsage.js';
 import { useSettings } from '../contexts/SettingsContext.js';
 import { DEFAULT_COMPRESSION_THRESHOLD } from '../constants.js';
 import { hasFullLabelWidth } from '../utils/isNarrowWidth.js';
@@ -9,19 +9,27 @@ export const ContextUsageDisplay = ({
   promptTokenCount,
   model,
   terminalWidth,
+  availableWidth,
+  showAbsolute = true,
 }: {
   promptTokenCount: number;
   model: string | undefined;
   terminalWidth: number;
+  /**
+   * Width actually available for this cell (e.g. the sidebar value column
+   * after its label). Falls back to terminalWidth when not provided.
+   */
+  availableWidth?: number;
+  /**
+   * When false, render only the legacy percentage (used by the minimal
+   * footer status row, which has no room for absolute figures).
+   */
+  showAbsolute?: boolean;
 }) => {
   const settings = useSettings();
   const contextWindowOverride = settings.merged.model?.contextWindow;
-  const percentage = getContextUsagePercentage(
-    promptTokenCount,
-    model,
-    contextWindowOverride,
-  );
-  const percentageUsed = (percentage * 100).toFixed(0);
+  const usage = getContextUsage(promptTokenCount, model, contextWindowOverride);
+  const { percentage } = usage;
 
   const threshold =
     settings.merged.model?.compressionThreshold ??
@@ -34,12 +42,10 @@ export const ContextUsageDisplay = ({
     textColor = theme.status.warning;
   }
 
-  const label = hasFullLabelWidth(terminalWidth) ? '% used' : '%';
+  const text = formatContextUsage(usage, availableWidth ?? terminalWidth, {
+    showAbsolute,
+    fullLabel: hasFullLabelWidth(terminalWidth),
+  });
 
-  return (
-    <Text color={textColor}>
-      {percentageUsed}
-      {label}
-    </Text>
-  );
+  return <Text color={textColor}>{text}</Text>;
 };

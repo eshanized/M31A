@@ -488,11 +488,12 @@ export function useStatusColumnItems(
         addCol(
           id,
           header,
-          () => (
+          (maxWidth) => (
             <ContextUsageDisplay
               promptTokenCount={promptTokenCount}
               model={model}
               terminalWidth={widthForContext}
+              availableWidth={maxWidth}
             />
           ),
           10,

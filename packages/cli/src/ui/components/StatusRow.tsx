@@ -485,6 +485,7 @@ export const StatusRow: React.FC<StatusRowProps> = React.memo(
                         : undefined
                     }
                     terminalWidth={terminalWidth}
+                    showAbsolute={false}
                   />
                 </Box>
               )}
