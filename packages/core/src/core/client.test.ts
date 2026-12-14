@@ -9,7 +9,7 @@ import {
 } from 'vitest';
 
 import type { Content, GenerateContentResponse, Part } from '@m31a/genai';
-import { M31aClient } from './client.js';
+import { M31aClient, extractLatestUserText } from './client.js';
 import {
   AuthType,
   type ContentGenerator,
@@ -2928,5 +2928,35 @@ describe('M31A Client (client.ts)', () => {
         resetChatSpy.mockRestore();
       });
     });
+  });
+});
+
+describe('extractLatestUserText (#192)', () => {
+  it('returns the latest user text, skipping model turns and blank parts', () => {
+    const contents: Content[] = [
+      { role: 'user', parts: [{ text: 'first' }] },
+      { role: 'model', parts: [{ text: 'reply' }] },
+      { role: 'user', parts: [{ text: '' }, { text: 'latest task' }] },
+    ];
+    expect(extractLatestUserText(contents)).toBe('latest task');
+  });
+
+  it('returns undefined when there is no user text', () => {
+    expect(extractLatestUserText([])).toBeUndefined();
+    expect(
+      extractLatestUserText([{ role: 'model', parts: [{ text: 'hi' }] }]),
+    ).toBeUndefined();
+    expect(
+      extractLatestUserText([{ role: 'user', parts: [{ text: '  ' }] }]),
+    ).toBeUndefined();
+    expect(extractLatestUserText([{ role: 'user' }])).toBeUndefined();
+  });
+
+  it('bounds the extracted text', () => {
+    const long = 'x'.repeat(5000);
+    const result = extractLatestUserText([
+      { role: 'user', parts: [{ text: long }] },
+    ]);
+    expect(result).toHaveLength(4000);
   });
 });

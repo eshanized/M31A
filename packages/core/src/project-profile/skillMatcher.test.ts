@@ -171,6 +171,110 @@ describe('matchSkills', () => {
     expect(advertised).toEqual(['csv-tools']);
   });
 
+  it('selectAdvertisedSkills: task with no matches falls back to profile rule', () => {
+    const advertised = selectAdvertisedSkills(
+      catalog,
+      profileWith(['vue', 'nuxt']),
+      'zzqqx unrelated wobble',
+    ).map((s) => s.name);
+    expect(advertised).toContain('vue-nuxt');
+    expect(advertised).not.toContain('react-patterns');
+  });
+
+  it('selectAdvertisedSkills: explicit mention bypasses docs and framework gates', () => {
+    const advertised = selectAdvertisedSkills(
+      catalog,
+      profileWith(['vue', 'nuxt']),
+      'Update the documentation comparing with React',
+    ).map((s) => s.name);
+    expect(advertised).toContain('react-patterns');
+  });
+
+  it('selectAdvertisedSkills: disabled skills are never advertised', () => {
+    const advertised = selectAdvertisedSkills(
+      catalog,
+      profileWith(['next']),
+      'Build a Next landing page',
+    ).map((s) => s.name);
+    expect(advertised).not.toContain('disabled-next');
+  });
+
+  it('matchSkills: framework skills are offered without a profile', () => {
+    const matches = matchSkills(catalog, { task: 'Build a React app page' });
+    expect(matches.map((m) => m.name)).toContain('react-patterns');
+  });
+
+  it('matchSkills: empty task and limit zero stay deterministic', () => {
+    // Empty task still matches on project technology alone.
+    expect(
+      matchSkills(catalog, { profile: profileWith(['next']), task: '' }).map(
+        (m) => m.name,
+      ),
+    ).toEqual(['nextjs']);
+    expect(
+      matchSkills(
+        catalog,
+        { profile: profileWith(['next']), task: 'landing page' },
+        { limit: 0 },
+      ),
+    ).toEqual([]);
+    expect(
+      selectAdvertisedSkills(catalog, profileWith(['next']), ''),
+    ).toBeDefined();
+  });
+
+  it('matches react-router via the fallback alias path', () => {
+    const rr = skill({
+      name: 'react-router-skill',
+      description: 'Routing with react-router',
+      applicability: ['react-router'],
+    });
+    const matches = matchSkills([rr], {
+      profile: profileWith(['vue']),
+      task: 'Build routing with react-router',
+    });
+    expect(matches.map((m) => m.name)).toContain('react-router-skill');
+  });
+
+  it('matchSkills tolerates a missing task at runtime', () => {
+    const matches = matchSkills(catalog, {
+      profile: profileWith(['next']),
+    } as unknown as { profile: ProjectProfile; task: string });
+    expect(matches.map((m) => m.name)).toContain('nextjs');
+  });
+
+  it('selectAdvertisedSkills: backend-only profiles advertise general skills', () => {
+    const backendOnly: ProjectProfile = {
+      ...profileWith(['express']),
+      technologies: [
+        { id: 'express', name: 'Express', category: 'backend', evidence: [] },
+      ],
+    };
+    const advertised = selectAdvertisedSkills(catalog, backendOnly).map(
+      (s) => s.name,
+    );
+    expect(advertised).toContain('frontend-design');
+  });
+
+  it('selectAdvertisedSkills: styling-only profiles hide general web skills', () => {
+    const stylingOnly: ProjectProfile = {
+      ...profileWith(['tailwindcss']),
+      technologies: [
+        {
+          id: 'tailwindcss',
+          name: 'Tailwind CSS',
+          category: 'styling',
+          evidence: [],
+        },
+      ],
+    };
+    const advertised = selectAdvertisedSkills(catalog, stylingOnly).map(
+      (s) => s.name,
+    );
+    expect(advertised).toContain('tailwind-styling');
+    expect(advertised).not.toContain('frontend-design');
+  });
+
   it('respects the limit and is deterministic', () => {
     const profile = profileWith(['next', 'react', 'tailwindcss']);
     const task = 'Build a landing page';

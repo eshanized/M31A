@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { loadSkillsFromDir } from './skillLoader.js';
+import { loadSkillsFromDir, normalizeApplicability } from './skillLoader.js';
 import { coreEvents } from '../utils/events.js';
 import { debugLogger } from '../utils/debugLogger.js';
 
@@ -512,6 +512,144 @@ applicability: vue, frontend, 42
     const comma = skills.find((s) => s.name === 'comma-skill');
     expect(comma).toBeDefined();
     expect(comma!.applicability).toEqual(['frontend', 'vue']);
+  });
+
+  it('should parse applicability via the fallback parser (inline list)', async () => {
+    // Numeric description makes the YAML path reject the record, forcing
+    // the simple fallback parser, which must still read applicability.
+    const skillDir = path.join(testRootDir, 'fallback-inline-skill');
+    await fs.mkdir(skillDir, { recursive: true });
+    await fs.writeFile(
+      path.join(skillDir, 'SKILL.md'),
+      `---
+name: fallback-inline-skill
+description: 42
+applicability: [Next, frontend]
+---
+# Body
+`,
+    );
+    const skills = await loadSkillsFromDir(testRootDir);
+    const found = skills.find((s) => s.name === 'fallback-inline-skill');
+    expect(found).toBeDefined();
+    expect(found!.applicability).toEqual(['frontend', 'next']);
+  });
+
+  it('should parse applicability via the fallback parser (block list)', async () => {
+    const skillDir = path.join(testRootDir, 'fallback-block-skill');
+    await fs.mkdir(skillDir, { recursive: true });
+    await fs.writeFile(
+      path.join(skillDir, 'SKILL.md'),
+      `---
+name: fallback-block-skill
+description: 42
+applicability:
+  - vue
+  - frontend
+version: 1.0.0
+---
+# Body
+`,
+    );
+    const skills = await loadSkillsFromDir(testRootDir);
+    const found = skills.find((s) => s.name === 'fallback-block-skill');
+    expect(found).toBeDefined();
+    expect(found!.applicability).toEqual(['frontend', 'vue']);
+  });
+
+  it('should ignore skills whose frontmatter lacks a description', async () => {
+    const skillDir = path.join(testRootDir, 'no-desc-skill');
+    await fs.mkdir(skillDir, { recursive: true });
+    await fs.writeFile(
+      path.join(skillDir, 'SKILL.md'),
+      `---
+name: no-desc-skill
+---
+# Body
+`,
+    );
+    const skills = await loadSkillsFromDir(testRootDir);
+    expect(skills.find((s) => s.name === 'no-desc-skill')).toBeUndefined();
+  });
+
+  it('should skip unreadable SKILL.md files without throwing', async () => {
+    const skillDir = path.join(testRootDir, 'unreadable-skill');
+    await fs.mkdir(skillDir, { recursive: true });
+    const skillFile = path.join(skillDir, 'SKILL.md');
+    await fs.writeFile(
+      skillFile,
+      `---
+name: unreadable-skill
+description: Cannot read me
+---
+# Body
+`,
+    );
+    await fs.chmod(skillFile, 0o000);
+    try {
+      const skills = await loadSkillsFromDir(testRootDir);
+      expect(skills.find((s) => s.name === 'unreadable-skill')).toBeUndefined();
+    } finally {
+      await fs.chmod(skillFile, 0o644);
+    }
+  });
+
+  it('should emit feedback instead of throwing when the directory is unreadable', async () => {
+    const lockedDir = path.join(testRootDir, 'locked-skills');
+    await fs.mkdir(path.join(lockedDir, 'some-skill'), { recursive: true });
+    await fs.writeFile(
+      path.join(lockedDir, 'some-skill', 'SKILL.md'),
+      `---
+name: locked-skill
+description: Locked away
+---
+# Body
+`,
+    );
+    await fs.chmod(lockedDir, 0o000);
+    try {
+      const skills = await loadSkillsFromDir(lockedDir);
+      expect(skills).toEqual([]);
+    } finally {
+      await fs.chmod(lockedDir, 0o755);
+    }
+  });
+
+  it('normalizeApplicability caps tags and rejects invalid-only input', () => {
+    const many = Array.from({ length: 40 }, (_, i) => `tag${i}`);
+    expect(normalizeApplicability(many)).toHaveLength(32);
+    expect(normalizeApplicability([42, '!!bad', ''])).toBeUndefined();
+    expect(normalizeApplicability('One, TWO')).toEqual(['one', 'two']);
+    expect(normalizeApplicability(undefined)).toBeUndefined();
+  });
+
+  it('should parse a skill file with no body after frontmatter', async () => {
+    const skillDir = path.join(testRootDir, 'bodiless-skill');
+    await fs.mkdir(skillDir, { recursive: true });
+    await fs.writeFile(
+      path.join(skillDir, 'SKILL.md'),
+      '---\nname: bodiless-skill\ndescription: No body here\n---',
+    );
+    const skills = await loadSkillsFromDir(testRootDir);
+    const found = skills.find((s) => s.name === 'bodiless-skill');
+    expect(found).toBeDefined();
+    expect(found!.body).toBe('');
+  });
+
+  it('should keep a leading single quote in fallback-parsed names', async () => {
+    const skillDir = path.join(testRootDir, 'quote-skill');
+    await fs.mkdir(skillDir, { recursive: true });
+    await fs.writeFile(
+      path.join(skillDir, 'SKILL.md'),
+      `---
+name: 'odd-name
+description: 42
+---
+# Body
+`,
+    );
+    const skills = await loadSkillsFromDir(testRootDir);
+    expect(skills.some((s) => s.name === "'odd-name")).toBe(true);
   });
 
   it('should leave applicability undefined for legacy skills', async () => {
