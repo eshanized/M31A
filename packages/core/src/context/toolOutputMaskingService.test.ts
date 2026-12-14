@@ -126,6 +126,7 @@ describe('ToolOutputMaskingService', () => {
     const originalFunctionResponse = {
       name: 'read_image',
       id: 'nested-call-1',
+      response: { output: '' },
       parts: [
         { text: 'Extracted text from the image.' },
         {

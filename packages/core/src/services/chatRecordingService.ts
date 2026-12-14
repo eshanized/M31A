@@ -3014,9 +3014,40 @@ export class ChatRecordingService {
 
     const forkedMessages = source.messages.slice(0, forkIndex);
     const forkedMessageIds = new Set(forkedMessages.map((m) => m.id));
-    const contextArchives = (source.contextArchives ?? []).filter((archive) =>
-      archive.replacementMessageIds.some((id) => forkedMessageIds.has(id)),
-    );
+    const sourceArchives = source.contextArchives ?? [];
+    const includedArchiveIds = new Set<string>();
+    const recoverableMessageIds = new Set(forkedMessageIds);
+
+    // Compactions can form a chain (source -> summary A -> summary B). A fork
+    // from summary B must carry every ancestor archive needed to recover the
+    // complete source transcript, not only the final compaction step.
+    let foundArchive = true;
+    while (foundArchive) {
+      foundArchive = false;
+      for (const archive of sourceArchives) {
+        if (
+          includedArchiveIds.has(archive.id) ||
+          !archive.replacementMessageIds.some((id) =>
+            recoverableMessageIds.has(id),
+          )
+        ) {
+          continue;
+        }
+
+        includedArchiveIds.add(archive.id);
+        foundArchive = true;
+        for (const id of archive.sourceMessageIds) {
+          recoverableMessageIds.add(id);
+        }
+        for (const message of archive.messages) {
+          recoverableMessageIds.add(message.id);
+        }
+      }
+    }
+
+    const contextArchives = sourceArchives
+      .filter((archive) => includedArchiveIds.has(archive.id))
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     const archivedMessages = Array.from(
       new Map(
         contextArchives

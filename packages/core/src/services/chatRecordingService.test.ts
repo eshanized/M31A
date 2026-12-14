@@ -2749,6 +2749,65 @@ describe('ChatRecordingService', () => {
       );
     });
 
+    it('carries the full archive ancestry into a fork after repeated compaction', async () => {
+      await chatRecordingService.initialize();
+
+      const originalUserId = chatRecordingService.recordMessage({
+        type: 'user',
+        content: 'Keep the public API unchanged.',
+        model: 'm31a-pro',
+      });
+      const originalAssistantId = chatRecordingService.recordMessage({
+        type: 'm31a',
+        content: 'The public API currently exports createClient.',
+        model: 'm31a-pro',
+      });
+
+      chatRecordingService.updateMessagesFromHistory(
+        [
+          {
+            id: 'summary-generation-one',
+            content: {
+              role: 'user',
+              parts: [{ text: 'The public API must remain unchanged.' }],
+            },
+          },
+        ],
+        { preserveCanonicalHistory: true },
+      );
+      chatRecordingService.updateMessagesFromHistory(
+        [
+          {
+            id: 'summary-generation-two',
+            content: {
+              role: 'user',
+              parts: [{ text: 'Current task: preserve the public API.' }],
+            },
+          },
+        ],
+        { preserveCanonicalHistory: true },
+      );
+
+      const forkPromptId = chatRecordingService.recordMessage({
+        type: 'user',
+        content: 'Try an alternative implementation.',
+        model: 'm31a-pro',
+      });
+      const branch = await chatRecordingService.forkAtAsync(forkPromptId);
+
+      expect(branch?.conversation.contextArchives?.map((archive) => archive.id))
+        .toHaveLength(2);
+      expect(
+        branch?.conversation.archivedMessages?.map((message) => message.id),
+      ).toEqual([originalUserId, originalAssistantId, 'summary-generation-one']);
+      const storedBranch = await loadConversationRecord(branch!.filePath);
+      expect(storedBranch?.archivedMessages?.map((message) => message.id)).toEqual([
+        originalUserId,
+        originalAssistantId,
+        'summary-generation-one',
+      ]);
+    });
+
     it('rejects a fork point that is not present in the current transcript', async () => {
       await chatRecordingService.initialize();
       chatRecordingService.recordMessage({
