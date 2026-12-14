@@ -1,5 +1,5 @@
 import { render } from '../../../test-utils/render.js';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect } from 'vitest';
 import { McpStatus } from './McpStatus.js';
 import { MCPServerStatus } from '@m31a/core';
 import { MessageType } from '../../types.js';
@@ -80,12 +80,16 @@ describe('McpStatus', () => {
     unmount();
   });
 
-  it('renders correctly with a disconnected server', async () => {
-    vi.spyOn(await import('@m31a/core'), 'getMCPServerStatus').mockReturnValue(
-      MCPServerStatus.DISCONNECTED,
+  it('keeps a server disconnected when discovered capabilities are cached', async () => {
+    const { lastFrame, unmount } = await render(
+      <McpStatus
+        {...baseProps}
+        serverStatus={() => MCPServerStatus.DISCONNECTED}
+      />,
     );
-    const { lastFrame, unmount } = await render(<McpStatus {...baseProps} />);
-    expect(lastFrame()).toMatchSnapshot();
+    expect(lastFrame()).toContain('Disconnected');
+    expect(lastFrame()).toContain('1 tools cached');
+    expect(lastFrame()).not.toContain('Ready');
     unmount();
   });
 

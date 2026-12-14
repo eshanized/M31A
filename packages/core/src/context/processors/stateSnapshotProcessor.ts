@@ -10,6 +10,7 @@ import { type ConcreteNode, type Snapshot, NodeType } from '../graph/types.js';
 import {
   SnapshotGenerator,
   findLatestSnapshotBaseline,
+  isSnapshotState,
 } from '../utils/snapshotGenerator.js';
 import { debugLogger } from '../../utils/debugLogger.js';
 
@@ -64,6 +65,7 @@ export function createStateSnapshotProcessor(
         consumedIds: string[];
         type: string;
         timestamp: number;
+        supersedesDraftIds?: string[];
       }>('PROPOSED_SNAPSHOT');
 
       if (proposedSnapshots.length > 0) {
@@ -80,9 +82,30 @@ export function createStateSnapshotProcessor(
         for (const proposed of sorted) {
           const { consumedIds, newText, timestamp } = proposed.payload;
 
-          // Verify all consumed IDs still exist sequentially in targets
-          const targetIds = new Set(targets.map((t) => t.id));
-          const isValid = consumedIds.every((id) => targetIds.has(id));
+          // Verify all consumed IDs still exist sequentially in targets.
+          const consumedIndexes = consumedIds.map((id) =>
+            targets.findIndex((target) => target.id === id),
+          );
+          const hasValidSourceCoverage =
+            consumedIds.length > 0 &&
+            consumedIndexes.every(
+              (index, position) =>
+                index >= 0 &&
+                (position === 0 || index === consumedIndexes[position - 1] + 1),
+            );
+          const supersededDraftIds = proposed.payload.supersedesDraftIds;
+          const hasValidDraftAncestry =
+            supersededDraftIds === undefined ||
+            (Array.isArray(supersededDraftIds) &&
+              supersededDraftIds.every(
+                (id) => typeof id === 'string' && id !== proposed.id,
+              ) &&
+              new Set(supersededDraftIds).size === supersededDraftIds.length);
+          const isValid =
+            hasValidSourceCoverage &&
+            new Set(consumedIds).size === consumedIds.length &&
+            hasValidDraftAncestry &&
+            isSnapshotState(newText);
 
           if (isValid) {
             env.tracer.logEvent(
@@ -124,6 +147,10 @@ export function createStateSnapshotProcessor(
             }
 
             inbox.consume(proposed.id);
+            for (const supersededDraftId of proposed.payload
+              .supersedesDraftIds ?? []) {
+              inbox.consume(supersededDraftId);
+            }
             return returnedNodes;
           } else {
             debugLogger.log(
@@ -177,6 +204,10 @@ export function createStateSnapshotProcessor(
         debugLogger.log(
           '[StateSnapshotProcessor] No previous snapshot found in context graph. Initializing new Master State baseline.',
         );
+      }
+
+      if (nodesToSummarize.length === 0) {
+        return targets;
       }
 
       try {

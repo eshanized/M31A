@@ -136,7 +136,7 @@ import {
 import { relaunchApp } from '../utils/processUtils.js';
 import type { SessionInfo } from '../utils/sessionUtils.js';
 import { useMessageQueue } from './hooks/useMessageQueue.js';
-import { useMcpStatus } from './hooks/useMcpStatus.js';
+import { useMcpReadiness } from './hooks/useMcpStatus.js';
 import { useApprovalModeIndicator } from './hooks/useApprovalModeIndicator.js';
 import { useSessionStats } from './contexts/SessionContext.js';
 import { useGitBranchName } from './hooks/useGitBranchName.js';
@@ -1615,7 +1615,7 @@ const AppContainerImpl = ({
     ],
   );
 
-  const { isMcpReady } = useMcpStatus(config);
+  const { isMcpReady } = useMcpReadiness(config);
 
   const isCompressing = useMemo(
     () =>
@@ -1964,6 +1964,8 @@ const AppContainerImpl = ({
   const [showErrorDetails, setShowErrorDetails] = useState<boolean>(false);
   const [showFullTodos, setShowFullTodos] = useState<boolean>(false);
   const [renderMarkdown, setRenderMarkdown] = useState<boolean>(true);
+  const [mcpStatusPanelVisible, setMcpStatusPanelVisible] =
+    useState<boolean>(true);
 
   const handleExitRepeat = useCallback(
     async (count: number) => {
@@ -2254,6 +2256,11 @@ const AppContainerImpl = ({
         if (mouseMode && !isAlternateBuffer) {
           appEvents.emit(AppEvent.ScrollToBottom);
         }
+        return true;
+      }
+
+      if (keyMatchers[Command.TOGGLE_MCP_STATUS](key)) {
+        setMcpStatusPanelVisible((prev) => !prev);
         return true;
       }
 
@@ -2891,6 +2898,7 @@ const AppContainerImpl = ({
       showErrorDetails,
       showFullTodos,
       renderMarkdown,
+      mcpStatusPanelVisible,
       ctrlCPressedOnce: ctrlCPressCount >= 1,
       ctrlDPressedOnce: ctrlDPressCount >= 1,
       shortcutsHelpVisible,
@@ -2997,6 +3005,7 @@ const AppContainerImpl = ({
       showErrorDetails,
       showFullTodos,
       renderMarkdown,
+      mcpStatusPanelVisible,
       ctrlCPressCount,
       ctrlDPressCount,
       shortcutsHelpVisible,

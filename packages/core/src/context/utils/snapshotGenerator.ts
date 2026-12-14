@@ -13,12 +13,6 @@ function isStringArray(value: unknown): value is string[] {
   );
 }
 
-function isNumberArray(value: unknown): value is number[] {
-  return (
-    Array.isArray(value) && value.every((item) => typeof item === 'number')
-  );
-}
-
 function isTaskArray(
   value: unknown,
 ): value is Array<{ id: string; description: string }> {
@@ -46,30 +40,52 @@ export interface SnapshotState {
 
 import { debugLogger } from '../../utils/debugLogger.js';
 
-export function isSnapshotState(text: string): boolean {
+function isNewTaskPatch(value: unknown): value is { description: string } {
+  if (!isRecord(value)) return false;
+  const description = value['description'];
+  return typeof description === 'string' && description.trim().length > 0;
+}
+
+function parseSnapshotStateDocument(
+  text: string,
+): Record<string, unknown> | undefined {
   const trimmed = text.trim();
-  if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) {
-    return false;
-  }
+  if (!trimmed.startsWith('{') || !trimmed.endsWith('}')) return undefined;
+  let parsed: unknown;
   try {
-    const parsed: unknown = JSON.parse(trimmed);
-    if (!isRecord(parsed)) return false;
-    const isSnap =
-      Array.isArray(parsed['active_tasks']) &&
-      Array.isArray(parsed['discovered_facts']) &&
-      Array.isArray(parsed['constraints_and_preferences']) &&
-      Array.isArray(parsed['recent_arc']);
-    if (!isSnap) {
-      debugLogger.log(
-        '[isSnapshotState] FAILED FOR JSON:',
-        JSON.stringify(parsed),
-      );
-    }
-    return isSnap;
+    parsed = JSON.parse(trimmed);
   } catch {
     debugLogger.log('[isSnapshotState] PARSE FAILED FOR:', trimmed);
-    return false;
+    return undefined;
   }
+  if (!isRecord(parsed)) return undefined;
+
+  const summary = parsed['summary'];
+
+  // Accept older partial snapshots for migration, but validate every
+  // category that is present. New snapshots always write all four.
+  const hasStateCategory =
+    'active_tasks' in parsed ||
+    'discovered_facts' in parsed ||
+    'constraints_and_preferences' in parsed ||
+    'recent_arc' in parsed ||
+    typeof summary === 'string';
+  if (!hasStateCategory) return undefined;
+
+  const valid =
+    (!('active_tasks' in parsed) || isTaskArray(parsed['active_tasks'])) &&
+    (!('discovered_facts' in parsed) ||
+      isStringArray(parsed['discovered_facts'])) &&
+    (!('constraints_and_preferences' in parsed) ||
+      isStringArray(parsed['constraints_and_preferences'])) &&
+    (!('recent_arc' in parsed) || isStringArray(parsed['recent_arc'])) &&
+    (!('summary' in parsed) || typeof summary === 'string');
+
+  return valid ? parsed : undefined;
+}
+
+export function isSnapshotState(text: string): boolean {
+  return parseSnapshotStateDocument(text) !== undefined;
 }
 
 export interface BaselineSnapshotInfo {
@@ -102,7 +118,12 @@ export function findLatestSnapshotBaseline(
   );
   const lastSnapshotNode = [...targets]
     .reverse()
-    .find((n) => n.type === NodeType.SNAPSHOT && n.payload.text);
+    .find(
+      (n) =>
+        n.type === NodeType.SNAPSHOT &&
+        typeof n.payload.text === 'string' &&
+        isSnapshotState(n.payload.text),
+    );
 
   if (lastSnapshotNode?.payload.text) {
     return {
@@ -135,35 +156,34 @@ export class SnapshotGenerator {
 
     let previousState = emptyState;
     if (previousStateJson) {
-      try {
-        const parsed = JSON.parse(previousStateJson) as unknown;
-        if (isRecord(parsed)) {
-          let loadedArc: string[] = [];
-          if (isStringArray(parsed['recent_arc'])) {
-            loadedArc = parsed['recent_arc'];
-          } else if (isString(parsed['summary']) && parsed['summary']) {
-            // Migrate legacy v1 summary to V2 recent_arc array
-            loadedArc = [parsed['summary']];
-          }
-
-          previousState = {
-            active_tasks: isTaskArray(parsed['active_tasks'])
-              ? parsed['active_tasks']
-              : [],
-            discovered_facts: isStringArray(parsed['discovered_facts'])
-              ? parsed['discovered_facts']
-              : [],
-            constraints_and_preferences: isStringArray(
-              parsed['constraints_and_preferences'],
-            )
-              ? parsed['constraints_and_preferences']
-              : [],
-            recent_arc: loadedArc,
-          };
-        }
-      } catch {
-        // Fallback to empty if parse fails
+      const parsed = parseSnapshotStateDocument(previousStateJson);
+      if (!parsed) {
+        throw new Error(
+          'Previous snapshot is malformed; refusing to compact it.',
+        );
       }
+      let loadedArc: string[] = [];
+      if (isStringArray(parsed['recent_arc'])) {
+        loadedArc = parsed['recent_arc'];
+      } else if (isString(parsed['summary']) && parsed['summary']) {
+        // Migrate legacy v1 summary to V2 recent_arc array.
+        loadedArc = [parsed['summary']];
+      }
+
+      previousState = {
+        active_tasks: isTaskArray(parsed['active_tasks'])
+          ? parsed['active_tasks']
+          : [],
+        discovered_facts: isStringArray(parsed['discovered_facts'])
+          ? parsed['discovered_facts']
+          : [],
+        constraints_and_preferences: isStringArray(
+          parsed['constraints_and_preferences'],
+        )
+          ? parsed['constraints_and_preferences']
+          : [],
+        recent_arc: loadedArc,
+      };
     }
     let pressureWarning = '';
     const stateString = JSON.stringify(previousState);
@@ -172,7 +192,7 @@ export class SnapshotGenerator {
     const maxTokens = options.maxStateTokens ?? 4000;
 
     if (estimatedTokens > maxTokens * 0.8) {
-      pressureWarning = `\n\n[CRITICAL WARNING]: The Master State is currently at ${((estimatedTokens / maxTokens) * 100).toFixed(0)}% of its maximum capacity! You MUST aggressively prune obsolete, irrelevant, or overly granular facts and constraints using \`obsolete_fact_indices\` and \`obsolete_constraint_indices\`.`;
+      pressureWarning = `\n\n[CRITICAL WARNING]: The Master State is currently at ${((estimatedTokens / maxTokens) * 100).toFixed(0)}% of its maximum capacity. Preserve all existing facts, user constraints, and active tasks. Keep the new chronological summary concise. If the required state still exceeds the budget, generation will fail and the source transcript will remain available.`;
     }
 
     const systemPrompt = renderSnapshotDeltaPrompt(pressureWarning);
@@ -210,24 +230,6 @@ ${formatNodesForLlm(nodes)}`;
             },
           },
         },
-        resolved_task_ids: {
-          type: 'array',
-          items: { type: 'string' },
-          description:
-            'IDs of tasks from the CURRENT MASTER STATE that were explicitly completed or abandoned in this transcript chunk.',
-        },
-        obsolete_fact_indices: {
-          type: 'array',
-          items: { type: 'number' },
-          description:
-            'Array indices of facts from CURRENT MASTER STATE that are no longer true or relevant and should be deleted.',
-        },
-        obsolete_constraint_indices: {
-          type: 'array',
-          items: { type: 'number' },
-          description:
-            'Array indices of constraints from CURRENT MASTER STATE that are no longer true or relevant and should be deleted.',
-        },
         chronological_summary: {
           type: 'string',
           description:
@@ -236,23 +238,45 @@ ${formatNodesForLlm(nodes)}`;
       },
     };
 
-    let patch: Record<string, unknown> = {};
-    try {
-      const result = await this.env.llmClient.generateJson({
-        role: LlmRole.UTILITY_STATE_SNAPSHOT_PROCESSOR,
-        modelConfigKey: { model: 'context-snapshotter' },
-        contents: [{ role: 'user', parts: [{ text: userPromptText }] }],
-        systemInstruction: { role: 'system', parts: [{ text: systemPrompt }] },
-        schema: patchSchema,
-        promptId: this.env.promptId,
-        abortSignal: new AbortController().signal,
-      });
-      if (isRecord(result)) {
-        patch = result;
+    const result = await this.env.llmClient.generateJson({
+      role: LlmRole.UTILITY_STATE_SNAPSHOT_PROCESSOR,
+      modelConfigKey: { model: 'context-snapshotter' },
+      contents: [{ role: 'user', parts: [{ text: userPromptText }] }],
+      systemInstruction: { role: 'system', parts: [{ text: systemPrompt }] },
+      schema: patchSchema,
+      promptId: this.env.promptId,
+      abortSignal: new AbortController().signal,
+    });
+    if (!isRecord(result)) {
+      throw new Error('Snapshot generation returned a non-object patch.');
+    }
+    const patch: Record<string, unknown> = result;
+    const validateStringArrayField = (field: string): void => {
+      if (field in patch && !isStringArray(patch[field])) {
+        throw new Error(
+          `Snapshot patch field "${field}" must be a string array.`,
+        );
       }
-    } catch {
-      // If generateJson fails, return the unmodified previous state
-      return JSON.stringify(previousState);
+    };
+    validateStringArrayField('new_facts');
+    validateStringArrayField('new_constraints');
+    if ('new_tasks' in patch) {
+      const newTasksValue: unknown = patch['new_tasks'];
+      if (
+        !Array.isArray(newTasksValue) ||
+        !newTasksValue.every(isNewTaskPatch)
+      ) {
+        throw new Error('Snapshot patch field "new_tasks" is malformed.');
+      }
+    }
+    const chronologicalSummary: unknown = patch['chronological_summary'];
+    if (
+      typeof chronologicalSummary !== 'string' ||
+      !chronologicalSummary.trim()
+    ) {
+      throw new Error(
+        'Snapshot patch field "chronological_summary" must contain a non-empty summary.',
+      );
     }
 
     // Merging Application Logic (The Safeguard)
@@ -265,31 +289,9 @@ ${formatNodesForLlm(nodes)}`;
       recent_arc: [...previousState.recent_arc],
     };
 
-    // 1. Process Deletions (Resolved Tasks & Obsolete Items)
-    const resolvedIds = patch['resolved_task_ids'];
-    if (isStringArray(resolvedIds)) {
-      const resolvedSet = new Set(resolvedIds);
-      newState.active_tasks = newState.active_tasks.filter(
-        (t) => !resolvedSet.has(t.id),
-      );
-    }
-
-    const obsFacts = patch['obsolete_fact_indices'];
-    if (isNumberArray(obsFacts)) {
-      const dropSet = new Set(obsFacts);
-      newState.discovered_facts = newState.discovered_facts.filter(
-        (_, i) => !dropSet.has(i),
-      );
-    }
-
-    const obsConstraints = patch['obsolete_constraint_indices'];
-    if (isNumberArray(obsConstraints)) {
-      const dropSet = new Set(obsConstraints);
-      newState.constraints_and_preferences =
-        newState.constraints_and_preferences.filter((_, i) => !dropSet.has(i));
-    }
-
-    // 2. Process Additions
+    // 1. Process Additions
+    // Active task completion is intentionally not inferred from a model
+    // patch. Only an authoritative task lifecycle can resolve these items.
     const newTasks = patch['new_tasks'];
     if (Array.isArray(newTasks)) {
       for (const t of newTasks) {
@@ -325,38 +327,29 @@ ${formatNodesForLlm(nodes)}`;
       }
     }
 
-    // 4. Enforce Token Budget (Structured Pruning Backstop)
+    // 4. Enforce the state budget without deleting facts, user constraints, or
+    // outstanding tasks. Narrative history is the only disposable category.
     let currentTokens = this.env.tokenCalculator.estimateTokensForString(
       JSON.stringify(newState),
     );
-    while (currentTokens > maxTokens) {
-      // Priority 1: Drop oldest facts
-      if (newState.discovered_facts.length > 0) {
-        newState.discovered_facts.shift();
-      }
-      // Priority 2: Drop oldest constraints
-      else if (newState.constraints_and_preferences.length > 0) {
-        newState.constraints_and_preferences.shift();
-      }
-      // Priority 3: Drop oldest narrative arc
-      else if (newState.recent_arc.length > 0) {
-        newState.recent_arc.shift();
-      }
-      // Priority 4: Drop oldest active tasks (Pathological emergency)
-      else if (newState.active_tasks.length > 0) {
-        newState.active_tasks.shift();
-      }
-      // Priority 5: The state is completely empty, break to avoid infinite loop
-      else {
-        break;
-      }
-
+    while (currentTokens > maxTokens && newState.recent_arc.length > 0) {
+      newState.recent_arc.shift();
       currentTokens = this.env.tokenCalculator.estimateTokensForString(
         JSON.stringify(newState),
       );
     }
 
-    return JSON.stringify(newState);
+    if (!Number.isFinite(currentTokens) || currentTokens > maxTokens) {
+      throw new Error(
+        'Snapshot exceeds its token budget after removing narrative history; source nodes must remain unconsumed.',
+      );
+    }
+
+    const snapshotText = JSON.stringify(newState);
+    if (!isSnapshotState(snapshotText)) {
+      throw new Error('Snapshot generator produced an invalid state document.');
+    }
+    return snapshotText;
   }
 }
 

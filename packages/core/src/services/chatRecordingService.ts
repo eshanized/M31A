@@ -26,6 +26,7 @@ import {
   type ToolCallRecord,
   type ConversationRecordExtra,
   type MessageRecord,
+  type ContextArchiveRecord,
   type ConversationRecord,
   type ResumedSessionData,
   type LoadConversationOptions,
@@ -119,6 +120,33 @@ function isMessagePatchRecord(record: unknown): record is MessagePatchRecord {
 
 function isMessageRecord(record: unknown): record is MessageRecord {
   return isStringProperty(record, 'id') && !hasProperty(record, '$patch');
+}
+
+function isContextArchiveRecord(
+  record: unknown,
+): record is { $contextArchive: ContextArchiveRecord } {
+  if (!isRecordObject(record)) return false;
+  const archive = record['$contextArchive'];
+  if (!isRecordObject(archive)) return false;
+
+  const sourceMessageIds = archive['sourceMessageIds'];
+  const replacementMessageIds = archive['replacementMessageIds'];
+  const messages = archive['messages'];
+  const archiveId = archive['id'];
+  const archiveCreatedAt = archive['createdAt'];
+
+  return (
+    archive['version'] === 1 &&
+    typeof archiveId === 'string' &&
+    typeof archiveCreatedAt === 'string' &&
+    archive['reason'] === 'history-compaction' &&
+    Array.isArray(sourceMessageIds) &&
+    sourceMessageIds.every((id: unknown) => typeof id === 'string') &&
+    Array.isArray(replacementMessageIds) &&
+    replacementMessageIds.every((id: unknown) => typeof id === 'string') &&
+    Array.isArray(messages) &&
+    messages.every((message: unknown) => isMessageRecord(message))
+  );
 }
 
 function isMetadataUpdateRecord(
@@ -425,6 +453,8 @@ type LoadedConversationResult = ConversationRecord & {
 function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
   let metadata: Partial<ConversationRecord> = {};
   const messagesMap = new Map<string, MessageRecord>();
+  const archivedMessages: MessageRecord[] = [];
+  const contextArchives: ContextArchiveRecord[] = [];
   const historyEvents: HistoryEvent[] = [];
   const messageIds: string[] = [];
   const messageKinds = new Map<
@@ -771,6 +801,18 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
       const record = JSON.parse(line) as unknown;
       if (isHistoryEventRecord(record)) {
         historyEvents.push(record.$historyEvent);
+      } else if (isContextArchiveRecord(record)) {
+        if (options?.metadataOnly) {
+          // Session indexes need provenance and counts, not the potentially
+          // very large archived tool outputs themselves.
+          contextArchives.push({
+            ...record.$contextArchive,
+            messages: [],
+          });
+        } else {
+          contextArchives.push(record.$contextArchive);
+          archivedMessages.push(...record.$contextArchive.messages);
+        }
       } else if (isAssistantDeltaRecord(record)) {
         applyAssistantDelta(record.$assistantDelta);
       } else if (isAssistantTurnRecord(record)) {
@@ -1103,6 +1145,13 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
         ...filterValidHistoryEvents(metadata.historyEvents),
         ...historyEvents,
       ],
+      contextArchives: [
+        ...(metadata.contextArchives ?? []),
+        ...contextArchives,
+      ],
+      archivedMessages: options?.metadataOnly
+        ? []
+        : [...(metadata.archivedMessages ?? []), ...archivedMessages],
       messages: options?.metadataOnly ? [] : loadedMessages,
       messageCount: options?.metadataOnly
         ? loadedMessages.length || messageIds.length
@@ -1690,6 +1739,8 @@ export class ChatRecordingService {
       memoryScratchpad,
       historyEvents,
       assistantAttempts,
+      contextArchives,
+      archivedMessages: _archivedMessages,
       ...metadata
     } = conversation;
     const lines: string[] = [JSON.stringify(metadata)];
@@ -1737,6 +1788,9 @@ export class ChatRecordingService {
     }
     for (const event of filterValidHistoryEvents(historyEvents)) {
       lines.push(JSON.stringify({ $historyEvent: event }));
+    }
+    for (const archive of contextArchives ?? []) {
+      lines.push(JSON.stringify({ $contextArchive: archive }));
     }
     if (memoryScratchpad) {
       lines.push(JSON.stringify({ $set: { memoryScratchpad } }));
@@ -2969,6 +3023,43 @@ export class ChatRecordingService {
 
     const forkedMessages = source.messages.slice(0, forkIndex);
     const forkedMessageIds = new Set(forkedMessages.map((m) => m.id));
+    const sourceArchives = source.contextArchives ?? [];
+    const includedArchiveIds = new Set<string>();
+    const recoverableMessageIds = new Set(forkedMessageIds);
+
+    // Compactions can form a chain (source -> summary A -> summary B). A fork
+    // from summary B must carry every ancestor archive needed to recover the
+    // complete source transcript, not only the final compaction step.
+    let foundArchive = true;
+    while (foundArchive) {
+      foundArchive = false;
+      for (const archive of sourceArchives) {
+        if (
+          includedArchiveIds.has(archive.id) ||
+          !archive.replacementMessageIds.some((id) =>
+            recoverableMessageIds.has(id),
+          )
+        ) {
+          continue;
+        }
+
+        includedArchiveIds.add(archive.id);
+        foundArchive = true;
+        for (const id of archive.sourceMessageIds) {
+          recoverableMessageIds.add(id);
+        }
+        for (const message of archive.messages) {
+          recoverableMessageIds.add(message.id);
+        }
+      }
+    }
+
+    const contextArchives = sourceArchives
+      .filter((archive) => includedArchiveIds.has(archive.id))
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+    const archivedMessages = contextArchives.flatMap(
+      (archive) => archive.messages,
+    );
     const forkedAttempts = (
       source.assistantAttempts ?? Array.from(this.attemptsMap.values())
     )
@@ -2988,6 +3079,9 @@ export class ChatRecordingService {
       kind: 'main',
       history,
       historyEvents: [branchEvent],
+      ...(contextArchives.length > 0
+        ? { contextArchives, archivedMessages }
+        : {}),
       ...(forkedAttempts.length > 0
         ? { assistantAttempts: forkedAttempts }
         : {}),
@@ -3007,8 +3101,14 @@ export class ChatRecordingService {
     }
 
     const filePath = path.join(chatsDir, fileName);
-    const { messages, historyEvents, assistantAttempts, ...metadata } =
-      conversation;
+    const {
+      messages,
+      historyEvents,
+      assistantAttempts,
+      contextArchives: contextArchiveRecords,
+      archivedMessages: _archivedMessages,
+      ...metadata
+    } = conversation;
     const attemptLines = (assistantAttempts ?? []).flatMap((attempt) => {
       const lines = [
         JSON.stringify({
@@ -3050,6 +3150,9 @@ export class ChatRecordingService {
         ...messages.map((message) => JSON.stringify(message)),
         ...(historyEvents ?? []).map((event) =>
           JSON.stringify({ $historyEvent: event }),
+        ),
+        ...(contextArchiveRecords ?? []).map((archive) =>
+          JSON.stringify({ $contextArchive: archive }),
         ),
       ].join('\n') + '\n';
     const tempPath = `${filePath}.tmp-${process.pid}`;
@@ -3173,12 +3276,103 @@ export class ChatRecordingService {
 
   updateMessagesFromHistory(
     history: readonly HistoryTurn[],
-    options?: { preserveMessageIds?: Iterable<string> },
+    options?: {
+      preserveMessageIds?: Iterable<string>;
+      preserveCanonicalHistory?: boolean;
+    },
   ): void {
     if (!this.conversationFile || !this.cachedConversation) return;
 
     try {
       const previousMessageOrder = [...this.messageOrder];
+      const historyIds = history.map((turn) => turn.id);
+      const historyIdSet = new Set(historyIds);
+      // Compute the compaction diff and persist source evidence before mutating
+      // message metadata, cached records, or the active session index.
+      const implicitPreserved = previousMessageOrder.filter((id) => {
+        const status = this.messageMetaMap.get(id)?.turnStatus;
+        return status !== undefined && status !== 'completed';
+      });
+      const preservedSet = new Set<string>(
+        [
+          ...this.preservedMessageIds,
+          ...(options?.preserveMessageIds ?? []),
+          ...implicitPreserved,
+        ].filter(
+          (id) => previousMessageOrder.includes(id) && !historyIdSet.has(id),
+        ),
+      );
+      const removedIds = previousMessageOrder.filter(
+        (id) => !historyIdSet.has(id) && !preservedSet.has(id),
+      );
+
+      if (options?.preserveCanonicalHistory) {
+        const archiveSourceConversation =
+          this.hasEvictedMessages && this.conversationFile
+            ? loadConversationRecordSync(this.conversationFile)
+            : this.cachedConversation;
+        const archiveSourceById = new Map(
+          (archiveSourceConversation?.messages ?? []).map((message) => [
+            message.id,
+            message,
+          ]),
+        );
+        const changedSourceIds = history
+          .filter((turn) => {
+            const existingMeta = this.messageMetaMap.get(turn.id);
+            return (
+              existingMeta !== undefined &&
+              computeContentDigest(turn.content.parts || []) !==
+                existingMeta.contentFp.digest
+            );
+          })
+          .map((turn) => turn.id);
+        const sourceMessageIds = Array.from(
+          new Set([...removedIds, ...changedSourceIds]),
+        );
+
+        if (sourceMessageIds.length > 0) {
+          const sourceMessages = sourceMessageIds.map((id) => {
+            const message = archiveSourceById.get(id);
+            return message ? structuredClone(message) : undefined;
+          });
+          if (sourceMessages.some((message) => message === undefined)) {
+            throw new Error(
+              'Cannot compact session history because one or more source messages could not be archived.',
+            );
+          }
+
+          const archive: ContextArchiveRecord = {
+            version: 1,
+            id: randomUUID(),
+            createdAt: new Date().toISOString(),
+            reason: 'history-compaction',
+            sourceMessageIds,
+            replacementMessageIds: [...historyIds],
+            messages: sourceMessages.filter(
+              (message): message is MessageRecord => message !== undefined,
+            ),
+          };
+
+          // The append-only source archive is committed before any content
+          // patch or removeIds record can replace the original transcript.
+          this.appendRecord({ $contextArchive: archive });
+          if (!this.conversationFile) {
+            throw new Error(
+              'Cannot compact session history because the source archive could not be persisted.',
+            );
+          }
+          this.cachedConversation.contextArchives = [
+            ...(this.cachedConversation.contextArchives ?? []),
+            archive,
+          ];
+          this.cachedConversation.archivedMessages = [
+            ...(this.cachedConversation.archivedMessages ?? []),
+            ...archive.messages,
+          ];
+        }
+      }
+
       let anyChange = false;
       let newMessagesAdded = false;
       const patchesByMsgId = new Map<string, MessagePatch>();
@@ -3279,33 +3473,6 @@ export class ChatRecordingService {
       }
 
       // 3. Reconcile removals, rollbacks, and ordering
-      const historyIds = history.map((t) => t.id);
-      const historyIdSet = new Set(historyIds);
-      // Messages preserved across an agent-history rollback (e.g. the user
-      // prompt and cancelled/interrupted assistant turn of a failed send)
-      // stay in the journal even though they are absent from the supplied
-      // canonical history. They remain inspectable in the session and are
-      // excluded from model-history reconstruction by status.
-      // Non-completed assistant turns are always preserved: they are absent
-      // from canonical model history by design (e.g. after resume
-      // conversion), and a history sync must not erase their recovered text
-      // from the journal. Explicit rewind remains available via rewindTo().
-      const implicitPreserved = previousMessageOrder.filter((id) => {
-        const status = this.messageMetaMap.get(id)?.turnStatus;
-        return status !== undefined && status !== 'completed';
-      });
-      const preservedSet = new Set<string>(
-        [
-          ...this.preservedMessageIds,
-          ...(options?.preserveMessageIds ?? []),
-          ...implicitPreserved,
-        ].filter(
-          (id) => previousMessageOrder.includes(id) && !historyIdSet.has(id),
-        ),
-      );
-      const removedIds = previousMessageOrder.filter(
-        (id) => !historyIdSet.has(id) && !preservedSet.has(id),
-      );
       const mergedOrder: string[] = [...historyIds];
       for (const preservedId of previousMessageOrder.filter((id) =>
         preservedSet.has(id),

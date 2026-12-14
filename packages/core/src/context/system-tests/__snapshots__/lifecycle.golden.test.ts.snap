@@ -2,13 +2,13 @@
 
 exports[`System Lifecycle Golden Tests > Scenario 1: Organic Growth with Huge Tool Output & Images 1`] = `
 {
-  "baseUnits": 3155,
+  "baseUnits": 3210,
   "finalProjection": [
     {
       "content": {
         "parts": [
           {
-            "text": "{"active_tasks":[],"discovered_facts":[],"constraints_and_preferences":[],"recent_arc":[]}",
+            "text": "{"active_tasks":[],"discovered_facts":[],"constraints_and_preferences":[],"recent_arc":["Mock LLM summary response","Mock LLM summary response"]}",
           },
         ],
         "role": "user",
@@ -75,18 +75,18 @@ exports[`System Lifecycle Golden Tests > Scenario 1: Organic Growth with Huge To
       "turnIndex": 1,
     },
     {
-      "tokensAfterBackground": 20158,
+      "tokensAfterBackground": 20185,
       "tokensBeforeBackground": 96,
       "turnIndex": 2,
     },
     {
-      "tokensAfterBackground": 3118,
-      "tokensBeforeBackground": 20176,
+      "tokensAfterBackground": 3173,
+      "tokensBeforeBackground": 20203,
       "turnIndex": 3,
     },
     {
-      "tokensAfterBackground": 3155,
-      "tokensBeforeBackground": 3134,
+      "tokensAfterBackground": 3210,
+      "tokensBeforeBackground": 3189,
       "turnIndex": 4,
     },
   ],
@@ -159,13 +159,13 @@ exports[`System Lifecycle Golden Tests > Scenario 2: Under Budget (No Modificati
 
 exports[`System Lifecycle Golden Tests > Scenario 3: Node Distillation of Large Historical Messages 1`] = `
 {
-  "baseUnits": 5100,
+  "baseUnits": 5211,
   "finalProjection": [
     {
       "content": {
         "parts": [
           {
-            "text": "{"active_tasks":[],"discovered_facts":[],"constraints_and_preferences":[],"recent_arc":[]}",
+            "text": "{"active_tasks":[],"discovered_facts":[],"constraints_and_preferences":[],"recent_arc":["Mock LLM summary response","Mock LLM summary response","Mock LLM summary response","Mock LLM summary response"]}",
           },
         ],
         "role": "user",
@@ -191,13 +191,13 @@ exports[`System Lifecycle Golden Tests > Scenario 3: Node Distillation of Large 
       "turnIndex": 0,
     },
     {
-      "tokensAfterBackground": 5100,
-      "tokensBeforeBackground": 5100,
+      "tokensAfterBackground": 5155,
+      "tokensBeforeBackground": 5127,
       "turnIndex": 1,
     },
     {
-      "tokensAfterBackground": 5100,
-      "tokensBeforeBackground": 5100,
+      "tokensAfterBackground": 5211,
+      "tokensBeforeBackground": 5183,
       "turnIndex": 2,
     },
   ],
@@ -206,13 +206,13 @@ exports[`System Lifecycle Golden Tests > Scenario 3: Node Distillation of Large 
 
 exports[`System Lifecycle Golden Tests > Scenario 4: Async-Driven Background GC via State Snapshots 1`] = `
 {
-  "baseUnits": 505,
+  "baseUnits": 644,
   "finalProjection": [
     {
       "content": {
         "parts": [
           {
-            "text": "{"active_tasks":[],"discovered_facts":[],"constraints_and_preferences":[],"recent_arc":[]}",
+            "text": "{"active_tasks":[],"discovered_facts":[],"constraints_and_preferences":[],"recent_arc":["Mock LLM summary response","Mock LLM summary response","Mock LLM summary response","Mock LLM summary response","Mock LLM summary response"]}",
           },
         ],
         "role": "user",
@@ -249,23 +249,23 @@ exports[`System Lifecycle Golden Tests > Scenario 4: Async-Driven Background GC 
       "turnIndex": 0,
     },
     {
-      "tokensAfterBackground": 505,
+      "tokensAfterBackground": 737,
       "tokensBeforeBackground": 615,
       "turnIndex": 1,
     },
     {
-      "tokensAfterBackground": 505,
-      "tokensBeforeBackground": 505,
+      "tokensAfterBackground": 588,
+      "tokensBeforeBackground": 560,
       "turnIndex": 2,
     },
     {
-      "tokensAfterBackground": 505,
-      "tokensBeforeBackground": 505,
+      "tokensAfterBackground": 644,
+      "tokensBeforeBackground": 616,
       "turnIndex": 3,
     },
     {
-      "tokensAfterBackground": 505,
-      "tokensBeforeBackground": 505,
+      "tokensAfterBackground": 644,
+      "tokensBeforeBackground": 644,
       "turnIndex": 4,
     },
   ],

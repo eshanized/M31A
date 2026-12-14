@@ -204,6 +204,7 @@ export enum CoreEvent {
   MemoryChanged = 'memory-changed',
   ExternalEditorClosed = 'external-editor-closed',
   McpClientUpdate = 'mcp-client-update',
+  McpToolInvocation = 'mcp-tool-invocation',
   OauthDisplayMessage = 'oauth-display-message',
   SettingsChanged = 'settings-changed',
   HookStart = 'hook-start',
@@ -239,6 +240,7 @@ export interface CoreEvents extends ExtensionEvents {
   [CoreEvent.MemoryChanged]: [MemoryChangedPayload];
   [CoreEvent.ExternalEditorClosed]: never[];
   [CoreEvent.McpClientUpdate]: Array<Map<string, McpClient> | never>;
+  [CoreEvent.McpToolInvocation]: [serverName: string];
   [CoreEvent.OauthDisplayMessage]: string[];
   [CoreEvent.SettingsChanged]: never[];
   [CoreEvent.HookStart]: [HookStartPayload];
