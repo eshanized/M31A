@@ -4,287 +4,177 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { generateSettingsSchema } from './generate-settings-schema.js';
 import {
   escapeBackticks,
-  formatDefaultValue,
-  formatWithPrettier,
   injectBetweenMarkers,
   normalizeForCompare,
 } from './utils/autogen.js';
 
-import type {
-  SettingDefinition,
-  SettingsSchema,
-  SettingsSchemaType,
-} from '../packages/cli/src/config/settingsSchema.js';
-
 const START_MARKER = '<!-- SETTINGS-AUTOGEN:START -->';
 const END_MARKER = '<!-- SETTINGS-AUTOGEN:END -->';
+const MANUAL_TOP_LEVEL = new Set(['$schema', 'mcpServers', 'telemetry']);
 
-const MANUAL_TOP_LEVEL = new Set(['mcpServers', 'telemetry']);
-
-interface DocEntry {
-  path: string;
-  type: string;
-  label: string;
-  category: string;
-  description: string;
-  defaultValue: string;
-  requiresRestart: boolean;
-  enumValues?: string[];
+interface SchemaNode {
+  type?: string | string[];
+  properties?: Record<string, SchemaNode>;
+  default?: unknown;
+  enum?: unknown[];
+  markdownDescription?: string;
+  $ref?: string;
 }
 
-export async function main(argv = process.argv.slice(2)) {
-  const checkOnly = argv.includes('--check');
+interface IndexEntry {
+  path: string;
+  type: string;
+  defaultValue: string;
+  requiresRestart: boolean;
+}
 
+const LOCALES = ['en', 'bn', 'hi'] as const;
+const TABLE_HEADERS: Record<(typeof LOCALES)[number], string[]> = {
+  en: ['Setting path', 'Type', 'Default', 'Restart required'],
+  bn: ['সেটিংস পাথ', 'ধরন', 'ডিফল্ট', 'রিস্টার্ট প্রয়োজন'],
+  hi: ['Setting path', 'प्रकार', 'डिफ़ॉल्ट', 'रिस्टार्ट आवश्यक'],
+};
+const RESTART_LABELS: Record<(typeof LOCALES)[number], [string, string]> = {
+  en: ['Yes', 'No'],
+  bn: ['হ্যাঁ', 'না'],
+  hi: ['हाँ', 'नहीं'],
+};
+
+export async function main(argv = process.argv.slice(2)): Promise<void> {
+  const checkOnly = argv.includes('--check');
   await generateSettingsSchema({ checkOnly });
 
   const repoRoot = path.resolve(
     path.dirname(fileURLToPath(import.meta.url)),
     '..',
   );
-  const docPath = path.join(repoRoot, 'docs/reference/configuration.md');
-  const cliSettingsDocPath = path.join(repoRoot, 'docs/cli/settings.md');
+  const schemaPath = path.join(repoRoot, 'schemas', 'settings.schema.json');
+  const schema = JSON.parse(await readFile(schemaPath, 'utf8')) as {
+    properties?: Record<string, SchemaNode>;
+  };
+  const entries = collectIndexEntries(schema.properties ?? {});
 
-  const { getSettingsSchema } = await loadSettingsSchemaModule();
-  const schema = getSettingsSchema();
-  const allSettingsSections = collectEntries(schema, { includeAll: true });
-  const filteredSettingsSections = collectEntries(schema, {
-    includeAll: false,
-  });
-
-  const generatedBlock = renderSections(allSettingsSections);
-  const generatedTableBlock = renderTableSections(filteredSettingsSections);
-
-  await updateFile(docPath, generatedBlock, checkOnly);
-  await updateFile(cliSettingsDocPath, generatedTableBlock, checkOnly);
+  for (const locale of LOCALES) {
+    const filePath = path.join(
+      repoRoot,
+      'docs',
+      'content',
+      locale,
+      '6.reference',
+      'settings.md',
+    );
+    await updateLocaleFile(filePath, entries, locale, checkOnly);
+  }
 }
 
-async function updateFile(
-  filePath: string,
-  newContent: string,
-  checkOnly: boolean,
-) {
-  let doc: string;
-  try {
-    doc = await readFile(filePath, 'utf8');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      console.log(
-        `Settings documentation (${path.basename(filePath)}) not present; skipping.`,
-      );
-      return;
+function collectIndexEntries(
+  properties: Record<string, SchemaNode>,
+): IndexEntry[] {
+  const entries: IndexEntry[] = [];
+  const visit = (
+    current: Record<string, SchemaNode>,
+    segments: string[],
+  ): void => {
+    for (const [key, definition] of Object.entries(current)) {
+      if (segments.length === 0 && MANUAL_TOP_LEVEL.has(key)) continue;
+      const nextSegments = [...segments, key];
+
+      if (
+        definition.type === 'object' &&
+        definition.properties &&
+        Object.keys(definition.properties).length > 0
+      ) {
+        visit(definition.properties, nextSegments);
+        continue;
+      }
+
+      entries.push({
+        path: nextSegments.join('.'),
+        type: formatType(definition),
+        defaultValue: formatDefaultValue(definition.default),
+        requiresRestart: /Requires restart:\s*yes/i.test(
+          definition.markdownDescription ?? '',
+        ),
+      });
     }
-    throw error;
+  };
+  visit(properties, []);
+  return entries;
+}
+
+function formatType(definition: SchemaNode): string {
+  if (definition.$ref?.endsWith('/StringOrStringArray')) {
+    return 'string | string[]';
   }
-  const injectedDoc = injectBetweenMarkers({
-    document: doc,
+  if (definition.$ref?.endsWith('/BooleanOrString')) {
+    return 'boolean | string';
+  }
+  if (Array.isArray(definition.enum)) return 'enum';
+  if (Array.isArray(definition.type)) return definition.type.join(' | ');
+  return definition.type ?? 'unknown';
+}
+
+function formatDefaultValue(value: unknown): string {
+  if (value === undefined) return 'unset';
+  if (value === null) return 'null';
+  if (typeof value === 'string') return JSON.stringify(value);
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (typeof value === 'object') {
+    try {
+      return JSON.stringify(value, null, 2).replace(/\s+/g, ' ').trim();
+    } catch {
+      return '[object Object]';
+    }
+  }
+  return String(value);
+}
+
+function renderIndex(
+  entries: IndexEntry[],
+  locale: (typeof LOCALES)[number],
+): string {
+  const [yes, no] = RESTART_LABELS[locale];
+  const lines = [
+    '| ' + TABLE_HEADERS[locale].join(' | ') + ' |',
+    '| --- | --- | --- | --- |',
+  ];
+  for (const entry of entries) {
+    lines.push(
+      '| `' + entry.path + '` | `' + entry.type + '` | `' +
+        escapeBackticks(entry.defaultValue.replace(/\|/g, '\\|')) +
+        '` | ' + (entry.requiresRestart ? yes : no) + ' |',
+    );
+  }
+  return lines.join('\n');
+}
+
+async function updateLocaleFile(
+  filePath: string,
+  entries: IndexEntry[],
+  locale: (typeof LOCALES)[number],
+  checkOnly: boolean,
+): Promise<void> {
+  const current = await readFile(filePath, 'utf8');
+  const updated = injectBetweenMarkers({
+    document: current,
     startMarker: START_MARKER,
     endMarker: END_MARKER,
-    newContent: newContent,
+    newContent: renderIndex(entries, locale),
     paddingBefore: '\n',
     paddingAfter: '\n',
   });
-  const formattedDoc = await formatWithPrettier(injectedDoc, filePath);
-
-  if (normalizeForCompare(doc) === normalizeForCompare(formattedDoc)) {
-    if (!checkOnly) {
-      console.log(
-        `Settings documentation (${path.basename(filePath)}) already up to date.`,
-      );
-    }
-    return;
-  }
+  if (normalizeForCompare(current) === normalizeForCompare(updated)) return;
 
   if (checkOnly) {
-    console.error(
-      'Settings documentation (' +
-        path.basename(filePath) +
-        ') is out of date. Run `npm run docs:settings` to regenerate.',
+    throw new Error(
+      path.relative(process.cwd(), filePath) +
+        ' is out of date. Run `npm run docs:settings`.',
     );
-    process.exitCode = 1;
-    return;
   }
-
-  await writeFile(filePath, formattedDoc);
-  console.log(
-    `Settings documentation (${path.basename(filePath)}) regenerated.`,
-  );
-}
-
-async function loadSettingsSchemaModule() {
-  const modulePath = '../packages/cli/src/config/settingsSchema.ts';
-  return import(modulePath);
-}
-
-function collectEntries(
-  schema: SettingsSchemaType,
-  options: { includeAll?: boolean } = {},
-) {
-  const sections = new Map<string, DocEntry[]>();
-
-  const visit = (
-    current: SettingsSchema,
-    pathSegments: string[],
-    topLevel?: string,
-  ) => {
-    for (const [key, definition] of Object.entries(current)) {
-      if (pathSegments.length === 0 && MANUAL_TOP_LEVEL.has(key)) {
-        continue;
-      }
-
-      const newPathSegments = [...pathSegments, key];
-      const sectionKey = topLevel ?? key;
-      const hasChildren =
-        definition.type === 'object' &&
-        definition.properties &&
-        Object.keys(definition.properties).length > 0;
-
-      if (definition.ignoreInDocs) {
-        continue;
-      }
-
-      if (!hasChildren && (options.includeAll || definition.showInDialog)) {
-        if (!sections.has(sectionKey)) {
-          sections.set(sectionKey, []);
-        }
-
-        sections.get(sectionKey)!.push({
-          path: newPathSegments.join('.'),
-          type: formatType(definition),
-          label: definition.label,
-          category: definition.category,
-          description: formatDescription(definition),
-          defaultValue: formatDefaultValue(definition.default, {
-            quoteStrings: true,
-          }),
-          requiresRestart: Boolean(definition.requiresRestart),
-          enumValues: definition.options?.map((option) =>
-            formatDefaultValue(option.value, { quoteStrings: true }),
-          ),
-        });
-      }
-
-      if (hasChildren && definition.properties) {
-        visit(definition.properties, newPathSegments, sectionKey);
-      }
-    }
-  };
-
-  visit(schema, []);
-  return sections;
-}
-
-function formatDescription(definition: SettingDefinition) {
-  if (definition.description?.trim()) {
-    return definition.description.trim();
-  }
-  return 'Description not provided.';
-}
-
-function formatType(definition: SettingDefinition): string {
-  switch (definition.ref) {
-    case 'StringOrStringArray':
-      return 'string | string[]';
-    case 'BooleanOrString':
-      return 'boolean | string';
-    default:
-      return definition.type;
-  }
-}
-
-function renderSections(sections: Map<string, DocEntry[]>) {
-  const lines: string[] = [];
-
-  for (const [section, entries] of sections) {
-    if (entries.length === 0) {
-      continue;
-    }
-
-    lines.push('#### `' + section + '`');
-    lines.push('');
-
-    for (const entry of entries) {
-      lines.push('- **`' + entry.path + '`** (' + entry.type + '):');
-      lines.push('  - **Description:** ' + entry.description);
-
-      if (entry.defaultValue.includes('\n')) {
-        lines.push('  - **Default:**');
-        lines.push('');
-        lines.push('    ```json');
-        lines.push(
-          entry.defaultValue
-            .split('\n')
-            .map((line) => '    ' + line)
-            .join('\n'),
-        );
-        lines.push('    ```');
-      } else {
-        lines.push(
-          '  - **Default:** `' + escapeBackticks(entry.defaultValue) + '`',
-        );
-      }
-
-      if (entry.enumValues && entry.enumValues.length > 0) {
-        const values = entry.enumValues
-          .map((value) => '`' + escapeBackticks(value) + '`')
-          .join(', ');
-        lines.push('  - **Values:** ' + values);
-      }
-
-      if (entry.requiresRestart) {
-        lines.push('  - **Requires restart:** Yes');
-      }
-
-      lines.push('');
-    }
-  }
-
-  return lines.join('\n').trimEnd();
-}
-
-function renderTableSections(sections: Map<string, DocEntry[]>) {
-  const lines: string[] = [];
-
-  for (const [section, entries] of sections) {
-    if (entries.length === 0) {
-      continue;
-    }
-
-    let title = section.charAt(0).toUpperCase() + section.slice(1);
-    if (title === 'Ui') {
-      title = 'UI';
-    } else if (title === 'Ide') {
-      title = 'IDE';
-    }
-    lines.push(`### ${title}`);
-    lines.push('');
-    lines.push('| UI Label | Setting | Description | Default |');
-    lines.push('| --- | --- | --- | --- |');
-
-    for (const entry of entries) {
-      const val = entry.defaultValue.replace(/\n/g, ' ');
-      const defaultVal = '`' + escapeBackticks(val) + '`';
-      lines.push(
-        '| ' +
-          entry.label +
-          ' | `' +
-          entry.path +
-          '` | ' +
-          entry.description +
-          ' | ' +
-          defaultVal +
-          ' |',
-      );
-    }
-
-    lines.push('');
-  }
-
-  return lines.join('\n').trimEnd();
+  await writeFile(filePath, updated, 'utf8');
 }
 
 if (process.argv[1]) {
   const entryUrl = pathToFileURL(path.resolve(process.argv[1])).href;
-  if (entryUrl === import.meta.url) {
-    await main();
-  }
+  if (entryUrl === import.meta.url) await main();
 }

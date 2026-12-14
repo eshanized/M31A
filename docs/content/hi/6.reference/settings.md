@@ -99,7 +99,7 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 
 | कुंजी | डिफॉल्ट | उद्देश्य |
 | --- | --- | --- |
-| `provider` | अनसेट | सक्रिय प्रोवाइडर ID (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, या कस्टम)। |
+| `provider` | अनसेट | सक्रिय प्रोवाइडर ID (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `cloudflare-workers-ai`, या कस्टम)। |
 | `name` | अनसेट | सक्रिय प्रोवाइडर का मॉडल ID। |
 | `thinkingEffort` | `default` | रीजनिंग बजट। |
 | `contextWindow` | अनसेट | टोकन लिमिट ओवरराइड। |
@@ -259,6 +259,238 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 - `agents` — सबएजेंट्स के लिए `overrides` और `browser` सेटिंग्स।
 - `useWriteTodos` — `write_todos` टूल सक्षम करें।
 - `$schema` — एडिटर स्कीमा URL।
+
+## सभी setting keys की पूरी सूची
+
+यह generated सूची हर documented leaf setting, उसका schema type, default value और restart requirement दिखाती है। Settings schema ही source of truth।
+
+<!-- SETTINGS-AUTOGEN:START -->
+| Setting path | प्रकार | डिफ़ॉल्ट | Restart आवश्यक |
+| --- | --- | --- | --- |
+| `policyPaths` | `array` | `[]` | नहीं |
+| `adminPolicyPaths` | `array` | `[]` | नहीं |
+| `general.preferredEditor` | `enum` | `unset` | नहीं |
+| `general.openEditorInNewWindow` | `boolean` | `false` | नहीं |
+| `general.vimMode` | `boolean` | `false` | नहीं |
+| `general.defaultApprovalMode` | `enum` | `"default"` | नहीं |
+| `general.devtools` | `boolean` | `false` | नहीं |
+| `general.enableAutoUpdate` | `boolean` | `true` | नहीं |
+| `general.enableAutoUpdateNotification` | `boolean` | `true` | नहीं |
+| `general.enableNotifications` | `boolean` | `false` | नहीं |
+| `general.notificationMethod` | `enum` | `"auto"` | नहीं |
+| `general.checkpointing.enabled` | `boolean` | `false` | नहीं |
+| `general.plan.enabled` | `boolean` | `true` | नहीं |
+| `general.plan.directory` | `string` | `unset` | नहीं |
+| `general.plan.modelRouting` | `boolean` | `true` | नहीं |
+| `general.retryFetchErrors` | `boolean` | `true` | नहीं |
+| `general.maxAttempts` | `number` | `11` | नहीं |
+| `general.debugKeystrokeLogging` | `boolean` | `false` | नहीं |
+| `general.sessionRetention.enabled` | `boolean` | `true` | नहीं |
+| `general.sessionRetention.maxAge` | `string` | `"30d"` | नहीं |
+| `general.sessionRetention.maxCount` | `number` | `unset` | नहीं |
+| `general.sessionRetention.minRetention` | `string` | `"1d"` | नहीं |
+| `general.topicUpdateNarration` | `boolean` | `true` | नहीं |
+| `general.logRagSnippets` | `boolean` | `false` | नहीं |
+| `general.externalSessions.opencode.enabled` | `boolean` | `true` | नहीं |
+| `general.externalSessions.opencode.executablePath` | `string` | `unset` | नहीं |
+| `general.externalSessions.opencode.serverUrl` | `string` | `unset` | नहीं |
+| `output.format` | `enum` | `"text"` | नहीं |
+| `ui.debugRainbow` | `boolean` | `false` | नहीं |
+| `ui.theme` | `string` | `unset` | नहीं |
+| `ui.autoThemeSwitching` | `boolean` | `true` | नहीं |
+| `ui.terminalBackgroundPollingInterval` | `number` | `60` | नहीं |
+| `ui.customThemes` | `object` | `{}` | नहीं |
+| `ui.hideWindowTitle` | `boolean` | `false` | नहीं |
+| `ui.inlineThinkingMode` | `enum` | `"full"` | नहीं |
+| `ui.showStatusInTitle` | `boolean` | `false` | नहीं |
+| `ui.dynamicWindowTitle` | `boolean` | `true` | नहीं |
+| `ui.showHomeDirectoryWarning` | `boolean` | `true` | नहीं |
+| `ui.showCompatibilityWarnings` | `boolean` | `true` | नहीं |
+| `ui.hideTips` | `boolean` | `false` | नहीं |
+| `ui.escapePastedAtSymbols` | `boolean` | `false` | नहीं |
+| `ui.showShortcutsHint` | `boolean` | `true` | नहीं |
+| `ui.compactToolOutput` | `boolean` | `true` | नहीं |
+| `ui.hideBanner` | `boolean` | `false` | नहीं |
+| `ui.hideContextSummary` | `boolean` | `false` | नहीं |
+| `ui.sidebar.items` | `array` | `unset` | नहीं |
+| `ui.sidebar.showLabels` | `boolean` | `true` | नहीं |
+| `ui.sidebar.hideCWD` | `boolean` | `false` | नहीं |
+| `ui.sidebar.hideSandboxStatus` | `boolean` | `false` | नहीं |
+| `ui.sidebar.hideModelInfo` | `boolean` | `false` | नहीं |
+| `ui.sidebar.hideContextPercentage` | `boolean` | `true` | नहीं |
+| `ui.hideSidebar` | `boolean` | `false` | नहीं |
+| `ui.collapseDrawerDuringApproval` | `boolean` | `true` | नहीं |
+| `ui.showMemoryUsage` | `boolean` | `false` | नहीं |
+| `ui.showLineNumbers` | `boolean` | `true` | नहीं |
+| `ui.showCitations` | `boolean` | `false` | नहीं |
+| `ui.showModelInfoInChat` | `boolean` | `false` | नहीं |
+| `ui.showUserIdentity` | `boolean` | `true` | नहीं |
+| `ui.useAlternateBuffer` | `boolean` | `true` | नहीं |
+| `ui.renderProcess` | `boolean` | `true` | नहीं |
+| `ui.terminalBuffer` | `boolean` | `false` | नहीं |
+| `ui.useBackgroundColor` | `boolean` | `true` | नहीं |
+| `ui.incrementalRendering` | `boolean` | `true` | नहीं |
+| `ui.showSpinner` | `boolean` | `true` | नहीं |
+| `ui.reducedMotion` | `boolean` | `false` | नहीं |
+| `ui.loadingPhrases` | `enum` | `"off"` | नहीं |
+| `ui.errorVerbosity` | `enum` | `"low"` | नहीं |
+| `ui.customWittyPhrases` | `array` | `[]` | नहीं |
+| `ui.accessibility.enableLoadingPhrases` | `boolean` | `true` | नहीं |
+| `ui.accessibility.screenReader` | `boolean` | `false` | नहीं |
+| `privacy.usageStatisticsEnabled` | `boolean` | `true` | नहीं |
+| `model.provider` | `string` | `unset` | नहीं |
+| `model.name` | `string` | `unset` | नहीं |
+| `model.embeddingProvider` | `string` | `unset` | नहीं |
+| `model.embeddingModel` | `string` | `unset` | नहीं |
+| `model.embeddingBaseUrl` | `string` | `unset` | नहीं |
+| `model.favorites` | `array` | `[]` | नहीं |
+| `model.recent` | `array` | `[]` | नहीं |
+| `model.recentLimit` | `number` | `10` | नहीं |
+| `model.thinkingEffort` | `enum` | `"default"` | नहीं |
+| `model.contextWindow` | `number` | `unset` | नहीं |
+| `model.maxSessionTurns` | `number` | `-1` | नहीं |
+| `model.requestTimeoutMs` | `number` | `unset` | नहीं |
+| `model.summarizeToolOutput` | `object` | `unset` | नहीं |
+| `model.compressionThreshold` | `number` | `0.5` | नहीं |
+| `model.disableLoopDetection` | `boolean` | `false` | नहीं |
+| `model.skipNextSpeakerCheck` | `boolean` | `true` | नहीं |
+| `modelConfigs.aliases` | `object` | `{ "base": { "modelConfig": { "generateContentConfig": { "temperature": 0, "topP": 1 } } }, "chat-base": { "extends": "base", "modelConfig": { "generateContentConfig": { "thinkingConfig": { "includeThoughts": true, "thinkingBudget": 8192 }, "temperature": 1, "topP": 0.95, "topK": 64 } } }, "flash-base": { "extends": "base", "modelConfig": { "model": "nvidia/nemotron-3-ultra-550b-a55b" } }, "classifier": { "extends": "base", "modelConfig": { "model": "flash-lite", "generateContentConfig": { "maxOutputTokens": 1024, "thinkingConfig": { "thinkingBudget": 512 } } } }, "prompt-completion": { "extends": "base", "modelConfig": { "model": "flash-lite", "generateContentConfig": { "temperature": 0.3, "maxOutputTokens": 16000, "thinkingConfig": { "thinkingBudget": 0 } } } }, "fast-ack-helper": { "extends": "base", "modelConfig": { "model": "flash-lite", "generateContentConfig": { "temperature": 0.2, "maxOutputTokens": 120, "thinkingConfig": { "thinkingBudget": 0 } } } }, "edit-corrector": { "extends": "base", "modelConfig": { "model": "flash-lite", "generateContentConfig": { "thinkingConfig": { "thinkingBudget": 0 } } } }, "summarizer-default": { "extends": "base", "modelConfig": { "model": "flash-lite", "generateContentConfig": { "maxOutputTokens": 2000 } } }, "summarizer-shell": { "extends": "base", "modelConfig": { "model": "flash-lite", "generateContentConfig": { "maxOutputTokens": 2000 } } }, "web-search": { "extends": "flash-base", "modelConfig": {} }, "web-fetch": { "extends": "flash-base", "modelConfig": {} }, "web-fetch-fallback": { "extends": "flash-base", "modelConfig": {} }, "loop-detection": { "extends": "flash-base", "modelConfig": {} }, "loop-detection-double-check": { "extends": "base", "modelConfig": { "model": "nvidia/nemotron-3-ultra-550b-a55b" } }, "llm-edit-fixer": { "extends": "flash-base", "modelConfig": {} }, "next-speaker-checker": { "extends": "flash-base", "modelConfig": {} }, "context-snapshotter": { "extends": "flash-base", "modelConfig": { "generateContentConfig": { "temperature": 1, "topP": 0.95, "topK": 64 } } }, "chat-compression-default": { "modelConfig": { "model": "nvidia/nemotron-3-ultra-550b-a55b" } }, "agent-history-provider-summarizer": { "modelConfig": { "model": "nvidia/nemotron-3-ultra-550b-a55b" } } }` | नहीं |
+| `modelConfigs.customAliases` | `object` | `{}` | नहीं |
+| `modelConfigs.customOverrides` | `array` | `[]` | नहीं |
+| `modelConfigs.overrides` | `array` | `[]` | नहीं |
+| `modelConfigs.modelDefinitions` | `object` | `{ "auto": { "displayName": "Auto", "tier": "auto", "isPreview": false, "isVisible": true, "features": { "thinking": true, "multimodalToolUse": false } }, "pro": { "tier": "pro", "isPreview": false, "isVisible": false, "features": { "thinking": true, "multimodalToolUse": false } }, "flash": { "tier": "flash", "isPreview": false, "isVisible": false, "features": { "thinking": false, "multimodalToolUse": false } }, "flash-lite": { "tier": "flash-lite", "isPreview": false, "isVisible": false, "features": { "thinking": false, "multimodalToolUse": false } }, "nvidia/nemotron-3-ultra-550b-a55b": { "displayName": "nvidia/nemotron-3-ultra-550b-a55b", "tier": "pro", "family": "nemotron", "isPreview": false, "isVisible": true, "features": { "thinking": true, "multimodalToolUse": false } } }` | नहीं |
+| `modelConfigs.modelIdResolutions` | `object` | `{ "nvidia/nemotron-3-ultra-550b-a55b": { "default": "nvidia/nemotron-3-ultra-550b-a55b" }, "auto": { "default": "nvidia/nemotron-3-ultra-550b-a55b" }, "pro": { "default": "nvidia/nemotron-3-ultra-550b-a55b" }, "flash": { "default": "nvidia/nemotron-3-ultra-550b-a55b" }, "flash-lite": { "default": "nvidia/nemotron-3-ultra-550b-a55b" } }` | नहीं |
+| `modelConfigs.classifierIdResolutions` | `object` | `{ "flash": { "default": "nvidia/nemotron-3-ultra-550b-a55b" }, "pro": { "default": "nvidia/nemotron-3-ultra-550b-a55b" } }` | नहीं |
+| `modelConfigs.modelChains` | `object` | `{ "default": [ { "model": "nvidia/nemotron-3-ultra-550b-a55b", "isLastResort": true, "actions": { "terminal": "prompt", "transient": "prompt", "not_found": "prompt", "unknown": "prompt" }, "stateTransitions": { "terminal": "terminal", "transient": "terminal", "not_found": "terminal", "unknown": "terminal" } } ], "auto-default": [ { "model": "nvidia/nemotron-3-ultra-550b-a55b", "isLastResort": true, "maxAttempts": 3, "actions": { "terminal": "prompt", "transient": "silent", "not_found": "prompt", "unknown": "prompt" }, "stateTransitions": { "terminal": "terminal", "transient": "sticky_retry", "not_found": "terminal", "unknown": "terminal" } } ], "lite": [ { "model": "nvidia/nemotron-3-ultra-550b-a55b", "isLastResort": true, "actions": { "terminal": "silent", "transient": "silent", "not_found": "silent", "unknown": "silent" }, "stateTransitions": { "terminal": "terminal", "transient": "terminal", "not_found": "terminal", "unknown": "terminal" } } ] }` | नहीं |
+| `agents.overrides` | `object` | `{}` | नहीं |
+| `agents.browser.sessionMode` | `enum` | `"persistent"` | नहीं |
+| `agents.browser.headless` | `boolean` | `false` | नहीं |
+| `agents.browser.profilePath` | `string` | `unset` | नहीं |
+| `agents.browser.visualModel` | `string` | `unset` | नहीं |
+| `agents.browser.allowedDomains` | `array` | `[ "github.com", "*.google.com", "localhost" ]` | नहीं |
+| `agents.browser.disableUserInput` | `boolean` | `true` | नहीं |
+| `agents.browser.maxActionsPerTask` | `number` | `100` | नहीं |
+| `agents.browser.confirmSensitiveActions` | `boolean` | `false` | नहीं |
+| `agents.browser.blockFileUploads` | `boolean` | `false` | नहीं |
+| `context.fileName` | `string | string[]` | `unset` | नहीं |
+| `context.importFormat` | `string` | `unset` | नहीं |
+| `context.includeDirectoryTree` | `boolean` | `true` | नहीं |
+| `context.discoveryMaxDirs` | `number` | `200` | नहीं |
+| `context.memoryBoundaryMarkers` | `array` | `[ ".git" ]` | नहीं |
+| `context.includeDirectories` | `array` | `[]` | नहीं |
+| `context.loadMemoryFromIncludeDirectories` | `boolean` | `false` | नहीं |
+| `context.fileFiltering.respectGitIgnore` | `boolean` | `true` | नहीं |
+| `context.fileFiltering.respectM31aIgnore` | `boolean` | `true` | नहीं |
+| `context.fileFiltering.enableFileWatcher` | `boolean` | `false` | नहीं |
+| `context.fileFiltering.enableRecursiveFileSearch` | `boolean` | `true` | नहीं |
+| `context.fileFiltering.enableFuzzySearch` | `boolean` | `true` | नहीं |
+| `context.fileFiltering.customIgnoreFilePaths` | `array` | `[]` | नहीं |
+| `context.fileFiltering.customExcludes` | `array` | `[]` | नहीं |
+| `tools.sandbox` | `unknown` | `unset` | नहीं |
+| `tools.sandboxAllowedPaths` | `array` | `[]` | नहीं |
+| `tools.sandboxNetworkAccess` | `boolean` | `false` | नहीं |
+| `tools.shell.enableInteractiveShell` | `boolean` | `true` | नहीं |
+| `tools.shell.backgroundCompletionBehavior` | `enum` | `"silent"` | नहीं |
+| `tools.shell.pager` | `string` | `"cat"` | नहीं |
+| `tools.shell.showColor` | `boolean` | `true` | नहीं |
+| `tools.shell.inactivityTimeout` | `number` | `300` | नहीं |
+| `tools.shell.enableShellOutputEfficiency` | `boolean` | `true` | नहीं |
+| `tools.core` | `array` | `unset` | नहीं |
+| `tools.allowed` | `array` | `unset` | नहीं |
+| `tools.confirmationRequired` | `array` | `unset` | नहीं |
+| `tools.exclude` | `array` | `unset` | नहीं |
+| `tools.discoveryCommand` | `string` | `unset` | नहीं |
+| `tools.callCommand` | `string` | `unset` | नहीं |
+| `tools.useRipgrep` | `boolean` | `true` | नहीं |
+| `tools.truncateToolOutputThreshold` | `number` | `40000` | नहीं |
+| `tools.disableLLMCorrection` | `boolean` | `true` | नहीं |
+| `mcp.serverCommand` | `string` | `unset` | नहीं |
+| `mcp.allowed` | `array` | `unset` | नहीं |
+| `mcp.excluded` | `array` | `unset` | नहीं |
+| `useWriteTodos` | `boolean` | `true` | नहीं |
+| `security.toolSandboxing` | `boolean` | `false` | नहीं |
+| `security.disableYoloMode` | `boolean` | `false` | नहीं |
+| `security.disableAlwaysAllow` | `boolean` | `false` | नहीं |
+| `security.enablePermanentToolApproval` | `boolean` | `false` | नहीं |
+| `security.autoAddToPolicyByDefault` | `boolean` | `false` | नहीं |
+| `security.folderTrust.enabled` | `boolean` | `true` | नहीं |
+| `security.environmentVariableRedaction.allowed` | `array` | `[]` | नहीं |
+| `security.environmentVariableRedaction.blocked` | `array` | `[]` | नहीं |
+| `security.environmentVariableRedaction.enabled` | `boolean` | `false` | नहीं |
+| `security.auth.selectedType` | `string` | `unset` | नहीं |
+| `security.auth.enforcedType` | `string` | `unset` | नहीं |
+| `security.auth.useExternal` | `boolean` | `unset` | नहीं |
+| `security.enableConseca` | `boolean` | `false` | नहीं |
+| `advanced.autoConfigureMemory` | `boolean` | `true` | नहीं |
+| `advanced.dnsResolutionOrder` | `string` | `unset` | नहीं |
+| `advanced.excludedEnvVars` | `array` | `[ "DEBUG", "DEBUG_MODE" ]` | नहीं |
+| `advanced.ignoreLocalEnv` | `boolean` | `false` | नहीं |
+| `advanced.bugCommand` | `unknown` | `unset` | नहीं |
+| `experimental.voiceMode` | `boolean` | `false` | नहीं |
+| `experimental.voice.activationMode` | `enum` | `"push-to-talk"` | नहीं |
+| `experimental.voice.backend` | `enum` | `"whisper"` | नहीं |
+| `experimental.voice.whisperModel` | `enum` | `"ggml-base.en.bin"` | नहीं |
+| `experimental.voice.stopGracePeriodMs` | `number` | `4000` | नहीं |
+| `experimental.adk.agentSessionNoninteractiveEnabled` | `boolean` | `false` | नहीं |
+| `experimental.adk.agentSessionInteractiveEnabled` | `boolean` | `false` | नहीं |
+| `experimental.adk.agentSessionSubagentEnabled` | `boolean` | `false` | नहीं |
+| `experimental.enableAgents` | `boolean` | `true` | नहीं |
+| `experimental.agentTeams` | `boolean` | `false` | नहीं |
+| `experimental.worktrees` | `boolean` | `false` | नहीं |
+| `experimental.useOSC52Paste` | `boolean` | `false` | नहीं |
+| `experimental.useOSC52Copy` | `boolean` | `false` | नहीं |
+| `experimental.taskTracker` | `boolean` | `false` | नहीं |
+| `experimental.modelSteering` | `boolean` | `false` | नहीं |
+| `experimental.directWebFetch` | `boolean` | `false` | नहीं |
+| `experimental.dynamicModelConfiguration` | `boolean` | `false` | नहीं |
+| `experimental.stressTestProfile` | `boolean` | `false` | नहीं |
+| `experimental.autoMemory` | `boolean` | `false` | नहीं |
+| `experimental.generalistProfile` | `boolean` | `false` | नहीं |
+| `experimental.powerUserProfile` | `boolean` | `false` | नहीं |
+| `experimental.contextManagement` | `boolean` | `false` | नहीं |
+| `experimental.topicUpdateNarration` | `boolean` | `false` | नहीं |
+| `skills.enabled` | `boolean` | `true` | नहीं |
+| `skills.disabled` | `array` | `[]` | नहीं |
+| `hooksConfig.enabled` | `boolean` | `true` | नहीं |
+| `hooksConfig.disabled` | `array` | `[]` | नहीं |
+| `hooksConfig.notifications` | `boolean` | `true` | नहीं |
+| `hooks.BeforeTool` | `unknown` | `[]` | नहीं |
+| `hooks.AfterTool` | `unknown` | `[]` | नहीं |
+| `hooks.BeforeAgent` | `unknown` | `[]` | नहीं |
+| `hooks.AfterAgent` | `unknown` | `[]` | नहीं |
+| `hooks.Notification` | `unknown` | `[]` | नहीं |
+| `hooks.SessionStart` | `unknown` | `[]` | नहीं |
+| `hooks.SessionEnd` | `unknown` | `[]` | नहीं |
+| `hooks.PreCompress` | `unknown` | `[]` | नहीं |
+| `hooks.BeforeModel` | `unknown` | `[]` | नहीं |
+| `hooks.AfterModel` | `unknown` | `[]` | नहीं |
+| `hooks.BeforeToolSelection` | `unknown` | `[]` | नहीं |
+| `contextManagement.historyWindow.maxTokens` | `number` | `150000` | नहीं |
+| `contextManagement.historyWindow.retainedTokens` | `number` | `40000` | नहीं |
+| `contextManagement.messageLimits.normalMaxTokens` | `number` | `2500` | नहीं |
+| `contextManagement.messageLimits.retainedMaxTokens` | `number` | `12000` | नहीं |
+| `contextManagement.messageLimits.normalizationHeadRatio` | `number` | `0.25` | नहीं |
+| `contextManagement.tools.distillation.maxOutputTokens` | `number` | `10000` | नहीं |
+| `contextManagement.tools.distillation.summarizationThresholdTokens` | `number` | `20000` | नहीं |
+| `contextManagement.tools.outputMasking.protectionThresholdTokens` | `number` | `50000` | नहीं |
+| `contextManagement.tools.outputMasking.minPrunableThresholdTokens` | `number` | `30000` | नहीं |
+| `contextManagement.tools.outputMasking.protectLatestTurn` | `boolean` | `true` | नहीं |
+| `web.renderer` | `enum` | `"auto"` | नहीं |
+| `web.lightpanda.executable` | `string` | `"lightpanda"` | नहीं |
+| `web.lightpanda.timeoutMs` | `number` | `20000` | नहीं |
+| `web.lightpanda.maxOutputBytes` | `number` | `250000` | नहीं |
+| `lsp.enabled` | `boolean` | `true` | नहीं |
+| `lsp.requestTimeoutMs` | `number` | `15000` | नहीं |
+| `lsp.startupTimeoutMs` | `number` | `30000` | नहीं |
+| `lsp.maxConcurrentServers` | `number` | `4` | नहीं |
+| `lsp.usePresets` | `boolean` | `true` | नहीं |
+| `lsp.servers` | `object` | `{}` | नहीं |
+| `admin.secureModeEnabled` | `boolean` | `false` | नहीं |
+| `admin.mcp.enabled` | `boolean` | `true` | नहीं |
+| `admin.mcp.config` | `object` | `{}` | नहीं |
+| `admin.mcp.requiredConfig` | `object` | `{}` | नहीं |
+| `admin.skills.enabled` | `boolean` | `true` | नहीं |
+<!-- SETTINGS-AUTOGEN:END -->
 
 ## अगले चरण
 
