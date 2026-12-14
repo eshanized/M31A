@@ -6,7 +6,7 @@ $toolsDir = Split-Path $MyInvocation.MyCommand.Path
 # keep this explicit so no stale binaries remain if the tools directory
 # is reused. Companion directories mirror REQUIRED_COMPANION_DIRS in
 # scripts/packaging/metadata.mjs.
-foreach ($name in @('m31a.exe', 'worker', 'builtin', 'bundled', 'docs', 'examples')) {
+foreach ($name in @('m31a.exe', 'worker', 'builtin', 'bundled', 'docs')) {
   $target = Join-Path $toolsDir $name
   if (Test-Path $target) {
     Remove-Item -LiteralPath $target -Recurse -Force

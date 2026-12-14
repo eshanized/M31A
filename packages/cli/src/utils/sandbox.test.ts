@@ -125,6 +125,9 @@ describe('getSandboxProviderEnvVars', () => {
     GROQ_API_KEY: 'groq-secret',
     GROQ_MODEL: 'llama-3.3-70b-versatile',
     OPENROUTER_API_KEY: 'or-secret',
+    RAPIDROUTER_API_KEY: 'rr-secret',
+    RAPIDROUTER_BASE_URL: 'https://rapidrouter.ai/api/v1',
+    RAPIDROUTER_MODEL: 'rapidrouter/auto',
     M31A_MODEL: 'llama-3.3-70b-versatile',
   };
 
@@ -139,6 +142,19 @@ describe('getSandboxProviderEnvVars', () => {
     expect(vars['OPENROUTER_API_KEY']).toBeUndefined();
     expect(vars['M31A_PROVIDER']).toBe('groq');
     expect(vars['M31A_MODEL']).toBe('llama-3.3-70b-versatile');
+  });
+
+  it('forwards RapidRouter credentials and overrides only for the active provider', () => {
+    const vars = getSandboxProviderEnvVars(
+      { getActiveProvider: () => 'rapidrouter' } as unknown as Config,
+      env,
+    );
+    expect(vars['RAPIDROUTER_API_KEY']).toBe('rr-secret');
+    expect(vars['RAPIDROUTER_BASE_URL']).toBe('https://rapidrouter.ai/api/v1');
+    expect(vars['RAPIDROUTER_MODEL']).toBe('rapidrouter/auto');
+    expect(vars['OPENROUTER_API_KEY']).toBeUndefined();
+    expect(vars['NVIDIA_API_KEY']).toBeUndefined();
+    expect(vars['M31A_PROVIDER']).toBe('rapidrouter');
   });
 
   it('defaults to NIM forwarding when no provider is configured', () => {

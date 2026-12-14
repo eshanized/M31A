@@ -7,6 +7,7 @@
  *   - `openrouter`
  *   - `tokenrouter`
  *   - `orcarouter`
+ *   - `rapidrouter`
  *
  * Additional custom OpenAI-compatible, OpenAI Responses, and Anthropic
  * endpoints remain supported via user-defined provider configurations.
@@ -19,6 +20,7 @@ export const GROQ_PROVIDER_ID = 'groq';
 export const OPENROUTER_PROVIDER_ID = 'openrouter';
 export const TOKENROUTER_PROVIDER_ID = 'tokenrouter';
 export const ORCAROUTER_PROVIDER_ID = 'orcarouter';
+export const RAPIDROUTER_PROVIDER_ID = 'rapidrouter';
 export const CLOUDFLARE_WORKERS_AI_PROVIDER_ID = 'cloudflare-workers-ai';
 export const DEFAULT_PROVIDER_ID = NVIDIA_NIM_PROVIDER_ID;
 
@@ -28,6 +30,7 @@ export type BuiltInProviderId =
   | typeof OPENROUTER_PROVIDER_ID
   | typeof TOKENROUTER_PROVIDER_ID
   | typeof ORCAROUTER_PROVIDER_ID
+  | typeof RAPIDROUTER_PROVIDER_ID
   | typeof CLOUDFLARE_WORKERS_AI_PROVIDER_ID;
 
 export const BUILT_IN_PROVIDER_IDS: readonly BuiltInProviderId[] = [
@@ -36,6 +39,7 @@ export const BUILT_IN_PROVIDER_IDS: readonly BuiltInProviderId[] = [
   OPENROUTER_PROVIDER_ID,
   TOKENROUTER_PROVIDER_ID,
   ORCAROUTER_PROVIDER_ID,
+  RAPIDROUTER_PROVIDER_ID,
   CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
 ] as const;
 
@@ -67,6 +71,12 @@ export const ORCAROUTER_DEFAULT_MODEL = 'orcarouter/auto';
 export const ORCAROUTER_API_KEY_ENV = 'ORCAROUTER_API_KEY';
 export const ORCAROUTER_BASE_URL_ENV = 'ORCAROUTER_BASE_URL';
 export const ORCAROUTER_MODEL_ENV = 'ORCAROUTER_MODEL';
+
+export const RAPIDROUTER_DEFAULT_BASE_URL = 'https://rapidrouter.ai/api/v1';
+export const RAPIDROUTER_DEFAULT_MODEL = 'rapidrouter/auto';
+export const RAPIDROUTER_API_KEY_ENV = 'RAPIDROUTER_API_KEY';
+export const RAPIDROUTER_BASE_URL_ENV = 'RAPIDROUTER_BASE_URL';
+export const RAPIDROUTER_MODEL_ENV = 'RAPIDROUTER_MODEL';
 
 export const CLOUDFLARE_API_TOKEN_ENV = 'CLOUDFLARE_API_TOKEN';
 export const CLOUDFLARE_ACCOUNT_ID_ENV = 'CLOUDFLARE_ACCOUNT_ID';
@@ -204,6 +214,23 @@ export const BUILT_IN_PROVIDER_METADATA: Readonly<
     apiKeyDocsUrl: 'https://dash.cloudflare.com/profile/api-tokens',
     isBuiltIn: true,
   },
+  [RAPIDROUTER_PROVIDER_ID]: {
+    id: RAPIDROUTER_PROVIDER_ID,
+    displayName: 'RapidRouter',
+    description: 'RapidRouter OpenAI-compatible model routing API',
+    defaultBaseUrl: RAPIDROUTER_DEFAULT_BASE_URL,
+    apiKeyEnvVar: RAPIDROUTER_API_KEY_ENV,
+    baseUrlEnvVar: RAPIDROUTER_BASE_URL_ENV,
+    modelEnvVar: RAPIDROUTER_MODEL_ENV,
+    supportedProtocols: ['openai-chat'],
+    defaultProtocol: 'openai-chat',
+    requiresApiKey: true,
+    supportsLiveDiscovery: true,
+    supportsAutoAlias: false,
+    supportsNimThinkingControls: false,
+    apiKeyDocsUrl: 'https://rapidrouter.ai/docs/reference',
+    isBuiltIn: true,
+  },
   [ORCAROUTER_PROVIDER_ID]: {
     id: ORCAROUTER_PROVIDER_ID,
     displayName: 'OrcaRouter',
@@ -235,6 +262,7 @@ export function isBuiltInProviderId(id: string): id is BuiltInProviderId {
     normalized === OPENROUTER_PROVIDER_ID ||
     normalized === TOKENROUTER_PROVIDER_ID ||
     normalized === ORCAROUTER_PROVIDER_ID ||
+    normalized === RAPIDROUTER_PROVIDER_ID ||
     normalized === CLOUDFLARE_WORKERS_AI_PROVIDER_ID
   );
 }

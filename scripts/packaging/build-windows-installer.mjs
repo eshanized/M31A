@@ -266,7 +266,6 @@ async function verifySoloPortableExecutable(
           join('vendor', 'ripgrep', 'rg-win32-x64.exe'),
           'builtin',
           'docs',
-          'examples',
           join('bundled', 'chrome-devtools-mcp.mjs'),
         ];
         // The bundled terminal font is embedded in current releases;

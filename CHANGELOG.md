@@ -10,6 +10,21 @@ and this project adheres to
 
 ### Added
 
+- **RapidRouter built-in provider (`@m31a/core`, `@m31a/cli`, `docs/`,
+  `#194`):** Added first-class `rapidrouter` provider (`rapidrouter/auto`
+  default model, `https://rapidrouter.ai/api/v1` base URL) configured via
+  `RAPIDROUTER_API_KEY` with optional `RAPIDROUTER_BASE_URL` and
+  `RAPIDROUTER_MODEL` overrides. It reuses the existing OpenAI Chat Completions
+  generator and live discovery pipeline — no parallel transport — parsing
+  per-million-token pricing (`input_per_m`/`output_per_m`), model availability,
+  context/output limits, and nested tool/JSON/reasoning/vision/audio
+  capabilities, keeping unavailable catalogue entries marked unavailable in the
+  model browser. Reported request cost and the upstream provider are preserved
+  in usage/error metadata, HTTP 402 responses map to a clearer
+  insufficient-credits error, and sandboxes forward only the active provider's
+  credentials (including RapidRouter's). Documented in the README and the
+  authentication, model-resolution, ACP, custom-provider, and
+  environment-variable pages.
 - **First-party project-aware skill catalogue (`@m31a/core`, `@m31a/cli`,
   `scripts/`, `#192`):** Every installation now ships a curated catalogue of 20
   built-in skills — `skill-creator`, a 12-skill web pack (`frontend-design`,
@@ -52,6 +67,15 @@ and this project adheres to
 
 ### Changed
 
+- **Policy tier bands (`@m31a/core`, `@m31a/cli`):** Policy priority tiers are
+  renumbered now that the extension tier is gone: `1.x` built-in defaults, `2.x`
+  workspace, `3.x` user, `4.x` system/admin (settings-generated rules shifted
+  from the `4.x` band to `3.x`). Custom policies should be re-based onto the new
+  bands.
+- **Settings schema (`@m31a/cli`):** Removed `extensions.*`,
+  `security.blockGitExtensions`, `security.allowedExtensions`,
+  `experimental.extension*`, and `admin.extensions` settings. Existing settings
+  files containing those keys continue to load; the keys are ignored.
 - **Skills listings show built-in skills by default (`@m31a/cli`, `#192`):**
   `m31a skills list` and `/skills list` now include built-in skills without
   needing `--all` (the flag is retained for compatibility), grouped separately
@@ -59,6 +83,23 @@ and this project adheres to
   profile are annotated `[Matches project]` in both the CLI and TUI, and the
   start-screen/status skill counts include enabled built-ins. Built-in skills
   are still not exposed as slash commands, so the command palette is unchanged.
+
+### Removed
+
+- **Complete extension system (`@m31a/core`, `@m31a/cli`, `#189`):** Removed
+  `ExtensionManager`/`ExtensionLoader` and the `M31AExtension` model, the
+  `m31a extensions` CLI command (including
+  `install`/`link`/`update`/`enable`/`disable`/`uninstall`/`validate`/`new`/`config`),
+  the `/extensions` TUI and ACP commands, the extension registry and explore UI,
+  extension themes/policies/agents/skills/hooks/MCP/command contributions and
+  per-extension settings, extension telemetry events, the `-e`/`--extensions`
+  and `-l`/`--list-extensions` flags, and bundled extension examples (including
+  the CLI-only `tar` and `proper-lockfile` dependencies). MCP servers, skills,
+  hooks, agents, policies, themes, and custom commands remain available through
+  user/workspace configuration (`~/.m31a/` and `.m31a/`). The extension memory
+  tier was also removed from hierarchical memory; `<extension_context>` is no
+  longer emitted. Extension documentation pages were removed from all locales
+  (en/bn/hi).
 
 ### Fixed
 

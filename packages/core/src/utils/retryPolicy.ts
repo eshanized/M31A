@@ -126,6 +126,8 @@ const SAFE_RATE_LIMIT_HEADER_SET = new Set<string>([
   'retry-after',
   'retry-after-ms',
   'ratelimit-reset',
+  'x-ratelimit-limit',
+  'x-ratelimit-remaining',
   'x-ratelimit-reset',
   'x-ratelimit-reset-requests',
   'x-ratelimit-reset-tokens',

@@ -92,7 +92,6 @@ assert_macos_runtime() {
   test -f /usr/local/lib/m31a/docs/sidebar.json
   test -d /usr/local/lib/m31a/builtin
   test -d /usr/local/lib/m31a/bundled
-  test -d /usr/local/lib/m31a/examples
   test -f /usr/local/lib/m31a/worker/worker-entry.js
 
   local runtime_root="${TMPDIR:-/tmp}"

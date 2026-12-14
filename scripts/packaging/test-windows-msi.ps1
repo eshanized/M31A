@@ -184,7 +184,7 @@ function Assert-InstalledM31A {
     [bool]$CheckWorker = $true
   )
 
-  foreach ($rel in @('m31a.exe', 'builtin', 'bundled', 'docs\sidebar.json', 'examples', 'worker\worker-entry.js')) {
+  foreach ($rel in @('m31a.exe', 'builtin', 'bundled', 'docs\sidebar.json', 'worker\worker-entry.js')) {
     $full = Join-Path $InstallDir $rel
     if (-not (Test-Path $full)) {
       throw "Missing installed payload item: $full"

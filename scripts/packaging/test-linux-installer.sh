@@ -123,7 +123,6 @@ assert_runtime_works() {
   test -f /usr/lib/m31a/docs/sidebar.json
   test -d /usr/lib/m31a/builtin
   test -d /usr/lib/m31a/bundled
-  test -d /usr/lib/m31a/examples
   test -f /usr/lib/m31a/worker/worker-entry.js
   test -f /usr/share/licenses/m31a/LICENSE
 }

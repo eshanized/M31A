@@ -113,13 +113,15 @@ These built-in providers are available:
 | OpenRouter                        | `OPENROUTER_API_KEY`, optional `OPENROUTER_BASE_URL`, `OPENROUTER_MODEL`                               |
 | TokenRouter                       | `TOKENROUTER_API_KEY`, optional `TOKENROUTER_BASE_URL`, `TOKENROUTER_MODEL`                            |
 | OrcaRouter                        | `ORCAROUTER_API_KEY`, optional `ORCAROUTER_BASE_URL`, `ORCAROUTER_MODEL`                               |
+| RapidRouter                       | `RAPIDROUTER_API_KEY`, optional `RAPIDROUTER_BASE_URL`, `RAPIDROUTER_MODEL`                            |
 | Cloudflare Workers AI             | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, optional `CLOUDFLARE_MODEL`                           |
 | Custom OpenAI-compatible endpoint | `M31A_PROVIDER_API_KEY`, `M31A_PROVIDER_BASE_URL`, `M31A_PROVIDER_MODEL` (or configure it in settings) |
 
-For example, start with Groq or Cloudflare Workers AI:
+For example, start with Groq, RapidRouter, or Cloudflare Workers AI:
 
 ```bash
 m31a --provider groq
+m31a --provider rapidrouter
 m31a --provider cloudflare-workers-ai
 ```
 
