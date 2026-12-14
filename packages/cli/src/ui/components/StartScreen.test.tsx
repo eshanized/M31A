@@ -216,6 +216,53 @@ describe('<StartScreen />', () => {
     unmount();
   });
 
+  it('counts all enabled skills including built-ins (#192)', async () => {
+    const config = makeFakeConfig({
+      model: 'qwen/qwen3.5-122b-a10b',
+      sandbox: { enabled: true, command: 'docker', image: 'test' },
+    });
+    vi.spyOn(config, 'getSkillManager').mockReturnValue({
+      getSkills: () => [{ name: 'a' }, { name: 'b' }, { name: 'c' }],
+      getDisplayableSkills: () => [{ name: 'a' }],
+    } as unknown as ReturnType<typeof config.getSkillManager>);
+
+    const { lastFrame, unmount } = await renderWithProviders(
+      <StartScreen version="1.2.3" />,
+      {
+        config,
+        uiState: {
+          terminalWidth: 100,
+          mainAreaWidth: 100,
+        } as Partial<UIState>,
+      },
+    );
+    expect(lastFrame()).toContain('3 skills');
+    unmount();
+  });
+
+  it('omits the skills segment when the skill manager is unavailable (#192)', async () => {
+    const config = makeFakeConfig({
+      model: 'qwen/qwen3.5-122b-a10b',
+      sandbox: { enabled: true, command: 'docker', image: 'test' },
+    });
+    vi.spyOn(config, 'getSkillManager').mockReturnValue(
+      undefined as unknown as ReturnType<typeof config.getSkillManager>,
+    );
+
+    const { lastFrame, unmount } = await renderWithProviders(
+      <StartScreen version="1.2.3" />,
+      {
+        config,
+        uiState: {
+          terminalWidth: 100,
+          mainAreaWidth: 100,
+        } as Partial<UIState>,
+      },
+    );
+    expect(lastFrame()).not.toContain('0 skills');
+    unmount();
+  });
+
   it('renders cleanly on narrow widths and short terminal heights without ASCII banners', async () => {
     const { lastFrame, unmount } = await renderWithProviders(
       <StartScreen version="1.2.3" centered />,

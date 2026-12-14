@@ -153,6 +153,47 @@ describe('StatusDisplay', () => {
     unmount();
   });
 
+  it('falls back to displayable skills when getSkills is unavailable (#192)', async () => {
+    const config = createMockConfig();
+    vi.mocked(config.getSkillManager).mockReturnValue({
+      getDisplayableSkills: vi.fn(() => ['only-displayable']),
+    } as never);
+    const { lastFrame, unmount } = await renderStatusDisplay(
+      { hideContextSummary: false },
+      undefined,
+      undefined,
+      config,
+    );
+    expect(lastFrame()).toContain('Skills: 1');
+    unmount();
+  });
+
+  it('reports zero skills when the skill manager is unavailable (#192)', async () => {
+    const config = createMockConfig();
+    vi.mocked(config.getSkillManager).mockReturnValue(undefined as never);
+    const { lastFrame, unmount } = await renderStatusDisplay(
+      { hideContextSummary: false },
+      undefined,
+      undefined,
+      config,
+    );
+    expect(lastFrame()).toContain('Skills: 0');
+    unmount();
+  });
+
+  it('tolerates a missing MCP client manager (#192)', async () => {
+    const config = createMockConfig();
+    vi.mocked(config.getMcpClientManager).mockReturnValue(undefined as never);
+    const { lastFrame, unmount } = await renderStatusDisplay(
+      { hideContextSummary: false },
+      undefined,
+      undefined,
+      config,
+    );
+    expect(lastFrame()).toContain('Skills: 2');
+    unmount();
+  });
+
   it('passes backgroundTaskCount to ContextSummaryDisplay', async () => {
     const uiState = createMockUIState({
       backgroundTaskCount: 3,

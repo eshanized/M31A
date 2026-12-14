@@ -161,6 +161,72 @@ describe('skills list command', () => {
       );
     });
 
+    it('sorts builtin-first input so user skills print first (#192)', async () => {
+      const skills = [
+        {
+          name: 'zbuiltin',
+          description: 'desc',
+          disabled: false,
+          location: '/loc1',
+          isBuiltin: true,
+        },
+        {
+          name: 'aregular',
+          description: 'desc',
+          disabled: false,
+          location: '/loc2',
+        },
+      ];
+      const mockConfig = {
+        initialize: vi.fn().mockResolvedValue(undefined),
+        getSkillManager: vi.fn().mockReturnValue({
+          getAllSkills: vi.fn().mockReturnValue(skills),
+        }),
+      };
+      mockLoadCliConfig.mockResolvedValue(mockConfig as unknown as Config);
+
+      await handleList({ all: false });
+
+      const writes = stdoutWriteSpy.mock.calls
+        .map((c) => String(c[0]))
+        .join('');
+      expect(writes.indexOf('aregular')).toBeGreaterThanOrEqual(0);
+      expect(writes.indexOf('aregular')).toBeLessThan(
+        writes.indexOf('zbuiltin'),
+      );
+    });
+
+    it('should list builtin-only skills without a user group header (#192)', async () => {
+      const skills = [
+        {
+          name: 'builtin',
+          description: 'desc',
+          disabled: false,
+          location: '/loc',
+          isBuiltin: true,
+        },
+      ];
+      const mockConfig = {
+        initialize: vi.fn().mockResolvedValue(undefined),
+        getSkillManager: vi.fn().mockReturnValue({
+          getAllSkills: vi.fn().mockReturnValue(skills),
+        }),
+      };
+      mockLoadCliConfig.mockResolvedValue(mockConfig as unknown as Config);
+
+      await handleList({ all: false });
+
+      expect(stdoutWriteSpy).toHaveBeenCalledWith(
+        expect.stringContaining('Built-in Skills:'),
+      );
+      expect(stdoutWriteSpy).not.toHaveBeenCalledWith(
+        expect.stringContaining('User / Workspace Skills:'),
+      );
+      expect(stdoutWriteSpy).toHaveBeenCalledWith(
+        expect.stringContaining('builtin'),
+      );
+    });
+
     it('should throw an error when listing fails', async () => {
       mockLoadCliConfig.mockRejectedValue(new Error('List failed'));
 
@@ -174,6 +240,31 @@ describe('skills list command', () => {
     it('should have correct command and describe', () => {
       expect(command.command).toBe('list [--all]');
       expect(command.describe).toBe('Lists discovered agent skills.');
+    });
+
+    it('builder registers --all and handler forwards it (#192)', async () => {
+      const fakeYargs: { option: ReturnType<typeof vi.fn> } = {
+        option: vi.fn(() => fakeYargs),
+      };
+      const builder = command.builder as unknown as (y: unknown) => unknown;
+      builder(fakeYargs);
+      expect(fakeYargs.option).toHaveBeenCalledWith(
+        'all',
+        expect.objectContaining({ type: 'boolean', default: false }),
+      );
+
+      const mockConfig = {
+        initialize: vi.fn().mockResolvedValue(undefined),
+        getSkillManager: vi.fn().mockReturnValue({
+          getAllSkills: vi.fn().mockReturnValue([]),
+        }),
+      };
+      mockLoadCliConfig.mockResolvedValue(mockConfig as unknown as Config);
+      const handler = command.handler as unknown as (
+        argv: Record<string, unknown>,
+      ) => Promise<void>;
+      await handler({ all: true });
+      expect(stdoutWriteSpy).toHaveBeenCalledWith('No skills discovered.\n');
     });
   });
 });
