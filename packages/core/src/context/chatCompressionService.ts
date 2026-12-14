@@ -86,6 +86,9 @@ export const MAX_EXEMPT_RETRIEVAL_HISTORY_BYTES = 64 * 1024; // 64 KB
  */
 export const COLLAPSE_HISTORY_BYTE_THRESHOLD = 256 * 1024; // 256 KB
 
+const OMITTED_BINARY_MESSAGE =
+  '[Binary content omitted from previous turn to conserve memory]';
+
 export const MAX_STATE_SNAPSHOT_BYTES = 256 * 1024;
 const REQUIRED_STATE_SNAPSHOT_SECTIONS = [
   'overall_goal',
