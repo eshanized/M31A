@@ -1573,6 +1573,54 @@ describe('ChatRecordingService', () => {
       await chatRecordingService.initialize();
     });
 
+    it('archives removed source messages before a compaction rewrite', async () => {
+      const originalUserId = chatRecordingService.recordMessage({
+        type: 'user',
+        content: [{ text: 'Do not change the public API.' }],
+        model: 'm31a-pro',
+      });
+      const originalAssistantId = chatRecordingService.recordMessage({
+        type: 'm31a',
+        content: [{ text: 'The public API currently exports createClient.' }],
+        model: 'm31a-pro',
+      });
+
+      chatRecordingService.updateMessagesFromHistory(
+        [
+          {
+            id: 'compacted-summary',
+            content: {
+              role: 'user',
+              parts: [{ text: 'The user requires the public API to remain unchanged.' }],
+            },
+          },
+        ],
+        { preserveCanonicalHistory: true },
+      );
+
+      const sessionFile = chatRecordingService.getConversationFilePath()!;
+      const conversation = (await loadConversationRecord(sessionFile)) as ConversationRecord;
+
+      expect(conversation.messages.map((message) => message.id)).toContain(
+        'compacted-summary',
+      );
+      expect(conversation.messages.map((message) => message.id)).not.toContain(
+        originalUserId,
+      );
+      expect(conversation.archivedMessages?.map((message) => message.id)).toEqual([
+        originalUserId,
+        originalAssistantId,
+      ]);
+      expect(conversation.archivedMessages?.[0].content).toEqual([
+        { text: 'Do not change the public API.' },
+      ]);
+      expect(conversation.contextArchives?.[0]).toMatchObject({
+        reason: 'history-compaction',
+        sourceMessageIds: [originalUserId, originalAssistantId],
+        replacementMessageIds: ['compacted-summary'],
+      });
+    });
+
     it('should update tool results from API history (masking sync)', async () => {
       // 1. Record an initial message and tool call
       const modelMsgId = chatRecordingService.recordMessage({

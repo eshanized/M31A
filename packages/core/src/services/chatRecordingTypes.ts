@@ -181,6 +181,20 @@ export type ConversationRecordExtra =
 export type MessageRecord = BaseMessageRecord & ConversationRecordExtra;
 
 /**
+ * Durable source material removed from the model-facing history by compaction.
+ * Archive events are append-only and are excluded from active prompt history.
+ */
+export interface ContextArchiveRecord {
+  version: 1;
+  id: string;
+  createdAt: string;
+  reason: 'history-compaction';
+  sourceMessageIds: string[];
+  replacementMessageIds: string[];
+  messages: MessageRecord[];
+}
+
+/**
  * Complete conversation record stored in session files.
  */
 export interface ConversationRecord {
@@ -189,6 +203,10 @@ export interface ConversationRecord {
   startTime: string;
   lastUpdated: string;
   messages: MessageRecord[];
+  /** Full source messages preserved outside the active prompt after compaction. */
+  archivedMessages?: MessageRecord[];
+  /** Provenance from each compaction to the active replacement messages. */
+  contextArchives?: ContextArchiveRecord[];
   summary?: string;
   memoryScratchpad?: MemoryScratchpad;
   /** Workspace directories added during the session via /dir add */
