@@ -14,7 +14,7 @@ The category tables below are generated from the default keybinding registry in
 
 <!-- KEYBINDINGS-AUTOGEN:START -->
 
-## Basic Controls
+### Basic Controls
 
 | Command         | Action                                                          | Keys                |
 | --------------- | --------------------------------------------------------------- | ------------------- |
@@ -23,7 +23,7 @@ The category tables below are generated from the default keybinding registry in
 | `basic.quit`    | Cancel the current request or quit the CLI when input is empty. | `Ctrl+C`            |
 | `basic.exit`    | Exit the CLI when the input buffer is empty.                    | `Ctrl+D`            |
 
-## Cursor Movement
+### Cursor Movement
 
 | Command            | Action                                      | Keys                                       |
 | ------------------ | ------------------------------------------- | ------------------------------------------ |
@@ -36,7 +36,7 @@ The category tables below are generated from the default keybinding registry in
 | `cursor.wordLeft`  | Move the cursor one word to the left.       | `Ctrl+Left`<br />`Alt+Left`<br />`Alt+B`   |
 | `cursor.wordRight` | Move the cursor one word to the right.      | `Ctrl+Right`<br />`Alt+Right`<br />`Alt+F` |
 
-## Editing
+### Editing
 
 | Command                | Action                                           | Keys                                                     |
 | ---------------------- | ------------------------------------------------ | -------------------------------------------------------- |
@@ -50,7 +50,7 @@ The category tables below are generated from the default keybinding registry in
 | `edit.undo`            | Undo the most recent text edit.                  | `Ctrl+Z`<br />`Alt+Z`<br />`Cmd/Win+Z`                   |
 | `edit.redo`            | Redo the most recent undone text edit.           | `Ctrl+Shift+Z`<br />`Shift+Cmd/Win+Z`<br />`Alt+Shift+Z` |
 
-## Scrolling
+### Scrolling
 
 | Command           | Action                   | Keys                          |
 | ----------------- | ------------------------ | ----------------------------- |
@@ -61,7 +61,7 @@ The category tables below are generated from the default keybinding registry in
 | `scroll.pageUp`   | Scroll up by one page.   | `Page Up`                     |
 | `scroll.pageDown` | Scroll down by one page. | `Page Down`                   |
 
-## History & Search
+### History & Search
 
 | Command                 | Action                                       | Keys     |
 | ----------------------- | -------------------------------------------- | -------- |
@@ -71,7 +71,7 @@ The category tables below are generated from the default keybinding registry in
 | `history.search.submit` | Submit the selected reverse-search match.    | `Enter`  |
 | `history.search.accept` | Accept a suggestion while reverse searching. | `Tab`    |
 
-## Navigation
+### Navigation
 
 | Command               | Action                                             | Keys            |
 | --------------------- | -------------------------------------------------- | --------------- |
@@ -82,7 +82,7 @@ The category tables below are generated from the default keybinding registry in
 | `nav.dialog.next`     | Move to the next item or question in a dialog.     | `Tab`           |
 | `nav.dialog.previous` | Move to the previous item or question in a dialog. | `Shift+Tab`     |
 
-## Suggestions & Completions
+### Suggestions & Completions
 
 | Command                 | Action                                  | Keys                 |
 | ----------------------- | --------------------------------------- | -------------------- |
@@ -92,7 +92,7 @@ The category tables below are generated from the default keybinding registry in
 | `suggest.expand`        | Expand an inline suggestion.            | `Right`              |
 | `suggest.collapse`      | Collapse an inline suggestion.          | `Left`               |
 
-## Text Input
+### Text Input
 
 | Command                              | Action                                                                    | Keys                                                                                |
 | ------------------------------------ | ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
@@ -105,7 +105,7 @@ The category tables below are generated from the default keybinding registry in
 | `input.deprecatedOpenExternalEditor` | Deprecated command to open external editor.                               | `Ctrl+X`                                                                            |
 | `input.paste`                        | Paste from the clipboard.                                                 | `Ctrl+V`<br />`Cmd/Win+V`<br />`Alt+V`                                              |
 
-## App Controls
+### App Controls
 
 | Command                       | Action                                                                                                                                             | Keys               |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
@@ -128,7 +128,7 @@ The category tables below are generated from the default keybinding registry in
 | `app.showShellUnfocusWarning` | Show warning when trying to move focus away from shell input.                                                                                      | `Tab`              |
 | `app.voiceModePTT`            | Hold to speak in Voice Mode.                                                                                                                       | `Space`            |
 
-## Background Shell Controls
+### Background Shell Controls
 
 | Command                     | Action                                                             | Keys                        |
 | --------------------------- | ------------------------------------------------------------------ | --------------------------- |
@@ -146,7 +146,7 @@ The category tables below are generated from the default keybinding registry in
 | `app.openCommandPalette`    | Open the fuzzy command palette.                                    | `Ctrl+Shift+P`<br />`Alt+P` |
 | `app.leaderKey`             | Activate the leader key chord prefix.                              | `Alt+X`                     |
 
-## Extension Controls
+### Extension Controls
 
 | Command            | Action                                      | Keys |
 | ------------------ | ------------------------------------------- | ---- |

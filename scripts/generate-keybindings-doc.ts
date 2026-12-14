@@ -145,7 +145,7 @@ export function renderDocumentation(
     });
 
     return [
-      `## ${section.title}`,
+      `### ${section.title}`,
       '',
       '| Command | Action | Keys |',
       '| --- | --- | --- |',
