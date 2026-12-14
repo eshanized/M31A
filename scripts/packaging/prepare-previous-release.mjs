@@ -233,7 +233,7 @@ async function main() {
 
   if (!values['current-version'] || !values.target || !values['out-dir']) {
     throw new Error(
-      'Usage: prepare-previous-release.mjs --current-version <ver> --target <target> --out-dir <dir> [--formats deb,rpm|arch|exe|pkg] [--payload-out-dir <dir>] [--repo owner/name] [--skip-build]',
+      'Usage: prepare-previous-release.mjs --current-version <ver> --target <target> --out-dir <dir> [--formats deb,rpm|arch|exe|msi|pkg] [--payload-out-dir <dir>] [--repo owner/name] [--skip-build]',
     );
   }
 
@@ -275,6 +275,7 @@ async function main() {
     rpm: 'rpm',
     arch: 'arch',
     exe: 'exe',
+    msi: 'msi',
     pkg: 'pkg',
   };
 
@@ -354,6 +355,16 @@ async function main() {
           '--version',
           prevVersions.semver,
           '--skip-solo-exe-check',
+        ]);
+      } else if (target === 'win32-x64' && formats.includes('msi')) {
+        run(process.execPath, [
+          join(repoRoot, 'scripts/packaging/build-windows-msi.mjs'),
+          '--payload-dir',
+          payloadOutDir,
+          '--out-dir',
+          outDir,
+          '--version',
+          prevVersions.semver,
         ]);
       } else if (target.startsWith('darwin-') && formats.includes('pkg')) {
         run(process.execPath, [
