@@ -46,7 +46,6 @@ export function createStateSnapshotAsyncProcessor(
       if (targets.length === 0) return;
 
       try {
-        let previousConsumedIds: string[] = [];
         let supersededDraftIds: string[] = [];
         const processorType = options.type ?? 'point-in-time';
         const nodesToSummarize = [...targets];
@@ -70,15 +69,19 @@ export function createStateSnapshotAsyncProcessor(
               (a, b) => b.timestamp - a.timestamp,
             )[0];
 
-            const targetIds = new Set(targets.map((node) => node.id));
+            const targetIds = targets.map((node) => node.id);
             const draftConsumedIds = latest.payload.consumedIds;
             const priorSupersededDraftIds = latest.payload.supersedesDraftIds;
+            const draftIndexes = Array.isArray(draftConsumedIds)
+              ? draftConsumedIds.map((id) =>
+                  typeof id === 'string' ? targetIds.indexOf(id) : -1,
+                )
+              : [];
             const validDraftCoverage =
-              Array.isArray(draftConsumedIds) &&
               draftConsumedIds.length > 0 &&
               draftConsumedIds.every((id) => typeof id === 'string') &&
               new Set(draftConsumedIds).size === draftConsumedIds.length &&
-              draftConsumedIds.every((id) => targetIds.has(id));
+              draftIndexes.every((index, position) => index === position);
             const validDraftAncestry =
               priorSupersededDraftIds === undefined ||
               (Array.isArray(priorSupersededDraftIds) &&
@@ -106,7 +109,6 @@ export function createStateSnapshotAsyncProcessor(
               ...(priorSupersededDraftIds ?? []),
               latest.id,
             ];
-            previousConsumedIds = draftConsumedIds;
             previousStateJson = latest.payload.newText;
           } else {
             // 2. Global Lookback: No draft in inbox, scan the context graph for the last live snapshot
@@ -160,9 +162,7 @@ export function createStateSnapshotAsyncProcessor(
           },
         );
 
-        const newConsumedIds = Array.from(
-          new Set([...previousConsumedIds, ...targets.map((t) => t.id)]),
-        );
+        const newConsumedIds = targets.map((target) => target.id);
 
         // In V2, async pipelines communicate their work to the inbox, and the processor picks it up.
         env.inbox.publish('PROPOSED_SNAPSHOT', {
