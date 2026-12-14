@@ -92,20 +92,22 @@ describe('StateSnapshotAsyncProcessor', () => {
 
     await worker.process(args);
 
-    // The old draft should be consumed
+    // The earlier draft is not removed until the graph processor validates and
+    // commits the replacement proposal.
     expect(
       (args.inbox as InboxSnapshotImpl).getConsumedIds().has('draft-1'),
-    ).toBe(true);
-    expect(drainSpy).toHaveBeenCalledWith(expect.any(Set));
+    ).toBe(false);
+    expect(drainSpy).not.toHaveBeenCalled();
 
-    // The new publish should contain ALL consumed IDs (old + new)
+    // The new publish names the draft it supersedes and includes ALL consumed IDs.
     expect(publishSpy).toHaveBeenCalledWith(
       'PROPOSED_SNAPSHOT',
       expect.objectContaining({
         newText:
           '{"active_tasks":[],"discovered_facts":[],"constraints_and_preferences":[],"recent_arc":["Mock LLM summary response"]}',
-        consumedIds: ['node-A', 'node-B', 'node-C'], // Aggregated!
+        consumedIds: ['node-A', 'node-B', 'node-C'],
         type: 'accumulate',
+        supersedesDraftId: 'draft-1',
       }),
     );
     // Verify the LLM was called with the old snapshot provided in the prompt

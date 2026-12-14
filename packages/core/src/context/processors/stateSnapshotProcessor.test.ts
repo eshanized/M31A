@@ -60,6 +60,17 @@ describe('StateSnapshotProcessor', () => {
     // The async background pipeline created a snapshot of A and B
     const messages = [
       {
+        id: 'old-draft',
+        topic: 'PROPOSED_SNAPSHOT',
+        timestamp: Date.now() - 1,
+        payload: {
+          consumedIds: ['node-A'],
+          newText:
+            '{"active_tasks":[],"discovered_facts":["previous"],"constraints_and_preferences":[],"recent_arc":[]}',
+          type: 'point-in-time',
+        },
+      },
+      {
         id: 'msg-1',
         topic: 'PROPOSED_SNAPSHOT',
         timestamp: Date.now(),
@@ -68,6 +79,7 @@ describe('StateSnapshotProcessor', () => {
           newText:
             '{"active_tasks":[],"discovered_facts":["compressed"],"constraints_and_preferences":[],"recent_arc":[]}',
           type: 'point-in-time',
+          supersedesDraftId: 'old-draft',
         },
       },
     ];
@@ -83,6 +95,9 @@ describe('StateSnapshotProcessor', () => {
     // Should consume the message
     expect(
       (processArgs.inbox as InboxSnapshotImpl).getConsumedIds().has('msg-1'),
+    ).toBe(true);
+    expect(
+      (processArgs.inbox as InboxSnapshotImpl).getConsumedIds().has('old-draft'),
     ).toBe(true);
   });
 

@@ -141,12 +141,14 @@ export function createStateSnapshotAsyncProcessor(
           consumedIds: newConsumedIds,
           type: processorType,
           timestamp: targets[targets.length - 1].timestamp,
+          ...(previousDraftIdToConsume
+            ? { supersedesDraftId: previousDraftIdToConsume }
+            : {}),
         });
 
-        if (previousDraftIdToConsume) {
-          inbox.consume(previousDraftIdToConsume);
-          env.inbox.drainConsumed(new Set([previousDraftIdToConsume]));
-        }
+        // The superseded draft remains available until the synchronous graph
+        // processor validates coverage and commits this replacement.
+      
       } catch (e) {
         debugLogger.error(
           'StateSnapshotAsyncProcessor failed to generate snapshot',

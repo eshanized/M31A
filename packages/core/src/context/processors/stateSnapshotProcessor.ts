@@ -65,6 +65,7 @@ export function createStateSnapshotProcessor(
         consumedIds: string[];
         type: string;
         timestamp: number;
+        supersedesDraftId?: string;
       }>('PROPOSED_SNAPSHOT');
 
       if (proposedSnapshots.length > 0) {
@@ -129,6 +130,9 @@ export function createStateSnapshotProcessor(
             }
 
             inbox.consume(proposed.id);
+            if (proposed.payload.supersedesDraftId) {
+              inbox.consume(proposed.payload.supersedesDraftId);
+            }
             return returnedNodes;
           } else {
             debugLogger.log(
