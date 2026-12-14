@@ -92,7 +92,7 @@ function collectIndexEntries(
         path: nextSegments.join('.'),
         type: formatType(definition),
         defaultValue: formatDefaultValue(definition.default),
-        requiresRestart: /Requires restart:\\s*yes/i.test(
+        requiresRestart: /Requires restart:\s*yes/i.test(
           definition.markdownDescription ?? '',
         ),
       });
@@ -121,7 +121,7 @@ function formatDefaultValue(value: unknown): string {
   if (typeof value === 'number' || typeof value === 'boolean') return String(value);
   if (typeof value === 'object') {
     try {
-      return JSON.stringify(value, null, 2).replace(/\\s+/g, ' ').trim();
+      return JSON.stringify(value, null, 2).replace(/\s+/g, ' ').trim();
     } catch {
       return '[object Object]';
     }
@@ -141,7 +141,7 @@ function renderIndex(
   for (const entry of entries) {
     lines.push(
       '| `' + entry.path + '` | `' + entry.type + '` | `' +
-        escapeBackticks(entry.defaultValue.replace(/\\|/g, '\\\\|')) +
+        escapeBackticks(entry.defaultValue.replace(/\|/g, '\\|')) +
         '` | ' + (entry.requiresRestart ? yes : no) + ' |',
     );
   }
