@@ -5,135 +5,146 @@ description: डिफॉल्ट M31A कीबोर्ड शॉर्टक
 
 M31A के शॉर्टकट्स `packages/cli/src/ui/key/keyBindings.ts` में परिभाषित हैं और ग्यारह श्रेणियों में समूहित हैं। UI में इन-ऐप शॉर्टकट सूची के लिए `?` दबाएं, या `/shortcuts` चलाएं।
 
-## बेसिक कंट्रोल्स
+नीचे दी गई तालिकाएँ `packages/cli/src/ui/key/keyBindings.ts` के default keybinding registry से बनाई गई हैं। UI में shortcut सूची के लिए `?` दबाएँ या `/shortcuts` चलाएँ।
 
-| एक्शन | डिफॉल्ट कीज़ |
-| --- | --- |
-| चयन कन्फर्म करें | `Enter` |
-| कैंसल / डिसमिस | `Escape`, `Ctrl+[` |
-| खाली इनपुट पर रिक्वेस्ट कैंसल करें या छोड़ें | `Ctrl+C` |
-| खाली इनपुट पर बाहर निकलें | `Ctrl+D` |
+## बुनियादी नियंत्रण
+
+| कमांड | कार्य | कुंजियाँ |
+| --- | --- | --- |
+| `basic.confirm` | मौजूदा चयन या विकल्प की पुष्टि करें। | `Enter` |
+| `basic.cancel` | डायलॉग बंद करें या मौजूदा फ़ोकस रद्द करें। | `Esc`<br />`Ctrl+[` |
+| `basic.quit` | मौजूदा अनुरोध रद्द करें या इनपुट खाली होने पर CLI से बाहर निकलें। | `Ctrl+C` |
+| `basic.exit` | इनपुट बफ़र खाली होने पर CLI से बाहर निकलें। | `Ctrl+D` |
 
 ## कर्सर मूवमेंट
 
-| एक्शन | डिफॉल्ट कीज़ |
-| --- | --- |
-| लाइन की शुरुआत | `Ctrl+A`, `Home` |
-| लाइन का अंत | `Ctrl+E`, `End` |
-| ऊपर / नीचे जाएं | `Up`, `Down` |
-| बाएं जाएं | `Left` |
-| दाएं जाएं | `Right`, `Ctrl+F` |
-| वर्ड बाएं | `Ctrl+Left`, `Alt+Left`, `Alt+B` |
-| वर्ड दाएं | `Ctrl+Right`, `Alt+Right`, `Alt+F` |
+| कमांड | कार्य | कुंजियाँ |
+| --- | --- | --- |
+| `cursor.home` | कर्सर को पंक्ति की शुरुआत में ले जाएँ। | `Ctrl+A`<br />`Home` |
+| `cursor.end` | कर्सर को पंक्ति के अंत में ले जाएँ। | `Ctrl+E`<br />`End` |
+| `cursor.up` | कर्सर को एक पंक्ति ऊपर ले जाएँ। | `Up` |
+| `cursor.down` | कर्सर को एक पंक्ति नीचे ले जाएँ। | `Down` |
+| `cursor.left` | कर्सर को एक अक्षर बाएँ ले जाएँ। | `Left` |
+| `cursor.right` | कर्सर को एक अक्षर दाएँ ले जाएँ। | `Right`<br />`Ctrl+F` |
+| `cursor.wordLeft` | कर्सर को एक शब्द बाएँ ले जाएँ। | `Ctrl+Left`<br />`Alt+Left`<br />`Alt+B` |
+| `cursor.wordRight` | कर्सर को एक शब्द दाएँ ले जाएँ। | `Ctrl+Right`<br />`Alt+Right`<br />`Alt+F` |
 
-## एडिटिंग
+## संपादन
 
-| एक्शन | डिफॉल्ट कीज़ |
-| --- | --- |
-| लाइन के अंत तक डिलीट | `Ctrl+K` |
-| लाइन की शुरुआत तक डिलीट | `Ctrl+U` |
-| इनपुट क्लियर करें | `Ctrl+C` |
-| पिछला वर्ड डिलीट करें | `Ctrl+Backspace`, `Alt+Backspace`, `Ctrl+W` |
-| अगला वर्ड डिलीट करें | `Ctrl+Delete`, `Alt+Delete`, `Alt+D` |
-| बाएं कैरेक्टर डिलीट करें | `Backspace`, `Ctrl+H` |
-| दाएं कैरेक्टर डिलीट करें | `Delete`, `Ctrl+D` |
-| अनडू | प्लेटफॉर्म-निर्भर: `Alt+Z`, `Cmd+Z`, `Ctrl+Z` (Linux), `Cmd+Z`/`Alt+Z` (macOS), `Ctrl+Z`/`Alt+Z` (Windows) |
-| रीडू | `Ctrl+Shift+Z`, `Cmd+Shift+Z`, `Alt+Shift+Z` |
+| कमांड | कार्य | कुंजियाँ |
+| --- | --- | --- |
+| `edit.deleteRightAll` | कर्सर से पंक्ति के अंत तक का टेक्स्ट हटाएँ। | `Ctrl+K` |
+| `edit.deleteLeftAll` | कर्सर से पंक्ति की शुरुआत तक का टेक्स्ट हटाएँ। | `Ctrl+U` |
+| `edit.clear` | इनपुट फ़ील्ड का पूरा टेक्स्ट साफ़ करें। | `Ctrl+C` |
+| `edit.deleteWordLeft` | पिछला शब्द हटाएँ। | `Ctrl+Backspace`<br />`Alt+Backspace`<br />`Ctrl+W` |
+| `edit.deleteWordRight` | अगला शब्द हटाएँ। | `Ctrl+Delete`<br />`Alt+Delete`<br />`Alt+D` |
+| `edit.deleteLeft` | बाईं ओर का अक्षर हटाएँ। | `Backspace`<br />`Ctrl+H` |
+| `edit.deleteRight` | दाईं ओर का अक्षर हटाएँ। | `Delete`<br />`Ctrl+D` |
+| `edit.undo` | टेक्स्ट का पिछला बदलाव वापस लें। | `Ctrl+Z`<br />`Alt+Z`<br />`Cmd/Win+Z` |
+| `edit.redo` | वापस लिया गया बदलाव फिर से लागू करें। | `Ctrl+Shift+Z`<br />`Shift+Cmd/Win+Z`<br />`Alt+Shift+Z` |
 
 ## स्क्रॉलिंग
 
-| एक्शन | डिफॉल्ट कीज़ |
-| --- | --- |
-| ऊपर / नीचे स्क्रॉल | `Shift+Up`, `Shift+Down` |
-| टॉप पर स्क्रॉल | `Ctrl+Home`, `Shift+Home` |
-| बॉटम पर स्क्रॉल | `Ctrl+End`, `Shift+End` |
-| पेज ऊपर / नीचे | `PageUp`, `PageDown` |
+| कमांड | कार्य | कुंजियाँ |
+| --- | --- | --- |
+| `scroll.up` | कंटेंट को ऊपर स्क्रॉल करें। | `Shift+Up` |
+| `scroll.down` | कंटेंट को नीचे स्क्रॉल करें। | `Shift+Down` |
+| `scroll.home` | कंटेंट के सबसे ऊपर स्क्रॉल करें। | `Ctrl+Home`<br />`Shift+Home` |
+| `scroll.end` | कंटेंट के सबसे नीचे स्क्रॉल करें। | `Ctrl+End`<br />`Shift+End` |
+| `scroll.pageUp` | एक पेज ऊपर स्क्रॉल करें। | `Page Up` |
+| `scroll.pageDown` | एक पेज नीचे स्क्रॉल करें। | `Page Down` |
 
-## हिस्ट्री और सर्च
+## इतिहास और खोज
 
-| एक्शन | डिफॉल्ट कीज़ |
-| --- | --- |
-| पिछला हिस्ट्री एंट्री | `Ctrl+P` |
-| अगला हिस्ट्री एंट्री | `Ctrl+N` |
-| रिवर्स सर्च | `Ctrl+R` |
-| रिवर्स-सर्च मैच सबमिट करें | `Enter` |
-| रिवर्स सर्च में सुझाव स्वीकार करें | `Tab` |
+| कमांड | कार्य | कुंजियाँ |
+| --- | --- | --- |
+| `history.previous` | हिस्ट्री की पिछली एंट्री दिखाएँ। | `Ctrl+P` |
+| `history.next` | हिस्ट्री की अगली एंट्री दिखाएँ। | `Ctrl+N` |
+| `history.search.start` | हिस्ट्री में reverse search शुरू करें। | `Ctrl+R` |
+| `history.search.submit` | चुना हुआ reverse-search परिणाम सबमिट करें। | `Enter` |
+| `history.search.accept` | Reverse search के दौरान सुझाव स्वीकार करें। | `Tab` |
 
 ## नेविगेशन
 
-| एक्शन | डिफॉल्ट कीज़ |
-| --- | --- |
-| चयन ऊपर / नीचे ले जाएं | `Up`, `Down` |
-| डायलॉग ऊपर / नीचे | `Up`/`K`, `Down`/`J` |
-| अगला डायलॉग आइटम | `Tab` |
-| पिछला डायलॉग आइटम | `Shift+Tab` |
+| कमांड | कार्य | कुंजियाँ |
+| --- | --- | --- |
+| `nav.up` | सूची में चयन को एक स्थान ऊपर ले जाएँ। | `Up` |
+| `nav.down` | सूची में चयन को एक स्थान नीचे ले जाएँ। | `Down` |
+| `nav.dialog.up` | डायलॉग विकल्पों में ऊपर जाएँ। | `Up`<br />`K` |
+| `nav.dialog.down` | डायलॉग विकल्पों में नीचे जाएँ। | `Down`<br />`J` |
+| `nav.dialog.next` | डायलॉग में अगले आइटम या प्रश्न पर जाएँ। | `Tab` |
+| `nav.dialog.previous` | डायलॉग में पिछले आइटम या प्रश्न पर जाएँ। | `Shift+Tab` |
 
-## सुझाव और कम्पलीशन
+## सुझाव और पूर्णता
 
-| एक्शन | डिफॉल्ट कीज़ |
-| --- | --- |
-| सुझाव स्वीकार करें | `Tab`, `Enter` |
-| पिछला कम्पलीशन | `Up`, `Ctrl+P` |
-| अगला कम्पलीशन | `Down`, `Ctrl+N` |
-| विस्तार / संक्षिप्त सुझाव | `Right`, `Left` |
+| कमांड | कार्य | कुंजियाँ |
+| --- | --- | --- |
+| `suggest.accept` | इनलाइन सुझाव स्वीकार करें। | `Tab`<br />`Enter` |
+| `suggest.focusPrevious` | पिछले completion विकल्प पर जाएँ। | `Up`<br />`Ctrl+P` |
+| `suggest.focusNext` | अगले completion विकल्प पर जाएँ। | `Down`<br />`Ctrl+N` |
+| `suggest.expand` | इनलाइन सुझाव को विस्तार दें। | `Right` |
+| `suggest.collapse` | इनलाइन सुझाव को संक्षिप्त करें। | `Left` |
 
 ## टेक्स्ट इनपुट
 
-| एक्शन | डिफॉल्ट कीज़ |
-| --- | --- |
-| प्रॉम्प्ट सबमिट करें | `Enter` |
-| मैसेज क्यू करें | `Tab` |
-| चलते समय प्रॉम्प्ट क्यू करें | `Ctrl+Enter` |
-| वर्तमान टर्न स्टीयर करें | `Ctrl+S` |
-| नई लाइन | `Ctrl+Enter`, `Cmd+Enter`, `Alt+Enter`, `Shift+Enter`, `Ctrl+J` |
-| एक्सटर्नल एडिटर खोलें | `Ctrl+G`, `Ctrl+Shift+G` |
-| deprecated external editor shortcut | `Ctrl+X` |
-| क्लिपबोर्ड से पेस्ट करें | `Ctrl+V`, `Cmd+V`, `Alt+V` |
+| कमांड | कार्य | कुंजियाँ |
+| --- | --- | --- |
+| `input.submit` | मौजूदा prompt सबमिट करें। | `Enter` |
+| `input.queueMessage` | मौजूदा कार्य पूरा होने के बाद चलाने के लिए prompt को queue में रखें। | `Tab` |
+| `input.queuePrompt` | Agent के चलते समय Ctrl+Enter से मौजूदा prompt को queue में रखें। | `Ctrl+Enter` |
+| `input.steer` | Ctrl+S से मौजूदा इनपुट को चल रहे turn में भेजकर उसकी दिशा तय करें। | `Ctrl+S` |
+| `input.newline` | Prompt सबमिट किए बिना नई पंक्ति जोड़ें। | `Ctrl+Enter`<br />`Cmd/Win+Enter`<br />`Alt+Enter`<br />`Shift+Enter`<br />`Ctrl+J` |
+| `input.openExternalEditor` | मौजूदा prompt या plan को external editor में खोलें। | `Ctrl+G`<br />`Ctrl+Shift+G` |
+| `input.deprecatedOpenExternalEditor` | External editor खोलने का deprecated command। | `Ctrl+X` |
+| `input.paste` | Clipboard से पेस्ट करें। | `Ctrl+V`<br />`Cmd/Win+V`<br />`Alt+V` |
 
-## ऐप कंट्रोल्स
+## ऐप नियंत्रण
 
-| एक्शन | डिफॉल्ट कीज़ |
-| --- | --- |
-| एरर डिटेल्स / डिबग कंसोल | `F12` |
-| फुल TODO लिस्ट | `Ctrl+T` |
+| कमांड | कार्य | कुंजियाँ |
+| --- | --- | --- |
+| `app.showErrorDetails` | विस्तृत error जानकारी के लिए debug console टॉगल करें। | `F12` |
+| `app.showFullTodos` | पूरी TODO सूची टॉगल करें। | `Ctrl+T` |
+| `app.toggleMarkdown` | Markdown rendering टॉगल करें। | `Alt+M` |
+| `app.toggleMcpStatus` | Sidebar में MCP status section दिखाएँ या छिपाएँ। | `Alt+Shift+M` |
+| `app.toggleCopyMode` | Alternate buffer mode में copy mode टॉगल करें। | `F9` |
+| `app.toggleMouseMode` | Mouse mode (scrolling और clicking) टॉगल करें। | `Ctrl+S` |
+| `app.toggleYolo` | Tool calls के लिए YOLO (auto-approval) mode टॉगल करें। | `Ctrl+Y` |
+| `app.toggleSidebar` | Workspace sidebar की दृश्यता टॉगल करें। | `Alt+S`<br />`F10` |
+| `app.cycleApprovalMode` | Approval modes के बीच बदलें: default, auto_edit और plan। Agent व्यस्त होने पर plan mode छोड़ दिया जाता है। | `Shift+Tab` |
+| `app.showMoreLines` | Alternate buffer mode बंद होने पर content blocks को विस्तार दें या संक्षिप्त करें। | `Ctrl+O` |
+| `app.expandPaste` | कर्सर placeholder पर होने पर paste placeholder को विस्तार दें या संक्षिप्त करें। | `Ctrl+O` |
+| `app.focusShellInput` | M31A से active shell पर focus ले जाएँ। | `Tab` |
+| `app.unfocusShellInput` | Shell से focus वापस M31A पर लाएँ। | `Shift+Tab` |
+| `app.clearScreen` | Terminal screen साफ़ करके UI फिर से draw करें। | `Ctrl+L` |
+| `app.restart` | Application को फिर से शुरू करें। | `R`<br />`Shift+R` |
+| `app.suspend` | CLI को suspend करके background में भेजें। | `Ctrl+Z` |
+| `app.showShellUnfocusWarning` | Shell input से focus हटाने का प्रयास होने पर चेतावनी दिखाएँ। | `Tab` |
+| `app.voiceModePTT` | Voice Mode में बोलने के लिए दबाकर रखें। | `Space` |
 
-| मार्कडाउन रेंडरिंग टॉगल करें | `Alt+M` |
-| MCP स्टेटस सेक्शन दिखाएँ / छिपाएँ | `Alt+Shift+M` |
-| कॉपी मोड टॉगल करें | `F9` |
-| माउस मोड टॉगल करें | `Ctrl+S` |
-| YOLO मोड टॉगल करें | `Ctrl+Y` |
-| साइडबार टॉगल करें | `Alt+S`, `F10` |
-| अप्रूवल मोड साइकिल करें | `Shift+Tab` |
-| और लाइनें दिखाएं | `Ctrl+O` |
-| पेस्ट प्लेसहोल्डर विस्तार करें | `Ctrl+O` |
-| शेल इनपुट फोकस / अनफोकस | `Tab`, `Shift+Tab` |
-| शेल इनपुट से फोकस हटाने पर चेतावनी दिखाएँ | `Tab` |
-| स्क्रीन क्लियर करें | `Ctrl+L` |
-| ऐप रीस्टार्ट करें | `R`, `Shift+R` |
-| ऐप सस्पेंड करें | `Ctrl+Z` |
-| वॉइस पुश-टू-टॉक | `Space` |
+## बैकग्राउंड शेल नियंत्रण
 
-## बैकग्राउंड शेल कंट्रोल्स
+| कमांड | कार्य | कुंजियाँ |
+| --- | --- | --- |
+| `background.escape` | Background shell सूची बंद करें। | `Esc` |
+| `background.select` | Background shell सूची में चयन की पुष्टि करें। | `Enter` |
+| `background.toggle` | मौजूदा background shell की दृश्यता टॉगल करें। | `Ctrl+B` |
+| `background.toggleList` | Background shell सूची टॉगल करें। | `Ctrl+L` |
+| `background.kill` | सक्रिय background shell बंद करें। | `Ctrl+K` |
+| `background.unfocus` | Background shell से focus M31A पर वापस लाएँ। | `Shift+Tab` |
+| `background.unfocusList` | Background shell सूची से focus M31A पर वापस लाएँ। | `Tab` |
+| `background.unfocusWarning` | Background shell से focus हटाने का प्रयास होने पर चेतावनी दिखाएँ। | `Tab` |
+| `app.dumpFrame` | मौजूदा frame को snapshot के रूप में dump करें। | `F8` |
+| `app.startRecording` | Session recording शुरू करें। | `F6` |
+| `app.stopRecording` | Session recording रोकें। | `F7` |
+| `app.openCommandPalette` | Fuzzy command palette खोलें। | `Ctrl+Shift+P`<br />`Alt+P` |
+| `app.leaderKey` | Leader key chord prefix सक्रिय करें। | `Alt+X` |
 
-| एक्शन | डिफॉल्ट कीज़ |
-| --- | --- |
-| बैकग्राउंड शेल लिस्ट डिसमिस करें | `Escape` |
-| बैकग्राउंड शेल लिस्ट में चुनें | `Enter` |
-| वर्तमान शेल टॉगल करें | `Ctrl+B` |
-| शेल लिस्ट टॉगल करें | `Ctrl+L` |
-| सक्रिय शेल किल करें | `Ctrl+K` |
-| शेल / शेल लिस्ट अनफोकस | `Shift+Tab`, `Tab` |
-| वर्तमान फ्रेम snapshot करें | `F8` |
-| रिकॉर्डिंग शुरू / बंद करें | `F6`, `F7` |
-| कमांड पैलेट खोलें | `Ctrl+Shift+P`, `Alt+P` |
-| लीडर की chord सक्रिय करें | `Alt+X` |
+## एक्सटेंशन नियंत्रण
 
-## एक्सटेंशन कंट्रोल्स
-
-| एक्शन | डिफॉल्ट कीज़ |
-| --- | --- |
-| एक्सटेंशन अपडेट करें | `I` |
-| एक्सटेंशन लिंक करें | `L` |
+| कमांड | कार्य | कुंजियाँ |
+| --- | --- | --- |
+| `extension.update` | उपलब्ध होने पर मौजूदा extension अपडेट करें। | `I` |
+| `extension.link` | मौजूदा extension को local path से link करें। | `L` |
 
 ## कीबाइंडिंग्स कस्टमाइज़ करना
 
