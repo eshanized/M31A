@@ -48,8 +48,9 @@ export function createStateSnapshotAsyncProcessor(
       try {
         let supersededDraftIds: string[] = [];
         const processorType = options.type ?? 'point-in-time';
-        const nodesToSummarize = [...targets];
+        let nodesToSummarize = [...targets];
         let previousStateJson: string | undefined = undefined;
+        let previousBaselineIdToExclude: string | undefined;
 
         if (processorType === 'accumulate') {
           // 1. Look for the most recent unconsumed accumulate snapshot in the inbox
@@ -110,12 +111,17 @@ export function createStateSnapshotAsyncProcessor(
               latest.id,
             ];
             previousStateJson = latest.payload.newText;
+            const alreadySummarizedIds = new Set(draftConsumedIds);
+            nodesToSummarize = nodesToSummarize.filter(
+              (node) => !alreadySummarizedIds.has(node.id),
+            );
           } else {
             // 2. Global Lookback: No draft in inbox, scan the context graph for the last live snapshot
             const baseline = findLatestSnapshotBaseline(targets);
 
             if (baseline) {
               previousStateJson = baseline.text;
+              previousBaselineIdToExclude = baseline.id;
               // The live baseline snapshot is already part of targets and is
               // included in the new proposal. Its abstracted source IDs are
               // not live graph nodes and must not be marked as consumed again.
@@ -127,16 +133,12 @@ export function createStateSnapshotAsyncProcessor(
           }
         }
 
-        // If the snapshot happens to be inside our summary window, remove it so the LLM doesn't read it as raw transcript
-        if (previousStateJson) {
-          const summaryIdx = nodesToSummarize.findIndex(
-            (n) =>
-              n.type === NodeType.SNAPSHOT &&
-              n.payload.text === previousStateJson,
+        // Exclude only the exact snapshot node used as the baseline. Matching
+        // by text could remove a different, older snapshot with identical text.
+        if (previousBaselineIdToExclude) {
+          nodesToSummarize = nodesToSummarize.filter(
+            (node) => node.id !== previousBaselineIdToExclude,
           );
-          if (summaryIdx !== -1) {
-            nodesToSummarize.splice(summaryIdx, 1);
-          }
         }
 
         if (nodesToSummarize.length === 0) return;
