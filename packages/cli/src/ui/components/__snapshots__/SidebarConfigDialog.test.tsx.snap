@@ -19,15 +19,16 @@ exports[`<SidebarConfigDialog /> > highlights the active item in the preview 1`]
 │     OpenRouter free-model daily allowance, key spending when reported, and         ┃ sandbox                      ┃  │
 │    M31A-observed requests per minute (this process only)                           ┃ docker                       ┃  │
 │    [ ] context-used                                                                ┃                              ┃  │
-│     Percentage of context window used                                              ┃ /model                       ┃  │
-│    [ ] memory-usage                                                                ┃ nvidia/nemotron-3-ultra-550… ┃  │
-│     Memory used by the application                                                 ┃                              ┃  │
-│    [ ] session-id                                                                  ┃ OpenRouter quota             ┃  │
-│     Unique identifier for the current session                                      ┃ 38/50 free today · 12 left … ┃  │
-│    [ ] hostname                                                                    ┃                              ┃  │
-│     Current machine hostname                                                       ┃ diff                         ┃  │
-│    [ ] auth                                                                        ┃ +12 -4                       ┃  │
-│     Current authentication info                                                    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│     Context window usage (used / total, remaining, and percentage when space       ┃ /model                       ┃  │
+│    permits)                                                                        ┃ nvidia/nemotron-3-ultra-550… ┃  │
+│    [ ] memory-usage                                                                ┃                              ┃  │
+│     Memory used by the application                                                 ┃ OpenRouter quota             ┃  │
+│    [ ] session-id                                                                  ┃ 38/50 free today · 12 left … ┃  │
+│     Unique identifier for the current session                                      ┃                              ┃  │
+│    [ ] hostname                                                                    ┃ diff                         ┃  │
+│     Current machine hostname                                                       ┃ +12 -4                       ┃  │
+│    [ ] auth                                                                        ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│     Current authentication info                                                                                      │
 │  > [✓] code-changes                                                                                                  │
 │     Lines added/removed in the session (not shown when zero)                                                         │
 │    [ ] token-count                                                                                                   │
@@ -65,11 +66,12 @@ exports[`<SidebarConfigDialog /> > renders correctly with default settings 1`] =
 │    reported, and M31A-observed requests per minute (this       ┃ docker                       ┃  │
 │    process only)                                               ┃                              ┃  │
 │    [ ] context-used                                            ┃ /model                       ┃  │
-│     Percentage of context window used                          ┃ nvidia/nemotron-3-ultra-550… ┃  │
-│    [ ] memory-usage                                            ┃                              ┃  │
-│     Memory used by the application                             ┃ OpenRouter quota             ┃  │
-│    [ ] session-id                                              ┃ 38/50 free today · 12 left … ┃  │
-│     Unique identifier for the current session                  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│     Context window usage (used / total, remaining, and         ┃ nvidia/nemotron-3-ultra-550… ┃  │
+│    percentage when space permits)                              ┃                              ┃  │
+│    [ ] memory-usage                                            ┃ OpenRouter quota             ┃  │
+│     Memory used by the application                             ┃ 38/50 free today · 12 left … ┃  │
+│    [ ] session-id                                              ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│     Unique identifier for the current session                                                    │
 │    [ ] hostname                                                                                  │
 │     Current machine hostname                                                                     │
 │    [ ] auth                                                                                      │
@@ -113,11 +115,12 @@ exports[`<SidebarConfigDialog /> > renders correctly with default settings 2`] =
 │    reported, and M31A-observed requests per minute (this       ┃ docker                       ┃  │
 │    process only)                                               ┃                              ┃  │
 │    [ ] context-used                                            ┃ /model                       ┃  │
-│     Percentage of context window used                          ┃ nvidia/nemotron-3-ultra-550… ┃  │
-│    [ ] memory-usage                                            ┃                              ┃  │
-│     Memory used by the application                             ┃ OpenRouter quota             ┃  │
-│    [ ] session-id                                              ┃ 38/50 free today · 12 left … ┃  │
-│     Unique identifier for the current session                  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│     Context window usage (used / total, remaining, and         ┃ nvidia/nemotron-3-ultra-550… ┃  │
+│    percentage when space permits)                              ┃                              ┃  │
+│    [ ] memory-usage                                            ┃ OpenRouter quota             ┃  │
+│     Memory used by the application                             ┃ 38/50 free today · 12 left … ┃  │
+│    [ ] session-id                                              ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│     Unique identifier for the current session                                                    │
 │    [ ] hostname                                                                                  │
 │     Current machine hostname                                                                     │
 │    [ ] auth                                                                                      │
@@ -160,7 +163,8 @@ exports[`<SidebarConfigDialog /> > updates the preview when Show sidebar labels 
 │    reported, and M31A-observed requests per minute (this       ┃                              ┃  │
 │    process only)                                               ┃ 38/50 free today · 12 left … ┃  │
 │    [ ] context-used                                            ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
-│     Percentage of context window used                                                            │
+│     Context window usage (used / total, remaining, and                                           │
+│    percentage when space permits)                                                                │
 │    [ ] memory-usage                                                                              │
 │     Memory used by the application                                                               │
 │    [ ] session-id                                                                                │
