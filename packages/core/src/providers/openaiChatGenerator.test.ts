@@ -95,60 +95,57 @@ describe('OpenAI-compatible provider separation from NIM', () => {
     expect(body).not.toHaveProperty('reasoning_budget');
   });
 
-  it(
-    'preserves RapidRouter billed cost and selected upstream provider',
-    async () => {
-      const fetchMock = vi.fn().mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            choices: [
-              {
-                message: { content: 'RapidRouter OK' },
-                finish_reason: 'stop',
-              },
-            ],
-            usage: {
-              prompt_tokens: 8,
-              completion_tokens: 3,
-              total_tokens: 11,
-              cost: 0.00042,
+  it('preserves RapidRouter billed cost and selected upstream provider', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: { content: 'RapidRouter OK' },
+              finish_reason: 'stop',
             },
-            provider: 'openai/gpt-4.1-mini',
-          }),
-          { status: 200 },
-        ),
-      );
+          ],
+          usage: {
+            prompt_tokens: 8,
+            completion_tokens: 3,
+            total_tokens: 11,
+            cost: 0.00042,
+          },
+          provider: 'openai/gpt-4.1-mini',
+        }),
+        { status: 200 },
+      ),
+    );
 
-      const generator = createOpenAICompatibleContentGenerator({
-        id: RAPIDROUTER_PROVIDER_ID,
-        baseUrl: RAPIDROUTER_DEFAULT_BASE_URL,
-        apiKey: 'rr-test-key',
+    const generator = createOpenAICompatibleContentGenerator({
+      id: RAPIDROUTER_PROVIDER_ID,
+      baseUrl: RAPIDROUTER_DEFAULT_BASE_URL,
+      apiKey: 'rr-test-key',
+      model: RAPIDROUTER_DEFAULT_MODEL,
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    const response = await generator.generateContent(
+      {
         model: RAPIDROUTER_DEFAULT_MODEL,
-        fetchImpl: fetchMock as unknown as typeof fetch,
-      });
+        contents: [{ role: 'user', parts: [{ text: 'Reply with OK.' }] }],
+      },
+      'p-rapidrouter',
+      LlmRole.MAIN,
+    );
 
-      const response = await generator.generateContent(
-        {
-          model: RAPIDROUTER_DEFAULT_MODEL,
-          contents: [{ role: 'user', parts: [{ text: 'Reply with OK.' }] }],
-        },
-        'p-rapidrouter',
-        LlmRole.MAIN,
-      );
-
-      expect(response.text).toBe('RapidRouter OK');
-      expect(response.usageMetadata).toMatchObject({
-        promptTokenCount: 8,
-        candidatesTokenCount: 3,
-        totalTokenCount: 11,
-        cost: 0.00042,
-        provider: 'openai/gpt-4.1-mini',
-      });
-      expect(
-        resolveBehaviorForProvider(RAPIDROUTER_PROVIDER_ID).providerLabel,
-      ).toBe('RapidRouter');
-    },
-  );
+    expect(response.text).toBe('RapidRouter OK');
+    expect(response.usageMetadata).toMatchObject({
+      promptTokenCount: 8,
+      candidatesTokenCount: 3,
+      totalTokenCount: 11,
+      cost: 0.00042,
+      provider: 'openai/gpt-4.1-mini',
+    });
+    expect(
+      resolveBehaviorForProvider(RAPIDROUTER_PROVIDER_ID).providerLabel,
+    ).toBe('RapidRouter');
+  });
 
   it('explains RapidRouter credit exhaustion on HTTP 402', async () => {
     const fetchMock = vi.fn().mockResolvedValue(

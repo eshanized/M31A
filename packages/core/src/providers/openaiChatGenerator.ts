@@ -723,8 +723,7 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
       }
     }
     const errorMessage =
-      this.behavior.providerId === RAPIDROUTER_PROVIDER_ID &&
-      res.status === 402
+      this.behavior.providerId === RAPIDROUTER_PROVIDER_ID && res.status === 402
         ? 'RapidRouter has insufficient credits or budget (HTTP 402).'
         : `${prefix} ${res.status}: ${safeDetail}`;
     throw new ApiError({

@@ -2291,9 +2291,7 @@ export class GenericOpenAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
             ? 'deprecated'
             : 'unknown',
         availability:
-          getBooleanProp(item, 'available') === false
-            ? 'unavailable'
-            : 'live',
+          getBooleanProp(item, 'available') === false ? 'unavailable' : 'live',
         discoveredAt: now,
       });
     }
