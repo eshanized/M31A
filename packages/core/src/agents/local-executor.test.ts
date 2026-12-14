@@ -1506,6 +1506,94 @@ describe('LocalAgentExecutor', () => {
       expect(systemInstruction).toContain('legacy-skill');
     });
 
+    it('scopes subagent skills to the targeted monorepo package (#192 review)', async () => {
+      parentToolRegistry.registerTool(
+        new MockTool({ name: ACTIVATE_SKILL_TOOL_NAME }),
+      );
+      const definition = createTestDefinition([ACTIVATE_SKILL_TOOL_NAME]);
+      definition.promptConfig.query = 'Achieve the goal: ${goal}.';
+      const fakeSkills = [
+        {
+          name: 'nextjs',
+          description: 'Next.js guidance',
+          location: '/skills/nextjs/SKILL.md',
+          body: 'next',
+          applicability: ['next', 'frontend'],
+        },
+        {
+          name: 'vue-nuxt',
+          description: 'Vue guidance',
+          location: '/skills/vue/SKILL.md',
+          body: 'vue',
+          applicability: ['vue'],
+        },
+        {
+          name: 'backend-api',
+          description: 'API guidance',
+          location: '/skills/backend/SKILL.md',
+          body: 'api',
+          applicability: ['api', 'express'],
+        },
+      ];
+      vi.spyOn(mockConfig, 'getSkillManager').mockReturnValue({
+        getSkills: () => fakeSkills,
+      } as unknown as ReturnType<Config['getSkillManager']>);
+      const tech = (id: string, category: string) => ({
+        id,
+        name: id,
+        category,
+        evidence: [],
+      });
+      vi.spyOn(mockConfig, 'getProjectProfile').mockReturnValue({
+        root: '/tmp',
+        projectType: 'monorepo',
+        isMonorepo: true,
+        packages: [
+          {
+            relativePath: 'apps/frontend',
+            name: 'frontend',
+            languages: ['TypeScript'],
+            technologies: [tech('next', 'framework')],
+            packageManagers: ['pnpm'],
+          },
+          {
+            relativePath: 'packages/api',
+            name: 'api',
+            languages: ['TypeScript'],
+            technologies: [tech('express', 'backend')],
+            packageManagers: ['pnpm'],
+          },
+        ],
+        technologies: [tech('next', 'framework'), tech('express', 'backend')],
+        packageManagers: ['pnpm'],
+        ambiguities: [],
+        truncated: false,
+        observedAt: new Date().toISOString(),
+      } as unknown as ReturnType<Config['getProjectProfile']>);
+
+      const executor = await LocalAgentExecutor.create(
+        definition,
+        mockConfig,
+        onActivity,
+      );
+      mockModelResponse([
+        {
+          name: COMPLETE_TASK_TOOL_NAME,
+          args: { finalResult: 'Done.' },
+          id: 'complete',
+        },
+      ]);
+      const output = await executor.run(
+        { goal: 'Update the landing page in apps/frontend' },
+        signal,
+      );
+      expect(output.result).toBe('Done.');
+      const systemInstruction = MockedM31aChat.mock.calls[0][1] as string;
+      expect(systemInstruction).toContain('nextjs');
+      expect(systemInstruction).not.toContain('vue-nuxt');
+      expect(systemInstruction).not.toContain('backend-api');
+    });
+
     it('advertises profile-matched skills when the agent has no query (#192)', async () => {
       parentToolRegistry.registerTool(
         new MockTool({ name: ACTIVATE_SKILL_TOOL_NAME }),

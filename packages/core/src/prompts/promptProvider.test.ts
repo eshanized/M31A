@@ -673,4 +673,97 @@ describe('PromptProvider', () => {
     expect(prompt).toContain('vue-nuxt');
     expect(prompt).not.toContain('react-patterns');
   });
+
+  it('scopes advertised skills to the targeted monorepo package (#192 review)', () => {
+    const skills = [
+      {
+        name: 'nextjs',
+        description: 'Next.js guidance',
+        location: '/skills/nextjs/SKILL.md',
+        body: '',
+        applicability: ['next', 'frontend'],
+      },
+      {
+        name: 'vue-nuxt',
+        description: 'Vue guidance',
+        location: '/skills/vue/SKILL.md',
+        body: '',
+        applicability: ['vue', 'nuxt'],
+      },
+      {
+        name: 'backend-api',
+        description: 'API guidance',
+        location: '/skills/backend/SKILL.md',
+        body: '',
+        applicability: ['api', 'backend', 'express'],
+      },
+      {
+        name: 'frontend-design',
+        description: 'UI design guidance',
+        location: '/skills/design/SKILL.md',
+        body: '',
+        applicability: ['frontend', 'design'],
+      },
+    ];
+    mockConfig.getSkillManager = (() => ({
+      getSkills: () => skills,
+    })) as unknown as Config['getSkillManager'];
+    const tech = (id: string, category: string) => ({
+      id,
+      name: id,
+      category,
+      evidence: [],
+    });
+    mockConfig.getProjectProfile = (() => ({
+      root: '/tmp/project-temp',
+      projectType: 'monorepo',
+      isMonorepo: true,
+      packages: [
+        {
+          relativePath: 'apps/frontend',
+          name: 'frontend',
+          languages: ['TypeScript'],
+          technologies: [tech('next', 'framework')],
+          packageManagers: ['pnpm'],
+        },
+        {
+          relativePath: 'apps/dashboard',
+          name: 'dashboard',
+          languages: ['TypeScript'],
+          technologies: [tech('vue', 'framework')],
+          packageManagers: ['npm'],
+        },
+        {
+          relativePath: 'packages/api',
+          name: 'api',
+          languages: ['TypeScript'],
+          technologies: [tech('express', 'backend')],
+          packageManagers: ['pnpm'],
+        },
+      ],
+      technologies: [
+        tech('next', 'framework'),
+        tech('vue', 'framework'),
+        tech('express', 'backend'),
+      ],
+      packageManagers: ['pnpm'],
+      ambiguities: [],
+      truncated: false,
+      observedAt: new Date().toISOString(),
+    })) as unknown as Config['getProjectProfile'];
+
+    const provider = new PromptProvider();
+    const prompt = provider.getCoreSystemPrompt(
+      mockConfig,
+      undefined,
+      undefined,
+      undefined,
+      { taskText: 'Update the landing page in apps/frontend' },
+    );
+
+    expect(prompt).toContain('nextjs');
+    expect(prompt).toContain('frontend-design');
+    expect(prompt).not.toContain('vue-nuxt');
+    expect(prompt).not.toContain('backend-api');
+  });
 });

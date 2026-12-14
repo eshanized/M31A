@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { matchSkills, selectAdvertisedSkills } from './skillMatcher.js';
+import {
+  matchSkills,
+  selectAdvertisedSkills,
+  resolveTargetPackage,
+  mentionedFrameworkTags,
+} from './skillMatcher.js';
 import type { SkillDefinition } from '../skills/skillLoader.js';
 import type { ProjectProfile } from './types.js';
 
@@ -146,12 +151,12 @@ describe('matchSkills', () => {
       catalog,
       profileWith(['vue', 'nuxt']),
     ).map((s) => s.name);
-    // Framework-neutral and Vue skills advertised; React/Next hidden.
+    // Strict profile rule: only technology-overlapping tagged skills.
     expect(advertised).toContain('vue-nuxt');
-    expect(advertised).toContain('frontend-design');
     expect(advertised).toContain('csv-tools'); // untagged legacy skill
     expect(advertised).not.toContain('react-patterns');
     expect(advertised).not.toContain('nextjs');
+    expect(advertised).not.toContain('frontend-design');
   });
 
   it('selectAdvertisedSkills: a documentation task hides tagged web skills', () => {
@@ -243,7 +248,7 @@ describe('matchSkills', () => {
     expect(matches.map((m) => m.name)).toContain('nextjs');
   });
 
-  it('selectAdvertisedSkills: backend-only profiles advertise general skills', () => {
+  it('selectAdvertisedSkills: backend-only profiles hide unrelated general skills', () => {
     const backendOnly: ProjectProfile = {
       ...profileWith(['express']),
       technologies: [
@@ -253,7 +258,9 @@ describe('matchSkills', () => {
     const advertised = selectAdvertisedSkills(catalog, backendOnly).map(
       (s) => s.name,
     );
-    expect(advertised).toContain('frontend-design');
+    // Strict fallback: no technology overlap for frontend-design.
+    expect(advertised).not.toContain('frontend-design');
+    expect(advertised).toContain('csv-tools');
   });
 
   it('selectAdvertisedSkills: styling-only profiles hide general web skills', () => {
@@ -317,5 +324,315 @@ describe('matchSkills', () => {
     const b = matchSkills(catalog, { profile, task }, { limit: 2 });
     expect(a).toHaveLength(2);
     expect(a).toEqual(b);
+  });
+
+  // --- PR #196 review: framework mentions, monorepo scoping, fallback ---
+
+  it('recognizes explicit framework mentions without ordinary-word false positives', () => {
+    const positives: Array<readonly [string, string]> = [
+      ['Build a Next.js application', 'next'],
+      ['Build with NextJS', 'next'],
+      ['Implement this using Vue', 'vue'],
+      ['Fix the NestJS API', 'nestjs'],
+      ['Port this to Flutter', 'flutter'],
+      ['Add a React component', 'react'],
+      ['Ship it with Electron', 'electron'],
+    ];
+    for (const [task, tag] of positives) {
+      expect(mentionedFrameworkTags(task)).toContain(tag);
+    }
+    const negatives: Array<readonly [string, string]> = [
+      ['What should I do next?', 'next'],
+      ['Next, update the README', 'next'],
+      ['Move to the next section', 'next'],
+      ['How should we react to this?', 'react'],
+      ['nextjsfoo is not a framework', 'next'],
+      ['foovue is not a framework', 'vue'],
+    ];
+    for (const [task, tag] of negatives) {
+      expect(mentionedFrameworkTags(task)).not.toContain(tag);
+    }
+  });
+
+  const monoSkills: SkillDefinition[] = [
+    skill({
+      name: 'frontend-design',
+      description: 'UI design guidance',
+      applicability: ['frontend', 'design', 'accessibility'],
+    }),
+    skill({
+      name: 'nextjs',
+      description: 'Next.js guidance',
+      applicability: ['next', 'react', 'frontend', 'api'],
+    }),
+    skill({
+      name: 'vue-nuxt',
+      description: 'Vue guidance',
+      applicability: ['vue', 'nuxt', 'frontend'],
+    }),
+    skill({
+      name: 'backend-api',
+      description: 'API backend guidance',
+      applicability: ['api', 'backend', 'express'],
+    }),
+    skill({
+      name: 'docs-writer',
+      description: 'Documentation guidance',
+      applicability: ['documentation'],
+    }),
+  ];
+
+  function monoProfile(): ProjectProfile {
+    const tech = (
+      id: string,
+      category: ProjectProfile['technologies'][number]['category'],
+    ) => ({
+      id,
+      name: id,
+      category,
+      evidence: [],
+    });
+    return {
+      root: '/mono',
+      projectType: 'monorepo',
+      isMonorepo: true,
+      packages: [
+        {
+          relativePath: 'apps/frontend',
+          name: 'frontend',
+          languages: ['TypeScript'],
+          technologies: [tech('next', 'framework'), tech('react', 'framework')],
+          packageManagers: ['pnpm'],
+        },
+        {
+          relativePath: 'apps/dashboard',
+          name: 'dashboard',
+          languages: ['TypeScript'],
+          technologies: [tech('vue', 'framework'), tech('nuxt', 'framework')],
+          packageManagers: ['npm'],
+        },
+        {
+          relativePath: 'packages/api',
+          name: 'api',
+          languages: ['TypeScript'],
+          technologies: [tech('express', 'backend')],
+          packageManagers: ['pnpm'],
+        },
+      ],
+      technologies: [
+        tech('next', 'framework'),
+        tech('react', 'framework'),
+        tech('vue', 'framework'),
+        tech('nuxt', 'framework'),
+        tech('express', 'backend'),
+      ],
+      packageManagers: ['npm', 'pnpm'],
+      ambiguities: [],
+      truncated: false,
+      observedAt: new Date().toISOString(),
+    };
+  }
+
+  function matchedNames(
+    task: string,
+    profile: ProjectProfile = monoProfile(),
+  ): string[] {
+    return matchSkills(monoSkills, { profile, task }, { limit: 50 }).map(
+      (m) => m.name,
+    );
+  }
+
+  it('resolves target packages from paths, names, and frameworks', () => {
+    const profile = monoProfile();
+    expect(
+      resolveTargetPackage(profile, 'Update apps/frontend/page.tsx'),
+    ).toMatchObject({
+      kind: 'package',
+      pkg: { relativePath: 'apps/frontend' },
+    });
+    expect(
+      resolveTargetPackage(profile, 'Fix the dashboard widgets'),
+    ).toMatchObject({
+      kind: 'package',
+      pkg: { relativePath: 'apps/dashboard' },
+    });
+    expect(
+      resolveTargetPackage(profile, 'Add rate limiting in the api service'),
+    ).toMatchObject({ kind: 'package', pkg: { relativePath: 'packages/api' } });
+    expect(
+      resolveTargetPackage(profile, 'Update the landing page'),
+    ).toMatchObject({ kind: 'ambiguous' });
+    expect(
+      resolveTargetPackage(profile, 'anything', 'packages/api'),
+    ).toMatchObject({ kind: 'package', pkg: { relativePath: 'packages/api' } });
+    // Unknown explicit path falls through to task evidence (ambiguous here).
+    expect(
+      resolveTargetPackage(profile, 'Update the landing page', 'nope/nope'),
+    ).toMatchObject({ kind: 'ambiguous' });
+    // Single-package and empty profiles.
+    expect(
+      resolveTargetPackage(profileWith(['next']), 'whatever'),
+    ).toMatchObject({ kind: 'package' });
+    expect(
+      resolveTargetPackage({ ...profileWith([]), packages: [] }, 'whatever'),
+    ).toEqual({ kind: 'none' });
+  });
+
+  it('scopes monorepo matching to the targeted package', () => {
+    expect(matchedNames('Update the landing page in apps/frontend')).toContain(
+      'nextjs',
+    );
+    expect(
+      matchedNames('Update the landing page in apps/frontend'),
+    ).not.toContain('vue-nuxt');
+    expect(
+      matchedNames('Update the landing page in apps/frontend'),
+    ).not.toContain('backend-api');
+
+    expect(matchedNames('Improve navigation in apps/dashboard')).toContain(
+      'vue-nuxt',
+    );
+    expect(matchedNames('Improve navigation in apps/dashboard')).not.toContain(
+      'nextjs',
+    );
+
+    const apiTask = matchedNames('Add a rate-limited endpoint in packages/api');
+    expect(apiTask).toContain('backend-api');
+    expect(apiTask).not.toContain('nextjs');
+    expect(apiTask).not.toContain('vue-nuxt');
+  });
+
+  it('keeps documentation tasks out of framework skills in monorepos', () => {
+    const names = matchedNames(
+      'Update the documentation README in apps/frontend',
+    );
+    expect(names).toContain('docs-writer');
+    expect(names).not.toContain('nextjs');
+    expect(names).not.toContain('vue-nuxt');
+    expect(names).not.toContain('backend-api');
+  });
+
+  it('lets an explicit framework mention override the targeted package', () => {
+    const names = matchedNames(
+      'In apps/frontend, compare with the Vue approach',
+    );
+    expect(names).toContain('vue-nuxt');
+    expect(names).toContain('nextjs');
+  });
+
+  it('stays neutral when the monorepo target is ambiguous', () => {
+    const names = matchedNames('Build a landing page');
+    expect(names).toContain('frontend-design');
+    expect(names).not.toContain('nextjs');
+    expect(names).not.toContain('vue-nuxt');
+    expect(names).not.toContain('backend-api');
+  });
+
+  it('resolves same-framework multi-app ambiguity via explicit mention', () => {
+    const profile = monoProfile();
+    profile.packages[1] = {
+      ...profile.packages[1],
+      relativePath: 'apps/admin',
+      name: 'admin',
+      technologies: [
+        { id: 'next', name: 'next', category: 'framework', evidence: [] },
+        { id: 'react', name: 'react', category: 'framework', evidence: [] },
+      ],
+    };
+    const names = matchedNames('Update the Next.js landing page', profile);
+    expect(names).toContain('nextjs');
+    expect(names).not.toContain('vue-nuxt');
+    expect(names).not.toContain('backend-api');
+  });
+
+  it('strict profile-only fallback hides unrelated domains', () => {
+    const domainSkills: SkillDefinition[] = [
+      ...monoSkills,
+      skill({
+        name: 'database-design',
+        description: 'Database guidance',
+        applicability: ['database', 'postgresql'],
+      }),
+      skill({
+        name: 'devops-delivery',
+        description: 'DevOps guidance',
+        applicability: ['devops', 'docker'],
+      }),
+      skill({
+        name: 'mobile-development',
+        description: 'Mobile guidance',
+        applicability: ['mobile', 'flutter'],
+      }),
+      skill({
+        name: 'testing-quality',
+        description: 'Testing guidance',
+        applicability: ['testing', 'debugging'],
+      }),
+    ];
+    const nextProfile = profileWith([
+      'next',
+      'react',
+      'tailwindcss',
+      'typescript',
+    ]);
+    const advertised = selectAdvertisedSkills(domainSkills, nextProfile).map(
+      (s) => s.name,
+    );
+    expect(advertised).toContain('nextjs');
+    expect(advertised).not.toContain('database-design');
+    expect(advertised).not.toContain('devops-delivery');
+    expect(advertised).not.toContain('mobile-development');
+    expect(advertised).not.toContain('documentation-writing');
+    expect(advertised).not.toContain('testing-quality');
+  });
+
+  it('task intent selects the right domain expertise', () => {
+    const domainSkills: SkillDefinition[] = [
+      skill({
+        name: 'frontend-design',
+        description: 'UI design',
+        applicability: ['frontend', 'design'],
+      }),
+      skill({
+        name: 'database-design',
+        description: 'Database guidance',
+        applicability: ['database', 'postgresql'],
+      }),
+      skill({
+        name: 'devops-delivery',
+        description: 'DevOps guidance',
+        applicability: ['devops', 'docker'],
+      }),
+      skill({
+        name: 'testing-quality',
+        description: 'Testing guidance',
+        applicability: ['testing', 'debugging'],
+      }),
+      skill({
+        name: 'mobile-development',
+        description: 'Mobile guidance',
+        applicability: ['mobile', 'flutter'],
+      }),
+    ];
+    const profile = profileWith(['next', 'typescript']);
+    const namesFor = (task: string) =>
+      matchSkills(domainSkills, { profile, task }, { limit: 50 }).map(
+        (m) => m.name,
+      );
+
+    expect(namesFor('Add a database migration for Postgres')).toContain(
+      'database-design',
+    );
+    expect(namesFor('Set up Docker CI pipeline deployment')).toContain(
+      'devops-delivery',
+    );
+    expect(namesFor('Write tests for the checkout flow')).toContain(
+      'testing-quality',
+    );
+    const responsive = namesFor('Improve responsive mobile navigation');
+    expect(responsive).toContain('frontend-design');
+    expect(responsive).not.toContain('mobile-development');
+    expect(namesFor('Build a landing page')).toContain('frontend-design');
+    expect(namesFor('Build a landing page')).not.toContain('database-design');
   });
 });

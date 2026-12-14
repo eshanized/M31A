@@ -13,7 +13,7 @@
  */
 
 import type { SkillDefinition } from '../skills/skillLoader.js';
-import type { ProjectProfile } from './types.js';
+import type { ProjectPackageProfile, ProjectProfile } from './types.js';
 import { profileTechnologyIds } from './projectProfileService.js';
 
 /** Tags that denote a concrete framework ecosystem. */
@@ -69,7 +69,7 @@ const TASK_TAG_PATTERNS: ReadonlyArray<readonly [string, RegExp]> = [
   ['mobile', /\b(mobile|responsive|navigation|viewport|touch|phone)\b/i],
   [
     'design',
-    /\b(landing page|design|layout|typography|visual|ui|ux|frontend|front-end|page|component|style|styling|css|theme)\b/i,
+    /\b(landing page|design|layout|typography|visual|ui|ux|frontend|front-end|navigation|page|component|style|styling|css|theme)\b/i,
   ],
   ['debugging', /\b(debug\w*|fix|error|broken|crash|failing)\b/i],
 ];
@@ -87,29 +87,35 @@ const WEB_TAGS = new Set([
   ...FRAMEWORK_TAGS,
 ]);
 
-const FRAMEWORK_MENTIONS: Record<string, string[]> = {
-  next: ['next.js', 'nextjs', 'next'],
-  react: ['react'],
-  vue: ['vue'],
-  nuxt: ['nuxt'],
-  svelte: ['svelte'],
-  sveltekit: ['sveltekit', 'svelte kit'],
-  angular: ['angular'],
-  astro: ['astro'],
-  remix: ['remix'],
-  express: ['express'],
-  fastify: ['fastify'],
-  nestjs: ['nestjs', 'nest.js', 'nest'],
-  hono: ['hono'],
-  django: ['django'],
-  fastapi: ['fastapi'],
-  flask: ['flask'],
-  'react-native': ['react native', 'react-native'],
-  expo: ['expo'],
-  flutter: ['flutter'],
-  capacitor: ['capacitor'],
-  electron: ['electron'],
-  tauri: ['tauri'],
+/**
+ * Explicit framework mention patterns. Deliberately punctuation-aware:
+ * bare `next` and `nest` are ordinary English words and must not count as
+ * Next.js/NestJS references ("What should I do next?"). Tags missing here
+ * fall back to a word-boundary match on the tag itself.
+ */
+const FRAMEWORK_MENTION_PATTERNS: Record<string, RegExp[]> = {
+  next: [/\bnext\.js\b/i, /\bnextjs\b/i],
+  react: [/\breact\.js\b/i, /\breactjs\b/i, /\breact(?!\s+to\b)/i],
+  vue: [/\bvue\b/i],
+  nuxt: [/\bnuxt\b/i],
+  svelte: [/\bsvelte\b/i],
+  sveltekit: [/\bsveltekit\b/i, /\bsvelte\s+kit\b/i],
+  angular: [/\bangular\b/i],
+  astro: [/\bastro\b/i],
+  remix: [/\bremix\b/i],
+  express: [/\bexpress\b/i],
+  fastify: [/\bfastify\b/i],
+  nestjs: [/\bnestjs\b/i, /\bnest\.js\b/i],
+  hono: [/\bhono\b/i],
+  django: [/\bdjango\b/i],
+  fastapi: [/\bfastapi\b/i],
+  flask: [/\bflask\b/i],
+  'react-native': [/\breact[-\s]native\b/i],
+  expo: [/\bexpo\b/i],
+  flutter: [/\bflutter\b/i],
+  capacitor: [/\bcapacitor\b/i],
+  electron: [/\belectron\b/i],
+  tauri: [/\btauri\b/i],
 };
 
 export interface SkillMatch {
@@ -131,16 +137,20 @@ function taskTagsFor(task: string): Set<string> {
   return tags;
 }
 
-function explicitlyMentions(taskLower: string, tag: string): boolean {
-  const aliases = FRAMEWORK_MENTIONS[tag] ?? [tag];
-  return aliases.some(
-    (alias) =>
-      taskLower === alias ||
-      taskLower.includes(` ${alias} `) ||
-      taskLower.includes(`${alias} `) ||
-      taskLower.startsWith(`${alias} `) ||
-      taskLower.includes(` ${alias}`),
-  );
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function explicitlyMentions(task: string, tag: string): boolean {
+  const patterns = FRAMEWORK_MENTION_PATTERNS[tag] ?? [
+    new RegExp(`\\b${escapeRegExp(tag)}\\b`, 'i'),
+  ];
+  return patterns.some((pattern) => pattern.test(task));
+}
+
+/** Framework tags explicitly mentioned in the task text. */
+export function mentionedFrameworkTags(task: string): string[] {
+  return [...FRAMEWORK_TAGS].filter((tag) => explicitlyMentions(task, tag));
 }
 
 function taskWords(task: string): Set<string> {
@@ -152,19 +162,170 @@ function taskWords(task: string): Set<string> {
   );
 }
 
+/**
+ * Which package (if any) a task targets in a multi-package profile.
+ * `ambiguous` preserves uncertainty instead of silently picking one:
+ * framework-specific matching then requires evidence shared by every
+ * candidate (see scope computation in the matcher).
+ */
+export type PackageResolution =
+  | { kind: 'package'; pkg: ProjectPackageProfile }
+  | { kind: 'ambiguous'; candidates: ProjectPackageProfile[] }
+  | { kind: 'none' };
+
+function packageTechIds(
+  profile: ProjectProfile,
+  pkg: ProjectPackageProfile,
+): Set<string> {
+  const ids = new Set<string>();
+  for (const tech of pkg.technologies) ids.add(tech.id);
+  for (const lang of pkg.languages) ids.add(lang.toLowerCase());
+  for (const pm of pkg.packageManagers) ids.add(pm);
+  // Single-package profiles whose package entry carries no technologies
+  // (partial fixtures) fall back to the profile-level aggregate, which is
+  // the only evidence available for that sole package.
+  if (ids.size === 0 && profile.packages.length === 1) {
+    return profileTechnologyIds(profile);
+  }
+  return ids;
+}
+
+function resolutionFromCandidates(
+  candidates: ProjectPackageProfile[],
+): PackageResolution {
+  if (candidates.length === 1) {
+    return { kind: 'package', pkg: candidates[0] };
+  }
+  if (candidates.length > 1) return { kind: 'ambiguous', candidates };
+  return { kind: 'none' };
+}
+
+/**
+ * Resolve the package a task targets, deterministically, from (in order):
+ * an explicit package path, workspace-relative paths mentioned in the task,
+ * package names mentioned in the task, then unambiguous framework mentions.
+ * Never selects by scan/alphabetical order. Single-package profiles always
+ * resolve to that package; multi-package profiles with no usable evidence
+ * stay ambiguous over all packages.
+ */
+export function resolveTargetPackage(
+  profile: ProjectProfile,
+  task: string,
+  explicitPackagePath?: string,
+): PackageResolution {
+  const packages = profile.packages;
+  if (packages.length === 0) return { kind: 'none' };
+  if (packages.length === 1) return { kind: 'package', pkg: packages[0] };
+
+  const normalizedExplicit = explicitPackagePath
+    ?.replace(/\\/g, '/')
+    .replace(/^\.\//, '')
+    .replace(/\/+$/, '');
+  if (normalizedExplicit) {
+    const byPath = packages.find((p) => p.relativePath === normalizedExplicit);
+    if (byPath) return { kind: 'package', pkg: byPath };
+  }
+
+  // Workspace-relative paths mentioned in the task, e.g. `apps/frontend`.
+  const tokens = task
+    .split(/[\s'"`,;()[\]]+/)
+    .map((t) => t.replace(/^[./]+/, '').replace(/[.,;:]+$/, ''))
+    .filter((t) => t.includes('/'));
+  const pathCandidates = packages.filter(
+    (p) =>
+      p.relativePath !== '.' &&
+      tokens.some(
+        (t) => t === p.relativePath || t.startsWith(`${p.relativePath}/`),
+      ),
+  );
+  if (pathCandidates.length > 0)
+    return resolutionFromCandidates(pathCandidates);
+
+  // Package names mentioned as whole tokens.
+  const taskLower = task.toLowerCase();
+  const nameCandidates = packages.filter((p) => {
+    if (!p.name) return false;
+    const namePattern = new RegExp(
+      `(?<![\\w@/.-])${escapeRegExp(p.name.toLowerCase())}(?![\\w@/.-])`,
+    );
+    return namePattern.test(taskLower);
+  });
+  if (nameCandidates.length > 0)
+    return resolutionFromCandidates(nameCandidates);
+
+  // Framework mentions: packages carrying a mentioned framework.
+  const mentioned = mentionedFrameworkTags(task);
+  if (mentioned.length > 0) {
+    const frameworkCandidates = packages.filter((p) =>
+      mentioned.some((tag) => p.technologies.some((t) => t.id === tag)),
+    );
+    if (frameworkCandidates.length > 0) {
+      return resolutionFromCandidates(frameworkCandidates);
+    }
+  }
+
+  return { kind: 'ambiguous', candidates: packages };
+}
+
+interface MatchScope {
+  resolution: PackageResolution;
+  /** Ids a framework-specific skill must intersect to pass the gate. */
+  gateIds: Set<string>;
+  /** Ids used for technology-overlap scoring. */
+  scoreIds: Set<string>;
+  /** True when a concrete package scope (resolved or ambiguous) applies. */
+  scoped: boolean;
+}
+
+function computeScope(
+  profile: ProjectProfile | undefined,
+  task: string,
+  explicitPackagePath?: string,
+): MatchScope {
+  if (!profile) {
+    return {
+      resolution: { kind: 'none' },
+      gateIds: new Set(),
+      scoreIds: new Set(),
+      scoped: false,
+    };
+  }
+  const resolution = resolveTargetPackage(profile, task, explicitPackagePath);
+  const globalIds = profileTechnologyIds(profile);
+  if (resolution.kind === 'package') {
+    const ids = packageTechIds(profile, resolution.pkg);
+    return { resolution, gateIds: ids, scoreIds: ids, scoped: true };
+  }
+  if (resolution.kind === 'ambiguous') {
+    const perPackage = resolution.candidates.map((p) =>
+      packageTechIds(profile, p),
+    );
+    const gateIds = new Set(
+      [...perPackage[0]].filter((id) => perPackage.every((s) => s.has(id))),
+    );
+    const scoreIds = new Set(perPackage.flatMap((s) => [...s]));
+    return { resolution, gateIds, scoreIds, scoped: true };
+  }
+  return { resolution, gateIds: globalIds, scoreIds: globalIds, scoped: false };
+}
+
+export interface MatchSkillsContext {
+  profile?: ProjectProfile;
+  task: string;
+  /** Optional explicit workspace-relative package path from caller context. */
+  packagePath?: string;
+}
+
 export function matchSkills(
   skills: readonly SkillDefinition[],
-  context: { profile?: ProjectProfile; task: string },
+  context: MatchSkillsContext,
   options: MatchSkillsOptions = {},
 ): SkillMatch[] {
   const limit = options.limit ?? 8;
   const task = context.task ?? '';
-  const taskLower = ` ${task.toLowerCase()} `;
   const taskTags = taskTagsFor(task);
   const words = taskWords(task);
-  const techIds = context.profile
-    ? profileTechnologyIds(context.profile)
-    : new Set<string>();
+  const scope = computeScope(context.profile, task, context.packagePath);
   const isDocumentationTask = taskTags.has('documentation');
 
   const matches: SkillMatch[] = [];
@@ -176,16 +337,16 @@ export function matchSkills(
     let score = 0;
 
     const frameworkTags = tags.filter((t) => FRAMEWORK_TAGS.has(t));
-    const mentioned = frameworkTags.filter((t) =>
-      explicitlyMentions(taskLower, t),
-    );
+    const mentioned = frameworkTags.filter((t) => explicitlyMentions(task, t));
 
-    // Framework exclusivity: a React/Next skill must not be offered for a
-    // detected Vue/Nuxt project (and vice versa) unless the user named it.
+    // Framework exclusivity, package-scoped: a React/Next skill must not be
+    // offered for a task targeting a Vue package (or another monorepo
+    // package) unless the user named the framework. In ambiguous scope the
+    // gate is the technology intersection shared by every candidate.
     if (
       frameworkTags.length > 0 &&
-      techIds.size > 0 &&
-      !frameworkTags.some((t) => techIds.has(t)) &&
+      (scope.scoped || scope.gateIds.size > 0) &&
+      !frameworkTags.some((t) => scope.gateIds.has(t)) &&
       mentioned.length === 0
     ) {
       continue;
@@ -202,7 +363,7 @@ export function matchSkills(
       continue;
     }
 
-    const techOverlap = tags.filter((t) => techIds.has(t));
+    const techOverlap = tags.filter((t) => scope.scoreIds.has(t));
     if (techOverlap.length > 0) {
       score += techOverlap.length * 3;
       reasons.push(`project technology: ${techOverlap.join(', ')}`);
@@ -256,38 +417,43 @@ export function matchSkills(
  * Rules:
  * - Untagged (legacy) skills are always advertised (backwards compatible).
  * - With a task: tagged skills are advertised only when `matchSkills`
- *   selects them; if nothing matches, fall back to the profile rule.
- * - Without a task: tagged skills need profile overlap, except
- *   framework-neutral tagged skills, which are advertised when the profile
- *   evidences any framework/backend technology.
+ *   selects them (package-scoped); if nothing matches, fall back to the
+ *   profile rule below.
+ * - Profile-only rule (no usable task match): a tagged skill needs
+ *   technology evidence in scope — framework tags must intersect the gate
+ *   ids (the resolved package, or the intersection across ambiguous
+ *   candidates), other tags must intersect the score ids. Project
+ *   relevance alone therefore never advertises an unrelated domain's
+ *   skills (e.g. detecting Next.js does not surface database, mobile, or
+ *   DevOps skills); those appear when the task actually asks for them.
  */
 export function selectAdvertisedSkills(
   skills: readonly SkillDefinition[],
   profile?: ProjectProfile,
   task?: string,
+  options?: { packagePath?: string },
 ): SkillDefinition[] {
-  const techIds = profile ? profileTechnologyIds(profile) : new Set<string>();
-  const hasFrameworkTech = profile
-    ? profile.technologies.some(
-        (t) => t.category === 'framework' || t.category === 'backend',
-      )
-    : false;
-
   let matchedNames: Set<string> | null = null;
   if (task) {
-    const matches = matchSkills(skills, { profile, task }, { limit: 50 });
+    const matches = matchSkills(
+      skills,
+      { profile, task, packagePath: options?.packagePath },
+      { limit: 50 },
+    );
     if (matches.length > 0) {
       matchedNames = new Set(matches.map((m) => m.name));
     }
   }
+  const scope = computeScope(profile, task ?? '', options?.packagePath);
 
   return skills.filter((skill) => {
     if (skill.disabled) return false;
     const tags = skill.applicability ?? [];
     if (tags.length === 0) return true;
     if (matchedNames) return matchedNames.has(skill.name);
-    if (tags.some((t) => techIds.has(t))) return true;
-    const isFrameworkSpecific = tags.some((t) => FRAMEWORK_TAGS.has(t));
-    return !isFrameworkSpecific && hasFrameworkTech;
+    if (!profile) return false;
+    return tags.some((t) =>
+      FRAMEWORK_TAGS.has(t) ? scope.gateIds.has(t) : scope.scoreIds.has(t),
+    );
   });
 }
