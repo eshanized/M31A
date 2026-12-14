@@ -142,6 +142,45 @@ describe('OpenAI-compatible provider separation from NIM', () => {
       cost: 0.00042,
       provider: 'openai/gpt-4.1-mini',
     });
+    expect(resolveBehaviorForProvider(RAPIDROUTER_PROVIDER_ID).providerLabel).toBe(
+      'RapidRouter',
+    );
+  });
+
+  it('explains RapidRouter credit exhaustion on HTTP 402', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          ok: false,
+          error: {
+            code: 'INSUFFICIENT_CREDITS',
+            message: 'Account credits exhausted',
+          },
+        }),
+        { status: 402 },
+      ),
+    );
+    const generator = createOpenAICompatibleContentGenerator({
+      id: RAPIDROUTER_PROVIDER_ID,
+      baseUrl: RAPIDROUTER_DEFAULT_BASE_URL,
+      apiKey: 'rr-test-key',
+      model: RAPIDROUTER_DEFAULT_MODEL,
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    await expect(
+      generator.generateContent(
+        {
+          model: RAPIDROUTER_DEFAULT_MODEL,
+          contents: [{ role: 'user', parts: [{ text: 'Reply with OK.' }] }],
+        },
+        'p-rapidrouter-402',
+        LlmRole.MAIN,
+      ),
+    ).rejects.toMatchObject({
+      status: 402,
+      message: expect.stringContaining('RapidRouter has insufficient credits'),
+    });
   });
 
   it('streams TokenRouter tool calls through Chat Completions', async () => {
