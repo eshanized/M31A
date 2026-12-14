@@ -88,6 +88,93 @@ export const COLLAPSE_HISTORY_BYTE_THRESHOLD = 256 * 1024; // 256 KB
 const OMITTED_BINARY_MESSAGE =
   '[Binary content omitted from previous turn to conserve memory]';
 
+export const MAX_STATE_SNAPSHOT_BYTES = 256 * 1024;
+const REQUIRED_STATE_SNAPSHOT_SECTIONS = [
+  'overall_goal',
+  'active_constraints',
+  'key_knowledge',
+  'artifact_trail',
+  'file_system_state',
+  'recent_actions',
+  'task_state',
+] as const;
+
+/**
+ * Validate the legacy snapshot envelope before replacing any source history.
+ * This is a deterministic structural check, not a claim that model output is
+ * semantically faithful to its source transcript.
+ */
+export function isValidStateSnapshot(snapshot: string): boolean {
+  const source = snapshot.trim();
+  if (!source || Buffer.byteLength(source, 'utf8') > MAX_STATE_SNAPSHOT_BYTES) {
+    return false;
+  }
+
+  const xml = source.replace(/<!--[\\s\\S]*?-->/g, '');
+  if (xml.includes('<!--')) return false;
+
+  const tagPattern = /<(\\/)?([A-Za-z_][A-Za-z0-9_.:-]*)(?:\\s[^<>]*?)?(\\/?)>/g;
+  const stack: string[] = [];
+  const seenSections = new Set<string>();
+  let rootCount = 0;
+  let rootClosed = false;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = tagPattern.exec(xml)) !== null) {
+    const textBeforeTag = xml.slice(lastIndex, match.index);
+    if (textBeforeTag.includes('<')) return false;
+    if (stack.length === 0 && textBeforeTag.trim()) return false;
+
+    const isClosing = Boolean(match[1]);
+    const tagName = match[2];
+    const isSelfClosing = Boolean(match[3]);
+
+    if (isClosing) {
+      if (isSelfClosing || stack.at(-1) !== tagName) return false;
+      stack.pop();
+      if (tagName === 'state_snapshot' && stack.length === 0) {
+        rootClosed = true;
+      }
+    } else {
+      if (stack.length === 0) {
+        if (tagName !== 'state_snapshot' || rootCount > 0 || rootClosed) {
+          return false;
+        }
+        rootCount++;
+      } else if (stack.length === 1) {
+        if (
+          !(REQUIRED_STATE_SNAPSHOT_SECTIONS as readonly string[]).includes(tagName) ||
+          seenSections.has(tagName)
+        ) {
+          return false;
+        }
+        seenSections.add(tagName);
+      }
+
+      if (!isSelfClosing) {
+        stack.push(tagName);
+      } else if (stack.length === 0 && tagName === 'state_snapshot') {
+        rootClosed = true;
+      }
+    }
+
+    lastIndex = tagPattern.lastIndex;
+  }
+
+  const trailingText = xml.slice(lastIndex);
+  if (trailingText.includes('<') || trailingText.trim()) return false;
+  if (rootCount !== 1 || !rootClosed || stack.length !== 0) return false;
+  if (REQUIRED_STATE_SNAPSHOT_SECTIONS.some((section) => !seenSections.has(section))) {
+    return false;
+  }
+
+  const goal = source.match(
+    /<overall_goal\\b[^>]*>([\\s\\S]*?)<\\/overall_goal>/,
+  )?.[1];
+  return Boolean(goal && goal.replace(/<[^>]+>/g, '').trim());
+}
+
 /**
  * Computes the total byte size of text and payload content across all turns in history.
  */
@@ -509,9 +596,15 @@ async function truncateHistoryToBudget(
               functionResponseTokenCounter += tokens;
               continue;
             }
+            // Nested and multimodal tool parts are evidence. Keep the exact
+            // payload when the text-only archive cannot represent it.
+            if (nestedParts.length > 0) {
+              newParts.unshift(part);
+              functionResponseTokenCounter += tokens;
+              continue;
+            }
             if (
               part.functionResponse.response !== undefined &&
-              nestedParts.length > 0 &&
               functionResponseTokenCounter + textTokens <=
                 COMPRESSION_FUNCTION_RESPONSE_TOKEN_BUDGET
             ) {
@@ -567,22 +660,10 @@ async function truncateHistoryToBudget(
             newParts.unshift(part);
           }
         } else if (part.inlineData) {
-          const tokens = estimateTokenCountSync([part]);
-          if (
-            functionResponseTokenCounter + tokens >
-            COMPRESSION_FUNCTION_RESPONSE_TOKEN_BUDGET
-          ) {
-            const omittedPart: Part = {
-              text: OMITTED_BINARY_MESSAGE,
-            };
-            newParts.unshift(omittedPart);
-            functionResponseTokenCounter += estimateTokenCountSync([
-              omittedPart,
-            ]);
-          } else {
-            functionResponseTokenCounter += tokens;
-            newParts.unshift(part);
-          }
+          // A text placeholder cannot recover binary content. Keep it intact,
+          // even when the active context remains over its response budget.
+          functionResponseTokenCounter += estimateTokenCountSync([part]);
+          newParts.unshift(part);
         } else {
           // Non-tool response part: always keep.
           newParts.unshift(part);
@@ -762,7 +843,20 @@ export class ChatCompressionService {
       abortSignal: abortSignal ?? new AbortController().signal,
       role: LlmRole.UTILITY_COMPRESSOR,
     });
-    const summary = getResponseText(summaryResponse) ?? '';
+    const summary = (getResponseText(summaryResponse) ?? '').trim();
+    if (!isValidStateSnapshot(summary)) {
+      debugLogger.warn(
+        'Chat compression rejected: the first-pass snapshot was malformed or oversized.',
+      );
+      return {
+        newHistory: null,
+        info: {
+          originalTokenCount,
+          newTokenCount: originalTokenCount,
+          compressionStatus: CompressionStatus.COMPRESSION_FAILED_EMPTY_SUMMARY,
+        },
+      };
+    }
 
     // Phase 3: The "Probe" Verification (Self-Correction)
     // We perform a second lightweight turn to ensure no critical information was lost.
@@ -795,12 +889,21 @@ export class ChatCompressionService {
     // answered clarification (full question + verbatim answer) and every
     // still-pending structured request in the compressed history is
     // re-attached to the summary with its identity intact.
+    const verifiedSummary = (getResponseText(verificationResponse) ?? '').trim();
+    // The verifier is a quality signal only. Invalid output cannot replace
+    // the structurally valid first-pass snapshot.
+    const selectedSummary = isValidStateSnapshot(verifiedSummary)
+      ? verifiedSummary
+      : summary;
     const finalSummary = appendClarificationPreservation(
-      (getResponseText(verificationResponse)?.trim() || summary).trim(),
+      selectedSummary,
       curatedHistory,
     );
 
-    if (!finalSummary) {
+    if (
+      !finalSummary ||
+      Buffer.byteLength(finalSummary, 'utf8') > MAX_STATE_SNAPSHOT_BYTES
+    ) {
       logChatCompression(
         config,
         makeChatCompressionEvent({
@@ -817,6 +920,10 @@ export class ChatCompressionService {
           compressionStatus: CompressionStatus.COMPRESSION_FAILED_EMPTY_SUMMARY,
         },
       };
+    }
+
+    if (!isValidStateSnapshot(selectedSummary)) {
+      throw new Error('Internal error: selected compression snapshot was not validated.');
     }
 
     const extraHistory: Content[] = [

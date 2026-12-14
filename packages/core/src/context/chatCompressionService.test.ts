@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
   ChatCompressionService,
+  isValidStateSnapshot,
   findCompressSplitPoint,
   modelStringToModelConfigAlias,
   collapseOlderFunctionResponses,
@@ -27,6 +28,46 @@ import fs from 'node:fs';
 vi.mock('../telemetry/loggers.js');
 vi.mock('../utils/environmentContext.js');
 vi.mock('../core/tokenLimits.js');
+
+describe('isValidStateSnapshot', () => {
+  it('accepts the complete state snapshot envelope', () => {
+    expect(isValidStateSnapshot(`<state_snapshot>
+<overall_goal>Keep the engineering task moving without losing source facts.</overall_goal>
+<active_constraints>Respect explicit user requirements.</active_constraints>
+<key_knowledge>Preserve paths, identifiers, and verified tool output.</key_knowledge>
+<artifact_trail>Record changes and their reasons.</artifact_trail>
+<file_system_state>Keep the current workspace state.</file_system_state>
+<recent_actions>Summarize observed actions.</recent_actions>
+<task_state>Keep unfinished work visible.</task_state>
+</state_snapshot>`)).toBe(true);
+  });
+
+  it('rejects incomplete, malformed, and oversized snapshots', () => {
+    expect(
+      isValidStateSnapshot('<state_snapshot><overall_goal>goal</overall_goal></state_snapshot>'),
+    ).toBe(false);
+    expect(
+      isValidStateSnapshot(`<state_snapshot>
+<overall_goal>Keep the engineering task moving without losing source facts.</overall_goal>
+<active_constraints>Respect explicit user requirements.</active_constraints>
+<key_knowledge>Preserve paths, identifiers, and verified tool output.</key_knowledge>
+<artifact_trail>Record changes and their reasons.</artifact_trail>
+<file_system_state>Keep the current workspace state.</file_system_state>
+<recent_actions>Summarize observed actions.</recent_actions>
+<task_state>Keep unfinished work visible.</recent_actions>
+</state_snapshot>`),
+    ).toBe(false);
+    expect(isValidStateSnapshot(`<state_snapshot>
+<overall_goal>Keep the engineering task moving without losing source facts.</overall_goal>
+<active_constraints>Respect explicit user requirements.</active_constraints>
+<key_knowledge>Preserve paths, identifiers, and verified tool output.</key_knowledge>
+<artifact_trail>Record changes and their reasons.</artifact_trail>
+<file_system_state>Keep the current workspace state.</file_system_state>
+<recent_actions>Summarize observed actions.</recent_actions>
+<task_state>Keep unfinished work visible.</task_state>
+</state_snapshot>${'x'.repeat(256 * 1024)}`)).toBe(false);
+  });
+});
 
 describe('findCompressSplitPoint', () => {
   it('should throw an error for non-positive numbers', () => {
@@ -149,7 +190,15 @@ describe('ChatCompressionService', () => {
         candidates: [
           {
             content: {
-              parts: [{ text: 'Initial Summary' }],
+              parts: [{ text: `<state_snapshot>
+<overall_goal>Keep the engineering task moving without losing source facts.</overall_goal>
+<active_constraints>Respect explicit user requirements.</active_constraints>
+<key_knowledge>Preserve paths, identifiers, and verified tool output.</key_knowledge>
+<artifact_trail>Record changes and their reasons.</artifact_trail>
+<file_system_state>Keep the current workspace state.</file_system_state>
+<recent_actions>Summarize observed actions.</recent_actions>
+<task_state>Keep unfinished work visible.</task_state>
+</state_snapshot>` }],
             },
           },
         ],
@@ -158,7 +207,15 @@ describe('ChatCompressionService', () => {
         candidates: [
           {
             content: {
-              parts: [{ text: 'Verified Summary' }],
+              parts: [{ text: `<state_snapshot>
+<overall_goal>Verified summary keeps the engineering task moving without losing source facts.</overall_goal>
+<active_constraints>Respect explicit user requirements.</active_constraints>
+<key_knowledge>Preserve paths, identifiers, and verified tool output.</key_knowledge>
+<artifact_trail>Record changes and their reasons.</artifact_trail>
+<file_system_state>Keep the current workspace state.</file_system_state>
+<recent_actions>Summarize observed actions.</recent_actions>
+<task_state>Keep unfinished work visible.</task_state>
+</state_snapshot>` }],
             },
           },
         ],
@@ -280,7 +337,7 @@ describe('ChatCompressionService', () => {
     expect(result.info.compressionStatus).toBe(CompressionStatus.COMPRESSED);
     expect(result.newHistory).not.toBeNull();
     // It should contain the final verified summary
-    expect(result.newHistory![0].parts![0].text).toBe('Verified Summary');
+    expect(result.newHistory![0].parts![0].text).toContain('<state_snapshot>');
     expect(mockConfig.getBaseLlmClient().generateContent).toHaveBeenCalledTimes(
       2,
     );
@@ -343,7 +400,15 @@ describe('ChatCompressionService', () => {
       generateContent: vi
         .fn()
         .mockResolvedValueOnce({
-          candidates: [{ content: { parts: [{ text: 'Initial Summary' }] } }],
+          candidates: [{ content: { parts: [{ text: `<state_snapshot>
+<overall_goal>Keep the engineering task moving without losing source facts.</overall_goal>
+<active_constraints>Respect explicit user requirements.</active_constraints>
+<key_knowledge>Preserve paths, identifiers, and verified tool output.</key_knowledge>
+<artifact_trail>Record changes and their reasons.</artifact_trail>
+<file_system_state>Keep the current workspace state.</file_system_state>
+<recent_actions>Summarize observed actions.</recent_actions>
+<task_state>Keep unfinished work visible.</task_state>
+</state_snapshot>` }] } }],
         } as unknown as GenerateContentResponse)
         .mockResolvedValueOnce({
           candidates: [{ content: { parts: [{ text: '   ' }] } }],
@@ -363,7 +428,7 @@ describe('ChatCompressionService', () => {
     );
 
     expect(result.info.compressionStatus).toBe(CompressionStatus.COMPRESSED);
-    expect(result.newHistory![0].parts![0].text).toBe('Initial Summary');
+    expect(result.newHistory![0].parts![0].text).toContain('<state_snapshot>');
   });
 
   it('should use anchored instruction when a previous snapshot is present', async () => {
@@ -514,6 +579,40 @@ describe('ChatCompressionService', () => {
       CompressionStatus.COMPRESSION_FAILED_INFLATED_TOKEN_COUNT,
     );
     expect(result.newHistory).toBeNull();
+  });
+
+  it('should reject malformed legacy XML without replacing active history', async () => {
+    const history: Content[] = [
+      { role: 'user', parts: [{ text: 'original requirement' }] },
+      { role: 'model', parts: [{ text: 'previous answer' }] },
+      { role: 'user', parts: [{ text: 'continue with the same requirement' }] },
+      { role: 'model', parts: [{ text: 'latest answer' }] },
+    ];
+    vi.mocked(mockChat.getHistory).mockReturnValue(history);
+    vi.mocked(mockChat.getLastPromptTokenCount).mockReturnValue(600000);
+    const generateContent = vi.fn().mockResolvedValueOnce({
+      candidates: [{
+        content: {
+          parts: [{ text: '<state_snapshot><overall_goal>missing required sections</overall_goal></state_snapshot>' }],
+        },
+      }],
+    } as unknown as GenerateContentResponse);
+    vi.mocked(mockConfig.getBaseLlmClient).mockReturnValue({
+      generateContent,
+    } as unknown as BaseLlmClient);
+
+    const result = await service.compress(
+      mockChat,
+      mockPromptId,
+      false,
+      mockModel,
+      mockConfig,
+      false,
+    );
+
+    expect(result.newHistory).toBeNull();
+    expect(result.info.compressionStatus).toBe(CompressionStatus.COMPRESSION_FAILED_EMPTY_SUMMARY);
+    expect(generateContent).toHaveBeenCalledOnce();
   });
 
   it('should return COMPRESSION_FAILED_EMPTY_SUMMARY if summary is empty', async () => {
