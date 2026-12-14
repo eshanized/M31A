@@ -993,4 +993,295 @@ describe('ProjectProfileService', () => {
     expect(truncated.length).toBeLessThanOrEqual(40);
     expect(truncated.endsWith('…')).toBe(true);
   });
+
+  // --- PR #196 review fixes: containment, cache freshness, bounded scans ---
+
+  function makeOutside(markerDeps: Record<string, string>): string {
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'm31a-outside-'));
+    fs.writeFileSync(
+      path.join(outside, 'package.json'),
+      JSON.stringify({ dependencies: markerDeps }),
+    );
+    return outside;
+  }
+
+  it('never detects packages outside the workspace via traversal patterns', () => {
+    const outside = makeOutside({ next: '14.0.0' });
+    try {
+      const relOutside = path.relative(root, outside);
+      write(
+        'package.json',
+        JSON.stringify({
+          name: 'root',
+          workspaces: ['../outside', '../../outside', relOutside],
+        }),
+      );
+      writePkgJson('.', { react: '^18.0.0' });
+      // Root workspace declaration above is replaced by a clean one below;
+      // the traversal strings must simply never resolve to `outside`.
+      write(
+        'package.json',
+        JSON.stringify({
+          name: 'root',
+          dependencies: { react: '^18.0.0' },
+          workspaces: ['../outside', '../../outside', relOutside],
+        }),
+      );
+      const profile = new ProjectProfileService().getProfile(root);
+      expect(techIds(profile).has('next')).toBe(false);
+      expect(
+        profile.packages.some((p) => p.relativePath.startsWith('..')),
+      ).toBe(false);
+    } finally {
+      fs.rmSync(outside, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects absolute, drive-qualified, and malformed workspace patterns', () => {
+    const outside = makeOutside({ next: '14.0.0' });
+    try {
+      write(
+        'package.json',
+        JSON.stringify({
+          dependencies: { react: '^18.0.0' },
+          workspaces: [outside, 'C:\\outside', '/abs/path', '', 'a b'],
+        }),
+      );
+      const profile = new ProjectProfileService().getProfile(root);
+      expect(techIds(profile).has('next')).toBe(false);
+      expect(profile.packages.map((p) => p.relativePath)).toEqual(['.']);
+    } finally {
+      fs.rmSync(outside, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects Windows-style traversal patterns', () => {
+    const outside = makeOutside({ next: '14.0.0' });
+    try {
+      write(
+        'package.json',
+        JSON.stringify({
+          dependencies: { react: '^18.0.0' },
+          workspaces: ['..\\outside', 'apps\\..\\..\\outside'],
+        }),
+      );
+      const profile = new ProjectProfileService().getProfile(root);
+      expect(techIds(profile).has('next')).toBe(false);
+    } finally {
+      fs.rmSync(outside, { recursive: true, force: true });
+    }
+  });
+
+  it('does not follow symlinked workspace directories or intermediates', () => {
+    const outside = makeOutside({ next: '14.0.0' });
+    try {
+      write(
+        'package.json',
+        JSON.stringify({
+          name: 'mono',
+          workspaces: ['packages/*', 'apps/link/web'],
+        }),
+      );
+      writePkgJson('packages/real', { vue: '^3.4.0' });
+      fs.mkdirSync(path.join(root, 'packages'), { recursive: true });
+      fs.symlinkSync(outside, path.join(root, 'packages', 'linked'), 'dir');
+      const outsideWeb = path.join(outside, 'web');
+      fs.mkdirSync(outsideWeb, { recursive: true });
+      fs.writeFileSync(
+        path.join(outsideWeb, 'package.json'),
+        JSON.stringify({ dependencies: { svelte: '^4.0.0' } }),
+      );
+      fs.mkdirSync(path.join(root, 'apps'), { recursive: true });
+      fs.symlinkSync(outside, path.join(root, 'apps', 'link'), 'dir');
+
+      const profile = new ProjectProfileService().getProfile(root);
+      const ids = techIds(profile);
+      expect(ids.has('next')).toBe(false);
+      expect(ids.has('svelte')).toBe(false);
+      expect(ids.has('vue')).toBe(true);
+      expect(profile.packages.map((p) => p.relativePath)).toContain(
+        'packages/real',
+      );
+    } finally {
+      fs.rmSync(outside, { recursive: true, force: true });
+    }
+  });
+
+  it('supports legitimate nested workspace patterns', () => {
+    write(
+      'package.json',
+      JSON.stringify({ name: 'mono', workspaces: ['apps/group/*'] }),
+    );
+    writePkgJson('apps/group/web', { react: '^18.0.0' });
+    writePkgJson('apps/other', { vue: '^3.4.0' });
+    const profile = new ProjectProfileService().getProfile(root);
+    expect(profile.packages.map((p) => p.relativePath)).toContain(
+      'apps/group/web',
+    );
+    expect(profile.packages.map((p) => p.relativePath)).not.toContain(
+      'apps/other',
+    );
+  });
+
+  it('invalidates the cache when nested source files are added or removed', () => {
+    writePkgJson('.', { react: '^18.0.0' });
+    write('src/index.ts', 'export {};');
+    const service = new ProjectProfileService();
+    const first = service.getProfile(root);
+    expect(first.packages[0].languages).toContain('TypeScript');
+    expect(first.packages[0].languages).not.toContain('Python');
+
+    write('src/new.py', 'x = 1\n');
+    const second = service.getProfile(root);
+    expect(second).not.toBe(first);
+    expect(second.packages[0].languages).toContain('Python');
+
+    fs.rmSync(path.join(root, 'src', 'new.py'), { force: true });
+    const third = service.getProfile(root);
+    expect(third).not.toBe(second);
+    expect(third.packages[0].languages).not.toContain('Python');
+  });
+
+  it('invalidates the cache when CSS Modules appear or disappear', () => {
+    writePkgJson('.', { react: '^18.0.0' });
+    write('src/index.ts', 'export {};');
+    const service = new ProjectProfileService();
+    expect(techIds(service.getProfile(root)).has('css-modules')).toBe(false);
+
+    write('src/widget.module.css', '.w {}');
+    const withCss = service.getProfile(root);
+    expect(techIds(withCss).has('css-modules')).toBe(true);
+
+    fs.rmSync(path.join(root, 'src', 'widget.module.css'), { force: true });
+    expect(techIds(service.getProfile(root)).has('css-modules')).toBe(false);
+  });
+
+  it('invalidates when a previously missing config file appears', () => {
+    writePkgJson('.', { next: '^14.0.0' });
+    const service = new ProjectProfileService();
+    const first = service.getProfile(root);
+    expect(
+      first.technologies
+        .find((t) => t.id === 'next')
+        ?.evidence.some((e) => e.source.includes('next.config')),
+    ).toBe(false);
+
+    write('next.config.ts', 'export default {};');
+    const second = service.getProfile(root);
+    expect(second).not.toBe(first);
+    expect(
+      second.technologies
+        .find((t) => t.id === 'next')
+        ?.evidence.some((e) => e.source.includes('next.config')),
+    ).toBe(true);
+  });
+
+  it('invalidates on same-size manifest changes via metadata', () => {
+    write(
+      'package.json',
+      JSON.stringify({ dependencies: { react: '^18.0.0' } }),
+    );
+    const service = new ProjectProfileService();
+    const first = service.getProfile(root);
+    expect(first.technologies.find((t) => t.id === 'react')?.version).toBe(
+      '18.0.0',
+    );
+
+    const pkgPath = path.join(root, 'package.json');
+    const before = fs.readFileSync(pkgPath, 'utf8');
+    const after = before.replace('18.0.0', '19.0.0');
+    expect(after).toHaveLength(before.length);
+    fs.writeFileSync(pkgPath, after);
+    const bumped = new Date(Date.now() + 5000);
+    fs.utimesSync(pkgPath, bumped, bumped);
+
+    const second = service.getProfile(root);
+    expect(second).not.toBe(first);
+    expect(second.technologies.find((t) => t.id === 'react')?.version).toBe(
+      '19.0.0',
+    );
+  });
+
+  it('invalidates when a nested workspace package changes', () => {
+    write(
+      'package.json',
+      JSON.stringify({ name: 'mono', workspaces: ['apps/*'] }),
+    );
+    writePkgJson('apps/web', { react: '^18.0.0' });
+    const service = new ProjectProfileService();
+    const first = service.getProfile(root);
+    expect(techIds(first).has('vue')).toBe(false);
+
+    writePkgJson('apps/web', { react: '^18.0.0', vue: '^3.4.0' });
+    const second = service.getProfile(root);
+    expect(second).not.toBe(first);
+    expect(techIds(second).has('vue')).toBe(true);
+  });
+
+  it('bounds the cache across workspace roots', () => {
+    const service = new ProjectProfileService({ maxCacheEntries: 2 });
+    const roots: string[] = [];
+    for (const name of ['a', 'b', 'c']) {
+      const dir = path.join(root, name);
+      fs.mkdirSync(dir, { recursive: true });
+      fs.writeFileSync(
+        path.join(dir, 'package.json'),
+        JSON.stringify({ dependencies: { react: '^18.0.0' } }),
+      );
+      roots.push(dir);
+    }
+    const firstA = service.getProfile(roots[0]);
+    service.getProfile(roots[1]);
+    const firstC = service.getProfile(roots[2]);
+    // Oldest entry evicted; most recent still cached.
+    expect(service.getProfile(roots[0])).not.toBe(firstA);
+    expect(service.getProfile(roots[2])).toBe(firstC);
+  });
+
+  it('bounds directory enumeration and directory visits', () => {
+    writePkgJson('.', {});
+    for (let i = 0; i < 20; i++) {
+      write(`src/f${i}.ts`, 'export {};');
+    }
+    const byEntries = new ProjectProfileService({
+      maxEntriesPerDirectory: 5,
+    }).getProfile(root);
+    expect(byEntries.truncated).toBe(true);
+
+    for (const seg of ['a', 'b', 'c', 'd', 'e']) {
+      write(`deep/${seg}/x${seg}.ts`, 'export {};');
+    }
+    const byDirs = new ProjectProfileService({
+      maxDirectoriesPerPackage: 2,
+    }).getProfile(root);
+    expect(byDirs.truncated).toBe(true);
+  });
+
+  it('tolerates a nonexistent workspace root', () => {
+    const missing = path.join(root, 'does-not-exist');
+    const profile = new ProjectProfileService().getProfile(missing);
+    expect(profile.projectType).toBe('unknown');
+    expect(profile.packages).toEqual([]);
+  });
+
+  it('tolerates a non-positive cache bound', () => {
+    writePkgJson('.', { react: '^18.0.0' });
+    const service = new ProjectProfileService({ maxCacheEntries: -1 });
+    const first = service.getProfile(root);
+    expect(techIds(first).has('react')).toBe(true);
+    expect(service.getProfile(root)).not.toBe(first);
+  });
+
+  it('completes quickly on symlink-heavy trees without following them', () => {
+    writePkgJson('.', {});
+    write('src/real.ts', 'export {};');
+    for (let i = 0; i < 10; i++) {
+      fs.symlinkSync(
+        path.join(root, 'src', 'real.ts'),
+        path.join(root, 'src', `link${i}.ts`),
+      );
+    }
+    const profile = new ProjectProfileService().getProfile(root);
+    expect(profile.packages[0].languages).toContain('TypeScript');
+  });
 });

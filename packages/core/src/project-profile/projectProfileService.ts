@@ -30,6 +30,11 @@ import type {
 export const DEFAULT_MAX_MANIFEST_BYTES = 256 * 1024;
 export const DEFAULT_MAX_PACKAGES = 50;
 export const DEFAULT_MAX_SAMPLE_FILES_PER_PACKAGE = 400;
+export const DEFAULT_MAX_ENTRIES_PER_DIRECTORY = 1000;
+export const DEFAULT_MAX_DIRECTORIES_PER_PACKAGE = 200;
+export const DEFAULT_MAX_CACHE_ENTRIES = 20;
+/** Workspace glob expansion cap per path segment (existing bound). */
+const MAX_EXPANSION_DIRS = 200;
 const MAX_SAMPLE_DEPTH = 3;
 const MAX_EVIDENCE_PER_TECH = 5;
 
@@ -332,6 +337,9 @@ export class ProjectProfileService {
   private readonly maxManifestBytes: number;
   private readonly maxPackages: number;
   private readonly maxSampleFiles: number;
+  private readonly maxEntriesPerDirectory: number;
+  private readonly maxDirectoriesPerPackage: number;
+  private readonly maxCacheEntries: number;
   private readonly cache = new Map<string, CacheEntry>();
 
   constructor(options: ProjectProfileServiceOptions = {}) {
@@ -340,6 +348,11 @@ export class ProjectProfileService {
     this.maxPackages = options.maxPackages ?? DEFAULT_MAX_PACKAGES;
     this.maxSampleFiles =
       options.maxSampleFilesPerPackage ?? DEFAULT_MAX_SAMPLE_FILES_PER_PACKAGE;
+    this.maxEntriesPerDirectory =
+      options.maxEntriesPerDirectory ?? DEFAULT_MAX_ENTRIES_PER_DIRECTORY;
+    this.maxDirectoriesPerPackage =
+      options.maxDirectoriesPerPackage ?? DEFAULT_MAX_DIRECTORIES_PER_PACKAGE;
+    this.maxCacheEntries = options.maxCacheEntries ?? DEFAULT_MAX_CACHE_ENTRIES;
   }
 
   invalidate(root?: string): void {
@@ -356,8 +369,14 @@ export class ProjectProfileService {
     if (cached && this.signaturesUnchanged(resolvedRoot, cached.signatures)) {
       return cached.profile;
     }
-    const { profile, signatures } = this.detect(resolvedRoot);
+    const { profile, signatures } = this.detect(canonicalRoot(resolvedRoot));
     this.cache.set(resolvedRoot, { profile, signatures });
+    // Bound cache growth across workspace roots (oldest first).
+    while (this.cache.size > this.maxCacheEntries) {
+      const oldest = this.cache.keys().next().value;
+      if (oldest === undefined) break;
+      this.cache.delete(oldest);
+    }
     return profile;
   }
 
@@ -398,6 +417,7 @@ export class ProjectProfileService {
       root,
       record,
       maxManifestBytes: this.maxManifestBytes,
+      maxEntriesPerDirectory: this.maxEntriesPerDirectory,
       truncated: false,
     };
 
@@ -1003,14 +1023,24 @@ export class ProjectProfileService {
     const stack: Array<{ dir: string; depth: number }> = [
       { dir: absDir, depth: 0 },
     ];
+    let dirsVisited = 0;
     while (stack.length > 0) {
       const { dir, depth } = stack.pop()!;
-      let entries: fs.Dirent[];
-      try {
-        entries = fs.readdirSync(dir, { withFileTypes: true });
-      } catch {
-        continue;
+      dirsVisited++;
+      if (dirsVisited > this.maxDirectoriesPerPackage) {
+        ctx.truncated = true;
+        return { languages, hasCssModules };
       }
+      // Record every visited directory so entry additions/removals/renames
+      // in sampled source trees invalidate the cached profile.
+      ctx.record(dir);
+      const entries = readEntriesBounded(
+        dir,
+        ctx.maxEntriesPerDirectory,
+        () => {
+          ctx.truncated = true;
+        },
+      );
       entries.sort((a, b) => a.name.localeCompare(b.name));
       for (const entry of entries) {
         if (seen >= this.maxSampleFiles) {
@@ -1042,7 +1072,100 @@ interface ScanContext {
   root: string;
   record: (absPath: string) => void;
   maxManifestBytes: number;
+  maxEntriesPerDirectory: number;
   truncated: boolean;
+}
+
+/** Canonical workspace root (symlinks resolved) used for all containment. */
+function canonicalRoot(root: string): string {
+  try {
+    return fs.realpathSync(root);
+  } catch {
+    return path.resolve(root);
+  }
+}
+
+/**
+ * Proper relative-path containment check: candidate must be the root itself
+ * or strictly beneath it. Never a naive string-prefix comparison.
+ */
+function isPathWithin(rootReal: string, candidate: string): boolean {
+  const rel = path.relative(rootReal, candidate);
+  return (
+    rel === '' ||
+    (rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel))
+  );
+}
+
+/**
+ * True when any path component from the canonical root down to candidate
+ * (inclusive) is a symbolic link. Such candidates are never followed.
+ */
+function hasSymlinkComponent(rootReal: string, candidate: string): boolean {
+  const rel = path.relative(rootReal, candidate);
+  // The canonical root itself is never a symlink: canonicalRoot()
+  // realpath-resolves existing roots and nonexistent fallbacks have no
+  // symlink to follow.
+  if (rel === '') return false;
+  let current = rootReal;
+  for (const segment of rel.split(path.sep)) {
+    current = path.join(current, segment);
+    try {
+      if (fs.lstatSync(current).isSymbolicLink()) return true;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+/**
+ * Split a workspace pattern into segments, rejecting absolute, drive-
+ * qualified, UNC, and NUL-containing patterns outright. `..` segments are
+ * preserved here and rejected later by the containment check, so traversal
+ * attempts are verified against the canonical root rather than trusted joins.
+ * Returns null for patterns that must never be expanded.
+ */
+function patternSegments(pattern: string): string[] | null {
+  if (pattern.includes('\0')) return null;
+  if (/^[a-zA-Z]:/.test(pattern)) return null;
+  if (pattern.startsWith('/') || pattern.startsWith('\\')) return null;
+  return pattern.split(/[/\\]+/).filter((s) => s.length > 0);
+}
+
+/**
+ * Read at most `maxEntries` directory entries incrementally via an open
+ * directory handle, flagging truncation instead of materializing an
+ * unbounded listing. Entries within the bound are returned in directory
+ * order; callers sort the bounded result when determinism matters.
+ */
+function readEntriesBounded(
+  dir: string,
+  maxEntries: number,
+  onTruncate: () => void,
+): fs.Dirent[] {
+  let handle: fs.Dir;
+  try {
+    handle = fs.opendirSync(dir);
+  } catch {
+    return [];
+  }
+  const entries: fs.Dirent[] = [];
+  try {
+    let entry: fs.Dirent | null;
+    while ((entry = handle.readSync()) !== null) {
+      if (entries.length >= maxEntries) {
+        onTruncate();
+        break;
+      }
+      entries.push(entry);
+    }
+  } catch {
+    // Stop at the entries collected so far; detection stays partial-safe.
+  } finally {
+    handle.closeSync();
+  }
+  return entries;
 }
 
 function isFile(p: string): boolean {
@@ -1098,13 +1221,14 @@ function readJsonSafe(
   }
 }
 
-function listSubdirs(absDir: string, ctx: ScanContext): string[] {
-  let entries: fs.Dirent[];
-  try {
-    entries = fs.readdirSync(absDir, { withFileTypes: true });
-  } catch {
-    return [];
-  }
+function listSubdirs(
+  absDir: string,
+  ctx: ScanContext,
+  maxEntries: number = ctx.maxEntriesPerDirectory,
+): string[] {
+  const entries = readEntriesBounded(absDir, maxEntries, () => {
+    ctx.truncated = true;
+  });
   ctx.record(absDir);
   return entries
     .filter(
@@ -1118,35 +1242,36 @@ function listSubdirs(absDir: string, ctx: ScanContext): string[] {
     .sort();
 }
 
-/** Expand a simple workspace glob (`apps/*`, `packages/**`, literal). */
+/**
+ * Expand a simple workspace glob (`apps/*`, `packages/**`, literal) under
+ * the canonical root. Every candidate is containment-checked with a proper
+ * relative-path test and rejected when any component is a symlink, so a
+ * malicious workspace declaration can never steer detection outside the
+ * opened workspace. Wildcard levels are additionally bounded.
+ */
 function expandPattern(
   root: string,
   pattern: string,
   ctx: ScanContext,
 ): string[] {
-  const clean = pattern.replace(/\/+$/, '');
-  if (!clean || clean.startsWith('.'))
-    return clean ? [path.join(root, clean)] : [];
-  if (!clean.includes('*')) {
-    const abs = path.join(root, clean);
-    ctx.record(abs);
-    return isDir(abs) ? [abs] : [];
-  }
-  const segments = clean.split('/');
+  const segments = patternSegments(pattern);
+  if (!segments || segments.length === 0) return [];
   let current: string[] = [root];
   for (const segment of segments) {
     const next: string[] = [];
     for (const dir of current) {
       if (segment === '*' || segment === '**') {
-        next.push(...listSubdirs(dir, ctx));
+        next.push(...listSubdirs(dir, ctx, MAX_EXPANSION_DIRS + 1));
       } else {
         const abs = path.join(dir, segment);
+        if (!isPathWithin(root, abs)) continue;
+        if (hasSymlinkComponent(root, abs)) continue;
         ctx.record(abs);
         if (isDir(abs)) next.push(abs);
       }
-      if (next.length > 200) {
+      if (next.length > MAX_EXPANSION_DIRS) {
         ctx.truncated = true;
-        return next.slice(0, 200);
+        return next.slice(0, MAX_EXPANSION_DIRS);
       }
     }
     current = next;

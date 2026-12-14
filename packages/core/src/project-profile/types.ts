@@ -72,4 +72,10 @@ export interface ProjectProfileServiceOptions {
   maxPackages?: number;
   /** Maximum files sampled per package for language/CSS-module signals. */
   maxSampleFilesPerPackage?: number;
+  /** Maximum filesystem entries read from any single directory. */
+  maxEntriesPerDirectory?: number;
+  /** Maximum directories visited while sampling one package. */
+  maxDirectoriesPerPackage?: number;
+  /** Maximum workspace roots retained in the profile cache. */
+  maxCacheEntries?: number;
 }
