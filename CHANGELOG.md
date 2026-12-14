@@ -60,6 +60,27 @@ and this project adheres to
   start-screen/status skill counts include enabled built-ins. Built-in skills
   are still not exposed as slash commands, so the command palette is unchanged.
 
+### Fixed
+
+- **Project detection containment, cache freshness, and bounded scans
+  (`@m31a/core`, `#192`):** Workspace-pattern expansion now canonicalizes the
+  workspace root and rejects traversal, absolute/drive-qualified, and symlinked
+  paths with proper relative-path containment checks, so a malicious workspace
+  declaration can never steer detection outside the opened project. Directory
+  enumeration is incremental and bounded (entries per directory, directories per
+  package, glob expansion, cache size) with truncation reported on the profile,
+  and sampled source directories are tracked so additions/removals/renames
+  invalidate cached profiles instead of serving stale detections.
+- **Package-aware skill matching (`@m31a/core`, `#192`):** Monorepo matching now
+  resolves the targeted package from explicit paths, task path/name mentions,
+  and framework mentions, and scopes framework-specific skills to that package —
+  a Next.js task in `apps/frontend` no longer receives Vue or Express guidance
+  from sibling packages, and genuinely ambiguous tasks stay framework-neutral
+  instead of silently picking a package. Bare words like "next" or "nest" no
+  longer count as framework mentions, and the profile-only advertisement
+  fallback no longer surfaces unrelated domains (database, mobile, DevOps,
+  documentation, testing) from project evidence alone.
+
 ## [v2.5.1] - 2026-12-14
 
 ### Added
