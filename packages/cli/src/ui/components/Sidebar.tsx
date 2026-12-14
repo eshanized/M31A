@@ -289,7 +289,9 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
 
           {selectedItemIds.has('mcp-status') &&
             uiState.mcpStatusPanelVisible && (
-              <McpSidebarSection compact={compact} />
+              <McpSidebarSection
+                compact={compact || isShortTerminal || width < 32}
+              />
             )}
 
           {showUserIdentity &&

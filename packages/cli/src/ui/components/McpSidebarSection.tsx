@@ -66,7 +66,9 @@ export const McpSidebarSection: React.FC<McpSidebarSectionProps> = ({
         justifyContent="space-between"
         width="100%"
       >
-        <Text bold color={theme.text.primary}>MCP</Text>
+        <Text bold color={theme.text.primary}>
+          MCP
+        </Text>
         <Text
           color={issueCount > 0 ? theme.status.warning : theme.status.success}
           wrap="truncate-end"
@@ -86,12 +88,14 @@ export const McpSidebarSection: React.FC<McpSidebarSectionProps> = ({
                 : server.sessionDisabled
                   ? 'Disabled for this session'
                   : 'Disabled';
-            const displayColor = server.policyBlocked || !server.enabled
-              ? theme.status.warning
-              : connectionColor(server.connection);
-            const scopeText = server.overriddenScopes.length > 0
-              ? `${server.scope} (overrides ${server.overriddenScopes.join(', ')})`
-              : server.scope;
+            const displayColor =
+              server.policyBlocked || !server.enabled
+                ? theme.status.warning
+                : connectionColor(server.connection);
+            const scopeText =
+              server.overriddenScopes.length > 0
+                ? `${server.scope} (overrides ${server.overriddenScopes.join(', ')})`
+                : server.scope;
             const capabilityText = [
               `${server.toolCount} tools`,
               `${server.promptCount} prompts`,
@@ -135,7 +139,8 @@ export const McpSidebarSection: React.FC<McpSidebarSectionProps> = ({
                     color={
                       server.auth === 'authenticated'
                         ? theme.status.success
-                        : server.auth === 'unauthenticated' || server.auth === 'expired'
+                        : server.auth === 'unauthenticated' ||
+                            server.auth === 'expired'
                           ? theme.status.warning
                           : theme.text.secondary
                     }

@@ -1964,7 +1964,8 @@ const AppContainerImpl = ({
   const [showErrorDetails, setShowErrorDetails] = useState<boolean>(false);
   const [showFullTodos, setShowFullTodos] = useState<boolean>(false);
   const [renderMarkdown, setRenderMarkdown] = useState<boolean>(true);
-  const [mcpStatusPanelVisible, setMcpStatusPanelVisible] = useState<boolean>(true);
+  const [mcpStatusPanelVisible, setMcpStatusPanelVisible] =
+    useState<boolean>(true);
 
   const handleExitRepeat = useCallback(
     async (count: number) => {

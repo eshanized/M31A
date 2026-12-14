@@ -656,7 +656,8 @@ export const commandDescriptions: Readonly<Record<Command, string>> = {
     'Toggle the debug console for detailed error information.',
   [Command.SHOW_FULL_TODOS]: 'Toggle the full TODO list.',
   [Command.TOGGLE_MARKDOWN]: 'Toggle Markdown rendering.',
-  [Command.TOGGLE_MCP_STATUS]: 'Show or hide the MCP status section in the sidebar.',
+  [Command.TOGGLE_MCP_STATUS]:
+    'Show or hide the MCP status section in the sidebar.',
   [Command.TOGGLE_COPY_MODE]: 'Toggle copy mode when in alternate buffer mode.',
   [Command.TOGGLE_MOUSE_MODE]: 'Toggle mouse mode (scrolling and clicking).',
   [Command.TOGGLE_YOLO]: 'Toggle YOLO (auto-approval) mode for tool calls.',

@@ -13,7 +13,11 @@ import {
   MCPOAuthTokenStorage,
   mcpServerRequiresOAuth,
 } from '@m31a/core';
-import { useSettings, useSettingsStore, type SettingsState } from '../contexts/SettingsContext.js';
+import {
+  useSettings,
+  useSettingsStore,
+  type SettingsState,
+} from '../contexts/SettingsContext.js';
 import { McpServerEnablementManager } from '../../config/mcp/mcpServerEnablement.js';
 
 export type McpServerScope =
@@ -32,7 +36,12 @@ export interface McpServerSidebarStatus {
   sessionDisabled: boolean;
   policyBlocked: boolean;
   policyReason?: string;
-  auth: 'authenticated' | 'unauthenticated' | 'expired' | 'not-applicable' | 'unknown';
+  auth:
+    | 'authenticated'
+    | 'unauthenticated'
+    | 'expired'
+    | 'not-applicable'
+    | 'unknown';
   toolCount: number;
   promptCount: number;
   resourceCount: number;
@@ -50,8 +59,10 @@ export function resolveMcpServerScope(
   server: MCPServerConfig,
   settings: SettingsState,
 ): { scope: McpServerScope; overriddenScopes: string[] } {
-  const has = (servers: Record<string, unknown> | undefined) =>
-    Boolean(servers && Object.prototype.hasOwnProperty.call(servers, name));
+  const has = (servers: unknown) =>
+    typeof servers === 'object' &&
+    servers !== null &&
+    Object.prototype.hasOwnProperty.call(servers, name);
 
   const origins: Array<{ label: McpServerScope; priority: number }> = [];
   const adminMcp = settings.merged.admin?.mcp;
@@ -63,16 +74,19 @@ export function resolveMcpServerScope(
     // even when the administrator did not inject a required server.
     origins.push({ label: 'System / Admin', priority: 60 });
   }
-  if (has(settings.system.settings.mcpServers as Record<string, unknown> | undefined)) {
+  if (has(settings.system.settings.mcpServers)) {
     origins.push({ label: 'System / Admin', priority: 50 });
   }
-  if (settings.isTrusted && has(settings.workspace.settings.mcpServers as Record<string, unknown> | undefined)) {
+  if (
+    settings.isTrusted &&
+    has(settings.workspace.settings.mcpServers)
+  ) {
     origins.push({ label: 'Project', priority: 40 });
   }
-  if (has(settings.user.settings.mcpServers as Record<string, unknown> | undefined)) {
+  if (has(settings.user.settings.mcpServers)) {
     origins.push({ label: 'User / Global', priority: 30 });
   }
-  if (has(settings.systemDefaults.settings.mcpServers as Record<string, unknown> | undefined)) {
+  if (has(settings.systemDefaults.settings.mcpServers)) {
     origins.push({ label: 'System / Admin', priority: 20 });
   }
   if (server.extension) {
@@ -85,9 +99,9 @@ export function resolveMcpServerScope(
 
   origins.sort((a, b) => b.priority - a.priority);
   const scope = origins[0]!.label;
-  const overriddenScopes = [...new Set(
-    origins.slice(1).map((origin) => origin.label),
-  )].filter((label) => label !== scope);
+  const overriddenScopes = [
+    ...new Set(origins.slice(1).map((origin) => origin.label)),
+  ].filter((label) => label !== scope);
 
   return { scope, overriddenScopes };
 }
@@ -107,7 +121,9 @@ export function useMcpStatus(config: Config) {
   const [enablement, setEnablement] = useState<
     Record<string, { enabled: boolean; isSessionDisabled: boolean }>
   >({});
-  const [auth, setAuth] = useState<Record<string, McpServerSidebarStatus['auth']>>({});
+  const [auth, setAuth] = useState<
+    Record<string, McpServerSidebarStatus['auth']>
+  >({});
 
   useEffect(() => {
     const refresh = () => {
@@ -206,11 +222,14 @@ export function useMcpStatus(config: Config) {
     return () => {
       cancelled = true;
     };
-  }, [config, serverNameKey, revision]);
+  }, [config, serverNameKey, revision, settings]);
 
   const managerBlocked = manager?.getBlockedMcpServers() ?? [];
   const blockedByName = new Map(
-    managerBlocked.map((server) => [server.name.toLowerCase(), server.extensionName]),
+    managerBlocked.map((server) => [
+      server.name.toLowerCase(),
+      server.extensionName,
+    ]),
   );
   const adminMcp = settings.merged.admin?.mcp;
   const adminAllowlist = adminMcp?.config;
@@ -243,9 +262,10 @@ export function useMcpStatus(config: Config) {
         (prompt) =>
           'serverName' in prompt && prompt.serverName === name,
       );
-    const resources = manager
-      ?.getAllResources()
-      .filter((resource) => resource.serverName === name) ?? [];
+    const resources =
+      manager
+        ?.getAllResources()
+        .filter((resource) => resource.serverName === name) ?? [];
     const connection = getMCPServerStatus(name);
 
     let policyReason: string | undefined;
@@ -256,10 +276,17 @@ export function useMcpStatus(config: Config) {
     } else if (
       hasAdminAllowlist &&
       !Object.prototype.hasOwnProperty.call(adminAllowlist, name) &&
-      Object.prototype.hasOwnProperty.call(settings.merged.mcpServers ?? {}, name)
+      Object.prototype.hasOwnProperty.call(
+        settings.merged.mcpServers ?? {},
+        name,
+      )
     ) {
       policyReason = 'Excluded by administrator MCP allowlist';
-    } else if (allowedNames && allowedNames.length > 0 && !isListed(allowedNames, name)) {
+    } else if (
+      allowedNames &&
+      allowedNames.length > 0 &&
+      !isListed(allowedNames, name)
+    ) {
       policyReason = 'Not included in mcp.allowed';
     } else if (isListed(excludedNames, name)) {
       policyReason = 'Included in mcp.excluded';
@@ -275,11 +302,11 @@ export function useMcpStatus(config: Config) {
       sessionDisabled: enabledState.isSessionDisabled,
       policyBlocked,
       policyReason,
-      auth: auth[name] ?? (
-        server.oauth?.enabled || mcpServerRequiresOAuth.has(name)
+      auth:
+        auth[name] ??
+        (server.oauth?.enabled || mcpServerRequiresOAuth.has(name)
           ? 'unknown'
-          : 'not-applicable'
-      ),
+          : 'not-applicable'),
       toolCount: tools.length,
       promptCount: prompts.length,
       resourceCount: resources.length,
