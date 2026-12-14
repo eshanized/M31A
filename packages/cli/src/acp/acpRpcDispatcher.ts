@@ -1,4 +1,12 @@
-import { type AgentLoopContext, AuthType, getVersion } from '@m31a/core';
+import {
+  type AgentLoopContext,
+  AuthType,
+  getProviderMetadata,
+  getVersion,
+  isBuiltInProviderId,
+  listBuiltInProviderMetadata,
+  normalizeProviderId,
+} from '@m31a/core';
 import * as acp from '@agentclientprotocol/sdk';
 import { z } from 'zod';
 import { SettingScope, type LoadedSettings } from '../config/settings.js';
@@ -11,6 +19,7 @@ export class M31aAgent {
   private apiKey: string | undefined;
   private baseUrl: string | undefined;
   private customHeaders: Record<string, string> | undefined;
+  private providerId: string | undefined;
   private sessionManager: AcpSessionManager;
 
   constructor(
@@ -33,18 +42,39 @@ export class M31aAgent {
       this.sessionManager.setClientCapabilities(args.clientCapabilities);
     }
 
+    // Advertise every built-in provider plus any configured custom providers.
+    // The legacy NIM method id (`nvidia-nim`, also `AuthType.USE_NVIDIA_NIM`)
+    // is retained first for compatibility with existing clients.
+    const customProviderIds = Object.keys(
+      this.context.config?.getProviders?.() ?? {},
+    ).filter((id) => !isBuiltInProviderId(id));
     const authMethods = [
-      {
-        id: AuthType.USE_NVIDIA_NIM,
-        name: 'NVIDIA NIM API key',
-        description:
-          'Use an NVIDIA_API_KEY with NVIDIA NIM (https://integrate.api.nvidia.com/v1)',
+      ...listBuiltInProviderMetadata().map((meta) => ({
+        id: meta.id,
+        name: `${meta.displayName} API key`,
+        description: `Use a ${meta.apiKeyEnvVar ?? 'configured credential'} with ${meta.displayName} (${meta.defaultBaseUrl})`,
         _meta: {
           'api-key': {
-            provider: 'nvidia-nim',
+            provider: meta.id,
           },
         },
-      },
+      })),
+      ...customProviderIds.map((id) => {
+        const meta = getProviderMetadata(id);
+        const configuredBaseUrl =
+          this.context.config?.getProviders?.()[id]?.baseUrl;
+        const displayName = meta?.displayName ?? id;
+        return {
+          id,
+          name: `${displayName} API key`,
+          description: `Use your configured credential with ${displayName} (${configuredBaseUrl ?? meta?.defaultBaseUrl ?? 'custom endpoint'})`,
+          _meta: {
+            'api-key': {
+              provider: id,
+            },
+          },
+        };
+      }),
     ];
 
     await this.context.config.initialize();
@@ -79,19 +109,27 @@ export class M31aAgent {
     const apiKey =
       typeof meta?.['api-key'] === 'string' ? meta['api-key'] : undefined;
 
-    let method: AuthType;
-    // Refresh auth with the requested method
-    // This will reuse existing credentials if they're valid,
-    // or perform new authentication if needed
+    let providerId: string;
+    // Refresh auth with the requested method. Method ids are provider ids:
+    // the legacy `AuthType.USE_NVIDIA_NIM` value (`nvidia-nim`) remains valid,
+    // as do all built-in and configured custom provider ids. The legacy auth
+    // marker is kept for `selectedType` compatibility; the provider id is the
+    // authority and is passed to `refreshAuth` explicitly.
+    const method: AuthType = AuthType.USE_NVIDIA_NIM;
     try {
-      const parsedMethod = z.nativeEnum(AuthType).safeParse(methodId);
-      if (!parsedMethod.success) {
+      providerId = normalizeProviderId(methodId);
+      const knownProviderIds = new Set([
+        ...listBuiltInProviderMetadata().map((m) => m.id),
+        ...Object.keys(this.context.config?.getProviders?.() ?? {}).map((id) =>
+          normalizeProviderId(id),
+        ),
+      ]);
+      if (!providerId || !knownProviderIds.has(providerId)) {
         throw new acp.RequestError(
           -32602,
-          `Invalid authentication method "${methodId}": ${parsedMethod.error.message}`,
+          `Invalid authentication method "${methodId}". Advertised methods: ${[...knownProviderIds].join(', ')}.`,
         );
       }
-      method = parsedMethod.data;
 
       if (apiKey) {
         this.apiKey = apiKey;
@@ -127,6 +165,7 @@ export class M31aAgent {
         apiKey ?? this.apiKey,
         baseUrl,
         headers,
+        providerId,
       );
     } catch (e) {
       if (e instanceof acp.RequestError) {
@@ -134,11 +173,13 @@ export class M31aAgent {
       }
       throw new acp.RequestError(-32000, getAcpErrorMessage(e));
     }
+    this.providerId = providerId;
     this.settings.setValue(
       SettingScope.User,
       'security.auth.selectedType',
       method,
     );
+    this.settings.setValue(SettingScope.User, 'model.provider', providerId);
   }
 
   private getAuthDetails(): AuthDetails {
@@ -146,6 +187,7 @@ export class M31aAgent {
       apiKey: this.apiKey,
       baseUrl: this.baseUrl,
       customHeaders: this.customHeaders,
+      providerId: this.providerId,
     };
   }
 

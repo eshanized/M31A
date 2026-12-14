@@ -10,7 +10,7 @@ import {
 } from './types.js';
 
 function getStashService(): PromptStashService {
-  return new PromptStashService(Storage.getGlobalM31aDir());
+  return new PromptStashService(Storage.getGlobalRuntimeDir());
 }
 
 async function listStashAction(): Promise<MessageActionReturn> {

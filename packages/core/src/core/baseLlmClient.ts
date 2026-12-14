@@ -195,13 +195,29 @@ export class BaseLlmClient {
     if (!texts || texts.length === 0) {
       return [];
     }
+    const embeddingModel = this.config.getEmbeddingModel();
+    if (!embeddingModel) {
+      const embeddingProvider =
+        typeof this.config.getEmbeddingProviderId === 'function'
+          ? this.config.getEmbeddingProviderId()
+          : 'the active provider';
+      throw new Error(
+        `Embeddings are not configured for provider "${embeddingProvider}". ` +
+          `Set model.embeddingModel (or M31A_EMBEDDING_MODEL), or configure model.embeddingProvider ` +
+          `with an embedding-capable provider such as NVIDIA NIM (nvidia/nv-embed-v1).`,
+      );
+    }
     const embedModelParams: EmbedContentParameters = {
-      model: this.config.getEmbeddingModel(),
+      model: embeddingModel,
       contents: texts,
     };
 
+    const embeddingGenerator =
+      typeof this.config.getEmbeddingContentGenerator === 'function'
+        ? await this.config.getEmbeddingContentGenerator()
+        : this.getActiveContentGenerator();
     const embedContentResponse =
-      await this.getActiveContentGenerator().embedContent(embedModelParams);
+      await embeddingGenerator.embedContent(embedModelParams);
     if (
       !embedContentResponse.embeddings ||
       embedContentResponse.embeddings.length === 0

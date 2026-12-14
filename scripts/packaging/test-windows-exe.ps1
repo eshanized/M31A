@@ -12,7 +12,10 @@ param(
   [string]$PreviousExpectedVersion = "",
 
   [Parameter(Mandatory = $false)]
-  [string]$PortableZipPath = ""
+  [string]$PortableZipPath = "",
+
+  [Parameter(Mandatory = $false)]
+  [switch]$ExpectSigned
 )
 
 $ErrorActionPreference = 'Stop'
@@ -53,6 +56,19 @@ function Invoke-CliChecked {
     ExitCode = $proc.ExitCode
     Stdout   = $stdoutTask.GetAwaiter().GetResult()
     Stderr   = $stderrTask.GetAwaiter().GetResult()
+  }
+}
+
+function Assert-Authenticode {
+  param(
+    [string]$Path,
+    [bool]$ExpectSigned
+  )
+  $sig = Get-AuthenticodeSignature -LiteralPath $Path
+  $signer = if ($sig.SignerCertificate) { $sig.SignerCertificate.Subject } else { '(none)' }
+  Write-Host "Authenticode: $Path => Status=$($sig.Status) Signer=$signer"
+  if ($ExpectSigned -and $sig.Status -ne 'Valid') {
+    throw "Expected a valid Authenticode signature on $Path (got $($sig.Status): $($sig.StatusMessage))"
   }
 }
 
@@ -131,6 +147,7 @@ try {
 
   Write-Host "Installing/updating standalone portable EXE ($ExeAbs, version $ExpectedVersion) into $InstallDir..."
   Copy-Item -LiteralPath $ExeAbs -Destination $targetExe -Force
+  Assert-Authenticode -Path $targetExe -ExpectSigned $ExpectSigned
   Assert-ExeRuntime -BinaryPath $targetExe -VersionToVerify $ExpectedVersion -CheckWorker $true
 
   if ($PortableZipPath) {
@@ -143,6 +160,7 @@ try {
       if (-not (Test-Path $zipExe) -or -not (Test-Path (Join-Path $zipExtractDir 'worker\worker-entry.js'))) {
         throw "Portable ZIP archive missing m31a.exe or worker\worker-entry.js in $zipExtractDir"
       }
+      Assert-Authenticode -Path $zipExe -ExpectSigned $ExpectSigned
       Assert-ExeRuntime -BinaryPath $zipExe -VersionToVerify $ExpectedVersion -CheckWorker $true
       Write-Host "Verified portable ZIP extraction and execution in path with spaces ($zipExtractDir)."
     } finally {

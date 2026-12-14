@@ -241,6 +241,36 @@ describe('<OpenRouterQuotaDisplay />', () => {
     rendered.unmount();
   });
 
+  it('retains the last quota snapshot and marks it stale after a failed refresh', async () => {
+    const queue = createFetchQueue();
+    const rendered = await renderQuota(queue);
+    await vi.waitFor(() => {
+      expect(queue.fetchMock).toHaveBeenCalledTimes(1);
+    });
+
+    queue.resolveNext({ data: { free_model_daily_requests: DAILY } });
+    await waitFor(() => {
+      expect(rendered.lastFrame()).toContain('38/50');
+    });
+
+    // A server rate-limit event requests an immediate refresh of the existing
+    // snapshot. A failed refresh must not discard the last known daily quota.
+    emitRateLimit({ limit: 20, remaining: 0 });
+    await vi.waitFor(() => {
+      expect(queue.fetchMock).toHaveBeenCalledTimes(2);
+    });
+    queue.resolveNextRaw(new Response('temporary failure', { status: 503 }));
+
+    await waitFor(() => {
+      const frame = rendered.lastFrame();
+      expect(frame).toContain('38/50');
+      expect(frame).toContain('stale');
+      expect(frame).toContain('server 429: 0 / 20');
+    });
+
+    rendered.unmount();
+  });
+
   it('clears server 429 details after a confirmed successful refresh', async () => {
     const queue = createFetchQueue();
     const rendered = await renderQuota(queue);

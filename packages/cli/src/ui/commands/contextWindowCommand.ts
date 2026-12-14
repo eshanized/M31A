@@ -1,6 +1,6 @@
 import {
-  DEFAULT_M31A_MODEL,
   formatTokenCountShort,
+  resolveModel,
   tokenLimit,
   type MessageActionReturn,
 } from '@m31a/core';
@@ -35,13 +35,23 @@ export const contextWindowCommand: SlashCommand = {
   action: async (context, args): Promise<MessageActionReturn> => {
     const trimmed = args.trim();
     const config = context.services.agentContext?.config;
-    const model = config?.getModel() ?? DEFAULT_M31A_MODEL;
+    const rawModel = config?.getModel() ?? '';
+    let model = rawModel || 'auto';
+    try {
+      model = resolveModel(model, config);
+    } catch {
+      // Keep the raw configured model when provider resolution is unavailable.
+    }
     const currentOverride =
       config?.getContextWindowOverride?.() ??
       context.services.settings.merged.model?.contextWindow;
 
     if (!trimmed) {
-      const effective = tokenLimit(model, currentOverride);
+      const effective = tokenLimit(
+        model,
+        currentOverride,
+        config?.getActiveProvider?.(),
+      );
       return {
         type: 'message',
         messageType: 'info',

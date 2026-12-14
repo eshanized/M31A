@@ -18,8 +18,11 @@ import {
   debugLogger,
   FatalSandboxError,
   M31A_DIR,
+  NVIDIA_NIM_PROVIDER_ID,
+  getProviderMetadata,
   homedir,
   isNodeError,
+  normalizeProviderId,
   resolveToRealPath,
 } from '@m31a/core';
 import { ConsolePatcher } from '../ui/utils/ConsolePatcher.js';
@@ -42,6 +45,128 @@ import { BUILTIN_SEATBELT_PROFILE_CONTENTS } from './sandboxBuiltinProfiles.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Provider-aware sandbox environment propagation.
+ *
+ * Forwards only the active provider's own credentials/configuration (resolved
+ * from provider metadata), the generic custom-provider env vars for custom
+ * providers, model selection, and — when separately configured — the
+ * embedding provider's credentials. Unrelated providers' secrets are never
+ * forwarded. The default provider remains NVIDIA NIM when nothing else is
+ * configured, preserving existing behavior.
+ */
+export function getSandboxProviderEnvVars(
+  cliConfig?: Config,
+  env: Record<string, string | undefined> = process.env,
+): Record<string, string> {
+  const vars: Record<string, string> = {};
+  const forward = (key: string | undefined) => {
+    const value = key ? env[key] : undefined;
+    if (key && value) {
+      vars[key] = value;
+    }
+  };
+
+  const activeProvider =
+    normalizeProviderId(
+      cliConfig?.getActiveProvider?.() ??
+        cliConfig?.getProvider?.() ??
+        env['M31A_PROVIDER'] ??
+        '',
+    ) || NVIDIA_NIM_PROVIDER_ID;
+
+  const meta = getProviderMetadata(activeProvider);
+  if (meta) {
+    forward(meta.apiKeyEnvVar);
+    forward(meta.baseUrlEnvVar);
+    forward(meta.modelEnvVar);
+    forward(meta.accountIdEnvVar);
+  } else {
+    // Custom provider described entirely by generic env vars.
+    forward('M31A_PROVIDER_BASE_URL');
+    forward('M31A_PROVIDER_API_KEY');
+    forward('M31A_PROVIDER_MODEL');
+    forward('M31A_PROVIDER_HEADERS');
+  }
+  vars['M31A_PROVIDER'] = activeProvider;
+
+  const embeddingProvider = normalizeProviderId(
+    env['M31A_EMBEDDING_PROVIDER']?.trim() ?? '',
+  );
+  if (embeddingProvider) {
+    vars['M31A_EMBEDDING_PROVIDER'] = embeddingProvider;
+    forward('M31A_EMBEDDING_MODEL');
+    forward('M31A_EMBEDDING_BASE_URL');
+    if (embeddingProvider !== activeProvider) {
+      const embeddingMeta = getProviderMetadata(embeddingProvider);
+      if (embeddingMeta) {
+        forward(embeddingMeta.apiKeyEnvVar);
+        forward(embeddingMeta.baseUrlEnvVar);
+        forward(embeddingMeta.modelEnvVar);
+        forward(embeddingMeta.accountIdEnvVar);
+      }
+    }
+  }
+
+  forward('M31A_MODEL');
+  return vars;
+}
+
+/**
+ * Dedicated in-container path for persistent runtime state (issue #179).
+ * The Docker/Podman launcher bind-mounts a stable host directory here and
+ * sets `M31A_RUNTIME_DIR` to it in the container, so sessions, checkpoints,
+ * and the project registry survive container recreation. This is separate
+ * from the ephemeral sanitized-settings mount at `/home/node/.m31a`.
+ */
+export const SANDBOX_CONTAINER_RUNTIME_DIR = '/home/node/.m31a-runtime';
+
+/**
+ * Resolves the stable host directory backing container runtime state.
+ *
+ * Defaults to `<home>/.m31a/sandbox-runtime` (respecting `M31A_HOME` via
+ * `homedir()`), so sandboxed sessions persist across invocations without
+ * mounting the host `~/.m31a` root (which holds OAuth credentials and other
+ * sensitive configuration). An absolute `M31A_RUNTIME_DIR` in `env`
+ * overrides the default; relative values and values that would expose the
+ * host `~/.m31a` directory itself are rejected.
+ */
+export function resolveSandboxRuntimeDir(
+  env: Record<string, string | undefined> = process.env,
+): string {
+  const home = homedir();
+  const globalM31aDir = home ? path.join(home, M31A_DIR) : undefined;
+  const explicit = env['M31A_RUNTIME_DIR']?.trim();
+
+  if (explicit) {
+    if (!path.isAbsolute(explicit)) {
+      throw new FatalSandboxError(
+        `M31A_RUNTIME_DIR must be an absolute path for container sandboxing, got '${explicit}'`,
+      );
+    }
+    const resolved = path.resolve(explicit);
+    if (globalM31aDir) {
+      const globalResolved = path.resolve(globalM31aDir);
+      const exposesGlobalDir =
+        resolved === globalResolved ||
+        globalResolved.startsWith(resolved + path.sep) ||
+        resolved === path.resolve(home);
+      if (exposesGlobalDir) {
+        throw new FatalSandboxError(
+          'M31A_RUNTIME_DIR must not be the host ~/.m31a directory or its parent directory; ' +
+            'choose a dedicated runtime directory so host credentials are not exposed to the sandbox',
+        );
+      }
+    }
+    return resolved;
+  }
+
+  if (home) {
+    return path.join(home, M31A_DIR, 'sandbox-runtime');
+  }
+  return path.join(os.tmpdir(), 'm31a-sandbox-runtime');
 }
 
 const execAsync = promisify(exec);
@@ -474,7 +599,7 @@ export async function start_sandbox(
     }
 
     if (config.command === 'lxc') {
-      return await start_lxc_sandbox(config, nodeArgs, cliArgs);
+      return await start_lxc_sandbox(config, nodeArgs, cliArgs, cliConfig);
     }
 
     // runsc uses docker with --runtime=runsc
@@ -600,7 +725,9 @@ export async function start_sandbox(
 
     // Sanitize user settings before mounting into the sandbox container.
     // We STRICTLY do NOT mount ~/.m31a root directory or sensitive credential files
-    // (oauth_creds.json, .env, etc.). We only mount the sanitized settings file as read-only (:ro).
+    // (oauth_creds.json, .env, etc.). Sanitized settings go in the ephemeral
+    // temp directory below (deleted on exit); persistent runtime state uses
+    // the separate stable mount further down (issue #179).
     const userHomeDirOnHost = homedir();
     let rawSettings: Record<string, unknown> = {};
 
@@ -641,6 +768,23 @@ export async function start_sandbox(
     args.push('--env', 'HOME=/home/node');
 
     args.push('--volume', `${sandboxTmpDir}:${userSettingsDirInSandbox}:rw`);
+
+    // Mount the persistent host runtime directory at a dedicated container
+    // path (issue #179). Unlike the ephemeral settings directory above,
+    // this directory is intentionally NOT deleted on exit, so sessions,
+    // checkpoints, and project state survive container recreation. The
+    // host ~/.m31a root (credentials, unsanitized settings) is never
+    // mounted; only this dedicated runtime subdirectory is.
+    const hostRuntimeDir = resolveSandboxRuntimeDir();
+    fs.mkdirSync(hostRuntimeDir, { recursive: true });
+    try {
+      fs.chmodSync(hostRuntimeDir, 0o700);
+    } catch {
+      // Silently ignore permission errors on non-POSIX filesystems
+    }
+    const containerRuntimeDir = getContainerPath(SANDBOX_CONTAINER_RUNTIME_DIR);
+    args.push('--volume', `${hostRuntimeDir}:${containerRuntimeDir}:rw`);
+    args.push('--env', `M31A_RUNTIME_DIR=${containerRuntimeDir}`);
 
     // mount paths listed in SANDBOX_MOUNTS
     if (process.env['SANDBOX_MOUNTS']) {
@@ -768,23 +912,12 @@ export async function start_sandbox(
       args.push('--env', `M31A_TEST_VAR=${process.env['M31A_TEST_VAR']}`);
     }
 
-    // copy NVIDIA NIM credentials and model overrides
-    if (process.env['NVIDIA_API_KEY']) {
-      args.push('--env', `NVIDIA_API_KEY=${process.env['NVIDIA_API_KEY']}`);
-    }
-    if (process.env['NVIDIA_NIM_BASE_URL']) {
-      args.push(
-        '--env',
-        `NVIDIA_NIM_BASE_URL=${process.env['NVIDIA_NIM_BASE_URL']}`,
-      );
-    }
-    if (process.env['NVIDIA_NIM_MODEL']) {
-      args.push('--env', `NVIDIA_NIM_MODEL=${process.env['NVIDIA_NIM_MODEL']}`);
-    }
-
-    // copy M31A_MODEL
-    if (process.env['M31A_MODEL']) {
-      args.push('--env', `M31A_MODEL=${process.env['M31A_MODEL']}`);
+    // Forward only the active provider's credentials/configuration (plus
+    // embedding provider configuration when set).
+    for (const [key, value] of Object.entries(
+      getSandboxProviderEnvVars(cliConfig),
+    )) {
+      args.push('--env', `${key}=${value}`);
     }
 
     // copy COLORTERM and TERM to try to maintain terminal setup
@@ -1074,6 +1207,7 @@ async function start_lxc_sandbox(
   config: SandboxConfig,
   nodeArgs: string[] = [],
   cliArgs: string[] = [],
+  cliConfig?: Config,
 ): Promise<number> {
   const containerName = config.image || 'm31a-sandbox';
   const workdir = path.resolve(process.cwd());
@@ -1229,10 +1363,8 @@ async function start_lxc_sandbox(
     // Build the environment variable arguments for `lxc exec`.
     const envArgs: string[] = [];
     const envVarsToForward: Record<string, string | undefined> = {
-      NVIDIA_API_KEY: process.env['NVIDIA_API_KEY'],
-      NVIDIA_NIM_BASE_URL: process.env['NVIDIA_NIM_BASE_URL'],
-      NVIDIA_NIM_MODEL: process.env['NVIDIA_NIM_MODEL'],
-      M31A_MODEL: process.env['M31A_MODEL'],
+      // Same provider-aware propagation as the Docker path.
+      ...getSandboxProviderEnvVars(cliConfig),
       TERM: process.env['TERM'],
       COLORTERM: process.env['COLORTERM'],
       TERM_PROGRAM: process.env['TERM_PROGRAM'],

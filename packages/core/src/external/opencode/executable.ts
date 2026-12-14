@@ -7,10 +7,7 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
-
-const execFileAsync = promisify(execFile);
+import { execa } from 'execa';
 
 export type SupportedPlatform = NodeJS.Platform;
 
@@ -42,22 +39,24 @@ export interface OpenCodeExecutableDetection {
   error?: string;
 }
 
+/**
+ * Execute an argv vector without shell parsing. execa's Windows spawn layer
+ * handles .cmd/.bat shims with escaped arguments; native executables continue
+ * to be launched directly.
+ */
 export const defaultCommandRunner: CommandRunner = async (
   command,
   args,
   options,
 ) => {
-  const { stdout, stderr } = await execFileAsync(command, args, {
+  const { stdout, stderr } = await execa(command, args, {
     cwd: options?.cwd,
     timeout: options?.timeoutMs ?? 10000,
     maxBuffer: 16 * 1024 * 1024,
     env: options?.env ?? process.env,
     windowsHide: true,
   });
-  return {
-    stdout: typeof stdout === 'string' ? stdout : String(stdout),
-    stderr: typeof stderr === 'string' ? stderr : String(stderr),
-  };
+  return { stdout, stderr };
 };
 
 function defaultIsExecutable(

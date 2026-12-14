@@ -20,8 +20,10 @@ import {
   parseVersion,
   renderTemplate,
   REQUIRED_COMPANION_DIRS,
+  requireMsiVersion,
   resolveArtifactPaths,
   validatePayloadDir,
+  WINDOWS_UPGRADE_CODE,
 } from '../packaging/metadata.mjs';
 
 const REPO_ROOT = resolve(import.meta.dirname, '../..');
@@ -71,6 +73,9 @@ describe('packaging metadata and templates', () => {
   });
 
   it('resolves deterministic release filenames per platform and arch', () => {
+    // Artifact paths are host filesystem paths (path.join in
+    // resolveArtifactPaths), so expectations must use the host separator:
+    // hardcoding '/out/...' fails on Windows.
     expect(
       resolveArtifactPaths({
         rawVersion: '0.2.3',
@@ -78,9 +83,9 @@ describe('packaging metadata and templates', () => {
         outDir: '/out',
       }),
     ).toEqual({
-      deb: '/out/m31a_0.2.3_amd64.deb',
-      rpm: '/out/m31a-0.2.3.x86_64.rpm',
-      arch: '/out/m31a-0.2.3-x86_64.pkg.tar.zst',
+      deb: join('/out', 'm31a_0.2.3_amd64.deb'),
+      rpm: join('/out', 'm31a-0.2.3.x86_64.rpm'),
+      arch: join('/out', 'm31a-0.2.3-x86_64.pkg.tar.zst'),
     });
 
     expect(
@@ -90,8 +95,8 @@ describe('packaging metadata and templates', () => {
         outDir: '/out',
       }),
     ).toEqual({
-      deb: '/out/m31a_0.2.3_arm64.deb',
-      rpm: '/out/m31a-0.2.3.aarch64.rpm',
+      deb: join('/out', 'm31a_0.2.3_arm64.deb'),
+      rpm: join('/out', 'm31a-0.2.3.aarch64.rpm'),
     });
 
     expect(
@@ -101,8 +106,8 @@ describe('packaging metadata and templates', () => {
         outDir: '/out',
       }),
     ).toEqual({
-      pkg: '/out/m31a-v0.2.3-darwin-arm64.pkg',
-      dmg: '/out/m31a-v0.2.3-darwin-arm64.dmg',
+      pkg: join('/out', 'm31a-v0.2.3-darwin-arm64.pkg'),
+      dmg: join('/out', 'm31a-v0.2.3-darwin-arm64.dmg'),
     });
 
     expect(
@@ -112,10 +117,62 @@ describe('packaging metadata and templates', () => {
         outDir: '/out',
       }),
     ).toEqual({
-      exe: '/out/m31a-v0.2.3-win32-x64.exe',
+      exe: join('/out', 'm31a-v0.2.3-win32-x64.exe'),
+      msi: join('/out', 'm31a-v0.2.3-win32-x64.msi'),
+      zip: join('/out', 'm31a-v0.2.3-win32-x64.zip'),
     });
 
     expect(() => getTargetInfo('alpine-x64')).toThrow(/Unsupported target/);
+  });
+
+  it('resolves MSI versions only for stable releases and keeps the UpgradeCode stable', () => {
+    expect(formatTargetVersions('0.2.3').msiVersion).toBe('0.2.3');
+    expect(formatTargetVersions('0.2.3').msiSupported).toBe(true);
+    expect(formatTargetVersions('v0.2.3-nightly.1').msiVersion).toBeNull();
+    expect(formatTargetVersions('v0.2.3-nightly.1').msiSupported).toBe(false);
+    expect(() => requireMsiVersion('v0.2.3-nightly.1')).toThrow(/prerelease/);
+    expect(requireMsiVersion('0.2.3')).toBe('0.2.3');
+    // Prerelease artifact resolution must not advertise an MSI.
+    expect(
+      resolveArtifactPaths({
+        rawVersion: 'v0.2.3-nightly.1',
+        target: 'win32-x64',
+        outDir: '/out',
+      }),
+    ).toEqual({
+      exe: join('/out', 'm31a-v0.2.3-nightly.1-win32-x64.exe'),
+      zip: join('/out', 'm31a-v0.2.3-nightly.1-win32-x64.zip'),
+    });
+    expect(WINDOWS_UPGRADE_CODE).toBe('A9C4E12B-7B4F-4E91-8A54-3B2E9D6F1C80');
+  });
+
+  it('ships a complete chocolatey template with release tokens', () => {
+    const chocoDir = join(REPO_ROOT, 'packaging', 'chocolatey');
+    const nuspec = readFileSync(join(chocoDir, 'm31a.nuspec'), 'utf8');
+    expect(nuspec).toContain('<id>m31a</id>');
+    expect(nuspec).toContain('<version>__VERSION__</version>');
+    expect(nuspec).toContain('__RELEASE_NOTES_URL__');
+    expect(nuspec).toContain(
+      '<licenseUrl>https://github.com/eshanized/M31A/blob/master/LICENSE</licenseUrl>',
+    );
+
+    const install = readFileSync(
+      join(chocoDir, 'tools', 'chocolateyinstall.ps1'),
+      'utf8',
+    );
+    expect(install).toContain('Get-ChocolateyWebFile');
+    expect(install).toContain('Get-ChocolateyUnzip');
+    expect(install).toContain('__DOWNLOAD_URL__');
+    expect(install).toContain('__SHA256__');
+
+    const uninstall = readFileSync(
+      join(chocoDir, 'tools', 'chocolateyuninstall.ps1'),
+      'utf8',
+    );
+    expect(uninstall).toContain('m31a.exe');
+    for (const dir of REQUIRED_COMPANION_DIRS) {
+      expect(uninstall).toContain(`'${dir}'`);
+    }
   });
 
   it('validates complete SEA payload directories and fails on missing assets', () => {

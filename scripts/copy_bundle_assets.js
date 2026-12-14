@@ -99,4 +99,25 @@ if (existsSync(extensionExamplesSrc)) {
   console.log('Copied extension examples to bundle/examples/');
 }
 
+// 7. Copy the bundled terminal font (Cascadia Mono NF, OFL-1.1; see
+// assets/fonts/cascadia-mono-nf/README.md). The fonts ship in bundle/fonts/
+// for the npm package, are embedded into the SEA binary by
+// scripts/build_binary.js, and are installed to system font directories by
+// the Linux packages. Fail closed: silently omitting them reintroduces
+// missing-glyph (tofu) rendering in Windows Terminal.
+const bundledFontsSrc = join(root, 'assets/fonts/cascadia-mono-nf');
+const bundledFontsDest = join(bundleDir, 'fonts');
+if (!existsSync(bundledFontsSrc)) {
+  console.error(
+    `Error: bundled Cascadia Mono NF fonts not found at ${bundledFontsSrc}.\n` +
+      `Run this from a complete checkout (assets/fonts/cascadia-mono-nf is tracked in git).`,
+  );
+  process.exit(1);
+}
+cpSync(bundledFontsSrc, bundledFontsDest, {
+  recursive: true,
+  dereference: true,
+});
+console.log('Copied Cascadia Mono NF fonts to bundle/fonts/');
+
 console.log('Assets copied to bundle/');

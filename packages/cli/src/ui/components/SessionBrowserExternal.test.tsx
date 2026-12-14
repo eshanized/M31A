@@ -114,6 +114,7 @@ describe('SessionBrowser external OpenCode integration', () => {
       version: '2.4.6',
       apiAccessible: true,
       discoveryScope: 'global',
+      error: 'Session discovery is incomplete; older sessions may be missing.',
       sessions: [
         {
           provider: 'opencode',
@@ -220,6 +221,7 @@ describe('SessionBrowser external OpenCode integration', () => {
       await waitUntilReady();
     });
     expect(lastFrame()).toContain('OpenCode External Sessions');
+    expect(lastFrame()).toContain('Session discovery is incomplete');
     expect(lastFrame()).toContain('Finish OpenCode integration');
     expect(lastFrame()).toContain('[ACTIVE]');
     expect(lastFrame()).toContain('[INTERRUPTED]');

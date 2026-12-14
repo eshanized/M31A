@@ -15,6 +15,12 @@ type PolicyConfig = Omit<ModelPolicy, 'actions' | 'stateTransitions'> & {
 export interface ModelPolicyOptions {
   previewEnabled?: boolean;
   isAutoSelection?: boolean;
+  /**
+   * Provider-resolved model for the chain. Callers must supply the active
+   * provider's resolved model; the NIM default is kept only as the legacy
+   * fallback for callers without provider context.
+   */
+  model?: string;
 }
 
 const DEFAULT_ACTIONS: ModelPolicyActionMap = {
@@ -57,7 +63,7 @@ export function getModelPolicyChain(
 
   return [
     definePolicy({
-      model: DEFAULT_M31A_MODEL,
+      model: options.model ?? DEFAULT_M31A_MODEL,
       isLastResort: true,
       ...(isAuto ? AUTO_ROUTING_OVERRIDES : {}),
     }),
@@ -68,10 +74,12 @@ export function createSingleModelChain(model: string): ModelPolicyChain {
   return [definePolicy({ model, isLastResort: true })];
 }
 
-export function getFlashLitePolicyChain(): ModelPolicyChain {
+export function getFlashLitePolicyChain(
+  model: string = DEFAULT_M31A_MODEL,
+): ModelPolicyChain {
   return [
     definePolicy({
-      model: DEFAULT_M31A_MODEL,
+      model,
       isLastResort: true,
       actions: SILENT_ACTIONS,
     }),

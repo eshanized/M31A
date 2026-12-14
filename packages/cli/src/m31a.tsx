@@ -40,7 +40,7 @@ import os from 'node:os';
 import dns from 'node:dns';
 import * as path from 'node:path';
 import * as fsPromises from 'node:fs/promises';
-import { start_sandbox } from './utils/sandbox.js';
+import { resolveSandboxRuntimeDir, start_sandbox } from './utils/sandbox.js';
 import { resolveFolderTrustForSandbox } from './utils/sandboxFolderTrust.js';
 import {
   loadSettings,
@@ -52,6 +52,10 @@ import {
   type TrustedFoldersError,
 } from './config/trustedFolders.js';
 import { getStartupWarnings } from './utils/startupWarnings.js';
+import {
+  ensureBundledFontInstalled,
+  WINDOWS_TERMINAL_FONT_HINT,
+} from './utils/bundledFont.js';
 import { getUserStartupWarnings } from './utils/userStartupWarnings.js';
 import { ConsolePatcher } from './ui/utils/ConsolePatcher.js';
 import { runNonInteractive } from './nonInteractiveCli.js';
@@ -531,6 +535,37 @@ export async function main() {
 
   const argv = await argvPromise;
 
+  // Align parent/child runtime storage for container sandboxes (issue #179).
+  // Session resolution below runs in this (parent) process before the
+  // sandbox hop, while the in-container child resolves the same selector
+  // again against the mounted runtime directory. Point both at the same
+  // persistent host runtime directory so `--resume` sees sandboxed
+  // sessions and `--list-sessions`/`--delete-session` operate on them.
+  // The container child already has SANDBOX set and skips this alignment.
+  let earlySandboxConfig: Awaited<ReturnType<typeof loadSandboxConfig>> =
+    undefined;
+  if (
+    !process.env['SANDBOX'] &&
+    !process.env['M31A_RUNTIME_DIR'] &&
+    (!argv.isCommand || argv.listSessions || argv.deleteSession)
+  ) {
+    try {
+      const cfg = await loadSandboxConfig(settings.merged, argv);
+      if (
+        cfg &&
+        (cfg.command === 'docker' ||
+          cfg.command === 'podman' ||
+          cfg.command === 'runsc')
+      ) {
+        earlySandboxConfig = cfg;
+        process.env['M31A_RUNTIME_DIR'] = resolveSandboxRuntimeDir();
+      }
+    } catch {
+      // Preserve existing behavior: invalid sandbox configuration is
+      // surfaced at the sandbox hop below for interactive runs.
+    }
+  }
+
   const { sessionId, resumedSessionData } = await resolveSessionId(
     argv.resume,
     argv.sessionId,
@@ -604,7 +639,10 @@ export async function main() {
       if (partialConfig.isInteractive()) {
         const interactiveAuthType =
           settings.merged.security.auth.selectedType || AuthType.USE_NVIDIA_NIM;
-        const err = await validateAuthMethod(interactiveAuthType);
+        const err = await validateAuthMethod(
+          interactiveAuthType,
+          partialConfig,
+        );
         if (err) {
           if (settings.merged.security.auth.selectedType) {
             throw new Error(err);
@@ -662,12 +700,33 @@ export async function main() {
     }
   }
 
+  // Install the bundled terminal font on Windows before a possible sandbox
+  // relaunch, so the host process performs the per-user install (the
+  // sandboxed child runs on Linux and would skip it). The result is
+  // surfaced as a one-time startup warning in the interactive UI below.
+  let bundledFontInstalled = false;
+  if (!argv.isCommand) {
+    const fontResult = await ensureBundledFontInstalled({
+      interactive:
+        partialConfig.isInteractive() &&
+        !!process.stdin.isTTY &&
+        !!process.stdout.isTTY,
+    });
+    bundledFontInstalled = fontResult.status === 'installed';
+    if (fontResult.status === 'failed') {
+      debugLogger.debug(
+        `Bundled font installation failed: ${fontResult.error}`,
+      );
+    }
+  }
+
   // hop into sandbox if we are outside and sandboxing is enabled
   if (!process.env['SANDBOX'] && !argv.isCommand) {
     const memoryArgs = settings.merged.advanced.autoConfigureMemory
       ? getNodeMemoryArgs(isDebugMode)
       : [];
-    const sandboxConfig = await loadSandboxConfig(settings.merged, argv);
+    const sandboxConfig =
+      earlySandboxConfig ?? (await loadSandboxConfig(settings.merged, argv));
     // We intentionally omit the list of extensions here because extensions
     // should not impact auth or setting up the sandbox.
     // TODO(jacobr): refactor loadCliConfig so there is a minimal version
@@ -866,6 +925,15 @@ export async function main() {
       ...(await getUserStartupWarnings(settings.merged, undefined, {
         isAlternateBuffer: useAlternateBuffer,
       })),
+      ...(bundledFontInstalled
+        ? [
+            {
+              id: 'bundled-font-installed',
+              message: WINDOWS_TERMINAL_FONT_HINT,
+              priority: WarningPriority.High,
+            },
+          ]
+        : []),
     ];
 
     cliStartupHandle?.end();

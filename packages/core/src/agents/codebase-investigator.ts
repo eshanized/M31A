@@ -5,7 +5,7 @@ import {
   LS_TOOL_NAME,
   READ_FILE_TOOL_NAME,
 } from '../tools/tool-names.js';
-import { DEFAULT_M31A_MODEL } from '../config/models.js';
+import { resolveInheritedAgentModel } from './utils.js';
 import { z } from 'zod';
 import type { Config } from '../config/config.js';
 import { ThinkingLevel } from '@m31a/genai';
@@ -41,7 +41,7 @@ const CodebaseInvestigationReportSchema = z.object({
 export const CodebaseInvestigatorAgent = (
   _config: Config,
 ): LocalAgentDefinition<typeof CodebaseInvestigationReportSchema> => {
-  const model = DEFAULT_M31A_MODEL;
+  const model = resolveInheritedAgentModel(_config);
 
   const listCommand =
     process.platform === 'win32'

@@ -192,24 +192,40 @@ jobs:
       - name: 'Compile Windows sandbox helper'
         shell: 'pwsh'
         run: |
-          $csc = @(
-            "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319\csc.exe",
-            "$env:SystemRoot\Microsoft.NET\Framework\v4.0.30319\csc.exe"
-          ) | Where-Object { Test-Path $_ } | Select-Object -First 1
-          if (-not $csc) {
-            $found = Get-ChildItem "$env:SystemRoot\Microsoft.NET" -Recurse -Filter 'csc.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
-            if ($found) { $csc = $found.FullName }
-          }
-          if (-not $csc) { throw 'csc.exe not found on runner; cannot compile M31aSandbox.cs' }
-          & $csc /nologo /target:exe /out:packages\core\src\sandbox\windows\M31aSandbox.exe packages\core\src\sandbox\windows\M31aSandbox.cs
+          $buildDir = Join-Path $env:RUNNER_TEMP 'm31a-sandbox-build'
+          $source = (Resolve-Path 'packages\core\src\sandbox\windows\M31aSandbox.cs').Path
+          $output = (Resolve-Path 'packages\core\src\sandbox\windows').Path
+          New-Item -ItemType Directory -Path $buildDir -Force | Out-Null
+          Copy-Item $source (Join-Path $buildDir 'M31aSandbox.cs') -Force
+          @'
+          <Project Sdk="Microsoft.NET.Sdk">
+            <PropertyGroup>
+              <OutputType>Exe</OutputType>
+              <TargetFramework>net8.0-windows</TargetFramework>
+              <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+              <EnableWindowsTargeting>true</EnableWindowsTargeting>
+              <UseAppHost>true</UseAppHost>
+              <Nullable>disable</Nullable>
+              <ImplicitUsings>disable</ImplicitUsings>
+            </PropertyGroup>
+            <ItemGroup>
+              <Compile Include="M31aSandbox.cs" />
+              <PackageReference Include="System.IO.FileSystem.AccessControl" Version="5.0.0" />
+            </ItemGroup>
+          </Project>
+          '@ | Set-Content (Join-Path $buildDir 'M31aSandbox.csproj') -Encoding utf8
+          Push-Location $buildDir
+          dotnet publish M31aSandbox.csproj --configuration Release --runtime win-x64 --self-contained true -p:PublishSingleFile=true --output (Join-Path $buildDir 'publish')
           if ($LASTEXITCODE -ne 0) { throw "M31aSandbox.cs compilation failed with exit code $LASTEXITCODE" }
+          Pop-Location
+          Copy-Item (Join-Path $buildDir 'publish\M31aSandbox.exe') (Join-Path $output 'M31aSandbox.exe') -Force
 
       - name: 'Run Windows sandbox tests'
         env:
           NO_COLOR: 'true'
           M31A_TRUST_WORKSPACE: 'true'
         run: |
-          npm run test:ci --workspace '@m31a/core' -- --coverage.enabled=false src/sandbox/windows/WindowsSandboxManager.test.ts src/services/sandboxManager.integration.test.ts
+          npm run test:ci --workspace '@m31a/core' -- --coverage.enabled=false src/sandbox/windows/WindowsSandboxManager.test.ts src/services/sandboxManager.integration.test.ts src/external/opencode/discovery.test.ts
 
   perf-regression:
     name: 'Performance Regression Unit & Scaling Checks'

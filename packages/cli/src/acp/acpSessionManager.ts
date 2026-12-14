@@ -1,6 +1,7 @@
 import {
   type Config,
   AuthType,
+  getProviderMetadata,
   MCPServerConfig,
   debugLogger,
   startupProfiler,
@@ -23,6 +24,7 @@ export interface AuthDetails {
   apiKey?: string;
   baseUrl?: string;
   customHeaders?: Record<string, string>;
+  providerId?: string;
 }
 
 export class AcpSessionManager {
@@ -82,17 +84,23 @@ export class AcpSessionManager {
         authDetails.apiKey,
         authDetails.baseUrl,
         authDetails.customHeaders,
+        authDetails.providerId,
       );
       isAuthenticated = true;
 
-      // Validate NVIDIA NIM API key
+      // Validate the active provider's credential generically.
       const contentGeneratorConfig = config.getContentGeneratorConfig();
+      const activeProviderId =
+        config.getActiveProvider?.() ?? authDetails.providerId ?? authType;
+      const providerMeta = activeProviderId
+        ? getProviderMetadata(activeProviderId)
+        : undefined;
       if (
-        authType === AuthType.USE_NVIDIA_NIM &&
+        providerMeta?.requiresApiKey &&
         (!contentGeneratorConfig || !contentGeneratorConfig.apiKey)
       ) {
         isAuthenticated = false;
-        authErrorMessage = 'NVIDIA API key is missing or not configured.';
+        authErrorMessage = `${providerMeta.displayName} API key is missing or not configured.`;
       }
     } catch (e) {
       isAuthenticated = false;
@@ -334,6 +342,7 @@ export class AcpSessionManager {
         authDetails.apiKey,
         authDetails.baseUrl,
         authDetails.customHeaders,
+        authDetails.providerId ?? selectedAuthType,
       );
     } catch (e) {
       debugLogger.error(`Authentication failed: ${e}`);

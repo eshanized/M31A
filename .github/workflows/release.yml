@@ -480,14 +480,76 @@ jobs:
           RELEASE_TAG: '${{ needs.prepare.outputs.tag }}'
           PREV_EXE_PATH: '${{ steps.prev_win.outputs.prev_exe }}'
           PREV_BASE_VERSION: '${{ steps.prev_win.outputs.prev_base }}'
+          EXPECT_SIGNED: "${{ secrets.WINDOWS_PFX_BASE64 != '' && 'true' || 'false' }}"
         run: |
           $baseVer = node -e "import('./scripts/packaging/metadata.mjs').then((m) => console.log(m.formatTargetVersions(process.env.RELEASE_VERSION).base))"
           $exePath = "dist\installers\win32-x64\m31a-${env:RELEASE_TAG}-win32-x64.exe"
+          $zipPath = "dist\installers\win32-x64\m31a-${env:RELEASE_TAG}-win32-x64.zip"
+          $testArgs = @{
+            ExePath = $exePath
+            ExpectedVersion = $baseVer
+            PreviousExePath = "${env:PREV_EXE_PATH}"
+            PreviousExpectedVersion = "${env:PREV_BASE_VERSION}"
+            PortableZipPath = $zipPath
+          }
+          if ($env:EXPECT_SIGNED -eq 'true') { $testArgs['ExpectSigned'] = $true }
+          pwsh -File scripts/packaging/test-windows-exe.ps1 @testArgs
+
+      - name: 'Install pinned WiX Toolset (6.0.2)'
+        if: "${{ !contains(needs.prepare.outputs.tag, '-') }}"
+        shell: 'pwsh'
+        run: |
+          dotnet tool install --global wix --version 6.0.2
+          if ($LASTEXITCODE -ne 0) { throw "Failed to install WiX Toolset 6.0.2 (exit $LASTEXITCODE)" }
+          "$env:USERPROFILE\.dotnet\tools" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      - name: 'Prepare compatible previous release Windows MSI'
+        id: 'prev_msi'
+        if: "${{ !contains(needs.prepare.outputs.tag, '-') }}"
+        shell: 'pwsh'
+        env:
+          GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
+          RELEASE_VERSION: '${{ needs.prepare.outputs.version }}'
+        run: |
+          node scripts/packaging/prepare-previous-release.mjs `
+            --current-version "${env:RELEASE_VERSION}" `
+            --target win32-x64 `
+            --formats msi `
+            --build-installers `
+            --out-dir 'dist\prev-msi\win32-x64'
+
+      - name: 'Build Windows MSI installer'
+        if: "${{ !contains(needs.prepare.outputs.tag, '-') }}"
+        shell: 'pwsh'
+        env:
+          RELEASE_VERSION: '${{ needs.prepare.outputs.version }}'
+          RELEASE_TAG: '${{ needs.prepare.outputs.tag }}'
+          WINDOWS_PFX_BASE64: '${{ secrets.WINDOWS_PFX_BASE64 }}'
+          WINDOWS_PFX_PASSWORD: '${{ secrets.WINDOWS_PFX_PASSWORD }}'
+        run: |
+          Copy-Item "dist\installers\win32-x64\m31a-${env:RELEASE_TAG}-win32-x64.exe" 'dist\win32-x64\m31a.exe' -Force
+          node scripts/packaging/build-windows-msi.mjs `
+            --payload-dir 'dist\win32-x64' `
+            --out-dir 'dist\installers\win32-x64' `
+            --version "${env:RELEASE_VERSION}"
+          if ($LASTEXITCODE -ne 0) { throw "Windows MSI build failed with exit code $LASTEXITCODE" }
+
+      - name: 'Integration test Windows MSI install, upgrade, and uninstall'
+        if: "${{ !contains(needs.prepare.outputs.tag, '-') }}"
+        shell: 'pwsh'
+        env:
+          RELEASE_VERSION: '${{ needs.prepare.outputs.version }}'
+          RELEASE_TAG: '${{ needs.prepare.outputs.tag }}'
+          PREV_MSI_PATH: '${{ steps.prev_msi.outputs.prev_msi }}'
+          PREV_BASE_VERSION: '${{ steps.prev_msi.outputs.prev_base }}'
+        run: |
+          $baseVer = node -e "import('./scripts/packaging/metadata.mjs').then((m) => console.log(m.formatTargetVersions(process.env.RELEASE_VERSION).base))"
+          $msiPath = "dist\installers\win32-x64\m31a-${env:RELEASE_TAG}-win32-x64.msi"
           $zipPath = "staged-archive\m31a-${env:RELEASE_TAG}-win32-x64.zip"
-          pwsh -File scripts/packaging/test-windows-exe.ps1 `
-            -ExePath $exePath `
+          pwsh -File scripts/packaging/test-windows-msi.ps1 `
+            -MsiPath $msiPath `
             -ExpectedVersion $baseVer `
-            -PreviousExePath "${env:PREV_EXE_PATH}" `
+            -PreviousMsiPath "${env:PREV_MSI_PATH}" `
             -PreviousExpectedVersion "${env:PREV_BASE_VERSION}" `
             -PortableZipPath $zipPath
 
@@ -768,3 +830,79 @@ jobs:
     permissions:
       contents: 'read'
       packages: 'write'
+
+  package_chocolatey:
+    name: 'Publish Chocolatey package (win32-x64)'
+    needs:
+      - 'prepare'
+      - 'release'
+    # The install script downloads the published release ZIP by URL, so the
+    # GitHub release must exist first (same gate as the docker publish job).
+    if: "${{ github.event_name == 'push' || !inputs.dry_run }}"
+    runs-on: 'windows-latest'
+    steps:
+      - name: 'Checkout'
+        uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' # ratchet:actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: 'Download release checksums'
+        shell: 'pwsh'
+        env:
+          GH_TOKEN: '${{ secrets.GITHUB_TOKEN }}'
+          RELEASE_TAG: '${{ needs.prepare.outputs.tag }}'
+        run: |
+          gh release download "${env:RELEASE_TAG}" --repo "${env:GITHUB_REPOSITORY}" --pattern 'SHA256SUMS.txt' --dir 'release-checksums'
+          if ($LASTEXITCODE -ne 0) { throw "Failed to download SHA256SUMS.txt for ${env:RELEASE_TAG}" }
+
+      - name: 'Stamp Chocolatey package'
+        shell: 'pwsh'
+        env:
+          RELEASE_VERSION: '${{ needs.prepare.outputs.version }}'
+          RELEASE_TAG: '${{ needs.prepare.outputs.tag }}'
+        run: |
+          $zipLine = Get-Content 'release-checksums\SHA256SUMS.txt' | Where-Object { $_ -match 'win32-x64\.zip$' } | Select-Object -First 1
+          if (-not $zipLine) { throw 'win32-x64 ZIP checksum not found in SHA256SUMS.txt' }
+          $checksum = ($zipLine -split '\s+')[0]
+          pwsh -File scripts/packaging/build-chocolatey-package.ps1 `
+            -Version "${env:RELEASE_VERSION}" `
+            -Tag "${env:RELEASE_TAG}" `
+            -ChecksumSha256 $checksum `
+            -OutDir 'dist\chocolatey'
+
+      - name: 'Pack Chocolatey package'
+        shell: 'pwsh'
+        run: |
+          Push-Location 'dist\chocolatey\package'
+          choco pack m31a.nuspec
+          if ($LASTEXITCODE -ne 0) { throw "choco pack failed with exit code $LASTEXITCODE" }
+          Pop-Location
+
+      - name: 'Upload Chocolatey package artifact'
+        uses: 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9' # ratchet:actions/upload-artifact@v7.0.2
+        with:
+          name: 'release-chocolatey'
+          path: 'dist/chocolatey/package/*.nupkg'
+
+      # Chocolatey publication is best-effort until the CHOCOLATEY_API_KEY
+      # secret is configured (chocolatey.org account + API key); a missing
+      # or invalid key must not block the already-published GitHub release.
+      - name: 'Push Chocolatey package'
+        id: 'choco_push'
+        continue-on-error: true
+        shell: 'pwsh'
+        env:
+          CHOCOLATEY_API_KEY: '${{ secrets.CHOCOLATEY_API_KEY }}'
+        run: |
+          if (-not $env:CHOCOLATEY_API_KEY) {
+            Write-Host "::warning::CHOCOLATEY_API_KEY secret is not set; skipping Chocolatey push (nupkg uploaded as artifact)."
+            exit 0
+          }
+          $nupkg = Get-ChildItem 'dist\chocolatey\package\*.nupkg' | Select-Object -First 1
+          choco push $nupkg.FullName --source 'https://push.chocolatey.org/' --key $env:CHOCOLATEY_API_KEY --yes
+          if ($LASTEXITCODE -ne 0) { throw "choco push failed with exit code $LASTEXITCODE" }
+
+      - name: 'Report Chocolatey push outcome'
+        if: "${{ steps.choco_push.outcome == 'failure' }}"
+        run: |
+          echo "::warning::Chocolatey push failed; GitHub release assets were still published. Check that CHOCOLATEY_API_KEY is valid for the m31a package owners on chocolatey.org."

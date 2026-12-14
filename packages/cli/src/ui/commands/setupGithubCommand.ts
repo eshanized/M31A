@@ -13,12 +13,12 @@ import {
   type SlashCommand,
   type SlashCommandActionReturn,
 } from './types.js';
-import { debugLogger } from '@m31a/core';
+import { debugLogger, getProviderMetadata } from '@m31a/core';
 import {
+  buildWorkflowTemplates,
   COMMAND_TEMPLATES,
   GITHUB_COMMANDS_PATHS,
   GITHUB_WORKFLOW_PATHS,
-  WORKFLOW_TEMPLATES,
 } from './setupGithubTemplates.js';
 
 export { GITHUB_WORKFLOW_PATHS, GITHUB_COMMANDS_PATHS };
@@ -171,10 +171,27 @@ export const setupGithubCommand: SlashCommand = {
     const workflowsDir = path.join(gitRepoRoot, '.github', 'workflows');
     const commandsDir = path.join(gitRepoRoot, '.github', 'commands');
 
+    const activeConfig = context?.services?.agentContext?.config;
+    const providerId = activeConfig?.getActiveProvider?.() ?? 'nvidia-nim';
+    const providerMeta = getProviderMetadata(providerId);
+    const apiKeyEnvVar =
+      providerMeta?.apiKeyEnvVar ??
+      (providerId === 'nvidia-nim'
+        ? 'NVIDIA_API_KEY'
+        : 'M31A_PROVIDER_API_KEY');
+    const providerBaseUrl =
+      providerId !== 'nvidia-nim' && !providerMeta
+        ? activeConfig?.getProviderConfig?.()?.baseUrl
+        : undefined;
+
     await writeSetupFiles([
       {
         paths: GITHUB_WORKFLOW_PATHS,
-        templates: WORKFLOW_TEMPLATES,
+        templates: buildWorkflowTemplates(
+          apiKeyEnvVar,
+          providerId,
+          providerBaseUrl,
+        ),
         targetDir: workflowsDir,
       },
       {
@@ -214,8 +231,8 @@ export const setupGithubCommand: SlashCommand = {
       '',
       'Next steps:',
       secretsUrl
-        ? `1. Add your \`NVIDIA_API_KEY\` repository secret at: ${secretsUrl}`
-        : '1. Add your `NVIDIA_API_KEY` secret in your GitHub repository Actions secrets.',
+        ? `1. Add your \`${apiKeyEnvVar}\` repository secret at: ${secretsUrl}`
+        : `1. Add your \`${apiKeyEnvVar}\` secret in your GitHub repository Actions secrets.`,
       `2. Review the headless CI guide: ${GITHUB_SETUP_DOCS_URL}`,
     ];
 

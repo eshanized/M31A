@@ -5,6 +5,7 @@ import {
   type GenerateContentParameters,
 } from '@m31a/genai';
 import { NvidiaNimContentGenerator } from '../core/nvidiaNimContentGenerator.js';
+import { OpenAICompatibleChatGenerator } from './openaiChatGenerator.js';
 import { LlmRole } from '../telemetry/llmRole.js';
 import { createOpenAICompatibleContentGenerator } from './openaiCompatible.js';
 import {
@@ -13,7 +14,7 @@ import {
 } from './protocolGenerators.js';
 
 describe('createOpenAICompatibleContentGenerator', () => {
-  it('reuses the NIM OpenAI-compatible stack with custom connection details', async () => {
+  it('uses the generic OpenAI-compatible generator for custom providers (no NIM defaults)', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -32,7 +33,8 @@ describe('createOpenAICompatibleContentGenerator', () => {
       fetchImpl: fetchMock as unknown as typeof fetch,
     });
 
-    expect(generator).toBeInstanceOf(NvidiaNimContentGenerator);
+    expect(generator).toBeInstanceOf(OpenAICompatibleChatGenerator);
+    expect(generator).not.toBeInstanceOf(NvidiaNimContentGenerator);
 
     const request: GenerateContentParameters = {
       model: 'auto',

@@ -98,7 +98,7 @@ export class PromptStashService {
   readonly maxHistoryEntries: number;
 
   constructor(
-    baseDir: string = Storage.getGlobalM31aDir(),
+    baseDir: string = Storage.getGlobalRuntimeDir(),
     options?: { maxStashEntries?: number; maxHistoryEntries?: number },
   ) {
     this.baseDir = baseDir;

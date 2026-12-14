@@ -310,7 +310,7 @@ export class SessionSearchIndex {
 
   constructor(
     dbPath: string = path.join(
-      Storage.getGlobalM31aDir(),
+      Storage.getGlobalRuntimeDir(),
       'sessions-fts.sqlite',
     ),
   ) {
@@ -417,7 +417,7 @@ export class SessionSearchIndex {
 
   static async create(
     dbPath: string = path.join(
-      Storage.getGlobalM31aDir(),
+      Storage.getGlobalRuntimeDir(),
       'sessions-fts.sqlite',
     ),
   ): Promise<SessionSearchIndex | undefined> {

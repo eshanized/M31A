@@ -176,6 +176,31 @@ describe('loggers', () => {
         { tokens_before: 9001, tokens_after: 9000 },
       );
     });
+
+    it('includes duration_ms in OTEL attributes when provided', () => {
+      const event = makeChatCompressionEvent({
+        tokens_before: 9001,
+        tokens_after: 9000,
+        duration_ms: 123,
+      });
+
+      expect(event.duration_ms).toBe(123);
+      expect(event.toOpenTelemetryAttributes(makeFakeConfig())).toMatchObject({
+        duration_ms: 123,
+      });
+    });
+
+    it('omits duration_ms when not provided', () => {
+      const event = makeChatCompressionEvent({
+        tokens_before: 9001,
+        tokens_after: 9000,
+      });
+
+      expect(event.duration_ms).toBeUndefined();
+      expect(
+        event.toOpenTelemetryAttributes(makeFakeConfig()),
+      ).not.toHaveProperty('duration_ms');
+    });
   });
 
   describe('logCliConfiguration', () => {

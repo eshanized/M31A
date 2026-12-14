@@ -96,11 +96,12 @@ export function resolvePolicyChain(
     // --- LEGACY PATH ---
 
     if (isFlashLiteRequest) {
-      chain = getFlashLitePolicyChain();
+      chain = getFlashLitePolicyChain(resolvedModel);
     } else if (isOriginallyM31a3 || isAutoPreferred || isAutoConfigured) {
       const isAutoSelection = isAutoPreferred || isAutoConfigured;
       chain = getModelPolicyChain({
         isAutoSelection,
+        model: resolvedModel,
       });
     } else {
       chain = createSingleModelChain(modelFromConfig);
@@ -220,7 +221,9 @@ export function selectModelForAvailability(
   if (selection?.selectedModel) return selection;
 
   const backupModel =
-    chain.find((p) => p.isLastResort)?.model ?? DEFAULT_M31A_MODEL;
+    chain.find((p) => p.isLastResort)?.model ??
+    chain[0]?.model ??
+    config.getModel();
 
   return { selectedModel: backupModel, skipped: [] };
 }

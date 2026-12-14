@@ -18,11 +18,8 @@ import {
   estimateTokenCountFloatSync,
   estimateTokenCountSync,
 } from '../utils/tokenCalculation.js';
-import { DEFAULT_M31A_MODEL } from '../config/models.js';
 import { PreCompressTrigger } from '../hooks/types.js';
 import { appendClarificationPreservation } from '../prompts/clarification.js';
-
-void DEFAULT_M31A_MODEL;
 
 /**
  * Default threshold for compression token count as a fraction of the model's
@@ -610,6 +607,7 @@ export class ChatCompressionService {
     hasFailedCompressionAttempt: boolean,
     abortSignal?: AbortSignal,
   ): Promise<{ newHistory: Content[] | null; info: ChatCompressionInfo }> {
+    const compressionStartMs = Date.now();
     const curatedHistory = chat.getHistory(true);
 
     // Regardless of `force`, don't do anything if the history is empty.
@@ -808,6 +806,7 @@ export class ChatCompressionService {
         makeChatCompressionEvent({
           tokens_before: originalTokenCount,
           tokens_after: originalTokenCount, // No change since it failed
+          duration_ms: Date.now() - compressionStartMs,
         }),
       );
       return {
@@ -848,6 +847,7 @@ export class ChatCompressionService {
       makeChatCompressionEvent({
         tokens_before: originalTokenCount,
         tokens_after: newTokenCount,
+        duration_ms: Date.now() - compressionStartMs,
       }),
     );
 

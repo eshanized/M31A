@@ -15,6 +15,41 @@ export const GITHUB_COMMANDS_PATHS = [
   'pr-review/m31a-review.toml',
 ] as const;
 
+/**
+ * Builds workflow templates parameterized by the active provider's
+ * credential environment variable (and provider selection), so non-NIM
+ * providers do not receive NIM secrets/env in CI. Defaults preserve the
+ * original NVIDIA NIM templates.
+ */
+export function buildWorkflowTemplates(
+  apiKeyEnvVar: string = 'NVIDIA_API_KEY',
+  providerId?: string,
+  providerBaseUrl?: string,
+): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const [path, template] of Object.entries(WORKFLOW_TEMPLATES)) {
+    let built = template;
+    if (apiKeyEnvVar !== 'NVIDIA_API_KEY') {
+      built = built.replaceAll('NVIDIA_API_KEY', apiKeyEnvVar);
+    }
+    if (providerId && providerId !== 'nvidia-nim') {
+      built = built.replace(
+        new RegExp(
+          `^([ \\t]*)${apiKeyEnvVar}:.*secrets\\.${apiKeyEnvVar}.*$`,
+          'm',
+        ),
+        (match: string, indent: string) =>
+          `${match}\n${indent}M31A_PROVIDER: '${providerId}'` +
+          (providerBaseUrl
+            ? `\n${indent}M31A_PROVIDER_BASE_URL: '${providerBaseUrl}'`
+            : ''),
+      );
+    }
+    result[path] = built;
+  }
+  return result;
+}
+
 export const WORKFLOW_TEMPLATES: Record<string, string> = {
   'm31a-dispatch/m31a-dispatch.yml': `name: M31A Dispatch
 

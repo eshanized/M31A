@@ -1,13 +1,12 @@
 import { isApiError, isStructuredError } from './quotaErrorDetection.js';
-import { DEFAULT_M31A_MODEL } from '../config/models.js';
 import { AuthType } from '../core/contentGenerator.js';
 
 const RATE_LIMIT_ERROR_MESSAGE_NVIDIA_NIM =
   '\nNVIDIA NIM rate limit reached. Please wait and try again later, or check your NVIDIA_API_KEY quota.';
-const getRateLimitErrorMessageDefault = (
-  fallbackModel: string = DEFAULT_M31A_MODEL,
-) =>
+const getRateLimitErrorMessageDefault = (fallbackModel: string) =>
   `\nPossible quota limitations in place or slow response times detected. Switching to the ${fallbackModel} model for the rest of this session.`;
+const RATE_LIMIT_ERROR_MESSAGE_GENERIC =
+  '\nPossible quota limitations in place or slow response times detected. Please wait and try again later, or switch models with /model.';
 
 function getRateLimitMessage(
   authType?: AuthType,
@@ -19,7 +18,9 @@ function getRateLimitMessage(
         ? getRateLimitErrorMessageDefault(fallbackModel)
         : RATE_LIMIT_ERROR_MESSAGE_NVIDIA_NIM;
     default:
-      return getRateLimitErrorMessageDefault(fallbackModel);
+      return fallbackModel
+        ? getRateLimitErrorMessageDefault(fallbackModel)
+        : RATE_LIMIT_ERROR_MESSAGE_GENERIC;
   }
 }
 

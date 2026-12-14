@@ -10,6 +10,7 @@ import {
 import { getAgentCardLoadOptions, getRemoteAgentTargetUrl } from './types.js';
 import { loadAgentsFromDirectory } from './agentLoader.js';
 import { CodebaseInvestigatorAgent } from './codebase-investigator.js';
+import { resolveInheritedAgentModel } from './utils.js';
 import { CliHelpAgent } from './cli-help-agent.js';
 import { GeneralistAgent } from './generalist-agent.js';
 import {
@@ -705,7 +706,7 @@ export class AgentRegistry {
     const modelConfig = definition.modelConfig;
     let model = modelConfig.model;
     if (model === 'inherit') {
-      model = this.config.getModel();
+      model = resolveInheritedAgentModel(this.config);
     }
 
     const agentModelConfig: ModelConfig = {

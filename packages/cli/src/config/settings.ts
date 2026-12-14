@@ -92,6 +92,9 @@ const AUTH_ENV_VAR_WHITELIST = new Set([
   ),
   'NVIDIA_NIM_BASE_URL',
   'NVIDIA_NIM_MODEL',
+  // Non-secret embedding selection (endpoint override deliberately excluded).
+  'M31A_EMBEDDING_PROVIDER',
+  'M31A_EMBEDDING_MODEL',
   CLOUDFLARE_ACCOUNT_ID_ENV,
 ]);
 

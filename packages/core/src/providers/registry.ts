@@ -222,6 +222,9 @@ function normalizeProvider(
     apiKey: resolvedApiKey,
     model: resolvedModel,
     ...(input.protocol ? { protocol: input.protocol } : {}),
+    ...(input.embedModel?.trim()
+      ? { embedModel: input.embedModel.trim() }
+      : {}),
     ...(input.headers ? { headers: { ...input.headers } } : {}),
     ...(input.retryPolicy ? { retryPolicy: { ...input.retryPolicy } } : {}),
   };

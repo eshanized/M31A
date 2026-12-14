@@ -6,7 +6,6 @@ import {
   LS_TOOL_NAME,
   READ_FILE_TOOL_NAME,
 } from '../tools/tool-names.js';
-import { DEFAULT_M31A_MODEL } from '../config/models.js';
 import { makeFakeConfig } from '../test-utils/config.js';
 
 describe('CodebaseInvestigatorAgent', () => {
@@ -38,13 +37,23 @@ describe('CodebaseInvestigatorAgent', () => {
     expect(inputSchema.properties['objective']).toBeDefined();
     expect(inputSchema.required).toContain('objective');
     expect(agent.outputConfig?.outputName).toBe('report');
-    expect(agent.modelConfig?.model).toBe(DEFAULT_M31A_MODEL);
+    // Inherits the configured active model instead of a hardcoded default.
+    expect(agent.modelConfig?.model).toBe(config.getModel());
     expect(agent.toolConfig?.tools).toEqual([
       LS_TOOL_NAME,
       READ_FILE_TOOL_NAME,
       GLOB_TOOL_NAME,
       GREP_TOOL_NAME,
     ]);
+  });
+
+  it('inherits the active model for non-NIM providers', () => {
+    const groqConfig = makeFakeConfig({
+      provider: 'groq',
+      model: 'llama-3.3-70b-versatile',
+    });
+    const agent = CodebaseInvestigatorAgent(groqConfig);
+    expect(agent.modelConfig?.model).toBe('llama-3.3-70b-versatile');
   });
 
   it('should process output to a formatted JSON string', () => {

@@ -102,6 +102,39 @@ describe('ImpactService lifecycle and workspace ownership', () => {
     await service.dispose();
   });
 
+  it('validates equal paths against indexed nodes before reporting dependency', async () => {
+    const service = createService();
+    const indexedPath = path.join(repoDir, 'src/a.ts');
+    const missingPath = path.join(repoDir, 'src/not-indexed.ts');
+    const directoryPath = path.join(repoDir, 'src');
+
+    const indexedSelf = await service.checkDependency({
+      source: indexedPath,
+      target: indexedPath,
+    });
+    const missingSelf = await service.checkDependency({
+      source: missingPath,
+      target: missingPath,
+    });
+    const directorySelf = await service.checkDependency({
+      source: directoryPath,
+      target: directoryPath,
+    });
+
+    expect(indexedSelf).toEqual({ relation: 'dependent', visitedFiles: 1 });
+    expect(missingSelf).toMatchObject({
+      relation: 'unknown',
+      visitedFiles: 0,
+      reason: 'One or both files are not present in the Impact index.',
+    });
+    expect(directorySelf).toMatchObject({
+      relation: 'unknown',
+      visitedFiles: 0,
+      reason: 'One or both files are not present in the Impact index.',
+    });
+    await service.dispose();
+  });
+
   it('returns unknown for dynamic, lexical, missing, or bounded dependency analysis', async () => {
     await fs.writeFile(
       path.join(repoDir, 'src/dynamic.ts'),

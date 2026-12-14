@@ -1,5 +1,9 @@
 import { Box, Newline, Text } from 'ink';
-import { type Config } from '@m31a/core';
+import {
+  type Config,
+  DEFAULT_PROVIDER_ID,
+  getProviderMetadata,
+} from '@m31a/core';
 import { theme } from '../semantic-colors.js';
 import { useKeypress } from '../hooks/useKeypress.js';
 
@@ -8,7 +12,13 @@ interface PrivacyNoticeProps {
   config: Config;
 }
 
-const PrivacyNoticeText = ({ onExit }: { onExit: () => void }) => {
+const PrivacyNoticeText = ({
+  onExit,
+  config,
+}: {
+  onExit: () => void;
+  config: Config;
+}) => {
   useKeypress(
     (key) => {
       if (key.name === 'escape' || key.name === 'return') {
@@ -20,6 +30,23 @@ const PrivacyNoticeText = ({ onExit }: { onExit: () => void }) => {
     { isActive: true },
   );
 
+  const providerId =
+    config?.getActiveProvider?.() ??
+    config?.getProvider?.() ??
+    DEFAULT_PROVIDER_ID;
+  const meta = providerId ? getProviderMetadata(providerId) : undefined;
+  const providerName = meta?.displayName ?? providerId ?? 'configured provider';
+  const endpoint =
+    config?.getProviderConfig?.()?.baseUrl ??
+    (meta?.baseUrlEnvVar
+      ? process.env[meta.baseUrlEnvVar]?.trim()
+      : undefined) ??
+    meta?.defaultBaseUrl ??
+    'the configured endpoint';
+  const credentialHint = meta?.apiKeyEnvVar
+    ? `using your ${meta.apiKeyEnvVar}`
+    : 'using your configured provider credentials';
+
   return (
     <Box flexDirection="column" marginBottom={1}>
       <Text bold color={theme.text.accent}>
@@ -27,9 +54,9 @@ const PrivacyNoticeText = ({ onExit }: { onExit: () => void }) => {
       </Text>
       <Newline />
       <Text color={theme.text.primary}>
-        M31A sends your prompts and tool inputs directly to the configured
-        NVIDIA NIM endpoint using your NVIDIA_API_KEY. Optional OpenTelemetry
-        (OTLP) export is disabled unless configured.
+        M31A sends your prompts and tool inputs directly to the configured{' '}
+        {providerName} endpoint ({endpoint}) {credentialHint}. Optional
+        OpenTelemetry (OTLP) export is disabled unless configured.
       </Text>
       <Newline />
       <Text color={theme.text.secondary}>Press Esc to exit.</Text>
@@ -37,11 +64,8 @@ const PrivacyNoticeText = ({ onExit }: { onExit: () => void }) => {
   );
 };
 
-export const PrivacyNotice = ({
-  onExit,
-  config: _config,
-}: PrivacyNoticeProps) => (
+export const PrivacyNotice = ({ onExit, config }: PrivacyNoticeProps) => (
   <Box borderStyle="round" padding={1} flexDirection="column">
-    <PrivacyNoticeText onExit={onExit} />
+    <PrivacyNoticeText onExit={onExit} config={config} />
   </Box>
 );

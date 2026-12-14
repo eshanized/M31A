@@ -135,18 +135,33 @@ export M31A_SANDBOX=docker      # or podman, or true for auto-detect
 ```
 
 Build the image once from a checkout with `npm run build:all`. The default
-image is `ghcr.io/eshanized/m31a-sandbox:0.2.5`; override it with
+image is `ghcr.io/eshanized/m31a-sandbox:2.5.1`; override it with
 `M31A_SANDBOX_IMAGE`. The project directory and system temp directory are
 mounted read-write, and created files are mapped to your host user.
+
+Session and checkpoint state persists across container invocations: a
+dedicated host runtime directory (`~/.m31a/sandbox-runtime`, overridable with
+an absolute `M31A_RUNTIME_DIR`) is mounted at `/home/node/.m31a-runtime`,
+separate from the ephemeral sanitized-settings mount, which is still deleted
+on exit. The host `~/.m31a` root, including OAuth credentials, is never
+mounted into the container.
 
 Additional controls:
 
 | Variable | Purpose |
 | --- | --- |
 | `SANDBOX_MOUNTS` | Extra mounts. |
+| `M31A_RUNTIME_DIR` | Absolute host path for the persistent sandbox runtime directory; must not be `~/.m31a` or its parent. |
 | `SANDBOX_PORTS` | Exposed ports. |
 | `SANDBOX_ENV` | Extra environment variables. |
 | `M31A_SANDBOX_PROXY_COMMAND` | Proxy command listening on `:::8877`. |
+
+Provider credentials are forwarded provider-aware in both Docker and LXC
+sandboxes: only the active provider's own credential/configuration variables
+(and the separately configured embedding provider's, when set) enter the
+sandbox, plus `SANDBOX_ENV`. Unrelated providers' secrets are never forwarded;
+the default `nvidia-nim` provider retains its legacy `NVIDIA_API_KEY` /
+`NVIDIA_NIM_*` forwarding.
 
 ### macOS Seatbelt
 

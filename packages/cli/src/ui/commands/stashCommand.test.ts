@@ -12,6 +12,7 @@ describe('stashCommand', () => {
   beforeEach(async () => {
     tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'm31a-stash-cmd-'));
     vi.spyOn(Storage, 'getGlobalM31aDir').mockReturnValue(tempDir);
+    vi.spyOn(Storage, 'getGlobalRuntimeDir').mockReturnValue(tempDir);
   });
 
   afterEach(async () => {

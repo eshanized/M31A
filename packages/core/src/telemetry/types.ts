@@ -103,7 +103,7 @@ export class StartSessionEvent implements BaseTelemetryEvent {
     this.extensions_count = extensions.length;
     this.extensions = extensions.map((e) => e.name).join(',');
     this.extension_ids = extensions.map((e) => e.id).join(',');
-    this.auth_type = generatorConfig?.authType;
+    this.auth_type = generatorConfig?.provider ?? generatorConfig?.authType;
     this.worktree_active = !!config.getWorktreeSettings();
     if (toolRegistry) {
       const mcpTools = toolRegistry
@@ -449,7 +449,9 @@ export class ApiRequestEvent implements BaseTelemetryEvent {
     const { 'gen_ai.response.model': _, ...requestConventionAttributes } =
       getConventionAttributes({
         model: this.model,
-        auth_type: config.getContentGeneratorConfig()?.authType,
+        auth_type:
+          config.getContentGeneratorConfig()?.provider ??
+          config.getContentGeneratorConfig()?.authType,
       });
     const attributes: LogAttributes = {
       ...getCommonAttributes(config),
@@ -1140,6 +1142,7 @@ export interface ChatCompressionEvent extends BaseTelemetryEvent {
   'event.timestamp': string;
   tokens_before: number;
   tokens_after: number;
+  duration_ms?: number;
   toOpenTelemetryAttributes(config: Config): LogAttributes;
   toLogBody(): string;
 }
@@ -1147,6 +1150,7 @@ export interface ChatCompressionEvent extends BaseTelemetryEvent {
 export function makeChatCompressionEvent({
   tokens_before,
   tokens_after,
+  duration_ms,
 }: Omit<
   ChatCompressionEvent,
   CommonFields | 'toOpenTelemetryAttributes' | 'toLogBody'
@@ -1156,6 +1160,7 @@ export function makeChatCompressionEvent({
     'event.timestamp': new Date().toISOString(),
     tokens_before,
     tokens_after,
+    ...(duration_ms !== undefined ? { duration_ms } : {}),
     toOpenTelemetryAttributes(config: Config): LogAttributes {
       return {
         ...getCommonAttributes(config),
@@ -1163,6 +1168,9 @@ export function makeChatCompressionEvent({
         'event.timestamp': this['event.timestamp'],
         tokens_before: this.tokens_before,
         tokens_after: this.tokens_after,
+        ...(this.duration_ms !== undefined
+          ? { duration_ms: this.duration_ms }
+          : {}),
       };
     },
     toLogBody(): string {

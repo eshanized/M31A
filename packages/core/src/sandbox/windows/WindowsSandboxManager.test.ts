@@ -106,6 +106,8 @@ describe('WindowsSandboxManager', () => {
       expect.stringMatching(/forbidden\.txt$/),
       '--allowed-manifest',
       expect.stringMatching(/allowed\.txt$/),
+      '--read-manifest',
+      expect.stringMatching(/readonly\.txt$/),
       'whoami',
       '/groups',
     ]);
@@ -124,6 +126,42 @@ describe('WindowsSandboxManager', () => {
 
     const result = await manager.prepareCommand(req);
     expect(result.args[0]).toBe('1');
+  });
+
+  it('should preserve symlinks for Node under AppContainer network isolation', async () => {
+    const req: SandboxRequest = {
+      command: 'node',
+      args: ['script.js'],
+      cwd: testCwd,
+      env: { NODE_OPTIONS: '--max-old-space-size=512' },
+      policy: {
+        networkAccess: false,
+      },
+    };
+
+    const result = await manager.prepareCommand(req);
+
+    expect(result.args[0]).toBe('0');
+    expect(result.env['NODE_OPTIONS']).toBe(
+      '--max-old-space-size=512 --preserve-symlinks --preserve-symlinks-main',
+    );
+  });
+
+  it('should not alter NODE_OPTIONS when network access is allowed', async () => {
+    const req: SandboxRequest = {
+      command: 'node',
+      args: ['script.js'],
+      cwd: testCwd,
+      env: { NODE_OPTIONS: '--max-old-space-size=512' },
+      policy: {
+        networkAccess: true,
+      },
+    };
+
+    const result = await manager.prepareCommand(req);
+
+    expect(result.args[0]).toBe('1');
+    expect(result.env['NODE_OPTIONS']).toBe('--max-old-space-size=512');
   });
 
   it('should NOT whitelist drive roots in YOLO mode', async () => {
@@ -491,9 +529,9 @@ describe('WindowsSandboxManager', () => {
 
     const result = await manager.prepareCommand(req);
 
-    // [network, cwd, --forbidden-manifest, fPath, --allowed-manifest, aPath, command, ...args]
-    expect(result.args[6]).toBe('__write');
-    expect(result.args[7]).toBe(filePath);
+    // [network, cwd, --forbidden-manifest, fPath, --allowed-manifest, aPath, --read-manifest, rPath, command, ...args]
+    expect(result.args[8]).toBe('__write');
+    expect(result.args[9]).toBe(filePath);
   });
 
   it('should safely handle special characters in internal command paths', async () => {
@@ -509,8 +547,8 @@ describe('WindowsSandboxManager', () => {
     const result = await manager.prepareCommand(req);
 
     // Native commands pass arguments directly; the binary handles quoting via QuoteArgument
-    expect(result.args[6]).toBe('__write');
-    expect(result.args[7]).toBe(maliciousPath);
+    expect(result.args[8]).toBe('__write');
+    expect(result.args[9]).toBe(maliciousPath);
   });
 
   it('should pass __read directly to native helper', async () => {
@@ -525,8 +563,8 @@ describe('WindowsSandboxManager', () => {
 
     const result = await manager.prepareCommand(req);
 
-    expect(result.args[6]).toBe('__read');
-    expect(result.args[7]).toBe(filePath);
+    expect(result.args[8]).toBe('__read');
+    expect(result.args[9]).toBe(filePath);
   });
 
   it('should return a cleanup function that deletes the temporary manifest directory', async () => {
@@ -555,9 +593,11 @@ describe('WindowsSandboxManager', () => {
     const fakeHome = createTempDir('fakehome');
     const sshDir = path.join(fakeHome, '.ssh');
     const dockerConfig = path.join(fakeHome, '.docker', 'config.json');
+    const npmrc = path.join(fakeHome, '.npmrc');
     fs.mkdirSync(sshDir, { recursive: true });
     fs.mkdirSync(path.dirname(dockerConfig), { recursive: true });
     fs.writeFileSync(dockerConfig, '{}');
+    fs.writeFileSync(npmrc, '//registry.example.invalid/:_authToken=secret');
     vi.spyOn(os, 'homedir').mockReturnValue(fakeHome);
     try {
       const req: SandboxRequest = {
@@ -572,6 +612,7 @@ describe('WindowsSandboxManager', () => {
 
       expect(forbidden).toContain(sshDir);
       expect(forbidden).toContain(dockerConfig);
+      expect(forbidden).toContain(npmrc);
     } finally {
       fs.rmSync(fakeHome, { recursive: true, force: true });
     }

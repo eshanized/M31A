@@ -10,6 +10,7 @@ import {
   filterActiveChatModels,
   getDisplayString,
   getProviderMetadata,
+  tryResolveModelForProvider,
   ToolConfirmationOutcome,
 } from '@m31a/core';
 import type * as acp from '@agentclientprotocol/sdk';
@@ -296,11 +297,13 @@ export function buildAvailableModels(
   availableModels: AcpAvailableModelInfo[];
   currentModelId: string;
 } {
-  const preferredModel = config.getModel() || DEFAULT_M31A_MODEL;
   const activeProvider =
     config.getActiveProvider?.() ??
     config.getProvider?.() ??
     NVIDIA_NIM_PROVIDER_ID;
+  const preferredModel =
+    config.getModel() ||
+    (activeProvider === NVIDIA_NIM_PROVIDER_ID ? DEFAULT_M31A_MODEL : '');
 
   // Include cached/discovered provider-aware models when catalogue snapshots are loaded.
   const catalogue = config.getModelCatalogueService?.();
@@ -405,14 +408,50 @@ export function buildAvailableModels(
     };
   }
 
+  // NIM fallback (no catalogue/dynamic models): advertise the documented
+  // NIM default model. Concrete/discovered NIM models are handled by the
+  // catalogue and dynamic paths above; the configured model is still
+  // reported as currentModelId. Passing an arbitrary configured string
+  // through here would advertise it as the "NIM default model".
+  if (activeProvider === NVIDIA_NIM_PROVIDER_ID) {
+    return {
+      availableModels: [
+        {
+          modelId: DEFAULT_M31A_MODEL,
+          name: getDisplayString(DEFAULT_M31A_MODEL),
+          description: 'NVIDIA NIM default model',
+        },
+      ],
+      currentModelId: preferredModel,
+    };
+  }
+
+  // Non-NIM provider without a catalogue entry or configured model: resolve
+  // within the provider (documented defaults only) instead of listing the
+  // NIM default model.
+  const resolvedFallback =
+    tryResolveModelForProvider(preferredModel || undefined, {
+      providerId: activeProvider,
+      providerConfig: config.getProviderConfig?.(),
+      activeModel: config.getModel(),
+    })?.modelId ?? preferredModel;
+  const providerDisplay =
+    getProviderMetadata(activeProvider)?.displayName ?? activeProvider;
   return {
-    availableModels: [
-      {
-        modelId: DEFAULT_M31A_MODEL,
-        name: getDisplayString(DEFAULT_M31A_MODEL),
-        description: 'NVIDIA NIM default model',
-      },
-    ],
+    availableModels: resolvedFallback
+      ? [
+          {
+            modelId: resolvedFallback,
+            name: `${resolvedFallback} (${providerDisplay})`,
+            description: `${providerDisplay} active model`,
+            _meta: {
+              providerId: activeProvider,
+              providerDisplayName: providerDisplay,
+              modelId: resolvedFallback,
+            },
+          },
+        ]
+      : [],
     currentModelId: preferredModel,
   };
 }

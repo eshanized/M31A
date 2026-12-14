@@ -3,11 +3,9 @@
  *
  * - `nvidia-nim` uses `NvidiaNimContentGenerator` with NIM compatibility
  *   extensions enabled.
- * - `groq`, `openrouter`, `tokenrouter`, and `orcarouter` use
- *   `OpenAICompatibleChatGenerator` with provider-specific OpenAI-compatible
- *   behavior and no NIM quirks.
- * - Custom `openai-chat` providers reuse `NvidiaNimContentGenerator` with
- *   NIM-specific extensions disabled (`enableNimExtensions: false`).
+ * - Every other `openai-chat` provider (built-in or custom) uses the generic
+ *   `OpenAICompatibleChatGenerator` with provider-specific behavior and no
+ *   NIM quirks, defaults, or models.
  * - `anthropic` and `openai-responses` dispatch to their protocol generators.
  */
 
@@ -23,12 +21,7 @@ import {
   OpenAIResponsesContentGenerator,
 } from './protocolGenerators.js';
 import {
-  GROQ_PROVIDER_ID,
   NVIDIA_NIM_PROVIDER_ID,
-  OPENROUTER_PROVIDER_ID,
-  ORCAROUTER_PROVIDER_ID,
-  TOKENROUTER_PROVIDER_ID,
-  CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
   normalizeProviderId,
   type OpenAICompatibleProviderConfig,
 } from './types.js';
@@ -67,34 +60,32 @@ export function createOpenAICompatibleContentGenerator(
   }
 
   const normalizedId = normalizeProviderId(options.id);
-  if (
-    normalizedId === GROQ_PROVIDER_ID ||
-    normalizedId === OPENROUTER_PROVIDER_ID ||
-    normalizedId === TOKENROUTER_PROVIDER_ID ||
-    normalizedId === ORCAROUTER_PROVIDER_ID ||
-    normalizedId === CLOUDFLARE_WORKERS_AI_PROVIDER_ID
-  ) {
-    return new OpenAICompatibleChatGenerator({
+  if (normalizedId === NVIDIA_NIM_PROVIDER_ID) {
+    return new NvidiaNimContentGenerator({
       apiKey: options.apiKey,
       baseUrl: options.baseUrl,
       model: options.model,
+      embedModel: options.embedModel,
       customHeaders: options.headers,
       proxy: options.proxy,
-      fetchImpl: options.fetchImpl,
-      behavior: resolveBehaviorForProvider(
-        normalizedId,
-        options.modelCapabilities,
-      ),
+      enableNimExtensions: true,
+      ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
     });
   }
 
-  return new NvidiaNimContentGenerator({
+  // Generic OpenAI-compatible path for built-in non-NIM and custom providers.
+  // `resolveBehaviorForProvider` returns neutral defaults for unknown ids.
+  return new OpenAICompatibleChatGenerator({
     apiKey: options.apiKey,
     baseUrl: options.baseUrl,
     model: options.model,
+    embedModel: options.embedModel,
     customHeaders: options.headers,
     proxy: options.proxy,
-    enableNimExtensions: normalizedId === NVIDIA_NIM_PROVIDER_ID,
-    ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+    fetchImpl: options.fetchImpl,
+    behavior: resolveBehaviorForProvider(
+      normalizedId,
+      options.modelCapabilities,
+    ),
   });
 }

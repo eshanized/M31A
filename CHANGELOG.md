@@ -8,6 +8,8 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [v2.5.1] - 2026-12-14
+
 ### Added
 
 - **Explicit clarification-blocked subagent state (`@m31a/core`, `@m31a/cli`):**
@@ -47,6 +49,71 @@ and this project adheres to
   with typed `data.clarificationRequest`; malformed or unsupported payloads are
   treated as ordinary untrusted text with an explicit local warning and create
   no state, permission, or verification.
+- **Provider-aware model resolution (`@m31a/core`):** Added
+  `providers/modelResolution.ts` (`resolveModelForProvider`,
+  `tryResolveModelForProvider`, `ModelResolutionError`) as the single shared
+  resolver preserving provider-qualified `{ providerId, modelId }` identity.
+  Precedence is explicit model → provider-qualified saved selection →
+  registry-resolved provider model (provider env/documented defaults) →
+  configured active model → documented provider default. NVIDIA NIM keeps its
+  legacy alias/default behaviour; other providers without a configured or
+  documented default now fail with a clear "select a model for this provider"
+  error instead of silently resolving to the NIM model.
+- **Independent embedding configuration (`@m31a/core`, `@m31a/cli`):** Added
+  `model.embeddingProvider`, `model.embeddingModel`, and
+  `model.embeddingBaseUrl` settings (plus `M31A_EMBEDDING_PROVIDER`,
+  `M31A_EMBEDDING_MODEL`, and `M31A_EMBEDDING_BASE_URL`) with a dedicated
+  embedding content generator using the embedding provider's own credentials and
+  endpoint. The legacy `nvidia/nv-embed-v1` default now applies only when the
+  embedding provider is `nvidia-nim`; unconfigured embedding requests on
+  chat-only providers fail with an actionable configuration error instead of
+  sending a NIM model to an unrelated endpoint.
+- **Multi-provider ACP authentication (`@m31a/cli`):** ACP `initialize` now
+  advertises authentication methods for every built-in provider plus configured
+  custom providers (legacy `nvidia-nim` method retained first for client
+  compatibility), and `authenticate` accepts those provider ids, passes the
+  selected provider through `refreshAuth`, and persists `model.provider`.
+  Session credential validation is generic over the active provider's metadata
+  instead of checking only for an NVIDIA NIM key.
+- **Request-level provider-neutrality tests (`@m31a/core`):** Added tests that
+  exercise the real generator path against a local HTTP server, asserting
+  request destinations, model ids, authorization headers, and payloads for Groq,
+  custom, and NIM providers — including absence of NIM-only parameters
+  (`chat_template_kwargs`, `reasoning_budget`, `top_k`) off-NIM and their
+  preservation on NIM.
+- **AI-assisted impact analysis (`@m31a/cli`):** `/impact` now accepts
+  natural-language requests alongside deterministic reports, with improved
+  `--compact`/`--json`/`--max-results` argument parsing, a dedicated impact
+  analyst prompt (evidence rules, investigation areas, report structure), and
+  client-initiated impact tool calls recorded in chat history for follow-up
+  context.
+- **OpenRouter free-model quota in the sidebar (`@m31a/cli`, `#164`, `#176`):**
+  The sidebar shows OpenRouter daily quota and observed RPM, handles platform
+  rate-limit responses, and parses key-level usage and budget fields (including
+  null values and monetary formatting) with regression coverage.
+- **Chocolatey package publishing (`packaging/`, `scripts/packaging/`,
+  `.github/workflows/release.yml`):** Windows users can install M31A with
+  `choco install m31a`. The package downloads the published win32 ZIP with
+  SHA-256 verification against the release checksum, extracts it so Chocolatey
+  shims `m31a.exe` onto PATH, and removes the payload on uninstall. The release
+  workflow stamps and packs the `.nupkg` (stable versions only) and pushes to
+  chocolatey.org when `CHOCOLATEY_API_KEY` is configured; a missing or invalid
+  key never blocks a GitHub release.
+- **Windows MSI installer (`packaging/windows/`, `scripts/packaging/`,
+  `.github/workflows/release.yml`, `#184`):** Restored the per-machine MSI
+  installer with PATH and ARP registration: the install folder is added to the
+  system `PATH`, upgrades use WiX `MajorUpgrade`, and the release workflow
+  builds it with pinned WiX Toolset 6.0.2 (stable tags only) and
+  integration-tests install, upgrade from the previous release, and uninstall.
+- **Bundled Cascadia Mono NF terminal font (`assets/fonts/cascadia-mono-nf/`,
+  `@m31a/cli`, `scripts/`, `packaging/`):** Every artifact bundles the Cascadia
+  Mono NF font (npm `bundle/fonts/`, embedded in SEA binaries, installed by
+  Linux packages) so Unicode symbols and Nerd Font icons render instead of tofu
+  boxes. On Windows the first interactive run installs it per-user (no
+  administrator rights) with a one-time hint and never edits Windows Terminal
+  settings; `M31A_NO_FONT_INSTALL=1` opts out, and
+  `install-fonts.ps1`/`install-fonts.sh` install it manually on Windows, Linux,
+  and macOS.
 
 ### Changed
 
@@ -69,6 +136,57 @@ and this project adheres to
   Clarification Protocol section to describe the blocked state, runtime handoff,
   capability resolution, compression preservation, and the remote trust boundary
   as implemented.
+- **Generic model resolution is provider-aware (`@m31a/core`):**
+  `resolveModel()` now resolves aliases and empty values within the active
+  provider when provider context is available,
+  `ModelConfigService.getResolvedConfig()` remaps virtual-alias and static
+  NIM-default alias-chain resolutions (classifier, summarizer, compression, loop
+  detection, and other internal roles) onto the active provider without
+  rewriting explicit concrete models, and `createContentGenerator()` uses the
+  shared resolver for every provider so the previous provider's model cannot
+  leak across a switch. Availability and fallback chains are built from the
+  provider-resolved model, with no implicit cross-provider substitution.
+- **Internal agents inherit the active provider model (`@m31a/core`):**
+  Engineering researcher/plan-reviewer/verifier, codebase investigator, browser
+  agent, and skill-extraction agents (plus local-executor model fallbacks and
+  the registry `inherit` mapping) now resolve through
+  `resolveInheritedAgentModel()` instead of hardcoding the NIM default model;
+  explicit per-agent overrides still win. The browser visual model prefers an
+  explicit `visualModel`, then a vision-capable catalogue model on the active
+  provider, then the inherited model, and fails clearly when the provider has no
+  vision-capable model instead of routing to another provider.
+- **Custom providers use the generic OpenAI-compatible generator
+  (`@m31a/core`):** Custom `openai-chat` providers no longer instantiate
+  `NvidiaNimContentGenerator` with extensions disabled (which also inherited NIM
+  model/embedding defaults); they use `OpenAICompatibleChatGenerator` with
+  neutral behaviour selection. The NIM generator remains in use only for the
+  `nvidia-nim` provider with its protocol extensions intact.
+- **Provider-aware sandbox environment propagation (`@m31a/cli`):** Docker and
+  LXC sandboxes now share `getSandboxProviderEnvVars()`, forwarding only the
+  active provider's own credential/configuration variables resolved from
+  provider metadata (generic `M31A_PROVIDER_*` vars for custom providers, plus
+  separately configured embedding-provider credentials). Unrelated providers'
+  secrets are never forwarded; the default `nvidia-nim` provider keeps its
+  legacy `NVIDIA_API_KEY` / `NVIDIA_NIM_*` forwarding.
+- **Provider-accurate diagnostics, telemetry, and setup surfaces (`@m31a/core`,
+  `@m31a/cli`):** Privacy notice, About (TUI and ACP), quota/fallback messages,
+  and rate-limit error text now name the resolved provider and endpoint; logging
+  endpoint attribution uses the resolved provider configuration (unknown
+  endpoints are recorded as unknown instead of NVIDIA); telemetry
+  `gen_ai.provider.name` maps per provider id; and `/setup-github` workflow
+  templates are parameterized by the active provider's credential env var
+  instead of always emitting NIM secrets.
+- **Configured-provider model listing (`@m31a/cli`, `#174`):** `models` listing
+  now lists models across configured providers by default instead of a
+  single-provider view.
+- **ACP available-models NIM fallback (`@m31a/cli`):** `buildAvailableModels()`
+  advertises the documented NVIDIA NIM default model when NVIDIA NIM is the
+  active provider and no catalogue or dynamic models are available, while
+  non-NIM providers keep resolving within their own provider instead of listing
+  the NIM model.
+- **Compression and function-response duration tracking (`@m31a/core`):**
+  Telemetry now records durations for chat compression and function-response
+  measurements.
 
 ### Removed
 
@@ -78,6 +196,15 @@ and this project adheres to
   clarification state now lives in structured agent results, the handoff
   registry, and preserved history. The deterministic `requiresClarification`
   policy predicate remains in `clarification.ts`.
+- **Implicit NVIDIA defaults in generic infrastructure (`@m31a/core`,
+  `@m31a/cli`):** Removed the global alias→Nemotron mapping from generic model
+  resolution, NIM-class generator construction (and its model/embedding
+  defaults) for custom providers, hardcoded `NVIDIA_API_KEY`/`NVIDIA_NIM_*`
+  sandbox forwarding, and hardcoded NVIDIA endpoint fallbacks in logging and
+  About surfaces. NVIDIA NIM remains the default provider and its
+  provider-specific protocol support, aliases, thinking controls, legacy
+  `security.auth` values, and legacy `default-api-key` credential entry are
+  unchanged.
 
 ### Fixed
 
@@ -95,6 +222,42 @@ and this project adheres to
   clarifications being collapsible/truncatable and dependent on summarizer
   fidelity; answers (and pending requests) now survive history collapsing,
   budget truncation, and summarization with identity intact.
+- **Cross-provider model leakage (`@m31a/core`, `@m31a/cli`):** Fixed generic
+  alias/empty-model resolution, internal-agent defaults, availability backup
+  selection, and rate-limit messaging resolving to the NIM model for unrelated
+  providers, custom providers inheriting NIM model/embedding defaults through
+  the NIM generator class, embeddings sending `nvidia/nv-embed-v1` to chat-only
+  providers, interactive startup validating `NVIDIA_API_KEY` for users
+  configured with another provider, and logging attributing indeterminate
+  endpoints to `integrate.api.nvidia.com`.
+- **OpenCode discovery and import hardening (`@m31a/core`, `#152`):** Hardened
+  OpenCode process handling, pagination, and the session import registry against
+  concurrency races (corrupted registries fail safely and importer errors are
+  preserved), validated Impact nodes, and preserved branched import state.
+- **Sandbox runtime persistence (`@m31a/core`, `@m31a/cli`, `#180`):** A stable
+  host runtime directory is mounted at `/home/node/.m31a-runtime` via
+  `M31A_RUNTIME_DIR` in Docker/Podman/runsc containers, separate from the
+  ephemeral sanitized-settings mount deleted on exit, so runtime state (session
+  search index, persistent UI state, prompt stash) survives container
+  recreations.
+- **Windows sandbox AppContainer isolation (`@m31a/core`, `#151`):**
+  `networkAccess: false` now launches external commands in a capability-less
+  AppContainer with firewall denial of inbound and outbound traffic (including
+  loopback) for the whole process tree, failing closed when the AppContainer
+  cannot be established. Forbidden roots sever DACL inheritance so inheritable
+  Allow ACEs no longer leak into denied subtrees, AppContainer launches pass an
+  explicit sorted Unicode environment block, and the credential deny-list covers
+  additional git/npm/Azure/gh/gcloud credential files.
+- **Windows release signing (`scripts/`, `packaging/`, `#182`):** The Windows
+  ZIP payload is signed and repacked into the published ZIP, signatures are
+  verified with `signtool verify /pa` immediately after signing (fail closed),
+  and CI's `-ExpectSigned` gate requires Valid Authenticode signatures on the
+  standalone exe and the ZIP exe whenever `WINDOWS_PFX_BASE64` is configured.
+  The arbitrary `signtool /a` machine-store fallback and soft-fail signing path
+  are removed.
+- **Eval and perf false-green fixes (`tests/`, `#170`):** Provider outages in
+  evals are reported as skipped instead of passes, eval helper tests run in CI,
+  and perf tests fail on missing CLI telemetry while measuring child CPU.
 
 ## [v0.2.5] - 2026-12-11
 

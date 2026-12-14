@@ -40,6 +40,9 @@ internal and test-only variables exist. Project `.env` files can be ignored with
 | `M31A_CUSTOM_HEADERS` | JSON-encoded custom request headers. |
 | `M31A_API_HEADERS_TIMEOUT_MS` | Header timeout for API requests. |
 | `M31A_MODEL` | Model override used when `--model` / provider-specific model overrides are not set. |
+| `M31A_EMBEDDING_PROVIDER` | Independent embedding provider ID (defaults to the active chat provider; `nvidia-nim` preserves the legacy `nvidia/nv-embed-v1` default). |
+| `M31A_EMBEDDING_MODEL` | Embedding model ID for the embedding provider. |
+| `M31A_EMBEDDING_BASE_URL` | Embedding endpoint override for the embedding provider. |
 
 ## Sandboxing
 
@@ -73,6 +76,7 @@ internal and test-only variables exist. Project `.env` files can be ignored with
 | `M31A_SYSTEM_DEFAULTS_PATH` | Override the system defaults JSON file path. |
 | `M31A_SYSTEM_SETTINGS_PATH` | Override the system settings JSON file path. |
 | `M31A_TRUSTED_FOLDERS_PATH` | Override the trusted folders JSON file path. |
+| `M31A_RUNTIME_DIR` | Override the runtime-state directory (sessions, checkpoints, project registry). In Docker/Podman sandboxes this must be an absolute host path and is mounted at `/home/node/.m31a-runtime` in the container; it must not be `~/.m31a` or its parent. Ignored under macOS Seatbelt, which uses `~/.cache/.m31a`. |
 
 ## Web and DevTools
 

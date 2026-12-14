@@ -19,7 +19,6 @@ import {
   resetM31aMdFilename,
   DEFAULT_CONTEXT_FILENAME,
   ApprovalMode,
-  DEFAULT_M31A_EMBEDDING_MODEL,
   DEFAULT_M31A_MODEL,
   DEFAULT_FILE_FILTERING_OPTIONS,
   FileDiscoveryService,
@@ -1156,7 +1155,18 @@ export async function loadCliConfig(
     clientName,
     sessionId,
     clientVersion: await getVersion(),
-    embeddingModel: DEFAULT_M31A_EMBEDDING_MODEL,
+    embeddingModel:
+      settings.model?.embeddingModel ||
+      process.env['M31A_EMBEDDING_MODEL'] ||
+      undefined,
+    embeddingProvider:
+      settings.model?.embeddingProvider ||
+      process.env['M31A_EMBEDDING_PROVIDER'] ||
+      undefined,
+    embeddingBaseUrl:
+      settings.model?.embeddingBaseUrl ||
+      process.env['M31A_EMBEDDING_BASE_URL'] ||
+      undefined,
     sandbox: sandboxConfig,
     toolSandboxing: settings.security?.toolSandboxing ?? false,
     targetDir: cwd,

@@ -49,15 +49,27 @@ export M31A_SANDBOX=podman     # force Podman
 auto-detects Seatbelt; Docker and Podman require explicit opt-in.
 
 Build the image once with `npm run build:all`. The image is
-`ghcr.io/eshanized/m31a-sandbox:0.2.5`. The project directory and system temp
+`ghcr.io/eshanized/m31a-sandbox:2.5.1`. The project directory and system temp
 directory are mounted read-write, and created files are mapped to your host
 user/group. The container is started and removed automatically.
+
+Runtime state persists across container invocations: the launcher mounts a
+stable host directory (`~/.m31a/sandbox-runtime`, or the absolute path in
+`M31A_RUNTIME_DIR` when set on the host) at `/home/node/.m31a-runtime` in the
+container and sets `M31A_RUNTIME_DIR` there, so sessions, checkpoints, and
+the project registry survive container recreation and `--resume` works in a
+new container. Only the sanitized-settings directory is ephemeral and is
+deleted on exit. The host `~/.m31a` root — including OAuth credentials and
+unsanitized settings — is never mounted. Note that sandboxed sessions live
+under this sandbox runtime directory, not the host `~/.m31a/tmp` tree used by
+non-sandboxed runs.
 
 Additional customization:
 
 | Variable | Purpose |
 | --- | --- |
 | `SANDBOX_MOUNTS` | Extra mounts. |
+| `M31A_RUNTIME_DIR` | Absolute host path for the persistent sandbox runtime directory (mounted at `/home/node/.m31a-runtime`). Must not be `~/.m31a` or its parent. |
 | `SANDBOX_PORTS` | Exposed ports. |
 | `SANDBOX_ENV` | Extra environment variables. |
 | `M31A_SANDBOX_IMAGE` | Override the sandbox image. |

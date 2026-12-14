@@ -22,7 +22,7 @@
   <a href="https://github.com/eshanized/M31A"><img src="https://img.shields.io/github/stars/eshanized/M31A?style=flat" alt="GitHub স্টার" /></a>
   <a href="https://m31a.tonmoyinfrastructure.org/"><img src="https://img.shields.io/badge/Website-M31A-ff5a4a" alt="অফিশিয়াল M31A ওয়েবসাইট" /></a>
   <a href="https://eshanized.is-a.dev/M31A/"><img src="https://img.shields.io/badge/Docs-Docus-00DC82" alt="M31A Docus ডকুমেন্টেশন" /></a>
-  <a href="https://build.nvidia.com/"><img src="https://img.shields.io/badge/Powered_by-NVIDIA_NIM-76B900" alt="NVIDIA NIM দ্বারা চালিত" /></a>
+  <a href="https://build.nvidia.com/"><img src="https://img.shields.io/badge/Powered_by-Multi--Provider-76B900" alt="মাল্টি-প্রোভাইডার দ্বারা চালিত" /></a>
   <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="MIT লাইসেন্স" /></a>
 </p>
 
@@ -380,7 +380,7 @@ npm run preflight
 
 ### M31A কী?
 
-M31A হলো TypeScript-এ লেখা, NVIDIA NIM-চালিত ওপেন-সোর্স টার্মিনালকেন্দ্রিক AI
+M31A হলো TypeScript-এ লেখা, মাল্টি-প্রোভাইডার ওপেন-সোর্স টার্মিনালকেন্দ্রিক AI
 coding agent CLI। এটি developer-দের codebase পরীক্ষা, dependency impact
 বিশ্লেষণ, পর্যালোচনা করা edit প্রয়োগ, test চালানো এবং workflow স্বয়ংক্রিয়
 করতে সাহায্য করে।

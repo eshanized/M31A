@@ -1,4 +1,26 @@
 import type { AgentInputs } from './types.js';
+import type { Config } from '../config/config.js';
+import { resolveModelForProvider } from '../providers/modelResolution.js';
+
+/**
+ * Resolves the model a built-in agent should inherit from the active
+ * provider/model selection. All internal agents without a genuine
+ * model-specific requirement use this instead of a hardcoded default model.
+ * Explicit per-agent model overrides are applied by the agent registry on
+ * top of the definition produced with this helper.
+ */
+export function resolveInheritedAgentModel(config: Config): string {
+  const activeModel =
+    typeof config.getModel === 'function' ? config.getModel() : undefined;
+  return resolveModelForProvider(activeModel, {
+    providerId: config.getActiveProvider?.(),
+    providerConfig:
+      config.getContentGeneratorConfig?.()?.providerConfig ??
+      config.getProviderConfig?.(),
+    savedSelection: config.getModelSelection?.(),
+    activeModel,
+  }).modelId;
+}
 
 /**
  * Replaces `${...}` placeholders in a template string with values from AgentInputs.

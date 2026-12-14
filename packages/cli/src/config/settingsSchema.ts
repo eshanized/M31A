@@ -1080,6 +1080,36 @@ const SETTINGS_SCHEMA = {
         description: 'The model ID to use for conversations.',
         showInDialog: true,
       },
+      embeddingProvider: {
+        type: 'string',
+        label: 'Embedding Provider',
+        category: 'Model',
+        requiresRestart: false,
+        default: undefined as string | undefined,
+        description:
+          'Provider ID for embeddings, independent of the chat provider (e.g. "nvidia-nim"). Defaults to the active chat provider.',
+        showInDialog: true,
+      },
+      embeddingModel: {
+        type: 'string',
+        label: 'Embedding Model',
+        category: 'Model',
+        requiresRestart: false,
+        default: undefined as string | undefined,
+        description:
+          'Embedding model ID (e.g. "nvidia/nv-embed-v1" on NVIDIA NIM). Required when the embedding provider has no documented default.',
+        showInDialog: true,
+      },
+      embeddingBaseUrl: {
+        type: 'string',
+        label: 'Embedding Base URL',
+        category: 'Model',
+        requiresRestart: false,
+        default: undefined as string | undefined,
+        description:
+          'Optional embedding endpoint override for the embedding provider.',
+        showInDialog: false,
+      },
       favorites: {
         type: 'array',
         label: 'Favorite Models',

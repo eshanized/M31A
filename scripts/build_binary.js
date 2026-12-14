@@ -7,9 +7,11 @@ import {
   copyFileSync,
   writeFileSync,
   readFileSync,
+  readdirSync,
   chmodSync,
 } from 'node:fs';
 import { join, dirname } from 'node:path';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import process from 'node:process';
 import { globSync } from 'glob';
@@ -80,13 +82,51 @@ function removeSignature(filePath) {
         stdio: 'ignore',
       });
     } else if (platform === 'win32') {
-      spawnSync('signtool', ['remove', '/s', filePath], {
+      spawnSync(resolveSignTool(), ['remove', '/s', filePath], {
         stdio: 'ignore',
       });
     }
   } catch {
     // Best effort: Ignore failures
   }
+}
+
+/**
+ * Resolves signtool.exe: WINDOWS_SIGNTOOL_PATH override, then PATH, then the
+ * newest Windows SDK installation (signtool is often not on PATH even when
+ * the SDK is installed).
+ * @returns {string}
+ */
+function resolveSignTool() {
+  if (process.env.WINDOWS_SIGNTOOL_PATH)
+    return process.env.WINDOWS_SIGNTOOL_PATH;
+  const probe = spawnSync('where.exe', ['signtool'], {
+    encoding: 'utf8',
+    shell: false,
+  });
+  if (probe.status === 0 && probe.stdout?.trim()) return 'signtool';
+  const kitRoots = [
+    join(
+      process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)',
+      'Windows Kits',
+      '10',
+      'bin',
+    ),
+    join(
+      process.env['ProgramFiles'] || 'C:\\Program Files',
+      'Windows Kits',
+      '10',
+      'bin',
+    ),
+  ];
+  for (const kitRoot of kitRoots) {
+    if (!existsSync(kitRoot)) continue;
+    for (const version of readdirSync(kitRoot).sort().reverse()) {
+      const candidate = join(kitRoot, version, 'x64', 'signtool.exe');
+      if (existsSync(candidate)) return candidate;
+    }
+  }
+  return 'signtool';
 }
 
 /**
@@ -122,38 +162,73 @@ function signFile(filePath) {
 
     runCommand('codesign', args);
   } else if (platform === 'win32') {
-    const args = ['sign'];
+    const pfxFile = process.env.WINDOWS_PFX_FILE || '';
+    const pfxBase64 = process.env.WINDOWS_PFX_BASE64 || '';
+    const pfxPassword = process.env.WINDOWS_PFX_PASSWORD || '';
+    const hasFile = Boolean(pfxFile);
+    const hasBase64 = Boolean(pfxBase64);
 
-    if (process.env.WINDOWS_PFX_FILE && process.env.WINDOWS_PFX_PASSWORD) {
-      args.push(
-        '/f',
-        process.env.WINDOWS_PFX_FILE,
-        '/p',
-        process.env.WINDOWS_PFX_PASSWORD,
+    if (
+      (hasFile && hasBase64) ||
+      Boolean(pfxPassword) !== (hasFile || hasBase64)
+    ) {
+      throw new Error(
+        'Windows signing requires exactly one of WINDOWS_PFX_FILE or WINDOWS_PFX_BASE64, together with WINDOWS_PFX_PASSWORD.',
       );
-    } else {
-      args.push('/a');
     }
 
-    args.push(
-      '/fd',
-      'SHA256',
-      '/td',
-      'SHA256',
-      '/tr',
-      'http://timestamp.digicert.com',
-      filePath,
-    );
+    if (!hasFile && !hasBase64) {
+      // No certificate configured: leave the binary unsigned instead of
+      // falling back to `signtool /a`, which would pick an arbitrary
+      // certificate from the build machine's store (or fail soft and ship
+      // an unsigned "signed" artifact). Release packaging
+      // (package_windows) is the single signing point for published
+      // artifacts; this build-stage binary is only a transport payload.
+      console.log(
+        `Windows signing not configured (WINDOWS_PFX_FILE/WINDOWS_PFX_BASE64 unset); leaving ${filePath} unsigned.`,
+      );
+      return;
+    }
 
-    console.log(`Signing ${filePath}...`);
+    let tempPfxPath = null;
     try {
-      runCommand('signtool', args, { stdio: 'pipe' });
+      let effectivePfxPath = pfxFile;
+      if (hasBase64) {
+        tempPfxPath = join(tmpdir(), `m31a-sign-${process.pid}.pfx`);
+        writeFileSync(tempPfxPath, Buffer.from(pfxBase64, 'base64'));
+        effectivePfxPath = tempPfxPath;
+      }
+      const args = [
+        'sign',
+        '/f',
+        effectivePfxPath,
+        '/p',
+        pfxPassword,
+        '/fd',
+        'SHA256',
+        '/td',
+        'SHA256',
+        '/tr',
+        'http://timestamp.digicert.com',
+        filePath,
+      ];
+      console.log(`Signing ${filePath}...`);
+      runCommand(resolveSignTool(), args, { stdio: 'pipe' });
     } catch (e) {
       let msg = e.message;
-      if (process.env.WINDOWS_PFX_PASSWORD) {
-        msg = msg.replaceAll(process.env.WINDOWS_PFX_PASSWORD, '******');
+      if (pfxPassword) {
+        msg = msg.replaceAll(pfxPassword, '******');
       }
       throw new Error(msg);
+    } finally {
+      if (tempPfxPath) {
+        try {
+          writeFileSync(tempPfxPath, Buffer.alloc(0));
+          rmSync(tempPfxPath, { force: true });
+        } catch {
+          // Best effort: ignore failures removing the temporary certificate
+        }
+      }
     }
   } else if (platform === 'linux') {
     console.log(`Skipping signing for ${filePath} on Linux.`);
@@ -428,6 +503,20 @@ addBundleSubdirAssets('examples', 'examples');
 addBundleSubdirAssets('docs', 'docs');
 addBundleSubdirAssets('bundled', 'bundled');
 addBundleSubdirAssets('worker', 'worker');
+
+// Add the bundled terminal font (Cascadia Mono NF; copied into bundle/fonts/
+// by scripts/copy_bundle_assets.js during step 2). Embedded here so the SEA
+// extracts it to <runtime>/fonts/ on first run, where the Windows per-user
+// auto-installer (packages/cli/src/utils/bundledFont.ts) finds it. It also
+// remains in the external dist/<target>/ payload via
+// copyExternalBundleAssets. Missing fonts degrade to install hints only.
+if (existsSync(join(bundleDir, 'fonts'))) {
+  addBundleSubdirAssets('fonts', 'fonts');
+} else {
+  console.warn(
+    'Warning: bundle/fonts not found; the terminal font will not be embedded in the SEA binary.',
+  );
+}
 
 // Add ripgrep binary (copied in step 2b). Must be registered here so that
 // sea-launch.cjs extracts it to runtimeDir/vendor/ripgrep/ on startup; the

@@ -539,6 +539,16 @@ export class M31aClient {
     let currentBaseUnits = 0;
     let apiHistoryOverride: Content[] | undefined = undefined;
 
+    // Phase timings for the pre-generation path, reported via debug log once
+    // per turn (durations only — no prompt content). Compression additionally
+    // reports duration_ms on its telemetry event.
+    const turnPhaseStartMs = Date.now();
+    let phaseStartMs = turnPhaseStartMs;
+    let contextPrepMs = 0;
+    let maskingMs = 0;
+    let tokenCountMs = 0;
+    let routingMs = 0;
+
     if (this.config.getContextManagementConfig().enabled) {
       if (this.contextManager) {
         const rawPendingRequest = createUserContent(request);
@@ -594,6 +604,8 @@ export class M31aClient {
         yield { type: M31aEventType.ChatCompressed, value: compressed };
       }
     }
+    contextPrepMs = Date.now() - phaseStartMs;
+    phaseStartMs = Date.now();
 
     const contextOverride = this.config.getContextWindowOverride?.();
     const remainingTokenCount =
@@ -603,16 +615,24 @@ export class M31aClient {
       this.getChat().getLastPromptTokenCount();
 
     await this.tryMaskToolOutputs(this.getHistory());
+    maskingMs = Date.now() - phaseStartMs;
+    phaseStartMs = Date.now();
 
-    // Estimate tokens. For text-only requests, we estimate based on character length.
-    // For requests with non-text parts (like images, tools), we use the countTokens API.
+    // Estimate tokens locally. Images/PDFs use fixed local estimates; the
+    // provider's countTokens() is only consulted for media without a safe
+    // local estimate (see calculateRequestTokenCount).
     const estimatedRequestTokenCount = await calculateRequestTokenCount(
       request,
       this.getContentGeneratorOrFail(),
       modelForLimitCheck,
     );
+    tokenCountMs = Date.now() - phaseStartMs;
+    phaseStartMs = Date.now();
 
     if (estimatedRequestTokenCount > remainingTokenCount) {
+      debugLogger.debug(
+        `[Perf] processTurn pre-generation phases (ms): contextPrep=${contextPrepMs} masking=${maskingMs} tokenCount=${tokenCountMs} routing=0 total=${Date.now() - turnPhaseStartMs} outcome=context-overflow promptId=${prompt_id}`,
+      );
       yield {
         type: M31aEventType.ContextWindowWillOverflow,
         value: { estimatedRequestTokenCount, remainingTokenCount },
@@ -655,7 +675,9 @@ export class M31aClient {
       modelToUse = this.currentSequenceModel;
     } else {
       const router = this.config.getModelRouterService();
+      const routingStartMs = Date.now();
       const decision = await router.route(routingContext);
+      routingMs = Date.now() - routingStartMs;
       modelToUse = decision.model;
     }
 
@@ -676,6 +698,10 @@ export class M31aClient {
       yield { type: M31aEventType.ModelInfo, value: modelToUse };
     }
     this.currentSequenceModel = modelToUse;
+
+    debugLogger.debug(
+      `[Perf] processTurn pre-generation phases (ms): contextPrep=${contextPrepMs} masking=${maskingMs} tokenCount=${tokenCountMs} routing=${routingMs} total=${Date.now() - turnPhaseStartMs} promptId=${prompt_id}`,
+    );
 
     // Update tools with the final modelId to ensure model-dependent descriptions are used.
     await this.setTools(modelToUse);

@@ -33,6 +33,10 @@ M31A builds standalone executables via
     (`vendor/lightpanda/lightpanda-<platform>-<arch>`, Linux/macOS only;
     downloaded SHA-256-verified at build time by `scripts/build_binary.js`, plus
     its AGPL-3.0 `LICENSE-lightpanda.txt`).
+  - Bundled terminal font (`fonts/CascadiaMonoNF-*.ttf`, Cascadia Mono NF under
+    OFL-1.1; vendored in `assets/fonts/cascadia-mono-nf/`, copied to
+    `bundle/fonts/` by `scripts/copy_bundle_assets.js`, SHA-256-pinned by
+    `scripts/tests/bundled-fonts.test.ts`).
   - Staged native modules: `node_modules/@lydell/*` (`node-pty`) and
     `node_modules/@github/keytar`.
 - **Extracted on first run (`sea/sea-launch.cjs`):**
@@ -43,7 +47,7 @@ M31A builds standalone executables via
     `sea-boot.cjs` shim bridges ESM `import()` into `m31a.mjs`.
 - **Staged alongside the binary in `dist/<target>/`
   (`copyExternalBundleAssets`):**
-  - `builtin/`, `bundled/`, `docs/`, `examples/`, `vendor/`, and
+  - `builtin/`, `bundled/`, `docs/`, `examples/`, `vendor/`, `fonts/`, and
     `worker/worker-entry.js`.
   - Fallback asset resolvers in `packages/core/src/tools/get-internal-docs.ts`,
     `packages/core/src/skills/skillManager.ts`, and
@@ -71,13 +75,15 @@ M31A builds standalone executables via
 
 ## 3. Supported Targets, Deliverables & Install Layouts
 
-| OS / Arch                                | Release Artifacts                                                                                                            | Installed Layout                                                                                                              |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| **Windows x64** (`win32-x64`)            | `m31a-vX.Y.Z-win32-x64.exe` _(verified standalone)_<br>`m31a-vX.Y.Z-win32-x64.zip`                                           | Self-extracting SEA binary (`%LOCALAPPDATA%\M31A\m31a-runtime-...`) or extracted `.zip` payload folder.                       |
-| **macOS Intel** (`darwin-x64`)           | `m31a-vX.Y.Z-darwin-x64.pkg`<br>`m31a-vX.Y.Z-darwin-x64.dmg`<br>`m31a-vX.Y.Z-darwin-x64.tar.gz`                              | `/usr/local/lib/m31a/{m31a,...}` + symlink `/usr/local/bin/m31a` -> `/usr/local/lib/m31a/m31a`.                               |
-| **macOS Apple Silicon** (`darwin-arm64`) | `m31a-vX.Y.Z-darwin-arm64.pkg`<br>`m31a-vX.Y.Z-darwin-arm64.dmg`<br>`m31a-vX.Y.Z-darwin-arm64.tar.gz`                        | `/usr/local/lib/m31a/{m31a,...}` + symlink `/usr/local/bin/m31a` -> `/usr/local/lib/m31a/m31a`.                               |
-| **Linux x86_64** (`linux-x64`)           | `m31a_VERSION_amd64.deb`<br>`m31a-VERSION.x86_64.rpm`<br>`m31a-VERSION-x86_64.pkg.tar.zst`<br>`m31a-vX.Y.Z-linux-x64.tar.gz` | `/usr/lib/m31a/{m31a,...}` + symlink `/usr/bin/m31a` -> `/usr/lib/m31a/m31a` + license in `/usr/share/licenses/m31a/LICENSE`. |
-| **Linux ARM64** (`linux-arm64`)          | `m31a_VERSION_arm64.deb`<br>`m31a-VERSION.aarch64.rpm`<br>`m31a-vX.Y.Z-linux-arm64.tar.gz`                                   | `/usr/lib/m31a/{m31a,...}` + symlink `/usr/bin/m31a` -> `/usr/lib/m31a/m31a` + license in `/usr/share/licenses/m31a/LICENSE`. |
+| OS / Arch                                | Release Artifacts                                                                                                            | Installed Layout                                                                                                                                                          |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Windows x64** (`win32-x64`)            | `m31a-vX.Y.Z-win32-x64.exe` _(verified standalone)_<br>`m31a-vX.Y.Z-win32-x64.zip`                                           | Self-extracting SEA binary (`%LOCALAPPDATA%\M31A\m31a-runtime-...`) or extracted `.zip` payload folder.                                                                   |
+| **Windows MSI** (`win32-x64`)            | `m31a-vX.Y.Z-win32-x64.msi` (stable releases only)                                                                           | Per-machine install to `C:\Program Files\M31A` with system PATH entry and Add/Remove Programs registration; signed with the same `WINDOWS_PFX_*` secrets when configured. |
+| **Windows Chocolatey** (`m31a`)          | `m31a-<version>.nupkg` pushed to chocolatey.org (`choco install m31a`)                                                       | Downloads the verified release ZIP (SHA-256 checked against `SHA256SUMS.txt`), extracts the payload to the Chocolatey tools directory, and shims `m31a` onto PATH.        |
+| **macOS Intel** (`darwin-x64`)           | `m31a-vX.Y.Z-darwin-x64.pkg`<br>`m31a-vX.Y.Z-darwin-x64.dmg`<br>`m31a-vX.Y.Z-darwin-x64.tar.gz`                              | `/usr/local/lib/m31a/{m31a,...}` + symlink `/usr/local/bin/m31a` -> `/usr/local/lib/m31a/m31a`.                                                                           |
+| **macOS Apple Silicon** (`darwin-arm64`) | `m31a-vX.Y.Z-darwin-arm64.pkg`<br>`m31a-vX.Y.Z-darwin-arm64.dmg`<br>`m31a-vX.Y.Z-darwin-arm64.tar.gz`                        | `/usr/local/lib/m31a/{m31a,...}` + symlink `/usr/local/bin/m31a` -> `/usr/local/lib/m31a/m31a`.                                                                           |
+| **Linux x86_64** (`linux-x64`)           | `m31a_VERSION_amd64.deb`<br>`m31a-VERSION.x86_64.rpm`<br>`m31a-VERSION-x86_64.pkg.tar.zst`<br>`m31a-vX.Y.Z-linux-x64.tar.gz` | `/usr/lib/m31a/{m31a,...}` + symlink `/usr/bin/m31a` -> `/usr/lib/m31a/m31a` + license in `/usr/share/licenses/m31a/LICENSE`.                                             |
+| **Linux ARM64** (`linux-arm64`)          | `m31a_VERSION_arm64.deb`<br>`m31a-VERSION.aarch64.rpm`<br>`m31a-vX.Y.Z-linux-arm64.tar.gz`                                   | `/usr/lib/m31a/{m31a,...}` + symlink `/usr/bin/m31a` -> `/usr/lib/m31a/m31a` + license in `/usr/share/licenses/m31a/LICENSE`.                                             |
 
 _(Arch ARM64 is intentionally omitted because no verified native `aarch64` Arch
 Linux runner is configured in CI.)_
@@ -129,14 +135,43 @@ Inspected directly against the released Node 22 SEA binary (`readelf -d`,
     rather than silently publishing an unverified build). When signing secrets
     are omitted, an explicitly unsigned build is produced and reported.
 - **Windows (`scripts/packaging/build-windows-installer.mjs`):**
-  - When `WINDOWS_PFX_BASE64` and `WINDOWS_PFX_PASSWORD` are configured, decodes
-    the temporary `.pfx` securely outside the repo, signs `m31a.exe` via
-    `signtool` (SHA-256 + RFC3161 timestamp), and shreds/removes the temporary
-    certificate file in a `finally` block. Without secrets, produces an unsigned
-    build (SmartScreen warning applies).
+  - Signing happens at a single point in the `package_windows` release job. When
+    `WINDOWS_PFX_BASE64` and `WINDOWS_PFX_PASSWORD` repository secrets are
+    configured, the staged `m31a.exe` is signed via `signtool` (SHA-256 +
+    RFC3161 timestamp), verified with `signtool verify /pa`, and repacked into
+    the published `m31a-<tag>-win32-x64.zip` so both the standalone `.exe` and
+    the `.exe` inside the ZIP are signed. The temporary `.pfx` is written
+    outside the repo and deleted in a `finally` block. The binary build job
+    (`scripts/build_binary.js`) never falls back to `signtool /a`; without a
+    configured certificate it leaves its transport payload unsigned.
+  - Without secrets, unsigned artifacts are produced and reported, and Windows
+    shows them as "unknown publisher". To publish as a known publisher,
+    provision a code-signing certificate (OV/EV from a public CA, or Azure
+    Trusted Signing), base64-encode the `.pfx`, and store it as the
+    `WINDOWS_PFX_BASE64` / `WINDOWS_PFX_PASSWORD` repository secrets; the
+    release test step then requires valid Authenticode signatures
+    (`-ExpectSigned`) on both artifacts. SmartScreen reputation still applies to
+    newly signed OV certificates until download volume builds trust; EV and
+    Azure Trusted Signing identities are trusted immediately.
+- **Chocolatey (`packaging/chocolatey/`):** the `package_chocolatey` release job
+  stamps the template with the release version, ZIP download URL, and SHA-256
+  from `SHA256SUMS.txt` (`scripts/packaging/build-chocolatey-package.ps1`),
+  packs it with `choco pack`, and pushes to chocolatey.org when the
+  `CHOCOLATEY_API_KEY` secret is configured (best-effort otherwise; the `.nupkg`
+  is always uploaded as a workflow artifact). Stable releases only.
 - **Linux packages:** Verified via release-wide `SHA256SUMS.txt`. Per-repo
   APT/DNF GPG signing (`dpkg-sig` / `rpmsign`) is not configured until an
   official hosted APT/RPM repo keypair is provisioned.
+- **Terminal font:** Linux `.deb`/`.rpm` install Cascadia Mono NF to
+  `/usr/share/fonts/truetype/m31a/` and Arch to `/usr/share/fonts/TTF/m31a/`
+  (previous-release payloads without `fonts/` rebuild without the entry — see
+  `renderNfpmConfig` in `scripts/packaging/metadata.mjs`). macOS payloads ship
+  `fonts/` under `/usr/local/lib/m31a/fonts/` for manual installation. On
+  Windows the first interactive run auto-installs the embedded fonts per-user
+  (`%LOCALAPPDATA%\Microsoft\Windows\Fonts` + `HKCU` registration, opt out with
+  `M31A_NO_FONT_INSTALL=1`) and prints the Windows Terminal `font.face` snippet;
+  M31A never edits `settings.json`. Users must select `Cascadia Mono NF` in
+  their terminal profile and restart the terminal for the glyphs to appear.
 
 ---
 

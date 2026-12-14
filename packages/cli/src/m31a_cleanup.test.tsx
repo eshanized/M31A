@@ -101,6 +101,7 @@ vi.mock('./utils/events.js', async (importOriginal) => {
 vi.mock('./utils/sandbox.js', () => ({
   sandbox_command: vi.fn(() => ''),
   start_sandbox: vi.fn(() => Promise.resolve()),
+  resolveSandboxRuntimeDir: vi.fn(() => '/home/user/.m31a/sandbox-runtime'),
 }));
 
 vi.mock('./utils/relaunch.js', () => ({

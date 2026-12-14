@@ -52,6 +52,24 @@ describe('sanitizeEnvironment', () => {
     });
   });
 
+  it('should preserve LOCALAPPDATA and APPDATA even in strict sanitization mode', () => {
+    // Windows AppContainer launches fail with ERROR_ENVVAR_NOT_FOUND
+    // (203) when LOCALAPPDATA is missing from the environment block, and
+    // strict mode (GITHUB_SHA set, as on GitHub-hosted runners) strips
+    // everything that is not allowlisted.
+    const env = {
+      GITHUB_SHA: 'abc123',
+      LOCALAPPDATA: 'C:\\Users\\runner\\AppData\\Local',
+      APPDATA: 'C:\\Users\\runner\\AppData\\Roaming',
+      SOME_OTHER_VAR: 'value',
+    };
+    const sanitized = sanitizeEnvironment(env, EMPTY_OPTIONS);
+    expect(sanitized).toEqual({
+      LOCALAPPDATA: 'C:\\Users\\runner\\AppData\\Local',
+      APPDATA: 'C:\\Users\\runner\\AppData\\Roaming',
+    });
+  });
+
   it('should allow variables prefixed with M31A_', () => {
     const env = {
       M31A_FOO: 'bar',

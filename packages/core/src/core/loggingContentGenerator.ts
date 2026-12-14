@@ -26,7 +26,10 @@ import {
   logApiResponse,
 } from '../telemetry/loggers.js';
 import { AuthType, type ContentGenerator } from './contentGenerator.js';
-import { NVIDIA_NIM_DEFAULT_BASE_URL } from './nvidiaNimContentGenerator.js';
+import {
+  NVIDIA_NIM_PROVIDER_ID,
+  getProviderMetadata,
+} from '../providers/types.js';
 import { toContents } from '../utils/contentConversion.js';
 import { isStructuredError } from '../utils/quotaErrorDetection.js';
 import { runInDevTraceSpan, type SpanMetadata } from '../telemetry/trace.js';
@@ -251,9 +254,23 @@ export class LoggingContentGenerator implements ContentGenerator {
     _method: 'generateContent' | 'generateContentStream',
   ): ServerDetails {
     const genConfig = this.config.getContentGeneratorConfig();
-    if (genConfig?.authType === AuthType.USE_NVIDIA_NIM || genConfig?.baseUrl) {
+    // Attribute the request to the resolved provider's endpoint. The legacy
+    // NIM auth marker maps to the NIM provider only when no provider id was
+    // recorded; otherwise the endpoint is unknown rather than misattributed.
+    const providerId =
+      genConfig?.provider ??
+      (genConfig?.authType === AuthType.USE_NVIDIA_NIM
+        ? NVIDIA_NIM_PROVIDER_ID
+        : undefined);
+    const candidateUrl =
+      genConfig?.baseUrl ||
+      genConfig?.providerConfig?.baseUrl ||
+      (providerId
+        ? getProviderMetadata(providerId)?.defaultBaseUrl
+        : undefined);
+    if (candidateUrl) {
       try {
-        const url = new URL(genConfig.baseUrl || NVIDIA_NIM_DEFAULT_BASE_URL);
+        const url = new URL(candidateUrl);
         const port = url.port
           ? parseInt(url.port, 10)
           : url.protocol === 'https:'
@@ -261,10 +278,10 @@ export class LoggingContentGenerator implements ContentGenerator {
             : 80;
         return { address: url.hostname, port };
       } catch {
-        // fallback below
+        // fall through to unknown endpoint
       }
     }
-    return { address: 'integrate.api.nvidia.com', port: 443 };
+    return { address: 'unknown', port: 0 };
   }
 
   private _logApiResponse(
@@ -293,7 +310,8 @@ export class LoggingContentGenerator implements ContentGenerator {
         candidates: responseCandidates,
         response_id: responseId,
       },
-      this.config.getContentGeneratorConfig()?.authType,
+      this.config.getContentGeneratorConfig()?.provider ??
+        this.config.getContentGeneratorConfig()?.authType,
       usageMetadata,
       responseText,
       role,
@@ -345,7 +363,8 @@ export class LoggingContentGenerator implements ContentGenerator {
           generate_content_config: generationConfig,
           server: serverDetails,
         },
-        this.config.getContentGeneratorConfig()?.authType,
+        this.config.getContentGeneratorConfig()?.provider ??
+          this.config.getContentGeneratorConfig()?.authType,
         errorType,
         isStructuredError(error)
           ? // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion

@@ -11,7 +11,7 @@ import type { LocalAgentDefinition } from '../types.js';
 import { supersedeStaleSnapshots } from './snapshotSuperseder.js';
 import type { Config } from '../../config/config.js';
 import { z } from 'zod';
-import { DEFAULT_M31A_MODEL } from '../../config/models.js';
+import { resolveInheritedAgentModel } from '../utils.js';
 import { buildBrowserSpecialistContract } from '../../prompts/specialists/browser.js';
 
 /** Canonical agent name — used for routing and configuration lookup. */
@@ -126,7 +126,7 @@ export const BrowserAgentDefinition = (
   config: Config,
   visionEnabled = false,
 ): LocalAgentDefinition<typeof BrowserTaskResultSchema> => {
-  const model = DEFAULT_M31A_MODEL;
+  const model = resolveInheritedAgentModel(config);
 
   return {
     name: BROWSER_AGENT_NAME,

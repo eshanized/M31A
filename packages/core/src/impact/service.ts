@@ -180,10 +180,6 @@ export class ImpactService {
 
       const sourcePath = normalizeFilePath(query.source);
       const targetPath = normalizeFilePath(query.target);
-      if (sourcePath === targetPath) {
-        return { relation: 'dependent', visitedFiles: 1 };
-      }
-
       const graph = indexer.getGraph();
       const sourceNode = graph.getFileNode(sourcePath);
       const targetNode = graph.getFileNode(targetPath);
@@ -193,6 +189,10 @@ export class ImpactService {
           visitedFiles: 0,
           reason: 'One or both files are not present in the Impact index.',
         };
+      }
+      // Equality is meaningful only after confirming that the file is indexed.
+      if (sourcePath === targetPath) {
+        return { relation: 'dependent', visitedFiles: 1 };
       }
       if (indexer.getCoverageSnapshot().truncated) {
         return {
