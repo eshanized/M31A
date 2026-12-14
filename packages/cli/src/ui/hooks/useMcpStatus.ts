@@ -13,7 +13,7 @@ import {
   MCPOAuthTokenStorage,
   mcpServerRequiresOAuth,
 } from '@m31a/core';
-import { useSettingsStore, type SettingsState } from '../contexts/SettingsContext.js';
+import { useSettings, useSettingsStore, type SettingsState } from '../contexts/SettingsContext.js';
 import { McpServerEnablementManager } from '../../config/mcp/mcpServerEnablement.js';
 
 export type McpServerScope =
@@ -89,6 +89,7 @@ export function resolveMcpServerScope(
 
 export function useMcpStatus(config: Config) {
   const { settings } = useSettingsStore();
+  const loadedSettings = useSettings();
   const manager = config.getMcpClientManager();
   const [revision, setRevision] = useState(0);
   const [usageRevision, setUsageRevision] = useState(0);
@@ -211,8 +212,10 @@ export function useMcpStatus(config: Config) {
   const hasAdminAllowlist = Boolean(
     adminAllowlist && Object.keys(adminAllowlist).length > 0,
   );
-  const allowedNames = settings.merged.mcp?.allowed;
-  const excludedNames = settings.merged.mcp?.excluded;
+  // Use the same consolidated allow/exclude policy view as the configuration
+  // loader and MCP manager (allowlists intersect across scopes).
+  const allowedNames = loadedSettings.getConsolidatedAllowedMcpServers();
+  const excludedNames = loadedSettings.getConsolidatedExcludedMcpServers();
   const normalized = (value: string) => value.toLowerCase().trim();
   const isListed = (list: string[] | undefined, name: string) =>
     Boolean(list?.some((entry) => normalized(entry) === normalized(name)));
