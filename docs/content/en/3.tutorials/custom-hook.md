@@ -200,8 +200,6 @@ in `trusted_hooks.json`, and untrusted hooks are surfaced before they run.
 
 - The policy engine remains the primary authorization mechanism; use hooks for
   audit logging and extra validation, not as the only guard.
-- Commands from extensions are hydrated with extension settings; review them as
-  you would review executable code.
 - `m31a hooks migrate` converts Claude Code hook definitions to M31A format if
   you are bringing existing configuration over.
 
@@ -218,4 +216,3 @@ in `trusted_hooks.json`, and untrusted hooks are surfaced before they run.
 
 - Read [Hooks](/en/guides/hooks) for all events and payloads.
 - Read [Tool execution](/en/concepts/tool-execution) for hook ordering.
-- Package the hook in a [custom extension](/en/tutorials/custom-extension).

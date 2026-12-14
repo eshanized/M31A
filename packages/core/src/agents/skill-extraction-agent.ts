@@ -279,7 +279,7 @@ function buildSystemPrompt(skillsDir: string, memoryDir: string): string {
     'You can ONLY write files inside your skills directory. However, existing skills',
     'may live outside it (global or workspace locations).',
     '',
-    'NEVER patch builtin or extension skills. They are managed externally and',
+    'NEVER patch builtin skills. They are managed externally and',
     'overwritten on updates. Patches targeting these paths will be rejected.',
     '',
     'To propose an update to an existing skill that lives OUTSIDE your directory:',
@@ -420,7 +420,6 @@ export const SkillExtractionAgent = (
   },
   memoryInboxAccess: true,
   autoMemoryExtractionWriteAccess: true,
-  includeExtensionContext: false,
   toolConfig: {
     tools: [
       ACTIVATE_SKILL_TOOL_NAME,

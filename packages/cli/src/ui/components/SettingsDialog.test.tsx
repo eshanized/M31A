@@ -164,13 +164,13 @@ const ARRAY_FAKE_SCHEMA: SettingsSchemaType = {
     description: 'Security settings.',
     showInDialog: false,
     properties: {
-      allowedExtensions: {
+      allowedSources: {
         type: 'array',
-        label: 'Extension Source Regex Allowlist',
+        label: 'Allowed Source Regex Allowlist',
         category: 'Security',
         requiresRestart: false,
         default: [] as string[],
-        description: 'Allowed extension source regex patterns.',
+        description: 'Allowed source regex patterns.',
         showInDialog: true,
         items: { type: 'string' },
       },
@@ -1558,10 +1558,10 @@ describe('SettingsDialog', () => {
       unmount();
     });
 
-    it('should add, edit, and remove entries in allowedExtensions via the list editor', async () => {
+    it('should add, edit, and remove entries in allowedSources via the list editor', async () => {
       vi.mocked(getSettingsSchema).mockReturnValue(ARRAY_FAKE_SCHEMA);
       const settings = createMockSettings({
-        security: { allowedExtensions: ['^github\\.com/.*$'] },
+        security: { allowedSources: ['^github\\.com/.*$'] },
       });
       const setValueSpy = vi.spyOn(settings, 'setValue');
 
@@ -1585,7 +1585,7 @@ describe('SettingsDialog', () => {
       await waitUntilReady();
 
       await waitFor(() => {
-        expect(lastFrame()).toContain('Extension Source Regex Allowlist');
+        expect(lastFrame()).toContain('Allowed Source Regex Allowlist');
       });
 
       // Open list editor
@@ -1607,7 +1607,7 @@ describe('SettingsDialog', () => {
       await waitFor(() => {
         expect(setValueSpy).toHaveBeenCalledWith(
           SettingScope.User,
-          'security.allowedExtensions',
+          'security.allowedSources',
           [],
         );
       });
@@ -1626,7 +1626,7 @@ describe('SettingsDialog', () => {
       await waitFor(() => {
         expect(setValueSpy).toHaveBeenCalledWith(
           SettingScope.User,
-          'security.allowedExtensions',
+          'security.allowedSources',
           ['^gitlab\\.com/.*$'],
         );
       });

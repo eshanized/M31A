@@ -102,7 +102,6 @@ export class PromptProvider {
       typeof userMemory === 'object' &&
       userMemory !== null &&
       (!!userMemory.global?.trim() ||
-        !!userMemory.extension?.trim() ||
         !!userMemory.project?.trim() ||
         !!userMemory.userProjectMemory?.trim());
 
@@ -397,14 +396,6 @@ export class PromptProvider {
       'workspace',
       false,
       userMemory.userProjectMemory,
-    );
-    add(
-      'extension-context',
-      'extension',
-      'extension-memory',
-      'extension',
-      false,
-      userMemory.extension,
     );
     add(
       'global-personal-memory',

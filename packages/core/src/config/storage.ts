@@ -520,14 +520,6 @@ export class Storage {
     }
   }
 
-  getExtensionsDir(): string {
-    return path.join(this.getM31aDir(), 'extensions');
-  }
-
-  getExtensionsConfigPath(): string {
-    return path.join(this.getExtensionsDir(), 'm31a-extension.json');
-  }
-
   getHistoryFilePath(): string {
     return path.join(this.getProjectTempDir(), 'shell_history');
   }

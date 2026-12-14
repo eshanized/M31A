@@ -23,13 +23,6 @@ global content`,
       );
     });
 
-    it('should return content with headers even if only extension memory is present', () => {
-      expect(flattenMemory({ extension: 'extension content' })).toBe(
-        `--- Extension ---
-extension content`,
-      );
-    });
-
     it('should return content with headers even if only project memory is present', () => {
       expect(flattenMemory({ project: 'project content' })).toBe(
         `--- Project ---
@@ -46,24 +39,18 @@ project content`,
       expect(result).toContain('global content');
       expect(result).toContain('--- Project ---');
       expect(result).toContain('project content');
-      expect(result).not.toContain('--- Extension ---');
     });
 
     it('should include headers if all levels are present', () => {
       const result = flattenMemory({
         global: 'global content',
-        extension: 'extension content',
         project: 'project content',
       });
       expect(result).toContain('--- Global ---');
-      expect(result).toContain('--- Extension ---');
       expect(result).toContain('--- Project ---');
       expect(result).toBe(
         `--- Global ---
 global content
-
---- Extension ---
-extension content
 
 --- Project ---
 project content`,
@@ -73,7 +60,6 @@ project content`,
     it('should trim content and ignore empty strings', () => {
       const result = flattenMemory({
         global: '  trimmed global  ',
-        extension: '   ',
         project: 'project\n',
       });
       expect(result).toBe(
@@ -89,7 +75,6 @@ project`,
       expect(
         flattenMemory({
           global: '  ',
-          extension: '\n',
           project: ' 	 ',
         }),
       ).toBe('');

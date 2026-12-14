@@ -1,7 +1,6 @@
 import { EventEmitter } from 'node:events';
 import type { AgentDefinition } from '../agents/types.js';
 import type { McpClient } from '../tools/mcp-client.js';
-import type { ExtensionEvents } from './extensionLoader.js';
 import type { EditorType } from './editor.js';
 import type {
   TokenStorageInitializationEvent,
@@ -183,8 +182,6 @@ export interface AgentsDiscoveredPayload {
 export interface SlashCommandConflict {
   name: string;
   renamedTo: string;
-  loserExtensionName?: string;
-  winnerExtensionName?: string;
   loserMcpServerName?: string;
   winnerMcpServerName?: string;
   loserKind?: string;
@@ -231,7 +228,7 @@ export interface EditorSelectedPayload {
   editor?: EditorType;
 }
 
-export interface CoreEvents extends ExtensionEvents {
+export interface CoreEvents {
   [CoreEvent.UserFeedback]: [UserFeedbackPayload];
   [CoreEvent.ModelChanged]: [ModelChangedPayload];
   [CoreEvent.ApprovalModeChanged]: [ApprovalModeChangedPayload];

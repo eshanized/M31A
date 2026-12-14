@@ -22,22 +22,20 @@ The implementation is spread across:
 
 ## 1. Discovering `M31A.md`
 
-`MemoryContextManager.refresh()` discovers memory from four sources:
+`MemoryContextManager.refresh()` discovers memory from three sources:
 
 1. **Global** — `M31A.md` in the per-user `.m31a` directory.
-2. **Extension** — context files declared by active extensions, sorted and
-   deduplicated.
-3. **Project** — files found by walking upward from every trusted workspace
+2. **Project** — files found by walking upward from every trusted workspace
    root. The walk stops at the first boundary marker; `.git` is the default,
    which normally makes the repository root the ceiling. Boundary markers that
    are absolute or contain `..` are ignored.
-4. **User-project** — a private memory index in the project's temp memory
+3. **User-project** — a private memory index in the project's temp memory
    directory, with a legacy `M31A.md` fallback.
 
 Paths are deduplicated by file identity to behave correctly on case-insensitive
 filesystems. Files are read with `context.importFormat` (`flat` or `tree`) and
-concatenated into a `HierarchicalMemory` object with `global`, `extension`,
-`project`, and `userProjectMemory` fields.
+concatenated into a `HierarchicalMemory` object with `global`, `project`,
+and `userProjectMemory` fields.
 
 Two details matter in practice:
 

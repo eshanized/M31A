@@ -33,9 +33,3 @@ export const DEFAULT_FILE_FILTERING_OPTIONS: FileFilteringOptions = {
 
 // Generic exclusion file name
 export const M31A_IGNORE_FILE_NAME = '.m31aignore';
-
-// Extension integrity constants
-export const INTEGRITY_FILENAME = 'extension_integrity.json';
-export const INTEGRITY_KEY_FILENAME = 'integrity.key';
-export const KEYCHAIN_SERVICE_NAME = 'm31a-extension-integrity';
-export const SECRET_KEY_ACCOUNT = 'secret-key';

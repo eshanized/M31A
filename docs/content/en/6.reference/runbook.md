@@ -64,14 +64,6 @@ with concise procedures for higher-impact situations.
 4. Review `mcp.allowed`, `mcp.excluded`, and `--allowed-mcp-server-names`.
 5. Re-authenticate with `/mcp auth` if the server uses OAuth.
 
-## Extension breaks the CLI at startup
-
-1. Start with `m31a -l` to list extensions.
-2. Narrow the loaded set with `--extensions <list>`.
-3. Disable the suspect extension with `m31a extensions disable <name>`.
-4. Validate its definition with `m31a extensions validate <path>`.
-5. Check hook and MCP definitions inside the extension first.
-
 ## Next steps
 
 See [Troubleshooting](/en/guides/troubleshooting) and the

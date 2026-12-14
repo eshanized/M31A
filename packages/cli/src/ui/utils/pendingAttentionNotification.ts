@@ -27,7 +27,7 @@ export function getPendingAttentionNotification(
   commandConfirmationRequest: ConfirmationRequest | null,
   authConsentRequest: ConfirmationRequest | null,
   permissionConfirmationRequest: PermissionConfirmationRequest | null,
-  hasConfirmUpdateExtensionRequests: boolean,
+  hasConfirmUpdateRequests: boolean,
   hasLoopDetectionConfirmationRequest: boolean,
 ): PendingAttentionNotification | null {
   const confirmingToolState = getConfirmingToolState(pendingHistoryItems);
@@ -94,13 +94,13 @@ export function getPendingAttentionNotification(
     };
   }
 
-  if (hasConfirmUpdateExtensionRequests) {
+  if (hasConfirmUpdateRequests) {
     return {
-      key: 'extension_update_confirmation',
+      key: 'update_confirmation',
       event: {
         type: 'attention',
-        heading: 'Extension update confirmation required',
-        detail: 'An extension update is waiting for your confirmation.',
+        heading: 'Update confirmation required',
+        detail: 'An update is waiting for your confirmation.',
       },
     };
   }

@@ -11,7 +11,7 @@ single-executable application (SEA).
 
 | Package | Directory | Responsibility |
 | --- | --- | --- |
-| `@m31a/cli` | `packages/cli` | Ink/React terminal UI, yargs CLI, slash commands, ACP, hub, schedules, connectors, extensions. |
+| `@m31a/cli` | `packages/cli` | Ink/React terminal UI, yargs CLI, slash commands, ACP, hub, schedules, connectors. |
 | `@m31a/core` | `packages/core` | Agent loop, NIM client, prompt construction, tools, policies, hooks, skills, services, sandbox helpers. |
 | `@m31a/genai` | `packages/genai` | Structural request and response types bridged to NVIDIA NIM. |
 | `@m31a/devtools` | `packages/devtools` | Integrated developer tools inspector. |
@@ -110,12 +110,12 @@ copies bundled assets; when a root `docs/` directory is present it is copied to
   all drive the same `@m31a/core` runtime.
 - **Explicit authorization.** Model output never executes directly; it proposes
   tool calls that pass confirmation, policy, hooks, and sandbox boundaries.
-- **Scoped extensibility.** MCP, skills, hooks, extensions, and commands attach
+- **Scoped extensibility.** MCP, skills, hooks, and commands attach
   through narrow interfaces rather than forking the agent loop.
 - **Local-first state.** Settings, session records, and credentials stay under
   the user's configuration directory by default.
 
-## Extension seams
+## Extensibility seams
 
 | Seam | Contract | Guide |
 | --- | --- | --- |
@@ -123,7 +123,6 @@ copies bundled assets; when a root `docs/` directory is present it is copied to
 | MCP | External servers exposing tools, resources, prompts | [MCP](/en/guides/mcp) |
 | Skills | `SKILL.md` with front matter | [Skills](/en/guides/skills) |
 | Hooks | JSON-in/JSON-out commands on lifecycle events | [Hooks](/en/guides/hooks) |
-| Extensions | Bundles of commands, skills, MCP, policies, themes | [Extensions](/en/guides/extensions) |
 | ACP | JSON-RPC over stdio | [ACP](/en/guides/acp) |
 
 ## Release artifacts

@@ -55,19 +55,14 @@ a **tier**, and effective priority is `tier + (priority / 1000)`:
 | Tier | Source | Example priority |
 | --- | --- | --- |
 | 1 | Default policies shipped in `packages/core/src/policy/policies/` | `1.050` |
-| 2 | Policies contributed by extensions | `2.100` |
-| 3 | Workspace policies in `<project>/.m31a/policies/` | `3.100` |
-| 4 | User policies in the per-user `.m31a/policies/` directory | `4.100` |
-| 5 | System / administrator policies | `5.100` |
+| 2 | Workspace policies in `<project>/.m31a/policies/` | `2.100` |
+| 3 | User policies in the per-user `.m31a/policies/` directory | `3.100` |
+| 4 | System / administrator policies | `4.100` |
 
 Higher numbers win. Within a tier, the file's own `priority` field breaks ties.
 Rules are sorted by descending effective priority, and the engine uses the
 first matching rule. This is why a workspace `deny` beats a built-in `allow`,
 and why an admin `deny` beats everything.
-
-Extension policies are sanitized at load time: `ALLOW` decisions and rules
-targeting YOLO mode are discarded, so an extension cannot silently approve
-actions.
 
 Useful built-in priorities:
 
@@ -145,7 +140,7 @@ Admin controls are a distinct layer from ordinary rules:
   security check.
 - `admin.secureModeEnabled` blocks YOLO and "always allow".
 - `admin.mcp` can allowlist, blocklist, or require specific MCP servers.
-- `admin.extensions` and `admin.skills` restrict those extension points.
+- `admin.skills` restricts skills.
 
 Admin denial is final: no lower tier can restore permission.
 

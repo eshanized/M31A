@@ -45,7 +45,6 @@ export const INFORMATIVE_TIPS = [
   'Define and manage connections to MCP servers (settings.json)…',
   'Enable folder trust to enhance security (/settings)…',
   'Disable YOLO mode to enforce confirmations (settings.json)…',
-  'Block Git extensions for enhanced security (settings.json)…',
   'Change your authentication method (/settings)…',
   'Enforce auth type for enterprise use (settings.json)…',
   'Let Node.js auto-configure memory (settings.json)…',
@@ -71,8 +70,6 @@ export const INFORMATIVE_TIPS = [
   'Enable policy-based tool confirmation via message bus (/settings)…',
   'Enable write_todos_list tool to generate task lists (/settings)…',
   'Enable experimental subagents for task delegation (/settings)…',
-  'Enable extension management features (settings.json)…',
-  'Enable extension reloading within the CLI session (settings.json)…',
   //Settings tips end here
   // Keyboard shortcut tips start here
   'Close dialogs and suggestions with Esc',
@@ -129,8 +126,6 @@ export const INFORMATIVE_TIPS = [
   'Show all directories in your workspace with /directory show',
   'Use /dir as a shortcut for /directory',
   'Set your preferred external editor with /editor',
-  'List all active extensions with /extensions list',
-  'Update all or specific extensions with /extensions update',
   'Get help on commands with /help',
   'Create a project-specific M31A.md file with /init',
   'List configured MCP servers and tools with /mcp list',

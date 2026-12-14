@@ -140,5 +140,3 @@ m31a -p "Call the echo tool with message CI-check and report the exact text" \
 ## পরবর্তী ধাপ
 
 - রিসোর্স, প্রম্পট, OAuth, এবং অ্যাডমিন কন্ট্রোলের জন্য [MCP](/bn/guides/mcp) পড়ুন।
-- [এক্সটেনশন মডেল](/bn/concepts/extension-model) পড়ুন সার্ভারগুলো এক্সটেনশনের ভিতর কীভাবে শিপ হয় তা দেখতে।
-- [কাস্টম এক্সটেনশন](/bn/tutorials/custom-extension) এর সাথে pokrač করুন।

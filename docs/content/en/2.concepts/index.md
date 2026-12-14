@@ -20,7 +20,6 @@ persistence.
 | [Tool execution](/en/concepts/tool-execution) | How is a tool call discovered, authorized, run, and reported back? | `packages/core/src/scheduler/`, `packages/core/src/tools/` |
 | [Policy evaluation](/en/concepts/policy-evaluation) | Which rule wins when trust, modes, allowlists, and admin rules disagree? | `packages/core/src/policy/` |
 | [Session storage](/en/concepts/session-storage) | Where are conversations and checkpoints written, and how are they found? | `packages/core/src/services/chatRecordingService.ts`, `packages/core/src/services/sessionSearchIndex.ts` |
-| [Extension model](/en/concepts/extension-model) | What is the difference between an extension, a skill, an MCP server, a hook, and a command? | `packages/cli/src/config/extension-manager.ts`, `packages/core/src/utils/extensionLoader.ts` |
 | [Model resolution](/en/concepts/model-resolution) | How does an alias become a concrete NIM model ID, with what config and fallback? | `packages/core/src/services/modelConfigService.ts` |
 | [Engineering lifecycle](/en/concepts/engineering-lifecycle) | How does `.m31a/.space/` separate specs from runtime state, fingerprint validation, and gate human acceptance? | `packages/core/src/engineering/` |
 
@@ -44,10 +43,7 @@ user prompt
 [Session storage] ---- JSONL records, checkpoints, FTS index
 ```
 
-[Extensions](/en/concepts/extension-model) cut across every layer: they contribute
-skills, tools, hooks, policies, commands, themes, and context files. They are
-loaded before the agent loop starts so that the loop sees a fully assembled
-tool registry and policy engine.
+Skills, MCP servers, hooks, policies, and commands cut across every layer.
 
 ## Read in this order
 
@@ -56,8 +52,7 @@ tool registry and policy engine.
 3. [Tool execution](/en/concepts/tool-execution) and
    [Policy evaluation](/en/concepts/policy-evaluation) — how calls are authorized.
 4. [Session storage](/en/concepts/session-storage) — what survives after the run.
-5. [Extension model](/en/concepts/extension-model) and
-   [Model resolution](/en/concepts/model-resolution) — how the runtime is customized.
+5. [Model resolution](/en/concepts/model-resolution) — how the runtime is customized.
 6. [Engineering lifecycle](/en/concepts/engineering-lifecycle) — how persistent
    specs, verification fingerprints, and acceptance gates govern delivery.
 
@@ -68,9 +63,8 @@ tool registry and policy engine.
 - To authorize tools interactively, see
   [Approval modes and policies](/en/guides/approval-modes).
 - To add capabilities, see the guides for
-  [MCP](/en/guides/mcp), [Skills](/en/guides/skills),
-  [Hooks](/en/guides/hooks), and
-  [Extensions](/en/guides/extensions).
+  [MCP](/en/guides/mcp), [Skills](/en/guides/skills), and
+  [Hooks](/en/guides/hooks).
 - To script the agent, see [Headless mode](/en/guides/headless-mode).
 - To learn the package layout, see
   [Architecture](/en/reference/architecture).
@@ -79,7 +73,7 @@ tool registry and policy engine.
 
 The [Tutorials index](/en/tutorials) turns these concepts into
 exercises: reviewing a diff, building an MCP server, authoring a skill or hook,
-packaging an extension, running CI, using worktrees, adding a provider, and
+running CI, using worktrees, adding a provider, and
 hardening a sandbox.
 
 ## Next steps

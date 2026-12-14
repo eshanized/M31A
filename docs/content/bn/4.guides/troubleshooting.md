@@ -45,11 +45,10 @@ description: সাধারণ M31A ইনস্টলেশন, প্রম�
 - যদি কনটেক্স্ট খুব বড় হয়, `/compress` ব্যবহার করুন এবং `model.compressionThreshold` রিভিউ করুন।
 - পুরনো সেশন গায়েব হলে `general.sessionRetention` চেক করুন।
 
-## এক্সটেনশন এবং MCP সমস্যা
+## MCP সমস্যা
 
 - সার্ভার ইনস্পেক্ট করতে `m31a mcp list` এবং `/mcp schema` চালান।
-- `/mcp reload` বা `/extensions reload` দিয়ে রিলোড করুন।
-- `m31a extensions validate <path>` দিয়ে লোকাল এক্সটেনশন ভ্যালিডেট করুন।
+- `/mcp reload` দিয়ে রিলোড করুন।
 
 ## এখনও अটকে থাকলে
 

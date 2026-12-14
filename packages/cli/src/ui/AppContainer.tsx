@@ -140,12 +140,7 @@ import { useMcpReadiness } from './hooks/useMcpStatus.js';
 import { useApprovalModeIndicator } from './hooks/useApprovalModeIndicator.js';
 import { useSessionStats } from './contexts/SessionContext.js';
 import { useGitBranchName } from './hooks/useGitBranchName.js';
-import {
-  useConfirmUpdateRequests,
-  useExtensionUpdates,
-} from './hooks/useExtensionUpdates.js';
-import { type ExtensionManager } from '../config/extension-manager.js';
-import { requestConsentInteractive } from '../config/extensions/consent.js';
+import { useConfirmUpdateRequests } from './hooks/useConfirmUpdateRequests.js';
 import { useSessionBrowser } from './hooks/useSessionBrowser.js';
 import { useSessionResume } from './hooks/useSessionResume.js';
 import { useIncludeDirsTrust } from './hooks/useIncludeDirsTrust.js';
@@ -524,31 +519,8 @@ const AppContainerImpl = ({
 
   const { bannerText } = useBanner(bannerData);
 
-  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
-  const extensionManager = config.getExtensionLoader() as ExtensionManager;
-  // We are in the interactive CLI, update how we request consent and settings.
-  // Extension consent dialogs select "No" first, so pressing Enter declines.
-  extensionManager.setRequestConsent((description) =>
-    requestConsentInteractive(
-      description,
-      addConfirmUpdateExtensionRequest,
-      undefined,
-      { defaultToNo: true },
-    ),
-  );
-  extensionManager.setRequestSetting();
-
-  const { addConfirmUpdateExtensionRequest, confirmUpdateExtensionRequests } =
+  const { addConfirmUpdateRequest, confirmUpdateRequests } =
     useConfirmUpdateRequests();
-  const {
-    extensionsUpdateState,
-    extensionsUpdateStateInternal,
-    dispatchExtensionStateUpdate,
-  } = useExtensionUpdates(
-    extensionManager,
-    historyManager.addItem,
-    config.getEnableExtensionReloading(),
-  );
 
   const [isPermissionsDialogOpen, setPermissionsDialogOpen] = useState(false);
   const [permissionsDialogProps, setPermissionsDialogProps] = useState<{
@@ -794,7 +766,7 @@ const AppContainerImpl = ({
 
   // One-time prompt to suggest running /terminal-setup when it would help.
   useTerminalSetupPrompt({
-    addConfirmUpdateExtensionRequest,
+    addConfirmUpdateRequest,
     addItem: historyManager.addItem,
   });
 
@@ -1303,8 +1275,7 @@ const AppContainerImpl = ({
       setDebugMessage,
       toggleVoiceMode: () => setVoiceModeEnabled((prev) => !prev),
       toggleDebugProfiler,
-      dispatchExtensionStateUpdate,
-      addConfirmUpdateExtensionRequest,
+      addConfirmUpdateRequest,
       toggleBackgroundTasks: () => {
         toggleBackgroundTasksRef.current();
         if (
@@ -1337,10 +1308,9 @@ const AppContainerImpl = ({
       awaitCancelPromise,
       setDebugMessage,
       setShowPrivacyNotice,
-      dispatchExtensionStateUpdate,
       openPermissionsDialog,
       openCommandPalette,
-      addConfirmUpdateExtensionRequest,
+      addConfirmUpdateRequest,
       toggleDebugProfiler,
       setShortcutsHelpVisible,
       stableSetText,
@@ -1363,7 +1333,6 @@ const AppContainerImpl = ({
     toggleVimEnabled,
     setIsProcessing,
     slashCommandActions,
-    extensionsUpdateStateInternal,
     isConfigInitialized,
     setBannerVisible,
     setCustomDialog,
@@ -2165,7 +2134,7 @@ const AppContainerImpl = ({
     !!authConsentRequest ||
     !!permissionConfirmationRequest ||
     !!customDialog ||
-    confirmUpdateExtensionRequests.length > 0 ||
+    confirmUpdateRequests.length > 0 ||
     !!loopDetectionConfirmationRequest ||
     isThemeDialogOpen ||
     isSettingsDialogOpen ||
@@ -2648,8 +2617,7 @@ const AppContainerImpl = ({
     [pendingHistoryItems],
   );
 
-  const hasConfirmUpdateExtensionRequests =
-    confirmUpdateExtensionRequests.length > 0;
+  const hasConfirmUpdateRequests = confirmUpdateRequests.length > 0;
   const hasLoopDetectionConfirmationRequest =
     !!loopDetectionConfirmationRequest;
 
@@ -2657,7 +2625,7 @@ const AppContainerImpl = ({
     hasPendingToolConfirmation ||
     !!commandConfirmationRequest ||
     !!authConsentRequest ||
-    hasConfirmUpdateExtensionRequests ||
+    hasConfirmUpdateRequests ||
     hasLoopDetectionConfirmationRequest ||
     !!customDialog;
 
@@ -2734,7 +2702,7 @@ const AppContainerImpl = ({
     commandConfirmationRequest,
     authConsentRequest,
     permissionConfirmationRequest,
-    hasConfirmUpdateExtensionRequests,
+    hasConfirmUpdateRequests,
     hasLoopDetectionConfirmationRequest,
   });
 
@@ -2878,7 +2846,7 @@ const AppContainerImpl = ({
       commandContext,
       commandConfirmationRequest,
       authConsentRequest,
-      confirmUpdateExtensionRequests,
+      confirmUpdateRequests,
       loopDetectionConfirmationRequest,
       permissionConfirmationRequest,
       m31aMdFileCount,
@@ -2935,7 +2903,6 @@ const AppContainerImpl = ({
       rootUiRef,
       updateInfo,
       isRestarting,
-      extensionsUpdateState,
       activePtyId,
       backgroundTaskCount,
       isBackgroundTaskVisible,
@@ -2985,7 +2952,7 @@ const AppContainerImpl = ({
       commandContext,
       commandConfirmationRequest,
       authConsentRequest,
-      confirmUpdateExtensionRequests,
+      confirmUpdateRequests,
       loopDetectionConfirmationRequest,
       permissionConfirmationRequest,
       m31aMdFileCount,
@@ -3042,7 +3009,6 @@ const AppContainerImpl = ({
       updateInfo,
       isRestarting,
       currentModel,
-      extensionsUpdateState,
       activePtyId,
       backgroundTaskCount,
       isBackgroundTaskVisible,

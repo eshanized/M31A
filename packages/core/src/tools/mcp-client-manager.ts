@@ -1,8 +1,4 @@
-import type {
-  Config,
-  M31AExtension,
-  MCPServerConfig,
-} from '../config/config.js';
+import type { Config, MCPServerConfig } from '../config/config.js';
 import type { ToolRegistry } from './tool-registry.js';
 import {
   McpClient,
@@ -39,10 +35,7 @@ export class McpClientManager {
   private discoveryState: MCPDiscoveryState = MCPDiscoveryState.NOT_STARTED;
   private readonly eventEmitter?: EventEmitter;
   private pendingRefreshPromise: Promise<void> | null = null;
-  private readonly blockedMcpServers: Array<{
-    name: string;
-    extensionName: string;
-  }> = [];
+  private readonly blockedMcpServers: string[] = [];
 
   private mainToolRegistry: ToolRegistry | undefined;
   private mainPromptRegistry: PromptRegistry | undefined;
@@ -212,57 +205,6 @@ export class McpClientManager {
   }
 
   /**
-   * For all the MCP servers associated with this extension:
-   *
-   *    - Removes all its MCP servers from the global configuration object.
-   *    - Disconnects all MCP clients from their servers.
-   *    - Updates the M31A chat configuration to load the new tools.
-   */
-  async stopExtension(extension: M31AExtension) {
-    debugLogger.log(`Unloading extension: ${extension.name}`);
-    await Promise.all(
-      Object.keys(extension.mcpServers ?? {}).map((name) => {
-        const config = this.allServerConfigs.get(name);
-        if (config?.extension?.id === extension.id) {
-          const clientKey = this.getClientKey(name, config);
-          this.allServerConfigs.delete(name);
-          // Also remove from blocked servers if present
-          const index = this.blockedMcpServers.findIndex(
-            (s) => s.name === name && s.extensionName === extension.name,
-          );
-          if (index !== -1) {
-            this.blockedMcpServers.splice(index, 1);
-          }
-          return this.disconnectClient(clientKey, true);
-        }
-        return Promise.resolve();
-      }),
-    );
-    await this.scheduleMcpContextRefresh();
-  }
-
-  /**
-   * For all the MCP servers associated with this extension:
-   *
-   *    - Adds all its MCP servers to the global configuration object.
-   *    - Connects MCP clients to each server and discovers their tools.
-   *    - Updates the M31A chat configuration to load the new tools.
-   */
-  async startExtension(extension: M31AExtension) {
-    debugLogger.log(`Loading extension: ${extension.name}`);
-    await Promise.all(
-      Object.entries(extension.mcpServers ?? {}).map(([name, config]) =>
-        this.maybeDiscoverMcpServer(name, {
-          // eslint-disable-next-line @typescript-eslint/no-misused-spread
-          ...config,
-          extension,
-        }),
-      ),
-    );
-    await this.scheduleMcpContextRefresh();
-  }
-
-  /**
    * Check if server is blocked by admin settings (allowlist/excludelist).
    * Returns true if blocked, false if allowed.
    */
@@ -325,11 +267,9 @@ export class McpClientManager {
   }
 
   private getClientKey(name: string, config: MCPServerConfig): string {
-    const { extension, ...rest } = config;
     const keyData = {
       name,
-      config: rest,
-      extensionId: extension?.id,
+      config,
     };
     return createHash('sha256').update(stableStringify(keyData)).digest('hex');
   }
@@ -377,7 +317,6 @@ export class McpClientManager {
       includeTools,
       excludeTools: excludeTools.length > 0 ? excludeTools : undefined,
       env: Object.keys(env).length > 0 ? env : undefined,
-      extension: override.extension ?? base.extension,
     };
   }
 
@@ -391,31 +330,11 @@ export class McpClientManager {
     },
   ): Promise<void> {
     const existingConfig = this.allServerConfigs.get(name);
-    if (
-      existingConfig?.extension?.id &&
-      config.extension?.id &&
-      existingConfig.extension.id !== config.extension.id
-    ) {
-      const extensionText = config.extension
-        ? ` from extension "${config.extension.name}"`
-        : '';
-      debugLogger.warn(
-        `Skipping MCP config for server with name "${name}"${extensionText} as it already exists.`,
-      );
-      return;
-    }
 
     let finalConfig = config;
     if (existingConfig) {
-      // If we're merging an extension config into a user config,
-      // the user config should be the override.
-      if (config.extension && !existingConfig.extension) {
-        finalConfig = this.mergeMcpConfigs(config, existingConfig);
-      } else {
-        // Otherwise (User over Extension, or User over User),
-        // the incoming config is the override.
-        finalConfig = this.mergeMcpConfigs(existingConfig, config);
-      }
+      // The incoming config is the override.
+      finalConfig = this.mergeMcpConfigs(existingConfig, config);
     }
 
     // Always track server config for UI display
@@ -445,18 +364,15 @@ export class McpClientManager {
 
     // If no connection details are provided, we can't discover this server.
     // This often happens when a user provides only overrides (like excludeTools)
-    // for a server that is actually provided by an extension.
+    // for a server that is configured elsewhere.
     if (!finalConfig.command && !finalConfig.url && !finalConfig.httpUrl) {
       return;
     }
 
     // Check if blocked by admin settings (allowlist/excludelist)
     if (this.isBlockedBySettings(name)) {
-      if (!this.blockedMcpServers.find((s) => s.name === name)) {
-        this.blockedMcpServers?.push({
-          name,
-          extensionName: finalConfig.extension?.name ?? '',
-        });
+      if (!this.blockedMcpServers.includes(name)) {
+        this.blockedMcpServers.push(name);
       }
       return;
     }
@@ -468,9 +384,6 @@ export class McpClientManager {
       return;
     }
     if (!this.cliConfig.isTrustedFolder()) {
-      return;
-    }
-    if (finalConfig.extension && !finalConfig.extension.isActive) {
       return;
     }
 
@@ -582,9 +495,6 @@ export class McpClientManager {
    * them with the `ToolRegistry`.
    *
    * For any server which is already connected, it will first be disconnected.
-   *
-   * This does NOT load extension MCP servers - this happens when the
-   * ExtensionLoader explicitly calls `loadExtension`.
    */
   async startConfiguredMcpServers(): Promise<void> {
     if (!this.cliConfig.isTrustedFolder()) {

@@ -77,7 +77,6 @@ class ThemeManager {
   private userThemes: Map<string, Theme> = new Map();
   private userThemesLoaded = false;
   private settingsThemes: Map<string, Theme> = new Map();
-  private extensionThemes: Map<string, Theme> = new Map();
   private fileThemes: Map<string, Theme> = new Map();
   private fileThemesByPath: Map<string, Theme> = new Map();
   private terminalBackground: string | undefined;
@@ -395,97 +394,6 @@ class ThemeManager {
   }
 
   /**
-   * Loads custom themes from extensions.
-   * @param extensionName The name of the extension providing the themes.
-   * @param customThemes Custom themes from extensions.
-   */
-  registerExtensionThemes(
-    extensionName: string,
-    customThemes?: CustomTheme[],
-  ): void {
-    if (!customThemes) {
-      return;
-    }
-
-    for (const customThemeConfig of customThemes) {
-      const namespacedName = `${customThemeConfig.name} (${extensionName})`;
-
-      // Check for collisions with built-in themes (unlikely with prefix, but safe)
-      if (this.availableThemes.some((t) => t.name === namespacedName)) {
-        debugLogger.warn(
-          `Theme name collision: "${namespacedName}" is a built-in theme. Skipping.`,
-        );
-        continue;
-      }
-
-      const validation = validateCustomTheme(customThemeConfig);
-      if (validation.isValid) {
-        if (validation.warning) {
-          debugLogger.warn(`Theme "${namespacedName}": ${validation.warning}`);
-        }
-        const themeWithDefaults: CustomTheme = {
-          ...DEFAULT_THEME.colors,
-          ...customThemeConfig,
-          name: namespacedName,
-          type: 'custom',
-        };
-
-        try {
-          const theme = createCustomTheme(themeWithDefaults);
-          this.extensionThemes.set(namespacedName, theme);
-        } catch (error) {
-          debugLogger.warn(
-            `Failed to load custom theme "${namespacedName}":`,
-            error,
-          );
-        }
-      } else {
-        debugLogger.warn(
-          `Invalid custom theme "${namespacedName}": ${validation.error}`,
-        );
-      }
-    }
-  }
-
-  /**
-   * Unregisters custom themes from extensions.
-   * @param extensionName The name of the extension.
-   * @param customThemes Custom themes to unregister.
-   */
-  unregisterExtensionThemes(
-    extensionName: string,
-    customThemes?: CustomTheme[],
-  ): void {
-    if (!customThemes) {
-      return;
-    }
-
-    for (const theme of customThemes) {
-      const namespacedName = `${theme.name} (${extensionName})`;
-      this.extensionThemes.delete(namespacedName);
-    }
-  }
-
-  /**
-   * Checks if themes for a given extension are already registered.
-   * @param extensionName The name of the extension.
-   * @returns True if any themes from the extension are registered.
-   */
-  hasExtensionThemes(extensionName: string): boolean {
-    return Array.from(this.extensionThemes.keys()).some((name) =>
-      name.endsWith(`(${extensionName})`),
-    );
-  }
-
-  /**
-   * Clears all registered extension themes.
-   * This is primarily for testing purposes to reset state between tests.
-   */
-  clearExtensionThemes(): void {
-    this.extensionThemes.clear();
-  }
-
-  /**
    * Clears all standalone user themes loaded from theme.json files.
    * This is primarily for testing purposes to reset state between tests.
    */
@@ -534,7 +442,6 @@ class ThemeManager {
     this.userThemes.clear();
     this.userThemesLoaded = false;
     this.settingsThemes.clear();
-    this.extensionThemes.clear();
     this.fileThemes.clear();
     this.fileThemesByPath.clear();
     this.activeTheme = DEFAULT_THEME;
@@ -569,7 +476,6 @@ class ThemeManager {
       const isCustom =
         this.userThemes.get(this.activeTheme.name) === this.activeTheme ||
         this.settingsThemes.get(this.activeTheme.name) === this.activeTheme ||
-        this.extensionThemes.get(this.activeTheme.name) === this.activeTheme ||
         this.fileThemes.get(this.activeTheme.name) === this.activeTheme;
 
       if (isBuiltIn || isCustom) {
@@ -577,8 +483,6 @@ class ThemeManager {
       }
 
       // If the theme object is no longer valid, try to find it again by name.
-      // This handles the case where extensions are reloaded and theme objects
-      // are re-created.
       const reloadedTheme = this.findThemeByName(this.activeTheme.name);
       if (reloadedTheme) {
         this.activeTheme = reloadedTheme;
@@ -713,7 +617,6 @@ class ThemeManager {
     }
     const mergedByName = new Map<string, Theme>([
       ...this.fileThemes,
-      ...this.extensionThemes,
       ...this.settingsThemes,
       ...this.userThemes,
     ]);
@@ -740,7 +643,6 @@ class ThemeManager {
     return (
       this.userThemes.has(themeName) ||
       this.settingsThemes.has(themeName) ||
-      this.extensionThemes.has(themeName) ||
       this.fileThemes.has(themeName)
     );
   }
@@ -897,7 +799,7 @@ class ThemeManager {
       return builtInTheme;
     }
 
-    // Then check custom themes that have been loaded from theme.json, settings, extensions, or file paths
+    // Then check custom themes that have been loaded from theme.json, settings, or file paths
     if (this.isPath(themeName)) {
       return this.loadThemeFromFile(themeName);
     }
@@ -912,10 +814,6 @@ class ThemeManager {
 
     if (this.settingsThemes.has(themeName)) {
       return this.settingsThemes.get(themeName);
-    }
-
-    if (this.extensionThemes.has(themeName)) {
-      return this.extensionThemes.get(themeName);
     }
 
     if (this.fileThemes.has(themeName)) {

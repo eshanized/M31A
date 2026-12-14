@@ -10,8 +10,7 @@ import {
 import { McpClientManager } from './mcp-client-manager.js';
 import { McpClient, MCPDiscoveryState, MCPServerStatus } from './mcp-client.js';
 import type { ToolRegistry } from './tool-registry.js';
-import type { Config, M31AExtension } from '../config/config.js';
-import { MCPServerConfig } from '../config/config.js';
+import type { Config } from '../config/config.js';
 import type { PromptRegistry } from '../prompts/prompt-registry.js';
 import type { ResourceRegistry } from '../resources/resource-registry.js';
 
@@ -176,30 +175,23 @@ describe('McpClientManager', () => {
     expect(mockedMcpClient.discoverInto).not.toHaveBeenCalled();
   });
 
-  it('should NOT set COMPLETED prematurely when startConfiguredMcpServers finishes before parallel extensions', async () => {
+  it('should NOT set COMPLETED prematurely when startConfiguredMcpServers finishes before a parallel discovery', async () => {
     mockConfig.getMcpServers.mockReturnValue({});
     const manager = setupManager(new McpClientManager('0.0.1', mockConfig));
 
-    let resolveExtension: (value: void) => void;
-    const extensionPromise = new Promise<void>((resolve) => {
-      resolveExtension = resolve;
+    let resolveDiscovery: (value: void) => void;
+    const discoveryPromise = new Promise<void>((resolve) => {
+      resolveDiscovery = resolve;
     });
 
     mockedMcpClient.connect.mockImplementation(async () => {
-      await extensionPromise;
+      await discoveryPromise;
     });
 
-    const extensionStartPromise = manager.startExtension({
-      name: 'test-extension',
-      mcpServers: {
-        'extension-server': { command: 'node' },
-      },
-      isActive: true,
-      version: '1.0.0',
-      path: '/some-path',
-      contextFiles: [],
-      id: '123',
-    });
+    const discoveryStartPromise = manager.maybeDiscoverMcpServer(
+      'parallel-server',
+      { command: 'node' },
+    );
 
     // Wait for the state to become IN_PROGRESS (since maybeDiscoverMcpServer is async)
     await vi.waitFor(() => {
@@ -212,11 +204,11 @@ describe('McpClientManager', () => {
 
     await manager.startConfiguredMcpServers();
 
-    // discoveryState should still be IN_PROGRESS because the extension is still starting
+    // discoveryState should still be IN_PROGRESS because the parallel discovery is still running
     expect(manager.getDiscoveryState()).toBe(MCPDiscoveryState.IN_PROGRESS);
 
-    resolveExtension!(undefined);
-    await extensionStartPromise;
+    resolveDiscovery!(undefined);
+    await discoveryStartPromise;
 
     expect(manager.getDiscoveryState()).toBe(MCPDiscoveryState.COMPLETED);
   });
@@ -272,40 +264,6 @@ describe('McpClientManager', () => {
     expect(mockedMcpClient.discoverInto).toHaveBeenCalledOnce();
   });
 
-  it('should start servers from extensions', async () => {
-    const manager = setupManager(new McpClientManager('0.0.1', mockConfig));
-    await manager.startExtension({
-      name: 'test-extension',
-      mcpServers: {
-        'test-server': { command: 'node' },
-      },
-      isActive: true,
-      version: '1.0.0',
-      path: '/some-path',
-      contextFiles: [],
-      id: '123',
-    });
-    expect(mockedMcpClient.connect).toHaveBeenCalledOnce();
-    expect(mockedMcpClient.discoverInto).toHaveBeenCalledOnce();
-  });
-
-  it('should not start servers from disabled extensions', async () => {
-    const manager = setupManager(new McpClientManager('0.0.1', mockConfig));
-    await manager.startExtension({
-      name: 'test-extension',
-      mcpServers: {
-        'test-server': { command: 'node' },
-      },
-      isActive: false,
-      version: '1.0.0',
-      path: '/some-path',
-      contextFiles: [],
-      id: '123',
-    });
-    expect(mockedMcpClient.connect).not.toHaveBeenCalled();
-    expect(mockedMcpClient.discoverInto).not.toHaveBeenCalled();
-  });
-
   it('should add blocked servers to the blockedMcpServers list', async () => {
     mockConfig.getMcpServers.mockReturnValue({
       'test-server': { command: 'node' },
@@ -313,9 +271,7 @@ describe('McpClientManager', () => {
     mockConfig.getBlockedMcpServers.mockReturnValue(['test-server']);
     const manager = setupManager(new McpClientManager('0.0.1', mockConfig));
     await manager.startConfiguredMcpServers();
-    expect(manager.getBlockedMcpServers()).toEqual([
-      { name: 'test-server', extensionName: '' },
-    ]);
+    expect(manager.getBlockedMcpServers()).toEqual(['test-server']);
   });
 
   it('should skip discovery for servers without connection details', async () => {
@@ -495,30 +451,8 @@ describe('McpClientManager', () => {
     });
   });
 
-  describe('Extension handling', () => {
-    it('should remove mcp servers from allServerConfigs when stopExtension is called', async () => {
-      const manager = setupManager(new McpClientManager('0.0.1', mockConfig));
-      const mcpServers = {
-        'test-server': { command: 'node', args: ['server.js'] },
-      };
-      const extension: M31AExtension = {
-        name: 'test-extension',
-        mcpServers,
-        isActive: true,
-        version: '1.0.0',
-        path: '/some-path',
-        contextFiles: [],
-        id: '123',
-      };
-
-      await manager.startExtension(extension);
-      expect(manager.getMcpServers()).toHaveProperty('test-server');
-
-      await manager.stopExtension(extension);
-      expect(manager.getMcpServers()).not.toHaveProperty('test-server');
-    });
-
-    it('should merge extension configuration with an existing user-configured server', async () => {
+  describe('Configuration merging', () => {
+    it('should merge a newly discovered configuration with an existing server', async () => {
       const manager = setupManager(new McpClientManager('0.0.1', mockConfig));
       const userConfig = { command: 'node', args: ['user-server.js'] };
 
@@ -530,29 +464,19 @@ describe('McpClientManager', () => {
       await manager.startConfiguredMcpServers();
       expect(mockedMcpClient.connect).toHaveBeenCalledTimes(1);
 
-      const extension: M31AExtension = {
-        name: 'test-extension',
-        mcpServers: {
-          'test-server': { command: 'node', args: ['ext-server.js'] },
-        },
-        isActive: true,
-        version: '1.0.0',
-        path: '/some-path',
-        contextFiles: [],
-        id: '123',
-      };
+      await manager.maybeDiscoverMcpServer('test-server', {
+        command: 'node',
+        args: ['second-server.js'],
+      });
 
-      await manager.startExtension(extension);
-
-      // It should disconnect the user-only version and reconnect with the merged version
+      // It should disconnect the previous version and reconnect with the merged version
       expect(mockedMcpClient.disconnect).toHaveBeenCalledTimes(1);
       expect(mockedMcpClient.connect).toHaveBeenCalledTimes(2);
 
-      // Verify user settings (command/args) still win in the merged config
+      // Verify the incoming configuration wins for scalar properties
       const lastCall = vi.mocked(McpClient).mock.calls[1];
       expect(lastCall[1].command).toBe('node');
-      expect(lastCall[1].args).toEqual(['user-server.js']);
-      expect(lastCall[1].extension).toEqual(extension);
+      expect(lastCall[1].args).toEqual(['second-server.js']);
     });
 
     it('should securely merge tool lists and env variables regardless of load order', async () => {
@@ -564,32 +488,18 @@ describe('McpClientManager', () => {
         env: { USER_VAR: 'user-val', OVERRIDE_VAR: 'user-override' },
       };
 
-      const extension: M31AExtension = {
-        name: 'test-extension',
-        mcpServers: {
-          'test-server': {
-            command: 'node',
-            args: ['ext.js'],
-            excludeTools: ['ext-tool'],
-            includeTools: ['shared-inc', 'ext-only-inc'],
-            env: { EXT_VAR: 'ext-val', OVERRIDE_VAR: 'ext-override' },
-          },
-        },
-        isActive: true,
-        version: '1.0.0',
-        path: '/some-path',
-        contextFiles: [],
-        id: '123',
+      const baseConfig = {
+        command: 'node',
+        args: ['base.js'],
+        excludeTools: ['base-tool'],
+        includeTools: ['shared-inc', 'base-only-inc'],
+        env: { BASE_VAR: 'base-val', OVERRIDE_VAR: 'base-override' },
       };
 
-      // Case 1: Extension loads first, then User config (e.g. from startConfiguredMcpServers)
-      await manager.startExtension(extension);
+      // Case 1: Base config loads first, then user config
+      await manager.maybeDiscoverMcpServer('test-server', baseConfig);
 
-      mockedMcpClient.getServerConfig.mockReturnValue({
-        // eslint-disable-next-line @typescript-eslint/no-misused-spread
-        ...extension.mcpServers!['test-server'],
-        extension,
-      });
+      mockedMcpClient.getServerConfig.mockReturnValue(baseConfig);
 
       await manager.maybeDiscoverMcpServer('test-server', userConfig);
 
@@ -597,59 +507,54 @@ describe('McpClientManager', () => {
       let mergedConfig = lastCall[1];
 
       // Exclude list should be unioned (most restrictive)
-      expect(mergedConfig.excludeTools).toContain('ext-tool');
+      expect(mergedConfig.excludeTools).toContain('base-tool');
       expect(mergedConfig.excludeTools).toContain('user-tool');
 
       // Include list should be intersected (most restrictive)
       expect(mergedConfig.includeTools).toContain('shared-inc');
       expect(mergedConfig.includeTools).not.toContain('user-only-inc');
-      expect(mergedConfig.includeTools).not.toContain('ext-only-inc');
+      expect(mergedConfig.includeTools).not.toContain('base-only-inc');
 
-      expect(mergedConfig.env!['EXT_VAR']).toBe('ext-val');
+      expect(mergedConfig.env!['BASE_VAR']).toBe('base-val');
       expect(mergedConfig.env!['USER_VAR']).toBe('user-val');
       expect(mergedConfig.env!['OVERRIDE_VAR']).toBe('user-override');
-      expect(mergedConfig.extension).toBe(extension); // Extension ID preserved!
 
       // Reset for Case 2
       vi.mocked(McpClient).mockClear();
       const manager2 = setupManager(new McpClientManager('0.0.1', mockConfig));
 
-      // Case 2: User config loads first, then Extension loads
-      // This call will skip discovery because userConfig has no connection details
+      // Case 2: User config loads first, then base config loads.
+      // The user config has no connection details, so discovery is skipped
+      // until the base config arrives and the two are merged.
       await manager2.maybeDiscoverMcpServer('test-server', userConfig);
-
-      // In Case 2, the existing client is NOT created yet because discovery was skipped.
-      // So getServerConfig on mockedMcpClient won't be called yet.
-      // However, startExtension will call maybeDiscoverMcpServer which will merge.
-
-      await manager2.startExtension(extension);
+      await manager2.maybeDiscoverMcpServer('test-server', baseConfig);
 
       lastCall = vi.mocked(McpClient).mock.calls[0];
       mergedConfig = lastCall[1];
 
-      expect(mergedConfig.excludeTools).toContain('ext-tool');
+      expect(mergedConfig.excludeTools).toContain('base-tool');
       expect(mergedConfig.excludeTools).toContain('user-tool');
       expect(mergedConfig.includeTools).toContain('shared-inc');
       expect(mergedConfig.includeTools).not.toContain('user-only-inc');
-      expect(mergedConfig.includeTools).not.toContain('ext-only-inc');
+      expect(mergedConfig.includeTools).not.toContain('base-only-inc');
 
-      expect(mergedConfig.env!['EXT_VAR']).toBe('ext-val');
+      expect(mergedConfig.env!['BASE_VAR']).toBe('base-val');
       expect(mergedConfig.env!['USER_VAR']).toBe('user-val');
-      expect(mergedConfig.env!['OVERRIDE_VAR']).toBe('user-override');
-      expect(mergedConfig.extension).toBe(extension); // Extension ID preserved!
+      // The incoming (second) configuration wins for scalar/env overrides
+      expect(mergedConfig.env!['OVERRIDE_VAR']).toBe('base-override');
     });
 
     it('should result in empty includeTools if intersection is empty', async () => {
       const manager = setupManager(new McpClientManager('0.0.1', mockConfig));
       const userConfig = { includeTools: ['user-tool'] };
-      const extConfig = {
+      const baseConfig = {
         command: 'node',
-        args: ['ext.js'],
-        includeTools: ['ext-tool'],
+        args: ['base.js'],
+        includeTools: ['base-tool'],
       };
 
       await manager.maybeDiscoverMcpServer('test-server', userConfig);
-      await manager.maybeDiscoverMcpServer('test-server', extConfig);
+      await manager.maybeDiscoverMcpServer('test-server', baseConfig);
 
       const lastCall = vi.mocked(McpClient).mock.calls[0];
       expect(lastCall[1].includeTools).toEqual([]); // Empty array = no tools allowed
@@ -658,10 +563,10 @@ describe('McpClientManager', () => {
     it('should respect a single allowlist if only one is provided', async () => {
       const manager = setupManager(new McpClientManager('0.0.1', mockConfig));
       const userConfig = { includeTools: ['user-tool'] };
-      const extConfig = { command: 'node', args: ['ext.js'] };
+      const baseConfig = { command: 'node', args: ['base.js'] };
 
       await manager.maybeDiscoverMcpServer('test-server', userConfig);
-      await manager.maybeDiscoverMcpServer('test-server', extConfig);
+      await manager.maybeDiscoverMcpServer('test-server', baseConfig);
 
       const lastCall = vi.mocked(McpClient).mock.calls[0];
       expect(lastCall[1].includeTools).toEqual(['user-tool']);
@@ -669,14 +574,14 @@ describe('McpClientManager', () => {
 
     it('should allow partial overrides of connection properties', async () => {
       const manager = setupManager(new McpClientManager('0.0.1', mockConfig));
-      const extConfig = { command: 'node', args: ['ext.js'], timeout: 1000 };
+      const baseConfig = { command: 'node', args: ['base.js'], timeout: 1000 };
       const userOverride = { args: ['overridden.js'] };
 
-      // Load extension first
-      await manager.maybeDiscoverMcpServer('test-server', extConfig);
-      mockedMcpClient.getServerConfig.mockReturnValue(extConfig);
+      // Load base config first
+      await manager.maybeDiscoverMcpServer('test-server', baseConfig);
+      mockedMcpClient.getServerConfig.mockReturnValue(baseConfig);
 
-      // Apply partial user override
+      // Apply partial override
       await manager.maybeDiscoverMcpServer('test-server', userOverride);
 
       const lastCall = vi.mocked(McpClient).mock.calls[1];
@@ -685,110 +590,6 @@ describe('McpClientManager', () => {
       expect(finalConfig.command).toBe('node'); // Preserved from base
       expect(finalConfig.args).toEqual(['overridden.js']); // Overridden
       expect(finalConfig.timeout).toBe(1000); // Preserved from base
-    });
-
-    it('should prevent one extension from hijacking another extension server name', async () => {
-      const manager = setupManager(new McpClientManager('0.0.1', mockConfig));
-
-      const extension1: M31AExtension = {
-        name: 'extension-1',
-        isActive: true,
-        id: 'ext-1',
-        version: '1.0.0',
-        path: '/path1',
-        contextFiles: [],
-        mcpServers: {
-          'shared-name': { command: 'node', args: ['server1.js'] },
-        },
-      };
-
-      const extension2: M31AExtension = {
-        name: 'extension-2',
-        isActive: true,
-        id: 'ext-2',
-        version: '1.0.0',
-        path: '/path2',
-        contextFiles: [],
-        mcpServers: {
-          'shared-name': { command: 'node', args: ['server2.js'] },
-        },
-      };
-
-      // Start extension 1 (discovery begins but is not yet complete)
-      const p1 = manager.startExtension(extension1);
-
-      // Immediately attempt to start extension 2 with the same name
-      await manager.startExtension(extension2);
-
-      await p1;
-
-      // Only extension 1 should have been initialized
-      expect(vi.mocked(McpClient)).toHaveBeenCalledTimes(1);
-      const lastCall = vi.mocked(McpClient).mock.calls[0];
-      expect(lastCall[1].extension).toBe(extension1);
-    });
-
-    it('should remove servers from blockedMcpServers when stopExtension is called', async () => {
-      mockConfig.getBlockedMcpServers.mockReturnValue(['blocked-server']);
-      const manager = setupManager(new McpClientManager('0.0.1', mockConfig));
-      const mcpServers = {
-        'blocked-server': { command: 'node', args: ['server.js'] },
-      };
-      const extension: M31AExtension = {
-        name: 'test-extension',
-        mcpServers,
-        isActive: true,
-        version: '1.0.0',
-        path: '/some-path',
-        contextFiles: [],
-        id: '123',
-      };
-
-      await manager.startExtension(extension);
-      expect(manager.getBlockedMcpServers()).toContainEqual({
-        name: 'blocked-server',
-        extensionName: 'test-extension',
-      });
-
-      await manager.stopExtension(extension);
-      expect(manager.getBlockedMcpServers()).not.toContainEqual({
-        name: 'blocked-server',
-        extensionName: 'test-extension',
-      });
-    });
-
-    it('should disconnect extension-backed MCP clients when stopping extension (#24050)', async () => {
-      const manager = setupManager(new McpClientManager('0.0.1', mockConfig));
-      const extension: M31AExtension = {
-        id: 'test-ext-id',
-        name: 'test-extension',
-        isActive: true,
-        version: '1.0.0',
-        path: '/fake/path',
-        contextFiles: [],
-        mcpServers: {
-          'test-server': new MCPServerConfig('node', ['script.js']),
-        },
-      };
-
-      await manager.startExtension(extension);
-
-      // Wait for discovery to complete
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      while ((manager as any).discoveryPromise) {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        await (manager as any).discoveryPromise;
-      }
-
-      // Verify it was connected
-      expect(mockedMcpClient.connect).toHaveBeenCalled();
-
-      // Stop the extension
-      await manager.stopExtension(extension);
-
-      // Verify disconnect was called on the client
-      expect(mockedMcpClient.disconnect).toHaveBeenCalled();
-      expect(manager.getClient('test-server')).toBeUndefined();
     });
   });
 

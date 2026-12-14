@@ -50,11 +50,10 @@ description: Diagnose common M31A installation, authentication, tool, and UI iss
   `model.compressionThreshold`.
 - Check `general.sessionRetention` if old sessions disappear.
 
-## Extension and MCP problems
+## MCP problems
 
 - Run `m31a mcp list` and `/mcp schema` to inspect servers.
-- Reload with `/mcp reload` or `/extensions reload`.
-- Validate local extensions with `m31a extensions validate <path>`.
+- Reload with `/mcp reload`.
 
 ## WebFetch and Lightpanda issues
 

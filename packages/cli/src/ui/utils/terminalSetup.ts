@@ -27,7 +27,7 @@ import { terminalCapabilityManager } from './terminalCapabilityManager.js';
 import { debugLogger, homedir } from '@m31a/core';
 import { useEffect } from 'react';
 import { persistentState } from '../../utils/persistentState.js';
-import { requestConsentInteractive } from '../../config/extensions/consent.js';
+import { requestConsentInteractive } from './interactiveConsent.js';
 import type { ConfirmationRequest } from '../types.js';
 import type { UseHistoryManagerReturn } from '../hooks/useHistoryManager.js';
 
@@ -465,7 +465,7 @@ export function formatTerminalSetupResultMessage(
 }
 
 interface UseTerminalSetupPromptParams {
-  addConfirmUpdateExtensionRequest: (request: ConfirmationRequest) => void;
+  addConfirmUpdateRequest: (request: ConfirmationRequest) => void;
   addItem: AddItemFn;
 }
 
@@ -473,7 +473,7 @@ interface UseTerminalSetupPromptParams {
  * Hook that shows a one-time prompt to run /terminal-setup when it would help.
  */
 export function useTerminalSetupPrompt({
-  addConfirmUpdateExtensionRequest,
+  addConfirmUpdateRequest,
   addItem,
 }: UseTerminalSetupPromptParams): void {
   useEffect(() => {
@@ -492,7 +492,7 @@ export function useTerminalSetupPrompt({
 
       const confirmed = await requestConsentInteractive(
         TERMINAL_SETUP_CONSENT_MESSAGE,
-        addConfirmUpdateExtensionRequest,
+        addConfirmUpdateRequest,
       );
 
       if (!confirmed || cancelled) return;
@@ -511,5 +511,5 @@ export function useTerminalSetupPrompt({
     return () => {
       cancelled = true;
     };
-  }, [addConfirmUpdateExtensionRequest, addItem]);
+  }, [addConfirmUpdateRequest, addItem]);
 }

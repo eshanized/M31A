@@ -17,26 +17,9 @@ import {
   AuthType,
   ApprovalMode,
   createPolicyEngineConfig,
-  ExtensionLoader,
-  IntegrityDataStatus,
   makeFakeConfig,
-  type M31AExtension,
 } from '@m31a/core';
 import { createMockSettings } from '../../packages/cli/src/test-utils/settings.js';
-
-// A minimal mock ExtensionManager to bypass integrity checks
-class MockExtensionManager extends ExtensionLoader {
-  override getExtensions(): M31AExtension[] {
-    return [];
-  }
-  setRequestConsent = (): void => {};
-  setRequestSetting = (): void => {};
-  integrityManager = {
-    verifyExtensionIntegrity: async (): Promise<IntegrityDataStatus> =>
-      IntegrityDataStatus.VERIFIED,
-    storeExtensionIntegrity: async (): Promise<void> => undefined,
-  };
-}
 
 export interface ComponentEvalCase extends BaseEvalCase {
   configOverrides?: Partial<ConfigParameters>;
@@ -80,7 +63,6 @@ export class ComponentRig {
       approvalMode: ApprovalMode.DEFAULT,
       policyEngineConfig,
       enableEventDrivenScheduler: false, // Don't need scheduler for direct component tests
-      extensionLoader: new MockExtensionManager(),
       useAlternateBuffer: false,
       ...this.options.configOverrides,
     };

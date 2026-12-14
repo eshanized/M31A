@@ -89,13 +89,13 @@ NVIDIA NIM দ্বারা চালিত একটি ওপেন-সো�
   :::u-page-feature
   ---
   icon: i-lucide-puzzle
-  to: /bn/concepts/extension-model
+  to: /bn/guides/mcp
   ---
   #title
   ডিজাইন অনুযায়ী এক্সটেনসিবল
 
   #description
-  MCP সার্ভার, স্কিল, হুক, এক্সটেনশন, ACP, এবং একটি ব্যাকগ্রাউন্ড হাব সব কোর রানটাইমে প্লাগ ইন করে।
+  MCP সার্ভার, স্কিল, হুক, ACP, এবং একটি ব্যাকগ্রাউন্ড হাব সব কোর রানটাইমে প্লাগ ইন করে।
   :::
 
   :::u-page-feature

@@ -508,8 +508,6 @@ export class DiscoveredMCPTool extends BaseDeclarativeTool<
     isReadOnly?: boolean,
     nameOverride?: string,
     private readonly cliConfig?: McpContext,
-    override readonly extensionName?: string,
-    override readonly extensionId?: string,
     private readonly _toolAnnotations?: Record<string, unknown>,
   ) {
     super(
@@ -524,8 +522,6 @@ export class DiscoveredMCPTool extends BaseDeclarativeTool<
       messageBus,
       true, // isOutputMarkdown
       false, // canUpdateOutput,
-      extensionName,
-      extensionId,
     );
     this._isReadOnly = isReadOnly;
   }

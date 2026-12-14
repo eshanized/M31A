@@ -89,13 +89,13 @@ NVIDIA NIM द्वारा संचालित एक ओपन-सोर�
   :::u-page-feature
   ---
   icon: i-lucide-puzzle
-  to: /hi/concepts/extension-model
+  to: /hi/guides/mcp
   ---
   #title
   डिज़ाइन द्वारा एक्सटेंसिबल
 
   #description
-  MCP सर्वर, स्किल्स, हुक्स, एक्सटेंशन, ACP, और एक बैकग्राउंड हब सभी कोर रनटाइम में प्लग इन करते हैं।
+  MCP सर्वर, स्किल्स, हुक्स, ACP, और एक बैकग्राउंड हब सभी कोर रनटाइम में प्लग इन करते हैं।
   :::
 
   :::u-page-feature

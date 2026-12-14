@@ -172,8 +172,6 @@ description: কী, ডিফল্ট, এবং আচরণসহ প্র�
 | `disableAlwaysAllow` | `false` | "সর্বদা অনুমতি দাও" অপশন লুকান। |
 | `enablePermanentToolApproval` | `false` | स्थায়ী অনুমতি দিন। |
 | `autoAddToPolicyByDefault` | `false` | ডিফল্টליה পলিসি রুল যোগ করুন। |
-| `blockGitExtensions` | `false` | Git-ভিত্তিক এক্সটেনশন ব্লক করুন। |
-| `allowedExtensions` | `[]` | এক্সটেনশন সোর্স রেগেক্স অ্যালোওলিস্ট। |
 | `folderTrust.enabled` | `true` | ওয়ার্কস্পেস ট্রাস্ট। |
 | `environmentVariableRedaction.enabled` | `false` | সিক্রেট-যেন এনভায়রনমেন্ট ভেরিয়েবল রিড্যাক্ট করুন। |
 | `environmentVariableRedaction.allowed` | `[]` | এই কখনো রিড্যাক্ট করবেন না। |
@@ -220,11 +218,6 @@ description: কী, ডিফল্ট, এবং আচরণসহ প্র�
 | `worktrees` | `false` | Git ওয়ার্কট্রি সাপোর্ট। |
 | `enableAgents` | `true` | সাবএজেন্টস। |
 | `voiceMode` | `false` | ভয়েস ডিক্টেশন। |
-| `extensionManagement` | `true` | এক্সটেনশন ম্যানেজমেন্ট। |
-| `extensionConfig` | `true` | এক্সটেনশন সেটিংস রিকোয়েস্ট। |
-| `extensionRegistry` | `true` | রেজিস্ট্রি এক্সপ্লোর UI। |
-| `extensionRegistryURI` | `""` | কাস্টম রেজিস্ট্রি URI (ডিফল্টভাবে অফিসিয়াল M31A রেজিস্ট্রি)। |
-| `extensionReloading` | `false` | হট রিলোড এক্সটেনশন। |
 | `useOSC52Paste` / `useOSC52Copy` | `false` | OSC 52 ক্লিপবোর্ড। |
 | `taskTracker` | `false` | টাস্ক ট্র্যাকার টুলস। |
 | `modelSteering` | `false` | মডেল স্টিয়ারিং হিন্টস। |
@@ -235,11 +228,10 @@ description: কী, ডিফল্ট, এবং আচরণসহ প্র�
 | `generalistProfile` / `powerUserProfile` | `false` | কনটেক্স্ট প্রোফাইল। |
 | `contextManagement` | `false` | কনটেক্স্ট ম্যানেজমেন্ট লজিক। |
 
-## এক্সটেনশন, স্কিলস, হুকস, এবং অ্যাডমিন
+## স্কিলস, হুকস, এবং অ্যাডমিন
 
 | কী | ডিফল্ট | উদ্দেশ্য |
 | --- | --- | --- |
-| `extensions.disabled` | `[]` | ডিজেবল্ড এক্সটেনশন। |
 | `skills.enabled` | `true` | এজেন্ট স্কিলস। |
 | `skills.disabled` | `[]` | ডিজেবল্ড স্কিলস। |
 | `hooksConfig.enabled` | `true` | হুকস সিস্টেম। |
@@ -247,7 +239,7 @@ description: কী, ডিফল্ট, এবং আচরণসহ প্র�
 | `hooksConfig.notifications` | আনসেট | হুক এক্সিকিউশন ইন্ডিকেটর। |
 | `hooks.BeforeTool` এবং অন্যান্য ইভেন্ট | `[]` | প্রতি-ইভেন্ট হুক ডেফিনিশন। |
 | `admin.secureModeEnabled` | `false` | YOLO এবং অলওয়েজ-অ্যালো ব্লক করুন। |
-| `admin.extensions` / `admin.mcp` / `admin.skills` | আনসেট | অ্যাডমিন সীমাবদ্ধতা। |
+| `admin.mcp` / `admin.skills` | আনসেট | অ্যাডমিন সীমাবদ্ধতা। |
 
 ## কনটেক্স্ট ম্যানেজমেন্ট
 

@@ -16,7 +16,6 @@ description: এজেন্ট লুপ থেকে মডেল রেজো
 | [টুল এক্সিকিউশন](/bn/concepts/tool-execution) | একটি টুল কল কীভাবে আবিষ্কৃত, অনুমোদিত, চালানো, এবং রিপোর্ট করা হয়? | `packages/core/src/scheduler/`, `packages/core/src/tools/` |
 | [পলিসি ইভ্যালুয়েশন](/bn/concepts/policy-evaluation) | ট্রাস্ট, মোড, অ্যালোওলিস্ট, এবং অ্যাডমিন রুল অসামঞ্জস্যপূর্ণ হলে কোন নিয়মটি কার্যকর হয়? | `packages/core/src/policy/` |
 | [সেশন স্টোরেজ](/bn/concepts/session-storage) | কনভারসেশন এবং চেকপয়েন্ট কোথায় লেখা হয়, এবং কীভাবে খুঁজে পাওয়া যায়? | `packages/core/src/services/chatRecordingService.ts`, `packages/core/src/services/sessionSearchIndex.ts` |
-| [এক্সটেনশন মডেল](/bn/concepts/extension-model) | এক্সটেনশন, স্কিল, MCP সার্ভার, হুক, এবং কমান্ডের মধ্যে পার্থক্য কী? | `packages/cli/src/config/extension-manager.ts`, `packages/core/src/utils/extensionLoader.ts` |
 | [মডেল রেজোলিউশন](/bn/concepts/model-resolution) | কনফিগারেশন ও ফলব্যাকের ভিত্তিতে একটি অ্যালিয়াস কীভাবে নির্দিষ্ট NIM মডেল আইডিতে রূপান্তরিত হয়? | `packages/core/src/services/modelConfigService.ts` |
 | [ইঞ্জিনিয়ারিং লাইফসাইকেল](/bn/concepts/engineering-lifecycle) | `.m31a/.space/` কীভাবে স্পেক ও রানটাইম স্টেট আলাদা রাখে, ভ্যালিডেশন ফিঙ্গারপ্রিন্ট করে এবং মানুষের অনুমোদনে ডেলিভারি নিয়ন্ত্রণ করে? | `packages/core/src/engineering/` |
 
@@ -40,7 +39,6 @@ user prompt
 [Session storage] ---- JSONL records, checkpoints, FTS index
 ```
 
-[এক্সটেনশন](/bn/concepts/extension-model) প্রতিটি লেয়ার ছেটে: তারা স্কিল, টুল, হুক, পলিসি, কমান্ড, থিম, এবং কনটেক্স্ট ফাইলে অবদান রাখে। এজেন্ট লুপ শুরু হওয়ার আগে সেগুলো লোড হয় যাতে লুপ একটি সম্পূর্ণরূপে অ্যাসেম্বলড টুল রেজিস্ট্রি এবং পলিসি ইঞ্জিন দেখে।
 
 ## এই ক্রমে পড়ুন
 
@@ -48,20 +46,20 @@ user prompt
 ২. [কনটেক্স্ট লাইফসাইকিল](/bn/concepts/context-lifecycle) — প্রম্পটে কী যায়।
 ৩. [টুল এক্সিকিউশন](/bn/concepts/tool-execution) এবং [পলিসি ইভ্যালুয়েশন](/bn/concepts/policy-evaluation) — কল কীভাবে অনুমোদিত হয়।
 ৪. [সেশন স্টোরেজ](/bn/concepts/session-storage) — রান শেষে কী থাকে।
-৫. [এক্সটেনশন মডেল](/bn/concepts/extension-model) এবং [মডেল রেজোলিউশন](/bn/concepts/model-resolution) — রানটাইম কীভাবে কাস্টোমাইজ হয়।
+৫. [মডেল রেজোলিউশন](/bn/concepts/model-resolution) — রানটাইম কীভাবে কাস্টোমাইজ হয়।
 ৬. [ইঞ্জিনিয়ারিং লাইফসাইকেল](/bn/concepts/engineering-lifecycle) — স্থায়ী স্পেক, ভেরিফিকেশন ফিঙ্গারপ্রিন্ট ও অনুমোদন গেট কীভাবে ডেলিভারি নিয়ন্ত্রণ করে।
 
 ## যখন আপনাকে গাইডের প্রয়োজন
 
 - আচরণ পরিবর্তন করতে, [কনফিগারেশন](/bn/guides/configuration) এবং [সেটিংস রেফারেন্স](/bn/reference/settings) দেখুন।
 - টুলস ইন্টারঅ্যাক্টিভলি অনুমোদিত করতে, [আপ্রুবাল মোড এবং পলিসি](/bn/guides/approval-modes) দেখুন।
-- ক্যাপাবিলিটি যোগ করতে, [MCP](/bn/guides/mcp), [স্কিল](/bn/guides/skills), [হুক](/bn/guides/hooks), এবং [এক্সটেনশন](/bn/guides/extensions) এর গাইড দেখুন।
+- ক্যাপাবিলিটি যোগ করতে, [MCP](/bn/guides/mcp), [স্কিল](/bn/guides/skills), [হুক](/bn/guides/hooks) এর গাইড দেখুন।
 - এজেন্ট স্ক্রিপ্ট করতে, [হেডলেস মোড](/bn/guides/headless-mode) দেখুন।
 - প্যাকেজ লেয়াউট শিখতে, [আর্কিটেকচার](/bn/reference/architecture) দেখুন।
 
 ## হ্যান্ডস-অন প্র্যাকটিস
 
-[টিউটোরিয়াল ইনডেক্স](/bn/tutorials) এই কনসেপ্টগুলোকে এক্সারসাইজে রূপান্তর করে: একটি ডিফ রিভিউ করা, একটি MCP সার্ভার বানানো, একটি স্কিল বা হুক লেখা, একটি এক্সটেনশন প্যাকেজ করা, CI চালানো, ওয়ার্কট্রি ব্যবহার করা, একটি প্রোভাইডার যোগ করা, এবং একটি স্যান্ডবক্স হার্ডেন করা।
+[টিউটোরিয়াল ইনডেক্স](/bn/tutorials) এই কনসেপ্টগুলোকে এক্সারসাইজে রূপান্তর করে: একটি ডিফ রিভিউ করা, একটি MCP সার্ভার বানানো, একটি স্কিল বা হুক লেখা, CI চালানো, ওয়ার্কট্রি ব্যবহার করা, একটি প্রোভাইডার যোগ করা, এবং একটি স্যান্ডবক্স হার্ডেন করা।
 
 ## পরবর্তী ধাপ
 

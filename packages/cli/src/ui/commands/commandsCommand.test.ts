@@ -39,10 +39,6 @@ describe('commandsCommand', () => {
           getProjectRoot: vi.fn().mockReturnValue('/mock/project'),
           getFolderTrust: vi.fn().mockReturnValue(false),
           isTrustedFolder: vi.fn().mockReturnValue(false),
-          getExtensions: vi.fn().mockReturnValue([
-            { name: 'ext1', path: '/mock/ext1', isActive: true },
-            { name: 'ext2', path: '/mock/ext2', isActive: false },
-          ]),
           storage: new Storage('/mock/project'),
         } as unknown as Config,
       },

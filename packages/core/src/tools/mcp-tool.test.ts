@@ -179,8 +179,6 @@ describe('DiscoveredMCPTool', () => {
       undefined,
       undefined,
       undefined,
-      undefined,
-      undefined,
     );
 
     it('should return command as title if command is the sole functional parameter', () => {
@@ -380,8 +378,6 @@ describe('DiscoveredMCPTool', () => {
           undefined,
           undefined,
           undefined,
-          undefined,
-          undefined,
         );
         const params = { param: 'isErrorTrueCase' };
         const functionCall = {
@@ -424,8 +420,6 @@ describe('DiscoveredMCPTool', () => {
         baseDescription,
         inputSchema,
         createMockMessageBus(),
-        undefined,
-        undefined,
         undefined,
         undefined,
         undefined,
@@ -475,8 +469,6 @@ describe('DiscoveredMCPTool', () => {
           baseDescription,
           inputSchema,
           createMockMessageBus(),
-          undefined,
-          undefined,
           undefined,
           undefined,
           undefined,
@@ -968,8 +960,6 @@ describe('DiscoveredMCPTool', () => {
         undefined,
         undefined,
         { isTrustedFolder: () => true } as any,
-        undefined,
-        undefined,
       );
       const invocation = trustedTool.build({ param: 'mock' });
       expect(
@@ -1114,8 +1104,6 @@ describe('DiscoveredMCPTool', () => {
         undefined,
         undefined,
         mockConfig(isTrusted) as any,
-        undefined,
-        undefined,
       );
       const invocation = testTool.build({ param: 'mock' });
       const confirmation = await invocation.shouldConfirmExecute(

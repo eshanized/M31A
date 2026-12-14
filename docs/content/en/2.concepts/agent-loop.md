@@ -42,7 +42,7 @@ The provider composes optional sections, each gated by runtime state:
 `M31A_SYSTEM_MD` can replace this composition with a system prompt template from
 disk; `M31A_WRITE_SYSTEM_MD` can write the assembled prompt back to a file. The
 final step (`snippets.renderFinalShell`) appends hierarchical memory
-(global, extension, project, user-project) and the active topic. See
+(global, project, user-project) and the active topic. See
 [Context lifecycle](/en/concepts/context-lifecycle) for where those strings come from.
 
 The tool list is not written into the system prompt as a schema dump; it is sent

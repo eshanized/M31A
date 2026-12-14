@@ -33,18 +33,6 @@ export async function runDeferredCommand(settings: MergedSettings) {
     process.exit(ExitCodes.FATAL_CONFIG_ERROR);
   }
 
-  if (
-    commandName === 'extensions' &&
-    adminSettings?.extensions?.enabled === false
-  ) {
-    coreEvents.emitFeedback(
-      'error',
-      getAdminErrorMessage('Extensions', undefined /* config */),
-    );
-    await runExitCleanup();
-    process.exit(ExitCodes.FATAL_CONFIG_ERROR);
-  }
-
   if (commandName === 'skills' && adminSettings?.skills?.enabled === false) {
     coreEvents.emitFeedback(
       'error',

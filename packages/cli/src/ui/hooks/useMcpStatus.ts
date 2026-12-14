@@ -83,10 +83,6 @@ export function resolveMcpServerScope(
   if (has(settings.systemDefaults.settings.mcpServers)) {
     origins.push({ label: 'System / Admin', priority: 20 });
   }
-  if (server.extension) {
-    origins.push({ label: 'Extension-provided', priority: 10 });
-  }
-
   if (origins.length === 0) {
     return { scope: 'Runtime / unknown', overriddenScopes: [] };
   }
@@ -173,7 +169,7 @@ export function useMcpStatus(config: Config) {
     ...(manager?.getMcpServers() ?? {}),
   };
   for (const blocked of manager?.getBlockedMcpServers() ?? []) {
-    serverConfigs[blocked.name] ??= {};
+    serverConfigs[blocked] ??= {};
   }
   const serverNames = Object.keys(serverConfigs).sort();
   const serverNameKey = serverNames.join('\u0000');
@@ -188,7 +184,7 @@ export function useMcpStatus(config: Config) {
       ...(manager?.getMcpServers() ?? {}),
     };
     for (const blocked of manager?.getBlockedMcpServers() ?? []) {
-      effectServerConfigs[blocked.name] ??= {};
+      effectServerConfigs[blocked] ??= {};
     }
     const effectServerNames = serverNameKey
       ? serverNameKey.split('\u0000')
@@ -254,11 +250,8 @@ export function useMcpStatus(config: Config) {
   }, [config, manager, serverNameKey, revision, settings]);
 
   const managerBlocked = manager?.getBlockedMcpServers() ?? [];
-  const blockedByName = new Map(
-    managerBlocked.map((server) => [
-      server.name.toLowerCase(),
-      server.extensionName,
-    ]),
+  const blockedNames = new Set(
+    managerBlocked.map((server) => server.toLowerCase()),
   );
   const adminMcp = settings.merged.admin?.mcp;
   const adminAllowlist = adminMcp?.config;
@@ -294,7 +287,7 @@ export function useMcpStatus(config: Config) {
     const connection = getMCPServerStatus(name);
 
     let policyReason: string | undefined;
-    if (blockedByName.has(normalized(name))) {
+    if (blockedNames.has(normalized(name))) {
       policyReason = 'Blocked by MCP allowlist or policy';
     } else if (adminMcp?.enabled === false) {
       policyReason = 'MCP is disabled by administrator policy';

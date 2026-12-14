@@ -56,8 +56,6 @@ const createMockMCPTool = (
     undefined, // isReadOnly
     undefined, // nameOverride
     undefined, // cliConfig
-    undefined, // extensionName
-    undefined, // extensionId
   );
 
 describe('mcpCommand', () => {

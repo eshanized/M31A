@@ -367,7 +367,7 @@ denyMessage = "Deletion is permanent"
       expect(getErrors(result)).toHaveLength(0);
     });
 
-    it('should support modes property for Tier 4 and Tier 5 policies', async () => {
+    it('should support modes property for Tier 3 and Tier 4 policies', async () => {
       await fs.writeFile(
         path.join(tempDir, 'tier4.toml'),
         `
@@ -379,22 +379,18 @@ modes = ["autoEdit"]
 `,
       );
 
-      const getPolicyTier4 = (_dir: string) => 4; // Tier 4 (User)
+      const getPolicyTier3 = (_dir: string) => 3; // Tier 3 (User)
+      const result3 = await loadPoliciesFromToml([tempDir], getPolicyTier3);
+
+      expect(result3.rules).toHaveLength(1);
+      expect(result3.rules[0].toolName).toBe('tier4-tool');
+      expect(result3.rules[0].modes).toEqual(['autoEdit']);
+      expect(result3.rules[0].source).toBe('User: tier4.toml');
+
+      const getPolicyTier4 = (_dir: string) => 4; // Tier 4 (Admin)
       const result4 = await loadPoliciesFromToml([tempDir], getPolicyTier4);
-
-      expect(result4.rules).toHaveLength(1);
-      expect(result4.rules[0].toolName).toBe('tier4-tool');
-      expect(result4.rules[0].modes).toEqual(['autoEdit']);
-      expect(result4.rules[0].source).toBe('User: tier4.toml');
-
-      const getPolicyTier2 = (_dir: string) => 2; // Tier 2 (Extension)
-      const result2 = await loadPoliciesFromToml([tempDir], getPolicyTier2);
-      expect(result2.rules[0].source).toBe('Extension: tier4.toml');
-
-      const getPolicyTier5 = (_dir: string) => 5; // Tier 5 (Admin)
-      const result5 = await loadPoliciesFromToml([tempDir], getPolicyTier5);
-      expect(result5.rules[0].source).toBe('Admin: tier4.toml');
-      expect(result5.errors).toHaveLength(0);
+      expect(result4.rules[0].source).toBe('Admin: tier4.toml');
+      expect(result4.errors).toHaveLength(0);
     });
 
     it('should handle TOML parse errors', async () => {

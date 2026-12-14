@@ -15,7 +15,6 @@ M31A policies are TOML files parsed by the core policy engine. The loader is
 | User | `~/.m31a/policies/` |
 | Workspace | `<project>/.m31a/policies/` |
 | System/admin | macOS `/Library/Application Support/M31A/policies`, Windows `C:\ProgramData\m31a\policies`, Linux `/etc/m31a/policies` |
-| Extension | `<extension>/policies/` |
 | UI "always allow" | `auto-saved.toml` in user or workspace policies directory |
 
 A policy path may be a directory (only files ending in `.toml` are read,
@@ -85,16 +84,15 @@ wins**. Priority bands encode scope strength:
 | Tier | Scope |
 | --- | --- |
 | `1.x` | Built-in defaults |
-| `2.x` | Extensions |
-| `3.x` | Workspace |
-| `4.x` | User |
-| `5.x` | Admin |
+| `2.x` | Workspace |
+| `3.x` | User |
+| `4.x` | Admin |
 
-So admin rules outrank user rules, which outrank workspace, extension, and
-built-in rules. Generated rules occupy known slots: excluded MCP servers `4.9`,
-`--exclude-tools` `4.4`, confirmation-required `4.35`, `--allowed-tools` `4.3`,
-core tools `4.25`, trusted MCP `4.2`, allowed MCP `4.1`, and "Always Allow"
-`3.95` (workspace band).
+So admin rules outrank user rules, which outrank workspace and
+built-in rules. Generated rules occupy known slots: excluded MCP servers `3.9`,
+`--exclude-tools` `3.4`, confirmation-required `3.35`, `--allowed-tools` `3.3`,
+core tools `3.25`, trusted MCP `3.2`, allowed MCP `3.1`, and "Always Allow"
+`2.95` (workspace band).
 
 ## Match semantics
 
@@ -105,7 +103,6 @@ core tools `4.25`, trusted MCP `4.2`, allowed MCP `4.1`, and "Always Allow"
 - No matching rule means `ask_user` interactively and `deny` non-interactively.
   In `yolo` mode the default becomes `allow`.
 - Shell commands also pass redirection and command-substitution checks.
-- Extensions cannot contribute `allow` or YOLO rules.
 
 ## Safety checkers
 

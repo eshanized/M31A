@@ -90,26 +90,6 @@ describe('deferred', () => {
       expect(mockExit).toHaveBeenCalledWith(ExitCodes.FATAL_CONFIG_ERROR);
     });
 
-    it('should exit with FATAL_CONFIG_ERROR if extensions are disabled', async () => {
-      setDeferredCommand({
-        handler: vi.fn(),
-        argv: {} as ArgumentsCamelCase,
-        commandName: 'extensions',
-      });
-
-      const settings = createMockSettings({
-        merged: { admin: { extensions: { enabled: false } } },
-      }).merged;
-      await runDeferredCommand(settings);
-
-      expect(mockCoreEvents.emitFeedback).toHaveBeenCalledWith(
-        'error',
-        'Extensions is disabled by your administrator.',
-      );
-      expect(mockRunExitCleanup).toHaveBeenCalled();
-      expect(mockExit).toHaveBeenCalledWith(ExitCodes.FATAL_CONFIG_ERROR);
-    });
-
     it('should exit with FATAL_CONFIG_ERROR if skills are disabled', async () => {
       setDeferredCommand({
         handler: vi.fn(),
@@ -171,7 +151,7 @@ describe('deferred', () => {
         expect.objectContaining({
           settings: expect.objectContaining({
             admin: expect.objectContaining({
-              extensions: expect.objectContaining({ enabled: true }),
+              mcp: expect.objectContaining({ enabled: true }),
             }),
           }),
         }),
@@ -215,13 +195,12 @@ describe('deferred', () => {
       await deferredModule.handler({} as ArgumentsCamelCase);
 
       // Verify it runs even if all known commands are disabled,
-      // confirming it didn't capture 'mcp', 'extensions', or 'skills'
+      // confirming it didn't capture 'mcp' or 'skills'
       // and defaulted to 'unknown' (or something else safe).
       const settings = createMockSettings({
         merged: {
           admin: {
             mcp: { enabled: false },
-            extensions: { enabled: false },
             skills: { enabled: false },
           },
         },

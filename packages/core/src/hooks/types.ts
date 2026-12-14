@@ -19,7 +19,6 @@ export enum ConfigSource {
   Project = 'project',
   User = 'user',
   System = 'system',
-  Extensions = 'extensions',
 }
 
 /**

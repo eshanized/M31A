@@ -28,11 +28,10 @@ description: Review a diff for correctness, security, and style, then summarize 
 
 ## Discovery precedence
 
-Skills are discovered from three sources, in order:
+Skills are discovered from two sources, in order:
 
-1. **Extensions** — skills bundled with installed extensions,
-2. **User** — skills in your per-user M31A directory,
-3. **Workspace** — skills in the current project.
+1. **User** — skills in your per-user M31A directory,
+2. **Workspace** — skills in the current project.
 
 Later scopes can override earlier ones by name.
 
@@ -76,5 +75,3 @@ are also bundled under `bundle/examples/skills/`.
 - Treat skill content as trusted project code; review it before enabling.
 
 ## Next steps
-
-See [Extensions](/en/guides/extensions) for distributing skills with other assets.

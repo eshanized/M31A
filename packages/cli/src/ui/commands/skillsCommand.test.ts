@@ -20,9 +20,9 @@ vi.mock('../../utils/skillUtils.js', async (importOriginal) => {
   };
 });
 
-vi.mock('../../config/extensions/consent.js', async (importOriginal) => {
+vi.mock('../utils/interactiveConsent.js', async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import('../../config/extensions/consent.js')>();
+    await importOriginal<typeof import('../utils/interactiveConsent.js')>();
   return {
     ...actual,
     requestConsentInteractive: vi.fn().mockResolvedValue(true),
@@ -31,7 +31,7 @@ vi.mock('../../config/extensions/consent.js', async (importOriginal) => {
 });
 
 import { linkSkill } from '../../utils/skillUtils.js';
-import { requestConsentInteractive } from '../../config/extensions/consent.js';
+import { requestConsentInteractive } from '../utils/interactiveConsent.js';
 
 vi.mock('../../config/settings.js', async (importOriginal) => {
   const actual =

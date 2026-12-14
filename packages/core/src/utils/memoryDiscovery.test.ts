@@ -5,7 +5,6 @@ import * as path from 'node:path';
 import {
   deduplicatePathsByFileIdentity,
   getGlobalMemoryPaths,
-  getExtensionMemoryPaths,
   getEnvironmentMemoryPaths,
   getUserProjectMemoryPaths,
   loadJitSubdirectoryMemory,
@@ -17,8 +16,6 @@ import {
   PROJECT_MEMORY_INDEX_FILENAME,
 } from '../tools/memoryTool.js';
 import { M31A_DIR, toAbsolutePath, homedir as pathsHomedir } from './paths.js';
-import type { M31AExtension } from '../config/config.js';
-import { SimpleExtensionLoader } from './extensionLoader.js';
 
 vi.mock('os', async (importOriginal) => {
   const actualOs = await importOriginal<typeof os>();
@@ -172,43 +169,6 @@ describe('memoryDiscovery', () => {
       const memoryDir = await createEmptyDir(path.join(testRootDir, 'memdir4'));
 
       const result = await getUserProjectMemoryPaths(memoryDir);
-
-      expect(result).toHaveLength(0);
-    });
-  });
-
-  describe('getExtensionMemoryPaths', () => {
-    it('should return active extension context files', async () => {
-      const extFile = await createTestFile(
-        path.join(testRootDir, 'ext', 'M31A.md'),
-        'Extension content',
-      );
-      const loader = new SimpleExtensionLoader([
-        {
-          isActive: true,
-          contextFiles: [extFile],
-        } as M31AExtension,
-      ]);
-
-      const result = getExtensionMemoryPaths(loader);
-
-      expect(result).toHaveLength(1);
-      expect(result[0]).toBe(extFile);
-    });
-
-    it('should ignore inactive extensions', async () => {
-      const extFile = await createTestFile(
-        path.join(testRootDir, 'ext', 'M31A.md'),
-        'Extension content',
-      );
-      const loader = new SimpleExtensionLoader([
-        {
-          isActive: false,
-          contextFiles: [extFile],
-        } as M31AExtension,
-      ]);
-
-      const result = getExtensionMemoryPaths(loader);
 
       expect(result).toHaveLength(0);
     });

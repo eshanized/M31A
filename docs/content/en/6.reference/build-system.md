@@ -38,7 +38,7 @@ external.
 
 `scripts/copy_bundle_assets.js` copies Seatbelt `.sb` profiles, core policy TOMLs
 into `bundle/policies/`, bundled browser MCP assets, built-in skills into
-`bundle/builtin/`, extension examples into `bundle/examples/`, and any root
+`bundle/builtin/`, and any root
 `docs/` directory. `scripts/build_package.js` also copies root docs into
 `packages/core/dist/docs/` when present.
 

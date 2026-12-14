@@ -2015,26 +2015,6 @@ const SETTINGS_SCHEMA = {
         `,
         showInDialog: true,
       },
-      blockGitExtensions: {
-        type: 'boolean',
-        label: 'Block Git extensions',
-        category: 'Security',
-        requiresRestart: true,
-        default: false,
-        description: 'Blocks installing and loading extensions from Git.',
-        showInDialog: true,
-      },
-      allowedExtensions: {
-        type: 'array',
-        label: 'Extension Source Regex Allowlist',
-        category: 'Security',
-        requiresRestart: true,
-        default: [] as string[],
-        description:
-          'List of Regex patterns for allowed extensions. If nonempty, only extensions that match the patterns in this list are allowed. Overrides the blockGitExtensions setting.',
-        showInDialog: true,
-        items: { type: 'string' },
-      },
       folderTrust: {
         type: 'object',
         label: 'Folder Trust',
@@ -2368,53 +2348,6 @@ const SETTINGS_SCHEMA = {
           'Enable automated Git worktree management for parallel work.',
         showInDialog: true,
       },
-      extensionManagement: {
-        type: 'boolean',
-        label: 'Extension Management',
-        category: 'Experimental',
-        requiresRestart: true,
-        default: true,
-        description: 'Enable extension management features.',
-        showInDialog: false,
-      },
-      extensionConfig: {
-        type: 'boolean',
-        label: 'Extension Configuration',
-        category: 'Experimental',
-        requiresRestart: true,
-        default: true,
-        description: 'Enable requesting and fetching of extension settings.',
-        showInDialog: false,
-      },
-      extensionRegistry: {
-        type: 'boolean',
-        label: 'Extension Registry Explore UI',
-        category: 'Experimental',
-        requiresRestart: true,
-        default: true,
-        description: 'Enable extension registry explore UI.',
-        showInDialog: false,
-      },
-      extensionRegistryURI: {
-        type: 'string',
-        label: 'Extension Registry URI',
-        category: 'Experimental',
-        requiresRestart: true,
-        default: '',
-        description:
-          'The URI (web URL or local file path) of the extension registry.',
-        showInDialog: false,
-      },
-      extensionReloading: {
-        type: 'boolean',
-        label: 'Extension Reloading',
-        category: 'Experimental',
-        requiresRestart: true,
-        default: false,
-        description:
-          'Enables extension loading/unloading within the CLI session.',
-        showInDialog: false,
-      },
       useOSC52Paste: {
         type: 'boolean',
         label: 'OSC 52 paste',
@@ -2534,41 +2467,6 @@ const SETTINGS_SCHEMA = {
       },
     },
   },
-  extensions: {
-    type: 'object',
-    label: 'Extensions',
-    category: 'Extensions',
-    requiresRestart: true,
-    default: {},
-    description: 'Settings for extensions.',
-    showInDialog: false,
-    properties: {
-      disabled: {
-        type: 'array',
-        label: 'Disabled Extensions',
-        category: 'Extensions',
-        requiresRestart: true,
-        default: [] as string[],
-        description: 'List of disabled extensions.',
-        showInDialog: false,
-        items: { type: 'string' },
-        mergeStrategy: MergeStrategy.UNION,
-      },
-      workspacesWithMigrationNudge: {
-        type: 'array',
-        label: 'Workspaces with Migration Nudge',
-        category: 'Extensions',
-        requiresRestart: false,
-        default: [] as string[],
-        description:
-          'List of workspaces for which the migration nudge has been shown.',
-        showInDialog: false,
-        items: { type: 'string' },
-        mergeStrategy: MergeStrategy.UNION,
-      },
-    },
-  },
-
   skills: {
     type: 'object',
     label: 'Skills',
@@ -3156,29 +3054,6 @@ const SETTINGS_SCHEMA = {
         showInDialog: false,
         mergeStrategy: MergeStrategy.REPLACE,
       },
-      extensions: {
-        type: 'object',
-        label: 'Extensions Settings',
-        category: 'Admin',
-        requiresRestart: false,
-        default: {},
-        description: 'Extensions-specific admin settings.',
-        showInDialog: false,
-        mergeStrategy: MergeStrategy.REPLACE,
-        properties: {
-          enabled: {
-            type: 'boolean',
-            label: 'Extensions Enabled',
-            category: 'Admin',
-            requiresRestart: false,
-            default: true,
-            description:
-              'If false, disallows extensions from being installed or used.',
-            showInDialog: false,
-            mergeStrategy: MergeStrategy.REPLACE,
-          },
-        },
-      },
       mcp: {
         type: 'object',
         label: 'MCP Settings',
@@ -3335,12 +3210,6 @@ export const SETTINGS_SCHEMA_DEFINITIONS: Record<
         description:
           'Tools that should be disabled for this server even if exposed.',
         items: { type: 'string' },
-      },
-      extension: {
-        type: 'object',
-        description:
-          'Metadata describing the M31A extension that owns this MCP server.',
-        additionalProperties: { type: ['string', 'boolean', 'number'] },
       },
       oauth: {
         type: 'object',

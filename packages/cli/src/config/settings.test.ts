@@ -118,8 +118,6 @@ vi.mock('fs', async (importOriginal) => {
   };
 });
 
-vi.mock('./extension.js');
-
 const mockCoreEvents = vi.hoisted(() => ({
   emitFeedback: vi.fn(),
   emitSettingsChanged: vi.fn(),
@@ -2704,8 +2702,8 @@ describe('Settings Loading and Merging', () => {
 
     it('should not do anything if there are no deprecated settings', () => {
       const userSettingsContent = {
-        extensions: {
-          enabled: ['user-ext-1'],
+        someLegacySetting: {
+          enabled: ['legacy-1'],
         },
       };
       const workspaceSettingsContent = {
@@ -3670,7 +3668,6 @@ describe('Settings Loading and Merging', () => {
           // These should be ignored
           secureModeEnabled: true,
           mcp: { enabled: false },
-          extensions: { enabled: false },
         },
         // A non-admin setting to ensure it's still processed
         ui: { theme: 'system-theme' },
@@ -3691,7 +3688,6 @@ describe('Settings Loading and Merging', () => {
       //    and schema defaults are used instead.
       expect(loadedSettings.merged.admin?.secureModeEnabled).toBe(false); // default: false
       expect(loadedSettings.merged.admin?.mcp?.enabled).toBe(true); // default: true
-      expect(loadedSettings.merged.admin?.extensions?.enabled).toBe(true); // default: true
       expect(loadedSettings.merged.ui?.theme).toBe('system-theme'); // non-admin setting should be loaded
 
       // 2. Now, set remote admin settings.
@@ -3699,7 +3695,6 @@ describe('Settings Loading and Merging', () => {
         strictModeDisabled: false,
         mcpSetting: { mcpEnabled: false, mcpConfig: {} },
         cliFeatureSetting: {
-          extensionsSetting: { extensionsEnabled: false },
           unmanagedCapabilitiesEnabled: false,
         },
       });
@@ -3707,7 +3702,6 @@ describe('Settings Loading and Merging', () => {
       // 3. Verify that remote admin settings take precedence.
       expect(loadedSettings.merged.admin?.secureModeEnabled).toBe(true);
       expect(loadedSettings.merged.admin?.mcp?.enabled).toBe(false);
-      expect(loadedSettings.merged.admin?.extensions?.enabled).toBe(false);
       // non-admin setting should remain unchanged
       expect(loadedSettings.merged.ui?.theme).toBe('system-theme');
     });
@@ -3718,7 +3712,6 @@ describe('Settings Loading and Merging', () => {
         admin: {
           secureModeEnabled: false,
           mcp: { enabled: false },
-          extensions: { enabled: false },
         },
         ui: { theme: 'initial-theme' },
       };
@@ -3736,14 +3729,12 @@ describe('Settings Loading and Merging', () => {
       // Ensure initial state from defaults (as file-based admin settings are ignored)
       expect(loadedSettings.merged.admin?.secureModeEnabled).toBe(false);
       expect(loadedSettings.merged.admin?.mcp?.enabled).toBe(true);
-      expect(loadedSettings.merged.admin?.extensions?.enabled).toBe(true);
       expect(loadedSettings.merged.ui?.theme).toBe('initial-theme');
 
       const newRemoteSettings = {
         strictModeDisabled: false,
         mcpSetting: { mcpEnabled: false, mcpConfig: {} },
         cliFeatureSetting: {
-          extensionsSetting: { extensionsEnabled: false },
           unmanagedCapabilitiesEnabled: false,
         },
       };
@@ -3753,7 +3744,6 @@ describe('Settings Loading and Merging', () => {
       // Verify that remote admin settings are applied
       expect(loadedSettings.merged.admin?.secureModeEnabled).toBe(true);
       expect(loadedSettings.merged.admin?.mcp?.enabled).toBe(false);
-      expect(loadedSettings.merged.admin?.extensions?.enabled).toBe(false);
       // Non-admin settings should remain untouched
       expect(loadedSettings.merged.ui?.theme).toBe('initial-theme');
     });
@@ -3777,14 +3767,12 @@ describe('Settings Loading and Merging', () => {
       // Should have default admin settings
       expect(loadedSettings.merged.admin?.secureModeEnabled).toBe(false);
       expect(loadedSettings.merged.admin?.mcp?.enabled).toBe(true);
-      expect(loadedSettings.merged.admin?.extensions?.enabled).toBe(true);
 
       loadedSettings.setRemoteAdminSettings({}); // Set empty remote settings
 
       // Admin settings should revert to defaults because there are no remote overrides
       expect(loadedSettings.merged.admin?.secureModeEnabled).toBe(false);
       expect(loadedSettings.merged.admin?.mcp?.enabled).toBe(true);
-      expect(loadedSettings.merged.admin?.extensions?.enabled).toBe(true);
     });
 
     it('should un-nest MCP configuration from remote settings', () => {
@@ -3856,7 +3844,6 @@ describe('Settings Loading and Merging', () => {
       // Should default to schema defaults (standard defaults)
       expect(loadedSettings.merged.admin?.secureModeEnabled).toBe(false);
       expect(loadedSettings.merged.admin?.mcp?.enabled).toBe(true);
-      expect(loadedSettings.merged.admin?.extensions?.enabled).toBe(true);
     });
   });
 

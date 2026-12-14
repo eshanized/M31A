@@ -6,7 +6,6 @@ import { MessageType } from '../types.js';
 import type { LoadedSettings } from '../../config/settings.js';
 import {
   refreshMemory,
-  SimpleExtensionLoader,
   type FileDiscoveryService,
   showMemory,
   listMemoryFiles,
@@ -94,7 +93,6 @@ describe('memoryCommand', () => {
             config: {
               getUserMemory: mockGetUserMemory,
               getM31aMdFileCount: mockGetM31aMdFileCount,
-              getExtensionLoader: () => new SimpleExtensionLoader([]),
             },
           },
         },
@@ -159,8 +157,6 @@ describe('memoryCommand', () => {
         getWorkingDir: () => '/test/dir',
         getDebugMode: () => false,
         getFileService: () => ({}) as FileDiscoveryService,
-        getExtensionLoader: () => new SimpleExtensionLoader([]),
-        getExtensions: () => [],
         shouldLoadMemoryFromIncludeDirectories: () => false,
         getWorkspaceContext: () => ({
           getDirectories: () => [],

@@ -17,7 +17,7 @@ A test server
 exports[`McpStatus > renders correctly with a blocked server 1`] = `
 "Configured MCP servers:
 
-🔴 server-1 (from test-extension) - Blocked
+🔴 server-1 - Blocked
 "
 `;
 
@@ -33,17 +33,6 @@ A test server
 `;
 
 exports[`McpStatus > renders correctly with a connecting server 1`] = `
-"Configured MCP servers:
-
-🟢 server-1 - Ready (1 tool)
-A test server
-  Tools:
-  - tool-1
-    A test tool
-"
-`;
-
-exports[`McpStatus > renders correctly with a disconnected server 1`] = `
 "Configured MCP servers:
 
 🟢 server-1 - Ready (1 tool)
@@ -86,7 +75,7 @@ A test server
   - tool-1
     A test tool
 
-🔴 server-2 (from test-extension) - Blocked
+🔴 server-2 - Blocked
 "
 `;
 
@@ -183,6 +172,6 @@ A test server
 exports[`McpStatus > renders only blocked servers when no configured servers exist 1`] = `
 "Configured MCP servers:
 
-🔴 server-1 (from test-extension) - Blocked
+🔴 server-1 - Blocked
 "
 `;

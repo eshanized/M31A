@@ -172,8 +172,6 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 | `disableAlwaysAllow` | `false` | "हमेशा अनुमति दें" विकल्प छुपाएं। |
 | `enablePermanentToolApproval` | `false` | स्थायी अप्रूवल्स अनुमति दें। |
 | `autoAddToPolicyByDefault` | `false` | डिफॉल्ट रूप से पॉलिसी नियम जोड़ें। |
-| `blockGitExtensions` | `false` | Git-आधारित एक्सटेंशन ब्लॉक करें। |
-| `allowedExtensions` | `[]` | एक्सटेंशन सोर्स रेगेक्स अलाउलिस्ट। |
 | `folderTrust.enabled` | `true` | वर्कस्पेस ट्रस्ट। |
 | `environmentVariableRedaction.enabled` | `false` | सीक्रेट-जैसे एनवायरनमेंट वेरिएबल्स रिडैक्ट करें। |
 | `environmentVariableRedaction.allowed` | `[]` | इन्हें कभी रिडैक्ट न करें। |
@@ -220,11 +218,6 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 | `worktrees` | `false` | Git वर्कट्री सपोर्ट। |
 | `enableAgents` | `true` | सबएजेंट्स। |
 | `voiceMode` | `false` | वॉइस डिक्टेशन। |
-| `extensionManagement` | `true` | एक्सटेंशन मैनेजमेंट। |
-| `extensionConfig` | `true` | एक्सटेंशन सेटिंग्स रिक्वेस्ट्स। |
-| `extensionRegistry` | `true` | रजिस्ट्री एक्सप्लोर UI। |
-| `extensionRegistryURI` | `""` | कस्टम रजिस्ट्री URI (डिफ़ॉल्ट रूप से आधिकारिक M31A रजिस्ट्री)। |
-| `extensionReloading` | `false` | हॉट रीलोड एक्सटेंशन। |
 | `useOSC52Paste` / `useOSC52Copy` | `false` | OSC 52 क्लिपबोर्ड। |
 | `taskTracker` | `false` | टास्क ट्रैकर टूल्स। |
 | `modelSteering` | `false` | मॉडल स्टीयरिंग हिंट्स। |
@@ -235,11 +228,10 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 | `generalistProfile` / `powerUserProfile` | `false` | कॉन्टेक्स्ट प्रोफाइल्स। |
 | `contextManagement` | `false` | कॉन्टेक्स्ट मैनेजमेंट लॉजिक। |
 
-## एक्सटेंशन, स्किल्स, हुक्स, और एडमिन
+## स्किल्स, हुक्स, और एडमिन
 
 | कुंजी | डिफॉल्ट | उद्देश्य |
 | --- | --- | --- |
-| `extensions.disabled` | `[]` | अक्षम एक्सटेंशन। |
 | `skills.enabled` | `true` | एजेंट स्किल्स। |
 | `skills.disabled` | `[]` | अक्षम स्किल्स। |
 | `hooksConfig.enabled` | `true` | हुक्स सिस्टम। |
@@ -247,7 +239,7 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 | `hooksConfig.notifications` | अनसेट | हुक एक्जीक्यूशन इंडिकेटर्स। |
 | `hooks.BeforeTool` और अन्य इवेंट्स | `[]` | प्रति-इवेंट हुक परिभाषाएं। |
 | `admin.secureModeEnabled` | `false` | YOLO और ऑलवेज-अलाउ ब्लॉक करें। |
-| `admin.extensions` / `admin.mcp` / `admin.skills` | अनसेट | एडमिन प्रतिबंध। |
+| `admin.mcp` / `admin.skills` | अनसेट | एडमिन प्रतिबंध। |
 
 ## कॉन्टेक्स्ट मैनेजमेंट
 

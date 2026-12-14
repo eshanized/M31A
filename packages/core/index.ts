@@ -15,19 +15,7 @@ export {
 } from './src/utils/terminalSerializer.js';
 export { DEFAULT_TRUNCATE_TOOL_OUTPUT_THRESHOLD } from './src/config/config.js';
 export { detectIdeFromEnv } from './src/ide/detect-ide.js';
-export {
-  logExtensionEnable,
-  logExtensionDisable,
-} from './src/telemetry/loggers.js';
-
-export {
-  ExtensionInstallEvent,
-  ExtensionDisableEvent,
-  ExtensionEnableEvent,
-  ExtensionUninstallEvent,
-  ExtensionUpdateEvent,
-  ModelSlashCommandEvent,
-} from './src/telemetry/types.js';
+export { ModelSlashCommandEvent } from './src/telemetry/types.js';
 export { makeFakeConfig } from './src/test-utils/config.js';
 export * from './src/utils/pathReader.js';
 export { logModelSlashCommand } from './src/telemetry/loggers.js';

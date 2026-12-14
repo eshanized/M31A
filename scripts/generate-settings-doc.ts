@@ -19,7 +19,7 @@ import type {
 const START_MARKER = '<!-- SETTINGS-AUTOGEN:START -->';
 const END_MARKER = '<!-- SETTINGS-AUTOGEN:END -->';
 
-const MANUAL_TOP_LEVEL = new Set(['mcpServers', 'telemetry', 'extensions']);
+const MANUAL_TOP_LEVEL = new Set(['mcpServers', 'telemetry']);
 
 interface DocEntry {
   path: string;

@@ -14,13 +14,10 @@ import {
 } from '@m31a/core';
 import type { MCPServerConfig } from '@m31a/core';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { ExtensionManager } from '../../config/extension-manager.js';
 import {
   canLoadServer,
   McpServerEnablementManager,
 } from '../../config/mcp/index.js';
-import { requestConsentNonInteractive } from '../../config/extensions/consent.js';
-import { promptForSetting } from '../../config/extensions/extensionSettings.js';
 import { exitCli } from '../utils.js';
 import chalk from 'chalk';
 
@@ -34,26 +31,7 @@ export async function getMcpServersFromConfig(
     settings = loadSettings().merged;
   }
 
-  const extensionManager = new ExtensionManager({
-    settings,
-    workspaceDir: process.cwd(),
-    requestConsent: requestConsentNonInteractive,
-    requestSetting: promptForSetting,
-  });
-  const extensions = await extensionManager.loadExtensions();
   const mcpServers = { ...settings.mcpServers };
-  for (const extension of extensions) {
-    Object.entries(extension.mcpServers || {}).forEach(([key, server]) => {
-      if (mcpServers[key]) {
-        return;
-      }
-      mcpServers[key] = {
-        // eslint-disable-next-line @typescript-eslint/no-misused-spread
-        ...server,
-        extension,
-      };
-    });
-  }
 
   const adminAllowlist = settings.admin?.mcp?.config;
   const filteredResult = applyAdminAllowlist(mcpServers, adminAllowlist);
@@ -269,10 +247,7 @@ export async function listMcpServers(
         break;
     }
 
-    let serverInfo =
-      serverName +
-      (server.extension?.name ? ` (from ${server.extension.name})` : '') +
-      ': ';
+    let serverInfo = serverName + ': ';
     if (server.httpUrl) {
       serverInfo += `${server.httpUrl} (http)`;
     } else if (server.url) {

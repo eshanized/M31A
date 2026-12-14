@@ -1,7 +1,7 @@
 import { SettingScope } from '../config/settings.js';
 import type { SkillActionResult } from './skillSettings.js';
 import { Storage, loadSkillsFromDir, type SkillDefinition } from '@m31a/core';
-import { cloneFromGit } from '../config/extensions/github.js';
+import { cloneFromGit } from './gitClone.js';
 import extract from 'extract-zip';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
@@ -106,14 +106,7 @@ export async function installSkill(
       sourcePath = tempDirToClean;
 
       onLog(`Cloning skill from ${source}...`);
-      // Reuse existing robust git cloning utility from extension manager.
-      await cloneFromGit(
-        {
-          source,
-          type: 'git',
-        },
-        tempDirToClean,
-      );
+      await cloneFromGit(source, tempDirToClean);
     } else if (isSkillFile) {
       tempDirToClean = await fs.mkdtemp(path.join(os.tmpdir(), 'm31a-skill-'));
       sourcePath = tempDirToClean;

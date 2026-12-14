@@ -8,7 +8,7 @@ vi.mock('../../utils/skillUtils.js', () => ({
   installSkill: mockInstallSkill,
 }));
 
-vi.mock('../../config/extensions/consent.js', () => ({
+vi.mock('../../ui/utils/interactiveConsent.js', () => ({
   requestConsentNonInteractive: mockRequestConsentNonInteractive,
   skillsConsentString: mockSkillsConsentString,
 }));

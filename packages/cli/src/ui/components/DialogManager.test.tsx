@@ -52,7 +52,7 @@ describe('DialogManager', () => {
     terminalHeight: 24,
     staticExtraHeight: 0,
     terminalWidth: 80,
-    confirmUpdateExtensionRequests: [],
+    confirmUpdateRequests: [],
     showIdeRestartPrompt: false,
     shouldShowIdePrompt: false,
     isFolderTrustDialogOpen: false,
@@ -97,7 +97,7 @@ describe('DialogManager', () => {
     ],
     [
       {
-        confirmUpdateExtensionRequests: [{ prompt: 'foo', onConfirm: vi.fn() }],
+        confirmUpdateRequests: [{ prompt: 'foo', onConfirm: vi.fn() }],
       },
       'ConsentPrompt',
     ],
@@ -150,7 +150,7 @@ describe('DialogManager', () => {
       {
         uiState: {
           ...baseUiState,
-          confirmUpdateExtensionRequests: [
+          confirmUpdateRequests: [
             {
               prompt: 'Install this extension?',
               onConfirm: vi.fn(),
@@ -171,7 +171,7 @@ describe('DialogManager', () => {
       {
         uiState: {
           ...baseUiState,
-          confirmUpdateExtensionRequests: [
+          confirmUpdateRequests: [
             { prompt: 'Set up Shift+Enter?', onConfirm: vi.fn() },
           ],
         } as Partial<UIState> as UIState,

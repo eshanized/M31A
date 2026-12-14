@@ -12,7 +12,6 @@ vi.mock('../utils/memoryDiscovery.js', async (importOriginal) => {
     ...actual,
     getGlobalMemoryPaths: vi.fn(),
     getUserProjectMemoryPaths: vi.fn(),
-    getExtensionMemoryPaths: vi.fn(),
     getEnvironmentMemoryPaths: vi.fn(),
     readM31aMdFiles: vi.fn(),
     loadJitSubdirectoryMemory: vi.fn(),
@@ -34,9 +33,6 @@ describe('MemoryContextManager', () => {
       getWorkspaceContext: vi.fn().mockReturnValue({
         getDirectories: vi.fn().mockReturnValue(['/app']),
       }),
-      getExtensionLoader: vi.fn().mockReturnValue({
-        getExtensions: vi.fn().mockReturnValue([]),
-      }),
       getMcpClientManager: vi.fn().mockReturnValue({
         getMcpInstructions: vi.fn().mockReturnValue('MCP Instructions'),
       }),
@@ -52,7 +48,6 @@ describe('MemoryContextManager', () => {
     memoryContextManager = new MemoryContextManager(mockConfig);
     vi.clearAllMocks();
     vi.spyOn(coreEvents, 'emit');
-    vi.mocked(memoryDiscovery.getExtensionMemoryPaths).mockReturnValue([]);
     vi.mocked(memoryDiscovery.getUserProjectMemoryPaths).mockResolvedValue([]);
     // default mock: deduplication returns paths as-is (no deduplication)
     vi.mocked(

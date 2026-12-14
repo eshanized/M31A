@@ -71,14 +71,13 @@ M31A এনভায়রনমেন্ট ভেরিয়েবল সরাস�
 | `M31A_SYSTEM_SETTINGS_PATH` | সিস্টেম সেটিংস JSON ফাইলের পাথ ওভাররাইড করুন। |
 | `M31A_TRUSTED_FOLDERS_PATH` | ট্রাস্টেড ফোল্ডারস JSON ফাইলের পাথ ওভাররাইড করুন। |
 
-## হাব, রিমোট গেটওয়ে এবং এক্সটেনশন
+## হাব এবং রিমোট গেটওয়ে
 
 | ভেরিয়েবল | উদ্দেশ্য |
 | --- | --- |
 | `M31A_HUB_DATA_DIR` | হাব ডেমন এবং শিডিউলের জন্য ডেটা ডিরেক্টরি। |
 | `M31A_REMOTE_DATA_DIR` | M31A Remote Gateway স্টেটের (`config.json`, `auth.json`, `sessions.json`, `tasks.json`) ডেটা ডিরেক্টরি। |
 | `M31A_REMOTE_CLOUD_URL` | `m31a remote connect` / `m31a remote start --cloud`-এর ডিফল্ট সেলফ-হোস্টেড M31A Remote Cloud রিলে URL। |
-| `M31A_EXTENSION_REGISTRY_URI` | এক্সটেনশন রেজিস্ট্রি URI ওভাররাইড করুন। |
 
 ## ওয়েব ও DevTools
 

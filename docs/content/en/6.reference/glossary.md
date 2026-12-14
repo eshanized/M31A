@@ -33,9 +33,6 @@ specifications, research, ADRs, milestone maps, and Work Packages, paired with
 machine-readable lifecycle state. See
 [Engineering Workspace](/en/guides/engineering-workspace).
 
-**Extension** — A packaged bundle of commands, skills, agents, MCP servers,
-hooks, policies, and themes. See [Extensions](/en/guides/extensions).
-
 ## H
 
 **Hook** — A command executed at a defined lifecycle event, receiving JSON on

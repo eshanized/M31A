@@ -19,9 +19,8 @@ system prompt until they are needed.
 | --- | --- | --- |
 | User | `~/.m31a/skills/<name>/SKILL.md` | Personal workflows across projects. |
 | Workspace | `<project>/.m31a/skills/<name>/SKILL.md` | Project-specific conventions. |
-| Extension | `<extension>/skills/<name>/SKILL.md` | Distributed with other assets. |
 
-Discovery precedence is **built-in, extensions, user, workspace**; later scopes
+Discovery precedence is **built-in, user, workspace**; later scopes
 can override earlier ones by name. Workspace skills are skipped when the folder
 is not trusted. This tutorial uses a workspace skill.
 
@@ -140,9 +139,7 @@ node packages/core/src/skills/builtin/skill-creator/scripts/validate_skill.cjs \
   .m31a/skills/commit-style
 ```
 
-A valid skill exits successfully with a confirmation message. To distribute it, move the directory
-under an extension's `skills/` folder; see
-[Custom extension](/en/tutorials/custom-extension).
+A valid skill exits successfully with a confirmation message.
 
 ## 7. Troubleshooting
 
@@ -151,11 +148,10 @@ under an extension's `skills/` folder; see
 | Skill not listed | Check the directory path and `m31a skills list --all`. |
 | Activation never happens | Make the `description` more specific about when to use it. |
 | Body seems ignored | The model may not have called `activate_skill`; ask it explicitly. |
-| Overridden by another skill | Later scopes win; check extension and workspace copies. |
+| Overridden by another skill | Later scopes win; check user and workspace copies. |
 | Disabled by policy | Check `skills.disabled` and `admin.skills`. |
 
 ## Next steps
 
 - Read [Skills](/en/guides/skills) for all CLI commands.
-- Read [Extension model](/en/concepts/extension-model) for discovery precedence.
 - Add a [custom hook](/en/tutorials/custom-hook) to log when skills are activated.

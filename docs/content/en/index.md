@@ -89,13 +89,13 @@ Built for real engineering workflows
   :::u-page-feature
   ---
   icon: i-lucide-puzzle
-  to: /en/concepts/extension-model
+  to: /en/guides/mcp
   ---
   #title
   Extensible by design
 
   #description
-  MCP servers, skills, hooks, extensions, ACP, and a background hub plug into the same core runtime.
+  MCP servers, skills, hooks, ACP, and a background hub plug into the same core runtime.
   :::
 
   :::u-page-feature

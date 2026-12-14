@@ -289,16 +289,12 @@ describe('Core System Prompt (prompts.ts)', () => {
     vi.stubEnv('SANDBOX', undefined);
     const memory = {
       global: 'global context',
-      extension: 'extension context',
       project: 'project context',
     };
     const prompt = getCoreSystemPrompt(mockConfig, memory);
 
     expect(prompt).toContain(
       '<global_context>\nglobal context\n</global_context>',
-    );
-    expect(prompt).toContain(
-      '<extension_context>\nextension context\n</extension_context>',
     );
     expect(prompt).toContain(
       '<project_context>\nproject context\n</project_context>',

@@ -24,7 +24,6 @@ description: बिल्ट-इन M31A स्लैश कमांड्स, 
 | `/docs` | प्रोजेक्ट डॉक्यूमेंटेशन खोलें। |
 | `/editor` | पसंदीदा एडिटर को इंटरैक्टिवली चुनें। |
 | `/export-session` | वर्तमान सेशन को एक फाइल में एक्सपोर्ट करें। |
-| `/extensions` | एक्सटेंशन मैनेज करें और रजिस्ट्री एक्सप्लोर करें। |
 | `/help` | इन-ऐप मदद दिखाएं। |
 | `/hooks` | हुक्स मैनेज और इंस्पेक्ट करें। |
 | `/impact` | नेटिव कोड-इंटेलिजेंस और डिपेंडेंसी इम्पैक्ट विश्लेषण चलाएं (`status`, `index`, `file`, `symbol`, `diff`, `explain`)। |
@@ -73,7 +72,6 @@ description: बिल्ट-इन M31A स्लैश कमांड्स, 
 | `/chat` | `list`, `save`, `resume` (`load`), `delete`, `share`, `debug`, `checkpoints` |
 | `/commands` | `list`, `reload` |
 | `/directory` | `add`, `show` |
-| `/extensions` | `list`, `update`, `disable`, `enable`, `install`, `link`, `uninstall`, `explore`, `reload`, `config` |
 | `/hooks` | `panel` (`list`, `show`), `enable`, `disable`, `enable-all`, `disable-all` |
 | `/impact` | `status`, `index [--rebuild]`, `file <path>`, `symbol <name> [file]`, `diff [--staged]`, `explain <source> <target>` (`--compact`, `--max-results <n>`, `--json` समर्थित) |
 | `/mcp` | `auth`, `list` (`ls`), `desc` (`description`), `schema`, `reload`, `enable`, `disable` |

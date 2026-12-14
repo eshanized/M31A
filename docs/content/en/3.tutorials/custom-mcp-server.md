@@ -159,6 +159,3 @@ prompting, so keep the server allowlisted or trusted for scripted use.
 ## Next steps
 
 - Read [MCP](/en/guides/mcp) for resources, prompts, OAuth, and admin controls.
-- Read [Extension model](/en/concepts/extension-model) to see how servers are
-  shipped inside an extension.
-- Continue with [Custom extension](/en/tutorials/custom-extension).

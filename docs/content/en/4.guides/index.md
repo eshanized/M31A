@@ -37,7 +37,6 @@ This section explains how to operate M31A beyond the initial setup. Start with t
 - [MCP](/en/guides/mcp)
 - [Skills](/en/guides/skills)
 - [Hooks](/en/guides/hooks)
-- [Extensions](/en/guides/extensions)
 - [ACP](/en/guides/acp)
 - [Hub and scheduling](/en/guides/hub-and-scheduling)
 - [Connectors](/en/guides/connectors)

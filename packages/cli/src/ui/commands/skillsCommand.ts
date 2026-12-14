@@ -20,7 +20,7 @@ import { SettingScope } from '../../config/settings.js';
 import {
   requestConsentInteractive,
   skillsConsentString,
-} from '../../config/extensions/consent.js';
+} from '../utils/interactiveConsent.js';
 
 async function listAction(
   context: CommandContext,
