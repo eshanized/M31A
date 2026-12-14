@@ -1,0 +1,152 @@
+import { describe, it, expect } from 'vitest';
+import { matchSkills } from './skillMatcher.js';
+import type { SkillDefinition } from '../skills/skillLoader.js';
+import type { ProjectProfile } from './types.js';
+
+function skill(
+  partial: Partial<SkillDefinition> & { name: string },
+): SkillDefinition {
+  return {
+    description: partial.description ?? '',
+    location: `/skills/${partial.name}/SKILL.md`,
+    body: '',
+    ...partial,
+  };
+}
+
+function profileWith(ids: string[]): ProjectProfile {
+  return {
+    root: '/workspace',
+    projectType: 'web-application',
+    isMonorepo: false,
+    packages: [
+      {
+        relativePath: '.',
+        languages: [],
+        technologies: [],
+        packageManagers: [],
+      },
+    ],
+    technologies: ids.map((id) => ({
+      id,
+      name: id,
+      category: 'framework' as const,
+      evidence: [],
+    })),
+    packageManagers: [],
+    ambiguities: [],
+    truncated: false,
+    observedAt: new Date().toISOString(),
+  };
+}
+
+const catalog: SkillDefinition[] = [
+  skill({
+    name: 'frontend-design',
+    description: 'Visual design for web pages',
+    applicability: ['frontend', 'design', 'accessibility'],
+  }),
+  skill({
+    name: 'nextjs',
+    description: 'Next.js app guidance',
+    applicability: ['next', 'frontend'],
+  }),
+  skill({
+    name: 'react-patterns',
+    description: 'React hooks and components',
+    applicability: ['react', 'frontend'],
+  }),
+  skill({
+    name: 'vue-nuxt',
+    description: 'Vue and Nuxt guidance',
+    applicability: ['vue', 'nuxt', 'frontend'],
+  }),
+  skill({
+    name: 'tailwind-styling',
+    description: 'Tailwind CSS styling',
+    applicability: ['tailwindcss', 'styling'],
+  }),
+  skill({
+    name: 'web-accessibility',
+    description: 'Accessibility checks',
+    applicability: ['accessibility', 'frontend'],
+  }),
+  skill({
+    name: 'docs-writer',
+    description: 'Technical documentation',
+    applicability: ['documentation'],
+  }),
+  skill({
+    name: 'csv-tools',
+    description: 'Spreadsheet and tabular data helpers',
+  }),
+  skill({
+    name: 'disabled-next',
+    description: 'Disabled Next skill',
+    applicability: ['next'],
+    disabled: true,
+  }),
+];
+
+describe('matchSkills', () => {
+  it('selects stack + design skills for a Next.js landing page task', () => {
+    const matches = matchSkills(catalog, {
+      profile: profileWith(['next', 'react', 'tailwindcss', 'typescript']),
+      task: 'Build a landing page with a hero section and accessible navigation',
+    });
+    const names = matches.map((m) => m.name);
+    expect(names).toContain('nextjs');
+    expect(names).toContain('frontend-design');
+    expect(names).toContain('tailwind-styling');
+    expect(names).toContain('web-accessibility');
+    expect(names).not.toContain('vue-nuxt');
+    expect(names).not.toContain('disabled-next');
+  });
+
+  it('does not offer React/Next skills for a detected Vue/Nuxt project', () => {
+    const matches = matchSkills(catalog, {
+      profile: profileWith(['vue', 'nuxt', 'typescript']),
+      task: 'Build a landing page component',
+    });
+    const names = matches.map((m) => m.name);
+    expect(names).toContain('vue-nuxt');
+    expect(names).not.toContain('react-patterns');
+    expect(names).not.toContain('nextjs');
+  });
+
+  it('still offers a mentioned framework even when it is not detected', () => {
+    const matches = matchSkills(catalog, {
+      profile: profileWith(['vue', 'nuxt']),
+      task: 'Compare this approach with the React version',
+    });
+    expect(matches.map((m) => m.name)).toContain('react-patterns');
+  });
+
+  it('keeps documentation tasks away from the web pack', () => {
+    const matches = matchSkills(catalog, {
+      profile: profileWith(['next', 'react']),
+      task: 'Update the documentation and README for the project',
+    });
+    const names = matches.map((m) => m.name);
+    expect(names).toContain('docs-writer');
+    expect(names).not.toContain('nextjs');
+    expect(names).not.toContain('frontend-design');
+    expect(names).not.toContain('react-patterns');
+  });
+
+  it('falls back to keyword matching for legacy skills without tags', () => {
+    const matches = matchSkills(catalog, {
+      task: 'Help me clean this spreadsheet data',
+    });
+    expect(matches.map((m) => m.name)).toContain('csv-tools');
+  });
+
+  it('respects the limit and is deterministic', () => {
+    const profile = profileWith(['next', 'react', 'tailwindcss']);
+    const task = 'Build a landing page';
+    const a = matchSkills(catalog, { profile, task }, { limit: 2 });
+    const b = matchSkills(catalog, { profile, task }, { limit: 2 });
+    expect(a).toHaveLength(2);
+    expect(a).toEqual(b);
+  });
+});
