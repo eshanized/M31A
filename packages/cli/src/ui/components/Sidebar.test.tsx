@@ -90,6 +90,64 @@ describe('<Sidebar />', () => {
     unmount();
   });
 
+  it('shows absolute context usage that fits the sidebar value width', async () => {
+    const { lastFrame, unmount } = await renderWithProviders(
+      <Sidebar width={30} />,
+      {
+        config: mockConfig,
+        settings: createMockSettings({
+          ui: {
+            sidebar: {
+              items: [
+                'workspace',
+                'git-branch',
+                'sandbox',
+                'model-name',
+                'context-used',
+              ],
+            },
+          },
+        }),
+        uiState: {
+          currentModel: 'nvidia/nemotron-3-ultra-550b-a55b',
+          branchName: 'master',
+          history: [{ id: 1, type: 'user', text: 'hi' }],
+          sessionStats: {
+            sessionId: '12345678-abcd-ef00',
+            sessionStartTime: new Date(),
+            promptCount: 1,
+            lastPromptTokenCount: 1200,
+            metrics: {
+              models: {},
+              tools: {
+                totalCalls: 0,
+                totalSuccess: 0,
+                totalFail: 0,
+                totalDurationMs: 0,
+                totalDecisions: {
+                  accept: 0,
+                  reject: 0,
+                  modify: 0,
+                  auto_accept: 0,
+                },
+                byName: {},
+              },
+              files: { totalLinesAdded: 0, totalLinesRemoved: 0 },
+            },
+          },
+        },
+      },
+    );
+
+    const frame = lastFrame();
+    // Width 30 leaves 19 columns for the value after the "context" label:
+    // used/total and percentage fit, the remaining figure is omitted.
+    expect(frame).toContain('1.2k /');
+    expect(frame).toContain('(0%)');
+    expect(frame).not.toContain('left');
+    unmount();
+  });
+
   it('renders compact sidebar without bottom shortcut row', async () => {
     const { lastFrame, unmount } = await renderWithProviders(
       <Sidebar width={30} compact />,

@@ -22,9 +22,10 @@ exports[`<SidebarConfigDialog /> > highlights the active item in the preview 1`]
 │     Live MCP server connections, effective configuration scope, capabilities, and  ┃ 38/50 free today · 12 left … ┃  │
 │    session usage                                                                   ┃ MCP servers                  ┃  │
 │    [ ] context-used                                                                ┃ Live MCP server connections… ┃  │
-│     Percentage of context window used                                              ┃ diff                         ┃  │
-│    [ ] memory-usage                                                                ┃ +12 -4                       ┃  │
-│     Memory used by the application                                                 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│     Context window usage (used / total, remaining, and percentage when space       ┃ diff                         ┃  │
+│    permits)                                                                        ┃ +12 -4                       ┃  │
+│    [ ] memory-usage                                                                ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│     Memory used by the application                                                                                   │
 │    [ ] session-id                                                                                                    │
 │     Unique identifier for the current session                                                                        │
 │    [ ] hostname                                                                                                      │
@@ -71,11 +72,12 @@ exports[`<SidebarConfigDialog /> > renders correctly with default settings 1`] =
 │     Live MCP server connections, effective configuration       ┃ nvidia/nemotron-3-ultra-550… ┃  │
 │    scope, capabilities, and session usage                      ┃                              ┃  │
 │    [ ] context-used                                            ┃ OpenRouter quota             ┃  │
-│     Percentage of context window used                          ┃ 38/50 free today · 12 left … ┃  │
-│    [ ] memory-usage                                            ┃                              ┃  │
-│     Memory used by the application                             ┃ MCP servers                  ┃  │
-│    [ ] session-id                                              ┃ Live MCP server connections… ┃  │
-│     Unique identifier for the current session                  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│     Context window usage (used / total, remaining, and         ┃ 38/50 free today · 12 left … ┃  │
+│    percentage when space permits)                              ┃                              ┃  │
+│    [ ] memory-usage                                            ┃ MCP servers                  ┃  │
+│     Memory used by the application                             ┃ Live MCP server connections… ┃  │
+│    [ ] session-id                                              ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│     Unique identifier for the current session                                                    │
 │    [ ] hostname                                                                                  │
 │     Current machine hostname                                                                     │
 │    [ ] auth                                                                                      │
@@ -122,11 +124,12 @@ exports[`<SidebarConfigDialog /> > renders correctly with default settings 2`] =
 │     Live MCP server connections, effective configuration       ┃ nvidia/nemotron-3-ultra-550… ┃  │
 │    scope, capabilities, and session usage                      ┃                              ┃  │
 │    [ ] context-used                                            ┃ OpenRouter quota             ┃  │
-│     Percentage of context window used                          ┃ 38/50 free today · 12 left … ┃  │
-│    [ ] memory-usage                                            ┃                              ┃  │
-│     Memory used by the application                             ┃ MCP servers                  ┃  │
-│    [ ] session-id                                              ┃ Live MCP server connections… ┃  │
-│     Unique identifier for the current session                  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│     Context window usage (used / total, remaining, and         ┃ 38/50 free today · 12 left … ┃  │
+│    percentage when space permits)                              ┃                              ┃  │
+│    [ ] memory-usage                                            ┃ MCP servers                  ┃  │
+│     Memory used by the application                             ┃ Live MCP server connections… ┃  │
+│    [ ] session-id                                              ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│     Unique identifier for the current session                                                    │
 │    [ ] hostname                                                                                  │
 │     Current machine hostname                                                                     │
 │    [ ] auth                                                                                      │
@@ -172,7 +175,8 @@ exports[`<SidebarConfigDialog /> > updates the preview when Show sidebar labels 
 │     Live MCP server connections, effective configuration       ┃ Live MCP server connections… ┃  │
 │    scope, capabilities, and session usage                      ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
 │    [ ] context-used                                                                              │
-│     Percentage of context window used                                                            │
+│     Context window usage (used / total, remaining, and                                           │
+│    percentage when space permits)                                                                │
 │    [ ] memory-usage                                                                              │
 │     Memory used by the application                                                               │
 │    [ ] session-id                                                                                │
