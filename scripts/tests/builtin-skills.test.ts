@@ -118,6 +118,34 @@ describe('builtin skill catalogue', () => {
     );
   });
 
+  it('embeds the catalogue in SEA binaries and ships it in the npm package', () => {
+    const buildBinary = readFileSync(
+      join(REPO_ROOT, 'scripts', 'build_binary.js'),
+      'utf8',
+    );
+    expect(buildBinary).toContain(
+      "addBundleSubdirAssets('builtin', 'builtin')",
+    );
+
+    const rootPkg = JSON.parse(
+      readFileSync(join(REPO_ROOT, 'package.json'), 'utf8'),
+    ) as { files?: string[] };
+    expect(rootPkg.files).toContain('bundle/');
+
+    // Supporting resources (skill-creator scripts) exist in the source
+    // tree and are copied recursively by the bundle step.
+    for (const script of [
+      'init_skill.cjs',
+      'package_skill.cjs',
+      'validate_skill.cjs',
+    ]) {
+      expect(
+        existsSync(join(BUILTIN_DIR, 'skill-creator', 'scripts', script)),
+        script,
+      ).toBe(true);
+    }
+  });
+
   it('copies skills recursively so references and scripts ship too', () => {
     const copyAssets = readFileSync(
       join(REPO_ROOT, 'scripts', 'copy_bundle_assets.js'),
