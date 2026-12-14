@@ -408,6 +408,15 @@ describe('ProjectProfileService', () => {
       mysql2: '^3.0.0',
       redis: '^4.0.0',
       'better-sqlite3': '^9.0.0',
+      'react-native': '^0.74.0',
+      expo: '^51.0.0',
+      '@capacitor/core': '^6.0.0',
+      electron: '^30.0.0',
+      '@tauri-apps/api': '^2.0.0',
+      'styled-components': '^6.0.0',
+      '@emotion/react': '^11.0.0',
+      '@chakra-ui/react': '^2.8.0',
+      detox: '^20.0.0',
     });
     write('jest.config.js', 'module.exports = {};');
     write('playwright.config.ts', 'export default {};');
@@ -437,8 +446,144 @@ describe('ProjectProfileService', () => {
       'mysql',
       'redis',
       'sqlite',
+      'react-native',
+      'expo',
+      'capacitor',
+      'electron',
+      'tauri',
+      'styled-components',
+      'emotion',
+      'chakra',
+      'detox',
     ]) {
       expect(ids.has(id)).toBe(true);
+    }
+  });
+
+  it('classifies mobile projects and library packages', () => {
+    writePkgJson('.', { 'react-native': '^0.74.0', expo: '^51.0.0' });
+    const mobile = new ProjectProfileService().getProfile(root);
+    expect(mobile.projectType).toBe('mobile-application');
+    expect(
+      mobile.technologies.find((t) => t.id === 'react-native')?.category,
+    ).toBe('mobile');
+  });
+
+  it('detects libraries by entry-point fields, per field', () => {
+    const cases: Array<Record<string, unknown>> = [
+      { main: 'index.js' },
+      { module: 'index.mjs' },
+      { exports: './index.js' },
+      { types: './index.d.ts' },
+    ];
+    for (const extra of cases) {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'm31a-profile-lib-'));
+      try {
+        fs.writeFileSync(
+          path.join(dir, 'package.json'),
+          JSON.stringify({
+            name: 'lib',
+            dependencies: { lodash: '^4.0.0' },
+            ...extra,
+          }),
+        );
+        const profile = new ProjectProfileService().getProfile(dir);
+        expect(profile.packages[0].isLibrary).toBe(true);
+        expect(profile.projectType).toBe('library');
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    }
+    // Entry point + framework technology is an application, not a library.
+    writePkgJson('.', { react: '^18.0.0' }, { main: 'index.js' });
+    const app = new ProjectProfileService().getProfile(root);
+    expect(app.packages[0].isLibrary).toBe(false);
+    expect(app.projectType).toBe('web-application');
+  });
+
+  it('detects Turborepo, Nx, Expo config, and Tauri config', () => {
+    writePkgJson('.', { react: '^18.0.0' });
+    write('turbo.json', '{}');
+    write('nx.json', '{}');
+    write('app.json', '{"expo":{}}');
+    write('src-tauri/tauri.conf.json', '{}');
+    const ids = techIds(new ProjectProfileService().getProfile(root));
+    expect(ids.has('turborepo')).toBe(true);
+    expect(ids.has('nx')).toBe(true);
+    expect(ids.has('expo')).toBe(true);
+    expect(ids.has('tauri')).toBe(true);
+  });
+
+  it('extracts Python dependency versions', () => {
+    write(
+      'requirements.txt',
+      'Django>=4.2\nflask\nSQLAlchemy>=2.0\npytest>=8.0\n',
+    );
+    const profile = new ProjectProfileService().getProfile(root);
+    const byId = new Map(profile.technologies.map((t) => [t.id, t] as const));
+    expect(byId.get('django')?.version).toBe('4.2');
+    expect(byId.get('sqlalchemy')?.version).toBe('2.0');
+    expect(byId.get('sqlalchemy')?.category).toBe('database');
+    expect(byId.get('flask')).toBeDefined();
+    expect(byId.get('flask')?.version).toBeUndefined();
+    expect(byId.get('pytest')?.version).toBe('8.0');
+  });
+
+  it('extracts Rust and Go dependency versions', () => {
+    const rustDir = fs.mkdtempSync(path.join(os.tmpdir(), 'm31a-profile-rs-'));
+    try {
+      fs.writeFileSync(
+        path.join(rustDir, 'Cargo.toml'),
+        '[dependencies]\naxum = "0.7"\nrocket = { git = "https://github.com/rwf/rocket" }\n',
+      );
+      const rust = new ProjectProfileService().getProfile(rustDir);
+      expect(rust.technologies.find((t) => t.id === 'axum')?.version).toBe(
+        '0.7',
+      );
+      expect(rust.technologies.find((t) => t.id === 'rocket')).toBeDefined();
+      expect(
+        rust.technologies.find((t) => t.id === 'rocket')?.version,
+      ).toBeUndefined();
+    } finally {
+      fs.rmSync(rustDir, { recursive: true, force: true });
+    }
+
+    const goDir = fs.mkdtempSync(path.join(os.tmpdir(), 'm31a-profile-go-'));
+    try {
+      fs.writeFileSync(
+        path.join(goDir, 'go.mod'),
+        'module example.com/x\nrequire github.com/gin-gonic/gin v1.9.1\n',
+      );
+      const go = new ProjectProfileService().getProfile(goDir);
+      expect(go.technologies.find((t) => t.id === 'gin')?.version).toBe(
+        '1.9.1',
+      );
+    } finally {
+      fs.rmSync(goDir, { recursive: true, force: true });
+    }
+
+    const goBare = fs.mkdtempSync(path.join(os.tmpdir(), 'm31a-profile-go2-'));
+    try {
+      fs.writeFileSync(
+        path.join(goBare, 'go.mod'),
+        'module example.com/x\nrequire github.com/go-chi/chi latest',
+      );
+      const go2 = new ProjectProfileService().getProfile(goBare);
+      expect(go2.technologies.find((t) => t.id === 'chi')).toBeDefined();
+      expect(
+        go2.technologies.find((t) => t.id === 'chi')?.version,
+      ).toBeUndefined();
+      fs.writeFileSync(
+        path.join(goBare, 'go.mod'),
+        'module example.com/x\nrequire github.com/labstack/echo',
+      );
+      const go3 = new ProjectProfileService().getProfile(goBare);
+      expect(go3.technologies.find((t) => t.id === 'echo')).toBeDefined();
+      expect(
+        go3.technologies.find((t) => t.id === 'echo')?.version,
+      ).toBeUndefined();
+    } finally {
+      fs.rmSync(goBare, { recursive: true, force: true });
     }
   });
 

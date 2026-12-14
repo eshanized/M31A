@@ -213,6 +213,45 @@ const NODE_DEP_RULES: NodeDepRule[] = [
     name: 'SQLite',
     category: 'database',
   },
+  {
+    dep: 'react-native',
+    id: 'react-native',
+    name: 'React Native',
+    category: 'mobile',
+  },
+  { dep: 'expo', id: 'expo', name: 'Expo', category: 'mobile' },
+  {
+    dep: '@capacitor/core',
+    id: 'capacitor',
+    name: 'Capacitor',
+    category: 'mobile',
+  },
+  { dep: 'electron', id: 'electron', name: 'Electron', category: 'framework' },
+  {
+    dep: '@tauri-apps/api',
+    id: 'tauri',
+    name: 'Tauri',
+    category: 'framework',
+  },
+  {
+    dep: 'styled-components',
+    id: 'styled-components',
+    name: 'styled-components',
+    category: 'styling',
+  },
+  {
+    dep: '@emotion/react',
+    id: 'emotion',
+    name: 'Emotion',
+    category: 'styling',
+  },
+  {
+    dep: '@chakra-ui/react',
+    id: 'chakra',
+    name: 'Chakra UI',
+    category: 'ui',
+  },
+  { dep: 'detox', id: 'detox', name: 'Detox', category: 'test' },
 ];
 
 /** Config filenames that corroborate a technology, keyed by tech id. */
@@ -243,6 +282,8 @@ const CONFIG_SIGNALS: Record<string, string[]> = {
   ],
   playwright: ['playwright.config.ts', 'playwright.config.js'],
   cypress: ['cypress.config.ts', 'cypress.config.js'],
+  expo: ['app.json', 'app.config.js', 'app.config.ts'],
+  tauri: ['src-tauri/tauri.conf.json'],
 };
 
 function toPosix(p: string): string {
@@ -401,15 +442,22 @@ export class ProjectProfileService {
         })(),
       );
 
+    const hasMobileTech = [...aggregated.values()].some(
+      (t) => t.category === 'mobile',
+    );
     const profile: ProjectProfile = {
       root,
       projectType: isMonorepo
         ? 'monorepo'
-        : packages[0]?.technologies.some((t) => t.category === 'framework')
-          ? 'web-application'
-          : packages.length > 0
-            ? 'application'
-            : 'unknown',
+        : hasMobileTech
+          ? 'mobile-application'
+          : packages[0]?.isLibrary
+            ? 'library'
+            : packages[0]?.technologies.some((t) => t.category === 'framework')
+              ? 'web-application'
+              : packages.length > 0
+                ? 'application'
+                : 'unknown',
       isMonorepo,
       packages,
       technologies: [...aggregated.values()].sort(
@@ -710,37 +758,26 @@ export class ProjectProfileService {
       }
     }
     if (pyText) {
-      const pyRules: Array<
-        readonly [RegExp, string, string, TechnologyCategory]
-      > = [
-        [
-          /^django\b|["'=\s]django([<>=!~ ]|$)/im,
-          'django',
-          'Django',
-          'backend',
-        ],
-        [
-          /^fastapi\b|["'=\s]fastapi([<>=!~ ]|$)/im,
-          'fastapi',
-          'FastAPI',
-          'backend',
-        ],
-        [/^flask\b|["'=\s]flask([<>=!~ ]|$)/im, 'flask', 'Flask', 'backend'],
-        [/^pytest\b/im, 'pytest', 'pytest', 'test'],
+      const pyRules: Array<readonly [string, string, TechnologyCategory]> = [
+        ['django', 'Django', 'backend'],
+        ['fastapi', 'FastAPI', 'backend'],
+        ['flask', 'Flask', 'backend'],
+        ['sqlalchemy', 'SQLAlchemy', 'database'],
+        ['pytest', 'pytest', 'test'],
       ];
-      for (const [re, id, nm, cat] of pyRules) {
-        if (re.test(pyText)) {
+      for (const [id, nm, cat] of pyRules) {
+        const depLine = pyText.match(new RegExp(`\\b${id}\\b[^\\n]*`, 'i'));
+        if (depLine) {
+          const version = depLine[0].match(/(\d+\.\d+(?:\.\d+)?)/)?.[1];
           addTech(
             id,
             nm,
             cat,
-            undefined,
+            version,
             relSource('pyproject.toml'),
             `dependency "${id}" declared`,
           );
-          if (id === 'fastapi' || id === 'django' || id === 'flask') {
-            languages.add('Python');
-          }
+          languages.add('Python');
         }
       }
     }
@@ -756,12 +793,14 @@ export class ProjectProfileService {
         ['axum', 'axum', 'Axum'],
         ['rocket', 'rocket', 'Rocket'],
       ] as const) {
-        if (new RegExp(`^\\s*${dep}\\s*=`, 'm').test(text)) {
+        const depMatch = text.match(new RegExp(`^\\s*${dep}\\s*=[^\\n]*`, 'm'));
+        if (depMatch) {
+          const version = depMatch[0].match(/"(\d+\.\d+(?:\.\d+)?)"/)?.[1];
           addTech(
             id,
             nm,
             'backend',
-            undefined,
+            version,
             relSource('Cargo.toml'),
             `dependency "${dep}"`,
           );
@@ -780,12 +819,16 @@ export class ProjectProfileService {
         ['github.com/labstack/echo', 'echo', 'Echo'],
         ['github.com/go-chi/chi', 'chi', 'Chi'],
       ] as const) {
-        if (text.includes(needle)) {
+        const idx = text.indexOf(needle);
+        if (idx >= 0) {
+          const rest = text.slice(idx + needle.length);
+          const token = rest.match(/^\s+(\S+)/)?.[1];
+          const version = token?.match(/^v(\d+\.\d+(?:\.\d+)?)/)?.[1];
           addTech(
             id,
             nm,
             'backend',
-            undefined,
+            version,
             relSource('go.mod'),
             `require ${needle}`,
           );
@@ -875,6 +918,16 @@ export class ProjectProfileService {
           'workflows directory present',
         );
       }
+      for (const [file, id, nm] of [
+        ['turbo.json', 'turborepo', 'Turborepo'],
+        ['nx.json', 'nx', 'Nx'],
+      ] as const) {
+        const p = path.join(absDir, file);
+        ctx.record(p);
+        if (isFile(p)) {
+          addTech(id, nm, 'build', undefined, file, `${file} present`);
+        }
+      }
     }
 
     // --- Sampled source signals (bounded, symlink-free) ---
@@ -913,6 +966,20 @@ export class ProjectProfileService {
       packageManagers.add(declaredPackageManager);
     }
 
+    const declaredEntryPoint = Boolean(
+      pkg &&
+        ('main' in pkg ||
+          'module' in pkg ||
+          'exports' in pkg ||
+          'types' in pkg),
+    );
+    const hasOwnFrameworkOrBackend = [...technologies.values()].some(
+      (t) =>
+        t.category === 'framework' ||
+        t.category === 'backend' ||
+        t.category === 'mobile',
+    );
+
     return {
       relativePath: relDir,
       name,
@@ -922,6 +989,7 @@ export class ProjectProfileService {
           a.category.localeCompare(b.category) || a.id.localeCompare(b.id),
       ),
       packageManagers: [...packageManagers].sort(),
+      isLibrary: declaredEntryPoint && !hasOwnFrameworkOrBackend,
     };
   }
 

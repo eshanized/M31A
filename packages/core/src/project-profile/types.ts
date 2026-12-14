@@ -12,7 +12,8 @@ export type TechnologyCategory =
   | 'test'
   | 'build'
   | 'database'
-  | 'devops';
+  | 'devops'
+  | 'mobile';
 
 export interface DetectionEvidence {
   /** Workspace-relative path of the file that justifies the detection. */
@@ -39,13 +40,17 @@ export interface ProjectPackageProfile {
   languages: string[];
   technologies: DetectedTechnology[];
   packageManagers: string[];
+  /** True when the package looks like a distributable library (entry point
+   * declared, no framework/backend technology of its own). */
+  isLibrary?: boolean;
 }
 
 export interface ProjectProfile {
   /** Absolute workspace root the profile was built for. Internal only;
    * renderers must not surface this verbatim into prompts. */
   root: string;
-  /** `monorepo`, `web-application`, `application`, `library`, or `unknown`. */
+  /** `monorepo`, `mobile-application`, `web-application`, `application`,
+   * `library`, or `unknown`. */
   projectType: string;
   isMonorepo: boolean;
   packages: ProjectPackageProfile[];
