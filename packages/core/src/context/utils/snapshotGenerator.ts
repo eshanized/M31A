@@ -167,7 +167,7 @@ export class SnapshotGenerator {
     const maxTokens = options.maxStateTokens ?? 4000;
 
     if (estimatedTokens > maxTokens * 0.8) {
-      pressureWarning = `\n\n[CRITICAL WARNING]: The Master State is currently at ${((estimatedTokens / maxTokens) * 100).toFixed(0)}% of its maximum capacity! You MUST aggressively prune obsolete, irrelevant, or overly granular facts and constraints using \`obsolete_fact_indices\` and \`obsolete_constraint_indices\`.`;
+      pressureWarning = `\n\n[CRITICAL WARNING]: The Master State is currently at ${((estimatedTokens / maxTokens) * 100).toFixed(0)}% of its maximum capacity. Preserve all existing facts, user constraints, and active tasks. Keep the new chronological summary concise. If the required state still exceeds the budget, generation will fail and the source transcript will remain available.`;
     }
 
     const systemPrompt = renderSnapshotDeltaPrompt(pressureWarning);

@@ -159,7 +159,7 @@ describe('ToolOutputMaskingService', () => {
       }
     ).output;
     const archiveMatch = output.match(
-      /Full output available at: (.+)\\nSHA-256: ([a-f0-9]{64})/,
+      /Full output available at: (.+)\nSHA-256: ([a-f0-9]{64})/,
     );
     expect(archiveMatch).not.toBeNull();
 

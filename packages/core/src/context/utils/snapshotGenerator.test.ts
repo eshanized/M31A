@@ -327,6 +327,17 @@ describe('SnapshotGenerator', () => {
     ).rejects.toThrow('LLM API Error');
   });
 
+  it('should reject a patch without a chronology rather than consuming the transcript', async () => {
+    mockGenerateJson.mockResolvedValue({
+      new_facts: ['New observation'],
+    });
+
+    const generator = new SnapshotGenerator(mockEnv);
+    await expect(generator.synthesizeSnapshot(dummyNodes)).rejects.toThrow(
+      'chronological_summary',
+    );
+  });
+
   it('should reject malformed LLM patches rather than emitting a stale snapshot', async () => {
     const prevState: SnapshotState = {
       active_tasks: [{ id: 'task_1', description: 'Important Task' }],
@@ -338,7 +349,6 @@ describe('SnapshotGenerator', () => {
     // Return a patch with wrong types that could crash naive merging
     mockGenerateJson.mockResolvedValue({
       new_facts: 'This is a string, not an array!',
-      resolved_task_ids: { obj: 'not an array' },
     });
 
     const generator = new SnapshotGenerator(mockEnv);
