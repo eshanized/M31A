@@ -99,7 +99,7 @@ description: কী, ডিফল্ট, এবং আচরণসহ প্র�
 
 | কী | ডিফল্ট | উদ্দেশ্য |
 | --- | --- | --- |
-| `provider` | আনসেট | সক্রিয় প্রোভাইডার আইডি (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, বা কাস্টম)। |
+| `provider` | আনসেট | সক্রিয় প্রোভাইডার আইডি (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `cloudflare-workers-ai`, বা কাস্টম)। |
 | `name` | আনসেট | সক্রিয় প্রোভাইডারের মডেল আইডি। |
 | `thinkingEffort` | `default` | রিজনিং বাজেট। |
 | `contextWindow` | আনসেট | টোকেন লিমিট ওভাররাইড। |
@@ -267,6 +267,13 @@ description: কী, ডিফল্ট, এবং আচরণসহ প্র�
 - `agents` — সাবএজেন্টসের জন্য `overrides` এবং `browser` সেটিংস।
 - `useWriteTodos` — `write_todos` টুল এনাবল করুন।
 - `$schema` — এডিটর স্কিমা URL।
+
+## সব সেটিংস কী-এর সূচি
+
+এই জেনারেটেড সূচিতে প্রতিটি documented leaf setting, schema type, default value এবং restart requirement দেওয়া হয়েছে। Settings schema-ই মূল source of truth।
+
+<!-- SETTINGS-AUTOGEN:START -->
+<!-- SETTINGS-AUTOGEN:END -->
 
 ## পরবর্তী ধাপ
 

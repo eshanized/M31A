@@ -30,6 +30,7 @@ description: कॉन्फ़िगरेशन, agent workflows, browser auto
 - [Browser Agent](/hi/guides/browser-agent)
 - [वॉइस मोड](/hi/guides/voice-mode)
 - [Retries और rate limits](/hi/guides/retry-and-rate-limits)
+- [Sidebar में OpenRouter quota](/hi/guides/openrouter-quota)
 - [M31A DevTools](/hi/guides/devtools)
 
 ## Extend और connect

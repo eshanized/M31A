@@ -43,7 +43,7 @@ npm run generate   # docs/.output/public
 npm run preview
 ```
 
-`npm run check:docs` अंग्रेज़ी (`en`), बंगाली (`bn`), और हिंदी (`hi`) लोकेल पैरिटी, `.navigation.yml` मेटाडेटा और आंतरिक Docus रूट्स की पुष्टि करता है।
+`npm run check:docs` अंग्रेज़ी (`en`), बंगाली (`bn`) और हिंदी (`hi`) के फ़ाइल-पाथ parity, non-empty front matter और page content, `.navigation.yml` मेटाडेटा, balanced code fences और आंतरिक Docus/relative Markdown links की जाँच करता है। यदि अनुवादित page का पूरा body अंग्रेज़ी जैसा है तो यह manual review के लिए flag करता है; यह अनुवाद की गुणवत्ता स्वयं नहीं जाँच सकता।
 
 ## पेज जोड़ना या एडिट करना
 

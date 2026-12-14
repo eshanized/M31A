@@ -30,6 +30,7 @@ description: কনফিগারেশন, agent workflow, browser automation,
 - [Browser Agent](/bn/guides/browser-agent)
 - [ভয়েস মোড](/bn/guides/voice-mode)
 - [Retry ও rate limit](/bn/guides/retry-and-rate-limits)
+- [Sidebar-এ OpenRouter quota](/bn/guides/openrouter-quota)
 - [M31A DevTools](/bn/guides/devtools)
 
 ## Extend ও connect

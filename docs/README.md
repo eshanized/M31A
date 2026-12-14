@@ -24,8 +24,11 @@ npm run preview
 ```
 
 Static output is written to `docs/.output/public`. Run `npm run check:docs`
-to verify locale parity, `.navigation.yml` metadata, code fences, and internal
-Docus routes before opening a pull request.
+to verify locale filename parity, non-empty front matter and page content,
+`.navigation.yml` metadata, balanced code fences, and internal Docus or relative
+Markdown links before opening a pull request. It also flags pages whose entire
+body is identical to English for manual translation review; it cannot judge
+translation quality.
 
 ## Structure
 

@@ -3,8 +3,16 @@ title: एक कस्टम प्रोवाइडर कॉन्फिग�
 description: एनवायरनमेंट वेरिएबल्स और फ्लैग्स के साथ M31A को OpenAI-कम्पैटिबल एंडपॉइंट पर इंगित करें, फिर मॉडल्स और एक वास्तविक रिक्वेस्ट को वेरिफाई करें।
 ---
 
-M31A OpenAI-कम्पैटिबल HTTP API के माध्यम से NVIDIA NIM से बात करता है। वही जनरेटर किसी भी कम्पैटिबल एंडपॉइंट को टार्गेट कर सकता है, जिसमें एक लोकल vLLM सर्वर या कॉर्पोरेट गेटवे शामिल है। यह ट्यूटोरियल सोर्स कोड बदले बिना एक को कॉन्फिगर करता है।
+M31A में छह built-in first-class providers हैं: NVIDIA NIM (`nvidia-nim`),
+Groq (`groq`), OpenRouter (`openrouter`), TokenRouter (`tokenrouter`),
+OrcaRouter (`orcarouter`) और Cloudflare Workers AI
+(`cloudflare-workers-ai`)। M31A custom OpenAI-compatible endpoints भी
+समर्थित करता है, जिनमें local vLLM server और corporate gateway शामिल हैं।
 
+Built-in providers के अपने provider-specific defaults और credential
+handling हैं। Custom endpoint के लिए `M31A_PROVIDER_*` environment variables
+या saved provider definition उपयोग करें। यह tutorial source code बदले बिना
+custom endpoint कॉन्फ़िगर करता है।
 ## पूर्वापेक्षाएं
 
 - `/chat/completions` (और आदर्श रूप से `/models`) एक्सपोज़ करने वाला एक OpenAI-कम्पैटिबल एंडपॉइंट।

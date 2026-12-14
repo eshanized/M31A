@@ -106,7 +106,7 @@ Selected keys (the full object contains 36 entries):
 
 | Key | Default | Purpose |
 | --- | --- | --- |
-| `provider` | unset | Active provider ID (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, or custom). |
+| `provider` | unset | Active provider ID (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `cloudflare-workers-ai`, or custom). |
 | `name` | unset | Model identifier for the active provider. |
 | `favorites` | `[]` | Provider-qualified favorite models (`{ providerId, modelId }`). |
 | `recent` | `[]` | Recently selected provider-qualified models. |
@@ -281,6 +281,13 @@ Selected keys:
 - `agents` — `overrides` and `browser` settings for subagents.
 - `useWriteTodos` — enable the `write_todos` tool.
 - `$schema` — editor schema URL.
+
+## Complete setting key index
+
+This generated index lists every documented leaf setting, its schema type, default value, and restart requirement. The setting schema remains the source of truth.
+
+<!-- SETTINGS-AUTOGEN:START -->
+<!-- SETTINGS-AUTOGEN:END -->
 
 ## Next steps
 

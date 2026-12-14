@@ -44,7 +44,7 @@ npm run generate   # docs/.output/public
 npm run preview
 ```
 
-`npm run check:docs` validates locale parity across English (`en`), Bengali (`bn`), and Hindi (`hi`), `.navigation.yml` metadata, balanced code fences, and internal Docus links before publishing.
+`npm run check:docs` validates locale filename parity across English (`en`), Bengali (`bn`), and Hindi (`hi`), non-empty front matter and page content, `.navigation.yml` metadata, balanced code fences, and internal Docus or relative Markdown links. It also flags a translated page whose entire body is identical to English for manual review; it cannot assess translation quality.
 
 ## Adding or editing a page
 

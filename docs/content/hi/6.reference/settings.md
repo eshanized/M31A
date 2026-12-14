@@ -99,7 +99,7 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 
 | कुंजी | डिफॉल्ट | उद्देश्य |
 | --- | --- | --- |
-| `provider` | अनसेट | सक्रिय प्रोवाइडर ID (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, या कस्टम)। |
+| `provider` | अनसेट | सक्रिय प्रोवाइडर ID (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `cloudflare-workers-ai`, या कस्टम)। |
 | `name` | अनसेट | सक्रिय प्रोवाइडर का मॉडल ID। |
 | `thinkingEffort` | `default` | रीजनिंग बजट। |
 | `contextWindow` | अनसेट | टोकन लिमिट ओवरराइड। |
@@ -267,6 +267,13 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 - `agents` — सबएजेंट्स के लिए `overrides` और `browser` सेटिंग्स।
 - `useWriteTodos` — `write_todos` टूल सक्षम करें।
 - `$schema` — एडिटर स्कीमा URL।
+
+## सभी setting keys की सूची
+
+यह generated सूची हर documented leaf setting, उसका schema type, default value और restart requirement दिखाती है। Settings schema ही source of truth है।
+
+<!-- SETTINGS-AUTOGEN:START -->
+<!-- SETTINGS-AUTOGEN:END -->
 
 ## अगले चरण
 

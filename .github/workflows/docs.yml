@@ -6,30 +6,30 @@ on:
       - 'master'
     paths:
       - 'docs/**'
-      - 'packages/core/src/agents/**'
-      - 'packages/core/src/voice/**'
-      - 'packages/core/src/utils/retry*.ts'
-      - 'packages/cli/src/config/settingsSchema.ts'
-      - 'packages/cli/src/ui/key/keyBindings.ts'
-      - 'packages/cli/src/utils/devtoolsService.ts'
-      - 'packages/devtools/**'
-      - 'packages/core/src/tools/trackerTools.ts'
-      - 'packages/core/src/tools/definitions/trackerTools.ts'
+      - 'packages/cli/src/**'
+      - 'packages/core/src/**'
+      - 'packages/devtools/src/**'
+      - 'scripts/generate-settings-doc.ts'
+      - 'scripts/generate-keybindings-doc.ts'
+      - 'scripts/generate-settings-schema.ts'
+      - 'schemas/settings.schema.json'
+      - 'package.json'
+      - 'package-lock.json'
       - '.github/workflows/docs.yml'
   pull_request:
     branches:
       - 'master'
     paths:
       - 'docs/**'
-      - 'packages/core/src/agents/**'
-      - 'packages/core/src/voice/**'
-      - 'packages/core/src/utils/retry*.ts'
-      - 'packages/cli/src/config/settingsSchema.ts'
-      - 'packages/cli/src/ui/key/keyBindings.ts'
-      - 'packages/cli/src/utils/devtoolsService.ts'
-      - 'packages/devtools/**'
-      - 'packages/core/src/tools/trackerTools.ts'
-      - 'packages/core/src/tools/definitions/trackerTools.ts'
+      - 'packages/cli/src/**'
+      - 'packages/core/src/**'
+      - 'packages/devtools/src/**'
+      - 'scripts/generate-settings-doc.ts'
+      - 'scripts/generate-keybindings-doc.ts'
+      - 'scripts/generate-settings-schema.ts'
+      - 'schemas/settings.schema.json'
+      - 'package.json'
+      - 'package-lock.json'
       - '.github/workflows/docs.yml'
   workflow_dispatch:
 
@@ -48,7 +48,7 @@ defaults:
 
 jobs:
   build:
-    name: 'Build documentation'
+    name: 'Build and validate documentation'
     runs-on: 'ubuntu-latest'
     steps:
       - name: 'Checkout'
@@ -62,16 +62,24 @@ jobs:
         with:
           node-version-file: '.nvmrc'
           cache: 'npm'
-          cache-dependency-path: 'docs/package-lock.json'
+          cache-dependency-path: |
+            package-lock.json
+            docs/package-lock.json
 
-      - name: 'Configure GitHub Pages'
-        uses: 'actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d' # ratchet:actions/configure-pages@v6.0.0
+      - name: 'Install root tooling for source-backed documentation checks'
+        run: 'npm ci --ignore-scripts'
+
+      - name: 'Validate generated settings and keybinding references'
+        run: |
+          npm run schema:settings -- --check
+          npm run docs:settings -- --check
+          npm run docs:keybindings -- --check
 
       - name: 'Install documentation dependencies'
         working-directory: 'docs'
         run: 'npm ci'
 
-      - name: 'Validate documentation locales and navigation'
+      - name: 'Validate localized documentation and navigation'
         working-directory: 'docs'
         run: 'npm run check:docs'
 
