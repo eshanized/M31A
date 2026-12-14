@@ -1573,6 +1573,38 @@ describe('ChatRecordingService', () => {
       await chatRecordingService.initialize();
     });
 
+    it('archives original content when compaction rewrites a message without changing its ID', async () => {
+      const messageId = chatRecordingService.recordMessage({
+        type: 'user',
+        content: [{ text: 'The original detailed requirement.' }],
+        model: 'm31a-pro',
+      });
+
+      chatRecordingService.updateMessagesFromHistory(
+        [
+          {
+            id: messageId,
+            content: {
+              role: 'user',
+              parts: [{ text: 'The requirement, summarized.' }],
+            },
+          },
+        ],
+        { preserveCanonicalHistory: true },
+      );
+
+      const sessionFile = chatRecordingService.getConversationFilePath()!;
+      const conversation = (await loadConversationRecord(sessionFile)) as ConversationRecord;
+      expect(conversation.messages.find((message) => message.id === messageId)?.content)
+        .toEqual([{ text: 'The requirement, summarized.' }]);
+      expect(conversation.archivedMessages?.find((message) => message.id === messageId)?.content)
+        .toEqual([{ text: 'The original detailed requirement.' }]);
+      expect(conversation.contextArchives?.[0]).toMatchObject({
+        sourceMessageIds: [messageId],
+        replacementMessageIds: [messageId],
+      });
+    });
+
     it('archives removed source messages before a compaction rewrite', async () => {
       const originalUserId = chatRecordingService.recordMessage({
         type: 'user',

@@ -3280,6 +3280,17 @@ export class ChatRecordingService {
 
     try {
       const previousMessageOrder = [...this.messageOrder];
+      const archiveSourceConversation =
+        options?.preserveCanonicalHistory && this.hasEvictedMessages && this.conversationFile
+          ? loadConversationRecordSync(this.conversationFile)
+          : this.cachedConversation;
+      const archiveSourceById = new Map(
+        (archiveSourceConversation?.messages ?? []).map((message) => [
+          message.id,
+          message,
+        ]),
+      );
+      const archivedContentChanges = new Map<string, MessageRecord>();
       let anyChange = false;
       let newMessagesAdded = false;
       const patchesByMsgId = new Map<string, MessagePatch>();
@@ -3308,6 +3319,15 @@ export class ChatRecordingService {
             const cachedIdx = this.cachedConversation.messages.findIndex(
               (m) => m.id === turn.id,
             );
+            if (options?.preserveCanonicalHistory) {
+              const originalMessage = archiveSourceById.get(turn.id);
+              if (!originalMessage) {
+                throw new Error(
+                  'Cannot compact session history because a rewritten source message could not be archived.',
+                );
+              }
+              archivedContentChanges.set(turn.id, structuredClone(originalMessage));
+            }
             if (cachedIdx !== -1) {
               this.cachedConversation.messages[cachedIdx] = {
                 ...this.cachedConversation.messages[cachedIdx],
@@ -3408,18 +3428,16 @@ export class ChatRecordingService {
         (id) => !historyIdSet.has(id) && !preservedSet.has(id),
       );
 
-      if (options?.preserveCanonicalHistory && removedIds.length > 0) {
-        const fullConversation =
-          this.hasEvictedMessages && this.conversationFile
-            ? loadConversationRecordSync(this.conversationFile)
-            : this.cachedConversation;
-        const sourceById = new Map(
-          (fullConversation?.messages ?? []).map((message) => [
-            message.id,
-            message,
-          ]),
+      if (
+        options?.preserveCanonicalHistory &&
+        (removedIds.length > 0 || archivedContentChanges.size > 0)
+      ) {
+        const sourceMessageIds = Array.from(
+          new Set([...removedIds, ...archivedContentChanges.keys()]),
         );
-        const sourceMessages = removedIds.map((id) => sourceById.get(id));
+        const sourceMessages = sourceMessageIds.map(
+          (id) => archivedContentChanges.get(id) ?? archiveSourceById.get(id),
+        );
         if (sourceMessages.some((message) => message === undefined)) {
           throw new Error(
             'Cannot compact session history because one or more source messages could not be archived.',
@@ -3431,7 +3449,7 @@ export class ChatRecordingService {
           id: randomUUID(),
           createdAt: new Date().toISOString(),
           reason: 'history-compaction',
-          sourceMessageIds: [...removedIds],
+          sourceMessageIds,
           replacementMessageIds: [...historyIds],
           messages: sourceMessages.filter(
             (message): message is MessageRecord => message !== undefined,
