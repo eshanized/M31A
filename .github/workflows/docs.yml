@@ -69,8 +69,11 @@ jobs:
       - name: 'Install root tooling for source-backed documentation checks'
         run: 'npm ci --ignore-scripts'
 
-      - name: 'Build Core dependencies for source-backed generators'
-        run: 'npm run build --workspace @m31a/core'
+      - name: 'Build source packages required by documentation generators'
+        run: |
+          npm run generate
+          npm run build --workspace @m31a/genai
+          npm run build --workspace @m31a/core
 
       - name: 'Validate generated settings and keybinding references'
         run: |
