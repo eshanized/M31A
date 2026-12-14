@@ -65,8 +65,13 @@ enforces:
 - `description` must be a single-line string, at most 1024 characters;
 - unresolved `TODO:` markers produce a warning.
 
-`skillLoader.ts` reads only `name` and `description`. Extra front matter fields
-are not used for activation.
+`skillLoader.ts` reads `name`, `description`, and the optional
+`applicability` tag list. Other front matter fields are ignored. Tag skills
+with the stacks and intents they apply to — for example
+`applicability: [next, frontend, accessibility]` — and M31A matches them
+against the detected project profile and your current task when deciding
+which skills to advertise. Untagged skills are always advertised, so tags
+are purely additive.
 
 ## 3. Install and inspect
 

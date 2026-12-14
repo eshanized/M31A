@@ -82,9 +82,12 @@ skill-name/
 Every SKILL.md consists of:
 
 - **Frontmatter** (YAML): Contains `name` and `description` fields. These are
-  the only fields that M31A reads to determine when the skill gets used,
+  the primary fields that M31A reads to determine when the skill gets used,
   thus it is very important to be clear and comprehensive in describing what the
-  skill is, and when it should be used.
+  skill is, and when it should be used. An optional `applicability` list of
+  lowercase tags (e.g. `[next, frontend, accessibility]`) additionally lets
+  M31A match the skill to the detected project stack and the current task;
+  omit it for general-purpose skills.
 - **Body** (Markdown): Instructions and guidance for using the skill. Only
   loaded AFTER the skill triggers (if at all).
 
@@ -436,7 +439,8 @@ Write the YAML frontmatter with `name` and `description`:
   - Example:
     `description: Data ingestion, cleaning, and transformation for tabular data. Use when M31A needs to work with CSV/TSV files to analyze large datasets, normalize schemas, or merge sources.`
 
-Do not include any other fields in YAML frontmatter.
+Do not include any other fields in YAML frontmatter besides the optional
+`applicability` tag list described above.
 
 ##### Body
 

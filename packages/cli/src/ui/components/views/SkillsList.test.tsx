@@ -120,4 +120,81 @@ describe('SkillsList Component', () => {
 
     unmount();
   });
+
+  it('groups mixed enabled skills by origin (#192)', async () => {
+    const mixed: SkillDefinition[] = [
+      {
+        name: 'bundled-skill',
+        description: 'bundled',
+        disabled: false,
+        location: 'loc',
+        body: 'body',
+        isBuiltin: true,
+      },
+      {
+        name: 'user-skill',
+        description: 'user',
+        disabled: false,
+        location: 'loc',
+        body: 'body',
+      },
+    ];
+    const { lastFrame, unmount } = await render(
+      <SkillsList skills={mixed} showDescriptions={true} />,
+    );
+    const output = lastFrame();
+    expect(output).toContain('User / Workspace Skills:');
+    expect(output).toContain('Built-in Skills:');
+    expect(output).toContain('user-skill');
+    expect(output).toContain('bundled-skill');
+    unmount();
+  });
+
+  it('renders the Matches project badge when flagged (#192)', async () => {
+    const matched: Array<SkillDefinition & { matchesProject?: boolean }> = [
+      {
+        name: 'nextjs',
+        description: 'Next guidance',
+        disabled: false,
+        location: 'loc',
+        body: 'body',
+        isBuiltin: true,
+        matchesProject: true,
+      },
+    ];
+    const { lastFrame, unmount } = await render(
+      <SkillsList skills={matched} showDescriptions={true} />,
+    );
+    expect(lastFrame()).toContain('[Matches project]');
+    unmount();
+  });
+
+  it('groups mixed disabled skills by origin (#192)', async () => {
+    const mixed: SkillDefinition[] = [
+      {
+        name: 'user-off',
+        description: 'user',
+        disabled: true,
+        location: 'loc',
+        body: 'body',
+      },
+      {
+        name: 'bundled-off',
+        description: 'bundled',
+        disabled: true,
+        location: 'loc',
+        body: 'body',
+        isBuiltin: true,
+      },
+    ];
+    const { lastFrame, unmount } = await render(
+      <SkillsList skills={mixed} showDescriptions={true} />,
+    );
+    const output = lastFrame();
+    expect(output).toContain('Disabled Skills:');
+    expect(output).toContain('User / Workspace Skills:');
+    expect(output).toContain('Built-in Skills:');
+    expect(output).toContain('bundled-off');
+    unmount();
+  });
 });

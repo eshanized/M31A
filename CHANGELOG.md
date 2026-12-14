@@ -25,6 +25,45 @@ and this project adheres to
   credentials (including RapidRouter's). Documented in the README and the
   authentication, model-resolution, ACP, custom-provider, and
   environment-variable pages.
+- **First-party project-aware skill catalogue (`@m31a/core`, `@m31a/cli`,
+  `scripts/`, `#192`):** Every installation now ships a curated catalogue of 20
+  built-in skills — `skill-creator`, a 12-skill web pack (`frontend-design`,
+  `frontend-foundations`, `react-patterns`, `nextjs`, `vue-nuxt`,
+  `svelte-sveltekit`, `angular`, `astro-vite`, `styling-systems`,
+  `web-accessibility`, `web-performance`, `browser-testing`), and broader packs
+  (`backend-api`, `python-development`, `database-design`, `devops-delivery`,
+  `mobile-development`, `documentation-writing`, `testing-quality`). Skills are
+  copied into npm and native bundles through the existing bundle step, which now
+  fails closed if the built-in source is missing instead of silently shipping an
+  empty catalogue.
+- **Lightweight automatic project profile (`@m31a/core`, `#192`):** Added
+  `ProjectProfileService`, a read-only, deterministic, cached detector that
+  builds an evidence-based profile per package (languages, frameworks and
+  versions, package managers from lockfiles, styling/UI systems, build and test
+  tooling, databases, devops signals, and `monorepo` / `mobile-application` /
+  `web-application` / `library` project types) without executing project code,
+  installing anything, touching the network, or requiring Engineering Workspace
+  initialization. Detection covers Next.js (App vs Pages Router), React,
+  Vue/Nuxt, Svelte/SvelteKit, Angular, Astro, Vite, React
+  Native/Expo/Flutter/Capacitor, Electron/Tauri, Turborepo/Nx, and the
+  Python/Rust/Go/Java ecosystems, associates technologies with the correct
+  monorepo package, reports ambiguous signals honestly, and is bounded (manifest
+  size, package count, sampling depth/count, symlink and `.env` exclusion) with
+  stat-signature cache invalidation. A concise, sanitized summary is exposed to
+  the primary agent and subagents as project-trust prompt context.
+- **Task-aware skill matching (`@m31a/core`, `#192`):** Skill advertisement now
+  combines project relevance with current-task relevance through a deterministic
+  matcher: framework-specific skills are withheld from projects detected on
+  another stack unless explicitly mentioned, documentation-only tasks no longer
+  drag in the web pack, and untagged legacy skills are always advertised.
+  Matching applies to the primary agent (per-request task text) and to subagents
+  (templated agent query); full skill bodies still load only on demand via
+  `activate_skill`, and built-in/user/workspace precedence, disabled/admin
+  restrictions, folder trust, and approval/policy enforcement are unchanged.
+- **Skill `applicability` frontmatter (`@m31a/core`, `#192`):** Skills may
+  declare optional lowercase applicability tags (stacks and intents) in
+  `SKILL.md` frontmatter. The loader normalizes and validates them in both the
+  YAML and fallback parsers; skills without the field behave exactly as before.
 
 ### Changed
 
@@ -37,6 +76,13 @@ and this project adheres to
   `security.blockGitExtensions`, `security.allowedExtensions`,
   `experimental.extension*`, and `admin.extensions` settings. Existing settings
   files containing those keys continue to load; the keys are ignored.
+- **Skills listings show built-in skills by default (`@m31a/cli`, `#192`):**
+  `m31a skills list` and `/skills list` now include built-in skills without
+  needing `--all` (the flag is retained for compatibility), grouped separately
+  as User / Workspace vs Built-in. Tagged skills that match the detected project
+  profile are annotated `[Matches project]` in both the CLI and TUI, and the
+  start-screen/status skill counts include enabled built-ins. Built-in skills
+  are still not exposed as slash commands, so the command palette is unchanged.
 
 ### Removed
 
@@ -54,6 +100,27 @@ and this project adheres to
   tier was also removed from hierarchical memory; `<extension_context>` is no
   longer emitted. Extension documentation pages were removed from all locales
   (en/bn/hi).
+
+### Fixed
+
+- **Project detection containment, cache freshness, and bounded scans
+  (`@m31a/core`, `#192`):** Workspace-pattern expansion now canonicalizes the
+  workspace root and rejects traversal, absolute/drive-qualified, and symlinked
+  paths with proper relative-path containment checks, so a malicious workspace
+  declaration can never steer detection outside the opened project. Directory
+  enumeration is incremental and bounded (entries per directory, directories per
+  package, glob expansion, cache size) with truncation reported on the profile,
+  and sampled source directories are tracked so additions/removals/renames
+  invalidate cached profiles instead of serving stale detections.
+- **Package-aware skill matching (`@m31a/core`, `#192`):** Monorepo matching now
+  resolves the targeted package from explicit paths, task path/name mentions,
+  and framework mentions, and scopes framework-specific skills to that package —
+  a Next.js task in `apps/frontend` no longer receives Vue or Express guidance
+  from sibling packages, and genuinely ambiguous tasks stay framework-neutral
+  instead of silently picking a package. Bare words like "next" or "nest" no
+  longer count as framework mentions, and the profile-only advertisement
+  fallback no longer surfaces unrelated domains (database, mobile, DevOps,
+  documentation, testing) from project evidence alone.
 
 ## [v2.5.1] - 2026-12-14
 

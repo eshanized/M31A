@@ -3742,4 +3742,45 @@ describe('ADKSettings', () => {
     const config = new Config(params);
     expect(config.getAgentSessionNoninteractiveEnabled()).toBe(true);
   });
+
+  describe('project profile (#192)', () => {
+    it('detects and caches the profile for the target directory', () => {
+      const dir = fs.mkdtempSync(path.join('/tmp', 'm31a-config-profile-'));
+      try {
+        fs.writeFileSync(
+          path.join(dir, 'package.json'),
+          JSON.stringify({ dependencies: { next: '^14.2.0' } }),
+        );
+        const config = new Config({ ...baseParams, targetDir: dir });
+        const first = config.getProjectProfile();
+        expect(first?.technologies.map((t) => t.id)).toContain('next');
+        // Cached: same object until signatures change or refresh.
+        expect(config.getProjectProfile()).toBe(first);
+        config.refreshProjectProfile();
+        const refreshed = config.getProjectProfile();
+        expect(refreshed).toBeDefined();
+        expect(refreshed).not.toBe(first);
+        expect(refreshed?.technologies.map((t) => t.id)).toContain('next');
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+    });
+
+    it('returns undefined instead of throwing when detection fails', () => {
+      const config = new Config(baseParams);
+      const holder = config as unknown as {
+        projectProfileService: unknown;
+      };
+      holder.projectProfileService = {
+        getProfile: () => {
+          throw new Error('boom');
+        },
+        invalidate: () => {
+          throw new Error('boom');
+        },
+      };
+      expect(config.getProjectProfile()).toBeUndefined();
+      expect(() => config.refreshProjectProfile()).not.toThrow();
+    });
+  });
 });

@@ -181,13 +181,14 @@ describe('skillsCommand', () => {
 
     const listCmd = skillsCommand.subCommands!.find((s) => s.name === 'list')!;
 
-    // By default, only regular skills
+    // By default, built-in skills are included too (#192)
     await listCmd.action!(context, '');
     let lastCall = vi
       .mocked(context.ui.addItem)
       .mock.calls.at(-1)![0] as HistoryItemSkillsList;
-    expect(lastCall.skills).toHaveLength(1);
-    expect(lastCall.skills[0].name).toBe('regular');
+    expect(lastCall.skills).toHaveLength(2);
+    expect(lastCall.skills.map((s) => s.name)).toContain('regular');
+    expect(lastCall.skills.map((s) => s.name)).toContain('builtin');
 
     // With "all", show both
     await listCmd.action!(context, 'all');
@@ -203,6 +204,65 @@ describe('skillsCommand', () => {
       .mocked(context.ui.addItem)
       .mock.calls.at(-1)![0] as HistoryItemSkillsList;
     expect(lastCall.skills).toHaveLength(2);
+  });
+
+  it('marks project-matched tagged skills (#192)', async () => {
+    const skillManager =
+      context.services.agentContext!.config.getSkillManager();
+    const mockSkills = [
+      {
+        name: 'nextjs',
+        description: 'd',
+        location: '/l1',
+        body: 'b',
+        isBuiltin: true,
+        applicability: ['next'],
+      },
+      {
+        name: 'vue-nuxt',
+        description: 'd',
+        location: '/l2',
+        body: 'b',
+        isBuiltin: true,
+        applicability: ['vue'],
+      },
+      {
+        name: 'legacy',
+        description: 'd',
+        location: '/l3',
+        body: 'b',
+      },
+    ];
+    vi.mocked(skillManager.getAllSkills).mockReturnValue(mockSkills);
+    const cfg = context.services.agentContext!.config as unknown as {
+      getProjectProfile?: unknown;
+    };
+    cfg.getProjectProfile = vi.fn().mockReturnValue({
+      root: '/ws',
+      projectType: 'web-application',
+      isMonorepo: false,
+      packages: [],
+      technologies: [
+        { id: 'next', name: 'Next.js', category: 'framework', evidence: [] },
+      ],
+      packageManagers: [],
+      ambiguities: [],
+      truncated: false,
+      observedAt: new Date().toISOString(),
+    });
+
+    const listCmd = skillsCommand.subCommands!.find((s) => s.name === 'list')!;
+    await listCmd.action!(context, '');
+
+    const lastCall = vi
+      .mocked(context.ui.addItem)
+      .mock.calls.at(-1)![0] as HistoryItemSkillsList;
+    const byName = new Map(
+      lastCall.skills.map((s) => [s.name, s.matchesProject] as const),
+    );
+    expect(byName.get('nextjs')).toBe(true);
+    expect(byName.get('vue-nuxt')).toBeUndefined();
+    expect(byName.get('legacy')).toBeUndefined();
   });
 
   describe('link', () => {

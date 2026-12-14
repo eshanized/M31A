@@ -5,7 +5,7 @@ import { type SkillDefinition } from '../../types.js';
 import { SKILLS_DOCS_URL } from '../../constants.js';
 
 interface SkillsListProps {
-  skills: readonly SkillDefinition[];
+  skills: ReadonlyArray<SkillDefinition & { matchesProject?: boolean }>;
   showDescriptions: boolean;
 }
 
@@ -24,7 +24,9 @@ export const SkillsList: React.FC<SkillsListProps> = ({
 
   const disabledSkills = skills.filter((s) => s.disabled).sort(sortSkills);
 
-  const renderSkill = (skill: SkillDefinition) => (
+  const renderSkill = (
+    skill: SkillDefinition & { matchesProject?: boolean },
+  ) => (
     <Box key={skill.name} flexDirection="row">
       <Text color={theme.text.primary}>{'  '}- </Text>
       <Box flexDirection="column">
@@ -37,6 +39,9 @@ export const SkillsList: React.FC<SkillsListProps> = ({
           </Text>
           {skill.isBuiltin && (
             <Text color={theme.text.secondary}>{' [Built-in]'}</Text>
+          )}
+          {skill.matchesProject && (
+            <Text color={theme.text.link}>{' [Matches project]'}</Text>
           )}
         </Box>
         {showDescriptions && skill.description && (
@@ -52,6 +57,25 @@ export const SkillsList: React.FC<SkillsListProps> = ({
     </Box>
   );
 
+  // When both kinds are present, sub-group so bundled skills stay
+  // visually distinct from user/workspace skills (#192).
+  const renderGrouped = (group: SkillDefinition[]) => {
+    const userSkills = group.filter((s) => !s.isBuiltin);
+    const builtinSkills = group.filter((s) => s.isBuiltin);
+    if (userSkills.length === 0 || builtinSkills.length === 0) {
+      return group.map(renderSkill);
+    }
+    return (
+      <Box flexDirection="column">
+        <Text color={theme.text.secondary}>User / Workspace Skills:</Text>
+        {userSkills.map(renderSkill)}
+        <Box height={1} />
+        <Text color={theme.text.secondary}>Built-in Skills:</Text>
+        {builtinSkills.map(renderSkill)}
+      </Box>
+    );
+  };
+
   return (
     <Box flexDirection="column" marginBottom={1}>
       {enabledSkills.length > 0 && (
@@ -60,7 +84,7 @@ export const SkillsList: React.FC<SkillsListProps> = ({
             Available Agent Skills:
           </Text>
           <Box height={1} />
-          {enabledSkills.map(renderSkill)}
+          {renderGrouped(enabledSkills)}
         </Box>
       )}
 
@@ -76,7 +100,7 @@ export const SkillsList: React.FC<SkillsListProps> = ({
             Disabled Skills:
           </Text>
           <Box height={1} />
-          {disabledSkills.map(renderSkill)}
+          {renderGrouped(disabledSkills)}
         </Box>
       )}
 

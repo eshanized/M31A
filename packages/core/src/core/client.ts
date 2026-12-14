@@ -88,6 +88,24 @@ type BeforeAgentHookReturn =
   | { additionalContext: string | undefined }
   | undefined;
 
+/**
+ * Extract the latest user turn text from request contents, for task-aware
+ * skill advertisement (issue #192). Bounded; returns undefined when absent.
+ */
+export function extractLatestUserText(contents: Content[]): string | undefined {
+  for (let i = contents.length - 1; i >= 0; i--) {
+    const content = contents[i];
+    if (content.role !== 'user' || !content.parts) continue;
+    const text = content.parts
+      .map((part) => part.text ?? '')
+      .filter(Boolean)
+      .join('\n')
+      .trim();
+    if (text) return text.slice(0, 4000);
+  }
+  return undefined;
+}
+
 export class M31aClient {
   private chat?: M31aChat;
   private sessionTurnCount = 0;
@@ -1008,7 +1026,13 @@ export class M31aClient {
 
     try {
       const userMemory = this.config.getSystemInstructionMemory();
-      const systemInstruction = getCoreSystemPrompt(this.config, userMemory);
+      const systemInstruction = getCoreSystemPrompt(
+        this.config,
+        userMemory,
+        undefined,
+        undefined,
+        { taskText: extractLatestUserText(contents) },
+      );
       const {
         model,
         config: newConfig,

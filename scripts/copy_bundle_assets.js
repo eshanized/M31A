@@ -59,15 +59,22 @@ if (copiedKind === 'docus') {
 }
 
 // 4. Copy Built-in Skills (packages/core/src/skills/builtin)
+// Fail closed: silently omitting the first-party catalogue would ship a
+// bundle with no project-aware skills (issue #192).
 const builtinSkillsSrc = join(root, 'packages/core/src/skills/builtin');
 const builtinSkillsDest = join(bundleDir, 'builtin');
-if (existsSync(builtinSkillsSrc)) {
-  cpSync(builtinSkillsSrc, builtinSkillsDest, {
-    recursive: true,
-    dereference: true,
-  });
-  console.log('Copied built-in skills to bundle/builtin/');
+if (!existsSync(builtinSkillsSrc)) {
+  console.error(
+    `Error: built-in skills not found at ${builtinSkillsSrc}.\n` +
+      `Run this from a complete checkout (packages/core/src/skills/builtin is tracked in git).`,
+  );
+  process.exit(1);
 }
+cpSync(builtinSkillsSrc, builtinSkillsDest, {
+  recursive: true,
+  dereference: true,
+});
+console.log('Copied built-in skills to bundle/builtin/');
 
 // 5. Copy bundled chrome-devtools-mcp
 const bundleMcpSrc = join(root, 'packages/core/dist/bundled');

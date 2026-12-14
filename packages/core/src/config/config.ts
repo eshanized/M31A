@@ -198,6 +198,8 @@ import { ExperimentFlags } from '../experiments/flagNames.js';
 import { debugLogger } from '../utils/debugLogger.js';
 import { ragLogger } from '../utils/ragLogger.js';
 import { SkillManager } from '../skills/skillManager.js';
+import { ProjectProfileService } from '../project-profile/projectProfileService.js';
+import type { ProjectProfile } from '../project-profile/types.js';
 import { startupProfiler } from '../telemetry/startupProfiler.js';
 import {
   hasBlockedPathSegment,
@@ -926,6 +928,7 @@ export class Config implements McpContext, AgentLoopContext {
   private readonly enableEventDrivenScheduler: boolean;
   private readonly skillsSupport: boolean;
   private disabledSkills: string[];
+  private projectProfileService: ProjectProfileService;
   private readonly adminSkillsEnabled: boolean;
   private readonly experimentalAutoMemory: boolean;
   private readonly experimentalContextManagementConfig?: string;
@@ -1348,6 +1351,7 @@ export class Config implements McpContext, AgentLoopContext {
     this.messageBus = new MessageBus(this.policyEngine, this.debugMode);
     this.acknowledgedAgentsService = new AcknowledgedAgentsService();
     this.skillManager = new SkillManager();
+    this.projectProfileService = new ProjectProfileService();
     this.outputSettings = {
       format: params.output?.format ?? OutputFormat.TEXT,
     };
@@ -2390,6 +2394,28 @@ export class Config implements McpContext, AgentLoopContext {
 
   getSkillManager(): SkillManager {
     return this.skillManager;
+  }
+
+  /**
+   * Lightweight, cached project profile for the current workspace root
+   * (issue #192). Lazily computed and invalidated by manifest stat
+   * signatures; never throws — returns undefined when detection fails.
+   */
+  getProjectProfile(): ProjectProfile | undefined {
+    try {
+      return this.projectProfileService?.getProfile(this.getProjectRoot());
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Drop the cached project profile so the next read re-detects. */
+  refreshProjectProfile(): void {
+    try {
+      this.projectProfileService?.invalidate(this.getProjectRoot());
+    } catch {
+      // Cache refresh is best-effort; profile reads stay non-fatal.
+    }
   }
 
   getResourceRegistry(): ResourceRegistry {

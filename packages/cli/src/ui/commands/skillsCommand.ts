@@ -11,7 +11,11 @@ import {
 } from '../types.js';
 import { disableSkill, enableSkill } from '../../utils/skillSettings.js';
 
-import { getAdminErrorMessage, getErrorMessage } from '@m31a/core';
+import {
+  getAdminErrorMessage,
+  getErrorMessage,
+  selectAdvertisedSkills,
+} from '@m31a/core';
 import {
   linkSkill,
   renderSkillActionFeedback,
@@ -29,14 +33,13 @@ async function listAction(
   const subArgs = args.trim().split(/\s+/);
 
   // Default to SHOWING descriptions. The user can hide them with 'nodesc'.
+  // Built-in skills are listed by default (#192); 'all'/'--all' are accepted
+  // for backwards compatibility.
   let useShowDescriptions = true;
-  let showAll = false;
 
   for (const arg of subArgs) {
     if (arg === 'nodesc' || arg === '--nodesc') {
       useShowDescriptions = false;
-    } else if (arg === 'all' || arg === '--all') {
-      showAll = true;
     }
   }
 
@@ -49,19 +52,27 @@ async function listAction(
     return;
   }
 
-  const skills = showAll
-    ? skillManager.getAllSkills()
-    : skillManager.getAllSkills().filter((s) => !s.isBuiltin);
+  const allSkills = skillManager.getAllSkills();
+  // Mark tagged skills the project profile would advertise (#192).
+  const profile = context.services.agentContext?.config.getProjectProfile?.();
+  const matchedNames = profile
+    ? new Set(
+        selectAdvertisedSkills(allSkills, profile)
+          .filter((s) => s.applicability?.length)
+          .map((s) => s.name),
+      )
+    : new Set<string>();
 
   const skillsListItem: HistoryItemSkillsList = {
     type: MessageType.SKILLS_LIST,
-    skills: skills.map((skill) => ({
+    skills: allSkills.map((skill) => ({
       name: skill.name,
       description: skill.description,
       disabled: skill.disabled,
       location: skill.location,
       body: skill.body,
       isBuiltin: skill.isBuiltin,
+      ...(matchedNames.has(skill.name) ? { matchesProject: true } : {}),
     })),
     showDescriptions: useShowDescriptions,
   };
