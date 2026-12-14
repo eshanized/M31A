@@ -4,7 +4,7 @@ description: Default M31A keyboard shortcuts and how to override them.
 ---
 
 M31A's shortcuts are defined in `packages/cli/src/ui/key/keyBindings.ts` and
-grouped into ten categories. Press `?` in the UI for the in-app shortcut list,
+grouped into eleven categories. Press `?` in the UI for the in-app shortcut list,
 or run `/shortcuts`.
 
 ## Default shortcuts
