@@ -99,6 +99,12 @@ and this project adheres to
   workflow stamps and packs the `.nupkg` (stable versions only) and pushes to
   chocolatey.org when `CHOCOLATEY_API_KEY` is configured; a missing or invalid
   key never blocks a GitHub release.
+- **Windows MSI installer (`packaging/windows/`, `scripts/packaging/`,
+  `.github/workflows/release.yml`, `#184`):** Restored the per-machine MSI
+  installer with PATH and ARP registration: the install folder is added to the
+  system `PATH`, upgrades use WiX `MajorUpgrade`, and the release workflow
+  builds it with pinned WiX Toolset 6.0.2 (stable tags only) and
+  integration-tests install, upgrade from the previous release, and uninstall.
 - **Bundled Cascadia Mono NF terminal font (`assets/fonts/cascadia-mono-nf/`,
   `@m31a/cli`, `scripts/`, `packaging/`):** Every artifact bundles the Cascadia
   Mono NF font (npm `bundle/fonts/`, embedded in SEA binaries, installed by
