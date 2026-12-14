@@ -318,7 +318,16 @@ describe('DiscoveredMCPTool', () => {
         undefined,
         { recordMcpToolInvocation } as never,
       );
-      mockCallTool.mockResolvedValue(mockMcpToolResponseParts);
+      mockCallTool.mockResolvedValue(
+        createSdkResponse(serverToolName, {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({ success: true, details: 'tracked' }),
+            },
+          ],
+        }),
+      );
 
       const invocation = trackingTool.build({ param: 'tracked' });
       await invocation.execute({
