@@ -50,7 +50,7 @@ function getFrontMatter(content) {
   return match[1];
 }
 
-function validatePage(filePath, content, validRoutes) {
+async function validatePage(filePath, content, validRoutes) {
   const issues = [];
   const relativePath = path.relative(docsRoot, filePath);
   const frontMatter = getFrontMatter(content);

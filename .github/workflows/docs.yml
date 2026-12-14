@@ -79,10 +79,7 @@ jobs:
         run: |
           npm run schema:settings -- --check
           npm run docs:settings -- --check
-          npm run docs:keybindings
-          echo 'KEYBINDINGS_DOC_START'
-          cat docs/content/en/4.guides/keybindings.md
-          echo 'KEYBINDINGS_DOC_END'
+          npm run docs:keybindings -- --check
 
       - name: 'Install documentation dependencies'
         working-directory: 'docs'
