@@ -355,6 +355,14 @@ describe('keyMatchers', () => {
       negative: [createKey('t'), createKey('e', { ctrl: true })],
     },
     {
+      command: Command.TOGGLE_MCP_STATUS,
+      positive: [createKey('m', { alt: true, shift: true })],
+      negative: [
+        createKey('m', { alt: true }),
+        createKey('m', { shift: true }),
+      ],
+    },
+    {
       command: Command.TOGGLE_MARKDOWN,
       positive: [createKey('m', { alt: true })],
       negative: [createKey('m'), createKey('m', { shift: true })],

@@ -586,6 +586,11 @@ export function useStatusColumnItems(
         }
         break;
       }
+      case 'mcp-status': {
+        // Rendered as a dedicated multi-line section by Sidebar so it can
+        // show per-server details without consuming a status-column slot.
+        break;
+      }
       case 'token-count': {
         let total = 0;
         for (const m of Object.values(

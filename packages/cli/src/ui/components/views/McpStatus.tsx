@@ -91,15 +91,9 @@ export const McpStatus: React.FC<McpStatusProps> = ({
         const serverResources = resources.filter(
           (resource) => resource.serverName === serverName,
         );
-        const originalStatus = serverStatus(serverName);
-        const hasCachedItems =
-          serverTools.length > 0 ||
-          serverPrompts.length > 0 ||
-          serverResources.length > 0;
-        const status =
-          originalStatus === MCPServerStatus.DISCONNECTED && hasCachedItems
-            ? MCPServerStatus.CONNECTED
-            : originalStatus;
+        // Cached capabilities describe the last successful discovery, not the
+        // current transport lifecycle. The live client state is authoritative.
+        const status = serverStatus(serverName);
 
         let statusIndicator = '';
         let statusText = '';
@@ -126,6 +120,21 @@ export const McpStatus: React.FC<McpStatusProps> = ({
               statusIndicator = '🔄';
               statusText = 'Starting... (first startup may take longer)';
               statusColor = theme.status.warning;
+              break;
+            case MCPServerStatus.DISCONNECTING:
+              statusIndicator = '⏳';
+              statusText = 'Disconnecting';
+              statusColor = theme.status.warning;
+              break;
+            case MCPServerStatus.BLOCKED:
+              statusIndicator = '⛔';
+              statusText = 'Blocked by policy';
+              statusColor = theme.status.warning;
+              break;
+            case MCPServerStatus.DISABLED:
+              statusIndicator = '⏸️';
+              statusText = 'Disabled';
+              statusColor = theme.text.secondary;
               break;
             case MCPServerStatus.DISCONNECTED:
             default:

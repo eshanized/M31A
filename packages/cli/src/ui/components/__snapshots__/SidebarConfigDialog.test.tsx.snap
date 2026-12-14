@@ -12,22 +12,25 @@ exports[`<SidebarConfigDialog /> > highlights the active item in the preview 1`]
 │    [✓] git-branch                                                                  ┃ ──────────────────────────── ┃  │
 │     Current git branch name (not shown when unavailable)                           ┃ workspace (/directory)       ┃  │
 │    [✓] sandbox                                                                     ┃ ~/project/path               ┃  │
-│     Sandbox type and trust indicator                                               ┃                              ┃  │
-│    [✓] model-name                                                                  ┃ branch                       ┃  │
-│     Current model identifier                                                       ┃ master                       ┃  │
-│    [✓] openrouter-quota                                                            ┃                              ┃  │
-│     OpenRouter free-model daily allowance, key spending when reported, and         ┃ sandbox                      ┃  │
-│    M31A-observed requests per minute (this process only)                           ┃ docker                       ┃  │
-│    [ ] context-used                                                                ┃                              ┃  │
-│     Percentage of context window used                                              ┃ /model                       ┃  │
-│    [ ] memory-usage                                                                ┃ nvidia/nemotron-3-ultra-550… ┃  │
-│     Memory used by the application                                                 ┃                              ┃  │
-│    [ ] session-id                                                                  ┃ OpenRouter quota             ┃  │
-│     Unique identifier for the current session                                      ┃ 38/50 free today · 12 left … ┃  │
-│    [ ] hostname                                                                    ┃                              ┃  │
-│     Current machine hostname                                                       ┃ diff                         ┃  │
-│    [ ] auth                                                                        ┃ +12 -4                       ┃  │
-│     Current authentication info                                                    ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│     Sandbox type and trust indicator                                               ┃ branch                       ┃  │
+│    [✓] model-name                                                                  ┃ master                       ┃  │
+│     Current model identifier                                                       ┃ sandbox                      ┃  │
+│    [✓] openrouter-quota                                                            ┃ docker                       ┃  │
+│     OpenRouter free-model daily allowance, key spending when reported, and         ┃ /model                       ┃  │
+│    M31A-observed requests per minute (this process only)                           ┃ nvidia/nemotron-3-ultra-550… ┃  │
+│    [✓] mcp-status                                                                  ┃ OpenRouter quota             ┃  │
+│     Live MCP server connections, effective configuration scope, capabilities, and  ┃ 38/50 free today · 12 left … ┃  │
+│    session usage                                                                   ┃ MCP servers                  ┃  │
+│    [ ] context-used                                                                ┃ Live MCP server connections… ┃  │
+│     Percentage of context window used                                              ┃ diff                         ┃  │
+│    [ ] memory-usage                                                                ┃ +12 -4                       ┃  │
+│     Memory used by the application                                                 ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│    [ ] session-id                                                                                                    │
+│     Unique identifier for the current session                                                                        │
+│    [ ] hostname                                                                                                      │
+│     Current machine hostname                                                                                         │
+│    [ ] auth                                                                                                          │
+│     Current authentication info                                                                                      │
 │  > [✓] code-changes                                                                                                  │
 │     Lines added/removed in the session (not shown when zero)                                                         │
 │    [ ] token-count                                                                                                   │
@@ -64,11 +67,14 @@ exports[`<SidebarConfigDialog /> > renders correctly with default settings 1`] =
 │     OpenRouter free-model daily allowance, key spending when   ┃ sandbox                      ┃  │
 │    reported, and M31A-observed requests per minute (this       ┃ docker                       ┃  │
 │    process only)                                               ┃                              ┃  │
-│    [ ] context-used                                            ┃ /model                       ┃  │
-│     Percentage of context window used                          ┃ nvidia/nemotron-3-ultra-550… ┃  │
+│    [✓] mcp-status                                              ┃ /model                       ┃  │
+│     Live MCP server connections, effective configuration       ┃ nvidia/nemotron-3-ultra-550… ┃  │
+│    scope, capabilities, and session usage                      ┃                              ┃  │
+│    [ ] context-used                                            ┃ OpenRouter quota             ┃  │
+│     Percentage of context window used                          ┃ 38/50 free today · 12 left … ┃  │
 │    [ ] memory-usage                                            ┃                              ┃  │
-│     Memory used by the application                             ┃ OpenRouter quota             ┃  │
-│    [ ] session-id                                              ┃ 38/50 free today · 12 left … ┃  │
+│     Memory used by the application                             ┃ MCP servers                  ┃  │
+│    [ ] session-id                                              ┃ Live MCP server connections… ┃  │
 │     Unique identifier for the current session                  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
 │    [ ] hostname                                                                                  │
 │     Current machine hostname                                                                     │
@@ -112,11 +118,14 @@ exports[`<SidebarConfigDialog /> > renders correctly with default settings 2`] =
 │     OpenRouter free-model daily allowance, key spending when   ┃ sandbox                      ┃  │
 │    reported, and M31A-observed requests per minute (this       ┃ docker                       ┃  │
 │    process only)                                               ┃                              ┃  │
-│    [ ] context-used                                            ┃ /model                       ┃  │
-│     Percentage of context window used                          ┃ nvidia/nemotron-3-ultra-550… ┃  │
+│    [✓] mcp-status                                              ┃ /model                       ┃  │
+│     Live MCP server connections, effective configuration       ┃ nvidia/nemotron-3-ultra-550… ┃  │
+│    scope, capabilities, and session usage                      ┃                              ┃  │
+│    [ ] context-used                                            ┃ OpenRouter quota             ┃  │
+│     Percentage of context window used                          ┃ 38/50 free today · 12 left … ┃  │
 │    [ ] memory-usage                                            ┃                              ┃  │
-│     Memory used by the application                             ┃ OpenRouter quota             ┃  │
-│    [ ] session-id                                              ┃ 38/50 free today · 12 left … ┃  │
+│     Memory used by the application                             ┃ MCP servers                  ┃  │
+│    [ ] session-id                                              ┃ Live MCP server connections… ┃  │
 │     Unique identifier for the current session                  ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
 │    [ ] hostname                                                                                  │
 │     Current machine hostname                                                                     │
@@ -159,7 +168,10 @@ exports[`<SidebarConfigDialog /> > updates the preview when Show sidebar labels 
 │     OpenRouter free-model daily allowance, key spending when   ┃ nvidia/nemotron-3-ultra-550… ┃  │
 │    reported, and M31A-observed requests per minute (this       ┃                              ┃  │
 │    process only)                                               ┃ 38/50 free today · 12 left … ┃  │
-│    [ ] context-used                                            ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│    [✓] mcp-status                                              ┃                              ┃  │
+│     Live MCP server connections, effective configuration       ┃ Live MCP server connections… ┃  │
+│    scope, capabilities, and session usage                      ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
+│    [ ] context-used                                                                              │
 │     Percentage of context window used                                                            │
 │    [ ] memory-usage                                                                              │
 │     Memory used by the application                                                               │
