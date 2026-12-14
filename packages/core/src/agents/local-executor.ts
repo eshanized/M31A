@@ -42,6 +42,7 @@ import {
 } from '../utils/tool-utils.js';
 import { getDirectoryContextString } from '../utils/environmentContext.js';
 import { renderUserMemory, renderAgentSkills } from '../prompts/snippets.js';
+import { selectAdvertisedSkills } from '../project-profile/skillMatcher.js';
 import { promptIdContext } from '../utils/promptIdContext.js';
 import {
   logAgentStart,
@@ -1705,17 +1706,29 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
     }
 
     // Inject skill SI if ACTIVATE_SKILL_TOOL_NAME is available to this agent.
+    // Advertisement is project/task-filtered (issue #192); activation by name
+    // through the tool remains available for every enabled skill.
     if (this.toolRegistry.getTool(ACTIVATE_SKILL_TOOL_NAME) !== undefined) {
       const skills = this.context.config.getSkillManager().getSkills();
       if (skills.length > 0) {
-        const skillsPrompt = renderAgentSkills(
-          skills.map((s) => ({
-            name: s.name,
-            description: s.description,
-            location: s.location,
-          })),
+        const taskText = promptConfig.query
+          ? templateString(promptConfig.query, inputs)
+          : undefined;
+        const advertisedSkills = selectAdvertisedSkills(
+          skills,
+          this.context.config.getProjectProfile?.(),
+          taskText,
         );
-        finalPrompt += `\n\n${skillsPrompt}`;
+        if (advertisedSkills.length > 0) {
+          const skillsPrompt = renderAgentSkills(
+            advertisedSkills.map((s) => ({
+              name: s.name,
+              description: s.description,
+              location: s.location,
+            })),
+          );
+          finalPrompt += `\n\n${skillsPrompt}`;
+        }
       }
     }
 

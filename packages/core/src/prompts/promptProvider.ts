@@ -40,6 +40,7 @@ import {
   type ToolCallingCapability,
 } from './clarification.js';
 import { renderProjectProfileSummary } from '../project-profile/render.js';
+import { selectAdvertisedSkills } from '../project-profile/skillMatcher.js';
 import type { ProjectProfile } from '../project-profile/types.js';
 
 /**
@@ -54,6 +55,7 @@ export class PromptProvider {
     userMemory?: string | HierarchicalMemory,
     interactiveOverride?: boolean,
     topicUpdateNarrationOverride?: boolean,
+    promptOptions?: { taskText?: string },
   ): string {
     const systemMdResolution = resolvePathFromEnv(
       process.env['M31A_SYSTEM_MD'],
@@ -67,6 +69,11 @@ export class PromptProvider {
     const isYoloMode = approvalMode === ApprovalMode.YOLO;
     const skills = context.config.getSkillManager().getSkills();
     const projectProfile = context.config.getProjectProfile?.();
+    const advertisedSkills = selectAdvertisedSkills(
+      skills,
+      projectProfile,
+      promptOptions?.taskText,
+    );
     const toolNames = context.toolRegistry.getAllToolNames();
     const isTopicUpdateNarrationEnabled =
       topicUpdateNarrationOverride ??
@@ -172,7 +179,7 @@ export class PromptProvider {
       })),
       coreMandates: this.withSection('coreMandates', () => ({
         interactive: interactiveMode,
-        hasSkills: skills.length > 0,
+        hasSkills: advertisedSkills.length > 0,
         hasHierarchicalMemory,
         contextFilenames,
         topicUpdateNarration: isTopicUpdateNarrationEnabled,
@@ -192,12 +199,12 @@ export class PromptProvider {
       agentSkills: this.withSection(
         'agentSkills',
         () =>
-          skills.map((s) => ({
+          advertisedSkills.map((s) => ({
             name: s.name,
             description: s.description,
             location: s.location,
           })),
-        skills.length > 0,
+        advertisedSkills.length > 0,
       ),
       taskTracker: trackerDir,
       hookContext: isSectionEnabled('hookContext') || undefined,
@@ -290,7 +297,7 @@ export class PromptProvider {
       }
       let customPrompt = fs.readFileSync(systemMdPath, 'utf8');
       const skillsPrompt = snippets.renderAgentSkills(
-        skills.map((s) => ({
+        advertisedSkills.map((s) => ({
           name: s.name,
           description: s.description,
           location: s.location,

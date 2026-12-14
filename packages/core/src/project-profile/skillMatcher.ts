@@ -235,3 +235,47 @@ export function matchSkills(
   matches.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
   return matches.slice(0, Math.max(0, limit));
 }
+
+/**
+ * Decide which skills to *advertise* in a prompt (name + description).
+ * This filters advertisement only — activation via `activate_skill` still
+ * resolves any enabled skill by name, and trust/policy checks are unchanged.
+ *
+ * Rules:
+ * - Untagged (legacy) skills are always advertised (backwards compatible).
+ * - With a task: tagged skills are advertised only when `matchSkills`
+ *   selects them; if nothing matches, fall back to the profile rule.
+ * - Without a task: tagged skills need profile overlap, except
+ *   framework-neutral tagged skills, which are advertised when the profile
+ *   evidences any framework/backend technology.
+ */
+export function selectAdvertisedSkills(
+  skills: readonly SkillDefinition[],
+  profile?: ProjectProfile,
+  task?: string,
+): SkillDefinition[] {
+  const techIds = profile ? profileTechnologyIds(profile) : new Set<string>();
+  const hasFrameworkTech = profile
+    ? profile.technologies.some(
+        (t) => t.category === 'framework' || t.category === 'backend',
+      )
+    : false;
+
+  let matchedNames: Set<string> | null = null;
+  if (task) {
+    const matches = matchSkills(skills, { profile, task }, { limit: 50 });
+    if (matches.length > 0) {
+      matchedNames = new Set(matches.map((m) => m.name));
+    }
+  }
+
+  return skills.filter((skill) => {
+    if (skill.disabled) return false;
+    const tags = skill.applicability ?? [];
+    if (tags.length === 0) return true;
+    if (matchedNames) return matchedNames.has(skill.name);
+    if (tags.some((t) => techIds.has(t))) return true;
+    const isFrameworkSpecific = tags.some((t) => FRAMEWORK_TAGS.has(t));
+    return !isFrameworkSpecific && hasFrameworkTech;
+  });
+}

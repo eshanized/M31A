@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { matchSkills } from './skillMatcher.js';
+import { matchSkills, selectAdvertisedSkills } from './skillMatcher.js';
 import type { SkillDefinition } from '../skills/skillLoader.js';
 import type { ProjectProfile } from './types.js';
 
@@ -139,6 +139,36 @@ describe('matchSkills', () => {
       task: 'Help me clean this spreadsheet data',
     });
     expect(matches.map((m) => m.name)).toContain('csv-tools');
+  });
+
+  it('selectAdvertisedSkills: without a task, profile overlap decides', () => {
+    const advertised = selectAdvertisedSkills(
+      catalog,
+      profileWith(['vue', 'nuxt']),
+    ).map((s) => s.name);
+    // Framework-neutral and Vue skills advertised; React/Next hidden.
+    expect(advertised).toContain('vue-nuxt');
+    expect(advertised).toContain('frontend-design');
+    expect(advertised).toContain('csv-tools'); // untagged legacy skill
+    expect(advertised).not.toContain('react-patterns');
+    expect(advertised).not.toContain('nextjs');
+  });
+
+  it('selectAdvertisedSkills: a documentation task hides tagged web skills', () => {
+    const advertised = selectAdvertisedSkills(
+      catalog,
+      profileWith(['next', 'react']),
+      'Update the documentation README',
+    ).map((s) => s.name);
+    expect(advertised).toContain('docs-writer');
+    expect(advertised).toContain('csv-tools');
+    expect(advertised).not.toContain('nextjs');
+    expect(advertised).not.toContain('frontend-design');
+  });
+
+  it('selectAdvertisedSkills: no profile and no task advertises untagged only', () => {
+    const advertised = selectAdvertisedSkills(catalog).map((s) => s.name);
+    expect(advertised).toEqual(['csv-tools']);
   });
 
   it('respects the limit and is deterministic', () => {

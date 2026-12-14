@@ -80,6 +80,7 @@ describe('PromptProvider', () => {
       getSkillManager: vi.fn().mockReturnValue({
         getSkills: vi.fn().mockReturnValue([]),
       }),
+      getProjectProfile: vi.fn().mockReturnValue(undefined),
       getActiveModel: vi.fn().mockReturnValue(DEFAULT_M31A_MODEL),
       getAgentRegistry: vi.fn().mockReturnValue({
         getAllDefinitions: vi.fn().mockReturnValue([]),
@@ -551,5 +552,125 @@ describe('PromptProvider', () => {
         'Not a general keyword-search or URL-discovery tool',
       );
     });
+  });
+
+  it('advertises task-matched skills only for a documentation task (#192)', () => {
+    const skills = [
+      {
+        name: 'frontend-design',
+        description: 'UI design guidance',
+        location: '/skills/frontend-design/SKILL.md',
+        body: '',
+        applicability: ['frontend', 'design'],
+      },
+      {
+        name: 'docs-writer',
+        description: 'Documentation guidance',
+        location: '/skills/docs-writer/SKILL.md',
+        body: '',
+        applicability: ['documentation'],
+      },
+      {
+        name: 'legacy-skill',
+        description: 'Legacy untagged skill',
+        location: '/skills/legacy/SKILL.md',
+        body: '',
+      },
+    ];
+    mockConfig.getSkillManager = (() => ({
+      getSkills: () => skills,
+    })) as unknown as Config['getSkillManager'];
+    mockConfig.getProjectProfile = (() => ({
+      root: '/tmp/project-temp',
+      projectType: 'web-application',
+      isMonorepo: false,
+      packages: [
+        {
+          relativePath: '.',
+          languages: ['TypeScript'],
+          technologies: [
+            {
+              id: 'next',
+              name: 'Next.js',
+              category: 'framework',
+              evidence: [],
+            },
+          ],
+          packageManagers: [],
+        },
+      ],
+      technologies: [
+        { id: 'next', name: 'Next.js', category: 'framework', evidence: [] },
+      ],
+      packageManagers: [],
+      ambiguities: [],
+      truncated: false,
+      observedAt: new Date().toISOString(),
+    })) as unknown as Config['getProjectProfile'];
+
+    const provider = new PromptProvider();
+    const prompt = provider.getCoreSystemPrompt(
+      mockConfig,
+      undefined,
+      undefined,
+      undefined,
+      { taskText: 'Update the documentation README' },
+    );
+
+    expect(prompt).toContain('docs-writer');
+    expect(prompt).toContain('legacy-skill');
+    expect(prompt).not.toContain('frontend-design');
+    // The detected profile itself is present as project-trust context.
+    expect(prompt).toContain('id="project-profile"');
+  });
+
+  it('advertises profile-matching skills when no task is known (#192)', () => {
+    const skills = [
+      {
+        name: 'react-patterns',
+        description: 'React guidance',
+        location: '/skills/react/SKILL.md',
+        body: '',
+        applicability: ['react'],
+      },
+      {
+        name: 'vue-nuxt',
+        description: 'Vue guidance',
+        location: '/skills/vue/SKILL.md',
+        body: '',
+        applicability: ['vue', 'nuxt'],
+      },
+    ];
+    mockConfig.getSkillManager = (() => ({
+      getSkills: () => skills,
+    })) as unknown as Config['getSkillManager'];
+    mockConfig.getProjectProfile = (() => ({
+      root: '/tmp/project-temp',
+      projectType: 'web-application',
+      isMonorepo: false,
+      packages: [
+        {
+          relativePath: '.',
+          languages: ['TypeScript'],
+          technologies: [
+            { id: 'vue', name: 'Vue', category: 'framework', evidence: [] },
+          ],
+          packageManagers: [],
+        },
+      ],
+      technologies: [
+        { id: 'vue', name: 'Vue', category: 'framework', evidence: [] },
+      ],
+      packageManagers: [],
+      ambiguities: [],
+      truncated: false,
+      observedAt: new Date().toISOString(),
+    })) as unknown as Config['getProjectProfile'];
+
+    const provider = new PromptProvider();
+    const prompt = provider.getCoreSystemPrompt(mockConfig);
+
+    expect(prompt).toContain('vue-nuxt');
+    expect(prompt).not.toContain('react-patterns');
   });
 });

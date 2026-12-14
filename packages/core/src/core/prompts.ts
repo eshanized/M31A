@@ -19,12 +19,14 @@ export function getCoreSystemPrompt(
   userMemory?: string | HierarchicalMemory,
   interactiveOverride?: boolean,
   topicUpdateNarrationOverride?: boolean,
+  options?: { taskText?: string },
 ): string {
   return new PromptProvider().getCoreSystemPrompt(
     config,
     userMemory,
     interactiveOverride,
     topicUpdateNarrationOverride,
+    options,
   );
 }
 
