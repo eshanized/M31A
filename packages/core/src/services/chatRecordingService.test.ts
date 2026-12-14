@@ -1632,7 +1632,12 @@ describe('ChatRecordingService', () => {
 
       const sessionFile = chatRecordingService.getConversationFilePath()!;
       const conversation = (await loadConversationRecord(sessionFile)) as ConversationRecord;
+      const metadataOnly = await loadConversationRecord(sessionFile, {
+        metadataOnly: true,
+      });
 
+      expect(metadataOnly?.archivedMessages).toEqual([]);
+      expect(metadataOnly?.contextArchives?.[0].messages).toEqual([]);
       expect(conversation.messages.map((message) => message.id)).toContain(
         'compacted-summary',
       );

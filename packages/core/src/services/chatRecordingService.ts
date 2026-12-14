@@ -795,9 +795,18 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
       if (isHistoryEventRecord(record)) {
         historyEvents.push(record.$historyEvent);
       } else if (isContextArchiveRecord(record)) {
-        contextArchives.push(record.$contextArchive);
-        for (const message of record.$contextArchive.messages) {
-          archivedMessagesMap.set(message.id, message);
+        if (options?.metadataOnly) {
+          // Session indexes need provenance and counts, not the potentially
+          // very large archived tool outputs themselves.
+          contextArchives.push({
+            ...record.$contextArchive,
+            messages: [],
+          });
+        } else {
+          contextArchives.push(record.$contextArchive);
+          for (const message of record.$contextArchive.messages) {
+            archivedMessagesMap.set(message.id, message);
+          }
         }
       } else if (isAssistantDeltaRecord(record)) {
         applyAssistantDelta(record.$assistantDelta);
@@ -1135,14 +1144,16 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
         ...(metadata.contextArchives ?? []),
         ...contextArchives,
       ],
-      archivedMessages: Array.from(
-        new Map(
-          [
-            ...(metadata.archivedMessages ?? []),
-            ...archivedMessagesMap.values(),
-          ].map((message) => [message.id, message]),
-        ).values(),
-      ),
+      archivedMessages: options?.metadataOnly
+        ? []
+        : Array.from(
+            new Map(
+              [
+                ...(metadata.archivedMessages ?? []),
+                ...archivedMessagesMap.values(),
+              ].map((message) => [message.id, message]),
+            ).values(),
+          ),
       messages: options?.metadataOnly ? [] : loadedMessages,
       messageCount: options?.metadataOnly
         ? loadedMessages.length || messageIds.length
