@@ -1417,11 +1417,25 @@ describe('LocalAgentExecutor', () => {
         root: '/tmp',
         projectType: 'web-application',
         isMonorepo: false,
-        packages: [],
+        packages: [
+          {
+            relativePath: '.',
+            languages: ['TypeScript'],
+            technologies: [
+              {
+                id: 'next',
+                name: 'Next.js',
+                category: 'framework',
+                evidence: [],
+              },
+            ],
+            packageManagers: ['pnpm'],
+          },
+        ],
         technologies: [
           { id: 'next', name: 'Next.js', category: 'framework', evidence: [] },
         ],
-        packageManagers: [],
+        packageManagers: ['pnpm'],
         ambiguities: [],
         truncated: false,
         observedAt: new Date().toISOString(),
@@ -1446,9 +1460,50 @@ describe('LocalAgentExecutor', () => {
       );
       expect(output.result).toBe('Landing page built.');
       const systemInstruction = MockedM31aChat.mock.calls[0][1] as string;
+      expect(systemInstruction).toContain('# Project Profile');
+      expect(systemInstruction).toContain('Next.js');
       expect(systemInstruction).toContain('frontend-design');
       expect(systemInstruction).toContain('nextjs');
       expect(systemInstruction).not.toContain('vue-nuxt');
+    });
+
+    it('omits the project profile section when detection is unavailable (#192)', async () => {
+      parentToolRegistry.registerTool(
+        new MockTool({ name: ACTIVATE_SKILL_TOOL_NAME }),
+      );
+      const definition = createTestDefinition([ACTIVATE_SKILL_TOOL_NAME]);
+      vi.spyOn(mockConfig, 'getSkillManager').mockReturnValue({
+        getSkills: () => [
+          {
+            name: 'legacy-skill',
+            description: 'Legacy guidance',
+            location: '/skills/legacy/SKILL.md',
+            body: 'legacy',
+          },
+        ],
+      } as unknown as ReturnType<Config['getSkillManager']>);
+      vi.spyOn(mockConfig, 'getProjectProfile').mockReturnValue(
+        undefined as unknown as ReturnType<Config['getProjectProfile']>,
+      );
+
+      const executor = await LocalAgentExecutor.create(
+        definition,
+        mockConfig,
+        onActivity,
+      );
+      mockModelResponse([
+        {
+          name: COMPLETE_TASK_TOOL_NAME,
+          args: { finalResult: 'Done.' },
+          id: 'complete',
+        },
+      ]);
+
+      const output = await executor.run({ goal: 'Anything' }, signal);
+      expect(output.result).toBe('Done.');
+      const systemInstruction = MockedM31aChat.mock.calls[0][1] as string;
+      expect(systemInstruction).not.toContain('Project profile detected');
+      expect(systemInstruction).toContain('legacy-skill');
     });
 
     it('advertises profile-matched skills when the agent has no query (#192)', async () => {

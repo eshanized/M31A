@@ -43,6 +43,7 @@ import {
 import { getDirectoryContextString } from '../utils/environmentContext.js';
 import { renderUserMemory, renderAgentSkills } from '../prompts/snippets.js';
 import { selectAdvertisedSkills } from '../project-profile/skillMatcher.js';
+import { renderProjectProfileSummary } from '../project-profile/render.js';
 import { promptIdContext } from '../utils/promptIdContext.js';
 import {
   logAgentStart,
@@ -1703,6 +1704,16 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
       finalPrompt = finalPrompt.trim()
         ? `${finalPrompt.trim()}\n\n${sharedWorkspaceContract}`
         : sharedWorkspaceContract;
+    }
+
+    // Project profile (issue #192): same concise, sanitized summary the
+    // primary agent receives, framed as data rather than instructions.
+    const projectProfile = this.context.config.getProjectProfile?.();
+    const profileSummary = projectProfile
+      ? renderProjectProfileSummary(projectProfile)
+      : '';
+    if (profileSummary) {
+      finalPrompt += `\n\n# Project Profile\n${profileSummary}`;
     }
 
     // Inject skill SI if ACTIVATE_SKILL_TOOL_NAME is available to this agent.
