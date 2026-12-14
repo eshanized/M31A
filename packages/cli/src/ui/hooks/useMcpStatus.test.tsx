@@ -59,23 +59,20 @@ describe('useMcpStatus', () => {
     };
   };
 
-  it(
-    'resolves project configuration over user configuration and reports overrides',
-    () => {
-      const settings = {
-        isTrusted: true,
-        system: { settings: { mcpServers: {} } },
-        systemDefaults: { settings: { mcpServers: {} } },
-        user: { settings: { mcpServers: { github: {} } } },
-        workspace: { settings: { mcpServers: { github: {} } } },
-        merged: { admin: { mcp: {} } },
-      } as unknown as SettingsState;
+  it('resolves project configuration over user configuration and reports overrides', () => {
+    const settings = {
+      isTrusted: true,
+      system: { settings: { mcpServers: {} } },
+      systemDefaults: { settings: { mcpServers: {} } },
+      user: { settings: { mcpServers: { github: {} } } },
+      workspace: { settings: { mcpServers: { github: {} } } },
+      merged: { admin: { mcp: {} } },
+    } as unknown as SettingsState;
 
-      const result = resolveMcpServerScope('github', {}, settings);
-      expect(result.scope).toBe('Project');
-      expect(result.overriddenScopes).toContain('User / Global');
-    },
-  );
+    const result = resolveMcpServerScope('github', {}, settings);
+    expect(result.scope).toBe('Project');
+    expect(result.overriddenScopes).toContain('User / Global');
+  });
 
   it('reports administrator allowlist overrides as System / Admin', () => {
     const settings = {
@@ -92,46 +89,40 @@ describe('useMcpStatus', () => {
     expect(result.overriddenScopes).toContain('User / Global');
   });
 
-  it(
-    'does not attribute untrusted workspace MCP settings to the project',
-    () => {
-      const settings = {
-        isTrusted: false,
-        system: { settings: { mcpServers: {} } },
-        systemDefaults: { settings: { mcpServers: {} } },
-        user: { settings: { mcpServers: { github: {} } } },
-        // Simulate raw workspace values still being present in a
-        // stale snapshot.
-        workspace: { settings: { mcpServers: { github: {} } } },
-        merged: { admin: { mcp: {} } },
-      } as unknown as SettingsState;
+  it('does not attribute untrusted workspace MCP settings to the project', () => {
+    const settings = {
+      isTrusted: false,
+      system: { settings: { mcpServers: {} } },
+      systemDefaults: { settings: { mcpServers: {} } },
+      user: { settings: { mcpServers: { github: {} } } },
+      // Simulate raw workspace values still being present in a
+      // stale snapshot.
+      workspace: { settings: { mcpServers: { github: {} } } },
+      merged: { admin: { mcp: {} } },
+    } as unknown as SettingsState;
 
-      const result = resolveMcpServerScope('github', {}, settings);
-      expect(result.scope).toBe('User / Global');
-      expect(result.overriddenScopes).not.toContain('Project');
-    },
-  );
+    const result = resolveMcpServerScope('github', {}, settings);
+    expect(result.scope).toBe('User / Global');
+    expect(result.overriddenScopes).not.toContain('Project');
+  });
 
-  it(
-    'uses extension provenance when no settings scope defines the server',
-    () => {
-      const settings = {
-        isTrusted: true,
-        system: { settings: { mcpServers: {} } },
-        systemDefaults: { settings: { mcpServers: {} } },
-        user: { settings: { mcpServers: {} } },
-        workspace: { settings: { mcpServers: {} } },
-        merged: { admin: { mcp: {} } },
-      } as unknown as SettingsState;
+  it('uses extension provenance when no settings scope defines the server', () => {
+    const settings = {
+      isTrusted: true,
+      system: { settings: { mcpServers: {} } },
+      systemDefaults: { settings: { mcpServers: {} } },
+      user: { settings: { mcpServers: {} } },
+      workspace: { settings: { mcpServers: {} } },
+      merged: { admin: { mcp: {} } },
+    } as unknown as SettingsState;
 
-      const result = resolveMcpServerScope(
-        'extension-server',
-        { extension: { id: 'ext' } } as never,
-        settings,
-      );
-      expect(result.scope).toBe('Extension-provided');
-    },
-  );
+    const result = resolveMcpServerScope(
+      'extension-server',
+      { extension: { id: 'ext' } } as never,
+      settings,
+    );
+    expect(result.scope).toBe('Extension-provided');
+  });
 
   it('should initialize with correct values (no servers)', async () => {
     const { result } = await renderMcpStatusHook(mockConfig);
@@ -141,15 +132,12 @@ describe('useMcpStatus', () => {
     expect(result.current.isMcpReady).toBe(true);
   });
 
-  it(
-    'should initialize with correct values (with servers, not started)',
-    async () => {
-      mockMcpClientManager.getMcpServerCount.mockReturnValue(1);
-      const { result } = await renderMcpStatusHook(mockConfig);
+  it('should initialize with correct values (with servers, not started)', async () => {
+    mockMcpClientManager.getMcpServerCount.mockReturnValue(1);
+    const { result } = await renderMcpStatusHook(mockConfig);
 
-      expect(result.current.isMcpReady).toBe(false);
-    },
-  );
+    expect(result.current.isMcpReady).toBe(false);
+  });
 
   it('should not be ready while in progress', async () => {
     mockMcpClientManager.getDiscoveryState.mockReturnValue(

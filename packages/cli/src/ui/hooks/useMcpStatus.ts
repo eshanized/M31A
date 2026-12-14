@@ -18,9 +18,7 @@ import {
   useSettingsStore,
   type SettingsState,
 } from '../contexts/SettingsContext.js';
-import {
-  McpServerEnablementManager,
-} from '../../config/mcp/mcpServerEnablement.js';
+import { McpServerEnablementManager } from '../../config/mcp/mcpServerEnablement.js';
 
 export type McpServerScope =
   | 'Project'
@@ -273,16 +271,12 @@ export function useMcpStatus(config: Config) {
       isSessionDisabled: false,
     };
     const tools = (config.toolRegistry?.getAllTools() ?? []).filter(
-      (tool) =>
-        tool instanceof DiscoveredMCPTool && tool.serverName === name,
+      (tool) => tool instanceof DiscoveredMCPTool && tool.serverName === name,
     );
     const prompts = config
       .getPromptRegistry()
       .getAllPrompts()
-      .filter(
-        (prompt) =>
-          'serverName' in prompt && prompt.serverName === name,
-      );
+      .filter((prompt) => 'serverName' in prompt && prompt.serverName === name);
     const resources =
       manager
         ?.getAllResources()
