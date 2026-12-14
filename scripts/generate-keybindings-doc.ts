@@ -19,7 +19,13 @@ import {
 
 const START_MARKER = '<!-- KEYBINDINGS-AUTOGEN:START -->';
 const END_MARKER = '<!-- KEYBINDINGS-AUTOGEN:END -->';
-const OUTPUT_RELATIVE_PATH = ['docs', 'content', 'en', '4.guides', 'keybindings.md'];
+const OUTPUT_RELATIVE_PATH = [
+  'docs',
+  'content',
+  'en',
+  '4.guides',
+  'keybindings.md',
+];
 
 import { formatKeyBinding } from '../packages/cli/src/ui/key/keybindingUtils.js';
 
@@ -50,7 +56,9 @@ export async function main(argv = process.argv.slice(2)) {
     currentDoc = await readFile(docPath, 'utf8');
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      throw new Error(`Keybinding documentation target is required but missing: ${docPath}`);
+      throw new Error(
+        `Keybinding documentation target is required but missing: ${docPath}`,
+      );
     }
     throw error;
   }

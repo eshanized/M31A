@@ -118,7 +118,8 @@ function formatDefaultValue(value: unknown): string {
   if (value === undefined) return 'unset';
   if (value === null) return 'null';
   if (typeof value === 'string') return JSON.stringify(value);
-  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  if (typeof value === 'number' || typeof value === 'boolean')
+    return String(value);
   if (typeof value === 'object') {
     try {
       return JSON.stringify(value, null, 2).replace(/\s+/g, ' ').trim();
@@ -140,9 +141,15 @@ function renderIndex(
   ];
   for (const entry of entries) {
     lines.push(
-      '| `' + entry.path + '` | `' + entry.type + '` | `' +
+      '| `' +
+        entry.path +
+        '` | `' +
+        entry.type +
+        '` | `' +
         escapeBackticks(entry.defaultValue.replace(/\|/g, '\\|')) +
-        '` | ' + (entry.requiresRestart ? yes : no) + ' |',
+        '` | ' +
+        (entry.requiresRestart ? yes : no) +
+        ' |',
     );
   }
   return lines.join('\n');
