@@ -64,10 +64,14 @@ should not load. Admin settings can restrict which skills are permitted.
 ## Built-in skills
 
 The core package ships built-in skills under
-`packages/core/src/skills/builtin/`, including `skill-creator` and a curated
+`packages/core/src/skills/builtin/`, including `skill-creator`, a curated
 first-party web-development pack (`frontend-design`, `nextjs`, `vue-nuxt`,
-`web-accessibility`, `browser-testing`, and more). Example skills are also
-bundled under `bundle/examples/skills/`.
+`web-accessibility`, `browser-testing`, and more), and broader packs for
+backend/API (`backend-api`), Python (`python-development`), databases
+(`database-design`), DevOps (`devops-delivery`), mobile
+(`mobile-development`), documentation (`documentation-writing`), and testing
+(`testing-quality`). Example skills are also bundled under
+`bundle/examples/skills/`.
 
 `m31a skills list` and `/skills list` show built-in skills by default, grouped
 separately from user/workspace skills. M31A also builds a lightweight project

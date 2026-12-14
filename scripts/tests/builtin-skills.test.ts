@@ -31,6 +31,22 @@ const EXPECTED_WEB_PACK_SKILLS = [
   'browser-testing',
 ];
 
+/** Stage-5 packs (#192): backend, Python, database, DevOps, mobile, docs, testing. */
+const EXPECTED_BROADER_PACK_SKILLS = [
+  'backend-api',
+  'python-development',
+  'database-design',
+  'devops-delivery',
+  'mobile-development',
+  'documentation-writing',
+  'testing-quality',
+];
+
+const EXPECTED_PACK_SKILLS = [
+  ...EXPECTED_WEB_PACK_SKILLS,
+  ...EXPECTED_BROADER_PACK_SKILLS,
+];
+
 function readFrontmatter(skillDir: string): Record<string, string> {
   const raw = readFileSync(join(BUILTIN_DIR, skillDir, 'SKILL.md'), 'utf8');
   const match = raw.match(/^---\r?\n([\s\S]*?)\r?\n---/);
@@ -48,7 +64,7 @@ function readFrontmatter(skillDir: string): Record<string, string> {
 
 describe('builtin skill catalogue', () => {
   it('ships the curated web skill pack in the source tree', () => {
-    for (const skill of EXPECTED_WEB_PACK_SKILLS) {
+    for (const skill of EXPECTED_PACK_SKILLS) {
       const skillMd = join(BUILTIN_DIR, skill, 'SKILL.md');
       expect(existsSync(skillMd), `${skill}/SKILL.md`).toBe(true);
     }
@@ -58,8 +74,8 @@ describe('builtin skill catalogue', () => {
     );
   });
 
-  it('gives every web-pack skill a name, description, and applicability tags', () => {
-    for (const skill of EXPECTED_WEB_PACK_SKILLS) {
+  it('gives every pack skill a name, description, and applicability tags', () => {
+    for (const skill of EXPECTED_PACK_SKILLS) {
       const fields = readFrontmatter(skill);
       expect(fields['name'], `${skill} name`).toBe(skill);
       expect(
@@ -86,7 +102,7 @@ describe('builtin skill catalogue', () => {
       .filter((d) => d.isDirectory())
       .map((d) => d.name)
       .sort();
-    expect(dirs).toEqual([...EXPECTED_WEB_PACK_SKILLS, 'skill-creator'].sort());
+    expect(dirs).toEqual([...EXPECTED_PACK_SKILLS, 'skill-creator'].sort());
   });
 
   it('fails the bundle build closed when builtin skills are missing', () => {

@@ -275,6 +275,41 @@ describe('matchSkills', () => {
     expect(advertised).not.toContain('frontend-design');
   });
 
+  it('mobile skills are exclusive to their detected platform stack', () => {
+    const mobileSkills = [
+      skill({
+        name: 'mobile-development',
+        description: 'Mobile apps with React Native, Expo, or Flutter',
+        applicability: [
+          'mobile',
+          'react-native',
+          'expo',
+          'flutter',
+          'capacitor',
+        ],
+      }),
+    ];
+    const flutterAdvertised = selectAdvertisedSkills(
+      mobileSkills,
+      profileWith(['flutter']),
+    ).map((s) => s.name);
+    expect(flutterAdvertised).toContain('mobile-development');
+
+    const webAdvertised = selectAdvertisedSkills(
+      mobileSkills,
+      profileWith(['next']),
+      'Build a mobile landing page',
+    ).map((s) => s.name);
+    expect(webAdvertised).not.toContain('mobile-development');
+
+    const mentioned = selectAdvertisedSkills(
+      mobileSkills,
+      profileWith(['next']),
+      'Port this to Flutter',
+    ).map((s) => s.name);
+    expect(mentioned).toContain('mobile-development');
+  });
+
   it('respects the limit and is deterministic', () => {
     const profile = profileWith(['next', 'react', 'tailwindcss']);
     const task = 'Build a landing page';

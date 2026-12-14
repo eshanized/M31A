@@ -35,6 +35,12 @@ export const FRAMEWORK_TAGS = new Set([
   'django',
   'fastapi',
   'flask',
+  'react-native',
+  'expo',
+  'flutter',
+  'capacitor',
+  'electron',
+  'tauri',
 ]);
 
 const TASK_TAG_PATTERNS: ReadonlyArray<readonly [string, RegExp]> = [
@@ -98,6 +104,12 @@ const FRAMEWORK_MENTIONS: Record<string, string[]> = {
   django: ['django'],
   fastapi: ['fastapi'],
   flask: ['flask'],
+  'react-native': ['react native', 'react-native'],
+  expo: ['expo'],
+  flutter: ['flutter'],
+  capacitor: ['capacitor'],
+  electron: ['electron'],
+  tauri: ['tauri'],
 };
 
 export interface SkillMatch {
