@@ -304,6 +304,31 @@ describe('DiscoveredMCPTool', () => {
       expect(toolResult.returnDisplay).toBe(stringifiedResponseContent);
     });
 
+    it('records usage against the originating server at dispatch time', async () => {
+      const recordMcpToolInvocation = vi.fn();
+      const trackingTool = new DiscoveredMCPTool(
+        mockCallableToolInstance,
+        serverName,
+        serverToolName,
+        baseDescription,
+        inputSchema,
+        createMockMessageBus(),
+        undefined,
+        undefined,
+        undefined,
+        { recordMcpToolInvocation } as never,
+      );
+      mockCallTool.mockResolvedValue(mockMcpToolResponseParts);
+
+      const invocation = trackingTool.build({ param: 'tracked' });
+      await invocation.execute({
+        abortSignal: new AbortController().signal,
+      });
+
+      expect(recordMcpToolInvocation).toHaveBeenCalledOnce();
+      expect(recordMcpToolInvocation).toHaveBeenCalledWith(serverName);
+    });
+
     it('should handle empty result from getStringifiedResultForDisplay', async () => {
       const params = { param: 'testValue' };
       const mockMcpToolResponsePartsEmpty: Part[] = [];

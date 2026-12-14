@@ -12,7 +12,7 @@ import {
 } from './mcp-client.js';
 import { getErrorMessage, isAuthenticationError } from '../utils/errors.js';
 import type { EventEmitter } from 'node:events';
-import { coreEvents } from '../utils/events.js';
+import { CoreEvent, coreEvents } from '../utils/events.js';
 import { debugLogger } from '../utils/debugLogger.js';
 
 import { createHash } from 'node:crypto';
@@ -69,6 +69,8 @@ export class McpClientManager {
    * Track the last error message for each server.
    */
   private lastErrors: Map<string, string> = new Map();
+  /** MCP tool invocations observed by this manager during the current session. */
+  private readonly toolInvocationCounts: Map<string, number> = new Map();
 
   constructor(
     clientVersion: string,
@@ -96,6 +98,19 @@ export class McpClientManager {
 
   getLastError(serverName: string): string | undefined {
     return this.lastErrors.get(serverName);
+  }
+
+  /** Record a real tool dispatch, not discovery or capability registration. */
+  recordToolInvocation(serverName: string): void {
+    this.toolInvocationCounts.set(
+      serverName,
+      (this.toolInvocationCounts.get(serverName) ?? 0) + 1,
+    );
+    coreEvents.emit(CoreEvent.McpToolInvocation, serverName);
+  }
+
+  getToolInvocationCount(serverName: string): number {
+    return this.toolInvocationCounts.get(serverName) ?? 0;
   }
 
   /**
@@ -513,6 +528,7 @@ export class McpClientManager {
                 'error',
                 `Error during discovery for MCP server '${name}': ${errorMessage}`,
                 error,
+                name,
               );
             }
           }
@@ -522,6 +538,7 @@ export class McpClientManager {
             'error',
             `Fatal error ensuring MCP server '${name}' is connected: ${errorMessage}`,
             error,
+            name,
           );
         } finally {
           resolve();

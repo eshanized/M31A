@@ -498,6 +498,7 @@ export const mockSettings = createMockSettings();
 const baseMockUiState = {
   history: [],
   renderMarkdown: true,
+  mcpStatusPanelVisible: true,
   streamingState: StreamingState.Idle,
   isConfigInitialized: true,
   terminalWidth: 100,
