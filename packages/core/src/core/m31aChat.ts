@@ -1778,19 +1778,19 @@ export class M31aChat {
       if ('id' in item && 'content' in item) {
         return item;
       }
-      const id = this.chatRecordingService.recordSyntheticMessage(
-        item.role === 'user' ? 'user' : 'm31a',
-        item.parts || [],
-      );
-      return { id, content: item };
+      return { id: randomUUID(), content: item };
     });
     ensureStableToolIds(wrappedHistory);
-    this.agentHistory.set(wrappedHistory);
-    this.lastPromptTokenCount = this.agentHistory.getEstimatedTokenCount();
+
+    // Persist and archive the new model-facing history before replacing the
+    // in-memory source. If archival fails, the active conversation remains
+    // unchanged and can continue using its original context.
     this.chatRecordingService.updateMessagesFromHistory(
-      this.agentHistory.get(),
+      wrappedHistory,
       options,
     );
+    this.agentHistory.set(wrappedHistory);
+    this.lastPromptTokenCount = this.agentHistory.getEstimatedTokenCount();
   }
 
   stripThoughtsFromHistory(): void {
