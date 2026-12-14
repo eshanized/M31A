@@ -79,10 +79,7 @@ export function resolveMcpServerScope(
   if (has(settings.system.settings.mcpServers)) {
     origins.push({ label: 'System / Admin', priority: 50 });
   }
-  if (
-    settings.isTrusted &&
-    has(settings.workspace.settings.mcpServers)
-  ) {
+  if (settings.isTrusted && has(settings.workspace.settings.mcpServers)) {
     origins.push({ label: 'Project', priority: 40 });
   }
   if (has(settings.user.settings.mcpServers)) {

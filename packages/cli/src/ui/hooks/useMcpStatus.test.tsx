@@ -26,9 +26,7 @@ describe('useMcpStatus', () => {
 
   beforeEach(() => {
     mockMcpClientManager = {
-      getDiscoveryState: vi.fn().mockReturnValue(
-        MCPDiscoveryState.NOT_STARTED,
-      ),
+      getDiscoveryState: vi.fn().mockReturnValue(MCPDiscoveryState.NOT_STARTED),
       getMcpServerCount: vi.fn().mockReturnValue(0),
       getMcpServers: vi.fn().mockReturnValue({}),
       getBlockedMcpServers: vi.fn().mockReturnValue([]),

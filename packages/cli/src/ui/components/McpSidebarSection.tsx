@@ -78,11 +78,7 @@ export const McpSidebarSection: React.FC<McpSidebarSectionProps> = ({
   return (
     <Box flexDirection="column" width="100%" marginTop={compact ? 0 : 1}>
       <HorizontalLine dim />
-      <Box
-        flexDirection="row"
-        justifyContent="space-between"
-        width="100%"
-      >
+      <Box flexDirection="row" justifyContent="space-between" width="100%">
         <Text bold color={theme.text.primary}>MCP</Text>
         <Text
           color={issueCount > 0 ? theme.status.warning : theme.status.success}
