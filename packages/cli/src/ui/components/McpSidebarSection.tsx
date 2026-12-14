@@ -45,6 +45,20 @@ function connectionColor(status: MCPServerStatus): string {
   }
 }
 
+function authColor(auth: McpServerSidebarStatus['auth']): string {
+  switch (auth) {
+    case 'authenticated':
+      return theme.status.success;
+    case 'unauthenticated':
+    case 'expired':
+      return theme.status.warning;
+    case 'not-applicable':
+    case 'unknown':
+    default:
+      return theme.text.secondary;
+  }
+}
+
 export const McpSidebarSection: React.FC<McpSidebarSectionProps> = ({
   compact = false,
 }) => {
@@ -66,9 +80,7 @@ export const McpSidebarSection: React.FC<McpSidebarSectionProps> = ({
         justifyContent="space-between"
         width="100%"
       >
-        <Text bold color={theme.text.primary}>
-          MCP
-        </Text>
+        <Text bold color={theme.text.primary}>MCP</Text>
         <Text
           color={issueCount > 0 ? theme.status.warning : theme.status.success}
           wrap="truncate-end"
@@ -92,9 +104,10 @@ export const McpSidebarSection: React.FC<McpSidebarSectionProps> = ({
               server.policyBlocked || !server.enabled
                 ? theme.status.warning
                 : connectionColor(server.connection);
+            const overrideText = server.overriddenScopes.join(', ');
             const scopeText =
               server.overriddenScopes.length > 0
-                ? `${server.scope} (overrides ${server.overriddenScopes.join(', ')})`
+                ? `${server.scope} (overrides ${overrideText})`
                 : server.scope;
             const capabilityText = [
               `${server.toolCount} tools`,
@@ -135,17 +148,7 @@ export const McpSidebarSection: React.FC<McpSidebarSectionProps> = ({
                     : ''}
                 </Text>
                 {server.auth !== 'not-applicable' && (
-                  <Text
-                    color={
-                      server.auth === 'authenticated'
-                        ? theme.status.success
-                        : server.auth === 'unauthenticated' ||
-                            server.auth === 'expired'
-                          ? theme.status.warning
-                          : theme.text.secondary
-                    }
-                    wrap="truncate-end"
-                  >
+                  <Text color={authColor(server.auth)} wrap="truncate-end">
                     OAuth: {server.auth}
                   </Text>
                 )}

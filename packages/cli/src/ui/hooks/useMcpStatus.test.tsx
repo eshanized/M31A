@@ -40,9 +40,7 @@ describe('useMcpStatus', () => {
     mockConfig = {
       getMcpClientManager: vi.fn().mockReturnValue(mockMcpClientManager),
       getMcpServers: vi.fn().mockReturnValue({}),
-      getPromptRegistry: vi
-        .fn()
-        .mockReturnValue({ getAllPrompts: () => [] }),
+      getPromptRegistry: vi.fn().mockReturnValue({ getAllPrompts: () => [] }),
       toolRegistry: { getAllTools: () => [] },
     } as unknown as Config;
   });

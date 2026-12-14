@@ -18,7 +18,9 @@ import {
   useSettingsStore,
   type SettingsState,
 } from '../contexts/SettingsContext.js';
-import { McpServerEnablementManager } from '../../config/mcp/mcpServerEnablement.js';
+import {
+  McpServerEnablementManager,
+} from '../../config/mcp/mcpServerEnablement.js';
 
 export type McpServerScope =
   | 'Project'
