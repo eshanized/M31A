@@ -128,18 +128,22 @@ function isContextArchiveRecord(
   if (!isRecordObject(record)) return false;
   const archive = record['$contextArchive'];
   if (!isRecordObject(archive)) return false;
+
+  const sourceMessageIds = archive['sourceMessageIds'];
+  const replacementMessageIds = archive['replacementMessageIds'];
+  const messages = archive['messages'];
+
   return (
-    isRecordObject(archive) &&
     archive['version'] === 1 &&
-    isStringProperty(archive, 'id') &&
-    isStringProperty(archive, 'createdAt') &&
+    typeof archive['id'] === 'string' &&
+    typeof archive['createdAt'] === 'string' &&
     archive['reason'] === 'history-compaction' &&
-    Array.isArray(archive['sourceMessageIds']) &&
-    archive['sourceMessageIds'].every((id) => typeof id === 'string') &&
-    Array.isArray(archive['replacementMessageIds']) &&
-    archive['replacementMessageIds'].every((id) => typeof id === 'string') &&
-    Array.isArray(archive['messages']) &&
-    archive['messages'].every((message) => isMessageRecord(message))
+    Array.isArray(sourceMessageIds) &&
+    sourceMessageIds.every((id: unknown) => typeof id === 'string') &&
+    Array.isArray(replacementMessageIds) &&
+    replacementMessageIds.every((id: unknown) => typeof id === 'string') &&
+    Array.isArray(messages) &&
+    messages.every((message: unknown) => isMessageRecord(message))
   );
 }
 
