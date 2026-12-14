@@ -1,0 +1,39 @@
+name: Issue 154 Sidebar snapshot output
+
+on:
+  push:
+    branches:
+      - fix/154-live-mcp-sidebar
+
+permissions:
+  contents: read
+
+jobs:
+  snapshots:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Update sidebar configuration snapshots
+        working-directory: packages/cli
+        run: npx vitest run --update src/ui/components/SidebarConfigDialog.test.tsx
+      - name: Emit updated snapshots
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const directory = 'packages/cli/src/ui/components/__snapshots__';
+          const files = fs.readdirSync(directory)
+            .filter((name) => name.startsWith('SidebarConfigDialog'));
+          for (const name of files) {
+            const filePath = path.join(directory, name);
+            console.log('SNAPSHOT_FILE:' + JSON.stringify({
+              path: filePath,
+              content: fs.readFileSync(filePath, 'utf8'),
+            }));
+          }
+          NODE
