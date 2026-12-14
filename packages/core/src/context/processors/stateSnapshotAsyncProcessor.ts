@@ -47,7 +47,7 @@ export function createStateSnapshotAsyncProcessor(
 
       try {
         let previousConsumedIds: string[] = [];
-        let previousDraftIdToConsume: string | undefined;
+        let supersededDraftIds: string[] = [];
         const processorType = options.type ?? 'point-in-time';
         const nodesToSummarize = [...targets];
         let previousStateJson: string | undefined = undefined;
@@ -58,6 +58,7 @@ export function createStateSnapshotAsyncProcessor(
             newText: string;
             consumedIds: string[];
             type: string;
+            supersedesDraftIds?: string[];
           }>('PROPOSED_SNAPSHOT');
           const accumulateSnapshots = proposedSnapshots.filter(
             (s) => s.payload.type === 'accumulate',
@@ -76,9 +77,13 @@ export function createStateSnapshotAsyncProcessor(
               return;
             }
 
-            // Keep the old draft until a replacement has been generated and
-            // successfully published. A failed generation must leave it usable.
-            previousDraftIdToConsume = latest.id;
+            // Keep every ancestor draft until the graph processor validates and
+            // commits the newest replacement. A failed or rejected proposal
+            // must leave the entire accumulation chain recoverable.
+            supersededDraftIds = [
+              ...(latest.payload.supersedesDraftIds ?? []),
+              latest.id,
+            ];
             previousConsumedIds = latest.payload.consumedIds;
             previousStateJson = latest.payload.newText;
           } else {
@@ -141,8 +146,8 @@ export function createStateSnapshotAsyncProcessor(
           consumedIds: newConsumedIds,
           type: processorType,
           timestamp: targets[targets.length - 1].timestamp,
-          ...(previousDraftIdToConsume
-            ? { supersedesDraftId: previousDraftIdToConsume }
+          ...(supersededDraftIds.length > 0
+            ? { supersedesDraftIds: supersededDraftIds }
             : {}),
         });
 

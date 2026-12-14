@@ -76,6 +76,17 @@ describe('StateSnapshotAsyncProcessor', () => {
 
     const inboxMessages: InboxMessage[] = [
       {
+        id: 'draft-0',
+        topic: 'PROPOSED_SNAPSHOT',
+        timestamp: Date.now() - 2000,
+        payload: {
+          consumedIds: ['node-A'],
+          newText:
+            '{"active_tasks":[],"discovered_facts":["oldest"],"constraints_and_preferences":[],"recent_arc":[]}',
+          type: 'accumulate',
+        },
+      },
+      {
         id: 'draft-1',
         topic: 'PROPOSED_SNAPSHOT',
         timestamp: Date.now() - 1000,
@@ -84,6 +95,7 @@ describe('StateSnapshotAsyncProcessor', () => {
           newText:
             '{"active_tasks":[],"discovered_facts":["previous"],"constraints_and_preferences":[],"recent_arc":[]}',
           type: 'accumulate',
+          supersedesDraftIds: ['draft-0'],
         },
       },
     ];
@@ -97,6 +109,9 @@ describe('StateSnapshotAsyncProcessor', () => {
     expect(
       (args.inbox as InboxSnapshotImpl).getConsumedIds().has('draft-1'),
     ).toBe(false);
+    expect(
+      (args.inbox as InboxSnapshotImpl).getConsumedIds().has('draft-0'),
+    ).toBe(false);
     expect(drainSpy).not.toHaveBeenCalled();
 
     // The new publish names the draft it supersedes and includes ALL consumed IDs.
@@ -107,7 +122,7 @@ describe('StateSnapshotAsyncProcessor', () => {
           '{"active_tasks":[],"discovered_facts":[],"constraints_and_preferences":[],"recent_arc":["Mock LLM summary response"]}',
         consumedIds: ['node-A', 'node-B', 'node-C'],
         type: 'accumulate',
-        supersedesDraftId: 'draft-1',
+        supersedesDraftIds: ['draft-0', 'draft-1'],
       }),
     );
     // Verify the LLM was called with the old snapshot provided in the prompt
