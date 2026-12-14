@@ -39,6 +39,8 @@ import {
   resolveToolCallingCapabilityForModel,
   type ToolCallingCapability,
 } from './clarification.js';
+import { renderProjectProfileSummary } from '../project-profile/render.js';
+import type { ProjectProfile } from '../project-profile/types.js';
 
 /**
  * Orchestrates prompt generation by gathering context and building options.
@@ -64,6 +66,7 @@ export class PromptProvider {
     const isPlanMode = approvalMode === ApprovalMode.PLAN;
     const isYoloMode = approvalMode === ApprovalMode.YOLO;
     const skills = context.config.getSkillManager().getSkills();
+    const projectProfile = context.config.getProjectProfile?.();
     const toolNames = context.toolRegistry.getAllToolNames();
     const isTopicUpdateNarrationEnabled =
       topicUpdateNarrationOverride ??
@@ -158,7 +161,7 @@ export class PromptProvider {
         toolCallingCapability,
         askUserAvailable: toolCallingCapability !== 'unsupported',
       },
-      runtimeContext: this.buildRuntimeContext(userMemory),
+      runtimeContext: this.buildRuntimeContext(userMemory, projectProfile),
       engineeringWorkspace: this.withSection(
         'engineeringWorkspace',
         () => engineeringWorkspace,
@@ -343,12 +346,15 @@ export class PromptProvider {
 
   private buildRuntimeContext(
     userMemory?: string | HierarchicalMemory,
+    projectProfile?: ProjectProfile,
   ): PromptContextSection[] {
-    if (!userMemory) return [];
+    const profileSections = this.buildProjectProfileSection(projectProfile);
+    if (!userMemory) return profileSections;
     if (typeof userMemory === 'string') {
       const content = userMemory.trim();
       return content
         ? [
+            ...profileSections,
             {
               id: 'workspace-context',
               trust: 'project',
@@ -358,10 +364,10 @@ export class PromptProvider {
               content,
             },
           ]
-        : [];
+        : profileSections;
     }
 
-    const sections: PromptContextSection[] = [];
+    const sections: PromptContextSection[] = [...profileSections];
     const add = (
       id: string,
       trust: PromptContextSection['trust'],
@@ -406,6 +412,24 @@ export class PromptProvider {
       userMemory.global,
     );
     return sections;
+  }
+
+  private buildProjectProfileSection(
+    profile?: ProjectProfile,
+  ): PromptContextSection[] {
+    if (!profile) return [];
+    const content = renderProjectProfileSummary(profile);
+    if (!content) return [];
+    return [
+      {
+        id: 'project-profile',
+        trust: 'project',
+        source: 'project-profile-service',
+        scope: 'workspace',
+        authoritative: false,
+        content,
+      },
+    ];
   }
 
   private withSection<T>(
