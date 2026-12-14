@@ -110,10 +110,10 @@ export function isValidStateSnapshot(snapshot: string): boolean {
     return false;
   }
 
-  const xml = source.replace(/<!--[\\s\\S]*?-->/g, '');
+  const xml = source.replace(/<!--[\s\S]*?-->/g, '');
   if (xml.includes('<!--')) return false;
 
-  const tagPattern = /<(\\/)?([A-Za-z_][A-Za-z0-9_.:-]*)(?:\\s[^<>]*?)?(\\/?)>/g;
+  const tagPattern = /<(\/)?([A-Za-z_][A-Za-z0-9_.:-]*)(?:\s[^<>]*?)?(\/?)>/g;
   const stack: string[] = [];
   const seenSections = new Set<string>();
   let rootCount = 0;
@@ -170,7 +170,7 @@ export function isValidStateSnapshot(snapshot: string): boolean {
   }
 
   const goal = source.match(
-    /<overall_goal\\b[^>]*>([\\s\\S]*?)<\\/overall_goal>/,
+    /<overall_goal\b[^>]*>([\s\S]*?)<\/overall_goal>/,
   )?.[1];
   return Boolean(goal && goal.replace(/<[^>]+>/g, '').trim());
 }

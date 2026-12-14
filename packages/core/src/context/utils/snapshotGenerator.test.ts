@@ -39,7 +39,9 @@ describe('SnapshotStateHelper', () => {
           type: NodeType.SNAPSHOT,
           timestamp: 30,
           role: 'user',
-          payload: { text: 'State 1' },
+          payload: {
+            text: '{"active_tasks":[],"discovered_facts":[],"constraints_and_preferences":[],"recent_arc":["State 1"]}',
+          },
           turnId: 'S1',
           abstractsIds: ['N1', 'N2'],
         },
@@ -64,7 +66,9 @@ describe('SnapshotStateHelper', () => {
           type: NodeType.SNAPSHOT,
           timestamp: 60,
           role: 'user',
-          payload: { text: 'State 2' },
+          payload: {
+            text: '{"active_tasks":[],"discovered_facts":[],"constraints_and_preferences":[],"recent_arc":["State 2"]}',
+          },
           turnId: 'S2',
           abstractsIds: ['S1', 'N3', 'N4'],
         },
@@ -81,7 +85,9 @@ describe('SnapshotStateHelper', () => {
           type: NodeType.SNAPSHOT,
           timestamp: 80,
           role: 'user',
-          payload: { text: 'State 3' },
+          payload: {
+            text: '{"active_tasks":[],"discovered_facts":[],"constraints_and_preferences":[],"recent_arc":["State 3"]}',
+          },
           turnId: 'S3',
           abstractsIds: ['S2', 'N5'],
         },
@@ -90,7 +96,7 @@ describe('SnapshotStateHelper', () => {
       const state = SnapshotStateHelper.exportState(nodes);
 
       expect(state.snapshot).toBeDefined();
-      expect(state.snapshot?.text).toBe('State 3');
+      expect(state.snapshot?.text).toContain('State 3');
 
       // Should be flattened to only the "pristine" (non-snapshot) IDs
       const consumedIds = state.snapshot?.consumedIds;

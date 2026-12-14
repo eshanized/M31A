@@ -30,7 +30,7 @@ vi.mock('../utils/environmentContext.js');
 vi.mock('../core/tokenLimits.js');
 
 describe('isValidStateSnapshot', () => {
-  it('accepts the complete state snapshot envelope', () => {
+  it('accepts the complete state snapshot envelope and XML comments', () => {
     expect(isValidStateSnapshot(`<state_snapshot>
 <overall_goal>Keep the engineering task moving without losing source facts.</overall_goal>
 <active_constraints>Respect explicit user requirements.</active_constraints>
@@ -40,6 +40,17 @@ describe('isValidStateSnapshot', () => {
 <recent_actions>Summarize observed actions.</recent_actions>
 <task_state>Keep unfinished work visible.</task_state>
 </state_snapshot>`)).toBe(true);
+    expect(
+      isValidStateSnapshot(`<state_snapshot><!-- prompt comment -->
+<overall_goal>Goal</overall_goal>
+<active_constraints>Rules</active_constraints>
+<key_knowledge>Facts</key_knowledge>
+<artifact_trail>Changes</artifact_trail>
+<file_system_state>Files</file_system_state>
+<recent_actions>Actions</recent_actions>
+<task_state>Tasks</task_state>
+</state_snapshot>`),
+    ).toBe(true);
   });
 
   it('rejects incomplete, malformed, and oversized snapshots', () => {
@@ -550,7 +561,15 @@ describe('ChatCompressionService', () => {
     vi.mocked(mockChat.getHistory).mockReturnValue(history);
     vi.mocked(mockChat.getLastPromptTokenCount).mockReturnValue(100);
 
-    const longSummary = 'a'.repeat(1000); // Long summary to inflate token count
+    const longSummary = `<state_snapshot>
+<overall_goal>Keep the original objective intact.</overall_goal>
+<active_constraints>Preserve all explicit user constraints.</active_constraints>
+<key_knowledge>${'a'.repeat(1000)}</key_knowledge>
+<artifact_trail>Keep the artifact trail.</artifact_trail>
+<file_system_state>Keep the current file system state.</file_system_state>
+<recent_actions>Keep observed actions.</recent_actions>
+<task_state>Keep remaining tasks.</task_state>
+</state_snapshot>`;
     vi.mocked(mockConfig.getBaseLlmClient().generateContent).mockResolvedValue({
       candidates: [
         {
