@@ -194,6 +194,12 @@ export function useMcpStatus(config: Config) {
       ? serverNameKey.split('\u0000')
       : [];
 
+    // No server state exists to hydrate. Avoid scheduling empty state updates
+    // after mount, which also keeps consumers without MCP configured inert.
+    if (effectServerNames.length === 0) {
+      return;
+    }
+
     const loadStates = async () => {
       const entries = await Promise.all(
         effectServerNames.map(async (name) => {

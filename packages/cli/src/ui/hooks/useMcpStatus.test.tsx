@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import { act } from 'react';
-import { render } from '../../test-utils/render.js';
+import { renderHookWithProviders } from '../../test-utils/render.js';
 import { resolveMcpServerScope, useMcpStatus } from './useMcpStatus.js';
 import type { SettingsState } from '../contexts/SettingsContext.js';
 import {
@@ -43,21 +43,11 @@ describe('useMcpStatus', () => {
     } as unknown as Config;
   });
 
-  const renderMcpStatusHook = async (config: Config) => {
-    let hookResult: ReturnType<typeof useMcpStatus>;
-    function TestComponent({ config }: { config: Config }) {
-      hookResult = useMcpStatus(config);
-      return null;
-    }
-    await render(<TestComponent config={config} />);
-    return {
-      result: {
-        get current() {
-          return hookResult;
-        },
-      },
-    };
-  };
+  const renderMcpStatusHook = async (config: Config) =>
+    renderHookWithProviders((hookConfig: Config) => useMcpStatus(hookConfig), {
+      initialProps: config,
+      config,
+    });
 
   it('resolves project configuration over user configuration and reports overrides', () => {
     const settings = {

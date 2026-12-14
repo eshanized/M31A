@@ -3,7 +3,10 @@ import { renderWithProviders } from '../../test-utils/render.js';
 import { waitFor } from '../../test-utils/async.js';
 import { SidebarConfigDialog } from './SidebarConfigDialog.js';
 import { createMockSettings } from '../../test-utils/settings.js';
-import { ALL_ITEMS } from '../../config/sidebarItems.js';
+import {
+  ALL_ITEMS,
+  resolveSidebarState,
+} from '../../config/sidebarItems.js';
 import { act } from 'react';
 
 describe('<SidebarConfigDialog />', () => {
@@ -109,8 +112,13 @@ describe('<SidebarConfigDialog />', () => {
 
     expect(lastFrame()).toContain('~/project/path');
 
-    // Move focus down to 'code-changes' (which has colored elements)
-    for (let i = 0; i < 10; i++) {
+    // Move focus to 'code-changes' in the effective order (the MCP entry is
+    // part of the default selection, so fixed offsets are fragile).
+    const codeChangesIndex = resolveSidebarState(settings.merged).orderedIds.indexOf(
+      'code-changes',
+    );
+    expect(codeChangesIndex).toBeGreaterThanOrEqual(0);
+    for (let i = 0; i < codeChangesIndex; i++) {
       act(() => {
         stdin.write('\u001b[B'); // Down arrow
       });
