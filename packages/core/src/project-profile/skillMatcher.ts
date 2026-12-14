@@ -451,8 +451,13 @@ export function selectAdvertisedSkills(
     if (tags.length === 0) return true;
     if (matchedNames) return matchedNames.has(skill.name);
     if (!profile) return false;
-    return tags.some((t) =>
-      FRAMEWORK_TAGS.has(t) ? scope.gateIds.has(t) : scope.scoreIds.has(t),
-    );
+    // Framework-specific skills must pass the framework gate even when
+    // they also carry generic tags (e.g. `typescript` must not smuggle an
+    // Angular skill into every TypeScript project).
+    const frameworkTags = tags.filter((t) => FRAMEWORK_TAGS.has(t));
+    if (frameworkTags.length > 0) {
+      return frameworkTags.some((t) => scope.gateIds.has(t));
+    }
+    return tags.some((t) => scope.scoreIds.has(t));
   });
 }

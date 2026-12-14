@@ -359,6 +359,25 @@ describe('matchSkills', () => {
     expect(names).not.toContain('vue-nuxt');
   });
 
+  it('generic tags do not smuggle framework skills past the gate', () => {
+    const angularSkill = skill({
+      name: 'angular',
+      description: 'Angular guidance',
+      applicability: ['angular', 'frontend', 'typescript'],
+    });
+    const foundationsSkill = skill({
+      name: 'frontend-foundations',
+      description: 'Frontend foundations',
+      applicability: ['frontend', 'typescript', 'javascript'],
+    });
+    const advertised = selectAdvertisedSkills(
+      [angularSkill, foundationsSkill],
+      profileWith(['typescript', 'react']),
+    ).map((s) => s.name);
+    expect(advertised).not.toContain('angular');
+    expect(advertised).toContain('frontend-foundations');
+  });
+
   it('respects the limit and is deterministic', () => {
     const profile = profileWith(['next', 'react', 'tailwindcss']);
     const task = 'Build a landing page';
