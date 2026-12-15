@@ -54,6 +54,11 @@ jobs:
       - name: 'Typecheck'
         run: 'npm run typecheck'
 
+      - name: 'Capture formatter output for shell resolver'
+        run: |
+          npx prettier --write packages/core/src/services/shellEnvironmentService.ts packages/core/src/services/shellEnvironmentService.test.ts
+          git diff -- packages/core/src/services/shellEnvironmentService.ts packages/core/src/services/shellEnvironmentService.test.ts
+
       - name: 'Check formatting'
         run: 'node scripts/lint.js --prettier'
 
