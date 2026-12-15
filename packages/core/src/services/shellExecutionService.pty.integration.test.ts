@@ -135,6 +135,7 @@ describe.runIf(os.platform() === 'darwin' || os.platform() === 'linux')(
 
         controller.abort();
         const result = await handle.result;
+        expect(result.executionMethod).toBe(ptyInfo.name);
         expect(result.aborted).toBe(true);
         expect(result.pid).toBe(handle.pid);
       } finally {

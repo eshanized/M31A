@@ -1115,6 +1115,7 @@ describe('durable team: concurrency reservation release', () => {
               once: true,
             });
           });
+          return;
         },
       });
       teamRef = team;
