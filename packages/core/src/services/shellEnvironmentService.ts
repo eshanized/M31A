@@ -146,6 +146,7 @@ function probeLoginShellPath(
     };
 
     onAbort = () => {
+      if (settled) return;
       try {
         child.kill('SIGTERM');
       } catch {

@@ -729,6 +729,62 @@ describe('createShellEnvironmentResolver', () => {
     );
   });
 
+  it('resolves an active signal caller when the login shell probe completes', async () => {
+    const child = createChild();
+    const spawn = vi.fn(
+      (_file: string, _args: string[], _options: SpawnOptions) => child,
+    );
+    const resolver = createResolver(spawn as unknown as LoginShellSpawn);
+    const env = { SHELL: '/bin/bash', PATH: '/app/bin' };
+    const controller = new AbortController();
+    const pending = resolver(env, controller.signal);
+
+    child.stdout?.emit('data', Buffer.from(`${MARKER}/login/bin:/app/bin\n`));
+    child.emit('close', 0, null);
+
+    await expect(pending).resolves.toMatchObject({
+      PATH: '/login/bin:/app/bin',
+    });
+  });
+
+  it('handles a probe abort during listener registration and a failed kill', async () => {
+    const child = createChild();
+    child.kill.mockImplementation(() => {
+      throw new Error('The probe process has already exited');
+    });
+    const spawn = vi.fn(
+      (_file: string, _args: string[], _options: SpawnOptions) => child,
+    );
+    const NativeAbortController = globalThis.AbortController;
+
+    class AbortDuringRegistrationController extends NativeAbortController {
+      constructor() {
+        super();
+        const addEventListener = this.signal.addEventListener.bind(
+          this.signal,
+        );
+        vi.spyOn(this.signal, 'addEventListener').mockImplementation(
+          (type, listener, options) => {
+            addEventListener(type, listener, options);
+            this.abort();
+          },
+        );
+      }
+    }
+
+    vi.stubGlobal('AbortController', AbortDuringRegistrationController);
+    try {
+      const resolver = createResolver(spawn as unknown as LoginShellSpawn);
+      const env = { SHELL: '/bin/bash', PATH: '/app/bin' };
+
+      await expect(resolver(env)).resolves.toEqual(env);
+      expect(spawn).toHaveBeenCalledOnce();
+      expect(child.kill).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('uses default resolver options and process.env', async () => {
     const previousSkip = process.env['M31A_SKIP_LOGIN_SHELL_PATH'];
     process.env['M31A_SKIP_LOGIN_SHELL_PATH'] = '1';
