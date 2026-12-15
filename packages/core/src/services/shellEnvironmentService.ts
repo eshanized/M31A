@@ -224,10 +224,7 @@ export function createShellEnvironmentResolver(
       const spawnShell = options.spawn ?? nodeSpawn;
       const timeoutMs = options.timeoutMs ?? DEFAULT_PROBE_TIMEOUT_MS;
       const promise = (async (): Promise<string | undefined> => {
-        if (
-          platform === 'win32' ||
-          env['M31A_SKIP_LOGIN_SHELL_PATH'] === '1'
-        ) {
+        if (platform === 'win32' || env['M31A_SKIP_LOGIN_SHELL_PATH'] === '1') {
           return env['PATH'];
         }
 

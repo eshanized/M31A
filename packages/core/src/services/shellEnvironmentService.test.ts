@@ -595,7 +595,9 @@ describe('createShellEnvironmentResolver', () => {
     expect(spawn).toHaveBeenCalledTimes(18);
   });
 
-  it('terminates an in-flight login-shell probe when its only caller aborts', async () => {
+  it(
+    'terminates an in-flight login-shell probe when its only caller aborts',
+    async () => {
     const firstChild = createChild();
     const retryChild = createChild();
     const spawn = vi
@@ -619,9 +621,12 @@ describe('createShellEnvironmentResolver', () => {
     expect(spawn).toHaveBeenCalledTimes(2);
     retryChild.emit('close', 0, null);
     await expect(retry).resolves.toEqual(env);
-  });
+    },
+  );
 
-  it('keeps a shared login-shell probe alive while another caller is waiting', async () => {
+  it(
+    'keeps a shared login-shell probe alive while another caller is waiting',
+    async () => {
     const child = createChild();
     const spawn = vi.fn(
       (_file: string, _args: string[], _options: SpawnOptions) => child,
@@ -647,7 +652,8 @@ describe('createShellEnvironmentResolver', () => {
     await expect(activeCaller).resolves.toMatchObject({
       PATH: '/login/bin:/app/bin',
     });
-  });
+    },
+  );
 
   it('uses default resolver options and process.env', async () => {
     const previousSkip = process.env['M31A_SKIP_LOGIN_SHELL_PATH'];
