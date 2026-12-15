@@ -646,6 +646,36 @@ describe('createShellEnvironmentResolver', () => {
     });
   });
 
+  it('skips shell discovery when the signal is already aborted', async () => {
+    const spawn = vi.fn();
+    const resolver = createResolver(spawn as unknown as LoginShellSpawn);
+    const env = { SHELL: '/bin/bash', PATH: '/app/bin' };
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(resolver(env, controller.signal)).resolves.toEqual(env);
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
+  it('cancels a newly created probe when the signal aborts before registration', async () => {
+    const child = createChild();
+    const spawn = vi.fn(
+      (_file: string, _args: string[], _options: SpawnOptions) => child,
+    );
+    const controller = new AbortController();
+    const resolver = createResolver(spawn as unknown as LoginShellSpawn, {
+      getUserShell: () => {
+        controller.abort();
+        return '/bin/bash';
+      },
+    });
+    const env = { SHELL: '/bin/bash', PATH: '/app/bin' };
+
+    await expect(resolver(env, controller.signal)).resolves.toEqual(env);
+    expect(spawn).toHaveBeenCalledOnce();
+    expect(child.kill).toHaveBeenCalledWith('SIGTERM');
+  });
+
   it('handles cancellation during abort-listener registration', async () => {
     const child = createChild();
     const spawn = vi.fn(
