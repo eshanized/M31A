@@ -960,6 +960,9 @@ export class TeamService {
     for (const run of parsed.runs) {
       this.runs.set(run.id, copyRun(run));
     }
+    for (const member of this.members.values()) {
+      this.refreshMemberStatus(member.id);
+    }
     this.queue.length = 0;
     this.queue.push(
       ...parsed.runs
@@ -1159,6 +1162,7 @@ export class TeamService {
     }
     run.status = 'running';
     run.startedAt = this.timestamp();
+    this.refreshMemberStatus(run.agentId);
     this.emit({ type: 'run_started', run: copyRun(run) });
     void this.persistStateBestEffort();
 
@@ -1204,6 +1208,7 @@ export class TeamService {
           }
           run.status = 'completed';
           run.endedAt = this.timestamp();
+          this.refreshMemberStatus(run.agentId);
           this.emit({ type: 'run_completed', run: copyRun(run) });
           await this.persistStateBestEffort();
         },
@@ -1219,6 +1224,7 @@ export class TeamService {
           run.status = 'failed';
           run.error = error instanceof Error ? error.message : String(error);
           run.endedAt = this.timestamp();
+          this.refreshMemberStatus(run.agentId);
           this.emit({ type: 'run_failed', run: copyRun(run) });
           await this.persistStateBestEffort();
         },
@@ -1227,10 +1233,7 @@ export class TeamService {
         this.activeAbortControllers.delete(run.id);
         this.activeRuns.delete(run.id);
         this.activeAgentIds.delete(run.agentId);
-        const completedMember = this.members.get(run.agentId);
-        if (completedMember && completedMember.status !== 'stopped') {
-          completedMember.status = 'idle';
-        }
+        this.refreshMemberStatus(run.agentId);
         this.notifyWaiters(run.id);
         this.dispatch();
         void this.persistStateBestEffort();
@@ -1242,7 +1245,19 @@ export class TeamService {
     run.status = 'cancelled';
     run.error = reason ?? run.error ?? 'Run cancelled';
     run.endedAt = this.timestamp();
+    this.refreshMemberStatus(run.agentId);
     this.emit({ type: 'run_cancelled', run: copyRun(run) });
+  }
+
+  private refreshMemberStatus(agentId: string): void {
+    const member = this.members.get(agentId);
+    if (!member || member.status === 'stopped') {
+      return;
+    }
+    const hasRunningRun = [...this.runs.values()].some(
+      (run) => run.agentId === agentId && run.status === 'running',
+    );
+    member.status = hasRunningRun ? 'running' : 'idle';
   }
 
   private notifyWaiters(runId: string): void {

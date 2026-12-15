@@ -3644,8 +3644,10 @@ describe('Windows ConPTY exit desynchronization and hang regression (#25166)', (
       const controller = new AbortController();
       const child = new EventEmitter() as unknown as ChildProcess & {
         pid: number;
+        kill: Mock;
       };
       child.pid = 23456;
+      child.kill = vi.fn().mockReturnValue(true);
       mockCpSpawn.mockImplementationOnce(() => {
         controller.abort();
         return child;
@@ -3661,7 +3663,7 @@ describe('Windows ConPTY exit desynchronization and hang regression (#25166)', (
       );
 
       expect(mockCpSpawn).toHaveBeenCalledTimes(1);
-      await vi.waitFor(() => expect(mockProcessKill).toHaveBeenCalled());
+      expect(child.kill).toHaveBeenCalledWith('SIGTERM');
       child.emit('close', 0, null);
       const result = await handle.result;
       expect(result.aborted).toBe(true);
@@ -3685,7 +3687,7 @@ describe('Windows ConPTY exit desynchronization and hang regression (#25166)', (
       );
 
       expect(mockPtySpawn).toHaveBeenCalledTimes(1);
-      await vi.waitFor(() => expect(mockProcessKill).toHaveBeenCalled());
+      expect(mockPtyProcess.kill).toHaveBeenCalledWith('SIGTERM');
       const exitCallback = mockPtyProcess.onExit.mock.calls[0]?.[0] as
         | ((event: { exitCode: number; signal: number | null }) => void)
         | undefined;

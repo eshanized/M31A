@@ -828,11 +828,19 @@ export class ShellExecutionService {
           return;
         }
         if (spawnedChild.pid && !exited) {
-          void killProcessGroup({
+          // Start process-tree cleanup before sending the direct signal. The
+          // direct kill closes the spawn/abort race without waiting for pgrep.
+          const cleanup = killProcessGroup({
             pid: spawnedChild.pid,
             escalate: true,
             isExited: () => exited,
-          }).catch(() => {});
+          });
+          try {
+            spawnedChild.kill('SIGTERM');
+          } catch {
+            // The process may have exited between the state check and kill.
+          }
+          void cleanup.catch(() => {});
         }
       };
       abortSignal.addEventListener('abort', abortHandler, { once: true });
@@ -1453,13 +1461,19 @@ export class ShellExecutionService {
           return;
         }
         if (!exited) {
-          void killProcessGroup({
+          // Start descendant cleanup while the PTY leader is still present,
+          // then terminate the PTY synchronously so cancellation is immediate.
+          const cleanup = killProcessGroup({
             pid: ptyPid,
             escalate: true,
             isExited: () => exited,
-            // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-            pty: spawnedPty,
-          }).catch(() => {});
+          });
+          try {
+            spawnedPty.kill('SIGTERM');
+          } catch {
+            // The PTY may have exited between the state check and kill.
+          }
+          void cleanup.catch(() => {});
         }
       };
       abortSignal.addEventListener('abort', abortHandler, { once: true });

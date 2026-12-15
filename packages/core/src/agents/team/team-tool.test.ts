@@ -773,14 +773,15 @@ describe('TeamTool task transitions', () => {
         .execute({ abortSignal: signal });
       expect(blocked.error).toBeUndefined();
 
-      const claimed = await tool
-        .build({
-          action: 'task_claim',
-          agentId: 'worker',
-          taskId: task.id,
-        })
-        .execute({ abortSignal: signal });
-      expect(claimed.error).toContain('unblock it');
+      await expect(
+        tool
+          .build({
+            action: 'task_claim',
+            agentId: 'worker',
+            taskId: task.id,
+          })
+          .execute({ abortSignal: signal }),
+      ).rejects.toThrow(/unblock it/);
 
       const unblocked = await tool
         .build({
