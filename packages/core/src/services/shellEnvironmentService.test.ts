@@ -639,10 +639,7 @@ describe('createShellEnvironmentResolver', () => {
     await expect(cancelledCaller).resolves.toEqual(env);
     expect(child.kill).not.toHaveBeenCalled();
 
-    child.stdout?.emit(
-      'data',
-      Buffer.from(`${MARKER}/login/bin:/app/bin\n`),
-    );
+    child.stdout?.emit('data', Buffer.from(`${MARKER}/login/bin:/app/bin\n`));
     child.emit('close', 0, null);
     await expect(activeCaller).resolves.toMatchObject({
       PATH: '/login/bin:/app/bin',

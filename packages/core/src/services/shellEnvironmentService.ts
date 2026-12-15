@@ -190,10 +190,7 @@ export function createShellEnvironmentResolver(
 ) => Promise<NodeJS.ProcessEnv> {
   const cache = new Map<string, CachedShellEnvironmentProbe>();
 
-  return async (
-    env: NodeJS.ProcessEnv = process.env,
-    signal?: AbortSignal,
-  ) => {
+  return async (env: NodeJS.ProcessEnv = process.env, signal?: AbortSignal) => {
     if (signal?.aborted) {
       return { ...env };
     }
