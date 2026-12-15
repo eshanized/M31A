@@ -4,6 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import {
   ApprovalMode,
+  Config,
   GlobTool,
   MessageBus,
   PolicyDecision,
@@ -13,9 +14,10 @@ import {
   StandardFileSystemService,
   ToolConfirmationOutcome,
   ToolRegistry,
+  TrustLevel,
   WorkspaceContext,
-  type Config,
   ACTIVATE_SKILL_TOOL_NAME,
+  resetTrustedFoldersForTesting,
 } from '@m31a/core';
 import { handleAtCommand, checkPermissions } from './atCommandProcessor.js';
 
@@ -147,6 +149,8 @@ describe('atCommandProcessor multi-skill support', () => {
   });
 
   afterEach(async () => {
+    resetTrustedFoldersForTesting();
+    vi.unstubAllEnvs();
     await fs.rm(tempRoot, { recursive: true, force: true });
     vi.restoreAllMocks();
   });
@@ -486,5 +490,222 @@ describe('atCommandProcessor multi-skill support', () => {
     expect(
       (supportOffRes.processedQuery as unknown[]).map(partToText).join('\n'),
     ).toContain('export const authOk = true;');
+  });
+
+  it('orders skill context, skills, agents, user task, then MCP/file contents while keeping UI display intact', async () => {
+    const config = createConfig();
+    const confirmSkillActivations = vi
+      .fn()
+      .mockImplementation(async (items) => ({
+        approved: true as const,
+        decisions: items.map((item: { skill: { name: string } }) => ({
+          skillName: item.skill.name,
+          outcome: ToolConfirmationOutcome.ProceedOnce,
+        })),
+      }));
+
+    const res = await handleAtCommand({
+      query:
+        '@code-reviewer @docs-writer @security-agent @src/auth.ts @server:resource://logs Audit all.',
+      config,
+      addItem,
+      onDebugMessage,
+      messageId: 11,
+      signal: new AbortController().signal,
+      confirmSkillActivations,
+    });
+
+    expect(res.error).toBeUndefined();
+    expect(Array.isArray(res.processedQuery)).toBe(true);
+    const parts = (res.processedQuery as unknown[]).map(partToText);
+    const joined = parts.join('\n');
+
+    const skillNoteIdx = joined.indexOf(
+      'explicitly attached the following skill(s)',
+    );
+    const skill1Idx = joined.indexOf('<activated_skill name="code-reviewer">');
+    const skill2Idx = joined.indexOf('<activated_skill name="docs-writer">');
+    const agentNoteIdx = joined.indexOf(
+      'explicitly selected the following agent(s)',
+    );
+    const userTaskIdx = joined.indexOf('Audit all.');
+    const mcpIdx = joined.indexOf('LOG LINE 1');
+    const fileIdx = joined.indexOf('export const authOk = true;');
+
+    expect(skillNoteIdx).toBeGreaterThan(-1);
+    expect(skill1Idx).toBeGreaterThan(skillNoteIdx);
+    expect(skill2Idx).toBeGreaterThan(skill1Idx);
+    expect(agentNoteIdx).toBeGreaterThan(skill2Idx);
+    expect(userTaskIdx).toBeGreaterThan(agentNoteIdx);
+    expect(mcpIdx).toBeGreaterThan(userTaskIdx);
+    expect(fileIdx).toBeGreaterThan(userTaskIdx);
+    // Original query task appears once, not duplicated
+    expect(joined.match(/Audit all\./g)).toHaveLength(1);
+  });
+
+  it('rolls back bundled-resource skill directories on downstream @ failure and retains them on success', async () => {
+    // Give docs-writer a bundled resource file so directory access is required
+    await fs.mkdir(path.join(userSkillsDir, 'docs-writer', 'references'), {
+      recursive: true,
+    });
+    await fs.writeFile(
+      path.join(userSkillsDir, 'docs-writer', 'references', 'style.md'),
+      '# Style Guide',
+    );
+
+    const config = createConfig();
+    const confirmSkillActivations = vi
+      .fn()
+      .mockImplementation(async (items) => ({
+        approved: true as const,
+        decisions: items.map((item: { skill: { name: string } }) => ({
+          skillName: item.skill.name,
+          outcome: ToolConfirmationOutcome.ProceedOnce,
+        })),
+      }));
+    const initialDirs = [...workspaceContext.getDirectories()];
+
+    // Registered MCP resource failure downstream AFTER skill preparation -> rolls back dir
+    vi.spyOn(config, 'getMcpClientManager').mockReturnValue({
+      findResourceByUri: (uri: string) =>
+        uri === 'server:resource://logs'
+          ? { serverName: 'server', uri: 'resource://logs', name: 'logs' }
+          : undefined,
+      getClient: () => ({
+        readResource: vi.fn().mockRejectedValue(new Error('MCP failure')),
+      }),
+    } as unknown as ReturnType<Config['getMcpClientManager']>);
+
+    const mcpFailRes = await handleAtCommand({
+      query: '@docs-writer @server:resource://logs Check docs.',
+      config,
+      addItem,
+      onDebugMessage,
+      messageId: 12,
+      signal: new AbortController().signal,
+      confirmSkillActivations,
+    });
+    expect(mcpFailRes.error).toContain('MCP failure');
+    expect(mcpFailRes.processedQuery).toBeNull();
+    expect(workspaceContext.getDirectories()).toEqual(initialDirs);
+
+    // Succeeding prompt retains directory permission for ongoing bundled-resource access
+    const okRes = await handleAtCommand({
+      query: '@docs-writer Check docs.',
+      config,
+      addItem,
+      onDebugMessage,
+      messageId: 13,
+      signal: new AbortController().signal,
+      confirmSkillActivations,
+    });
+    expect(okRes.error).toBeUndefined();
+    expect(workspaceContext.getDirectories()).toContain(
+      await fs.realpath(path.join(userSkillsDir, 'docs-writer')),
+    );
+  });
+
+  it('enforces real Config folderTrust in handleAtCommand for .agents/skills and .m31a/skills', async () => {
+    const realWorkspaceDir = await fs.realpath(workspaceDir);
+    const agentProjectSkillsDir = path.join(
+      realWorkspaceDir,
+      '.agents',
+      'skills',
+    );
+    await fs.mkdir(path.join(agentProjectSkillsDir, 'agent-ci'), {
+      recursive: true,
+    });
+    await fs.writeFile(
+      path.join(agentProjectSkillsDir, 'agent-ci', 'SKILL.md'),
+      '---\nname: agent-ci\ndescription: Agent dir CI\n---\nRun agent CI.',
+    );
+
+    const trustedFile = path.join(tempRoot, 'trustedFolders.json');
+    await fs.writeFile(trustedFile, '{}', 'utf8');
+    resetTrustedFoldersForTesting();
+    vi.stubEnv('M31A_TRUST_WORKSPACE', '');
+    vi.stubEnv('M31A_RESTRICTED_MODE', '');
+    vi.stubEnv('M31A_TRUSTED_FOLDERS_PATH', trustedFile);
+
+    const realConfig = new Config({
+      sessionId: 'cli-real-trust',
+      targetDir: realWorkspaceDir,
+      cwd: realWorkspaceDir,
+      debugMode: false,
+      model: 'test-model',
+      folderTrust: true,
+      skillsSupport: true,
+      interactive: true,
+    });
+    realConfig.getSkillManager().addSkills([
+      {
+        name: 'code-reviewer',
+        description: 'Reviews code',
+        location: path.join(builtinSkillsDir, 'code-reviewer', 'SKILL.md'),
+        body: 'Builtin instructions.',
+        isBuiltin: true,
+      },
+      {
+        name: 'agent-ci',
+        description: 'Agent dir CI',
+        location: path.join(agentProjectSkillsDir, 'agent-ci', 'SKILL.md'),
+        body: 'Run agent CI.',
+        isBuiltin: false,
+      },
+    ]);
+
+    const blockedRes = await handleAtCommand({
+      query: '@agent-ci Check CI',
+      config: realConfig,
+      addItem,
+      onDebugMessage,
+      messageId: 14,
+      signal: new AbortController().signal,
+    });
+    expect(blockedRes.processedQuery).toBeNull();
+    expect(blockedRes.error).toContain('agent-ci');
+
+    // Built-in skill remains usable in the untrusted workspace
+    const builtinRes = await handleAtCommand({
+      query: '@code-reviewer Review code',
+      config: realConfig,
+      addItem,
+      onDebugMessage,
+      messageId: 15,
+      signal: new AbortController().signal,
+    });
+    expect(builtinRes.error).toBeUndefined();
+    expect(
+      (builtinRes.processedQuery as unknown[]).map(partToText).join('\n'),
+    ).toContain('<activated_skill name="code-reviewer">');
+
+    // Once workspace is explicitly trusted via TRUST_FOLDER, .agents/skills becomes usable
+    await fs.writeFile(
+      trustedFile,
+      JSON.stringify({ [realWorkspaceDir]: TrustLevel.TRUST_FOLDER }),
+      'utf8',
+    );
+    resetTrustedFoldersForTesting();
+    const trustedRes = await handleAtCommand({
+      query: '@agent-ci Check CI',
+      config: realConfig,
+      addItem,
+      onDebugMessage,
+      messageId: 16,
+      signal: new AbortController().signal,
+      confirmSkillActivations: vi.fn().mockResolvedValue({
+        approved: true,
+        decisions: [
+          {
+            skillName: 'agent-ci',
+            outcome: ToolConfirmationOutcome.ProceedOnce,
+          },
+        ],
+      }),
+    });
+    expect(trustedRes.error).toBeUndefined();
+    expect(
+      (trustedRes.processedQuery as unknown[]).map(partToText).join('\n'),
+    ).toContain('<activated_skill name="agent-ci">');
   });
 });

@@ -13,6 +13,7 @@ import {
   resolveAtCommandPath,
   stripLineNumberSuffix,
   ACTIVATE_SKILL_TOOL_NAME,
+  escapeXmlText,
   resolveSkillReference,
   prepareSkillAttachments,
   type AnyToolInvocation,
@@ -203,7 +204,7 @@ function categorizeAtCommands(
 
     if (agentRegistry?.getDefinition(name)) {
       agentParts.push(part);
-    } else if (resourceRegistry.findResourceByUri(name)) {
+    } else if (resourceRegistry?.findResourceByUri(name)) {
       resourceParts.push(part);
     } else {
       const skillRes = resolveSkillReference(config, skillLookupName);
@@ -298,10 +299,14 @@ async function resolveFilePaths(
   onDebugMessage: (message: string) => void,
   signal: AbortSignal,
 ): Promise<{ resolvedFiles: ResolvedFile[]; ignoredFiles: IgnoredFile[] }> {
+  if (fileParts.length === 0) {
+    return { resolvedFiles: [], ignoredFiles: [] };
+  }
+
   const fileDiscovery = config.getFileService();
   const respectFileIgnore = config.getFileFilteringOptions();
   const toolRegistry = config.getToolRegistry();
-  const globTool = toolRegistry.getTool('glob');
+  const globTool = toolRegistry?.getTool('glob');
 
   const resolvedFiles: ResolvedFile[] = [];
   const ignoredFiles: IgnoredFile[] = [];
@@ -830,13 +835,10 @@ export async function handleAtCommand({
   }
 
   const workspaceContext = config.getWorkspaceContext?.();
-  const previousDirectories =
-    typeof workspaceContext?.getDirectories === 'function'
-      ? [...workspaceContext.getDirectories()]
-      : undefined;
 
   const skillDisplays: IndividualToolCallDisplay[] = [];
   let skillAttachmentParts: PartUnion[] = [];
+  let addedSkillDirectories: string[] = [];
 
   if (skillParts.length > 0) {
     const requestedSkillNames = skillParts.map((s) => s.skillName);
@@ -918,23 +920,40 @@ export async function handleAtCommand({
       });
     }
     skillAttachmentParts = skillPrepResult.formattedParts;
+    addedSkillDirectories = skillPrepResult.addedDirectories ?? [];
   }
 
   const initialQueryText = constructInitialQuery(commandParts, resolvedFiles);
 
-  const processedQueryParts: PartListUnion = [{ text: initialQueryText }];
-
+  let agentNudge: string | undefined;
   if (agentParts.length > 0) {
-    const agentNames = agentParts.map((p) => p.content.substring(1));
+    const agentNames = agentParts.map((p) =>
+      escapeXmlText(p.content.substring(1)),
+    );
     const toolsList = agentNames.map((agent) => `'${agent}'`).join(', ');
-    const agentNudge = `\n<system_note>\nThe user has explicitly selected the following agent(s): ${agentNames.join(
+    agentNudge = `\n<system_note>\nThe user has explicitly selected the following agent(s): ${agentNames.join(
       ', ',
     )}. Please use the following tool(s) to delegate the task: ${toolsList}.\n</system_note>\n`;
-    processedQueryParts.push({ text: agentNudge });
   }
 
+  const processedQueryParts: PartListUnion = [];
   if (skillAttachmentParts.length > 0) {
+    // Model-facing order with skill attachments:
+    // 1-2. Skill attachment context/scope and individual delimited skill blocks
+    // 3. Agent-selection guidance, where applicable
+    // 4. Original user task
+    // 5. MCP resources and local file contents (appended below)
     processedQueryParts.push(...skillAttachmentParts);
+    if (agentNudge) {
+      processedQueryParts.push({ text: agentNudge });
+    }
+    processedQueryParts.push({ text: initialQueryText });
+  } else {
+    // Preserve original ordering when no skills are attached.
+    processedQueryParts.push({ text: initialQueryText });
+    if (agentNudge) {
+      processedQueryParts.push({ text: agentNudge });
+    }
   }
 
   const [mcpResult, fileResult] = await Promise.all([
@@ -957,20 +976,31 @@ export async function handleAtCommand({
 
   const rollbackSkillDirectoriesIfNeeded = () => {
     if (
-      skillParts.length > 0 &&
-      previousDirectories &&
+      addedSkillDirectories.length > 0 &&
+      typeof workspaceContext?.getDirectories === 'function' &&
       typeof workspaceContext?.setDirectories === 'function'
     ) {
       try {
-        workspaceContext.setDirectories(previousDirectories);
+        const addedSet = new Set(addedSkillDirectories);
+        workspaceContext.setDirectories(
+          workspaceContext.getDirectories().filter((d) => !addedSet.has(d)),
+        );
       } catch {
-        // Best-effort rollback on subsequent @ command failure.
+        // Best-effort rollback on subsequent @ command failure or cancellation.
       }
     }
   };
 
-  if (mcpResult.error || fileResult.error) {
+  if (signal.aborted || mcpResult.error || fileResult.error) {
     rollbackSkillDirectoriesIfNeeded();
+  }
+
+  if (signal.aborted) {
+    return {
+      processedQuery: null,
+      cancelled: true,
+      error: 'Operation cancelled.',
+    };
   }
 
   const allDisplays = [

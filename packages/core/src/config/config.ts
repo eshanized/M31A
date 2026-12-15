@@ -3271,7 +3271,7 @@ export class Config implements McpContext, AgentLoopContext {
       isFolderTrustEnabled: this.folderTrust,
     });
 
-    if (isTrusted === false) {
+    if (isTrusted === false || this.trustedFolder === false) {
       return false;
     }
 

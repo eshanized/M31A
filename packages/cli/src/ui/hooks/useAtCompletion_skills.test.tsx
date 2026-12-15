@@ -8,7 +8,13 @@ import { waitFor } from '../../test-utils/async.js';
 import { useAtCompletion } from './useAtCompletion.js';
 import { CommandKind } from '../commands/types.js';
 import type { Suggestion } from '../components/SuggestionsDisplay.js';
-import { SkillManager, WorkspaceContext, type Config } from '@m31a/core';
+import {
+  Config,
+  SkillManager,
+  TrustLevel,
+  WorkspaceContext,
+  resetTrustedFoldersForTesting,
+} from '@m31a/core';
 
 function useTestAtCompletion(
   enabled: boolean,
@@ -54,6 +60,8 @@ describe('useAtCompletion skills', () => {
   });
 
   afterEach(async () => {
+    resetTrustedFoldersForTesting();
+    vi.unstubAllEnvs();
     await fs.rm(tempRoot, { recursive: true, force: true });
     vi.restoreAllMocks();
   });
@@ -220,6 +228,156 @@ describe('useAtCompletion skills', () => {
           (s) => s.commandKind === CommandKind.SKILL,
         ),
       ).toHaveLength(0);
+    });
+  });
+
+  it('enforces real Config folderTrust when untrusted across .m31a/skills and .agents/skills', async () => {
+    const realWorkspaceDir = await fs.realpath(workspaceDir);
+    const agentProjectSkillsDir = path.join(
+      realWorkspaceDir,
+      '.agents',
+      'skills',
+    );
+    await fs.mkdir(path.join(agentProjectSkillsDir, 'agent-ws-skill'), {
+      recursive: true,
+    });
+    await fs.writeFile(
+      path.join(agentProjectSkillsDir, 'agent-ws-skill', 'SKILL.md'),
+      '---\nname: agent-ws-skill\ndescription: Agents skill\n---\nBody',
+    );
+
+    const trustedFile = path.join(tempRoot, 'trustedFolders.json');
+    await fs.writeFile(trustedFile, '{}', 'utf8');
+    resetTrustedFoldersForTesting();
+    vi.stubEnv('M31A_TRUST_WORKSPACE', '');
+    vi.stubEnv('M31A_RESTRICTED_MODE', '');
+    vi.stubEnv('M31A_TRUSTED_FOLDERS_PATH', trustedFile);
+
+    const realConfig = new Config({
+      sessionId: 'at-comp-real-untrusted',
+      targetDir: realWorkspaceDir,
+      cwd: realWorkspaceDir,
+      debugMode: false,
+      model: 'test-model',
+      folderTrust: true,
+      skillsSupport: true,
+    });
+    realConfig.getSkillManager().addSkills([
+      {
+        name: 'code-reviewer',
+        description: 'Builtin reviewer',
+        location: path.join(builtinSkillsDir, 'code-reviewer', 'SKILL.md'),
+        body: 'Builtin',
+        isBuiltin: true,
+      },
+      {
+        name: 'docs writer',
+        description: 'User docs skill',
+        location: path.join(userSkillsDir, 'docs-writer', 'SKILL.md'),
+        body: 'User',
+        isBuiltin: false,
+      },
+      {
+        name: 'workspace-ci',
+        description: 'M31a ws skill',
+        location: path.join(projectSkillsDir, 'workspace-ci', 'SKILL.md'),
+        body: 'WS',
+        isBuiltin: false,
+      },
+      {
+        name: 'agent-ws-skill',
+        description: 'Agents ws skill',
+        location: path.join(
+          agentProjectSkillsDir,
+          'agent-ws-skill',
+          'SKILL.md',
+        ),
+        body: 'Agents WS',
+        isBuiltin: false,
+      },
+    ]);
+
+    const { result } = await renderHook(() =>
+      useTestAtCompletion(true, '', realConfig, realWorkspaceDir),
+    );
+
+    await waitFor(() => {
+      const skillNames = result.current.suggestions
+        .filter((s) => s.commandKind === CommandKind.SKILL)
+        .map((s) => s.label);
+      expect(skillNames).toContain('code-reviewer');
+      expect(skillNames).toContain('docs writer');
+      expect(skillNames).not.toContain('workspace-ci');
+      expect(skillNames).not.toContain('agent-ws-skill');
+    });
+  });
+
+  it('exposes .m31a/skills and .agents/skills in autocomplete when real Config workspace is trusted', async () => {
+    const realWorkspaceDir = await fs.realpath(workspaceDir);
+    const agentProjectSkillsDir = path.join(
+      realWorkspaceDir,
+      '.agents',
+      'skills',
+    );
+    await fs.mkdir(path.join(agentProjectSkillsDir, 'agent-ws-skill'), {
+      recursive: true,
+    });
+    await fs.writeFile(
+      path.join(agentProjectSkillsDir, 'agent-ws-skill', 'SKILL.md'),
+      '---\nname: agent-ws-skill\ndescription: Agents skill\n---\nBody',
+    );
+
+    const trustedFile = path.join(tempRoot, 'trustedFolders.json');
+    await fs.writeFile(
+      trustedFile,
+      JSON.stringify({ [realWorkspaceDir]: TrustLevel.TRUST_FOLDER }),
+      'utf8',
+    );
+    resetTrustedFoldersForTesting();
+    vi.stubEnv('M31A_TRUST_WORKSPACE', '');
+    vi.stubEnv('M31A_RESTRICTED_MODE', '');
+    vi.stubEnv('M31A_TRUSTED_FOLDERS_PATH', trustedFile);
+
+    const realConfig = new Config({
+      sessionId: 'at-comp-real-trusted',
+      targetDir: realWorkspaceDir,
+      cwd: realWorkspaceDir,
+      debugMode: false,
+      model: 'test-model',
+      folderTrust: true,
+      skillsSupport: true,
+    });
+    realConfig.getSkillManager().addSkills([
+      {
+        name: 'workspace-ci',
+        description: 'M31a ws skill',
+        location: path.join(projectSkillsDir, 'workspace-ci', 'SKILL.md'),
+        body: 'WS',
+        isBuiltin: false,
+      },
+      {
+        name: 'agent-ws-skill',
+        description: 'Agents ws skill',
+        location: path.join(
+          agentProjectSkillsDir,
+          'agent-ws-skill',
+          'SKILL.md',
+        ),
+        body: 'Agents WS',
+        isBuiltin: false,
+      },
+    ]);
+
+    const { result } = await renderHook(() =>
+      useTestAtCompletion(true, '', realConfig, realWorkspaceDir),
+    );
+
+    await waitFor(() => {
+      const skillNames = result.current.suggestions
+        .filter((s) => s.commandKind === CommandKind.SKILL)
+        .map((s) => s.label);
+      expect(skillNames).toContain('workspace-ci');
+      expect(skillNames).toContain('agent-ws-skill');
     });
   });
 });

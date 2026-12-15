@@ -1,5 +1,4 @@
 import * as path from 'node:path';
-import { getFolderStructure } from '../utils/getFolderStructure.js';
 import type { MessageBus } from '../confirmation-bus/message-bus.js';
 import {
   BaseDeclarativeTool,
@@ -16,9 +15,12 @@ import { ACTIVATE_SKILL_TOOL_NAME } from './tool-names.js';
 import { ToolErrorType } from './tool-error.js';
 import { getActivateSkillDefinition } from './definitions/coreTools.js';
 import { resolveToolDeclaration } from './definitions/resolver.js';
+import { getErrorMessage } from '../utils/errors.js';
+import { isValidPathString } from '../utils/paths.js';
 import {
   buildSkillConfirmationDetails,
   formatActivatedSkillXml,
+  loadSkillFolderStructure,
   resolveSkillReference,
 } from '../skills/skillPreparation.js';
 
@@ -61,17 +63,18 @@ class ActivateSkillToolInvocation extends BaseToolInvocation<
     skillLocation: string,
   ): Promise<string> {
     if (this.cachedFolderStructure === undefined) {
-      this.cachedFolderStructure = await getFolderStructure(
-        path.dirname(skillLocation),
-      );
+      const folderRes = await loadSkillFolderStructure(skillLocation);
+      this.cachedFolderStructure = folderRes.ok
+        ? folderRes.folderStructure
+        : folderRes.error;
     }
     return this.cachedFolderStructure;
   }
 
   protected override async getConfirmationDetails(
-    _abortSignal: AbortSignal,
+    abortSignal: AbortSignal,
   ): Promise<ToolCallConfirmationDetails | false> {
-    if (!this.messageBus) {
+    if (!this.messageBus || abortSignal.aborted) {
       return false;
     }
 
@@ -92,6 +95,10 @@ class ActivateSkillToolInvocation extends BaseToolInvocation<
       skill.location,
     );
 
+    if (abortSignal.aborted) {
+      return false;
+    }
+
     return buildSkillConfirmationDetails(
       skill,
       folderStructure,
@@ -101,11 +108,27 @@ class ActivateSkillToolInvocation extends BaseToolInvocation<
     );
   }
 
-  async execute({ abortSignal: _signal }: ExecuteOptions): Promise<ToolResult> {
-    const skillName = this.params.name;
-    const skillManager = this.config.getSkillManager();
-    const resolved = resolveSkillReference(this.config, skillName);
+  private cancelledResult(skillName: string): ToolResult {
+    const message = `Activation of skill "${skillName}" was cancelled.`;
+    return {
+      llmContent: `Error: ${message}`,
+      returnDisplay: message,
+      error: {
+        message,
+        type: ToolErrorType.EXECUTION_FAILED,
+      },
+    };
+  }
 
+  async execute({ abortSignal }: ExecuteOptions): Promise<ToolResult> {
+    const skillName = this.params.name;
+
+    // Stage A — Resolve and validate without mutating global state.
+    if (abortSignal?.aborted) {
+      return this.cancelledResult(skillName);
+    }
+
+    const resolved = resolveSkillReference(this.config, skillName);
     if (!resolved.ok) {
       return {
         llmContent: `Error: ${resolved.message}`,
@@ -118,26 +141,136 @@ class ActivateSkillToolInvocation extends BaseToolInvocation<
     }
 
     const skill = resolved.skill;
+    if (!skill.location || !isValidPathString(skill.location)) {
+      const message = `Skill "${skill.name}" has an invalid location.`;
+      return {
+        llmContent: `Error: ${message}`,
+        returnDisplay: `Error: ${message}`,
+        error: {
+          message,
+          type: ToolErrorType.INVALID_TOOL_PARAMS,
+        },
+      };
+    }
 
-    skillManager.activateSkill(skill.name);
+    const skillDir = path.dirname(skill.location);
 
-    // Add the skill's directory to the workspace context so the agent has permission
-    // to read its bundled resources.
-    this.config
-      .getWorkspaceContext()
-      .addDirectory(path.dirname(skill.location));
+    // Stage B — Prepare resources & model-facing XML without side effects.
+    if (abortSignal?.aborted) {
+      return this.cancelledResult(skill.name);
+    }
 
-    const folderStructure = await this.getOrFetchFolderStructure(
-      skill.location,
+    const folderRes = await loadSkillFolderStructure(skill.location);
+    if (abortSignal?.aborted) {
+      return this.cancelledResult(skill.name);
+    }
+    if (!folderRes.ok) {
+      const message = `Failed to load resources for skill "${skill.name}": ${folderRes.error}`;
+      return {
+        llmContent: `Error: ${message}`,
+        returnDisplay: `Error: ${message}`,
+        error: {
+          message,
+          type: ToolErrorType.READ_CONTENT_FAILURE,
+        },
+      };
+    }
+
+    // Re-validate in case configuration/trust/disablement changed during I/O.
+    const revalidated = resolveSkillReference(this.config, skill.name);
+    if (!revalidated.ok) {
+      return {
+        llmContent: `Error: ${revalidated.message}`,
+        returnDisplay: `Error: ${revalidated.message}`,
+        error: {
+          message: revalidated.message,
+          type: ToolErrorType.INVALID_TOOL_PARAMS,
+        },
+      };
+    }
+
+    const folderStructure = folderRes.folderStructure;
+    this.cachedFolderStructure = folderStructure;
+    const llmContent = formatActivatedSkillXml(
+      skill.name,
+      skill.body,
+      folderStructure,
     );
+    const returnDisplay = `Skill **${skill.name}** activated. Resources loaded from \`${skillDir}\`:\n\n${folderStructure}`;
+
+    // Stage C — Commit directory permissions & active skill state transactionally.
+    const skillManager = this.config.getSkillManager();
+    const workspaceContext = this.config.getWorkspaceContext();
+    const wasAlreadyActive =
+      typeof skillManager.isSkillActive === 'function'
+        ? skillManager.isSkillActive(skill.name)
+        : false;
+    const beforeSet =
+      typeof workspaceContext.getDirectories === 'function'
+        ? new Set(workspaceContext.getDirectories())
+        : undefined;
+    const addedDirectories: string[] = [];
+
+    const rollbackCommit = () => {
+      if (
+        addedDirectories.length > 0 &&
+        typeof workspaceContext.getDirectories === 'function' &&
+        typeof workspaceContext.setDirectories === 'function'
+      ) {
+        try {
+          const addedSet = new Set(addedDirectories);
+          workspaceContext.setDirectories(
+            workspaceContext.getDirectories().filter((d) => !addedSet.has(d)),
+          );
+        } catch {
+          // Best-effort surgical rollback of directories added by this activation.
+        }
+      }
+      if (
+        !wasAlreadyActive &&
+        typeof skillManager.deactivateSkill === 'function'
+      ) {
+        skillManager.deactivateSkill(skill.name);
+      }
+    };
+
+    try {
+      workspaceContext.addDirectory(skillDir);
+      if (beforeSet && typeof workspaceContext.getDirectories === 'function') {
+        for (const dir of workspaceContext.getDirectories()) {
+          if (!beforeSet.has(dir)) {
+            addedDirectories.push(dir);
+          }
+        }
+      }
+
+      if (abortSignal?.aborted) {
+        rollbackCommit();
+        return this.cancelledResult(skill.name);
+      }
+
+      skillManager.activateSkill(skill.name);
+
+      if (abortSignal?.aborted) {
+        rollbackCommit();
+        return this.cancelledResult(skill.name);
+      }
+    } catch (err) {
+      rollbackCommit();
+      const message = `Failed to activate skill "${skill.name}": ${getErrorMessage(err)}`;
+      return {
+        llmContent: `Error: ${message}`,
+        returnDisplay: `Error: ${message}`,
+        error: {
+          message,
+          type: ToolErrorType.EXECUTION_FAILED,
+        },
+      };
+    }
 
     return {
-      llmContent: formatActivatedSkillXml(
-        skill.name,
-        skill.body,
-        folderStructure,
-      ),
-      returnDisplay: `Skill **${skill.name}** activated. Resources loaded from \`${path.dirname(skill.location)}\`:\n\n${folderStructure}`,
+      llmContent,
+      returnDisplay,
     };
   }
 }

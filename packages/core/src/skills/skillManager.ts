@@ -199,6 +199,13 @@ export class SkillManager {
   }
 
   /**
+   * Deactivates a skill by name (used for transactional rollback).
+   */
+  deactivateSkill(name: string): void {
+    this.activeSkillNames.delete(name);
+  }
+
+  /**
    * Checks if a skill is active.
    */
   isSkillActive(name: string): boolean {
