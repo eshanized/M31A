@@ -165,7 +165,6 @@ describe('team store: atomic file persistence', () => {
   });
 });
 
-
 describe('team store: task dependency graph validation', () => {
   const makeTask = (
     id: string,
@@ -216,7 +215,6 @@ describe('team store: task dependency graph validation', () => {
     ).not.toThrow();
   });
 });
-
 
 describe('team store: numeric scheduler validation', () => {
   it('rejects unsafe persisted concurrency and run priority values', () => {

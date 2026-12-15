@@ -204,10 +204,7 @@ export class TeamService {
       `team_${sanitizeName(this.teamName)}_${randomUUID().slice(0, 8)}`;
     this.leadId = options.leadId ?? 'lead';
     const maxConcurrentRuns = options.maxConcurrentRuns ?? 2;
-    if (
-      !Number.isSafeInteger(maxConcurrentRuns) ||
-      maxConcurrentRuns < 1
-    ) {
+    if (!Number.isSafeInteger(maxConcurrentRuns) || maxConcurrentRuns < 1) {
       throw new Error('maxConcurrentRuns must be a finite positive integer');
     }
     this.maxConcurrentRuns = maxConcurrentRuns;
@@ -325,12 +322,16 @@ export class TeamService {
   addTask(input: AddTaskInput): TeamTask {
     const creator = this.requireMember(input.createdBy);
     if (creator.status === 'stopped') {
-      throw new Error(`Cannot create a task for stopped member "${input.createdBy}"`);
+      throw new Error(
+        `Cannot create a task for stopped member "${input.createdBy}"`,
+      );
     }
     if (input.assignee !== undefined) {
       const assignee = this.requireMember(input.assignee);
       if (assignee.status === 'stopped') {
-        throw new Error(`Cannot assign a task to stopped teammate "${input.assignee}"`);
+        throw new Error(
+          `Cannot assign a task to stopped teammate "${input.assignee}"`,
+        );
       }
     }
     const dependsOn = [...new Set(input.dependsOn ?? [])];
@@ -420,7 +421,9 @@ export class TeamService {
     }
     const task = this.requireTask(taskId);
     if (task.status === 'blocked') {
-      throw new Error(`Task "${taskId}" is blocked; unblock it before claiming`);
+      throw new Error(
+        `Task "${taskId}" is blocked; unblock it before claiming`,
+      );
     }
     if (task.status === 'completed') {
       throw new Error(`Task "${taskId}" is already completed`);
@@ -500,7 +503,9 @@ export class TeamService {
   ): TeamTask {
     const member = this.requireMember(agentId);
     if (member.status === 'stopped') {
-      throw new Error(`Cannot unblock a task for stopped teammate "${agentId}"`);
+      throw new Error(
+        `Cannot unblock a task for stopped teammate "${agentId}"`,
+      );
     }
     const task = this.requireTask(taskId);
     if (task.status !== 'blocked') {
@@ -520,9 +525,7 @@ export class TeamService {
     }
     const blockedBy = this.getUnresolvedDependencies(task);
     if (blockedBy.length > 0) {
-      throw new Error(
-        `Task "${taskId}" is still blocked by "${blockedBy[0]}"`,
-      );
+      throw new Error(`Task "${taskId}" is still blocked by "${blockedBy[0]}"`);
     }
     task.status = task.assignee === undefined ? 'pending' : 'in_progress';
     task.summary = reason;
@@ -540,11 +543,15 @@ export class TeamService {
   completeTask(taskId: string, agentId: string, summary: string): TeamTask {
     const member = this.requireMember(agentId);
     if (member.status === 'stopped') {
-      throw new Error(`Cannot complete a task for stopped teammate "${agentId}"`);
+      throw new Error(
+        `Cannot complete a task for stopped teammate "${agentId}"`,
+      );
     }
     const task = this.requireTask(taskId);
     if (task.status === 'blocked') {
-      throw new Error(`Task "${taskId}" is blocked; unblock it before completing`);
+      throw new Error(
+        `Task "${taskId}" is blocked; unblock it before completing`,
+      );
     }
     if (task.status === 'completed') {
       throw new Error(`Task "${taskId}" is already completed`);
@@ -1067,7 +1074,9 @@ export class TeamService {
       if (visiting.has(taskId)) {
         const cycleStart = path.indexOf(taskId);
         const cycle = [...path.slice(cycleStart), taskId];
-        throw new Error(`Task dependency cycle detected: ${cycle.join(' -> ')}`);
+        throw new Error(
+          `Task dependency cycle detected: ${cycle.join(' -> ')}`,
+        );
       }
       const task = tasks.get(taskId);
       if (!task) {

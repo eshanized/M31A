@@ -637,7 +637,6 @@ describe('durable team: cancellation and shutdown', () => {
   });
 });
 
-
 describe('durable team: issue #158 lifecycle invariants', () => {
   it('refuses to shut down a teammate while unfinished work is assigned', () => {
     const team = createTeam({ teamName: 'shutdown-assigned' });
@@ -1019,7 +1018,6 @@ describe('durable team: issue #158 lifecycle invariants', () => {
   });
 });
 
-
 describe('durable team: member status across queued, failed, and cancelled runs', () => {
   it('keeps a teammate running across serialized queued runs', async () => {
     const releases = new Map<string, () => void>();
@@ -1080,7 +1078,6 @@ describe('durable team: member status across queued, failed, and cancelled runs'
     expect(team.getMember('alice')?.status).toBe('idle');
   });
 });
-
 
 describe('durable team: concurrency reservation release', () => {
   it.each(['failure', 'cancellation'] as const)(

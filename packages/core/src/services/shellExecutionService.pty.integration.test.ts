@@ -81,7 +81,6 @@ describe.runIf(shouldRun)(
   },
 );
 
-
 describe.runIf(os.platform() === 'darwin' || os.platform() === 'linux')(
   'ShellExecutionService PTY cancellation integration',
   () => {
@@ -96,10 +95,8 @@ describe.runIf(os.platform() === 'darwin' || os.platform() === 'linux')(
       );
       try {
         const marker = path.join(tempDir, 'command-started');
-        const script =
-          `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'started'); setTimeout(() => {}, 60000)`;
-        const quote = (value: string) =>
-          `'${value.replace(/'/g, `'\\''`)}'`;
+        const script = `require('node:fs').writeFileSync(${JSON.stringify(marker)}, 'started'); setTimeout(() => {}, 60000)`;
+        const quote = (value: string) => `'${value.replace(/'/g, `'\\''`)}'`;
         const command = `${quote(process.execPath)} -e ${quote(script)}`;
         const controller = new AbortController();
         const handle = await ShellExecutionService.execute(

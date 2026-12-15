@@ -216,7 +216,8 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
           },
           reason: {
             type: 'string',
-            description: 'Reason for blocking/unblocking a task or cancelling a run.',
+            description:
+              'Reason for blocking/unblocking a task or cancelling a run.',
           },
           priority: {
             type: 'number',

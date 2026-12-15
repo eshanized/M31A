@@ -121,11 +121,7 @@ function asInteger(value: unknown, field: string, min: number): number {
   return value;
 }
 
-function asSafeInteger(
-  value: unknown,
-  field: string,
-  min: number,
-): number {
+function asSafeInteger(value: unknown, field: string, min: number): number {
   if (
     typeof value !== 'number' ||
     !Number.isSafeInteger(value) ||

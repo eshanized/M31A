@@ -3559,17 +3559,19 @@ describe('Windows ConPTY exit desynchronization and hang regression (#25166)', (
         releasePreparation = resolve;
       });
       const cleanup = vi.fn();
-      vi.spyOn(manager, 'prepareCommand').mockImplementation(async (request) => {
-        preparationStarted();
-        await pending;
-        return {
-          program: request.command,
-          args: request.args,
-          env: request.env,
-          cwd: request.cwd,
-          cleanup,
-        };
-      });
+      vi.spyOn(manager, 'prepareCommand').mockImplementation(
+        async (request) => {
+          preparationStarted();
+          await pending;
+          return {
+            program: request.command,
+            args: request.args,
+            env: request.env,
+            cwd: request.cwd,
+            cleanup,
+          };
+        },
+      );
       const controller = new AbortController();
       const execution = ShellExecutionService.execute(
         'must-not-run',
@@ -3603,17 +3605,19 @@ describe('Windows ConPTY exit desynchronization and hang regression (#25166)', (
         releasePreparation = resolve;
       });
       const cleanup = vi.fn();
-      vi.spyOn(manager, 'prepareCommand').mockImplementation(async (request) => {
-        preparationStarted();
-        await pending;
-        return {
-          program: request.command,
-          args: request.args,
-          env: request.env,
-          cwd: request.cwd,
-          cleanup,
-        };
-      });
+      vi.spyOn(manager, 'prepareCommand').mockImplementation(
+        async (request) => {
+          preparationStarted();
+          await pending;
+          return {
+            program: request.command,
+            args: request.args,
+            env: request.env,
+            cwd: request.cwd,
+            cleanup,
+          };
+        },
+      );
       const controller = new AbortController();
       const execution = ShellExecutionService.execute(
         'must-not-run',
@@ -3635,7 +3639,6 @@ describe('Windows ConPTY exit desynchronization and hang regression (#25166)', (
       expect(result.aborted).toBe(true);
       expect(handle.pid).toBeUndefined();
     });
-
 
     it('kills a child process when cancellation fires synchronously inside spawn', async () => {
       const controller = new AbortController();
@@ -3692,5 +3695,4 @@ describe('Windows ConPTY exit desynchronization and hang regression (#25166)', (
       expect(result.aborted).toBe(true);
     });
   });
-
 });

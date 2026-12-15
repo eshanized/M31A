@@ -736,10 +736,11 @@ describe('TeamTool', () => {
   });
 });
 
-
 describe('TeamTool task transitions', () => {
   it('exposes explicit task_block and task_unblock actions', async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'team-tool-transitions-'));
+    const dir = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'team-tool-transitions-'),
+    );
     try {
       const config = makeFakeConfig({});
       config.storage.getProjectTempDir = () => dir;
