@@ -3517,4 +3517,180 @@ describe('Windows ConPTY exit desynchronization and hang regression (#25166)', (
       }),
     );
   });
+
+  describe('startup cancellation races (issue #158)', () => {
+    it('does not enter either backend when cancellation happens during PTY discovery', async () => {
+      let releaseDiscovery!: () => void;
+      mockGetPty.mockReturnValueOnce(
+        new Promise((resolve) => {
+          releaseDiscovery = () => resolve(null);
+        }),
+      );
+      const controller = new AbortController();
+      const execution = ShellExecutionService.execute(
+        'must-not-run',
+        '/test/dir',
+        onOutputEventMock,
+        controller.signal,
+        true,
+        shellExecutionConfig,
+      );
+
+      controller.abort();
+      releaseDiscovery();
+      const handle = await execution;
+      const result = await handle.result;
+
+      expect(mockPtySpawn).not.toHaveBeenCalled();
+      expect(mockCpSpawn).not.toHaveBeenCalled();
+      expect(handle.pid).toBeUndefined();
+      expect(result.aborted).toBe(true);
+      expect(result.executionMethod).toBe('none');
+    });
+
+    it('does not spawn a child process when cancellation happens during preparation', async () => {
+      const manager = new NoopSandboxManager();
+      let preparationStarted!: () => void;
+      let releasePreparation!: () => void;
+      const started = new Promise<void>((resolve) => {
+        preparationStarted = resolve;
+      });
+      const pending = new Promise<void>((resolve) => {
+        releasePreparation = resolve;
+      });
+      const cleanup = vi.fn();
+      vi.spyOn(manager, 'prepareCommand').mockImplementation(async (request) => {
+        preparationStarted();
+        await pending;
+        return {
+          program: request.command,
+          args: request.args,
+          env: request.env,
+          cwd: request.cwd,
+          cleanup,
+        };
+      });
+      const controller = new AbortController();
+      const execution = ShellExecutionService.execute(
+        'must-not-run',
+        '/test/dir',
+        onOutputEventMock,
+        controller.signal,
+        false,
+        { ...shellExecutionConfig, sandboxManager: manager },
+      );
+
+      await started;
+      controller.abort();
+      releasePreparation();
+      const handle = await execution;
+      const result = await handle.result;
+
+      expect(mockCpSpawn).not.toHaveBeenCalled();
+      expect(cleanup).toHaveBeenCalledTimes(1);
+      expect(result.aborted).toBe(true);
+      expect(handle.pid).toBeUndefined();
+    });
+
+    it('does not spawn a PTY when cancellation happens during preparation', async () => {
+      const manager = new NoopSandboxManager();
+      let preparationStarted!: () => void;
+      let releasePreparation!: () => void;
+      const started = new Promise<void>((resolve) => {
+        preparationStarted = resolve;
+      });
+      const pending = new Promise<void>((resolve) => {
+        releasePreparation = resolve;
+      });
+      const cleanup = vi.fn();
+      vi.spyOn(manager, 'prepareCommand').mockImplementation(async (request) => {
+        preparationStarted();
+        await pending;
+        return {
+          program: request.command,
+          args: request.args,
+          env: request.env,
+          cwd: request.cwd,
+          cleanup,
+        };
+      });
+      const controller = new AbortController();
+      const execution = ShellExecutionService.execute(
+        'must-not-run',
+        '/test/dir',
+        onOutputEventMock,
+        controller.signal,
+        true,
+        { ...shellExecutionConfig, sandboxManager: manager },
+      );
+
+      await started;
+      controller.abort();
+      releasePreparation();
+      const handle = await execution;
+      const result = await handle.result;
+
+      expect(mockPtySpawn).not.toHaveBeenCalled();
+      expect(cleanup).toHaveBeenCalledTimes(1);
+      expect(result.aborted).toBe(true);
+      expect(handle.pid).toBeUndefined();
+    });
+
+
+    it('kills a child process when cancellation fires synchronously inside spawn', async () => {
+      const controller = new AbortController();
+      const child = new EventEmitter() as unknown as ChildProcess & {
+        pid: number;
+      };
+      child.pid = 23456;
+      mockCpSpawn.mockImplementationOnce(() => {
+        controller.abort();
+        return child;
+      });
+
+      const handle = await ShellExecutionService.execute(
+        'cancel-at-child-spawn',
+        '/test/dir',
+        onOutputEventMock,
+        controller.signal,
+        false,
+        shellExecutionConfig,
+      );
+
+      expect(mockCpSpawn).toHaveBeenCalledTimes(1);
+      await vi.waitFor(() => expect(mockProcessKill).toHaveBeenCalled());
+      child.emit('close', 0, null);
+      const result = await handle.result;
+      expect(result.aborted).toBe(true);
+      expect(result.pid).toBe(23456);
+    });
+
+    it('kills a PTY when cancellation fires synchronously inside the spawn handoff', async () => {
+      const controller = new AbortController();
+      mockPtySpawn.mockImplementationOnce(() => {
+        controller.abort();
+        return mockPtyProcess;
+      });
+
+      const handle = await ShellExecutionService.execute(
+        'cancel-at-spawn',
+        '/test/dir',
+        onOutputEventMock,
+        controller.signal,
+        true,
+        shellExecutionConfig,
+      );
+
+      expect(mockPtySpawn).toHaveBeenCalledTimes(1);
+      await vi.waitFor(() => expect(mockProcessKill).toHaveBeenCalled());
+      const exitCallback = mockPtyProcess.onExit.mock.calls[0]?.[0] as
+        | ((event: { exitCode: number; signal: number | null }) => void)
+        | undefined;
+      expect(exitCallback).toBeDefined();
+      exitCallback?.({ exitCode: 1, signal: 9 });
+      const result = await handle.result;
+      expect(result.aborted).toBe(true);
+    });
+  });
+
 });

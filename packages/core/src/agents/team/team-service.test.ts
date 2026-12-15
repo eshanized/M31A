@@ -155,6 +155,7 @@ describe('durable team: task dependencies', () => {
       /File ownership conflict/,
     );
 
+    team.unblockTask(active.id, 'alice', 'The dependency is resolved');
     team.completeTask(active.id, 'alice', 'done');
     const claimed = team.claimTask(pendingOverlap.id, 'bob');
     expect(claimed.status).toBe('in_progress');
@@ -634,4 +635,510 @@ describe('durable team: cancellation and shutdown', () => {
     expect(started).toEqual([first.id]);
     expect(team.getRun(queued.id)?.status).toBe('cancelled');
   });
+});
+
+
+describe('durable team: issue #158 lifecycle invariants', () => {
+  it('refuses to shut down a teammate while unfinished work is assigned', () => {
+    const team = createTeam({ teamName: 'shutdown-assigned' });
+    team.spawnTeammate({ id: 'alice' });
+    team.spawnTeammate({ id: 'bob' });
+    const task = team.addTask({
+      title: 'assigned work',
+      description: 'Must not be stranded',
+      createdBy: 'lead',
+      assignee: 'alice',
+      ownedPaths: ['src/owned'],
+    });
+
+    expect(() => team.shutdownTeammate('alice')).toThrow(
+      new RegExp(`unfinished task "${task.id}" remains assigned`),
+    );
+    expect(team.getMember('alice')?.status).toBe('idle');
+    expect(team.getTask(task.id)).toMatchObject({
+      status: 'in_progress',
+      assignee: 'alice',
+      ownedPaths: ['src/owned'],
+    });
+
+    team.completeTask(task.id, 'alice', 'finished');
+
+    const blocked = team.addTask({
+      title: 'blocked work',
+      description: 'Blocked ownership must also prevent shutdown',
+      createdBy: 'lead',
+      assignee: 'alice',
+      ownedPaths: ['src/blocked'],
+    });
+    team.blockTask(blocked.id, 'alice', 'waiting for input');
+    expect(() => team.shutdownTeammate('alice')).toThrow(
+      new RegExp(`unfinished task "${blocked.id}" remains assigned`),
+    );
+    expect(() =>
+      team.addTask({
+        title: 'conflicting work',
+        description: 'Blocked ownership remains reserved',
+        createdBy: 'lead',
+        assignee: 'bob',
+        ownedPaths: ['src/blocked/index.ts'],
+      }),
+    ).toThrow(/File ownership conflict/);
+
+    team.unblockTask(blocked.id, 'alice', 'input received');
+    team.completeTask(blocked.id, 'alice', 'finished');
+    expect(() => team.shutdownTeammate('alice')).not.toThrow();
+    expect(team.getMember('alice')?.status).toBe('stopped');
+  });
+
+  it('rejects task assignment and claims for stopped teammates', () => {
+    const team = createTeam({ teamName: 'stopped-task-owner' });
+    team.spawnTeammate({ id: 'alice' });
+    team.shutdownTeammate('alice');
+
+    expect(() =>
+      team.addTask({
+        title: 'new assignment',
+        description: 'Must reject stopped assignees',
+        createdBy: 'lead',
+        assignee: 'alice',
+      }),
+    ).toThrow(/stopped teammate/);
+
+    const pending = team.addTask({
+      title: 'unassigned',
+      description: 'Cannot be claimed by a stopped member',
+      createdBy: 'lead',
+    });
+    expect(() => team.claimTask(pending.id, 'alice')).toThrow(
+      /stopped teammate/,
+    );
+    expect(team.getTask(pending.id)).toMatchObject({
+      status: 'pending',
+      assignee: undefined,
+    });
+  });
+
+  it('rejects two-node and longer cycles while preserving forward references', () => {
+    const twoNode = createTeam({ teamName: 'two-node-cycle' });
+    const first = twoNode.addTask({
+      title: 'A',
+      description: 'A depends on the next task ID',
+      createdBy: 'lead',
+      dependsOn: ['task_0002'],
+    });
+    expect(() =>
+      twoNode.addTask({
+        title: 'B',
+        description: 'B closes the cycle',
+        createdBy: 'lead',
+        dependsOn: [first.id],
+      }),
+    ).toThrow(/dependency cycle detected/);
+
+    const threeNode = createTeam({ teamName: 'three-node-cycle' });
+    const a = threeNode.addTask({
+      title: 'A',
+      description: 'A depends on B',
+      createdBy: 'lead',
+      dependsOn: ['task_0002'],
+    });
+    threeNode.addTask({
+      title: 'B',
+      description: 'B depends on C',
+      createdBy: 'lead',
+      dependsOn: ['task_0003'],
+    });
+    expect(() =>
+      threeNode.addTask({
+        title: 'C',
+        description: 'C closes the cycle',
+        createdBy: 'lead',
+        dependsOn: [a.id],
+      }),
+    ).toThrow(/dependency cycle detected/);
+  });
+
+  it('allows non-cyclic forward references to resolve later', () => {
+    const team = createTeam({ teamName: 'forward-reference' });
+    const first = team.addTask({
+      title: 'A',
+      description: 'Waits for the future B task',
+      createdBy: 'lead',
+      dependsOn: ['task_0002'],
+    });
+    const second = team.addTask({
+      title: 'B',
+      description: 'Completes before A',
+      createdBy: 'lead',
+    });
+
+    expect(second.id).toBe('task_0002');
+    expect(
+      team.listTasks().find((task) => task.id === first.id)?.blockedBy,
+    ).toEqual([second.id]);
+    team.completeTask(second.id, 'lead', 'B completed');
+    expect(
+      team.listTasks().find((task) => task.id === first.id)?.blockedBy,
+    ).toEqual([]);
+    expect(team.claimTask(first.id, 'lead').status).toBe('in_progress');
+  });
+
+  it('enforces blocked, completed, and authorization transitions', () => {
+    const team = createTeam({ teamName: 'task-state-machine' });
+    team.spawnTeammate({ id: 'alice' });
+    team.spawnTeammate({ id: 'bob' });
+
+    const assigned = team.addTask({
+      title: 'assigned',
+      description: 'Must be unblocked explicitly',
+      createdBy: 'lead',
+      assignee: 'alice',
+    });
+    team.blockTask(assigned.id, 'alice', 'Waiting on a prerequisite');
+    expect(() => team.claimTask(assigned.id, 'alice')).toThrow(/unblock it/);
+    expect(() => team.completeTask(assigned.id, 'alice', 'done')).toThrow(
+      /unblock it/,
+    );
+    expect(team.unblockTask(assigned.id, 'alice').status).toBe('in_progress');
+    team.completeTask(assigned.id, 'alice', 'done');
+    expect(() => team.blockTask(assigned.id, 'alice', 'again')).toThrow(
+      /already completed/,
+    );
+
+    const unassigned = team.addTask({
+      title: 'unassigned',
+      description: 'Lead-owned override only',
+      createdBy: 'lead',
+    });
+    expect(() => team.blockTask(unassigned.id, 'bob', 'unauthorized')).toThrow(
+      /Only the team lead can block an unassigned task/,
+    );
+    expect(() =>
+      team.completeTask(unassigned.id, 'bob', 'unauthorized'),
+    ).toThrow(/Only the team lead/);
+    expect(
+      team.completeTask(unassigned.id, 'lead', 'lead override').status,
+    ).toBe('completed');
+
+    const orphan = team.addTask({
+      title: 'orphan',
+      description: 'Missing dependency requires lead override',
+      createdBy: 'lead',
+      dependsOn: ['task_9999'],
+    });
+    const assignedOrphan = team.addTask({
+      title: 'assigned orphan',
+      description: 'Assigned teammate cannot bypass dependencies',
+      createdBy: 'lead',
+      assignee: 'alice',
+      dependsOn: ['task_9998'],
+    });
+    expect(() =>
+      team.completeTask(assignedOrphan.id, 'alice', 'bypass'),
+    ).toThrow(/only the team lead can override unresolved dependencies/);
+    expect(
+      team.completeTask(orphan.id, 'lead', 'approved override').status,
+    ).toBe('completed');
+
+    const otherAssigned = team.addTask({
+      title: 'owned by Alice',
+      description: 'Lead cannot complete another member assignment',
+      createdBy: 'lead',
+      assignee: 'alice',
+    });
+    expect(() =>
+      team.completeTask(otherAssigned.id, 'lead', 'override'),
+    ).toThrow(/assigned to "alice"/);
+  });
+
+  it('keeps the member running while a handler is active and returns it to idle', async () => {
+    let release!: () => void;
+    const team = createTeam({
+      teamName: 'member-running',
+      runHandler: async () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    });
+    team.spawnTeammate({ id: 'alice' });
+    const run = team.startRun({ agentId: 'alice', message: 'work' });
+    expect(team.getMember('alice')?.status).toBe('running');
+
+    release();
+    await team.awaitRun(run.id);
+    expect(team.getMember('alice')?.status).toBe('idle');
+  });
+
+  it.each([1, 2])(
+    'reserves concurrency slots before re-entrant run_started callbacks (limit %s)',
+    async (limit) => {
+      const releases = new Map<string, () => void>();
+      const started: string[] = [];
+      let active = 0;
+      let peak = 0;
+      let nested: TeamRunRecord | undefined;
+      let teamRef: ReturnType<typeof createTeam> | undefined;
+      const team = createTeam({
+        teamName: `reentrant-event-${limit}`,
+        maxConcurrentRuns: limit,
+        onEvent: (event) => {
+          if (
+            event.type === 'run_started' &&
+            event.run.agentId === 'alice' &&
+            !nested
+          ) {
+            nested = teamRef!.startRun({
+              agentId: 'bob',
+              message: 'nested',
+            });
+          }
+        },
+        runHandler: async (run) => {
+          started.push(run.id);
+          active += 1;
+          peak = Math.max(peak, active);
+          await new Promise<void>((resolve) => {
+            releases.set(run.id, () => {
+              active -= 1;
+              resolve();
+            });
+          });
+          return 'done';
+        },
+      });
+      teamRef = team;
+      team.spawnTeammate({ id: 'alice' });
+      team.spawnTeammate({ id: 'bob' });
+
+      const outer = team.startRun({ agentId: 'alice', message: 'outer' });
+      expect(nested).toBeDefined();
+      expect(team.getSnapshot().activeRuns).toBe(limit);
+      expect(team.getRun(nested!.id)?.status).toBe(
+        limit === 1 ? 'queued' : 'running',
+      );
+      expect(started).toHaveLength(limit);
+
+      while (releases.size > 0 || team.getSnapshot().queuedRuns > 0) {
+        const current = [...releases.values()];
+        releases.clear();
+        current.forEach((release) => release());
+        await new Promise<void>((resolve) => setImmediate(resolve));
+      }
+      await team.awaitAllRuns();
+      expect(peak).toBeLessThanOrEqual(limit);
+      expect(team.listRuns().every((run) => run.status === 'completed')).toBe(
+        true,
+      );
+      expect(team.getRun(outer.id)?.status).toBe('completed');
+    },
+  );
+
+  it.each([1, 2])(
+    'reserves concurrency slots before re-entrant runHandler calls (limit %s)',
+    async (limit) => {
+      const releases = new Map<string, () => void>();
+      let nested: TeamRunRecord | undefined;
+      let teamRef: ReturnType<typeof createTeam> | undefined;
+      let active = 0;
+      let peak = 0;
+      const team = createTeam({
+        teamName: `reentrant-handler-${limit}`,
+        maxConcurrentRuns: limit,
+        runHandler: async (run) => {
+          if (run.agentId === 'alice' && !nested) {
+            nested = teamRef!.startRun({
+              agentId: 'bob',
+              message: 'nested',
+            });
+          }
+          active += 1;
+          peak = Math.max(peak, active);
+          await new Promise<void>((resolve) => {
+            releases.set(run.id, () => {
+              active -= 1;
+              resolve();
+            });
+          });
+        },
+      });
+      teamRef = team;
+      team.spawnTeammate({ id: 'alice' });
+      team.spawnTeammate({ id: 'bob' });
+
+      team.startRun({ agentId: 'alice', message: 'outer' });
+      expect(nested).toBeDefined();
+      expect(team.getRun(nested!.id)?.status).toBe(
+        limit === 1 ? 'queued' : 'running',
+      );
+
+      while (releases.size > 0 || team.getSnapshot().queuedRuns > 0) {
+        const current = [...releases.values()];
+        releases.clear();
+        current.forEach((release) => release());
+        await Promise.resolve();
+        await Promise.resolve();
+      }
+      await team.awaitAllRuns();
+      expect(peak).toBeLessThanOrEqual(limit);
+    },
+  );
+
+  it('rejects invalid concurrency limits and run priorities', () => {
+    for (const value of [
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      Number.NEGATIVE_INFINITY,
+      Number.MAX_SAFE_INTEGER + 1,
+      1.5,
+      0,
+      -1,
+    ]) {
+      expect(() => createTeam({ maxConcurrentRuns: value })).toThrow(
+        /maxConcurrentRuns must be a finite positive integer/,
+      );
+    }
+    for (const value of [1, 2, 3]) {
+      expect(
+        createTeam({ maxConcurrentRuns: value }).getSnapshot()
+          .maxConcurrentRuns,
+      ).toBe(value);
+    }
+
+    const team = createTeam({ teamName: 'invalid-priority' });
+    for (const priority of [
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      Number.NEGATIVE_INFINITY,
+      Number.MAX_SAFE_INTEGER + 1,
+      1.5,
+    ]) {
+      expect(() =>
+        team.startRun({ agentId: 'lead', message: 'invalid', priority }),
+      ).toThrow(/priority must be a finite integer/);
+    }
+  });
+});
+
+
+describe('durable team: member status across queued, failed, and cancelled runs', () => {
+  it('keeps a teammate running across serialized queued runs', async () => {
+    const releases = new Map<string, () => void>();
+    const team = createTeam({
+      teamName: 'serialized-member-status',
+      maxConcurrentRuns: 2,
+      runHandler: async (run) =>
+        new Promise<void>((resolve) => {
+          releases.set(run.id, resolve);
+        }),
+    });
+    team.spawnTeammate({ id: 'alice' });
+    const first = team.startRun({ agentId: 'alice', message: 'first' });
+    const second = team.startRun({ agentId: 'alice', message: 'second' });
+
+    expect(team.getRun(second.id)?.status).toBe('queued');
+    expect(team.getMember('alice')?.status).toBe('running');
+
+    releases.get(first.id)?.();
+    await team.awaitRun(first.id);
+    expect(team.getRun(second.id)?.status).toBe('running');
+    expect(team.getMember('alice')?.status).toBe('running');
+
+    releases.get(second.id)?.();
+    await team.awaitRun(second.id);
+    expect(team.getMember('alice')?.status).toBe('idle');
+  });
+
+  it('returns a teammate to idle after run failure', async () => {
+    const team = createTeam({
+      teamName: 'member-status-failure',
+      runHandler: async () => {
+        throw new Error('run failed');
+      },
+    });
+    team.spawnTeammate({ id: 'alice' });
+    const run = team.startRun({ agentId: 'alice', message: 'fail' });
+    await team.awaitRun(run.id);
+    expect(team.getRun(run.id)?.status).toBe('failed');
+    expect(team.getMember('alice')?.status).toBe('idle');
+  });
+
+  it('returns a teammate to idle after run cancellation', async () => {
+    const team = createTeam({
+      teamName: 'member-status-cancel',
+      runHandler: async (_run, signal) =>
+        new Promise<void>((resolve) => {
+          signal.addEventListener('abort', () => resolve(), { once: true });
+        }),
+    });
+    team.spawnTeammate({ id: 'alice' });
+    const run = team.startRun({ agentId: 'alice', message: 'cancel' });
+    expect(team.getMember('alice')?.status).toBe('running');
+
+    team.cancelRun(run.id, 'cancelled for test');
+    await team.awaitRun(run.id);
+    expect(team.getRun(run.id)?.status).toBe('cancelled');
+    expect(team.getMember('alice')?.status).toBe('idle');
+  });
+});
+
+
+describe('durable team: concurrency reservation release', () => {
+  it.each(['failure', 'cancellation'] as const)(
+    'dispatches queued work after the active handler %s',
+    async (outcome) => {
+      let teamRef: ReturnType<typeof createTeam> | undefined;
+      let nested: TeamRunRecord | undefined;
+      const team = createTeam({
+        teamName: `reservation-release-${outcome}`,
+        maxConcurrentRuns: 1,
+        onEvent: (event) => {
+          if (
+            event.type === 'run_started' &&
+            event.run.agentId === 'alice' &&
+            !nested
+          ) {
+            nested = teamRef!.startRun({
+              agentId: 'bob',
+              message: 'queued work',
+            });
+          }
+        },
+        runHandler: async (run, signal) => {
+          if (run.agentId === 'bob') {
+            return 'queued work completed';
+          }
+          if (outcome === 'failure') {
+            throw new Error('expected handler failure');
+          }
+          await new Promise<void>((resolve) => {
+            signal.addEventListener('abort', () => resolve(), {
+              once: true,
+            });
+          });
+        },
+      });
+      teamRef = team;
+      team.spawnTeammate({ id: 'alice' });
+      team.spawnTeammate({ id: 'bob' });
+
+      const active = team.startRun({ agentId: 'alice', message: 'active' });
+      expect(nested).toBeDefined();
+      expect(team.getRun(nested!.id)?.status).toBe('queued');
+      expect(team.getSnapshot().activeRuns).toBe(1);
+
+      if (outcome === 'cancellation') {
+        team.cancelRun(active.id, 'cancelled by regression test');
+      }
+
+      const activeResult = await team.awaitRun(active.id);
+      expect(activeResult.status).toBe(
+        outcome === 'failure' ? 'failed' : 'cancelled',
+      );
+      const queuedResult = await team.awaitRun(nested!.id);
+      expect(queuedResult.status).toBe('completed');
+      expect(team.getSnapshot().activeRuns).toBe(0);
+      expect(team.getMember('alice')?.status).toBe('idle');
+      expect(team.getMember('bob')?.status).toBe('idle');
+    },
+  );
 });

@@ -203,10 +203,14 @@ export class TeamService {
       options.teamId ??
       `team_${sanitizeName(this.teamName)}_${randomUUID().slice(0, 8)}`;
     this.leadId = options.leadId ?? 'lead';
-    this.maxConcurrentRuns = Math.max(
-      1,
-      Math.floor(options.maxConcurrentRuns ?? 2),
-    );
+    const maxConcurrentRuns = options.maxConcurrentRuns ?? 2;
+    if (
+      !Number.isSafeInteger(maxConcurrentRuns) ||
+      maxConcurrentRuns < 1
+    ) {
+      throw new Error('maxConcurrentRuns must be a finite positive integer');
+    }
+    this.maxConcurrentRuns = maxConcurrentRuns;
     this.statePath = options.statePath;
     this.runHandler = options.runHandler;
     this.onEvent = options.onEvent;
@@ -297,6 +301,14 @@ export class TeamService {
         `Cannot shut down "${agentId}" while it has an active run`,
       );
     }
+    const unfinishedTask = [...this.tasks.values()].find(
+      (task) => task.assignee === agentId && task.status !== 'completed',
+    );
+    if (unfinishedTask) {
+      throw new Error(
+        `Cannot shut down "${agentId}" while unfinished task "${unfinishedTask.id}" remains assigned; complete it first`,
+      );
+    }
     member.status = 'stopped';
     const queuedRunIds = [...this.runs.values()]
       .filter((run) => run.agentId === agentId && run.status === 'queued')
@@ -311,9 +323,15 @@ export class TeamService {
   // -- Task board ----------------------------------------------------------
 
   addTask(input: AddTaskInput): TeamTask {
-    this.requireMember(input.createdBy);
+    const creator = this.requireMember(input.createdBy);
+    if (creator.status === 'stopped') {
+      throw new Error(`Cannot create a task for stopped member "${input.createdBy}"`);
+    }
     if (input.assignee !== undefined) {
-      this.requireMember(input.assignee);
+      const assignee = this.requireMember(input.assignee);
+      if (assignee.status === 'stopped') {
+        throw new Error(`Cannot assign a task to stopped teammate "${input.assignee}"`);
+      }
     }
     const dependsOn = [...new Set(input.dependsOn ?? [])];
     const ownedPaths = normalizeOwnedPaths(input.ownedPaths);
@@ -348,6 +366,7 @@ export class TeamService {
         ? { workPackageId: input.workPackageId }
         : {}),
     };
+    this.assertNoDependencyCycles(task);
     this.tasks.set(task.id, task);
     this.emit({ type: 'task_created', task: copyTask(task) });
     return copyTask(task);
@@ -395,8 +414,14 @@ export class TeamService {
   }
 
   claimTask(taskId: string, agentId: string): TeamTask {
-    this.requireMember(agentId);
+    const member = this.requireMember(agentId);
+    if (member.status === 'stopped') {
+      throw new Error(`Cannot claim a task for stopped teammate "${agentId}"`);
+    }
     const task = this.requireTask(taskId);
+    if (task.status === 'blocked') {
+      throw new Error(`Task "${taskId}" is blocked; unblock it before claiming`);
+    }
     if (task.status === 'completed') {
       throw new Error(`Task "${taskId}" is already completed`);
     }
@@ -423,9 +448,38 @@ export class TeamService {
     return copyTask(task);
   }
 
+  /**
+   * Task transition policy:
+   * - pending/in_progress -> blocked (task owner or lead);
+   * - blocked -> pending/in_progress through unblockTask after dependencies clear;
+   * - completed is terminal and cannot be blocked or reopened;
+   * - unassigned tasks are controlled by the lead, while assigned tasks are
+   *   controlled by their assignee or the lead.
+   */
   blockTask(taskId: string, agentId: string, reason: string): TeamTask {
-    this.requireMember(agentId);
+    const member = this.requireMember(agentId);
+    if (member.status === 'stopped') {
+      throw new Error(`Cannot block a task for stopped teammate "${agentId}"`);
+    }
     const task = this.requireTask(taskId);
+    if (task.status === 'completed') {
+      throw new Error(`Task "${taskId}" is already completed`);
+    }
+    if (task.status === 'blocked') {
+      throw new Error(`Task "${taskId}" is already blocked`);
+    }
+    if (
+      task.assignee !== undefined &&
+      task.assignee !== agentId &&
+      agentId !== this.leadId
+    ) {
+      throw new Error(
+        `Task "${taskId}" is assigned to "${task.assignee}", not "${agentId}"`,
+      );
+    }
+    if (task.assignee === undefined && agentId !== this.leadId) {
+      throw new Error('Only the team lead can block an unassigned task');
+    }
     task.status = 'blocked';
     task.summary = reason;
     task.updatedAt = this.timestamp();
@@ -439,15 +493,74 @@ export class TeamService {
     return copyTask(task);
   }
 
-  completeTask(taskId: string, agentId: string, summary: string): TeamTask {
-    this.requireMember(agentId);
+  unblockTask(
+    taskId: string,
+    agentId: string,
+    reason = 'Blocker resolved',
+  ): TeamTask {
+    const member = this.requireMember(agentId);
+    if (member.status === 'stopped') {
+      throw new Error(`Cannot unblock a task for stopped teammate "${agentId}"`);
+    }
     const task = this.requireTask(taskId);
+    if (task.status !== 'blocked') {
+      throw new Error(`Task "${taskId}" is not blocked`);
+    }
+    if (
+      task.assignee !== undefined &&
+      task.assignee !== agentId &&
+      agentId !== this.leadId
+    ) {
+      throw new Error(
+        `Task "${taskId}" is assigned to "${task.assignee}", not "${agentId}"`,
+      );
+    }
+    if (task.assignee === undefined && agentId !== this.leadId) {
+      throw new Error('Only the team lead can unblock an unassigned task');
+    }
+    const blockedBy = this.getUnresolvedDependencies(task);
+    if (blockedBy.length > 0) {
+      throw new Error(
+        `Task "${taskId}" is still blocked by "${blockedBy[0]}"`,
+      );
+    }
+    task.status = task.assignee === undefined ? 'pending' : 'in_progress';
+    task.summary = reason;
+    task.updatedAt = this.timestamp();
+    this.emit({ type: 'task_updated', task: copyTask(task) });
+    this.appendMissionLog({
+      agentId,
+      taskId,
+      kind: 'progress',
+      summary: `Unblocked task "${task.title}": ${reason}`,
+    });
+    return copyTask(task);
+  }
+
+  completeTask(taskId: string, agentId: string, summary: string): TeamTask {
+    const member = this.requireMember(agentId);
+    if (member.status === 'stopped') {
+      throw new Error(`Cannot complete a task for stopped teammate "${agentId}"`);
+    }
+    const task = this.requireTask(taskId);
+    if (task.status === 'blocked') {
+      throw new Error(`Task "${taskId}" is blocked; unblock it before completing`);
+    }
     if (task.status === 'completed') {
       throw new Error(`Task "${taskId}" is already completed`);
     }
     if (task.assignee !== undefined && task.assignee !== agentId) {
       throw new Error(
         `Task "${taskId}" is assigned to "${task.assignee}", not "${agentId}"`,
+      );
+    }
+    if (task.assignee === undefined && agentId !== this.leadId) {
+      throw new Error('Only the team lead can complete an unassigned task');
+    }
+    const blockedBy = this.getUnresolvedDependencies(task);
+    if (blockedBy.length > 0 && agentId !== this.leadId) {
+      throw new Error(
+        `Task "${taskId}" is blocked by "${blockedBy[0]}"; only the team lead can override unresolved dependencies`,
       );
     }
     task.status = 'completed';
@@ -571,6 +684,10 @@ export class TeamService {
         `Cannot start a run for stopped teammate "${input.agentId}"`,
       );
     }
+    const priority = input.priority ?? 0;
+    if (!Number.isSafeInteger(priority)) {
+      throw new Error('Run priority must be a finite integer');
+    }
     if (input.taskId !== undefined) {
       const task = this.requireTask(input.taskId);
       if (task.status !== 'in_progress' || task.assignee !== input.agentId) {
@@ -593,7 +710,7 @@ export class TeamService {
       taskId: input.taskId,
       status: 'queued',
       message: input.message,
-      priority: input.priority ?? 0,
+      priority,
       createdAt: this.timestamp(),
     };
     this.runs.set(run.id, run);
@@ -816,7 +933,13 @@ export class TeamService {
 
     this.members.clear();
     for (const member of parsed.members) {
-      this.members.set(member.id, copyMember(member));
+      const restoredMember = copyMember(member);
+      // No process survives a state reload. Active runs are explicitly
+      // recovered and will transition their members back to running.
+      if (restoredMember.status === 'running') {
+        restoredMember.status = 'idle';
+      }
+      this.members.set(restoredMember.id, restoredMember);
     }
     this.tasks.clear();
     for (const task of parsed.tasks) {
@@ -930,6 +1053,43 @@ export class TeamService {
     }
   }
 
+  private assertNoDependencyCycles(candidate: TeamTask): void {
+    const tasks = new Map(this.tasks);
+    tasks.set(candidate.id, candidate);
+    const visiting = new Set<string>();
+    const visited = new Set<string>();
+    const path: string[] = [];
+
+    const visit = (taskId: string): void => {
+      if (visited.has(taskId)) {
+        return;
+      }
+      if (visiting.has(taskId)) {
+        const cycleStart = path.indexOf(taskId);
+        const cycle = [...path.slice(cycleStart), taskId];
+        throw new Error(`Task dependency cycle detected: ${cycle.join(' -> ')}`);
+      }
+      const task = tasks.get(taskId);
+      if (!task) {
+        return;
+      }
+      visiting.add(taskId);
+      path.push(taskId);
+      for (const dependencyId of task.dependsOn) {
+        if (tasks.has(dependencyId)) {
+          visit(dependencyId);
+        }
+      }
+      path.pop();
+      visiting.delete(taskId);
+      visited.add(taskId);
+    };
+
+    for (const taskId of tasks.keys()) {
+      visit(taskId);
+    }
+  }
+
   private getUnresolvedDependencies(task: TeamTask): string[] {
     return task.dependsOn.filter((id) => {
       const dependency = this.tasks.get(id);
@@ -978,12 +1138,20 @@ export class TeamService {
   }
 
   private executeRun(run: TeamRunRecord): void {
+    // Reserve the slot before invoking event callbacks or injected handlers.
+    // Both are synchronous re-entrancy boundaries and may call startRun().
+    this.activeRuns.set(run.id, Promise.resolve());
     const controller = new AbortController();
     this.activeAbortControllers.set(run.id, controller);
     this.activeAgentIds.add(run.agentId);
+    const member = this.members.get(run.agentId);
+    if (member && member.status !== 'stopped') {
+      member.status = 'running';
+    }
     run.status = 'running';
     run.startedAt = this.timestamp();
     this.emit({ type: 'run_started', run: copyRun(run) });
+    void this.persistStateBestEffort();
 
     // Invoke the handler synchronously so a dispatch immediately occupies
     // its concurrency slot, even before the first promise microtask runs.
@@ -1005,7 +1173,9 @@ export class TeamService {
         }
         this.assertOwnershipAvailable(task.ownedPaths, run.taskId);
       }
-      work = this.runHandler?.(copyRun(run), controller.signal);
+      work = controller.signal.aborted
+        ? undefined
+        : this.runHandler?.(copyRun(run), controller.signal);
     } catch (error) {
       work = Promise.reject(error);
     }
@@ -1048,8 +1218,13 @@ export class TeamService {
         this.activeAbortControllers.delete(run.id);
         this.activeRuns.delete(run.id);
         this.activeAgentIds.delete(run.agentId);
+        const completedMember = this.members.get(run.agentId);
+        if (completedMember && completedMember.status !== 'stopped') {
+          completedMember.status = 'idle';
+        }
         this.notifyWaiters(run.id);
         this.dispatch();
+        void this.persistStateBestEffort();
       });
     this.activeRuns.set(run.id, promise);
   }

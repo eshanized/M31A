@@ -121,6 +121,21 @@ function asInteger(value: unknown, field: string, min: number): number {
   return value;
 }
 
+function asSafeInteger(
+  value: unknown,
+  field: string,
+  min: number,
+): number {
+  if (
+    typeof value !== 'number' ||
+    !Number.isSafeInteger(value) ||
+    value < min
+  ) {
+    fail(`${field} must be a safe integer >= ${min}`);
+  }
+  return value;
+}
+
 function asStringArray(value: unknown, field: string): string[] {
   return asArray(value, field).map((item, index) =>
     asString(item, `${field}[${index}]`),
@@ -255,10 +270,10 @@ function parseRun(value: unknown, field: string): TeamRunRecord {
     taskId: asOptionalString(raw['taskId'], `${field}.taskId`),
     status: asEnum(raw['status'], `${field}.status`, RUN_STATUSES),
     message: asString(raw['message'], `${field}.message`),
-    priority: asInteger(
+    priority: asSafeInteger(
       raw['priority'],
       `${field}.priority`,
-      Number.NEGATIVE_INFINITY,
+      Number.MIN_SAFE_INTEGER,
     ),
     createdAt: asString(raw['createdAt'], `${field}.createdAt`),
     startedAt: asOptionalString(raw['startedAt'], `${field}.startedAt`),
@@ -266,6 +281,42 @@ function parseRun(value: unknown, field: string): TeamRunRecord {
     result: asOptionalString(raw['result'], `${field}.result`),
     error: asOptionalString(raw['error'], `${field}.error`),
   };
+}
+
+function validateTaskDependencyGraph(tasks: TeamTask[]): void {
+  const byId = new Map(tasks.map((task) => [task.id, task]));
+  const visiting = new Set<string>();
+  const visited = new Set<string>();
+  const path: string[] = [];
+
+  const visit = (taskId: string): void => {
+    if (visited.has(taskId)) {
+      return;
+    }
+    if (visiting.has(taskId)) {
+      const cycleStart = path.indexOf(taskId);
+      const cycle = [...path.slice(cycleStart), taskId];
+      fail(`task dependency cycle detected: ${cycle.join(' -> ')}`);
+    }
+    const task = byId.get(taskId);
+    if (!task) {
+      return;
+    }
+    visiting.add(taskId);
+    path.push(taskId);
+    for (const dependencyId of task.dependsOn) {
+      if (byId.has(dependencyId)) {
+        visit(dependencyId);
+      }
+    }
+    path.pop();
+    visiting.delete(taskId);
+    visited.add(taskId);
+  };
+
+  for (const task of tasks) {
+    visit(task.id);
+  }
 }
 
 /**
@@ -306,6 +357,7 @@ export function parseTeamState(value: unknown): TeamState {
     tasks.map((task) => task.id),
     'tasks',
   );
+  validateTaskDependencyGraph(tasks);
 
   const mailbox = asArray(raw['mailbox'], 'mailbox').map((message, index) =>
     parseMessage(message, `mailbox[${index}]`),
@@ -374,7 +426,7 @@ export function parseTeamState(value: unknown): TeamState {
     teamId,
     teamName,
     leadId,
-    maxConcurrentRuns: asInteger(
+    maxConcurrentRuns: asSafeInteger(
       raw['maxConcurrentRuns'],
       'maxConcurrentRuns',
       1,

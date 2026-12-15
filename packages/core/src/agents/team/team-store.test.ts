@@ -164,3 +164,84 @@ describe('team store: atomic file persistence', () => {
     ).rejects.toThrow();
   });
 });
+
+
+describe('team store: task dependency graph validation', () => {
+  const makeTask = (
+    id: string,
+    dependsOn: string[],
+  ): TeamState['tasks'][number] => ({
+    id,
+    title: id,
+    description: id,
+    status: 'pending',
+    createdBy: 'lead',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    dependsOn,
+  });
+
+  it('rejects cycles in persisted task graphs', () => {
+    expect(() =>
+      parseTeamState(
+        makeState({
+          tasks: [
+            makeTask('task_0001', ['task_0002']),
+            makeTask('task_0002', ['task_0001']),
+          ],
+        }),
+      ),
+    ).toThrow(/task dependency cycle detected/);
+
+    expect(() =>
+      parseTeamState(
+        makeState({
+          tasks: [
+            makeTask('task_0001', ['task_0002']),
+            makeTask('task_0002', ['task_0003']),
+            makeTask('task_0003', ['task_0001']),
+          ],
+        }),
+      ),
+    ).toThrow(/task dependency cycle detected/);
+  });
+
+  it('continues to accept genuinely missing dependency IDs', () => {
+    expect(() =>
+      parseTeamState(
+        makeState({
+          tasks: [makeTask('task_0001', ['task_9999'])],
+        }),
+      ),
+    ).not.toThrow();
+  });
+});
+
+
+describe('team store: numeric scheduler validation', () => {
+  it('rejects unsafe persisted concurrency and run priority values', () => {
+    expect(() =>
+      parseTeamState(
+        makeState({ maxConcurrentRuns: Number.MAX_SAFE_INTEGER + 1 }),
+      ),
+    ).toThrow(/maxConcurrentRuns must be a safe integer/);
+
+    expect(() =>
+      parseTeamState(
+        makeState({
+          runs: [
+            {
+              id: 'run_00001',
+              agentId: 'lead',
+              status: 'queued',
+              message: 'invalid priority',
+              priority: Number.MAX_SAFE_INTEGER + 1,
+              createdAt: '2026-01-01T00:00:00.000Z',
+            },
+          ],
+          counters: { task: 0, message: 0, log: 0, run: 1 },
+        }),
+      ),
+    ).toThrow(/runs\[0\]\.priority must be a safe integer/);
+  });
+});
