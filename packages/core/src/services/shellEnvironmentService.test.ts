@@ -595,6 +595,60 @@ describe('createShellEnvironmentResolver', () => {
     expect(spawn).toHaveBeenCalledTimes(18);
   });
 
+  it('terminates an in-flight login-shell probe when its only caller aborts', async () => {
+    const firstChild = createChild();
+    const retryChild = createChild();
+    const spawn = vi
+      .fn()
+      .mockReturnValueOnce(firstChild)
+      .mockReturnValueOnce(retryChild);
+    const resolver = createResolver(spawn as unknown as LoginShellSpawn);
+    const env = { SHELL: '/bin/bash', PATH: '/app/bin' };
+    const controller = new AbortController();
+
+    const pending = resolver(env, controller.signal);
+    expect(spawn).toHaveBeenCalledOnce();
+
+    controller.abort();
+
+    await expect(pending).resolves.toEqual(env);
+    expect(firstChild.kill).toHaveBeenCalledWith('SIGTERM');
+
+    // An aborted probe must not poison the cache for the next command.
+    const retry = resolver(env);
+    expect(spawn).toHaveBeenCalledTimes(2);
+    retryChild.emit('close', 0, null);
+    await expect(retry).resolves.toEqual(env);
+  });
+
+  it('keeps a shared login-shell probe alive while another caller is waiting', async () => {
+    const child = createChild();
+    const spawn = vi.fn(
+      (_file: string, _args: string[], _options: SpawnOptions) => child,
+    );
+    const resolver = createResolver(spawn as unknown as LoginShellSpawn);
+    const env = { SHELL: '/bin/bash', PATH: '/app/bin' };
+    const controller = new AbortController();
+
+    const cancelledCaller = resolver(env, controller.signal);
+    const activeCaller = resolver(env);
+    expect(spawn).toHaveBeenCalledOnce();
+
+    controller.abort();
+
+    await expect(cancelledCaller).resolves.toEqual(env);
+    expect(child.kill).not.toHaveBeenCalled();
+
+    child.stdout?.emit(
+      'data',
+      Buffer.from(`${MARKER}/login/bin:/app/bin\\n`),
+    );
+    child.emit('close', 0, null);
+    await expect(activeCaller).resolves.toMatchObject({
+      PATH: '/login/bin:/app/bin',
+    });
+  });
+
   it('uses default resolver options and process.env', async () => {
     const previousSkip = process.env['M31A_SKIP_LOGIN_SHELL_PATH'];
     process.env['M31A_SKIP_LOGIN_SHELL_PATH'] = '1';

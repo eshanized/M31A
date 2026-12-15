@@ -585,6 +585,7 @@ export class ShellExecutionService {
     shellExecutionConfig: ShellExecutionConfig,
     isInteractive: boolean,
     usingPty: boolean,
+    abortSignal: AbortSignal,
   ): Promise<{
     program: string;
     args: string[];
@@ -612,8 +613,11 @@ export class ShellExecutionService {
 
     const configuredEnv = shellExecutionConfig.env ?? process.env;
     const sourceEnv = shellExecutionConfig.discoverLoginShellPath
-      ? await resolveShellEnvironment(configuredEnv)
+      ? await resolveShellEnvironment(configuredEnv, abortSignal)
       : configuredEnv;
+    if (abortSignal.aborted) {
+      throw new Error('Operation cancelled by user.');
+    }
     const resolvedExecutable =
       resolveExecutable(executable, sourceEnv['PATH']) ?? executable;
 
@@ -754,6 +758,9 @@ export class ShellExecutionService {
     }
 
     // 3. Prepare Sandboxed Command
+    if (abortSignal.aborted) {
+      throw new Error('Operation cancelled by user.');
+    }
     const sandboxedCommand = await sandboxManager.prepareCommand({
       command: resolvedExecutable,
       args: spawnArgs,
@@ -801,6 +808,7 @@ export class ShellExecutionService {
         shellExecutionConfig,
         isInteractive,
         false,
+        abortSignal,
       );
       cmdCleanup = prepared.cleanup;
       if (abortSignal.aborted) {
@@ -1439,6 +1447,7 @@ export class ShellExecutionService {
         shellExecutionConfig,
         true,
         true,
+        abortSignal,
       );
       cmdCleanup = prepared.cleanup;
       if (abortSignal.aborted) {

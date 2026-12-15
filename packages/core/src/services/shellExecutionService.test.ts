@@ -351,7 +351,10 @@ describe('ShellExecutionService', () => {
         { ...shellExecutionConfig, discoverLoginShellPath: true },
       );
 
-      expect(mockResolveShellEnvironment).toHaveBeenCalledWith(process.env);
+      expect(mockResolveShellEnvironment).toHaveBeenCalledWith(
+        process.env,
+        expect.any(AbortSignal),
+      );
       expect(mockResolveExecutable).toHaveBeenCalledWith(
         'bash',
         `/login/bin${path.delimiter}/test/path`,
@@ -416,7 +419,10 @@ describe('ShellExecutionService', () => {
         },
       );
 
-      expect(mockResolveShellEnvironment).toHaveBeenCalledWith(hostEnv);
+      expect(mockResolveShellEnvironment).toHaveBeenCalledWith(
+        hostEnv,
+        expect.any(AbortSignal),
+      );
       const spawnOptions = mockPtySpawn.mock.calls[0]?.[2] as {
         env?: NodeJS.ProcessEnv;
       };
@@ -445,7 +451,10 @@ describe('ShellExecutionService', () => {
         },
       );
 
-      expect(mockResolveShellEnvironment).toHaveBeenCalledWith(process.env);
+      expect(mockResolveShellEnvironment).toHaveBeenCalledWith(
+        process.env,
+        expect.any(AbortSignal),
+      );
       const spawnOptions = mockPtySpawn.mock.calls[0]?.[2] as {
         env?: NodeJS.ProcessEnv;
       };
@@ -3547,6 +3556,58 @@ describe('Windows ConPTY exit desynchronization and hang regression (#25166)', (
       expect(result.aborted).toBe(true);
       expect(result.executionMethod).toBe('none');
     });
+
+    it.each([false, true])(
+      'does not start sandbox preparation when login-shell discovery is cancelled (PTY: %s)',
+      async (shouldUseNodePty) => {
+        const manager = new NoopSandboxManager();
+        const prepareCommand = vi.spyOn(manager, 'prepareCommand');
+        let signalDiscoveryStarted!: () => void;
+        let finishDiscovery!: () => void;
+        const discoveryStarted = new Promise<void>((resolve) => {
+          signalDiscoveryStarted = resolve;
+        });
+        const pendingDiscovery = new Promise<void>((resolve) => {
+          finishDiscovery = resolve;
+        });
+        const controller = new AbortController();
+        mockResolveShellEnvironment.mockImplementationOnce(
+          async (env: NodeJS.ProcessEnv, signal: AbortSignal) => {
+            expect(signal).toBe(controller.signal);
+            signalDiscoveryStarted();
+            await pendingDiscovery;
+            return { ...env };
+          },
+        );
+
+        const execution = ShellExecutionService.execute(
+          'must-not-run',
+          '/test/dir',
+          onOutputEventMock,
+          controller.signal,
+          shouldUseNodePty,
+          {
+            ...shellExecutionConfig,
+            discoverLoginShellPath: true,
+            sandboxManager: manager,
+          },
+        );
+
+        await discoveryStarted;
+        controller.abort();
+        finishDiscovery();
+
+        const handle = await execution;
+        const result = await handle.result;
+
+        expect(prepareCommand).not.toHaveBeenCalled();
+        expect(mockCpSpawn).not.toHaveBeenCalled();
+        expect(mockPtySpawn).not.toHaveBeenCalled();
+        expect(handle.pid).toBeUndefined();
+        expect(result.aborted).toBe(true);
+        expect(result.executionMethod).toBe('none');
+      },
+    );
 
     it('does not spawn a child process when cancellation happens during preparation', async () => {
       const manager = new NoopSandboxManager();
