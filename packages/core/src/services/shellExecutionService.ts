@@ -1502,9 +1502,6 @@ export class ShellExecutionService {
         }
       });
       disposables.push(earlyExitListener);
-      if (abortedBeforeSpawn || abortSignal.aborted) {
-        abortHandler();
-      }
 
       const masterFd = pty.fd;
       const ptsName = pty.ptsName;
@@ -2036,6 +2033,10 @@ export class ShellExecutionService {
           // Ignore
         }
       });
+
+      if (abortSignal.aborted) {
+        return this.createCancelledBeforeSpawnHandle();
+      }
 
       const isPtyCreationFailure =
         error?.message?.includes('posix_spawnp failed') ||
