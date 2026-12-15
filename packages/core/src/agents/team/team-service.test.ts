@@ -876,7 +876,7 @@ describe('durable team: issue #158 lifecycle invariants', () => {
       let active = 0;
       let peak = 0;
       let nested: TeamRunRecord | undefined;
-      let teamRef: ReturnType<typeof createTeam> | undefined;
+      const teamRef: { current?: ReturnType<typeof createTeam> } = {};
       const team = createTeam({
         teamName: `reentrant-event-${limit}`,
         maxConcurrentRuns: limit,
@@ -886,7 +886,7 @@ describe('durable team: issue #158 lifecycle invariants', () => {
             event.run.agentId === 'alice' &&
             !nested
           ) {
-            nested = teamRef!.startRun({
+            nested = teamRef.current!.startRun({
               agentId: 'bob',
               message: 'nested',
             });
@@ -905,7 +905,7 @@ describe('durable team: issue #158 lifecycle invariants', () => {
           return 'done';
         },
       });
-      teamRef = team;
+      teamRef.current = team;
       team.spawnTeammate({ id: 'alice' });
       team.spawnTeammate({ id: 'bob' });
 
@@ -937,7 +937,7 @@ describe('durable team: issue #158 lifecycle invariants', () => {
     async (limit) => {
       const releases = new Map<string, () => void>();
       let nested: TeamRunRecord | undefined;
-      let teamRef: ReturnType<typeof createTeam> | undefined;
+      const teamRef: { current?: ReturnType<typeof createTeam> } = {};
       let active = 0;
       let peak = 0;
       const team = createTeam({
@@ -945,7 +945,7 @@ describe('durable team: issue #158 lifecycle invariants', () => {
         maxConcurrentRuns: limit,
         runHandler: async (run) => {
           if (run.agentId === 'alice' && !nested) {
-            nested = teamRef!.startRun({
+            nested = teamRef.current!.startRun({
               agentId: 'bob',
               message: 'nested',
             });
@@ -960,7 +960,7 @@ describe('durable team: issue #158 lifecycle invariants', () => {
           });
         },
       });
-      teamRef = team;
+      teamRef.current = team;
       team.spawnTeammate({ id: 'alice' });
       team.spawnTeammate({ id: 'bob' });
 
@@ -1083,7 +1083,7 @@ describe('durable team: concurrency reservation release', () => {
   it.each(['failure', 'cancellation'] as const)(
     'dispatches queued work after the active handler %s',
     async (outcome) => {
-      let teamRef: ReturnType<typeof createTeam> | undefined;
+      const teamRef: { current?: ReturnType<typeof createTeam> } = {};
       let nested: TeamRunRecord | undefined;
       const team = createTeam({
         teamName: `reservation-release-${outcome}`,
@@ -1094,7 +1094,7 @@ describe('durable team: concurrency reservation release', () => {
             event.run.agentId === 'alice' &&
             !nested
           ) {
-            nested = teamRef!.startRun({
+            nested = teamRef.current!.startRun({
               agentId: 'bob',
               message: 'queued work',
             });
@@ -1115,7 +1115,7 @@ describe('durable team: concurrency reservation release', () => {
           return;
         },
       });
-      teamRef = team;
+      teamRef.current = team;
       team.spawnTeammate({ id: 'alice' });
       team.spawnTeammate({ id: 'bob' });
 
