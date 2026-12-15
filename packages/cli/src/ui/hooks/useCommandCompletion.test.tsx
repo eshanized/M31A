@@ -14,7 +14,11 @@ import {
   useCommandCompletion,
   CompletionMode,
 } from './useCommandCompletion.js';
-import type { CommandContext, SlashCommand } from '../commands/types.js';
+import {
+  CommandKind,
+  type CommandContext,
+  type SlashCommand,
+} from '../commands/types.js';
 import type { Config } from '@m31a/core';
 import { useTextBuffer } from '../components/shared/text-buffer.js';
 import type { Suggestion } from '../components/SuggestionsDisplay.js';
@@ -1059,6 +1063,51 @@ describe('useCommandCompletion', () => {
           }),
         );
       });
+    });
+
+    it('should allow inserting multiple @skill selections in one prompt without replacing prior ones', async () => {
+      setupMocks({
+        atSuggestions: [
+          {
+            label: 'code-reviewer',
+            value: 'code-reviewer',
+            commandKind: CommandKind.SKILL,
+          },
+          {
+            label: 'docs writer',
+            value: 'docs writer',
+            insertValue: 'docs\\ writer',
+            commandKind: CommandKind.SKILL,
+          },
+        ],
+      });
+
+      const { result } = await renderCommandCompletionHook('@code');
+
+      await waitFor(() => {
+        expect(result.current.suggestions.length).toBe(2);
+      });
+
+      act(() => {
+        result.current.handleAutocomplete(0);
+      });
+      expect(result.current.textBuffer.text).toBe('@code-reviewer ');
+
+      act(() => {
+        result.current.textBuffer.insert('@doc');
+      });
+
+      await waitFor(() => {
+        expect(result.current.completionMode).toBe(CompletionMode.AT);
+      });
+
+      act(() => {
+        result.current.handleAutocomplete(1);
+      });
+
+      expect(result.current.textBuffer.text).toBe(
+        '@code-reviewer @docs\\ writer ',
+      );
     });
   });
 });

@@ -4,6 +4,8 @@ import * as path from 'node:path';
 import {
   FileSearchFactory,
   escapePath,
+  unescapePath,
+  getAvailableSkills,
   FileDiscoveryService,
   type Config,
   type FileSearch,
@@ -109,6 +111,11 @@ interface ResourceSuggestionCandidate {
   suggestion: Suggestion;
 }
 
+interface SkillSuggestionCandidate {
+  searchKey: string;
+  suggestion: Suggestion;
+}
+
 function buildResourceCandidates(
   config?: Config,
 ): ResourceSuggestionCandidate[] {
@@ -143,6 +150,61 @@ function buildAgentCandidates(config?: Config): Suggestion[] {
     value: def.name,
     commandKind: CommandKind.AGENT,
   }));
+}
+
+function buildSkillCandidates(config?: Config): SkillSuggestionCandidate[] {
+  if (!config) {
+    return [];
+  }
+
+  return getAvailableSkills(config).map((skill) => ({
+    searchKey: skill.name.toLowerCase(),
+    suggestion: {
+      label: skill.name,
+      value: escapePath(skill.name),
+      description: skill.description,
+      commandKind: CommandKind.SKILL,
+    },
+  }));
+}
+
+function normalizeSkillSearchPattern(pattern: string): string {
+  let normalized = unescapePath(pattern).trim();
+  if (normalized.startsWith('"')) {
+    normalized = normalized.slice(1);
+  }
+  if (normalized.endsWith('"')) {
+    normalized = normalized.slice(0, -1);
+  }
+  return normalized.toLowerCase();
+}
+
+async function searchSkillCandidates(
+  pattern: string,
+  candidates: SkillSuggestionCandidate[],
+): Promise<Suggestion[]> {
+  if (candidates.length === 0) {
+    return [];
+  }
+
+  const normalizedPattern = normalizeSkillSearchPattern(pattern);
+  if (!normalizedPattern) {
+    return candidates
+      .slice(0, MAX_SUGGESTIONS_TO_SHOW)
+      .map((candidate) => candidate.suggestion);
+  }
+
+  const fzf = new AsyncFzf(candidates, {
+    selector: (candidate: SkillSuggestionCandidate) => candidate.searchKey,
+  });
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
+  const results: Array<{ item: SkillSuggestionCandidate }> = await fzf.find(
+    normalizedPattern,
+    {
+      limit: MAX_SUGGESTIONS_TO_SHOW,
+    },
+  );
+  return results.map((result) => result.item.suggestion);
 }
 
 async function searchResourceCandidates(
@@ -437,12 +499,19 @@ export function useAtCompletion(props: UseAtCompletionProps): void {
           agentCandidates,
         );
 
-        // Re-check after resource/agent searches which are not abort-aware
+        const skillCandidates = buildSkillCandidates(config);
+        const skillSuggestions = await searchSkillCandidates(
+          currentPattern ?? '',
+          skillCandidates,
+        );
+
+        // Re-check after resource/agent/skill searches which are not abort-aware
         if (controller.signal.aborted) {
           return;
         }
 
         const combinedSuggestions = [
+          ...skillSuggestions,
           ...agentSuggestions,
           ...fileSuggestions,
           ...resourceSuggestions,

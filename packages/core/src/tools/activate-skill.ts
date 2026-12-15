@@ -16,6 +16,11 @@ import { ACTIVATE_SKILL_TOOL_NAME } from './tool-names.js';
 import { ToolErrorType } from './tool-error.js';
 import { getActivateSkillDefinition } from './definitions/coreTools.js';
 import { resolveToolDeclaration } from './definitions/resolver.js';
+import {
+  buildSkillConfirmationDetails,
+  formatActivatedSkillXml,
+  resolveSkillReference,
+} from '../skills/skillPreparation.js';
 
 /**
  * Parameters for the ActivateSkill tool
@@ -45,9 +50,9 @@ class ActivateSkillToolInvocation extends BaseToolInvocation<
 
   getDescription(): string {
     const skillName = this.params.name;
-    const skill = this.config.getSkillManager().getSkill(skillName);
-    if (skill) {
-      return `"${skillName}": ${skill.description}`;
+    const resolved = resolveSkillReference(this.config, skillName);
+    if (resolved.ok) {
+      return `"${resolved.skill.name}": ${resolved.skill.description}`;
     }
     return `"${skillName}" (?) unknown skill`;
   }
@@ -71,11 +76,13 @@ class ActivateSkillToolInvocation extends BaseToolInvocation<
     }
 
     const skillName = this.params.name;
-    const skill = this.config.getSkillManager().getSkill(skillName);
+    const resolved = resolveSkillReference(this.config, skillName);
 
-    if (!skill) {
+    if (!resolved.ok) {
       return false;
     }
+
+    const skill = resolved.skill;
 
     if (skill.isBuiltin) {
       return false;
@@ -85,43 +92,34 @@ class ActivateSkillToolInvocation extends BaseToolInvocation<
       skill.location,
     );
 
-    const confirmationDetails: ToolCallConfirmationDetails = {
-      type: 'info',
-      title: `Activate Skill: ${skillName}`,
-      prompt: `You are about to enable the specialized agent skill **${skillName}**.
-
-**Description:**
-${skill.description}
-
-**Resources to be shared with the model:**
-${folderStructure}`,
-      onConfirm: async (outcome: ToolConfirmationOutcome) => {
+    return buildSkillConfirmationDetails(
+      skill,
+      folderStructure,
+      async (outcome: ToolConfirmationOutcome) => {
         await this.publishPolicyUpdate(outcome);
       },
-    };
-    return confirmationDetails;
+    );
   }
 
   async execute({ abortSignal: _signal }: ExecuteOptions): Promise<ToolResult> {
     const skillName = this.params.name;
     const skillManager = this.config.getSkillManager();
-    const skill = skillManager.getSkill(skillName);
+    const resolved = resolveSkillReference(this.config, skillName);
 
-    if (!skill) {
-      const skills = skillManager.getSkills();
-      const availableSkills = skills.map((s) => s.name).join(', ');
-      const errorMessage = `Skill "${skillName}" not found. Available skills are: ${availableSkills}`;
+    if (!resolved.ok) {
       return {
-        llmContent: `Error: ${errorMessage}`,
-        returnDisplay: `Error: ${errorMessage}`,
+        llmContent: `Error: ${resolved.message}`,
+        returnDisplay: `Error: ${resolved.message}`,
         error: {
-          message: errorMessage,
+          message: resolved.message,
           type: ToolErrorType.INVALID_TOOL_PARAMS,
         },
       };
     }
 
-    skillManager.activateSkill(skillName);
+    const skill = resolved.skill;
+
+    skillManager.activateSkill(skill.name);
 
     // Add the skill's directory to the workspace context so the agent has permission
     // to read its bundled resources.
@@ -134,16 +132,12 @@ ${folderStructure}`,
     );
 
     return {
-      llmContent: `<activated_skill name="${skillName}">
-  <instructions>
-    ${skill.body}
-  </instructions>
-
-  <available_resources>
-    ${folderStructure}
-  </available_resources>
-</activated_skill>`,
-      returnDisplay: `Skill **${skillName}** activated. Resources loaded from \`${path.dirname(skill.location)}\`:\n\n${folderStructure}`,
+      llmContent: formatActivatedSkillXml(
+        skill.name,
+        skill.body,
+        folderStructure,
+      ),
+      returnDisplay: `Skill **${skill.name}** activated. Resources loaded from \`${path.dirname(skill.location)}\`:\n\n${folderStructure}`,
     };
   }
 }

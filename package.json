@@ -61,7 +61,7 @@
     "test:perf:update-baselines": "cross-env UPDATE_PERF_BASELINES=true vitest run --root ./tests/perf-tests",
     "test:integration:sandbox:docker": "cross-env M31A_SANDBOX=docker npm run build:sandbox && cross-env M31A_SANDBOX=docker vitest run --root ./tests/integration-tests",
     "test:integration:sandbox:podman": "cross-env M31A_SANDBOX=podman vitest run --root ./tests/integration-tests",
-    "lint": "cross-env NODE_OPTIONS=\"--max-old-space-size=8192\" eslint . --cache --max-warnings 0",
+    "lint": "node scripts/run-eslint.js",
     "lint:fix": "eslint . --fix --ext .ts,.tsx && eslint tests/integration-tests --fix && eslint scripts --fix && npm run format",
     "lint:ci": "npm run lint:all",
     "lint:all": "node scripts/lint.js",

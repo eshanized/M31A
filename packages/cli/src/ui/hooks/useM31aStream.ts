@@ -48,6 +48,7 @@ import {
   TRUE_EMPTY_RESPONSE_MESSAGE,
   LlmRole,
   ThoughtStreamAccumulator,
+  ROOT_SCHEDULER_ID,
 } from '@m31a/core';
 import type {
   CompletedToolCall,
@@ -64,6 +65,10 @@ import type {
   ToolCallResponseInfo,
   M31aErrorEventValue,
   RetryAttemptPayload,
+  ConfirmSkillActivationsFn,
+  SkillConfirmationDecision,
+  ToolConfirmationResponse,
+  SerializableConfirmationDetails,
 } from '@m31a/core';
 import { type Part, type PartListUnion, FinishReason } from '@m31a/genai';
 import type {
@@ -98,11 +103,13 @@ import {
   type TrackedCompletedToolCall,
   type TrackedCancelledToolCall,
   type TrackedWaitingToolCall,
+  type TrackedScheduledToolCall,
   type TrackedExecutingToolCall,
 } from './useToolScheduler.js';
 import { theme } from '../semantic-colors.js';
 import { getToolGroupBorderAppearance } from '../utils/borderStyles.js';
 import { promises as fs } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { useSessionStats } from '../contexts/SessionContext.js';
 import { useKeypress } from './useKeypress.js';
@@ -1178,6 +1185,159 @@ export const useM31aStream = (
     },
   );
 
+  const createConfirmSkillActivations = useCallback(
+    (promptId: string): ConfirmSkillActivationsFn =>
+      async (items, signal) => {
+        if (items.length === 0) {
+          return { approved: true, decisions: [] };
+        }
+        if (signal.aborted) {
+          return { approved: false, cancelled: true };
+        }
+
+        const messageBus = config.getMessageBus?.();
+        if (!messageBus) {
+          return {
+            approved: false,
+            cancelled: false,
+            error:
+              'Skill confirmation requires an active message bus in interactive mode.',
+          };
+        }
+
+        const batchId = Date.now();
+        const pendingEntries = items.map((item, index) => {
+          const callId = `client-skill-confirm-${batchId}-${index}-${Math.random().toString(16).slice(2)}`;
+          const correlationId = randomUUID();
+          const waitingCall: TrackedWaitingToolCall = {
+            status: CoreToolCallStatus.AwaitingApproval,
+            request: {
+              callId,
+              name: ACTIVATE_SKILL_TOOL_NAME,
+              args: { name: item.skill.name },
+              isClientInitiated: true,
+              prompt_id: promptId,
+              schedulerId: ROOT_SCHEDULER_ID,
+            },
+            // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+            tool: {
+              name: ACTIVATE_SKILL_TOOL_NAME,
+              displayName: 'Activate Skill',
+            } as unknown as TrackedWaitingToolCall['tool'],
+            // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
+            invocation: {
+              getDescription: () =>
+                `"${item.skill.name}": ${item.skill.description}`,
+            } as unknown as TrackedWaitingToolCall['invocation'],
+            correlationId,
+            confirmationDetails:
+              item.confirmationDetails as SerializableConfirmationDetails,
+            schedulerId: ROOT_SCHEDULER_ID,
+          };
+          return {
+            skillName: item.skill.name,
+            correlationId,
+            waitingCall,
+          };
+        });
+
+        setToolCallsForDisplay(
+          pendingEntries.map((entry) => entry.waitingCall),
+        );
+
+        return new Promise((resolve) => {
+          const decisions: SkillConfirmationDecision[] = [];
+          const pendingByCorrelation = new Map<
+            string,
+            (typeof pendingEntries)[number]
+          >(pendingEntries.map((entry) => [entry.correlationId, entry]));
+          let settled = false;
+
+          const cleanup = () => {
+            messageBus.unsubscribe(
+              MessageBusType.TOOL_CONFIRMATION_RESPONSE,
+              handleResponse,
+            );
+            signal.removeEventListener('abort', handleAbort);
+            setToolCallsForDisplay([]);
+          };
+
+          const finish = (
+            result: Awaited<ReturnType<ConfirmSkillActivationsFn>>,
+          ) => {
+            if (settled) return;
+            settled = true;
+            cleanup();
+            resolve(result);
+          };
+
+          const handleAbort = () => {
+            finish({ approved: false, cancelled: true });
+          };
+
+          const handleResponse = (response: ToolConfirmationResponse) => {
+            const entry = pendingByCorrelation.get(response.correlationId);
+            if (!entry) return;
+
+            const outcome =
+              response.outcome ??
+              (response.confirmed
+                ? ToolConfirmationOutcome.ProceedOnce
+                : ToolConfirmationOutcome.Cancel);
+
+            if (outcome === ToolConfirmationOutcome.Cancel) {
+              const rawReason =
+                response.payload &&
+                'reason' in response.payload &&
+                typeof response.payload.reason === 'string'
+                  ? response.payload.reason.trim()
+                  : undefined;
+              finish({
+                approved: false,
+                cancelled: true,
+                cancelReason: rawReason || undefined,
+              });
+              return;
+            }
+
+            pendingByCorrelation.delete(response.correlationId);
+            decisions.push({ skillName: entry.skillName, outcome });
+
+            if (pendingByCorrelation.size === 0) {
+              finish({ approved: true, decisions });
+              return;
+            }
+
+            setToolCallsForDisplay((prev) =>
+              prev.map((tc) => {
+                if (
+                  tc.request.callId === entry.waitingCall.request.callId &&
+                  tc.status === CoreToolCallStatus.AwaitingApproval
+                ) {
+                  const scheduledCall: TrackedScheduledToolCall = {
+                    status: CoreToolCallStatus.Scheduled,
+                    request: tc.request,
+                    tool: tc.tool,
+                    invocation: tc.invocation,
+                    schedulerId: tc.schedulerId,
+                  };
+                  return scheduledCall;
+                }
+                return tc;
+              }),
+            );
+          };
+
+          signal.addEventListener('abort', handleAbort, { once: true });
+          messageBus.subscribe(
+            MessageBusType.TOOL_CONFIRMATION_RESPONSE,
+            handleResponse,
+          );
+        });
+      },
+    [config, setToolCallsForDisplay],
+  );
+
   const prepareQueryForM31a = useCallback(
     async (
       query: PartListUnion,
@@ -1273,6 +1433,7 @@ export const useM31aStream = (
             messageId: userMessageTimestamp,
             signal: abortSignal,
             escapePastedAtSymbols: settings.merged.ui?.escapePastedAtSymbols,
+            confirmSkillActivations: createConfirmSkillActivations(prompt_id),
           });
           if (atCommandResult.error) {
             onDebugMessage(atCommandResult.error);
@@ -1309,6 +1470,7 @@ export const useM31aStream = (
       logger,
       shellModeActive,
       scheduleToolCalls,
+      createConfirmSkillActivations,
       settings,
     ],
   );

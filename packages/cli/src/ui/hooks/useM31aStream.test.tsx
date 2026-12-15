@@ -5746,4 +5746,433 @@ describe('useM31aStream', () => {
       );
     });
   });
+
+  describe('multi-skill stream lifecycle', () => {
+    it('submits all explicitly attached skills in one model request while keeping raw displayContent', async () => {
+      const prompt =
+        '@code-reviewer @docs-writer @ci\n\nReview changes, update docs, and check CI.';
+      const multiSkillParts: Part[] = [
+        {
+          text: '<activated_skill name="code-reviewer">review</activated_skill>',
+        },
+        { text: '<activated_skill name="docs-writer">docs</activated_skill>' },
+        { text: '<activated_skill name="ci">ci</activated_skill>' },
+        { text: prompt },
+      ];
+
+      handleAtCommandSpy.mockImplementationOnce(async () => ({
+        processedQuery: multiSkillParts,
+      }));
+
+      mockSendMessageStream.mockReturnValue(
+        (async function* () {
+          yield {
+            type: ServerM31aEventType.Content,
+            value: 'Completed all three reviews.',
+          };
+          yield {
+            type: ServerM31aEventType.Finished,
+            value: { reason: 'STOP' },
+          };
+        })(),
+      );
+
+      const { result } = await renderTestHook();
+
+      await act(async () => {
+        await result.current.submitQuery(prompt);
+      });
+
+      await waitFor(() => {
+        expect(handleAtCommandSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            query: prompt,
+            confirmSkillActivations: expect.any(Function),
+          }),
+        );
+        expect(mockAddItem).toHaveBeenCalledWith(
+          expect.objectContaining({
+            type: MessageType.USER,
+            text: prompt,
+          }),
+          expect.any(Number),
+        );
+        expect(mockSendMessageStream).toHaveBeenCalledWith(
+          multiSkillParts,
+          expect.any(AbortSignal),
+          expect.any(String),
+          undefined,
+          prompt,
+        );
+      });
+    });
+
+    it('routes non-builtin @skill confirmation through UI toolCalls + MessageBus and aborts submission on cancel', async () => {
+      const { MessageBus, PolicyEngine } =
+        await vi.importActual<typeof import('@m31a/core')>('@m31a/core');
+      const realPolicy = new PolicyEngine({
+        approvalMode: ApprovalMode.DEFAULT,
+      });
+      const realBus = new MessageBus(realPolicy);
+      (mockConfig.getMessageBus as Mock).mockReturnValue(realBus);
+
+      const displayedUpdates: TrackedToolCall[][] = [];
+      let activeOnComplete:
+        | ((tools: CompletedToolCall[]) => Promise<void>)
+        | null = null;
+      const client = mockConfig.getM31aClient();
+
+      mockUseToolScheduler.mockImplementation((onComplete) => {
+        activeOnComplete = onComplete;
+        return [
+          [],
+          mockScheduleToolCalls,
+          mockMarkToolsAsSubmitted,
+          (
+            updater:
+              | TrackedToolCall[]
+              | ((prev: TrackedToolCall[]) => TrackedToolCall[]),
+          ) => {
+            const next = typeof updater === 'function' ? updater([]) : updater;
+            displayedUpdates.push(next);
+          },
+          mockCancelAllToolCalls,
+          0,
+        ];
+      });
+
+      const { result } = await renderHookWithProviders(() =>
+        useM31aStream(
+          client,
+          emptyHistory,
+          mockAddItem as unknown as UseHistoryManagerReturn['addItem'],
+          mockConfig,
+          mockLoadedSettings,
+          mockOnDebugMessage,
+          mockHandleSlashCommand as unknown as (
+            cmd: PartListUnion,
+          ) => Promise<SlashCommandProcessorResult | false>,
+          false,
+          mockGetPreferredEditor,
+          mockOnAuthError,
+          mockPerformMemoryRefresh,
+          false,
+          mockSetModelSwitchedFromQuotaError,
+          mockOnCancelSubmit,
+          mockSetShellInputFocused,
+          80,
+          24,
+        ),
+      );
+      expect(activeOnComplete).toBeDefined();
+
+      // Test 1: Approval allows submission
+      handleAtCommandSpy.mockImplementationOnce(
+        async ({ confirmSkillActivations, signal }) => {
+          const confirmed = await confirmSkillActivations!(
+            [
+              {
+                skill: {
+                  name: 'docs-writer',
+                  description: 'Writes docs',
+                  location: '/tmp/docs-writer/SKILL.md',
+                  body: 'Write docs.',
+                  isBuiltin: false,
+                },
+                folderStructure: 'SKILL.md',
+                confirmationDetails: {
+                  type: 'info',
+                  title: 'Activate Skill: docs-writer',
+                  prompt: 'Allow skill "docs-writer"?',
+                  onConfirm: vi.fn().mockResolvedValue(undefined),
+                },
+              },
+            ],
+            signal,
+          );
+          return {
+            processedQuery: confirmed.approved
+              ? [{ text: 'approved prompt' }]
+              : null,
+            cancelled: !confirmed.approved,
+          };
+        },
+      );
+
+      mockSendMessageStream.mockReturnValue(
+        (async function* () {
+          yield { type: ServerM31aEventType.Content, value: 'Done' };
+          yield {
+            type: ServerM31aEventType.Finished,
+            value: { reason: 'STOP' },
+          };
+        })(),
+      );
+
+      const submitApprove = result.current.submitQuery('@docs-writer help');
+      await waitFor(() => {
+        expect(
+          displayedUpdates.some((batch) =>
+            batch.some(
+              (tc) =>
+                tc.request.name === ACTIVATE_SKILL_TOOL_NAME &&
+                tc.status === CoreToolCallStatus.AwaitingApproval,
+            ),
+          ),
+        ).toBe(true);
+      });
+
+      const waitingCall = displayedUpdates
+        .flat()
+        .find(
+          (tc) =>
+            tc.request.name === ACTIVATE_SKILL_TOOL_NAME &&
+            tc.status === CoreToolCallStatus.AwaitingApproval,
+        ) as TrackedWaitingToolCall & { correlationId?: string };
+      const details = waitingCall.confirmationDetails as {
+        onConfirm?: (outcome: ToolConfirmationOutcome) => Promise<void>;
+      };
+      await details.onConfirm?.(ToolConfirmationOutcome.ProceedOnce);
+      if (waitingCall.correlationId) {
+        await realBus.publish({
+          type: MessageBusType.TOOL_CONFIRMATION_RESPONSE,
+          correlationId: waitingCall.correlationId,
+          confirmed: true,
+          outcome: ToolConfirmationOutcome.ProceedOnce,
+        });
+      }
+
+      await act(async () => {
+        await submitApprove;
+      });
+      expect(mockSendMessageStream).toHaveBeenCalledTimes(1);
+
+      // Test 2: Cancellation stops submission completely
+      mockSendMessageStream.mockClear();
+      displayedUpdates.length = 0;
+
+      handleAtCommandSpy.mockImplementationOnce(
+        async ({ confirmSkillActivations, signal }) => {
+          const confirmed = await confirmSkillActivations!(
+            [
+              {
+                skill: {
+                  name: 'docs-writer',
+                  description: 'Writes docs',
+                  location: '/tmp/docs-writer/SKILL.md',
+                  body: 'Write docs.',
+                  isBuiltin: false,
+                },
+                folderStructure: 'SKILL.md',
+                confirmationDetails: {
+                  type: 'info',
+                  title: 'Activate Skill: docs-writer',
+                  prompt: 'Allow skill "docs-writer"?',
+                  onConfirm: vi.fn().mockResolvedValue(undefined),
+                },
+              },
+            ],
+            signal,
+          );
+          return {
+            processedQuery: confirmed.approved
+              ? [{ text: 'should not send' }]
+              : null,
+            cancelled: !confirmed.approved,
+          };
+        },
+      );
+
+      const submitCancel = result.current.submitQuery('@docs-writer help');
+      await waitFor(() => {
+        expect(
+          displayedUpdates.some((batch) =>
+            batch.some(
+              (tc) =>
+                tc.request.name === ACTIVATE_SKILL_TOOL_NAME &&
+                tc.status === CoreToolCallStatus.AwaitingApproval,
+            ),
+          ),
+        ).toBe(true);
+      });
+
+      const waitingCancel = displayedUpdates
+        .flat()
+        .find(
+          (tc) =>
+            tc.request.name === ACTIVATE_SKILL_TOOL_NAME &&
+            tc.status === CoreToolCallStatus.AwaitingApproval,
+        ) as TrackedWaitingToolCall & { correlationId?: string };
+      const cancelDetails = waitingCancel.confirmationDetails as {
+        onConfirm?: (outcome: ToolConfirmationOutcome) => Promise<void>;
+      };
+      await cancelDetails.onConfirm?.(ToolConfirmationOutcome.Cancel);
+      if (waitingCancel.correlationId) {
+        await realBus.publish({
+          type: MessageBusType.TOOL_CONFIRMATION_RESPONSE,
+          correlationId: waitingCancel.correlationId,
+          confirmed: false,
+          outcome: ToolConfirmationOutcome.Cancel,
+        });
+      }
+
+      await act(async () => {
+        await submitCancel;
+      });
+      expect(mockSendMessageStream).not.toHaveBeenCalled();
+
+      // Restore mockMessageBus default
+      (mockConfig.getMessageBus as Mock).mockReturnValue(mockMessageBus);
+    });
+
+    it('schedules multiple autonomous activate_skill calls in one response and forwards all results', async () => {
+      mockSendMessageStream.mockReturnValueOnce(
+        (async function* () {
+          yield {
+            type: ServerM31aEventType.ToolCallRequest,
+            value: {
+              callId: 'skill-call-1',
+              name: ACTIVATE_SKILL_TOOL_NAME,
+              args: { name: 'code-reviewer' },
+              isClientInitiated: false,
+              prompt_id: 'prompt-multi-skill',
+            },
+          };
+          yield {
+            type: ServerM31aEventType.ToolCallRequest,
+            value: {
+              callId: 'skill-call-2',
+              name: ACTIVATE_SKILL_TOOL_NAME,
+              args: { name: 'docs-writer' },
+              isClientInitiated: false,
+              prompt_id: 'prompt-multi-skill',
+            },
+          };
+          yield {
+            type: ServerM31aEventType.Finished,
+            value: { reason: 'STOP' },
+          };
+        })(),
+      );
+
+      const { result } = await renderTestHook();
+
+      await act(async () => {
+        await result.current.submitQuery('Activate both skills as needed.');
+      });
+
+      expect(mockScheduleToolCalls).toHaveBeenCalledWith(
+        [
+          expect.objectContaining({
+            callId: 'skill-call-1',
+            name: ACTIVATE_SKILL_TOOL_NAME,
+            args: { name: 'code-reviewer' },
+          }),
+          expect.objectContaining({
+            callId: 'skill-call-2',
+            name: ACTIVATE_SKILL_TOOL_NAME,
+            args: { name: 'docs-writer' },
+          }),
+        ],
+        expect.any(AbortSignal),
+      );
+
+      mockSendMessageStream.mockClear();
+      mockSendMessageStream.mockReturnValueOnce(
+        (async function* () {
+          yield { type: ServerM31aEventType.Content, value: 'All done.' };
+          yield {
+            type: ServerM31aEventType.Finished,
+            value: { reason: 'STOP' },
+          };
+        })(),
+      );
+
+      await act(async () => {
+        await capturedOnComplete?.([
+          {
+            request: {
+              callId: 'skill-call-1',
+              name: ACTIVATE_SKILL_TOOL_NAME,
+              args: { name: 'code-reviewer' },
+              isClientInitiated: false,
+              prompt_id: 'prompt-multi-skill',
+            },
+            status: CoreToolCallStatus.Success,
+            tool: { isOutputMarkdown: true } as AnyDeclarativeTool,
+            invocation: {
+              getDescription: () => 'Activating skill code-reviewer',
+            } as unknown as AnyToolInvocation,
+            response: {
+              callId: 'skill-call-1',
+              responseParts: [
+                {
+                  functionResponse: {
+                    id: 'skill-call-1',
+                    name: ACTIVATE_SKILL_TOOL_NAME,
+                    response: { output: 'code-reviewer activated' },
+                  },
+                },
+              ],
+              resultDisplay: 'Activated code-reviewer',
+              error: undefined,
+              errorType: undefined,
+            },
+          } as unknown as TrackedCompletedToolCall,
+          {
+            request: {
+              callId: 'skill-call-2',
+              name: ACTIVATE_SKILL_TOOL_NAME,
+              args: { name: 'docs-writer' },
+              isClientInitiated: false,
+              prompt_id: 'prompt-multi-skill',
+            },
+            status: CoreToolCallStatus.Success,
+            tool: { isOutputMarkdown: true } as AnyDeclarativeTool,
+            invocation: {
+              getDescription: () => 'Activating skill code-reviewer',
+            } as unknown as AnyToolInvocation,
+            response: {
+              callId: 'skill-call-2',
+              responseParts: [
+                {
+                  functionResponse: {
+                    id: 'skill-call-2',
+                    name: ACTIVATE_SKILL_TOOL_NAME,
+                    response: { output: 'docs-writer activated' },
+                  },
+                },
+              ],
+              resultDisplay: 'Activated docs-writer',
+              error: undefined,
+              errorType: undefined,
+            },
+          } as unknown as TrackedCompletedToolCall,
+        ]);
+      });
+
+      await waitFor(() => {
+        expect(mockSendMessageStream).toHaveBeenCalledWith(
+          expect.arrayContaining([
+            expect.objectContaining({
+              functionResponse: expect.objectContaining({
+                id: 'skill-call-1',
+                name: ACTIVATE_SKILL_TOOL_NAME,
+              }),
+            }),
+            expect.objectContaining({
+              functionResponse: expect.objectContaining({
+                id: 'skill-call-2',
+                name: ACTIVATE_SKILL_TOOL_NAME,
+              }),
+            }),
+          ]),
+          expect.any(AbortSignal),
+          'prompt-multi-skill',
+          undefined,
+          expect.any(Array),
+        );
+      });
+    });
+  });
 });

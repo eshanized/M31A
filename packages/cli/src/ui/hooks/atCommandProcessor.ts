@@ -1,6 +1,5 @@
 import * as path from 'node:path';
 import type { PartListUnion, PartUnion } from '@m31a/genai';
-import type { AnyToolInvocation, Config } from '@m31a/core';
 import {
   debugLogger,
   getErrorMessage,
@@ -13,6 +12,13 @@ import {
   CoreToolCallStatus,
   resolveAtCommandPath,
   stripLineNumberSuffix,
+  ACTIVATE_SKILL_TOOL_NAME,
+  resolveSkillReference,
+  prepareSkillAttachments,
+  type AnyToolInvocation,
+  type Config,
+  type ConfirmSkillActivationsFn,
+  type SkillResolutionFailureReason,
 } from '@m31a/core';
 import { Buffer } from 'node:buffer';
 import type {
@@ -67,16 +73,19 @@ interface HandleAtCommandParams {
   messageId: number;
   signal: AbortSignal;
   escapePastedAtSymbols?: boolean;
+  confirmSkillActivations?: ConfirmSkillActivationsFn;
 }
 
 interface HandleAtCommandResult {
   processedQuery: PartListUnion | null;
   error?: string;
+  cancelled?: boolean;
 }
 
 interface AtCommandPart {
   type: 'text' | 'atPath';
   content: string;
+  wasQuoted?: boolean;
 }
 
 /**
@@ -113,8 +122,13 @@ function parseAllAtCommands(
     }
 
     // We strip the @ before unescaping so that unescapePath can handle quoted paths correctly on Windows.
-    const atPath = '@' + unescapePath(fullMatch.substring(1));
-    parts.push({ type: 'atPath', content: atPath });
+    const rawToken = fullMatch.substring(1);
+    const wasQuoted =
+      rawToken.length >= 2 &&
+      rawToken.startsWith('"') &&
+      rawToken.endsWith('"');
+    const atPath = '@' + unescapePath(rawToken);
+    parts.push({ type: 'atPath', content: atPath, wasQuoted });
 
     lastIndex = matchIndex + fullMatch.length;
   }
@@ -135,15 +149,44 @@ function parseAllAtCommands(
   );
 }
 
+function extractSkillLookupName(part: AtCommandPart): string {
+  const rawName = part.content.substring(1);
+  if (
+    part.wasQuoted &&
+    rawName.length >= 2 &&
+    rawName.startsWith('"') &&
+    rawName.endsWith('"')
+  ) {
+    return rawName.slice(1, -1);
+  }
+  return rawName;
+}
+
+interface CategorizedSkillPart {
+  part: AtCommandPart;
+  skillName: string;
+}
+
+interface UnavailableSkillPart {
+  part: AtCommandPart;
+  skillName: string;
+  error: string;
+  reason: SkillResolutionFailureReason;
+}
+
 function categorizeAtCommands(
   commandParts: AtCommandPart[],
   config: Config,
 ): {
   agentParts: AtCommandPart[];
+  skillParts: CategorizedSkillPart[];
+  unavailableSkillParts: UnavailableSkillPart[];
   resourceParts: AtCommandPart[];
   fileParts: AtCommandPart[];
 } {
   const agentParts: AtCommandPart[] = [];
+  const skillParts: CategorizedSkillPart[] = [];
+  const unavailableSkillParts: UnavailableSkillPart[] = [];
   const resourceParts: AtCommandPart[] = [];
   const fileParts: AtCommandPart[] = [];
 
@@ -156,17 +199,36 @@ function categorizeAtCommands(
     }
 
     const name = part.content.substring(1);
+    const skillLookupName = extractSkillLookupName(part);
 
     if (agentRegistry?.getDefinition(name)) {
       agentParts.push(part);
     } else if (resourceRegistry.findResourceByUri(name)) {
       resourceParts.push(part);
     } else {
-      fileParts.push(part);
+      const skillRes = resolveSkillReference(config, skillLookupName);
+      if (skillRes.ok) {
+        skillParts.push({ part, skillName: skillRes.skill.name });
+      } else if (skillRes.skill !== undefined) {
+        unavailableSkillParts.push({
+          part,
+          skillName: skillRes.skill.name,
+          error: skillRes.message,
+          reason: skillRes.reason,
+        });
+      } else {
+        fileParts.push(part);
+      }
     }
   }
 
-  return { agentParts, resourceParts, fileParts };
+  return {
+    agentParts,
+    skillParts,
+    unavailableSkillParts,
+    resourceParts,
+    fileParts,
+  };
 }
 
 /**
@@ -700,13 +762,51 @@ export async function handleAtCommand({
   messageId: userMessageTimestamp,
   signal,
   escapePastedAtSymbols = false,
+  confirmSkillActivations,
 }: HandleAtCommandParams): Promise<HandleAtCommandResult> {
   const commandParts = parseAllAtCommands(query, escapePastedAtSymbols);
 
-  const { agentParts, resourceParts, fileParts } = categorizeAtCommands(
-    commandParts,
-    config,
-  );
+  const {
+    agentParts,
+    skillParts,
+    unavailableSkillParts,
+    resourceParts,
+    fileParts,
+  } = categorizeAtCommands(commandParts, config);
+
+  if (unavailableSkillParts.length > 0) {
+    const errorDisplays: IndividualToolCallDisplay[] = [];
+    const seenFailed = new Set<string>();
+    for (let i = 0; i < unavailableSkillParts.length; i++) {
+      const item = unavailableSkillParts[i];
+      const key = item.skillName.toLowerCase();
+      if (seenFailed.has(key)) continue;
+      seenFailed.add(key);
+      errorDisplays.push({
+        callId: `client-skill-${userMessageTimestamp}-err-${i}`,
+        name: 'Activate Skill',
+        toolName: ACTIVATE_SKILL_TOOL_NAME,
+        args: { name: item.skillName },
+        description: item.skillName,
+        status: CoreToolCallStatus.Error,
+        isClientInitiated: true,
+        resultDisplay: item.error,
+        confirmationDetails: undefined,
+      });
+    }
+    if (errorDisplays.length > 0) {
+      addItem(
+        {
+          type: 'tool_group',
+          tools: errorDisplays,
+        } as HistoryItemToolGroup,
+        userMessageTimestamp,
+      );
+    }
+    const combinedError = unavailableSkillParts.map((u) => u.error).join(' ');
+    debugLogger.error(combinedError);
+    return { processedQuery: null, error: combinedError };
+  }
 
   const { resolvedFiles, ignoredFiles } = await resolveFilePaths(
     fileParts,
@@ -720,12 +820,104 @@ export async function handleAtCommand({
   if (
     resolvedFiles.length === 0 &&
     resourceParts.length === 0 &&
-    agentParts.length === 0
+    agentParts.length === 0 &&
+    skillParts.length === 0
   ) {
     onDebugMessage(
-      'No valid file paths, resources, or agents found in @ commands.',
+      'No valid file paths, resources, agents, or skills found in @ commands.',
     );
     return { processedQuery: [{ text: query }] };
+  }
+
+  const workspaceContext = config.getWorkspaceContext?.();
+  const previousDirectories =
+    typeof workspaceContext?.getDirectories === 'function'
+      ? [...workspaceContext.getDirectories()]
+      : undefined;
+
+  const skillDisplays: IndividualToolCallDisplay[] = [];
+  let skillAttachmentParts: PartUnion[] = [];
+
+  if (skillParts.length > 0) {
+    const requestedSkillNames = skillParts.map((s) => s.skillName);
+    const distinctSkillNames: string[] = [];
+    const seenSkillKeys = new Set<string>();
+    for (const skillName of requestedSkillNames) {
+      const key = skillName.toLowerCase();
+      if (!seenSkillKeys.has(key)) {
+        seenSkillKeys.add(key);
+        distinctSkillNames.push(skillName);
+      }
+    }
+
+    const skillPrepResult = await prepareSkillAttachments(
+      config,
+      requestedSkillNames,
+      {
+        signal,
+        confirmSkillActivations,
+        updatePolicyOnApproval: true,
+      },
+    );
+
+    if (!skillPrepResult.ok) {
+      const failureDisplays: IndividualToolCallDisplay[] =
+        distinctSkillNames.map((skillName, index) => {
+          const isCancelled = skillPrepResult.cancelled === true;
+          const isFailedTarget =
+            !isCancelled &&
+            skillPrepResult.failedSkillName?.toLowerCase() ===
+              skillName.toLowerCase();
+          return {
+            callId: `client-skill-${userMessageTimestamp}-${index}`,
+            name: 'Activate Skill',
+            toolName: ACTIVATE_SKILL_TOOL_NAME,
+            args: { name: skillName },
+            description: skillName,
+            status: isFailedTarget
+              ? CoreToolCallStatus.Error
+              : CoreToolCallStatus.Cancelled,
+            isClientInitiated: true,
+            resultDisplay: isFailedTarget
+              ? skillPrepResult.error
+              : (skillPrepResult.error ?? 'Activation cancelled'),
+            confirmationDetails: undefined,
+          };
+        });
+      if (failureDisplays.length > 0) {
+        addItem(
+          {
+            type: 'tool_group',
+            tools: failureDisplays,
+          } as HistoryItemToolGroup,
+          userMessageTimestamp,
+        );
+      }
+      if (skillPrepResult.error) {
+        debugLogger.error(skillPrepResult.error);
+      }
+      return {
+        processedQuery: null,
+        error: skillPrepResult.error ?? 'Skill activation cancelled.',
+        cancelled: skillPrepResult.cancelled,
+      };
+    }
+
+    for (let i = 0; i < skillPrepResult.skills.length; i++) {
+      const prepared = skillPrepResult.skills[i];
+      skillDisplays.push({
+        callId: `client-skill-${userMessageTimestamp}-${i}`,
+        name: 'Activate Skill',
+        toolName: ACTIVATE_SKILL_TOOL_NAME,
+        args: { name: prepared.skill.name },
+        description: `"${prepared.skill.name}": ${prepared.skill.description}`,
+        status: CoreToolCallStatus.Success,
+        isClientInitiated: true,
+        resultDisplay: `Skill **${prepared.skill.name}** attached.`,
+        confirmationDetails: undefined,
+      });
+    }
+    skillAttachmentParts = skillPrepResult.formattedParts;
   }
 
   const initialQueryText = constructInitialQuery(commandParts, resolvedFiles);
@@ -739,6 +931,10 @@ export async function handleAtCommand({
       ', ',
     )}. Please use the following tool(s) to delegate the task: ${toolsList}.\n</system_note>\n`;
     processedQueryParts.push({ text: agentNudge });
+  }
+
+  if (skillAttachmentParts.length > 0) {
+    processedQueryParts.push(...skillAttachmentParts);
   }
 
   const [mcpResult, fileResult] = await Promise.all([
@@ -759,7 +955,26 @@ export async function handleAtCommand({
     }
   }
 
+  const rollbackSkillDirectoriesIfNeeded = () => {
+    if (
+      skillParts.length > 0 &&
+      previousDirectories &&
+      typeof workspaceContext?.setDirectories === 'function'
+    ) {
+      try {
+        workspaceContext.setDirectories(previousDirectories);
+      } catch {
+        // Best-effort rollback on subsequent @ command failure.
+      }
+    }
+  };
+
+  if (mcpResult.error || fileResult.error) {
+    rollbackSkillDirectoriesIfNeeded();
+  }
+
   const allDisplays = [
+    ...skillDisplays,
     ...mcpResult.displays,
     ...(fileResult.display ? [fileResult.display] : []),
   ];

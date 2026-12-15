@@ -147,6 +147,7 @@ export * from './services/keychainService.js';
 export * from './services/keychainTypes.js';
 export * from './skills/skillManager.js';
 export * from './skills/skillLoader.js';
+export * from './skills/skillPreparation.js';
 export * from './project-profile/index.js';
 
 // Export IDE detection helpers

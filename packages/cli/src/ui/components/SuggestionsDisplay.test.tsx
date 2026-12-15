@@ -154,4 +154,28 @@ describe('SuggestionsDisplay', () => {
     expect(frame).toContain('-- auto --');
     expect(frame).toContain('-- checkpoints --');
   });
+
+  it('renders Skill tag for skill suggestions', async () => {
+    const skillSuggestions = [
+      {
+        label: 'code-reviewer',
+        value: 'code-reviewer',
+        description: 'Reviews code for quality',
+        commandKind: CommandKind.SKILL,
+      },
+    ];
+
+    const { lastFrame } = await render(
+      <SuggestionsDisplay
+        suggestions={skillSuggestions}
+        activeIndex={0}
+        isLoading={false}
+        width={80}
+        scrollOffset={0}
+        userInput="@code"
+        mode="reverse"
+      />,
+    );
+    expect(lastFrame()).toContain('code-reviewer [Skill]');
+  });
 });

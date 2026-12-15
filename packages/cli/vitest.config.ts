@@ -10,6 +10,10 @@ export default defineConfig({
     conditions: ['test'],
   },
   test: {
+    env: {
+      FORCE_COLOR: '3',
+      COLORTERM: 'truecolor',
+    },
     include: ['**/*.{test,spec}.{js,ts,jsx,tsx}', 'config.test.ts'],
     exclude: ['**/node_modules/**', '**/dist/**', '**/cypress/**'],
     environment: 'node',
