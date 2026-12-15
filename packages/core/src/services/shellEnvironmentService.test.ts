@@ -641,7 +641,7 @@ describe('createShellEnvironmentResolver', () => {
 
     child.stdout?.emit(
       'data',
-      Buffer.from(`${MARKER}/login/bin:/app/bin\\n`),
+      Buffer.from(`${MARKER}/login/bin:/app/bin\n`),
     );
     child.emit('close', 0, null);
     await expect(activeCaller).resolves.toMatchObject({
