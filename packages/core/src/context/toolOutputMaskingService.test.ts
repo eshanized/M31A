@@ -115,6 +115,45 @@ describe('ToolOutputMaskingService', () => {
     expect(result.tokensSaved).toBeGreaterThan(0);
   });
 
+  it('re-probes already-masked status when the response object is replaced', async () => {
+    mockConfig.getToolOutputMaskingConfig = async () => ({
+      enabled: true,
+      protectionThresholdTokens: 100,
+      minPrunableThresholdTokens: 50,
+      protectLatestTurn: false,
+    });
+
+    const part: Part = {
+      functionResponse: {
+        name: 'test_tool',
+        response: { output: 'A'.repeat(200) },
+      },
+    };
+    const history: Content[] = [{ role: 'user', parts: [part] }];
+
+    mockedEstimateTokenCountSync.mockImplementation((parts) => {
+      const resp = parts[0].functionResponse?.response as Record<
+        string,
+        unknown
+      >;
+      const content = (resp?.['output'] as string) ?? JSON.stringify(resp);
+      return content.includes(MASKING_INDICATOR_TAG) ? 10 : 200;
+    });
+
+    const first = await service.mask(history, mockConfig);
+    expect(first.maskedCount).toBe(1);
+
+    // Replace (not mutate) the response object under the same Part
+    // reference with an already-masked payload. The cached probe from the
+    // first scan must not be reused for the new response object.
+    part.functionResponse!.response = {
+      output: `<${MASKING_INDICATOR_TAG}>already masked</${MASKING_INDICATOR_TAG}>`,
+    };
+
+    const second = await service.mask(history, mockConfig);
+    expect(second.maskedCount).toBe(0);
+  });
+
   it('archives the complete nested tool response and exposes a verifiable digest', async () => {
     mockConfig.getToolOutputMaskingConfig = async () => ({
       enabled: true,

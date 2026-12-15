@@ -62,6 +62,12 @@ const nonFunctionResponseByteCache = new WeakMap<
   { text: string | undefined; data: string | undefined; bytes: number }
 >();
 
+interface MaskedProbeCacheEntry {
+  readonly response: unknown;
+  outputMasked?: boolean;
+  rawMasked?: boolean;
+}
+
 function measureNonFunctionResponsePartBytes(part: Part): number {
   const text = part.text;
   const data = part.inlineData?.data;
@@ -99,6 +105,57 @@ function measureNonFunctionResponsePartBytes(part: Part): number {
  * are preserved until they collectively reach the threshold.
  */
 export class ToolOutputMaskingService {
+  /**
+   * Memoized "already masked" probes, keyed by Part identity and validated
+   * against the function-response object reference. This mirrors
+   * functionResponseMeasurementCache in tokenCalculation.ts: history turns
+   * are treated as immutable snapshots, so an unchanged Part keeps the same
+   * response reference and its (potentially large) payload does not need to
+   * be re-scanned with includes() on every turn. Replacing the response
+   * object re-probes; mutating it in place under the same Part reference
+   * would go stale, matching the measurement cache's documented assumption.
+   */
+  private readonly maskedProbeCache = new WeakMap<
+    Part,
+    MaskedProbeCacheEntry
+  >();
+
+  private maskedProbeEntry(
+    part: Part,
+    response: unknown,
+  ): MaskedProbeCacheEntry {
+    let entry = this.maskedProbeCache.get(part);
+    if (!entry || entry.response !== response) {
+      entry = { response };
+      this.maskedProbeCache.set(part, entry);
+    }
+    return entry;
+  }
+
+  private isMaskedOutputProbe(
+    part: Part,
+    response: unknown,
+    fastOutput: string,
+  ): boolean {
+    const entry = this.maskedProbeEntry(part, response);
+    if (entry.outputMasked === undefined) {
+      entry.outputMasked = fastOutput.includes(MASKING_INDICATOR_OPEN);
+    }
+    return entry.outputMasked;
+  }
+
+  private isMaskedRawProbe(
+    part: Part,
+    response: unknown,
+    rawText: string,
+  ): boolean {
+    const entry = this.maskedProbeEntry(part, response);
+    if (entry.rawMasked === undefined) {
+      entry.rawMasked = this.isAlreadyMasked(rawText);
+    }
+    return entry.rawMasked;
+  }
+
   async mask(
     history: readonly Content[],
     config: Config,
@@ -216,7 +273,7 @@ export class ToolOutputMaskingService {
             : undefined;
         if (
           typeof fastOutput === 'string' &&
-          fastOutput.includes(MASKING_INDICATOR_OPEN)
+          this.isMaskedOutputProbe(part, response, fastOutput)
         ) {
           if (measureTotalBytes) {
             const m = measureFunctionResponsePart(part);
@@ -240,7 +297,10 @@ export class ToolOutputMaskingService {
             : measurement.serializedResponse ||
               this.getToolOutputContent(part) ||
               '';
-        if (!rawTextForMaskCheck || this.isAlreadyMasked(rawTextForMaskCheck)) {
+        if (
+          !rawTextForMaskCheck ||
+          this.isMaskedRawProbe(part, response, rawTextForMaskCheck)
+        ) {
           continue;
         }
 

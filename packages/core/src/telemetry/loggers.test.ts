@@ -186,6 +186,37 @@ describe('loggers', () => {
         event.toOpenTelemetryAttributes(makeFakeConfig()),
       ).not.toHaveProperty('duration_ms');
     });
+
+    it('includes summary and verification durations in OTEL attributes when provided', () => {
+      const event = makeChatCompressionEvent({
+        tokens_before: 9001,
+        tokens_after: 9000,
+        duration_ms: 300,
+        summary_duration_ms: 120,
+        verification_duration_ms: 180,
+      });
+
+      expect(event.summary_duration_ms).toBe(120);
+      expect(event.verification_duration_ms).toBe(180);
+      expect(event.toOpenTelemetryAttributes(makeFakeConfig())).toMatchObject({
+        duration_ms: 300,
+        summary_duration_ms: 120,
+        verification_duration_ms: 180,
+      });
+    });
+
+    it('omits summary and verification durations when not provided', () => {
+      const event = makeChatCompressionEvent({
+        tokens_before: 9001,
+        tokens_after: 9000,
+      });
+
+      expect(event.summary_duration_ms).toBeUndefined();
+      expect(event.verification_duration_ms).toBeUndefined();
+      const attributes = event.toOpenTelemetryAttributes(makeFakeConfig());
+      expect(attributes).not.toHaveProperty('summary_duration_ms');
+      expect(attributes).not.toHaveProperty('verification_duration_ms');
+    });
   });
 
   describe('logCliConfiguration', () => {

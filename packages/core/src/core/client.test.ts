@@ -49,6 +49,7 @@ import {
   type RetryAttemptPayload,
 } from '../utils/events.js';
 import { promptIdContext } from '../utils/promptIdContext.js';
+import { debugLogger } from '../utils/debugLogger.js';
 import type { MessageBus } from '../confirmation-bus/message-bus.js';
 
 // Mock fs module to prevent actual file system operations during tests
@@ -1608,6 +1609,66 @@ describe('M31A Client (client.ts)', () => {
 
       // 4. Should have called Turn.run (proceeded with the request)
       expect(mockTurnRunFn).toHaveBeenCalled();
+    });
+
+    it('should log TTFT, generation time, and retry count for a streamed turn', async () => {
+      // Arrange
+      vi.mocked(tokenLimit).mockReturnValue(100000);
+
+      const mockChat = {
+        getLastPromptTokenCount: vi.fn().mockReturnValue(0),
+        setTools: vi.fn(),
+        getHistory: vi.fn().mockReturnValue([]),
+        addHistory: vi.fn(),
+        getChatRecordingService: vi.fn().mockReturnValue({
+          getConversation: vi.fn(),
+          getConversationFilePath: vi.fn(),
+        }),
+      } as unknown as M31aChat;
+      client['chat'] = mockChat;
+
+      vi.spyOn(client, 'tryCompressChat').mockResolvedValue({
+        originalTokenCount: 0,
+        newTokenCount: 0,
+        compressionStatus: CompressionStatus.NOOP,
+      });
+
+      const debugSpy = vi
+        .spyOn(debugLogger, 'debug')
+        .mockImplementation(() => {});
+
+      mockTurnRunFn.mockImplementation(async function* () {
+        yield { type: M31aEventType.Retry };
+        yield { type: 'content', value: 'hello' };
+      });
+
+      // Act
+      await fromAsync(
+        client.sendMessageStream(
+          [{ text: 'hi' }],
+          new AbortController().signal,
+          'prompt-id-perf-timing',
+        ),
+      );
+
+      const debugMessages = debugSpy.mock.calls.map((call) => String(call[0]));
+      debugSpy.mockRestore();
+
+      // Assert: one generation span with TTFT measured to the content event
+      // (after the retry), plus the pre-generation compression split.
+      const generationLogs = debugMessages.filter((message) =>
+        message.includes('[Perf] processTurn generation'),
+      );
+      expect(generationLogs).toHaveLength(1);
+      expect(generationLogs[0]).toMatch(/ttft=\d+/);
+      expect(generationLogs[0]).toMatch(/generation=\d+/);
+      expect(generationLogs[0]).toContain('retries=1');
+
+      const preGenerationLogs = debugMessages.filter((message) =>
+        message.includes('[Perf] processTurn pre-generation'),
+      );
+      expect(preGenerationLogs).toHaveLength(1);
+      expect(preGenerationLogs[0]).toContain('compression=');
     });
 
     it('should handle massive function responses by truncating them and then yielding overflow warning', async () => {

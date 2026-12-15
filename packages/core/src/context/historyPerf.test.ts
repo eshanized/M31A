@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { performance } from 'node:perf_hooks';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -106,6 +106,57 @@ describe('history, masking, context graph, and session scaling regressions', () 
     expect(res.tokensSaved).toBeGreaterThan(0);
     expect(res.historyByteSize).toBeGreaterThan(0);
     expect(elapsedMs).toBeLessThan(500);
+  });
+
+  it('repeated mask() scans of an unchanged history do not re-serialize function responses', async () => {
+    const service = new ToolOutputMaskingService();
+    const config = {
+      storage: {
+        getHistoryDir: () => path.join(tempDir, 'history'),
+        getProjectTempDir: () => tempDir,
+      },
+      getSessionId: () => 'perf-session',
+      getUsageStatisticsEnabled: () => false,
+      getToolOutputMaskingConfig: async () => ({
+        enabled: true,
+        protectionThresholdTokens: 50000,
+        minPrunableThresholdTokens: 30000,
+        protectLatestTurn: true,
+      }),
+    } as unknown as Config;
+
+    // Moderate outputs: below the masking thresholds, so neither scan masks
+    // anything and no archive files are written.
+    const history: Content[] = Array.from({ length: 120 }, (_, i) => ({
+      role: i % 2 === 0 ? 'model' : 'user',
+      parts:
+        i % 2 === 0
+          ? [{ functionCall: { id: `c_${i}`, name: 'read_file', args: {} } }]
+          : [
+              {
+                functionResponse: {
+                  id: `c_${i - 1}`,
+                  name: 'read_file',
+                  response: { output: 'line_data_'.repeat(80) },
+                },
+              },
+            ],
+    }));
+
+    const first = await service.mask(history, config);
+    expect(first.maskedCount).toBe(0);
+
+    // Second scan of the same (unchanged) history object graph reuses the
+    // cached per-Part measurements and masked probes: it must not pay for
+    // re-serializing any function-response payload.
+    const stringifySpy = vi.spyOn(JSON, 'stringify');
+    const second = await service.mask(history, config);
+    const stringifyCalls = stringifySpy.mock.calls.length;
+    stringifySpy.mockRestore();
+
+    expect(second.maskedCount).toBe(0);
+    expect(second.tokensSaved).toBe(first.tokensSaved);
+    expect(stringifyCalls).toBe(0);
   });
 
   it('loadConversationRecord parses multi-line pretty legacy JSON without JSONL exception storms', async () => {
