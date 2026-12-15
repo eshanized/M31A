@@ -646,6 +646,59 @@ describe('createShellEnvironmentResolver', () => {
     });
   });
 
+  it('handles cancellation during abort-listener registration', async () => {
+    const child = createChild();
+    const spawn = vi.fn(
+      (_file: string, _args: string[], _options: SpawnOptions) => child,
+    );
+    const resolver = createResolver(spawn as unknown as LoginShellSpawn);
+    const env = { SHELL: '/bin/bash', PATH: '/app/bin' };
+    const controller = new AbortController();
+    const signal = controller.signal;
+    const addEventListener = signal.addEventListener.bind(signal);
+
+    vi.spyOn(signal, 'addEventListener').mockImplementation(
+      (type, listener, options) => {
+        addEventListener(type, listener, options);
+        controller.abort();
+      },
+    );
+
+    await expect(resolver(env, signal)).resolves.toEqual(env);
+    expect(spawn).toHaveBeenCalledOnce();
+    expect(child.kill).toHaveBeenCalledWith('SIGTERM');
+  });
+
+  it('releases an abortable consumer when PATH merging rejects', async () => {
+    const child = createChild();
+    const spawn = vi.fn(
+      (_file: string, _args: string[], _options: SpawnOptions) => child,
+    );
+    const resolver = createResolver(spawn as unknown as LoginShellSpawn);
+    let pathReads = 0;
+    const env = { SHELL: '/bin/bash' } as NodeJS.ProcessEnv;
+
+    Object.defineProperty(env, 'PATH', {
+      configurable: true,
+      enumerable: true,
+      get: () => {
+        pathReads += 1;
+        if (pathReads > 1) {
+          throw new Error('PATH became unavailable during resolution');
+        }
+        return '/app/bin';
+      },
+    });
+
+    const controller = new AbortController();
+    const pending = resolver(env, controller.signal);
+    child.emit('close', 0, null);
+
+    await expect(pending).rejects.toThrow(
+      'PATH became unavailable during resolution',
+    );
+  });
+
   it('uses default resolver options and process.env', async () => {
     const previousSkip = process.env['M31A_SKIP_LOGIN_SHELL_PATH'];
     process.env['M31A_SKIP_LOGIN_SHELL_PATH'] = '1';
