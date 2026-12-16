@@ -127,7 +127,6 @@ function probeLoginShellPath(
 
     let settled = false;
     let output = '';
-    let onAbort: (() => void) | undefined;
     const timeout = setTimeout(() => {
       try {
         child.kill('SIGTERM');
@@ -137,17 +136,15 @@ function probeLoginShellPath(
       finish();
     }, timeoutMs);
 
-    const finish = (value?: string) => {
+    function finish(value?: string) {
       if (settled) return;
       settled = true;
       clearTimeout(timeout);
-      if (onAbort) {
-        signal.removeEventListener('abort', onAbort);
-      }
+      signal.removeEventListener('abort', onAbort);
       resolve(value);
-    };
+    }
 
-    onAbort = () => {
+    function onAbort() {
       if (settled) return;
       try {
         child.kill('SIGTERM');
@@ -155,7 +152,7 @@ function probeLoginShellPath(
         // The child may already have exited while cancellation was delivered.
       }
       finish();
-    };
+    }
 
     child.stdout?.on('data', (chunk: Buffer | string) => {
       const text = typeof chunk === 'string' ? chunk : chunk.toString('utf8');
