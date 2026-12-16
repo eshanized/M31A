@@ -485,6 +485,20 @@ export class ShellExecutionService {
    * @returns An object containing the process ID (pid) and a promise that
    *          resolves with the complete execution result.
    */
+  private static createCancelledBeforeSpawnHandle(): ShellExecutionHandle {
+    const result: ExecutionResult = {
+      rawOutput: Buffer.from(''),
+      output: '',
+      exitCode: 130,
+      signal: null,
+      error: new Error('Operation cancelled by user.'),
+      aborted: true,
+      pid: undefined,
+      executionMethod: 'none',
+    };
+    return { pid: undefined, result: Promise.resolve(result) };
+  }
+
   static async execute(
     commandToExecute: string,
     cwd: string,
@@ -493,8 +507,15 @@ export class ShellExecutionService {
     shouldUseNodePty: boolean,
     shellExecutionConfig: ShellExecutionConfig,
   ): Promise<ShellExecutionHandle> {
+    if (abortSignal.aborted) {
+      return this.createCancelledBeforeSpawnHandle();
+    }
+
     if (shouldUseNodePty) {
       const ptyInfo = await getPty();
+      if (abortSignal.aborted) {
+        return this.createCancelledBeforeSpawnHandle();
+      }
       if (ptyInfo) {
         try {
           return await this.executeWithPty(
@@ -506,11 +527,18 @@ export class ShellExecutionService {
             ptyInfo,
           );
         } catch {
-          // Fallback to child_process
+          // Do not allow a cancelled PTY attempt to run again in the fallback backend.
+          if (abortSignal.aborted) {
+            return this.createCancelledBeforeSpawnHandle();
+          }
+          // Preserve the existing PTY-to-child-process fallback.
         }
       }
     }
 
+    if (abortSignal.aborted) {
+      return this.createCancelledBeforeSpawnHandle();
+    }
     return this.childProcessFallback(
       commandToExecute,
       cwd,
@@ -557,6 +585,7 @@ export class ShellExecutionService {
     shellExecutionConfig: ShellExecutionConfig,
     isInteractive: boolean,
     usingPty: boolean,
+    abortSignal: AbortSignal,
   ): Promise<{
     program: string;
     args: string[];
@@ -584,8 +613,11 @@ export class ShellExecutionService {
 
     const configuredEnv = shellExecutionConfig.env ?? process.env;
     const sourceEnv = shellExecutionConfig.discoverLoginShellPath
-      ? await resolveShellEnvironment(configuredEnv)
+      ? await resolveShellEnvironment(configuredEnv, abortSignal)
       : configuredEnv;
+    if (abortSignal.aborted) {
+      throw new Error('Operation cancelled by user.');
+    }
     const resolvedExecutable =
       resolveExecutable(executable, sourceEnv['PATH']) ?? executable;
 
@@ -726,6 +758,9 @@ export class ShellExecutionService {
     }
 
     // 3. Prepare Sandboxed Command
+    if (abortSignal.aborted) {
+      throw new Error('Operation cancelled by user.');
+    }
     const sandboxedCommand = await sandboxManager.prepareCommand({
       command: resolvedExecutable,
       args: spawnArgs,
@@ -757,7 +792,14 @@ export class ShellExecutionService {
     isInteractive: boolean,
   ): Promise<ShellExecutionHandle> {
     let cmdCleanup: (() => void) | undefined;
+    let spawnedChild: ChildProcess | undefined;
+    let abortBeforeSpawn = false;
+    let exited = false;
+    let abortHandler: () => void = () => {};
     try {
+      if (abortSignal.aborted) {
+        return this.createCancelledBeforeSpawnHandle();
+      }
       const isWindows = os.platform() === 'win32';
 
       const prepared = await this.prepareExecution(
@@ -766,8 +808,14 @@ export class ShellExecutionService {
         shellExecutionConfig,
         isInteractive,
         false,
+        abortSignal,
       );
       cmdCleanup = prepared.cleanup;
+      if (abortSignal.aborted) {
+        cmdCleanup?.();
+        cmdCleanup = undefined;
+        return this.createCancelledBeforeSpawnHandle();
+      }
 
       const {
         program: finalExecutable,
@@ -782,6 +830,35 @@ export class ShellExecutionService {
       // detached mode in Bun; killProcessGroup already falls back to
       // direct-pid kill when the group kill fails.
       const isBun = 'bun' in process.versions;
+      abortHandler = () => {
+        if (!spawnedChild) {
+          abortBeforeSpawn = true;
+          return;
+        }
+        if (spawnedChild.pid && !exited) {
+          // Start process-tree cleanup before sending the direct signal. The
+          // direct kill closes the spawn/abort race without waiting for pgrep.
+          const cleanup = killProcessGroup({
+            pid: spawnedChild.pid,
+            escalate: true,
+            isExited: () => exited,
+          });
+          try {
+            spawnedChild.kill('SIGTERM');
+          } catch {
+            // The process may have exited between the state check and kill.
+          }
+          void cleanup.catch(() => {});
+        }
+      };
+      abortSignal.addEventListener('abort', abortHandler, { once: true });
+      if (abortSignal.aborted || abortBeforeSpawn) {
+        abortSignal.removeEventListener('abort', abortHandler);
+        cmdCleanup?.();
+        cmdCleanup = undefined;
+        return this.createCancelledBeforeSpawnHandle();
+      }
+
       const child = cpSpawn(finalExecutable, finalArgs, {
         cwd: finalCwd,
         stdio: [isInteractive ? 'pipe' : 'ignore', 'pipe', 'pipe'],
@@ -790,6 +867,7 @@ export class ShellExecutionService {
         detached: !isWindows && !isBun,
         env: finalEnv,
       });
+      spawnedChild = child;
 
       const state = {
         output: '',
@@ -859,7 +937,6 @@ export class ShellExecutionService {
       let stdoutDecoder: TextDecoder | null = null;
       let stderrDecoder: TextDecoder | null = null;
       let error: Error | null = null;
-      let exited = false;
 
       let isStreamingRawContent = true;
       const MAX_SNIFF_SIZE = 4096;
@@ -1006,21 +1083,13 @@ export class ShellExecutionService {
         handleExit(1, null);
       });
 
-      const abortHandler = async () => {
-        if (child.pid && !exited) {
-          await killProcessGroup({
-            pid: child.pid,
-            escalate: true,
-            isExited: () => exited,
-          });
-        }
-      };
-
-      abortSignal.addEventListener('abort', abortHandler, { once: true });
-
       child.on('close', (code, signal) => {
         handleExit(code, signal);
       });
+
+      if (abortBeforeSpawn || abortSignal.aborted) {
+        abortHandler();
+      }
 
       function cleanup() {
         exited = true;
@@ -1097,7 +1166,18 @@ export class ShellExecutionService {
     } catch (e) {
       // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
       const error = e as Error;
+      abortSignal.removeEventListener('abort', abortHandler);
       cmdCleanup?.();
+      cmdCleanup = undefined;
+      if (spawnedChild?.pid) {
+        void killProcessGroup({
+          pid: spawnedChild.pid,
+          escalate: true,
+        }).catch(() => {});
+      }
+      if (abortSignal.aborted) {
+        return this.createCancelledBeforeSpawnHandle();
+      }
       return {
         pid: undefined,
         result: Promise.resolve({
@@ -1343,8 +1423,21 @@ export class ShellExecutionService {
     let ptyPid: number | undefined;
     let headlessTerminal: pkg.Terminal | undefined;
     const disposables: Array<{ dispose: () => void }> = [];
+    let exited = false;
+    let abortedBeforeSpawn = false;
+    let abortHandler: () => void = () => {};
+    let handlePtyExitCallback:
+      | ((exitCode: number, signal?: number | null) => void)
+      | undefined;
+    let ptyListenersReady = false;
+    let pendingPtyExit:
+      | { exitCode: number; signal?: number | null }
+      | undefined;
 
     try {
+      if (abortSignal.aborted) {
+        return this.createCancelledBeforeSpawnHandle();
+      }
       const cols = shellExecutionConfig.terminalWidth ?? 80;
       const rows = shellExecutionConfig.terminalHeight ?? 30;
 
@@ -1354,8 +1447,14 @@ export class ShellExecutionService {
         shellExecutionConfig,
         true,
         true,
+        abortSignal,
       );
       cmdCleanup = prepared.cleanup;
+      if (abortSignal.aborted) {
+        cmdCleanup?.();
+        cmdCleanup = undefined;
+        return this.createCancelledBeforeSpawnHandle();
+      }
 
       const {
         program: finalExecutable,
@@ -1365,6 +1464,35 @@ export class ShellExecutionService {
       } = prepared;
 
       const isWindowsPlatform = os.platform() === 'win32';
+      abortHandler = () => {
+        if (!spawnedPty || ptyPid === undefined) {
+          abortedBeforeSpawn = true;
+          return;
+        }
+        if (!exited) {
+          // Start descendant cleanup while the PTY leader is still present,
+          // then terminate the PTY synchronously so cancellation is immediate.
+          const cleanup = killProcessGroup({
+            pid: ptyPid,
+            escalate: true,
+            isExited: () => exited,
+          });
+          try {
+            spawnedPty.kill('SIGTERM');
+          } catch {
+            // The PTY may have exited between the state check and kill.
+          }
+          void cleanup.catch(() => {});
+        }
+      };
+      abortSignal.addEventListener('abort', abortHandler, { once: true });
+      if (abortSignal.aborted) {
+        abortSignal.removeEventListener('abort', abortHandler);
+        cmdCleanup?.();
+        cmdCleanup = undefined;
+        return this.createCancelledBeforeSpawnHandle();
+      }
+
       // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
       const ptyProcess = ptyInfo.module.spawn(finalExecutable, finalArgs, {
         cwd: finalCwd,
@@ -1389,6 +1517,14 @@ export class ShellExecutionService {
       const pty = spawnedPty;
       const assignedPid = Number(pty.pid);
       ptyPid = assignedPid;
+      const earlyExitListener = pty.onExit(({ exitCode, signal }) => {
+        if (handlePtyExitCallback && ptyListenersReady) {
+          handlePtyExitCallback(exitCode, signal);
+        } else {
+          pendingPtyExit = { exitCode, signal };
+        }
+      });
+      disposables.push(earlyExitListener);
 
       const masterFd = pty.fd;
       const ptsName = pty.ptsName;
@@ -1502,7 +1638,6 @@ export class ShellExecutionService {
       const sniffChunks: Buffer[] = [];
       let binaryBytesReceived = 0;
       const error: Error | null = null;
-      let exited = false;
 
       let isStreamingRawContent = true;
       const MAX_SNIFF_SIZE = 4096;
@@ -1831,6 +1966,8 @@ export class ShellExecutionService {
         });
       };
 
+      handlePtyExitCallback = handlePtyExit;
+
       const scheduleNativeExitFallback = (code: number) => {
         nativeExitCode = code;
         if (exited) {
@@ -1871,31 +2008,24 @@ export class ShellExecutionService {
         handleOutput(bufferData);
       });
       disposables.push(dataListener);
+      ptyListenersReady = true;
+      if (pendingPtyExit) {
+        const pending = pendingPtyExit;
+        pendingPtyExit = undefined;
+        handlePtyExit(pending.exitCode, pending.signal);
+      }
 
-      const exitListener = pty.onExit(({ exitCode, signal }) => {
-        handlePtyExit(exitCode, signal);
-      });
-      disposables.push(exitListener);
-
-      const abortHandler = async () => {
-        if (ptyProcess.pid && !exited) {
-          await killProcessGroup({
-            pid: assignedPid,
-            escalate: true,
-            isExited: () => exited,
-            // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-            pty: ptyProcess,
-          });
-        }
-      };
-
-      abortSignal.addEventListener('abort', abortHandler, { once: true });
+      if (abortedBeforeSpawn || abortSignal.aborted) {
+        abortHandler();
+      }
 
       return { pid: assignedPid, result };
     } catch (e) {
       // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
       const error = e as Error;
+      abortSignal.removeEventListener('abort', abortHandler);
       cmdCleanup?.();
+      cmdCleanup = undefined;
 
       if (ptyPid !== undefined) {
         try {
@@ -1926,6 +2056,10 @@ export class ShellExecutionService {
           // Ignore
         }
       });
+
+      if (abortSignal.aborted) {
+        return this.createCancelledBeforeSpawnHandle();
+      }
 
       const isPtyCreationFailure =
         error?.message?.includes('posix_spawnp failed') ||

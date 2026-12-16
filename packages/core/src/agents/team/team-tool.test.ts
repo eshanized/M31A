@@ -735,3 +735,65 @@ describe('TeamTool', () => {
     await expect(concurrentAdd).rejects.toThrow(/Static dependency conflict/);
   });
 });
+
+describe('TeamTool task transitions', () => {
+  it('exposes explicit task_block and task_unblock actions', async () => {
+    const dir = fs.mkdtempSync(
+      path.join(os.tmpdir(), 'team-tool-transitions-'),
+    );
+    try {
+      const config = makeFakeConfig({});
+      config.storage.getProjectTempDir = () => dir;
+      const tool = new TeamTool(
+        config,
+        createMockMessageBus(),
+        async () => 'done',
+      );
+      const signal = new AbortController().signal;
+      await tool
+        .build({ action: 'spawn', agentId: 'worker' })
+        .execute({ abortSignal: signal });
+      const added = await tool
+        .build({
+          action: 'task_add',
+          title: 'work',
+          taskDescription: 'transition task',
+          agentId: 'worker',
+        })
+        .execute({ abortSignal: signal });
+      const task = JSON.parse(String(added.llmContent)) as { id: string };
+
+      const blocked = await tool
+        .build({
+          action: 'task_block',
+          agentId: 'worker',
+          taskId: task.id,
+          reason: 'waiting',
+        })
+        .execute({ abortSignal: signal });
+      expect(blocked.error).toBeUndefined();
+
+      await expect(
+        tool
+          .build({
+            action: 'task_claim',
+            agentId: 'worker',
+            taskId: task.id,
+          })
+          .execute({ abortSignal: signal }),
+      ).rejects.toThrow(/unblock it/);
+
+      const unblocked = await tool
+        .build({
+          action: 'task_unblock',
+          agentId: 'worker',
+          taskId: task.id,
+          reason: 'ready',
+        })
+        .execute({ abortSignal: signal });
+      expect(unblocked.error).toBeUndefined();
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

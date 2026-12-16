@@ -105,6 +105,8 @@ export interface TeamToolParams {
     | 'spawn'
     | 'task_add'
     | 'task_claim'
+    | 'task_block'
+    | 'task_unblock'
     | 'task_complete'
     | 'message_send'
     | 'mailbox_read'
@@ -158,8 +160,9 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
         'Coordinate a durable team of specialized agents. Each teammate runs',
         'in its own Git worktree; tasks should declare ownedPaths so overlapping',
         'file ownership is rejected.',
-        'Actions: status, spawn, task_add, task_claim, task_complete,',
-        'message_send, mailbox_read, mission_log, run_start, run_await,',
+        'Actions: status, spawn, task_add, task_claim, task_block,',
+        'task_unblock, task_complete, message_send, mailbox_read, mission_log,',
+        'run_start, run_await,',
         'run_cancel, runs_list, save, load.',
       ].join(' '),
       Kind.Agent,
@@ -173,6 +176,8 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
               'spawn',
               'task_add',
               'task_claim',
+              'task_block',
+              'task_unblock',
               'task_complete',
               'message_send',
               'mailbox_read',
@@ -211,7 +216,8 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
           },
           reason: {
             type: 'string',
-            description: 'Optional reason for cancelling a run.',
+            description:
+              'Reason for blocking/unblocking a task or cancelling a run.',
           },
           priority: {
             type: 'number',
@@ -408,6 +414,8 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
     const needsAgent = [
       'spawn',
       'task_claim',
+      'task_block',
+      'task_unblock',
       'task_complete',
       'mission_log',
       'run_start',
@@ -424,8 +432,16 @@ export class TeamTool extends BaseDeclarativeTool<TeamToolParams, ToolResult> {
     if (params.action === 'message_send' && (!params.to || !params.body)) {
       return 'to and body are required for message_send.';
     }
-    if (params.action === 'task_claim' && !params.taskId) {
-      return 'taskId is required for task_claim.';
+    if (
+      ['task_claim', 'task_block', 'task_unblock', 'task_complete'].includes(
+        params.action,
+      ) &&
+      !params.taskId
+    ) {
+      return `taskId is required for ${params.action}.`;
+    }
+    if (params.action === 'task_block' && !params.reason) {
+      return 'reason is required for task_block.';
     }
     if (params.action === 'run_cancel' && !params.runId) {
       return 'runId is required for run_cancel.';
@@ -586,6 +602,7 @@ class TeamToolInvocation extends BaseToolInvocation<
           const canClaim =
             existing !== undefined &&
             existing.status !== 'completed' &&
+            existing.status !== 'blocked' &&
             (existing.assignee === undefined ||
               existing.assignee === p.agentId) &&
             existing.blockedBy.length === 0;
@@ -605,8 +622,20 @@ class TeamToolInvocation extends BaseToolInvocation<
         });
         break;
       }
+      case 'task_block':
+        output = await this.serializeTaskMutation(async () =>
+          team.blockTask(p.taskId!, p.agentId!, p.reason!),
+        );
+        break;
+      case 'task_unblock':
+        output = await this.serializeTaskMutation(async () =>
+          team.unblockTask(p.taskId!, p.agentId!, p.reason),
+        );
+        break;
       case 'task_complete':
-        output = team.completeTask(p.taskId!, p.agentId!, p.summary ?? '');
+        output = await this.serializeTaskMutation(async () =>
+          team.completeTask(p.taskId!, p.agentId!, p.summary ?? ''),
+        );
         break;
       case 'message_send':
         output = team.sendMessage(

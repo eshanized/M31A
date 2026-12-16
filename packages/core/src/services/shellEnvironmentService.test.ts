@@ -595,6 +595,232 @@ describe('createShellEnvironmentResolver', () => {
     expect(spawn).toHaveBeenCalledTimes(18);
   });
 
+  it('aborting the sole caller stops and evicts its probe', async () => {
+    const firstChild = createChild();
+    const retryChild = createChild();
+    const spawn = vi
+      .fn()
+      .mockReturnValueOnce(firstChild)
+      .mockReturnValueOnce(retryChild);
+    const resolver = createResolver(spawn as unknown as LoginShellSpawn);
+    const env = { SHELL: '/bin/bash', PATH: '/app/bin' };
+    const controller = new AbortController();
+
+    const pending = resolver(env, controller.signal);
+    expect(spawn).toHaveBeenCalledOnce();
+
+    controller.abort();
+
+    await expect(pending).resolves.toEqual(env);
+    expect(firstChild.kill).toHaveBeenCalledWith('SIGTERM');
+
+    // An aborted probe must not poison the cache for the next command.
+    const retry = resolver(env);
+    expect(spawn).toHaveBeenCalledTimes(2);
+    retryChild.emit('close', 0, null);
+    await expect(retry).resolves.toEqual(env);
+  });
+
+  it('preserves a shared probe for active callers', async () => {
+    const child = createChild();
+    const spawn = vi.fn(
+      (_file: string, _args: string[], _options: SpawnOptions) => child,
+    );
+    const resolver = createResolver(spawn as unknown as LoginShellSpawn);
+    const env = { SHELL: '/bin/bash', PATH: '/app/bin' };
+    const controller = new AbortController();
+
+    const cancelledCaller = resolver(env, controller.signal);
+    const activeCaller = resolver(env);
+    expect(spawn).toHaveBeenCalledOnce();
+
+    controller.abort();
+
+    await expect(cancelledCaller).resolves.toEqual(env);
+    expect(child.kill).not.toHaveBeenCalled();
+
+    child.stdout?.emit('data', Buffer.from(`${MARKER}/login/bin:/app/bin\n`));
+    child.emit('close', 0, null);
+    await expect(activeCaller).resolves.toMatchObject({
+      PATH: '/login/bin:/app/bin',
+    });
+  });
+
+  it('skips shell discovery when the signal is already aborted', async () => {
+    const spawn = vi.fn();
+    const resolver = createResolver(spawn as unknown as LoginShellSpawn);
+    const env = { SHELL: '/bin/bash', PATH: '/app/bin' };
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(resolver(env, controller.signal)).resolves.toEqual(env);
+    expect(spawn).not.toHaveBeenCalled();
+  });
+
+  it('cancels a newly created probe when the signal aborts before registration', async () => {
+    const child = createChild();
+    const spawn = vi.fn(
+      (_file: string, _args: string[], _options: SpawnOptions) => child,
+    );
+    const controller = new AbortController();
+    const resolver = createResolver(spawn as unknown as LoginShellSpawn, {
+      getUserShell: () => {
+        controller.abort();
+        return '/bin/bash';
+      },
+    });
+    const env = { SHELL: '/bin/bash', PATH: '/app/bin' };
+
+    await expect(resolver(env, controller.signal)).resolves.toEqual(env);
+    expect(spawn).toHaveBeenCalledOnce();
+    expect(child.kill).toHaveBeenCalledWith('SIGTERM');
+  });
+
+  it('handles cancellation during abort-listener registration', async () => {
+    const child = createChild();
+    const spawn = vi.fn(
+      (_file: string, _args: string[], _options: SpawnOptions) => child,
+    );
+    const resolver = createResolver(spawn as unknown as LoginShellSpawn);
+    const env = { SHELL: '/bin/bash', PATH: '/app/bin' };
+    const controller = new AbortController();
+    const signal = controller.signal;
+    const addEventListener = signal.addEventListener.bind(signal);
+
+    vi.spyOn(signal, 'addEventListener').mockImplementation(
+      (type, listener, options) => {
+        addEventListener(type, listener, options);
+        controller.abort();
+      },
+    );
+
+    await expect(resolver(env, signal)).resolves.toEqual(env);
+    expect(spawn).toHaveBeenCalledOnce();
+    expect(child.kill).toHaveBeenCalledWith('SIGTERM');
+  });
+
+  it('releases an abortable consumer when PATH merging rejects', async () => {
+    const child = createChild();
+    const spawn = vi.fn(
+      (_file: string, _args: string[], _options: SpawnOptions) => child,
+    );
+    const resolver = createResolver(spawn as unknown as LoginShellSpawn);
+    let pathReads = 0;
+    const env = { SHELL: '/bin/bash' } as NodeJS.ProcessEnv;
+
+    Object.defineProperty(env, 'PATH', {
+      configurable: true,
+      enumerable: true,
+      get: () => {
+        pathReads += 1;
+        if (pathReads > 1) {
+          throw new Error('PATH became unavailable during resolution');
+        }
+        return '/app/bin';
+      },
+    });
+
+    const controller = new AbortController();
+    const pending = resolver(env, controller.signal);
+    child.emit('close', 0, null);
+
+    await expect(pending).rejects.toThrow(
+      'PATH became unavailable during resolution',
+    );
+  });
+
+  it('resolves an active signal caller when the login shell probe completes', async () => {
+    const child = createChild();
+    const spawn = vi.fn(
+      (_file: string, _args: string[], _options: SpawnOptions) => child,
+    );
+    const resolver = createResolver(spawn as unknown as LoginShellSpawn);
+    const env = { SHELL: '/bin/bash', PATH: '/app/bin' };
+    const controller = new AbortController();
+    const pending = resolver(env, controller.signal);
+
+    child.stdout?.emit('data', Buffer.from(`${MARKER}/login/bin:/app/bin\n`));
+    child.emit('close', 0, null);
+
+    await expect(pending).resolves.toMatchObject({
+      PATH: '/login/bin:/app/bin',
+    });
+  });
+
+  it('returns the original environment when a signalled probe finds no PATH', async () => {
+    const child = createChild();
+    const spawn = vi.fn(
+      (_file: string, _args: string[], _options: SpawnOptions) => child,
+    );
+    const resolver = createResolver(spawn as unknown as LoginShellSpawn);
+    const env: NodeJS.ProcessEnv = { SHELL: '/bin/bash' };
+    const controller = new AbortController();
+    const pending = resolver(env, controller.signal);
+
+    child.emit('close', 0, null);
+
+    await expect(pending).resolves.toEqual(env);
+  });
+
+  it('handles a probe abort during listener registration and a failed kill', async () => {
+    const child = createChild();
+    child.kill.mockImplementation(() => {
+      throw new Error('The probe process has already exited');
+    });
+    const spawn = vi.fn(
+      (_file: string, _args: string[], _options: SpawnOptions) => child,
+    );
+    const NativeAbortController = globalThis.AbortController;
+
+    class AbortDuringRegistrationController extends NativeAbortController {
+      constructor() {
+        super();
+        const addEventListener = this.signal.addEventListener.bind(this.signal);
+        vi.spyOn(this.signal, 'addEventListener').mockImplementation(
+          (type, listener, options) => {
+            addEventListener(type, listener, options);
+            this.abort();
+          },
+        );
+      }
+    }
+
+    vi.stubGlobal('AbortController', AbortDuringRegistrationController);
+    try {
+      const resolver = createResolver(spawn as unknown as LoginShellSpawn);
+      const env = { SHELL: '/bin/bash', PATH: '/app/bin' };
+
+      await expect(resolver(env)).resolves.toEqual(env);
+      expect(spawn).toHaveBeenCalledOnce();
+      expect(child.kill).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('skips spawning when the shared probe signal is already aborted', async () => {
+    const spawn = vi.fn();
+    const NativeAbortController = globalThis.AbortController;
+
+    class PreAbortedAbortController extends NativeAbortController {
+      constructor() {
+        super();
+        this.abort();
+      }
+    }
+
+    vi.stubGlobal('AbortController', PreAbortedAbortController);
+    try {
+      const resolver = createResolver(spawn as unknown as LoginShellSpawn);
+      const env = { SHELL: '/bin/bash', PATH: '/app/bin' };
+
+      await expect(resolver(env)).resolves.toEqual(env);
+      expect(spawn).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('uses default resolver options and process.env', async () => {
     const previousSkip = process.env['M31A_SKIP_LOGIN_SHELL_PATH'];
     process.env['M31A_SKIP_LOGIN_SHELL_PATH'] = '1';

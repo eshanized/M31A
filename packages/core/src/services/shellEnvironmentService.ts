@@ -105,8 +105,14 @@ function probeLoginShellPath(
   env: NodeJS.ProcessEnv,
   spawnShell: LoginShellSpawn,
   timeoutMs: number,
+  signal: AbortSignal,
 ): Promise<string | undefined> {
   return new Promise((resolve) => {
+    if (signal.aborted) {
+      resolve(undefined);
+      return;
+    }
+
     let child: ChildProcess;
     try {
       child = spawnShell(shellPath, getLoginShellArgs(shellPath), {
@@ -130,12 +136,23 @@ function probeLoginShellPath(
       finish();
     }, timeoutMs);
 
-    const finish = (value?: string) => {
+    function finish(value?: string) {
       if (settled) return;
       settled = true;
       clearTimeout(timeout);
+      signal.removeEventListener('abort', onAbort);
       resolve(value);
-    };
+    }
+
+    function onAbort() {
+      if (settled) return;
+      try {
+        child.kill('SIGTERM');
+      } catch {
+        // The child may already have exited while cancellation was delivered.
+      }
+      finish();
+    }
 
     child.stdout?.on('data', (chunk: Buffer | string) => {
       const text = typeof chunk === 'string' ? chunk : chunk.toString('utf8');
@@ -144,6 +161,12 @@ function probeLoginShellPath(
 
     child.once('error', () => finish());
     child.once('close', () => finish(parseLoginShellPath(output)));
+
+    signal.addEventListener('abort', onAbort, { once: true });
+    // Close the small race between the initial check and listener registration.
+    if (signal.aborted) {
+      onAbort();
+    }
   });
 }
 
@@ -152,12 +175,26 @@ function probeLoginShellPath(
  * startup credentials or arbitrary environment variables. Results are cached
  * per environment snapshot so any shell profile input change refreshes it.
  */
+interface CachedShellEnvironmentProbe {
+  promise: Promise<string | undefined>;
+  controller: AbortController;
+  consumers: number;
+  settled: boolean;
+}
+
 export function createShellEnvironmentResolver(
   options: ShellEnvironmentResolverOptions = {},
-): (env?: NodeJS.ProcessEnv) => Promise<NodeJS.ProcessEnv> {
-  const cache = new Map<string, Promise<string | undefined>>();
+): (
+  env?: NodeJS.ProcessEnv,
+  signal?: AbortSignal,
+) => Promise<NodeJS.ProcessEnv> {
+  const cache = new Map<string, CachedShellEnvironmentProbe>();
 
-  return async (env: NodeJS.ProcessEnv = process.env) => {
+  return async (env: NodeJS.ProcessEnv = process.env, signal?: AbortSignal) => {
+    if (signal?.aborted) {
+      return { ...env };
+    }
+
     const platform = options.platform ?? process.platform;
     let accountShell: string | null | undefined;
     if (platform !== 'win32') {
@@ -174,42 +211,114 @@ export function createShellEnvironmentResolver(
       accountShell?.trim() ||
       (platform === 'darwin' ? '/bin/zsh' : '/bin/bash');
     const cacheKey = createEnvironmentSnapshotKey(platform, shellPath, env);
-    const cached = cache.get(cacheKey);
-    if (cached) {
+    let entry = cache.get(cacheKey);
+    if (entry) {
       // Refresh insertion order to keep the small cache least-recently-used.
       cache.delete(cacheKey);
-      cache.set(cacheKey, cached);
-      const resolvedPath = await cached;
-      return resolvedPath ? { ...env, PATH: resolvedPath } : { ...env };
+      cache.set(cacheKey, entry);
+    } else {
+      const controller = new AbortController();
+      const spawnShell = options.spawn ?? nodeSpawn;
+      const timeoutMs = options.timeoutMs ?? DEFAULT_PROBE_TIMEOUT_MS;
+      const promise = (async (): Promise<string | undefined> => {
+        if (platform === 'win32' || env['M31A_SKIP_LOGIN_SHELL_PATH'] === '1') {
+          return env['PATH'];
+        }
+
+        const discoveredPath = await probeLoginShellPath(
+          shellPath,
+          env,
+          spawnShell,
+          timeoutMs,
+          controller.signal,
+        );
+        // The discovered PATH comes from a POSIX login shell and is
+        // ':'-separated regardless of host OS; merging with the host
+        // delimiter would corrupt it on Windows hosts running tests or
+        // cross-platform resolution. (win32 platform returns above.)
+        return mergePathEntries(discoveredPath, env['PATH'], ':');
+      })();
+
+      const createdEntry: CachedShellEnvironmentProbe = {
+        promise,
+        controller,
+        consumers: 0,
+        settled: false,
+      };
+      entry = createdEntry;
+      cache.set(cacheKey, createdEntry);
+      void promise.then(
+        () => {
+          createdEntry.settled = true;
+        },
+        () => {
+          createdEntry.settled = true;
+        },
+      );
+      if (cache.size > MAX_ENVIRONMENT_CACHE_ENTRIES) {
+        const oldestKey = cache.keys().next().value;
+        if (oldestKey !== undefined) {
+          cache.delete(oldestKey);
+        }
+      }
     }
 
-    const spawnShell = options.spawn ?? nodeSpawn;
-    const timeoutMs = options.timeoutMs ?? DEFAULT_PROBE_TIMEOUT_MS;
-    const result = (async (): Promise<string | undefined> => {
-      if (platform === 'win32' || env['M31A_SKIP_LOGIN_SHELL_PATH'] === '1') {
-        return env['PATH'];
+    entry.consumers += 1;
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      entry.consumers = Math.max(0, entry.consumers - 1);
+      if (entry.consumers === 0 && !entry.settled) {
+        // Do not leave an aborted in-flight result in the cache. A later
+        // command must be able to start a fresh login-shell probe.
+        if (cache.get(cacheKey) === entry) {
+          cache.delete(cacheKey);
+        }
+        entry.controller.abort();
+      }
+    };
+
+    if (signal?.aborted) {
+      release();
+      return { ...env };
+    }
+
+    if (!signal) {
+      try {
+        const resolvedPath = await entry.promise;
+        return resolvedPath ? { ...env, PATH: resolvedPath } : { ...env };
+      } finally {
+        release();
+      }
+    }
+
+    return new Promise<NodeJS.ProcessEnv>((resolve, reject) => {
+      const onAbort = () => {
+        signal.removeEventListener('abort', onAbort);
+        release();
+        resolve({ ...env });
+      };
+
+      signal.addEventListener('abort', onAbort, { once: true });
+      if (signal.aborted) {
+        onAbort();
+        return;
       }
 
-      const discoveredPath = await probeLoginShellPath(
-        shellPath,
-        env,
-        spawnShell,
-        timeoutMs,
+      entry.promise.then(
+        (resolvedPath) => {
+          signal.removeEventListener('abort', onAbort);
+          release();
+          resolve(resolvedPath ? { ...env, PATH: resolvedPath } : { ...env });
+        },
+        (error: unknown) => {
+          signal.removeEventListener('abort', onAbort);
+          release();
+          reject(error);
+        },
       );
-      // The discovered PATH comes from a POSIX login shell and is
-      // ':'-separated regardless of host OS; merging with the host
-      // delimiter would corrupt it on Windows hosts running tests or
-      // cross-platform resolution. (win32 platform returns above.)
-      return mergePathEntries(discoveredPath, env['PATH'], ':');
-    })();
-
-    cache.set(cacheKey, result);
-    if (cache.size > MAX_ENVIRONMENT_CACHE_ENTRIES) {
-      const oldestKey = cache.keys().next().value;
-      cache.delete(oldestKey!);
-    }
-    const resolvedPath = await result;
-    return resolvedPath ? { ...env, PATH: resolvedPath } : { ...env };
+    });
   };
 }
 
