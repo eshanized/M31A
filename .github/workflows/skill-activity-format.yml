@@ -1,7 +1,9 @@
 name: 'Temporary skill activity formatter #199'
 
 on:
-  pull_request:
+  push:
+    branches:
+      - 'feat/199-session-skill-activity'
     paths:
       - '.github/workflows/skill-activity-format.yml'
 
