@@ -127,7 +127,7 @@ function probeLoginShellPath(
 
     let settled = false;
     let output = '';
-    let onAbort = () => {};
+    let onAbort: (() => void) | undefined;
     const timeout = setTimeout(() => {
       try {
         child.kill('SIGTERM');
@@ -141,7 +141,9 @@ function probeLoginShellPath(
       if (settled) return;
       settled = true;
       clearTimeout(timeout);
-      signal.removeEventListener('abort', onAbort);
+      if (onAbort) {
+        signal.removeEventListener('abort', onAbort);
+      }
       resolve(value);
     };
 
