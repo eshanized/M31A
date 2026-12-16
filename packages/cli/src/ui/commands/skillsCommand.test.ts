@@ -120,6 +120,84 @@ describe('skillsCommand', () => {
     );
   });
 
+  it('shows session skill activity with source and final status', async () => {
+    const events = [
+      {
+        version: 2,
+        id: 'event-1',
+        type: 'skill.activity',
+        conversationId: 'session-1',
+        branchId: 'session-1',
+        timestamp: '2026-12-16T10:00:00.000Z',
+        skillActivity: {
+          skillName: 'react-patterns',
+          source: 'agent-activation',
+          status: 'loaded',
+          promptId: 'turn-1',
+          agentId: 'main',
+        },
+      },
+      {
+        version: 2,
+        id: 'event-2',
+        type: 'skill.activity',
+        conversationId: 'session-1',
+        branchId: 'session-1',
+        timestamp: '2026-12-16T10:01:00.000Z',
+        skillActivity: {
+          skillName: 'docs-writer',
+          source: 'user-attachment',
+          status: 'attached',
+          promptId: 'turn-1',
+          agentId: 'main',
+        },
+      },
+      {
+        version: 2,
+        id: 'event-3',
+        type: 'skill.activity',
+        conversationId: 'session-1',
+        branchId: 'session-1',
+        timestamp: '2026-12-16T10:02:00.000Z',
+        skillActivity: {
+          skillName: 'database-review',
+          source: 'agent-activation',
+          status: 'not_activated',
+          promptId: 'turn-2',
+          agentId: 'engineering_researcher',
+        },
+      },
+    ];
+    const config = context.services.agentContext!.config as unknown as {
+      getM31aClient?: () => unknown;
+    };
+    config.getM31aClient = vi.fn().mockReturnValue({
+      getChatRecordingService: () => ({
+        getConversation: () => ({ historyEvents: events }),
+      }),
+    });
+
+    const activityCmd = skillsCommand.subCommands!.find(
+      (item) => item.name === 'activity',
+    )!;
+    await activityCmd.action!(context, '');
+
+    expect(context.ui.addItem).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: MessageType.INFO,
+        text: expect.stringContaining(
+          'react-patterns — Loaded (agent activation)',
+        ),
+      }),
+    );
+    const output = vi.mocked(context.ui.addItem).mock.calls.at(-1)![0];
+    expect(JSON.stringify(output)).toContain('docs-writer — Attached (@skill)');
+    expect(JSON.stringify(output)).toContain('Available, not activated');
+    expect(JSON.stringify(output)).toContain(
+      'subagent: engineering_researcher',
+    );
+  });
+
   it('should list skills when "list" subcommand is used', async () => {
     const listCmd = skillsCommand.subCommands!.find((s) => s.name === 'list')!;
     await listCmd.action!(context, '');
@@ -828,7 +906,7 @@ describe('skillsCommand', () => {
         type: 'message',
         messageType: 'error',
         content:
-          'Unknown /skills subcommand "bogus". Available: list, link, disable, enable, reload.',
+          'Unknown /skills subcommand "bogus". Available: list, activity, link, disable, enable, reload.',
       });
     });
   });

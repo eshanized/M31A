@@ -849,6 +849,78 @@ describe('M31A Client (client.ts)', () => {
   });
 
   describe('sendMessageStream', () => {
+    it('records advertised skills from the system instruction once per new prompt', async () => {
+      const recordSkillActivity = vi.fn();
+      const chat = client.getChat();
+      vi.spyOn(chat, 'getSystemInstruction').mockReturnValue(
+        [
+          '# Available Agent Skills',
+          '<available_skills>',
+          '<skill>',
+          '<name>docs-writer</name>',
+          '<description>Documentation help</description>',
+          '<location>/skills/docs-writer/SKILL.md</location>',
+          '</skill>',
+          '<skill>',
+          '<name>react-patterns</name>',
+          '<description>React guidance</description>',
+          '<location>/skills/react-patterns/SKILL.md</location>',
+          '</skill>',
+          '</available_skills>',
+        ].join('\n'),
+      );
+      vi.spyOn(chat, 'getChatRecordingService').mockReturnValue({
+        recordSkillActivity,
+        getConversation: vi.fn().mockReturnValue(undefined),
+        getConversationFilePath: vi.fn().mockReturnValue(undefined),
+      } as unknown as ChatRecordingService);
+      mockTurnRunFn.mockReturnValue(
+        (async function* () {
+          yield { type: 'content', value: 'Hello' };
+        })(),
+      );
+
+      await fromAsync(
+        client.sendMessageStream(
+          [{ text: 'Hi' }],
+          new AbortController().signal,
+          'prompt-skills-1',
+        ),
+      );
+
+      expect(recordSkillActivity).toHaveBeenCalledTimes(2);
+      expect(recordSkillActivity).toHaveBeenCalledWith({
+        skillName: 'docs-writer',
+        source: 'agent-activation',
+        status: 'available',
+        promptId: 'prompt-skills-1',
+        agentId: 'main',
+      });
+      expect(recordSkillActivity).toHaveBeenCalledWith({
+        skillName: 'react-patterns',
+        source: 'agent-activation',
+        status: 'available',
+        promptId: 'prompt-skills-1',
+        agentId: 'main',
+      });
+
+      // A continuation under the same prompt_id does not re-record.
+      recordSkillActivity.mockClear();
+      mockTurnRunFn.mockReturnValue(
+        (async function* () {
+          yield { type: 'content', value: 'Hello again' };
+        })(),
+      );
+      await fromAsync(
+        client.sendMessageStream(
+          [{ text: 'Continue' }],
+          new AbortController().signal,
+          'prompt-skills-1',
+        ),
+      );
+      expect(recordSkillActivity).not.toHaveBeenCalled();
+    });
+
     it('applies AgentHistoryProvider rewrites even when history length is unchanged', async () => {
       mockConfig.getContextManagementConfig = vi
         .fn()

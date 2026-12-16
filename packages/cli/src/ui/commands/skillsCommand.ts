@@ -26,6 +26,97 @@ import {
   skillsConsentString,
 } from '../utils/interactiveConsent.js';
 
+async function activityAction(context: CommandContext): Promise<void> {
+  const recordingService = context.services.agentContext?.config
+    .getM31aClient?.()
+    ?.getChatRecordingService?.();
+  const conversation = recordingService?.getConversation();
+  const events = conversation?.historyEvents ?? [];
+  const promptOrder: string[] = [];
+  type SkillActivityEntry = NonNullable<
+    (typeof events)[number]['skillActivity']
+  >;
+  const latest = new Map<string, SkillActivityEntry>();
+
+  for (const event of events) {
+    if (event.type !== 'skill.activity' || !event.skillActivity) continue;
+    const activity = event.skillActivity;
+    if (!promptOrder.includes(activity.promptId)) {
+      promptOrder.push(activity.promptId);
+    }
+    const key = [
+      activity.promptId,
+      activity.agentId ?? 'main',
+      activity.source,
+      activity.skillName,
+    ].join('|');
+    latest.set(key, activity);
+  }
+
+  if (latest.size === 0) {
+    context.ui.addItem({
+      type: MessageType.INFO,
+      text: 'No skill activity has been recorded for this session yet.',
+    });
+    return;
+  }
+
+  const statusLabel = (activity: SkillActivityEntry): string => {
+    switch (activity.status) {
+      case 'available':
+        return 'Available';
+      case 'requested':
+        return 'Activation requested';
+      case 'awaiting_approval':
+        return 'Waiting for approval';
+      case 'attached':
+        return 'Attached';
+      case 'loaded':
+        return 'Loaded';
+      case 'failed':
+        return activity.error ? `Failed: ${activity.error}` : 'Failed';
+      case 'cancelled':
+        return 'Cancelled';
+      case 'not_activated':
+        return 'Available, not activated';
+      default:
+        return 'Unknown';
+    }
+  };
+
+  const lines = ['Skill Activity'];
+  for (const [turnIndex, promptId] of promptOrder.entries()) {
+    const turnActivities = [...latest.values()].filter(
+      (activity) => activity.promptId === promptId,
+    );
+    const byAgent = new Map<string, SkillActivityEntry[]>();
+    for (const activity of turnActivities) {
+      const agentId = activity.agentId ?? 'main';
+      const group = byAgent.get(agentId) ?? [];
+      group.push(activity);
+      byAgent.set(agentId, group);
+    }
+
+    for (const [agentId, activities] of byAgent) {
+      const agentLabel =
+        agentId === 'main' ? 'main agent' : `subagent: ${agentId}`;
+      lines.push(`Turn ${turnIndex + 1} · ${agentLabel}`);
+      for (const activity of activities) {
+        const source =
+          activity.source === 'user-attachment' ? '@skill' : 'agent activation';
+        lines.push(
+          `  ${activity.skillName} — ${statusLabel(activity)} (${source})`,
+        );
+      }
+    }
+  }
+
+  context.ui.addItem({
+    type: MessageType.INFO,
+    text: lines.join('\n'),
+  });
+}
+
 async function listAction(
   context: CommandContext,
   args: string,
@@ -384,7 +475,7 @@ import { parseSlashCommand } from '../../utils/commands.js';
 export const skillsCommand: SlashCommand = {
   name: 'skills',
   description:
-    'List, enable, disable, or reload M31A agent skills. Usage: /skills [list | disable <name> | enable <name> | reload]',
+    'List skills or inspect session usage. Usage: /skills [list | activity | disable <name> | enable <name> | reload]',
   kind: CommandKind.BUILT_IN,
   autoExecute: false,
   subCommands: [
@@ -395,6 +486,14 @@ export const skillsCommand: SlashCommand = {
       kind: CommandKind.BUILT_IN,
       autoExecute: true,
       action: listAction,
+    },
+    {
+      name: 'activity',
+      description:
+        'Show skill availability and activation across this session. Usage: /skills activity',
+      kind: CommandKind.BUILT_IN,
+      autoExecute: true,
+      action: activityAction,
     },
     {
       name: 'link',
@@ -447,7 +546,7 @@ export const skillsCommand: SlashCommand = {
         return {
           type: 'message',
           messageType: 'error',
-          content: `Unknown /skills subcommand "${tokens[0]}". Available: list, link, disable, enable, reload.`,
+          content: `Unknown /skills subcommand "${tokens[0]}". Available: list, activity, link, disable, enable, reload.`,
         };
       }
     }

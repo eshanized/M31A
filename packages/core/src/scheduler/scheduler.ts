@@ -154,6 +154,11 @@ function getToolCallGroupIds(
   return groupIds;
 }
 
+function getSkillActivityPromptId(promptId: string, subagent?: string): string {
+  if (!subagent) return promptId;
+  return promptId.split('#')[0] ?? promptId;
+}
+
 /**
  * Event-Driven Orchestrator for Tool Execution.
  * Coordinates execution via state updates and event listening.
@@ -190,7 +195,50 @@ export class Scheduler {
     this.state = new SchedulerStateManager(
       this.messageBus,
       this.schedulerId,
-      (call) => logToolCall(this.config, new ToolCallEvent(call)),
+      (call) => {
+        logToolCall(this.config, new ToolCallEvent(call));
+        if (
+          call.request.name === ACTIVATE_SKILL_TOOL_NAME &&
+          !call.request.isClientInitiated
+        ) {
+          const skillName = call.request.args['name'];
+          if (typeof skillName === 'string') {
+            const status =
+              call.status === CoreToolCallStatus.Success
+                ? 'loaded'
+                : call.status === CoreToolCallStatus.Error
+                  ? 'failed'
+                  : 'cancelled';
+            const error =
+              call.status === CoreToolCallStatus.Error
+                ? (call.response.error?.message ??
+                  (typeof call.response.resultDisplay === 'string'
+                    ? call.response.resultDisplay
+                    : undefined))
+                : undefined;
+            try {
+              const recordingService = this.config
+                .getM31aClient?.()
+                ?.getChatRecordingService?.();
+              recordingService?.recordSkillActivity({
+                skillName,
+                source: 'agent-activation',
+                status,
+                promptId: getSkillActivityPromptId(
+                  call.request.prompt_id,
+                  this.subagent,
+                ),
+                agentId: this.subagent ?? 'main',
+                callId: call.request.callId,
+                parentCallId: this.parentCallId ?? call.request.parentCallId,
+                ...(error ? { error } : {}),
+              });
+            } catch {
+              // Recording is best-effort and must not change tool outcomes.
+            }
+          }
+        }
+      },
       (call) => {
         try {
           const client = this.config.getM31aClient?.();
@@ -198,6 +246,31 @@ export class Scheduler {
             ?.getChat?.()
             ?.getChatRecordingService?.()
             ?.recordToolCallStatus(call.request.callId, call.status);
+          if (
+            call.request.name === ACTIVATE_SKILL_TOOL_NAME &&
+            !call.request.isClientInitiated
+          ) {
+            const skillName = call.request.args['name'];
+            if (typeof skillName === 'string') {
+              const status =
+                call.status === CoreToolCallStatus.AwaitingApproval
+                  ? 'awaiting_approval'
+                  : 'requested';
+              const recordingService = client?.getChatRecordingService?.();
+              recordingService?.recordSkillActivity({
+                skillName,
+                source: 'agent-activation',
+                status,
+                promptId: getSkillActivityPromptId(
+                  call.request.prompt_id,
+                  this.subagent,
+                ),
+                agentId: this.subagent ?? 'main',
+                callId: call.request.callId,
+                parentCallId: this.parentCallId ?? call.request.parentCallId,
+              });
+            }
+          }
         } catch {
           // Journaling must never break tool execution.
         }

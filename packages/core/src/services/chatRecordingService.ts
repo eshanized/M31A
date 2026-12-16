@@ -33,6 +33,7 @@ import {
   type RewindRecord,
   type HistoryEvent,
   type HistoryEventRecord,
+  type SkillActivityRecord,
   type MessagePatch,
   type MessagePatchRecord,
   type MetadataUpdateRecord,
@@ -79,6 +80,38 @@ function isObjectProperty<T extends string>(
   );
 }
 
+function isSkillActivity(value: unknown): value is SkillActivityRecord {
+  if (
+    !isStringProperty(value, 'skillName') ||
+    !isStringProperty(value, 'source') ||
+    !isStringProperty(value, 'status') ||
+    !isStringProperty(value, 'promptId')
+  ) {
+    return false;
+  }
+  const sourceIsValid =
+    value.source === 'user-attachment' || value.source === 'agent-activation';
+  const validStatuses = new Set([
+    'available',
+    'requested',
+    'awaiting_approval',
+    'attached',
+    'loaded',
+    'failed',
+    'cancelled',
+    'not_activated',
+  ]);
+  return (
+    sourceIsValid &&
+    validStatuses.has(value.status) &&
+    (!hasProperty(value, 'agentId') || typeof value.agentId === 'string') &&
+    (!hasProperty(value, 'callId') || typeof value.callId === 'string') &&
+    (!hasProperty(value, 'parentCallId') ||
+      typeof value.parentCallId === 'string') &&
+    (!hasProperty(value, 'error') || typeof value.error === 'string')
+  );
+}
+
 function isHistoryEvent(value: unknown): value is HistoryEvent {
   if (
     !isStringProperty(value, 'id') ||
@@ -90,6 +123,12 @@ function isHistoryEvent(value: unknown): value is HistoryEvent {
     value.version !== 2
   ) {
     return false;
+  }
+  if (value.type === 'skill.activity') {
+    return (
+      isObjectProperty(value, 'skillActivity') &&
+      isSkillActivity(value.skillActivity)
+    );
   }
   return (
     value.type === 'branch.created' || value.type === 'session.metadata.updated'
@@ -1135,6 +1174,7 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
       summary: metadata.summary,
       memoryScratchpad: metadata.memoryScratchpad,
       directories: metadata.directories,
+      activeSkills: metadata.activeSkills,
       kind: metadata.kind,
       history: metadata.history,
       ...(assistantAttempts ? { assistantAttempts } : {}),
@@ -2964,6 +3004,151 @@ export class ChatRecordingService {
       debugLogger.error('Error recording history event.', error);
       throw error;
     }
+  }
+
+  /**
+   * Appends one skill lifecycle observation to the session journal.
+   * User attachments deliberately do not modify
+   * ConversationRecord.activeSkills.
+   */
+  recordSkillActivity(activity: SkillActivityRecord): void {
+    if (!this.conversationFile || !this.cachedConversation) return;
+    if (!activity.skillName?.trim() || !activity.promptId?.trim()) return;
+    // Errors can originate from arbitrary tool result displays; keep journal
+    // entries bounded and single-purpose instead of persisting unbounded text.
+    const normalizedError = activity.error?.trim()
+      ? activity.error.trim().slice(0, 500)
+      : undefined;
+    const normalizedActivity: SkillActivityRecord = normalizedError
+      ? { ...activity, error: normalizedError }
+      : { ...activity, error: undefined };
+
+    const previous = this.cachedConversation.historyEvents ?? [];
+    const matching = previous
+      .map((event) => event.skillActivity)
+      .filter(
+        (entry): entry is SkillActivityRecord =>
+          entry !== undefined &&
+          entry.promptId === activity.promptId &&
+          (entry.agentId ?? 'main') === (activity.agentId ?? 'main') &&
+          entry.skillName === activity.skillName &&
+          entry.source === activity.source,
+      );
+
+    // Availability is a per-turn fact, not a new event on every model retry.
+    if (activity.status === 'available' && matching.length > 0) return;
+    if (
+      activity.callId &&
+      matching.some(
+        (entry) =>
+          entry.callId === activity.callId && entry.status === activity.status,
+      )
+    ) {
+      return;
+    }
+
+    try {
+      const branch = this.cachedConversation.history?.branch;
+      const timestamp = new Date().toISOString();
+      this.recordHistoryEvent({
+        version: 2,
+        id: randomUUID(),
+        type: 'skill.activity',
+        conversationId:
+          branch?.conversationId ?? this.cachedConversation.sessionId,
+        branchId: branch?.branchId ?? this.cachedConversation.sessionId,
+        timestamp,
+        skillActivity: normalizedActivity,
+      });
+
+      // Keep the legacy session summary field meaningful for agent activations
+      // only. In particular, @skill attachments remain prompt-scoped.
+      if (
+        activity.source === 'agent-activation' &&
+        activity.status === 'loaded'
+      ) {
+        const existingSkills = this.cachedConversation.activeSkills ?? [];
+        const activeSkills = [
+          ...new Set([...existingSkills, activity.skillName]),
+        ].sort();
+        if (activeSkills.length !== existingSkills.length) {
+          this.cachedConversation.activeSkills = activeSkills;
+          this.appendRecord({ $set: { activeSkills } });
+        }
+      }
+    } catch (error) {
+      debugLogger.warn(
+        'Could not persist skill activity; continuing the agent run.',
+        error,
+      );
+    }
+  }
+
+  /**
+   * Marks advertised agent skills as not activated when their owning turn ends.
+   * Skills with an activation attempt retain its final or pending status.
+   */
+  recordSkillActivityTurnCompleted(promptId: string, agentId = 'main'): void {
+    if (!this.cachedConversation) return;
+    const events = this.cachedConversation.historyEvents ?? [];
+    const available = events
+      .map((event) => event.skillActivity)
+      .filter(
+        (entry): entry is SkillActivityRecord =>
+          entry !== undefined &&
+          entry.source === 'agent-activation' &&
+          entry.status === 'available' &&
+          entry.promptId === promptId &&
+          (entry.agentId ?? 'main') === agentId,
+      );
+    const names = new Set(available.map((entry) => entry.skillName));
+    for (const skillName of names) {
+      const hadAttempt = events.some((event) => {
+        const entry = event.skillActivity;
+        return (
+          entry !== undefined &&
+          entry.source === 'agent-activation' &&
+          entry.skillName === skillName &&
+          entry.promptId === promptId &&
+          (entry.agentId ?? 'main') === agentId &&
+          entry.status !== 'available'
+        );
+      });
+      if (!hadAttempt) {
+        this.recordSkillActivity({
+          skillName,
+          source: 'agent-activation',
+          status: 'not_activated',
+          promptId,
+          agentId,
+        });
+      }
+    }
+  }
+
+  /**
+   * Returns the latest state for each skill/source within a turn. The journal
+   * retains every transition; this projection is intended for concise UI views.
+   */
+  getSkillActivityForTurn(
+    promptId: string,
+    agentId?: string,
+  ): SkillActivityRecord[] {
+    const latest = new Map<string, SkillActivityRecord>();
+    for (const event of this.cachedConversation?.historyEvents ?? []) {
+      const entry = event.skillActivity;
+      if (!entry || entry.promptId !== promptId) continue;
+      if (agentId && (entry.agentId ?? 'main') !== agentId) continue;
+      const key = [entry.source, entry.skillName, entry.agentId ?? 'main'].join(
+        '|',
+      );
+      latest.set(key, entry);
+    }
+    return [...latest.values()].sort(
+      (a, b) =>
+        a.skillName.localeCompare(b.skillName) ||
+        a.source.localeCompare(b.source),
+    );
   }
 
   /**

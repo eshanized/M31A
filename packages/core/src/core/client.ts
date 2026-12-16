@@ -106,6 +106,31 @@ export function extractLatestUserText(contents: Content[]): string | undefined {
   return undefined;
 }
 
+/**
+ * Extracts skill names from the `<available_skills>` section rendered into a
+ * system instruction by `renderAgentSkills`. Recording availability from the
+ * prompt actually sent (rather than recomputing selection) keeps the journal
+ * truthful when the prompt is custom-built or updated mid-session.
+ */
+function extractAdvertisedSkillNames(systemInstruction: string): string[] {
+  const sectionStart = systemInstruction.indexOf('<available_skills>');
+  if (sectionStart === -1) return [];
+  const sectionEnd = systemInstruction.indexOf(
+    '</available_skills>',
+    sectionStart,
+  );
+  const section =
+    sectionEnd === -1
+      ? systemInstruction.slice(sectionStart)
+      : systemInstruction.slice(sectionStart, sectionEnd);
+  const names: string[] = [];
+  for (const match of section.matchAll(/<name>([^<]+)<\/name>/g)) {
+    const name = match[1].trim();
+    if (name) names.push(name);
+  }
+  return names;
+}
+
 export class M31aClient {
   private chat?: M31aChat;
   private sessionTurnCount = 0;
@@ -885,7 +910,8 @@ export class M31aClient {
     const hooksEnabled = this.config.getEnableHooks();
     const messageBus = this.context.messageBus;
 
-    if (this.lastPromptId !== prompt_id) {
+    const isNewPrompt = this.lastPromptId !== prompt_id;
+    if (isNewPrompt) {
       this.loopDetector.reset(prompt_id, partListUnionToString(request));
       this.hookStateMap.delete(this.lastPromptId);
       this.lastPromptId = prompt_id;
@@ -919,6 +945,30 @@ export class M31aClient {
             ];
           }
         }
+      }
+    }
+
+    // Record which skills the main agent was actually offered for this turn.
+    // The conversational path sends the chat's system instruction directly,
+    // so availability is derived from that prompt, once per new prompt_id;
+    // continuations and model retries reuse the same prompt_id.
+    if (isNewPrompt) {
+      try {
+        const recordingService = this.getChatRecordingService();
+        const advertisedSkillNames = extractAdvertisedSkillNames(
+          this.getChat().getSystemInstruction(),
+        );
+        for (const skillName of advertisedSkillNames) {
+          recordingService?.recordSkillActivity({
+            skillName,
+            source: 'agent-activation',
+            status: 'available',
+            promptId: prompt_id,
+            agentId: 'main',
+          });
+        }
+      } catch {
+        // Skill activity recording must never change turn execution.
       }
     }
 
@@ -1058,7 +1108,9 @@ export class M31aClient {
         userMemory,
         undefined,
         undefined,
-        { taskText: extractLatestUserText(contents) },
+        {
+          taskText: extractLatestUserText(contents),
+        },
       );
       const {
         model,

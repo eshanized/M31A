@@ -3812,4 +3812,133 @@ describe('ChatRecordingService', () => {
       }
     });
   });
+  describe('skill activity lifecycle', () => {
+    beforeEach(async () => {
+      await chatRecordingService.initialize();
+    });
+
+    it('journals attachments and activation states and restores them on resume', async () => {
+      chatRecordingService.recordSkillActivity({
+        skillName: 'docs-writer',
+        source: 'user-attachment',
+        status: 'attached',
+        promptId: 'prompt-1',
+        agentId: 'main',
+      });
+      chatRecordingService.recordSkillActivity({
+        skillName: 'database-review',
+        source: 'agent-activation',
+        status: 'available',
+        promptId: 'prompt-1',
+        agentId: 'main',
+      });
+      chatRecordingService.recordSkillActivityTurnCompleted('prompt-1', 'main');
+      chatRecordingService.recordSkillActivityTurnCompleted('prompt-1', 'main');
+
+      chatRecordingService.recordSkillActivity({
+        skillName: 'react-patterns',
+        source: 'agent-activation',
+        status: 'available',
+        promptId: 'prompt-2',
+        agentId: 'engineering_researcher',
+      });
+      chatRecordingService.recordSkillActivity({
+        skillName: 'react-patterns',
+        source: 'agent-activation',
+        status: 'loaded',
+        promptId: 'prompt-2',
+        agentId: 'engineering_researcher',
+        callId: 'activate-1',
+      });
+      chatRecordingService.recordSkillActivity({
+        skillName: 'lint-helper',
+        source: 'agent-activation',
+        status: 'failed',
+        promptId: 'prompt-3',
+        agentId: 'main',
+        callId: 'activate-2',
+        error: 'Resource file could not be read.',
+      });
+      chatRecordingService.recordSkillActivity({
+        skillName: 'security-review',
+        source: 'agent-activation',
+        status: 'cancelled',
+        promptId: 'prompt-4',
+        agentId: 'main',
+        callId: 'activate-3',
+      });
+
+      const conversation = chatRecordingService.getConversation();
+      expect(conversation?.activeSkills).toEqual(['react-patterns']);
+      expect(
+        conversation?.historyEvents?.filter(
+          (event) =>
+            event.type === 'skill.activity' &&
+            event.skillActivity?.status === 'not_activated',
+        ),
+      ).toHaveLength(1);
+
+      const filePath = chatRecordingService.getConversationFilePath()!;
+      const loaded = await loadConversationRecord(filePath);
+      expect(
+        loaded?.historyEvents?.filter(
+          (event) => event.type === 'skill.activity',
+        ),
+      ).toHaveLength(7);
+
+      const resumed = new ChatRecordingService(mockConfig);
+      await resumed.initialize({ conversation: loaded!, filePath });
+      const resumedConversation = resumed.getConversation();
+      expect(resumedConversation?.activeSkills).toEqual(['react-patterns']);
+      expect(
+        resumed
+          .getSkillActivityForTurn('prompt-1', 'main')
+          .map((entry) => entry.status),
+      ).toEqual(['not_activated', 'attached']);
+      expect(
+        resumed.getSkillActivityForTurn('prompt-3', 'main')[0],
+      ).toMatchObject({ skillName: 'lint-helper', status: 'failed' });
+      expect(
+        resumed.getSkillActivityForTurn('prompt-4', 'main')[0],
+      ).toMatchObject({ skillName: 'security-review', status: 'cancelled' });
+    });
+
+    it('bounds long errors and ignores records without a skill or prompt id', () => {
+      chatRecordingService.recordSkillActivity({
+        skillName: 'lint-helper',
+        source: 'agent-activation',
+        status: 'failed',
+        promptId: 'prompt-long-error',
+        agentId: 'main',
+        callId: 'activate-long',
+        error: `  ${'x'.repeat(600)}  `,
+      });
+      chatRecordingService.recordSkillActivity({
+        skillName: '',
+        source: 'agent-activation',
+        status: 'available',
+        promptId: 'prompt-long-error',
+        agentId: 'main',
+      });
+      chatRecordingService.recordSkillActivity({
+        skillName: 'docs-writer',
+        source: 'agent-activation',
+        status: 'available',
+        promptId: ' ',
+        agentId: 'main',
+      });
+
+      const entries = chatRecordingService.getSkillActivityForTurn(
+        'prompt-long-error',
+        'main',
+      );
+      expect(entries).toHaveLength(1);
+      expect(entries[0].error).toHaveLength(500);
+      expect(
+        chatRecordingService
+          .getConversation()
+          ?.historyEvents?.filter((event) => event.type === 'skill.activity'),
+      ).toHaveLength(1);
+    });
+  });
 });

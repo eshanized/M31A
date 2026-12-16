@@ -72,6 +72,7 @@ interface HandleAtCommandParams {
   addItem: UseHistoryManagerReturn['addItem'];
   onDebugMessage: (message: string) => void;
   messageId: number;
+  promptId?: string;
   signal: AbortSignal;
   escapePastedAtSymbols?: boolean;
   confirmSkillActivations?: ConfirmSkillActivationsFn;
@@ -765,6 +766,7 @@ export async function handleAtCommand({
   addItem,
   onDebugMessage,
   messageId: userMessageTimestamp,
+  promptId,
   signal,
   escapePastedAtSymbols = false,
   confirmSkillActivations,
@@ -781,12 +783,24 @@ export async function handleAtCommand({
 
   if (unavailableSkillParts.length > 0) {
     const errorDisplays: IndividualToolCallDisplay[] = [];
+    const recordingService = config
+      .getM31aClient?.()
+      ?.getChatRecordingService?.();
     const seenFailed = new Set<string>();
     for (let i = 0; i < unavailableSkillParts.length; i++) {
       const item = unavailableSkillParts[i];
       const key = item.skillName.toLowerCase();
       if (seenFailed.has(key)) continue;
       seenFailed.add(key);
+      recordingService?.recordSkillActivity({
+        skillName: item.skillName,
+        source: 'user-attachment',
+        status: 'failed',
+        promptId: promptId ?? String(userMessageTimestamp),
+        agentId: 'main',
+        callId: `client-skill-${userMessageTimestamp}-err-${i}`,
+        error: item.error,
+      });
       errorDisplays.push({
         callId: `client-skill-${userMessageTimestamp}-err-${i}`,
         name: 'Activate Skill',
@@ -863,6 +877,9 @@ export async function handleAtCommand({
     );
 
     if (!skillPrepResult.ok) {
+      const recordingService = config
+        .getM31aClient?.()
+        ?.getChatRecordingService?.();
       const failureDisplays: IndividualToolCallDisplay[] =
         distinctSkillNames.map((skillName, index) => {
           const isCancelled = skillPrepResult.cancelled === true;
@@ -870,6 +887,17 @@ export async function handleAtCommand({
             !isCancelled &&
             skillPrepResult.failedSkillName?.toLowerCase() ===
               skillName.toLowerCase();
+          recordingService?.recordSkillActivity({
+            skillName,
+            source: 'user-attachment',
+            status: isFailedTarget ? 'failed' : 'cancelled',
+            promptId: promptId ?? String(userMessageTimestamp),
+            agentId: 'main',
+            callId: `client-skill-${userMessageTimestamp}-${index}`,
+            ...(isFailedTarget && skillPrepResult.error
+              ? { error: skillPrepResult.error }
+              : {}),
+          });
           return {
             callId: `client-skill-${userMessageTimestamp}-${index}`,
             name: 'Activate Skill',
@@ -905,8 +933,19 @@ export async function handleAtCommand({
       };
     }
 
+    const recordingService = config
+      .getM31aClient?.()
+      ?.getChatRecordingService?.();
     for (let i = 0; i < skillPrepResult.skills.length; i++) {
       const prepared = skillPrepResult.skills[i];
+      recordingService?.recordSkillActivity({
+        skillName: prepared.skill.name,
+        source: 'user-attachment',
+        status: 'attached',
+        promptId: promptId ?? String(userMessageTimestamp),
+        agentId: 'main',
+        callId: `client-skill-${userMessageTimestamp}-${i}`,
+      });
       skillDisplays.push({
         callId: `client-skill-${userMessageTimestamp}-${i}`,
         name: 'Activate Skill',

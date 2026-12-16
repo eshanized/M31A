@@ -226,6 +226,29 @@ function calculateStreamingState(
   return StreamingState.Idle;
 }
 
+function getSkillActivityStatusLabel(status: string, error?: string): string {
+  switch (status) {
+    case 'available':
+      return 'Available';
+    case 'requested':
+      return 'Loading';
+    case 'awaiting_approval':
+      return 'Waiting for approval';
+    case 'attached':
+      return 'Attached';
+    case 'loaded':
+      return 'Loaded';
+    case 'failed':
+      return error ? `Failed: ${error}` : 'Failed';
+    case 'cancelled':
+      return 'Cancelled';
+    case 'not_activated':
+      return 'Available, not activated';
+    default:
+      return 'Unknown';
+  }
+}
+
 /**
  * Manages the M31A stream, including user input, command processing,
  * API interaction, and tool call lifecycle.
@@ -811,6 +834,10 @@ export const useM31aStream = (
   ]);
 
   const loopDetectedRef = useRef(false);
+  // Guards against showing the per-turn skill summary twice when a turn is
+  // retried under the same prompt_id after a terminal event (e.g. loop
+  // detection). The journal write itself is idempotent.
+  const skillActivityFinalizedForRef = useRef<string | undefined>(undefined);
   const autoNudgeAttemptCountRef = useRef<number>(0);
   const MAX_AUTO_NUDGE_ATTEMPTS = 2;
   const submitQueryRef = useRef<
@@ -1431,6 +1458,7 @@ export const useM31aStream = (
             addItem,
             onDebugMessage,
             messageId: userMessageTimestamp,
+            promptId: prompt_id,
             signal: abortSignal,
             escapePastedAtSymbols: settings.merged.ui?.escapePastedAtSymbols,
             confirmSkillActivations: createConfirmSkillActivations(prompt_id),
@@ -1991,6 +2019,40 @@ export const useM31aStream = (
       let m31aMessageBuffer = '';
       const toolCallRequests: ToolCallRequestInfo[] = [];
       let hasTerminalEvent = false;
+      let hasFinishedEvent = false;
+      // Finalize skill activity exactly once per completed main-agent turn:
+      // advertised-but-unused skills become "not_activated" in the journal and
+      // the per-turn summary is shown. Terminal paths other than Finished
+      // (error, cancellation, stopped/blocked, loop detection) finalize too,
+      // so skills do not remain stuck at "available".
+      const finalizeSkillActivityTurn = () => {
+        if (!prompt_id || skillActivityFinalizedForRef.current === prompt_id) {
+          return;
+        }
+        skillActivityFinalizedForRef.current = prompt_id;
+        const recordingService = m31aClient?.getChatRecordingService?.();
+        recordingService?.recordSkillActivityTurnCompleted?.(prompt_id, 'main');
+        const skillActivity =
+          recordingService?.getSkillActivityForTurn?.(prompt_id, 'main') ?? [];
+        if (skillActivity.length > 0) {
+          const summary = skillActivity.map((entry) => {
+            const source =
+              entry.source === 'user-attachment' ? '@skill' : 'agent';
+            const status = getSkillActivityStatusLabel(
+              entry.status,
+              entry.error,
+            );
+            return `${entry.skillName} — ${status} (${source})`;
+          });
+          addItem(
+            {
+              type: MessageType.INFO,
+              text: `Skill activity: ${summary.join('; ')}`,
+            },
+            userMessageTimestamp,
+          );
+        }
+      };
       for await (const event of stream) {
         if (
           event.type !== ServerM31aEventType.Thought &&
@@ -2020,6 +2082,7 @@ export const useM31aStream = (
           case ServerM31aEventType.UserCancelled:
             handleUserCancelledEvent(userMessageTimestamp);
             pendingToolCallRequestsRef.current = [];
+            finalizeSkillActivityTurn();
             return StreamProcessingStatus.UserCancelled;
           case ServerM31aEventType.Error:
             hasTerminalEvent = true;
@@ -2062,6 +2125,8 @@ export const useM31aStream = (
             );
             break;
           case ServerM31aEventType.Finished:
+            hasTerminalEvent = true;
+            hasFinishedEvent = true;
             handleFinishedEvent(event, userMessageTimestamp);
             break;
           case ServerM31aEventType.Citation:
@@ -2091,6 +2156,7 @@ export const useM31aStream = (
       }
       if (signal.aborted || turnCancelledRef.current) {
         pendingToolCallRequestsRef.current = [];
+        finalizeSkillActivityTurn();
         return StreamProcessingStatus.UserCancelled;
       }
       flushPendingThoughts();
@@ -2113,13 +2179,13 @@ export const useM31aStream = (
         }
       } else {
         const hasVisibleText = m31aMessageBuffer.trim().length > 0;
-        if (
+        const shouldAutoNudge =
           isContinuation &&
           !hasVisibleText &&
           !hasTerminalEvent &&
           !loopDetectedRef.current &&
-          autoNudgeAttemptCountRef.current < MAX_AUTO_NUDGE_ATTEMPTS
-        ) {
+          autoNudgeAttemptCountRef.current < MAX_AUTO_NUDGE_ATTEMPTS;
+        if (shouldAutoNudge) {
           autoNudgeAttemptCountRef.current += 1;
           const nudgeMessage =
             '[System: You successfully executed a tool but returned an empty response. Please analyze the tool output and explain your progress or final answer.]';
@@ -2131,6 +2197,12 @@ export const useM31aStream = (
             { isContinuation: true },
             prompt_id,
           );
+        } else if (
+          hasFinishedEvent ||
+          hasTerminalEvent ||
+          loopDetectedRef.current
+        ) {
+          finalizeSkillActivityTurn();
         }
       }
       return StreamProcessingStatus.Completed;
@@ -2156,6 +2228,7 @@ export const useM31aStream = (
       pendingHistoryItemRef,
       setPendingHistoryItem,
       setThought,
+      m31aClient,
     ],
   );
   const submitQuery = useCallback(
