@@ -55,7 +55,7 @@ export class PromptProvider {
     userMemory?: string | HierarchicalMemory,
     interactiveOverride?: boolean,
     topicUpdateNarrationOverride?: boolean,
-    promptOptions?: { taskText?: string; promptId?: string },
+    promptOptions?: { taskText?: string },
   ): string {
     const systemMdResolution = resolvePathFromEnv(
       process.env['M31A_SYSTEM_MD'],
@@ -343,26 +343,6 @@ export class PromptProvider {
       systemMdResolution,
       path.resolve(path.join(M31A_DIR, 'system.md')),
     );
-
-    // Record only skills actually present in the prompt sent to the primary
-    // agent. This is availability, not activation or proof of use.
-    if (
-      promptOptions?.promptId &&
-      sanitizedPrompt.includes('# Available Agent Skills')
-    ) {
-      const recordingService = context.config
-        .getM31aClient?.()
-        ?.getChatRecordingService?.();
-      for (const skill of advertisedSkills) {
-        recordingService?.recordSkillActivity({
-          skillName: skill.name,
-          source: 'agent-activation',
-          status: 'available',
-          promptId: promptOptions.promptId,
-          agentId: 'main',
-        });
-      }
-    }
 
     return sanitizedPrompt;
   }

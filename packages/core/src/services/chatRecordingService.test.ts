@@ -3902,5 +3902,43 @@ describe('ChatRecordingService', () => {
         resumed.getSkillActivityForTurn('prompt-4', 'main')[0],
       ).toMatchObject({ skillName: 'security-review', status: 'cancelled' });
     });
+
+    it('bounds long errors and ignores records without a skill or prompt id', () => {
+      chatRecordingService.recordSkillActivity({
+        skillName: 'lint-helper',
+        source: 'agent-activation',
+        status: 'failed',
+        promptId: 'prompt-long-error',
+        agentId: 'main',
+        callId: 'activate-long',
+        error: `  ${'x'.repeat(600)}  `,
+      });
+      chatRecordingService.recordSkillActivity({
+        skillName: '',
+        source: 'agent-activation',
+        status: 'available',
+        promptId: 'prompt-long-error',
+        agentId: 'main',
+      });
+      chatRecordingService.recordSkillActivity({
+        skillName: 'docs-writer',
+        source: 'agent-activation',
+        status: 'available',
+        promptId: ' ',
+        agentId: 'main',
+      });
+
+      const entries = chatRecordingService.getSkillActivityForTurn(
+        'prompt-long-error',
+        'main',
+      );
+      expect(entries).toHaveLength(1);
+      expect(entries[0].error).toHaveLength(500);
+      expect(
+        chatRecordingService
+          .getConversation()
+          ?.historyEvents?.filter((event) => event.type === 'skill.activity'),
+      ).toHaveLength(1);
+    });
   });
 });

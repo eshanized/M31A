@@ -90,8 +90,7 @@ function isSkillActivity(value: unknown): value is SkillActivityRecord {
     return false;
   }
   const sourceIsValid =
-    value.source === 'user-attachment' ||
-    value.source === 'agent-activation';
+    value.source === 'user-attachment' || value.source === 'agent-activation';
   const validStatuses = new Set([
     'available',
     'requested',
@@ -132,8 +131,7 @@ function isHistoryEvent(value: unknown): value is HistoryEvent {
     );
   }
   return (
-    value.type === 'branch.created' ||
-    value.type === 'session.metadata.updated'
+    value.type === 'branch.created' || value.type === 'session.metadata.updated'
   );
 }
 
@@ -3015,6 +3013,15 @@ export class ChatRecordingService {
    */
   recordSkillActivity(activity: SkillActivityRecord): void {
     if (!this.conversationFile || !this.cachedConversation) return;
+    if (!activity.skillName?.trim() || !activity.promptId?.trim()) return;
+    // Errors can originate from arbitrary tool result displays; keep journal
+    // entries bounded and single-purpose instead of persisting unbounded text.
+    const normalizedError = activity.error?.trim()
+      ? activity.error.trim().slice(0, 500)
+      : undefined;
+    const normalizedActivity: SkillActivityRecord = normalizedError
+      ? { ...activity, error: normalizedError }
+      : { ...activity, error: undefined };
 
     const previous = this.cachedConversation.historyEvents ?? [];
     const matching = previous
@@ -3051,7 +3058,7 @@ export class ChatRecordingService {
           branch?.conversationId ?? this.cachedConversation.sessionId,
         branchId: branch?.branchId ?? this.cachedConversation.sessionId,
         timestamp,
-        skillActivity: { ...activity },
+        skillActivity: normalizedActivity,
       });
 
       // Keep the legacy session summary field meaningful for agent activations

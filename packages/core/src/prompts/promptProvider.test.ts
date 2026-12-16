@@ -766,47 +766,4 @@ describe('PromptProvider', () => {
     expect(prompt).not.toContain('vue-nuxt');
     expect(prompt).not.toContain('backend-api');
   });
-
-  it('records the skills that are actually advertised in a prompt', () => {
-    const skills = [
-      {
-        name: 'docs-writer',
-        description: 'Documentation guidance',
-        location: '/skills/docs-writer/SKILL.md',
-        body: '',
-        applicability: ['documentation'],
-      },
-    ];
-    mockConfig.getSkillManager = (() => ({
-      getSkills: () => skills,
-    })) as unknown as Config['getSkillManager'];
-
-    const recordSkillActivity = vi.fn();
-    Object.defineProperty(mockConfig, 'getM31aClient', {
-      configurable: true,
-      value: () => ({
-        getChatRecordingService: () => ({ recordSkillActivity }),
-      }),
-    });
-
-    const provider = new PromptProvider();
-    const prompt = provider.getCoreSystemPrompt(
-      mockConfig,
-      undefined,
-      undefined,
-      undefined,
-      { taskText: 'Update README documentation', promptId: 'prompt-199' },
-    );
-
-    expect(prompt).toContain('# Available Agent Skills');
-    expect(prompt).toContain('docs-writer');
-    expect(recordSkillActivity).toHaveBeenCalledTimes(1);
-    expect(recordSkillActivity).toHaveBeenCalledWith({
-      skillName: 'docs-writer',
-      source: 'agent-activation',
-      status: 'available',
-      promptId: 'prompt-199',
-      agentId: 'main',
-    });
-  });
 });

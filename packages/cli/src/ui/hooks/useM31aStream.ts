@@ -834,6 +834,10 @@ export const useM31aStream = (
   ]);
 
   const loopDetectedRef = useRef(false);
+  // Guards against showing the per-turn skill summary twice when a turn is
+  // retried under the same prompt_id after a terminal event (e.g. loop
+  // detection). The journal write itself is idempotent.
+  const skillActivityFinalizedForRef = useRef<string | undefined>(undefined);
   const autoNudgeAttemptCountRef = useRef<number>(0);
   const MAX_AUTO_NUDGE_ATTEMPTS = 2;
   const submitQueryRef = useRef<
@@ -2016,6 +2020,39 @@ export const useM31aStream = (
       const toolCallRequests: ToolCallRequestInfo[] = [];
       let hasTerminalEvent = false;
       let hasFinishedEvent = false;
+      // Finalize skill activity exactly once per completed main-agent turn:
+      // advertised-but-unused skills become "not_activated" in the journal and
+      // the per-turn summary is shown. Terminal paths other than Finished
+      // (error, cancellation, stopped/blocked, loop detection) finalize too,
+      // so skills do not remain stuck at "available".
+      const finalizeSkillActivityTurn = () => {
+        if (!prompt_id || skillActivityFinalizedForRef.current === prompt_id) {
+          return;
+        }
+        skillActivityFinalizedForRef.current = prompt_id;
+        const recordingService = m31aClient?.getChatRecordingService?.();
+        recordingService?.recordSkillActivityTurnCompleted?.(prompt_id, 'main');
+        const skillActivity =
+          recordingService?.getSkillActivityForTurn?.(prompt_id, 'main') ?? [];
+        if (skillActivity.length > 0) {
+          const summary = skillActivity.map((entry) => {
+            const source =
+              entry.source === 'user-attachment' ? '@skill' : 'agent';
+            const status = getSkillActivityStatusLabel(
+              entry.status,
+              entry.error,
+            );
+            return `${entry.skillName} — ${status} (${source})`;
+          });
+          addItem(
+            {
+              type: MessageType.INFO,
+              text: `Skill activity: ${summary.join('; ')}`,
+            },
+            userMessageTimestamp,
+          );
+        }
+      };
       for await (const event of stream) {
         if (
           event.type !== ServerM31aEventType.Thought &&
@@ -2045,6 +2082,7 @@ export const useM31aStream = (
           case ServerM31aEventType.UserCancelled:
             handleUserCancelledEvent(userMessageTimestamp);
             pendingToolCallRequestsRef.current = [];
+            finalizeSkillActivityTurn();
             return StreamProcessingStatus.UserCancelled;
           case ServerM31aEventType.Error:
             hasTerminalEvent = true;
@@ -2118,6 +2156,7 @@ export const useM31aStream = (
       }
       if (signal.aborted || turnCancelledRef.current) {
         pendingToolCallRequestsRef.current = [];
+        finalizeSkillActivityTurn();
         return StreamProcessingStatus.UserCancelled;
       }
       flushPendingThoughts();
@@ -2158,33 +2197,12 @@ export const useM31aStream = (
             { isContinuation: true },
             prompt_id,
           );
-        } else if (hasFinishedEvent && prompt_id) {
-          const recordingService = m31aClient.getChatRecordingService();
-          recordingService?.recordSkillActivityTurnCompleted?.(
-            prompt_id,
-            'main',
-          );
-          const skillActivity =
-            recordingService?.getSkillActivityForTurn?.(prompt_id, 'main') ??
-            [];
-          if (skillActivity.length > 0) {
-            const summary = skillActivity.map((entry) => {
-              const source =
-                entry.source === 'user-attachment' ? '@skill' : 'agent';
-              const status = getSkillActivityStatusLabel(
-                entry.status,
-                entry.error,
-              );
-              return `${entry.skillName} — ${status} (${source})`;
-            });
-            addItem(
-              {
-                type: MessageType.INFO,
-                text: `Skill activity: ${summary.join('; ')}`,
-              },
-              userMessageTimestamp,
-            );
-          }
+        } else if (
+          hasFinishedEvent ||
+          hasTerminalEvent ||
+          loopDetectedRef.current
+        ) {
+          finalizeSkillActivityTurn();
         }
       }
       return StreamProcessingStatus.Completed;
@@ -2210,6 +2228,7 @@ export const useM31aStream = (
       pendingHistoryItemRef,
       setPendingHistoryItem,
       setThought,
+      m31aClient,
     ],
   );
   const submitQuery = useCallback(
