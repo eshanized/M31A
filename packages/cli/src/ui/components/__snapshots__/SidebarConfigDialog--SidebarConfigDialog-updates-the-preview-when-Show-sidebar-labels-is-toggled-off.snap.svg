@@ -171,14 +171,14 @@
     <text x="45" y="665" fill="#8d9893" textLength="72" lengthAdjust="spacingAndGlyphs">session.</text>
     <text x="891" y="665" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="682" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <rect x="27" y="629" width="9" height="17" fill="#16242f" />
+    <rect x="27" y="680" width="9" height="17" fill="#16242f" />
     <text x="27" y="682" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">&gt;</text>
-    <rect x="36" y="629" width="9" height="17" fill="#16242f" />
-    <rect x="45" y="629" width="27" height="17" fill="#16242f" />
+    <rect x="36" y="680" width="9" height="17" fill="#16242f" />
+    <rect x="45" y="680" width="27" height="17" fill="#16242f" />
     <text x="45" y="682" fill="#8d9893" textLength="27" lengthAdjust="spacingAndGlyphs">[ ]</text>
-    <rect x="72" y="629" width="180" height="17" fill="#16242f" />
+    <rect x="72" y="680" width="180" height="17" fill="#16242f" />
     <text x="72" y="682" fill="#6cb4eb" textLength="180" lengthAdjust="spacingAndGlyphs"> Show sidebar labels</text>
-    <rect x="252" y="629" width="315" height="17" fill="#16242f" />
+    <rect x="252" y="680" width="315" height="17" fill="#16242f" />
     <text x="891" y="682" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="699" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <rect x="27" y="697" width="540" height="17" fill="#16242f" />
