@@ -933,8 +933,7 @@ export async function handleAtCommand({
 
     for (let i = 0; i < skillPrepResult.skills.length; i++) {
       const prepared = skillPrepResult.skills[i];
-      config
-        .getM31aClient?.()
+      config.getM31aClient?.()
         ?.getChatRecordingService?.()
         ?.recordSkillActivity({
           skillName: prepared.skill.name,

@@ -3045,7 +3045,7 @@ export class ChatRecordingService {
         id: randomUUID(),
         type: 'skill.activity',
         conversationId:
-        branch?.conversationId ?? this.cachedConversation.sessionId,
+          branch?.conversationId ?? this.cachedConversation.sessionId,
         branchId: branch?.branchId ?? this.cachedConversation.sessionId,
         timestamp,
         skillActivity: { ...activity },
@@ -3059,14 +3059,9 @@ export class ChatRecordingService {
       ) {
         const existingSkills = this.cachedConversation.activeSkills ?? [];
         const activeSkills = [
-          ...new Set([
-            ...existingSkills,
-            activity.skillName,
-          ]),
+          ...new Set([...existingSkills, activity.skillName]),
         ].sort();
-        if (
-          activeSkills.length !== existingSkills.length
-        ) {
+        if (activeSkills.length !== existingSkills.length) {
           this.cachedConversation.activeSkills = activeSkills;
           this.appendRecord({ $set: { activeSkills } });
         }
@@ -3081,7 +3076,7 @@ export class ChatRecordingService {
 
   /**
    * Marks advertised agent skills as not activated when their owning turn ends.
-   * Skills that had any activation attempt keep that attempt's final/pending state.
+   * Skills with an activation attempt retain its final or pending status.
    */
   recordSkillActivityTurnCompleted(promptId: string, agentId = 'main'): void {
     if (!this.cachedConversation) return;

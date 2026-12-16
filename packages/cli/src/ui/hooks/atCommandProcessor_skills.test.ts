@@ -348,12 +348,12 @@ describe('atCommandProcessor multi-skill support', () => {
     const confirmSkillActivations = vi
       .fn()
       .mockImplementation(async (items) => ({
-      approved: true as const,
-      decisions: items.map((item: { skill: { name: string } }) => ({
-        skillName: item.skill.name,
-        outcome: ToolConfirmationOutcome.ProceedOnce,
-      })),
-    }));
+        approved: true as const,
+        decisions: items.map((item: { skill: { name: string } }) => ({
+          skillName: item.skill.name,
+          outcome: ToolConfirmationOutcome.ProceedOnce,
+        })),
+      }));
 
     const result = await handleAtCommand({
       query: '@docs-writer attach these instructions',
