@@ -1174,6 +1174,7 @@ function createJsonlRecordAccumulator(options?: LoadConversationOptions) {
       summary: metadata.summary,
       memoryScratchpad: metadata.memoryScratchpad,
       directories: metadata.directories,
+      activeSkills: metadata.activeSkills,
       kind: metadata.kind,
       history: metadata.history,
       ...(assistantAttempts ? { assistantAttempts } : {}),

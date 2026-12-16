@@ -783,7 +783,8 @@ export async function handleAtCommand({
 
   if (unavailableSkillParts.length > 0) {
     const errorDisplays: IndividualToolCallDisplay[] = [];
-    const recordingService = config.getM31aClient?.()
+    const recordingService = config
+      .getM31aClient?.()
       ?.getChatRecordingService?.();
     const seenFailed = new Set<string>();
     for (let i = 0; i < unavailableSkillParts.length; i++) {
@@ -876,7 +877,8 @@ export async function handleAtCommand({
     );
 
     if (!skillPrepResult.ok) {
-      const recordingService = config.getM31aClient?.()
+      const recordingService = config
+        .getM31aClient?.()
         ?.getChatRecordingService?.();
       const failureDisplays: IndividualToolCallDisplay[] =
         distinctSkillNames.map((skillName, index) => {
@@ -933,9 +935,10 @@ export async function handleAtCommand({
 
     for (let i = 0; i < skillPrepResult.skills.length; i++) {
       const prepared = skillPrepResult.skills[i];
-      config.getM31aClient?.()
-        ?.getChatRecordingService?.()
-        ?.recordSkillActivity({
+      const recordingService = config
+        .getM31aClient?.()
+        ?.getChatRecordingService?.();
+      recordingService?.recordSkillActivity({
           skillName: prepared.skill.name,
           source: 'user-attachment',
           status: 'attached',

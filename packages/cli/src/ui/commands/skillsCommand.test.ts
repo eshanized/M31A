@@ -906,7 +906,7 @@ describe('skillsCommand', () => {
         type: 'message',
         messageType: 'error',
         content:
-          'Unknown /skills subcommand "bogus". Available: list, link, disable, enable, reload.',
+          'Unknown /skills subcommand "bogus". Available: list, activity, link, disable, enable, reload.',
       });
     });
   });

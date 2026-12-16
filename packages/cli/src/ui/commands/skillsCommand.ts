@@ -33,13 +33,10 @@ async function activityAction(context: CommandContext): Promise<void> {
   const conversation = recordingService?.getConversation();
   const events = conversation?.historyEvents ?? [];
   const promptOrder: string[] = [];
-  const latest = new Map<
-    string,
-    {
-      promptId: string;
-      activity: NonNullable<(typeof events)[number]['skillActivity']>;
-    }
-  >();
+  type SkillActivityEntry = NonNullable<
+    (typeof events)[number]['skillActivity']
+  >;
+  const latest = new Map<string, SkillActivityEntry>();
 
   for (const event of events) {
     if (event.type !== 'skill.activity' || !event.skillActivity) continue;
@@ -53,7 +50,7 @@ async function activityAction(context: CommandContext): Promise<void> {
       activity.source,
       activity.skillName,
     ].join('|');
-    latest.set(key, { promptId: activity.promptId, activity });
+    latest.set(key, activity);
   }
 
   if (latest.size === 0) {
@@ -90,27 +87,26 @@ async function activityAction(context: CommandContext): Promise<void> {
   const lines = ['Skill Activity'];
   for (const [turnIndex, promptId] of promptOrder.entries()) {
     const turnActivities = [...latest.values()].filter(
-      (item) => item.promptId === promptId,
+      (activity) => activity.promptId === promptId,
     );
-    if (turnActivities.length === 0) continue;
-    const byAgent = new Map<string, typeof turnActivities>();
-    for (const item of turnActivities) {
-      const agentId = item.activity.agentId ?? 'main';
+    const byAgent = new Map<string, SkillActivityEntry[]>();
+    for (const activity of turnActivities) {
+      const agentId = activity.agentId ?? 'main';
       const group = byAgent.get(agentId) ?? [];
-      group.push(item);
+      group.push(activity);
       byAgent.set(agentId, group);
     }
-    for (const [agentId, agentActivities] of byAgent) {
+
+    for (const [agentId, activities] of byAgent) {
       const agentLabel =
         agentId === 'main' ? 'main agent' : `subagent: ${agentId}`;
       lines.push(`Turn ${turnIndex + 1} · ${agentLabel}`);
-      for (const item of agentActivities) {
+      for (const activity of activities) {
         const source =
-          item.activity.source === 'user-attachment'
-            ? '@skill'
-            : 'agent activation';
-        const status = statusLabel(item.activity);
-        lines.push(`  ${item.activity.skillName} — ${status} (${source})`);
+          activity.source === 'user-attachment' ? '@skill' : 'agent activation';
+        lines.push(
+          `  ${activity.skillName} — ${statusLabel(activity)} (${source})`,
+        );
       }
     }
   }

@@ -154,15 +154,18 @@ function getToolCallGroupIds(
   return groupIds;
 }
 
-/**
- * Event-Driven Orchestrator for Tool Execution.
- * Coordinates execution via state updates and event listening.
- */
-function getSkillActivityPromptId(promptId: string, subagent?: string): string {
+function getSkillActivityPromptId(
+  promptId: string,
+  subagent?: string,
+): string {
   if (!subagent) return promptId;
   return promptId.split('#')[0] ?? promptId;
 }
 
+/**
+ * Event-Driven Orchestrator for Tool Execution.
+ * Coordinates execution via state updates and event listening.
+ */
 export class Scheduler {
   private readonly disposeController = new AbortController();
 

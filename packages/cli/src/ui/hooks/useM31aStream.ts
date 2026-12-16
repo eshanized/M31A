@@ -1992,6 +1992,7 @@ export const useM31aStream = (
       let m31aMessageBuffer = '';
       const toolCallRequests: ToolCallRequestInfo[] = [];
       let hasTerminalEvent = false;
+      let hasFinishedEvent = false;
       for await (const event of stream) {
         if (
           event.type !== ServerM31aEventType.Thought &&
@@ -2063,6 +2064,8 @@ export const useM31aStream = (
             );
             break;
           case ServerM31aEventType.Finished:
+            hasTerminalEvent = true;
+            hasFinishedEvent = true;
             handleFinishedEvent(event, userMessageTimestamp);
             break;
           case ServerM31aEventType.Citation:
@@ -2132,11 +2135,11 @@ export const useM31aStream = (
             { isContinuation: true },
             prompt_id,
           );
-        } else if (prompt_id) {
+        } else if (hasFinishedEvent && prompt_id) {
           const recordingService = m31aClient.getChatRecordingService();
-          recordingService?.recordSkillActivityTurnCompleted(prompt_id, 'main');
+          recordingService?.recordSkillActivityTurnCompleted?.(prompt_id, 'main');
           const skillActivity =
-            recordingService?.getSkillActivityForTurn(prompt_id, 'main') ?? [];
+            recordingService?.getSkillActivityForTurn?.(prompt_id, 'main') ?? [];
           if (skillActivity.length > 0) {
             const summary = skillActivity.map((entry) => {
               const source =
