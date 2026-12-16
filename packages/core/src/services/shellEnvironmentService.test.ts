@@ -783,6 +783,29 @@ describe('createShellEnvironmentResolver', () => {
     }
   });
 
+  it('skips spawning when the shared probe signal is already aborted', async () => {
+    const spawn = vi.fn();
+    const NativeAbortController = globalThis.AbortController;
+
+    class PreAbortedAbortController extends NativeAbortController {
+      constructor() {
+        super();
+        this.abort();
+      }
+    }
+
+    vi.stubGlobal('AbortController', PreAbortedAbortController);
+    try {
+      const resolver = createResolver(spawn as unknown as LoginShellSpawn);
+      const env = { SHELL: '/bin/bash', PATH: '/app/bin' };
+
+      await expect(resolver(env)).resolves.toEqual(env);
+      expect(spawn).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('uses default resolver options and process.env', async () => {
     const previousSkip = process.env['M31A_SKIP_LOGIN_SHELL_PATH'];
     process.env['M31A_SKIP_LOGIN_SHELL_PATH'] = '1';
