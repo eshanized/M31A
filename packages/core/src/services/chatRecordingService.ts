@@ -3057,14 +3057,15 @@ export class ChatRecordingService {
         activity.source === 'agent-activation' &&
         activity.status === 'loaded'
       ) {
+        const existingSkills = this.cachedConversation.activeSkills ?? [];
         const activeSkills = [
           ...new Set([
-            ...(this.cachedConversation.activeSkills ?? []),
+            ...existingSkills,
             activity.skillName,
           ]),
         ].sort();
         if (
-          activeSkills.length !== (this.cachedConversation.activeSkills ?? []).length
+          activeSkills.length !== existingSkills.length
         ) {
           this.cachedConversation.activeSkills = activeSkills;
           this.appendRecord({ $set: { activeSkills } });
@@ -3082,10 +3083,7 @@ export class ChatRecordingService {
    * Marks advertised agent skills as not activated when their owning turn ends.
    * Skills that had any activation attempt keep that attempt's final/pending state.
    */
-  recordSkillActivityTurnCompleted(
-    promptId: string,
-    agentId = 'main',
-  ): void {
+  recordSkillActivityTurnCompleted(promptId: string, agentId = 'main'): void {
     if (!this.cachedConversation) return;
     const events = this.cachedConversation.historyEvents ?? [];
     const available = events
@@ -3136,7 +3134,11 @@ export class ChatRecordingService {
       const entry = event.skillActivity;
       if (!entry || entry.promptId !== promptId) continue;
       if (agentId && (entry.agentId ?? 'main') !== agentId) continue;
-      const key = `${entry.source}|${entry.skillName}|${entry.agentId ?? 'main'}`;
+      const key = [
+        entry.source,
+        entry.skillName,
+        entry.agentId ?? 'main',
+      ].join('|');
       latest.set(key, entry);
     }
     return [...latest.values()].sort(

@@ -193,7 +193,9 @@ describe('skillsCommand', () => {
     const output = vi.mocked(context.ui.addItem).mock.calls.at(-1)![0];
     expect(JSON.stringify(output)).toContain('docs-writer — Attached (@skill)');
     expect(JSON.stringify(output)).toContain('Available, not activated');
-    expect(JSON.stringify(output)).toContain('subagent: engineering_researcher');
+    expect(JSON.stringify(output)).toContain(
+      'subagent: engineering_researcher',
+    );
   });
 
   it('should list skills when "list" subcommand is used', async () => {

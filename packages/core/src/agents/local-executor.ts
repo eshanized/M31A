@@ -1062,7 +1062,8 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
       throw error; // Re-throw other errors or external aborts.
     } finally {
       try {
-        this.context.config.getM31aClient?.()
+        this.context.config
+          .getM31aClient?.()
           ?.getChatRecordingService?.()
           ?.recordSkillActivityTurnCompleted(
             this.agentId,
@@ -1749,7 +1750,8 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
             })),
           );
           finalPrompt += `\n\n${skillsPrompt}`;
-          const recordingService = this.context.config.getM31aClient?.()
+          const recordingService = this.context.config
+            .getM31aClient?.()
             ?.getChatRecordingService?.();
           for (const skill of advertisedSkills) {
             recordingService?.recordSkillActivity({

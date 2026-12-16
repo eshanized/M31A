@@ -766,6 +766,7 @@ describe('PromptProvider', () => {
     expect(prompt).not.toContain('vue-nuxt');
     expect(prompt).not.toContain('backend-api');
   });
+
   it('records the skills that are actually advertised in a prompt', () => {
     const skills = [
       {

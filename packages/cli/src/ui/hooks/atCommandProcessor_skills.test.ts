@@ -345,7 +345,9 @@ describe('atCommandProcessor multi-skill support', () => {
       }),
     });
 
-    const confirmSkillActivations = vi.fn().mockImplementation(async (items) => ({
+    const confirmSkillActivations = vi
+      .fn()
+      .mockImplementation(async (items) => ({
       approved: true as const,
       decisions: items.map((item: { skill: { name: string } }) => ({
         skillName: item.skill.name,

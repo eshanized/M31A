@@ -102,7 +102,9 @@ async function activityAction(context: CommandContext): Promise<void> {
     }
     for (const [agentId, agentActivities] of byAgent) {
       lines.push(
-        `Turn ${turnIndex + 1} · ${agentId === 'main' ? 'main agent' : `subagent: ${agentId}`}`,
+        `Turn ${turnIndex + 1} · ${
+          agentId === 'main' ? 'main agent' : `subagent: ${agentId}`
+        }`,
       );
       for (const item of agentActivities) {
         const source =

@@ -2144,22 +2144,28 @@ export const useM31aStream = (
             const summary = skillActivity.map((entry) => {
               const source =
                 entry.source === 'user-attachment' ? '@skill' : 'agent';
-              const status =
-                entry.status === 'not_activated'
-                  ? 'Available, not activated'
-                  : entry.status === 'available'
-                    ? 'Available'
-                    : entry.status === 'requested'
-                      ? 'Loading'
-                      : entry.status === 'awaiting_approval'
-                        ? 'Waiting for approval'
-                        : entry.status === 'attached'
-                          ? 'Attached'
-                          : entry.status === 'loaded'
-                            ? 'Loaded'
-                            : entry.status === 'failed'
-                              ? `Failed${entry.error ? `: ${entry.error}` : ''}`
-                              : 'Cancelled';
+              const status = (() => {
+                switch (entry.status) {
+                  case 'available':
+                    return 'Available';
+                  case 'requested':
+                    return 'Loading';
+                  case 'awaiting_approval':
+                    return 'Waiting for approval';
+                  case 'attached':
+                    return 'Attached';
+                  case 'loaded':
+                    return 'Loaded';
+                  case 'failed':
+                    return entry.error ? `Failed: ${entry.error}` : 'Failed';
+                  case 'cancelled':
+                    return 'Cancelled';
+                  case 'not_activated':
+                    return 'Available, not activated';
+                  default:
+                    return 'Unknown';
+                }
+              })();
               return `${entry.skillName} — ${status} (${source})`;
             });
             addItem(

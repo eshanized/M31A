@@ -158,6 +158,11 @@ function getToolCallGroupIds(
  * Event-Driven Orchestrator for Tool Execution.
  * Coordinates execution via state updates and event listening.
  */
+function getSkillActivityPromptId(promptId: string, subagent?: string): string {
+  if (!subagent) return promptId;
+  return promptId.split('#')[0] ?? promptId;
+}
+
 export class Scheduler {
   private readonly disposeController = new AbortController();
 
@@ -218,10 +223,7 @@ export class Scheduler {
                   skillName,
                   source: 'agent-activation',
                   status,
-                  promptId: this.subagent
-                    ? (call.request.prompt_id.split('#')[0] ??
-                      call.request.prompt_id)
-                    : call.request.prompt_id,
+                  promptId: getSkillActivityPromptId(call.request.prompt_id, this.subagent),
                   agentId: this.subagent ?? 'main',
                   callId: call.request.callId,
                   parentCallId: this.parentCallId ?? call.request.parentCallId,
@@ -254,10 +256,7 @@ export class Scheduler {
                 skillName,
                 source: 'agent-activation',
                 status,
-                promptId: this.subagent
-                  ? (call.request.prompt_id.split('#')[0] ??
-                    call.request.prompt_id)
-                  : call.request.prompt_id,
+                promptId: getSkillActivityPromptId(call.request.prompt_id, this.subagent),
                 agentId: this.subagent ?? 'main',
                 callId: call.request.callId,
                 parentCallId: this.parentCallId ?? call.request.parentCallId,
