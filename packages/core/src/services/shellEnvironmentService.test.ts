@@ -747,6 +747,21 @@ describe('createShellEnvironmentResolver', () => {
     });
   });
 
+  it('returns the original environment when a signalled probe finds no PATH', async () => {
+    const child = createChild();
+    const spawn = vi.fn(
+      (_file: string, _args: string[], _options: SpawnOptions) => child,
+    );
+    const resolver = createResolver(spawn as unknown as LoginShellSpawn);
+    const env: NodeJS.ProcessEnv = { SHELL: '/bin/bash' };
+    const controller = new AbortController();
+    const pending = resolver(env, controller.signal);
+
+    child.emit('close', 0, null);
+
+    await expect(pending).resolves.toEqual(env);
+  });
+
   it('handles a probe abort during listener registration and a failed kill', async () => {
     const child = createChild();
     child.kill.mockImplementation(() => {
