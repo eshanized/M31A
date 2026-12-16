@@ -555,11 +555,15 @@ export class M31aClient {
     let apiHistoryOverride: Content[] | undefined = undefined;
 
     // Phase timings for the pre-generation path, reported via debug log once
-    // per turn (durations only — no prompt content). Compression additionally
-    // reports duration_ms on its telemetry event.
+    // per turn (durations only — no prompt content). Compression time is
+    // split out of contextPrepMs and additionally reported, with its
+    // summary/verification breakdown, on its telemetry event. A second
+    // [Perf] line after streaming reports time-to-first-token (first
+    // content/thought/tool-call event), total generation time, and retries.
     const turnPhaseStartMs = Date.now();
     let phaseStartMs = turnPhaseStartMs;
     let contextPrepMs = 0;
+    let compressionMs = 0;
     let maskingMs = 0;
     let tokenCountMs = 0;
     let routingMs = 0;
@@ -618,7 +622,9 @@ export class M31aClient {
         }
       }
     } else {
+      const compressionStartMs = Date.now();
       const compressed = await this.tryCompressChat(prompt_id, false, signal);
+      compressionMs = Date.now() - compressionStartMs;
 
       if (compressed.compressionStatus === CompressionStatus.COMPRESSED) {
         yield { type: M31aEventType.ChatCompressed, value: compressed };
@@ -651,7 +657,7 @@ export class M31aClient {
 
     if (estimatedRequestTokenCount > remainingTokenCount) {
       debugLogger.debug(
-        `[Perf] processTurn pre-generation phases (ms): contextPrep=${contextPrepMs} masking=${maskingMs} tokenCount=${tokenCountMs} routing=0 total=${Date.now() - turnPhaseStartMs} outcome=context-overflow promptId=${prompt_id}`,
+        `[Perf] processTurn pre-generation phases (ms): contextPrep=${contextPrepMs} compression=${compressionMs} masking=${maskingMs} tokenCount=${tokenCountMs} routing=0 total=${Date.now() - turnPhaseStartMs} outcome=context-overflow promptId=${prompt_id}`,
       );
       yield {
         type: M31aEventType.ContextWindowWillOverflow,
@@ -720,7 +726,7 @@ export class M31aClient {
     this.currentSequenceModel = modelToUse;
 
     debugLogger.debug(
-      `[Perf] processTurn pre-generation phases (ms): contextPrep=${contextPrepMs} masking=${maskingMs} tokenCount=${tokenCountMs} routing=${routingMs} total=${Date.now() - turnPhaseStartMs} promptId=${prompt_id}`,
+      `[Perf] processTurn pre-generation phases (ms): contextPrep=${contextPrepMs} compression=${compressionMs} masking=${maskingMs} tokenCount=${tokenCountMs} routing=${routingMs} total=${Date.now() - turnPhaseStartMs} promptId=${prompt_id}`,
     );
 
     // Update tools with the final modelId to ensure model-dependent descriptions are used.
@@ -731,11 +737,28 @@ export class M31aClient {
       role: LlmRole.MAIN,
       apiHistoryOverride,
     });
+    // Generation span, measured from just before the provider stream is
+    // consumed. ttftMs stays undefined (-1 in the log) when the stream ends
+    // without any content/thought/tool-call event (e.g. error or cancel).
+    const generationStartMs = Date.now();
+    let firstTokenMs: number | undefined = undefined;
+    let retryCount = 0;
     let isError = false;
 
     let loopDetectedAbort = false;
     let loopRecoverResult: { detail?: string } | undefined;
     for await (const event of resultStream) {
+      if (event.type === M31aEventType.Retry) {
+        retryCount++;
+      }
+      if (
+        firstTokenMs === undefined &&
+        (event.type === M31aEventType.Content ||
+          event.type === M31aEventType.Thought ||
+          event.type === M31aEventType.ToolCallRequest)
+      ) {
+        firstTokenMs = Date.now() - generationStartMs;
+      }
       const loopResult = this.loopDetector.addAndCheck(event);
       if (loopResult.count > 1) {
         yield { type: M31aEventType.LoopDetected };
@@ -766,6 +789,10 @@ export class M31aClient {
         isError = true;
       }
     }
+
+    debugLogger.debug(
+      `[Perf] processTurn generation (ms): ttft=${firstTokenMs ?? -1} generation=${Date.now() - generationStartMs} retries=${retryCount} promptId=${prompt_id}`,
+    );
 
     if (loopDetectedAbort) {
       return turn;
@@ -1228,7 +1255,11 @@ export class M31aClient {
    */
   private async tryMaskToolOutputs(history: readonly Content[]): Promise<void> {
     const chat = this.getChat();
-    const result = await this.toolOutputMaskingService.maskAndMeasure(
+    // Hot path: use mask() rather than maskAndMeasure() — the caller never
+    // reads historyByteSize, so skip computing total history bytes on every
+    // turn. Per-part measurements themselves are cached in
+    // measureFunctionResponsePart, but the byte accounting was pure overhead here.
+    const result = await this.toolOutputMaskingService.mask(
       history,
       this.config,
     );

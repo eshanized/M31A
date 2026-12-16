@@ -9,6 +9,7 @@ import {
   COMPACTION_PRECOMPUTE_LEAD_TOKENS,
   shouldPrecomputeCompression,
   CompactionPrecomputer,
+  COMPRESSION_VERIFIED_NO_CHANGES,
 } from './chatCompressionService.js';
 import type { Content, GenerateContentResponse, Part } from '@m31a/genai';
 import { CompressionStatus } from '../core/turn.js';
@@ -509,6 +510,62 @@ describe('ChatCompressionService', () => {
 
     expect(result.info.compressionStatus).toBe(CompressionStatus.COMPRESSED);
     expect(result.newHistory![0].parts![0].text).toContain('<state_snapshot>');
+  });
+
+  it('keeps the first-pass snapshot when the verifier returns the no-changes sentinel', async () => {
+    const history: Content[] = [
+      { role: 'user', parts: [{ text: 'Preserve the original objective.' }] },
+      { role: 'model', parts: [{ text: 'Initial implementation notes.' }] },
+      { role: 'user', parts: [{ text: 'Continue without changing scope.' }] },
+      { role: 'model', parts: [{ text: 'Additional implementation notes.' }] },
+    ];
+    vi.mocked(mockChat.getHistory).mockReturnValue(history);
+    vi.mocked(mockChat.getLastPromptTokenCount).mockReturnValue(600000);
+
+    const validSnapshot = `<state_snapshot>
+<overall_goal>Keep the original objective intact.</overall_goal>
+<active_constraints>Do not change the scope.</active_constraints>
+<key_knowledge>Preserve verified technical facts.</key_knowledge>
+<artifact_trail>Track important artifact changes.</artifact_trail>
+<file_system_state>Keep the current workspace state.</file_system_state>
+<recent_actions>Summarize actions already taken.</recent_actions>
+<task_state>Preserve remaining work.</task_state>
+</state_snapshot>`;
+    const generateContent = vi
+      .fn()
+      .mockResolvedValueOnce({
+        candidates: [{ content: { parts: [{ text: validSnapshot }] } }],
+      } as unknown as GenerateContentResponse)
+      .mockResolvedValueOnce({
+        candidates: [
+          { content: { parts: [{ text: COMPRESSION_VERIFIED_NO_CHANGES }] } },
+        ],
+      } as unknown as GenerateContentResponse);
+    vi.mocked(mockConfig.getBaseLlmClient).mockReturnValue({
+      generateContent,
+    } as unknown as BaseLlmClient);
+
+    const result = await service.compress(
+      mockChat,
+      mockPromptId,
+      false,
+      mockModel,
+      mockConfig,
+      false,
+    );
+
+    expect(result.info.compressionStatus).toBe(CompressionStatus.COMPRESSED);
+    expect(result.newHistory?.[0]?.parts?.[0]?.text).toContain(
+      'Keep the original objective intact.',
+    );
+    expect(generateContent).toHaveBeenCalledTimes(2);
+    const verificationCall = generateContent.mock.calls[1][0];
+    const verificationPrompt =
+      verificationCall.contents?.[verificationCall.contents.length - 1]
+        ?.parts?.[0].text;
+    expect(verificationPrompt).toContain(
+      `output exactly ${COMPRESSION_VERIFIED_NO_CHANGES}`,
+    );
   });
 
   it('should use anchored instruction when a previous snapshot is present', async () => {

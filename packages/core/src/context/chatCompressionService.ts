@@ -90,6 +90,14 @@ const OMITTED_BINARY_MESSAGE =
   '[Binary content omitted from previous turn to conserve memory]';
 
 export const MAX_STATE_SNAPSHOT_BYTES = 256 * 1024;
+
+/**
+ * Exact verifier output meaning "the first-pass snapshot needs no changes".
+ * Letting the verifier emit this sentinel instead of repeating the full
+ * snapshot keeps the no-change path (the common case) to a handful of
+ * output tokens rather than a second full-snapshot generation.
+ */
+export const COMPRESSION_VERIFIED_NO_CHANGES = 'VERIFIED_NO_CHANGES';
 const REQUIRED_STATE_SNAPSHOT_SECTIONS = [
   'overall_goal',
   'active_constraints',
@@ -886,6 +894,7 @@ export class ChatCompressionService {
       ? 'A previous <state_snapshot> exists in the history. You MUST integrate all still-relevant information from that snapshot into the new one, updating it with the more recent events. Do not lose established constraints or critical knowledge.'
       : 'Generate a new <state_snapshot> based on the provided history.';
 
+    const summaryStartMs = Date.now();
     const summaryResponse = await config.getBaseLlmClient().generateContent({
       modelConfigKey: { model: modelStringToModelConfigAlias(model) },
       contents: [
@@ -905,6 +914,7 @@ export class ChatCompressionService {
       abortSignal: abortSignal ?? new AbortController().signal,
       role: LlmRole.UTILITY_COMPRESSOR,
     });
+    const summaryMs = Date.now() - summaryStartMs;
     const summary = (getResponseText(summaryResponse) ?? '').trim();
     if (!isValidStateSnapshot(summary)) {
       debugLogger.warn(
@@ -923,6 +933,7 @@ export class ChatCompressionService {
     // Phase 3: The "Probe" Verification (Self-Correction)
     // We perform a second lightweight turn to ensure no critical information was lost.
     let verifiedSummary = '';
+    const verificationStartMs = Date.now();
     try {
       const verificationResponse = await config
         .getBaseLlmClient()
@@ -938,7 +949,7 @@ export class ChatCompressionService {
               role: 'user',
               parts: [
                 {
-                  text: 'Critically evaluate the <state_snapshot> you just generated. Did you omit any specific technical details, file paths, tool results, or user constraints mentioned in the history? If anything is missing or could be more precise, generate a FINAL, improved <state_snapshot>. Otherwise, repeat the exact same <state_snapshot> again.',
+                  text: `Critically evaluate the <state_snapshot> you just generated. Did you omit any specific technical details, file paths, tool results, or user constraints mentioned in the history? If anything is missing or could be more precise, generate a FINAL, improved <state_snapshot>. Otherwise, output exactly ${COMPRESSION_VERIFIED_NO_CHANGES} and nothing else.`,
                 },
               ],
             },
@@ -958,16 +969,20 @@ export class ChatCompressionService {
         error,
       );
     }
+    const verificationMs = Date.now() - verificationStartMs;
 
     // Deterministic preservation: regardless of summarizer fidelity, every
     // answered clarification (full question + verbatim answer) and every
     // still-pending structured request in the compressed history is
     // re-attached to the summary with its identity intact.
-    // The verifier is a quality signal only. Invalid output cannot replace
-    // the structurally valid first-pass snapshot.
-    const selectedSummary = isValidStateSnapshot(verifiedSummary)
-      ? verifiedSummary
-      : summary;
+    // The verifier is a quality signal only. Invalid output — and the
+    // no-change sentinel — cannot replace the structurally valid first-pass
+    // snapshot.
+    const selectedSummary =
+      verifiedSummary === COMPRESSION_VERIFIED_NO_CHANGES ||
+      !isValidStateSnapshot(verifiedSummary)
+        ? summary
+        : verifiedSummary;
     const finalSummary = appendClarificationPreservation(
       selectedSummary,
       curatedHistory,
@@ -983,6 +998,8 @@ export class ChatCompressionService {
           tokens_before: originalTokenCount,
           tokens_after: originalTokenCount, // No change since it failed
           duration_ms: Date.now() - compressionStartMs,
+          summary_duration_ms: summaryMs,
+          verification_duration_ms: verificationMs,
         }),
       );
       return {
@@ -1030,6 +1047,8 @@ export class ChatCompressionService {
         tokens_before: originalTokenCount,
         tokens_after: newTokenCount,
         duration_ms: Date.now() - compressionStartMs,
+        summary_duration_ms: summaryMs,
+        verification_duration_ms: verificationMs,
       }),
     );
 
