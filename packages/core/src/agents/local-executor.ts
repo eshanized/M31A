@@ -1061,6 +1061,13 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
       });
       throw error; // Re-throw other errors or external aborts.
     } finally {
+      try {
+        this.context.config.getM31aClient?.()
+          ?.getChatRecordingService?.()
+          ?.recordSkillActivityTurnCompleted(this.agentId, this.definition.name);
+      } catch {
+        // Skill activity recording must never change subagent completion.
+      }
       deadlineTimer.abort();
       logAgentFinish(
         this.context.config,
@@ -1739,6 +1746,18 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
             })),
           );
           finalPrompt += `\n\n${skillsPrompt}`;
+          const recordingService = this.context.config.getM31aClient?.()
+            ?.getChatRecordingService?.();
+          for (const skill of advertisedSkills) {
+            recordingService?.recordSkillActivity({
+              skillName: skill.name,
+              source: 'agent-activation',
+              status: 'available',
+              promptId: this.agentId,
+              agentId: this.definition.name,
+              parentCallId: this.parentCallId,
+            });
+          }
         }
       }
     }

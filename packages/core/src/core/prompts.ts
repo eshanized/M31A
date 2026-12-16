@@ -19,7 +19,7 @@ export function getCoreSystemPrompt(
   userMemory?: string | HierarchicalMemory,
   interactiveOverride?: boolean,
   topicUpdateNarrationOverride?: boolean,
-  options?: { taskText?: string },
+  options?: { taskText?: string; promptId?: string },
 ): string {
   return new PromptProvider().getCoreSystemPrompt(
     config,

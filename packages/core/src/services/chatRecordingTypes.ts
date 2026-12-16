@@ -45,7 +45,38 @@ export interface HistoryBranchMetadata {
   forkedFromMessageId?: string;
 }
 
-export type HistoryEventType = 'branch.created' | 'session.metadata.updated';
+export type HistoryEventType =
+  | 'branch.created'
+  | 'session.metadata.updated'
+  | 'skill.activity';
+
+export type SkillActivitySource = 'user-attachment' | 'agent-activation';
+
+export type SkillActivityStatus =
+  | 'available'
+  | 'requested'
+  | 'awaiting_approval'
+  | 'attached'
+  | 'loaded'
+  | 'failed'
+  | 'cancelled'
+  | 'not_activated';
+
+/**
+ * One auditable skill lifecycle observation. "Loaded" and "Attached" describe
+ * context delivery only; they do not assert that the model followed the skill.
+ */
+export interface SkillActivityRecord {
+  skillName: string;
+  source: SkillActivitySource;
+  status: SkillActivityStatus;
+  /** Prompt ID is the stable turn/delegation correlation key. */
+  promptId: string;
+  agentId?: string;
+  callId?: string;
+  parentCallId?: string;
+  error?: string;
+}
 
 /**
  * Typed, append-only History V2 event. Events supplement the transcript records
@@ -58,6 +89,8 @@ export interface HistoryEvent {
   conversationId: string;
   branchId: string;
   timestamp: string;
+  /** Skill lifecycle observation for `skill.activity` events. */
+  skillActivity?: SkillActivityRecord;
   parentBranchId?: string;
   forkedFromMessageId?: string;
   metadata?: {

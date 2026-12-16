@@ -190,7 +190,46 @@ export class Scheduler {
     this.state = new SchedulerStateManager(
       this.messageBus,
       this.schedulerId,
-      (call) => logToolCall(this.config, new ToolCallEvent(call)),
+      (call) => {
+        logToolCall(this.config, new ToolCallEvent(call));
+        if (
+          call.request.name === ACTIVATE_SKILL_TOOL_NAME &&
+          !call.request.isClientInitiated
+        ) {
+          const skillName = call.request.args['name'];
+          if (typeof skillName === 'string') {
+            const status =
+              call.status === CoreToolCallStatus.Success
+                ? 'loaded'
+                : call.status === CoreToolCallStatus.Error
+                  ? 'failed'
+                  : 'cancelled';
+            const error =
+              call.status === CoreToolCallStatus.Error
+                ? call.response.error?.message ??
+                  (typeof call.response.resultDisplay === 'string'
+                    ? call.response.resultDisplay
+                    : undefined)
+                : undefined;
+            try {
+              this.config.getM31aClient?.()
+                ?.getChatRecordingService?.()
+                ?.recordSkillActivity({
+                  skillName,
+                  source: 'agent-activation',
+                  status,
+                  promptId: call.request.prompt_id,
+                  agentId: this.subagent ?? 'main',
+                  callId: call.request.callId,
+                  parentCallId: this.parentCallId ?? call.request.parentCallId,
+                  ...(error ? { error } : {}),
+                });
+            } catch {
+              // Recording is best-effort and must not change tool outcomes.
+            }
+          }
+        }
+      },
       (call) => {
         try {
           const client = this.config.getM31aClient?.();
@@ -198,6 +237,27 @@ export class Scheduler {
             ?.getChat?.()
             ?.getChatRecordingService?.()
             ?.recordToolCallStatus(call.request.callId, call.status);
+          if (
+            call.request.name === ACTIVATE_SKILL_TOOL_NAME &&
+            !call.request.isClientInitiated
+          ) {
+            const skillName = call.request.args['name'];
+            if (typeof skillName === 'string') {
+              const status =
+                call.status === CoreToolCallStatus.AwaitingApproval
+                  ? 'awaiting_approval'
+                  : 'requested';
+              client?.getChatRecordingService?.()?.recordSkillActivity({
+                skillName,
+                source: 'agent-activation',
+                status,
+                promptId: call.request.prompt_id,
+                agentId: this.subagent ?? 'main',
+                callId: call.request.callId,
+                parentCallId: this.parentCallId ?? call.request.parentCallId,
+              });
+            }
+          }
         } catch {
           // Journaling must never break tool execution.
         }
