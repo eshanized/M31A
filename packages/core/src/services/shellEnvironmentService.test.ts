@@ -760,9 +760,7 @@ describe('createShellEnvironmentResolver', () => {
     class AbortDuringRegistrationController extends NativeAbortController {
       constructor() {
         super();
-        const addEventListener = this.signal.addEventListener.bind(
-          this.signal,
-        );
+        const addEventListener = this.signal.addEventListener.bind(this.signal);
         vi.spyOn(this.signal, 'addEventListener').mockImplementation(
           (type, listener, options) => {
             addEventListener(type, listener, options);
