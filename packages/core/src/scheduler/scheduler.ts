@@ -218,7 +218,9 @@ export class Scheduler {
                   skillName,
                   source: 'agent-activation',
                   status,
-                  promptId: call.request.prompt_id,
+                  promptId: this.subagent
+                    ? (call.request.prompt_id.split('#')[0] ?? call.request.prompt_id)
+                    : call.request.prompt_id,
                   agentId: this.subagent ?? 'main',
                   callId: call.request.callId,
                   parentCallId: this.parentCallId ?? call.request.parentCallId,
@@ -251,7 +253,9 @@ export class Scheduler {
                 skillName,
                 source: 'agent-activation',
                 status,
-                promptId: call.request.prompt_id,
+                promptId: this.subagent
+                    ? (call.request.prompt_id.split('#')[0] ?? call.request.prompt_id)
+                    : call.request.prompt_id,
                 agentId: this.subagent ?? 'main',
                 callId: call.request.callId,
                 parentCallId: this.parentCallId ?? call.request.parentCallId,
