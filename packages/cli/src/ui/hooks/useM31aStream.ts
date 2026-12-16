@@ -2134,7 +2134,10 @@ export const useM31aStream = (
           );
         } else if (prompt_id) {
           const recordingService = m31aClient.getChatRecordingService();
-          recordingService?.recordSkillActivityTurnCompleted(prompt_id, 'main');
+          recordingService?.recordSkillActivityTurnCompleted(
+            prompt_id,
+            'main',
+          );
           const skillActivity =
             recordingService?.getSkillActivityForTurn(prompt_id, 'main') ?? [];
           if (skillActivity.length > 0) {
@@ -2160,7 +2163,10 @@ export const useM31aStream = (
               return `${entry.skillName} — ${status} (${source})`;
             });
             addItem(
-              { type: MessageType.INFO, text: `Skill activity: ${summary.join('; ')}` },
+              {
+                type: MessageType.INFO,
+                text: `Skill activity: ${summary.join('; ')}`,
+              },
               userMessageTimestamp,
             );
           }

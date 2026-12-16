@@ -3817,7 +3817,9 @@ describe('ChatRecordingService', () => {
       await chatRecordingService.initialize();
     });
 
-    it('journals attachments and activation states and restores them on resume', async () => {
+    it(
+      'journals attachments and activation states and restores them on resume',
+      async () => {
       chatRecordingService.recordSkillActivity({
         skillName: 'docs-writer',
         source: 'user-attachment',
@@ -3880,13 +3882,19 @@ describe('ChatRecordingService', () => {
 
       const filePath = chatRecordingService.getConversationFilePath()!;
       const loaded = await loadConversationRecord(filePath);
-      expect(loaded?.historyEvents?.filter((event) => event.type === 'skill.activity')).toHaveLength(7);
+      expect(
+        loaded?.historyEvents?.filter(
+          (event) => event.type === 'skill.activity',
+        ),
+      ).toHaveLength(7);
 
       const resumed = new ChatRecordingService(mockConfig);
       await resumed.initialize({ conversation: loaded!, filePath });
       expect(resumed.getConversation()?.activeSkills).toEqual(['react-patterns']);
       expect(
-        resumed.getSkillActivityForTurn('prompt-1', 'main').map((entry) => entry.status),
+        resumed
+          .getSkillActivityForTurn('prompt-1', 'main')
+          .map((entry) => entry.status),
       ).toEqual(['not_activated', 'attached']);
       expect(
         resumed.getSkillActivityForTurn('prompt-3', 'main')[0],
@@ -3894,7 +3902,7 @@ describe('ChatRecordingService', () => {
       expect(
         resumed.getSkillActivityForTurn('prompt-4', 'main')[0],
       ).toMatchObject({ skillName: 'security-review', status: 'cancelled' });
-    });
+      },
+    );
   });
-
 });

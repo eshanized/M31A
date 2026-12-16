@@ -781,10 +781,11 @@ describe('PromptProvider', () => {
     })) as unknown as Config['getSkillManager'];
 
     const recordSkillActivity = vi.fn();
-    (mockConfig as unknown as { getM31aClient: () => unknown }).getM31aClient =
-      () => ({
-        getChatRecordingService: () => ({ recordSkillActivity }),
-      });
+    (
+      mockConfig as unknown as { getM31aClient: () => unknown }
+    ).getM31aClient = () => ({
+      getChatRecordingService: () => ({ recordSkillActivity }),
+    });
 
     const provider = new PromptProvider();
     const prompt = provider.getCoreSystemPrompt(
@@ -806,5 +807,4 @@ describe('PromptProvider', () => {
       agentId: 'main',
     });
   });
-
 });

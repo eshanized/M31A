@@ -1064,7 +1064,10 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
       try {
         this.context.config.getM31aClient?.()
           ?.getChatRecordingService?.()
-          ?.recordSkillActivityTurnCompleted(this.agentId, this.definition.name);
+          ?.recordSkillActivityTurnCompleted(
+            this.agentId,
+            this.definition.name,
+          );
       } catch {
         // Skill activity recording must never change subagent completion.
       }

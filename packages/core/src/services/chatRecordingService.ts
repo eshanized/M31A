@@ -125,8 +125,10 @@ function isHistoryEvent(value: unknown): value is HistoryEvent {
     return false;
   }
   if (value.type === 'skill.activity') {
-    return isObjectProperty(value, 'skillActivity') &&
-      isSkillActivity(value.skillActivity);
+    return (
+      isObjectProperty(value, 'skillActivity') &&
+      isSkillActivity(value.skillActivity)
+    );
   }
   return (
     value.type === 'branch.created' || value.type === 'session.metadata.updated'
@@ -3005,7 +3007,8 @@ export class ChatRecordingService {
 
   /**
    * Appends one skill lifecycle observation to the session journal.
-   * User attachments deliberately do not modify ConversationRecord.activeSkills.
+   * User attachments deliberately do not modify
+   * ConversationRecord.activeSkills.
    */
   recordSkillActivity(activity: SkillActivityRecord): void {
     if (!this.conversationFile || !this.cachedConversation) return;
@@ -3041,7 +3044,8 @@ export class ChatRecordingService {
         version: 2,
         id: randomUUID(),
         type: 'skill.activity',
-        conversationId: branch?.conversationId ?? this.cachedConversation.sessionId,
+        conversationId:
+        branch?.conversationId ?? this.cachedConversation.sessionId,
         branchId: branch?.branchId ?? this.cachedConversation.sessionId,
         timestamp,
         skillActivity: { ...activity },
@@ -3054,7 +3058,10 @@ export class ChatRecordingService {
         activity.status === 'loaded'
       ) {
         const activeSkills = [
-          ...new Set([...(this.cachedConversation.activeSkills ?? []), activity.skillName]),
+          ...new Set([
+            ...(this.cachedConversation.activeSkills ?? []),
+            activity.skillName,
+          ]),
         ].sort();
         if (
           activeSkills.length !== (this.cachedConversation.activeSkills ?? []).length
@@ -3064,7 +3071,10 @@ export class ChatRecordingService {
         }
       }
     } catch (error) {
-      debugLogger.warn('Could not persist skill activity; continuing the agent run.', error);
+      debugLogger.warn(
+        'Could not persist skill activity; continuing the agent run.',
+        error,
+      );
     }
   }
 
@@ -3072,7 +3082,10 @@ export class ChatRecordingService {
    * Marks advertised agent skills as not activated when their owning turn ends.
    * Skills that had any activation attempt keep that attempt's final/pending state.
    */
-  recordSkillActivityTurnCompleted(promptId: string, agentId = 'main'): void {
+  recordSkillActivityTurnCompleted(
+    promptId: string,
+    agentId = 'main',
+  ): void {
     if (!this.cachedConversation) return;
     const events = this.cachedConversation.historyEvents ?? [];
     const available = events

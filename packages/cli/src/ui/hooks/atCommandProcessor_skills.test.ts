@@ -468,7 +468,11 @@ describe('atCommandProcessor multi-skill support', () => {
     expect(disabledRes.processedQuery).toBeNull();
     expect(disabledRes.error).toContain('disabled-skill');
     expect(recordSkillActivity).toHaveBeenCalledWith(
-      expect.objectContaining({ skillName: 'disabled-skill', source: 'user-attachment', status: 'failed' }),
+      expect.objectContaining({
+        skillName: 'disabled-skill',
+        source: 'user-attachment',
+        status: 'failed',
+      }),
     );
     expect(workspaceContext.getDirectories()).toEqual(initialDirs);
 
@@ -503,7 +507,11 @@ describe('atCommandProcessor multi-skill support', () => {
     expect(cancelRes.processedQuery).toBeNull();
     expect(cancelRes.cancelled).toBe(true);
     expect(recordSkillActivity).toHaveBeenCalledWith(
-      expect.objectContaining({ skillName: 'docs-writer', source: 'user-attachment', status: 'cancelled' }),
+      expect.objectContaining({
+        skillName: 'docs-writer',
+        source: 'user-attachment',
+        status: 'cancelled',
+      }),
     );
     expect(workspaceContext.getDirectories()).toEqual(initialDirs);
 

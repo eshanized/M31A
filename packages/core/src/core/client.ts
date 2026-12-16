@@ -1058,7 +1058,10 @@ export class M31aClient {
         userMemory,
         undefined,
         undefined,
-        { taskText: extractLatestUserText(contents), promptId: requestPromptId },
+        {
+          taskText: extractLatestUserText(contents),
+          promptId: requestPromptId,
+        },
       );
       const {
         model,

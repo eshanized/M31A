@@ -26,9 +26,7 @@ import {
   skillsConsentString,
 } from '../utils/interactiveConsent.js';
 
-async function activityAction(
-  context: CommandContext,
-): Promise<void> {
+async function activityAction(context: CommandContext): Promise<void> {
   const recordingService =
     context.services.agentContext?.config.getM31aClient?.()
       ?.getChatRecordingService?.();
@@ -37,13 +35,18 @@ async function activityAction(
   const promptOrder: string[] = [];
   const latest = new Map<
     string,
-    { promptId: string; activity: NonNullable<(typeof events)[number]['skillActivity']> }
+    {
+      promptId: string;
+      activity: NonNullable<(typeof events)[number]['skillActivity']>;
+    }
   >();
 
   for (const event of events) {
     if (event.type !== 'skill.activity' || !event.skillActivity) continue;
     const activity = event.skillActivity;
-    if (!promptOrder.includes(activity.promptId)) promptOrder.push(activity.promptId);
+    if (!promptOrder.includes(activity.promptId)) {
+      promptOrder.push(activity.promptId);
+    }
     const key = [
       activity.promptId,
       activity.agentId ?? 'main',
@@ -61,16 +64,26 @@ async function activityAction(
     return;
   }
 
-  const statusLabel = (activity: NonNullable<(typeof events)[number]['skillActivity']>) => {
+  const statusLabel = (
+    activity: NonNullable<(typeof events)[number]['skillActivity']>,
+  ) => {
     switch (activity.status) {
-      case 'available': return 'Available';
-      case 'requested': return 'Activation requested';
-      case 'awaiting_approval': return 'Waiting for approval';
-      case 'attached': return 'Attached';
-      case 'loaded': return 'Loaded';
-      case 'failed': return activity.error ? 'Failed: ' + activity.error : 'Failed';
-      case 'cancelled': return 'Cancelled';
-      case 'not_activated': return 'Available, not activated';
+      case 'available':
+        return 'Available';
+      case 'requested':
+        return 'Activation requested';
+      case 'awaiting_approval':
+        return 'Waiting for approval';
+      case 'attached':
+        return 'Attached';
+      case 'loaded':
+        return 'Loaded';
+      case 'failed':
+        return activity.error ? `Failed: ${activity.error}` : 'Failed';
+      case 'cancelled':
+        return 'Cancelled';
+      case 'not_activated':
+        return 'Available, not activated';
     }
   };
 
@@ -89,16 +102,15 @@ async function activityAction(
     }
     for (const [agentId, agentActivities] of byAgent) {
       lines.push(
-        'Turn ' + String(turnIndex + 1) + ' · ' +
-          (agentId === 'main' ? 'main agent' : 'subagent: ' + agentId),
+        `Turn ${turnIndex + 1} · ${agentId === 'main' ? 'main agent' : `subagent: ${agentId}`}`,
       );
       for (const item of agentActivities) {
         const source =
-          item.activity.source === 'user-attachment' ? '@skill' : 'agent activation';
-        lines.push(
-          '  ' + item.activity.skillName + ' — ' +
-          statusLabel(item.activity) + ' (' + source + ')',
-        );
+          item.activity.source === 'user-attachment'
+            ? '@skill'
+            : 'agent activation';
+        const status = statusLabel(item.activity);
+        lines.push(`  ${item.activity.skillName} — ${status} (${source})`);
       }
     }
   }
@@ -481,7 +493,8 @@ export const skillsCommand: SlashCommand = {
     },
     {
       name: 'activity',
-      description: 'Show skill availability and activation across this session. Usage: /skills activity',
+      description:
+        'Show skill availability and activation across this session. Usage: /skills activity',
       kind: CommandKind.BUILT_IN,
       autoExecute: true,
       action: activityAction,

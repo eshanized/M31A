@@ -350,7 +350,8 @@ export class PromptProvider {
       promptOptions?.promptId &&
       sanitizedPrompt.includes('# Available Agent Skills')
     ) {
-      const recordingService = context.config.getM31aClient?.()
+      const recordingService = context.config
+        .getM31aClient?.()
         ?.getChatRecordingService?.();
       for (const skill of advertisedSkills) {
         recordingService?.recordSkillActivity({

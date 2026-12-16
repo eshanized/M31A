@@ -185,7 +185,9 @@ describe('skillsCommand', () => {
     expect(context.ui.addItem).toHaveBeenCalledWith(
       expect.objectContaining({
         type: MessageType.INFO,
-        text: expect.stringContaining('react-patterns — Loaded (agent activation)'),
+        text: expect.stringContaining(
+          'react-patterns — Loaded (agent activation)',
+        ),
       }),
     );
     const output = vi.mocked(context.ui.addItem).mock.calls.at(-1)![0];
