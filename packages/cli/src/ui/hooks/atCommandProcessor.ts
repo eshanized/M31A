@@ -933,19 +933,19 @@ export async function handleAtCommand({
       };
     }
 
+    const recordingService = config
+      .getM31aClient?.()
+      ?.getChatRecordingService?.();
     for (let i = 0; i < skillPrepResult.skills.length; i++) {
       const prepared = skillPrepResult.skills[i];
-      const recordingService = config
-        .getM31aClient?.()
-        ?.getChatRecordingService?.();
       recordingService?.recordSkillActivity({
-          skillName: prepared.skill.name,
-          source: 'user-attachment',
-          status: 'attached',
-          promptId: promptId ?? String(userMessageTimestamp),
-          agentId: 'main',
-          callId: `client-skill-${userMessageTimestamp}-${i}`,
-        });
+        skillName: prepared.skill.name,
+        source: 'user-attachment',
+        status: 'attached',
+        promptId: promptId ?? String(userMessageTimestamp),
+        agentId: 'main',
+        callId: `client-skill-${userMessageTimestamp}-${i}`,
+      });
       skillDisplays.push({
         callId: `client-skill-${userMessageTimestamp}-${i}`,
         name: 'Activate Skill',

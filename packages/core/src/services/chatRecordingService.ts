@@ -90,7 +90,8 @@ function isSkillActivity(value: unknown): value is SkillActivityRecord {
     return false;
   }
   const sourceIsValid =
-    value.source === 'user-attachment' || value.source === 'agent-activation';
+    value.source === 'user-attachment' ||
+    value.source === 'agent-activation';
   const validStatuses = new Set([
     'available',
     'requested',
@@ -131,7 +132,8 @@ function isHistoryEvent(value: unknown): value is HistoryEvent {
     );
   }
   return (
-    value.type === 'branch.created' || value.type === 'session.metadata.updated'
+    value.type === 'branch.created' ||
+    value.type === 'session.metadata.updated'
   );
 }
 
@@ -146,7 +148,9 @@ function filterValidHistoryEvents(value: unknown): HistoryEvent[] {
   if (!Array.isArray(value)) {
     return [];
   }
-  return value.filter((event): event is HistoryEvent => isHistoryEvent(event));
+  return value.filter(
+    (event): event is HistoryEvent => isHistoryEvent(event),
+  );
 }
 
 function isRewindRecord(record: unknown): record is RewindRecord {
@@ -3032,7 +3036,8 @@ export class ChatRecordingService {
       activity.callId &&
       matching.some(
         (entry) =>
-          entry.callId === activity.callId && entry.status === activity.status,
+          entry.callId === activity.callId &&
+          entry.status === activity.status,
       )
     ) {
       return;
@@ -3079,7 +3084,10 @@ export class ChatRecordingService {
    * Marks advertised agent skills as not activated when their owning turn ends.
    * Skills with an activation attempt retain its final or pending status.
    */
-  recordSkillActivityTurnCompleted(promptId: string, agentId = 'main'): void {
+  recordSkillActivityTurnCompleted(
+    promptId: string,
+    agentId = 'main',
+  ): void {
     if (!this.cachedConversation) return;
     const events = this.cachedConversation.historyEvents ?? [];
     const available = events

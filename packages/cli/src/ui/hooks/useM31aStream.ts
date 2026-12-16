@@ -230,6 +230,29 @@ function calculateStreamingState(
  * Manages the M31A stream, including user input, command processing,
  * API interaction, and tool call lifecycle.
  */
+function getSkillActivityStatusLabel(status: string, error?: string): string {
+  switch (status) {
+    case 'available':
+      return 'Available';
+    case 'requested':
+      return 'Loading';
+    case 'awaiting_approval':
+      return 'Waiting for approval';
+    case 'attached':
+      return 'Attached';
+    case 'loaded':
+      return 'Loaded';
+    case 'failed':
+      return error ? `Failed: ${error}` : 'Failed';
+    case 'cancelled':
+      return 'Cancelled';
+    case 'not_activated':
+      return 'Available, not activated';
+    default:
+      return 'Unknown';
+  }
+}
+
 export const useM31aStream = (
   m31aClient: M31aClient,
   history: HistoryItem[],
@@ -2137,35 +2160,23 @@ export const useM31aStream = (
           );
         } else if (hasFinishedEvent && prompt_id) {
           const recordingService = m31aClient.getChatRecordingService();
-          recordingService?.recordSkillActivityTurnCompleted?.(prompt_id, 'main');
+          recordingService?.recordSkillActivityTurnCompleted?.(
+            prompt_id,
+            'main',
+          );
           const skillActivity =
-            recordingService?.getSkillActivityForTurn?.(prompt_id, 'main') ?? [];
+            recordingService?.getSkillActivityForTurn?.(
+              prompt_id,
+              'main',
+            ) ?? [];
           if (skillActivity.length > 0) {
             const summary = skillActivity.map((entry) => {
               const source =
                 entry.source === 'user-attachment' ? '@skill' : 'agent';
-              const status = (() => {
-                switch (entry.status) {
-                  case 'available':
-                    return 'Available';
-                  case 'requested':
-                    return 'Loading';
-                  case 'awaiting_approval':
-                    return 'Waiting for approval';
-                  case 'attached':
-                    return 'Attached';
-                  case 'loaded':
-                    return 'Loaded';
-                  case 'failed':
-                    return entry.error ? `Failed: ${entry.error}` : 'Failed';
-                  case 'cancelled':
-                    return 'Cancelled';
-                  case 'not_activated':
-                    return 'Available, not activated';
-                  default:
-                    return 'Unknown';
-                }
-              })();
+              const status = getSkillActivityStatusLabel(
+                entry.status,
+                entry.error,
+              );
               return `${entry.skillName} — ${status} (${source})`;
             });
             addItem(

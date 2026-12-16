@@ -61,9 +61,7 @@ async function activityAction(context: CommandContext): Promise<void> {
     return;
   }
 
-  const statusLabel = (
-    activity: NonNullable<(typeof events)[number]['skillActivity']>,
-  ) => {
+  const statusLabel = (activity: SkillActivityEntry): string => {
     switch (activity.status) {
       case 'available':
         return 'Available';
@@ -103,7 +101,9 @@ async function activityAction(context: CommandContext): Promise<void> {
       lines.push(`Turn ${turnIndex + 1} · ${agentLabel}`);
       for (const activity of activities) {
         const source =
-          activity.source === 'user-attachment' ? '@skill' : 'agent activation';
+          activity.source === 'user-attachment'
+            ? '@skill'
+            : 'agent activation';
         lines.push(
           `  ${activity.skillName} — ${statusLabel(activity)} (${source})`,
         );

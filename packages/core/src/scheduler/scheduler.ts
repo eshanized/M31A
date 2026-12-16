@@ -220,21 +220,23 @@ export class Scheduler {
                     : undefined)
                 : undefined;
             try {
-              this.config.getM31aClient?.()
-                ?.getChatRecordingService?.()
-                ?.recordSkillActivity({
-                  skillName,
-                  source: 'agent-activation',
-                  status,
-                  promptId: getSkillActivityPromptId(
-                    call.request.prompt_id,
-                    this.subagent,
-                  ),
-                  agentId: this.subagent ?? 'main',
-                  callId: call.request.callId,
-                  parentCallId: this.parentCallId ?? call.request.parentCallId,
-                  ...(error ? { error } : {}),
-                });
+              const recordingService = this.config
+                .getM31aClient?.()
+                ?.getChatRecordingService?.();
+              recordingService?.recordSkillActivity({
+                skillName,
+                source: 'agent-activation',
+                status,
+                promptId: getSkillActivityPromptId(
+                  call.request.prompt_id,
+                  this.subagent,
+                ),
+                agentId: this.subagent ?? 'main',
+                callId: call.request.callId,
+                parentCallId:
+                  this.parentCallId ?? call.request.parentCallId,
+                ...(error ? { error } : {}),
+              });
             } catch {
               // Recording is best-effort and must not change tool outcomes.
             }
@@ -258,7 +260,8 @@ export class Scheduler {
                 call.status === CoreToolCallStatus.AwaitingApproval
                   ? 'awaiting_approval'
                   : 'requested';
-              client?.getChatRecordingService?.()?.recordSkillActivity({
+              const recordingService = client?.getChatRecordingService?.();
+              recordingService?.recordSkillActivity({
                 skillName,
                 source: 'agent-activation',
                 status,
@@ -268,7 +271,8 @@ export class Scheduler {
                 ),
                 agentId: this.subagent ?? 'main',
                 callId: call.request.callId,
-                parentCallId: this.parentCallId ?? call.request.parentCallId,
+                parentCallId:
+                  this.parentCallId ?? call.request.parentCallId,
               });
             }
           }
