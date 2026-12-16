@@ -226,10 +226,6 @@ function calculateStreamingState(
   return StreamingState.Idle;
 }
 
-/**
- * Manages the M31A stream, including user input, command processing,
- * API interaction, and tool call lifecycle.
- */
 function getSkillActivityStatusLabel(status: string, error?: string): string {
   switch (status) {
     case 'available':
@@ -253,6 +249,10 @@ function getSkillActivityStatusLabel(status: string, error?: string): string {
   }
 }
 
+/**
+ * Manages the M31A stream, including user input, command processing,
+ * API interaction, and tool call lifecycle.
+ */
 export const useM31aStream = (
   m31aClient: M31aClient,
   history: HistoryItem[],

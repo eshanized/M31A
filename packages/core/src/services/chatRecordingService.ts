@@ -148,9 +148,7 @@ function filterValidHistoryEvents(value: unknown): HistoryEvent[] {
   if (!Array.isArray(value)) {
     return [];
   }
-  return value.filter(
-    (event): event is HistoryEvent => isHistoryEvent(event),
-  );
+  return value.filter((event): event is HistoryEvent => isHistoryEvent(event));
 }
 
 function isRewindRecord(record: unknown): record is RewindRecord {

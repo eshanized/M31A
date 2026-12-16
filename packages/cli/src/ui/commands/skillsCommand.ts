@@ -27,9 +27,9 @@ import {
 } from '../utils/interactiveConsent.js';
 
 async function activityAction(context: CommandContext): Promise<void> {
-  const recordingService =
-    context.services.agentContext?.config.getM31aClient?.()
-      ?.getChatRecordingService?.();
+  const recordingService = context.services.agentContext?.config
+    .getM31aClient?.()
+    ?.getChatRecordingService?.();
   const conversation = recordingService?.getConversation();
   const events = conversation?.historyEvents ?? [];
   const promptOrder: string[] = [];
