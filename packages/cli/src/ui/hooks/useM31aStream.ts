@@ -2165,10 +2165,8 @@ export const useM31aStream = (
             'main',
           );
           const skillActivity =
-            recordingService?.getSkillActivityForTurn?.(
-              prompt_id,
-              'main',
-            ) ?? [];
+            recordingService?.getSkillActivityForTurn?.(prompt_id, 'main') ??
+            [];
           if (skillActivity.length > 0) {
             const summary = skillActivity.map((entry) => {
               const source =

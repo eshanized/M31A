@@ -3082,10 +3082,7 @@ export class ChatRecordingService {
    * Marks advertised agent skills as not activated when their owning turn ends.
    * Skills with an activation attempt retain its final or pending status.
    */
-  recordSkillActivityTurnCompleted(
-    promptId: string,
-    agentId = 'main',
-  ): void {
+  recordSkillActivityTurnCompleted(promptId: string, agentId = 'main'): void {
     if (!this.cachedConversation) return;
     const events = this.cachedConversation.historyEvents ?? [];
     const available = events

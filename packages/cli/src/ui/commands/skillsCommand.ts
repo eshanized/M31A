@@ -96,8 +96,7 @@ async function activityAction(context: CommandContext): Promise<void> {
     }
 
     for (const [agentId, activities] of byAgent) {
-      const agentLabel =
-        agentId === 'main' ? 'main agent' : `subagent: ${agentId}`;
+      const agentLabel = agentId === 'main' ? 'main agent' : `subagent: ${agentId}`;
       lines.push(`Turn ${turnIndex + 1} · ${agentLabel}`);
       for (const activity of activities) {
         const source =
@@ -546,7 +545,8 @@ export const skillsCommand: SlashCommand = {
         return {
           type: 'message',
           messageType: 'error',
-          content: `Unknown /skills subcommand "${tokens[0]}". Available: list, activity, link, disable, enable, reload.`,
+          content:
+            `Unknown /skills subcommand "${tokens[0]}". Available: list, activity, link, disable, enable, reload.`,
         };
       }
     }

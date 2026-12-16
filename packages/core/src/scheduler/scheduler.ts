@@ -154,10 +154,7 @@ function getToolCallGroupIds(
   return groupIds;
 }
 
-function getSkillActivityPromptId(
-  promptId: string,
-  subagent?: string,
-): string {
+function getSkillActivityPromptId(promptId: string, subagent?: string): string {
   if (!subagent) return promptId;
   return promptId.split('#')[0] ?? promptId;
 }
@@ -220,8 +217,7 @@ export class Scheduler {
                     : undefined)
                 : undefined;
             try {
-              const recordingService = this.config
-                .getM31aClient?.()
+              const recordingService = this.config.getM31aClient?.()
                 ?.getChatRecordingService?.();
               recordingService?.recordSkillActivity({
                 skillName,
