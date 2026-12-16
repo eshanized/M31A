@@ -92,6 +92,14 @@ export const ALL_ITEMS = [
       'Live MCP server connections, effective configuration scope, capabilities, and session usage',
     kind: 'configurable',
   },
+  {
+    id: 'skill-activity',
+    label: 'Skill Activity',
+    header: 'skills',
+    description:
+      'Latest skill attachments and activation status from this session.',
+    kind: 'configurable',
+  },
 ] as const;
 
 export interface AutomaticSidebarSection {
@@ -153,6 +161,7 @@ export const DEFAULT_ORDER = [
   'code-changes',
   'token-count',
   'mcp-status',
+  'skill-activity',
 ];
 
 export function deriveItemsFromLegacySettings(

@@ -299,6 +299,38 @@ describe('<SidebarConfigDialog />', () => {
     });
   });
 
+  it('enables Skill Activity from the sidebar editor', async () => {
+    const settings = createMockSettings();
+    const { lastFrame, stdin, unmount } = await renderWithProviders(
+      <SidebarConfigDialog onClose={mockOnClose} />,
+      { settings, width: 120 },
+    );
+    const itemIndex = resolveSidebarState(settings.merged).orderedIds.indexOf(
+      'skill-activity',
+    );
+    expect(itemIndex).toBeGreaterThanOrEqual(0);
+
+    for (let i = 0; i < itemIndex; i++) {
+      act(() => {
+        stdin.write('\u001b[B');
+      });
+    }
+
+    await waitFor(() => {
+      expect(lastFrame()).toMatch(/> \[ \] Skill Activity/);
+    });
+
+    act(() => {
+      stdin.write('\r');
+    });
+
+    await waitFor(() => {
+      expect(lastFrame()).toMatch(/> \[✓\] Skill Activity/);
+      expect(lastFrame()).toContain('react-patterns · Loaded');
+    });
+    unmount();
+  });
+
   it('previews every registry item including openrouter-quota', async () => {
     const { lastFrame, unmount } = await renderWithProviders(
       <SidebarConfigDialog onClose={mockOnClose} />,
