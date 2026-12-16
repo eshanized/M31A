@@ -79,6 +79,8 @@ async function activityAction(context: CommandContext): Promise<void> {
         return 'Cancelled';
       case 'not_activated':
         return 'Available, not activated';
+      default:
+        return 'Unknown';
     }
   };
 
