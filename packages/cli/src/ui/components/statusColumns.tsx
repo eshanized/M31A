@@ -644,6 +644,8 @@ export function useStatusColumnItems(
               return 'Cancelled';
             case 'not_activated':
               return 'Not activated';
+            default:
+              return checkExhaustive(status);
           }
         };
         const getStatusColor = (status: SkillActivityEntry['status']) => {
@@ -661,6 +663,8 @@ export function useStatusColumnItems(
             case 'cancelled':
             case 'not_activated':
               return theme.text.secondary;
+            default:
+              return checkExhaustive(status);
           }
         };
 
