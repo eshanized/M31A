@@ -335,6 +335,48 @@ describe('atCommandProcessor multi-skill support', () => {
     expect(joined).toContain('Audit everything.');
   });
 
+  it('records explicit @skill attachments as prompt-scoped without activating them', async () => {
+    const config = createConfig();
+    const recordSkillActivity = vi.fn();
+    Object.defineProperty(config, 'getM31aClient', {
+      configurable: true,
+      value: () => ({
+        getChatRecordingService: () => ({ recordSkillActivity }),
+      }),
+    });
+
+    const confirmSkillActivations = vi.fn().mockImplementation(async (items) => ({
+      approved: true as const,
+      decisions: items.map((item: { skill: { name: string } }) => ({
+        skillName: item.skill.name,
+        outcome: ToolConfirmationOutcome.ProceedOnce,
+      })),
+    }));
+
+    const result = await handleAtCommand({
+      query: '@docs-writer attach these instructions',
+      config,
+      addItem,
+      onDebugMessage,
+      messageId: 88,
+      promptId: 'prompt-attachment-1',
+      signal: new AbortController().signal,
+      confirmSkillActivations,
+    });
+
+    expect(result.error).toBeUndefined();
+    expect(recordSkillActivity).toHaveBeenCalledWith(
+      expect.objectContaining({
+        skillName: 'docs-writer',
+        source: 'user-attachment',
+        status: 'attached',
+        promptId: 'prompt-attachment-1',
+        agentId: 'main',
+      }),
+    );
+    expect(skillManager.getActiveSkillNames()).toEqual([]);
+  });
+
   it('supports quoted/escaped skill names and ignores literal \\@, partial paths, and unknown names', async () => {
     const config = createConfig();
     const confirmSkillActivations = vi
@@ -405,6 +447,13 @@ describe('atCommandProcessor multi-skill support', () => {
 
   it('blocks disabled/untrusted/policy-denied skills and cancels cleanly without partial workspace mutations', async () => {
     const config = createConfig();
+    const recordSkillActivity = vi.fn();
+    Object.defineProperty(config, 'getM31aClient', {
+      configurable: true,
+      value: () => ({
+        getChatRecordingService: () => ({ recordSkillActivity }),
+      }),
+    });
     const initialDirs = [...workspaceContext.getDirectories()];
 
     // Disabled skill
@@ -418,6 +467,9 @@ describe('atCommandProcessor multi-skill support', () => {
     });
     expect(disabledRes.processedQuery).toBeNull();
     expect(disabledRes.error).toContain('disabled-skill');
+    expect(recordSkillActivity).toHaveBeenCalledWith(
+      expect.objectContaining({ skillName: 'disabled-skill', source: 'user-attachment', status: 'failed' }),
+    );
     expect(workspaceContext.getDirectories()).toEqual(initialDirs);
 
     // Untrusted workspace skill
@@ -450,6 +502,9 @@ describe('atCommandProcessor multi-skill support', () => {
     });
     expect(cancelRes.processedQuery).toBeNull();
     expect(cancelRes.cancelled).toBe(true);
+    expect(recordSkillActivity).toHaveBeenCalledWith(
+      expect.objectContaining({ skillName: 'docs-writer', source: 'user-attachment', status: 'cancelled' }),
+    );
     expect(workspaceContext.getDirectories()).toEqual(initialDirs);
 
     // Policy DENY rejects without prompting

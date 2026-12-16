@@ -1431,6 +1431,7 @@ export const useM31aStream = (
             addItem,
             onDebugMessage,
             messageId: userMessageTimestamp,
+            promptId: prompt_id,
             signal: abortSignal,
             escapePastedAtSymbols: settings.merged.ui?.escapePastedAtSymbols,
             confirmSkillActivations: createConfirmSkillActivations(prompt_id),
@@ -2113,13 +2114,13 @@ export const useM31aStream = (
         }
       } else {
         const hasVisibleText = m31aMessageBuffer.trim().length > 0;
-        if (
+        const shouldAutoNudge =
           isContinuation &&
           !hasVisibleText &&
           !hasTerminalEvent &&
           !loopDetectedRef.current &&
-          autoNudgeAttemptCountRef.current < MAX_AUTO_NUDGE_ATTEMPTS
-        ) {
+          autoNudgeAttemptCountRef.current < MAX_AUTO_NUDGE_ATTEMPTS;
+        if (shouldAutoNudge) {
           autoNudgeAttemptCountRef.current += 1;
           const nudgeMessage =
             '[System: You successfully executed a tool but returned an empty response. Please analyze the tool output and explain your progress or final answer.]';
@@ -2131,6 +2132,38 @@ export const useM31aStream = (
             { isContinuation: true },
             prompt_id,
           );
+        } else if (prompt_id) {
+          const recordingService = m31aClient.getChatRecordingService();
+          recordingService?.recordSkillActivityTurnCompleted(prompt_id, 'main');
+          const skillActivity =
+            recordingService?.getSkillActivityForTurn(prompt_id, 'main') ?? [];
+          if (skillActivity.length > 0) {
+            const summary = skillActivity.map((entry) => {
+              const source =
+                entry.source === 'user-attachment' ? '@skill' : 'agent';
+              const status =
+                entry.status === 'not_activated'
+                  ? 'Available, not activated'
+                  : entry.status === 'available'
+                    ? 'Available'
+                    : entry.status === 'requested'
+                      ? 'Loading'
+                      : entry.status === 'awaiting_approval'
+                        ? 'Waiting for approval'
+                        : entry.status === 'attached'
+                          ? 'Attached'
+                          : entry.status === 'loaded'
+                            ? 'Loaded'
+                            : entry.status === 'failed'
+                              ? `Failed${entry.error ? `: ${entry.error}` : ''}`
+                              : 'Cancelled';
+              return `${entry.skillName} — ${status} (${source})`;
+            });
+            addItem(
+              { type: MessageType.INFO, text: `Skill activity: ${summary.join('; ')}` },
+              userMessageTimestamp,
+            );
+          }
         }
       }
       return StreamProcessingStatus.Completed;
