@@ -1,0 +1,48 @@
+name: 'Temporary skill activity formatter #199'
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/skill-activity-format.yml'
+
+permissions:
+  contents: 'read'
+
+jobs:
+  format:
+    name: 'Generate exact Prettier output'
+    runs-on: 'ubuntu-latest'
+    steps:
+      - name: 'Checkout'
+        uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1' # ratchet:actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: 'Set up Node.js'
+        uses: 'actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1' # ratchet:actions/setup-node@v7.1.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+
+      - name: 'Install dependencies'
+        run: 'npm ci'
+
+      - name: 'Format skill activity files'
+        run: |
+          npx prettier --experimental-cli --write \
+            packages/cli/src/ui/commands/skillsCommand.ts \
+            packages/core/src/scheduler/scheduler.ts \
+            packages/core/src/services/chatRecordingService.ts
+          mkdir -p .format-output/packages/cli/src/ui/commands
+          mkdir -p .format-output/packages/core/src/scheduler
+          mkdir -p .format-output/packages/core/src/services
+          cp packages/cli/src/ui/commands/skillsCommand.ts .format-output/packages/cli/src/ui/commands/
+          cp packages/core/src/scheduler/scheduler.ts .format-output/packages/core/src/scheduler/
+          cp packages/core/src/services/chatRecordingService.ts .format-output/packages/core/src/services/
+
+      - name: 'Upload formatted files'
+        uses: 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9' # ratchet:actions/upload-artifact@v7.0.2
+        with:
+          name: 'skill-activity-formatted-files'
+          path: '.format-output/'
+          if-no-files-found: 'error'
