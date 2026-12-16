@@ -35,16 +35,16 @@ jobs:
             packages/cli/src/ui/commands/skillsCommand.ts \
             packages/core/src/scheduler/scheduler.ts \
             packages/core/src/services/chatRecordingService.ts
-          mkdir -p .format-output/packages/cli/src/ui/commands
-          mkdir -p .format-output/packages/core/src/scheduler
-          mkdir -p .format-output/packages/core/src/services
-          cp packages/cli/src/ui/commands/skillsCommand.ts .format-output/packages/cli/src/ui/commands/
-          cp packages/core/src/scheduler/scheduler.ts .format-output/packages/core/src/scheduler/
-          cp packages/core/src/services/chatRecordingService.ts .format-output/packages/core/src/services/
+          mkdir -p format-output/packages/cli/src/ui/commands
+          mkdir -p format-output/packages/core/src/scheduler
+          mkdir -p format-output/packages/core/src/services
+          cp packages/cli/src/ui/commands/skillsCommand.ts format-output/packages/cli/src/ui/commands/
+          cp packages/core/src/scheduler/scheduler.ts format-output/packages/core/src/scheduler/
+          cp packages/core/src/services/chatRecordingService.ts format-output/packages/core/src/services/
 
       - name: 'Upload formatted files'
         uses: 'actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9' # ratchet:actions/upload-artifact@v7.0.2
         with:
           name: 'skill-activity-formatted-files'
-          path: '.format-output/'
+          path: 'format-output/'
           if-no-files-found: 'error'
