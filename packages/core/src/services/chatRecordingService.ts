@@ -3034,8 +3034,7 @@ export class ChatRecordingService {
       activity.callId &&
       matching.some(
         (entry) =>
-          entry.callId === activity.callId &&
-          entry.status === activity.status,
+          entry.callId === activity.callId && entry.status === activity.status,
       )
     ) {
       return;
@@ -3133,11 +3132,9 @@ export class ChatRecordingService {
       const entry = event.skillActivity;
       if (!entry || entry.promptId !== promptId) continue;
       if (agentId && (entry.agentId ?? 'main') !== agentId) continue;
-      const key = [
-        entry.source,
-        entry.skillName,
-        entry.agentId ?? 'main',
-      ].join('|');
+      const key = [entry.source, entry.skillName, entry.agentId ?? 'main'].join(
+        '|',
+      );
       latest.set(key, entry);
     }
     return [...latest.values()].sort(

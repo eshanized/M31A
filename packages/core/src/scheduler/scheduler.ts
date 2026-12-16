@@ -211,13 +211,14 @@ export class Scheduler {
                   : 'cancelled';
             const error =
               call.status === CoreToolCallStatus.Error
-                ? call.response.error?.message ??
+                ? (call.response.error?.message ??
                   (typeof call.response.resultDisplay === 'string'
                     ? call.response.resultDisplay
-                    : undefined)
+                    : undefined))
                 : undefined;
             try {
-              const recordingService = this.config.getM31aClient?.()
+              const recordingService = this.config
+                .getM31aClient?.()
                 ?.getChatRecordingService?.();
               recordingService?.recordSkillActivity({
                 skillName,
@@ -229,8 +230,7 @@ export class Scheduler {
                 ),
                 agentId: this.subagent ?? 'main',
                 callId: call.request.callId,
-                parentCallId:
-                  this.parentCallId ?? call.request.parentCallId,
+                parentCallId: this.parentCallId ?? call.request.parentCallId,
                 ...(error ? { error } : {}),
               });
             } catch {
@@ -267,8 +267,7 @@ export class Scheduler {
                 ),
                 agentId: this.subagent ?? 'main',
                 callId: call.request.callId,
-                parentCallId:
-                  this.parentCallId ?? call.request.parentCallId,
+                parentCallId: this.parentCallId ?? call.request.parentCallId,
               });
             }
           }
