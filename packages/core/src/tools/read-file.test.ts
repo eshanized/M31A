@@ -8,7 +8,13 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import type { Config } from '../config/config.js';
 import { FileDiscoveryService } from '../services/fileDiscoveryService.js';
-import { StandardFileSystemService } from '../services/fileSystemService.js';
+import {
+  StandardFileSystemService,
+  type FileSystemService,
+  sliceTextContent,
+} from '../services/fileSystemService.js';
+import { SandboxedFileSystemService } from '../services/sandboxedFileSystemService.js';
+import type { SandboxManager } from '../services/sandboxManager.js';
 import { createMockWorkspaceContext } from '../test-utils/mockWorkspaceContext.js';
 import { WorkspaceContext } from '../utils/workspaceContext.js';
 import { createMockMessageBus } from '../test-utils/mock-message-bus.js';
@@ -737,6 +743,197 @@ describe('ReadFileTool', () => {
       expect(jitTextPart!['text']).toContain(
         'Auth rules: use httpOnly cookies.',
       );
+    });
+  });
+
+  describe('filesystem backend abstraction and large-file range reads', () => {
+    beforeEach(async () => {
+      const { discoverJitContext } = await import('./jit-context.js');
+      vi.mocked(discoverJitContext).mockResolvedValue('');
+    });
+
+    const buildToolWithFs = (fsService: FileSystemService) => {
+      const customConfig = {
+        getFileService: () => new FileDiscoveryService(tempRootDir),
+        getFileSystemService: () => fsService,
+        getTargetDir: () => tempRootDir,
+        getWorkspaceContext: () => createMockWorkspaceContext(tempRootDir),
+        getFileFilteringOptions: () => ({
+          respectGitIgnore: true,
+          respectM31aIgnore: true,
+        }),
+        storage: {
+          getProjectTempDir: () => path.join(tempRootDir, '.temp'),
+        },
+        isInteractive: () => false,
+        isPathAllowed(this: Config, absolutePath: string): boolean {
+          const workspaceContext = this.getWorkspaceContext();
+          if (workspaceContext.isPathWithinWorkspace(absolutePath)) {
+            return true;
+          }
+          return isSubpath(
+            path.resolve(this.storage.getProjectTempDir()),
+            absolutePath,
+          );
+        },
+        validatePathAccess(this: Config, absolutePath: string): string | null {
+          return this.isPathAllowed(absolutePath) ? null : 'Path not allowed';
+        },
+      } as unknown as Config;
+
+      return new ReadFileTool(customConfig, createMockMessageBus());
+    };
+
+    it('reads client-managed/remote content through an ACP-style backend without requiring a local copy', async () => {
+      const remoteOnlyPath = path.join(tempRootDir, 'client-only.ts');
+      const acpStyleFs: FileSystemService = {
+        getCapabilities: () => ({ text: true, binary: false, stat: false }),
+        readTextFile: vi
+          .fn()
+          .mockResolvedValue(
+            'export const remote = true;\nexport const n = 2;',
+          ),
+        writeTextFile: vi.fn(),
+        readTextRange: vi.fn(async (_p, opts) =>
+          sliceTextContent(
+            'export const remote = true;\nexport const n = 2;',
+            opts,
+          ),
+        ),
+      };
+
+      const customTool = buildToolWithFs(acpStyleFs);
+      const invocation = customTool.build({ file_path: remoteOnlyPath });
+      const result = await invocation.execute({ abortSignal });
+
+      expect(result.error).toBeUndefined();
+      expect(result.llmContent).toBe(
+        'export const remote = true;\nexport const n = 2;',
+      );
+      expect(acpStyleFs.readTextRange).toHaveBeenCalledWith(
+        remoteOnlyPath,
+        expect.any(Object),
+      );
+    });
+
+    it('prefers ACP-style backend content over stale host disk copy and propagates backend ENOENT', async () => {
+      const sharedPath = path.join(tempRootDir, 'unsaved.txt');
+      await fsp.writeFile(sharedPath, 'stale local disk copy', 'utf-8');
+
+      const acpStyleFs: FileSystemService = {
+        getCapabilities: () => ({ text: true, binary: false, stat: false }),
+        readTextFile: vi
+          .fn()
+          .mockResolvedValueOnce('fresh editor buffer')
+          .mockRejectedValueOnce(
+            Object.assign(new Error('Resource not found'), { code: 'ENOENT' }),
+          ),
+        writeTextFile: vi.fn(),
+      };
+
+      const customTool = buildToolWithFs(acpStyleFs);
+      const firstResult = await customTool
+        .build({ file_path: sharedPath })
+        .execute({ abortSignal });
+      expect(firstResult.llmContent).toBe('fresh editor buffer');
+
+      const secondResult = await customTool
+        .build({ file_path: sharedPath })
+        .execute({ abortSignal });
+      expect(secondResult.error?.type).toBe(ToolErrorType.FILE_NOT_FOUND);
+    });
+
+    it('delegates sandbox-enabled reads through SandboxedFileSystemService without host fallback', async () => {
+      const sandboxOnlyPath = path.join(tempRootDir, 'sandbox-only.txt');
+      const prepareCommand = vi.fn(async () => ({
+        program: process.execPath,
+        args: ['-e', 'process.stdout.write("sandbox-line-1\\nsandbox-line-2")'],
+        env: {},
+      }));
+      const mockSandboxManager = {
+        prepareCommand,
+        isKnownSafeCommand: () => false,
+        isDangerousCommand: () => false,
+        parseDenials: () => undefined,
+        getWorkspace: () => tempRootDir,
+        getOptions: () => ({ workspace: tempRootDir }),
+      } as unknown as SandboxManager;
+
+      const sandboxedFs = new SandboxedFileSystemService(
+        mockSandboxManager,
+        tempRootDir,
+      );
+      const customTool = buildToolWithFs(sandboxedFs);
+
+      const result = await customTool
+        .build({ file_path: sandboxOnlyPath, start_line: 2, end_line: 2 })
+        .execute({ abortSignal });
+
+      expect(result.error).toBeUndefined();
+      expect(result.llmContent).toContain('sandbox-line-2');
+      expect(prepareCommand).toHaveBeenCalledWith(
+        expect.objectContaining({
+          command: '__read',
+          args: [sandboxOnlyPath],
+        }),
+      );
+    });
+
+    it('supports targeted start_line/end_line reads on text files larger than 20MB without reading the full file', async () => {
+      const largeFilePath = path.join(tempRootDir, 'huge-log.txt');
+      const lineText = `${'x'.repeat(99)}\n`; // 100 bytes per line
+      const totalLines = 220_000; // ~22 MB (> 20 MB)
+      const chunks: string[] = [];
+      for (let i = 1; i <= totalLines; i++) {
+        if (i <= 10 || i >= totalLines - 5) {
+          chunks.push(`Line ${i}: ${'y'.repeat(90)}\n`);
+        } else {
+          chunks.push(lineText);
+        }
+      }
+      await fsp.writeFile(largeFilePath, chunks.join(''), 'utf-8');
+
+      const readFileSpy = vi.spyOn(fsp, 'readFile');
+      try {
+        // 1. Targeted read near beginning
+        const headResult = await tool
+          .build({ file_path: largeFilePath, start_line: 2, end_line: 4 })
+          .execute({ abortSignal });
+        expect(headResult.error).toBeUndefined();
+        expect(headResult.llmContent).toContain('Line 2:');
+        expect(headResult.llmContent).toContain('Line 4:');
+        expect(headResult.llmContent).toContain(
+          'Showing lines 2-4 (file continues beyond line 4).',
+        );
+        expect(headResult.llmContent).toContain('use start_line: 5');
+        expect(headResult.llmContent).not.toContain('undefined');
+
+        // 2. Targeted read near end
+        const tailResult = await tool
+          .build({
+            file_path: largeFilePath,
+            start_line: totalLines - 1,
+            end_line: totalLines,
+          })
+          .execute({ abortSignal });
+        expect(tailResult.error).toBeUndefined();
+        expect(tailResult.llmContent).toContain(`Line ${totalLines - 1}:`);
+        expect(tailResult.llmContent).toContain(`Line ${totalLines}:`);
+
+        // 3. Unbounded read still rejects >20MB with explicit start_line/end_line guidance
+        const unboundedResult = await tool
+          .build({ file_path: largeFilePath })
+          .execute({ abortSignal });
+        expect(unboundedResult.error?.type).toBe(ToolErrorType.FILE_TOO_LARGE);
+        expect(unboundedResult.llmContent).toContain(
+          'File size exceeds the 20MB limit.',
+        );
+        expect(unboundedResult.llmContent).toContain('start_line');
+
+        expect(readFileSpy).not.toHaveBeenCalled();
+      } finally {
+        readFileSpy.mockRestore();
+      }
     });
   });
 });
