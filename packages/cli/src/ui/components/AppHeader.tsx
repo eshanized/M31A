@@ -12,6 +12,7 @@ import { ThemedGradient } from './ThemedGradient.js';
 import { CliSpinner } from './CliSpinner.js';
 import { HorizontalLine } from './shared/HorizontalLine.js';
 import { isCompactWidth } from '../utils/isNarrowWidth.js';
+import { Icon } from '../icons/index.js';
 
 interface AppHeaderProps {
   version: string;
@@ -61,12 +62,17 @@ export const AppHeader = ({ version, showDetails = true }: AppHeaderProps) => {
         }
         wrap="truncate-end"
       >
-        {providerSummary.isWarning ? '⚠ ' : '● '}
+        {providerSummary.isWarning ? (
+          <Icon name="warning" color={theme.status.warning} trailingSpace />
+        ) : (
+          <Icon name="active" color={theme.status.success} trailingSpace />
+        )}
         {providerSummary.label}
       </Text>
     ) : loggedOut ? (
       <Text color={theme.status.warning} wrap="truncate-end">
-        ○ Not configured
+        <Icon name="pending" color={theme.status.warning} trailingSpace />
+        Not configured
       </Text>
     ) : null
   ) : null;
@@ -90,7 +96,10 @@ export const AppHeader = ({ version, showDetails = true }: AppHeaderProps) => {
             width="100%"
           >
             <Box flexDirection="row" alignItems="center">
-              <ThemedGradient bold>◈ M31A</ThemedGradient>
+              <ThemedGradient bold>
+                <Icon name="agent" trailingSpace />
+                M31A
+              </ThemedGradient>
               <Text color={theme.text.secondary}> v{version}</Text>
               {updateInfo?.isUpdating && (
                 <Box marginLeft={2}>

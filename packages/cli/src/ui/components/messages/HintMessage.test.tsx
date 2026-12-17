@@ -2,6 +2,7 @@ import { renderWithProviders } from '../../../test-utils/render.js';
 import { HintMessage } from './HintMessage.js';
 import { describe, it, expect, vi } from 'vitest';
 import { makeFakeConfig } from '@m31a/core';
+import { Icons } from '../../icons/index.js';
 
 describe('HintMessage', () => {
   afterEach(() => {
@@ -16,7 +17,7 @@ describe('HintMessage', () => {
     );
     const output = lastFrame();
 
-    expect(output).toContain('💡');
+    expect(output).toContain(Icons.hint);
     expect(output).toContain('Steering Hint: Try this instead');
     unmount();
   });
@@ -39,7 +40,7 @@ describe('HintMessage', () => {
 
       const lines = output.split('\n').filter((l) => l.trim() !== '');
       expect(lines).toHaveLength(1);
-      expect(lines[0]).toContain('💡');
+      expect(lines[0]).toContain(Icons.hint);
       expect(lines[0]).toContain('Steering Hint: Try this instead');
 
       expect(output).toMatchSnapshot();

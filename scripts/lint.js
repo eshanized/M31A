@@ -247,6 +247,13 @@ export function runSensitiveKeywordLinter() {
   console.log('No sensitive keyword violations found.');
 }
 
+export function runIconLinter() {
+  console.log('\nRunning icon consistency linter...');
+  if (!runCommand('node scripts/check-icons.js')) {
+    process.exit(1);
+  }
+}
+
 function stripJSONComments(json) {
   return json.replace(
     /\\"|"(?:\\"|[^"])*"|(\/\/.*|\/\*[\s\S]*?\*\/)/g,
@@ -426,6 +433,9 @@ function main() {
   if (args.includes('--check-github-actions-pinning')) {
     runGithubActionsPinningLinter();
   }
+  if (args.includes('--check-icons')) {
+    runIconLinter();
+  }
 
   if (args.length === 0) {
     setupLinters();
@@ -437,6 +447,7 @@ function main() {
     runSensitiveKeywordLinter();
     runTSConfigLinter();
     runGithubActionsPinningLinter();
+    runIconLinter();
     console.log('\nAll linting checks passed!');
   }
 }

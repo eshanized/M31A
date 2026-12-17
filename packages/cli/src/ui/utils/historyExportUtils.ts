@@ -35,8 +35,7 @@ export function serializeHistoryToMarkdown(
             return '';
           })
           .join('') || '';
-      const roleIcon = item.role === 'user' ? '🧑‍💻' : '✨';
-      return `## ${(item.role || 'model').toUpperCase()} ${roleIcon}\n\n${text}`;
+      return `## ${(item.role || 'model').toUpperCase()}\n\n${text}`;
     })
     .join('\n\n---\n\n');
 }

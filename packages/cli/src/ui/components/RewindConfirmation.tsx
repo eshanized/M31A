@@ -11,6 +11,7 @@ import { useKeypress } from '../hooks/useKeypress.js';
 import { formatTimeAgo } from '../utils/formatters.js';
 import { Command } from '../key/keyMatchers.js';
 import { useKeyMatchers } from '../hooks/useKeyMatchers.js';
+import { Icon } from '../icons/index.js';
 
 export enum RewindOutcome {
   RewindAndRevert = 'rewind_and_revert',
@@ -171,7 +172,8 @@ export const RewindConfirmation: React.FC<RewindConfirmationProps> = ({
           </Box>
           <Box marginTop={1}>
             <Text color={theme.status.warning}>
-              ℹ Rewinding does not affect files edited manually or by the shell
+              <Icon name="info" color={theme.status.warning} trailingSpace />
+              Rewinding does not affect files edited manually or by the shell
               tool.
             </Text>
           </Box>

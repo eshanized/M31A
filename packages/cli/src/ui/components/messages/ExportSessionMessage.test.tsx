@@ -3,6 +3,7 @@ import { render } from '../../../test-utils/render.js';
 import { Text } from 'ink';
 import { describe, it, expect, vi } from 'vitest';
 import { ExportSessionMessage } from './ExportSessionMessage.js';
+import { Icons } from '../../icons/index.js';
 
 vi.mock('../CliSpinner.js', () => ({
   CliSpinner: () => <Text>[spinner]</Text>,
@@ -27,7 +28,7 @@ describe('ExportSessionMessage', () => {
         }}
       />,
     );
-    expect(lastFrame()).toContain('✓');
+    expect(lastFrame()).toContain(Icons.success);
     expect(lastFrame()).toContain(
       `Successfully exported session to ${testPath}`,
     );

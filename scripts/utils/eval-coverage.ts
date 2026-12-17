@@ -267,7 +267,7 @@ export function formatCoverageReport(result: CoverageResult): string {
     lines.push('────────────────');
     for (const diagnostic of result.diagnostics) {
       lines.push(
-        `⚠ ${diagnostic.filePath}:${diagnostic.location.line}:${diagnostic.location.column} — ${diagnostic.message}`,
+        `[WARN] ${diagnostic.filePath}:${diagnostic.location.line}:${diagnostic.location.column} - ${diagnostic.message}`,
       );
     }
     lines.push('');

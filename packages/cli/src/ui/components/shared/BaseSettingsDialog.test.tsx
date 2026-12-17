@@ -9,6 +9,7 @@ import {
   type SettingsDialogItem,
 } from './BaseSettingsDialog.js';
 import { SettingScope } from '../../../config/settings.js';
+import { Icons } from '../../icons/index.js';
 
 enum TerminalKeys {
   ENTER = '\u000D',
@@ -871,8 +872,8 @@ describe('BaseSettingsDialog', () => {
 
       const frame = lastFrame();
       // Shows both scroll indicators when the list is truncated by height
-      expect(frame).toContain('▼');
-      expect(frame).toContain('▲');
+      expect(frame).toContain(Icons.collapse);
+      expect(frame).toContain(Icons.chevronUp);
       unmount();
     });
   });

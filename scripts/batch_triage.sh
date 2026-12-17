@@ -9,7 +9,7 @@ set -o pipefail
 REPO="${1:-m31a/M31A}"
 WORKFLOW="m31a-automated-issue-triage.yml"
 
-echo "🔍 Searching for open issues in '${REPO}' that need triage (missing 'area/' label)..."
+echo "[INFO] Searching for open issues in '${REPO}' that need triage (missing 'area/' label)..."
 
 # Fetch open issues with number, title, and labels
 # We fetch up to 1000 issues.
@@ -22,15 +22,15 @@ TARGET_ISSUES=$(echo "${ISSUES_JSON}" | jq '[.[] | select(.labels | map(.name) |
 COUNT=$(jq '. | length' <<< "${TARGET_ISSUES}")
 
 if [[ "${COUNT}" -eq 0 ]]; then
-  echo "✅ No issues found needing triage in '${REPO}'."
+  echo "[OK] No issues found needing triage in '${REPO}'."
   exit 0
 fi
 
-echo "🚀 Found ${COUNT} issues to triage."
+echo "[INFO] Found ${COUNT} issues to triage."
 
 # Loop through and trigger workflow
 echo "${TARGET_ISSUES}" | jq -r '.[] | "\(.number)|\(.title)"' | while IFS="|" read -r number title; do
-  echo "▶️  Triggering triage for #${number}: ${title}"
+  echo "-> Triggering triage for #${number}: ${title}"
   
   # Trigger the workflow dispatch event
   gh workflow run "${WORKFLOW}" --repo "${REPO}" -f issue_number="${number}"
@@ -39,4 +39,4 @@ echo "${TARGET_ISSUES}" | jq -r '.[] | "\(.number)|\(.title)"' | while IFS="|" r
   sleep 1
 done
 
-echo "🎉 All triage workflows triggered!"
+echo "[OK] All triage workflows triggered!"

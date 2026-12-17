@@ -92,7 +92,7 @@ describe('eval-inventory', () => {
 
       const report = formatInventoryReport(result);
 
-      expect(report).toContain('2 files · 3 cases · 0 diagnostics');
+      expect(report).toContain('2 files | 3 cases | 0 diagnostics');
     });
 
     it('groups cases by policy in canonical order', () => {
@@ -119,8 +119,8 @@ describe('eval-inventory', () => {
       expect(report).toContain('By Policy');
       expect(report).toContain('ALWAYS_PASSES (1 cases)');
       expect(report).toContain('USUALLY_PASSES (1 cases)');
-      expect(report).toContain('• stable test');
-      expect(report).toContain('• flaky test');
+      expect(report).toContain('- stable test');
+      expect(report).toContain('- flaky test');
       expect(report.indexOf('ALWAYS_PASSES')).toBeLessThan(
         report.indexOf('USUALLY_PASSES'),
       );
@@ -146,7 +146,7 @@ describe('eval-inventory', () => {
 
       expect(report).toContain('ALWAYS_PASSES (1 cases)');
       expect(report).toContain('FUTURE_POLICY (1 cases)');
-      expect(report).toContain('• future policy');
+      expect(report).toContain('- future policy');
     });
 
     it('groups cases by suite name', () => {
@@ -199,7 +199,7 @@ describe('eval-inventory', () => {
       expect(report).toContain('Diagnostics');
       expect(report).toContain('1 diagnostics');
       expect(report).toContain(
-        '⚠ evals/bad.eval.ts:5:3 — Could not resolve policy',
+        '[WARN] evals/bad.eval.ts:5:3 - Could not resolve policy',
       );
     });
 
@@ -216,7 +216,7 @@ describe('eval-inventory', () => {
       const report = formatInventoryReport(result);
 
       expect(report).not.toContain('Diagnostics');
-      expect(report).not.toContain('⚠');
+      expect(report).not.toContain('[WARN]');
     });
 
     it('includes helper name in case listing', () => {
@@ -236,7 +236,7 @@ describe('eval-inventory', () => {
 
       const report = formatInventoryReport(result);
 
-      expect(report).toContain('• custom test [customHelper]');
+      expect(report).toContain('- custom test [customHelper]');
     });
   });
 

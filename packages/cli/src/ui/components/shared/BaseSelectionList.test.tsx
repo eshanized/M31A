@@ -10,6 +10,7 @@ import { useSelectionList } from '../../hooks/useSelectionList.js';
 import { Text } from 'ink';
 import type { theme } from '../../semantic-colors.js';
 import { useMouseClick } from '../../hooks/useMouseClick.js';
+import { Icons } from '../../icons/index.js';
 
 vi.mock('../../hooks/useSelectionList.js');
 vi.mock('../../hooks/useMouseClick.js');
@@ -101,7 +102,7 @@ describe('BaseSelectionList', () => {
       const output = lastFrame();
 
       // Use regex to assert the structure: Indicator + Whitespace + Number + Label
-      expect(output).toMatch(/●\s+1\.\s+Item A/);
+      expect(output).toMatch(new RegExp(`${Icons.active}\\s+1\\.\\s+Item A`));
       expect(output).toMatch(/\s+2\.\s+Item B/);
       expect(output).toMatch(/\s+3\.\s+Item C/);
       unmount();
@@ -570,8 +571,8 @@ describe('BaseSelectionList', () => {
       });
       const output = lastFrame();
 
-      expect(output).not.toContain('▲');
-      expect(output).not.toContain('▼');
+      expect(output).not.toContain(Icons.chevronUp);
+      expect(output).not.toContain(Icons.collapse);
       unmount();
     });
 

@@ -3,6 +3,7 @@ import { Text } from 'ink';
 import { theme } from '../../semantic-colors.js';
 import { RenderInline } from '../../utils/InlineMarkdownRenderer.js';
 import { MessageFrame } from './MessageFrame.js';
+import { getIconGlyph, useIconMode } from '../../icons/index.js';
 
 interface InfoMessageProps {
   text: string;
@@ -21,9 +22,10 @@ export const InfoMessage: React.FC<InfoMessageProps> = ({
   color,
   marginBottom,
 }) => {
+  const iconMode = useIconMode();
   const prefixColor = color ?? theme.text.link;
   const textColor = color ?? theme.text.primary;
-  const prefix = icon ?? 'ℹ ';
+  const prefix = icon ?? `${getIconGlyph('info', iconMode)} `;
   const lines = text.split('\n');
 
   return (

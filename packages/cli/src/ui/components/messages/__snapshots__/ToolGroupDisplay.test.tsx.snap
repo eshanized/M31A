@@ -1,7 +1,7 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`<ToolGroupDisplay /> > Border & Margin Logic > applies bottom margin in compact mode when group is at boundary 1`] = `
-"  ✓   Compact Tool Test description
+"     Compact Tool Test description
 "
 `;
 
@@ -10,7 +10,7 @@ exports[`<ToolGroupDisplay /> > Border & Margin Logic > forces top border on box
   Test description
 
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│  ✓   Tool in Box Test description                                                                │
+│     Tool in Box Test description                                                                │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 "
 `;
@@ -23,14 +23,14 @@ exports[`<ToolGroupDisplay /> > Golden Snapshots > renders error message when di
 exports[`<ToolGroupDisplay /> > Golden Snapshots > renders in boxed mode (full verbosity) 1`] = `
 "
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│  ✓   Tool A Test description                                                                     │
+│     Tool A Test description                                                                     │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 "
 `;
 
 exports[`<ToolGroupDisplay /> > Golden Snapshots > renders in compact mode (no box borders) 1`] = `
-"  ✓   Tool A Test description
-  ✓   Tool B Test description
+"     Tool A Test description
+     Tool B Test description
 "
 `;
 
@@ -40,7 +40,7 @@ exports[`<ToolGroupDisplay /> > Golden Snapshots > renders notices at the top (h
   New Topic
 
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│  ✓   Tool A Test description                                                                     │
+│     Tool A Test description                                                                     │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 "
 `;
@@ -53,14 +53,14 @@ exports[`<ToolGroupDisplay /> > Golden Snapshots > renders standalone notices wi
 `;
 
 exports[`<ToolGroupDisplay /> > Result Formatting > renders compact tools with summary on same line 1`] = `
-"  ✓   test-tool Test description → Success summary
+"     test-tool Test description  Success summary
 "
 `;
 
 exports[`<ToolGroupDisplay /> > Result Formatting > renders placeholder for diff results 1`] = `
 "
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│  ✓   test-tool Test description                                                                  │
+│     test-tool Test description                                                                  │
 │                                                                                                  │
 │  [Diff Display: 3 -> 3 chars]                                                                    │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
@@ -70,7 +70,7 @@ exports[`<ToolGroupDisplay /> > Result Formatting > renders placeholder for diff
 exports[`<ToolGroupDisplay /> > Result Formatting > renders text results with summary below 1`] = `
 "
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
-│  ✓   test-tool Test description                                                                  │
+│     test-tool Test description                                                                  │
 │                                                                                                  │
 │  Detailed output                                                                                 │
 │  Short summary                                                                                   │

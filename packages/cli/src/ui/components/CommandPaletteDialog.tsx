@@ -6,6 +6,7 @@ import { TextInput } from './shared/TextInput.js';
 import { useKeypress, type Key } from '../hooks/useKeypress.js';
 import { fuzzyFilter } from '../utils/fuzzySearch.js';
 import { type SlashCommand } from '../commands/types.js';
+import { Icon } from '../icons/index.js';
 
 export interface CommandPaletteAction {
   id: string;
@@ -181,7 +182,9 @@ function CommandPaletteDialogInner({
           Command Palette
         </Text>
         <Text color={theme.text.secondary}>
-          ↑↓ select · Enter run · Esc close
+          <Icon name="up" color={theme.text.secondary} />
+          <Icon name="down" color={theme.text.secondary} trailingSpace />
+          select · Enter run · Esc close
         </Text>
       </Box>
 
@@ -229,7 +232,15 @@ function CommandPaletteDialogInner({
                       color={isSelected ? theme.ui.active : theme.text.primary}
                       bold={isSelected}
                     >
-                      {isSelected ? '❯ ' : '  '}
+                      {isSelected ? (
+                        <Icon
+                          name="expand"
+                          color={theme.ui.active}
+                          trailingSpace
+                        />
+                      ) : (
+                        '  '
+                      )}
                       {action.label}
                     </Text>
                     {action.description ? (

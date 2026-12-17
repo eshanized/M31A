@@ -47,9 +47,9 @@ m31a remote connect --cloud-url http://127.0.0.1:8787
 ## चरण 4: पेयर करें और कार्य चलाएं
 
 1. टर्मिनल 2 में दिए गए `https://t.me/<YourBot>?start=pair_...` लिंक को खोलें और प्राइवेट चैट में **Start** दबाएं।
-2. `/start` या **📁 Workspaces** बटन से अपना वर्कस्पेस देखें।
+2. `/start` या **Workspaces** बटन से अपना वर्कस्पेस देखें।
 3. सीधे कोई भी प्रॉम्प्ट भेजें, जैसे: `Read package.json and list the workspaces.`
-4. टूल अनुमति कार्ड आने पर **✅ Allow once** या **🛑 Reject** चुनें।
+4. टूल अनुमति कार्ड आने पर **Allow once** या **Reject** चुनें।
 5. सक्रिय कार्य रोकने के लिए `/cancel`, रिपोर्ट के लिए `/summary` और `/result`, और पुराने सेशन जारी रखने के लिए `/sessions` व `/resume <id>` चलाएं।
 
 ## आगे पढ़ें

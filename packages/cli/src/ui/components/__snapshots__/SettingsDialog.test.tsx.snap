@@ -4,18 +4,18 @@ exports[`SettingsDialog > Initial Rendering > should render settings list with v
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │                                                                                                  │
 │ M31A Settings                     Apply to: [User Settings]  Workspace Settings  System Settings │
-│ Configure your M31A environment                                     ● Changes save automatically │
+│ Configure your M31A environment                                      Changes save automatically │
 │ ╭──────────────────────────────────────────────────────────────────────────────────────────────╮ │
 │ │ Search settings, descriptions, keys (/ to search)                                            │ │
 │ ╰──────────────────────────────────────────────────────────────────────────────────────────────╯ │
 │ ──────────────────────────────────────────────────────────────────────────────────────────────── │
 │ > General         20 │ General (20)                                                              │
-│   Appearance      34 │                                                                           │
-│   Models          10 │ ● Vim Mode                                                        [ OFF ] │
+│   Appearance      35 │                                                                           │
+│   Models          10 │  Vim Mode                                                        [ OFF ] │
 │   Context          8 │   Enable Vim keybindings                                                  │
 │   Tools            8 │   Default                                                                 │
 │   Security         8 │                                                                           │
-│   Experimental    14 │   Default Approval Mode                                     [ Default ▾ ] │
+│   Experimental    14 │   Default Approval Mode                                     [ Default  ] │
 │   Advanced         7 │   The default approval mode for tool execution. 'default' prompts for ap… │
 │                      │   Default                                                                 │
 │                      │                                                                           │
@@ -27,14 +27,14 @@ exports[`SettingsDialog > Initial Rendering > should render settings list with v
 │                      │   Enable terminal run-event notifications for action-required prompts an… │
 │                      │   Default                                                                 │
 │                      │                                                                           │
-│                      │   Terminal Notification Method                                 [ Auto ▾ ] │
+│                      │   Terminal Notification Method                                 [ Auto  ] │
 │                      │   How to send terminal notifications.                                     │
 │                      │   Default                                                                 │
 │                      │                                                                           │
 │                      │   Plan mode                                                        [ ON ] │
 │                      │   Enable Plan Mode for read-only safety during planning.                  │
 │                      │   Default · Requires restart                                              │
-│                      │ ▼ More below                                                              │
+│                      │  More below                                                              │
 │ ──────────────────────────────────────────────────────────────────────────────────────────────── │
 │ Enter: Edit/Select · Space: Toggle · /: Search · Ctrl+L: Reset · Tab: Focus · Esc: Close         │
 │                                                                                                  │
@@ -47,12 +47,12 @@ exports[`SettingsDialog > Initial Rendering > should render the bottom border co
 │ Search: Search settings, descriptions, keys (/ to search)                                        │
 │ ──────────────────────────────────────────────────────────────────────────────────────────────── │
 │ > General         20 │ General (20)                                                              │
-│   Appearance      34 │                                                                           │
-│   Models          10 │ ● Vim Mode                                                        [ OFF ] │
+│   Appearance      35 │                                                                           │
+│   Models          10 │  Vim Mode                                                        [ OFF ] │
 │   Context          8 │   Default                                                                 │
-│   Tools            8 │   Default Approval Mode                                     [ Default ▾ ] │
+│   Tools            8 │   Default Approval Mode                                     [ Default  ] │
 │   Security         8 │   Automatic updates                                                [ ON ] │
-│   Experimental    14 │ ▼ More below                                                              │
+│   Experimental    14 │  More below                                                              │
 │   Advanced         7 │                                                                           │
 │ ──────────────────────────────────────────────────────────────────────────────────────────────── │
 │ Enter: Edit/Select · Space: Toggle · /: Search · Ctrl+L: Reset · Tab: Focus · Esc: Close         │
@@ -63,18 +63,18 @@ exports[`SettingsDialog > Snapshot Tests > should render 'accessibility settings
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │                                                                                                  │
 │ M31A Settings                     Apply to: [User Settings]  Workspace Settings  System Settings │
-│ Configure your M31A environment                                     ● Changes save automatically │
+│ Configure your M31A environment                                      Changes save automatically │
 │ ╭──────────────────────────────────────────────────────────────────────────────────────────────╮ │
 │ │ Search settings, descriptions, keys (/ to search)                                            │ │
 │ ╰──────────────────────────────────────────────────────────────────────────────────────────────╯ │
 │ ──────────────────────────────────────────────────────────────────────────────────────────────── │
 │ > General         20 │ General (20)                                                              │
-│   Appearance      34 │                                                                           │
-│   Models          10 │ ● Vim Mode                                                         [ ON ] │
+│   Appearance      35 │                                                                           │
+│   Models          10 │  Vim Mode                                                         [ ON ] │
 │   Context          8 │   Enable Vim keybindings                                                  │
 │   Tools            8 │   Set in User                                                             │
 │   Security         8 │                                                                           │
-│   Experimental    14 │   Default Approval Mode                                     [ Default ▾ ] │
+│   Experimental    14 │   Default Approval Mode                                     [ Default  ] │
 │   Advanced         7 │   The default approval mode for tool execution. 'default' prompts for ap… │
 │                      │   Default                                                                 │
 │                      │                                                                           │
@@ -86,14 +86,14 @@ exports[`SettingsDialog > Snapshot Tests > should render 'accessibility settings
 │                      │   Enable terminal run-event notifications for action-required prompts an… │
 │                      │   Default                                                                 │
 │                      │                                                                           │
-│                      │   Terminal Notification Method                                 [ Auto ▾ ] │
+│                      │   Terminal Notification Method                                 [ Auto  ] │
 │                      │   How to send terminal notifications.                                     │
 │                      │   Default                                                                 │
 │                      │                                                                           │
 │                      │   Plan mode                                                        [ ON ] │
 │                      │   Enable Plan Mode for read-only safety during planning.                  │
 │                      │   Default · Requires restart                                              │
-│                      │ ▼ More below                                                              │
+│                      │  More below                                                              │
 │ ──────────────────────────────────────────────────────────────────────────────────────────────── │
 │ Enter: Edit/Select · Space: Toggle · /: Search · Ctrl+L: Reset · Tab: Focus · Esc: Close         │
 │                                                                                                  │
@@ -104,18 +104,18 @@ exports[`SettingsDialog > Snapshot Tests > should render 'all boolean settings d
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │                                                                                                  │
 │ M31A Settings                     Apply to: [User Settings]  Workspace Settings  System Settings │
-│ Configure your M31A environment                                     ● Changes save automatically │
+│ Configure your M31A environment                                      Changes save automatically │
 │ ╭──────────────────────────────────────────────────────────────────────────────────────────────╮ │
 │ │ Search settings, descriptions, keys (/ to search)                                            │ │
 │ ╰──────────────────────────────────────────────────────────────────────────────────────────────╯ │
 │ ──────────────────────────────────────────────────────────────────────────────────────────────── │
 │ > General         20 │ General (20)                                                              │
-│   Appearance      34 │                                                                           │
-│   Models          10 │ ● Vim Mode                                                        [ OFF ] │
+│   Appearance      35 │                                                                           │
+│   Models          10 │  Vim Mode                                                        [ OFF ] │
 │   Context          8 │   Enable Vim keybindings                                                  │
 │   Tools            8 │   Set in User                                                             │
 │   Security         8 │                                                                           │
-│   Experimental    14 │   Default Approval Mode                                     [ Default ▾ ] │
+│   Experimental    14 │   Default Approval Mode                                     [ Default  ] │
 │   Advanced         7 │   The default approval mode for tool execution. 'default' prompts for ap… │
 │                      │   Default                                                                 │
 │                      │                                                                           │
@@ -127,14 +127,14 @@ exports[`SettingsDialog > Snapshot Tests > should render 'all boolean settings d
 │                      │   Enable terminal run-event notifications for action-required prompts an… │
 │                      │   Default                                                                 │
 │                      │                                                                           │
-│                      │   Terminal Notification Method                                 [ Auto ▾ ] │
+│                      │   Terminal Notification Method                                 [ Auto  ] │
 │                      │   How to send terminal notifications.                                     │
 │                      │   Default                                                                 │
 │                      │                                                                           │
 │                      │   Plan mode                                                        [ ON ] │
 │                      │   Enable Plan Mode for read-only safety during planning.                  │
 │                      │   Default · Requires restart                                              │
-│                      │ ▼ More below                                                              │
+│                      │  More below                                                              │
 │ ──────────────────────────────────────────────────────────────────────────────────────────────── │
 │ Enter: Edit/Select · Space: Toggle · /: Search · Ctrl+L: Reset · Tab: Focus · Esc: Close         │
 │                                                                                                  │
@@ -145,18 +145,18 @@ exports[`SettingsDialog > Snapshot Tests > should render 'default state' correct
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │                                                                                                  │
 │ M31A Settings                     Apply to: [User Settings]  Workspace Settings  System Settings │
-│ Configure your M31A environment                                     ● Changes save automatically │
+│ Configure your M31A environment                                      Changes save automatically │
 │ ╭──────────────────────────────────────────────────────────────────────────────────────────────╮ │
 │ │ Search settings, descriptions, keys (/ to search)                                            │ │
 │ ╰──────────────────────────────────────────────────────────────────────────────────────────────╯ │
 │ ──────────────────────────────────────────────────────────────────────────────────────────────── │
 │ > General         20 │ General (20)                                                              │
-│   Appearance      34 │                                                                           │
-│   Models          10 │ ● Vim Mode                                                        [ OFF ] │
+│   Appearance      35 │                                                                           │
+│   Models          10 │  Vim Mode                                                        [ OFF ] │
 │   Context          8 │   Enable Vim keybindings                                                  │
 │   Tools            8 │   Default                                                                 │
 │   Security         8 │                                                                           │
-│   Experimental    14 │   Default Approval Mode                                     [ Default ▾ ] │
+│   Experimental    14 │   Default Approval Mode                                     [ Default  ] │
 │   Advanced         7 │   The default approval mode for tool execution. 'default' prompts for ap… │
 │                      │   Default                                                                 │
 │                      │                                                                           │
@@ -168,14 +168,14 @@ exports[`SettingsDialog > Snapshot Tests > should render 'default state' correct
 │                      │   Enable terminal run-event notifications for action-required prompts an… │
 │                      │   Default                                                                 │
 │                      │                                                                           │
-│                      │   Terminal Notification Method                                 [ Auto ▾ ] │
+│                      │   Terminal Notification Method                                 [ Auto  ] │
 │                      │   How to send terminal notifications.                                     │
 │                      │   Default                                                                 │
 │                      │                                                                           │
 │                      │   Plan mode                                                        [ ON ] │
 │                      │   Enable Plan Mode for read-only safety during planning.                  │
 │                      │   Default · Requires restart                                              │
-│                      │ ▼ More below                                                              │
+│                      │  More below                                                              │
 │ ──────────────────────────────────────────────────────────────────────────────────────────────── │
 │ Enter: Edit/Select · Space: Toggle · /: Search · Ctrl+L: Reset · Tab: Focus · Esc: Close         │
 │                                                                                                  │
@@ -186,18 +186,18 @@ exports[`SettingsDialog > Snapshot Tests > should render 'file filtering setting
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │                                                                                                  │
 │ M31A Settings                     Apply to: [User Settings]  Workspace Settings  System Settings │
-│ Configure your M31A environment                                     ● Changes save automatically │
+│ Configure your M31A environment                                      Changes save automatically │
 │ ╭──────────────────────────────────────────────────────────────────────────────────────────────╮ │
 │ │ Search settings, descriptions, keys (/ to search)                                            │ │
 │ ╰──────────────────────────────────────────────────────────────────────────────────────────────╯ │
 │ ──────────────────────────────────────────────────────────────────────────────────────────────── │
 │ > General         20 │ General (20)                                                              │
-│   Appearance      34 │                                                                           │
-│   Models          10 │ ● Vim Mode                                                        [ OFF ] │
+│   Appearance      35 │                                                                           │
+│   Models          10 │  Vim Mode                                                        [ OFF ] │
 │   Context          8 │   Enable Vim keybindings                                                  │
 │   Tools            8 │   Default                                                                 │
 │   Security         8 │                                                                           │
-│   Experimental    14 │   Default Approval Mode                                     [ Default ▾ ] │
+│   Experimental    14 │   Default Approval Mode                                     [ Default  ] │
 │   Advanced         7 │   The default approval mode for tool execution. 'default' prompts for ap… │
 │                      │   Default                                                                 │
 │                      │                                                                           │
@@ -209,14 +209,14 @@ exports[`SettingsDialog > Snapshot Tests > should render 'file filtering setting
 │                      │   Enable terminal run-event notifications for action-required prompts an… │
 │                      │   Default                                                                 │
 │                      │                                                                           │
-│                      │   Terminal Notification Method                                 [ Auto ▾ ] │
+│                      │   Terminal Notification Method                                 [ Auto  ] │
 │                      │   How to send terminal notifications.                                     │
 │                      │   Default                                                                 │
 │                      │                                                                           │
 │                      │   Plan mode                                                        [ ON ] │
 │                      │   Enable Plan Mode for read-only safety during planning.                  │
 │                      │   Default · Requires restart                                              │
-│                      │ ▼ More below                                                              │
+│                      │  More below                                                              │
 │ ──────────────────────────────────────────────────────────────────────────────────────────────── │
 │ Enter: Edit/Select · Space: Toggle · /: Search · Ctrl+L: Reset · Tab: Focus · Esc: Close         │
 │                                                                                                  │
@@ -227,18 +227,18 @@ exports[`SettingsDialog > Snapshot Tests > should render 'focused on scope selec
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │                                                                                                  │
 │ M31A Settings                     > Apply   [User Settings]  Workspace Settings  System Settings │
-│ Configure your M31A environment   to:                               ● Changes save automatically │
+│ Configure your M31A environment   to:                                Changes save automatically │
 │ ╭──────────────────────────────────────────────────────────────────────────────────────────────╮ │
 │ │ Search settings, descriptions, keys (/ to search)                                            │ │
 │ ╰──────────────────────────────────────────────────────────────────────────────────────────────╯ │
 │ ──────────────────────────────────────────────────────────────────────────────────────────────── │
 │ > General         20 │ General (20)                                                              │
-│   Appearance      34 │                                                                           │
+│   Appearance      35 │                                                                           │
 │   Models          10 │   Vim Mode                                                        [ OFF ] │
 │   Context          8 │   Enable Vim keybindings                                                  │
 │   Tools            8 │   Default                                                                 │
 │   Security         8 │                                                                           │
-│   Experimental    14 │   Default Approval Mode                                     [ Default ▾ ] │
+│   Experimental    14 │   Default Approval Mode                                     [ Default  ] │
 │   Advanced         7 │   The default approval mode for tool execution. 'default' prompts for ap… │
 │                      │   Default                                                                 │
 │                      │                                                                           │
@@ -250,14 +250,14 @@ exports[`SettingsDialog > Snapshot Tests > should render 'focused on scope selec
 │                      │   Enable terminal run-event notifications for action-required prompts an… │
 │                      │   Default                                                                 │
 │                      │                                                                           │
-│                      │   Terminal Notification Method                                 [ Auto ▾ ] │
+│                      │   Terminal Notification Method                                 [ Auto  ] │
 │                      │   How to send terminal notifications.                                     │
 │                      │   Default                                                                 │
 │                      │                                                                           │
 │                      │   Plan mode                                                        [ ON ] │
 │                      │   Enable Plan Mode for read-only safety during planning.                  │
 │                      │   Default · Requires restart                                              │
-│                      │ ▼ More below                                                              │
+│                      │  More below                                                              │
 │ ──────────────────────────────────────────────────────────────────────────────────────────────── │
 │ Enter: Edit/Select · Space: Toggle · /: Search · Ctrl+L: Reset · Tab: Focus · Esc: Close         │
 │                                                                                                  │
@@ -268,18 +268,18 @@ exports[`SettingsDialog > Snapshot Tests > should render 'mixed boolean and numb
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │                                                                                                  │
 │ M31A Settings                     Apply to: [User Settings]  Workspace Settings  System Settings │
-│ Configure your M31A environment                                     ● Changes save automatically │
+│ Configure your M31A environment                                      Changes save automatically │
 │ ╭──────────────────────────────────────────────────────────────────────────────────────────────╮ │
 │ │ Search settings, descriptions, keys (/ to search)                                            │ │
 │ ╰──────────────────────────────────────────────────────────────────────────────────────────────╯ │
 │ ──────────────────────────────────────────────────────────────────────────────────────────────── │
 │ > General         20 │ General (20)                                                              │
-│   Appearance      34 │                                                                           │
-│   Models          10 │ ● Vim Mode                                                        [ OFF ] │
+│   Appearance      35 │                                                                           │
+│   Models          10 │  Vim Mode                                                        [ OFF ] │
 │   Context          8 │   Enable Vim keybindings                                                  │
 │   Tools            8 │   Set in User                                                             │
 │   Security         8 │                                                                           │
-│   Experimental    14 │   Default Approval Mode                                     [ Default ▾ ] │
+│   Experimental    14 │   Default Approval Mode                                     [ Default  ] │
 │   Advanced         7 │   The default approval mode for tool execution. 'default' prompts for ap… │
 │                      │   Default                                                                 │
 │                      │                                                                           │
@@ -291,14 +291,14 @@ exports[`SettingsDialog > Snapshot Tests > should render 'mixed boolean and numb
 │                      │   Enable terminal run-event notifications for action-required prompts an… │
 │                      │   Default                                                                 │
 │                      │                                                                           │
-│                      │   Terminal Notification Method                                 [ Auto ▾ ] │
+│                      │   Terminal Notification Method                                 [ Auto  ] │
 │                      │   How to send terminal notifications.                                     │
 │                      │   Default                                                                 │
 │                      │                                                                           │
 │                      │   Plan mode                                                        [ ON ] │
 │                      │   Enable Plan Mode for read-only safety during planning.                  │
 │                      │   Default · Requires restart                                              │
-│                      │ ▼ More below                                                              │
+│                      │  More below                                                              │
 │ ──────────────────────────────────────────────────────────────────────────────────────────────── │
 │ Enter: Edit/Select · Space: Toggle · /: Search · Ctrl+L: Reset · Tab: Focus · Esc: Close         │
 │                                                                                                  │
@@ -309,18 +309,18 @@ exports[`SettingsDialog > Snapshot Tests > should render 'tools and security set
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │                                                                                                  │
 │ M31A Settings                     Apply to: [User Settings]  Workspace Settings  System Settings │
-│ Configure your M31A environment                                     ● Changes save automatically │
+│ Configure your M31A environment                                      Changes save automatically │
 │ ╭──────────────────────────────────────────────────────────────────────────────────────────────╮ │
 │ │ Search settings, descriptions, keys (/ to search)                                            │ │
 │ ╰──────────────────────────────────────────────────────────────────────────────────────────────╯ │
 │ ──────────────────────────────────────────────────────────────────────────────────────────────── │
 │ > General         20 │ General (20)                                                              │
-│   Appearance      34 │                                                                           │
-│   Models          10 │ ● Vim Mode                                                        [ OFF ] │
+│   Appearance      35 │                                                                           │
+│   Models          10 │  Vim Mode                                                        [ OFF ] │
 │   Context          8 │   Enable Vim keybindings                                                  │
 │   Tools            8 │   Default                                                                 │
 │   Security         8 │                                                                           │
-│   Experimental    14 │   Default Approval Mode                                     [ Default ▾ ] │
+│   Experimental    14 │   Default Approval Mode                                     [ Default  ] │
 │   Advanced         7 │   The default approval mode for tool execution. 'default' prompts for ap… │
 │                      │   Default                                                                 │
 │                      │                                                                           │
@@ -332,14 +332,14 @@ exports[`SettingsDialog > Snapshot Tests > should render 'tools and security set
 │                      │   Enable terminal run-event notifications for action-required prompts an… │
 │                      │   Default                                                                 │
 │                      │                                                                           │
-│                      │   Terminal Notification Method                                 [ Auto ▾ ] │
+│                      │   Terminal Notification Method                                 [ Auto  ] │
 │                      │   How to send terminal notifications.                                     │
 │                      │   Default                                                                 │
 │                      │                                                                           │
 │                      │   Plan mode                                                        [ ON ] │
 │                      │   Enable Plan Mode for read-only safety during planning.                  │
 │                      │   Default · Requires restart                                              │
-│                      │ ▼ More below                                                              │
+│                      │  More below                                                              │
 │ ──────────────────────────────────────────────────────────────────────────────────────────────── │
 │ Enter: Edit/Select · Space: Toggle · /: Search · Ctrl+L: Reset · Tab: Focus · Esc: Close         │
 │                                                                                                  │
@@ -350,18 +350,18 @@ exports[`SettingsDialog > Snapshot Tests > should render 'various boolean settin
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │                                                                                                  │
 │ M31A Settings                     Apply to: [User Settings]  Workspace Settings  System Settings │
-│ Configure your M31A environment                                     ● Changes save automatically │
+│ Configure your M31A environment                                      Changes save automatically │
 │ ╭──────────────────────────────────────────────────────────────────────────────────────────────╮ │
 │ │ Search settings, descriptions, keys (/ to search)                                            │ │
 │ ╰──────────────────────────────────────────────────────────────────────────────────────────────╯ │
 │ ──────────────────────────────────────────────────────────────────────────────────────────────── │
 │ > General         20 │ General (20)                                                              │
-│   Appearance      34 │                                                                           │
-│   Models          10 │ ● Vim Mode                                                         [ ON ] │
+│   Appearance      35 │                                                                           │
+│   Models          10 │  Vim Mode                                                         [ ON ] │
 │   Context          8 │   Enable Vim keybindings                                                  │
 │   Tools            8 │   Set in User                                                             │
 │   Security         8 │                                                                           │
-│   Experimental    14 │   Default Approval Mode                                     [ Default ▾ ] │
+│   Experimental    14 │   Default Approval Mode                                     [ Default  ] │
 │   Advanced         7 │   The default approval mode for tool execution. 'default' prompts for ap… │
 │                      │   Default                                                                 │
 │                      │                                                                           │
@@ -373,14 +373,14 @@ exports[`SettingsDialog > Snapshot Tests > should render 'various boolean settin
 │                      │   Enable terminal run-event notifications for action-required prompts an… │
 │                      │   Default                                                                 │
 │                      │                                                                           │
-│                      │   Terminal Notification Method                                 [ Auto ▾ ] │
+│                      │   Terminal Notification Method                                 [ Auto  ] │
 │                      │   How to send terminal notifications.                                     │
 │                      │   Default                                                                 │
 │                      │                                                                           │
 │                      │   Plan mode                                                        [ ON ] │
 │                      │   Enable Plan Mode for read-only safety during planning.                  │
 │                      │   Default · Requires restart                                              │
-│                      │ ▼ More below                                                              │
+│                      │  More below                                                              │
 │ ──────────────────────────────────────────────────────────────────────────────────────────────── │
 │ Enter: Edit/Select · Space: Toggle · /: Search · Ctrl+L: Reset · Tab: Focus · Esc: Close         │
 │                                                                                                  │

@@ -4,6 +4,7 @@ import { renderWithProviders } from '../test-utils/render.js';
 import { createMockSettings } from '../test-utils/settings.js';
 import { Text, useIsScreenReaderEnabled, type DOMElement } from 'ink';
 import { App } from './App.js';
+import { Icons } from './icons/index.js';
 import { type UIState } from './contexts/UIStateContext.js';
 import { StreamingState } from './types.js';
 import { makeFakeConfig, CoreToolCallStatus } from '@m31a/core';
@@ -310,11 +311,11 @@ describe('App', () => {
       });
 
       const frame = lastFrame();
-      expect(frame).toContain('◈ M31A');
+      expect(frame).toContain(`${Icons.agent} M31A`);
       expect(frame).toContain('Quick start');
       expect(frame).toContain('workspace');
-      expect(frame).not.toContain('▸ Workspace');
-      expect(frame).not.toContain('▸ Session');
+      expect(frame).not.toContain(`${Icons.workspace} Workspace`);
+      expect(frame).not.toContain(`${Icons.conversation} Session`);
       unmount();
     });
 
@@ -333,7 +334,7 @@ describe('App', () => {
       });
 
       const frame = lastFrame();
-      expect(frame).toContain('◈ M31A');
+      expect(frame).toContain(`${Icons.agent} M31A`);
       expect(frame).toContain('What can I help you build today?');
       expect(frame).toContain('Alt+1 Explore codebase');
       expect(frame).not.toContain('Alt+S hide');

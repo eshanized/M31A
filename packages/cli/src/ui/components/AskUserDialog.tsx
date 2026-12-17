@@ -31,6 +31,7 @@ import { MaxSizedBox } from './shared/MaxSizedBox.js';
 import { UIStateContext } from '../contexts/UIStateContext.js';
 import { useAlternateBuffer } from '../hooks/useAlternateBuffer.js';
 import { useKeyMatchers } from '../hooks/useKeyMatchers.js';
+import { Icon } from '../icons/index.js';
 
 /** Padding for dialog content to prevent text from touching edges. */
 const DIALOG_PADDING = 4;
@@ -254,7 +255,8 @@ const ReviewView: React.FC<ReviewViewProps> = ({
       {hasUnanswered && (
         <Box marginBottom={1}>
           <Text color={theme.status.warning}>
-            ⚠ You have {unansweredCount} unanswered question
+            <Icon name="warning" color={theme.status.warning} trailingSpace />
+            You have {unansweredCount} unanswered question
             {unansweredCount > 1 ? 's' : ''}
           </Text>
         </Box>
@@ -264,7 +266,10 @@ const ReviewView: React.FC<ReviewViewProps> = ({
         {questions.map((q, i) => (
           <Box key={i} marginBottom={0}>
             <Text color={theme.text.secondary}>{q.header}</Text>
-            <Text color={theme.text.secondary}> → </Text>
+            <Text color={theme.text.secondary}>
+              {' '}
+              <Icon name="delegation" color={theme.text.secondary} />{' '}
+            </Text>
             <Text
               color={answers[i] ? theme.text.primary : theme.status.warning}
             >
@@ -536,7 +541,7 @@ const ChoiceQuestionView: React.FC<ChoiceQuestionViewProps> = ({
   const radioWidth = 2; // "● "
   const numberWidth = numLen + 2; // e.g., "1. "
   const checkboxWidth = question.multiSelect ? 4 : 1; // "[x] " or " "
-  const checkmarkWidth = question.multiSelect ? 0 : 2; // "" or " ✓"
+  const checkmarkWidth = question.multiSelect ? 0 : 2; // "" or " " + selected indicator
   const cursorPadding = 1; // Extra character for cursor at end of line
 
   const horizontalPadding =
@@ -973,7 +978,10 @@ const ChoiceQuestionView: React.FC<ChoiceQuestionViewProps> = ({
                   }}
                 />
                 {isChecked && !question.multiSelect && !context.isSelected && (
-                  <Text color={theme.status.success}> ✓</Text>
+                  <Text color={theme.status.success}>
+                    {' '}
+                    <Icon name="success" color={theme.status.success} />
+                  </Text>
                 )}
               </Box>
             );
@@ -1005,7 +1013,10 @@ const ChoiceQuestionView: React.FC<ChoiceQuestionViewProps> = ({
                   {optionItem.label}
                 </Text>
                 {isChecked && !question.multiSelect && (
-                  <Text color={theme.status.success}> ✓</Text>
+                  <Text color={theme.status.success}>
+                    {' '}
+                    <Icon name="success" color={theme.status.success} />
+                  </Text>
                 )}
               </Box>
               {optionItem.description && (

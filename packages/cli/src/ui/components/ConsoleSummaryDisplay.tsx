@@ -1,6 +1,7 @@
 import type React from 'react';
 import { Box, Text } from 'ink';
 import { theme } from '../semantic-colors.js';
+import { getIconGlyph, useIconMode } from '../icons/index.js';
 
 interface ConsoleSummaryDisplayProps {
   errorCount: number;
@@ -10,11 +11,13 @@ interface ConsoleSummaryDisplayProps {
 export const ConsoleSummaryDisplay: React.FC<ConsoleSummaryDisplayProps> = ({
   errorCount,
 }) => {
+  const iconMode = useIconMode();
+
   if (errorCount === 0) {
     return null;
   }
 
-  const errorIcon = '\u2716'; // Heavy multiplication x (✖)
+  const errorIcon = getIconGlyph('error', iconMode);
 
   return (
     <Box>

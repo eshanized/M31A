@@ -231,9 +231,9 @@ export function formatReportSummary(
           ? path.relative(repoRoot, c.filePath).replace(/\\/g, '/')
           : c.filePath;
       const indicator =
-        c.passRate === 1.0 ? '✓' : c.passRate === 0 ? '✗' : '⚠';
+        c.passRate === 1.0 ? '[PASS]' : c.passRate === 0 ? '[FAIL]' : '[WARN]';
       lines.push(
-        `    ${indicator} [${c.policy}] ${c.name} — ${(
+        `    ${indicator} [${c.policy}] ${c.name} - ${(
           c.passRate * 100
         ).toFixed(1)}% (${c.passed}/${c.total}) [${relPath}]`,
       );

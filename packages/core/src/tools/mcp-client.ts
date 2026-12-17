@@ -416,7 +416,7 @@ export class McpClient implements McpProgressReporter {
         ToolListChangedNotificationSchema,
         async () => {
           debugLogger.log(
-            `🔔 Received tool update notification from '${this.serverName}'`,
+            `Received tool update notification from '${this.serverName}'`,
           );
           await this.refreshTools();
         },
@@ -438,7 +438,7 @@ export class McpClient implements McpProgressReporter {
         ResourceListChangedNotificationSchema,
         async () => {
           debugLogger.log(
-            `🔔 Received resource update notification from '${this.serverName}'`,
+            `Received resource update notification from '${this.serverName}'`,
           );
           await this.refreshResources();
         },
@@ -460,7 +460,7 @@ export class McpClient implements McpProgressReporter {
         PromptListChangedNotificationSchema,
         async () => {
           debugLogger.log(
-            `🔔 Received prompt update notification from '${this.serverName}'`,
+            `Received prompt update notification from '${this.serverName}'`,
           );
           await this.refreshPrompts();
         },
@@ -1084,7 +1084,7 @@ async function handleAutomaticOAuth(
   cliConfig: McpContext,
 ): Promise<boolean> {
   try {
-    debugLogger.log(`🔐 '${mcpServerName}' requires OAuth authentication`);
+    debugLogger.log(`'${mcpServerName}' requires OAuth authentication`);
 
     const serverUrl = mcpServerConfig.httpUrl || mcpServerConfig.url;
     let oauthAuthConfig: MCPOAuthConfig;
@@ -2283,9 +2283,7 @@ export async function connectToMcpServer(
         }
 
         // For SSE/HTTP servers, try to discover OAuth configuration from the base URL
-        debugLogger.log(
-          `🔍 Attempting OAuth discovery for '${mcpServerName}'...`,
-        );
+        debugLogger.log(`Attempting OAuth discovery for '${mcpServerName}'...`);
 
         if (hasNetworkTransport(mcpServerConfig)) {
           let oauthAuthConfig: MCPOAuthConfig | null = null;

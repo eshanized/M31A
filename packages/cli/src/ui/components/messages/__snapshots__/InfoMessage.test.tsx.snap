@@ -2,7 +2,7 @@
 
 exports[`InfoMessage > renders multiline info messages 1`] = `
 "
-ℹ Info line 1
+ Info line 1
   Info line 2
 "
 `;
@@ -15,6 +15,6 @@ exports[`InfoMessage > renders with a custom icon 1`] = `
 
 exports[`InfoMessage > renders with the correct default prefix and text 1`] = `
 "
-ℹ Just so you know
+ Just so you know
 "
 `;

@@ -106,18 +106,18 @@ if (require.main === module) {
 
   const skillDirArg = args[0];
   if (skillDirArg.includes('..')) {
-    console.error('❌ Error: Path traversal detected in skill directory path.');
+    console.error('[ERROR] Path traversal detected in skill directory path.');
     process.exit(1);
   }
 
   const result = validateSkill(path.resolve(skillDirArg));
   if (result.warning) {
-    console.warn(`⚠️  ${result.warning}`);
+    console.warn(`[WARN] ${result.warning}`);
   }
   if (result.valid) {
-    console.log(`✅ ${result.message}`);
+    console.log(`[OK] ${result.message}`);
   } else {
-    console.error(`❌ ${result.message}`);
+    console.error(`[ERROR] ${result.message}`);
     process.exit(1);
   }
 }

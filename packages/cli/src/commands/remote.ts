@@ -11,6 +11,7 @@ import type { Argv, CommandModule } from 'yargs';
 import { tildeifyPath, writeToStderr, writeToStdout } from '@m31a/core';
 import { validateAuthMethod } from '../config/auth.js';
 import { loadSettings } from '../config/settings.js';
+import { getIconGlyph, resolveCliIconMode } from '../ui/icons/index.js';
 import { isWorkspaceTrusted } from '../config/trustedFolders.js';
 import {
   buildWorkspaceEntry,
@@ -449,9 +450,10 @@ export async function runRemoteCommand(
         io.writeln(
           '     cd integrations/telegram-serverless && export TGCLOUD_TOKEN="<your-token>" && npx tgcloud push && npx tgcloud migrate',
         );
-        io.writeln('  • Start your local gateway:  m31a remote start');
+        const bullet = getIconGlyph('bullet', resolveCliIconMode());
+        io.writeln(`  ${bullet} Start your local gateway:  m31a remote start`);
         io.writeln(
-          `  • Pair in Telegram chat:     /pair ${pairChallenge.code}`,
+          `  ${bullet} Pair in Telegram chat:     /pair ${pairChallenge.code}`,
         );
         return 0;
       }

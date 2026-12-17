@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useIsScreenReaderEnabled } from 'ink';
 import { renderWithProviders } from '../../test-utils/render.js';
 import { Sidebar } from './Sidebar.js';
+import { Icons } from '../icons/index.js';
 import { getProviderKeyStatuses } from './statusColumns.js';
 import { createMockSettings } from '../../test-utils/settings.js';
 import { ApprovalMode, AuthType, type Config } from '@m31a/core';
@@ -248,7 +249,7 @@ describe('<Sidebar />', () => {
     );
 
     const frame = lastFrame();
-    expect(frame).toContain('NIM · key ✓');
+    expect(frame).toContain(`NIM · key ${Icons.success}`);
     expect(frame).not.toContain('nvapi-super-secret');
     expect(frame).toContain('[! shell]');
     expect(frame).toContain('[copy]');
@@ -461,7 +462,7 @@ describe('<Sidebar />', () => {
     expect(frame).toContain('RapidRouter');
     expect(frame).toContain('Cloudflare Workers AI');
     expect(frame).toContain('Local vLLM');
-    expect(frame).toContain('key ✓');
+    expect(frame).toContain(`key ${Icons.success}`);
     expect(frame).toContain('no key');
     expect(frame).not.toContain('nvapi-secret-key');
     expect(frame).not.toContain('sk-or-secret-key');
@@ -523,7 +524,9 @@ describe('<Sidebar />', () => {
     );
     const compactFrame = compactRender.lastFrame();
     expect(compactFrame).toContain('keys:');
-    expect(compactFrame).toContain('NIM ✓ · Groq ✓');
+    expect(compactFrame).toContain(
+      `NIM ${Icons.success} · Groq ${Icons.success}`,
+    );
     compactRender.unmount();
 
     const hiddenIdentityRender = await renderWithProviders(

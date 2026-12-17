@@ -1,7 +1,7 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`AlternateBufferQuittingDisplay > renders with a tool awaiting confirmation > with_confirming_tool 1`] = `
-"◈ M31A v0.10.0                                                  ○ Not configured
+" M31A v0.10.0                                                   Not configured
 ────────────────────────────────────────────────────────────────────────────────
 
 Tips for getting started:
@@ -12,12 +12,12 @@ Tips for getting started:
 
 Action Required (was prompted):
 
-?  confirming_tool Confirming tool description
+  confirming_tool Confirming tool description
 "
 `;
 
 exports[`AlternateBufferQuittingDisplay > renders with active and pending tool messages > with_history_and_pending 1`] = `
-"◈ M31A v0.10.0                                                  ○ Not configured
+" M31A v0.10.0                                                   Not configured
 ────────────────────────────────────────────────────────────────────────────────
 
 Tips for getting started:
@@ -26,22 +26,22 @@ Tips for getting started:
 3. Ask coding questions, edit code or run commands
 4. Be specific for the best results
 ╭──────────────────────────────────────────────────────────────────────────╮
-│ ✓  tool1 Description for tool 1                                          │
+│   tool1 Description for tool 1                                          │
 │                                                                          │
 ╰──────────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────╮
-│ ✓  tool2 Description for tool 2                                          │
+│   tool2 Description for tool 2                                          │
 │                                                                          │
 ╰──────────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────╮
-│ o  tool3 Description for tool 3                                          │
+│   tool3 Description for tool 3                                          │
 │                                                                          │
 ╰──────────────────────────────────────────────────────────────────────────╯
 "
 `;
 
 exports[`AlternateBufferQuittingDisplay > renders with empty history and no pending items > empty 1`] = `
-"◈ M31A v0.10.0                                                  ○ Not configured
+" M31A v0.10.0                                                   Not configured
 ────────────────────────────────────────────────────────────────────────────────
 
 Tips for getting started:
@@ -53,7 +53,7 @@ Tips for getting started:
 `;
 
 exports[`AlternateBufferQuittingDisplay > renders with history but no pending items > with_history_no_pending 1`] = `
-"◈ M31A v0.10.0                                                  ○ Not configured
+" M31A v0.10.0                                                   Not configured
 ────────────────────────────────────────────────────────────────────────────────
 
 Tips for getting started:
@@ -62,18 +62,18 @@ Tips for getting started:
 3. Ask coding questions, edit code or run commands
 4. Be specific for the best results
 ╭──────────────────────────────────────────────────────────────────────────╮
-│ ✓  tool1 Description for tool 1                                          │
+│   tool1 Description for tool 1                                          │
 │                                                                          │
 ╰──────────────────────────────────────────────────────────────────────────╯
 ╭──────────────────────────────────────────────────────────────────────────╮
-│ ✓  tool2 Description for tool 2                                          │
+│   tool2 Description for tool 2                                          │
 │                                                                          │
 ╰──────────────────────────────────────────────────────────────────────────╯
 "
 `;
 
 exports[`AlternateBufferQuittingDisplay > renders with pending items but no history > with_pending_no_history 1`] = `
-"◈ M31A v0.10.0                                                  ○ Not configured
+" M31A v0.10.0                                                   Not configured
 ────────────────────────────────────────────────────────────────────────────────
 
 Tips for getting started:
@@ -82,14 +82,14 @@ Tips for getting started:
 3. Ask coding questions, edit code or run commands
 4. Be specific for the best results
 ╭──────────────────────────────────────────────────────────────────────────╮
-│ o  tool3 Description for tool 3                                          │
+│   tool3 Description for tool 3                                          │
 │                                                                          │
 ╰──────────────────────────────────────────────────────────────────────────╯
 "
 `;
 
 exports[`AlternateBufferQuittingDisplay > renders with user and m31a messages > with_user_m31a_messages 1`] = `
-"◈ M31A v0.10.0                                                  ○ Not configured
+" M31A v0.10.0                                                   Not configured
 ────────────────────────────────────────────────────────────────────────────────
 
 Tips for getting started:
@@ -98,8 +98,8 @@ Tips for getting started:
 3. Ask coding questions, edit code or run commands
 4. Be specific for the best results
 ▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄
-┃ › Hello M31A                                                                  
+┃  Hello M31A                                                                  
 ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
-◈  Hello User!
+  Hello User!
 "
 `;

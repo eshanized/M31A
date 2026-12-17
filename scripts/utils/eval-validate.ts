@@ -508,7 +508,7 @@ function appendAnalyzerDiagnostics(
   for (const d of diagnostics) {
     const displayPath = resolveDisplayPath(d.filePath, repoRoot);
     lines.push(
-      `⚠ ${displayPath}:${d.location.line}:${d.location.column} — ${d.message}`,
+      `[WARN] ${displayPath}:${d.location.line}:${d.location.column} - ${d.message}`,
     );
   }
   lines.push('');
@@ -524,12 +524,12 @@ export function formatValidationReport(
   lines.push('══════════════════════');
   lines.push('');
   lines.push(
-    `${result.totalFiles} files · ${result.totalCases} cases · ${result.totalViolations} violations`,
+    `${result.totalFiles} files | ${result.totalCases} cases | ${result.totalViolations} violations`,
   );
 
   if (result.totalViolations === 0) {
     lines.push('');
-    lines.push('✓ All eval cases pass validation.');
+    lines.push('[OK] All eval cases pass validation.');
     if (result.analyzerDiagnostics.length > 0) {
       lines.push('');
       appendAnalyzerDiagnostics(lines, result.analyzerDiagnostics, repoRoot);
@@ -556,7 +556,7 @@ export function formatValidationReport(
     lines.push(displayPath);
     for (const v of violations) {
       lines.push(
-        `  ✗ [${v.ruleId}] ${v.location.line}:${v.location.column} — ${v.message}`,
+        `  [FAIL] [${v.ruleId}] ${v.location.line}:${v.location.column} - ${v.message}`,
       );
     }
     lines.push('');

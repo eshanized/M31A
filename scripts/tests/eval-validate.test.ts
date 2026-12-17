@@ -574,7 +574,7 @@ describe('eval-validate', () => {
       expect(report).toContain('Eval Validation Report');
       expect(report).toContain('1 files');
       expect(report).toContain('0 violations');
-      expect(report).toContain('✓ All eval cases pass validation.');
+      expect(report).toContain('[OK] All eval cases pass validation.');
     });
 
     it('shows violations grouped by file with rule IDs', () => {

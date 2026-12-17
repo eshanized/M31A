@@ -60,6 +60,9 @@ jobs:
       - name: 'Check GitHub Actions pinning'
         run: 'node scripts/lint.js --check-github-actions-pinning'
 
+      - name: 'Check icon consistency'
+        run: 'node scripts/lint.js --check-icons'
+
       - name: 'Install workflow linters'
         run: 'node scripts/lint.js --setup'
 

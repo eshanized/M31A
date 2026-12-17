@@ -43,6 +43,7 @@ import { theme } from '../semantic-colors.js';
 import { DescriptiveRadioButtonSelect } from './shared/DescriptiveRadioButtonSelect.js';
 import { TextInput } from './shared/TextInput.js';
 import { useTextBuffer } from './shared/text-buffer.js';
+import { Icon, getIconGlyph, useIconMode } from '../icons/index.js';
 import {
   MODEL_BROWSER_FREE_TAB,
   buildBrowserModelIndex,
@@ -160,6 +161,8 @@ export function ModelDialog({ onClose }: ModelDialogProps): React.JSX.Element {
     activeProviderId,
   );
   const dialogContentWidth = Math.max(20, (mainAreaWidth || terminalWidth) - 8);
+  const iconMode = useIconMode();
+  const agentGlyph = getIconGlyph('agent', iconMode);
 
   const searchBuffer = useTextBuffer({
     initialText: '',
@@ -650,14 +653,14 @@ export function ModelDialog({ onClose }: ModelDialogProps): React.JSX.Element {
 
   const heading =
     view === 'thinking'
-      ? '◈ Select Thinking Effort'
+      ? `${agentGlyph} Select Thinking Effort`
       : view === 'context'
-        ? '◈ Select Context Window'
+        ? `${agentGlyph} Select Context Window`
         : view === 'custom'
-          ? `◈ Custom ${targetProviderDisplay} Model ID`
+          ? `${agentGlyph} Custom ${targetProviderDisplay} Model ID`
           : view === 'api_key'
-            ? `◈ Configure ${targetProviderDisplay} API Key`
-            : '◈ Select Model';
+            ? `${agentGlyph} Configure ${targetProviderDisplay} API Key`
+            : `${agentGlyph} Select Model`;
 
   const handleApiKeyConfigured = useCallback(
     async (apiKey: string) => {
@@ -718,7 +721,9 @@ export function ModelDialog({ onClose }: ModelDialogProps): React.JSX.Element {
     isSelected: boolean,
   ): React.JSX.Element => {
     const titleColor = isSelected ? theme.ui.focus : theme.text.primary;
-    const indicator = isSelected ? '▸ ' : '  ';
+    const indicator = isSelected
+      ? `${getIconGlyph('forward', iconMode)} `
+      : '  ';
 
     if (row.kind === 'header') {
       const toneColor =
@@ -774,8 +779,12 @@ export function ModelDialog({ onClose }: ModelDialogProps): React.JSX.Element {
       );
     }
 
-    const starPrefix = row.isFavorite ? '★ ' : '';
-    const activeSuffix = row.isActive ? ' ● active' : '';
+    const starPrefix = row.isFavorite
+      ? `${getIconGlyph('favorite', iconMode)} `
+      : '';
+    const activeSuffix = row.isActive
+      ? ` ${getIconGlyph('active', iconMode)} active`
+      : '';
     const displayName =
       row.model.name && row.model.name !== row.model.id
         ? `${row.model.name} (${row.model.id})`
@@ -900,13 +909,17 @@ export function ModelDialog({ onClose }: ModelDialogProps): React.JSX.Element {
                 </Text>
               );
             })}
-            <Text color={theme.text.secondary}>(←/→ switch)</Text>
+            <Text color={theme.text.secondary}>
+              (<Icon name="back" color={theme.text.secondary} />/
+              <Icon name="delegation" color={theme.text.secondary} /> switch)
+            </Text>
           </Box>
 
           <Box marginTop={1} flexDirection="column">
             {hasAbove && (
               <Text color={theme.text.secondary}>
-                ↑ {windowStart} more above
+                <Icon name="up" color={theme.text.secondary} trailingSpace />
+                {windowStart} more above
               </Text>
             )}
             {visibleRows.length === 0 ? (
@@ -938,7 +951,8 @@ export function ModelDialog({ onClose }: ModelDialogProps): React.JSX.Element {
             )}
             {hasBelow && (
               <Text color={theme.text.secondary}>
-                ↓ {visibleRows.length - (windowStart + slicedRows.length)} more
+                <Icon name="down" color={theme.text.secondary} trailingSpace />
+                {visibleRows.length - (windowStart + slicedRows.length)} more
                 below
               </Text>
             )}

@@ -8,6 +8,7 @@ import {
 import { loadSettings } from '../../config/settings.js';
 import { exitCli } from '../utils.js';
 import { getMcpServersFromConfig } from './list.js';
+import { getIconGlyph, resolveCliIconMode } from '../../ui/icons/index.js';
 
 const GREEN = '\x1b[32m';
 const YELLOW = '\x1b[33m';
@@ -56,12 +57,15 @@ async function handleEnable(args: Args): Promise<void> {
     return;
   }
 
+  const okGlyph = getIconGlyph('success', resolveCliIconMode());
   if (args.session) {
     manager.clearSessionDisable(name);
-    debugLogger.log(`${GREEN}✓${RESET} Session disable cleared for '${name}'.`);
+    debugLogger.log(
+      `${GREEN}${okGlyph}${RESET} Session disable cleared for '${name}'.`,
+    );
   } else {
     await manager.enable(name);
-    debugLogger.log(`${GREEN}✓${RESET} MCP server '${name}' enabled.`);
+    debugLogger.log(`${GREEN}${okGlyph}${RESET} MCP server '${name}' enabled.`);
   }
 
   if (result.blockType === 'admin') {
@@ -92,14 +96,17 @@ async function handleDisable(args: Args): Promise<void> {
     return;
   }
 
+  const okGlyph = getIconGlyph('success', resolveCliIconMode());
   if (args.session) {
     manager.disableForSession(name);
     debugLogger.log(
-      `${GREEN}✓${RESET} MCP server '${name}' disabled for this session.`,
+      `${GREEN}${okGlyph}${RESET} MCP server '${name}' disabled for this session.`,
     );
   } else {
     await manager.disable(name);
-    debugLogger.log(`${GREEN}✓${RESET} MCP server '${name}' disabled.`);
+    debugLogger.log(
+      `${GREEN}${okGlyph}${RESET} MCP server '${name}' disabled.`,
+    );
   }
 }
 

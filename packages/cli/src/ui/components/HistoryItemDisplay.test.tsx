@@ -1,6 +1,7 @@
 import * as path from 'node:path';
 import { describe, it, expect, vi } from 'vitest';
 import { HistoryItemDisplay } from './HistoryItemDisplay.js';
+import { Icons } from '../icons/index.js';
 import { MessageType, type HistoryItem } from '../types.js';
 import { SessionStatsProvider } from '../contexts/SessionContext.js';
 import {
@@ -417,7 +418,9 @@ describe('<HistoryItemDisplay />', () => {
       );
 
       const frame = lastFrame();
-      expect(frame).toContain('▸ Thinking: Planning (142 tokens)');
+      expect(frame).toContain(
+        `${Icons.thinking} Thinking: Planning (142 tokens)`,
+      );
       expect(frame).not.toContain('secret reasoning');
       unmount();
     });

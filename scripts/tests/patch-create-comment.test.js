@@ -53,7 +53,7 @@ describe('patch-create-comment', () => {
       );
 
       expect(result.success).toBe(true);
-      expect(result.stdout).toContain('🚀 **[Step 2/4] Patch PR Created!**');
+      expect(result.stdout).toContain('**[Step 2/4] Patch PR Created!**');
       expect(result.stdout).toContain('Environment**: `prod`');
     });
 
@@ -64,7 +64,7 @@ describe('patch-create-comment', () => {
       );
 
       expect(result.success).toBe(true);
-      expect(result.stdout).toContain('🚀 **[Step 2/4] Patch PR Created!**');
+      expect(result.stdout).toContain('**[Step 2/4] Patch PR Created!**');
       expect(result.stdout).toContain('Environment**: `dev`');
     });
 
@@ -86,7 +86,7 @@ describe('patch-create-comment', () => {
       );
 
       expect(result.success).toBe(true);
-      expect(result.stdout).toContain('🚀 **[Step 2/4] Patch PR Created!**');
+      expect(result.stdout).toContain('**[Step 2/4] Patch PR Created!**');
       expect(result.stdout).toContain('Environment**: `prod`');
     });
   });
@@ -102,7 +102,7 @@ describe('patch-create-comment', () => {
       );
 
       expect(result.success).toBe(true);
-      expect(result.stdout).toContain('🚀 **[Step 2/4] Patch PR Created!**');
+      expect(result.stdout).toContain('**[Step 2/4] Patch PR Created!**');
       expect(result.stdout).toContain('Channel**: `preview`');
       expect(result.stdout).toContain('Commit**: `abc1234`');
     });
@@ -114,9 +114,7 @@ describe('patch-create-comment', () => {
       );
 
       expect(result.success).toBe(true);
-      expect(result.stdout).toContain(
-        '❌ **[Step 2/4] Patch creation failed!**',
-      );
+      expect(result.stdout).toContain('**[Step 2/4] Patch creation failed!**');
       expect(result.stdout).toContain(
         'There was an error creating the patch release',
       );
@@ -129,15 +127,15 @@ describe('patch-create-comment', () => {
         '--original-pr 8655 --exit-code 0 --commit abc1234 --channel stable --repository m31a/M31A --test',
         {
           LOG_CONTENT:
-            'Creating hotfix branch hotfix/v0.4.1/stable/cherry-pick-abc1234 from release/v0.4.1\n✅ Cherry-pick successful - no conflicts detected',
+            'Creating hotfix branch hotfix/v0.4.1/stable/cherry-pick-abc1234 from release/v0.4.1\n[OK] Cherry-pick successful - no conflicts detected',
         },
       );
 
       expect(result.success).toBe(true);
-      expect(result.stdout).toContain('🚀 **[Step 2/4] Patch PR Created!**');
+      expect(result.stdout).toContain('**[Step 2/4] Patch PR Created!**');
       expect(result.stdout).toContain('Channel**: `stable`');
       expect(result.stdout).toContain('Commit**: `abc1234`');
-      expect(result.stdout).not.toContain('⚠️ Status');
+      expect(result.stdout).not.toContain('Status**: Cherry-pick');
     });
 
     it('should generate conflict comment for cherry-pick with conflicts', () => {
@@ -150,12 +148,12 @@ describe('patch-create-comment', () => {
       );
 
       expect(result.success).toBe(true);
-      expect(result.stdout).toContain('🚀 **[Step 2/4] Patch PR Created!**');
+      expect(result.stdout).toContain('**[Step 2/4] Patch PR Created!**');
       expect(result.stdout).toContain(
-        '⚠️ Status**: Cherry-pick conflicts detected',
+        'Status**: Cherry-pick conflicts detected',
       );
       expect(result.stdout).toContain(
-        '⚠️ **Resolve conflicts** in the hotfix PR first',
+        '**Resolve conflicts** in the hotfix PR first',
       );
       expect(result.stdout).toContain('Channel**: `preview`');
     });
@@ -173,7 +171,7 @@ describe('patch-create-comment', () => {
 
       expect(result.success).toBe(true);
       expect(result.stdout).toContain(
-        'ℹ️ **[Step 2/4] Patch PR already exists!**',
+        '**[Step 2/4] Patch PR already exists!**',
       );
       expect(result.stdout).toContain(
         'A patch PR for this change already exists: [#8700](https://github.com/eshanized/M31A/pull/8700)',
@@ -194,7 +192,7 @@ describe('patch-create-comment', () => {
 
       expect(result.success).toBe(true);
       expect(result.stdout).toContain(
-        'ℹ️ **[Step 2/4] Patch branch exists but no PR found!**',
+        '**[Step 2/4] Patch branch exists but no PR found!**',
       );
       expect(result.stdout).toContain(
         'Delete the branch: `git branch -D hotfix/v0.5.0-preview.2/preview/cherry-pick-jkl3456`',
@@ -213,9 +211,7 @@ describe('patch-create-comment', () => {
       );
 
       expect(result.success).toBe(true);
-      expect(result.stdout).toContain(
-        '❌ **[Step 2/4] Patch creation failed!**',
-      );
+      expect(result.stdout).toContain('**[Step 2/4] Patch creation failed!**');
       expect(result.stdout).toContain(
         'There was an error creating the patch release',
       );
@@ -233,9 +229,7 @@ describe('patch-create-comment', () => {
       );
 
       expect(result.success).toBe(true);
-      expect(result.stdout).toContain(
-        '❌ **[Step 2/4] Patch creation failed!**',
-      );
+      expect(result.stdout).toContain('**[Step 2/4] Patch creation failed!**');
       expect(result.stdout).toContain(
         'There was an error creating the patch release',
       );
@@ -296,9 +290,7 @@ describe('patch-create-comment', () => {
       );
 
       expect(result.success).toBe(true);
-      expect(result.stdout).toContain(
-        '❌ **[Step 2/4] Patch creation failed!**',
-      );
+      expect(result.stdout).toContain('**[Step 2/4] Patch creation failed!**');
       expect(result.stdout).toContain(
         'There was an error creating the patch release',
       );
@@ -306,13 +298,13 @@ describe('patch-create-comment', () => {
   });
 
   describe('GitHub App Permission Scenarios', () => {
-    it('should parse manual commands with clipboard emoji correctly', () => {
+    it('should parse manual commands correctly', () => {
       const result = runPatchCreateComment(
         '--original-pr 8655 --exit-code 1 --commit abc1234 --channel stable --repository m31a/M31A --test',
         {
-          LOG_CONTENT: `❌ Failed to create release branch due to insufficient GitHub App permissions.
+          LOG_CONTENT: `[ERROR] Failed to create release branch due to insufficient GitHub App permissions.
 
-📋 Please run these commands manually to create the branch:
+Please run these commands manually to create the branch:
 
 \`\`\`bash
 git checkout -b hotfix/v0.4.1/stable/cherry-pick-abc1234 v0.4.1
@@ -323,7 +315,7 @@ git push origin hotfix/v0.4.1/stable/cherry-pick-abc1234
 
       expect(result.success).toBe(true);
       expect(result.stdout).toContain(
-        '🔒 **[Step 2/4] GitHub App Permission Issue**',
+        '**[Step 2/4] GitHub App Permission Issue**',
       );
       expect(result.stdout).toContain(
         'Please run these commands manually to create the release branch:',
@@ -344,10 +336,8 @@ git push origin hotfix/v0.4.1/stable/cherry-pick-abc1234
       );
 
       expect(result.success).toBe(true);
-      expect(result.stdout).toContain(
-        '🧪 TEST MODE - No API calls will be made',
-      );
-      expect(result.stdout).toContain('🚀 **[Step 2/4] Patch PR Created!**');
+      expect(result.stdout).toContain('[TEST MODE] No API calls will be made');
+      expect(result.stdout).toContain('**[Step 2/4] Patch PR Created!**');
     });
 
     it('should generate mock content in test mode for failure', () => {
@@ -356,9 +346,7 @@ git push origin hotfix/v0.4.1/stable/cherry-pick-abc1234
       );
 
       expect(result.success).toBe(true);
-      expect(result.stdout).toContain(
-        '❌ **[Step 2/4] Patch creation failed!**',
-      );
+      expect(result.stdout).toContain('**[Step 2/4] Patch creation failed!**');
     });
   });
 });

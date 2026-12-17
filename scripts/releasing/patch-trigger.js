@@ -192,17 +192,17 @@ async function main() {
   console.log(`Dry run: ${isDryRun}`);
 
   if (testMode) {
-    console.log('\n🧪 TEST MODE - No API calls will be made');
-    console.log('\n📋 Parsed Results:');
+    console.log('\n[TEST MODE] No API calls will be made');
+    console.log('\nParsed Results:');
     console.log(`  - Branch: ${headRef}`);
     console.log(
-      `  - Channel: ${channel} → npm tag: ${channel === 'stable' ? 'latest' : 'preview'}`,
+      `  - Channel: ${channel} -> npm tag: ${channel === 'stable' ? 'latest' : 'preview'}`,
     );
     console.log(`  - Version: ${version}`);
     console.log(`  - Release ref: ${releaseRef}`);
     console.log(`  - Workflow: ${workflowId}`);
     console.log(`  - Dry run: ${isDryRun}`);
-    console.log('\n✅ Channel detection logic working correctly!');
+    console.log('\n[OK] Channel detection logic working correctly!');
     return;
   }
 
@@ -239,13 +239,13 @@ async function main() {
         env: { ...process.env, GH_TOKEN: process.env.GITHUB_TOKEN },
       });
 
-      console.log('✅ Workflow dispatch completed successfully');
+      console.log('[OK] Workflow dispatch completed successfully');
     } catch (e) {
-      console.error('❌ Failed to dispatch workflow:', e.message);
+      console.error('[ERROR] Failed to dispatch workflow:', e.message);
       throw e;
     }
   } else {
-    console.log('✅ Would trigger workflow with inputs:', {
+    console.log('[OK] Would trigger workflow with inputs:', {
       type: channel,
       dry_run: isDryRun.toString(),
       force_skip_tests: forceSkipTests.toString(),
@@ -259,18 +259,18 @@ async function main() {
     console.log(`Commenting on original PR ${originalPr}...`);
     const npmTag = channel === 'stable' ? 'latest' : 'preview';
 
-    const commentBody = `🚀 **[Step 3/4] Patch Release ${environment === 'prod' ? 'Waiting for Approval' : 'Triggered'}!**
+    const commentBody = `**[Step 3/4] Patch Release ${environment === 'prod' ? 'Waiting for Approval' : 'Triggered'}!**
 
-**📋 Release Details:**
+**Release Details:**
 - **Environment**: \`${environment}\`
-- **Channel**: \`${channel}\` → publishing to npm tag \`${npmTag}\`
+- **Channel**: \`${channel}\` -> publishing to npm tag \`${npmTag}\`
 - **Version**: \`${version}\`
-- **Hotfix PR**: Merged ✅
+- **Hotfix PR**: Merged
 - **Release Branch**: [\`${releaseRef}\`](https://github.com/${context.repo.owner}/${context.repo.repo}/tree/${releaseRef})
 
-**⏳ Status:** The patch release has been triggered${environment === 'prod' ? ' and is waiting for deployment approval. Please visit the specific workflow run link below and approve the deployment' : ''}. You'll receive another update when it completes.
+**Status:** The patch release has been triggered${environment === 'prod' ? ' and is waiting for deployment approval. Please visit the specific workflow run link below and approve the deployment' : ''}. You'll receive another update when it completes.
 
-**🔗 Track Progress:**
+**Track Progress:**
 - [View release workflow history](https://github.com/${context.repo.owner}/${context.repo.repo}/actions/workflows/${workflowId})
 - [This trigger workflow run](https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${runId})`;
 
@@ -296,9 +296,9 @@ async function main() {
           },
         );
 
-        console.log('✅ Comment posted successfully');
+        console.log('[OK] Comment posted successfully');
       } catch (e) {
-        console.error('❌ Failed to post comment:', e.message);
+        console.error('[ERROR] Failed to post comment:', e.message);
         // Don't throw here since the main workflow dispatch succeeded
       } finally {
         // Clean up temp directory and all its contents
@@ -308,14 +308,14 @@ async function main() {
             rmSync(tempDir, { recursive: true, force: true });
           } catch (cleanupError) {
             console.warn(
-              '⚠️ Failed to clean up temp directory:',
+              '[WARN] Failed to clean up temp directory:',
               cleanupError.message,
             );
           }
         }
       }
     } else {
-      console.log('✅ Would post comment:', commentBody);
+      console.log('[OK] Would post comment:', commentBody);
     }
   }
 

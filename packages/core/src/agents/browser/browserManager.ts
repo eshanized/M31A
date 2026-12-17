@@ -593,7 +593,7 @@ export class BrowserManager {
         sessionMode = 'isolated';
         coreEvents.emitFeedback(
           'info',
-          '🔒 Sandbox: Using isolated browser session for compatibility.',
+          'Sandbox: Using isolated browser session for compatibility.',
         );
       }
     }
@@ -629,12 +629,12 @@ export class BrowserManager {
         mcpArgs.push('--browser-url', browserUrl);
         coreEvents.emitFeedback(
           'info',
-          `🔒 Container sandbox: Connecting to Chrome via ${browserHost}:9222.`,
+          `Container sandbox: Connecting to Chrome via ${browserHost}:9222.`,
         );
       } else {
         mcpArgs.push('--autoConnect');
         const message =
-          '🔒 Browsing with your signed-in Chrome profile — cookies and saved logins will be visible to the agent.';
+          'Browsing with your signed-in Chrome profile — cookies and saved logins will be visible to the agent.';
         coreEvents.emitFeedback('info', message);
         coreEvents.emitConsoleLog('info', message);
       }

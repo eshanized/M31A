@@ -1809,8 +1809,8 @@ export const useM31aStream = (
       if (message) {
         addItem(
           {
-            type: 'info',
-            text: `⚠️  ${message}`,
+            type: 'warning',
+            text: message,
           },
           userMessageTimestamp,
         );

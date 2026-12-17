@@ -332,6 +332,7 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 | `ui.incrementalRendering` | `boolean` | `true` | नहीं |
 | `ui.showSpinner` | `boolean` | `true` | नहीं |
 | `ui.reducedMotion` | `boolean` | `false` | नहीं |
+| `ui.iconMode` | `enum` | `"nerd-font"` | नहीं |
 | `ui.loadingPhrases` | `enum` | `"off"` | नहीं |
 | `ui.errorVerbosity` | `enum` | `"low"` | नहीं |
 | `ui.customWittyPhrases` | `array` | `[]` | नहीं |

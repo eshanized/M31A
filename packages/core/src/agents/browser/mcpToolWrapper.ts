@@ -406,7 +406,7 @@ export function postProcessToolResult(
   if (isOverlayIssue && (toolName === 'click' || toolName.includes('click'))) {
     return (
       processedResult +
-      '\n\n⚠️ This action may have been blocked by an overlay, popup, or tooltip. ' +
+      '\n\nWARNING: This action may have been blocked by an overlay, popup, or tooltip. ' +
       'Look for close/dismiss buttons (×, Close, "Got it", "Accept") in the accessibility tree and click them first.'
     );
   }
@@ -418,7 +418,7 @@ export function postProcessToolResult(
   ) {
     return (
       processedResult +
-      '\n\n⚠️ The element reference is stale. Call take_snapshot to get fresh element uids.'
+      '\n\nWARNING: The element reference is stale. Call take_snapshot to get fresh element uids.'
     );
   }
 

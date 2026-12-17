@@ -18,7 +18,11 @@ import {
   coreEvents,
 } from '@m31a/core';
 
-import { MessageType, type HistoryItemMcpStatus } from '../types.js';
+import {
+  MessageType,
+  type HistoryItemInfo,
+  type HistoryItemMcpStatus,
+} from '../types.js';
 import {
   McpServerEnablementManager,
   normalizeServerId,
@@ -26,6 +30,7 @@ import {
 } from '../../config/mcp/mcpServerEnablement.js';
 import { loadSettings } from '../../config/settings.js';
 import { parseSlashCommand } from '../../utils/commands.js';
+import { getIconGlyph } from '../icons/index.js';
 
 const authCommand: SlashCommand = {
   name: 'auth',
@@ -120,8 +125,10 @@ const authCommand: SlashCommand = {
 
       context.ui.addItem({
         type: 'info',
-        text: `✅ Successfully authenticated with MCP server '${serverName}'!`,
-      });
+        text: `Successfully authenticated with MCP server '${serverName}'!`,
+        icon: `${getIconGlyph('success')} `,
+        color: 'green',
+      } as HistoryItemInfo);
 
       // Trigger tool re-discovery to pick up authenticated server
       const mcpClientManager = config.getMcpClientManager();

@@ -596,11 +596,11 @@ class TrackerVisualizeInvocation extends BaseToolInvocation<
       };
     }
 
-    const statusEmojis: Record<TaskStatus, string> = {
-      open: '⭕',
-      in_progress: '🚧',
-      blocked: '⛔',
-      closed: '✅',
+    const statusMarkers: Record<TaskStatus, string> = {
+      open: '[ ]',
+      in_progress: '[~]',
+      blocked: '[!]',
+      closed: '[x]',
     };
 
     const childrenMap = new Map<string, TrackerTask[]>();
@@ -631,7 +631,7 @@ class TrackerVisualizeInvocation extends BaseToolInvocation<
       visited.add(task.id);
 
       const indent = '  '.repeat(depth);
-      output += `${indent}${statusEmojis[task.status]} ${task.id} ${TASK_TYPE_LABELS[task.type]} ${task.title}\n`;
+      output += `${indent}${statusMarkers[task.status]} ${task.id} ${TASK_TYPE_LABELS[task.type]} ${task.title}\n`;
       if (task.dependencies.length > 0) {
         output += `${indent}  └─ Depends on: ${task.dependencies.join(', ')}\n`;
       }

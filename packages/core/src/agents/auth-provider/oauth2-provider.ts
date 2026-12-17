@@ -300,7 +300,7 @@ export class OAuth2AuthProvider extends BaseA2AAuthProvider {
 
     coreEvents.emitFeedback(
       'info',
-      `→ Opening your browser for OAuth sign-in...
+      `Opening your browser for OAuth sign-in...
 
 ` +
         `If the browser does not open, copy and paste this URL into your browser:
@@ -308,9 +308,9 @@ export class OAuth2AuthProvider extends BaseA2AAuthProvider {
         `${authUrl}
 
 ` +
-        `💡 TIP: Triple-click to select the entire URL, then copy and paste it into your browser.
+        `TIP: Triple-click to select the entire URL, then copy and paste it into your browser.
 ` +
-        `⚠️  Make sure to copy the COMPLETE URL - it may wrap across multiple lines.`,
+        `WARNING: Make sure to copy the COMPLETE URL - it may wrap across multiple lines.`,
     );
 
     try {
@@ -323,9 +323,7 @@ export class OAuth2AuthProvider extends BaseA2AAuthProvider {
     }
 
     const { code } = await callbackServer.response;
-    debugLogger.debug(
-      '✓ Authorization code received, exchanging for tokens...',
-    );
+    debugLogger.debug('Authorization code received, exchanging for tokens...');
 
     const tokenResponse = await exchangeCodeForToken(
       flowConfig,
@@ -343,7 +341,7 @@ export class OAuth2AuthProvider extends BaseA2AAuthProvider {
     this.cachedToken = token;
     await this.persistToken();
 
-    debugLogger.debug('✓ OAuth2 authentication successful! Token saved.');
+    debugLogger.debug('OAuth2 authentication successful! Token saved.');
     return token;
   }
 

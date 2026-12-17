@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { renderWithProviders } from '../../../test-utils/render.js';
 import { TabHeader, type Tab } from './TabHeader.js';
+import { Icons } from '../../icons/index.js';
 
 const MOCK_TABS: Tab[] = [
   { key: '0', header: 'Tab 1' },
@@ -52,8 +53,8 @@ describe('TabHeader', () => {
         <TabHeader tabs={MOCK_TABS} currentIndex={0} />,
       );
       const frame = lastFrame();
-      expect(frame).toContain('←');
-      expect(frame).toContain('→');
+      expect(frame).toContain(Icons.back);
+      expect(frame).toContain(Icons.delegation);
       expect(frame).toMatchSnapshot();
       unmount();
     });
@@ -63,8 +64,8 @@ describe('TabHeader', () => {
         <TabHeader tabs={MOCK_TABS} currentIndex={0} showArrows={false} />,
       );
       const frame = lastFrame();
-      expect(frame).not.toContain('←');
-      expect(frame).not.toContain('→');
+      expect(frame).not.toContain(Icons.back);
+      expect(frame).not.toContain(Icons.delegation);
       expect(frame).toMatchSnapshot();
       unmount();
     });
@@ -76,8 +77,7 @@ describe('TabHeader', () => {
         <TabHeader tabs={MOCK_TABS} currentIndex={0} />,
       );
       const frame = lastFrame();
-      // Default uncompleted icon is □
-      expect(frame).toContain('□');
+      expect(frame).toContain(Icons.pending);
       expect(frame).toMatchSnapshot();
       unmount();
     });
@@ -87,8 +87,8 @@ describe('TabHeader', () => {
         <TabHeader tabs={MOCK_TABS} currentIndex={0} showStatusIcons={false} />,
       );
       const frame = lastFrame();
-      expect(frame).not.toContain('□');
-      expect(frame).not.toContain('✓');
+      expect(frame).not.toContain(Icons.pending);
+      expect(frame).not.toContain(Icons.success);
       expect(frame).toMatchSnapshot();
       unmount();
     });
@@ -102,9 +102,12 @@ describe('TabHeader', () => {
         />,
       );
       const frame = lastFrame();
-      // Should have 2 checkmarks and 1 box
-      const checkmarkCount = (frame?.match(/✓/g) || []).length;
-      const boxCount = (frame?.match(/□/g) || []).length;
+      // Should have 2 checkmarks and 1 pending icon
+      const checkmarkCount = (
+        frame?.match(new RegExp(Icons.success, 'g')) || []
+      ).length;
+      const boxCount = (frame?.match(new RegExp(Icons.pending, 'g')) || [])
+        .length;
       expect(checkmarkCount).toBe(2);
       expect(boxCount).toBe(1);
       expect(frame).toMatchSnapshot();
@@ -120,8 +123,7 @@ describe('TabHeader', () => {
         <TabHeader tabs={tabsWithSpecial} currentIndex={0} />,
       );
       const frame = lastFrame();
-      // Special tab shows ≡ icon
-      expect(frame).toContain('≡');
+      expect(frame).toContain(Icons.planning);
       expect(frame).toMatchSnapshot();
       unmount();
     });
@@ -187,7 +189,7 @@ describe('TabHeader', () => {
         />,
       );
       const frame = lastFrame();
-      expect(frame).toContain('□');
+      expect(frame).toContain(Icons.pending);
       expect(frame).toMatchSnapshot();
       unmount();
     });

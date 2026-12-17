@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { renderWithProviders } from '../../test-utils/render.js';
 import { waitFor } from '../../test-utils/async.js';
 import { SidebarConfigDialog } from './SidebarConfigDialog.js';
+import { Icons } from '../icons/index.js';
 import { createMockSettings } from '../../test-utils/settings.js';
 import { ALL_ITEMS, resolveSidebarState } from '../../config/sidebarItems.js';
 import { act } from 'react';
@@ -48,7 +49,7 @@ describe('<SidebarConfigDialog />', () => {
     });
 
     await waitFor(() => {
-      expect(lastFrame()).toContain('[✓] workspace');
+      expect(lastFrame()).toContain(`[${Icons.success}] workspace`);
     });
   });
 
@@ -133,7 +134,9 @@ describe('<SidebarConfigDialog />', () => {
 
     await waitFor(() => {
       // It should now be checked and appear in the preview
-      expect(lastFrame()).toMatch(/> \[✓\] code-changes/);
+      expect(lastFrame()).toMatch(
+        new RegExp(`> \\[${Icons.success}\\] code-changes`),
+      );
       expect(lastFrame()).toContain('+12 -4');
     });
 
@@ -228,7 +231,9 @@ describe('<SidebarConfigDialog />', () => {
     }
 
     await waitFor(() => {
-      expect(lastFrame()).toMatch(/> \[✓\] Show sidebar labels/);
+      expect(lastFrame()).toMatch(
+        new RegExp(`> \\[${Icons.success}\\] Show sidebar labels`),
+      );
     });
 
     // Toggle it off
@@ -294,8 +299,8 @@ describe('<SidebarConfigDialog />', () => {
     });
 
     await waitFor(() => {
-      expect(lastFrame()).toContain('[✓] workspace');
-      expect(lastFrame()).toContain('[✓] git-branch');
+      expect(lastFrame()).toContain(`[${Icons.success}] workspace`);
+      expect(lastFrame()).toContain(`[${Icons.success}] git-branch`);
     });
   });
 
@@ -325,7 +330,9 @@ describe('<SidebarConfigDialog />', () => {
     });
 
     await waitFor(() => {
-      expect(lastFrame()).toMatch(/> \[✓\] Skill Activity/);
+      expect(lastFrame()).toMatch(
+        new RegExp(`> \\[${Icons.success}\\] Skill Activity`),
+      );
       expect(lastFrame()).toContain('react-patterns · Loaded');
     });
     unmount();

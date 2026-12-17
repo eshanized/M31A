@@ -25,6 +25,7 @@ import {
   requestConsentInteractive,
   skillsConsentString,
 } from '../utils/interactiveConsent.js';
+import { getIconGlyph } from '../icons/index.js';
 
 async function activityAction(context: CommandContext): Promise<void> {
   const recordingService = context.services.agentContext?.config
@@ -427,7 +428,7 @@ async function reloadAction(
     context.ui.addItem({
       type: 'info',
       text: successText,
-      icon: '✓ ',
+      icon: `${getIconGlyph('success')} `,
       color: 'green',
     } as HistoryItemInfo);
   } catch (error) {

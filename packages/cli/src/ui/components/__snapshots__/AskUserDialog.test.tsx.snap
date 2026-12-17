@@ -5,7 +5,7 @@ exports[`AskUserDialog > Choice question placeholder > uses default placeholder 
 
   1.  TypeScript
   2.  JavaScript
-● 3.  Enter a custom value                                                      
+ 3.  Enter a custom value                                                      
 
 Enter to submit · Esc to cancel
 "
@@ -16,7 +16,7 @@ exports[`AskUserDialog > Choice question placeholder > uses placeholder for "Oth
 
   1.  TypeScript
   2.  JavaScript
-● 3.  Type another language...                                                  
+ 3.  Type another language...                                                  
 
 Enter to submit · Esc to cancel
 "
@@ -25,14 +25,14 @@ Enter to submit · Esc to cancel
 exports[`AskUserDialog > Scroll Arrows (useAlternateBuffer: false) > shows scroll arrows correctly when useAlternateBuffer is false 1`] = `
 "Choose an option
 
-▲
-●  1.  Option 1                                                                 
+
+  1.  Option 1                                                                 
        Description 1                                                            
    2.  Option 2
        Description 2
    3.  Option 3
        Description 3
-▼
+
 
 Enter to select · ↑/↓ to navigate · Esc to cancel
 "
@@ -41,14 +41,14 @@ Enter to select · ↑/↓ to navigate · Esc to cancel
 exports[`AskUserDialog > Scroll Arrows (useAlternateBuffer: true) > shows scroll arrows correctly when useAlternateBuffer is true 1`] = `
 "Choose an option
 
-▲
-●  1.  Option 1                                                                 
+
+  1.  Option 1                                                                 
        Description 1                                                            
    2.  Option 2
        Description 2
    3.  Option 3
        Description 3
-▼
+
 
 Enter to select · ↑/↓ to navigate · Esc to cancel
 "
@@ -85,14 +85,14 @@ Enter to submit · Esc to cancel
 `;
 
 exports[`AskUserDialog > allows navigating to Review tab and back 1`] = `
-"← □ Tests │ □ Docs │ ≡ Review →
+"  Tests │  Docs │  Review 
 
 Review your answers:
 
-⚠ You have 2 unanswered questions
+ You have 2 unanswered questions
 
-Tests → (not answered)
-Docs → (not answered)
+Tests  (not answered)
+Docs  (not answered)
 
 Enter to submit · Tab/Shift+Tab to edit answers · Esc to cancel
 "
@@ -101,7 +101,7 @@ Enter to submit · Tab/Shift+Tab to edit answers · Esc to cancel
 exports[`AskUserDialog > hides progress header for single question 1`] = `
 "Which authentication method should we use?
 
-● 1.  OAuth 2.0                                                                                                         
+ 1.  OAuth 2.0                                                                                                         
       Industry standard, supports SSO                                                                                   
   2.  JWT tokens
       Stateless, good for APIs
@@ -114,7 +114,7 @@ Enter to select · ↑/↓ to navigate · Esc to cancel
 exports[`AskUserDialog > indents multi-line descriptions correctly 1`] = `
 "Single choice?
 
-● 1.  Option 1                          
+ 1.  Option 1                          
       This is a very long description   
       that is expected to wrap onto     
       multiple lines in a narrow        
@@ -131,7 +131,7 @@ exports[`AskUserDialog > indents multi-line descriptions correctly in multi-sele
 "Multi-select?
 (Select all that apply)
 
-● 1. [ ] Option 1                       
+ 1. [ ] Option 1                       
          This is a very long description
          that is expected to wrap onto  
          multiple lines in a narrow     
@@ -150,7 +150,7 @@ to cancel
 exports[`AskUserDialog > renders question and options 1`] = `
 "Which authentication method should we use?
 
-● 1.  OAuth 2.0                                                                                                         
+ 1.  OAuth 2.0                                                                                                         
       Industry standard, supports SSO                                                                                   
   2.  JWT tokens
       Stateless, good for APIs
@@ -161,11 +161,11 @@ Enter to select · ↑/↓ to navigate · Esc to cancel
 `;
 
 exports[`AskUserDialog > shows Review tab in progress header for multiple questions 1`] = `
-"← □ Framework │ □ Styling │ ≡ Review →
+"  Framework │  Styling │  Review 
 
 Which framework?
 
-● 1.  React                                                                                                             
+ 1.  React                                                                                                             
       Component library                                                                                                 
   2.  Vue
       Progressive framework
@@ -178,7 +178,7 @@ Enter to select · ←/→ to switch questions · Esc to cancel
 exports[`AskUserDialog > shows keyboard hints 1`] = `
 "Which authentication method should we use?
 
-● 1.  OAuth 2.0                                                                                                         
+ 1.  OAuth 2.0                                                                                                         
       Industry standard, supports SSO                                                                                   
   2.  JWT tokens
       Stateless, good for APIs
@@ -189,11 +189,11 @@ Enter to select · ↑/↓ to navigate · Esc to cancel
 `;
 
 exports[`AskUserDialog > shows progress header for multiple questions 1`] = `
-"← □ Database │ □ ORM │ ≡ Review →
+"  Database │  ORM │  Review 
 
 Which database should we use?
 
-● 1.  PostgreSQL                                                                                                        
+ 1.  PostgreSQL                                                                                                        
       Relational database                                                                                               
   2.  MongoDB
       Document database
@@ -204,14 +204,14 @@ Enter to select · ←/→ to switch questions · Esc to cancel
 `;
 
 exports[`AskUserDialog > shows warning for unanswered questions on Review tab 1`] = `
-"← □ License │ □ README │ ≡ Review →
+"  License │  README │  Review 
 
 Review your answers:
 
-⚠ You have 2 unanswered questions
+ You have 2 unanswered questions
 
-License → (not answered)
-README → (not answered)
+License  (not answered)
+README  (not answered)
 
 Enter to submit · Tab/Shift+Tab to edit answers · Esc to cancel
 "
@@ -223,7 +223,7 @@ exports[`AskUserDialog > verifies "All of the above" visual state with snapshot 
 
   1. [x] TypeScript
   2. [x] ESLint
-● 3. [x] All of the above                                                                                               
+ 3. [x] All of the above                                                                                               
          Select all options                                                                                             
   4. [ ] Enter a custom value
    Done

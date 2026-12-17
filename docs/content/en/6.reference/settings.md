@@ -346,6 +346,7 @@ This generated index lists every documented leaf setting, its schema type, defau
 | `ui.incrementalRendering` | `boolean` | `true` | No |
 | `ui.showSpinner` | `boolean` | `true` | No |
 | `ui.reducedMotion` | `boolean` | `false` | No |
+| `ui.iconMode` | `enum` | `"nerd-font"` | No |
 | `ui.loadingPhrases` | `enum` | `"off"` | No |
 | `ui.errorVerbosity` | `enum` | `"low"` | No |
 | `ui.customWittyPhrases` | `array` | `[]` | No |

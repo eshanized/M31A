@@ -14,6 +14,7 @@ import {
   formatToolArgs,
 } from './SubagentProgressDisplay.js';
 import { useOverflowActions } from '../../contexts/OverflowContext.js';
+import { Icon, getIconGlyph, useIconMode } from '../../icons/index.js';
 
 export interface SubagentGroupDisplayProps {
   toolCalls: IndividualToolCallDisplay[];
@@ -38,6 +39,8 @@ export const SubagentGroupDisplay: React.FC<SubagentGroupDisplayProps> = ({
   const overflowActions = useOverflowActions();
   const uniqueId = useId();
   const overflowId = `subagent-${uniqueId}`;
+  const iconMode = useIconMode();
+  const thinkingGlyph = getIconGlyph('thinking', iconMode);
 
   useEffect(() => {
     if (isExpandable && overflowActions) {
@@ -175,7 +178,7 @@ export const SubagentGroupDisplay: React.FC<SubagentGroupDisplayProps> = ({
       paddingBottom={0}
     >
       <Box flexDirection="row" gap={1} marginBottom={isExpanded ? 1 : 0}>
-        <Text color={theme.text.secondary}>≡</Text>
+        <Icon name="planning" color={theme.text.secondary} />
         <Text bold color={theme.text.primary}>
           {headerText}
         </Text>
@@ -256,17 +259,22 @@ export const SubagentGroupDisplay: React.FC<SubagentGroupDisplayProps> = ({
             const state = progress.state ?? SubagentState.RUNNING;
             switch (state) {
               case SubagentState.RUNNING:
-                return <Text color={theme.text.primary}>!</Text>;
+                return <Icon name="running" color={theme.text.primary} />;
               case SubagentState.COMPLETED:
-                return <Text color={theme.status.success}>✓</Text>;
+                return <Icon name="success" color={theme.status.success} />;
               case SubagentState.CANCELLED:
-                return <Text color={theme.status.warning}>ℹ</Text>;
+                return <Icon name="info" color={theme.status.warning} />;
               case SubagentState.TIMED_OUT:
-                return <Text color={theme.status.warning}>⌛</Text>;
+                return <Icon name="timedOut" color={theme.status.warning} />;
               case SubagentState.ERROR:
-                return <Text color={theme.status.error}>✗</Text>;
+                return <Icon name="error" color={theme.status.error} />;
               case SubagentState.NEEDS_CLARIFICATION:
-                return <Text color={theme.status.warning}>?</Text>;
+                return (
+                  <Icon
+                    name="waitingForApproval"
+                    color={theme.status.warning}
+                  />
+                );
               default:
                 return checkExhaustive(state);
             }
@@ -276,7 +284,9 @@ export const SubagentGroupDisplay: React.FC<SubagentGroupDisplayProps> = ({
             toolCall.callId,
             progress.agentName,
             renderStatusIcon(),
-            lastActivity?.type === 'thought' ? `💭 ${content}` : content,
+            lastActivity?.type === 'thought'
+              ? `${thinkingGlyph} ${content}`
+              : content,
             displayArgs,
           );
         }

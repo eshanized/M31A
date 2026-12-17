@@ -8,6 +8,7 @@ import { UpdateNotification } from './UpdateNotification.js';
 import { persistentState } from '../../utils/persistentState.js';
 import { useKeypress } from '../hooks/useKeypress.js';
 import { KeypressPriority } from '../contexts/KeypressContext.js';
+import { Icon } from '../icons/index.js';
 
 import { M31A_DIR, Storage, homedir, WarningPriority } from '@m31a/core';
 
@@ -140,7 +141,11 @@ export const Notifications = () => {
           {visibleWarnings.map((warning, index) => (
             <Box key={index} flexDirection="row">
               <Box width={3}>
-                <Text color={theme.status.warning}>⚠ </Text>
+                <Icon
+                  name="warning"
+                  color={theme.status.warning}
+                  trailingSpace
+                />
               </Box>
               <Box flexGrow={1}>
                 <Text color={theme.status.warning}>{warning.message}</Text>

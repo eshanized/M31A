@@ -326,7 +326,7 @@ describe('eval-report utility', () => {
       const formatted = formatReportSummary(summary, '/repo');
       expect(formatted).toContain('Model: test-model');
       expect(formatted).toContain(
-        '✓ [ALWAYS_PASSES] should work — 100.0% (1/1)',
+        '[PASS] [ALWAYS_PASSES] should work - 100.0% (1/1)',
       );
       expect(formatted).toContain('[evals/test.eval.ts]');
     });

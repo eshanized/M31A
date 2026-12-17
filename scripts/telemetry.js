@@ -26,7 +26,7 @@ function loadSettings(filePath) {
     }
   } catch (e) {
     console.warn(
-      `⚠️ Warning: Could not parse settings file at ${filePath}: ${e.message}`,
+      `[WARN] Could not parse settings file at ${filePath}: ${e.message}`,
     );
   }
   return undefined;
@@ -46,10 +46,10 @@ if (targetArg) {
   const potentialTarget = targetArg.split('=')[1];
   if (allowedTargets.includes(potentialTarget)) {
     target = potentialTarget;
-    console.log(`⚙️  Using command-line target: ${target}`);
+    console.log(`[INFO] Using command-line target: ${target}`);
   } else {
     console.error(
-      `🛑 Error: Invalid target '${potentialTarget}'. Allowed targets are: ${allowedTargets.join(
+      `[ERROR] Invalid target '${potentialTarget}'. Allowed targets are: ${allowedTargets.join(
         ', ',
       )}.`,
     );
@@ -60,11 +60,11 @@ if (targetArg) {
   allowedTargets.includes(telemetrySettings.target)
 ) {
   console.log(
-    `⚙️ Using telemetry target from settings.json: ${telemetrySettings.target}`,
+    `[INFO] Using telemetry target from settings.json: ${telemetrySettings.target}`,
   );
 } else if (telemetrySettings?.target) {
   console.warn(
-    `⚠️ Unsupported telemetry target '${telemetrySettings.target}' in settings.json; falling back to 'local'.`,
+    `[WARN] Unsupported telemetry target '${telemetrySettings.target}' in settings.json; falling back to 'local'.`,
   );
   target = 'local';
 }
@@ -76,7 +76,7 @@ const targetScripts = {
 const scriptPath = join(projectRoot, 'scripts', targetScripts[target]);
 
 try {
-  console.log(`🚀 Running telemetry script for target: ${target}.`);
+  console.log(`[INFO] Running telemetry script for target: ${target}.`);
   const env = { ...process.env };
 
   execFileSync('node', [scriptPath], {
@@ -85,7 +85,7 @@ try {
     env,
   });
 } catch (error) {
-  console.error(`🛑 Failed to run telemetry script for target: ${target}`);
+  console.error(`[ERROR] Failed to run telemetry script for target: ${target}`);
   console.error(error);
   process.exit(1);
 }

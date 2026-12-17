@@ -5,6 +5,7 @@ import { createMockSettings } from '../../test-utils/settings.js';
 import { makeFakeConfig } from '@m31a/core';
 import { waitFor } from '../../test-utils/async.js';
 import { AskUserDialog } from './AskUserDialog.js';
+import { Icons } from '../icons/index.js';
 import { QuestionType, type Question } from '@m31a/core';
 import { UIStateContext, type UIState } from '../contexts/UIStateContext.js';
 
@@ -350,14 +351,14 @@ describe('AskUserDialog', () => {
         await waitFor(async () => {
           if (expectedArrows) {
             await waitUntilReady();
-            expect(lastFrame()).toContain('▲');
+            expect(lastFrame()).toContain(Icons.chevronUp);
             await waitUntilReady();
-            expect(lastFrame()).toContain('▼');
+            expect(lastFrame()).toContain(Icons.collapse);
           } else {
             await waitUntilReady();
-            expect(lastFrame()).not.toContain('▲');
+            expect(lastFrame()).not.toContain(Icons.chevronUp);
             await waitUntilReady();
-            expect(lastFrame()).not.toContain('▼');
+            expect(lastFrame()).not.toContain(Icons.collapse);
           }
           await waitUntilReady();
           expect(lastFrame()).toMatchSnapshot();
@@ -1320,11 +1321,11 @@ describe('AskUserDialog', () => {
       },
     );
 
-    // With height 5 and alternate buffer disabled, it should show scroll arrows (▲)
+    // With height 5 and alternate buffer disabled, it should show scroll arrows
     await waitUntilReady();
-    expect(lastFrame()).toContain('▲');
+    expect(lastFrame()).toContain(Icons.chevronUp);
     await waitUntilReady();
-    expect(lastFrame()).toContain('▼');
+    expect(lastFrame()).toContain(Icons.collapse);
   });
 
   it('does NOT truncate the question when in alternate buffer mode even with small height', async () => {

@@ -2,13 +2,15 @@ import type React from 'react';
 import { Text } from 'ink';
 import { theme } from '../../semantic-colors.js';
 import { MessageFrame } from './MessageFrame.js';
+import { getIconGlyph, useIconMode } from '../../icons/index.js';
 
 interface ErrorMessageProps {
   text: string;
 }
 
 export const ErrorMessage: React.FC<ErrorMessageProps> = ({ text }) => {
-  const prefix = '✕ ';
+  const iconMode = useIconMode();
+  const prefix = `${getIconGlyph('error', iconMode)} `;
 
   return (
     <MessageFrame

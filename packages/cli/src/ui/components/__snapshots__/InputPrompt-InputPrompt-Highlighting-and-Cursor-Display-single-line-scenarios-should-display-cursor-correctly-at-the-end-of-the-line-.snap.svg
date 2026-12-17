@@ -5,7 +5,7 @@
   <rect width="920" height="71" fill="#000000" />
   <g transform="translate(10, 10)">
     <text x="0" y="2" fill="#6cb4eb" textLength="900" lengthAdjust="spacingAndGlyphs">━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</text>
-    <text x="9" y="19" fill="#8ccf7e" textLength="18" lengthAdjust="spacingAndGlyphs" font-weight="bold">❯ </text>
+    <text x="9" y="19" fill="#8ccf7e" textLength="18" lengthAdjust="spacingAndGlyphs" font-weight="bold"> </text>
     <text x="27" y="19" fill="#edf2ee" textLength="45" lengthAdjust="spacingAndGlyphs">hello</text>
     <rect x="72" y="17" width="9" height="17" fill="#ffffff" />
     <text x="0" y="36" fill="#6cb4eb" textLength="900" lengthAdjust="spacingAndGlyphs">━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━</text>

@@ -3,6 +3,7 @@ import { theme } from '../semantic-colors.js';
 import { ExpandableText, MAX_WIDTH } from './shared/ExpandableText.js';
 import { CommandKind } from '../commands/types.js';
 import { sanitizeForDisplay } from '../utils/textUtils.js';
+import { Icon } from '../icons/index.js';
 
 export interface Suggestion {
   label: string;
@@ -75,7 +76,7 @@ export function SuggestionsDisplay({
 
   return (
     <Box flexDirection="column" paddingX={1} width={width}>
-      {scrollOffset > 0 && <Text color={theme.text.primary}>▲</Text>}
+      {scrollOffset > 0 && <Icon name="chevronUp" color={theme.text.primary} />}
 
       {visibleSuggestions.map((suggestion, index) => {
         const originalIndex = startIndex + index;
@@ -141,7 +142,11 @@ export function SuggestionsDisplay({
               {isActive && isLong && (
                 <Box width={3} flexShrink={0}>
                   <Text color={theme.text.secondary}>
-                    {isExpanded ? ' ← ' : ' → '}
+                    {' '}
+                    <Icon
+                      name={isExpanded ? 'back' : 'delegation'}
+                      color={theme.text.secondary}
+                    />{' '}
                   </Text>
                 </Box>
               )}
@@ -150,7 +155,7 @@ export function SuggestionsDisplay({
         );
       })}
       {endIndex < suggestions.length && (
-        <Text color={theme.text.secondary}>▼</Text>
+        <Icon name="collapse" color={theme.text.secondary} />
       )}
       {suggestions.length > MAX_SUGGESTIONS_TO_SHOW && (
         <Text color={theme.text.secondary}>

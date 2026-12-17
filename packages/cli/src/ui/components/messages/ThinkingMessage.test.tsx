@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { renderWithProviders } from '../../../test-utils/render.js';
 import { ThinkingMessage } from './ThinkingMessage.js';
 import React from 'react';
+import { Icons } from '../../icons/index.js';
 
 describe('ThinkingMessage', () => {
   it('renders subject line with vertical rule and "Thinking..." header', async () => {
@@ -202,7 +203,9 @@ describe('ThinkingMessage', () => {
     );
     await withSubject.waitUntilReady();
     const subjectOutput = withSubject.lastFrame();
-    expect(subjectOutput).toContain('▸ Thinking: Planning (142 tokens)');
+    expect(subjectOutput).toContain(
+      `${Icons.thinking} Thinking: Planning (142 tokens)`,
+    );
     expect(subjectOutput).not.toContain('Checking files');
     withSubject.unmount();
 
@@ -216,7 +219,9 @@ describe('ThinkingMessage', () => {
       />,
     );
     await withoutSubject.waitUntilReady();
-    expect(withoutSubject.lastFrame()).toContain('▸ Thinking (1 token)');
+    expect(withoutSubject.lastFrame()).toContain(
+      `${Icons.thinking} Thinking (1 token)`,
+    );
     withoutSubject.unmount();
 
     const nonFirst = await renderWithProviders(

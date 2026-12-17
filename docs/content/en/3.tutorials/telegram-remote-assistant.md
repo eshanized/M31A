@@ -100,16 +100,16 @@ Send `/start` at any time to reopen your interactive dashboard (`Workspaces`, `S
 
 ## Step 5: Inspect workspaces and run a read-only task
 
-1. Tap **📁 Workspaces** (or send `/workspaces`) to verify your repository appears with `✅ (selected)`.
+1. Tap **Workspaces** (or send `/workspaces`) to verify your repository appears as `(selected)`.
 2. Send any plain text message — no `/task` prefix required:
    ```text
    Read package.json and list the workspaces defined in this repository.
    ```
 3. Watch M31A reply with:
-   - **🚀 Task Accepted** (with inline **Check Status** and **Cancel Task** buttons)
+   - **Task Accepted** (with inline **Check Status** and **Cancel Task** buttons)
    - Live progress edits while M31A runs
-   - **✅ M31A Task Completed** with a summary and **📄 Full Result** / **📝 Summary** buttons.
-4. Tap **📄 Full Result** (or send `/result`) and **📊 Status** (or send `/status`) to inspect results and ACP status.
+   - **M31A Task Completed** with a summary and **Full Result** / **Summary** buttons.
+4. Tap **Full Result** (or send `/result`) and **Status** (or send `/status`) to inspect results and ACP status.
 
 ## Step 6: Approve or reject a tool permission request inline
 
@@ -119,21 +119,21 @@ Ask M31A to perform an operation gated by M31A's approval policy:
 Run git status and tell me the current branch and modified files.
 ```
 
-M31A pauses execution and delivers a **🔐 M31A Permission Request** card to Telegram with:
+M31A pauses execution and delivers an **M31A Permission Request** card to Telegram with:
 
 - Operation details and target
 - A countdown timer (`default: 300s`)
-- Inline **✅ Allow once** and **🛑 Reject** buttons
+- Inline **Allow once** and **Reject** buttons
 
-Tap **✅ Allow once**. M31A updates the card immediately, runs `git status` locally on your workstation via ACP, and sends the completed answer back to Telegram.
+Tap **Allow once**. M31A updates the card immediately, runs `git status` locally on your workstation via ACP, and sends the completed answer back to Telegram.
 
-*(Try asking M31A to create a scratch file in `/tmp` and tap **🛑 Reject** to verify rejection blocks execution safely.)*
+*(Try asking M31A to create a scratch file in `/tmp` and tap **Reject** to verify rejection blocks execution safely.)*
 
 ## Step 7: Cancel tasks and resume sessions across restarts
 
-1. Start a longer analysis prompt and tap **🛑 Cancel Task** (or send `/cancel`) mid-run to test ACP `session/cancel`.
+1. Start a longer analysis prompt and tap **Cancel Task** (or send `/cancel`) mid-run to test ACP `session/cancel`.
 2. Stop **Terminal 2** (`Ctrl+C`), then reconnect (`m31a remote connect --cloud-url http://127.0.0.1:8787`).
-3. In Telegram, send `/sessions` and tap **▶️ Resume `<id>`** on your earlier session — M31A reloads the conversation from local session storage via ACP `loadSession` so you can continue where you left off.
+3. In Telegram, send `/sessions` and tap **Resume `<id>`** on your earlier session — M31A reloads the conversation from local session storage via ACP `loadSession` so you can continue where you left off.
 
 ## Step 8: Clean up and revoke access
 

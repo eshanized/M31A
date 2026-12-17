@@ -18,6 +18,7 @@ import { deriveItemsFromLegacySettings } from '../../config/sidebarItems.js';
 import { formatCompactTokenCount } from '../utils/formatters.js';
 import { formatApprovalModeLabel } from './ApprovalModeIndicator.js';
 import { McpSidebarSection } from './McpSidebarSection.js';
+import { Icon, getIconGlyph, useIconMode } from '../icons/index.js';
 
 interface SidebarProps {
   width: number;
@@ -133,6 +134,8 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
     compact,
   );
   const reducedMotion = useReducedMotion();
+  const iconMode = useIconMode();
+  const checkGlyph = getIconGlyph('success', iconMode);
 
   if (isScreenReaderEnabled) {
     return null;
@@ -197,7 +200,7 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
       <Box flexDirection="column" width="100%">
         <Box flexDirection="row" justifyContent="space-between" width="100%">
           <Text>
-            <Text color={theme.text.accent}>◈ </Text>
+            <Icon name="agent" color={theme.text.accent} trailingSpace />
             <Text bold color={theme.text.primary}>
               M31A
             </Text>
@@ -215,7 +218,7 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
             {!isProviderConfigured
               ? 'SETUP'
               : keyPresent
-                ? `${providerBadge} · key ✓`
+                ? `${providerBadge} · key ${checkGlyph}`
                 : `${providerBadge} · no key`}
           </Text>
         </Box>
@@ -321,7 +324,9 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
                     wrap="truncate-end"
                   >
                     {configuredKeys.length > 0
-                      ? configuredKeys.map((p) => `${p.badge} ✓`).join(' · ')
+                      ? configuredKeys
+                          .map((p) => `${p.badge} ${checkGlyph}`)
+                          .join(' · ')
                       : `0/${providerStatuses.length} keys`}
                   </Text>
                 </Box>
@@ -339,7 +344,7 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
                 )}
                 {providerStatuses.map((provider) => {
                   const statusLabel = provider.configured
-                    ? 'key ✓'
+                    ? `key ${checkGlyph}`
                     : provider.requiresApiKey
                       ? 'no key'
                       : 'optional';
@@ -363,9 +368,18 @@ const SidebarInner: React.FC<SidebarProps> = ({ width, compact = false }) => {
                         }
                         wrap="truncate-end"
                       >
-                        {provider.active
-                          ? `• ${provider.displayName}`
-                          : provider.displayName}
+                        {provider.active ? (
+                          <>
+                            <Icon
+                              name="active"
+                              color={theme.text.primary}
+                              trailingSpace
+                            />
+                            {provider.displayName}
+                          </>
+                        ) : (
+                          provider.displayName
+                        )}
                       </Text>
                       <Box flexShrink={0} marginLeft={1}>
                         <Text color={statusColor}>{statusLabel}</Text>

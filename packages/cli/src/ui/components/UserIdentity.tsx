@@ -9,6 +9,7 @@ import {
   type Config,
 } from '@m31a/core';
 import { hasActiveProviderKey } from './statusColumns.js';
+import { getIconGlyph } from '../icons/index.js';
 
 interface UserIdentityProps {
   config: Config;
@@ -38,17 +39,19 @@ export function getProviderSummary(config: Config): ProviderSummary | null {
     activeProvider === NVIDIA_NIM_PROVIDER_ID;
   if (isNim) {
     const hasKey = hasActiveProviderKey(config);
+    const check = getIconGlyph('success');
     return {
       authType,
-      label: `NVIDIA NIM (${hasKey ? 'key ✓' : 'no key'})`,
+      label: `NVIDIA NIM (${hasKey ? `key ${check}` : 'no key'})`,
       isWarning: !hasKey,
     };
   }
   if (meta) {
     const hasKey = hasActiveProviderKey(config);
+    const check = getIconGlyph('success');
     return {
       authType,
-      label: `${meta.displayName} (${hasKey ? 'key ✓' : 'no key'})`,
+      label: `${meta.displayName} (${hasKey ? `key ${check}` : 'no key'})`,
       isWarning: meta.requiresApiKey && !hasKey,
     };
   }

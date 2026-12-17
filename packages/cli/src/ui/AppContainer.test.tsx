@@ -1415,7 +1415,7 @@ describe('AppContainer State Management', () => {
 
       expect(titleWrites).toHaveLength(1);
       expect(titleWrites[0][0]).toBe(
-        `\x1b]0;${'▸  Working… (workspace)'.padEnd(80, ' ')}\x07`,
+        `\x1b]0;${'▸  Working... (workspace)'.padEnd(80, ' ')}\x07`,
       );
       unmount();
     });
@@ -1578,7 +1578,7 @@ describe('AppContainer State Management', () => {
 
       expect(titleWrites).toHaveLength(1);
       expect(titleWrites[0][0]).toBe(
-        `\x1b]0;${'✋  Action Required (workspace)'.padEnd(80, ' ')}\x07`,
+        `\x1b]0;${'!  Action Required (workspace)'.padEnd(80, ' ')}\x07`,
       );
       unmount();
     });
@@ -1650,7 +1650,7 @@ describe('AppContainer State Management', () => {
           (call) => call[0].includes('\x1b]0;'),
         );
         const lastTitle = titleWritesDelayed[titleWritesDelayed.length - 1][0];
-        expect(lastTitle).toContain('✋  Action Required');
+        expect(lastTitle).toContain('!  Action Required');
 
         unmount();
       });
@@ -1704,7 +1704,7 @@ describe('AppContainer State Management', () => {
           (call) => call[0].includes('\x1b]0;'),
         );
         expect(titleWritesMid[titleWritesMid.length - 1][0]).not.toContain(
-          '✋  Action Required',
+          '!  Action Required',
         );
 
         // Fast-forward to 2 minutes (120000ms)
@@ -1716,7 +1716,7 @@ describe('AppContainer State Management', () => {
           (call) => call[0].includes('\x1b]0;'),
         );
         expect(titleWritesEnd[titleWritesEnd.length - 1][0]).toContain(
-          '⏲  Working…',
+          '~  Working...',
         );
 
         unmount();
@@ -1763,8 +1763,8 @@ describe('AppContainer State Management', () => {
           call[0].includes('\x1b]0;'),
         );
         const lastTitle = titleWrites[titleWrites.length - 1][0];
-        // Should show Working… (⏲) instead of Action Required (✋)
-        expect(lastTitle).toContain('⏲  Working…');
+        // Should show Working... (~) instead of Action Required (!)
+        expect(lastTitle).toContain('~  Working...');
 
         unmount();
       });
@@ -1834,7 +1834,7 @@ describe('AppContainer State Management', () => {
         );
         const lastTitle =
           titleWritesAfterOutput[titleWritesAfterOutput.length - 1][0];
-        expect(lastTitle).not.toContain('✋  Action Required');
+        expect(lastTitle).not.toContain('!  Action Required');
         expect(lastTitle).toContain('▸  Executing shell command');
 
         // Fast-forward another 40 seconds (Total 60s since last output)
@@ -1847,7 +1847,7 @@ describe('AppContainer State Management', () => {
           call[0].includes('\x1b]0;'),
         );
         const lastTitleFinal = titleWrites[titleWrites.length - 1][0];
-        expect(lastTitleFinal).toContain('✋  Action Required');
+        expect(lastTitleFinal).toContain('!  Action Required');
 
         unmount();
       });
@@ -1957,7 +1957,7 @@ describe('AppContainer State Management', () => {
 
       expect(titleWrites).toHaveLength(1);
       expect(titleWrites[0][0]).toBe(
-        `\x1b]0;${'▸  Working… (Custom M31A Title)'.padEnd(80, ' ')}\x07`,
+        `\x1b]0;${'▸  Working... (Custom M31A Title)'.padEnd(80, ' ')}\x07`,
       );
       unmount();
     });

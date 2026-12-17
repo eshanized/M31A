@@ -14,6 +14,7 @@ import {
 import { Table, type Column } from './Table.js';
 import { useSettings } from '../contexts/SettingsContext.js';
 import { getDisplayString, isAutoModel, LlmRole } from '@m31a/core';
+import { getIconGlyph } from '../icons/index.js';
 
 interface StatRowData {
   metric: string;
@@ -249,7 +250,9 @@ const ModelStatsDisplayInner: React.FC<ModelStatsDisplayProps> = ({
             bold={row.isSection}
             color={row.isSection ? theme.text.primary : theme.text.link}
           >
-            {row.isSubtle ? `  ↳ ${row.metric}` : row.metric}
+            {row.isSubtle
+              ? `  ${getIconGlyph('expand')} ${row.metric}`
+              : row.metric}
           </Text>
         ),
       },

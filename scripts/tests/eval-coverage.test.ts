@@ -429,7 +429,7 @@ describe('eval-coverage', () => {
       const report = formatCoverageReport(result);
 
       expect(report).toContain('Diagnostics');
-      expect(report).toContain('⚠');
+      expect(report).toContain('[WARN]');
       expect(report).toContain('Could not resolve policy');
     });
 
@@ -437,7 +437,7 @@ describe('eval-coverage', () => {
       const result = makeCoverageResult({ diagnostics: [] });
       const report = formatCoverageReport(result);
       expect(report).not.toContain('Diagnostics');
-      expect(report).not.toContain('⚠');
+      expect(report).not.toContain('[WARN]');
     });
 
     it('shows policy distribution inside file entries', () => {

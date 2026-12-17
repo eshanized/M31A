@@ -660,7 +660,7 @@ const SETTINGS_SCHEMA = {
         requiresRestart: false,
         default: true,
         description:
-          'Update the terminal window title with current status icons (Ready: ◈, Action Required: ✋, Working: ▸)',
+          'Update the terminal window title with current status indicators (Ready, Action Required, Working)',
         showInDialog: true,
       },
       showHomeDirectoryWarning: {
@@ -942,6 +942,25 @@ const SETTINGS_SCHEMA = {
           precedence over this setting.
         `,
         showInDialog: true,
+      },
+      iconMode: {
+        type: 'enum',
+        label: 'Icon Mode',
+        category: 'UI',
+        requiresRestart: false,
+        default: 'nerd-font',
+        description: oneLine`
+          Choose terminal icon presentation: "nerd-font" renders Nerd Font
+          glyphs (recommended with Cascadia Mono NF), while "ascii" renders
+          plain ASCII fallbacks for terminals without Nerd Font support. The
+          M31A_ICON_MODE environment variable takes precedence over this
+          setting.
+        `,
+        showInDialog: true,
+        options: [
+          { value: 'nerd-font', label: 'Nerd Font' },
+          { value: 'ascii', label: 'ASCII' },
+        ],
       },
       loadingPhrases: {
         type: 'enum',

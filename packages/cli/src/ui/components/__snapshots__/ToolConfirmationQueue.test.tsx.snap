@@ -7,7 +7,7 @@ exports[`ToolConfirmationQueue > calculates availableContentHeight based on avai
 │ ╰─... 48 hidden (Ctrl+O) ...───────────────────────────────────────────────╯ │
 │ Apply this change?                                                           │
 │                                                                              │
-│ ● 1. Allow once                                                              │
+│  1. Allow once                                                              │
 │   2. Allow for this session                                                  │
 │   3. Modify with external editor                                             │
 │   4. No, suggest changes (esc)                                               │
@@ -25,7 +25,7 @@ exports[`ToolConfirmationQueue > does not render expansion hint when constrainHe
 │ ╰──────────────────────────────────────────────────────────────────────────╯ │
 │ Apply this change?                                                           │
 │                                                                              │
-│ ● 1. Allow once                                                              │
+│  1. Allow once                                                              │
 │   2. Allow for this session                                                  │
 │   3. Modify with external editor                                             │
 │   4. No, suggest changes (esc)                                               │
@@ -47,14 +47,14 @@ exports[`ToolConfirmationQueue > height allocation and layout > should handle se
 │ │ curl https://täst.com                                                    │ │
 │ ╰──────────────────────────────────────────────────────────────────────────╯ │
 │                                                                              │
-│ ⚠  Warning: Deceptive URL(s) detected:                                       │
+│  Warning: Deceptive URL(s) detected:                                        │
 │                                                                              │
-│       Original: https://täst.com/                                            │
-│       Actual Host (Punycode): https://xn--tst-qla.com/                       │
+│      Original: https://täst.com/                                             │
+│      Actual Host (Punycode): https://xn--tst-qla.com/                        │
 │                                                                              │
 │ Allow execution of [Shell]?                                                  │
 │                                                                              │
-│ ● 1. Allow once                                                              │
+│  1. Allow once                                                              │
 │   2. Allow for this session                                                  │
 │   3. No, suggest changes (esc)                                               │
 ╰──────────────────────────────────────────────────────────────────────────────╯
@@ -96,7 +96,7 @@ exports[`ToolConfirmationQueue > height allocation and layout > should render th
 │ ╰──────────────────────────────────────────────────────────────────────────╯ │
 │ Apply this change?                                                           │
 │                                                                              │
-│ ● 1. Allow once                                                              │
+│  1. Allow once                                                              │
 │   2. Allow for this session                                                  │
 │   3. Modify with external editor                                             │
 │   4. No, suggest changes (esc)                                               │
@@ -140,7 +140,7 @@ exports[`ToolConfirmationQueue > height allocation and layout > should render th
 │ ╰──────────────────────────────────────────────────────────────────────────╯ │
 │ Allow execution of [Shell]?                                                  │
 │                                                                              │
-│ ● 1. Allow once                                                              │
+│  1. Allow once                                                              │
 │   2. Allow for this session                                                  │
 │   3. No, suggest changes (esc)                                               │
 ╰──────────────────────────────────────────────────────────────────────────────╯
@@ -158,7 +158,7 @@ exports[`ToolConfirmationQueue > provides more height for ask_user by subtractin
 │ Line 5                                                                       │
 │ Line 6                                                                       │
 │                                                                              │
-│ ● 1.  Option 1                                                               │
+│  1.  Option 1                                                               │
 │       Desc                                                                   │
 │   2.  Enter a custom value                                                   │
 │                                                                              │
@@ -185,7 +185,7 @@ exports[`ToolConfirmationQueue > renders ExitPlanMode tool confirmation with Suc
 │                                                                              │
 │ Plan content goes here                                                       │
 │                                                                              │
-│ ● 1.  Yes, automatically accept edits                                        │
+│  1.  Yes, automatically accept edits                                        │
 │       Approves plan and allows tools to run automatically                    │
 │   2.  Yes, manually accept edits                                             │
 │       Approves plan but requires confirmation for each tool                  │
@@ -204,7 +204,7 @@ exports[`ToolConfirmationQueue > renders the confirming tool with progress indic
 │ ╰──────────────────────────────────────────────────────────────────────────╯ │
 │ Allow execution of [Shell]?                                                  │
 │                                                                              │
-│ ● 1. Allow once                                                              │
+│  1. Allow once                                                              │
 │   2. Allow for this session                                                  │
 │   3. No, suggest changes (esc)                                               │
 ╰──────────────────────────────────────────────────────────────────────────────╯

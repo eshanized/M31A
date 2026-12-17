@@ -19,6 +19,7 @@ import {
 import { ScrollableList } from './shared/ScrollableList.js';
 import { ShowMoreLines } from './ShowMoreLines.js';
 import { useAlternateBuffer } from '../hooks/useAlternateBuffer.js';
+import { Icon } from '../icons/index.js';
 import { OverflowProvider } from '../contexts/OverflowContext.js';
 import {
   type Config,
@@ -1109,7 +1110,15 @@ export const InboxDialog: React.FC<InboxDialogProps> = ({
                     feedback.isError ? theme.status.error : theme.status.success
                   }
                 >
-                  {feedback.isError ? '✗ ' : '✓ '}
+                  <Icon
+                    name={feedback.isError ? 'error' : 'success'}
+                    color={
+                      feedback.isError
+                        ? theme.status.error
+                        : theme.status.success
+                    }
+                    trailingSpace
+                  />
                   {feedback.text}
                 </Text>
               </Box>
@@ -1182,7 +1191,15 @@ export const InboxDialog: React.FC<InboxDialogProps> = ({
                     feedback.isError ? theme.status.error : theme.status.success
                   }
                 >
-                  {feedback.isError ? '✗ ' : '✓ '}
+                  <Icon
+                    name={feedback.isError ? 'error' : 'success'}
+                    color={
+                      feedback.isError
+                        ? theme.status.error
+                        : theme.status.success
+                    }
+                    trailingSpace
+                  />
                   {feedback.text}
                 </Text>
               </Box>
@@ -1233,7 +1250,15 @@ export const InboxDialog: React.FC<InboxDialogProps> = ({
                     feedback.isError ? theme.status.error : theme.status.success
                   }
                 >
-                  {feedback.isError ? '✗ ' : '✓ '}
+                  <Icon
+                    name={feedback.isError ? 'error' : 'success'}
+                    color={
+                      feedback.isError
+                        ? theme.status.error
+                        : theme.status.success
+                    }
+                    trailingSpace
+                  />
                   {feedback.text}
                 </Text>
               </Box>
@@ -1318,7 +1343,15 @@ export const InboxDialog: React.FC<InboxDialogProps> = ({
                     feedback.isError ? theme.status.error : theme.status.success
                   }
                 >
-                  {feedback.isError ? '✗ ' : '✓ '}
+                  <Icon
+                    name={feedback.isError ? 'error' : 'success'}
+                    color={
+                      feedback.isError
+                        ? theme.status.error
+                        : theme.status.success
+                    }
+                    trailingSpace
+                  />
                   {feedback.text}
                 </Text>
               </Box>
@@ -1417,7 +1450,15 @@ export const InboxDialog: React.FC<InboxDialogProps> = ({
                         : theme.status.success
                     }
                   >
-                    {feedback.isError ? '✗ ' : '✓ '}
+                    <Icon
+                      name={feedback.isError ? 'error' : 'success'}
+                      color={
+                        feedback.isError
+                          ? theme.status.error
+                          : theme.status.success
+                      }
+                      trailingSpace
+                    />
                     {feedback.text}
                   </Text>
                 </Box>

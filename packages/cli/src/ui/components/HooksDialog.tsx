@@ -5,6 +5,7 @@ import { theme } from '../semantic-colors.js';
 import { useKeypress } from '../hooks/useKeypress.js';
 import { Command } from '../key/keyMatchers.js';
 import { useKeyMatchers } from '../hooks/useKeyMatchers.js';
+import { Icon } from '../icons/index.js';
 
 /**
  * Hook entry type matching HookRegistryEntry from core
@@ -161,7 +162,7 @@ export const HooksDialog: React.FC<HooksDialogProps> = ({
           {/* Scroll up indicator */}
           {showScrollUp && (
             <Box paddingLeft={2} minWidth={0}>
-              <Text color={theme.text.secondary}>▲</Text>
+              <Icon name="chevronUp" color={theme.text.secondary} />
             </Box>
           )}
 
@@ -223,7 +224,7 @@ export const HooksDialog: React.FC<HooksDialogProps> = ({
           {/* Scroll down indicator */}
           {showScrollDown && (
             <Box paddingLeft={2} minWidth={0}>
-              <Text color={theme.text.secondary}>▼</Text>
+              <Icon name="collapse" color={theme.text.secondary} />
             </Box>
           )}
 

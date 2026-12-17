@@ -25,6 +25,7 @@ import { ScrollableList } from '../shared/ScrollableList.js';
 import { COMPACT_TOOL_SUBVIEW_MAX_LINES } from '../../constants.js';
 import { useSettings } from '../../contexts/SettingsContext.js';
 import { useToolActions } from '../../contexts/ToolActionsContext.js';
+import { getIconGlyph, useIconMode } from '../../icons/index.js';
 
 const PAYLOAD_MARGIN_LEFT = 6;
 const PAYLOAD_BORDER_CHROME_WIDTH = 4; // paddingX=1 (2 cols) + borders (2 cols)
@@ -52,6 +53,7 @@ function getFileOpData(
   terminalWidth: number,
   availableTerminalHeight: number | undefined,
   isClickable: boolean,
+  arrow: string,
 ): ViewParts {
   const added =
     (diff.diffStat?.model_added_lines ?? 0) +
@@ -106,7 +108,7 @@ function getFileOpData(
     <Box flexDirection="row">
       {resultSummary && (
         <Text color={resultColor} wrap="truncate-end">
-          →{' '}
+          {arrow}{' '}
           <Text underline={isClickable}>
             {resultSummary.replace(/\n/g, ' ')}
           </Text>
@@ -139,7 +141,10 @@ function getFileOpData(
   return { description, summary, payload };
 }
 
-function getReadManyFilesData(result: ReadManyFilesResult): ViewParts {
+function getReadManyFilesData(
+  result: ReadManyFilesResult,
+  arrow: string,
+): ViewParts {
   const includePatterns = result.include?.join(', ') ?? '';
   const description = (
     <Text color={theme.text.secondary} wrap="truncate-end">
@@ -151,13 +156,18 @@ function getReadManyFilesData(result: ReadManyFilesResult): ViewParts {
   const summaryStr = `Read ${result.files.length} file(s)${
     skippedCount > 0 ? ` (${skippedCount} ignored)` : ''
   }`;
-  const summary = <Text color={theme.text.accent}>→ {summaryStr}</Text>;
+  const summary = (
+    <Text color={theme.text.accent}>
+      {arrow} {summaryStr}
+    </Text>
+  );
 
   return { description, summary, payload: undefined };
 }
 
 function getListDirectoryData(
   result: ListDirectoryResult,
+  arrow: string,
   originalDescription?: string,
 ): ViewParts {
   const description = originalDescription ? (
@@ -165,7 +175,11 @@ function getListDirectoryData(
       {originalDescription}
     </Text>
   ) : undefined;
-  const summary = <Text color={theme.text.accent}>→ {result.summary}</Text>;
+  const summary = (
+    <Text color={theme.text.accent}>
+      {arrow} {result.summary}
+    </Text>
+  );
 
   // For directory listings, we want NO payload in dense mode
   return { description, summary, payload: undefined };
@@ -173,16 +187,18 @@ function getListDirectoryData(
 
 function getListResultData(
   result: ListDirectoryResult | ReadManyFilesResult,
+  arrow: string,
   originalDescription?: string,
 ): ViewParts {
   if (isReadManyFilesResult(result)) {
-    return getReadManyFilesData(result);
+    return getReadManyFilesData(result, arrow);
   }
-  return getListDirectoryData(result, originalDescription);
+  return getListDirectoryData(result, arrow, originalDescription);
 }
 
 function getGenericSuccessData(
   resultDisplay: unknown,
+  arrow: string,
   originalDescription?: string,
 ): ViewParts {
   let summary: React.ReactNode;
@@ -198,23 +214,27 @@ function getGenericSuccessData(
     const flattened = resultDisplay.replace(/\n/g, ' ').trim();
     summary = (
       <Text color={theme.text.accent} wrap="truncate-end">
-        → {flattened}
+        {arrow} {flattened}
       </Text>
     );
   } else if (isGrepResult(resultDisplay)) {
     summary = (
       <Text color={theme.text.accent} wrap="truncate-end">
-        → {resultDisplay.summary}
+        {arrow} {resultDisplay.summary}
       </Text>
     );
   } else if (isTodoList(resultDisplay)) {
     summary = (
       <Text color={theme.text.accent} wrap="wrap">
-        → Todos updated
+        {arrow} Todos updated
       </Text>
     );
   } else if (hasPayloadResult(resultDisplay)) {
-    summary = <Text color={theme.text.accent}>→ {resultDisplay.summary}</Text>;
+    summary = (
+      <Text color={theme.text.accent}>
+        {arrow} {resultDisplay.summary}
+      </Text>
+    );
     payload = (
       <Box marginLeft={2}>
         <Text color={theme.text.secondary}>{resultDisplay.payload}</Text>
@@ -223,7 +243,7 @@ function getGenericSuccessData(
   } else {
     summary = (
       <Text color={theme.text.accent} wrap="wrap">
-        → Returned (possible empty result)
+        {arrow} Returned (possible empty result)
       </Text>
     );
   }
@@ -256,6 +276,8 @@ export const DenseToolMessage: React.FC<DenseToolMessageProps> = (props) => {
   } = props;
 
   const settings = useSettings();
+  const iconMode = useIconMode();
+  const arrow = getIconGlyph('delegation', iconMode);
   const isAlternateBuffer = useAlternateBuffer();
   const { isExpanded: isExpandedInContext, toggleExpansion } = useToolActions();
 
@@ -304,18 +326,19 @@ export const DenseToolMessage: React.FC<DenseToolMessageProps> = (props) => {
         terminalWidth,
         availableTerminalHeight,
         isAlternateBuffer,
+        arrow,
       );
     }
     if (isListResult(resultDisplay)) {
-      return getListResultData(resultDisplay, originalDescription);
+      return getListResultData(resultDisplay, arrow, originalDescription);
     }
 
     if (isGrepResult(resultDisplay)) {
-      return getGenericSuccessData(resultDisplay, originalDescription);
+      return getGenericSuccessData(resultDisplay, arrow, originalDescription);
     }
 
     if (status === CoreToolCallStatus.Success && resultDisplay) {
-      return getGenericSuccessData(resultDisplay, originalDescription);
+      return getGenericSuccessData(resultDisplay, arrow, originalDescription);
     }
     if (status === CoreToolCallStatus.Error) {
       const text =
@@ -324,7 +347,7 @@ export const DenseToolMessage: React.FC<DenseToolMessageProps> = (props) => {
           : 'Failed';
       const errorSummary = (
         <Text color={theme.status.error} wrap="truncate-end">
-          → {text}
+          {arrow} {text}
         </Text>
       );
       const descriptionText = originalDescription ? (
@@ -357,6 +380,7 @@ export const DenseToolMessage: React.FC<DenseToolMessageProps> = (props) => {
     availableTerminalHeight,
     originalDescription,
     isAlternateBuffer,
+    arrow,
   ]);
 
   const { description, summary } = viewParts;

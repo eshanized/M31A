@@ -1,4 +1,5 @@
 import { FULL_LABEL_WIDTH_BREAKPOINT } from './utils/isNarrowWidth.js';
+import { Icons } from './icons/registry.js';
 
 export const SHELL_COMMAND_NAME = 'Shell Command';
 
@@ -14,12 +15,12 @@ export const SHELL_FOCUS_HINT_DELAY_MS = 5000;
 
 // Tool status symbols used in ToolMessage component
 export const TOOL_STATUS = {
-  SUCCESS: '✓',
-  PENDING: 'o',
-  EXECUTING: '⊷',
-  CONFIRMING: '?',
-  CANCELED: '-',
-  ERROR: 'x',
+  SUCCESS: Icons.success,
+  PENDING: Icons.pending,
+  EXECUTING: Icons.running,
+  CONFIRMING: Icons.waitingForApproval,
+  CANCELED: Icons.cancelled,
+  ERROR: Icons.error,
 } as const;
 
 // Maximum number of MCP resources to display per server before truncating

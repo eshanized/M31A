@@ -7,6 +7,7 @@ import {
   type SelectionListItem,
 } from '../../hooks/useSelectionList.js';
 import { useMouseClick } from '../../hooks/useMouseClick.js';
+import { Icon, getIconGlyph, useIconMode } from '../../icons/index.js';
 
 export interface RenderItemContext {
   isSelected: boolean;
@@ -175,9 +176,12 @@ export function BaseSelectionList<
   wrapAround = true,
   focusKey,
   priority,
-  selectedIndicator = '●',
+  selectedIndicator,
   renderItem,
 }: BaseSelectionListProps<T, TItem>): React.JSX.Element {
+  const iconMode = useIconMode();
+  const effectiveSelectedIndicator =
+    selectedIndicator ?? getIconGlyph('active', iconMode);
   const { activeIndex, setActiveIndex } = useSelectionList({
     items,
     initialIndex,
@@ -221,15 +225,14 @@ export function BaseSelectionList<
     <Box flexDirection="column">
       {/* Use conditional coloring instead of conditional rendering */}
       {showArrows && (
-        <Text
+        <Icon
+          name="chevronUp"
           color={
             effectiveScrollOffset > 0
               ? theme.text.primary
               : theme.text.secondary
           }
-        >
-          ▲
-        </Text>
+        />
       )}
 
       {visibleItems.map((item, index) => {
@@ -244,7 +247,7 @@ export function BaseSelectionList<
             isSelected={isSelected}
             isFocused={isFocused}
             showNumbers={showNumbers}
-            selectedIndicator={selectedIndicator}
+            selectedIndicator={effectiveSelectedIndicator}
             numberColumnWidth={numberColumnWidth}
             onSelect={onSelect}
             setActiveIndex={setActiveIndex}
@@ -254,15 +257,14 @@ export function BaseSelectionList<
       })}
 
       {showArrows && (
-        <Text
+        <Icon
+          name="collapse"
           color={
             effectiveScrollOffset + maxItemsToShow < items.length
               ? theme.text.primary
               : theme.text.secondary
           }
-        >
-          ▼
-        </Text>
+        />
       )}
     </Box>
   );

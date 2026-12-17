@@ -374,8 +374,8 @@
         },
         "dynamicWindowTitle": {
           "title": "Dynamic Window Title",
-          "description": "Update the terminal window title with current status icons (Ready: ◈, Action Required: ✋, Working: ▸)",
-          "markdownDescription": "Update the terminal window title with current status icons (Ready: ◈, Action Required: ✋, Working: ▸)\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `true`",
+          "description": "Update the terminal window title with current status indicators (Ready, Action Required, Working)",
+          "markdownDescription": "Update the terminal window title with current status indicators (Ready, Action Required, Working)\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `true`",
           "default": true,
           "type": "boolean"
         },
@@ -586,6 +586,14 @@
           "markdownDescription": "Disable nonessential animations (spinner and gradient cycling, listening waveform, snowfall, phrase cycling, blinking cursors and scrollbar fades) and use static alternatives instead. Screen reader mode and the M31A_REDUCED_MOTION environment variable always take precedence over this setting.\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `false`",
           "default": false,
           "type": "boolean"
+        },
+        "iconMode": {
+          "title": "Icon Mode",
+          "description": "Choose terminal icon presentation: \"nerd-font\" renders Nerd Font glyphs (recommended with Cascadia Mono NF), while \"ascii\" renders plain ASCII fallbacks for terminals without Nerd Font support. The M31A_ICON_MODE environment variable takes precedence over this setting.",
+          "markdownDescription": "Choose terminal icon presentation: \"nerd-font\" renders Nerd Font glyphs (recommended with Cascadia Mono NF), while \"ascii\" renders plain ASCII fallbacks for terminals without Nerd Font support. The M31A_ICON_MODE environment variable takes precedence over this setting.\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `nerd-font`",
+          "default": "nerd-font",
+          "type": "string",
+          "enum": ["nerd-font", "ascii"]
         },
         "loadingPhrases": {
           "title": "Loading Phrases",

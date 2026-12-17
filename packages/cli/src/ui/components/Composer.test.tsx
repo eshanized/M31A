@@ -3,6 +3,7 @@ import { render } from '../../test-utils/render.js';
 import { act, useEffect } from 'react';
 import { Box, Text } from 'ink';
 import { Composer } from './Composer.js';
+import { Icons } from '../icons/index.js';
 import { UIStateContext, type UIState } from '../contexts/UIStateContext.js';
 import {
   UIActionsContext,
@@ -696,11 +697,11 @@ describe('Composer', () => {
     });
 
     it.each([
-      { mode: ApprovalMode.YOLO, label: '● YOLO' },
-      { mode: ApprovalMode.PLAN, label: '● plan' },
+      { mode: ApprovalMode.YOLO, label: `${Icons.active} YOLO` },
+      { mode: ApprovalMode.PLAN, label: `${Icons.active} plan` },
       {
         mode: ApprovalMode.AUTO_EDIT,
-        label: '● auto-edit',
+        label: `${Icons.active} auto-edit`,
       },
     ])(
       'shows minimal mode badge "$mode" when clean UI details are hidden',

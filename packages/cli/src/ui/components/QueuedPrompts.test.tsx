@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { render } from '../../test-utils/render.js';
 import { QueuedPrompts } from './QueuedPrompts.js';
+import { Icons } from '../icons/index.js';
 import type { QueuedPromptItem } from '../hooks/useQueuedPrompts.js';
 
 const item = (
@@ -29,7 +30,7 @@ describe('QueuedPrompts', () => {
     expect(output).toContain('Tab edit');
     expect(output).toContain('Enter steer');
     expect(output).toContain('first prompt');
-    expect(output).toContain('❯ second prompt');
+    expect(output).toContain(`${Icons.expand} second prompt`);
     unmount();
   });
 

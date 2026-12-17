@@ -4,13 +4,15 @@ import { theme } from '../../semantic-colors.js';
 import { SCREEN_READER_HINT_PREFIX } from '../../textConstants.js';
 import { HalfLinePaddedBox } from '../shared/HalfLinePaddedBox.js';
 import { useConfig } from '../../contexts/ConfigContext.js';
+import { getIconGlyph, useIconMode } from '../../icons/index.js';
 
 interface HintMessageProps {
   text: string;
 }
 
 export const HintMessage: React.FC<HintMessageProps> = ({ text }) => {
-  const prefix = '💡 ';
+  const iconMode = useIconMode();
+  const prefix = `${getIconGlyph('hint', iconMode)} `;
   const prefixWidth = prefix.length;
   const config = useConfig();
   const useBackgroundColorSetting = config.getUseBackgroundColor();

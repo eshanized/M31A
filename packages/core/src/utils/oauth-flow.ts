@@ -258,7 +258,7 @@ export function startCallbackServer(
               }
               if (iss) {
                 debugLogger.debug(
-                  '✓ OAuth callback issuer validated successfully.',
+                  'OAuth callback issuer validated successfully.',
                 );
               }
             } else if (iss) {

@@ -5,9 +5,9 @@ import { CliSpinner } from '../CliSpinner.js';
 import {
   SHELL_COMMAND_NAME,
   SHELL_NAME,
-  TOOL_STATUS,
   SHELL_FOCUS_HINT_DELAY_MS,
 } from '../../constants.js';
+import { Icon } from '../../icons/index.js';
 import { theme } from '../../semantic-colors.js';
 import {
   type Config,
@@ -152,7 +152,11 @@ export const ToolStatusIndicator: React.FC<ToolStatusIndicatorProps> = ({
   return (
     <Box minWidth={STATUS_INDICATOR_WIDTH}>
       {status === ToolCallStatus.Pending && (
-        <Text color={theme.status.success}>{TOOL_STATUS.PENDING}</Text>
+        <Icon
+          name="pending"
+          color={theme.status.success}
+          ariaLabel="Pending:"
+        />
       )}
       {status === ToolCallStatus.Executing && (
         <Text color={statusColor}>
@@ -160,24 +164,24 @@ export const ToolStatusIndicator: React.FC<ToolStatusIndicatorProps> = ({
         </Text>
       )}
       {status === ToolCallStatus.Success && (
-        <Text color={theme.status.success} aria-label={'Success:'}>
-          {TOOL_STATUS.SUCCESS}
-        </Text>
+        <Icon
+          name="success"
+          color={theme.status.success}
+          ariaLabel="Success:"
+        />
       )}
       {status === ToolCallStatus.Confirming && (
-        <Text color={statusColor} aria-label={'Confirming:'}>
-          {TOOL_STATUS.CONFIRMING}
-        </Text>
+        <Icon
+          name="waitingForApproval"
+          color={statusColor}
+          ariaLabel="Confirming:"
+        />
       )}
       {status === ToolCallStatus.Canceled && (
-        <Text color={statusColor} aria-label={'Canceled:'} bold>
-          {TOOL_STATUS.CANCELED}
-        </Text>
+        <Icon name="cancelled" color={statusColor} ariaLabel="Canceled:" bold />
       )}
       {status === ToolCallStatus.Error && (
-        <Text color={theme.status.error} aria-label={'Error:'} bold>
-          {TOOL_STATUS.ERROR}
-        </Text>
+        <Icon name="error" color={theme.status.error} ariaLabel="Error:" bold />
       )}
     </Box>
   );
@@ -307,6 +311,6 @@ export const McpProgressIndicator: React.FC<McpProgressIndicatorProps> = ({
 export const TrailingIndicator: React.FC = () => (
   <Text color={theme.text.primary} wrap="truncate">
     {' '}
-    ←
+    <Icon name="back" color={theme.text.primary} />
   </Text>
 );

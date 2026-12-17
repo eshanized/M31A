@@ -5,6 +5,7 @@ import { renderWithProviders } from '../../test-utils/render.js';
 import { createMockSettings } from '../../test-utils/settings.js';
 import { waitFor } from '../../test-utils/async.js';
 import { StartScreen, STARTER_ACTIONS } from './StartScreen.js';
+import { Icons } from '../icons/index.js';
 import type { UIState } from '../contexts/UIStateContext.js';
 import type { UIActions } from '../contexts/UIActionsContext.js';
 
@@ -50,19 +51,19 @@ describe('<StartScreen />', () => {
     );
 
     const frame = lastFrame();
-    expect(frame).toContain('◈ M31A v1.2.3');
+    expect(frame).toContain(`${Icons.agent} M31A v1.2.3`);
     expect(frame).not.toContain('▟██▖▗██▙');
     expect(frame).not.toContain('▄█▙▖▗▟█▄');
     expect(frame).toContain('What can I help you build today?');
-    expect(frame).toContain('● Act');
-    expect(frame).toContain('○ Auto-Edit');
-    expect(frame).toContain('○ Plan');
+    expect(frame).toContain(`${Icons.active} Act`);
+    expect(frame).toContain(`${Icons.pending} Auto-Edit`);
+    expect(frame).toContain(`${Icons.pending} Plan`);
     expect(frame).toContain('Workspace');
     expect(frame).toContain('feat/start-screen');
     expect(frame).toContain('2 M31A.md · 2 MCP · 1 skills');
     expect(frame).toContain('qwen/qwen3.5-122b-a10b');
     expect(frame).toContain('high');
-    expect(frame).toContain('NVIDIA NIM (key ✓)');
+    expect(frame).toContain(`NVIDIA NIM (key ${Icons.success})`);
     expect(frame).toContain('sandbox');
     expect(frame).toContain('Quick start');
     expect(frame).toContain('Alt+1 Explore codebase');
@@ -71,9 +72,9 @@ describe('<StartScreen />', () => {
   });
 
   it.each([
-    { mode: ApprovalMode.PLAN, expected: '● Plan' },
-    { mode: ApprovalMode.AUTO_EDIT, expected: '● Auto-Edit' },
-    { mode: ApprovalMode.YOLO, expected: '● ⚡ YOLO' },
+    { mode: ApprovalMode.PLAN, expected: `${Icons.active} Plan` },
+    { mode: ApprovalMode.AUTO_EDIT, expected: `${Icons.active} Auto-Edit` },
+    { mode: ApprovalMode.YOLO, expected: `${Icons.active} ${Icons.yolo} YOLO` },
   ])('highlights active approval mode $mode', async ({ mode, expected }) => {
     const { lastFrame, unmount } = await renderWithProviders(
       <StartScreen version="1.2.3" />,
@@ -167,7 +168,7 @@ describe('<StartScreen />', () => {
     const frame = lastFrame();
     expect(frame).not.toContain('M31A v1.2.3');
     expect(frame).not.toContain('Quick start');
-    expect(frame).toContain('● Act');
+    expect(frame).toContain(`${Icons.active} Act`);
     unmount();
   });
 
@@ -184,7 +185,7 @@ describe('<StartScreen />', () => {
     );
 
     const frame = lastFrame();
-    expect(frame).toContain('◈ M31A v1.2.3');
+    expect(frame).toContain(`${Icons.agent} M31A v1.2.3`);
     expect(frame).not.toContain('▟██▖▗██▙');
     expect(frame).not.toContain('▄█▙▖▗▟█▄');
     expect(frame).toContain('What can I help you build today?');
@@ -208,10 +209,10 @@ describe('<StartScreen />', () => {
     );
 
     const frame = lastFrame();
-    expect(frame).toContain('◈ M31A v1.2.3');
+    expect(frame).toContain(`${Icons.agent} M31A v1.2.3`);
     expect(frame).toContain('Quick start');
-    expect(frame).not.toContain('▸ Workspace');
-    expect(frame).not.toContain('▸ Session');
+    expect(frame).not.toContain(`${Icons.workspace} Workspace`);
+    expect(frame).not.toContain(`${Icons.conversation} Session`);
     expect(frame).toContain('1 M31A.md');
     unmount();
   });
@@ -276,7 +277,7 @@ describe('<StartScreen />', () => {
     );
 
     const frame = lastFrame();
-    expect(frame).toContain('◈ M31A v1.2.3');
+    expect(frame).toContain(`${Icons.agent} M31A v1.2.3`);
     expect(frame).not.toContain('▄█▙▖▗▟█▄');
     expect(frame).not.toContain('▟██▖▗██▙');
     unmount();

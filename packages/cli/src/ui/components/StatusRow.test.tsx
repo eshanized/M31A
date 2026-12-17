@@ -1,5 +1,6 @@
 import { renderWithProviders } from '../../test-utils/render.js';
 import { StatusRow } from './StatusRow.js';
+import { Icons } from '../icons/index.js';
 import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import { useComposerStatus } from '../hooks/useComposerStatus.js';
 import { type UIState } from '../contexts/UIStateContext.js';
@@ -418,7 +419,7 @@ describe('<StatusRow />', () => {
 
     await waitUntilReady();
     const output = lastFrame();
-    expect(output).toContain('◈ act');
+    expect(output).toContain(`${Icons.agent} act`);
     expect(output).toContain('? for shortcuts');
     expect(output).not.toContain('────');
     expect(output.trim().split('\n')).toHaveLength(1);

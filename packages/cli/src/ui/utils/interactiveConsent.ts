@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import chalk from 'chalk';
 import { debugLogger, type SkillDefinition } from '@m31a/core';
 import type { ConfirmationRequest } from '../types.js';
+import { getIconGlyph } from '../icons/registry.js';
 
 export const SKILLS_WARNING_MESSAGE = chalk.yellow(
   "Agent skills inject specialized instructions and domain-specific knowledge into the agent's system prompt. This can change how the agent interprets your requests and interacts with your environment. Review the skill definitions at the location(s) provided below to ensure they meet your security standards.",
@@ -41,7 +42,7 @@ async function renderSkillsList(skills: SkillDefinition[]): Promise<string[]> {
       const skillDirItems = await fs.readdir(skillDir);
       fileCountStr = ` (${skillDirItems.length} items in directory)`;
     } catch {
-      fileCountStr = ` ${chalk.red('⚠️ (Could not count items in directory)')}`;
+      fileCountStr = ` ${chalk.red(`${getIconGlyph('warning')} (Could not count items in directory)`)}`;
     }
     output.push(chalk.dim(`    (Source: ${skill.location})${fileCountStr}`));
     output.push('');

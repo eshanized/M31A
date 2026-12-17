@@ -1,7 +1,7 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`<AppHeader /> > should not render the banner when no flags are set 1`] = `
-"◈ M31A v1.0.0                                                                       ○ Not configured
+" M31A v1.0.0                                                                        Not configured
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 Tips for getting started:
@@ -13,7 +13,7 @@ Tips for getting started:
 `;
 
 exports[`<AppHeader /> > should not render the default banner if shown count is 5 or more 1`] = `
-"◈ M31A v1.0.0                                                                       ○ Not configured
+" M31A v1.0.0                                                                        Not configured
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 
 Tips for getting started:
@@ -25,7 +25,7 @@ Tips for getting started:
 `;
 
 exports[`<AppHeader /> > should render the banner with default text 1`] = `
-"◈ M31A v1.0.0                                                                       ○ Not configured
+" M31A v1.0.0                                                                        Not configured
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ This is the default banner                                                                       │
@@ -40,7 +40,7 @@ Tips for getting started:
 `;
 
 exports[`<AppHeader /> > should render the banner with warning text 1`] = `
-"◈ M31A v1.0.0                                                                       ○ Not configured
+" M31A v1.0.0                                                                        Not configured
 ────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ There are capacity issues                                                                        │
@@ -55,7 +55,7 @@ Tips for getting started:
 `;
 
 exports[`<AppHeader /> > should render the compact identity and setup status when logged out 1`] = `
-"◈ M31A v1.0.0                                                                                           ○ Not configured
+" M31A v1.0.0                                                                                            Not configured
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 "
 `;

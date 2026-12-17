@@ -2,6 +2,7 @@ import type React from 'react';
 import { Box, Text } from 'ink';
 import { theme } from '../semantic-colors.js';
 import { checkExhaustive } from '@m31a/core';
+import { Icon } from '../icons/index.js';
 
 export type ChecklistStatus =
   | 'pending'
@@ -21,33 +22,35 @@ const ChecklistStatusDisplay: React.FC<{ status: ChecklistStatus }> = ({
   switch (status) {
     case 'completed':
       return (
-        <Text color={theme.status.success} aria-label="Completed">
-          ✓
-        </Text>
+        <Icon
+          name="completed"
+          color={theme.status.success}
+          ariaLabel="Completed"
+        />
       );
     case 'in_progress':
       return (
-        <Text color={theme.text.accent} aria-label="In Progress">
-          »
-        </Text>
+        <Icon
+          name="running"
+          color={theme.text.accent}
+          ariaLabel="In Progress"
+        />
       );
     case 'pending':
       return (
-        <Text color={theme.text.secondary} aria-label="Pending">
-          ☐
-        </Text>
+        <Icon name="pending" color={theme.text.secondary} ariaLabel="Pending" />
       );
     case 'cancelled':
       return (
-        <Text color={theme.status.error} aria-label="Cancelled">
-          ✗
-        </Text>
+        <Icon
+          name="cancelled"
+          color={theme.status.error}
+          ariaLabel="Cancelled"
+        />
       );
     case 'blocked':
       return (
-        <Text color={theme.status.warning} aria-label="Blocked">
-          ⛔
-        </Text>
+        <Icon name="blocked" color={theme.status.warning} ariaLabel="Blocked" />
       );
     default:
       checkExhaustive(status);

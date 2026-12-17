@@ -35,7 +35,7 @@ describe('formatToolLogChain', () => {
     const result = formatToolLogChain(logs);
     expect(result).toContain('1.');
     expect(result).toContain('grep_search()');
-    expect(result).toContain('✓');
+    expect(result).toContain('[OK]');
     expect(result).toContain('42ms');
   });
 
@@ -53,9 +53,9 @@ describe('formatToolLogChain', () => {
     const result = formatToolLogChain(logs);
     expect(result).toContain('read_file(');
     expect(result).toContain('path="/src/foo.ts"');
-    expect(result).toContain('✗');
+    expect(result).toContain('[FAIL]');
     expect(result).toContain('80ms');
-    expect(result).toContain('↳ Error: [ENOENT] File not found');
+    expect(result).toContain('-> Error: [ENOENT] File not found');
   });
 
   it('formats arguments as key=value pairs', () => {
@@ -79,7 +79,7 @@ describe('formatToolLogChain', () => {
       }),
     ];
     const result = formatToolLogChain(logs);
-    expect(result).toContain('…');
+    expect(result).toContain('...');
     expect(result).not.toContain(longValue);
   });
 
@@ -141,7 +141,7 @@ describe('formatToolLogChain', () => {
     expect(lines[1]).toContain('read_file');
     expect(lines[2]).toContain('3.');
     expect(lines[2]).toContain('write_file');
-    expect(lines[3]).toContain('↳ Error:');
+    expect(lines[3]).toContain('-> Error:');
     expect(lines[3]).toContain('Permission denied');
   });
 
@@ -164,8 +164,8 @@ describe('formatToolLogChain', () => {
       }),
     ];
     const result = formatToolLogChain(logs);
-    expect(result).toContain('✗');
-    expect(result).not.toContain('↳');
+    expect(result).toContain('[FAIL]');
+    expect(result).not.toContain('->');
   });
 
   it('handles empty args string', () => {

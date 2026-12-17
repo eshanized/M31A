@@ -9,6 +9,7 @@ import {
 } from './shared/ScrollableList.js';
 import { useConsoleMessages } from '../hooks/useConsoleMessages.js';
 import { useConfig } from '../contexts/ConfigContext.js';
+import { Icon, type IconName } from '../icons/index.js';
 
 interface DetailedMessagesDisplayProps {
   maxHeight: number | undefined;
@@ -86,31 +87,31 @@ export const DetailedMessagesDisplay: React.FC<
           data={messages}
           renderItem={({ item: msg }: { item: ConsoleMessageItem }) => {
             let textColor = theme.text.primary;
-            let icon = 'ℹ'; // Information source (ℹ)
+            let iconName: IconName = 'info';
 
             switch (msg.type) {
               case 'warn':
                 textColor = theme.status.warning;
-                icon = '⚠'; // Warning sign (⚠)
+                iconName = 'warning';
                 break;
               case 'error':
                 textColor = theme.status.error;
-                icon = '✖'; // Heavy multiplication x (✖)
+                iconName = 'error';
                 break;
               case 'debug':
-                textColor = theme.text.secondary; // Or theme.text.secondary
-                icon = '🔍'; // Left-pointing magnifying glass (🔍)
+                textColor = theme.text.secondary;
+                iconName = 'debug';
                 break;
               case 'log':
               default:
-                // Default textColor and icon are already set
+                // Default textColor and iconName are already set
                 break;
             }
 
             return (
               <Box flexDirection="row">
                 <Box minWidth={iconBoxWidth} flexShrink={0}>
-                  <Text color={textColor}>{icon}</Text>
+                  <Icon name={iconName} color={textColor} />
                 </Box>
                 <Text color={textColor} wrap="wrap">
                   {msg.content}

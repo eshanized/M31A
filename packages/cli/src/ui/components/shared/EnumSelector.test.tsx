@@ -3,6 +3,7 @@ import { EnumSelector } from './EnumSelector.js';
 import type { SettingEnumOption } from '../../../config/settingsSchema.js';
 import { describe, it, expect } from 'vitest';
 import { act } from 'react';
+import { Icons } from '../../icons/index.js';
 
 const LANGUAGE_OPTIONS: readonly SettingEnumOption[] = [
   { label: 'English', value: 'en' },
@@ -136,8 +137,8 @@ describe('<EnumSelector />', () => {
         onValueChange={async () => {}}
       />,
     );
-    expect(lastFrame()).toContain('←');
-    expect(lastFrame()).toContain('→');
+    expect(lastFrame()).toContain(Icons.back);
+    expect(lastFrame()).toContain(Icons.delegation);
     unmount();
   });
 
@@ -153,8 +154,8 @@ describe('<EnumSelector />', () => {
         onValueChange={async () => {}}
       />,
     );
-    expect(lastFrame()).not.toContain('←');
-    expect(lastFrame()).not.toContain('→');
+    expect(lastFrame()).not.toContain(Icons.back);
+    expect(lastFrame()).not.toContain(Icons.delegation);
     unmount();
   });
 });

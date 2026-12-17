@@ -4,6 +4,7 @@ import { theme } from '../../semantic-colors.js';
 import { SCREEN_READER_MODEL_PREFIX } from '../../textConstants.js';
 import { useUIState } from '../../contexts/UIStateContext.js';
 import { MessageFrame } from './MessageFrame.js';
+import { getIconGlyph, useIconMode } from '../../icons/index.js';
 
 interface M31aMessageProps {
   text: string;
@@ -19,7 +20,8 @@ export const M31aMessage: React.FC<M31aMessageProps> = ({
   terminalWidth,
 }) => {
   const { renderMarkdown } = useUIState();
-  const prefix = '◈ ';
+  const iconMode = useIconMode();
+  const prefix = `${getIconGlyph('agent', iconMode)} `;
   const prefixWidth = prefix.length;
 
   return (

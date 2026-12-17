@@ -11,6 +11,7 @@ import type { ExternalSessionSummary } from '@m31a/core';
 import { theme } from '../../semantic-colors.js';
 import type { SessionBrowserState } from '../SessionBrowser.js';
 import { stripUnsafeCharacters } from '../../utils/textUtils.js';
+import { Icon } from '../../icons/index.js';
 
 const EXTERNAL_PAGE_SIZE = 15;
 
@@ -147,7 +148,13 @@ export const ExternalSessionsPanel = ({
       ) : (
         <Box flexDirection="column" marginTop={1}>
           <Box flexDirection="row">
-            <Text>{scrollOffset > 0 ? '▲ ' : '  '}</Text>
+            <Text>
+              {scrollOffset > 0 ? (
+                <Icon name="chevronUp" trailingSpace />
+              ) : (
+                '  '
+              )}
+            </Text>
             <Box width={5} flexShrink={0}>
               <Text color={theme.text.secondary} bold>
                 Index
@@ -237,7 +244,13 @@ export const ExternalSessionsPanel = ({
                 }
               >
                 <Box width={2} flexShrink={0}>
-                  <Text color={color}>{isSelected ? '❯ ' : '  '}</Text>
+                  <Text color={color}>
+                    {isSelected ? (
+                      <Icon name="expand" color={color} trailingSpace />
+                    ) : (
+                      '  '
+                    )}
+                  </Text>
                 </Box>
                 <Box width={5} flexShrink={0}>
                   <Text color={color}>#{absoluteIdx + 1}</Text>

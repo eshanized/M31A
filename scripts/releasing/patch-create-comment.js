@@ -98,12 +98,12 @@ async function main() {
   const npmTag = channel === 'stable' ? 'latest' : 'preview';
 
   if (testMode) {
-    console.log('\n🧪 TEST MODE - No API calls will be made');
-    console.log('\n📋 Inputs:');
+    console.log('\n[TEST MODE] No API calls will be made');
+    console.log('\nInputs:');
     console.log(`  - Original PR: ${originalPr}`);
     console.log(`  - Exit Code: ${exitCode}`);
     console.log(`  - Commit: ${commit}`);
-    console.log(`  - Channel: ${channel} → npm tag: ${npmTag}`);
+    console.log(`  - Channel: ${channel} -> npm tag: ${npmTag}`);
     console.log(`  - Repository: ${repository}`);
     console.log(`  - Run ID: ${runId}`);
   }
@@ -131,18 +131,18 @@ async function main() {
   ) {
     // GitHub App permission error - extract manual commands
     const manualCommandsMatch = logContent.match(
-      /📋 Please run these commands manually to create the branch:[\s\S]*?```bash\s*([\s\S]*?)\s*```/,
+      /Please run these commands manually to create the branch:[\s\S]*?```bash\s*([\s\S]*?)\s*```/,
     );
     let manualCommands = '';
     if (manualCommandsMatch) {
       manualCommands = manualCommandsMatch[1].trim();
     }
 
-    commentBody = `🔒 **[Step 2/4] GitHub App Permission Issue**
+    commentBody = `**[Step 2/4] GitHub App Permission Issue**
 
 The patch creation failed due to insufficient GitHub App permissions for creating workflow files.
 
-**📝 Manual Action Required:**
+**Manual Action Required:**
 ${
   manualCommands
     ? `Please run these commands manually to create the release branch:
@@ -155,22 +155,22 @@ After running these commands, you can re-run the patch workflow.`
     : 'Please check the workflow logs for manual commands to run.'
 }
 
-**🔗 Links:**
+**Links:**
 - [View workflow run](https://github.com/${repository}/actions/runs/${runId})`;
   } else if (logContent.includes('already has an open PR')) {
     // Branch exists with existing PR
     const prMatch = logContent.match(/Found existing PR #(\d+): (.*)/);
     if (prMatch) {
       const [, prNumber, prUrl] = prMatch;
-      commentBody = `ℹ️ **[Step 2/4] Patch PR already exists!**
+      commentBody = `**[Step 2/4] Patch PR already exists!**
 
 A patch PR for this change already exists: [#${prNumber}](${prUrl}).
 
-**📝 Next Steps:**
+**Next Steps:**
 1. Review and approve the existing patch PR
 2. If it's incorrect, close it and run the patch command again
 
-**🔗 Links:**
+**Links:**
 - [View existing patch PR #${prNumber}](${prUrl})`;
     }
   } else if (logContent.includes('exists but has no open PR')) {
@@ -178,17 +178,17 @@ A patch PR for this change already exists: [#${prNumber}](${prUrl}).
     const branchMatch = logContent.match(/Hotfix branch (.*) already exists/);
     if (branchMatch) {
       const [, branch] = branchMatch;
-      commentBody = `ℹ️ **[Step 2/4] Patch branch exists but no PR found!**
+      commentBody = `**[Step 2/4] Patch branch exists but no PR found!**
 
 A patch branch [\`${branch}\`](https://github.com/${repository}/tree/${branch}) exists but has no open PR.
 
-**🔍 Issue:** This might indicate an incomplete patch process.
+**Issue:** This might indicate an incomplete patch process.
 
-**📝 Next Steps:**
+**Next Steps:**
 1. Delete the branch: \`git branch -D ${branch}\`
 2. Run the patch command again
 
-**🔗 Links:**
+**Links:**
 - [View branch on GitHub](https://github.com/${repository}/tree/${branch})`;
     }
   } else if (exitCode === 0) {
@@ -206,21 +206,21 @@ A patch branch [\`${branch}\`](https://github.com/${repository}/tree/${branch}) 
           logContent.includes('Cherry-pick has conflicts') ||
           logContent.includes('[CONFLICTS]');
 
-        commentBody = `🚀 **[Step 2/4] Patch PR Created!**
+        commentBody = `**[Step 2/4] Patch PR Created!**
 
-**📋 Patch Details:**
+**Patch Details:**
 - **Environment**: \`${environment}\`
-- **Channel**: \`${channel}\` → will publish to npm tag \`${npmTag}\`
+- **Channel**: \`${channel}\` -> will publish to npm tag \`${npmTag}\`
 - **Commit**: \`${commit}\`
 - **Hotfix Branch**: [\`${branch}\`](https://github.com/${repository}/tree/${branch})
-- **Hotfix PR**: [#${mockPrNumber}](${mockPrUrl})${hasConflicts ? '\n- **⚠️ Status**: Cherry-pick conflicts detected - manual resolution required' : ''}
+- **Hotfix PR**: [#${mockPrNumber}](${mockPrUrl})${hasConflicts ? '\n- **Status**: Cherry-pick conflicts detected - manual resolution required' : ''}
 
-**📝 Next Steps:**
-1. ${hasConflicts ? '⚠️ **Resolve conflicts** in the hotfix PR first' : 'Review and approve the hotfix PR'}: [#${mockPrNumber}](${mockPrUrl})${hasConflicts ? '\n2. **Test your changes** after resolving conflicts' : ''}
+**Next Steps:**
+1. ${hasConflicts ? '**Resolve conflicts** in the hotfix PR first' : 'Review and approve the hotfix PR'}: [#${mockPrNumber}](${mockPrUrl})${hasConflicts ? '\n2. **Test your changes** after resolving conflicts' : ''}
 ${hasConflicts ? '3' : '2'}. Once merged, the patch release will automatically trigger
 ${hasConflicts ? '4' : '3'}. You'll receive updates here when the release completes
 
-**🔗 Track Progress:**
+**Track Progress:**
 - [View hotfix PR #${mockPrNumber}](${mockPrUrl})
 - [This patch creation workflow run](https://github.com/${repository}/actions/runs/${runId})`;
       } else if (hasGitHubCli) {
@@ -263,45 +263,45 @@ ${hasConflicts ? '4' : '3'}. You'll receive updates here when the release comple
               logContent.includes('Cherry-pick has conflicts') ||
               pr.title.includes('[CONFLICTS]');
 
-            commentBody = `🚀 **[Step 2/4] Patch PR Created!**
+            commentBody = `**[Step 2/4] Patch PR Created!**
 
-**📋 Patch Details:**
+**Patch Details:**
 - **Environment**: \`${environment}\`
-- **Channel**: \`${channel}\` → will publish to npm tag \`${npmTag}\`
+- **Channel**: \`${channel}\` -> will publish to npm tag \`${npmTag}\`
 - **Commit**: \`${commit}\`
 - **Hotfix Branch**: [\`${branch}\`](https://github.com/${repository}/tree/${branch})
-- **Hotfix PR**: [#${pr.number}](${pr.url})${hasConflicts ? '\n- **⚠️ Status**: Cherry-pick conflicts detected - manual resolution required' : ''}
+- **Hotfix PR**: [#${pr.number}](${pr.url})${hasConflicts ? '\n- **Status**: Cherry-pick conflicts detected - manual resolution required' : ''}
 
-**📝 Next Steps:**
-1. ${hasConflicts ? '⚠️ **Resolve conflicts** in the hotfix PR first' : 'Review and approve the hotfix PR'}: [#${pr.number}](${pr.url})${hasConflicts ? '\n2. **Test your changes** after resolving conflicts' : ''}
+**Next Steps:**
+1. ${hasConflicts ? '**Resolve conflicts** in the hotfix PR first' : 'Review and approve the hotfix PR'}: [#${pr.number}](${pr.url})${hasConflicts ? '\n2. **Test your changes** after resolving conflicts' : ''}
 ${hasConflicts ? '3' : '2'}. Once merged, the patch release will automatically trigger
 ${hasConflicts ? '4' : '3'}. You'll receive updates here when the release completes
 
-**🔗 Track Progress:**
+**Track Progress:**
 - [View hotfix PR #${pr.number}](${pr.url})
 - [This patch creation workflow run](https://github.com/${repository}/actions/runs/${runId})`;
           } else {
             // Fallback if PR not found yet
-            commentBody = `🚀 **[Step 2/4] Patch PR Created!**
+            commentBody = `**[Step 2/4] Patch PR Created!**
 
 The patch release PR for this change has been created on branch [\`${branch}\`](https://github.com/${repository}/tree/${branch}).
 
-**📝 Next Steps:**
+**Next Steps:**
 1. Review and approve the patch PR
 2. Once merged, the patch release will automatically trigger
 
-**🔗 Links:**
+**Links:**
 - [View all patch PRs](https://github.com/${repository}/pulls?q=is%3Apr+is%3Aopen+label%3Apatch)
 - [This patch creation workflow run](https://github.com/${repository}/actions/runs/${runId})`;
           }
         } catch (error) {
           console.log('Error finding PR for branch:', error.message);
           // Fallback
-          commentBody = `🚀 **[Step 2/4] Patch PR Created!**
+          commentBody = `**[Step 2/4] Patch PR Created!**
 
 The patch release PR for this change has been created.
 
-**🔗 Links:**
+**Links:**
 - [View all patch PRs](https://github.com/${repository}/pulls?q=is%3Apr+is%3Aopen+label%3Apatch)
 - [This patch creation workflow run](https://github.com/${repository}/actions/runs/${runId})`;
         }
@@ -309,34 +309,34 @@ The patch release PR for this change has been created.
     }
   } else {
     // Failure
-    commentBody = `❌ **[Step 2/4] Patch creation failed!**
+    commentBody = `**[Step 2/4] Patch creation failed!**
 
 There was an error creating the patch release.
 
-**🔍 Troubleshooting:**
+**Troubleshooting:**
 - Check the workflow logs for detailed error information
 - Verify the commit SHA is valid and accessible
 - Ensure you have permissions to create branches and PRs
 
-**🔗 Links:**
+**Links:**
 - [View workflow run](https://github.com/${repository}/actions/runs/${runId})`;
   }
 
   if (!commentBody) {
-    commentBody = `❌ **[Step 2/4] Patch creation failed!**
+    commentBody = `**[Step 2/4] Patch creation failed!**
 
 No output was generated during patch creation.
 
-**🔗 Links:**
+**Links:**
 - [View workflow run](https://github.com/${repository}/actions/runs/${runId})`;
   }
 
   if (testMode) {
-    console.log('\n💬 Would post comment:');
+    console.log('\nWould post comment:');
     console.log('----------------------------------------');
     console.log(commentBody);
     console.log('----------------------------------------');
-    console.log('\n✅ Comment generation working correctly!');
+    console.log('\n[OK] Comment generation working correctly!');
   } else if (hasGitHubCli) {
     const { spawnSync } = await import('node:child_process');
     const { writeFileSync, unlinkSync } = await import('node:fs');

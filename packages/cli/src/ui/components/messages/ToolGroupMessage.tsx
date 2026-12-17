@@ -16,6 +16,7 @@ import { SkillGroupDisplay } from './SkillGroupDisplay.js';
 import { theme } from '../../semantic-colors.js';
 import { useConfig } from '../../contexts/ConfigContext.js';
 import { isShellTool } from './ToolShared.js';
+import { Icon } from '../../icons/index.js';
 import {
   isVisibleInToolGroup,
   CoreToolCallStatus,
@@ -489,7 +490,7 @@ export const ToolGroupMessage: React.FC<ToolGroupMessageProps> = ({
               width={contentWidth}
               minWidth={0}
             >
-              <Text color={theme.text.accent}>◈ </Text>
+              <Icon name="agent" color={theme.text.accent} trailingSpace />
               <Text color={theme.text.primary} wrap="truncate-end">
                 {formatExplorationSummary(group.tools)}
               </Text>

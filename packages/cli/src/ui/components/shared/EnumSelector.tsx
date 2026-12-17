@@ -8,6 +8,7 @@ import { useKeypress, type Key } from '../../hooks/useKeypress.js';
 import { KeypressPriority } from '../../contexts/KeypressContext.js';
 import { useKeyMatchers } from '../../hooks/useKeyMatchers.js';
 import { Command } from '../../key/keyMatchers.js';
+import { Icon } from '../../icons/index.js';
 
 interface EnumSelectorProps {
   options: readonly SettingEnumOption[];
@@ -60,15 +61,18 @@ export function EnumSelector({
 
   return (
     <Box flexDirection="row" alignItems="center">
-      <Text
-        color={
-          isActive && canScrollLeft
-            ? theme.status.success
-            : theme.text.secondary
-        }
-      >
-        {canScrollLeft ? '←' : ' '}
-      </Text>
+      {canScrollLeft ? (
+        <Icon
+          name="back"
+          color={
+            isActive && canScrollLeft
+              ? theme.status.success
+              : theme.text.secondary
+          }
+        />
+      ) : (
+        <Text color={theme.text.secondary}> </Text>
+      )}
       <Text> </Text>
       <Text
         color={isActive ? theme.status.success : theme.text.primary}
@@ -77,15 +81,18 @@ export function EnumSelector({
         {currentOption.label}
       </Text>
       <Text> </Text>
-      <Text
-        color={
-          isActive && canScrollRight
-            ? theme.status.success
-            : theme.text.secondary
-        }
-      >
-        {canScrollRight ? '→' : ' '}
-      </Text>
+      {canScrollRight ? (
+        <Icon
+          name="delegation"
+          color={
+            isActive && canScrollRight
+              ? theme.status.success
+              : theme.text.secondary
+          }
+        />
+      ) : (
+        <Text color={theme.text.secondary}> </Text>
+      )}
     </Box>
   );
 }
