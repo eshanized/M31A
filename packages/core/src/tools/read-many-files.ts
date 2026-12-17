@@ -423,7 +423,10 @@ ${finalExclusionPatternsForDescription
                 .replace(/\\/g, '/')
             : filePath.replace(/\\/g, '/');
 
-          const fileType = await detectFileType(filePath);
+          const fileType = await detectFileType(
+            filePath,
+            this.config.getFileSystemService(),
+          );
 
           if (
             fileType === 'image' ||
