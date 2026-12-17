@@ -3,6 +3,11 @@ import path from 'node:path';
 import { glob } from 'glob';
 import type { PartUnion } from '@m31a/genai';
 import { FileDiscoveryService } from '../services/fileDiscoveryService.js';
+import {
+  getFileSystemCapabilities,
+  type FileSystemStats,
+} from '../services/fileSystemService.js';
+import { ToolErrorType } from '../tools/tool-error.js';
 import { processSingleFileContent } from './fileUtils.js';
 import type { Config } from '../config/config.js';
 
@@ -21,7 +26,9 @@ export async function readPathFromWorkspace(
   config: Config,
 ): Promise<PartUnion[]> {
   const workspace = config.getWorkspaceContext();
+  const fileSystemService = config.getFileSystemService();
   let absolutePath: string | null = null;
+  let resolvedStats: FileSystemStats | undefined;
 
   const candidatePaths = path.isAbsolute(pathStr)
     ? [pathStr]
@@ -34,14 +41,53 @@ export async function readPathFromWorkspace(
     if (config.validatePathAccess(candidate, 'read')) {
       continue;
     }
-    try {
-      await fs.access(candidate);
-      // Resolve symlinks before deciding which discovery root and ignore rules
-      // apply. A workspace symlink may intentionally point to an external file.
-      absolutePath = await fs.realpath(candidate);
-      break;
-    } catch {
-      // Try the next workspace root or the path relative to the active root.
+
+    const caps = getFileSystemCapabilities(fileSystemService, candidate);
+    if (caps.stat && typeof fileSystemService.stat === 'function') {
+      try {
+        await fileSystemService.stat(candidate);
+        // Resolve symlinks before deciding which discovery root and ignore rules
+        // apply. A workspace symlink may intentionally point to an external file.
+        absolutePath =
+          typeof fileSystemService.resolveRealPath === 'function'
+            ? await fileSystemService.resolveRealPath(candidate)
+            : await fs.realpath(candidate);
+        resolvedStats = await fileSystemService.stat(absolutePath);
+        break;
+      } catch {
+        // Try the next workspace root or the path relative to the active root.
+      }
+    } else {
+      const isWorkspacePath = workspace.isPathWithinWorkspace(candidate);
+      const filteringRoot = isWorkspacePath
+        ? config.getTargetDir()
+        : path.dirname(candidate);
+      const fileService = isWorkspacePath
+        ? config.getFileService()
+        : new FileDiscoveryService(filteringRoot);
+      const relativePath = path.relative(filteringRoot, candidate);
+      const filtered = fileService.filterFiles([relativePath], {
+        respectGitIgnore: config.getFileFilteringRespectGitIgnore(),
+        respectM31aIgnore: config.getFileFilteringRespectM31aIgnore(),
+      });
+      if (filtered.length === 0) {
+        return [];
+      }
+
+      const result = await processSingleFileContent(
+        candidate,
+        config.getTargetDir(),
+        fileSystemService,
+      );
+      if (result.errorType === ToolErrorType.FILE_NOT_FOUND) {
+        continue;
+      }
+      if (result.errorType === ToolErrorType.TARGET_IS_DIRECTORY) {
+        absolutePath = candidate;
+        resolvedStats = { size: 0, isFile: false, isDirectory: true };
+        break;
+      }
+      return [result.llmContent];
     }
   }
 
@@ -49,18 +95,26 @@ export async function readPathFromWorkspace(
     throw new Error(`Path not found or not readable: ${pathStr}`);
   }
 
-  const stats = await fs.stat(absolutePath);
+  const stats =
+    resolvedStats ??
+    (typeof fileSystemService.stat === 'function'
+      ? await fileSystemService.stat(absolutePath)
+      : {
+          size: 0,
+          isFile: false,
+          isDirectory: (await fs.stat(absolutePath)).isDirectory(),
+        });
   const isWorkspacePath = workspace.isPathWithinWorkspace(absolutePath);
   const filteringRoot = isWorkspacePath
     ? config.getTargetDir()
-    : stats.isDirectory()
+    : stats.isDirectory
       ? absolutePath
       : path.dirname(absolutePath);
   const fileService = isWorkspacePath
     ? config.getFileService()
     : new FileDiscoveryService(filteringRoot);
 
-  if (stats.isDirectory()) {
+  if (stats.isDirectory) {
     const allParts: PartUnion[] = [
       { text: `--- Start of content for directory: ${pathStr} ---\n` },
     ];
