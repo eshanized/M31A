@@ -15,6 +15,7 @@ import type {
 } from '../../config/settingsSchema.js';
 import { parseEditedValue } from '../../utils/settingsUtils.js';
 import { validateSettingValue } from '../../config/settings-validation.js';
+import { Icon } from '../icons/index.js';
 
 export interface SaveEditorResult {
   ok: boolean;
@@ -422,7 +423,17 @@ function ArrayValueEditor({
                 <Text
                   color={isSelected ? theme.ui.focus : theme.status.success}
                 >
-                  {isSelected ? '● ' : '  '}+ Add entry
+                  {isSelected ? (
+                    <Icon name="active" color={theme.ui.focus} trailingSpace />
+                  ) : (
+                    '  '
+                  )}
+                  <Icon
+                    name="add"
+                    color={isSelected ? theme.ui.focus : theme.status.success}
+                    trailingSpace
+                  />
+                  Add entry
                 </Text>
               </Box>
             );
@@ -436,7 +447,11 @@ function ArrayValueEditor({
                 color={isSelected ? theme.ui.focus : theme.text.primary}
                 wrap="truncate"
               >
-                {isSelected ? '● ' : '  '}
+                {isSelected ? (
+                  <Icon name="active" color={theme.ui.focus} trailingSpace />
+                ) : (
+                  '  '
+                )}
                 {row.index + 1}. {row.value}
               </Text>
             </Box>

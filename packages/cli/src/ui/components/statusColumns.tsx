@@ -40,6 +40,7 @@ import {
 } from '../../config/sidebarItems.js';
 import { isDevelopment } from '../../utils/installationInfo.js';
 import { formatCompactTokenCount } from '../utils/formatters.js';
+import { getIconGlyph, useIconMode } from '../icons/index.js';
 
 const HOSTNAME = os.hostname();
 
@@ -291,6 +292,8 @@ export function useStatusColumnItems(
   const settings = useSettings();
   const { vimEnabled, vimMode } = useVimMode();
   const reducedMotion = useReducedMotion();
+  const iconMode = useIconMode();
+  const checkGlyph = getIconGlyph('success', iconMode);
 
   const authType = config.getContentGeneratorConfig()?.authType;
   const model = uiState.currentModel;
@@ -548,7 +551,7 @@ export function useStatusColumnItems(
         const activeEntry = statuses.find((s) => s.active);
         const baseAuth =
           authType === AuthType.USE_NVIDIA_NIM && activeEntry
-            ? `${activeEntry.badge} (${activeEntry.configured ? 'key ✓' : 'no key'})`
+            ? `${activeEntry.badge} (${activeEntry.configured ? `key ${checkGlyph}` : 'no key'})`
             : authType;
         const displayStr =
           statuses.length > 1

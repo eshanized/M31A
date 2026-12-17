@@ -43,7 +43,10 @@ function truncate(str: string, max: number): string {
   if (str.length <= max) {
     return str;
   }
-  return str.slice(0, max - 1) + '…';
+  if (max <= 3) {
+    return str.slice(0, max);
+  }
+  return str.slice(0, max - 3) + '...';
 }
 
 export function formatToolLogChain(logs: ToolLogEntry[]): string {
@@ -60,16 +63,16 @@ export function formatToolLogChain(logs: ToolLogEntry[]): string {
     const argsStr = formatArgs(t.args);
     const call = argsStr ? `${t.name}(${argsStr})` : `${t.name}()`;
 
-    const status = t.success ? '✓' : '✗';
+    const status = t.success ? '[OK]' : '[FAIL]';
     const duration = `${t.duration_ms}ms`;
 
-    lines.push(`  ${idx}. ${call} ── ${status} ${duration}`);
+    lines.push(`  ${idx}. ${call} -- ${status} ${duration}`);
 
     if (!t.success && (t.error || t.error_type)) {
       const errorType = t.error_type ? `[${t.error_type}] ` : '';
       const errorMsg = t.error ? truncate(t.error, 120) : 'Unknown error';
       lines.push(
-        `  ${' '.repeat(padWidth)}   ↳ Error: ${errorType}${errorMsg}`,
+        `  ${' '.repeat(padWidth)}   -> Error: ${errorType}${errorMsg}`,
       );
     }
   }

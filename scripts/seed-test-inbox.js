@@ -52,7 +52,7 @@ const inboxGlobal = path.join(memoryDir, '.inbox', 'global');
 const homeDir = os.homedir();
 const globalM31aMd = path.join(homeDir, '.m31a', 'M31A.md');
 
-console.log(`\n🔧 Seeding inbox for cwd: ${cwd}`);
+console.log(`\n[INFO] Seeding inbox for cwd: ${cwd}`);
 console.log(`   memoryDir = ${memoryDir}\n`);
 
 await fs.mkdir(inboxPrivate, { recursive: true });
@@ -117,7 +117,7 @@ if (existingGlobalM31a !== null) {
   const backupPath = `${globalM31aMd}.seed-test-backup-${Date.now()}`;
   await fs.copyFile(globalM31aMd, backupPath);
   console.log(
-    `   ℹ️  Backed up existing ${globalM31aMd} → ${backupPath}\n` +
+    `   [INFO] Backed up existing ${globalM31aMd} -> ${backupPath}\n` +
       `       (restore manually after testing if you wish.)\n`,
   );
   await fs.rm(globalM31aMd, { force: true });
@@ -139,7 +139,7 @@ await seed(
 // --- Summary ---
 console.log('Seeded files:');
 for (const { filePath, label } of seeded) {
-  console.log(`   ✓ ${path.relative(cwd, filePath)}`);
+  console.log(`   [OK] ${path.relative(cwd, filePath)}`);
   console.log(`     ${label}\n`);
 }
 
@@ -177,7 +177,7 @@ console.log(`
      - Private memory     2 hunks from 1 source patch
      - Global memory      1 hunk from 1 source patch
 
-4. Test focus preservation: arrow-down to "Global memory" → Enter → Esc →
+4. Test focus preservation: arrow-down to "Global memory" -> Enter -> Esc ->
    cursor MUST still be on "Global memory" (not row 0).
 
 5. Open "Private memory" preview. You'll see TWO target sections (no

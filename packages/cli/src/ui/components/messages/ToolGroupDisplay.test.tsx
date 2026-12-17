@@ -7,6 +7,7 @@ import type {
   HistoryItemToolDisplayGroup,
   ToolDisplayItem,
 } from '../../types.js';
+import { Icons } from '../../icons/index.js';
 
 describe('<ToolGroupDisplay />', () => {
   afterEach(() => {
@@ -197,7 +198,7 @@ describe('<ToolGroupDisplay />', () => {
       );
 
       const output = lastFrame();
-      expect(output).toContain('→ Success summary');
+      expect(output).toContain(`${Icons.delegation} Success summary`);
       expect(output).toMatchSnapshot();
     });
 

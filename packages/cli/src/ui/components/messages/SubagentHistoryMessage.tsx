@@ -2,6 +2,7 @@ import type React from 'react';
 import { Box, Text } from 'ink';
 import { theme } from '../../semantic-colors.js';
 import type { HistoryItemSubagent } from '../../types.js';
+import { Icon } from '../../icons/index.js';
 
 interface SubagentHistoryMessageProps {
   item: HistoryItemSubagent;
@@ -15,7 +16,8 @@ export const SubagentHistoryMessage: React.FC<SubagentHistoryMessageProps> = ({
   <Box flexDirection="column" width={terminalWidth} marginBottom={1}>
     <Box marginBottom={1}>
       <Text bold color={theme.ui.symbol}>
-        🤖 {item.agentName} Trace ({item.history.length} items)
+        <Icon name="subagent" color={theme.ui.symbol} trailingSpace />
+        {item.agentName} Trace ({item.history.length} items)
       </Text>
     </Box>
 
@@ -28,10 +30,25 @@ export const SubagentHistoryMessage: React.FC<SubagentHistoryMessageProps> = ({
               : theme.text.primary
           }
         >
-          {activity.type === 'thought' ? '🧠' : '🛠️'} {activity.content}
+          {activity.type === 'thought' ? (
+            <Icon name="thinking" trailingSpace />
+          ) : (
+            <Icon name="tool" trailingSpace />
+          )}
+          {activity.content}
           {activity.status === 'running' && ' (Running...)'}
-          {activity.status === 'completed' && ' ✅'}
-          {activity.status === 'error' && ' ❌'}
+          {activity.status === 'completed' && (
+            <>
+              {' '}
+              <Icon name="completed" />
+            </>
+          )}
+          {activity.status === 'error' && (
+            <>
+              {' '}
+              <Icon name="error" />
+            </>
+          )}
         </Text>
       </Box>
     ))}

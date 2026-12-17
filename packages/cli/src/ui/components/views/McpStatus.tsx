@@ -9,6 +9,7 @@ import type {
   JsonMcpResource,
   JsonMcpTool,
 } from '../../types.js';
+import { Icon, getIconGlyph, useIconMode } from '../../icons/index.js';
 
 interface McpStatusProps {
   servers: Record<string, MCPServerConfig>;
@@ -41,6 +42,7 @@ export const McpStatus: React.FC<McpStatusProps> = ({
   showDescriptions,
   showSchema,
 }) => {
+  const iconMode = useIconMode();
   const serverNames = Object.keys(servers).filter(
     (serverName) => !blockedServers.includes(serverName),
   );
@@ -65,7 +67,12 @@ export const McpStatus: React.FC<McpStatusProps> = ({
       {discoveryInProgress && (
         <Box flexDirection="column" marginBottom={1}>
           <Text color={theme.status.warning}>
-            ⏳ MCP servers are starting up ({connectingServers.length}{' '}
+            <Icon
+              name="processing"
+              color={theme.status.warning}
+              trailingSpace
+            />
+            MCP servers are starting up ({connectingServers.length}{' '}
             initializing)...
           </Text>
           <Text color={theme.text.primary}>
@@ -101,7 +108,7 @@ export const McpStatus: React.FC<McpStatusProps> = ({
         const isDisabled = serverEnablement && !serverEnablement.enabled;
 
         if (isDisabled) {
-          statusIndicator = '⏸️';
+          statusIndicator = getIconGlyph('paused', iconMode);
           statusText = serverEnablement.isSessionDisabled
             ? 'Disabled (session)'
             : 'Disabled';
@@ -109,33 +116,33 @@ export const McpStatus: React.FC<McpStatusProps> = ({
         } else {
           switch (status) {
             case MCPServerStatus.CONNECTED:
-              statusIndicator = '🟢';
+              statusIndicator = getIconGlyph('active', iconMode);
               statusText = 'Ready';
               statusColor = theme.status.success;
               break;
             case MCPServerStatus.CONNECTING:
-              statusIndicator = '🔄';
+              statusIndicator = getIconGlyph('sessionRecovery', iconMode);
               statusText = 'Starting... (first startup may take longer)';
               statusColor = theme.status.warning;
               break;
             case MCPServerStatus.DISCONNECTING:
-              statusIndicator = '⏳';
+              statusIndicator = getIconGlyph('processing', iconMode);
               statusText = 'Disconnecting';
               statusColor = theme.status.warning;
               break;
             case MCPServerStatus.BLOCKED:
-              statusIndicator = '⛔';
+              statusIndicator = getIconGlyph('blocked', iconMode);
               statusText = 'Blocked by policy';
               statusColor = theme.status.warning;
               break;
             case MCPServerStatus.DISABLED:
-              statusIndicator = '⏸️';
+              statusIndicator = getIconGlyph('paused', iconMode);
               statusText = 'Disabled';
               statusColor = theme.text.secondary;
               break;
             case MCPServerStatus.DISCONNECTED:
             default:
-              statusIndicator = '🔴';
+              statusIndicator = getIconGlyph('error', iconMode);
               statusText = 'Disconnected';
               statusColor = theme.status.error;
               break;
@@ -318,7 +325,7 @@ export const McpStatus: React.FC<McpStatusProps> = ({
 
       {blockedServers.map((server) => (
         <Box key={server} marginBottom={1}>
-          <Text color={theme.status.error}>🔴 </Text>
+          <Icon name="blocked" color={theme.status.error} trailingSpace />
           <Text bold>{server}</Text>
           <Text> - Blocked</Text>
         </Box>

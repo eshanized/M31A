@@ -240,11 +240,11 @@ Private direct chats only — group chats and bot senders are always rejected. O
 | `/start` | Optional `pair_<gwId>_<code>` | Shows a personalized status dashboard + quick action buttons, or completes deep-link pairing. |
 | `/help` | — | Displays categorized **Connection**, **Workspaces & Sessions**, and **Tasks & Control** reference + action buttons. |
 | `/pair` | `<code>` or `<gwId>.<code>` (or `<https-url> <secret> <code>` in `tgcloud`) | Consumes a single-use challenge and links your numeric Telegram user ID + private `chatId`. |
-| `/workspaces` | — | Lists all registered local workspaces with one-tap selection buttons (`📂 Select <id>`). |
+| `/workspaces` | — | Lists all registered local workspaces with one-tap selection buttons (`Select <id>`). |
 | `/use` | `<workspace-id>` | Selects the active workspace (case-insensitive alias matching). Switching workspaces clears `activeSessionId`. |
 | `/task` | `<prompt>` | Submits a development prompt in the active workspace/session (`max 32,000` chars). Plain text messages without `/` also trigger `/task`. |
 | `/new` | `[title]` | Creates a fresh M31A ACP session in the active workspace and activates it. |
-| `/sessions` | — | Lists saved remote sessions for the paired user with one-tap `▶️ Resume` buttons. |
+| `/sessions` | — | Lists saved remote sessions for the paired user with one-tap `Resume` buttons. |
 | `/resume` | `<session-id>` | Restores a saved ACP session via `loadSession` (works across gateway restarts). |
 | `/status` | `[taskId \| latest]` | Shows gateway health, ACP state, running/queued counts, active session, and recent task badges (or details for one task). |
 | `/summary` | `[taskId \| latest]` | Returns the structured summary of the latest or specified task. |
@@ -256,7 +256,7 @@ Private direct chats only — group chats and bot senders are always rejected. O
 
 Callbacks stay strictly within Telegram's 64-byte `callback_data` budget and are routed by both `integrations/remote-cloud` and `integrations/telegram-serverless` (`tgcloud/handlers/callback_query.js`) with private-chat, paired-user, and task/workspace ownership checks:
 
-- **Permission requests (`ap:a:<id>` / `ap:r:<id>`)**: **✅ Allow once** and **🛑 Reject** buttons, rendered alongside `<pre>` diff previews and expiration countdown. Single-use and bound to the initiating user/chat. **Fail-closed semantics:** `Allow once` only ever selects an explicit ACP `allow_once` option and never substitutes `allow_always`; if `allow_once` is unavailable or outbound notification delivery fails, the request fails closed (`cancelled`) immediately instead of waiting for timeout or granting persistent permission.
+- **Permission requests (`ap:a:<id>` / `ap:r:<id>`)**: **Allow once** and **Reject** buttons, rendered alongside `<pre>` diff previews and expiration countdown. Single-use and bound to the initiating user/chat. **Fail-closed semantics:** `Allow once` only ever selects an explicit ACP `allow_once` option and never substitutes `allow_always`; if `allow_once` is unavailable or outbound notification delivery fails, the request fails closed (`cancelled`) immediately instead of waiting for timeout or granting persistent permission.
 - **Navigation & task controls (`ui:*`)**:
   - Notifier task controls: `ui:st:<taskId>`, `ui:can:<taskId>`, `ui:out:<taskId>`, `ui:sum:<taskId>`, `ui:res:<sessionId>`, `ui:status`, `ui:new`, `ui:sessions`
   - Dashboard/workspace controls: `ui:workspaces`, `ui:ws:<id>`, `ui:help`, `ui:pair_help`

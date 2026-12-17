@@ -9,6 +9,7 @@ import {
   type GenericListItem,
 } from './SearchableList.js';
 import { useTextBuffer } from './text-buffer.js';
+import { Icons } from '../../icons/index.js';
 
 const useMockSearch = (props: {
   items: GenericListItem[];
@@ -112,7 +113,7 @@ describe('SearchableList', () => {
 
     await waitFor(() => {
       const frame = lastFrame();
-      expect(frame).toContain('● Item Two');
+      expect(frame).toContain(`${Icons.active} Item Two`);
     });
     expect(lastFrame()).toMatchSnapshot();
 
@@ -135,8 +136,8 @@ describe('SearchableList', () => {
     await waitFor(() => {
       const frame = lastFrame();
       expect(frame).toContain('Item Two');
-      expect(frame).toContain('● Item One');
-      expect(frame).not.toContain('● Item Two');
+      expect(frame).toContain(`${Icons.active} Item One`);
+      expect(frame).not.toContain(`${Icons.active} Item Two`);
     });
     expect(lastFrame()).toMatchSnapshot();
   });

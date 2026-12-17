@@ -9,6 +9,7 @@ import {
   type HeatmapDataset,
 } from '@m31a/core';
 import { theme } from '../semantic-colors.js';
+import { Icon } from '../icons/index.js';
 
 export const DEFAULT_HEATMAP_WEEKS = 28;
 const GRID_CHROME_COLUMNS = 9; // 2 border + 4 paddingX + 4 weekday label - 1 trailing space
@@ -611,7 +612,12 @@ const HeatmapComponentInner: React.FC<HeatmapComponentProps> = ({
                     <Box key={modelName} paddingLeft={2}>
                       <Text>
                         <Text color={theme.text.secondary}>
-                          » {modelName}:{' '}
+                          <Icon
+                            name="expand"
+                            color={theme.text.secondary}
+                            trailingSpace
+                          />
+                          {modelName}:{' '}
                         </Text>
                         <Text color={theme.text.primary}>
                           {modelTokens.toLocaleString()} tokens

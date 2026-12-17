@@ -179,12 +179,12 @@ describe('bugCommand', () => {
     const addItemCall = vi.mocked(mockContext.ui.addItem).mock.calls[0];
     const messageText = addItemCall[0].text;
     expect(messageText).toContain(expectedPath);
-    expect(messageText).toContain('📄 **Chat History Exported**');
+    expect(messageText).toContain('**Chat History Exported**');
     expect(messageText).toContain('Privacy Disclaimer:');
     expect(messageText).not.toContain('additional-context=');
     expect(messageText).toContain('problem=');
     const reminder =
-      '\n\n[ACTION REQUIRED] 📎 PLEASE ATTACH THE EXPORTED CHAT HISTORY JSON FILE TO THIS ISSUE IF YOU FEEL COMFORTABLE SHARING IT.';
+      '\n\n[ACTION REQUIRED] PLEASE ATTACH THE EXPORTED CHAT HISTORY JSON FILE TO THIS ISSUE IF YOU FEEL COMFORTABLE SHARING IT.';
     expect(messageText).toContain(encodeURIComponent(reminder));
   });
 

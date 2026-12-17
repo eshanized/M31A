@@ -45,14 +45,14 @@ export async function getBrowserConsentIfNeeded(): Promise<boolean> {
   }
 
   const prompt =
-    '🔒 Browser Agent Privacy Notice\n\n' +
+    'Browser Agent Privacy Notice\n\n' +
     'The Browser Agent uses chrome-devtools-mcp to control your browser. ' +
     'Please note:\n\n' +
-    '• Chrome DevTools MCP collects usage statistics by default ' +
+    '- Chrome DevTools MCP collects usage statistics by default ' +
     '(can be disabled via privacy settings)\n' +
-    '• Performance tools may send trace URLs to Google CrUX API\n' +
-    '• Browser content will be exposed to the AI model for analysis\n' +
-    '• All data is handled per the Google Privacy Policy ' +
+    '- Performance tools may send trace URLs to Google CrUX API\n' +
+    '- Browser content will be exposed to the AI model for analysis\n' +
+    '- All data is handled per the Google Privacy Policy ' +
     '(https://policies.google.com/privacy)\n\n' +
     'Do you understand and consent to proceed?';
 

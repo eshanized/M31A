@@ -1,6 +1,7 @@
 import React from 'react';
 import { Text, Box } from 'ink';
 import { theme } from '../../semantic-colors.js';
+import { Icon, getIconGlyph, useIconMode } from '../../icons/index.js';
 
 /**
  * Represents a single tab in the TabHeader.
@@ -60,6 +61,7 @@ export function TabHeader({
   showStatusIcons = true,
   renderStatusIcon,
 }: TabHeaderProps): React.JSX.Element | null {
+  const iconMode = useIconMode();
   if (tabs.length <= 1) return null;
 
   const getStatusIcon = (tab: Tab, index: number): string => {
@@ -75,13 +77,15 @@ export function TabHeader({
     if (tab.statusIcon) return tab.statusIcon;
 
     // Default icons
-    if (tab.isSpecial) return '≡';
-    return isCompleted ? '✓' : '□';
+    if (tab.isSpecial) return getIconGlyph('planning', iconMode);
+    return getIconGlyph(isCompleted ? 'success' : 'pending', iconMode);
   };
 
   return (
     <Box flexDirection="row" marginBottom={1} aria-role="tablist">
-      {showArrows && <Text color={theme.text.secondary}>{'← '}</Text>}
+      {showArrows && (
+        <Icon name="back" color={theme.text.secondary} trailingSpace />
+      )}
       {tabs.map((tab, i) => (
         <React.Fragment key={tab.key}>
           {i > 0 && <Text color={theme.text.secondary}>{' │ '}</Text>}
@@ -103,7 +107,12 @@ export function TabHeader({
           </Box>
         </React.Fragment>
       ))}
-      {showArrows && <Text color={theme.text.secondary}>{' →'}</Text>}
+      {showArrows && (
+        <Text color={theme.text.secondary}>
+          {' '}
+          <Icon name="delegation" color={theme.text.secondary} />
+        </Text>
+      )}
     </Box>
   );
 }

@@ -573,9 +573,9 @@ describe('chatCommand', () => {
       ];
 
       const expectedMarkdown =
-        '## USER 🧑‍💻\n\nHello\n\n---\n\n' +
-        '## MODEL ✨\n\nHi there!\n\n---\n\n' +
-        '## USER 🧑‍💻\n\nHow are you?';
+        '## USER\n\nHello\n\n---\n\n' +
+        '## MODEL\n\nHi there!\n\n---\n\n' +
+        '## USER\n\nHow are you?';
 
       const result = serializeHistoryToMarkdown(history);
       expect(result).toBe(expectedMarkdown);
@@ -594,19 +594,19 @@ describe('chatCommand', () => {
         { role: 'user', parts: [{ text: 'How are you?' }] },
       ];
 
-      const expectedMarkdown = `## USER 🧑‍💻
+      const expectedMarkdown = `## USER
 
 Hello
 
 ---
 
-## MODEL ✨
+## MODEL
 
 
 
 ---
 
-## USER 🧑‍💻
+## USER
 
 How are you?`;
 
@@ -644,13 +644,13 @@ How are you?`;
         },
       ];
 
-      const expectedMarkdown = `## USER 🧑‍💻
+      const expectedMarkdown = `## USER
 
 Please call a function.
 
 ---
 
-## MODEL ✨
+## MODEL
 
 **Tool Command**:
 \`\`\`json
@@ -664,7 +664,7 @@ Please call a function.
 
 ---
 
-## USER 🧑‍💻
+## USER
 
 **Tool Response**:
 \`\`\`json
@@ -686,13 +686,13 @@ Please call a function.
         { parts: [{ text: 'Hi there!' }] },
       ];
 
-      const expectedMarkdown = `## USER 🧑‍💻
+      const expectedMarkdown = `## USER
 
 Hello
 
 ---
 
-## MODEL ✨
+## MODEL
 
 Hi there!`;
 

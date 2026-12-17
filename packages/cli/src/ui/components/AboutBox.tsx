@@ -9,6 +9,7 @@ import { useUIState } from '../contexts/UIStateContext.js';
 import { ThemedGradient } from './ThemedGradient.js';
 import { getMascotIcon, longAsciiLogoCompactText } from './AsciiArt.js';
 import { getAsciiArtWidth } from '../utils/textUtils.js';
+import { Icon } from '../icons/index.js';
 import {
   NVIDIA_NIM_PROVIDER_ID,
   getDisplayString,
@@ -126,7 +127,8 @@ export const AboutBox: React.FC<AboutBoxProps> = ({
         </ThemedGradient>
         <Box marginTop={1}>
           <Text bold color={theme.text.accent}>
-            ◈ M31A v{cliVersion}
+            <Icon name="agent" color={theme.text.accent} trailingSpace />
+            M31A v{cliVersion}
           </Text>
         </Box>
         <Text color={theme.text.secondary} wrap="truncate-end">

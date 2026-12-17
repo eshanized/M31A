@@ -1,6 +1,7 @@
 import { waitFor } from '../../../test-utils/async.js';
 import { renderWithProviders } from '../../../test-utils/render.js';
 import { SubagentGroupDisplay } from './SubagentGroupDisplay.js';
+import { Icons } from '../../icons/index.js';
 import { Kind, CoreToolCallStatus, SubagentState } from '@m31a/core';
 import type { IndividualToolCallDisplay } from '../../types.js';
 import { describe, it, expect, vi } from 'vitest';
@@ -132,7 +133,7 @@ describe('<SubagentGroupDisplay />', () => {
 
     const { lastFrame } = await renderSubagentGroup([timedOutAgent], 40);
     expect(lastFrame()).toContain('Agent Timed Out');
-    expect(lastFrame()).toContain('⌛');
+    expect(lastFrame()).toContain(Icons.timedOut);
   });
 
   it('expands when availableTerminalHeight is undefined', async () => {

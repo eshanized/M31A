@@ -5,7 +5,7 @@ exports[`Initial Theme Selection > should default to a dark theme when terminal 
 │                                                                                                  │
 │ > Select Theme                               Preview                                             │
 │   1. Dracula Dark                            ┌─────────────────────────────────────────────────┐ │
-│ ● 2. M31A Dark                               │                                                 │ │
+│  2. M31A Dark                               │                                                 │ │
 │   3. M31A Light (Incompatible)               │ 1 # function                                    │ │
 │                                              │ 2 def fibonacci(n):                             │ │
 │                                              │ 3     a, b = 0, 1                               │ │
@@ -28,7 +28,7 @@ exports[`Initial Theme Selection > should default to a light theme when terminal
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │                                                                                                  │
 │ > Select Theme                               Preview                                             │
-│ ● 1. M31A Light                              ┌─────────────────────────────────────────────────┐ │
+│  1. M31A Light                              ┌─────────────────────────────────────────────────┐ │
 │   2. Dracula Dark (Incompatible)             │                                                 │ │
 │   3. M31A Dark (Incompatible)                │ 1 # function                                    │ │
 │                                              │ 2 def fibonacci(n):                             │ │
@@ -54,7 +54,7 @@ exports[`Initial Theme Selection > should use the theme from settings even if te
 │ > Select Theme                               Preview                                             │
 │   1. Dracula Dark                            ┌─────────────────────────────────────────────────┐ │
 │   2. M31A Dark                               │                                                 │ │
-│ ● 3. M31A Light (Incompatible)               │ 1 # function                                    │ │
+│  3. M31A Light (Incompatible)               │ 1 # function                                    │ │
 │                                              │ 2 def fibonacci(n):                             │ │
 │                                              │ 3     a, b = 0, 1                               │ │
 │                                              │ 4     for _ in range(n):                        │ │
@@ -76,7 +76,7 @@ exports[`ThemeDialog Snapshots > should render correctly in scope selector mode 
 "╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │                                                                                                  │
 │ > Apply To                                                                                       │
-│ ● 1. User Settings                                                                               │
+│  1. User Settings                                                                               │
 │   2. Workspace Settings                                                                          │
 │   3. System Settings                                                                             │
 │                                                                                                  │
@@ -91,7 +91,7 @@ exports[`ThemeDialog Snapshots > should render correctly in theme selection mode
 │                                                                                                  │
 │ > Select Theme                               Preview                                             │
 │   1. Dracula Dark                            ┌─────────────────────────────────────────────────┐ │
-│ ● 2. M31A Dark                               │                                                 │ │
+│  2. M31A Dark                               │                                                 │ │
 │   3. M31A Light (Incompatible)               │ 1 # function                                    │ │
 │                                              │ 2 def fibonacci(n):                             │ │
 │                                              │ 3     a, b = 0, 1                               │ │
@@ -115,7 +115,7 @@ exports[`ThemeDialog Snapshots > should render correctly in theme selection mode
 │                                                                                                  │
 │ > Select Theme                               Preview                                             │
 │   1. Dracula Dark                            ┌─────────────────────────────────────────────────┐ │
-│ ● 2. M31A Dark                               │                                                 │ │
+│  2. M31A Dark                               │                                                 │ │
 │   3. M31A Light (Incompatible)               │ 1 # function                                    │ │
 │                                              │ 2 def fibonacci(n):                             │ │
 │                                              │ 3     a, b = 0, 1                               │ │
@@ -132,13 +132,13 @@ exports[`ThemeDialog Snapshots > should render correctly in theme selection mode
 │                                              │ DEVELOPER TOOLS (Not visible to users)          │ │
 │                                              │                                                 │ │
 │                                              │ How do colors get applied?                      │ │
-│                                              │   • Hex: Rendered exactly by modern terminals.  │ │
+│                                              │    Hex: Rendered exactly by modern terminals.  │ │
 │                                              │   Not overridden by app themes.                 │ │
-│                                              │   • Blank: Uses your terminal's default         │ │
+│                                              │    Blank: Uses your terminal's default         │ │
 │                                              │   foreground/background.                        │ │
-│                                              │   • Compatibility: On older terminals, hex is   │ │
+│                                              │    Compatibility: On older terminals, hex is   │ │
 │                                              │   approximated to the nearest ANSI color.       │ │
-│                                              │   • ANSI Names: 'red', 'green', etc. are mapped │ │
+│                                              │    ANSI Names: 'red', 'green', etc. are mapped │ │
 │                                              │   to your terminal app's palette.               │ │
 │                                              │                                                 │ │
 │                                              │  Value     Name                                 │ │

@@ -3,6 +3,7 @@ import { waitFor } from '../../test-utils/async.js';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act } from 'react';
 import { AgentConfigDialog } from './AgentConfigDialog.js';
+import { Icons } from '../icons/index.js';
 import { LoadedSettings, SettingScope } from '../../config/settings.js';
 import type { AgentDefinition } from '@m31a/core';
 
@@ -193,7 +194,7 @@ describe('AgentConfigDialog', () => {
         await renderDialog(settings);
 
       // Initially first item (Enabled) should be active
-      expect(lastFrame()).toContain('●');
+      expect(lastFrame()).toContain(Icons.active);
 
       // Press down arrow
       await act(async () => {
@@ -333,8 +334,8 @@ describe('AgentConfigDialog', () => {
       );
 
       const frame = lastFrame();
-      // At height 20, it should be heavily truncated and show '▼'
-      expect(frame).toContain('▼');
+      // At height 20, it should be heavily truncated and show scroll down icon
+      expect(frame).toContain(Icons.collapse);
       unmount();
     });
   });

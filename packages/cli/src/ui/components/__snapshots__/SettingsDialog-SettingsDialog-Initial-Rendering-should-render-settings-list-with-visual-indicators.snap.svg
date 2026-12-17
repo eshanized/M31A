@@ -15,7 +15,7 @@
     <text x="891" y="36" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="53" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="53" fill="#8d9893" textLength="279" lengthAdjust="spacingAndGlyphs">Configure your M31A environment</text>
-    <text x="630" y="53" fill="#8d9893" textLength="252" lengthAdjust="spacingAndGlyphs">● Changes save automatically</text>
+    <text x="630" y="53" fill="#8d9893" textLength="252" lengthAdjust="spacingAndGlyphs"> Changes save automatically</text>
     <text x="891" y="53" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="70" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="70" fill="#2e353b" textLength="864" lengthAdjust="spacingAndGlyphs">╭──────────────────────────────────────────────────────────────────────────────────────────────╮</text>
@@ -39,7 +39,7 @@
     <text x="891" y="138" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="155" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="155" fill="#8d9893" textLength="108" lengthAdjust="spacingAndGlyphs">  Appearance</text>
-    <text x="180" y="155" fill="#8d9893" textLength="18" lengthAdjust="spacingAndGlyphs">34</text>
+    <text x="180" y="155" fill="#8d9893" textLength="18" lengthAdjust="spacingAndGlyphs">35</text>
     <text x="207" y="155" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="891" y="155" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="172" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
@@ -47,7 +47,7 @@
     <text x="180" y="172" fill="#8d9893" textLength="18" lengthAdjust="spacingAndGlyphs">10</text>
     <text x="207" y="172" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <rect x="225" y="170" width="90" height="17" fill="#1a2521" />
-    <text x="225" y="172" fill="#6cb4eb" textLength="90" lengthAdjust="spacingAndGlyphs" font-weight="bold">● Vim Mode</text>
+    <text x="225" y="172" fill="#6cb4eb" textLength="90" lengthAdjust="spacingAndGlyphs" font-weight="bold"> Vim Mode</text>
     <rect x="315" y="170" width="504" height="17" fill="#1a2521" />
     <rect x="819" y="170" width="63" height="17" fill="#1a2521" />
     <text x="819" y="172" fill="#6cb4eb" textLength="63" lengthAdjust="spacingAndGlyphs" font-weight="bold">[ OFF ]</text>
@@ -80,7 +80,7 @@
     <text x="180" y="240" fill="#8d9893" textLength="18" lengthAdjust="spacingAndGlyphs">14</text>
     <text x="207" y="240" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="225" y="240" fill="#edf2ee" textLength="207" lengthAdjust="spacingAndGlyphs">  Default Approval Mode</text>
-    <text x="765" y="240" fill="#8d9893" textLength="117" lengthAdjust="spacingAndGlyphs">[ Default ▾ ]</text>
+    <text x="765" y="240" fill="#8d9893" textLength="117" lengthAdjust="spacingAndGlyphs">[ Default  ]</text>
     <text x="891" y="240" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="257" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="257" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">  Advanced</text>
@@ -130,7 +130,7 @@
     <text x="0" y="444" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="207" y="444" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="225" y="444" fill="#edf2ee" textLength="270" lengthAdjust="spacingAndGlyphs">  Terminal Notification Method</text>
-    <text x="792" y="444" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">[ Auto ▾ ]</text>
+    <text x="792" y="444" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">[ Auto  ]</text>
     <text x="891" y="444" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="461" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="207" y="461" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
@@ -158,7 +158,7 @@
     <text x="891" y="546" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="563" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="207" y="563" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="225" y="563" fill="#edf2ee" textLength="108" lengthAdjust="spacingAndGlyphs">▼ More below</text>
+    <text x="225" y="563" fill="#edf2ee" textLength="108" lengthAdjust="spacingAndGlyphs"> More below</text>
     <text x="891" y="563" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="580" fill="#2e353b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="18" y="580" fill="#2e353b" textLength="864" lengthAdjust="spacingAndGlyphs">────────────────────────────────────────────────────────────────────────────────────────────────</text>

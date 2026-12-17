@@ -40,13 +40,13 @@ for (const s of skills) {
 
 console.log(`\nSkill update patches (${skillPatches.length}):`);
 for (const p of skillPatches) {
-  console.log(`  - ${p.name}  →  ${p.entries.length} entry/entries`);
+  console.log(`  - ${p.name}  ->  ${p.entries.length} entry/entries`);
 }
 
 console.log(`\nMemory patches (${memoryPatches.length}):`);
 for (const m of memoryPatches) {
   console.log(
-    `  - [${m.kind}] ${m.relativePath}  →  ${m.entries.length} entry/entries`,
+    `  - [${m.kind}] ${m.relativePath}  ->  ${m.entries.length} entry/entries`,
   );
   for (const e of m.entries) {
     console.log(`      ${e.isNewFile ? 'CREATE' : 'UPDATE'} ${e.targetPath}`);

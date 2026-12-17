@@ -1,6 +1,7 @@
 import { renderWithProviders } from '../../test-utils/render.js';
 import { describe, it, expect, vi } from 'vitest';
 import { StatsDisplay } from './StatsDisplay.js';
+import { Icons } from '../icons/index.js';
 import * as SessionContext from '../contexts/SessionContext.js';
 import { type SessionMetrics } from '../contexts/SessionContext.js';
 import { ToolCallDecision, LlmRole } from '@m31a/core';
@@ -205,9 +206,9 @@ describe('<StatsDisplay />', () => {
 
     expect(output).toContain('m31a-2.5-flash');
     expect(output).toContain('10'); // Total requests
-    expect(output).toContain('↳ main');
+    expect(output).toContain(`${Icons.expand} main`);
     expect(output).toContain('7'); // main requests
-    expect(output).toContain('↳ utility_tool');
+    expect(output).toContain(`${Icons.expand} utility_tool`);
     expect(output).toContain('3'); // tool requests
     expect(output).toMatchSnapshot();
   });

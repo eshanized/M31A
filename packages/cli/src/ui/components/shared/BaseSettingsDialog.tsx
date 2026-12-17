@@ -18,6 +18,7 @@ import { useSettingsNavigation } from '../../hooks/useSettingsNavigation.js';
 import { useInlineEditBuffer } from '../../hooks/useInlineEditBuffer.js';
 import { formatCommand } from '../../key/keybindingUtils.js';
 import { useKeyMatchers } from '../../hooks/useKeyMatchers.js';
+import { Icon } from '../../icons/index.js';
 
 /**
  * Represents a single item in the settings dialog.
@@ -477,7 +478,7 @@ export function BaseSettingsDialog({
           <>
             {showScrollUp && (
               <Box marginX={1}>
-                <Text color={theme.text.secondary}>▲</Text>
+                <Icon name="chevronUp" color={theme.text.secondary} />
               </Box>
             )}
             {visibleItems.map((item, idx) => {
@@ -524,11 +525,11 @@ export function BaseSettingsDialog({
                     }
                   >
                     <Box minWidth={2} flexShrink={0}>
-                      <Text
-                        color={isActive ? theme.ui.focus : theme.text.secondary}
-                      >
-                        {isActive ? '●' : ''}
-                      </Text>
+                      {isActive ? (
+                        <Icon name="active" color={theme.ui.focus} />
+                      ) : (
+                        <Text color={theme.text.secondary}>{''}</Text>
+                      )}
                     </Box>
                     <Box
                       flexDirection="row"
@@ -585,7 +586,7 @@ export function BaseSettingsDialog({
             })}
             {showScrollDown && (
               <Box marginX={1}>
-                <Text color={theme.text.secondary}>▼</Text>
+                <Icon name="collapse" color={theme.text.secondary} />
               </Box>
             )}
           </>

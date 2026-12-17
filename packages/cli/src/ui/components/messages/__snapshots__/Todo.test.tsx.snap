@@ -2,7 +2,7 @@
 
 exports[`<TodoTray /> (showFullTodos: false) > renders a todo list with long descriptions that wrap when full view is on 1`] = `
 "──────────────────────────────────────────────────
- Todo  1/2 completed (Ctrl+T to toggle) » This i…
+ Todo  1/2 completed (Ctrl+T to toggle)  This i…
 "
 `;
 
@@ -14,13 +14,13 @@ exports[`<TodoTray /> (showFullTodos: false) > renders null when todo list is em
 
 exports[`<TodoTray /> (showFullTodos: false) > renders the most recent todo list when multiple write_todos calls are in history 1`] = `
 "────────────────────────────────────────────────────────────────────────────────────────────────────
- Todo  0/2 completed (Ctrl+T to toggle) » Newer Task 2
+ Todo  0/2 completed (Ctrl+T to toggle)  Newer Task 2
 "
 `;
 
 exports[`<TodoTray /> (showFullTodos: false) > renders when todos exist and one is in progress 1`] = `
 "────────────────────────────────────────────────────────────────────────────────────────────────────
- Todo  1/3 completed (Ctrl+T to toggle) » Task 2
+ Todo  1/3 completed (Ctrl+T to toggle)  Task 2
 "
 `;
 
@@ -34,10 +34,10 @@ exports[`<TodoTray /> (showFullTodos: true) > renders a todo list with long desc
 "──────────────────────────────────────────────────
  Todo  1/2 completed (Ctrl+T to toggle)
 
- » This is a very long description for a pending
+  This is a very long description for a pending
    task that should wrap around multiple lines
    when the terminal width is constrained.
- ✓ Another completed task with an equally verbose
+  Another completed task with an equally verbose
    description to test wrapping behavior.
 "
 `;
@@ -46,8 +46,8 @@ exports[`<TodoTray /> (showFullTodos: true) > renders full list when all todos a
 "────────────────────────────────────────────────────────────────────────────────────────────────────
  Todo  1/1 completed (Ctrl+T to toggle)
 
- ✓ Task 1
- ✗ Task 2
+  Task 1
+  Task 2
 "
 `;
 
@@ -59,8 +59,8 @@ exports[`<TodoTray /> (showFullTodos: true) > renders the most recent todo list 
 "────────────────────────────────────────────────────────────────────────────────────────────────────
  Todo  0/2 completed (Ctrl+T to toggle)
 
- ☐ Newer Task 1
- » Newer Task 2
+  Newer Task 1
+  Newer Task 2
 "
 `;
 
@@ -68,10 +68,10 @@ exports[`<TodoTray /> (showFullTodos: true) > renders when todos exist and one i
 "────────────────────────────────────────────────────────────────────────────────────────────────────
  Todo  1/3 completed (Ctrl+T to toggle)
 
- ☐ Pending Task
- » Task 2
- ✗ In Progress Task
- ✓ Completed Task
+  Pending Task
+  Task 2
+  In Progress Task
+  Completed Task
 "
 `;
 
@@ -79,8 +79,8 @@ exports[`<TodoTray /> (showFullTodos: true) > renders when todos exist but none 
 "────────────────────────────────────────────────────────────────────────────────────────────────────
  Todo  1/2 completed (Ctrl+T to toggle)
 
- ☐ Pending Task
- ✗ In Progress Task
- ✓ Completed Task
+  Pending Task
+  In Progress Task
+  Completed Task
 "
 `;

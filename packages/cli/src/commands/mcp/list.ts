@@ -19,6 +19,7 @@ import {
   McpServerEnablementManager,
 } from '../../config/mcp/index.js';
 import { exitCli } from '../utils.js';
+import { getIconGlyph, resolveCliIconMode } from '../../ui/icons/index.js';
 import chalk from 'chalk';
 
 export async function getMcpServersFromConfig(
@@ -221,28 +222,31 @@ export async function listMcpServers(
       consolidatedAllowed,
     );
 
+    const iconMode = resolveCliIconMode({
+      configuredMode: loadedSettings.merged.ui?.iconMode,
+    });
     let statusIndicator = '';
     let statusText = '';
     switch (status) {
       case MCPServerStatus.CONNECTED:
-        statusIndicator = chalk.green('✓');
+        statusIndicator = chalk.green(getIconGlyph('success', iconMode));
         statusText = 'Connected';
         break;
       case MCPServerStatus.CONNECTING:
-        statusIndicator = chalk.yellow('…');
+        statusIndicator = chalk.yellow(getIconGlyph('loading', iconMode));
         statusText = 'Connecting';
         break;
       case MCPServerStatus.BLOCKED:
-        statusIndicator = chalk.red('⛔');
+        statusIndicator = chalk.red(getIconGlyph('blocked', iconMode));
         statusText = 'Blocked';
         break;
       case MCPServerStatus.DISABLED:
-        statusIndicator = chalk.gray('○');
+        statusIndicator = chalk.gray(getIconGlyph('pending', iconMode));
         statusText = 'Disabled';
         break;
       case MCPServerStatus.DISCONNECTED:
       default:
-        statusIndicator = chalk.red('✗');
+        statusIndicator = chalk.red(getIconGlyph('error', iconMode));
         statusText = 'Disconnected';
         break;
     }

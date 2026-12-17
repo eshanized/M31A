@@ -27,7 +27,7 @@ async function main() {
     skillPathArg.includes('..') ||
     (outputDirArg && outputDirArg.includes('..'))
   ) {
-    console.error('❌ Error: Path traversal detected in arguments.');
+    console.error('[ERROR] Path traversal detected in arguments.');
     process.exit(1);
   }
 
@@ -36,19 +36,19 @@ async function main() {
   const skillName = path.basename(skillPath);
 
   // 1. Validate first
-  console.log('🔍 Validating skill...');
+  console.log('[INFO] Validating skill...');
   const result = validateSkill(skillPath);
   if (!result.valid) {
-    console.error(`❌ Validation failed: ${result.message}`);
+    console.error(`[ERROR] Validation failed: ${result.message}`);
     process.exit(1);
   }
 
   if (result.warning) {
-    console.warn(`⚠️  ${result.warning}`);
+    console.warn(`[WARN] ${result.warning}`);
     console.log('Please resolve all TODOs before packaging.');
     process.exit(1);
   }
-  console.log('✅ Skill is valid!');
+  console.log('[OK] Skill is valid!');
 
   // 2. Package
   const outputFilename = path.join(outputDir, `${skillName}.skill`);
@@ -115,9 +115,9 @@ async function main() {
       );
     }
 
-    console.log(`✅ Successfully packaged skill to: ${outputFilename}`);
+    console.log(`[OK] Successfully packaged skill to: ${outputFilename}`);
   } catch (err) {
-    console.error(`❌ Error packaging: ${err.message}`);
+    console.error(`[ERROR] Error packaging: ${err.message}`);
     process.exit(1);
   }
 }

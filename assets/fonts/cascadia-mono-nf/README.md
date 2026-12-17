@@ -46,6 +46,8 @@ M31A bundles the official **Cascadia Mono NF** static fonts:
   `~/.local/share/fonts/m31a/` and refreshes the font cache).
 - macOS (per-user): run `install-fonts.sh` (installs to `~/Library/Fonts/`).
 
-Color emoji (for example ✅ ❌ ⭐) are intentionally not covered by this
-monospaced font; Windows Terminal falls back to the operating system's color
-emoji font for those codepoints.
+Color emoji codepoints are intentionally not covered by this monospaced font.
+M31A uses verified Nerd Font glyphs bundled in Cascadia Mono NF by default
+(`ui.iconMode: "nerd-font"`), and provides an `"ascii"` compatibility mode
+(`ui.iconMode: "ascii"` or `M31A_ICON_MODE=ascii`) for terminals where a Nerd
+Font is not configured.

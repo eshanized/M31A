@@ -20,6 +20,7 @@ import { useAlternateBuffer } from '../hooks/useAlternateBuffer.js';
 import { OverflowProvider } from '../contexts/OverflowContext.js';
 import { ShowMoreLines } from './ShowMoreLines.js';
 import { StickyHeader } from './StickyHeader.js';
+import { Icon } from '../icons/index.js';
 
 export enum FolderTrustChoice {
   TRUST_FOLDER = 'trust_folder',
@@ -144,11 +145,15 @@ export const FolderTrustDialog: React.FC<FolderTrustDialogProps> = ({
       {hasErrors && (
         <Box flexDirection="column" marginBottom={1}>
           <Text color={theme.status.error} bold>
-            ❌ Discovery Errors:
+            <Icon name="error" color={theme.status.error} trailingSpace />
+            Discovery Errors:
           </Text>
           {discoveryResults.discoveryErrors.map((error, i) => (
             <Box key={i} marginLeft={2}>
-              <Text color={theme.status.error}>• {stripAnsi(error)}</Text>
+              <Text color={theme.status.error}>
+                <Icon name="bullet" color={theme.status.error} trailingSpace />
+                {stripAnsi(error)}
+              </Text>
             </Box>
           ))}
         </Box>
@@ -157,11 +162,19 @@ export const FolderTrustDialog: React.FC<FolderTrustDialogProps> = ({
       {hasWarnings && (
         <Box flexDirection="column" marginBottom={1}>
           <Text color={theme.status.warning} bold>
-            ⚠️ Security Warnings:
+            <Icon name="warning" color={theme.status.warning} trailingSpace />
+            Security Warnings:
           </Text>
           {discoveryResults.securityWarnings.map((warning, i) => (
             <Box key={i} marginLeft={2}>
-              <Text color={theme.status.warning}>• {stripAnsi(warning)}</Text>
+              <Text color={theme.status.warning}>
+                <Icon
+                  name="bullet"
+                  color={theme.status.warning}
+                  trailingSpace
+                />
+                {stripAnsi(warning)}
+              </Text>
             </Box>
           ))}
         </Box>
@@ -175,7 +188,8 @@ export const FolderTrustDialog: React.FC<FolderTrustDialogProps> = ({
           {groups.map((group) => (
             <Box key={group.label} flexDirection="column" marginLeft={2}>
               <Text color={theme.text.primary} bold>
-                • {group.label} ({group.items.length}):
+                <Icon name="bullet" color={theme.text.primary} trailingSpace />
+                {group.label} ({group.items.length}):
               </Text>
               {group.items.map((item, idx) => (
                 <Box key={idx} marginLeft={2}>

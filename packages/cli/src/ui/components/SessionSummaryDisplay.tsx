@@ -23,6 +23,7 @@ import {
 import { formatDuration } from '../utils/formatters.js';
 import { theme } from '../semantic-colors.js';
 import { ThemedGradient } from './ThemedGradient.js';
+import { Icon } from '../icons/index.js';
 
 interface SessionSummaryDisplayProps {
   duration: string;
@@ -147,8 +148,19 @@ export const SessionSummaryDisplay: React.FC<SessionSummaryDisplayProps> = ({
           <SummaryRow label="Tools:">
             <Text color={theme.text.primary}>
               {tools.totalCalls} ({' '}
-              <Text color={theme.status.success}>✓ {tools.totalSuccess}</Text>{' '}
-              <Text color={theme.status.error}>x {tools.totalFail}</Text> ) ·{' '}
+              <Text color={theme.status.success}>
+                <Icon
+                  name="success"
+                  color={theme.status.success}
+                  trailingSpace
+                />
+                {tools.totalSuccess}
+              </Text>{' '}
+              <Text color={theme.status.error}>
+                <Icon name="error" color={theme.status.error} trailingSpace />
+                {tools.totalFail}
+              </Text>{' '}
+              ) ·{' '}
               <Text color={successColor}>
                 {computed.successRate.toFixed(1)}%
               </Text>

@@ -22,7 +22,7 @@ async function main() {
   let hasRegression = false;
 
   console.log(
-    `🚀 Starting evaluation orchestration for models: ${models.join(', ')}`,
+    `[INFO] Starting evaluation orchestration for models: ${models.join(', ')}`,
   );
 
   for (const model of models) {
@@ -30,7 +30,7 @@ async function main() {
 
     try {
       // 1. Identify Trustworthy Evals
-      console.log(`🔍 Identifying trustworthy tests for ${model}...`);
+      console.log(`[INFO] Identifying trustworthy tests for ${model}...`);
       const output = execSync(
         `node scripts/get_trustworthy_evals.js "${model}"`,
         {
@@ -40,18 +40,20 @@ async function main() {
       ).trim();
 
       if (!output) {
-        console.log(`ℹ️ No trustworthy tests found for ${model}. Skipping.`);
+        console.log(
+          `[INFO] No trustworthy tests found for ${model}. Skipping.`,
+        );
         continue;
       }
 
       // 2. Run Frugal Regression Check
-      console.log(`🧪 Running regression check for ${model}...`);
+      console.log(`[INFO] Running regression check for ${model}...`);
       execSync(`node scripts/run_regression_check.js "${model}" "${output}"`, {
         stdio: 'inherit',
       });
 
       // 3. Generate Report
-      console.log(`📊 Generating report for ${model}...`);
+      console.log(`[INFO] Generating report for ${model}...`);
       const report = execSync(`node scripts/compare_evals.js "${model}"`, {
         encoding: 'utf-8',
         stdio: ['inherit', 'pipe', 'inherit'],
@@ -70,7 +72,7 @@ async function main() {
         }
       }
     } catch (error) {
-      console.error(`❌ Error processing model ${model}:`, error.message);
+      console.error(`[ERROR] Error processing model ${model}:`, error.message);
       // We flag a failure if any model encountered a critical error
       hasRegression = true;
     }
@@ -80,17 +82,19 @@ async function main() {
   if (combinedReport) {
     fs.writeFileSync('eval_regression_report.md', combinedReport);
     console.log(
-      '\n📊 Final Markdown report saved to eval_regression_report.md',
+      '\n[OK] Final Markdown report saved to eval_regression_report.md',
     );
   }
 
   // Exit with non-zero status when confirmed regressions are detected
   if (hasRegression) {
     console.error(
-      '\n⚠️ Confirmed regressions detected across one or more models. See PR comment for details.',
+      '\n[WARN] Confirmed regressions detected across one or more models. See PR comment for details.',
     );
   } else {
-    console.log('\n✅ All evaluations passed successfully (or were cleared).');
+    console.log(
+      '\n[OK] All evaluations passed successfully (or were cleared).',
+    );
   }
 
   process.exit(hasRegression ? 1 : 0);

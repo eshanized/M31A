@@ -17,6 +17,7 @@ import { ShellModeIndicator } from './ShellModeIndicator.js';
 import { RawMarkdownIndicator } from './RawMarkdownIndicator.js';
 import { useReducedMotion } from '../hooks/useReducedMotion.js';
 import { useComposerStatus } from '../hooks/useComposerStatus.js';
+import { Icon } from '../icons/index.js';
 
 /**
  * Layout constants to prevent magic numbers.
@@ -357,7 +358,12 @@ export const StatusRow: React.FC<StatusRowProps> = React.memo(
                   {!showUiDetails && showRow2Minimal && modeContentObj && (
                     <Box>
                       <Text color={modeContentObj.color}>
-                        ● {modeContentObj.text}
+                        <Icon
+                          name="active"
+                          color={modeContentObj.color}
+                          trailingSpace
+                        />
+                        {modeContentObj.text}
                       </Text>
                     </Box>
                   )}
@@ -453,7 +459,12 @@ export const StatusRow: React.FC<StatusRowProps> = React.memo(
                 showRow2Minimal &&
                 modeContentObj && (
                   <Text color={modeContentObj.color}>
-                    ● {modeContentObj.text}
+                    <Icon
+                      name="active"
+                      color={modeContentObj.color}
+                      trailingSpace
+                    />
+                    {modeContentObj.text}
                   </Text>
                 )
               )}

@@ -22,7 +22,7 @@
     <text x="27" y="104" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">&gt;</text>
     <rect x="36" y="102" width="9" height="17" fill="#16242f" />
     <rect x="45" y="102" width="27" height="17" fill="#16242f" />
-    <text x="45" y="104" fill="#5ec488" textLength="27" lengthAdjust="spacingAndGlyphs">[✓]</text>
+    <text x="45" y="104" fill="#5ec488" textLength="27" lengthAdjust="spacingAndGlyphs">[]</text>
     <rect x="72" y="102" width="90" height="17" fill="#16242f" />
     <text x="72" y="104" fill="#6cb4eb" textLength="90" lengthAdjust="spacingAndGlyphs"> workspace</text>
     <rect x="162" y="102" width="405" height="17" fill="#16242f" />
@@ -34,12 +34,12 @@
     <text x="45" y="121" fill="#8d9893" textLength="234" lengthAdjust="spacingAndGlyphs"> Current working directory</text>
     <rect x="279" y="119" width="288" height="17" fill="#16242f" />
     <text x="585" y="121" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
-    <text x="603" y="121" fill="#8ccf7e" textLength="54" lengthAdjust="spacingAndGlyphs" font-weight="bold">◈ M31A</text>
+    <text x="603" y="121" fill="#8ccf7e" textLength="54" lengthAdjust="spacingAndGlyphs" font-weight="bold"> M31A</text>
     <text x="783" y="121" fill="#8d9893" textLength="72" lengthAdjust="spacingAndGlyphs">Preview:</text>
     <text x="864" y="121" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
     <text x="891" y="121" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="138" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="138" fill="#5ec488" textLength="27" lengthAdjust="spacingAndGlyphs">[✓]</text>
+    <text x="45" y="138" fill="#5ec488" textLength="27" lengthAdjust="spacingAndGlyphs">[]</text>
     <text x="72" y="138" fill="#edf2ee" textLength="99" lengthAdjust="spacingAndGlyphs"> git-branch</text>
     <text x="585" y="138" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
     <text x="603" y="138" fill="#383d3b" textLength="252" lengthAdjust="spacingAndGlyphs">────────────────────────────</text>
@@ -54,7 +54,7 @@
     <text x="864" y="155" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
     <text x="891" y="155" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="172" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="172" fill="#5ec488" textLength="27" lengthAdjust="spacingAndGlyphs">[✓]</text>
+    <text x="45" y="172" fill="#5ec488" textLength="27" lengthAdjust="spacingAndGlyphs">[]</text>
     <text x="72" y="172" fill="#edf2ee" textLength="72" lengthAdjust="spacingAndGlyphs"> sandbox</text>
     <text x="585" y="172" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
     <rect x="603" y="170" width="126" height="17" fill="#16242f" />
@@ -68,7 +68,7 @@
     <text x="864" y="189" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
     <text x="891" y="189" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="206" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="206" fill="#5ec488" textLength="27" lengthAdjust="spacingAndGlyphs">[✓]</text>
+    <text x="45" y="206" fill="#5ec488" textLength="27" lengthAdjust="spacingAndGlyphs">[]</text>
     <text x="72" y="206" fill="#edf2ee" textLength="99" lengthAdjust="spacingAndGlyphs"> model-name</text>
     <text x="585" y="206" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
     <text x="603" y="206" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">branch</text>
@@ -81,7 +81,7 @@
     <text x="864" y="223" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
     <text x="891" y="223" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="240" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="240" fill="#5ec488" textLength="27" lengthAdjust="spacingAndGlyphs">[✓]</text>
+    <text x="45" y="240" fill="#5ec488" textLength="27" lengthAdjust="spacingAndGlyphs">[]</text>
     <text x="72" y="240" fill="#edf2ee" textLength="153" lengthAdjust="spacingAndGlyphs"> openrouter-quota</text>
     <text x="585" y="240" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
     <text x="864" y="240" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
@@ -104,7 +104,7 @@
     <text x="864" y="291" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
     <text x="891" y="291" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="308" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="308" fill="#5ec488" textLength="27" lengthAdjust="spacingAndGlyphs">[✓]</text>
+    <text x="45" y="308" fill="#5ec488" textLength="27" lengthAdjust="spacingAndGlyphs">[]</text>
     <text x="72" y="308" fill="#edf2ee" textLength="99" lengthAdjust="spacingAndGlyphs"> mcp-status</text>
     <text x="585" y="308" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">┃</text>
     <text x="603" y="308" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">/model</text>
@@ -202,7 +202,7 @@
     <text x="45" y="665" fill="#8d9893" textLength="72" lengthAdjust="spacingAndGlyphs">session.</text>
     <text x="891" y="665" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="682" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="682" fill="#5ec488" textLength="27" lengthAdjust="spacingAndGlyphs">[✓]</text>
+    <text x="45" y="682" fill="#5ec488" textLength="27" lengthAdjust="spacingAndGlyphs">[]</text>
     <text x="72" y="682" fill="#edf2ee" textLength="180" lengthAdjust="spacingAndGlyphs"> Show sidebar labels</text>
     <text x="891" y="682" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="699" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>

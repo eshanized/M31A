@@ -18,7 +18,7 @@ function main() {
   const targetModel = process.argv[2];
 
   if (!targetModel) {
-    console.error('❌ Error: No target model specified.');
+    console.error('[ERROR] No target model specified.');
     process.exit(1);
   }
 
@@ -56,7 +56,7 @@ function main() {
   }
 
   if (regressions.length > 0) {
-    let markdown = '### 🚨 Action Required: Eval Regressions Detected\n\n';
+    let markdown = '### Action Required: Eval Regressions Detected\n\n';
     markdown += `**Model:** \`${targetModel}\`\n\n`;
     markdown +=
       'The following trustworthy evaluations passed on **`main`** and in **recent Nightly runs**, but failed in this PR. These regressions must be addressed before merging.\n\n';
@@ -64,13 +64,13 @@ function main() {
     markdown += '| Test Name | Nightly | PR Result | Status |\n';
     markdown += '| :--- | :---: | :---: | :--- |\n';
     for (const r of regressions) {
-      markdown += `| ${r.name} | ${r.nightly} | ${r.pr} | ❌ **Regression** |\n`;
+      markdown += `| ${r.name} | ${r.nightly} | ${r.pr} | **Regression** |\n`;
     }
     markdown += `\n*The check passed or was cleared for ${passes.length} other trustworthy evaluations.*\n\n`;
 
     markdown += '<details>\n';
     markdown +=
-      '<summary><b>🛠️ Troubleshooting & Fix Instructions</b></summary>\n\n';
+      '<summary><b>Troubleshooting & Fix Instructions</b></summary>\n\n';
 
     for (let i = 0; i < regressions.length; i++) {
       const r = regressions[i];
@@ -106,7 +106,7 @@ function main() {
   } else if (passes.length > 0) {
     // Success State
     process.stdout.write(
-      `✅ **${passes.length}** tests passed successfully on **${targetModel}**.\n`,
+      `[OK] **${passes.length}** tests passed successfully on **${targetModel}**.\n`,
     );
   }
 }

@@ -1,6 +1,7 @@
 import { renderWithProviders } from '../../test-utils/render.js';
 import { createMockSettings } from '../../test-utils/settings.js';
 import { AboutBox } from './AboutBox.js';
+import { Icons } from '../icons/index.js';
 import { describe, it, expect, vi } from 'vitest';
 
 // Mock GIT_COMMIT_INFO
@@ -38,7 +39,7 @@ describe('AboutBox', () => {
     );
     const output = lastFrame();
     expect(output).toContain('▟██▖'); // long M31A wordmark
-    expect(output).toContain('◈ M31A v1.0.0');
+    expect(output).toContain(`${Icons.agent} M31A v1.0.0`);
     expect(output).toContain('Build');
     expect(output).toContain('Runtime');
     expect(output).toContain('Connection');
@@ -79,7 +80,7 @@ describe('AboutBox', () => {
     );
     const output = lastFrame();
     expect(output).not.toContain('▟██▖');
-    expect(output).toContain('◈ M31A v1.0.0');
+    expect(output).toContain(`${Icons.agent} M31A v1.0.0`);
     unmount();
   });
 });

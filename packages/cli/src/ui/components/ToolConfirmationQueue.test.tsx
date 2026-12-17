@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { act, useState } from 'react';
 import { ToolConfirmationQueue } from './ToolConfirmationQueue.js';
+import { Icons } from '../icons/index.js';
 import { EditorSettingsDialog } from './EditorSettingsDialog.js';
 import { StreamingState } from '../types.js';
 import { renderWithProviders } from '../../test-utils/render.js';
@@ -760,8 +761,10 @@ describe('ToolConfirmationQueue', () => {
 
       await waitFor(() => {
         const frame = lastFrame();
-        expect(frame).toMatch(/●\s+2\.\s+VS Code/);
-        expect(frame).toMatch(/●\s+2\.\s+Modify with external editor/);
+        expect(frame).toMatch(new RegExp(`${Icons.active}\\s+2\\.\\s+VS Code`));
+        expect(frame).toMatch(
+          new RegExp(`${Icons.active}\\s+2\\.\\s+Modify with external editor`),
+        );
       });
 
       // Press Escape once: must close ONLY EditorSettingsDialog without saving editor or cancelling stream/tool

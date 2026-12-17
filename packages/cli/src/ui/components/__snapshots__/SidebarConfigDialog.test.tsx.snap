@@ -7,18 +7,18 @@ exports[`<SidebarConfigDialog /> > highlights the active item in the preview 1`]
 │                                                                                                                      │
 │  Select which items to display in the sidebar.                                                                       │
 │                                                                                                                      │
-│    [✓] workspace                                                                   ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  │
-│     Current working directory                                                      ┃ ◈ M31A              Preview: ┃  │
-│    [✓] git-branch                                                                  ┃ ──────────────────────────── ┃  │
+│    [] workspace                                                                   ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  │
+│     Current working directory                                                      ┃  M31A              Preview: ┃  │
+│    [] git-branch                                                                  ┃ ──────────────────────────── ┃  │
 │     Current git branch name (not shown when unavailable)                           ┃ workspace (/directory)       ┃  │
-│    [✓] sandbox                                                                     ┃ ~/project/path               ┃  │
+│    [] sandbox                                                                     ┃ ~/project/path               ┃  │
 │     Sandbox type and trust indicator                                               ┃ branch                       ┃  │
-│    [✓] model-name                                                                  ┃ master                       ┃  │
+│    [] model-name                                                                  ┃ master                       ┃  │
 │     Current model identifier                                                       ┃ sandbox                      ┃  │
-│    [✓] openrouter-quota                                                            ┃ docker                       ┃  │
+│    [] openrouter-quota                                                            ┃ docker                       ┃  │
 │     OpenRouter free-model daily allowance, key spending when reported, and         ┃ /model                       ┃  │
 │    M31A-observed requests per minute (this process only)                           ┃ nvidia/nemotron-3-ultra-550… ┃  │
-│    [✓] mcp-status                                                                  ┃ OpenRouter quota             ┃  │
+│    [] mcp-status                                                                  ┃ OpenRouter quota             ┃  │
 │     Live MCP server connections, effective configuration scope, capabilities, and  ┃ 38/50 free today · 12 left … ┃  │
 │    session usage                                                                   ┃ MCP servers                  ┃  │
 │    [ ] context-used                                                                ┃ Live MCP server connections… ┃  │
@@ -32,13 +32,13 @@ exports[`<SidebarConfigDialog /> > highlights the active item in the preview 1`]
 │     Current machine hostname                                                                                         │
 │    [ ] auth                                                                                                          │
 │     Current authentication info                                                                                      │
-│  > [✓] code-changes                                                                                                  │
+│  > [] code-changes                                                                                                  │
 │     Lines added/removed in the session (not shown when zero)                                                         │
 │    [ ] token-count                                                                                                   │
 │     Total and thinking tokens used in the session (not shown when zero)                                              │
 │    [ ] Skill Activity                                                                                                │
 │     Latest skill attachments and activation status from this session.                                                │
-│    [✓] Show sidebar labels                                                                                           │
+│    [] Show sidebar labels                                                                                           │
 │                                                                                                                      │
 │    Reset to default sidebar                                                                                          │
 │                                                                                                                      │
@@ -58,19 +58,19 @@ exports[`<SidebarConfigDialog /> > renders correctly with default settings 1`] =
 │                                                                                                  │
 │  Select which items to display in the sidebar.                                                   │
 │                                                                                                  │
-│  > [✓] workspace                                               ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  │
-│     Current working directory                                  ┃ ◈ M31A              Preview: ┃  │
-│    [✓] git-branch                                              ┃ ──────────────────────────── ┃  │
+│  > [] workspace                                               ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  │
+│     Current working directory                                  ┃  M31A              Preview: ┃  │
+│    [] git-branch                                              ┃ ──────────────────────────── ┃  │
 │     Current git branch name (not shown when unavailable)       ┃ workspace (/directory)       ┃  │
-│    [✓] sandbox                                                 ┃ ~/project/path               ┃  │
+│    [] sandbox                                                 ┃ ~/project/path               ┃  │
 │     Sandbox type and trust indicator                           ┃                              ┃  │
-│    [✓] model-name                                              ┃ branch                       ┃  │
+│    [] model-name                                              ┃ branch                       ┃  │
 │     Current model identifier                                   ┃ master                       ┃  │
-│    [✓] openrouter-quota                                        ┃                              ┃  │
+│    [] openrouter-quota                                        ┃                              ┃  │
 │     OpenRouter free-model daily allowance, key spending when   ┃ sandbox                      ┃  │
 │    reported, and M31A-observed requests per minute (this       ┃ docker                       ┃  │
 │    process only)                                               ┃                              ┃  │
-│    [✓] mcp-status                                              ┃ /model                       ┃  │
+│    [] mcp-status                                              ┃ /model                       ┃  │
 │     Live MCP server connections, effective configuration       ┃ nvidia/nemotron-3-ultra-550… ┃  │
 │    scope, capabilities, and session usage                      ┃                              ┃  │
 │    [ ] context-used                                            ┃ OpenRouter quota             ┃  │
@@ -92,7 +92,7 @@ exports[`<SidebarConfigDialog /> > renders correctly with default settings 1`] =
 │    [ ] Skill Activity                                                                            │
 │     Latest skill attachments and activation status from this                                     │
 │    session.                                                                                      │
-│    [✓] Show sidebar labels                                                                       │
+│    [] Show sidebar labels                                                                       │
 │                                                                                                  │
 │    Reset to default sidebar                                                                      │
 │                                                                                                  │
@@ -113,19 +113,19 @@ exports[`<SidebarConfigDialog /> > renders correctly with default settings 2`] =
 │                                                                                                  │
 │  Select which items to display in the sidebar.                                                   │
 │                                                                                                  │
-│  > [✓] workspace                                               ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  │
-│     Current working directory                                  ┃ ◈ M31A              Preview: ┃  │
-│    [✓] git-branch                                              ┃ ──────────────────────────── ┃  │
+│  > [] workspace                                               ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  │
+│     Current working directory                                  ┃  M31A              Preview: ┃  │
+│    [] git-branch                                              ┃ ──────────────────────────── ┃  │
 │     Current git branch name (not shown when unavailable)       ┃ workspace (/directory)       ┃  │
-│    [✓] sandbox                                                 ┃ ~/project/path               ┃  │
+│    [] sandbox                                                 ┃ ~/project/path               ┃  │
 │     Sandbox type and trust indicator                           ┃                              ┃  │
-│    [✓] model-name                                              ┃ branch                       ┃  │
+│    [] model-name                                              ┃ branch                       ┃  │
 │     Current model identifier                                   ┃ master                       ┃  │
-│    [✓] openrouter-quota                                        ┃                              ┃  │
+│    [] openrouter-quota                                        ┃                              ┃  │
 │     OpenRouter free-model daily allowance, key spending when   ┃ sandbox                      ┃  │
 │    reported, and M31A-observed requests per minute (this       ┃ docker                       ┃  │
 │    process only)                                               ┃                              ┃  │
-│    [✓] mcp-status                                              ┃ /model                       ┃  │
+│    [] mcp-status                                              ┃ /model                       ┃  │
 │     Live MCP server connections, effective configuration       ┃ nvidia/nemotron-3-ultra-550… ┃  │
 │    scope, capabilities, and session usage                      ┃                              ┃  │
 │    [ ] context-used                                            ┃ OpenRouter quota             ┃  │
@@ -147,7 +147,7 @@ exports[`<SidebarConfigDialog /> > renders correctly with default settings 2`] =
 │    [ ] Skill Activity                                                                            │
 │     Latest skill attachments and activation status from this                                     │
 │    session.                                                                                      │
-│    [✓] Show sidebar labels                                                                       │
+│    [] Show sidebar labels                                                                       │
 │                                                                                                  │
 │    Reset to default sidebar                                                                      │
 │                                                                                                  │
@@ -167,19 +167,19 @@ exports[`<SidebarConfigDialog /> > updates the preview when Show sidebar labels 
 │                                                                                                  │
 │  Select which items to display in the sidebar.                                                   │
 │                                                                                                  │
-│    [✓] workspace                                               ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  │
-│     Current working directory                                  ┃ ◈ M31A              Preview: ┃  │
-│    [✓] git-branch                                              ┃ ──────────────────────────── ┃  │
+│    [] workspace                                               ┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓  │
+│     Current working directory                                  ┃  M31A              Preview: ┃  │
+│    [] git-branch                                              ┃ ──────────────────────────── ┃  │
 │     Current git branch name (not shown when unavailable)       ┃ ~/project/path               ┃  │
-│    [✓] sandbox                                                 ┃                              ┃  │
+│    [] sandbox                                                 ┃                              ┃  │
 │     Sandbox type and trust indicator                           ┃ master                       ┃  │
-│    [✓] model-name                                              ┃                              ┃  │
+│    [] model-name                                              ┃                              ┃  │
 │     Current model identifier                                   ┃ docker                       ┃  │
-│    [✓] openrouter-quota                                        ┃                              ┃  │
+│    [] openrouter-quota                                        ┃                              ┃  │
 │     OpenRouter free-model daily allowance, key spending when   ┃ nvidia/nemotron-3-ultra-550… ┃  │
 │    reported, and M31A-observed requests per minute (this       ┃                              ┃  │
 │    process only)                                               ┃ 38/50 free today · 12 left … ┃  │
-│    [✓] mcp-status                                              ┃                              ┃  │
+│    [] mcp-status                                              ┃                              ┃  │
 │     Live MCP server connections, effective configuration       ┃ Live MCP server connections… ┃  │
 │    scope, capabilities, and session usage                      ┗━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┛  │
 │    [ ] context-used                                                                              │

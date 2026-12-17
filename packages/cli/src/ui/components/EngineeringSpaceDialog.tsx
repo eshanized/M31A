@@ -13,6 +13,7 @@ import { useKeypress } from '../hooks/useKeypress.js';
 import { Command } from '../key/keyMatchers.js';
 import { useKeyMatchers } from '../hooks/useKeyMatchers.js';
 import { TabHeader, type Tab } from './shared/TabHeader.js';
+import { Icon } from '../icons/index.js';
 
 export interface EngineeringSpaceDialogProps {
   summary: EngineeringStatusSummary;
@@ -71,7 +72,12 @@ export const EngineeringSpaceDialog: React.FC<EngineeringSpaceDialogProps> = ({
     >
       <Box marginBottom={1} justifyContent="space-between">
         <Text bold color={theme.text.accent}>
-          ◈ M31A Engineering Workspace (.m31a/.space/)
+          <Icon
+            name="engineeringWorkspace"
+            color={theme.text.accent}
+            trailingSpace
+          />
+          M31A Engineering Workspace (.m31a/.space/)
         </Text>
         <Text color={theme.text.secondary}>
           {summary.initialized ? 'Initialized' : 'Not Initialized'}
@@ -125,8 +131,13 @@ export const EngineeringSpaceDialog: React.FC<EngineeringSpaceDialogProps> = ({
             ) : (
               docs.slice(0, 10).map((doc) => (
                 <Text key={doc.relativePath} color={theme.text.primary}>
-                  • {doc.relativePath} [{doc.metadata?.status ?? 'unstructured'}{' '}
-                  v{doc.metadata?.version ?? '?'}]
+                  <Icon
+                    name="bullet"
+                    color={theme.text.primary}
+                    trailingSpace
+                  />
+                  {doc.relativePath} [{doc.metadata?.status ?? 'unstructured'} v
+                  {doc.metadata?.version ?? '?'}]
                 </Text>
               ))
             )}
@@ -139,7 +150,12 @@ export const EngineeringSpaceDialog: React.FC<EngineeringSpaceDialogProps> = ({
               ) : (
                 decisions.slice(0, 6).map((adr) => (
                   <Text key={adr.id} color={theme.text.primary}>
-                    • {adr.id}: {adr.title} [{adr.status}]
+                    <Icon
+                      name="bullet"
+                      color={theme.text.primary}
+                      trailingSpace
+                    />
+                    {adr.id}: {adr.title} [{adr.status}]
                   </Text>
                 ))
               )}
@@ -154,7 +170,8 @@ export const EngineeringSpaceDialog: React.FC<EngineeringSpaceDialogProps> = ({
             </Text>
             {milestones.slice(0, 5).map((ms) => (
               <Text key={ms.id} color={theme.text.primary}>
-                • {ms.id}: {ms.title} [{ms.status}] ({ms.workPackageIds.length}{' '}
+                <Icon name="bullet" color={theme.text.primary} trailingSpace />
+                {ms.id}: {ms.title} [{ms.status}] ({ms.workPackageIds.length}{' '}
                 WP)
               </Text>
             ))}
@@ -169,8 +186,13 @@ export const EngineeringSpaceDialog: React.FC<EngineeringSpaceDialogProps> = ({
               ) : (
                 tasks.slice(0, 8).map((task) => (
                   <Text key={task.id} color={theme.text.primary}>
-                    • {task.id} [{task.status}] {task.title} (
-                    {task.workPackageId})
+                    <Icon
+                      name="bullet"
+                      color={theme.text.primary}
+                      trailingSpace
+                    />
+                    {task.id} [{task.status}] {task.title} ({task.workPackageId}
+                    )
                   </Text>
                 ))
               )}
@@ -198,7 +220,16 @@ export const EngineeringSpaceDialog: React.FC<EngineeringSpaceDialogProps> = ({
                       : theme.status.warning
                   }
                 >
-                  • {val.id} [{val.outcome}] {val.checkName} (
+                  <Icon
+                    name="bullet"
+                    color={
+                      val.outcome === 'passed'
+                        ? theme.status.success
+                        : theme.status.warning
+                    }
+                    trailingSpace
+                  />
+                  {val.id} [{val.outcome}] {val.checkName} (
                   {val.fingerprint.digest.slice(0, 10)})
                 </Text>
               ))
@@ -214,7 +245,12 @@ export const EngineeringSpaceDialog: React.FC<EngineeringSpaceDialogProps> = ({
               ) : (
                 acceptances.slice(-5).map((acc) => (
                   <Text key={acc.id} color={theme.text.primary}>
-                    • {acc.id} {acc.targetId}: {acc.decision} by {acc.reviewer}
+                    <Icon
+                      name="bullet"
+                      color={theme.text.primary}
+                      trailingSpace
+                    />
+                    {acc.id} {acc.targetId}: {acc.decision} by {acc.reviewer}
                   </Text>
                 ))
               )}
@@ -225,7 +261,9 @@ export const EngineeringSpaceDialog: React.FC<EngineeringSpaceDialogProps> = ({
 
       <Box marginTop={1}>
         <Text color={theme.text.secondary}>
-          ←/→ or Tab: switch tabs • Esc/q: close
+          <Icon name="back" color={theme.text.secondary} />/
+          <Icon name="delegation" color={theme.text.secondary} /> or Tab: switch
+          tabs · Esc/q: close
         </Text>
       </Box>
     </Box>

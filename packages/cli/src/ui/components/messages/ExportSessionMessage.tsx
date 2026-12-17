@@ -3,6 +3,7 @@ import { Box, Text } from 'ink';
 import type { ExportSessionProps } from '../../types.js';
 import { CliSpinner } from '../CliSpinner.js';
 import { theme } from '../../semantic-colors.js';
+import { Icon } from '../../icons/index.js';
 
 export interface ExportSessionDisplayProps {
   exportSession: ExportSessionProps;
@@ -23,7 +24,7 @@ export function ExportSessionMessage({
         {isPending ? (
           <CliSpinner type="dots" altText="Exporting" />
         ) : (
-          <Text color={theme.status.success}>✓</Text>
+          <Icon name="success" color={theme.status.success} />
         )}
       </Box>
       <Box>

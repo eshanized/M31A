@@ -3,6 +3,7 @@ import { createMockSettings } from '../../test-utils/settings.js';
 import { makeFakeConfig } from '@m31a/core';
 import { waitFor } from '../../test-utils/async.js';
 import { act, useState, useMemo } from 'react';
+import { Icons } from '../icons/index.js';
 import type { EventEmitter } from 'node:events';
 
 const { fakeTranscriptionProvider } = vi.hoisted(() => {
@@ -1893,10 +1894,10 @@ describe('InputPrompt', () => {
 
     await waitFor(() => {
       const frame = stdout.lastFrameRaw();
-      // In plan mode it uses '❯' but with success color.
-      // We check that it contains '❯' and not '*' or '!'.
-      expect(frame).toContain('❯');
-      expect(frame).not.toContain('*');
+      // In plan mode it uses Icons.expand with success color.
+      // We check that it contains Icons.expand and not Icons.yolo or '!'.
+      expect(frame).toContain(Icons.expand);
+      expect(frame).not.toContain(Icons.yolo);
       expect(frame).not.toContain('!');
     });
     unmount();
@@ -3294,14 +3295,14 @@ describe('InputPrompt', () => {
         stdin.write('\x12');
       });
       await waitFor(() => {
-        expect(clean(stdout.lastFrame())).toContain('→');
+        expect(clean(stdout.lastFrame())).toContain(Icons.delegation);
       });
 
       await act(async () => {
         stdin.write('\u001B[C');
       });
       await waitFor(() => {
-        expect(clean(stdout.lastFrame())).toContain('←');
+        expect(clean(stdout.lastFrame())).toContain(Icons.back);
       });
       expect(stdout.lastFrame()).toMatchSnapshot(
         'command-search-render-expanded-match',
@@ -3311,7 +3312,7 @@ describe('InputPrompt', () => {
         stdin.write('\u001B[D');
       });
       await waitFor(() => {
-        expect(clean(stdout.lastFrame())).toContain('→');
+        expect(clean(stdout.lastFrame())).toContain(Icons.delegation);
       });
       expect(stdout.lastFrame()).toMatchSnapshot(
         'command-search-render-collapsed-match',
@@ -3387,8 +3388,8 @@ describe('InputPrompt', () => {
         const frame = clean(stdout.lastFrame());
         // Ensure it rendered the search mode
         expect(frame).toContain('(r:)');
-        expect(frame).not.toContain('→');
-        expect(frame).not.toContain('←');
+        expect(frame).not.toContain(Icons.delegation);
+        expect(frame).not.toContain(Icons.back);
       });
       unmount();
     });
@@ -4075,7 +4076,7 @@ describe('InputPrompt', () => {
       const { stdout, unmount } = await renderWithProviders(
         <TestInputPrompt {...props} />,
       );
-      await waitFor(() => expect(stdout.lastFrame()).toContain('❯'));
+      await waitFor(() => expect(stdout.lastFrame()).toContain(Icons.expand));
       expect(stdout.lastFrame()).toMatchSnapshot();
       unmount();
     });
@@ -4085,7 +4086,7 @@ describe('InputPrompt', () => {
       const { stdout, unmount } = await renderWithProviders(
         <TestInputPrompt {...props} />,
       );
-      await waitFor(() => expect(stdout.lastFrame()).toContain('*'));
+      await waitFor(() => expect(stdout.lastFrame()).toContain(Icons.yolo));
       expect(stdout.lastFrame()).toMatchSnapshot();
       unmount();
     });
@@ -5109,7 +5110,7 @@ describe('InputPrompt', () => {
       );
 
       // Initially not recording
-      expect(lastFrame()).toContain('🎤 ❯');
+      expect(lastFrame()).toContain(`${Icons.microphone} ${Icons.expand}`);
       expect(lastFrame()).toContain(
         'Type your message or space to talk (Esc to exit)',
       );
@@ -5164,7 +5165,7 @@ describe('InputPrompt', () => {
       );
 
       // Should show voice mode prefix even if buffer is not empty
-      expect(lastFrame()).toContain('🎤 ❯');
+      expect(lastFrame()).toContain(`${Icons.microphone} ${Icons.expand}`);
       expect(lastFrame()).toContain('First turn.');
 
       // Press space to start recording again
@@ -5343,7 +5344,7 @@ describe('InputPrompt', () => {
           },
         );
 
-        expect(lastFrame()).toContain('🎤 ❯');
+        expect(lastFrame()).toContain(`${Icons.microphone} ${Icons.expand}`);
         expect(lastFrame()).toContain(
           'Type your message or hold space to talk (Esc to exit)',
         );
@@ -5416,7 +5417,7 @@ describe('InputPrompt', () => {
           stdin.write(' ');
           vi.advanceTimersByTime(100);
         });
-        expect(lastFrame()).toContain('~~~ ❯');
+        expect(lastFrame()).toContain(`~~~ ${Icons.expand}`);
 
         // Stop heartbeat (release)
         await act(async () => {

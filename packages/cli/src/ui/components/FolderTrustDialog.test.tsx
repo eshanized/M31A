@@ -5,6 +5,7 @@ import { waitFor } from '../../test-utils/async.js';
 import { act } from 'react';
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { FolderTrustDialog } from './FolderTrustDialog.js';
+import { Icons } from '../icons/index.js';
 import * as processUtils from '../../utils/processUtils.js';
 
 vi.mock('../../utils/processUtils.js', () => ({
@@ -337,18 +338,18 @@ describe('FolderTrustDialog', () => {
       );
 
       expect(lastFrame()).toContain('This folder contains:');
-      expect(lastFrame()).toContain('• Commands (2):');
+      expect(lastFrame()).toContain(`${Icons.bullet} Commands (2):`);
       expect(lastFrame()).toContain('- cmd1');
       expect(lastFrame()).toContain('- cmd2');
-      expect(lastFrame()).toContain('• MCP Servers (1):');
+      expect(lastFrame()).toContain(`${Icons.bullet} MCP Servers (1):`);
       expect(lastFrame()).toContain('- mcp1');
-      expect(lastFrame()).toContain('• Hooks (1):');
+      expect(lastFrame()).toContain(`${Icons.bullet} Hooks (1):`);
       expect(lastFrame()).toContain('- hook1');
-      expect(lastFrame()).toContain('• Skills (1):');
+      expect(lastFrame()).toContain(`${Icons.bullet} Skills (1):`);
       expect(lastFrame()).toContain('- skill1');
-      expect(lastFrame()).toContain('• Agents (1):');
+      expect(lastFrame()).toContain(`${Icons.bullet} Agents (1):`);
       expect(lastFrame()).toContain('- agent1');
-      expect(lastFrame()).toContain('• Setting overrides (2):');
+      expect(lastFrame()).toContain(`${Icons.bullet} Setting overrides (2):`);
       expect(lastFrame()).toContain('- general');
       expect(lastFrame()).toContain('- ui');
       unmount();

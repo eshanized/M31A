@@ -20,14 +20,16 @@ const AGGREGATE_PASS_RATE_THRESHOLD = 0.8; // Weekly signal (e.g., 15/18)
 function main() {
   const targetModel = process.argv[2];
   if (!targetModel) {
-    console.error('❌ Error: No target model specified.');
+    console.error('[ERROR] No target model specified.');
     process.exit(1);
   }
-  console.error(`🔍 Identifying trustworthy evals for model: ${targetModel}`);
+  console.error(
+    `[INFO] Identifying trustworthy evals for model: ${targetModel}`,
+  );
 
   const history = fetchNightlyHistory(LOOKBACK_COUNT);
   if (history.length === 0) {
-    console.error('❌ No historical data found.');
+    console.error('[ERROR] No historical data found.');
     process.exit(1);
   }
 
@@ -90,12 +92,12 @@ function main() {
   }
 
   console.error(
-    `✅ Found ${trustworthyTests.length} trustworthy tests across ${trustworthyFiles.size} files:`,
+    `[OK] Found ${trustworthyTests.length} trustworthy tests across ${trustworthyFiles.size} files:`,
   );
   trustworthyTests.sort().forEach((name) => console.error(`   - ${name}`));
-  console.error(`\n⚪ Ignored ${volatileTests.length} volatile tests.`);
+  console.error(`\n[SKIP] Ignored ${volatileTests.length} volatile tests.`);
   console.error(
-    `🆕 Ignored ${newTests.length} tests with insufficient history.`,
+    `[SKIP] Ignored ${newTests.length} tests with insufficient history.`,
   );
 
   // Output the list of names as a regex-friendly pattern for vitest -t
@@ -111,7 +113,7 @@ function main() {
     process.stdout.write(`${files} --test-pattern ${pattern || ''}\n`);
   } else {
     console.error(
-      '\n💡 Note: Raw regex pattern and file list are hidden in interactive terminal. It will be printed when piped or in CI.',
+      '\nNote: Raw regex pattern and file list are hidden in interactive terminal. It will be printed when piped or in CI.',
     );
   }
 }

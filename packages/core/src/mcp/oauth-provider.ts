@@ -393,8 +393,8 @@ export class MCPOAuthProvider {
     // If authorization URL or token URL is missing, try to discover OAuth configuration
     if ((!config.authorizationUrl || !config.tokenUrl) && mcpServerUrl) {
       usedDiscovery = true;
-      debugLogger.debug(`Starting OAuth for MCP server "${serverName}"…
-✓ Incomplete OAuth endpoints; using OAuth discovery`);
+      debugLogger.debug(`Starting OAuth for MCP server "${serverName}"...
+Incomplete OAuth endpoints; using OAuth discovery`);
 
       // First check if the server requires authentication via WWW-Authenticate header
       let discoveredViaWWWAuth = false;
@@ -581,7 +581,7 @@ export class MCPOAuthProvider {
             );
           }
 
-          debugLogger.debug('→ Attempting dynamic client registration...');
+          debugLogger.debug('Attempting dynamic client registration...');
           const { metadata: authServerMetadata } =
             await this.discoverAuthServerMetadataForRegistration(
               config.issuer,
@@ -609,7 +609,7 @@ export class MCPOAuthProvider {
             config.clientSecret = clientRegistration.client_secret;
           }
 
-          debugLogger.debug('✓ Dynamic client registration successful');
+          debugLogger.debug('Dynamic client registration successful');
         } else {
           throw new Error(
             'No client ID provided and dynamic registration not supported',
@@ -644,13 +644,13 @@ export class MCPOAuthProvider {
         resource,
       );
 
-      displayMessage(`→ Opening your browser for OAuth sign-in...
+      displayMessage(`Opening your browser for OAuth sign-in...
 
 If the browser does not open, copy and paste this URL into your browser:
 ${authUrl}
 
-💡 TIP: Triple-click to select the entire URL, then copy and paste it into your browser.
-⚠️  Make sure to copy the COMPLETE URL - it may wrap across multiple lines.`);
+TIP: Triple-click to select the entire URL, then copy and paste it into your browser.
+WARNING: Make sure to copy the COMPLETE URL - it may wrap across multiple lines.`);
 
       // Open browser securely (callback server is already running)
       try {
@@ -669,9 +669,7 @@ ${authUrl}
       throw error;
     }
 
-    debugLogger.debug(
-      '✓ Authorization code received, exchanging for tokens...',
-    );
+    debugLogger.debug('Authorization code received, exchanging for tokens...');
 
     // Exchange code for tokens
     const tokenResponse = await exchangeCodeForToken(
@@ -711,7 +709,7 @@ ${authUrl}
         config.tokenUrl,
         mcpServerUrl,
       );
-      debugLogger.debug('✓ Authentication successful! Token saved.');
+      debugLogger.debug('Authentication successful! Token saved.');
 
       // Verify token was saved
       const savedToken = await this.tokenStorage.getCredentials(serverName);
@@ -723,7 +721,7 @@ ${authUrl}
           .digest('hex')
           .slice(0, 8);
         debugLogger.debug(
-          `✓ Token verification successful (fingerprint: ${tokenFingerprint})`,
+          `Token verification successful (fingerprint: ${tokenFingerprint})`,
         );
       } else {
         debugLogger.warn(

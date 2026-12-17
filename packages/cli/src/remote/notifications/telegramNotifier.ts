@@ -313,21 +313,21 @@ export class TelegramNotifier {
 
   async sendTaskStarted(task: RemoteTaskRecord): Promise<number | undefined> {
     const lines = [
-      '<b>⚡ M31A Working</b>',
+      '<b>M31A Working</b>',
       '',
-      `<b>📁 Workspace:</b> <code>${escapeHtml(task.workspaceId)}</code>`,
-      `<b>🆔 Task ID:</b> <code>${escapeHtml(task.taskId)}</code>`,
-      `<b>💬 Session:</b> <code>${escapeHtml(task.sessionId)}</code>`,
+      `<b>Workspace:</b> <code>${escapeHtml(task.workspaceId)}</code>`,
+      `<b>Task ID:</b> <code>${escapeHtml(task.taskId)}</code>`,
+      `<b>Session:</b> <code>${escapeHtml(task.sessionId)}</code>`,
       '',
       `<b>Status:</b> ${escapeHtml(task.status)}`,
       task.lastActivity
-        ? `<b>📌 Activity:</b> <i>${escapeHtml(task.lastActivity)}</i>`
+        ? `<b>Activity:</b> <i>${escapeHtml(task.lastActivity)}</i>`
         : '<i>Starting execution...</i>',
     ];
     const markup = compactKeyboardRows([
       [
-        makeCallbackButton('📊 Check Status', `ui:st:${task.taskId}`),
-        makeCallbackButton('🛑 Cancel Task', `ui:can:${task.taskId}`),
+        makeCallbackButton('Check Status', `ui:st:${task.taskId}`),
+        makeCallbackButton('Cancel Task', `ui:can:${task.taskId}`),
       ],
     ]);
     return this.sendMessage(task.chatId, lines.join('\n'), markup, 'HTML');
@@ -337,10 +337,10 @@ export class TelegramNotifier {
     approval: PendingApprovalSnapshot,
   ): Promise<number | undefined> {
     const lines = [
-      '<b>🔐 M31A Permission Request</b>',
+      '<b>M31A Permission Request</b>',
       '',
-      `<b>📁 Workspace:</b> <code>${escapeHtml(approval.workspaceId)}</code>`,
-      `<b>🆔 Task:</b> <code>${escapeHtml(approval.taskId)}</code>`,
+      `<b>Workspace:</b> <code>${escapeHtml(approval.workspaceId)}</code>`,
+      `<b>Task:</b> <code>${escapeHtml(approval.taskId)}</code>`,
       '',
       '<b>Operation:</b>',
       `<code>${escapeHtml(approval.operation)}</code>`,
@@ -366,7 +366,7 @@ export class TelegramNotifier {
       1,
       Math.round((approval.expiresAt - Date.now()) / 1000),
     );
-    lines.push('', `<i>⏳ Expires in ${expiresInSec}s.</i>`);
+    lines.push('', `<i>Expires in ${expiresInSec}s.</i>`);
 
     return this.sendMessage(
       approval.chatId,
@@ -375,11 +375,11 @@ export class TelegramNotifier {
         inline_keyboard: [
           [
             {
-              text: '✅ Allow once',
+              text: 'Allow once',
               callback_data: `ap:a:${approval.approvalId}`,
             },
             {
-              text: '🛑 Reject',
+              text: 'Reject',
               callback_data: `ap:r:${approval.approvalId}`,
             },
           ],
@@ -397,10 +397,10 @@ export class TelegramNotifier {
       return;
     }
     const lines = [
-      `<b>🔐 M31A Permission Request (${escapeHtml(outcomeLabel)})</b>`,
+      `<b>M31A Permission Request (${escapeHtml(outcomeLabel)})</b>`,
       '',
-      `<b>📁 Workspace:</b> <code>${escapeHtml(approval.workspaceId)}</code>`,
-      `<b>🆔 Task:</b> <code>${escapeHtml(approval.taskId)}</code>`,
+      `<b>Workspace:</b> <code>${escapeHtml(approval.workspaceId)}</code>`,
+      `<b>Task:</b> <code>${escapeHtml(approval.taskId)}</code>`,
       `<b>Operation:</b> <code>${escapeHtml(approval.operation)}</code>`,
     ];
     if (approval.target) {
@@ -418,26 +418,26 @@ export class TelegramNotifier {
   async sendTaskTerminalNotification(task: RemoteTaskRecord): Promise<void> {
     const header =
       task.status === 'succeeded'
-        ? '<b>✅ M31A Task Completed</b>'
+        ? '<b>M31A Task Completed</b>'
         : task.status === 'cancelled'
-          ? '<b>🛑 M31A Task Cancelled</b>'
+          ? '<b>M31A Task Cancelled</b>'
           : task.status === 'interrupted'
-            ? '<b>⚠️ M31A Task Interrupted</b>'
-            : '<b>❌ M31A Task Failed</b>';
+            ? '<b>M31A Task Interrupted</b>'
+            : '<b>M31A Task Failed</b>';
 
     const lines = [
       header,
       '',
-      `<b>📁 Workspace:</b> <code>${escapeHtml(task.workspaceId)}</code>`,
-      `<b>🆔 Task ID:</b> <code>${escapeHtml(task.taskId)}</code>`,
-      `<b>💬 Session:</b> <code>${escapeHtml(task.sessionId)}</code>`,
+      `<b>Workspace:</b> <code>${escapeHtml(task.workspaceId)}</code>`,
+      `<b>Task ID:</b> <code>${escapeHtml(task.taskId)}</code>`,
+      `<b>Session:</b> <code>${escapeHtml(task.sessionId)}</code>`,
       `<b>Status:</b> ${escapeHtml(task.status)}`,
     ];
 
     if (task.summary) {
-      lines.push('', '<b>📝 Summary:</b>', escapeHtml(task.summary));
+      lines.push('', '<b>Summary:</b>', escapeHtml(task.summary));
     } else if (task.error) {
-      lines.push('', '<b>❌ Reason:</b>', escapeHtml(task.error));
+      lines.push('', '<b>Reason:</b>', escapeHtml(task.error));
     }
 
     const rows: Array<Array<TelegramInlineKeyboardButton | null>> = [];
@@ -447,12 +447,12 @@ export class TelegramNotifier {
         `<i>Tap Full Result below or run</i> <code>/result ${escapeHtml(task.taskId)}</code>`,
       );
       rows.push([
-        makeCallbackButton('📄 Full Result', `ui:out:${task.taskId}`),
-        makeCallbackButton('📝 Summary', `ui:sum:${task.taskId}`),
+        makeCallbackButton('Full Result', `ui:out:${task.taskId}`),
+        makeCallbackButton('Summary', `ui:sum:${task.taskId}`),
       ]);
       rows.push([
-        makeCallbackButton('📊 Status', 'ui:status'),
-        makeCallbackButton('✨ New Session', 'ui:new'),
+        makeCallbackButton('Status', 'ui:status'),
+        makeCallbackButton('New Session', 'ui:new'),
       ]);
     } else if (task.status === 'interrupted') {
       lines.push(
@@ -460,13 +460,13 @@ export class TelegramNotifier {
         `<i>Use</i> <code>/resume ${escapeHtml(task.sessionId)}</code> <i>when ready.</i>`,
       );
       rows.push([
-        makeCallbackButton('▶️ Resume Session', `ui:res:${task.sessionId}`),
-        makeCallbackButton('📊 Status', 'ui:status'),
+        makeCallbackButton('Resume Session', `ui:res:${task.sessionId}`),
+        makeCallbackButton('Status', 'ui:status'),
       ]);
     } else {
       rows.push([
-        makeCallbackButton('📊 Status', 'ui:status'),
-        makeCallbackButton('💬 Sessions', 'ui:sessions'),
+        makeCallbackButton('Status', 'ui:status'),
+        makeCallbackButton('Sessions', 'ui:sessions'),
       ]);
     }
 
@@ -502,20 +502,20 @@ export class TelegramNotifier {
 
     const render = (task: RemoteTaskRecord): string => {
       const lines = [
-        '<b>⚡ M31A Task Progress</b>',
+        '<b>M31A Task Progress</b>',
         '',
-        `<b>📁 Workspace:</b> <code>${escapeHtml(task.workspaceId)}</code>`,
-        `<b>🆔 Task ID:</b> <code>${escapeHtml(task.taskId)}</code>`,
+        `<b>Workspace:</b> <code>${escapeHtml(task.workspaceId)}</code>`,
+        `<b>Task ID:</b> <code>${escapeHtml(task.taskId)}</code>`,
         `<b>Status:</b> ${escapeHtml(task.status)}`,
       ];
       if (recentActivities.length > 0) {
-        lines.push('', '<b>📌 Recent activity:</b>');
+        lines.push('', '<b>Recent activity:</b>');
         for (const item of recentActivities.slice(-5)) {
-          lines.push(`• ${escapeHtml(item)}`);
+          lines.push(`- ${escapeHtml(item)}`);
         }
       }
       if (charCount > 0) {
-        lines.push('', `<i>✍️ Response chunks streamed: ${charCount}</i>`);
+        lines.push('', `<i>Response chunks streamed: ${charCount}</i>`);
       }
       return lines.join('\n');
     };
@@ -545,8 +545,8 @@ export class TelegramNotifier {
 
       const progressMarkup = compactKeyboardRows([
         [
-          makeCallbackButton('📊 Status', `ui:st:${task.taskId}`),
-          makeCallbackButton('🛑 Cancel', `ui:can:${task.taskId}`),
+          makeCallbackButton('Status', `ui:st:${task.taskId}`),
+          makeCallbackButton('Cancel', `ui:can:${task.taskId}`),
         ],
       ]);
 

@@ -127,7 +127,7 @@ describe('migrate command', () => {
       expect.stringContaining('Migrating 1 hook event'),
     );
     expect(debugLoggerLogSpy).toHaveBeenCalledWith(
-      '✓ Hooks successfully migrated to .m31a/settings.json',
+      '+ Hooks successfully migrated to .m31a/settings.json',
     );
   });
 
@@ -681,7 +681,7 @@ describe('migrate command', () => {
     await handleMigrateFromClaude();
 
     expect(debugLoggerLogSpy).toHaveBeenCalledWith(
-      '✓ Hooks successfully migrated to .m31a/settings.json',
+      '+ Hooks successfully migrated to .m31a/settings.json',
     );
     expect(debugLoggerLogSpy).toHaveBeenCalledWith(
       '\nMigration complete! Please review the migrated hooks in .m31a/settings.json',

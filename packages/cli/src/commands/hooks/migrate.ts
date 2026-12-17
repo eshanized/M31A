@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import { debugLogger, getErrorMessage } from '@m31a/core';
 import { loadSettings, SettingScope } from '../../config/settings.js';
 import { exitCli } from '../utils.js';
+import { getIconGlyph, resolveCliIconMode } from '../../ui/icons/index.js';
 import stripJsonComments from 'strip-json-comments';
 
 interface MigrateArgs {
@@ -266,7 +267,10 @@ export async function handleMigrateFromClaude() {
   try {
     settings.setValue(SettingScope.Workspace, 'hooks', mergedHooks);
 
-    debugLogger.log('✓ Hooks successfully migrated to .m31a/settings.json');
+    const okGlyph = getIconGlyph('success', resolveCliIconMode());
+    debugLogger.log(
+      `${okGlyph} Hooks successfully migrated to .m31a/settings.json`,
+    );
     debugLogger.log(
       '\nMigration complete! Please review the migrated hooks in .m31a/settings.json',
     );

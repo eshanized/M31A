@@ -69,10 +69,10 @@ async function main() {
         error.message.match(/workflows?['`]? permission/i)
       ) {
         console.error(
-          `❌ Failed to create release branch due to insufficient GitHub App permissions.`,
+          `[ERROR] Failed to create release branch due to insufficient GitHub App permissions.`,
         );
         console.log(
-          `\n📋 Please run these commands manually to create the branch:`,
+          `\nPlease run these commands manually to create the branch:`,
         );
         console.log(`\n\`\`\`bash`);
         console.log(`git checkout -b ${releaseBranch} ${latestTag}`);
@@ -138,7 +138,7 @@ async function main() {
   if (!dryRun) {
     try {
       execSync(`git cherry-pick ${commit}`, { stdio: 'pipe' });
-      console.log(`✅ Cherry-pick successful - no conflicts detected`);
+      console.log(`[OK] Cherry-pick successful - no conflicts detected`);
     } catch (error) {
       // Check if this is a cherry-pick conflict
       try {
@@ -156,7 +156,7 @@ async function main() {
         if (conflictFiles.length > 0) {
           hasConflicts = true;
           console.log(
-            `⚠️  Cherry-pick has conflicts in ${conflictFiles.length} file(s):`,
+            `[WARN] Cherry-pick has conflicts in ${conflictFiles.length} file(s):`,
           );
           conflictFiles.forEach((file) =>
             console.log(`   - ${file.substring(3)}`),
@@ -164,11 +164,11 @@ async function main() {
 
           // Add all files (including conflict markers) and commit
           console.log(
-            `📝 Creating commit with conflict markers for manual resolution...`,
+            `[INFO] Creating commit with conflict markers for manual resolution...`,
           );
           execSync('git add .');
           execSync(`git commit --no-edit --no-verify`);
-          console.log(`✅ Committed cherry-pick with conflict markers`);
+          console.log(`[OK] Committed cherry-pick with conflict markers`);
         } else {
           // Re-throw if it's not a conflict error
           throw error;
@@ -197,20 +197,20 @@ async function main() {
     prTitle = `fix(patch): cherry-pick ${commit.substring(0, 7)} to ${releaseBranch} [CONFLICTS]`;
     prBody += `
 
-## ⚠️ Merge Conflicts Detected
+## Merge Conflicts Detected
 
 This cherry-pick resulted in merge conflicts that need manual resolution.
 
-### 🔧 Next Steps:
+### Next Steps:
 1. **Review the conflicts**: Check out this branch and review the conflict markers
 2. **Resolve conflicts**: Edit the affected files to resolve the conflicts
 3. **Test the changes**: Ensure the patch works correctly after resolution
 4. **Update this PR**: Push your conflict resolution
 
-### 📋 Files with conflicts:
+### Files with conflicts:
 The commit has been created with conflict markers for easier manual resolution.
 
-### 🚨 Important:
+### Important:
 - Do not merge this PR until conflicts are resolved
 - The automated patch release will trigger once this PR is merged`;
   }
@@ -224,10 +224,10 @@ The commit has been created with conflict markers for easier manual resolution.
 
   if (hasConflicts) {
     console.log(
-      '⚠️  Patch process completed with conflicts - manual resolution required!',
+      '[WARN] Patch process completed with conflicts - manual resolution required!',
     );
   } else {
-    console.log('✅ Patch process completed successfully!');
+    console.log('[OK] Patch process completed successfully!');
   }
 
   if (dryRun) {

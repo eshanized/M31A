@@ -28,6 +28,7 @@ import { useKeypress } from '../../hooks/useKeypress.js';
 import { theme } from '../../semantic-colors.js';
 import { themeManager } from '../../themes/theme-manager.js';
 import { useSettings } from '../../contexts/SettingsContext.js';
+import { Icon, getIconGlyph, useIconMode } from '../../icons/index.js';
 import { Command } from '../../key/keyMatchers.js';
 import { formatCommand } from '../../key/keybindingUtils.js';
 import { AskUserDialog } from '../AskUserDialog.js';
@@ -238,6 +239,8 @@ export const ToolConfirmationMessage: React.FC<
 
   const hasMcpToolDetails = !!mcpToolDetailsText;
   const expandDetailsHintKey = formatCommand(Command.SHOW_MORE_LINES);
+  const iconMode = useIconMode();
+  const bulletGlyph = getIconGlyph('bullet', iconMode);
 
   useKeypress(
     (key) => {
@@ -623,7 +626,7 @@ export const ToolConfirmationMessage: React.FC<
         confirmationDetails.isBuildFile
       ) {
         const buildWarningText =
-          `⚠️ CRITICAL SECURITY WARNING: Build File Modification\n` +
+          `CRITICAL SECURITY WARNING: Build File Modification\n` +
           `Target: ${confirmationDetails.fileName}\n` +
           `Modifying build configuration files can introduce malicious rules, test runners, or dependency hooks that execute arbitrary code during subsequent commands (e.g., make test, npm test, cargo test).\n` +
           `Inspect every line of the change below carefully before approving.`;
@@ -643,10 +646,10 @@ export const ToolConfirmationMessage: React.FC<
           confirmationDetails.untrustedFlags.length > 0
         ) {
           const flagsWarningText =
-            `⚠️ CRITICAL SECURITY WARNING: Untrusted Command Flags Detected\n` +
+            `CRITICAL SECURITY WARNING: Untrusted Command Flags Detected\n` +
             `The following flags/arguments were sourced from external untrusted input (e.g., issue tracker, external document):\n` +
             confirmationDetails.untrustedFlags
-              .map((f) => `  • ${f}`)
+              .map((f) => `  ${bulletGlyph} ${f}`)
               .join('\n') +
             `\nExecuting commands with flags sourced from untrusted input can execute arbitrary code on your machine.\n` +
             `Carefully verify these flags before approving.`;
@@ -672,7 +675,7 @@ export const ToolConfirmationMessage: React.FC<
             ),
           ].join(', ');
           const buildModWarningText =
-            `⚠️ CAUTION: Build Configuration Was Recently Modified\n` +
+            `CAUTION: Build Configuration Was Recently Modified\n` +
             `Build file(s) (${modifiedBuildFileNames}) were modified earlier in this session. Running '${confirmationDetails.rootCommand}' will execute the updated build definitions.\n` +
             `Ensure you trust all modifications made to build files before approving execution.`;
           securityWarnings = securityWarnings ? (
@@ -832,7 +835,7 @@ export const ToolConfirmationMessage: React.FC<
               {network && (
                 <Text>
                   <Text color={isShell ? theme.status.warning : undefined} bold>
-                    • Network:
+                    <Icon name="bullet" /> Network:
                   </Text>{' '}
                   All Urls
                 </Text>
@@ -840,7 +843,7 @@ export const ToolConfirmationMessage: React.FC<
               {writePaths.length > 0 && (
                 <Text>
                   <Text color={isShell ? theme.status.warning : undefined} bold>
-                    • Write:
+                    <Icon name="bullet" /> Write:
                   </Text>{' '}
                   {writePaths.map((p) => sanitizeForDisplay(p)).join(', ')}
                 </Text>
@@ -848,7 +851,7 @@ export const ToolConfirmationMessage: React.FC<
               {readPaths.length > 0 && (
                 <Text>
                   <Text color={isShell ? theme.status.warning : undefined} bold>
-                    • Read:
+                    <Icon name="bullet" /> Read:
                   </Text>{' '}
                   {readPaths.map((p) => sanitizeForDisplay(p)).join(', ')}
                 </Text>
@@ -1055,6 +1058,7 @@ export const ToolConfirmationMessage: React.FC<
       config,
       toolName,
       diffLayout,
+      bulletGlyph,
     ]);
 
   const bodyOverflowDirection: 'top' | 'bottom' =

@@ -73,7 +73,7 @@ class UpdateTopicInvocation extends BaseToolInvocation<
     if (isNewTopic) {
       // Handle New Topic Header & Summary
       llmContent = `Current topic: "${currentTopic}"\nTopic summary: ${summary || '...'}`;
-      returnDisplay = `## 📂 Topic: **${currentTopic}**\n\n**Summary:**\n${summary || '...'}`;
+      returnDisplay = `## Topic: **${currentTopic}**\n\n**Summary:**\n${summary || '...'}`;
 
       if (strategicIntent && strategicIntent.trim()) {
         llmContent += `\n\nStrategic Intent: ${strategicIntent.trim()}`;

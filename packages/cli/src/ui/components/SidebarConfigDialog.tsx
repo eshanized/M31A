@@ -18,6 +18,7 @@ import { BaseSelectionList } from './shared/BaseSelectionList.js';
 import type { SelectionListItem } from '../hooks/useSelectionList.js';
 import { DialogFooter } from './shared/DialogFooter.js';
 import { useKeyMatchers } from '../hooks/useKeyMatchers.js';
+import { Icon, getIconGlyph, useIconMode } from '../icons/index.js';
 
 interface SidebarConfigDialogProps {
   onClose?: () => void;
@@ -83,6 +84,7 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
   onClose,
 }) => {
   const keyMatchers = useKeyMatchers();
+  const iconMode = useIconMode();
   const { settings, setSetting } = useSettingsStore();
   const {
     constrainHeight,
@@ -411,7 +413,8 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
     >
       <Box flexDirection="row" justifyContent="space-between" width="100%">
         <Text bold color={theme.text.accent}>
-          ◈ M31A
+          <Icon name="agent" color={theme.text.accent} trailingSpace />
+          M31A
         </Text>
         <Text color={theme.text.secondary}>Preview:</Text>
       </Box>
@@ -471,7 +474,7 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
                             : theme.text.secondary
                         }
                       >
-                        [{isChecked ? '✓' : ' '}]
+                        [{isChecked ? getIconGlyph('success', iconMode) : ' '}]
                       </Text>
                     )}
                     <Text

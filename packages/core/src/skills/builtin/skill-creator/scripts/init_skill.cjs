@@ -177,7 +177,7 @@ async function main() {
     skillName.includes('/') ||
     skillName.includes('\\')
   ) {
-    console.error('❌ Error: Skill name cannot contain path separators.');
+    console.error('[ERROR] Skill name cannot contain path separators.');
     process.exit(1);
   }
 
@@ -185,12 +185,12 @@ async function main() {
 
   // Additional check to ensure the resolved skillDir is actually inside basePath
   if (!skillDir.startsWith(basePath)) {
-    console.error('❌ Error: Invalid skill name or path.');
+    console.error('[ERROR] Invalid skill name or path.');
     process.exit(1);
   }
 
   if (fs.existsSync(skillDir)) {
-    console.error(`❌ Error: Skill directory already exists: ${skillDir}`);
+    console.error(`[ERROR] Skill directory already exists: ${skillDir}`);
     process.exit(1);
   }
 
@@ -223,9 +223,9 @@ async function main() {
       'Placeholder for assets.',
     );
 
-    console.log(`✅ Skill '${skillName}' initialized at ${skillDir}`);
+    console.log(`[OK] Skill '${skillName}' initialized at ${skillDir}`);
   } catch (err) {
-    console.error(`❌ Error: ${err.message}`);
+    console.error(`[ERROR] ${err.message}`);
     process.exit(1);
   }
 }

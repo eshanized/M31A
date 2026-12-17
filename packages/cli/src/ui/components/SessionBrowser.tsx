@@ -22,6 +22,7 @@ import {
   formatRelativeTime,
   getSessionFiles,
 } from '../../utils/sessionUtils.js';
+import { Icon, getIconGlyph, useIconMode } from '../icons/index.js';
 
 /**
  * Props for the main SessionBrowser component.
@@ -231,7 +232,9 @@ const SessionTableHeader = ({
   state: SessionBrowserState;
 }): React.JSX.Element => (
   <Box flexDirection="row" marginTop={1}>
-    <Text>{state.scrollOffset > 0 ? <Text>▲ </Text> : '  '}</Text>
+    <Text>
+      {state.scrollOffset > 0 ? <Icon name="chevronUp" trailingSpace /> : '  '}
+    </Text>
 
     <Box width={5} flexShrink={0}>
       <Text color={theme.text.secondary} bold>
@@ -329,9 +332,14 @@ const SessionItem = ({
     return isActive ? theme.ui.focus : c;
   };
 
-  const prefix = isActive ? '❯ ' : '  ';
-  const pinMarker = session.history?.pinned ? '★ ' : '';
-  const branchMarker = session.history?.branch ? '↳ ' : '';
+  const iconMode = useIconMode();
+  const prefix = isActive ? `${getIconGlyph('expand', iconMode)} ` : '  ';
+  const pinMarker = session.history?.pinned
+    ? `${getIconGlyph('favorite', iconMode)} `
+    : '';
+  const branchMarker = session.history?.branch
+    ? `${getIconGlyph('branch', iconMode)} `
+    : '';
   const branchLabel = session.history?.branch?.name;
   const tagLabel = (session.history?.tags ?? [])
     .map((tag) => `#${tag}`)
@@ -466,15 +474,14 @@ const SessionList = ({
       />
     ))}
 
-    <Text
+    <Icon
+      name="collapse"
       color={
         state.endIndex < state.totalSessions
           ? theme.text.secondary
           : theme.ui.comment
       }
-    >
-      ▼
-    </Text>
+    />
   </Box>
 );
 

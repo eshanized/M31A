@@ -332,6 +332,7 @@ description: কী, ডিফল্ট, এবং আচরণসহ প্র�
 | `ui.incrementalRendering` | `boolean` | `true` | না |
 | `ui.showSpinner` | `boolean` | `true` | না |
 | `ui.reducedMotion` | `boolean` | `false` | না |
+| `ui.iconMode` | `enum` | `"nerd-font"` | না |
 | `ui.loadingPhrases` | `enum` | `"off"` | না |
 | `ui.errorVerbosity` | `enum` | `"low"` | না |
 | `ui.customWittyPhrases` | `array` | `[]` | না |

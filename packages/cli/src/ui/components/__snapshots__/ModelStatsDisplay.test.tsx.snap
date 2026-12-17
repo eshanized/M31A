@@ -14,11 +14,11 @@ exports[`<ModelStatsDisplay /> > should display a single model correctly 1`] = `
 │  Avg Latency                 100ms                                                               │
 │  Tokens                                                                                          │
 │  Total                       30                                                                  │
-│    ↳ Input                   5                                                                   │
-│    ↳ Cache Reads             5 (50.0%)                                                           │
-│    ↳ Thoughts                2                                                                   │
-│    ↳ Tool                    1                                                                   │
-│    ↳ Output                  20                                                                  │
+│     Input                   5                                                                   │
+│     Cache Reads             5 (50.0%)                                                           │
+│     Thoughts                2                                                                   │
+│     Tool                    1                                                                   │
+│     Output                  20                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 "
 `;
@@ -37,11 +37,11 @@ exports[`<ModelStatsDisplay /> > should display conditional rows if at least one
 │  Avg Latency                 100ms                            50ms                               │
 │  Tokens                                                                                          │
 │  Total                       30                               15                                 │
-│    ↳ Input                   5                                5                                  │
-│    ↳ Cache Reads             5 (50.0%)                        0 (0.0%)                           │
-│    ↳ Thoughts                2                                0                                  │
-│    ↳ Tool                    0                                3                                  │
-│    ↳ Output                  20                               10                                 │
+│     Input                   5                                5                                  │
+│     Cache Reads             5 (50.0%)                        0 (0.0%)                           │
+│     Thoughts                2                                0                                  │
+│     Tool                    0                                3                                  │
+│     Output                  20                               10                                 │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 "
 `;
@@ -60,15 +60,15 @@ exports[`<ModelStatsDisplay /> > should display role breakdown correctly 1`] = `
 │  Avg Latency                 100ms                                                               │
 │  Tokens                                                                                          │
 │  Total                       70                                                                  │
-│    ↳ Input                   20                                                                  │
-│    ↳ Cache Reads             10 (33.3%)                                                          │
-│    ↳ Output                  40                                                                  │
+│     Input                   20                                                                  │
+│     Cache Reads             10 (33.3%)                                                          │
+│     Output                  40                                                                  │
 │  Roles                                                                                           │
 │  main                                                                                            │
-│    ↳ Requests                1                                                                   │
-│    ↳ Input                   10                                                                  │
-│    ↳ Output                  20                                                                  │
-│    ↳ Cache Reads             5                                                                   │
+│     Requests                1                                                                   │
+│     Input                   10                                                                  │
+│     Output                  20                                                                  │
+│     Cache Reads             5                                                                   │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 "
 `;
@@ -87,11 +87,11 @@ exports[`<ModelStatsDisplay /> > should display stats for multiple models correc
 │  Avg Latency                 100ms                            25ms                               │
 │  Tokens                                                                                          │
 │  Total                       300                              600                                │
-│    ↳ Input                   50                               100                                │
-│    ↳ Cache Reads             50 (50.0%)                       100 (50.0%)                        │
-│    ↳ Thoughts                10                               20                                 │
-│    ↳ Tool                    5                                10                                 │
-│    ↳ Output                  200                              400                                │
+│     Input                   50                               100                                │
+│     Cache Reads             50 (50.0%)                       100 (50.0%)                        │
+│     Thoughts                10                               20                                 │
+│     Tool                    5                                10                                 │
+│     Output                  200                              400                                │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 "
 `;
@@ -110,8 +110,8 @@ exports[`<ModelStatsDisplay /> > should filter out invalid role names 1`] = `
 │  Avg Latency                 100ms                                                               │
 │  Tokens                                                                                          │
 │  Total                       30                                                                  │
-│    ↳ Input                   10                                                                  │
-│    ↳ Output                  20                                                                  │
+│     Input                   10                                                                  │
+│     Output                  20                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 "
 `;
@@ -130,11 +130,11 @@ exports[`<ModelStatsDisplay /> > should handle large values without wrapping or 
 │  Avg Latency                 0ms                                                                 │
 │  Tokens                                                                                          │
 │  Total                       999,999,999                                                         │
-│    ↳ Input                   864,197,532                                                         │
-│    ↳ Cache Reads             123,456,789 (12.5%)                                                 │
-│    ↳ Thoughts                111,111,111                                                         │
-│    ↳ Tool                    222,222,222                                                         │
-│    ↳ Output                  123,456,789                                                         │
+│     Input                   864,197,532                                                         │
+│     Cache Reads             123,456,789 (12.5%)                                                 │
+│     Thoughts                111,111,111                                                         │
+│     Tool                    222,222,222                                                         │
+│     Output                  123,456,789                                                         │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 "
 `;
@@ -153,14 +153,14 @@ exports[`<ModelStatsDisplay /> > should handle long role name layout 1`] = `
 │  Avg Latency                 100ms                                                               │
 │  Tokens                                                                                          │
 │  Total                       30                                                                  │
-│    ↳ Input                   10                                                                  │
-│    ↳ Output                  20                                                                  │
+│     Input                   10                                                                  │
+│     Output                  20                                                                  │
 │  Roles                                                                                           │
 │  utility_loop_detector                                                                           │
-│    ↳ Requests                1                                                                   │
-│    ↳ Input                   10                                                                  │
-│    ↳ Output                  20                                                                  │
-│    ↳ Cache Reads             0                                                                   │
+│     Requests                1                                                                   │
+│     Input                   10                                                                  │
+│     Output                  20                                                                  │
+│     Cache Reads             0                                                                   │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 "
 `;
@@ -180,11 +180,11 @@ exports[`<ModelStatsDisplay /> > should handle models with long names (m31a-3-*-
 │  Avg Latency                 200ms                  50ms                     │
 │  Tokens                                                                      │
 │  Total                       6,000                  12,000                   │
-│    ↳ Input                   1,000                  2,000                    │
-│    ↳ Cache Reads             500 (25.0%)            1,000 (25.0%)            │
-│    ↳ Thoughts                100                    200                      │
-│    ↳ Tool                    50                     100                      │
-│    ↳ Output                  4,000                  8,000                    │
+│     Input                   1,000                  2,000                    │
+│     Cache Reads             500 (25.0%)            1,000 (25.0%)            │
+│     Thoughts                100                    200                      │
+│     Tool                    50                     100                      │
+│     Output                  4,000                  8,000                    │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 "
 `;
@@ -203,8 +203,8 @@ exports[`<ModelStatsDisplay /> > should not display conditional rows if no model
 │  Avg Latency                 100ms                                                               │
 │  Tokens                                                                                          │
 │  Total                       30                                                                  │
-│    ↳ Input                   10                                                                  │
-│    ↳ Output                  20                                                                  │
+│     Input                   10                                                                  │
+│     Output                  20                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 "
 `;
@@ -231,11 +231,11 @@ exports[`<ModelStatsDisplay /> > should resolve pro alias to DEFAULT_M31A_MODEL 
 │  Avg Latency                 100ms                                                               │
 │  Tokens                                                                                          │
 │  Total                       30                                                                  │
-│    ↳ Input                   5                                                                   │
-│    ↳ Cache Reads             5 (50.0%)                                                           │
-│    ↳ Thoughts                2                                                                   │
-│    ↳ Tool                    1                                                                   │
-│    ↳ Output                  20                                                                  │
+│     Input                   5                                                                   │
+│     Cache Reads             5 (50.0%)                                                           │
+│     Thoughts                2                                                                   │
+│     Tool                    1                                                                   │
+│     Output                  20                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
 "
 `;

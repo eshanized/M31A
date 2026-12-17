@@ -2,6 +2,6 @@
 
 exports[`HintMessage > with NO_COLOR set > uses margins instead of background blocks when NO_COLOR is set 1`] = `
 "
-💡 Steering Hint: Try this instead
+ Steering Hint: Try this instead
 "
 `;

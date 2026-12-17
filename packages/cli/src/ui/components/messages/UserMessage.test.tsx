@@ -2,6 +2,7 @@ import { renderWithProviders } from '../../../test-utils/render.js';
 import { UserMessage } from './UserMessage.js';
 import { describe, it, expect, vi } from 'vitest';
 import { makeFakeConfig } from '@m31a/core';
+import { Icons } from '../../icons/index.js';
 
 // Mock the commandUtils to control isSlashCommand behavior
 vi.mock('../../utils/commandUtils.js', () => ({
@@ -81,7 +82,7 @@ describe('UserMessage', () => {
       // lastFrame() returns the full buffer, so we can check for leading/trailing newlines or empty lines.
       const lines = output.split('\n').filter((l) => l.trim() !== '');
       expect(lines).toHaveLength(1);
-      expect(lines[0]).toContain('› Hello M31A');
+      expect(lines[0]).toContain(`${Icons.user} Hello M31A`);
 
       expect(output).toMatchSnapshot();
 

@@ -38,7 +38,7 @@ describe('computeTerminalTitle', () => {
     },
     {
       description:
-        'active state title with "Working…" when thoughts are disabled',
+        'active state title with "Working..." when thoughts are disabled',
       args: {
         streamingState: StreamingState.Responding,
         thoughtSubject: 'Reading files',
@@ -48,7 +48,7 @@ describe('computeTerminalTitle', () => {
         showThoughts: false,
         useDynamicTitle: true,
       } as TerminalTitleOptions,
-      expected: '▸  Working… (my-project)',
+      expected: '▸  Working... (my-project)',
     },
     {
       description:
@@ -76,7 +76,7 @@ describe('computeTerminalTitle', () => {
         showThoughts: true,
         useDynamicTitle: true,
       } as TerminalTitleOptions,
-      expected: '▸  Working… (my-project)'.padEnd(80, ' '),
+      expected: '▸  Working... (my-project)'.padEnd(80, ' '),
       exact: true,
     },
     {
@@ -89,7 +89,7 @@ describe('computeTerminalTitle', () => {
         showThoughts: false,
         useDynamicTitle: true,
       } as TerminalTitleOptions,
-      expected: '✋  Action Required (my-project)',
+      expected: '!  Action Required (my-project)',
     },
     {
       description: 'silent working state',
@@ -101,7 +101,7 @@ describe('computeTerminalTitle', () => {
         showThoughts: false,
         useDynamicTitle: true,
       } as TerminalTitleOptions,
-      expected: '⏲  Working… (my-project)',
+      expected: '~  Working... (my-project)',
     },
   ])('should return $description', ({ args, expected, exact }) => {
     const title = computeTerminalTitle(args);

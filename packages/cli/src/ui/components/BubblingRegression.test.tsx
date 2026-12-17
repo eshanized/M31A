@@ -3,6 +3,7 @@ import { act } from 'react';
 import { renderWithProviders } from '../../test-utils/render.js';
 import { waitFor } from '../../test-utils/async.js';
 import { AskUserDialog } from './AskUserDialog.js';
+import { Icons } from '../icons/index.js';
 import { QuestionType, type Question } from '@m31a/core';
 
 describe('Key Bubbling Regression', () => {
@@ -55,7 +56,7 @@ describe('Key Bubbling Regression', () => {
     await waitFor(() => {
       expect(lastFrame()).toContain('j');
       // Verify we are still focusing the custom option (3rd item in list)
-      expect(lastFrame()).toMatch(/● 3\.\s+j/);
+      expect(lastFrame()).toMatch(new RegExp(`${Icons.active} 3\\.\\s+j`));
     });
 
     // 3. Type "k"
@@ -65,7 +66,7 @@ describe('Key Bubbling Regression', () => {
 
     await waitFor(() => {
       expect(lastFrame()).toContain('jk');
-      expect(lastFrame()).toMatch(/● 3\.\s+jk/);
+      expect(lastFrame()).toMatch(new RegExp(`${Icons.active} 3\\.\\s+jk`));
     });
   });
 });

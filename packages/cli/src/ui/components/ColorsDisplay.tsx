@@ -3,6 +3,7 @@ import { Box, Text } from 'ink';
 import Gradient from 'ink-gradient';
 import { theme } from '../semantic-colors.js';
 import type { Theme } from '../themes/theme.js';
+import { Icon } from '../icons/index.js';
 
 interface StandardColorRow {
   type: 'standard';
@@ -148,21 +149,24 @@ export const ColorsDisplay: React.FC<ColorsDisplayProps> = ({
           </Text>
           <Box marginLeft={2} flexDirection="column">
             <Text color={theme.text.primary}>
-              • <Text bold>Hex:</Text> Rendered exactly by modern terminals. Not
+              <Icon name="bullet" color={theme.text.primary} trailingSpace />
+              <Text bold>Hex:</Text> Rendered exactly by modern terminals. Not
               overridden by app themes.
             </Text>
             <Text color={theme.text.primary}>
-              • <Text bold>Blank:</Text> Uses your terminal&apos;s default
+              <Icon name="bullet" color={theme.text.primary} trailingSpace />
+              <Text bold>Blank:</Text> Uses your terminal&apos;s default
               foreground/background.
             </Text>
             <Text color={theme.text.primary}>
-              • <Text bold>Compatibility:</Text> On older terminals, hex is
+              <Icon name="bullet" color={theme.text.primary} trailingSpace />
+              <Text bold>Compatibility:</Text> On older terminals, hex is
               approximated to the nearest ANSI color.
             </Text>
             <Text color={theme.text.primary}>
-              • <Text bold>ANSI Names:</Text> &apos;red&apos;,
-              &apos;green&apos;, etc. are mapped to your terminal app&apos;s
-              palette.
+              <Icon name="bullet" color={theme.text.primary} trailingSpace />
+              <Text bold>ANSI Names:</Text> &apos;red&apos;, &apos;green&apos;,
+              etc. are mapped to your terminal app&apos;s palette.
             </Text>
           </Box>
         </Box>

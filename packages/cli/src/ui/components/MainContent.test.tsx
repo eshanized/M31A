@@ -3,6 +3,7 @@ import { createMockSettings } from '../../test-utils/settings.js';
 import { makeFakeConfig, CoreToolCallStatus } from '@m31a/core';
 import { waitFor } from '../../test-utils/async.js';
 import { MainContent } from './MainContent.js';
+import { Icons } from '../icons/index.js';
 import { Composer } from './Composer.js';
 import { getToolGroupBorderAppearance } from '../utils/borderStyles.js';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -875,8 +876,12 @@ describe('MainContent', () => {
       uiState: uiState as Partial<UIState>,
     });
     const offOutput = offRender.lastFrame();
-    expect(offOutput).toContain('▸ Thinking: Step 1 (100 tokens)');
-    expect(offOutput).toContain('▸ Thinking: Follow-up (25 tokens)');
+    expect(offOutput).toContain(
+      `${Icons.thinking} Thinking: Step 1 (100 tokens)`,
+    );
+    expect(offOutput).toContain(
+      `${Icons.thinking} Thinking: Follow-up (25 tokens)`,
+    );
     expect(offOutput).not.toContain('Verify');
     offRender.unmount();
 

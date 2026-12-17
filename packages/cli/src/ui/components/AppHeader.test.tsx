@@ -4,6 +4,7 @@ import {
 } from '../../test-utils/render.js';
 import type { LoadedSettings } from '../../config/settings.js';
 import { AppHeader } from './AppHeader.js';
+import { Icons } from '../icons/index.js';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { makeFakeConfig } from '@m31a/core';
 import crypto from 'node:crypto';
@@ -261,7 +262,7 @@ describe('<AppHeader />', () => {
     await waitUntilReady();
 
     const frame = lastFrame();
-    expect(frame).toContain('◈ M31A v1.0.0');
+    expect(frame).toContain(`${Icons.agent} M31A v1.0.0`);
     expect(frame).toContain('Not configured');
     expect(frame).not.toContain('▟██▖▗██▙');
     expect(frame).toMatchSnapshot();
@@ -289,7 +290,7 @@ describe('<AppHeader />', () => {
     await waitUntilReady();
 
     const frame = lastFrame();
-    expect(frame).toContain('◈ M31A v1.0.0');
+    expect(frame).toContain(`${Icons.agent} M31A v1.0.0`);
     expect(frame).not.toContain('NVIDIA NIM');
     unmount();
   });

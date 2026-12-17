@@ -87,7 +87,7 @@ describe('UpdateTopicTool', () => {
     expect(result.llmContent).toContain('Strategic Intent: Initial Move');
     expect(mockConfig.topicState.getTopic()).toBe('New Chapter');
     expect(mockConfig.topicState.getIntent()).toBe('Initial Move');
-    expect(result.returnDisplay).toContain('## 📂 Topic: **New Chapter**');
+    expect(result.returnDisplay).toContain('## Topic: **New Chapter**');
     expect(result.returnDisplay).toContain('**Summary:**');
     expect(result.returnDisplay).toContain(
       '> [!STRATEGY]\n> **Intent:** Initial Move',
@@ -105,7 +105,7 @@ describe('UpdateTopicTool', () => {
       abortSignal: new AbortController().signal,
     });
 
-    expect(result.returnDisplay).not.toContain('## 📂 Topic:');
+    expect(result.returnDisplay).not.toContain('## Topic:');
     expect(result.returnDisplay).toBe(
       '> [!STRATEGY]\n> **Intent:** Subsequent Move',
     );

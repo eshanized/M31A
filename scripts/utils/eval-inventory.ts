@@ -92,7 +92,7 @@ export function formatInventoryReport(result: InventoryResult): string {
   lines.push('══════════════');
   lines.push('');
   lines.push(
-    `${result.totalFiles} files · ${result.totalCases} cases · ${result.diagnostics.length} diagnostics`,
+    `${result.totalFiles} files | ${result.totalCases} cases | ${result.diagnostics.length} diagnostics`,
   );
   lines.push('');
 
@@ -115,7 +115,7 @@ export function formatInventoryReport(result: InventoryResult): string {
     for (const [filePath, fileCases] of byFile) {
       lines.push(`  ${filePath}`);
       for (const evalCase of fileCases) {
-        lines.push(`    • ${evalCase.name} [${evalCase.helperName}]`);
+        lines.push(`    - ${evalCase.name} [${evalCase.helperName}]`);
       }
     }
     lines.push('');
@@ -130,7 +130,7 @@ export function formatInventoryReport(result: InventoryResult): string {
     for (const [filePath, fileCases] of byFile) {
       lines.push(`  ${filePath}`);
       for (const evalCase of fileCases) {
-        lines.push(`    • ${evalCase.name} [${evalCase.helperName}]`);
+        lines.push(`    - ${evalCase.name} [${evalCase.helperName}]`);
       }
     }
     lines.push('');
@@ -154,7 +154,7 @@ export function formatInventoryReport(result: InventoryResult): string {
 
     for (const evalCase of cases) {
       lines.push(
-        `  • ${evalCase.name} [${evalCase.relativePath}] (${evalCase.policy})`,
+        `  - ${evalCase.name} [${evalCase.relativePath}] (${evalCase.policy})`,
       );
     }
     lines.push('');
@@ -176,7 +176,7 @@ export function formatInventoryReport(result: InventoryResult): string {
         result.repoRoot,
       );
       lines.push(
-        `⚠ ${displayPath}:${diagnostic.location.line}:${diagnostic.location.column} — ${diagnostic.message}`,
+        `[WARN] ${displayPath}:${diagnostic.location.line}:${diagnostic.location.column} - ${diagnostic.message}`,
       );
     }
     lines.push('');

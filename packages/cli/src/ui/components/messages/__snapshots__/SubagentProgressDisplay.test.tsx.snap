@@ -3,7 +3,7 @@
 exports[`<SubagentProgressDisplay /> > renders "Request cancelled." with the info icon 1`] = `
 "Running subagent TestAgent...
 
-ℹ  Request cancelled.
+  Request cancelled.
 "
 `;
 
@@ -36,21 +36,21 @@ exports[`<SubagentProgressDisplay /> > renders correctly with displayName and de
 exports[`<SubagentProgressDisplay /> > renders correctly with file_path 1`] = `
 "Running subagent TestAgent...
 
-✓  write_file /tmp/test.txt
+  write_file /tmp/test.txt
 "
 `;
 
 exports[`<SubagentProgressDisplay /> > renders error tool status correctly 1`] = `
 "Running subagent TestAgent...
 
-x  run_shell_command echo hello
+  run_shell_command echo hello
 "
 `;
 
 exports[`<SubagentProgressDisplay /> > renders thought bubbles correctly 1`] = `
 "Running subagent TestAgent...
 
-💭 Thinking about life
+  Thinking about life
 "
 `;
 

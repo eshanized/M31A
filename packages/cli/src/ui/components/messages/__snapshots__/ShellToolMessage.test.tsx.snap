@@ -19,7 +19,7 @@ exports[`<ShellToolMessage /> > Height Constraints > defaults to ACTIVE_SHELL_MA
 
 exports[`<ShellToolMessage /> > Height Constraints > fully expands in alternate buffer mode when constrainHeight is false and isExpandable is true 1`] = `
 "╭──────────────────────────────────────────────────────────────────────────────╮
-│ ✓  Shell Command A shell command                                             │
+│   Shell Command A shell command                                             │
 │                                                                              │
 │ Line 1                                                                       │
 │ Line 2                                                                       │
@@ -139,7 +139,7 @@ exports[`<ShellToolMessage /> > Height Constraints > respects availableTerminalH
 
 exports[`<ShellToolMessage /> > Height Constraints > stays constrained in alternate buffer mode when isExpandable is false even if constrainHeight is false 1`] = `
 "╭──────────────────────────────────────────────────────────────────────────────╮
-│ ✓  Shell Command A shell command                                             │
+│   Shell Command A shell command                                             │
 │                                                                              │
 │ Line 91                                                                      │
 │ Line 92                                                                      │
@@ -292,7 +292,7 @@ exports[`<ShellToolMessage /> > Snapshots > renders in Alternate Buffer mode whi
 
 exports[`<ShellToolMessage /> > Snapshots > renders in Cancelled state with partial output 1`] = `
 "╭──────────────────────────────────────────────────────────────────────────────╮
-│ -  Shell Command A shell command                                             │
+│   Shell Command A shell command                                             │
 │                                                                              │
 │ Partial output before cancellation                                           │
 "
@@ -300,7 +300,7 @@ exports[`<ShellToolMessage /> > Snapshots > renders in Cancelled state with part
 
 exports[`<ShellToolMessage /> > Snapshots > renders in Error state 1`] = `
 "╭──────────────────────────────────────────────────────────────────────────────╮
-│ x  Shell Command A shell command                                             │
+│   Shell Command A shell command                                             │
 │                                                                              │
 │ Error output                                                                 │
 "
@@ -316,7 +316,7 @@ exports[`<ShellToolMessage /> > Snapshots > renders in Executing state 1`] = `
 
 exports[`<ShellToolMessage /> > Snapshots > renders in Success state (history mode) 1`] = `
 "╭──────────────────────────────────────────────────────────────────────────────╮
-│ ✓  Shell Command A shell command                                             │
+│   Shell Command A shell command                                             │
 │                                                                              │
 │ Test result                                                                  │
 "

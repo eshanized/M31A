@@ -4,6 +4,7 @@ import { CliSpinner } from '../CliSpinner.js';
 import { theme } from '../../semantic-colors.js';
 import { SCREEN_READER_MODEL_PREFIX } from '../../textConstants.js';
 import { CompressionStatus } from '@m31a/core';
+import { Icon } from '../../icons/index.js';
 
 export interface CompressionDisplayProps {
   compression: CompressionProps;
@@ -57,7 +58,7 @@ export function CompressionMessage({
         {isPending ? (
           <CliSpinner type="dots" altText="Compressing" />
         ) : (
-          <Text color={theme.text.accent}>◈</Text>
+          <Icon name="agent" color={theme.text.accent} />
         )}
       </Box>
       <Box>

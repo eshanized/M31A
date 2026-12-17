@@ -60,7 +60,7 @@ export const useShellInactivityStatus = ({
       : SHELL_FOCUS_HINT_DELAY_MS * 4,
   );
 
-  // 2. Action Required Status (The ✋ icon in the terminal window title)
+  // 2. Action Required Status (The ! icon in the terminal window title)
   // Logic: Only if output has been produced (likely a prompt).
   // Triggered after 30s of silence, but SUPPRESSED if redirection is active.
   const shouldShowActionRequiredTitle = useInactivityTimer(
@@ -69,7 +69,7 @@ export const useShellInactivityStatus = ({
     SHELL_ACTION_REQUIRED_TITLE_DELAY_MS,
   );
 
-  // 3. Silent Working Status (The ⏲ icon in the terminal window title)
+  // 3. Silent Working Status (The ~ icon in the terminal window title)
   // Logic: If redirected OR if no output has been produced yet (e.g. sleep 600).
   // Triggered after 2 mins for redirected, or 60s for non-redirected silent commands.
   const shouldShowSilentWorkingTitle = useInactivityTimer(

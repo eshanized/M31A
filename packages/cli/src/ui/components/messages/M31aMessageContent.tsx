@@ -3,6 +3,7 @@ import { Box } from 'ink';
 import { MarkdownDisplay } from '../../utils/MarkdownDisplay.js';
 import { SCREEN_READER_MODEL_PREFIX } from '../../textConstants.js';
 import { useUIState } from '../../contexts/UIStateContext.js';
+import { getIconGlyph, useIconMode } from '../../icons/index.js';
 
 interface M31aMessageContentProps {
   text: string;
@@ -22,7 +23,8 @@ export const M31aMessageContent: React.FC<M31aMessageContentProps> = ({
   terminalWidth,
 }) => {
   const { renderMarkdown } = useUIState();
-  const originalPrefix = '◈ ';
+  const iconMode = useIconMode();
+  const originalPrefix = `${getIconGlyph('agent', iconMode)} `;
   const prefixWidth = originalPrefix.length;
 
   return (

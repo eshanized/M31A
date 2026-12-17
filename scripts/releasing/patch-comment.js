@@ -107,8 +107,8 @@ async function main() {
   );
 
   if (testMode) {
-    console.log('\n🧪 TEST MODE - No API calls will be made');
-    console.log('\n📋 Inputs:');
+    console.log('\n[TEST MODE] No API calls will be made');
+    console.log('\nInputs:');
     console.log(`  - Original PR: ${originalPr}`);
     console.log(`  - Success: ${success}`);
     console.log(`  - Release Version: ${releaseVersion}`);
@@ -122,36 +122,36 @@ async function main() {
   let commentBody;
 
   if (success) {
-    commentBody = `✅ **[Step 4/4] Patch Release Complete!**
+    commentBody = `**[Step 4/4] Patch Release Complete!**
 
-**📦 Release Details:**
+**Release Details:**
 - **Version**: [\`${releaseVersion}\`](https://github.com/${repo.owner}/${repo.repo}/releases/tag/${releaseTag})
 - **NPM Tag**: \`${npmTag}\`
 - **Channel**: \`${channel}\`
 - **Dry Run**: ${dryRun}
 
-**🎉 Status:** Your patch has been successfully released and published to npm!
+**Status:** Your patch has been successfully released and published to npm!
 
-**📝 What's Available:**
+**What's Available:**
 - **GitHub Release**: [View release ${releaseTag}](https://github.com/${repo.owner}/${repo.repo}/releases/tag/${releaseTag})
 - **NPM Package**: \`npm install @m31a/cli@${npmTag}\`
 
-**🔗 Links:**
+**Links:**
 - [GitHub Release](https://github.com/${repo.owner}/${repo.repo}/releases/tag/${releaseTag})
 - [This release workflow run](https://github.com/${repo.owner}/${repo.repo}/actions/runs/${runId})
 - [Workflow History](https://github.com/${repo.owner}/${repo.repo}/actions/workflows/release-patch-3-release.yml)`;
   } else if (raceConditionFailure) {
-    commentBody = `⚠️ **[Step 4/4] Patch Release Cancelled - Concurrent Release Detected**
+    commentBody = `**[Step 4/4] Patch Release Cancelled - Concurrent Release Detected**
 
-**🚦 What Happened:**
+**What Happened:**
 Another patch release completed while this one was in progress, causing a version conflict.
 
-**📋 Details:**
+**Details:**
 - **Originally planned**: \`${releaseVersion || 'Unknown'}\`
 - **Channel**: \`${channel}\`
 - **Issue**: Version numbers are no longer sequential due to concurrent releases
 
-**📊 Current State:**${
+**Current State:**${
       currentReleaseVersion
         ? `
 - **Latest ${channel} version**: \`${currentPreviousTag?.replace(/^v/, '') || 'unknown'}\`
@@ -161,42 +161,42 @@ Another patch release completed while this one was in progress, causing a versio
 - **Status**: Version information updated since this release was triggered`
     }
 
-**🔄 Next Steps:**
+**Next Steps:**
 1. **Request a new patch** - The version calculation will now be correct
 2. No action needed on your part - simply request the patch again
 3. The system detected this automatically to prevent invalid releases
 
-**💡 Why This Happens:**
+**Why This Happens:**
 Multiple patch releases can't run simultaneously. When they do, the second one is automatically cancelled to maintain version consistency.
 
-**🔗 Details:**
+**Details:**
 - [This release workflow run](https://github.com/${repo.owner}/${repo.repo}/actions/runs/${runId})
 - [Workflow History](https://github.com/${repo.owner}/${repo.repo}/actions/workflows/release-patch-3-release.yml)`;
   } else {
-    commentBody = `❌ **[Step 4/4] Patch Release Failed!**
+    commentBody = `**[Step 4/4] Patch Release Failed!**
 
-**📋 Details:**
+**Details:**
 - **Version**: \`${releaseVersion || 'Unknown'}\`
 - **Channel**: \`${channel}\`
 - **Error**: The patch release workflow encountered an error
 
-**🔍 Next Steps:**
+**Next Steps:**
 1. Check the workflow logs for detailed error information
 2. The maintainers have been notified via automatic issue creation
 3. You may need to retry the patch once the issue is resolved
 
-**🔗 Troubleshooting:**
+**Troubleshooting:**
 - [This release workflow run](https://github.com/${repo.owner}/${repo.repo}/actions/runs/${runId})
 - [View workflow logs](https://github.com/${repo.owner}/${repo.repo}/actions/runs/${runId})
 - [Workflow History](https://github.com/${repo.owner}/${repo.repo}/actions/workflows/release-patch-3-release.yml)`;
   }
 
   if (testMode) {
-    console.log('\n💬 Would post comment:');
+    console.log('\nWould post comment:');
     console.log('----------------------------------------');
     console.log(commentBody);
     console.log('----------------------------------------');
-    console.log('\n✅ Comment generation working correctly!');
+    console.log('\n[OK] Comment generation working correctly!');
   } else if (github) {
     await github.rest.issues.createComment({
       owner: repo.owner,

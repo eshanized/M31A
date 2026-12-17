@@ -3,6 +3,7 @@ import { Box, Text } from 'ink';
 import { CoreToolCallStatus } from '@m31a/core';
 import { ToolStatusIndicator } from './ToolShared.js';
 import { theme } from '../../semantic-colors.js';
+import { Icon } from '../../icons/index.js';
 import type { IndividualToolCallDisplay } from '../../types.js';
 
 export interface SkillGroupDisplayProps {
@@ -126,7 +127,7 @@ export const SkillGroupDisplay: React.FC<SkillGroupDisplayProps> = ({
       paddingBottom={0}
     >
       <Box flexDirection="row" gap={1}>
-        <Text color={theme.text.accent}>↳</Text>
+        <Icon name="skills" color={theme.text.accent} />
         <Text bold color={headingColor}>
           {heading}
         </Text>

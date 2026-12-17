@@ -21,6 +21,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { SettingsDialog } from './SettingsDialog.js';
+import { Icons } from '../icons/index.js';
 import { LoadedSettings, SettingScope } from '../../config/settings.js';
 import {
   createMockSettings,
@@ -426,7 +427,7 @@ describe('SettingsDialog', () => {
       await waitUntilReady();
 
       await waitFor(() => {
-        expect(lastFrame()).toContain('● Default Approval Mode');
+        expect(lastFrame()).toContain(`${Icons.active} Default Approval Mode`);
       });
 
       // Navigate up
@@ -436,7 +437,7 @@ describe('SettingsDialog', () => {
       await waitUntilReady();
 
       await waitFor(() => {
-        expect(lastFrame()).toContain('● Vim Mode');
+        expect(lastFrame()).toContain(`${Icons.active} Vim Mode`);
       });
 
       unmount();
@@ -463,7 +464,7 @@ describe('SettingsDialog', () => {
         // The search box should contain 'jk'
         expect(frame).toContain('jk');
         // Typing j/k in search must not move list focus or trigger navigation
-        expect(frame).not.toContain('● Auto Memory');
+        expect(frame).not.toContain(`${Icons.active} Auto Memory`);
       });
       unmount();
     });
@@ -485,7 +486,9 @@ describe('SettingsDialog', () => {
 
       await waitFor(() => {
         // Should wrap to last setting in General
-        expect(lastFrame()).toContain('● Tool Output Truncation Threshold');
+        expect(lastFrame()).toContain(
+          `${Icons.active} Tool Output Truncation Threshold`,
+        );
       });
 
       unmount();
@@ -1371,7 +1374,9 @@ describe('SettingsDialog', () => {
 
       // Wait for navigation to complete
       await waitFor(() =>
-        expect(lastFrame()).toContain('● Enable Interactive Shell'),
+        expect(lastFrame()).toContain(
+          `${Icons.active} Enable Interactive Shell`,
+        ),
       );
 
       // Toggle it to trigger restart required
@@ -1416,7 +1421,9 @@ describe('SettingsDialog', () => {
       await waitUntilReady();
 
       await waitFor(() =>
-        expect(lastFrame()).toContain('● Enable Interactive Shell'),
+        expect(lastFrame()).toContain(
+          `${Icons.active} Enable Interactive Shell`,
+        ),
       );
 
       await act(async () => {
@@ -1533,7 +1540,7 @@ describe('SettingsDialog', () => {
       });
       await waitUntilReady();
       await waitFor(() => {
-        expect(lastFrame()).toContain('+ Add entry');
+        expect(lastFrame()).toContain(`${Icons.add} Add entry`);
       });
 
       // Press 'a' to add entry, type text, and Enter to save
@@ -2085,7 +2092,7 @@ describe('SettingsDialog', () => {
 
       expect(lastFrame()).toContain('General (20)');
       expect(lastFrame()).toContain('Appearance');
-      expect(lastFrame()).toContain('34');
+      expect(lastFrame()).toContain('35');
 
       // Focus categories via Shift+Tab, move down to Appearance, open with Enter
       await act(async () => {
@@ -2098,7 +2105,7 @@ describe('SettingsDialog', () => {
       await waitUntilReady();
 
       await waitFor(() => {
-        expect(lastFrame()).toContain('Appearance (34)');
+        expect(lastFrame()).toContain('Appearance (35)');
       });
 
       await act(async () => {
@@ -2135,7 +2142,7 @@ describe('SettingsDialog', () => {
       await waitUntilReady();
 
       await waitFor(() => {
-        expect(lastFrame()).toContain('Appearance (34)');
+        expect(lastFrame()).toContain('Appearance (35)');
       });
 
       // Search globally then clear with Escape -> returns to Appearance
@@ -2159,7 +2166,7 @@ describe('SettingsDialog', () => {
       });
 
       await waitFor(() => {
-        expect(lastFrame()).toContain('Appearance (34)');
+        expect(lastFrame()).toContain('Appearance (35)');
       });
 
       // Switch scope via Tab -> Right -> Enter -> Appearance stays selected
@@ -2178,7 +2185,7 @@ describe('SettingsDialog', () => {
 
       await waitFor(() => {
         expect(lastFrame()).toContain('[Workspace Settings]');
-        expect(lastFrame()).toContain('Appearance (34)');
+        expect(lastFrame()).toContain('Appearance (35)');
       });
 
       unmount();

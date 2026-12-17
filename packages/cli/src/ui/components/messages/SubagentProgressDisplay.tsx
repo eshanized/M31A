@@ -8,9 +8,9 @@ import {
   type SubagentActivityItem,
   SubagentState,
 } from '@m31a/core';
-import { TOOL_STATUS } from '../../constants.js';
 import { STATUS_INDICATOR_WIDTH } from './ToolShared.js';
 import { safeJsonToMarkdown } from '@m31a/core';
+import { Icon } from '../../icons/index.js';
 
 export interface SubagentProgressDisplayProps {
   progress: SubagentProgress;
@@ -91,7 +91,6 @@ export const SubagentProgressDisplay: React.FC<
           (item: SubagentActivityItem) => {
             if (item.type === 'thought') {
               const isCancellation = item.content === 'Request cancelled.';
-              const icon = isCancellation ? 'ℹ ' : '💭';
               const color = isCancellation
                 ? theme.status.warning
                 : theme.text.secondary;
@@ -99,7 +98,10 @@ export const SubagentProgressDisplay: React.FC<
               return (
                 <Box key={item.id} flexDirection="row">
                   <Box minWidth={STATUS_INDICATOR_WIDTH}>
-                    <Text color={color}>{icon}</Text>
+                    <Icon
+                      name={isCancellation ? 'info' : 'thinking'}
+                      color={color}
+                    />
                   </Box>
                   <Box flexGrow={1}>
                     <Text color={color}>{item.content}</Text>
@@ -115,15 +117,11 @@ export const SubagentProgressDisplay: React.FC<
                     altText="Running"
                   />
                 ) : item.status === SubagentState.COMPLETED ? (
-                  <Text color={theme.status.success}>
-                    {TOOL_STATUS.SUCCESS}
-                  </Text>
+                  <Icon name="success" color={theme.status.success} />
                 ) : item.status === SubagentState.CANCELLED ? (
-                  <Text color={theme.status.warning} bold>
-                    {TOOL_STATUS.CANCELED}
-                  </Text>
+                  <Icon name="cancelled" color={theme.status.warning} bold />
                 ) : (
-                  <Text color={theme.status.error}>{TOOL_STATUS.ERROR}</Text>
+                  <Icon name="error" color={theme.status.error} />
                 );
 
               const formattedArgs =

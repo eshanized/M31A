@@ -15,7 +15,7 @@ if [[ -z "${OLD_LABEL}" ]] || [[ -z "${NEW_LABEL}" ]]; then
   exit 1
 fi
 
-echo "🔍 Searching for open issues in '${REPO}' with label '${OLD_LABEL}'..."
+echo "[INFO] Searching for open issues in '${REPO}' with label '${OLD_LABEL}'..."
 
 # Fetch issues with the old label
 ISSUES=$(gh issue list --repo "${REPO}" --label "${OLD_LABEL}" --state open --limit 1000 --json number,title)
@@ -24,7 +24,7 @@ ISSUES=$(gh issue list --repo "${REPO}" --label "${OLD_LABEL}" --state open --li
 COUNT=$(jq '. | length' <<< "${ISSUES}")
 
 if [[ "${COUNT}" -eq 0 ]]; then
-  echo "✅ No issues found with label '${OLD_LABEL}'."
+  echo "[OK] No issues found with label '${OLD_LABEL}'."
   exit 0
 fi
 
@@ -32,13 +32,13 @@ echo "found ${COUNT} issues to relabel."
 
 # Iterate and update
 echo "${ISSUES}" | jq -r '.[] | "\(.number) \(.title)"' | while read -r number title; do
-  echo "🔄 Processing #${number}: ${title}"
+  echo "[INFO] Processing #${number}: ${title}"
   echo "   - Removing: ${OLD_LABEL}"
   echo "   + Adding:   ${NEW_LABEL}"
   
   gh issue edit "${number}" --repo "${REPO}" --add-label "${NEW_LABEL}" --remove-label "${OLD_LABEL}"
   
-  echo "   ✅ Done."
+  echo "   [OK] Done."
 done
 
-echo "🎉 All issues relabeled!"
+echo "[OK] All issues relabeled!"

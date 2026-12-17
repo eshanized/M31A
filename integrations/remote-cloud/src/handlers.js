@@ -203,10 +203,10 @@ export function createCloudHandlers({
 
     await replyFormatted(chatId, {
       text: [
-        `<b>✅ Active Workspace Updated</b>`,
+        `<b>Active Workspace Updated</b>`,
         '',
-        `<b>📁 Workspace:</b> <code>${escapeHtml(matched.id)}</code> (${escapeHtml(matched.name)})`,
-        `<b>📂 Path:</b> <code>${escapeHtml(matched.displayPath)}</code>`,
+        `<b>Workspace:</b> <code>${escapeHtml(matched.id)}</code> (${escapeHtml(matched.name)})`,
+        `<b>Path:</b> <code>${escapeHtml(matched.displayPath)}</code>`,
         ...(shouldResetSession
           ? ['', '<i>Previous session cleared for workspace switch.</i>']
           : []),
@@ -215,10 +215,10 @@ export function createCloudHandlers({
       replyMarkup: {
         inline_keyboard: [
           [
-            { text: '✨ New Session', callback_data: 'ui:new' },
-            { text: '📊 Status', callback_data: 'ui:status' },
+            { text: 'New Session', callback_data: 'ui:new' },
+            { text: 'Status', callback_data: 'ui:status' },
           ],
-          [{ text: '📁 All Workspaces', callback_data: 'ui:workspaces' }],
+          [{ text: 'All Workspaces', callback_data: 'ui:workspaces' }],
         ],
       },
     });
@@ -263,10 +263,10 @@ export function createCloudHandlers({
     });
     await replyFormatted(chatId, {
       text: [
-        '<b>✨ Fresh M31A Session Started</b>',
+        '<b>Fresh M31A Session Started</b>',
         '',
-        `<b>💬 Session:</b> <code>${escapeHtml(res.data.session.sessionId)}</code>`,
-        `<b>📁 Workspace:</b> <code>${escapeHtml(paired.selectedWorkspaceId)}</code>`,
+        `<b>Session:</b> <code>${escapeHtml(res.data.session.sessionId)}</code>`,
+        `<b>Workspace:</b> <code>${escapeHtml(paired.selectedWorkspaceId)}</code>`,
         '',
         '<i>Send any message now to start coding in this session.</i>',
       ].join('\n'),
@@ -274,8 +274,8 @@ export function createCloudHandlers({
       replyMarkup: {
         inline_keyboard: [
           [
-            { text: '📊 Status', callback_data: 'ui:status' },
-            { text: '💬 All Sessions', callback_data: 'ui:sessions' },
+            { text: 'Status', callback_data: 'ui:status' },
+            { text: 'All Sessions', callback_data: 'ui:sessions' },
           ],
         ],
       },
@@ -343,10 +343,10 @@ export function createCloudHandlers({
     });
     await replyFormatted(chatId, {
       text: [
-        '<b>▶️ Session Resumed</b>',
+        '<b>Session Resumed</b>',
         '',
-        `<b>💬 Session:</b> <code>${escapeHtml(res.data.session.sessionId)}</code>`,
-        `<b>📁 Workspace:</b> <code>${escapeHtml(res.data.session.workspaceId)}</code>`,
+        `<b>Session:</b> <code>${escapeHtml(res.data.session.sessionId)}</code>`,
+        `<b>Workspace:</b> <code>${escapeHtml(res.data.session.workspaceId)}</code>`,
         '',
         '<i>Your next messages will continue this conversation.</i>',
       ].join('\n'),
@@ -354,8 +354,8 @@ export function createCloudHandlers({
       replyMarkup: {
         inline_keyboard: [
           [
-            { text: '📊 Status', callback_data: 'ui:status' },
-            { text: '📁 Workspaces', callback_data: 'ui:workspaces' },
+            { text: 'Status', callback_data: 'ui:status' },
+            { text: 'Workspaces', callback_data: 'ui:workspaces' },
           ],
         ],
       },
@@ -450,13 +450,13 @@ export function createCloudHandlers({
       return;
     }
     await replyFormatted(chatId, {
-      text: `<b>🛑 ${escapeHtml(res.data?.message ?? 'Cancellation requested.')}</b>`,
+      text: `<b>${escapeHtml(res.data?.message ?? 'Cancellation requested.')}</b>`,
       parseMode: 'HTML',
       replyMarkup: {
         inline_keyboard: [
           [
-            { text: '📊 Status', callback_data: 'ui:status' },
-            { text: '💬 Sessions', callback_data: 'ui:sessions' },
+            { text: 'Status', callback_data: 'ui:status' },
+            { text: 'Sessions', callback_data: 'ui:sessions' },
           ],
         ],
       },
@@ -470,7 +470,7 @@ export function createCloudHandlers({
         'No workspace selected. Run /workspaces to list authorized workspaces, then /use <workspace-id>.',
         {
           inline_keyboard: [
-            [{ text: '📁 Workspaces', callback_data: 'ui:workspaces' }],
+            [{ text: 'Workspaces', callback_data: 'ui:workspaces' }],
           ],
         },
       );
@@ -546,14 +546,14 @@ export function createCloudHandlers({
     }
     await replyFormatted(chatId, {
       text: [
-        '<b>🔌 Disconnected</b>',
+        '<b>Disconnected</b>',
         '',
         'Your Telegram pairing has been revoked on both this relay and your workstation.',
       ].join('\n'),
       parseMode: 'HTML',
       replyMarkup: {
         inline_keyboard: [
-          [{ text: '🔗 Reconnect Guide', callback_data: 'ui:pair_help' }],
+          [{ text: 'Reconnect Guide', callback_data: 'ui:pair_help' }],
         ],
       },
     });
@@ -588,7 +588,7 @@ export function createCloudHandlers({
         'Send a text prompt or /help for available commands.',
         {
           inline_keyboard: [
-            [{ text: '📖 View Commands', callback_data: 'ui:help' }],
+            [{ text: 'View Commands', callback_data: 'ui:help' }],
           ],
         },
       );
@@ -731,11 +731,11 @@ export function createCloudHandlers({
         });
       default:
         await replyFormatted(chatId, {
-          text: `❓ Unknown command <code>${escapeHtml(parsed.command)}</code>.\nTap below or send /help to view supported commands.`,
+          text: `Unknown command <code>${escapeHtml(parsed.command)}</code>.\nTap below or send /help to view supported commands.`,
           parseMode: 'HTML',
           replyMarkup: {
             inline_keyboard: [
-              [{ text: '📖 View Commands', callback_data: 'ui:help' }],
+              [{ text: 'View Commands', callback_data: 'ui:help' }],
             ],
           },
         });
@@ -919,7 +919,7 @@ export function createCloudHandlers({
           await telegramApi.editMessageText({
             chat_id: chat.id,
             message_id: messageId,
-            text: `<b>🔐 Permission Request</b> (<code>${escapeHtml(parsed.approvalId)}</code>)\n\n❌ Failed: ${escapeHtml(res.error)}`,
+            text: `<b>Permission Request</b> (<code>${escapeHtml(parsed.approvalId)}</code>)\n\nFailed: ${escapeHtml(res.error)}`,
             parse_mode: 'HTML',
             reply_markup: { inline_keyboard: [] },
           });
@@ -931,7 +931,7 @@ export function createCloudHandlers({
     }
 
     const decisionLabel =
-      parsed.decision === 'allow_once' ? '✅ Allowed once' : '🛑 Rejected';
+      parsed.decision === 'allow_once' ? 'Allowed once' : 'Rejected';
     await answerCallback(query.id, `Decision recorded: ${decisionLabel}`);
 
     if (messageId) {

@@ -1,5 +1,6 @@
 import { render } from '../../test-utils/render.js';
 import { ConsoleSummaryDisplay } from './ConsoleSummaryDisplay.js';
+import { Icons } from '../icons/index.js';
 import { describe, it, expect } from 'vitest';
 
 describe('ConsoleSummaryDisplay', () => {
@@ -20,7 +21,7 @@ describe('ConsoleSummaryDisplay', () => {
     );
     const output = lastFrame();
     expect(output).toContain(expectedText);
-    expect(output).toContain('✖');
+    expect(output).toContain(Icons.error);
     expect(output).toContain('(F12 for details)');
     unmount();
   });

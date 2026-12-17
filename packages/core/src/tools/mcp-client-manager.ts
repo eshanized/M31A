@@ -400,9 +400,7 @@ export class McpClientManager {
               this.cliConfig.getDebugMode(),
               this.clientVersion,
               async () => {
-                debugLogger.log(
-                  `🔔 Refreshing context for server '${name}'...`,
-                );
+                debugLogger.log(`Refreshing context for server '${name}'...`);
                 await this.scheduleMcpContextRefresh();
               },
             );

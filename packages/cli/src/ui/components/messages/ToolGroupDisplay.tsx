@@ -10,6 +10,7 @@ import type {
 import { theme } from '../../semantic-colors.js';
 import { ToolStatusIndicator } from './ToolShared.js';
 import { useSettings } from '../../contexts/SettingsContext.js';
+import { getIconGlyph, useIconMode } from '../../icons/index.js';
 
 interface ToolGroupDisplayProps {
   item: HistoryItem | HistoryItemWithoutId;
@@ -111,6 +112,8 @@ interface ToolDisplayMessageProps {
 
 const ToolDisplayMessage: React.FC<ToolDisplayMessageProps> = ({ tool }) => {
   const settings = useSettings();
+  const iconMode = useIconMode();
+  const arrow = getIconGlyph('delegation', iconMode);
   const isCompactModeEnabled = settings.merged.ui?.compactToolOutput === true;
 
   // Since ToolDisplayItem is ToolDisplay & { status, ... }, we check for identifying properties
@@ -180,7 +183,7 @@ const ToolDisplayMessage: React.FC<ToolDisplayMessageProps> = ({ tool }) => {
         {resultSummary && (
           <Text color={theme.text.accent}>
             {' '}
-            → {resultSummary.replace(/\n/g, ' ')}
+            {arrow} {resultSummary.replace(/\n/g, ' ')}
           </Text>
         )}
       </Box>

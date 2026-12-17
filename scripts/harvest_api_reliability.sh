@@ -49,12 +49,12 @@ MERGED_FILE="api-reliability-summary.jsonl"
 trap 'rm -rf "${DEST_DIR}"' EXIT
 
 if ! command -v gh &> /dev/null; then
-    echo "❌ Error: GitHub CLI (gh) is not installed."
+    echo "[ERROR] GitHub CLI (gh) is not installed."
     exit 1
 fi
 
 if ! command -v jq &> /dev/null; then
-    echo "❌ Error: jq is not installed."
+    echo "[ERROR] jq is not installed."
     exit 1
 fi
 
@@ -65,7 +65,7 @@ rm -f "${MERGED_FILE}"
 CREATED_QUERY=">=${SINCE}"
 
 for WORKFLOW in "${WORKFLOWS[@]}"; do
-    echo "🔍 Fetching runs for '${WORKFLOW}' created since ${SINCE} (max ${LIMIT} runs, branch: ${BRANCH:-all})..."
+    echo "[INFO] Fetching runs for '${WORKFLOW}' created since ${SINCE} (max ${LIMIT} runs, branch: ${BRANCH:-all})..."
 
     # Construct arguments for gh run list
     GH_ARGS=("--workflow" "${WORKFLOW}" "--created" "${CREATED_QUERY}" "--limit" "${LIMIT}" "--json" "databaseId" "--jq" ".[].databaseId")
@@ -77,12 +77,12 @@ for WORKFLOW in "${WORKFLOWS[@]}"; do
     exit_code=$?
 
     if [[ "${exit_code}" -ne 0 ]]; then
-        echo "❌ Failed to fetch runs for '${WORKFLOW}' (exit code: ${exit_code}). Please check 'gh auth status' and permissions." >&2
+        echo "[ERROR] Failed to fetch runs for '${WORKFLOW}' (exit code: ${exit_code}). Please check 'gh auth status' and permissions." >&2
         continue
     fi
 
     if [[ -z "${RUN_IDS}" ]]; then
-        echo "📭 No runs found for workflow '${WORKFLOW}' since ${SINCE}."
+        echo "[INFO] No runs found for workflow '${WORKFLOW}' since ${SINCE}."
         continue
     fi
 
@@ -98,13 +98,13 @@ for WORKFLOW in "${WORKFLOWS[@]}"; do
 done
 
 if [[ ! -f "${MERGED_FILE}" ]]; then
-    echo "📭 No reliability data found in the retrieved logs."
+    echo "[INFO] No reliability data found in the retrieved logs."
     exit 0
 fi
 
-echo -e "\n✅ Harvest Complete! Data merged into: ${MERGED_FILE}"
+echo -e "\n[OK] Harvest Complete! Data merged into: ${MERGED_FILE}"
 echo "------------------------------------------------"
-echo "📊 M31A API Reliability Summary (Since ${SINCE})"
+echo "M31A API Reliability Summary (Since ${SINCE})"
 echo "------------------------------------------------"
 
 # shellcheck disable=SC2312
@@ -118,4 +118,4 @@ cat "${MERGED_FILE}" | jq -s '
   })'
 
 # shellcheck disable=SC2312
-echo -e "\n💡 Total events captured: $(wc -l < "${MERGED_FILE}")"
+echo -e "\nTotal events captured: $(wc -l < "${MERGED_FILE}")"

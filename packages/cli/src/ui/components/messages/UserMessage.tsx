@@ -10,6 +10,7 @@ import {
 } from '../shared/text-buffer.js';
 import { HalfLinePaddedBox } from '../shared/HalfLinePaddedBox.js';
 import { useConfig } from '../../contexts/ConfigContext.js';
+import { getIconGlyph, useIconMode } from '../../icons/index.js';
 
 interface UserMessageProps {
   text: string;
@@ -17,7 +18,8 @@ interface UserMessageProps {
 }
 
 export const UserMessage: React.FC<UserMessageProps> = ({ text, width }) => {
-  const prefix = '› ';
+  const iconMode = useIconMode();
+  const prefix = `${getIconGlyph('user', iconMode)} `;
   const prefixWidth = prefix.length;
   const isSlashCommand = checkIsSlashCommand(text);
   const config = useConfig();

@@ -23,6 +23,7 @@ import {
   calculateAverageLatency,
   computeSessionStats,
 } from '../utils/computeStats.js';
+import { Icon, getIconGlyph } from '../icons/index.js';
 
 const MAX_TOOL_ROWS = 5;
 const SPLIT_BAR_WIDTH = 10;
@@ -67,7 +68,8 @@ const SubStatRow: React.FC<SubStatRowProps> = ({
   <Box paddingLeft={2} width="100%">
     <Box width={Math.max(10, labelWidth - 2)} flexShrink={0}>
       <Text color={theme.ui.comment} wrap="truncate-end">
-        » {title}
+        <Icon name="expand" color={theme.ui.comment} trailingSpace />
+        {title}
       </Text>
     </Box>
     <Box flexShrink={1} overflow="hidden">
@@ -186,7 +188,7 @@ const ModelUsageTable: React.FC<ModelUsageTableProps> = ({
       roleEntries.forEach(([role, roleMetrics]) => {
         rows.push({
           name: `${name}-${role}`,
-          displayName: `  ↳ ${role}`,
+          displayName: `  ${getIconGlyph('expand')} ${role}`,
           requests: String(roleMetrics.totalRequests),
           avgLatency:
             roleMetrics.totalRequests > 0
@@ -535,7 +537,7 @@ const StatsDisplayInner: React.FC<StatsDisplayProps> = ({
     }
     return (
       <Text>
-        <Text color={theme.text.accent}>◈ </Text>
+        <Icon name="agent" color={theme.text.accent} trailingSpace />
         <Text bold color={theme.text.accent}>
           Session Stats
         </Text>
@@ -587,8 +589,15 @@ const StatsDisplayInner: React.FC<StatsDisplayProps> = ({
       <StatRow title="Tool Calls:" labelWidth={rowLabelWidth}>
         <Text color={theme.text.primary}>
           {tools.totalCalls} (
-          <Text color={theme.status.success}>✓ {tools.totalSuccess}</Text>{' '}
-          <Text color={theme.status.error}>✗ {tools.totalFail}</Text>)
+          <Text color={theme.status.success}>
+            <Icon name="success" color={theme.status.success} trailingSpace />
+            {tools.totalSuccess}
+          </Text>{' '}
+          <Text color={theme.status.error}>
+            <Icon name="error" color={theme.status.error} trailingSpace />
+            {tools.totalFail}
+          </Text>
+          )
         </Text>
       </StatRow>
       <StatRow title="Success Rate:" labelWidth={rowLabelWidth}>

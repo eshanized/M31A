@@ -4,6 +4,7 @@ import { Box, Text } from 'ink';
 import type { ThoughtSummary } from '@m31a/core';
 import { theme } from '../../semantic-colors.js';
 import { normalizeEscapedNewlines } from '../../utils/textUtils.js';
+import { Icon } from '../../icons/index.js';
 
 interface ThinkingMessageProps {
   thought: ThoughtSummary;
@@ -89,7 +90,8 @@ const ThinkingMessageImpl: React.FC<ThinkingMessageProps> = ({
     return (
       <Box width={terminalWidth} flexDirection="row">
         <Text color={theme.text.secondary} italic wrap="truncate-end">
-          {' ▸ '}
+          {' '}
+          <Icon name="thinking" color={theme.text.secondary} trailingSpace />
           {hasMeaningfulSubject ? `Thinking: ${normalizedSubject}` : 'Thinking'}
           {tokenLabel ? ` (${tokenLabel})` : '...'}
         </Text>

@@ -87,13 +87,13 @@ async function main() {
         const exitCode = await runCommand(COMMAND, ARGS);
 
         if (exitCode === 0) {
-          console.log('✅ Run PASS');
+          console.log('[PASS] Run PASS');
         } else {
-          console.log(`❌ Run FAIL (Exit Code: ${exitCode})`);
+          console.log(`[FAIL] Run FAIL (Exit Code: ${exitCode})`);
           failures++;
         }
       } catch (error) {
-        console.error('❌ Run FAIL (Execution Error)', error);
+        console.error('[FAIL] Run FAIL (Execution Error)', error);
         failures++;
       }
     }

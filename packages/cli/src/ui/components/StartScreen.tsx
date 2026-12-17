@@ -19,6 +19,7 @@ import { HorizontalLine } from './shared/HorizontalLine.js';
 import { isCompactWidth } from '../utils/isNarrowWidth.js';
 import { formatCommand } from '../key/keybindingUtils.js';
 import { Command } from '../key/keyBindings.js';
+import { Icon, getIconGlyph, useIconMode } from '../icons/index.js';
 
 export interface StarterAction {
   key: '1' | '2' | '3' | '4';
@@ -76,6 +77,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({
   centered = false,
 }) => {
   const settings = useSettings();
+  const iconMode = useIconMode();
   const config = useConfig();
   const uiState = useUIState();
   const uiActions = useUIActions();
@@ -142,12 +144,12 @@ export const StartScreen: React.FC<StartScreenProps> = ({
     if (approvalMode === ApprovalMode.YOLO) {
       items.push({
         mode: ApprovalMode.YOLO,
-        label: '⚡ YOLO',
+        label: `${getIconGlyph('yolo', iconMode)} YOLO`,
         activeColor: theme.status.error,
       });
     }
     return items;
-  }, [uiState.allowPlanMode, approvalMode]);
+  }, [uiState.allowPlanMode, approvalMode, iconMode]);
 
   const targetDir = config.getTargetDir?.() || '';
   const dirDisplay = targetDir
@@ -211,7 +213,10 @@ export const StartScreen: React.FC<StartScreenProps> = ({
               </>
             ) : (
               <Text>
-                <ThemedGradient bold>◈ M31A</ThemedGradient>
+                <ThemedGradient bold>
+                  <Icon name="agent" trailingSpace />
+                  M31A
+                </ThemedGradient>
                 <Text color={theme.text.secondary}> v{version}</Text>
                 {!isNarrow && (
                   <Text color={theme.text.secondary}>
@@ -249,7 +254,12 @@ export const StartScreen: React.FC<StartScreenProps> = ({
                   bold={isActive}
                   color={isActive ? item.activeColor : theme.text.secondary}
                 >
-                  {isActive ? `● ${item.label}` : `○ ${item.label}`}
+                  <Icon
+                    name={isActive ? 'active' : 'pending'}
+                    color={isActive ? item.activeColor : theme.text.secondary}
+                    trailingSpace
+                  />
+                  {item.label}
                 </Text>
               </Box>
             );
@@ -275,7 +285,12 @@ export const StartScreen: React.FC<StartScreenProps> = ({
                 paddingRight={isNarrow ? 0 : 1}
               >
                 <Text bold color={theme.text.primary}>
-                  <Text color={theme.text.accent}>▸</Text> Workspace
+                  <Icon
+                    name="forward"
+                    color={theme.text.accent}
+                    trailingSpace
+                  />
+                  Workspace
                 </Text>
                 <Box>
                   <Text color={theme.ui.comment}>Dir: </Text>
@@ -305,7 +320,12 @@ export const StartScreen: React.FC<StartScreenProps> = ({
                 marginTop={isNarrow ? 1 : 0}
               >
                 <Text bold color={theme.text.primary}>
-                  <Text color={theme.text.accent}>▸</Text> Session
+                  <Icon
+                    name="forward"
+                    color={theme.text.accent}
+                    trailingSpace
+                  />
+                  Session
                 </Text>
                 <Box>
                   <Box flexShrink={0}>
@@ -377,7 +397,8 @@ export const StartScreen: React.FC<StartScreenProps> = ({
             paddingLeft={1}
           >
             <Text bold color={theme.text.primary}>
-              <Text color={theme.text.accent}>▸</Text> Quick start
+              <Icon name="forward" color={theme.text.accent} trailingSpace />
+              Quick start
             </Text>
             {STARTER_ACTIONS.map((action) => (
               <Box key={action.key} flexDirection="row">

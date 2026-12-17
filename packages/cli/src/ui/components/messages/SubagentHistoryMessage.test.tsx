@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { renderWithProviders } from '../../../test-utils/render.js';
 import { SubagentHistoryMessage } from './SubagentHistoryMessage.js';
+import { Icons } from '../../icons/index.js';
 import type { HistoryItemSubagent } from '../../types.js';
 import { SubagentState } from '@m31a/core';
 
@@ -50,7 +51,7 @@ describe('SubagentHistoryMessage', () => {
     await renderResult.waitUntilReady();
 
     const output = renderResult.lastFrame();
-    expect(output).toContain('🧠 Thinking about the problem');
+    expect(output).toContain(`${Icons.thinking} Thinking about the problem`);
     renderResult.unmount();
   });
 
@@ -61,7 +62,7 @@ describe('SubagentHistoryMessage', () => {
     await renderResult.waitUntilReady();
 
     const output = renderResult.lastFrame();
-    expect(output).toContain('🛠️ Calling search_web');
+    expect(output).toContain(`${Icons.tool} Calling search_web`);
     renderResult.unmount();
   });
 
@@ -73,8 +74,8 @@ describe('SubagentHistoryMessage', () => {
 
     const output = renderResult.lastFrame();
     expect(output).toContain('Calling search_web (Running...)');
-    expect(output).toContain('Thinking about the problem ✅');
-    expect(output).toContain('Calling read_file fail ❌');
+    expect(output).toContain(`Thinking about the problem ${Icons.completed}`);
+    expect(output).toContain(`Calling read_file fail ${Icons.error}`);
     renderResult.unmount();
   });
 });

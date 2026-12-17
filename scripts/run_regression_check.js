@@ -26,7 +26,7 @@ function runTests(files, pattern, model) {
 
   const filesToRun = files || 'tests/evals/';
   console.log(
-    `🚀 Running tests in ${filesToRun} with pattern: ${pattern?.slice(0, 100)}...`,
+    `[INFO] Running tests in ${filesToRun} with pattern: ${pattern?.slice(0, 100)}...`,
   );
 
   try {
@@ -90,7 +90,7 @@ function parseArgs() {
   const manualPattern = process.argv[2];
   const manualModel = process.argv[3];
   if (!manualModel) {
-    console.error('❌ Error: No target model specified.');
+    console.error('[ERROR] No target model specified.');
     process.exit(1);
   }
 
@@ -135,17 +135,17 @@ async function runRetries(testName, results, files, model) {
     if (retryAssertion?.status === 'passed') {
       results[testName].passed++;
       console.log(
-        `  ✅ Attempt ${attemptNum} passed. Score: ${results[testName].passed}/${results[testName].total}`,
+        `  [OK] Attempt ${attemptNum} passed. Score: ${results[testName].passed}/${results[testName].total}`,
       );
     } else {
       console.log(
-        `  ❌ Attempt ${attemptNum} failed (${retryAssertion?.status || 'unknown'}). Score: ${results[testName].passed}/${results[testName].total}`,
+        `  [FAIL] Attempt ${attemptNum} failed (${retryAssertion?.status || 'unknown'}). Score: ${results[testName].passed}/${results[testName].total}`,
       );
     }
 
     if (results[testName].passed >= 2) {
       console.log(
-        `  ✅ Test cleared as Noisy Pass (${results[testName].passed}/${results[testName].total})`,
+        `  [OK] Test cleared as Noisy Pass (${results[testName].passed}/${results[testName].total})`,
       );
     } else if (results[testName].total - results[testName].passed >= 3) {
       await verifyBaseline(testName, results, files, model);
@@ -163,7 +163,7 @@ async function verifyBaseline(testName, results, files, model) {
   }).trim();
   console.log('\n--- Step 3: Dynamic Baseline Verification ---');
   console.log(
-    `⚠️ Potential regression detected. Verifying baseline on '${baseBranch}'...`,
+    `[WARN] Potential regression detected. Verifying baseline on '${baseBranch}'...`,
   );
 
   try {
@@ -187,9 +187,9 @@ async function verifyBaseline(testName, results, files, model) {
       const baselineRun = runTests(files, escapeRegex(testName), model);
       if (findAssertion(baselineRun, testName)?.status === 'passed') {
         baselinePasses++;
-        console.log(`  ✅ Baseline Attempt ${baselineTotal} passed.`);
+        console.log(`  [OK] Baseline Attempt ${baselineTotal} passed.`);
       } else {
-        console.log(`  ❌ Baseline Attempt ${baselineTotal} failed.`);
+        console.log(`  [FAIL] Baseline Attempt ${baselineTotal} failed.`);
       }
     }
 
@@ -198,18 +198,18 @@ async function verifyBaseline(testName, results, files, model) {
 
     if (baselinePasses === 0) {
       console.log(
-        `  ℹ️ Test also fails on '${baseBranch}'. Marking as PRE-EXISTING (Cleared).`,
+        `  [INFO] Test also fails on '${baseBranch}'. Marking as PRE-EXISTING (Cleared).`,
       );
       results[testName].status = 'pre-existing';
       results[testName].passed = results[testName].total; // Clear for report
     } else {
       console.log(
-        `  ❌ Test passes on '${baseBranch}' but fails in PR. Marking as CONFIRMED REGRESSION.`,
+        `  [FAIL] Test passes on '${baseBranch}' but fails in PR. Marking as CONFIRMED REGRESSION.`,
       );
       results[testName].status = 'regression';
     }
   } catch (error) {
-    console.error(`  ❌ Failed to verify baseline: ${error.message}`);
+    console.error(`  [ERROR] Failed to verify baseline: ${error.message}`);
 
     // Best-effort cleanup: try to return to the original branch.
     try {
@@ -248,16 +248,16 @@ async function processResults(firstPass, pattern, model, files) {
   }
 
   if (totalProcessed === 0) {
-    console.error('❌ Error: No matching tests were found or executed.');
+    console.error('[ERROR] No matching tests were found or executed.');
     return false;
   }
 
   if (failingTests.length === 0) {
-    console.log('✅ All trustworthy tests passed on the first try!');
+    console.log('[OK] All trustworthy tests passed on the first try!');
   } else {
     console.log('\n--- Step 2: Best-of-4 Retries ---');
     console.log(
-      `⚠️ ${failingTests.length} tests failed the optimistic run. Starting retries...`,
+      `[WARN] ${failingTests.length} tests failed the optimistic run. Starting retries...`,
     );
     for (const testName of failingTests) {
       await runRetries(testName, results, files, model);

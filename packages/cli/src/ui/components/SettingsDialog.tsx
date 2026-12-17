@@ -43,6 +43,7 @@ import {
   SettingsValueEditor,
   type SaveEditorResult,
 } from './SettingsValueEditor.js';
+import { Icon, getIconGlyph, useIconMode } from '../icons/index.js';
 
 interface SettingsDialogProps {
   onSelect: (settingName: string | undefined, scope: SettingScope) => void;
@@ -118,7 +119,7 @@ function formatControlPill(
 
   if (type === 'enum') {
     const formatted = formatSettingValue(key, value);
-    return `[ ${truncateDisplay(formatted, Math.max(8, maxControlWidth - 6))} ▾ ]`;
+    return `[ ${truncateDisplay(formatted, Math.max(8, maxControlWidth - 6))} ${getIconGlyph('dropdown')} ]`;
   }
 
   if (type === 'array') {
@@ -886,7 +887,14 @@ export function SettingsDialog({
                 focusZone === 'scope' ? theme.ui.focus : theme.text.primary
               }
             >
-              [ {getScopeShortName(effectiveSelectedScope)} ▾ ]
+              [ {getScopeShortName(effectiveSelectedScope)}{' '}
+              <Icon
+                name="dropdown"
+                color={
+                  focusZone === 'scope' ? theme.ui.focus : theme.text.primary
+                }
+              />{' '}
+              ]
             </Text>
           )}
         </Box>
@@ -899,7 +907,8 @@ export function SettingsDialog({
             {!settings.isTrusted ? ' · Workspace untrusted (read-only)' : ''}
           </Text>
           <Text color={statusColor} wrap="truncate">
-            ● {statusFeedback.text}
+            <Icon name="active" color={statusColor} trailingSpace />
+            {statusFeedback.text}
           </Text>
         </Box>
       )}
@@ -1219,6 +1228,7 @@ function SettingsListPane({
   isCompactHeight,
   isVeryShortHeight,
 }: SettingsListPaneProps): React.JSX.Element {
+  const iconMode = useIconMode();
   if (totalCount === 0) {
     return (
       <Box flexDirection="column" paddingY={isVeryShortHeight ? 0 : 1}>
@@ -1239,7 +1249,14 @@ function SettingsListPane({
     <Box flexDirection="column" width="100%">
       {showScrollArrows && (
         <Text color={canScrollUp ? theme.text.primary : theme.text.secondary}>
-          {canScrollUp ? '▲ More above' : ' '}
+          {canScrollUp ? (
+            <>
+              <Icon name="chevronUp" color={theme.text.primary} trailingSpace />
+              More above
+            </>
+          ) : (
+            ' '
+          )}
         </Text>
       )}
 
@@ -1283,7 +1300,9 @@ function SettingsListPane({
         }
         metaParts.push(scopeStatus.summaryText);
         if (isPendingRestart) {
-          metaParts.push('↻ Restart required');
+          metaParts.push(
+            `${getIconGlyph('refresh', iconMode)} Restart required`,
+          );
         } else if (def.requiresRestart) {
           metaParts.push('Requires restart');
         }
@@ -1308,7 +1327,11 @@ function SettingsListPane({
                   color={isActive ? theme.ui.focus : theme.text.primary}
                   wrap="truncate"
                 >
-                  {isActive ? '● ' : '  '}
+                  {isActive ? (
+                    <Icon name="active" color={theme.ui.focus} trailingSpace />
+                  ) : (
+                    '  '
+                  )}
                   {def.label}
                 </Text>
               </Box>
@@ -1353,7 +1376,14 @@ function SettingsListPane({
 
       {showScrollArrows && (
         <Text color={canScrollDown ? theme.text.primary : theme.text.secondary}>
-          {canScrollDown ? '▼ More below' : ' '}
+          {canScrollDown ? (
+            <>
+              <Icon name="collapse" color={theme.text.primary} trailingSpace />
+              More below
+            </>
+          ) : (
+            ' '
+          )}
         </Text>
       )}
     </Box>

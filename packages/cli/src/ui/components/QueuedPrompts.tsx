@@ -2,6 +2,7 @@ import { Box, Text } from 'ink';
 import { theme } from '../semantic-colors.js';
 import type { QueuedPromptItem } from '../hooks/useQueuedPrompts.js';
 import { useQueuedPromptsContext } from '../contexts/QueuedPromptsContext.js';
+import { Icon } from '../icons/index.js';
 
 const MAX_DISPLAYED_PROMPTS = 3;
 const PREVIEW_LENGTH = 64;
@@ -56,7 +57,9 @@ export function QueuedPrompts(
     <Box flexDirection="column" marginTop={1}>
       <Box paddingLeft={2}>
         <Text color={theme.text.secondary}>
-          Queued prompts (↑/↓ select · Tab edit · Enter steer · Del remove):
+          Queued prompts (<Icon name="up" color={theme.text.secondary} />/
+          <Icon name="down" color={theme.text.secondary} /> select · Tab edit ·
+          Enter steer · Del remove):
         </Text>
       </Box>
       {items.slice(0, MAX_DISPLAYED_PROMPTS).map((item) => {
@@ -64,7 +67,17 @@ export function QueuedPrompts(
         const editing = item.id === editingId;
         return (
           <Box key={item.id} paddingLeft={4} width="100%">
-            <Text color={theme.text.secondary}>{selected ? '❯ ' : '  '}</Text>
+            <Text color={theme.text.secondary}>
+              {selected ? (
+                <Icon
+                  name="expand"
+                  color={theme.text.secondary}
+                  trailingSpace
+                />
+              ) : (
+                '  '
+              )}
+            </Text>
             <Text
               color={selected ? theme.text.primary : theme.text.secondary}
               wrap="truncate"

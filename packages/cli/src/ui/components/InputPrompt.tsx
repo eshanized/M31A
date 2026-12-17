@@ -48,6 +48,7 @@ import { useAlternateBuffer } from '../hooks/useAlternateBuffer.js';
 import { useIsHelpDismissKey } from '../utils/shortcutsHelp.js';
 import { useRepeatedKeyPress } from '../hooks/useRepeatedKeyPress.js';
 import { useKeyMatchers } from '../hooks/useKeyMatchers.js';
+import { Icon, getIconGlyph, useIconMode } from '../icons/index.js';
 import {
   SCROLLBAR_GUTTER_WIDTH,
   DOUBLE_TAB_CLEAN_UI_TOGGLE_WINDOW_MS,
@@ -132,6 +133,7 @@ export const InputPrompt: React.FC<InputPromptProps> = ({
   const keyMatchers = useKeyMatchers();
   const { stdout } = useStdout();
   const { merged: settings } = useSettings();
+  const iconMode = useIconMode();
   const kittyProtocol = useKittyKeyboardProtocol();
   const {
     setEmbeddedShellFocused,
@@ -687,7 +689,7 @@ export const InputPrompt: React.FC<InputPromptProps> = ({
             (isRecording ? (
               <ListeningIndicator color={theme.text.accent} />
             ) : (
-              <Text color={theme.text.accent}>🎤 </Text>
+              <Icon name="microphone" color={theme.text.accent} trailingSpace />
             ))}
           <Text
             bold
@@ -713,9 +715,9 @@ export const InputPrompt: React.FC<InputPromptProps> = ({
                 (r:){' '}
               </Text>
             ) : showYoloStyling ? (
-              '*'
+              getIconGlyph('yolo', iconMode)
             ) : (
-              '❯'
+              getIconGlyph('expand', iconMode)
             )}{' '}
           </Text>
           <Box flexGrow={1} flexDirection="column" ref={innerBoxRef}>
