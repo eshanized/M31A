@@ -1,5 +1,5 @@
 import type React from 'react';
-import { Text } from 'ink';
+import { Box, Text } from 'ink';
 import process from 'node:process';
 import os from 'node:os';
 import {
@@ -590,6 +590,121 @@ export function useStatusColumnItems(
       case 'mcp-status': {
         // Rendered as a dedicated multi-line section by Sidebar so it can
         // show per-server details without consuming a status-column slot.
+        break;
+      }
+      case 'skill-activity': {
+        const historyEvents =
+          config
+            .getM31aClient?.()
+            ?.getChatRecordingService?.()
+            ?.getConversation()?.historyEvents ?? [];
+        type SkillActivityEntry = NonNullable<
+          (typeof historyEvents)[number]['skillActivity']
+        >;
+        const latest = new Map<
+          string,
+          { entry: SkillActivityEntry; timestamp: string }
+        >();
+
+        for (const event of historyEvents) {
+          if (event.type !== 'skill.activity' || !event.skillActivity) {
+            continue;
+          }
+          const entry = event.skillActivity;
+          const key = [
+            entry.skillName,
+            entry.source,
+            entry.agentId ?? 'main',
+          ].join('|');
+          latest.set(key, { entry, timestamp: event.timestamp });
+        }
+
+        const activities = [...latest.values()].sort((a, b) =>
+          b.timestamp.localeCompare(a.timestamp),
+        );
+        if (activities.length === 0) break;
+
+        const visibleActivities = activities.slice(0, 3);
+        const remainingCount = activities.length - visibleActivities.length;
+        const getStatusLabel = (status: SkillActivityEntry['status']) => {
+          switch (status) {
+            case 'available':
+              return 'Available';
+            case 'requested':
+              return 'Loading';
+            case 'awaiting_approval':
+              return 'Waiting';
+            case 'attached':
+              return 'Attached';
+            case 'loaded':
+              return 'Loaded';
+            case 'failed':
+              return 'Failed';
+            case 'cancelled':
+              return 'Cancelled';
+            case 'not_activated':
+              return 'Not activated';
+            default:
+              return checkExhaustive(status);
+          }
+        };
+        const getStatusColor = (status: SkillActivityEntry['status']) => {
+          switch (status) {
+            case 'loaded':
+              return theme.status.success;
+            case 'attached':
+              return theme.text.accent;
+            case 'awaiting_approval':
+            case 'requested':
+              return theme.status.warning;
+            case 'failed':
+              return theme.status.error;
+            case 'available':
+            case 'cancelled':
+            case 'not_activated':
+              return theme.text.secondary;
+            default:
+              return checkExhaustive(status);
+          }
+        };
+
+        addCol(
+          id,
+          header,
+          () => (
+            <Box flexDirection="column" width="100%">
+              {visibleActivities.map(({ entry }) => (
+                <Text
+                  key={`${entry.skillName}-${entry.source}-${entry.agentId ?? 'main'}`}
+                  wrap="truncate-end"
+                >
+                  <Text color={itemColor}>{entry.skillName}</Text>
+                  <Text color={getStatusColor(entry.status)}>
+                    {' · '}
+                    {getStatusLabel(entry.status)}
+                  </Text>
+                  <Text color={theme.text.secondary}>
+                    {entry.source === 'user-attachment'
+                      ? ' (@skill)'
+                      : ' (agent)'}
+                  </Text>
+                </Text>
+              ))}
+              {remainingCount > 0 && (
+                <Text color={theme.text.secondary}>+{remainingCount} more</Text>
+              )}
+            </Box>
+          ),
+          Math.min(
+            36,
+            Math.max(
+              12,
+              ...visibleActivities.map(
+                ({ entry }) => entry.skillName.length + 20,
+              ),
+            ),
+          ),
+        );
         break;
       }
       case 'token-count': {

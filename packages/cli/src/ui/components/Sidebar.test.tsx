@@ -542,6 +542,90 @@ describe('<Sidebar />', () => {
     hiddenIdentityRender.unmount();
   });
 
+  it('renders the latest skill activity only when the section is enabled', async () => {
+    const historyEvents = [
+      {
+        version: 2 as const,
+        id: 'skill-event-1',
+        type: 'skill.activity' as const,
+        conversationId: 'session-1',
+        branchId: 'session-1',
+        timestamp: '2026-12-16T10:00:00.000Z',
+        skillActivity: {
+          skillName: 'react-patterns',
+          source: 'agent-activation' as const,
+          status: 'available' as const,
+          promptId: 'turn-1',
+          agentId: 'main',
+        },
+      },
+      {
+        version: 2 as const,
+        id: 'skill-event-2',
+        type: 'skill.activity' as const,
+        conversationId: 'session-1',
+        branchId: 'session-1',
+        timestamp: '2026-12-16T10:01:00.000Z',
+        skillActivity: {
+          skillName: 'react-patterns',
+          source: 'agent-activation' as const,
+          status: 'loaded' as const,
+          promptId: 'turn-1',
+          agentId: 'main',
+        },
+      },
+      {
+        version: 2 as const,
+        id: 'skill-event-3',
+        type: 'skill.activity' as const,
+        conversationId: 'session-1',
+        branchId: 'session-1',
+        timestamp: '2026-12-16T10:02:00.000Z',
+        skillActivity: {
+          skillName: 'docs-writer',
+          source: 'user-attachment' as const,
+          status: 'attached' as const,
+          promptId: 'turn-2',
+          agentId: 'main',
+        },
+      },
+    ];
+    const configWithSkillActivity = createMockConfig({
+      getM31aClient: () => ({
+        getChatRecordingService: () => ({
+          getConversation: () => ({ historyEvents }),
+        }),
+      }),
+    });
+
+    const visibleRender = await renderWithProviders(<Sidebar width={48} />, {
+      config: configWithSkillActivity,
+      settings: createMockSettings({
+        ui: { sidebar: { items: ['skill-activity'] } },
+      }),
+      uiState: { history: [] },
+    });
+    const visibleFrame = visibleRender.lastFrame();
+    expect(visibleFrame).toContain('skills');
+    expect(visibleFrame).toContain('react-patterns');
+    expect(visibleFrame).toContain('Loaded');
+    expect(visibleFrame).toContain('docs-writer');
+    expect(visibleFrame).toContain('Attached');
+    expect(visibleFrame).toContain('@skill');
+    visibleRender.unmount();
+
+    const hiddenRender = await renderWithProviders(<Sidebar width={48} />, {
+      config: configWithSkillActivity,
+      settings: createMockSettings({
+        ui: { sidebar: { items: ['workspace'] } },
+      }),
+      uiState: { history: [] },
+    });
+    expect(hiddenRender.lastFrame()).not.toContain('react-patterns');
+    expect(hiddenRender.lastFrame()).not.toContain('docs-writer');
+    hiddenRender.unmount();
+  });
+
   it('recognizes stored keychain keys and catalogue snapshots in getProviderKeyStatuses', () => {
     const cfg = createMockConfig({
       getActiveProvider: () => 'groq',

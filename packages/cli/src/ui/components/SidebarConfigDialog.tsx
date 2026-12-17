@@ -108,7 +108,7 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
           value: {
             key: id,
             id,
-            label: item.id,
+            label: 'label' in item ? item.label : item.id,
             description: item.description as string,
             type: 'config' as const,
           },
@@ -318,6 +318,11 @@ export const SidebarConfigDialog: React.FC<SidebarConfigDialogProps> = ({
       ),
       'token-count': (
         <Text color={getColor('token-count', itemColor)}>1.5k tokens</Text>
+      ),
+      'skill-activity': (
+        <Text color={getColor('skill-activity', itemColor)} wrap="truncate-end">
+          react-patterns · Loaded (agent)
+        </Text>
       ),
     };
 

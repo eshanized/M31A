@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="802" viewBox="0 0 1100 802">
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="836" viewBox="0 0 1100 836">
   <style>
     text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
   </style>
-  <rect width="1100" height="802" fill="#000000" />
+  <rect width="1100" height="836" fill="#000000" />
   <g transform="translate(10, 10)">
     <text x="0" y="2" fill="#383d3b" textLength="1080" lengthAdjust="spacingAndGlyphs">╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮</text>
     <text x="0" y="19" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
@@ -185,32 +185,39 @@
     <text x="45" y="580" fill="#8d9893" textLength="612" lengthAdjust="spacingAndGlyphs"> Total and thinking tokens used in the session (not shown when zero)</text>
     <text x="1071" y="580" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="597" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="597" fill="#5ec488" textLength="27" lengthAdjust="spacingAndGlyphs">[✓]</text>
-    <text x="72" y="597" fill="#edf2ee" textLength="180" lengthAdjust="spacingAndGlyphs"> Show sidebar labels</text>
+    <text x="45" y="597" fill="#8d9893" textLength="27" lengthAdjust="spacingAndGlyphs">[ ]</text>
+    <text x="72" y="597" fill="#edf2ee" textLength="135" lengthAdjust="spacingAndGlyphs"> Skill Activity</text>
     <text x="1071" y="597" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="614" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="614" fill="#8d9893" textLength="594" lengthAdjust="spacingAndGlyphs"> Latest skill attachments and activation status from this session.</text>
     <text x="1071" y="614" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="631" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="631" fill="#edf2ee" textLength="216" lengthAdjust="spacingAndGlyphs">Reset to default sidebar</text>
+    <text x="45" y="631" fill="#5ec488" textLength="27" lengthAdjust="spacingAndGlyphs">[✓]</text>
+    <text x="72" y="631" fill="#edf2ee" textLength="180" lengthAdjust="spacingAndGlyphs"> Show sidebar labels</text>
     <text x="1071" y="631" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="648" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="1071" y="648" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="665" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="665" fill="#edf2ee" textLength="360" lengthAdjust="spacingAndGlyphs">Always shown when applicable (automatic)</text>
+    <text x="45" y="665" fill="#edf2ee" textLength="216" lengthAdjust="spacingAndGlyphs">Reset to default sidebar</text>
     <text x="1071" y="665" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="682" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="682" fill="#8d9893" textLength="639" lengthAdjust="spacingAndGlyphs"> Provider badge · API key status · Session status and todos · Transient</text>
     <text x="1071" y="682" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="699" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="45" y="699" fill="#8d9893" textLength="279" lengthAdjust="spacingAndGlyphs">indicators · Turn count summary</text>
+    <text x="45" y="699" fill="#edf2ee" textLength="360" lengthAdjust="spacingAndGlyphs">Always shown when applicable (automatic)</text>
     <text x="1071" y="699" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="716" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="45" y="716" fill="#8d9893" textLength="639" lengthAdjust="spacingAndGlyphs"> Provider badge · API key status · Session status and todos · Transient</text>
     <text x="1071" y="716" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="733" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="27" y="733" fill="#8d9893" textLength="585" lengthAdjust="spacingAndGlyphs">Enter to select · ↑/↓ to navigate · ←/→ to reorder · Esc to close</text>
+    <text x="45" y="733" fill="#8d9893" textLength="279" lengthAdjust="spacingAndGlyphs">indicators · Turn count summary</text>
     <text x="1071" y="733" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="0" y="750" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
     <text x="1071" y="750" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
-    <text x="0" y="767" fill="#383d3b" textLength="1080" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯</text>
+    <text x="0" y="767" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="27" y="767" fill="#8d9893" textLength="585" lengthAdjust="spacingAndGlyphs">Enter to select · ↑/↓ to navigate · ←/→ to reorder · Esc to close</text>
+    <text x="1071" y="767" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="784" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="1071" y="784" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="801" fill="#383d3b" textLength="1080" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯</text>
   </g>
 </svg>

@@ -36,6 +36,8 @@ exports[`<SidebarConfigDialog /> > highlights the active item in the preview 1`]
 │     Lines added/removed in the session (not shown when zero)                                                         │
 │    [ ] token-count                                                                                                   │
 │     Total and thinking tokens used in the session (not shown when zero)                                              │
+│    [ ] Skill Activity                                                                                                │
+│     Latest skill attachments and activation status from this session.                                                │
 │    [✓] Show sidebar labels                                                                                           │
 │                                                                                                                      │
 │    Reset to default sidebar                                                                                          │
@@ -87,6 +89,9 @@ exports[`<SidebarConfigDialog /> > renders correctly with default settings 1`] =
 │    [ ] token-count                                                                               │
 │     Total and thinking tokens used in the session (not shown                                     │
 │    when zero)                                                                                    │
+│    [ ] Skill Activity                                                                            │
+│     Latest skill attachments and activation status from this                                     │
+│    session.                                                                                      │
 │    [✓] Show sidebar labels                                                                       │
 │                                                                                                  │
 │    Reset to default sidebar                                                                      │
@@ -139,6 +144,9 @@ exports[`<SidebarConfigDialog /> > renders correctly with default settings 2`] =
 │    [ ] token-count                                                                               │
 │     Total and thinking tokens used in the session (not shown                                     │
 │    when zero)                                                                                    │
+│    [ ] Skill Activity                                                                            │
+│     Latest skill attachments and activation status from this                                     │
+│    session.                                                                                      │
 │    [✓] Show sidebar labels                                                                       │
 │                                                                                                  │
 │    Reset to default sidebar                                                                      │
@@ -190,6 +198,9 @@ exports[`<SidebarConfigDialog /> > updates the preview when Show sidebar labels 
 │    [ ] token-count                                                                               │
 │     Total and thinking tokens used in the session (not shown                                     │
 │    when zero)                                                                                    │
+│    [ ] Skill Activity                                                                            │
+│     Latest skill attachments and activation status from this                                     │
+│    session.                                                                                      │
 │  > [ ] Show sidebar labels                                                                       │
 │                                                                                                  │
 │    Reset to default sidebar                                                                      │

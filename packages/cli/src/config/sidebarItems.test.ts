@@ -146,6 +146,7 @@ describe('sidebarItems', () => {
         'code-changes',
         'token-count',
         'mcp-status',
+        'skill-activity',
       ]);
     });
 
