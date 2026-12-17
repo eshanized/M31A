@@ -158,8 +158,13 @@ class ReadFileToolInvocation extends BaseToolInvocation<
     );
 
     if (result.error) {
+      const llmContent =
+        result.errorType === ToolErrorType.FILE_TOO_LARGE &&
+        typeof result.llmContent === 'string'
+          ? `${result.llmContent} Use 'start_line' and 'end_line' to read a bounded section of a large text file.`
+          : result.llmContent;
       return {
-        llmContent: result.llmContent,
+        llmContent,
         returnDisplay: result.returnDisplay || 'Error reading file',
         error: {
           message: result.error,
@@ -171,11 +176,15 @@ class ReadFileToolInvocation extends BaseToolInvocation<
     let llmContent: PartListUnion;
     if (result.isTruncated) {
       const [start, end] = result.linesShown!;
-      const total = result.originalLineCount!;
+      const total = result.originalLineCount;
+      const statusLine =
+        total !== undefined
+          ? `Status: Showing lines ${start}-${end} of ${total} total lines.`
+          : `Status: Showing lines ${start}-${end} (file continues beyond line ${end}).`;
 
       llmContent = `
 IMPORTANT: The file content has been truncated.
-Status: Showing lines ${start}-${end} of ${total} total lines.
+${statusLine}
 Action: To read more of the file, you can use the 'start_line' and 'end_line' parameters in a subsequent 'read_file' call. For example, to read the next section of the file, use start_line: ${
         end + 1
       }.
@@ -217,7 +226,9 @@ ${result.llmContent}`;
     }
 
     const displayResultSummary = result.isTruncated
-      ? `${result.linesShown![0]}-${result.linesShown![1]} of ${result.originalLineCount}`
+      ? result.originalLineCount !== undefined
+        ? `${result.linesShown![0]}-${result.linesShown![1]} of ${result.originalLineCount}`
+        : `${result.linesShown![0]}-${result.linesShown![1]} (truncated)`
       : lines !== undefined
         ? `${lines} lines`
         : undefined;

@@ -705,4 +705,25 @@ describe('readPathFromWorkspace', () => {
     // The error message comes directly from processSingleFileContent
     expect(textResult).toBe('File size exceeds the 20MB limit.');
   });
+
+  it('should read files through a non-native FileSystemService without a local copy', async () => {
+    mock({ [CWD]: {} });
+    const mockFileService = {
+      filterFiles: vi.fn((files) => files),
+    } as unknown as FileDiscoveryService;
+    const acpStyleConfig = createMockConfig(CWD, [], mockFileService);
+    vi.spyOn(acpStyleConfig, 'getFileSystemService').mockReturnValue({
+      getCapabilities: () => ({ text: true, binary: false, stat: false }),
+      readTextFile: vi
+        .fn()
+        .mockResolvedValue('remote workspace content via pathReader'),
+      writeTextFile: vi.fn(),
+    });
+
+    const result = await readPathFromWorkspace(
+      'remote-only.ts',
+      acpStyleConfig,
+    );
+    expect(result).toEqual(['remote workspace content via pathReader']);
+  });
 });

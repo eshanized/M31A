@@ -1399,4 +1399,71 @@ Content of file[1]
       expect(cache.size).toBe(1);
     });
   });
+
+  describe('configured FileSystemService usage', () => {
+    it('reads matched files through the configured FileSystemService instead of bypassing to host fs', async () => {
+      const targetFile = path.join(tempRootDir, 'client-buffer.txt');
+      fs.writeFileSync(targetFile, 'stale host content');
+
+      const readTextRange = vi.fn().mockResolvedValue({
+        lines: ['client-managed content'],
+        startLine: 1,
+        endLine: 1,
+        totalLineCount: 1,
+        hasMoreLines: false,
+        linesWereTruncatedInLength: false,
+      });
+      const readBinaryHead = vi
+        .fn()
+        .mockResolvedValue(Buffer.from('client-managed content'));
+
+      const customFsConfig = {
+        getFileService: () => new FileDiscoveryService(tempRootDir),
+        getFileSystemService: () => ({
+          getCapabilities: () => ({ text: true, binary: true, stat: false }),
+          readTextFile: vi.fn(),
+          writeTextFile: vi.fn(),
+          readBinaryHead,
+          readTextRange,
+        }),
+        getFileFilteringOptions: () => ({
+          respectGitIgnore: true,
+          respectM31aIgnore: true,
+          customIgnoreFilePaths: [],
+        }),
+        getWorkspaceContext: () => new WorkspaceContext(tempRootDir),
+        getTargetDir: () => tempRootDir,
+        getFileExclusions: () => ({
+          getCoreIgnorePatterns: () => COMMON_IGNORE_PATTERNS,
+          getDefaultExcludePatterns: () => [],
+          getGlobExcludes: () => COMMON_IGNORE_PATTERNS,
+          buildExcludePatterns: () => [],
+          getReadManyFilesExcludes: () => [],
+        }),
+        isInteractive: () => false,
+        storage: {
+          getProjectTempDir: vi.fn().mockReturnValue('/tmp/project'),
+        },
+        isPathAllowed: () => true,
+        validatePathAccess: () => null,
+      } as unknown as Config;
+
+      const customTool = new ReadManyFilesTool(
+        customFsConfig,
+        createMockMessageBus(),
+      );
+      const result = await customTool
+        .build({ include: ['client-buffer.txt'] })
+        .execute({ abortSignal: new AbortController().signal });
+
+      expect(readBinaryHead).toHaveBeenCalledWith(targetFile, 512);
+      expect(readTextRange).toHaveBeenCalledWith(
+        targetFile,
+        expect.any(Object),
+      );
+      const joined = (result.llmContent as string[]).join('');
+      expect(joined).toContain('client-managed content');
+      expect(joined).not.toContain('stale host content');
+    });
+  });
 });

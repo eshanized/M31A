@@ -4,12 +4,25 @@ import path from 'node:path';
 import type { PartUnion } from '@m31a/genai';
 import { isBinaryFile as isBinaryFileCheck } from 'isbinaryfile';
 import mime from 'mime/lite';
-import type { FileSystemService } from '../services/fileSystemService.js';
+import {
+  getFileSystemCapabilities,
+  StandardFileSystemService,
+  type FileSystemService,
+  type FileSystemStats,
+  type ReadTextRangeOptions,
+  type ReadTextRangeResult,
+} from '../services/fileSystemService.js';
 import { ToolErrorType } from '../tools/tool-error.js';
 import { BINARY_EXTENSIONS } from './ignorePatterns.js';
 import { createRequire as createModuleRequire } from 'node:module';
 import { debugLogger } from './debugLogger.js';
 import { resolveToRealPath } from './paths.js';
+import { isNodeError } from './errors.js';
+import {
+  detectBOM,
+  decodeBOMContent,
+  sliceTextContent,
+} from './textRangeReader.js';
 
 import {
   DEFAULT_MAX_LINES_TEXT_FILE,
@@ -58,154 +71,15 @@ export const DEFAULT_ENCODING: BufferEncoding = 'utf-8';
 
 // --- Unicode BOM detection & decoding helpers --------------------------------
 
-type UnicodeEncoding = 'utf8' | 'utf16le' | 'utf16be' | 'utf32le' | 'utf32be';
+export { detectBOM };
 
-interface BOMInfo {
-  encoding: UnicodeEncoding;
-  bomLength: number;
-}
-
-/**
- * Detect a Unicode BOM (Byte Order Mark) if present.
- * Reads up to the first 4 bytes and returns encoding + BOM length, else null.
- */
-export function detectBOM(buf: Buffer): BOMInfo | null {
-  if (buf.length >= 4) {
-    // UTF-32 LE: FF FE 00 00
-    if (
-      buf[0] === 0xff &&
-      buf[1] === 0xfe &&
-      buf[2] === 0x00 &&
-      buf[3] === 0x00
-    ) {
-      return { encoding: 'utf32le', bomLength: 4 };
-    }
-    // UTF-32 BE: 00 00 FE FF
-    if (
-      buf[0] === 0x00 &&
-      buf[1] === 0x00 &&
-      buf[2] === 0xfe &&
-      buf[3] === 0xff
-    ) {
-      return { encoding: 'utf32be', bomLength: 4 };
-    }
+function decodeBufferWithBOM(full: Buffer): string {
+  if (full.length === 0) return '';
+  const bom = detectBOM(full);
+  if (!bom) {
+    return full.toString('utf8');
   }
-  if (buf.length >= 3) {
-    // UTF-8: EF BB BF
-    if (buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) {
-      return { encoding: 'utf8', bomLength: 3 };
-    }
-  }
-  if (buf.length >= 2) {
-    // UTF-16 LE: FF FE  (but not UTF-32 LE already matched above)
-    if (
-      buf[0] === 0xff &&
-      buf[1] === 0xfe &&
-      (buf.length < 4 || buf[2] !== 0x00 || buf[3] !== 0x00)
-    ) {
-      return { encoding: 'utf16le', bomLength: 2 };
-    }
-    // UTF-16 BE: FE FF
-    if (buf[0] === 0xfe && buf[1] === 0xff) {
-      return { encoding: 'utf16be', bomLength: 2 };
-    }
-  }
-  return null;
-}
-
-/**
- * Convert a UTF-16 BE buffer to a JS string by swapping to LE then using Node's decoder.
- * (Node has 'utf16le' but not 'utf16be'.)
- */
-function decodeUTF16BE(buf: Buffer): string {
-  // Ignore a partial trailing code unit (swap16 throws on an odd length),
-  // matching how Node's utf16le decoder and decodeUTF32 treat partial units.
-  const usable = buf.length - (buf.length % 2);
-  if (usable === 0) return '';
-  // swap16 mutates in place, so copy
-  const swapped = Buffer.from(buf.subarray(0, usable));
-  swapped.swap16();
-  return swapped.toString('utf16le');
-}
-
-/**
- * Decode a UTF-32 buffer (LE or BE) into a JS string.
- * Invalid code points are replaced with U+FFFD, partial trailing bytes are ignored.
- */
-function decodeUTF32(buf: Buffer, littleEndian: boolean): string {
-  if (buf.length < 4) return '';
-  const usable = buf.length - (buf.length % 4);
-  let out = '';
-  for (let i = 0; i < usable; i += 4) {
-    const cp = littleEndian
-      ? (buf[i] |
-          (buf[i + 1] << 8) |
-          (buf[i + 2] << 16) |
-          (buf[i + 3] << 24)) >>>
-        0
-      : (buf[i + 3] |
-          (buf[i + 2] << 8) |
-          (buf[i + 1] << 16) |
-          (buf[i] << 24)) >>>
-        0;
-    // Valid planes: 0x0000..0x10FFFF excluding surrogates
-    if (cp <= 0x10ffff && !(cp >= 0xd800 && cp <= 0xdfff)) {
-      out += String.fromCodePoint(cp);
-    } else {
-      out += '\uFFFD';
-    }
-  }
-  return out;
-}
-
-/**
- * Decode a buffer that starts with a detected BOM: skips the BOM and decodes
- * the remaining bytes according to the BOM's encoding.
- */
-function decodeBOMContent(buffer: Buffer, bom: BOMInfo): string {
-  const content = buffer.subarray(bom.bomLength);
-  switch (bom.encoding) {
-    case 'utf8':
-      return content.toString('utf8');
-    case 'utf16le':
-      return content.toString('utf16le');
-    case 'utf16be':
-      return decodeUTF16BE(content);
-    case 'utf32le':
-      return decodeUTF32(content, true);
-    case 'utf32be':
-      return decodeUTF32(content, false);
-    default:
-      // Defensive fallback; should be unreachable
-      return content.toString('utf8');
-  }
-}
-
-/**
- * Compares two `fs.Stats` snapshots to detect whether the underlying file
- * device (`dev`) or inode (`ino`) changed.
- */
-function hasFileIdentityChanged(
-  a: fs.Stats | undefined,
-  b: fs.Stats | undefined,
-): boolean {
-  if (
-    !a ||
-    !b ||
-    a.dev === undefined ||
-    a.ino === undefined ||
-    b.dev === undefined ||
-    b.ino === undefined
-  ) {
-    return false;
-  }
-
-  // Work around upstream libuv 1.49.x-1.50.0 issue on Windows (Node 22.12-22.16)
-  // where path-based stat() reports dev: 0 while fstat() reports the volume serial number.
-  const isWin32ZeroDev =
-    process.platform === 'win32' && (a.dev === 0 || b.dev === 0);
-  const devChanged = !isWin32ZeroDev && a.dev !== b.dev;
-  return devChanged || a.ino !== b.ino;
+  return decodeBOMContent(full, bom);
 }
 
 /**
@@ -217,51 +91,11 @@ export async function readSecureFileBuffer(
   filePath: string,
   expectedStats?: fs.Stats,
 ): Promise<Buffer> {
-  const initialStats = expectedStats ?? (await fs.promises.stat(filePath));
-  let fileHandle: fs.promises.FileHandle | undefined;
-  let handleStats: fs.Stats | undefined;
-
-  try {
-    if (typeof fs.promises.open === 'function') {
-      try {
-        fileHandle = await fs.promises.open(filePath, 'r');
-      } catch {
-        // If opening file descriptor failed or is mocked without stat, continue to readFile
-      }
-      if (fileHandle && typeof fileHandle.stat === 'function') {
-        handleStats = await fileHandle.stat();
-        if (hasFileIdentityChanged(initialStats, handleStats)) {
-          throw new Error(
-            `File device or inode changed during read: ${filePath}`,
-          );
-        }
-      }
-    }
-
-    const contentBuffer = fileHandle
-      ? await fileHandle.readFile()
-      : await fs.promises.readFile(filePath);
-
-    // Verify post-read stats to ensure file consistency during or right after reading
-    let postStats: fs.Stats | undefined;
-    try {
-      postStats = await fs.promises.stat(filePath);
-    } catch {
-      // If post-stat failed due to file removal, ignore here
-    }
-    if (
-      hasFileIdentityChanged(initialStats, postStats) ||
-      hasFileIdentityChanged(handleStats, postStats)
-    ) {
-      throw new Error(`File device or inode changed during read: ${filePath}`);
-    }
-
-    return contentBuffer;
-  } finally {
-    if (fileHandle) {
-      await fileHandle.close().catch(() => {});
-    }
-  }
+  return new StandardFileSystemService().readBinaryFile(
+    filePath,
+    undefined,
+    expectedStats,
+  );
 }
 
 /**
@@ -272,18 +106,8 @@ export async function readFileWithEncoding(
   filePath: string,
   expectedStats?: fs.Stats,
 ): Promise<string> {
-  // Read the file once securely; detect BOM and decode from the single buffer.
   const full = await readSecureFileBuffer(filePath, expectedStats);
-  if (full.length === 0) return '';
-
-  const bom = detectBOM(full);
-  if (!bom) {
-    // No BOM → treat as UTF‑8
-    return full.toString('utf8');
-  }
-
-  // Strip BOM and decode per encoding
-  return decodeBOMContent(full, bom);
+  return decodeBufferWithBOM(full);
 }
 
 /**
@@ -492,11 +316,48 @@ export async function isEmpty(filePath: string): Promise<boolean> {
   }
 }
 
+const BINARY_SNIFF_BYTES = 512;
+
 /**
  * Heuristic: determine if a file is likely binary.
  * Delegates to the `isbinaryfile` package for UTF-8-aware detection.
+ * When `fileSystemService` is provided, uses its binary-head capability instead
+ * of accessing the host filesystem directly.
  */
-export async function isBinaryFile(filePath: string): Promise<boolean> {
+export async function isBinaryFile(
+  filePath: string,
+  fileSystemService?: FileSystemService,
+): Promise<boolean> {
+  if (fileSystemService) {
+    const caps = getFileSystemCapabilities(fileSystemService, filePath);
+    if (
+      !caps.binary ||
+      typeof fileSystemService.readBinaryHead !== 'function'
+    ) {
+      return false;
+    }
+    try {
+      const head = await fileSystemService.readBinaryHead(
+        filePath,
+        BINARY_SNIFF_BYTES,
+      );
+      if (head.length === 0) return false;
+      return await isBinaryFileCheck(head, head.length);
+    } catch (error) {
+      if (
+        isNodeError(error) &&
+        (error.code === 'ENOENT' || error.code === 'EISDIR')
+      ) {
+        throw error;
+      }
+      debugLogger.warn(
+        `Failed to check if file is binary: ${filePath}`,
+        error instanceof Error ? error.message : String(error),
+      );
+      return false;
+    }
+  }
+
   try {
     const stats = await fsPromises.stat(filePath);
     if (!stats.isFile()) return false;
@@ -513,10 +374,12 @@ export async function isBinaryFile(filePath: string): Promise<boolean> {
 /**
  * Detects the type of file based on extension and content.
  * @param filePath Path to the file.
+ * @param fileSystemService Optional filesystem backend for content sniffing.
  * @returns Promise that resolves to 'text', 'image', 'pdf', 'audio', 'video', 'binary' or 'svg'.
  */
 export async function detectFileType(
   filePath: string,
+  fileSystemService?: FileSystemService,
 ): Promise<'text' | 'image' | 'pdf' | 'audio' | 'video' | 'binary' | 'svg'> {
   const ext = path.extname(filePath).toLowerCase();
 
@@ -541,7 +404,7 @@ export async function detectFileType(
       lookedUpMimeType.startsWith('audio/') ||
       lookedUpMimeType.startsWith('video/')
     ) {
-      if (!(await isBinaryFile(filePath))) {
+      if (!(await isBinaryFile(filePath, fileSystemService))) {
         return 'text';
       }
       return lookedUpMimeType.startsWith('audio/') ? 'audio' : 'video';
@@ -553,7 +416,7 @@ export async function detectFileType(
 
   const supportedAudioMimeType = getSupportedAudioMimeTypeForFile(filePath);
   if (supportedAudioMimeType) {
-    if (!(await isBinaryFile(filePath))) {
+    if (!(await isBinaryFile(filePath, fileSystemService))) {
       return 'text';
     }
     return 'audio';
@@ -567,7 +430,7 @@ export async function detectFileType(
 
   // Fall back to content-based check if mime type wasn't conclusive for image/pdf
   // and it's not a known binary extension.
-  if (await isBinaryFile(filePath)) {
+  if (await isBinaryFile(filePath, fileSystemService)) {
     return 'binary';
   }
 
@@ -584,11 +447,26 @@ export interface ProcessedFileReadResult {
   linesShown?: [number, number]; // For text files [startLine, endLine] (1-based for display)
 }
 
+async function readRangeThroughService(
+  filePath: string,
+  fileSystemService: FileSystemService,
+  options: ReadTextRangeOptions,
+): Promise<ReadTextRangeResult> {
+  if (typeof fileSystemService.readTextRange === 'function') {
+    return fileSystemService.readTextRange(filePath, options);
+  }
+  const content = await fileSystemService.readTextFile(filePath);
+  return sliceTextContent(content, options);
+}
+
 /**
- * Reads and processes a single file, handling text, images, and PDFs.
+ * Reads and processes a single file through the configured `FileSystemService`,
+ * handling text (including streamed line-range reads on large files), images,
+ * audio, video, SVG, and PDFs.
+ *
  * @param filePath Absolute path to the file.
  * @param rootDirectory Absolute path to the project root for relative path display.
- * @param _fileSystemService Currently unused in this function; kept for signature stability.
+ * @param fileSystemService Configured filesystem backend used for all read operations.
  * @param startLine Optional 1-based line number to start reading from.
  * @param endLine Optional 1-based line number to end reading at (inclusive).
  * @returns ProcessedFileReadResult object.
@@ -596,49 +474,44 @@ export interface ProcessedFileReadResult {
 export async function processSingleFileContent(
   filePath: string,
   rootDirectory: string,
-  _fileSystemService: FileSystemService,
+  fileSystemService: FileSystemService,
   startLine?: number,
   endLine?: number,
 ): Promise<ProcessedFileReadResult> {
+  const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
+  const relativePathForDisplay = path
+    .relative(rootDirectory, filePath)
+    .replace(/\\/g, '/');
+
   try {
-    if (!fs.existsSync(filePath)) {
-      // Sync check is acceptable before async read
-      return {
-        llmContent:
-          'Could not read file because no file was found at the specified path.',
-        returnDisplay: 'File not found.',
-        error: `File not found: ${filePath}`,
-        errorType: ToolErrorType.FILE_NOT_FOUND,
-      };
-    }
-    const stats = await fs.promises.stat(filePath);
-    if (stats.isDirectory()) {
-      return {
-        llmContent:
-          'Could not read file because the provided path is a directory, not a file.',
-        returnDisplay: 'Path is a directory.',
-        error: `Path is a directory, not a file: ${filePath}`,
-        errorType: ToolErrorType.TARGET_IS_DIRECTORY,
-      };
+    const caps = getFileSystemCapabilities(fileSystemService, filePath);
+    let stats: FileSystemStats | undefined;
+
+    if (caps.stat && typeof fileSystemService.stat === 'function') {
+      stats = await fileSystemService.stat(filePath);
+      if (stats.isDirectory) {
+        return {
+          llmContent:
+            'Could not read file because the provided path is a directory, not a file.',
+          returnDisplay: 'Path is a directory.',
+          error: `Path is a directory, not a file: ${filePath}`,
+          errorType: ToolErrorType.TARGET_IS_DIRECTORY,
+        };
+      }
     }
 
-    const fileSizeInMB = stats.size / (1024 * 1024);
-    if (fileSizeInMB > MAX_FILE_SIZE_MB) {
-      return {
-        llmContent: `File size exceeds the ${MAX_FILE_SIZE_MB}MB limit.`,
-        returnDisplay: `File size exceeds the ${MAX_FILE_SIZE_MB}MB limit.`,
-        error: `File size exceeds the ${MAX_FILE_SIZE_MB}MB limit: ${filePath} (${fileSizeInMB.toFixed(2)}MB)`,
-        errorType: ToolErrorType.FILE_TOO_LARGE,
-      };
-    }
-
-    const fileType = await detectFileType(filePath);
-    const relativePathForDisplay = path
-      .relative(rootDirectory, filePath)
-      .replace(/\\/g, '/');
+    const fileType = await detectFileType(filePath, fileSystemService);
+    const hasExplicitRange = startLine !== undefined || endLine !== undefined;
 
     switch (fileType) {
       case 'binary': {
+        if (
+          !caps.stat &&
+          caps.binary &&
+          typeof fileSystemService.readBinaryHead === 'function'
+        ) {
+          await fileSystemService.readBinaryHead(filePath, 1);
+        }
         return {
           llmContent: `Cannot display content of binary file: ${relativePathForDisplay}`,
           returnDisplay: `Skipped binary file: ${relativePathForDisplay}`,
@@ -646,71 +519,106 @@ export async function processSingleFileContent(
       }
       case 'svg': {
         const SVG_MAX_SIZE_BYTES = 1 * 1024 * 1024;
-        if (stats.size > SVG_MAX_SIZE_BYTES) {
+        if (stats && stats.size > SVG_MAX_SIZE_BYTES) {
           return {
             llmContent: `Cannot display content of SVG file larger than 1MB: ${relativePathForDisplay}`,
             returnDisplay: `Skipped large SVG file (>1MB): ${relativePathForDisplay}`,
           };
         }
-        const content = await readFileWithEncoding(filePath, stats);
+
+        let content: string;
+        if (
+          caps.binary &&
+          typeof fileSystemService.readBinaryFile === 'function'
+        ) {
+          try {
+            const buf = await fileSystemService.readBinaryFile(
+              filePath,
+              SVG_MAX_SIZE_BYTES,
+            );
+            content = decodeBufferWithBOM(buf);
+          } catch (err) {
+            if (isNodeError(err) && err.code === 'FILE_TOO_LARGE') {
+              return {
+                llmContent: `Cannot display content of SVG file larger than 1MB: ${relativePathForDisplay}`,
+                returnDisplay: `Skipped large SVG file (>1MB): ${relativePathForDisplay}`,
+              };
+            }
+            throw err;
+          }
+        } else {
+          content = await fileSystemService.readTextFile(filePath);
+          if (Buffer.byteLength(content, 'utf8') > SVG_MAX_SIZE_BYTES) {
+            return {
+              llmContent: `Cannot display content of SVG file larger than 1MB: ${relativePathForDisplay}`,
+              returnDisplay: `Skipped large SVG file (>1MB): ${relativePathForDisplay}`,
+            };
+          }
+        }
+
         return {
           llmContent: content,
           returnDisplay: `Read SVG as text: ${relativePathForDisplay}`,
         };
       }
       case 'text': {
-        // Use BOM-aware reader to avoid leaving a BOM character in content and to support UTF-16/32 transparently
-        const content = await readFileWithEncoding(filePath, stats);
-        const lines = content.split(/\r?\n/);
-        const originalLineCount = lines.length;
-
-        let sliceStart = 0;
-        let sliceEnd = originalLineCount;
-
-        if (startLine !== undefined || endLine !== undefined) {
-          sliceStart = startLine ? startLine - 1 : 0;
-          sliceEnd = endLine
-            ? Math.min(endLine, originalLineCount)
-            : Math.min(
-                sliceStart + DEFAULT_MAX_LINES_TEXT_FILE,
-                originalLineCount,
-              );
-        } else {
-          sliceEnd = Math.min(DEFAULT_MAX_LINES_TEXT_FILE, originalLineCount);
+        if (!hasExplicitRange && stats && stats.size > MAX_FILE_SIZE_BYTES) {
+          const fileSizeInMB = stats.size / (1024 * 1024);
+          return {
+            llmContent: `File size exceeds the ${MAX_FILE_SIZE_MB}MB limit.`,
+            returnDisplay: `File size exceeds the ${MAX_FILE_SIZE_MB}MB limit.`,
+            error: `File size exceeds the ${MAX_FILE_SIZE_MB}MB limit: ${filePath} (${fileSizeInMB.toFixed(2)}MB)`,
+            errorType: ToolErrorType.FILE_TOO_LARGE,
+          };
         }
 
-        // Ensure selectedLines doesn't try to slice beyond array bounds
-        const actualStart = Math.min(sliceStart, originalLineCount);
-        const selectedLines = lines.slice(actualStart, sliceEnd);
+        const isKnownLarge =
+          stats !== undefined && stats.size > MAX_FILE_SIZE_BYTES;
+        const rangeOptions: ReadTextRangeOptions = {
+          startLine,
+          endLine,
+          maxLineLength: MAX_LINE_LENGTH_TEXT_FILE,
+          defaultMaxLines: DEFAULT_MAX_LINES_TEXT_FILE,
+          ...(isKnownLarge || stats === undefined
+            ? { maxLines: DEFAULT_MAX_LINES_TEXT_FILE }
+            : {}),
+          ...(!hasExplicitRange ? { maxBytes: MAX_FILE_SIZE_BYTES } : {}),
+          ...(isKnownLarge
+            ? { stopEarlyThresholdBytes: 0 }
+            : stats === undefined && hasExplicitRange
+              ? { stopEarlyThresholdBytes: 256 * 1024 }
+              : {}),
+        };
 
-        let linesWereTruncatedInLength = false;
-        const formattedLines = selectedLines.map((line) => {
-          if (line.length > MAX_LINE_LENGTH_TEXT_FILE) {
-            linesWereTruncatedInLength = true;
-            return (
-              line.substring(0, MAX_LINE_LENGTH_TEXT_FILE) + '... [truncated]'
-            );
-          }
-          return line;
-        });
+        const rangeResult = await readRangeThroughService(
+          filePath,
+          fileSystemService,
+          rangeOptions,
+        );
 
+        const actualStart = rangeResult.startLine;
+        const sliceEnd = rangeResult.endLine;
+        const originalLineCount = rangeResult.totalLineCount;
         const isTruncated =
-          actualStart > 0 ||
-          sliceEnd < originalLineCount ||
-          linesWereTruncatedInLength;
-        const llmContent = formattedLines.join('\n');
+          actualStart > 1 ||
+          rangeResult.hasMoreLines ||
+          rangeResult.linesWereTruncatedInLength;
+        const llmContent = rangeResult.lines.join('\n');
 
-        // By default, return nothing to streamline the common case of a successful read_file.
         let returnDisplay = '';
-        if (actualStart > 0 || sliceEnd < originalLineCount) {
-          returnDisplay = `Read lines ${
-            actualStart + 1
-          }-${sliceEnd} of ${originalLineCount} from ${relativePathForDisplay}`;
-          if (linesWereTruncatedInLength) {
+        if (actualStart > 1 || rangeResult.hasMoreLines) {
+          returnDisplay =
+            originalLineCount !== undefined
+              ? `Read lines ${actualStart}-${sliceEnd} of ${originalLineCount} from ${relativePathForDisplay}`
+              : `Read lines ${actualStart}-${sliceEnd} from ${relativePathForDisplay}`;
+          if (rangeResult.linesWereTruncatedInLength) {
             returnDisplay += ' (some lines were shortened)';
           }
-        } else if (linesWereTruncatedInLength) {
-          returnDisplay = `Read all ${originalLineCount} lines from ${relativePathForDisplay} (some lines were shortened)`;
+        } else if (rangeResult.linesWereTruncatedInLength) {
+          returnDisplay =
+            originalLineCount !== undefined
+              ? `Read all ${originalLineCount} lines from ${relativePathForDisplay} (some lines were shortened)`
+              : `Read lines ${actualStart}-${sliceEnd} from ${relativePathForDisplay} (some lines were shortened)`;
         }
 
         return {
@@ -718,7 +626,7 @@ export async function processSingleFileContent(
           returnDisplay,
           isTruncated,
           originalLineCount,
-          linesShown: [actualStart + 1, sliceEnd],
+          linesShown: [actualStart, sliceEnd],
         };
       }
       case 'audio': {
@@ -731,7 +639,30 @@ export async function processSingleFileContent(
             errorType: ToolErrorType.READ_CONTENT_FAILURE,
           };
         }
-        const contentBuffer = await readSecureFileBuffer(filePath, stats);
+        if (
+          !caps.binary ||
+          typeof fileSystemService.readBinaryFile !== 'function'
+        ) {
+          return {
+            llmContent: `Cannot read audio file ${relativePathForDisplay}: the configured filesystem backend does not support binary reads.`,
+            returnDisplay: `Unsupported binary read: ${relativePathForDisplay}`,
+            error: `Configured filesystem backend does not support binary reads for ${filePath}`,
+            errorType: ToolErrorType.READ_CONTENT_FAILURE,
+          };
+        }
+        if (stats && stats.size > MAX_FILE_SIZE_BYTES) {
+          const fileSizeInMB = stats.size / (1024 * 1024);
+          return {
+            llmContent: `File size exceeds the ${MAX_FILE_SIZE_MB}MB limit.`,
+            returnDisplay: `File size exceeds the ${MAX_FILE_SIZE_MB}MB limit.`,
+            error: `File size exceeds the ${MAX_FILE_SIZE_MB}MB limit: ${filePath} (${fileSizeInMB.toFixed(2)}MB)`,
+            errorType: ToolErrorType.FILE_TOO_LARGE,
+          };
+        }
+        const contentBuffer = await fileSystemService.readBinaryFile(
+          filePath,
+          MAX_FILE_SIZE_BYTES,
+        );
         const base64Data = contentBuffer.toString('base64');
         return {
           llmContent: {
@@ -746,9 +677,32 @@ export async function processSingleFileContent(
       case 'image':
       case 'pdf':
       case 'video': {
+        if (
+          !caps.binary ||
+          typeof fileSystemService.readBinaryFile !== 'function'
+        ) {
+          return {
+            llmContent: `Cannot read ${fileType} file ${relativePathForDisplay}: the configured filesystem backend does not support binary reads.`,
+            returnDisplay: `Unsupported binary read: ${relativePathForDisplay}`,
+            error: `Configured filesystem backend does not support binary reads for ${filePath}`,
+            errorType: ToolErrorType.READ_CONTENT_FAILURE,
+          };
+        }
+        if (stats && stats.size > MAX_FILE_SIZE_BYTES) {
+          const fileSizeInMB = stats.size / (1024 * 1024);
+          return {
+            llmContent: `File size exceeds the ${MAX_FILE_SIZE_MB}MB limit.`,
+            returnDisplay: `File size exceeds the ${MAX_FILE_SIZE_MB}MB limit.`,
+            error: `File size exceeds the ${MAX_FILE_SIZE_MB}MB limit: ${filePath} (${fileSizeInMB.toFixed(2)}MB)`,
+            errorType: ToolErrorType.FILE_TOO_LARGE,
+          };
+        }
         const mimeType =
           getSpecificMimeType(filePath) ?? 'application/octet-stream';
-        const contentBuffer = await readSecureFileBuffer(filePath, stats);
+        const contentBuffer = await fileSystemService.readBinaryFile(
+          filePath,
+          MAX_FILE_SIZE_BYTES,
+        );
         const base64Data = contentBuffer.toString('base64');
         return {
           llmContent: {
@@ -771,13 +725,39 @@ export async function processSingleFileContent(
       }
     }
   } catch (error) {
+    if (isNodeError(error)) {
+      if (error.code === 'ENOENT') {
+        return {
+          llmContent:
+            'Could not read file because no file was found at the specified path.',
+          returnDisplay: 'File not found.',
+          error: `File not found: ${filePath}`,
+          errorType: ToolErrorType.FILE_NOT_FOUND,
+        };
+      }
+      if (error.code === 'EISDIR') {
+        return {
+          llmContent:
+            'Could not read file because the provided path is a directory, not a file.',
+          returnDisplay: 'Path is a directory.',
+          error: `Path is a directory, not a file: ${filePath}`,
+          errorType: ToolErrorType.TARGET_IS_DIRECTORY,
+        };
+      }
+      if (error.code === 'FILE_TOO_LARGE') {
+        return {
+          llmContent: `File size exceeds the ${MAX_FILE_SIZE_MB}MB limit.`,
+          returnDisplay: `File size exceeds the ${MAX_FILE_SIZE_MB}MB limit.`,
+          error: `File size exceeds the ${MAX_FILE_SIZE_MB}MB limit: ${filePath}`,
+          errorType: ToolErrorType.FILE_TOO_LARGE,
+        };
+      }
+    }
+
     const errorMessage = error instanceof Error ? error.message : String(error);
-    const displayPath = path
-      .relative(rootDirectory, filePath)
-      .replace(/\\/g, '/');
     return {
-      llmContent: `Error reading file ${displayPath}: ${errorMessage}`,
-      returnDisplay: `Error reading file ${displayPath}: ${errorMessage}`,
+      llmContent: `Error reading file ${relativePathForDisplay}: ${errorMessage}`,
+      returnDisplay: `Error reading file ${relativePathForDisplay}: ${errorMessage}`,
       error: `Error reading file ${filePath}: ${errorMessage}`,
       errorType: ToolErrorType.READ_CONTENT_FAILURE,
     };

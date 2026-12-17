@@ -1,9 +1,42 @@
 import { spawn } from 'node:child_process';
-import { type FileSystemService } from './fileSystemService.js';
-import { type SandboxManager } from './sandboxManager.js';
+import {
+  type FileSystemCapabilities,
+  type FileSystemService,
+  type ReadTextRangeOptions,
+  type ReadTextRangeResult,
+} from './fileSystemService.js';
+import {
+  type SandboxedCommand,
+  type SandboxManager,
+} from './sandboxManager.js';
 import { debugLogger } from '../utils/debugLogger.js';
 import { isNodeError } from '../utils/errors.js';
 import { resolveToRealPath, isSubpath } from '../utils/paths.js';
+import { streamTextRangeFromBytes } from '../utils/textRangeReader.js';
+
+function buildSandboxReadError(
+  filePath: string,
+  code: number | null,
+  stderrOutput: string,
+): Error {
+  const lower = stderrOutput.toLowerCase();
+  const isEnoent =
+    lower.includes('no such file or directory') ||
+    lower.includes('enoent') ||
+    lower.includes('could not find file') ||
+    lower.includes('could not find a part of the path');
+  const isEisdir = lower.includes('is a directory') || lower.includes('eisdir');
+
+  const err = new Error(
+    `Sandbox Error: read_file failed for '${filePath}'. Exit code ${code}. ${stderrOutput ? 'Details: ' + stderrOutput : ''}`,
+  ) as NodeJS.ErrnoException;
+  if (isEnoent) {
+    err.code = 'ENOENT';
+  } else if (isEisdir) {
+    err.code = 'EISDIR';
+  }
+  return err;
+}
 
 /**
  * A FileSystemService implementation that performs operations through a sandbox.
@@ -56,9 +89,13 @@ export class SandboxedFileSystemService implements FileSystemService {
     );
   }
 
-  async readTextFile(filePath: string): Promise<string> {
+  getCapabilities(): FileSystemCapabilities {
+    return { text: true, binary: true, stat: false };
+  }
+
+  private async prepareRead(filePath: string): Promise<SandboxedCommand> {
     const safePath = this.sanitizeAndValidatePath(filePath, 'read');
-    const prepared = await this.sandboxManager.prepareCommand({
+    return this.sandboxManager.prepareCommand({
       command: '__read',
       args: [safePath],
       cwd: this.cwd,
@@ -67,57 +104,132 @@ export class SandboxedFileSystemService implements FileSystemService {
         allowedPaths: [safePath],
       },
     });
+  }
+
+  private async *streamSandboxRead(
+    filePath: string,
+  ): AsyncGenerator<Buffer, void, unknown> {
+    const prepared = await this.prepareRead(filePath);
+    const child = spawn(prepared.program, prepared.args, {
+      cwd: this.cwd,
+      env: prepared.env,
+    });
+
+    const queue: Buffer[] = [];
+    let stderrOutput = '';
+    let ended = false;
+    let failure: Error | null = null;
+    let cancelled = false;
+    let notify: (() => void) | null = null;
+
+    const wake = () => {
+      const fn = notify;
+      notify = null;
+      fn?.();
+    };
+
+    child.stdout?.on('data', (data: Buffer | string) => {
+      if (cancelled) return;
+      queue.push(Buffer.isBuffer(data) ? data : Buffer.from(data));
+      wake();
+    });
+
+    child.stderr?.on('data', (data: Buffer | string) => {
+      stderrOutput += data.toString();
+    });
+
+    child.on('error', (err) => {
+      if (cancelled) return;
+      failure = new Error(
+        `Sandbox Error: Failed to spawn read_file for '${filePath}': ${err.message}`,
+      );
+      ended = true;
+      wake();
+    });
+
+    child.on('close', (code) => {
+      if (cancelled) {
+        ended = true;
+        wake();
+        return;
+      }
+      if (code !== 0) {
+        failure = buildSandboxReadError(filePath, code, stderrOutput);
+      }
+      ended = true;
+      wake();
+    });
 
     try {
-      return await new Promise((resolve, reject) => {
-        // Direct spawn is necessary here for streaming large file contents.
-
-        const child = spawn(prepared.program, prepared.args, {
-          cwd: this.cwd,
-          env: prepared.env,
+      while (true) {
+        while (queue.length > 0) {
+          yield queue.shift()!;
+        }
+        if (failure) {
+          throw failure;
+        }
+        if (ended) {
+          return;
+        }
+        await new Promise<void>((resolve) => {
+          notify = resolve;
         });
-
-        let output = '';
-        let error = '';
-
-        child.stdout?.on('data', (data) => {
-          output += data.toString();
-        });
-
-        child.stderr?.on('data', (data) => {
-          error += data.toString();
-        });
-
-        child.on('close', (code) => {
-          if (code === 0) {
-            resolve(output);
-          } else {
-            const isEnoent =
-              error.toLowerCase().includes('no such file or directory') ||
-              error.toLowerCase().includes('enoent') ||
-              error.toLowerCase().includes('could not find file') ||
-              error.toLowerCase().includes('could not find a part of the path');
-            const err = new Error(
-              `Sandbox Error: read_file failed for '${filePath}'. Exit code ${code}. ${error ? 'Details: ' + error : ''}`,
-            );
-            if (isEnoent) {
-              Object.assign(err, { code: 'ENOENT' });
-            }
-            reject(err);
-          }
-        });
-
-        child.on('error', (err) => {
-          reject(
-            new Error(
-              `Sandbox Error: Failed to spawn read_file for '${filePath}': ${err.message}`,
-            ),
-          );
-        });
-      });
+      }
     } finally {
+      cancelled = true;
+      if (!ended && typeof child.kill === 'function') {
+        child.kill();
+      }
       prepared.cleanup?.();
     }
+  }
+
+  async readBinaryHead(filePath: string, maxBytes: number): Promise<Buffer> {
+    if (maxBytes <= 0) {
+      return Buffer.alloc(0);
+    }
+    const chunks: Buffer[] = [];
+    let total = 0;
+    for await (const chunk of this.streamSandboxRead(filePath)) {
+      const remaining = maxBytes - total;
+      if (chunk.length >= remaining) {
+        chunks.push(chunk.subarray(0, remaining));
+        total = maxBytes;
+        break;
+      }
+      chunks.push(chunk);
+      total += chunk.length;
+    }
+    return Buffer.concat(chunks, total);
+  }
+
+  async readBinaryFile(filePath: string, maxBytes?: number): Promise<Buffer> {
+    const chunks: Buffer[] = [];
+    let total = 0;
+    for await (const chunk of this.streamSandboxRead(filePath)) {
+      total += chunk.length;
+      if (maxBytes !== undefined && total > maxBytes) {
+        const err = new Error(
+          `File size exceeds maximum readable byte limit (${maxBytes} bytes): ${filePath}`,
+        ) as NodeJS.ErrnoException;
+        err.code = 'FILE_TOO_LARGE';
+        throw err;
+      }
+      chunks.push(chunk);
+    }
+    return Buffer.concat(chunks, total);
+  }
+
+  async readTextFile(filePath: string): Promise<string> {
+    const buffer = await this.readBinaryFile(filePath);
+    return buffer.toString('utf8');
+  }
+
+  async readTextRange(
+    filePath: string,
+    options: ReadTextRangeOptions = {},
+  ): Promise<ReadTextRangeResult> {
+    return streamTextRangeFromBytes(this.streamSandboxRead(filePath), options);
   }
 
   async writeTextFile(filePath: string, content: string): Promise<void> {

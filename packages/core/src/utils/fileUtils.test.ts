@@ -1840,6 +1840,115 @@ describe('fileUtils', () => {
         openSpy.mockRestore();
       }
     });
+
+    it('should read content through the supplied FileSystemService without touching host fs', async () => {
+      const remotePath = path.join(tempRootDir, 'remote-only.txt');
+      const customFs = {
+        getCapabilities: () => ({ text: true, binary: false, stat: false }),
+        readTextFile: vi.fn().mockResolvedValue('line1\nline2\nline3'),
+        writeTextFile: vi.fn(),
+        readTextRange: vi.fn().mockResolvedValue({
+          lines: ['line2', 'line3'],
+          startLine: 2,
+          endLine: 3,
+          totalLineCount: 3,
+          hasMoreLines: false,
+          linesWereTruncatedInLength: false,
+        }),
+      };
+
+      const result = await processSingleFileContent(
+        remotePath,
+        tempRootDir,
+        customFs,
+        2,
+        3,
+      );
+
+      expect(result.error).toBeUndefined();
+      expect(result.llmContent).toBe('line2\nline3');
+      expect(result.linesShown).toEqual([2, 3]);
+      expect(result.originalLineCount).toBe(3);
+      expect(customFs.readTextRange).toHaveBeenCalledWith(
+        remotePath,
+        expect.objectContaining({ startLine: 2, endLine: 3 }),
+      );
+    });
+
+    it('should fail explicitly without host fallback when backend does not support binary reads', async () => {
+      const fakePngData = Buffer.from('local png bytes');
+      actualNodeFs.writeFileSync(testImageFilePath, fakePngData);
+      mockMimeGetType.mockReturnValue('image/png');
+
+      const textOnlyBackend = {
+        getCapabilities: () => ({ text: true, binary: false, stat: false }),
+        readTextFile: vi.fn(),
+        writeTextFile: vi.fn(),
+      };
+
+      const result = await processSingleFileContent(
+        testImageFilePath,
+        tempRootDir,
+        textOnlyBackend,
+      );
+
+      expect(result.errorType).toBe(ToolErrorType.READ_CONTENT_FAILURE);
+      expect(result.error).toContain('does not support binary reads');
+    });
+
+    it('should allow targeted line-range reads on files exceeding 20MB without reading full file', async () => {
+      actualNodeFs.writeFileSync(testTextFilePath, 'small local placeholder');
+      const statSpy = vi.spyOn(fs.promises, 'stat').mockResolvedValueOnce({
+        size: 25 * 1024 * 1024,
+        isDirectory: () => false,
+        isFile: () => true,
+      } as fs.Stats);
+      const readBinarySpy = vi.fn();
+      const customFs = {
+        getCapabilities: () => ({ text: true, binary: true, stat: true }),
+        stat: async (p: string) => new StandardFileSystemService().stat(p),
+        readTextFile: vi.fn(),
+        writeTextFile: vi.fn(),
+        readBinaryFile: readBinarySpy,
+        readBinaryHead: vi.fn().mockResolvedValue(Buffer.from('line 1\n')),
+        readTextRange: vi.fn().mockResolvedValue({
+          lines: ['line 100', 'line 101'],
+          startLine: 100,
+          endLine: 101,
+          totalLineCount: undefined,
+          hasMoreLines: true,
+          linesWereTruncatedInLength: false,
+        }),
+      };
+
+      try {
+        const result = await processSingleFileContent(
+          testTextFilePath,
+          tempRootDir,
+          customFs,
+          100,
+          101,
+        );
+
+        expect(result.error).toBeUndefined();
+        expect(result.llmContent).toBe('line 100\nline 101');
+        expect(result.isTruncated).toBe(true);
+        expect(result.originalLineCount).toBeUndefined();
+        expect(result.linesShown).toEqual([100, 101]);
+        expect(result.returnDisplay).toBe('Read lines 100-101 from test.txt');
+        expect(readBinarySpy).not.toHaveBeenCalled();
+        expect(customFs.readTextRange).toHaveBeenCalledWith(
+          testTextFilePath,
+          expect.objectContaining({
+            startLine: 100,
+            endLine: 101,
+            stopEarlyThresholdBytes: 0,
+          }),
+        );
+      } finally {
+        statSpy.mockRestore();
+      }
+    });
   });
 
   describe('saveTruncatedToolOutput', () => {

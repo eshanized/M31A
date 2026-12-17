@@ -263,4 +263,95 @@ describe('SandboxedFileSystemService', () => {
       expect(error.code).toBe('ENOENT');
     }
   });
+
+  it('should set EISDIR code when target is a directory', async () => {
+    const mockChild = new EventEmitter() as unknown as ChildProcess;
+    Object.assign(mockChild, {
+      stdout: new EventEmitter(),
+      stderr: new EventEmitter(),
+    });
+    vi.mocked(spawn).mockReturnValue(mockChild);
+
+    const dirPath = path.resolve('/test/cwd/subdir');
+    const readPromise = service.readTextRange(dirPath);
+
+    setImmediate(() => {
+      mockChild.stderr!.emit(
+        'data',
+        Buffer.from('cat: subdir: Is a directory'),
+      );
+      mockChild.emit('close', 1);
+    });
+
+    await expect(readPromise).rejects.toMatchObject({ code: 'EISDIR' });
+  });
+
+  it('should stream readBinaryHead and stop reading after maxBytes', async () => {
+    const kill = vi.fn(() => true);
+    const mockChild = new EventEmitter() as unknown as ChildProcess;
+    Object.assign(mockChild, {
+      stdout: new EventEmitter(),
+      stderr: new EventEmitter(),
+      kill,
+    });
+    vi.mocked(spawn).mockReturnValue(mockChild);
+
+    const testFile = path.resolve('/test/cwd/binary.bin');
+    const headPromise = service.readBinaryHead(testFile, 4);
+
+    setImmediate(() => {
+      mockChild.stdout!.emit('data', Buffer.from([1, 2, 3, 4, 5, 6, 7, 8]));
+    });
+
+    const head = await headPromise;
+    expect(head).toEqual(Buffer.from([1, 2, 3, 4]));
+    expect(kill).toHaveBeenCalled();
+  });
+
+  it('should reject readBinaryFile with FILE_TOO_LARGE when maxBytes is exceeded', async () => {
+    const kill = vi.fn(() => true);
+    const mockChild = new EventEmitter() as unknown as ChildProcess;
+    Object.assign(mockChild, {
+      stdout: new EventEmitter(),
+      stderr: new EventEmitter(),
+      kill,
+    });
+    vi.mocked(spawn).mockReturnValue(mockChild);
+
+    const testFile = path.resolve('/test/cwd/large.png');
+    const readPromise = service.readBinaryFile(testFile, 10);
+
+    setImmediate(() => {
+      mockChild.stdout!.emit('data', Buffer.alloc(16, 0xab));
+    });
+
+    await expect(readPromise).rejects.toMatchObject({ code: 'FILE_TOO_LARGE' });
+    expect(kill).toHaveBeenCalled();
+  });
+
+  it('should stream readTextRange through sandbox __read', async () => {
+    const mockChild = new EventEmitter() as unknown as ChildProcess;
+    Object.assign(mockChild, {
+      stdout: new EventEmitter(),
+      stderr: new EventEmitter(),
+    });
+    vi.mocked(spawn).mockReturnValue(mockChild);
+
+    const testFile = path.resolve('/test/cwd/lines.txt');
+    const rangePromise = service.readTextRange(testFile, {
+      startLine: 2,
+      endLine: 3,
+    });
+
+    setImmediate(() => {
+      mockChild.stdout!.emit('data', Buffer.from('a\nb\nc\nd'));
+      mockChild.emit('close', 0);
+    });
+
+    const result = await rangePromise;
+    expect(result.lines).toEqual(['b', 'c']);
+    expect(result.startLine).toBe(2);
+    expect(result.endLine).toBe(3);
+    expect(result.totalLineCount).toBe(4);
+  });
 });

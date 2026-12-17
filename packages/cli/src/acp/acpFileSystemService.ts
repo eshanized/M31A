@@ -1,4 +1,13 @@
-import { isWithinRoot, type FileSystemService } from '@m31a/core';
+import {
+  getFileSystemCapabilities,
+  isWithinRoot,
+  sliceTextContent,
+  type FileSystemCapabilities,
+  type FileSystemService,
+  type FileSystemStats,
+  type ReadTextRangeOptions,
+  type ReadTextRangeResult,
+} from '@m31a/core';
 import type * as acp from '@agentclientprotocol/sdk';
 import os from 'node:os';
 import path from 'node:path';
@@ -38,7 +47,84 @@ export class AcpFileSystemService implements FileSystemService {
       newErr.code = 'ENOENT';
       throw newErr;
     }
+    if (
+      errorMessage.toLowerCase().includes('is a directory') ||
+      errorMessage.includes('EISDIR')
+    ) {
+      const newErr = new Error(errorMessage) as NodeJS.ErrnoException;
+      newErr.code = 'EISDIR';
+      throw newErr;
+    }
     throw err;
+  }
+
+  getCapabilities(filePath: string): FileSystemCapabilities {
+    if (!this.capabilities.readTextFile || this.shouldUseFallback(filePath)) {
+      return getFileSystemCapabilities(this.fallback, filePath);
+    }
+    return {
+      text: true,
+      binary: false,
+      stat: false,
+    };
+  }
+
+  async stat(filePath: string): Promise<FileSystemStats> {
+    if (!this.capabilities.readTextFile || this.shouldUseFallback(filePath)) {
+      if (typeof this.fallback.stat === 'function') {
+        return this.fallback.stat(filePath);
+      }
+    }
+    throw new Error(
+      `ACP filesystem backend does not support stat for '${filePath}'.`,
+    );
+  }
+
+  async resolveRealPath(filePath: string): Promise<string> {
+    if (!this.capabilities.readTextFile || this.shouldUseFallback(filePath)) {
+      if (typeof this.fallback.resolveRealPath === 'function') {
+        return this.fallback.resolveRealPath(filePath);
+      }
+    }
+    return filePath;
+  }
+
+  async readBinaryHead(filePath: string, maxBytes: number): Promise<Buffer> {
+    if (!this.capabilities.readTextFile || this.shouldUseFallback(filePath)) {
+      if (typeof this.fallback.readBinaryHead === 'function') {
+        return this.fallback.readBinaryHead(filePath, maxBytes);
+      }
+    }
+    throw new Error(
+      `ACP filesystem backend does not support binary reads for '${filePath}'.`,
+    );
+  }
+
+  async readBinaryFile(filePath: string, maxBytes?: number): Promise<Buffer> {
+    if (!this.capabilities.readTextFile || this.shouldUseFallback(filePath)) {
+      if (typeof this.fallback.readBinaryFile === 'function') {
+        return this.fallback.readBinaryFile(filePath, maxBytes);
+      }
+    }
+    throw new Error(
+      `ACP filesystem backend does not support binary reads for '${filePath}'.`,
+    );
+  }
+
+  async readTextRange(
+    filePath: string,
+    options: ReadTextRangeOptions = {},
+  ): Promise<ReadTextRangeResult> {
+    if (!this.capabilities.readTextFile || this.shouldUseFallback(filePath)) {
+      if (typeof this.fallback.readTextRange === 'function') {
+        return this.fallback.readTextRange(filePath, options);
+      }
+      const fallbackContent = await this.fallback.readTextFile(filePath);
+      return sliceTextContent(fallbackContent, options);
+    }
+
+    const content = await this.readTextFile(filePath);
+    return sliceTextContent(content, options);
   }
 
   async readTextFile(filePath: string): Promise<string> {

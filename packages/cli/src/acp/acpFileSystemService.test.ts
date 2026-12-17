@@ -296,4 +296,84 @@ describe('AcpFileSystemService', () => {
       expect(mockConnection.readTextFile).not.toHaveBeenCalled();
     });
   });
+
+  describe('capabilities and extended read methods', () => {
+    it('reports text-only capabilities for in-root ACP files and delegates out-of-root to fallback', () => {
+      const fullFallback: FileSystemService = {
+        ...mockFallback,
+        getCapabilities: () => ({ text: true, binary: true, stat: true }),
+      };
+      service = new AcpFileSystemService(
+        mockConnection,
+        'session-1',
+        { readTextFile: true, writeTextFile: true },
+        fullFallback,
+        '/path/to',
+      );
+
+      expect(service.getCapabilities('/path/to/remote.ts')).toEqual({
+        text: true,
+        binary: false,
+        stat: false,
+      });
+      expect(service.getCapabilities('/outside/local.png')).toEqual({
+        text: true,
+        binary: true,
+        stat: true,
+      });
+    });
+
+    it('rejects stat and binary reads explicitly for in-root ACP files without calling fallback', async () => {
+      const fullFallback: FileSystemService = {
+        ...mockFallback,
+        stat: vi.fn(),
+        readBinaryFile: vi.fn(),
+        readBinaryHead: vi.fn(),
+      };
+      service = new AcpFileSystemService(
+        mockConnection,
+        'session-1',
+        { readTextFile: true, writeTextFile: true },
+        fullFallback,
+        '/path/to',
+      );
+
+      await expect(service.stat('/path/to/file.ts')).rejects.toThrow(
+        'does not support stat',
+      );
+      await expect(service.readBinaryFile('/path/to/img.png')).rejects.toThrow(
+        'does not support binary reads',
+      );
+      await expect(
+        service.readBinaryHead('/path/to/img.png', 64),
+      ).rejects.toThrow('does not support binary reads');
+      expect(fullFallback.stat).not.toHaveBeenCalled();
+      expect(fullFallback.readBinaryFile).not.toHaveBeenCalled();
+      expect(fullFallback.readBinaryHead).not.toHaveBeenCalled();
+    });
+
+    it('slices lines in readTextRange via ACP connection for in-root files', async () => {
+      service = new AcpFileSystemService(
+        mockConnection,
+        'session-1',
+        { readTextFile: true, writeTextFile: true },
+        mockFallback,
+        '/path/to',
+      );
+      mockConnection.readTextFile.mockResolvedValue({
+        content: 'line1\nline2\nline3\nline4',
+      });
+
+      const result = await service.readTextRange('/path/to/remote.txt', {
+        startLine: 2,
+        endLine: 3,
+      });
+
+      expect(result.lines).toEqual(['line2', 'line3']);
+      expect(result.startLine).toBe(2);
+      expect(result.endLine).toBe(3);
+      expect(result.totalLineCount).toBe(4);
+      expect(mockFallback.readTextFile).not.toHaveBeenCalled();
+    });
+  });
 });
