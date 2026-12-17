@@ -26,6 +26,8 @@ import {
   type ToolResult,
   isWithinRoot,
   processSingleFileContent,
+  getFileSystemCapabilities,
+  ToolErrorType,
   isNodeError,
   REFERENCE_CONTENT_START,
   InvalidStreamError,
@@ -1293,14 +1295,33 @@ export class Session {
             !readDirectly
           ) {
             try {
-              const stats = resolved
-                ? resolved.stats
-                : await fs.stat(absolutePath);
-              if (stats.isFile()) {
+              const fileSystemService =
+                this.context.config.getFileSystemService();
+              const caps = getFileSystemCapabilities(
+                fileSystemService,
+                absolutePath,
+              );
+              let shouldAttemptRead = false;
+              if (resolved) {
+                shouldAttemptRead = resolved.stats.isFile();
+              } else if (
+                caps.stat &&
+                typeof fileSystemService.stat === 'function'
+              ) {
+                const stats = await fileSystemService.stat(absolutePath);
+                shouldAttemptRead = stats.isFile;
+              } else if (caps.text || caps.binary) {
+                shouldAttemptRead = true;
+              } else {
+                const stats = await fs.stat(absolutePath);
+                shouldAttemptRead = stats.isFile();
+              }
+
+              if (shouldAttemptRead) {
                 const fileReadResult = await processSingleFileContent(
                   absolutePath,
                   this.context.config.getTargetDir(),
-                  this.context.config.getFileSystemService(),
+                  fileSystemService,
                 );
 
                 if (!fileReadResult.error) {
@@ -1324,7 +1345,9 @@ export class Session {
                   }
                   readDirectly = true;
                   resolvedSuccessfully = true;
-                } else {
+                } else if (
+                  fileReadResult.errorType !== ToolErrorType.TARGET_IS_DIRECTORY
+                ) {
                   this.debug(
                     `Direct read failed for absolute path ${pathName}: ${fileReadResult.error}`,
                   );
