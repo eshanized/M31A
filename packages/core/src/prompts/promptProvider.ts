@@ -316,15 +316,10 @@ export class PromptProvider {
       basePrompt = snippets.getCoreSystemPrompt(options);
     }
 
-    // --- Finalization (Shell) ---
-    const finalPrompt = snippets.renderFinalShell(
-      basePrompt,
-      userMemory,
-      contextFilenames,
-    );
-
+    // Memory is rendered exactly once, as typed runtime_context sections
+    // built by buildRuntimeContext() above; no second rendering happens here.
     // Sanitize erratic newlines from composition
-    let sanitizedPrompt = finalPrompt.replace(/\n{3,}/g, '\n\n');
+    let sanitizedPrompt = basePrompt.replace(/\n{3,}/g, '\n\n');
 
     // Context Reinjection (Active Topic)
     if (isTopicUpdateNarrationEnabled) {
