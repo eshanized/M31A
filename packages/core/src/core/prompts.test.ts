@@ -272,20 +272,21 @@ describe('Core System Prompt (prompts.ts)', () => {
     expect(prompt).toMatchSnapshot(); // Use snapshot for base prompt structure
   });
 
-  it('should append userMemory with separator when provided', () => {
+  it('should render string user memory exactly once when provided (#204)', () => {
     vi.stubEnv('SANDBOX', undefined);
     vi.mocked(mockConfig.getActiveModel).mockReturnValue(DEFAULT_M31A_MODEL);
     const memory = 'This is custom user memory.\nBe extra polite.';
     const prompt = getCoreSystemPrompt(mockConfig, memory);
 
-    expect(prompt).toContain('# Contextual Instructions (M31A.md)');
-    expect(prompt).toContain('<loaded_context>');
-    expect(prompt).toContain(memory);
+    expect(prompt).toContain('id="workspace-context"');
+    expect(prompt.split(memory).length - 1).toBe(1);
+    expect(prompt).not.toContain('<loaded_context>');
+    expect(prompt).not.toContain('# Contextual Instructions');
     expect(prompt).toContain('You are M31A, an interactive CLI agent'); // Ensure base prompt follows
     expect(prompt).toMatchSnapshot(); // Snapshot the combined prompt
   });
 
-  it('should render hierarchical memory with XML tags', () => {
+  it('should render hierarchical memory once in typed runtime_context sections (#204)', () => {
     vi.stubEnv('SANDBOX', undefined);
     const memory = {
       global: 'global context',
@@ -293,12 +294,12 @@ describe('Core System Prompt (prompts.ts)', () => {
     };
     const prompt = getCoreSystemPrompt(mockConfig, memory);
 
-    expect(prompt).toContain(
-      '<global_context>\nglobal context\n</global_context>',
-    );
-    expect(prompt).toContain(
-      '<project_context>\nproject context\n</project_context>',
-    );
+    expect(prompt).toContain('id="subdirectory-context"');
+    expect(prompt).toContain('id="global-personal-memory"');
+    expect(prompt.split('\nglobal context\n').length - 1).toBe(1);
+    expect(prompt.split('\nproject context\n').length - 1).toBe(1);
+    expect(prompt).not.toContain('<global_context>');
+    expect(prompt).not.toContain('<project_context>');
     expect(prompt).toMatchSnapshot();
     // Should also include conflict resolution rules when hierarchical memory is present
     expect(prompt).toContain('Conflict Resolution:');
@@ -367,8 +368,9 @@ describe('Core System Prompt (prompts.ts)', () => {
     expect(prompt).not.toContain('`grep_search`');
     expect(prompt).not.toContain('`glob`');
     expect(prompt).toContain(
-      'Use search tools extensively to understand file structures, existing code patterns, and conventions.',
+      'Use search tools with a scope proportionate to the task',
     );
+    expect(prompt).not.toContain('extensively to understand');
   });
 
   it.each([
@@ -428,14 +430,14 @@ describe('Core System Prompt (prompts.ts)', () => {
           `Utilize specialized sub-agents (e.g., \`codebase_investigator\`) as the primary mechanism for initial discovery`,
         );
         expect(prompt).not.toContain(
-          'Use `grep_search` and `glob` search tools extensively',
+          'Use `grep_search` and `glob` search tools with a scope proportionate',
         );
       } else {
         expect(prompt).not.toContain(
           `Utilize specialized sub-agents (e.g., \`codebase_investigator\`) as the primary mechanism for initial discovery`,
         );
         expect(prompt).toContain(
-          'Use `grep_search` and `glob` search tools extensively',
+          'Use `grep_search` and `glob` search tools with a scope proportionate to the task',
         );
       }
       expect(prompt).toMatchSnapshot();
