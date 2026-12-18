@@ -39,10 +39,15 @@ The provider composes optional sections, each gated by runtime state:
   detected sandbox mode.
 - **Git, YOLO, task tracker, and hook context** — included when relevant.
 
-`M31A_SYSTEM_MD` can replace this composition with a system prompt template from
-disk; `M31A_WRITE_SYSTEM_MD` can write the assembled prompt back to a file. The
-final step (`snippets.renderFinalShell`) appends hierarchical memory
-(global, project, user-project) and the active topic. See
+`M31A_SYSTEM_MD` supplies an operator prompt extension: the mandatory prompt
+composition above is built first, and the custom text from disk is appended as
+a replaceable `<operator_prompt_extension>` (validated so it cannot instruct
+the model to disable runtime or safety invariants). It does not replace the
+mandatory composition. `M31A_WRITE_SYSTEM_MD` can write the assembled prompt
+back to a file. Memory is rendered exactly once, during composition, as typed
+`<runtime_context>` sections (the global, project, and user-project tiers keep
+their distinct trust/scope metadata); when topic narration is enabled the
+provider then appends the active topic. See
 [Context lifecycle](/en/concepts/context-lifecycle) for where those strings come from.
 
 The tool list is not written into the system prompt as a schema dump; it is sent
