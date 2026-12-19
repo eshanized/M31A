@@ -219,6 +219,11 @@ and this project adheres to
   SIGTERM-to-SIGKILL tree termination and a distinct cancelled outcome,
   fingerprints are never truncated (legacy incomplete records are stale), and
   `complete_task` is enforced as exclusive in the local executor.
+- **Deterministic SVG snapshot colors in CI (`@m31a/cli`):** The CLI test
+  environment setup now forces chalk's color level to truecolor (3), so
+  `supports-color@7.2`'s GitHub Actions detection (`GITHUB_ACTIONS` returns
+  level 1 before honoring `FORCE_COLOR`) can no longer downgrade SVG snapshot
+  colors in CI.
 
 ## [v2.5.1] - 2026-12-14
 
