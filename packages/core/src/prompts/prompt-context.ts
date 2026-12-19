@@ -1,11 +1,5 @@
 export type InstructionTrust =
-  | 'platform'
-  | 'user'
-  | 'task'
-  | 'plan'
-  | 'project'
-  | 'global'
-  | 'external';
+  'platform' | 'user' | 'task' | 'plan' | 'project' | 'global' | 'external';
 
 export interface PromptContextSection {
   id: string;

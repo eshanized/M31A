@@ -46,9 +46,7 @@ export interface HistoryBranchMetadata {
 }
 
 export type HistoryEventType =
-  | 'branch.created'
-  | 'session.metadata.updated'
-  | 'skill.activity';
+  'branch.created' | 'session.metadata.updated' | 'skill.activity';
 
 export type SkillActivitySource = 'user-attachment' | 'agent-activation';
 
@@ -144,10 +142,7 @@ export interface ExternalSessionProvenance {
   continuationAssessmentId?: string;
   /** Optional for backward compatibility with pre-existing session files. */
   transcriptCompleteness?:
-    | 'complete'
-    | 'truncated'
-    | 'pagination_failed'
-    | 'invalid';
+    'complete' | 'truncated' | 'pagination_failed' | 'invalid';
   /** Optional for backward compatibility with pre-existing session files. */
   inboxState?: 'complete' | 'empty' | 'unavailable' | 'unsupported';
   inboxError?: string;

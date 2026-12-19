@@ -549,7 +549,7 @@ export class RemoteStateStore {
 
       const isActiveInThisProcess = Boolean(
         existing.claimToken &&
-          this.activeIdempotencyClaims.has(existing.claimToken),
+        this.activeIdempotencyClaims.has(existing.claimToken),
       );
       const lastUpdate = existing.updatedAt ?? existing.createdAt;
       const sameGatewayProcess =

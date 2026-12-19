@@ -263,14 +263,11 @@ describe('getResizeRefreshHistoryStartIndex', () => {
     // A long response is stored as many history items after the prompt.
     const history: HistoryItem[] = [
       { id: 1, type: 'user', text: 'Write a long essay' },
-      ...Array.from(
-        { length: 20 },
-        (_, index): HistoryItem => ({
-          id: index + 2,
-          type: index === 0 ? 'm31a' : 'm31a_content',
-          text: 'p'.repeat(200),
-        }),
-      ),
+      ...Array.from({ length: 20 }, (_, index): HistoryItem => ({
+        id: index + 2,
+        type: index === 0 ? 'm31a' : 'm31a_content',
+        text: 'p'.repeat(200),
+      })),
     ];
     expect(
       getResizeRefreshHistoryStartIndex(history, { width: 100, minRows: 6 }),

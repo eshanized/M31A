@@ -151,8 +151,7 @@ export class ModelConfigService {
   private readonly runtimeAliases: Record<string, ModelConfigAlias> = {};
   private readonly runtimeOverrides: ModelConfigOverride[] = [];
   private providerModelContextResolver:
-    | (() => ProviderModelResolutionContext | undefined)
-    | undefined;
+    (() => ProviderModelResolutionContext | undefined) | undefined;
 
   // TODO(12597): Process config to build a typed alias hierarchy.
   constructor(private readonly config: ModelConfigServiceConfig) {}

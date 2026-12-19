@@ -15,8 +15,7 @@ export interface MinimalTrackedToolCall {
   status: CoreToolCallStatus;
   request: ToolCallRequestInfo;
   confirmationDetails?:
-    | ToolCallConfirmationDetails
-    | SerializableConfirmationDetails;
+    ToolCallConfirmationDetails | SerializableConfirmationDetails;
 }
 
 export interface TurnActivityStatus {
@@ -25,8 +24,7 @@ export interface TurnActivityStatus {
 }
 
 type RedirectionCacheAction =
-  | { type: 'set'; command: string; hasRedirection: boolean }
-  | { type: 'reset' };
+  { type: 'set'; command: string; hasRedirection: boolean } | { type: 'reset' };
 
 const EMPTY_REDIRECTION_MAP: ReadonlyMap<string, boolean> = new Map();
 

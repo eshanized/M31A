@@ -330,22 +330,20 @@ export async function handleList(
       const fallbackModels: DiscoveredModel[] = getModelListings(
         config,
         settings,
-      ).map(
-        (model): DiscoveredModel => ({
-          id: model.modelId,
-          providerId: NVIDIA_NIM_PROVIDER_ID,
-          name: model.name,
-          ...(model.description ? { description: model.description } : {}),
-          contextLength: model.contextLimits.inputTokens,
-          ...(model.contextLimits.outputTokens !== undefined
-            ? { maxOutputTokens: model.contextLimits.outputTokens }
-            : {}),
-          capabilities: {},
-          status: 'active',
-          availability: 'catalog_only',
-          discoveredAt: snapshot.fetchedAt ?? Date.now(),
-        }),
-      );
+      ).map((model): DiscoveredModel => ({
+        id: model.modelId,
+        providerId: NVIDIA_NIM_PROVIDER_ID,
+        name: model.name,
+        ...(model.description ? { description: model.description } : {}),
+        contextLength: model.contextLimits.inputTokens,
+        ...(model.contextLimits.outputTokens !== undefined
+          ? { maxOutputTokens: model.contextLimits.outputTokens }
+          : {}),
+        capabilities: {},
+        status: 'active',
+        availability: 'catalog_only',
+        discoveredAt: snapshot.fetchedAt ?? Date.now(),
+      }));
 
       return fallbackModels.length > 0
         ? { ...snapshot, models: fallbackModels }

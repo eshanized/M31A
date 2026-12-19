@@ -35,10 +35,7 @@ export type ExternalImportStatus =
  * - `invalid`: the payload was structurally invalid.
  */
 export type ExternalTranscriptCompleteness =
-  | 'complete'
-  | 'truncated'
-  | 'pagination_failed'
-  | 'invalid';
+  'complete' | 'truncated' | 'pagination_failed' | 'invalid';
 
 /**
  * Completeness of the pending inbox (`GET /api/session/{id}/inbox`),
@@ -50,17 +47,10 @@ export type ExternalTranscriptCompleteness =
  * An unavailable/unsupported inbox must never be presented as `empty`.
  */
 export type ExternalInboxState =
-  | 'complete'
-  | 'empty'
-  | 'unavailable'
-  | 'unsupported';
+  'complete' | 'empty' | 'unavailable' | 'unsupported';
 
 export type ExternalInboxItemKind =
-  | 'user'
-  | 'synthetic'
-  | 'compaction'
-  | 'move'
-  | 'unknown';
+  'user' | 'synthetic' | 'compaction' | 'move' | 'unknown';
 
 /**
  * A single not-yet-delivered inbox item, normalized and secret-redacted.
@@ -113,11 +103,7 @@ export interface ExternalSessionSummary {
 }
 
 export type ExternalToolState =
-  | 'streaming'
-  | 'running'
-  | 'completed'
-  | 'error'
-  | 'unknown';
+  'streaming' | 'running' | 'completed' | 'error' | 'unknown';
 
 export interface ExternalFileReference {
   path: string;
@@ -315,11 +301,7 @@ export interface ExternalImportRecord {
 }
 
 export type OpenCodeDiscoveryState =
-  | 'idle'
-  | 'discovering'
-  | 'ready'
-  | 'unavailable'
-  | 'error';
+  'idle' | 'discovering' | 'ready' | 'unavailable' | 'error';
 
 export interface OpenCodeDiscoverySnapshot {
   state: OpenCodeDiscoveryState;

@@ -1,10 +1,5 @@
 export type MermaidDiagramKind =
-  | 'flowchart'
-  | 'sequence'
-  | 'state'
-  | 'timeline'
-  | 'gitGraph'
-  | 'gantt';
+  'flowchart' | 'sequence' | 'state' | 'timeline' | 'gitGraph' | 'gantt';
 
 export interface RenderedMermaidDiagram {
   kind: MermaidDiagramKind;

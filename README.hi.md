@@ -42,16 +42,15 @@
   <a href="./README.bn-BD.md">বাংলা (বাংলাদেশ)</a>
 </p>
 
-**M31A** MIT लाइसेंस के अंतर्गत उपलब्ध ओपन-सोर्स **टर्मिनल AI कोडिंग एजेंट** है।
-यह उन सॉफ्टवेयर इंजीनियरों के लिए बनाया गया है जिन्हें तेज़ कोडबेस एक्सप्लोरेशन,
-सुरक्षित फ़ाइल संपादन, स्थिर डिपेंडेंसी इम्पैक्ट विश्लेषण और स्क्रिप्ट से चलने
-वाला हेडलेस ऑटोमेशन चाहिए। **NVIDIA NIM** (और कस्टम मॉडल एंडपॉइंट के साथ भी
-संगत) से संचालित M31A सीधे आपके शेल में इंटरैक्टिव TypeScript/Ink टर्मिनल UI,
-**Model Context Protocol (MCP)** टूल इंटीग्रेशन, **Agent Skills**, **लाइफ़साइकल
-हुक**, **Telegram Remote Assistant (`m31a remote`)** और सैंडबॉक्स में कमांड
-चलाने की सुविधा के साथ काम करता है। **NVIDIA NIM**, **Groq**, **OpenRouter**,
-**TokenRouter**, **OrcaRouter**, और **Cloudflare Workers AI** अंतर्निहित प्रदाता
-के रूप में समर्थित हैं।
+**M31A** MIT लाइसेंस के अंतर्गत उपलब्ध ओपन-सोर्स **टर्मिनल AI कोडिंग एजेंट** है। यह उन
+सॉफ्टवेयर इंजीनियरों के लिए बनाया गया है जिन्हें तेज़ कोडबेस एक्सप्लोरेशन, सुरक्षित फ़ाइल संपादन,
+स्थिर डिपेंडेंसी इम्पैक्ट विश्लेषण और स्क्रिप्ट से चलने वाला हेडलेस ऑटोमेशन चाहिए। **NVIDIA NIM**
+(और कस्टम मॉडल एंडपॉइंट के साथ भी संगत) से संचालित M31A सीधे आपके शेल में इंटरैक्टिव
+TypeScript/Ink टर्मिनल UI, **Model Context Protocol (MCP)** टूल इंटीग्रेशन, **Agent
+Skills**, **लाइफ़साइकल हुक**, **Telegram Remote Assistant (`m31a remote`)** और
+सैंडबॉक्स में कमांड चलाने की सुविधा के साथ काम करता है। **NVIDIA NIM**, **Groq**,
+**OpenRouter**, **TokenRouter**, **OrcaRouter**, और **Cloudflare Workers AI**
+अंतर्निहित प्रदाता के रूप में समर्थित हैं।
 
 <p align="center">
   <img src="./.screenshots/start-screen.png" alt="M31A टर्मिनल इंटरफ़ेस में वर्कस्पेस संदर्भ, diff टूल और एजेंट नियंत्रण" width="900" />
@@ -63,20 +62,19 @@
 
 ## M31A क्यों चुनें?
 
-- **टर्मिनल-आधारित और हल्का:** npm से (`npx m31a` या `npm i -g m31a`) इंस्टॉल
-  करें। किसी IDE से बंधे बिना, कीबोर्ड से पूरा टर्मिनल अनुभव पाएँ।
-- **NVIDIA NIM का मूल समर्थन:** NVIDIA NIM इन्फ़रेंस एंडपॉइंट (जैसे Nemotron,
-  DeepSeek, Llama और Qwen कोडिंग मॉडल) से सीधे कनेक्ट करें और मॉडल रूटिंग व
-  कॉन्फ़िगरेशन को अपनी ज़रूरत के अनुसार तय करें।
-- **स्थिर इम्पैक्ट विश्लेषण (`M31A Impact`):** TypeScript, JavaScript, JSON
-  manifest और Python के लिए बिल्ट-इन डिपेंडेंसी ग्राफ़ इंडेक्सर। बदलाव करने से
-  पहले आप और एजेंट समझ सकते हैं कि उसका असर कहाँ पड़ेगा।
-- **डिफ़ॉल्ट रूप से सुरक्षित:** `default`, `auto_edit`, `yolo`, `plan` जैसे
-  बारीक अनुमति मोड, पॉलिसी नियम, सीक्रेट/API key का सैनिटाइज़ेशन और
-  कंटेनर-आधारित या OS-स्तरीय सैंडबॉक्सिंग।
-- **Telegram रिमोट कंट्रोल (`m31a remote`):** Telegram Serverless या
-  सेल्फ-होस्टेड रिले के माध्यम से अपने स्थानीय एजेंट से सुरक्षित रूप से कार्य
-  चलाएँ।
+- **टर्मिनल-आधारित और हल्का:** npm से (`npx m31a` या `npm i -g m31a`) इंस्टॉल करें।
+  किसी IDE से बंधे बिना, कीबोर्ड से पूरा टर्मिनल अनुभव पाएँ।
+- **NVIDIA NIM का मूल समर्थन:** NVIDIA NIM इन्फ़रेंस एंडपॉइंट (जैसे Nemotron, DeepSeek,
+  Llama और Qwen कोडिंग मॉडल) से सीधे कनेक्ट करें और मॉडल रूटिंग व कॉन्फ़िगरेशन को अपनी ज़रूरत
+  के अनुसार तय करें।
+- **स्थिर इम्पैक्ट विश्लेषण (`M31A Impact`):** TypeScript, JavaScript, JSON manifest
+  और Python के लिए बिल्ट-इन डिपेंडेंसी ग्राफ़ इंडेक्सर। बदलाव करने से पहले आप और एजेंट समझ सकते हैं
+  कि उसका असर कहाँ पड़ेगा।
+- **डिफ़ॉल्ट रूप से सुरक्षित:** `default`, `auto_edit`, `yolo`, `plan` जैसे बारीक अनुमति
+  मोड, पॉलिसी नियम, सीक्रेट/API key का सैनिटाइज़ेशन और कंटेनर-आधारित या OS-स्तरीय
+  सैंडबॉक्सिंग।
+- **Telegram रिमोट कंट्रोल (`m31a remote`):** Telegram Serverless या सेल्फ-होस्टेड रिले
+  के माध्यम से अपने स्थानीय एजेंट से सुरक्षित रूप से कार्य चलाएँ।
 
 ---
 
@@ -86,8 +84,8 @@
 
 ### आवश्यकताएँ
 
-- **नेटिव OS इंस्टॉलर / SEA बाइनरी:** Node.js प्री-इंस्टॉल की आवश्यकता नहीं
-  (Linux पर `glibc >= 2.28`)
+- **नेटिव OS इंस्टॉलर / SEA बाइनरी:** Node.js प्री-इंस्टॉल की आवश्यकता नहीं (Linux पर
+  `glibc >= 2.28`)
 - **npm / npx / सोर्स:** **Node.js 20** या नया (`>=20.0.0`)
 - प्रमाणीकरण के लिए **[NVIDIA API key](https://build.nvidia.com/)** (या Groq /
   OpenRouter / TokenRouter / OrcaRouter / Cloudflare Workers AI)
@@ -115,10 +113,8 @@ export NVIDIA_API_KEY="nvapi-..."
 m31a
 ```
 
-M31A `/auth` के ज़रिए इंटरैक्टिव क्रेडेंशियल सेटअप भी देता है। सभी समर्थित
-विकल्पों के लिए
-[प्रमाणीकरण गाइड](./docs/content/hi/1.getting-started/4.authentication.md)
-देखें।
+M31A `/auth` के ज़रिए इंटरैक्टिव क्रेडेंशियल सेटअप भी देता है। सभी समर्थित विकल्पों के लिए
+[प्रमाणीकरण गाइड](./docs/content/hi/1.getting-started/4.authentication.md) देखें।
 
 ---
 
@@ -128,12 +124,12 @@ M31A `/auth` के ज़रिए इंटरैक्टिव क्रे�
 
 अपने काम के तरीके के अनुसार इंस्टॉलेशन चुनें:
 
-| तरीका                 | कमांड / स्रोत                                                                                               | किसके लिए उपयोगी                                             |
-| --------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| npx से चलाएँ          | `npx m31a`                                                                                                  | बिना ग्लोबल इंस्टॉलेशन के M31A आज़माने के लिए                |
-| npm से ग्लोबल इंस्टॉल | `npm install --global m31a`                                                                                 | रोज़ाना टर्मिनल डेवलपमेंट के लिए                             |
-| GitHub Release        | [GitHub Releases](https://github.com/eshanized/M31A/releases) से tarball या standalone archive डाउनलोड करें | इंटरनेट से अलग या पहले से बिल्ड किए गए बाइनरी वातावरण के लिए |
-| सोर्स से लोकल बिल्ड   | `git clone https://github.com/eshanized/M31A.git && npm install && npm run bundle`                          | योगदानकर्ताओं और कस्टम बिल्ड के लिए                          |
+| तरीका             | कमांड / स्रोत                                                                                              | किसके लिए उपयोगी                                       |
+| ----------------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| npx से चलाएँ        | `npx m31a`                                                                                               | बिना ग्लोबल इंस्टॉलेशन के M31A आज़माने के लिए                 |
+| npm से ग्लोबल इंस्टॉल | `npm install --global m31a`                                                                              | रोज़ाना टर्मिनल डेवलपमेंट के लिए                            |
+| GitHub Release    | [GitHub Releases](https://github.com/eshanized/M31A/releases) से tarball या standalone archive डाउनलोड करें | इंटरनेट से अलग या पहले से बिल्ड किए गए बाइनरी वातावरण के लिए |
+| सोर्स से लोकल बिल्ड  | `git clone https://github.com/eshanized/M31A.git && npm install && npm run bundle`                       | योगदानकर्ताओं और कस्टम बिल्ड के लिए                        |
 
 किसी भी प्रोजेक्ट के root से M31A चलाएँ:
 
@@ -144,17 +140,16 @@ m31a
 
 पूरी जानकारी के लिए
 [इंस्टॉलेशन गाइड](./docs/content/hi/1.getting-started/3.installation.md) और
-[त्वरित शुरुआत ट्यूटोरियल](./docs/content/hi/1.getting-started/5.quickstart.md)
-पढ़ें।
+[त्वरित शुरुआत ट्यूटोरियल](./docs/content/hi/1.getting-started/5.quickstart.md) पढ़ें।
 
 ---
 
 ## M31A का उपयोग
 
-इंटरैक्टिव टर्मिनल UI में इंजीनियरिंग के काम सामान्य भाषा में बताए जा सकते हैं।
-M31A ripgrep से repository पढ़ और खोज सकता है, dependency impact का विश्लेषण कर
-सकता है, लक्षित patches सुझा सकता है, स्वीकृत shell commands चला सकता है, टेस्ट
-आउटपुट देख सकता है और सेव किए गए checkpoints से काम फिर शुरू कर सकता है।
+इंटरैक्टिव टर्मिनल UI में इंजीनियरिंग के काम सामान्य भाषा में बताए जा सकते हैं। M31A ripgrep से
+repository पढ़ और खोज सकता है, dependency impact का विश्लेषण कर सकता है, लक्षित
+patches सुझा सकता है, स्वीकृत shell commands चला सकता है, टेस्ट आउटपुट देख सकता है और सेव
+किए गए checkpoints से काम फिर शुरू कर सकता है।
 
 ```text
 इस repository को समझाएँ और इसके मुख्य entry points बताएँ।
@@ -207,28 +202,28 @@ m31a --prompt "Run tests" --output-format stream-json
 
 ### CLI subcommands
 
-| कमांड           | काम                                                                                         |
-| --------------- | ------------------------------------------------------------------------------------------- |
-| `m31a mcp`      | MCP servers जोड़ें, हटाएँ, सक्षम/अक्षम करें और सूची देखें                                   |
-| `m31a skills`   | दोबारा इस्तेमाल किए जा सकने वाले Agent Skills देखें और प्रबंधित करें                        |
-| `m31a hooks`    | लाइफ़साइकल hooks माइग्रेट और प्रबंधित करें                                                  |
-| `m31a models`   | मॉडल कॉन्फ़िगरेशन देखें और प्रबंधित करें                                                    |
-| `m31a remote`   | Telegram setup, gateway daemon, pairing और remote control का guided प्रबंधन                 |
+| कमांड            | काम                                                                                     |
+| --------------- | --------------------------------------------------------------------------------------- |
+| `m31a mcp`      | MCP servers जोड़ें, हटाएँ, सक्षम/अक्षम करें और सूची देखें                                           |
+| `m31a skills`   | दोबारा इस्तेमाल किए जा सकने वाले Agent Skills देखें और प्रबंधित करें                               |
+| `m31a hooks`    | लाइफ़साइकल hooks माइग्रेट और प्रबंधित करें                                                     |
+| `m31a models`   | मॉडल कॉन्फ़िगरेशन देखें और प्रबंधित करें                                                          |
+| `m31a remote`   | Telegram setup, gateway daemon, pairing और remote control का guided प्रबंधन               |
 | `m31a space`    | `.m31a/.space/` Engineering Workspace, specs, tasks, validation और acceptance प्रबंधित करें |
 | `m31a hub`      | लोकल background hub daemon प्रबंधित करें                                                    |
-| `m31a schedule` | निर्धारित runs बनाएँ, सूची देखें, चलाएँ और हटाएँ                                            |
-| `m31a connect`  | चैट connector इंटीग्रेशन प्रबंधित करें                                                      |
+| `m31a schedule` | निर्धारित runs बनाएँ, सूची देखें, चलाएँ और हटाएँ                                                |
+| `m31a connect`  | चैट connector इंटीग्रेशन प्रबंधित करें                                                          |
 
 ### मुख्य interactive slash commands
 
-| Slash command | काम                                                                                   |
-| ------------- | ------------------------------------------------------------------------------------- |
+| Slash command | काम                                                                               |
+| ------------- | --------------------------------------------------------------------------------- |
 | `/impact`     | स्थिर dependency graph देखें (`status`, `index`, `file`, `symbol`, `diff`, `explain`) |
-| `/space`      | Engineering Workspace डायलॉग खोलें या `.m31a/.space/` स्थिति देखें                    |
-| `/opencode`   | OpenCode sessions की सूची देखें, refresh करें या continue करें                        |
-| `/auth`       | NVIDIA NIM या provider प्रमाणीकरण इंटरैक्टिव रूप से सेट करें                          |
-| `/mcp`        | जुड़े हुए Model Context Protocol servers और tools देखें                               |
-| `/skills`     | विशेष Agent Skills खोजें और सक्रिय करें                                               |
+| `/space`      | Engineering Workspace डायलॉग खोलें या `.m31a/.space/` स्थिति देखें                      |
+| `/opencode`   | OpenCode sessions की सूची देखें, refresh करें या continue करें                            |
+| `/auth`       | NVIDIA NIM या provider प्रमाणीकरण इंटरैक्टिव रूप से सेट करें                               |
+| `/mcp`        | जुड़े हुए Model Context Protocol servers और tools देखें                                  |
+| `/skills`     | विशेष Agent Skills खोजें और सक्रिय करें                                                 |
 
 ---
 
@@ -236,31 +231,29 @@ m31a --prompt "Run tests" --output-format stream-json
 
 ## मुख्य सुविधाएँ
 
-- **कोडबेस को समझने वाले agent workflows:** फ़ाइलें देखें, ripgrep से कोड खोजें,
-  patches के ज़रिए संपादन करें, shell commands चलाएँ और git diffs की समीक्षा
-  करें।
+- **कोडबेस को समझने वाले agent workflows:** फ़ाइलें देखें, ripgrep से कोड खोजें, patches के
+  ज़रिए संपादन करें, shell commands चलाएँ और git diffs की समीक्षा करें।
 - **Engineering Workspace (`m31a space`):** `.m31a/.space/` में project-scoped
   specs, ADRs, milestones, canonical tasks, validation evidence और human
   acceptance रखें, साथ में चार-टैब वाला `/space` डायलॉग और model-facing tools।
 - **External session continuation:** मौजूदा OpenCode sessions खोजें और redacted
-  transcripts तथा read-only external tool activity preservation के साथ उन्हें
-  M31A में continue करें।
-- **NVIDIA NIM मॉडल समर्थन:** provider और model configuration system से NVIDIA
-  NIM और OpenAI-संगत मॉडल कॉन्फ़िगर करें।
-- **M31A Impact code intelligence:** बदलाव लागू करने से पहले callers, importers
-  और असर का दायरा जानने के लिए incremental local dependency graph बनाएँ।
-- **वर्कस्पेस पॉलिसी और अनुमति मोड:** `default`, `auto_edit`, `yolo` और `plan`
-  मोड, workspace trust rules और TOML policies से tool अनुमति नियंत्रित करें।
-- **सैंडबॉक्स अलगाव:** shell और फ़ाइल कार्रवाइयों का प्रभाव सीमित रखने के लिए
-  Docker, Podman या OS-स्तरीय sandbox में commands चलाएँ।
-- **Session continuity और git worktrees:** sessions फिर शुरू करें, checkpoints
-  पर लौटें, लंबे context को संक्षिप्त करें और प्रयोगों को अलग git worktree में
-  करें।
+  transcripts तथा read-only external tool activity preservation के साथ उन्हें M31A में
+  continue करें।
+- **NVIDIA NIM मॉडल समर्थन:** provider और model configuration system से NVIDIA NIM
+  और OpenAI-संगत मॉडल कॉन्फ़िगर करें।
+- **M31A Impact code intelligence:** बदलाव लागू करने से पहले callers, importers और
+  असर का दायरा जानने के लिए incremental local dependency graph बनाएँ।
+- **वर्कस्पेस पॉलिसी और अनुमति मोड:** `default`, `auto_edit`, `yolo` और `plan` मोड,
+  workspace trust rules और TOML policies से tool अनुमति नियंत्रित करें।
+- **सैंडबॉक्स अलगाव:** shell और फ़ाइल कार्रवाइयों का प्रभाव सीमित रखने के लिए Docker,
+  Podman या OS-स्तरीय sandbox में commands चलाएँ।
+- **Session continuity और git worktrees:** sessions फिर शुरू करें, checkpoints पर
+  लौटें, लंबे context को संक्षिप्त करें और प्रयोगों को अलग git worktree में करें।
 - **MCP, Agent Skills और hooks:** Model Context Protocol servers से बाहरी tools
-  जोड़ें, दोबारा इस्तेमाल होने वाली `SKILL.md` skills लोड करें और lifecycle
-  hooks को अपनी ज़रूरत के अनुसार बनाएँ।
-- **हेडलेस CI/CD ऑटोमेशन:** text, JSON या streaming JSON आउटपुट के साथ prompts
-  बिना इंटरैक्शन चलाएँ या `m31a hub` और `m31a schedule` से नियमित jobs तय करें।
+  जोड़ें, दोबारा इस्तेमाल होने वाली `SKILL.md` skills लोड करें और lifecycle hooks को
+  अपनी ज़रूरत के अनुसार बनाएँ।
+- **हेडलेस CI/CD ऑटोमेशन:** text, JSON या streaming JSON आउटपुट के साथ prompts बिना
+  इंटरैक्शन चलाएँ या `m31a hub` और `m31a schedule` से नियमित jobs तय करें।
 
 ---
 
@@ -272,15 +265,15 @@ M31A में native static code-intelligence engine (`@m31a/core`) शाम�
 TypeScript AST analysis, JSON manifest parsing और Python lexical extraction से
 checksum-verified local dependency graph (`SemanticDependencyGraph`) बनाता है:
 
-- **`/impact` slash command:** टर्मिनल में सीधे `/impact status`,
-  `/impact index`, `/impact file <path>`, `/impact symbol <name>`,
-  `/impact diff` या `/impact explain` चलाएँ।
-- **`impact_analysis` agent tool:** `default` और केवल-पढ़ने वाले `plan` modes
-  में उपलब्ध है, ताकि edits सुझाने से पहले मॉडल बदलाव का असर देख सके।
+- **`/impact` slash command:** टर्मिनल में सीधे `/impact status`, `/impact index`,
+  `/impact file <path>`, `/impact symbol <name>`, `/impact diff` या
+  `/impact explain` चलाएँ।
+- **`impact_analysis` agent tool:** `default` और केवल-पढ़ने वाले `plan` modes में
+  उपलब्ध है, ताकि edits सुझाने से पहले मॉडल बदलाव का असर देख सके।
 - **Execution coverage (LCOV) और team coordination:** वर्कस्पेस की
   `coverage/lcov.info` लाइन हिट्स को प्रभावित फ़ाइलों और symbols पर मैप करता है
-  (अनमेज़र्ड टार्गेट्स को `0%` से अलग रखते हुए), और समानांतर `agent_team` कार्य
-  शुरू करने से पहले दोनों दिशाओं की static dependencies जांचता है।
+  (अनमेज़र्ड टार्गेट्स को `0%` से अलग रखते हुए), और समानांतर `agent_team` कार्य शुरू करने से
+  पहले दोनों दिशाओं की static dependencies जांचता है।
 
 [M31A Impact गाइड](./docs/content/hi/4.guides/impact-analysis.md) में और जानें।
 
@@ -288,8 +281,8 @@ checksum-verified local dependency graph (`SemanticDependencyGraph`) बना�
 
 ## प्रोजेक्ट कॉन्फ़िगरेशन
 
-M31A, workspace root में मौजूद `M31A.md` फ़ाइल से repository निर्देश पढ़ता है।
-इसमें repository conventions, verification commands, generated files और हर agent
+M31A, workspace root में मौजूद `M31A.md` फ़ाइल से repository निर्देश पढ़ता है। इसमें
+repository conventions, verification commands, generated files और हर agent
 session पर लागू सीमाएँ लिखें:
 
 ```markdown
@@ -310,12 +303,12 @@ User और workspace settings के लिए
 M31A एक npm-workspace monorepo है, जो terminal client और core agent runtime के
 आसपास व्यवस्थित है:
 
-| पैकेज                                      | ज़िम्मेदारी                                                                             |
+| पैकेज                                        | ज़िम्मेदारी                                                                                |
 | ------------------------------------------ | --------------------------------------------------------------------------------------- |
 | `packages/cli` (`@m31a/cli`)               | Ink terminal UI, CLI parsing, subcommands, ACP server और interactive workflows          |
 | `packages/core` (`@m31a/core`)             | Agent runtime, NVIDIA NIM client, M31A Impact engine, tools, policies, sandboxes और MCP |
-| `packages/genai` (`@m31a/genai`)           | Model requests और responses के लिए साझा structural types                                |
-| `packages/devtools` (`@m31a/devtools`)     | एकीकृत developer-tools inspector                                                        |
+| `packages/genai` (`@m31a/genai`)           | Model requests और responses के लिए साझा structural types                                 |
+| `packages/devtools` (`@m31a/devtools`)     | एकीकृत developer-tools inspector                                                         |
 | `packages/test-utils` (`@m31a/test-utils`) | साझा test utilities और harness सहायता                                                   |
 
 ---
@@ -376,16 +369,15 @@ npm run preflight
 
 ### M31A क्या है?
 
-M31A, TypeScript में लिखा और मल्टी-प्रोवाइडर ओपन-सोर्स, टर्मिनल-आधारित AI coding
-agent CLI है। यह developers को codebase समझने, dependency impact का विश्लेषण
-करने, समीक्षा किए गए edits लागू करने, tests चलाने और workflows ऑटोमेट करने में
-मदद करता है।
+M31A, TypeScript में लिखा और मल्टी-प्रोवाइडर ओपन-सोर्स, टर्मिनल-आधारित AI coding agent
+CLI है। यह developers को codebase समझने, dependency impact का विश्लेषण करने, समीक्षा
+किए गए edits लागू करने, tests चलाने और workflows ऑटोमेट करने में मदद करता है।
 
 ### npm से M31A कैसे इंस्टॉल करें?
 
-बिना ग्लोबल इंस्टॉलेशन के तुरंत चलाने के लिए `npx m31a` चलाएँ, या `m31a` कमांड
-को ग्लोबल रूप से इंस्टॉल करने के लिए `npm install --global m31a` चलाएँ (इसके लिए
-Node.js 20+ आवश्यक है)।
+बिना ग्लोबल इंस्टॉलेशन के तुरंत चलाने के लिए `npx m31a` चलाएँ, या `m31a` कमांड को ग्लोबल रूप
+से इंस्टॉल करने के लिए `npm install --global m31a` चलाएँ (इसके लिए Node.js 20+ आवश्यक
+है)।
 
 ### क्या M31A को CI/CD या हेडलेस scripts में चला सकते हैं?
 
@@ -406,5 +398,5 @@ Node.js 20+ आवश्यक है)।
 
 ## लाइसेंस
 
-M31A का रखरखाव **Eshan Roy** करते हैं और यह [MIT License](./LICENSE) के अंतर्गत
-जारी किया गया है।
+M31A का रखरखाव **Eshan Roy** करते हैं और यह [MIT License](./LICENSE) के अंतर्गत जारी
+किया गया है।

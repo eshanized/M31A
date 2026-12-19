@@ -37,8 +37,7 @@ import type {
 export interface ModelCatalogueServiceOptions {
   registry?: ProviderRegistry;
   providers?:
-    | Record<string, ProviderConfigInput>
-    | Iterable<ProviderConfigInput>;
+    Record<string, ProviderConfigInput> | Iterable<ProviderConfigInput>;
   env?: Record<string, string | undefined>;
   cache?: ModelCatalogueCache;
   cacheDir?: string;
@@ -108,8 +107,7 @@ export class ModelCatalogueService {
 
   updateRegistry(
     providers?:
-      | Record<string, ProviderConfigInput>
-      | Iterable<ProviderConfigInput>,
+      Record<string, ProviderConfigInput> | Iterable<ProviderConfigInput>,
     env: Record<string, string | undefined> = this.env,
   ): void {
     this.env = env;

@@ -278,12 +278,10 @@ const mockConfig = {
 vi.mock('../tgcloud/lib/config.js', () => mockConfig);
 vi.mock('../tgcloud/lib/config.example.js', () => mockConfig);
 
-const { default: handleMessage } = await import(
-  '../tgcloud/handlers/message.js'
-);
-const { default: handleCallbackQuery } = await import(
-  '../tgcloud/handlers/callback_query.js'
-);
+const { default: handleMessage } =
+  await import('../tgcloud/handlers/message.js');
+const { default: handleCallbackQuery } =
+  await import('../tgcloud/handlers/callback_query.js');
 const {
   parseTelegramCommand,
   truncateTelegramMessage,
@@ -293,9 +291,8 @@ const {
   parseUiCallbackData,
 } = await import('../tgcloud/lib/commands.js');
 const { callGateway } = await import('../tgcloud/lib/gateway.js');
-const { resetCleanupThrottleForTests } = await import(
-  '../tgcloud/lib/updates.js'
-);
+const { resetCleanupThrottleForTests } =
+  await import('../tgcloud/lib/updates.js');
 
 function makePrivateMsg(text, updateId, userId = 1001) {
   return [

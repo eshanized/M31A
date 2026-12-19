@@ -75,10 +75,7 @@ interface MockSymlinkSpec {
 }
 
 type MockFsTree =
-  | string
-  | Buffer
-  | MockSymlinkSpec
-  | { [name: string]: MockFsTree };
+  string | Buffer | MockSymlinkSpec | { [name: string]: MockFsTree };
 
 function isSymlinkSpec(node: MockFsTree): node is MockSymlinkSpec {
   return typeof node === 'object' && node !== null && '__isSymlink' in node;

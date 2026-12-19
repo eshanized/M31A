@@ -45,8 +45,8 @@ describe('textRangeReader', () => {
       {
         name: 'UTF-32 LE with BOM',
         buf: (() => {
-          const codePoints = Array.from(sampleText).map(
-            (c) => c.codePointAt(0)!,
+          const codePoints = Array.from(sampleText).map((c) =>
+            c.codePointAt(0)!,
           );
           const out = Buffer.alloc(4 + codePoints.length * 4);
           out[0] = 0xff;
@@ -60,8 +60,8 @@ describe('textRangeReader', () => {
       {
         name: 'UTF-32 BE with BOM',
         buf: (() => {
-          const codePoints = Array.from(sampleText).map(
-            (c) => c.codePointAt(0)!,
+          const codePoints = Array.from(sampleText).map((c) =>
+            c.codePointAt(0)!,
           );
           const out = Buffer.alloc(4 + codePoints.length * 4);
           out[2] = 0xfe;

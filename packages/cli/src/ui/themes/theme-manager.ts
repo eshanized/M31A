@@ -368,13 +368,11 @@ class ThemeManager {
           }
         }
       } catch (error) {
-        if (
-          !(
-            error instanceof Error &&
-            'code' in error &&
-            error.code === 'ENOENT'
-          )
-        ) {
+        if (!(
+          error instanceof Error &&
+          'code' in error &&
+          error.code === 'ENOENT'
+        )) {
           debugLogger.warn(
             `Could not load themes from "${candidatePath}":`,
             error,
@@ -774,9 +772,11 @@ class ThemeManager {
     } catch (error) {
       // Any error in the process (file not found, bad JSON, etc.) is caught here.
       // We can return undefined silently for file-not-found, and warn for others.
-      if (
-        !(error instanceof Error && 'code' in error && error.code === 'ENOENT')
-      ) {
+      if (!(
+        error instanceof Error &&
+        'code' in error &&
+        error.code === 'ENOENT'
+      )) {
         debugLogger.warn(
           `Could not load theme from file "${themePath}":`,
           error,

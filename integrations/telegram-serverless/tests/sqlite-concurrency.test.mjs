@@ -316,12 +316,10 @@ const mockConfig = {
 vi.mock('../tgcloud/lib/config.js', () => mockConfig);
 vi.mock('../tgcloud/lib/config.example.js', () => mockConfig);
 
-const { default: handleMessage } = await import(
-  '../tgcloud/handlers/message.js'
-);
-const { default: handleCallbackQuery } = await import(
-  '../tgcloud/handlers/callback_query.js'
-);
+const { default: handleMessage } =
+  await import('../tgcloud/handlers/message.js');
+const { default: handleCallbackQuery } =
+  await import('../tgcloud/handlers/callback_query.js');
 const {
   claimUpdate,
   cleanupExpiredRecords,

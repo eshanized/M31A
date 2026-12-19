@@ -34,9 +34,7 @@ const MAX_TOOL_OUTPUT_CHARS = 32 * 1024;
 export class OpenCodeTranscriptError extends Error {
   constructor(
     readonly code:
-      | 'INVALID_SESSION'
-      | 'INVALID_TRANSCRIPT'
-      | 'UNSUPPORTED_VERSION',
+      'INVALID_SESSION' | 'INVALID_TRANSCRIPT' | 'UNSUPPORTED_VERSION',
     message: string,
   ) {
     super(message);
@@ -207,9 +205,9 @@ export function normalizeOpenCodeSessionSummary(
   const outcome = asString(raw['outcome']);
   const isActive = Boolean(
     (busyMs !== undefined && (idleMs === undefined || busyMs > idleMs)) ||
-      outcome === 'running' ||
-      outcome === 'busy' ||
-      outcome === 'streaming',
+    outcome === 'running' ||
+    outcome === 'busy' ||
+    outcome === 'streaming',
   );
 
   const model = extractModelRef(raw['model']);
@@ -689,16 +687,16 @@ function normalizeSingleOpenCodeMessage(
   );
   const isStreaming = Boolean(
     kind === 'assistant' &&
-      !finish &&
-      !error &&
-      timeObj?.['completed'] === undefined,
+    !finish &&
+    !error &&
+    timeObj?.['completed'] === undefined,
   );
   const isIncomplete = Boolean(
     (kind === 'assistant' &&
       (finish === 'error' || Boolean(error) || isStreaming || hasActiveTool)) ||
-      (kind === 'shell' && shellExitCode === undefined && !shellOutput) ||
-      (kind === 'idle' &&
-        (Boolean(error) || asString(infoObj['outcome']) === 'failed')),
+    (kind === 'shell' && shellExitCode === undefined && !shellOutput) ||
+    (kind === 'idle' &&
+      (Boolean(error) || asString(infoObj['outcome']) === 'failed')),
   );
 
   if (kind === 'unknown') {
@@ -1050,17 +1048,17 @@ export function normalizeOpenCodeTranscript(
   const messages = sortedEntries.map((entry) => entry.message);
   const hasInterruptedTurn = Boolean(
     sessionSummary.hasInterruptedTurn ||
-      messages.some((m) => m.isIncomplete || m.isStreaming),
+    messages.some((m) => m.isIncomplete || m.isStreaming),
   );
   const snapshotIsActive = Boolean(
     sessionSummary.isActive ||
-      messages.some(
-        (m) =>
-          m.isStreaming ||
-          m.toolActivities.some(
-            (t) => t.state === 'running' || t.state === 'streaming',
-          ),
-      ),
+    messages.some(
+      (m) =>
+        m.isStreaming ||
+        m.toolActivities.some(
+          (t) => t.state === 'running' || t.state === 'streaming',
+        ),
+    ),
   );
 
   const deliveredIds = new Set(messages.map((m) => m.id));

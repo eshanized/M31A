@@ -1006,8 +1006,7 @@ export async function prepareSkillAttachments(
             activateSkillTool,
             decision.outcome,
             item?.confirmationDetails as
-              | SerializableConfirmationDetails
-              | undefined,
+              SerializableConfirmationDetails | undefined,
             config,
             messageBus,
           );

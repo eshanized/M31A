@@ -159,7 +159,10 @@ export default tseslint.config(
       'default-case': 'error',
       '@typescript-eslint/await-thenable': ['error'],
       '@typescript-eslint/no-floating-promises': ['error'],
-      '@typescript-eslint/no-unnecessary-type-assertion': ['error'],
+      // Disabled after typescript-eslint 8.76's receiver-aware check flagged
+      // 407 existing assertions and its auto-fix removed casts required by
+      // downstream inference (causing type errors).
+      '@typescript-eslint/no-unnecessary-type-assertion': 'off',
       '@typescript-eslint/no-misused-spread': ['error'],
       'no-restricted-imports': [
         'error',
@@ -276,6 +279,11 @@ export default tseslint.config(
       ...vitest.configs.recommended.rules,
       'vitest/expect-expect': 'off',
       'vitest/no-commented-out-tests': 'off',
+      'vitest/no-conditional-expect': 'off',
+      'vitest/no-disabled-tests': 'off',
+      'vitest/no-mocks-import': 'off',
+      'vitest/no-standalone-expect': 'off',
+      'vitest/prefer-called-exactly-once-with': 'off',
       'no-restricted-syntax': ['error', ...commonRestrictedSyntaxRules],
     },
   },

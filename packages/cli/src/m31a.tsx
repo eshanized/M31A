@@ -683,9 +683,8 @@ export async function main() {
   if (argv.listModels) {
     const outputFormat = argv.outputFormat === 'json' ? 'json' : 'text';
     try {
-      const { handleList: handleListModels } = await import(
-        './commands/models/list.js'
-      );
+      const { handleList: handleListModels } =
+        await import('./commands/models/list.js');
       await handleListModels({ outputFormat, loadedSettings: settings, argv });
       await runExitCleanup();
       process.exit(ExitCodes.SUCCESS);
@@ -810,9 +809,8 @@ export async function main() {
     adminControlsListner.setConfig(config);
 
     if (config.isInteractive() && settings.merged.general.devtools) {
-      const { setupInitialActivityLogger } = await import(
-        './utils/devtoolsService.js'
-      );
+      const { setupInitialActivityLogger } =
+        await import('./utils/devtoolsService.js');
       setupInitialActivityLogger(config);
     }
 

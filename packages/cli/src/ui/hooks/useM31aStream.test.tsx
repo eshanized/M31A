@@ -290,8 +290,7 @@ describe('useM31aStream', () => {
 
   const emptyHistory: HistoryItem[] = [];
   let capturedOnComplete:
-    | ((tools: CompletedToolCall[]) => Promise<void>)
-    | null = null;
+    ((tools: CompletedToolCall[]) => Promise<void>) | null = null;
   const mockGetPreferredEditor = vi.fn(() => 'vscode' as EditorType);
   const mockOnAuthError = vi.fn();
   const mockPerformMemoryRefresh = vi.fn(() => Promise.resolve());
@@ -751,8 +750,7 @@ describe('useM31aStream', () => {
 
     // Capture the onComplete callback
     let capturedOnComplete:
-      | ((completedTools: TrackedToolCall[]) => Promise<void>)
-      | null = null;
+      ((completedTools: TrackedToolCall[]) => Promise<void>) | null = null;
 
     mockUseToolScheduler.mockImplementation((onComplete) => {
       capturedOnComplete = onComplete;
@@ -861,8 +859,7 @@ describe('useM31aStream', () => {
     );
 
     let capturedOnComplete:
-      | ((completedTools: TrackedToolCall[]) => Promise<void>)
-      | null = null;
+      ((completedTools: TrackedToolCall[]) => Promise<void>) | null = null;
     mockUseToolScheduler.mockImplementation((onComplete) => {
       capturedOnComplete = onComplete;
       return [
@@ -985,8 +982,7 @@ describe('useM31aStream', () => {
     });
 
     let capturedOnComplete:
-      | ((completedTools: TrackedToolCall[]) => Promise<void>)
-      | null = null;
+      ((completedTools: TrackedToolCall[]) => Promise<void>) | null = null;
     mockUseToolScheduler.mockImplementation((onComplete) => {
       capturedOnComplete = onComplete;
       return [
@@ -1094,8 +1090,7 @@ describe('useM31aStream', () => {
 
     // Capture the onComplete callback
     let capturedOnComplete:
-      | ((completedTools: TrackedToolCall[]) => Promise<void>)
-      | null = null;
+      ((completedTools: TrackedToolCall[]) => Promise<void>) | null = null;
 
     mockUseToolScheduler.mockImplementation((onComplete) => {
       capturedOnComplete = onComplete;
@@ -1210,8 +1205,7 @@ describe('useM31aStream', () => {
     });
 
     let capturedOnComplete:
-      | ((completedTools: TrackedToolCall[]) => Promise<void>)
-      | null = null;
+      ((completedTools: TrackedToolCall[]) => Promise<void>) | null = null;
 
     mockUseToolScheduler.mockImplementation((onComplete) => {
       capturedOnComplete = onComplete;
@@ -1361,8 +1355,7 @@ describe('useM31aStream', () => {
     const mockConsumeUserHint = vi.fn(() => 'switch to the nprd database');
 
     let capturedOnComplete:
-      | ((completedTools: TrackedToolCall[]) => Promise<void>)
-      | null = null;
+      ((completedTools: TrackedToolCall[]) => Promise<void>) | null = null;
 
     mockUseToolScheduler.mockImplementation((onComplete) => {
       capturedOnComplete = onComplete;
@@ -1453,8 +1446,7 @@ describe('useM31aStream', () => {
 
     // Capture the onComplete callback
     let capturedOnComplete:
-      | ((completedTools: TrackedToolCall[]) => Promise<void>)
-      | null = null;
+      ((completedTools: TrackedToolCall[]) => Promise<void>) | null = null;
 
     mockUseToolScheduler.mockImplementation((onComplete) => {
       capturedOnComplete = onComplete;
@@ -1714,8 +1706,7 @@ describe('useM31aStream', () => {
     client.setHistory([{ role: 'user', parts: [{ text: 'User prompt' }] }]);
 
     let capturedOnComplete:
-      | ((completedTools: TrackedToolCall[]) => Promise<void>)
-      | null = null;
+      ((completedTools: TrackedToolCall[]) => Promise<void>) | null = null;
 
     mockUseToolScheduler.mockImplementation((onComplete) => {
       capturedOnComplete = onComplete;
@@ -1836,8 +1827,7 @@ describe('useM31aStream', () => {
 
     // Capture the onComplete callback
     let capturedOnComplete:
-      | ((completedTools: TrackedToolCall[]) => Promise<void>)
-      | null = null;
+      ((completedTools: TrackedToolCall[]) => Promise<void>) | null = null;
     let currentToolCalls = initialToolCalls;
 
     mockUseToolScheduler.mockImplementation((onComplete) => {
@@ -5818,8 +5808,7 @@ describe('useM31aStream', () => {
 
       const displayedUpdates: TrackedToolCall[][] = [];
       let activeOnComplete:
-        | ((tools: CompletedToolCall[]) => Promise<void>)
-        | null = null;
+        ((tools: CompletedToolCall[]) => Promise<void>) | null = null;
       const client = mockConfig.getM31aClient();
 
       mockUseToolScheduler.mockImplementation((onComplete) => {

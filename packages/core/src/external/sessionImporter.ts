@@ -85,10 +85,7 @@ export interface ImportOpenCodeSessionOptions {
  * - `failed`: import itself failed (no session was produced).
  */
 export type ExternalContinuationStatus =
-  | 'ready'
-  | 'incomplete'
-  | 'awaiting_review'
-  | 'failed';
+  'ready' | 'incomplete' | 'awaiting_review' | 'failed';
 
 export interface ExternalContinuationReadiness {
   ready: boolean;
@@ -984,8 +981,8 @@ async function importOpenCodeSessionUnlocked(
   // Case 3: New native session (or branched new import if prior import already continued)
   const isBranchedRefresh = Boolean(
     existingRecord &&
-      existingConversation &&
-      hasM31aContinuationActivity(existingConversation, existingRecord),
+    existingConversation &&
+    hasM31aContinuationActivity(existingConversation, existingRecord),
   );
 
   const newSessionId = options.generateSessionId?.() ?? randomUUID();

@@ -122,10 +122,10 @@ export function getProviderKeyStatuses(
     );
     return Boolean(
       envVal ||
-        customCfgKey ||
-        activeKey ||
-        storedProviderKeys[id] ||
-        snapshotConfigured,
+      customCfgKey ||
+      activeKey ||
+      storedProviderKeys[id] ||
+      snapshotConfigured,
     );
   };
 

@@ -74,9 +74,7 @@ export interface ModelBrowserActionRow {
 }
 
 export type ModelBrowserRow =
-  | ModelBrowserHeaderRow
-  | ModelBrowserModelRow
-  | ModelBrowserActionRow;
+  ModelBrowserHeaderRow | ModelBrowserModelRow | ModelBrowserActionRow;
 
 function isSearchableBrowserRow(
   value: unknown,
@@ -239,8 +237,7 @@ export function recordRecentModelPreference(
     return readRecentModels(settings);
   }
   const modelSettings = settings?.merged?.model as
-    | { recentLimit?: number }
-    | undefined;
+    { recentLimit?: number } | undefined;
   const limit =
     typeof modelSettings?.recentLimit === 'number' &&
     Number.isFinite(modelSettings.recentLimit) &&

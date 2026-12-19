@@ -8,6 +8,26 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Changed
+
+- **Dependency refresh (`root`, `@m31a/core`, `@m31a/cli`, `@m31a/devtools`,
+  `@m31a/test-utils`):** Upgraded npm dependencies to the latest compatible
+  releases within their existing major lines, including TypeScript 5.9.3, ESLint
+  9.39.5, `typescript-eslint` 8.76.0, Vitest 3.2.7, Prettier 3.10.3, React
+  19.3.1, esbuild 0.28.2, OpenTelemetry 2.12.2/0.223.3, Express 5.3.0, and
+  `simple-git` 4.3.0. Refreshed security overrides (including `brace-expansion`,
+  `cross-spawn`, `ws`, `undici`, `hono`, `tar`, and the OpenTelemetry pins),
+  added the new install-script allowlist entries, and adapted to
+  `web-tree-sitter` 0.27's wasm path, stricter lint rules, and Prettier 3.10
+  formatting. `npm audit` findings dropped from 49 (13 critical) to 13 (2
+  critical, 5 high, 6 moderate); the remaining advisories require major upgrades
+  (Vitest 5, Zod 4, `puppeteer-core` 26, `chrome-devtools-mcp` 1). `@types/node`
+  is held on the Node 20 line (20.19.43), `@agentclientprotocol/sdk` stays on
+  0.16.1, and `memfs` stays on 4.42.0 pending compatibility work. Five new
+  `@vitest/eslint-plugin` recommended rules and the receiver-aware
+  `no-unnecessary-type-assertion` check are disabled to preserve the existing
+  lint baseline.
+
 ## [v2.6.0] - 2026-12-19
 
 ### Added

@@ -152,7 +152,9 @@ export class WebhookConnector implements ChatConnector {
     if (!message) {
       return undefined;
     }
-    await Promise.all([...this.handlers].map((handler) => handler(message)));
+    await Promise.all(
+      [...this.handlers].map((handler) => Promise.resolve(handler(message))),
+    );
     return message;
   }
 

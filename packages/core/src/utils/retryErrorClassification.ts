@@ -14,10 +14,7 @@
  */
 
 export type RetryErrorClass =
-  | 'auth'
-  | 'context_window_exceeded'
-  | 'transient'
-  | 'non_retryable';
+  'auth' | 'context_window_exceeded' | 'transient' | 'non_retryable';
 
 /** Provider codes that unambiguously identify a context-window overflow. */
 const CONTEXT_WINDOW_CODES = new Set([

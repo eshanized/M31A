@@ -30,15 +30,10 @@ export type ToolCallingCapability = 'supported' | 'unsupported' | 'unknown';
 export type ClarificationImpact = 'low' | 'medium' | 'high';
 
 export type ClarificationKind =
-  | 'clarification-request'
-  | 'clarification-blocker';
+  'clarification-request' | 'clarification-blocker';
 
 export type ClarificationStatus =
-  | 'not-needed'
-  | 'pending'
-  | 'asked'
-  | 'answered'
-  | 'blocked';
+  'not-needed' | 'pending' | 'asked' | 'answered' | 'blocked';
 
 /**
  * Smallest runtime representation of an unresolved material decision.

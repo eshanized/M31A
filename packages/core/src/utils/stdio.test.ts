@@ -73,9 +73,8 @@ describe('stdio utils', () => {
       const writeSpy = vi
         .spyOn(process.stdout, 'write')
         .mockImplementation(() => true);
-      const { createWorkingStdio: createWinWorkingStdio } = await import(
-        './stdio.js'
-      );
+      const { createWorkingStdio: createWinWorkingStdio } =
+        await import('./stdio.js');
       const { stdout } = createWinWorkingStdio();
 
       // Plain writes should not be modified when cursor has not been shown for IME

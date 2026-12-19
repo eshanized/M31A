@@ -142,10 +142,7 @@ type McpResourceLinkBlock = {
 };
 
 type McpContentBlock =
-  | McpTextBlock
-  | McpMediaBlock
-  | McpResourceBlock
-  | McpResourceLinkBlock;
+  McpTextBlock | McpMediaBlock | McpResourceBlock | McpResourceLinkBlock;
 
 const CONVERSATIONAL_PARAM_KEYS = new Set([
   'description',

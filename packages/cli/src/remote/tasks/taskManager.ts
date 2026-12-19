@@ -307,7 +307,7 @@ export class RemoteTaskManager {
       return;
     }
 
-    for (let i = 0; i < this.queue.length; ) {
+    for (let i = 0; i < this.queue.length;) {
       if (this.runningTaskIds.size >= this.options.maxConcurrentTasks) {
         break;
       }

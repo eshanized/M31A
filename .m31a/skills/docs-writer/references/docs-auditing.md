@@ -12,9 +12,8 @@ coverage, localization, and consistency with the current M31A source.
    navigation icons. Do not use `docs/sidebar.json` to enumerate the website:
    that file is generated separately when English docs are copied into the
    bundled runtime documentation.
-4. Read `docs/README.md` and
-   `docs/content/en/7.contributing/documentation.md` for the current site,
-   build, and publishing conventions.
+4. Read `docs/README.md` and `docs/content/en/7.contributing/documentation.md`
+   for the current site, build, and publishing conventions.
 
 Record the audited branch and commit SHA in the report so findings can be
 reproduced.
@@ -63,9 +62,9 @@ workflow names. At minimum, inspect:
 - `scripts/`, `packaging/`, and `.github/workflows/` for installation,
   packaging, release, and documentation-build behavior.
 
-Review recent entries in `CHANGELOG.md` and compare them with the current
-source and all relevant public pages. A feature is not adequately documented
-merely because its implementation is mentioned in the changelog.
+Review recent entries in `CHANGELOG.md` and compare them with the current source
+and all relevant public pages. A feature is not adequately documented merely
+because its implementation is mentioned in the changelog.
 
 For each customer-facing gap, record:
 

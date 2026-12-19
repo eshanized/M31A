@@ -14,10 +14,7 @@ export const IMPACT_REPORT_VERSION = '1.0.0';
  * Inferred relationships must never be silently promoted to statically_resolved.
  */
 export type ResolutionStatus =
-  | 'statically_resolved'
-  | 'partially_resolved'
-  | 'inferred'
-  | 'unresolved';
+  'statically_resolved' | 'partially_resolved' | 'inferred' | 'unresolved';
 
 export type ProvenanceKind =
   | 'typescript-ast'
@@ -299,9 +296,7 @@ export interface AffectedTestEntry {
   relativePath: string;
   testNames: string[];
   associationKind:
-    | 'direct_import'
-    | 'transitive_dependency'
-    | 'heuristic_naming';
+    'direct_import' | 'transitive_dependency' | 'heuristic_naming';
   isHeuristic: boolean;
   resolutionStatus: ResolutionStatus;
   provenance: ProvenanceKind;
@@ -365,11 +360,7 @@ export interface AnalysisCoverage {
 }
 
 export type ImpactQueryKind =
-  | 'symbol'
-  | 'file'
-  | 'diff'
-  | 'dependency_explanation'
-  | 'index_status';
+  'symbol' | 'file' | 'diff' | 'dependency_explanation' | 'index_status';
 
 export interface ImpactReport {
   schemaVersion: typeof IMPACT_REPORT_VERSION;

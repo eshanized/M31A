@@ -741,10 +741,7 @@ export function logBrowserAgentConnection(
     headless: boolean;
     success: boolean;
     error_type?:
-      | 'profile_locked'
-      | 'timeout'
-      | 'connection_refused'
-      | 'unknown';
+      'profile_locked' | 'timeout' | 'connection_refused' | 'unknown';
     tool_count?: number;
   },
 ): void {

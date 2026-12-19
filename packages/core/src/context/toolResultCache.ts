@@ -88,11 +88,7 @@ export interface CacheMiss {
   found: false;
   uri: string;
   reason:
-    | 'malformed-uri'
-    | 'foreign-session'
-    | 'expired'
-    | 'evicted'
-    | 'missing';
+    'malformed-uri' | 'foreign-session' | 'expired' | 'evicted' | 'missing';
   /** Explicit instruction; the caller decides whether to refetch. The cache never retries tools. */
   refetchInstruction: string;
 }

@@ -256,18 +256,18 @@ export const StatusRow: React.FC<StatusRowProps> = React.memo(
 
     const showTipLine = Boolean(
       !hasPendingActionRequired &&
-        tipContentStr &&
-        !willCollideTip &&
-        !isNarrow,
+      tipContentStr &&
+      !willCollideTip &&
+      !isNarrow,
     );
 
     const hasProactiveTip = Boolean(
       showTips &&
-        uiState.currentTip &&
-        !(
-          isInteractiveShellWaiting &&
-          uiState.currentTip === INTERACTIVE_SHELL_WAITING_PHRASE
-        ),
+      uiState.currentTip &&
+      !(
+        isInteractiveShellWaiting &&
+        uiState.currentTip === INTERACTIVE_SHELL_WAITING_PHRASE
+      ),
     );
 
     const showRow1Minimal =

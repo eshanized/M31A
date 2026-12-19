@@ -381,17 +381,10 @@ function optionMatches(
 }
 
 export type SettingScopeSource =
-  | 'User'
-  | 'Workspace'
-  | 'System'
-  | 'SystemDefaults'
-  | 'Default';
+  'User' | 'Workspace' | 'System' | 'SystemDefaults' | 'Default';
 
 export type SettingScopeStatusKind =
-  | 'default'
-  | 'configured'
-  | 'inherited'
-  | 'overridden';
+  'default' | 'configured' | 'inherited' | 'overridden';
 
 export interface SettingScopeStatus {
   existsInSelectedScope: boolean;

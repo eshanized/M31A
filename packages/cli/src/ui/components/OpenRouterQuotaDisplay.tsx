@@ -38,11 +38,7 @@ interface QuotaSnapshot {
   updatedAt?: number;
   stale: boolean;
   status:
-    | 'loading'
-    | 'ready'
-    | 'missing-key'
-    | 'custom-endpoint'
-    | 'unavailable';
+    'loading' | 'ready' | 'missing-key' | 'custom-endpoint' | 'unavailable';
 }
 
 const REFRESH_CLOCK_INTERVAL_MS = 15_000;

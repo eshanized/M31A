@@ -5,11 +5,7 @@ import { checkExhaustive } from '@m31a/core';
 import { Icon } from '../icons/index.js';
 
 export type ChecklistStatus =
-  | 'pending'
-  | 'in_progress'
-  | 'completed'
-  | 'cancelled'
-  | 'blocked';
+  'pending' | 'in_progress' | 'completed' | 'cancelled' | 'blocked';
 
 export interface ChecklistItemData {
   status: ChecklistStatus;

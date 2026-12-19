@@ -26,8 +26,7 @@ import {
   type OpenAICompatibleProviderConfig,
 } from './types.js';
 
-export interface OpenAICompatibleGeneratorOptions
-  extends OpenAICompatibleProviderConfig {
+export interface OpenAICompatibleGeneratorOptions extends OpenAICompatibleProviderConfig {
   proxy?: string;
   /** Injected fetch for testing. */
   fetchImpl?: typeof fetch;

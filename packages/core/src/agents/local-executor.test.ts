@@ -971,9 +971,8 @@ describe('LocalAgentExecutor', () => {
       definition.promptInheritance = 'full-primary';
       // Simulate the Generalist's primary prompt carrying the primary
       // (ask_user) protocol form.
-      const { renderClarificationProtocol } = await import(
-        '../prompts/clarification.js'
-      );
+      const { renderClarificationProtocol } =
+        await import('../prompts/clarification.js');
       definition.promptConfig.systemPrompt = `# Core Agent Contract\nGeneralist body\n\n${renderClarificationProtocol({ interactive: true })}\n\n# Legacy Workflows\nkeep`;
       const executor = await LocalAgentExecutor.create(
         definition,
@@ -1778,8 +1777,7 @@ describe('LocalAgentExecutor', () => {
         (t) => t.name === COMPLETE_TASK_TOOL_NAME,
       );
       const completeSchema = completeToolDef?.parametersJsonSchema as
-        | Record<string, unknown>
-        | undefined;
+        Record<string, unknown> | undefined;
       expect(completeSchema?.['required']).toContain('finalResult');
 
       expect(output.result).toBe('Found file1.txt');
@@ -1927,8 +1925,7 @@ describe('LocalAgentExecutor', () => {
         (t) => t.name === COMPLETE_TASK_TOOL_NAME,
       );
       const schema = completeToolDef?.parametersJsonSchema as
-        | Record<string, unknown>
-        | undefined;
+        Record<string, unknown> | undefined;
       expect(schema?.['required']).toContain('result');
       expect(completeToolDef?.description).toContain(
         'submit your final findings',

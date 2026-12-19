@@ -76,11 +76,7 @@ export interface LspConfig {
 }
 
 export type LspServerLifecycleState =
-  | 'stopped'
-  | 'starting'
-  | 'ready'
-  | 'unhealthy'
-  | 'shutting_down';
+  'stopped' | 'starting' | 'ready' | 'unhealthy' | 'shutting_down';
 
 /**
  * 1-based position exposed to M31A models and callers.
@@ -215,10 +211,7 @@ export interface LspOutgoingCallsResult {
 }
 
 export type LspDiagnosticSeverity =
-  | 'error'
-  | 'warning'
-  | 'information'
-  | 'hint';
+  'error' | 'warning' | 'information' | 'hint';
 
 export interface LspRelatedDiagnosticInfo {
   filePath: string;

@@ -158,8 +158,7 @@ export function createBuiltInProvider(
 export interface ProviderRegistryOptions {
   /** Saved provider definitions keyed by id, or a list of definitions. */
   providers?:
-    | Record<string, ProviderConfigInput>
-    | Iterable<ProviderConfigInput>;
+    Record<string, ProviderConfigInput> | Iterable<ProviderConfigInput>;
   /** Environment used for built-in provider defaults. */
   env?: Env;
 }

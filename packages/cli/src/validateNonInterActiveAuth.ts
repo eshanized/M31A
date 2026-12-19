@@ -35,14 +35,14 @@ export async function validateNonInteractiveAuth(
     const providerId = nonInteractiveConfig.getProvider?.();
     const isBuiltInNonNim = Boolean(
       providerId &&
-        providerId.toLowerCase() !== NVIDIA_NIM_PROVIDER_ID &&
-        isBuiltInProviderId(providerId),
+      providerId.toLowerCase() !== NVIDIA_NIM_PROVIDER_ID &&
+      isBuiltInProviderId(providerId),
     );
     const hasCustomProvider =
       Boolean(
         providerId &&
-          providerId.toLowerCase() !== NVIDIA_NIM_PROVIDER_ID &&
-          !isBuiltInNonNim,
+        providerId.toLowerCase() !== NVIDIA_NIM_PROVIDER_ID &&
+        !isBuiltInNonNim,
       ) ||
       Boolean(nonInteractiveConfig.getProviderConfig?.() && !isBuiltInNonNim) ||
       Boolean(process.env['M31A_PROVIDER_BASE_URL']);

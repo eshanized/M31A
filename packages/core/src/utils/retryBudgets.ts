@@ -21,10 +21,7 @@
 import type { RetryErrorClass } from './retryErrorClassification.js';
 
 export type RetryLayer =
-  | 'request'
-  | 'stream_recovery'
-  | 'whole_turn'
-  | 'recovery_nudge';
+  'request' | 'stream_recovery' | 'whole_turn' | 'recovery_nudge';
 
 /** Stable iteration order used by the allocator (deterministic, not a hook). */
 export const RETRY_LAYERS: readonly RetryLayer[] = [

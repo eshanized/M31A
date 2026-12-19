@@ -7,12 +7,7 @@
 import type { AgentDefinition } from './types.js';
 
 export type BehaviorEntityKind =
-  | 'agent'
-  | 'tool'
-  | 'mcp_server'
-  | 'skill'
-  | 'policy'
-  | 'evaluation';
+  'agent' | 'tool' | 'mcp_server' | 'skill' | 'policy' | 'evaluation';
 
 export type BehaviorRelationKind =
   | 'uses_tool'

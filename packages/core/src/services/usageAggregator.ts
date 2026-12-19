@@ -47,8 +47,7 @@ export interface HeatmapDataset {
 }
 
 export type ResolvedHeatmapDateResult =
-  | { ok: true; date?: string }
-  | { ok: false; error: string };
+  { ok: true; date?: string } | { ok: false; error: string };
 
 interface RawTokenFields {
   input?: unknown;

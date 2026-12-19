@@ -164,9 +164,8 @@ async function run() {
     const { main } = await import('./src/m31a.js');
     const { FatalError, writeToStderr } = await import('@m31a/core');
     const { runExitCleanup } = await import('./src/utils/cleanup.js');
-    const { formatCliError, isCliDebugEnabled } = await import(
-      './src/utils/formatError.js'
-    );
+    const { formatCliError, isCliDebugEnabled } =
+      await import('./src/utils/formatError.js');
 
     main().catch(async (error: unknown) => {
       // Set a timeout to force exit if cleanup hangs

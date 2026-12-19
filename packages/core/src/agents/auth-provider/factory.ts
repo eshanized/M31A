@@ -68,9 +68,8 @@ export class A2AAuthProviderFactory {
       case 'openIdConnect': {
         // Dynamic import mirrors the OAuth2 path and keeps token-storage out
         // of the factory's static startup graph.
-        const { OpenIdConnectAuthProvider } = await import(
-          './openid-connect-provider.js'
-        );
+        const { OpenIdConnectAuthProvider } =
+          await import('./openid-connect-provider.js');
         const provider = new OpenIdConnectAuthProvider(
           authConfig,
           options.agentName ?? 'unknown',

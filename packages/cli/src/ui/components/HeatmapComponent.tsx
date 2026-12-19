@@ -43,8 +43,7 @@ export type HeatmapIntensityLevel = 0 | 1 | 2 | 3 | 4;
 
 export interface HeatmapDatasetInput {
   dailyUsage:
-    | ReadonlyMap<string, DailyUsageSummary>
-    | Record<string, DailyUsageSummary>;
+    ReadonlyMap<string, DailyUsageSummary> | Record<string, DailyUsageSummary>;
   totalWindowTokens: number;
   totalWindowSessions?: number;
   totalWindowTurns?: number;

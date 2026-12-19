@@ -89,9 +89,7 @@ export function getAdminBlockedMcpServersMessage(
 export function applyAdminAllowlist(
   mcpServers: Record<string, MCPServerConfig> | undefined,
   adminAllowlist:
-    | McpConfigDefinition
-    | Record<string, MCPServerConfig>
-    | undefined,
+    McpConfigDefinition | Record<string, MCPServerConfig> | undefined,
 ): {
   mcpServers: Record<string, MCPServerConfig>;
   blockedServerNames: string[];

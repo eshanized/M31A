@@ -78,8 +78,7 @@ export interface TransitionTaskOptions {
 
 export class CanonicalTaskService {
   private evidenceFreshnessChecker:
-    | ((record: ValidationEvidenceRecord) => Promise<boolean>)
-    | undefined;
+    ((record: ValidationEvidenceRecord) => Promise<boolean>) | undefined;
 
   constructor(private readonly runtimeStore: EngineeringRuntimeStore) {}
 

@@ -443,9 +443,8 @@ describe('Server Config (config.ts)', () => {
         // interactive defaults to false
       });
 
-      const { McpClientManager } = await import(
-        '../tools/mcp-client-manager.js'
-      );
+      const { McpClientManager } =
+        await import('../tools/mcp-client-manager.js');
       let mcpStarted = false;
 
       vi.mocked(McpClientManager).mockImplementation(
@@ -473,9 +472,8 @@ describe('Server Config (config.ts)', () => {
         interactive: true,
       });
 
-      const { McpClientManager } = await import(
-        '../tools/mcp-client-manager.js'
-      );
+      const { McpClientManager } =
+        await import('../tools/mcp-client-manager.js');
       let mcpStarted = false;
       let resolveMcp: (value: unknown) => void;
       const mcpPromise = new Promise((resolve) => {
@@ -1887,9 +1885,7 @@ describe('Server Config (config.ts)', () => {
     try {
       realpathMock.mockImplementation((input) => {
         const normalizedInput =
-          typeof input === 'string' || Buffer.isBuffer(input)
-            ? input
-            : input.toString();
+          typeof input === 'string' ? input : input.toString();
 
         if (normalizedInput === missingPlansDir) {
           const error = new Error(
@@ -1910,9 +1906,7 @@ describe('Server Config (config.ts)', () => {
         if (originalImplementation) {
           return originalImplementation(input);
         }
-        return typeof input === 'string' || Buffer.isBuffer(input)
-          ? input
-          : input.toString();
+        return typeof input === 'string' ? input : input.toString();
       });
     }
   });

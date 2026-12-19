@@ -6,12 +6,7 @@ import {
 } from '@m31a/genai';
 
 export type NimThinkingEffort =
-  | 'default'
-  | 'off'
-  | 'minimal'
-  | 'low'
-  | 'medium'
-  | 'high';
+  'default' | 'off' | 'minimal' | 'low' | 'medium' | 'high';
 
 export const NIM_THINKING_EFFORT_OPTIONS: readonly NimThinkingEffort[] = [
   'default',
@@ -160,9 +155,7 @@ export const NIM_MODEL_CATALOG: readonly NimCatalogModelEntry[] = [
 
 export interface NimModelCompatibility {
   readonly reasoningField?:
-    | 'reasoning_content'
-    | 'reasoning'
-    | 'reasoning_text';
+    'reasoning_content' | 'reasoning' | 'reasoning_text';
   readonly requireReasoning: boolean;
   readonly toolCallIdFormat: 'default' | 'mistral9' | 'claude';
   readonly requireAssistantAfterTool: boolean;

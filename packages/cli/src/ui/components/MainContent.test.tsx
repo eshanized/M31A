@@ -670,9 +670,8 @@ describe('MainContent', () => {
   });
 
   it('renders a ToolConfirmationQueue without an extra line when preceded by hidden tools', async () => {
-    const { ApprovalMode, WRITE_FILE_DISPLAY_NAME } = await import(
-      '@m31a/core'
-    );
+    const { ApprovalMode, WRITE_FILE_DISPLAY_NAME } =
+      await import('@m31a/core');
     const hiddenToolCalls = [
       {
         callId: 'tool-hidden',
@@ -748,9 +747,8 @@ describe('MainContent', () => {
   });
 
   it('renders a spurious line when a tool group has only hidden tools and borderBottom true', async () => {
-    const { ApprovalMode, WRITE_FILE_DISPLAY_NAME } = await import(
-      '@m31a/core'
-    );
+    const { ApprovalMode, WRITE_FILE_DISPLAY_NAME } =
+      await import('@m31a/core');
     const uiState = {
       ...defaultMockUiState,
       history: [{ id: 1, type: 'user', text: 'Apply plan' }],
@@ -1384,17 +1382,14 @@ describe('MainContent', () => {
     const LINES_PER_MESSAGE = 8;
 
     const createLongHistory = (count: number): HistoryItem[] =>
-      Array.from(
-        { length: count },
-        (_, index): HistoryItem => ({
-          id: index + 1,
-          type: index % 2 === 0 ? 'user' : 'm31a',
-          text: Array.from(
-            { length: LINES_PER_MESSAGE },
-            (_, line) => `message ${index + 1} line ${line + 1}`,
-          ).join('\n'),
-        }),
-      );
+      Array.from({ length: count }, (_, index): HistoryItem => ({
+        id: index + 1,
+        type: index % 2 === 0 ? 'user' : 'm31a',
+        text: Array.from(
+          { length: LINES_PER_MESSAGE },
+          (_, line) => `message ${index + 1} line ${line + 1}`,
+        ).join('\n'),
+      }));
 
     const renderedHistoryItemIds = () =>
       new Set(
@@ -1468,14 +1463,11 @@ describe('MainContent', () => {
       // prompt, so the whole session can be a single turn.
       const history: HistoryItem[] = [
         { id: 1, type: 'user', text: 'Write a long essay' },
-        ...Array.from(
-          { length: 30 },
-          (_, index): HistoryItem => ({
-            id: index + 2,
-            type: index === 0 ? 'm31a' : 'm31a_content',
-            text: `Paragraph ${index + 1}: ${'lorem ipsum '.repeat(20)}`,
-          }),
-        ),
+        ...Array.from({ length: 30 }, (_, index): HistoryItem => ({
+          id: index + 2,
+          type: index === 0 ? 'm31a' : 'm31a_content',
+          text: `Paragraph ${index + 1}: ${'lorem ipsum '.repeat(20)}`,
+        })),
       ];
       const { updateLayout, unmount } = await renderInlineMainContent(history);
       updateLayout({ terminalWidth: 80, mainAreaWidth: 80 });

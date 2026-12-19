@@ -61,8 +61,7 @@ export interface ModelCapabilityContext {
   getProvider?(): string | undefined;
   getProviderConfig?(): ProviderConfigInput | undefined;
   getContentGeneratorConfig?():
-    | { providerConfig?: ProviderConfigInput }
-    | undefined;
+    { providerConfig?: ProviderConfigInput } | undefined;
   getModelSelection?(): ModelSelection | undefined;
   getModel?(): string | undefined;
 }

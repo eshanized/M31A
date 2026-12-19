@@ -5,11 +5,7 @@ import {
 } from './constants.js';
 
 export type UnicodeEncoding =
-  | 'utf8'
-  | 'utf16le'
-  | 'utf16be'
-  | 'utf32le'
-  | 'utf32be';
+  'utf8' | 'utf16le' | 'utf16be' | 'utf32le' | 'utf32be';
 
 export interface BOMInfo {
   encoding: UnicodeEncoding;

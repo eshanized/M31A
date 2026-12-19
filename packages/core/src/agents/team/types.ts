@@ -27,10 +27,7 @@ export interface TeamMember {
 }
 
 export type TeamTaskStatus =
-  | 'pending'
-  | 'in_progress'
-  | 'blocked'
-  | 'completed';
+  'pending' | 'in_progress' | 'blocked' | 'completed';
 
 export interface TeamTask {
   id: string;
@@ -89,11 +86,7 @@ export interface MissionLogEntry {
 }
 
 export type TeamRunStatus =
-  | 'queued'
-  | 'running'
-  | 'completed'
-  | 'failed'
-  | 'cancelled';
+  'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
 
 export interface TeamRunRecord {
   id: string;

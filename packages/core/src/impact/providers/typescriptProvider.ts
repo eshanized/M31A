@@ -973,10 +973,10 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
         const calleeInfo = getCalleeInfo(node.expression);
         const isShadowedUnqualifiedCall = Boolean(
           calleeInfo &&
-            ((!calleeInfo.qualifier &&
-              currentShadowedNames.has(calleeInfo.calleeName)) ||
-              (calleeInfo.qualifier &&
-                currentShadowedNames.has(calleeInfo.qualifier))),
+          ((!calleeInfo.qualifier &&
+            currentShadowedNames.has(calleeInfo.calleeName)) ||
+            (calleeInfo.qualifier &&
+              currentShadowedNames.has(calleeInfo.qualifier))),
         );
         if (calleeInfo && !isShadowedUnqualifiedCall) {
           // require(...)
@@ -1103,10 +1103,10 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
         const calleeInfo = getCalleeInfo(node.expression);
         const isShadowedUnqualifiedNew = Boolean(
           calleeInfo &&
-            ((!calleeInfo.qualifier &&
-              currentShadowedNames.has(calleeInfo.calleeName)) ||
-              (calleeInfo.qualifier &&
-                currentShadowedNames.has(calleeInfo.qualifier))),
+          ((!calleeInfo.qualifier &&
+            currentShadowedNames.has(calleeInfo.calleeName)) ||
+            (calleeInfo.qualifier &&
+              currentShadowedNames.has(calleeInfo.qualifier))),
         );
         if (calleeInfo && !isShadowedUnqualifiedNew) {
           calls.push({
@@ -1135,10 +1135,9 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
         const tagInfo = getJsxTagInfo(node.tagName);
         const isShadowedUnqualifiedTag = Boolean(
           tagInfo &&
-            ((!tagInfo.qualifier &&
-              currentShadowedNames.has(tagInfo.symbolName)) ||
-              (tagInfo.qualifier &&
-                currentShadowedNames.has(tagInfo.qualifier))),
+          ((!tagInfo.qualifier &&
+            currentShadowedNames.has(tagInfo.symbolName)) ||
+            (tagInfo.qualifier && currentShadowedNames.has(tagInfo.qualifier))),
         );
         if (tagInfo && !isShadowedUnqualifiedTag) {
           const location = getLocation(sourceFile, node.tagName);
@@ -1415,10 +1414,10 @@ export class TypeScriptLanguageProvider implements LanguageProvider {
 
     const hasPathAlias = Boolean(
       matchingTsConfig?.paths &&
-        Object.keys(matchingTsConfig.paths).some((alias) => {
-          const prefix = alias.replace(/\*.*$/, '');
-          return specifier.startsWith(prefix);
-        }),
+      Object.keys(matchingTsConfig.paths).some((alias) => {
+        const prefix = alias.replace(/\*.*$/, '');
+        return specifier.startsWith(prefix);
+      }),
     );
 
     if (isRelative || hasPathAlias || specifier.startsWith('/')) {

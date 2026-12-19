@@ -1903,9 +1903,7 @@ const CLOUDFLARE_MODELS_PER_PAGE = 100;
 const CLOUDFLARE_MAX_DISCOVERY_PAGES = 50;
 
 /** Cloudflare Workers AI model search uses the V4 "result" envelope. */
-export class CloudflareWorkersAIDiscoveryAdapter
-  implements ProviderDiscoveryAdapter
-{
+export class CloudflareWorkersAIDiscoveryAdapter implements ProviderDiscoveryAdapter {
   readonly providerId = CLOUDFLARE_WORKERS_AI_PROVIDER_ID;
 
   async discover(

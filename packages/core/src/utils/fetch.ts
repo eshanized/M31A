@@ -31,8 +31,7 @@ let defaultBodyTimeout = DEFAULT_BODY_TIMEOUT;
 let currentProxy: string | undefined = undefined;
 
 function getBuildConnector():
-  | ((options?: object) => undici.buildConnector.connector)
-  | undefined {
+  ((options?: object) => undici.buildConnector.connector) | undefined {
   try {
     const fn = (
       undici as {

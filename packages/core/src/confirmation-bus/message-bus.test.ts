@@ -457,10 +457,10 @@ describe('MessageBus', () => {
     ): Settlement => {
       const settlement: Settlement = { status: 'pending' };
       bus
-        .request<
-          ToolConfirmationRequest,
-          ToolConfirmationResponse
-        >(request, MessageBusType.TOOL_CONFIRMATION_RESPONSE)
+        .request<ToolConfirmationRequest, ToolConfirmationResponse>(
+          request,
+          MessageBusType.TOOL_CONFIRMATION_RESPONSE,
+        )
         .then(
           (value) => {
             settlement.status = 'resolved';

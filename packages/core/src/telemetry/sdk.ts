@@ -83,11 +83,9 @@ let logRecordProcessor: BatchLogRecordProcessor | undefined;
 let metricReader: PeriodicExportingMetricReader | undefined;
 let telemetryInitialized = false;
 let keychainAvailabilityListener:
-  | ((event: KeychainAvailabilityEvent) => void)
-  | undefined = undefined;
+  ((event: KeychainAvailabilityEvent) => void) | undefined = undefined;
 let tokenStorageTypeListener:
-  | ((event: TokenStorageInitializationEvent) => void)
-  | undefined = undefined;
+  ((event: TokenStorageInitializationEvent) => void) | undefined = undefined;
 let sigtermHandler: (() => void) | undefined = undefined;
 let sigintHandler: (() => void) | undefined = undefined;
 const MAX_TELEMETRY_BUFFER_SIZE = 100;

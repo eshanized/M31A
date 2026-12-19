@@ -80,9 +80,8 @@ vi.mock('../ui/contexts/StreamingContext.js', async (importOriginal) => {
 // Mock core functions globally for tests using AppRig.
 vi.mock('@m31a/core', async (importOriginal) => {
   const original = await importOriginal<typeof import('@m31a/core')>();
-  const { MockShellExecutionService: MockService } = await import(
-    './MockShellExecutionService.js'
-  );
+  const { MockShellExecutionService: MockService } =
+    await import('./MockShellExecutionService.js');
   // Register the real execution logic so MockShellExecutionService can fall back to it
   MockService.setOriginalImplementation(original.ShellExecutionService.execute);
 

@@ -7,10 +7,7 @@ import type { ProviderErrorCode } from '../errors.js';
 export type ModelAvailabilityState = 'live' | 'catalog_only' | 'unavailable';
 
 export type ModelLifecycleStatus =
-  | 'active'
-  | 'preview'
-  | 'deprecated'
-  | 'unknown';
+  'active' | 'preview' | 'deprecated' | 'unknown';
 
 export interface DiscoveredModelCapabilities {
   toolCalling?: boolean;
@@ -58,11 +55,7 @@ export interface DiscoveredModel {
 }
 
 export type ProviderConnectionStatus =
-  | 'connected'
-  | 'not_configured'
-  | 'auth_failed'
-  | 'unavailable'
-  | 'stale';
+  'connected' | 'not_configured' | 'auth_failed' | 'unavailable' | 'stale';
 
 export interface ProviderCatalogueErrorInfo {
   code: ProviderErrorCode;

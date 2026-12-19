@@ -1279,8 +1279,7 @@ describe('ShellExecutionService', () => {
       actualFs.writeFileSync(path.join(tempDir, 'bgpids.tmp'), '123\n');
 
       let triggerExit:
-        | ((args: { exitCode: number; signal?: number }) => void)
-        | undefined;
+        ((args: { exitCode: number; signal?: number }) => void) | undefined;
 
       await simulateExecution('sleep 1', (pty) => {
         triggerExit = pty.onExit.mock.calls[0][0];
@@ -2919,9 +2918,8 @@ describe('ShellExecutionService environment variables', () => {
     vi.stubEnv('M31A_TEST_VAR', 'test-value'); // A test var that should be kept
 
     vi.resetModules();
-    const { ShellExecutionService } = await import(
-      './shellExecutionService.js'
-    );
+    const { ShellExecutionService } =
+      await import('./shellExecutionService.js');
 
     // Test pty path
     await ShellExecutionService.execute(
@@ -2979,9 +2977,8 @@ describe('ShellExecutionService environment variables', () => {
     vi.stubEnv('M31A_TEST_VAR', 'test-value'); // A test var that should be kept
 
     vi.resetModules();
-    const { ShellExecutionService } = await import(
-      './shellExecutionService.js'
-    );
+    const { ShellExecutionService } =
+      await import('./shellExecutionService.js');
 
     // Test pty path
     await ShellExecutionService.execute(
@@ -3036,9 +3033,8 @@ describe('ShellExecutionService environment variables', () => {
     vi.stubEnv('GITHUB_SHA', '');
     vi.stubEnv('SURFACE', '');
     vi.resetModules();
-    const { ShellExecutionService } = await import(
-      './shellExecutionService.js'
-    );
+    const { ShellExecutionService } =
+      await import('./shellExecutionService.js');
 
     // Test pty path
     await ShellExecutionService.execute(
@@ -3148,9 +3144,8 @@ describe('ShellExecutionService environment variables', () => {
     vi.stubEnv('GIT_CONFIG_KEY_1', 'pull.rebase');
     vi.stubEnv('GIT_CONFIG_VALUE_1', 'true');
 
-    const { ShellExecutionService } = await import(
-      './shellExecutionService.js'
-    );
+    const { ShellExecutionService } =
+      await import('./shellExecutionService.js');
 
     mockGetPty.mockResolvedValue(null); // Force child_process fallback
     await ShellExecutionService.execute(
@@ -3221,9 +3216,8 @@ describe('ShellExecutionService environment variables', () => {
     vi.stubEnv('GCM_INTERACTIVE', undefined);
     vi.stubEnv('GIT_CONFIG_COUNT', undefined);
 
-    const { ShellExecutionService } = await import(
-      './shellExecutionService.js'
-    );
+    const { ShellExecutionService } =
+      await import('./shellExecutionService.js');
 
     mockGetPty.mockResolvedValue(null); // Force child_process fallback
     await ShellExecutionService.execute(
@@ -3256,9 +3250,8 @@ describe('ShellExecutionService environment variables', () => {
     vi.resetModules();
     vi.stubEnv('GIT_CONFIG_GLOBAL', '/custom/user/.gitconfig');
 
-    const { ShellExecutionService } = await import(
-      './shellExecutionService.js'
-    );
+    const { ShellExecutionService } =
+      await import('./shellExecutionService.js');
 
     mockGetPty.mockResolvedValue(null);
     await ShellExecutionService.execute(

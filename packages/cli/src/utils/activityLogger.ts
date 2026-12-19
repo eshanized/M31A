@@ -623,10 +623,7 @@ export class ActivityLogger extends EventEmitter {
             ? rawEncoding.toLowerCase().trim()
             : '';
         let decompressor:
-          | zlib.Gunzip
-          | zlib.Inflate
-          | zlib.BrotliDecompress
-          | null = null;
+          zlib.Gunzip | zlib.Inflate | zlib.BrotliDecompress | null = null;
         if (encoding === 'gzip' || encoding === 'x-gzip') {
           decompressor = zlib.createGunzip({
             flush: zlib.constants.Z_SYNC_FLUSH,

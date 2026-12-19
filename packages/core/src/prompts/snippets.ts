@@ -611,8 +611,8 @@ export function renderTaskTracker(
 
   const canonicalActive = Boolean(
     engineeringWorkspace?.workspaceInitialized &&
-      (engineeringWorkspace.tools.spaceManage ||
-        engineeringWorkspace.tools.spaceQuery),
+    (engineeringWorkspace.tools.spaceManage ||
+      engineeringWorkspace.tools.spaceQuery),
   );
 
   if (canonicalActive) {

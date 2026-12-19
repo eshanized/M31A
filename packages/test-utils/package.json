@@ -14,11 +14,11 @@
     "@m31a/core": "file:../core",
     "@lydell/node-pty": "1.1.0",
     "asciichart": "1.5.25",
-    "strip-ansi": "7.1.2",
-    "vitest": "3.2.4"
+    "strip-ansi": "7.2.0",
+    "vitest": "3.2.7"
   },
   "devDependencies": {
-    "typescript": "5.8.3"
+    "typescript": "5.9.3"
   },
   "engines": {
     "node": ">=20"

@@ -382,8 +382,7 @@ export class LspService {
   }
 
   private readAccessValidator():
-    | ((absolutePath: string) => string | null)
-    | undefined {
+    ((absolutePath: string) => string | null) | undefined {
     const validator = this.options.validatePathAccess;
     if (!validator) {
       return undefined;

@@ -1049,10 +1049,7 @@ export class ProjectProfileService {
 
     const declaredEntryPoint = Boolean(
       pkg &&
-        ('main' in pkg ||
-          'module' in pkg ||
-          'exports' in pkg ||
-          'types' in pkg),
+      ('main' in pkg || 'module' in pkg || 'exports' in pkg || 'types' in pkg),
     );
     const hasOwnFrameworkOrBackend = [...technologies.values()].some(
       (t) =>

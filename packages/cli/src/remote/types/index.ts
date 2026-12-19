@@ -169,11 +169,7 @@ export const RemoteTaskRecordSchema = z.object({
 export type RemoteTaskRecord = z.infer<typeof RemoteTaskRecordSchema>;
 
 export type ApprovalStatus =
-  | 'pending'
-  | 'approved'
-  | 'rejected'
-  | 'expired'
-  | 'cancelled';
+  'pending' | 'approved' | 'rejected' | 'expired' | 'cancelled';
 
 export const PendingApprovalSnapshotSchema = z.object({
   approvalId: z.string().min(1),
@@ -290,10 +286,7 @@ export interface PublicWorkspaceInfo {
 }
 
 export type NotificationTransportKind =
-  | 'bot_api'
-  | 'relay'
-  | 'none'
-  | 'disabled';
+  'bot_api' | 'relay' | 'none' | 'disabled';
 
 export interface RemoteGatewayStatusInfo {
   running: boolean;

@@ -298,9 +298,7 @@ export class EngineeringRuntimeStore {
     mutator: (
       draft: EngineeringRuntimeState,
     ) =>
-      | EngineeringRuntimeState
-      | void
-      | Promise<EngineeringRuntimeState | void>,
+      EngineeringRuntimeState | void | Promise<EngineeringRuntimeState | void>,
   ): Promise<EngineeringRuntimeState> {
     return this.withFileLock(async () => {
       const current = await this.readAndVerifyFromDisk();

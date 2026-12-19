@@ -189,10 +189,7 @@ export type DisplayAgent = {
 };
 
 export type DisplayContent =
-  | DisplayText
-  | DisplayDiff
-  | DisplayTerminal
-  | DisplayAgent;
+  DisplayText | DisplayDiff | DisplayTerminal | DisplayAgent;
 
 export type ToolDisplayFormat =
   /**
@@ -310,8 +307,9 @@ export type ElicitationResponse = {
 
 export interface ErrorData {
   // Standard RPC status codes
-  status: // 400
-  | 'INVALID_ARGUMENT'
+  status:
+    // 400
+    | 'INVALID_ARGUMENT'
     | 'FAILED_PRECONDITION'
     | 'OUT_OF_RANGE'
     // 401

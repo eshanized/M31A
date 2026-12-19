@@ -926,8 +926,7 @@ export class ShellExecutionService {
         : undefined;
 
       let resolveWithoutPid:
-        | ((result: ShellExecutionResult) => void)
-        | undefined;
+        ((result: ShellExecutionResult) => void) | undefined;
       const result =
         lifecycleHandle?.result ??
         new Promise<ShellExecutionResult>((resolve) => {
@@ -1427,12 +1426,10 @@ export class ShellExecutionService {
     let abortedBeforeSpawn = false;
     let abortHandler: () => void = () => {};
     let handlePtyExitCallback:
-      | ((exitCode: number, signal?: number | null) => void)
-      | undefined;
+      ((exitCode: number, signal?: number | null) => void) | undefined;
     let ptyListenersReady = false;
     let pendingPtyExit:
-      | { exitCode: number; signal?: number | null }
-      | undefined;
+      { exitCode: number; signal?: number | null } | undefined;
 
     try {
       if (abortSignal.aborted) {

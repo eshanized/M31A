@@ -308,8 +308,7 @@ export function validateSettings(data: unknown): {
 }
 
 export type SettingValueValidationResult =
-  | { valid: true; value: unknown }
-  | { valid: false; error: string };
+  { valid: true; value: unknown } | { valid: false; error: string };
 
 /**
  * Validates a single setting value against its SettingDefinition and Zod schema.

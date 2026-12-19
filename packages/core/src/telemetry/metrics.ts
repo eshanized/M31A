@@ -287,10 +287,7 @@ const COUNTER_DEFINITIONS = {
       session_mode: 'persistent' | 'isolated' | 'existing';
       headless: boolean;
       error_type:
-        | 'profile_locked'
-        | 'timeout'
-        | 'connection_refused'
-        | 'unknown';
+        'profile_locked' | 'timeout' | 'connection_refused' | 'unknown';
     },
   },
   [BROWSER_AGENT_TOOLS_MISSING_SEMANTIC]: {
@@ -1302,10 +1299,7 @@ export function recordBrowserAgentConnection(
     headless: boolean;
     success: boolean;
     error_type?:
-      | 'profile_locked'
-      | 'timeout'
-      | 'connection_refused'
-      | 'unknown';
+      'profile_locked' | 'timeout' | 'connection_refused' | 'unknown';
     tool_count?: number;
   },
 ): void {

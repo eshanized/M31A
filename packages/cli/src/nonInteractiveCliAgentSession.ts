@@ -91,9 +91,8 @@ export async function runNonInteractive({
     });
 
     if (process.env['M31A_ACTIVITY_LOG_TARGET']) {
-      const { setupInitialActivityLogger } = await import(
-        './utils/devtoolsService.js'
-      );
+      const { setupInitialActivityLogger } =
+        await import('./utils/devtoolsService.js');
       setupInitialActivityLogger(config);
     }
 
@@ -128,8 +127,8 @@ export async function runNonInteractive({
     let stdinWasRaw = false;
     let rl: readline.Interface | null = null;
     let keypressHandler:
-      | ((str: string, key: { name?: string; ctrl?: boolean }) => void)
-      | null = null;
+      ((str: string, key: { name?: string; ctrl?: boolean }) => void) | null =
+      null;
 
     const handleStdoutError = (err: NodeJS.ErrnoException) => {
       if (err.code === 'EPIPE') {

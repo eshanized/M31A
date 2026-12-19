@@ -158,11 +158,7 @@ export async function clearProviderApiKey(
 }
 
 export type ResolvedApiKeySource =
-  | 'explicit'
-  | 'env'
-  | 'storage'
-  | 'config'
-  | 'none';
+  'explicit' | 'env' | 'storage' | 'config' | 'none';
 
 export interface ResolveProviderApiKeyOptions {
   explicitApiKey?: string;

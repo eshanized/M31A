@@ -83,8 +83,7 @@ describe('Icon fallback, compatibility modes, and accessibility', () => {
   });
 
   it('preserves Bengali, Hindi, international filenames, and user/model emojis across icon modes', async () => {
-    const multilingualSample =
-      'বাংলা বাংলায় · हिन्दी पाठ · ফাইল-फ़ाइल.ts · 🎉🚀';
+    const multilingualSample = 'বাংলা বাংলায় · हिन्दी पाठ · ফাইল-फ़ाइल.ts · 🎉🚀';
     const settings = createMockSettings({ ui: { iconMode: 'ascii' } });
     const { lastFrame, unmount } = await renderWithProviders(
       <Text>

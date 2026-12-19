@@ -201,9 +201,8 @@ export async function toggleDevToolsPanel(
   }
 
   try {
-    const { openBrowserSecurely, shouldLaunchBrowser } = await import(
-      '@m31a/core'
-    );
+    const { openBrowserSecurely, shouldLaunchBrowser } =
+      await import('@m31a/core');
     const url = await startDevToolsServer(config);
     if (shouldLaunchBrowser()) {
       try {

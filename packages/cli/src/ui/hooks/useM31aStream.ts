@@ -1556,8 +1556,7 @@ export const useM31aStream = (
             {
               // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion
               type: pendingHistoryItemRef.current?.type as
-                | 'm31a'
-                | 'm31a_content',
+                'm31a' | 'm31a_content',
               text: beforeText,
             },
             userMessageTimestamp,
@@ -2558,8 +2557,7 @@ export const useM31aStream = (
 
             if (isTerminalState) {
               const completedOrCancelledCall = tc as
-                | TrackedCompletedToolCall
-                | TrackedCancelledToolCall;
+                TrackedCompletedToolCall | TrackedCancelledToolCall;
               return (
                 completedOrCancelledCall.response?.responseParts !== undefined
               );
