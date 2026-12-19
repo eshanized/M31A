@@ -48,7 +48,7 @@ before invoking esbuild.
 
 ## Sandbox image
 
-`npm run build:sandbox` builds `ghcr.io/eshanized/m31a-sandbox:2.5.1` from the
+`npm run build:sandbox` builds `ghcr.io/eshanized/m31a-sandbox:2.6.0` from the
 root `Dockerfile`. The container sandbox workflow is documented in
 [Sandboxing](/en/guides/sandboxing).
 

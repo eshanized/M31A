@@ -10,7 +10,7 @@ recording human acceptance.
 
 ## Prerequisites
 
-- M31A `2.5.1` installed and authenticated (see
+- M31A `2.6.0` installed and authenticated (see
   [Installation](/en/getting-started/installation) and
   [Authentication](/en/getting-started/authentication)).
 - A Git repository with a passing test or lint command.

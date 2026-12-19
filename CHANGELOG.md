@@ -8,6 +8,8 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [v2.6.0] - 2026-12-19
+
 ### Added
 
 - **RapidRouter built-in provider (`@m31a/core`, `@m31a/cli`, `docs/`,
@@ -64,6 +66,40 @@ and this project adheres to
   declare optional lowercase applicability tags (stacks and intents) in
   `SKILL.md` frontmatter. The loader normalizes and validates them in both the
   YAML and fallback parsers; skills without the field behave exactly as before.
+- **Context archival before compaction (`@m31a/core`, `#163`):** Canonical
+  messages — including binary content, preserved as masked evidence with an
+  omitted-binary placeholder — are archived before compaction mutates the active
+  history, and archive failure leaves the active history intact. Graph snapshots
+  now fail closed, legacy compression snapshots are validated, full async
+  snapshot draft ancestry is retained across session forks and same-id history
+  rewrites, async deltas summarize only uncovered graph nodes, and metadata-only
+  loads omit archive bodies instead of hydrating them.
+- **Streaming file-system reads (`@m31a/core`, `@m31a/cli`, `#201`):** Extended
+  `FileSystemService` with streaming, BOM-aware text range reads. The standard,
+  sandboxed, and ACP backends implement range and binary capability reads, and
+  `read_file`, the multi-file reader, and ACP session direct reads now honor the
+  configured backend instead of bypassing it. Large files stream in bounded
+  ranges with truncation metadata (including when the total line count is
+  unknown) and `start_line`/`end_line` guidance instead of being loaded whole.
+- **Skill Activity in the sidebar (`@m31a/core`, `@m31a/cli`, `#199`, `#203`):**
+  Session-level skill activity is persisted and correlated across turns and
+  subagents, exposed per turn, and shown in a configurable sidebar section so
+  advertised and activated skills are visible at a glance.
+- **Live MCP status in the sidebar (`@m31a/core`, `@m31a/cli`, `#154`):** The
+  sidebar gained a live MCP status section reporting server readiness and
+  invocation activity, honoring the consolidated administrator/user/workspace
+  scope policies and recording administrator server provenance.
+- **Absolute context usage in the sidebar (`@m31a/cli`, `#155`):** The sidebar
+  context usage shows absolute used, total, and remaining token figures derived
+  from the resolved model token limit, degrading to percentage-only at narrow
+  widths and when the limit is unknown; the minimal footer keeps its legacy
+  percentage-only rendering.
+- **Standardized Nerd Font terminal icons (`@m31a/cli`, `docs/`, `#206`):**
+  Terminal icons across the CLI, MCP, and remote surfaces are standardized on
+  Nerd Font glyphs complementing the bundled Cascadia Mono NF font. The new
+  `ui.iconMode` setting (`nerd-font` by default, or `ascii` via
+  `M31A_ICON_MODE`) switches every icon to plain ASCII equivalents on terminals
+  without Nerd Font support.
 
 ### Changed
 
@@ -83,6 +119,27 @@ and this project adheres to
   profile are annotated `[Matches project]` in both the CLI and TUI, and the
   start-screen/status skill counts include enabled built-ins. Built-in skills
   are still not exposed as slash commands, so the command palette is unchanged.
+- **Consolidated system prompt policies (`@m31a/core`, `docs/`, `#204`):**
+  Primary memory is rendered once through the typed `runtime_context` envelope
+  (with envelope escaping covered by regression tests), and the delegation,
+  post-edit, topic, and verification policies are consolidated so assembled
+  prompts no longer inject duplicate context. A post-edit response behavior eval
+  was added, and `M31A_SYSTEM_MD` is now documented in English, Hindi, and
+  Bangla as an operator extension.
+- **Complete generated settings and shortcut references (`docs/`, `scripts/`,
+  `#190`):** The generated settings index and keybindings/shortcuts reference
+  are now published completely for English, Hindi, and Bangla, localized
+  shortcuts are aligned with the current command registry, and documentation
+  coverage and localization gaps (including the localized OpenRouter quota
+  guide) are closed. Docs validation builds `@m31a/core` first and captures the
+  generated references during the check.
+- **Per-turn latency reduced (`@m31a/core`, `#167`):** The history masking hot
+  path caches already-masked probes per part (validated by response-object
+  identity) so unchanged histories are not re-serialized and re-scanned every
+  turn. Compression timing is split out of context preparation, generation spans
+  report time-to-first-token, total generation time, and retry count, and the
+  compression verifier emits a no-changes sentinel instead of regenerating the
+  full snapshot when nothing is missing.
 
 ### Removed
 
@@ -121,6 +178,27 @@ and this project adheres to
   longer count as framework mentions, and the profile-only advertisement
   fallback no longer surfaces unrelated domains (database, mobile, DevOps,
   documentation, testing) from project evidence alone.
+- **Shell cancellation races and team lifecycle invariants (`@m31a/core`,
+  `#158`, `#197`):** Login-shell probe cancellation races (including
+  already-aborted resolver entry paths) are eliminated with hoisted probe
+  handlers, cancellation propagates through shell preparation to PTY-backed
+  execution, and PTY abort cleanup runs exactly once. Agent-team service and
+  store lifecycle invariants are hardened to match.
+- **Skill activation hardening (`@m31a/core`, `@m31a/cli`):** Skill preparation
+  and activation now enforce workspace trust, apply activation transactionally
+  under budgets, and escape XML boundaries in prepared skill content.
+- **Remote-agent isolation and workspace integrity (`@m31a/core`, `#159`):**
+  Remote (A2A) conversation state is scoped by parent M31A session and
+  serialized per scoped key. Engineering task verification now uses task-scoped
+  evidence only, recomputes Work Package verification from all tasks, and
+  rejects executor-produced evidence; direct verified transitions enforce the
+  same freshness/independence gate, human-acceptance policy cannot be relaxed by
+  callers, and verifier identity derives from trusted session context instead of
+  tool parameters. Dependency readiness is reconciled both ways, milestone
+  cycles are detected, validation processes honor abort signals with bounded
+  SIGTERM-to-SIGKILL tree termination and a distinct cancelled outcome,
+  fingerprints are never truncated (legacy incomplete records are stale), and
+  `complete_task` is enforced as exclusive in the local executor.
 
 ## [v2.5.1] - 2026-12-14
 
