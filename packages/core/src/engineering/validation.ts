@@ -16,7 +16,11 @@ import {
 } from '../utils/paths.js';
 import { redactSecrets, sha256Hex } from './io.js';
 import type { EngineeringRuntimeStore } from './runtimeStore.js';
-import type { CanonicalTaskService } from './taskLifecycle.js';
+import {
+  getTaskExecutorIds,
+  isValidationScopedToTask,
+  type CanonicalTaskService,
+} from './taskLifecycle.js';
 import {
   ValidationEvidenceRecordSchema,
   type ValidationEvidenceRecord,
@@ -37,6 +41,7 @@ export interface RunValidationCheckInput {
   inputPaths?: string[];
   timeoutMs?: number;
   skipReason?: string;
+  abortSignal?: AbortSignal;
 }
 
 export interface StaleValidationEntry {
@@ -79,40 +84,140 @@ const DEFAULT_CONFIG_PATTERNS = [
 ];
 
 const MAX_OUTPUT_EXCERPT_CHARS = 8000;
-const MAX_FINGERPRINT_FILES = 500;
+/** Bounded grace between SIGTERM and SIGKILL escalation during termination. */
+export const VALIDATION_KILL_GRACE_MS = 1000;
+
+function terminateProcessTree(
+  child: ReturnType<typeof spawn>,
+  force: boolean,
+): void {
+  const pid = child.pid;
+  if (pid === undefined) return;
+  const signal = force ? 'SIGKILL' : 'SIGTERM';
+  if (process.platform === 'win32') {
+    // Windows has no reliable graceful group signal: taskkill without /F
+    // fails for many console children and can orphan descendants. Force-
+    // killing the whole tree (/T /F) is the bounded, reliable primitive.
+    const args = ['/PID', String(pid), '/T', '/F'];
+    try {
+      const killer = spawn('taskkill', args, {
+        stdio: 'ignore',
+        windowsHide: true,
+      });
+      killer.on('error', () => {});
+    } catch {
+      // Fall through to direct kill below.
+      try {
+        child.kill(signal);
+      } catch {
+        /* already gone */
+      }
+    }
+    return;
+  }
+  try {
+    // Child was spawned detached: it leads its own process group, so a
+    // negative pid signals the whole group, including descendants.
+    process.kill(-pid, signal);
+  } catch {
+    try {
+      child.kill(signal);
+    } catch {
+      /* already gone */
+    }
+  }
+}
 
 function runProcess(
   command: string,
   args: string[] | undefined,
   cwd: string,
   timeoutMs: number,
+  abortSignal?: AbortSignal,
 ): Promise<{
   exitCode: number | null;
   output: string;
   timedOut: boolean;
+  aborted: boolean;
   spawnErrorCode?: string;
 }> {
   return new Promise((resolve) => {
+    let stdout = '';
+    let stderr = '';
+    let timedOut = false;
+    let aborted = false;
+
+    if (abortSignal?.aborted) {
+      resolve({ exitCode: null, output: '', timedOut: false, aborted: true });
+      return;
+    }
+
     const useDirectArgs = Array.isArray(args);
     const child = useDirectArgs
       ? spawn(command, args, {
           cwd,
           shell: false,
+          detached: process.platform !== 'win32',
           stdio: ['ignore', 'pipe', 'pipe'],
         })
       : spawn(command, {
           cwd,
           shell: true,
+          detached: process.platform !== 'win32',
           stdio: ['ignore', 'pipe', 'pipe'],
         });
 
-    let stdout = '';
-    let stderr = '';
-    let timedOut = false;
+    let settled = false;
+    let terminating = false;
+    let escalationTimer: NodeJS.Timeout | undefined;
+    let hardTimer: NodeJS.Timeout | undefined;
 
-    const timer = setTimeout(() => {
+    const finish = (result: {
+      exitCode: number | null;
+      output: string;
+      timedOut: boolean;
+      aborted: boolean;
+      spawnErrorCode?: string;
+    }) => {
+      if (settled) return;
+      settled = true;
+      if (timeoutTimer) clearTimeout(timeoutTimer);
+      if (escalationTimer) clearTimeout(escalationTimer);
+      if (hardTimer) clearTimeout(hardTimer);
+      abortSignal?.removeEventListener('abort', onAbort);
+      resolve(result);
+    };
+
+    const beginTerminate = () => {
+      if (terminating || settled) return;
+      terminating = true;
+      terminateProcessTree(child, false);
+      escalationTimer = setTimeout(() => {
+        terminateProcessTree(child, true);
+        // Guaranteed bound: even if 'close' never fires (e.g. a descendant
+        // holds stdio open), resolve after SIGKILL + one grace period.
+        hardTimer = setTimeout(() => {
+          child.stdout?.destroy();
+          child.stderr?.destroy();
+          finish({
+            exitCode: null,
+            output: `${stdout}\n${stderr}`.trim(),
+            timedOut,
+            aborted,
+          });
+        }, VALIDATION_KILL_GRACE_MS);
+      }, VALIDATION_KILL_GRACE_MS);
+    };
+
+    const onAbort = () => {
+      aborted = true;
+      beginTerminate();
+    };
+    abortSignal?.addEventListener('abort', onAbort, { once: true });
+
+    const timeoutTimer = setTimeout(() => {
       timedOut = true;
-      child.kill('SIGTERM');
+      beginTerminate();
     }, timeoutMs);
 
     child.stdout?.on('data', (chunk: Buffer | string) => {
@@ -130,21 +235,21 @@ function runProcess(
     });
 
     child.on('error', (error: NodeJS.ErrnoException) => {
-      clearTimeout(timer);
-      resolve({
+      finish({
         exitCode: null,
         output: `${stdout}\n${stderr}\n${error.message}`.trim(),
         timedOut,
+        aborted,
         spawnErrorCode: error.code,
       });
     });
 
     child.on('close', (code) => {
-      clearTimeout(timer);
-      resolve({
+      finish({
         exitCode: code,
         output: `${stdout}\n${stderr}`.trim(),
         timedOut,
+        aborted,
       });
     });
   });
@@ -222,11 +327,12 @@ function collectFingerprintFiles(
     }
   }
 
-  return [...candidates].sort().slice(0, MAX_FINGERPRINT_FILES);
+  // Never truncate: a partial fingerprint must never be treated as
+  // complete evidence. Every discovered relevant file is fingerprinted.
+  return [...candidates].sort();
 }
 
 function walkDir(dir: string, projectRoot: string, results: Set<string>): void {
-  if (results.size >= MAX_FINGERPRINT_FILES) return;
   let entries: fs.Dirent[];
   try {
     entries = fs.readdirSync(dir, { withFileTypes: true });
@@ -234,7 +340,6 @@ function walkDir(dir: string, projectRoot: string, results: Set<string>): void {
     return;
   }
   for (const entry of entries) {
-    if (results.size >= MAX_FINGERPRINT_FILES) break;
     if (entry.isSymbolicLink()) continue;
     if (
       entry.name === '.git' ||
@@ -262,7 +367,18 @@ export class ValidationService {
     private readonly projectRoot: string,
     private readonly runtimeStore: EngineeringRuntimeStore,
     private readonly taskService: CanonicalTaskService,
-  ) {}
+    /**
+     * Trusted source of the executing principal identity (e.g. the M31A
+     * session id from Config). When configured, runCheck binds evidence to
+     * it instead of any caller/model-supplied verifier string.
+     */
+    private readonly verifierIdProvider?: () => string,
+  ) {
+    // Authoritative freshness gate for direct verified transitions.
+    this.taskService.setEvidenceFreshnessChecker(
+      async (record) => !(await this.checkValidationStaleness(record)).stale,
+    );
+  }
 
   async computeFingerprint(
     inputPaths: readonly string[] = [],
@@ -293,6 +409,8 @@ export class ValidationService {
       ...(gitState.gitHead ? { gitHead: gitState.gitHead } : {}),
       gitDirty: gitState.gitDirty,
       inputFiles,
+      truncated: false,
+      totalFileCount: inputFiles.length,
       computedAt: new Date().toISOString(),
     };
   }
@@ -315,7 +433,13 @@ export class ValidationService {
     ];
 
     const fingerprint = await this.computeFingerprint(effectiveInputPaths);
-    const verifierId = input.verifierId ?? 'm31a-independent-verifier';
+    // Provenance: an explicit identity is only honored from trusted
+    // service-internal callers; the model-facing tool never forwards one,
+    // so evidence is bound to the configured trusted principal instead.
+    const verifierId =
+      input.verifierId ??
+      this.verifierIdProvider?.() ??
+      'm31a-independent-verifier';
 
     let exitCode: number | null = null;
     let outcome: ValidationOutcome;
@@ -330,10 +454,13 @@ export class ValidationService {
         input.args,
         this.projectRoot,
         input.timeoutMs ?? 60_000,
+        input.abortSignal,
       );
       exitCode = execRes.exitCode;
       rawOutput = execRes.output;
-      if (execRes.spawnErrorCode === 'ENOENT') {
+      if (execRes.aborted) {
+        outcome = 'cancelled';
+      } else if (execRes.spawnErrorCode === 'ENOENT') {
         outcome = 'unavailable';
       } else if (execRes.timedOut) {
         outcome = 'inconclusive';
@@ -414,20 +541,30 @@ export class ValidationService {
     if (!task) {
       throw new Error(`Canonical task '${taskId}' not found.`);
     }
-    if (task.assignee && task.assignee === verifierId) {
+    const executorIds = getTaskExecutorIds(task);
+    if (executorIds.has(verifierId)) {
       throw new Error(
         `Independent verification violated: verifier '${verifierId}' cannot be the same as task executor '${task.assignee}'.`,
       );
     }
 
-    const candidates = Object.values(state.validations).filter(
-      (v) => v.taskId === taskId || v.workPackageId === task.workPackageId,
+    // Task-scoped evidence for a different task never counts here;
+    // Work-Package-scoped records (no taskId) intentionally do.
+    const candidates = Object.values(state.validations).filter((v) =>
+      isValidationScopedToTask(v, task),
     );
     const staleValidationIds: string[] = [];
     const freshPassingIds: string[] = [];
     const failedChecks: string[] = [];
+    const executorProducedIds: string[] = [];
 
     for (const val of candidates) {
+      // Provenance: evidence produced by the task executor cannot satisfy
+      // independent verification, regardless of the identity claimed now.
+      if (executorIds.has(val.environment.verifierId)) {
+        executorProducedIds.push(val.id);
+        continue;
+      }
       const staleInfo = await this.checkValidationStaleness(val);
       if (staleInfo.stale) {
         staleValidationIds.push(val.id);
@@ -438,7 +575,8 @@ export class ValidationService {
       } else if (
         val.outcome === 'failed' ||
         val.outcome === 'unavailable' ||
-        val.outcome === 'inconclusive'
+        val.outcome === 'inconclusive' ||
+        val.outcome === 'cancelled'
       ) {
         failedChecks.push(`${val.id}:${val.outcome}`);
       }
@@ -461,24 +599,69 @@ export class ValidationService {
         reason:
           staleValidationIds.length > 0
             ? `All prior validation evidence is stale (${staleValidationIds.join(', ')}); re-run validation.`
-            : 'No passing validation evidence recorded for this task.',
+            : executorProducedIds.length > 0
+              ? `All passing validation evidence was produced by the task executor (${executorProducedIds.join(', ')}); independent verification evidence is required.`
+              : 'No passing validation evidence recorded for this task.',
       };
     }
 
     const updated = await this.taskService.transitionTask(taskId, 'verified', {
       validationIds: freshPassingIds,
+      verifierId,
       completionEvidence: freshPassingIds.map(
         (id) => `Verified by ${verifierId} via ${id}`,
       ),
     });
 
+    // Recompute Work Package verification from ALL of its tasks: the WP
+    // (and its acceptance criteria) is verified only when every task is
+    // verified/completed with its own fresh, independent evidence.
+    const refreshed = await this.runtimeStore.load();
+    const wpTasks = Object.values(refreshed.tasks).filter(
+      (t) => t.workPackageId === updated.workPackageId,
+    );
+    let allTasksVerified = wpTasks.length > 0;
+    for (const t of wpTasks) {
+      if (t.status !== 'verified' && t.status !== 'completed') {
+        allTasksVerified = false;
+        break;
+      }
+      const tExecutorIds = getTaskExecutorIds(t);
+      const tCandidates = Object.values(refreshed.validations).filter(
+        (v) =>
+          isValidationScopedToTask(v, t) &&
+          v.outcome === 'passed' &&
+          !tExecutorIds.has(v.environment.verifierId),
+      );
+      let hasFresh = false;
+      for (const v of tCandidates) {
+        if (!(await this.checkValidationStaleness(v)).stale) {
+          hasFresh = true;
+          break;
+        }
+      }
+      if (!hasFresh) {
+        allTasksVerified = false;
+        break;
+      }
+    }
+
     await this.runtimeStore.update((draft) => {
       const wp = draft.workPackages[updated.workPackageId];
       if (wp) {
-        for (const ac of wp.acceptanceCriteria) {
-          ac.status = 'verified';
+        if (allTasksVerified) {
+          for (const ac of wp.acceptanceCriteria) {
+            ac.status = 'verified';
+          }
+          wp.status = 'verified';
+        } else if (wp.status === 'verified') {
+          wp.status = 'needs_review';
+          for (const ac of wp.acceptanceCriteria) {
+            if (ac.status === 'verified') {
+              ac.status = 'unverified';
+            }
+          }
         }
-        wp.status = 'verified';
         wp.updatedAt = new Date().toISOString();
       }
     });
@@ -498,13 +681,6 @@ export class ValidationService {
   }> {
     const trackedPaths = record.fingerprint.inputFiles.map((f) => f.path);
     const currentFp = await this.computeFingerprint(trackedPaths);
-    if (currentFp.digest === record.fingerprint.digest) {
-      return {
-        stale: false,
-        currentDigest: currentFp.digest,
-        changedFiles: [],
-      };
-    }
 
     const oldMap = new Map(
       record.fingerprint.inputFiles.map((f) => [f.path, f.sha256]),
@@ -514,6 +690,24 @@ export class ValidationService {
     const changedFiles = [...allPaths]
       .filter((p) => oldMap.get(p) !== newMap.get(p))
       .sort();
+
+    // Incomplete fingerprints (including legacy records that predate the
+    // completeness flag) can never be treated as fresh evidence.
+    if (record.fingerprint.truncated) {
+      return {
+        stale: true,
+        currentDigest: currentFp.digest,
+        changedFiles,
+      };
+    }
+
+    if (currentFp.digest === record.fingerprint.digest) {
+      return {
+        stale: false,
+        currentDigest: currentFp.digest,
+        changedFiles: [],
+      };
+    }
 
     return {
       stale: true,

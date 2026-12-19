@@ -386,7 +386,8 @@ const TransitionTaskPayloadSchema = z.object({
   assignee: z.string().optional(),
   validationIds: z.array(z.string()).optional(),
   completionEvidence: z.array(z.string()).optional(),
-  requireHumanAcceptance: z.boolean().optional(),
+  // NOTE: no requireHumanAcceptance field — persisted milestone policy is
+  // non-relaxable and must never be weakened by tool/model parameters.
 });
 
 const TaskIdPayloadSchema = z.object({
@@ -507,11 +508,25 @@ class SpaceManageInvocation extends BaseToolInvocation<
       }
       case 'transition_task': {
         const parsed = TransitionTaskPayloadSchema.parse(rawPayload);
-        result = await svc.tasks.transitionTask(
-          parsed.taskId,
-          parsed.targetStatus,
-          parsed,
-        );
+        if (parsed.targetStatus === 'verified') {
+          // Verified transitions go through the single authoritative
+          // verification path (freshness + independence + provenance),
+          // with verifier identity derived from trusted session context.
+          const trustedVerifierId =
+            typeof this.config.getSessionId === 'function'
+              ? this.config.getSessionId()
+              : 'm31a-independent-verifier';
+          result = await svc.validation.verifyTaskWithEvidence(
+            parsed.taskId,
+            trustedVerifierId,
+          );
+        } else {
+          result = await svc.tasks.transitionTask(
+            parsed.taskId,
+            parsed.targetStatus,
+            parsed,
+          );
+        }
         break;
       }
       case 'retry_task': {
@@ -597,7 +612,8 @@ export interface SpaceValidateParams {
   task_id?: string;
   work_package_id?: string;
   milestone_id?: string;
-  verifier_id?: string;
+  // No verifier_id: verifier identity is derived from trusted session
+  // context in Config, never from model-supplied parameters.
   input_paths?: string[];
   skip_reason?: string;
 }
@@ -620,9 +636,13 @@ class SpaceValidateInvocation extends BaseToolInvocation<
     return `Validate Engineering Lifecycle (${this.params.action})`;
   }
 
-  async execute(_options: ExecuteOptions): Promise<ToolResult> {
+  async execute(options: ExecuteOptions): Promise<ToolResult> {
     const svc = this.config.getEngineeringService();
     let result: unknown;
+    const trustedVerifierId =
+      typeof this.config.getSessionId === 'function'
+        ? this.config.getSessionId()
+        : 'm31a-independent-verifier';
 
     switch (this.params.action) {
       case 'run_check': {
@@ -644,9 +664,10 @@ class SpaceValidateInvocation extends BaseToolInvocation<
           taskId: this.params.task_id,
           workPackageId: this.params.work_package_id,
           milestoneId: this.params.milestone_id,
-          verifierId: this.params.verifier_id,
+          verifierId: trustedVerifierId,
           inputPaths: this.params.input_paths,
           skipReason: this.params.skip_reason,
+          abortSignal: options.abortSignal,
         });
         break;
       }
@@ -663,7 +684,7 @@ class SpaceValidateInvocation extends BaseToolInvocation<
         }
         result = await svc.validation.verifyTaskWithEvidence(
           this.params.task_id,
-          this.params.verifier_id ?? 'm31a-independent-verifier',
+          trustedVerifierId,
         );
         break;
       }

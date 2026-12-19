@@ -25,7 +25,10 @@ import { extractIdsFromResponse, A2AResultReassembler } from './a2aUtils.js';
 import type { AuthenticationHandler } from '@a2a-js/sdk/client';
 import { debugLogger } from '../utils/debugLogger.js';
 import { A2AAuthProviderFactory } from './auth-provider/factory.js';
-import { formatRemoteExecutionError } from './subagent-invocation-utils.js';
+import {
+  KeyedAsyncLock,
+  formatRemoteExecutionError,
+} from './subagent-invocation-utils.js';
 import { wrapUntrusted } from '../utils/textUtils.js';
 import {
   containsClarificationMarker,
@@ -45,11 +48,24 @@ export class RemoteAgentInvocation extends BaseToolInvocation<
   RemoteAgentInputs,
   ToolResult
 > {
-  // Persist state across ephemeral invocation instances.
+  // Persist state across ephemeral invocation instances, scoped to the
+  // owning M31A session plus agent name and target endpoint so that
+  // independent parent sessions never share an A2A conversation.
   private static readonly sessionState = new Map<
     string,
     { contextId?: string; taskId?: string }
   >();
+  // Serializes load/persist of A2A ids per scoped key: overlapping calls
+  // within one parent session for one agent run sequentially, so a slower
+  // earlier call can never overwrite a newer call's state.
+  private static readonly sessionLock = new KeyedAsyncLock();
+
+  private sessionKey(): string {
+    const parentSessionId =
+      this.context.config.getSessionId?.() ?? 'unknown-session';
+    const url = getRemoteAgentTargetUrl(this.definition);
+    return `${parentSessionId}::${this.definition.name}::${url ?? ''}`;
+  }
   // State for the ongoing conversation with the remote agent
   private contextId: string | undefined;
   private taskId: string | undefined;
@@ -137,7 +153,19 @@ export class RemoteAgentInvocation extends BaseToolInvocation<
   }
 
   async execute(options: ExecuteOptions): Promise<ToolResult> {
+    const release = await RemoteAgentInvocation.sessionLock.acquire(
+      this.sessionKey(),
+    );
+    try {
+      return await this.executeLocked(options);
+    } finally {
+      release();
+    }
+  }
+
+  private async executeLocked(options: ExecuteOptions): Promise<ToolResult> {
     const { abortSignal: _signal, updateOutput } = options;
+    const stateKey = this.sessionKey();
     // 1. Ensure the agent is loaded (cached by manager)
     // We assume the user has provided an access token via some mechanism (TODO),
     // or we rely on ADC.
@@ -160,9 +188,7 @@ export class RemoteAgentInvocation extends BaseToolInvocation<
         });
       }
 
-      const priorState = RemoteAgentInvocation.sessionState.get(
-        this.definition.name,
-      );
+      const priorState = RemoteAgentInvocation.sessionState.get(stateKey);
       if (priorState) {
         this.contextId = priorState.contextId;
         this.taskId = priorState.taskId;
@@ -318,7 +344,7 @@ export class RemoteAgentInvocation extends BaseToolInvocation<
       };
     } finally {
       // Persist state even on partial failures or aborts to maintain conversational continuity.
-      RemoteAgentInvocation.sessionState.set(this.definition.name, {
+      RemoteAgentInvocation.sessionState.set(stateKey, {
         contextId: this.contextId,
         taskId: this.taskId,
       });

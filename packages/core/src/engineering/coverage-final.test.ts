@@ -378,13 +378,24 @@ describe('Engineering Workspace Remaining Branch Coverage', () => {
         validationIds: [wpOnlyVal.id],
       });
 
-      // Completed blocked by human acceptance, then overridden explicitly
+      // Completed blocked by human acceptance; a caller cannot relax the
+      // persisted milestone policy by passing requireHumanAcceptance: false
       await expect(
         svc.tasks.transitionTask(tNoPath.id, 'completed'),
       ).rejects.toThrow(/requires explicit human acceptance/);
-      await svc.tasks.transitionTask(tNoPath.id, 'completed', {
-        requireHumanAcceptance: false,
+      await expect(
+        svc.tasks.transitionTask(tNoPath.id, 'completed', {
+          requireHumanAcceptance: false,
+        }),
+      ).rejects.toThrow(/requires explicit human acceptance/);
+      await svc.acceptance.recordAcceptance({
+        targetKind: 'task',
+        targetId: tNoPath.id,
+        decision: 'accepted',
+        reviewer: 'qa',
+        rationale: 'Accepted for coverage',
       });
+      await svc.tasks.transitionTask(tNoPath.id, 'completed');
       // Transitioning from 'completed' (Allowed: none)
       await expect(
         svc.tasks.transitionTask(tNoPath.id, 'ready'),
@@ -972,7 +983,11 @@ describe('Engineering Workspace Remaining Branch Coverage', () => {
     await fs.promises.chmod(path.join(valRepo, 'src', 'locked'), 0o000);
     try {
       const fp = await svc.validation.computeFingerprint([]);
-      expect(fp.inputFiles.length).toBeLessThanOrEqual(500);
+      // Fingerprints are never truncated: all discovered files are included
+      // and completeness is recorded explicitly.
+      expect(fp.inputFiles.length).toBeGreaterThan(500);
+      expect(fp.truncated).toBe(false);
+      expect(fp.totalFileCount).toBe(fp.inputFiles.length);
     } finally {
       await fs.promises.chmod(path.join(valRepo, 'src', 'locked'), 0o755);
     }

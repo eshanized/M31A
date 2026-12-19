@@ -46,6 +46,12 @@ export interface EngineeringLifecycleServiceOptions {
   storage: Storage;
   impactService?: ImpactService;
   worktreeService?: WorktreeService;
+  /**
+   * Trusted source of the executing principal identity for validation
+   * provenance (e.g. the M31A session id). Model/tool callers cannot
+   * override the identity derived from this provider.
+   */
+  verifierIdProvider?: () => string;
 }
 
 export interface ProjectInitializationOptions {
@@ -132,6 +138,7 @@ export class EngineeringLifecycleService {
       this.paths.projectRoot,
       this.runtimeStore,
       this.tasks,
+      options.verifierIdProvider,
     );
     this.acceptance = new AcceptanceService(
       this.runtimeStore,

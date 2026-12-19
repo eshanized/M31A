@@ -3099,6 +3099,9 @@ export class Config implements McpContext, AgentLoopContext {
         storage: this.storage,
         impactService: this.getImpactService(),
         worktreeService: new WorktreeService(this.getProjectRoot()),
+        // Validation provenance binds to the trusted session identity,
+        // never to a model-supplied verifier string.
+        verifierIdProvider: () => this.getSessionId(),
       });
     }
     return this.engineeringService;

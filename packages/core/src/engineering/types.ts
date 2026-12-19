@@ -456,6 +456,7 @@ export const ValidationOutcomeSchema = z.enum([
   'skipped',
   'unavailable',
   'inconclusive',
+  'cancelled',
 ]);
 export type ValidationOutcome = z.infer<typeof ValidationOutcomeSchema>;
 
@@ -470,6 +471,11 @@ export const ValidationFingerprintSchema = z.object({
       sha256: z.string().min(1),
     }),
   ),
+  // Fail-closed default: records persisted before completeness was tracked
+  // may have been silently truncated (historical 500-file cap), so a missing
+  // flag must be treated as incomplete, never as complete.
+  truncated: z.boolean().default(true),
+  totalFileCount: z.number().int().nonnegative().optional(),
   computedAt: z.string().min(1),
 });
 export type ValidationFingerprint = z.infer<typeof ValidationFingerprintSchema>;

@@ -2195,28 +2195,23 @@ describe('LocalAgentExecutor', () => {
             data: { taskCompleted: true, submittedOutput: 'first' },
           },
         },
-        {
-          status: 'success',
-          request: {
-            callId: 'call2',
-            name: COMPLETE_TASK_TOOL_NAME,
-            args: { result: 'second' },
-            prompt_id: 'p1',
-          },
-          response: {
-            resultDisplay: 'ok',
-            responseParts: [],
-            data: { taskCompleted: true, submittedOutput: 'second' },
-          },
-        },
       ]);
 
       const output = await executor.run({ goal: 'Dup test' }, signal);
 
       expect(mockSendMessageStream).toHaveBeenCalledTimes(1);
       expect(mockScheduleAgentTools).toHaveBeenCalledTimes(1);
+      // Only the first complete_task is scheduled; the duplicate is refused
+      // by the executor before scheduling (completion exclusivity).
+      const scheduledRequests = (
+        mockScheduleAgentTools.mock.calls[0]?.[1] as unknown as Array<{
+          callId: string;
+          name: string;
+        }>
+      ).map((r) => r.callId);
+      expect(scheduledRequests).toEqual(['call1']);
       expect(output.terminate_reason).toBe(AgentTerminateMode.GOAL);
-      // In current impl, the first successful complete_task in the batch is respected.
+      // The first successful complete_task in the batch is respected.
       expect(output.result).toBe('first');
 
       const completions = activities.filter(
@@ -2224,7 +2219,70 @@ describe('LocalAgentExecutor', () => {
           a.type === 'TOOL_CALL_END' &&
           a.data['name'] === COMPLETE_TASK_TOOL_NAME,
       );
-      expect(completions).toHaveLength(2);
+      expect(completions).toHaveLength(1);
+    });
+
+    it('should refuse side-effecting tools mixed with complete_task in the same turn', async () => {
+      const definition = createTestDefinition([LS_TOOL_NAME]);
+      const executor = await LocalAgentExecutor.create(
+        definition,
+        mockConfig,
+        onActivity,
+      );
+
+      // Turn 1: ordinary tool call alongside complete_task in one response.
+      mockModelResponse([
+        {
+          name: LS_TOOL_NAME,
+          args: { path: '/a' },
+          id: 'c1',
+        },
+        {
+          name: COMPLETE_TASK_TOOL_NAME,
+          args: { result: 'finished' },
+          id: 'call-complete',
+        },
+      ]);
+
+      mockScheduleAgentTools.mockImplementationOnce(
+        async (
+          _config: unknown,
+          requests: Array<{
+            callId: string;
+            name: string;
+            args: { result?: string };
+            prompt_id: string;
+          }>,
+        ) =>
+          requests.map((req) => ({
+            status: 'success' as const,
+            request: req,
+            response: {
+              resultDisplay: 'ok',
+              responseParts: [],
+              data:
+                req.name === COMPLETE_TASK_TOOL_NAME
+                  ? {
+                      taskCompleted: true,
+                      submittedOutput: req.args.result ?? '',
+                    }
+                  : undefined,
+            },
+          })),
+      );
+
+      const output = await executor.run({ goal: 'Mixed test' }, signal);
+
+      expect(output.terminate_reason).toBe(AgentTerminateMode.GOAL);
+      expect(output.result).toBe('finished');
+      // The side-effecting LS call must never reach the scheduler.
+      const scheduledRequests = mockScheduleAgentTools.mock
+        .calls[0]?.[1] as unknown as Array<{ callId: string; name: string }>;
+      expect(scheduledRequests.map((r) => r.name)).toEqual([
+        COMPLETE_TASK_TOOL_NAME,
+      ]);
+      expect(scheduledRequests.map((r) => r.callId)).toEqual(['call-complete']);
+      expect(JSON.stringify(activities)).toContain('was not executed');
     });
 
     it('should execute parallel tool calls and then complete', async () => {

@@ -427,6 +427,79 @@ describe('RemoteAgentInvocation', () => {
       );
     });
 
+    it('should isolate contextId/taskId by parent M31A session', async () => {
+      mockClientManager.getClient.mockReturnValue(mockClient);
+      const contextFor = (sessionId: string): AgentLoopContext =>
+        ({
+          config: {
+            getA2AClientManager: vi.fn().mockReturnValue(mockClientManager),
+            getSessionId: vi.fn().mockReturnValue(sessionId),
+          },
+        }) as unknown as AgentLoopContext;
+
+      mockClientManager.sendMessageStream.mockImplementationOnce(
+        async function* () {
+          yield {
+            kind: 'message',
+            messageId: 'msg-s1',
+            role: 'agent',
+            parts: [{ kind: 'text', text: 'S1' }],
+            contextId: 'ctx-session-1',
+            taskId: 'task-session-1',
+          };
+        },
+      );
+      const inv1 = new RemoteAgentInvocation(
+        mockDefinition,
+        contextFor('session-1'),
+        { query: 'one' },
+        mockMessageBus,
+      );
+      await inv1.execute({ abortSignal: new AbortController().signal });
+
+      mockClientManager.sendMessageStream.mockImplementationOnce(
+        async function* () {
+          yield {
+            kind: 'message',
+            messageId: 'msg-s2',
+            role: 'agent',
+            parts: [{ kind: 'text', text: 'S2' }],
+            contextId: 'ctx-session-2',
+            taskId: 'task-session-2',
+          };
+        },
+      );
+      const inv2 = new RemoteAgentInvocation(
+        mockDefinition,
+        contextFor('session-2'),
+        { query: 'two' },
+        mockMessageBus,
+      );
+      await inv2.execute({ abortSignal: new AbortController().signal });
+
+      // Session 2 must start fresh, never reusing session 1's identifiers.
+      expect(mockClientManager.sendMessageStream).toHaveBeenLastCalledWith(
+        'test-agent',
+        'two',
+        {
+          contextId: undefined,
+          taskId: undefined,
+          signal: expect.any(Object),
+        },
+      );
+      const stateMap = (
+        RemoteAgentInvocation as unknown as {
+          sessionState: Map<string, { contextId?: string; taskId?: string }>;
+        }
+      ).sessionState;
+      expect(
+        stateMap.get('session-1::test-agent::http://test-agent/card'),
+      ).toEqual({ contextId: 'ctx-session-1', taskId: 'task-session-1' });
+      expect(
+        stateMap.get('session-2::test-agent::http://test-agent/card'),
+      ).toEqual({ contextId: 'ctx-session-2', taskId: 'task-session-2' });
+    });
+
     it('should handle streaming updates and reassemble output', async () => {
       mockClientManager.getClient.mockReturnValue(mockClient);
       mockClientManager.sendMessageStream.mockImplementation(
