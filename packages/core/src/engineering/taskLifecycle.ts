@@ -20,7 +20,37 @@ import {
   type CanonicalEngineeringTask,
   type CanonicalTaskStatus,
   type ExecutionRunRef,
+  type ValidationEvidenceRecord,
 } from './types.js';
+
+/**
+ * Whether a validation record may satisfy a task-specific gate.
+ *
+ * A record explicitly attached to a different task never counts, even when
+ * both tasks share a Work Package. Work-Package-scoped records (no taskId)
+ * intentionally count for every task in that Work Package.
+ */
+export function isValidationScopedToTask(
+  record: Pick<ValidationEvidenceRecord, 'taskId' | 'workPackageId'>,
+  task: Pick<CanonicalEngineeringTask, 'id' | 'workPackageId'>,
+): boolean {
+  if (record.taskId !== undefined) {
+    return record.taskId === task.id;
+  }
+  return record.workPackageId === task.workPackageId;
+}
+
+/** Identities that executed a task; evidence produced by them is not independent. */
+export function getTaskExecutorIds(
+  task: Pick<CanonicalEngineeringTask, 'assignee' | 'executionRuns'>,
+): Set<string> {
+  const ids = new Set<string>();
+  if (task.assignee) ids.add(task.assignee);
+  for (const run of task.executionRuns) {
+    if (run.executorId) ids.add(run.executorId);
+  }
+  return ids;
+}
 
 export interface CreateCanonicalTaskInput {
   id?: string;
@@ -42,10 +72,27 @@ export interface TransitionTaskOptions {
   validationIds?: string[];
   completionEvidence?: string[];
   requireHumanAcceptance?: boolean;
+  /** Trusted identity of the caller requesting verification (never model-supplied). */
+  verifierId?: string;
 }
 
 export class CanonicalTaskService {
+  private evidenceFreshnessChecker:
+    | ((record: ValidationEvidenceRecord) => Promise<boolean>)
+    | undefined;
+
   constructor(private readonly runtimeStore: EngineeringRuntimeStore) {}
+
+  /**
+   * Registers the authoritative freshness check for validation evidence
+   * (wired by ValidationService, which owns fingerprint computation).
+   * Verified transitions fail closed when no checker is registered.
+   */
+  setEvidenceFreshnessChecker(
+    checker: (record: ValidationEvidenceRecord) => Promise<boolean>,
+  ): void {
+    this.evidenceFreshnessChecker = checker;
+  }
 
   async createTask(
     input: CreateCanonicalTaskInput,
@@ -179,15 +226,71 @@ export class CanonicalTaskService {
           updatedAt: now,
         };
         this.assertNoTaskCycles(state.tasks, candidate);
-        if (
-          candidate.status === 'ready' &&
-          dep.status !== 'verified' &&
-          dep.status !== 'completed'
-        ) {
+
+        // Dependencies may only change while the task has not started (or
+        // after failing/blocking, whose transitions re-guard dependencies).
+        // Active or terminal work cannot silently acquire a prerequisite it
+        // never satisfied.
+        const mutableStatuses: CanonicalTaskStatus[] = [
+          'pending',
+          'ready',
+          'blocked',
+          'failed',
+        ];
+        if (!mutableStatuses.includes(candidate.status)) {
+          throw new Error(
+            `Cannot add a dependency to task '${taskId}' in status '${candidate.status}'; ` +
+              `dependency changes are only allowed for pending, ready, blocked, or failed tasks.`,
+          );
+        }
+
+        const depsSatisfied = (t: CanonicalEngineeringTask): boolean =>
+          t.dependsOnTaskIds.every((depId) => {
+            const d = state.tasks[depId];
+            return (
+              d !== undefined &&
+              (d.status === 'verified' || d.status === 'completed')
+            );
+          });
+
+        // Reconcile readiness in both directions.
+        if (candidate.status === 'ready' && !depsSatisfied(candidate)) {
           candidate.status = 'pending';
+        } else if (candidate.status === 'pending' && depsSatisfied(candidate)) {
+          candidate.status = 'ready';
         }
         state.tasks[taskId] = candidate;
         updated = candidate;
+
+        // Cascade readiness reconciliation to downstream pending/ready
+        // dependents so persisted status never contradicts the graph.
+        const queue: string[] = [taskId];
+        const visited = new Set<string>([taskId]);
+        while (queue.length > 0) {
+          const currentId = queue.shift()!;
+          for (const dependent of Object.values(state.tasks)) {
+            if (
+              visited.has(dependent.id) ||
+              !dependent.dependsOnTaskIds.includes(currentId)
+            ) {
+              continue;
+            }
+            visited.add(dependent.id);
+            queue.push(dependent.id);
+            if (
+              dependent.status !== 'pending' &&
+              dependent.status !== 'ready'
+            ) {
+              continue;
+            }
+            const satisfied = depsSatisfied(dependent);
+            const nextStatus = satisfied ? 'ready' : 'pending';
+            if (dependent.status !== nextStatus) {
+              dependent.status = nextStatus;
+              dependent.updatedAt = now;
+            }
+          }
+        }
       } else {
         updated = task;
       }
@@ -204,7 +307,7 @@ export class CanonicalTaskService {
     const now = new Date().toISOString();
     let updated!: CanonicalEngineeringTask;
 
-    await this.runtimeStore.update((state) => {
+    await this.runtimeStore.update(async (state) => {
       const task = state.tasks[taskId];
       if (!task) {
         throw new Error(`Canonical task '${taskId}' not found.`);
@@ -242,11 +345,49 @@ export class CanonicalTaskService {
             (v) =>
               v !== undefined &&
               v.outcome === 'passed' &&
-              (v.taskId === task.id || v.workPackageId === task.workPackageId),
+              isValidationScopedToTask(v, task),
           );
         if (passingVals.length === 0) {
           throw new Error(
             `Task '${taskId}' cannot be marked 'verified' without passing ValidationEvidenceRecord(s).`,
+          );
+        }
+
+        // Independent verification is enforced here, at the service
+        // boundary, so no caller can bypass it via a direct transition:
+        // the requesting verifier and the evidence producer must both
+        // differ from the task executor(s), and evidence must be fresh.
+        const executorIds = getTaskExecutorIds(task);
+        if (
+          options.verifierId !== undefined &&
+          executorIds.has(options.verifierId)
+        ) {
+          throw new Error(
+            `Independent verification violated: verifier '${options.verifierId}' cannot be the same as task executor '${task.assignee}'.`,
+          );
+        }
+        const independentVals = passingVals.filter(
+          (v) => !executorIds.has(v.environment.verifierId),
+        );
+        if (independentVals.length === 0) {
+          throw new Error(
+            `Task '${taskId}' cannot be marked 'verified' with ValidationEvidenceRecord(s) produced by its own executor; independent verification evidence is required.`,
+          );
+        }
+        if (!this.evidenceFreshnessChecker) {
+          throw new Error(
+            `Task '${taskId}' cannot be marked 'verified': no validation freshness checker is configured, so evidence freshness cannot be established.`,
+          );
+        }
+        const freshVals: ValidationEvidenceRecord[] = [];
+        for (const val of independentVals) {
+          if (await this.evidenceFreshnessChecker(val)) {
+            freshVals.push(val);
+          }
+        }
+        if (freshVals.length === 0) {
+          throw new Error(
+            `Task '${taskId}' cannot be marked 'verified': all ValidationEvidenceRecord(s) are stale; re-run validation.`,
           );
         }
       }
@@ -254,10 +395,12 @@ export class CanonicalTaskService {
       if (targetStatus === 'completed') {
         const wp = state.workPackages[task.workPackageId];
         const milestone = wp ? state.milestones[wp.milestoneId] : undefined;
+        // Persisted policy is non-relaxable: a caller may strengthen the
+        // requirement, but passing false can never override a milestone
+        // that requires human acceptance.
         const requireAcc =
-          options.requireHumanAcceptance ??
-          milestone?.requiresHumanAcceptance ??
-          false;
+          (milestone?.requiresHumanAcceptance ?? false) ||
+          (options.requireHumanAcceptance ?? false);
         if (requireAcc) {
           const accepted = state.acceptances.some(
             (a) =>

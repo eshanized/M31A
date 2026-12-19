@@ -1349,6 +1349,15 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
     // Synchronous results (like unauthorized calls)
     const syncResults = new Map<string, Part[]>();
 
+    // Completion exclusivity is enforced here in executor code, not only
+    // via prompt text: when a model response contains complete_task, only
+    // the first complete_task call may execute; every other call in the
+    // batch (including duplicates) is refused without side effects.
+    const hasCompletionCall = functionCalls.some(
+      (fc) => fc.name === COMPLETE_TASK_TOOL_NAME,
+    );
+    let completionCallClaimed = false;
+
     for (const [index, functionCall] of functionCalls.entries()) {
       const callId = functionCall.id ?? `${promptId}-${index}`;
       const { args, error: parseError } = this.parseToolArguments(functionCall);
@@ -1425,6 +1434,37 @@ export class LocalAgentExecutor<TOutput extends z.ZodTypeAny> {
         });
 
         continue;
+      }
+
+      if (hasCompletionCall) {
+        const isCompletionCall = toolName === COMPLETE_TASK_TOOL_NAME;
+        if (!isCompletionCall || completionCallClaimed) {
+          const error = isCompletionCall
+            ? `Refused: duplicate '${COMPLETE_TASK_TOOL_NAME}' calls in the same turn; only the first completion call is executed.`
+            : `Refused: '${COMPLETE_TASK_TOOL_NAME}' must be the only tool call in its turn; '${toolName}' was not executed because the agent declared its mission complete in this response.`;
+          debugLogger.warn(`[LocalAgentExecutor] Blocked call: ${error}`);
+
+          syncResults.set(callId, [
+            {
+              functionResponse: {
+                name: toolName,
+                id: callId,
+                response: { error },
+              },
+            },
+          ]);
+
+          this.emitActivity('ERROR', {
+            context: 'tool_call_completion_exclusivity',
+            name: toolName,
+            callId,
+            error,
+            errorType: SubagentActivityErrorType.GENERIC,
+          });
+
+          continue;
+        }
+        completionCallClaimed = true;
       }
 
       toolRequests.push({

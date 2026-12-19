@@ -289,6 +289,36 @@ export function formatRemoteExecutionError(error: unknown): string {
 }
 
 /**
+ * Keyed async mutex: serializes overlapping critical sections per key
+ * while allowing different keys to proceed in parallel. Used to make
+ * remote A2A conversation-state load/persist atomic per
+ * (parent session, agent, endpoint).
+ */
+export class KeyedAsyncLock {
+  private readonly tails = new Map<string, Promise<void>>();
+
+  async acquire(key: string): Promise<() => void> {
+    const previous = this.tails.get(key) ?? Promise.resolve();
+    let release!: () => void;
+    const current = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const tail = previous.then(() => current);
+    this.tails.set(key, tail);
+    await previous;
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      release();
+      if (this.tails.get(key) === tail) {
+        this.tails.delete(key);
+      }
+    };
+  }
+}
+
+/**
  * Returns a copy of activity items with any RUNNING entries transitioned to `status`.
  */
 export function stopRunningActivities(

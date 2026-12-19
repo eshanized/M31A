@@ -168,10 +168,6 @@ export const SPACE_VALIDATE_DEFINITION: ToolDefinition = {
           type: 'string',
           description: 'Milestone ID.',
         },
-        verifier_id: {
-          type: 'string',
-          description: 'Independent verifier identity.',
-        },
         input_paths: {
           type: 'array',
           items: { type: 'string' },

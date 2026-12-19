@@ -215,7 +215,10 @@ describe('RemoteSessionInvocation', () => {
         RemoteSessionInvocation as unknown as {
           sessionState: Map<string, unknown>;
         }
-      ).sessionState.set('test-agent::http://test-agent/card', priorState);
+      ).sessionState.set(
+        'unknown-session::test-agent::http://test-agent/card',
+        priorState,
+      );
 
       setupMockSession();
 
@@ -259,7 +262,7 @@ describe('RemoteSessionInvocation', () => {
         RemoteSessionInvocation as unknown as {
           sessionState: Map<string, { contextId?: string; taskId?: string }>;
         }
-      ).sessionState.get('test-agent::http://test-agent/card');
+      ).sessionState.get('unknown-session::test-agent::http://test-agent/card');
       expect(storedState).toEqual(newState);
     });
 
@@ -555,10 +558,14 @@ describe('RemoteSessionInvocation', () => {
       ).sessionState;
 
       // Each agent should have its own entry keyed by name::url
-      expect(stateMap.get('test-agent::http://test-agent/card')).toEqual({
+      expect(
+        stateMap.get('unknown-session::test-agent::http://test-agent/card'),
+      ).toEqual({
         contextId: 'ctx-a',
       });
-      expect(stateMap.get('other-agent::http://other-agent/card')).toEqual({
+      expect(
+        stateMap.get('unknown-session::other-agent::http://other-agent/card'),
+      ).toEqual({
         contextId: 'ctx-b',
       });
     });
@@ -599,15 +606,19 @@ describe('RemoteSessionInvocation', () => {
         }
       ).sessionState;
 
-      expect(stateMap.get('test-agent::http://host-a/card')).toEqual({
+      expect(
+        stateMap.get('unknown-session::test-agent::http://host-a/card'),
+      ).toEqual({
         contextId: 'ctx-a',
       });
-      expect(stateMap.get('test-agent::http://host-b/card')).toEqual({
+      expect(
+        stateMap.get('unknown-session::test-agent::http://host-b/card'),
+      ).toEqual({
         contextId: 'ctx-b',
       });
     });
 
-    it('should fall back to name-only key when URL is unavailable', async () => {
+    it('should use an empty URL segment when URL is unavailable', async () => {
       const noUrlDef: RemoteAgentDefinition = {
         ...mockDefinition,
         agentCardUrl: undefined,
@@ -628,7 +639,9 @@ describe('RemoteSessionInvocation', () => {
         }
       ).sessionState;
 
-      expect(stateMap.get('test-agent')).toEqual({ contextId: 'ctx-no-url' });
+      expect(stateMap.get('unknown-session::test-agent::')).toEqual({
+        contextId: 'ctx-no-url',
+      });
     });
 
     it('should persist state even on error', async () => {
@@ -655,9 +668,108 @@ describe('RemoteSessionInvocation', () => {
         }
       ).sessionState;
 
-      expect(stateMap.get('test-agent::http://test-agent/card')).toEqual(
-        stateOnError,
+      expect(
+        stateMap.get('unknown-session::test-agent::http://test-agent/card'),
+      ).toEqual(stateOnError);
+    });
+
+    it('should isolate A2A state by parent M31A session', async () => {
+      setupMockSession({ sessionState: { contextId: 'ctx-session-1' } });
+      const inv1 = new RemoteSessionInvocation(
+        mockDefinition,
+        mockContext,
+        { query: 'hi' },
+        mockMessageBus,
       );
+      await inv1.execute({ abortSignal: new AbortController().signal });
+
+      const otherContext = {
+        config: {
+          getA2AClientManager: vi.fn().mockReturnValue({}),
+          getSessionId: vi.fn().mockReturnValue('session-2'),
+        } as unknown as Config,
+      } as unknown as AgentLoopContext;
+      setupMockSession({ sessionState: { contextId: 'ctx-session-2' } });
+      const inv2 = new RemoteSessionInvocation(
+        mockDefinition,
+        otherContext,
+        { query: 'hi' },
+        mockMessageBus,
+      );
+      await inv2.execute({ abortSignal: new AbortController().signal });
+
+      const stateMap = (
+        RemoteSessionInvocation as unknown as {
+          sessionState: Map<string, { contextId?: string; taskId?: string }>;
+        }
+      ).sessionState;
+      expect(
+        stateMap.get('unknown-session::test-agent::http://test-agent/card'),
+      ).toEqual({ contextId: 'ctx-session-1' });
+      expect(
+        stateMap.get('session-2::test-agent::http://test-agent/card'),
+      ).toEqual({ contextId: 'ctx-session-2' });
+      // The second parent session must not be seeded with the first's state.
+      const ctorCalls = vi.mocked(RemoteSubagentSession).mock.calls;
+      expect(ctorCalls[1]?.[3]).toBeUndefined();
+    });
+
+    it('should serialize overlapping calls for the same parent session and agent', async () => {
+      const { mockSession } = setupMockSession({
+        sessionState: { contextId: 'ctx-first' },
+      });
+      let resolveFirst: ((v: ToolResult) => void) | undefined;
+      const firstResult: ToolResult = {
+        llmContent: [{ text: 'done' }],
+        returnDisplay: {
+          isSubagentProgress: true,
+          agentName: 'Test Agent',
+          state: SubagentState.COMPLETED,
+          result: 'done',
+          recentActivity: [],
+        } satisfies SubagentProgress,
+      };
+      mockSession.getResult
+        .mockImplementationOnce(
+          () =>
+            new Promise<ToolResult>((res) => {
+              resolveFirst = res;
+            }),
+        )
+        .mockResolvedValue(firstResult);
+
+      const inv1 = new RemoteSessionInvocation(
+        mockDefinition,
+        mockContext,
+        { query: 'one' },
+        mockMessageBus,
+      );
+      const inv2 = new RemoteSessionInvocation(
+        mockDefinition,
+        mockContext,
+        { query: 'two' },
+        mockMessageBus,
+      );
+      const p1 = inv1.execute({
+        abortSignal: new AbortController().signal,
+      });
+      const p2 = inv2.execute({
+        abortSignal: new AbortController().signal,
+      });
+
+      // Second call must wait for the first to finish and persist state.
+      await vi.waitFor(() =>
+        expect(vi.mocked(RemoteSubagentSession)).toHaveBeenCalledTimes(1),
+      );
+      await new Promise((r) => setTimeout(r, 20));
+      expect(vi.mocked(RemoteSubagentSession)).toHaveBeenCalledTimes(1);
+
+      resolveFirst!(firstResult);
+      await Promise.all([p1, p2]);
+
+      expect(vi.mocked(RemoteSubagentSession)).toHaveBeenCalledTimes(2);
+      const ctorCalls = vi.mocked(RemoteSubagentSession).mock.calls;
+      expect(ctorCalls[1]?.[3]).toEqual({ contextId: 'ctx-first' });
     });
   });
 

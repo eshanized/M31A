@@ -19,6 +19,7 @@ import { type AgentLoopContext } from '../config/agent-loop-context.js';
 import type { MessageBus } from '../confirmation-bus/message-bus.js';
 import { RemoteSubagentSession } from './remote-subagent-protocol.js';
 import {
+  KeyedAsyncLock,
   formatRemoteExecutionError,
   stopRunningActivities,
 } from './subagent-invocation-utils.js';
@@ -45,28 +46,39 @@ export interface SubagentInvocationOptions {
  * which wraps the A2A client streaming behind the AgentProtocol interface.
  *
  * Cross-invocation A2A session state (contextId/taskId) is persisted via a
- * static map keyed by a composite of agent name and target URL. This ensures
- * agents with the same name but different endpoints maintain independent state.
+ * static map keyed by a composite of owning M31A session id, agent name,
+ * and target URL. Independent parent sessions never share an A2A
+ * conversation, and overlapping calls for one scoped key are serialized.
  */
 export class RemoteSessionInvocation extends BaseToolInvocation<
   RemoteAgentInputs,
   ToolResult
 > {
   // Persist A2A conversation state across ephemeral invocation instances.
-  // Keyed by composite of name + target URL so agents with the same name
-  // but different endpoints don't share state.
+  // Keyed by parent M31A session + agent name + target URL so independent
+  // parent sessions never share state, and same-name agents at different
+  // endpoints stay independent.
   private static readonly sessionState = new Map<
     string,
     { contextId?: string; taskId?: string }
   >();
+  // Serializes load/persist per scoped key (see KeyedAsyncLock).
+  private static readonly sessionLock = new KeyedAsyncLock();
 
   /**
    * Builds a composite key for the sessionState map.
-   * Format: `name::targetUrl` (or just `name` if no URL can be derived).
+   * Format: `parentSessionId::name::targetUrl`.
    */
-  private static sessionKey(definition: RemoteAgentDefinition): string {
+  private static sessionKey(
+    definition: RemoteAgentDefinition,
+    parentSessionId: string,
+  ): string {
     const url = getRemoteAgentTargetUrl(definition);
-    return url ? `${definition.name}::${url}` : definition.name;
+    return `${parentSessionId}::${definition.name}::${url ?? ''}`;
+  }
+
+  private parentSessionId(): string {
+    return this.context.config.getSessionId?.() ?? 'unknown-session';
   }
 
   private readonly _onAgentEvent?: (event: AgentEvent) => void;
@@ -125,12 +137,29 @@ export class RemoteSessionInvocation extends BaseToolInvocation<
   }
 
   async execute(options: ExecuteOptions): Promise<ToolResult> {
+    const release = await RemoteSessionInvocation.sessionLock.acquire(
+      RemoteSessionInvocation.sessionKey(
+        this.definition,
+        this.parentSessionId(),
+      ),
+    );
+    try {
+      return await this.executeLocked(options);
+    } finally {
+      release();
+    }
+  }
+
+  private async executeLocked(options: ExecuteOptions): Promise<ToolResult> {
     const { abortSignal: _signal, updateOutput } = options;
     const agentName = this.definition.displayName ?? this.definition.name;
     const emptyActivity: SubagentActivityItem[] = [];
 
     // Seed session with prior A2A conversation state
-    const stateKey = RemoteSessionInvocation.sessionKey(this.definition);
+    const stateKey = RemoteSessionInvocation.sessionKey(
+      this.definition,
+      this.parentSessionId(),
+    );
     const priorState = RemoteSessionInvocation.sessionState.get(stateKey);
     const session = new RemoteSubagentSession(
       this.definition,

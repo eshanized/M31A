@@ -86,6 +86,19 @@ export class DeliveryService {
       }
 
       const existing = state.milestones[id];
+      const dependsOnMilestoneIds = input.dependsOnMilestoneIds ?? [];
+
+      // A completed milestone that acquires an unsatisfied prerequisite is
+      // no longer complete; reconcile its status instead of preserving a
+      // completion claim the dependency graph contradicts.
+      const hasUnsatisfiedDependency = dependsOnMilestoneIds.some(
+        (depId) => state.milestones[depId]?.status !== 'completed',
+      );
+      const reconciledStatus =
+        existing?.status === 'completed' && hasUnsatisfiedDependency
+          ? 'active'
+          : (existing?.status ?? 'planned');
+
       saved = MilestoneRecordSchema.parse({
         id,
         title: input.title,
@@ -95,15 +108,16 @@ export class DeliveryService {
         requirementIds: input.requirementIds ?? [],
         specDocIds: input.specDocIds ?? [],
         workPackageIds: existing?.workPackageIds ?? [],
-        dependsOnMilestoneIds: input.dependsOnMilestoneIds ?? [],
+        dependsOnMilestoneIds,
         completionConditions: input.completionConditions ?? [],
         validationRequirements: input.validationRequirements ?? [],
         risks: input.risks ?? [],
         requiresHumanAcceptance: input.requiresHumanAcceptance ?? true,
-        status: existing?.status ?? 'planned',
+        status: reconciledStatus,
         createdAt: existing?.createdAt ?? now,
         updatedAt: now,
       });
+      this.assertNoMilestoneCycles(state.milestones, saved);
       state.milestones[id] = saved;
     });
 
@@ -224,6 +238,38 @@ export class DeliveryService {
     await this.syncMilestoneMapDocument();
     await this.syncAcceptanceMatrixDocument();
     return wp;
+  }
+
+  private assertNoMilestoneCycles(
+    existingMap: Record<string, MilestoneRecord>,
+    candidate: MilestoneRecord,
+  ): void {
+    const merged: Record<string, MilestoneRecord> = {
+      ...existingMap,
+      [candidate.id]: candidate,
+    };
+    const visited = new Set<string>();
+    const stack = new Set<string>();
+
+    const visit = (id: string) => {
+      if (stack.has(id)) {
+        throw new Error(
+          `Circular milestone dependency detected involving '${id}'.`,
+        );
+      }
+      if (visited.has(id)) return;
+      stack.add(id);
+      const node = merged[id];
+      if (node) {
+        for (const depId of node.dependsOnMilestoneIds) {
+          visit(depId);
+        }
+      }
+      stack.delete(id);
+      visited.add(id);
+    };
+
+    visit(candidate.id);
   }
 
   private assertNoWorkPackageCycles(

@@ -116,7 +116,7 @@ MCP सर्वर्स द्वारा योगदान किए गए
 | `submit_and_exit` | `final_answer`, `verified` |
 | `space_query` | `action`, `path`, `depth`, `milestone_id`, `work_package_id`, `target_id` |
 | `space_manage` | `action`, `payload` |
-| `space_validate` | `action`, `check_name`, `command`, `args`, `method`, `task_id`, `work_package_id`, `milestone_id`, `verifier_id`, `input_paths`, `skip_reason` |
+| `space_validate` | `action`, `check_name`, `command`, `args`, `method`, `task_id`, `work_package_id`, `milestone_id`, `input_paths`, `skip_reason` |
 
 ## टूल्स प्रतिबंधित करना
 
