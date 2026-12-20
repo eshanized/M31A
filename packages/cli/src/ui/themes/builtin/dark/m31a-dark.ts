@@ -1,6 +1,6 @@
 import { type ColorsTheme, Theme } from '../../theme.js';
 
-// M31A obsidian charcoal & botanical sage (#8ccf7e) palette aligned with M31A.svg
+// M31A obsidian charcoal & botanical sage (#8ccf7e) palette
 const palette = {
   bg: '#111315',
   bgAlt: '#171a1e',
