@@ -147,17 +147,10 @@ import { MemoryContextManager } from '../context/memoryContextManager.js';
 import { TrackerService } from '../services/trackerService.js';
 import { ImpactService } from '../impact/service.js';
 import { ImpactAnalysisTool } from '../tools/impact-analysis.js';
-import { EngineeringLifecycleService } from '../engineering/service.js';
 import {
   OpenCodeDiscoveryService,
   type ExternalSessionConfig,
 } from '../external/index.js';
-import {
-  SpaceManageTool,
-  SpaceQueryTool,
-  SpaceValidateTool,
-} from '../tools/engineeringSpaceTools.js';
-import { WorktreeService } from '../services/worktreeService.js';
 import {
   LspService,
   normalizeLspConfig,
@@ -741,7 +734,6 @@ export class Config implements McpContext, AgentLoopContext {
   private fileSystemService: FileSystemService;
   private trackerService?: TrackerService;
   private impactService?: ImpactService;
-  private engineeringService?: EngineeringLifecycleService;
   private readonly externalSessionConfig: ExternalSessionConfig;
   private openCodeDiscoveryService?: OpenCodeDiscoveryService;
   private readonly scopedImpactServices = new Map<
@@ -3083,20 +3075,6 @@ export class Config implements McpContext, AgentLoopContext {
     return service;
   }
 
-  getEngineeringService(): EngineeringLifecycleService {
-    if (!this.engineeringService) {
-      this.engineeringService = new EngineeringLifecycleService({
-        storage: this.storage,
-        impactService: this.getImpactService(),
-        worktreeService: new WorktreeService(this.getProjectRoot()),
-        // Validation provenance binds to the trusted session identity,
-        // never to a model-supplied verifier string.
-        verifierIdProvider: () => this.getSessionId(),
-      });
-    }
-    return this.engineeringService;
-  }
-
   getExternalSessionConfig(): ExternalSessionConfig {
     return {
       opencode: { ...this.externalSessionConfig.opencode },
@@ -4097,15 +4075,6 @@ export class Config implements McpContext, AgentLoopContext {
     );
     maybeRegister(ImpactAnalysisTool, () =>
       registry.registerTool(new ImpactAnalysisTool(this, this.messageBus)),
-    );
-    maybeRegister(SpaceQueryTool, () =>
-      registry.registerTool(new SpaceQueryTool(this, this.messageBus)),
-    );
-    maybeRegister(SpaceManageTool, () =>
-      registry.registerTool(new SpaceManageTool(this, this.messageBus)),
-    );
-    maybeRegister(SpaceValidateTool, () =>
-      registry.registerTool(new SpaceValidateTool(this, this.messageBus)),
     );
     maybeRegister(LspTool, () =>
       registry.registerTool(new LspTool(this, this.messageBus)),

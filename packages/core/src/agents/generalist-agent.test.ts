@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { GeneralistAgent } from './generalist-agent.js';
-import { EngineeringResearcherAgent } from './engineering-agents.js';
 import { makeFakeConfig } from '../test-utils/config.js';
 import { ApprovalMode } from '../policy/types.js';
 import type { ToolRegistry } from '../tools/tool-registry.js';
@@ -116,17 +115,6 @@ describe('GeneralistAgent', () => {
       WEB_FETCH_TOOL_NAME,
     );
     expect(agentWithoutWebFetch.promptConfig.systemPrompt).not.toContain(
-      '## Web Retrieval',
-    );
-  });
-
-  it('keeps EngineeringResearcherAgent isolated from WebFetch tools and guidelines', () => {
-    const config = makeFakeConfig();
-    const researcher = EngineeringResearcherAgent(config);
-
-    expect(researcher.promptInheritance).toBe('shared-core');
-    expect(researcher.toolConfig?.tools).not.toContain(WEB_FETCH_TOOL_NAME);
-    expect(researcher.promptConfig.systemPrompt).not.toContain(
       '## Web Retrieval',
     );
   });

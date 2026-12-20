@@ -56,7 +56,7 @@ const sampleRequest: StructuredClarificationRequest = {
   impact: 'high',
   reversible: false,
   blocksImplementation: true,
-  agentName: 'engineering_researcher',
+  agentName: 'codebase_investigator',
   status: 'pending',
 };
 
@@ -344,7 +344,7 @@ describe('clarification wire format', () => {
     expect(ensured.requestId).toBeTruthy();
     expect(ensured.delegationId).toBe('dlg-1');
     expect(ensured.parentSessionId).toBe('sess-1');
-    expect(ensured.agentName).toBe('engineering_researcher');
+    expect(ensured.agentName).toBe('codebase_investigator');
     expect(ensured.protocolVersion).toBe(CLARIFICATION_PROTOCOL_VERSION);
     const again = ensureClarificationIdentity(
       { ...ensured, requestId: 'req-fixed', delegationId: 'dlg-fixed' },
@@ -415,18 +415,16 @@ describe('clarification wire format', () => {
   it('describes the escalation for the primary agent without treating the recommendation as decided', () => {
     const text = describeClarificationEscalation(
       sampleRequest,
-      'engineering_researcher',
+      'codebase_investigator',
     );
-    expect(text).toContain(
-      'engineering_researcher requires user clarification',
-    );
+    expect(text).toContain('codebase_investigator requires user clarification');
     expect(text).toContain('Recommended option: Fully automatic (Recommended)');
     expect(text).toContain('Do not invent an answer');
     expect(text).toContain("not the user's decision");
 
     const nonInteractive = describeClarificationEscalation(
       sampleRequest,
-      'engineering_researcher',
+      'codebase_investigator',
       false,
     );
     expect(nonInteractive).toContain('do NOT call `ask_user`');

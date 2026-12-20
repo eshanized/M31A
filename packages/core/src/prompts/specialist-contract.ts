@@ -66,7 +66,7 @@ export function renderSpecialistInterface(): string {
   return `
 # Specialist Inheritance Interface
 
-Specialists inherit the shared Core Agent Contract, the Universal Clarification Protocol (in its specialist/escalation form — delegated agents never question the user directly), shared Engineering Workspace rules (for repository and workspace-capable specialists), and runtime authorization.
+Specialists inherit the shared Core Agent Contract, the Universal Clarification Protocol (in its specialist/escalation form — delegated agents never question the user directly), and runtime authorization.
 Domain instructions, tools, mutation scope, output, and terminal failure behavior remain
 separate and must be explicit. Prompt wording cannot expand runtime permissions.
 `.trim();

@@ -37,10 +37,6 @@ import {
   importOpenCodeSession,
 } from './sessionImporter.js';
 import { Storage } from '../config/storage.js';
-import { EngineeringWorkspaceManager } from '../engineering/workspace.js';
-import { EngineeringRuntimeStore } from '../engineering/runtimeStore.js';
-import { CanonicalEngineeringTaskSchema } from '../engineering/types.js';
-import { getProjectHash } from '../utils/paths.js';
 
 describe('External continuation comprehensive coverage', () => {
   let tempRoot: string;
@@ -623,7 +619,7 @@ describe('External continuation comprehensive coverage', () => {
     expect(authSnap.state).toBe('error');
   });
 
-  it('covers continuationAssessment branches (non-git, detached git, branch checks, workspace ADRs, conflicts, brief truncation)', async () => {
+  it('covers continuationAssessment branches (non-git, detached git, branch checks, brief truncation)', async () => {
     // 1. Non-git directory + inaccessible directory + empty transcript fallback
     const emptyTranscript = normalizeOpenCodeTranscript(
       {
@@ -665,82 +661,6 @@ describe('External continuation comprehensive coverage', () => {
     const repoDir = path.join(tempRoot, 'mock-git-repo');
     fs.mkdirSync(repoDir, { recursive: true });
     fs.writeFileSync(path.join(repoDir, 'keep.ts'), 'export {};\n', 'utf8');
-
-    const storage = new Storage(repoDir);
-    const isolatedEngTmp = path.join(tempRoot, 'eng-tmp');
-    storage.getProjectTempDir = () => isolatedEngTmp;
-    storage.getProjectRuntimeEngineeringDir = () =>
-      path.join(isolatedEngTmp, 'engineering');
-    await storage.initialize();
-    const spaceDir = storage.getEngineeringSpaceDir();
-    const m31aDir = storage.getM31aDir();
-    const ws = new EngineeringWorkspaceManager(repoDir, m31aDir, spaceDir);
-    await ws.initializeWorkspace({ projectName: 'cov-proj' });
-    await ws.writeDocument(
-      'governance/ADR/ADR-001.md',
-      {
-        docId: 'ADR-001',
-        title: 'Keep auth stateless',
-        type: 'ADR',
-        category: 'governance',
-        version: 1,
-        status: 'approved',
-        createdAt: '2026-01-01T00:00:00.000Z',
-        updatedAt: '2026-01-01T00:00:00.000Z',
-        relatedDocs: [],
-      },
-      '# ADR-001\n\nAuth tokens must remain stateless across workers.\n',
-      { allowCreate: true },
-    );
-    await ws.writeDocument(
-      'governance/ADR/ADR-002.md',
-      {
-        docId: 'ADR-002',
-        title: 'Old superseded ADR',
-        type: 'ADR',
-        category: 'governance',
-        version: 1,
-        status: 'superseded',
-        createdAt: '2026-01-01T00:00:00.000Z',
-        updatedAt: '2026-01-01T00:00:00.000Z',
-        relatedDocs: [],
-      },
-      '# Old\n\nSuperseded body.\n',
-      { allowCreate: true },
-    );
-    await ws.writeDocument(
-      'delivery/work-packages/WP-001.md',
-      {
-        docId: 'WP-001',
-        title: 'Finish keep implementation',
-        type: 'WORK_PACKAGE',
-        category: 'delivery',
-        version: 1,
-        status: 'approved',
-        createdAt: '2026-01-01T00:00:00.000Z',
-        updatedAt: '2026-01-01T00:00:00.000Z',
-        relatedDocs: [],
-      },
-      '# WP-001\n\nWork package.\n',
-      { allowCreate: true },
-    );
-    const runtimeStore = new EngineeringRuntimeStore(
-      storage.getProjectRuntimeEngineeringDir(),
-      getProjectHash(repoDir).slice(0, 12),
-      repoDir,
-      spaceDir,
-    );
-    await runtimeStore.update((state) => {
-      state.tasks['TASK-1'] = CanonicalEngineeringTaskSchema.parse({
-        id: 'TASK-1',
-        workPackageId: 'WP-001',
-        title: 'Verify keep.ts',
-        description: 'Verify keep.ts changes against ADR-001.',
-        status: 'in_progress',
-        createdAt: '2026-01-01T00:00:00.000Z',
-        updatedAt: '2026-01-01T00:00:00.000Z',
-      });
-    });
 
     const richTranscript = normalizeOpenCodeTranscript(
       {
@@ -794,7 +714,6 @@ describe('External continuation comprehensive coverage', () => {
 
     const mockGitAssess = await buildContinuationAssessment(richTranscript, {
       projectDirectory: repoDir,
-      storage,
       readOnlyGitRunner: async (_cwd, args) => {
         if (args[0] === 'rev-parse' && args[1] === '--is-inside-work-tree') {
           return { stdout: 'true', stderr: '' };
@@ -835,22 +754,6 @@ describe('External continuation comprehensive coverage', () => {
     expect(mockGitAssess.currentProjectState.changesAfterSourceSession).toBe(
       true,
     );
-    // Generic ADR consistency reminders are review areas, never conflicts;
-    // consistency was not evaluated.
-    expect(
-      mockGitAssess.currentProjectState.workspaceReviewAreas.length,
-    ).toBeGreaterThan(0);
-    expect(mockGitAssess.currentProjectState.workspaceConflicts).toEqual([]);
-    expect(
-      mockGitAssess.currentProjectState.workspaceConsistencyEvaluated,
-    ).toBe(false);
-    expect(
-      mockGitAssess.pendingWork.some((p) => p.text.includes('TASK-1')),
-    ).toBe(true);
-    expect(
-      mockGitAssess.pendingWork.some((p) => p.text.includes('WP-001')),
-    ).toBe(true);
-
     // 3. Non-existent directory in buildContinuationAssessment directly
     const missingDirAssess = await buildContinuationAssessment(richTranscript, {
       projectDirectory: path.join(tempRoot, 'nope'),
@@ -1280,7 +1183,7 @@ describe('External continuation comprehensive coverage', () => {
       edgeTranscript.messages.find((m) => m.id === 'm_err_no_msg')?.text,
     ).toBe('string-content-on-assistant');
 
-    // 6. continuationAssessment: sourceBranchExists=true, PRD doc, git status error, git log error, read tool, empty objective
+    // 6. continuationAssessment: sourceBranchExists=true, git status error, git log error, read tool, empty objective
     const prdRepo = path.join(tempRoot, 'prd-repo');
     fs.mkdirSync(prdRepo, { recursive: true });
     fs.writeFileSync(
@@ -1288,34 +1191,6 @@ describe('External continuation comprehensive coverage', () => {
       'export const a = 1;\n',
       'utf8',
     );
-    const prdStorage = new Storage(prdRepo);
-    const prdTmp = path.join(tempRoot, 'prd-tmp');
-    prdStorage.getProjectTempDir = () => prdTmp;
-    prdStorage.getProjectRuntimeEngineeringDir = () => path.join(prdTmp, 'eng');
-    await prdStorage.initialize();
-    const prdWs = new EngineeringWorkspaceManager(
-      prdRepo,
-      prdStorage.getM31aDir(),
-      prdStorage.getEngineeringSpaceDir(),
-    );
-    await prdWs.initializeWorkspace({ projectName: 'prd-proj' });
-    await prdWs.writeDocument(
-      'product/PRD.md',
-      {
-        docId: 'PRD-001',
-        title: 'Product Requirements',
-        type: 'PRD',
-        category: 'product',
-        version: 1,
-        status: 'approved',
-        createdAt: '2026-01-01T00:00:00.000Z',
-        updatedAt: '2026-01-01T00:00:00.000Z',
-        relatedDocs: [],
-      },
-      '# PRD\n\n- REQ-1: Handle continuation safely.\n',
-      { allowCreate: true },
-    );
-
     const readToolTranscript = normalizeOpenCodeTranscript(
       {
         id: 'ses_prd',
@@ -1357,7 +1232,6 @@ describe('External continuation comprehensive coverage', () => {
 
     const prdAssess = await buildContinuationAssessment(readToolTranscript, {
       projectDirectory: prdRepo,
-      storage: prdStorage,
       readOnlyGitRunner: async (_cwd, args) => {
         if (args[0] === 'rev-parse' && args[1] === '--is-inside-work-tree') {
           return { stdout: 'true', stderr: '' };
@@ -1381,9 +1255,6 @@ describe('External continuation comprehensive coverage', () => {
       },
     });
     expect(prdAssess.currentProjectState.sourceBranchExists).toBe(true);
-    expect(prdAssess.requirements.some((r) => r.text.includes('REQ-1'))).toBe(
-      true,
-    );
     expect(prdAssess.nextAction.evidence).toBe('reported');
 
     const emptyGoalTranscript = normalizeOpenCodeTranscript(
@@ -1663,37 +1534,9 @@ describe('External continuation comprehensive coverage', () => {
       'arr-line-1',
     );
 
-    // continuationAssessment.ts: uncommitted changes without post-session flag, superseded doc, workspace error swallow, args-only/empty tool, error tool, multi-user messages, abs outside path
+    // continuationAssessment.ts: uncommitted changes without post-session flag, args-only/empty tool, error tool, multi-user messages, abs outside path
     const assessRepo = path.join(tempRoot, 'assess-edge-repo');
     fs.mkdirSync(assessRepo, { recursive: true });
-    const assessStorage = new Storage(assessRepo);
-    assessStorage.getProjectTempDir = () => path.join(tempRoot, 'assess-tmp');
-    assessStorage.getProjectRuntimeEngineeringDir = () =>
-      path.join(tempRoot, 'assess-rt');
-    await assessStorage.initialize();
-    const assessWs = new EngineeringWorkspaceManager(
-      assessRepo,
-      assessStorage.getM31aDir(),
-      assessStorage.getEngineeringSpaceDir(),
-    );
-    await assessWs.initializeWorkspace({ projectName: 'assess-edge' });
-    await assessWs.writeDocument(
-      'decisions/ADR-099.md',
-      {
-        docId: 'ADR-099',
-        title: 'Superseded Edge assessment decision',
-        type: 'ADR',
-        category: 'technology',
-        version: 1,
-        status: 'superseded',
-        createdAt: '2026-01-01T00:00:00.000Z',
-        updatedAt: '2026-01-01T00:00:00.000Z',
-        relatedDocs: [],
-      },
-      '# ADR-099\n\nOld design\n',
-      { allowCreate: true },
-    );
-
     const edgeTranscript = normalizeOpenCodeTranscript(
       {
         id: 'ses_edge_ass',
@@ -1753,7 +1596,6 @@ describe('External continuation comprehensive coverage', () => {
 
     const edgeAssess = await buildContinuationAssessment(edgeTranscript, {
       projectDirectory: assessRepo,
-      storage: assessStorage,
       readOnlyGitRunner: async (_cwd, args) => {
         if (args[0] === 'rev-parse' && args[1] === '--is-inside-work-tree') {
           return { stdout: 'true', stderr: '' };
@@ -1787,20 +1629,6 @@ describe('External continuation comprehensive coverage', () => {
     expect(
       edgeAssess.executionHistory.some((e) => e.summary === 'bare_tool'),
     ).toBe(true);
-
-    // Swallow workspace discovery error branch
-    const wsDiscSpy = vi
-      .spyOn(EngineeringWorkspaceManager.prototype, 'discoverDocuments')
-      .mockRejectedValueOnce(new Error('corrupt workspace'));
-    const wsErrAssess = await buildContinuationAssessment(edgeTranscript, {
-      projectDirectory: assessRepo,
-      storage: assessStorage,
-      readOnlyGitRunner: async () => {
-        throw new Error('no git');
-      },
-    });
-    expect(wsErrAssess.currentProjectState.workspaceDocsConsulted).toEqual([]);
-    wsDiscSpy.mockRestore();
 
     // Inaccessible directory (0o000 on Linux non-root)
     const lockedDir = path.join(tempRoot, 'locked-dir');

@@ -36,9 +36,9 @@ Use these categories:
 - **Security-sensitive:** handle authorization, sandbox, credentials, injection, or destructive boundaries conservatively.
 
 Complexity, risk, and verification depth scale together:
-- Simple, bounded requests use direct reads, edits, or answers and targeted verification without unnecessary Engineering Workspace ceremony.
-- Moderate requests use scoped investigation, relevant specification/ADR checks when initialized, and affected-area verification.
-- Large, cross-cutting, destructive, architectural, or uncertain requests use Engineering Workspace consultation (when initialized), deeper planning, and broader verification.
+- Simple, bounded requests use direct reads, edits, or answers and targeted verification without unnecessary ceremony.
+- Moderate requests use scoped investigation and affected-area verification.
+- Large, cross-cutting, destructive, architectural, or uncertain requests use deeper planning and broader verification.
 - For an approved plan, treat it as the authorized implementation scope and preserve it.
 - Apply the Universal Clarification Protocol: when ambiguity is medium/high and a material decision blocks implementation, clarify (or escalate/block) before dependent work; when ambiguity is low or the detail is minor and reversible, investigate or choose a recorded default instead.
 `.trim();

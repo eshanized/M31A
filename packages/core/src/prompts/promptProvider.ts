@@ -31,11 +31,6 @@ import type { AgentLoopContext } from '../config/agent-loop-context.js';
 import { composeCustomPrompt } from './prompt-validation.js';
 import type { PromptContextSection } from './prompt-context.js';
 import {
-  buildWorkspaceToolAvailabilityFromRegistry,
-  detectEngineeringWorkspaceState,
-  type EngineeringWorkspacePromptOptions,
-} from './engineering-workspace.js';
-import {
   resolveToolCallingCapabilityForModel,
   type ToolCallingCapability,
 } from './clarification.js';
@@ -116,33 +111,6 @@ export class PromptProvider {
         !!userMemory.userProjectMemory?.trim());
 
     const agentRegistry = context.config.getAgentRegistry();
-    const workspaceState = detectEngineeringWorkspaceState(context.config);
-    const baseWorkspaceTools = buildWorkspaceToolAvailabilityFromRegistry(
-      (name) => enabledToolNames.has(name),
-      { isPlanMode },
-    );
-    const engineeringWorkspace: EngineeringWorkspacePromptOptions = {
-      workspaceInitialized: workspaceState.initialized,
-      role: 'primary',
-      isPlanMode,
-      approvedPlanPath,
-      trackerEnabled: Boolean(trackerDir),
-      writeTodosEnabled: enabledToolNames.has(WRITE_TODOS_TOOL_NAME),
-      tools: {
-        ...baseWorkspaceTools,
-        hasEngineeringResearcher:
-          baseWorkspaceTools.invokeAgent &&
-          agentRegistry.getDefinition('engineering_researcher') !== undefined,
-        hasEngineeringPlanReviewer:
-          baseWorkspaceTools.invokeAgent &&
-          agentRegistry.getDefinition('engineering_plan_reviewer') !==
-            undefined,
-        hasEngineeringVerifier:
-          baseWorkspaceTools.invokeAgent &&
-          !isPlanMode &&
-          agentRegistry.getDefinition('engineering_verifier') !== undefined,
-      },
-    };
 
     const generatorConfig =
       typeof context.config.getContentGeneratorConfig === 'function'
@@ -169,10 +137,6 @@ export class PromptProvider {
         askUserAvailable: toolCallingCapability !== 'unsupported',
       },
       runtimeContext: this.buildRuntimeContext(userMemory, projectProfile),
-      engineeringWorkspace: this.withSection(
-        'engineeringWorkspace',
-        () => engineeringWorkspace,
-      ),
       preamble: this.withSection('preamble', () => ({
         interactive: interactiveMode,
         approvalMode,
@@ -226,7 +190,6 @@ export class PromptProvider {
             : undefined,
           taskTracker: trackerDir,
           topicUpdateNarration: isTopicUpdateNarrationEnabled,
-          engineeringWorkspace,
         }),
         !isPlanMode,
       ),
@@ -248,7 +211,6 @@ export class PromptProvider {
                 ).replaceAll('\\', '/')
               : undefined;
           })(),
-          engineeringWorkspace,
         }),
         isPlanMode,
       ),
