@@ -9,7 +9,7 @@ import {
   type TrackerTask,
 } from './trackerTypes.js';
 import { type z } from 'zod';
-import { writeFileAtomic } from '../engineering/io.js';
+import { writeFileAtomic } from '../utils/atomicFileUtils.js';
 
 export class TrackerService {
   private readonly tasksDir: string;
