@@ -52,9 +52,6 @@ Tool names below come from
 | `ask_user` | Ask a clarifying question. | Yes |
 | `invoke_agent` | Invoke a subagent. | No |
 | `agent_team` | Coordinate durable teammates, tasks, file ownership and isolated worktrees (when `experimental.agentTeams` is enabled). | No |
-| `space_query` | Query `.m31a/.space/` specs, discovery, consistency, tasks, ready work, and acceptance history. | Yes |
-| `space_manage` | Manage `.m31a/.space/` initialization, specs, requirements, research, ADRs, tasks, plan review, and acceptance. | No |
-| `space_validate` | Run fingerprinted validation checks, verify tasks independently, and check validation staleness. | No |
 
 ## Task tracker tools
 
@@ -121,9 +118,6 @@ descriptions are in `definitions/model-family-sets/default.ts`.
 | `git_diff` | `staged`, `stat`, `path`, `dir_path` |
 | `kill_background_process` | `pid` |
 | `submit_and_exit` | `final_answer`, `verified` |
-| `space_query` | `action`, `path`, `depth`, `milestone_id`, `work_package_id`, `target_id` |
-| `space_manage` | `action`, `payload` |
-| `space_validate` | `action`, `check_name`, `command`, `args`, `method`, `task_id`, `work_package_id`, `milestone_id`, `input_paths`, `skip_reason` |
 
 ## Native LSP (`lsp`)
 

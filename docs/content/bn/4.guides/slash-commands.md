@@ -49,7 +49,6 @@ description: বিল্ট-ইন M31A স্ল্যাশ কমান্�
 | `/shortcuts` | কীবোর্ড শর্টকাট দেখান। |
 | `/sidebar` | স্ট্যাটাস সাইডবার টগল বা কনফিগার করুন (এলিয়াস: `/statusline`)। |
 | `/skills` | এজেন্ট স্কিল লিস্ট, লিংক, এনাবল, ডিজেবল, বা রিলোড করুন। |
-| `/space` | ৪-ট্যাব বিশিষ্ট Engineering Workspace ডায়ালগ খুলুন বা `.m31a/.space/` পরিচালনা করুন (`view`, `status`, `init`, `consistency`, `stale`)। |
 | `/setup-github` | GitHub ইন্টিগ্রেশন কনফিগার করুন। |
 | `/stats` | সেশন, মডেল ও টুল পরিসংখ্যান এবং ১৯৬ দিনের ইঞ্জিনিয়ারিং অ্যাক্টিভিটি হিটম্যাপ দেখান (এলিয়াস: `/usage`)। |
 | `/stash` | স্ট্যাশড পরিবর্তন লিস্ট, সেভ, পপ, বা ক্লিয়ার করুন। |
@@ -88,7 +87,6 @@ description: বিল্ট-ইন M31A স্ল্যাশ কমান্�
 | `/stats` | `session`, `model`, `tools`, `heatmap` |
 | `/tools` | `list`, `desc` |
 | `/skills` | `list`, `link`, `disable`, `enable`, `reload` |
-| `/space` | `view`, `status`, `init [lightweight|standard|comprehensive]`, `consistency`, `stale` |
 | `/thinking` | `default`, `off`, `minimal`, `low`, `medium`, `high` |
 | `/voice` | `model` |
 
@@ -109,4 +107,4 @@ description: বিল্ট-ইন M31A স্ল্যাশ কমান্�
 ## পরবর্তী ধাপ
 
 - এক্সিলেরেটর কী-র জন্য [কীবাইন্ডিং](/bn/guides/keybindings) দেখুন।
-- কমান্ড-স্পেসিফিক গাইডের জন্য [MCP](/bn/guides/mcp), [স্কিল](/bn/guides/skills), [হুক](/bn/guides/hooks), [Impact Analysis](/bn/guides/impact-analysis), এবং [Engineering Workspace](/bn/guides/engineering-workspace) দেখুন।
+- কমান্ড-স্পেসিফিক গাইডের জন্য [MCP](/bn/guides/mcp), [স্কিল](/bn/guides/skills), [হুক](/bn/guides/hooks), [Impact Analysis](/bn/guides/impact-analysis) দেখুন।

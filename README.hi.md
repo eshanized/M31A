@@ -202,24 +202,22 @@ m31a --prompt "Run tests" --output-format stream-json
 
 ### CLI subcommands
 
-| कमांड            | काम                                                                                     |
-| --------------- | --------------------------------------------------------------------------------------- |
-| `m31a mcp`      | MCP servers जोड़ें, हटाएँ, सक्षम/अक्षम करें और सूची देखें                                           |
-| `m31a skills`   | दोबारा इस्तेमाल किए जा सकने वाले Agent Skills देखें और प्रबंधित करें                               |
-| `m31a hooks`    | लाइफ़साइकल hooks माइग्रेट और प्रबंधित करें                                                     |
-| `m31a models`   | मॉडल कॉन्फ़िगरेशन देखें और प्रबंधित करें                                                          |
-| `m31a remote`   | Telegram setup, gateway daemon, pairing और remote control का guided प्रबंधन               |
-| `m31a space`    | `.m31a/.space/` Engineering Workspace, specs, tasks, validation और acceptance प्रबंधित करें |
-| `m31a hub`      | लोकल background hub daemon प्रबंधित करें                                                    |
-| `m31a schedule` | निर्धारित runs बनाएँ, सूची देखें, चलाएँ और हटाएँ                                                |
-| `m31a connect`  | चैट connector इंटीग्रेशन प्रबंधित करें                                                          |
+| कमांड            | काम                                                                       |
+| --------------- | ------------------------------------------------------------------------- |
+| `m31a mcp`      | MCP servers जोड़ें, हटाएँ, सक्षम/अक्षम करें और सूची देखें                             |
+| `m31a skills`   | दोबारा इस्तेमाल किए जा सकने वाले Agent Skills देखें और प्रबंधित करें                 |
+| `m31a hooks`    | लाइफ़साइकल hooks माइग्रेट और प्रबंधित करें                                       |
+| `m31a models`   | मॉडल कॉन्फ़िगरेशन देखें और प्रबंधित करें                                            |
+| `m31a remote`   | Telegram setup, gateway daemon, pairing और remote control का guided प्रबंधन |
+| `m31a hub`      | लोकल background hub daemon प्रबंधित करें                                      |
+| `m31a schedule` | निर्धारित runs बनाएँ, सूची देखें, चलाएँ और हटाएँ                                  |
+| `m31a connect`  | चैट connector इंटीग्रेशन प्रबंधित करें                                            |
 
 ### मुख्य interactive slash commands
 
 | Slash command | काम                                                                               |
 | ------------- | --------------------------------------------------------------------------------- |
 | `/impact`     | स्थिर dependency graph देखें (`status`, `index`, `file`, `symbol`, `diff`, `explain`) |
-| `/space`      | Engineering Workspace डायलॉग खोलें या `.m31a/.space/` स्थिति देखें                      |
 | `/opencode`   | OpenCode sessions की सूची देखें, refresh करें या continue करें                            |
 | `/auth`       | NVIDIA NIM या provider प्रमाणीकरण इंटरैक्टिव रूप से सेट करें                               |
 | `/mcp`        | जुड़े हुए Model Context Protocol servers और tools देखें                                  |
@@ -233,9 +231,6 @@ m31a --prompt "Run tests" --output-format stream-json
 
 - **कोडबेस को समझने वाले agent workflows:** फ़ाइलें देखें, ripgrep से कोड खोजें, patches के
   ज़रिए संपादन करें, shell commands चलाएँ और git diffs की समीक्षा करें।
-- **Engineering Workspace (`m31a space`):** `.m31a/.space/` में project-scoped
-  specs, ADRs, milestones, canonical tasks, validation evidence और human
-  acceptance रखें, साथ में चार-टैब वाला `/space` डायलॉग और model-facing tools।
 - **External session continuation:** मौजूदा OpenCode sessions खोजें और redacted
   transcripts तथा read-only external tool activity preservation के साथ उन्हें M31A में
   continue करें।

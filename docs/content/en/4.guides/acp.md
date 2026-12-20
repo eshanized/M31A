@@ -30,7 +30,7 @@ The ACP implementation lives in `packages/cli/src/acp/`:
 | `acpRpcDispatcher.ts` | `M31aAgent`, the entry point for incoming JSON-RPC methods. |
 | `acpSessionManager.ts` | Session creation, loading, and configuration. |
 | `acpSession.ts` | Prompt execution, `@path` resolution, tool execution, streaming updates. |
-| `acpCommandHandler.ts` | Slash command interception (`about`, `help`, `init`, `memory`, `restore`, `space`). |
+| `acpCommandHandler.ts` | Slash command interception (`about`, `help`, `init`, `memory`, `restore`). |
 | `acpFileSystemService.ts` | Workspace-restricted filesystem access. |
 | `acpUtils.ts` | Shared type mappers and Zod schemas. |
 | `acpErrors.ts` | ACP-compliant error mapping. |
@@ -41,7 +41,7 @@ The ACP implementation lives in `packages/cli/src/acp/`:
 - Streaming updates back to the client as the agent works.
 - Workspace-boundary enforcement for filesystem reads and writes.
 - Slash commands sent through ACP prompts: `/about`, `/help`,
-  `/init`, `/memory`, `/restore`, and `/space` (`status` and `init`).
+  `/init`, `/memory`, and `/restore`.
 - Session resume and load.
 
 ## Client checklist
@@ -58,5 +58,4 @@ stderr or a file. Stdout is reserved for protocol messages.
 ## Next steps
 
 - [Headless mode](/en/guides/headless-mode) for the simpler one-shot script path.
-- [Engineering Workspace](/en/guides/engineering-workspace) for `/space` workflows over CLI, TUI, and ACP.
 - [Telegram Remote Assistant](/en/integrations/telegram-remote-assistant) for controlling M31A's ACP runtime remotely via Telegram Serverless or Self-Hosted Cloud Relay.

@@ -26,9 +26,6 @@ Agent support `experimental.enableAgents` দ্বারা নিয়ন্�
 | `codebase_investigator` | রিড-ওনলি কোডবেস অন্বেষণ এবং আর্কিটেকচার ম্যাপিং। |
 | `cli_help` | M31A CLI ব্যবহার, ফ্ল্যাগ এবং কনফিগারেশন সম্পর্কে প্রশ্নের উত্তর দেয়। |
 | `generalist` | নেস্টেড ডেলিগেশনসহ (`allow_subagents: true`) সাধারণ টাস্ক সম্পাদন। |
-| `engineering_researcher` | কাঠামোবদ্ধ প্রমাণ প্রতিবেদনসহ রিড-ওনলি রিপোজিটরি এবং `.m31a/.space/` গবেষণা। |
-| `engineering_plan_reviewer` | PRD/TRD/ADR এবং টেস্ট কৌশলের বিপরীতে স্বাধীন প্ল্যান যাচাই। |
-| `engineering_verifier` | `space_validate`-এর মাধ্যমে স্বাধীন ডিফ পরিদর্শন ও চেক এক্সিকিউশন। |
 | `browser_agent` | পরীক্ষামূলক Chrome ব্রাউজার অটোমেশন (`agents.browser.enabled` চালু থাকলে); [Browser Agent গাইড](/bn/guides/browser-agent) দেখুন। |
 
 ## Delegation boundary
@@ -92,4 +89,4 @@ Default team concurrency দুইটি active run। একই teammate-এর
 - Changed file, test result ও বাকি ঝুঁকির report চান।
 - Integrated change review করে repository verification চালান।
 
-সম্পর্কিত: [Built-in tools](/bn/guides/tools), [Engineering Workspace](/bn/guides/engineering-workspace), [Git worktrees](/bn/guides/worktrees), [Sandboxing](/bn/guides/sandboxing), [Browser Agent](/bn/guides/browser-agent)।
+সম্পর্কিত: [Built-in tools](/bn/guides/tools), [Git worktrees](/bn/guides/worktrees), [Sandboxing](/bn/guides/sandboxing), [Browser Agent](/bn/guides/browser-agent)।

@@ -82,23 +82,12 @@ measurable value. They need bounded responsibilities, explicit inputs and
 outputs, least-privilege tools, isolated workspaces when modifying code, and a
 reliable integration process.
 
-### 5. Engineering Workspace Experience
+### 5. Workspace Experience
 
 The interface should expose the state of engineering work: repository health,
 current task, impact analysis, execution progress, changes, and verification
 evidence. Conversation remains available, but should not be the only way to
 understand what the system is doing.
-
-> **Delivered Foundation (`.m31a/.space/`):** The project-local Engineering
-> Workspace (`packages/core/src/engineering/`), separated runtime store,
-> proportional discovery, PRD/TRD/ADR/Work Package lifecycle, bounded plan
-> review (`exit_plan_mode`), canonical task unification across `TrackerService`
-> and `TeamService`, `ValidationService` with deterministic fingerprinting,
-> explicit human acceptance with gap-closure Work Packages, `space_*` tools,
-> `m31a space` CLI, `/space` TUI dialog, and ACP support are now implemented.
-> Remaining long-term enhancements (such as richer interactive task/diff editing
-> panels or dedicated desktop GUIs outside the terminal Ink UI) remain
-> incremental.
 
 ## Roadmap and Estimates
 
@@ -116,7 +105,7 @@ lengthen the schedule.
 | Phase 3 — Engineering Execution Runtime   | 4–6 weeks | Phase 0; uses Phase 1/2 data      |
 | Phase 4 — Verification Intelligence       | 3–5 weeks | Phases 1–3                        |
 | Phase 5 — Agent Orchestra                 | 4–6 weeks | Phase 3; Phase 4 contracts        |
-| Phase 6 — Engineering Workspace UI        | 3–5 weeks | Stable runtime and subsystem APIs |
+| Phase 6 — Workspace UI                    | 3–5 weeks | Stable runtime and subsystem APIs |
 
 **Indicative total:** approximately 22–35 engineering weeks if delivered mostly
 sequentially by one experienced engineer. Parallel work may reduce elapsed time,
@@ -354,12 +343,12 @@ Exit criteria:
 Deliverable: a controlled multi-agent engineering system, not merely a
 collection of agent personas.
 
-### Phase 6 — Engineering Workspace UI
+### Phase 6 — Workspace UI
 
 **Estimate:** 3–5 weeks
 
-**Objective:** Present M31A as an understandable engineering workspace rather
-than an undifferentiated stream of prompts and tool calls.
+**Objective:** Present M31A as an understandable workspace rather than an
+undifferentiated stream of prompts and tool calls.
 
 The first implementation should build on the repository's supported interface
 architecture and stable runtime events. A new desktop application or separate UI
@@ -400,7 +389,7 @@ Exit criteria:
 - UI failures do not corrupt or block the underlying execution runtime.
 - Critical workflows are covered by automated tests.
 
-Deliverable: a cohesive, evidence-oriented M31A engineering workspace.
+Deliverable: a cohesive, evidence-oriented M31A workspace.
 
 ## Continuing Workstreams
 

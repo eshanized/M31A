@@ -46,7 +46,6 @@ description: बिल्ट-इन M31A स्लैश कमांड्स, 
 | `/shortcuts` | कीबोर्ड शॉर्टकट्स दिखाएं। |
 | `/sidebar` | स्टेटस साइडबार टॉगल या कॉन्फिगर करें (एलायस: `/statusline`)। |
 | `/skills` | एजेंट स्किल्स लिस्ट, लिंक, इनेबल, डिसेबल, या रीलोड करें। |
-| `/space` | 4-टैब वाला Engineering Workspace डायलॉग खोलें या `.m31a/.space/` प्रबंधित करें (`view`, `status`, `init`, `consistency`, `stale`)। |
 | `/setup-github` | GitHub इंटीग्रेशन कॉन्फिगर करें। |
 | `/stats` | सेशन, मॉडल और टूल आँकड़े तथा 196-दिन का इंजीनियरिंग गतिविधि हीटमैप दिखाएं (एलायस: `/usage`)। |
 | `/stash` | स्टैश्ड बदलाव लिस्ट, सेव, पॉप, या क्लियर करें। |
@@ -85,7 +84,6 @@ description: बिल्ट-इन M31A स्लैश कमांड्स, 
 | `/stats` | `session`, `model`, `tools`, `heatmap` |
 | `/tools` | `list`, `desc` |
 | `/skills` | `list`, `link`, `disable`, `enable`, `reload` |
-| `/space` | `view`, `status`, `init [lightweight|standard|comprehensive]`, `consistency`, `stale` |
 | `/thinking` | `default`, `off`, `minimal`, `low`, `medium`, `high` |
 | `/voice` | `model` |
 
@@ -106,4 +104,4 @@ description: बिल्ट-इन M31A स्लैश कमांड्स, 
 ## अगले चरण
 
 - एक्सेलेरेटर कीज़ के लिए [कीबाइंडिंग्स](/hi/guides/keybindings) देखें।
-- कमांड-विशिष्ट गाइड्स के लिए [MCP](/hi/guides/mcp), [स्किल्स](/hi/guides/skills), [हुक्स](/hi/guides/hooks), [Impact Analysis](/hi/guides/impact-analysis), और [Engineering Workspace](/hi/guides/engineering-workspace) देखें।
+- कमांड-विशिष्ट गाइड्स के लिए [MCP](/hi/guides/mcp), [स्किल्स](/hi/guides/skills), [हुक्स](/hi/guides/hooks), [Impact Analysis](/hi/guides/impact-analysis) देखें।

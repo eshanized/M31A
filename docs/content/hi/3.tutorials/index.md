@@ -13,7 +13,6 @@ description: कोड रिव्यू करने, M31A को बढ़ा
 | --- | --- | --- |
 | [डिफ रिव्यू करें](/hi/tutorials/code-review) | एक रीड-ओनली, प्लान मोड रिव्यू वर्कफ्लो एक लिखित रिपोर्ट के साथ। | 10 मिनट |
 | [Impact और Native LSP के साथ कोड इंटेलिजेंस](/hi/tutorials/code-intelligence) | संपादन से पहले ब्लास्ट रेडियस मापें, डायग्नोस्टिक्स जांचें और सुरक्षित रीनेम प्रीव्यू करें। | 15 मिनट |
-| [Engineering Workspace वर्कफ़्लो](/hi/tutorials/engineering-workspace) | `.m31a/.space/` इनिशियलाइज़ करें, कंसिस्टेंसी जांचें, फिंगरप्रिंट से सत्यापित करें और स्वीकृति दर्ज करें। | 20 मिनट |
 | [कस्टम MCP सर्वर](/hi/tutorials/custom-mcp-server) | एक मिनिमल stdio MCP सर्वर जो एक टूल एक्सपोज़ करता है। | 20 मिनट |
 | [कस्टम स्किल](/hi/tutorials/custom-skill) | एक `SKILL.md` जिसे मॉडल मांग पर सक्रिय करता है। | 15 मिनट |
 | [कस्टम हुक](/hi/tutorials/custom-hook) | एक `BeforeTool` हुक जो कॉल्स को लॉग और वैलिडेट करता है। | 20 मिनट |
@@ -29,8 +28,7 @@ description: कोड रिव्यू करने, M31A को बढ़ा
 
 1. [डिफ रिव्यू करें](/hi/tutorials/code-review) — किसी कॉन्फिगरेशन की आवश्यकता नहीं।
 2. [Impact और Native LSP के साथ कोड इंटेलिजेंस](/hi/tutorials/code-intelligence) — डिपेंडेंसी ट्रेस और सुरक्षित रिफैक्टर प्रीव्यू करें।
-3. [Engineering Workspace वर्कफ़्लो](/hi/tutorials/engineering-workspace) — स्पेक्स, ADRs, फिंगरप्रिंटेड जांच और मानवीय स्वीकृति प्रबंधित करें।
-4. [एजेंट लूप](/hi/concepts/agent-loop) पढ़ें जो आपने देखा उसे कार्यान्वयन से जोड़ने के लिए।
+3. [एजेंट लूप](/hi/concepts/agent-loop) पढ़ें जो आपने देखा उसे कार्यान्वयन से जोड़ने के लिए।
 
 **M31A बढ़ाएं**
 

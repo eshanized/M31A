@@ -21,7 +21,6 @@ description: M31A ডকুমেন্টেশনের মাধ্যমে 
 
 ## E
 
-**Engineering Workspace (`.m31a/.space/`)** — প্রজেক্ট-স্কোপড ডিরেক্টরি যেখানে স্পেসিফিকেশন, গবেষণা, ADR, মাইলস্টোন ম্যাপ ও Work Package সংরক্ষিত থাকে এবং মেশিন-পঠনযোগ্য লাইফসাইকেল স্টেটের সাথে যুক্ত। দেখুন [Engineering Workspace](/bn/guides/engineering-workspace)।
 
 ## H
 
@@ -63,7 +62,6 @@ description: M31A ডকুমেন্টেশনের মাধ্যমে 
 
 ## W
 
-**Work Package** — `.m31a/.space/delivery/work-packages/`-এর অধীনে থাকা ডেলিভারির একটি সীমাবদ্ধ একক যা রিকোয়ারমেন্ট, মালিকানা ও অ্যাক্সেপ্ট্যান্স মানদণ্ডকে যুক্ত করে। দেখুন [ইঞ্জিনিয়ারিং লাইফসাইকেল](/bn/concepts/engineering-lifecycle)।
 
 ## পরবর্তী ধাপ
 

@@ -22,7 +22,6 @@ This section explains how to operate M31A beyond the initial setup. Start with t
 
 ## Newer capabilities
 
-- [Engineering Workspace](/en/guides/engineering-workspace)
 - [Impact Analysis](/en/guides/impact-analysis)
 - [Native LSP](/en/guides/lsp)
 - [Agents and teams](/en/guides/agents-and-teams)

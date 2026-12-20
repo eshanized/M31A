@@ -21,7 +21,6 @@ description: M31A दस्तावेज़ में उपयोग कि�
 
 ## E
 
-**Engineering Workspace (`.m31a/.space/`)** — प्रोजेक्ट-स्थानीय डायरेक्टरी जिसमें विनिर्देश, रिसर्च, ADRs, माइलस्टोन मैप और Work Packages रहते हैं और जो मशीन-पठनीय लाइफसाइकिल स्टेट से जुड़ी होती है। [Engineering Workspace](/hi/guides/engineering-workspace) देखें।
 
 ## H
 
@@ -63,7 +62,6 @@ description: M31A दस्तावेज़ में उपयोग कि�
 
 ## W
 
-**Work Package** — `.m31a/.space/delivery/work-packages/` के अंतर्गत डिलीवरी की एक स्कोप्ड इकाई जो आवश्यकताओं, स्वामित्व और स्वीकृति मानदंडों को जोड़ती है। [इंजीनियरिंग लाइफसाइकिल](/hi/concepts/engineering-lifecycle) देखें।
 
 ## अगले चरण
 
