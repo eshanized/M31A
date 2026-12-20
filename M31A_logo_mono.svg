@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 552 240" width="552" height="240" fill="none" role="img" aria-label="M31">
+
+  <path d="M20 30 H74 L132 128 H158 L128 200 L68 102 V210 H20 Z" fill="currentColor" />
+
+  <path d="M198 30 H252 L184 116 H222 L136 210 L170 134 H136 Z" fill="currentColor" />
+  <path d="M254 44 V210 H206 V148 L246 104 H206 Z" fill="currentColor" />
+
+  <path d="M290 30 H426 V66 L386 106 H402 L426 130 V184 L400 210 H290 V172 H378 L384 166 V144 L378 138 H328 V106 L368 68 H290 Z" fill="currentColor" />
+
+  <path d="M474 30 H532 V210 H484 V68 H450 Z" fill="currentColor" />
+</svg>
