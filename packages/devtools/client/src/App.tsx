@@ -301,7 +301,11 @@ export default function App() {
             paddingRight: '4px',
           }}
         >
-          <M31aLogo size={18} idPrefix="toolbar" />
+          <M31aLogo
+            size={18}
+            idPrefix="toolbar"
+            variant={isDark ? 'dark' : 'light'}
+          />
           <span style={{ fontWeight: 700, fontSize: '12px', color: t.text }}>
             M31A
           </span>
@@ -542,7 +546,11 @@ export default function App() {
               fontSize: '14px',
             }}
           >
-            <M31aLogo size={64} idPrefix="empty" />
+            <M31aLogo
+              size={64}
+              idPrefix="empty"
+              variant={isDark ? 'dark' : 'light'}
+            />
             <span>Please start M31A to begin debugging</span>
           </div>
         )}
