@@ -85,16 +85,4 @@ export const FILE_ICONS = {
     slotWidth: 1,
     colorRole: 'accent',
   },
-  engineeringWorkspace: {
-    id: 'engineeringWorkspace',
-    category: 'files',
-    family: 'codicon',
-    nfName: 'nf-cod-notebook',
-    codepoint: 0xebaf,
-    glyph: '\uEBAF',
-    ascii: 'E',
-    label: 'Engineering Workspace',
-    slotWidth: 1,
-    colorRole: 'accent',
-  },
 } as const satisfies Record<string, IconDefinition>;
