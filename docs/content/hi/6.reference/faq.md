@@ -77,7 +77,7 @@ OpenAI-कम्पैटिबल रनटाइम के माध्यम 
 
 ## प्लान मोड में कौन से टूल्स उपलब्ध हैं?
 
-`glob`, `grep_search`, `read_file`, `list_directory`, `git_status`, `git_diff`, `impact_analysis`, `lsp`, `space_query`, `ask_user`, `activate_skill`, `get_internal_docs`, `update_topic` और MCP रिसोर्स टूल्स जैसे रीड-ओनली टूल्स। [टूल रेफरेंस](/hi/reference/tools) देखें।
+`glob`, `grep_search`, `read_file`, `list_directory`, `git_status`, `git_diff`, `impact_analysis`, `lsp`, `ask_user`, `activate_skill`, `get_internal_docs`, `update_topic` और MCP रिसोर्स टूल्स जैसे रीड-ओनली टूल्स। [टूल रेफरेंस](/hi/reference/tools) देखें।
 
 ## मैं टूल आउटपुट से सीक्रेट्स कैसे बाहर रखूं?
 
@@ -95,9 +95,7 @@ OpenAI-कम्पैटिबल रनटाइम के माध्यम 
 
 `~/.m31a/keybindings.json` बनाएं। एंट्रीज़ डिफॉल्ट्स पर मर्ज होती हैं और मौजूदा बाइंडिंग्स को नेगेट कर सकती हैं। [कीबाइंडिंग्स](/hi/guides/keybindings) देखें।
 
-## `.m31a/.space/` (Engineering Workspace) क्या है?
 
-प्रोजेक्ट विनिर्देशों, ADRs, रिसर्च, माइलस्टोन और Work Packages के लिए एक वर्जन-नियंत्रण योग्य डायरेक्टरी, जिसे रनटाइम स्टेट में फिंगरप्रिंटेड सत्यापन और मानवीय स्वीकृति का समर्थन प्राप्त है। इसे `m31a space`, `/space`, या `space_*` टूल्स से प्रबंधित करें। [Engineering Workspace](/hi/guides/engineering-workspace) देखें।
 
 ## Impact Analysis और Native LSP कैसे भिन्न हैं?
 

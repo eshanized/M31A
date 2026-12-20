@@ -7,7 +7,6 @@ import { mcpCommand } from '../commands/mcp.js';
 import { skillsCommand } from '../commands/skills.js';
 import { hooksCommand } from '../commands/hooks.js';
 import { modelsCommand } from '../commands/models.js';
-import { spaceCommand } from '../commands/space.js';
 import { hubCommand } from '../commands/hub.js';
 import { scheduleCommand } from '../commands/schedule.js';
 import { connectCommand } from '../commands/connect.js';
@@ -297,7 +296,6 @@ export async function parseArguments(
   yargsInstance.command(skillsCommand);
   yargsInstance.command(hooksCommand);
   yargsInstance.command(modelsCommand);
-  yargsInstance.command(spaceCommand);
   yargsInstance.command(defer(hubCommand, 'hub'));
   yargsInstance.command(defer(scheduleCommand, 'schedule'));
   yargsInstance.command(defer(connectCommand, 'connect'));

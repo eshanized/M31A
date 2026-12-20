@@ -21,7 +21,6 @@ persistence.
 | [Policy evaluation](/en/concepts/policy-evaluation) | Which rule wins when trust, modes, allowlists, and admin rules disagree? | `packages/core/src/policy/` |
 | [Session storage](/en/concepts/session-storage) | Where are conversations and checkpoints written, and how are they found? | `packages/core/src/services/chatRecordingService.ts`, `packages/core/src/services/sessionSearchIndex.ts` |
 | [Model resolution](/en/concepts/model-resolution) | How does an alias become a concrete NIM model ID, with what config and fallback? | `packages/core/src/services/modelConfigService.ts` |
-| [Engineering lifecycle](/en/concepts/engineering-lifecycle) | How does `.m31a/.space/` separate specs from runtime state, fingerprint validation, and gate human acceptance? | `packages/core/src/engineering/` |
 
 ## How the concepts fit together
 
@@ -53,8 +52,6 @@ Skills, MCP servers, hooks, policies, and commands cut across every layer.
    [Policy evaluation](/en/concepts/policy-evaluation) — how calls are authorized.
 4. [Session storage](/en/concepts/session-storage) — what survives after the run.
 5. [Model resolution](/en/concepts/model-resolution) — how the runtime is customized.
-6. [Engineering lifecycle](/en/concepts/engineering-lifecycle) — how persistent
-   specs, verification fingerprints, and acceptance gates govern delivery.
 
 ## When you need the guides instead
 

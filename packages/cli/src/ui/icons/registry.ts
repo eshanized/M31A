@@ -230,7 +230,6 @@ export const Icons = {
   editFile: FILE_ICONS.editFile.glyph,
   deleteFile: FILE_ICONS.deleteFile.glyph,
   workspace: FILE_ICONS.workspace.glyph,
-  engineeringWorkspace: FILE_ICONS.engineeringWorkspace.glyph,
 
   // Application features and actions
   settings: ACTION_ICONS.settings.glyph,

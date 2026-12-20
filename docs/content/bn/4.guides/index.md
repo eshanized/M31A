@@ -22,7 +22,6 @@ description: কনফিগারেশন, agent workflow, browser automation,
 
 ## নতুন সক্ষমতা
 
-- [Engineering Workspace](/bn/guides/engineering-workspace)
 - [Impact Analysis](/bn/guides/impact-analysis)
 - [Native LSP](/bn/guides/lsp)
 - [Agents ও teams](/bn/guides/agents-and-teams)

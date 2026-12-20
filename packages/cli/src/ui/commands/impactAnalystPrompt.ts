@@ -14,7 +14,6 @@ import {
   LS_TOOL_NAME,
   LSP_TOOL_NAME,
   READ_FILE_TOOL_NAME,
-  SPACE_QUERY_TOOL_NAME,
 } from '@m31a/core';
 
 export interface ImpactAnalystPromptOptions {
@@ -33,7 +32,6 @@ function readOnlyToolList(): string {
     LSP_TOOL_NAME,
     GIT_DIFF_TOOL_NAME,
     GIT_STATUS_TOOL_NAME,
-    SPACE_QUERY_TOOL_NAME,
   ]
     .map((name) => `\`${name}\``)
     .join(', ');
@@ -64,7 +62,7 @@ function investigationAreas(): string[] {
     '- Security impact: permission boundaries, workspace isolation, filesystem access, authentication/authorization, trust boundaries, secret handling, input validation, sandbox behavior, and privilege-escalation paths.',
     '- Performance and reliability: added computation, memory, latency, concurrency risks, resource lifecycle, bottlenecks, and failure/recovery behavior.',
     '- Testing impact: existing affected tests, integration tests, missing regression coverage, important edge cases, and recommended new tests grounded in the actual dependencies.',
-    '- Integration impact: only the other systems that genuinely need coordinated changes (CLI, core services, providers, tools, LSP, agents, Engineering Workspace, external integrations, documentation, build/packaging).',
+    '- Integration impact: only the other systems that genuinely need coordinated changes (CLI, core services, providers, tools, LSP, agents, external integrations, documentation, build/packaging).',
   ];
 }
 
@@ -153,8 +151,7 @@ export function buildImpactInvestigationPrompt(
     '2. Inspect the repository to identify the relevant implementation areas: actual definitions, implementations, callers, consumers, and interfaces.',
     `3. Invoke \`${IMPACT_ANALYSIS_TOOL_NAME}\` for the relevant discovered files or symbols to obtain deterministic dependency evidence; do not assume the proposed change corresponds to an existing modified file.`,
     `4. Use \`${LSP_TOOL_NAME}\` where semantic information is available, and the other read-only tools listed below, to verify the static evidence against the actual code.`,
-    `5. Consult Engineering Workspace specifications and accepted ADRs via \`${SPACE_QUERY_TOOL_NAME}\` when available and relevant, and surface contradictions with the implementation.`,
-    '6. Produce an evidence-backed impact assessment.',
+    '5. Produce an evidence-backed impact assessment.',
     '',
     ...sharedInstructions(options),
   ];

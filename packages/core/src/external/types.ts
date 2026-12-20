@@ -234,19 +234,6 @@ export interface ContinuationProjectState {
   existingClaimedFiles: string[];
   missingClaimedFiles: string[];
   changesAfterSourceSession: boolean;
-  workspaceDocsConsulted: string[];
-  /**
-   * Only conflicts independently established by a deterministic check.
-   * Generic "please review consistency" reminders are NOT conflicts;
-   * see `workspaceReviewAreas`.
-   */
-  workspaceConflicts: string[];
-  /** Areas that require human/agent review against retrieved ADRs;
-   * no conflict has been established for these. */
-  workspaceReviewAreas: string[];
-  /** Whether implementation-vs-ADR consistency was actually evaluated.
-   * Currently always false: no deterministic compliance check is run. */
-  workspaceConsistencyEvaluated: boolean;
   notes: string[];
 }
 

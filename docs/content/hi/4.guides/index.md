@@ -22,7 +22,6 @@ description: कॉन्फ़िगरेशन, agent workflows, browser auto
 
 ## नई क्षमताएं
 
-- [Engineering Workspace](/hi/guides/engineering-workspace)
 - [Impact Analysis](/hi/guides/impact-analysis)
 - [Native LSP](/hi/guides/lsp)
 - [Agents और teams](/hi/guides/agents-and-teams)

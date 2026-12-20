@@ -49,7 +49,6 @@ settings or feature flags.
 | `/shortcuts` | Show keyboard shortcuts. |
 | `/sidebar` | Toggle or configure the status sidebar (alias: `/statusline`). |
 | `/skills` | List, link, enable, disable, or reload agent skills. |
-| `/space` | Open the 4-tab Engineering Workspace dialog or manage `.m31a/.space/` (`view`, `status`, `init`, `consistency`, `stale`). |
 | `/setup-github` | Configure GitHub integration. |
 | `/stats` | Show session, model, and tool statistics, plus the 196-day engineering activity heatmap (alias: `/usage`). |
 | `/stash` | List, save, pop, or clear stashed changes. |
@@ -106,7 +105,6 @@ Several commands accept a second keyword:
 | `/stats` | `session`, `model`, `tools`, `heatmap` |
 | `/tools` | `list`, `desc` |
 | `/skills` | `list`, `link`, `disable`, `enable`, `reload` |
-| `/space` | `view`, `status`, `init [lightweight|standard|comprehensive]`, `consistency`, `stale` |
 | `/thinking` | `default`, `off`, `minimal`, `low`, `medium`, `high` |
 | `/voice` | `model` |
 
@@ -132,7 +130,5 @@ requires skills support and `/agents` requires `experimental.enableAgents`.
 ## Next steps
 
 - See [Keybindings](/en/guides/keybindings) for the accelerator keys.
-- See [MCP](/en/guides/mcp), [Skills](/en/guides/skills), [Hooks](/en/guides/hooks),
-  [Impact Analysis](/en/guides/impact-analysis), and
-  [Engineering Workspace](/en/guides/engineering-workspace) for
-  command-specific guides.
+- See [MCP](/en/guides/mcp), [Skills](/en/guides/skills), [Hooks](/en/guides/hooks), and
+  [Impact Analysis](/en/guides/impact-analysis) for command-specific guides.

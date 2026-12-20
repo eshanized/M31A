@@ -20,7 +20,6 @@ import { convertSessionToClientHistory } from '../utils/sessionUtils.js';
 import { loadConversationRecord } from '../services/chatRecordingService.js';
 import { Storage } from '../config/storage.js';
 import { Config } from '../config/config.js';
-import { EngineeringLifecycleService } from '../engineering/service.js';
 
 describe('External OpenCode session import & M31A continuation integration', () => {
   let rootDir: string;
@@ -172,27 +171,7 @@ describe('External OpenCode session import & M31A continuation integration', () 
     );
   }
 
-  it('imports into a native M31A session, preserves provenance, keeps tools read-only, verifies git/workspace, and restores via M31aClient.resumeChat', async () => {
-    // Initialize Engineering Workspace in projectDir (read-only check during import)
-    const engStorage = makeStorageForProject(projectDir);
-    await engStorage.initialize();
-    const engService = new EngineeringLifecycleService({ storage: engStorage });
-    await engService.initializeProject({
-      productGoal: 'Build secure auth service',
-      confirmedRequirements: [
-        {
-          id: 'REQ-AUTH-1',
-          kind: 'product',
-          title: 'Token rotation',
-          statement: 'Refresh tokens must rotate safely on use.',
-          classification: 'user_confirmed',
-        },
-      ],
-    });
-    const spaceFilesBefore = fs
-      .readdirSync(engStorage.getEngineeringSpaceDir())
-      .sort();
-
+  it('imports into a native M31A session, preserves provenance, keeps tools read-only, verifies git state, and restores via M31aClient.resumeChat', async () => {
     const transcript = makeFixtureTranscript();
     const result = await importOpenCodeSession(transcript, {
       registryDir,
@@ -244,7 +223,7 @@ describe('External OpenCode session import & M31A continuation integration', () 
       }
     }
 
-    // 5. Continuation assessment verifies real disk state + workspace without modifying workspace or git
+    // 5. Continuation assessment verifies real disk state without modifying git
     expect(
       result.assessment?.currentProjectState.verifiedClaimedFiles,
     ).toContain('src/auth.ts');
@@ -254,9 +233,6 @@ describe('External OpenCode session import & M31A continuation integration', () 
     expect(result.assessment?.currentProjectState.modifiedFiles).toContain(
       'src/auth.ts',
     );
-    expect(
-      result.assessment?.currentProjectState.workspaceDocsConsulted.length,
-    ).toBeGreaterThan(0);
     // File existence is a filesystem observation, NOT verified completed
     // work; historical `npm test` remains reported and scheduled for re-run.
     expect(
@@ -299,10 +275,6 @@ describe('External OpenCode session import & M31A continuation integration', () 
     expect(
       fs.readFileSync(path.join(projectDir, 'src', 'auth.ts'), 'utf8'),
     ).toContain('userEdit = 42');
-    expect(fs.readdirSync(engStorage.getEngineeringSpaceDir()).sort()).toEqual(
-      spaceFilesBefore,
-    );
-
     // 6. Real M31aClient.resumeChat() restoration
     const cfg = new Config({
       sessionId: conversation.sessionId,

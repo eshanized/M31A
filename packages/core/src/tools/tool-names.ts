@@ -313,9 +313,6 @@ export const SUBMIT_AND_EXIT_TOOL_NAME = 'submit_and_exit';
 export const AGENT_TEAM_TOOL_NAME = 'agent_team';
 export const GIT_STATUS_TOOL_NAME = 'git_status';
 export const GIT_DIFF_TOOL_NAME = 'git_diff';
-export const SPACE_QUERY_TOOL_NAME = 'space_query';
-export const SPACE_MANAGE_TOOL_NAME = 'space_manage';
-export const SPACE_VALIDATE_TOOL_NAME = 'space_validate';
 
 export const ALL_BUILTIN_TOOL_NAMES = [
   GLOB_TOOL_NAME,
@@ -356,9 +353,6 @@ export const ALL_BUILTIN_TOOL_NAMES = [
   LIST_MCP_RESOURCES_TOOL_NAME,
   IMPACT_ANALYSIS_TOOL_NAME,
   LSP_TOOL_NAME,
-  SPACE_QUERY_TOOL_NAME,
-  SPACE_MANAGE_TOOL_NAME,
-  SPACE_VALIDATE_TOOL_NAME,
 ] as const;
 
 /**
@@ -375,7 +369,6 @@ export const PLAN_MODE_TOOLS = [
   GIT_DIFF_TOOL_NAME,
   IMPACT_ANALYSIS_TOOL_NAME,
   LSP_TOOL_NAME,
-  SPACE_QUERY_TOOL_NAME,
   ASK_USER_TOOL_NAME,
   ACTIVATE_SKILL_TOOL_NAME,
   GET_INTERNAL_DOCS_TOOL_NAME,

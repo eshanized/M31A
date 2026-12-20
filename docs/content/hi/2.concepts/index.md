@@ -17,7 +17,6 @@ description: एजेंट लूप से मॉडल रिज़ॉल्
 | [पॉलिसी मूल्यांकन](/hi/concepts/policy-evaluation) | जब ट्रस्ट, मोड, अलाउलिस्ट, और एडमिन नियम असहमत हों तो कौन सा नियम जीतता है? | `packages/core/src/policy/` |
 | [सेशन स्टोरेज](/hi/concepts/session-storage) | बातचीत और चेकपॉइंट कहां लिखे जाते हैं, और कैसे मिलते हैं? | `packages/core/src/services/chatRecordingService.ts`, `packages/core/src/services/sessionSearchIndex.ts` |
 | [मॉडल रिज़ॉल्यूशन](/hi/concepts/model-resolution) | एक एलायस कैसे एक ठोस NIM मॉडल ID बनता है, किस कॉन्फिग और फॉलबैक के साथ? | `packages/core/src/services/modelConfigService.ts` |
-| [इंजीनियरिंग लाइफसाइकिल](/hi/concepts/engineering-lifecycle) | `.m31a/.space/` स्पेक्स को रनटाइम स्टेट से अलग कैसे रखता है, वैलिडेशन फिंगरप्रिंट कैसे करता है और मानवीय स्वीकृति पर गेट कैसे लगाता है? | `packages/core/src/engineering/` |
 
 ## अवधारणाएं कैसे एक साथ फिट होती हैं
 
@@ -47,7 +46,6 @@ user prompt
 3. [टूल एक्जीक्यूशन](/hi/concepts/tool-execution) और [पॉलिसी मूल्यांकन](/hi/concepts/policy-evaluation) — कॉल कैसे अधिकृत होते हैं।
 4. [सेशन स्टोरेज](/hi/concepts/session-storage) — रन के बाद क्या बचता है।
 5. [मॉडल रिज़ॉल्यूशन](/hi/concepts/model-resolution) — रनटाइम कैसे कस्टमाइज़ होता है।
-6. [इंजीनियरिंग लाइफसाइकिल](/hi/concepts/engineering-lifecycle) — स्थायी स्पेक्स, सत्यापन फिंगरप्रिंट और स्वीकृति गेट्स डिलीवरी को कैसे नियंत्रित करते हैं।
 
 ## जब आपको गाइड की आवश्यकता हो
 

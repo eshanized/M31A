@@ -28,9 +28,6 @@ Agent support is controlled by `experimental.enableAgents` (enabled by default).
 | `codebase_investigator` | Read-only codebase exploration and architecture mapping. |
 | `cli_help` | Answers questions about M31A CLI usage, flags, and configuration. |
 | `generalist` | General task execution with nested delegation (`allow_subagents: true`). |
-| `engineering_researcher` | Read-only repository and `.m31a/.space/` research with structured evidence reports. |
-| `engineering_plan_reviewer` | Independent plan verification against PRD/TRD/ADRs and test strategies. |
-| `engineering_verifier` | Independent diff inspection and check execution via `space_validate`. |
 | `browser_agent` | Experimental Chrome browser automation (enabled when `agents.browser.enabled` is set); see [Browser Agent](/en/guides/browser-agent). |
 
 ## Delegation boundaries
@@ -98,4 +95,4 @@ The default team concurrency limit is two active runs. Runs for the same teammat
 - Ask teammates to report changed files, tests run, and unresolved risks.
 - Review integrated work and run normal repository verification.
 
-Related: [Built-in tools](/en/guides/tools), [Engineering Workspace](/en/guides/engineering-workspace), [Git worktrees](/en/guides/worktrees), [Sandboxing](/en/guides/sandboxing), [Browser Agent](/en/guides/browser-agent).
+Related: [Built-in tools](/en/guides/tools), [Git worktrees](/en/guides/worktrees), [Sandboxing](/en/guides/sandboxing), [Browser Agent](/en/guides/browser-agent).

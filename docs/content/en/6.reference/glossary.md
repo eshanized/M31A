@@ -28,11 +28,6 @@ context window fills. See [Context lifecycle](/en/concepts/context-lifecycle).
 
 ## E
 
-**Engineering Workspace (`.m31a/.space/`)** — Project-local directory storing
-specifications, research, ADRs, milestone maps, and Work Packages, paired with
-machine-readable lifecycle state. See
-[Engineering Workspace](/en/guides/engineering-workspace).
-
 ## H
 
 **Hook** — A command executed at a defined lifecycle event, receiving JSON on
@@ -86,10 +81,6 @@ history. See [Session storage](/en/concepts/session-storage).
 tools act freely.
 
 ## W
-
-**Work Package** — A scoped unit of delivery under
-`.m31a/.space/delivery/work-packages/` linking requirements, ownership, and
-acceptance criteria. See [Engineering lifecycle](/en/concepts/engineering-lifecycle).
 
 ## Next steps
 

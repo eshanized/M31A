@@ -8,10 +8,6 @@ import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-export function sha256Hex(content: string | Buffer): string {
-  return crypto.createHash('sha256').update(content).digest('hex');
-}
-
 function isRetryableRenameError(error: unknown): boolean {
   if (!error || typeof error !== 'object' || !('code' in error)) {
     return false;
@@ -58,37 +54,4 @@ export async function writeFileAtomic(
     await fs.promises.unlink(tempPath).catch(() => {});
     throw error;
   }
-}
-
-const SECRET_PATTERNS: ReadonlyArray<{ pattern: RegExp; replacement: string }> =
-  [
-    {
-      pattern: /\b(nvapi-[A-Za-z0-9_-]{12,})\b/g,
-      replacement: '[REDACTED_NVAPI_KEY]',
-    },
-    {
-      pattern: /\b(sk-[A-Za-z0-9_-]{16,})\b/g,
-      replacement: '[REDACTED_API_KEY]',
-    },
-    {
-      pattern: /\b(ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/g,
-      replacement: '[REDACTED_GITHUB_TOKEN]',
-    },
-    {
-      pattern: /\b(Bearer\s+)[A-Za-z0-9._~+/=-]{12,}\b/gi,
-      replacement: '$1[REDACTED_TOKEN]',
-    },
-    {
-      pattern:
-        /((?:API_KEY|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIALS|PRIVATE_KEY)\s*[=:]\s*["']?)[^\s"'\r\n]{6,}/gi,
-      replacement: '$1[REDACTED]',
-    },
-  ];
-
-export function redactSecrets(input: string): string {
-  let output = input;
-  for (const { pattern, replacement } of SECRET_PATTERNS) {
-    output = output.replace(pattern, replacement);
-  }
-  return output;
 }

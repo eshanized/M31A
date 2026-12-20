@@ -77,7 +77,7 @@ OpenAI-সামঞ্জস্যপূর্ণ রানটাইমের �
 
 ## প্ল্যান মোডে কোন টুলস উপলব্ধ?
 
-`glob`, `grep_search`, `read_file`, `list_directory`, `git_status`, `git_diff`, `impact_analysis`, `lsp`, `space_query`, `ask_user`, `activate_skill`, `get_internal_docs`, `update_topic` এবং MCP রিসোর্স টুলসের মতো রিড-ওনলি টুলস। [টুল রেফারেন্স](/bn/reference/tools) দেখুন।
+`glob`, `grep_search`, `read_file`, `list_directory`, `git_status`, `git_diff`, `impact_analysis`, `lsp`, `ask_user`, `activate_skill`, `get_internal_docs`, `update_topic` এবং MCP রিসোর্স টুলসের মতো রিড-ওনলি টুলস। [টুল রেফারেন্স](/bn/reference/tools) দেখুন।
 
 ## আমি টুল আউটপুট থেকে সিক্রেট কীভাবে বাদ রাখব?
 
@@ -95,9 +95,7 @@ OpenAI-সামঞ্জস্যপূর্ণ রানটাইমের �
 
 `~/.m31a/keybindings.json` তৈরি করুন। এন্ট্রি ডিফল্টের ওপর মার্জ হয় এবং বিদ্যমান বাইন্ডিংকে নেগেট করতে পারে। [কীবাইন্ডিং](/bn/guides/keybindings) দেখুন।
 
-## `.m31a/.space/` (Engineering Workspace) কী?
 
-প্রজেক্ট স্পেসিফিকেশন, ADR, গবেষণা, মাইলস্টোন ও Work Package রাখার একটি ভার্সন-নিয়ন্ত্রণযোগ্য ডিরেক্টরি, যা রানটাইম স্টেটে ফিঙ্গারপ্রিন্টযুক্ত ভেরিফিকেশন ও মানুষের অনুমোদন দ্বারা সমর্থিত। এটি `m31a space`, `/space`, বা `space_*` টুলস দিয়ে পরিচালনা করুন। দেখুন [Engineering Workspace](/bn/guides/engineering-workspace)।
 
 ## Impact Analysis ও Native LSP কীভাবে ভিন্ন?
 

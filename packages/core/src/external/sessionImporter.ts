@@ -831,7 +831,6 @@ async function importOpenCodeSessionUnlocked(
   try {
     assessment = await assess(transcript, {
       projectDirectory,
-      storage,
       readOnlyGitRunner: options.readOnlyGitRunner,
     });
   } catch (err) {

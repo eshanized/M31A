@@ -64,9 +64,8 @@ and this project adheres to
   versions, package managers from lockfiles, styling/UI systems, build and test
   tooling, databases, devops signals, and `monorepo` / `mobile-application` /
   `web-application` / `library` project types) without executing project code,
-  installing anything, touching the network, or requiring Engineering Workspace
-  initialization. Detection covers Next.js (App vs Pages Router), React,
-  Vue/Nuxt, Svelte/SvelteKit, Angular, Astro, Vite, React
+  installing anything, or touching the network. Detection covers Next.js (App vs
+  Pages Router), React, Vue/Nuxt, Svelte/SvelteKit, Angular, Astro, Vite, React
   Native/Expo/Flutter/Capacitor, Electron/Tauri, Turborepo/Nx, and the
   Python/Rust/Go/Java ecosystems, associates technologies with the correct
   monorepo package, reports ambiguous signals honestly, and is bounded (manifest
@@ -480,22 +479,6 @@ and this project adheres to
 
 ### Added
 
-- **M31A Engineering Workspace core (`@m31a/core`, `docs/`):** Added a
-  project-scoped `.m31a/.space/` workspace for charter, PRD, TRD, architecture,
-  research, ADR, milestone, acceptance-matrix, and Work Package documents, plus
-  a locked, checksum-verified per-project runtime store for canonical tasks,
-  dependency edges, validation fingerprints, plan-review verdicts, and
-  acceptance history. Added bounded independent plan review, a canonical task
-  state machine shared with tracker and team tasks, impact-aware execution
-  batching, deterministic validation fingerprints with staleness detection,
-  secret-redacted real command execution, independent verification, and human
-  acceptance with automatic gap-closure Work Packages.
-- **Engineering Workspace interfaces, agents, and documentation (`@m31a/core`,
-  `@m31a/cli`, `docs/`):** Added the `m31a space` CLI (`init`, `discover`,
-  `status`, `consistency`, `stale`, `plan-review`, `verify`, `accept`), the
-  four-tab `/space` TUI dialog, an ACP `space` command, the `space_query`,
-  `space_manage`, and `space_validate` tools, engineering specialist prompts,
-  and English, Hindi, and Bangla concepts, guides, and tutorials.
 - **Cloudflare Workers AI built-in provider (`@m31a/core`, `@m31a/cli`,
   `docs/`):** Added `cloudflare-workers-ai` with `CLOUDFLARE_API_TOKEN`,
   `CLOUDFLARE_ACCOUNT_ID`, and optional `CLOUDFLARE_MODEL`, account-scoped
@@ -515,14 +498,13 @@ and this project adheres to
   `docs/`):** Added automatic non-blocking OpenCode discovery
   (`OpenCodeDiscoveryService` via local OpenCode HTTP API and executable/CLI
   fallback), secret-redacting transcript retrieval and incomplete-turn
-  preservation (`normalizeOpenCodeTranscript`), read-only repository/Git and
-  `.m31a/.space/` Engineering Workspace continuation assessment
-  (`buildContinuationAssessment`), idempotent native JSONL session import with
-  read-only external tool activity preservation (`importOpenCodeSession`,
-  `ExternalImportRegistry`), `general.externalSessions.opencode` settings, and
-  an interactive **Continue in M31A** Session Browser workflow
-  (`ExternalSessionsPanel`, `useSessionBrowser`) with unit, UI, and integration
-  tests plus guide and reference documentation.
+  preservation (`normalizeOpenCodeTranscript`), read-only repository/Git
+  continuation assessment (`buildContinuationAssessment`), idempotent native
+  JSONL session import with read-only external tool activity preservation
+  (`importOpenCodeSession`, `ExternalImportRegistry`),
+  `general.externalSessions.opencode` settings, and an interactive **Continue in
+  M31A** Session Browser workflow (`ExternalSessionsPanel`, `useSessionBrowser`)
+  with unit, UI, and integration tests plus guide and reference documentation.
 - **OpenCode slash commands (`@m31a/cli`, `docs/`):** Added `/opencode` (with
   `list`, `refresh`, `status`, and direct
   `continue <number|session-id> [projectDirectory]` subcommands) plus
@@ -548,8 +530,7 @@ and this project adheres to
   navigation, code-fence, and internal-route validation, updated GitHub Pages
   deployment for `docs/.output/public`, and adapted npm README link rewriting
   and build/release scripts to the new layout. Refreshed English, Hindi, and
-  Bangla onboarding, provider, Engineering Workspace, code-intelligence, and
-  reference pages.
+  Bangla onboarding, provider, code-intelligence, and reference pages.
 - **Provider-neutral external CLI execution (`@m31a/core`, `@m31a/cli`,
   `#149`):** Removed hard-coded external-assistant permission profiles while
   preserving generic shell execution, effective/login-shell PATH discovery, and

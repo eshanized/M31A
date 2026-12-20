@@ -126,23 +126,6 @@ m31a models list [--provider <id>] [--all] [--refresh] [-o text|json]
 m31a models refresh [--provider <id>] [--all] [-o text|json]
 ```
 
-### `m31a space`
-
-M31A Engineering Workspace (`.m31a/.space/`) এবং লাইফসাইকেল স্টেট পরিচালনা করুন:
-
-```text
-m31a space status [--json]
-m31a space init [--depth lightweight|standard|comprehensive] [--goal <text>] [--json]
-m31a space discover [--depth lightweight|standard|comprehensive] [--json]
-m31a space consistency [--json]
-m31a space stale [--json]
-m31a space plan-review <planPath> [--wp <id>] [--json]
-m31a space verify [--name <label>] [--task <id>] [--wp <id>] [--milestone <id>] [--json] -- <command> [args...]
-m31a space accept <milestone|work_package|task> <targetId> <accepted|rejected|changes_requested|partially_accepted|not_applicable> --reviewer <name> --rationale <text> [--unmet <criterion>...] [--json]
-```
-
-দেখুন [Engineering Workspace](/bn/guides/engineering-workspace)।
-
 ### `m31a hub`
 
 ```text

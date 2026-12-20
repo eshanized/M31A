@@ -3840,14 +3840,14 @@ describe('ChatRecordingService', () => {
         source: 'agent-activation',
         status: 'available',
         promptId: 'prompt-2',
-        agentId: 'engineering_researcher',
+        agentId: 'codebase_investigator',
       });
       chatRecordingService.recordSkillActivity({
         skillName: 'react-patterns',
         source: 'agent-activation',
         status: 'loaded',
         promptId: 'prompt-2',
-        agentId: 'engineering_researcher',
+        agentId: 'codebase_investigator',
         callId: 'activate-1',
       });
       chatRecordingService.recordSkillActivity({

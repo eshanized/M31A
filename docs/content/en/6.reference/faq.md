@@ -111,7 +111,7 @@ provider registry in `@m31a/core`. See
 ## Which tools are available in Plan Mode?
 
 Read-only tools such as `glob`, `grep_search`, `read_file`, `list_directory`,
-`git_status`, `git_diff`, `impact_analysis`, `lsp`, `space_query`,
+`git_status`, `git_diff`, `impact_analysis`, `lsp`,
 `ask_user`, `activate_skill`, `get_internal_docs`, `update_topic`, and MCP
 resource tools. See the [Tool reference](/en/reference/tools).
 
@@ -137,13 +137,6 @@ redaction are documented in
 
 Create `~/.m31a/keybindings.json`. Entries merge over defaults and can negate
 existing bindings. See [Keybindings](/en/guides/keybindings).
-
-## What is `.m31a/.space/` (Engineering Workspace)?
-
-A version-controllable directory for project specifications, ADRs, research,
-milestones, and Work Packages, backed by fingerprinted verification and human
-acceptance in runtime state. Manage it with `m31a space`, `/space`, or the
-`space_*` tools. See [Engineering Workspace](/en/guides/engineering-workspace).
 
 ## How do Impact Analysis and Native LSP differ?
 

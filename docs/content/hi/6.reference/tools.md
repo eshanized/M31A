@@ -49,9 +49,6 @@ description: सटीक बिल्ट-इन टूल नाम, उनक�
 | `ask_user` | एक स्पष्टीकरण प्रश्न पूछें। | हाँ |
 | `invoke_agent` | एक सबएजेंट इनवोक करें। | नहीं |
 | `agent_team` | टिकाऊ टीममेट्स, टास्क, फाइल स्वामित्व और अलग वर्कट्रीज समन्वित करें (`experimental.agentTeams` सक्षम होने पर)। | नहीं |
-| `space_query` | `.m31a/.space/` स्पेक्स, डिस्कवरी, कंसिस्टेंसी, टास्क, रेडी वर्क और स्वीकृति इतिहास क्वेरी करें। | हाँ |
-| `space_manage` | `.m31a/.space/` इनिशियलाइज़ेशन, स्पेक्स, आवश्यकताएं, रिसर्च, ADRs, टास्क, प्लान समीक्षा और स्वीकृति प्रबंधित करें। | नहीं |
-| `space_validate` | फिंगरप्रिंटेड वैलिडेशन जांच चलाएं, स्वतंत्र रूप से टास्क सत्यापित करें और स्टेलनेस जांचें। | नहीं |
 
 ## टास्क ट्रैकर टूल्स
 
@@ -114,9 +111,6 @@ MCP सर्वर्स द्वारा योगदान किए गए
 | `git_diff` | `staged`, `stat`, `path`, `dir_path` |
 | `kill_background_process` | `pid` |
 | `submit_and_exit` | `final_answer`, `verified` |
-| `space_query` | `action`, `path`, `depth`, `milestone_id`, `work_package_id`, `target_id` |
-| `space_manage` | `action`, `payload` |
-| `space_validate` | `action`, `check_name`, `command`, `args`, `method`, `task_id`, `work_package_id`, `milestone_id`, `input_paths`, `skip_reason` |
 
 ## टूल्स प्रतिबंधित करना
 

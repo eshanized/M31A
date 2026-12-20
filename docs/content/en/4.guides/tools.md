@@ -101,9 +101,6 @@ licensed under
 | `ask_user` | Ask the user a clarifying question. |
 | `invoke_agent` | Invoke a subagent. |
 | `agent_team` | Coordinate durable teammates (`experimental.agentTeams`). Each teammate runs in a dedicated Git worktree. |
-| `space_query` | Query `.m31a/.space/` specs, discovery, consistency, tasks, and acceptance history (read-only, allowed in Plan Mode). |
-| `space_manage` | Manage `.m31a/.space/` specs, requirements, research, ADRs, milestones, Work Packages, tasks, and acceptance. |
-| `space_validate` | Run fingerprinted validation checks (`run_check`), verify tasks (`verify_task`), and check staleness (`check_staleness`). |
 
 ## Custom-agent delegation
 

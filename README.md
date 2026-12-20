@@ -53,9 +53,8 @@ can run interactively, from scripts, or through the Agent Client Protocol (ACP).
 
 - **Understand a codebase.** Search files, inspect Git changes, use installed
   language servers, and trace static dependencies with M31A Impact.
-- **Plan and track engineering work.** Keep project specifications, architecture
-  decisions, milestones, tasks, validation records, and acceptance notes in the
-  Engineering Workspace.
+- **Plan and track engineering work.** Use plans, the task tracker, and durable
+  session context to keep structured work coherent across steps.
 - **Make changes with control.** Review proposed edits and commands, choose an
   approval mode, and optionally run work in a container or OS-level sandbox.
 - **Keep work moving across sessions.** Resume sessions, rewind checkpoints,
@@ -230,7 +229,6 @@ The complete flag list, validation rules, and subcommand syntax are in the
 | Command              | What it opens or does                                                                                                            |
 | -------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | `/impact`            | AI-powered impact analysis of Git changes, a file, a symbol, or a natural-language request (deterministic report with `--json`). |
-| `/space`             | Open the Engineering Workspace and inspect project plans, tasks, and validation state.                                           |
 | `/agents`            | List, enable, or disable registered specialist agents.                                                                           |
 | `/opencode`          | Find, inspect, and continue supported OpenCode sessions.                                                                         |
 | `/auth` and `/model` | Configure credentials, browse models, and change providers.                                                                      |
@@ -271,45 +269,11 @@ complete model of every runtime dependency.
 
 See the [M31A Impact guide](./docs/content/en/4.guides/impact-analysis.md).
 
-### Engineering Workspace: keep the work and its evidence together
-
-The Engineering Workspace lives in `.m31a/.space/` and gives a project a durable
-place for its engineering context. It can hold project charters, product and
-technical requirements, architecture notes, research, ADRs, milestones,
-acceptance criteria, and Work Packages.
-
-The workspace is connected to structured runtime state for tasks and
-dependencies, plan-review results, validation fingerprints, and acceptance
-history. M31A can detect when previously recorded validation has become stale,
-run independent verification commands, and record human acceptance or gaps that
-need follow-up work.
-
-Get started from a repository:
-
-```bash
-# Inspect what M31A can discover without initializing files
-m31a space discover
-
-# Create the workspace structure
-m31a space init --depth standard --goal "Improve the reliability of billing webhooks"
-
-# Review the current state
-m31a space status
-m31a space consistency
-m31a space stale
-```
-
-Use `/space` in the TUI for the Overview, Specs & ADRs, Delivery & Tasks, and
-Quality & Acceptance views. Existing `.m31a/` configuration and user-authored
-workspace files are preserved during initialization. See the
-[Engineering Workspace guide](./docs/content/en/4.guides/engineering-workspace.md).
-
 ### Agents and parallel work
 
-M31A includes focused specialist agents for codebase investigation, engineering
-research, plan review, verification, CLI help, and general tasks. The main agent
-can delegate bounded work and receive the result without turning every task into
-a multi-agent exercise.
+M31A includes focused specialist agents for codebase investigation, CLI help,
+and general tasks. The main agent can delegate bounded work and receive the
+result without turning every task into a multi-agent exercise.
 
 Experimental agent teams add durable task coordination and can use isolated Git
 worktrees for parallel implementation. Team support is separate from ordinary
@@ -477,13 +441,13 @@ final status and verification evidence. See
 M31A is a TypeScript monorepo managed with npm workspaces. The interactive
 terminal, headless CLI, and ACP server share the same core runtime.
 
-| Package                                    | Responsibility                                                                                                                     |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `@m31a/cli` (`packages/cli`)               | Ink-based terminal UI, command-line parsing, slash commands, ACP server, remote gateway, hub, scheduler, and connectors.           |
-| `@m31a/core` (`packages/core`)             | Agent loop, providers, tools, policies, context, sessions, M31A Impact, Engineering Workspace, hooks, skills, and sandbox helpers. |
-| `@m31a/genai` (`packages/genai`)           | Shared model request and response types.                                                                                           |
-| `@m31a/devtools` (`packages/devtools`)     | Local developer-tools inspector for session activity.                                                                              |
-| `@m31a/test-utils` (`packages/test-utils`) | Shared test utilities and harnesses.                                                                                               |
+| Package                                    | Responsibility                                                                                                           |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `@m31a/cli` (`packages/cli`)               | Ink-based terminal UI, command-line parsing, slash commands, ACP server, remote gateway, hub, scheduler, and connectors. |
+| `@m31a/core` (`packages/core`)             | Agent loop, providers, tools, policies, context, sessions, M31A Impact, hooks, skills, and sandbox helpers.              |
+| `@m31a/genai` (`packages/genai`)           | Shared model request and response types.                                                                                 |
+| `@m31a/devtools` (`packages/devtools`)     | Local developer-tools inspector for session activity.                                                                    |
+| `@m31a/test-utils` (`packages/test-utils`) | Shared test utilities and harnesses.                                                                                     |
 
 The broader repository also contains native packaging, integration services,
 schemas, build scripts, and tests. The

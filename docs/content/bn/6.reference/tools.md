@@ -49,9 +49,6 @@ description: সঠিক বিল্ট-ইন টুল নাম, তাদ�
 | `ask_user` | একটি স্পষ্টকরণ প্রশ্ন করুন। | হ্যাঁ |
 | `invoke_agent` | একটি সাবএজেন্ট ইনভোক করুন। | না |
 | `agent_team` | স্থায়ী টিমমেট, টাস্ক, ফাইল মালিকানা ও আলাদা ওয়ার্কট্রি সমন্বয় করুন (`experimental.agentTeams` চালু থাকলে)। | না |
-| `space_query` | `.m31a/.space/` স্পেক, ডিসকভারি, কনসিস্টেন্সি, টাস্ক, রেডি ওয়ার্ক ও অনুমোদনের ইতিহাস কোয়েরি করুন। | হ্যাঁ |
-| `space_manage` | `.m31a/.space/` ইনিশিয়ালাইজেশন, স্পেক, রিকোয়ারমেন্ট, গবেষণা, ADR, টাস্ক, প্ল্যান রিভিউ ও অনুমোদন পরিচালনা করুন। | না |
-| `space_validate` | ফিঙ্গারপ্রিন্টযুক্ত ভ্যালিডেশন চেক চালান, স্বাধীনভাবে টাস্ক যাচাই করুন এবং স্টেলনেস পরীক্ষা করুন। | না |
 
 ## টাস্ক ট্র্যাকার টুলস
 
@@ -114,9 +111,6 @@ MCP সার্ভার দ্বারা অবদানকৃত টুল�
 | `git_diff` | `staged`, `stat`, `path`, `dir_path` |
 | `kill_background_process` | `pid` |
 | `submit_and_exit` | `final_answer`, `verified` |
-| `space_query` | `action`, `path`, `depth`, `milestone_id`, `work_package_id`, `target_id` |
-| `space_manage` | `action`, `payload` |
-| `space_validate` | `action`, `check_name`, `command`, `args`, `method`, `task_id`, `work_package_id`, `milestone_id`, `input_paths`, `skip_reason` |
 
 ## টুলস সীমাবদ্ধ করা
 
