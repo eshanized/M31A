@@ -12,7 +12,7 @@ export default defineAppConfig({
   header: {
     title: 'M31A',
     logo: {
-      light: '/M31A/img/logo.svg',
+      light: '/M31A/img/logo-light.svg',
       dark: '/M31A/img/logo.svg',
       alt: 'M31A logo',
     },

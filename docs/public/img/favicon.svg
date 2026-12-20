@@ -1,52 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-labelledby="title desc">
-  <title id="title">M31A logo</title>
-  <desc id="desc">A dimensional, angular letter M formed from a sage green gradient ribbon.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="15 40 250 200" width="250" height="200" fill="none" role="img" aria-label="M31A icon">
+  <rect x="15" y="40" width="250" height="200" rx="28" fill="#14161A"/>
   <defs>
-    <linearGradient id="left-leg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#8ccf7e"/>
-      <stop offset="0.52" stop-color="#66b36b"/>
-      <stop offset="1" stop-color="#3f8756"/>
+    <linearGradient id="m31-icon-lightning" x1="257" y1="50" x2="139" y2="230" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF493F" />
+      <stop offset="100%" stop-color="#ED174C" />
     </linearGradient>
-    <linearGradient id="right-leg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#96d688"/>
-      <stop offset="0.48" stop-color="#69b66d"/>
-      <stop offset="1" stop-color="#418a58"/>
-    </linearGradient>
-    <linearGradient id="top-face" x1="0" y1="0" x2="1" y2="0.8">
-      <stop offset="0" stop-color="#98d88a"/>
-      <stop offset="0.48" stop-color="#b9eab0"/>
-      <stop offset="1" stop-color="#8ccf7e"/>
-    </linearGradient>
-    <linearGradient id="left-facet" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#8ccf7e" stop-opacity="0.05"/>
-      <stop offset="1" stop-color="#3c8254" stop-opacity="0.42"/>
-    </linearGradient>
-    <linearGradient id="right-facet" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#c6f0bd" stop-opacity="0.15"/>
-      <stop offset="1" stop-color="#3f8758" stop-opacity="0.34"/>
-    </linearGradient>
-    <filter id="soft-glow" x="-20%" y="-20%" width="140%" height="140%">
-      <feGaussianBlur stdDeviation="5" result="blur"/>
-      <feColorMatrix in="blur" type="matrix" values="0.32 0 0 0 0.22  0 0.86 0 0 0.44  0 0 0.34 0 0.18  0 0 0 0.40 0" result="glow"/>
-      <feMerge><feMergeNode in="glow"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
   </defs>
-
-  <g filter="url(#soft-glow)">
-    <!-- vertical legs sit behind the folded upper stroke -->
-    <path d="M34 132 L151 225 V423 Q151 439 138 447 L49 395 Q34 386 34 369 Z" fill="url(#left-leg)"/>
-    <path d="M361 225 L478 132 V369 Q478 386 463 395 L374 447 Q361 439 361 423 Z" fill="url(#right-leg)"/>
-
-    <!-- subtle side facets create the dimensional, folded finish -->
-    <path d="M34 132 L151 225 V423 Q151 439 138 447 L49 395 Q34 386 34 369 Z" fill="url(#left-facet)"/>
-    <path d="M361 225 L478 132 V369 Q478 386 463 395 L374 447 Q361 439 361 423 Z" fill="url(#right-facet)"/>
-
-    <!-- continuous angular M crown -->
-    <path d="M38 111 L111 47 Q121 38 132 47 L256 151 L380 47 Q391 38 402 47 L474 109 Q483 117 473 126 L268 291 Q256 301 244 291 L39 126 Q29 117 38 111 Z" fill="url(#top-face)"/>
-
-    <!-- restrained facet transitions matching the original icon -->
-    <path d="M38 111 L111 47 Q121 38 132 47 L256 151 L174 223 L39 126 Q29 117 38 111 Z" fill="#8ccf7e" opacity="0.18"/>
-    <path d="M256 151 L380 47 Q391 38 402 47 L474 109 Q483 117 473 126 L338 235 Z" fill="#c9f2bf" opacity="0.16"/>
-    <path d="M174 223 L256 151 L338 235 L268 291 Q256 301 244 291 Z" fill="#b2e5a7" opacity="0.20"/>
-  </g>
+  <path d="M23 50 H77 L139 154 H173 L139 230 L71 122 V230 H23 Z" fill="#FFFFFF" />
+  <path d="M63 106 L139 210 L163 154 H173 L139 230 L71 122 V230 H63 Z" fill="#E1E4EC" />
+  <path d="M201 50 H255 L187 136 H225 L139 230 L173 154 H139 Z" fill="url(#m31-icon-lightning)" />
+  <path d="M257 64 V230 H209 V168 L249 124 H209 Z" fill="url(#m31-icon-lightning)" />
 </svg>
