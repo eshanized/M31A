@@ -2,20 +2,20 @@
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#111315"/>
-      <stop offset="1" stop-color="#17241d"/>
+      <stop offset="1" stop-color="#1d1116"/>
     </linearGradient>
     <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#b9eab0"/>
-      <stop offset="0.5" stop-color="#8ccf7e"/>
-      <stop offset="1" stop-color="#4da87d"/>
+      <stop offset="0" stop-color="#FF493F"/>
+      <stop offset="0.5" stop-color="#ED174C"/>
+      <stop offset="1" stop-color="#8E0E2E"/>
     </linearGradient>
   </defs>
   <rect width="1200" height="630" fill="url(#bg)"/>
-  <circle cx="1050" cy="120" r="220" fill="#8ccf7e" opacity="0.16"/>
-  <circle cx="120" cy="560" r="180" fill="#4da87d" opacity="0.14"/>
+  <circle cx="1050" cy="120" r="220" fill="#ED174C" opacity="0.16"/>
+  <circle cx="120" cy="560" r="180" fill="#8E0E2E" opacity="0.14"/>
   <rect x="80" y="80" width="1040" height="470" rx="28" fill="none" stroke="url(#accent)" stroke-width="3" opacity="0.65"/>
   <text x="120" y="270" fill="#edf2ee" font-family="system-ui, sans-serif" font-size="150" font-weight="800" letter-spacing="-4">M31A</text>
-  <text x="124" y="345" fill="#8ccf7e" font-family="system-ui, sans-serif" font-size="42" font-weight="600">Agentic coding terminal</text>
-  <text x="124" y="410" fill="#b4c4bc" font-family="system-ui, sans-serif" font-size="32">Powered by NVIDIA NIM · Open source · MIT licensed</text>
+  <text x="124" y="345" fill="#ED174C" font-family="system-ui, sans-serif" font-size="42" font-weight="600">Agentic coding terminal</text>
+  <text x="124" y="410" fill="#C9B8BC" font-family="system-ui, sans-serif" font-size="32">Powered by NVIDIA NIM · Open source · MIT licensed</text>
   <text x="124" y="475" fill="#7c8e85" font-family="monospace" font-size="28">npx m31a</text>
 </svg>

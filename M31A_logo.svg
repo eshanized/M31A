@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 552 240" width="552" height="240" fill="none" role="img" aria-label="M31">
+  <defs>
+    <linearGradient id="m31-lightning" x1="254" y1="30" x2="136" y2="210" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF493F" />
+      <stop offset="100%" stop-color="#ED174C" />
+    </linearGradient>
+  </defs>
+
+  <path d="M20 30 H74 L136 134 H170 L136 210 L68 102 V210 H20 Z" fill="#FFFFFF" />
+  <path d="M60 86 L136 190 L160 134 H170 L136 210 L68 102 V210 H60 Z" fill="#E1E4EC" />
+
+  <path d="M198 30 H252 L184 116 H222 L136 210 L170 134 H136 Z" fill="url(#m31-lightning)" />
+  <path d="M254 44 V210 H206 V148 L246 104 H206 Z" fill="url(#m31-lightning)" />
+
+  <path d="M290 30 H426 V66 L386 106 H402 L426 130 V184 L400 210 H290 V172 H378 L384 166 V144 L378 138 H328 V106 L368 68 H290 Z" fill="#FFFFFF" />
+
+  <path d="M474 30 H532 V210 H484 V68 H450 Z" fill="#FFFFFF" />
+</svg>

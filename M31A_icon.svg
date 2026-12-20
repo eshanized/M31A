@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 280" width="280" height="280" fill="none" role="img" aria-label="M31 Icon">
+  <defs>
+    <linearGradient id="m31-icon-lightning" x1="257" y1="50" x2="139" y2="230" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF493F" />
+      <stop offset="100%" stop-color="#ED174C" />
+    </linearGradient>
+  </defs>
+
+  <path d="M23 50 H77 L139 154 H173 L139 230 L71 122 V230 H23 Z" fill="#FFFFFF" />
+  <path d="M63 106 L139 210 L163 154 H173 L139 230 L71 122 V230 H63 Z" fill="#E1E4EC" />
+
+  <path d="M201 50 H255 L187 136 H225 L139 230 L173 154 H139 Z" fill="url(#m31-icon-lightning)" />
+  <path d="M257 64 V230 H209 V168 L249 124 H209 Z" fill="url(#m31-icon-lightning)" />
+</svg>

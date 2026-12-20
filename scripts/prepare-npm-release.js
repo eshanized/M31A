@@ -35,28 +35,44 @@ const GITHUB_RAW_BASE =
  * @param {string} readmeText
  */
 function transformReadmeForNpm(readmeText) {
-  return readmeText
-    .replaceAll('src="./M31A.svg"', `src="${GITHUB_RAW_BASE}/M31A.svg"`)
-    .replaceAll('src="./.screenshots/', `src="${GITHUB_RAW_BASE}/.screenshots/`)
-    .replace(
-      /\]\(\.\/docs\/content\/(en|bn|hi)\/([^)#\s]+)\.md(#[^)\s]+)?\)/g,
-      (_match, locale, docPath, hash = '') => {
-        const cleanPath = docPath
-          .split('/')
-          .map((segment) => segment.replace(/^\d+\./, ''))
-          .join('/')
-          .replace(/\/index$/, '');
-        return `](${WEBSITE_BASE}/${locale}/${cleanPath}${hash})`;
-      },
-    )
-    .replace(
-      /\]\(\.\/(?:website|docs)\/docs\/([^)#\s]+)\.md(#[^)\s]+)?\)/g,
-      (_match, docPath, hash = '') => `](${WEBSITE_BASE}/en/${docPath}${hash})`,
-    )
-    .replace(
-      /(href="|]\()\.\//g,
-      (_match, prefix) => `${prefix}${GITHUB_BLOB_BASE}/`,
-    );
+  return (
+    readmeText
+      .replaceAll(
+        'src="./M31A_logo.svg"',
+        `src="${GITHUB_RAW_BASE}/M31A_logo.svg"`,
+      )
+      .replaceAll(
+        'src="./M31A_logo_light.svg"',
+        `src="${GITHUB_RAW_BASE}/M31A_logo_light.svg"`,
+      )
+      // npmjs always renders on a light background: keep only the light logo.
+      .replace(/<img[^>]*#gh-dark-mode-only[^>]*>\n?/g, '')
+      .replaceAll('#gh-light-mode-only', '')
+      .replaceAll(
+        'src="./.screenshots/',
+        `src="${GITHUB_RAW_BASE}/.screenshots/`,
+      )
+      .replace(
+        /\]\(\.\/docs\/content\/(en|bn|hi)\/([^)#\s]+)\.md(#[^)\s]+)?\)/g,
+        (_match, locale, docPath, hash = '') => {
+          const cleanPath = docPath
+            .split('/')
+            .map((segment) => segment.replace(/^\d+\./, ''))
+            .join('/')
+            .replace(/\/index$/, '');
+          return `](${WEBSITE_BASE}/${locale}/${cleanPath}${hash})`;
+        },
+      )
+      .replace(
+        /\]\(\.\/(?:website|docs)\/docs\/([^)#\s]+)\.md(#[^)\s]+)?\)/g,
+        (_match, docPath, hash = '') =>
+          `](${WEBSITE_BASE}/en/${docPath}${hash})`,
+      )
+      .replace(
+        /(href="|]\()\.\//g,
+        (_match, prefix) => `${prefix}${GITHUB_BLOB_BASE}/`,
+      )
+  );
 }
 
 for (const file of ['README.md', 'LICENSE']) {
