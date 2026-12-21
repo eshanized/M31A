@@ -25,6 +25,7 @@ import { ProxyAgent } from 'undici';
 import type { ContentGenerator } from '../core/contentGenerator.js';
 import type { LlmRole } from '../telemetry/llmRole.js';
 import { extractSafeRateLimitHeaders } from '../utils/retryPolicy.js';
+import { partTextForTokenEstimation } from '../utils/tokenCalculation.js';
 
 export interface ProtocolGeneratorOptions {
   apiKey: string;
@@ -231,13 +232,9 @@ function estimateTokenCount(
 ): CountTokensResponse {
   const text = toContents(request.contents)
     .flatMap((c) => c.parts ?? [])
-    .map((p) =>
-      typeof p === 'string'
-        ? p
-        : 'text' in p
-          ? (p.text ?? '')
-          : JSON.stringify(p),
-    )
+    // Media parts contribute only their MIME type, never their serialized
+    // base64 payload (#167); see partTextForTokenEstimation.
+    .map((p) => (typeof p === 'string' ? p : partTextForTokenEstimation(p)))
     .join(' ');
   return { totalTokens: Math.ceil(text.length / 4) };
 }

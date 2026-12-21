@@ -46,6 +46,7 @@ import {
 } from '../core/nvidiaNimProtocolHelpers.js';
 import type { LlmRole } from '../telemetry/llmRole.js';
 import { extractSafeRateLimitHeaders } from '../utils/retryPolicy.js';
+import { partTextForTokenEstimation } from '../utils/tokenCalculation.js';
 import { coreEvents, CoreEvent } from '../utils/events.js';
 import {
   GROQ_PROVIDER_ID,
@@ -1273,13 +1274,9 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
     const contents = contentUnionToContents(request.contents);
     const text = contents
       .flatMap((c) => c.parts ?? [])
-      .map((p) =>
-        typeof p === 'string'
-          ? p
-          : 'text' in p
-            ? (p.text ?? '')
-            : JSON.stringify(p),
-      )
+      // Media parts contribute only their MIME type, never their serialized
+      // base64 payload (#167); see partTextForTokenEstimation.
+      .map((p) => (typeof p === 'string' ? p : partTextForTokenEstimation(p)))
       .join(' ');
     const totalTokens = Math.ceil(text.length / 4);
     return { totalTokens };
