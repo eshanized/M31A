@@ -74,6 +74,7 @@
     "telemetry": "node scripts/telemetry.js",
     "check:lockfile": "node scripts/check-lockfile.js",
     "clean": "node scripts/clean.js",
+    "branches:purge": "tsx ./scripts/purge-branches.ts",
     "pre-commit": "node scripts/pre-commit.js"
   },
   "overrides": {
