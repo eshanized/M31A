@@ -369,6 +369,36 @@ describe('ChatCompressionService', () => {
     );
   });
 
+  it('bounds verification output with a per-call cap derived from the summary (#167)', async () => {
+    const history: Content[] = [
+      { role: 'user', parts: [{ text: 'msg1' }] },
+      { role: 'model', parts: [{ text: 'msg2' }] },
+      { role: 'user', parts: [{ text: 'msg3' }] },
+      { role: 'model', parts: [{ text: 'msg4' }] },
+    ];
+    vi.mocked(mockChat.getHistory).mockReturnValue(history);
+    vi.mocked(mockChat.getLastPromptTokenCount).mockReturnValue(600000);
+
+    const result = await service.compress(
+      mockChat,
+      mockPromptId,
+      false,
+      mockModel,
+      mockConfig,
+      false,
+    );
+
+    expect(result.info.compressionStatus).toBe(CompressionStatus.COMPRESSED);
+    const calls = vi.mocked(mockConfig.getBaseLlmClient().generateContent).mock
+      .calls;
+    expect(calls).toHaveLength(2);
+    // Summary call stays unbounded; only verification is capped.
+    expect(calls[0][0].modelConfigKey.maxOutputTokensOverride).toBeUndefined();
+    const verificationCap = calls[1][0].modelConfigKey.maxOutputTokensOverride;
+    expect(verificationCap).toBeGreaterThanOrEqual(1024);
+    expect(verificationCap).toBeLessThanOrEqual(65_536);
+  });
+
   it('keeps the validated first-pass snapshot when the verification call fails', async () => {
     const history: Content[] = [
       { role: 'user', parts: [{ text: 'Preserve the original objective.' }] },

@@ -932,13 +932,26 @@ export class ChatCompressionService {
 
     // Phase 3: The "Probe" Verification (Self-Correction)
     // We perform a second lightweight turn to ensure no critical information was lost.
+    // Bound its output (#167): legitimate verifier output is either the
+    // short VERIFIED_NO_CHANGES sentinel or an improved snapshot comparable
+    // in size to the first-pass summary, so cap generation at roughly the
+    // summary's token size plus headroom instead of leaving it unbounded.
+    // A truncated improved snapshot fails isValidStateSnapshot below and
+    // falls back to the validated first-pass summary, never to nothing.
+    const verificationMaxOutputTokens = Math.min(
+      65_536,
+      Math.max(1024, Math.ceil(Buffer.byteLength(summary, 'utf8') / 4) + 1024),
+    );
     let verifiedSummary = '';
     const verificationStartMs = Date.now();
     try {
       const verificationResponse = await config
         .getBaseLlmClient()
         .generateContent({
-          modelConfigKey: { model: modelStringToModelConfigAlias(model) },
+          modelConfigKey: {
+            model: modelStringToModelConfigAlias(model),
+            maxOutputTokensOverride: verificationMaxOutputTokens,
+          },
           contents: [
             ...historyForSummarizer,
             {
