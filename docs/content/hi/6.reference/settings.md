@@ -57,7 +57,6 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 | `dynamicWindowTitle` | `true` | विंडो टाइटल में स्टेटस आइकन्स। |
 | `showHomeDirectoryWarning` | `true` | होम डायरेक्टरी में चलने पर चेतावनी दें। |
 | `showCompatibilityWarnings` | `true` | टर्मिनल कम्पैटिबिलिटी चेतावनी। |
-| `hideTips` | `false` | टिप्स छुपाएं। |
 | `escapePastedAtSymbols` | `false` | पेस्टेड `@` सिंबल्स एस्केप करें। |
 | `showShortcutsHint` | `true` | शॉर्टकट हिंट दिखाएं। |
 | `compactToolOutput` | `true` | संरचित कॉम्पैक्ट टूल आउटपुट। |
@@ -82,7 +81,7 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 | `useBackgroundColor` | `true` | बैकग्राउंड कलर्स। |
 | `incrementalRendering` | `true` | फ्लिकर कम करें। |
 | `showSpinner` | `true` | वर्किंग स्पिनर। |
-| `loadingPhrases` | `off` | `tips`, `witty`, `all`, या `off`। |
+| `loadingPhrases` | `off` | `witty` या `off`। |
 | `errorVerbosity` | `low` | `low` या `full`। |
 | `customWittyPhrases` | `[]` | कस्टम लोडिंग फ्रेज़। |
 | `accessibility.screenReader` | `false` | प्लेन-टेक्स्ट रेंडरिंग। |
@@ -306,7 +305,6 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 | `ui.dynamicWindowTitle` | `boolean` | `true` | नहीं |
 | `ui.showHomeDirectoryWarning` | `boolean` | `true` | नहीं |
 | `ui.showCompatibilityWarnings` | `boolean` | `true` | नहीं |
-| `ui.hideTips` | `boolean` | `false` | नहीं |
 | `ui.escapePastedAtSymbols` | `boolean` | `false` | नहीं |
 | `ui.showShortcutsHint` | `boolean` | `true` | नहीं |
 | `ui.compactToolOutput` | `boolean` | `true` | नहीं |

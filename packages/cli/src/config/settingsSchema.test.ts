@@ -84,9 +84,7 @@ describe('SettingsSchema', () => {
       expect(definition?.type).toBe('enum');
       expect(definition?.default).toBe('off');
       expect(definition?.options?.map((o) => o.value)).toEqual([
-        'tips',
         'witty',
-        'all',
         'off',
       ]);
     });
@@ -231,9 +229,6 @@ describe('SettingsSchema', () => {
       expect(
         getSettingsSchema().ui.properties.hideWindowTitle.showInDialog,
       ).toBe(true);
-      expect(getSettingsSchema().ui.properties.hideTips.showInDialog).toBe(
-        true,
-      );
       expect(
         getSettingsSchema().ui.properties.showShortcutsHint.showInDialog,
       ).toBe(true);

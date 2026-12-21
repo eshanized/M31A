@@ -45,7 +45,7 @@ M31A সেটিংস JSON ফাইল যেগুলো একটি জে
   },
   "ui": {
     "theme": "M31A",
-    "hideTips": true
+    "hideBanner": true
   },
   "tools": {
     "allowed": ["read_file", "glob", "grep_search"]

@@ -485,7 +485,6 @@ describe('AppContainer State Management', () => {
     // Mock LoadedSettings
     mockSettings = createMockSettings({
       hideBanner: false,
-      hideTips: false,
       hideSidebar: false,
       showMemoryUsage: false,
       theme: 'default',
@@ -951,7 +950,6 @@ describe('AppContainer State Management', () => {
     it('handles settings with all display options disabled', async () => {
       const settingsAllHidden = createMockSettings({
         hideBanner: true,
-        hideTips: true,
         hideSidebar: true,
         showMemoryUsage: false,
       });

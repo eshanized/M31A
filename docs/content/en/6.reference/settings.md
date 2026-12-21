@@ -63,7 +63,6 @@ Selected keys (the full object contains 36 entries):
 | `dynamicWindowTitle` | `true` | Status icons in window title. |
 | `showHomeDirectoryWarning` | `true` | Warn when running in the home directory. |
 | `showCompatibilityWarnings` | `true` | Terminal compatibility warnings. |
-| `hideTips` | `false` | Hide tips. |
 | `escapePastedAtSymbols` | `false` | Escape pasted `@` symbols. |
 | `showShortcutsHint` | `true` | Show shortcut hint. |
 | `compactToolOutput` | `true` | Structured compact tool output. |
@@ -89,7 +88,7 @@ Selected keys (the full object contains 36 entries):
 | `incrementalRendering` | `true` | Reduce flicker. |
 | `showSpinner` | `true` | Working spinner. |
 | `reducedMotion` | `false` | Disable nonessential animations and use static alternatives. Screen reader mode and `M31A_REDUCED_MOTION` always take precedence. |
-| `loadingPhrases` | `off` | `tips`, `witty`, `all`, or `off`. |
+| `loadingPhrases` | `off` | `witty` or `off`. |
 | `errorVerbosity` | `low` | `low` or `full`. |
 | `customWittyPhrases` | `[]` | Custom loading phrases. |
 | `accessibility.screenReader` | `false` | Plain-text rendering. |
@@ -320,7 +319,6 @@ This generated index lists every documented leaf setting, its schema type, defau
 | `ui.dynamicWindowTitle` | `boolean` | `true` | No |
 | `ui.showHomeDirectoryWarning` | `boolean` | `true` | No |
 | `ui.showCompatibilityWarnings` | `boolean` | `true` | No |
-| `ui.hideTips` | `boolean` | `false` | No |
 | `ui.escapePastedAtSymbols` | `boolean` | `false` | No |
 | `ui.showShortcutsHint` | `boolean` | `true` | No |
 | `ui.compactToolOutput` | `boolean` | `true` | No |
