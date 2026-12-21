@@ -1,12 +1,10 @@
 import { Box, Text } from 'ink';
 import { getProviderSummary } from './UserIdentity.js';
-import { Tips } from './Tips.js';
 import { useSettings } from '../contexts/SettingsContext.js';
 import { useConfig } from '../contexts/ConfigContext.js';
 import { useUIState } from '../contexts/UIStateContext.js';
 import { Banner } from './Banner.js';
 import { useBanner } from '../hooks/useBanner.js';
-import { useTips } from '../hooks/useTips.js';
 import { theme } from '../semantic-colors.js';
 import { ThemedGradient } from './ThemedGradient.js';
 import { CliSpinner } from './CliSpinner.js';
@@ -35,7 +33,6 @@ export const AppHeader = ({ version, showDetails = true }: AppHeaderProps) => {
   const hasSidebar = (sidebarWidth ?? 0) > 0;
 
   const { bannerText } = useBanner(bannerData);
-  const { showTips } = useTips();
 
   const authType = config.getContentGeneratorConfig()?.authType;
   const loggedOut = isConfigInitialized && !authType;
@@ -77,8 +74,6 @@ export const AppHeader = ({ version, showDetails = true }: AppHeaderProps) => {
     ) : null
   ) : null;
 
-  const hasTipsBelow =
-    !(settings.merged.ui.hideTips || config.getScreenReader()) && showTips;
   const hasBannerBelow = Boolean(bannerVisible && bannerText);
 
   return (
@@ -87,7 +82,7 @@ export const AppHeader = ({ version, showDetails = true }: AppHeaderProps) => {
         <Box
           flexDirection="column"
           width="100%"
-          marginBottom={showDetails && !hasTipsBelow && !hasBannerBelow ? 1 : 0}
+          marginBottom={showDetails && !hasBannerBelow ? 1 : 0}
         >
           <Box
             flexDirection={isNarrow ? 'column' : 'row'}
@@ -122,9 +117,6 @@ export const AppHeader = ({ version, showDetails = true }: AppHeaderProps) => {
           isWarning={bannerData.warningText !== ''}
         />
       )}
-
-      {!(settings.merged.ui.hideTips || config.getScreenReader()) &&
-        showTips && <Tips config={config} />}
     </Box>
   );
 };

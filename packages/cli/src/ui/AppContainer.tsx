@@ -2628,9 +2628,7 @@ const AppContainerImpl = ({
     hasLoopDetectionConfirmationRequest ||
     !!customDialog;
 
-  const loadingPhrases = settings.merged.ui.loadingPhrases;
-  const showStatusTips = loadingPhrases === 'tips' || loadingPhrases === 'all';
-  const showStatusWit = loadingPhrases === 'witty' || loadingPhrases === 'all';
+  const showStatusWit = settings.merged.ui.loadingPhrases === 'witty';
 
   const showLoadingIndicator =
     (!embeddedShellFocused || isBackgroundTaskVisible) &&
@@ -2662,13 +2660,11 @@ const AppContainerImpl = ({
     elapsedTime,
     currentLoadingPhrase,
     statusPhrase,
-    currentTip,
     currentWittyPhrase,
   } = useLoadingIndicator({
     streamingState,
     shouldShowFocusHint,
     retryStatus,
-    showTips: showStatusTips,
     showWit: showStatusWit,
     customWittyPhrases: settings.merged.ui.customWittyPhrases,
     errorVerbosity: settings.merged.ui.errorVerbosity,
@@ -2874,7 +2870,6 @@ const AppContainerImpl = ({
       elapsedTime,
       currentLoadingPhrase,
       statusPhrase,
-      currentTip,
       currentWittyPhrase,
       historyRemountKey,
       activeHooks,
@@ -2980,7 +2975,6 @@ const AppContainerImpl = ({
       elapsedTime,
       currentLoadingPhrase,
       statusPhrase,
-      currentTip,
       currentWittyPhrase,
       historyRemountKey,
       activeHooks,

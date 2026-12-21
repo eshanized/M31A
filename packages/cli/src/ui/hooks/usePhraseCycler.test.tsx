@@ -5,10 +5,9 @@ import { createMockSettings } from '../../test-utils/settings.js';
 import { Text } from 'ink';
 import {
   usePhraseCycler,
-  PHRASE_CHANGE_INTERVAL_MS,
+  WITTY_PHRASE_CHANGE_INTERVAL_MS,
   INTERACTIVE_SHELL_WAITING_PHRASE,
 } from './usePhraseCycler.js';
-import { INFORMATIVE_TIPS } from '../constants/tips.js';
 import { WITTY_LOADING_PHRASES } from '../constants/wittyPhrases.js';
 
 // Test component to consume the hook
@@ -16,28 +15,27 @@ const TestComponent = ({
   isActive,
   isWaiting,
   shouldShowFocusHint = false,
-  showTips = true,
   showWit = true,
   customPhrases,
 }: {
   isActive: boolean;
   isWaiting: boolean;
   shouldShowFocusHint?: boolean;
-  showTips?: boolean;
   showWit?: boolean;
   customPhrases?: string[];
 }) => {
-  const { currentTip, currentWittyPhrase } = usePhraseCycler(
+  const { waitingPhrase, currentWittyPhrase } = usePhraseCycler(
     isActive,
     isWaiting,
     shouldShowFocusHint,
-    showTips,
     showWit,
     customPhrases,
   );
   // For tests, we'll combine them to verify existence
   return (
-    <Text>{[currentTip, currentWittyPhrase].filter(Boolean).join(' | ')}</Text>
+    <Text>
+      {[waitingPhrase, currentWittyPhrase].filter(Boolean).join(' | ')}
+    </Text>
   );
 };
 
@@ -126,7 +124,7 @@ describe('usePhraseCycler', () => {
     const initialPhrase = lastFrame({ allowEmpty: true }).trim();
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(PHRASE_CHANGE_INTERVAL_MS * 2);
+      await vi.advanceTimersByTimeAsync(WITTY_PHRASE_CHANGE_INTERVAL_MS * 2);
     });
     await waitUntilReady();
 
@@ -142,19 +140,14 @@ describe('usePhraseCycler', () => {
     const settings = createMockSettings({ ui: { reducedMotion: true } });
 
     const { lastFrame, waitUntilReady, unmount } = await renderWithProviders(
-      <TestComponent
-        isActive={true}
-        isWaiting={false}
-        showTips={true}
-        showWit={true}
-      />,
+      <TestComponent isActive={true} isWaiting={false} showWit={true} />,
       { settings },
     );
     await waitUntilReady();
     const initialPhrase = lastFrame().trim();
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(PHRASE_CHANGE_INTERVAL_MS * 2);
+      await vi.advanceTimersByTimeAsync(WITTY_PHRASE_CHANGE_INTERVAL_MS * 2);
     });
     await waitUntilReady();
 
@@ -162,48 +155,31 @@ describe('usePhraseCycler', () => {
     unmount();
   });
 
-  it('should show both a tip and a witty phrase when both are enabled', async () => {
+  it('should show a witty phrase when enabled', async () => {
     vi.spyOn(Math, 'random').mockImplementation(() => 0.5);
     const { lastFrame, waitUntilReady, unmount } = await render(
-      <TestComponent
-        isActive={true}
-        isWaiting={false}
-        showTips={true}
-        showWit={true}
-      />,
+      <TestComponent isActive={true} isWaiting={false} showWit={true} />,
     );
     await waitUntilReady();
 
-    // In the new logic, both are selected independently if enabled.
     const frame = lastFrame().trim();
-    const parts = frame.split(' | ');
-    expect(parts).toHaveLength(2);
-    expect(INFORMATIVE_TIPS).toContain(parts[0]);
-    expect(WITTY_LOADING_PHRASES).toContain(parts[1]);
+    expect(WITTY_LOADING_PHRASES).toContain(frame);
     unmount();
   });
 
   it('should cycle through phrases when isActive is true and not waiting', async () => {
     vi.spyOn(Math, 'random').mockImplementation(() => 0.5);
     const { lastFrame, waitUntilReady, unmount } = await render(
-      <TestComponent
-        isActive={true}
-        isWaiting={false}
-        showTips={true}
-        showWit={true}
-      />,
+      <TestComponent isActive={true} isWaiting={false} showWit={true} />,
     );
     await waitUntilReady();
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(PHRASE_CHANGE_INTERVAL_MS + 100);
+      await vi.advanceTimersByTimeAsync(WITTY_PHRASE_CHANGE_INTERVAL_MS + 100);
     });
     await waitUntilReady();
     const frame = lastFrame().trim();
-    const parts = frame.split(' | ');
-    expect(parts).toHaveLength(2);
-    expect(INFORMATIVE_TIPS).toContain(parts[0]);
-    expect(WITTY_LOADING_PHRASES).toContain(parts[1]);
+    expect(WITTY_LOADING_PHRASES).toContain(frame);
 
     unmount();
   });
@@ -223,7 +199,6 @@ describe('usePhraseCycler', () => {
         isWaiting={false}
         customPhrases={customPhrases}
         showWit={true}
-        showTips={false}
       />,
     );
     await waitUntilReady();
@@ -236,7 +211,6 @@ describe('usePhraseCycler', () => {
           isWaiting={false}
           customPhrases={customPhrases}
           showWit={true}
-          showTips={false}
         />,
       );
     });
@@ -256,7 +230,6 @@ describe('usePhraseCycler', () => {
           isWaiting={false}
           customPhrases={customPhrases}
           showWit={true}
-          showTips={false}
         />,
       );
     });
@@ -304,7 +277,6 @@ describe('usePhraseCycler', () => {
         <TestComponent
           isActive={config.isActive}
           isWaiting={false}
-          showTips={false}
           showWit={true}
           customPhrases={config.customPhrases}
         />
@@ -332,7 +304,7 @@ describe('usePhraseCycler', () => {
     await waitUntilReady();
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(PHRASE_CHANGE_INTERVAL_MS + 100);
+      await vi.advanceTimersByTimeAsync(WITTY_PHRASE_CHANGE_INTERVAL_MS + 100);
     });
     await waitUntilReady();
     expect(customPhrases).toContain(lastFrame({ allowEmpty: true }).trim());
@@ -346,7 +318,6 @@ describe('usePhraseCycler', () => {
       <TestComponent
         isActive={true}
         isWaiting={false}
-        showTips={false}
         showWit={true}
         customPhrases={[]}
       />,

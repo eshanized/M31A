@@ -19,7 +19,6 @@ describe('<StatusRow />', () => {
   });
 
   const defaultUiState: Partial<UIState> = {
-    currentTip: undefined,
     thought: null,
     elapsedTime: 0,
     currentWittyPhrase: undefined,
@@ -33,11 +32,10 @@ describe('<StatusRow />', () => {
     currentModel: 'm31a-3',
   };
 
-  it('renders status and tip correctly when they both fit', async () => {
+  it('renders status and witty phrase correctly when they both fit', async () => {
     (useComposerStatus as Mock).mockReturnValue({
       isInteractiveShellWaiting: false,
       showLoadingIndicator: true,
-      showTips: true,
       showWit: true,
       modeContentObj: null,
       showMinimalContext: false,
@@ -45,7 +43,6 @@ describe('<StatusRow />', () => {
 
     const uiState: Partial<UIState> = {
       ...defaultUiState,
-      currentTip: 'Test Tip',
       thought: { subject: 'Thinking...' } as unknown as ThoughtSummary,
       elapsedTime: 5,
       currentWittyPhrase: 'I am witty',
@@ -70,14 +67,12 @@ describe('<StatusRow />', () => {
     const output = lastFrame();
     expect(output).toContain('Thinking...');
     expect(output).toContain('I am witty');
-    expect(output).toContain('Tip: Test Tip');
   });
 
   it('renders correctly when interactive shell is waiting', async () => {
     (useComposerStatus as Mock).mockReturnValue({
       isInteractiveShellWaiting: true,
       showLoadingIndicator: false,
-      showTips: false,
       showWit: false,
       modeContentObj: null,
       showMinimalContext: false,
@@ -102,11 +97,10 @@ describe('<StatusRow />', () => {
     expect(lastFrame()).toContain('! Shell awaiting input (Tab to focus)');
   });
 
-  it('renders tip with absolute positioning when it fits but might collide (verification of container logic)', async () => {
+  it('renders shortcut hint with absolute positioning when it fits but might collide (verification of container logic)', async () => {
     (useComposerStatus as Mock).mockReturnValue({
       isInteractiveShellWaiting: false,
       showLoadingIndicator: true,
-      showTips: true,
       showWit: true,
       modeContentObj: null,
       showMinimalContext: false,
@@ -114,7 +108,6 @@ describe('<StatusRow />', () => {
 
     const uiState: Partial<UIState> = {
       ...defaultUiState,
-      currentTip: 'Test Tip',
     };
 
     const { lastFrame, waitUntilReady } = await renderWithProviders(
@@ -133,14 +126,13 @@ describe('<StatusRow />', () => {
     );
 
     await waitUntilReady();
-    expect(lastFrame()).toContain('Tip: Test Tip');
+    expect(lastFrame()).toContain('press tab twice for more');
   });
 
   it('renders retry status phrase from uiState when retrying connection', async () => {
     (useComposerStatus as Mock).mockReturnValue({
       isInteractiveShellWaiting: false,
       showLoadingIndicator: true,
-      showTips: true,
       showWit: true,
       modeContentObj: null,
       showMinimalContext: false,
@@ -177,7 +169,6 @@ describe('<StatusRow />', () => {
     (useComposerStatus as Mock).mockReturnValue({
       isInteractiveShellWaiting: false,
       showLoadingIndicator: true,
-      showTips: true,
       showWit: true,
       modeContentObj: null,
       showMinimalContext: false,
@@ -215,7 +206,6 @@ describe('<StatusRow />', () => {
     (useComposerStatus as Mock).mockReturnValue({
       isInteractiveShellWaiting: false,
       showLoadingIndicator: true,
-      showTips: true,
       showWit: true,
       modeContentObj: null,
       showMinimalContext: false,
@@ -246,7 +236,6 @@ describe('<StatusRow />', () => {
     (useComposerStatus as Mock).mockReturnValue({
       isInteractiveShellWaiting: false,
       showLoadingIndicator: true,
-      showTips: true,
       showWit: true,
       modeContentObj: null,
       showMinimalContext: false,
@@ -282,7 +271,6 @@ describe('<StatusRow />', () => {
     (useComposerStatus as Mock).mockReturnValue({
       isInteractiveShellWaiting: false,
       showLoadingIndicator: true,
-      showTips: false,
       showWit: false,
       modeContentObj: null,
       showMinimalContext: false,
@@ -324,7 +312,6 @@ describe('<StatusRow />', () => {
     (useComposerStatus as Mock).mockReturnValue({
       isInteractiveShellWaiting: false,
       showLoadingIndicator: true,
-      showTips: false,
       showWit: false,
       modeContentObj: null,
       showMinimalContext: false,
@@ -360,7 +347,6 @@ describe('<StatusRow />', () => {
     (useComposerStatus as Mock).mockReturnValue({
       isInteractiveShellWaiting: false,
       showLoadingIndicator: false,
-      showTips: false,
       showWit: false,
       modeContentObj: null,
       showMinimalContext: false,
@@ -396,7 +382,6 @@ describe('<StatusRow />', () => {
     (useComposerStatus as Mock).mockReturnValue({
       isInteractiveShellWaiting: false,
       showLoadingIndicator: false,
-      showTips: false,
       showWit: false,
       modeContentObj: null,
       showMinimalContext: false,

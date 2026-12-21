@@ -15,7 +15,6 @@ interface LoadingIndicatorProps {
   statusPhrase?: string;
   wittyPhrase?: string;
   showWit?: boolean;
-  showTips?: boolean;
   errorVerbosity?: 'low' | 'full';
   elapsedTime: number;
   inline?: boolean;
@@ -60,7 +59,7 @@ export const LoadingIndicator: React.FC<LoadingIndicatorProps> = React.memo(
     }
 
     // Prioritize active operational status (e.g. retries) or interactive shell waiting
-    // over thought subject, while keeping cosmetic tips/witty phrases subordinate to thoughts.
+    // over thought subject, while keeping cosmetic witty phrases subordinate to thoughts.
     const primaryText =
       statusPhrase ??
       (currentLoadingPhrase === INTERACTIVE_SHELL_WAITING_PHRASE

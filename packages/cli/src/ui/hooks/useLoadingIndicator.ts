@@ -30,7 +30,6 @@ export interface UseLoadingIndicatorProps {
   streamingState: StreamingState;
   shouldShowFocusHint: boolean;
   retryStatus: RetryAttemptPayload | null;
-  showTips?: boolean;
   showWit?: boolean;
   customWittyPhrases?: string[];
   errorVerbosity?: 'low' | 'full';
@@ -42,7 +41,6 @@ export const useLoadingIndicator = ({
   streamingState,
   shouldShowFocusHint,
   retryStatus,
-  showTips = true,
   showWit = false,
   customWittyPhrases,
   errorVerbosity = 'full',
@@ -59,11 +57,10 @@ export const useLoadingIndicator = ({
     streamingState === StreamingState.Responding && !pauseUpdates;
   const isWaiting = streamingState === StreamingState.WaitingForConfirmation;
 
-  const { currentTip, currentWittyPhrase } = usePhraseCycler(
+  const { waitingPhrase, currentWittyPhrase } = usePhraseCycler(
     isPhraseCyclingActive,
     isWaiting,
     shouldShowFocusHint,
-    showTips,
     showWit,
     customWittyPhrases,
     maxLength,
@@ -176,9 +173,8 @@ export const useLoadingIndicator = ({
       streamingState === StreamingState.WaitingForConfirmation
         ? retainedElapsedTime
         : elapsedTimeFromTimer,
-    currentLoadingPhrase: retryPhrase || currentTip || currentWittyPhrase,
+    currentLoadingPhrase: retryPhrase || waitingPhrase || currentWittyPhrase,
     statusPhrase: retryPhrase ?? undefined,
-    currentTip,
     currentWittyPhrase,
   };
 };

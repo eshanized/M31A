@@ -24,9 +24,9 @@ import { Icon } from '../icons/index.js';
  */
 const LAYOUT = {
   STATUS_MIN_HEIGHT: 1,
-  TIP_LEFT_MARGIN: 2,
-  TIP_RIGHT_MARGIN_NARROW: 0,
-  TIP_RIGHT_MARGIN_WIDE: 1,
+  HINT_LEFT_MARGIN: 2,
+  HINT_RIGHT_MARGIN_NARROW: 0,
+  HINT_RIGHT_MARGIN_WIDE: 1,
   INDICATOR_LEFT_MARGIN: 1,
   CONTEXT_DISPLAY_TOP_MARGIN_NARROW: 1,
   CONTEXT_DISPLAY_LEFT_MARGIN_NARROW: 1,
@@ -45,7 +45,6 @@ interface StatusRowProps {
 }
 
 interface StatusNodeProps {
-  showTips: boolean;
   showWit: boolean;
   thought: ThoughtSummary | null;
   elapsedTime: number;
@@ -63,7 +62,6 @@ interface StatusNodeProps {
  */
 export const StatusNode: React.FC<StatusNodeProps> = React.memo(
   ({
-    showTips,
     showWit,
     thought,
     elapsedTime,
@@ -142,7 +140,6 @@ export const StatusNode: React.FC<StatusNodeProps> = React.memo(
       <Box ref={onRefChange}>
         <LoadingIndicator
           inline
-          showTips={showTips}
           showWit={showWit}
           errorVerbosity={errorVerbosity}
           thought={currentThought}
@@ -177,27 +174,26 @@ export const StatusRow: React.FC<StatusRowProps> = React.memo(
     const {
       isInteractiveShellWaiting,
       showLoadingIndicator,
-      showTips,
       showWit,
       modeContentObj,
       showMinimalContext,
     } = useComposerStatus();
 
     const [statusWidth, setStatusWidth] = useState(0);
-    const [tipWidth, setTipWidth] = useState(0);
-    const tipObserverRef = useRef<ResizeObserver | null>(null);
+    const [hintWidth, setHintWidth] = useState(0);
+    const hintObserverRef = useRef<ResizeObserver | null>(null);
 
     useEffect(
       () => () => {
-        tipObserverRef.current?.disconnect();
+        hintObserverRef.current?.disconnect();
       },
       [],
     );
 
-    const onTipRefChange = useCallback((node: DOMElement | null) => {
-      if (tipObserverRef.current) {
-        tipObserverRef.current.disconnect();
-        tipObserverRef.current = null;
+    const onHintRefChange = useCallback((node: DOMElement | null) => {
+      if (hintObserverRef.current) {
+        hintObserverRef.current.disconnect();
+        hintObserverRef.current = null;
       }
 
       if (node) {
@@ -206,43 +202,27 @@ export const StatusRow: React.FC<StatusRowProps> = React.memo(
           if (entry) {
             const width = Math.round(entry.contentRect.width);
             // Only update if width > 0 to prevent layout feedback loops
-            // when the tip is hidden. This ensures we always use the
+            // when the hint is hidden. This ensures we always use the
             // intrinsic width for collision detection.
             if (width > 0) {
-              setTipWidth(width);
+              setHintWidth(width);
             }
           }
         });
         observer.observe(node);
-        tipObserverRef.current = observer;
+        hintObserverRef.current = observer;
       }
     }, []);
 
-    const tipContentStr = (() => {
-      // 1. Proactive Tip (Priority)
-      if (
-        showTips &&
-        uiState.currentTip &&
-        !(
-          isInteractiveShellWaiting &&
-          uiState.currentTip === INTERACTIVE_SHELL_WAITING_PHRASE
-        )
-      ) {
-        return uiState.currentTip;
-      }
-
-      // 2. Shortcut Hint (Fallback)
-      if (
-        settings.merged.ui?.showShortcutsHint &&
-        !hideUiDetailsForSuggestions &&
-        !hasPendingActionRequired &&
-        inputState.buffer.text.length === 0
-      ) {
-        return showUiDetails ? '? for shortcuts' : 'press tab twice for more';
-      }
-
-      return undefined;
-    })();
+    const hintContentStr =
+      settings.merged.ui?.showShortcutsHint &&
+      !hideUiDetailsForSuggestions &&
+      !hasPendingActionRequired &&
+      inputState.buffer.text.length === 0
+        ? showUiDetails
+          ? '? for shortcuts'
+          : 'press tab twice for more'
+        : undefined;
 
     const hasStatus =
       showLoadingIndicator ||
@@ -251,40 +231,30 @@ export const StatusRow: React.FC<StatusRowProps> = React.memo(
     const effectiveStatusWidth = hasStatus ? statusWidth : 0;
 
     // Collision detection using measured widths
-    const willCollideTip =
-      effectiveStatusWidth + tipWidth + LAYOUT.COLLISION_GAP > terminalWidth;
+    const willCollideHint =
+      effectiveStatusWidth + hintWidth + LAYOUT.COLLISION_GAP > terminalWidth;
 
-    const showTipLine = Boolean(
+    const showHintLine = Boolean(
       !hasPendingActionRequired &&
-      tipContentStr &&
-      !willCollideTip &&
+      hintContentStr &&
+      !willCollideHint &&
       !isNarrow,
-    );
-
-    const hasProactiveTip = Boolean(
-      showTips &&
-      uiState.currentTip &&
-      !(
-        isInteractiveShellWaiting &&
-        uiState.currentTip === INTERACTIVE_SHELL_WAITING_PHRASE
-      ),
     );
 
     const showRow1Minimal =
       showLoadingIndicator ||
       uiState.activeHooks.length > 0 ||
-      showTipLine ||
+      showHintLine ||
       Boolean(statusPhrase);
     const showRow2Minimal =
       (Boolean(modeContentObj) && !hideUiDetailsForSuggestions) ||
       showMinimalContext;
 
     const showRow2 = showUiDetails || showRow2Minimal;
-    const hasRow1ContentForFullUi =
-      hasStatus || isInteractiveShellWaiting || hasProactiveTip;
+    const hasRow1ContentForFullUi = hasStatus || isInteractiveShellWaiting;
     const showRow1 = showUiDetails ? hasRow1ContentForFullUi : showRow1Minimal;
     const inlineIdleShortcutHint =
-      showUiDetails && showRow2 && !showRow1 && showTipLine;
+      showUiDetails && showRow2 && !showRow1 && showHintLine;
 
     const onStatusResize = useCallback((width: number) => {
       if (width > 0) setStatusWidth(width);
@@ -292,7 +262,6 @@ export const StatusRow: React.FC<StatusRowProps> = React.memo(
 
     const statusNode = (
       <StatusNode
-        showTips={showTips}
         showWit={showWit}
         thought={uiState.thought}
         elapsedTime={uiState.elapsedTime}
@@ -308,29 +277,21 @@ export const StatusRow: React.FC<StatusRowProps> = React.memo(
       />
     );
 
-    const renderTipNode = () => {
-      if (!tipContentStr) return null;
+    const renderHintNode = () => {
+      if (!hintContentStr) return null;
 
-      const isShortcutHint =
-        tipContentStr === '? for shortcuts' ||
-        tipContentStr === 'press tab twice for more';
-      const color =
-        isShortcutHint && uiState.shortcutsHelpVisible
-          ? theme.text.accent
-          : theme.text.secondary;
+      const color = uiState.shortcutsHelpVisible
+        ? theme.text.accent
+        : theme.text.secondary;
 
       return (
-        <Box flexDirection="row" justifyContent="flex-end" ref={onTipRefChange}>
-          <Text
-            color={color}
-            wrap="truncate-end"
-            italic={
-              !isShortcutHint && tipContentStr === uiState.currentWittyPhrase
-            }
-          >
-            {tipContentStr === uiState.currentTip
-              ? `Tip: ${tipContentStr}`
-              : tipContentStr}
+        <Box
+          flexDirection="row"
+          justifyContent="flex-end"
+          ref={onHintRefChange}
+        >
+          <Text color={color} wrap="truncate-end">
+            {hintContentStr}
           </Text>
         </Box>
       );
@@ -342,7 +303,7 @@ export const StatusRow: React.FC<StatusRowProps> = React.memo(
 
     return (
       <Box flexDirection="column" width="100%">
-        {/* Row 1: Status & Tips */}
+        {/* Row 1: Status & Shortcut Hint */}
         {showRow1 && (
           <Box
             width="100%"
@@ -389,23 +350,23 @@ export const StatusRow: React.FC<StatusRowProps> = React.memo(
 
             <Box
               flexShrink={0}
-              marginLeft={showTipLine ? LAYOUT.TIP_LEFT_MARGIN : 0}
+              marginLeft={showHintLine ? LAYOUT.HINT_LEFT_MARGIN : 0}
               marginRight={
-                showTipLine
+                showHintLine
                   ? isNarrow
-                    ? LAYOUT.TIP_RIGHT_MARGIN_NARROW
-                    : LAYOUT.TIP_RIGHT_MARGIN_WIDE
+                    ? LAYOUT.HINT_RIGHT_MARGIN_NARROW
+                    : LAYOUT.HINT_RIGHT_MARGIN_WIDE
                   : 0
               }
-              position={showTipLine ? 'relative' : 'absolute'}
-              {...(showTipLine ? {} : { top: -100, left: -100 })}
+              position={showHintLine ? 'relative' : 'absolute'}
+              {...(showHintLine ? {} : { top: -100, left: -100 })}
             >
-              {/* 
-                We always render the tip node so it can be measured by ResizeObserver.
-                When hidden, we use absolute positioning so it can still be measured 
+              {/*
+                We always render the hint node so it can be measured by ResizeObserver.
+                When hidden, we use absolute positioning so it can still be measured
                 but doesn't affect the layout of Row 1. This prevents layout loops.
             */}
-              {!isNarrow && tipContentStr && renderTipNode()}
+              {!isNarrow && hintContentStr && renderHintNode()}
             </Box>
           </Box>
         )}
@@ -503,9 +464,9 @@ export const StatusRow: React.FC<StatusRowProps> = React.memo(
               {inlineIdleShortcutHint && (
                 <Box
                   marginLeft={LAYOUT.INDICATOR_LEFT_MARGIN}
-                  marginRight={LAYOUT.TIP_RIGHT_MARGIN_WIDE}
+                  marginRight={LAYOUT.HINT_RIGHT_MARGIN_WIDE}
                 >
-                  {renderTipNode()}
+                  {renderHintNode()}
                 </Box>
               )}
             </Box>

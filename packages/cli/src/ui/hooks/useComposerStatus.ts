@@ -78,9 +78,7 @@ export const useComposerStatus = () => {
     settings.merged.model?.compressionThreshold,
   );
 
-  const loadingPhrases = settings.merged.ui.loadingPhrases;
-  const showTips = loadingPhrases === 'tips' || loadingPhrases === 'all';
-  const showWit = loadingPhrases === 'witty' || loadingPhrases === 'all';
+  const showWit = settings.merged.ui.loadingPhrases === 'witty';
 
   /**
    * Use the setting if provided, otherwise default to true for the new UX.
@@ -95,7 +93,6 @@ export const useComposerStatus = () => {
     shouldCollapseDuringApproval,
     isInteractiveShellWaiting,
     showLoadingIndicator,
-    showTips,
     showWit,
     modeContentObj,
     showMinimalContext,
