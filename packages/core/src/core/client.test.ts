@@ -1741,6 +1741,77 @@ describe('M31A Client (client.ts)', () => {
       expect(preGenerationLogs[0]).toContain('compression=');
     });
 
+    it('logs a tool gap span on the follow-up turn after a tool-call request (#167)', async () => {
+      // Arrange (mirrors the TTFT test setup above)
+      vi.mocked(tokenLimit).mockReturnValue(100000);
+
+      const mockChat = {
+        getLastPromptTokenCount: vi.fn().mockReturnValue(0),
+        setTools: vi.fn(),
+        getHistory: vi.fn().mockReturnValue([]),
+        addHistory: vi.fn(),
+        getChatRecordingService: vi.fn().mockReturnValue({
+          getConversation: vi.fn(),
+          getConversationFilePath: vi.fn(),
+        }),
+      } as unknown as M31aChat;
+      client['chat'] = mockChat;
+
+      vi.spyOn(client, 'tryCompressChat').mockResolvedValue({
+        originalTokenCount: 0,
+        newTokenCount: 0,
+        compressionStatus: CompressionStatus.NOOP,
+      });
+
+      const debugSpy = vi
+        .spyOn(debugLogger, 'debug')
+        .mockImplementation(() => {});
+
+      let turnRunCall = 0;
+      mockTurnRunFn.mockImplementation(async function* () {
+        turnRunCall++;
+        if (turnRunCall === 1) {
+          yield {
+            type: M31aEventType.ToolCallRequest,
+            value: {
+              callId: 'call-1',
+              name: 'shell',
+              args: { command: 'echo hi' },
+              isClientInitiated: false,
+              prompt_id: 'prompt-id-tool-gap',
+            },
+          };
+        }
+        yield { type: 'content', value: 'done' };
+      });
+
+      // Act: first turn requests a tool, follow-up turn carries the result.
+      await fromAsync(
+        client.sendMessageStream(
+          [{ text: 'run it' }],
+          new AbortController().signal,
+          'prompt-id-tool-gap',
+        ),
+      );
+      await fromAsync(
+        client.sendMessageStream(
+          [{ text: 'tool result' }],
+          new AbortController().signal,
+          'prompt-id-tool-gap',
+        ),
+      );
+
+      const debugMessages = debugSpy.mock.calls.map((call) => String(call[0]));
+      debugSpy.mockRestore();
+
+      const toolGapLogs = debugMessages.filter((message) =>
+        message.includes('[Perf] processTurn tool gap'),
+      );
+      expect(toolGapLogs).toHaveLength(1);
+      expect(toolGapLogs[0]).toMatch(/toolGap=\d+/);
+      expect(toolGapLogs[0]).toContain('promptId=prompt-id-tool-gap');
+    });
+
     it('should handle massive function responses by truncating them and then yielding overflow warning', async () => {
       // Arrange
       const MOCKED_TOKEN_LIMIT = 1000;
@@ -1953,6 +2024,81 @@ describe('M31A Client (client.ts)', () => {
           expect.any(AbortSignal),
           expect.objectContaining({ displayContent: undefined }),
         );
+      });
+
+      it('caps the thinking budget for classifier-flash turns and keeps it for the sequence (#167)', async () => {
+        mockRouterService.route.mockResolvedValue({
+          model: 'routed-model',
+          metadata: {
+            source: 'Classifier',
+            latencyMs: 1,
+            reasoning: 'simple task',
+            modelChoice: 'flash',
+          },
+        });
+
+        await fromAsync(
+          client.sendMessageStream(
+            [{ text: 'Hi' }],
+            new AbortController().signal,
+            'prompt-flash',
+          ),
+        );
+
+        expect(mockTurnRunFn).toHaveBeenCalledWith(
+          {
+            model: 'routed-model',
+            isChatModel: true,
+            thinkingBudgetOverride: 2048,
+          },
+          [{ text: 'Hi' }],
+          expect.any(AbortSignal),
+          expect.objectContaining({ displayContent: undefined }),
+        );
+
+        // Same prompt: sticky model + sticky budget, router not re-called.
+        await fromAsync(
+          client.sendMessageStream(
+            [{ text: 'Continue' }],
+            new AbortController().signal,
+            'prompt-flash',
+          ),
+        );
+        expect(mockRouterService.route).toHaveBeenCalledTimes(1);
+        expect(mockTurnRunFn).toHaveBeenLastCalledWith(
+          {
+            model: 'routed-model',
+            isChatModel: true,
+            thinkingBudgetOverride: 2048,
+          },
+          [{ text: 'Continue' }],
+          expect.any(AbortSignal),
+          expect.objectContaining({ displayContent: undefined }),
+        );
+
+        // New prompt routed as 'pro': budget override is cleared with the
+        // sticky sequence.
+        mockRouterService.route.mockResolvedValue({
+          model: 'new-routed-model',
+          metadata: {
+            source: 'Classifier',
+            latencyMs: 1,
+            reasoning: 'hard task',
+            modelChoice: 'pro',
+          },
+        });
+        await fromAsync(
+          client.sendMessageStream(
+            [{ text: 'Hard question' }],
+            new AbortController().signal,
+            'prompt-pro',
+          ),
+        );
+        const lastKey = mockTurnRunFn.mock.calls.at(-1)?.[0] as Record<
+          string,
+          unknown
+        >;
+        expect(lastKey).not.toHaveProperty('thinkingBudgetOverride');
       });
 
       it('should reset the sticky model and re-route when the prompt_id changes', async () => {
