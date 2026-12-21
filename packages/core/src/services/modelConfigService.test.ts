@@ -749,6 +749,77 @@ describe('ModelConfigService', () => {
     });
   });
 
+  describe('per-call key overrides (#167)', () => {
+    const overrideConfig: ModelConfigServiceConfig = {
+      aliases: {
+        'chat-base': {
+          modelConfig: {
+            model: 'default-fallback-model',
+            generateContentConfig: {
+              temperature: 0.99,
+              thinkingConfig: {
+                includeThoughts: true,
+                thinkingBudget: 8192,
+              },
+            },
+          },
+        },
+      },
+    };
+
+    it('thinkingBudgetOverride replaces the alias budget, keeping other thinking fields', () => {
+      const service = new ModelConfigService(overrideConfig);
+      const resolved = service.getResolvedConfig({
+        model: 'my-custom-model',
+        isChatModel: true,
+        thinkingBudgetOverride: 2048,
+      });
+
+      expect(resolved.generateContentConfig.thinkingConfig).toEqual({
+        includeThoughts: true,
+        thinkingBudget: 2048,
+      });
+      expect(resolved.generateContentConfig.temperature).toBe(0.99);
+    });
+
+    it('thinkingBudgetOverride of 0 is preserved as explicit thinking-off', () => {
+      const service = new ModelConfigService(overrideConfig);
+      const resolved = service.getResolvedConfig({
+        model: 'my-custom-model',
+        isChatModel: true,
+        thinkingBudgetOverride: 0,
+      });
+
+      expect(
+        resolved.generateContentConfig.thinkingConfig?.thinkingBudget,
+      ).toBe(0);
+    });
+
+    it('maxOutputTokensOverride sets a per-call output cap', () => {
+      const service = new ModelConfigService(overrideConfig);
+      const resolved = service.getResolvedConfig({
+        model: 'my-custom-model',
+        isChatModel: true,
+        maxOutputTokensOverride: 4096,
+      });
+
+      expect(resolved.generateContentConfig.maxOutputTokens).toBe(4096);
+    });
+
+    it('without overrides the alias config is unchanged', () => {
+      const service = new ModelConfigService(overrideConfig);
+      const resolved = service.getResolvedConfig({
+        model: 'my-custom-model',
+        isChatModel: true,
+      });
+
+      expect(resolved.generateContentConfig).toEqual({
+        temperature: 0.99,
+        thinkingConfig: { includeThoughts: true, thinkingBudget: 8192 },
+      });
+    });
+  });
+
   describe('fallback behavior', () => {
     it('should fallback to chat-base if the requested model is completely unknown', () => {
       const config: ModelConfigServiceConfig = {
