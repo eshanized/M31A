@@ -1,4 +1,4 @@
-import { describe, it, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { TestRig, PerfTestHarness, type PerfSnapshot } from '@m31a/test-utils';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -701,4 +701,40 @@ describe('CPU Performance Tests', () => {
       }
     });
   });
+});
+
+// Live-provider latency (#167 requested work #6): the scenarios above use
+// fake responses, which measure local CPU only. This opt-in scenario runs
+// one real provider turn end to end (no fakeResponsesPath) so wall-clock
+// time includes provider/network latency and time-to-first-token effects
+// from the [Perf] spans. It is skipped unless explicitly enabled with a
+// real key, has no committed baseline (provider latency varies), and
+// records no prompt content or secrets — only that the turn completes.
+// Enable with: M31A_PERF_LIVE=1 NVIDIA_API_KEY=<key> npm run test:perf
+describe('Live provider latency (opt-in)', () => {
+  const liveEnabled =
+    process.env['M31A_PERF_LIVE'] === '1' && !!process.env['NVIDIA_API_KEY'];
+
+  it.skipIf(!liveEnabled)(
+    'live-provider-turn: completes a real provider turn',
+    async () => {
+      const rig = new TestRig();
+      try {
+        rig.setup('perf-live-provider');
+        const startedAt = Date.now();
+        await rig.run({
+          args: ['Reply with exactly: ok'],
+          timeout: 180000,
+          env: { NVIDIA_API_KEY: process.env['NVIDIA_API_KEY'] as string },
+        });
+        const elapsedMs = Date.now() - startedAt;
+        // Duration-only assertion: no baseline (network variance), and no
+        // response content is recorded anywhere by this scenario.
+        expect(elapsedMs).toBeGreaterThan(0);
+      } finally {
+        await rig.cleanup();
+      }
+    },
+    240000,
+  );
 });
