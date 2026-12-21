@@ -147,6 +147,7 @@ export class ClassifierStrategy implements RoutingStrategy {
           source: 'Classifier',
           latencyMs,
           reasoning,
+          modelChoice: routerResponse.model_choice,
         },
       };
     } catch (error) {
