@@ -105,35 +105,62 @@ function Assert-MsiMetadata {
 
 function Invoke-MsiExec {
   param([string]$MsiExecArgs, [string]$LogFile)
-  Write-Host "Running: msiexec.exe $MsiExecArgs"
-  $proc = Start-Process -FilePath 'msiexec.exe' -ArgumentList "$MsiExecArgs /l*v `"$LogFile`"" -PassThru -NoNewWindow
-  # msiexec hands off to the Windows Installer service and exits
-  # immediately, so the launcher's exit code does not reflect the install
-  # result (and is unreliable under Windows PowerShell 5.1). Poll the
-  # verbose log for the service's terminal status line instead.
-  $deadline = (Get-Date).AddSeconds(180)
-  $succeeded = $false
-  while ((Get-Date) -lt $deadline) {
+  $maxAttempts = 3
+  for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
     if (Test-Path $LogFile) {
-      $logText = Get-Content $LogFile -Raw -ErrorAction SilentlyContinue
-      if ($logText -match 'Installation success or error status: 0\.' -or
-          $logText -match 'Installation completed successfully' -or
-          $logText -match 'Configuration completed successfully' -or
-          $logText -match 'Removal completed successfully') {
-        $succeeded = $true
-        break
-      }
-      if ($logText -match 'Installation success or error status: [1-9]') {
-        break
-      }
+      Remove-Item -LiteralPath $LogFile -Force -ErrorAction SilentlyContinue
     }
-    Start-Sleep -Milliseconds 500
-  }
-  try { $proc.WaitForExit() } catch {}
-  if (-not $succeeded) {
+    Write-Host "Running (attempt $attempt/$maxAttempts): msiexec.exe $MsiExecArgs /norestart"
+    $proc = Start-Process -FilePath 'msiexec.exe' -ArgumentList "$MsiExecArgs /norestart /l*v `"$LogFile`"" -PassThru
+    # msiexec hands off to the Windows Installer service and exits
+    # immediately, so the launcher's exit code does not reflect the install
+    # result (and is unreliable under Windows PowerShell 5.1). Poll the
+    # verbose log for the service's terminal status line instead.
+    $deadline = (Get-Date).AddSeconds(180)
+    $succeeded = $false
+    $retry1618 = $false
+    while ((Get-Date) -lt $deadline) {
+      if (Test-Path $LogFile) {
+        $logText = Get-Content $LogFile -Raw -ErrorAction SilentlyContinue
+        if ($logText -match 'Installation success or error status: 0\.' -or
+            $logText -match 'Installation completed successfully' -or
+            $logText -match 'Configuration completed successfully' -or
+            $logText -match 'Removal completed successfully') {
+          $succeeded = $true
+          break
+        }
+        if ($logText -match 'Installation success or error status: 1618\.') {
+          $retry1618 = $true
+          break
+        }
+        if ($logText -match 'Installation success or error status: [1-9]') {
+          break
+        }
+      }
+      Start-Sleep -Milliseconds 500
+    }
+    # Never wait unboundedly on msiexec.exe: if it is still alive after the
+    # deadline or after a terminal log status, kill it so CI fails fast
+    # instead of hanging until the 6-hour job timeout.
+    try {
+      if (-not $proc.WaitForExit(10000)) {
+        Write-Warning "msiexec.exe (PID $($proc.Id)) did not exit within 10s; terminating."
+        $proc.Kill()
+      }
+    } catch {}
+    if ($succeeded) {
+      return
+    }
+    if ($retry1618 -and $attempt -lt $maxAttempts) {
+      Write-Warning "msiexec returned 1618 (another install in progress); retrying in 10s..."
+      Start-Sleep -Seconds 10
+      continue
+    }
     Write-Host "=== msiexec did not succeed ($MsiExecArgs): tail of $LogFile ==="
     if (Test-Path $LogFile) {
       Get-Content $LogFile -Tail 80 | Write-Host
+    } else {
+      Write-Host "(log file $LogFile was not created)"
     }
     throw "msiexec failed: $MsiExecArgs"
   }
