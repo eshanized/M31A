@@ -3022,6 +3022,84 @@ describe('Settings Loading and Merging', () => {
       }
     });
 
+    it('should migrate legacy loadingPhrases: tips to off', () => {
+      const userSettingsContent = {
+        ui: {
+          loadingPhrases: 'tips',
+        },
+      };
+
+      const loadedSettings = createMockSettings(userSettingsContent);
+      const setValueSpy = vi.spyOn(loadedSettings, 'setValue');
+
+      migrateDeprecatedSettings(loadedSettings);
+
+      expect(setValueSpy).toHaveBeenCalledWith(
+        SettingScope.User,
+        'ui',
+        expect.objectContaining({
+          loadingPhrases: 'off',
+        }),
+        expect.objectContaining({
+          loadingPhrases: 'off',
+        }),
+      );
+    });
+
+    it('should migrate legacy loadingPhrases: all to witty', () => {
+      const userSettingsContent = {
+        ui: {
+          loadingPhrases: 'all',
+        },
+      };
+
+      const loadedSettings = createMockSettings(userSettingsContent);
+      const setValueSpy = vi.spyOn(loadedSettings, 'setValue');
+
+      migrateDeprecatedSettings(loadedSettings);
+
+      expect(setValueSpy).toHaveBeenCalledWith(
+        SettingScope.User,
+        'ui',
+        expect.objectContaining({
+          loadingPhrases: 'witty',
+        }),
+        expect.objectContaining({
+          loadingPhrases: 'witty',
+        }),
+      );
+    });
+
+    it('should remove the deprecated hideTips setting', () => {
+      const userSettingsContent = {
+        ui: {
+          hideTips: true,
+          hideBanner: true,
+        },
+      };
+
+      const loadedSettings = createMockSettings(userSettingsContent);
+      const setValueSpy = vi.spyOn(loadedSettings, 'setValue');
+
+      migrateDeprecatedSettings(loadedSettings);
+
+      expect(setValueSpy).toHaveBeenCalledWith(
+        SettingScope.User,
+        'ui',
+        expect.objectContaining({
+          hideBanner: true,
+        }),
+        expect.not.objectContaining({
+          hideTips: expect.anything(),
+        }),
+      );
+      const uiCalls = setValueSpy.mock.calls.filter((call) => call[1] === 'ui');
+      for (const call of uiCalls) {
+        const uiValue = call[2] as Record<string, unknown>;
+        expect(uiValue).not.toHaveProperty('hideTips');
+      }
+    });
+
     it('should remove deprecated settings by default and prioritize new ones', () => {
       const userSettingsContent = {
         general: {

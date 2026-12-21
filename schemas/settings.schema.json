@@ -393,13 +393,6 @@
           "default": true,
           "type": "boolean"
         },
-        "hideTips": {
-          "title": "Hide Tips",
-          "description": "Hide helpful tips in the UI",
-          "markdownDescription": "Hide helpful tips in the UI\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `false`",
-          "default": false,
-          "type": "boolean"
-        },
         "escapePastedAtSymbols": {
           "title": "Escape Pasted @ Symbols",
           "description": "When enabled, @ symbols in pasted text are escaped to prevent unintended @path expansion.",
@@ -597,11 +590,11 @@
         },
         "loadingPhrases": {
           "title": "Loading Phrases",
-          "description": "What to show while the model is working: tips, witty comments, all, or off.",
-          "markdownDescription": "What to show while the model is working: tips, witty comments, all, or off.\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `off`",
+          "description": "What to show while the model is working: witty comments or off.",
+          "markdownDescription": "What to show while the model is working: witty comments or off.\n\n- Category: `UI`\n- Requires restart: `no`\n- Default: `off`",
           "default": "off",
           "type": "string",
-          "enum": ["tips", "witty", "all", "off"]
+          "enum": ["witty", "off"]
         },
         "errorVerbosity": {
           "title": "Error Verbosity",

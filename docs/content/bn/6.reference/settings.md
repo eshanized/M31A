@@ -57,7 +57,6 @@ description: কী, ডিফল্ট, এবং আচরণসহ প্র�
 | `dynamicWindowTitle` | `true` | উইন্ডো টাইটেলে স্ট্যাটাস আইকন। |
 | `showHomeDirectoryWarning` | `true` | হোম ডিরেক্টরিতে চালালে ওয়ার্ন করুন। |
 | `showCompatibilityWarnings` | `true` | টার্মিনাল কম্প্যাটিবিলিটি ওয়ার্নিং। |
-| `hideTips` | `false` | টিপস লুকান। |
 | `escapePastedAtSymbols` | `false` | পেস্ট করা `@` সিম্বল এস্কেপ করুন। |
 | `showShortcutsHint` | `true` | শর্টকাট হিন্ট দেখান। |
 | `compactToolOutput` | `true` | স্ট্রাকচার্ড কম্প্যাক্ট টুল আউটপুট। |
@@ -82,7 +81,7 @@ description: কী, ডিফল্ট, এবং আচরণসহ প্র�
 | `useBackgroundColor` | `true` | ব্যাকগ্রাউন্ড কালার। |
 | `incrementalRendering` | `true` | ফ্লিকার কমান। |
 | `showSpinner` | `true` | ওয়ার্কিং স্পিনার। |
-| `loadingPhrases` | `off` | `tips`, `witty`, `all`, বা `off`। |
+| `loadingPhrases` | `off` | `witty` বা `off`। |
 | `errorVerbosity` | `low` | `low` বা `full`। |
 | `customWittyPhrases` | `[]` | কাস্টম লোডিং ফ্রেজ। |
 | `accessibility.screenReader` | `false` | প্লেইন-টেক্সট রেন্ডারিং। |
@@ -306,7 +305,6 @@ description: কী, ডিফল্ট, এবং আচরণসহ প্র�
 | `ui.dynamicWindowTitle` | `boolean` | `true` | না |
 | `ui.showHomeDirectoryWarning` | `boolean` | `true` | না |
 | `ui.showCompatibilityWarnings` | `boolean` | `true` | না |
-| `ui.hideTips` | `boolean` | `false` | না |
 | `ui.escapePastedAtSymbols` | `boolean` | `false` | না |
 | `ui.showShortcutsHint` | `boolean` | `true` | না |
 | `ui.compactToolOutput` | `boolean` | `true` | না |

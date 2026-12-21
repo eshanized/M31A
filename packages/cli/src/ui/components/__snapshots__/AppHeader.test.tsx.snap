@@ -3,24 +3,12 @@
 exports[`<AppHeader /> > should not render the banner when no flags are set 1`] = `
 " M31A v1.0.0                                                                        Not configured
 ────────────────────────────────────────────────────────────────────────────────────────────────────
-
-Tips for getting started:
-1. Create M31A.md files to customize your interactions
-2. /help for more information
-3. Ask coding questions, edit code or run commands
-4. Be specific for the best results
 "
 `;
 
 exports[`<AppHeader /> > should not render the default banner if shown count is 5 or more 1`] = `
 " M31A v1.0.0                                                                        Not configured
 ────────────────────────────────────────────────────────────────────────────────────────────────────
-
-Tips for getting started:
-1. Create M31A.md files to customize your interactions
-2. /help for more information
-3. Ask coding questions, edit code or run commands
-4. Be specific for the best results
 "
 `;
 
@@ -30,12 +18,6 @@ exports[`<AppHeader /> > should render the banner with default text 1`] = `
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ This is the default banner                                                                       │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-
-Tips for getting started:
-1. Create M31A.md files to customize your interactions
-2. /help for more information
-3. Ask coding questions, edit code or run commands
-4. Be specific for the best results
 "
 `;
 
@@ -45,12 +27,6 @@ exports[`<AppHeader /> > should render the banner with warning text 1`] = `
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ There are capacity issues                                                                        │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
-
-Tips for getting started:
-1. Create M31A.md files to customize your interactions
-2. /help for more information
-3. Ask coding questions, edit code or run commands
-4. Be specific for the best results
 "
 `;
 

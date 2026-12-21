@@ -85,7 +85,6 @@ export interface UIState {
   elapsedTime: number;
   currentLoadingPhrase: string | undefined;
   statusPhrase?: string | undefined;
-  currentTip: string | undefined;
   currentWittyPhrase: string | undefined;
   historyRemountKey: number;
   activeHooks: ActiveHook[];

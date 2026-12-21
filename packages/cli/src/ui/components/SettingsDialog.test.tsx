@@ -925,8 +925,8 @@ describe('SettingsDialog', () => {
     it('should show correct display values for settings with different states', async () => {
       const settings = createMockSettings({
         user: {
-          settings: { vimMode: true, hideTips: false },
-          originalSettings: { vimMode: true, hideTips: false },
+          settings: { vimMode: true, hideBanner: false },
+          originalSettings: { vimMode: true, hideBanner: false },
           path: '',
         },
         system: {
@@ -959,7 +959,7 @@ describe('SettingsDialog', () => {
         onSelect,
       );
 
-      // Toggle a non-restart-required setting (like hideTips)
+      // Toggle a non-restart-required setting (like hideBanner)
       await act(async () => {
         stdin.write(TerminalKeys.ENTER as string); // Enter - toggle current setting
       });
@@ -1862,7 +1862,7 @@ describe('SettingsDialog', () => {
           },
           ui: {
             hideWindowTitle: true,
-            hideTips: true,
+            hideBanner: true,
             showMemoryUsage: true,
             showLineNumbers: true,
             showCitations: true,
@@ -2007,7 +2007,7 @@ describe('SettingsDialog', () => {
           },
           ui: {
             hideWindowTitle: false,
-            hideTips: false,
+            hideBanner: false,
             showMemoryUsage: false,
             showLineNumbers: false,
             showCitations: false,
@@ -2092,7 +2092,7 @@ describe('SettingsDialog', () => {
 
       expect(lastFrame()).toContain('General (20)');
       expect(lastFrame()).toContain('Appearance');
-      expect(lastFrame()).toContain('35');
+      expect(lastFrame()).toMatch(/Appearance\s+34\b/);
 
       // Focus categories via Shift+Tab, move down to Appearance, open with Enter
       await act(async () => {
@@ -2105,7 +2105,7 @@ describe('SettingsDialog', () => {
       await waitUntilReady();
 
       await waitFor(() => {
-        expect(lastFrame()).toContain('Appearance (35)');
+        expect(lastFrame()).toContain('Appearance (34)');
       });
 
       await act(async () => {
@@ -2142,7 +2142,7 @@ describe('SettingsDialog', () => {
       await waitUntilReady();
 
       await waitFor(() => {
-        expect(lastFrame()).toContain('Appearance (35)');
+        expect(lastFrame()).toContain('Appearance (34)');
       });
 
       // Search globally then clear with Escape -> returns to Appearance
@@ -2166,7 +2166,7 @@ describe('SettingsDialog', () => {
       });
 
       await waitFor(() => {
-        expect(lastFrame()).toContain('Appearance (35)');
+        expect(lastFrame()).toContain('Appearance (34)');
       });
 
       // Switch scope via Tab -> Right -> Enter -> Appearance stays selected
@@ -2185,7 +2185,7 @@ describe('SettingsDialog', () => {
 
       await waitFor(() => {
         expect(lastFrame()).toContain('[Workspace Settings]');
-        expect(lastFrame()).toContain('Appearance (35)');
+        expect(lastFrame()).toContain('Appearance (34)');
       });
 
       unmount();

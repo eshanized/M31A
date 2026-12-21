@@ -670,15 +670,6 @@ const SETTINGS_SCHEMA = {
         description: 'Show warnings about terminal or OS compatibility issues.',
         showInDialog: true,
       },
-      hideTips: {
-        type: 'boolean',
-        label: 'Hide Tips',
-        category: 'UI',
-        requiresRestart: false,
-        default: false,
-        description: 'Hide helpful tips in the UI',
-        showInDialog: true,
-      },
       escapePastedAtSymbols: {
         type: 'boolean',
         label: 'Escape Pasted @ Symbols',
@@ -958,12 +949,10 @@ const SETTINGS_SCHEMA = {
         requiresRestart: false,
         default: 'off',
         description:
-          'What to show while the model is working: tips, witty comments, all, or off.',
+          'What to show while the model is working: witty comments or off.',
         showInDialog: true,
         options: [
-          { value: 'tips', label: 'Tips' },
           { value: 'witty', label: 'Witty' },
-          { value: 'all', label: 'All' },
           { value: 'off', label: 'Off' },
         ],
       },

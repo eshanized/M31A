@@ -4,11 +4,10 @@ import { render } from '../../test-utils/render.js';
 import { useLoadingIndicator, isNetworkRetry } from './useLoadingIndicator.js';
 import { StreamingState } from '../types.js';
 import {
-  PHRASE_CHANGE_INTERVAL_MS,
+  WITTY_PHRASE_CHANGE_INTERVAL_MS,
   INTERACTIVE_SHELL_WAITING_PHRASE,
 } from './usePhraseCycler.js';
 import { WITTY_LOADING_PHRASES } from '../constants/wittyPhrases.js';
-import { INFORMATIVE_TIPS } from '../constants/tips.js';
 import type { RetryAttemptPayload } from '@m31a/core';
 
 describe('useLoadingIndicator', () => {
@@ -27,7 +26,6 @@ describe('useLoadingIndicator', () => {
     initialStreamingState: StreamingState,
     initialShouldShowFocusHint: boolean = false,
     initialRetryStatus: RetryAttemptPayload | null = null,
-    initialShowTips: boolean = true,
     initialShowWit: boolean = true,
     initialErrorVerbosity: 'low' | 'full' = 'full',
     initialPauseUpdates: boolean = false,
@@ -37,7 +35,6 @@ describe('useLoadingIndicator', () => {
       streamingState,
       shouldShowFocusHint,
       retryStatus,
-      showTips,
       showWit,
       errorVerbosity,
       pauseUpdates,
@@ -45,7 +42,6 @@ describe('useLoadingIndicator', () => {
       streamingState: StreamingState;
       shouldShowFocusHint?: boolean;
       retryStatus?: RetryAttemptPayload | null;
-      showTips?: boolean;
       showWit?: boolean;
       errorVerbosity?: 'low' | 'full';
       pauseUpdates?: boolean;
@@ -54,7 +50,6 @@ describe('useLoadingIndicator', () => {
         streamingState,
         shouldShowFocusHint: !!shouldShowFocusHint,
         retryStatus: retryStatus || null,
-        showTips,
         showWit,
         errorVerbosity,
         pauseUpdates,
@@ -67,7 +62,6 @@ describe('useLoadingIndicator', () => {
         streamingState={initialStreamingState}
         shouldShowFocusHint={initialShouldShowFocusHint}
         retryStatus={initialRetryStatus}
-        showTips={initialShowTips}
         showWit={initialShowWit}
         errorVerbosity={initialErrorVerbosity}
         pauseUpdates={initialPauseUpdates}
@@ -83,14 +77,12 @@ describe('useLoadingIndicator', () => {
         streamingState: StreamingState;
         shouldShowFocusHint?: boolean;
         retryStatus?: RetryAttemptPayload | null;
-        showTips?: boolean;
         showWit?: boolean;
         errorVerbosity?: 'low' | 'full';
         pauseUpdates?: boolean;
       }) => {
         rerender(
           <TestComponent
-            showTips={initialShowTips}
             showWit={initialShowWit}
             errorVerbosity={initialErrorVerbosity}
             pauseUpdates={initialPauseUpdates}
@@ -138,11 +130,10 @@ describe('useLoadingIndicator', () => {
     expect(result.current.elapsedTime).toBe(0);
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(PHRASE_CHANGE_INTERVAL_MS + 1);
+      await vi.advanceTimersByTimeAsync(WITTY_PHRASE_CHANGE_INTERVAL_MS + 1);
     });
 
-    // Both tip and witty phrase are available in the currentLoadingPhrase because it defaults to tip if present
-    expect([...WITTY_LOADING_PHRASES, ...INFORMATIVE_TIPS]).toContain(
+    expect(WITTY_LOADING_PHRASES).toContain(
       result.current.currentLoadingPhrase,
     );
   });
@@ -196,7 +187,7 @@ describe('useLoadingIndicator', () => {
       await rerender({ streamingState: StreamingState.Responding });
     });
     expect(result.current.elapsedTime).toBe(0); // Should reset
-    expect([...WITTY_LOADING_PHRASES, ...INFORMATIVE_TIPS]).toContain(
+    expect(WITTY_LOADING_PHRASES).toContain(
       result.current.currentLoadingPhrase,
     );
 
@@ -274,7 +265,6 @@ describe('useLoadingIndicator', () => {
       false,
       retryStatus,
       true,
-      true,
       'low',
     );
 
@@ -294,7 +284,6 @@ describe('useLoadingIndicator', () => {
       StreamingState.Responding,
       false,
       retryStatus,
-      true,
       true,
       'low',
     );
@@ -316,7 +305,6 @@ describe('useLoadingIndicator', () => {
       StreamingState.Responding,
       false,
       retryStatus,
-      true,
       true,
       'low',
     );
@@ -384,12 +372,11 @@ describe('useLoadingIndicator', () => {
     });
   });
 
-  it('should show no phrases when showTips and showWit are false', async () => {
+  it('should show no phrases when showWit is false', async () => {
     const { result } = await renderLoadingIndicatorHook(
       StreamingState.Responding,
       false,
       null,
-      false,
       false,
     );
 
@@ -402,13 +389,12 @@ describe('useLoadingIndicator', () => {
       false,
       null,
       true,
-      true,
       'full',
       true,
     );
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(PHRASE_CHANGE_INTERVAL_MS + 5000);
+      await vi.advanceTimersByTimeAsync(WITTY_PHRASE_CHANGE_INTERVAL_MS + 5000);
     });
 
     expect(result.current.elapsedTime).toBe(0);

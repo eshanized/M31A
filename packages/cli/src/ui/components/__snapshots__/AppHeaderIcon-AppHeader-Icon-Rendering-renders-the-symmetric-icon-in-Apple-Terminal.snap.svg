@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="920" height="156" viewBox="0 0 920 156">
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="54" viewBox="0 0 920 54">
   <style>
     text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
   </style>
-  <rect width="920" height="156" fill="#000000" />
+  <rect width="920" height="54" fill="#000000" />
   <g transform="translate(10, 10)">
     <text x="0" y="2" fill="#b9eab0" textLength="9" lengthAdjust="spacingAndGlyphs"></text>
     <text x="18" y="2" fill="#8ccf7e" textLength="9" lengthAdjust="spacingAndGlyphs">M</text>
@@ -11,15 +11,18 @@
     <text x="45" y="2" fill="#4da87d" textLength="9" lengthAdjust="spacingAndGlyphs">A</text>
     <text x="54" y="2" fill="#8d9893" textLength="63" lengthAdjust="spacingAndGlyphs"> v1.0.0</text>
     <text x="756" y="2" fill="#e6c373" textLength="144" lengthAdjust="spacingAndGlyphs"> Not configured</text>
-    <text x="0" y="19" fill="#383d3b" textLength="900" lengthAdjust="spacingAndGlyphs">────────────────────────────────────────────────────────────────────────────────────────────────────</text>
-    <text x="0" y="53" fill="#edf2ee" textLength="225" lengthAdjust="spacingAndGlyphs">Tips for getting started:</text>
-    <text x="0" y="70" fill="#edf2ee" textLength="90" lengthAdjust="spacingAndGlyphs">1. Create </text>
-    <text x="90" y="70" fill="#edf2ee" textLength="63" lengthAdjust="spacingAndGlyphs" font-weight="bold">M31A.md</text>
-    <text x="153" y="70" fill="#edf2ee" textLength="333" lengthAdjust="spacingAndGlyphs"> files to customize your interactions</text>
-    <text x="0" y="87" fill="#edf2ee" textLength="27" lengthAdjust="spacingAndGlyphs">2. </text>
-    <text x="27" y="87" fill="#8d9893" textLength="45" lengthAdjust="spacingAndGlyphs">/help</text>
-    <text x="72" y="87" fill="#edf2ee" textLength="189" lengthAdjust="spacingAndGlyphs"> for more information</text>
-    <text x="0" y="104" fill="#edf2ee" textLength="450" lengthAdjust="spacingAndGlyphs">3. Ask coding questions, edit code or run commands</text>
-    <text x="0" y="121" fill="#edf2ee" textLength="315" lengthAdjust="spacingAndGlyphs">4. Be specific for the best results</text>
+    <text x="0" y="19" fill="#b9eab0" textLength="9" lengthAdjust="spacingAndGlyphs">─</text>
+    <text x="9" y="19" fill="#b0e5a6" textLength="9" lengthAdjust="spacingAndGlyphs">─</text>
+    <text x="18" y="19" fill="#a7df9c" textLength="9" lengthAdjust="spacingAndGlyphs">─</text>
+    <text x="27" y="19" fill="#9eda92" textLength="9" lengthAdjust="spacingAndGlyphs">─</text>
+    <text x="36" y="19" fill="#95d488" textLength="9" lengthAdjust="spacingAndGlyphs">─</text>
+    <text x="45" y="19" fill="#8ccf7e" textLength="9" lengthAdjust="spacingAndGlyphs">─</text>
+    <text x="54" y="19" fill="#82c97e" textLength="9" lengthAdjust="spacingAndGlyphs">─</text>
+    <text x="63" y="19" fill="#77c27e" textLength="9" lengthAdjust="spacingAndGlyphs">─</text>
+    <text x="72" y="19" fill="#6dbc7e" textLength="9" lengthAdjust="spacingAndGlyphs">─</text>
+    <text x="81" y="19" fill="#62b57d" textLength="9" lengthAdjust="spacingAndGlyphs">─</text>
+    <text x="90" y="19" fill="#58af7d" textLength="9" lengthAdjust="spacingAndGlyphs">─</text>
+    <text x="99" y="19" fill="#4da87d" textLength="9" lengthAdjust="spacingAndGlyphs">─</text>
+    <text x="108" y="19" fill="#383d3b" textLength="792" lengthAdjust="spacingAndGlyphs">────────────────────────────────────────────────────────────────────────────────────────</text>
   </g>
 </svg>

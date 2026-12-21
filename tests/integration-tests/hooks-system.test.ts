@@ -2334,7 +2334,6 @@ console.log(JSON.stringify({
             JSON.stringify({
               terminalSetupPromptShown: true,
               hasSeenScreenReaderNudge: true,
-              tipsShown: 100,
             }),
           );
 
@@ -2434,7 +2433,6 @@ console.log(JSON.stringify({
             JSON.stringify({
               terminalSetupPromptShown: true,
               hasSeenScreenReaderNudge: true,
-              tipsShown: 100,
             }),
           );
 

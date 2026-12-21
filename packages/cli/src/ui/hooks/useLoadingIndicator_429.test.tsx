@@ -43,7 +43,6 @@ describe('useLoadingIndicator - 429 Rate Limit and Cool-Down Countdown UX', () =
         streamingState,
         shouldShowFocusHint: false,
         retryStatus,
-        showTips: false,
         showWit: false,
         errorVerbosity: verbosity,
         pauseUpdates,

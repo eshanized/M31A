@@ -2,7 +2,6 @@ import {
   renderWithProviders,
   persistentStateMock,
 } from '../../test-utils/render.js';
-import type { LoadedSettings } from '../../config/settings.js';
 import { AppHeader } from './AppHeader.js';
 import { Icons } from '../icons/index.js';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -123,9 +122,9 @@ describe('<AppHeader />', () => {
       },
     };
 
-    // Set tipsShown to 10 or more to prevent Tips from incrementing its count
-    // and interfering with the expected persistentState.set call.
-    persistentStateMock.setData({ tipsShown: 10 });
+    // Reset persistent state so counts seeded by previous tests do not
+    // suppress the banner.
+    persistentStateMock.setData({});
 
     const { unmount } = await renderWithProviders(
       <AppHeader version="1.0.0" />,
@@ -167,80 +166,32 @@ describe('<AppHeader />', () => {
     unmount();
   });
 
-  it('should render Tips when tipsShown is less than 10', async () => {
+  it('should render the updating indicator while an update is in progress', async () => {
     const uiState = {
       history: [],
-      bannerData: {
-        defaultText: 'First line\\nSecond line',
-        warningText: '',
-      },
-      bannerVisible: true,
-    };
-
-    persistentStateMock.setData({ tipsShown: 5 });
-
-    const { lastFrame, unmount } = await renderWithProviders(
-      <AppHeader version="1.0.0" />,
-      {
-        uiState,
-      },
-    );
-
-    expect(lastFrame()).toContain('Tips');
-    expect(persistentStateMock.set).toHaveBeenCalledWith('tipsShown', 6);
-    unmount();
-  });
-
-  it('should NOT render Tips when tipsShown is 10 or more', async () => {
-    const uiState = {
       bannerData: {
         defaultText: '',
         warningText: '',
       },
+      updateInfo: {
+        message: 'Updating...',
+        update: { latest: '1.1.0', current: '1.0.0', name: 'm31a' },
+        isUpdating: true,
+      },
     };
 
-    persistentStateMock.setData({ tipsShown: 10 });
-
-    const { lastFrame, unmount } = await renderWithProviders(
+    const { lastFrame, waitUntilReady, unmount } = await renderWithProviders(
       <AppHeader version="1.0.0" />,
       {
         uiState,
       },
     );
+    await waitUntilReady();
 
-    expect(lastFrame()).not.toContain('Tips');
+    const frame = lastFrame();
+    expect(frame).toContain(`${Icons.agent} M31A v1.0.0`);
+    expect(frame).toContain('Updating');
     unmount();
-  });
-
-  it('should show tips until they have been shown 10 times (persistence flow)', async () => {
-    persistentStateMock.setData({ tipsShown: 9 });
-
-    const uiState = {
-      history: [],
-      bannerData: {
-        defaultText: 'First line\\nSecond line',
-        warningText: '',
-      },
-      bannerVisible: true,
-    };
-
-    // First session
-    const session1 = await renderWithProviders(<AppHeader version="1.0.0" />, {
-      uiState,
-    });
-
-    expect(session1.lastFrame()).toContain('Tips');
-    expect(persistentStateMock.get('tipsShown')).toBe(10);
-    session1.unmount();
-
-    // Second session - state is persisted in the fake
-    const session2 = await renderWithProviders(
-      <AppHeader version="1.0.0" />,
-      {},
-    );
-
-    expect(session2.lastFrame()).not.toContain('Tips');
-    session2.unmount();
   });
 
   it('should render the compact identity and setup status when logged out', async () => {
@@ -292,25 +243,6 @@ describe('<AppHeader />', () => {
     const frame = lastFrame();
     expect(frame).toContain(`${Icons.agent} M31A v1.0.0`);
     expect(frame).not.toContain('NVIDIA NIM');
-    unmount();
-  });
-
-  it('should NOT render Tips when ui.hideTips is true', async () => {
-    const mockConfig = makeFakeConfig();
-    const { lastFrame, waitUntilReady, unmount } = await renderWithProviders(
-      <AppHeader version="1.0.0" />,
-      {
-        config: mockConfig,
-        settings: {
-          merged: {
-            ui: { hideTips: true },
-          },
-        } as unknown as LoadedSettings,
-      },
-    );
-    await waitUntilReady();
-
-    expect(lastFrame()).not.toContain('Tips');
     unmount();
   });
 });

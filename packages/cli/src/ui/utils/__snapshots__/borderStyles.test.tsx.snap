@@ -3,12 +3,6 @@
 exports[`MainContent tool group border SVG snapshots > should render SVG snapshot for a pending tool dialog (web_fetch) 1`] = `
 " M31A v1.2.3
 
-Tips for getting started:
-1. Create M31A.md files to customize your interactions
-2. /help for more information
-3. Ask coding questions, edit code or run commands
-4. Be specific for the best results
-
 ╭──────────────────────────────────────────────────────────────────────────────────────────────╮
 │ ⊶  web_fetch                                                                                 │
 │                                                                                              │
@@ -19,12 +13,6 @@ Tips for getting started:
 exports[`MainContent tool group border SVG snapshots > should render SVG snapshot for a shell tool 1`] = `
 " M31A v1.2.3
 
-Tips for getting started:
-1. Create M31A.md files to customize your interactions
-2. /help for more information
-3. Ask coding questions, edit code or run commands
-4. Be specific for the best results
-
 ╭──────────────────────────────────────────────────────────────────────────────────────────────╮
 │ ⊶  run_shell_command                                                                         │
 │                                                                                              │
@@ -34,12 +22,6 @@ Tips for getting started:
 
 exports[`MainContent tool group border SVG snapshots > should render SVG snapshot for an empty slice following a search tool 1`] = `
 " M31A v1.2.3
-
-Tips for getting started:
-1. Create M31A.md files to customize your interactions
-2. /help for more information
-3. Ask coding questions, edit code or run commands
-4. Be specific for the best results
 
 ╭──────────────────────────────────────────────────────────────────────────────────────────────╮
 │ ⊶  grep_search                                                                               │

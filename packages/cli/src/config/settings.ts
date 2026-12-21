@@ -177,7 +177,7 @@ export interface SummarizeToolOutputSettings {
   tokenBudget?: number;
 }
 
-export type LoadingPhrasesMode = 'tips' | 'witty' | 'all' | 'off';
+export type LoadingPhrasesMode = 'witty' | 'off';
 
 export interface AccessibilitySettings {
   /** @deprecated Use ui.loadingPhrases instead. */
@@ -2090,6 +2090,30 @@ export function migrateDeprecatedSettings(
             }
           }
           foundDeprecated.push('ui.accessibility.enableLoadingPhrases');
+        }
+      }
+
+      // The tips features were removed: migrate legacy loadingPhrases
+      // values ('tips' -> 'off', 'all' -> 'witty') and drop 'hideTips'.
+      let tipsMigrated = false;
+      const legacyLoadingPhrases = newUi['loadingPhrases'];
+      if (legacyLoadingPhrases === 'tips' || legacyLoadingPhrases === 'all') {
+        const migratedLoadingPhrases =
+          legacyLoadingPhrases === 'all' ? 'witty' : 'off';
+        newUi['loadingPhrases'] = migratedLoadingPhrases;
+        newOriginalUi['loadingPhrases'] = migratedLoadingPhrases;
+        tipsMigrated = true;
+      }
+      if ('hideTips' in newUi) {
+        delete newUi['hideTips'];
+        delete newOriginalUi['hideTips'];
+        foundDeprecated.push('ui.hideTips');
+        tipsMigrated = true;
+      }
+      if (tipsMigrated) {
+        loadedSettings.setValue(scope, 'ui', newUi, newOriginalUi);
+        if (!settingsFile.readOnly) {
+          anyModified = true;
         }
       }
 
