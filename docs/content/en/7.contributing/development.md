@@ -43,6 +43,7 @@ for ordinary development.
 | `npm run schema:settings` | Regenerate the settings JSON Schema. |
 | `npm run docs:settings` | Regenerate settings documentation sections. |
 | `npm run docs:keybindings` | Regenerate keybinding documentation. |
+| `npm run branches:purge` | Delete stale local and remote branches (protects `master`/`main`); supports `--dry-run`. |
 
 See [Testing](/en/contributing/testing) for the test commands.
 

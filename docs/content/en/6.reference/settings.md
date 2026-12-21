@@ -105,7 +105,7 @@ Selected keys (the full object contains 36 entries):
 
 | Key | Default | Purpose |
 | --- | --- | --- |
-| `provider` | unset | Active provider ID (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `cloudflare-workers-ai`, or custom). |
+| `provider` | unset | Active provider ID (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `rapidrouter`, `cloudflare-workers-ai`, or custom). |
 | `name` | unset | Model identifier for the active provider. |
 | `favorites` | `[]` | Provider-qualified favorite models (`{ providerId, modelId }`). |
 | `recent` | `[]` | Recently selected provider-qualified models. |

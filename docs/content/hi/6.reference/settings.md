@@ -98,7 +98,7 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 
 | कुंजी | डिफॉल्ट | उद्देश्य |
 | --- | --- | --- |
-| `provider` | अनसेट | सक्रिय प्रोवाइडर ID (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `cloudflare-workers-ai`, या कस्टम)। |
+| `provider` | अनसेट | सक्रिय प्रोवाइडर ID (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `rapidrouter`, `cloudflare-workers-ai`, या कस्टम)। |
 | `name` | अनसेट | सक्रिय प्रोवाइडर का मॉडल ID। |
 | `thinkingEffort` | `default` | रीजनिंग बजट। |
 | `contextWindow` | अनसेट | टोकन लिमिट ओवरराइड। |

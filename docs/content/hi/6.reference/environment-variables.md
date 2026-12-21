@@ -24,6 +24,9 @@ M31A एनवायरनमेंट वेरिएबल्स को सी
 | `ORCAROUTER_API_KEY` | `orcarouter` प्रोवाइडर के लिए OrcaRouter API की। |
 | `ORCAROUTER_BASE_URL` | OrcaRouter बेस URL ओवरराइड (डिफॉल्ट `https://api.orcarouter.ai/v1`)। |
 | `ORCAROUTER_MODEL` | OrcaRouter डिफ़ॉल्ट मॉडल ओवरराइड (डिफ़ॉल्ट `orcarouter/auto`)। |
+| `RAPIDROUTER_API_KEY` | `rapidrouter` प्रोवाइडर के लिए RapidRouter API की। |
+| `RAPIDROUTER_BASE_URL` | RapidRouter बेस URL ओवरराइड (डिफ़ॉल्ट `https://rapidrouter.ai/api/v1`)। |
+| `RAPIDROUTER_MODEL` | RapidRouter डिफ़ॉल्ट मॉडल ओवरराइड (डिफ़ॉल्ट `rapidrouter/auto`)। |
 | `CLOUDFLARE_API_TOKEN` | Workers AI inference और model discovery के लिए Cloudflare API token। |
 | `CLOUDFLARE_ACCOUNT_ID` | 32-अक्षरों वाली hexadecimal Cloudflare Account ID; account-scoped endpoint बनाने के लिए उपयोग की जाती है। |
 | `CLOUDFLARE_MODEL` | Cloudflare Workers AI मॉडल ओवरराइड (डिफ़ॉल्ट `@cf/zai-org/glm-4.7-flash`)। |

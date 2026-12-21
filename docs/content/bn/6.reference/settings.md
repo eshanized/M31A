@@ -98,7 +98,7 @@ description: কী, ডিফল্ট, এবং আচরণসহ প্র�
 
 | কী | ডিফল্ট | উদ্দেশ্য |
 | --- | --- | --- |
-| `provider` | আনসেট | সক্রিয় প্রোভাইডার আইডি (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `cloudflare-workers-ai`, বা কাস্টম)। |
+| `provider` | আনসেট | সক্রিয় প্রোভাইডার আইডি (`nvidia-nim`, `groq`, `openrouter`, `tokenrouter`, `orcarouter`, `rapidrouter`, `cloudflare-workers-ai`, বা কাস্টম)। |
 | `name` | আনসেট | সক্রিয় প্রোভাইডারের মডেল আইডি। |
 | `thinkingEffort` | `default` | রিজনিং বাজেট। |
 | `contextWindow` | আনসেট | টোকেন লিমিট ওভাররাইড। |

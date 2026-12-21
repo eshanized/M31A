@@ -24,6 +24,9 @@ M31A এনভায়রনমেন্ট ভেরিয়েবল সরাস�
 | `ORCAROUTER_API_KEY` | `orcarouter` প্রোভাইডারের জন্য OrcaRouter API কী। |
 | `ORCAROUTER_BASE_URL` | OrcaRouter বেস URL ওভাররাইড (ডিফল্ট `https://api.orcarouter.ai/v1`)। |
 | `ORCAROUTER_MODEL` | OrcaRouter ডিফল্ট মডেল ওভাররাইড (ডিফল্ট `orcarouter/auto`)। |
+| `RAPIDROUTER_API_KEY` | `rapidrouter` প্রোভাইডারের জন্য RapidRouter API কী। |
+| `RAPIDROUTER_BASE_URL` | RapidRouter বেস URL ওভাররাইড (ডিফল্ট `https://rapidrouter.ai/api/v1`)। |
+| `RAPIDROUTER_MODEL` | RapidRouter ডিফল্ট মডেল ওভাররাইড (ডিফল্ট `rapidrouter/auto`)। |
 | `CLOUDFLARE_API_TOKEN` | Workers AI inference এবং model discovery-এর জন্য Cloudflare API token। |
 | `CLOUDFLARE_ACCOUNT_ID` | ৩২-অক্ষরের hexadecimal Cloudflare Account ID; account-scoped endpoint তৈরি করতে ব্যবহৃত হয়। |
 | `CLOUDFLARE_MODEL` | Cloudflare Workers AI মডেল ওভাররাইড (ডিফল্ট `@cf/zai-org/glm-4.7-flash`)। |

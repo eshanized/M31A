@@ -5,7 +5,7 @@ description: एनवायरनमेंट वेरिएबल्स औ�
 
 M31A में छह built-in first-class providers हैं: NVIDIA NIM (`nvidia-nim`),
 Groq (`groq`), OpenRouter (`openrouter`), TokenRouter (`tokenrouter`),
-OrcaRouter (`orcarouter`) और Cloudflare Workers AI
+OrcaRouter (`orcarouter`), RapidRouter (`rapidrouter`) और Cloudflare Workers AI
 (`cloudflare-workers-ai`)। M31A custom OpenAI-compatible endpoints भी
 समर्थित करता है, जिनमें local vLLM server और corporate gateway शामिल हैं।
 

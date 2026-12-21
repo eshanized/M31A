@@ -8,25 +8,54 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [v2.6.1] - 2026-12-21
+
+### Added
+
+- **Branch cleanup script (`scripts/`, `package.json`):** Added
+  `npm run branches:purge` (`scripts/purge-branches.ts`), which deletes local
+  and remote branches in batches of 50 while protecting `master`, `main`,
+  `HEAD`, and the checked-out branch. It supports `--dry-run`, `-y`/`--yes`,
+  `--local-only`, `--remote-only`, and `--remote <name>` (default `origin`), and
+  retries a failed remote batch branch by branch.
+
 ### Changed
 
-- **Dependency refresh (`root`, `@m31a/core`, `@m31a/cli`, `@m31a/devtools`,
-  `@m31a/test-utils`):** Upgraded npm dependencies to the latest compatible
-  releases within their existing major lines, including TypeScript 5.9.3, ESLint
-  9.39.5, `typescript-eslint` 8.76.0, Vitest 3.2.7, Prettier 3.10.3, React
-  19.3.1, esbuild 0.28.2, OpenTelemetry 2.12.2/0.223.3, Express 5.3.0, and
-  `simple-git` 4.3.0. Refreshed security overrides (including `brace-expansion`,
-  `cross-spawn`, `ws`, `undici`, `hono`, `tar`, and the OpenTelemetry pins),
-  added the new install-script allowlist entries, and adapted to
-  `web-tree-sitter` 0.27's wasm path, stricter lint rules, and Prettier 3.10
-  formatting. `npm audit` findings dropped from 49 (13 critical) to 13 (2
-  critical, 5 high, 6 moderate); the remaining advisories require major upgrades
-  (Vitest 5, Zod 4, `puppeteer-core` 26, `chrome-devtools-mcp` 1). `@types/node`
-  is held on the Node 20 line (20.19.43), `@agentclientprotocol/sdk` stays on
-  0.16.1, and `memfs` stays on 4.42.0 pending compatibility work. Five new
-  `@vitest/eslint-plugin` recommended rules and the receiver-aware
-  `no-unnecessary-type-assertion` check are disabled to preserve the existing
-  lint baseline.
+- **New M31A brand artwork (`@m31a/cli`, `@m31a/devtools`, `docs/`, `scripts/`,
+  `#233`):** Replaced the old `M31A.svg` artwork with the new logo and icon set
+  (`M31A_logo.svg`, `M31A_logo_light.svg`, `M31A_logo_mono.svg`,
+  `M31A_icon.svg`). README headers use the light/dark logo pair, the docs site
+  logo, light variant, favicon, and social card use the new artwork and brand
+  gradient, the TUI ASCII logo is re-rasterized from it, and the devtools logo
+  is redrawn with a theme-aware variant.
+- **AppHeader redesign (`@m31a/cli`, `#243`):** The header divider now leads
+  with a short brand-gradient accent, the brand/version hierarchy and provider
+  status styling are refined, and the update spinner accent and narrow-width
+  spacing are polished.
+- **Remaining per-turn latency work (`@m31a/core`, `tests/`, `#167`, `#244`):**
+  Classifier-flash turns use a task-sensitive thinking budget through new
+  per-call thinking/output-token overrides on `ModelConfigKey`, compression
+  verification output is capped per call, provider `countTokens` no longer
+  serializes media payloads, generation spans add a tool-gap measurement,
+  routing decisions expose the classifier `model_choice`, and an opt-in
+  live-provider perf scenario covers the remaining latency path.
+
+### Removed
+
+- **Engineering Workspace (`@m31a/core`, `@m31a/cli`, `docs/`, `#232`):**
+  **Breaking:** Removed the complete Engineering Workspace feature — the
+  `.m31a/.space/` runtime, the `space_query`/`space_manage`/`space_validate`
+  tools, its prompts and specialist agents (`engineering_researcher`,
+  `plan_reviewer`, `verifier`), the `m31a space` CLI subcommand, the `/space`
+  TUI dialog, and ACP `/space` handling, along with its guide, tutorial, and
+  concept pages in all locales. `writeFileAtomic` moved to
+  `packages/core/src/utils/atomicFileUtils.ts` so the task tracker no longer
+  depends on the removed feature.
+- **Welcome and loading tips (`@m31a/cli`, `#243`):** Removed the welcome-screen
+  and loading tips (`Tips`/`useTips` and the `tipsShown` counter). The
+  `ui.hideTips` setting is dropped, and `ui.loadingPhrases` is narrowed to
+  `witty`/`off` (legacy `tips` values migrate to `off` and `all` migrates to
+  `witty`); loading phrases now cycle only the witty set.
 
 ## [v2.6.0] - 2026-12-19
 
@@ -159,6 +188,23 @@ and this project adheres to
   report time-to-first-token, total generation time, and retry count, and the
   compression verifier emits a no-changes sentinel instead of regenerating the
   full snapshot when nothing is missing.
+- **Dependency refresh (`root`, `@m31a/core`, `@m31a/cli`, `@m31a/devtools`,
+  `@m31a/test-utils`):** Upgraded npm dependencies to the latest compatible
+  releases within their existing major lines, including TypeScript 5.9.3, ESLint
+  9.39.5, `typescript-eslint` 8.76.0, Vitest 3.2.7, Prettier 3.10.3, React
+  19.3.1, esbuild 0.28.2, OpenTelemetry 2.12.2/0.223.3, Express 5.3.0, and
+  `simple-git` 4.3.0. Refreshed security overrides (including `brace-expansion`,
+  `cross-spawn`, `ws`, `undici`, `hono`, `tar`, and the OpenTelemetry pins),
+  added the new install-script allowlist entries, and adapted to
+  `web-tree-sitter` 0.27's wasm path, stricter lint rules, and Prettier 3.10
+  formatting. `npm audit` findings dropped from 49 (13 critical) to 13 (2
+  critical, 5 high, 6 moderate); the remaining advisories require major upgrades
+  (Vitest 5, Zod 4, `puppeteer-core` 26, `chrome-devtools-mcp` 1). `@types/node`
+  is held on the Node 20 line (20.19.43), `@agentclientprotocol/sdk` stays on
+  0.16.1, and `memfs` stays on 4.42.0 pending compatibility work. Five new
+  `@vitest/eslint-plugin` recommended rules and the receiver-aware
+  `no-unnecessary-type-assertion` check are disabled to preserve the existing
+  lint baseline.
 
 ### Removed
 

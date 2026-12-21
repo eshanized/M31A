@@ -41,6 +41,7 @@ npm run bundle         # bundle/m31a.js उत्पन्न करें
 | `npm run schema:settings` | सेटिंग्स JSON स्कीमा रीजनरेट करें। |
 | `npm run docs:settings` | सेटिंग्स डॉक्यूमेंटेशन सेक्शन रीजनरेट करें। |
 | `npm run docs:keybindings` | कीबाइंडिंग डॉक्यूमेंटेशन रीजनरेट करें। |
+| `npm run branches:purge` | पुरानी local और remote ब्रांच हटाएँ (`master`/`main` सुरक्षित); `--dry-run` समर्थित। |
 
 टेस्ट कमांड्स के लिए [टेस्टिंग](/hi/contributing/testing) देखें।
 

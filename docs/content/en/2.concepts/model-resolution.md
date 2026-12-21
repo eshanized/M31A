@@ -171,7 +171,8 @@ NIM-specific fields (`reasoning_effort`, `reasoning_budget`,
 `chat_template_kwargs`).
 
 For non-NIM built-in providers (`groq`, `openrouter`, `tokenrouter`,
-`orcarouter`, `cloudflare-workers-ai`) and generic `openai-chat` custom
+`orcarouter`, `rapidrouter`, `cloudflare-workers-ai`) and generic
+`openai-chat` custom
 providers, selected model IDs are sent verbatim to the active provider's
 endpoint via `OpenAICompatibleChatGenerator` without inheriting NIM-only body
 extensions (`top_k`, `chat_template_kwargs`, `reasoning_budget`, empty
@@ -179,8 +180,8 @@ extensions (`top_k`, `chat_template_kwargs`, `reasoning_budget`, empty
 directly, not the NIM adapter with extensions disabled. Atomic runtime
 switching is performed by `Config.selectModel()`.
 
-Internal agents and helper roles (engineering agents, codebase investigator,
-browser agent, skill extraction, compression, summarization, classification,
+Internal agents and helper roles (codebase investigator, browser agent,
+skill extraction, compression, summarization, classification,
 loop detection, prompt completion) inherit the active provider's resolved
 model through the same mechanism; explicit per-agent model overrides still
 win. Fallback candidates belong to the active provider — there is no implicit

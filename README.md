@@ -324,8 +324,8 @@ Useful commands include `m31a --resume latest`, `/resume`, `/chat`, and
 ### Providers and model selection
 
 M31A separates the agent workflow from the model provider. Choose from NVIDIA
-NIM, Groq, OpenRouter, TokenRouter, OrcaRouter, Cloudflare Workers AI, or a
-custom OpenAI-compatible endpoint. Use `/model` to browse the available
+NIM, Groq, OpenRouter, TokenRouter, OrcaRouter, RapidRouter, Cloudflare Workers
+AI, or a custom OpenAI-compatible endpoint. Use `/model` to browse the available
 catalogue, search for a model, manage favourites, and switch providers or models
 during a session.
 
@@ -508,9 +508,9 @@ container runtime; read the relevant guide before running them. See
 ### Does M31A only work with NVIDIA models?
 
 No. NVIDIA NIM is the default, but M31A also supports Groq, OpenRouter,
-TokenRouter, OrcaRouter, Cloudflare Workers AI, and custom OpenAI-compatible
-endpoints. Provider and model capabilities differ, especially around tool
-calling.
+TokenRouter, OrcaRouter, RapidRouter, Cloudflare Workers AI, and custom
+OpenAI-compatible endpoints. Provider and model capabilities differ, especially
+around tool calling.
 
 ### Does M31A need Node.js?
 

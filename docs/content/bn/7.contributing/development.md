@@ -41,6 +41,7 @@ npm run bundle         # bundle/m31a.js উৎপন্ন করুন
 | `npm run schema:settings` | সেটিংস JSON স্কিমা রি-জেনারেট করুন। |
 | `npm run docs:settings` | সেটিংস ডকুমেন্টেশন সেকশন রি-জেনারেট করুন। |
 | `npm run docs:keybindings` | কীবোর্ড শর্টকাট ডকুমেন্টেশন রি-জেনারেট করুন। |
+| `npm run branches:purge` | পুরনো লোকাল ও রিমোট ব্রাঞ্চ মুছুন (`master`/`main` সুরক্ষিত); `--dry-run` সমর্থিত। |
 
 টেস্ট কমান্ডের জন্য [টেস্টিং](/bn/contributing/testing) দেখুন।
 
