@@ -8,14 +8,47 @@ import { useBanner } from '../hooks/useBanner.js';
 import { theme } from '../semantic-colors.js';
 import { ThemedGradient } from './ThemedGradient.js';
 import { CliSpinner } from './CliSpinner.js';
-import { HorizontalLine } from './shared/HorizontalLine.js';
 import { isCompactWidth } from '../utils/isNarrowWidth.js';
-import { Icon } from '../icons/index.js';
+import { Icon, type IconName } from '../icons/index.js';
 
 interface AppHeaderProps {
   version: string;
   showDetails?: boolean;
 }
+
+interface HeaderStatus {
+  icon: IconName;
+  color: string;
+  label: string;
+  emphasize: boolean;
+}
+
+const RULE_ACCENT_WIDTH = 12;
+const RULE_FALLBACK_WIDTH = 80;
+
+/**
+ * A hairline rule led by a short gradient accent, echoing the brand gradient
+ * while keeping the divider visually quiet.
+ */
+const HeaderRule = ({ width }: { width: number }) => {
+  const totalWidth =
+    Number.isFinite(width) && width > 0
+      ? Math.floor(width)
+      : RULE_FALLBACK_WIDTH;
+  const accentWidth = Math.min(RULE_ACCENT_WIDTH, totalWidth);
+  const restWidth = totalWidth - accentWidth;
+
+  return (
+    <Box flexDirection="row" width="100%">
+      <ThemedGradient>{'─'.repeat(accentWidth)}</ThemedGradient>
+      {restWidth > 0 && (
+        <Text color={theme.border.default} dimColor>
+          {'─'.repeat(restWidth)}
+        </Text>
+      )}
+    </Box>
+  );
+};
 
 export const AppHeader = ({ version, showDetails = true }: AppHeaderProps) => {
   const settings = useSettings();
@@ -29,7 +62,7 @@ export const AppHeader = ({ version, showDetails = true }: AppHeaderProps) => {
     updateInfo,
     isConfigInitialized,
   } = useUIState();
-  const contentWidth = mainAreaWidth || terminalWidth || 80;
+  const contentWidth = mainAreaWidth || terminalWidth || RULE_FALLBACK_WIDTH;
   const hasSidebar = (sidebarWidth ?? 0) > 0;
 
   const { bannerText } = useBanner(bannerData);
@@ -49,30 +82,42 @@ export const AppHeader = ({ version, showDetails = true }: AppHeaderProps) => {
     settings.merged.ui.showUserIdentity !== false &&
     (!hasSidebar || loggedOut || Boolean(providerSummary?.isWarning));
 
-  const statusNode = shouldShowProviderStatus ? (
-    providerSummary ? (
-      <Text
-        color={
-          providerSummary.isWarning
-            ? theme.status.warning
-            : theme.status.success
+  const status: HeaderStatus | null = providerSummary
+    ? {
+        icon: providerSummary.isWarning ? 'warning' : 'active',
+        color: providerSummary.isWarning
+          ? theme.status.warning
+          : theme.status.success,
+        label: providerSummary.label,
+        emphasize: providerSummary.isWarning,
+      }
+    : loggedOut
+      ? {
+          icon: 'pending',
+          color: theme.status.warning,
+          label: 'Not configured',
+          emphasize: true,
         }
-        wrap="truncate-end"
+      : null;
+
+  const statusNode =
+    shouldShowProviderStatus && status ? (
+      <Box
+        flexDirection="row"
+        alignItems="center"
+        flexShrink={1}
+        marginLeft={isNarrow ? 0 : 2}
+        marginTop={isNarrow ? 1 : 0}
       >
-        {providerSummary.isWarning ? (
-          <Icon name="warning" color={theme.status.warning} trailingSpace />
-        ) : (
-          <Icon name="active" color={theme.status.success} trailingSpace />
-        )}
-        {providerSummary.label}
-      </Text>
-    ) : loggedOut ? (
-      <Text color={theme.status.warning} wrap="truncate-end">
-        <Icon name="pending" color={theme.status.warning} trailingSpace />
-        Not configured
-      </Text>
-    ) : null
-  ) : null;
+        <Icon name={status.icon} color={status.color} trailingSpace />
+        <Text
+          color={status.emphasize ? status.color : theme.text.secondary}
+          wrap="truncate-end"
+        >
+          {status.label}
+        </Text>
+      </Box>
+    ) : null;
 
   const hasBannerBelow = Boolean(bannerVisible && bannerText);
 
@@ -95,10 +140,10 @@ export const AppHeader = ({ version, showDetails = true }: AppHeaderProps) => {
                 <Icon name="agent" trailingSpace />
                 M31A
               </ThemedGradient>
-              <Text color={theme.text.secondary}> v{version}</Text>
+              <Text color={theme.ui.comment}> v{version}</Text>
               {updateInfo?.isUpdating && (
-                <Box marginLeft={2}>
-                  <Text color={theme.text.secondary}>
+                <Box marginLeft={2} flexDirection="row" alignItems="center">
+                  <Text color={theme.ui.active}>
                     <CliSpinner altText="Updating" /> Updating
                   </Text>
                 </Box>
@@ -106,7 +151,7 @@ export const AppHeader = ({ version, showDetails = true }: AppHeaderProps) => {
             </Box>
             {statusNode}
           </Box>
-          {showDetails && <HorizontalLine dim />}
+          {showDetails && <HeaderRule width={contentWidth} />}
         </Box>
       )}
 
