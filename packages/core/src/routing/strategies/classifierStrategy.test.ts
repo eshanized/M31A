@@ -137,6 +137,10 @@ describe('ClassifierStrategy', () => {
         source: 'Classifier',
         latencyMs: expect.any(Number),
         reasoning: mockApiResponse.reasoning,
+        // Raw classifier choice is carried through so callers can apply
+        // task-sensitive behavior even when both tiers resolve to the
+        // same concrete model (#167).
+        modelChoice: 'flash',
       },
     });
   });
@@ -164,6 +168,7 @@ describe('ClassifierStrategy', () => {
         source: 'Classifier',
         latencyMs: expect.any(Number),
         reasoning: mockApiResponse.reasoning,
+        modelChoice: 'pro',
       },
     });
   });

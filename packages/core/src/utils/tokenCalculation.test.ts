@@ -3,11 +3,36 @@ import {
   calculateRequestTokenCount,
   estimateTokenCountSync,
   measureFunctionResponsePart,
+  partTextForTokenEstimation,
 } from './tokenCalculation.js';
 import type { ContentGenerator } from '../core/contentGenerator.js';
 import type { Part } from '@m31a/genai';
 
 describe('tokenCalculation', () => {
+  describe('partTextForTokenEstimation (#167)', () => {
+    it('never serializes media payloads, contributing only the MIME type', () => {
+      const payload = 'base64payload'.repeat(10_000);
+      const text = partTextForTokenEstimation({
+        inlineData: { mimeType: 'image/png', data: payload },
+      } as Part);
+
+      expect(text).toBe('[media:image/png]');
+      expect(text).not.toContain(payload.slice(0, 100));
+    });
+
+    it('passes text parts through unchanged', () => {
+      expect(partTextForTokenEstimation({ text: 'hello' })).toBe('hello');
+    });
+
+    it('keeps the JSON representation for small non-media parts', () => {
+      const text = partTextForTokenEstimation({
+        functionCall: { name: 'shell', args: { command: 'ls' } },
+      });
+
+      expect(text).toContain('shell');
+    });
+  });
+
   describe('calculateRequestTokenCount', () => {
     const mockContentGenerator = {
       countTokens: vi.fn(),

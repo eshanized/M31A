@@ -82,6 +82,29 @@ function estimateMediaTokens(part: Part): number | undefined {
   return undefined;
 }
 
+/**
+ * Textual stand-in for a part used by provider-local `countTokens()`
+ * heuristics. Media parts contribute only their MIME type: serializing an
+ * inline/file payload (potentially megabytes of base64) just to estimate
+ * tokens by length is exactly the repeated large-payload serialization
+ * #167 called out, and the resulting len/4 figure badly overestimates
+ * media anyway (see the fixed estimates in estimateMediaTokens). Other
+ * parts (text handled by callers, function calls/responses) are small and
+ * keep the previous JSON representation.
+ */
+export function partTextForTokenEstimation(part: Part): string {
+  if ('inlineData' in part || 'fileData' in part) {
+    const mimeType =
+      ('inlineData' in part ? part.inlineData?.mimeType : undefined) ??
+      ('fileData' in part ? part.fileData?.mimeType : undefined);
+    return `[media:${mimeType ?? 'unknown'}]`;
+  }
+  if ('text' in part) {
+    return part.text ?? '';
+  }
+  return JSON.stringify(part);
+}
+
 export interface FunctionResponseMeasurement {
   tokensFloat: number;
   serializedResponse?: string;

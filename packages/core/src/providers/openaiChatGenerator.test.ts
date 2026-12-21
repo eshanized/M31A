@@ -1022,4 +1022,30 @@ describe('OpenRouter platform rate-limit events', () => {
     expect(listener).not.toHaveBeenCalled();
     coreEvents.off(CoreEvent.OpenRouterRateLimit, listener);
   });
+
+  it('countTokens does not serialize media payloads (#167)', async () => {
+    const generator = createOpenAICompatibleContentGenerator({
+      id: TOKENROUTER_PROVIDER_ID,
+      baseUrl: TOKENROUTER_DEFAULT_BASE_URL,
+      apiKey: 'tr-test-key',
+      model: 'z-ai/glm-5.2',
+      fetchImpl: vi.fn() as unknown as typeof fetch,
+    });
+
+    const hugePayload = 'base64data'.repeat(100_000);
+    const response = await generator.countTokens({
+      model: 'z-ai/glm-5.2',
+      contents: [
+        {
+          role: 'user',
+          parts: [{ inlineData: { mimeType: 'image/png', data: hugePayload } }],
+        },
+      ],
+    });
+
+    // Only the "[media:image/png]" placeholder is measured, so the token
+    // estimate stays tiny regardless of payload size (previously the
+    // base64 string was JSON-serialized and counted at ~len/4).
+    expect(response.totalTokens).toBeLessThan(100);
+  });
 });

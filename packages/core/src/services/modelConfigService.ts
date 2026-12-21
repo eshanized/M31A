@@ -43,6 +43,21 @@ export interface ModelConfigKey {
 
   // The last stream error that triggered this retry attempt, if any.
   lastStreamError?: unknown;
+
+  // Per-call thinking budget that replaces any alias-configured
+  // `thinkingConfig.thinkingBudget` for this request only (0 = thinking
+  // explicitly off). Applied after alias/override resolution so callers
+  // (e.g. classifier-sensitive chat budgets) do not need dedicated aliases.
+  // The user's explicit `model.thinkingEffort` setting still wins downstream
+  // in M31aChat, which is applied after the resolved config. (#167)
+  thinkingBudgetOverride?: number;
+
+  // Per-call output-token cap that replaces any alias-configured
+  // `maxOutputTokens` for this request only. Used to bound utility calls
+  // whose valid output size is known a priori (e.g. compression
+  // verification, whose output is either a short sentinel or a snapshot
+  // comparable in size to the first-pass summary). (#167)
+  maxOutputTokensOverride?: number;
 }
 
 export interface ModelConfig {
@@ -453,6 +468,35 @@ export class ModelConfigService {
         currentConfig,
         match.modelConfig,
       );
+    }
+
+    // Per-call overrides from the key itself win over alias/override
+    // resolution (but not over the user's thinking-effort setting, which
+    // is applied later in M31aChat). Values are sanitized defensively:
+    // budgets clamp to >= 0, token caps to >= 1.
+    if (
+      context.thinkingBudgetOverride !== undefined ||
+      context.maxOutputTokensOverride !== undefined
+    ) {
+      const generateContentConfig = {
+        ...(currentConfig.generateContentConfig ?? {}),
+      };
+      if (context.maxOutputTokensOverride !== undefined) {
+        generateContentConfig.maxOutputTokens = Math.max(
+          1,
+          Math.floor(context.maxOutputTokensOverride),
+        );
+      }
+      if (context.thinkingBudgetOverride !== undefined) {
+        generateContentConfig.thinkingConfig = {
+          ...generateContentConfig.thinkingConfig,
+          thinkingBudget: Math.max(
+            0,
+            Math.floor(context.thinkingBudgetOverride),
+          ),
+        };
+      }
+      currentConfig = { ...currentConfig, generateContentConfig };
     }
 
     return {

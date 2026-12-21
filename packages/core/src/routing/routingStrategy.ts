@@ -16,6 +16,15 @@ export interface RoutingDecision {
     latencyMs: number;
     reasoning: string;
     error?: string;
+    /**
+     * The classifier's raw task-difficulty choice ('flash' | 'pro') when the
+     * decision came from the classifier. The resolved `model` alone cannot
+     * carry this on providers where both tiers resolve to the same concrete
+     * model (e.g. NVIDIA NIM), so callers that want task-sensitive behavior
+     * (such as a reduced thinking budget for classifier-certified simple
+     * tasks, #167) read it from here.
+     */
+    modelChoice?: string;
   };
 }
 

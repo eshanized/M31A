@@ -72,6 +72,15 @@ import { initializeContextManager } from '../context/initializer.js';
 
 const MAX_TURNS = 100;
 
+// Thinking budget for turns the classifier routed as 'flash' (simple,
+// everyday tasks): a quarter of the chat-base default (8192), so simple
+// prompts do not pay full reasoning latency while difficult tasks the
+// classifier routes as 'pro' keep the default. Only the classifier's
+// explicit flash verdict triggers this — explicit model choices and
+// pro/classifier-less turns are unchanged — and an explicit user
+// `model.thinkingEffort` setting still overrides it in M31aChat. (#167)
+const FLASH_CLASSIFIED_THINKING_BUDGET = 2048;
+
 /** Reminder used by the explicit completion policy instead of an extra LLM call. */
 export const COMPLETION_POLICY_REMINDER =
   'Your task is not complete yet. Call submit_and_exit with a self-contained final answer (set verified=true only if you checked the outcome).';
@@ -142,6 +151,16 @@ export class M31aClient {
   private contextManager?: ContextManager;
   private lastPromptId: string;
   private currentSequenceModel: string | null = null;
+  // Thinking budget captured at routing time for the current sequence
+  // (see FLASH_CLASSIFIED_THINKING_BUDGET); cleared together with
+  // currentSequenceModel via clearCurrentSequenceModel(). (#167)
+  private currentSequenceThinkingBudget: number | undefined = undefined;
+  // Wall-clock time the last ToolCallRequest was yielded to the caller.
+  // The next processTurn logs the gap as the tool-execution span: tool
+  // execution itself happens caller-side between turns (including any
+  // confirmation wait), so this is an honest wall-clock attribution, not
+  // pure execution CPU. (#167)
+  private lastToolCallRequestAtMs: number | undefined = undefined;
 
   /**
    * At any point in this conversation, was compression triggered without
@@ -172,7 +191,7 @@ export class M31aClient {
   }
 
   private handleModelChanged = () => {
-    this.currentSequenceModel = null;
+    this.clearCurrentSequenceModel();
   };
 
   private handleMemoryChanged = () => {
@@ -187,6 +206,7 @@ export class M31aClient {
 
   clearCurrentSequenceModel(): void {
     this.currentSequenceModel = null;
+    this.currentSequenceThinkingBudget = undefined;
   }
 
   // Hook state to deduplicate BeforeAgent calls and track response for
@@ -337,7 +357,7 @@ export class M31aClient {
   setHistory(history: ReadonlyArray<Content | HistoryTurn>) {
     this.getChat().setHistory(history);
     this.updateTelemetryTokenCount();
-    this.currentSequenceModel = null;
+    this.clearCurrentSequenceModel();
   }
 
   /**
@@ -586,6 +606,15 @@ export class M31aClient {
     // [Perf] line after streaming reports time-to-first-token (first
     // content/thought/tool-call event), total generation time, and retries.
     const turnPhaseStartMs = Date.now();
+    // Tool-execution span (#167): if the previous turn yielded a tool-call
+    // request, report the wall-clock gap until this follow-up turn as the
+    // caller-side execution+confirmation time. Durations only.
+    if (this.lastToolCallRequestAtMs !== undefined) {
+      debugLogger.debug(
+        `[Perf] processTurn tool gap (ms): toolGap=${Date.now() - this.lastToolCallRequestAtMs} promptId=${prompt_id}`,
+      );
+      this.lastToolCallRequestAtMs = undefined;
+    }
     let phaseStartMs = turnPhaseStartMs;
     let contextPrepMs = 0;
     let compressionMs = 0;
@@ -682,7 +711,7 @@ export class M31aClient {
 
     if (estimatedRequestTokenCount > remainingTokenCount) {
       debugLogger.debug(
-        `[Perf] processTurn pre-generation phases (ms): contextPrep=${contextPrepMs} compression=${compressionMs} masking=${maskingMs} tokenCount=${tokenCountMs} routing=0 total=${Date.now() - turnPhaseStartMs} outcome=context-overflow promptId=${prompt_id}`,
+        `[Perf] processTurn pre-generation phases (ms): contextPrep=${contextPrepMs} compression=${compressionMs} masking=${maskingMs} tokenCount=${tokenCountMs} routing=0 thinkingBudgetOverride=-1 total=${Date.now() - turnPhaseStartMs} outcome=context-overflow promptId=${prompt_id}`,
       );
       yield {
         type: M31aEventType.ContextWindowWillOverflow,
@@ -730,6 +759,14 @@ export class M31aClient {
       const decision = await router.route(routingContext);
       routingMs = Date.now() - routingStartMs;
       modelToUse = decision.model;
+      // Task-sensitive thinking budget (#167): a classifier 'flash'
+      // verdict means a simple task, so cap reasoning at a quarter of
+      // the chat-base default for this sequence. 'pro' verdicts and
+      // non-classifier decisions keep the alias-configured budget.
+      this.currentSequenceThinkingBudget =
+        decision.metadata?.modelChoice === 'flash'
+          ? FLASH_CLASSIFIED_THINKING_BUDGET
+          : undefined;
     }
 
     // availability logic
@@ -737,6 +774,10 @@ export class M31aClient {
       model: modelToUse,
       isChatModel: true,
     };
+    if (this.currentSequenceThinkingBudget !== undefined) {
+      modelConfigKey.thinkingBudgetOverride =
+        this.currentSequenceThinkingBudget;
+    }
     const { model: finalModel } = applyModelSelection(
       this.config,
       modelConfigKey,
@@ -751,7 +792,7 @@ export class M31aClient {
     this.currentSequenceModel = modelToUse;
 
     debugLogger.debug(
-      `[Perf] processTurn pre-generation phases (ms): contextPrep=${contextPrepMs} compression=${compressionMs} masking=${maskingMs} tokenCount=${tokenCountMs} routing=${routingMs} total=${Date.now() - turnPhaseStartMs} promptId=${prompt_id}`,
+      `[Perf] processTurn pre-generation phases (ms): contextPrep=${contextPrepMs} compression=${compressionMs} masking=${maskingMs} tokenCount=${tokenCountMs} routing=${routingMs} thinkingBudgetOverride=${this.currentSequenceThinkingBudget ?? -1} total=${Date.now() - turnPhaseStartMs} promptId=${prompt_id}`,
     );
 
     // Update tools with the final modelId to ensure model-dependent descriptions are used.
@@ -775,6 +816,9 @@ export class M31aClient {
     for await (const event of resultStream) {
       if (event.type === M31aEventType.Retry) {
         retryCount++;
+      }
+      if (event.type === M31aEventType.ToolCallRequest) {
+        this.lastToolCallRequestAtMs = Date.now();
       }
       if (
         firstTokenMs === undefined &&
@@ -915,7 +959,7 @@ export class M31aClient {
       this.loopDetector.reset(prompt_id, partListUnionToString(request));
       this.hookStateMap.delete(this.lastPromptId);
       this.lastPromptId = prompt_id;
-      this.currentSequenceModel = null;
+      this.clearCurrentSequenceModel();
     }
 
     if (hooksEnabled && messageBus) {
@@ -1055,7 +1099,7 @@ export class M31aClient {
             error instanceof Error ? error.message : String(error)
           }`,
         );
-        this.currentSequenceModel = null;
+        this.clearCurrentSequenceModel();
         this.config.resetTurn();
         yield { type: M31aEventType.UserCancelled };
         return turn;
@@ -1064,7 +1108,7 @@ export class M31aClient {
     } finally {
       if (!continuationHandled) {
         if (signal?.aborted) {
-          this.currentSequenceModel = null;
+          this.clearCurrentSequenceModel();
           this.config.resetTurn();
         }
         const hookState = this.hookStateMap.get(prompt_id);
