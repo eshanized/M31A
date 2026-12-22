@@ -13,46 +13,16 @@
 
 import {
   BUILT_IN_PROVIDER_IDS,
+  BUILT_IN_PROVIDER_METADATA,
+  CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
   DEFAULT_PROVIDER_ID,
-  GROQ_API_KEY_ENV,
-  GROQ_BASE_URL_ENV,
-  GROQ_DEFAULT_BASE_URL,
-  GROQ_MODEL_ENV,
-  NVIDIA_NIM_API_KEY_ENV,
-  NVIDIA_NIM_BASE_URL_ENV,
   NVIDIA_NIM_DEFAULT_BASE_URL,
   NVIDIA_NIM_DEFAULT_MODEL,
+  NVIDIA_NIM_API_KEY_ENV,
+  NVIDIA_NIM_BASE_URL_ENV,
   NVIDIA_NIM_MODEL_ENV,
   NVIDIA_NIM_PROVIDER_ID,
-  OPENROUTER_API_KEY_ENV,
-  OPENROUTER_BASE_URL_ENV,
-  OPENROUTER_DEFAULT_BASE_URL,
-  OPENROUTER_MODEL_ENV,
-  ORCAROUTER_API_KEY_ENV,
-  ORCAROUTER_BASE_URL_ENV,
-  ORCAROUTER_DEFAULT_BASE_URL,
-  ORCAROUTER_DEFAULT_MODEL,
-  ORCAROUTER_MODEL_ENV,
-  ORCAROUTER_PROVIDER_ID,
-  RAPIDROUTER_API_KEY_ENV,
-  RAPIDROUTER_BASE_URL_ENV,
-  RAPIDROUTER_DEFAULT_BASE_URL,
-  RAPIDROUTER_DEFAULT_MODEL,
-  RAPIDROUTER_MODEL_ENV,
-  RAPIDROUTER_PROVIDER_ID,
-  CLOUDFLARE_API_TOKEN_ENV,
-  CLOUDFLARE_ACCOUNT_ID_ENV,
-  CLOUDFLARE_MODEL_ENV,
-  CLOUDFLARE_DEFAULT_MODEL,
-  CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
   isValidCloudflareAccountId,
-  TOKENROUTER_API_KEY_ENV,
-  TOKENROUTER_BASE_URL_ENV,
-  TOKENROUTER_DEFAULT_BASE_URL,
-  TOKENROUTER_MODEL_ENV,
-  GROQ_PROVIDER_ID,
-  OPENROUTER_PROVIDER_ID,
-  TOKENROUTER_PROVIDER_ID,
   getProviderMetadata,
   isBuiltInProviderId,
   normalizeProviderId,
@@ -83,76 +53,39 @@ export function createDefaultNimProvider(
   };
 }
 
-/** Builds a built-in provider config from its isolated provider defaults and env. */
+/** Builds a built-in provider config from its isolated metadata defaults and env. */
 export function createBuiltInProvider(
   providerId: BuiltInProviderId,
   env: Env = process.env,
 ): OpenAICompatibleProviderConfig {
-  switch (providerId) {
-    case NVIDIA_NIM_PROVIDER_ID:
-      return createDefaultNimProvider(env);
-    case GROQ_PROVIDER_ID:
-      return {
-        id: GROQ_PROVIDER_ID,
-        baseUrl: trimTrailingSlashes(
-          env[GROQ_BASE_URL_ENV]?.trim() || GROQ_DEFAULT_BASE_URL,
-        ),
-        apiKey: env[GROQ_API_KEY_ENV] || '',
-        model: env[GROQ_MODEL_ENV]?.trim() || '',
-      };
-    case OPENROUTER_PROVIDER_ID:
-      return {
-        id: OPENROUTER_PROVIDER_ID,
-        baseUrl: trimTrailingSlashes(
-          env[OPENROUTER_BASE_URL_ENV]?.trim() || OPENROUTER_DEFAULT_BASE_URL,
-        ),
-        apiKey: env[OPENROUTER_API_KEY_ENV] || '',
-        model: env[OPENROUTER_MODEL_ENV]?.trim() || '',
-      };
-    case TOKENROUTER_PROVIDER_ID:
-      return {
-        id: TOKENROUTER_PROVIDER_ID,
-        baseUrl: trimTrailingSlashes(
-          env[TOKENROUTER_BASE_URL_ENV]?.trim() || TOKENROUTER_DEFAULT_BASE_URL,
-        ),
-        apiKey: env[TOKENROUTER_API_KEY_ENV] || '',
-        model: env[TOKENROUTER_MODEL_ENV]?.trim() || '',
-      };
-    case CLOUDFLARE_WORKERS_AI_PROVIDER_ID: {
-      const accountId = env[CLOUDFLARE_ACCOUNT_ID_ENV]?.trim() || '';
-      const configuredAccountId = isValidCloudflareAccountId(accountId)
-        ? accountId
-        : '{account_id}';
-      return {
-        id: CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
-        baseUrl: `https://api.cloudflare.com/client/v4/accounts/${configuredAccountId}/ai/v1`,
-        apiKey: env[CLOUDFLARE_API_TOKEN_ENV] || '',
-        model: env[CLOUDFLARE_MODEL_ENV]?.trim() || CLOUDFLARE_DEFAULT_MODEL,
-      };
-    }
-    case ORCAROUTER_PROVIDER_ID:
-      return {
-        id: ORCAROUTER_PROVIDER_ID,
-        baseUrl: trimTrailingSlashes(
-          env[ORCAROUTER_BASE_URL_ENV]?.trim() || ORCAROUTER_DEFAULT_BASE_URL,
-        ),
-        apiKey: env[ORCAROUTER_API_KEY_ENV] || '',
-        model: env[ORCAROUTER_MODEL_ENV]?.trim() || ORCAROUTER_DEFAULT_MODEL,
-      };
-    case RAPIDROUTER_PROVIDER_ID:
-      return {
-        id: RAPIDROUTER_PROVIDER_ID,
-        baseUrl: trimTrailingSlashes(
-          env[RAPIDROUTER_BASE_URL_ENV]?.trim() || RAPIDROUTER_DEFAULT_BASE_URL,
-        ),
-        apiKey: env[RAPIDROUTER_API_KEY_ENV] || '',
-        model: env[RAPIDROUTER_MODEL_ENV]?.trim() || RAPIDROUTER_DEFAULT_MODEL,
-      };
-    default: {
-      const unreachable: never = providerId;
-      throw new Error(`Unsupported built-in provider: ${String(unreachable)}`);
-    }
+  const meta = BUILT_IN_PROVIDER_METADATA[providerId];
+  if (!meta) {
+    throw new Error(`Unsupported built-in provider: ${String(providerId)}`);
   }
+
+  let baseUrl = meta.defaultBaseUrl;
+  if (
+    meta.accountIdEnvVar &&
+    providerId === CLOUDFLARE_WORKERS_AI_PROVIDER_ID
+  ) {
+    const accountId = env[meta.accountIdEnvVar]?.trim() || '';
+    const configuredAccountId = isValidCloudflareAccountId(accountId)
+      ? accountId
+      : '{account_id}';
+    baseUrl = meta.defaultBaseUrl.replace('{account_id}', configuredAccountId);
+  } else if (meta.baseUrlEnvVar) {
+    baseUrl = env[meta.baseUrlEnvVar]?.trim() || meta.defaultBaseUrl;
+  }
+
+  return {
+    id: meta.id,
+    baseUrl: trimTrailingSlashes(baseUrl),
+    apiKey: meta.apiKeyEnvVar ? env[meta.apiKeyEnvVar] || '' : '',
+    model:
+      (meta.modelEnvVar ? env[meta.modelEnvVar]?.trim() : undefined) ||
+      meta.defaultModel ||
+      '',
+  };
 }
 
 export interface ProviderRegistryOptions {
@@ -240,6 +173,9 @@ function normalizeProvider(
       ? { embedModel: input.embedModel.trim() }
       : {}),
     ...(input.headers ? { headers: { ...input.headers } } : {}),
+    ...(input.compatibility
+      ? { compatibility: { ...input.compatibility } }
+      : {}),
     ...(input.retryPolicy ? { retryPolicy: { ...input.retryPolicy } } : {}),
   };
 }

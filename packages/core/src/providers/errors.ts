@@ -78,13 +78,20 @@ export function isTransientProviderErrorCode(code: ProviderErrorCode): boolean {
 }
 
 /**
- * Parses HTTP `Retry-After` (delta-seconds or HTTP-date) into milliseconds.
+ * Parses HTTP `Retry-After-Ms` or `Retry-After` (delta-seconds or HTTP-date) into milliseconds.
  */
 export function parseRetryAfterMs(
   headers?: Headers | null,
 ): number | undefined {
   if (!headers) {
     return undefined;
+  }
+  const rawMs = headers.get('retry-after-ms')?.trim();
+  if (rawMs) {
+    const ms = Number(rawMs);
+    if (Number.isFinite(ms) && ms >= 0) {
+      return Math.round(ms);
+    }
   }
   const raw = headers.get('retry-after')?.trim();
   if (!raw) {
@@ -104,6 +111,7 @@ export function parseRetryAfterMs(
 
 interface ErrorPayloadShape {
   error?: unknown;
+  errors?: unknown;
   message?: unknown;
 }
 
@@ -127,6 +135,14 @@ function extractSafeErrorDetail(bodyText: string, secret?: string): string {
         if (typeof nested.message === 'string') {
           detail = nested.message;
         }
+      } else if (Array.isArray(record.errors) && record.errors.length > 0) {
+        const firstErr: unknown = record.errors[0];
+        if (isPlainRecord(firstErr)) {
+          const nestedErr: ErrorPayloadShape = firstErr;
+          if (typeof nestedErr.message === 'string') {
+            detail = nestedErr.message;
+          }
+        }
       } else if (typeof record.message === 'string') {
         detail = record.message;
       }
@@ -149,13 +165,13 @@ export function classifyHttpDiscoveryError(
   const suffix = detail ? `: ${detail}` : '';
   const retryAfterMs = parseRetryAfterMs(headers);
 
-  if (status === 400) {
+  if (status === 400 || status === 422) {
     return new ProviderDiscoveryError({
       providerId,
       code: 'invalid_response',
       status,
       retryable: false,
-      message: `Provider "${providerId}" rejected the discovery request (HTTP 400)${suffix}`,
+      message: `Provider "${providerId}" rejected the discovery request (HTTP ${status})${suffix}`,
     });
   }
   if (status === 401) {

@@ -103,12 +103,42 @@ export interface ModelSelection {
   modelId: string;
 }
 
+/**
+ * Optional provider/endpoint compatibility flags for OpenAI-compatible APIs.
+ * Allows overriding assumptions (e.g. disabling `stream_options` for gateways
+ * that reject it) without modifying generic inference code.
+ */
+export interface ProviderCompatibilityConfig {
+  /** Whether to send `stream_options: { include_usage: true }` when streaming. Defaults to `true`. */
+  supportsStreamOptions?: boolean;
+  /** Whether the endpoint accepts `top_k`. */
+  supportsTopK?: boolean;
+  /** Whether the endpoint accepts `seed`. Defaults to `true`. */
+  supportsSeed?: boolean;
+  /** Whether the endpoint accepts `stop`. Defaults to `true`. */
+  supportsStop?: boolean;
+  /** Whether the endpoint accepts `response_format`. Defaults to `true`. */
+  supportsResponseFormat?: boolean;
+  /** Whether the endpoint accepts `tool_choice`. Defaults to `true`. */
+  supportsToolChoice?: boolean;
+  /** Output-token limit field expected by the endpoint. */
+  maxTokensField?: 'max_tokens' | 'max_completion_tokens';
+  /** Override path for Chat Completions (defaults to `/chat/completions`). */
+  chatCompletionsPath?: string;
+  /** Override path for model discovery (defaults to `/models`). */
+  modelsPath?: string;
+  /** Override path for embeddings (defaults to `/embeddings`). */
+  embeddingsPath?: string;
+}
+
 /** Descriptor for a built-in or registered provider. */
 export interface ProviderMetadata {
   readonly id: string;
   readonly displayName: string;
   readonly description: string;
   readonly defaultBaseUrl: string;
+  /** Documented built-in default model ID, if any. */
+  readonly defaultModel?: string;
   readonly apiKeyEnvVar?: string;
   /** Additional non-secret environment configuration required by this provider. */
   readonly accountIdEnvVar?: string;
@@ -120,6 +150,8 @@ export interface ProviderMetadata {
   readonly supportsLiveDiscovery: boolean;
   readonly supportsAutoAlias: boolean;
   readonly supportsNimThinkingControls: boolean;
+  readonly defaultMaxTokensField?: 'max_tokens' | 'max_completion_tokens';
+  readonly supportsStreamOptions?: boolean;
   readonly apiKeyDocsUrl?: string;
   readonly isBuiltIn: boolean;
 }
@@ -133,6 +165,7 @@ export const BUILT_IN_PROVIDER_METADATA: Readonly<
     description:
       'NVIDIA NIM inference API (default provider with curated catalog and thinking controls)',
     defaultBaseUrl: NVIDIA_NIM_DEFAULT_BASE_URL,
+    defaultModel: NVIDIA_NIM_DEFAULT_MODEL,
     apiKeyEnvVar: NVIDIA_NIM_API_KEY_ENV,
     baseUrlEnvVar: NVIDIA_NIM_BASE_URL_ENV,
     modelEnvVar: NVIDIA_NIM_MODEL_ENV,
@@ -142,6 +175,8 @@ export const BUILT_IN_PROVIDER_METADATA: Readonly<
     supportsLiveDiscovery: true,
     supportsAutoAlias: true,
     supportsNimThinkingControls: true,
+    defaultMaxTokensField: 'max_tokens',
+    supportsStreamOptions: true,
     apiKeyDocsUrl: 'https://build.nvidia.com/',
     isBuiltIn: true,
   },
@@ -159,6 +194,8 @@ export const BUILT_IN_PROVIDER_METADATA: Readonly<
     supportsLiveDiscovery: true,
     supportsAutoAlias: false,
     supportsNimThinkingControls: false,
+    defaultMaxTokensField: 'max_completion_tokens',
+    supportsStreamOptions: true,
     apiKeyDocsUrl: 'https://console.groq.com/keys',
     isBuiltIn: true,
   },
@@ -176,6 +213,8 @@ export const BUILT_IN_PROVIDER_METADATA: Readonly<
     supportsLiveDiscovery: true,
     supportsAutoAlias: false,
     supportsNimThinkingControls: false,
+    defaultMaxTokensField: 'max_tokens',
+    supportsStreamOptions: true,
     apiKeyDocsUrl: 'https://openrouter.ai/keys',
     isBuiltIn: true,
   },
@@ -193,6 +232,8 @@ export const BUILT_IN_PROVIDER_METADATA: Readonly<
     supportsLiveDiscovery: true,
     supportsAutoAlias: false,
     supportsNimThinkingControls: false,
+    defaultMaxTokensField: 'max_tokens',
+    supportsStreamOptions: true,
     apiKeyDocsUrl:
       'https://www.tokenrouter.com/docs/setup-tokenrouter-in-codex-chatgpt/',
     isBuiltIn: true,
@@ -202,6 +243,7 @@ export const BUILT_IN_PROVIDER_METADATA: Readonly<
     displayName: 'Cloudflare Workers AI',
     description: 'Cloudflare Workers AI OpenAI-compatible Chat Completions API',
     defaultBaseUrl: CLOUDFLARE_DEFAULT_BASE_URL,
+    defaultModel: CLOUDFLARE_DEFAULT_MODEL,
     apiKeyEnvVar: CLOUDFLARE_API_TOKEN_ENV,
     accountIdEnvVar: CLOUDFLARE_ACCOUNT_ID_ENV,
     modelEnvVar: CLOUDFLARE_MODEL_ENV,
@@ -211,6 +253,8 @@ export const BUILT_IN_PROVIDER_METADATA: Readonly<
     supportsLiveDiscovery: true,
     supportsAutoAlias: false,
     supportsNimThinkingControls: false,
+    defaultMaxTokensField: 'max_completion_tokens',
+    supportsStreamOptions: true,
     apiKeyDocsUrl: 'https://dash.cloudflare.com/profile/api-tokens',
     isBuiltIn: true,
   },
@@ -219,6 +263,7 @@ export const BUILT_IN_PROVIDER_METADATA: Readonly<
     displayName: 'RapidRouter',
     description: 'RapidRouter OpenAI-compatible model routing API',
     defaultBaseUrl: RAPIDROUTER_DEFAULT_BASE_URL,
+    defaultModel: RAPIDROUTER_DEFAULT_MODEL,
     apiKeyEnvVar: RAPIDROUTER_API_KEY_ENV,
     baseUrlEnvVar: RAPIDROUTER_BASE_URL_ENV,
     modelEnvVar: RAPIDROUTER_MODEL_ENV,
@@ -228,6 +273,8 @@ export const BUILT_IN_PROVIDER_METADATA: Readonly<
     supportsLiveDiscovery: true,
     supportsAutoAlias: false,
     supportsNimThinkingControls: false,
+    defaultMaxTokensField: 'max_tokens',
+    supportsStreamOptions: true,
     apiKeyDocsUrl: 'https://rapidrouter.ai/docs/reference',
     isBuiltIn: true,
   },
@@ -236,6 +283,7 @@ export const BUILT_IN_PROVIDER_METADATA: Readonly<
     displayName: 'OrcaRouter',
     description: 'OrcaRouter OpenAI-compatible multi-provider routing API',
     defaultBaseUrl: ORCAROUTER_DEFAULT_BASE_URL,
+    defaultModel: ORCAROUTER_DEFAULT_MODEL,
     apiKeyEnvVar: ORCAROUTER_API_KEY_ENV,
     baseUrlEnvVar: ORCAROUTER_BASE_URL_ENV,
     modelEnvVar: ORCAROUTER_MODEL_ENV,
@@ -245,6 +293,8 @@ export const BUILT_IN_PROVIDER_METADATA: Readonly<
     supportsLiveDiscovery: true,
     supportsAutoAlias: false,
     supportsNimThinkingControls: false,
+    defaultMaxTokensField: 'max_tokens',
+    supportsStreamOptions: true,
     apiKeyDocsUrl: 'https://docs.orcarouter.ai/getting-started/get-api-key',
     isBuiltIn: true,
   },
@@ -279,6 +329,80 @@ export function getProviderMetadata(
 
 export function listBuiltInProviderMetadata(): readonly ProviderMetadata[] {
   return BUILT_IN_PROVIDER_IDS.map((id) => BUILT_IN_PROVIDER_METADATA[id]);
+}
+
+/**
+ * Safely joins a provider base URL and endpoint path while:
+ *   - stripping trailing slashes on the base URL
+ *   - preserving query strings and fragments (e.g. `?api-version=...`)
+ *   - avoiding duplicate endpoint segments (e.g. `/v1/chat/completions` + `/chat/completions`)
+ */
+export function buildProviderEndpointUrl(
+  baseUrl: string,
+  endpointPath: string,
+): string {
+  const trimmedBase = baseUrl.trim();
+  const normalizedPath = endpointPath.startsWith('/')
+    ? endpointPath
+    : `/${endpointPath}`;
+
+  try {
+    const parsed = new URL(trimmedBase);
+    const cleanPathname = parsed.pathname.replace(/\/+$/, '');
+    if (!cleanPathname.toLowerCase().endsWith(normalizedPath.toLowerCase())) {
+      parsed.pathname = `${cleanPathname}${normalizedPath}`;
+    } else {
+      parsed.pathname = cleanPathname;
+    }
+    return parsed.toString();
+  } catch {
+    const cleanBase = trimmedBase.replace(/\/+$/, '');
+    if (cleanBase.toLowerCase().endsWith(normalizedPath.toLowerCase())) {
+      return cleanBase;
+    }
+    return `${cleanBase}${normalizedPath}`;
+  }
+}
+
+/**
+ * Merges header maps case-insensitively so later layers cleanly override
+ * earlier entries without emitting duplicate differently-cased headers
+ * (such as `authorization` alongside `Authorization`).
+ */
+export function mergeHeadersCaseInsensitive(
+  ...layers: Array<Record<string, string | undefined> | undefined>
+): Record<string, string> {
+  const result: Record<string, string> = {};
+  const keyByLower = new Map<string, string>();
+  for (const layer of layers) {
+    if (!layer) continue;
+    for (const [key, value] of Object.entries(layer)) {
+      if (value === undefined) continue;
+      const lower = key.toLowerCase();
+      const existingKey = keyByLower.get(lower);
+      if (existingKey && existingKey !== key) {
+        delete result[existingKey];
+      }
+      keyByLower.set(lower, key);
+      result[key] = value;
+    }
+  }
+  return result;
+}
+
+/**
+ * Removes a header by case-insensitive name from a plain header map.
+ */
+export function deleteHeaderCaseInsensitive(
+  headers: Record<string, string>,
+  headerName: string,
+): void {
+  const target = headerName.toLowerCase();
+  for (const key of Object.keys(headers)) {
+    if (key.toLowerCase() === target) {
+      delete headers[key];
+    }
+  }
 }
 
 export function makeModelSelectionKey(selection: ModelSelection): string {
@@ -320,6 +444,8 @@ export interface OpenAICompatibleProviderConfig {
   protocol?: ProviderProtocol;
   /** Optional extra headers merged into every request. */
   headers?: Record<string, string>;
+  /** Optional provider-specific compatibility overrides (e.g. disabling `stream_options`). */
+  compatibility?: ProviderCompatibilityConfig;
   /** Optional provider-specific retry policy overrides. */
   retryPolicy?: ProviderRetryPolicyConfig;
 }

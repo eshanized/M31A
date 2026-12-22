@@ -173,7 +173,7 @@ const NON_RETRYABLE_NETWORK_CODES = [
 ];
 
 const PERMANENT_HTTP_STATUSES = new Set([
-  400, 401, 403, 404, 405, 410, 413, 414, 415, 422, 501, 505, 511,
+  400, 401, 402, 403, 404, 405, 410, 413, 414, 415, 422, 501, 505, 511,
 ]);
 
 // Node.js builds SSL error codes by prepending ERR_SSL_ to the uppercased

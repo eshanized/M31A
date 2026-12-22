@@ -67,10 +67,21 @@ export function getProviderCredentialEntryName(providerId: string): string {
  * Redacts a secret/token if present in a string (e.g. error messages or logs).
  */
 export function redactSecret(text: string, secret?: string): string {
-  let sanitized = text.replace(
-    /(Authorization\s*:\s*Bearer\s+)[^\s,;]+/gi,
-    '$1[REDACTED]',
-  );
+  let sanitized = text
+    .replace(/(Authorization\s*:\s*Bearer\s+)[^\s,;]+/gi, '$1[REDACTED]')
+    .replace(
+      /((?:x-api-key|api[_-]?key|x-goog-api-key|proxy-authorization)\s*[:=]\s*["']?)[^\s"',;]+/gi,
+      '$1[REDACTED]',
+    )
+    .replace(
+      /([?&](?:api[_-]?key|key|token|access_token|secret)=)[^&\s]+/gi,
+      '$1[REDACTED]',
+    )
+    .replace(
+      /\b(?:nvapi|sk|pk|xai|gsk|ghp|gho|ghu|ghs|glpat)[-_][A-Za-z0-9_-]{8,}\b/gi,
+      '[REDACTED]',
+    )
+    .replace(/\bAIza[0-9A-Za-z_-]{16,}\b/g, '[REDACTED]');
   if (secret && secret.length >= 4) {
     sanitized = sanitized.split(secret).join('[REDACTED]');
   }

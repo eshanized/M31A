@@ -13,14 +13,8 @@
  */
 
 import {
-  CLOUDFLARE_DEFAULT_MODEL,
-  CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
-  NVIDIA_NIM_DEFAULT_MODEL,
   NVIDIA_NIM_PROVIDER_ID,
-  ORCAROUTER_DEFAULT_MODEL,
-  ORCAROUTER_PROVIDER_ID,
-  RAPIDROUTER_DEFAULT_MODEL,
-  RAPIDROUTER_PROVIDER_ID,
+  getProviderMetadata,
   normalizeProviderId,
   type ModelSelection,
   type ProviderConfigInput,
@@ -60,18 +54,7 @@ function concreteModelId(model: string | undefined | null): string | undefined {
 export function getBuiltInProviderDefaultModelId(
   providerId: string,
 ): string | undefined {
-  switch (normalizeProviderId(providerId)) {
-    case NVIDIA_NIM_PROVIDER_ID:
-      return NVIDIA_NIM_DEFAULT_MODEL;
-    case ORCAROUTER_PROVIDER_ID:
-      return ORCAROUTER_DEFAULT_MODEL;
-    case RAPIDROUTER_PROVIDER_ID:
-      return RAPIDROUTER_DEFAULT_MODEL;
-    case CLOUDFLARE_WORKERS_AI_PROVIDER_ID:
-      return CLOUDFLARE_DEFAULT_MODEL;
-    default:
-      return undefined;
-  }
+  return getProviderMetadata(providerId)?.defaultModel;
 }
 
 export class ModelResolutionError extends Error {
