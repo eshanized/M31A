@@ -83,4 +83,34 @@ describe('prepare-npm-release', () => {
       ),
     ).toBe(false);
   });
+
+  it('rewrites assets SVG logo links for npm README rendering', () => {
+    const root = makeFixtureRoot();
+    writeFileSync(
+      join(root, 'README.md'),
+      [
+        '<p align="center">',
+        '  <img src="./assets/M31A_logo_light.svg#gh-light-mode-only" alt="M31A logo" width="360" />',
+        '  <img src="./assets/M31A_logo.svg#gh-dark-mode-only" alt="M31A logo" width="360" />',
+        '</p>',
+      ].join('\n'),
+    );
+
+    const result = spawnSync(process.execPath, [SCRIPT_PATH], {
+      cwd: root,
+      encoding: 'utf8',
+    });
+    expect(result.status).toBe(0);
+
+    const readme = readFileSync(
+      join(root, 'dist', 'npm-release', 'm31a', 'README.md'),
+      'utf8',
+    );
+    expect(readme).toContain(
+      'src="https://raw.githubusercontent.com/eshanized/M31A/master/assets/M31A_logo_light.svg"',
+    );
+    expect(readme).not.toContain('#gh-light-mode-only');
+    expect(readme).not.toContain('#gh-dark-mode-only');
+    expect(readme).not.toContain('M31A_logo.svg');
+  });
 });

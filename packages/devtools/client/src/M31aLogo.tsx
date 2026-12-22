@@ -6,7 +6,7 @@ interface M31aLogoProps {
 }
 
 /**
- * Official M31A SVG emblem matching repository root M31A_icon.svg.
+ * Official M31A SVG emblem matching assets/M31A_icon.svg.
  */
 export function M31aLogo({
   size = 24,

@@ -38,12 +38,12 @@ function transformReadmeForNpm(readmeText) {
   return (
     readmeText
       .replaceAll(
-        'src="./M31A_logo.svg"',
-        `src="${GITHUB_RAW_BASE}/M31A_logo.svg"`,
+        'src="./assets/M31A_logo.svg',
+        `src="${GITHUB_RAW_BASE}/assets/M31A_logo.svg`,
       )
       .replaceAll(
-        'src="./M31A_logo_light.svg"',
-        `src="${GITHUB_RAW_BASE}/M31A_logo_light.svg"`,
+        'src="./assets/M31A_logo_light.svg',
+        `src="${GITHUB_RAW_BASE}/assets/M31A_logo_light.svg`,
       )
       // npmjs always renders on a light background: keep only the light logo.
       .replace(/<img[^>]*#gh-dark-mode-only[^>]*>\n?/g, '')

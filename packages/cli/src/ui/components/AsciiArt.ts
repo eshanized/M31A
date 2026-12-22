@@ -1,7 +1,7 @@
 import { isAppleTerminal } from '@m31a/core';
 
 /**
- * Quadrant-block mark rasterized directly from M31A_icon.svg.
+ * Quadrant-block mark rasterized directly from assets/M31A_icon.svg.
  */
 export const DEFAULT_MASCOT_ICON = `███▙      ▟██▚
 ████▙    ▟█▛▄█
@@ -11,7 +11,7 @@ export const DEFAULT_MASCOT_ICON = `███▙      ▟██▚
 ███   ▜▛   ███`;
 
 /**
- * Half-block variant of M31A_icon.svg for Apple Terminal.app line-height spacing.
+ * Half-block variant of assets/M31A_icon.svg for Apple Terminal.app line-height spacing.
  */
 export const MAC_TERMINAL_MASCOT_ICON = `████▄        ████
 ██████      ███▀▄█

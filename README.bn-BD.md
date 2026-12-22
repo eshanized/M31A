@@ -1,6 +1,6 @@
 <p align="center">
-  <img src="./M31A_logo_light.svg#gh-light-mode-only" alt="M31A ওপেন-সোর্স টার্মিনাল AI কোডিং এজেন্টের লোগো" width="360" />
-  <img src="./M31A_logo.svg#gh-dark-mode-only" alt="M31A ওপেন-সোর্স টার্মিনাল AI কোডিং এজেন্টের লোগো" width="360" />
+  <img src="./assets/M31A_logo_light.svg#gh-light-mode-only" alt="M31A ওপেন-সোর্স টার্মিনাল AI কোডিং এজেন্টের লোগো" width="360" />
+  <img src="./assets/M31A_logo.svg#gh-dark-mode-only" alt="M31A ওপেন-সোর্স টার্মিনাল AI কোডিং এজেন্টের লোগো" width="360" />
 </p>
 
 <h1 align="center">M31A — ওপেন-সোর্স টার্মিনাল AI কোডিং এজেন্ট</h1>
