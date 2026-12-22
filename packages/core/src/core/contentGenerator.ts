@@ -31,8 +31,10 @@ import type { OpenAIChatProviderBehavior } from '../providers/openaiChatGenerato
 import { createProviderRegistry } from '../providers/registry.js';
 import {
   NVIDIA_NIM_PROVIDER_ID,
+  deleteHeaderCaseInsensitive,
   getProviderMetadata,
   isValidCloudflareAccountId,
+  mergeHeadersCaseInsensitive,
   normalizeProviderId,
   type ProviderConfigInput,
 } from '../providers/types.js';
@@ -182,13 +184,20 @@ export async function createContentGeneratorConfig(
     return contentGeneratorConfig;
   }
 
-  // NIM (the default): API key from an explicit argument, the environment, or
-  // the local keychain.
+  // NIM (the default): API key from an explicit argument, the environment,
+  // the local keychain, or a saved `providers['nvidia-nim']` definition.
   if (authType === AuthType.USE_NVIDIA_NIM) {
     contentGeneratorConfig.apiKey =
-      apiKey || getEnv(NVIDIA_NIM_API_KEY_ENV) || (await loadApiKey()) || '';
+      apiKey ||
+      getEnv(NVIDIA_NIM_API_KEY_ENV) ||
+      (await loadApiKey()) ||
+      resolution.provider.apiKey ||
+      '';
     contentGeneratorConfig.baseUrl =
-      baseUrl || getEnv(NVIDIA_NIM_BASE_URL_ENV) || NVIDIA_NIM_DEFAULT_BASE_URL;
+      baseUrl ||
+      getEnv(NVIDIA_NIM_BASE_URL_ENV) ||
+      resolution.provider.baseUrl ||
+      NVIDIA_NIM_DEFAULT_BASE_URL;
     return contentGeneratorConfig;
   }
 
@@ -215,13 +224,14 @@ export async function createContentGenerator(
       return new LoggingContentGenerator(fakeGenerator, gcConfig);
     }
     const version = await getVersion();
-    const customHeadersEnv = process.env['M31A_CUSTOM_HEADERS'] || undefined;
+    const mergedEnv = { ...process.env, ...(gcConfig.env ?? {}) };
+    const customHeadersEnv = mergedEnv['M31A_CUSTOM_HEADERS'] || undefined;
     const clientName = gcConfig.getClientName();
     const surface = determineSurface();
 
     const registry = createProviderRegistry({
       providers: gcConfig.getProviders?.(),
-      env: { ...process.env, ...(gcConfig.env ?? {}) },
+      env: mergedEnv,
     });
     const resolution = registry.resolve({
       explicitProviderId: config.provider ?? gcConfig.getProvider?.(),
@@ -292,12 +302,12 @@ export async function createContentGenerator(
     if (resolution.provider.id !== NVIDIA_NIM_PROVIDER_ID) {
       const targetBaseUrl = config.baseUrl || resolution.provider.baseUrl;
       validateBaseUrl(targetBaseUrl);
-      const providerHeaders: Record<string, string> = {
-        ...baseHeaders,
-        ...(resolution.provider.headers ?? {}),
-        ...(config.customHeaders ?? {}),
-      };
-      delete providerHeaders['x-goog-api-key'];
+      const providerHeaders = mergeHeadersCaseInsensitive(
+        baseHeaders,
+        resolution.provider.headers,
+        config.customHeaders,
+      );
+      deleteHeaderCaseInsensitive(providerHeaders, 'x-goog-api-key');
       const generator = createOpenAICompatibleContentGenerator({
         ...resolution.provider,
         apiKey: config.apiKey || resolution.provider.apiKey,
@@ -315,18 +325,29 @@ export async function createContentGenerator(
     if (config.authType === AuthType.USE_NVIDIA_NIM) {
       const resolvedBaseUrl = config.baseUrl || resolution.provider.baseUrl;
       validateBaseUrl(resolvedBaseUrl);
-      const nimCustomHeaders: Record<string, string> = {
-        ...baseHeaders,
-        ...(config.customHeaders ?? {}),
-      };
-      delete nimCustomHeaders['x-goog-api-key'];
+      const nimCustomHeaders = mergeHeadersCaseInsensitive(
+        baseHeaders,
+        resolution.provider.headers,
+        config.customHeaders,
+      );
+      deleteHeaderCaseInsensitive(nimCustomHeaders, 'x-goog-api-key');
       const nim = new NvidiaNimContentGenerator({
-        apiKey: config.apiKey ?? process.env[NVIDIA_NIM_API_KEY_ENV] ?? '',
+        apiKey:
+          config.apiKey ??
+          resolution.provider.apiKey ??
+          mergedEnv[NVIDIA_NIM_API_KEY_ENV] ??
+          '',
         baseUrl: resolvedBaseUrl,
         model,
         customHeaders: nimCustomHeaders,
         proxy: config.proxy,
         fetchImpl: config.fetchImpl,
+        ...(resolution.provider.compatibility
+          ? { compatibility: resolution.provider.compatibility }
+          : {}),
+        ...(config.modelCapabilities
+          ? { behavior: { modelCapabilities: config.modelCapabilities } }
+          : {}),
       });
       return new LoggingContentGenerator(nim, gcConfig);
     }

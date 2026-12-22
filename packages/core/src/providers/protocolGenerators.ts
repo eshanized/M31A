@@ -23,9 +23,14 @@ import {
 } from '@m31a/genai';
 import { ProxyAgent } from 'undici';
 import type { ContentGenerator } from '../core/contentGenerator.js';
+import { redactSecret } from '../core/apiKeyCredentialStorage.js';
 import type { LlmRole } from '../telemetry/llmRole.js';
 import { extractSafeRateLimitHeaders } from '../utils/retryPolicy.js';
 import { partTextForTokenEstimation } from '../utils/tokenCalculation.js';
+import {
+  buildProviderEndpointUrl,
+  mergeHeadersCaseInsensitive,
+} from './types.js';
 
 export interface ProtocolGeneratorOptions {
   apiKey: string;
@@ -242,11 +247,13 @@ function estimateTokenCount(
 async function throwProtocolError(
   res: Response,
   label: string,
+  apiKey?: string,
 ): Promise<never> {
   const text = await res.text().catch(() => '');
+  const safeText = redactSecret(text, apiKey);
   const safeHeaders = extractSafeRateLimitHeaders(res.headers);
   throw new ApiError({
-    message: `${label} error ${res.status}: ${text}`,
+    message: `${label} error ${res.status}: ${safeText}`,
     status: res.status,
     ...(safeHeaders ? { headers: safeHeaders } : {}),
   });
@@ -309,12 +316,14 @@ export class AnthropicContentGenerator implements ContentGenerator {
   }
 
   private buildHeaders(): Record<string, string> {
-    return {
-      'Content-Type': 'application/json',
-      'anthropic-version': '2023-06-01',
-      ...(this.apiKey ? { 'x-api-key': this.apiKey } : {}),
-      ...this.customHeaders,
-    };
+    return mergeHeadersCaseInsensitive(
+      {
+        'Content-Type': 'application/json',
+        'anthropic-version': '2023-06-01',
+      },
+      this.apiKey ? { 'x-api-key': this.apiKey } : undefined,
+      this.customHeaders,
+    );
   }
 
   private buildBody(
@@ -392,9 +401,12 @@ export class AnthropicContentGenerator implements ContentGenerator {
         : {}),
       ...(this.dispatcher ? { dispatcher: this.dispatcher } : {}),
     };
-    const res = await this.fetchImpl(`${this.baseUrl}/messages`, init);
+    const res = await this.fetchImpl(
+      buildProviderEndpointUrl(this.baseUrl, '/messages'),
+      init,
+    );
     if (!res.ok) {
-      await throwProtocolError(res, 'Anthropic');
+      await throwProtocolError(res, 'Anthropic', this.apiKey);
     }
     const raw: unknown = await res.json();
     const json = isPlainRecord(raw) ? raw : {};
@@ -436,19 +448,19 @@ export class AnthropicContentGenerator implements ContentGenerator {
     _userPromptId: string,
     _role: LlmRole,
   ): Promise<AsyncGenerator<GenerateContentResponse>> {
-    const url = `${this.baseUrl}/messages`;
+    const url = buildProviderEndpointUrl(this.baseUrl, '/messages');
+    const abortSignal = request.config?.abortSignal;
+    const apiKeyForRedaction = this.apiKey;
     const init: RequestInit & { dispatcher?: ProxyAgent } = {
       method: 'POST',
       headers: this.buildHeaders(),
       body: JSON.stringify(this.buildBody(request, true)),
-      ...(request.config?.abortSignal
-        ? { signal: request.config.abortSignal }
-        : {}),
+      ...(abortSignal ? { signal: abortSignal } : {}),
       ...(this.dispatcher ? { dispatcher: this.dispatcher } : {}),
     };
     const res = await this.fetchImpl(url, init);
     if (!res.ok) {
-      await throwProtocolError(res, 'Anthropic stream');
+      await throwProtocolError(res, 'Anthropic stream', this.apiKey);
     }
     if (!res.body) {
       const safeHeaders = extractSafeRateLimitHeaders(res.headers);
@@ -490,6 +502,17 @@ export class AnthropicContentGenerator implements ContentGenerator {
         const msg = getRecord(parsed, 'message');
         const idxVal = getNumber(parsed, 'index');
         const delta = getRecord(parsed, 'delta');
+        if (eventType === 'error') {
+          const errObj = getRecord(parsed, 'error');
+          const errMsg =
+            (errObj ? getString(errObj, 'message') : undefined) ??
+            getString(parsed, 'message') ??
+            data;
+          throw new ApiError({
+            message: `Anthropic stream error: ${redactSecret(errMsg, apiKeyForRedaction)}`,
+            status: 500,
+          });
+        }
         if (eventType === 'message_start' && msg) {
           const u = getRecord(msg, 'usage');
           const inp = u ? getNumber(u, 'input_tokens') : undefined;
@@ -544,19 +567,35 @@ export class AnthropicContentGenerator implements ContentGenerator {
         }
       };
 
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        let idx: number;
-        while ((idx = buffer.indexOf('\n')) >= 0) {
-          const line = buffer.slice(0, idx);
-          buffer = buffer.slice(idx + 1);
-          yield* processLine(line);
+      const onAbort = () => {
+        void reader.cancel();
+      };
+      abortSignal?.addEventListener('abort', onAbort, { once: true });
+      try {
+        if (abortSignal?.aborted) {
+          await reader.cancel().catch(() => undefined);
+          const err = new Error('The operation was aborted.');
+          err.name = 'AbortError';
+          throw err;
         }
-      }
-      if (buffer.trim()) {
-        yield* processLine(buffer);
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          let idx: number;
+          while ((idx = buffer.indexOf('\n')) >= 0) {
+            const line = buffer.slice(0, idx);
+            buffer = buffer.slice(idx + 1);
+            yield* processLine(line);
+          }
+        }
+        buffer += decoder.decode();
+        if (buffer.trim()) {
+          yield* processLine(buffer);
+        }
+      } finally {
+        abortSignal?.removeEventListener('abort', onAbort);
+        reader.releaseLock();
       }
 
       const toolParts: Part[] = [...toolBlocks.entries()]
@@ -619,11 +658,11 @@ export class OpenAIResponsesContentGenerator implements ContentGenerator {
   }
 
   private buildHeaders(): Record<string, string> {
-    return {
-      'Content-Type': 'application/json',
-      ...(this.apiKey ? { Authorization: `Bearer ${this.apiKey}` } : {}),
-      ...this.customHeaders,
-    };
+    return mergeHeadersCaseInsensitive(
+      { 'Content-Type': 'application/json' },
+      this.apiKey ? { Authorization: `Bearer ${this.apiKey}` } : undefined,
+      this.customHeaders,
+    );
   }
 
   private buildBody(
@@ -691,9 +730,12 @@ export class OpenAIResponsesContentGenerator implements ContentGenerator {
         : {}),
       ...(this.dispatcher ? { dispatcher: this.dispatcher } : {}),
     };
-    const res = await this.fetchImpl(`${this.baseUrl}/responses`, init);
+    const res = await this.fetchImpl(
+      buildProviderEndpointUrl(this.baseUrl, '/responses'),
+      init,
+    );
     if (!res.ok) {
-      await throwProtocolError(res, 'OpenAI Responses');
+      await throwProtocolError(res, 'OpenAI Responses', this.apiKey);
     }
     const raw: unknown = await res.json();
     const json = isPlainRecord(raw) ? raw : {};
@@ -742,19 +784,19 @@ export class OpenAIResponsesContentGenerator implements ContentGenerator {
     _userPromptId: string,
     _role: LlmRole,
   ): Promise<AsyncGenerator<GenerateContentResponse>> {
-    const url = `${this.baseUrl}/responses`;
+    const url = buildProviderEndpointUrl(this.baseUrl, '/responses');
+    const abortSignal = request.config?.abortSignal;
+    const apiKeyForRedaction = this.apiKey;
     const init: RequestInit & { dispatcher?: ProxyAgent } = {
       method: 'POST',
       headers: this.buildHeaders(),
       body: JSON.stringify(this.buildBody(request, true)),
-      ...(request.config?.abortSignal
-        ? { signal: request.config.abortSignal }
-        : {}),
+      ...(abortSignal ? { signal: abortSignal } : {}),
       ...(this.dispatcher ? { dispatcher: this.dispatcher } : {}),
     };
     const res = await this.fetchImpl(url, init);
     if (!res.ok) {
-      await throwProtocolError(res, 'OpenAI Responses stream');
+      await throwProtocolError(res, 'OpenAI Responses stream', this.apiKey);
     }
     if (!res.body) {
       const safeHeaders = extractSafeRateLimitHeaders(res.headers);
@@ -795,6 +837,17 @@ export class OpenAIResponsesContentGenerator implements ContentGenerator {
         const item = getRecord(parsed, 'item');
         const itemId = getString(parsed, 'item_id');
         const responseObj = getRecord(parsed, 'response');
+        if (type === 'error' || getRecord(parsed, 'error')) {
+          const errObj = getRecord(parsed, 'error');
+          const errMsg =
+            (errObj ? getString(errObj, 'message') : undefined) ??
+            getString(parsed, 'message') ??
+            data;
+          throw new ApiError({
+            message: `OpenAI Responses stream error: ${redactSecret(errMsg, apiKeyForRedaction)}`,
+            status: (errObj ? getNumber(errObj, 'code') : undefined) ?? 500,
+          });
+        }
         if (type === 'response.output_text.delta' && deltaStr !== undefined) {
           yield makeResponse([{ text: deltaStr }], undefined);
         } else if (type === 'response.output_item.added' && item) {
@@ -827,19 +880,35 @@ export class OpenAIResponsesContentGenerator implements ContentGenerator {
         }
       };
 
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        buffer += decoder.decode(value, { stream: true });
-        let idx: number;
-        while ((idx = buffer.indexOf('\n')) >= 0) {
-          const line = buffer.slice(0, idx);
-          buffer = buffer.slice(idx + 1);
-          yield* processLine(line);
+      const onAbort = () => {
+        void reader.cancel();
+      };
+      abortSignal?.addEventListener('abort', onAbort, { once: true });
+      try {
+        if (abortSignal?.aborted) {
+          await reader.cancel().catch(() => undefined);
+          const err = new Error('The operation was aborted.');
+          err.name = 'AbortError';
+          throw err;
         }
-      }
-      if (buffer.trim()) {
-        yield* processLine(buffer);
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          let idx: number;
+          while ((idx = buffer.indexOf('\n')) >= 0) {
+            const line = buffer.slice(0, idx);
+            buffer = buffer.slice(idx + 1);
+            yield* processLine(line);
+          }
+        }
+        buffer += decoder.decode();
+        if (buffer.trim()) {
+          yield* processLine(buffer);
+        }
+      } finally {
+        abortSignal?.removeEventListener('abort', onAbort);
+        reader.releaseLock();
       }
 
       const toolParts: Part[] = [...fnCalls.values()].map((fc) => {

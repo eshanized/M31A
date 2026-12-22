@@ -68,6 +68,12 @@ export function createOpenAICompatibleContentGenerator(
       customHeaders: options.headers,
       proxy: options.proxy,
       enableNimExtensions: true,
+      ...(options.compatibility
+        ? { compatibility: options.compatibility }
+        : {}),
+      ...(options.modelCapabilities
+        ? { behavior: { modelCapabilities: options.modelCapabilities } }
+        : {}),
       ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
     });
   }
@@ -82,6 +88,7 @@ export function createOpenAICompatibleContentGenerator(
     customHeaders: options.headers,
     proxy: options.proxy,
     fetchImpl: options.fetchImpl,
+    compatibility: options.compatibility,
     behavior: resolveBehaviorForProvider(
       normalizedId,
       options.modelCapabilities,

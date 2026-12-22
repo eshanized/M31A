@@ -1981,6 +1981,7 @@ export class Config implements McpContext, AgentLoopContext {
         ? {
             reasoning: discoveredModel.capabilities.reasoning,
             toolCalling: discoveredModel.capabilities.toolCalling,
+            vision: discoveredModel.capabilities.vision,
             supportedParameters: discoveredModel.supportedParameters,
           }
         : undefined);

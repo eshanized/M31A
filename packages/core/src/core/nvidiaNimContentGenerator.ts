@@ -31,6 +31,8 @@ import {
   NVIDIA_NIM_DEFAULT_MODEL,
   NVIDIA_NIM_MODEL_ENV,
   NVIDIA_NIM_PROVIDER_ID,
+  buildProviderEndpointUrl,
+  type ProviderCompatibilityConfig,
 } from '../providers/types.js';
 
 export {
@@ -60,6 +62,8 @@ export interface NvidiaNimContentGeneratorConfig {
    * custom endpoints.
    */
   enableNimExtensions?: boolean;
+  /** Optional explicit compatibility overrides. */
+  compatibility?: ProviderCompatibilityConfig;
   /** Optional explicit behavior overrides. */
   behavior?: Partial<OpenAIChatProviderBehavior>;
 }
@@ -79,6 +83,7 @@ export class NvidiaNimContentGenerator extends OpenAICompatibleChatGenerator {
       customHeaders: config.customHeaders,
       proxy: config.proxy,
       fetchImpl: config.fetchImpl,
+      compatibility: config.compatibility,
       behavior: {
         ...baseBehavior,
         ...config.behavior,
@@ -124,9 +129,8 @@ export async function fetchNimAvailableModels(
   apiKey: string = '',
   fetchImpl: typeof fetch = fetch,
 ): Promise<string[]> {
-  const cleanUrl = baseUrl.replace(/\/+$/, '');
   try {
-    const res = await fetchImpl(`${cleanUrl}/models`, {
+    const res = await fetchImpl(buildProviderEndpointUrl(baseUrl, '/models'), {
       method: 'GET',
       headers: {
         ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),

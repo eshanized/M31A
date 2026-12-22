@@ -56,6 +56,9 @@ import {
   RAPIDROUTER_PROVIDER_ID,
   TOKENROUTER_PROVIDER_ID,
   CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+  buildProviderEndpointUrl,
+  mergeHeadersCaseInsensitive,
+  type ProviderCompatibilityConfig,
 } from './types.js';
 
 export type OpenAIContentPart =
@@ -94,6 +97,20 @@ export interface OpenAIChatProviderBehavior {
   providerId: string;
   providerLabel: string;
   supportsTopK: boolean;
+  /** Whether to send `stream_options: { include_usage: true }` when streaming. Defaults to `true`. */
+  supportsStreamOptions?: boolean;
+  /** Whether the endpoint accepts `seed`. Defaults to `true`. */
+  supportsSeed?: boolean;
+  /** Whether the endpoint accepts `stop`. Defaults to `true`. */
+  supportsStop?: boolean;
+  /** Whether the endpoint accepts `response_format`. Defaults to `true`. */
+  supportsResponseFormat?: boolean;
+  /** Whether the endpoint accepts `tool_choice`. Defaults to `true`. */
+  supportsToolChoice?: boolean;
+  /** Custom Chat Completions path override (defaults to `/chat/completions`). */
+  chatCompletionsPath?: string;
+  /** Custom embeddings path override (defaults to `/embeddings`). */
+  embeddingsPath?: string;
   thinkingStyle: 'nim' | 'openai-effort' | 'openrouter-reasoning' | 'none';
   maxTokensField: 'max_tokens' | 'max_completion_tokens';
   /** Send `reasoning_effort` only when the model explicitly advertises that parameter. */
@@ -106,6 +123,7 @@ export interface OpenAIChatProviderBehavior {
   modelCapabilities?: {
     reasoning?: boolean;
     toolCalling?: boolean;
+    vision?: boolean;
     supportedParameters?: readonly string[];
   };
 }
@@ -118,6 +136,7 @@ export interface OpenAICompatibleChatGeneratorConfig {
   customHeaders?: Record<string, string>;
   proxy?: string;
   fetchImpl?: typeof fetch;
+  compatibility?: ProviderCompatibilityConfig;
   behavior?: Partial<OpenAIChatProviderBehavior>;
 }
 
@@ -636,18 +655,46 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
       config.behavior?.providerId ?? 'custom',
       config.behavior?.modelCapabilities,
     );
+    const compatOverrides = config.compatibility;
     this.behavior = {
       ...baseBehavior,
       ...config.behavior,
+      ...(compatOverrides?.supportsTopK !== undefined
+        ? { supportsTopK: compatOverrides.supportsTopK }
+        : {}),
+      ...(compatOverrides?.supportsStreamOptions !== undefined
+        ? { supportsStreamOptions: compatOverrides.supportsStreamOptions }
+        : {}),
+      ...(compatOverrides?.supportsSeed !== undefined
+        ? { supportsSeed: compatOverrides.supportsSeed }
+        : {}),
+      ...(compatOverrides?.supportsStop !== undefined
+        ? { supportsStop: compatOverrides.supportsStop }
+        : {}),
+      ...(compatOverrides?.supportsResponseFormat !== undefined
+        ? { supportsResponseFormat: compatOverrides.supportsResponseFormat }
+        : {}),
+      ...(compatOverrides?.supportsToolChoice !== undefined
+        ? { supportsToolChoice: compatOverrides.supportsToolChoice }
+        : {}),
+      ...(compatOverrides?.maxTokensField !== undefined
+        ? { maxTokensField: compatOverrides.maxTokensField }
+        : {}),
+      ...(compatOverrides?.chatCompletionsPath !== undefined
+        ? { chatCompletionsPath: compatOverrides.chatCompletionsPath }
+        : {}),
+      ...(compatOverrides?.embeddingsPath !== undefined
+        ? { embeddingsPath: compatOverrides.embeddingsPath }
+        : {}),
     };
   }
 
   protected headers(): Record<string, string> {
-    return {
-      'Content-Type': 'application/json',
-      ...(this.apiKey ? { Authorization: `Bearer ${this.apiKey}` } : {}),
-      ...this.customHeaders,
-    };
+    return mergeHeadersCaseInsensitive(
+      { 'Content-Type': 'application/json' },
+      this.apiKey ? { Authorization: `Bearer ${this.apiKey}` } : undefined,
+      this.customHeaders,
+    );
   }
 
   protected buildFetchInit(
@@ -879,6 +926,24 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
       : DEFAULT_NEUTRAL_COMPAT;
 
     const contents = contentUnionToContents(request.contents);
+    if (this.behavior.modelCapabilities?.vision === false) {
+      const hasImagePart = contents.some((c) =>
+        (c.parts ?? []).some(
+          (p) =>
+            typeof p !== 'string' &&
+            (('inlineData' in p &&
+              Boolean(p.inlineData?.data) &&
+              (p.inlineData?.mimeType ?? 'image/png').startsWith('image/')) ||
+              ('fileData' in p && Boolean(p.fileData?.fileUri))),
+        ),
+      );
+      if (hasImagePart) {
+        throw new ApiError({
+          message: `Model "${effectiveModel}" on provider "${this.behavior.providerLabel}" does not support image/vision inputs.`,
+          status: 400,
+        });
+      }
+    }
     const messages: OpenAIMessage[] = [];
     const sys = request.config?.systemInstruction;
     if (sys) {
@@ -956,11 +1021,22 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
       }
     }
 
+    const shouldIncludeStreamOptions =
+      stream && this.behavior.supportsStreamOptions !== false;
+    const includeStop =
+      this.behavior.supportsStop !== false &&
+      Boolean(cfg.stopSequences?.length);
+    const includeSeed =
+      this.behavior.supportsSeed !== false && cfg.seed != null;
+    const includeToolChoice = this.behavior.supportsToolChoice !== false;
+
     const body: Record<string, unknown> = {
       model: effectiveModel,
       messages,
       stream,
-      ...(stream ? { stream_options: { include_usage: true } } : {}),
+      ...(shouldIncludeStreamOptions
+        ? { stream_options: { include_usage: true } }
+        : {}),
       ...(cfg.temperature != null ? { temperature: cfg.temperature } : {}),
       ...(cfg.topP != null ? { top_p: cfg.topP } : {}),
       ...(this.behavior.supportsTopK && cfg.topK != null
@@ -969,10 +1045,12 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
       ...(cfg.maxOutputTokens != null
         ? { [this.behavior.maxTokensField]: cfg.maxOutputTokens }
         : {}),
-      ...(cfg.stopSequences?.length ? { stop: cfg.stopSequences } : {}),
-      ...(cfg.seed != null ? { seed: cfg.seed } : {}),
+      ...(includeStop ? { stop: cfg.stopSequences } : {}),
+      ...(includeSeed ? { seed: cfg.seed } : {}),
       ...(tools
-        ? { tools, tool_choice: mapToolChoice(cfg.toolConfig) }
+        ? includeToolChoice
+          ? { tools, tool_choice: mapToolChoice(cfg.toolConfig) }
+          : { tools }
         : includeEmptyTools
           ? { tools: [] }
           : {}),
@@ -984,16 +1062,24 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
       : isPlainRecord(cfg.responseSchema)
         ? m31aSchemaToJsonSchema(cfg.responseSchema)
         : undefined;
-    if (jsonSchema) {
-      body['response_format'] = {
-        type: 'json_schema',
-        json_schema: {
-          name: 'response',
-          schema: jsonSchema,
-        },
-      };
-    } else if (cfg.responseMimeType === 'application/json') {
-      body['response_format'] = { type: 'json_object' };
+    if (jsonSchema || cfg.responseMimeType === 'application/json') {
+      if (this.behavior.supportsResponseFormat === false) {
+        throw new ApiError({
+          message: `Provider "${this.behavior.providerLabel}" is configured as not supporting response_format / structured output.`,
+          status: 400,
+        });
+      }
+      if (jsonSchema) {
+        body['response_format'] = {
+          type: 'json_schema',
+          json_schema: {
+            name: 'response',
+            schema: jsonSchema,
+          },
+        };
+      } else {
+        body['response_format'] = { type: 'json_object' };
+      }
     }
     return { body, compat };
   }
@@ -1005,8 +1091,12 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
   ): Promise<GenerateContentResponse> {
     const { body, compat } = this.buildBody(request, false);
     const label = this.behavior.providerLabel;
+    const chatUrl = buildProviderEndpointUrl(
+      this.baseUrl,
+      this.behavior.chatCompletionsPath ?? '/chat/completions',
+    );
     const res = await this.fetchImpl(
-      `${this.baseUrl}/chat/completions`,
+      chatUrl,
       this.buildFetchInit(
         'POST',
         this.headers(),
@@ -1064,7 +1154,10 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
     _userPromptId: string,
     _role: LlmRole,
   ): Promise<AsyncGenerator<GenerateContentResponse>> {
-    const url = `${this.baseUrl}/chat/completions`;
+    const url = buildProviderEndpointUrl(
+      this.baseUrl,
+      this.behavior.chatCompletionsPath ?? '/chat/completions',
+    );
     const abortSignal = request.config?.abortSignal;
     const { body, compat } = this.buildBody(request, true);
     const label = this.behavior.providerLabel;
@@ -1226,6 +1319,12 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
       };
 
       try {
+        if (abortSignal?.aborted) {
+          await reader.cancel().catch(() => undefined);
+          const err = new Error('The operation was aborted.');
+          err.name = 'AbortError';
+          throw err;
+        }
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
@@ -1237,11 +1336,13 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
             yield* processLine(line);
           }
         }
+        buffer += decoder.decode();
         if (buffer.trim()) {
           yield* processLine(buffer);
         }
       } finally {
         abortSignal?.removeEventListener('abort', onAbort);
+        reader.releaseLock();
       }
 
       if (toolAcc.size > 0) {
@@ -1320,7 +1421,10 @@ export class OpenAICompatibleChatGenerator implements ContentGenerator {
     }
 
     const res = await this.fetchImpl(
-      `${this.baseUrl}/embeddings`,
+      buildProviderEndpointUrl(
+        this.baseUrl,
+        this.behavior.embeddingsPath ?? '/embeddings',
+      ),
       this.buildFetchInit(
         'POST',
         this.headers(),
