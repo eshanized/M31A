@@ -315,18 +315,39 @@ describe('AcpFileSystemService', () => {
         text: true,
         binary: false,
         stat: false,
+        readdir: false,
+        mkdir: false,
+        glob: false,
+        delete: false,
+        realpath: false,
+        write: true,
+        execute: false,
       });
       expect(service.getCapabilities('/outside/local.png')).toEqual({
         text: true,
         binary: true,
         stat: true,
+        readdir: false,
+        mkdir: false,
+        glob: false,
+        delete: false,
+        realpath: false,
+        write: true,
+        execute: false,
       });
     });
 
-    it('rejects stat and binary reads explicitly for in-root ACP files without calling fallback', async () => {
+    it('rejects stat, directory, glob, delete, realpath, and binary operations explicitly for in-root ACP files without calling fallback', async () => {
       const fullFallback: FileSystemService = {
         ...mockFallback,
         stat: vi.fn(),
+        lstat: vi.fn(),
+        exists: vi.fn(),
+        readDir: vi.fn(),
+        mkdir: vi.fn(),
+        glob: vi.fn(),
+        deleteFile: vi.fn(),
+        resolveRealPath: vi.fn(),
         readBinaryFile: vi.fn(),
         readBinaryHead: vi.fn(),
       };
@@ -338,9 +359,37 @@ describe('AcpFileSystemService', () => {
         '/path/to',
       );
 
-      await expect(service.stat('/path/to/file.ts')).rejects.toThrow(
-        'does not support stat',
-      );
+      await expect(service.stat('/path/to/file.ts')).rejects.toMatchObject({
+        code: 'ENOTSUP',
+        message: expect.stringContaining('does not support stat'),
+      });
+      await expect(service.lstat('/path/to/file.ts')).rejects.toMatchObject({
+        code: 'ENOTSUP',
+      });
+      await expect(service.exists('/path/to/file.ts')).rejects.toMatchObject({
+        code: 'ENOTSUP',
+      });
+      await expect(service.readDir('/path/to')).rejects.toMatchObject({
+        code: 'ENOTSUP',
+      });
+      await expect(service.mkdir('/path/to/newdir')).rejects.toMatchObject({
+        code: 'ENOTSUP',
+      });
+      await expect(
+        service.glob('**/*', { cwd: '/path/to' }),
+      ).rejects.toMatchObject({
+        code: 'ENOTSUP',
+      });
+      await expect(
+        service.deleteFile('/path/to/file.ts'),
+      ).rejects.toMatchObject({
+        code: 'ENOTSUP',
+      });
+      await expect(
+        service.resolveRealPath('/path/to/file.ts'),
+      ).rejects.toMatchObject({
+        code: 'ENOTSUP',
+      });
       await expect(service.readBinaryFile('/path/to/img.png')).rejects.toThrow(
         'does not support binary reads',
       );
@@ -348,6 +397,13 @@ describe('AcpFileSystemService', () => {
         service.readBinaryHead('/path/to/img.png', 64),
       ).rejects.toThrow('does not support binary reads');
       expect(fullFallback.stat).not.toHaveBeenCalled();
+      expect(fullFallback.lstat).not.toHaveBeenCalled();
+      expect(fullFallback.exists).not.toHaveBeenCalled();
+      expect(fullFallback.readDir).not.toHaveBeenCalled();
+      expect(fullFallback.mkdir).not.toHaveBeenCalled();
+      expect(fullFallback.glob).not.toHaveBeenCalled();
+      expect(fullFallback.deleteFile).not.toHaveBeenCalled();
+      expect(fullFallback.resolveRealPath).not.toHaveBeenCalled();
       expect(fullFallback.readBinaryFile).not.toHaveBeenCalled();
       expect(fullFallback.readBinaryHead).not.toHaveBeenCalled();
     });

@@ -11,6 +11,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { FileDiscoveryService } from '../services/fileDiscoveryService.js';
+import { StandardFileSystemService } from '../services/fileSystemService.js';
 import type { Config } from '../config/config.js';
 import { createMockWorkspaceContext } from '../test-utils/mockWorkspaceContext.js';
 import { ToolErrorType } from './tool-error.js';
@@ -49,6 +50,7 @@ describe('GlobTool', () => {
       getTargetDir: () => rootDir,
       getWorkspaceContext: () => workspaceContext,
       getFileService: () => fileDiscovery,
+      getFileSystemService: () => new StandardFileSystemService(),
       getFileFilteringOptions: () => DEFAULT_FILE_FILTERING_OPTIONS,
       getFileExclusions: () => ({ getGlobExcludes: () => [] }),
       storage: mockStorage,
@@ -471,6 +473,7 @@ describe('GlobTool', () => {
             getTargetDir: () => symlinkedRootDir,
             getWorkspaceContext: () => workspaceContext,
             getFileService: () => fileDiscovery,
+            getFileSystemService: () => new StandardFileSystemService(),
             getFileFilteringOptions: () => DEFAULT_FILE_FILTERING_OPTIONS,
             getFileExclusions: () => ({ getGlobExcludes: () => [] }),
             validatePathAccess: () => null,
