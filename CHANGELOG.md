@@ -8,6 +8,51 @@ and this project adheres to
 
 ## [Unreleased]
 
+## [v2.6.2] - 2026-12-22
+
+### Changed
+
+- **Dependency reductions (`root`, `@m31a/core`, `@m31a/cli`, `scripts/`):**
+  Removed 27 direct dependency declarations, moved mis-owned packages to the
+  workspaces that actually use them, and replaced small utilities with Node.js
+  standard-library implementations — no feature changes. `uuid` is replaced by
+  `crypto.randomUUID()`; `command-exists` by a core
+  `isBinaryAvailable`/`isBinaryAvailableAsync` PATH probe (executable access,
+  win32 `PATHEXT`) now shared by sandbox and remote-command detection and the
+  whisper provider; `latest-version` by a direct npm-registry fetch with a
+  timeout in the update checker; `dotenv` by a local `.env` parser in CLI
+  settings loading; and `dotenv-expand` by a local POSIX/Windows variable
+  expander in core environment expansion. `http-proxy-agent` and
+  `https-proxy-agent` moved from `@m31a/core` to `@m31a/cli` (whose esbuild
+  patches import them), and `memfs`, `msw`, and `@vitest/coverage-v8` are now
+  declared by the `@m31a/cli`/`@m31a/core` packages whose tests and vitest
+  configs use them instead of relying on root hoisting. The installed tree
+  shrank from 893 to 812 unique packages (509 MB to 447 MB), and the full
+  workspace test suites pass unchanged (cli 7,427 tests, core 9,053 tests).
+
+### Removed
+
+- **Unused direct dependencies (`root`, `@m31a/core`, `@m31a/cli`):** Removed
+  declarations with no remaining imports, verified per package: root
+  `node-fetch-native`, `punycode`, `latest-version`, `simple-git`,
+  `proper-lockfile`, `asciichart`, `domexception`, `json`, `mock-fs`,
+  `mnemonist`, and `ts-prune`; `@m31a/cli` `color-convert` and `highlight.js`;
+  `@m31a/core` `dotenv`, `json-stable-stringify`, `open`, `puppeteer-core`,
+  `systeminformation`, and `vscode-jsonrpc`; plus `@types/command-exists` (cli)
+  and `@types/json-stable-stringify` (core). Documented false positives are
+  retained: `chrome-devtools-mcp` (build-time browser bundle),
+  `@vitest/coverage-v8` (vitest `v8` coverage provider), and the cli proxy
+  agents (esbuild patch imports).
+
+### Fixed
+
+- **Hoisting-dependent leftover imports (`tests/`, `scripts/`):** The
+  integration voice-mode test and `scripts/sandbox_command.js` imported
+  `command-exists` and `dotenv` that were previously satisfied only by workspace
+  hoisting from the removed declarations; they now use the core binary probe and
+  a local `.env` file loader. Found by full-workspace typecheck after the
+  dependency removal.
+
 ## [v2.6.1] - 2026-12-21
 
 ### Added

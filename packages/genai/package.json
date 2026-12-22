@@ -1,6 +1,6 @@
 {
   "name": "@m31a/genai",
-  "version": "2.6.1",
+  "version": "2.6.2",
   "description": "M31A structural model request and response types",
   "author": "Eshan Roy",
   "license": "MIT",
