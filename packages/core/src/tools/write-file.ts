@@ -1,10 +1,12 @@
-import fs from 'node:fs';
-import fsPromises from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import * as Diff from 'diff';
 import { WRITE_FILE_TOOL_NAME, WRITE_FILE_DISPLAY_NAME } from './tool-names.js';
 import type { Config } from '../config/config.js';
+import {
+  getFileSystemCapabilities,
+  StandardFileSystemService,
+} from '../services/fileSystemService.js';
 
 import {
   BaseDeclarativeTool,
@@ -54,7 +56,10 @@ import { isBuildFile } from '../utils/buildFileUtils.js';
 import { recordModifiedBuildFile } from '../utils/untrustedContextTracker.js';
 import { withPathLock } from '../utils/pathMutex.js';
 import { splitBom, joinBom } from '../utils/bom.js';
-import { formatEditedFile } from '../services/formatterService.js';
+import {
+  formatEditedFile,
+  rereadFormattedContent,
+} from '../services/formatterService.js';
 
 /**
  * Parameters for the WriteFile tool
@@ -112,6 +117,9 @@ export async function getCorrectedFileContent(
   let fileExists = false;
   let correctedContent = proposedContent;
 
+  const fsService = config.getFileSystemService();
+  const isStandardHostFs = fsService instanceof StandardFileSystemService;
+
   let resolvedPath: string;
   if (config.isPlanMode()) {
     try {
@@ -121,7 +129,7 @@ export async function getCorrectedFileContent(
         config.storage.getPlansDir(),
         config.getProjectRoot(),
       );
-      resolvedPath = resolveToRealPath(planPath);
+      resolvedPath = isStandardHostFs ? resolveToRealPath(planPath) : planPath;
     } catch (err) {
       return {
         originalContent: '',
@@ -138,8 +146,11 @@ export async function getCorrectedFileContent(
   } else {
     const targetDir = resolveActiveWorkspaceDir(config, filePath);
     const sanitizedPath = resolveDefensiveToolPath(filePath, targetDir);
+    const candidate = path.resolve(targetDir, sanitizedPath);
     try {
-      resolvedPath = resolveToRealPath(path.resolve(targetDir, sanitizedPath));
+      resolvedPath = isStandardHostFs
+        ? resolveToRealPath(candidate)
+        : candidate;
     } catch (err) {
       return {
         originalContent: '',
@@ -229,6 +240,8 @@ class WriteFileToolInvocation extends BaseToolInvocation<
       () => this.config.getApprovalMode(),
     );
 
+    const isStandardHostFs =
+      this.config.getFileSystemService() instanceof StandardFileSystemService;
     if (this.config.isPlanMode()) {
       try {
         const cleanFilePath = this.params.file_path.replace(/\0/g, '');
@@ -237,7 +250,9 @@ class WriteFileToolInvocation extends BaseToolInvocation<
           this.config.storage.getPlansDir(),
           this.config.getProjectRoot(),
         );
-        this.resolvedPath = resolveToRealPath(planPath);
+        this.resolvedPath = isStandardHostFs
+          ? resolveToRealPath(planPath)
+          : planPath;
       } catch (e) {
         debugLogger.error(
           'Failed to resolve plan path during WriteFileTool invocation setup',
@@ -255,12 +270,15 @@ class WriteFileToolInvocation extends BaseToolInvocation<
         this.params.file_path,
         targetDir,
       );
-      try {
-        this.resolvedPath = resolveToRealPath(
-          path.resolve(targetDir, sanitizedPath),
-        );
-      } catch {
-        this.resolvedPath = path.resolve(targetDir, sanitizedPath);
+      const candidate = path.resolve(targetDir, sanitizedPath);
+      if (isStandardHostFs) {
+        try {
+          this.resolvedPath = resolveToRealPath(candidate);
+        } catch {
+          this.resolvedPath = candidate;
+        }
+      } else {
+        this.resolvedPath = candidate;
       }
     }
   }
@@ -352,15 +370,19 @@ class WriteFileToolInvocation extends BaseToolInvocation<
     // check and content read that produce the diff cannot be interleaved with
     // another write to the same file.
     let lockKey = path.resolve(this.config.getTargetDir(), this.resolvedPath);
-    try {
-      lockKey = resolveToRealPath(lockKey);
-    } catch {
+    if (
+      this.config.getFileSystemService() instanceof StandardFileSystemService
+    ) {
       try {
-        const dir = path.dirname(lockKey);
-        const base = path.basename(lockKey);
-        lockKey = path.join(resolveToRealPath(dir), base);
+        lockKey = resolveToRealPath(lockKey);
       } catch {
-        // Keep unresolved lockKey
+        try {
+          const dir = path.dirname(lockKey);
+          const base = path.basename(lockKey);
+          lockKey = path.join(resolveToRealPath(dir), base);
+        } catch {
+          // Keep unresolved lockKey
+        }
       }
     }
     try {
@@ -422,11 +444,42 @@ class WriteFileToolInvocation extends BaseToolInvocation<
         !correctedContentResult.fileExists);
 
     try {
+      const fsService = this.config.getFileSystemService();
+      const targetCaps = getFileSystemCapabilities(
+        fsService,
+        this.resolvedPath,
+      );
+      if (targetCaps.stat && typeof fsService.lstat === 'function') {
+        try {
+          const existingStats = await fsService.lstat(this.resolvedPath);
+          if (existingStats.isDirectory) {
+            const errorMsg = `Path is a directory, not a file: ${this.resolvedPath}`;
+            return {
+              llmContent: errorMsg,
+              returnDisplay: errorMsg,
+              error: {
+                message: errorMsg,
+                type: ToolErrorType.TARGET_IS_DIRECTORY,
+              },
+            };
+          }
+        } catch (statError: unknown) {
+          if (!isNodeError(statError) || statError.code !== 'ENOENT') {
+            throw statError;
+          }
+        }
+      }
+
       const dirName = path.dirname(this.resolvedPath);
-      try {
-        await fsPromises.access(dirName);
-      } catch {
-        await fsPromises.mkdir(dirName, { recursive: true });
+      const dirCaps = getFileSystemCapabilities(fsService, dirName);
+      if (dirCaps.mkdir && typeof fsService.mkdir === 'function') {
+        const dirExists =
+          dirCaps.stat && typeof fsService.exists === 'function'
+            ? await fsService.exists(dirName)
+            : false;
+        if (!dirExists) {
+          await fsService.mkdir(dirName, { recursive: true });
+        }
       }
 
       let finalContent = fileContent;
@@ -442,10 +495,24 @@ class WriteFileToolInvocation extends BaseToolInvocation<
         finalContent = joinBom(finalContent, true);
       }
 
-      await this.config
-        .getFileSystemService()
-        .writeTextFile(this.resolvedPath, finalContent);
-      await formatEditedFile(this.resolvedPath, this.config.getTargetDir());
+      await fsService.writeTextFile(this.resolvedPath, finalContent);
+      const formatterUsed = await formatEditedFile(
+        this.resolvedPath,
+        this.config.getTargetDir(),
+        {
+          sandboxManager: this.config.sandboxManager,
+          fileSystemService: fsService,
+          filePath: this.resolvedPath,
+        },
+      );
+      const actualContent = formatterUsed
+        ? await rereadFormattedContent(
+            fsService,
+            this.resolvedPath,
+            finalContent,
+          )
+        : finalContent;
+      const reportedContent = formatterUsed ? actualContent : fileContent;
       void this.config.notifyLspFileChanged?.(this.resolvedPath);
 
       if (isBuildFile(this.resolvedPath)) {
@@ -464,7 +531,7 @@ class WriteFileToolInvocation extends BaseToolInvocation<
       const fileDiff = Diff.createPatch(
         fileName,
         currentContentForDiff,
-        fileContent,
+        reportedContent,
         'Original',
         'Written',
         DEFAULT_DIFF_OPTIONS,
@@ -475,7 +542,7 @@ class WriteFileToolInvocation extends BaseToolInvocation<
         fileName,
         currentContentForDiff,
         originallyProposedContent,
-        content,
+        formatterUsed ? actualContent : content,
       );
 
       const llmSuccessMessageParts = [
@@ -493,7 +560,7 @@ class WriteFileToolInvocation extends BaseToolInvocation<
       // can avoid the need to spend a turn doing a verification read.
       const snippet = getDiffContextSnippet(
         isNewFile ? '' : originalContent,
-        finalContent,
+        actualContent,
         5,
       );
       llmSuccessMessageParts.push(`Here is the updated code:\n${snippet}`);
@@ -509,7 +576,7 @@ class WriteFileToolInvocation extends BaseToolInvocation<
         new FileOperationEvent(
           WRITE_FILE_TOOL_NAME,
           operation,
-          fileContent.split('\n').length,
+          reportedContent.split('\n').length,
           mimetype,
           extension,
           programmingLanguage,
@@ -521,7 +588,7 @@ class WriteFileToolInvocation extends BaseToolInvocation<
         fileName,
         filePath: this.resolvedPath,
         originalContent: correctedContentResult.originalContent,
-        newContent: correctedContentResult.correctedContent,
+        newContent: reportedContent,
         diffStat,
         isNewFile,
         isBuildFile: isBuildFile(this.resolvedPath),
@@ -549,7 +616,7 @@ class WriteFileToolInvocation extends BaseToolInvocation<
             type: 'diff',
             path: this.resolvedPath,
             beforeText: correctedContentResult.originalContent ?? '',
-            afterText: correctedContentResult.correctedContent,
+            afterText: reportedContent,
           },
         },
         returnDisplay: displayResult,
@@ -631,6 +698,8 @@ export class WriteFileTool
       return `Missing or empty "file_path"`;
     }
 
+    const fsService = this.config.getFileSystemService();
+    const isStandardHostFs = fsService instanceof StandardFileSystemService;
     let resolvedPath: string;
     if (this.config.isPlanMode()) {
       try {
@@ -640,17 +709,20 @@ export class WriteFileTool
           this.config.storage.getPlansDir(),
           this.config.getProjectRoot(),
         );
-        resolvedPath = resolveToRealPath(planPath);
+        resolvedPath = isStandardHostFs
+          ? resolveToRealPath(planPath)
+          : planPath;
       } catch (err) {
         return err instanceof Error ? err.message : String(err);
       }
     } else {
       const targetDir = resolveActiveWorkspaceDir(this.config, filePath);
       const sanitizedPath = resolveDefensiveToolPath(filePath, targetDir);
+      const candidate = path.resolve(targetDir, sanitizedPath);
       try {
-        resolvedPath = resolveToRealPath(
-          path.resolve(targetDir, sanitizedPath),
-        );
+        resolvedPath = isStandardHostFs
+          ? resolveToRealPath(candidate)
+          : candidate;
       } catch (err) {
         return err instanceof Error ? err.message : String(err);
       }
@@ -661,17 +733,19 @@ export class WriteFileTool
       return validationError;
     }
 
-    try {
-      if (fs.existsSync(resolvedPath)) {
-        const stats = fs.lstatSync(resolvedPath);
-        if (stats.isDirectory()) {
+    if (fsService instanceof StandardFileSystemService) {
+      try {
+        if (
+          fsService.existsSync(resolvedPath) &&
+          fsService.lstatSync(resolvedPath).isDirectory
+        ) {
           return `Path is a directory, not a file: ${resolvedPath}`;
         }
+      } catch (statError: unknown) {
+        return `Error accessing path properties for validation: ${resolvedPath}. Reason: ${
+          statError instanceof Error ? statError.message : String(statError)
+        }`;
       }
-    } catch (statError: unknown) {
-      return `Error accessing path properties for validation: ${resolvedPath}. Reason: ${
-        statError instanceof Error ? statError.message : String(statError)
-      }`;
     }
 
     const omissionPlaceholders = detectOmissionPlaceholders(params.content);
