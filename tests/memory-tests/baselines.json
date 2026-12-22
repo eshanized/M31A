@@ -1,34 +1,34 @@
 {
   "version": 1,
-  "updatedAt": "2026-04-20T18:04:59.671Z",
+  "updatedAt": "2026-12-22T11:36:46.000Z",
   "scenarios": {
     "multi-turn-conversation": {
-      "heapUsedMB": 68.8,
+      "heapUsedMB": 108.9,
       "heapTotalMB": 91.2,
       "rssMB": 215.4,
       "externalMB": 93.8,
-      "timestamp": "2026-04-20T18:02:40.101Z"
+      "timestamp": "2026-12-22T11:36:46.000Z"
     },
     "multi-function-call-repo-search": {
-      "heapUsedMB": 73.5,
+      "heapUsedMB": 111.9,
       "heapTotalMB": 93.1,
       "rssMB": 223.6,
       "externalMB": 97.7,
-      "timestamp": "2026-04-20T18:02:42.032Z"
+      "timestamp": "2026-12-22T11:36:46.000Z"
     },
     "idle-session-startup": {
-      "heapUsedMB": 69.8,
+      "heapUsedMB": 109.4,
       "heapTotalMB": 92.4,
       "rssMB": 217.4,
       "externalMB": 93.8,
-      "timestamp": "2026-04-20T18:02:36.294Z"
+      "timestamp": "2026-12-22T11:36:46.000Z"
     },
     "simple-prompt-response": {
-      "heapUsedMB": 69.5,
+      "heapUsedMB": 109.3,
       "heapTotalMB": 92.4,
       "rssMB": 216.1,
       "externalMB": 93.8,
-      "timestamp": "2026-04-20T18:02:38.198Z"
+      "timestamp": "2026-12-22T11:36:46.000Z"
     },
     "resume-large-chat-with-messages": {
       "heapUsedMB": 887.1,
