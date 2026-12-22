@@ -266,6 +266,8 @@ description: कुंजियों, डिफॉल्ट्स, और व�
 <!-- SETTINGS-AUTOGEN:START -->
 | Setting path | प्रकार | डिफ़ॉल्ट | रिस्टार्ट आवश्यक |
 | --- | --- | --- | --- |
+| `provider` | `string` | `unset` | नहीं |
+| `providers` | `object` | `{}` | नहीं |
 | `policyPaths` | `array` | `[]` | नहीं |
 | `adminPolicyPaths` | `array` | `[]` | नहीं |
 | `general.preferredEditor` | `enum` | `unset` | नहीं |

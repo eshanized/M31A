@@ -266,6 +266,8 @@ description: কী, ডিফল্ট, এবং আচরণসহ প্র�
 <!-- SETTINGS-AUTOGEN:START -->
 | সেটিংস পাথ | ধরন | ডিফল্ট | রিস্টার্ট প্রয়োজন |
 | --- | --- | --- | --- |
+| `provider` | `string` | `unset` | না |
+| `providers` | `object` | `{}` | না |
 | `policyPaths` | `array` | `[]` | না |
 | `adminPolicyPaths` | `array` | `[]` | না |
 | `general.preferredEditor` | `enum` | `unset` | না |

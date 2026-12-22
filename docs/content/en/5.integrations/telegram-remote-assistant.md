@@ -304,7 +304,7 @@ Over Track B (`/ws/tunnel`), `RelayTunnelClient`:
   - Existing `tgcloud` installations upgrading to this schema must run `npx tgcloud push && npx tgcloud migrate`. All new columns use safe additive defaults.
 - **Outbound notification readiness**: `m31a remote setup` enforces the required outbound transport (`telegram-bot-token` for Serverless, `--cloud-url` for Relay), `m31a remote doctor` verifies the active transport (`api.telegram.org/getMe` or relay `/health`) and running gateway readiness without printing secrets, and `/v1/health` + `status` surface `outboundNotificationsReady` and `notificationTransport`.
 - **CI validation & known limitations**:
-  - Both `integrations/telegram-serverless` and `integrations/remote-cloud` run static validation (`npm run validate`) and credential-free Vitest suites (`npm run test:ci`) in GitHub Actions (`.github/workflows/ci.yml` `integrations` job across Node 20 and 22).
+  - Both `integrations/telegram-serverless` and `integrations/remote-cloud` run static validation (`npm run validate`) and credential-free Vitest suites (`npm run test:ci`) in GitHub Actions (`.github/workflows/ci.yml` `integrations` job across Node 22, 24, and 26).
   - **Live deployment boundary:** Local and CI tests use mock Bot API / `sdk` doubles and local SQLite/HTTP test harnesses; end-to-end delivery against Telegram's live servers (`api.telegram.org` and `npx tgcloud push` / `migrate`) requires real `@BotFather` / `TGCLOUD_TOKEN` credentials in a live environment.
 - **Safety boundaries**:
   - `AcpClientAdapter` declares `clientCapabilities: {}` so M31A Core never routes local filesystem or shell primitives to Telegram.

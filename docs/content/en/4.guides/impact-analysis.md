@@ -29,7 +29,7 @@ M31A Impact is a native static code-intelligence and dependency impact-analysis 
 - **Security boundaries:** Every candidate path is canonicalized with `resolveToRealPath` and verified against authorized workspace roots (`isSubpath` + `WorkspaceContext.isPathWithinWorkspace`). Symlinks escaping workspace roots and binary/oversized files (`> maxFileSizeBytes`, default 1 MiB) are rejected.
 - **Incremental updates:** File modification time, size, and SHA-256 content hashes avoid re-parsing unchanged files. Deleted and renamed files invalidate affected import/export links cleanly.
 - **Config invalidation:** Changes to `package.json`, `tsconfig.json`, ignore rules, workspace roots, or provider versions alter `configFingerprint` and trigger clean re-indexing.
-- **Node.js compatibility & recovery:** Index snapshots are persisted atomically (temp-file + rename) to `<projectTempDir>/impact/index-v1.json` with a SHA-256 envelope checksum—compatible with Node.js >=20 without requiring `node:sqlite`. Corrupted or schema-mismatched indexes are quarantined automatically and rebuilt.
+- **Node.js compatibility & recovery:** Index snapshots are persisted atomically (temp-file + rename) to `<projectTempDir>/impact/index-v1.json` with a SHA-256 envelope checksum—compatible with Node.js >=22 without requiring `node:sqlite`. Corrupted or schema-mismatched indexes are quarantined automatically and rebuilt.
 
 ## Evidence, Provenance, and Limitations
 

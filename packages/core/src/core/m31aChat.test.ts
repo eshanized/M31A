@@ -34,7 +34,7 @@ import {
 import { MockTool } from '../test-utils/mock-tool.js';
 import type { Config } from '../config/config.js';
 import { setSimulate429 } from '../utils/testUtils.js';
-import { DEFAULT_THINKING_MODE } from '../config/models.js';
+import { DEFAULT_M31A_MODEL, DEFAULT_THINKING_MODE } from '../config/models.js';
 import { AuthType } from './contentGenerator.js';
 import { TerminalQuotaError } from '../utils/apiQuotaErrors.js';
 import { type RetryOptions } from '../utils/retry.js';
@@ -4458,8 +4458,8 @@ describe('M31aChat', () => {
       vi.mocked(
         mockConfig.modelConfigService.getResolvedConfig,
       ).mockImplementation((key) => {
-        if (key.model === 'nvidia/nemotron-3-ultra-550b-a55b') {
-          return makeResolvedModelConfig('nvidia/nemotron-3-ultra-550b-a55b', {
+        if (key.model === DEFAULT_M31A_MODEL) {
+          return makeResolvedModelConfig(DEFAULT_M31A_MODEL, {
             temperature: 0.8,
           });
         }
@@ -4535,7 +4535,7 @@ describe('M31aChat', () => {
       ).toHaveBeenNthCalledWith(
         2,
         expect.objectContaining({
-          model: 'nvidia/nemotron-3-ultra-550b-a55b',
+          model: DEFAULT_M31A_MODEL,
           config: expect.objectContaining({ temperature: 0.8 }),
         }),
         expect.any(String),

@@ -87,7 +87,7 @@ Skills**, **लाइफ़साइकल हुक**, **Telegram Remote Assist
 
 - **नेटिव OS इंस्टॉलर / SEA बाइनरी:** Node.js प्री-इंस्टॉल की आवश्यकता नहीं (Linux पर
   `glibc >= 2.28`)
-- **npm / npx / सोर्स:** **Node.js 20** या नया (`>=20.0.0`)
+- **npm / npx / सोर्स:** **Node.js 22** या नया (`>=22.0.0`)
 - प्रमाणीकरण के लिए **[NVIDIA API key](https://build.nvidia.com/)** (या Groq /
   OpenRouter / TokenRouter / OrcaRouter / RapidRouter / Cloudflare Workers AI)
 
@@ -372,7 +372,7 @@ CLI है। यह developers को codebase समझने, dependency impa
 ### npm से M31A कैसे इंस्टॉल करें?
 
 बिना ग्लोबल इंस्टॉलेशन के तुरंत चलाने के लिए `npx m31a` चलाएँ, या `m31a` कमांड को ग्लोबल रूप
-से इंस्टॉल करने के लिए `npm install --global m31a` चलाएँ (इसके लिए Node.js 20+ आवश्यक
+से इंस्टॉल करने के लिए `npm install --global m31a` चलाएँ (इसके लिए Node.js 22+ आवश्यक
 है)।
 
 ### क्या M31A को CI/CD या हेडलेस scripts में चला सकते हैं?

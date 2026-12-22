@@ -280,6 +280,8 @@ This generated index lists every documented leaf setting, its schema type, defau
 <!-- SETTINGS-AUTOGEN:START -->
 | Setting path | Type | Default | Restart required |
 | --- | --- | --- | --- |
+| `provider` | `string` | `unset` | No |
+| `providers` | `object` | `{}` | No |
 | `policyPaths` | `array` | `[]` | No |
 | `adminPolicyPaths` | `array` | `[]` | No |
 | `general.preferredEditor` | `enum` | `unset` | No |

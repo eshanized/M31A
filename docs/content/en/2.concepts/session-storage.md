@@ -204,12 +204,12 @@ index at `~/.m31a/sessions-fts.sqlite`. It indexes session metadata, summaries,
 and message text from the project's `chats/` directory, with a `porter unicode61`
 tokenizer and WAL journaling.
 
-`node:sqlite` is required, so full-text search is available on Node.js 22 or
-newer even though M31A itself supports Node.js 20. On Node 20 the `session_search` tool returns a clear message instead of
-crashing; the interactive history browser falls back to local transcript
-search. Results include the session ID, timestamp, summary, and a matching
-snippet. Searches are scoped to the current project unless another project is
-explicitly selected.
+`node:sqlite` is required, so full-text search requires Node.js 22 or newer.
+If `node:sqlite` is unavailable, the `session_search` tool returns a clear
+message instead of crashing; the interactive history browser falls back to
+local transcript search. Results include the session ID, timestamp, summary,
+and a matching snippet. Searches are scoped to the current project unless
+another project is explicitly selected.
 
 This index is a rebuildable projection, not the source of truth. It checks
 session-file modification times and prunes stale entries only after a complete

@@ -13,7 +13,7 @@ The implementation is in `packages/core/src/hooks/`; see the
 ## Prerequisites
 
 - M31A installed and authenticated.
-- Node.js 20 or newer.
+- Node.js 22 or newer.
 - A throwaway project directory for testing.
 
 ## 1. Understand the contract

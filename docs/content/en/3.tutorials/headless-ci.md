@@ -10,7 +10,7 @@ result. The mechanics are documented in
 
 ## Prerequisites
 
-- A GitHub Actions repository with Node.js 20 or newer.
+- A GitHub Actions repository with Node.js 22 or newer.
 - An NVIDIA NIM API key stored as a repository secret (for example
   `NVIDIA_API_KEY`).
 - M31A available as a dependency or via the bundled entry point.

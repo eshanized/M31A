@@ -28,7 +28,7 @@
     "client/index.html"
   ],
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "devDependencies": {
     "react": "19.3.1",

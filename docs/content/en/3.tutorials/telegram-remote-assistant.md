@@ -8,7 +8,7 @@ description: Hands-on tutorial to set up your own Telegram bot, connect a local 
 In this tutorial you will connect a real Telegram bot (`@BotFather`) to your local M31A workstation, authorize a repository, submit a task from your phone, respond to a live tool-permission card, and resume your session after restarting the gateway.
 
 - **Time:** 10 minutes
-- **Prerequisites:** M31A installed and authenticated (`nvidia-nim`, `groq`, `openrouter`, or custom provider), Node.js 20+, and a Telegram account.
+- **Prerequisites:** M31A installed and authenticated (`nvidia-nim`, `groq`, `openrouter`, or custom provider), Node.js 22+, and a Telegram account.
 
 > **Your bot, your infrastructure:** M31A never routes your code through a central M31A server. Choose **Track A (Self-Hosted Relay in Long-Polling Mode)** for zero-firewall setup in ~2 minutes, or **Track B (Telegram Serverless)** if you prefer serverless V8 hosting with an HTTPS tunnel.
 

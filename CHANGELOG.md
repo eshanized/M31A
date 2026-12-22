@@ -12,6 +12,10 @@ and this project adheres to
 
 ### Changed
 
+- **Node.js runtime & CI matrix:** Dropped end-of-life Node.js 20 support,
+  bumped `engines.node` to `>=22.0.0` / `>=22` and `.nvmrc` to `22`, and
+  expanded GitHub Actions CI (`test` and `integrations`) to test Node.js 22.x,
+  24.x, and 26.x.
 - **NVIDIA NIM default model & catalog (`@m31a/core`):** Switched
   `NVIDIA_NIM_DEFAULT_MODEL` / `DEFAULT_M31A_MODEL` from
   `nvidia/nemotron-3-ultra-550b-a55b` (returning `404 Function not found` on

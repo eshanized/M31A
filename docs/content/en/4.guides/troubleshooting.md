@@ -5,7 +5,7 @@ description: Diagnose common M31A installation, authentication, tool, and UI iss
 
 ## Command not found
 
-- Confirm Node.js `>=20` and reinstall with `npm install -g m31a`.
+- Confirm Node.js `>=22` and reinstall with `npm install -g m31a`.
 - If running from source, use `npm run build && npm start` or the bundled
   `node bundle/m31a.js`.
 - On Windows, ensure the npm global bin directory is on `PATH`.

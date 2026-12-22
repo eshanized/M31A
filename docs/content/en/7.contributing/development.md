@@ -5,7 +5,7 @@ description: Clone, build, run, and debug M31A from source.
 
 ## Prerequisites
 
-- **Node.js** `>=20.0.0` (the repository pins `20` in `.nvmrc`).
+- **Node.js** `>=22.0.0` (the repository pins `22` in `.nvmrc`).
 - **Git**.
 - Optional: Docker or Podman for container sandboxing; a sandbox provider is
   required only if you enable `M31A_SANDBOX`.

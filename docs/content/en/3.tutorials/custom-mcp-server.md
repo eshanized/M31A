@@ -10,7 +10,7 @@ The client lifecycle lives in
 
 ## Prerequisites
 
-- Node.js 20 or newer and npm.
+- Node.js 22 or newer and npm.
 - M31A installed and authenticated.
 - A throwaway directory for the server code.
 

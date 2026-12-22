@@ -139,7 +139,7 @@ not manage Node.js yourself.
 | Method                      | How to get it                                                                                   | Notes                                               |
 | --------------------------- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------- |
 | `npx`                       | `npx m31a`                                                                                      | Runs without a global installation.                 |
-| npm                         | `npm install --global m31a`                                                                     | Requires Node.js 20 or newer.                       |
+| npm                         | `npm install --global m31a`                                                                     | Requires Node.js 22 or newer.                       |
 | Windows x64                 | Portable `.exe` or `.zip` from [GitHub Releases](https://github.com/eshanized/M31A/releases)    | Standalone executable; no Node.js install required. |
 | macOS Apple Silicon / Intel | `.pkg`, `.dmg`, or `.tar.gz` from [GitHub Releases](https://github.com/eshanized/M31A/releases) | Separate `arm64` and `x64` builds.                  |
 | Linux x86_64                | `.deb`, `.rpm`, Arch `.pkg.tar.zst`, or `.tar.gz`                                               | Requires glibc 2.28 or newer.                       |
@@ -514,7 +514,7 @@ around tool calling.
 
 ### Does M31A need Node.js?
 
-The npm, npx, and source workflows need Node.js 20 or newer. The standalone
+The npm, npx, and source workflows need Node.js 22 or newer. The standalone
 release binaries bundle a Node.js runtime. Linux release binaries require glibc
 2.28 or newer.
 

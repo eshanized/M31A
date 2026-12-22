@@ -7,6 +7,7 @@ import {
   type ToolResult,
   type ToolResultDisplay,
   AuthType,
+  DEFAULT_M31A_MODEL,
   GROQ_PROVIDER_ID,
   OPENROUTER_PROVIDER_ID,
   TOKENROUTER_PROVIDER_ID,
@@ -171,9 +172,7 @@ describe('buildAvailableModels', () => {
     );
 
     expect(currentModelId).toBe('auto');
-    expect(availableModels.map((m) => m.modelId)).toEqual([
-      'nvidia/nemotron-3-ultra-550b-a55b',
-    ]);
+    expect(availableModels.map((m) => m.modelId)).toEqual([DEFAULT_M31A_MODEL]);
   });
 
   it('falls back to contentGeneratorConfig.authType when settings.merged.security is undefined', () => {
@@ -191,9 +190,7 @@ describe('buildAvailableModels', () => {
 
     const { availableModels } = buildAvailableModels(mockConfig, settings);
 
-    expect(availableModels.map((m) => m.modelId)).toEqual([
-      'nvidia/nemotron-3-ultra-550b-a55b',
-    ]);
+    expect(availableModels.map((m) => m.modelId)).toEqual([DEFAULT_M31A_MODEL]);
   });
 
   it('includes cached multi-provider models with provider _meta without mutating modelId', async () => {

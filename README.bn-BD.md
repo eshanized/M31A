@@ -87,7 +87,7 @@ Assistant (`m31a remote`)** এবং স্যান্ডবক্সে ক�
 
 - **নেটিভ OS ইনস্টলার / SEA বাইনারি:** পূর্বে Node.js ইনস্টল থাকার প্রয়োজন নেই
   (Linux-এ `glibc >= 2.28`)
-- **npm / npx / সোর্স:** **Node.js 20** বা পরবর্তী সংস্করণ (`>=20.0.0`)
+- **npm / npx / সোর্স:** **Node.js 22** বা পরবর্তী সংস্করণ (`>=22.0.0`)
 - অথেনটিকেশনের জন্য **[NVIDIA API key](https://build.nvidia.com/)** (অথবা Groq /
   OpenRouter / TokenRouter / OrcaRouter / RapidRouter / Cloudflare Workers AI)
 
@@ -375,7 +375,7 @@ agent CLI। এটি developer-দের codebase পরীক্ষা, depen
 ### npm দিয়ে M31A কীভাবে ইনস্টল করব?
 
 গ্লোবাল ইনস্টল ছাড়াই সঙ্গে সঙ্গে চালাতে `npx m31a` চালান, অথবা `m31a` command-টি
-গ্লোবালি ইনস্টল করতে `npm install --global m31a` চালান (Node.js 20+ প্রয়োজন)।
+গ্লোবালি ইনস্টল করতে `npm install --global m31a` চালান (Node.js 22+ প্রয়োজন)।
 
 ### M31A কি CI/CD বা হেডলেস script-এ চালানো যায়?
 
