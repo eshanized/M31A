@@ -1661,7 +1661,7 @@ describe('loadCliConfig model selection', () => {
       argv,
     );
 
-    expect(config.getModel()).toBe('nvidia/nemotron-3-ultra-550b-a55b');
+    expect(config.getModel()).toBe('qwen/qwen4-35b-a3b');
   });
 
   it('always prefers model from argv', async () => {
@@ -1705,7 +1705,7 @@ describe('loadCliConfig model selection', () => {
       argv,
     );
 
-    expect(config.getModel()).toBe('nvidia/nemotron-3-ultra-550b-a55b');
+    expect(config.getModel()).toBe('qwen/qwen4-35b-a3b');
   });
 });
 
@@ -4028,5 +4028,38 @@ describe('loadCliConfig settings persistence callbacks', () => {
     );
     expect(loadedSettings.merged.model?.provider).toBe('openrouter');
     expect(loadedSettings.merged.model?.name).toBe('openai/gpt-4o');
+  });
+
+  it('falls back to settings.model.recent for providers without a default model when --model is omitted', async () => {
+    vi.stubEnv('TOKENROUTER_API_KEY', 'tr-test-key');
+    vi.stubEnv('TOKENROUTER_MODEL', undefined);
+    process.argv = ['node', 'script.js', '--provider', 'tokenrouter'];
+    const argv = await parseArguments(createTestMergedSettings());
+    const settingsWithRecent = createMockSettings({
+      model: {
+        recent: [
+          {
+            providerId: 'openrouter',
+            modelId: 'openrouter/free',
+            lastUsedAt: 1000,
+          },
+          {
+            providerId: 'tokenrouter',
+            modelId: 'deepseek/deepseek-v4.1-flash-1214-free',
+            lastUsedAt: 2000,
+          },
+        ],
+      } as MergedSettings['model'],
+    });
+
+    const config = await loadCliConfig(
+      settingsWithRecent.merged,
+      'tokenrouter-recent-session',
+      argv,
+      { loadedSettings: settingsWithRecent },
+    );
+
+    expect(config.getActiveProvider()).toBe('tokenrouter');
+    expect(config.getModel()).toBe('deepseek/deepseek-v4.1-flash-1214-free');
   });
 });

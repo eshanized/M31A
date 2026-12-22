@@ -57,6 +57,7 @@ import {
   type LspConfigInput,
   type LspServerConfigInput,
   detectIdeFromEnv,
+  normalizeProviderId,
 } from '@m31a/core';
 import {
   type Settings,
@@ -967,6 +968,28 @@ export async function loadCliConfig(
   const legacyModelWithoutProvider =
     !settings.model?.provider && settings.model?.name && isDefaultNimProvider;
 
+  // For providers without a built-in default model (e.g. tokenrouter, openrouter,
+  // groq), fall back to the most recently used model recorded for that provider
+  // in settings.model.recent when no explicit model was supplied.
+  const recentEntries = (
+    settings.model as
+      | { recent?: Array<{ providerId?: unknown; modelId?: unknown }> }
+      | undefined
+  )?.recent;
+  const recentModelForProvider =
+    !defaultModel && activeProviderId && Array.isArray(recentEntries)
+      ? recentEntries
+          .find(
+            (entry) =>
+              typeof entry?.providerId === 'string' &&
+              typeof entry?.modelId === 'string' &&
+              normalizeProviderId(entry.providerId) === activeProviderId &&
+              entry.modelId.trim() !== '',
+          )
+          ?.modelId?.toString()
+          .trim()
+      : undefined;
+
   const rawModel =
     argv.model ||
     providerEnvModel ||
@@ -974,7 +997,8 @@ export async function loadCliConfig(
     providerConfiguredModel ||
     (savedModelMatchesProvider || legacyModelWithoutProvider
       ? settings.model?.name
-      : undefined);
+      : undefined) ||
+    recentModelForProvider;
 
   // Ensure specifiedModel is a string (e.g. if yargs parsed multiple --model as an array)
   const specifiedModel = Array.isArray(rawModel)
