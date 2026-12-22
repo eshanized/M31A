@@ -1,6 +1,10 @@
-import fsPromises from 'node:fs/promises';
+import {
+  getFileSystemCapabilities,
+  type FileSystemService,
+} from '../services/fileSystemService.js';
 import { debugLogger } from '../utils/debugLogger.js';
 import { MAX_LINE_LENGTH_TEXT_FILE } from '../utils/constants.js';
+import { DEFAULT_MAX_GREP_FILE_BYTES } from './constants.js';
 import type { GrepResult } from './tools.js';
 
 /**
@@ -37,14 +41,35 @@ export function groupMatchesByFile(
 }
 
 /**
- * Reads the content of a file and splits it into lines.
- * Returns null if the file cannot be read.
+ * Reads the content of a file through the configured FileSystemService and
+ * splits it into lines. Returns null if the backend is unavailable, the file
+ * exceeds `maxBytes`, or the read fails.
  */
 export async function readFileLines(
   absolutePath: string,
+  fileSystemService?: FileSystemService,
+  maxBytes: number = DEFAULT_MAX_GREP_FILE_BYTES,
 ): Promise<string[] | null> {
+  if (!fileSystemService) {
+    return null;
+  }
   try {
-    const content = await fsPromises.readFile(absolutePath, 'utf8');
+    const caps = getFileSystemCapabilities(fileSystemService, absolutePath);
+    let content: string;
+    if (caps.binary && typeof fileSystemService.readBinaryFile === 'function') {
+      const buffer = await fileSystemService.readBinaryFile(
+        absolutePath,
+        maxBytes,
+      );
+      content = buffer.toString('utf8');
+    } else if (caps.text) {
+      content = await fileSystemService.readTextFile(absolutePath);
+      if (Buffer.byteLength(content, 'utf8') > maxBytes) {
+        return null;
+      }
+    } else {
+      return null;
+    }
     return content.split(/\r?\n/);
   } catch (err) {
     debugLogger.warn(`Failed to read file for context: ${absolutePath}`, err);
@@ -66,6 +91,7 @@ export async function enrichWithAutoContext(
     before?: number;
     after?: number;
   },
+  fileSystemService?: FileSystemService,
 ): Promise<void> {
   const { names_only, context, before, after } = params;
 
@@ -82,7 +108,10 @@ export async function enrichWithAutoContext(
       const fileMatches = matchesByFile[filePath];
       if (fileMatches.length === 0) continue;
 
-      const fileLines = await readFileLines(fileMatches[0].absolutePath);
+      const fileLines = await readFileLines(
+        fileMatches[0].absolutePath,
+        fileSystemService,
+      );
 
       if (fileLines) {
         const newFileMatches: GrepMatch[] = [];
@@ -143,6 +172,7 @@ export async function formatGrepResults(
   },
   searchLocationDescription: string,
   totalMaxMatches: number,
+  fileSystemService?: FileSystemService,
 ): Promise<{ llmContent: string; returnDisplay: GrepResult }> {
   const { pattern, names_only, include_pattern } = params;
 
@@ -166,7 +196,12 @@ export async function formatGrepResults(
   // If the result count is low and M31A didn't request before/after lines of context
   // add a small amount anyways to enable the agent to avoid one or more extra turns
   // reading the matched files. This optimization reduces turns count by ~10% in SWEBench.
-  await enrichWithAutoContext(matchesByFile, matchCount, params);
+  await enrichWithAutoContext(
+    matchesByFile,
+    matchCount,
+    params,
+    fileSystemService,
+  );
 
   const wasTruncated = matchCount >= totalMaxMatches;
 

@@ -1,7 +1,11 @@
 import type { MessageBus } from '../confirmation-bus/message-bus.js';
-import fs from 'node:fs';
 import path from 'node:path';
-import { glob, escape } from 'glob';
+import { escape } from 'glob';
+import {
+  createUnsupportedCapabilityError,
+  getFileSystemCapabilities,
+  StandardFileSystemService,
+} from '../services/fileSystemService.js';
 import {
   BaseDeclarativeTool,
   BaseToolInvocation,
@@ -133,15 +137,22 @@ class GlobToolInvocation extends BaseToolInvocation<
     try {
       const workspaceContext = this.config.getWorkspaceContext();
       const workspaceDirectories = workspaceContext.getDirectories();
+      const fsService = this.config.getFileSystemService();
 
       // If a specific path is provided, resolve it and check if it's within workspace
       let searchDirectories: readonly string[];
       if (this.params.dir_path) {
+        const rawDir = path.resolve(
+          this.config.getTargetDir(),
+          this.params.dir_path,
+        );
+        const dirCaps = getFileSystemCapabilities(fsService, rawDir);
         let searchDirAbsolute: string;
         try {
-          searchDirAbsolute = resolveToRealPath(
-            path.resolve(this.config.getTargetDir(), this.params.dir_path),
-          );
+          searchDirAbsolute =
+            dirCaps.realpath && typeof fsService.resolveRealPath === 'function'
+              ? await fsService.resolveRealPath(rawDir)
+              : rawDir;
         } catch (err) {
           const errMsg = err instanceof Error ? err.message : String(err);
           return {
@@ -167,6 +178,33 @@ class GlobToolInvocation extends BaseToolInvocation<
             },
           };
         }
+        if (dirCaps.stat && typeof fsService.stat === 'function') {
+          let dirStats;
+          try {
+            dirStats = await fsService.stat(searchDirAbsolute);
+          } catch (err) {
+            const errMsg = `Search path does not exist or cannot be accessed: ${searchDirAbsolute} (${getErrorMessage(err)})`;
+            return {
+              llmContent: errMsg,
+              returnDisplay: 'Search path not found.',
+              error: {
+                message: errMsg,
+                type: ToolErrorType.GLOB_EXECUTION_ERROR,
+              },
+            };
+          }
+          if (!dirStats.isDirectory) {
+            const errMsg = `Search path is not a directory: ${searchDirAbsolute}`;
+            return {
+              llmContent: errMsg,
+              returnDisplay: 'Search path is not a directory.',
+              error: {
+                message: errMsg,
+                type: ToolErrorType.GLOB_EXECUTION_ERROR,
+              },
+            };
+          }
+        }
         searchDirectories = [searchDirAbsolute];
       } else {
         // Search across all workspace directories
@@ -179,45 +217,79 @@ class GlobToolInvocation extends BaseToolInvocation<
       // Collect entries from all search directories
       const allEntries: GlobPath[] = [];
       for (const searchDir of searchDirectories) {
+        const searchCaps = getFileSystemCapabilities(fsService, searchDir);
+        if (!searchCaps.glob || typeof fsService.glob !== 'function') {
+          const err = createUnsupportedCapabilityError('glob', searchDir);
+          return {
+            llmContent: err.message,
+            returnDisplay:
+              'Error: Filesystem backend does not support glob search.',
+            error: {
+              message: err.message,
+              type: ToolErrorType.GLOB_EXECUTION_ERROR,
+            },
+          };
+        }
+
         let pattern = this.params.pattern;
         const fullPath = path.join(searchDir, pattern);
-        if (fs.existsSync(fullPath)) {
+        const literalExists =
+          typeof fsService.exists === 'function' && searchCaps.stat
+            ? await fsService.exists(fullPath)
+            : false;
+        if (literalExists) {
           pattern = escape(pattern);
         }
 
-        const entries = (await glob(pattern, {
+        const rawEntries = await fsService.glob(pattern, {
           cwd: searchDir,
-          withFileTypes: true,
           nodir: true,
-          stat: true,
           nocase: !this.params.case_sensitive,
           dot: true,
           ignore: this.config.getFileExclusions().getGlobExcludes(),
           follow: false,
           signal,
-        })) as GlobPath[];
+        });
+
+        const entries: GlobPath[] = rawEntries.map((entry) => ({
+          fullpath: () => entry.fullPath,
+          mtimeMs: entry.mtimeMs,
+        }));
 
         allEntries.push(...entries);
       }
 
       let realTargetDir = this.config.getTargetDir();
-      try {
-        realTargetDir = resolveToRealPath(realTargetDir);
-      } catch {
-        // Ignore and use raw targetDir
+      const targetCaps = getFileSystemCapabilities(fsService, realTargetDir);
+      if (
+        targetCaps.realpath &&
+        typeof fsService.resolveRealPath === 'function'
+      ) {
+        try {
+          realTargetDir = await fsService.resolveRealPath(realTargetDir);
+        } catch {
+          // Ignore and use raw targetDir
+        }
       }
 
       const resolvedPathMap = new Map<GlobPath, string>();
-      const relativePaths = allEntries.map((p) => {
+      const relativePaths: string[] = [];
+      for (const p of allEntries) {
         let realFullPath = p.fullpath();
-        try {
-          realFullPath = resolveToRealPath(realFullPath);
-        } catch {
-          // Ignore and use raw fullpath
+        const entryCaps = getFileSystemCapabilities(fsService, realFullPath);
+        if (
+          entryCaps.realpath &&
+          typeof fsService.resolveRealPath === 'function'
+        ) {
+          try {
+            realFullPath = await fsService.resolveRealPath(realFullPath);
+          } catch {
+            // Ignore and use raw fullpath
+          }
         }
         resolvedPathMap.set(p, realFullPath);
-        return path.relative(realTargetDir, realFullPath);
-      });
+        relativePaths.push(path.relative(realTargetDir, realFullPath));
+      }
 
       const { filteredPaths, ignoredCount } =
         fileDiscovery.filterFilesWithReport(relativePaths, {
@@ -343,13 +415,20 @@ export class GlobTool extends BaseDeclarativeTool<GlobToolParams, ToolResult> {
   protected override validateToolParamValues(
     params: GlobToolParams,
   ): string | null {
-    let searchDirAbsolute: string;
-    try {
-      searchDirAbsolute = resolveToRealPath(
-        path.resolve(this.config.getTargetDir(), params.dir_path || '.'),
-      );
-    } catch (err) {
-      return err instanceof Error ? err.message : String(err);
+    const rawDir = path.resolve(
+      this.config.getTargetDir(),
+      params.dir_path || '.',
+    );
+    const fsService = this.config.getFileSystemService();
+    const isStandardHostFs = fsService instanceof StandardFileSystemService;
+
+    let searchDirAbsolute = rawDir;
+    if (isStandardHostFs) {
+      try {
+        searchDirAbsolute = resolveToRealPath(rawDir);
+      } catch (err) {
+        return err instanceof Error ? err.message : String(err);
+      }
     }
 
     const validationError = this.config.validatePathAccess(
@@ -360,16 +439,18 @@ export class GlobTool extends BaseDeclarativeTool<GlobToolParams, ToolResult> {
       return validationError;
     }
 
-    const targetDir = searchDirAbsolute || this.config.getTargetDir();
-    try {
-      if (!fs.existsSync(targetDir)) {
-        return `Search path does not exist ${targetDir}`;
+    if (isStandardHostFs) {
+      const targetDir = searchDirAbsolute || this.config.getTargetDir();
+      try {
+        if (!fsService.existsSync(targetDir)) {
+          return `Search path does not exist ${targetDir}`;
+        }
+        if (!fsService.statSync(targetDir).isDirectory) {
+          return `Search path is not a directory: ${targetDir}`;
+        }
+      } catch (e: unknown) {
+        return `Error accessing search path: ${e}`;
       }
-      if (!fs.statSync(targetDir).isDirectory()) {
-        return `Search path is not a directory: ${targetDir}`;
-      }
-    } catch (e: unknown) {
-      return `Error accessing search path: ${e}`;
     }
 
     if (

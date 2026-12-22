@@ -11,9 +11,13 @@ import {
   type ExecuteOptions,
 } from './tools.js';
 import { getErrorMessage } from '../utils/errors.js';
-import * as fsPromises from 'node:fs/promises';
 import * as path from 'node:path';
-import { glob, escape } from 'glob';
+import { escape } from 'glob';
+import {
+  createUnsupportedCapabilityError,
+  getFileSystemCapabilities,
+  type FileSystemStats,
+} from '../services/fileSystemService.js';
 import picomatch from 'picomatch';
 import { LRUCache } from 'mnemonist';
 import { buildParamArgsPattern } from '../policy/utils.js';
@@ -241,21 +245,39 @@ ${finalExclusionPatternsForDescription
     try {
       const allEntries = new Set<string>();
       const workspaceDirs = this.config.getWorkspaceContext().getDirectories();
+      const fsService = this.config.getFileSystemService();
+
+      const hasGlobMagic = (pattern: string): boolean =>
+        /[*?[\]{}]/.test(pattern);
 
       const relativeIncludes = include.filter(
         (pattern) => !path.isAbsolute(pattern),
       );
       for (const dir of workspaceDirs) {
+        const dirCaps = getFileSystemCapabilities(fsService, dir);
+        const canGlob = dirCaps.glob && typeof fsService.glob === 'function';
+        if (!canGlob) {
+          for (const p of relativeIncludes) {
+            const normalizedP = p.replace(/\\/g, '/');
+            if (hasGlobMagic(normalizedP)) {
+              throw createUnsupportedCapabilityError('glob', dir);
+            }
+            allEntries.add(path.resolve(dir, normalizedP));
+          }
+          continue;
+        }
         const processedPatterns = [];
         for (const p of relativeIncludes) {
           const normalizedP = p.replace(/\\/g, '/');
           const fullPath = path.join(dir, normalizedP);
           let exists = false;
-          try {
-            const st = await fsPromises.stat(fullPath);
-            exists = st.isFile();
-          } catch {
-            exists = false;
+          if (dirCaps.stat && typeof fsService.stat === 'function') {
+            try {
+              const st = await fsService.stat(fullPath);
+              exists = st.isFile;
+            } catch {
+              exists = false;
+            }
           }
 
           if (exists) {
@@ -266,7 +288,7 @@ ${finalExclusionPatternsForDescription
           }
         }
 
-        const entriesInDir = await glob(processedPatterns, {
+        const entriesInDir = await fsService.glob!(processedPatterns, {
           cwd: dir,
           ignore: effectiveExcludes,
           nodir: true,
@@ -276,7 +298,7 @@ ${finalExclusionPatternsForDescription
           signal,
         });
         for (const entry of entriesInDir) {
-          allEntries.add(entry);
+          allEntries.add(entry.fullPath);
         }
       }
 
@@ -288,21 +310,35 @@ ${finalExclusionPatternsForDescription
         }
 
         const absoluteInclude = path.resolve(includePath);
-        let stats: Awaited<ReturnType<typeof fsPromises.stat>> | undefined;
-        try {
-          stats = await fsPromises.stat(absoluteInclude);
-        } catch {
-          // Absolute glob patterns are handled below when the path itself
-          // does not exist.
+        const includeCaps = getFileSystemCapabilities(
+          fsService,
+          absoluteInclude,
+        );
+        let stats: FileSystemStats | undefined;
+        if (includeCaps.stat && typeof fsService.stat === 'function') {
+          try {
+            stats = await fsService.stat(absoluteInclude);
+          } catch {
+            // Absolute glob patterns are handled below when the path itself
+            // does not exist.
+          }
         }
 
-        if (stats?.isFile()) {
+        if (stats?.isFile) {
           allEntries.add(absoluteInclude);
           continue;
         }
 
-        if (stats?.isDirectory()) {
-          const entriesInDir = await glob('**/*', {
+        if (!includeCaps.glob || typeof fsService.glob !== 'function') {
+          if (!hasGlobMagic(absoluteInclude) && !includeCaps.stat) {
+            allEntries.add(absoluteInclude);
+            continue;
+          }
+          throw createUnsupportedCapabilityError('glob', absoluteInclude);
+        }
+
+        if (stats?.isDirectory) {
+          const entriesInDir = await fsService.glob('**/*', {
             cwd: absoluteInclude,
             ignore: effectiveExcludes,
             nodir: true,
@@ -312,12 +348,13 @@ ${finalExclusionPatternsForDescription
             signal,
           });
           for (const entry of entriesInDir) {
-            allEntries.add(entry);
+            allEntries.add(entry.fullPath);
           }
           continue;
         }
 
-        const absoluteMatches = await glob(absoluteInclude, {
+        const absoluteMatches = await fsService.glob(absoluteInclude, {
+          cwd: path.dirname(absoluteInclude),
           ignore: effectiveExcludes,
           nodir: true,
           dot: true,
@@ -326,7 +363,7 @@ ${finalExclusionPatternsForDescription
           signal,
         });
         for (const entry of absoluteMatches) {
-          allEntries.add(entry);
+          allEntries.add(entry.fullPath);
         }
       }
 

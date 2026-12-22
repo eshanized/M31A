@@ -1,9 +1,12 @@
 import type { MessageBus } from '../confirmation-bus/message-bus.js';
-import fs from 'node:fs';
-import fsPromises from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
+import {
+  createUnsupportedCapabilityError,
+  getFileSystemCapabilities,
+  StandardFileSystemService,
+} from '../services/fileSystemService.js';
 import {
   BaseDeclarativeTool,
   BaseToolInvocation,
@@ -178,12 +181,16 @@ class GrepToolInvocation extends BaseToolInvocation<
       // Default to '.' if path is explicitly undefined/null.
       // This forces CWD search instead of 'all workspaces' search by default.
       const pathParam = this.params.dir_path || '.';
+      const fsService = this.config.getFileSystemService();
+      const rawDir = path.resolve(this.config.getTargetDir(), pathParam);
+      const dirCaps = getFileSystemCapabilities(fsService, rawDir);
 
       let searchDirAbs: string;
       try {
-        searchDirAbs = resolveToRealPath(
-          path.resolve(this.config.getTargetDir(), pathParam),
-        );
+        searchDirAbs =
+          dirCaps.realpath && typeof fsService.resolveRealPath === 'function'
+            ? await fsService.resolveRealPath(rawDir)
+            : rawDir;
       } catch (err) {
         const errMsg = err instanceof Error ? err.message : String(err);
         return {
@@ -210,30 +217,45 @@ class GrepToolInvocation extends BaseToolInvocation<
         };
       }
 
-      // Check existence and type asynchronously
-      try {
-        const stats = await fsPromises.stat(searchDirAbs);
-        if (!stats.isDirectory() && !stats.isFile()) {
-          return {
-            llmContent: `Path is not a valid directory or file: ${searchDirAbs}`,
-            returnDisplay: 'Error: Path is not a valid directory or file.',
-          };
-        }
-      } catch (error: unknown) {
-        if (isNodeError(error) && error.code === 'ENOENT') {
-          return {
-            llmContent: `Path does not exist: ${searchDirAbs}`,
-            returnDisplay: 'Error: Path does not exist.',
-            error: {
-              message: `Path does not exist: ${searchDirAbs}`,
-              type: ToolErrorType.FILE_NOT_FOUND,
-            },
-          };
-        }
+      if (!dirCaps.execute && !this.config.sandboxManager) {
+        const err = createUnsupportedCapabilityError('execute', searchDirAbs);
         return {
-          llmContent: `Failed to access path stats for ${searchDirAbs}: ${getErrorMessage(error)}`,
-          returnDisplay: 'Error: Failed to access path.',
+          llmContent: err.message,
+          returnDisplay:
+            'Error: Filesystem backend does not support ripgrep execution.',
+          error: {
+            message: err.message,
+            type: ToolErrorType.GREP_EXECUTION_ERROR,
+          },
         };
+      }
+
+      // Check existence and type asynchronously when supported by the backend
+      if (dirCaps.stat && typeof fsService.stat === 'function') {
+        try {
+          const stats = await fsService.stat(searchDirAbs);
+          if (!stats.isDirectory && !stats.isFile) {
+            return {
+              llmContent: `Path is not a valid directory or file: ${searchDirAbs}`,
+              returnDisplay: 'Error: Path is not a valid directory or file.',
+            };
+          }
+        } catch (error: unknown) {
+          if (isNodeError(error) && error.code === 'ENOENT') {
+            return {
+              llmContent: `Path does not exist: ${searchDirAbs}`,
+              returnDisplay: 'Error: Path does not exist.',
+              error: {
+                message: `Path does not exist: ${searchDirAbs}`,
+                type: ToolErrorType.FILE_NOT_FOUND,
+              },
+            };
+          }
+          return {
+            llmContent: `Failed to access path stats for ${searchDirAbs}: ${getErrorMessage(error)}`,
+            returnDisplay: 'Error: Failed to access path.',
+          };
+        }
       }
 
       const searchDirDisplay = pathParam;
@@ -324,6 +346,7 @@ class GrepToolInvocation extends BaseToolInvocation<
         this.params,
         searchLocationDescription,
         totalMaxMatches,
+        fsService,
       );
       return {
         ...result,
@@ -683,13 +706,15 @@ export class RipGrepTool extends BaseDeclarativeTool<
 
     // Only validate path if one is provided
     if (params.dir_path) {
-      let resolvedPath: string;
-      try {
-        resolvedPath = resolveToRealPath(
-          path.resolve(this.config.getTargetDir(), params.dir_path),
-        );
-      } catch (err) {
-        return err instanceof Error ? err.message : String(err);
+      const rawDir = path.resolve(this.config.getTargetDir(), params.dir_path);
+      const fsService = this.config.getFileSystemService();
+      let resolvedPath = rawDir;
+      if (fsService instanceof StandardFileSystemService) {
+        try {
+          resolvedPath = resolveToRealPath(rawDir);
+        } catch (err) {
+          return err instanceof Error ? err.message : String(err);
+        }
       }
       const validationError = this.config.validatePathAccess(
         resolvedPath,
@@ -697,19 +722,6 @@ export class RipGrepTool extends BaseDeclarativeTool<
       );
       if (validationError) {
         return validationError;
-      }
-
-      // Check existence and type
-      try {
-        const stats = fs.statSync(resolvedPath);
-        if (!stats.isDirectory() && !stats.isFile()) {
-          return `Path is not a valid directory or file: ${resolvedPath}`;
-        }
-      } catch (error: unknown) {
-        if (isNodeError(error) && error.code === 'ENOENT') {
-          return `Path does not exist: ${resolvedPath}`;
-        }
-        return `Failed to access path stats for ${resolvedPath}: ${getErrorMessage(error)}`;
       }
     }
 

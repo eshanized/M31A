@@ -1,6 +1,9 @@
 import type { MessageBus } from '../confirmation-bus/message-bus.js';
-import fs from 'node:fs/promises';
 import path from 'node:path';
+import {
+  createUnsupportedCapabilityError,
+  getFileSystemCapabilities,
+} from '../services/fileSystemService.js';
 import {
   BaseDeclarativeTool,
   BaseToolInvocation,
@@ -172,17 +175,37 @@ class LSToolInvocation extends BaseToolInvocation<LSToolParams, ToolResult> {
     }
 
     try {
-      const stats = await fs.stat(resolvedDirPath);
+      const fsService = this.config.getFileSystemService();
+      const caps = getFileSystemCapabilities(fsService, resolvedDirPath);
+      if (!caps.stat || typeof fsService.stat !== 'function') {
+        const err = createUnsupportedCapabilityError('stat', resolvedDirPath);
+        return this.errorResult(
+          err.message,
+          'Filesystem backend does not support directory metadata.',
+          ToolErrorType.LS_EXECUTION_ERROR,
+        );
+      }
+      if (!caps.readdir || typeof fsService.readDir !== 'function') {
+        const err = createUnsupportedCapabilityError(
+          'readdir',
+          resolvedDirPath,
+        );
+        return this.errorResult(
+          err.message,
+          'Filesystem backend does not support directory listing.',
+          ToolErrorType.LS_EXECUTION_ERROR,
+        );
+      }
+
+      const stats = await fsService.stat(resolvedDirPath);
       if (!stats) {
-        // fs.statSync throws on non-existence, so this check might be redundant
-        // but keeping for clarity. Error message adjusted.
         return this.errorResult(
           `Error: Directory not found or inaccessible: ${resolvedDirPath}`,
           `Directory not found or inaccessible.`,
           ToolErrorType.FILE_NOT_FOUND,
         );
       }
-      if (!stats.isDirectory()) {
+      if (!stats.isDirectory) {
         return this.errorResult(
           `Error: Path is not a directory: ${resolvedDirPath}`,
           `Path is not a directory.`,
@@ -190,7 +213,7 @@ class LSToolInvocation extends BaseToolInvocation<LSToolParams, ToolResult> {
         );
       }
 
-      const files = await fs.readdir(resolvedDirPath);
+      const files = await fsService.readDir(resolvedDirPath);
       if (files.length === 0) {
         // Changed error message to be more neutral for LLM
         return {
@@ -236,14 +259,18 @@ class LSToolInvocation extends BaseToolInvocation<LSToolParams, ToolResult> {
         }
 
         try {
-          const stats = await fs.stat(fullPath);
-          const isDir = stats.isDirectory();
+          const entryCaps = getFileSystemCapabilities(fsService, fullPath);
+          if (!entryCaps.stat || typeof fsService.stat !== 'function') {
+            continue;
+          }
+          const entryStats = await fsService.stat(fullPath);
+          const isDir = entryStats.isDirectory;
           entries.push({
             name: path.basename(fullPath),
             path: fullPath,
             isDirectory: isDir,
-            size: isDir ? 0 : stats.size,
-            modifiedTime: stats.mtime,
+            size: isDir ? 0 : entryStats.size,
+            modifiedTime: entryStats.mtime ?? new Date(entryStats.mtimeMs ?? 0),
           });
         } catch (error) {
           // Log error internally but don't fail the whole listing
