@@ -12,6 +12,7 @@ import os from 'node:os';
 import type { Config } from '../config/config.js';
 import { M31A_IGNORE_FILE_NAME } from '../config/constants.js';
 import { createMockWorkspaceContext } from '../test-utils/mockWorkspaceContext.js';
+import { StandardFileSystemService } from '../services/fileSystemService.js';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { PassThrough, Readable } from 'node:stream';
 import EventEmitter from 'node:events';
@@ -105,6 +106,7 @@ function createMockConfig(
 ) {
   const config = {
     getTargetDir: () => rootDir,
+    getFileSystemService: () => new StandardFileSystemService(),
     getWorkspaceContext: () =>
       createMockWorkspaceContext(rootDir, workspaceDirs),
     getDebugMode: () => false,

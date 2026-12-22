@@ -723,6 +723,21 @@ export class RipGrepTool extends BaseDeclarativeTool<
       if (validationError) {
         return validationError;
       }
+
+      // Preserve synchronous existence/type validation for the local host backend
+      if (fsService instanceof StandardFileSystemService) {
+        try {
+          const stats = fsService.statSync(resolvedPath);
+          if (!stats.isDirectory && !stats.isFile) {
+            return `Path is not a valid directory or file: ${resolvedPath}`;
+          }
+        } catch (error: unknown) {
+          if (isNodeError(error) && error.code === 'ENOENT') {
+            return `Path does not exist: ${resolvedPath}`;
+          }
+          return `Failed to access path stats for ${resolvedPath}: ${getErrorMessage(error)}`;
+        }
+      }
     }
 
     return null; // Parameters are valid
