@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { EventEmitter } from 'node:events';
-import commandExists from 'command-exists';
+import { isBinaryAvailableAsync } from '../utils/binaryCheck.js';
 import { debugLogger } from '../utils/debugLogger.js';
 import { homedir, M31A_DIR } from '../utils/paths.js';
 import type {
@@ -57,12 +57,7 @@ export class WhisperTranscriptionProvider
    * Checks if `whisper-stream` is available on the system.
    */
   static async isAvailable(): Promise<boolean> {
-    try {
-      await commandExists('whisper-stream');
-      return true;
-    } catch {
-      return false;
-    }
+    return isBinaryAvailableAsync('whisper-stream');
   }
 
   async connect(): Promise<void> {

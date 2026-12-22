@@ -17,7 +17,7 @@ import {
 } from '@a2a-js/sdk/client';
 import { GrpcTransportFactory } from '@a2a-js/sdk/client/grpc';
 import * as grpc from '@grpc/grpc-js';
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'node:crypto';
 import { Agent as UndiciAgent, ProxyAgent } from 'undici';
 import { normalizeAgentCard } from './a2aUtils.js';
 import { ApiKeyAuthProvider } from './auth-provider/api-key-provider.js';
@@ -219,7 +219,7 @@ export class A2AClientManager {
       message: {
         kind: 'message',
         role: 'user',
-        messageId: uuidv4(),
+        messageId: randomUUID(),
         parts: [{ kind: 'text', text: message }],
         contextId: options?.contextId,
         taskId: options?.taskId,

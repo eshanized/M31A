@@ -18,8 +18,39 @@ import stripJsonComments from 'strip-json-comments';
 import os from 'node:os';
 import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
-import dotenv from 'dotenv';
 import { M31A_DIR } from '@m31a/core';
+
+/**
+ * Loads KEY=value pairs from a .env file into process.env without
+ * overriding variables that are already set. Silently ignores errors.
+ */
+function loadEnvFileQuiet(filePath) {
+  let content;
+  try {
+    content = readFileSync(filePath, 'utf-8');
+  } catch {
+    return;
+  }
+  for (const rawLine of content.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const unquoted = line.startsWith('export ')
+      ? line.slice(7).trimStart()
+      : line;
+    const eqIndex = unquoted.indexOf('=');
+    if (eqIndex === -1) continue;
+    const key = unquoted.slice(0, eqIndex).trim();
+    if (!/^[\w.-]+$/.test(key) || key in process.env) continue;
+    let value = unquoted.slice(eqIndex + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"') && value.length > 1) ||
+      (value.startsWith("'") && value.endsWith("'") && value.length > 1)
+    ) {
+      value = value.slice(1, -1);
+    }
+    process.env[key] = value;
+  }
+}
 
 const argv = yargs(hideBin(process.argv)).option('q', {
   alias: 'quiet',
@@ -49,10 +80,10 @@ if (!m31aSandbox) {
     const m31aEnv = join(currentDir, M31A_DIR, '.env');
     const regularEnv = join(currentDir, '.env');
     if (existsSync(m31aEnv)) {
-      dotenv.config({ path: m31aEnv, quiet: true });
+      loadEnvFileQuiet(m31aEnv);
       break;
     } else if (existsSync(regularEnv)) {
-      dotenv.config({ path: regularEnv, quiet: true });
+      loadEnvFileQuiet(regularEnv);
       break;
     }
     const parentDir = dirname(currentDir);

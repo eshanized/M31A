@@ -30,10 +30,29 @@ vi.mock('@m31a/core', () => ({
   },
 }));
 
-const latestVersion = vi.hoisted(() => vi.fn());
-vi.mock('latest-version', () => ({
-  default: latestVersion,
-}));
+const fetchMock = vi.hoisted(() => vi.fn());
+
+function mockLatestVersion(version: string): void {
+  fetchMock.mockResolvedValue({
+    ok: true,
+    json: async () => ({ version }),
+  });
+}
+
+function mockLatestVersionByTag(versions: {
+  nightly?: string;
+  latest?: string;
+}): void {
+  fetchMock.mockImplementation(async (url: string) => {
+    const version = url.endsWith('/nightly')
+      ? versions.nightly
+      : versions.latest;
+    return {
+      ok: true,
+      json: async () => ({ version }),
+    };
+  });
+}
 
 describe('checkForUpdates', () => {
   let mockSettings: LoadedSettings;
@@ -41,6 +60,7 @@ describe('checkForUpdates', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.resetAllMocks();
+    vi.stubGlobal('fetch', fetchMock);
     // Clear DEV environment variable before each test
     delete process.env['DEV'];
 
@@ -55,6 +75,7 @@ describe('checkForUpdates', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -63,7 +84,7 @@ describe('checkForUpdates', () => {
     const result = await checkForUpdates(mockSettings);
     expect(result).toBeNull();
     expect(getPackageJson).not.toHaveBeenCalled();
-    expect(latestVersion).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('should return null when running from source (DEV=true)', async () => {
@@ -72,11 +93,11 @@ describe('checkForUpdates', () => {
       name: 'test-package',
       version: '1.0.0',
     });
-    latestVersion.mockResolvedValue('1.1.0');
+    mockLatestVersion('1.1.0');
     const result = await checkForUpdates(mockSettings);
     expect(result).toBeNull();
     expect(getPackageJson).not.toHaveBeenCalled();
-    expect(latestVersion).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('should return null if package.json is missing', async () => {
@@ -90,7 +111,7 @@ describe('checkForUpdates', () => {
       name: 'test-package',
       version: '1.0.0',
     });
-    latestVersion.mockResolvedValue('1.0.0');
+    mockLatestVersion('1.0.0');
     const result = await checkForUpdates(mockSettings);
     expect(result).toBeNull();
   });
@@ -100,7 +121,7 @@ describe('checkForUpdates', () => {
       name: 'test-package',
       version: '1.0.0',
     });
-    latestVersion.mockResolvedValue('1.1.0');
+    mockLatestVersion('1.1.0');
 
     const result = await checkForUpdates(mockSettings);
     expect(result?.message).toContain('1.0.0 -> 1.1.0');
@@ -114,7 +135,7 @@ describe('checkForUpdates', () => {
       name: 'test-package',
       version: '1.0.0',
     });
-    latestVersion.mockResolvedValue('1.0.0');
+    mockLatestVersion('1.0.0');
     const result = await checkForUpdates(mockSettings);
     expect(result).toBeNull();
   });
@@ -124,17 +145,17 @@ describe('checkForUpdates', () => {
       name: 'test-package',
       version: '1.1.0',
     });
-    latestVersion.mockResolvedValue('1.0.0');
+    mockLatestVersion('1.0.0');
     const result = await checkForUpdates(mockSettings);
     expect(result).toBeNull();
   });
 
-  it('should return null if latestVersion rejects', async () => {
+  it('should return null if fetch rejects', async () => {
     getPackageJson.mockResolvedValue({
       name: 'test-package',
       version: '1.0.0',
     });
-    latestVersion.mockRejectedValue(new Error('Timeout'));
+    fetchMock.mockRejectedValue(new Error('Timeout'));
 
     const result = await checkForUpdates(mockSettings);
     expect(result).toBeNull();
@@ -153,11 +174,9 @@ describe('checkForUpdates', () => {
         version: '1.2.3-nightly.1',
       });
 
-      latestVersion.mockImplementation(async (name, options) => {
-        if (options?.version === 'nightly') {
-          return '1.2.3-nightly.2';
-        }
-        return '1.2.3';
+      mockLatestVersionByTag({
+        nightly: '1.2.3-nightly.2',
+        latest: '1.2.3',
       });
 
       const result = await checkForUpdates(mockSettings);
@@ -173,7 +192,7 @@ describe('checkForUpdates', () => {
         version: '1.0.0',
       });
       // latest points to a nightly that is semver-greater
-      latestVersion.mockResolvedValue('1.1.0-nightly.1');
+      mockLatestVersion('1.1.0-nightly.1');
 
       const result = await checkForUpdates(mockSettings);
       expect(result).toBeNull();
@@ -185,7 +204,7 @@ describe('checkForUpdates', () => {
         version: '1.0.0',
       });
       // latest points to a preview that is semver-greater
-      latestVersion.mockResolvedValue('1.1.0-preview.1');
+      mockLatestVersion('1.1.0-preview.1');
 
       const result = await checkForUpdates(mockSettings);
       expect(result).toBeNull();
@@ -196,7 +215,7 @@ describe('checkForUpdates', () => {
         name: 'test-package',
         version: '1.0.0',
       });
-      latestVersion.mockResolvedValue('1.1.0');
+      mockLatestVersion('1.1.0');
 
       const result = await checkForUpdates(mockSettings);
       expect(result?.update.latest).toBe('1.1.0');
@@ -207,11 +226,9 @@ describe('checkForUpdates', () => {
         name: 'test-package',
         version: '1.0.0-nightly.1',
       });
-      latestVersion.mockImplementation(async (name, options) => {
-        if (options?.version === 'nightly') {
-          return '1.0.0-nightly.1'; // No nightly update
-        }
-        return '1.1.0'; // Stable update available
+      mockLatestVersionByTag({
+        nightly: '1.0.0-nightly.1', // No nightly update
+        latest: '1.1.0', // Stable update available
       });
 
       const result = await checkForUpdates(mockSettings);
@@ -223,7 +240,7 @@ describe('checkForUpdates', () => {
         name: 'test-package',
         version: '1.0.0-preview.1',
       });
-      latestVersion.mockResolvedValue('1.1.0');
+      mockLatestVersion('1.1.0');
 
       const result = await checkForUpdates(mockSettings);
       expect(result?.update.latest).toBe('1.1.0');

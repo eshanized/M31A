@@ -1,4 +1,3 @@
-import latestVersion from 'latest-version';
 import semver from 'semver';
 import {
   getPackageJson,
@@ -14,6 +13,34 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 export const FETCH_TIMEOUT_MS = 2000;
+
+/**
+ * Fetches the latest published version of an npm package for a dist-tag
+ * (e.g. 'latest' or 'nightly') from the npm registry.
+ */
+async function fetchLatestVersion(
+  name: string,
+  tag = 'latest',
+): Promise<string> {
+  const response = await fetch(
+    `https://registry.npmjs.org/${encodeURIComponent(name)}/${encodeURIComponent(tag)}`,
+    { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) },
+  );
+  if (!response.ok) {
+    throw new Error(
+      `npm registry responded ${response.status} for ${name}@${tag}`,
+    );
+  }
+  const data: unknown = await response.json();
+  const version =
+    typeof data === 'object' && data !== null && 'version' in data
+      ? data.version
+      : undefined;
+  if (typeof version !== 'string') {
+    throw new Error(`npm registry response for ${name}@${tag} has no version`);
+  }
+  return version;
+}
 
 // Replicating the bits of UpdateInfo we need from update-notifier
 export interface UpdateInfo {
@@ -69,8 +96,8 @@ export async function checkForUpdates(
 
     if (isNightly) {
       const [nightlyUpdate, latestUpdate] = await Promise.all([
-        latestVersion(name, { version: 'nightly' }),
-        latestVersion(name),
+        fetchLatestVersion(name, 'nightly'),
+        fetchLatestVersion(name),
       ]);
 
       const bestUpdate = getBestAvailableUpdate(nightlyUpdate, latestUpdate);
@@ -89,7 +116,7 @@ export async function checkForUpdates(
         };
       }
     } else {
-      const latestUpdate = await latestVersion(name);
+      const latestUpdate = await fetchLatestVersion(name);
       if (!latestUpdate) {
         return null;
       }

@@ -1,7 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { platform } from 'node:os';
-import * as dotenv from 'dotenv';
 import process from 'node:process';
 import {
   CoreEvent,
@@ -703,6 +702,47 @@ function findEnvFile(
   }
 }
 
+/**
+ * Parses .env file content into key/value pairs. Supports comments, blank
+ * lines, an optional `export` prefix, single- and double-quoted values
+ * (including multiline values and `\n`/`\r` escapes in double quotes), and
+ * trailing inline comments on unquoted values.
+ */
+function parseEnvContent(content: string): Record<string, string> {
+  const result: Record<string, string> = {};
+  const lines = content.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    let line = lines[i].trim();
+    if (!line || line.startsWith('#')) continue;
+    if (line.startsWith('export ')) line = line.slice(7).trimStart();
+    const eqIndex = line.indexOf('=');
+    if (eqIndex === -1) continue;
+    const key = line.slice(0, eqIndex).trim();
+    if (!/^[\w.-]+$/.test(key)) continue;
+    let value = line.slice(eqIndex + 1).trim();
+    const quote =
+      value.startsWith('"') || value.startsWith("'") ? value[0] : null;
+    if (quote) {
+      let closingIndex = value.indexOf(quote, 1);
+      while (closingIndex === -1 && i + 1 < lines.length) {
+        i++;
+        value += '\n' + lines[i];
+        closingIndex = value.indexOf(quote, 1);
+      }
+      value =
+        closingIndex === -1 ? value.slice(1) : value.slice(1, closingIndex);
+      if (quote === '"') {
+        value = value.replace(/\\n/g, '\n').replace(/\\r/g, '\r');
+      }
+    } else {
+      const commentIndex = value.indexOf(' #');
+      if (commentIndex !== -1) value = value.slice(0, commentIndex).trimEnd();
+    }
+    result[key] = value;
+  }
+  return result;
+}
+
 export function loadEnvironment(
   settings: Settings,
   workspaceDir: string,
@@ -727,7 +767,7 @@ export function loadEnvironment(
     // This avoids modifying environment variables that were already set from the shell.
     try {
       const envFileContent = fs.readFileSync(envFilePath, 'utf-8');
-      const parsedEnv = dotenv.parse(envFileContent);
+      const parsedEnv = parseEnvContent(envFileContent);
 
       const excludedVars =
         settings?.advanced?.excludedEnvVars || DEFAULT_EXCLUDED_ENV_VARS;
@@ -757,7 +797,7 @@ export function loadEnvironment(
         }
       }
     } catch {
-      // Errors are ignored to match the behavior of `dotenv.config({ quiet: true })`.
+      // Errors are ignored, matching the previous fire-and-forget behavior.
     }
   }
 }

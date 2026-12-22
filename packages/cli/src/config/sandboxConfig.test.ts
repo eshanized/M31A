@@ -1,5 +1,4 @@
-import { getPackageJson } from '@m31a/core';
-import commandExists from 'command-exists';
+import { getPackageJson, isBinaryAvailable } from '@m31a/core';
 import * as os from 'node:os';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadSandboxConfig } from './sandboxConfig.js';
@@ -10,21 +9,12 @@ vi.mock('@m31a/core', async (importOriginal) => {
   return {
     ...(actual as object),
     getPackageJson: vi.fn(),
+    isBinaryAvailable: vi.fn(),
     FatalSandboxError: class extends Error {
       constructor(message: string) {
         super(message);
         this.name = 'FatalSandboxError';
       }
-    },
-  };
-});
-
-vi.mock('command-exists', () => {
-  const sync = vi.fn();
-  return {
-    sync,
-    default: {
-      sync,
     },
   };
 });
@@ -38,7 +28,7 @@ vi.mock('node:os', async (importOriginal) => {
 });
 
 const mockedGetPackageJson = vi.mocked(getPackageJson);
-const mockedCommandExistsSync = vi.mocked(commandExists.sync);
+const mockedIsBinaryAvailable = vi.mocked(isBinaryAvailable);
 const mockedOsPlatform = vi.mocked(os.platform);
 
 describe('loadSandboxConfig', () => {
@@ -82,7 +72,7 @@ describe('loadSandboxConfig', () => {
   describe('with M31A_SANDBOX environment variable', () => {
     it('should use docker if M31A_SANDBOX=docker and it exists', async () => {
       process.env['M31A_SANDBOX'] = 'docker';
-      mockedCommandExistsSync.mockReturnValue(true);
+      mockedIsBinaryAvailable.mockReturnValue(true);
       const config = await loadSandboxConfig({}, {});
       expect(config).toEqual({
         enabled: true,
@@ -91,7 +81,7 @@ describe('loadSandboxConfig', () => {
         command: 'docker',
         image: 'default/image',
       });
-      expect(mockedCommandExistsSync).toHaveBeenCalledWith('docker');
+      expect(mockedIsBinaryAvailable).toHaveBeenCalledWith('docker');
     });
 
     it('should throw if M31A_SANDBOX is an invalid command', async () => {
@@ -103,7 +93,7 @@ describe('loadSandboxConfig', () => {
 
     it('should throw if M31A_SANDBOX command does not exist', async () => {
       process.env['M31A_SANDBOX'] = 'docker';
-      mockedCommandExistsSync.mockReturnValue(false);
+      mockedIsBinaryAvailable.mockReturnValue(false);
       await expect(loadSandboxConfig({}, {})).rejects.toThrow(
         "Missing sandbox command 'docker' (from M31A_SANDBOX)",
       );
@@ -111,7 +101,7 @@ describe('loadSandboxConfig', () => {
 
     it('should use lxc if M31A_SANDBOX=lxc and it exists', async () => {
       process.env['M31A_SANDBOX'] = 'lxc';
-      mockedCommandExistsSync.mockReturnValue(true);
+      mockedIsBinaryAvailable.mockReturnValue(true);
       const config = await loadSandboxConfig({}, {});
       expect(config).toEqual({
         enabled: true,
@@ -120,12 +110,12 @@ describe('loadSandboxConfig', () => {
         command: 'lxc',
         image: 'default/image',
       });
-      expect(mockedCommandExistsSync).toHaveBeenCalledWith('lxc');
+      expect(mockedIsBinaryAvailable).toHaveBeenCalledWith('lxc');
     });
 
     it('should throw if M31A_SANDBOX=lxc but lxc command does not exist', async () => {
       process.env['M31A_SANDBOX'] = 'lxc';
-      mockedCommandExistsSync.mockReturnValue(false);
+      mockedIsBinaryAvailable.mockReturnValue(false);
       await expect(loadSandboxConfig({}, {})).rejects.toThrow(
         "Missing sandbox command 'lxc' (from M31A_SANDBOX)",
       );
@@ -135,7 +125,7 @@ describe('loadSandboxConfig', () => {
   describe('with sandbox: true', () => {
     it('should use sandbox-exec on darwin if available', async () => {
       mockedOsPlatform.mockReturnValue('darwin');
-      mockedCommandExistsSync.mockImplementation(
+      mockedIsBinaryAvailable.mockImplementation(
         (cmd) => cmd === 'sandbox-exec',
       );
       const config = await loadSandboxConfig({}, { sandbox: true });
@@ -150,7 +140,7 @@ describe('loadSandboxConfig', () => {
 
     it('should prefer sandbox-exec over docker on darwin', async () => {
       mockedOsPlatform.mockReturnValue('darwin');
-      mockedCommandExistsSync.mockReturnValue(true); // all commands exist
+      mockedIsBinaryAvailable.mockReturnValue(true); // all commands exist
       const config = await loadSandboxConfig({}, { sandbox: true });
       expect(config).toEqual({
         enabled: true,
@@ -163,7 +153,7 @@ describe('loadSandboxConfig', () => {
 
     it('should use docker if available and sandbox is true', async () => {
       mockedOsPlatform.mockReturnValue('linux');
-      mockedCommandExistsSync.mockImplementation((cmd) => cmd === 'docker');
+      mockedIsBinaryAvailable.mockImplementation((cmd) => cmd === 'docker');
       const config = await loadSandboxConfig({ tools: { sandbox: true } }, {});
       expect(config).toEqual({
         enabled: true,
@@ -176,7 +166,7 @@ describe('loadSandboxConfig', () => {
 
     it('should use podman if available and docker is not', async () => {
       mockedOsPlatform.mockReturnValue('linux');
-      mockedCommandExistsSync.mockImplementation((cmd) => cmd === 'podman');
+      mockedIsBinaryAvailable.mockImplementation((cmd) => cmd === 'podman');
       const config = await loadSandboxConfig({}, { sandbox: true });
       expect(config).toEqual({
         enabled: true,
@@ -189,7 +179,7 @@ describe('loadSandboxConfig', () => {
 
     it('should throw if sandbox: true but no command is found', async () => {
       mockedOsPlatform.mockReturnValue('linux');
-      mockedCommandExistsSync.mockReturnValue(false);
+      mockedIsBinaryAvailable.mockReturnValue(false);
       await expect(loadSandboxConfig({}, { sandbox: true })).rejects.toThrow(
         'M31A_SANDBOX is true but failed to determine command for sandbox; ' +
           'install docker or podman or specify command in M31A_SANDBOX',
@@ -199,7 +189,7 @@ describe('loadSandboxConfig', () => {
 
   describe("with sandbox: 'command'", () => {
     it('should use the specified command if it exists', async () => {
-      mockedCommandExistsSync.mockReturnValue(true);
+      mockedIsBinaryAvailable.mockReturnValue(true);
       const config = await loadSandboxConfig({}, { sandbox: 'podman' });
       expect(config).toEqual({
         enabled: true,
@@ -208,11 +198,11 @@ describe('loadSandboxConfig', () => {
         command: 'podman',
         image: 'default/image',
       });
-      expect(mockedCommandExistsSync).toHaveBeenCalledWith('podman');
+      expect(mockedIsBinaryAvailable).toHaveBeenCalledWith('podman');
     });
 
     it('should throw if the specified command does not exist', async () => {
-      mockedCommandExistsSync.mockReturnValue(false);
+      mockedIsBinaryAvailable.mockReturnValue(false);
       await expect(
         loadSandboxConfig({}, { sandbox: 'podman' }),
       ).rejects.toThrow("Missing sandbox command 'podman' (from M31A_SANDBOX)");
@@ -231,7 +221,7 @@ describe('loadSandboxConfig', () => {
     it('should use image from M31A_SANDBOX_IMAGE env var if set', async () => {
       process.env['M31A_SANDBOX_IMAGE'] = 'env/image';
       process.env['M31A_SANDBOX'] = 'docker';
-      mockedCommandExistsSync.mockReturnValue(true);
+      mockedIsBinaryAvailable.mockReturnValue(true);
       const config = await loadSandboxConfig({}, {});
       expect(config).toEqual({
         enabled: true,
@@ -244,7 +234,7 @@ describe('loadSandboxConfig', () => {
 
     it('should use image from package.json if env var is not set', async () => {
       process.env['M31A_SANDBOX'] = 'docker';
-      mockedCommandExistsSync.mockReturnValue(true);
+      mockedIsBinaryAvailable.mockReturnValue(true);
       const config = await loadSandboxConfig({}, {});
       expect(config).toEqual({
         enabled: true,
@@ -258,7 +248,7 @@ describe('loadSandboxConfig', () => {
     it('should return undefined if command is found but no image is configured', async () => {
       mockedGetPackageJson.mockResolvedValue({}); // no sandboxImageUri
       process.env['M31A_SANDBOX'] = 'docker';
-      mockedCommandExistsSync.mockReturnValue(true);
+      mockedIsBinaryAvailable.mockReturnValue(true);
       const config = await loadSandboxConfig({}, {});
       expect(config).toBeUndefined();
     });
@@ -267,7 +257,7 @@ describe('loadSandboxConfig', () => {
   describe('truthy/falsy sandbox values', () => {
     beforeEach(() => {
       mockedOsPlatform.mockReturnValue('linux');
-      mockedCommandExistsSync.mockImplementation((cmd) => cmd === 'docker');
+      mockedIsBinaryAvailable.mockImplementation((cmd) => cmd === 'docker');
     });
 
     it.each([true, 'true', '1'])(
@@ -297,7 +287,7 @@ describe('loadSandboxConfig', () => {
   describe('with SandboxConfig object in settings', () => {
     beforeEach(() => {
       mockedOsPlatform.mockReturnValue('linux');
-      mockedCommandExistsSync.mockImplementation((cmd) => cmd === 'docker');
+      mockedIsBinaryAvailable.mockImplementation((cmd) => cmd === 'docker');
     });
 
     it('should support object structure with enabled: true', async () => {
@@ -323,7 +313,7 @@ describe('loadSandboxConfig', () => {
     });
 
     it('should support object structure with explicit command', async () => {
-      mockedCommandExistsSync.mockImplementation((cmd) => cmd === 'podman');
+      mockedIsBinaryAvailable.mockImplementation((cmd) => cmd === 'podman');
       const config = await loadSandboxConfig(
         {
           tools: {
@@ -393,7 +383,7 @@ describe('loadSandboxConfig', () => {
   describe('with sandbox: runsc (gVisor)', () => {
     beforeEach(() => {
       mockedOsPlatform.mockReturnValue('linux');
-      mockedCommandExistsSync.mockReturnValue(true);
+      mockedIsBinaryAvailable.mockReturnValue(true);
     });
 
     it('should use runsc via CLI argument on Linux', async () => {
@@ -406,8 +396,8 @@ describe('loadSandboxConfig', () => {
         command: 'runsc',
         image: 'default/image',
       });
-      expect(mockedCommandExistsSync).toHaveBeenCalledWith('runsc');
-      expect(mockedCommandExistsSync).toHaveBeenCalledWith('docker');
+      expect(mockedIsBinaryAvailable).toHaveBeenCalledWith('runsc');
+      expect(mockedIsBinaryAvailable).toHaveBeenCalledWith('docker');
     });
 
     it('should use runsc via M31A_SANDBOX environment variable', async () => {
@@ -421,8 +411,8 @@ describe('loadSandboxConfig', () => {
         command: 'runsc',
         image: 'default/image',
       });
-      expect(mockedCommandExistsSync).toHaveBeenCalledWith('runsc');
-      expect(mockedCommandExistsSync).toHaveBeenCalledWith('docker');
+      expect(mockedIsBinaryAvailable).toHaveBeenCalledWith('runsc');
+      expect(mockedIsBinaryAvailable).toHaveBeenCalledWith('docker');
     });
 
     it('should use runsc via settings file', async () => {
@@ -438,8 +428,8 @@ describe('loadSandboxConfig', () => {
         command: 'runsc',
         image: 'default/image',
       });
-      expect(mockedCommandExistsSync).toHaveBeenCalledWith('runsc');
-      expect(mockedCommandExistsSync).toHaveBeenCalledWith('docker');
+      expect(mockedIsBinaryAvailable).toHaveBeenCalledWith('runsc');
+      expect(mockedIsBinaryAvailable).toHaveBeenCalledWith('docker');
     });
 
     it('should prioritize M31A_SANDBOX over CLI and settings', async () => {
@@ -475,7 +465,7 @@ describe('loadSandboxConfig', () => {
     });
 
     it('should throw if runsc binary not found', async () => {
-      mockedCommandExistsSync.mockReturnValue(false);
+      mockedIsBinaryAvailable.mockReturnValue(false);
 
       await expect(loadSandboxConfig({}, { sandbox: 'runsc' })).rejects.toThrow(
         "Missing sandbox command 'runsc' (from M31A_SANDBOX)",
@@ -483,7 +473,7 @@ describe('loadSandboxConfig', () => {
     });
 
     it('should throw if Docker not available (runsc requires Docker)', async () => {
-      mockedCommandExistsSync.mockImplementation((cmd) => cmd === 'runsc');
+      mockedIsBinaryAvailable.mockImplementation((cmd) => cmd === 'runsc');
 
       await expect(loadSandboxConfig({}, { sandbox: 'runsc' })).rejects.toThrow(
         "runsc (gVisor) requires Docker. Install Docker, or use sandbox: 'docker'.",
@@ -491,7 +481,7 @@ describe('loadSandboxConfig', () => {
     });
 
     it('should NOT auto-detect runsc when both runsc and docker available', async () => {
-      mockedCommandExistsSync.mockImplementation(
+      mockedIsBinaryAvailable.mockImplementation(
         (cmd) => cmd === 'runsc' || cmd === 'docker',
       );
 

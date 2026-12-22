@@ -1,9 +1,9 @@
 import {
   getPackageJson,
+  isBinaryAvailable,
   type SandboxConfig,
   FatalSandboxError,
 } from '@m31a/core';
-import commandExists from 'command-exists';
 import * as os from 'node:os';
 import type { Settings } from './settings.js';
 import { fileURLToPath } from 'node:url';
@@ -78,13 +78,13 @@ function getSandboxCommand(
     }
 
     // confirm that specified command exists (unless it's built-in)
-    if (sandbox !== 'windows-native' && !commandExists.sync(sandbox)) {
+    if (sandbox !== 'windows-native' && !isBinaryAvailable(sandbox)) {
       throw new FatalSandboxError(
         `Missing sandbox command '${sandbox}' (from M31A_SANDBOX)`,
       );
     }
     // runsc uses Docker with --runtime=runsc; both must be available (prioritize runsc when explicitly chosen)
-    if (sandbox === 'runsc' && !commandExists.sync('docker')) {
+    if (sandbox === 'runsc' && !isBinaryAvailable('docker')) {
       throw new FatalSandboxError(
         "runsc (gVisor) requires Docker. Install Docker, or use sandbox: 'docker'.",
       );
@@ -95,11 +95,11 @@ function getSandboxCommand(
   // look for seatbelt, docker, or podman, in that order
   // for container-based sandboxing, require sandbox to be enabled explicitly
   // note: runsc is NOT auto-detected, it must be explicitly specified
-  if (os.platform() === 'darwin' && commandExists.sync('sandbox-exec')) {
+  if (os.platform() === 'darwin' && isBinaryAvailable('sandbox-exec')) {
     return 'sandbox-exec';
-  } else if (commandExists.sync('docker') && sandbox === true) {
+  } else if (isBinaryAvailable('docker') && sandbox === true) {
     return 'docker';
-  } else if (commandExists.sync('podman') && sandbox === true) {
+  } else if (isBinaryAvailable('podman') && sandbox === true) {
     return 'podman';
   }
 

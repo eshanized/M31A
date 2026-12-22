@@ -1,8 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { TestRig } from './test-helper.js';
-import { WhisperModelManager, WhisperTranscriptionProvider } from '@m31a/core';
+import {
+  WhisperModelManager,
+  WhisperTranscriptionProvider,
+  isBinaryAvailable,
+} from '@m31a/core';
 import * as fs from 'node:fs';
-import commandExists from 'command-exists';
 
 describe('Voice Mode Integration', () => {
   let rig: TestRig;
@@ -40,9 +43,7 @@ describe('Voice Mode Integration', () => {
 
   it('should initialize WhisperTranscriptionProvider and handle process', async () => {
     // Skip this test if whisper-stream is not installed (typical for CI)
-    try {
-      await commandExists('whisper-stream');
-    } catch {
+    if (!isBinaryAvailable('whisper-stream')) {
       console.log(
         'Skipping Whisper transcription test: whisper-stream not found',
       );

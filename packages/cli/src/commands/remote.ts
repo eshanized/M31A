@@ -5,10 +5,14 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, openSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
-import commandExists from 'command-exists';
 import prompts from 'prompts';
 import type { Argv, CommandModule } from 'yargs';
-import { tildeifyPath, writeToStderr, writeToStdout } from '@m31a/core';
+import {
+  isBinaryAvailable,
+  tildeifyPath,
+  writeToStderr,
+  writeToStdout,
+} from '@m31a/core';
 import { validateAuthMethod } from '../config/auth.js';
 import { loadSettings } from '../config/settings.js';
 import { getIconGlyph, resolveCliIconMode } from '../ui/icons/index.js';
@@ -120,7 +124,7 @@ async function spawnDetachedGateway(options: {
 
 function detectTunnelTool(): string | undefined {
   for (const bin of ['cloudflared', 'tailscale', 'caddy', 'nginx']) {
-    if (commandExists.sync(bin)) {
+    if (isBinaryAvailable(bin)) {
       return bin;
     }
   }

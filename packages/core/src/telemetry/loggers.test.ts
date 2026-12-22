@@ -96,14 +96,6 @@ import { makeFakeConfig } from '../test-utils/config.js';
 import { InstallationManager } from '../utils/installationManager.js';
 import { AgentTerminateMode } from '../agents/types.js';
 
-vi.mock('systeminformation', () => ({
-  default: {
-    graphics: vi.fn().mockResolvedValue({
-      controllers: [{ model: 'Mock GPU' }],
-    }),
-  },
-}));
-
 describe('loggers', () => {
   const mockLogger = {
     emit: vi.fn(),

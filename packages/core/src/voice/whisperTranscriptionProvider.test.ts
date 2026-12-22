@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { WhisperTranscriptionProvider } from './whisperTranscriptionProvider.js';
-import commandExists from 'command-exists';
+import { isBinaryAvailableAsync } from '../utils/binaryCheck.js';
 
-vi.mock('command-exists', () => ({
-  default: vi.fn(),
+vi.mock('../utils/binaryCheck.js', () => ({
+  isBinaryAvailableAsync: vi.fn(),
 }));
 
 describe('WhisperTranscriptionProvider', () => {
@@ -12,7 +12,7 @@ describe('WhisperTranscriptionProvider', () => {
   });
 
   it('should throw a friendly error if whisper-stream is not available', async () => {
-    vi.mocked(commandExists).mockRejectedValue(new Error('not found'));
+    vi.mocked(isBinaryAvailableAsync).mockResolvedValue(false);
 
     const provider = new WhisperTranscriptionProvider({
       modelPath: 'test-model.bin',
