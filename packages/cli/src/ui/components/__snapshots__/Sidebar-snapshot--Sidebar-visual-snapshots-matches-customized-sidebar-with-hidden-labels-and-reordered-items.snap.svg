@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="207" viewBox="0 0 920 207">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="920" height="207" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="0" y="2" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="2" fill="#8ccf7e" textLength="18" lengthAdjust="spacingAndGlyphs"> </text>
+    <text x="36" y="2" fill="#edf2ee" textLength="36" lengthAdjust="spacingAndGlyphs" font-weight="bold">M31A</text>
+    <text x="180" y="2" fill="#5ec488" textLength="99" lengthAdjust="spacingAndGlyphs">NIM · key </text>
+    <text x="0" y="19" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="19" fill="#383d3b" textLength="261" lengthAdjust="spacingAndGlyphs">─────────────────────────────</text>
+    <text x="0" y="36" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="36" fill="#8d9893" textLength="36" lengthAdjust="spacingAndGlyphs">diff</text>
+    <text x="225" y="36" fill="#5ec488" textLength="27" lengthAdjust="spacingAndGlyphs">+42</text>
+    <text x="261" y="36" fill="#e57474" textLength="18" lengthAdjust="spacingAndGlyphs">-7</text>
+    <text x="0" y="53" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="53" fill="#8d9893" textLength="63" lengthAdjust="spacingAndGlyphs">session</text>
+    <text x="207" y="53" fill="#edf2ee" textLength="72" lengthAdjust="spacingAndGlyphs">12345678</text>
+    <text x="0" y="70" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="87" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="87" fill="#8d9893" textLength="81" lengthAdjust="spacingAndGlyphs">workspace</text>
+    <text x="0" y="104" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="104" fill="#edf2ee" textLength="216" lengthAdjust="spacingAndGlyphs">/home/dev/workspace/M31A</text>
+    <text x="0" y="121" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="138" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="155" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="155" fill="#383d3b" textLength="261" lengthAdjust="spacingAndGlyphs">─────────────────────────────</text>
+    <text x="0" y="172" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="172" fill="#8d9893" textLength="72" lengthAdjust="spacingAndGlyphs">turns: 1</text>
+    <text x="189" y="172" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">Alt+S hide</text>
+  </g>
+</svg>

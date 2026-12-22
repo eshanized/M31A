@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="290" height="54" viewBox="0 0 290 54">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="290" height="54" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="0" y="2" fill="#383d3b" textLength="270" lengthAdjust="spacingAndGlyphs">──────────────────────────────</text>
+    <text x="0" y="19" fill="#edf2ee" textLength="27" lengthAdjust="spacingAndGlyphs" font-weight="bold">MCP</text>
+    <text x="54" y="19" fill="#e6c373" textLength="216" lengthAdjust="spacingAndGlyphs">1/2 connected · 1 issues</text>
+  </g>
+</svg>

@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="394" viewBox="0 0 920 394">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="920" height="394" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="0" y="2" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="2" fill="#8ccf7e" textLength="18" lengthAdjust="spacingAndGlyphs"> </text>
+    <text x="36" y="2" fill="#edf2ee" textLength="36" lengthAdjust="spacingAndGlyphs" font-weight="bold">M31A</text>
+    <text x="108" y="2" fill="#5ec488" textLength="99" lengthAdjust="spacingAndGlyphs">NIM · key </text>
+    <text x="0" y="19" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="19" fill="#383d3b" textLength="189" lengthAdjust="spacingAndGlyphs">─────────────────────</text>
+    <text x="0" y="36" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="36" fill="#8d9893" textLength="81" lengthAdjust="spacingAndGlyphs">workspace</text>
+    <text x="0" y="53" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="53" fill="#edf2ee" textLength="162" lengthAdjust="spacingAndGlyphs">/home/.../M31A-cli</text>
+    <text x="0" y="70" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="70" fill="#8d9893" textLength="45" lengthAdjust="spacingAndGlyphs">bran…</text>
+    <text x="72" y="70" fill="#edf2ee" textLength="135" lengthAdjust="spacingAndGlyphs">feature/very-l…</text>
+    <text x="0" y="87" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="104" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="104" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">/model</text>
+    <text x="0" y="121" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="121" fill="#edf2ee" textLength="189" lengthAdjust="spacingAndGlyphs">openrouter/anthropic…</text>
+    <text x="0" y="138" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="138" fill="#8d9893" textLength="63" lengthAdjust="spacingAndGlyphs">context</text>
+    <text x="144" y="138" fill="#8d9893" textLength="63" lengthAdjust="spacingAndGlyphs">128k/1m</text>
+    <text x="0" y="155" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="172" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="172" fill="#8d9893" textLength="126" lengthAdjust="spacingAndGlyphs">api keys (1/7)</text>
+    <text x="0" y="189" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="189" fill="#edf2ee" textLength="108" lengthAdjust="spacingAndGlyphs"> NVIDIA NIM</text>
+    <text x="162" y="189" fill="#5ec488" textLength="45" lengthAdjust="spacingAndGlyphs">key </text>
+    <text x="0" y="206" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="206" fill="#8d9893" textLength="36" lengthAdjust="spacingAndGlyphs">Groq</text>
+    <text x="153" y="206" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">no key</text>
+    <text x="0" y="223" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="223" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">OpenRouter</text>
+    <text x="153" y="223" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">no key</text>
+    <text x="0" y="240" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="240" fill="#8d9893" textLength="99" lengthAdjust="spacingAndGlyphs">TokenRouter</text>
+    <text x="153" y="240" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">no key</text>
+    <text x="0" y="257" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="257" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">OrcaRouter</text>
+    <text x="153" y="257" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">no key</text>
+    <text x="0" y="274" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="274" fill="#8d9893" textLength="99" lengthAdjust="spacingAndGlyphs">RapidRouter</text>
+    <text x="153" y="274" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">no key</text>
+    <text x="0" y="291" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="291" fill="#8d9893" textLength="126" lengthAdjust="spacingAndGlyphs">Cloudflare Wo…</text>
+    <text x="153" y="291" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs">no key</text>
+    <text x="0" y="308" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="325" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="342" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="342" fill="#383d3b" textLength="189" lengthAdjust="spacingAndGlyphs">─────────────────────</text>
+    <text x="0" y="359" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="359" fill="#8d9893" textLength="72" lengthAdjust="spacingAndGlyphs">turns: 1</text>
+    <text x="117" y="359" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs">Alt+S hide</text>
+  </g>
+</svg>
