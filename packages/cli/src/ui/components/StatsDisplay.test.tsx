@@ -148,7 +148,7 @@ describe('<StatsDisplay />', () => {
     const { lastFrame } = await renderWithMockedStats(metrics);
     const output = lastFrame();
 
-    expect(output).toContain('nvidia/nemotron-3-ultra-550');
+    expect(output).toContain('qwen/qwen4-35b-a3b');
     expect(output).not.toContain('pro\u0020'); // Avoid matching parts of substrings if not intended
     expect(output).toMatchSnapshot();
   });

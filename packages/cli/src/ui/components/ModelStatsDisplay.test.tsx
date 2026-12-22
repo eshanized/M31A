@@ -384,7 +384,7 @@ describe('<ModelStatsDisplay />', () => {
     });
 
     const output = lastFrame();
-    expect(output).toContain('nvidia/nemotron-3-ultra-550b-a55b');
+    expect(output).toContain('qwen/qwen4-35b-a3b');
     expect(output).not.toContain('Metric                      pro ');
     expect(output).toMatchSnapshot();
     unmount();

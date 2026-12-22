@@ -585,7 +585,7 @@ describe('modelBrowserState', () => {
         r.kind === 'model' ? `${r.selection.providerId}:${r.model.id}` : '',
       );
       expect(freeTabKeys).toContain(
-        `${NVIDIA_NIM_PROVIDER_ID}:nvidia/nemotron-3-ultra-550b-a55b`,
+        `${NVIDIA_NIM_PROVIDER_ID}:qwen/qwen4-35b-a3b`,
       );
       expect(freeTabKeys).toContain(
         `${OPENROUTER_PROVIDER_ID}:qwen/qwen-free:free`,
@@ -593,7 +593,7 @@ describe('modelBrowserState', () => {
       expect(freeTabKeys).toContain(
         `${TOKENROUTER_PROVIDER_ID}:deepseek/deepseek-v4.1-flash-1017`,
       );
-      expect(freeTabKeys).toHaveLength(12);
+      expect(freeTabKeys).toHaveLength(11);
       expect(
         freeTabRows.some(
           (r) => r.kind === 'model' && r.model.id === 'z-ai/glm-5.3',

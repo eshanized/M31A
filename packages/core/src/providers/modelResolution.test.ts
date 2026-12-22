@@ -28,12 +28,12 @@ describe('provider-aware model resolution', () => {
         resolveModelForProvider(alias, { providerId: 'nvidia-nim' }),
       ).toEqual({
         providerId: 'nvidia-nim',
-        modelId: 'nvidia/nemotron-3-ultra-550b-a55b',
+        modelId: 'qwen/qwen4-35b-a3b',
       });
       // Unspecified provider defaults to NIM for backward compatibility.
       expect(resolveModelForProvider(alias)).toEqual({
         providerId: 'nvidia-nim',
-        modelId: 'nvidia/nemotron-3-ultra-550b-a55b',
+        modelId: 'qwen/qwen4-35b-a3b',
       });
     }
   });
@@ -152,9 +152,7 @@ describe('resolveModel with provider context', () => {
 
   it('keeps legacy NIM mapping when provider is NIM', () => {
     const config = providerConfig('nvidia-nim', '');
-    expect(resolveModel('auto', config as Config)).toBe(
-      'nvidia/nemotron-3-ultra-550b-a55b',
-    );
+    expect(resolveModel('auto', config as Config)).toBe('qwen/qwen4-35b-a3b');
   });
 });
 

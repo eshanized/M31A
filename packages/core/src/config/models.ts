@@ -95,7 +95,7 @@ function buildProviderResolutionContext(
  * backward compatibility; generic resolution must go through
  * `resolveModelForProvider` instead of assuming this model.
  */
-export const DEFAULT_M31A_MODEL = 'nvidia/nemotron-3-ultra-550b-a55b';
+export const DEFAULT_M31A_MODEL = 'qwen/qwen4-35b-a3b';
 /** NVIDIA NIM's legacy default embedding model; not a generic default. */
 export const DEFAULT_M31A_EMBEDDING_MODEL = 'nvidia/nv-embed-v1';
 

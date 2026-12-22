@@ -54,7 +54,7 @@ describe('NvidiaNimContentGenerator', () => {
 
     const generator = new NvidiaNimContentGenerator({
       apiKey: 'nvapi-test',
-      model: 'nvidia/nemotron-3-ultra-550b-a55b',
+      model: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
       fetchImpl: fetchMock as unknown as typeof fetch,
     });
 
@@ -95,13 +95,15 @@ describe('NvidiaNimContentGenerator', () => {
     const [, init] = fetchMock.mock.calls[0];
     const sentBody = JSON.parse(String(init.body)) as Record<string, unknown>;
 
-    expect(sentBody['model']).toBe('nvidia/nemotron-3-ultra-550b-a55b');
+    expect(sentBody['model']).toBe(
+      'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
+    );
     expect(sentBody['max_tokens']).toBe(2048);
     expect(sentBody['top_k']).toBe(40);
     expect(sentBody).not.toHaveProperty('max_completion_tokens');
     expect(sentBody).not.toHaveProperty('store');
     expect(sentBody['chat_template_kwargs']).toEqual({ enable_thinking: true });
-    // Capped at Nemotron 3 Ultra's catalog max (32,768).
+    // Capped at Nemotron 3 Nano Omni's catalog max (32,768).
     expect(sentBody['reasoning_budget']).toBe(32_768);
 
     const tools = sentBody['tools'] as Array<{
@@ -174,6 +176,15 @@ describe('NvidiaNimContentGenerator', () => {
     expect(ultraOff['chat_template_kwargs']).toEqual({
       enable_thinking: false,
     });
+
+    const ultraBudget = await captureBody('nvidia/nemotron-3-ultra-550b-a55b', {
+      includeThoughts: true,
+      thinkingBudget: 8192,
+    });
+    expect(ultraBudget['chat_template_kwargs']).toEqual({
+      enable_thinking: true,
+    });
+    expect(ultraBudget).not.toHaveProperty('reasoning_budget');
 
     const glmOn = await captureBody('z-ai/glm-5.3-flash', {
       includeThoughts: true,

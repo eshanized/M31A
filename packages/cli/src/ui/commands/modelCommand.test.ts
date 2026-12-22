@@ -67,21 +67,13 @@ describe('modelCommand', () => {
         },
       } as unknown as Config;
 
-      await setCommand!.action!(
-        mockContext,
-        'nvidia/nemotron-3-ultra-550b-a55b',
-      );
+      await setCommand!.action!(mockContext, 'qwen/qwen4-35b-a3b');
 
-      expect(mockSetModel).toHaveBeenCalledWith(
-        'nvidia/nemotron-3-ultra-550b-a55b',
-        true,
-      );
+      expect(mockSetModel).toHaveBeenCalledWith('qwen/qwen4-35b-a3b', true);
       expect(mockContext.ui.addItem).toHaveBeenCalledWith(
         expect.objectContaining({
           type: MessageType.INFO,
-          text: expect.stringContaining(
-            'Model set to nvidia/nemotron-3-ultra-550b-a55b',
-          ),
+          text: expect.stringContaining('Model set to qwen/qwen4-35b-a3b'),
         }),
       );
     });
@@ -109,20 +101,14 @@ describe('modelCommand', () => {
         },
       } as unknown as Config;
 
-      await setCommand!.action!(
-        mockContext,
-        'nvidia/nemotron-3-ultra-550b-a55b --persist',
-      );
+      await setCommand!.action!(mockContext, 'qwen/qwen4-35b-a3b --persist');
 
-      expect(mockSetModel).toHaveBeenCalledWith(
-        'nvidia/nemotron-3-ultra-550b-a55b',
-        false,
-      );
+      expect(mockSetModel).toHaveBeenCalledWith('qwen/qwen4-35b-a3b', false);
       expect(mockContext.ui.addItem).toHaveBeenCalledWith(
         expect.objectContaining({
           type: MessageType.INFO,
           text: expect.stringContaining(
-            'Model set to nvidia/nemotron-3-ultra-550b-a55b (persisted)',
+            'Model set to qwen/qwen4-35b-a3b (persisted)',
           ),
         }),
       );

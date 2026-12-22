@@ -43,20 +43,20 @@ export interface NimCatalogModelEntry {
 }
 
 /**
- * Curated NVIDIA NIM chat model catalog aligned with OpenCode's models.dev snapshot.
- * Default model `nvidia/nemotron-3-ultra-550b-a55b` is kept first.
+ * Curated NVIDIA NIM chat model catalog aligned with live NIM /v1/models.
+ * Default model `qwen/qwen4-35b-a3b` is kept first.
  */
 export const NIM_MODEL_CATALOG: readonly NimCatalogModelEntry[] = [
   {
-    id: 'nvidia/nemotron-3-ultra-550b-a55b',
-    name: 'Nemotron 3 Ultra 550B A55B',
-    family: 'nemotron-ultra',
+    id: 'qwen/qwen4-35b-a3b',
+    name: 'Qwen4 35B-A3B',
+    family: 'qwen',
     contextWindow: 1_048_576,
-    maxOutputTokens: 65_536,
+    maxOutputTokens: 1_048_576,
     supportsTools: true,
-    thinkingMode: 'budget',
-    effortValues: ['off', 'medium', 'high'],
-    modalities: ['text'],
+    thinkingMode: 'effort',
+    effortValues: ['off', 'minimal', 'low', 'medium', 'high'],
+    modalities: ['text', 'image'],
   },
   {
     id: 'nvidia/nemotron-3.5-super-vl-120b-a12b',
@@ -79,6 +79,16 @@ export const NIM_MODEL_CATALOG: readonly NimCatalogModelEntry[] = [
     modalities: ['text'],
   },
   {
+    id: 'nvidia/nemotron-3.5-bolt-e4b',
+    name: 'Nemotron 3.5 Bolt E4B',
+    family: 'nemotron-bolt',
+    contextWindow: 65_536,
+    maxOutputTokens: 65_536,
+    supportsTools: true,
+    thinkingMode: 'toggle',
+    modalities: ['text'],
+  },
+  {
     id: 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning',
     name: 'Nemotron 3 Nano Omni 30B',
     family: 'nemotron-nano',
@@ -87,17 +97,6 @@ export const NIM_MODEL_CATALOG: readonly NimCatalogModelEntry[] = [
     supportsTools: true,
     thinkingMode: 'budget',
     modalities: ['text', 'image', 'video', 'audio'],
-  },
-  {
-    id: 'deepseek-ai/deepseek-v4.1-flash',
-    name: 'DeepSeek V4.1 Flash (NIM)',
-    family: 'deepseek',
-    contextWindow: 1_000_000,
-    maxOutputTokens: 384_000,
-    supportsTools: true,
-    thinkingMode: 'effort',
-    effortValues: ['off', 'low', 'high'],
-    modalities: ['text', 'image'],
   },
   {
     id: 'z-ai/glm-5.3-flash',
@@ -111,14 +110,15 @@ export const NIM_MODEL_CATALOG: readonly NimCatalogModelEntry[] = [
     modalities: ['text', 'image'],
   },
   {
-    id: 'moonshotai/kimi-k2.6',
-    name: 'Kimi K2.6 (NIM)',
+    id: 'moonshotai/kimi-k3.1-pro',
+    name: 'Kimi K3.1 Pro',
     family: 'kimi',
-    contextWindow: 262_144,
-    maxOutputTokens: 262_144,
+    contextWindow: 1_048_576,
+    maxOutputTokens: 65_536,
     supportsTools: true,
-    thinkingMode: 'toggle',
-    modalities: ['text', 'image', 'video'],
+    thinkingMode: 'effort',
+    effortValues: ['off', 'low', 'medium', 'high'],
+    modalities: ['text', 'image'],
   },
   {
     id: 'minimaxai/minimax-m3.1-flash',
@@ -140,16 +140,6 @@ export const NIM_MODEL_CATALOG: readonly NimCatalogModelEntry[] = [
     thinkingMode: 'effort',
     effortValues: ['off', 'minimal', 'low', 'medium', 'high'],
     modalities: ['text'],
-  },
-  {
-    id: 'google/gemma-4-31b-it',
-    name: 'Gemma 4 31B IT (NIM)',
-    family: 'gemma',
-    contextWindow: 256_000,
-    maxOutputTokens: 16_384,
-    supportsTools: true,
-    thinkingMode: 'toggle',
-    modalities: ['text', 'image'],
   },
 ];
 
@@ -192,6 +182,14 @@ const EXTRA_NIM_TOKEN_LIMITS: ReadonlyArray<{
   readonly match: string;
   readonly limits: NimModelTokenLimits;
 }> = [
+  {
+    match: 'nemotron-3-ultra',
+    limits: { context: 1_048_576, output: 65_536 },
+  },
+  {
+    match: 'deepseek-v4.1-flash',
+    limits: { context: 1_000_000, output: 384_000 },
+  },
   {
     match: 'nemotron-3.5-content-safety',
     limits: { context: 128_000, output: 8_192 },
@@ -310,9 +308,9 @@ export function getNimModelCompatibility(
     isStep ||
     isMuse;
 
-  const isNemotronWithBudget =
-    lower.includes('nemotron-3-ultra') ||
-    lower.includes('nemotron-3-nano-omni');
+  // NIM rejects `reasoning_budget` with HTTP 400 on nemotron-3-ultra; keep it
+  // scoped to nemotron-3-nano-omni which supports the parameter.
+  const isNemotronWithBudget = lower.includes('nemotron-3-nano-omni');
 
   return {
     reasoningField: requiresReasoningField ? 'reasoning_content' : undefined,

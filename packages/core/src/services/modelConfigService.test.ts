@@ -1185,15 +1185,9 @@ describe('ModelConfigService', () => {
     it('should resolve aliases to DEFAULT_M31A_MODEL in DEFAULT_MODEL_CONFIGS', () => {
       const service = new ModelConfigService(DEFAULT_MODEL_CONFIGS);
 
-      expect(service.resolveModelId('flash', {})).toBe(
-        'nvidia/nemotron-3-ultra-550b-a55b',
-      );
-      expect(service.resolveModelId('pro', {})).toBe(
-        'nvidia/nemotron-3-ultra-550b-a55b',
-      );
-      expect(service.resolveModelId('auto', {})).toBe(
-        'nvidia/nemotron-3-ultra-550b-a55b',
-      );
+      expect(service.resolveModelId('flash', {})).toBe('qwen/qwen4-35b-a3b');
+      expect(service.resolveModelId('pro', {})).toBe('qwen/qwen4-35b-a3b');
+      expect(service.resolveModelId('auto', {})).toBe('qwen/qwen4-35b-a3b');
     });
   });
 
@@ -1202,9 +1196,7 @@ describe('ModelConfigService', () => {
       const service = new ModelConfigService(DEFAULT_MODEL_CONFIGS);
       const options = service.getAvailableModelOptions({});
 
-      expect(options.map((o) => o.modelId)).toContain(
-        'nvidia/nemotron-3-ultra-550b-a55b',
-      );
+      expect(options.map((o) => o.modelId)).toContain('qwen/qwen4-35b-a3b');
     });
     it('should include auto in DEFAULT_MODEL_CONFIGS when hasAccessToPreview is false', () => {
       const service = new ModelConfigService(DEFAULT_MODEL_CONFIGS);

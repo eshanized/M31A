@@ -27,7 +27,7 @@ describe('Provider Discovery Adapters', () => {
         new Response(
           JSON.stringify({
             data: [
-              { id: 'nvidia/nemotron-3-ultra-550b-a55b', owned_by: 'nvidia' },
+              { id: 'qwen/qwen4-35b-a3b', owned_by: 'qwen' },
               { id: 'vendor/unlisted-custom-nim', owned_by: 'vendor' },
             ],
           }),
@@ -53,23 +53,21 @@ describe('Provider Discovery Adapters', () => {
 
       // Only live models returned; curated-only models are NOT falsely marked live.
       expect(result.models).toHaveLength(2);
-      const ultra = result.models.find(
-        (m) => m.id === 'nvidia/nemotron-3-ultra-550b-a55b',
-      );
-      expect(ultra).toMatchObject({
-        id: 'nvidia/nemotron-3-ultra-550b-a55b',
+      const qwen = result.models.find((m) => m.id === 'qwen/qwen4-35b-a3b');
+      expect(qwen).toMatchObject({
+        id: 'qwen/qwen4-35b-a3b',
         providerId: 'nvidia-nim',
-        name: 'Nemotron 3 Ultra 550B A55B',
-        family: 'nemotron-ultra',
+        name: 'Qwen4 35B-A3B',
+        family: 'qwen',
         contextLength: 1_048_576,
-        maxOutputTokens: 65_536,
+        maxOutputTokens: 1_048_576,
         availability: 'live',
         status: 'active',
         capabilities: {
           toolCalling: true,
           streaming: true,
           reasoning: true,
-          vision: false,
+          vision: true,
         },
       });
 

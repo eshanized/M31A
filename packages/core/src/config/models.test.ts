@@ -34,8 +34,8 @@ const dynamicConfig = {
 } as unknown as Config;
 
 describe('M31A model defaults and resolution', () => {
-  it('defaults to NVIDIA NIM nemotron-3-ultra-550b-a55b and nv-embed-v1', () => {
-    expect(DEFAULT_M31A_MODEL).toBe('nvidia/nemotron-3-ultra-550b-a55b');
+  it('defaults to NVIDIA NIM qwen4-35b-a3b and nv-embed-v1', () => {
+    expect(DEFAULT_M31A_MODEL).toBe('qwen/qwen4-35b-a3b');
     expect(DEFAULT_M31A_EMBEDDING_MODEL).toBe('nvidia/nv-embed-v1');
     expect(DEFAULT_M31A_MODEL).toBe(DEFAULT_M31A_MODEL);
     expect(DEFAULT_M31A_FLASH_MODEL).toBe(DEFAULT_M31A_MODEL);

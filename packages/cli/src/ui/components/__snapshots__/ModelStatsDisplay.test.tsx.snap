@@ -223,7 +223,7 @@ exports[`<ModelStatsDisplay /> > should resolve pro alias to DEFAULT_M31A_MODEL 
 │  Model Stats For Nerds                                                                           │
 │                                                                                                  │
 │                                                                                                  │
-│  Metric                      nvidia/nemotron-3-ultra-550b-a55b                                   │
+│  Metric                      qwen/qwen4-35b-a3b                                                  │
 │  ──────────────────────────────────────────────────────────────────────────────────────────────  │
 │  API                                                                                             │
 │  Requests                    1                                                                   │

@@ -17,7 +17,7 @@
     }
   },
   "flash-base": {
-    "model": "nvidia/nemotron-3-ultra-550b-a55b",
+    "model": "qwen/qwen4-35b-a3b",
     "generateContentConfig": {
       "temperature": 0,
       "topP": 1
@@ -83,56 +83,56 @@
     }
   },
   "web-search": {
-    "model": "nvidia/nemotron-3-ultra-550b-a55b",
+    "model": "qwen/qwen4-35b-a3b",
     "generateContentConfig": {
       "temperature": 0,
       "topP": 1
     }
   },
   "web-fetch": {
-    "model": "nvidia/nemotron-3-ultra-550b-a55b",
+    "model": "qwen/qwen4-35b-a3b",
     "generateContentConfig": {
       "temperature": 0,
       "topP": 1
     }
   },
   "web-fetch-fallback": {
-    "model": "nvidia/nemotron-3-ultra-550b-a55b",
+    "model": "qwen/qwen4-35b-a3b",
     "generateContentConfig": {
       "temperature": 0,
       "topP": 1
     }
   },
   "loop-detection": {
-    "model": "nvidia/nemotron-3-ultra-550b-a55b",
+    "model": "qwen/qwen4-35b-a3b",
     "generateContentConfig": {
       "temperature": 0,
       "topP": 1
     }
   },
   "loop-detection-double-check": {
-    "model": "nvidia/nemotron-3-ultra-550b-a55b",
+    "model": "qwen/qwen4-35b-a3b",
     "generateContentConfig": {
       "temperature": 0,
       "topP": 1
     }
   },
   "llm-edit-fixer": {
-    "model": "nvidia/nemotron-3-ultra-550b-a55b",
+    "model": "qwen/qwen4-35b-a3b",
     "generateContentConfig": {
       "temperature": 0,
       "topP": 1
     }
   },
   "next-speaker-checker": {
-    "model": "nvidia/nemotron-3-ultra-550b-a55b",
+    "model": "qwen/qwen4-35b-a3b",
     "generateContentConfig": {
       "temperature": 0,
       "topP": 1
     }
   },
   "context-snapshotter": {
-    "model": "nvidia/nemotron-3-ultra-550b-a55b",
+    "model": "qwen/qwen4-35b-a3b",
     "generateContentConfig": {
       "temperature": 1,
       "topP": 0.95,
@@ -140,11 +140,11 @@
     }
   },
   "chat-compression-default": {
-    "model": "nvidia/nemotron-3-ultra-550b-a55b",
+    "model": "qwen/qwen4-35b-a3b",
     "generateContentConfig": {}
   },
   "agent-history-provider-summarizer": {
-    "model": "nvidia/nemotron-3-ultra-550b-a55b",
+    "model": "qwen/qwen4-35b-a3b",
     "generateContentConfig": {}
   }
 }

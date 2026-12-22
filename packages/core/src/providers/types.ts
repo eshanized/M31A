@@ -45,7 +45,7 @@ export const BUILT_IN_PROVIDER_IDS: readonly BuiltInProviderId[] = [
 
 export const NVIDIA_NIM_DEFAULT_BASE_URL =
   'https://integrate.api.nvidia.com/v1';
-export const NVIDIA_NIM_DEFAULT_MODEL = 'nvidia/nemotron-3-ultra-550b-a55b';
+export const NVIDIA_NIM_DEFAULT_MODEL = 'qwen/qwen4-35b-a3b';
 export const NVIDIA_NIM_API_KEY_ENV = 'NVIDIA_API_KEY';
 export const NVIDIA_NIM_BASE_URL_ENV = 'NVIDIA_NIM_BASE_URL';
 export const NVIDIA_NIM_MODEL_ENV = 'NVIDIA_NIM_MODEL';

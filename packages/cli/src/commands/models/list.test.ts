@@ -301,9 +301,9 @@ describe('models list command', () => {
       const modelIds = parsed.map((m) => m.modelId);
 
       expect(mockRefreshAuth).toHaveBeenCalledWith(AuthType.USE_NVIDIA_NIM);
-      expect(modelIds).toEqual(['nvidia/nemotron-3-ultra-550b-a55b']);
+      expect(modelIds).toEqual(['qwen/qwen4-35b-a3b']);
       expect(parsed[0]).toMatchObject({
-        modelId: 'nvidia/nemotron-3-ultra-550b-a55b',
+        modelId: 'qwen/qwen4-35b-a3b',
         description: 'NVIDIA NIM default model',
       });
       expect(mockRefreshAuth).toHaveBeenCalledWith(AuthType.USE_NVIDIA_NIM);
