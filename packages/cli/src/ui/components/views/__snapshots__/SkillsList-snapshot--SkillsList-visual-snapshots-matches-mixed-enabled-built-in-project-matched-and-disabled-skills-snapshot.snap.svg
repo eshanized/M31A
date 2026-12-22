@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="776" height="292" viewBox="0 0 776 292">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="776" height="292" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="0" y="2" fill="#edf2ee" textLength="207" lengthAdjust="spacingAndGlyphs" font-weight="bold">Available Agent Skills:</text>
+    <text x="0" y="36" fill="#8d9893" textLength="216" lengthAdjust="spacingAndGlyphs">User / Workspace Skills:</text>
+    <text x="0" y="53" fill="#edf2ee" textLength="36" lengthAdjust="spacingAndGlyphs">  - </text>
+    <text x="36" y="53" fill="#6cb4eb" textLength="126" lengthAdjust="spacingAndGlyphs" font-weight="bold">react-patterns</text>
+    <text x="54" y="70" fill="#edf2ee" textLength="495" lengthAdjust="spacingAndGlyphs">Modern React hooks, reducers, and Ink layout guidelines</text>
+    <text x="0" y="104" fill="#8d9893" textLength="144" lengthAdjust="spacingAndGlyphs">Built-in Skills:</text>
+    <text x="0" y="121" fill="#edf2ee" textLength="36" lengthAdjust="spacingAndGlyphs">  - </text>
+    <text x="36" y="121" fill="#6cb4eb" textLength="54" lengthAdjust="spacingAndGlyphs" font-weight="bold">nextjs</text>
+    <text x="90" y="121" fill="#8d9893" textLength="99" lengthAdjust="spacingAndGlyphs"> [Built-in]</text>
+    <text x="189" y="121" fill="#6cb4eb" textLength="162" lengthAdjust="spacingAndGlyphs"> [Matches project]</text>
+    <text x="54" y="138" fill="#edf2ee" textLength="432" lengthAdjust="spacingAndGlyphs">Next.js App Router and server component guidance</text>
+    <text x="0" y="172" fill="#8d9893" textLength="180" lengthAdjust="spacingAndGlyphs">--------------------</text>
+    <text x="0" y="206" fill="#8d9893" textLength="144" lengthAdjust="spacingAndGlyphs" font-weight="bold">Disabled Skills:</text>
+    <text x="0" y="240" fill="#edf2ee" textLength="36" lengthAdjust="spacingAndGlyphs">  - </text>
+    <text x="36" y="240" fill="#8d9893" textLength="117" lengthAdjust="spacingAndGlyphs" font-weight="bold">legacy-deploy</text>
+    <text x="54" y="257" fill="#8d9893" textLength="252" lengthAdjust="spacingAndGlyphs">Deprecated deployment helper</text>
+  </g>
+</svg>

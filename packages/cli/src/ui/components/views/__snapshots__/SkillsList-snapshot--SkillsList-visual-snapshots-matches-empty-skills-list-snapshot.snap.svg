@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="776" height="54" viewBox="0 0 776 54">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="776" height="54" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="0" y="2" fill="#edf2ee" textLength="180" lengthAdjust="spacingAndGlyphs">No skills available.</text>
+    <text x="0" y="19" fill="#edf2ee" textLength="225" lengthAdjust="spacingAndGlyphs">Learn how to add skills: </text>
+    <text x="225" y="19" fill="#6cb4eb" textLength="360" lengthAdjust="spacingAndGlyphs">https://github.com/eshanized/M31A#readme</text>
+  </g>
+</svg>

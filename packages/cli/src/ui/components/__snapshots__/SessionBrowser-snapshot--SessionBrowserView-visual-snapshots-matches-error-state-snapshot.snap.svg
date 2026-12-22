@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="830" height="54" viewBox="0 0 830 54">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="830" height="54" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="9" y="2" fill="#e57474" textLength="522" lengthAdjust="spacingAndGlyphs">Error: Failed to read session directory: permission denied</text>
+    <text x="9" y="19" fill="#8d9893" textLength="315" lengthAdjust="spacingAndGlyphs">Press r to retry · q or Esc to exit</text>
+  </g>
+</svg>

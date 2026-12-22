@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="830" height="530" viewBox="0 0 830 530">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="830" height="530" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="0" y="2" fill="#e6c373" textLength="441" lengthAdjust="spacingAndGlyphs"> MCP servers are starting up (1 initializing)...</text>
+    <text x="0" y="19" fill="#edf2ee" textLength="729" lengthAdjust="spacingAndGlyphs">Note: First startup may take longer. Tool availability will update automatically.</text>
+    <text x="0" y="53" fill="#ffffff" textLength="207" lengthAdjust="spacingAndGlyphs" font-weight="bold">Configured MCP servers:</text>
+    <text x="0" y="87" fill="#5ec488" textLength="18" lengthAdjust="spacingAndGlyphs"> </text>
+    <text x="18" y="87" fill="#ffffff" textLength="54" lengthAdjust="spacingAndGlyphs" font-weight="bold">github</text>
+    <text x="72" y="87" fill="#ffffff" textLength="738" lengthAdjust="spacingAndGlyphs"> - Ready (1 tool, 1 prompt, 1 resource) (OAuth)                                   </text>
+    <text x="0" y="104" fill="#8d9893" textLength="333" lengthAdjust="spacingAndGlyphs">GitHub repositories and pull requests</text>
+    <text x="18" y="121" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">Tools:</text>
+    <text x="0" y="138" fill="#ffffff" textLength="36" lengthAdjust="spacingAndGlyphs">  - </text>
+    <text x="36" y="138" fill="#edf2ee" textLength="117" lengthAdjust="spacingAndGlyphs">search_issues</text>
+    <text x="36" y="155" fill="#8d9893" textLength="180" lengthAdjust="spacingAndGlyphs">Search GitHub issues</text>
+    <text x="18" y="172" fill="#edf2ee" textLength="72" lengthAdjust="spacingAndGlyphs">Prompts:</text>
+    <text x="0" y="189" fill="#ffffff" textLength="36" lengthAdjust="spacingAndGlyphs">  - </text>
+    <text x="36" y="189" fill="#edf2ee" textLength="81" lengthAdjust="spacingAndGlyphs">review_pr</text>
+    <text x="36" y="206" fill="#edf2ee" textLength="261" lengthAdjust="spacingAndGlyphs">Generate structured PR review</text>
+    <text x="18" y="223" fill="#edf2ee" textLength="90" lengthAdjust="spacingAndGlyphs">Resources:</text>
+    <text x="0" y="240" fill="#ffffff" textLength="36" lengthAdjust="spacingAndGlyphs">  - </text>
+    <text x="36" y="240" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">readme</text>
+    <text x="90" y="240" fill="#ffffff" textLength="720" lengthAdjust="spacingAndGlyphs"> (github://org/M31A/README.md)                                                  </text>
+    <text x="36" y="257" fill="#8d9893" textLength="153" lengthAdjust="spacingAndGlyphs">Repository README</text>
+    <text x="0" y="291" fill="#e6c373" textLength="18" lengthAdjust="spacingAndGlyphs"> </text>
+    <text x="18" y="291" fill="#ffffff" textLength="36" lengthAdjust="spacingAndGlyphs" font-weight="bold">docs</text>
+    <text x="54" y="291" fill="#ffffff" textLength="756" lengthAdjust="spacingAndGlyphs"> - Starting... (first startup may take longer)                                      </text>
+    <text x="0" y="308" fill="#ffffff" textLength="810" lengthAdjust="spacingAndGlyphs"> (tools and prompts will appear when ready)                                               </text>
+    <text x="0" y="325" fill="#8d9893" textLength="180" lengthAdjust="spacingAndGlyphs">Documentation search</text>
+    <text x="0" y="359" fill="#e57474" textLength="18" lengthAdjust="spacingAndGlyphs"> </text>
+    <text x="18" y="359" fill="#ffffff" textLength="36" lengthAdjust="spacingAndGlyphs" font-weight="bold">jira</text>
+    <text x="54" y="359" fill="#ffffff" textLength="135" lengthAdjust="spacingAndGlyphs"> - Disconnected</text>
+    <text x="189" y="359" fill="#e57474" textLength="144" lengthAdjust="spacingAndGlyphs"> (OAuth expired)</text>
+    <text x="0" y="376" fill="#ffffff" textLength="810" lengthAdjust="spacingAndGlyphs"> (1 tools cached)                                                                         </text>
+    <text x="18" y="393" fill="#e57474" textLength="270" lengthAdjust="spacingAndGlyphs">Error: HTTP 401: Token expired</text>
+    <text x="0" y="410" fill="#8d9893" textLength="225" lengthAdjust="spacingAndGlyphs">Issue tracker integration</text>
+    <text x="18" y="427" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">Tools:</text>
+    <text x="0" y="444" fill="#ffffff" textLength="36" lengthAdjust="spacingAndGlyphs">  - </text>
+    <text x="36" y="444" fill="#edf2ee" textLength="99" lengthAdjust="spacingAndGlyphs">find_ticket</text>
+    <text x="36" y="461" fill="#8d9893" textLength="171" lengthAdjust="spacingAndGlyphs">Lookup ticket by ID</text>
+    <text x="0" y="495" fill="#e57474" textLength="18" lengthAdjust="spacingAndGlyphs"> </text>
+    <text x="18" y="495" fill="#ffffff" textLength="54" lengthAdjust="spacingAndGlyphs" font-weight="bold">legacy</text>
+    <text x="72" y="495" fill="#ffffff" textLength="738" lengthAdjust="spacingAndGlyphs"> - Blocked                                                                        </text>
+  </g>
+</svg>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="452" height="122" viewBox="0 0 452 122">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="452" height="122" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="0" y="2" fill="#edf2ee" textLength="108" lengthAdjust="spacingAndGlyphs" font-weight="bold">Local Agents</text>
+    <text x="0" y="36" fill="#edf2ee" textLength="36" lengthAdjust="spacingAndGlyphs">  - </text>
+    <text x="36" y="36" fill="#8ccf7e" textLength="117" lengthAdjust="spacingAndGlyphs" font-weight="bold">browser_agent</text>
+    <text x="36" y="53" fill="#edf2ee" textLength="324" lengthAdjust="spacingAndGlyphs">Interactive web automation agent for</text>
+    <text x="36" y="70" fill="#edf2ee" textLength="378" lengthAdjust="spacingAndGlyphs">verifying pages and flows in a constrained</text>
+    <text x="36" y="87" fill="#edf2ee" textLength="162" lengthAdjust="spacingAndGlyphs">terminal viewport.</text>
+  </g>
+</svg>

@@ -1,0 +1,31 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`<AgentsStatus /> > renders empty state when no agents are available 1`] = `
+"No agents available.
+"
+`;
+
+exports[`<AgentsStatus /> > renders local agents only when no remote agents exist at narrow width 1`] = `
+"Local Agents
+
+  - browser_agent
+    Interactive web automation agent for
+    verifying pages and flows in a constrained
+    terminal viewport.
+"
+`;
+
+exports[`<AgentsStatus /> > renders local and remote agents with descriptions 1`] = `
+"Local Agents
+
+  - Codebase Investigator (codebase_investigator)
+    Analyzes repository architecture and dependencies.
+  - Generalist (generalist)
+    Handles broad research and editing tasks.
+
+Remote Agents
+
+  - CI Reviewer (ci_reviewer)
+    Reviews remote pull requests and CI status.
+"
+`;

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="776" height="71" viewBox="0 0 776 71">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="776" height="71" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="0" y="2" fill="#ffffff" textLength="756" lengthAdjust="spacingAndGlyphs">No MCP servers configured.                                                          </text>
+    <text x="0" y="19" fill="#ffffff" textLength="756" lengthAdjust="spacingAndGlyphs">Please view MCP documentation in your browser:                                      </text>
+    <text x="0" y="36" fill="#6cb4eb" textLength="360" lengthAdjust="spacingAndGlyphs">https://github.com/eshanized/M31A#readme</text>
+    <text x="360" y="36" fill="#ffffff" textLength="396" lengthAdjust="spacingAndGlyphs"> or use the cli /docs command               </text>
+  </g>
+</svg>

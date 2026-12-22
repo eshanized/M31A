@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="740" height="207" viewBox="0 0 740 207">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="740" height="207" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="0" y="2" fill="#edf2ee" textLength="108" lengthAdjust="spacingAndGlyphs" font-weight="bold">Local Agents</text>
+    <text x="0" y="36" fill="#edf2ee" textLength="36" lengthAdjust="spacingAndGlyphs">  - </text>
+    <text x="36" y="36" fill="#8ccf7e" textLength="405" lengthAdjust="spacingAndGlyphs" font-weight="bold">Codebase Investigator (codebase_investigator)</text>
+    <text x="36" y="53" fill="#edf2ee" textLength="333" lengthAdjust="spacingAndGlyphs">Analyzes repository architecture and </text>
+    <text x="369" y="53" fill="#edf2ee" textLength="108" lengthAdjust="spacingAndGlyphs" font-weight="bold">dependencies</text>
+    <text x="477" y="53" fill="#edf2ee" textLength="9" lengthAdjust="spacingAndGlyphs">.</text>
+    <text x="0" y="70" fill="#edf2ee" textLength="36" lengthAdjust="spacingAndGlyphs">  - </text>
+    <text x="36" y="70" fill="#8ccf7e" textLength="207" lengthAdjust="spacingAndGlyphs" font-weight="bold">Generalist (generalist)</text>
+    <text x="36" y="87" fill="#edf2ee" textLength="369" lengthAdjust="spacingAndGlyphs">Handles broad research and editing tasks.</text>
+    <text x="0" y="121" fill="#edf2ee" textLength="117" lengthAdjust="spacingAndGlyphs" font-weight="bold">Remote Agents</text>
+    <text x="0" y="155" fill="#edf2ee" textLength="36" lengthAdjust="spacingAndGlyphs">  - </text>
+    <text x="36" y="155" fill="#8ccf7e" textLength="225" lengthAdjust="spacingAndGlyphs" font-weight="bold">CI Reviewer (ci_reviewer)</text>
+    <text x="36" y="172" fill="#edf2ee" textLength="387" lengthAdjust="spacingAndGlyphs">Reviews remote pull requests and CI status.</text>
+  </g>
+</svg>

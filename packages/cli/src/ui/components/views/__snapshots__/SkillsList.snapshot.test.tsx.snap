@@ -1,0 +1,27 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`<SkillsList /> visual snapshots > matches empty skills list snapshot 1`] = `
+"No skills available.
+Learn how to add skills: https://github.com/eshanized/M31A#readme
+"
+`;
+
+exports[`<SkillsList /> visual snapshots > matches mixed enabled, built-in, project-matched, and disabled skills snapshot 1`] = `
+"Available Agent Skills:
+
+User / Workspace Skills:
+  - react-patterns
+      Modern React hooks, reducers, and Ink layout guidelines
+
+Built-in Skills:
+  - nextjs [Built-in] [Matches project]
+      Next.js App Router and server component guidance
+
+--------------------
+
+Disabled Skills:
+
+  - legacy-deploy
+      Deprecated deployment helper
+"
+`;
