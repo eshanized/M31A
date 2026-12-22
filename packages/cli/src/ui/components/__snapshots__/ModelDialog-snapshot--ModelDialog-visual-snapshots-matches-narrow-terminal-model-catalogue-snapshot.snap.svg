@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="596" height="598" viewBox="0 0 596 598">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="596" height="598" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="0" y="2" fill="#6cb4eb" textLength="558" lengthAdjust="spacingAndGlyphs">╭────────────────────────────────────────────────────────────╮</text>
+    <text x="0" y="19" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="19" fill="#8ccf7e" textLength="126" lengthAdjust="spacingAndGlyphs" font-weight="bold"> Select Model</text>
+    <text x="450" y="19" fill="#5ec488" textLength="90" lengthAdjust="spacingAndGlyphs">NVIDIA NIM</text>
+    <text x="549" y="19" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="36" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="36" fill="#8d9893" textLength="486" lengthAdjust="spacingAndGlyphs">Active: NVIDIA NIM / Auto · 1M ctx · thinking: default</text>
+    <text x="549" y="36" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="53" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="549" y="53" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="70" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="70" fill="#6cb4eb" textLength="522" lengthAdjust="spacingAndGlyphs">╭────────────────────────────────────────────────────────╮</text>
+    <text x="549" y="70" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="87" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="87" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="36" y="87" fill="#8ccf7e" textLength="18" lengthAdjust="spacingAndGlyphs">&gt; </text>
+    <rect x="54" y="85" width="9" height="17" fill="#ffffff" />
+    <text x="54" y="87" fill="#000000" textLength="9" lengthAdjust="spacingAndGlyphs">T</text>
+    <text x="63" y="87" fill="#8d9893" textLength="378" lengthAdjust="spacingAndGlyphs">ype to search models, providers, or IDs...</text>
+    <text x="531" y="87" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="549" y="87" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="104" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="104" fill="#6cb4eb" textLength="522" lengthAdjust="spacingAndGlyphs">╰────────────────────────────────────────────────────────╯</text>
+    <text x="549" y="104" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="121" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="549" y="121" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="138" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="138" fill="#6cb4eb" textLength="45" lengthAdjust="spacingAndGlyphs" font-weight="bold">[All]</text>
+    <text x="72" y="138" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs"> Free </text>
+    <text x="135" y="138" fill="#8d9893" textLength="108" lengthAdjust="spacingAndGlyphs"> NVIDIA NIM </text>
+    <text x="252" y="138" fill="#8d9893" textLength="54" lengthAdjust="spacingAndGlyphs"> Groq </text>
+    <text x="315" y="138" fill="#8d9893" textLength="108" lengthAdjust="spacingAndGlyphs"> OpenRouter </text>
+    <text x="549" y="138" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="155" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="549" y="155" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="172" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="172" fill="#8d9893" textLength="117" lengthAdjust="spacingAndGlyphs"> TokenRouter </text>
+    <text x="144" y="172" fill="#8d9893" textLength="108" lengthAdjust="spacingAndGlyphs"> OrcaRouter </text>
+    <text x="261" y="172" fill="#8d9893" textLength="117" lengthAdjust="spacingAndGlyphs"> RapidRouter </text>
+    <text x="549" y="172" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="189" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="549" y="189" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="206" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="206" fill="#8d9893" textLength="207" lengthAdjust="spacingAndGlyphs"> Cloudflare Workers AI </text>
+    <text x="234" y="206" fill="#8d9893" textLength="108" lengthAdjust="spacingAndGlyphs">(/ switch)</text>
+    <text x="549" y="206" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="223" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="549" y="223" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="240" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="240" fill="#8ccf7e" textLength="234" lengthAdjust="spacingAndGlyphs" font-weight="bold">NVIDIA NIM · Cached 5m ago</text>
+    <text x="369" y="240" fill="#5ec488" textLength="171" lengthAdjust="spacingAndGlyphs">Connected · 1 model</text>
+    <text x="549" y="240" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="257" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <rect x="18" y="255" width="63" height="17" fill="#16242f" />
+    <text x="18" y="257" fill="#6cb4eb" textLength="63" lengthAdjust="spacingAndGlyphs" font-weight="bold"> Auto…</text>
+    <rect x="81" y="255" width="9" height="17" fill="#16242f" />
+    <rect x="90" y="255" width="450" height="17" fill="#16242f" />
+    <text x="90" y="257" fill="#8d9893" textLength="450" lengthAdjust="spacingAndGlyphs">Let M31A use the default model: qwen/qwen4-35b-a3b</text>
+    <text x="549" y="257" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="274" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="274" fill="#edf2ee" textLength="261" lengthAdjust="spacingAndGlyphs"> Nemotron 3 Ultra (qwen/qwen…</text>
+    <text x="288" y="274" fill="#8d9893" textLength="252" lengthAdjust="spacingAndGlyphs">262K ctx · tools · reasoning</text>
+    <text x="549" y="274" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="291" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="291" fill="#edf2ee" textLength="99" lengthAdjust="spacingAndGlyphs">  Custom N…</text>
+    <text x="126" y="291" fill="#8d9893" textLength="414" lengthAdjust="spacingAndGlyphs">Enter any NVIDIA NIM model identifier directly</text>
+    <text x="549" y="291" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="308" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="308" fill="#8ccf7e" textLength="180" lengthAdjust="spacingAndGlyphs" font-weight="bold">GROQ · Cached 5m ago</text>
+    <text x="369" y="308" fill="#5ec488" textLength="171" lengthAdjust="spacingAndGlyphs">Connected · 1 model</text>
+    <text x="549" y="308" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="325" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="325" fill="#edf2ee" textLength="369" lengthAdjust="spacingAndGlyphs"> Llama 3.3 70B Versatile (llama-3.3-70b-…</text>
+    <text x="396" y="325" fill="#8d9893" textLength="144" lengthAdjust="spacingAndGlyphs">131K ctx · tools</text>
+    <text x="549" y="325" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="342" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="342" fill="#edf2ee" textLength="153" lengthAdjust="spacingAndGlyphs">  Custom Groq mo…</text>
+    <text x="180" y="342" fill="#8d9893" textLength="360" lengthAdjust="spacingAndGlyphs">Enter any Groq model identifier directly</text>
+    <text x="549" y="342" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="359" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="359" fill="#8ccf7e" textLength="216" lengthAdjust="spacingAndGlyphs" font-weight="bold">OPENROUTER · Set OPENRO…</text>
+    <text x="243" y="359" fill="#8d9893" textLength="297" lengthAdjust="spacingAndGlyphs">Not configured · 1 model · 1 free</text>
+    <text x="549" y="359" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="376" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="376" fill="#edf2ee" textLength="306" lengthAdjust="spacingAndGlyphs"> Llama 3.3 Free (meta-llama/llama…</text>
+    <text x="333" y="376" fill="#5ec488" textLength="207" lengthAdjust="spacingAndGlyphs">131K ctx · Free · tools</text>
+    <text x="549" y="376" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="393" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="393" fill="#edf2ee" textLength="198" lengthAdjust="spacingAndGlyphs">  Configure OpenRoute…</text>
+    <text x="225" y="393" fill="#8d9893" textLength="315" lengthAdjust="spacingAndGlyphs">Enter key or set OPENROUTER_API_KEY</text>
+    <text x="549" y="393" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="410" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="410" fill="#edf2ee" textLength="99" lengthAdjust="spacingAndGlyphs">  Custom O…</text>
+    <text x="126" y="410" fill="#8d9893" textLength="414" lengthAdjust="spacingAndGlyphs">Enter any OpenRouter model identifier directly</text>
+    <text x="549" y="410" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="427" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="427" fill="#8ccf7e" textLength="243" lengthAdjust="spacingAndGlyphs" font-weight="bold">TOKENROUTER · Cached 5m ago</text>
+    <text x="288" y="427" fill="#5ec488" textLength="252" lengthAdjust="spacingAndGlyphs">Connected · 1 model · 1 free</text>
+    <text x="549" y="427" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="444" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="444" fill="#edf2ee" textLength="216" lengthAdjust="spacingAndGlyphs"> DeepSeek V4.1 Flash 10…</text>
+    <text x="243" y="444" fill="#5ec488" textLength="297" lengthAdjust="spacingAndGlyphs">1M ctx · Free · tools · reasoning</text>
+    <text x="549" y="444" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="461" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="461" fill="#8d9893" textLength="135" lengthAdjust="spacingAndGlyphs"> 14 more below</text>
+    <text x="549" y="461" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="478" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="549" y="478" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="495" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="495" fill="#edf2ee" textLength="225" lengthAdjust="spacingAndGlyphs" font-weight="bold">Remember model for future</text>
+    <text x="315" y="495" fill="#5ec488" textLength="36" lengthAdjust="spacingAndGlyphs">fals</text>
+    <text x="351" y="495" fill="#8d9893" textLength="126" lengthAdjust="spacingAndGlyphs"> (Press Tab to</text>
+    <text x="549" y="495" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="512" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="512" fill="#edf2ee" textLength="90" lengthAdjust="spacingAndGlyphs" font-weight="bold">sessions: </text>
+    <text x="351" y="512" fill="#8d9893" textLength="63" lengthAdjust="spacingAndGlyphs">toggle)</text>
+    <text x="549" y="512" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="529" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="529" fill="#8d9893" textLength="477" lengthAdjust="spacingAndGlyphs">Enter: Select · ↑↓: Navigate · Ctrl+F / *: Favorite ·</text>
+    <text x="549" y="529" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="546" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="546" fill="#8d9893" textLength="387" lengthAdjust="spacingAndGlyphs">Ctrl+R: Refresh · Tab: Persist · Esc: Close</text>
+    <text x="549" y="546" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="563" fill="#6cb4eb" textLength="558" lengthAdjust="spacingAndGlyphs">╰────────────────────────────────────────────────────────────╯</text>
+  </g>
+</svg>

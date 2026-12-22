@@ -1,0 +1,55 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`<HooksDialog /> visual snapshots > matches empty hooks dialog snapshot 1`] = `
+"
+╭──────────────────────────────────────────────────────────────────────────────────╮
+│                                                                                  │
+│ No hooks configured.                                                             │
+│                                                                                  │
+│ (Press Esc to close)                                                             │
+│                                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────╯
+"
+`;
+
+exports[`<HooksDialog /> visual snapshots > matches grouped enabled and disabled hooks snapshot 1`] = `
+"
+╭──────────────────────────────────────────────────────────────────────────────────╮
+│                                                                                  │
+│ Security Warning:                                                                │
+│ Hooks can execute arbitrary commands on your system. Only use hooks from sources │
+│ you trust. Review hook scripts carefully.                                        │
+│                                                                                  │
+│ Learn more: https://github.com/eshanized/M31A#readme                             │
+│                                                                                  │
+│ Configured Hooks                                                                 │
+│                                                                                  │
+│   after-tool                                                                     │
+│                                                                                  │
+│   format-on-write [enabled]                                                      │
+│     Formats modified TypeScript files                                            │
+│     Source: /workspace/M31A/.m31a/settings.json | Matcher: write_file |          │
+│     Sequential | Timeout: 30s                                                    │
+│                                                                                  │
+│   before-tool                                                                    │
+│                                                                                  │
+│   audit-shell [disabled]                                                         │
+│     Hook description for audit-shell                                             │
+│     Source: /workspace/M31A/.m31a/settings.json | Command: run-audit-shell       │
+│                                                                                  │
+│   after-agent                                                                    │
+│                                                                                  │
+│   notify-done [enabled]                                                          │
+│     Hook description for notify-done                                             │
+│     Source: /workspace/M31A/.m31a/settings.json | Command: run-notify-done       │
+│                                                                                  │
+│                                                                                  │
+│ Tip: Use /hooks enable <hook-name> or /hooks disable <hook-name> to toggle       │
+│ individual hooks. Use /hooks enable-all or /hooks disable-all to toggle all      │
+│ hooks at once.                                                                   │
+│                                                                                  │
+│ (Press Esc to close)                                                             │
+│                                                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────╯
+"
+`;

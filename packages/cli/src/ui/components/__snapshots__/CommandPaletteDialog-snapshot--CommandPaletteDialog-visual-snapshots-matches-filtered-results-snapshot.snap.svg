@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="830" height="139" viewBox="0 0 830 139">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="830" height="139" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="0" y="2" fill="#6cb4eb" textLength="684" lengthAdjust="spacingAndGlyphs">╭──────────────────────────────────────────────────────────────────────────╮</text>
+    <text x="0" y="19" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="19" fill="#8ccf7e" textLength="135" lengthAdjust="spacingAndGlyphs" font-weight="bold">Command Palette</text>
+    <text x="369" y="19" fill="#8d9893" textLength="297" lengthAdjust="spacingAndGlyphs"> select · Enter run · Esc close</text>
+    <text x="675" y="19" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="36" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="675" y="36" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="53" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="53" fill="#8ccf7e" textLength="18" lengthAdjust="spacingAndGlyphs">&gt; </text>
+    <text x="36" y="53" fill="#ffffff" textLength="27" lengthAdjust="spacingAndGlyphs">mcp</text>
+    <rect x="63" y="51" width="9" height="17" fill="#ffffff" />
+    <text x="675" y="53" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="70" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="675" y="70" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="87" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="87" fill="#6cb4eb" textLength="54" lengthAdjust="spacingAndGlyphs" font-weight="bold"> /mcp</text>
+    <text x="72" y="87" fill="#8d9893" textLength="333" lengthAdjust="spacingAndGlyphs"> — Inspect MCP server status and auth</text>
+    <text x="675" y="87" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="104" fill="#6cb4eb" textLength="684" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────────────────────────╯</text>
+  </g>
+</svg>

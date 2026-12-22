@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="776" height="666" viewBox="0 0 776 666">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="776" height="666" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="0" y="19" fill="#383d3b" textLength="756" lengthAdjust="spacingAndGlyphs">╭──────────────────────────────────────────────────────────────────────────────────╮</text>
+    <text x="0" y="36" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="747" y="36" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="53" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="53" fill="#e6c373" textLength="153" lengthAdjust="spacingAndGlyphs" font-weight="bold" text-decoration="underline">Security Warning:</text>
+    <text x="747" y="53" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="70" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="70" fill="#e6c373" textLength="720" lengthAdjust="spacingAndGlyphs">Hooks can execute arbitrary commands on your system. Only use hooks from sources</text>
+    <text x="747" y="70" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="87" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="87" fill="#e6c373" textLength="369" lengthAdjust="spacingAndGlyphs">you trust. Review hook scripts carefully.</text>
+    <text x="747" y="87" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="104" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="747" y="104" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="121" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="9" y="121" fill="#ffffff" textLength="117" lengthAdjust="spacingAndGlyphs"> Learn more: </text>
+    <text x="126" y="121" fill="#6cb4eb" textLength="360" lengthAdjust="spacingAndGlyphs">https://github.com/eshanized/M31A#readme</text>
+    <text x="747" y="121" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="138" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="747" y="138" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="155" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="155" fill="#8ccf7e" textLength="144" lengthAdjust="spacingAndGlyphs" font-weight="bold">Configured Hooks</text>
+    <text x="747" y="155" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="172" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="747" y="172" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="189" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="36" y="189" fill="#6cb4eb" textLength="90" lengthAdjust="spacingAndGlyphs" font-weight="bold">after-tool</text>
+    <text x="747" y="189" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="206" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="747" y="206" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="223" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="36" y="223" fill="#8ccf7e" textLength="135" lengthAdjust="spacingAndGlyphs" font-weight="bold">format-on-write</text>
+    <text x="171" y="223" fill="#5ec488" textLength="90" lengthAdjust="spacingAndGlyphs"> [enabled]</text>
+    <text x="747" y="223" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="240" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="54" y="240" fill="#edf2ee" textLength="297" lengthAdjust="spacingAndGlyphs" font-style="italic">Formats modified TypeScript files</text>
+    <text x="747" y="240" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="257" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="54" y="257" fill="#8d9893" textLength="603" lengthAdjust="spacingAndGlyphs">Source: /workspace/M31A/.m31a/settings.json | Matcher: write_file |</text>
+    <text x="747" y="257" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="274" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="54" y="274" fill="#8d9893" textLength="225" lengthAdjust="spacingAndGlyphs">Sequential | Timeout: 30s</text>
+    <text x="747" y="274" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="291" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="747" y="291" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="308" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="36" y="308" fill="#6cb4eb" textLength="99" lengthAdjust="spacingAndGlyphs" font-weight="bold">before-tool</text>
+    <text x="747" y="308" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="325" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="747" y="325" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="342" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="36" y="342" fill="#8ccf7e" textLength="99" lengthAdjust="spacingAndGlyphs" font-weight="bold">audit-shell</text>
+    <text x="135" y="342" fill="#8d9893" textLength="99" lengthAdjust="spacingAndGlyphs"> [disabled]</text>
+    <text x="747" y="342" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="359" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="54" y="359" fill="#edf2ee" textLength="288" lengthAdjust="spacingAndGlyphs" font-style="italic">Hook description for audit-shell</text>
+    <text x="747" y="359" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="376" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="54" y="376" fill="#8d9893" textLength="630" lengthAdjust="spacingAndGlyphs">Source: /workspace/M31A/.m31a/settings.json | Command: run-audit-shell</text>
+    <text x="747" y="376" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="393" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="747" y="393" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="410" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="36" y="410" fill="#6cb4eb" textLength="99" lengthAdjust="spacingAndGlyphs" font-weight="bold">after-agent</text>
+    <text x="747" y="410" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="427" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="747" y="427" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="444" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="36" y="444" fill="#8ccf7e" textLength="99" lengthAdjust="spacingAndGlyphs" font-weight="bold">notify-done</text>
+    <text x="135" y="444" fill="#5ec488" textLength="90" lengthAdjust="spacingAndGlyphs"> [enabled]</text>
+    <text x="747" y="444" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="461" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="54" y="461" fill="#edf2ee" textLength="288" lengthAdjust="spacingAndGlyphs" font-style="italic">Hook description for notify-done</text>
+    <text x="747" y="461" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="478" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="54" y="478" fill="#8d9893" textLength="630" lengthAdjust="spacingAndGlyphs">Source: /workspace/M31A/.m31a/settings.json | Command: run-notify-done</text>
+    <text x="747" y="478" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="495" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="747" y="495" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="512" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="747" y="512" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="529" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="529" fill="#8d9893" textLength="81" lengthAdjust="spacingAndGlyphs">Tip: Use </text>
+    <text x="99" y="529" fill="#8d9893" textLength="225" lengthAdjust="spacingAndGlyphs" font-weight="bold">/hooks enable &lt;hook-name&gt;</text>
+    <text x="324" y="529" fill="#8d9893" textLength="36" lengthAdjust="spacingAndGlyphs"> or </text>
+    <text x="360" y="529" fill="#8d9893" textLength="234" lengthAdjust="spacingAndGlyphs" font-weight="bold">/hooks disable &lt;hook-name&gt;</text>
+    <text x="594" y="529" fill="#8d9893" textLength="90" lengthAdjust="spacingAndGlyphs"> to toggle</text>
+    <text x="747" y="529" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="546" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="546" fill="#8d9893" textLength="198" lengthAdjust="spacingAndGlyphs">individual hooks. Use </text>
+    <text x="216" y="546" fill="#8d9893" textLength="153" lengthAdjust="spacingAndGlyphs" font-weight="bold">/hooks enable-all</text>
+    <text x="369" y="546" fill="#8d9893" textLength="36" lengthAdjust="spacingAndGlyphs"> or </text>
+    <text x="405" y="546" fill="#8d9893" textLength="162" lengthAdjust="spacingAndGlyphs" font-weight="bold">/hooks disable-all</text>
+    <text x="567" y="546" fill="#8d9893" textLength="126" lengthAdjust="spacingAndGlyphs"> to toggle all</text>
+    <text x="747" y="546" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="563" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="563" fill="#8d9893" textLength="126" lengthAdjust="spacingAndGlyphs">hooks at once.</text>
+    <text x="747" y="563" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="580" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="747" y="580" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="597" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="597" fill="#8d9893" textLength="180" lengthAdjust="spacingAndGlyphs">(Press Esc to close)</text>
+    <text x="747" y="597" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="614" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="747" y="614" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="631" fill="#383d3b" textLength="756" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────────────────────────────────╯</text>
+  </g>
+</svg>

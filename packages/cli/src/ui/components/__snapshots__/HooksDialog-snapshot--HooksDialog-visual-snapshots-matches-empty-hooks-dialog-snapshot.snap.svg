@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="776" height="156" viewBox="0 0 776 156">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="776" height="156" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="0" y="19" fill="#383d3b" textLength="756" lengthAdjust="spacingAndGlyphs">╭──────────────────────────────────────────────────────────────────────────────────╮</text>
+    <text x="0" y="36" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="747" y="36" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="53" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="53" fill="#edf2ee" textLength="180" lengthAdjust="spacingAndGlyphs">No hooks configured.</text>
+    <text x="747" y="53" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="70" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="747" y="70" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="87" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="87" fill="#8d9893" textLength="180" lengthAdjust="spacingAndGlyphs">(Press Esc to close)</text>
+    <text x="747" y="87" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="104" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="747" y="104" fill="#383d3b" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="121" fill="#383d3b" textLength="756" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────────────────────────────────╯</text>
+  </g>
+</svg>

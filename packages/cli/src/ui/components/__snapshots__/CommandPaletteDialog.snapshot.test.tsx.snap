@@ -1,0 +1,37 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`<CommandPaletteDialog /> visual snapshots > matches default palette snapshot with Suggested section 1`] = `
+"╭──────────────────────────────────────────────────────────────────────────╮
+│ Command Palette                         select · Enter run · Esc close │
+│                                                                          │
+│ > Type to filter commands and actions...                                 │
+│                                                                          │
+│ Suggested                                                                │
+│  Switch Theme — Choose UI color theme                           Alt+X t │
+│   Configure Sidebar — Reorder or toggle sidebar telemetry sections Alt+S │
+│                                                                          │
+│ Commands                                                                 │
+│   /model — Select active provider and model                              │
+│   /mcp — Inspect MCP server status and auth                              │
+╰──────────────────────────────────────────────────────────────────────────╯"
+`;
+
+exports[`<CommandPaletteDialog /> visual snapshots > matches empty search results snapshot 1`] = `
+"╭──────────────────────────────────────────────────────────────────────────╮
+│ Command Palette                         select · Enter run · Esc close │
+│                                                                          │
+│ > zzzz-no-match                                                          │
+│                                                                          │
+│ No matching commands found.                                              │
+╰──────────────────────────────────────────────────────────────────────────╯"
+`;
+
+exports[`<CommandPaletteDialog /> visual snapshots > matches filtered results snapshot 1`] = `
+"╭──────────────────────────────────────────────────────────────────────────╮
+│ Command Palette                         select · Enter run · Esc close │
+│                                                                          │
+│ > mcp                                                                    │
+│                                                                          │
+│  /mcp — Inspect MCP server status and auth                              │
+╰──────────────────────────────────────────────────────────────────────────╯"
+`;

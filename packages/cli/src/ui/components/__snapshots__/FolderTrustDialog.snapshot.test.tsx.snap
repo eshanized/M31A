@@ -1,0 +1,57 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`<FolderTrustDialog /> visual snapshots > matches default folder trust dialog snapshot 1`] = `
+" ╭────────────────────────────────────────────────────────────────────────────────╮
+ │                                                                                │
+ │ Do you trust the files in this folder?                                         │
+ │                                                                                │
+ │ Trusting a folder allows M31A to load its local configurations, including      │
+ │ custom commands, hooks, MCP servers, agent skills, and settings. These         │
+ │ configurations could execute code on your behalf or change the behavior of the │
+ │ CLI.                                                                           │
+ │                                                                                │
+ │                                                                                │
+ │  1. Trust folder (M31A)                                                       │
+ │   2. Trust parent folder (workspace)                                           │
+ │   3. Don't trust                                                               │
+ │                                                                                │
+ ╰────────────────────────────────────────────────────────────────────────────────╯
+"
+`;
+
+exports[`<FolderTrustDialog /> visual snapshots > matches folder trust dialog with discovery results and warning 1`] = `
+" ╭────────────────────────────────────────────────────────────────────────────────╮
+ │                                                                                │
+ │ Do you trust the files in this folder?                                         │
+ │                                                                                │
+ │ Trusting a folder allows M31A to load its local configurations, including      │
+ │ custom commands, hooks, MCP servers, agent skills, and settings. These         │
+ │ configurations could execute code on your behalf or change the behavior of the │
+ │ CLI.                                                                           │
+ │                                                                                │
+ │  Security Warnings:                                                           │
+ │    Hook executes local shell command on tool calls                            │
+ │                                                                                │
+ │ This folder contains:                                                          │
+ │    Commands (2):                                                              │
+ │     - lint                                                                     │
+ │     - verify                                                                   │
+ │    MCP Servers (1):                                                           │
+ │     - github                                                                   │
+ │    Hooks (1):                                                                 │
+ │     - format-on-write                                                          │
+ │    Skills (1):                                                                │
+ │     - react-patterns                                                           │
+ │    Agents (1):                                                                │
+ │     - reviewer                                                                 │
+ │    Setting overrides (1):                                                     │
+ │     - ui.sidebar                                                               │
+ │                                                                                │
+ │                                                                                │
+ │  1. Trust folder (M31A)                                                       │
+ │   2. Trust parent folder (workspace)                                           │
+ │   3. Don't trust                                                               │
+ │                                                                                │
+ ╰────────────────────────────────────────────────────────────────────────────────╯
+"
+`;

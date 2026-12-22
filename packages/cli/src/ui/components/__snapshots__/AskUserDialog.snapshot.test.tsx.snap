@@ -1,0 +1,30 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`<AskUserDialog /> visual snapshots > matches multi-select question snapshot at narrow width 1`] = `
+"Which checks should run before committing?
+(Select all that apply)
+
+ 1. [ ] Typecheck                                          
+         Run tsc verification                               
+  2. [ ] Lint
+         Run ESLint rules
+  3. [ ] All of the above
+         Select all options
+  4. [ ] Enter a custom value
+   Done
+   Finish selection
+
+Enter to select · ↑/↓ to navigate · Esc to cancel"
+`;
+
+exports[`<AskUserDialog /> visual snapshots > matches single-choice question snapshot 1`] = `
+"Which authentication strategy should we implement?
+
+ 1.  OAuth 2.0                                                                           
+      Industry standard with SSO                                                          
+  2.  API Key
+      Simple bearer token auth
+  3.  Enter a custom value
+
+Enter to select · ↑/↓ to navigate · Esc to cancel"
+`;

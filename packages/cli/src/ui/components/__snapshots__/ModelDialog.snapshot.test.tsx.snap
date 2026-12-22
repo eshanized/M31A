@@ -1,0 +1,145 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`<ModelDialog /> visual snapshots > matches Free category tab snapshot 1`] = `
+"╭──────────────────────────────────────────────────────────────────────────────────────────────╮
+│  Select Model                                                                    NVIDIA NIM │
+│ Active: NVIDIA NIM / Auto · 1M ctx · thinking: default                                       │
+│                                                                                              │
+│ ╭──────────────────────────────────────────────────────────────────────────────────────────╮ │
+│ │ > Type to search models, providers, or IDs...                                            │ │
+│ ╰──────────────────────────────────────────────────────────────────────────────────────────╯ │
+│                                                                                              │
+│  All  [Free]  NVIDIA NIM   Groq   OpenRouter   TokenRouter   OrcaRouter   RapidRouter        │
+│                                                                                              │
+│  Cloudflare Workers AI  (/ switch)                                                         │
+│                                                                                              │
+│ OPENROUTER · Set OPENROUTER_API_KEY or press Enter to configure      Not configured · 1 free │
+│  Llama 3.3 Free (meta-llama/llama-3.3-70b-instruct:free)            131K ctx · Free · tools │
+│ TOKENROUTER · Cached 5m ago                                               Connected · 1 free │
+│  DeepSeek V4.1 Flash 1017 (deepseek/deepseek-v4.1-flash-1… 1M ctx · Free · tools · reasoning │
+│                                                                                              │
+│ ┌──────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │ OpenRouter · meta-llama/llama-3.3-70b-instruct:free · ctx 131K                           │ │
+│ │ tools: yes · reasoning: no · vision: unknown · Free ($0 / $0 per 1M tokens)              │ │
+│ └──────────────────────────────────────────────────────────────────────────────────────────┘ │
+│                                                                                              │
+│ Remember model for future sessions: false (Press Tab to toggle)                              │
+│ Enter: Select · ↑↓: Navigate · Ctrl+F / *: Favorite · Ctrl+R: Refresh · Tab: Persist · Esc:  │
+│ Close                                                                                        │
+╰──────────────────────────────────────────────────────────────────────────────────────────────╯"
+`;
+
+exports[`<ModelDialog /> visual snapshots > matches empty search results snapshot 1`] = `
+"╭──────────────────────────────────────────────────────────────────────────────────────────────╮
+│  Select Model                                                                    NVIDIA NIM │
+│ Active: NVIDIA NIM / Auto · 1M ctx · thinking: default                                       │
+│                                                                                              │
+│ ╭──────────────────────────────────────────────────────────────────────────────────────────╮ │
+│ │ > zzzz-no-such-model                                                                     │ │
+│ ╰──────────────────────────────────────────────────────────────────────────────────────────╯ │
+│                                                                                              │
+│ [All]  Free   NVIDIA NIM   Groq   OpenRouter   TokenRouter   OrcaRouter   RapidRouter        │
+│                                                                                              │
+│  Cloudflare Workers AI  (/ switch)                                                         │
+│                                                                                              │
+│ No models matching "zzzz-no-such-model". Press Esc to clear search.                          │
+│                                                                                              │
+│ Remember model for future sessions: false (Press Tab to toggle)                              │
+│ Enter: Select · ↑↓: Navigate · Ctrl+F / *: Favorite · Ctrl+R: Refresh · Tab: Persist · Esc:  │
+│ Close                                                                                        │
+╰──────────────────────────────────────────────────────────────────────────────────────────────╯"
+`;
+
+exports[`<ModelDialog /> visual snapshots > matches initial provider catalogue snapshot 1`] = `
+"╭──────────────────────────────────────────────────────────────────────────────────────────────╮
+│  Select Model                                                                    NVIDIA NIM │
+│ Active: NVIDIA NIM / Auto · 1M ctx · thinking: default                                       │
+│                                                                                              │
+│ ╭──────────────────────────────────────────────────────────────────────────────────────────╮ │
+│ │ > Type to search models, providers, or IDs...                                            │ │
+│ ╰──────────────────────────────────────────────────────────────────────────────────────────╯ │
+│                                                                                              │
+│ [All]  Free   NVIDIA NIM   Groq   OpenRouter   TokenRouter   OrcaRouter   RapidRouter        │
+│                                                                                              │
+│  Cloudflare Workers AI  (/ switch)                                                         │
+│                                                                                              │
+│ NVIDIA NIM · Cached 5m ago                                               Connected · 1 model │
+│  Auto (active)                           Let M31A use the default model: qwen/qwen4-35b-a3b │
+│   Nemotron 3 Ultra (qwen/qwen4-35b-a3b)                         262K ctx · tools · reasoning │
+│   Custom NVIDIA NIM model ID...               Enter any NVIDIA NIM model identifier directly │
+│ GROQ · Cached 5m ago                                                     Connected · 1 model │
+│   Llama 3.3 70B Versatile (llama-3.3-70b-versatile)                         131K ctx · tools │
+│   Custom Groq model ID...                           Enter any Groq model identifier directly │
+│ OPENROUTER · Set OPENROUTER_API_KEY or press Enter to con… Not configured · 1 model · 1 free │
+│   Llama 3.3 Free (meta-llama/llama-3.3-70b-instruct:free)            131K ctx · Free · tools │
+│   Configure OpenRouter API key...                        Enter key or set OPENROUTER_API_KEY │
+│   Custom OpenRouter model ID...               Enter any OpenRouter model identifier directly │
+│ TOKENROUTER · Cached 5m ago                                     Connected · 1 model · 1 free │
+│  DeepSeek V4.1 Flash 1017 (deepseek/deepseek-v4.1-flash-1… 1M ctx · Free · tools · reasoning │
+│  14 more below                                                                              │
+│                                                                                              │
+│ Remember model for future sessions: false (Press Tab to toggle)                              │
+│ Enter: Select · ↑↓: Navigate · Ctrl+F / *: Favorite · Ctrl+R: Refresh · Tab: Persist · Esc:  │
+│ Close                                                                                        │
+╰──────────────────────────────────────────────────────────────────────────────────────────────╯"
+`;
+
+exports[`<ModelDialog /> visual snapshots > matches narrow terminal model catalogue snapshot 1`] = `
+"╭────────────────────────────────────────────────────────────╮
+│  Select Model                                  NVIDIA NIM │
+│ Active: NVIDIA NIM / Auto · 1M ctx · thinking: default     │
+│                                                            │
+│ ╭────────────────────────────────────────────────────────╮ │
+│ │ > Type to search models, providers, or IDs...          │ │
+│ ╰────────────────────────────────────────────────────────╯ │
+│                                                            │
+│ [All]  Free   NVIDIA NIM   Groq   OpenRouter               │
+│                                                            │
+│  TokenRouter   OrcaRouter   RapidRouter                    │
+│                                                            │
+│  Cloudflare Workers AI  (/ switch)                       │
+│                                                            │
+│ NVIDIA NIM · Cached 5m ago             Connected · 1 model │
+│  Auto… Let M31A use the default model: qwen/qwen4-35b-a3b │
+│  Nemotron 3 Ultra (qwen/qwen… 262K ctx · tools · reasoning │
+│   Custom N… Enter any NVIDIA NIM model identifier directly │
+│ GROQ · Cached 5m ago                   Connected · 1 model │
+│  Llama 3.3 70B Versatile (llama-3.3-70b-… 131K ctx · tools │
+│   Custom Groq mo… Enter any Groq model identifier directly │
+│ OPENROUTER · Set OPENRO… Not configured · 1 model · 1 free │
+│  Llama 3.3 Free (meta-llama/llama… 131K ctx · Free · tools │
+│   Configure OpenRoute… Enter key or set OPENROUTER_API_KEY │
+│   Custom O… Enter any OpenRouter model identifier directly │
+│ TOKENROUTER · Cached 5m ago   Connected · 1 model · 1 free │
+│  DeepSeek V4.1 Flash 10… 1M ctx · Free · tools · reasoning │
+│  14 more below                                            │
+│                                                            │
+│ Remember model for future        fals (Press Tab to        │
+│ sessions:                            toggle)               │
+│ Enter: Select · ↑↓: Navigate · Ctrl+F / *: Favorite ·      │
+│ Ctrl+R: Refresh · Tab: Persist · Esc: Close                │
+╰────────────────────────────────────────────────────────────╯"
+`;
+
+exports[`<ModelDialog /> visual snapshots > matches thinking effort subview snapshot 1`] = `
+"╭──────────────────────────────────────────────────────────────────────────────────────────────╮
+│  Select Thinking Effort                                                          NVIDIA NIM │
+│ Active: NVIDIA NIM / Auto · 1M ctx · thinking: default                                       │
+│                                                                                              │
+│  1. default (active)                                                                        │
+│      Use default (effort mode for Qwen4 35B-A3B)                                             │
+│   2. off                                                                                     │
+│      Disable reasoning/thinking via chat_template_kwargs                                     │
+│   3. minimal                                                                                 │
+│      Request minimal reasoning effort                                                        │
+│   4. low                                                                                     │
+│      Request low reasoning effort                                                            │
+│   5. medium                                                                                  │
+│      Request medium reasoning effort                                                         │
+│   6. high                                                                                    │
+│      Request high reasoning effort                                                           │
+│                                                                                              │
+│ Remember model for future sessions: false (Press Tab to toggle)                              │
+│ (Press Enter to apply, Esc to go back)                                                       │
+╰──────────────────────────────────────────────────────────────────────────────────────────────╯"
+`;

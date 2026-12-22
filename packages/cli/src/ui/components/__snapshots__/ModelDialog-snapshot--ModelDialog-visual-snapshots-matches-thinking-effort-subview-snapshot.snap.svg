@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="360" viewBox="0 0 920 360">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="920" height="360" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="0" y="2" fill="#6cb4eb" textLength="864" lengthAdjust="spacingAndGlyphs">╭──────────────────────────────────────────────────────────────────────────────────────────────╮</text>
+    <text x="0" y="19" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="19" fill="#8ccf7e" textLength="216" lengthAdjust="spacingAndGlyphs" font-weight="bold"> Select Thinking Effort</text>
+    <text x="756" y="19" fill="#5ec488" textLength="90" lengthAdjust="spacingAndGlyphs">NVIDIA NIM</text>
+    <text x="855" y="19" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="36" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="36" fill="#8d9893" textLength="486" lengthAdjust="spacingAndGlyphs">Active: NVIDIA NIM / Auto · 1M ctx · thinking: default</text>
+    <text x="855" y="36" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="53" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="855" y="53" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="70" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <rect x="18" y="68" width="9" height="17" fill="#16242f" />
+    <text x="18" y="70" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs"></text>
+    <rect x="27" y="68" width="9" height="17" fill="#16242f" />
+    <rect x="36" y="68" width="18" height="17" fill="#16242f" />
+    <text x="36" y="70" fill="#6cb4eb" textLength="18" lengthAdjust="spacingAndGlyphs">1.</text>
+    <rect x="54" y="68" width="9" height="17" fill="#16242f" />
+    <rect x="63" y="68" width="144" height="17" fill="#16242f" />
+    <text x="63" y="70" fill="#6cb4eb" textLength="144" lengthAdjust="spacingAndGlyphs">default (active)</text>
+    <rect x="207" y="68" width="315" height="17" fill="#16242f" />
+    <text x="855" y="70" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="87" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <rect x="18" y="85" width="45" height="17" fill="#16242f" />
+    <rect x="63" y="85" width="387" height="17" fill="#16242f" />
+    <text x="63" y="87" fill="#8d9893" textLength="387" lengthAdjust="spacingAndGlyphs">Use default (effort mode for Qwen4 35B-A3B)</text>
+    <rect x="450" y="85" width="72" height="17" fill="#16242f" />
+    <text x="855" y="87" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="104" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="36" y="104" fill="#edf2ee" textLength="18" lengthAdjust="spacingAndGlyphs">2.</text>
+    <text x="63" y="104" fill="#edf2ee" textLength="27" lengthAdjust="spacingAndGlyphs">off</text>
+    <text x="855" y="104" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="121" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="63" y="121" fill="#8d9893" textLength="459" lengthAdjust="spacingAndGlyphs">Disable reasoning/thinking via chat_template_kwargs</text>
+    <text x="855" y="121" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="138" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="36" y="138" fill="#edf2ee" textLength="18" lengthAdjust="spacingAndGlyphs">3.</text>
+    <text x="63" y="138" fill="#edf2ee" textLength="63" lengthAdjust="spacingAndGlyphs">minimal</text>
+    <text x="855" y="138" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="155" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="63" y="155" fill="#8d9893" textLength="288" lengthAdjust="spacingAndGlyphs">Request minimal reasoning effort</text>
+    <text x="855" y="155" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="172" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="36" y="172" fill="#edf2ee" textLength="18" lengthAdjust="spacingAndGlyphs">4.</text>
+    <text x="63" y="172" fill="#edf2ee" textLength="27" lengthAdjust="spacingAndGlyphs">low</text>
+    <text x="855" y="172" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="189" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="63" y="189" fill="#8d9893" textLength="252" lengthAdjust="spacingAndGlyphs">Request low reasoning effort</text>
+    <text x="855" y="189" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="206" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="36" y="206" fill="#edf2ee" textLength="18" lengthAdjust="spacingAndGlyphs">5.</text>
+    <text x="63" y="206" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">medium</text>
+    <text x="855" y="206" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="223" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="63" y="223" fill="#8d9893" textLength="279" lengthAdjust="spacingAndGlyphs">Request medium reasoning effort</text>
+    <text x="855" y="223" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="240" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="36" y="240" fill="#edf2ee" textLength="18" lengthAdjust="spacingAndGlyphs">6.</text>
+    <text x="63" y="240" fill="#edf2ee" textLength="36" lengthAdjust="spacingAndGlyphs">high</text>
+    <text x="855" y="240" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="257" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="63" y="257" fill="#8d9893" textLength="261" lengthAdjust="spacingAndGlyphs">Request high reasoning effort</text>
+    <text x="855" y="257" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="274" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="855" y="274" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="291" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="291" fill="#edf2ee" textLength="324" lengthAdjust="spacingAndGlyphs" font-weight="bold">Remember model for future sessions: </text>
+    <text x="342" y="291" fill="#5ec488" textLength="45" lengthAdjust="spacingAndGlyphs">false</text>
+    <text x="387" y="291" fill="#8d9893" textLength="198" lengthAdjust="spacingAndGlyphs"> (Press Tab to toggle)</text>
+    <text x="855" y="291" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="308" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="308" fill="#8d9893" textLength="342" lengthAdjust="spacingAndGlyphs">(Press Enter to apply, Esc to go back)</text>
+    <text x="855" y="308" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="325" fill="#6cb4eb" textLength="864" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────────────────────────────────────────────╯</text>
+  </g>
+</svg>

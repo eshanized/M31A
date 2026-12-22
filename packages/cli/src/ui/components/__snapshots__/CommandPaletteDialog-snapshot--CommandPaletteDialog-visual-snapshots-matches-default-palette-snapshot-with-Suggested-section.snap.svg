@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="830" height="241" viewBox="0 0 830 241">
+  <style>
+    text { font-family: Consolas, "Courier New", monospace; font-size: 14px; dominant-baseline: text-before-edge; white-space: pre; }
+  </style>
+  <rect width="830" height="241" fill="#000000" />
+  <g transform="translate(10, 10)">
+    <text x="0" y="2" fill="#6cb4eb" textLength="684" lengthAdjust="spacingAndGlyphs">╭──────────────────────────────────────────────────────────────────────────╮</text>
+    <text x="0" y="19" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="19" fill="#8ccf7e" textLength="135" lengthAdjust="spacingAndGlyphs" font-weight="bold">Command Palette</text>
+    <text x="369" y="19" fill="#8d9893" textLength="297" lengthAdjust="spacingAndGlyphs"> select · Enter run · Esc close</text>
+    <text x="675" y="19" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="36" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="675" y="36" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="53" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="53" fill="#8ccf7e" textLength="18" lengthAdjust="spacingAndGlyphs">&gt; </text>
+    <rect x="36" y="51" width="9" height="17" fill="#ffffff" />
+    <text x="36" y="53" fill="#000000" textLength="9" lengthAdjust="spacingAndGlyphs">T</text>
+    <text x="45" y="53" fill="#8d9893" textLength="333" lengthAdjust="spacingAndGlyphs">ype to filter commands and actions...</text>
+    <text x="675" y="53" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="70" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="675" y="70" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="87" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="87" fill="#8d9893" textLength="81" lengthAdjust="spacingAndGlyphs" font-weight="bold">Suggested</text>
+    <text x="675" y="87" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="104" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="104" fill="#6cb4eb" textLength="126" lengthAdjust="spacingAndGlyphs" font-weight="bold"> Switch Theme</text>
+    <text x="144" y="104" fill="#8d9893" textLength="216" lengthAdjust="spacingAndGlyphs"> — Choose UI color theme</text>
+    <text x="603" y="104" fill="#8d9893" textLength="63" lengthAdjust="spacingAndGlyphs">Alt+X t</text>
+    <text x="675" y="104" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="121" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="121" fill="#edf2ee" textLength="171" lengthAdjust="spacingAndGlyphs">  Configure Sidebar</text>
+    <text x="189" y="121" fill="#8d9893" textLength="423" lengthAdjust="spacingAndGlyphs"> — Reorder or toggle sidebar telemetry sections</text>
+    <text x="621" y="121" fill="#8d9893" textLength="45" lengthAdjust="spacingAndGlyphs">Alt+S</text>
+    <text x="675" y="121" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="138" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="675" y="138" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="155" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="155" fill="#8d9893" textLength="72" lengthAdjust="spacingAndGlyphs" font-weight="bold">Commands</text>
+    <text x="675" y="155" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="172" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="172" fill="#edf2ee" textLength="72" lengthAdjust="spacingAndGlyphs">  /model</text>
+    <text x="90" y="172" fill="#8d9893" textLength="315" lengthAdjust="spacingAndGlyphs"> — Select active provider and model</text>
+    <text x="675" y="172" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="189" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="18" y="189" fill="#edf2ee" textLength="54" lengthAdjust="spacingAndGlyphs">  /mcp</text>
+    <text x="72" y="189" fill="#8d9893" textLength="333" lengthAdjust="spacingAndGlyphs"> — Inspect MCP server status and auth</text>
+    <text x="675" y="189" fill="#6cb4eb" textLength="9" lengthAdjust="spacingAndGlyphs">│</text>
+    <text x="0" y="206" fill="#6cb4eb" textLength="684" lengthAdjust="spacingAndGlyphs">╰──────────────────────────────────────────────────────────────────────────╯</text>
+  </g>
+</svg>

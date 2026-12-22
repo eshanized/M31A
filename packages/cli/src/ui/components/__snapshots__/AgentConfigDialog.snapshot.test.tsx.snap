@@ -1,0 +1,102 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`<AgentConfigDialog /> visual snapshots > matches constrained terminal height snapshot 1`] = `
+"╭──────────────────────────────────────────────────────────────────────────────╮
+│                                                                              │
+│  > Configure: Codebase Investigator                                          │
+│                                                                              │
+│                                                                             │
+│   Enabled                                                             true  │
+│    Enable or disable this agent                                              │
+│                                                                              │
+│                                                                             │
+│                                                                              │
+│    Apply To                                                                  │
+│   User Settings                                                             │
+│    Workspace Settings                                                        │
+│    System Settings                                                           │
+│                                                                              │
+│  (Use Enter to select, Ctrl+L to reset, Tab to change focus, Esc to close)   │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯"
+`;
+
+exports[`<AgentConfigDialog /> visual snapshots > matches default enabled agent snapshot 1`] = `
+"╭────────────────────────────────────────────────────────────────────────────────────────╮
+│                                                                                        │
+│  > Configure: Codebase Investigator                                                    │
+│                                                                                        │
+│   Enabled                                                                 true        │
+│    Enable or disable this agent                                                        │
+│                                                                                        │
+│    Model                                                                   inherit     │
+│    Model to use (e.g., 'nvidia/nemotron-3-ultra-550b-a55b' or 'inherit')               │
+│                                                                                        │
+│    Temperature                                                             0.7         │
+│    Sampling temperature (0.0 to 2.0)                                                   │
+│                                                                                        │
+│    Top P                                                                   (default)   │
+│    Nucleus sampling parameter (0.0 to 1.0)                                             │
+│                                                                                        │
+│    Top K                                                                   (default)   │
+│    Top-K sampling parameter                                                            │
+│                                                                                        │
+│    Max Output Tokens                                                       (default)   │
+│    Maximum number of tokens to generate                                                │
+│                                                                                        │
+│    Max Time (minutes)                                                      5           │
+│    Maximum execution time in minutes                                                   │
+│                                                                                        │
+│    Max Turns                                                               12          │
+│    Maximum number of conversational turns                                              │
+│                                                                                        │
+│                                                                                        │
+│    Apply To                                                                            │
+│   User Settings                                                                       │
+│    Workspace Settings                                                                  │
+│    System Settings                                                                     │
+│                                                                                        │
+│  (Use Enter to select, Ctrl+L to reset, Tab to change focus, Esc to close)             │
+│                                                                                        │
+╰────────────────────────────────────────────────────────────────────────────────────────╯"
+`;
+
+exports[`<AgentConfigDialog /> visual snapshots > matches experimental disabled agent with overrides and scope focus 1`] = `
+"╭────────────────────────────────────────────────────────────────────────────────────────╮
+│                                                                                        │
+│    Configure: Codebase Investigator                                                    │
+│                                                                                        │
+│    Enabled                                                                 false*      │
+│    Enable or disable this agent                                                        │
+│                                                                                        │
+│    Model                                           nvidia/nemotron-3-ultra-550b-a55b*  │
+│    Model to use (e.g., 'nvidia/nemotron-3-ultra…                                       │
+│                                                                                        │
+│    Temperature                                                             0.7         │
+│    Sampling temperature (0.0 to 2.0)                                                   │
+│                                                                                        │
+│    Top P                                                                   (default)   │
+│    Nucleus sampling parameter (0.0 to 1.0)                                             │
+│                                                                                        │
+│    Top K                                                                   (default)   │
+│    Top-K sampling parameter                                                            │
+│                                                                                        │
+│    Max Output Tokens                                                       (default)   │
+│    Maximum number of tokens to generate                                                │
+│                                                                                        │
+│    Max Time (minutes)                                                      5           │
+│    Maximum execution time in minutes                                                   │
+│                                                                                        │
+│    Max Turns                                                               12          │
+│    Maximum number of conversational turns                                              │
+│                                                                                        │
+│                                                                                        │
+│  > Apply To                                                                            │
+│   1. User Settings                                                                    │
+│    2. Workspace Settings                                                               │
+│    3. System Settings                                                                  │
+│                                                                                        │
+│  (Use Enter to select, Ctrl+L to reset, Tab to change focus, Esc to close)             │
+│                                                                                        │
+╰────────────────────────────────────────────────────────────────────────────────────────╯"
+`;
