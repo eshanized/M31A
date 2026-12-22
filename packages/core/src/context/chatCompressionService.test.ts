@@ -9,7 +9,11 @@ import {
   COMPACTION_PRECOMPUTE_LEAD_TOKENS,
   shouldPrecomputeCompression,
   CompactionPrecomputer,
+  ProactiveCompactionLifecycle,
+  computeHistoryFingerprint,
+  isPreparedCompactionValid,
   COMPRESSION_VERIFIED_NO_CHANGES,
+  type CompactionPreparation,
 } from './chatCompressionService.js';
 import type { Content, GenerateContentResponse, Part } from '@m31a/genai';
 import { CompressionStatus } from '../core/turn.js';
@@ -257,6 +261,7 @@ describe('ChatCompressionService', () => {
       }),
       isInteractive: vi.fn().mockReturnValue(false),
       getActiveModel: vi.fn().mockReturnValue(mockModel),
+      getSessionId: vi.fn().mockReturnValue('test-session'),
       getContentGenerator: vi.fn().mockReturnValue({
         countTokens: vi.fn().mockResolvedValue({ totalTokens: 100 }),
       }),
@@ -1707,7 +1712,51 @@ describe('ChatCompressionService', () => {
     });
   });
 
-  describe('pre-ceiling compaction precompute (Slice 6)', () => {
+  describe('proactive compaction lifecycle (#171)', () => {
+    const validSnapshot = `<state_snapshot>
+<overall_goal>Keep the engineering task moving without losing source facts.</overall_goal>
+<active_constraints>Respect explicit user requirements.</active_constraints>
+<key_knowledge>Preserve paths, identifiers, and verified tool output.</key_knowledge>
+<artifact_trail>Record changes and their reasons.</artifact_trail>
+<file_system_state>Keep the current workspace state.</file_system_state>
+<recent_actions>Summarize observed actions.</recent_actions>
+<task_state>Keep unfinished work visible.</task_state>
+</state_snapshot>`;
+
+    const snapshotResponse = () =>
+      ({
+        candidates: [{ content: { parts: [{ text: validSnapshot }] } }],
+      }) as unknown as GenerateContentResponse;
+
+    const makePreparation = (
+      overrides: Partial<CompactionPreparation> = {},
+    ): CompactionPreparation => ({
+      sessionId: 'test-session',
+      model: mockModel,
+      summary: validSnapshot,
+      splitPoint: 1,
+      sourceFingerprint: computeHistoryFingerprint([
+        { role: 'user', parts: [{ text: 'first' }] },
+      ]),
+      capturedHistoryFingerprint: 'captured',
+      tokensBefore: 450_000,
+      createdAt: Date.now(),
+      ...overrides,
+    });
+
+    const makeLargeHistory = (): Content[] => [
+      { role: 'user', parts: [{ text: 'user turn 1 '.repeat(40) }] },
+      { role: 'model', parts: [{ text: 'model turn 1 '.repeat(40) }] },
+      { role: 'user', parts: [{ text: 'user turn 2 '.repeat(40) }] },
+      { role: 'model', parts: [{ text: 'model turn 2 '.repeat(40) }] },
+      { role: 'user', parts: [{ text: 'user turn 3 '.repeat(40) }] },
+      { role: 'model', parts: [{ text: 'model turn 3 '.repeat(40) }] },
+      { role: 'user', parts: [{ text: 'user turn 4 '.repeat(40) }] },
+      { role: 'model', parts: [{ text: 'model turn 4 '.repeat(40) }] },
+      { role: 'user', parts: [{ text: 'user turn 5 '.repeat(40) }] },
+      { role: 'model', parts: [{ text: 'model turn 5 '.repeat(40) }] },
+    ];
+
     it('triggers within the lead window before hard threshold', () => {
       expect(COMPACTION_PRECOMPUTE_LEAD_TOKENS).toBe(60_000);
       // With 1,000,000 limit and 0.5 threshold -> threshold is 500,000, lead trigger = 440,000
@@ -1716,39 +1765,290 @@ describe('ChatCompressionService', () => {
       expect(shouldPrecomputeCompression(0, 1_000_000, 0.5)).toBe(false);
     });
 
-    it('deduplicates background precompute jobs and consumes cached summaries', async () => {
+    it('deduplicates concurrent preparation and reports observable states', async () => {
       const precomputer = new CompactionPrecomputer();
-      const computeFn = vi.fn().mockResolvedValue('Compressed summary text');
+      let resolvePreparation: (value: CompactionPreparation) => void = () => {};
+      const deferred = new Promise<CompactionPreparation>((resolve) => {
+        resolvePreparation = resolve;
+      });
+      const computeFn = vi.fn().mockReturnValue(deferred);
 
-      const startedFirst = precomputer.maybePrecompute(
-        'turn-10',
-        450_000,
-        1_000_000,
+      const startedFirst = precomputer.maybePrecompute({
+        key: 'turn-10',
+        sessionId: 'test-session',
+        tokenCount: 450_000,
+        modelLimit: 1_000_000,
+        compressionThreshold: 0.5,
         computeFn,
-        0.5,
-      );
-      const startedDup = precomputer.maybePrecompute(
-        'turn-10',
-        460_000,
-        1_000_000,
+      });
+      const startedDup = precomputer.maybePrecompute({
+        key: 'turn-10',
+        sessionId: 'test-session',
+        tokenCount: 460_000,
+        modelLimit: 1_000_000,
+        compressionThreshold: 0.5,
         computeFn,
-        0.5,
-      );
+      });
 
       expect(startedFirst).toBe(true);
       expect(startedDup).toBe(false);
-      expect(precomputer.getStatus('turn-10')).toBe('pending');
+      expect(precomputer.getStatus('turn-10')?.state).toBe('scheduled');
+      await Promise.resolve();
+      expect(precomputer.getStatus('turn-10')?.state).toBe('running');
 
-      const summary = await precomputer.waitFor('turn-10');
-      expect(summary).toBe('Compressed summary text');
-      expect(precomputer.getStatus('turn-10')).toBe('ready');
+      resolvePreparation(makePreparation());
+      const prepared = await precomputer.waitFor('turn-10');
+      expect(prepared).toBeDefined();
       expect(computeFn).toHaveBeenCalledTimes(1);
+      expect(precomputer.getStatus('turn-10')?.state).toBe('ready');
 
-      expect(precomputer.consumePrecomputed('turn-10')).toBe(
-        'Compressed summary text',
+      const consumed = precomputer.takePrepared('turn-10', () => true);
+      expect(consumed?.summary).toBe(validSnapshot);
+      expect(precomputer.getStatus('turn-10')?.state).toBe('consumed');
+      expect(precomputer.takePrepared('turn-10', () => true)).toBeUndefined();
+    });
+
+    it('marks not-eligible and failed states without preparing', async () => {
+      const precomputer = new CompactionPrecomputer();
+      const computeFn = vi.fn();
+
+      const started = precomputer.maybePrecompute({
+        key: 'low-usage',
+        sessionId: 'test-session',
+        tokenCount: 100,
+        modelLimit: 1_000_000,
+        compressionThreshold: 0.5,
+        computeFn,
+      });
+      expect(started).toBe(false);
+      expect(computeFn).not.toHaveBeenCalled();
+      expect(precomputer.getStatus('low-usage')?.state).toBe('not-eligible');
+
+      precomputer.maybePrecompute({
+        key: 'fails',
+        sessionId: 'test-session',
+        tokenCount: 450_000,
+        modelLimit: 1_000_000,
+        compressionThreshold: 0.5,
+        computeFn: vi.fn().mockRejectedValue(new Error('provider down')),
+      });
+      await precomputer.waitFor('fails');
+      const status = precomputer.getStatus('fails');
+      expect(status?.state).toBe('failed');
+      expect(status?.reason).toContain('provider down');
+    });
+
+    it('cancels pending work and discards stale ready results', async () => {
+      const precomputer = new CompactionPrecomputer();
+      let capturedSignal: AbortSignal | undefined;
+      precomputer.maybePrecompute({
+        key: 'cancelled',
+        sessionId: 'test-session',
+        tokenCount: 450_000,
+        modelLimit: 1_000_000,
+        compressionThreshold: 0.5,
+        computeFn: (signal) => {
+          capturedSignal = signal;
+          return new Promise(() => {});
+        },
+      });
+      await Promise.resolve();
+      precomputer.cancel('cancelled', 'session disposed');
+      expect(capturedSignal?.aborted).toBe(true);
+      expect(precomputer.getStatus('cancelled')?.state).toBe('cancelled');
+
+      const stale = makePreparation();
+      precomputer.maybePrecompute({
+        key: 'stale',
+        sessionId: 'test-session',
+        tokenCount: 450_000,
+        modelLimit: 1_000_000,
+        compressionThreshold: 0.5,
+        computeFn: vi.fn().mockResolvedValue(stale),
+      });
+      await precomputer.waitFor('stale');
+      const result = precomputer.takePrepared('stale', () => false);
+      expect(result).toBeUndefined();
+      expect(precomputer.getStatus('stale')?.state).toBe('discarded');
+    });
+
+    it('validates prepared results by session, model, and source prefix', () => {
+      const first: Content = { role: 'user', parts: [{ text: 'first' }] };
+      const preparation = makePreparation({
+        sourceFingerprint: computeHistoryFingerprint([first]),
+      });
+
+      // Appended messages after the captured source range are allowed.
+      expect(
+        isPreparedCompactionValid(preparation, 'test-session', mockModel, [
+          first,
+          { role: 'model', parts: [{ text: 'second' }] },
+        ]),
+      ).toBe(true);
+      // Edited source prefix is rejected.
+      expect(
+        isPreparedCompactionValid(preparation, 'test-session', mockModel, [
+          { role: 'user', parts: [{ text: 'edited' }] },
+        ]),
+      ).toBe(false);
+      // Rewind past the captured range is rejected.
+      expect(
+        isPreparedCompactionValid(preparation, 'test-session', mockModel, []),
+      ).toBe(false);
+      // Different session or model is rejected.
+      expect(
+        isPreparedCompactionValid(preparation, 'other-session', mockModel, [
+          first,
+        ]),
+      ).toBe(false);
+      expect(
+        isPreparedCompactionValid(preparation, 'test-session', 'other-model', [
+          first,
+        ]),
+      ).toBe(false);
+    });
+
+    it('applies a prepared result without new model calls and preserves appended messages', async () => {
+      const history = makeLargeHistory();
+      vi.mocked(mockChat.getHistory).mockReturnValue(history);
+      vi.mocked(mockChat.getLastPromptTokenCount).mockReturnValue(600_000);
+      vi.mocked(mockConfig.getCompressionThreshold).mockResolvedValue(0.5);
+      const generateContent = vi.fn().mockResolvedValue(snapshotResponse());
+      vi.mocked(mockConfig.getBaseLlmClient).mockReturnValue({
+        generateContent,
+      } as unknown as BaseLlmClient);
+
+      const prepared = await service.prepareCompaction(
+        history,
+        600_000,
+        mockPromptId,
+        mockModel,
+        mockConfig,
       );
-      expect(precomputer.consumePrecomputed('turn-10')).toBeUndefined();
-      expect(precomputer.getStatus('turn-10')).toBe('idle');
+      expect(prepared).not.toBeNull();
+      expect(prepared!.summary).toContain('<state_snapshot>');
+      const callsAfterPrepare = generateContent.mock.calls.length;
+      expect(callsAfterPrepare).toBeGreaterThan(0);
+
+      const appended: Content = {
+        role: 'user',
+        parts: [{ text: 'message appended after capture' }],
+      };
+      const currentHistory = [...history, appended];
+      vi.mocked(mockChat.getHistory).mockReturnValue(currentHistory);
+
+      const result = await service.compress(
+        mockChat,
+        mockPromptId,
+        false,
+        mockModel,
+        mockConfig,
+        false,
+        undefined,
+        prepared!,
+      );
+
+      expect(result.info.compressionStatus).toBe(CompressionStatus.COMPRESSED);
+      // No additional summary/verification calls were made at apply time.
+      expect(generateContent.mock.calls.length).toBe(callsAfterPrepare);
+      expect(result.newHistory).not.toBeNull();
+      expect(
+        result.newHistory!.some((c) =>
+          c.parts?.some((p) => p.text === 'message appended after capture'),
+        ),
+      ).toBe(true);
+    });
+
+    it('falls back to synchronous compression when the prepared result is stale', async () => {
+      const history = makeLargeHistory();
+      vi.mocked(mockChat.getHistory).mockReturnValue(history);
+      vi.mocked(mockChat.getLastPromptTokenCount).mockReturnValue(600_000);
+      vi.mocked(mockConfig.getCompressionThreshold).mockResolvedValue(0.5);
+      const generateContent = vi.fn().mockResolvedValue(snapshotResponse());
+      vi.mocked(mockConfig.getBaseLlmClient).mockReturnValue({
+        generateContent,
+      } as unknown as BaseLlmClient);
+
+      const prepared = await service.prepareCompaction(
+        history,
+        600_000,
+        mockPromptId,
+        mockModel,
+        mockConfig,
+      );
+      const callsAfterPrepare = generateContent.mock.calls.length;
+
+      // Mutate the source prefix after preparation.
+      const editedHistory = history.map((c, index) =>
+        index === 0 ? { ...c, parts: [{ text: 'edited first message' }] } : c,
+      );
+      vi.mocked(mockChat.getHistory).mockReturnValue(editedHistory);
+
+      const result = await service.compress(
+        mockChat,
+        mockPromptId,
+        false,
+        mockModel,
+        mockConfig,
+        false,
+        undefined,
+        prepared!,
+      );
+
+      expect(result.info.compressionStatus).toBe(CompressionStatus.COMPRESSED);
+      // Stale preparation was rejected and the synchronous path ran.
+      expect(generateContent.mock.calls.length).toBeGreaterThan(
+        callsAfterPrepare,
+      );
+    });
+
+    it('coordinates scheduling, deduplication, and cancellation for a shared lifecycle', async () => {
+      vi.mocked(mockConfig.getCompressionThreshold).mockResolvedValue(0.5);
+      const history = makeLargeHistory();
+      const preparation = makePreparation({
+        sourceFingerprint: computeHistoryFingerprint(history.slice(0, 1)),
+        capturedHistoryFingerprint: computeHistoryFingerprint(history),
+      });
+      const prepareSpy = vi
+        .spyOn(service, 'prepareCompaction')
+        .mockResolvedValue(preparation);
+      const lifecycle = new ProactiveCompactionLifecycle(service);
+      const chat = {
+        getHistory: vi.fn().mockReturnValue(history),
+        getLastPromptTokenCount: vi.fn().mockReturnValue(450_000),
+      } as unknown as M31aChat;
+
+      const request = {
+        key: 'main:test-session',
+        sessionId: 'test-session',
+        chat,
+        config: mockConfig,
+        model: mockModel,
+        promptId: mockPromptId,
+        tokenCount: 450_000,
+        modelLimit: 1_000_000,
+        compressionThreshold: 0.5,
+      };
+
+      expect(lifecycle.schedule(request)).toBe(true);
+      expect(lifecycle.schedule(request)).toBe(false);
+      await vi.waitFor(() => {
+        expect(lifecycle.getStatus(request.key)?.state).toBe('ready');
+      });
+      expect(lifecycle.getStatus(request.key)?.state).toBe('ready');
+      expect(prepareSpy).toHaveBeenCalledTimes(1);
+
+      const prepared = lifecycle.takePrepared({
+        key: request.key,
+        sessionId: 'test-session',
+        model: mockModel,
+        chat,
+      });
+      expect(prepared).toBeDefined();
+      expect(lifecycle.getStatus(request.key)?.state).toBe('consumed');
+
+      lifecycle.clear();
+      expect(lifecycle.getStatus(request.key)).toBeUndefined();
     });
   });
 });

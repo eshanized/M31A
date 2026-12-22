@@ -757,6 +757,7 @@ export class ChatCompressionService {
     config: Config,
     hasFailedCompressionAttempt: boolean,
     abortSignal?: AbortSignal,
+    prepared?: CompactionPreparation,
   ): Promise<{ newHistory: Content[] | null; info: ChatCompressionInfo }> {
     const compressionStartMs = Date.now();
     const curatedHistory = chat.getHistory(true);
@@ -815,6 +816,22 @@ export class ChatCompressionService {
       }
     }
 
+    // Use a prepared background compaction only when it still matches the active
+    // session, model, and source prefix. Appended messages after the captured
+    // source range are preserved below.
+    const usablePrepared =
+      prepared &&
+      !hasFailedCompressionAttempt &&
+      !force &&
+      isPreparedCompactionValid(
+        prepared,
+        config.getSessionId?.() ?? '',
+        model,
+        curatedHistory,
+      )
+        ? prepared
+        : undefined;
+
     // Apply token-based truncation to the entire history before splitting.
     // This ensures that even the "to compress" portion is within safe limits for the summarization model.
     const truncatedHistory = await truncateHistoryToBudget(
@@ -851,10 +868,12 @@ export class ChatCompressionService {
       };
     }
 
-    const splitPoint = findCompressSplitPoint(
-      truncatedHistory,
-      1 - COMPRESSION_PRESERVE_THRESHOLD,
-    );
+    const splitPoint = usablePrepared
+      ? usablePrepared.splitPoint
+      : findCompressSplitPoint(
+          truncatedHistory,
+          1 - COMPRESSION_PRESERVE_THRESHOLD,
+        );
 
     const historyToCompressTruncated = truncatedHistory.slice(0, splitPoint);
     const historyToKeepTruncated = truncatedHistory.slice(splitPoint);
@@ -870,136 +889,55 @@ export class ChatCompressionService {
       };
     }
 
-    // High Fidelity Decision: Should we send the original or truncated history to the summarizer?
-    const originalHistoryToCompress = curatedHistory.slice(0, splitPoint);
-    const originalToCompressTokenCount = estimateTokenCountSync(
-      originalHistoryToCompress.flatMap((c) => c.parts || []),
-    );
+    let selectedSummary: string;
+    let finalSummary: string;
+    let summaryMs = 0;
+    let verificationMs = 0;
 
-    const contextOverride = config.getContextWindowOverride?.();
-    const effectiveLimit =
-      contextOverride !== undefined
-        ? tokenLimit(model, contextOverride)
-        : tokenLimit(model);
-    const historyForSummarizer =
-      originalToCompressTokenCount < effectiveLimit
-        ? originalHistoryToCompress
-        : historyToCompressTruncated;
-
-    const hasPreviousSnapshot = historyForSummarizer.some((c) =>
-      c.parts?.some((p) => p.text?.includes('<state_snapshot>')),
-    );
-
-    const anchorInstruction = hasPreviousSnapshot
-      ? 'A previous <state_snapshot> exists in the history. You MUST integrate all still-relevant information from that snapshot into the new one, updating it with the more recent events. Do not lose established constraints or critical knowledge.'
-      : 'Generate a new <state_snapshot> based on the provided history.';
-
-    const summaryStartMs = Date.now();
-    const summaryResponse = await config.getBaseLlmClient().generateContent({
-      modelConfigKey: { model: modelStringToModelConfigAlias(model) },
-      contents: [
-        ...historyForSummarizer,
-        {
-          role: 'user',
-          parts: [
-            {
-              text: `${anchorInstruction}\n\nGenerate the updated <state_snapshot>. Do not include private reasoning or scratchpad text.`,
-            },
-          ],
-        },
-      ],
-      systemInstruction: { text: getCompressionPrompt(config) },
-      promptId,
-      // TODO(joshualitt): wire up a sensible abort signal,
-      abortSignal: abortSignal ?? new AbortController().signal,
-      role: LlmRole.UTILITY_COMPRESSOR,
-    });
-    const summaryMs = Date.now() - summaryStartMs;
-    const summary = (getResponseText(summaryResponse) ?? '').trim();
-    if (!isValidStateSnapshot(summary)) {
-      debugLogger.warn(
-        'Chat compression rejected: the first-pass snapshot was malformed or oversized.',
+    if (usablePrepared) {
+      selectedSummary = usablePrepared.summary;
+      finalSummary = usablePrepared.summary;
+    } else {
+      // High Fidelity Decision: Should we send the original or truncated history to the summarizer?
+      const originalHistoryToCompress = curatedHistory.slice(0, splitPoint);
+      const originalToCompressTokenCount = estimateTokenCountSync(
+        originalHistoryToCompress.flatMap((c) => c.parts || []),
       );
-      return {
-        newHistory: null,
-        info: {
-          originalTokenCount,
-          newTokenCount: originalTokenCount,
-          compressionStatus: CompressionStatus.COMPRESSION_FAILED_EMPTY_SUMMARY,
-        },
-      };
-    }
 
-    // Phase 3: The "Probe" Verification (Self-Correction)
-    // We perform a second lightweight turn to ensure no critical information was lost.
-    // Bound its output (#167): legitimate verifier output is either the
-    // short VERIFIED_NO_CHANGES sentinel or an improved snapshot comparable
-    // in size to the first-pass summary, so cap generation at roughly the
-    // summary's token size plus headroom instead of leaving it unbounded.
-    // A truncated improved snapshot fails isValidStateSnapshot below and
-    // falls back to the validated first-pass summary, never to nothing.
-    const verificationMaxOutputTokens = Math.min(
-      65_536,
-      Math.max(1024, Math.ceil(Buffer.byteLength(summary, 'utf8') / 4) + 1024),
-    );
-    let verifiedSummary = '';
-    const verificationStartMs = Date.now();
-    try {
-      const verificationResponse = await config
-        .getBaseLlmClient()
-        .generateContent({
-          modelConfigKey: {
-            model: modelStringToModelConfigAlias(model),
-            maxOutputTokensOverride: verificationMaxOutputTokens,
+      const contextOverride = config.getContextWindowOverride?.();
+      const effectiveLimit =
+        contextOverride !== undefined
+          ? tokenLimit(model, contextOverride)
+          : tokenLimit(model);
+      const historyForSummarizer =
+        originalToCompressTokenCount < effectiveLimit
+          ? originalHistoryToCompress
+          : historyToCompressTruncated;
+
+      const generated = await this.generateCompressionSummary(
+        historyForSummarizer,
+        curatedHistory,
+        model,
+        config,
+        promptId,
+        abortSignal,
+      );
+      if (!generated) {
+        return {
+          newHistory: null,
+          info: {
+            originalTokenCount,
+            newTokenCount: originalTokenCount,
+            compressionStatus:
+              CompressionStatus.COMPRESSION_FAILED_EMPTY_SUMMARY,
           },
-          contents: [
-            ...historyForSummarizer,
-            {
-              role: 'model',
-              parts: [{ text: summary }],
-            },
-            {
-              role: 'user',
-              parts: [
-                {
-                  text: `Critically evaluate the <state_snapshot> you just generated. Did you omit any specific technical details, file paths, tool results, or user constraints mentioned in the history? If anything is missing or could be more precise, generate a FINAL, improved <state_snapshot>. Otherwise, output exactly ${COMPRESSION_VERIFIED_NO_CHANGES} and nothing else.`,
-                },
-              ],
-            },
-          ],
-          systemInstruction: { text: getCompressionPrompt(config) },
-          promptId: `${promptId}-verify`,
-          role: LlmRole.UTILITY_COMPRESSOR,
-          abortSignal: abortSignal ?? new AbortController().signal,
-        });
-      verifiedSummary = (getResponseText(verificationResponse) ?? '').trim();
-    } catch (error) {
-      // The first-pass summary already passed structural validation. The
-      // optional verifier must not turn a recoverable provider error into a
-      // failed compaction.
-      debugLogger.warn(
-        'Chat compression verification failed; retaining the validated first-pass snapshot.',
-        error,
-      );
+        };
+      }
+      selectedSummary = generated.selectedSummary;
+      finalSummary = generated.finalSummary;
+      summaryMs = generated.summaryMs;
+      verificationMs = generated.verificationMs;
     }
-    const verificationMs = Date.now() - verificationStartMs;
-
-    // Deterministic preservation: regardless of summarizer fidelity, every
-    // answered clarification (full question + verbatim answer) and every
-    // still-pending structured request in the compressed history is
-    // re-attached to the summary with its identity intact.
-    // The verifier is a quality signal only. Invalid output — and the
-    // no-change sentinel — cannot replace the structurally valid first-pass
-    // snapshot.
-    const selectedSummary =
-      verifiedSummary === COMPRESSION_VERIFIED_NO_CHANGES ||
-      !isValidStateSnapshot(verifiedSummary)
-        ? summary
-        : verifiedSummary;
-    const finalSummary = appendClarificationPreservation(
-      selectedSummary,
-      curatedHistory,
-    );
 
     if (
       !finalSummary ||
@@ -1078,7 +1016,6 @@ export class ChatCompressionService {
     } else {
       // Explicitly dereference old history slices so V8 GC can immediately reclaim memory
       historyToCompressTruncated.length = 0;
-      originalHistoryToCompress.length = 0;
 
       return {
         newHistory: extraHistory,
@@ -1089,6 +1026,222 @@ export class ChatCompressionService {
         },
       };
     }
+  }
+
+  /**
+   * Generates the final state snapshot for a source history slice, including
+   * the optional self-correction pass and deterministic clarification
+   * preservation. Used by both synchronous compression and background
+   * precomputation so both paths produce identical summaries.
+   */
+  private async generateCompressionSummary(
+    historyForSummarizer: readonly Content[],
+    curatedHistory: readonly Content[],
+    model: string,
+    config: Config,
+    promptId: string,
+    abortSignal?: AbortSignal,
+  ): Promise<{
+    selectedSummary: string;
+    finalSummary: string;
+    summaryMs: number;
+    verificationMs: number;
+  } | null> {
+    const hasPreviousSnapshot = historyForSummarizer.some((c) =>
+      c.parts?.some((p) => p.text?.includes('<state_snapshot>')),
+    );
+
+    const anchorInstruction = hasPreviousSnapshot
+      ? 'A previous <state_snapshot> exists in the history. You MUST integrate all still-relevant information from that snapshot into the new one, updating it with the more recent events. Do not lose established constraints or critical knowledge.'
+      : 'Generate a new <state_snapshot> based on the provided history.';
+
+    const summaryStartMs = Date.now();
+    const summaryResponse = await config.getBaseLlmClient().generateContent({
+      modelConfigKey: { model: modelStringToModelConfigAlias(model) },
+      contents: [
+        ...historyForSummarizer,
+        {
+          role: 'user',
+          parts: [
+            {
+              text: `${anchorInstruction}\n\nGenerate the updated <state_snapshot>. Do not include private reasoning or scratchpad text.`,
+            },
+          ],
+        },
+      ],
+      systemInstruction: { text: getCompressionPrompt(config) },
+      promptId,
+      // TODO(joshualitt): wire up a sensible abort signal,
+      abortSignal: abortSignal ?? new AbortController().signal,
+      role: LlmRole.UTILITY_COMPRESSOR,
+    });
+    const summaryMs = Date.now() - summaryStartMs;
+    const summary = (getResponseText(summaryResponse) ?? '').trim();
+    if (!isValidStateSnapshot(summary)) {
+      debugLogger.warn(
+        'Chat compression rejected: the first-pass snapshot was malformed or oversized.',
+      );
+      return null;
+    }
+
+    // Phase 3: The "Probe" Verification (Self-Correction)
+    // We perform a second lightweight turn to ensure no critical information was lost.
+    // Bound its output (#167): legitimate verifier output is either the
+    // short VERIFIED_NO_CHANGES sentinel or an improved snapshot comparable
+    // in size to the first-pass summary, so cap generation at roughly the
+    // summary's token size plus headroom instead of leaving it unbounded.
+    // A truncated improved snapshot fails isValidStateSnapshot below and
+    // falls back to the validated first-pass summary, never to nothing.
+    const verificationMaxOutputTokens = Math.min(
+      65_536,
+      Math.max(1024, Math.ceil(Buffer.byteLength(summary, 'utf8') / 4) + 1024),
+    );
+    let verifiedSummary = '';
+    const verificationStartMs = Date.now();
+    try {
+      const verificationResponse = await config
+        .getBaseLlmClient()
+        .generateContent({
+          modelConfigKey: {
+            model: modelStringToModelConfigAlias(model),
+            maxOutputTokensOverride: verificationMaxOutputTokens,
+          },
+          contents: [
+            ...historyForSummarizer,
+            {
+              role: 'model',
+              parts: [{ text: summary }],
+            },
+            {
+              role: 'user',
+              parts: [
+                {
+                  text: `Critically evaluate the <state_snapshot> you just generated. Did you omit any specific technical details, file paths, tool results, or user constraints mentioned in the history? If anything is missing or could be more precise, generate a FINAL, improved <state_snapshot>. Otherwise, output exactly ${COMPRESSION_VERIFIED_NO_CHANGES} and nothing else.`,
+                },
+              ],
+            },
+          ],
+          systemInstruction: { text: getCompressionPrompt(config) },
+          promptId: `${promptId}-verify`,
+          role: LlmRole.UTILITY_COMPRESSOR,
+          abortSignal: abortSignal ?? new AbortController().signal,
+        });
+      verifiedSummary = (getResponseText(verificationResponse) ?? '').trim();
+    } catch (error) {
+      // The first-pass summary already passed structural validation. The
+      // optional verifier must not turn a recoverable provider error into a
+      // failed compaction.
+      debugLogger.warn(
+        'Chat compression verification failed; retaining the validated first-pass snapshot.',
+        error,
+      );
+    }
+    const verificationMs = Date.now() - verificationStartMs;
+
+    // Deterministic preservation: regardless of summarizer fidelity, every
+    // answered clarification (full question + verbatim answer) and every
+    // still-pending structured request in the compressed history is
+    // re-attached to the summary with its identity intact.
+    // The verifier is a quality signal only. Invalid output — and the
+    // no-change sentinel — cannot replace the structurally valid first-pass
+    // snapshot.
+    const selectedSummary =
+      verifiedSummary === COMPRESSION_VERIFIED_NO_CHANGES ||
+      !isValidStateSnapshot(verifiedSummary)
+        ? summary
+        : verifiedSummary;
+    const finalSummary = appendClarificationPreservation(
+      selectedSummary,
+      curatedHistory,
+    );
+
+    return { selectedSummary, finalSummary, summaryMs, verificationMs };
+  }
+
+  /**
+   * Prepares a compaction summary from a snapshot of the source history without
+   * mutating the live chat. The result is tied to the session, model, and the
+   * content fingerprint of the compressed prefix so stale results can be
+   * rejected before use.
+   */
+  async prepareCompaction(
+    curatedHistory: readonly Content[],
+    lastPromptTokenCount: number,
+    promptId: string,
+    model: string,
+    config: Config,
+    abortSignal?: AbortSignal,
+  ): Promise<CompactionPreparation | null> {
+    if (curatedHistory.length === 0) {
+      return null;
+    }
+
+    let originalTokenCount = lastPromptTokenCount;
+    if (originalTokenCount <= 0) {
+      let floatSum = 0;
+      for (const c of curatedHistory) {
+        if (c.parts) {
+          floatSum += estimateTokenCountFloatSync(c.parts);
+        }
+      }
+      originalTokenCount = Math.floor(floatSum);
+    }
+
+    const history = [...curatedHistory];
+    const truncatedHistory = await truncateHistoryToBudget(history, config);
+    const splitPoint = findCompressSplitPoint(
+      truncatedHistory,
+      1 - COMPRESSION_PRESERVE_THRESHOLD,
+    );
+    if (splitPoint <= 0) {
+      return null;
+    }
+
+    const originalHistoryToCompress = history.slice(0, splitPoint);
+    const originalToCompressTokenCount = estimateTokenCountSync(
+      originalHistoryToCompress.flatMap((c) => c.parts || []),
+    );
+    const contextOverride = config.getContextWindowOverride?.();
+    const effectiveLimit =
+      contextOverride !== undefined
+        ? tokenLimit(model, contextOverride)
+        : tokenLimit(model);
+    const historyForSummarizer =
+      originalToCompressTokenCount < effectiveLimit
+        ? originalHistoryToCompress
+        : truncatedHistory.slice(0, splitPoint);
+
+    const generated = await this.generateCompressionSummary(
+      historyForSummarizer,
+      history,
+      model,
+      config,
+      promptId,
+      abortSignal,
+    );
+    if (!generated) {
+      return null;
+    }
+    if (
+      !generated.finalSummary ||
+      Buffer.byteLength(generated.finalSummary, 'utf8') >
+        MAX_STATE_SNAPSHOT_BYTES
+    ) {
+      return null;
+    }
+
+    return {
+      sessionId: config.getSessionId?.() ?? '',
+      model,
+      summary: generated.finalSummary,
+      splitPoint,
+      sourceFingerprint: computeHistoryFingerprint(
+        history.slice(0, splitPoint),
+      ),
+      capturedHistoryFingerprint: computeHistoryFingerprint(history),
+      tokensBefore: originalTokenCount,
+      createdAt: Date.now(),
+    };
   }
 }
 
@@ -1118,79 +1271,421 @@ export function shouldPrecomputeCompression(
 }
 
 /**
- * Deduplicates and caches background compression summaries triggered ahead of
- * hard context-ceiling pressure so threshold compression can resolve quickly.
+ * Stable content fingerprint over a history sequence. Detects edits, rewinds,
+ * retries, tool-result changes, and restored sessions.
+ */
+export function computeHistoryFingerprint(history: readonly Content[]): string {
+  const hash = createHash('sha256');
+  for (const content of history) {
+    hash.update(content.role ?? '');
+    hash.update('\u0000');
+    hash.update(JSON.stringify(content.parts ?? []));
+    hash.update('\u0001');
+  }
+  return hash.digest('hex');
+}
+
+/**
+ * A compaction summary prepared ahead of the synchronous threshold, tied to
+ * the session, model, and exact source history it was generated from.
+ */
+export interface CompactionPreparation {
+  sessionId: string;
+  model: string;
+  summary: string;
+  /** Number of leading curated messages covered by the summary. */
+  splitPoint: number;
+  /** Fingerprint of the leading messages covered by the summary. */
+  sourceFingerprint: string;
+  /** Fingerprint of the full history snapshot at capture time. */
+  capturedHistoryFingerprint: string;
+  tokensBefore: number;
+  createdAt: number;
+}
+
+export function isPreparedCompactionValid(
+  prepared: CompactionPreparation,
+  sessionId: string,
+  model: string,
+  history: readonly Content[],
+): boolean {
+  if (prepared.sessionId !== sessionId || prepared.model !== model) {
+    return false;
+  }
+  if (prepared.splitPoint <= 0 || prepared.splitPoint > history.length) {
+    return false;
+  }
+  return (
+    computeHistoryFingerprint(history.slice(0, prepared.splitPoint)) ===
+    prepared.sourceFingerprint
+  );
+}
+
+export type CompactionPrecomputeState =
+  | 'not-eligible'
+  | 'scheduled'
+  | 'running'
+  | 'ready'
+  | 'consumed'
+  | 'discarded'
+  | 'cancelled'
+  | 'failed';
+
+export interface CompactionPrecomputeStatus {
+  key: string;
+  sessionId: string;
+  state: CompactionPrecomputeState;
+  startedAt?: number;
+  completedAt?: number;
+  durationMs?: number;
+  tokensBefore?: number;
+  splitPoint?: number;
+  reason?: string;
+}
+
+interface PrecomputeEntry {
+  sessionId: string;
+  state: CompactionPrecomputeState;
+  prepared?: CompactionPreparation;
+  promise?: Promise<CompactionPreparation | undefined>;
+  abortController?: AbortController;
+  startedAt?: number;
+  completedAt?: number;
+  durationMs?: number;
+  tokensBefore?: number;
+  splitPoint?: number;
+  reason?: string;
+}
+
+/**
+ * Deduplicates and caches background compaction preparations triggered ahead
+ * of hard context-ceiling pressure so threshold compaction can reuse them.
  */
 export class CompactionPrecomputer {
-  private readonly inFlight = new Map<string, Promise<string | undefined>>();
-  private readonly ready = new Map<string, string>();
+  private readonly entries = new Map<string, PrecomputeEntry>();
 
-  getStatus(key: string): 'idle' | 'pending' | 'ready' {
-    if (this.ready.has(key)) {
-      return 'ready';
-    }
-    if (this.inFlight.has(key)) {
-      return 'pending';
-    }
-    return 'idle';
+  private toStatus(
+    key: string,
+    entry: PrecomputeEntry,
+  ): CompactionPrecomputeStatus {
+    return {
+      key,
+      sessionId: entry.sessionId,
+      state: entry.state,
+      startedAt: entry.startedAt,
+      completedAt: entry.completedAt,
+      durationMs: entry.durationMs,
+      tokensBefore: entry.tokensBefore,
+      splitPoint: entry.splitPoint,
+      reason: entry.reason,
+    };
   }
 
-  maybePrecompute(
-    key: string,
-    tokenCount: number,
-    modelLimit: number,
-    computeFn: () => Promise<string>,
-    compressionThreshold: number = DEFAULT_COMPRESSION_TOKEN_THRESHOLD,
-  ): boolean {
+  getStatus(key: string): CompactionPrecomputeStatus | undefined {
+    const entry = this.entries.get(key);
+    return entry ? this.toStatus(key, entry) : undefined;
+  }
+
+  getAllStatuses(): CompactionPrecomputeStatus[] {
+    return [...this.entries.entries()].map(([key, entry]) =>
+      this.toStatus(key, entry),
+    );
+  }
+
+  maybePrecompute(params: {
+    key: string;
+    sessionId: string;
+    tokenCount: number;
+    modelLimit: number;
+    compressionThreshold?: number;
+    capturedHistoryFingerprint?: string;
+    computeFn: (signal: AbortSignal) => Promise<CompactionPreparation | null>;
+  }): boolean {
+    const {
+      key,
+      sessionId,
+      tokenCount,
+      modelLimit,
+      compressionThreshold,
+      capturedHistoryFingerprint,
+      computeFn,
+    } = params;
+
     if (
-      this.ready.has(key) ||
-      this.inFlight.has(key) ||
       !shouldPrecomputeCompression(tokenCount, modelLimit, compressionThreshold)
     ) {
+      const existing = this.entries.get(key);
+      if (!existing || existing.state === 'not-eligible') {
+        this.entries.set(key, {
+          sessionId,
+          state: 'not-eligible',
+          completedAt: Date.now(),
+        });
+      }
       return false;
     }
 
+    const existing = this.entries.get(key);
+    if (existing) {
+      if (existing.state === 'scheduled' || existing.state === 'running') {
+        return false;
+      }
+      if (existing.state === 'ready') {
+        const sameSource =
+          capturedHistoryFingerprint === undefined ||
+          existing.prepared?.capturedHistoryFingerprint ===
+            capturedHistoryFingerprint;
+        if (sameSource) {
+          return false;
+        }
+        // The history moved on while a result was ready; the old result is
+        // stale, so discard it and prepare again for the current history.
+        existing.abortController?.abort();
+        existing.state = 'discarded';
+        existing.prepared = undefined;
+        existing.reason = 'source history changed';
+      }
+    }
+
+    const entry: PrecomputeEntry = {
+      sessionId,
+      state: 'scheduled',
+      startedAt: Date.now(),
+      tokensBefore: tokenCount,
+    };
+    const abortController = new AbortController();
+    entry.abortController = abortController;
+    this.entries.set(key, entry);
+
+    debugLogger.debug(
+      `[Perf] compaction precompute scheduled key=${key} tokens=${tokenCount}`,
+    );
+
     const job = Promise.resolve()
-      .then(() => computeFn())
-      .then((summary) => {
-        const trimmed = summary.trim();
-        if (trimmed) {
-          this.ready.set(key, trimmed);
-          return trimmed;
+      .then(() => {
+        if (this.entries.get(key) !== entry || abortController.signal.aborted) {
+          return undefined;
+        }
+        entry.state = 'running';
+        return computeFn(abortController.signal);
+      })
+      .then((prepared) => {
+        if (this.entries.get(key) !== entry) {
+          return undefined;
+        }
+        entry.completedAt = Date.now();
+        entry.durationMs =
+          entry.completedAt - (entry.startedAt ?? entry.completedAt);
+        if (abortController.signal.aborted || !prepared) {
+          if (abortController.signal.aborted) {
+            entry.state = 'cancelled';
+          } else if (
+            entry.state !== 'discarded' &&
+            entry.state !== 'cancelled'
+          ) {
+            entry.state = 'failed';
+            entry.reason = 'preparation returned no usable summary';
+          }
+          entry.prepared = undefined;
+          return undefined;
+        }
+        entry.prepared = prepared;
+        entry.tokensBefore = prepared.tokensBefore;
+        entry.splitPoint = prepared.splitPoint;
+        entry.state = 'ready';
+        entry.reason = undefined;
+        debugLogger.debug(
+          `[Perf] compaction precompute ready key=${key} duration_ms=${entry.durationMs} tokens_before=${prepared.tokensBefore}`,
+        );
+        return prepared;
+      })
+      .catch((error) => {
+        if (this.entries.get(key) !== entry) {
+          return undefined;
+        }
+        entry.completedAt = Date.now();
+        entry.durationMs =
+          entry.completedAt - (entry.startedAt ?? entry.completedAt);
+        entry.prepared = undefined;
+        if (abortController.signal.aborted) {
+          entry.state = 'cancelled';
+        } else {
+          entry.state = 'failed';
+          entry.reason = error instanceof Error ? error.message : String(error);
         }
         return undefined;
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        this.inFlight.delete(key);
       });
 
-    this.inFlight.set(key, job);
+    entry.promise = job;
     return true;
   }
 
-  async waitFor(key: string): Promise<string | undefined> {
-    const existing = this.ready.get(key);
-    if (existing !== undefined) {
-      return existing;
+  /**
+   * Returns a ready preparation when the validator accepts it. Otherwise marks
+   * the preparation discarded (stale) and returns undefined.
+   */
+  takePrepared(
+    key: string,
+    validate: (prepared: CompactionPreparation) => boolean,
+  ): CompactionPreparation | undefined {
+    const entry = this.entries.get(key);
+    if (!entry || entry.state !== 'ready' || !entry.prepared) {
+      return undefined;
     }
-    const pending = this.inFlight.get(key);
-    if (pending) {
-      return pending;
+    const prepared = entry.prepared;
+    if (!validate(prepared)) {
+      entry.prepared = undefined;
+      entry.state = 'discarded';
+      entry.reason = 'source or session mismatch';
+      return undefined;
+    }
+    entry.prepared = undefined;
+    entry.state = 'consumed';
+    entry.reason = undefined;
+    return prepared;
+  }
+
+  /** @internal exposed for tests */
+  async waitFor(key: string): Promise<CompactionPreparation | undefined> {
+    const entry = this.entries.get(key);
+    if (!entry) {
+      return undefined;
+    }
+    if (entry.state === 'ready' && entry.prepared) {
+      return entry.prepared;
+    }
+    if (entry.promise) {
+      return entry.promise;
     }
     return undefined;
   }
 
-  consumePrecomputed(key: string): string | undefined {
-    const value = this.ready.get(key);
-    if (value !== undefined) {
-      this.ready.delete(key);
+  /** Aborts pending work and discards/aborts state for a key. */
+  cancel(key: string, reason = 'cancelled'): void {
+    const entry = this.entries.get(key);
+    if (!entry) {
+      return;
     }
-    return value;
+    entry.abortController?.abort();
+    entry.prepared = undefined;
+    if (entry.state !== 'consumed') {
+      entry.state = 'cancelled';
+      entry.reason = reason;
+    }
+  }
+
+  /**
+   * Invalidates a session's pending or ready preparation after the source
+   * history changed. Terminal states (consumed/failed) are left intact.
+   */
+  invalidate(key: string, reason = 'history changed'): void {
+    const entry = this.entries.get(key);
+    if (!entry) {
+      return;
+    }
+    if (entry.state === 'scheduled' || entry.state === 'running') {
+      entry.abortController?.abort();
+      entry.state = 'cancelled';
+      entry.reason = reason;
+    } else if (entry.state === 'ready') {
+      entry.prepared = undefined;
+      entry.state = 'discarded';
+      entry.reason = reason;
+    }
   }
 
   clear(): void {
-    this.ready.clear();
-    this.inFlight.clear();
+    for (const entry of this.entries.values()) {
+      entry.abortController?.abort();
+      entry.prepared = undefined;
+    }
+    this.entries.clear();
+  }
+}
+
+export interface ProactiveCompactionRequest {
+  key: string;
+  sessionId: string;
+  chat: M31aChat;
+  config: Config;
+  model: string;
+  promptId: string;
+  tokenCount: number;
+  modelLimit: number;
+  compressionThreshold: number;
+}
+
+/**
+ * Shared lifecycle wiring used by both the primary agent and local subagent
+ * executor so proactive compaction behaves the same on every path.
+ */
+export class ProactiveCompactionLifecycle {
+  private readonly precomputer = new CompactionPrecomputer();
+
+  constructor(private readonly compressionService: ChatCompressionService) {}
+
+  schedule(request: ProactiveCompactionRequest): boolean {
+    const history = [...request.chat.getHistory(true)];
+    const lastPromptTokenCount =
+      request.chat.getLastPromptTokenCount?.() ?? request.tokenCount;
+    const capturedHistoryFingerprint = computeHistoryFingerprint(history);
+    return this.precomputer.maybePrecompute({
+      key: request.key,
+      sessionId: request.sessionId,
+      tokenCount: request.tokenCount,
+      modelLimit: request.modelLimit,
+      compressionThreshold: request.compressionThreshold,
+      capturedHistoryFingerprint,
+      computeFn: (signal) => {
+        if (typeof this.compressionService.prepareCompaction !== 'function') {
+          return Promise.resolve(null);
+        }
+        return this.compressionService.prepareCompaction(
+          history,
+          lastPromptTokenCount,
+          request.promptId,
+          request.model,
+          request.config,
+          signal,
+        );
+      },
+    });
+  }
+
+  takePrepared(request: {
+    key: string;
+    sessionId: string;
+    model: string;
+    chat: M31aChat;
+  }): CompactionPreparation | undefined {
+    const history = request.chat.getHistory(true);
+    return this.precomputer.takePrepared(request.key, (prepared) =>
+      isPreparedCompactionValid(
+        prepared,
+        request.sessionId,
+        request.model,
+        history,
+      ),
+    );
+  }
+
+  invalidate(key: string, reason?: string): void {
+    this.precomputer.invalidate(key, reason);
+  }
+
+  cancel(key: string, reason?: string): void {
+    this.precomputer.cancel(key, reason);
+  }
+
+  clear(): void {
+    this.precomputer.clear();
+  }
+
+  getStatus(key: string): CompactionPrecomputeStatus | undefined {
+    return this.precomputer.getStatus(key);
+  }
+
+  getAllStatuses(): CompactionPrecomputeStatus[] {
+    return this.precomputer.getAllStatuses();
   }
 }

@@ -846,9 +846,69 @@ describe('M31A Client (client.ts)', () => {
         { preserveCanonicalHistory: true },
       );
     });
+
+    it('passes a validated prepared compaction to compress', async () => {
+      const { client } = setup({
+        compressionStatus: CompressionStatus.COMPRESSED,
+      });
+      const preparation = {
+        sessionId: 'test-session-id',
+        model: 'm31a-1.5-pro',
+        summary: '<state_snapshot/>',
+        splitPoint: 1,
+        sourceFingerprint: 'fp',
+        capturedHistoryFingerprint: 'cfp',
+        tokensBefore: 450_000,
+        createdAt: Date.now(),
+      };
+      const lifecycle = (
+        client as unknown as {
+          compactionLifecycle: { takePrepared: (request: unknown) => unknown };
+        }
+      ).compactionLifecycle;
+      const takeSpy = vi
+        .spyOn(lifecycle, 'takePrepared')
+        .mockReturnValue(preparation);
+      const compressMock = vi.mocked(ChatCompressionService.prototype.compress);
+
+      await client.tryCompressChat('prompt-prepared', false);
+
+      expect(takeSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sessionId: 'test-session-id',
+          model: expect.any(String),
+        }),
+      );
+      expect(compressMock).toHaveBeenCalledTimes(1);
+      expect(compressMock.mock.calls[0][7]).toBe(preparation);
+    });
   });
 
   describe('sendMessageStream', () => {
+    it('schedules proactive compaction during the production turn lifecycle', async () => {
+      mockTurnRunFn.mockReturnValue(
+        (async function* () {
+          yield { type: 'content', value: 'Hello' };
+        })(),
+      );
+      const scheduleSpy = vi.spyOn(
+        client as unknown as {
+          scheduleProactiveCompaction(promptId: string): Promise<void>;
+        },
+        'scheduleProactiveCompaction',
+      );
+
+      await fromAsync(
+        client.sendMessageStream(
+          [{ text: 'Hi' }],
+          new AbortController().signal,
+          'prompt-schedule-1',
+        ),
+      );
+
+      expect(scheduleSpy).toHaveBeenCalledWith('prompt-schedule-1');
+    });
+
     it('records advertised skills from the system instruction once per new prompt', async () => {
       const recordSkillActivity = vi.fn();
       const chat = client.getChat();

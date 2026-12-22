@@ -38,7 +38,11 @@ import type {
 } from '../services/chatRecordingService.js';
 import type { ContentGenerator } from './contentGenerator.js';
 import { LoopDetectionService } from '../services/loopDetectionService.js';
-import { ChatCompressionService } from '../context/chatCompressionService.js';
+import {
+  ChatCompressionService,
+  DEFAULT_COMPRESSION_TOKEN_THRESHOLD,
+  ProactiveCompactionLifecycle,
+} from '../context/chatCompressionService.js';
 import { AgentHistoryProvider } from '../context/agentHistoryProvider.js';
 import type { ContextManager } from '../context/contextManager.js';
 import type { HistoryTurn } from './agentChatHistory.js';
@@ -54,7 +58,10 @@ import type { RoutingContext } from '../routing/routingStrategy.js';
 import { debugLogger } from '../utils/debugLogger.js';
 import type { ModelConfigKey } from '../services/modelConfigService.js';
 import { ToolOutputMaskingService } from '../context/toolOutputMaskingService.js';
-import { calculateRequestTokenCount } from '../utils/tokenCalculation.js';
+import {
+  calculateRequestTokenCount,
+  estimateTokenCountSync,
+} from '../utils/tokenCalculation.js';
 import {
   applyModelSelection,
   createAvailabilityContextProvider,
@@ -146,6 +153,7 @@ export class M31aClient {
 
   private readonly loopDetector: LoopDetectionService;
   private readonly compressionService: ChatCompressionService;
+  private readonly compactionLifecycle: ProactiveCompactionLifecycle;
   private readonly agentHistoryProvider: AgentHistoryProvider;
   private readonly toolOutputMaskingService: ToolOutputMaskingService;
   private contextManager?: ContextManager;
@@ -171,6 +179,9 @@ export class M31aClient {
   constructor(private readonly context: AgentLoopContext) {
     this.loopDetector = new LoopDetectionService(this.config);
     this.compressionService = new ChatCompressionService();
+    this.compactionLifecycle = new ProactiveCompactionLifecycle(
+      this.compressionService,
+    );
     this.agentHistoryProvider = new AgentHistoryProvider(
       this.config.agentHistoryProviderConfig,
       this.config,
@@ -431,6 +442,7 @@ export class M31aClient {
   }
 
   async resetChat(): Promise<void> {
+    this.compactionLifecycle.clear();
     this.flushPendingAssistantOutput('chat reset');
     this.chat = await this.startChat();
     this.updateTelemetryTokenCount();
@@ -440,6 +452,7 @@ export class M31aClient {
   }
 
   dispose() {
+    this.compactionLifecycle.clear();
     this.flushPendingAssistantOutput('client dispose');
     coreEvents.off(CoreEvent.ModelChanged, this.handleModelChanged);
     coreEvents.off(CoreEvent.MemoryChanged, this.handleMemoryChanged);
@@ -453,6 +466,7 @@ export class M31aClient {
     history: ReadonlyArray<Content | HistoryTurn>,
     resumedSessionData?: ResumedSessionData,
   ): Promise<void> {
+    this.compactionLifecycle.clear();
     if (resumedSessionData?.filePath) {
       const previousRecordingService = this.chat?.getChatRecordingService?.();
       if (
@@ -676,6 +690,7 @@ export class M31aClient {
         }
       }
     } else {
+      await this.scheduleProactiveCompaction(prompt_id);
       const compressionStartMs = Date.now();
       const compressed = await this.tryCompressChat(prompt_id, false, signal);
       compressionMs = Date.now() - compressionStartMs;
@@ -1283,6 +1298,54 @@ export class M31aClient {
     }
   }
 
+  private getProactiveCompactionKey(): string {
+    return `main:${this.config.getSessionId()}`;
+  }
+
+  /**
+   * Starts background compaction preparation when the active conversation is
+   * inside the pre-compaction lead window. Never blocks the current turn or
+   * mutates live history.
+   */
+  private async scheduleProactiveCompaction(promptId: string): Promise<void> {
+    try {
+      if (!this.chat || this.hasFailedCompressionAttempt) {
+        return;
+      }
+      const chat = this.chat;
+      const model = this._getActiveModelForCurrentTurn();
+      const threshold =
+        (await this.config.getCompressionThreshold()) ??
+        DEFAULT_COMPRESSION_TOKEN_THRESHOLD;
+      const contextOverride = this.config.getContextWindowOverride?.();
+      const modelLimit =
+        contextOverride !== undefined
+          ? tokenLimit(model, contextOverride)
+          : tokenLimit(model);
+      const currentHistory = chat.getHistory(true) ?? [];
+      const lastPromptTokenCount = chat.getLastPromptTokenCount();
+      const tokenCount =
+        lastPromptTokenCount > 0
+          ? lastPromptTokenCount
+          : estimateTokenCountSync(
+              currentHistory.flatMap((c) => c.parts || []),
+            );
+      this.compactionLifecycle.schedule({
+        key: this.getProactiveCompactionKey(),
+        sessionId: this.config.getSessionId(),
+        chat,
+        config: this.config,
+        model,
+        promptId,
+        tokenCount,
+        modelLimit,
+        compressionThreshold: threshold,
+      });
+    } catch (error) {
+      debugLogger.debug('Proactive compaction scheduling failed:', error);
+    }
+  }
+
   async tryCompressChat(
     prompt_id: string,
     force: boolean = false,
@@ -1292,16 +1355,44 @@ export class M31aClient {
     // Compression occurs before we choose a model, so calling `count_tokens`
     // before the model is chosen would result in an error.
     const model = this._getActiveModelForCurrentTurn();
+    const sessionId = this.config.getSessionId();
+    const compactionKey = this.getProactiveCompactionKey();
+    const prepared = force
+      ? undefined
+      : this.compactionLifecycle.takePrepared({
+          key: compactionKey,
+          sessionId,
+          model,
+          chat: this.getChat(),
+        });
 
-    const { newHistory, info } = await this.compressionService.compress(
-      this.getChat(),
-      prompt_id,
-      force,
-      model,
-      this.config,
-      this.hasFailedCompressionAttempt,
-      abortSignal,
-    );
+    const { newHistory, info } = prepared
+      ? await this.compressionService.compress(
+          this.getChat(),
+          prompt_id,
+          force,
+          model,
+          this.config,
+          this.hasFailedCompressionAttempt,
+          abortSignal,
+          prepared,
+        )
+      : await this.compressionService.compress(
+          this.getChat(),
+          prompt_id,
+          force,
+          model,
+          this.config,
+          this.hasFailedCompressionAttempt,
+          abortSignal,
+        );
+
+    if (
+      info.compressionStatus === CompressionStatus.COMPRESSED ||
+      info.compressionStatus === CompressionStatus.CONTENT_TRUNCATED
+    ) {
+      this.compactionLifecycle.invalidate(compactionKey, 'compaction applied');
+    }
 
     if (
       info.compressionStatus ===
