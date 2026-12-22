@@ -26,6 +26,22 @@ import { handleRefresh } from './refresh.js';
 import { handleList } from './list.js';
 import { buildAvailableModels } from '../../acp/acpUtils.js';
 
+vi.mock('@m31a/core', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@m31a/core')>();
+  return {
+    ...actual,
+    resolveProviderApiKey: vi.fn(
+      async (
+        providerId: string,
+        options: Parameters<typeof actual.resolveProviderApiKey>[1] = {},
+      ) =>
+        actual.resolveProviderApiKey(providerId, {
+          ...options,
+          skipStorage: true,
+        }),
+    ),
+  };
+});
 vi.mock('../../config/settings.js');
 vi.mock('../../config/config.js');
 vi.mock('../../acp/acpUtils.js');
@@ -145,6 +161,9 @@ describe('models providers / refresh / provider-filtered list commands', () => {
     vi.stubEnv('OPENROUTER_API_KEY', 'sk-or-test');
     vi.stubEnv('TOKENROUTER_API_KEY', 'tr-test');
     vi.stubEnv('ORCAROUTER_API_KEY', 'sk-orca-test');
+    vi.stubEnv('RAPIDROUTER_API_KEY', '');
+    vi.stubEnv('CLOUDFLARE_API_TOKEN', '');
+    vi.stubEnv('CLOUDFLARE_ACCOUNT_ID', '');
 
     stdoutSpy = vi
       .spyOn(process.stdout, 'write')

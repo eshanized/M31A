@@ -69,9 +69,10 @@ export async function getProviderListings(
     config.getActiveProvider?.() ??
     config.getProvider?.() ??
     NVIDIA_NIM_PROVIDER_ID;
+  const mergedEnv = { ...process.env, ...(config.env ?? {}) };
   const registry = new ProviderRegistry({
     providers: config.getProviders?.(),
-    env: { ...process.env, ...(config.env ?? {}) },
+    env: mergedEnv,
   });
 
   const builtIns = listBuiltInProviderMetadata();
@@ -82,6 +83,7 @@ export async function getProviderListings(
     seen.add(meta.id);
     const providerCfg = registry.getProvider(meta.id);
     const keyRes = await resolveProviderApiKey(meta.id, {
+      env: mergedEnv,
       providerConfigApiKey: providerCfg?.apiKey,
     });
     results.push({
@@ -98,11 +100,7 @@ export async function getProviderListings(
       configured:
         Boolean(keyRes.apiKey) &&
         (!meta.accountIdEnvVar ||
-          isValidCloudflareAccountId(
-            process.env[meta.accountIdEnvVar] ??
-              config.env?.[meta.accountIdEnvVar] ??
-              '',
-          )),
+          isValidCloudflareAccountId(mergedEnv[meta.accountIdEnvVar] ?? '')),
       credentialSource: keyRes.source,
     });
   }
@@ -115,6 +113,7 @@ export async function getProviderListings(
     const meta = registry.getProviderMetadata(id);
     if (!providerCfg) continue;
     const keyRes = await resolveProviderApiKey(id, {
+      env: mergedEnv,
       providerConfigApiKey: providerCfg.apiKey,
     });
     results.push({

@@ -29,15 +29,7 @@ import {
   getVersion,
   coreEvents,
   M31A_MODEL_ALIAS_AUTO,
-  ORCAROUTER_DEFAULT_MODEL,
-  ORCAROUTER_MODEL_ENV,
-  ORCAROUTER_PROVIDER_ID,
-  RAPIDROUTER_DEFAULT_MODEL,
-  RAPIDROUTER_MODEL_ENV,
-  RAPIDROUTER_PROVIDER_ID,
-  CLOUDFLARE_DEFAULT_MODEL,
-  CLOUDFLARE_MODEL_ENV,
-  CLOUDFLARE_WORKERS_AI_PROVIDER_ID,
+  getProviderMetadata,
   getAdminErrorMessage,
   isHeadlessMode,
   Config,
@@ -677,13 +669,24 @@ export function resolveProviderSelection(
   const explicit = argv.provider || env['M31A_PROVIDER'];
   const savedId = saved.model?.provider || saved.provider;
   const provider = explicit || savedId;
+  const normalizedProvider = provider
+    ? normalizeProviderId(provider)
+    : undefined;
   const providers = { ...(saved.providers ?? {}) };
+
+  // Check provider map case-insensitively so `M31A_PROVIDER=MY-CUSTOM` matches
+  // saved `providers['my-custom']` without duplicating or clobbering it.
+  const hasProviderEntry = normalizedProvider
+    ? Object.keys(providers).some(
+        (key) => normalizeProviderId(key) === normalizedProvider,
+      )
+    : false;
 
   // A non-NIM provider selected explicitly can be described entirely by env.
   if (
-    provider &&
-    provider.toLowerCase() !== 'nvidia-nim' &&
-    !providers[provider] &&
+    normalizedProvider &&
+    normalizedProvider !== 'nvidia-nim' &&
+    !hasProviderEntry &&
     env['M31A_PROVIDER_BASE_URL']
   ) {
     let headers: Record<string, string> | undefined;
@@ -702,8 +705,8 @@ export function resolveProviderSelection(
         // Malformed headers are ignored rather than aborting startup.
       }
     }
-    providers[provider] = {
-      id: provider,
+    providers[normalizedProvider] = {
+      id: normalizedProvider,
       baseUrl: env['M31A_PROVIDER_BASE_URL'],
       apiKey: env['M31A_PROVIDER_API_KEY'] ?? '',
       model: env['M31A_PROVIDER_MODEL'] ?? '',
@@ -711,7 +714,7 @@ export function resolveProviderSelection(
     };
   }
 
-  return { provider, providers };
+  return { provider: normalizedProvider, providers };
 }
 
 export interface LoadCliConfigOptions {
@@ -923,48 +926,34 @@ export async function loadCliConfig(
   );
 
   const providerSelection = resolveProviderSelection(settings, argv);
-  const activeProviderId = providerSelection.provider?.trim().toLowerCase();
+  const activeProviderId = providerSelection.provider
+    ? normalizeProviderId(providerSelection.provider)
+    : undefined;
   const isDefaultNimProvider =
     !activeProviderId || activeProviderId === 'nvidia-nim';
-  const isOrcaRouterProvider = activeProviderId === ORCAROUTER_PROVIDER_ID;
-  const isRapidRouterProvider = activeProviderId === RAPIDROUTER_PROVIDER_ID;
-  const isCloudflareWorkersAIProvider =
-    activeProviderId === CLOUDFLARE_WORKERS_AI_PROVIDER_ID;
+  const activeProviderMeta = activeProviderId
+    ? getProviderMetadata(activeProviderId)
+    : undefined;
 
   const defaultModel = isDefaultNimProvider
     ? DEFAULT_M31A_MODEL
-    : isOrcaRouterProvider
-      ? ORCAROUTER_DEFAULT_MODEL
-      : isRapidRouterProvider
-        ? RAPIDROUTER_DEFAULT_MODEL
-        : isCloudflareWorkersAIProvider
-          ? CLOUDFLARE_DEFAULT_MODEL
-          : '';
-  const providerEnvModel =
-    activeProviderId === 'groq'
-      ? process.env['GROQ_MODEL']
-      : activeProviderId === 'openrouter'
-        ? process.env['OPENROUTER_MODEL']
-        : activeProviderId === 'tokenrouter'
-          ? process.env['TOKENROUTER_MODEL']
-          : isOrcaRouterProvider
-            ? process.env[ORCAROUTER_MODEL_ENV]
-            : isRapidRouterProvider
-              ? process.env[RAPIDROUTER_MODEL_ENV]
-              : isCloudflareWorkersAIProvider
-                ? process.env[CLOUDFLARE_MODEL_ENV]
-                : isDefaultNimProvider
-                  ? process.env['NVIDIA_NIM_MODEL']
-                  : process.env['M31A_PROVIDER_MODEL'];
+    : (activeProviderMeta?.defaultModel ?? '');
+  const providerEnvModel = activeProviderMeta?.modelEnvVar
+    ? process.env[activeProviderMeta.modelEnvVar]
+    : isDefaultNimProvider
+      ? process.env['NVIDIA_NIM_MODEL']
+      : process.env['M31A_PROVIDER_MODEL'];
   const providerConfiguredModel = activeProviderId
-    ? providerSelection.providers?.[activeProviderId]?.model
+    ? Object.entries(providerSelection.providers ?? {}).find(
+        ([key]) => normalizeProviderId(key) === activeProviderId,
+      )?.[1]?.model
     : undefined;
 
   // Only reuse saved model if its provider matches the active provider.
   // Legacy settings without model.provider default to NVIDIA NIM interpretation.
   const savedModelMatchesProvider =
-    settings.model?.provider &&
-    settings.model.provider.toLowerCase() === activeProviderId;
+    Boolean(settings.model?.provider) &&
+    normalizeProviderId(settings.model!.provider!) === activeProviderId;
   const legacyModelWithoutProvider =
     !settings.model?.provider && settings.model?.name && isDefaultNimProvider;
 

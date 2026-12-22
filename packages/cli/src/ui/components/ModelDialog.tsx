@@ -378,6 +378,7 @@ export function ModelDialog({ onClose }: ModelDialogProps): React.JSX.Element {
                   ? {
                       reasoning: discoveredModel.capabilities.reasoning,
                       toolCalling: discoveredModel.capabilities.toolCalling,
+                      vision: discoveredModel.capabilities.vision,
                       supportedParameters: discoveredModel.supportedParameters,
                     }
                   : undefined,

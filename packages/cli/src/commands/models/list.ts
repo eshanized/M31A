@@ -3,6 +3,7 @@ import {
   type Config,
   type DiscoveredModel,
   type ProviderCatalogueSnapshot,
+  BUILT_IN_PROVIDER_IDS,
   NVIDIA_NIM_PROVIDER_ID,
   tokenLimit,
   outputTokenLimit,
@@ -395,8 +396,7 @@ export const listCommand: CommandModule<object, ListArgs> = {
       .option('provider', {
         alias: 'p',
         type: 'string',
-        describe:
-          'List models for a specific provider (nvidia-nim, groq, openrouter, tokenrouter, orcarouter, or custom).',
+        describe: `List models for a specific provider (${BUILT_IN_PROVIDER_IDS.join(', ')}, or custom).`,
       })
       .option('all', {
         alias: 'a',

@@ -1,5 +1,6 @@
 import type { CommandModule } from 'yargs';
 import {
+  BUILT_IN_PROVIDER_IDS,
   NVIDIA_NIM_PROVIDER_ID,
   normalizeProviderId,
   type ProviderCatalogueSnapshot,
@@ -143,8 +144,7 @@ export const refreshCommand: CommandModule<object, RefreshArgs> = {
       .option('provider', {
         alias: 'p',
         type: 'string',
-        describe:
-          'Provider ID to refresh (nvidia-nim, groq, openrouter, tokenrouter, orcarouter).',
+        describe: `Provider ID to refresh (${BUILT_IN_PROVIDER_IDS.join(', ')}, or custom).`,
       })
       .option('all', {
         alias: 'a',

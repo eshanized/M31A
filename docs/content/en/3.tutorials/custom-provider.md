@@ -126,9 +126,27 @@ The generated request follows the OpenAI chat-completions convention:
 ```
 
 Tool definitions are translated into OpenAI `function` entries with
-`tool_choice: "auto"`. If your gateway rejects `stream_options`, set it up to
-accept the field or provide a compatibility shim; the generator always includes
-it for streaming calls.
+`tool_choice: "auto"`. By default, streaming requests include
+`stream_options: { include_usage: true }`. If your gateway rejects optional
+OpenAI parameters such as `stream_options`, `seed`, `stop`, `response_format`,
+or `tool_choice`, disable them in your provider's `compatibility` block in
+`settings.json`:
+
+```json
+{
+  "providers": {
+    "local": {
+      "baseUrl": "http://localhost:8000/v1",
+      "model": "my-org/my-model",
+      "compatibility": {
+        "supportsStreamOptions": false,
+        "supportsResponseFormat": true,
+        "maxTokensField": "max_tokens"
+      }
+    }
+  }
+}
+```
 
 ## 7. Model config for the custom ID
 

@@ -33,6 +33,7 @@ import {
   type AuthType,
   type AgentOverride,
   type CustomTheme,
+  type ProviderConfigInput,
   type SandboxConfig,
 } from '@m31a/core';
 import type {
@@ -182,6 +183,33 @@ const SETTINGS_SCHEMA = {
     additionalProperties: {
       type: 'object',
       ref: 'MCPServerConfig',
+    },
+  },
+
+  provider: {
+    type: 'string',
+    label: 'Provider (Legacy)',
+    category: 'Model',
+    requiresRestart: false,
+    default: undefined as string | undefined,
+    description:
+      'Legacy top-level active provider ID. Prefer `model.provider`.',
+    showInDialog: false,
+  },
+
+  providers: {
+    type: 'object',
+    label: 'Providers',
+    category: 'Model',
+    requiresRestart: false,
+    default: {} as Record<string, ProviderConfigInput>,
+    description:
+      'Built-in provider overrides and custom OpenAI-compatible, OpenAI Responses, or Anthropic provider definitions keyed by provider ID.',
+    showInDialog: false,
+    mergeStrategy: MergeStrategy.SHALLOW_MERGE,
+    additionalProperties: {
+      type: 'object',
+      ref: 'ProviderConfigEntry',
     },
   },
 
@@ -3707,6 +3735,112 @@ export const SETTINGS_SCHEMA_DEFINITIONS: Record<
       },
     },
     required: ['model'],
+  },
+  ProviderConfigEntry: {
+    type: 'object',
+    description:
+      'Provider configuration entry keyed by provider ID under `providers`.',
+    additionalProperties: false,
+    properties: {
+      id: {
+        type: 'string',
+        description:
+          'Optional provider ID (defaults to the enclosing object key).',
+      },
+      displayName: {
+        type: 'string',
+        description: 'Human-readable display name.',
+      },
+      baseUrl: {
+        type: 'string',
+        description: 'Base URL of the API endpoint (http:// or https://).',
+      },
+      apiKey: {
+        type: 'string',
+        description:
+          'API key for this provider (prefer environment variables or `/auth` secure storage over plaintext settings).',
+      },
+      model: {
+        type: 'string',
+        description: 'Default model ID for this provider.',
+      },
+      embedModel: {
+        type: 'string',
+        description: 'Optional embedding model ID for this provider.',
+      },
+      protocol: {
+        type: 'string',
+        enum: ['openai-chat', 'openai-responses', 'anthropic'],
+        description: 'Wire protocol dialect (defaults to `openai-chat`).',
+      },
+      headers: {
+        type: 'object',
+        description: 'Optional extra headers merged into every request.',
+        additionalProperties: { type: 'string' },
+      },
+      compatibility: {
+        type: 'object',
+        description:
+          'Optional compatibility overrides for OpenAI-compatible endpoints.',
+        additionalProperties: false,
+        properties: {
+          supportsStreamOptions: {
+            type: 'boolean',
+            description:
+              'Whether to include `stream_options: { include_usage: true }` on streaming requests (defaults to true).',
+          },
+          supportsTopK: {
+            type: 'boolean',
+            description: 'Whether the endpoint accepts `top_k`.',
+          },
+          supportsSeed: {
+            type: 'boolean',
+            description:
+              'Whether the endpoint accepts `seed` (defaults to true).',
+          },
+          supportsStop: {
+            type: 'boolean',
+            description:
+              'Whether the endpoint accepts `stop` (defaults to true).',
+          },
+          supportsResponseFormat: {
+            type: 'boolean',
+            description:
+              'Whether the endpoint accepts `response_format` (defaults to true).',
+          },
+          supportsToolChoice: {
+            type: 'boolean',
+            description:
+              'Whether the endpoint accepts `tool_choice` (defaults to true).',
+          },
+          maxTokensField: {
+            type: 'string',
+            enum: ['max_tokens', 'max_completion_tokens'],
+            description: 'Output-token limit field expected by the endpoint.',
+          },
+          chatCompletionsPath: {
+            type: 'string',
+            description:
+              'Override path for chat completions (defaults to `/chat/completions`).',
+          },
+          modelsPath: {
+            type: 'string',
+            description:
+              'Override path for model discovery (defaults to `/models`).',
+          },
+          embeddingsPath: {
+            type: 'string',
+            description:
+              'Override path for embeddings (defaults to `/embeddings`).',
+          },
+        },
+      },
+      retryPolicy: {
+        type: 'object',
+        description: 'Optional provider-specific retry policy overrides.',
+        additionalProperties: true,
+      },
+    },
   },
   ModelSelectionEntry: {
     type: 'object',
